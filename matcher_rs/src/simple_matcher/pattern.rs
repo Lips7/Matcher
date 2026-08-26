@@ -7,8 +7,7 @@
 //! hits back to the rule segments they belong to.
 //!
 //! The [`PatternIndex`] flattens all per-pattern entry buckets into contiguous
-//! storage for cache-friendly iteration, and [`PatternDispatch`] provides the
-//! hot-path dispatch API.
+//! storage for cache-friendly hot-path iteration.
 //!
 //! ## Direct encoding
 //!
@@ -198,20 +197,6 @@ pub(super) struct PatternIndex {
     has_boundary: bool,
 }
 
-/// Dispatch result for a non-direct raw scan value.
-///
-/// Returned by `PatternIndex::dispatch_indirect` for values that do **not**
-/// have [`DIRECT_ENCODED_BIT`] set. Callers handle direct-rule values inline
-/// (checking `DIRECT_ENCODED_BIT` and extracting `rule_idx` /
-/// `process_type_index` from the bit-packed value) before falling through to
-/// `dispatch_indirect` for the remaining cases.
-pub(super) enum PatternDispatch<'a> {
-    /// Exactly one attached pattern entry.
-    SingleEntry(&'a PatternEntry),
-    /// Multiple attached entries sharing the same deduplicated pattern string.
-    Entries(&'a [PatternEntry]),
-}
-
 /// Pattern-dispatch helpers for the compiled deduplicated index.
 impl PatternIndex {
     /// Flattens per-pattern entry buckets into contiguous storage and records
@@ -309,8 +294,7 @@ impl PatternIndex {
         )
     }
 
-    /// Dispatches a non-direct raw scan value into a [`PatternDispatch`]
-    /// variant.
+    /// Returns the entries for a non-direct raw scan value.
     ///
     /// The caller **must** have already checked that `raw_value &
     /// DIRECT_ENCODED_BIT == 0`. Direct-rule values are handled inline by the
@@ -318,7 +302,7 @@ impl PatternIndex {
     /// bit-packed value). This function handles the remaining cases where
     /// the value is a deduplicated pattern index into the entry table.
     #[inline(always)]
-    pub(super) fn dispatch_indirect(&self, raw_value: u32) -> PatternDispatch<'_> {
+    pub(super) fn dispatch_indirect(&self, raw_value: u32) -> &[PatternEntry] {
         let pattern_idx = raw_value as usize;
         // SAFETY: Caller verified `DIRECT_ENCODED_BIT` is clear; `pattern_idx` is a
         // valid dedup index assigned during construction. `start + len` is
@@ -331,11 +315,7 @@ impl PatternIndex {
         // SAFETY: `ranges` entries are built from valid slices into `entries`.
         unsafe { core::hint::assert_unchecked(start + len <= self.entries.len()) };
 
-        if len == 1 {
-            PatternDispatch::SingleEntry(&self.entries[start])
-        } else {
-            PatternDispatch::Entries(&self.entries[start..start + len])
-        }
+        &self.entries[start..start + len]
     }
 }
 

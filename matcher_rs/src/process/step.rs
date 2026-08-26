@@ -108,8 +108,8 @@ impl TransformStep {
     ///
     /// The iterator applies this step's codepoint-level transformation on the
     /// fly, yielding output bytes one at a time without materializing an
-    /// intermediate `String`. Used when the DFA is unavailable or text density
-    /// is too high for the DFA path.
+    /// intermediate `String`. Used by the fused transform-scan path when its
+    /// caller does not need a materialized output.
     ///
     /// Returns `None` for non-fusible steps (`None`, `EmojiNorm`).
     #[inline(always)]

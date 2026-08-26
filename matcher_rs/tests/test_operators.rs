@@ -352,6 +352,19 @@ fn test_boundary_with_normalize() {
     assert!(!matcher.is_match("CONCATENATE"));
 }
 
+#[test]
+fn test_boundary_with_romanize() {
+    let romanize = SimpleMatcherBuilder::new()
+        .add_word(ProcessType::Romanize, 1, r"\bzhong\b")
+        .build()
+        .unwrap();
+
+    // Romanize inserts a leading space before the first syllable. Boundaries
+    // must use those transformed bytes, not the original CJK bytes.
+    assert!(romanize.is_match("中国"));
+    assert!(!romanize.is_match("中a"));
+}
+
 // ---------------------------------------------------------------------------
 // Edge-case patterns
 // ---------------------------------------------------------------------------

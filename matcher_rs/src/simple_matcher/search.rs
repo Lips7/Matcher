@@ -56,7 +56,7 @@ use std::{borrow::Cow, vec};
 use super::{
     SimpleMatcher, SimpleResult,
     build::{BOUNDARY_LEFT, BOUNDARY_RIGHT},
-    pattern::{DIRECT_ENCODED_BIT, PatternDispatch, decode_direct},
+    pattern::{DIRECT_ENCODED_BIT, decode_direct},
     rule::RuleSet,
     scan::{CHARWISE_DENSITY_THRESHOLD, text_char_density},
     state::{SIMPLE_MATCH_STATE, ScanContext, ScanGuard, ScanState, WalkConfig},
@@ -208,44 +208,24 @@ impl SimpleMatcher {
             }
             return self.rules.eval_direct_hit(rule_idx, kind, offset, ctx, ss);
         }
-        match self.scan.patterns().dispatch_indirect(raw_value) {
-            PatternDispatch::SingleEntry(entry) => {
-                if entry.boundary != 0 && !check_word_boundary(text, start, end, entry.boundary) {
-                    return false;
-                }
-                if ctx.process_type_mask & (1u64 << entry.process_type_index) == 0 {
-                    return false;
-                }
-                self.rules.eval_hit(
-                    entry.rule_idx as usize,
-                    entry.kind,
-                    entry.offset as usize,
-                    ctx,
-                    ss,
-                )
+        for entry in self.scan.patterns().dispatch_indirect(raw_value) {
+            if entry.boundary != 0 && !check_word_boundary(text, start, end, entry.boundary) {
+                continue;
             }
-            PatternDispatch::Entries(entries) => {
-                for entry in entries {
-                    if entry.boundary != 0 && !check_word_boundary(text, start, end, entry.boundary)
-                    {
-                        continue;
-                    }
-                    if ctx.process_type_mask & (1u64 << entry.process_type_index) == 0 {
-                        continue;
-                    }
-                    if self.rules.eval_hit(
-                        entry.rule_idx as usize,
-                        entry.kind,
-                        entry.offset as usize,
-                        ctx,
-                        ss,
-                    ) {
-                        return true;
-                    }
-                }
-                false
+            if ctx.process_type_mask & (1u64 << entry.process_type_index) == 0 {
+                continue;
+            }
+            if self.rules.eval_hit(
+                entry.rule_idx as usize,
+                entry.kind,
+                entry.offset as usize,
+                ctx,
+                ss,
+            ) {
+                return true;
             }
         }
+        false
     }
 
     /// Scans a leaf child node, choosing between delete dual-scan, fused
@@ -289,16 +269,20 @@ impl SimpleMatcher {
 
         // ── Fused streaming or materialize-then-scan ─────────────────
         // Fused streaming pipes the transform's byte iterator directly into
-        // the AC engine, avoiding full materialization. Materialize when the
-        // DFA has Teddy, or when a density-preserving transform lets charwise
-        // DAAC use its faster slice API.
-        let materialize = cfg!(feature = "dfa")
-            && ((parent.density >= CHARWISE_DENSITY_THRESHOLD && self.scan.has_dfa_prefilter())
-                || (parent.density < CHARWISE_DENSITY_THRESHOLD
-                    && matches!(
-                        step,
-                        TransformStep::VariantNorm(_) | TransformStep::Normalize(_)
-                    )));
+        // the AC engine, avoiding full materialization. Boundary checks need
+        // the transformed bytes that their match offsets refer to, so they
+        // always materialize. Otherwise materialize when the DFA has Teddy,
+        // or when a density-preserving transform lets charwise DAAC use its
+        // faster slice API.
+        let materialize = self.scan.patterns().has_boundary()
+            || (cfg!(feature = "dfa")
+                && ((parent.density >= CHARWISE_DENSITY_THRESHOLD
+                    && self.scan.has_dfa_prefilter())
+                    || (parent.density < CHARWISE_DENSITY_THRESHOLD
+                        && matches!(
+                            step,
+                            TransformStep::VariantNorm(_) | TransformStep::Normalize(_)
+                        ))));
 
         if !materialize && let Some(iter) = step.filter_bytes(parent.text) {
             let new_variant = *variant_counter;

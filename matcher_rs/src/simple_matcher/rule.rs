@@ -6,9 +6,8 @@
 //! function that tracks bitmasks, matrix counters, and generation stamps in the
 //! thread-local [`super::state::SimpleMatchState`].
 //!
-//! Pattern types ([`super::pattern::PatternEntry`],
-//! [`super::pattern::PatternIndex`], [`super::pattern::PatternDispatch`]) live
-//! in [`super::pattern`].
+//! Pattern types ([`super::pattern::PatternEntry`] and
+//! [`super::pattern::PatternIndex`]) live in [`super::pattern`].
 
 use std::{borrow::Cow, collections::HashMap};
 

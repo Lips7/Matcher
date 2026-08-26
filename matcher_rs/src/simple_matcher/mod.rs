@@ -377,8 +377,8 @@ impl SimpleMatcher {
     ///
     /// Returns `true` if the callback requested early exit.
     ///
-    /// This is the zero-allocation alternative to [`process`](Self::process):
-    /// no `Vec` is allocated for the results. All variants are scanned first
+    /// This avoids the result `Vec` allocated by [`process`](Self::process).
+    /// All variants are scanned first
     /// (to resolve AND/NOT logic), then the callback fires for each satisfied
     /// rule.
     ///
