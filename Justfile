@@ -150,18 +150,21 @@ bench-buildstd *args:
     RUSTFLAGS="-C target-cpu=native" cargo +nightly -Z build-std=std,core bench --profile bench -p matcher_rs {{ args }}
 
 # ── Engine Characterization ───────────────────────────────────────────────────
-# Sweeps (engine x size x pat_cjk x text_cjk) matrix → CSV to stdout.
-# Engines: ac_dfa, daac_bytewise, daac_charwise. Requires dfa feature.
-# Override via env: ENGINES, SIZES, PAT_CJK, TEXT_CJK, MODES, ITERS, TEXT_BYTES.
+# Sweeps the production engine wrappers across materialized/streaming paths,
+# match densities, and DAAC SOG eligibility → CSV to stdout.
+# Override via env: ENGINES, MODES, SIZES, PAT_CJK, TEXT_CJK, SCENARIOS, SOG,
+# ITERS, BUILD_ITERS, TEXT_BYTES.
 
 # Full matrix sweep.
 characterize-engines *args:
-    cargo run --profile bench --example characterize_engines -p matcher_rs {{ args }}
+    cargo run --profile bench --example characterize_engines -p matcher_rs --features _engine_characterization {{ args }}
 
 # Quick subset for directional signal.
 characterize-engines-quick:
-    SIZES=500,2000,10000,50000 PAT_CJK=0,50,100 TEXT_CJK=0,20,50,100 ITERS=3 \
-    cargo run --profile bench --example characterize_engines -p matcher_rs
+    SIZES=500,2000,10000 PAT_CJK=0,50,100 TEXT_CJK=10,30,40,50,70 \
+    MODES=materialized,streaming,is_match SCENARIOS=miss,sparse SOG=eligible,ineligible \
+    ITERS=3 BUILD_ITERS=1 TEXT_BYTES=200000 \
+    cargo run --profile bench --example characterize_engines -p matcher_rs --features _engine_characterization
 
 # Visualize dispatch CSV as interactive Plotly heatmaps.
 characterize-viz *args:

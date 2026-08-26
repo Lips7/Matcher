@@ -12,6 +12,7 @@ Usage:
     uv run scripts/visualize_dispatch.py dispatch.csv --open
     uv run scripts/visualize_dispatch.py dispatch.csv -o custom_output.html
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,13 +27,17 @@ from plotly.subplots import make_subplots
 ENGINE_COLORS = {
     "ac_dfa": "#1f77b4",
     "daac_bytewise": "#ff7f0e",
+    "daac_bytewise_no_prefilter": "#8c564b",
     "daac_charwise": "#2ca02c",
+    "daac_charwise_no_prefilter": "#d62728",
 }
 
 WINNER_COLORS = {
     "ac_dfa": "blue",
     "daac_bytewise": "orange",
+    "daac_bytewise_no_prefilter": "brown",
     "daac_charwise": "green",
+    "daac_charwise_no_prefilter": "red",
 }
 
 
@@ -41,15 +46,19 @@ def load_csv(path: pathlib.Path) -> list[dict]:
     with open(path) as f:
         reader = csv.DictReader(f)
         for row in reader:
-            rows.append({
-                "engine": row["engine"],
-                "mode": row["mode"],
-                "n": int(row["n"]),
-                "pat_cjk": int(row["pat_cjk"]),
-                "text_cjk": int(row["text_cjk"]),
-                "median_us": float(row["median_us"]),
-                "throughput_mbps": float(row["throughput_mbps"]),
-            })
+            rows.append(
+                {
+                    "engine": row["engine"],
+                    "mode": row["mode"],
+                    "n": int(row["n"]),
+                    "pat_cjk": int(row["pat_cjk"]),
+                    "text_cjk": int(row["text_cjk"]),
+                    "scenario": row.get("scenario", "legacy"),
+                    "sog_eligibility": row.get("sog_eligibility", "legacy"),
+                    "median_us": float(row["median_us"]),
+                    "throughput_mbps": float(row["throughput_mbps"]),
+                }
+            )
     return rows
 
 
@@ -74,7 +83,8 @@ def make_throughput_heatmaps(rows: list[dict], mode: str, pat_cjk: int) -> go.Fi
         return go.Figure()
 
     fig = make_subplots(
-        rows=1, cols=n_engines,
+        rows=1,
+        cols=n_engines,
         subplot_titles=[e for e in engines],
         horizontal_spacing=0.05,
     )
@@ -101,7 +111,8 @@ def make_throughput_heatmaps(rows: list[dict], mode: str, pat_cjk: int) -> go.Fi
                 showscale=(idx == n_engines - 1),
                 hovertemplate="text_cjk=%{x}%<br>n=%{y}<br>%{z:.0f} MB/s<extra></extra>",
             ),
-            row=1, col=idx + 1,
+            row=1,
+            col=idx + 1,
         )
 
     fig.update_layout(
@@ -145,35 +156,50 @@ def make_winner_heatmap(rows: list[dict], mode: str, pat_cjk: int) -> go.Figure:
                 continue
             best_engine = max(throughputs, key=lambda k: throughputs[k])
             best_val = throughputs[best_engine]
-            second_val = max(v for e, v in throughputs.items() if e != best_engine) if len(throughputs) > 1 else best_val
-            margin = ((best_val - second_val) / second_val * 100) if second_val > 0 else 0
+            second_val = (
+                max(v for e, v in throughputs.items() if e != best_engine)
+                if len(throughputs) > 1
+                else best_val
+            )
+            margin = (
+                ((best_val - second_val) / second_val * 100) if second_val > 0 else 0
+            )
 
             winner_row.append(engine_to_idx[best_engine])
             margin_row.append(margin)
 
-            detail = "<br>".join(f"  {e}: {v:.0f} MB/s" for e, v in sorted(throughputs.items(), key=lambda x: -x[1]))
+            detail = "<br>".join(
+                f"  {e}: {v:.0f} MB/s"
+                for e, v in sorted(throughputs.items(), key=lambda x: -x[1])
+            )
             hover_row.append(f"<b>{best_engine}</b> (+{margin:.0f}%)<br>{detail}")
 
         z_winner.append(winner_row)
         z_margin.append(margin_row)
         hover_text.append(hover_row)
 
-    colorscale = [[i / max(len(engines) - 1, 1), ENGINE_COLORS.get(e, "#999")] for i, e in enumerate(engines)]
+    colorscale = [
+        [i / max(len(engines) - 1, 1), ENGINE_COLORS.get(e, "#999")]
+        for i, e in enumerate(engines)
+    ]
 
-    fig = go.Figure(data=go.Heatmap(
-        z=z_winner,
-        x=[str(tc) for tc in text_cjks],
-        y=[str(n) for n in sizes],
-        colorscale=colorscale,
-        zmin=0, zmax=len(engines) - 1,
-        colorbar={
-            "title": "Engine",
-            "tickvals": list(range(len(engines))),
-            "ticktext": engines,
-        },
-        text=hover_text,
-        hovertemplate="%{text}<extra></extra>",
-    ))
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=z_winner,
+            x=[str(tc) for tc in text_cjks],
+            y=[str(n) for n in sizes],
+            colorscale=colorscale,
+            zmin=0,
+            zmax=len(engines) - 1,
+            colorbar={
+                "title": "Engine",
+                "tickvals": list(range(len(engines))),
+                "ticktext": engines,
+            },
+            text=hover_text,
+            hovertemplate="%{text}<extra></extra>",
+        )
+    )
 
     fig.update_layout(
         title=f"Fastest Engine — {mode}, pat_cjk={pat_cjk}%",
@@ -197,7 +223,8 @@ def make_crossover_charts(rows: list[dict], mode: str, pat_cjk: int) -> go.Figur
     chart_rows = (n_sizes + cols - 1) // cols
 
     fig = make_subplots(
-        rows=chart_rows, cols=cols,
+        rows=chart_rows,
+        cols=cols,
         subplot_titles=[f"n={n}" for n in sizes],
         horizontal_spacing=0.06,
         vertical_spacing=0.08,
@@ -213,7 +240,8 @@ def make_crossover_charts(rows: list[dict], mode: str, pat_cjk: int) -> go.Figur
             y = [e_lookup[tc] for tc in x]
             fig.add_trace(
                 go.Scatter(
-                    x=x, y=y,
+                    x=x,
+                    y=y,
                     mode="lines+markers",
                     name=engine,
                     legendgroup=engine,
@@ -221,7 +249,8 @@ def make_crossover_charts(rows: list[dict], mode: str, pat_cjk: int) -> go.Figur
                     line={"color": ENGINE_COLORS.get(engine, "#999")},
                     hovertemplate=f"{engine}<br>text_cjk=%{{x}}%<br>%{{y:.0f}} MB/s<extra></extra>",
                 ),
-                row=r_idx, col=c_idx,
+                row=r_idx,
+                col=c_idx,
             )
 
     fig.update_layout(
@@ -234,9 +263,13 @@ def make_crossover_charts(rows: list[dict], mode: str, pat_cjk: int) -> go.Figur
     return fig
 
 
-def make_pat_composition_chart(rows: list[dict], mode: str, engine: str, n: int) -> go.Figure:
+def make_pat_composition_chart(
+    rows: list[dict], mode: str, engine: str, n: int
+) -> go.Figure:
     """Throughput vs pat_cjk% for a fixed engine and pattern size."""
-    e_rows = [r for r in rows if r["mode"] == mode and r["engine"] == engine and r["n"] == n]
+    e_rows = [
+        r for r in rows if r["mode"] == mode and r["engine"] == engine and r["n"] == n
+    ]
     text_cjks = unique_sorted(e_rows, "text_cjk")
     pat_cjks = unique_sorted(e_rows, "pat_cjk")
 
@@ -248,12 +281,15 @@ def make_pat_composition_chart(rows: list[dict], mode: str, engine: str, n: int)
         lookup = {r["pat_cjk"]: r["throughput_mbps"] for r in tc_rows}
         x = [pc for pc in pat_cjks if pc in lookup]
         y = [lookup[pc] for pc in x]
-        fig.add_trace(go.Scatter(
-            x=x, y=y,
-            mode="lines+markers",
-            name=f"text_cjk={tc}%",
-            line={"color": colors[i]},
-        ))
+        fig.add_trace(
+            go.Scatter(
+                x=x,
+                y=y,
+                mode="lines+markers",
+                name=f"text_cjk={tc}%",
+                line={"color": colors[i]},
+            )
+        )
 
     fig.update_layout(
         title=f"Pattern Composition Effect — {engine}, {mode}, n={n}",
@@ -270,6 +306,8 @@ def build_dashboard(rows: list[dict], output: pathlib.Path):
     pat_cjks = unique_sorted(rows, "pat_cjk")
     engines = unique_sorted(rows, "engine")
     sizes = unique_sorted(rows, "n")
+    route_classes = unique_sorted(rows, "scenario")
+    sog_classes = unique_sorted(rows, "sog_eligibility")
 
     html_parts = [
         "<html><head>",
@@ -277,40 +315,63 @@ def build_dashboard(rows: list[dict], output: pathlib.Path):
         "<style>body{font-family:sans-serif;margin:20px;} .chart{margin-bottom:40px;}</style>",
         "</head><body>",
         "<h1>Engine Dispatch Characterization</h1>",
-        (f"<p>{len(rows)} data points: {len(engines)} engines, {len(sizes)} sizes, "
-        f"{len(pat_cjks)} pat_cjk levels, {len(unique_sorted(rows, 'text_cjk'))} text_cjk levels</p>"),
+        (
+            f"<p>{len(rows)} data points: {len(engines)} engines, {len(sizes)} sizes, "
+            f"{len(pat_cjks)} pat_cjk levels, {len(unique_sorted(rows, 'text_cjk'))} text_cjk levels</p>"
+        ),
     ]
 
     chart_id = 0
 
     for mode in modes:
-        html_parts.append(f"<h2>{mode}</h2>")
+        for scenario in route_classes:
+            for sog in sog_classes:
+                selected = [
+                    row
+                    for row in rows
+                    if row["mode"] == mode
+                    and row["scenario"] == scenario
+                    and row["sog_eligibility"] == sog
+                ]
+                if not selected:
+                    continue
+                html_parts.append(f"<h2>{mode} — {scenario}, SOG {sog}</h2>")
 
-        # Winner heatmap (pat_cjk=0 as primary)
-        fig = make_winner_heatmap(rows, mode, pat_cjk=0)
-        html_parts.append(f'<div class="chart" id="chart{chart_id}"></div>')
-        html_parts.append(f"<script>Plotly.newPlot('chart{chart_id}', {fig.to_json()});</script>")
-        chart_id += 1
+                # Winner heatmap (pat_cjk=0 as primary)
+                fig = make_winner_heatmap(selected, mode, pat_cjk=0)
+                html_parts.append(f'<div class="chart" id="chart{chart_id}"></div>')
+                html_parts.append(
+                    f"<script>Plotly.newPlot('chart{chart_id}', {fig.to_json()});</script>"
+                )
+                chart_id += 1
 
-        # Throughput heatmaps (pat_cjk=0)
-        fig = make_throughput_heatmaps(rows, mode, pat_cjk=0)
-        html_parts.append(f'<div class="chart" id="chart{chart_id}"></div>')
-        html_parts.append(f"<script>Plotly.newPlot('chart{chart_id}', {fig.to_json()});</script>")
-        chart_id += 1
+                # Throughput heatmaps (pat_cjk=0)
+                fig = make_throughput_heatmaps(selected, mode, pat_cjk=0)
+                html_parts.append(f'<div class="chart" id="chart{chart_id}"></div>')
+                html_parts.append(
+                    f"<script>Plotly.newPlot('chart{chart_id}', {fig.to_json()});</script>"
+                )
+                chart_id += 1
 
-        # Crossover charts (pat_cjk=0)
-        fig = make_crossover_charts(rows, mode, pat_cjk=0)
-        html_parts.append(f'<div class="chart" id="chart{chart_id}"></div>')
-        html_parts.append(f"<script>Plotly.newPlot('chart{chart_id}', {fig.to_json()});</script>")
-        chart_id += 1
+                # Crossover charts (pat_cjk=0)
+                fig = make_crossover_charts(selected, mode, pat_cjk=0)
+                html_parts.append(f'<div class="chart" id="chart{chart_id}"></div>')
+                html_parts.append(
+                    f"<script>Plotly.newPlot('chart{chart_id}', {fig.to_json()});</script>"
+                )
+                chart_id += 1
 
-        # Pattern composition for DFA at a representative size
-        representative_n = sizes[len(sizes) // 2] if sizes else 2000
-        for engine in engines:
-            fig = make_pat_composition_chart(rows, mode, engine, representative_n)
-            html_parts.append(f'<div class="chart" id="chart{chart_id}"></div>')
-            html_parts.append(f"<script>Plotly.newPlot('chart{chart_id}', {fig.to_json()});</script>")
-            chart_id += 1
+                # Pattern composition at a representative size.
+                representative_n = sizes[len(sizes) // 2] if sizes else 2000
+                for engine in engines:
+                    fig = make_pat_composition_chart(
+                        selected, mode, engine, representative_n
+                    )
+                    html_parts.append(f'<div class="chart" id="chart{chart_id}"></div>')
+                    html_parts.append(
+                        f"<script>Plotly.newPlot('chart{chart_id}', {fig.to_json()});</script>"
+                    )
+                    chart_id += 1
 
     html_parts.append("</body></html>")
 
@@ -319,9 +380,15 @@ def build_dashboard(rows: list[dict], output: pathlib.Path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Visualize engine dispatch characterization")
-    parser.add_argument("csv_file", type=pathlib.Path, help="CSV from characterize_engines")
-    parser.add_argument("-o", "--output", type=pathlib.Path, default=None, help="Output HTML path")
+    parser = argparse.ArgumentParser(
+        description="Visualize engine dispatch characterization"
+    )
+    parser.add_argument(
+        "csv_file", type=pathlib.Path, help="CSV from characterize_engines"
+    )
+    parser.add_argument(
+        "-o", "--output", type=pathlib.Path, default=None, help="Output HTML path"
+    )
     parser.add_argument("--open", action="store_true", help="Open in browser")
     args = parser.parse_args()
 

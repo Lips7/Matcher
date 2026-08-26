@@ -51,6 +51,9 @@ serde = ["dep:serde", "dep:serde_json"]
 # so Instruments / samply can distinguish DFA scan work from closure / rule-evaluation work.
 # Only useful with the `profiling` Cargo profile; never enable for release or bench.
 _profile_boundaries = []
+# Exposes production scan-engine wrappers to the internal characterization
+# example. This is not a supported application-facing API.
+_engine_characterization = ["dfa"]
 
 [package.metadata.docs.rs]
 features = ["serde"]
@@ -73,4 +76,4 @@ harness = false
 
 [[example]]
 name = "characterize_engines"
-required-features = ["dfa"]
+required-features = ["_engine_characterization"]

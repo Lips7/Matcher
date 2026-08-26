@@ -289,13 +289,18 @@ impl SimpleMatcher {
 
         // ── Fused streaming or materialize-then-scan ─────────────────
         // Fused streaming pipes the transform's byte iterator directly into
-        // the AC engine, avoiding full materialization. Disabled when the DFA
-        // has a Teddy prefilter — Teddy's SIMD skip outperforms streaming.
-        let use_fused = !(cfg!(feature = "dfa")
-            && parent.density >= CHARWISE_DENSITY_THRESHOLD
-            && self.scan.has_dfa_prefilter());
+        // the AC engine, avoiding full materialization. Materialize when the
+        // DFA has Teddy, or when a density-preserving transform lets charwise
+        // DAAC use its faster slice API.
+        let materialize = cfg!(feature = "dfa")
+            && ((parent.density >= CHARWISE_DENSITY_THRESHOLD && self.scan.has_dfa_prefilter())
+                || (parent.density < CHARWISE_DENSITY_THRESHOLD
+                    && matches!(
+                        step,
+                        TransformStep::VariantNorm(_) | TransformStep::Normalize(_)
+                    )));
 
-        if use_fused && let Some(iter) = step.filter_bytes(parent.text) {
+        if !materialize && let Some(iter) = step.filter_bytes(parent.text) {
             let new_variant = *variant_counter;
             *variant_counter += 1;
             let ctx = walk.scan_ctx(new_variant, child_mask, parent.density);

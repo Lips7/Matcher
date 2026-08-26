@@ -175,7 +175,7 @@ A thread-local state buffer (`SIMPLE_MATCH_STATE`) bumps a generation counter. N
 
 Each trie node is visited in flat-array order (parents before children). Walk-level constants (`num_variants`, `exit_early`) are bundled into a `WalkConfig`; per-variant scan metadata (`text_index`, `process_type_mask`, `char_density`) is bundled into a `ScanContext` constructed via `WalkConfig::scan_ctx()`. At each terminating node, the transformed text is scanned and hits update per-rule state.
 
-Leaf nodes are handled by `scan_leaf_child`, which dispatches between three strategies: Delete dual-scan (when Delete is a direct root child), fused streaming (transform bytes piped directly into the AC engine), or materialize-then-scan (the fallback). Non-leaf nodes materialize their output into a text arena for children to reuse.
+Leaf nodes are handled by `scan_leaf_child`, which dispatches between three strategies: Delete dual-scan (when Delete is a direct root child), fused streaming (transform bytes piped directly into the AC engine), or materialize-then-scan (for Teddy and density-preserving charwise transforms). Non-leaf nodes materialize their output into a text arena for children to reuse.
 
 ---
 
@@ -255,11 +255,13 @@ _Source: `simple_matcher/mod.rs` (batch methods in the main `impl SimpleMatcher`
 
 ### Density-Based Engine Dispatch
 
-**Problem:** DFA is 2–5× faster than DAAC on ASCII text, but charwise DAAC is ~1.6× faster on CJK text (1 transition per character vs 3 bytewise). No single engine wins everywhere.
+**Problem:** Bytewise DFA is often faster on miss-oriented ASCII workloads, while charwise DAAC can win on CJK and dense-hit workloads (one transition per character instead of up to three byte transitions). Daachorse 5's SOG prefilter further changes slice-based sparse-match behavior. No single engine wins everywhere.
 
-**Solution:** `bytecount::num_chars` computes character density (codepoints / bytes) via SIMD. If the density is ≥ 0.55 (~40% CJK characters), the bytewise/DFA engine is used; below that, charwise wins. Both engines are built from all patterns, so either is correct for any input.
+**Solution:** `bytecount::num_chars` computes character density (codepoints / bytes) via SIMD. If the density is ≥ 0.55 (~40% CJK characters), the bytewise/DFA engine is used; below that, the charwise engine is used. Both engines are built from all patterns, so dispatch affects speed only, never matching semantics.
 
-The threshold was calibrated from an 8,932-point characterization sweep across 12 pattern sizes × 11 pattern CJK compositions × 11 text CJK densities. The crossover is consistent regardless of pattern composition.
+The 0.55 value came from the historical 8,932-point sweep. It is retained as a compatibility default, not claimed as a universal current crossover. A 2026-08 production-equivalent recalibration against daachorse 5.0 covered materialized, streaming, `is_match`, miss, sparse-hit, dense-hit, SOG-eligible, and SOG-ineligible paths. Hit density changed the winning engine at the same character density, and neither a replacement global threshold nor separate materialized/streaming thresholds kept every major scenario within the 3% regression guardrail. `scripts/analyze_dispatch.py` reproduces the threshold-regret calculation from characterization CSVs.
+
+With `dfa` enabled, bytewise scans use the DFA for both materialized and streaming paths, so Matcher does not build a duplicate bytewise DAAC automaton. Teddy prefilter construction is considered only for dictionaries of at most 100 patterns; aho-corasick then applies its own selectivity heuristic. Without DFA, bytewise DAAC remains the fallback engine; charwise DAAC remains available in all builds. No-DFA bytewise and charwise builders keep daachorse's default SOG policy for their slice-based paths.
 
 _Source: `simple_matcher/scan.rs`_
 
@@ -287,16 +289,17 @@ _Source: `simple_matcher/pattern.rs`_
 
 **Problem:** The normal path materializes a transformed `String`, then scans it — allocating memory and traversing the text twice.
 
-**Solution:** For streaming-friendly transforms (Delete, Normalize, VariantNorm, Romanize), an iterator adapter feeds transformed bytes directly into the scan loop. This eliminates the intermediate allocation and the second traversal. The dispatch lives in `scan_leaf_child`, which chooses among fused streaming, DFA materialized scan, and fallback materialization.
+**Solution:** For streaming-friendly transforms (Delete, Normalize, VariantNorm, Romanize), an iterator adapter can feed transformed bytes directly into the scan loop. This eliminates the intermediate allocation and the second traversal. With `dfa`, low-density `VariantNorm` and `Normalize` instead materialize, allowing charwise DAAC to use its faster slice API; their output density remains approximately unchanged. Romanize and RomanizeChar stay streaming because their CJK→ASCII output changes the engine choice to bytewise DFA. The dispatch lives in `scan_leaf_child`.
 
-A 4-way dispatch selects the strategy:
+The dispatch selects the strategy:
 
 | Condition                                       | Strategy                                      | Rationale                                                                                 |
 | ----------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | DFA + char_density ≥ 0.55 + has Teddy prefilter | Materialize → DFA `try_find_overlapping` loop | Teddy skips non-matching regions — needs the full buffer                                  |
 | DFA + char_density ≥ 0.55 + no Teddy prefilter  | Stream → DFA `next_state` loop                | No prefilter to lose; custom loop eliminates iterator overhead and avoids materialization |
-| No DFA + char_density ≥ 0.55                    | Stream → DAAC bytewise                        | Best available without DFA                                                                |
-| char_density < 0.55                             | Stream → DAAC charwise                        | Charwise wins on CJK; streaming avoids allocation                                         |
+| No DFA + char_density ≥ 0.55                    | Stream → DAAC bytewise                        | Best available without DFA; SOG is unavailable to the streaming iterator                  |
+| DFA + char_density < 0.55 + VariantNorm/Normalize | Materialize → DAAC charwise slice API       | Density is preserved; materialized scanning enables the charwise SOG path                  |
+| char_density < 0.55 + other fusible transform     | Stream → DAAC charwise                      | Romanize output becomes ASCII; streaming avoids an unnecessary buffer                       |
 
 Teddy is active when the pattern count is below ~100. With `next_state`, the loop checks `is_special(sid)` (fires only for dead/match states) and falls through on most bytes with zero branching overhead.
 

@@ -35,7 +35,7 @@
 //!
 //! ScanPlan::for_each_match_value_from_iter(iter, density, on_hit)
 //! └── dispatch!(density)
-//!     ├── BytewiseMatcher  → DFAEngine::scan_from_iter() / DAAC from_iter
+//!     ├── BytewiseMatcher  → DFAEngine::scan_from_iter() (or DAAC without DFA)
 //!     └── CharwiseMatcher  → DAAC charwise from_iter
 //!
 //! ScanPlan::is_match(text)       ← fast path, no callbacks
@@ -60,9 +60,12 @@ use aho_corasick::{
 };
 use daachorse::{
     CharwiseDoubleArrayAhoCorasick as CharwiseDAACEngine,
-    CharwiseDoubleArrayAhoCorasickBuilder as CharwiseDAACBuilder,
+    CharwiseDoubleArrayAhoCorasickBuilder as CharwiseDAACBuilder, MatchKind as DAACMatchKind,
+};
+#[cfg(any(not(feature = "dfa"), feature = "_engine_characterization"))]
+use daachorse::{
     DoubleArrayAhoCorasick as BytewiseDAACEngine,
-    DoubleArrayAhoCorasickBuilder as BytewiseDAACBuilder, MatchKind as DAACMatchKind,
+    DoubleArrayAhoCorasickBuilder as BytewiseDAACBuilder,
 };
 
 use super::{
@@ -73,12 +76,19 @@ use super::{
 
 /// Character density threshold for switching from bytewise to charwise engine.
 ///
-/// Calibrated from 8,932-point characterization sweep (4 engines × 12 sizes ×
-/// 11 CJK densities). At ~40% CJK characters the character density (chars per
-/// byte) is `1 / (0.4×3 + 0.6×1) ≈ 0.556`. Charwise overtakes DFA at
-/// this crossover, consistent across pattern sizes and both `search` and
-/// `is_match` modes.
+/// The historical 8,932-point calibration placed the crossover near 40% CJK:
+/// `1 / (0.4×3 + 0.6×1) ≈ 0.556`. A production-equivalent daachorse 5.0
+/// recalibration found that hit density and prefilter eligibility now dominate
+/// the crossover: no replacement single or per-route threshold met the
+/// regression guardrail across miss, sparse-hit, and dense-hit scenarios.
+/// Retain 0.55 as the compatibility default until a representative production
+/// workload can supply weights for those conflicting cases.
 pub(super) const CHARWISE_DENSITY_THRESHOLD: f32 = 0.55;
+
+/// Try Teddy only for small dictionaries. The upstream builder still decides
+/// whether the patterns are selective enough to construct a prefilter.
+#[cfg(feature = "dfa")]
+const TEDDY_PREFILTER_MAX_PATTERNS: usize = 100;
 
 /// Computes character density (codepoints / bytes) using SIMD via `bytecount`.
 ///
@@ -191,8 +201,6 @@ impl BytewiseDFAEngine {
     }
 
     /// Custom `next_state` scan from a streaming byte iterator.
-    ///
-    /// Only called when `!has_prefilter` — the caller checks before delegating.
     #[cfg_attr(feature = "_profile_boundaries", inline(never))]
     #[cfg_attr(not(feature = "_profile_boundaries"), inline(always))]
     fn scan_from_iter(
@@ -271,16 +279,16 @@ impl BytewiseDFAEngine {
 
 // ── Bytewise engine ─────────────────────────────────────────────────────
 
-/// Bytewise scan engine. DAAC bytewise is always built (supports streaming).
-/// With the `dfa` feature, a [`BytewiseDFAEngine`] is built alongside it
-/// (1.7–3.3× faster) and takes over all non-DAAC paths.
+/// Bytewise scan engine.
+///
+/// The default build uses the DFA for both materialized and streaming paths.
+/// Without the `dfa` feature, DAAC is the bytewise engine for both paths.
 #[derive(Clone)]
 struct BytewiseMatcher {
-    /// DAAC bytewise automaton. Always built — used for streaming when the DFA
-    /// has a Teddy prefilter (Teddy needs materialized text).
-    daac: BytewiseDAACEngine<u32>,
     #[cfg(feature = "dfa")]
     dfa_engine: BytewiseDFAEngine,
+    #[cfg(not(feature = "dfa"))]
+    daac: BytewiseDAACEngine<u32>,
 }
 
 impl ScanEngine for BytewiseMatcher {
@@ -322,30 +330,33 @@ impl ScanEngine for BytewiseMatcher {
     fn for_each_match_value_from_iter(
         &self,
         iter: impl Iterator<Item = u8>,
-        mut on_value: impl FnMut(u32, usize, usize) -> bool,
+        on_value: impl FnMut(u32, usize, usize) -> bool,
     ) -> bool {
-        // DFA + no prefilter: stream bytes through custom next_state loop,
-        // avoiding materialization cost.
         #[cfg(feature = "dfa")]
-        if !self.dfa_engine.has_prefilter {
-            return self.dfa_engine.scan_from_iter(iter, on_value);
+        {
+            self.dfa_engine.scan_from_iter(iter, on_value)
         }
-        for hit in self.daac.find_overlapping_iter_from_iter(iter) {
-            if on_value(hit.value(), hit.start(), hit.end()) {
-                return true;
+        #[cfg(not(feature = "dfa"))]
+        {
+            let mut on_value = on_value;
+            for hit in self.daac.find_overlapping_iter_from_iter(iter) {
+                if on_value(hit.value(), hit.start(), hit.end()) {
+                    return true;
+                }
             }
+            false
         }
-        false
     }
 
     fn heap_bytes(&self) -> usize {
-        let daac = self.daac.heap_bytes();
         #[cfg(feature = "dfa")]
         {
-            daac + self.dfa_engine.heap_bytes()
+            self.dfa_engine.heap_bytes()
         }
         #[cfg(not(feature = "dfa"))]
-        daac
+        {
+            self.daac.heap_bytes()
+        }
     }
 }
 
@@ -402,20 +413,6 @@ impl ScanEngine for CharwiseMatcher {
 struct Engines {
     bytewise: BytewiseMatcher,
     charwise: CharwiseMatcher,
-}
-
-impl Engines {
-    /// Returns whether the bytewise DFA has a Teddy SIMD prefilter.
-    fn has_dfa_prefilter(&self) -> bool {
-        #[cfg(feature = "dfa")]
-        {
-            self.bytewise.dfa_engine.has_prefilter
-        }
-        #[cfg(not(feature = "dfa"))]
-        {
-            false
-        }
-    }
 }
 
 /// Dispatches to the bytewise or charwise engine based on character density.
@@ -522,15 +519,22 @@ impl ScanPlan {
     /// skip non-matching regions — the fused streaming path cannot replicate
     /// this and should fall back to materialization.
     pub(super) fn has_dfa_prefilter(&self) -> bool {
-        self.engines.has_dfa_prefilter()
+        #[cfg(feature = "dfa")]
+        {
+            self.engines.bytewise.dfa_engine.has_prefilter
+        }
+        #[cfg(not(feature = "dfa"))]
+        {
+            false
+        }
     }
 
     /// Calls `on_value` for each raw match value from a streaming byte
     /// iterator.
     ///
-    /// Used by the fused transform-scan path. With `dfa` feature and no Teddy
-    /// prefilter, uses the DFA's low-level `next_state` loop (avoids
-    /// materialization). Otherwise falls back to DAAC bytewise or charwise.
+    /// Used by the fused transform-scan path. With `dfa`, bytewise scans use
+    /// the DFA's low-level `next_state` loop. Without it, bytewise scans use
+    /// DAAC; charwise scans always use charwise DAAC.
     #[inline(always)]
     pub(super) fn for_each_match_value_from_iter(
         &self,
@@ -595,33 +599,260 @@ fn compile_automata(
 }
 
 /// Builds the bytewise engine from the full pattern set.
-///
-/// Always builds DAAC bytewise (needed for streaming). With the `dfa` feature,
-/// also builds a [`BytewiseDFAEngine`] (1.7–3.3× faster for non-streaming
-/// scan).
 fn build_current_bytewise(all_patvals: Vec<(&str, u32)>) -> Result<BytewiseMatcher, MatcherError> {
-    // Build DFA first (reads via iterator), then DAAC last (consumes the vec),
-    // so we avoid cloning all_patvals.
     #[cfg(feature = "dfa")]
-    let dfa_to_value: Vec<u32> = all_patvals.iter().map(|&(_, v)| v).collect();
-    #[cfg(feature = "dfa")]
-    let dfa = AcDfaBuilder::new()
-        .match_kind(AcMatchKind::Standard)
-        .build(all_patvals.iter().map(|(p, _)| p))
-        .map_err(MatcherError::automaton_build)?;
+    {
+        let use_prefilter = all_patvals.len() <= TEDDY_PREFILTER_MAX_PATTERNS;
+        let dfa_to_value: Vec<u32> = all_patvals.iter().map(|&(_, v)| v).collect();
+        let dfa = AcDfaBuilder::new()
+            .match_kind(AcMatchKind::Standard)
+            .prefilter(use_prefilter)
+            .build(all_patvals.iter().map(|(p, _)| p))
+            .map_err(MatcherError::automaton_build)?;
 
-    let daac = BytewiseDAACBuilder::new()
-        .match_kind(DAACMatchKind::Standard)
-        .build_with_values(all_patvals)
-        .map_err(MatcherError::automaton_build)?;
+        Ok(BytewiseMatcher {
+            dfa_engine: BytewiseDFAEngine {
+                has_prefilter: dfa.prefilter().is_some(),
+                dfa,
+                dfa_to_value,
+            },
+        })
+    }
+    #[cfg(not(feature = "dfa"))]
+    {
+        let daac = BytewiseDAACBuilder::new()
+            .match_kind(DAACMatchKind::Standard)
+            .build_with_values(all_patvals)
+            .map_err(MatcherError::automaton_build)?;
 
-    Ok(BytewiseMatcher {
-        daac,
-        #[cfg(feature = "dfa")]
-        dfa_engine: BytewiseDFAEngine {
-            has_prefilter: dfa.prefilter().is_some(),
-            dfa,
-            dfa_to_value,
-        },
-    })
+        Ok(BytewiseMatcher { daac })
+    }
+}
+
+// ── Production-equivalent characterization facade ─────────────────────
+
+/// Engine variants available to the internal characterization harness.
+#[cfg(feature = "_engine_characterization")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CharacterizationEngineKind {
+    /// Production bytewise DFA engine.
+    AcDfa,
+    /// Standalone bytewise DAAC with the v5 default SOG policy.
+    DaacBytewise,
+    /// Standalone bytewise DAAC with SOG disabled.
+    DaacBytewiseNoPrefilter,
+    /// Production charwise DAAC with the v5 default SOG policy.
+    DaacCharwise,
+    /// Charwise DAAC with SOG disabled.
+    DaacCharwiseNoPrefilter,
+}
+
+#[cfg(feature = "_engine_characterization")]
+impl CharacterizationEngineKind {
+    /// Stable CSV/environment name used by the characterization harness.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::AcDfa => "ac_dfa",
+            Self::DaacBytewise => "daac_bytewise",
+            Self::DaacBytewiseNoPrefilter => "daac_bytewise_no_prefilter",
+            Self::DaacCharwise => "daac_charwise",
+            Self::DaacCharwiseNoPrefilter => "daac_charwise_no_prefilter",
+        }
+    }
+
+    /// Parses the stable CSV/environment name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "ac_dfa" => Some(Self::AcDfa),
+            "daac_bytewise" => Some(Self::DaacBytewise),
+            "daac_bytewise_no_prefilter" => Some(Self::DaacBytewiseNoPrefilter),
+            "daac_charwise" => Some(Self::DaacCharwise),
+            "daac_charwise_no_prefilter" => Some(Self::DaacCharwiseNoPrefilter),
+            _ => None,
+        }
+    }
+}
+
+/// A production scan engine exposed only to the internal characterization
+/// harness.
+#[cfg(feature = "_engine_characterization")]
+enum CharacterizationEngineInner {
+    AcDfa(BytewiseMatcher),
+    DaacBytewise(BytewiseDAACEngine<u32>),
+    DaacCharwise(CharwiseDAACEngine<u32>),
+}
+
+/// A production scan engine exposed only to the internal characterization
+/// harness.
+#[cfg(feature = "_engine_characterization")]
+pub struct CharacterizationEngine(CharacterizationEngineInner);
+
+#[cfg(feature = "_engine_characterization")]
+impl CharacterizationEngine {
+    /// Builds one engine with the same builders and match semantics used by
+    /// `ScanPlan`.
+    pub fn build(kind: CharacterizationEngineKind, patterns: &[String]) -> Result<Self, String> {
+        let patvals: Vec<(&str, u32)> = patterns
+            .iter()
+            .enumerate()
+            .map(|(i, pattern)| (pattern.as_str(), i as u32))
+            .collect();
+
+        match kind {
+            CharacterizationEngineKind::AcDfa => build_current_bytewise(patvals)
+                .map(CharacterizationEngineInner::AcDfa)
+                .map(Self)
+                .map_err(|err| err.to_string()),
+            CharacterizationEngineKind::DaacBytewise => BytewiseDAACBuilder::new()
+                .match_kind(DAACMatchKind::Standard)
+                .build_with_values(patvals)
+                .map(CharacterizationEngineInner::DaacBytewise)
+                .map(Self)
+                .map_err(|err| err.to_string()),
+            CharacterizationEngineKind::DaacBytewiseNoPrefilter => BytewiseDAACBuilder::new()
+                .match_kind(DAACMatchKind::Standard)
+                .use_prefilter(false)
+                .build_with_values(patvals)
+                .map(CharacterizationEngineInner::DaacBytewise)
+                .map(Self)
+                .map_err(|err| err.to_string()),
+            CharacterizationEngineKind::DaacCharwise => CharwiseDAACBuilder::new()
+                .match_kind(DAACMatchKind::Standard)
+                .build_with_values(patvals)
+                .map(CharacterizationEngineInner::DaacCharwise)
+                .map(Self)
+                .map_err(|err| err.to_string()),
+            CharacterizationEngineKind::DaacCharwiseNoPrefilter => CharwiseDAACBuilder::new()
+                .match_kind(DAACMatchKind::Standard)
+                .use_prefilter(false)
+                .build_with_values(patvals)
+                .map(CharacterizationEngineInner::DaacCharwise)
+                .map(Self)
+                .map_err(|err| err.to_string()),
+        }
+    }
+
+    /// Counts overlapping matches through the production materialized path.
+    pub fn count_materialized(&self, text: &str) -> usize {
+        let mut count = 0;
+        let mut on_value = |_, _, _| {
+            count += 1;
+            false
+        };
+        match &self.0 {
+            CharacterizationEngineInner::AcDfa(engine) => {
+                ScanEngine::for_each_match_value(engine, text, &mut on_value);
+            }
+            CharacterizationEngineInner::DaacBytewise(engine) => {
+                for hit in engine.find_overlapping_iter(text) {
+                    let _ = hit;
+                    count += 1;
+                }
+            }
+            CharacterizationEngineInner::DaacCharwise(engine) => {
+                ScanEngine::for_each_match_value(engine, text, &mut on_value);
+            }
+        }
+        count
+    }
+
+    /// Counts overlapping matches through the production streaming path.
+    pub fn count_streaming(&self, text: &str) -> usize {
+        let mut count = 0;
+        let mut on_value = |_, _, _| {
+            count += 1;
+            false
+        };
+        match &self.0 {
+            CharacterizationEngineInner::AcDfa(engine) => {
+                ScanEngine::for_each_match_value_from_iter(engine, text.bytes(), &mut on_value);
+            }
+            CharacterizationEngineInner::DaacBytewise(engine) => {
+                for hit in engine.find_overlapping_iter_from_iter(text.bytes()) {
+                    let _ = hit;
+                    count += 1;
+                }
+            }
+            CharacterizationEngineInner::DaacCharwise(engine) => {
+                // SAFETY: `str::bytes()` yields a complete, valid UTF-8 stream.
+                for hit in unsafe { engine.find_overlapping_iter_from_iter(text.bytes()) } {
+                    let _ = hit;
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+
+    /// Returns whether the engine reports any match through the same
+    /// materialized fast path used by `ScanPlan::is_match`.
+    pub fn is_match(&self, text: &str) -> bool {
+        match &self.0 {
+            CharacterizationEngineInner::AcDfa(engine) => ScanEngine::is_match(engine, text),
+            CharacterizationEngineInner::DaacBytewise(engine) => {
+                engine.find_iter(text).next().is_some()
+            }
+            CharacterizationEngineInner::DaacCharwise(engine) => ScanEngine::is_match(engine, text),
+        }
+    }
+
+    /// Returns the engine-owned heap bytes reported by the upstream engines.
+    pub fn heap_bytes(&self) -> usize {
+        match &self.0 {
+            CharacterizationEngineInner::AcDfa(engine) => ScanEngine::heap_bytes(engine),
+            CharacterizationEngineInner::DaacBytewise(engine) => engine.heap_bytes(),
+            CharacterizationEngineInner::DaacCharwise(engine) => engine.heap_bytes(),
+        }
+    }
+
+    /// Returns whether the production DFA built a Teddy prefilter.
+    pub fn has_dfa_prefilter(&self) -> bool {
+        match &self.0 {
+            CharacterizationEngineInner::AcDfa(engine) => engine.dfa_engine.has_prefilter,
+            CharacterizationEngineInner::DaacBytewise(_)
+            | CharacterizationEngineInner::DaacCharwise(_) => false,
+        }
+    }
+}
+
+#[cfg(all(test, feature = "dfa"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bytewise_dfa_streams_even_with_teddy_prefilter() {
+        let patterns = vec![
+            ("matcherbenchmarkneedle", 0),
+            ("performancebenchmarkneedle", 1),
+            ("streamingbenchmarkneedle", 2),
+        ];
+        let matcher = build_current_bytewise(patterns).unwrap();
+        assert!(matcher.dfa_engine.has_prefilter);
+
+        let mut hits = Vec::new();
+        ScanEngine::for_each_match_value_from_iter(
+            &matcher,
+            b"xstreamingbenchmarkneedley".iter().copied(),
+            |value, start, end| {
+                hits.push((value, start, end));
+                false
+            },
+        );
+        assert_eq!(hits, vec![(2, 1, 25)]);
+    }
+
+    #[test]
+    fn bytewise_dfa_skips_teddy_for_large_pattern_sets() {
+        let patterns: Vec<String> = (0..=TEDDY_PREFILTER_MAX_PATTERNS)
+            .map(|index| format!("matcherbenchmarkneedle{index:03}"))
+            .collect();
+        let pattern_values: Vec<(&str, u32)> = patterns
+            .iter()
+            .enumerate()
+            .map(|(index, pattern)| (pattern.as_str(), index as u32))
+            .collect();
+
+        let matcher = build_current_bytewise(pattern_values).unwrap();
+        assert!(!matcher.dfa_engine.has_prefilter);
+    }
 }

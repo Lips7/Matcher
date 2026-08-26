@@ -128,3 +128,13 @@ mod simple_matcher;
 pub use simple_matcher::{
     MatcherError, SimpleMatcher, SimpleResult, SimpleTable, SimpleTableSerde,
 };
+
+/// Internal production-engine facade used by the characterization example.
+///
+/// This module is not a stable application-facing API. It is compiled only
+/// when the `_engine_characterization` feature is explicitly enabled.
+#[cfg(feature = "_engine_characterization")]
+#[doc(hidden)]
+pub mod engine_characterization {
+    pub use crate::simple_matcher::scan::{CharacterizationEngine, CharacterizationEngineKind};
+}

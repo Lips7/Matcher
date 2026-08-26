@@ -65,7 +65,7 @@ mod build;
 mod error;
 mod pattern;
 mod rule;
-mod scan;
+pub(crate) mod scan;
 mod search;
 mod state;
 pub(crate) mod tree;

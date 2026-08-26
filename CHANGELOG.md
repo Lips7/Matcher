@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Performance
+
+- **Core**: Remove the unreachable bytewise daachorse automaton when `dfa` is enabled. Matcher uses DFA for every bytewise scan path, reducing matcher heap and build work without changing scan behavior. No-DFA and charwise builders retain daachorse and its default SOG policy.
+- **Core**: Consider aho-corasick's Teddy prefilter only for dictionaries of at most 100 patterns, while retaining its pattern-selectivity heuristic.
+- **Core**: With `dfa`, materialize low-density `VariantNorm` and `Normalize` leaf transforms so charwise DAAC can use its slice API; retain streaming for Romanize and RomanizeChar.
+
+### Tooling
+
+- Replace the historical high-level engine sweep with a production-equivalent characterization facade covering materialized, streaming, hit-density, SOG eligibility, build time, and heap size.
+- Add density-threshold regret analysis across repeated characterization runs.
+
+### Documentation
+
+- Record the current `aho-corasick` / `daachorse` review and explain why `CHARWISE_DENSITY_THRESHOLD` remains 0.55: current engine choice is not a monotonic function of character density, and candidate replacement thresholds exceeded the regression guardrail.
 
 ## 0.15.5 - 2026-04-17
 
