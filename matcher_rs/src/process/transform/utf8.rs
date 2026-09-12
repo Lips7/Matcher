@@ -37,17 +37,19 @@
 ///   continuation bytes exist, and valid UTF-8 guarantees they are present.
 #[inline]
 pub(crate) unsafe fn decode_utf8_raw(bytes: &[u8], offset: usize) -> (u32, usize) {
-    // SAFETY: Caller guarantees `offset` points at a valid UTF-8 lead byte within
-    // `bytes`.
+    // SAFETY: Caller guarantees `offset` points at a valid UTF-8 lead byte
+    // within `bytes`.
     unsafe { core::hint::assert_unchecked(offset < bytes.len()) };
     let b0 = bytes[offset];
     if b0 < 0xE0 {
-        // SAFETY: 2-byte sequence; valid UTF-8 guarantees continuation byte exists.
+        // SAFETY: 2-byte sequence; valid UTF-8 guarantees continuation byte
+        // exists.
         unsafe { core::hint::assert_unchecked(offset + 1 < bytes.len()) };
         let b1 = bytes[offset + 1];
         (((b0 as u32 & 0x1F) << 6) | (b1 as u32 & 0x3F), 2)
     } else if b0 < 0xF0 {
-        // SAFETY: 3-byte sequence; valid UTF-8 guarantees 2 continuation bytes exist.
+        // SAFETY: 3-byte sequence; valid UTF-8 guarantees 2 continuation bytes
+        // exist.
         unsafe { core::hint::assert_unchecked(offset + 2 < bytes.len()) };
         let b1 = bytes[offset + 1];
         let b2 = bytes[offset + 2];
@@ -56,7 +58,8 @@ pub(crate) unsafe fn decode_utf8_raw(bytes: &[u8], offset: usize) -> (u32, usize
             3,
         )
     } else {
-        // SAFETY: 4-byte sequence; valid UTF-8 guarantees 3 continuation bytes exist.
+        // SAFETY: 4-byte sequence; valid UTF-8 guarantees 3 continuation bytes
+        // exist.
         unsafe { core::hint::assert_unchecked(offset + 3 < bytes.len()) };
         let b1 = bytes[offset + 1];
         let b2 = bytes[offset + 2];

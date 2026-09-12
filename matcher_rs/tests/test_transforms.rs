@@ -86,7 +86,8 @@ fn test_normalize_combining_characters() {
     let precomposed = text_process(ProcessType::Normalize, "caf\u{00E9}");
     assert_eq!(precomposed.as_ref(), "cafe");
 
-    // Decomposed: "cafe" + combining acute (U+0301) — "cafe" prefix still matches
+    // Decomposed: "cafe" + combining acute (U+0301) — "cafe" prefix still
+    // matches
     assert!(matcher.is_match("cafe\u{0301}"));
     // Standalone combining mark has no table entry, passes through
     let decomposed = text_process(ProcessType::Normalize, "\u{0301}");
@@ -218,21 +219,6 @@ fn test_delete_emoji_norm_gotcha() {
         "Delete strips emoji before EmojiNorm"
     );
     assert!(matcher.is_match("fire"), "literal 'fire' still matches");
-}
-
-#[test]
-fn test_none_in_composite_is_redundant() {
-    // None|Delete is silently normalized to Delete. Delete scans both
-    // original and deleted text, so the None flag adds nothing.
-    let matcher = SimpleMatcherBuilder::new()
-        .add_word(ProcessType::None | ProcessType::Delete, 1, "helloworld")
-        .build()
-        .unwrap();
-
-    assert!(matcher.is_match("helloworld"), "original text match");
-    assert!(matcher.is_match("hello world"), "Delete strips space");
-    assert!(matcher.is_match("hello-world"), "Delete strips hyphen");
-    assert!(!matcher.is_match("hallo"));
 }
 
 #[test]

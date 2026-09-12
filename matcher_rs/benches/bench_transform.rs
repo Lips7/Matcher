@@ -54,6 +54,69 @@ mod text_transform {
     }
 }
 
+// ── Fused Romanize ─────────────────────────────────────────────────────────
+// Question: What is the end-to-end cost of the fused charwise Romanize path
+// across input sizes, dense-hit/miss scenarios, and public search APIs?
+// `is_match` dense-hit cases intentionally exit on the first repeated unit;
+// `process` scans the full input and reports every matching rule once.
+
+mod fused_romanize {
+    use super::*;
+
+    const CASES: &[&str] = &[
+        "short_hit",
+        "short_miss",
+        "medium_hit",
+        "medium_miss",
+        "long_hit",
+        "long_miss",
+    ];
+
+    fn build_case(case: &str) -> (SimpleMatcher, String) {
+        let (target_len, unit) = match case {
+            "short_hit" => (32, "中国"),
+            "short_miss" => (32, "日本"),
+            "medium_hit" => (4 * 1024, "中国"),
+            "medium_miss" => (4 * 1024, "日本"),
+            "long_hit" => (200 * 1024, "中国"),
+            "long_miss" => (200 * 1024, "日本"),
+            _ => unreachable!("unknown fused Romanize case: {case}"),
+        };
+
+        let mut words = build_literal_map("cn", DEFAULT_RULE_COUNT, false);
+        words.insert(1, "中国".to_owned());
+        let matcher = SimpleMatcher::new(&wrap_table(ProcessType::Romanize, words)).unwrap();
+
+        let mut text = String::with_capacity(target_len + unit.len());
+        while text.len() < target_len {
+            text.push_str(unit);
+        }
+        let expected_hit = case.ends_with("_hit");
+        assert_eq!(
+            matcher.is_match(&text),
+            expected_hit,
+            "fused Romanize fixture {case} does not match its label"
+        );
+        (matcher, text)
+    }
+
+    #[divan::bench(args = CASES, max_time = 5)]
+    fn process(bencher: Bencher, case: &str) {
+        let (matcher, text) = build_case(case);
+        bencher.counter(BytesCount::new(text.len())).bench(|| {
+            black_box(matcher.process(black_box(&text)));
+        });
+    }
+
+    #[divan::bench(args = CASES, max_time = 5)]
+    fn is_match(bencher: Bencher, case: &str) {
+        let (matcher, text) = build_case(case);
+        bencher.counter(BytesCount::new(text.len())).bench(|| {
+            black_box(matcher.is_match(black_box(&text)));
+        });
+    }
+}
+
 // ── Combined Process Types
 // ───────────────────────────────────────────────────── Question: How do
 // multi-transform pipelines compare to single transforms?

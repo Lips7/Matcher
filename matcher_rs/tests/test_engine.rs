@@ -262,49 +262,6 @@ fn test_normalize_collision_via_raw_api() {
 }
 
 // ---------------------------------------------------------------------------
-// Engine routing: density-based dispatch
-// ---------------------------------------------------------------------------
-
-#[test]
-fn test_density_dispatch() {
-    let matcher = SimpleMatcherBuilder::new()
-        .add_word(ProcessType::None, 1, "needle")
-        .add_word(ProcessType::None, 2, "针")
-        .build()
-        .unwrap();
-
-    // Low density (mostly ASCII → bytewise path)
-    let low = format!("needle 针 {}", "a".repeat(50));
-    let ids_low: Vec<u32> = matcher.process(&low).iter().map(|r| r.word_id).collect();
-    assert!(ids_low.contains(&1), "low density: needle found");
-    assert!(ids_low.contains(&2), "low density: 针 found");
-
-    // High density (mostly CJK → charwise path)
-    let high = format!("{}needle{}", "你好世界测试国语中文", "你好世界测试国语中文");
-    assert!(matcher.is_match(&high));
-    let ids_high: Vec<u32> = matcher.process(&high).iter().map(|r| r.word_id).collect();
-    assert!(ids_high.contains(&1), "high density: needle found");
-
-    // All-ASCII patterns: ASCII pattern still found in mixed text
-    let ascii_only = SimpleMatcherBuilder::new()
-        .add_word(ProcessType::None, 1, "hello")
-        .add_word(ProcessType::None, 2, "world")
-        .build()
-        .unwrap();
-
-    assert!(ascii_only.is_match("hello 世界"));
-    assert!(
-        !ascii_only.is_match("你好世界"),
-        "no ASCII pattern in CJK text"
-    );
-
-    let r = ascii_only.process("hello 世界 world");
-    let mut ids: Vec<u32> = r.into_iter().map(|r| r.word_id).collect();
-    ids.sort();
-    assert_eq!(ids, vec![1, 2]);
-}
-
-// ---------------------------------------------------------------------------
 // AC automaton: overlapping patterns
 // ---------------------------------------------------------------------------
 
@@ -324,35 +281,6 @@ fn test_overlapping_patterns() {
         .collect();
     ids.sort();
     assert_eq!(ids, vec![1, 2, 3]);
-}
-
-// ---------------------------------------------------------------------------
-// Parallel engine compilation (large pattern sets)
-// ---------------------------------------------------------------------------
-
-#[test]
-fn test_large_pattern_set_compilation() {
-    // 150 ASCII + 150 CJK patterns → parallel engine construction
-    let ascii: Vec<String> = (0..150u32).map(|i| format!("ascii{i:03}")).collect();
-    let cjk: Vec<String> = (0..150u32).map(|i| format!("测试{i:03}")).collect();
-    let mut builder = SimpleMatcherBuilder::new();
-    for (i, w) in ascii.iter().enumerate() {
-        builder = builder.add_word(ProcessType::None, i as u32, w);
-    }
-    for (i, w) in cjk.iter().enumerate() {
-        builder = builder.add_word(ProcessType::None, i as u32 + 1000, w);
-    }
-    let matcher = builder.build().unwrap();
-
-    assert!(matcher.is_match("ascii042"));
-    assert!(matcher.is_match("测试099"));
-    assert!(!matcher.is_match("missing"));
-
-    let results = matcher.process("ascii000 测试000 some text");
-    let mut ids: Vec<u32> = results.iter().map(|r| r.word_id).collect();
-    ids.sort();
-    assert!(ids.contains(&0));
-    assert!(ids.contains(&1000));
 }
 
 // ---------------------------------------------------------------------------
@@ -434,4 +362,56 @@ fn test_mixed_ascii_cjk_rules() {
         .collect();
     ids.sort_unstable();
     assert_eq!(ids, vec![1, 2]);
+
+    // Force charwise dispatch with the same mixed pattern set and confirm its
+    // automaton still reports the ASCII pattern.
+    let mut ids: Vec<u32> = matcher
+        .process("你好世界测试国语中文abc你好世界测试国语中文")
+        .into_iter()
+        .map(|r| r.word_id)
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, vec![1, 2]);
+}
+
+#[test]
+fn test_large_mixed_dictionary_preserves_rule_ids() {
+    let mut builder = SimpleMatcherBuilder::new();
+    let mut words = Vec::new();
+    for i in 0..150 {
+        for (id, word) in [
+            (i, format!("ascii{i:03}")),
+            (i + 1000, format!("测试{i:03}")),
+        ] {
+            builder = builder.add_word(ProcessType::None, id, word.clone());
+            words.push(word);
+        }
+    }
+    let matcher = builder.build().unwrap();
+
+    // Exercise both text-density routes with the same compiled dictionary.
+    for text in [
+        "ascii042 测试099".to_owned(),
+        format!("ascii042 测试099{}", "你好世界".repeat(100)),
+    ] {
+        assert!(matcher.is_match(&text));
+        let mut ids: Vec<_> = matcher
+            .process(&text)
+            .into_iter()
+            .map(|r| r.word_id)
+            .collect();
+        ids.sort_unstable();
+        assert_eq!(ids, vec![42, 1099]);
+    }
+
+    let text = words.join(" ");
+    let mut ids: Vec<_> = matcher
+        .process(&text)
+        .into_iter()
+        .map(|r| r.word_id)
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, (0..150).chain(1000..1150).collect::<Vec<_>>());
+    assert!(!matcher.is_match("missing 你好世界"));
+    assert!(matcher.process("missing 你好世界").is_empty());
 }

@@ -232,7 +232,8 @@ impl RuleSet {
     /// Returns the hot-path metadata for a given rule index.
     #[inline(always)]
     pub(super) fn info(&self, rule_idx: usize) -> RuleInfo {
-        // SAFETY: `rule_idx` originates from a valid scan hit; bounded by construction.
+        // SAFETY: `rule_idx` originates from a valid scan hit; bounded by
+        // construction.
         unsafe { core::hint::assert_unchecked(rule_idx < self.rule_info.len()) };
         self.rule_info[rule_idx]
     }
@@ -292,7 +293,8 @@ impl RuleSet {
     /// `touched_indices`).
     #[inline(always)]
     pub(super) fn result_at<'a>(&'a self, rule_idx: usize) -> SimpleResult<'a> {
-        // SAFETY: `rule_idx` originates from a valid scan (e.g. `touched_indices`).
+        // SAFETY: `rule_idx` originates from a valid scan (e.g.
+        // `touched_indices`).
         unsafe { core::hint::assert_unchecked(rule_idx < self.rules.len()) };
         let rule = &self.rules[rule_idx];
         SimpleResult {
@@ -374,9 +376,9 @@ impl RuleSet {
         let generation = ss.generation;
         let info = self.info(rule_idx);
 
-        // SAFETY: `rule_idx` is bounded by construction; all parallel arrays have the
-        // same length (allocated in `SimpleMatchState::prepare` to at least
-        // `rules.len()`).
+        // SAFETY: `rule_idx` is bounded by construction; all parallel arrays
+        // have the same length (allocated in
+        // `SimpleMatchState::prepare` to at least `rules.len()`).
         unsafe {
             core::hint::assert_unchecked(rule_idx < ss.rule_states.len());
             core::hint::assert_unchecked(rule_idx < ss.matrix.len());

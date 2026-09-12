@@ -244,10 +244,6 @@ impl SimpleMatcher {
         let mut dedup_entries: Vec<Vec<PatternEntry>> = Vec::with_capacity(rule_count_hint);
         let mut rules: Vec<Rule> = Vec::with_capacity(rule_count_hint);
         let mut rule_infos: Vec<RuleInfo> = Vec::with_capacity(rule_count_hint);
-        let mut rule_key_to_idx: FoldHashMap<(ProcessType, u32), usize> =
-            FoldHashMap::with_capacity(rule_count_hint);
-
-        let mut next_pattern_id: usize = 0;
         let mut dedup_patterns = Vec::with_capacity(rule_count_hint);
         let mut pattern_id_map: FoldHashMap<Cow<'_, str>, usize> =
             FoldHashMap::with_capacity(rule_count_hint);
@@ -256,6 +252,7 @@ impl SimpleMatcher {
         let mut not_splits: FoldHashMap<&str, i32> = FoldHashMap::new();
         for (&process_type, rule_map) in process_type_word_map {
             let word_process_type = process_type - ProcessType::Delete;
+            let process_type_index = process_type_index_table[process_type.bits() as usize];
 
             for (&rule_id, rule_str) in rule_map {
                 if rule_str.as_ref().is_empty() {
@@ -309,27 +306,15 @@ impl SimpleMatcher {
                     has_not,
                 };
 
-                // ── Upsert rule ──────────────────────────────
-                let rule_idx =
-                    if let Some(&existing_idx) = rule_key_to_idx.get(&(process_type, rule_id)) {
-                        rules[existing_idx] = Rule {
-                            segment_counts,
-                            rule_id,
-                            pattern: rule_str.as_ref().to_owned(),
-                        };
-                        rule_infos[existing_idx] = info;
-                        existing_idx
-                    } else {
-                        let idx = rules.len();
-                        rule_key_to_idx.insert((process_type, rule_id), idx);
-                        rules.push(Rule {
-                            segment_counts,
-                            rule_id,
-                            pattern: rule_str.as_ref().to_owned(),
-                        });
-                        rule_infos.push(info);
-                        idx
-                    };
+                // The normalized nested map guarantees one entry per
+                // (process_type, rule_id), so this rule is always new.
+                let rule_idx = rules.len();
+                rules.push(Rule {
+                    segment_counts,
+                    rule_id,
+                    pattern: rule_str.as_ref().to_owned(),
+                });
+                rule_infos.push(info);
 
                 // ── Emit deduplicated patterns per segment ───
                 for (offset, &segment_key) in and_splits.keys().chain(not_splits.keys()).enumerate()
@@ -350,21 +335,21 @@ impl SimpleMatcher {
                     };
 
                     // Split on '|' for OR alternatives within this segment.
-                    // Each alternative becomes a separate AC pattern mapping to the
-                    // same segment offset — any single alternative matching satisfies
+                    // Each alternative becomes a separate AC pattern mapping to
+                    // the same segment offset — any single
+                    // alternative matching satisfies
                     // the segment.
                     for alternative in segment_key.split('|') {
                         if alternative.is_empty() {
                             continue;
                         }
-                        // Parse \b word boundary markers at start/end of the alternative.
+                        // Parse \b word boundary markers at start/end of the
+                        // alternative.
                         let (boundary_flags, inner) = parse_boundary_markers(alternative);
                         if inner.is_empty() {
                             continue;
                         }
                         for ac_word in reduce_text_process_emit(word_process_type, inner) {
-                            let process_type_index =
-                                process_type_index_table[process_type.bits() as usize];
                             let entry = PatternEntry {
                                 rule_idx: rule_idx as u32,
                                 offset: offset as u8,
@@ -373,10 +358,9 @@ impl SimpleMatcher {
                                 boundary: boundary_flags,
                             };
                             let Some(&dedup_id) = pattern_id_map.get(ac_word.as_ref()) else {
-                                pattern_id_map.insert(ac_word.clone(), next_pattern_id);
+                                pattern_id_map.insert(ac_word.clone(), dedup_patterns.len());
                                 dedup_entries.push(vec![entry]);
                                 dedup_patterns.push(ac_word);
-                                next_pattern_id += 1;
                                 continue;
                             };
                             dedup_entries[dedup_id].push(entry);

@@ -136,7 +136,8 @@ fn build_result_array<'a>(
     for (i, r) in results.iter().enumerate() {
         let obj = build_result_object(env, class, init, r)?;
         array.set_element(env, i, &obj)?;
-        // Delete local ref immediately — prevents accumulation across large batches.
+        // Delete local ref immediately — prevents accumulation across large
+        // batches.
         env.delete_local_ref(obj);
     }
     Ok(array)
@@ -365,7 +366,8 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchProces
         for (i, results) in all_results.iter().enumerate() {
             let inner = build_result_array(env, &class, init, results)?;
             outer.set_element(env, i, &inner)?;
-            // Delete inner array local ref — prevents accumulation across large batches.
+            // Delete inner array local ref — prevents accumulation across large
+            // batches.
             env.delete_local_ref(inner);
         }
 
@@ -403,7 +405,8 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchFindMa
             if let Some(result) = result {
                 let obj = build_result_object(env, &class, init, result)?;
                 array.set_element(env, i, &obj)?;
-                // Delete local ref immediately — prevents accumulation across large batches.
+                // Delete local ref immediately — prevents accumulation across
+                // large batches.
                 env.delete_local_ref(obj);
             }
         }

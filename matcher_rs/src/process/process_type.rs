@@ -58,7 +58,8 @@ bitflags! {
     /// let raw = combined.bits();
     /// assert_eq!(ProcessType::from_bits_retain(raw), combined);
     ///
-    /// // Including `None` keeps the raw-text path alongside transformed ones.
+    /// // Raw flags can contain None; matcher construction strips it when
+    /// // combined with another flag. None | Delete behaves like Delete.
     /// let raw_and_deleted = ProcessType::None | ProcessType::Delete;
     /// assert!(raw_and_deleted.contains(ProcessType::None));
     /// assert!(raw_and_deleted.contains(ProcessType::Delete));

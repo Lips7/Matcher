@@ -16,7 +16,7 @@
 //! - `SIZES=...`, `PAT_CJK=...`, `TEXT_CJK=...`
 //! - `SCENARIOS=miss,sparse,dense,early`
 //! - `SOG=eligible,ineligible`
-//! - `ITERS=...`, `BUILD_ITERS=...`, `TEXT_BYTES=...`
+//! - `ITERS=...`, `BUILD_ITERS=...`, `TEXT_BYTES=...`, `SAMPLE_MS=...`
 
 use std::{collections::HashSet, env, hint::black_box, str::FromStr, time::Instant};
 
@@ -265,14 +265,14 @@ fn measure(
     mode: ScanMode,
     text: &str,
     iters: usize,
+    target_sample_seconds: f64,
 ) -> (f64, usize, usize) {
-    const TARGET_SAMPLE_SECONDS: f64 = 0.001;
     const MAX_CALLS_PER_SAMPLE: usize = 100_000;
 
     let probe_start = Instant::now();
     let mut result = black_box(run_mode(engine, mode, text));
     let probe_seconds = probe_start.elapsed().as_secs_f64().max(f64::EPSILON);
-    let calls_per_sample = (TARGET_SAMPLE_SECONDS / probe_seconds)
+    let calls_per_sample = (target_sample_seconds / probe_seconds)
         .ceil()
         .clamp(1.0, MAX_CALLS_PER_SAMPLE as f64) as usize;
 
@@ -340,6 +340,11 @@ fn main() {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(200_000);
+    let sample_ms = env::var("SAMPLE_MS")
+        .ok()
+        .and_then(|value| value.parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or(1.0);
 
     let total = engines.len()
         * sizes.len()
@@ -350,7 +355,7 @@ fn main() {
         * text_cjk.len();
     let mut done = 0usize;
     eprintln!(
-        "characterize_engines: {total} measurements, {iters} search iterations, {build_iters} build iterations"
+        "characterize_engines: {total} measurements, {iters} search iterations, {build_iters} build iterations, {sample_ms} ms samples"
     );
     println!(
         "engine,mode,n,pat_cjk,text_cjk,char_density,scenario,sog_eligibility,dfa_prefilter,build_us,heap_bytes,median_us,throughput_mbps,text_bytes,matches,calls_per_sample"
@@ -373,7 +378,7 @@ fn main() {
                                 let density = bytecount::num_chars(text.as_bytes()) as f64
                                     / text.len() as f64;
                                 let (median_seconds, matches, calls_per_sample) =
-                                    measure(&engine, mode, &text, iters);
+                                    measure(&engine, mode, &text, iters, sample_ms / 1_000.0);
                                 let throughput =
                                     text.len() as f64 / (1024.0 * 1024.0) / median_seconds;
                                 done += 1;

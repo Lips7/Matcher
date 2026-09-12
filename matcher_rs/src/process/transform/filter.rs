@@ -114,7 +114,8 @@ impl<'a, F: CodepointFilter<'a>> Iterator for FilterIterator<'a, F> {
                         return Some(s[0]);
                     }
                     FilterAction::ReplaceCodepoint(cp) => {
-                        // SAFETY: filter implementations produce valid codepoints.
+                        // SAFETY: filter implementations produce valid
+                        // codepoints.
                         let ch = unsafe { char::from_u32_unchecked(cp) };
                         let len = ch.len_utf8();
                         ch.encode_utf8(&mut self.buf);
@@ -132,7 +133,8 @@ impl<'a, F: CodepointFilter<'a>> Iterator for FilterIterator<'a, F> {
             match self.filter.filter_codepoint(cp) {
                 FilterAction::Keep => {
                     self.offset += char_len;
-                    // Point remaining at continuation bytes in source — no copy.
+                    // Point remaining at continuation bytes in source — no
+                    // copy.
                     if char_len > 1 {
                         self.remaining = &self.bytes[self.offset - (char_len - 1)..self.offset];
                     }

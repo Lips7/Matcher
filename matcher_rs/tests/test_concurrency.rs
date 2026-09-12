@@ -83,7 +83,8 @@ fn test_concurrent_same_state_matrix() {
 #[test]
 fn test_reentrant_scan_panics() {
     // Calling any matcher method from within a for_each_match callback on the
-    // same thread must panic with a clear message — not produce aliased-&mut UB.
+    // same thread must panic with a clear message — not produce aliased-&mut
+    // UB.
     let matcher = Arc::new(
         SimpleMatcherBuilder::new()
             .add_word(ProcessType::None, 1, "hello")
@@ -94,8 +95,9 @@ fn test_reentrant_scan_panics() {
     let m = Arc::clone(&matcher);
     let result = thread::spawn(move || {
         m.for_each_match("hello world", |_r| {
-            // Nested scan on the same thread — process always uses walk_and_scan_with
-            // and must trigger the ScanGuard panic.
+            // Nested scan on the same thread — process always uses
+            // walk_and_scan_with and must trigger the ScanGuard
+            // panic.
             let _ = m.process("hello");
             false
         });

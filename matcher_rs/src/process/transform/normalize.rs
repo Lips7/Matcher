@@ -11,8 +11,6 @@
 //! [`filter_bytes`](NormalizeMatcher::filter_bytes) (yields bytes one at a time
 //! for fused normalize-scan without allocation).
 
-use std::borrow::Cow;
-
 use super::{
     filter::{CodepointFilter, FilterAction, FilterIterator},
     page_table::{
@@ -67,11 +65,10 @@ impl<'a> CodepointFilter<'a> for NormalizeFilter<'a> {
 ///
 /// L2 entries encode `(byte_offset << 8) | byte_length` into a shared string
 /// buffer, same layout as [`super::romanize::RomanizeMatcher`].
-#[derive(Clone)]
 pub(crate) struct NormalizeMatcher {
     l1: Box<[u16]>,
     l2: Box<[u32]>,
-    strings: Cow<'static, str>,
+    strings: &'static str,
 }
 
 impl NormalizeMatcher {
@@ -84,7 +81,7 @@ impl NormalizeMatcher {
         StrReplaceFindIter {
             l1: &self.l1,
             l2: &self.l2,
-            strings: self.strings.as_ref(),
+            strings: self.strings,
             text,
             byte_offset: 0,
         }
@@ -108,11 +105,7 @@ impl NormalizeMatcher {
     /// Decodes L1/L2 page tables from build-time binary artifacts.
     pub(crate) fn new(l1: &'static [u8], l2: &'static [u8], strings: &'static str) -> Self {
         let (l1, l2) = decode_page_table(l1, l2);
-        Self {
-            l1,
-            l2,
-            strings: Cow::Borrowed(strings),
-        }
+        Self { l1, l2, strings }
     }
 
     /// Returns a streaming byte iterator over the normalized form of `text`.
@@ -129,7 +122,7 @@ impl NormalizeMatcher {
             NormalizeFilter {
                 l1: &self.l1,
                 l2: &self.l2,
-                strings: self.strings.as_ref(),
+                strings: self.strings,
             },
         )
     }

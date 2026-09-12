@@ -4,14 +4,14 @@
 
 To contribute to Matcher, please ensure you have the following tools installed:
 
-- **Rust Nightly**: Configured in [rust-toolchain.toml](file:///Users/lippsapple/Personal/project/Matcher/rust-toolchain.toml). Install via [rustup](https://rustup.rs/).
+- **Rust Nightly**: Configured in [rust-toolchain.toml](./rust-toolchain.toml). Install via [rustup](https://rustup.rs/).
 - **just**: Command runner. Install via `cargo install just` or your system package manager.
 - **cargo-nextest**: Test runner. Install via `cargo install cargo-nextest`.
-- **cargo-all-features**: For checking/testing all cargo features. Install via `cargo install cargo-all-features`.
+- **cargo-all-features**: For checking/testing configured Cargo feature combinations. Install via `cargo install cargo-all-features`.
 - **prek**: Pre-commit runner. Install via `cargo install prek`.
 - **uv**: Python package/environment manager. Install via [astral.sh/uv](https://astral.sh/uv/).
-- **Python (>= 3.8)**: Required for Python bindings (`matcher_py`) and benchmarking.
-- **Java (>= 21)** & **Maven**: Required for Java bindings (`matcher_java`).
+- **Python**: The bindings declare Python >= 3.8; benchmark and maintenance scripts require >= 3.10. `matcher_py/` and `scripts/` have separate environments: run `uv sync` in the project you are working on.
+- **Java (>= 21)**: Required for Java bindings (`matcher_java`). The `just` recipes use the included Maven wrapper, `matcher_java/mvnw`.
 - **C compiler** (e.g. `cc` / `clang` / `gcc`): Required for C bindings (`matcher_c`).
 
 ## Development Workflow
@@ -31,10 +31,12 @@ Use hyphens, not slashes. Keep names short and descriptive.
 ```shell
 just check          # Fast type-check (seconds)
 just fmt            # Auto-format all Rust code
-just test-quick     # Default-feature tests (~30s)
-just test-rs        # Full feature matrix + doctests
+just test-quick     # Default-feature Rust tests
+just test-rs        # Configured feature combinations + doctests
 just test           # All languages (Rust + Python + Java + C)
 ```
+
+The current `cargo-all-features` allowlist in [matcher_rs/Cargo.toml](./matcher_rs/Cargo.toml) covers no features and `perf`. To also exercise the combined optional features, run `cargo nextest run -p matcher_rs --all-features`; this is not an exhaustive feature matrix.
 
 ### Pre-commit Checks
 
@@ -44,7 +46,7 @@ Pre-commit hooks are configured in `.pre-commit-config.yaml`. Run before committ
 prek run
 ```
 
-This runs `cargo fmt`, `clippy`, `cargo doc`, and language-specific linters.
+Hooks run according to the staged file paths: Rust formatting checks, Clippy, documentation builds, and language-specific linters. The Ruff hook can apply fixes. Use `just lint-check` for the repository-wide checks.
 
 ### Commit Messages
 
@@ -62,7 +64,7 @@ test: add proptest for Delete transform edge cases
 
 - Fill out the [PR template](./.github/PULL_REQUEST_TEMPLATE.md)
 - Keep PRs focused on a single concern
-- Run the full test suite before submitting: `just lint && just test`
+- Run the full test suite before submitting: `just lint-check && just test`
 - Update `DESIGN.md` if you change non-trivial internals
 
 ### Benchmarking
@@ -70,8 +72,9 @@ test: add proptest for Delete transform edge cases
 If your change touches the hot path, measure before and after:
 
 ```shell
-just bench-search --quick    # ~2 min, directional signal
-just bench-search            # ~15 min, authoritative measurement
+just bench-search --quick    # Smoke run: one repeat, no warmup
+just bench-search            # Repeated search and transform measurements
+just bench-build             # Construction measurements
 ```
 
 Compare results:
@@ -79,6 +82,10 @@ Compare results:
 ```shell
 just bench-compare path/to/baseline path/to/candidate
 ```
+
+Results are saved under `scripts/bench_records/` with a manifest and raw measurements. Run serially with low background load. A quick run cannot establish stability: one repeat has no measurable between-run spread.
+
+For acceptance, build the baseline and candidate with identical settings, verify matching results, and alternate their runs. Evaluate each affected scenario rather than only an overall average. For small differences, require a confidence interval that resolves the agreed regression bound; stop and report inconclusive results when noise remains too large. Record construction time and memory when relevant. See [the architecture guide](./DESIGN.md#performance-evidence) for the current experiment gate.
 
 ## Project Structure
 

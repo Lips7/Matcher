@@ -81,7 +81,8 @@ impl<'a, const CHECK_ASCII: bool> Iterator for StrReplaceFindIter<'a, CHECK_ASCI
                 continue;
             }
 
-            // SAFETY: positioned at a non-ASCII lead byte in a valid UTF-8 `&str`.
+            // SAFETY: positioned at a non-ASCII lead byte in a valid UTF-8
+            // `&str`.
             let (cp, char_len) = unsafe { decode_utf8_raw(bytes, start) };
             self.byte_offset += char_len;
 

@@ -10,7 +10,8 @@ use std::collections::HashMap;
 use matcher_rs::{ProcessType, SimpleMatcher, SimpleMatcherBuilder, SimpleResult};
 
 fn main() {
-    // ── 1. Builder API ──────────────────────────────────────────────────────────
+    // ── 1. Builder API
+    // ──────────────────────────────────────────────────────────
     println!("=== 1. Builder API ===\n");
 
     let matcher = SimpleMatcherBuilder::new()
@@ -22,14 +23,16 @@ fn main() {
 
     println!("Built matcher with 3 rules: hello(1), world(2), rust(3)");
 
-    // ── 2. is_match ─────────────────────────────────────────────────────────────
+    // ── 2. is_match
+    // ─────────────────────────────────────────────────────────────
     println!("\n=== 2. is_match ===\n");
 
     println!("  \"hello world\"  => {}", matcher.is_match("hello world"));
     println!("  \"goodbye\"      => {}", matcher.is_match("goodbye"));
     println!("  \"\"             => {}", matcher.is_match(""));
 
-    // ── 3. process — collect all matching rules ─────────────────────────────────
+    // ── 3. process — collect all matching rules
+    // ─────────────────────────────────
     println!("\n=== 3. process ===\n");
 
     let results = matcher.process("hello world, welcome to rust");
@@ -39,7 +42,8 @@ fn main() {
         println!("    word_id={}, word=\"{}\"", r.word_id, r.word);
     }
 
-    // ── 4. process_into — reuse allocation across searches ──────────────────────
+    // ── 4. process_into — reuse allocation across searches
+    // ──────────────────────
     println!("\n=== 4. process_into ===\n");
 
     let texts = ["hello world", "rust is great", "nothing here", "hello rust"];
@@ -72,7 +76,8 @@ fn main() {
     });
     println!("  Early exit (stopped={stopped}): {first_only:?}");
 
-    // ── 6. find_match — first matching rule ────────────────────────────────────
+    // ── 6. find_match — first matching rule
+    // ────────────────────────────────────
     println!("\n=== 6. find_match ===\n");
 
     if let Some(r) = matcher.find_match("hello world") {
@@ -80,7 +85,8 @@ fn main() {
     }
     println!("  No match: {:?}", matcher.find_match("no keywords here"));
 
-    // ── 7. Logical operators ────────────────────────────────────────────────────
+    // ── 7. Logical operators
+    // ────────────────────────────────────────────────────
     println!("\n=== 7. Logical Operators ===\n");
 
     // AND: both sub-patterns must appear (order-independent)
@@ -209,7 +215,8 @@ fn main() {
         full.is_match("bright darken color")
     );
 
-    // ── 9. HashMap construction (for serde / dynamic scenarios) ─────────────────
+    // ── 9. HashMap construction (for serde / dynamic scenarios)
+    // ─────────────────
     println!("\n=== 9. HashMap Construction ===\n");
 
     let table: HashMap<ProcessType, HashMap<u32, &str>> = HashMap::from([(

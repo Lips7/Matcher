@@ -29,7 +29,6 @@ use crate::process::{
 /// [`super::transform`]. Instances are created by `build_transform_step` and
 /// cached in `TRANSFORM_STEP_CACHE` for the lifetime of the process. The
 /// [`apply`](Self::apply) method provides a uniform dispatch point.
-#[derive(Clone)]
 pub(crate) enum TransformStep {
     /// Raw-text path; returns the input unchanged.
     None,

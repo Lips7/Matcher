@@ -102,8 +102,8 @@ static WORD_BYTE_LUT: [u8; 256] = {
 #[inline(always)]
 fn check_word_boundary(text: &[u8], start: usize, end: usize, flags: u8) -> bool {
     if flags & BOUNDARY_LEFT != 0 && start > 0 {
-        // SAFETY: `start > 0` guard above; `start` is a valid match offset within
-        // `text`.
+        // SAFETY: `start > 0` guard above; `start` is a valid match offset
+        // within `text`.
         unsafe { core::hint::assert_unchecked(start < text.len()) };
         let prev = text[start - 1];
         let curr = text[start];
@@ -112,8 +112,8 @@ fn check_word_boundary(text: &[u8], start: usize, end: usize, flags: u8) -> bool
         }
     }
     if flags & BOUNDARY_RIGHT != 0 && end < text.len() {
-        // SAFETY: `end < text.len()` guard above; match end is always >= 1 (non-empty
-        // pattern).
+        // SAFETY: `end < text.len()` guard above; match end is always >= 1
+        // (non-empty pattern).
         unsafe { core::hint::assert_unchecked(end >= 1) };
         let prev = text[end - 1];
         let next = text[end];
@@ -393,7 +393,8 @@ impl SimpleMatcher {
         // already active on this thread (e.g. from a for_each_match callback).
         let _guard = ScanGuard::acquire();
         // SAFETY: `#[thread_local]` guarantees single-thread ownership; the
-        // ScanGuard above enforces non-re-entrancy so no aliased &mut can exist.
+        // ScanGuard above enforces non-re-entrancy so no aliased &mut can
+        // exist.
         let state = unsafe { &mut *SIMPLE_MATCH_STATE.get() };
         state.prepare(self.rules.len());
         let mut ss = state.as_scan_state();
@@ -432,7 +433,8 @@ impl SimpleMatcher {
 
         // Maps tree node index -> arena index for its text.
         let mut node_arena: Vec<usize> = vec![0; walk.num_variants];
-        // Maps tree node index -> variant index used in ScanContext::text_index.
+        // Maps tree node index -> variant index used in
+        // ScanContext::text_index.
         let mut node_variant: Vec<usize> = vec![0; walk.num_variants];
         let mut variant_counter = 1usize;
         let mut stopped = false;

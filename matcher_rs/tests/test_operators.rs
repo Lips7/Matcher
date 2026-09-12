@@ -23,7 +23,8 @@ fn test_and_requires_all_segments() {
     // ID 2: requires 2× "hello" + 1× "world"
     assert!(matcher.is_match("hello hello world"));
     {
-        // Isolated: 1× "hello" + 1× "world" is NOT enough for "hello&world&hello"
+        // Isolated: 1× "hello" + 1× "world" is NOT enough for
+        // "hello&world&hello"
         let m2 = SimpleMatcherBuilder::new()
             .add_word(ProcessType::None, 2, "hello&world&hello")
             .build()

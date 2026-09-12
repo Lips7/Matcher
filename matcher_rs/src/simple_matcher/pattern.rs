@@ -264,8 +264,8 @@ impl PatternIndex {
 
         for (dedup_idx, &(start, len)) in self.ranges.iter().enumerate() {
             if len == 1 {
-                // SAFETY: `len == 1` and `start` comes from `self.ranges`, which is built from
-                // valid indices.
+                // SAFETY: `len == 1` and `start` comes from `self.ranges`,
+                // which is built from valid indices.
                 unsafe { core::hint::assert_unchecked(start < self.entries.len()) };
                 if let Some(encoded) = Self::try_encode_direct(&self.entries[start], rule_info) {
                     value_map.push(encoded);
@@ -304,9 +304,9 @@ impl PatternIndex {
     #[inline(always)]
     pub(super) fn dispatch_indirect(&self, raw_value: u32) -> &[PatternEntry] {
         let pattern_idx = raw_value as usize;
-        // SAFETY: Caller verified `DIRECT_ENCODED_BIT` is clear; `pattern_idx` is a
-        // valid dedup index assigned during construction. `start + len` is
-        // within `entries` by construction invariant.
+        // SAFETY: Caller verified `DIRECT_ENCODED_BIT` is clear; `pattern_idx`
+        // is a valid dedup index assigned during construction. `start +
+        // len` is within `entries` by construction invariant.
         unsafe {
             core::hint::assert_unchecked(raw_value & DIRECT_ENCODED_BIT == 0);
             core::hint::assert_unchecked(pattern_idx < self.ranges.len());

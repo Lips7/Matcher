@@ -45,7 +45,7 @@ It's helpful for
 └─────────────────────────────────────────────────────────────┘
 ```
 
-All sub-patterns are deduplicated into a single Aho-Corasick automaton for O(N) text scanning. Text transformations share a prefix trie so `VariantNorm|Delete` reuses the VariantNorm result. For simple literal matchers without transforms, `is_match` delegates directly to the AC automaton — skipping TLS state setup entirely.
+All sub-patterns are deduplicated into one pattern set shared by bytewise and charwise Aho-Corasick automata. Each scan selects one engine; its cost depends on text length and the number of reported hits. Text transformations share a prefix trie so `VariantNorm|Delete` reuses the VariantNorm result. For simple literal matchers without transforms, `is_match` delegates directly to the AC automaton — skipping TLS state setup entirely.
 
 For the full narrative walkthrough, see the [Design Document](./DESIGN.md).
 
@@ -63,7 +63,7 @@ For the full narrative walkthrough, see the [Design Document](./DESIGN.md).
   - **RomanizeChar**: Convert CJK characters to romanized form without boundary spaces.
     Example: `西安` -> `xian`, matches `洗按` and `先` -> `xian`
   - **EmojiNorm**: Convert emoji to English words (CLDR short names) and strip modifiers.
-    Example: `👍🏽` -> `thumbs_up`, `🔥` -> `fire`
+    Example: `👍🏽` -> ` thumbs_up`, `🔥` -> ` fire`
 - **AND OR NOT Word Matching**:
   - Takes into account the number of repetitions of words.
   - `&` (AND): `hello&world` matches `hello world` and `world,hello`

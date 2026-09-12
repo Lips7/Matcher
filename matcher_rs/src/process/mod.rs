@@ -39,7 +39,8 @@ fn reduce_text_process_inner<'a>(
     let mut text_list = vec![Cow::Borrowed(text)];
 
     for process_type_bit in process_type.iter() {
-        // SAFETY invariant: text_list is seeded with `text` above and only grows.
+        // SAFETY invariant: text_list is seeded with `text` above and only
+        // grows.
         let Some(current) = text_list.last_mut() else {
             unreachable!()
         };

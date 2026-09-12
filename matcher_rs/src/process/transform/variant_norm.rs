@@ -71,16 +71,16 @@ impl<'a> Iterator for VariantNormFindIter<'a> {
             }
 
             let start = self.byte_offset;
-            // SAFETY: SIMD skip positioned `start` at a non-ASCII byte in a valid UTF-8
-            // `&str`.
+            // SAFETY: SIMD skip positioned `start` at a non-ASCII byte in a
+            // valid UTF-8 `&str`.
             let (cp, char_len) = unsafe { decode_utf8_raw(bytes, start) };
             self.byte_offset += char_len;
 
             if let Some(mapped_cp) = page_table_lookup(cp, self.l1, self.l2)
                 && mapped_cp != cp
             {
-                // SAFETY: Page table values are valid Unicode codepoints assigned at build
-                // time.
+                // SAFETY: Page table values are valid Unicode codepoints
+                // assigned at build time.
                 let mapped = unsafe {
                     core::hint::assert_unchecked(mapped_cp <= 0x10FFFF);
                     char::from_u32_unchecked(mapped_cp)
@@ -97,7 +97,6 @@ impl<'a> Iterator for VariantNormFindIter<'a> {
 /// and half-width katakana→full-width. Each non-zero L2
 /// entry is the Unicode codepoint of the normalized equivalent. Constructed
 /// once from build-time binary artifacts via [`VariantNormMatcher::new`].
-#[derive(Clone)]
 pub(crate) struct VariantNormMatcher {
     l1: Box<[u16]>,
     l2: Box<[u32]>,

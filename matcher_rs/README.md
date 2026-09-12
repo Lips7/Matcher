@@ -32,7 +32,7 @@ Rules → parse & dedup → build transform trie → compile AC automata
 Query text → walk trie (transform + scan each variant) → evaluate rules → results
 ```
 
-All sub-patterns across all rules are deduplicated into a single Aho-Corasick automaton for O(N) text scanning. Text transformations share a prefix trie so `VariantNorm|Delete` reuses the VariantNorm result rather than recomputing it. Per-rule state uses generation-stamped sparse sets for O(1) amortized reset between queries.
+All sub-patterns are deduplicated into one pattern set shared by bytewise and charwise Aho-Corasick automata. Each scan selects one engine; its cost depends on text length and the number of reported hits. Text transformations share a prefix trie so `VariantNorm|Delete` reuses the VariantNorm result rather than recomputing it. Per-rule state uses generation stamps to avoid clearing every rule on ordinary queries; storage growth and generation wraparound still require bulk work.
 
 ## ProcessType
 
@@ -46,13 +46,13 @@ Controls which text transformations are applied before matching:
 | `Normalize` | NFKC casefold + numeric: `ＡＢⅣ①` → `ab41` |
 | `Romanize` | CJK → space-separated romanization: `你好` → ` ni hao`, `한글` → ` han geul` |
 | `RomanizeChar` | CJK → romanization (no spaces): `你好` → `nihao` |
-| `EmojiNorm` | Emoji → English words (CLDR short names): `👍🏽` → `thumbs_up`, `🔥` → `fire` |
+| `EmojiNorm` | Emoji → English words (CLDR short names): `👍🏽` → ` thumbs_up`, `🔥` → ` fire` |
 
 Compose with `|`: `ProcessType::VariantNorm | ProcessType::Delete`. Pre-defined aliases: `DeleteNormalize`, `VariantNormDeleteNormalize`.
 
 **Note:** `EmojiNorm` does not compose usefully with `Delete` — Delete removes emoji before EmojiNorm can see them. Use `EmojiNorm | Normalize` for emoji→word matching.
 
-Including `None` in a composite type keeps the raw-text path alongside transformed variants — one sub-pattern can match raw text while another matches the transformed variant.
+`None` combined with another flag is normalized away: `None | Delete` behaves like `Delete`. Add a separate rule under `None` when you explicitly need raw-text matching. Delete already scans both original and deleted variants.
 
 ## Rule Syntax
 
@@ -85,12 +85,12 @@ let results = reduce_text_process(ProcessType::VariantNormDeleteNormalize, "你�
 use matcher_rs::{ProcessType, SimpleMatcherBuilder};
 
 let matcher = SimpleMatcherBuilder::new()
-    .add_word(ProcessType::VariantNorm, 1, "你好")
-    .add_word(ProcessType::VariantNorm, 2, "世界")
+    .add_word(ProcessType::VariantNorm, 1, "你好&世界")
     .build()
     .unwrap();
 
-let results = matcher.process("你好，世界！");
+assert!(matcher.is_match("你好，世界！"));
+assert!(!matcher.is_match("你好"));
 ```
 
 ### OR Matching
@@ -155,7 +155,7 @@ assert!(matcher.is_match("bright darken color"));  // "darken" ≠ "\bdark\b"
 
 ### Callback & Early-Exit API
 
-Beyond `process()` (returns `Vec`) and `process_into()` (reuses `Vec`), two zero/low-allocation query methods are available:
+Beyond `process()` (returns `Vec`) and `process_into()` (appends to a caller-owned `Vec`), two query methods avoid allocating a result vector. Internal scan state and transformed text may still allocate:
 
 ```rust
 use matcher_rs::{ProcessType, SimpleMatcherBuilder};
@@ -167,7 +167,7 @@ let matcher = SimpleMatcherBuilder::new()
     .build()
     .unwrap();
 
-// for_each_match — zero-allocation callback, early exit by returning true
+// for_each_match — returning true stops callbacks after scanning completes
 let mut ids = Vec::new();
 matcher.for_each_match("hello world", |r| {
     ids.push(r.word_id);
@@ -175,7 +175,7 @@ matcher.for_each_match("hello world", |r| {
 });
 assert_eq!(ids.len(), 2);
 
-// find_match — first matching rule (early exit)
+// find_match — stops scanning once a rule is conclusively satisfied
 let first = matcher.find_match("hello world").unwrap();
 assert!(first.word_id == 1 || first.word_id == 2);
 ```
@@ -184,54 +184,19 @@ For more examples, run `cargo run --example basic -p matcher_rs` or see [test_op
 
 ## Feature Flags
 
-| Flag | Default | Effect |
-|------|---------|--------|
-| `perf` | on | Meta-feature enabling `dfa` + `simd_runtime_dispatch` |
-| `dfa` | via `perf` | `aho-corasick` DFA for bytewise engine. 1.7–3.3× faster, ~17× more memory. |
-| `simd_runtime_dispatch` | via `perf` | Runtime SIMD kernel selection (AVX2/NEON) for transforms and `bytecount` character density |
-| `rayon` | off | Parallel batch API (`batch_is_match`, `batch_process`, `batch_find_match`) via rayon. Enabled by all binding crates. |
-| `serde` | off | Enables `Serialize`/`Deserialize` for `ProcessType` and `Serialize` for `SimpleResult`. Required for JSON constructor. Enabled by all binding crates. |
+The default `perf` feature enables bytewise DFA and optimized SIMD dispatch. `rayon` enables parallel batch calls; `serde` enables serialization and JSON-related APIs. Both are off by default in the Rust crate and enabled by the bindings.
 
-### Feature Comparison
+For a smaller engine, try `--no-default-features`, optionally adding `--features simd_runtime_dispatch`. The charwise engine remains available, and transforms retain a portable SIMD fallback. Speed and memory tradeoffs depend on the workload.
 
-| Feature Set | Engine | Speed | Memory | Best For |
-|:---|:---|:---|:---|:---|
-| **Default (`perf`)** | DFA + SIMD char-density dispatch | Fastest | Higher | General purpose |
-| `--no-default-features --features dfa` | DFA, no SIMD transforms | Fast | Higher | When SIMD dispatch is not needed |
-| `--no-default-features` | `daachorse`-only, portable transforms | Good | Lower | Lean builds |
-
-### When to Use Which
-
-- **Default (`perf`)**: Best for most use cases. DFA + SIMD gives maximum throughput. Use this unless you have a specific constraint.
-- **Drop DFA** (`--no-default-features --features simd_runtime_dispatch`): When memory is constrained — DFA uses ~17× more memory than the DAAC fallback. Still gets SIMD-accelerated transforms and character density dispatch.
-- **Minimal** (`--no-default-features`): Embedded, WASM, or minimal-dependency builds. Portable across all targets with good baseline performance.
-- **Platform notes**: AVX2 (x86_64) and NEON (aarch64) are auto-detected at runtime when `simd_runtime_dispatch` is enabled — no manual target-feature flags needed.
+See [Feature Flags in DESIGN.md](../DESIGN.md#feature-flags) for the complete feature table and platform behavior.
 
 ## Benchmarks
 
-Benchmarked on **MacBook Pro M3 Max**. Test data: [CN_WORD_LIST](../data/word/cn/jieba.txt) against [CN_HAYSTACK](../data/text/cn/三体.txt) and [EN_WORD_LIST](../data/word/en/dictionary.txt) against [EN_HAYSTACK](../data/text/en/sherlock.txt).
+The benchmarks use [Chinese words](../data/word/cn/jieba.txt) and [text](../data/text/cn/三体.txt), [English words](../data/word/en/dictionary.txt) and [text](../data/text/en/sherlock.txt), plus synthetic scenarios for operators, hit density, and text length.
 
-Latest: [latest_benchmark.txt](./latest_benchmark.txt).
+See [CONTRIBUTING.md](../CONTRIBUTING.md#benchmarking) for the measurement and comparison workflow. The checked-in [benchmark snapshot](./latest_benchmark.txt) is a historical result; use each run's manifest for its hardware and build context.
 
-```shell
-# Run benchmarks
-just bench-search                                      # Main throughput workflow (~15 min)
-just bench-search --quick                              # Quick directional signal (~2-3 min)
-just bench-search --filter text_transform              # Only transform benchmarks (~2 min)
-just bench-search --filter rule_complexity             # Only rule shape benchmarks (~3 min)
-just bench-search --filter "scaling::process_cn"       # Single benchmark group (~1 min)
-just bench-build                                       # Matcher construction workflow
-just bench-all                                         # All presets (search + build)
-
-# Compare runs
-just bench-compare <baseline> <candidate>              # Compare runs, dirs, or raw files
-
-# Visualize
-just bench-viz <run_dir>                               # Interactive HTML dashboard (Plotly)
-just bench-viz <baseline_dir> <candidate_dir>          # Comparison visualization
-```
-
-Protocol: run serially, benchmark only the affected preset, let the script warm the binary, compare aggregated run sets (not single medians), prefer plugged-in power and low background load.
+Useful filters include `just bench-search --filter text_transform`, `--filter rule_complexity`, and `--filter scaling::process_cn`. `just bench-all` includes construction; `just bench-viz <run_dir>` generates a dashboard for a saved run; add `--open` to open it in a browser.
 
 ### Engine Characterization
 

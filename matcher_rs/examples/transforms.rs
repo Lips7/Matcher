@@ -12,7 +12,8 @@ use matcher_rs::{
 };
 
 fn main() {
-    // ── 1. Individual ProcessTypes ──────────────────────────────────────────────
+    // ── 1. Individual ProcessTypes
+    // ──────────────────────────────────────────────
     println!("=== 1. Individual ProcessTypes ===\n");
 
     // VariantNorm: Traditional Chinese → Simplified Chinese
@@ -104,7 +105,8 @@ fn main() {
         m.is_match("🔥")
     );
 
-    // ── 2. Composite ProcessTypes ───────────────────────────────────────────────
+    // ── 2. Composite ProcessTypes
+    // ───────────────────────────────────────────────
     println!("\n=== 2. Composite ProcessTypes ===\n");
 
     // VariantNormDeleteNormalize: full pipeline
@@ -132,7 +134,8 @@ fn main() {
     );
     println!("    is_match(\"hello\") => {}", m.is_match("hello"));
 
-    // ── 3. reduce_text_process — inspect every intermediate step ────────────────
+    // ── 3. reduce_text_process — inspect every intermediate step
+    // ────────────────
     println!("\n=== 3. reduce_text_process ===\n");
 
     let input = "~測~Ａ~";
@@ -151,7 +154,8 @@ fn main() {
         println!("    [{i}] {label}: \"{}\"", v);
     }
 
-    // ── 4. reduce_text_process_emit — emitted variant semantics ─────────────────
+    // ── 4. reduce_text_process_emit — emitted variant semantics
+    // ─────────────────
     println!("\n=== 4. reduce_text_process_emit ===\n");
 
     println!("  Input: \"{input}\"");
@@ -169,7 +173,8 @@ fn main() {
         variants.len()
     );
 
-    // ── 5. Cross-variant matching ───────────────────────────────────────────────
+    // ── 5. Cross-variant matching
+    // ───────────────────────────────────────────────
     println!("\n=== 5. Cross-Variant Matching ===\n");
 
     // An AND rule where one sub-pattern matches raw text and

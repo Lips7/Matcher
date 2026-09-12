@@ -183,7 +183,8 @@ impl BytewiseDFAEngine {
                     None => break,
                     Some(m) => {
                         let pid = m.pattern().as_usize();
-                        // SAFETY: `pid` is a pattern id from the DFA; bounded by construction.
+                        // SAFETY: `pid` is a pattern id from the DFA; bounded
+                        // by construction.
                         unsafe { core::hint::assert_unchecked(pid < self.dfa_to_value.len()) };
                         let value = self.dfa_to_value[pid];
                         if on_value(value, m.start(), m.end()) {
@@ -224,7 +225,8 @@ impl BytewiseDFAEngine {
                     for i in 0..self.dfa.match_len(sid) {
                         let pid = self.dfa.match_pattern(sid, i);
                         let start = end - self.dfa.pattern_len(pid);
-                        // SAFETY: pid is a DFA pattern id; bounded by construction.
+                        // SAFETY: pid is a DFA pattern id; bounded by
+                        // construction.
                         let value = unsafe { *self.dfa_to_value.get_unchecked(pid.as_usize()) };
                         if on_value(value, start, end) {
                             return true;
@@ -264,7 +266,8 @@ impl BytewiseDFAEngine {
                     for i in 0..self.dfa.match_len(sid) {
                         let pid = self.dfa.match_pattern(sid, i);
                         let start = end - self.dfa.pattern_len(pid);
-                        // SAFETY: pid is a DFA pattern id; bounded by construction.
+                        // SAFETY: pid is a DFA pattern id; bounded by
+                        // construction.
                         let value = unsafe { *self.dfa_to_value.get_unchecked(pid.as_usize()) };
                         if on_value(value, start, end) {
                             return true;

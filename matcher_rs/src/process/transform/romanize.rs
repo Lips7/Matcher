@@ -8,8 +8,6 @@
 //! at construction time. All keys are non-ASCII CJK, so
 //! [`skip_ascii_simd`](super::simd::skip_ascii_simd) bypasses ASCII runs.
 
-use std::borrow::Cow;
-
 use super::{
     filter::{CodepointFilter, FilterAction, FilterIterator},
     page_table::{
@@ -62,11 +60,10 @@ impl<'a> CodepointFilter<'a> for RomanizeFilter<'a> {
 ///
 /// When `trim_space` is `true` (used by the `RomanizeChar` variant), each L2
 /// entry is adjusted by [`trim_romanize_packed`] to strip the leading space.
-#[derive(Clone)]
 pub(crate) struct RomanizeMatcher {
     l1: Box<[u16]>,
     l2: Box<[u32]>,
-    strings: Cow<'static, str>,
+    strings: &'static str,
 }
 
 impl RomanizeMatcher {
@@ -79,7 +76,7 @@ impl RomanizeMatcher {
         StrReplaceFindIter {
             l1: &self.l1,
             l2: &self.l2,
-            strings: self.strings.as_ref(),
+            strings: self.strings,
             text,
             byte_offset: 0,
         }
@@ -87,13 +84,12 @@ impl RomanizeMatcher {
 
     /// Replaces CJK codepoints with their romanized form.
     ///
-    /// Returns `None` when `text` contains no CJK characters. The `bool` in the
-    /// return tuple indicates whether the output is entirely ASCII.
+    /// Returns `None` when `text` contains no mapped codepoints.
     ///
     /// ```ignore
     /// let matcher = RomanizeMatcher::new(ROMANIZE_L1_BYTES, ROMANIZE_L2_BYTES, ROMANIZE_STR_BYTES, false);
     /// let result = matcher.replace("中国").unwrap();
-    /// assert_eq!(result, " zhong  guo "); // space-separated syllables
+    /// assert_eq!(result, " zhong guo"); // one leading space per syllable
     /// ```
     pub(crate) fn replace(&self, text: &str) -> Option<String> {
         replace_spans(text, self.iter(text))
@@ -113,7 +109,7 @@ impl RomanizeMatcher {
             RomanizeFilter {
                 l1: &self.l1,
                 l2: &self.l2,
-                strings: self.strings.as_ref(),
+                strings: self.strings,
             },
         )
     }
@@ -134,10 +130,6 @@ impl RomanizeMatcher {
                 *value = trim_romanize_packed(*value, strings);
             }
         }
-        Self {
-            l1,
-            l2,
-            strings: Cow::Borrowed(strings),
-        }
+        Self { l1, l2, strings }
     }
 }

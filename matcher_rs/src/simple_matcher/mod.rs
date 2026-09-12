@@ -135,7 +135,7 @@ pub struct SimpleResult<'a> {
 /// |-------------------|---------|-------------|
 /// | `&` | AND | All adjacent segments must appear (order-independent). |
 /// | `~` | NOT | The following segment must be absent (veto). |
-/// | `|` | OR | Alternative options within a segment; any single alternative matching satisfies it. |
+/// | `\|` | OR | Alternative options within a segment; any single alternative matching satisfies it. |
 /// | `\b` | Word Boundary | Ensures the segment starts or ends at a word boundary (letters, digits, or underscore). |
 ///
 /// ### Operators & Binding
@@ -189,11 +189,10 @@ pub struct SimpleResult<'a> {
 /// sub-pattern was satisfied in at least one text variant and no NOT
 /// sub-pattern was triggered in any variant.
 ///
-/// Composite process types can match across variants. For example,
-/// `ProcessType::None | ProcessType::Romanize` lets one sub-pattern match the
-/// raw text and another match the Romanize-transformed variant during the same
-/// search. NOT segments are global across those variants: if a veto pattern
-/// appears in any variant, the rule fails.
+/// NOT segments are global across scanned variants: reaching a NOT segment's
+/// occurrence threshold in any variant vetoes the rule. `ProcessType::None`
+/// combined with a transform is normalized away; it does not add a raw-text
+/// branch. Delete scans both the original and deleted variants.
 ///
 /// # Thread Safety
 ///

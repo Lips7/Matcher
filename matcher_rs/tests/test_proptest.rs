@@ -116,39 +116,26 @@ proptest! {
     }
 
     #[test]
-    fn prop_deterministic(
-        word in "[a-z]{1,30}",
-        text in "[a-z ]{0,100}"
-    ) {
-        let matcher = SimpleMatcherBuilder::new()
-            .add_word(ProcessType::None, 1, &word)
-            .build()
-            .unwrap();
-
-        let r1 = matcher.process(&text);
-        let r2 = matcher.process(&text);
-        prop_assert_eq!(r1, r2, "process() must be deterministic");
-    }
-
-    #[test]
-    fn prop_not_veto_consistent(
+    fn prop_not_matches_substring_oracle(
         positive in "[a-z]{1,20}",
         negative in "[a-z]{1,20}",
         prefix in "[a-z ]{0,30}",
         suffix in "[a-z ]{0,30}"
     ) {
-        let pattern = format!("{}~{}", positive, negative);
         let matcher = SimpleMatcherBuilder::new()
-            .add_word(ProcessType::None, 1, &pattern)
+            .add_word(ProcessType::None, 1, format!("{positive}~{negative}"))
             .build()
             .unwrap();
 
-        let text_with_neg = format!("{}{}{}{}", prefix, positive, negative, suffix);
-        if text_with_neg.contains(&negative) && text_with_neg.contains(&positive) {
-            prop_assert!(
-                !matcher.is_match(&text_with_neg),
-                "NOT veto should prevent match when negative present"
-            );
+        for text in [
+            format!("{prefix}{suffix}"),
+            format!("{prefix}{positive}{suffix}"),
+            format!("{prefix}{positive}{negative}{suffix}"),
+        ] {
+            let expected = text.contains(&positive) && !text.contains(&negative);
+            prop_assert_eq!(matcher.is_match(&text), expected);
+            let ids: Vec<_> = matcher.process(&text).into_iter().map(|r| r.word_id).collect();
+            prop_assert_eq!(ids, if expected { vec![1] } else { vec![] });
         }
     }
 

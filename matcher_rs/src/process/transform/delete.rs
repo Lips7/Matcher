@@ -16,8 +16,6 @@
 //! Returns `None` when no codepoint was deleted, allowing callers to keep
 //! borrowing the original `&str` without allocation.
 
-use std::borrow::Cow;
-
 use crate::process::transform::{
     filter::{CodepointFilter, FilterAction, FilterIterator},
     simd::skip_ascii_non_delete_simd,
@@ -40,9 +38,8 @@ use crate::process::transform::{
 ///   non-deletable ASCII bytes in bulk (16–32 bytes per iteration).
 /// - **Two-phase scan**: first seeks to a deletable byte, then copies
 ///   non-deleted spans in bulk — zero allocation when no deletions are found.
-#[derive(Clone)]
 pub(crate) struct DeleteMatcher {
-    bitset: Cow<'static, [u8]>,
+    bitset: &'static [u8],
     /// First 16 bytes of `bitset`, covering ASCII codepoints 0x00–0x7F.
     /// Passed to [`skip_ascii_non_delete_simd`] for fast SIMD probing.
     ascii_lut: [u8; 16],
@@ -98,12 +95,13 @@ impl DeleteMatcher {
                 offset += 1;
                 offset = skip_ascii_non_delete_simd(bytes, offset, &self.ascii_lut);
             } else {
-                // SAFETY: `byte >= 0x80` in a valid UTF-8 `&str`; offset in bounds per guard
-                // above.
+                // SAFETY: `byte >= 0x80` in a valid UTF-8 `&str`; offset in
+                // bounds per guard above.
                 let (cp, char_len) = unsafe { decode_utf8_raw(bytes, offset) };
                 let cp = cp as usize;
-                // SAFETY: Valid UTF-8 codepoints are ≤ 0x10FFFF; bitset covers 0x0–0x10FFFF
-                // (139,264 bytes). cp / 8 ≤ 139,263 < 139,264.
+                // SAFETY: Valid UTF-8 codepoints are ≤ 0x10FFFF; bitset covers
+                // 0x0–0x10FFFF (139,264 bytes). cp / 8 ≤
+                // 139,263 < 139,264.
                 unsafe { core::hint::assert_unchecked(cp / 8 < self.bitset.len()) };
                 if (self.bitset[cp / 8] & (1 << (cp % 8))) != 0 {
                     break;
@@ -141,7 +139,8 @@ impl DeleteMatcher {
                     offset = skip_ascii_non_delete_simd(bytes, offset, &self.ascii_lut);
                 }
             } else {
-                // SAFETY: `byte >= 0x80` means non-ASCII in a valid UTF-8 `&str`.
+                // SAFETY: `byte >= 0x80` means non-ASCII in a valid UTF-8
+                // `&str`.
                 let (cp, char_len) = unsafe { decode_utf8_raw(bytes, offset) };
                 let cp = cp as usize;
                 // SAFETY: same invariant as seek phase.
@@ -175,7 +174,7 @@ impl DeleteMatcher {
             text,
             DeleteFilter {
                 ascii_lut: &self.ascii_lut,
-                bitset: &self.bitset,
+                bitset: self.bitset,
             },
         )
     }
@@ -192,10 +191,7 @@ impl DeleteMatcher {
         let mut ascii_lut = [0u8; 16];
         let copy_len = bitset.len().min(16);
         ascii_lut[..copy_len].copy_from_slice(&bitset[..copy_len]);
-        Self {
-            bitset: Cow::Borrowed(bitset),
-            ascii_lut,
-        }
+        Self { bitset, ascii_lut }
     }
 }
 
@@ -222,8 +218,9 @@ impl<'a> CodepointFilter<'a> for DeleteFilter<'a> {
     #[inline(always)]
     fn filter_codepoint(&self, cp: u32) -> FilterAction<'a> {
         let cp = cp as usize;
-        // SAFETY: `cp` comes from `decode_utf8_raw` on valid UTF-8, so cp ≤ 0x10FFFF.
-        // Bitset covers the full Unicode range (139,264 bytes).
+        // SAFETY: `cp` comes from `decode_utf8_raw` on valid UTF-8, so cp ≤
+        // 0x10FFFF. Bitset covers the full Unicode range (139,264
+        // bytes).
         unsafe { core::hint::assert_unchecked(cp / 8 < self.bitset.len()) };
         if (self.bitset[cp / 8] & (1 << (cp % 8))) != 0 {
             FilterAction::Delete
