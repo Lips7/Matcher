@@ -32,11 +32,11 @@ Use hyphens, not slashes. Keep names short and descriptive.
 just check          # Fast type-check (seconds)
 just fmt            # Auto-format all Rust code
 just test-quick     # Default-feature Rust tests
-just test-rs        # Configured feature combinations + doctests
+just test-rs        # 16 feature combinations, defaults, and all-feature doctests
 just test           # All languages (Rust + Python + Java + C)
 ```
 
-The current `cargo-all-features` allowlist in [matcher_rs/Cargo.toml](./matcher_rs/Cargo.toml) covers no features and `perf`. To also exercise the combined optional features, run `cargo nextest run -p matcher_rs --all-features`; this is not an exhaustive feature matrix.
+The `cargo-all-features` allowlist in [matcher_rs/Cargo.toml](./matcher_rs/Cargo.toml) covers all 16 combinations of `dfa`, `simd_runtime_dispatch`, `rayon`, and `serde`. `test-rs` also tests the default `perf` alias and runs doctests with all features. Internal profiling/characterization features are excluded from the behavior matrix and included in workspace Clippy.
 
 ### Pre-commit Checks
 

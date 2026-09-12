@@ -679,6 +679,10 @@ impl CharacterizationEngineKind {
 /// A production scan engine exposed only to the internal characterization
 /// harness.
 #[cfg(feature = "_engine_characterization")]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "Keep production engines inline so characterization adds no heap indirection."
+)]
 enum CharacterizationEngineInner {
     AcDfa(BytewiseMatcher),
     DaacBytewise(BytewiseDAACEngine<u32>),

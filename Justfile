@@ -40,7 +40,7 @@ fmt-check:
 
 # Full lint: per-crate lint + workspace-wide all-features clippy + doc build.
 lint: lint-rs lint-py lint-java lint-c lint-scripts
-    cargo all-features clippy --workspace --all-targets -- -D warnings
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
     cargo doc --workspace --all-features --no-deps
 
 # Check-only lint (no auto-fix) — used in CI and pre-commit.
@@ -74,14 +74,15 @@ lint-scripts:
 
 # ── Test ──────────────────────────────────────────────────────────────────────
 
-# All languages: Rust (all feature combos + doctests) + Python + Java + C.
+# All languages: Rust feature matrix + doctests, Python, Java, and C.
 test: test-rs test-py test-java test-c
 
-# Rust: all feature combos via cargo-all-features + doctests.
+# Rust: 16 independent feature combinations, default alias wiring, and doctests.
 [working-directory('matcher_rs')]
 test-rs *args:
     cargo all-features nextest run {{ args }}
-    cargo test --doc
+    cargo nextest run {{ args }}
+    cargo test --doc --all-features
 
 # Rust: default features only (fastest iteration).
 # Pass-through args: test name (substring match), --no-default-features, --test <file>.
@@ -153,7 +154,7 @@ bench-buildstd *args:
 # Sweeps the production engine wrappers across materialized/streaming paths,
 # match densities, and DAAC SOG eligibility → CSV to stdout.
 # Override via env: ENGINES, MODES, SIZES, PAT_CJK, TEXT_CJK, SCENARIOS, SOG,
-# ITERS, BUILD_ITERS, TEXT_BYTES.
+# ITERS, BUILD_ITERS, TEXT_BYTES, SAMPLE_MS.
 
 # Full matrix sweep.
 characterize-engines *args:

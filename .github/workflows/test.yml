@@ -21,6 +21,8 @@ on:
       - 'matcher_rs/Cargo.toml'
       - 'matcher_rs/fuzz/**'
       - 'matcher_c/src/**'
+      - 'matcher_c/tests/**'
+      - 'matcher_c/matcher_c.h'
       - 'matcher_c/Cargo.toml'
       - 'matcher_java/rust_src/**'
       - 'matcher_java/src/**'
@@ -49,6 +51,8 @@ on:
       - 'matcher_rs/Cargo.toml'
       - 'matcher_rs/fuzz/**'
       - 'matcher_c/src/**'
+      - 'matcher_c/tests/**'
+      - 'matcher_c/matcher_c.h'
       - 'matcher_c/Cargo.toml'
       - 'matcher_java/rust_src/**'
       - 'matcher_java/src/**'
@@ -153,14 +157,15 @@ jobs:
           cache-on-failure: true
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-all-features,cargo-nextest
+          tool: cargo-all-features,cargo-nextest,just
       - name: Build
         run: cargo build --release -p matcher_c -p matcher_java -p matcher_py --target ${{ matrix.platform.target }}
 
       - name: Test
         run: |
           cargo all-features nextest run --profile ci --verbose
-          cargo test --doc -- --show-output
+          cargo nextest run --profile ci --verbose
+          cargo test --doc --all-features -- --show-output
         working-directory: matcher_rs
 
       - name: Rename & move
@@ -190,6 +195,10 @@ jobs:
       - name: Java Test
         run: ./mvnw test -e
         working-directory: matcher_java
+
+      - name: C Test
+        if: runner.os != 'Windows'
+        run: just test-c
 
   fuzz-smoke:
     if: github.ref == 'refs/heads/master'

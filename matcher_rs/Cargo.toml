@@ -59,7 +59,10 @@ _engine_characterization = ["dfa"]
 features = ["serde"]
 
 [package.metadata.cargo-all-features]
-allowlist = ["perf"]
+# Exercise every combination of independent public behavior switches.
+# `perf` aliases dfa + simd_runtime_dispatch; test its default wiring separately.
+# Internal profiling/characterization features are covered by workspace Clippy.
+allowlist = ["dfa", "simd_runtime_dispatch", "rayon", "serde"]
 
 [[bench]]
 name = "bench_build"
