@@ -4,7 +4,6 @@ authors.workspace = true
 categories.workspace = true
 description.workspace = true
 edition.workspace = true
-homepage.workspace = true
 keywords.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -19,8 +18,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 matcher_rs = { path = "../matcher_rs", version = "0.15.5", features = ["serde", "rayon"] }
-pyo3 = { version = "0.29.2", features = ["extension-module"] }
-sonic-rs = "0.5.8"
+pyo3 = { version = "0.29.3", features = ["extension-module"] }
+sonic-rs = "0.5.10"
 
 [build-dependencies]
-pyo3-build-config = "0.29.2"
+pyo3-build-config = "0.29.3"

@@ -77,9 +77,20 @@ lint-scripts:
 # All languages: Rust feature matrix + doctests, Python, Java, and C.
 test: test-rs test-py test-java test-c
 
-# Rust: 16 independent feature combinations, default alias wiring, and doctests.
+# Rust: four scan/transform combinations, all-feature integration, and doctests.
+# Default `perf` covers dfa + simd_runtime_dispatch and verifies the alias wiring.
 [working-directory('matcher_rs')]
 test-rs *args:
+    cargo nextest run --no-default-features {{ args }}
+    cargo nextest run --no-default-features --features dfa {{ args }}
+    cargo nextest run --no-default-features --features simd_runtime_dispatch {{ args }}
+    cargo nextest run {{ args }}
+    cargo nextest run --all-features {{ args }}
+    cargo test --doc --all-features
+
+# Rust: exhaustive public feature matrix for release or periodic validation.
+[working-directory('matcher_rs')]
+test-rs-exhaustive *args:
     cargo all-features nextest run {{ args }}
     cargo nextest run {{ args }}
     cargo test --doc --all-features

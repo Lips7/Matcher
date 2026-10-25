@@ -4,7 +4,6 @@ authors.workspace = true
 categories.workspace = true
 description.workspace = true
 edition.workspace = true
-homepage.workspace = true
 keywords.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -21,16 +20,15 @@ crate-type = ["rlib"]
 bytecount = { version = "0.6.9", default-features = false }
 foldhash = "0.2"
 aho-corasick = { version = "1.1.5", optional = true }
-bitflags = "2.13.1"
-daachorse = "5.0.0"
+bitflags = "2.13.2"
+daachorse = "5.1.0"
 mimalloc = "0.1.52"
 rayon = { version = "1.12", optional = true }
 serde = { version = "1.0.229", features = ["derive"], optional = true }
-serde_json = { version = "1.0", optional = true }
 
 [dev-dependencies]
 divan = "0.1.21"
-proptest = "1.11.0"
+proptest = "1.12.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0"
 
@@ -46,7 +44,7 @@ simd_runtime_dispatch = ["bytecount/runtime-dispatch-simd"]
 # Enables parallel execution for batch methods (batch_is_match, batch_process, batch_find_match). Without this feature, batch methods run sequentially.
 rayon = ["dep:rayon"]
 # Enables Serialize/Deserialize impls for ProcessType and Serialize for SimpleResult.
-serde = ["dep:serde", "dep:serde_json"]
+serde = ["dep:serde"]
 # Inserts `#[inline(never)]` at key boundaries (process_match, eval_hit, decode_direct)
 # so Instruments / samply can distinguish DFA scan work from closure / rule-evaluation work.
 # Only useful with the `profiling` Cargo profile; never enable for release or bench.

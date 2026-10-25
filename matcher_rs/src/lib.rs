@@ -1,6 +1,5 @@
 #![feature(thread_local)]
 #![cfg_attr(doc, feature(doc_cfg))]
-#![feature(optimize_attribute)]
 #![cfg_attr(
     not(all(feature = "simd_runtime_dispatch", target_arch = "aarch64")),
     feature(portable_simd)

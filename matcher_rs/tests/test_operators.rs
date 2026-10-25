@@ -150,9 +150,9 @@ fn test_or_alternatives() {
 
     // Edge cases: empty alternatives stripped
     let m2 = SimpleMatcherBuilder::new()
-        .add_word(ProcessType::None, 1, "a|")    // effectively "a"
-        .add_word(ProcessType::None, 2, "|b")    // effectively "b"
-        .add_word(ProcessType::None, 3, "c||d")  // effectively "c|d"
+        .add_word(ProcessType::None, 1, "a|") // effectively "a"
+        .add_word(ProcessType::None, 2, "|b") // effectively "b"
+        .add_word(ProcessType::None, 3, "c||d") // effectively "c|d"
         .build()
         .unwrap();
 
@@ -381,10 +381,10 @@ fn test_edge_case_patterns() {
 
     // Trailing/leading operators produce empty segments that get stripped
     let matcher = SimpleMatcherBuilder::new()
-        .add_word(ProcessType::None, 1, "hello&")   // → "hello"
-        .add_word(ProcessType::None, 2, "hello~")   // → "hello"
-        .add_word(ProcessType::None, 3, "&world")   // → "world"
-        .add_word(ProcessType::None, 4, "~world")   // pure-NOT, skipped
+        .add_word(ProcessType::None, 1, "hello&") // → "hello"
+        .add_word(ProcessType::None, 2, "hello~") // → "hello"
+        .add_word(ProcessType::None, 3, "&world") // → "world"
+        .add_word(ProcessType::None, 4, "~world") // pure-NOT, skipped
         .build()
         .unwrap();
 
