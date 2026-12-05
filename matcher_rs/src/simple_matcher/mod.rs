@@ -64,7 +64,11 @@ macro_rules! maybe_par_iter {
 mod build;
 mod error;
 mod fixed;
+#[cfg(feature = "_fixed_plan")]
+mod origin;
 mod pattern;
+#[cfg(feature = "_fixed_plan")]
+mod positioned;
 mod rule;
 pub(crate) mod scan;
 mod search;
@@ -120,6 +124,20 @@ pub struct SimpleResult<'a> {
     /// storage, so it is cheap to produce. The lifetime `'a` is the
     /// lifetime of the [`SimpleMatcher`] that generated this result.
     pub word: Cow<'a, str>,
+}
+
+/// A matched rule and the half-open UTF-8 byte range of its evidence in the
+/// input.
+#[cfg(feature = "_fixed_plan")]
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct PositionedMatch<'a> {
+    /// The rule that was satisfied.
+    pub result: SimpleResult<'a>,
+    /// The first original byte covered by the evidence.
+    pub start: usize,
+    /// The exclusive end of the evidence in the original text.
+    pub end: usize,
 }
 
 /// Multi-pattern matcher with logical operators and text normalization.
@@ -491,6 +509,36 @@ impl SimpleMatcher {
                 result
             }
         }
+    }
+
+    /// Returns the matching rule whose proof begins earliest in the original
+    /// text.
+    ///
+    /// When multiple rules start at the same byte, the earlier evidence end
+    /// wins. Equal ranges are ordered by canonical process type and word ID.
+    /// Negative segments may veto a rule anywhere in its eligible views.
+    ///
+    /// ```
+    /// use matcher_rs::{ProcessType, SimpleMatcherBuilder};
+    ///
+    /// let matcher = SimpleMatcherBuilder::new()
+    ///     .add_word(ProcessType::Delete, 1, "ab")
+    ///     .build()
+    ///     .unwrap();
+    /// let hit = matcher.find_first_match("a-b").unwrap();
+    /// assert_eq!(hit.result.word_id, 1);
+    /// assert_eq!((hit.start, hit.end), (0, 3));
+    /// ```
+    #[cfg(feature = "_fixed_plan")]
+    #[must_use]
+    pub fn find_first_match<'a>(&'a self, text: &str) -> Option<PositionedMatch<'a>> {
+        if text.is_empty() {
+            return None;
+        }
+        let CompiledPlan::Fixed(plan) = &self.plan else {
+            unreachable!("the fixed-plan feature always builds a fixed plan");
+        };
+        plan.find_first_match(&self.rules, text)
     }
 
     /// Returns the estimated heap memory in bytes owned by this matcher.

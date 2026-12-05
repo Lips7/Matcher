@@ -103,6 +103,15 @@ pub(crate) struct VariantNormMatcher {
 }
 
 impl VariantNormMatcher {
+    /// Visits the same ordered replacements used by the materialized path.
+    #[cfg(feature = "_fixed_plan")]
+    pub(in crate::process) fn edits<'a>(
+        &'a self,
+        text: &'a str,
+    ) -> impl Iterator<Item = (usize, usize, char)> {
+        self.iter(text)
+    }
+
     /// Returns a find iterator over variant-normalizable codepoints in `text`.
     #[inline(always)]
     fn iter<'a>(&'a self, text: &'a str) -> VariantNormFindIter<'a> {

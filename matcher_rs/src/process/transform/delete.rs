@@ -46,6 +46,29 @@ pub(crate) struct DeleteMatcher {
 }
 
 impl DeleteMatcher {
+    #[cfg(feature = "_fixed_plan")]
+    pub(in crate::process) fn deletions<'a>(
+        &'a self,
+        text: &'a str,
+    ) -> impl Iterator<Item = (usize, usize)> {
+        let filter = self.filter();
+        text.char_indices().filter_map(move |(offset, ch)| {
+            let action = if ch.is_ascii() {
+                filter.filter_ascii(ch as u8)
+            } else {
+                filter.filter_codepoint(ch as u32)
+            };
+            matches!(action, FilterAction::Delete).then_some((offset, offset + ch.len_utf8()))
+        })
+    }
+
+    fn filter(&self) -> DeleteFilter<'_> {
+        DeleteFilter {
+            ascii_lut: &self.ascii_lut,
+            bitset: self.bitset,
+        }
+    }
+
     /// Removes every configured codepoint from `text`.
     ///
     /// Returns `Some(result)` where `result` is the text with all deletable
@@ -170,13 +193,7 @@ impl DeleteMatcher {
         &'a self,
         text: &'a str,
     ) -> FilterIterator<'a, DeleteFilter<'a>> {
-        FilterIterator::new(
-            text,
-            DeleteFilter {
-                ascii_lut: &self.ascii_lut,
-                bitset: self.bitset,
-            },
-        )
+        FilterIterator::new(text, self.filter())
     }
 
     /// Constructs a [`DeleteMatcher`] from a static bitset.

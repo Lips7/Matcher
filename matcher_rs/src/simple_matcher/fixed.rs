@@ -4,6 +4,12 @@ use std::{borrow::Cow, cell::UnsafeCell, collections::HashSet};
 
 use daachorse::{DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder, MatchKind};
 
+#[cfg(feature = "_fixed_plan")]
+use super::{
+    PositionedMatch,
+    origin::TextView,
+    positioned::{PositionSearch, PositionedHit},
+};
 use super::{
     error::MatcherError,
     pattern::{DIRECT_ENCODED_BIT, PatternEntry, PatternIndex, decode_direct},
@@ -174,6 +180,82 @@ impl FixedPlan {
             return visit(idx);
         }
         state.visit_satisfied(visit)
+    }
+
+    #[cfg(feature = "_fixed_plan")]
+    pub(super) fn find_first_match<'a>(
+        &self,
+        rules: &'a RuleSet,
+        text: &str,
+    ) -> Option<PositionedMatch<'a>> {
+        let _guard = ScanGuard::acquire();
+        let mut search = PositionSearch::default();
+        self.walk_positioned(0, TextView::original(text), &mut |view, text| {
+            for hit in self.index.find_overlapping_iter(text.text) {
+                let (start, end) = (hit.start(), hit.end());
+                let mut record = |pt: u8, boundary, kind, segment, rule| {
+                    let bit = 1u64 << pt;
+                    if (view.primary_mask | view.companion_mask) & bit != 0
+                        && (boundary == 0
+                            || check_word_boundary(text.text.as_bytes(), start, end, boundary))
+                    {
+                        search.record(
+                            rules,
+                            PositionedHit {
+                                rule,
+                                companion: view.companion_mask & bit != 0,
+                                kind,
+                                segment,
+                                start,
+                                end,
+                            },
+                            text,
+                        );
+                    }
+                };
+                let raw = hit.value();
+                if raw & DIRECT_ENCODED_BIT != 0 {
+                    let (pt, boundary, kind, segment, rule) = decode_direct(raw);
+                    record(pt, boundary, kind, segment, rule);
+                } else {
+                    for entry in self.patterns.dispatch_indirect(raw) {
+                        record(
+                            entry.process_type_index,
+                            entry.boundary,
+                            entry.kind,
+                            entry.offset as usize,
+                            entry.rule_idx as usize,
+                        );
+                    }
+                }
+            }
+        });
+        search.finish(rules)
+    }
+
+    #[cfg(feature = "_fixed_plan")]
+    fn walk_positioned(
+        &self,
+        node: usize,
+        text: TextView<'_>,
+        visit: &mut impl FnMut(&View, TextView<'_>),
+    ) {
+        if text.text.is_empty() {
+            return;
+        }
+        let view = &self.views[node];
+        if view.primary_mask | view.companion_mask != 0 {
+            visit(view, text);
+        }
+        for &(_, child) in &view.children {
+            let step = self.views[child].step.expect("non-root view has a step");
+            let changed = text.apply(step);
+            self.walk_positioned(
+                child,
+                changed.as_ref().map_or(text, |value| value.view()),
+                visit,
+            );
+        }
     }
 
     fn walk_views(

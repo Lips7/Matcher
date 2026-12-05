@@ -35,6 +35,53 @@ mod any_match {
     }
 }
 
+#[cfg(feature = "_fixed_plan")]
+mod first_match {
+    use super::*;
+
+    #[divan::bench(args = ["raw_early", "raw_late_veto", "romanize", "delete"], max_time = 5)]
+    fn original_position(bencher: Bencher, scenario: &str) {
+        let (process_type, rule, text, expected) = match scenario {
+            "raw_early" => (
+                ProcessType::None,
+                "a&b",
+                "a xyz b ".repeat(2_048),
+                Some((0, 7)),
+            ),
+            "raw_late_veto" => (
+                ProcessType::None,
+                "a&b~veto",
+                format!("{} veto", "a xyz b ".repeat(2_048)),
+                None,
+            ),
+            "romanize" => (
+                ProcessType::Romanize,
+                "zhong",
+                "中国 ".repeat(2_048),
+                Some((0, 3)),
+            ),
+            "delete" => (
+                ProcessType::Delete,
+                "ab",
+                "a-b ".repeat(2_048),
+                Some((0, 3)),
+            ),
+            _ => unreachable!("unknown scenario"),
+        };
+        let matcher = matcher_rs::SimpleMatcherBuilder::new()
+            .add_word(process_type, 1, rule)
+            .build()
+            .unwrap();
+        assert_eq!(
+            matcher
+                .find_first_match(&text)
+                .map(|hit| (hit.start, hit.end)),
+            expected
+        );
+        bencher.bench_local(|| matcher.find_first_match(black_box(&text)));
+    }
+}
+
 // ── Search Mode
 // ────────────────────────────────────────────────────────────────
 // Question: How does simple-literal throughput compare to multi-transform?

@@ -505,6 +505,8 @@ mod tests {
         let rule = Rule {
             segment_counts: vec![2, 1, 0],
             rule_id: 1,
+            #[cfg(feature = "_fixed_plan")]
+            process_type: 1,
             pattern: "a&a&b~c".to_owned(),
         };
         let ctx = make_ctx(2, false);

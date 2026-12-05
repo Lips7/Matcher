@@ -124,6 +124,8 @@ mod process;
 pub use process::{ProcessType, reduce_text_process, reduce_text_process_emit, text_process};
 
 mod simple_matcher;
+#[cfg(feature = "_fixed_plan")]
+pub use simple_matcher::PositionedMatch;
 pub use simple_matcher::{
     MatcherError, SimpleMatcher, SimpleResult, SimpleTable, SimpleTableSerde,
 };

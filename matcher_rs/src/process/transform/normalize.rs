@@ -72,6 +72,15 @@ pub(crate) struct NormalizeMatcher {
 }
 
 impl NormalizeMatcher {
+    /// Visits the same ordered replacements used by the materialized path.
+    #[cfg(feature = "_fixed_plan")]
+    pub(in crate::process) fn edits<'a>(
+        &'a self,
+        text: &'a str,
+    ) -> impl Iterator<Item = (usize, usize, &'a str)> {
+        self.iter(text)
+    }
+
     /// Returns a find iterator over normalizable codepoints in `text`.
     ///
     /// Uses `CHECK_ASCII = true` — uppercase A–Z have casefold mappings,

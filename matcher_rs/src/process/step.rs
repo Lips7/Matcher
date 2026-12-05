@@ -76,6 +76,38 @@ impl Iterator for TransformFilter<'_> {
 }
 
 impl TransformStep {
+    /// Reports byte spans and replacements for a position-aware query.
+    ///
+    /// Edits consume ordered, disjoint spans in the input. Replacement bytes,
+    /// including inserted separators, inherit the consumed span's origin.
+    #[cfg(feature = "_fixed_plan")]
+    pub(crate) fn visit_edits(&self, text: &str, mut visit: impl FnMut(usize, usize, &str)) {
+        match self {
+            Self::None => {}
+            Self::Delete(matcher) => {
+                for (start, end) in matcher.deletions(text) {
+                    visit(start, end, "");
+                }
+            }
+            Self::VariantNorm(matcher) => {
+                let mut buffer = [0; 4];
+                for (start, end, ch) in matcher.edits(text) {
+                    visit(start, end, ch.encode_utf8(&mut buffer));
+                }
+            }
+            Self::Normalize(matcher) => {
+                for (start, end, replacement) in matcher.edits(text) {
+                    visit(start, end, replacement);
+                }
+            }
+            Self::Romanize(matcher) | Self::RomanizeChar(matcher) | Self::EmojiNorm(matcher) => {
+                for (start, end, replacement) in matcher.edits(text) {
+                    visit(start, end, replacement);
+                }
+            }
+        }
+    }
+
     /// Returns whether this step is guaranteed to be a no-op on ASCII input.
     ///
     /// - **VariantNorm / Romanize / RomanizeChar / EmojiNorm**: no-op — all

@@ -160,6 +160,9 @@ pub(super) struct Rule {
     pub(super) segment_counts: Vec<i32>,
     /// Caller-supplied rule identifier returned in match results.
     pub(super) rule_id: u32,
+    /// Canonical ProcessType bits, used to resolve equal source ranges.
+    #[cfg(feature = "_fixed_plan")]
+    pub(super) process_type: u8,
     /// Original rule string stored for borrowed result output.
     ///
     /// Owned here so that [`SimpleResult::word`](super::SimpleResult::word) can
@@ -248,6 +251,11 @@ impl RuleSet {
         self.rules.capacity() * size_of::<Rule>()
             + self.rule_info.capacity() * size_of::<RuleInfo>()
             + inner
+    }
+
+    #[cfg(feature = "_fixed_plan")]
+    pub(super) fn rule(&self, idx: usize) -> &Rule {
+        &self.rules[idx]
     }
 
     /// Returns the number of compiled rules.
@@ -505,6 +513,8 @@ mod tests {
             vec![Rule {
                 segment_counts: vec![1],
                 rule_id,
+                #[cfg(feature = "_fixed_plan")]
+                process_type: 1,
                 pattern: pattern.to_owned(),
             }],
             vec![RuleInfo {
@@ -557,6 +567,8 @@ mod tests {
             vec![Rule {
                 segment_counts: vec![1, 1, 1],
                 rule_id: 1,
+                #[cfg(feature = "_fixed_plan")]
+                process_type: 1,
                 pattern: "a&b&c".to_owned(),
             }],
             vec![RuleInfo {
@@ -586,6 +598,8 @@ mod tests {
             vec![Rule {
                 segment_counts: vec![1, 0],
                 rule_id: 1,
+                #[cfg(feature = "_fixed_plan")]
+                process_type: 1,
                 pattern: "a~b".to_owned(),
             }],
             vec![RuleInfo {
@@ -612,6 +626,8 @@ mod tests {
             vec![Rule {
                 segment_counts: vec![2, 1],
                 rule_id: 1,
+                #[cfg(feature = "_fixed_plan")]
+                process_type: 1,
                 pattern: "a&a&b".to_owned(),
             }],
             vec![RuleInfo {

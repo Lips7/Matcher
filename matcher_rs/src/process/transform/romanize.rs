@@ -67,6 +67,15 @@ pub(crate) struct RomanizeMatcher {
 }
 
 impl RomanizeMatcher {
+    /// Visits the same ordered replacements used by the materialized path.
+    #[cfg(feature = "_fixed_plan")]
+    pub(in crate::process) fn edits<'a>(
+        &'a self,
+        text: &'a str,
+    ) -> impl Iterator<Item = (usize, usize, &'a str)> {
+        self.iter(text)
+    }
+
     /// Returns a find iterator over romanizable codepoints in `text`.
     ///
     /// Uses `CHECK_ASCII = false` — all romanization keys are non-ASCII CJK,

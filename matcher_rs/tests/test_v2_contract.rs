@@ -261,3 +261,97 @@ proptest! {
         }
     }
 }
+
+#[cfg(feature = "_fixed_plan")]
+#[test]
+fn test_first_match_returns_original_utf8_range() {
+    let romanize_emoji = ProcessType::Romanize | ProcessType::EmojiNorm;
+    for (process_type, rule, text, expected) in [
+        (ProcessType::None, "foo&baz", "foo bar baz", Some((0, 11))),
+        (ProcessType::None, "foo&foo", "foo foo foo", Some((0, 7))),
+        (ProcessType::None, "foo~later", "foo foo later", None),
+        (ProcessType::None, "x~x~x", "x", Some((0, 1))),
+        (ProcessType::None, "x~x~x", "xx", None),
+        (ProcessType::None, "x|x&x|x", "x", None),
+        (ProcessType::None, "x", "", None),
+        (ProcessType::Delete, "ab", "a-b", Some((0, 3))),
+        (ProcessType::Delete, "ab&a-b", "a-b", None),
+        (ProcessType::Delete, "ab~a-b", "a-b", None),
+        (ProcessType::DeleteNormalize, "a-b", "!A-B", Some((1, 4))),
+        (ProcessType::DeleteNormalize, "ab", "!A-B", Some((1, 4))),
+        (ProcessType::Normalize, "a", "😀Ａ A", Some((4, 7))),
+        (ProcessType::Romanize, "zhong", "😀中国", Some((4, 7))),
+        (romanize_emoji, "grinning_face", "中😀", Some((3, 7))),
+        (romanize_emoji, "face&zhong", "中😀", Some((0, 7))),
+        (
+            ProcessType::VariantNorm | ProcessType::Romanize,
+            "guo",
+            "😀國",
+            Some((4, 7)),
+        ),
+    ] {
+        let matcher = SimpleMatcherBuilder::new()
+            .add_word(process_type, 1, rule)
+            .build()
+            .unwrap();
+        let found = matcher.find_first_match(text);
+        assert_eq!(
+            found.as_ref().map(|hit| (hit.start, hit.end)),
+            expected,
+            "{rule:?}, {text:?}"
+        );
+        assert_eq!(found.is_some(), matcher.is_match(text));
+        if let Some(hit) = found {
+            assert_eq!(hit.result.word_id, 1);
+            assert_eq!(hit.result.word, rule);
+            assert!(text.get(hit.start..hit.end).is_some());
+        }
+    }
+}
+
+#[cfg(feature = "_fixed_plan")]
+#[test]
+fn test_first_match_breaks_ties_by_end_then_rule_identity() {
+    let matcher = SimpleMatcherBuilder::new()
+        .add_word(ProcessType::None, 1, "abc")
+        .add_word(ProcessType::None, 5, "ab")
+        .add_word(ProcessType::None, 6, "ab|bc")
+        .add_word(ProcessType::Normalize, 2, "ab")
+        .build()
+        .unwrap();
+    let hit = matcher.find_first_match("abc").unwrap();
+    assert_eq!((hit.start, hit.end, hit.result.word_id), (0, 2, 5));
+}
+
+#[cfg(feature = "_fixed_plan")]
+proptest! {
+    #![proptest_config(Config {
+        cases: 160,
+        rng_seed: RngSeed::Fixed(0x2080_5eed),
+        ..Config::default()
+    })]
+
+    #[test]
+    fn test_first_match_against_exhaustive_original_proofs(
+        text in prop::collection::vec(prop::sample::select(vec!['a', 'b', '中', '!', ' ']), 0..20),
+        words in prop::collection::vec(
+            prop::sample::select(vec!["a", "ab", "a&a", "aa&aa", "a|ab&b", r"\ba|a\b&b", "a~b~b", "中~ab", "b&中"]),
+            1..8,
+        ),
+    ) {
+        let text: String = text.into_iter().collect();
+        let mut builder = SimpleMatcherBuilder::new();
+        let mut expected = None;
+        for (id, word) in words.into_iter().enumerate() {
+            let id = id as u32;
+            builder = builder.add_word(ProcessType::None, id, word);
+            if let Some((start, end)) = reference_earliest_raw(word, &text) {
+                let rank = (start, end, id);
+                expected = Some(expected.map_or(rank, |best: (usize, usize, u32)| best.min(rank)));
+            }
+        }
+        let matcher = builder.build().unwrap();
+        let actual = matcher.find_first_match(&text).map(|hit| (hit.start, hit.end, hit.result.word_id));
+        prop_assert_eq!(actual, expected);
+    }
+}

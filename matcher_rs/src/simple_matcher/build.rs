@@ -327,6 +327,8 @@ impl SimpleMatcher {
                 rules.push(Rule {
                     segment_counts,
                     rule_id,
+                    #[cfg(feature = "_fixed_plan")]
+                    process_type: process_type.bits(),
                     pattern: rule_str.as_ref().to_owned(),
                 });
                 rule_infos.push(info);
