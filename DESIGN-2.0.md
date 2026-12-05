@@ -157,3 +157,5 @@ v1 源码基线固定于 `57cbd7e`。Apple M4、macOS arm64、Rust nightly `1.10
 `matcher_rs/tests/test_v2_contract.rs` 已加入独立的逐词面规则参考、原文最早区间的穷举参考及已知迁移夹具。当前差分用例覆盖 v1 与 2.0 共享的语义，新执行计划接入时还需将迁移夹具接到真实查询接口。
 
 现有核心的 `find_match` 已先采用存在性执行路径。一旦证明无 NOT 规则成立，扫描可以结束；部分匹配的 NOT 规则在这一时点仍会被排除。Apple M4 上单轮快速对照的长文本早命中中位延迟从 999.5 ns 降至 291.5 ns。该实验确认了提前结束路径的影响，发布判断仍依赖配对运行。
+
+用 `cargo build --release -p matcher_rs --example measure_resources` 构建资源夹具，再分别以参数 `100000 0`、`100000 1`、`100000 4` 在 `/usr/bin/time -l` 下运行 `target/release/examples/measure_resources`。三种运行的旧核心 `heap_bytes()` 均为 215,765,072 字节，峰值 RSS 分别为 281,837,568、291,717,120、304,447,488 字节。RSS 包含规则表、构建和查询线程的内存；0 线程只执行构建。单次采样用于选择后续对照的规模，基准放行需复测。原始记录在本地 `scripts/bench_records/2026-12-05_matcher_v1_resources/`。
