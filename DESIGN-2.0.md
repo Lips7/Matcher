@@ -154,8 +154,16 @@ impl SimpleMatcher {
 
 v1 源码基线固定于 `57cbd7e`。Apple M4、macOS arm64、Rust nightly `1.102.0-nightly (2be539647 2026-11-29)` 上，`just test-quick` 通过 89 项。`just bench-search --quick` 记录 82 个搜索与变换场景，`just bench-build --quick` 记录 15 个构建场景。另用 `just bench-search --quick --filter any_match` 单独记录原 `find_match` 的短命中、短未命中、长文本早命中和长文本末尾否决耗时。原始记录保存在本地 `scripts/bench_records/` 下日期为 `2026-12-05` 的运行目录。这些运行用于建立比较起点，发布需要配对样本和资源测量。
 
-`matcher_rs/tests/test_v2_contract.rs` 已加入独立的逐词面规则参考、原文最早区间的穷举参考及已知迁移夹具。当前差分用例覆盖 v1 与 2.0 共享的语义，新执行计划接入时还需将迁移夹具接到真实查询接口。
+`matcher_rs/tests/test_v2_contract.rs` 包含独立的逐词面规则参考、原文最早区间的穷举参考及已知迁移夹具。自 `19e9221` 起，`_fixed_plan` 在原构建器和公共查询中启用固定的 2.0 计划，迁移夹具直接验证实际结果。默认构建保留旧引擎用于对照。
 
 现有核心的 `find_match` 已先采用存在性执行路径。一旦证明无 NOT 规则成立，扫描可以结束；部分匹配的 NOT 规则在这一时点仍会被排除。Apple M4 上单轮快速对照的长文本早命中中位延迟从 999.5 ns 降至 291.5 ns。该实验确认了提前结束路径的影响，发布判断仍依赖配对运行。
 
 用 `cargo build --release -p matcher_rs --example measure_resources` 构建资源夹具，再分别以参数 `100000 0`、`100000 1`、`100000 4` 在 `/usr/bin/time -l` 下运行 `target/release/examples/measure_resources`。三种运行的旧核心 `heap_bytes()` 均为 215,765,072 字节，峰值 RSS 分别为 281,837,568、291,717,120、304,447,488 字节。RSS 包含规则表、构建和查询线程的内存；0 线程只执行构建。单次采样用于选择后续对照的规模，基准放行需复测。原始记录在本地 `scripts/bench_records/2026-12-05_matcher_v1_resources/`。
+
+### 固定计划与最早命中
+
+Apple M4 上，`just bench-all --quick --features _fixed_plan` 中的 10 万条混合规则构建耗时从 131.3 ms 降至 39.3 ms。资源夹具记录固定计划 `heap_bytes()` 为 12,962,772 字节，4 查询线程的峰值 RSS 为 105,234,432 字节，旧核心与固定计划返回的匹配总数同为 1,530,956。固定计划的多项查询变慢，例如 1,000 字典的英文存在查询、CJK 穷举和长文本 Romanize 早命中。资源结果的原始记录在本地 `scripts/bench_records/2026-12-05_matcher_fixed_resources/`。
+
+Rust 定位查询在 `4fdc699` 通过 `_fixed_plan` 提供。它通过压缩的连续来源区间追踪实际变换，并用有限的堆维护重复段完成所需的源终点。绑定尚未接入。`just bench-search --quick --features _fixed_plan --filter first_match` 建立了定位基线，其中 Delete 样例为 97.7 µs，Romanize 样例为 122.9 µs。
+
+`_adaptive_plan` 在无词边界约束的存在查询中试用流式叶子，穷举和定位继续物化。单轮快测的长文本 Romanize 早命中为 41.7 ns，固定计划为 345.6 µs，旧核心为 1.97 µs。同组长未命中仍需 915 µs，旧核心为 728 µs。流式计划先保留为可单独测量的候选，后续需要对照内核与词典选择并做配对验证。

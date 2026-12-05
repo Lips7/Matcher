@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, cell::UnsafeCell, collections::HashSet};
 
-use daachorse::{DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder, MatchKind};
+use daachorse::{DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder, Match, MatchKind};
 
 #[cfg(feature = "_fixed_plan")]
 use super::{
@@ -19,11 +19,16 @@ use super::{
 };
 use crate::process::{
     ProcessType,
-    step::{TransformStep, get_transform_step},
+    step::{TransformFilter, TransformStep, get_transform_step},
 };
 
 #[thread_local]
 static COMPANION_STATE: UnsafeCell<SimpleMatchState> = UnsafeCell::new(SimpleMatchState::new());
+
+enum ScanText<'a> {
+    Slice(&'a str),
+    Stream(TransformFilter<'a>),
+}
 
 #[derive(Clone, Default)]
 struct View {
@@ -123,57 +128,29 @@ impl FixedPlan {
         let mut state = ViewSearch { primary, companion };
 
         let mut witnessed = None;
-        self.walk_views(0, text, &mut |view, text| {
-            let masks = view.primary_mask | view.companion_mask;
-            let ctx = ScanContext {
-                text_index: 0,
-                process_type_mask: masks,
-                num_variants: 1,
-                exit_early,
-                char_density: 0.0,
+        let stream_leaves =
+            cfg!(feature = "_adaptive_plan") && exit_early && !self.patterns.has_boundary();
+        self.walk_views(0, text, stream_leaves, &mut |view, text| {
+            let hit = match text {
+                ScanText::Slice(text) => state.scan(
+                    rules,
+                    &self.patterns,
+                    view,
+                    text.as_bytes(),
+                    exit_early,
+                    self.index.find_overlapping_iter(text),
+                ),
+                ScanText::Stream(iter) => state.scan(
+                    rules,
+                    &self.patterns,
+                    view,
+                    &[],
+                    exit_early,
+                    self.index.find_overlapping_iter_from_iter(iter),
+                ),
             };
-            for hit in self.index.find_overlapping_iter(text) {
-                let raw = hit.value();
-                if raw & DIRECT_ENCODED_BIT != 0 {
-                    let (process_type, boundary, kind, offset, idx) = decode_direct(raw);
-                    if let Some(lane) = state.lane(view, process_type)
-                        && (boundary == 0
-                            || check_word_boundary(
-                                text.as_bytes(),
-                                hit.start(),
-                                hit.end(),
-                                boundary,
-                            ))
-                        && rules.eval_direct_hit(idx, kind, offset, ctx, lane)
-                    {
-                        witnessed = Some(idx);
-                        return true;
-                    }
-                } else {
-                    for entry in self.patterns.dispatch_indirect(raw) {
-                        if let Some(lane) = state.lane(view, entry.process_type_index)
-                            && (entry.boundary == 0
-                                || check_word_boundary(
-                                    text.as_bytes(),
-                                    hit.start(),
-                                    hit.end(),
-                                    entry.boundary,
-                                ))
-                            && rules.eval_hit(
-                                entry.rule_idx as usize,
-                                entry.kind,
-                                entry.offset as usize,
-                                ctx,
-                                lane,
-                            )
-                        {
-                            witnessed = Some(entry.rule_idx as usize);
-                            return true;
-                        }
-                    }
-                }
-            }
-            false
+            witnessed = hit;
+            hit.is_some()
         });
 
         if let Some(idx) = witnessed {
@@ -262,24 +239,39 @@ impl FixedPlan {
         &self,
         node: usize,
         text: &str,
-        visit: &mut impl FnMut(&View, &str) -> bool,
+        stream_leaves: bool,
+        visit: &mut impl FnMut(&View, ScanText<'_>) -> bool,
     ) -> bool {
         let view = &self.views[node];
         if text.is_empty() {
             return false;
         }
-        if (view.primary_mask | view.companion_mask != 0) && visit(view, text) {
+        if (view.primary_mask | view.companion_mask != 0) && visit(view, ScanText::Slice(text)) {
             return true;
         }
         if view.children.is_empty() {
             return false;
         }
-        let ascii = text.is_ascii();
+        let mut ascii = None;
         for &(_, child) in &view.children {
             let step = self.views[child].step.expect("non-root view has a step");
-            let changed = step.apply(text, if ascii { 1.0 } else { 0.5 });
+            if stream_leaves
+                && self.views[child].children.is_empty()
+                && let Some(iter) = step.filter_bytes(text)
+            {
+                if visit(&self.views[child], ScanText::Stream(iter)) {
+                    return true;
+                }
+                continue;
+            }
+            let density = if *ascii.get_or_insert_with(|| text.is_ascii()) {
+                1.0
+            } else {
+                0.5
+            };
+            let changed = step.apply(text, density);
             let output = changed.as_ref().map_or(text, |(output, _)| output.as_str());
-            if self.walk_views(child, output, visit) {
+            if self.walk_views(child, output, stream_leaves, visit) {
                 return true;
             }
         }
@@ -322,6 +314,50 @@ impl<'a> ViewSearch<'a> {
         } else {
             None
         }
+    }
+
+    #[inline(always)]
+    fn scan(
+        &mut self,
+        rules: &RuleSet,
+        patterns: &PatternIndex,
+        view: &View,
+        bytes: &[u8],
+        exit_early: bool,
+        hits: impl Iterator<Item = Match<u32>>,
+    ) -> Option<usize> {
+        let ctx = ScanContext {
+            text_index: 0,
+            process_type_mask: view.primary_mask | view.companion_mask,
+            num_variants: 1,
+            exit_early,
+            char_density: 0.0,
+        };
+        for hit in hits {
+            let raw = hit.value();
+            if raw & DIRECT_ENCODED_BIT != 0 {
+                let (pt, boundary, kind, offset, idx) = decode_direct(raw);
+                if let Some(lane) = self.lane(view, pt)
+                    && (boundary == 0
+                        || check_word_boundary(bytes, hit.start(), hit.end(), boundary))
+                    && rules.eval_direct_hit(idx, kind, offset, ctx, lane)
+                {
+                    return Some(idx);
+                }
+            } else {
+                for entry in patterns.dispatch_indirect(raw) {
+                    let idx = entry.rule_idx as usize;
+                    if let Some(lane) = self.lane(view, entry.process_type_index)
+                        && (entry.boundary == 0
+                            || check_word_boundary(bytes, hit.start(), hit.end(), entry.boundary))
+                        && rules.eval_hit(idx, entry.kind, entry.offset as usize, ctx, lane)
+                    {
+                        return Some(idx);
+                    }
+                }
+            }
+        }
+        None
     }
 
     fn visit_satisfied(&self, mut visit: impl FnMut(usize) -> bool) -> bool {

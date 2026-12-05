@@ -190,31 +190,37 @@ fn test_reference_contract_for_normalized_views_and_occurrences() {
             "{process_type:?}, {rule:?}, {text:?}",
         );
         if cfg!(feature = "_fixed_plan") {
-            // A non-matching sentinel also keeps a valid matcher for pure NOT.
-            // Its boundary must not affect how other rules consume evidence.
-            let matcher = SimpleMatcherBuilder::new()
-                .add_word(process_type, 1, rule)
-                .add_word(ProcessType::None, 2, r"\bnever_a_fixture_match\b")
-                .build()
-                .unwrap();
-            assert_eq!(
-                matcher.is_match(text),
-                expected,
-                "{process_type:?}, {rule:?}, {text:?}"
-            );
-            assert_eq!(
-                matcher.find_match(text).map(|hit| hit.word_id),
-                expected.then_some(1)
-            );
-            assert_eq!(
-                matcher
-                    .process(text)
-                    .iter()
-                    .map(|hit| hit.word_id)
-                    .collect::<Vec<_>>(),
-                if expected { vec![1] } else { vec![] },
-                "{process_type:?}, {rule:?}, {text:?}",
-            );
+            for with_boundary in [false, true] {
+                let mut builder = SimpleMatcherBuilder::new().add_word(process_type, 1, rule);
+                if with_boundary {
+                    // An unrelated boundary selects materialization in the
+                    // streaming experiment and must leave the answers intact.
+                    builder = builder.add_word(ProcessType::None, 2, r"\bnever_a_fixture_match\b");
+                }
+                let matcher = match builder.build() {
+                    Err(matcher_rs::MatcherError::EmptyPatterns) if rule.starts_with('~') => {
+                        assert!(!expected);
+                        continue;
+                    }
+                    result => result.unwrap(),
+                };
+                let context = (process_type, rule, text, with_boundary);
+                assert_eq!(matcher.is_match(text), expected, "{context:?}");
+                assert_eq!(
+                    matcher.find_match(text).map(|hit| hit.word_id),
+                    expected.then_some(1),
+                    "{context:?}",
+                );
+                assert_eq!(
+                    matcher
+                        .process(text)
+                        .iter()
+                        .map(|hit| hit.word_id)
+                        .collect::<Vec<_>>(),
+                    if expected { vec![1] } else { vec![] },
+                    "{context:?}",
+                );
+            }
         }
     }
 }

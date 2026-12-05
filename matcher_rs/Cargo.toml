@@ -54,6 +54,8 @@ _profile_boundaries = []
 _engine_characterization = ["dfa"]
 # Selects the fixed Matcher 2.0 plan for validation and paired benchmarks.
 _fixed_plan = []
+# Enables the candidate adaptive policies while retaining the fixed comparator.
+_adaptive_plan = ["_fixed_plan"]
 
 [package.metadata.docs.rs]
 features = ["serde"]
