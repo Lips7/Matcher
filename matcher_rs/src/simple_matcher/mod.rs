@@ -63,6 +63,7 @@ macro_rules! maybe_par_iter {
 
 mod build;
 mod error;
+mod fixed;
 mod pattern;
 mod rule;
 pub(crate) mod scan;
@@ -71,10 +72,10 @@ mod state;
 pub(crate) mod tree;
 
 pub use error::MatcherError;
+use fixed::FixedPlan;
 use rule::RuleSet;
 pub use rule::{SimpleTable, SimpleTableSerde};
-use scan::ScanPlan;
-use tree::ProcessTypeBitNode;
+use search::LegacyPlan;
 
 /// A single match returned by [`SimpleMatcher::process`] or
 /// [`SimpleMatcher::process_into`].
@@ -236,13 +237,22 @@ pub struct SimpleResult<'a> {
 #[must_use]
 #[derive(Clone)]
 pub struct SimpleMatcher {
-    tree: Vec<ProcessTypeBitNode>,
-    scan: ScanPlan,
+    plan: CompiledPlan,
     rules: RuleSet,
     /// `true` when no text transforms are needed and every pattern is a
     /// simple single-segment literal. Enables `is_match` to delegate
     /// directly to the AC automaton without TLS state setup.
     is_match_fast: bool,
+}
+
+#[derive(Clone)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "keep the scan plans inline at query entry"
+)]
+enum CompiledPlan {
+    Legacy(LegacyPlan),
+    Fixed(FixedPlan),
 }
 
 /// Formats as `SimpleMatcher { rule_count: …, .. }`.
@@ -288,10 +298,12 @@ impl SimpleMatcher {
         }
         // Fast path: no text transforms and all rules are simple literals —
         // delegate directly to the AC automaton without TLS state setup.
-        if self.is_match_fast {
-            return self.scan.is_match(text);
+        match &self.plan {
+            CompiledPlan::Legacy(plan) if self.is_match_fast => plan.scan.is_match(text),
+            CompiledPlan::Fixed(plan) if self.is_match_fast => plan.is_match(text),
+            CompiledPlan::Legacy(plan) => plan.bind(&self.rules).walk_and_scan(text, true, None),
+            CompiledPlan::Fixed(plan) => plan.visit_matches(&self.rules, text, true, |_| true),
         }
-        self.walk_and_scan(text, true, None)
     }
 
     /// Returns all patterns that match `text`.
@@ -368,7 +380,18 @@ impl SimpleMatcher {
         if text.is_empty() {
             return;
         }
-        self.walk_and_scan(text, false, Some(results));
+        match &self.plan {
+            CompiledPlan::Legacy(plan) => {
+                plan.bind(&self.rules)
+                    .walk_and_scan(text, false, Some(results));
+            }
+            CompiledPlan::Fixed(plan) => {
+                plan.visit_matches(&self.rules, text, false, |idx| {
+                    results.push(self.rules.result_at(idx));
+                    false
+                });
+            }
+        }
     }
 
     /// Calls `on_match` for each matched rule, stopping early if the callback
@@ -403,15 +426,23 @@ impl SimpleMatcher {
     pub fn for_each_match<'a>(
         &'a self,
         text: &'a str,
-        on_match: impl FnMut(SimpleResult<'a>) -> bool,
+        mut on_match: impl FnMut(SimpleResult<'a>) -> bool,
     ) -> bool {
         if text.is_empty() {
             return false;
         }
-        self.walk_and_scan_with(text, false, |rules, ss, _stopped| {
-            rules.for_each_satisfied(ss, on_match)
-        })
-        .1
+        match &self.plan {
+            CompiledPlan::Legacy(plan) => {
+                plan.bind(&self.rules)
+                    .walk_and_scan_with(text, false, |rules, ss, _stopped| {
+                        rules.for_each_satisfied(ss, on_match)
+                    })
+                    .1
+            }
+            CompiledPlan::Fixed(plan) => plan.visit_matches(&self.rules, text, false, |idx| {
+                on_match(self.rules.result_at(idx))
+            }),
+        }
     }
 
     /// Returns any matching rule, or `None` if no rule matches.
@@ -437,14 +468,29 @@ impl SimpleMatcher {
         if text.is_empty() {
             return None;
         }
-        self.walk_and_scan_with(text, true, |rules, ss, stopped| {
-            ss.touched_indices()
-                .iter()
-                .copied()
-                .find(|&idx| ss.rule_is_satisfied(idx) && (!stopped || !rules.info(idx).has_not))
-                .map(|idx| rules.result_at(idx))
-        })
-        .1
+        match &self.plan {
+            CompiledPlan::Legacy(plan) => {
+                plan.bind(&self.rules)
+                    .walk_and_scan_with(text, true, |rules, ss, stopped| {
+                        ss.touched_indices()
+                            .iter()
+                            .copied()
+                            .find(|&idx| {
+                                ss.rule_is_satisfied(idx) && (!stopped || !rules.info(idx).has_not)
+                            })
+                            .map(|idx| rules.result_at(idx))
+                    })
+                    .1
+            }
+            CompiledPlan::Fixed(plan) => {
+                let mut result = None;
+                plan.visit_matches(&self.rules, text, true, |idx| {
+                    result = Some(self.rules.result_at(idx));
+                    true
+                });
+                result
+            }
+        }
     }
 
     /// Returns the estimated heap memory in bytes owned by this matcher.
@@ -454,10 +500,11 @@ impl SimpleMatcher {
     /// caches (those are shared infrastructure, not per-matcher).
     #[must_use]
     pub fn heap_bytes(&self) -> usize {
-        self.tree.capacity() * size_of::<ProcessTypeBitNode>()
-            + self.tree.iter().map(|n| n.heap_bytes()).sum::<usize>()
-            + self.scan.heap_bytes()
-            + self.rules.heap_bytes()
+        let plan_bytes = match &self.plan {
+            CompiledPlan::Legacy(plan) => plan.heap_bytes(),
+            CompiledPlan::Fixed(plan) => plan.heap_bytes(),
+        };
+        plan_bytes + self.rules.heap_bytes()
     }
 
     /// Matches each text in the slice, returning a boolean per text.

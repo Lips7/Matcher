@@ -32,14 +32,16 @@ use foldhash::HashMapExt;
 type FoldHashMap<K, V> = HashMap<K, V, foldhash::fast::FixedState>;
 
 use super::{
-    SimpleMatcher,
+    CompiledPlan, SimpleMatcher,
     error::MatcherError,
+    fixed::FixedPlan,
     pattern::{BITMASK_CAPACITY, PROCESS_TYPE_TABLE_SIZE, PatternEntry, PatternKind},
     rule::{Rule, RuleInfo, RuleSet, SatisfactionMethod},
     scan::ScanPlan,
+    search::LegacyPlan,
     tree::build_process_type_tree,
 };
-use crate::process::{ProcessType, reduce_text_process_emit};
+use crate::process::{ProcessType, reduce_text_process_emit, text_process};
 
 /// Fully parsed matcher construction output before scan-engine compilation.
 ///
@@ -151,21 +153,34 @@ impl SimpleMatcher {
             return Err(MatcherError::EmptyPatterns);
         }
 
-        let process_type_tree =
-            build_process_type_tree(&process_type_set, &process_type_index_table);
-
-        let scan = ScanPlan::compile(
-            &parsed.dedup_patterns,
-            parsed.dedup_entries,
-            parsed.rules.rule_info(),
-        )?;
-        let is_match_fast = process_type_tree[0].children.is_empty()
-            && scan.patterns().all_single_and(parsed.rules.rule_info())
-            && !scan.patterns().has_boundary();
+        let (plan, is_match_fast) = if cfg!(feature = "_fixed_plan") {
+            let fixed = FixedPlan::compile(
+                &process_type_set,
+                &process_type_index_table,
+                &parsed.dedup_patterns,
+                parsed.dedup_entries,
+                &parsed.rules,
+            )?;
+            let is_match_fast = fixed.has_simple_literals(&parsed.rules);
+            (CompiledPlan::Fixed(fixed), is_match_fast)
+        } else {
+            let tree = build_process_type_tree(&process_type_set, &process_type_index_table);
+            let scan = ScanPlan::compile(
+                &parsed.dedup_patterns,
+                parsed.dedup_entries,
+                parsed.rules.rule_info(),
+            )?;
+            let is_match_fast = tree[0].children.is_empty()
+                && scan.patterns().all_single_and(parsed.rules.rule_info())
+                && !scan.patterns().has_boundary();
+            (
+                CompiledPlan::Legacy(LegacyPlan { tree, scan }),
+                is_match_fast,
+            )
+        };
 
         Ok(SimpleMatcher {
-            tree: process_type_tree,
-            scan,
+            plan,
             rules: parsed.rules,
             is_match_fast,
         })
@@ -349,7 +364,15 @@ impl SimpleMatcher {
                         if inner.is_empty() {
                             continue;
                         }
-                        for ac_word in reduce_text_process_emit(word_process_type, inner) {
+                        let emitted = if cfg!(feature = "_fixed_plan") {
+                            vec![text_process(word_process_type, inner)]
+                        } else {
+                            reduce_text_process_emit(word_process_type, inner)
+                        };
+                        for ac_word in emitted {
+                            if cfg!(feature = "_fixed_plan") && ac_word.is_empty() {
+                                continue;
+                            }
                             let entry = PatternEntry {
                                 rule_idx: rule_idx as u32,
                                 offset: offset as u8,
@@ -363,7 +386,16 @@ impl SimpleMatcher {
                                 dedup_patterns.push(ac_word);
                                 continue;
                             };
-                            dedup_entries[dedup_id].push(entry);
+                            let postings = &mut dedup_entries[dedup_id];
+                            if cfg!(feature = "_fixed_plan")
+                                && let Some(last) = postings.last_mut()
+                                && last.rule_idx == entry.rule_idx
+                                && last.offset == entry.offset
+                            {
+                                last.boundary = union_boundary(last.boundary, entry.boundary);
+                            } else {
+                                postings.push(entry);
+                            }
                         }
                     }
                 }
@@ -381,6 +413,18 @@ impl SimpleMatcher {
 /// Word boundary flag constants.
 pub(super) const BOUNDARY_LEFT: u8 = 1;
 pub(super) const BOUNDARY_RIGHT: u8 = 2;
+/// Alternative postings for the same occurrence can accept either side.
+pub(super) const BOUNDARY_EITHER: u8 = 4;
+
+fn union_boundary(left: u8, right: u8) -> u8 {
+    const BOTH: u8 = BOUNDARY_LEFT | BOUNDARY_RIGHT;
+    match (left, right) {
+        (0, _) | (_, 0) => 0,
+        (l, r) if l == r => l,
+        (BOTH, other) | (other, BOTH) => other,
+        _ => BOUNDARY_EITHER,
+    }
+}
 
 /// Parses `\b` markers at the start and end of a pattern string.
 ///

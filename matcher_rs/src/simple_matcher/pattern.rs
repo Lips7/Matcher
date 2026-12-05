@@ -77,7 +77,7 @@ pub(super) fn encode_direct(
     offset: u8,
     rule_idx: u32,
 ) -> Option<u32> {
-    if process_type_index >= 8 || offset >= 64 || rule_idx > RULE_IDX_MASK {
+    if process_type_index >= 8 || boundary > 3 || offset >= 64 || rule_idx > RULE_IDX_MASK {
         return None;
     }
     let kind_bit = match kind {

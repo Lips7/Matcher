@@ -214,10 +214,8 @@ fn test_delete_emoji_norm_gotcha() {
         .build()
         .unwrap();
 
-    assert!(
-        !matcher.is_match("🔥"),
-        "Delete strips emoji before EmojiNorm"
-    );
+    // In 2.0 the companion view skips Delete and still applies EmojiNorm.
+    assert_eq!(matcher.is_match("🔥"), cfg!(feature = "_fixed_plan"));
     assert!(matcher.is_match("fire"), "literal 'fire' still matches");
 }
 

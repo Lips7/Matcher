@@ -125,6 +125,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Directory that will receive the benchmark run set. Default: scripts/bench_records.",
     )
     parser.add_argument(
+        "--features",
+        default=None,
+        help="Cargo features for matcher_rs, for example _fixed_plan.",
+    )
+    parser.add_argument(
         "--filter",
         default=None,
         help=(
@@ -141,6 +146,7 @@ def preset_commands(
     min_time_override: float | None,
     profile: str = "bench",
     filter_pattern: str | None = None,
+    features: str | None = None,
 ) -> OrderedDict[str, list[str]]:
     def divan_args(kind: str) -> list[str]:
         defaults = {
@@ -166,6 +172,8 @@ def preset_commands(
         cmd = ["cargo", "bench", "-p", "matcher_rs"]
         if profile != "bench":
             cmd += ["--profile", profile]
+        if features:
+            cmd += ["--features", features]
         cmd += ["--bench", bench_name, "--"]
         return cmd
 
@@ -197,9 +205,11 @@ def command_sets_for_preset(
     min_time_override: float | None,
     profile: str = "bench",
     filter_pattern: str | None = None,
+    features: str | None = None,
 ) -> OrderedDict[str, list[str]]:
     commands = preset_commands(
-        sample_count_override, min_time_override, profile=profile, filter_pattern=filter_pattern,
+        sample_count_override, min_time_override,
+        profile=profile, filter_pattern=filter_pattern, features=features,
     )
     if preset == "all":
         return commands
@@ -208,18 +218,11 @@ def command_sets_for_preset(
     )
 
 
-def prebuild(command_sets: OrderedDict[str, list[str]], profile: str = "bench") -> None:
-    benches = {
-        command[command.index("--bench") + 1]
-        for command in command_sets.values()
-        if "--bench" in command
-    }
-    for bench_name in sorted(benches):
-        cmd = ["cargo", "bench", "-p", "matcher_rs"]
-        if profile != "bench":
-            cmd += ["--profile", profile]
-        cmd += ["--bench", bench_name, "--no-run"]
-        run_command(cmd)
+def prebuild(command_sets: OrderedDict[str, list[str]]) -> None:
+    for command in command_sets.values():
+        # Use the same profile and features as the actual benchmark command.
+        cargo_args = command[:command.index("--")]
+        run_command([*cargo_args, "--no-run"])
 
 
 def timestamp_slug() -> str:
@@ -249,7 +252,7 @@ def main() -> int:
 
     command_sets = command_sets_for_preset(
         args.preset, args.sample_count, args.min_time,
-        profile=args.profile, filter_pattern=args.filter,
+        profile=args.profile, filter_pattern=args.filter, features=args.features,
     )
 
     if args.repeats <= 0:
@@ -267,6 +270,7 @@ def main() -> int:
             ("Repeat Count", str(args.repeats)),
             ("Metric", args.metric),
             ("Profile", args.profile),
+            ("Features", args.features or "default"),
             ("Branch", detect_branch()),
             ("Hardware", detect_hardware()),
             ("Platform", platform.platform()),
@@ -280,6 +284,7 @@ def main() -> int:
         "repeat_count": args.repeats,
         "metric": args.metric,
         "profile": args.profile,
+        "features": metadata["Features"],
         "branch": metadata["Branch"],
         "hardware": metadata["Hardware"],
         "platform": metadata["Platform"],
@@ -294,7 +299,7 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    prebuild(command_sets, profile=args.profile)
+    prebuild(command_sets)
 
     if not args.no_warmup:
         for label, command in command_sets.items():

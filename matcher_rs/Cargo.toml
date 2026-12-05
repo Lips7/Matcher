@@ -52,6 +52,8 @@ _profile_boundaries = []
 # Exposes production scan-engine wrappers to the internal characterization
 # example. This is not a supported application-facing API.
 _engine_characterization = ["dfa"]
+# Selects the fixed Matcher 2.0 plan for validation and paired benchmarks.
+_fixed_plan = []
 
 [package.metadata.docs.rs]
 features = ["serde"]

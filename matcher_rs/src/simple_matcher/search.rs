@@ -54,11 +54,11 @@
 use std::{borrow::Cow, vec};
 
 use super::{
-    SimpleMatcher, SimpleResult,
+    SimpleResult,
     build::{BOUNDARY_LEFT, BOUNDARY_RIGHT},
     pattern::{DIRECT_ENCODED_BIT, decode_direct},
     rule::RuleSet,
-    scan::{CHARWISE_DENSITY_THRESHOLD, text_char_density},
+    scan::{CHARWISE_DENSITY_THRESHOLD, ScanPlan, text_char_density},
     state::{SIMPLE_MATCH_STATE, ScanContext, ScanGuard, ScanState, WalkConfig},
     tree::ProcessTypeBitNode,
 };
@@ -100,7 +100,16 @@ static WORD_BYTE_LUT: [u8; 256] = {
 /// are in bounds. `assert_unchecked` communicates this to the optimizer so
 /// the subsequent plain indexing compiles without bounds checks.
 #[inline(always)]
-fn check_word_boundary(text: &[u8], start: usize, end: usize, flags: u8) -> bool {
+pub(super) fn check_word_boundary(text: &[u8], start: usize, end: usize, flags: u8) -> bool {
+    if flags == super::build::BOUNDARY_EITHER {
+        return check_word_boundary_impl(text, start, end, BOUNDARY_LEFT)
+            || check_word_boundary_impl(text, start, end, BOUNDARY_RIGHT);
+    }
+    check_word_boundary_impl(text, start, end, flags)
+}
+
+#[inline(always)]
+fn check_word_boundary_impl(text: &[u8], start: usize, end: usize, flags: u8) -> bool {
     if flags & BOUNDARY_LEFT != 0 && start > 0 {
         // SAFETY: `start > 0` guard above; `start` is a valid match offset
         // within `text`.
@@ -160,8 +169,42 @@ fn fold_noop_children_masks(
     mask
 }
 
-/// Hot-path search helpers layered on top of the compiled scan engines.
-impl SimpleMatcher {
+/// The current production trie and density-based scan engines.
+#[derive(Clone)]
+pub(super) struct LegacyPlan {
+    pub(super) tree: Vec<ProcessTypeBitNode>,
+    pub(super) scan: ScanPlan,
+}
+
+impl LegacyPlan {
+    pub(super) fn heap_bytes(&self) -> usize {
+        self.tree.capacity() * size_of::<ProcessTypeBitNode>()
+            + self
+                .tree
+                .iter()
+                .map(|node| node.heap_bytes())
+                .sum::<usize>()
+            + self.scan.heap_bytes()
+    }
+
+    #[inline(always)]
+    pub(super) fn bind<'a>(&'a self, rules: &'a RuleSet) -> LegacySearch<'a> {
+        LegacySearch {
+            tree: &self.tree,
+            scan: &self.scan,
+            rules,
+        }
+    }
+}
+
+/// Hot-path helpers for searching a legacy plan with its compiled rules.
+pub(super) struct LegacySearch<'a> {
+    tree: &'a [ProcessTypeBitNode],
+    scan: &'a ScanPlan,
+    rules: &'a RuleSet,
+}
+
+impl<'a> LegacySearch<'a> {
     /// Scans one processed text variant and forwards each raw hit into rule
     /// evaluation via [`process_match`](Self::process_match).
     ///
@@ -315,8 +358,8 @@ impl SimpleMatcher {
     /// [`walk_and_scan_with`](Self::walk_and_scan_with) with a Vec-based
     /// collector.
     #[inline]
-    pub(super) fn walk_and_scan<'a>(
-        &'a self,
+    pub(super) fn walk_and_scan(
+        &self,
         text: &'a str,
         exit_early: bool,
         results: Option<&mut Vec<SimpleResult<'a>>>,
@@ -372,8 +415,8 @@ impl SimpleMatcher {
     /// construction invariant maintained by
     /// [`build_process_type_tree`](super::tree::build_process_type_tree).
     #[inline]
-    pub(super) fn walk_and_scan_with<'a, F, R>(
-        &'a self,
+    pub(super) fn walk_and_scan_with<F, R>(
+        &self,
         text: &'a str,
         exit_early: bool,
         collect: F,
@@ -381,7 +424,7 @@ impl SimpleMatcher {
     where
         F: FnOnce(&'a RuleSet, &ScanState<'_>, bool) -> R,
     {
-        let tree = &self.tree;
+        let tree = self.tree;
         let walk = WalkConfig {
             num_variants: tree.len(),
             exit_early,
@@ -397,7 +440,7 @@ impl SimpleMatcher {
         let mut ss = state.as_scan_state();
 
         let finish = |ss: &ScanState<'_>, stopped| {
-            (stopped || ss.has_match(), collect(&self.rules, ss, stopped))
+            (stopped || ss.has_match(), collect(self.rules, ss, stopped))
         };
 
         // One SIMD pass: character density for engine dispatch.

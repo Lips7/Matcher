@@ -6,9 +6,7 @@
 //! are computed once.
 //!
 //! [`SimpleMatcher`](crate::SimpleMatcher) stores the trie and walks it at
-//! match time via
-//! [`walk_and_scan`](crate::simple_matcher::SimpleMatcher::walk_and_scan) in
-//! `search.rs`.
+//! match time via the legacy search plan in `search.rs`.
 //!
 //! # Example trie
 //!

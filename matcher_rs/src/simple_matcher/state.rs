@@ -116,8 +116,8 @@ static SCANNING: Cell<bool> = Cell::new(false);
 
 /// RAII guard that prevents re-entrant use of the thread-local scan state.
 ///
-/// Acquired at the top of `SimpleMatcher::walk_and_scan_with` (`search.rs`)
-/// before the `&mut SimpleMatchState` is obtained. Released (flag cleared) on
+/// Acquired by each search plan before the `&mut SimpleMatchState` is
+/// obtained. Released (flag cleared) on
 /// `Drop` at the end of the function.
 pub(super) struct ScanGuard;
 
@@ -280,6 +280,13 @@ impl ScanState<'_> {
         self.touched_indices()
             .iter()
             .any(|&rule_idx| self.rule_is_satisfied(rule_idx))
+    }
+
+    /// Whether this lane has vetoed the rule during the current query.
+    #[inline(always)]
+    pub(super) fn rule_is_vetoed(&self, rule_idx: usize) -> bool {
+        let rs = &self.rule_states[rule_idx];
+        rs.generation == self.generation && rs.vetoed
     }
 
     /// Returns whether `rule_idx` is satisfied in the current generation.

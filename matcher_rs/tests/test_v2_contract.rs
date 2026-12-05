@@ -172,6 +172,15 @@ fn test_reference_contract_for_normalized_views_and_occurrences() {
         (ProcessType::Delete, "a-b~ab", "a-b", false),
         (ProcessType::DeleteNormalize, "a-b", "A-B", true),
         (ProcessType::DeleteNormalize, "ab", "A-B", true),
+        (
+            ProcessType::Delete | ProcessType::EmojiNorm,
+            "fire",
+            "🔥",
+            true,
+        ),
+        (ProcessType::Normalize, r"\ba|a\b&\ba|a\b", " aB ", false),
+        (ProcessType::Normalize, r"\ba|a\b&\ba|a\b", " aB BA ", true),
+        (ProcessType::Normalize, r"\ba|a\b&\ba|a\b", " a ", false),
         (variant_romanize, "x&x", "😀x", false),
         (romanize_emoji, "grinning_face", "中😀", true),
     ] {
@@ -180,6 +189,33 @@ fn test_reference_contract_for_normalized_views_and_occurrences() {
             expected,
             "{process_type:?}, {rule:?}, {text:?}",
         );
+        if cfg!(feature = "_fixed_plan") {
+            // A non-matching sentinel also keeps a valid matcher for pure NOT.
+            // Its boundary must not affect how other rules consume evidence.
+            let matcher = SimpleMatcherBuilder::new()
+                .add_word(process_type, 1, rule)
+                .add_word(ProcessType::None, 2, r"\bnever_a_fixture_match\b")
+                .build()
+                .unwrap();
+            assert_eq!(
+                matcher.is_match(text),
+                expected,
+                "{process_type:?}, {rule:?}, {text:?}"
+            );
+            assert_eq!(
+                matcher.find_match(text).map(|hit| hit.word_id),
+                expected.then_some(1)
+            );
+            assert_eq!(
+                matcher
+                    .process(text)
+                    .iter()
+                    .map(|hit| hit.word_id)
+                    .collect::<Vec<_>>(),
+                if expected { vec![1] } else { vec![] },
+                "{process_type:?}, {rule:?}, {text:?}",
+            );
+        }
     }
 }
 
