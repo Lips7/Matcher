@@ -1,0 +1,160 @@
+use std::{
+    hint::black_box,
+    time::{Duration, Instant},
+};
+
+pub struct Case {
+    pub name: &'static str,
+    pub rules: Vec<(u8, u32, String)>,
+    pub text: String,
+    pub expected: usize,
+    pub equivalent: bool,
+}
+
+pub fn cases() -> Vec<Case> {
+    let mut cases = vec![
+        case("tiny-miss", 1, "cat", "bus", 0),
+        case("tiny-hit", 1, "cat", "a cat", 1),
+        case(
+            "ascii-long-early",
+            1,
+            "needle",
+            &format!("needle{}", " filler".repeat(4_096)),
+            1,
+        ),
+        case(
+            "ascii-long-late",
+            1,
+            "needle",
+            &format!("{} needle", " filler".repeat(4_096)),
+            1,
+        ),
+        case("ascii-long-miss", 1, "needle", &" filler".repeat(4_096), 0),
+        case(
+            "late-veto",
+            1,
+            "needle~veto",
+            &format!("needle{} veto", " filler".repeat(4_096)),
+            0,
+        ),
+        case(
+            "boundary-repeats",
+            1,
+            r"\bcat\b&\bcat\b",
+            &" a cat concatenate ".repeat(512),
+            1,
+        ),
+        case(
+            "cjk-sparse",
+            1,
+            "命中",
+            &format!("{}命中", "无关内容".repeat(2_048)),
+            1,
+        ),
+        case(
+            "romanize-early",
+            16,
+            "zhong",
+            &format!("中{}", "無關輸入".repeat(4_096)),
+            1,
+        ),
+        case("romanize-miss", 16, "zhong", &"無關輸入".repeat(4_096), 0),
+        case("delete-span", 4, "ab", &"a-b ".repeat(2_048), 1),
+        case(
+            "mixed-expanded",
+            16 | 64,
+            "grinning_face",
+            &"中😀 ".repeat(2_048),
+            1,
+        ),
+    ];
+    cases.last_mut().unwrap().equivalent = false;
+
+    for (name, count, text) in [
+        ("fanout-sparse-1000", 1_000, " token ".to_owned()),
+        ("fanout-dense-10000", 10_000, " token ".repeat(256)),
+    ] {
+        cases.push(Case {
+            name,
+            rules: (0..count)
+                .map(|id| (1, id as u32, "token".into()))
+                .collect(),
+            text,
+            expected: count,
+            equivalent: true,
+        });
+    }
+    for (name, count, needle, prefix) in [
+        ("ascii-dict-1000", 1_000, "word-000900!", "filler "),
+        ("ascii-dict-100000", 100_000, "word-090000!", "filler "),
+        ("cjk-dict-10000", 10_000, "词-009000!", "无关 "),
+    ] {
+        let start = if name.starts_with("ascii") {
+            "word"
+        } else {
+            "词"
+        };
+        cases.push(Case {
+            name,
+            rules: (0..count)
+                .map(|id| (1, id, format!("{start}-{id:06}!")))
+                .collect(),
+            text: format!("{}{needle}", prefix.repeat(512)),
+            expected: 1,
+            equivalent: true,
+        });
+    }
+    cases
+}
+
+fn case(name: &'static str, bits: u8, pattern: &str, text: &str, expected: usize) -> Case {
+    Case {
+        name,
+        rules: vec![(bits, 0, pattern.into())],
+        text: text.into(),
+        expected,
+        equivalent: true,
+    }
+}
+
+pub fn verify(case: &Case, exists: bool, count: usize) {
+    assert_eq!(count, case.expected, "{}", case.name);
+    assert_eq!(exists, count != 0, "{}", case.name);
+}
+
+pub fn selected(case: &Case) -> bool {
+    let args: Vec<_> = std::env::args()
+        .skip(1)
+        .filter(|arg| arg != "--bench")
+        .collect();
+    args.is_empty() || args.iter().any(|filter| case.name.contains(filter))
+}
+
+pub fn timing(name: &str, query: &str, mut run: impl FnMut() -> usize) {
+    let mut iterations = 1;
+    loop {
+        let elapsed = run_sample(iterations, &mut run);
+        if elapsed >= Duration::from_millis(12) {
+            break;
+        }
+        iterations *= 2;
+    }
+
+    let mut per_call = [0.0; 5];
+    for sample in &mut per_call {
+        *sample = run_sample(iterations, &mut run).as_secs_f64() * 1e9 / iterations as f64;
+    }
+    per_call.sort_unstable_by(f64::total_cmp);
+    println!(
+        "{name}\t{query}\t{:.2}\t{:.2}\t{:.2}\t{iterations}",
+        per_call[2], per_call[0], per_call[4]
+    );
+}
+
+fn run_sample(iterations: usize, run: &mut impl FnMut() -> usize) -> Duration {
+    let start = Instant::now();
+    for _ in 0..iterations {
+        black_box(run());
+    }
+    start.elapsed()
+}

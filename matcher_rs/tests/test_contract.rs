@@ -1,0 +1,180 @@
+use matcher_rs::{BuildError, Matcher, ProcessType as Pt, RuleError};
+
+#[test]
+fn queries_use_distinct_stop_conditions() {
+    let matcher = Matcher::builder()
+        .rule(Pt::NONE, 20, "foo&baz")
+        .rule(Pt::NONE, 10, "bar")
+        .rule(Pt::NONE, 30, "fo~veto")
+        .build()
+        .unwrap();
+
+    let input = "foo bar baz veto";
+    let mut results: Vec<_> = matcher
+        .process(input)
+        .into_iter()
+        .map(|hit| hit.id)
+        .collect();
+    results.sort_unstable();
+    assert_eq!(results, [10, 20]);
+    assert!(matcher.is_match(input));
+    assert!(results.contains(&matcher.find_match(input).unwrap().id));
+    let earliest = matcher.find_first_match(input).unwrap();
+    assert_eq!((earliest.rule.id, earliest.range), (20, 0..11));
+    assert_eq!(
+        matcher.batch_is_match(&[input, "", "unknown"]),
+        [true, false, false]
+    );
+    assert_eq!(matcher.batch_process(&["", "bar"])[1][0].id, 10);
+    assert_eq!(
+        matcher.batch_find_first_match(&["bar", ""])[0]
+            .as_ref()
+            .unwrap()
+            .range,
+        0..3
+    );
+
+    let mut reusable = matcher.process("bar");
+    matcher.process_into("", &mut reusable);
+    matcher.process_into(input, &mut reusable);
+    assert_eq!(reusable.len(), 3);
+    assert_eq!(reusable[0].id, 10);
+}
+
+#[test]
+fn evidence_is_counted_once_per_segment_per_view() {
+    for (process_type, rule, text, expected) in [
+        (Pt::NONE, "x|x&x|x", "x", false),
+        (Pt::NORMALIZE, "x|X&x|X", "Xx", true),
+        (Pt::NONE, "aa&aa", "aaa", true),
+        (Pt::NONE, "ab&b", "ab", true),
+        (Pt::NONE, r"\ba|a\b&\ba|a\b", " a ", false),
+        (Pt::NONE, r"\ba|a\b&\ba|a\b", " ab ba ", true),
+        (Pt::NONE, r"\ba\b", "中a ", false),
+        (Pt::NONE, r"\ba\b", "中 a ", true),
+        (Pt::NONE, "x~veto~veto", "x veto", true),
+        (Pt::NONE, "x~veto~veto", "x veto veto", false),
+        (Pt::DELETE, "ab&a-b", "a-b", false),
+        (Pt::DELETE, "ab~a-b", "a-b", false),
+        (Pt::DELETE, "ab~a-b~a-b", "a-b", true),
+        (Pt::DELETE, "x&x", "x!", false),
+        (Pt::DELETE, "x&x", "x!x", true),
+        (Pt::VARIANT_NORM | Pt::ROMANIZE, "x&x", "😀x", false),
+        (Pt::NORMALIZE, "ff&ff", "ﬀ", false),
+        (Pt::VARIANT_NORM | Pt::DELETE, "國語", "國！語", true),
+        (Pt::DELETE | Pt::EMOJI_NORM, "fire", "🔥", true),
+        (Pt::ROMANIZE_CHAR, "xian", "西安", true),
+        (Pt::ROMANIZE, "xian", "西安", false),
+    ] {
+        let matcher = Matcher::builder()
+            .rule(process_type, 1, rule)
+            .build()
+            .unwrap();
+        let context = (process_type, rule, text);
+        assert_eq!(matcher.is_match(text), expected, "{context:?}");
+        assert_eq!(matcher.find_match(text).is_some(), expected, "{context:?}");
+        assert_eq!(!matcher.process(text).is_empty(), expected, "{context:?}");
+        assert_eq!(
+            matcher.find_first_match(text).is_some(),
+            expected,
+            "{context:?}"
+        );
+    }
+}
+
+#[test]
+fn transformed_proofs_use_original_utf8_offsets() {
+    for (process_type, rule, text, range) in [
+        (Pt::DELETE, "ab", "!中a-b", 4..7),
+        (Pt::DELETE | Pt::NORMALIZE, "ab", "!A-B", 1..4),
+        (Pt::DELETE | Pt::NORMALIZE, "a-b", "!A-B", 1..4),
+        (Pt::VARIANT_NORM | Pt::ROMANIZE, "guo", "😀國", 4..7),
+        (Pt::ROMANIZE | Pt::EMOJI_NORM, "grinning_face", "中😀", 3..7),
+        (Pt::ROMANIZE | Pt::EMOJI_NORM, "zhong&face", "中😀", 0..7),
+        (Pt::NORMALIZE, "s&s", "😀ß", 4..6),
+        (Pt::NORMALIZE, "1/4", "中¼", 3..5),
+    ] {
+        let matcher = Matcher::builder()
+            .rule(process_type, 1, rule)
+            .build()
+            .unwrap();
+        let hit = matcher.find_first_match(text).unwrap();
+        assert_eq!(
+            hit.range,
+            range.clone(),
+            "{process_type:?} {rule:?} {text:?}"
+        );
+        assert!(text.get(range).is_some());
+    }
+}
+
+#[test]
+fn stable_order_only_applies_to_positional_ties() {
+    let matcher = Matcher::builder()
+        .rule(Pt::NONE, 1, "abc")
+        .rule(Pt::NONE, 8, "ab")
+        .rule(Pt::NORMALIZE, 4, "ab")
+        .rule(Pt::NONE, 7, "ab")
+        .rule(Pt::EMOJI_NORM, 7, "ab")
+        .build()
+        .unwrap();
+    let hit = matcher.find_first_match("abc").unwrap();
+    assert_eq!(hit.range, 0..2);
+    assert_eq!((hit.rule.process_type, hit.rule.id), (Pt::NONE, 7));
+    assert_eq!(matcher.process("abc").len(), 5);
+}
+
+#[test]
+fn builder_replaces_ids_and_reports_invalid_rules() {
+    let matcher = Matcher::builder()
+        .rule(Pt::NORMALIZE, 3, "old")
+        .rule(Pt::NORMALIZE | Pt::NONE, 3, "new")
+        .build()
+        .unwrap();
+    assert!(!matcher.is_match("OLD"));
+    assert!(matcher.is_match("NEW"));
+    let error = Matcher::builder()
+        .rule(Pt::NONE, 1, "a||b")
+        .build()
+        .err()
+        .unwrap();
+    assert!(matches!(
+        error,
+        BuildError::InvalidRule {
+            id: 1,
+            reason: RuleError::EmptyAlternative
+        }
+    ));
+    assert!(matches!(
+        Matcher::builder().rule(Pt::empty(), 2, "x").build(),
+        Err(BuildError::InvalidProcessType { id: 2, .. })
+    ));
+    assert!(matches!(
+        Matcher::builder().rule(Pt::NONE, 1, "~bad").build(),
+        Err(BuildError::InvalidRule {
+            reason: RuleError::MissingPositiveSegment,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn reused_state_does_not_cross_inputs_or_threads() {
+    let matcher = Matcher::builder()
+        .rule(Pt::NORMALIZE, 1, "x&x~veto")
+        .rule(Pt::NONE, 2, "k")
+        .build()
+        .unwrap();
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                for _ in 0..128 {
+                    assert_eq!(matcher.find_first_match("x X").unwrap().range, 0..3);
+                    assert_eq!(matcher.find_match("x X veto k").unwrap().id, 2);
+                    assert!(matcher.process("x X veto").is_empty());
+                    assert!(matcher.find_first_match("x").is_none());
+                }
+            });
+        }
+    });
+}

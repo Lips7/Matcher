@@ -1,0 +1,258 @@
+use std::{borrow::Cow, ops::Range};
+
+use bitflags::bitflags;
+
+bitflags! {
+    /// Ordered Unicode transformations on a rule's eligible text.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct ProcessType: u8 {
+        const NONE = 0b00000001;
+        const VARIANT_NORM = 0b00000010;
+        const DELETE = 0b00000100;
+        const NORMALIZE = 0b00001000;
+        const ROMANIZE = 0b00010000;
+        const ROMANIZE_CHAR = 0b00100000;
+        const EMOJI_NORM = 0b01000000;
+    }
+}
+
+impl ProcessType {
+    pub(crate) fn canonical(self) -> Self {
+        let steps = self - Self::NONE;
+        if steps.is_empty() { Self::NONE } else { steps }
+    }
+
+    pub(crate) fn literal_pipeline(self) -> Self {
+        (self - Self::DELETE).canonical()
+    }
+
+    fn stages(self) -> impl Iterator<Item = &'static Mapping> {
+        self.iter().filter_map(|step| match step {
+            Self::VARIANT_NORM => Some(&VARIANT),
+            Self::DELETE => Some(&DELETE),
+            Self::NORMALIZE => Some(&NORMALIZE),
+            Self::ROMANIZE => Some(&ROMANIZE),
+            Self::ROMANIZE_CHAR => Some(&ROMANIZE_CHAR),
+            Self::EMOJI_NORM => Some(&EMOJI),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn apply(self, input: &str) -> Cow<'_, str> {
+        let mut text = Cow::Borrowed(input);
+        for stage in self.stages() {
+            if let Some(output) = transform(&text, stage) {
+                text = Cow::Owned(output);
+            }
+        }
+        text
+    }
+
+    pub(crate) fn projected(self, input: &str) -> Projected<'_> {
+        let mut view = Projected {
+            text: Cow::Borrowed(input),
+            spans: Vec::new(),
+        };
+        for stage in self.stages() {
+            if let Some(next) = view.transform(stage) {
+                view = next;
+            }
+        }
+        view
+    }
+}
+
+struct Mapping {
+    ascii_keys: bool,
+    top: &'static [u8],
+    pages: &'static [u8],
+    offsets: &'static [u8],
+    values: &'static str,
+}
+
+macro_rules! mapping {
+    ($name:literal, $ascii:expr) => {
+        Mapping {
+            ascii_keys: $ascii,
+            top: include_bytes!(concat!(env!("OUT_DIR"), "/", $name, ".top")),
+            pages: include_bytes!(concat!(env!("OUT_DIR"), "/", $name, ".pages")),
+            offsets: include_bytes!(concat!(env!("OUT_DIR"), "/", $name, ".offsets")),
+            values: include_str!(concat!(env!("OUT_DIR"), "/", $name, ".values")),
+        }
+    };
+}
+
+static VARIANT: Mapping = mapping!("variant", false);
+static DELETE: Mapping = mapping!("delete", true);
+static NORMALIZE: Mapping = mapping!("normalize", true);
+static ROMANIZE: Mapping = mapping!("romanize", false);
+static ROMANIZE_CHAR: Mapping = mapping!("romanize_char", false);
+static EMOJI: Mapping = mapping!("emoji", false);
+
+impl Mapping {
+    #[inline]
+    fn replacement(&self, ch: char) -> Option<&'static str> {
+        let code = ch as usize;
+        let page = read_u16(self.top, code >> 8);
+        let id = read_u16(self.pages, (page << 8) | (code & 255));
+        if id == 0 {
+            return None;
+        }
+        Some(&self.values[read_u32(self.offsets, id - 1)..read_u32(self.offsets, id)])
+    }
+}
+
+#[inline]
+fn read_u16(bytes: &[u8], i: usize) -> usize {
+    let from = i * 2;
+    u16::from_le_bytes([bytes[from], bytes[from + 1]]) as usize
+}
+
+#[inline]
+fn read_u32(bytes: &[u8], i: usize) -> usize {
+    let from = i * 4;
+    u32::from_le_bytes([
+        bytes[from],
+        bytes[from + 1],
+        bytes[from + 2],
+        bytes[from + 3],
+    ]) as usize
+}
+
+fn edits<'a>(
+    text: &'a str,
+    stage: &'static Mapping,
+) -> impl Iterator<Item = (usize, usize, &'static str)> + 'a {
+    text.char_indices().filter_map(move |(start, ch)| {
+        stage
+            .replacement(ch)
+            .map(|value| (start, start + ch.len_utf8(), value))
+    })
+}
+
+fn transform(text: &str, stage: &'static Mapping) -> Option<String> {
+    if !stage.ascii_keys && text.is_ascii() {
+        return None;
+    }
+    let mut changes = edits(text, stage);
+    let first = changes.next()?;
+    let mut output = String::with_capacity(text.len());
+    let mut cursor = 0;
+    for (start, end, value) in std::iter::once(first).chain(changes) {
+        output.push_str(&text[cursor..start]);
+        output.push_str(value);
+        cursor = end;
+    }
+    output.push_str(&text[cursor..]);
+    Some(output)
+}
+
+/// The source projection is identity while spans is empty. Replacement spans
+/// are constant, while copied spans retain a byte-for-byte displacement.
+pub(crate) struct Projected<'a> {
+    pub text: Cow<'a, str>,
+    spans: Vec<Span>,
+}
+
+struct Span {
+    view_end: usize,
+    origin_start: usize,
+    width: usize,
+    copied: bool,
+}
+
+impl Span {
+    fn start(&self, at: usize) -> usize {
+        if self.copied {
+            self.origin_start + at - (self.view_end - self.width)
+        } else {
+            self.origin_start
+        }
+    }
+
+    fn end(&self, at: usize) -> usize {
+        if self.copied {
+            self.start(at)
+        } else {
+            self.origin_start + self.width
+        }
+    }
+}
+
+impl<'a> Projected<'a> {
+    pub(crate) fn original(&self, range: Range<usize>) -> Range<usize> {
+        if self.spans.is_empty() {
+            return range;
+        }
+        let first = self
+            .spans
+            .partition_point(|span| span.view_end <= range.start);
+        let last = self.spans.partition_point(|span| span.view_end < range.end);
+        self.spans[first].start(range.start)..self.spans[last].end(range.end)
+    }
+
+    fn transform(&self, stage: &'static Mapping) -> Option<Self> {
+        if !stage.ascii_keys && self.text.is_ascii() {
+            return None;
+        }
+        let mut changes = edits(&self.text, stage);
+        let first = changes.next()?;
+        let mut output = String::with_capacity(self.text.len());
+        let mut spans = Vec::new();
+        let mut cursor = 0;
+        for (start, end, value) in std::iter::once(first).chain(changes) {
+            self.copy(cursor..start, &mut output, &mut spans);
+            if !value.is_empty() {
+                output.push_str(value);
+                let origin = self.original(start..end);
+                spans.push(Span {
+                    view_end: output.len(),
+                    origin_start: origin.start,
+                    width: origin.len(),
+                    copied: false,
+                });
+            }
+            cursor = end;
+        }
+        self.copy(cursor..self.text.len(), &mut output, &mut spans);
+        Some(Self {
+            text: Cow::Owned(output),
+            spans,
+        })
+    }
+
+    fn copy(&self, range: Range<usize>, output: &mut String, spans: &mut Vec<Span>) {
+        if range.is_empty() {
+            return;
+        }
+        let offset = output.len();
+        output.push_str(&self.text[range.clone()]);
+        if self.spans.is_empty() {
+            spans.push(Span {
+                view_end: output.len(),
+                origin_start: range.start,
+                width: range.len(),
+                copied: true,
+            });
+            return;
+        }
+        let first = self
+            .spans
+            .partition_point(|span| span.view_end <= range.start);
+        let mut start = range.start;
+        for span in &self.spans[first..] {
+            let end = span.view_end.min(range.end);
+            let origin_start = span.start(start);
+            spans.push(Span {
+                view_end: offset + end - range.start,
+                origin_start,
+                width: span.end(end) - origin_start,
+                copied: span.copied,
+            });
+            if end == range.end {
+                break;
+            }
+            start = end;
+        }
+    }
+}

@@ -1,84 +1,19 @@
 [package]
 name = "matcher_rs"
-authors.workspace = true
-categories.workspace = true
-description.workspace = true
-edition.workspace = true
-keywords.workspace = true
-license.workspace = true
-repository.workspace = true
-version.workspace = true
-readme = "README.md"
-documentation = "https://docs.rs/crate/matcher_rs/latest"
-build = "build.rs"
-
-[lib]
-name = "matcher_rs"
-crate-type = ["rlib"]
+version = "2.0.0-alpha.1"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/Lips7/Matcher"
+description = "A compiled Unicode text-rule matcher"
 
 [dependencies]
-bytecount = { version = "0.6.9", default-features = false }
-foldhash = "0.2"
-aho-corasick = { version = "1.1.5", optional = true }
-bitflags = "2.13.2"
-daachorse = "5.1.0"
-mimalloc = "0.1.52"
-rayon = { version = "1.12", optional = true }
-serde = { version = "1.0.229", features = ["derive"], optional = true }
+aho-corasick = "1.1.5"
+bitflags = "2.13"
+memchr = "2.8"
 
-[dev-dependencies]
-divan = "0.1.21"
-proptest = "1.12.0"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0"
-
-[features]
-default = ["perf"]
-# Enables all performance features: DFA automaton and SIMD transform dispatch.
-perf = ["dfa", "simd_runtime_dispatch"]
-# By enabling the dfa feature, DFA-backed Aho-Corasick automata are used for matching, significantly increasing memory usage.
-dfa = ["aho-corasick"]
-# By enabling the simd_runtime_dispatch feature, the best available SIMD kernel is selected at runtime (AVX2/NEON/portable)
-# for transforms and bytecount's character density scan.
-simd_runtime_dispatch = ["bytecount/runtime-dispatch-simd"]
-# Enables parallel execution for batch methods (batch_is_match, batch_process, batch_find_match). Without this feature, batch methods run sequentially.
-rayon = ["dep:rayon"]
-# Enables Serialize/Deserialize impls for ProcessType and Serialize for SimpleResult.
-serde = ["dep:serde"]
-# Inserts `#[inline(never)]` at key boundaries (process_match, eval_hit, decode_direct)
-# so Instruments / samply can distinguish DFA scan work from closure / rule-evaluation work.
-# Only useful with the `profiling` Cargo profile; never enable for release or bench.
-_profile_boundaries = []
-# Exposes production scan-engine wrappers to the internal characterization
-# example. This is not a supported application-facing API.
-_engine_characterization = ["dfa"]
-# Selects the fixed Matcher 2.0 plan for validation and paired benchmarks.
-_fixed_plan = []
-# Enables the candidate adaptive policies while retaining the fixed comparator.
-_adaptive_plan = ["_fixed_plan"]
-
-[package.metadata.docs.rs]
-features = ["serde"]
-
-[package.metadata.cargo-all-features]
-# Exercise every combination of independent public behavior switches.
-# `perf` aliases dfa + simd_runtime_dispatch; test its default wiring separately.
-# Internal profiling/characterization features are covered by workspace Clippy.
-allowlist = ["dfa", "simd_runtime_dispatch", "rayon", "serde"]
+[lints.rust]
+unsafe_code = "forbid"
 
 [[bench]]
-name = "bench_build"
+name = "matrix"
 harness = false
-
-[[bench]]
-name = "bench_search"
-harness = false
-
-[[bench]]
-name = "bench_transform"
-harness = false
-
-
-[[example]]
-name = "characterize_engines"
-required-features = ["_engine_characterization"]
