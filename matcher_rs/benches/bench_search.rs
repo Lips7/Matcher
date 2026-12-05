@@ -10,6 +10,31 @@ use common::{
 use divan::{Bencher, counter::BytesCount};
 use matcher_rs::{ProcessType, SimpleMatcher};
 
+mod any_match {
+    use super::*;
+
+    #[divan::bench(args = ["tiny_hit", "tiny_miss", "long_early_hit", "long_late_veto"], max_time = 5)]
+    fn find_match(bencher: Bencher, scenario: &str) {
+        let (rule, text, expected) = match scenario {
+            "tiny_hit" => ("hit", "hit".to_owned(), Some(1)),
+            "tiny_miss" => ("hit", "miss".to_owned(), None),
+            "long_early_hit" => ("hit", format!("hit {}", " filler ".repeat(4_096)), Some(1)),
+            "long_late_veto" => (
+                "hit~veto",
+                format!("hit {} veto", " filler ".repeat(4_096)),
+                None,
+            ),
+            _ => unreachable!("unknown scenario"),
+        };
+        let matcher = matcher_rs::SimpleMatcherBuilder::new()
+            .add_word(ProcessType::None, 1, rule)
+            .build()
+            .unwrap();
+        assert_eq!(matcher.find_match(&text).map(|hit| hit.word_id), expected);
+        bencher.bench_local(|| matcher.find_match(black_box(&text)));
+    }
+}
+
 // ── Search Mode
 // ────────────────────────────────────────────────────────────────
 // Question: How does simple-literal throughput compare to multi-transform?

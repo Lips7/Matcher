@@ -221,6 +221,19 @@ fn test_find_match_api() {
     assert!(m.find_match("a only").is_none());
 }
 
+#[test]
+fn test_find_match_skips_candidate_with_unresolved_negative_segment() {
+    let matcher = SimpleMatcherBuilder::new()
+        .add_word(ProcessType::None, 1, "first~veto")
+        .add_word(ProcessType::None, 2, "second")
+        .build()
+        .unwrap();
+
+    assert_eq!(matcher.find_match("first second veto").unwrap().word_id, 2);
+    assert!(matcher.find_match("first veto").is_none());
+    assert_eq!(matcher.find_match("first").unwrap().word_id, 1);
+}
+
 // ---------------------------------------------------------------------------
 // SimpleResult shape
 // ---------------------------------------------------------------------------
