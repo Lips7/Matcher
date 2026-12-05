@@ -38,6 +38,43 @@ impl ProcessType {
         })
     }
 
+    /// Feed a bounded input prefix through a single transformation. A positive
+    /// witness is sound even if the rest of the view is never produced.
+    pub(crate) fn probe_prefix(
+        self,
+        text: &str,
+        limit: usize,
+        mut consume: impl FnMut(&[u8]) -> bool,
+    ) -> bool {
+        let mut stages = self.stages();
+        let Some(stage) = stages.next() else {
+            return false;
+        };
+        if stages.next().is_some() {
+            return false;
+        }
+
+        let mut encoded = [0; 4];
+        for (offset, ch) in text.char_indices() {
+            if offset >= limit {
+                break;
+            }
+            let bytes = if let Some(value) = stage.replacement(ch) {
+                value.as_bytes()
+            } else {
+                ch.encode_utf8(&mut encoded).as_bytes()
+            };
+            if consume(bytes) {
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(crate) fn one_stage(self) -> bool {
+        self != Self::NONE && self.bits().count_ones() == 1
+    }
+
     pub(crate) fn apply(self, input: &str) -> Cow<'_, str> {
         let mut text = Cow::Borrowed(input);
         for stage in self.stages() {

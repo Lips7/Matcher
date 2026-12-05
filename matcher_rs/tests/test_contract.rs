@@ -178,3 +178,27 @@ fn reused_state_does_not_cross_inputs_or_threads() {
         }
     });
 }
+
+#[test]
+fn transformed_literal_probe_and_fallback_agree_with_full_search() {
+    for (process, pattern, original_match, noise) in [
+        (Pt::ROMANIZE, "zhong", "中", "無"),
+        (Pt::DELETE, "xxy", "xx-y", "-"),
+        (Pt::NORMALIZE, "ababac", "ＡＢＡＢＡＢＡＣ", "z"),
+    ] {
+        let matcher = Matcher::builder()
+            .rule(process, 1, pattern)
+            .build()
+            .unwrap();
+        for text in [
+            format!("{original_match}{}", noise.repeat(400)),
+            format!("{}{original_match}", noise.repeat(63)),
+            format!("{}{original_match}", noise.repeat(400)),
+            noise.repeat(400),
+        ] {
+            let exhaustive = !matcher.process(&text).is_empty();
+            assert_eq!(matcher.is_match(&text), exhaustive, "{process:?} {text:?}");
+            assert_eq!(matcher.find_first_match(&text).is_some(), exhaustive);
+        }
+    }
+}

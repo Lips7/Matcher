@@ -84,8 +84,7 @@ impl Compiled {
             let literal_pipeline = process_type.literal_pipeline();
             let segments = syntax::parse(&spec.expression, literal_pipeline)
                 .map_err(|reason| BuildError::InvalidRule { id, reason })?;
-            literal_exists &= process_type == ProcessType::NONE
-                && segments.len() == 1
+            literal_exists &= segments.len() == 1
                 && segments[0].threshold == 1
                 && segments[0]
                     .alternatives
@@ -110,7 +109,7 @@ impl Compiled {
         }
         let groups = pipelines
             .into_iter()
-            .map(|(pipeline, rules)| Group::build(pipeline, rules, &parsed))
+            .map(|(pipeline, rules)| Group::build(pipeline, rules, &parsed, literal_exists))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             rules,
@@ -121,8 +120,11 @@ impl Compiled {
 
     #[inline]
     pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
-        self.literal_exists
-            .then(|| self.groups[0].index.is_match(text))
+        self.literal_exists.then(|| {
+            self.groups
+                .iter()
+                .any(|group| group.index.is_match_in_view(group.pipeline, text))
+        })
     }
 }
 
@@ -131,6 +133,7 @@ impl Group {
         pipeline: ProcessType,
         rules: Vec<usize>,
         parsed: &[Vec<Segment>],
+        literal_exists: bool,
     ) -> Result<Self, BuildError> {
         let mut segments = Vec::new();
         let mut by_literal = BTreeMap::<&str, Vec<Subscriber>>::new();
@@ -162,7 +165,8 @@ impl Group {
             subscribers.extend(postings);
             dispatch.push(start..subscribers.len());
         }
-        let index = Index::build(&literals).map_err(BuildError::SearchIndex)?;
+        let index = Index::build(&literals, literal_exists && pipeline.one_stage())
+            .map_err(BuildError::SearchIndex)?;
         Ok(Self {
             pipeline,
             rules,
