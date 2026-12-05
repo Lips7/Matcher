@@ -202,3 +202,49 @@ fn transformed_literal_probe_and_fallback_agree_with_full_search() {
         }
     }
 }
+
+#[cfg(feature = "_bench")]
+#[test]
+fn shared_literal_facts_preserve_thresholds_and_positioned_evidence() {
+    let build = |direct| {
+        let mut builder = Matcher::builder();
+        if direct {
+            builder = builder.with_direct_evidence();
+        }
+        for id in 0..64 {
+            let process = if id % 3 == 0 { Pt::DELETE } else { Pt::NONE };
+            let rule = match id % 4 {
+                0 => "token",
+                1 => "token&token&other",
+                2 => "other~token~token~token",
+                _ => "token|other&token|other",
+            };
+            builder = builder.rule(process, id, rule);
+        }
+        builder.build().unwrap()
+    };
+    let shared = build(false);
+    let direct = build(true);
+    for text in [
+        "token",
+        "token token",
+        "token token other",
+        "token token token other",
+        "other".repeat(30).as_str(),
+        "to-ken to-ken other",
+        "token ".repeat(500).as_str(),
+    ] {
+        assert_eq!(shared.is_match(text), direct.is_match(text));
+        let sorted = |matcher: &Matcher| {
+            let mut ids: Vec<_> = matcher
+                .process(text)
+                .into_iter()
+                .map(|rule| rule.id)
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
+        assert_eq!(sorted(&shared), sorted(&direct), "{text:?}");
+        assert_eq!(shared.find_first_match(text), direct.find_first_match(text));
+    }
+}

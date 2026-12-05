@@ -36,6 +36,7 @@ pub struct PositionedMatch<'a> {
 #[derive(Default)]
 pub struct MatcherBuilder {
     rules: Vec<RuleSpec>,
+    direct_evidence: bool,
 }
 
 impl MatcherBuilder {
@@ -59,9 +60,17 @@ impl MatcherBuilder {
         self
     }
 
+    /// Use unabbreviated hit dispatch for controlled benchmark comparisons.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_direct_evidence(mut self) -> Self {
+        self.direct_evidence = true;
+        self
+    }
+
     pub fn build(self) -> Result<Matcher, BuildError> {
         Ok(Matcher {
-            compiled: Compiled::build(self.rules)?,
+            compiled: Compiled::build(self.rules, self.direct_evidence)?,
         })
     }
 }

@@ -9,11 +9,18 @@ fn main() {
     println!("case\tquery\tmedian_ns\tmin_ns\tmax_ns\titerations");
     for case in fixtures::cases().into_iter().filter(fixtures::selected) {
         let _v1_equivalent = case.equivalent;
+        let builder = Matcher::builder();
+        #[cfg(feature = "_bench")]
+        let builder = if std::env::var_os("MATCHER_DIRECT_EVIDENCE").is_some() {
+            builder.with_direct_evidence()
+        } else {
+            builder
+        };
         let start = Instant::now();
         let matcher = case
             .rules
             .iter()
-            .fold(Matcher::builder(), |builder, (bits, id, expression)| {
+            .fold(builder, |builder, (bits, id, expression)| {
                 builder.rule(
                     ProcessType::from_bits(*bits).unwrap(),
                     *id,

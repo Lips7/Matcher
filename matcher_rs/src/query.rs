@@ -45,6 +45,8 @@ pub(crate) struct Scratch {
     candidates: Vec<usize>,
     segments: Vec<Count>,
     positive: Vec<Count>,
+    facts: Vec<Count>,
+    fact_epoch: u32,
     positions: HashMap<usize, SegmentPosition>,
     position_ranks: HashMap<usize, ViewRank>,
 }
@@ -58,6 +60,8 @@ impl Scratch {
             candidates: Vec::new(),
             segments: Vec::new(),
             positive: Vec::new(),
+            facts: Vec::new(),
+            fact_epoch: 0,
             positions: HashMap::new(),
             position_ranks: HashMap::new(),
         }
@@ -151,13 +155,44 @@ impl Compiled {
     }
 
     fn search<const EXISTS: bool>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
+        // A short input has little opportunity to repeat a high-fanout
+        // occurrence. Choose the direct path before touching fact scratch.
+        const MIN_FACT_INPUT: usize = 64;
+        if !self.has_shared_facts || text.len() < MIN_FACT_INPUT {
+            return self.search_inner::<EXISTS, false>(text, scratch, &mut Vec::new());
+        }
+        let mut facts = std::mem::take(&mut scratch.facts);
+        let result = self.search_inner::<EXISTS, true>(text, scratch, &mut facts);
+        scratch.facts = facts;
+        result
+    }
+
+    fn search_inner<const EXISTS: bool, const FACTS: bool>(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        facts: &mut Vec<Count>,
+    ) -> ControlFlow<usize> {
         for group in &self.groups {
             let view = group.pipeline.apply(text);
             if view.is_empty() {
                 continue;
             }
             scratch.view(group);
-            group.visit(&view, |segment_id, _| {
+            let epoch = if !FACTS || group.fact_limits.is_empty() {
+                None
+            } else {
+                scratch.fact_epoch = scratch.fact_epoch.wrapping_add(1);
+                if scratch.fact_epoch == 0 {
+                    facts.clear();
+                    scratch.fact_epoch = 1;
+                }
+                if facts.len() < group.fact_limits.len() {
+                    facts.resize_with(group.fact_limits.len(), Count::default);
+                }
+                Some(scratch.fact_epoch)
+            };
+            let update = |segment_id: usize, _: &std::ops::Range<usize>| {
                 let segment = &group.segments[segment_id];
                 if !scratch.segments[segment_id]
                     .increment_until(scratch.view_epoch, segment.threshold)
@@ -176,7 +211,23 @@ impl Compiled {
                     scratch.proof(global);
                 }
                 ControlFlow::Continue(())
-            })?;
+            };
+            if let Some(epoch) = epoch {
+                group.visit_facts(
+                    &view,
+                    |idx, limit| {
+                        let fact = &mut facts[idx];
+                        if fact.epoch == epoch && fact.value >= limit {
+                            return true;
+                        }
+                        fact.increment_until(epoch, limit);
+                        false
+                    },
+                    update,
+                )?;
+            } else {
+                group.visit(&view, update)?;
+            }
         }
         ControlFlow::Continue(())
     }

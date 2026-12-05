@@ -6,6 +6,9 @@ license = "Apache-2.0 OR MIT"
 repository = "https://github.com/Lips7/Matcher"
 description = "A compiled Unicode text-rule matcher"
 
+[features]
+_bench = []
+
 [dependencies]
 aho-corasick = "1.1.5"
 bitflags = "2.13"

@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    num::NonZeroUsize,
     ops::{ControlFlow, Range},
 };
 
@@ -20,6 +21,7 @@ pub(crate) struct Compiled {
     pub rules: Vec<Rule>,
     pub groups: Vec<Group>,
     literal_exists: bool,
+    pub has_shared_facts: bool,
 }
 
 pub(crate) struct Rule {
@@ -45,6 +47,8 @@ pub(crate) struct Group {
     index: Index,
     dispatch: Vec<Range<usize>>,
     subscribers: Vec<Subscriber>,
+    fact_slots: Vec<Option<NonZeroUsize>>,
+    pub fact_limits: Vec<usize>,
 }
 
 pub(crate) struct CompiledSegment {
@@ -59,7 +63,7 @@ struct Subscriber {
 }
 
 impl Compiled {
-    pub(crate) fn build(specs: Vec<RuleSpec>) -> Result<Self, BuildError> {
+    pub(crate) fn build(specs: Vec<RuleSpec>, direct_evidence: bool) -> Result<Self, BuildError> {
         let mut unique = BTreeMap::new();
         for mut spec in specs {
             let process_type = spec.process_type;
@@ -109,12 +113,16 @@ impl Compiled {
         }
         let groups = pipelines
             .into_iter()
-            .map(|(pipeline, rules)| Group::build(pipeline, rules, &parsed, literal_exists))
-            .collect::<Result<_, _>>()?;
+            .map(|(pipeline, rules)| {
+                Group::build(pipeline, rules, &parsed, literal_exists, direct_evidence)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
         Ok(Self {
             rules,
             groups,
             literal_exists,
+            has_shared_facts,
         })
     }
 
@@ -134,6 +142,7 @@ impl Group {
         rules: Vec<usize>,
         parsed: &[Vec<Segment>],
         literal_exists: bool,
+        direct_evidence: bool,
     ) -> Result<Self, BuildError> {
         let mut segments = Vec::new();
         let mut by_literal = BTreeMap::<&str, Vec<Subscriber>>::new();
@@ -159,7 +168,32 @@ impl Group {
         let mut literals = Vec::with_capacity(by_literal.len());
         let mut dispatch = Vec::with_capacity(by_literal.len());
         let mut subscribers = Vec::new();
+        let mut fact_slots = Vec::new();
+        let mut fact_limits = Vec::new();
         for (literal, postings) in by_literal {
+            // An unconditional occurrence counts once toward every listed
+            // segment. Every subscriber has reached its own threshold after
+            // this many hits, regardless of its other alternatives.
+            const SHARED_FACT_FANOUT: usize = 8;
+            let slot = if !direct_evidence
+                && postings.len() >= SHARED_FACT_FANOUT
+                && postings.iter().all(|entry| entry.guard == UNCONDITIONAL)
+            {
+                let limit = postings
+                    .iter()
+                    .map(|entry| segments[entry.segment].threshold)
+                    .max()
+                    .unwrap();
+                fact_limits.push(limit);
+                NonZeroUsize::new(fact_limits.len())
+            } else {
+                None
+            };
+            // Leave groups without shared facts free of a second index.
+            if slot.is_some() || !fact_slots.is_empty() {
+                fact_slots.resize(literals.len(), None);
+                fact_slots.push(slot);
+            }
             literals.push(literal.to_owned());
             let start = subscribers.len();
             subscribers.extend(postings);
@@ -174,6 +208,8 @@ impl Group {
             index,
             dispatch,
             subscribers,
+            fact_slots,
+            fact_limits,
         })
     }
 
@@ -181,9 +217,35 @@ impl Group {
     pub(crate) fn visit<B>(
         &self,
         text: &str,
+        on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        self.visit_inner::<false, B>(text, |_, _| false, on_occurrence)
+    }
+
+    #[inline]
+    pub(crate) fn visit_facts<B>(
+        &self,
+        text: &str,
+        skip: impl FnMut(usize, usize) -> bool,
+        on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        self.visit_inner::<true, B>(text, skip, on_occurrence)
+    }
+
+    #[inline]
+    fn visit_inner<const FACTS: bool, B>(
+        &self,
+        text: &str,
+        mut skip: impl FnMut(usize, usize) -> bool,
         mut on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         self.index.occurrences(text, |pattern, span| {
+            if FACTS
+                && let Some(Some(slot)) = self.fact_slots.get(pattern)
+                && skip(slot.get() - 1, self.fact_limits[slot.get() - 1])
+            {
+                return ControlFlow::Continue(());
+            }
             let mut boundary = None;
             for target in &self.subscribers[self.dispatch[pattern].clone()] {
                 if target.guard == UNCONDITIONAL
