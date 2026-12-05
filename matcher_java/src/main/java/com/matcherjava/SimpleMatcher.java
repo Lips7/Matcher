@@ -78,7 +78,7 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
     return results == null ? null : Arrays.asList(results);
   }
 
-  /** Returns the first match for the input text, or null if nothing matches. */
+  /** Returns any match for the input text, or null if nothing matches. */
   public SimpleResult findMatch(String text) {
     checkClosed();
     return MatcherJava.simpleMatcherFindMatch(matcherPtr, utf8Bytes(text));
@@ -118,7 +118,7 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
     return out;
   }
 
-  /** Find the first match for each text. Elements may be null when no match is found. */
+  /** Find any match for each text. Elements may be null when no match is found. */
   public List<SimpleResult> batchFindMatch(List<String> texts) {
     checkClosed();
     byte[][] bytes = toBytesArray(texts);

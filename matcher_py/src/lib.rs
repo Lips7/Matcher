@@ -394,7 +394,7 @@ impl PySimpleMatcher {
             .collect()
     }
 
-    /// Return the first matching rule as `SimpleResult`, or `None`. Releases
+    /// Return any matching rule as `SimpleResult`, or `None`. Releases
     /// the GIL.
     #[pyo3(signature=(text))]
     fn find_match(&self, py: Python<'_>, text: &str) -> Option<PySimpleResult> {

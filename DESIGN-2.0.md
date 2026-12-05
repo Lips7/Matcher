@@ -155,3 +155,5 @@ impl SimpleMatcher {
 v1 源码基线固定于 `57cbd7e`。Apple M4、macOS arm64、Rust nightly `1.102.0-nightly (2be539647 2026-11-29)` 上，`just test-quick` 通过 89 项。`just bench-search --quick` 记录 82 个搜索与变换场景，`just bench-build --quick` 记录 15 个构建场景。另用 `just bench-search --quick --filter any_match` 单独记录原 `find_match` 的短命中、短未命中、长文本早命中和长文本末尾否决耗时。原始记录保存在本地 `scripts/bench_records/` 下日期为 `2026-12-05` 的运行目录。这些运行用于建立比较起点，发布需要配对样本和资源测量。
 
 `matcher_rs/tests/test_v2_contract.rs` 已加入独立的逐词面规则参考、原文最早区间的穷举参考及已知迁移夹具。当前差分用例覆盖 v1 与 2.0 共享的语义，新执行计划接入时还需将迁移夹具接到真实查询接口。
+
+现有核心的 `find_match` 已先采用存在性执行路径。一旦证明无 NOT 规则成立，扫描可以结束；部分匹配的 NOT 规则在这一时点仍会被排除。Apple M4 上单轮快速对照的长文本早命中中位延迟从 999.5 ns 降至 291.5 ns。该实验确认了提前结束路径的影响，发布判断仍依赖配对运行。

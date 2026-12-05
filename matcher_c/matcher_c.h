@@ -65,7 +65,7 @@ bool simple_matcher_is_match(const void *simple_matcher, const char *text);
 SimpleResultList *simple_matcher_process(const void *simple_matcher,
                                          const char *text);
 
-// Returns the first match, or NULL if no match.
+// Returns any matching rule, or NULL if no match.
 // Caller must free a non-NULL return with drop_simple_result.
 SimpleResult *simple_matcher_find_match(const void *simple_matcher,
                                         const char *text);
@@ -86,7 +86,7 @@ SimpleResultList *simple_matcher_batch_process(const void *simple_matcher,
                                                const char **texts,
                                                size_t count);
 
-// Batch find_match: finds first match per text in parallel, returns
+// Batch find_match: finds any match per text in parallel, returns
 // SimpleResult* array. Each element is either a valid pointer (match found) or
 // NULL (no match). Caller must free with drop_simple_result_ptr_array(ptr,
 // count).

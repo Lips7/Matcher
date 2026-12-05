@@ -278,7 +278,7 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherProcess<'lo
     .resolve::<ThrowRuntimeExAndDefault>()
 }
 
-/// Returns the first matching rule as a `SimpleResult` object, or null.
+/// Returns any matching rule as a `SimpleResult` object, or null.
 ///
 /// # Safety
 ///

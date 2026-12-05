@@ -313,7 +313,7 @@ pub unsafe extern "C" fn simple_matcher_process(
     })
 }
 
-/// Returns the first match as a [`CSimpleResult`], or null if none.
+/// Returns any matching rule as a [`CSimpleResult`], or null if none.
 ///
 /// # Safety
 ///
@@ -447,7 +447,7 @@ pub unsafe extern "C" fn simple_matcher_batch_process(
     })
 }
 
-/// Batch `find_match`: finds the first match per text in parallel.
+/// Batch `find_match`: finds any match per text in parallel.
 ///
 /// Returns a heap-allocated array of `count` [`CSimpleResult`] pointers.
 /// Each element is either a valid pointer (match found) or null (no match).

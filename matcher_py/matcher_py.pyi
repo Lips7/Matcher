@@ -168,10 +168,10 @@ class SimpleMatcher:
 
     def find_match(self, text: str) -> SimpleResult | None:
         """
-        Return the first pattern that matches *text*, or ``None``.
+        Return any pattern that matches *text*, or ``None``.
 
         Faster than :meth:`process` when you only need one result —
-        exits early on simple literal matchers.
+        can stop once a rule without negative segments is satisfied.
         """
 
     def batch_is_match(self, texts: list[str]) -> list[bool]:
@@ -190,7 +190,7 @@ class SimpleMatcher:
 
     def batch_find_match(self, texts: list[str]) -> list[SimpleResult | None]:
         """
-        Find the first match for each text in one call. Releases the GIL internally.
+        Find any match for each text in one call. Releases the GIL internally.
 
         Returns a list with one element per input text — each is either
         a :class:`SimpleResult` or ``None``.

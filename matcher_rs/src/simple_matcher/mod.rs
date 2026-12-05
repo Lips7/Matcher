@@ -21,7 +21,7 @@
 //!    └─ RuleSet::for_each_satisfied()         ← zero-allocation
 //!
 //! find_match(text)
-//! └─ for_each_match(text, |r| first = Some(r))
+//! └─ walk_and_scan_with(exit_early = true)
 //!
 //! batch_*: maybe_par_iter! wrapping the above
 //! ```
@@ -408,14 +408,16 @@ impl SimpleMatcher {
         if text.is_empty() {
             return false;
         }
-        self.walk_and_scan_with(text, false, |rules, ss| {
+        self.walk_and_scan_with(text, false, |rules, ss, _stopped| {
             rules.for_each_satisfied(ss, on_match)
         })
         .1
-        .unwrap_or(false)
     }
 
-    /// Returns the first matching rule, or `None` if no rule matches.
+    /// Returns any matching rule, or `None` if no rule matches.
+    ///
+    /// The chosen rule depends on the scan order. Scanning can stop as soon
+    /// as a rule without negative segments is satisfied.
     ///
     /// # Examples
     ///
@@ -432,12 +434,17 @@ impl SimpleMatcher {
     /// ```
     #[must_use]
     pub fn find_match<'a>(&'a self, text: &'a str) -> Option<SimpleResult<'a>> {
-        let mut found = None;
-        self.for_each_match(text, |r| {
-            found = Some(r);
-            true
-        });
-        found
+        if text.is_empty() {
+            return None;
+        }
+        self.walk_and_scan_with(text, true, |rules, ss, stopped| {
+            ss.touched_indices()
+                .iter()
+                .copied()
+                .find(|&idx| ss.rule_is_satisfied(idx) && (!stopped || !rules.info(idx).has_not))
+                .map(|idx| rules.result_at(idx))
+        })
+        .1
     }
 
     /// Returns the estimated heap memory in bytes owned by this matcher.
@@ -525,7 +532,7 @@ impl SimpleMatcher {
             .collect()
     }
 
-    /// Finds the first matching rule for each text in the slice.
+    /// Finds any matching rule for each text in the slice.
     ///
     /// Equivalent to calling [`find_match`](Self::find_match) on each text.
     /// With the `rayon` feature enabled, work is distributed across CPU cores;

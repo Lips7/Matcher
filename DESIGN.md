@@ -183,7 +183,7 @@ When the transform trie has no children (`ProcessType::None` only), every dedupl
 
 For exhaustive `process` searches, those same single positive literals use a direct-hit rule-state path. On the first hit it stamps the thread-local rule state and records the rule for collection; repeat hits only confirm the existing state. Rules with NOT segments, repeated segments, or matrix counters continue through the general evaluator so matching semantics are unchanged.
 
-All other query methods (`process`, `process_into`, `for_each_match`, `find_match`) always use the full trie walk. For simple matchers without transforms, this naturally short-circuits: the trie has only a root node, so one scan handles everything.
+`process`, `process_into`, and `for_each_match` scan all applicable views. `find_match` can return any satisfied rule and stops scanning as soon as a rule without negative segments is satisfied. When there are no transforms the trie has only a root node, so a single scan handles everything.
 
 ## 4. Batch API
 

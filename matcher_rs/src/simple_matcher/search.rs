@@ -321,7 +321,7 @@ impl SimpleMatcher {
         exit_early: bool,
         results: Option<&mut Vec<SimpleResult<'a>>>,
     ) -> bool {
-        self.walk_and_scan_with(text, exit_early, |rules, ss| {
+        self.walk_and_scan_with(text, exit_early, |rules, ss, _stopped| {
             if let Some(results) = results {
                 rules.collect_matches(ss, results);
             }
@@ -329,16 +329,13 @@ impl SimpleMatcher {
         .0
     }
 
-    /// Generalized tree walk: scans all variants, then calls `collect` inside
-    /// the TLS scope to harvest results.
+    /// Scans variants and invokes `collect` inside the TLS scope. The
+    /// collector also receives whether scanning stopped on a proven rule.
     ///
     /// Returns `(has_match, collect_result)`. The `collect` closure receives
     /// the `RuleSet` and `ScanState` while TLS is still held, so it can
     /// read touched indices and rule satisfaction without copying state out.
     ///
-    /// `collect` is wrapped in `Option` internally because `FnOnce` can only
-    /// fire once yet there are three potential collection sites (two early-out
-    /// + one post-scan).
     ///
     /// # Decision path per child node
     ///
@@ -380,9 +377,9 @@ impl SimpleMatcher {
         text: &'a str,
         exit_early: bool,
         collect: F,
-    ) -> (bool, Option<R>)
+    ) -> (bool, R)
     where
-        F: FnOnce(&'a RuleSet, &ScanState<'_>) -> R,
+        F: FnOnce(&'a RuleSet, &ScanState<'_>, bool) -> R,
     {
         let tree = &self.tree;
         let walk = WalkConfig {
@@ -399,7 +396,9 @@ impl SimpleMatcher {
         state.prepare(self.rules.len());
         let mut ss = state.as_scan_state();
 
-        let mut collect = Some(collect);
+        let finish = |ss: &ScanState<'_>, stopped| {
+            (stopped || ss.has_match(), collect(&self.rules, ss, stopped))
+        };
 
         // One SIMD pass: character density for engine dispatch.
         // density >= 1.0 ↔ text is pure ASCII.
@@ -415,13 +414,12 @@ impl SimpleMatcher {
         if root_scan_mask != 0 {
             let ctx = walk.scan_ctx(0, root_scan_mask, root_density);
             if self.scan_variant(text, ctx, &mut ss) {
-                return (true, None);
+                return finish(&ss, true);
             }
         }
 
         if tree[0].children.is_empty() {
-            let r = collect.take().map(|f| f(&self.rules, &ss));
-            return (ss.has_match(), r);
+            return finish(&ss, false);
         }
 
         // Arena for materialized non-leaf texts. Index 0 = root (borrowed).
@@ -525,11 +523,6 @@ impl SimpleMatcher {
             }
         }
 
-        if stopped {
-            return (true, None);
-        }
-
-        let r = collect.take().map(|f| f(&self.rules, &ss));
-        (ss.has_match(), r)
+        finish(&ss, stopped)
     }
 }
