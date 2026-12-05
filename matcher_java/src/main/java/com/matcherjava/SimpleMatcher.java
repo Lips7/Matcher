@@ -1,5 +1,6 @@
 package com.matcherjava;
 
+import com.matcherjava.extensiontypes.PositionedMatch;
 import com.matcherjava.extensiontypes.SimpleResult;
 import java.io.IOException;
 import java.io.Serializable;
@@ -82,6 +83,16 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
   public SimpleResult findMatch(String text) {
     checkClosed();
     return MatcherJava.simpleMatcherFindMatch(matcherPtr, utf8Bytes(text));
+  }
+
+  /**
+   * Returns the earliest original-text match as UTF-8 byte offsets, or null.
+   *
+   * @throws UnsupportedOperationException unless built with matcher_v2
+   */
+  public PositionedMatch findFirstMatch(String text) {
+    checkClosed();
+    return MatcherJava.simpleMatcherFindFirstMatch(matcherPtr, utf8Bytes(text));
   }
 
   // --- Batch methods ---

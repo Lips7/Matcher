@@ -3,7 +3,39 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef MATCHER_V2
+static bool test_find_first_match(void) {
+  void *builder = init_simple_matcher_builder();
+  if (!builder) {
+    return false;
+  }
+  if (!simple_matcher_builder_add_word(builder, 4, 1, "ab") ||
+      !simple_matcher_builder_add_word(builder, 1, 2, "b")) {
+    drop_simple_matcher_builder(builder);
+    return false;
+  }
+  void *matcher = simple_matcher_builder_build(builder);
+  if (!matcher) {
+    return false;
+  }
+  PositionedMatch *hit = simple_matcher_find_first_match(matcher, "中a-b");
+  PositionedMatch *miss = simple_matcher_find_first_match(matcher, "missing");
+  bool passed = hit && hit->result.word_id == 1 && hit->start == 3 &&
+                hit->end == 6 && strcmp(hit->result.word, "ab") == 0 && !miss;
+  drop_positioned_match(hit);
+  drop_positioned_match(miss);
+  drop_simple_matcher(matcher);
+  return passed;
+}
+#endif
+
 int main() {
+#ifdef MATCHER_V2
+  if (!test_find_first_match()) {
+    fprintf(stderr, "Failed positioned match test\n");
+    return 1;
+  }
+#endif
   printf("Running matcher_c tests...\n");
 
   // 1. Test text_process

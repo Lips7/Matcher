@@ -309,6 +309,59 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindMatch<'
     .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// Returns the rule whose proof begins earliest in the original UTF-8 input.
+#[cfg(feature = "matcher_v2")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindFirstMatch<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    matcher_ptr: jlong,
+    text_bytes: JByteArray<'local>,
+) -> jobject {
+    env.with_env(|env| -> JniResult<_> {
+        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
+            return Ok(ptr::null_mut());
+        };
+        let text = decode_text(env, text_bytes)?;
+        let Some(hit) = matcher.find_first_match(&text) else {
+            return Ok(ptr::null_mut());
+        };
+        let class = env.find_class(simple_result_class!())?;
+        let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
+        let result = build_result_object(env, &class, init, &hit.result)?;
+        let positioned = env.new_object(
+            jni::jni_str!("com/matcherjava/extensiontypes/PositionedMatch"),
+            jni::jni_sig!("(Lcom/matcherjava/extensiontypes/SimpleResult;JJ)V"),
+            &[
+                jni::objects::JValue::Object(&result),
+                jni::objects::JValue::Long(hit.start as jlong),
+                jni::objects::JValue::Long(hit.end as jlong),
+            ],
+        )?;
+        Ok(positioned.into_raw())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Reports the missing candidate feature on builds that use the legacy core.
+#[cfg(not(feature = "matcher_v2"))]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindFirstMatch<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    _matcher_ptr: jlong,
+    _text_bytes: JByteArray<'local>,
+) -> jobject {
+    env.with_env(|env| -> JniResult<_> {
+        env.throw_new(
+            jni::jni_str!("java/lang/UnsupportedOperationException"),
+            jni::jni_str!("findFirstMatch requires the matcher_v2 native library"),
+        )?;
+        Ok(ptr::null_mut())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
 /// Batch `isMatch`: `byte[][] -> boolean[]`.
 ///
 /// # Safety

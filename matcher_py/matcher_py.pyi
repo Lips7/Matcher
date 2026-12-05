@@ -60,6 +60,16 @@ def reduce_text_process(process_type: int | ProcessType, text: str) -> list[str]
         A list of strings, one for each intermediate transformation stage.
     """
 
+class PositionedMatch:
+    """A matched rule and its half-open UTF-8 byte range in the original text."""
+
+    @property
+    def result(self) -> SimpleResult: ...
+    @property
+    def start(self) -> int: ...
+    @property
+    def end(self) -> int: ...
+
 class SimpleMatcherBuilder:
     """
     Fluent builder for constructing a :class:`SimpleMatcher` without
@@ -173,6 +183,9 @@ class SimpleMatcher:
         Faster than :meth:`process` when you only need one result —
         can stop once a rule without negative segments is satisfied.
         """
+
+    def find_first_match(self, text: str) -> PositionedMatch | None:
+        """Return the earliest original-text match. Requires the matcher_v2 build feature."""
 
     def batch_is_match(self, texts: list[str]) -> list[bool]:
         """

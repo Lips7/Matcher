@@ -87,6 +87,15 @@ pub struct CSimpleResult {
     pub word: *mut c_char,
 }
 
+/// A match and its half-open UTF-8 byte range in the original text.
+#[cfg(feature = "matcher_v2")]
+#[repr(C)]
+pub struct CPositionedMatch {
+    pub result: CSimpleResult,
+    pub start: usize,
+    pub end: usize,
+}
+
 /// A list of match results returned by [`simple_matcher_process`].
 ///
 /// `items` points to a heap-allocated array of `len` [`CSimpleResult`]
@@ -343,6 +352,59 @@ pub unsafe extern "C" fn simple_matcher_find_match(
             word: word.into_raw(),
         }))
     })
+}
+
+/// Returns the rule whose proof begins earliest in the original UTF-8 input.
+///
+/// # Safety
+///
+/// The matcher and text must be valid pointers and the text must be
+/// null-terminated. Free a non-null result with [`drop_positioned_match`].
+#[cfg(feature = "matcher_v2")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn simple_matcher_find_first_match(
+    simple_matcher: *const SimpleMatcher,
+    text: *const c_char,
+) -> *mut CPositionedMatch {
+    ffi_fn!("simple_matcher_find_first_match", ptr::null_mut(), unsafe {
+        let Some(matcher) = simple_matcher.as_ref() else {
+            return ptr::null_mut();
+        };
+        let Some(text) = decode_c_str(text) else {
+            return ptr::null_mut();
+        };
+        let Some(hit) = matcher.find_first_match(text) else {
+            return ptr::null_mut();
+        };
+        let Ok(word) = CString::new(hit.result.word.as_ref()) else {
+            return ptr::null_mut();
+        };
+        Box::into_raw(Box::new(CPositionedMatch {
+            result: CSimpleResult {
+                word_id: hit.result.word_id,
+                word: word.into_raw(),
+            },
+            start: hit.start,
+            end: hit.end,
+        }))
+    })
+}
+
+/// Frees a result and its embedded word. A null pointer is accepted.
+///
+/// # Safety
+///
+/// Any non-null pointer must come from [`simple_matcher_find_first_match`]
+/// and may be freed only once.
+#[cfg(feature = "matcher_v2")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn drop_positioned_match(hit: *mut CPositionedMatch) {
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| unsafe {
+        if !hit.is_null() {
+            let hit = Box::from_raw(hit);
+            drop(CString::from_raw(hit.result.word));
+        }
+    }));
 }
 
 /// Batch `is_match`: tests each text in parallel, returning a `bool` per text.

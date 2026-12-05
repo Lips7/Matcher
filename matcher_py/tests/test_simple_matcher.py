@@ -316,3 +316,12 @@ def test_builder_pickle_roundtrip():
 def test_heap_bytes():
     matcher = SimpleMatcher.from_dict({ProcessType.NONE: {1: "hello", 2: "world"}})
     assert matcher.heap_bytes() > 0
+
+
+@pytest.mark.skipif(not hasattr(SimpleMatcher, "find_first_match"), reason="requires the matcher_v2 build")
+def test_find_first_match_original_utf8_range():
+    matcher = SimpleMatcher(json.dumps({1: {2: "b"}, 4: {1: "ab"}}).encode())
+    hit = matcher.find_first_match("中a-b")
+    assert hit is not None
+    assert (hit.result.word_id, hit.result.word, hit.start, hit.end) == (1, "ab", 3, 6)
+    assert matcher.find_first_match("missing") is None

@@ -16,6 +16,9 @@ build = "build.rs"
 name = "matcher_py"
 crate-type = ["cdylib"]
 
+[features]
+matcher_v2 = ["matcher_rs/_adaptive_plan"]
+
 [dependencies]
 matcher_rs = { path = "../matcher_rs", version = "0.15.5", features = ["serde", "rayon"] }
 pyo3 = { version = "0.29.3", features = ["extension-module"] }

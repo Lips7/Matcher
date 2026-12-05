@@ -15,6 +15,9 @@ documentation = "https://docs.rs/crate/matcher_c/latest"
 name = "matcher_c"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+matcher_v2 = ["matcher_rs/_adaptive_plan"]
+
 [dependencies]
 matcher_rs = { path = "../matcher_rs", version = "0.15.5", features = ["serde", "rayon"] }
 sonic-rs = "0.5.10"

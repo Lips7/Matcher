@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.Assume;
 import org.junit.Test;
 
 public class TestSimpleMatcher {
@@ -37,6 +38,23 @@ public class TestSimpleMatcher {
       map.put(pairs[i], pairs[i + 1]);
     }
     return map;
+  }
+
+  @Test
+  public void testFindFirstMatchOriginalUtf8Range() {
+    Assume.assumeTrue(Boolean.getBoolean("matcher.v2"));
+    SimpleMatcherBuilder builder = new SimpleMatcherBuilder()
+        .add(ProcessType.DELETE, 1, "ab")
+        .add(ProcessType.NONE, 2, "b");
+    try (SimpleMatcher matcher = new SimpleMatcher(builder.toJsonBytes())) {
+      var hit = matcher.findFirstMatch("中a-b");
+      assertNotNull(hit);
+      assertEquals(1, hit.result().wordId());
+      assertEquals("ab", hit.result().word());
+      assertEquals(3L, hit.start());
+      assertEquals(6L, hit.end());
+      assertNull(matcher.findFirstMatch("missing"));
+    }
   }
 
   @Test

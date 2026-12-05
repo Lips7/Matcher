@@ -164,6 +164,10 @@ v1 源码基线固定于 `57cbd7e`。Apple M4、macOS arm64、Rust nightly `1.10
 
 Apple M4 上，`just bench-all --quick --features _fixed_plan` 中的 10 万条混合规则构建耗时从 131.3 ms 降至 39.3 ms。资源夹具记录固定计划 `heap_bytes()` 为 12,962,772 字节，4 查询线程的峰值 RSS 为 105,234,432 字节，旧核心与固定计划返回的匹配总数同为 1,530,956。固定计划的多项查询变慢，例如 1,000 字典的英文存在查询、CJK 穷举和长文本 Romanize 早命中。资源结果的原始记录在本地 `scripts/bench_records/2026-12-05_matcher_fixed_resources/`。
 
-Rust 定位查询在 `4fdc699` 通过 `_fixed_plan` 提供。它通过压缩的连续来源区间追踪实际变换，并用有限的堆维护重复段完成所需的源终点。绑定尚未接入。`just bench-search --quick --features _fixed_plan --filter first_match` 建立了定位基线，其中 Delete 样例为 97.7 µs，Romanize 样例为 122.9 µs。
+Rust 定位查询在 `4fdc699` 通过 `_fixed_plan` 提供。它通过连续来源区间追踪实际变换，并用有界堆维护重复段完成所需的源终点。`just bench-search --quick --features _fixed_plan --filter first_match` 建立了定位基线，其中 Delete 样例为 97.7 µs，Romanize 样例为 122.9 µs。
+
+Python、Java 和 C 使用各绑定 crate 的 `matcher_v2` 构建选项启用定位查询。Python 用 `maturin develop --release --features matcher_v2` 后运行 `pytest`。Java 使用同一选项编译 JNI 库并运行 `./mvnw -Dmatcher.v2=true test checkstyle:check`。C 使用同一选项构建库并以 `-DMATCHER_V2` 编译 `matcher_c/tests/test_matcher.c`。三个绑定均通过包含原文 UTF-8 区间的测试。
 
 `_adaptive_plan` 在无词边界约束的存在查询中试用流式叶子，穷举和定位继续物化。单轮快测的长文本 Romanize 早命中为 41.7 ns，固定计划为 345.6 µs，旧核心为 1.97 µs。同组长未命中仍需 915 µs，旧核心为 728 µs。流式计划先保留为可单独测量的候选，后续需要对照内核与词典选择并做配对验证。
+
+三轮交替对照复现了 Romanize 早命中收益。各轮中位数再取中位数时，长文本早命中从 344 µs 降到 47.0 ns，短文本早命中从 107.8 ns 降到 47.3 ns，长文本未命中从 1,038 µs 降到 922.7 µs。原始配对记录在本地 `scripts/bench_records/2026-12-05_v2_streaming_paired/timing/`。该组验证的是流式叶子与固定物化之间的差异，距离仓库的完整放行仍有其他负载和平台需要覆盖。

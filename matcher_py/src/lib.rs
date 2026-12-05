@@ -173,6 +173,18 @@ pub struct PySimpleResult {
     pub word: Py<PyString>,
 }
 
+/// A matched rule and its half-open UTF-8 byte range in the original text.
+#[cfg(feature = "matcher_v2")]
+#[pyclass(name = "PositionedMatch", module = "matcher_py")]
+pub struct PyPositionedMatch {
+    #[pyo3(get)]
+    result: Py<PySimpleResult>,
+    #[pyo3(get)]
+    start: usize,
+    #[pyo3(get)]
+    end: usize,
+}
+
 /// Apply the text transformation pipeline and return the final result.
 ///
 /// `process_type` accepts a `ProcessType` instance or a raw `int`.
@@ -410,6 +422,34 @@ impl PySimpleMatcher {
         })
     }
 
+    /// Return the earliest original UTF-8 byte range and its matching rule.
+    #[cfg(feature = "matcher_v2")]
+    #[pyo3(signature=(text))]
+    fn find_first_match(&self, py: Python<'_>, text: &str) -> PyResult<Option<PyPositionedMatch>> {
+        let Some((result, start, end)) = py.detach(|| {
+            self.simple_matcher.find_first_match(text).map(|hit| {
+                (
+                    (hit.result.word_id, hit.result.word.into_owned()),
+                    hit.start,
+                    hit.end,
+                )
+            })
+        }) else {
+            return Ok(None);
+        };
+        Ok(Some(PyPositionedMatch {
+            result: Py::new(
+                py,
+                PySimpleResult {
+                    word_id: result.0,
+                    word: PyString::new(py, &result.1).into(),
+                },
+            )?,
+            start,
+            end,
+        }))
+    }
+
     /// Batch `is_match`: `list[str] → list[bool]`. Single GIL release for the
     /// entire batch. Uses rayon for parallel matching across CPU cores.
     ///
@@ -493,6 +533,8 @@ fn matcher_py(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PySimpleMatcher>()?;
     m.add_class::<PySimpleMatcherBuilder>()?;
     m.add_class::<PySimpleResult>()?;
+    #[cfg(feature = "matcher_v2")]
+    m.add_class::<PyPositionedMatch>()?;
     m.add_function(wrap_pyfunction!(py_reduce_text_process, m)?)?;
     m.add_function(wrap_pyfunction!(py_text_process, m)?)?;
     Ok(())
