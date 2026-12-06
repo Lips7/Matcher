@@ -95,9 +95,9 @@ Rust 核心最终由 `matcher_rs` 承载。正式实施时在独立 checkout 建
 
 主代理负责定义合同、选择候选、设定基准和审查放行。GPT‑6 Luna 负责实现、构建、测试和跑基准，每次交回变更范围、原始数据及失败原因。两者在同一个实现分支上迭代，写入范围先约定。Rex 将测试和基准留在可检查的终端块中，性能任务顺序运行。
 
-当前迭代先验证 Forge 能否缩短本地构建与测试周期。收集实际后端、回退、测试结果和同版本 LLVM 对照。已有 Matcher 性能数据继续用各自记录的 Rust 工具链复跑。Forge 的构建时间和生成代码表现各自比较，Matcher 计划之间的对照固定后端和工具链。
+日常构建和测试使用适用的 Forge 路线。计划之间的性能对照固定 Rust 工具链和 LLVM 后端，已有数据继续按各自记录的版本复跑。
 
-随后对 `combined-literal` 逐个关闭仍不确定的查询格，优先检查变换定位为什么需要扫描或物化完整视图。每项改动继续和同版本固定路线配对，并核对原文区间。确认净收益后再设计默认计划切换，原生 x86-64 和构建、查询资源仍是发布验收项。
+定位优化先对照完整投影加首次查找，再评估有界前缀和命中失败后的续投影。独立模型核对不同视图中的布尔、穷举和原文字节区间。候选默认切换要经过关键负载的配对延迟与资源验收，Rust 包还需核对实际归档和随包示例。原生 x86‑64 仍是发布验收项。
 
 ## 6. 性能矩阵与发布依据
 
@@ -313,3 +313,36 @@ python3 scripts/measure_rust_resources.py --output target/resource-matrix-nightl
 ```
 
 同一 pinned nightly 已编译 `x86_64-apple-darwin`，全特性 Rust 测试在 Rosetta 下通过 16 项合同测试、3 项参考测试和 1 项 doctest。日志见 `target/resource-matrix-nightly/x86_64-rosetta-test.log`。原生 x86-64 的延迟和资源仍待测。
+
+### 前缀未命中后的续投影
+
+新增两种 `_bench` 对照。`position-single` 直接投影单变换视图，并查找唯一字面量的首个命中。`position-resume` 先投影有界前缀，前缀未命中时将剩余输入追加到同一份来源映射。完整结果仍能匹配跨前缀边界的词面，也能映射前缀被全部删除后的偏移。无变化的输入继续借用原文。该候选同时使用了单变换的直接追加路径，因此晚命中和未命中的收益包含追加实现的差异。
+
+Apple M4 上使用同一 pinned nightly LLVM 二进制比较十轮，各计划的规则和定位指纹一致。下表记录 `position-resume` 相对既有 `position-prefix` 的逐轮配对结果。
+
+| 定位场景 | 原前缀计划 | 续投影计划 | 延迟变化 95% 区间 |
+| --- | ---: | ---: | ---: |
+| Romanize 早命中 | 0.336 µs | 0.339 µs | −0.67% 至 +1.59% |
+| Romanize 晚命中 | 141.85 µs | 118.47 µs | −16.80% 至 −15.97% |
+| Romanize 未命中 | 137.47 µs | 112.28 µs | −18.76% 至 −16.61% |
+| Delete 跨删除区间 | 0.589 µs | 0.585 µs | −1.56% 至 +1.25% |
+
+完整投影加首次查找的 `position-single` 在 Romanize 早命中约需 139.92 µs，在 Delete 场景约需 33.13 µs。前缀探测贡献了两组早命中的主要收益。续投影保留为候选，早命中、Delete 及少数对照格的置信上界仍超过 +1%。原始样本见 `target/position-resume-paired/`。
+
+```sh
+python3 scripts/compare_rust_matrix.py \
+  --plans combined-literal,position-prefix,position-single,position-resume \
+  --rounds 10 --output target/position-resume-paired \
+  romanize-early romanize-late romanize-miss delete-span mixed-expanded \
+  state-dict-miss tiny ascii-dict-100000
+```
+
+### 变换视图的独立验证
+
+`matcher_rs/tests/test_transformed_reference.rs` 用手写的小型映射表和逐字符来源区间构造独立视图，加上穷举词面和证明区间。每种混合规则路线对比 16,105 条生成文本，另外使用定向输入验证插入分隔符、同 ID 的不同处理类型、Delete 伴随视图的否决和跨投影前缀的原文定位。检查覆盖 `is_match`、任意命中、穷举身份及最早证明。固定、直接证据、强制稀疏、编译字面计划和续投影候选均通过相应的定向测试。该模型用有限映射集校验执行语义，映射数据文件仍须另行验证。
+
+固定 nightly 的 x86‑64 全特性套件在 Rosetta 下通过 24 项，包括续投影和变换参考测试。日志见 `target/position-resume-paired/x86_64-rosetta-test.log`。
+
+### Rust 包本地验收
+
+`matcher_rs` 的 crate README 采用 2.0 构建器、规则 ID 和原文字节区间，新示例从解包后的 crate 构建并运行。归档含两种许可证、构建脚本和六份 Unicode 映射源文件。仓库保留的 0.15 基准报告已从归档排除。`cargo package --locked -p matcher_rs` 验证解包后的 crate 可独立构建，归档清单和日志见 `target/matcher-rust-package/`。
