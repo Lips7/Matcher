@@ -1,0 +1,440 @@
+//! Independent bounded oracle for transformed text. Mappings here are a small,
+//! hand-authored sample; this deliberately does not read production tables.
+use std::collections::BTreeSet;
+
+use matcher_rs::{Matcher, ProcessType as Pt};
+
+#[derive(Clone)]
+struct Unit {
+    ch: char,
+    origin: (usize, usize),
+}
+
+#[derive(Clone)]
+struct View {
+    text: String,
+    units: Vec<Unit>,
+}
+
+impl View {
+    fn original_range(&self, start: usize, end: usize) -> (usize, usize) {
+        let starts = self.text[..start].chars().count();
+        let ends = self.text[..end].chars().count();
+        let selected = &self.units[starts..ends];
+        (
+            selected.iter().map(|u| u.origin.0).min().unwrap(),
+            selected.iter().map(|u| u.origin.1).max().unwrap(),
+        )
+    }
+}
+
+// Small explicit mapping subset, independent of process_map and production
+// code.
+fn replace(stage: Pt, ch: char) -> Option<&'static str> {
+    match (stage, ch) {
+        (Pt::NORMALIZE, 'Ａ') => Some("a"),
+        (Pt::NORMALIZE, '！') => Some("!"),
+        (Pt::NORMALIZE, '，') => Some(","),
+        (Pt::VARIANT_NORM, '國') => Some("国"),
+        (Pt::DELETE, '-' | '!' | ' ' | ',' | '！' | '，' | '_' | '🔥' | '😊') => Some(""),
+        (Pt::ROMANIZE, '中') => Some(" zhong"),
+        (Pt::ROMANIZE, '国') => Some(" guo"),
+        (Pt::ROMANIZE, '國') => Some(" guo"),
+        (Pt::EMOJI_NORM, '🔥') => Some(" fire"),
+        (Pt::EMOJI_NORM, '😊') => Some(" smiling_face_with_smiling_eyes"),
+        _ => None,
+    }
+}
+
+fn transformed(text: &str, process: Pt, skip_delete: bool) -> View {
+    let mut units: Vec<_> = text
+        .char_indices()
+        .map(|(start, ch)| Unit {
+            ch,
+            origin: (start, start + ch.len_utf8()),
+        })
+        .collect();
+    for stage in [
+        Pt::VARIANT_NORM,
+        Pt::DELETE,
+        Pt::NORMALIZE,
+        Pt::ROMANIZE,
+        Pt::EMOJI_NORM,
+    ] {
+        if !process.contains(stage) || (skip_delete && stage == Pt::DELETE) {
+            continue;
+        }
+        let mut next = Vec::new();
+        for unit in units {
+            if let Some(value) = replace(stage, unit.ch) {
+                next.extend(value.chars().map(|ch| Unit {
+                    ch,
+                    origin: unit.origin,
+                }));
+            } else {
+                next.push(unit);
+            }
+        }
+        units = next;
+    }
+    View {
+        text: units.iter().map(|u| u.ch).collect(),
+        units,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Term {
+    text: &'static str,
+    left: bool,
+    right: bool,
+}
+#[derive(Clone, Copy)]
+struct Segment {
+    alternatives: &'static [Term],
+    repeats: usize,
+    negative: bool,
+}
+#[derive(Clone, Copy)]
+struct Rule {
+    process: Pt,
+    id: u32,
+    segments: &'static [Segment],
+}
+
+const fn t(text: &'static str) -> Term {
+    Term {
+        text,
+        left: false,
+        right: false,
+    }
+}
+const fn lb(text: &'static str) -> Term {
+    Term {
+        text,
+        left: true,
+        right: false,
+    }
+}
+const fn rb(text: &'static str) -> Term {
+    Term {
+        text,
+        left: false,
+        right: true,
+    }
+}
+const fn seg(alternatives: &'static [Term], repeats: usize, negative: bool) -> Segment {
+    Segment {
+        alternatives,
+        repeats,
+        negative,
+    }
+}
+
+const RULES: &[Rule] = &[
+    Rule {
+        process: Pt::DELETE,
+        id: 1,
+        segments: &[seg(&[t("ab")], 1, false)],
+    },
+    Rule {
+        process: Pt::DELETE,
+        id: 2,
+        segments: &[seg(&[t("ab")], 1, false), seg(&[t("a-b")], 1, true)],
+    },
+    Rule {
+        process: Pt::NORMALIZE,
+        id: 3,
+        segments: &[seg(&[t("a")], 2, false)],
+    },
+    Rule {
+        process: Pt::from_bits_retain(0b0001_0010),
+        id: 4,
+        segments: &[seg(&[t("zhong")], 1, false), seg(&[t("guo")], 1, false)],
+    },
+    Rule {
+        process: Pt::from_bits_retain(0b0101_0000),
+        id: 5,
+        segments: &[seg(&[t("zhong")], 1, false), seg(&[t("fire")], 1, false)],
+    },
+    Rule {
+        process: Pt::EMOJI_NORM,
+        id: 6,
+        segments: &[
+            seg(&[t("fire"), t("smiling_face_with_smiling_eyes")], 1, false),
+            seg(&[t("face")], 1, false),
+        ],
+    },
+    Rule {
+        process: Pt::NONE,
+        id: 7,
+        segments: &[seg(&[lb("a"), rb("b")], 1, false), seg(&[t("中")], 1, true)],
+    },
+    Rule {
+        process: Pt::from_bits_retain(0b0000_1100),
+        id: 8,
+        segments: &[seg(&[t("a")], 2, false)],
+    },
+    Rule {
+        process: Pt::NONE,
+        id: 1,
+        segments: &[seg(&[t("b")], 1, false)],
+    },
+    Rule {
+        process: Pt::ROMANIZE,
+        id: 9,
+        segments: &[seg(&[lb("zhong")], 1, false)],
+    },
+    Rule {
+        process: Pt::EMOJI_NORM,
+        id: 10,
+        segments: &[seg(&[lb("fire")], 1, false)],
+    },
+];
+
+fn expression(segments: &[Segment]) -> String {
+    let mut out = String::new();
+    for segment in segments {
+        for _ in 0..segment.repeats {
+            if !out.is_empty() {
+                out.push(if segment.negative { '~' } else { '&' });
+            }
+            for (i, term) in segment.alternatives.iter().enumerate() {
+                if i != 0 {
+                    out.push('|');
+                }
+                if term.left {
+                    out.push_str(r"\b");
+                }
+                out.push_str(term.text);
+                if term.right {
+                    out.push_str(r"\b");
+                }
+            }
+        }
+    }
+    out
+}
+
+fn hits(view: &View, terms: &[Term]) -> BTreeSet<(usize, usize)> {
+    let mut found = BTreeSet::new();
+    for term in terms {
+        for (start, _) in view.text.char_indices() {
+            if !view.text[start..].starts_with(term.text) {
+                continue;
+            }
+            let end = start + term.text.len();
+            let left_ok = !term.left
+                || start == 0
+                || !word(view.text[..start].chars().next_back().unwrap())
+                || !word(view.text[start..].chars().next().unwrap());
+            let right_ok = !term.right
+                || end == view.text.len()
+                || !word(view.text[end..].chars().next().unwrap())
+                || !word(view.text[..end].chars().next_back().unwrap());
+            if left_ok && right_ok {
+                found.insert((start, end));
+            }
+        }
+    }
+    found
+}
+fn word(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '_' || !ch.is_ascii()
+}
+
+fn expected(text: &str, rule: Rule) -> Option<(usize, usize)> {
+    let mut views = vec![transformed(text, rule.process, false)];
+    if rule.process.contains(Pt::DELETE) {
+        views.push(transformed(text, rule.process, true));
+    }
+    let mut positives = Vec::new();
+    for segment in rule.segments {
+        if segment.negative {
+            if views
+                .iter()
+                .any(|view| hits(view, segment.alternatives).len() >= segment.repeats)
+            {
+                return None;
+            }
+        } else {
+            positives.push(segment);
+        }
+    }
+    let mut best = None;
+    for view in &views {
+        let segment_hits: Vec<_> = positives
+            .iter()
+            .map(|segment| hits(view, segment.alternatives))
+            .collect();
+        if segment_hits
+            .iter()
+            .zip(&positives)
+            .any(|(h, s)| h.len() < s.repeats)
+        {
+            continue;
+        }
+        let all: Vec<_> = segment_hits
+            .iter()
+            .flat_map(|set| set.iter().map(|&(s, e)| view.original_range(s, e)))
+            .collect();
+        let starts: BTreeSet<_> = all.iter().map(|r| r.0).collect();
+        let ends: BTreeSet<_> = all.iter().map(|r| r.1).collect();
+        for start in starts {
+            for &end in ends.range(start..) {
+                let enough = segment_hits.iter().zip(&positives).all(|(set, segment)| {
+                    set.iter()
+                        .filter(|&&(s, e)| {
+                            let r = view.original_range(s, e);
+                            r.0 >= start && r.1 <= end
+                        })
+                        .count()
+                        >= segment.repeats
+                });
+                if enough {
+                    let candidate = (start, end);
+                    if best.is_none_or(|old| candidate < old) {
+                        best = Some(candidate);
+                    }
+                }
+            }
+        }
+    }
+    best
+}
+
+fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
+    let expected: Vec<_> = rules
+        .iter()
+        .filter_map(|rule| {
+            expected(text, *rule).map(|range| (range.0, range.1, rule.process, rule.id))
+        })
+        .collect();
+    let mut actual: Vec<_> = matcher
+        .process(text)
+        .into_iter()
+        .map(|hit| (hit.process_type, hit.id))
+        .collect();
+    actual.sort_unstable();
+    let mut identities: Vec<_> = expected.iter().map(|hit| (hit.2, hit.3)).collect();
+    identities.sort_unstable();
+    assert_eq!(actual, identities, "process {text:?}");
+    assert_eq!(
+        matcher.is_match(text),
+        !expected.is_empty(),
+        "is_match {text:?}"
+    );
+    match (
+        matcher
+            .find_match(text)
+            .map(|hit| (hit.id, hit.process_type)),
+        expected.is_empty(),
+    ) {
+        (None, true) => {}
+        (Some(found), false) => assert!(
+            expected.iter().any(|hit| (hit.3, hit.2) == found),
+            "find_match identity {text:?}"
+        ),
+        (None, false) => panic!("find_match missed {text:?}"),
+        (Some(_), true) => panic!("find_match spuriously matched {text:?}"),
+    }
+    let first = expected.iter().copied().min();
+    assert_eq!(
+        matcher.find_first_match(text).map(|hit| (
+            hit.range.start,
+            hit.range.end,
+            hit.rule.process_type,
+            hit.rule.id
+        )),
+        first,
+        "first {text:?}"
+    );
+}
+
+fn run(mut builder: matcher_rs::MatcherBuilder) {
+    for rule in RULES {
+        builder = builder.rule(rule.process, rule.id, expression(rule.segments));
+    }
+    let matcher = builder.build().unwrap();
+    const ALPHABET: [char; 11] = ['a', 'b', ' ', '-', 'Ａ', '！', '中', '國', '国', '🔥', '😊'];
+    for len in 0..=4 {
+        for mut code in 0..ALPHABET.len().pow(len) {
+            let text: String = (0..len)
+                .map(|_| {
+                    let ch = ALPHABET[code % ALPHABET.len()];
+                    code /= ALPHABET.len();
+                    ch
+                })
+                .collect();
+            check_text(&matcher, RULES, &text);
+        }
+    }
+}
+
+const PURE_RULES: &[Rule] = &[
+    Rule {
+        process: Pt::NONE,
+        id: 20,
+        segments: &[seg(&[t("a")], 1, false)],
+    },
+    Rule {
+        process: Pt::NORMALIZE,
+        id: 21,
+        segments: &[seg(&[t("a")], 1, false)],
+    },
+    Rule {
+        process: Pt::ROMANIZE,
+        id: 22,
+        segments: &[seg(&[t("zhong")], 1, false)],
+    },
+    Rule {
+        process: Pt::EMOJI_NORM,
+        id: 23,
+        segments: &[seg(&[t("fire")], 1, false)],
+    },
+];
+
+fn run_pure_literals(mut builder: matcher_rs::MatcherBuilder) {
+    for rule in PURE_RULES {
+        builder = builder.rule(rule.process, rule.id, expression(rule.segments));
+    }
+    let matcher = builder.build().unwrap();
+    for text in ["a", "Ａ", "中", "a中", "🔥", "x", "a🔥"] {
+        check_text(&matcher, PURE_RULES, text);
+    }
+}
+
+#[test]
+fn fixed_routes_match_transformed_reference() {
+    run(Matcher::builder());
+    run_pure_literals(Matcher::builder());
+}
+
+#[test]
+fn fixed_transformation_fixtures_match_reference() {
+    let mut builder = Matcher::builder();
+    for rule in RULES {
+        builder = builder.rule(rule.process, rule.id, expression(rule.segments));
+    }
+    let matcher = builder.build().unwrap();
+    for text in [
+        "中國", "😊", "🔥", "a-b", "Ａ！a", "a_b", " a ", "a中", "a🔥",
+    ] {
+        check_text(&matcher, RULES, text);
+    }
+}
+
+#[cfg(feature = "_bench")]
+#[test]
+fn bench_routes_match_transformed_reference() {
+    run(Matcher::builder().with_direct_evidence());
+    run(Matcher::builder().with_sparse_state());
+    run_pure_literals(Matcher::builder().with_compiled_literal_queries());
+    let mut builder = Matcher::builder().with_position_resume();
+    for rule in PURE_RULES {
+        builder = builder.rule(rule.process, rule.id, expression(rule.segments));
+    }
+    let matcher = builder.build().unwrap();
+    let padded = format!("{}中", "x".repeat(64));
+    check_text(&matcher, PURE_RULES, &padded);
+}
