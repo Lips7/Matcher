@@ -1,4 +1,6 @@
-# Design
+# Matcher 0.15 design
+
+This document describes the frozen 0.15 baseline. See [the 2.0 design](DESIGN-2.0.md) for the current Rust core.
 
 How `matcher_rs` works, explained through a concrete example. The library is a three-phase pipeline: **Transform** text variants → **Scan** with Aho-Corasick automata → **Evaluate** rule satisfaction. Construction compiles rules into this pipeline; queries execute it.
 

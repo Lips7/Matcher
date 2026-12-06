@@ -38,6 +38,32 @@ Bitflags select ordered transformations. Delete adds a companion view that
 omits Delete and applies all other selected transformations. The logical
 contract and performance work are tracked in [DESIGN-2.0.md](DESIGN-2.0.md).
 
+## Migrate Rust callers from 0.15
+
+| 0.15 | 2.0 |
+| --- | --- |
+| `SimpleMatcherBuilder::new().add_word(type, id, word)` | `Matcher::builder().rule(type, id, expression)` |
+| `SimpleMatcher::new(&table)` | Register each table entry with the builder, then call `build()` |
+| `ProcessType::None`, `ProcessType::VariantNorm` | `ProcessType::NONE`, `ProcessType::VARIANT_NORM` |
+| Result `word_id` and `word` | `RuleMatch::id`, `expression` and `process_type` |
+
+Use `is_match` for a boolean and `find_match` when any one result is
+sufficient. Use `find_first_match` when ordering matters. It returns the
+earliest sufficient proof, ordered by the start and end of its original byte
+range, followed by canonical process type and rule ID. Continue to use
+`process_into` when reusing an output buffer.
+
+- Recheck compound rules that previously depended on hits from different
+  prefixes or views. All positive segments now need one eligible terminal
+  view. With `DELETE`, the original and deleted views of `a-b` cannot
+  jointly satisfy `ab&a-b`.
+- Recheck repeated alternatives. `x|x&x|x` needs two occurrences. Canonical
+  alternatives that describe the same match span contribute one occurrence.
+- Handle invalid rule errors. Empty alternatives, rules without a positive
+  segment and literals that transform to empty text return `BuildError`.
+- The active workspace covers the Rust API. Python, Java and C migration
+  follows the Rust core acceptance work.
+
 ## Test and measure
 
 Run `just test` for Rust tests and `just lint-check` for formatting, Clippy
@@ -58,3 +84,22 @@ python3 scripts/compare_rust_matrix.py \
 
 The script builds v1 as a separate benchmark executable and records raw
 alternating results. The v2 crate has no dependency on v1.
+
+
+Measure allocation counts, requested heap and concurrent retained state in a
+fresh process with the optional resource probe:
+
+```sh
+cargo build --locked --release -p matcher_rs --example measure_resources --features _resources
+target/release/examples/measure_resources dictionary build 100000 0 all
+target/release/examples/measure_resources dictionary cold 100000 4 all
+target/release/examples/measure_resources dictionary warm 100000 4 all
+```
+
+The probe measures allocations made during the selected phase. A warm run
+prepares one query per worker before the measurement starts. A `tail` run
+measures a long query followed by a short query and reports the heap retained
+after both. Use `--adaptive`
+to test the experimental proof selector. For whole-process peak RSS, invoke
+the same binary with `--rss` under `/usr/bin/time -l` on macOS or
+`/usr/bin/time -v` on Linux.
