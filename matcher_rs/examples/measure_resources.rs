@@ -16,11 +16,23 @@ enum Scenario {
     Dictionary,
     DenseDictionary,
     Delete,
+    RomanizeEarly,
+    RomanizeLate,
 }
 
 impl Scenario {
-    fn build(self, rules: u32, adaptive: bool, states: State, literal_queries: bool) -> Matcher {
+    fn build(
+        self,
+        rules: u32,
+        adaptive: bool,
+        states: State,
+        literal_queries: bool,
+        fixed_plan: bool,
+    ) -> Matcher {
         let mut builder = Matcher::builder();
+        if fixed_plan {
+            builder = builder.with_fixed_plan();
+        }
         if adaptive {
             builder = builder.with_adaptive_literal_proofs();
         }
@@ -34,11 +46,14 @@ impl Scenario {
         }
         for id in 0..rules {
             builder = match self {
-                Self::Dictionary | Self::DenseDictionary => builder.rule(
-                    if id % 2 == 0 {
-                        ProcessType::NONE
-                    } else {
-                        ProcessType::NORMALIZE
+                Self::Dictionary
+                | Self::DenseDictionary
+                | Self::RomanizeEarly
+                | Self::RomanizeLate => builder.rule(
+                    match self {
+                        Self::RomanizeEarly | Self::RomanizeLate => ProcessType::ROMANIZE,
+                        _ if id % 2 == 0 => ProcessType::NONE,
+                        _ => ProcessType::NORMALIZE,
                     },
                     id,
                     format!("word-{id:06}!"),
@@ -52,6 +67,8 @@ impl Scenario {
     fn input(self, rules: u32) -> String {
         match self {
             Self::Dictionary => format!("{}word-{:06}!", "中文 Text ".repeat(1_024), rules - 1),
+            Self::RomanizeEarly => format!("word-000000! {}", "中".repeat(512)),
+            Self::RomanizeLate => format!("{}word-{:06}!", "中".repeat(512), rules - 1),
             Self::DenseDictionary => {
                 use std::fmt::Write;
                 let mut text = String::new();
@@ -66,7 +83,9 @@ impl Scenario {
 
     fn small_input(self, rules: u32) -> String {
         match self {
-            Self::Dictionary | Self::DenseDictionary => format!("word-{:06}!", rules - 1),
+            Self::Dictionary | Self::DenseDictionary | Self::RomanizeEarly | Self::RomanizeLate => {
+                format!("word-{:06}!", rules - 1)
+            }
             Self::Delete => "a-b".to_owned(),
         }
     }
@@ -75,6 +94,7 @@ impl Scenario {
         match self {
             Self::Dictionary => 1,
             Self::Delete | Self::DenseDictionary => rules as usize,
+            Self::RomanizeEarly | Self::RomanizeLate => 1,
         }
     }
 }
@@ -174,7 +194,11 @@ fn main() {
         Some("dictionary") => Scenario::Dictionary,
         Some("dense-dictionary") => Scenario::DenseDictionary,
         Some("delete") => Scenario::Delete,
-        _ => panic!("expected scenario: dictionary, dense-dictionary or delete"),
+        Some("romanize-early") => Scenario::RomanizeEarly,
+        Some("romanize-late") => Scenario::RomanizeLate,
+        _ => panic!(
+            "expected scenario: dictionary, dense-dictionary, delete, romanize-early or romanize-late"
+        ),
     };
     let phase = args
         .next()
@@ -200,6 +224,7 @@ fn main() {
     let mut rss_only = false;
     let mut states = State::Dense;
     let mut literal_queries = false;
+    let mut fixed_plan = false;
     for arg in args {
         match arg.as_str() {
             "--adaptive" => adaptive = true,
@@ -207,6 +232,7 @@ fn main() {
             "--sparse-state" => states = State::Sparse,
             "--adaptive-state" => states = State::Adaptive,
             "--literal-queries" => literal_queries = true,
+            "--fixed-plan" => fixed_plan = true,
             _ => panic!("unknown option: {arg}"),
         }
     }
@@ -215,14 +241,14 @@ fn main() {
         "build" => {
             assert_eq!(workers, 0, "construction has zero query workers");
             let profiler = (!rss_only).then(|| Profiler::builder().testing().build());
-            let matcher = scenario.build(rules, adaptive, states, literal_queries);
+            let matcher = scenario.build(rules, adaptive, states, literal_queries, fixed_plan);
             let bytes = matcher.index_heap_bytes();
             let stats = profiler.as_ref().map(|_| HeapStats::get());
             (bytes, stats)
         }
         "cold" | "warm" | "tail" => {
             assert_ne!(workers, 0, "querying requires workers");
-            let matcher = scenario.build(rules, adaptive, states, literal_queries);
+            let matcher = scenario.build(rules, adaptive, states, literal_queries, fixed_plan);
             let input = scenario.input(rules);
             let small = scenario.small_input(rules);
             let query_phase = match phase.as_str() {

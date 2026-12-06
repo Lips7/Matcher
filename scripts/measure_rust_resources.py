@@ -80,11 +80,14 @@ def matrix(quick: bool) -> list[Cell]:
     if quick:
         return [
             Cell(plan, "dictionary", "build", 1_000, 0, "all")
-            for plan in ("baseline", "combined-literal")
-        ] + [Cell("combined-literal", "dictionary", "cold", 1_000, 1, "all")]
+            for plan in ("fixed", "default", "combined-literal")
+        ] + [
+            Cell(plan, "dictionary", "cold", 1_000, 1, "all")
+            for plan in ("fixed", "default", "combined-literal")
+        ]
 
     cells: list[Cell] = []
-    for plan in ("baseline", "combined-literal"):
+    for plan in ("fixed", "default", "combined-literal"):
         for rules in (10_000, 100_000):
             cells.append(Cell(plan, "dictionary", "build", rules, 0, "all"))
             for workers in (1, 4):
@@ -95,6 +98,9 @@ def matrix(quick: bool) -> list[Cell]:
                     for phase in ("cold", "warm"):
                         for query in ("exists", "first"):
                             cells.append(Cell(plan, "dictionary", phase, rules, workers, query))
+        if plan in ("fixed", "default"):
+            for scenario in ("romanize-early", "romanize-late"):
+                cells.append(Cell(plan, scenario, "cold", 1, 1, "first"))
         for rules in (10_000, 100_000):
             for workers in (1, 4):
                 cells.append(Cell(plan, "delete", "warm", rules, workers, "all"))
@@ -103,8 +109,15 @@ def matrix(quick: bool) -> list[Cell]:
 
 def probe_args(cell: Cell, rss: bool) -> list[str]:
     args = [str(getattr(cell, key)) for key in ("scenario", "phase", "rules", "workers", "query")]
-    if cell.plan == "combined-literal":
-        args += ["--adaptive", "--adaptive-state", "--literal-queries"]
+    if cell.plan == "fixed":
+        args.append("--fixed-plan")
+    elif cell.plan == "combined-literal":
+        args += [
+            "--fixed-plan",
+            "--adaptive",
+            "--adaptive-state",
+            "--literal-queries",
+        ]
     if rss:
         args.append("--rss")
     return args

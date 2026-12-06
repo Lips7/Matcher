@@ -11,6 +11,13 @@ fn main() {
         let _v1_equivalent = case.equivalent;
         let builder = Matcher::builder();
         #[cfg(feature = "_bench")]
+        let builder =
+            if std::env::var_os("MATCHER_SEARCH_PLAN").is_some_and(|name| name != "default") {
+                builder.with_fixed_plan()
+            } else {
+                builder
+            };
+        #[cfg(feature = "_bench")]
         let builder = if std::env::var_os("MATCHER_DIRECT_EVIDENCE").is_some() {
             builder.with_direct_evidence()
         } else {
@@ -21,6 +28,8 @@ fn main() {
             Ok(name) => {
                 use matcher_rs::SearchBackend::*;
                 match name {
+                    "default" => Matcher::builder(),
+                    "fixed" => builder.with_fixed_plan(),
                     "auto" => builder,
                     "nfa" => builder.with_search_backend(Nfa),
                     "dfa" => builder.with_search_backend(Dfa),

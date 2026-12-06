@@ -48,6 +48,14 @@ pub fn cases() -> Vec<Case> {
         case("ascii-proof-edge-miss-65", 1, "needle", &"x".repeat(65), 0),
         case("ascii-long-miss", 1, "needle", &" filler".repeat(4_096), 0),
         case(
+            "normalize-long-ascii-miss",
+            8,
+            "needle",
+            &" unchanged ASCII text".repeat(512),
+            0,
+        ),
+        case("emoji-short", 64, "grinning_face", "😀", 1),
+        case(
             "late-veto",
             1,
             "needle~veto",
@@ -84,6 +92,7 @@ pub fn cases() -> Vec<Case> {
         ),
         case("romanize-miss", 16, "zhong", &"無關輸入".repeat(4_096), 0),
         case("delete-span", 4, "ab", &"a-b ".repeat(2_048), 1),
+        case("delete-miss", 4, "ab", &"unrelated text ".repeat(128), 0),
         case(
             "mixed-expanded",
             16 | 64,
@@ -105,6 +114,26 @@ pub fn cases() -> Vec<Case> {
                 .collect(),
             text,
             expected: count,
+            equivalent: true,
+        });
+    }
+    for (name, text, expected) in [
+        ("fanout-specialized-hit-256", " token ".to_owned(), 256),
+        ("fanout-specialized-empty-256", " unrelated ".to_owned(), 0),
+    ] {
+        cases.push(Case {
+            name,
+            rules: (0..256)
+                .map(|id| {
+                    (
+                        1,
+                        id,
+                        if id % 2 == 0 { "token" } else { r"\btoken\b" }.into(),
+                    )
+                })
+                .collect(),
+            text,
+            expected,
             equivalent: true,
         });
     }

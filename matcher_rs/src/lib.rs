@@ -12,12 +12,10 @@ mod views;
 
 use std::{cell::RefCell, ops::Range};
 
+use compiler::{CompileOptions, Compiled, PositionPlan, RuleSpec};
 #[cfg(feature = "_bench")]
-use compiler::PositionPlan;
-use compiler::{CompileOptions, Compiled, RuleSpec};
-use query::{Dense, Scratch};
-#[cfg(feature = "_bench")]
-use query::{LiteralBits, Sparse};
+use query::Sparse;
+use query::{Dense, LiteralBits, Scratch};
 #[cfg(feature = "_bench")]
 #[doc(hidden)]
 pub use search::SearchBackend;
@@ -49,7 +47,6 @@ enum ScratchLayout {
 }
 
 /// Collects rules before compiling an immutable matcher.
-#[derive(Default)]
 pub struct MatcherBuilder {
     rules: Vec<RuleSpec>,
     options: CompileOptions,
@@ -57,9 +54,36 @@ pub struct MatcherBuilder {
     scratch_layout: ScratchLayout,
 }
 
+impl Default for MatcherBuilder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl MatcherBuilder {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            rules: Vec::new(),
+            options: CompileOptions {
+                literal_queries: true,
+                position_plan: PositionPlan::Resume,
+                production_routes: true,
+                ..CompileOptions::default()
+            },
+            #[cfg(feature = "_bench")]
+            scratch_layout: ScratchLayout::Dense,
+        }
+    }
+
+    /// Use the historical general evaluator for controlled comparisons.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_fixed_plan(mut self) -> Self {
+        self.options.literal_queries = false;
+        self.options.position_plan = PositionPlan::General;
+        self.options.literal_proofs = compiler::LiteralProofs::Fixed;
+        self.options.production_routes = false;
+        self
     }
 
     /// Registers a rule. The most recent registration for a canonical process
@@ -149,6 +173,7 @@ impl MatcherBuilder {
     #[doc(hidden)]
     pub fn with_compiled_literal_queries(mut self) -> Self {
         self.options.literal_queries = true;
+        self.options.production_routes = false;
         self
     }
 
@@ -158,6 +183,7 @@ impl MatcherBuilder {
     pub fn with_position_prefix(mut self) -> Self {
         self.options.literal_queries = true;
         self.options.position_plan = PositionPlan::Prefix;
+        self.options.production_routes = false;
         self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
         self
     }
@@ -169,6 +195,7 @@ impl MatcherBuilder {
     pub fn with_position_single(mut self) -> Self {
         self.options.literal_queries = true;
         self.options.position_plan = PositionPlan::Full;
+        self.options.production_routes = false;
         self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
         self
     }
@@ -180,6 +207,7 @@ impl MatcherBuilder {
     pub fn with_position_resume(mut self) -> Self {
         self.options.literal_queries = true;
         self.options.position_plan = PositionPlan::Resume;
+        self.options.production_routes = false;
         self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
         self
     }
@@ -197,7 +225,6 @@ thread_local! {
     static SCRATCH: RefCell<Scratch<Dense>> = RefCell::new(Scratch::new());
     #[cfg(feature = "_bench")]
     static SPARSE_SCRATCH: RefCell<Scratch<Sparse>> = RefCell::new(Scratch::new());
-    #[cfg(feature = "_bench")]
     static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
 }
 
@@ -269,8 +296,7 @@ impl Matcher {
         if text.is_empty() {
             return None;
         }
-        #[cfg(feature = "_bench")]
-        if self.compiled.literal_queries {
+        if self.compiled.uses_literal_queries(text) {
             return self.compiled.any_literal(text);
         }
         #[cfg(feature = "_bench")]
@@ -292,8 +318,7 @@ impl Matcher {
         if text.is_empty() {
             return;
         }
-        #[cfg(feature = "_bench")]
-        if self.compiled.literal_queries {
+        if self.compiled.uses_literal_queries(text) {
             LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
             return;
         }
@@ -311,8 +336,7 @@ impl Matcher {
         if text.is_empty() {
             return None;
         }
-        #[cfg(feature = "_bench")]
-        if self.compiled.literal_queries {
+        if self.compiled.uses_literal_queries(text) {
             return self.compiled.first_literal(text);
         }
         #[cfg(feature = "_bench")]

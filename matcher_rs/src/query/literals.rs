@@ -2,11 +2,13 @@
 
 use std::ops::{ControlFlow, Range};
 
-use crate::{PositionedMatch, RuleMatch, compiler::Compiled, views::ProcessType};
-#[cfg(feature = "_bench")]
-use crate::{compiler::PositionPlan, search::Index};
+use crate::{
+    PositionedMatch, RuleMatch,
+    compiler::{Compiled, PositionPlan},
+    search::Index,
+    views::ProcessType,
+};
 
-#[cfg(feature = "_bench")]
 fn positional_literal_range(
     index: &Index,
     pipeline: ProcessType,
@@ -140,7 +142,12 @@ impl Compiled {
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof(text.len())
         {
-            if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
+            let found = if group.pipeline == ProcessType::DELETE {
+                self.indexes[group.index].is_match_in_delete_view(text)
+            } else {
+                self.indexes[group.index].is_match_in_view(group.pipeline, text)
+            };
+            if found {
                 output.extend(group.rules.iter().map(|&id| self.rules[id].matching()));
             }
             return;
@@ -148,7 +155,12 @@ impl Compiled {
         let mut seen = Seen::new(self.rules.len(), &mut bits.rules);
         for group in &self.groups {
             if group.single_literal_proof(text.len()) {
-                if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
+                let found = if group.pipeline == ProcessType::DELETE {
+                    self.indexes[group.index].is_match_in_delete_view(text)
+                } else {
+                    self.indexes[group.index].is_match_in_view(group.pipeline, text)
+                };
+                if found {
                     output.extend(
                         group
                             .rules
@@ -190,10 +202,13 @@ impl Compiled {
         }
         let mut best: Option<(Range<usize>, usize)> = None;
         for group in &self.groups {
-            #[cfg(feature = "_bench")]
             if self.position_plan != PositionPlan::General
                 && group.single_literal_proof(text.len())
                 && group.pipeline.one_stage()
+                // Resume would materialize the whole ASCII normalization
+                // suffix after a prefix miss; the general first-query path
+                // can stream this common no-op transformation more cheaply.
+                && !(group.pipeline == ProcessType::NORMALIZE && text.is_ascii())
             {
                 let range = positional_literal_range(
                     &self.indexes[group.index],

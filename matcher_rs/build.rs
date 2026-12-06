@@ -41,6 +41,25 @@ fn main() {
             }
         }
 
+        if name == "normalize" {
+            let ascii_lowercase_only =
+                pairs
+                    .iter()
+                    .filter(|(ch, _)| ch.is_ascii())
+                    .all(|(ch, value)| {
+                        ch.is_ascii_uppercase() && value == &ch.to_ascii_lowercase().to_string()
+                    })
+                    && ('A'..='Z')
+                        .all(|ch| pairs.get(&ch) == Some(&ch.to_ascii_lowercase().to_string()));
+            fs::write(
+                out.join("normalize_ascii_lowercase.rs"),
+                format!(
+                    "pub const NORMALIZE_ASCII_LOWERCASE_ONLY: bool = {ascii_lowercase_only};\n"
+                ),
+            )
+            .unwrap();
+        }
+
         let mut top = [0u16; UNICODE_PAGES];
         let mut pages = vec![0u16; PAGE];
         // Mapping zero is reserved for unchanged characters. Offset zero is

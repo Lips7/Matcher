@@ -124,6 +124,29 @@ impl Index {
     /// allocating the view. If the prefix cannot prove a match, use the exact
     /// materialized path for the full input, including across the probe edge.
     pub(crate) fn is_match_in_view(&self, pipeline: ProcessType, text: &str) -> bool {
+        self.is_match_in_view_filtered(pipeline, text, None)
+    }
+
+    /// Delete only removes bytes, so a missing needle byte rules out a match.
+    /// Apply this after the cheap transformed-prefix proof to skip a full
+    /// projection on obvious misses.
+    pub(crate) fn is_match_in_delete_view(&self, text: &str) -> bool {
+        let Self::Literal { finder, .. } = self else {
+            unreachable!("the delete prefilter requires a single-literal index");
+        };
+        let required = *finder
+            .needle()
+            .last()
+            .expect("indexed literals are nonempty");
+        self.is_match_in_view_filtered(ProcessType::DELETE, text, Some(required))
+    }
+
+    fn is_match_in_view_filtered(
+        &self,
+        pipeline: ProcessType,
+        text: &str,
+        required_byte: Option<u8>,
+    ) -> bool {
         const PROBE_BYTES: usize = 64;
         if pipeline == ProcessType::NONE {
             return self.is_match(text);
@@ -150,6 +173,11 @@ impl Index {
             }) {
                 return true;
             }
+        }
+        if text.len() > PROBE_BYTES
+            && required_byte.is_some_and(|byte| memchr::memchr(byte, text.as_bytes()).is_none())
+        {
+            return false;
         }
         self.is_match(&pipeline.apply(text))
     }

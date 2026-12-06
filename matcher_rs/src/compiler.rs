@@ -24,14 +24,13 @@ pub(crate) struct CompileOptions {
     pub shared_index: bool,
     pub intern_indexes: bool,
     pub literal_proofs: LiteralProofs,
-    #[cfg(feature = "_bench")]
     pub literal_queries: bool,
-    #[cfg(feature = "_bench")]
     pub position_plan: PositionPlan,
+    pub production_routes: bool,
 }
 
-#[cfg(feature = "_bench")]
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(not(feature = "_bench"), allow(dead_code))]
 pub(crate) enum PositionPlan {
     #[default]
     General,
@@ -41,12 +40,11 @@ pub(crate) enum PositionPlan {
 }
 
 #[derive(Default)]
+#[cfg_attr(not(feature = "_bench"), allow(dead_code))]
 pub(crate) enum LiteralProofs {
     #[default]
     Fixed,
-    #[cfg(feature = "_bench")]
     Always,
-    #[cfg_attr(not(feature = "_bench"), allow(dead_code))]
     Adaptive,
 }
 
@@ -63,10 +61,10 @@ pub(crate) struct Compiled {
     pub indexes: Vec<Index>,
     literal_exists: bool,
     pub has_shared_facts: bool,
-    #[cfg(feature = "_bench")]
     pub literal_queries: bool,
-    #[cfg(feature = "_bench")]
     pub position_plan: PositionPlan,
+    production_routes: bool,
+    ascii_normalize_fallback: bool,
 }
 
 pub(crate) struct Rule {
@@ -110,14 +108,12 @@ struct Subscriber {
 }
 
 /// All rules in the postings are proven by this one literal occurrence.
-#[cfg(feature = "_bench")]
 pub(crate) struct LiteralHit<'a> {
     group: &'a Group,
     subscribers: &'a [Subscriber],
     pub fact: Option<usize>,
 }
 
-#[cfg(feature = "_bench")]
 impl LiteralHit<'_> {
     pub(crate) fn rules(&self) -> impl Iterator<Item = usize> + '_ {
         self.subscribers.iter().map(|posting| {
@@ -128,7 +124,15 @@ impl LiteralHit<'_> {
 }
 
 impl Compiled {
-    pub(crate) fn build(specs: Vec<RuleSpec>, options: CompileOptions) -> Result<Self, BuildError> {
+    pub(crate) fn uses_literal_queries(&self, text: &str) -> bool {
+        self.literal_queries
+            && !(self.production_routes && self.ascii_normalize_fallback && text.is_ascii())
+    }
+
+    pub(crate) fn build(
+        specs: Vec<RuleSpec>,
+        mut options: CompileOptions,
+    ) -> Result<Self, BuildError> {
         let mut unique = BTreeMap::new();
         for mut spec in specs {
             let process_type = spec.process_type;
@@ -175,6 +179,13 @@ impl Compiled {
             if literal_pipeline != process_type {
                 pipelines.entry(literal_pipeline).or_default().push(index);
             }
+        }
+        if options.literal_queries
+            && literal_exists
+            && options.position_plan == PositionPlan::Resume
+            && matches!(options.literal_proofs, LiteralProofs::Fixed)
+        {
+            options.literal_proofs = LiteralProofs::Adaptive;
         }
         let mut indexes = Vec::new();
         let shared_literals: Vec<_> = if options.shared_index && pipelines.len() > 1 {
@@ -229,15 +240,18 @@ impl Compiled {
             groups.push(group);
         }
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
+        let ascii_normalize_fallback = groups.iter().any(|group| {
+            group.pipeline == ProcessType::NORMALIZE && group.single_literal_proof(usize::MAX)
+        });
         Ok(Self {
             rules,
             groups,
             indexes,
             literal_exists,
             has_shared_facts,
-            #[cfg(feature = "_bench")]
             literal_queries: options.literal_queries && literal_exists,
-            #[cfg(feature = "_bench")]
+            production_routes: options.production_routes,
+            ascii_normalize_fallback,
             position_plan: if literal_exists {
                 options.position_plan
             } else {
@@ -390,7 +404,6 @@ impl Group {
 
     /// Enumerate exact hits without applying guards. The compiler must
     /// prove that all subscribers have one unconditional positive segment.
-    #[cfg(feature = "_bench")]
     #[inline]
     pub(crate) fn visit_literal_hits<B>(
         &self,

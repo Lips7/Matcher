@@ -86,6 +86,7 @@ fn evidence_is_counted_once_per_segment_per_view() {
 fn transformed_proofs_use_original_utf8_offsets() {
     for (process_type, rule, text, range) in [
         (Pt::DELETE, "ab", "!中a-b", 4..7),
+        (Pt::NORMALIZE, "ab", "!AB", 1..3),
         (Pt::DELETE | Pt::NORMALIZE, "ab", "!A-B", 1..4),
         (Pt::DELETE | Pt::NORMALIZE, "a-b", "!A-B", 1..4),
         (Pt::VARIANT_NORM | Pt::ROMANIZE, "guo", "😀國", 4..7),
@@ -496,6 +497,55 @@ fn sparse_and_dense_queries_agree_across_views_and_workspace_switches() {
 
 #[cfg(feature = "_bench")]
 #[test]
+fn production_default_matches_fixed_plan_on_eligible_and_mixed_dictionaries() {
+    let build = |builder: matcher_rs::MatcherBuilder, mixed: bool| {
+        let builder = builder
+            .rule(Pt::NONE, 3, "needle")
+            .rule(Pt::DELETE, 4, "ab")
+            .rule(Pt::ROMANIZE, 5, "zhong")
+            .rule(Pt::NORMALIZE, 7, "needle");
+        let builder = if mixed {
+            builder.rule(Pt::NONE, 6, r"\bcat\b")
+        } else {
+            builder
+        };
+        builder.build().unwrap()
+    };
+    let long = "x".repeat(96);
+    let late_delete = format!("{}a-b", "x".repeat(70));
+    for mixed in [false, true] {
+        let fixed = build(Matcher::builder().with_fixed_plan(), mixed);
+        let production = build(Matcher::builder(), mixed);
+        for text in [
+            "needle",
+            "NEEDLE",
+            "unchanged ASCII text",
+            "a-b",
+            "中",
+            &long,
+            &late_delete,
+            "cat",
+            "concatenate",
+            "nothing here",
+        ] {
+            assert_eq!(production.is_match(text), fixed.is_match(text), "{text:?}");
+            assert_eq!(
+                production.find_match(text),
+                fixed.find_match(text),
+                "{text:?}"
+            );
+            assert_eq!(production.process(text), fixed.process(text), "{text:?}");
+            assert_eq!(
+                production.find_first_match(text),
+                fixed.find_first_match(text),
+                "{text:?}"
+            );
+        }
+    }
+}
+
+#[cfg(feature = "_bench")]
+#[test]
 fn literal_query_plans_preserve_results_and_original_proofs_across_qualified_views() {
     fn build(mut builder: matcher_rs::MatcherBuilder) -> Matcher {
         for key in 0..12 {
@@ -516,7 +566,7 @@ fn literal_query_plans_preserve_results_and_original_proofs_across_qualified_vie
             .unwrap()
     }
 
-    let reference = build(Matcher::builder());
+    let reference = build(Matcher::builder().with_fixed_plan());
     let literal = build(Matcher::builder().with_compiled_literal_queries());
     let shared = build(
         Matcher::builder()
@@ -595,7 +645,7 @@ fn direct_literal_plans_fall_back_for_guards_repeats_and_vetoes() {
             .build()
             .unwrap()
     };
-    let fixed = build(Matcher::builder());
+    let fixed = build(Matcher::builder().with_fixed_plan());
     let candidate = build(Matcher::builder().with_compiled_literal_queries());
     for input in [
         "needle", "cat", "cat CAT", " ab a-b ", " ab aB ", "abcabin", "",

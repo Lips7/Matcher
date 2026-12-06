@@ -126,6 +126,8 @@ static ROMANIZE: Mapping = mapping!("romanize", false);
 static ROMANIZE_CHAR: Mapping = mapping!("romanize_char", false);
 static EMOJI: Mapping = mapping!("emoji", false);
 
+include!(concat!(env!("OUT_DIR"), "/normalize_ascii_lowercase.rs"));
+
 impl Mapping {
     #[inline]
     fn replacement(&self, ch: char) -> Option<&'static str> {
@@ -168,6 +170,12 @@ fn edits<'a>(
 }
 
 fn transform(text: &str, stage: &'static Mapping) -> Option<String> {
+    if std::ptr::eq(stage, &NORMALIZE) && NORMALIZE_ASCII_LOWERCASE_ONLY && text.is_ascii() {
+        return text
+            .bytes()
+            .any(|byte| byte.is_ascii_uppercase())
+            .then(|| text.to_ascii_lowercase());
+    }
     if !stage.ascii_keys && text.is_ascii() {
         return None;
     }
@@ -220,7 +228,6 @@ impl<'a> Projected<'a> {
     /// Continue a one-stage projection from a source prefix. This is used by
     /// the positional benchmark to avoid transforming the prefix twice after
     /// a bounded probe misses.
-    #[cfg(feature = "_bench")]
     pub(crate) fn resume_one_stage(
         &mut self,
         pipeline: ProcessType,
@@ -236,6 +243,14 @@ impl<'a> Projected<'a> {
         let suffix = &original[source_offset..];
         let unchanged_prefix = self.spans.is_empty()
             && matches!(&self.text, Cow::Borrowed(prefix) if prefix.len() == source_offset);
+        if std::ptr::eq(stage, &NORMALIZE)
+            && NORMALIZE_ASCII_LOWERCASE_ONLY
+            && suffix.is_ascii()
+            && !suffix.bytes().any(|byte| byte.is_ascii_uppercase())
+        {
+            self.append_unchanged_suffix(original, source_offset, unchanged_prefix);
+            return;
+        }
         if !stage.ascii_keys && suffix.is_ascii() {
             self.append_unchanged_suffix(original, source_offset, unchanged_prefix);
             return;
@@ -290,7 +305,6 @@ impl<'a> Projected<'a> {
         );
     }
 
-    #[cfg(feature = "_bench")]
     fn append_unchanged_suffix(
         &mut self,
         original: &'a str,
@@ -337,6 +351,26 @@ impl<'a> Projected<'a> {
     }
 
     fn transform(&self, stage: &'static Mapping) -> Option<Self> {
+        if std::ptr::eq(stage, &NORMALIZE)
+            && NORMALIZE_ASCII_LOWERCASE_ONLY
+            && self.text.is_ascii()
+            && self.spans.is_empty()
+        {
+            if !self.text.bytes().any(|byte| byte.is_ascii_uppercase()) {
+                return None;
+            }
+            let output = self.text.to_ascii_lowercase();
+            let width = output.len();
+            return Some(Self {
+                text: Cow::Owned(output),
+                spans: vec![Span {
+                    view_end: width,
+                    origin_start: 0,
+                    width,
+                    copied: true,
+                }],
+            });
+        }
         if !stage.ascii_keys && self.text.is_ascii() {
             return None;
         }
@@ -402,7 +436,6 @@ impl<'a> Projected<'a> {
     }
 }
 
-#[cfg(feature = "_bench")]
 fn append_source_span(
     spans: &mut Vec<Span>,
     output: &mut String,
