@@ -21,7 +21,7 @@ fn main() {
             Ok(name) => {
                 use matcher_rs::SearchBackend::*;
                 let (backend, shared) = match name {
-                    "auto" | "interned" => (Auto, false),
+                    "auto" | "interned" | "literal-proof" => (Auto, false),
                     "nfa" => (Nfa, false),
                     "dfa" => (Dfa, false),
                     "byte-daac" => (ByteDaac, false),
@@ -30,7 +30,9 @@ fn main() {
                     unknown => panic!("unknown search plan: {unknown}"),
                 };
                 let builder = builder.with_search_backend(backend);
-                if name == "interned" {
+                if name == "literal-proof" {
+                    builder.with_literal_proofs()
+                } else if name == "interned" {
                     builder.with_interned_indexes()
                 } else if shared {
                     builder.with_shared_index()

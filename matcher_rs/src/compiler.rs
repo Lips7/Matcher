@@ -23,6 +23,7 @@ pub(crate) struct CompileOptions {
     pub backend: SearchBackend,
     pub shared_index: bool,
     pub intern_indexes: bool,
+    pub literal_proofs: bool,
 }
 
 pub(crate) struct Compiled {
@@ -54,6 +55,7 @@ pub(crate) struct Group {
     pub rules: Vec<usize>,
     pub segments: Vec<CompiledSegment>,
     pub index: usize,
+    literal_proof: bool,
     shared_pattern_ids: Vec<usize>,
     dispatch: Vec<Range<usize>>,
     subscribers: Vec<Subscriber>,
@@ -141,10 +143,11 @@ impl Compiled {
         let intern = options.intern_indexes && pipelines.len() > 1;
         let mut index_by_literals = BTreeMap::new();
         for (pipeline, rules) in pipelines {
-            let (mut group, literals) =
-                Group::build(pipeline, rules, &parsed, options.direct_evidence);
+            let (mut group, literals) = Group::build(pipeline, rules, &parsed, &options);
             if shared_literals.is_empty() {
-                let probe = literals.len() == 1 && literal_exists && pipeline.one_stage();
+                let probe = literals.len() == 1
+                    && (literal_exists || group.literal_proof)
+                    && pipeline.one_stage();
                 group.index = if intern {
                     match index_by_literals.entry((literals, probe)) {
                         Entry::Occupied(entry) => *entry.get(),
@@ -217,12 +220,12 @@ impl Compiled {
 }
 
 impl Group {
-    fn build(
+    fn build<'a>(
         pipeline: ProcessType,
         rules: Vec<usize>,
-        parsed: &[Vec<Segment>],
-        direct_evidence: bool,
-    ) -> (Self, Vec<&str>) {
+        parsed: &'a [Vec<Segment>],
+        options: &CompileOptions,
+    ) -> (Self, Vec<&'a str>) {
         let mut segments = Vec::new();
         let mut by_literal = BTreeMap::<&str, Vec<Subscriber>>::new();
         for (local_rule, &global) in rules.iter().enumerate() {
@@ -254,7 +257,7 @@ impl Group {
             // segment. Every subscriber has reached its own threshold after
             // this many hits, regardless of its other alternatives.
             const SHARED_FACT_FANOUT: usize = 8;
-            let slot = if !direct_evidence
+            let slot = if !options.direct_evidence
                 && postings.len() >= SHARED_FACT_FANOUT
                 && postings.iter().all(|entry| entry.guard == UNCONDITIONAL)
             {
@@ -278,12 +281,20 @@ impl Group {
             subscribers.extend(postings);
             dispatch.push(start..subscribers.len());
         }
+        let literal_proof = options.literal_proofs
+            && literals.len() == 1
+            && segments.len() == rules.len()
+            && segments
+                .iter()
+                .all(|segment| segment.threshold == 1 && !segment.negative)
+            && subscribers.iter().all(|entry| entry.guard == UNCONDITIONAL);
         (
             Self {
                 pipeline,
                 rules,
                 segments,
                 index: 0,
+                literal_proof,
                 shared_pattern_ids: Vec::new(),
                 dispatch,
                 subscribers,
@@ -292,6 +303,13 @@ impl Group {
             },
             literals,
         )
+    }
+
+    /// Every rule needs exactly one unconditional occurrence of the sole
+    /// literal in this index.
+    #[inline]
+    pub(crate) fn single_literal_proof(&self) -> bool {
+        self.literal_proof && self.shared_pattern_ids.is_empty()
     }
 
     #[inline]

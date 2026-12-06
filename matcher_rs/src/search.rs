@@ -112,6 +112,14 @@ impl Index {
         }
     }
 
+    pub(crate) fn first_literal(&self, text: &str) -> Option<Range<usize>> {
+        let Self::Literal { finder, .. } = self else {
+            unreachable!("the plan requires a single-literal index");
+        };
+        let start = finder.find(text.as_bytes())?;
+        Some(start..start + finder.needle().len())
+    }
+
     /// For one literal and one transform, probe for an early proof without
     /// allocating the view. If the prefix cannot prove a match, use the exact
     /// materialized path for the full input, including across the probe edge.

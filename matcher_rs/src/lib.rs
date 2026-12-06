@@ -96,6 +96,15 @@ impl MatcherBuilder {
         self
     }
 
+    /// Let a complete one-literal group use an existence proof for all its
+    /// rules.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_literal_proofs(mut self) -> Self {
+        self.options.literal_proofs = true;
+        self
+    }
+
     pub fn build(self) -> Result<Matcher, BuildError> {
         Ok(Matcher {
             compiled: Compiled::build(self.rules, self.options)?,

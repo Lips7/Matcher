@@ -135,3 +135,25 @@ python3 scripts/compare_rust_matrix.py --plans shared,interned \
 ```
 
 完全相同索引的十轮复核把高重叠构建时间降约 38%，索引和路由堆降约 66%。相关查询中位数接近分区基线，但高重叠存在查询的 95% 上界仍为 +1.09%，低重叠穷举为 +1.63%。目前保持 AC 自动选择和按视图分区作为默认，候选通过 `_bench` 可复跑。十轮记录见 `target/index-reuse-confirm/`。以上为 AArch64 数据，尚无原生 x86-64 的候选内核测量。
+
+### 单字面量直接证明
+
+编译器可识别一种视图组：索引中只有一个词面，每条规则都只要求它出现一次，且没有边界或否决。该组只需做一次存在查询即可证明所有订阅规则。穷举每条规则只输出一次，跨 Delete 原文和删除后视图的结果仍由规则身份去重。一个没有其他候选视图的原文组可以直接取得首次字面命中，并按编译顺序处理同区间的规则平局。变换后的定位继续使用来源映射。
+
+Apple M4 上，十轮确认中 Romanize 早命中的复用输出查询由约 112 µs 降至 14 ns，Delete 由 37.4 µs 降至 0.20 µs，稀疏 1,000 规则扇出由 5.06 µs 降至 0.56 µs。长 ASCII 未命中穷举由 589 ns 变为 594 ns，变慢的 95% 上界为 +1.47%，仍未通过 1% 门槛。晚到否决的布尔与穷举均在这次复测中通过门槛。该方案目前通过 `literal-proof` 作为基准候选运行。
+
+```sh
+python3 scripts/compare_rust_matrix.py --plans literal-proof \
+  --rounds 10 --output target/literal-proof-confirm \
+  tiny ascii-long romanize delete-span late-veto fanout-sparse
+```
+
+原文单视图的五轮定位实验中，`tiny-hit` 由 37.6 ns 降至 6.5 ns，长 ASCII 早命中由 616 ns 降至 6.5 ns。10,000 条规则共享一个字面量的密集定位夹具由 20.7 ms 降至 6.4 ns。该夹具可以直接用同区间的首条规则作证明，原计划则枚举重叠命中并逐条处理订阅。变换定位与多词面定位不受这组数字覆盖。数据见 `target/literal-first-paired/`，可用以下命令复跑。
+
+```sh
+python3 scripts/compare_rust_matrix.py --plans literal-proof \
+  --rounds 5 --output target/literal-first-paired \
+  tiny ascii-long cjk-sparse fanout
+```
+
+对冻结的 v1 重新做了五轮等工作量比较。当前默认 Rust 固定计划在长 ASCII、CJK 词典和 Romanize 夹具上有已验证收益，但 Delete 穷举为 39.4 µs 对 23.6 µs，稀疏 1,000 规则扇出为 5.35 µs 对 2.89 µs。两者仍未通过默认发布门槛。以上候选可针对这些退化复测，原生 x86-64 和完整资源矩阵仍是发布前的验收项。原始结果见 `target/frozen-v1-review/`。

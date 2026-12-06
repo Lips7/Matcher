@@ -346,3 +346,64 @@ fn identical_indexes_reuse_storage_and_keep_transformed_literal_probes() {
     assert!(matcher.is_match(&("無關輸入".repeat(512) + "中")));
     assert!(!matcher.is_match(&"無關輸入".repeat(512)));
 }
+
+#[cfg(feature = "_bench")]
+#[test]
+fn one_literal_can_prove_a_group_without_discarding_other_views_or_vetoes() {
+    let check = |builder: matcher_rs::MatcherBuilder| {
+        let single = builder
+            .rule(Pt::DELETE, 1, "ab")
+            .rule(Pt::DELETE, 2, "ab")
+            .rule(Pt::NORMALIZE, 3, "known~spoiled")
+            .rule(Pt::NORMALIZE, 4, r"\bknown\b&known")
+            .rule(Pt::ROMANIZE, 5, "zhong")
+            .build()
+            .unwrap();
+        for (text, expected) in [
+            ("", vec![]),
+            ("a-b ab", vec![1, 2]),
+            ("中", vec![5]),
+            ("UNKNOWN", vec![3]),
+            ("Known SPOILED", vec![4]),
+            ("a-b 中 Known", vec![1, 2, 3, 4, 5]),
+        ] {
+            let mut actual = single
+                .process(text)
+                .into_iter()
+                .map(|item| item.id)
+                .collect::<Vec<_>>();
+            actual.sort_unstable();
+            assert_eq!(actual, expected, "{text:?}");
+            assert_eq!(single.is_match(text), !expected.is_empty(), "{text:?}");
+            if let Some(hit) = single.find_match(text) {
+                assert!(expected.contains(&hit.id), "{text:?}");
+            } else {
+                assert!(expected.is_empty(), "{text:?}");
+            }
+            assert_eq!(
+                single.find_first_match(text).is_some(),
+                !expected.is_empty(),
+                "{text:?}"
+            );
+        }
+    };
+    check(Matcher::builder().with_literal_proofs());
+    check(Matcher::builder().with_literal_proofs().with_shared_index());
+
+    let raw = Matcher::builder()
+        .with_literal_proofs()
+        .rule(Pt::NONE, 2, "needle")
+        .rule(Pt::NONE, 1, "needle")
+        .build()
+        .unwrap();
+    let hit = raw.find_first_match("中 needle needle").unwrap();
+    assert_eq!((hit.rule.id, hit.range), (1, 4..10));
+    assert!(raw.find_first_match("中").is_none());
+    let mut result = raw.process("needle");
+    raw.process_into("needle needle", &mut result);
+    raw.process_into("nothing", &mut result);
+    assert_eq!(
+        result.iter().map(|item| item.id).collect::<Vec<_>>(),
+        [1, 2, 1, 2]
+    );
+}

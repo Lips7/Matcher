@@ -117,9 +117,9 @@ def collect_plans(args: argparse.Namespace) -> None:
     out = args.output.resolve()
     plans = ["auto", *dict.fromkeys(plan for plan in args.plans.split(",") if plan != "auto")]
     if len(plans) < 2 or any(
-        plan not in {"auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned"} for plan in plans
+        plan not in {"auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned", "literal-proof"} for plan in plans
     ):
-        raise SystemExit("provide experimental plans: nfa, dfa, byte-daac, char-daac, shared or interned")
+        raise SystemExit("provide experimental plans: nfa, dfa, byte-daac, char-daac, shared, interned or literal-proof")
     out.mkdir(parents=True, exist_ok=False)
     executable = cargo_binary(
         "matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--features", "_bench", "--no-run"

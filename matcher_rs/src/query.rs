@@ -8,6 +8,7 @@ use std::{
 use crate::{
     PositionedMatch, RuleMatch,
     compiler::{Compiled, Group},
+    views::ProcessType,
 };
 
 #[derive(Default)]
@@ -124,6 +125,13 @@ impl Scratch {
 
 impl Compiled {
     pub(crate) fn any<'a>(&'a self, text: &str, scratch: &mut Scratch) -> Option<RuleMatch<'a>> {
+        if let [group] = self.groups.as_slice()
+            && group.single_literal_proof()
+        {
+            return self.indexes[group.index]
+                .is_match_in_view(group.pipeline, text)
+                .then(|| self.rules[group.rules[0]].matching());
+        }
         scratch.start(self.rules.len());
         if let ControlFlow::Break(witness) = self.search::<true>(text, scratch) {
             return Some(self.rules[witness].matching());
@@ -142,6 +150,14 @@ impl Compiled {
         scratch: &mut Scratch,
         output: &mut Vec<RuleMatch<'a>>,
     ) {
+        if let [group] = self.groups.as_slice()
+            && group.single_literal_proof()
+        {
+            if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
+                output.extend(group.rules.iter().map(|&rule| self.rules[rule].matching()));
+            }
+            return;
+        }
         scratch.start(self.rules.len());
         let _ = self.search::<false>(text, scratch);
         output.extend(
@@ -174,6 +190,17 @@ impl Compiled {
         facts: &mut Vec<Count>,
     ) -> ControlFlow<usize> {
         for group in &self.groups {
+            if group.single_literal_proof() {
+                if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
+                    if EXISTS {
+                        return ControlFlow::Break(group.rules[0]);
+                    }
+                    for &rule in &group.rules {
+                        scratch.proof(rule);
+                    }
+                }
+                continue;
+            }
             let view = group.pipeline.apply(text);
             if view.is_empty() {
                 continue;
@@ -238,6 +265,19 @@ impl Compiled {
         text: &str,
         scratch: &mut Scratch,
     ) -> Option<PositionedMatch<'a>> {
+        if let [group] = self.groups.as_slice()
+            && group.pipeline == ProcessType::NONE
+            && group.single_literal_proof()
+        {
+            return self.indexes[group.index].first_literal(text).map(|range| {
+                PositionedMatch {
+                    // One raw view, one literal, and no pending veto.
+                    // The first compiled rule wins the positional tie.
+                    rule: self.rules[group.rules[0]].matching(),
+                    range,
+                }
+            });
+        }
         scratch.start(self.rules.len());
         for group in &self.groups {
             let view = group.pipeline.projected(text);
