@@ -93,12 +93,18 @@ Rust 核心最终由 `matcher_rs` 承载。正式实施时在独立 checkout 建
 
 主代理负责定义合同、选择候选、设定基准和审查放行。GPT‑6 Luna 负责实现、构建、测试和跑基准，每次交回变更范围、原始数据及失败原因。两者在同一个实现分支上迭代，写入范围先约定。Rex 将测试和基准留在可检查的终端块中，性能任务顺序运行。
 
+当前迭代先验证 Forge 能否缩短本地构建与测试周期。收集实际后端、回退、测试结果和同版本 LLVM 对照。已有 Matcher 性能数据继续用各自记录的 Rust 工具链复跑。Forge 的构建时间和生成代码表现各自比较，Matcher 计划之间的对照固定后端和工具链。
+
+随后对 `combined-literal` 逐个关闭仍不确定的查询格，优先检查变换定位为什么需要扫描或物化完整视图。每项改动继续和同版本固定路线配对，并核对原文区间。确认净收益后再设计默认计划切换，原生 x86-64 和构建、查询资源仍是发布验收项。
+
 ## 6. 性能矩阵与发布依据
 
 - **场景。** 冻结短 ASCII、长 ASCII、CJK、混合 Unicode、高展开转换、少量到超大词典、低到高词面扇出、短路早晚命中和密集重叠等场景。保留纯字面、复合规则、边界、晚到 NOT、输出复用和多线程批量的代表组合。每类至少包含成功与失败输入。
 - **测量。** 每格同时保存查询延迟/吞吐、输出校验、构建时间、常驻索引内存、构建与查询峰值、临时状态和分配次数。运行相同平台与工具链，预热后交替配对。重复保留原始数据、特性参数和当前代码修订；使用相同的文本与预期结果比较优化。
 - **判定。** 现有等工作量场景沿用仓库每关键场景 1% 变慢置信界、最多十轮的门槛。仍不确定的关键场景保留其未验证状态。定位查询用独立的固定 Rust 实现做基线。默认计划须证明相对于最强可部署固定策略有净收益，或者以更简单的固定路线达到已选资源目标。
 - **发布。** Rust 的格式、Clippy、文档、默认/无默认 feature、适用特性组合、回归及属性测试都通过。在 x86-64 和 AArch64 上验证精确回退及候选内核，报告未执行的平台。发布报告逐项说明保留的路线、被否决的实验、不可比较的语义差异和可复跑命令。
+
+日常只使用主 checkout 的 `codex/matcher-2.0-rust`。复测 v1 时，可以从该仓库克隆临时目录并切到 `57cbd7e` 的 detached HEAD，将该路径交给 `--baseline`。比较完成后可清理临时目录，原始报告保存在 2.0 checkout 的输出目录。
 
 此前设计与实施记录保留在本分支截至 `164e016` 的历史中。已有测量提示应优先验证小词典、CJK 穷举、Romanize 早命中、晚到否决和十万条规则的内存与构建开销。这些历史观察只用于选择实验。
 
@@ -242,3 +248,21 @@ python3 scripts/compare_rust_matrix.py --baseline /path/to/v1-checkout \
   tiny ascii-long ascii-dict-100000 cjk-dict-10000 romanize delete-span fanout \
   state-dict late-veto boundary-repeats
 ```
+
+### Forge 后端试验
+
+本机 Forge v0.1.4 的插件支持 stable 1.100.1 和 nightly-2026-11-13；仓库的 `rust-toolchain.toml` 指向另一个 nightly，因此直接用项目默认工具链会回退到 LLVM。Justfile 中的 Forge 入口显式选择 `+1.100.1`，并将产物放在 `target/forge/`。它为该次进程设置 `RUSTFLAGS="-C target-cpu=native"`，保留现有 CPU 选项，同时覆盖用户 Cargo 配置里的 nightly-only `-Z threads=10`。默认系统 Rust/Cargo 配置和 Matcher 引擎均未修改。可用 `FORGE=/path/to/forge` 与 `FORGE_TARGET_DIR=/path/to/target` 覆盖可执行文件和目标目录。
+
+```sh
+just forge-check
+just forge-test
+just forge-test --all-features --lib --tests
+just forge-build
+just forge-bench ascii-long-miss ascii-dict-100000 state-dict-sparse
+```
+
+2026-12-06 在 Apple M4 上，Forge all-target check、默认 workspace 测试、全特性 lib/integration 测试和 release workspace build 均成功。全特性测试通过 15 个 contract 与 3 个 reference 测试。默认测试通过 7 个 contract、1 个 reference 和 1 个 doctest。现有 Cargo `rustdocflags` 让 doctest 使用 LLVM。`forge doctor` 验证 stable 插件可加载，release 矩阵报告编译了 46 个单元，日志中的 LLVM 提示只涉及 doctest。
+
+用相同的 stable 1.100.1、`target-cpu=native`、`_bench` 特性和矩阵程序，对 Forge 与直接 `cargo +1.100.1` 的 LLVM 运行各测了一次。三个夹具的 `rule-set` 与 `proof` 指纹相同。Forge/LLVM 中位纳秒数依次为：长 ASCII 未命中 `exists` 913/587，十万词典单命中 `exists` 72/60，稀疏大状态 `exists` 53,053/22,131；稀疏状态的 `all-reuse` 则为 12,930/22,439。该单次、定向测量只能说明代码生成结果依场景而异，不能用来判断稳定查询性能。首次 release 构建墙钟时间为 Forge 5.26 秒、LLVM 8.79 秒，也只作一次冷构建观察。完整输出在 `target/forge-eval/`。
+
+Forge 用于可选的本地构建试验，发布性能继续以 nightly LLVM 的配对结果验收。跨后端对照固定 Rust 版本、flags、feature 和目标平台，记录实际回退并采用多轮配对。
