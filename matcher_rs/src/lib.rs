@@ -150,6 +150,16 @@ impl MatcherBuilder {
         self
     }
 
+    /// Probe a bounded transformed prefix for early positional proofs.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_position_prefix(mut self) -> Self {
+        self.options.literal_queries = true;
+        self.options.position_prefix = true;
+        self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
+        self
+    }
+
     pub fn build(self) -> Result<Matcher, BuildError> {
         Ok(Matcher {
             compiled: Compiled::build(self.rules, self.options)?,

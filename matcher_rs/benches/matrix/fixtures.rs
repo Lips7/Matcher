@@ -75,6 +75,13 @@ pub fn cases() -> Vec<Case> {
             &format!("中{}", "無關輸入".repeat(4_096)),
             1,
         ),
+        case(
+            "romanize-late",
+            16,
+            "zhong",
+            &format!("{}中", "無關輸入".repeat(4_096)),
+            1,
+        ),
         case("romanize-miss", 16, "zhong", &"無關輸入".repeat(4_096), 0),
         case("delete-span", 4, "ab", &"a-b ".repeat(2_048), 1),
         case(

@@ -38,6 +38,10 @@ fn main() {
                         .with_adaptive_literal_proofs()
                         .with_adaptive_state()
                         .with_compiled_literal_queries(),
+                    "position-prefix" => builder
+                        .with_adaptive_literal_proofs()
+                        .with_adaptive_state()
+                        .with_position_prefix(),
                     unknown => panic!("unknown search plan: {unknown}"),
                 }
             }

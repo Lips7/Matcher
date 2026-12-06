@@ -19,7 +19,7 @@ BASELINE_COMMIT = "57cbd7e"
 PLANS = (
     "auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned",
     "literal-proof", "adaptive-proof", "sparse-state", "adaptive-state",
-    "combined", "literal-plan", "combined-literal",
+    "combined", "literal-plan", "combined-literal", "position-prefix",
 )
 
 

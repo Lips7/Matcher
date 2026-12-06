@@ -607,3 +607,54 @@ fn direct_literal_plans_fall_back_for_guards_repeats_and_vetoes() {
         );
     }
 }
+
+#[cfg(feature = "_bench")]
+#[test]
+fn position_prefix_preserves_transformed_ranges_and_delete_ties() {
+    let romanize =
+        |builder: matcher_rs::MatcherBuilder| builder.rule(Pt::ROMANIZE, 7, "ong").build().unwrap();
+    let fixed = romanize(
+        Matcher::builder()
+            .with_adaptive_literal_proofs()
+            .with_compiled_literal_queries(),
+    );
+    let candidate = romanize(Matcher::builder().with_position_prefix());
+    let texts = [
+        format!("中{}", "無關輸入".repeat(30)),
+        "無關輸入".repeat(40),
+        format!("{}中{}", "x".repeat(63), "無關輸入".repeat(30)),
+    ];
+    for text in &texts {
+        assert_eq!(
+            candidate.find_first_match(text),
+            fixed.find_first_match(text)
+        );
+        assert_eq!(candidate.process(text), fixed.process(text));
+    }
+    let expansion = candidate.find_first_match(&texts[0]).unwrap();
+    assert_eq!((expansion.rule.id, expansion.range), (7, 0..3));
+    assert!(candidate.find_first_match(&texts[1]).is_none());
+    let late = candidate.find_first_match(&texts[2]).unwrap();
+    assert_eq!((late.rule.id, late.range), (7, 63..66));
+
+    let delete = |builder: matcher_rs::MatcherBuilder| {
+        builder
+            .rule(Pt::DELETE, 9, "ab")
+            .rule(Pt::NONE, 10, "a-b")
+            .build()
+            .unwrap()
+    };
+    let delete_fixed = delete(
+        Matcher::builder()
+            .with_adaptive_literal_proofs()
+            .with_compiled_literal_queries(),
+    );
+    let delete_candidate = delete(Matcher::builder().with_position_prefix());
+    let deleted_text = format!("a-b{}", "x".repeat(80));
+    assert_eq!(
+        delete_candidate.find_first_match(&deleted_text),
+        delete_fixed.find_first_match(&deleted_text)
+    );
+    let deleted = delete_candidate.find_first_match(&deleted_text).unwrap();
+    assert_eq!((deleted.rule.id, deleted.range), (10, 0..3));
+}

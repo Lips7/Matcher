@@ -26,6 +26,8 @@ pub(crate) struct CompileOptions {
     pub literal_proofs: LiteralProofs,
     #[cfg(feature = "_bench")]
     pub literal_queries: bool,
+    #[cfg(feature = "_bench")]
+    pub position_prefix: bool,
 }
 
 #[derive(Default)]
@@ -53,6 +55,8 @@ pub(crate) struct Compiled {
     pub has_shared_facts: bool,
     #[cfg(feature = "_bench")]
     pub literal_queries: bool,
+    #[cfg(feature = "_bench")]
+    pub position_prefix: bool,
 }
 
 pub(crate) struct Rule {
@@ -223,6 +227,8 @@ impl Compiled {
             has_shared_facts,
             #[cfg(feature = "_bench")]
             literal_queries: options.literal_queries && literal_exists,
+            #[cfg(feature = "_bench")]
+            position_prefix: options.position_prefix && literal_exists,
         })
     }
 
