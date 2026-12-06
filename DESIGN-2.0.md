@@ -52,6 +52,8 @@ Matcher 是一个面向静态规则集的全文查询引擎。调用方先编译
 
 视图资格和物理缓冲独立。两个规则的视图可能借用同一批字节，扫描工作可以共享；重复阈值和边界资格仍按各自的证据路径解释。分块计划必须处理跨块词面、边界右侧和来源坐标；完整扫描完成后才能把“尚未看到 NOT”解释为“没有 NOT”。在定位路径实现紧凑来源映射，其他路径只处理当前视图的区间或已聚合事实。
 
+对于一次无条件字面命中即可证明的视图组，单变换逐字符保持来源顺序。同一字面量的匹配在视图中的字节长度固定，来源区间的起点和终点随匹配位置非递减。只要在 UTF‑8 边界截出的前缀内找到首次命中，就能确定该组的最早原文区间。前缀未命中时从完整视图获得结果。Delete 的伴随视图以及其他合格视图仍须各自参与原文次序比较。多字面量、重复、边界和否决继续由各自的证据计划处理。
+
 ### 3.3 搜索内核与索引
 
 先用一个独立的精确重叠扫描器锁住生产执行的参考行为。其后让同一合同下的候选竞争：
@@ -267,3 +269,47 @@ MATCHER_BACKEND=llvm just test
 `scripts/compare_rust_matrix.py` 用 `cargo +<active-toolchain>` 编译候选和临时 v1 adapter，使两者使用同一个 rustc 和 LLVM 后端。结果元数据记录 toolchain、rustc 和 backend。不要将两个 benchmark executable 混用不同后端；Matcher 优化仍以固定工具链和后端的多轮配对数据验收。
 
 固定 nightly 后，默认及全特性测试、doctest、Clippy、文档和 release 构建通过。`tiny-hit` 经 Forge 与显式 LLVM 构建后，规则和定位指纹一致，原始输出见 `target/forge-nightly-report/`。先前 stable 1.100.1 的单轮试验在三个夹具上有快有慢，首次 release 编译分别为 5.26 秒与 8.79 秒，记录见 `target/forge-eval/`。
+
+### 单变换字面定位的前缀投影
+
+`position-prefix` 在 `combined-literal` 基础上增加一个定位计划。对合格视图组投影不超过 64 字节的完整 UTF‑8 原文前缀。前缀命中后直接取得该组的最早区间。若前缀未命中，投影完整视图并只取同一字面量的第一次命中。存在查询和穷举沿用组合计划的路径。
+
+Apple M4 上使用 pinned nightly LLVM，在同一二进制中做了十轮交替配对。所有计划的规则和最早原文区间指纹一致。下表以 `combined-literal` 为参照，区间使用同轮比值计算。
+
+| 定位场景 | 组合计划中位延迟 | 前缀投影中位延迟 | 延迟变化 95% 区间 |
+| --- | ---: | ---: | ---: |
+| Romanize 早命中 | 138.44 µs | 0.33 µs | −99.77% 至 −99.76% |
+| Romanize 晚命中 | 137.73 µs | 137.90 µs | −0.54% 至 +1.88% |
+| Romanize 未命中 | 131.30 µs | 131.98 µs | −2.69% 至 +2.00% |
+| Delete 跨删除区间 | 74.67 µs | 0.59 µs | −99.23% 至 −99.21% |
+| 混合变换展开 | 192.18 µs | 192.47 µs | −0.22% 至 +0.47% |
+
+晚命中和未命中的上界仍高于 +1%，因此前缀投影继续通过 `_bench` 验证。下一轮要测量前缀未命中时重复投影的成本，再比较能复用前缀已确认转换结果的候选。原始配对数据及直接比值汇总见 `target/projected-prefix-paired/`。
+
+```sh
+python3 scripts/compare_rust_matrix.py --plans combined-literal,position-prefix \
+  --rounds 10 --output target/projected-prefix-paired \
+  tiny romanize-early romanize-miss romanize-late delete-span mixed-expanded \
+  state-dict-sparse ascii-dict-100000
+```
+
+### 构建和查询资源矩阵
+
+`scripts/measure_rust_resources.py` 使用仓库选定的 LLVM 工具链构建一次资源探针。每格分别启动一个进程测量 DHAT 和峰值 RSS，保存环境、命令、原始输出及统一为字节的指标。矩阵覆盖 10,000 和 100,000 条规则的构建、单线程及四线程查询、冷启动、输出复用和密集转稀疏。大词典另外覆盖布尔与定位两个入口。
+
+Apple M4 上，固定计划与 `combined-literal` 共完成 52 格、104 次进程执行。下表为 100,000 条规则下的代表值。DHAT 统计阶段结束时保留的堆，RSS 统计整个进程的峰值。逐格各取一次观测。
+
+| 场景 | 固定计划保留堆 | 组合计划保留堆 | 固定计划峰值 RSS | 组合计划峰值 RSS |
+| --- | ---: | ---: | ---: | ---: |
+| 单独构建 | 16.74 MiB | 16.74 MiB | 51.52 MiB | 51.52 MiB |
+| 四线程冷穷举，每线程命中一条 | 18.31 MiB | 384 B | 60.20 MiB | 51.53 MiB |
+| 四线程冷定位，每线程命中一条 | 18.31 MiB | 0 B | 60.31 MiB | 51.52 MiB |
+| 四线程先密集穷举，再做短查询 | 22.31 MiB | 49.22 KiB | 80.14 MiB | 61.73 MiB |
+
+组合计划的构建阶段申请堆峰值与固定计划同为 31.95 MiB。四线程密集转稀疏时，申请堆峰值由 32.06 MiB 降至 12.05 MiB。原始输出位于 `target/resource-matrix-nightly/`，该组资源对照使用 `combined-literal`。
+
+```sh
+python3 scripts/measure_rust_resources.py --output target/resource-matrix-nightly
+```
+
+同一 pinned nightly 已编译 `x86_64-apple-darwin`，全特性 Rust 测试在 Rosetta 下通过 16 项合同测试、3 项参考测试和 1 项 doctest。日志见 `target/resource-matrix-nightly/x86_64-rosetta-test.log`。原生 x86-64 的延迟和资源仍待测。
