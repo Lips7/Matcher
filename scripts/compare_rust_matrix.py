@@ -6,6 +6,7 @@ import argparse
 import csv
 import io
 import json
+import os
 from pathlib import Path
 import platform
 import random
@@ -112,10 +113,89 @@ def collect(args: argparse.Namespace) -> None:
     (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
 
+def collect_plans(args: argparse.Namespace) -> None:
+    out = args.output.resolve()
+    plans = ["auto", *dict.fromkeys(plan for plan in args.plans.split(",") if plan != "auto")]
+    if len(plans) < 2 or any(
+        plan not in {"auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned"} for plan in plans
+    ):
+        raise SystemExit("provide experimental plans: nfa, dfa, byte-daac, char-daac, shared or interned")
+    out.mkdir(parents=True, exist_ok=False)
+    executable = cargo_binary(
+        "matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--features", "_bench", "--no-run"
+    )
+    metadata = {
+        "candidate": command("git", "rev-parse", "HEAD").strip(),
+        "candidate_status": command("git", "status", "--porcelain", "--untracked-files=normal"),
+        "rustc": command("rustc", "--version").strip(),
+        "hardware": platform.processor(),
+        "platform": platform.platform(),
+        "filters": args.filters,
+        "plans": plans,
+        "rounds": args.rounds,
+    }
+    (out / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    for pair in range(1, args.rounds + 1):
+        order = plans if pair % 2 else plans[::-1]
+        for plan in order:
+            print(f"{pair}/{args.rounds} {plan}", flush=True)
+            raw = subprocess.run(
+                [str(executable), *args.filters],
+                cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True,
+                env={**os.environ, "MATCHER_SEARCH_PLAN": plan},
+            ).stdout
+            (out / f"{pair:02d}-{plan}.tsv").write_text(raw, encoding="utf-8")
+    summarize_plans(out)
+
+
+def summarize_plans(out: Path) -> None:
+    metadata = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+    rounds = metadata["rounds"]
+    observed: dict[str, dict[str, list[float]]] = {}
+    for plan in metadata["plans"]:
+        scenarios: dict[str, list[float]] = {}
+        for pair in range(1, rounds + 1):
+            raw = (out / f"{pair:02d}-{plan}.tsv").read_text(encoding="utf-8")
+            rows = parse_result(raw)
+            if not rows:
+                raise RuntimeError("the filters selected no fixtures")
+            for case, sample in rows.items():
+                scenarios.setdefault(case, []).append(sample)
+        observed[plan] = scenarios
+    fixed = observed.pop("auto")
+    summary = {}
+    for plan, scenarios in observed.items():
+        if scenarios.keys() != fixed.keys():
+            raise RuntimeError(f"inconsistent scenarios for {plan}")
+        summary[plan] = {}
+        for case, measurements in sorted(scenarios.items()):
+            baseline = fixed[case]
+            if len(baseline) != rounds or len(measurements) != rounds:
+                raise RuntimeError(f"missing measurement for {plan}/{case}")
+            ratios = [candidate / reference for reference, candidate in zip(baseline, measurements)]
+            summary[plan][case] = {
+                "reference_median": statistics.median(baseline),
+                "candidate_median": statistics.median(measurements),
+                "paired_ratio_median": statistics.median(ratios),
+                "paired_ratio_interval95": relative_interval(ratios) if len(ratios) >= 5 else None,
+            }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", type=Path, required=True, help="clean v1 checkout")
-    parser.add_argument("--output", type=Path, required=True, help="new directory for raw timings")
+    parser.add_argument("--baseline", type=Path, help="clean v1 checkout")
+    parser.add_argument("--plans", help="comma-separated experimental search plans to compare with auto")
+    parser.add_argument("--output", type=Path, help="new directory for raw timings")
+    parser.add_argument("--summarize-plans", type=Path, help="regenerate an experimental summary from saved TSVs")
     parser.add_argument("--rounds", type=int, choices=range(1, 11), default=3)
     parser.add_argument("filters", nargs="*", help="optional case-name substrings")
-    collect(parser.parse_args())
+    args = parser.parse_args()
+    if args.summarize_plans:
+        summarize_plans(args.summarize_plans)
+    elif args.output is None or (args.baseline is None) == (args.plans is None):
+        parser.error("provide --output and either --baseline or --plans")
+    elif args.plans:
+        collect_plans(args)
+    else:
+        collect(args)

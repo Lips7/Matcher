@@ -109,3 +109,29 @@ Rust 核心最终由 `matcher_rs` 承载。正式实施时在独立 checkout 建
 单字面存在计划新增输入前缀探测。只在一个变换步骤上的一个无条件字面使用有界 KMP；探测无法证明时完整物化并用 memmem 搜索。Delete 的伴随视图仍各自检查。三轮交替比较中，长文本 Romanize 早命中为 11.9 ns（v1 为 500 ns），Delete 存在查询为 191 ns（v1 为 12.1 µs）。Romanize 长未命中的中位数为 113 µs（v1 为 197 µs）。这些是定向实验结果，完整放行仍需扩大负载与轮次。记录见 `target/prefix-paired/`。
 
 共享事实实验为高扇出且无边界过滤的单个词面编译饱和阈值。阈值取各订阅段所需次数的最大值；同一视图到达阈值后，后续相同词面无需遍历订阅。短输入和无合格词面的词典直接分发，定位查询仍处理位置证据。通过 `--features _bench` 构建矩阵，设置 `MATCHER_DIRECT_EVIDENCE=1` 可强制直接分发作为对照。三轮交替试验中，10,000 条规则共享同一词面且输入重复 256 次时，穷举中位耗时从 7.25 ms 降至 0.227 ms。稀疏场景的波动较大，仍需归因和复测。记录见 `target/shared-fact-gated-paired/`。
+
+### 索引与内核对照
+
+`_bench` 可以在同一规则编译、变换和求值器下强制 AC 自动选择、contiguous NFA、DFA、bytewise DAAC 或 charwise DAAC。布局可强制按视图分区、全局共享，或仅复用词面集合与前缀探测配置完全相同的索引。全局共享仍按视图检查词面资格。四个强制内核分别通过独立参考的 5,461 条输入，布局测试同时检查存在、穷举和原文区间。
+
+Apple M4、nightly 522d96a57，五轮交替比较。以下以当前 Rust 核心的 AC 自动选择和分区布局为对照。
+
+| 配置与场景 | 查询或资源结果 | 决策 |
+| --- | --- | --- |
+| Bytewise、charwise DAAC，长 ASCII、大词典未命中 | 穷举约慢 54 倍。CJK 长未命中约快 4%，charwise 的该词典构建约快 51% | 保留作实验，当前自动计划覆盖更稳健 |
+| DFA，CJK 词典句尾命中 | 存在查询约快 23%，索引堆约为 8.7 倍 | 当前内存成本不足以支持默认增加备用索引 |
+| 全局共享，三份完全重叠词典 | 索引和路由堆从约 104 KiB 降至 35 KiB，构建约快 33% | 只在高重叠时有资源优势 |
+| 全局共享，低重叠与 Delete 伴随视图 | 低重叠存在查询约慢 6%，Delete 早命中从约 189 ns 增至 26 µs | 排除全局默认。共享索引的资格过滤失去了原单字面视图的前缀探测 |
+| 复用完全相同的索引，高重叠词典 | 索引和路由堆同样降至约 35 KiB，构建约快 37%。Delete 存在查询保持约 190 ns | 候选布局，无需合并订阅或为命中重映射词面 ID |
+
+第一轮把索引库报告的堆作为基准。布局复测另把索引容器和共享 ID 映射纳入统计，因此后者能比较布局实际增加的路由存储。索引堆数据不含规则数据、变换表和每线程工作区。
+
+```sh
+python3 scripts/compare_rust_matrix.py --plans nfa,dfa,byte-daac,char-daac,shared \
+  --rounds 5 --output target/index-plans-paired \
+  ascii-small-dict-miss ascii-large-dict-miss cjk-large-dict-miss cjk-dict-10000 views-overlap
+python3 scripts/compare_rust_matrix.py --plans shared,interned \
+  --rounds 5 --output target/index-reuse-paired views-overlap delete-span
+```
+
+完全相同索引的十轮复核把高重叠构建时间降约 38%，索引和路由堆降约 66%。相关查询中位数接近分区基线，但高重叠存在查询的 95% 上界仍为 +1.09%，低重叠穷举为 +1.63%。目前保持 AC 自动选择和按视图分区作为默认，候选通过 `_bench` 可复跑。十轮记录见 `target/index-reuse-confirm/`。以上为 AArch64 数据，尚无原生 x86-64 的候选内核测量。

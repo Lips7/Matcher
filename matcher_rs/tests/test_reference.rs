@@ -158,7 +158,19 @@ fn earliest_reference(text: &str, rule: &[Segment]) -> Option<(usize, usize)> {
 
 #[test]
 fn fixed_engine_matches_reference_for_every_small_text() {
-    let mut builder = Matcher::builder();
+    check_reference(Matcher::builder());
+}
+
+#[cfg(feature = "_bench")]
+#[test]
+fn forced_kernels_match_reference_for_every_small_text() {
+    use matcher_rs::SearchBackend::*;
+    for backend in [Nfa, Dfa, ByteDaac, CharDaac] {
+        check_reference(Matcher::builder().with_search_backend(backend));
+    }
+}
+
+fn check_reference(mut builder: matcher_rs::MatcherBuilder) {
     for (id, rule) in RULES.iter().enumerate() {
         builder = builder.rule(ProcessType::NONE, id as u32, expression(rule));
     }

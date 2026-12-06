@@ -12,8 +12,11 @@ mod views;
 
 use std::{cell::RefCell, ops::Range};
 
-use compiler::{Compiled, RuleSpec};
+use compiler::{CompileOptions, Compiled, RuleSpec};
 use query::Scratch;
+#[cfg(feature = "_bench")]
+#[doc(hidden)]
+pub use search::SearchBackend;
 pub use syntax::{BuildError, RuleError};
 pub use views::ProcessType;
 
@@ -36,7 +39,7 @@ pub struct PositionedMatch<'a> {
 #[derive(Default)]
 pub struct MatcherBuilder {
     rules: Vec<RuleSpec>,
-    direct_evidence: bool,
+    options: CompileOptions,
 }
 
 impl MatcherBuilder {
@@ -64,13 +67,38 @@ impl MatcherBuilder {
     #[cfg(feature = "_bench")]
     #[doc(hidden)]
     pub fn with_direct_evidence(mut self) -> Self {
-        self.direct_evidence = true;
+        self.options.direct_evidence = true;
+        self
+    }
+
+    /// Select a backend for controlled comparisons.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_search_backend(mut self, backend: SearchBackend) -> Self {
+        self.options.backend = backend;
+        self
+    }
+
+    /// Use one index shared across view groups for controlled comparisons.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_shared_index(mut self) -> Self {
+        self.options.shared_index = true;
+        self
+    }
+
+    /// Share an exact index when groups use the same ordered literals and
+    /// probe.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_interned_indexes(mut self) -> Self {
+        self.options.intern_indexes = true;
         self
     }
 
     pub fn build(self) -> Result<Matcher, BuildError> {
         Ok(Matcher {
-            compiled: Compiled::build(self.rules, self.direct_evidence)?,
+            compiled: Compiled::build(self.rules, self.options)?,
         })
     }
 }
@@ -87,6 +115,13 @@ pub struct Matcher {
 impl Matcher {
     pub fn builder() -> MatcherBuilder {
         MatcherBuilder::new()
+    }
+
+    /// Heap storage reported by the search indexes, excluding query state.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn index_heap_bytes(&self) -> usize {
+        self.compiled.index_heap_bytes()
     }
 
     /// Checks whether at least one rule is satisfied.

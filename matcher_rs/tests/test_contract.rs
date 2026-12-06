@@ -248,3 +248,101 @@ fn shared_literal_facts_preserve_thresholds_and_positioned_evidence() {
         assert_eq!(shared.find_first_match(text), direct.find_first_match(text));
     }
 }
+
+#[cfg(feature = "_bench")]
+#[test]
+fn shared_index_routes_hits_only_to_eligible_views() {
+    use matcher_rs::SearchBackend::*;
+
+    for backend in [Auto, Nfa, Dfa, ByteDaac, CharDaac] {
+        let build = |layout, complex| {
+            let builder = Matcher::builder().with_search_backend(backend);
+            let mut builder = match layout {
+                "shared" => builder.with_shared_index(),
+                "interned" => builder.with_interned_indexes(),
+                _ => builder,
+            };
+            builder = builder
+                .rule(Pt::NONE, 1, "zhong")
+                .rule(Pt::ROMANIZE, 2, "lang");
+            if complex {
+                builder = builder.rule(Pt::DELETE, 3, r"\bword\b&ord").rule(
+                    Pt::NORMALIZE,
+                    4,
+                    "ss~spoiled",
+                );
+            }
+            builder.build().unwrap()
+        };
+
+        for complex in [false, true] {
+            let shared = build("shared", complex);
+            let interned = build("interned", complex);
+            let partitioned = build("local", complex);
+            assert!(!shared.is_match("中"));
+            assert_eq!(shared.find_first_match("中"), None);
+            for text in [
+                "",
+                "中",
+                "lang",
+                "a zhong",
+                "w-ord",
+                "ß",
+                "ß SPOILED",
+                "中 w-ord ß",
+            ] {
+                let results = |matcher: &Matcher| {
+                    let mut hits = matcher
+                        .process(text)
+                        .into_iter()
+                        .map(|hit| (hit.process_type.bits(), hit.id))
+                        .collect::<Vec<_>>();
+                    hits.sort_unstable();
+                    hits
+                };
+                for candidate in [&shared, &interned] {
+                    assert_eq!(results(candidate), results(&partitioned), "{text:?}");
+                    assert_eq!(
+                        candidate.is_match(text),
+                        partitioned.is_match(text),
+                        "{text:?}"
+                    );
+                    assert_eq!(
+                        candidate.find_first_match(text),
+                        partitioned.find_first_match(text),
+                        "{text:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "_bench")]
+#[test]
+fn identical_indexes_reuse_storage_and_keep_transformed_literal_probes() {
+    let build = |intern| {
+        let builder = Matcher::builder();
+        let builder = if intern {
+            builder.with_interned_indexes()
+        } else {
+            builder
+        };
+        builder
+            .rule(Pt::NONE, 1, "zhong|needle")
+            .rule(Pt::ROMANIZE, 2, "zhong|needle")
+            .rule(Pt::EMOJI_NORM, 3, "zhong|needle")
+            .build()
+            .unwrap()
+    };
+    assert!(build(true).index_heap_bytes() < build(false).index_heap_bytes());
+    let matcher = Matcher::builder()
+        .with_interned_indexes()
+        .rule(Pt::NONE, 1, "zhong")
+        .rule(Pt::ROMANIZE, 2, "zhong")
+        .build()
+        .unwrap();
+    assert!(matcher.is_match(&("中".to_owned() + &"無關輸入".repeat(512))));
+    assert!(matcher.is_match(&("無關輸入".repeat(512) + "中")));
+    assert!(!matcher.is_match(&"無關輸入".repeat(512)));
+}

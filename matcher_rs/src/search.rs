@@ -1,11 +1,26 @@
-//! Exact overlapping word enumeration for the initial fixed plan.
+//! Exact word enumeration for compiled search indexes.
 
 use std::ops::{ControlFlow, Range};
 
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 use memchr::memmem::Finder;
 
-use crate::views::ProcessType;
+use crate::{syntax::BuildError, views::ProcessType};
+
+/// Physical index choice for benchmark comparisons.
+#[derive(Clone, Copy, Default)]
+pub enum SearchBackend {
+    #[default]
+    Auto,
+    #[cfg(feature = "_bench")]
+    Nfa,
+    #[cfg(feature = "_bench")]
+    Dfa,
+    #[cfg(feature = "_bench")]
+    ByteDaac,
+    #[cfg(feature = "_bench")]
+    CharDaac,
+}
 
 pub(crate) enum Index {
     Literal {
@@ -13,13 +28,18 @@ pub(crate) enum Index {
         prefix: Vec<usize>,
     },
     Automaton(AhoCorasick),
+    #[cfg(feature = "_bench")]
+    ByteDaac(daachorse::DoubleArrayAhoCorasick<usize>),
+    #[cfg(feature = "_bench")]
+    CharDaac(daachorse::CharwiseDoubleArrayAhoCorasick<usize>),
 }
 
 impl Index {
     pub(crate) fn build(
-        literals: &[String],
+        literals: &[&str],
         probe: bool,
-    ) -> Result<Self, aho_corasick::BuildError> {
+        backend: SearchBackend,
+    ) -> Result<Self, BuildError> {
         if let [literal] = literals {
             return Ok(Self::Literal {
                 finder: Finder::new(literal).into_owned(),
@@ -30,10 +50,54 @@ impl Index {
                 },
             });
         }
-        let index = AhoCorasickBuilder::new()
+        #[cfg(feature = "_bench")]
+        {
+            let patterns = || literals.iter().enumerate().map(|(id, word)| (word, id));
+            match backend {
+                SearchBackend::ByteDaac => {
+                    return daachorse::DoubleArrayAhoCorasickBuilder::new()
+                        .match_kind(daachorse::MatchKind::Standard)
+                        .build_with_values(patterns())
+                        .map(Self::ByteDaac)
+                        .map_err(BuildError::ExperimentalIndex);
+                }
+                SearchBackend::CharDaac => {
+                    return daachorse::CharwiseDoubleArrayAhoCorasickBuilder::new()
+                        .match_kind(daachorse::MatchKind::Standard)
+                        .build_with_values(patterns())
+                        .map(Self::CharDaac)
+                        .map_err(BuildError::ExperimentalIndex);
+                }
+                _ => {}
+            }
+        }
+        let kind = match backend {
+            SearchBackend::Auto => None,
+            #[cfg(feature = "_bench")]
+            SearchBackend::Nfa => Some(aho_corasick::AhoCorasickKind::ContiguousNFA),
+            #[cfg(feature = "_bench")]
+            SearchBackend::Dfa => Some(aho_corasick::AhoCorasickKind::DFA),
+            #[cfg(feature = "_bench")]
+            SearchBackend::ByteDaac | SearchBackend::CharDaac => unreachable!(),
+        };
+        AhoCorasickBuilder::new()
             .match_kind(MatchKind::Standard)
-            .build(literals)?;
-        Ok(Self::Automaton(index))
+            .kind(kind)
+            .build(literals)
+            .map(Self::Automaton)
+            .map_err(BuildError::SearchIndex)
+    }
+
+    #[cfg(feature = "_bench")]
+    pub(crate) fn heap_bytes(&self) -> usize {
+        match self {
+            Self::Literal { finder, prefix } => {
+                finder.needle().len() + prefix.capacity() * size_of::<usize>()
+            }
+            Self::Automaton(index) => index.memory_usage(),
+            Self::ByteDaac(index) => index.heap_bytes(),
+            Self::CharDaac(index) => index.heap_bytes(),
+        }
     }
 
     #[inline]
@@ -41,6 +105,10 @@ impl Index {
         match self {
             Self::Literal { finder, .. } => finder.find(text.as_bytes()).is_some(),
             Self::Automaton(index) => index.is_match(text),
+            #[cfg(feature = "_bench")]
+            Self::ByteDaac(index) => index.find_iter(text.as_bytes()).next().is_some(),
+            #[cfg(feature = "_bench")]
+            Self::CharDaac(index) => index.find_iter(text).next().is_some(),
         }
     }
 
@@ -98,6 +166,18 @@ impl Index {
             Self::Automaton(index) => {
                 for hit in index.find_overlapping_iter(text) {
                     on_hit(hit.pattern().as_usize(), hit.range())?;
+                }
+            }
+            #[cfg(feature = "_bench")]
+            Self::ByteDaac(index) => {
+                for hit in index.find_overlapping_iter(text.as_bytes()) {
+                    on_hit(hit.value(), hit.start()..hit.end())?;
+                }
+            }
+            #[cfg(feature = "_bench")]
+            Self::CharDaac(index) => {
+                for hit in index.find_overlapping_iter(text) {
+                    on_hit(hit.value(), hit.start()..hit.end())?;
                 }
             }
         }

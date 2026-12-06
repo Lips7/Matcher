@@ -104,6 +104,45 @@ pub fn cases() -> Vec<Case> {
             equivalent: true,
         });
     }
+    for (name, size, start, filler) in [
+        ("ascii-small-dict-miss", 8, "word", "ascii sample "),
+        ("ascii-large-dict-miss", 10_000, "word", "ascii sample "),
+        ("cjk-large-dict-miss", 10_000, "字", "中文无关内容 "),
+    ] {
+        cases.push(Case {
+            name,
+            rules: (0..size)
+                .map(|id| (1, id, format!("{start}{id:06}!")))
+                .collect(),
+            text: filler.repeat(2_048),
+            expected: 0,
+            equivalent: true,
+        });
+    }
+
+    for (name, overlap, expected) in [
+        ("views-overlap-low", false, 1),
+        ("views-overlap-high", true, 3),
+    ] {
+        let mut rules = Vec::new();
+        for (index, bits) in [1, 8, 64].into_iter().enumerate() {
+            for id in 0..1_000 {
+                let group = if overlap { 0 } else { index };
+                rules.push((
+                    bits,
+                    index as u32 * 1_000 + id,
+                    format!("group{group}-{id:06}!"),
+                ));
+            }
+        }
+        cases.push(Case {
+            name,
+            rules,
+            text: format!("{} group0-000900!", "英文 ＦＵＬＬ 😀 plain ".repeat(512)),
+            expected,
+            equivalent: false,
+        });
+    }
     cases
 }
 

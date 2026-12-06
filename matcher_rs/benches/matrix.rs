@@ -16,6 +16,30 @@ fn main() {
         } else {
             builder
         };
+        #[cfg(feature = "_bench")]
+        let builder = match std::env::var("MATCHER_SEARCH_PLAN").as_deref() {
+            Ok(name) => {
+                use matcher_rs::SearchBackend::*;
+                let (backend, shared) = match name {
+                    "auto" | "interned" => (Auto, false),
+                    "nfa" => (Nfa, false),
+                    "dfa" => (Dfa, false),
+                    "byte-daac" => (ByteDaac, false),
+                    "char-daac" => (CharDaac, false),
+                    "shared" => (Auto, true),
+                    unknown => panic!("unknown search plan: {unknown}"),
+                };
+                let builder = builder.with_search_backend(backend);
+                if name == "interned" {
+                    builder.with_interned_indexes()
+                } else if shared {
+                    builder.with_shared_index()
+                } else {
+                    builder
+                }
+            }
+            Err(_) => builder,
+        };
         let start = Instant::now();
         let matcher = case
             .rules
@@ -39,6 +63,11 @@ fn main() {
             "{}\tbuild\t{build_ns}\t{build_ns}\t{build_ns}\t1",
             case.name
         );
+        #[cfg(feature = "_bench")]
+        {
+            let bytes = matcher.index_heap_bytes();
+            println!("{}\tindex-heap\t{bytes}\t{bytes}\t{bytes}\t1", case.name);
+        }
         fixtures::timing(case.name, "exists", || {
             usize::from(matcher.is_match(black_box(&case.text)))
         });

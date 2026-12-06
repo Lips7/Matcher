@@ -214,6 +214,7 @@ impl Compiled {
             };
             if let Some(epoch) = epoch {
                 group.visit_facts(
+                    &self.indexes[group.index],
                     &view,
                     |idx, limit| {
                         let fact = &mut facts[idx];
@@ -226,7 +227,7 @@ impl Compiled {
                     update,
                 )?;
             } else {
-                group.visit(&view, update)?;
+                group.visit(&self.indexes[group.index], &view, update)?;
             }
         }
         ControlFlow::Continue(())
@@ -246,27 +247,31 @@ impl Compiled {
             scratch.view(group);
             scratch.positions.clear();
             scratch.position_ranks.clear();
-            let _: ControlFlow<()> = group.visit(&view.text, |segment_id, span| {
-                let segment = &group.segments[segment_id];
-                let global = group.rules[segment.local_rule];
-                if !scratch.is_vetoed(global) {
-                    if segment.negative {
-                        if scratch.segments[segment_id]
-                            .increment_until(scratch.view_epoch, segment.threshold)
-                        {
-                            scratch.result(global).vetoed = true;
+            let _: ControlFlow<()> = group.visit(
+                &self.indexes[group.index],
+                &view.text,
+                |segment_id, span| {
+                    let segment = &group.segments[segment_id];
+                    let global = group.rules[segment.local_rule];
+                    if !scratch.is_vetoed(global) {
+                        if segment.negative {
+                            if scratch.segments[segment_id]
+                                .increment_until(scratch.view_epoch, segment.threshold)
+                            {
+                                scratch.result(global).vetoed = true;
+                            }
+                        } else {
+                            let source = view.original(span.clone());
+                            scratch
+                                .positions
+                                .entry(segment_id)
+                                .or_default()
+                                .record((source.start, source.end), segment.threshold);
                         }
-                    } else {
-                        let source = view.original(span.clone());
-                        scratch
-                            .positions
-                            .entry(segment_id)
-                            .or_default()
-                            .record((source.start, source.end), segment.threshold);
                     }
-                }
-                ControlFlow::Continue(())
-            });
+                    ControlFlow::Continue(())
+                },
+            );
             for (segment_id, proof) in scratch.positions.drain() {
                 let segment = &group.segments[segment_id];
                 if let Some(end) = proof.required_end(segment.threshold) {

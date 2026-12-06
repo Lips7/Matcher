@@ -1,12 +1,12 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
     num::NonZeroUsize,
     ops::{ControlFlow, Range},
 };
 
 use crate::{
     RuleMatch,
-    search::Index,
+    search::{Index, SearchBackend},
     syntax::{self, BuildError, Guard, Segment, UNCONDITIONAL},
     views::ProcessType,
 };
@@ -17,9 +17,18 @@ pub(crate) struct RuleSpec {
     pub expression: String,
 }
 
+#[derive(Default)]
+pub(crate) struct CompileOptions {
+    pub direct_evidence: bool,
+    pub backend: SearchBackend,
+    pub shared_index: bool,
+    pub intern_indexes: bool,
+}
+
 pub(crate) struct Compiled {
     pub rules: Vec<Rule>,
     pub groups: Vec<Group>,
+    pub indexes: Vec<Index>,
     literal_exists: bool,
     pub has_shared_facts: bool,
 }
@@ -44,7 +53,8 @@ pub(crate) struct Group {
     pub pipeline: ProcessType,
     pub rules: Vec<usize>,
     pub segments: Vec<CompiledSegment>,
-    index: Index,
+    pub index: usize,
+    shared_pattern_ids: Vec<usize>,
     dispatch: Vec<Range<usize>>,
     subscribers: Vec<Subscriber>,
     fact_slots: Vec<Option<NonZeroUsize>>,
@@ -63,7 +73,7 @@ struct Subscriber {
 }
 
 impl Compiled {
-    pub(crate) fn build(specs: Vec<RuleSpec>, direct_evidence: bool) -> Result<Self, BuildError> {
+    pub(crate) fn build(specs: Vec<RuleSpec>, options: CompileOptions) -> Result<Self, BuildError> {
         let mut unique = BTreeMap::new();
         for mut spec in specs {
             let process_type = spec.process_type;
@@ -111,27 +121,97 @@ impl Compiled {
                 pipelines.entry(literal_pipeline).or_default().push(index);
             }
         }
-        let groups = pipelines
-            .into_iter()
-            .map(|(pipeline, rules)| {
-                Group::build(pipeline, rules, &parsed, literal_exists, direct_evidence)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut indexes = Vec::new();
+        let shared_literals: Vec<_> = if options.shared_index && pipelines.len() > 1 {
+            parsed
+                .iter()
+                .flatten()
+                .flat_map(|segment| &segment.alternatives)
+                .map(|term| term.literal.as_str())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if !shared_literals.is_empty() {
+            indexes.push(Index::build(&shared_literals, false, options.backend)?);
+        }
+        let mut groups = Vec::with_capacity(pipelines.len());
+        let intern = options.intern_indexes && pipelines.len() > 1;
+        let mut index_by_literals = BTreeMap::new();
+        for (pipeline, rules) in pipelines {
+            let (mut group, literals) =
+                Group::build(pipeline, rules, &parsed, options.direct_evidence);
+            if shared_literals.is_empty() {
+                let probe = literals.len() == 1 && literal_exists && pipeline.one_stage();
+                group.index = if intern {
+                    match index_by_literals.entry((literals, probe)) {
+                        Entry::Occupied(entry) => *entry.get(),
+                        Entry::Vacant(entry) => {
+                            let index = indexes.len();
+                            indexes.push(Index::build(&entry.key().0, probe, options.backend)?);
+                            entry.insert(index);
+                            index
+                        }
+                    }
+                } else {
+                    let index = indexes.len();
+                    indexes.push(Index::build(&literals, probe, options.backend)?);
+                    index
+                };
+            } else if literals.len() != shared_literals.len() {
+                group.shared_pattern_ids = literals
+                    .iter()
+                    .map(|literal| {
+                        shared_literals
+                            .binary_search(literal)
+                            .expect("group literal is in shared index")
+                    })
+                    .collect();
+            }
+            groups.push(group);
+        }
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
         Ok(Self {
             rules,
             groups,
+            indexes,
             literal_exists,
             has_shared_facts,
         })
     }
 
+    #[cfg(feature = "_bench")]
+    pub(crate) fn index_heap_bytes(&self) -> usize {
+        self.indexes.capacity() * size_of::<Index>()
+            + self.indexes.iter().map(Index::heap_bytes).sum::<usize>()
+            + self
+                .groups
+                .iter()
+                .map(|group| group.shared_pattern_ids.capacity() * size_of::<usize>())
+                .sum::<usize>()
+    }
+
     #[inline]
     pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
         self.literal_exists.then(|| {
-            self.groups
-                .iter()
-                .any(|group| group.index.is_match_in_view(group.pipeline, text))
+            self.groups.iter().any(|group| {
+                let index = &self.indexes[group.index];
+                if group.shared_pattern_ids.is_empty() {
+                    index.is_match_in_view(group.pipeline, text)
+                } else {
+                    let view = group.pipeline.apply(text);
+                    index
+                        .occurrences(&view, |pattern, _| {
+                            match group.shared_pattern_ids.binary_search(&pattern) {
+                                Ok(_) => ControlFlow::Break(()),
+                                Err(_) => ControlFlow::Continue(()),
+                            }
+                        })
+                        .is_break()
+                }
+            })
         })
     }
 }
@@ -141,9 +221,8 @@ impl Group {
         pipeline: ProcessType,
         rules: Vec<usize>,
         parsed: &[Vec<Segment>],
-        literal_exists: bool,
         direct_evidence: bool,
-    ) -> Result<Self, BuildError> {
+    ) -> (Self, Vec<&str>) {
         let mut segments = Vec::new();
         let mut by_literal = BTreeMap::<&str, Vec<Subscriber>>::new();
         for (local_rule, &global) in rules.iter().enumerate() {
@@ -194,52 +273,57 @@ impl Group {
                 fact_slots.resize(literals.len(), None);
                 fact_slots.push(slot);
             }
-            literals.push(literal.to_owned());
+            literals.push(literal);
             let start = subscribers.len();
             subscribers.extend(postings);
             dispatch.push(start..subscribers.len());
         }
-        let index = Index::build(&literals, literal_exists && pipeline.one_stage())
-            .map_err(BuildError::SearchIndex)?;
-        Ok(Self {
-            pipeline,
-            rules,
-            segments,
-            index,
-            dispatch,
-            subscribers,
-            fact_slots,
-            fact_limits,
-        })
+        (
+            Self {
+                pipeline,
+                rules,
+                segments,
+                index: 0,
+                shared_pattern_ids: Vec::new(),
+                dispatch,
+                subscribers,
+                fact_slots,
+                fact_limits,
+            },
+            literals,
+        )
     }
 
     #[inline]
     pub(crate) fn visit<B>(
         &self,
+        index: &Index,
         text: &str,
         on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_inner::<false, B>(text, |_, _| false, on_occurrence)
+        self.visit_inner::<false, B>(index, text, |_, _| false, on_occurrence)
     }
 
     #[inline]
     pub(crate) fn visit_facts<B>(
         &self,
+        index: &Index,
         text: &str,
         skip: impl FnMut(usize, usize) -> bool,
         on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_inner::<true, B>(text, skip, on_occurrence)
+        self.visit_inner::<true, B>(index, text, skip, on_occurrence)
     }
 
     #[inline]
     fn visit_inner<const FACTS: bool, B>(
         &self,
+        index: &Index,
         text: &str,
         mut skip: impl FnMut(usize, usize) -> bool,
         mut on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.index.occurrences(text, |pattern, span| {
+        let mut visit = |pattern: usize, span: Range<usize>| {
             if FACTS
                 && let Some(Some(slot)) = self.fact_slots.get(pattern)
                 && skip(slot.get() - 1, self.fact_limits[slot.get() - 1])
@@ -257,7 +341,17 @@ impl Group {
                 }
             }
             ControlFlow::Continue(())
-        })
+        };
+        if self.shared_pattern_ids.is_empty() {
+            index.occurrences(text, visit)
+        } else {
+            index.occurrences(text, |global, span| {
+                match self.shared_pattern_ids.binary_search(&global) {
+                    Ok(local) => visit(local, span),
+                    Err(_) => ControlFlow::Continue(()),
+                }
+            })
+        }
     }
 }
 

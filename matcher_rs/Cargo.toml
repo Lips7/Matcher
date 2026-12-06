@@ -7,11 +7,12 @@ repository = "https://github.com/Lips7/Matcher"
 description = "A compiled Unicode text-rule matcher"
 
 [features]
-_bench = []
+_bench = ["dep:daachorse"]
 
 [dependencies]
 aho-corasick = "1.1.5"
 bitflags = "2.13"
+daachorse = { version = "5.1.0", optional = true }
 memchr = "2.8"
 
 [lints.rust]

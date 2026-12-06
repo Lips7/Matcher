@@ -24,9 +24,17 @@ impl Error for RuleError {}
 #[derive(Debug)]
 pub enum BuildError {
     NoRules,
-    InvalidProcessType { id: u32, bits: u8 },
-    InvalidRule { id: u32, reason: RuleError },
+    InvalidProcessType {
+        id: u32,
+        bits: u8,
+    },
+    InvalidRule {
+        id: u32,
+        reason: RuleError,
+    },
     SearchIndex(aho_corasick::BuildError),
+    #[cfg(feature = "_bench")]
+    ExperimentalIndex(daachorse::errors::DaachorseError),
 }
 
 impl fmt::Display for BuildError {
@@ -38,6 +46,8 @@ impl fmt::Display for BuildError {
             }
             Self::InvalidRule { id, reason } => write!(f, "rule {id}: {reason}"),
             Self::SearchIndex(error) => write!(f, "building the search index: {error}"),
+            #[cfg(feature = "_bench")]
+            Self::ExperimentalIndex(error) => write!(f, "building the search index: {error}"),
         }
     }
 }
