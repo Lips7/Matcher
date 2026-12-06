@@ -493,3 +493,117 @@ fn sparse_and_dense_queries_agree_across_views_and_workspace_switches() {
         }
     }
 }
+
+#[cfg(feature = "_bench")]
+#[test]
+fn literal_query_plans_preserve_results_and_original_proofs_across_qualified_views() {
+    fn build(mut builder: matcher_rs::MatcherBuilder) -> Matcher {
+        for key in 0..12 {
+            for subscriber in 0..10 {
+                builder = builder.rule(
+                    Pt::NONE,
+                    100 + key * 10 + subscriber,
+                    format!("word-{key:02}!"),
+                );
+            }
+        }
+        builder
+            .rule(Pt::NONE, 1, "abc|bc")
+            .rule(Pt::DELETE, 1, "ab|a-b")
+            .rule(Pt::NORMALIZE, 3, "ff|ss")
+            .rule(Pt::ROMANIZE | Pt::EMOJI_NORM, 2, "zhong|grinning_face")
+            .build()
+            .unwrap()
+    }
+
+    let reference = build(Matcher::builder());
+    let literal = build(Matcher::builder().with_compiled_literal_queries());
+    let shared = build(
+        Matcher::builder()
+            .with_shared_index()
+            .with_compiled_literal_queries(),
+    );
+    let combined = build(
+        Matcher::builder()
+            .with_adaptive_state()
+            .with_adaptive_literal_proofs()
+            .with_compiled_literal_queries(),
+    );
+    let dense = (0..12)
+        .map(|key| format!(" word-{key:02}!"))
+        .collect::<String>()
+        .repeat(3);
+    for text in [
+        "",
+        "no hit",
+        "abc a-b",
+        "😀中ß",
+        "中¼ﬀ",
+        &dense,
+        " word-02! word-02! word-11!",
+        "😀 word-01! a-b abc 中",
+    ] {
+        let sorted = |matcher: &Matcher| {
+            let mut matches = matcher
+                .process(text)
+                .into_iter()
+                .map(|hit| (hit.process_type.bits(), hit.id, hit.expression.to_owned()))
+                .collect::<Vec<_>>();
+            matches.sort_unstable();
+            matches
+        };
+
+        let expected = sorted(&reference);
+        for candidate in [&literal, &shared, &combined] {
+            assert_eq!(sorted(candidate), expected, "{text:?}");
+            assert_eq!(
+                candidate.is_match(text),
+                reference.is_match(text),
+                "{text:?}"
+            );
+            assert_eq!(
+                candidate.find_first_match(text),
+                reference.find_first_match(text),
+                "{text:?}"
+            );
+            if let Some(hit) = candidate.find_match(text) {
+                assert!(expected.contains(&(
+                    hit.process_type.bits(),
+                    hit.id,
+                    hit.expression.to_owned()
+                )));
+            } else {
+                assert!(expected.is_empty());
+            }
+            let mut reused = candidate.process("abc");
+            let sentinel = reused.clone();
+            candidate.process_into(text, &mut reused);
+            assert_eq!(&reused[..sentinel.len()], &sentinel);
+            assert_eq!(reused.len(), sentinel.len() + expected.len());
+        }
+    }
+}
+
+#[cfg(feature = "_bench")]
+#[test]
+fn direct_literal_plans_fall_back_for_guards_repeats_and_vetoes() {
+    let build = |builder: matcher_rs::MatcherBuilder| {
+        builder
+            .rule(Pt::NONE, 1, "needle")
+            .rule(Pt::DELETE, 2, r"\bab\b&ab~a-b")
+            .rule(Pt::NORMALIZE, 3, "cat&cat")
+            .build()
+            .unwrap()
+    };
+    let fixed = build(Matcher::builder());
+    let candidate = build(Matcher::builder().with_compiled_literal_queries());
+    for input in [
+        "needle", "cat", "cat CAT", " ab a-b ", " ab aB ", "abcabin", "",
+    ] {
+        assert_eq!(candidate.process(input), fixed.process(input));
+        assert_eq!(
+            candidate.find_first_match(input),
+            fixed.find_first_match(input)
+        );
+    }
+}

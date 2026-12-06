@@ -1,5 +1,7 @@
 //! Query-specific evidence and scratch storage.
 
+#[cfg(feature = "_bench")]
+mod literals;
 mod slots;
 
 use std::{
@@ -7,6 +9,8 @@ use std::{
     ops::ControlFlow,
 };
 
+#[cfg(feature = "_bench")]
+pub(crate) use literals::LiteralBits;
 use slots::Slots;
 #[cfg(feature = "_bench")]
 pub(crate) use slots::Sparse;

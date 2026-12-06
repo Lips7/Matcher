@@ -20,31 +20,25 @@ fn main() {
         let builder = match std::env::var("MATCHER_SEARCH_PLAN").as_deref() {
             Ok(name) => {
                 use matcher_rs::SearchBackend::*;
-                let (backend, shared) = match name {
-                    "auto" | "interned" | "literal-proof" | "adaptive-proof" | "sparse-state"
-                    | "adaptive-state" => (Auto, false),
-                    "nfa" => (Nfa, false),
-                    "dfa" => (Dfa, false),
-                    "byte-daac" => (ByteDaac, false),
-                    "char-daac" => (CharDaac, false),
-                    "shared" => (Auto, true),
+                match name {
+                    "auto" => builder,
+                    "nfa" => builder.with_search_backend(Nfa),
+                    "dfa" => builder.with_search_backend(Dfa),
+                    "byte-daac" => builder.with_search_backend(ByteDaac),
+                    "char-daac" => builder.with_search_backend(CharDaac),
+                    "shared" => builder.with_shared_index(),
+                    "interned" => builder.with_interned_indexes(),
+                    "literal-proof" => builder.with_literal_proofs(),
+                    "adaptive-proof" => builder.with_adaptive_literal_proofs(),
+                    "sparse-state" => builder.with_sparse_state(),
+                    "adaptive-state" => builder.with_adaptive_state(),
+                    "combined" => builder.with_adaptive_literal_proofs().with_adaptive_state(),
+                    "literal-plan" => builder.with_compiled_literal_queries(),
+                    "combined-literal" => builder
+                        .with_adaptive_literal_proofs()
+                        .with_adaptive_state()
+                        .with_compiled_literal_queries(),
                     unknown => panic!("unknown search plan: {unknown}"),
-                };
-                let builder = builder.with_search_backend(backend);
-                if name == "literal-proof" {
-                    builder.with_literal_proofs()
-                } else if name == "adaptive-proof" {
-                    builder.with_adaptive_literal_proofs()
-                } else if name == "sparse-state" {
-                    builder.with_sparse_state()
-                } else if name == "adaptive-state" {
-                    builder.with_adaptive_state()
-                } else if name == "interned" {
-                    builder.with_interned_indexes()
-                } else if shared {
-                    builder.with_shared_index()
-                } else {
-                    builder
                 }
             }
             Err(_) => builder,
@@ -91,5 +85,38 @@ fn main() {
                 .find_first_match(black_box(&case.text))
                 .map_or(0, |hit| hit.range.end)
         });
+        let matched = matcher.process(&case.text);
+        fixtures::rule_set(&case, matched.iter().map(|hit| (hit.id, hit.expression)));
+        #[cfg(feature = "_bench")]
+        {
+            let proof = outcome(&matcher, &case.text);
+            println!("{}\tproof\t0\t{proof:016x}\t0\t1", case.name);
+        }
     }
+}
+
+#[cfg(feature = "_bench")]
+fn outcome(matcher: &Matcher, text: &str) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    let mut hits = matcher.process(text);
+    hits.sort_unstable_by_key(|hit| (hit.process_type.bits(), hit.id));
+    let first = matcher.find_first_match(text);
+    assert_eq!(matcher.is_match(text), !hits.is_empty());
+    assert_eq!(first.is_some(), !hits.is_empty());
+    if let Some(hit) = matcher.find_match(text) {
+        assert!(hits.contains(&hit));
+    } else {
+        assert!(hits.is_empty());
+    }
+    let mut out = DefaultHasher::new();
+    for hit in &hits {
+        (hit.process_type.bits(), hit.id, hit.expression).hash(&mut out);
+    }
+    if let Some(hit) = first {
+        assert!(hits.contains(&hit.rule));
+        assert!(text.get(hit.range.clone()).is_some());
+        (hit.rule.process_type.bits(), hit.rule.id, hit.range).hash(&mut out);
+    }
+    out.finish()
 }

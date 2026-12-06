@@ -47,5 +47,10 @@ fn main() {
             matcher.process_into(black_box(&case.text), &mut output);
             black_box(&output).len()
         });
+        let matched = matcher.process(&case.text);
+        fixtures::rule_set(
+            &case,
+            matched.iter().map(|hit| (hit.word_id, hit.word.as_ref())),
+        );
     }
 }

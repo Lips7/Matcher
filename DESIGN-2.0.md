@@ -91,6 +91,8 @@ Rust 核心最终由 `matcher_rs` 承载。正式实施时在独立 checkout 建
 
 这些步骤可分别形成可运行、可测量的提交。实验失败时撤掉对应分支，保留前一步可工作的核心。早期固定实现用于认识语义和成本，它不决定最后采用的搜索器、状态布局或模块边界。
 
+主代理负责定义合同、选择候选、设定基准和审查放行。GPT‑6 Luna 负责实现、构建、测试和跑基准，每次交回变更范围、原始数据及失败原因。两者在同一个实现分支上迭代，写入范围先约定。Rex 将测试和基准留在可检查的终端块中，性能任务顺序运行。
+
 ## 6. 性能矩阵与发布依据
 
 - **场景。** 冻结短 ASCII、长 ASCII、CJK、混合 Unicode、高展开转换、少量到超大词典、低到高词面扇出、短路早晚命中和密集重叠等场景。保留纯字面、复合规则、边界、晚到 NOT、输出复用和多线程批量的代表组合。每类至少包含成功与失败输入。
@@ -214,3 +216,29 @@ target/release/examples/measure_resources dense-dictionary tail 100000 4 all --a
 ```
 
 资源原始输出保存在 `target/sparse-inline-resources/`。x86-64 仍只完成 Rosetta 下的语义验证。
+
+### 组合查询计划与单段字面规则
+
+`combined` 同时启用单字面直接证明和自适应状态。`combined-literal` 再为每条规则都只需一次无边界正向命中的词典编译专用查询计划。该条件允许段内 OR。任一规则含边界、重复、多段或否决时，整个词典继续使用通用求值器。
+
+存在查询可以直接返回一个确切订阅者。穷举去重先用八个内联编号，再按需使用可复用位图。高扇出词面在同一视图内只访问一次订阅列表。定位只比较一次位置相同的订阅者组，组内按规范化类型和规则 ID 择优，跨组仍比较原文起点和终点。三个入口复用同一份索引和合格视图。纯字面计划拥有独立的输出位图，任意命中与定位查询无需借用通用求值状态。
+
+初版组合把 Delete 原先约 0.20 µs 的穷举路径拉回约 39 µs，因为完整视图在单字面探测之前被物化。组合计划现在先检查各视图组的单字面证明，再决定是前缀探测还是完整扫描，跨 Delete 的两个视图仍按规则身份去重。
+
+基准对同一输入的全部规则身份和原文定位生成校验指纹，各计划必须一致。与 v1 比较时核对双方共有的规则 ID 和表达式多重集合。标记为语义不等价的场景继续独立记录。
+
+Apple M4 上，十轮同二进制配对中，10 万词典单命中穷举由固定计划的 83.0 ns 降至 81.6 ns，95% 配对区间为 −4.32% 至 −1.16%。定位由 217 ns 降至 77 ns。Delete 穷举由 39.5 µs 降至 0.20 µs。8,192 次命中的定位从 1.19 ms 降至 0.93 ms。27 个查询格有 23 个通过 1% 门槛。Romanize 早命中定位、大词典未命中的两种查询、极短命中布尔共四格仍不确定。
+
+冻结 v1 的五轮比较覆盖 17 个等工作量场景的 34 个布尔和穷举查询格。全部结果指纹一致，变慢上界均低于 1%。Delete 穷举为 0.20 µs 对 23.3 µs，稀疏千规则扇出穷举为 0.56 µs 对 2.86 µs。该对照只测 v1 共有的查询，定位继续用固定 Rust 计划对照。
+
+四线程各查询一次、10 万规则各命中一条时，穷举保留堆由 18.31 MiB 降至 384 字节，定位由 18.31 MiB 降至零。先穷举整份词典再执行短查询时，保留堆由 22.31 MiB 降至约 49 KiB，测量阶段申请堆峰值由 32.81 MiB 降至 12.05 MiB。以 LLVM 插桩只统计 `matcher_rs/src`，默认特性行覆盖率为 84.21%，全特性为 93.65%。继续通过 `_bench` 比较组合候选，默认放行仍需要原生 x86-64、完整资源矩阵和固定计划四格的结论。
+
+```sh
+python3 scripts/compare_rust_matrix.py --plans combined,combined-literal \
+  --rounds 10 --output target/literal-direct-dispatch \
+  ascii-dict-100000 state-dict tiny fanout-sparse delete-span romanize-early
+python3 scripts/compare_rust_matrix.py --baseline /path/to/v1-checkout \
+  --candidate-plan combined-literal --rounds 5 --output target/frozen-v1-combined-literal \
+  tiny ascii-long ascii-dict-100000 cjk-dict-10000 romanize delete-span fanout \
+  state-dict late-veto boundary-repeats
+```

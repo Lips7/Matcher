@@ -1,4 +1,5 @@
 use std::{
+    hash::{DefaultHasher, Hash, Hasher},
     hint::black_box,
     time::{Duration, Instant},
 };
@@ -203,6 +204,15 @@ fn case(name: &'static str, bits: u8, pattern: &str, text: &str, expected: usize
 pub fn verify(case: &Case, exists: bool, count: usize) {
     assert_eq!(count, case.expected, "{}", case.name);
     assert_eq!(exists, count != 0, "{}", case.name);
+}
+
+/// Fingerprint the public result multiset shared by the v1 and v2 APIs.
+pub fn rule_set<'a>(case: &Case, matches: impl Iterator<Item = (u32, &'a str)>) {
+    let mut sorted = matches.collect::<Vec<_>>();
+    sorted.sort_unstable();
+    let mut digest = DefaultHasher::new();
+    sorted.hash(&mut digest);
+    println!("{}\trule-set\t0\t{:016x}\t0\t1", case.name, digest.finish());
 }
 
 pub fn selected(case: &Case) -> bool {

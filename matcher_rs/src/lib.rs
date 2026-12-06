@@ -13,9 +13,9 @@ mod views;
 use std::{cell::RefCell, ops::Range};
 
 use compiler::{CompileOptions, Compiled, RuleSpec};
-#[cfg(feature = "_bench")]
-use query::Sparse;
 use query::{Dense, Scratch};
+#[cfg(feature = "_bench")]
+use query::{LiteralBits, Sparse};
 #[cfg(feature = "_bench")]
 #[doc(hidden)]
 pub use search::SearchBackend;
@@ -142,6 +142,14 @@ impl MatcherBuilder {
         self
     }
 
+    /// Compile direct literal plans when all rules require one unguarded hit.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_compiled_literal_queries(mut self) -> Self {
+        self.options.literal_queries = true;
+        self
+    }
+
     pub fn build(self) -> Result<Matcher, BuildError> {
         Ok(Matcher {
             compiled: Compiled::build(self.rules, self.options)?,
@@ -155,6 +163,8 @@ thread_local! {
     static SCRATCH: RefCell<Scratch<Dense>> = RefCell::new(Scratch::new());
     #[cfg(feature = "_bench")]
     static SPARSE_SCRATCH: RefCell<Scratch<Sparse>> = RefCell::new(Scratch::new());
+    #[cfg(feature = "_bench")]
+    static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
 }
 
 /// Immutable matching plans for a set of text rules.
@@ -226,6 +236,10 @@ impl Matcher {
             return None;
         }
         #[cfg(feature = "_bench")]
+        if self.compiled.literal_queries {
+            return self.compiled.any_literal(text);
+        }
+        #[cfg(feature = "_bench")]
         if self.use_sparse(text) {
             return self.with_sparse(|scratch| self.compiled.any(text, scratch));
         }
@@ -245,6 +259,11 @@ impl Matcher {
             return;
         }
         #[cfg(feature = "_bench")]
+        if self.compiled.literal_queries {
+            LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
+            return;
+        }
+        #[cfg(feature = "_bench")]
         if self.use_sparse(text) {
             self.with_sparse(|scratch| self.compiled.all(text, scratch, output));
             return;
@@ -257,6 +276,10 @@ impl Matcher {
     pub fn find_first_match(&self, text: &str) -> Option<PositionedMatch<'_>> {
         if text.is_empty() {
             return None;
+        }
+        #[cfg(feature = "_bench")]
+        if self.compiled.literal_queries {
+            return self.compiled.first_literal(text);
         }
         #[cfg(feature = "_bench")]
         if self.use_sparse(text) {

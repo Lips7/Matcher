@@ -24,6 +24,8 @@ pub(crate) struct CompileOptions {
     pub shared_index: bool,
     pub intern_indexes: bool,
     pub literal_proofs: LiteralProofs,
+    #[cfg(feature = "_bench")]
+    pub literal_queries: bool,
 }
 
 #[derive(Default)]
@@ -49,6 +51,8 @@ pub(crate) struct Compiled {
     pub indexes: Vec<Index>,
     literal_exists: bool,
     pub has_shared_facts: bool,
+    #[cfg(feature = "_bench")]
+    pub literal_queries: bool,
 }
 
 pub(crate) struct Rule {
@@ -89,6 +93,24 @@ pub(crate) struct CompiledSegment {
 struct Subscriber {
     segment: usize,
     guard: Guard,
+}
+
+/// All rules in the postings are proven by this one literal occurrence.
+#[cfg(feature = "_bench")]
+pub(crate) struct LiteralHit<'a> {
+    group: &'a Group,
+    subscribers: &'a [Subscriber],
+    pub fact: Option<usize>,
+}
+
+#[cfg(feature = "_bench")]
+impl LiteralHit<'_> {
+    pub(crate) fn rules(&self) -> impl Iterator<Item = usize> + '_ {
+        self.subscribers.iter().map(|posting| {
+            let local = self.group.segments[posting.segment].local_rule;
+            self.group.rules[local]
+        })
+    }
 }
 
 impl Compiled {
@@ -199,6 +221,8 @@ impl Compiled {
             indexes,
             literal_exists,
             has_shared_facts,
+            #[cfg(feature = "_bench")]
+            literal_queries: options.literal_queries && literal_exists,
         })
     }
 
@@ -342,6 +366,44 @@ impl Group {
                 LiteralProof::ShortInput => input_len <= 64,
                 LiteralProof::Direct => true,
             }
+    }
+
+    /// Enumerate exact hits without applying guards. The compiler must
+    /// prove that all subscribers have one unconditional positive segment.
+    #[cfg(feature = "_bench")]
+    #[inline]
+    pub(crate) fn visit_literal_hits<B>(
+        &self,
+        index: &Index,
+        text: &str,
+        mut on_hit: impl FnMut(LiteralHit<'_>, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let mut visit = |pattern: usize, span| {
+            let fact = self
+                .fact_slots
+                .get(pattern)
+                .copied()
+                .flatten()
+                .map(|id| id.get() - 1);
+            on_hit(
+                LiteralHit {
+                    group: self,
+                    subscribers: &self.subscribers[self.dispatch[pattern].clone()],
+                    fact,
+                },
+                span,
+            )
+        };
+        if self.shared_pattern_ids.is_empty() {
+            index.occurrences(text, visit)
+        } else {
+            index.occurrences(text, |pattern, span| {
+                match self.shared_pattern_ids.binary_search(&pattern) {
+                    Ok(local) => visit(local, span),
+                    Err(_) => ControlFlow::Continue(()),
+                }
+            })
+        }
     }
 
     #[inline]

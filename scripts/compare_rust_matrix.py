@@ -19,6 +19,7 @@ BASELINE_COMMIT = "57cbd7e"
 PLANS = (
     "auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned",
     "literal-proof", "adaptive-proof", "sparse-state", "adaptive-state",
+    "combined", "literal-plan", "combined-literal",
 )
 
 
@@ -43,6 +44,15 @@ def parse_result(output: str) -> dict[str, float]:
     return {
         f"{row['case']}/{row['query']}": float(row["median_ns"])
         for row in csv.DictReader(io.StringIO(output), delimiter="\t")
+        if row["query"] not in ("proof", "rule-set")
+    }
+
+
+def parse_markers(output: str, marker: str) -> dict[str, str]:
+    return {
+        row["case"]: row["min_ns"]
+        for row in csv.DictReader(io.StringIO(output), delimiter="\t")
+        if row["query"] == marker
     }
 
 
@@ -99,6 +109,7 @@ def collect(args: argparse.Namespace) -> None:
             if pair % 2 == 0:
                 order.reverse()
             data = {}
+            rule_sets = {}
             for label, binary in order:
                 print(f"{pair}/{args.rounds} {label}", flush=True)
                 if label == "v2" and args.candidate_plan:
@@ -107,8 +118,16 @@ def collect(args: argparse.Namespace) -> None:
                     raw = command(str(binary), *args.filters)
                 (out / f"{pair:02d}-{label}.tsv").write_text(raw, encoding="utf-8")
                 data[label] = parse_result(raw)
+                rule_sets[label] = parse_markers(raw, "rule-set")
             if not data["v1"] or not data["v1"].keys() <= data["v2"].keys():
                 raise RuntimeError("baseline rows are missing from the candidate")
+            expected_cases = {row.split("/", 1)[0] for row in data["v1"]}
+            if expected_cases != rule_sets["v1"].keys():
+                raise RuntimeError("baseline result fingerprints are missing")
+            different = sorted(case for case, signature in rule_sets["v1"].items()
+                               if rule_sets["v2"].get(case) != signature)
+            if different:
+                raise RuntimeError(f"v2 changes results for {', '.join(different)}")
             for case, v1 in data["v1"].items():
                 observed.setdefault(case, []).append([v1, data["v2"][case]])
 
@@ -166,10 +185,18 @@ def summarize_plans(out: Path) -> None:
     metadata = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
     rounds = metadata["rounds"]
     observed: dict[str, dict[str, list[float]]] = {}
+    reference_proofs: dict[str, str] | None = None
     for plan in metadata["plans"]:
         scenarios: dict[str, list[float]] = {}
         for pair in range(1, rounds + 1):
             raw = (out / f"{pair:02d}-{plan}.tsv").read_text(encoding="utf-8")
+            proofs = parse_markers(raw, "proof")
+            if reference_proofs is None:
+                reference_proofs = proofs
+            elif proofs != reference_proofs:
+                differences = sorted(key for key in reference_proofs.keys() | proofs.keys()
+                                     if reference_proofs.get(key) != proofs.get(key))
+                raise RuntimeError(f"{plan} changes results for {', '.join(differences)}")
             rows = parse_result(raw)
             if not rows:
                 raise RuntimeError("the filters selected no fixtures")

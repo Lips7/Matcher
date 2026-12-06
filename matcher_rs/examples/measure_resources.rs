@@ -19,7 +19,7 @@ enum Scenario {
 }
 
 impl Scenario {
-    fn build(self, rules: u32, adaptive: bool, states: State) -> Matcher {
+    fn build(self, rules: u32, adaptive: bool, states: State, literal_queries: bool) -> Matcher {
         let mut builder = Matcher::builder();
         if adaptive {
             builder = builder.with_adaptive_literal_proofs();
@@ -29,6 +29,9 @@ impl Scenario {
             State::Sparse => builder.with_sparse_state(),
             State::Adaptive => builder.with_adaptive_state(),
         };
+        if literal_queries {
+            builder = builder.with_compiled_literal_queries();
+        }
         for id in 0..rules {
             builder = match self {
                 Self::Dictionary | Self::DenseDictionary => builder.rule(
@@ -196,12 +199,14 @@ fn main() {
     let mut adaptive = false;
     let mut rss_only = false;
     let mut states = State::Dense;
+    let mut literal_queries = false;
     for arg in args {
         match arg.as_str() {
             "--adaptive" => adaptive = true,
             "--rss" => rss_only = true,
             "--sparse-state" => states = State::Sparse,
             "--adaptive-state" => states = State::Adaptive,
+            "--literal-queries" => literal_queries = true,
             _ => panic!("unknown option: {arg}"),
         }
     }
@@ -210,14 +215,14 @@ fn main() {
         "build" => {
             assert_eq!(workers, 0, "construction has zero query workers");
             let profiler = (!rss_only).then(|| Profiler::builder().testing().build());
-            let matcher = scenario.build(rules, adaptive, states);
+            let matcher = scenario.build(rules, adaptive, states, literal_queries);
             let bytes = matcher.index_heap_bytes();
             let stats = profiler.as_ref().map(|_| HeapStats::get());
             (bytes, stats)
         }
         "cold" | "warm" | "tail" => {
             assert_ne!(workers, 0, "querying requires workers");
-            let matcher = scenario.build(rules, adaptive, states);
+            let matcher = scenario.build(rules, adaptive, states, literal_queries);
             let input = scenario.input(rules);
             let small = scenario.small_input(rules);
             let query_phase = match phase.as_str() {
