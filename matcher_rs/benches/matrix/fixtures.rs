@@ -29,6 +29,22 @@ pub fn cases() -> Vec<Case> {
             &format!("{} needle", " filler".repeat(4_096)),
             1,
         ),
+        case(
+            "ascii-proof-edge-hit-64",
+            1,
+            "needle",
+            &format!("{}needle", " ".repeat(58)),
+            1,
+        ),
+        case(
+            "ascii-proof-edge-hit-65",
+            1,
+            "needle",
+            &format!("{}needle", " ".repeat(59)),
+            1,
+        ),
+        case("ascii-proof-edge-miss-64", 1, "needle", &"x".repeat(64), 0),
+        case("ascii-proof-edge-miss-65", 1, "needle", &"x".repeat(65), 0),
         case("ascii-long-miss", 1, "needle", &" filler".repeat(4_096), 0),
         case(
             "late-veto",

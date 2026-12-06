@@ -8,6 +8,7 @@ description = "A compiled Unicode text-rule matcher"
 
 [features]
 _bench = ["dep:daachorse"]
+_resources = ["_bench"]
 
 [dependencies]
 aho-corasick = "1.1.5"
@@ -15,9 +16,16 @@ bitflags = "2.13"
 daachorse = { version = "5.1.0", optional = true }
 memchr = "2.8"
 
+[dev-dependencies]
+dhat = "0.3.3"
+
 [lints.rust]
 unsafe_code = "forbid"
 
 [[bench]]
 name = "matrix"
 harness = false
+
+[[example]]
+name = "measure_resources"
+required-features = ["_resources"]

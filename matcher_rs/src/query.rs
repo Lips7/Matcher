@@ -126,7 +126,7 @@ impl Scratch {
 impl Compiled {
     pub(crate) fn any<'a>(&'a self, text: &str, scratch: &mut Scratch) -> Option<RuleMatch<'a>> {
         if let [group] = self.groups.as_slice()
-            && group.single_literal_proof()
+            && group.single_literal_proof(text.len())
         {
             return self.indexes[group.index]
                 .is_match_in_view(group.pipeline, text)
@@ -151,7 +151,7 @@ impl Compiled {
         output: &mut Vec<RuleMatch<'a>>,
     ) {
         if let [group] = self.groups.as_slice()
-            && group.single_literal_proof()
+            && group.single_literal_proof(text.len())
         {
             if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
                 output.extend(group.rules.iter().map(|&rule| self.rules[rule].matching()));
@@ -190,7 +190,7 @@ impl Compiled {
         facts: &mut Vec<Count>,
     ) -> ControlFlow<usize> {
         for group in &self.groups {
-            if group.single_literal_proof() {
+            if group.single_literal_proof(text.len()) {
                 if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
                     if EXISTS {
                         return ControlFlow::Break(group.rules[0]);
@@ -267,7 +267,7 @@ impl Compiled {
     ) -> Option<PositionedMatch<'a>> {
         if let [group] = self.groups.as_slice()
             && group.pipeline == ProcessType::NONE
-            && group.single_literal_proof()
+            && group.single_literal_proof(text.len())
         {
             return self.indexes[group.index].first_literal(text).map(|range| {
                 PositionedMatch {

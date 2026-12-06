@@ -23,7 +23,24 @@ pub(crate) struct CompileOptions {
     pub backend: SearchBackend,
     pub shared_index: bool,
     pub intern_indexes: bool,
-    pub literal_proofs: bool,
+    pub literal_proofs: LiteralProofs,
+}
+
+#[derive(Default)]
+pub(crate) enum LiteralProofs {
+    #[default]
+    Fixed,
+    #[cfg(feature = "_bench")]
+    Always,
+    #[cfg_attr(not(feature = "_bench"), allow(dead_code))]
+    Adaptive,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LiteralProof {
+    Evaluate,
+    ShortInput,
+    Direct,
 }
 
 pub(crate) struct Compiled {
@@ -55,7 +72,7 @@ pub(crate) struct Group {
     pub rules: Vec<usize>,
     pub segments: Vec<CompiledSegment>,
     pub index: usize,
-    literal_proof: bool,
+    literal_proof: LiteralProof,
     shared_pattern_ids: Vec<usize>,
     dispatch: Vec<Range<usize>>,
     subscribers: Vec<Subscriber>,
@@ -146,7 +163,7 @@ impl Compiled {
             let (mut group, literals) = Group::build(pipeline, rules, &parsed, &options);
             if shared_literals.is_empty() {
                 let probe = literals.len() == 1
-                    && (literal_exists || group.literal_proof)
+                    && (literal_exists || group.literal_proof != LiteralProof::Evaluate)
                     && pipeline.one_stage();
                 group.index = if intern {
                     match index_by_literals.entry((literals, probe)) {
@@ -281,13 +298,23 @@ impl Group {
             subscribers.extend(postings);
             dispatch.push(start..subscribers.len());
         }
-        let literal_proof = options.literal_proofs
-            && literals.len() == 1
-            && segments.len() == rules.len()
-            && segments
+        let literal_proof = if matches!(options.literal_proofs, LiteralProofs::Fixed)
+            || literals.len() != 1
+            || segments.len() != rules.len()
+            || segments
                 .iter()
-                .all(|segment| segment.threshold == 1 && !segment.negative)
-            && subscribers.iter().all(|entry| entry.guard == UNCONDITIONAL);
+                .any(|segment| segment.threshold != 1 || segment.negative)
+            || subscribers.iter().any(|entry| entry.guard != UNCONDITIONAL)
+        {
+            LiteralProof::Evaluate
+        } else if matches!(options.literal_proofs, LiteralProofs::Adaptive)
+            && pipeline == ProcessType::NONE
+            && rules.len() == 1
+        {
+            LiteralProof::ShortInput
+        } else {
+            LiteralProof::Direct
+        };
         (
             Self {
                 pipeline,
@@ -308,8 +335,13 @@ impl Group {
     /// Every rule needs exactly one unconditional occurrence of the sole
     /// literal in this index.
     #[inline]
-    pub(crate) fn single_literal_proof(&self) -> bool {
-        self.literal_proof && self.shared_pattern_ids.is_empty()
+    pub(crate) fn single_literal_proof(&self, input_len: usize) -> bool {
+        self.shared_pattern_ids.is_empty()
+            && match self.literal_proof {
+                LiteralProof::Evaluate => false,
+                LiteralProof::ShortInput => input_len <= 64,
+                LiteralProof::Direct => true,
+            }
     }
 
     #[inline]

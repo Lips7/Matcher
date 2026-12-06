@@ -388,6 +388,7 @@ fn one_literal_can_prove_a_group_without_discarding_other_views_or_vetoes() {
         }
     };
     check(Matcher::builder().with_literal_proofs());
+    check(Matcher::builder().with_adaptive_literal_proofs());
     check(Matcher::builder().with_literal_proofs().with_shared_index());
 
     let raw = Matcher::builder()
@@ -406,4 +407,35 @@ fn one_literal_can_prove_a_group_without_discarding_other_views_or_vetoes() {
         result.iter().map(|item| item.id).collect::<Vec<_>>(),
         [1, 2, 1, 2]
     );
+}
+
+#[cfg(feature = "_bench")]
+#[test]
+fn adaptive_literal_proof_agrees_with_fixed_plan_on_both_sides_of_length_cutoff() {
+    for (process, needle, input) in [
+        (Pt::NONE, "needle", "needle"),
+        (Pt::DELETE, "ab", "a-b"),
+        (Pt::ROMANIZE, "zhong", "中"),
+    ] {
+        let build =
+            |builder: matcher_rs::MatcherBuilder| builder.rule(process, 9, needle).build().unwrap();
+        let fixed = build(Matcher::builder());
+        let adaptive = build(Matcher::builder().with_adaptive_literal_proofs());
+        for length in [0usize, 63, 64, 65, 511] {
+            let suffix = " ".repeat(length.saturating_sub(input.len()));
+            for text in [
+                suffix.clone(),
+                format!("{input}{suffix}"),
+                format!("{suffix}{input}"),
+            ] {
+                assert_eq!(adaptive.is_match(&text), fixed.is_match(&text));
+                assert_eq!(adaptive.find_match(&text), fixed.find_match(&text));
+                assert_eq!(adaptive.process(&text), fixed.process(&text));
+                assert_eq!(
+                    adaptive.find_first_match(&text),
+                    fixed.find_first_match(&text)
+                );
+            }
+        }
+    }
 }

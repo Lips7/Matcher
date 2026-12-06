@@ -101,7 +101,15 @@ impl MatcherBuilder {
     #[cfg(feature = "_bench")]
     #[doc(hidden)]
     pub fn with_literal_proofs(mut self) -> Self {
-        self.options.literal_proofs = true;
+        self.options.literal_proofs = compiler::LiteralProofs::Always;
+        self
+    }
+
+    /// Use a direct proof only for the measured input and rule shapes.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_adaptive_literal_proofs(mut self) -> Self {
+        self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
         self
     }
 

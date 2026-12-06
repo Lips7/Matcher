@@ -157,3 +157,37 @@ python3 scripts/compare_rust_matrix.py --plans literal-proof \
 ```
 
 对冻结的 v1 重新做了五轮等工作量比较。当前默认 Rust 固定计划在长 ASCII、CJK 词典和 Romanize 夹具上有已验证收益，但 Delete 穷举为 39.4 µs 对 23.6 µs，稀疏 1,000 规则扇出为 5.35 µs 对 2.89 µs。两者仍未通过默认发布门槛。以上候选可针对这些退化复测，原生 x86-64 和完整资源矩阵仍是发布前的验收项。原始结果见 `target/frozen-v1-review/`。
+
+### 按规则形状和输入长度选证明路径
+
+`adaptive-proof` 在编译时识别可由单字面量证明的视图组。多规则共享同一词面或带变换的组直接使用证明路径。原文单规则组只对不超过 64 字节的输入使用该路径，保留长文本固定扫描作为对照。64 与 65 字节的命中、未命中和位置结果均有差分测试。
+
+在 Apple M4 上，十轮同二进制交替对照中，64 字节命中穷举从 18.1 ns 降至 8.3 ns，65 字节继续使用固定路径。Romanize 早命中为 14.5 ns，Delete 穷举为 0.29 µs，稀疏 1,000 规则扇出为 0.58 µs。相对同版本固定计划，长 ASCII 未命中穷举的 95% 上界仍为 +2.74%，原文 65 字节、CJK 稀疏和 Romanize 未命中的若干区间仍不确定。直接证明对原文长文本早命中明显更快，当前选择为保护长未命中保留了这部分机会成本。
+
+五轮冻结 v1 配对中，选中的 36 个等工作量查询格均低于 1% 变慢上界。此前退化的 Delete 穷举为 0.29 µs 对 23.5 µs，稀疏 1,000 规则扇出为 0.57 µs 对 3.02 µs。计划仍为实验入口，扩大矩阵和固定策略对照之后再决定默认。x86-64 macOS 产物已在 Rosetta 下通过全特性语义测试，原生 x86-64 性能仍待测。
+
+```sh
+python3 scripts/compare_rust_matrix.py --plans literal-proof,adaptive-proof \
+  --rounds 10 --output target/adaptive-proof-paired \
+  tiny ascii-long ascii-proof-edge romanize delete-span late-veto fanout-sparse cjk-sparse
+python3 scripts/compare_rust_matrix.py --baseline /path/to/v1-checkout \
+  --candidate-plan adaptive-proof --rounds 5 --output target/frozen-v1-adaptive \
+  tiny ascii-long ascii-proof-edge cjk-sparse cjk-dict-10000 delete-span \
+  fanout late-veto romanize ascii-dict-100000
+```
+
+### 构建与查询内存
+
+`measure_resources` 在独立进程中对构建、冷查询、热查询以及先长后短的查询进行分阶段观测。DHAT 只统计测量阶段内的 Rust 堆请求和分配次数。另用系统 `time` 记录整个进程的峰值 RSS，两者口径不同。资源探针只用于开发；默认库仍依赖 aho-corasick、bitflags 和 memchr。
+
+| Apple M4 夹具 | 保留堆 | 申请堆峰值 | 分配次数 |
+| --- | ---: | ---: | ---: |
+| 构建 100,000 条规则 | 16.74 MiB | 31.95 MiB | 733,668 |
+| 1 个线程首次穷举，命中 1 条 | 4.58 MiB | 4.59 MiB | 6 |
+| 4 个线程首次穷举，分别命中 1 条 | 18.31 MiB | 18.35 MiB | 24 |
+| 4 个线程各做一次长查询，再做一次短查询 | 18.31 MiB | 18.35 MiB | 24 |
+| 4 个线程热穷举 | 0 新增 | 36 KiB 新增 | 4 |
+| Delete 1,000 条规则热穷举，固定计划 | 0 新增 | 8 KiB 新增 | 1 |
+| Delete 1,000 条规则热穷举，自适应候选 | 0 新增 | 0 新增 | 0 |
+
+100,000 条规则的单独构建峰值 RSS 为 51.5 MiB。大词典冷查询每线程持有约 4.58 MiB，即使只产出 1 条。短查询复用而不归还这部分状态。后续需要让稀疏查询只为触及的规则分配，并用密集输入对照回退代价。原始输出见 `target/resource-review/`。

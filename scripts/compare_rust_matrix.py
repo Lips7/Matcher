@@ -16,6 +16,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_COMMIT = "57cbd7e"
+PLANS = (
+    "auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned",
+    "literal-proof", "adaptive-proof",
+)
 
 
 def command(*argv: str, cwd: Path = ROOT) -> str:
@@ -60,7 +64,10 @@ def collect(args: argparse.Namespace) -> None:
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
 
-    candidate = cargo_binary("matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--no-run")
+    features = ("--features", "_bench") if args.candidate_plan else ()
+    candidate = cargo_binary(
+        "matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--no-run", *features
+    )
     with tempfile.TemporaryDirectory(prefix="matcher-v1-matrix-") as directory:
         adapter = Path(directory)
         (adapter / "Cargo.toml").write_text(
@@ -75,6 +82,7 @@ def collect(args: argparse.Namespace) -> None:
         legacy = cargo_binary("v1-matrix", "build", "--release", cwd=adapter)
         metadata = {
             "baseline": commit,
+            "candidate_plan": args.candidate_plan,
             "candidate": command("git", "rev-parse", "HEAD").strip(),
             "candidate_status": command("git", "status", "--porcelain", "--untracked-files=normal"),
             "rustc": command("rustc", "--version").strip(),
@@ -93,7 +101,10 @@ def collect(args: argparse.Namespace) -> None:
             data = {}
             for label, binary in order:
                 print(f"{pair}/{args.rounds} {label}", flush=True)
-                raw = command(str(binary), *args.filters)
+                if label == "v2" and args.candidate_plan:
+                    raw = run_plan(binary, args.filters, args.candidate_plan)
+                else:
+                    raw = command(str(binary), *args.filters)
                 (out / f"{pair:02d}-{label}.tsv").write_text(raw, encoding="utf-8")
                 data[label] = parse_result(raw)
             if not data["v1"] or not data["v1"].keys() <= data["v2"].keys():
@@ -113,13 +124,20 @@ def collect(args: argparse.Namespace) -> None:
     (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
 
+def run_plan(binary: Path, filters: list[str], plan: str) -> str:
+    env: dict[str, str] = dict(os.environ)
+    env["MATCHER_SEARCH_PLAN"] = plan
+    env.pop("MATCHER_DIRECT_EVIDENCE", None)
+    return subprocess.run(
+        [str(binary), *filters], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True, env=env
+    ).stdout
+
+
 def collect_plans(args: argparse.Namespace) -> None:
     out = args.output.resolve()
     plans = ["auto", *dict.fromkeys(plan for plan in args.plans.split(",") if plan != "auto")]
-    if len(plans) < 2 or any(
-        plan not in {"auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned", "literal-proof"} for plan in plans
-    ):
-        raise SystemExit("provide experimental plans: nfa, dfa, byte-daac, char-daac, shared, interned or literal-proof")
+    if len(plans) < 2 or any(plan not in PLANS for plan in plans):
+        raise SystemExit(f"provide experimental plans from {', '.join(PLANS[1:])}")
     out.mkdir(parents=True, exist_ok=False)
     executable = cargo_binary(
         "matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--features", "_bench", "--no-run"
@@ -139,11 +157,7 @@ def collect_plans(args: argparse.Namespace) -> None:
         order = plans if pair % 2 else plans[::-1]
         for plan in order:
             print(f"{pair}/{args.rounds} {plan}", flush=True)
-            raw = subprocess.run(
-                [str(executable), *args.filters],
-                cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True,
-                env={**os.environ, "MATCHER_SEARCH_PLAN": plan},
-            ).stdout
+            raw = run_plan(executable, args.filters, plan)
             (out / f"{pair:02d}-{plan}.tsv").write_text(raw, encoding="utf-8")
     summarize_plans(out)
 
@@ -185,12 +199,15 @@ def summarize_plans(out: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, help="clean v1 checkout")
+    parser.add_argument("--candidate-plan", choices=PLANS, help="force a candidate in the v1 comparison")
     parser.add_argument("--plans", help="comma-separated experimental search plans to compare with auto")
     parser.add_argument("--output", type=Path, help="new directory for raw timings")
     parser.add_argument("--summarize-plans", type=Path, help="regenerate an experimental summary from saved TSVs")
     parser.add_argument("--rounds", type=int, choices=range(1, 11), default=3)
     parser.add_argument("filters", nargs="*", help="optional case-name substrings")
     args = parser.parse_args()
+    if args.candidate_plan and (args.baseline is None or args.plans or args.summarize_plans):
+        parser.error("--candidate-plan requires a v1 baseline run")
     if args.summarize_plans:
         summarize_plans(args.summarize_plans)
     elif args.output is None or (args.baseline is None) == (args.plans is None):
