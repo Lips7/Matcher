@@ -136,6 +136,34 @@ pub fn cases() -> Vec<Case> {
         });
     }
 
+    for (name, hits) in [
+        ("state-dict-miss", 0),
+        ("state-dict-sparse", 1),
+        ("state-dict-dense", 8_192),
+    ] {
+        use std::fmt::Write;
+
+        let mut text = "中文 Text ".repeat(1_024);
+        for id in (32_768 - hits)..32_768 {
+            write!(&mut text, " word-{id:06}!").unwrap();
+        }
+        cases.push(Case {
+            name,
+            rules: (0..32_768)
+                .map(|id| {
+                    (
+                        if id % 2 == 0 { 1 } else { 8 },
+                        id,
+                        format!("word-{id:06}!"),
+                    )
+                })
+                .collect(),
+            text,
+            expected: hits as usize,
+            equivalent: true,
+        });
+    }
+
     for (name, overlap, expected) in [
         ("views-overlap-low", false, 1),
         ("views-overlap-high", true, 3),

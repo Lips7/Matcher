@@ -218,3 +218,9 @@ fn check_reference(mut builder: matcher_rs::MatcherBuilder) {
         }
     }
 }
+
+#[cfg(feature = "_bench")]
+#[test]
+fn sparse_query_state_matches_the_exhaustive_reference() {
+    check_reference(Matcher::builder().with_sparse_state());
+}

@@ -13,7 +13,9 @@ mod views;
 use std::{cell::RefCell, ops::Range};
 
 use compiler::{CompileOptions, Compiled, RuleSpec};
-use query::Scratch;
+#[cfg(feature = "_bench")]
+use query::Sparse;
+use query::{Dense, Scratch};
 #[cfg(feature = "_bench")]
 #[doc(hidden)]
 pub use search::SearchBackend;
@@ -35,11 +37,22 @@ pub struct PositionedMatch<'a> {
     pub range: Range<usize>,
 }
 
+#[cfg(feature = "_bench")]
+#[derive(Default)]
+enum ScratchLayout {
+    #[default]
+    Dense,
+    Sparse,
+    Adaptive,
+}
+
 /// Collects rules before compiling an immutable matcher.
 #[derive(Default)]
 pub struct MatcherBuilder {
     rules: Vec<RuleSpec>,
     options: CompileOptions,
+    #[cfg(feature = "_bench")]
+    scratch_layout: ScratchLayout,
 }
 
 impl MatcherBuilder {
@@ -113,20 +126,42 @@ impl MatcherBuilder {
         self
     }
 
+    /// Force scratch allocation only for visited slots.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_sparse_state(mut self) -> Self {
+        self.scratch_layout = ScratchLayout::Sparse;
+        self
+    }
+
+    /// Use sparse slots for short queries over large, low-fanout dictionaries.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_adaptive_state(mut self) -> Self {
+        self.scratch_layout = ScratchLayout::Adaptive;
+        self
+    }
+
     pub fn build(self) -> Result<Matcher, BuildError> {
         Ok(Matcher {
             compiled: Compiled::build(self.rules, self.options)?,
+            #[cfg(feature = "_bench")]
+            scratch_layout: self.scratch_layout,
         })
     }
 }
 
 thread_local! {
-    static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::new());
+    static SCRATCH: RefCell<Scratch<Dense>> = RefCell::new(Scratch::new());
+    #[cfg(feature = "_bench")]
+    static SPARSE_SCRATCH: RefCell<Scratch<Sparse>> = RefCell::new(Scratch::new());
 }
 
 /// Immutable matching plans for a set of text rules.
 pub struct Matcher {
     compiled: Compiled,
+    #[cfg(feature = "_bench")]
+    scratch_layout: ScratchLayout,
 }
 
 impl Matcher {
@@ -139,6 +174,28 @@ impl Matcher {
     #[doc(hidden)]
     pub fn index_heap_bytes(&self) -> usize {
         self.compiled.index_heap_bytes()
+    }
+
+    #[cfg(feature = "_bench")]
+    fn use_sparse(&self, text: &str) -> bool {
+        match self.scratch_layout {
+            ScratchLayout::Dense => false,
+            ScratchLayout::Sparse => true,
+            ScratchLayout::Adaptive => {
+                let rules = self.compiled.rules.len();
+                rules >= 8_192
+                    && text.len() <= (rules / 2).min(16_384)
+                    && !self.compiled.has_shared_facts
+            }
+        }
+    }
+
+    #[cfg(feature = "_bench")]
+    fn with_sparse<R>(&self, query: impl FnOnce(&mut Scratch<Sparse>) -> R) -> R {
+        if matches!(self.scratch_layout, ScratchLayout::Adaptive) {
+            SCRATCH.with_borrow_mut(Scratch::discard_large);
+        }
+        SPARSE_SCRATCH.with_borrow_mut(query)
     }
 
     /// Checks whether at least one rule is satisfied.
@@ -168,6 +225,10 @@ impl Matcher {
         if text.is_empty() {
             return None;
         }
+        #[cfg(feature = "_bench")]
+        if self.use_sparse(text) {
+            return self.with_sparse(|scratch| self.compiled.any(text, scratch));
+        }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.any(text, scratch))
     }
 
@@ -180,9 +241,15 @@ impl Matcher {
 
     /// Appends satisfied rules to the caller's reusable output buffer.
     pub fn process_into<'a>(&'a self, text: &str, output: &mut Vec<RuleMatch<'a>>) {
-        if !text.is_empty() {
-            SCRATCH.with_borrow_mut(|scratch| self.compiled.all(text, scratch, output));
+        if text.is_empty() {
+            return;
         }
+        #[cfg(feature = "_bench")]
+        if self.use_sparse(text) {
+            self.with_sparse(|scratch| self.compiled.all(text, scratch, output));
+            return;
+        }
+        SCRATCH.with_borrow_mut(|scratch| self.compiled.all(text, scratch, output));
     }
 
     /// Returns the proof with the earliest original byte offset. Equal starts
@@ -190,6 +257,10 @@ impl Matcher {
     pub fn find_first_match(&self, text: &str) -> Option<PositionedMatch<'_>> {
         if text.is_empty() {
             return None;
+        }
+        #[cfg(feature = "_bench")]
+        if self.use_sparse(text) {
+            return self.with_sparse(|scratch| self.compiled.first(text, scratch));
         }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
     }

@@ -439,3 +439,57 @@ fn adaptive_literal_proof_agrees_with_fixed_plan_on_both_sides_of_length_cutoff(
         }
     }
 }
+
+#[cfg(feature = "_bench")]
+#[test]
+fn sparse_and_dense_queries_agree_across_views_and_workspace_switches() {
+    let build = |builder| {
+        let mut builder: matcher_rs::MatcherBuilder = builder;
+        for id in 0..35_000 {
+            builder = builder.rule(Pt::NONE, id, format!("unrelated-{id:05}!"));
+        }
+        builder
+            .rule(Pt::DELETE, 40_000, "ab~a-b")
+            .rule(Pt::DELETE, 40_001, "aa&aa")
+            .rule(Pt::NORMALIZE, 40_002, r"\bcat\b&food~spoiled~spoiled")
+            .rule(Pt::ROMANIZE, 40_003, "zhong&guo")
+            .build()
+            .unwrap()
+    };
+    let dense = build(Matcher::builder());
+    let sparse = build(Matcher::builder().with_sparse_state());
+    let adaptive = build(Matcher::builder().with_adaptive_state());
+    let large = "filler ".repeat(2_700) + " 中 a-aa CAT food spoiled spoiled";
+    for text in [
+        "中 国 a-aa CAT food spoiled",
+        &large,
+        "a-b CAT food spoiled spoiled",
+        "",
+        "unrelated-34999! 中 国",
+        "no match",
+    ] {
+        let collect = |matcher: &Matcher| {
+            let mut matches = matcher
+                .process(text)
+                .into_iter()
+                .map(|rule| (rule.process_type.bits(), rule.id))
+                .collect::<Vec<_>>();
+            matches.sort_unstable();
+            matches
+        };
+        let expected = collect(&dense);
+        for candidate in [&sparse, &adaptive] {
+            assert_eq!(collect(candidate), expected);
+            assert_eq!(candidate.is_match(text), !expected.is_empty());
+            if let Some(hit) = candidate.find_match(text) {
+                assert!(expected.contains(&(hit.process_type.bits(), hit.id)));
+            } else {
+                assert!(expected.is_empty());
+            }
+            assert_eq!(
+                candidate.find_first_match(text),
+                dense.find_first_match(text)
+            );
+        }
+    }
+}

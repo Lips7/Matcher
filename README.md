@@ -100,6 +100,10 @@ The probe measures allocations made during the selected phase. A warm run
 prepares one query per worker before the measurement starts. A `tail` run
 measures a long query followed by a short query and reports the heap retained
 after both. Use `--adaptive`
-to test the experimental proof selector. For whole-process peak RSS, invoke
+to test the experimental proof selector. Use `--sparse-state` to force sparse
+query state or `--adaptive-state` to select it for large dictionaries and
+short inputs. The `dense-dictionary tail` fixture fills dense scratch before
+measuring retained state after a short query. It drops the caller-owned
+result buffer between queries. For whole-process peak RSS, invoke
 the same binary with `--rss` under `/usr/bin/time -l` on macOS or
 `/usr/bin/time -v` on Linux.

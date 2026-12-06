@@ -21,7 +21,8 @@ fn main() {
             Ok(name) => {
                 use matcher_rs::SearchBackend::*;
                 let (backend, shared) = match name {
-                    "auto" | "interned" | "literal-proof" | "adaptive-proof" => (Auto, false),
+                    "auto" | "interned" | "literal-proof" | "adaptive-proof" | "sparse-state"
+                    | "adaptive-state" => (Auto, false),
                     "nfa" => (Nfa, false),
                     "dfa" => (Dfa, false),
                     "byte-daac" => (ByteDaac, false),
@@ -34,6 +35,10 @@ fn main() {
                     builder.with_literal_proofs()
                 } else if name == "adaptive-proof" {
                     builder.with_adaptive_literal_proofs()
+                } else if name == "sparse-state" {
+                    builder.with_sparse_state()
+                } else if name == "adaptive-state" {
+                    builder.with_adaptive_state()
                 } else if name == "interned" {
                     builder.with_interned_indexes()
                 } else if shared {

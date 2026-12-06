@@ -191,3 +191,26 @@ python3 scripts/compare_rust_matrix.py --baseline /path/to/v1-checkout \
 | Delete 1,000 条规则热穷举，自适应候选 | 0 新增 | 0 新增 | 0 |
 
 100,000 条规则的单独构建峰值 RSS 为 51.5 MiB。大词典冷查询每线程持有约 4.58 MiB，即使只产出 1 条。短查询复用而不归还这部分状态。后续需要让稀疏查询只为触及的规则分配，并用密集输入对照回退代价。原始输出见 `target/resource-review/`。
+
+### 按命中密度分配查询状态
+
+密集和稀疏两种布局共用同一个求值器。密集布局继续用按规则或段编号索引的向量。稀疏布局先把首个条目保存在内联槽里，触及其他编号才建立哈希表。规则结果的生命周期覆盖整个查询，段计数与事实计数按视图重置。这样迟到的 NOT 仍能否决先前视图，重复计数也不会跨视图溢出。
+
+`sparse-state` 强制使用稀疏布局。`adaptive-state` 在至少 8,192 条规则、输入至多 16 KiB 且至多为规则数的一半、没有共享事实索引时选择稀疏布局。切到稀疏布局时释放超过 32,768 槽的密集工作区。稀疏工作区在下一轮遇到超过 4,096 容量的容器时释放其大块存储。长输入和已识别的高扇出词面仍使用密集布局。门槛是实验策略，单独对照固定计划。
+
+测试覆盖重复正向段、词边界、Delete 伴随视图、跨视图否决、原文坐标及同线程形状切换。强制稀疏布局也通过 5,461 条小文本的独立枚举参考。
+
+Apple M4 复测中，10 万条规则、四线程各命中一条的冷穷举，保留堆从 18.31 MiB 降到 512 字节，分配次数从 24 降到 12。冷定位保留堆从 18.31 MiB 降到约 2.1 KiB。先命中整份大词典，再执行一个短查询，释放调用方输出后，四线程保留堆从 22.31 MiB 降到 512 字节。该序列的申请堆峰值仍约 32.8 MiB，密集查询本身仍需要密集状态。
+
+十轮延迟对照中，10 万词典的单命中原文穷举从固定布局的 82.2 ns 变为自适应的 87.6 ns，95% 区间为 +5.18% 至 +6.70%。定位从 242 ns 降到 128 ns。含变换的稀疏查询约为 18.7 µs，未分辨出稳定差异。8,192 次命中的穷举在强制稀疏时从 0.93 ms 升到 1.49 ms，自适应保留密集布局后，变慢上界为 +0.89%。短单命中仍有可测的选择开销，候选保留为 `_bench` 选项。未开基准特性的密集路径另与 `eee2059` 做五轮交替比较，所测用例没有确认超过 1% 的退化，但数个短用例仍未收窄到门槛以内。
+
+```sh
+python3 scripts/compare_rust_matrix.py --plans sparse-state,adaptive-state \
+  --rounds 10 --output target/query-state-inline-paired \
+  state-dict ascii-dict-100000 ascii-large-dict-miss fanout-sparse late-veto tiny-hit
+cargo build --locked --release --example measure_resources --features _resources
+target/release/examples/measure_resources dictionary cold 100000 4 all --adaptive-state
+target/release/examples/measure_resources dense-dictionary tail 100000 4 all --adaptive-state
+```
+
+资源原始输出保存在 `target/sparse-inline-resources/`。x86-64 仍只完成 Rosetta 下的语义验证。

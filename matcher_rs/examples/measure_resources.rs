@@ -14,18 +14,24 @@ static ALLOCATOR: dhat::Alloc = dhat::Alloc;
 #[derive(Clone, Copy)]
 enum Scenario {
     Dictionary,
+    DenseDictionary,
     Delete,
 }
 
 impl Scenario {
-    fn build(self, rules: u32, adaptive: bool) -> Matcher {
+    fn build(self, rules: u32, adaptive: bool, states: State) -> Matcher {
         let mut builder = Matcher::builder();
         if adaptive {
             builder = builder.with_adaptive_literal_proofs();
         }
+        builder = match states {
+            State::Dense => builder,
+            State::Sparse => builder.with_sparse_state(),
+            State::Adaptive => builder.with_adaptive_state(),
+        };
         for id in 0..rules {
             builder = match self {
-                Self::Dictionary => builder.rule(
+                Self::Dictionary | Self::DenseDictionary => builder.rule(
                     if id % 2 == 0 {
                         ProcessType::NONE
                     } else {
@@ -43,13 +49,21 @@ impl Scenario {
     fn input(self, rules: u32) -> String {
         match self {
             Self::Dictionary => format!("{}word-{:06}!", "中文 Text ".repeat(1_024), rules - 1),
+            Self::DenseDictionary => {
+                use std::fmt::Write;
+                let mut text = String::new();
+                for id in 0..rules {
+                    write!(&mut text, "word-{id:06}! ").unwrap();
+                }
+                text
+            }
             Self::Delete => "a-b ".repeat(2_048),
         }
     }
 
     fn small_input(self, rules: u32) -> String {
         match self {
-            Self::Dictionary => format!("word-{:06}!", rules - 1),
+            Self::Dictionary | Self::DenseDictionary => format!("word-{:06}!", rules - 1),
             Self::Delete => "a-b".to_owned(),
         }
     }
@@ -57,9 +71,16 @@ impl Scenario {
     fn expected(self, rules: u32) -> usize {
         match self {
             Self::Dictionary => 1,
-            Self::Delete => rules as usize,
+            Self::Delete | Self::DenseDictionary => rules as usize,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+enum State {
+    Dense,
+    Sparse,
+    Adaptive,
 }
 
 #[derive(Clone, Copy)]
@@ -87,7 +108,7 @@ impl Query {
 enum QueryPhase<'a> {
     Cold,
     Warm,
-    AfterLarge(&'a str),
+    AfterLarge { input: &'a str, hits: usize },
 }
 
 fn query_stats(
@@ -116,7 +137,12 @@ fn query_stats(
                 step.wait();
                 let matches = query.run(matcher, input, &mut output);
                 let tail_matches = match phase {
-                    QueryPhase::AfterLarge(small) => Some(query.run(matcher, small, &mut output)),
+                    QueryPhase::AfterLarge { input, hits } => {
+                        // Release caller-owned results to isolate retained
+                        // matcher scratch.
+                        drop(std::mem::take(&mut output));
+                        Some((query.run(matcher, input, &mut output), *hits))
+                    }
                     _ => None,
                 };
                 // Keep the thread-local state and its output allocated until
@@ -125,7 +151,7 @@ fn query_stats(
                 step.wait();
                 assert_eq!(matches, expected);
                 assert!(warm_matches.is_none_or(|matches| matches == expected));
-                assert!(tail_matches.is_none_or(|matches| matches == expected));
+                assert!(tail_matches.is_none_or(|(matches, hits)| matches == hits));
             });
         }
         step.wait();
@@ -143,8 +169,9 @@ fn main() {
     let mut args = env::args().skip(1);
     let scenario = match args.next().as_deref() {
         Some("dictionary") => Scenario::Dictionary,
+        Some("dense-dictionary") => Scenario::DenseDictionary,
         Some("delete") => Scenario::Delete,
-        _ => panic!("expected scenario: dictionary or delete"),
+        _ => panic!("expected scenario: dictionary, dense-dictionary or delete"),
     };
     let phase = args
         .next()
@@ -168,10 +195,13 @@ fn main() {
     };
     let mut adaptive = false;
     let mut rss_only = false;
+    let mut states = State::Dense;
     for arg in args {
         match arg.as_str() {
             "--adaptive" => adaptive = true,
             "--rss" => rss_only = true,
+            "--sparse-state" => states = State::Sparse,
+            "--adaptive-state" => states = State::Adaptive,
             _ => panic!("unknown option: {arg}"),
         }
     }
@@ -180,20 +210,26 @@ fn main() {
         "build" => {
             assert_eq!(workers, 0, "construction has zero query workers");
             let profiler = (!rss_only).then(|| Profiler::builder().testing().build());
-            let matcher = scenario.build(rules, adaptive);
+            let matcher = scenario.build(rules, adaptive, states);
             let bytes = matcher.index_heap_bytes();
             let stats = profiler.as_ref().map(|_| HeapStats::get());
             (bytes, stats)
         }
         "cold" | "warm" | "tail" => {
             assert_ne!(workers, 0, "querying requires workers");
-            let matcher = scenario.build(rules, adaptive);
+            let matcher = scenario.build(rules, adaptive, states);
             let input = scenario.input(rules);
             let small = scenario.small_input(rules);
             let query_phase = match phase.as_str() {
                 "cold" => QueryPhase::Cold,
                 "warm" => QueryPhase::Warm,
-                _ => QueryPhase::AfterLarge(&small),
+                _ => QueryPhase::AfterLarge {
+                    input: &small,
+                    hits: match (scenario, query) {
+                        (Scenario::Delete, Query::All) => rules as usize,
+                        _ => 1,
+                    },
+                },
             };
             let stats = query_stats(
                 &matcher,

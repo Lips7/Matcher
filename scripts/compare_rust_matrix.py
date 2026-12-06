@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINE_COMMIT = "57cbd7e"
 PLANS = (
     "auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned",
-    "literal-proof", "adaptive-proof",
+    "literal-proof", "adaptive-proof", "sparse-state", "adaptive-state",
 )
 
 
