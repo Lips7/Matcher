@@ -12,6 +12,8 @@ mod views;
 
 use std::{cell::RefCell, ops::Range};
 
+#[cfg(feature = "_bench")]
+use compiler::PositionPlan;
 use compiler::{CompileOptions, Compiled, RuleSpec};
 use query::{Dense, Scratch};
 #[cfg(feature = "_bench")]
@@ -155,7 +157,29 @@ impl MatcherBuilder {
     #[doc(hidden)]
     pub fn with_position_prefix(mut self) -> Self {
         self.options.literal_queries = true;
-        self.options.position_prefix = true;
+        self.options.position_plan = PositionPlan::Prefix;
+        self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
+        self
+    }
+
+    /// Use one full projected view and one literal finder for positional
+    /// benchmark comparisons.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_position_single(mut self) -> Self {
+        self.options.literal_queries = true;
+        self.options.position_plan = PositionPlan::Full;
+        self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
+        self
+    }
+
+    /// Resume a bounded positional projection after a miss in benchmark
+    /// comparisons.
+    #[cfg(feature = "_bench")]
+    #[doc(hidden)]
+    pub fn with_position_resume(mut self) -> Self {
+        self.options.literal_queries = true;
+        self.options.position_plan = PositionPlan::Resume;
         self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
         self
     }

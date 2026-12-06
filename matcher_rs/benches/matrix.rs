@@ -42,6 +42,14 @@ fn main() {
                         .with_adaptive_literal_proofs()
                         .with_adaptive_state()
                         .with_position_prefix(),
+                    "position-single" => builder
+                        .with_adaptive_literal_proofs()
+                        .with_adaptive_state()
+                        .with_position_single(),
+                    "position-resume" => builder
+                        .with_adaptive_literal_proofs()
+                        .with_adaptive_state()
+                        .with_position_resume(),
                     unknown => panic!("unknown search plan: {unknown}"),
                 }
             }

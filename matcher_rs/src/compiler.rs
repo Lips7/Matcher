@@ -27,7 +27,17 @@ pub(crate) struct CompileOptions {
     #[cfg(feature = "_bench")]
     pub literal_queries: bool,
     #[cfg(feature = "_bench")]
-    pub position_prefix: bool,
+    pub position_plan: PositionPlan,
+}
+
+#[cfg(feature = "_bench")]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum PositionPlan {
+    #[default]
+    General,
+    Full,
+    Prefix,
+    Resume,
 }
 
 #[derive(Default)]
@@ -56,7 +66,7 @@ pub(crate) struct Compiled {
     #[cfg(feature = "_bench")]
     pub literal_queries: bool,
     #[cfg(feature = "_bench")]
-    pub position_prefix: bool,
+    pub position_plan: PositionPlan,
 }
 
 pub(crate) struct Rule {
@@ -228,7 +238,11 @@ impl Compiled {
             #[cfg(feature = "_bench")]
             literal_queries: options.literal_queries && literal_exists,
             #[cfg(feature = "_bench")]
-            position_prefix: options.position_prefix && literal_exists,
+            position_plan: if literal_exists {
+                options.position_plan
+            } else {
+                PositionPlan::General
+            },
         })
     }
 

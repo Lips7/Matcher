@@ -20,6 +20,7 @@ PLANS = (
     "auto", "nfa", "dfa", "byte-daac", "char-daac", "shared", "interned",
     "literal-proof", "adaptive-proof", "sparse-state", "adaptive-state",
     "combined", "literal-plan", "combined-literal", "position-prefix",
+    "position-single", "position-resume",
 )
 
 

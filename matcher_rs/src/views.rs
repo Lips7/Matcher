@@ -217,6 +217,114 @@ impl Span {
 }
 
 impl<'a> Projected<'a> {
+    /// Continue a one-stage projection from a source prefix. This is used by
+    /// the positional benchmark to avoid transforming the prefix twice after
+    /// a bounded probe misses.
+    #[cfg(feature = "_bench")]
+    pub(crate) fn resume_one_stage(
+        &mut self,
+        pipeline: ProcessType,
+        original: &'a str,
+        source_offset: usize,
+    ) {
+        let mut stages = pipeline.stages();
+        let Some(stage) = stages.next() else {
+            unreachable!("resuming requires one transform stage");
+        };
+        assert!(stages.next().is_none());
+
+        let suffix = &original[source_offset..];
+        let unchanged_prefix = self.spans.is_empty()
+            && matches!(&self.text, Cow::Borrowed(prefix) if prefix.len() == source_offset);
+        if !stage.ascii_keys && suffix.is_ascii() {
+            self.append_unchanged_suffix(original, source_offset, unchanged_prefix);
+            return;
+        }
+        let mut changes = edits(suffix, stage);
+        let Some(first) = changes.next() else {
+            self.append_unchanged_suffix(original, source_offset, unchanged_prefix);
+            return;
+        };
+
+        if self.spans.is_empty() && !self.text.is_empty() {
+            // An unmodified prefix has no spans yet. Record its identity
+            // mapping before adding the transformed suffix.
+            let width = self.text.len();
+            self.spans.push(Span {
+                view_end: width,
+                origin_start: 0,
+                width,
+                copied: true,
+            });
+        }
+
+        let output = self.text.to_mut();
+        output.reserve(suffix.len());
+
+        let mut cursor = 0;
+        for (start, end, value) in std::iter::once(first).chain(changes) {
+            append_source_span(
+                &mut self.spans,
+                output,
+                suffix,
+                cursor..start,
+                source_offset,
+            );
+            if !value.is_empty() {
+                output.push_str(value);
+                self.spans.push(Span {
+                    view_end: output.len(),
+                    origin_start: source_offset + start,
+                    width: end - start,
+                    copied: false,
+                });
+            }
+            cursor = end;
+        }
+        append_source_span(
+            &mut self.spans,
+            output,
+            suffix,
+            cursor..suffix.len(),
+            source_offset,
+        );
+    }
+
+    #[cfg(feature = "_bench")]
+    fn append_unchanged_suffix(
+        &mut self,
+        original: &'a str,
+        source_offset: usize,
+        unchanged_prefix: bool,
+    ) {
+        if unchanged_prefix {
+            // Keep the exact full-view fast path when neither half changes.
+            self.text = Cow::Borrowed(original);
+            return;
+        }
+        if self.spans.is_empty() && !self.text.is_empty() {
+            let width = self.text.len();
+            self.spans.push(Span {
+                view_end: width,
+                origin_start: 0,
+                width,
+                copied: true,
+            });
+        }
+        let suffix = &original[source_offset..];
+        let output = self.text.to_mut();
+        output.reserve(suffix.len());
+        output.push_str(suffix);
+        if !suffix.is_empty() {
+            self.spans.push(Span {
+                view_end: output.len(),
+                origin_start: source_offset,
+                width: suffix.len(),
+                copied: true,
+            });
+        }
+    }
+
     pub(crate) fn original(&self, range: Range<usize>) -> Range<usize> {
         if self.spans.is_empty() {
             return range;
@@ -292,4 +400,24 @@ impl<'a> Projected<'a> {
             start = end;
         }
     }
+}
+
+#[cfg(feature = "_bench")]
+fn append_source_span(
+    spans: &mut Vec<Span>,
+    output: &mut String,
+    source: &str,
+    range: Range<usize>,
+    source_offset: usize,
+) {
+    if range.is_empty() {
+        return;
+    }
+    output.push_str(&source[range.clone()]);
+    spans.push(Span {
+        view_end: output.len(),
+        origin_start: source_offset + range.start,
+        width: range.len(),
+        copied: true,
+    });
 }

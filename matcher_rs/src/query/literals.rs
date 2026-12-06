@@ -3,6 +3,56 @@
 use std::ops::{ControlFlow, Range};
 
 use crate::{PositionedMatch, RuleMatch, compiler::Compiled, views::ProcessType};
+#[cfg(feature = "_bench")]
+use crate::{compiler::PositionPlan, search::Index};
+
+#[cfg(feature = "_bench")]
+fn positional_literal_range(
+    index: &Index,
+    pipeline: ProcessType,
+    text: &str,
+    plan: PositionPlan,
+) -> Option<Range<usize>> {
+    const PREFIX_BYTES: usize = 64;
+    let full = || {
+        let view = pipeline.projected(text);
+        index
+            .first_literal(&view.text)
+            .map(|span| view.original(span))
+    };
+
+    match plan {
+        PositionPlan::Full => full(),
+        PositionPlan::Prefix if text.len() > PREFIX_BYTES => {
+            let mut end = PREFIX_BYTES;
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            let prefix = pipeline.projected(&text[..end]);
+            index
+                .first_literal(&prefix.text)
+                .map(|span| prefix.original(span))
+                .or_else(full)
+        }
+        PositionPlan::Resume if text.len() > PREFIX_BYTES => {
+            let mut end = PREFIX_BYTES;
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            let mut prefix = pipeline.projected(&text[..end]);
+            if let Some(span) = index.first_literal(&prefix.text) {
+                Some(prefix.original(span))
+            } else {
+                prefix.resume_one_stage(pipeline, text, end);
+                index
+                    .first_literal(&prefix.text)
+                    .map(|span| prefix.original(span))
+            }
+        }
+        PositionPlan::Prefix | PositionPlan::Resume => full(),
+        PositionPlan::General => unreachable!("general queries do not use positional plans"),
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct LiteralBits {
@@ -141,33 +191,16 @@ impl Compiled {
         let mut best: Option<(Range<usize>, usize)> = None;
         for group in &self.groups {
             #[cfg(feature = "_bench")]
-            if self.position_prefix
+            if self.position_plan != PositionPlan::General
                 && group.single_literal_proof(text.len())
                 && group.pipeline.one_stage()
             {
-                const PREFIX_BYTES: usize = 64;
-                let range = if text.len() > PREFIX_BYTES {
-                    let mut end = PREFIX_BYTES;
-                    while !text.is_char_boundary(end) {
-                        end -= 1;
-                    }
-                    let prefix = group.pipeline.projected(&text[..end]);
-                    self.indexes[group.index]
-                        .first_literal(&prefix.text)
-                        .map(|span| prefix.original(span))
-                } else {
-                    None
-                }
-                .or_else(|| {
-                    let full = group.pipeline.projected(text);
-                    self.indexes[group.index]
-                        .first_literal(&full.text)
-                        .map(|span| full.original(span))
-                });
-                // With one transform stage, every occurrence of this sole
-                // literal has the same view-byte length. Its origin starts
-                // are nondecreasing, so a prefix witness is earliest within
-                // this group, even when the transform expands one character.
+                let range = positional_literal_range(
+                    &self.indexes[group.index],
+                    group.pipeline,
+                    text,
+                    self.position_plan,
+                );
                 if let Some(range) = range {
                     let id = group.rules[0];
                     if best.as_ref().is_none_or(|(prior, rule)| {

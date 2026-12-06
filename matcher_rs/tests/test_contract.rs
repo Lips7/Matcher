@@ -650,11 +650,59 @@ fn position_prefix_preserves_transformed_ranges_and_delete_ties() {
             .with_compiled_literal_queries(),
     );
     let delete_candidate = delete(Matcher::builder().with_position_prefix());
+    let delete_resume = delete(Matcher::builder().with_position_resume());
     let deleted_text = format!("a-b{}", "x".repeat(80));
     assert_eq!(
         delete_candidate.find_first_match(&deleted_text),
         delete_fixed.find_first_match(&deleted_text)
     );
     let deleted = delete_candidate.find_first_match(&deleted_text).unwrap();
-    assert_eq!((deleted.rule.id, deleted.range), (10, 0..3));
+    assert_eq!((deleted.rule.id, deleted.range.clone()), (10, 0..3));
+    assert_eq!(delete_resume.find_first_match(&deleted_text), Some(deleted));
+}
+
+#[cfg(feature = "_bench")]
+#[test]
+fn position_resume_matches_full_projection_across_join_and_omitted_input() {
+    let baseline = |pipeline, needle| {
+        Matcher::builder()
+            .with_adaptive_literal_proofs()
+            .with_compiled_literal_queries()
+            .rule(pipeline, 7, needle)
+            .build()
+            .unwrap()
+    };
+    let candidate = |pipeline, needle| {
+        Matcher::builder()
+            .with_position_resume()
+            .rule(pipeline, 7, needle)
+            .build()
+            .unwrap()
+    };
+
+    let romanize = baseline(Pt::ROMANIZE, "ong");
+    let romanize_resume = candidate(Pt::ROMANIZE, "ong");
+    let cases = [
+        (format!("中{}", "x".repeat(90)), Some(0..3)),
+        (
+            format!("{}中{}", "x".repeat(63), "x".repeat(90)),
+            Some(63..66),
+        ),
+        ("x".repeat(200), None),
+        (format!("無關{}", "x".repeat(90)), None),
+    ];
+    for (text, expected) in cases {
+        let fixed = romanize.find_first_match(&text);
+        let resumed = romanize_resume.find_first_match(&text);
+        assert_eq!(resumed, fixed, "{text:?}");
+        assert_eq!(resumed.map(|hit| hit.range), expected, "{text:?}");
+    }
+
+    let delete = baseline(Pt::DELETE, "ab");
+    let delete_resume = candidate(Pt::DELETE, "ab");
+    let deleted = format!("{}a-b{}", "x".repeat(62), "!".repeat(90));
+    let fixed = delete.find_first_match(&deleted).unwrap();
+    let resumed = delete_resume.find_first_match(&deleted).unwrap();
+    assert_eq!(resumed, fixed);
+    assert_eq!(resumed.range, 62..65);
 }
