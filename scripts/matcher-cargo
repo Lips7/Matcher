@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+case "${MATCHER_BACKEND:-auto}" in
+  llvm) exec cargo "$@" ;;
+  auto|forge) ;;
+  *) echo "MATCHER_BACKEND must be auto, forge, or llvm" >&2; exit 2 ;;
+esac
+
+forge_bin=${FORGE:-}
+if [ -z "$forge_bin" ]; then
+  if [ -n "${HOME:-}" ] && [ -x "$HOME/.forge/bin/forge" ]; then
+    forge_bin="$HOME/.forge/bin/forge"
+  else
+    forge_bin=$(command -v forge || true)
+    if [ -n "$forge_bin" ] && [ -x "$forge_bin" ]; then
+      forge_version=$("$forge_bin" --forge-version 2>/dev/null || true)
+      case "$forge_version" in
+        forge\ v[0-9]*) ;;
+        *) forge_bin= ;;
+      esac
+    fi
+  fi
+fi
+
+if [ -n "$forge_bin" ] && [ -x "$forge_bin" ]; then
+  export CARGO_TARGET_DIR=${FORGE_TARGET_DIR:-target/forge}
+  exec "$forge_bin" "$@"
+fi
+
+if [ "${MATCHER_BACKEND:-auto}" = forge ]; then
+  echo "Forge was requested but is not available; set FORGE or install ~/.forge/bin/forge" >&2
+  exit 127
+fi
+exec cargo "$@"

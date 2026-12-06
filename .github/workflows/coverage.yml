@@ -11,6 +11,7 @@ on:
       - 'matcher_rs/Cargo.toml'
       - '.github/workflows/coverage.yml'
       - 'Cargo.toml'
+      - 'rust-toolchain.toml'
   pull_request:
     paths:
       - 'matcher_rs/src/**'
@@ -19,6 +20,7 @@ on:
       - 'matcher_rs/Cargo.toml'
       - '.github/workflows/coverage.yml'
       - 'Cargo.toml'
+      - 'rust-toolchain.toml'
 
 permissions:
   contents: read
@@ -39,7 +41,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: nightly
+          toolchain: nightly-2026-11-13
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true

@@ -27,8 +27,14 @@ def command(*argv: str, cwd: Path = ROOT) -> str:
     return subprocess.run(argv, cwd=cwd, check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
-def cargo_binary(target_name: str, *args: str, cwd: Path = ROOT) -> Path:
-    events = command("cargo", *args, "--message-format=json", cwd=cwd)
+def selected_toolchain() -> str:
+    return os.environ.get("RUSTUP_TOOLCHAIN") or command(
+        "rustup", "show", "active-toolchain", cwd=ROOT
+    ).split()[0]
+
+
+def cargo_binary(toolchain: str, target_name: str, *args: str, cwd: Path = ROOT) -> Path:
+    events = command("cargo", f"+{toolchain}", *args, "--message-format=json", cwd=cwd)
     for line in events.splitlines():
         event = json.loads(line)
         if (
@@ -65,6 +71,7 @@ def relative_interval(pairs: list[float]) -> list[float]:
 
 
 def collect(args: argparse.Namespace) -> None:
+    toolchain = selected_toolchain()
     baseline = args.baseline.resolve()
     commit = command("git", "rev-parse", "HEAD", cwd=baseline).strip()
     if not commit.startswith(BASELINE_COMMIT):
@@ -76,7 +83,7 @@ def collect(args: argparse.Namespace) -> None:
 
     features = ("--features", "_bench") if args.candidate_plan else ()
     candidate = cargo_binary(
-        "matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--no-run", *features
+        toolchain, "matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--no-run", *features
     )
     with tempfile.TemporaryDirectory(prefix="matcher-v1-matrix-") as directory:
         adapter = Path(directory)
@@ -89,13 +96,15 @@ def collect(args: argparse.Namespace) -> None:
             "[profile.release]\nlto = \"thin\"\ncodegen-units = 1\n",
             encoding="utf-8",
         )
-        legacy = cargo_binary("v1-matrix", "build", "--release", cwd=adapter)
+        legacy = cargo_binary(toolchain, "v1-matrix", "build", "--release", cwd=adapter)
         metadata = {
             "baseline": commit,
             "candidate_plan": args.candidate_plan,
             "candidate": command("git", "rev-parse", "HEAD").strip(),
             "candidate_status": command("git", "status", "--porcelain", "--untracked-files=normal"),
-            "rustc": command("rustc", "--version").strip(),
+            "toolchain": toolchain,
+            "rustc": command("rustc", f"+{toolchain}", "--version").strip(),
+            "backend": "LLVM (Cargo default)",
             "hardware": platform.processor(),
             "platform": platform.platform(),
             "filters": args.filters,
@@ -153,18 +162,21 @@ def run_plan(binary: Path, filters: list[str], plan: str) -> str:
 
 
 def collect_plans(args: argparse.Namespace) -> None:
+    toolchain = selected_toolchain()
     out = args.output.resolve()
     plans = ["auto", *dict.fromkeys(plan for plan in args.plans.split(",") if plan != "auto")]
     if len(plans) < 2 or any(plan not in PLANS for plan in plans):
         raise SystemExit(f"provide experimental plans from {', '.join(PLANS[1:])}")
     out.mkdir(parents=True, exist_ok=False)
     executable = cargo_binary(
-        "matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--features", "_bench", "--no-run"
+        toolchain, "matrix", "bench", "-p", "matcher_rs", "--bench", "matrix", "--features", "_bench", "--no-run"
     )
     metadata = {
         "candidate": command("git", "rev-parse", "HEAD").strip(),
         "candidate_status": command("git", "status", "--porcelain", "--untracked-files=normal"),
-        "rustc": command("rustc", "--version").strip(),
+        "toolchain": toolchain,
+        "rustc": command("rustc", f"+{toolchain}", "--version").strip(),
+        "backend": "LLVM (Cargo default)",
         "hardware": platform.processor(),
         "platform": platform.platform(),
         "filters": args.filters,

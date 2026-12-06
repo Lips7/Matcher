@@ -251,18 +251,19 @@ python3 scripts/compare_rust_matrix.py --baseline /path/to/v1-checkout \
 
 ### Forge 后端试验
 
-本机 Forge v0.1.4 的插件支持 stable 1.100.1 和 nightly-2026-11-13；仓库的 `rust-toolchain.toml` 指向另一个 nightly，因此直接用项目默认工具链会回退到 LLVM。Justfile 中的 Forge 入口显式选择 `+1.100.1`，并将产物放在 `target/forge/`。它为该次进程设置 `RUSTFLAGS="-C target-cpu=native"`，保留现有 CPU 选项，同时覆盖用户 Cargo 配置里的 nightly-only `-Z threads=10`。默认系统 Rust/Cargo 配置和 Matcher 引擎均未修改。可用 `FORGE=/path/to/forge` 与 `FORGE_TARGET_DIR=/path/to/target` 覆盖可执行文件和目标目录。
+本地 `rust-toolchain.toml` 固定 `nightly-2026-11-13`，包含 `rustfmt`、`clippy`、`rust-src` 和 `llvm-tools-preview`。标准 `just` 构建、检查、测试和基准任务通过 `scripts/matcher-cargo` 自动选择 Forge；Forge 不存在时回退到 Cargo。`MATCHER_BACKEND=llvm` 可强制使用 Cargo/LLVM，`MATCHER_BACKEND=forge` 可要求 Forge 必须可用。Forge 产物放在 `target/forge/`，与 Cargo 的 `target/` 分开。机器级 Cargo 配置保留 `target-cpu=native`，删除了不再需要的全局 `-Z threads=10`。仓库不改写 rustup 默认工具链。
 
 ```sh
-just forge-check
-just forge-test
-just forge-test --all-features --lib --tests
-just forge-build
-just forge-bench ascii-long-miss ascii-dict-100000 state-dict-sparse
+just check
+just test
+just test-quick --all-features
+just build
+just bench ascii-long-miss ascii-dict-100000 state-dict-sparse
+MATCHER_BACKEND=llvm just test
 ```
 
-2026-12-06 在 Apple M4 上，Forge all-target check、默认 workspace 测试、全特性 lib/integration 测试和 release workspace build 均成功。全特性测试通过 15 个 contract 与 3 个 reference 测试。默认测试通过 7 个 contract、1 个 reference 和 1 个 doctest。现有 Cargo `rustdocflags` 让 doctest 使用 LLVM。`forge doctor` 验证 stable 插件可加载，release 矩阵报告编译了 46 个单元，日志中的 LLVM 提示只涉及 doctest。
+`just lint-check` 通过 Forge 执行 Clippy 和文档构建，并在 doc 命令上保留 `--document-private-items`。Doctest 由 `forge test --doc` 运行。覆盖率和 CI 使用同版 nightly 的 Cargo/LLVM。Forge v0.1.4 可加载对应的 nightly 插件，`forge doctor` 仍提示该 dylib 缺少安装标记。
 
-用相同的 stable 1.100.1、`target-cpu=native`、`_bench` 特性和矩阵程序，对 Forge 与直接 `cargo +1.100.1` 的 LLVM 运行各测了一次。三个夹具的 `rule-set` 与 `proof` 指纹相同。Forge/LLVM 中位纳秒数依次为：长 ASCII 未命中 `exists` 913/587，十万词典单命中 `exists` 72/60，稀疏大状态 `exists` 53,053/22,131；稀疏状态的 `all-reuse` 则为 12,930/22,439。该单次、定向测量只能说明代码生成结果依场景而异，不能用来判断稳定查询性能。首次 release 构建墙钟时间为 Forge 5.26 秒、LLVM 8.79 秒，也只作一次冷构建观察。完整输出在 `target/forge-eval/`。
+`scripts/compare_rust_matrix.py` 用 `cargo +<active-toolchain>` 编译候选和临时 v1 adapter，使两者使用同一个 rustc 和 LLVM 后端。结果元数据记录 toolchain、rustc 和 backend。不要将两个 benchmark executable 混用不同后端；Matcher 优化仍以固定工具链和后端的多轮配对数据验收。
 
-Forge 用于可选的本地构建试验，发布性能继续以 nightly LLVM 的配对结果验收。跨后端对照固定 Rust 版本、flags、feature 和目标平台，记录实际回退并采用多轮配对。
+固定 nightly 后，默认及全特性测试、doctest、Clippy、文档和 release 构建通过。`tiny-hit` 经 Forge 与显式 LLVM 构建后，规则和定位指纹一致，原始输出见 `target/forge-nightly-report/`。先前 stable 1.100.1 的单轮试验在三个夹具上有快有慢，首次 release 编译分别为 5.26 秒与 8.79 秒，记录见 `target/forge-eval/`。

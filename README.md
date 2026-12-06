@@ -66,11 +66,18 @@ range, followed by canonical process type and rule ID. Continue to use
 
 ## Test and measure
 
+The repository pins `nightly-2026-11-13` with `rustfmt`, `clippy`, `rust-src`
+and `llvm-tools-preview`. `just` uses Forge when installed, and Forge artifacts
+go to `target/forge`. Set `MATCHER_BACKEND=llvm` to use plain Cargo and LLVM.
+The default `auto` mode falls back to Cargo when Forge is unavailable. CI uses
+direct Cargo and does not require Forge.
+
 Run `just test` for Rust tests and `just lint-check` for formatting, Clippy
 and documentation. The workspace currently contains the Rust core.
 
-Run `cargo bench -p matcher_rs --bench matrix` for build, boolean, exhaustive
-and position timings. Pass case name substrings after `--` to limit the run.
+Run `just bench` for build, boolean, exhaustive and position timings. Pass case
+name substrings, such as `just bench tiny-hit`, to limit the run.
+Use `MATCHER_BACKEND=llvm just bench tiny-hit` for an LLVM run.
 
 To compare the current engine with the pinned v1 baseline, use an independent
 clean checkout of commit `57cbd7e`:
@@ -82,8 +89,10 @@ python3 scripts/compare_rust_matrix.py \
   --rounds 5
 ```
 
-The script builds v1 as a separate benchmark executable and records raw
-alternating results. The v2 crate has no dependency on v1.
+The script builds both versions with the repo's active rustup toolchain and
+Cargo's LLVM backend, then records raw alternating results and toolchain
+metadata. This keeps the comparison reproducible even though the v1 adapter
+lives in a temporary directory. The v2 crate has no dependency on v1.
 
 
 Measure allocation counts, requested heap and concurrent retained state in a
