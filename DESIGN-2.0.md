@@ -415,3 +415,15 @@ python3 scripts/compare_rust_matrix.py --plans default --rounds 10 \
 对冻结 v1 剩余两个带边界的高扇出布尔格进行十轮定向比较。空结果格和命中格的 95% 耗时比上界分别为 0.9642 和 0.9285。至此，冻结 v1 对照的 64 个等工作量查询格均有通过 +1% 门槛的记录。定向样本见 `target/direct-exists-fanout-v1/`。
 
 配对计时与复跑源码见 `target/matcher-singleliteral-candidate/`，完整矩阵见 `target/direct-exists-fixed-paired/` 和 `target/direct-exists-v1-paired-5/`，资源、包验证与覆盖率报告见 `target/direct-exists-resource-full/`、`target/direct-exists-package/` 和 `target/direct-exists-coverage/`。
+
+### 可复跑的同进程配对
+
+`0f3b251` 将同进程计时纳入仓库。每格在一个进程内跑十轮，每轮八对交替计时，并逐轮交换构建顺序。左右两侧各自预热并复用输出缓冲，使用同一批次调用次数。每轮独立核对结果指纹，95% 区间取十组轮中位数计算。下列命令选取前一矩阵中上界超过 +1% 的查询格，另运行 Romanize 早命中定位和八格相同计划对照。
+
+```sh
+python3 scripts/run_paired_matrix.py \
+  --summary target/direct-exists-fixed-paired/summary.json \
+  --output target/direct-exists-same-process
+```
+
+在 Rex 中顺序运行的 43 个目标格有 31 格通过、12 格待判定，0 格达到确认回退的下界。与完整矩阵合计，当前源码在固定计划对照中有 93/105 格通过。未决格包括 ASCII 词典未命中的布尔和穷举、混合变换与带边界高扇出布尔查询。混合变换布尔的区间为 [1.0036, 1.0336]。相同默认计划互测的短布尔查询区间为 [0.9868, 1.0217]。Romanize 早命中定位对照的中位比值为 0.0027。完整样本、提交、工具链和终端输出见 `target/direct-exists-same-process/`。该修订的 Cargo 锁定归档验证及解包后 README 示例通过，产物见 `target/package-verify/`。
