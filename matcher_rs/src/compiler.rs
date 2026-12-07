@@ -77,6 +77,7 @@ pub(crate) struct Rule {
     identity: RuleSpec,
     pub positive: usize,
     pub has_negative: bool,
+    pub cross_view_base: Option<NonZeroUsize>,
 }
 
 impl Rule {
@@ -105,6 +106,7 @@ pub(crate) struct Group {
 
 pub(crate) struct CompiledSegment {
     pub local_rule: usize,
+    pub canonical_id: Option<NonZeroUsize>,
     pub threshold: usize,
     pub negative: bool,
 }
@@ -161,6 +163,7 @@ impl Compiled {
         let mut parsed = Vec::with_capacity(unique.len());
         let mut pipelines = BTreeMap::<ProcessType, Vec<usize>>::new();
         let mut literal_exists = true;
+        let mut cross_view_segment_id = 1usize;
         for ((process_type, id), spec) in unique {
             let literal_pipeline = process_type.literal_pipeline();
             let segments = syntax::parse(&spec.expression, literal_pipeline)
@@ -177,10 +180,17 @@ impl Compiled {
                 .take_while(|segment| !segment.negative)
                 .count();
             let has_negative = positive < segments.len();
+            let cross_view_segments = literal_pipeline != process_type && positive > 1;
+            let cross_view_base =
+                cross_view_segments.then(|| NonZeroUsize::new(cross_view_segment_id).unwrap());
+            if cross_view_segments {
+                cross_view_segment_id += positive;
+            }
             rules.push(Rule {
                 identity: spec,
                 positive,
                 has_negative,
+                cross_view_base,
             });
             parsed.push(segments);
             pipelines.entry(process_type).or_default().push(index);
@@ -224,8 +234,9 @@ impl Compiled {
         let mut groups = Vec::with_capacity(pipelines.len());
         let intern = options.intern_indexes && pipelines.len() > 1;
         let mut index_by_literals = BTreeMap::new();
-        for (pipeline, rules) in pipelines {
-            let (mut group, literals) = Group::build(pipeline, rules, &parsed, &options);
+        for (pipeline, group_rules) in pipelines {
+            let (mut group, literals) =
+                Group::build(pipeline, group_rules, &parsed, &rules, &options);
             if shared_literals.is_empty() {
                 let single_literal = literals.len() == 1
                     && (literal_exists || group.literal_proof != LiteralProof::Evaluate);
@@ -374,15 +385,23 @@ impl Group {
         pipeline: ProcessType,
         rules: Vec<usize>,
         parsed: &'a [Vec<Segment>],
+        rule_meta: &[Rule],
         options: &CompileOptions,
     ) -> (Self, Vec<&'a str>) {
         let mut segments = Vec::new();
         let mut by_literal = BTreeMap::<&str, Vec<Subscriber>>::new();
         for (local_rule, &global) in rules.iter().enumerate() {
-            for segment in &parsed[global] {
+            let canonical_base = rule_meta[global].cross_view_base;
+            for (canonical_offset, segment) in parsed[global].iter().enumerate() {
                 let index = segments.len();
                 segments.push(CompiledSegment {
                     local_rule,
+                    canonical_id: (!segment.negative)
+                        .then(|| {
+                            canonical_base
+                                .and_then(|base| NonZeroUsize::new(base.get() + canonical_offset))
+                        })
+                        .flatten(),
                     threshold: segment.threshold,
                     negative: segment.negative,
                 });

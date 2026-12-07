@@ -261,37 +261,64 @@ fn expected(text: &str, rule: Rule) -> Option<(usize, usize)> {
             positives.push(segment);
         }
     }
+    let per_view: Vec<Vec<Vec<(usize, usize)>>> = views
+        .iter()
+        .map(|view| {
+            positives
+                .iter()
+                .map(|segment| {
+                    hits(view, segment.alternatives)
+                        .into_iter()
+                        .map(|(s, e)| view.original_range(s, e))
+                        .collect()
+                })
+                .collect()
+        })
+        .collect();
+    let qualified: Vec<Vec<bool>> = per_view
+        .iter()
+        .map(|by_segment| {
+            by_segment
+                .iter()
+                .zip(&positives)
+                .map(|(hits, segment)| hits.len() >= segment.repeats)
+                .collect()
+        })
+        .collect();
+    if (0..positives.len()).any(|segment| !(0..views.len()).any(|view| qualified[view][segment])) {
+        return None;
+    }
+    let all: Vec<_> = per_view.iter().flatten().flatten().copied().collect();
     let mut best = None;
-    for view in &views {
-        let segment_hits: Vec<_> = positives
-            .iter()
-            .map(|segment| hits(view, segment.alternatives))
-            .collect();
-        if segment_hits
-            .iter()
-            .zip(&positives)
-            .any(|(h, s)| h.len() < s.repeats)
-        {
-            continue;
-        }
-        let all: Vec<_> = segment_hits
-            .iter()
-            .flat_map(|set| set.iter().map(|&(s, e)| view.original_range(s, e)))
-            .collect();
+    {
         let starts: BTreeSet<_> = all.iter().map(|r| r.0).collect();
         let ends: BTreeSet<_> = all.iter().map(|r| r.1).collect();
         for start in starts {
             for &end in ends.range(start..) {
-                let enough = segment_hits.iter().zip(&positives).all(|(set, segment)| {
-                    set.iter()
-                        .filter(|&&(s, e)| {
-                            let r = view.original_range(s, e);
-                            r.0 >= start && r.1 <= end
-                        })
-                        .count()
-                        >= segment.repeats
+                let enough = (0..positives.len()).all(|segment| {
+                    (0..views.len()).any(|view| {
+                        qualified[view][segment]
+                            && per_view[view][segment]
+                                .iter()
+                                .filter(|&&(s, e)| s >= start && e <= end)
+                                .count()
+                                >= positives[segment].repeats
+                    })
                 });
-                if enough {
+                let anchored = (0..positives.len()).any(|segment| {
+                    (0..views.len()).any(|view| {
+                        qualified[view][segment]
+                            && per_view[view][segment]
+                                .iter()
+                                .any(|&(s, e)| s == start && e <= end)
+                            && per_view[view][segment]
+                                .iter()
+                                .filter(|&&(s, e)| s >= start && e <= end)
+                                .count()
+                                >= positives[segment].repeats
+                    })
+                });
+                if enough && anchored {
                     let candidate = (start, end);
                     if best.is_none_or(|old| candidate < old) {
                         best = Some(candidate);

@@ -40,8 +40,10 @@ fn main() -> Result<(), matcher_rs::BuildError> {
 `ProcessType` flags are uppercase constants and can be combined with `|`, for
 example `ProcessType::VARIANT_NORM | ProcessType::DELETE`. Rules use `|` for
 alternatives, `&` for required segments, `~` for a veto, and `\b` for word
-edges. All positive segments must match in one eligible view; with `DELETE`,
-both the full pipeline and the same pipeline with `DELETE` skipped are eligible.
+edges. Different positive segments can be satisfied in different eligible
+views. A repeated segment reaches its threshold within a single view. With
+`DELETE`, both the full pipeline and the pipeline with `DELETE` skipped are
+eligible.
 
 Use `is_match` when only a boolean is needed, `process` for all matching rules,
 and `find_first_match` when the earliest original-text proof matters. See the

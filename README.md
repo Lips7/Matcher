@@ -28,7 +28,8 @@ original string.
 ## Rules
 
 - `a|b` accepts either alternative within a segment.
-- `a&b` requires evidence for both segments in one eligible text view.
+- `a&b` requires both segments to be satisfied. Each can be satisfied in a
+  different eligible text view.
 - `a~b` requires `a` and is vetoed by `b` in any eligible view.
 - `a&a` requires two distinct occurrences in one view. Occurrences can
   overlap; duplicate alternatives at the same interval count once.
@@ -47,16 +48,20 @@ contract and performance work are tracked in [DESIGN-2.0.md](DESIGN-2.0.md).
 | `ProcessType::None`, `ProcessType::VariantNorm` | `ProcessType::NONE`, `ProcessType::VARIANT_NORM` |
 | Result `word_id` and `word` | `RuleMatch::id`, `expression` and `process_type` |
 
+Standalone transformation helpers (`text_process`, `reduce_text_process`,
+`reduce_text_process_emit`), `for_each_match`, and `batch_find_match` belong
+to the 0.15 API. In 2.0, the matcher applies the configured transformations
+when you pass the original text to a query.
+
 Use `is_match` for a boolean and `find_match` when any one result is
 sufficient. Use `find_first_match` when ordering matters. It returns the
 earliest sufficient proof, ordered by the start and end of its original byte
 range, followed by canonical process type and rule ID. Continue to use
 `process_into` when reusing an output buffer.
 
-- Recheck compound rules that previously depended on hits from different
-  prefixes or views. All positive segments now need one eligible terminal
-  view. With `DELETE`, the original and deleted views of `a-b` cannot
-  jointly satisfy `ab&a-b`.
+- Recheck rules that relied on intermediate transformation stages. Each
+  segment can use an eligible terminal view. With `DELETE`, the original
+  and deleted views of `a-b` can jointly satisfy `ab&a-b`.
 - Recheck repeated alternatives. `x|x&x|x` needs two occurrences. Canonical
   alternatives that describe the same match span contribute one occurrence.
 - Handle invalid rule errors. Empty alternatives, rules without a positive

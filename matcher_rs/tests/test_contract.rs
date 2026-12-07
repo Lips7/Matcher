@@ -54,7 +54,7 @@ fn evidence_is_counted_once_per_segment_per_view() {
         (Pt::NONE, r"\ba\b", "中 a ", true),
         (Pt::NONE, "x~veto~veto", "x veto", true),
         (Pt::NONE, "x~veto~veto", "x veto veto", false),
-        (Pt::DELETE, "ab&a-b", "a-b", false),
+        (Pt::DELETE, "ab&a-b", "a-b", true),
         (Pt::DELETE, "ab~a-b", "a-b", false),
         (Pt::DELETE, "ab~a-b~a-b", "a-b", true),
         (Pt::DELETE, "x&x", "x!", false),
@@ -80,6 +80,36 @@ fn evidence_is_counted_once_per_segment_per_view() {
             "{context:?}"
         );
     }
+}
+
+#[test]
+fn delete_companion_views_can_prove_distinct_positive_segments() {
+    let matcher = Matcher::builder()
+        .rule(Pt::DELETE, 1, "ab&a-b")
+        .build()
+        .unwrap();
+    let hit = matcher.find_first_match("a-b").unwrap();
+    assert_eq!(hit.range, 0..3);
+    assert_eq!(matcher.batch_is_match(&["a-b", "ab"]), [true, false]);
+
+    let repeated = Matcher::builder()
+        .rule(Pt::DELETE, 2, "ab&ab&a-b")
+        .build()
+        .unwrap();
+    assert!(!repeated.is_match("a-b"));
+    assert!(repeated.is_match("a-b a-b"));
+
+    let late_veto = Matcher::builder()
+        .rule(Pt::DELETE, 3, "ab&a-b~x-y")
+        .build()
+        .unwrap();
+    assert!(!late_veto.is_match("a-b x-y"));
+
+    let combined = Matcher::builder()
+        .rule(Pt::DELETE | Pt::NORMALIZE, 4, "ab&a-b")
+        .build()
+        .unwrap();
+    assert!(combined.is_match("A-B"));
 }
 
 #[test]

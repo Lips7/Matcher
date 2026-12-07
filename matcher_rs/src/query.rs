@@ -4,7 +4,8 @@ mod literals;
 mod slots;
 
 use std::{
-    collections::{BinaryHeap, HashMap},
+    collections::{BinaryHeap, HashMap, HashSet},
+    num::NonZeroUsize,
     ops::ControlFlow,
 };
 
@@ -66,10 +67,13 @@ pub(crate) struct Scratch<S: Storage> {
     candidates: Vec<usize>,
     segments: S::Slots<Count>,
     positive: S::Slots<Count>,
+    canonical: HashSet<NonZeroUsize>,
+    aggregate_rules: HashMap<usize, usize>,
     facts: S::Slots<Count>,
     fact_epoch: u32,
     positions: HashMap<usize, SegmentPosition>,
     position_ranks: HashMap<usize, ViewRank>,
+    cross_positions: HashMap<NonZeroUsize, (usize, (usize, usize), usize)>,
 }
 
 impl<S: Storage> Scratch<S> {
@@ -81,10 +85,13 @@ impl<S: Storage> Scratch<S> {
             candidates: Vec::new(),
             segments: S::Slots::default(),
             positive: S::Slots::default(),
+            canonical: HashSet::new(),
+            aggregate_rules: HashMap::new(),
             facts: S::Slots::default(),
             fact_epoch: 0,
             positions: HashMap::new(),
             position_ranks: HashMap::new(),
+            cross_positions: HashMap::new(),
         }
     }
 
@@ -95,6 +102,21 @@ impl<S: Storage> Scratch<S> {
             self.query_epoch = 1;
         }
         self.results.begin(count);
+        if self.canonical.capacity() > S::RETAIN_LIMIT {
+            self.canonical = HashSet::new();
+        } else {
+            self.canonical.clear();
+        }
+        if self.aggregate_rules.capacity() > S::RETAIN_LIMIT {
+            self.aggregate_rules = HashMap::new();
+        } else {
+            self.aggregate_rules.clear();
+        }
+        if self.cross_positions.capacity() > S::RETAIN_LIMIT {
+            self.cross_positions = HashMap::new();
+        } else {
+            self.cross_positions.clear();
+        }
         self.candidates.clear();
         if self.candidates.capacity() > S::RETAIN_LIMIT {
             self.candidates = Vec::new();
@@ -152,6 +174,9 @@ impl Scratch<Dense> {
             || self.candidates.capacity() > RETAINED_SLOTS
             || self.positions.capacity() > RETAINED_SLOTS
             || self.position_ranks.capacity() > RETAINED_SLOTS
+            || self.cross_positions.capacity() > RETAINED_SLOTS
+            || self.canonical.capacity() > RETAINED_SLOTS
+            || self.aggregate_rules.capacity() > RETAINED_SLOTS
         {
             *self = Self::new();
         }
@@ -294,11 +319,31 @@ impl Compiled {
                 let global = group.rules[segment.local_rule];
                 if segment.negative {
                     scratch.result(global).vetoed = true;
-                } else if scratch
-                    .positive
-                    .at(segment.local_rule)
-                    .increment_until(scratch.view_epoch, self.rules[global].positive)
-                {
+                } else if let Some(id) = segment.canonical_id {
+                    // A canonical positive segment contributes once, after its
+                    // threshold is met in this view; thresholds never cross
+                    // views.
+                    if !scratch.canonical.insert(id) {
+                        return ControlFlow::Continue(());
+                    }
+                    let count = scratch.aggregate_rules.entry(global).or_default();
+                    *count = (*count + 1).min(self.rules[global].positive);
+                    let proved = *count == self.rules[global].positive;
+                    if !proved {
+                        return ControlFlow::Continue(());
+                    }
+                    if EXISTS && !self.rules[global].has_negative {
+                        return ControlFlow::Break(global);
+                    }
+                    scratch.proof(global);
+                } else {
+                    let proved = scratch
+                        .positive
+                        .at(segment.local_rule)
+                        .increment_until(scratch.view_epoch, self.rules[global].positive);
+                    if !proved {
+                        return ControlFlow::Continue(());
+                    }
                     if EXISTS && !self.rules[global].has_negative {
                         return ControlFlow::Break(global);
                     }
@@ -384,11 +429,23 @@ impl Compiled {
             for (segment_id, proof) in scratch.positions.drain() {
                 let segment = &group.segments[segment_id];
                 if let Some(end) = proof.required_end(segment.threshold) {
+                    let earliest = proof.first.expect("satisfied segment has evidence");
+                    if let Some(id) = segment.canonical_id {
+                        let anchor = (earliest.0, earliest.1.max(end));
+                        scratch
+                            .cross_positions
+                            .entry(id)
+                            .and_modify(|current| {
+                                current.1 = current.1.min(anchor);
+                                current.2 = current.2.min(end);
+                            })
+                            .or_insert((group.rules[segment.local_rule], anchor, end));
+                        continue;
+                    }
                     let rank = scratch
                         .position_ranks
                         .entry(segment.local_rule)
                         .or_default();
-                    let earliest = proof.first.expect("satisfied segment has evidence");
                     rank.first = Some(rank.first.map_or(earliest, |current| current.min(earliest)));
                     rank.threshold_end = rank.threshold_end.max(end);
                     rank.satisfied += 1;
@@ -408,6 +465,27 @@ impl Compiled {
                 }
                 slot.range = Some(slot.range.map_or(range, |previous| previous.min(range)));
             }
+        }
+
+        scratch.position_ranks.clear();
+        for (_, (global, anchor, threshold_end)) in scratch.cross_positions.drain() {
+            let rank = scratch.position_ranks.entry(global).or_default();
+            rank.first = Some(rank.first.map_or(anchor, |current| current.min(anchor)));
+            rank.threshold_end = rank.threshold_end.max(threshold_end);
+            rank.satisfied += 1;
+        }
+        for (&global, rank) in &scratch.position_ranks {
+            if rank.satisfied != self.rules[global].positive {
+                continue;
+            }
+            let (start, first_end) = rank.first.expect("cross-view proof has evidence");
+            let range = (start, first_end.max(rank.threshold_end));
+            let slot = scratch.results.at(global);
+            slot.begin(scratch.query_epoch);
+            if slot.range.is_none() {
+                scratch.candidates.push(global);
+            }
+            slot.range = Some(slot.range.map_or(range, |previous| previous.min(range)));
         }
 
         scratch
