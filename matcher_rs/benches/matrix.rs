@@ -1,5 +1,8 @@
 #[path = "matrix/fixtures.rs"]
 mod fixtures;
+#[path = "matrix/outcome.rs"]
+#[cfg(feature = "_bench")]
+mod outcome;
 
 use std::{hint::black_box, time::Instant};
 
@@ -110,34 +113,8 @@ fn main() {
         fixtures::rule_set(&case, matched.iter().map(|hit| (hit.id, hit.expression)));
         #[cfg(feature = "_bench")]
         {
-            let proof = outcome(&matcher, &case.text);
+            let proof = outcome::fingerprint(&matcher, &case.text);
             println!("{}\tproof\t0\t{proof:016x}\t0\t1", case.name);
         }
     }
-}
-
-#[cfg(feature = "_bench")]
-fn outcome(matcher: &Matcher, text: &str) -> u64 {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-
-    let mut hits = matcher.process(text);
-    hits.sort_unstable_by_key(|hit| (hit.process_type.bits(), hit.id));
-    let first = matcher.find_first_match(text);
-    assert_eq!(matcher.is_match(text), !hits.is_empty());
-    assert_eq!(first.is_some(), !hits.is_empty());
-    if let Some(hit) = matcher.find_match(text) {
-        assert!(hits.contains(&hit));
-    } else {
-        assert!(hits.is_empty());
-    }
-    let mut out = DefaultHasher::new();
-    for hit in &hits {
-        (hit.process_type.bits(), hit.id, hit.expression).hash(&mut out);
-    }
-    if let Some(hit) = first {
-        assert!(hits.contains(&hit.rule));
-        assert!(text.get(hit.range.clone()).is_some());
-        (hit.rule.process_type.bits(), hit.rule.id, hit.range).hash(&mut out);
-    }
-    out.finish()
 }

@@ -27,6 +27,11 @@ unsafe_code = "forbid"
 name = "matrix"
 harness = false
 
+[[bench]]
+name = "paired"
+harness = false
+required-features = ["_bench"]
+
 [[example]]
 name = "measure_resources"
 required-features = ["_resources"]
