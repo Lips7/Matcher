@@ -373,3 +373,7 @@ python3 scripts/compare_rust_matrix.py --baseline /path/to/v1-checkout \
 python3 scripts/compare_rust_matrix.py --plans default --rounds 10 \
   --output target/final-fix-fixed
 ```
+
+在干净源码 `34ae039` 上重跑资源矩阵，164 次执行均成功。10 万条规则的四线程冷穷举仍从 18.31 MiB 保留堆降至 384 B，四线程密集转稀疏的进程峰值 RSS 从 75.55 MiB 降至 61.78 MiB。数据见 `target/resource-matrix-final-mac/`。同一提交的默认、无默认、全特性测试和 release 构建通过。LLVM 只统计 `matcher_rs/src` 的行覆盖率为 83.51%，高于 75% 门槛。30 文件的 Rust alpha 归档经 Cargo 验证，其 README 示例用解包后的 crate 编译并运行通过。
+
+短文本构建的定向诊断用同一 release 二进制交替测量固定和默认两条路线，20 轮各构建 1,000 次。默认与固定批次中位数分别为 938 ns 与 958 ns，配对中位比值为 1.000。此前单次构建的差异未在稳态复现，单次构建和其余 34 个查询格维持各自的测量结论。诊断数据见 `target/tiny-construction-diagnostic/`。
