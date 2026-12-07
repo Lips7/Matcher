@@ -2,7 +2,7 @@
 
 use std::ops::{ControlFlow, Range};
 
-use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
+use aho_corasick::{AhoCorasick, AhoCorasickBuilder, Input, MatchKind};
 use memchr::memmem::Finder;
 
 use crate::{syntax::BuildError, views::ProcessType};
@@ -27,7 +27,10 @@ pub(crate) enum Index {
         finder: Finder<'static>,
         prefix: Vec<usize>,
     },
-    Automaton(AhoCorasick),
+    Automaton {
+        index: AhoCorasick,
+        cjk_prefix: Option<Finder<'static>>,
+    },
     #[cfg(feature = "_bench")]
     ByteDaac(daachorse::DoubleArrayAhoCorasick<usize>),
     #[cfg(feature = "_bench")]
@@ -39,6 +42,7 @@ impl Index {
         literals: &[&str],
         probe: bool,
         backend: SearchBackend,
+        allow_cjk_prefix: bool,
     ) -> Result<Self, BuildError> {
         if let [literal] = literals {
             return Ok(Self::Literal {
@@ -80,12 +84,16 @@ impl Index {
             #[cfg(feature = "_bench")]
             SearchBackend::ByteDaac | SearchBackend::CharDaac => unreachable!(),
         };
-        AhoCorasickBuilder::new()
+        let cjk_prefix =
+            (allow_cjk_prefix && matches!(backend, SearchBackend::Auto) && literals.len() >= 1_024)
+                .then(|| shared_unicode_prefix(literals))
+                .flatten();
+        let index = AhoCorasickBuilder::new()
             .match_kind(MatchKind::Standard)
             .kind(kind)
             .build(literals)
-            .map(Self::Automaton)
-            .map_err(BuildError::SearchIndex)
+            .map_err(BuildError::SearchIndex)?;
+        Ok(Self::Automaton { index, cjk_prefix })
     }
 
     #[cfg(feature = "_bench")]
@@ -94,7 +102,12 @@ impl Index {
             Self::Literal { finder, prefix } => {
                 finder.needle().len() + prefix.capacity() * size_of::<usize>()
             }
-            Self::Automaton(index) => index.memory_usage(),
+            Self::Automaton { index, cjk_prefix } => {
+                index.memory_usage()
+                    + cjk_prefix
+                        .as_ref()
+                        .map_or(0, |finder| finder.needle().len())
+            }
             Self::ByteDaac(index) => index.heap_bytes(),
             Self::CharDaac(index) => index.heap_bytes(),
         }
@@ -104,7 +117,15 @@ impl Index {
     pub(crate) fn is_match(&self, text: &str) -> bool {
         match self {
             Self::Literal { finder, .. } => finder.find(text.as_bytes()).is_some(),
-            Self::Automaton(index) => index.is_match(text),
+            Self::Automaton { index, cjk_prefix } => {
+                let Some(prefix) = cjk_prefix.as_ref().filter(|_| text.len() >= 8_192) else {
+                    return index.is_match(text);
+                };
+                let Some(start) = prefix.find(text.as_bytes()) else {
+                    return false;
+                };
+                index.is_match(text.get(start..).unwrap_or(text))
+            }
             #[cfg(feature = "_bench")]
             Self::ByteDaac(index) => index.find_iter(text.as_bytes()).next().is_some(),
             #[cfg(feature = "_bench")]
@@ -199,8 +220,21 @@ impl Index {
                     from = start + 1;
                 }
             }
-            Self::Automaton(index) => {
-                for hit in index.find_overlapping_iter(text) {
+            Self::Automaton { index, cjk_prefix } => {
+                let start = if text.len() >= 8_192 {
+                    match cjk_prefix
+                        .as_ref()
+                        .and_then(|prefix| prefix.find(text.as_bytes()))
+                    {
+                        Some(start) => start,
+                        None if cjk_prefix.is_some() => return ControlFlow::Continue(()),
+                        None => 0,
+                    }
+                } else {
+                    0
+                };
+                let input = Input::new(text).range(start..);
+                for hit in index.find_overlapping_iter(input) {
                     on_hit(hit.pattern().as_usize(), hit.range())?;
                 }
             }
@@ -221,6 +255,28 @@ impl Index {
     }
 }
 
+fn shared_unicode_prefix(literals: &[&str]) -> Option<Finder<'static>> {
+    let (first, rest) = literals.split_first()?;
+    let mut common_bytes = first.len();
+    for literal in rest {
+        common_bytes = common_bytes.min(
+            first
+                .bytes()
+                .zip(literal.bytes())
+                .take_while(|(left, right)| left == right)
+                .count(),
+        );
+        if common_bytes == 0 {
+            return None;
+        }
+    }
+    while !first.is_char_boundary(common_bytes) {
+        common_bytes -= 1;
+    }
+    let prefix = &first[..common_bytes];
+    (prefix.len() >= 3 && !prefix.is_ascii()).then(|| Finder::new(prefix).into_owned())
+}
+
 fn failure_links(needle: &[u8]) -> Vec<usize> {
     let mut links = vec![0; needle.len()];
     let mut matched = 0;
@@ -234,4 +290,63 @@ fn failure_links(needle: &[u8]) -> Vec<usize> {
         links[i] = matched;
     }
     links
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn large_unicode_dictionary_prefix_filter_preserves_presence() {
+        let literals = (0..1_024)
+            .map(|id| format!("字-{id:06}!"))
+            .collect::<Vec<_>>();
+        let words = literals.iter().map(String::as_str).collect::<Vec<_>>();
+        let index = Index::build(&words, false, SearchBackend::Auto, true).unwrap();
+        let Index::Automaton { cjk_prefix, .. } = &index else {
+            panic!("large dictionaries use the automaton backend");
+        };
+        assert!(cjk_prefix.is_some());
+
+        let threshold_hit = format!("字-000000!{}", "x".repeat(8_192 - "字-000000!".len()));
+        let late_hit = format!("{}字-001023!", "前置中文 ".repeat(1_024));
+        let long_miss = "中文无关内容 ".repeat(2_048);
+        for (text, expected) in [
+            ("字-000000!".to_owned(), true),
+            (threshold_hit, true),
+            (format!("{}字-001023!", "前置中文 ".repeat(64)), true),
+            (late_hit, true),
+            ("字-009999! 无关 字-000001!".to_owned(), true),
+            ("中文无关内容 ".repeat(64), false),
+            (long_miss, false),
+            ("中".to_owned(), false),
+        ] {
+            assert_eq!(index.is_match(&text), expected, "{text:?}");
+            assert_eq!(
+                words.iter().any(|word| text.contains(*word)),
+                expected,
+                "reference for {text:?}"
+            );
+        }
+
+        let text = format!("{}字-000001!", "字-009999! 无关 ".repeat(512));
+        let expected_start = text.rfind("字-000001!").unwrap();
+        let mut hits = Vec::new();
+        let _: ControlFlow<()> = index.occurrences(&text, |pattern, range| {
+            hits.push((pattern, range));
+            ControlFlow::Continue(())
+        });
+        assert!(hits.contains(&(1, expected_start..expected_start + "字-000001!".len())));
+    }
+
+    #[test]
+    fn unicode_prefix_gate_preserves_character_boundaries_and_size_threshold() {
+        assert!(shared_unicode_prefix(&["中a", "乒b"]).is_none());
+
+        let small = Index::build(&["字-a", "字-b"], false, SearchBackend::Auto, true).unwrap();
+        let Index::Automaton { cjk_prefix, .. } = small else {
+            panic!("multiple literals use the automaton backend");
+        };
+        assert!(cjk_prefix.is_none());
+    }
 }

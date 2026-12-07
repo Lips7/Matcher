@@ -16,7 +16,7 @@ pub(crate) use slots::{Dense, Storage};
 
 use crate::{
     PositionedMatch, RuleMatch,
-    compiler::{Compiled, Group},
+    compiler::{ALL_GUARDS_ACCEPT_CLASS, Compiled, Group},
     views::ProcessType,
 };
 
@@ -195,6 +195,28 @@ impl Compiled {
             if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
                 output.extend(group.rules.iter().map(|&rule| self.rules[rule].matching()));
             }
+            return;
+        }
+        if let [group] = self.groups.as_slice()
+            && let Some(guards) = group.guarded_single_literal()
+        {
+            let view = group.pipeline.apply(text);
+            let classes = group.observed_guard_classes(&self.indexes[group.index], &view);
+            if classes & ALL_GUARDS_ACCEPT_CLASS != 0 {
+                output.extend(group.rules.iter().map(|&rule| self.rules[rule].matching()));
+                return;
+            }
+            if classes == 0 {
+                return;
+            }
+            output.extend(
+                group
+                    .rules
+                    .iter()
+                    .zip(guards)
+                    .filter(|(_, guard)| *guard & classes != 0)
+                    .map(|(&rule, _)| self.rules[rule].matching()),
+            );
             return;
         }
         scratch.start(self.rules.len());

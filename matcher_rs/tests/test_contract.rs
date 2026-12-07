@@ -513,6 +513,7 @@ fn production_default_matches_fixed_plan_on_eligible_and_mixed_dictionaries() {
     };
     let long = "x".repeat(96);
     let late_delete = format!("{}a-b", "x".repeat(70));
+    let delete_with_required_byte = format!("{}b", "x".repeat(70));
     for mixed in [false, true] {
         let fixed = build(Matcher::builder().with_fixed_plan(), mixed);
         let production = build(Matcher::builder(), mixed);
@@ -524,6 +525,7 @@ fn production_default_matches_fixed_plan_on_eligible_and_mixed_dictionaries() {
             "中",
             &long,
             &late_delete,
+            &delete_with_required_byte,
             "cat",
             "concatenate",
             "nothing here",
@@ -541,6 +543,36 @@ fn production_default_matches_fixed_plan_on_eligible_and_mixed_dictionaries() {
                 "{text:?}"
             );
         }
+    }
+}
+
+#[test]
+#[cfg(feature = "_bench")]
+fn single_normalize_literal_matches_fixed_plan() {
+    let build = |builder: matcher_rs::MatcherBuilder| {
+        builder.rule(Pt::NORMALIZE, 7, "needle").build().unwrap()
+    };
+    let fixed = build(Matcher::builder().with_fixed_plan());
+    let production = build(Matcher::builder());
+    let long_ascii_miss = format!("{}nothing here", "x".repeat(256));
+    for text in [
+        "needle",
+        "NEEDLE",
+        "Needle elsewhere",
+        "unrelated 中文",
+        long_ascii_miss.as_str(),
+    ] {
+        assert_eq!(production.is_match(text), fixed.is_match(text), "{text:?}");
+        assert_eq!(
+            production.find_match(text),
+            fixed.find_match(text),
+            "{text:?}"
+        );
+        assert_eq!(
+            production.find_first_match(text),
+            fixed.find_first_match(text),
+            "{text:?}"
+        );
     }
 }
 

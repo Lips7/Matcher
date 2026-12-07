@@ -63,8 +63,6 @@ pub(crate) struct Compiled {
     pub has_shared_facts: bool,
     pub literal_queries: bool,
     pub position_plan: PositionPlan,
-    production_routes: bool,
-    ascii_normalize_fallback: bool,
 }
 
 pub(crate) struct Rule {
@@ -94,6 +92,7 @@ pub(crate) struct Group {
     subscribers: Vec<Subscriber>,
     fact_slots: Vec<Option<NonZeroUsize>>,
     pub fact_limits: Vec<usize>,
+    guarded_rules: Option<Vec<Guard>>,
 }
 
 pub(crate) struct CompiledSegment {
@@ -106,6 +105,8 @@ struct Subscriber {
     segment: usize,
     guard: Guard,
 }
+
+pub(crate) const ALL_GUARDS_ACCEPT_CLASS: Guard = 1 << 3;
 
 /// All rules in the postings are proven by this one literal occurrence.
 pub(crate) struct LiteralHit<'a> {
@@ -124,9 +125,8 @@ impl LiteralHit<'_> {
 }
 
 impl Compiled {
-    pub(crate) fn uses_literal_queries(&self, text: &str) -> bool {
+    pub(crate) fn uses_literal_queries(&self, _: &str) -> bool {
         self.literal_queries
-            && !(self.production_routes && self.ascii_normalize_fallback && text.is_ascii())
     }
 
     pub(crate) fn build(
@@ -180,10 +180,15 @@ impl Compiled {
                 pipelines.entry(literal_pipeline).or_default().push(index);
             }
         }
+        let fixed_single_normalize = literal_exists
+            && rules.len() == 1
+            && rules[0].identity.process_type == ProcessType::NORMALIZE
+            && parsed[0][0].alternatives.len() == 1;
         if options.literal_queries
             && literal_exists
             && options.position_plan == PositionPlan::Resume
             && matches!(options.literal_proofs, LiteralProofs::Fixed)
+            && !fixed_single_normalize
         {
             options.literal_proofs = LiteralProofs::Adaptive;
         }
@@ -201,7 +206,12 @@ impl Compiled {
             Vec::new()
         };
         if !shared_literals.is_empty() {
-            indexes.push(Index::build(&shared_literals, false, options.backend)?);
+            indexes.push(Index::build(
+                &shared_literals,
+                false,
+                options.backend,
+                false,
+            )?);
         }
         let mut groups = Vec::with_capacity(pipelines.len());
         let intern = options.intern_indexes && pipelines.len() > 1;
@@ -217,14 +227,24 @@ impl Compiled {
                         Entry::Occupied(entry) => *entry.get(),
                         Entry::Vacant(entry) => {
                             let index = indexes.len();
-                            indexes.push(Index::build(&entry.key().0, probe, options.backend)?);
+                            indexes.push(Index::build(
+                                &entry.key().0,
+                                probe,
+                                options.backend,
+                                false,
+                            )?);
                             entry.insert(index);
                             index
                         }
                     }
                 } else {
                     let index = indexes.len();
-                    indexes.push(Index::build(&literals, probe, options.backend)?);
+                    indexes.push(Index::build(
+                        &literals,
+                        probe,
+                        options.backend,
+                        options.production_routes,
+                    )?);
                     index
                 };
             } else if literals.len() != shared_literals.len() {
@@ -240,18 +260,13 @@ impl Compiled {
             groups.push(group);
         }
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
-        let ascii_normalize_fallback = groups.iter().any(|group| {
-            group.pipeline == ProcessType::NORMALIZE && group.single_literal_proof(usize::MAX)
-        });
         Ok(Self {
             rules,
             groups,
             indexes,
             literal_exists,
             has_shared_facts,
-            literal_queries: options.literal_queries && literal_exists,
-            production_routes: options.production_routes,
-            ascii_normalize_fallback,
+            literal_queries: options.literal_queries && literal_exists && !fixed_single_normalize,
             position_plan: if literal_exists {
                 options.position_plan
             } else {
@@ -276,7 +291,12 @@ impl Compiled {
         self.literal_exists.then(|| {
             self.groups.iter().any(|group| {
                 let index = &self.indexes[group.index];
-                if group.shared_pattern_ids.is_empty() {
+                if group.pipeline == ProcessType::DELETE
+                    && text.len() > 64
+                    && group.single_literal_proof(text.len())
+                {
+                    index.is_match_in_delete_view(text)
+                } else if group.shared_pattern_ids.is_empty() {
                     index.is_match_in_view(group.pipeline, text)
                 } else {
                     let view = group.pipeline.apply(text);
@@ -373,6 +393,24 @@ impl Group {
         } else {
             LiteralProof::Direct
         };
+        const GUARDED_FANOUT: usize = 8;
+        let guarded_rules = (options.production_routes
+            && literals.len() == 1
+            && segments.len() == rules.len()
+            && subscribers.len() >= GUARDED_FANOUT
+            && subscribers
+                .iter()
+                .any(|subscriber| subscriber.guard != UNCONDITIONAL)
+            && segments
+                .iter()
+                .all(|segment| segment.threshold == 1 && !segment.negative))
+        .then(|| {
+            let mut guards = vec![0; rules.len()];
+            for subscriber in &subscribers {
+                guards[segments[subscriber.segment].local_rule] |= subscriber.guard;
+            }
+            guards
+        });
         (
             Self {
                 pipeline,
@@ -385,6 +423,7 @@ impl Group {
                 subscribers,
                 fact_slots,
                 fact_limits,
+                guarded_rules,
             },
             literals,
         )
@@ -400,6 +439,23 @@ impl Group {
                 LiteralProof::ShortInput => input_len <= 64,
                 LiteralProof::Direct => true,
             }
+    }
+
+    pub(crate) fn guarded_single_literal(&self) -> Option<&[Guard]> {
+        self.guarded_rules.as_deref()
+    }
+
+    pub(crate) fn observed_guard_classes(&self, index: &Index, text: &str) -> Guard {
+        let mut classes = 0;
+        let _ = index.occurrences(text, |_, span| {
+            classes |= check_boundaries(text.as_bytes(), &span);
+            if classes & ALL_GUARDS_ACCEPT_CLASS != 0 {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        });
+        classes
     }
 
     /// Enumerate exact hits without applying guards. The compiler must

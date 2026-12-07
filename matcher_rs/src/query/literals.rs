@@ -205,10 +205,6 @@ impl Compiled {
             if self.position_plan != PositionPlan::General
                 && group.single_literal_proof(text.len())
                 && group.pipeline.one_stage()
-                // Resume would materialize the whole ASCII normalization
-                // suffix after a prefix miss; the general first-query path
-                // can stream this common no-op transformation more cheaply.
-                && !(group.pipeline == ProcessType::NORMALIZE && text.is_ascii())
             {
                 let range = positional_literal_range(
                     &self.indexes[group.index],
