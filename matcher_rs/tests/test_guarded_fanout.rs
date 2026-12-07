@@ -38,6 +38,17 @@ fn guarded_fanout_unions_boundary_classes_across_repeated_hits() {
         assert_eq!(ids(&candidate, input), ids(&fixed, input));
         assert_eq!(candidate.is_match("Xneedle"), fixed.is_match("Xneedle"));
         assert_eq!(ids(&candidate, "Xneedle"), ids(&fixed, "Xneedle"));
+        let long_input = format!("{} needleX Xneedle", " filler".repeat(4_096));
+        let candidate_first = candidate.find_first_match(&long_input).unwrap();
+        assert_eq!(
+            candidate_first,
+            fixed.find_first_match(&long_input).unwrap()
+        );
+        assert_eq!(
+            candidate_first.range,
+            long_input.find("needle").unwrap()..long_input.find("needle").unwrap() + 6
+        );
+        assert_eq!(candidate_first.rule.id, 0);
         for input in ["needleX", "Xneedle", "needle", "xneedlex", ""] {
             assert_eq!(ids(&candidate, input), ids(&fixed, input), "{input:?}");
         }

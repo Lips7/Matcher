@@ -487,6 +487,15 @@ impl Group {
     /// Every rule needs exactly one unconditional occurrence of the sole
     /// literal in this index.
     #[inline]
+    pub(crate) fn positional_literal_proof(&self) -> bool {
+        self.shared_pattern_ids.is_empty()
+            && matches!(
+                self.literal_proof,
+                LiteralProof::ShortInput | LiteralProof::Direct
+            )
+    }
+
+    #[inline]
     pub(crate) fn single_literal_proof(&self, input_len: usize) -> bool {
         self.shared_pattern_ids.is_empty()
             && match self.literal_proof {

@@ -193,7 +193,7 @@ impl Compiled {
     pub(crate) fn first_literal(&self, text: &str) -> Option<PositionedMatch<'_>> {
         if let [group] = self.groups.as_slice()
             && group.pipeline == ProcessType::NONE
-            && group.single_literal_proof(text.len())
+            && group.positional_literal_proof()
         {
             return self.indexes[group.index]
                 .first_literal(text)
