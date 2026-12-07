@@ -141,6 +141,22 @@ impl Index {
         Some(start..start + finder.needle().len())
     }
 
+    fn delete_required_byte(&self) -> u8 {
+        let Self::Literal { finder, .. } = self else {
+            unreachable!("the delete prefilter requires a single-literal index");
+        };
+        *finder
+            .needle()
+            .last()
+            .expect("indexed literals are nonempty")
+    }
+
+    /// A delete-only transform cannot produce a literal's final byte if it is
+    /// absent from the original input.
+    pub(crate) fn is_delete_literal_possible(&self, text: &str) -> bool {
+        memchr::memchr(self.delete_required_byte(), text.as_bytes()).is_some()
+    }
+
     /// For one literal and one transform, probe for an early proof without
     /// allocating the view. If the prefix cannot prove a match, use the exact
     /// materialized path for the full input, including across the probe edge.
@@ -179,13 +195,7 @@ impl Index {
     /// Apply this after the cheap transformed-prefix proof to skip a full
     /// projection on obvious misses.
     pub(crate) fn is_match_in_delete_view(&self, text: &str) -> bool {
-        let Self::Literal { finder, .. } = self else {
-            unreachable!("the delete prefilter requires a single-literal index");
-        };
-        let required = *finder
-            .needle()
-            .last()
-            .expect("indexed literals are nonempty");
+        let required = self.delete_required_byte();
         self.is_match_in_view_filtered(ProcessType::DELETE, text, Some(required))
     }
 

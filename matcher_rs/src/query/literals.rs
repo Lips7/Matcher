@@ -44,6 +44,8 @@ fn positional_literal_range(
             let mut prefix = pipeline.projected(&text[..end]);
             if let Some(span) = index.first_literal(&prefix.text) {
                 Some(prefix.original(span))
+            } else if pipeline == ProcessType::DELETE && !index.is_delete_literal_possible(text) {
+                None
             } else {
                 prefix.resume_one_stage(pipeline, text, end);
                 index

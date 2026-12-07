@@ -818,4 +818,11 @@ fn position_resume_matches_full_projection_across_join_and_omitted_input() {
     let resumed = delete_resume.find_first_match(&deleted).unwrap();
     assert_eq!(resumed, fixed);
     assert_eq!(resumed.range, 62..65);
+
+    let absent = format!("{}-", "x-".repeat(80));
+    assert_eq!(
+        delete_resume.find_first_match(&absent),
+        delete.find_first_match(&absent)
+    );
+    assert!(delete_resume.find_first_match(&absent).is_none());
 }
