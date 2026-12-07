@@ -439,3 +439,11 @@ python3 scripts/run_paired_matrix.py \
 64 字节源前缀的第一版在混合扩展早命中格将布尔查询从 69.92 µs 降至 95.4 ns。晚命中和未命中的 95% 耗时比区间分别为 [1.0164, 1.0220] 和 [1.0123, 1.0170]。两格确认超过 +1%。该版本的定向样本见 `target/matcher-fused-multistage/targeted-results/`。
 
 修订将探测限制在至少 8 KiB 的输入，首 16 字节包含非 ASCII 字节时才尝试。源前缀预算为 16 字节，映射遍历上限为 96 步，输出上限为 128 字节。提前证明仍保留，探测失败后的额外工作随预算封顶。十轮复测中，早命中从 69.82 µs 降至 96.4 ns。新增晚命中和未命中格的 95% 耗时比上界分别为 1.0090 和 1.0092。Delete 布尔与 Romanize 早命中定位对照也达到门槛。源码和运行证据见 `target/matcher-fused-multistage/targeted-gated-results/`。完整平台矩阵仍需在此修订上确认。
+
+### `6a6747e` 的 Apple M4 验收
+
+在 Rex 中对完整 37 个夹具的布尔、穷举和定位运行十轮同进程配对。每轮重新核对结果及定位指纹。111 格中 101 格达到 +1% 门槛，10 格待判定，未确认回退。混合扩展早命中的中位耗时为默认 112 ns、固定 100.50 µs。晚命中和未命中区间分别为 [1.0056, 1.0228]、[1.0022, 1.0212]，本轮区间仍跨过 +1%。其余八格为 `ascii-long-late/all-reuse`、`boundary-repeats/all-reuse`、`boundary-repeats/first`、`delete-miss/first`、`emoji-short/exists`、`fanout-specialized-hit-256/exists`、`late-veto/first`、`state-dict-dense/exists`。原始计时见 `target/fused-mac-qual/paired/`，同目录外的选择 JSON 只用于指定全量夹具。
+
+冻结 v1 五轮对照的 64 个等工作量查询格均校验指纹，56 格达到门槛。其余八格在第五轮出现同向时延波动。保留全部样本，另外对所涉五个夹具做了十轮配对。八个未决格的上界均低于 0.73，当前提交的 64 个查询格均有达标记录。构建数据单独记录，`fanout-dense-10000` 的构建中位耗时比约为 1.81，95% 区间 [1.77, 2.42]。两组原始对照分别见 `target/fused-mac-qual/v1-paired-5/` 和 `target/fused-mac-qual/v1-paired-targeted/`。
+
+同一干净提交通过 Forge `just test`、锁定依赖的全特性与无默认特性测试、`just lint-check` 和 `just build`。LLVM 全特性覆盖率测试执行了多变换回退用例，`matcher_rs/src` 行覆盖率为 94.17%（1,856/1,971），区域覆盖率为 93.17%（1,895/2,034）。资源矩阵 164 次执行均成功。十万条规则四线程冷穷举保留堆为固定 18.31 MiB、默认 384 B；密集转稀疏的进程峰值 RSS 由 80.89 MiB 降至 61.75 MiB。`cargo package --locked -p matcher_rs` 验证了 32 文件的 alpha 归档，解包后的 README 示例编译运行通过。包 SHA-256 为 `4e5d3eaad3728650e73ae7cee315f5ba3dccd98d70ae8fc7af1828c7b2aa58b8`。验收日志、覆盖率、资源报告和归档均位于 `target/fused-mac-qual/`。
