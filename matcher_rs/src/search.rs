@@ -154,14 +154,12 @@ impl Index {
     pub(crate) fn is_match_in_fused_view(&self, pipeline: ProcessType, text: &str) -> bool {
         const MIN_TEXT_BYTES: usize = 8 * 1024;
         const PROBE_BYTES: usize = 16;
-        // Bound speculative work to a short prefix, and only pay that work
-        // when Unicode processing is likely to help. The byte check avoids
-        // slicing through a UTF-8 scalar.
-        let needs_unicode = text.as_bytes()[..text.len().min(PROBE_BYTES)]
-            .iter()
-            .any(|byte| !byte.is_ascii());
+        // Only inspect the short byte prefix after the long-input gate; this
+        // avoids work on the small-input path and never slices UTF-8 text.
         if text.len() >= MIN_TEXT_BYTES
-            && needs_unicode
+            && text.as_bytes()[..PROBE_BYTES]
+                .iter()
+                .any(|byte| !byte.is_ascii())
             && let Self::Literal { finder, prefix } = self
             && !prefix.is_empty()
         {

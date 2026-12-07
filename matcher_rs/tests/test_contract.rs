@@ -207,9 +207,10 @@ fn transformed_literal_probe_and_fallback_agree_with_full_search() {
 #[cfg(feature = "_bench")]
 #[test]
 fn fused_transform_literal_probe_matches_fixed_plan_and_exact_projection() {
-    for (process, pattern, witness) in [
-        (Pt::VARIANT_NORM | Pt::ROMANIZE, "yi", "異"),
-        (Pt::DELETE | Pt::NORMALIZE, "ab", "Ａ\0Ｂ"),
+    for (process, pattern, witness, expanding_scalar) in [
+        (Pt::VARIANT_NORM | Pt::ROMANIZE, "yi", "異", "😂"),
+        (Pt::DELETE | Pt::NORMALIZE, "ab", "Ａ\0Ｂ", "Ａ"),
+        (Pt::ROMANIZE | Pt::EMOJI_NORM, "grinning_face", "😀", "◕"),
     ] {
         let production = Matcher::builder()
             .rule(process, 1, pattern)
@@ -220,11 +221,7 @@ fn fused_transform_literal_probe_matches_fixed_plan_and_exact_projection() {
             .with_fixed_plan()
             .build()
             .unwrap();
-        let expanding_prefix = if process.contains(Pt::ROMANIZE) {
-            "😂".repeat(4096)
-        } else {
-            "Ａ".repeat(8192)
-        };
+        let expanding_prefix = expanding_scalar.repeat(4096);
         for (text, expected) in [
             (format!("{witness}{}", "x".repeat(8192)), true),
             (format!("{expanding_prefix}{witness}"), true),

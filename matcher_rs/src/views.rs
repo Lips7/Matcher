@@ -81,6 +81,8 @@ impl ProcessType {
         mut consume: impl FnMut(&[u8]) -> bool,
     ) -> Option<bool> {
         const MAX_STAGES: usize = 6;
+        // Work counts mapping lookups and terminal consumer calls. Terminal
+        // replacements are passed through as whole byte slices.
         const MAX_WORK: usize = 96;
         const MAX_OUTPUT_BYTES: usize = 128;
 
@@ -206,6 +208,14 @@ fn emit_composed_char(
     };
 
     if let Some(replacement) = stage.replacement(ch) {
+        if remaining_stages.is_empty() {
+            if replacement.is_empty() {
+                return Some(false);
+            }
+            *work_left = work_left.checked_sub(1)?;
+            *output_bytes_left = output_bytes_left.checked_sub(replacement.len())?;
+            return Some(consume(replacement.as_bytes()));
+        }
         for next in replacement.chars() {
             let result = emit_composed_char(
                 next,
