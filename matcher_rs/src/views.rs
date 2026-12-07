@@ -71,6 +71,55 @@ impl ProcessType {
         false
     }
 
+    /// Compose multiple scalar mappings over a bounded source prefix without
+    /// materializing intermediate transformed strings. `None` means the work
+    /// or output budget was exhausted and requires the exact fallback.
+    pub(crate) fn probe_prefix_fused(
+        self,
+        text: &str,
+        limit: usize,
+        mut consume: impl FnMut(&[u8]) -> bool,
+    ) -> Option<bool> {
+        const MAX_STAGES: usize = 6;
+        const MAX_WORK: usize = 96;
+        const MAX_OUTPUT_BYTES: usize = 128;
+
+        let mut stages = [&VARIANT; MAX_STAGES];
+        let mut stage_count = 0;
+        for stage in self.stages() {
+            if stage_count == MAX_STAGES {
+                return None;
+            }
+            stages[stage_count] = stage;
+            stage_count += 1;
+        }
+        if stage_count < 2 {
+            return None;
+        }
+
+        let mut work_left = MAX_WORK;
+        let mut output_bytes_left = MAX_OUTPUT_BYTES;
+        let mut encoded = [0; 4];
+        for (offset, ch) in text.char_indices() {
+            if offset >= limit {
+                break;
+            }
+            match emit_composed_char(
+                ch,
+                &stages[..stage_count],
+                &mut work_left,
+                &mut output_bytes_left,
+                &mut encoded,
+                &mut consume,
+            ) {
+                Some(true) => return Some(true),
+                Some(false) => {}
+                None => return None,
+            }
+        }
+        Some(false)
+    }
+
     pub(crate) fn one_stage(self) -> bool {
         self != Self::NONE && self.bits().count_ones() == 1
     }
@@ -138,6 +187,48 @@ impl Mapping {
             return None;
         }
         Some(&self.values[read_u32(self.offsets, id - 1)..read_u32(self.offsets, id)])
+    }
+}
+
+fn emit_composed_char(
+    ch: char,
+    stages: &[&'static Mapping],
+    work_left: &mut usize,
+    output_bytes_left: &mut usize,
+    encoded: &mut [u8; 4],
+    consume: &mut impl FnMut(&[u8]) -> bool,
+) -> Option<bool> {
+    *work_left = work_left.checked_sub(1)?;
+    let Some((stage, remaining_stages)) = stages.split_first() else {
+        let bytes = ch.encode_utf8(encoded).as_bytes();
+        *output_bytes_left = output_bytes_left.checked_sub(bytes.len())?;
+        return Some(consume(bytes));
+    };
+
+    if let Some(replacement) = stage.replacement(ch) {
+        for next in replacement.chars() {
+            let result = emit_composed_char(
+                next,
+                remaining_stages,
+                work_left,
+                output_bytes_left,
+                encoded,
+                consume,
+            );
+            if result != Some(false) {
+                return result;
+            }
+        }
+        Some(false)
+    } else {
+        emit_composed_char(
+            ch,
+            remaining_stages,
+            work_left,
+            output_bytes_left,
+            encoded,
+            consume,
+        )
     }
 }
 

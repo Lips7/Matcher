@@ -60,6 +60,7 @@ enum ExistencePlan {
     General,
     OriginalLiteral,
     Views,
+    FusedViews,
 }
 
 pub(crate) struct Compiled {
@@ -226,9 +227,14 @@ impl Compiled {
         for (pipeline, rules) in pipelines {
             let (mut group, literals) = Group::build(pipeline, rules, &parsed, &options);
             if shared_literals.is_empty() {
-                let probe = literals.len() == 1
-                    && (literal_exists || group.literal_proof != LiteralProof::Evaluate)
-                    && pipeline.one_stage();
+                let single_literal = literals.len() == 1
+                    && (literal_exists || group.literal_proof != LiteralProof::Evaluate);
+                let fused_probe = options.production_routes
+                    && literal_exists
+                    && group.literal_proof == LiteralProof::Direct
+                    && group.dispatch.len() == 1
+                    && pipeline.bits().count_ones() > 1;
+                let probe = single_literal && (pipeline.one_stage() || fused_probe);
                 group.index = if intern {
                     match index_by_literals.entry((literals, probe)) {
                         Entry::Occupied(entry) => *entry.get(),
@@ -276,6 +282,16 @@ impl Compiled {
             && groups[0].shared_pattern_ids.is_empty()
         {
             ExistencePlan::OriginalLiteral
+        } else if options.production_routes
+            && shared_literals.is_empty()
+            && groups.iter().any(|group| {
+                group.dispatch.len() == 1
+                    && group.literal_proof == LiteralProof::Direct
+                    && group.shared_pattern_ids.is_empty()
+                    && group.pipeline.bits().count_ones() > 1
+            })
+        {
+            ExistencePlan::FusedViews
         } else {
             ExistencePlan::Views
         };
@@ -310,28 +326,41 @@ impl Compiled {
         match self.existence_plan {
             ExistencePlan::General => None,
             ExistencePlan::OriginalLiteral => Some(self.indexes[0].is_match(text)),
-            ExistencePlan::Views => Some(self.groups.iter().any(|group| {
-                let index = &self.indexes[group.index];
-                if group.pipeline == ProcessType::DELETE
-                    && text.len() > 64
-                    && group.single_literal_proof(text.len())
-                {
-                    index.is_match_in_delete_view(text)
-                } else if group.shared_pattern_ids.is_empty() {
-                    index.is_match_in_view(group.pipeline, text)
-                } else {
-                    let view = group.pipeline.apply(text);
-                    index
-                        .occurrences(&view, |pattern, _| {
-                            match group.shared_pattern_ids.binary_search(&pattern) {
-                                Ok(_) => ControlFlow::Break(()),
-                                Err(_) => ControlFlow::Continue(()),
-                            }
-                        })
-                        .is_break()
-                }
-            })),
+            ExistencePlan::Views => Some(self.exists_in_views::<false>(text)),
+            ExistencePlan::FusedViews => Some(self.exists_in_views::<true>(text)),
         }
+    }
+
+    fn exists_in_views<const FUSED: bool>(&self, text: &str) -> bool {
+        self.groups.iter().any(|group| {
+            let index = &self.indexes[group.index];
+            if FUSED
+                && group.dispatch.len() == 1
+                && group.literal_proof == LiteralProof::Direct
+                && group.shared_pattern_ids.is_empty()
+                && group.pipeline.bits().count_ones() > 1
+            {
+                return index.is_match_in_fused_view(group.pipeline, text);
+            }
+            if group.pipeline == ProcessType::DELETE
+                && text.len() > 64
+                && group.single_literal_proof(text.len())
+            {
+                index.is_match_in_delete_view(text)
+            } else if group.shared_pattern_ids.is_empty() {
+                index.is_match_in_view(group.pipeline, text)
+            } else {
+                let view = group.pipeline.apply(text);
+                index
+                    .occurrences(&view, |pattern, _| {
+                        match group.shared_pattern_ids.binary_search(&pattern) {
+                            Ok(_) => ControlFlow::Break(()),
+                            Err(_) => ControlFlow::Continue(()),
+                        }
+                    })
+                    .is_break()
+            }
+        })
     }
 }
 
@@ -607,6 +636,12 @@ mod tests {
             }],
             CompileOptions {
                 production_routes,
+                literal_queries: production_routes,
+                position_plan: if production_routes {
+                    super::PositionPlan::Resume
+                } else {
+                    super::PositionPlan::General
+                },
                 ..CompileOptions::default()
             },
         )
@@ -626,6 +661,22 @@ mod tests {
         ));
         assert!(matches!(
             existence_plan(ProcessType::NORMALIZE, "needle", true),
+            ExistencePlan::Views
+        ));
+        assert!(matches!(
+            existence_plan(
+                ProcessType::VARIANT_NORM | ProcessType::ROMANIZE,
+                "needle",
+                true
+            ),
+            ExistencePlan::FusedViews
+        ));
+        assert!(matches!(
+            existence_plan(
+                ProcessType::VARIANT_NORM | ProcessType::ROMANIZE,
+                "needle",
+                false
+            ),
             ExistencePlan::Views
         ));
         assert!(matches!(

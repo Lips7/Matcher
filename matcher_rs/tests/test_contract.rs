@@ -206,6 +206,40 @@ fn transformed_literal_probe_and_fallback_agree_with_full_search() {
 
 #[cfg(feature = "_bench")]
 #[test]
+fn fused_transform_literal_probe_matches_fixed_plan_and_exact_projection() {
+    for (process, pattern, witness) in [
+        (Pt::VARIANT_NORM | Pt::ROMANIZE, "yi", "異"),
+        (Pt::DELETE | Pt::NORMALIZE, "ab", "Ａ\0Ｂ"),
+    ] {
+        let production = Matcher::builder()
+            .rule(process, 1, pattern)
+            .build()
+            .unwrap();
+        let fixed = Matcher::builder()
+            .rule(process, 1, pattern)
+            .with_fixed_plan()
+            .build()
+            .unwrap();
+        let expanding_prefix = if process.contains(Pt::ROMANIZE) {
+            "😂".repeat(4096)
+        } else {
+            "Ａ".repeat(8192)
+        };
+        for (text, expected) in [
+            (format!("{witness}{}", "x".repeat(8192)), true),
+            (format!("{expanding_prefix}{witness}"), true),
+            (expanding_prefix, false),
+        ] {
+            let exact = !production.process(&text).is_empty();
+            assert_eq!(exact, expected, "{process:?} {text:?}");
+            assert_eq!(production.is_match(&text), exact, "{process:?} {text:?}");
+            assert_eq!(fixed.is_match(&text), exact, "{process:?} {text:?}");
+        }
+    }
+}
+
+#[cfg(feature = "_bench")]
+#[test]
 fn shared_literal_facts_preserve_thresholds_and_positioned_evidence() {
     let build = |direct| {
         let mut builder = Matcher::builder();

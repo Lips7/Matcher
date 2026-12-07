@@ -148,6 +148,35 @@ impl Index {
         self.is_match_in_view_filtered(pipeline, text, None)
     }
 
+    /// Compose a multi-stage scalar mapping over a bounded prefix to prove an
+    /// early literal hit without allocating intermediate views. Any miss or
+    /// budget abort uses the exact fully materialized path.
+    pub(crate) fn is_match_in_fused_view(&self, pipeline: ProcessType, text: &str) -> bool {
+        const MIN_TEXT_BYTES: usize = 8 * 1024;
+        const PROBE_BYTES: usize = 16;
+        // Bound speculative work to a short prefix, and only pay that work
+        // when Unicode processing is likely to help. The byte check avoids
+        // slicing through a UTF-8 scalar.
+        let needs_unicode = text.as_bytes()[..text.len().min(PROBE_BYTES)]
+            .iter()
+            .any(|byte| !byte.is_ascii());
+        if text.len() >= MIN_TEXT_BYTES
+            && needs_unicode
+            && let Self::Literal { finder, prefix } = self
+            && !prefix.is_empty()
+        {
+            let needle = finder.needle();
+            let mut matched = 0;
+            if pipeline.probe_prefix_fused(text, PROBE_BYTES, |bytes| {
+                kmp_consume(needle, prefix, &mut matched, bytes)
+            }) == Some(true)
+            {
+                return true;
+            }
+        }
+        self.is_match(&pipeline.apply(text))
+    }
+
     /// Delete only removes bytes, so a missing needle byte rules out a match.
     /// Apply this after the cheap transformed-prefix proof to skip a full
     /// projection on obvious misses.
@@ -172,25 +201,15 @@ impl Index {
         if pipeline == ProcessType::NONE {
             return self.is_match(text);
         }
-        if text.len() > PROBE_BYTES
+        if pipeline.one_stage()
+            && text.len() > PROBE_BYTES
             && let Self::Literal { finder, prefix } = self
             && !prefix.is_empty()
         {
             let needle = finder.needle();
             let mut matched = 0;
             if pipeline.probe_prefix(text, PROBE_BYTES, |bytes| {
-                for &byte in bytes {
-                    while matched > 0 && needle[matched] != byte {
-                        matched = prefix[matched - 1];
-                    }
-                    if needle[matched] == byte {
-                        matched += 1;
-                        if matched == needle.len() {
-                            return true;
-                        }
-                    }
-                }
-                false
+                kmp_consume(needle, prefix, &mut matched, bytes)
             }) {
                 return true;
             }
@@ -253,6 +272,22 @@ impl Index {
         }
         ControlFlow::Continue(())
     }
+}
+
+#[inline(always)]
+fn kmp_consume(needle: &[u8], prefix: &[usize], matched: &mut usize, bytes: &[u8]) -> bool {
+    for &byte in bytes {
+        while *matched > 0 && needle[*matched] != byte {
+            *matched = prefix[*matched - 1];
+        }
+        if needle[*matched] == byte {
+            *matched += 1;
+            if *matched == needle.len() {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn shared_unicode_prefix(literals: &[&str]) -> Option<Finder<'static>> {

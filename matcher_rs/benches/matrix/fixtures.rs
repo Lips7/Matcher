@@ -100,8 +100,26 @@ pub fn cases() -> Vec<Case> {
             &"中😀 ".repeat(2_048),
             1,
         ),
+        case(
+            "mixed-expanded-late-hit",
+            16 | 64,
+            "grinning_face",
+            &format!("{}😀", "😂".repeat(4_095)),
+            1,
+        ),
+        case(
+            "mixed-expanded-miss",
+            16 | 64,
+            "grinning_face",
+            &"中文  ".repeat(2_048),
+            0,
+        ),
     ];
-    cases.last_mut().unwrap().equivalent = false;
+    for case in &mut cases {
+        if case.name.starts_with("mixed-expanded") {
+            case.equivalent = false;
+        }
+    }
 
     for (name, count, text) in [
         ("fanout-sparse-1000", 1_000, " token ".to_owned()),
