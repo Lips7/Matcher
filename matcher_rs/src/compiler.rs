@@ -273,15 +273,20 @@ impl Compiled {
             groups.push(group);
         }
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
-        let existence_plan = if !literal_exists {
-            ExistencePlan::General
-        } else if options.production_routes
+        let original_literal_exists = options.production_routes
             && groups.len() == 1
             && groups[0].pipeline == ProcessType::NONE
             && groups[0].dispatch.len() == 1
             && groups[0].shared_pattern_ids.is_empty()
-        {
+            && (literal_exists
+                || groups[0]
+                    .guarded_rules
+                    .as_ref()
+                    .is_some_and(|guards| guards.contains(&UNCONDITIONAL)));
+        let existence_plan = if original_literal_exists {
             ExistencePlan::OriginalLiteral
+        } else if !literal_exists {
+            ExistencePlan::General
         } else if options.production_routes
             && shared_literals.is_empty()
             && groups.iter().any(|group| {
