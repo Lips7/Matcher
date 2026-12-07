@@ -55,11 +55,18 @@ enum LiteralProof {
     Direct,
 }
 
+#[derive(Clone, Copy)]
+enum ExistencePlan {
+    General,
+    OriginalLiteral,
+    Views,
+}
+
 pub(crate) struct Compiled {
     pub rules: Vec<Rule>,
     pub groups: Vec<Group>,
     pub indexes: Vec<Index>,
-    literal_exists: bool,
+    existence_plan: ExistencePlan,
     pub has_shared_facts: bool,
     pub literal_queries: bool,
     pub position_plan: PositionPlan,
@@ -260,11 +267,23 @@ impl Compiled {
             groups.push(group);
         }
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
+        let existence_plan = if !literal_exists {
+            ExistencePlan::General
+        } else if options.production_routes
+            && groups.len() == 1
+            && groups[0].pipeline == ProcessType::NONE
+            && groups[0].dispatch.len() == 1
+            && groups[0].shared_pattern_ids.is_empty()
+        {
+            ExistencePlan::OriginalLiteral
+        } else {
+            ExistencePlan::Views
+        };
         Ok(Self {
             rules,
             groups,
             indexes,
-            literal_exists,
+            existence_plan,
             has_shared_facts,
             literal_queries: options.literal_queries && literal_exists && !fixed_single_normalize,
             position_plan: if literal_exists {
@@ -288,8 +307,10 @@ impl Compiled {
 
     #[inline]
     pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
-        self.literal_exists.then(|| {
-            self.groups.iter().any(|group| {
+        match self.existence_plan {
+            ExistencePlan::General => None,
+            ExistencePlan::OriginalLiteral => Some(self.indexes[0].is_match(text)),
+            ExistencePlan::Views => Some(self.groups.iter().any(|group| {
                 let index = &self.indexes[group.index];
                 if group.pipeline == ProcessType::DELETE
                     && text.len() > 64
@@ -309,8 +330,8 @@ impl Compiled {
                         })
                         .is_break()
                 }
-            })
-        })
+            })),
+        }
     }
 }
 
@@ -566,4 +587,54 @@ fn check_boundaries(text: &[u8], span: &Range<usize>) -> Guard {
     let left = span.start == 0 || !word(text[span.start - 1]) || !word(text[span.start]);
     let right = span.end == text.len() || !word(text[span.end - 1]) || !word(text[span.end]);
     1 << (u8::from(left) | (u8::from(right) << 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CompileOptions, Compiled, ExistencePlan, RuleSpec};
+    use crate::views::ProcessType;
+
+    fn existence_plan(
+        process_type: ProcessType,
+        expression: &str,
+        production_routes: bool,
+    ) -> ExistencePlan {
+        Compiled::build(
+            vec![RuleSpec {
+                process_type,
+                id: 1,
+                expression: expression.into(),
+            }],
+            CompileOptions {
+                production_routes,
+                ..CompileOptions::default()
+            },
+        )
+        .unwrap()
+        .existence_plan
+    }
+
+    #[test]
+    fn original_literal_existence_route_is_narrowly_eligible() {
+        assert!(matches!(
+            existence_plan(ProcessType::NONE, "needle", true),
+            ExistencePlan::OriginalLiteral
+        ));
+        assert!(matches!(
+            existence_plan(ProcessType::NONE, "needle", false),
+            ExistencePlan::Views
+        ));
+        assert!(matches!(
+            existence_plan(ProcessType::NORMALIZE, "needle", true),
+            ExistencePlan::Views
+        ));
+        assert!(matches!(
+            existence_plan(ProcessType::NONE, r"\bneedle\b", true),
+            ExistencePlan::General
+        ));
+        assert!(matches!(
+            existence_plan(ProcessType::NONE, "needle&end", true),
+            ExistencePlan::General
+        ));
+    }
 }
