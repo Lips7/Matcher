@@ -410,6 +410,8 @@ python3 scripts/compare_rust_matrix.py --plans default --rounds 10 \
 
 同一提交的 Forge 格式、Clippy、文档、快速测试和 release 构建通过。两个迁移后的 Rust fuzz 目标使用 pinned nightly LLVM 和 ASan 各运行 100 次。资源矩阵的 164 次探针均通过。十万规则四线程冷穷举的保留堆为 18.31 MiB 对 384 B，进程峰值 RSS 为 60.14 MiB 对 51.52 MiB。密集转稀疏的进程峰值 RSS 为 81.92 MiB 对 61.70 MiB。Rust alpha 包的 30 文件归档经 Cargo 验证，随包 README 示例从解包后的 crate 编译并运行通过。
 
-覆盖率报告的总计包含依赖和测试文件。按报告中 `matcher_rs/src/` 的八个文件汇总，1,671 行覆盖 1,398 行，行覆盖率为 83.66%。本修订的全特性、无默认特性和文档测试仍需补跑。
+覆盖率报告的总计包含依赖和测试文件。按报告中 `matcher_rs/src/` 的八个文件汇总，1,671 行覆盖 1,398 行，行覆盖率为 83.66%。`29eb790` 的 Forge 文档测试、锁定依赖的全特性和无默认特性测试通过，记录见 `target/direct-exists-test-matrix/`。
+
+对冻结 v1 剩余两个带边界的高扇出布尔格进行十轮定向比较。空结果格和命中格的 95% 耗时比上界分别为 0.9642 和 0.9285。至此，冻结 v1 对照的 64 个等工作量查询格均有通过 +1% 门槛的记录。定向样本见 `target/direct-exists-fanout-v1/`。
 
 配对计时与复跑源码见 `target/matcher-singleliteral-candidate/`，完整矩阵见 `target/direct-exists-fixed-paired/` 和 `target/direct-exists-v1-paired-5/`，资源、包验证与覆盖率报告见 `target/direct-exists-resource-full/`、`target/direct-exists-package/` 和 `target/direct-exists-coverage/`。
