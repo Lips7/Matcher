@@ -21,47 +21,6 @@ impl fmt::Display for RuleError {
 
 impl Error for RuleError {}
 
-#[derive(Debug)]
-pub enum BuildError {
-    NoRules,
-    InvalidProcessType {
-        id: u32,
-        bits: u8,
-    },
-    InvalidRule {
-        id: u32,
-        reason: RuleError,
-    },
-    SearchIndex(aho_corasick::BuildError),
-    #[cfg(feature = "_bench")]
-    ExperimentalIndex(daachorse::errors::DaachorseError),
-}
-
-impl fmt::Display for BuildError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoRules => f.write_str("provide at least one rule"),
-            Self::InvalidProcessType { id, bits } => {
-                write!(f, "rule {id} has invalid process type bits {bits:#04x}")
-            }
-            Self::InvalidRule { id, reason } => write!(f, "rule {id}: {reason}"),
-            Self::SearchIndex(error) => write!(f, "building the search index: {error}"),
-            #[cfg(feature = "_bench")]
-            Self::ExperimentalIndex(error) => write!(f, "building the search index: {error}"),
-        }
-    }
-}
-
-impl Error for BuildError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::InvalidRule { reason, .. } => Some(reason),
-            Self::SearchIndex(error) => Some(error),
-            _ => None,
-        }
-    }
-}
-
 /// Truth table indexed by (left word edge, right word edge).
 pub(crate) type Guard = u8;
 pub(crate) const UNCONDITIONAL: Guard = 0b1111;

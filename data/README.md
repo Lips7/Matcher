@@ -1,6 +1,6 @@
-# Benchmark Data
+# Text and word corpora
 
-Test data used by benchmarks (`matcher_rs/benches/bench.rs`) and profiling examples.
+Reusable inputs for experiments with text matching.
 
 ## Haystacks (`text/`)
 
@@ -16,4 +16,4 @@ Test data used by benchmarks (`matcher_rs/benches/bench.rs`) and profiling examp
 | `word/cn/jieba.txt` | ~349K | Chinese word list (jieba segmentation dictionary) |
 | `word/en/dictionary.txt` | ~123K | English word list |
 
-Benchmarks sample subsets of these lists (e.g., 100K patterns) to construct matchers, then scan the corresponding haystack.
+Sample subsets of the word lists to construct matchers and scan the corresponding haystack.

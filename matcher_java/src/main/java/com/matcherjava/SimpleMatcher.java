@@ -88,7 +88,6 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
   /**
    * Returns the earliest original-text match as UTF-8 byte offsets, or null.
    *
-   * @throws UnsupportedOperationException unless built with matcher_v2
    */
   public PositionedMatch findFirstMatch(String text) {
     checkClosed();

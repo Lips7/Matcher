@@ -20,19 +20,14 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: nightly
+          toolchain: nightly-2026-11-13
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-all-features,cargo-nextest
       - name: Build
         run: cargo build --release --verbose
       - name: Test
-        run: |
-          cargo all-features nextest run
-          cargo test --doc
+        run: cargo test --locked -p matcher_rs --all-features
         working-directory: matcher_rs
       - name: Doc
         run: cargo doc
@@ -46,7 +41,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: nightly
+          toolchain: nightly-2026-11-13
       - name: Publish
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}

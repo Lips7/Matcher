@@ -185,7 +185,7 @@ class SimpleMatcher:
         """
 
     def find_first_match(self, text: str) -> PositionedMatch | None:
-        """Return the earliest original-text match. Requires the matcher_v2 build feature."""
+        """Return the earliest original-text match."""
 
     def batch_is_match(self, texts: list[str]) -> list[bool]:
         """

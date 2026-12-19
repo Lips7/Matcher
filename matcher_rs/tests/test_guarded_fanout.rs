@@ -1,28 +1,28 @@
-use matcher_rs::{Matcher, ProcessType};
+use matcher_rs::{ProcessType, SimpleMatcher};
 
-fn matcher(builder: matcher_rs::MatcherBuilder) -> Matcher {
+fn matcher(builder: matcher_rs::SimpleMatcherBuilder) -> SimpleMatcher {
     builder
-        .rule(ProcessType::NONE, 0, r"\bneedle")
-        .rule(ProcessType::NONE, 1, r"needle\b")
-        .rule(ProcessType::NONE, 2, r"\bneedle\b")
-        .rule(ProcessType::NONE, 3, "needle")
-        .rule(ProcessType::NONE, 4, r"\bneedle")
-        .rule(ProcessType::NONE, 5, r"needle\b")
-        .rule(ProcessType::NONE, 6, r"\bneedle\b")
-        .rule(ProcessType::NONE, 7, "needle")
+        .add_word(ProcessType::NONE, 0, r"\bneedle")
+        .add_word(ProcessType::NONE, 1, r"needle\b")
+        .add_word(ProcessType::NONE, 2, r"\bneedle\b")
+        .add_word(ProcessType::NONE, 3, "needle")
+        .add_word(ProcessType::NONE, 4, r"\bneedle")
+        .add_word(ProcessType::NONE, 5, r"needle\b")
+        .add_word(ProcessType::NONE, 6, r"\bneedle\b")
+        .add_word(ProcessType::NONE, 7, "needle")
         .build()
         .unwrap()
 }
 
 #[test]
 fn guarded_fanout_unions_boundary_classes_across_repeated_hits() {
-    let candidate = matcher(Matcher::builder());
+    let candidate = matcher(SimpleMatcher::builder());
     let input = "needleX Xneedle needle";
-    let ids = |matcher: &Matcher, input: &str| {
+    let ids = |matcher: &SimpleMatcher, input: &str| {
         let mut ids: Vec<_> = matcher
             .process(input)
             .into_iter()
-            .map(|hit| hit.id)
+            .map(|hit| hit.word_id)
             .collect();
         ids.sort_unstable();
         ids
@@ -34,7 +34,7 @@ fn guarded_fanout_unions_boundary_classes_across_repeated_hits() {
 
     #[cfg(feature = "_bench")]
     {
-        let fixed = matcher(Matcher::builder().with_fixed_plan());
+        let fixed = matcher(SimpleMatcher::builder().with_fixed_plan());
         assert_eq!(ids(&candidate, input), ids(&fixed, input));
         assert_eq!(candidate.is_match("Xneedle"), fixed.is_match("Xneedle"));
         assert_eq!(ids(&candidate, "Xneedle"), ids(&fixed, "Xneedle"));
@@ -45,10 +45,10 @@ fn guarded_fanout_unions_boundary_classes_across_repeated_hits() {
             fixed.find_first_match(&long_input).unwrap()
         );
         assert_eq!(
-            candidate_first.range,
+            (candidate_first.start..candidate_first.end),
             long_input.find("needle").unwrap()..long_input.find("needle").unwrap() + 6
         );
-        assert_eq!(candidate_first.rule.id, 0);
+        assert_eq!(candidate_first.result.word_id, 0);
         for input in ["needleX", "Xneedle", "needle", "xneedlex", ""] {
             assert_eq!(ids(&candidate, input), ids(&fixed, input), "{input:?}");
         }
@@ -57,15 +57,15 @@ fn guarded_fanout_unions_boundary_classes_across_repeated_hits() {
 
 #[test]
 fn all_guarded_fanout_does_not_prove_existence_without_a_boundary_hit() {
-    let candidate = Matcher::builder()
-        .rule(ProcessType::NONE, 0, r"\bneedle")
-        .rule(ProcessType::NONE, 1, r"needle\b")
-        .rule(ProcessType::NONE, 2, r"\bneedle\b")
-        .rule(ProcessType::NONE, 3, r"\bneedle")
-        .rule(ProcessType::NONE, 4, r"needle\b")
-        .rule(ProcessType::NONE, 5, r"\bneedle\b")
-        .rule(ProcessType::NONE, 6, r"\bneedle")
-        .rule(ProcessType::NONE, 7, r"needle\b")
+    let candidate = SimpleMatcher::builder()
+        .add_word(ProcessType::NONE, 0, r"\bneedle")
+        .add_word(ProcessType::NONE, 1, r"needle\b")
+        .add_word(ProcessType::NONE, 2, r"\bneedle\b")
+        .add_word(ProcessType::NONE, 3, r"\bneedle")
+        .add_word(ProcessType::NONE, 4, r"needle\b")
+        .add_word(ProcessType::NONE, 5, r"\bneedle\b")
+        .add_word(ProcessType::NONE, 6, r"\bneedle")
+        .add_word(ProcessType::NONE, 7, r"needle\b")
         .build()
         .unwrap();
     assert!(!candidate.is_match("xneedlex"));

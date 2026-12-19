@@ -6,13 +6,13 @@ mod outcome;
 
 use std::{hint::black_box, time::Instant};
 
-use matcher_rs::{Matcher, ProcessType};
+use matcher_rs::{ProcessType, SimpleMatcher};
 
 fn main() {
     println!("case\tquery\tmedian_ns\tmin_ns\tmax_ns\titerations");
     for case in fixtures::cases().into_iter().filter(fixtures::selected) {
         let _v1_equivalent = case.equivalent;
-        let builder = Matcher::builder();
+        let builder = SimpleMatcher::builder();
         #[cfg(feature = "_bench")]
         let builder =
             if std::env::var_os("MATCHER_SEARCH_PLAN").is_some_and(|name| name != "default") {
@@ -31,7 +31,7 @@ fn main() {
             Ok(name) => {
                 use matcher_rs::SearchBackend::*;
                 match name {
-                    "default" => Matcher::builder(),
+                    "default" => SimpleMatcher::builder(),
                     "fixed" => builder.with_fixed_plan(),
                     "auto" => builder,
                     "nfa" => builder.with_search_backend(Nfa),
@@ -72,7 +72,7 @@ fn main() {
             .rules
             .iter()
             .fold(builder, |builder, (bits, id, expression)| {
-                builder.rule(
+                builder.add_word(
                     ProcessType::from_bits(*bits).unwrap(),
                     *id,
                     expression.as_str(),
@@ -107,10 +107,13 @@ fn main() {
         fixtures::timing(case.name, "first", || {
             matcher
                 .find_first_match(black_box(&case.text))
-                .map_or(0, |hit| hit.range.end)
+                .map_or(0, |hit| hit.end)
         });
         let matched = matcher.process(&case.text);
-        fixtures::rule_set(&case, matched.iter().map(|hit| (hit.id, hit.expression)));
+        fixtures::rule_set(
+            &case,
+            matched.iter().map(|hit| (hit.word_id, hit.word.as_ref())),
+        );
         #[cfg(feature = "_bench")]
         {
             let proof = outcome::fingerprint(&matcher, &case.text);

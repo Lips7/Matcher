@@ -6,7 +6,7 @@
 use std::{env, hint::black_box, sync::Barrier, thread};
 
 use dhat::{HeapStats, Profiler};
-use matcher_rs::{Matcher, ProcessType, RuleMatch};
+use matcher_rs::{ProcessType, SimpleMatcher, SimpleResult};
 
 #[global_allocator]
 static ALLOCATOR: dhat::Alloc = dhat::Alloc;
@@ -28,8 +28,8 @@ impl Scenario {
         states: State,
         literal_queries: bool,
         fixed_plan: bool,
-    ) -> Matcher {
-        let mut builder = Matcher::builder();
+    ) -> SimpleMatcher {
+        let mut builder = SimpleMatcher::builder();
         if fixed_plan {
             builder = builder.with_fixed_plan();
         }
@@ -49,7 +49,7 @@ impl Scenario {
                 Self::Dictionary
                 | Self::DenseDictionary
                 | Self::RomanizeEarly
-                | Self::RomanizeLate => builder.rule(
+                | Self::RomanizeLate => builder.add_word(
                     match self {
                         Self::RomanizeEarly | Self::RomanizeLate => ProcessType::ROMANIZE,
                         _ if id % 2 == 0 => ProcessType::NONE,
@@ -58,7 +58,7 @@ impl Scenario {
                     id,
                     format!("word-{id:06}!"),
                 ),
-                Self::Delete => builder.rule(ProcessType::DELETE, id, "ab"),
+                Self::Delete => builder.add_word(ProcessType::DELETE, id, "ab"),
             };
         }
         builder.build().unwrap()
@@ -114,7 +114,12 @@ enum Query {
 }
 
 impl Query {
-    fn run<'a>(self, matcher: &'a Matcher, input: &str, output: &mut Vec<RuleMatch<'a>>) -> usize {
+    fn run<'a>(
+        self,
+        matcher: &'a SimpleMatcher,
+        input: &str,
+        output: &mut Vec<SimpleResult<'a>>,
+    ) -> usize {
         let input = black_box(input);
         black_box(match self {
             Self::Exists => usize::from(matcher.is_match(input)),
@@ -135,7 +140,7 @@ enum QueryPhase<'a> {
 }
 
 fn query_stats(
-    matcher: &Matcher,
+    matcher: &SimpleMatcher,
     input: &str,
     workers: usize,
     query: Query,

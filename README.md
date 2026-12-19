@@ -2,28 +2,32 @@
 
 Matcher compiles a set of Unicode text rules once and runs them against UTF-8
 messages or documents. The Rust core provides existence, exhaustive and
-earliest-position queries.
+earliest-position queries. The workspace includes [Rust](matcher_rs/README.md),
+[Python](matcher_py/README.md), [Java](matcher_java/README.md) and
+[C](matcher_c/README.md). All four use the same compiled rules.
+
+## Rust quick start
 
 ```rust
-use matcher_rs::{Matcher, ProcessType};
+use matcher_rs::{ProcessType, SimpleMatcherBuilder};
 
-let matcher = Matcher::builder()
-    .rule(ProcessType::NONE, 11, "foo&baz")
-    .rule(ProcessType::DELETE, 12, "ab")
+let matcher = SimpleMatcherBuilder::new()
+    .add_word(ProcessType::None, 11, "foo&baz")
+    .add_word(ProcessType::Delete, 12, "ab")
     .build()?;
 
 assert!(matcher.is_match("foo bar baz"));
-assert_eq!(matcher.process("foo bar baz")[0].id, 11);
+assert_eq!(matcher.process("foo bar baz")[0].word_id, 11);
 
 let hit = matcher.find_first_match("中a-b").unwrap();
-assert_eq!((hit.rule.id, hit.range), (12, 3..6));
-# Ok::<(), matcher_rs::BuildError>(())
+assert_eq!((hit.result.word_id, hit.start..hit.end), (12, 3..6));
+# Ok::<(), matcher_rs::MatcherError>(())
 ```
 
 Use `find_match` if any qualifying rule is sufficient. Results from `process`
-are unordered. `process_into` appends to a caller-owned buffer, and batch
-methods preserve input order. Positions are half-open byte ranges in the
-original string.
+are unordered. `process_into` appends to a caller-owned buffer. Each batch
+method calls its single-text counterpart and preserves input order. Positions
+are half-open byte ranges in the original string.
 
 ## Rules
 
@@ -37,21 +41,28 @@ original string.
 
 Bitflags select ordered transformations. Delete adds a companion view that
 omits Delete and applies all other selected transformations. The logical
-contract and performance work are tracked in [DESIGN-2.0.md](DESIGN-2.0.md).
+contract and performance work are tracked in [DESIGN.md](DESIGN.md).
 
 ## Migrate Rust callers from 0.15
 
-| 0.15 | 2.0 |
-| --- | --- |
-| `SimpleMatcherBuilder::new().add_word(type, id, word)` | `Matcher::builder().rule(type, id, expression)` |
-| `SimpleMatcher::new(&table)` | Register each table entry with the builder, then call `build()` |
-| `ProcessType::None`, `ProcessType::VariantNorm` | `ProcessType::NONE`, `ProcessType::VARIANT_NORM` |
-| Result `word_id` and `word` | `RuleMatch::id`, `expression` and `process_type` |
+Keep using `SimpleMatcherBuilder::new().add_word(...).build()` or pass a
+nested table directly to `SimpleMatcher::new(&table)`. The outer key is
+`ProcessType`, the inner key is a `u32` rule ID, and the value is the
+original expression. Use `SimpleTable` for borrowed strings or
+`SimpleTableSerde` for borrowed or owned strings. Results remain
+`SimpleResult { word_id, word }`. IDs may repeat across process types.
 
-Standalone transformation helpers (`text_process`, `reduce_text_process`,
-`reduce_text_process_emit`), `for_each_match`, and `batch_find_match` belong
-to the 0.15 API. In 2.0, the matcher applies the configured transformations
-when you pass the original text to a query.
+`text_process` returns the final transformation. `reduce_text_process` keeps
+the input and each changed intermediate form. `reduce_text_process_emit`
+overwrites replacement stages and preserves the split at a changed Delete
+stage. These helpers expose transformation steps independently of which views
+the matcher searches.
+
+`for_each_match` stops when the callback returns true. `batch_find_match`
+returns one optional result per input. The `rayon` feature parallelizes batch
+queries and `serde` enables numeric flag serialization and result serialization.
+The legacy `perf`, `dfa` and `simd_runtime_dispatch` feature names remain
+accepted. The 2.0 planner chooses the search strategy independently of them.
 
 Use `is_match` for a boolean and `find_match` when any one result is
 sufficient. Use `find_first_match` when ordering matters. It returns the
@@ -60,64 +71,40 @@ range, followed by canonical process type and rule ID. Continue to use
 `process_into` when reusing an output buffer.
 
 - Recheck rules that relied on intermediate transformation stages. Each
-  segment can use an eligible terminal view. With `DELETE`, the original
-  and deleted views of `a-b` can jointly satisfy `ab&a-b`.
+  segment can use an eligible terminal view. With `Delete`, the original
+  and deleted views of `a-b` can jointly satisfy `ab&a-b`. With `Delete | EmojiNorm`,
+  the companion view can match `fire` in 🔥 even though Delete removes it
+  in the full pipeline.
 - Recheck repeated alternatives. `x|x&x|x` needs two occurrences. Canonical
   alternatives that describe the same match span contribute one occurrence.
 - Handle invalid rule errors. Empty alternatives, rules without a positive
-  segment and literals that transform to empty text return `BuildError`.
-- The active workspace covers the Rust API. Python, Java and C migration
-  follows the Rust core acceptance work.
+  segment and literals that transform to empty text return `MatcherError`.
 
-## Test and measure
+## Build and test
 
-The repository pins `nightly-2026-11-13` with `rustfmt`, `clippy`, `rust-src`
-and `llvm-tools-preview`. `just` uses Forge when installed, and Forge artifacts
-go to `target/forge`. Set `MATCHER_BACKEND=llvm` to use plain Cargo and LLVM.
-The default `auto` mode falls back to Cargo when Forge is unavailable. CI uses
-direct Cargo and does not require Forge.
+Install Rust via rustup, `just`, `uv`, JDK 21 and a C compiler. The Java
+project includes its Maven wrapper. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for the development workflow.
 
-Run `just test` for Rust tests and `just lint-check` for formatting, Clippy
-and documentation. The workspace currently contains the Rust core.
+| Command | Scope |
+| --- | --- |
+| `just check` | Type-check the workspace |
+| `just build` | Build the native libraries for the bindings |
+| `just build-native`, `just build-py` | Build C and JNI libraries together or stage the Python extension separately |
+| `just test-quick` | Run the core Rust tests during development |
+| `just test-rs` | Check the Rust core and doctests |
+| `just test-py`, `just test-java`, `just test-c` | Test one language binding |
+| `just test` | Run the Rust and binding suites |
+| `just lint-check` | Check formatting, lints and documentation |
 
-Run `just bench` for build, boolean, exhaustive and position timings. Pass case
-name substrings, such as `just bench tiny-hit`, to limit the run.
-Use `MATCHER_BACKEND=llvm just bench tiny-hit` for an LLVM run.
+The pinned [toolchain](rust-toolchain.toml) is shared across the workspace.
+Local recipes prefer [Forge](https://forge.prismsdk.dev/) when installed
+and put its Rust artifacts in `target/forge`. Set `MATCHER_BACKEND=llvm`
+for plain Cargo or `MATCHER_BACKEND=forge` to require Forge. CI uses Cargo.
 
-To compare the current engine with the pinned v1 baseline, use an independent
-clean checkout of commit `57cbd7e`:
+## Performance
 
-```sh
-python3 scripts/compare_rust_matrix.py \
-  --baseline /path/to/v1-checkout \
-  --output target/matrix-paired \
-  --rounds 5
-```
-
-The script builds both versions with the repo's active rustup toolchain and
-Cargo's LLVM backend, then records raw alternating results and toolchain
-metadata. This keeps the comparison reproducible even though the v1 adapter
-lives in a temporary directory. The v2 crate has no dependency on v1.
-
-
-Measure allocation counts, requested heap and concurrent retained state in a
-fresh process with the optional resource probe:
-
-```sh
-cargo build --locked --release -p matcher_rs --example measure_resources --features _resources
-target/release/examples/measure_resources dictionary build 100000 0 all
-target/release/examples/measure_resources dictionary cold 100000 4 all
-target/release/examples/measure_resources dictionary warm 100000 4 all
-```
-
-The probe measures allocations made during the selected phase. A warm run
-prepares one query per worker before the measurement starts. A `tail` run
-measures a long query followed by a short query and reports the heap retained
-after both. Use `--adaptive`
-to test the experimental proof selector. Use `--sparse-state` to force sparse
-query state or `--adaptive-state` to select it for large dictionaries and
-short inputs. The `dense-dictionary tail` fixture fills dense scratch before
-measuring retained state after a short query. It drops the caller-owned
-result buffer between queries. For whole-process peak RSS, invoke
-the same binary with `--rss` under `/usr/bin/time -l` on macOS or
-`/usr/bin/time -v` on Linux.
+Run `just bench tiny-hit` for a smoke test or `just bench` for the matrix.
+The benchmark compares build time and the cost of existence, exhaustive and
+position queries. Use the same toolchain, backend, inputs and query semantics
+for comparisons. See [DESIGN.md](DESIGN.md) for how the compiler selects plans.

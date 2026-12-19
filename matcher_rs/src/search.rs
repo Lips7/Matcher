@@ -5,7 +5,7 @@ use std::ops::{ControlFlow, Range};
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder, Input, MatchKind};
 use memchr::memmem::Finder;
 
-use crate::{syntax::BuildError, views::ProcessType};
+use crate::{MatcherError, views::ProcessType};
 
 /// Physical index choice for benchmark comparisons.
 #[derive(Clone, Copy, Default)]
@@ -43,7 +43,7 @@ impl Index {
         probe: bool,
         backend: SearchBackend,
         allow_cjk_prefix: bool,
-    ) -> Result<Self, BuildError> {
+    ) -> Result<Self, MatcherError> {
         if let [literal] = literals {
             return Ok(Self::Literal {
                 finder: Finder::new(literal).into_owned(),
@@ -63,14 +63,18 @@ impl Index {
                         .match_kind(daachorse::MatchKind::Standard)
                         .build_with_values(patterns())
                         .map(Self::ByteDaac)
-                        .map_err(BuildError::ExperimentalIndex);
+                        .map_err(|error| MatcherError::AutomatonBuild {
+                            reason: error.to_string(),
+                        });
                 }
                 SearchBackend::CharDaac => {
                     return daachorse::CharwiseDoubleArrayAhoCorasickBuilder::new()
                         .match_kind(daachorse::MatchKind::Standard)
                         .build_with_values(patterns())
                         .map(Self::CharDaac)
-                        .map_err(BuildError::ExperimentalIndex);
+                        .map_err(|error| MatcherError::AutomatonBuild {
+                            reason: error.to_string(),
+                        });
                 }
                 _ => {}
             }
@@ -92,11 +96,12 @@ impl Index {
             .match_kind(MatchKind::Standard)
             .kind(kind)
             .build(literals)
-            .map_err(BuildError::SearchIndex)?;
+            .map_err(|error| MatcherError::AutomatonBuild {
+                reason: error.to_string(),
+            })?;
         Ok(Self::Automaton { index, cjk_prefix })
     }
 
-    #[cfg(feature = "_bench")]
     pub(crate) fn heap_bytes(&self) -> usize {
         match self {
             Self::Literal { finder, prefix } => {
@@ -108,7 +113,9 @@ impl Index {
                         .as_ref()
                         .map_or(0, |finder| finder.needle().len())
             }
+            #[cfg(feature = "_bench")]
             Self::ByteDaac(index) => index.heap_bytes(),
+            #[cfg(feature = "_bench")]
             Self::CharDaac(index) => index.heap_bytes(),
         }
     }

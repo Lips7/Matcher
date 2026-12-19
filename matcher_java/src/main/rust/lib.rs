@@ -310,7 +310,6 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindMatch<'
 }
 
 /// Returns the rule whose proof begins earliest in the original UTF-8 input.
-#[cfg(feature = "matcher_v2")]
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindFirstMatch<'local>(
     mut env: EnvUnowned<'local>,
@@ -339,25 +338,6 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindFirstMa
             ],
         )?;
         Ok(positioned.into_raw())
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Reports the missing candidate feature on builds that use the legacy core.
-#[cfg(not(feature = "matcher_v2"))]
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindFirstMatch<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    _matcher_ptr: jlong,
-    _text_bytes: JByteArray<'local>,
-) -> jobject {
-    env.with_env(|env| -> JniResult<_> {
-        env.throw_new(
-            jni::jni_str!("java/lang/UnsupportedOperationException"),
-            jni::jni_str!("findFirstMatch requires the matcher_v2 native library"),
-        )?;
-        Ok(ptr::null_mut())
     })
     .resolve::<ThrowRuntimeExAndDefault>()
 }

@@ -3,7 +3,7 @@
 use std::ops::{ControlFlow, Range};
 
 use crate::{
-    PositionedMatch, RuleMatch,
+    PositionedMatch, SimpleResult,
     compiler::{Compiled, PositionPlan},
     search::Index,
     views::ProcessType,
@@ -116,7 +116,7 @@ fn mark(bits: &mut [u64], id: usize) -> bool {
 }
 
 impl Compiled {
-    pub(crate) fn any_literal(&self, text: &str) -> Option<RuleMatch<'_>> {
+    pub(crate) fn any_literal(&self, text: &str) -> Option<SimpleResult<'_>> {
         self.groups.iter().find_map(|group| {
             if group.single_literal_proof(text.len()) {
                 return self.indexes[group.index]
@@ -139,7 +139,7 @@ impl Compiled {
         &'a self,
         text: &str,
         bits: &mut LiteralBits,
-        output: &mut Vec<RuleMatch<'a>>,
+        output: &mut Vec<SimpleResult<'a>>,
     ) {
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof(text.len())
@@ -198,8 +198,9 @@ impl Compiled {
             return self.indexes[group.index]
                 .first_literal(text)
                 .map(|range| PositionedMatch {
-                    rule: self.rules[group.rules[0]].matching(),
-                    range,
+                    result: self.rules[group.rules[0]].matching(),
+                    start: range.start,
+                    end: range.end,
                 });
         }
         let mut best: Option<(Range<usize>, usize)> = None;
@@ -243,8 +244,9 @@ impl Compiled {
                 });
         }
         best.map(|(range, id)| PositionedMatch {
-            rule: self.rules[id].matching(),
-            range,
+            result: self.rules[id].matching(),
+            start: range.start,
+            end: range.end,
         })
     }
 }

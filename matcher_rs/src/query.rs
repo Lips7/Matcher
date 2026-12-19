@@ -16,7 +16,7 @@ pub(crate) use slots::Sparse;
 pub(crate) use slots::{Dense, Storage};
 
 use crate::{
-    PositionedMatch, RuleMatch,
+    PositionedMatch, SimpleResult,
     compiler::{ALL_GUARDS_ACCEPT_CLASS, Compiled, Group},
     views::ProcessType,
 };
@@ -184,11 +184,42 @@ impl Scratch<Dense> {
 }
 
 impl Compiled {
+    /// Visits each proven rule once. Returns true if the visitor stopped early.
+    pub(crate) fn for_each_match<'a>(
+        &'a self,
+        text: &str,
+        scratch: &mut Scratch<Dense>,
+        on_match: impl FnMut(SimpleResult<'a>) -> bool,
+    ) -> bool {
+        self.collect_candidates(text, scratch);
+        self.matches(scratch).any(on_match)
+    }
+
+    fn collect_candidates<S: Storage>(&self, text: &str, scratch: &mut Scratch<S>) {
+        scratch.start(self.rules.len());
+        let _ = self.search::<S, false>(text, scratch);
+    }
+
+    fn matches<'a, 's, S: Storage>(
+        &'a self,
+        scratch: &'s Scratch<S>,
+    ) -> impl Iterator<Item = SimpleResult<'a>> + 's
+    where
+        'a: 's,
+    {
+        scratch
+            .candidates
+            .iter()
+            .copied()
+            .filter(|&idx| !scratch.is_vetoed(idx))
+            .map(|idx| self.rules[idx].matching())
+    }
+
     pub(crate) fn any<'a, S: Storage>(
         &'a self,
         text: &str,
         scratch: &mut Scratch<S>,
-    ) -> Option<RuleMatch<'a>> {
+    ) -> Option<SimpleResult<'a>> {
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof(text.len())
         {
@@ -212,7 +243,7 @@ impl Compiled {
         &'a self,
         text: &str,
         scratch: &mut Scratch<S>,
-        output: &mut Vec<RuleMatch<'a>>,
+        output: &mut Vec<SimpleResult<'a>>,
     ) {
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof(text.len())
@@ -244,16 +275,8 @@ impl Compiled {
             );
             return;
         }
-        scratch.start(self.rules.len());
-        let _ = self.search::<S, false>(text, scratch);
-        output.extend(
-            scratch
-                .candidates
-                .iter()
-                .copied()
-                .filter(|&idx| !scratch.is_vetoed(idx))
-                .map(|idx| self.rules[idx].matching()),
-        );
+        self.collect_candidates(text, scratch);
+        output.extend(self.matches(scratch));
     }
 
     fn search<S: Storage, const EXISTS: bool>(
@@ -385,8 +408,9 @@ impl Compiled {
                 PositionedMatch {
                     // One raw view, one literal, and no pending veto.
                     // The first compiled rule wins the positional tie.
-                    rule: self.rules[group.rules[0]].matching(),
-                    range,
+                    result: self.rules[group.rules[0]].matching(),
+                    start: range.start,
+                    end: range.end,
                 }
             });
         }
@@ -494,24 +518,18 @@ impl Compiled {
             .copied()
             .filter(|&idx| !scratch.is_vetoed(idx))
             .map(|idx| {
-                let rule = self.rules[idx].matching();
                 let (start, end) = scratch
                     .results
                     .get(idx)
                     .and_then(|slot| slot.range)
                     .expect("positioned candidate has a range");
-                PositionedMatch {
-                    rule,
-                    range: start..end,
-                }
+                (idx, start, end)
             })
-            .min_by_key(|hit| {
-                (
-                    hit.range.start,
-                    hit.range.end,
-                    hit.rule.process_type.bits(),
-                    hit.rule.id,
-                )
+            .min_by_key(|&(idx, start, end)| (start, end, self.rules[idx].position_key()))
+            .map(|(idx, start, end)| PositionedMatch {
+                result: self.rules[idx].matching(),
+                start,
+                end,
             })
     }
 }

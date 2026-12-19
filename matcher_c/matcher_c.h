@@ -70,8 +70,6 @@ SimpleResultList *simple_matcher_process(const void *simple_matcher,
 SimpleResult *simple_matcher_find_match(const void *simple_matcher,
                                         const char *text);
 
-// Define MATCHER_V2 when linking a library built with the matcher_v2 feature.
-#ifdef MATCHER_V2
 typedef struct {
   SimpleResult result;
   size_t start;
@@ -84,7 +82,6 @@ PositionedMatch *simple_matcher_find_first_match(const void *simple_matcher,
                                                  const char *text);
 // Frees the enclosing result and its embedded word. No-op on NULL.
 void drop_positioned_match(PositionedMatch *match);
-#endif
 
 // Approximate heap memory in bytes used by the matcher. Returns 0 on NULL.
 size_t simple_matcher_heap_bytes(const void *simple_matcher);

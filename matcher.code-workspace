@@ -19,7 +19,7 @@
             {
                 "name": "MatcherJavaConfig",
                 "vmArgs": [
-                    "-Djava.library.path=${workspaceFolder:Matcher (root)}/matcher_java/src/main/resources"
+                    "-Djava.library.path=${workspaceFolder:Matcher}/matcher_java/src/main/resources"
                 ]
             }
         ],
@@ -142,7 +142,7 @@
             {
                 "label": "lint",
                 "type": "shell",
-                "command": "just lint",
+                "command": "just lint-check",
                 "problemMatcher": ["$rustc"]
             },
             {
@@ -151,14 +151,9 @@
                 "command": "just fmt"
             },
             {
-                "label": "bench-search (quick)",
+                "label": "bench (smoke)",
                 "type": "shell",
-                "command": "just bench-search --quick"
-            },
-            {
-                "label": "bench-build",
-                "type": "shell",
-                "command": "just bench-build --quick"
+                "command": "just bench tiny-hit"
             },
             {
                 "label": "coverage",

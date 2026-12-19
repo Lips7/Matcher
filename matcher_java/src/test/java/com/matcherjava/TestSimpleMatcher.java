@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.Assume;
 import org.junit.Test;
 
 public class TestSimpleMatcher {
@@ -42,7 +41,6 @@ public class TestSimpleMatcher {
 
   @Test
   public void testFindFirstMatchOriginalUtf8Range() {
-    Assume.assumeTrue(Boolean.getBoolean("matcher.v2"));
     SimpleMatcherBuilder builder = new SimpleMatcherBuilder()
         .add(ProcessType.DELETE, 1, "ab")
         .add(ProcessType.NONE, 2, "b");

@@ -56,7 +56,7 @@ wheels = [
 
 [[package]]
 name = "matcher-py"
-version = "0.15.5"
+version = "2.0.0a1"
 source = { editable = "." }
 
 [package.dev-dependencies]

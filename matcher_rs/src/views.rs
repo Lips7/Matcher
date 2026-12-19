@@ -1,22 +1,42 @@
-use std::{borrow::Cow, ops::Range};
+use std::{borrow::Cow, fmt, ops::Range};
 
 use bitflags::bitflags;
 
 bitflags! {
     /// Ordered Unicode transformations on a rule's eligible text.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    #[allow(non_upper_case_globals)]
     pub struct ProcessType: u8 {
-        const NONE = 0b00000001;
-        const VARIANT_NORM = 0b00000010;
-        const DELETE = 0b00000100;
-        const NORMALIZE = 0b00001000;
-        const ROMANIZE = 0b00010000;
-        const ROMANIZE_CHAR = 0b00100000;
-        const EMOJI_NORM = 0b01000000;
+        const None = 0b00000001;
+        const VariantNorm = 0b00000010;
+        const Delete = 0b00000100;
+        const Normalize = 0b00001000;
+        const DeleteNormalize = 0b00001100;
+        const VariantNormDeleteNormalize = 0b00001110;
+        const Romanize = 0b00010000;
+        const RomanizeChar = 0b00100000;
+        const EmojiNorm = 0b01000000;
     }
 }
 
 impl ProcessType {
+    pub const NONE: Self = Self::None;
+    pub const VARIANT_NORM: Self = Self::VariantNorm;
+    pub const DELETE: Self = Self::Delete;
+    pub const NORMALIZE: Self = Self::Normalize;
+    pub const ROMANIZE: Self = Self::Romanize;
+    pub const ROMANIZE_CHAR: Self = Self::RomanizeChar;
+    pub const EMOJI_NORM: Self = Self::EmojiNorm;
+
+    /// Removes `NONE` when any transformation is enabled.
+    pub fn normalize(self) -> Self {
+        if self != Self::None && self.contains(Self::None) {
+            self - Self::None
+        } else {
+            self
+        }
+    }
+
     pub(crate) fn canonical(self) -> Self {
         let steps = self - Self::NONE;
         if steps.is_empty() { Self::NONE } else { steps }
@@ -27,7 +47,11 @@ impl ProcessType {
     }
 
     fn stages(self) -> impl Iterator<Item = &'static Mapping> {
-        self.iter().filter_map(|step| match step {
+        self.iter().filter_map(Self::stage)
+    }
+
+    fn stage(step: Self) -> Option<&'static Mapping> {
+        match step {
             Self::VARIANT_NORM => Some(&VARIANT),
             Self::DELETE => Some(&DELETE),
             Self::NORMALIZE => Some(&NORMALIZE),
@@ -35,7 +59,7 @@ impl ProcessType {
             Self::ROMANIZE_CHAR => Some(&ROMANIZE_CHAR),
             Self::EMOJI_NORM => Some(&EMOJI),
             _ => None,
-        })
+        }
     }
 
     /// Feed a bounded input prefix through a single transformation. A positive
@@ -148,6 +172,95 @@ impl ProcessType {
         }
         view
     }
+}
+
+impl fmt::Display for ProcessType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut first = true;
+        for (name, _) in self.iter_names() {
+            let name = match name {
+                "None" => "none",
+                "VariantNorm" => "variant_norm",
+                "Delete" => "delete",
+                "Normalize" => "normalize",
+                "DeleteNormalize" => "delete_normalize",
+                "VariantNormDeleteNormalize" => "variant_norm_delete_normalize",
+                "Romanize" => "romanize",
+                "RomanizeChar" => "romanize_char",
+                "EmojiNorm" => "emoji_norm",
+                _ => "unknown",
+            };
+            if !first {
+                f.write_str("_")?;
+            }
+            f.write_str(name)?;
+            first = false;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for ProcessType {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_u8(self.bits())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for ProcessType {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let bits = <u8 as serde::Deserialize>::deserialize(deserializer)?;
+        Self::from_bits(bits).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "invalid ProcessType bits: {bits:#04x} (unknown bits set)"
+            ))
+        })
+    }
+}
+
+/// Apply each enabled transformation in ascending bit order.
+pub fn text_process<'a>(process_type: ProcessType, text: &'a str) -> Cow<'a, str> {
+    process_type.apply(text)
+}
+
+fn reduce_text_process_inner<'a>(
+    process_type: ProcessType,
+    text: &'a str,
+    overwrite_replace: bool,
+) -> Vec<Cow<'a, str>> {
+    let mut outputs = vec![Cow::Borrowed(text)];
+    for (step, stage) in process_type
+        .iter()
+        .filter_map(|step| ProcessType::stage(step).map(|stage| (step, stage)))
+    {
+        let current = outputs.last_mut().expect("seeded with original text");
+        if let Some(output) = transform(current.as_ref(), stage) {
+            if overwrite_replace && step != ProcessType::DELETE {
+                *current = Cow::Owned(output);
+            } else {
+                outputs.push(Cow::Owned(output));
+            }
+        }
+    }
+    outputs
+}
+
+/// Apply transformations and retain every changed intermediate form.
+pub fn reduce_text_process<'a>(process_type: ProcessType, text: &'a str) -> Vec<Cow<'a, str>> {
+    reduce_text_process_inner(process_type, text, false)
+}
+
+/// Apply transformations, overwriting replace stages while preserving Delete
+/// boundaries.
+pub fn reduce_text_process_emit<'a>(process_type: ProcessType, text: &'a str) -> Vec<Cow<'a, str>> {
+    reduce_text_process_inner(process_type, text, true)
 }
 
 struct Mapping {
@@ -554,4 +667,75 @@ fn append_source_span(
         width: range.len(),
         copied: true,
     });
+}
+
+#[cfg(test)]
+mod compat_tests {
+    use super::*;
+
+    #[test]
+    fn compatibility_aliases_and_normalize_preserve_iteration() {
+        assert_eq!(ProcessType::default(), ProcessType::empty());
+        assert_eq!(ProcessType::empty().normalize(), ProcessType::empty());
+        assert_eq!(
+            ProcessType::from_name("DeleteNormalize"),
+            Some(ProcessType::DeleteNormalize)
+        );
+        assert_eq!(
+            ProcessType::from_name("VariantNormDeleteNormalize"),
+            Some(ProcessType::VariantNormDeleteNormalize)
+        );
+        assert_eq!(ProcessType::DeleteNormalize.to_string(), "delete_normalize");
+        assert_eq!(
+            format!("{:?}", ProcessType::VariantNorm),
+            "ProcessType(VariantNorm)"
+        );
+        let composite = ProcessType::None | ProcessType::VariantNorm | ProcessType::Delete;
+        assert_eq!(
+            composite.normalize(),
+            ProcessType::VARIANT_NORM | ProcessType::DELETE
+        );
+        assert_eq!(
+            composite.iter().collect::<Vec<_>>(),
+            vec![
+                ProcessType::None,
+                ProcessType::VariantNorm,
+                ProcessType::Delete
+            ]
+        );
+        assert_eq!(
+            ProcessType::DeleteNormalize,
+            ProcessType::DELETE | ProcessType::NORMALIZE
+        );
+        assert_eq!(ProcessType::None.normalize(), ProcessType::None);
+        assert_eq!(ProcessType::empty().to_string(), "");
+        assert_eq!(composite.to_string(), "none_variant_norm_delete");
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn process_type_serde_uses_validated_bits() {
+        let flags = ProcessType::VariantNorm | ProcessType::Delete;
+        assert_eq!(serde_json::to_string(&flags).unwrap(), "6");
+        assert_eq!(serde_json::from_str::<ProcessType>("6").unwrap(), flags);
+        assert!(serde_json::from_str::<ProcessType>("128").is_err());
+    }
+
+    #[test]
+    fn standalone_transform_helpers_preserve_borrowing_and_emission() {
+        let unchanged = text_process(ProcessType::VariantNorm, "plain");
+        assert!(matches!(unchanged, Cow::Borrowed("plain")));
+
+        let pipeline = ProcessType::VariantNorm | ProcessType::Delete | ProcessType::Normalize;
+        let all = reduce_text_process(pipeline, "~測~Ａ~");
+        assert_eq!(
+            all.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
+            ["~測~Ａ~", "~测~Ａ~", "测Ａ", "测a"]
+        );
+        let emitted = reduce_text_process_emit(pipeline, "~測~Ａ~");
+        assert_eq!(
+            emitted.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
+            ["~测~Ａ~", "测a"]
+        );
+    }
 }

@@ -20,17 +20,12 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: nightly
+          toolchain: nightly-2026-11-13
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-all-features,cargo-nextest
       - name: Test
-        run: |
-          cargo all-features nextest run
-          cargo test --doc
+        run: cargo test --locked -p matcher_rs --all-features
         working-directory: matcher_rs
 
   linux:
@@ -58,7 +53,7 @@ jobs:
           args: --release --out dist -i python${{ matrix.python }}
           sccache: 'true'
           manylinux: auto
-          rust-toolchain: nightly
+          rust-toolchain: nightly-2026-11-13
           working-directory: matcher_py
       - name: Upload wheels
         uses: actions/upload-artifact@v4
@@ -92,7 +87,7 @@ jobs:
           args: --release --out dist -i python${{ matrix.python }}
           sccache: 'true'
           manylinux: musllinux_1_2
-          rust-toolchain: nightly
+          rust-toolchain: nightly-2026-11-13
           working-directory: matcher_py
       - name: Upload wheels
         uses: actions/upload-artifact@v4
@@ -123,7 +118,7 @@ jobs:
           target: ${{ matrix.platform.target }}
           args: --release --out dist -i python${{ matrix.python }}
           sccache: 'true'
-          rust-toolchain: nightly
+          rust-toolchain: nightly-2026-11-13
           working-directory: matcher_py
       - name: Upload wheels
         uses: actions/upload-artifact@v4
@@ -154,7 +149,7 @@ jobs:
           target: ${{ matrix.platform.target }}
           args: --release --out dist -i python${{ matrix.python }}
           sccache: 'true'
-          rust-toolchain: nightly
+          rust-toolchain: nightly-2026-11-13
           working-directory: matcher_py
       - name: Upload wheels
         uses: actions/upload-artifact@v4
@@ -177,7 +172,7 @@ jobs:
         with:
           command: sdist
           args: --out dist
-          rust-toolchain: nightly
+          rust-toolchain: nightly-2026-11-13
           working-directory: matcher_py
       - name: Upload sdist
         uses: actions/upload-artifact@v4

@@ -2,20 +2,17 @@
 
 ## Unreleased
 
-### Performance
+### Matcher 2.0 alpha
 
-- **Core**: Remove the unreachable bytewise daachorse automaton when `dfa` is enabled. Matcher uses DFA for every bytewise scan path, reducing matcher heap and build work without changing scan behavior. No-DFA and charwise builders retain daachorse and its default SOG policy.
-- **Core**: Consider aho-corasick's Teddy prefilter only for dictionaries of at most 100 patterns, while retaining its pattern-selectivity heuristic.
-- **Core**: With `dfa`, materialize low-density `VariantNorm` and `Normalize` leaf transforms so charwise DAAC can use its slice API; retain streaming for Romanize and RomanizeChar.
-
-### Tooling
-
-- Replace the historical high-level engine sweep with a production-equivalent characterization facade covering materialized, streaming, hit-density, SOG eligibility, build time, and heap size.
-- Add density-threshold regret analysis across repeated characterization runs.
-
-### Documentation
-
-- Record the current `aho-corasick` / `daachorse` review and explain why `CHARWISE_DENSITY_THRESHOLD` remains 0.55: current engine choice is not a monotonic function of character density, and candidate replacement thresholds exceeded the regression guardrail.
+- Compile rules into immutable per-view indexes. Reuse the existing Rust
+  builder, tables, results and standalone transformation functions.
+- Expose `find_first_match` with half-open UTF-8 byte offsets in the original
+  input. `find_match` still returns any qualifying rule.
+- Allow distinct required segments to match across eligible Delete views.
+  Count repeated occurrences within one view and apply vetoes across views.
+- Report invalid rules at construction, including empty alternatives and
+  rules containing only vetoes. See the [migration notes](README.md#migrate-rust-callers-from-015).
+- Build and test Python, Java and C against the same workspace core.
 
 ## 0.15.5 - 2026-04-17
 

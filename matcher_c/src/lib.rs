@@ -88,7 +88,6 @@ pub struct CSimpleResult {
 }
 
 /// A match and its half-open UTF-8 byte range in the original text.
-#[cfg(feature = "matcher_v2")]
 #[repr(C)]
 pub struct CPositionedMatch {
     pub result: CSimpleResult,
@@ -360,7 +359,6 @@ pub unsafe extern "C" fn simple_matcher_find_match(
 ///
 /// The matcher and text must be valid pointers and the text must be
 /// null-terminated. Free a non-null result with [`drop_positioned_match`].
-#[cfg(feature = "matcher_v2")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn simple_matcher_find_first_match(
     simple_matcher: *const SimpleMatcher,
@@ -396,7 +394,6 @@ pub unsafe extern "C" fn simple_matcher_find_first_match(
 ///
 /// Any non-null pointer must come from [`simple_matcher_find_first_match`]
 /// and may be freed only once.
-#[cfg(feature = "matcher_v2")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn drop_positioned_match(hit: *mut CPositionedMatch) {
     let _ = panic::catch_unwind(AssertUnwindSafe(|| unsafe {

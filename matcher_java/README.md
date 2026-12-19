@@ -5,7 +5,7 @@
 
 Java JNI bindings for the [Matcher](https://github.com/Lips7/Matcher) library — a high-performance matcher designed to solve **LOGICAL** and **TEXT VARIATIONS** problems in word matching, implemented in Rust.
 
-For detailed implementation, see the [Design Document](../DESIGN.md).
+For the matching contract, see the [Rust design](../DESIGN.md).
 
 **Requirements:** Java 21+, Maven. Match results are returned as typed Java objects directly via JNI (no JSON serialization on the hot path).
 
@@ -18,24 +18,17 @@ Requires the Rust **nightly** toolchain.
 ```shell
 git clone https://github.com/Lips7/Matcher.git
 cd Matcher
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain nightly -y
-just build
+just build-native
 ```
 
-`just build` compiles all packages and copies the dynamic library to the right location automatically. You can also build manually:
-
-```shell
-cargo build --release
-mkdir -p matcher_java/src/main/resources
-cp target/release/libmatcher_java.dylib matcher_java/src/main/resources/  # .so on Linux, .dll on Windows
-```
+`just build-native` builds the release libraries and stages the JNI library in `matcher_java/src/main/resources/`. Run `just test-java` to run the Maven tests.
 
 ### Maven coordinates
 
 ```xml
 <groupId>com.matcher_java</groupId>
 <artifactId>matcher_java</artifactId>
-<version>0.15.5</version>
+<version>2.0.0-alpha.1</version>
 ```
 
 ## Usage
@@ -73,7 +66,8 @@ try (SimpleMatcher matcher = new SimpleMatcherBuilder()
 
     List<SimpleResult> results = matcher.process("hello,world");
 
-    SimpleResult first = matcher.findMatch("hello,world"); // first match, or null
+    SimpleResult any = matcher.findMatch("hello,world"); // any match, or null
+    var earliest = matcher.findFirstMatch("hello,world"); // UTF-8 byte offsets, or null
 }
 // matcher.close() is called automatically here
 ```

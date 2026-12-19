@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use matcher_rs::{Matcher, ProcessType};
+use matcher_rs::{ProcessType, SimpleMatcher};
 
 #[derive(Clone, Copy)]
 enum Query {
@@ -115,16 +115,16 @@ fn main() {
     }
 }
 
-fn build(case: &fixtures::Case, plan: Plan) -> Matcher {
+fn build(case: &fixtures::Case, plan: Plan) -> SimpleMatcher {
     let builder = if matches!(plan, Plan::Fixed) {
-        Matcher::builder().with_fixed_plan()
+        SimpleMatcher::builder().with_fixed_plan()
     } else {
-        Matcher::builder()
+        SimpleMatcher::builder()
     };
     case.rules
         .iter()
         .fold(builder, |builder, (bits, id, expression)| {
-            builder.rule(
+            builder.add_word(
                 ProcessType::from_bits(*bits).unwrap(),
                 *id,
                 expression.as_str(),
@@ -134,30 +134,29 @@ fn build(case: &fixtures::Case, plan: Plan) -> Matcher {
         .unwrap()
 }
 
-fn verify(case: &fixtures::Case, default: &Matcher, fixed: &Matcher) {
+fn verify(case: &fixtures::Case, default: &SimpleMatcher, fixed: &SimpleMatcher) {
     let mut expected = default
         .process(&case.text)
         .into_iter()
-        .map(|hit| (hit.process_type.bits(), hit.id, hit.expression.to_owned()))
+        .map(|hit| (hit.word_id, hit.word.as_ref().to_owned()))
         .collect::<Vec<_>>();
     expected.sort_unstable();
     fixtures::verify(case, default.is_match(&case.text), expected.len());
     let mut actual = fixed
         .process(&case.text)
         .into_iter()
-        .map(|hit| (hit.process_type.bits(), hit.id, hit.expression.to_owned()))
+        .map(|hit| (hit.word_id, hit.word.as_ref().to_owned()))
         .collect::<Vec<_>>();
     actual.sort_unstable();
     assert_eq!(actual, expected, "fixed result set differs: {}", case.name);
     fixtures::verify(case, fixed.is_match(&case.text), actual.len());
-    let first_identity = |matcher: &Matcher| {
+    let first_identity = |matcher: &SimpleMatcher| {
         matcher.find_first_match(&case.text).map(|hit| {
-            assert!(case.text.get(hit.range.clone()).is_some(), "{}", case.name);
+            assert!(case.text.get(hit.start..hit.end).is_some(), "{}", case.name);
             (
-                hit.rule.process_type.bits(),
-                hit.rule.id,
-                hit.rule.expression.to_owned(),
-                hit.range,
+                hit.result.word_id,
+                hit.result.word.as_ref().to_owned(),
+                (hit.start..hit.end),
             )
         })
     };
@@ -178,7 +177,7 @@ fn verify(case: &fixtures::Case, default: &Matcher, fixed: &Matcher) {
         assert_eq!(first.is_some(), case.expected != 0, "{}", case.name);
         if let Some(first) = first {
             assert!(
-                case.text.get(first.range.clone()).is_some(),
+                case.text.get(first.start..first.end).is_some(),
                 "{}",
                 case.name
             );
@@ -187,12 +186,12 @@ fn verify(case: &fixtures::Case, default: &Matcher, fixed: &Matcher) {
 }
 
 fn shared_iterations<'a, 'b>(
-    default: &'a Matcher,
-    fixed: &'b Matcher,
+    default: &'a SimpleMatcher,
+    fixed: &'b SimpleMatcher,
     text: &str,
     query: Query,
-    default_output: &mut Vec<matcher_rs::RuleMatch<'a>>,
-    fixed_output: &mut Vec<matcher_rs::RuleMatch<'b>>,
+    default_output: &mut Vec<matcher_rs::SimpleResult<'a>>,
+    fixed_output: &mut Vec<matcher_rs::SimpleResult<'b>>,
 ) -> usize {
     let mut iterations = 1;
     loop {
@@ -207,11 +206,11 @@ fn shared_iterations<'a, 'b>(
 
 #[inline(never)]
 fn timed<'m>(
-    matcher: &'m Matcher,
+    matcher: &'m SimpleMatcher,
     text: &str,
     query: Query,
     iterations: usize,
-    output: &mut Vec<matcher_rs::RuleMatch<'m>>,
+    output: &mut Vec<matcher_rs::SimpleResult<'m>>,
 ) -> Duration {
     let start = Instant::now();
     for _ in 0..iterations {
@@ -221,16 +220,14 @@ fn timed<'m>(
 }
 
 fn invoke<'m>(
-    matcher: &'m Matcher,
+    matcher: &'m SimpleMatcher,
     input: &str,
     query: Query,
-    output: &mut Vec<matcher_rs::RuleMatch<'m>>,
+    output: &mut Vec<matcher_rs::SimpleResult<'m>>,
 ) -> usize {
     match query {
         Query::Exists => usize::from(matcher.is_match(input)),
-        Query::First => matcher
-            .find_first_match(input)
-            .map_or(0, |hit| hit.range.end),
+        Query::First => matcher.find_first_match(input).map_or(0, |hit| hit.end),
         Query::All => {
             output.clear();
             matcher.process_into(input, output);

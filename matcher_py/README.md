@@ -6,7 +6,7 @@
 
 Python bindings for the [Matcher](https://github.com/Lips7/Matcher) library — a high-performance matcher designed to solve **LOGICAL** and **TEXT VARIATIONS** problems in word matching, implemented in Rust via PyO3.
 
-For detailed implementation, see the [Design Document](../DESIGN.md).
+For the matching contract, see the [Rust design](../DESIGN.md).
 
 ## Features
 
@@ -47,16 +47,13 @@ Requires the Rust **nightly** toolchain.
 
 ```shell
 git clone https://github.com/Lips7/Matcher.git
-cd Matcher/matcher_py
-
-# Option 1: Using uv (recommended for development)
-pip install uv
-uv sync
-
-# Option 2: Using maturin directly
-pip install maturin
-maturin develop --release
+cd Matcher
+just build-py  # build and stage the release extension
+just test-py   # run the Python tests against that extension
 ```
+
+These commands require `just` and `uv`. To build a distributable wheel, run
+`uv run maturin build --release` from `matcher_py/`.
 
 ## Usage
 
@@ -89,6 +86,9 @@ matcher = builder.build()
 assert matcher.is_match("hello^&!#*#&!^#*()world")
 result = matcher.process("hello,world,word,word,hallo")
 print(result)
+hit = matcher.find_first_match("hello,world")
+if hit is not None:
+    print(hit.result.word, hit.start, hit.end)  # half-open UTF-8 byte offsets
 ```
 
 ### Simple Matcher — JSON constructor

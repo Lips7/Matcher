@@ -4,7 +4,7 @@ repos:
       # Workspace-wide format check — fast (<1s), any .rs change
       - id: cargo-fmt
         name: cargo fmt
-        entry: cargo fmt --all --check
+        entry: scripts/matcher-cargo fmt --all --check
         language: system
         files: \.rs$
         pass_filenames: false
@@ -12,7 +12,7 @@ repos:
       # Workspace-wide clippy: all features and targets, including internal tools.
       - id: clippy
         name: clippy
-        entry: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        entry: scripts/matcher-cargo clippy --workspace --all-targets --all-features -- -D warnings
         language: system
         files: (\.rs$|(^|/)Cargo\.(toml|lock)$)
         pass_filenames: false
@@ -20,7 +20,7 @@ repos:
       # Workspace-wide doc build
       - id: doc
         name: doc
-        entry: cargo doc --workspace --all-features --no-deps
+        entry: scripts/matcher-cargo doc --workspace --all-features --no-deps
         language: system
         files: ^matcher_rs/
         pass_filenames: false

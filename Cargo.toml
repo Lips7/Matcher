@@ -1,7 +1,32 @@
 [workspace]
 resolver = "3"
-members = ["matcher_rs"]
-exclude = ["matcher_c", "matcher_java", "matcher_py", "matcher_rs/fuzz"]
+members = ["matcher_rs", "matcher_py", "matcher_java", "matcher_c"]
+default-members = ["matcher_rs"]
+exclude = ["matcher_rs/fuzz"]
+
+[workspace.package]
+authors = ["Foster Guo <f975793771@gmail.com>"]
+categories = ["text-processing"]
+description = "A compiled Unicode text-rule matcher"
+edition = "2024"
+keywords = ["text", "string", "search", "pattern", "multi"]
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/Lips7/Matcher"
+version = "2.0.0-alpha.1"
+
+[workspace.dependencies]
+matcher_rs = { path = "matcher_rs", version = "2.0.0-alpha.1" }
+aho-corasick = "1.1.5"
+bitflags = "2.13"
+daachorse = "5.1.0"
+memchr = "2.8"
+rayon = "1.12"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+pyo3 = { version = "0.29.3", features = ["extension-module"] }
+pyo3-build-config = "0.29.3"
+jni = "0.22.4"
+sonic-rs = "0.5.10"
 
 [profile.release]
 lto = "thin"

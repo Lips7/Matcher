@@ -27,10 +27,17 @@ done
 
 NEW_VERSION="$1"
 
-if ! [[ "$NEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
-    echo "Error: '$NEW_VERSION' is not a valid semver version"
+if ! [[ "$NEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+    echo "Error: use X.Y.Z or X.Y.Z-{alpha,beta,rc}.N"
     exit 1
 fi
+
+PY_VERSION="$NEW_VERSION"
+case "$NEW_VERSION" in
+    *-alpha.*) PY_VERSION="${NEW_VERSION%-alpha.*}a${NEW_VERSION##*.}" ;;
+    *-beta.*)  PY_VERSION="${NEW_VERSION%-beta.*}b${NEW_VERSION##*.}" ;;
+    *-rc.*)    PY_VERSION="${NEW_VERSION%-rc.*}rc${NEW_VERSION##*.}" ;;
+esac
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -44,7 +51,8 @@ fi
 
 # Read current version from workspace root.
 CURRENT=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
-echo "Bumping $CURRENT → $NEW_VERSION"
+CURRENT_RE=$(printf '%s' "$CURRENT" | sed 's/\./\\./g')
+echo "Bumping $CURRENT → $NEW_VERSION (Python: $PY_VERSION)"
 echo ""
 
 if $DRY_RUN; then
@@ -52,9 +60,6 @@ if $DRY_RUN; then
     echo "  Cargo.toml"
     echo "  matcher_py/pyproject.toml"
     echo "  matcher_java/pom.xml"
-    echo "  matcher_py/Cargo.toml"
-    echo "  matcher_java/Cargo.toml"
-    echo "  matcher_c/Cargo.toml"
     echo "  matcher_java/README.md"
     echo "  CHANGELOG.md (new section: $NEW_VERSION - $(date +%Y-%m-%d))"
     echo ""
@@ -63,23 +68,19 @@ if $DRY_RUN; then
 fi
 
 # 1. Workspace root Cargo.toml
-sedi "s/^version = \"$CURRENT\"/version = \"$NEW_VERSION\"/" Cargo.toml
+sedi "s/^version = \"$CURRENT_RE\"/version = \"$NEW_VERSION\"/" Cargo.toml
+sedi "/^matcher_rs = /s/version = \"$CURRENT_RE\"/version = \"$NEW_VERSION\"/" Cargo.toml
 
 # 2. Python pyproject.toml
-sedi "s/^version = \"$CURRENT\"/version = \"$NEW_VERSION\"/" matcher_py/pyproject.toml
+sedi "s/^version = .*/version = \"$PY_VERSION\"/" matcher_py/pyproject.toml
 
 # 3. Java pom.xml (first <version> after <artifactId>matcher_java)
-sedi "s|<version>$CURRENT</version>|<version>$NEW_VERSION</version>|" matcher_java/pom.xml
+sedi "s|<version>$CURRENT_RE</version>|<version>$NEW_VERSION</version>|" matcher_java/pom.xml
 
-# 4-6. Binding Cargo.toml dependency pins
-for f in matcher_py/Cargo.toml matcher_java/Cargo.toml matcher_c/Cargo.toml; do
-    sedi "s/version = \"$CURRENT\"/version = \"$NEW_VERSION\"/g" "$f"
-done
+# 4. Java README Maven coordinates
+sedi "s|<version>$CURRENT_RE</version>|<version>$NEW_VERSION</version>|" matcher_java/README.md
 
-# 7. Java README Maven coordinates
-sedi "s|<version>$CURRENT</version>|<version>$NEW_VERSION</version>|" matcher_java/README.md
-
-# 8. CHANGELOG — insert new section header after line 1
+# 5. CHANGELOG — insert new section header after line 1
 TODAY=$(date +%Y-%m-%d)
 sedi "2a\\
 \\
@@ -89,4 +90,3 @@ echo "Updated files:"
 git diff --stat
 echo ""
 echo "Review with: git diff"
-echo "To revert:   git checkout ."

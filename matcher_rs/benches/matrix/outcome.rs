@@ -1,11 +1,11 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use matcher_rs::Matcher;
+use matcher_rs::SimpleMatcher;
 
 /// Fingerprint the complete public matching outcome shared by matrix modes.
-pub fn fingerprint(matcher: &Matcher, text: &str) -> u64 {
+pub fn fingerprint(matcher: &SimpleMatcher, text: &str) -> u64 {
     let mut hits = matcher.process(text);
-    hits.sort_unstable_by_key(|hit| (hit.process_type.bits(), hit.id));
+    hits.sort_unstable_by(|a, b| (a.word_id, &a.word).cmp(&(b.word_id, &b.word)));
     let first = matcher.find_first_match(text);
     assert_eq!(matcher.is_match(text), !hits.is_empty());
     assert_eq!(first.is_some(), !hits.is_empty());
@@ -16,12 +16,18 @@ pub fn fingerprint(matcher: &Matcher, text: &str) -> u64 {
     }
     let mut out = DefaultHasher::new();
     for hit in &hits {
-        (hit.process_type.bits(), hit.id, hit.expression).hash(&mut out);
+        (hit.word_id, hit.word.as_ref()).hash(&mut out);
     }
     if let Some(hit) = first {
-        assert!(hits.contains(&hit.rule));
-        assert!(text.get(hit.range.clone()).is_some());
-        (hit.rule.process_type.bits(), hit.rule.id, hit.range).hash(&mut out);
+        assert!(hits.contains(&hit.result));
+        assert!(text.get(hit.start..hit.end).is_some());
+        (
+            hit.result.word_id,
+            hit.result.word.as_ref(),
+            hit.start,
+            hit.end,
+        )
+            .hash(&mut out);
     }
     out.finish()
 }

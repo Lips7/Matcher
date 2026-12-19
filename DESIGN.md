@@ -1,8 +1,8 @@
-# Matcher 0.15 design
+# Matcher 2.0 design
 
-This document describes the frozen 0.15 baseline. See [the 2.0 design](DESIGN-2.0.md) for the current Rust core.
+How `matcher_rs` works, from a table of rules to a match in the original UTF-8 input. Construction compiles a dictionary into immutable indexes and evaluation plans. Each query chooses how much of the input to transform, which occurrences to visit, and how much evidence to retain.
 
-How `matcher_rs` works, explained through a concrete example. The library is a three-phase pipeline: **Transform** text variants → **Scan** with Aho-Corasick automata → **Evaluate** rule satisfaction. Construction compiles rules into this pipeline; queries execute it.
+The running example follows one dictionary through the compiler and all four public queries. The same rules drive the Rust, Python, Java and C APIs.
 
 ## Table of Contents
 
@@ -10,8 +10,9 @@ How `matcher_rs` works, explained through a concrete example. The library is a t
 - [Running Example](#running-example)
 - [1. Construction](#1-construction)
 - [2. Query](#2-query)
-- [3. `is_match` Fast Path](#3-is_match-fast-path)
-- [4. Batch API](#4-batch-api)
+- [3. Fast Paths](#3-fast-paths)
+- [4. Finding the Earliest Match](#4-finding-the-earliest-match)
+- [5. Batch API and Bindings](#5-batch-api-and-bindings)
 - [Why It's Fast](#why-its-fast)
 - [Transform Pipeline](#transform-pipeline)
 - [Feature Flags](#feature-flags)
@@ -21,322 +22,282 @@ How `matcher_rs` works, explained through a concrete example. The library is a t
 
 ## Source Map
 
-This guide explains the design choices and observable behavior. Function-level call graphs live beside the implementation, avoiding a second copy here.
-
-| Responsibility | Source |
-| --- | --- |
-| Public query and batch APIs | [simple_matcher/mod.rs](matcher_rs/src/simple_matcher/mod.rs) |
-| Input normalization and rule compilation | [build.rs](matcher_rs/src/simple_matcher/build.rs) |
-| Shared transformation prefixes | [tree.rs](matcher_rs/src/simple_matcher/tree.rs) |
-| Query traversal and streaming decisions | [search.rs](matcher_rs/src/simple_matcher/search.rs) |
-| Automata and density-based dispatch | [scan.rs](matcher_rs/src/simple_matcher/scan.rs) |
-| Pattern encoding and rule evaluation | [pattern.rs](matcher_rs/src/simple_matcher/pattern.rs), [rule.rs](matcher_rs/src/simple_matcher/rule.rs) |
-| Reusable per-thread state | [state.rs](matcher_rs/src/simple_matcher/state.rs) |
-| Transform dispatch and data tables | [step.rs](matcher_rs/src/process/step.rs), [transform/](matcher_rs/src/process/transform/) |
+| Responsibility | Source | Start with |
+| --- | --- | --- |
+| Public API, construction, thread-local state and batch dispatch | [lib.rs](matcher_rs/src/lib.rs) | `SimpleMatcherBuilder::build`, `SimpleMatcher` |
+| Operators, alternatives, repetition and boundaries | [syntax.rs](matcher_rs/src/syntax.rs) | `parse`, `insert_segment` |
+| Rule identity, view groups, subscriptions and plan selection | [compiler.rs](matcher_rs/src/compiler.rs) | `Compiled::build`, `Group::build` |
+| Literal search, overlapping automaton scans and prefix probes | [search.rs](matcher_rs/src/search.rs) | `Index::build`, `Index::occurrences` |
+| General evaluation and positional evidence | [query.rs](matcher_rs/src/query.rs) | `search_inner`, `first`, `SegmentPosition` |
+| Queries over unconditional literals | [query/literals.rs](matcher_rs/src/query/literals.rs) | `any_literal`, `all_literals`, `first_literal` |
+| Reusable counter and result storage | [query/slots.rs](matcher_rs/src/query/slots.rs) | `Storage`, `Slots` |
+| Transform tables and source coordinates | [build.rs](matcher_rs/build.rs), [views.rs](matcher_rs/src/views.rs) | `Mapping::replacement`, `Projected` |
 
 ## Running Example
 
-Three rules, each using a different text transformation:
+```rust
+use matcher_rs::{ProcessType, SimpleMatcherBuilder};
 
-| Rule | ProcessType             | word_id | Pattern         |
-| ---- | ----------------------- | ------- | --------------- |
-| R1   | `None`                  | 1       | `"hello&world"` |
-| R2   | `VariantNorm \| Delete` | 2       | `"你好"`        |
-| R3   | `Romanize`              | 3       | `"zhongguo"`    |
+let matcher = SimpleMatcherBuilder::new()
+    .add_word(ProcessType::None, 10, "foo&baz~spam")
+    .add_word(ProcessType::Delete, 20, "ab&a-b")
+    .add_word(ProcessType::None, 30, "bar")
+    .build()?;
 
-Query text: `"Hello! 你好世界 china is cool"`
+let text = "中a-b foo bar baz";
+let hit = matcher.find_first_match(text).unwrap();
+assert_eq!((hit.result.word_id, hit.start, hit.end), (20, 3, 6));
+assert_eq!(&text[hit.start..hit.end], "a-b");
+# Ok::<(), matcher_rs::MatcherError>(())
+```
+
+| Rule | Required evidence | What can still disqualify it? |
+| --- | --- | --- |
+| R10 | One occurrence each of `foo` and `baz` | A single `spam` anywhere in the raw view |
+| R20 | One occurrence each of `ab` and `a-b` | Either segment missing from both eligible views |
+| R30 | One occurrence of `bar` | Nothing after the first occurrence |
+
+The raw scan can prove R30 before the Delete scan even starts. R20 wins the position query because it starts earlier in the original text. Appending `" spam"` removes R10 from the exhaustive result without changing the earliest match.
 
 ---
 
 ## 1. Construction
 
-`SimpleMatcher::new` validates ProcessType keys and merges buckets that collide after normalization before the following stages. This ensures each `(ProcessType, rule_id)` is unique during parsing.
+### 1.1 Normalize Rule Identity
 
-### 1.1 Parse Rules
+`SimpleMatcher::new(&table)` accepts a nested map keyed by `ProcessType` and `u32` ID, including maps with custom hashers. `SimpleTable` stores borrowed strings and `SimpleTableSerde` stores `Cow<str>`. The table constructor feeds the same builder as `add_word`. A builder can borrow expressions until `build`, after which the compiled rules own their original strings.
 
-Each rule string is split on `&` (AND), `~` (NOT), and `|` (OR within a segment):
+The compiler rejects zero and unknown process bits. `ProcessType::None` is the explicit raw-text bit. Combining it with another transformation drops the redundant bit. The normalized pair `(process_type, word_id)` identifies a rule. Registering the same pair twice through the builder replaces the earlier expression. Avoid conflicting keys that normalize to the same pair in a hash table because iteration order is unspecified.
 
-**R1: `"hello&world"` under `ProcessType::None`** — two AND segments, both simple literals. Both sub-patterns emit unchanged since `None` has no transforms.
+A sorted map establishes canonical rule order. Each rule receives a dense internal index. Two process types may share a user ID, so deduplicating by `word_id` would silently lose valid matches. Only at output does `Rule::matching` borrow the original expression and produce `SimpleResult { word_id, word }`.
 
-**R2: `"你好"` under `VariantNorm | Delete`** — single AND segment. Emitted under `VariantNorm` (Delete is subtracted from the indexing ProcessType — see below). Already in normalized form, so emits unchanged.
+### 1.2 Parse and Canonicalize Segments
 
-**R3: `"zhongguo"` under `Romanize`** — single AND segment. Emitted under `Romanize`. Pure ASCII, so emits unchanged.
+`syntax::parse` splits the expression at `&` and `~`. Inside each segment, `|` separates alternatives. A leading or trailing `\b` sets a boundary requirement on that alternative.
 
-**Why subtract Delete?** Delete has special matching semantics: patterns retain deletable characters (other selected transforms still apply), and the AC automaton scans **both** the original text and the delete-transformed text. This dual scan is necessary because patterns may contain deletable characters that only exist in the original text. Indexing patterns under `process_type - Delete` avoids applying Delete to the pattern itself.
+- `color|colour&bright` requires either spelling and the word `bright`.
+- `x&x` becomes one positive segment with threshold two. Overlapping occurrences count, so `aa&aa` matches `aaa`.
+- `x~bad~bad` tolerates one `bad`. The second occurrence vetoes the rule.
+- `x|X` under Normalize becomes one literal. A single occurrence cannot count twice when alternatives normalize to the same text.
 
-**Operators:**
+Each alternative carries a mask over four possible combinations of left and right boundaries. Identical transformed literals combine their masks with OR. The scanner checks the bytes adjacent to the hit in the current view. ASCII letters, digits, underscore and non-ASCII bytes are word bytes. An edge between two word bytes fails the boundary test.
 
-- **AND (`&`):** All segments must match for the rule to fire. `"hello&world"` requires both `"hello"` and `"world"` in the text.
-- **NOT (`~`):** A NOT segment vetoes the rule when its required occurrence count is reached; repeated segments increase that count. `"hello~spam"` matches text with `"hello"` but not `"spam"`.
-- **OR (`|`):** Alternatives within a segment. `"color|colour&bright"` means (color OR colour) AND bright. OR binds tighter than `&`/`~`.
-- **Word boundaries (`\b`):** `"\bcat\b"` matches `"cat"` only at word boundaries. Checked at hit positions during scanning.
+Empty alternatives, expressions with no positive segment, and literals that become empty during transformation fail construction with `MatcherError::InvalidRule`. The error retains the user ID and a `RuleError`. An empty dictionary yields `EmptyPatterns`.
 
-After deduplication, the flat pattern table is:
+### 1.3 Build View Groups
 
-```
-patterns: ["hello", "world", "你好", "zhongguo"]
-```
+A view is the text obtained by executing a particular sequence of transformations. A rule normally observes the final view of its pipeline. A rule containing Delete also observes the pipeline with Delete removed. The compiler transforms the pattern with this latter pipeline so that punctuation in a pattern remains searchable.
 
-Each pattern has metadata linking it back to its rule, segment offset, ProcessType index, and operator kind (AND or NOT).
+For the running example, construction produces two groups.
 
-### 1.2 Build Transform Trie
-
-The three ProcessTypes — `{None, VariantNorm|Delete, Romanize}` — are decomposed into single-bit steps and merged into a shared-prefix trie:
-
-```
-[0] Root (None)  ← terminates: has rules under ProcessType::None
- ├─[1] VariantNorm
- │  └─[2] Delete ← terminates: has rules under VariantNorm|Delete
- └─[3] Romanize  ← terminates: has rules under Romanize
+```text
+Group          Rule subscriptions    Indexed literals
+None           R10, R20, R30         a-b, ab, bar, baz, foo, spam
+Delete         R20                   a-b, ab
 ```
 
-Each node caches a reference to a lazily-initialized transform step. The root applies no transformation. Shared prefixes reuse intermediate results: if both `VariantNorm` and `VariantNorm|Delete` exist, the VariantNorm output is computed once and shared.
+R20 has one rule identity. Both groups refer to the same two canonical positive segments. Each group owns local counters for those segments. This separation lets different segments succeed in different views while keeping repeated-occurrence thresholds local to a view.
 
-### 1.3 Compile Scan Engines
+A group deduplicates its literals before building the index. For each pattern ID, a range in `dispatch` selects a contiguous slice of `subscribers`. Each subscriber names a local segment and its boundary mask. The segment points to a local rule, and `group.rules` resolves it to the global rule index. This layout lets the scanner dispatch a hit without looking up the matched string in a hash table.
 
-Two Aho-Corasick engines are built from **all** deduplicated patterns:
+### 1.4 Select the Search Index and Evaluation Plan
 
-- **Bytewise engine**: operates on raw bytes. With the `dfa` feature, uses a `dfa::DFA` accessed via the `Automaton` trait. When the DFA has a Teddy SIMD prefilter (considered for at most 100 patterns), the prefilter is exploited by materializing text first and using a stateful `try_find_overlapping` loop; otherwise, a custom `next_state` byte loop eliminates iterator overhead and runs directly over the transform stream without materialization. Falls back to DAAC without `dfa`.
-- **Charwise engine**: operates on Unicode codepoints. CJK characters are 3 UTF-8 bytes — charwise does 1 state transition instead of 3, which can reduce scanning work on CJK-heavy text. Actual speed also depends on hits, dictionary shape, and prefilters.
+A group with one distinct literal uses an owned `memmem::Finder`. Its occurrence loop advances one byte from the previous start to include overlaps. Multiple literals use Aho-Corasick with standard match semantics and overlapping enumeration. The default backend lets the library choose the automaton representation.
 
-Both engines are correct for any input. Engine selection is a pure speed optimization decided at runtime per text based on character density (codepoints / bytes, via `bytecount::num_chars`).
+The compiler also records what an index hit can prove. If every rule needs one unguarded occurrence from one positive segment, a hit can identify a satisfied rule directly. Alternatives are allowed. A repeated segment, a boundary or a veto can require more evidence. Individual groups may still qualify for a single-literal shortcut inside a mixed dictionary.
 
-### 1.4 Assemble
-
-The final `SimpleMatcher` holds: the transform trie, the dual scan engines with pattern metadata, the compiled rule set, and a flag indicating whether the `is_match` AC-direct fast path is available. Fast-path eligibility is described in [§3](#3-is_match-fast-path).
-
-**Construction rejects invalid `ProcessType` keys:** any key that is either zero (`ProcessType::empty()`) or has bit 7 set (undefined) returns `MatcherError::InvalidProcessType`. `ProcessType::empty()` has no defined matching semantics — use `ProcessType::None` for raw-text matching.
+`Compiled` owns the rule table, groups, physical indexes and plan decisions. `SimpleMatcher` shares this immutable structure through `Arc`. Clones share the compiled dictionary and borrow no data from the caller's input table.
 
 ---
 
 ## 2. Query
 
-`process("Hello! 你好世界 china is cool")` walks the trie, transforming and scanning at each node.
+### 2.1 Choose a Stopping Condition
 
-### 2.1 Prepare State
+| API | Return value | Earliest safe stopping point |
+| --- | --- | --- |
+| `is_match` | `bool` | Any conclusive proof, even if the index does not identify the rule |
+| `find_match` | `Option<SimpleResult>` | Any conclusive proof with a rule identity |
+| `find_first_match` | `Option<PositionedMatch>` | No remaining candidate can outrank or invalidate the selected proof |
+| `process` | `Vec<SimpleResult>` | All satisfied rules are known, once each, in unspecified order |
 
-A thread-local state buffer (`SIMPLE_MATCH_STATE`) bumps a generation counter. Existing entries with a stale generation are ignored. Ordinary resets avoid clearing the per-rule arrays; storage growth and generation wraparound still require work proportional to the allocated state.
+Empty text returns false, None or an empty collection. `is_match` first asks the compiled existence plan. Its fallback shares `find_any` with `find_match`. Neither needs source coordinates. `process_into` appends to a supplied buffer, so callers can clear and reuse its capacity between queries.
 
-**Re-entrancy:** a `ScanGuard` (TLS `Cell<bool>`) is acquired before `&mut SimpleMatchState` is taken and released on drop. Any attempt to start a nested scan on the same thread — for example, calling `process` or `for_each_match` from inside a `for_each_match` callback — panics immediately with a descriptive message. Do not call matcher methods from within scan callbacks.
+### 2.2 Scan the Raw View
 
-### 2.2 Walk the Trie
+In the example, the raw text starts with the three-byte character `中`. The first relevant hit is `a-b` at bytes `3..6`. R20 has satisfied one of its two segments. Then `foo` at `7..10` satisfies the first segment of R10.
 
-Parents are processed before their descendants; sibling order is not part of the API. Nodes carry masks for ProcessTypes that pass through them, so intermediate variants can also be scanned. Hits update the rules selected by that mask. The numbered nodes below explain each variant, not a guaranteed execution order.
+At `bar` (`11..14`), R30 has a complete proof with no veto. The general existence search can return immediately. Exhaustive evaluation continues to `baz` at `15..18`. R10 now has enough positive evidence, but the evaluator must retain it as a candidate until it has checked for `spam`.
 
-Leaf nodes use Delete dual-scan, fused streaming, or materialize-then-scan according to the [strategy table](#fused-transform-scan). Boundary checks require materialized text. Non-leaf nodes retain their output in a text arena for children to reuse, borrowing the parent text when unchanged.
+### 2.3 Combine Evidence Across Views
 
----
+In the Delete view, the hyphen disappears and `ab` supplies the second segment of R20. Only a segment that reaches its threshold in a single view contributes to the cross-view count. A set of canonical segment IDs prevents a segment from contributing again in another view.
 
-**Node 0 — Root (None)**: no transformation.
+| Delete rule | Input | Result | Reason |
+| --- | --- | --- | --- |
+| `ab&a-b` | `a-b` | Match | Each view proves a different segment |
+| `x&x` | `x!` | Miss | Each view has only one occurrence |
+| `x&x` | `x!x` | Match | A single view already contains two occurrences |
+| `ab~a-b` | `a-b` | Miss | A raw-view veto defeats the deleted-view proof |
 
-```
-text = "Hello! 你好世界 china is cool"
-char_density = 25 / 33 ≈ 0.758 (≥ 0.55 threshold) → bytewise engine selected
-```
+For rules with no veto, the existence search can stop when the last required segment succeeds. For rules with a veto, `Scratch::proof` records a candidate and a rule-level flag records any disqualifying evidence. The final iterator filters vetoed candidates regardless of which view arrived first.
 
-The bytewise AC scans the full text. There are no applicable hits under the root's `None` mask: `"hello"` does not match `"Hello"`, and the `"你好"` hit belongs to a different ProcessType. No rule state is updated.
+### 2.4 Reuse Query State
 
----
+`Scratch` separates a query epoch, a view epoch and a fact epoch. A result slot belongs to the query, a repetition counter belongs to the current view, and a shared literal counter belongs to one fact-enabled scan. On first access in a new epoch, a slot behaves as empty. When an epoch wraps, the corresponding storage is cleared.
 
-**Node 1 — VariantNorm**: normalizes CJK variant forms (Chinese T→S, Japanese Kyūjitai→Shinjitai, half-width katakana→full-width).
+Dense vectors grow to accommodate a dictionary and are reused on the calling thread. The candidate list limits final enumeration to rules that reached their positive thresholds. Cross-view sets and maps track the additional state needed by compound Delete rules. This design trades retained per-thread capacity for fewer allocations. A large dictionary used by many worker threads can still make scratch memory significant.
 
-`"你好世界"` is already in normalized form → no change. This intermediate node carries the `VariantNorm|Delete` mask, so its unchanged text is scanned and `"你好"` already satisfies R2. This preserves matching against the pre-Delete variant.
-
----
-
-**Node 2 — Delete** (child of VariantNorm): strips punctuation, symbols, and whitespace.
-
-```
-input:  "Hello! 你好世界 china is cool"
-output: "Hello你好世界chinaiscool"    (inherited density estimate ≈ 0.758 → bytewise)
-```
-
-This node terminates (has rules under `VariantNorm|Delete`). The bytewise AC finds `"你好"` again in the deleted text. R2 remains satisfied and is returned only once.
+`for_each_match` shares general candidate collection and veto filtering with `process`. Returning true stops delivery after evaluation. The callback does not allocate a result vector. A thread-local guard rejects reentrant scans from a callback and resets during unwinding. Collect results first if the caller needs nested queries.
 
 ---
 
-**Node 3 — Romanize**: converts CJK to romanized form (Chinese Pinyin, Japanese Romaji, Korean Revised Romanization).
+## 3. Fast Paths
 
-```
-input:  "Hello! 你好世界 china is cool"
-output: "Hello!  ni hao shi jie china is cool"
-```
+### 3.1 Boolean Proofs
 
-This node terminates. Both the inherited streaming density and the materialized density estimate select bytewise scanning for this input. The AC finds no match for `"zhongguo"` (the text contains `"ni hao shi jie"`, not `"zhongguo"`). No state update for R3.
+`Compiled::literal_exists` dispatches using the plan selected at construction.
+
+| Plan | Eligibility and work |
+| --- | --- |
+| `OriginalLiteral` | One raw group and one literal with a sufficient unconditional subscription. Search the input directly. |
+| `Views` | Each rule can be proved by one unguarded hit. Stop on the first successful group. |
+| `FusedViews` | A qualifying multi-stage group can probe a bounded transformed prefix. Other groups retain their regular search. |
+| `General` | Evaluate segment thresholds, boundary guards and vetoes through the shared arbitrary-match path. |
+
+The running dictionary needs the general plan. A dictionary containing only `bar` can use the first path. A dictionary containing only `bar~spam` cannot, even when `bar` occurs at byte zero.
+
+### 3.2 Literal Results and Deduplication
+
+For eligible dictionaries, `any_literal` returns the first proven subscriber. `all_literals` must also suppress duplicate output from repeated hits, different alternatives and the two Delete views. Its `Seen` set stores the first eight distinct IDs inline. The ninth triggers a reusable bitmap with one bit per internal ID. Queries with only a few hits avoid initializing a dictionary-sized bitmap.
+
+A group with a single unconditional literal and one required hit per rule can prove every subscriber with one search. The compiler distinguishes a direct proof from a short-input plan. The latter applies the shortcut through 64 input bytes and leaves longer inputs to the regular route. These cutoffs are implementation choices, independent of rule semantics.
+
+### 3.3 High Fanout
+
+Consider 10,000 rules that all subscribe to `sale`. Replaying the entire subscriber slice on every occurrence can cost more than searching the text.
+
+For at least eight unconditional subscriptions, the compiler can assign a shared counter capped at the largest subscriber threshold. If the thresholds are one, two and three, the fourth occurrence cannot change any of those segment decisions. The general search bypasses this accounting on inputs shorter than 64 bytes, where repeated hits have less opportunity to amortize it.
+
+Boundary requirements change the calculation. For an eligible single-literal group with at least eight subscriptions and a mixture of guards, the scanner accumulates observed boundary classes. Exhaustive evaluation intersects that mask with each rule's accepted classes. One occurrence with both boundaries satisfies every boundary combination. A hit in the middle of a word cannot justify the same shortcut.
+
+### 3.4 Long Inputs and Selective Prefixes
+
+The automatic multi-pattern index considers a shared prefix at 1,024 or more distinct literals. The common prefix must end on a UTF-8 boundary, contain a non-ASCII character and occupy at least three bytes. For inputs of at least 8 KiB the finder can skip everything before its first occurrence. If the prefix is absent, none of those patterns can match.
+
+This filter has a different guarantee from a bounded transform probe. An absent mandatory prefix rules out all hits. An unsuccessful probe of the first few input bytes leaves the rest of the text unresolved.
+
+---
+
+## 4. Finding the Earliest Match
+
+### 4.1 Define the Order in Original Bytes
+
+`PositionedMatch { result, start, end }` describes a half-open UTF-8 byte range in the original input. The evaluator orders proofs by `(start, end, canonical process bits, word_id)`. A compound proof spans the evidence needed by its positive segments. A veto contributes no bytes to the proof.
+
+| Running example | Original interval | Source text |
+| --- | --- | --- |
+| R20 | `3..6` | `a-b` |
+| R10 | `7..18` | `foo bar baz` |
+| R30 | `11..14` | `bar` |
+
+R10 outranks R30 even though R30 was proved first. R20 outranks both. The evaluator compares internal identities before projecting the winner into the public result, so callers need no extra process-type field.
+
+### 4.2 Bound the Evidence per Segment
+
+For threshold one, `SegmentPosition` keeps the earliest interval and the smallest end offset. They can belong to different occurrences when alternatives have different lengths. For threshold *k* greater than one, a max-heap retains at most the *k* smallest ends. Its largest retained end is the earliest point by which *k* occurrences are available.
+
+Keeping the earliest interval separately matters. An early long alternative can set the best start even when several later alternatives finish sooner. A proof anchored there must extend at least to the end of that interval. Across positive segments the evaluator takes the earliest anchor and the maximum required end. For a canonical segment visible in multiple views it compares only views that have independently reached the threshold. Finally, it removes vetoed candidates and selects the minimum ordering key.
+
+### 4.3 Project Transformed Ranges
+
+`Projected` carries text and a sequence of spans. An empty span list denotes identity coordinates. Copied runs preserve byte displacement. Replacement runs map back to the input character that generated them, including spaces inserted by romanization. Deletions emit no bytes. A hit straddling a deletion still covers the removed interval in the original string.
+
+For an eligible single-stage literal, the resume plan projects a prefix of at most 64 input bytes, rounding down to a character boundary. A successful first hit is already the earliest hit in that view. On a miss, the plan extends the projection and searches the entire joined view so that a match crossing the cut is still visible.
 
 ---
 
-### 2.3 Evaluate
+## 5. Batch API and Bindings
 
-After the tree walk, touched rules are checked for satisfaction. A rule is satisfied when all its AND segments have been matched and no NOT segment has vetoed it:
+Each `batch_*` method maps the corresponding single-text method over the input slice. Sequential iteration is the default. With `rayon`, indexed parallel iteration preserves input order and each worker uses its own scratch. The order of rules inside an exhaustive result remains unspecified.
 
-| Rule | All AND segments matched? | No NOT veto?          | Result                                         |
-| ---- | ------------------------- | --------------------- | ---------------------------------------------- |
-| R1   | No (0 of 2 matched)       | —                     | Not satisfied                                  |
-| R2   | Yes (1 of 1)              | Yes (no NOT segments) | **Satisfied** → `{ word_id: 2, word: "你好" }` |
+| Binding | Source | Ownership boundary |
+| --- | --- | --- |
+| Python | [PyO3](matcher_py/src/lib.rs) | Convert borrowed rules to owned Python results |
+| Java | [JNI](matcher_java/src/main/rust/lib.rs) | Construct Java result objects and pass byte offsets as longs |
+| C | [FFI](matcher_c/src/lib.rs), [header](matcher_c/matcher_c.h) | Return allocated strings and result structures with matching release functions |
 
-R3 was never touched (no hit). Final output: `[{ word_id: 2, word: "你好" }]`.
-
----
-
-## 3. `is_match` Fast Path
-
-When the transform trie has no children (`ProcessType::None` only), every deduplicated pattern maps to one immediate rule without NOT segments, and there are no word boundaries, `is_match` skips the full pipeline. A single positive OR segment may qualify; sharing a pattern between rules disables this shortcut. `is_match` delegates directly to the AC automaton — a single character-density-based engine dispatch returns a boolean. No thread-local state, no generation counters, no trie walking.
-
-For exhaustive `process` searches, those same single positive literals use a direct-hit rule-state path. On the first hit it stamps the thread-local rule state and records the rule for collection; repeat hits only confirm the existing state. Rules with NOT segments, repeated segments, or matrix counters continue through the general evaluator so matching semantics are unchanged.
-
-`process`, `process_into`, and `for_each_match` scan all applicable views. `find_match` can return any satisfied rule and stops scanning as soon as a rule without negative segments is satisfied. When there are no transforms the trie has only a root node, so a single scan handles everything.
-
-## 4. Batch API
-
-`batch_is_match`, `batch_process`, and `batch_find_match` are always available. When the `rayon` feature is enabled, they distribute texts across the Rayon thread pool; without `rayon`, they run sequentially — a convenience wrapper around the single-text API.
-
-This works without locking because `SimpleMatcher` is `Send + Sync` (all fields are read-only after construction) and all mutable scan state lives in thread-local `SIMPLE_MATCH_STATE` — each rayon worker thread gets its own independent state. The dispatch is handled by a private `maybe_par_iter!` macro that selects `par_iter()` (rayon) or `iter()` (sequential) at compile time: `maybe_par_iter!(texts).map(|t| self.method(t)).collect()`.
-
-Parallel speedup depends on text length, batch size, hit rate, and available workers. Small batches or short early-exit searches may not amortize scheduling overhead. Compare the sequential and batch benchmarks with `rayon` enabled before choosing it for a workload.
-
-_Source: `simple_matcher/mod.rs` (batch methods in the main `impl SimpleMatcher` block, `maybe_par_iter!` macro)_
-
----
+All bindings expose original UTF-8 byte offsets. Python string indices count Unicode code points and Java string indices count UTF-16 code units. For `中a-b`, the byte range `3..6` must be applied to the UTF-8 encoding before decoding the selected substring.
 
 ## Why It's Fast
 
-### Density-Based Engine Dispatch
+The compiler chooses a search representation from dictionary shape. The evaluator chooses work from the requested output and the input it receives. The current cost model consists of measured eligibility rules and thresholds. It does not time competing plans on live requests.
 
-**Problem:** Bytewise DFA is often faster on miss-oriented ASCII workloads, while charwise DAAC can win on CJK and dense-hit workloads (one transition per character instead of up to three byte transitions). Daachorse 5's SOG prefilter further changes slice-based sparse-match behavior. No single engine wins everywhere.
-
-**Solution:** `bytecount::num_chars` computes character density (codepoints / bytes) via SIMD. If the density is ≥ 0.55 (~40% CJK characters), the bytewise/DFA engine is used; below that, the charwise engine is used. Both engines are built from all patterns, so dispatch affects speed only, never matching semantics.
-
-The 0.55 value came from a historical dispatch sweep. It is retained as a compatibility default, not claimed as a universal current crossover. A 2026-08 production-equivalent recalibration against daachorse 5.0 covered materialized, streaming, `is_match`, miss, sparse-hit, dense-hit, SOG-eligible, and SOG-ineligible paths. Hit density changed the winning engine at the same character density, and neither a replacement global threshold nor separate materialized/streaming thresholds kept every major scenario within the 3% regression guardrail. `scripts/analyze_dispatch.py` reproduces the threshold-regret calculation from characterization CSVs.
-
-With `dfa` enabled, bytewise scans use the DFA for both materialized and streaming paths, so Matcher does not build a duplicate bytewise DAAC automaton. Teddy prefilter construction is considered only for dictionaries of at most 100 patterns; aho-corasick then applies its own selectivity heuristic. Without DFA, bytewise DAAC remains the fallback engine; charwise DAAC remains available in all builds. No-DFA bytewise and charwise builders keep daachorse's default SOG policy for their slice-based paths.
-
-_Source: `simple_matcher/scan.rs`_
-
-### Generation-Based State Reuse
-
-**Problem:** Each `process()` call needs a clean per-rule state array. Zeroing N rule slots is O(N) — expensive at 100K+ rules.
-
-**Solution:** A monotonic `u16` generation counter is bumped each call. A rule's state is "live" only when its stored generation matches the current one; stale entries are invisible. First touch initializes the slot and records its index in a touched-list. Evaluation iterates only touched rules.
-
-Ordinary reset is O(1) once storage is allocated. At `u16::MAX` (about 65K scans), all allocated rule stamps are cleared in O(N). Growing the state for a larger matcher is also O(N); the amortized wrap cost depends on that high-water mark.
-
-_Source: `simple_matcher/state.rs`_
-
-### Direct-Rule Bypass
-
-**Problem:** Every AC hit requires looking up the pattern's metadata (which rule, which segment, which ProcessType). The indirection adds a memory lookup on the hottest path.
-
-**Solution:** For eligible single-entry patterns, the metadata is bit-packed directly into the 32-bit AC automaton value. The scan loop checks one bit — if set, it decodes the rule index, segment offset, and operator kind inline without touching the entry table.
-
-Falls back to the indirect table for multi-entry patterns, matrix-mode rules, or rule indices exceeding the packed capacity.
-
-_Source: `simple_matcher/pattern.rs`_
-
-### Fused Transform-Scan
-
-**Problem:** The normal path materializes a transformed `String`, then scans it — allocating memory and traversing the text twice.
-
-**Solution:** A leaf transform can feed bytes directly into the scan loop, avoiding an intermediate `String`. Streaming dispatch uses the **parent's density**; materialized scans use the estimate returned by `TransformStep::apply`. Thus low-density CJK Romanize input can stream through charwise DAAC even though its output is ASCII. The transformed output is not rescanned to measure density.
-
-`scan_leaf_child` applies the following conditions in order:
-
-| Condition | Strategy | Reason |
+| Cost | How the implementation limits it | When the cost remains |
 | --- | --- | --- |
-| Delete directly below root | Scan deleted and original text; scan once if unchanged | Patterns can contain characters removed by Delete |
-| Any pattern requires a word boundary | Materialize, then scan | Match offsets must refer to the buffer used for boundary checks |
-| DFA enabled, parent density ≥ 0.55, Teddy present | Materialize → bytewise DFA | Teddy needs a complete buffer |
-| DFA enabled, parent density < 0.55, VariantNorm or Normalize | Materialize → charwise DAAC | The estimated density is retained; the slice API can use SOG |
-| Otherwise, transform provides a byte iterator | Stream through the engine selected by parent density | Avoid the intermediate buffer |
-| No byte iterator (for example, EmojiNorm) | Apply the transform, then scan | Materialized fallback |
-
-Materialized paths borrow the parent buffer when the transform makes no change. Teddy is considered only for at most 100 patterns and is enabled only if aho-corasick's own heuristic selects it. Streaming DFA uses the custom `next_state` loop, which checks special states for matches or termination.
-
-_Source: `simple_matcher/search.rs`, `process/step.rs`_
-
-### No-Op Scan Folding
-
-**Problem:** When text is pure ASCII, CJK-only transforms (VariantNorm, Romanize, RomanizeChar, EmojiNorm) produce identical output. Scanning the same text N times with different ProcessType masks wastes N−1 full AC traversals.
-
-**Solution:** Before scanning, fold no-op children's masks into the parent's scan mask. The parent scans once with the merged mask; no-op children are skipped. Correctness holds because each pattern has a fixed ProcessType index, so hits route to the right rule regardless of which scan produced them.
-
-For a matcher with ProcessTypes {None, VariantNorm, Romanize}, ASCII input needs one scan with the combined mask. Delete is handled separately because it can change ASCII input.
-
-_Source: `simple_matcher/search.rs`_
-
-### Split-Borrow State Access
-
-**Problem:** Broad mutable borrows can make it harder for the compiler to prove which scan-state fields remain unchanged across calls.
-
-**Solution:** `ScanState` borrows individual fields as separate mutable slices, making their disjointness explicit to the compiler. Per-variant metadata lives in a small `Copy` `ScanContext`; walk-level constants live in `WalkConfig`. This is intended to reduce repeated loads and context construction; register placement and speedup must be checked in the compiled workload.
-
-_Source: `simple_matcher/state.rs`_
-
----
+| Building indexes | Deduplicate literals within a group | Different eligible pipelines can index the same literal |
+| Transforming long messages | Borrow unchanged input or prove a hit in a prefix | Ambiguous probes fall back to the complete view |
+| Dispatching repeated hits | Saturate counters and share high-fanout facts | Positional queries still need source intervals |
+| Producing results | Borrow expressions, reuse buffers, project only the winning identity for earliest match | Exhaustive queries must emit every satisfied rule |
+| Initializing state | Reuse per-thread slots and track epochs | First use and larger dictionaries can grow storage |
 
 ## Transform Pipeline
 
 ### ProcessType Bitflags
 
-`ProcessType` is a `u8` where each bit selects a transformation step:
+Flags run in increasing bit order. The names `DeleteNormalize` and `VariantNormDeleteNormalize` combine existing bits.
 
-| Flag           | Bit | Effect                                                                                               | Data Source                   |
-| -------------- | --- | ---------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `None`         | 0   | No transformation                                                                                    | —                             |
-| `VariantNorm`  | 1   | CJK variant normalization (Chinese T→S, Japanese Kyūjitai→Shinjitai, half-width katakana→full-width) | OpenCC + Unihan + JIS         |
-| `Delete`       | 2   | Remove punctuation/symbols/whitespace                                                                | Unicode categories            |
-| `Normalize`    | 3   | NFKC casefold + numeric normalization                                                                | Unicode standard              |
-| `Romanize`     | 4   | CJK → space-separated romanization (Pinyin, Romaji, Revised Romanization)                            | pypinyin + kana/hangul tables |
-| `RomanizeChar` | 5   | CJK → concatenated romanization (no spaces)                                                          | Same as Romanize              |
-| `EmojiNorm`    | 6   | Emoji → English words, strips modifiers                                                              | CLDR short names              |
+| Bit | Flag | Operation |
+| --- | --- | --- |
+| 0 | `None` | Use the raw input |
+| 1 | `VariantNorm` | Map character variants to their canonical forms |
+| 2 | `Delete` | Remove configured characters |
+| 3 | `Normalize` | Apply text and numeric normalization tables |
+| 4 | `Romanize` | Insert space-prefixed transliterations |
+| 5 | `RomanizeChar` | Use the same transliterations without the added spaces |
+| 6 | `EmojiNorm` | Replace named emoji and remove configured modifiers |
 
-Flags compose with `|` and execute in ascending bit order. `None` combined with another flag is stripped during normalization; it does not add a raw-text branch. Named aliases: `DeleteNormalize`, `VariantNormDeleteNormalize`.
+`text_process` returns the final text. `reduce_text_process` retains the original and every changed intermediate form. `reduce_text_process_emit` overwrites the current form on replacement and appends a form when Delete changes the text. These helpers expose transformations independently of which terminal views a rule is allowed to search.
 
-**Gotcha:** `EmojiNorm | Delete` doesn't work — Delete removes emoji before EmojiNorm sees them. Use `EmojiNorm | Normalize` instead.
+For example, Delete followed by EmojiNorm can remove 🔥 before the name is generated. The companion view skips Delete and can still prove the literal `fire`. A caller who only wants the output of the full transformation should use `text_process`.
 
-### Page-Table Lookup
+### Compiled Tables and No-Op Transforms
 
-VariantNorm, Romanize, EmojiNorm, and Normalize use a two-stage page table for O(1) codepoint lookup. The first stage indexes by `codepoint >> 8` (which 256-codepoint block); the second stage indexes within the block. Unmapped codepoints are passed through unchanged. Lookup checks the codepoint range, page presence, and table bounds before indexed access; unmapped entries yield no replacement.
+[build.rs](matcher_rs/build.rs) reads [process_map](matcher_rs/process_map/) at build time. The top table indexes pages of 256 Unicode scalars. Unpopulated pages share a zero page. A page entry selects a replacement ID, and two offsets delimit its UTF-8 value in a contiguous string. ID zero means unchanged. An empty replacement with a nonzero ID represents deletion.
 
-Romanize and Normalize share a unified `StrReplaceFindIter<const CHECK_ASCII: bool>` iterator. When `CHECK_ASCII = false` (Romanize), ASCII runs are bulk-skipped via SIMD since all keys are non-ASCII CJK. When `CHECK_ASCII = true` (Normalize), each ASCII byte is checked individually since A–Z have casefold mappings. The const parameter lets the compiler specialize the two iterator paths.
+Stages without ASCII keys skip ASCII input. The build script verifies that every ASCII Normalize edit is exactly an uppercase-to-lowercase conversion and that all 26 letters are covered. Only then can the runtime use ASCII lowercase conversion and retain identity byte coordinates. The general transform allocates after finding its first edit, copying unchanged runs between replacements.
 
-Romanize and EmojiNorm string buffers store each replacement with a **build-time-prepended leading space** for word boundary separation (source data in `process_map/` is space-free). `RomanizeChar` adjusts the packed offsets once at construction via `trim_romanize_packed`, so scans reuse the same string buffer without those spaces.
+### Bounded Transform Probes
 
-_Source: `process/transform/page_table.rs`_
+A single-stage literal probe can feed transformed bytes into a KMP state over a 64-byte input prefix. Failure links retain partial matches across replacement boundaries. A successful probe proves existence without allocating the full transformed string. For Delete alone, a missing final needle byte in the original input also proves absence because deletion cannot introduce bytes.
 
-### SIMD Skip Functions
-
-Transform iterators use SIMD to skip irrelevant ASCII byte runs:
-
-| Transform             | Skip Function                | What It Skips                         |
-| --------------------- | ---------------------------- | ------------------------------------- |
-| VariantNorm, Romanize | `skip_ascii_simd`            | All ASCII bytes (only CJK keys exist) |
-| Delete                | `skip_ascii_non_delete_simd` | ASCII bytes not in the delete bitset  |
-
-Dispatch: AVX2 on x86-64 (runtime detection), NEON on AArch64 (compile-time), portable `std::simd` fallback.
-
-_Source: `process/transform/simd.rs`_
-
-### Compiled Tables
-
-`build.rs` compiles transformation data from source files in `process_map/` into binary artifacts embedded via `include_bytes!`. At runtime, page tables are decoded lazily on first access.
-
----
+A fused multi-stage probe is more expensive. The current implementation considers inputs of at least 8 KiB with non-ASCII bytes in the first 16 bytes. It composes scalar mappings within bounded work and output budgets. A budget abort or inconclusive probe runs the exact materialized search. This preserves matches that start inside the probe and finish beyond it.
 
 ## Feature Flags
 
-| Flag                    | Default    | Effect                                                                                                                       |
-| ----------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `perf`                  | on         | Meta-feature enabling `dfa` + `simd_runtime_dispatch`                                                                        |
-| `dfa`                   | via `perf` | Aho-Corasick DFA for the bytewise engine; speed and memory tradeoffs depend on the dictionary and scan path.                                                    |
-| `simd_runtime_dispatch` | via `perf` | Enables optimized SIMD dispatch for transforms and `bytecount`; transform AVX2 uses runtime detection, AArch64 NEON uses compile-time selection.                       |
-| `rayon`                 | off        | Enables parallel execution for batch methods (always available; sequential without this feature). Enabled by binding crates. |
-| `serde` | off | Serialization support for ProcessType and results, plus JSON-related APIs. Enabled by binding crates. |
-
-Without `simd_runtime_dispatch`, transforms retain the portable `std::simd` fallback; disabling it does not disable all SIMD. Internal `_profile_boundaries` and `_engine_characterization` features support measurement rather than the application-facing API. See [matcher_rs/Cargo.toml](matcher_rs/Cargo.toml) for exact dependencies.
+| Feature | Effect |
+| --- | --- |
+| `serde` | Numeric `ProcessType` serialization and deserialization, plus `SimpleResult` serialization |
+| `rayon` | Parallel batch iteration |
+| `perf`, `dfa`, `simd_runtime_dispatch` | Accepted for existing build configurations. These names do not force a particular 2.0 backend. |
+| `_bench`, `_resources` | Internal controls for plan comparisons and allocation measurements |
 
 ## Performance Evidence
 
-Performance claims require a workload, hardware, compiler/build settings, feature set, and reproducible measurements. Historical speedup ratios are not guarantees for other dictionaries or machines. Benchmark commands and output locations are maintained in [CONTRIBUTING.md](CONTRIBUTING.md#benchmarking).
+Check semantics before comparing timings. [The raw reference](matcher_rs/tests/test_reference.rs) enumerates small rule and input combinations. [The transformed reference](matcher_rs/tests/test_transformed_reference.rs) independently checks transformed evidence and its original byte ranges. [Contract tests](matcher_rs/tests/test_contract.rs) exercise the public queries, and [batch tests](matcher_rs/tests/test_batch.rs) compare indexed outputs with individual calls.
 
-For the current simplification work, compare baseline and candidate in alternating paired runs, verify equal matching results, and assess each scenario separately. Target a confidence bound no worse than 1% slowdown; any demonstrated search regression requires a separate tradeoff decision. Stop after ten paired rounds if uncertainty remains. Record construction time, memory, and the state or branches removed alongside search latency. A single quick run is smoke evidence only.
+1. Run `just bench tiny-hit` to verify the harness, then `just bench` for the matrix. Separate construction, existence, exhaustive and earliest-position timings.
+2. Use [run_paired_matrix.py](scripts/run_paired_matrix.py) to compare the default and fixed plans on identical inputs. Check the full result multiset and the earliest range. An arbitrary match need only belong to the result set.
+3. Use [compare_rust_matrix.py](scripts/compare_rust_matrix.py) with a clean checkout of `57cbd7e` for comparable 0.15.5 workloads. Exclude cases where semantics differ. Record the toolchain, machine, input sizes and run order alongside per-case measurements.
+4. Use [measure_rust_resources.py](scripts/measure_rust_resources.py) for allocation and retention experiments. `heap_bytes` estimates compiled storage shared by matcher clones. Thread-local scratch, caller-owned results and peak process RSS are separate costs.
+
+A speedup on a frequently queried dictionary may justify a slower build. Estimate the break-even query count by dividing the added construction time by the saving per query for that workload. If the measured saving is within run-to-run noise, the break-even point remains unknown.
+
+### Decisions from Earlier Measurements
+
+Two experiments explain why the default routes have narrow eligibility checks. These measurements predate the public API migration. They describe particular Apple M4 fixtures and should be repeated before changing a threshold.
+
+- **Bounding a multi-stage probe.** An early version probed 64 source bytes. It made early hits cheap, but the 95% paired time-ratio intervals for late hits and misses reached 1.0164–1.0220 and 1.0123–1.0170. The final probe visits characters starting in the first 16 source bytes and allows up to 96 work units and 128 emitted bytes. Mapping lookups and calls to the terminal consumer both consume work units. At `916a30b`, ten paired rounds on the mixed expansion fixture put the late-hit interval at 1.0012–1.0035 and the miss interval at 1.0051–1.0069. The early-hit time ratio was 0.00104. The full fallback is essential when the prefix expands beyond the budget.
+- **Paying for compilation.** At `cf4d824`, the `fanout-dense-10000` fixture took 1.907 ms to build versus 1.068 ms at `57cbd7e`. An exhaustive query saved about 3.830 ms, enough to repay that difference in one call. The boolean-only workload needed roughly 30,500 calls at the measured medians. The same dictionary can justify different choices depending on the query mix and lifetime.
+
+The fixed-plan comparison at `cf4d824` covered 37 fixtures and three query types. One ambiguous cell required alternating both build order and measurement order. Its balanced default-to-fixed interval was 0.9975–1.0013. When evaluating small changes, include a fixed-versus-fixed control and retain uncertain results alongside successful ones.

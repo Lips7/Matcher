@@ -1,24 +1,36 @@
 [package]
 name = "matcher_rs"
-version = "2.0.0-alpha.1"
-edition = "2024"
-license = "Apache-2.0 OR MIT"
-repository = "https://github.com/Lips7/Matcher"
-description = "A compiled Unicode text-rule matcher"
-exclude = ["latest_benchmark.txt"]
+authors.workspace = true
+categories.workspace = true
+description.workspace = true
+edition.workspace = true
+keywords.workspace = true
+license.workspace = true
+repository.workspace = true
+version.workspace = true
+readme = "README.md"
 
 [features]
+default = ["perf"]
+perf = ["dfa", "simd_runtime_dispatch"]
+dfa = []
+simd_runtime_dispatch = []
+rayon = ["dep:rayon"]
+serde = ["dep:serde"]
 _bench = ["dep:daachorse"]
 _resources = ["_bench"]
 
 [dependencies]
-aho-corasick = "1.1.5"
-bitflags = "2.13"
-daachorse = { version = "5.1.0", optional = true }
-memchr = "2.8"
+aho-corasick.workspace = true
+bitflags.workspace = true
+daachorse = { workspace = true, optional = true }
+memchr.workspace = true
+rayon = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
 
 [dev-dependencies]
 dhat = "0.3.3"
+serde_json.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"

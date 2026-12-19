@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use matcher_rs::{Matcher, ProcessType};
+use matcher_rs::{ProcessType, SimpleMatcher};
 
 #[derive(Clone, Copy)]
 struct Term {
@@ -158,7 +158,7 @@ fn earliest_reference(text: &str, rule: &[Segment]) -> Option<(usize, usize)> {
 
 #[test]
 fn fixed_engine_matches_reference_for_every_small_text() {
-    check_reference(Matcher::builder());
+    check_reference(SimpleMatcher::builder());
 }
 
 #[cfg(feature = "_bench")]
@@ -166,13 +166,13 @@ fn fixed_engine_matches_reference_for_every_small_text() {
 fn forced_kernels_match_reference_for_every_small_text() {
     use matcher_rs::SearchBackend::*;
     for backend in [Nfa, Dfa, ByteDaac, CharDaac] {
-        check_reference(Matcher::builder().with_search_backend(backend));
+        check_reference(SimpleMatcher::builder().with_search_backend(backend));
     }
 }
 
-fn check_reference(mut builder: matcher_rs::MatcherBuilder) {
+fn check_reference(mut builder: matcher_rs::SimpleMatcherBuilder) {
     for (id, rule) in RULES.iter().enumerate() {
-        builder = builder.rule(ProcessType::NONE, id as u32, expression(rule));
+        builder = builder.add_word(ProcessType::NONE, id as u32, expression(rule));
     }
     let matcher = builder.build().unwrap();
 
@@ -197,7 +197,7 @@ fn check_reference(mut builder: matcher_rs::MatcherBuilder) {
             let mut actual = matcher
                 .process(&text)
                 .into_iter()
-                .map(|hit| hit.id)
+                .map(|hit| hit.word_id)
                 .collect::<Vec<_>>();
             actual.sort_unstable();
             assert_eq!(
@@ -207,11 +207,9 @@ fn check_reference(mut builder: matcher_rs::MatcherBuilder) {
             );
             assert_eq!(matcher.is_match(&text), !expected.is_empty(), "{text:?}");
             assert_eq!(
-                matcher.find_first_match(&text).map(|hit| (
-                    hit.range.start,
-                    hit.range.end,
-                    hit.rule.id
-                )),
+                matcher
+                    .find_first_match(&text)
+                    .map(|hit| (hit.start, hit.end, hit.result.word_id)),
                 expected.iter().copied().min(),
                 "{text:?}",
             );
@@ -222,5 +220,5 @@ fn check_reference(mut builder: matcher_rs::MatcherBuilder) {
 #[cfg(feature = "_bench")]
 #[test]
 fn sparse_query_state_matches_the_exhaustive_reference() {
-    check_reference(Matcher::builder().with_sparse_state());
+    check_reference(SimpleMatcher::builder().with_sparse_state());
 }

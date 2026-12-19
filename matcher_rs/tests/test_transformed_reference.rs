@@ -2,7 +2,7 @@
 //! hand-authored sample; this deliberately does not read production tables.
 use std::collections::BTreeSet;
 
-use matcher_rs::{Matcher, ProcessType as Pt};
+use matcher_rs::{ProcessType as Pt, SimpleMatcher};
 
 #[derive(Clone)]
 struct Unit {
@@ -330,7 +330,7 @@ fn expected(text: &str, rule: Rule) -> Option<(usize, usize)> {
     best
 }
 
-fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
+fn check_text(matcher: &SimpleMatcher, rules: &[Rule], text: &str) {
     let expected: Vec<_> = rules
         .iter()
         .filter_map(|rule| {
@@ -340,10 +340,10 @@ fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
     let mut actual: Vec<_> = matcher
         .process(text)
         .into_iter()
-        .map(|hit| (hit.process_type, hit.id))
+        .map(|hit| hit.word_id)
         .collect();
     actual.sort_unstable();
-    let mut identities: Vec<_> = expected.iter().map(|hit| (hit.2, hit.3)).collect();
+    let mut identities: Vec<_> = expected.iter().map(|hit| hit.3).collect();
     identities.sort_unstable();
     assert_eq!(actual, identities, "process {text:?}");
     assert_eq!(
@@ -351,36 +351,29 @@ fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
         !expected.is_empty(),
         "is_match {text:?}"
     );
-    match (
-        matcher
-            .find_match(text)
-            .map(|hit| (hit.id, hit.process_type)),
-        expected.is_empty(),
-    ) {
+    match (matcher.find_match(text), expected.is_empty()) {
         (None, true) => {}
-        (Some(found), false) => assert!(
-            expected.iter().any(|hit| (hit.3, hit.2) == found),
-            "find_match identity {text:?}"
-        ),
+        (Some(found), false) => assert!(identities.contains(&found.word_id), "find_match {text:?}"),
         (None, false) => panic!("find_match missed {text:?}"),
         (Some(_), true) => panic!("find_match spuriously matched {text:?}"),
     }
-    let first = expected.iter().copied().min();
+    let first = expected
+        .iter()
+        .copied()
+        .min()
+        .map(|(start, end, _, id)| (start, end, id));
     assert_eq!(
-        matcher.find_first_match(text).map(|hit| (
-            hit.range.start,
-            hit.range.end,
-            hit.rule.process_type,
-            hit.rule.id
-        )),
+        matcher
+            .find_first_match(text)
+            .map(|hit| (hit.start, hit.end, hit.result.word_id)),
         first,
         "first {text:?}"
     );
 }
 
-fn run(mut builder: matcher_rs::MatcherBuilder) {
+fn run(mut builder: matcher_rs::SimpleMatcherBuilder) {
     for rule in RULES {
-        builder = builder.rule(rule.process, rule.id, expression(rule.segments));
+        builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     const ALPHABET: [char; 11] = ['a', 'b', ' ', '-', 'Ａ', '！', '中', '國', '国', '🔥', '😊'];
@@ -421,9 +414,9 @@ const PURE_RULES: &[Rule] = &[
     },
 ];
 
-fn run_pure_literals(mut builder: matcher_rs::MatcherBuilder) {
+fn run_pure_literals(mut builder: matcher_rs::SimpleMatcherBuilder) {
     for rule in PURE_RULES {
-        builder = builder.rule(rule.process, rule.id, expression(rule.segments));
+        builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     for text in ["a", "Ａ", "中", "a中", "🔥", "x", "a🔥"] {
@@ -433,15 +426,15 @@ fn run_pure_literals(mut builder: matcher_rs::MatcherBuilder) {
 
 #[test]
 fn fixed_routes_match_transformed_reference() {
-    run(Matcher::builder());
-    run_pure_literals(Matcher::builder());
+    run(SimpleMatcher::builder());
+    run_pure_literals(SimpleMatcher::builder());
 }
 
 #[test]
 fn fixed_transformation_fixtures_match_reference() {
-    let mut builder = Matcher::builder();
+    let mut builder = SimpleMatcher::builder();
     for rule in RULES {
-        builder = builder.rule(rule.process, rule.id, expression(rule.segments));
+        builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     for text in [
@@ -454,12 +447,12 @@ fn fixed_transformation_fixtures_match_reference() {
 #[cfg(feature = "_bench")]
 #[test]
 fn bench_routes_match_transformed_reference() {
-    run(Matcher::builder().with_direct_evidence());
-    run(Matcher::builder().with_sparse_state());
-    run_pure_literals(Matcher::builder().with_compiled_literal_queries());
-    let mut builder = Matcher::builder().with_position_resume();
+    run(SimpleMatcher::builder().with_direct_evidence());
+    run(SimpleMatcher::builder().with_sparse_state());
+    run_pure_literals(SimpleMatcher::builder().with_compiled_literal_queries());
+    let mut builder = SimpleMatcher::builder().with_position_resume();
     for rule in PURE_RULES {
-        builder = builder.rule(rule.process, rule.id, expression(rule.segments));
+        builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     let padded = format!("{}中", "x".repeat(64));

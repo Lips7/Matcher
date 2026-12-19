@@ -318,7 +318,6 @@ def test_heap_bytes():
     assert matcher.heap_bytes() > 0
 
 
-@pytest.mark.skipif(not hasattr(SimpleMatcher, "find_first_match"), reason="requires the matcher_v2 build")
 def test_find_first_match_original_utf8_range():
     matcher = SimpleMatcher(json.dumps({1: {2: "b"}, 4: {1: "ab"}}).encode())
     hit = matcher.find_first_match("中a-b")

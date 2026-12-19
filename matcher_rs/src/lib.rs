@@ -1,8 +1,8 @@
 //! Compile textual rules once and query UTF-8 inputs repeatedly.
 //!
-//! `Matcher` owns immutable indexes and can be shared across threads. Each
-//! query chooses how much evidence it needs: existence, the complete set of
-//! matching rules, or the earliest proof in the original input.
+//! `SimpleMatcher` owns immutable indexes and can be shared across threads.
+//! Each query chooses how much evidence it needs: existence, the complete set
+//! of matching rules, or the earliest proof in the original input.
 
 mod compiler;
 mod query;
@@ -10,7 +10,12 @@ mod search;
 mod syntax;
 mod views;
 
-use std::{cell::RefCell, ops::Range};
+use std::{
+    borrow::Cow,
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    sync::Arc,
+};
 
 use compiler::{CompileOptions, Compiled, PositionPlan, RuleSpec};
 #[cfg(feature = "_bench")]
@@ -19,26 +24,67 @@ use query::{Dense, LiteralBits, Scratch};
 #[cfg(feature = "_bench")]
 #[doc(hidden)]
 pub use search::SearchBackend;
-pub use syntax::{BuildError, RuleError};
-pub use views::ProcessType;
+pub use syntax::RuleError;
+pub use views::{ProcessType, reduce_text_process, reduce_text_process_emit, text_process};
 
-/// The caller's identity and original expression for one satisfied rule.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RuleMatch<'a> {
-    pub id: u32,
-    pub expression: &'a str,
-    pub process_type: ProcessType,
+/// Borrowed input rules grouped by transformation and identifier.
+pub type SimpleTable<'a> = HashMap<ProcessType, HashMap<u32, &'a str>>;
+/// Owned or borrowed input rules, suitable for deserialization.
+pub type SimpleTableSerde<'a> = HashMap<ProcessType, HashMap<u32, Cow<'a, str>>>;
+/// A satisfied rule, borrowing its original expression from the matcher.
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct SimpleResult<'a> {
+    /// Caller assigned identifier.
+    pub word_id: u32,
+    /// Original rule expression.
+    pub word: Cow<'a, str>,
 }
-
-/// A rule and the half-open UTF-8 byte range of its proof in the original text.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A proof and its half-open byte range in the original input.
+#[derive(Debug, PartialEq, Eq)]
 pub struct PositionedMatch<'a> {
-    pub rule: RuleMatch<'a>,
-    pub range: Range<usize>,
+    /// Matched rule.
+    pub result: SimpleResult<'a>,
+    /// Start byte offset.
+    pub start: usize,
+    /// End byte offset.
+    pub end: usize,
 }
-
+/// Matcher construction failure.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum MatcherError {
+    /// Search index construction failed.
+    AutomatonBuild { reason: String },
+    /// Invalid process type bits.
+    InvalidProcessType { bits: u8 },
+    /// No rules were supplied.
+    EmptyPatterns,
+    /// A rule could not be parsed.
+    InvalidRule { id: u32, reason: RuleError },
+}
+impl std::fmt::Display for MatcherError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::AutomatonBuild { reason } => write!(f, "automaton build failed: {reason}"),
+            Self::InvalidProcessType { bits } => write!(f, "invalid ProcessType bits: {bits:#04x}"),
+            Self::EmptyPatterns => {
+                f.write_str("empty pattern set: at least one scannable pattern is required")
+            }
+            Self::InvalidRule { id, reason } => write!(f, "rule {id}: {reason}"),
+        }
+    }
+}
+impl std::error::Error for MatcherError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidRule { reason, .. } => Some(reason),
+            _ => None,
+        }
+    }
+}
 #[cfg(feature = "_bench")]
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 enum ScratchLayout {
     #[default]
     Dense,
@@ -47,20 +93,20 @@ enum ScratchLayout {
 }
 
 /// Collects rules before compiling an immutable matcher.
-pub struct MatcherBuilder {
-    rules: Vec<RuleSpec>,
+pub struct SimpleMatcherBuilder<'a> {
+    rules: Vec<(ProcessType, u32, Cow<'a, str>)>,
     options: CompileOptions,
     #[cfg(feature = "_bench")]
     scratch_layout: ScratchLayout,
 }
 
-impl Default for MatcherBuilder {
+impl Default for SimpleMatcherBuilder<'_> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl MatcherBuilder {
+impl<'a> SimpleMatcherBuilder<'a> {
     pub fn new() -> Self {
         Self {
             rules: Vec::new(),
@@ -86,19 +132,15 @@ impl MatcherBuilder {
         self
     }
 
-    /// Registers a rule. The most recent registration for a canonical process
-    /// type and ID wins.
-    pub fn rule(
+    /// Adds or replaces a rule with the same process type and identifier.
+    #[must_use]
+    pub fn add_word(
         mut self,
         process_type: ProcessType,
-        id: u32,
-        expression: impl Into<String>,
+        word_id: u32,
+        word: impl Into<Cow<'a, str>>,
     ) -> Self {
-        self.rules.push(RuleSpec {
-            process_type,
-            id,
-            expression: expression.into(),
-        });
+        self.rules.push((process_type, word_id, word.into()));
         self
     }
 
@@ -212,9 +254,18 @@ impl MatcherBuilder {
         self
     }
 
-    pub fn build(self) -> Result<Matcher, BuildError> {
-        Ok(Matcher {
-            compiled: Compiled::build(self.rules, self.options)?,
+    pub fn build(self) -> Result<SimpleMatcher, MatcherError> {
+        let rules = self
+            .rules
+            .into_iter()
+            .map(|(process_type, id, word)| RuleSpec {
+                process_type,
+                id,
+                expression: word.into_owned(),
+            })
+            .collect();
+        Ok(SimpleMatcher {
+            compiled: Arc::new(Compiled::build(rules, self.options)?),
             #[cfg(feature = "_bench")]
             scratch_layout: self.scratch_layout,
         })
@@ -226,21 +277,77 @@ thread_local! {
     #[cfg(feature = "_bench")]
     static SPARSE_SCRATCH: RefCell<Scratch<Sparse>> = RefCell::new(Scratch::new());
     static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
+    static IN_CALLBACK: Cell<bool> = const { Cell::new(false) };
+}
+
+fn check_reentrant() {
+    IN_CALLBACK.with(|active| assert!(!active.get(), "reentrant matcher scan"));
+}
+
+struct CallbackGuard;
+
+impl CallbackGuard {
+    fn enter() -> Self {
+        check_reentrant();
+        IN_CALLBACK.with(|active| active.set(true));
+        Self
+    }
+}
+
+impl Drop for CallbackGuard {
+    fn drop(&mut self) {
+        IN_CALLBACK.with(|active| active.set(false));
+    }
 }
 
 /// Immutable matching plans for a set of text rules.
-pub struct Matcher {
-    compiled: Compiled,
+#[derive(Clone)]
+pub struct SimpleMatcher {
+    compiled: Arc<Compiled>,
     #[cfg(feature = "_bench")]
     scratch_layout: ScratchLayout,
 }
 
-impl Matcher {
-    pub fn builder() -> MatcherBuilder {
-        MatcherBuilder::new()
+impl std::fmt::Debug for SimpleMatcher {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SimpleMatcher")
+            .field("rule_count", &self.compiled.rules.len())
+            .finish_non_exhaustive()
+    }
+}
+impl SimpleMatcher {
+    /// Creates a builder.
+    pub fn builder<'a>() -> SimpleMatcherBuilder<'a> {
+        SimpleMatcherBuilder::new()
     }
 
-    /// Heap storage reported by the search indexes, excluding query state.
+    /// Builds a matcher from a borrowed or owned rule table.
+    pub fn new<'a, I, S1, S2>(
+        table: &'a HashMap<ProcessType, HashMap<u32, I, S1>, S2>,
+    ) -> Result<Self, MatcherError>
+    where
+        I: AsRef<str> + 'a,
+    {
+        let mut builder = SimpleMatcherBuilder::new();
+        for (&process_type, bucket) in table {
+            if process_type.is_empty() || ProcessType::from_bits(process_type.bits()).is_none() {
+                return Err(MatcherError::InvalidProcessType {
+                    bits: process_type.bits(),
+                });
+            }
+            for (&word_id, word) in bucket {
+                builder = builder.add_word(process_type, word_id, word.as_ref());
+            }
+        }
+        builder.build()
+    }
+
+    /// Estimates matcher owned heap storage, excluding thread local scratch.
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        self.compiled.heap_bytes()
+    }
+
     #[cfg(feature = "_bench")]
     #[doc(hidden)]
     pub fn index_heap_bytes(&self) -> usize {
@@ -272,30 +379,36 @@ impl Matcher {
     /// Checks whether at least one rule is satisfied.
     ///
     /// ```
-    /// use matcher_rs::{Matcher, ProcessType};
+    /// use matcher_rs::{ProcessType, SimpleMatcher};
     ///
-    /// let matcher = Matcher::builder()
-    ///     .rule(ProcessType::NONE, 8, "cat|dog&food~spoiled")
+    /// let matcher = SimpleMatcher::builder()
+    ///     .add_word(ProcessType::NONE, 8, "cat|dog&food~spoiled")
     ///     .build()?;
     /// assert!(matcher.is_match("dog food"));
     /// assert!(!matcher.is_match("dog food is spoiled"));
-    /// # Ok::<(), matcher_rs::BuildError>(())
+    /// # Ok::<(), matcher_rs::MatcherError>(())
     /// ```
     pub fn is_match(&self, text: &str) -> bool {
         if text.is_empty() {
             return false;
         }
+        check_reentrant();
         if let Some(found) = self.compiled.literal_exists(text) {
             return found;
         }
-        self.find_match(text).is_some()
+        self.find_any(text).is_some()
     }
 
     /// Returns an arbitrary satisfied rule.
-    pub fn find_match(&self, text: &str) -> Option<RuleMatch<'_>> {
+    pub fn find_match<'a>(&'a self, text: &'a str) -> Option<SimpleResult<'a>> {
         if text.is_empty() {
             return None;
         }
+        check_reentrant();
+        self.find_any(text)
+    }
+
+    fn find_any(&self, text: &str) -> Option<SimpleResult<'_>> {
         if self.compiled.uses_literal_queries(text) {
             return self.compiled.any_literal(text);
         }
@@ -307,17 +420,18 @@ impl Matcher {
     }
 
     /// Returns each satisfied rule once. The result order is unspecified.
-    pub fn process(&self, text: &str) -> Vec<RuleMatch<'_>> {
+    pub fn process<'a>(&'a self, text: &'a str) -> Vec<SimpleResult<'a>> {
         let mut results = Vec::new();
         self.process_into(text, &mut results);
         results
     }
 
     /// Appends satisfied rules to the caller's reusable output buffer.
-    pub fn process_into<'a>(&'a self, text: &str, output: &mut Vec<RuleMatch<'a>>) {
+    pub fn process_into<'a>(&'a self, text: &str, output: &mut Vec<SimpleResult<'a>>) {
         if text.is_empty() {
             return;
         }
+        check_reentrant();
         if self.compiled.uses_literal_queries(text) {
             LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
             return;
@@ -336,6 +450,7 @@ impl Matcher {
         if text.is_empty() {
             return None;
         }
+        check_reentrant();
         if self.compiled.uses_literal_queries(text) {
             return self.compiled.first_literal(text);
         }
@@ -346,21 +461,44 @@ impl Matcher {
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
     }
 
+    /// Calls the callback for each matching rule until it returns true.
+    pub fn for_each_match<'a>(
+        &'a self,
+        text: &'a str,
+        on_match: impl FnMut(SimpleResult<'a>) -> bool,
+    ) -> bool {
+        if text.is_empty() {
+            return false;
+        }
+        let _guard = CallbackGuard::enter();
+        SCRATCH.with_borrow_mut(|scratch| self.compiled.for_each_match(text, scratch, on_match))
+    }
+
     /// Runs existence queries in input order.
     pub fn batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
-        texts.iter().map(|text| self.is_match(text)).collect()
+        batch(texts, |text| self.is_match(text))
     }
-
     /// Runs exhaustive queries in input order.
-    pub fn batch_process(&self, texts: &[&str]) -> Vec<Vec<RuleMatch<'_>>> {
-        texts.iter().map(|text| self.process(text)).collect()
+    pub fn batch_process<'a>(&'a self, texts: &[&'a str]) -> Vec<Vec<SimpleResult<'a>>> {
+        batch(texts, |text| self.process(text))
     }
-
+    /// Finds an arbitrary match for each input.
+    pub fn batch_find_match<'a>(&'a self, texts: &[&'a str]) -> Vec<Option<SimpleResult<'a>>> {
+        batch(texts, |text| self.find_match(text))
+    }
     /// Runs earliest-position queries in input order.
     pub fn batch_find_first_match(&self, texts: &[&str]) -> Vec<Option<PositionedMatch<'_>>> {
-        texts
-            .iter()
-            .map(|text| self.find_first_match(text))
-            .collect()
+        batch(texts, |text| self.find_first_match(text))
     }
+}
+
+#[cfg(feature = "rayon")]
+fn batch<'a, T: Send, F: Fn(&'a str) -> T + Sync + Send>(texts: &[&'a str], f: F) -> Vec<T> {
+    use rayon::prelude::*;
+    texts.par_iter().map(|text| f(text)).collect()
+}
+
+#[cfg(not(feature = "rayon"))]
+fn batch<'a, T, F: Fn(&'a str) -> T>(texts: &[&'a str], f: F) -> Vec<T> {
+    texts.iter().map(|text| f(text)).collect()
 }

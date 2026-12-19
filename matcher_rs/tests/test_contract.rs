@@ -1,11 +1,11 @@
-use matcher_rs::{BuildError, Matcher, ProcessType as Pt, RuleError};
+use matcher_rs::{MatcherError, ProcessType as Pt, RuleError, SimpleMatcher};
 
 #[test]
 fn queries_use_distinct_stop_conditions() {
-    let matcher = Matcher::builder()
-        .rule(Pt::NONE, 20, "foo&baz")
-        .rule(Pt::NONE, 10, "bar")
-        .rule(Pt::NONE, 30, "fo~veto")
+    let matcher = SimpleMatcher::builder()
+        .add_word(Pt::NONE, 20, "foo&baz")
+        .add_word(Pt::NONE, 10, "bar")
+        .add_word(Pt::NONE, 30, "fo~veto")
         .build()
         .unwrap();
 
@@ -13,24 +13,28 @@ fn queries_use_distinct_stop_conditions() {
     let mut results: Vec<_> = matcher
         .process(input)
         .into_iter()
-        .map(|hit| hit.id)
+        .map(|hit| hit.word_id)
         .collect();
     results.sort_unstable();
     assert_eq!(results, [10, 20]);
     assert!(matcher.is_match(input));
-    assert!(results.contains(&matcher.find_match(input).unwrap().id));
+    assert!(results.contains(&matcher.find_match(input).unwrap().word_id));
     let earliest = matcher.find_first_match(input).unwrap();
-    assert_eq!((earliest.rule.id, earliest.range), (20, 0..11));
+    assert_eq!(
+        (earliest.result.word_id, (earliest.start..earliest.end)),
+        (20, 0..11)
+    );
     assert_eq!(
         matcher.batch_is_match(&[input, "", "unknown"]),
         [true, false, false]
     );
-    assert_eq!(matcher.batch_process(&["", "bar"])[1][0].id, 10);
+    assert_eq!(matcher.batch_process(&["", "bar"])[1][0].word_id, 10);
     assert_eq!(
-        matcher.batch_find_first_match(&["bar", ""])[0]
-            .as_ref()
-            .unwrap()
-            .range,
+        {
+            let hits = matcher.batch_find_first_match(&["bar", ""]);
+            let hit = hits[0].as_ref().unwrap();
+            hit.start..hit.end
+        },
         0..3
     );
 
@@ -38,7 +42,7 @@ fn queries_use_distinct_stop_conditions() {
     matcher.process_into("", &mut reusable);
     matcher.process_into(input, &mut reusable);
     assert_eq!(reusable.len(), 3);
-    assert_eq!(reusable[0].id, 10);
+    assert_eq!(reusable[0].word_id, 10);
 }
 
 #[test]
@@ -66,8 +70,8 @@ fn evidence_is_counted_once_per_segment_per_view() {
         (Pt::ROMANIZE_CHAR, "xian", "西安", true),
         (Pt::ROMANIZE, "xian", "西安", false),
     ] {
-        let matcher = Matcher::builder()
-            .rule(process_type, 1, rule)
+        let matcher = SimpleMatcher::builder()
+            .add_word(process_type, 1, rule)
             .build()
             .unwrap();
         let context = (process_type, rule, text);
@@ -84,29 +88,29 @@ fn evidence_is_counted_once_per_segment_per_view() {
 
 #[test]
 fn delete_companion_views_can_prove_distinct_positive_segments() {
-    let matcher = Matcher::builder()
-        .rule(Pt::DELETE, 1, "ab&a-b")
+    let matcher = SimpleMatcher::builder()
+        .add_word(Pt::DELETE, 1, "ab&a-b")
         .build()
         .unwrap();
     let hit = matcher.find_first_match("a-b").unwrap();
-    assert_eq!(hit.range, 0..3);
+    assert_eq!((hit.start..hit.end), 0..3);
     assert_eq!(matcher.batch_is_match(&["a-b", "ab"]), [true, false]);
 
-    let repeated = Matcher::builder()
-        .rule(Pt::DELETE, 2, "ab&ab&a-b")
+    let repeated = SimpleMatcher::builder()
+        .add_word(Pt::DELETE, 2, "ab&ab&a-b")
         .build()
         .unwrap();
     assert!(!repeated.is_match("a-b"));
     assert!(repeated.is_match("a-b a-b"));
 
-    let late_veto = Matcher::builder()
-        .rule(Pt::DELETE, 3, "ab&a-b~x-y")
+    let late_veto = SimpleMatcher::builder()
+        .add_word(Pt::DELETE, 3, "ab&a-b~x-y")
         .build()
         .unwrap();
     assert!(!late_veto.is_match("a-b x-y"));
 
-    let combined = Matcher::builder()
-        .rule(Pt::DELETE | Pt::NORMALIZE, 4, "ab&a-b")
+    let combined = SimpleMatcher::builder()
+        .add_word(Pt::DELETE | Pt::NORMALIZE, 4, "ab&a-b")
         .build()
         .unwrap();
     assert!(combined.is_match("A-B"));
@@ -125,13 +129,13 @@ fn transformed_proofs_use_original_utf8_offsets() {
         (Pt::NORMALIZE, "s&s", "😀ß", 4..6),
         (Pt::NORMALIZE, "1/4", "中¼", 3..5),
     ] {
-        let matcher = Matcher::builder()
-            .rule(process_type, 1, rule)
+        let matcher = SimpleMatcher::builder()
+            .add_word(process_type, 1, rule)
             .build()
             .unwrap();
         let hit = matcher.find_first_match(text).unwrap();
         assert_eq!(
-            hit.range,
+            (hit.start..hit.end),
             range.clone(),
             "{process_type:?} {rule:?} {text:?}"
         );
@@ -141,67 +145,77 @@ fn transformed_proofs_use_original_utf8_offsets() {
 
 #[test]
 fn stable_order_only_applies_to_positional_ties() {
-    let matcher = Matcher::builder()
-        .rule(Pt::NONE, 1, "abc")
-        .rule(Pt::NONE, 8, "ab")
-        .rule(Pt::NORMALIZE, 4, "ab")
-        .rule(Pt::NONE, 7, "ab")
-        .rule(Pt::EMOJI_NORM, 7, "ab")
+    let matcher = SimpleMatcher::builder()
+        .add_word(Pt::NONE, 1, "abc")
+        .add_word(Pt::NONE, 8, "ab")
+        .add_word(Pt::NORMALIZE, 4, "ab")
+        .add_word(Pt::NONE, 7, "ab")
+        .add_word(Pt::EMOJI_NORM, 7, "ab")
         .build()
         .unwrap();
     let hit = matcher.find_first_match("abc").unwrap();
-    assert_eq!(hit.range, 0..2);
-    assert_eq!((hit.rule.process_type, hit.rule.id), (Pt::NONE, 7));
+    assert_eq!((hit.start..hit.end), 0..2);
+    assert_eq!(hit.result.word_id, 7);
     assert_eq!(matcher.process("abc").len(), 5);
 }
 
 #[test]
 fn builder_replaces_ids_and_reports_invalid_rules() {
-    let matcher = Matcher::builder()
-        .rule(Pt::NORMALIZE, 3, "old")
-        .rule(Pt::NORMALIZE | Pt::NONE, 3, "new")
+    let matcher = SimpleMatcher::builder()
+        .add_word(Pt::NORMALIZE, 3, "old")
+        .add_word(Pt::NORMALIZE | Pt::NONE, 3, "new")
         .build()
         .unwrap();
     assert!(!matcher.is_match("OLD"));
     assert!(matcher.is_match("NEW"));
-    let error = Matcher::builder()
-        .rule(Pt::NONE, 1, "a||b")
+    let error = SimpleMatcher::builder()
+        .add_word(Pt::NONE, 1, "a||b")
         .build()
         .err()
         .unwrap();
     assert!(matches!(
         error,
-        BuildError::InvalidRule {
+        MatcherError::InvalidRule {
             id: 1,
             reason: RuleError::EmptyAlternative
         }
     ));
     assert!(matches!(
-        Matcher::builder().rule(Pt::empty(), 2, "x").build(),
-        Err(BuildError::InvalidProcessType { id: 2, .. })
+        SimpleMatcher::builder()
+            .add_word(Pt::empty(), 2, "x")
+            .build(),
+        Err(MatcherError::InvalidProcessType { .. })
     ));
     assert!(matches!(
-        Matcher::builder().rule(Pt::NONE, 1, "~bad").build(),
-        Err(BuildError::InvalidRule {
-            reason: RuleError::MissingPositiveSegment,
-            ..
+        SimpleMatcher::builder()
+            .add_word(Pt::NONE, 1, "~bad")
+            .build(),
+        Err(MatcherError::InvalidRule {
+            id: 1,
+            reason: RuleError::MissingPositiveSegment
         })
     ));
 }
 
 #[test]
 fn reused_state_does_not_cross_inputs_or_threads() {
-    let matcher = Matcher::builder()
-        .rule(Pt::NORMALIZE, 1, "x&x~veto")
-        .rule(Pt::NONE, 2, "k")
+    let matcher = SimpleMatcher::builder()
+        .add_word(Pt::NORMALIZE, 1, "x&x~veto")
+        .add_word(Pt::NONE, 2, "k")
         .build()
         .unwrap();
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {
                 for _ in 0..128 {
-                    assert_eq!(matcher.find_first_match("x X").unwrap().range, 0..3);
-                    assert_eq!(matcher.find_match("x X veto k").unwrap().id, 2);
+                    assert_eq!(
+                        {
+                            let hit = matcher.find_first_match("x X").unwrap();
+                            hit.start..hit.end
+                        },
+                        0..3
+                    );
+                    assert_eq!(matcher.find_match("x X veto k").unwrap().word_id, 2);
                     assert!(matcher.process("x X veto").is_empty());
                     assert!(matcher.find_first_match("x").is_none());
                 }
@@ -217,8 +231,8 @@ fn transformed_literal_probe_and_fallback_agree_with_full_search() {
         (Pt::DELETE, "xxy", "xx-y", "-"),
         (Pt::NORMALIZE, "ababac", "ＡＢＡＢＡＢＡＣ", "z"),
     ] {
-        let matcher = Matcher::builder()
-            .rule(process, 1, pattern)
+        let matcher = SimpleMatcher::builder()
+            .add_word(process, 1, pattern)
             .build()
             .unwrap();
         for text in [
@@ -242,12 +256,12 @@ fn fused_transform_literal_probe_matches_fixed_plan_and_exact_projection() {
         (Pt::DELETE | Pt::NORMALIZE, "ab", "Ａ\0Ｂ", "Ａ"),
         (Pt::ROMANIZE | Pt::EMOJI_NORM, "grinning_face", "😀", "◕"),
     ] {
-        let production = Matcher::builder()
-            .rule(process, 1, pattern)
+        let production = SimpleMatcher::builder()
+            .add_word(process, 1, pattern)
             .build()
             .unwrap();
-        let fixed = Matcher::builder()
-            .rule(process, 1, pattern)
+        let fixed = SimpleMatcher::builder()
+            .add_word(process, 1, pattern)
             .with_fixed_plan()
             .build()
             .unwrap();
@@ -269,7 +283,7 @@ fn fused_transform_literal_probe_matches_fixed_plan_and_exact_projection() {
 #[test]
 fn shared_literal_facts_preserve_thresholds_and_positioned_evidence() {
     let build = |direct| {
-        let mut builder = Matcher::builder();
+        let mut builder = SimpleMatcher::builder();
         if direct {
             builder = builder.with_direct_evidence();
         }
@@ -281,7 +295,7 @@ fn shared_literal_facts_preserve_thresholds_and_positioned_evidence() {
                 2 => "other~token~token~token",
                 _ => "token|other&token|other",
             };
-            builder = builder.rule(process, id, rule);
+            builder = builder.add_word(process, id, rule);
         }
         builder.build().unwrap()
     };
@@ -297,11 +311,11 @@ fn shared_literal_facts_preserve_thresholds_and_positioned_evidence() {
         "token ".repeat(500).as_str(),
     ] {
         assert_eq!(shared.is_match(text), direct.is_match(text));
-        let sorted = |matcher: &Matcher| {
+        let sorted = |matcher: &SimpleMatcher| {
             let mut ids: Vec<_> = matcher
                 .process(text)
                 .into_iter()
-                .map(|rule| rule.id)
+                .map(|rule| rule.word_id)
                 .collect();
             ids.sort_unstable();
             ids
@@ -318,17 +332,17 @@ fn shared_index_routes_hits_only_to_eligible_views() {
 
     for backend in [Auto, Nfa, Dfa, ByteDaac, CharDaac] {
         let build = |layout, complex| {
-            let builder = Matcher::builder().with_search_backend(backend);
+            let builder = SimpleMatcher::builder().with_search_backend(backend);
             let mut builder = match layout {
                 "shared" => builder.with_shared_index(),
                 "interned" => builder.with_interned_indexes(),
                 _ => builder,
             };
             builder = builder
-                .rule(Pt::NONE, 1, "zhong")
-                .rule(Pt::ROMANIZE, 2, "lang");
+                .add_word(Pt::NONE, 1, "zhong")
+                .add_word(Pt::ROMANIZE, 2, "lang");
             if complex {
-                builder = builder.rule(Pt::DELETE, 3, r"\bword\b&ord").rule(
+                builder = builder.add_word(Pt::DELETE, 3, r"\bword\b&ord").add_word(
                     Pt::NORMALIZE,
                     4,
                     "ss~spoiled",
@@ -353,11 +367,11 @@ fn shared_index_routes_hits_only_to_eligible_views() {
                 "ß SPOILED",
                 "中 w-ord ß",
             ] {
-                let results = |matcher: &Matcher| {
+                let results = |matcher: &SimpleMatcher| {
                     let mut hits = matcher
                         .process(text)
                         .into_iter()
-                        .map(|hit| (hit.process_type.bits(), hit.id))
+                        .map(|hit| hit.word_id)
                         .collect::<Vec<_>>();
                     hits.sort_unstable();
                     hits
@@ -384,24 +398,24 @@ fn shared_index_routes_hits_only_to_eligible_views() {
 #[test]
 fn identical_indexes_reuse_storage_and_keep_transformed_literal_probes() {
     let build = |intern| {
-        let builder = Matcher::builder();
+        let builder = SimpleMatcher::builder();
         let builder = if intern {
             builder.with_interned_indexes()
         } else {
             builder
         };
         builder
-            .rule(Pt::NONE, 1, "zhong|needle")
-            .rule(Pt::ROMANIZE, 2, "zhong|needle")
-            .rule(Pt::EMOJI_NORM, 3, "zhong|needle")
+            .add_word(Pt::NONE, 1, "zhong|needle")
+            .add_word(Pt::ROMANIZE, 2, "zhong|needle")
+            .add_word(Pt::EMOJI_NORM, 3, "zhong|needle")
             .build()
             .unwrap()
     };
     assert!(build(true).index_heap_bytes() < build(false).index_heap_bytes());
-    let matcher = Matcher::builder()
+    let matcher = SimpleMatcher::builder()
         .with_interned_indexes()
-        .rule(Pt::NONE, 1, "zhong")
-        .rule(Pt::ROMANIZE, 2, "zhong")
+        .add_word(Pt::NONE, 1, "zhong")
+        .add_word(Pt::ROMANIZE, 2, "zhong")
         .build()
         .unwrap();
     assert!(matcher.is_match(&("中".to_owned() + &"無關輸入".repeat(512))));
@@ -412,13 +426,13 @@ fn identical_indexes_reuse_storage_and_keep_transformed_literal_probes() {
 #[cfg(feature = "_bench")]
 #[test]
 fn one_literal_can_prove_a_group_without_discarding_other_views_or_vetoes() {
-    let check = |builder: matcher_rs::MatcherBuilder| {
+    let check = |builder: matcher_rs::SimpleMatcherBuilder| {
         let single = builder
-            .rule(Pt::DELETE, 1, "ab")
-            .rule(Pt::DELETE, 2, "ab")
-            .rule(Pt::NORMALIZE, 3, "known~spoiled")
-            .rule(Pt::NORMALIZE, 4, r"\bknown\b&known")
-            .rule(Pt::ROMANIZE, 5, "zhong")
+            .add_word(Pt::DELETE, 1, "ab")
+            .add_word(Pt::DELETE, 2, "ab")
+            .add_word(Pt::NORMALIZE, 3, "known~spoiled")
+            .add_word(Pt::NORMALIZE, 4, r"\bknown\b&known")
+            .add_word(Pt::ROMANIZE, 5, "zhong")
             .build()
             .unwrap();
         for (text, expected) in [
@@ -432,13 +446,13 @@ fn one_literal_can_prove_a_group_without_discarding_other_views_or_vetoes() {
             let mut actual = single
                 .process(text)
                 .into_iter()
-                .map(|item| item.id)
+                .map(|item| item.word_id)
                 .collect::<Vec<_>>();
             actual.sort_unstable();
             assert_eq!(actual, expected, "{text:?}");
             assert_eq!(single.is_match(text), !expected.is_empty(), "{text:?}");
             if let Some(hit) = single.find_match(text) {
-                assert!(expected.contains(&hit.id), "{text:?}");
+                assert!(expected.contains(&hit.word_id), "{text:?}");
             } else {
                 assert!(expected.is_empty(), "{text:?}");
             }
@@ -449,24 +463,28 @@ fn one_literal_can_prove_a_group_without_discarding_other_views_or_vetoes() {
             );
         }
     };
-    check(Matcher::builder().with_literal_proofs());
-    check(Matcher::builder().with_adaptive_literal_proofs());
-    check(Matcher::builder().with_literal_proofs().with_shared_index());
+    check(SimpleMatcher::builder().with_literal_proofs());
+    check(SimpleMatcher::builder().with_adaptive_literal_proofs());
+    check(
+        SimpleMatcher::builder()
+            .with_literal_proofs()
+            .with_shared_index(),
+    );
 
-    let raw = Matcher::builder()
+    let raw = SimpleMatcher::builder()
         .with_literal_proofs()
-        .rule(Pt::NONE, 2, "needle")
-        .rule(Pt::NONE, 1, "needle")
+        .add_word(Pt::NONE, 2, "needle")
+        .add_word(Pt::NONE, 1, "needle")
         .build()
         .unwrap();
     let hit = raw.find_first_match("中 needle needle").unwrap();
-    assert_eq!((hit.rule.id, hit.range), (1, 4..10));
+    assert_eq!((hit.result.word_id, (hit.start..hit.end)), (1, 4..10));
     assert!(raw.find_first_match("中").is_none());
     let mut result = raw.process("needle");
     raw.process_into("needle needle", &mut result);
     raw.process_into("nothing", &mut result);
     assert_eq!(
-        result.iter().map(|item| item.id).collect::<Vec<_>>(),
+        result.iter().map(|item| item.word_id).collect::<Vec<_>>(),
         [1, 2, 1, 2]
     );
 }
@@ -479,10 +497,11 @@ fn adaptive_literal_proof_agrees_with_fixed_plan_on_both_sides_of_length_cutoff(
         (Pt::DELETE, "ab", "a-b"),
         (Pt::ROMANIZE, "zhong", "中"),
     ] {
-        let build =
-            |builder: matcher_rs::MatcherBuilder| builder.rule(process, 9, needle).build().unwrap();
-        let fixed = build(Matcher::builder());
-        let adaptive = build(Matcher::builder().with_adaptive_literal_proofs());
+        let build = |builder: matcher_rs::SimpleMatcherBuilder| {
+            builder.add_word(process, 9, needle).build().unwrap()
+        };
+        let fixed = build(SimpleMatcher::builder());
+        let adaptive = build(SimpleMatcher::builder().with_adaptive_literal_proofs());
         for length in [0usize, 63, 64, 65, 511] {
             let suffix = " ".repeat(length.saturating_sub(input.len()));
             for text in [
@@ -506,21 +525,21 @@ fn adaptive_literal_proof_agrees_with_fixed_plan_on_both_sides_of_length_cutoff(
 #[test]
 fn sparse_and_dense_queries_agree_across_views_and_workspace_switches() {
     let build = |builder| {
-        let mut builder: matcher_rs::MatcherBuilder = builder;
+        let mut builder: matcher_rs::SimpleMatcherBuilder = builder;
         for id in 0..35_000 {
-            builder = builder.rule(Pt::NONE, id, format!("unrelated-{id:05}!"));
+            builder = builder.add_word(Pt::NONE, id, format!("unrelated-{id:05}!"));
         }
         builder
-            .rule(Pt::DELETE, 40_000, "ab~a-b")
-            .rule(Pt::DELETE, 40_001, "aa&aa")
-            .rule(Pt::NORMALIZE, 40_002, r"\bcat\b&food~spoiled~spoiled")
-            .rule(Pt::ROMANIZE, 40_003, "zhong&guo")
+            .add_word(Pt::DELETE, 40_000, "ab~a-b")
+            .add_word(Pt::DELETE, 40_001, "aa&aa")
+            .add_word(Pt::NORMALIZE, 40_002, r"\bcat\b&food~spoiled~spoiled")
+            .add_word(Pt::ROMANIZE, 40_003, "zhong&guo")
             .build()
             .unwrap()
     };
-    let dense = build(Matcher::builder());
-    let sparse = build(Matcher::builder().with_sparse_state());
-    let adaptive = build(Matcher::builder().with_adaptive_state());
+    let dense = build(SimpleMatcher::builder());
+    let sparse = build(SimpleMatcher::builder().with_sparse_state());
+    let adaptive = build(SimpleMatcher::builder().with_adaptive_state());
     let large = "filler ".repeat(2_700) + " 中 a-aa CAT food spoiled spoiled";
     for text in [
         "中 国 a-aa CAT food spoiled",
@@ -530,11 +549,11 @@ fn sparse_and_dense_queries_agree_across_views_and_workspace_switches() {
         "unrelated-34999! 中 国",
         "no match",
     ] {
-        let collect = |matcher: &Matcher| {
+        let collect = |matcher: &SimpleMatcher| {
             let mut matches = matcher
                 .process(text)
                 .into_iter()
-                .map(|rule| (rule.process_type.bits(), rule.id))
+                .map(|rule| rule.word_id)
                 .collect::<Vec<_>>();
             matches.sort_unstable();
             matches
@@ -544,7 +563,7 @@ fn sparse_and_dense_queries_agree_across_views_and_workspace_switches() {
             assert_eq!(collect(candidate), expected);
             assert_eq!(candidate.is_match(text), !expected.is_empty());
             if let Some(hit) = candidate.find_match(text) {
-                assert!(expected.contains(&(hit.process_type.bits(), hit.id)));
+                assert!(expected.contains(&hit.word_id));
             } else {
                 assert!(expected.is_empty());
             }
@@ -559,14 +578,14 @@ fn sparse_and_dense_queries_agree_across_views_and_workspace_switches() {
 #[cfg(feature = "_bench")]
 #[test]
 fn production_default_matches_fixed_plan_on_eligible_and_mixed_dictionaries() {
-    let build = |builder: matcher_rs::MatcherBuilder, mixed: bool| {
+    let build = |builder: matcher_rs::SimpleMatcherBuilder, mixed: bool| {
         let builder = builder
-            .rule(Pt::NONE, 3, "needle")
-            .rule(Pt::DELETE, 4, "ab")
-            .rule(Pt::ROMANIZE, 5, "zhong")
-            .rule(Pt::NORMALIZE, 7, "needle");
+            .add_word(Pt::NONE, 3, "needle")
+            .add_word(Pt::DELETE, 4, "ab")
+            .add_word(Pt::ROMANIZE, 5, "zhong")
+            .add_word(Pt::NORMALIZE, 7, "needle");
         let builder = if mixed {
-            builder.rule(Pt::NONE, 6, r"\bcat\b")
+            builder.add_word(Pt::NONE, 6, r"\bcat\b")
         } else {
             builder
         };
@@ -576,8 +595,8 @@ fn production_default_matches_fixed_plan_on_eligible_and_mixed_dictionaries() {
     let late_delete = format!("{}a-b", "x".repeat(70));
     let delete_with_required_byte = format!("{}b", "x".repeat(70));
     for mixed in [false, true] {
-        let fixed = build(Matcher::builder().with_fixed_plan(), mixed);
-        let production = build(Matcher::builder(), mixed);
+        let fixed = build(SimpleMatcher::builder().with_fixed_plan(), mixed);
+        let production = build(SimpleMatcher::builder(), mixed);
         for text in [
             "needle",
             "NEEDLE",
@@ -610,11 +629,14 @@ fn production_default_matches_fixed_plan_on_eligible_and_mixed_dictionaries() {
 #[test]
 #[cfg(feature = "_bench")]
 fn single_normalize_literal_matches_fixed_plan() {
-    let build = |builder: matcher_rs::MatcherBuilder| {
-        builder.rule(Pt::NORMALIZE, 7, "needle").build().unwrap()
+    let build = |builder: matcher_rs::SimpleMatcherBuilder| {
+        builder
+            .add_word(Pt::NORMALIZE, 7, "needle")
+            .build()
+            .unwrap()
     };
-    let fixed = build(Matcher::builder().with_fixed_plan());
-    let production = build(Matcher::builder());
+    let fixed = build(SimpleMatcher::builder().with_fixed_plan());
+    let production = build(SimpleMatcher::builder());
     let long_ascii_miss = format!("{}nothing here", "x".repeat(256));
     for text in [
         "needle",
@@ -640,10 +662,10 @@ fn single_normalize_literal_matches_fixed_plan() {
 #[cfg(feature = "_bench")]
 #[test]
 fn literal_query_plans_preserve_results_and_original_proofs_across_qualified_views() {
-    fn build(mut builder: matcher_rs::MatcherBuilder) -> Matcher {
+    fn build(mut builder: matcher_rs::SimpleMatcherBuilder) -> SimpleMatcher {
         for key in 0..12 {
             for subscriber in 0..10 {
-                builder = builder.rule(
+                builder = builder.add_word(
                     Pt::NONE,
                     100 + key * 10 + subscriber,
                     format!("word-{key:02}!"),
@@ -651,23 +673,23 @@ fn literal_query_plans_preserve_results_and_original_proofs_across_qualified_vie
             }
         }
         builder
-            .rule(Pt::NONE, 1, "abc|bc")
-            .rule(Pt::DELETE, 1, "ab|a-b")
-            .rule(Pt::NORMALIZE, 3, "ff|ss")
-            .rule(Pt::ROMANIZE | Pt::EMOJI_NORM, 2, "zhong|grinning_face")
+            .add_word(Pt::NONE, 1, "abc|bc")
+            .add_word(Pt::DELETE, 1, "ab|a-b")
+            .add_word(Pt::NORMALIZE, 3, "ff|ss")
+            .add_word(Pt::ROMANIZE | Pt::EMOJI_NORM, 2, "zhong|grinning_face")
             .build()
             .unwrap()
     }
 
-    let reference = build(Matcher::builder().with_fixed_plan());
-    let literal = build(Matcher::builder().with_compiled_literal_queries());
+    let reference = build(SimpleMatcher::builder().with_fixed_plan());
+    let literal = build(SimpleMatcher::builder().with_compiled_literal_queries());
     let shared = build(
-        Matcher::builder()
+        SimpleMatcher::builder()
             .with_shared_index()
             .with_compiled_literal_queries(),
     );
     let combined = build(
-        Matcher::builder()
+        SimpleMatcher::builder()
             .with_adaptive_state()
             .with_adaptive_literal_proofs()
             .with_compiled_literal_queries(),
@@ -686,11 +708,11 @@ fn literal_query_plans_preserve_results_and_original_proofs_across_qualified_vie
         " word-02! word-02! word-11!",
         "😀 word-01! a-b abc 中",
     ] {
-        let sorted = |matcher: &Matcher| {
+        let sorted = |matcher: &SimpleMatcher| {
             let mut matches = matcher
                 .process(text)
                 .into_iter()
-                .map(|hit| (hit.process_type.bits(), hit.id, hit.expression.to_owned()))
+                .map(|hit| (hit.word_id, hit.word.as_ref().to_owned()))
                 .collect::<Vec<_>>();
             matches.sort_unstable();
             matches
@@ -710,18 +732,23 @@ fn literal_query_plans_preserve_results_and_original_proofs_across_qualified_vie
                 "{text:?}"
             );
             if let Some(hit) = candidate.find_match(text) {
-                assert!(expected.contains(&(
-                    hit.process_type.bits(),
-                    hit.id,
-                    hit.expression.to_owned()
-                )));
+                assert!(expected.contains(&(hit.word_id, hit.word.as_ref().to_owned())));
             } else {
                 assert!(expected.is_empty());
             }
             let mut reused = candidate.process("abc");
-            let sentinel = reused.clone();
+            let sentinel: Vec<_> = reused
+                .iter()
+                .map(|hit| (hit.word_id, hit.word.to_string()))
+                .collect();
             candidate.process_into(text, &mut reused);
-            assert_eq!(&reused[..sentinel.len()], &sentinel);
+            assert_eq!(
+                reused[..sentinel.len()]
+                    .iter()
+                    .map(|hit| (hit.word_id, hit.word.to_string()))
+                    .collect::<Vec<_>>(),
+                sentinel
+            );
             assert_eq!(reused.len(), sentinel.len() + expected.len());
         }
     }
@@ -730,16 +757,16 @@ fn literal_query_plans_preserve_results_and_original_proofs_across_qualified_vie
 #[cfg(feature = "_bench")]
 #[test]
 fn direct_literal_plans_fall_back_for_guards_repeats_and_vetoes() {
-    let build = |builder: matcher_rs::MatcherBuilder| {
+    let build = |builder: matcher_rs::SimpleMatcherBuilder| {
         builder
-            .rule(Pt::NONE, 1, "needle")
-            .rule(Pt::DELETE, 2, r"\bab\b&ab~a-b")
-            .rule(Pt::NORMALIZE, 3, "cat&cat")
+            .add_word(Pt::NONE, 1, "needle")
+            .add_word(Pt::DELETE, 2, r"\bab\b&ab~a-b")
+            .add_word(Pt::NORMALIZE, 3, "cat&cat")
             .build()
             .unwrap()
     };
-    let fixed = build(Matcher::builder().with_fixed_plan());
-    let candidate = build(Matcher::builder().with_compiled_literal_queries());
+    let fixed = build(SimpleMatcher::builder().with_fixed_plan());
+    let candidate = build(SimpleMatcher::builder().with_compiled_literal_queries());
     for input in [
         "needle", "cat", "cat CAT", " ab a-b ", " ab aB ", "abcabin", "",
     ] {
@@ -754,14 +781,15 @@ fn direct_literal_plans_fall_back_for_guards_repeats_and_vetoes() {
 #[cfg(feature = "_bench")]
 #[test]
 fn position_prefix_preserves_transformed_ranges_and_delete_ties() {
-    let romanize =
-        |builder: matcher_rs::MatcherBuilder| builder.rule(Pt::ROMANIZE, 7, "ong").build().unwrap();
+    let romanize = |builder: matcher_rs::SimpleMatcherBuilder| {
+        builder.add_word(Pt::ROMANIZE, 7, "ong").build().unwrap()
+    };
     let fixed = romanize(
-        Matcher::builder()
+        SimpleMatcher::builder()
             .with_adaptive_literal_proofs()
             .with_compiled_literal_queries(),
     );
-    let candidate = romanize(Matcher::builder().with_position_prefix());
+    let candidate = romanize(SimpleMatcher::builder().with_position_prefix());
     let texts = [
         format!("中{}", "無關輸入".repeat(30)),
         "無關輸入".repeat(40),
@@ -775,32 +803,38 @@ fn position_prefix_preserves_transformed_ranges_and_delete_ties() {
         assert_eq!(candidate.process(text), fixed.process(text));
     }
     let expansion = candidate.find_first_match(&texts[0]).unwrap();
-    assert_eq!((expansion.rule.id, expansion.range), (7, 0..3));
+    assert_eq!(
+        (expansion.result.word_id, (expansion.start..expansion.end)),
+        (7, 0..3)
+    );
     assert!(candidate.find_first_match(&texts[1]).is_none());
     let late = candidate.find_first_match(&texts[2]).unwrap();
-    assert_eq!((late.rule.id, late.range), (7, 63..66));
+    assert_eq!((late.result.word_id, (late.start..late.end)), (7, 63..66));
 
-    let delete = |builder: matcher_rs::MatcherBuilder| {
+    let delete = |builder: matcher_rs::SimpleMatcherBuilder| {
         builder
-            .rule(Pt::DELETE, 9, "ab")
-            .rule(Pt::NONE, 10, "a-b")
+            .add_word(Pt::DELETE, 9, "ab")
+            .add_word(Pt::NONE, 10, "a-b")
             .build()
             .unwrap()
     };
     let delete_fixed = delete(
-        Matcher::builder()
+        SimpleMatcher::builder()
             .with_adaptive_literal_proofs()
             .with_compiled_literal_queries(),
     );
-    let delete_candidate = delete(Matcher::builder().with_position_prefix());
-    let delete_resume = delete(Matcher::builder().with_position_resume());
+    let delete_candidate = delete(SimpleMatcher::builder().with_position_prefix());
+    let delete_resume = delete(SimpleMatcher::builder().with_position_resume());
     let deleted_text = format!("a-b{}", "x".repeat(80));
     assert_eq!(
         delete_candidate.find_first_match(&deleted_text),
         delete_fixed.find_first_match(&deleted_text)
     );
     let deleted = delete_candidate.find_first_match(&deleted_text).unwrap();
-    assert_eq!((deleted.rule.id, deleted.range.clone()), (10, 0..3));
+    assert_eq!(
+        (deleted.result.word_id, (deleted.start..deleted.end)),
+        (10, 0..3)
+    );
     assert_eq!(delete_resume.find_first_match(&deleted_text), Some(deleted));
 }
 
@@ -808,17 +842,17 @@ fn position_prefix_preserves_transformed_ranges_and_delete_ties() {
 #[test]
 fn position_resume_matches_full_projection_across_join_and_omitted_input() {
     let baseline = |pipeline, needle| {
-        Matcher::builder()
+        SimpleMatcher::builder()
             .with_adaptive_literal_proofs()
             .with_compiled_literal_queries()
-            .rule(pipeline, 7, needle)
+            .add_word(pipeline, 7, needle)
             .build()
             .unwrap()
     };
     let candidate = |pipeline, needle| {
-        Matcher::builder()
+        SimpleMatcher::builder()
             .with_position_resume()
-            .rule(pipeline, 7, needle)
+            .add_word(pipeline, 7, needle)
             .build()
             .unwrap()
     };
@@ -838,7 +872,7 @@ fn position_resume_matches_full_projection_across_join_and_omitted_input() {
         let fixed = romanize.find_first_match(&text);
         let resumed = romanize_resume.find_first_match(&text);
         assert_eq!(resumed, fixed, "{text:?}");
-        assert_eq!(resumed.map(|hit| hit.range), expected, "{text:?}");
+        assert_eq!(resumed.map(|hit| hit.start..hit.end), expected, "{text:?}");
     }
 
     let delete = baseline(Pt::DELETE, "ab");
@@ -847,7 +881,7 @@ fn position_resume_matches_full_projection_across_join_and_omitted_input() {
     let fixed = delete.find_first_match(&deleted).unwrap();
     let resumed = delete_resume.find_first_match(&deleted).unwrap();
     assert_eq!(resumed, fixed);
-    assert_eq!(resumed.range, 62..65);
+    assert_eq!((resumed.start..resumed.end), 62..65);
 
     let absent = format!("{}-", "x-".repeat(80));
     assert_eq!(
@@ -855,4 +889,23 @@ fn position_resume_matches_full_projection_across_join_and_omitted_input() {
         delete.find_first_match(&absent)
     );
     assert!(delete_resume.find_first_match(&absent).is_none());
+}
+
+#[test]
+fn same_id_in_distinct_process_types_keeps_both_rules() {
+    let matcher = SimpleMatcher::builder()
+        .add_word(Pt::NONE, 7, "ab")
+        .add_word(Pt::NORMALIZE, 7, "ab")
+        .add_word(Pt::NONE, 8, "ab")
+        .build()
+        .unwrap();
+    let mut ids: Vec<_> = matcher
+        .process("ab")
+        .iter()
+        .map(|hit| hit.word_id)
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, [7, 7, 8]);
+    let first = matcher.find_first_match("ab").unwrap();
+    assert_eq!((first.start, first.end, first.result.word_id), (0, 2, 7));
 }

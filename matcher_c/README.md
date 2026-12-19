@@ -5,7 +5,7 @@
 
 C FFI bindings for the [Matcher](https://github.com/Lips7/Matcher) library — a high-performance matcher designed to solve **LOGICAL** and **TEXT VARIATIONS** problems in word matching, implemented in Rust.
 
-For detailed implementation, see the [Design Document](../DESIGN.md).
+For the matching contract, see the [Rust design](../DESIGN.md).
 
 **Requirements:** C11+. All strings are null-terminated UTF-8.
 
@@ -18,16 +18,10 @@ Requires the Rust **nightly** toolchain.
 ```shell
 git clone https://github.com/Lips7/Matcher.git
 cd Matcher
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain nightly -y
-just build
+just build-native
 ```
 
-`just build` compiles all packages and copies the dynamic library to the right location automatically. You can also build manually:
-
-```shell
-cargo build --release
-cp target/release/libmatcher_c.dylib matcher_c/  # .so on Linux, .dll on Windows
-```
+`just build-native` builds the release libraries and copies the C library into `matcher_c/`. Run `just test-c` to compile and run the C tests.
 
 ### Link
 
@@ -106,11 +100,18 @@ for (size_t i = 0; i < results->len; i++) {
 }
 drop_simple_result_list(results);
 
-// First match only (early exit)
+// Any match (early exit)
 SimpleResult* first = simple_matcher_find_match(matcher, text);
 if (first) {
     // ...
     drop_simple_result(first);
+}
+
+// Earliest proof, with half-open UTF-8 byte offsets
+PositionedMatch* hit = simple_matcher_find_first_match(matcher, text);
+if (hit) {
+    printf("%u: %zu..%zu\n", hit->result.word_id, hit->start, hit->end);
+    drop_positioned_match(hit);
 }
 
 // Memory introspection

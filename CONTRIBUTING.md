@@ -2,17 +2,16 @@
 
 ## Prerequisites
 
-To contribute to Matcher, please ensure you have the following tools installed:
+Install rustup and just. The repository pins Rust in
+[rust-toolchain.toml](rust-toolchain.toml). Local Rust commands use
+`scripts/matcher-cargo`, which chooses Forge when available. Run
+`scripts/matcher-cargo --print-target-dir` to locate the active build tree.
+Use `MATCHER_BACKEND=llvm just test` to exercise the Cargo fallback.
 
-- **Rust Nightly**: Configured in [rust-toolchain.toml](./rust-toolchain.toml). Install via [rustup](https://rustup.rs/).
-- **just**: Command runner. Install via `cargo install just` or your system package manager.
-- **cargo-nextest**: Test runner. Install via `cargo install cargo-nextest`.
-- **cargo-all-features**: For checking/testing configured Cargo feature combinations. Install via `cargo install cargo-all-features`.
-- **prek**: Pre-commit runner. Install via `cargo install prek`.
-- **uv**: Python package/environment manager. Install via [astral.sh/uv](https://astral.sh/uv/).
-- **Python**: The bindings declare Python >= 3.8; benchmark and maintenance scripts require >= 3.10. `matcher_py/` and `scripts/` have separate environments: run `uv sync` in the project you are working on.
-- **Java (>= 21)**: Required for Java bindings (`matcher_java`). The `just` recipes use the included Maven wrapper, `matcher_java/mvnw`.
-- **C compiler** (e.g. `cc` / `clang` / `gcc`): Required for C bindings (`matcher_c`).
+To build and test all languages, install uv, Python, JDK 21 and a C compiler.
+Use the checked-in Maven wrapper for Java. The optional coverage and fuzz
+tasks require `cargo-tarpaulin` and `cargo-fuzz`, respectively. The Python binding and maintenance
+scripts have separate uv environments. Run `just --list` for available tasks.
 
 ## Development Workflow
 
@@ -29,14 +28,18 @@ Use hyphens, not slashes. Keep names short and descriptive.
 ### Making Changes
 
 ```shell
-just check          # Fast type-check (seconds)
+just check          # Type-check all workspace targets
 just fmt            # Auto-format all Rust code
 just test-quick     # Default-feature Rust tests
-just test-rs        # 16 feature combinations, defaults, and all-feature doctests
+just test-rs        # Core feature checks and doctests
 just test           # All languages (Rust + Python + Java + C)
 ```
 
-The `cargo-all-features` allowlist in [matcher_rs/Cargo.toml](./matcher_rs/Cargo.toml) covers all 16 combinations of `dfa`, `simd_runtime_dispatch`, `rayon`, and `serde`. `test-rs` also tests the default `perf` alias and runs doctests with all features. Internal profiling/characterization features are excluded from the behavior matrix and included in workspace Clippy.
+Run `just build` to prepare all bindings. Use `just build-native` for the C
+and Java libraries, or `just build-py` for the local Python extension. During development, use
+`just test-py`, `just test-java` or `just test-c` to exercise one integration.
+When changing a query, cover the Rust contract first and check the corresponding
+binding results, including UTF-8 offsets and empty input.
 
 ### Pre-commit Checks
 
@@ -55,9 +58,9 @@ Use the format: `scope: concise imperative summary`
 ```
 fix: correct Romanize boundary handling for multi-char sequences
 feat: add batch_process method to C bindings
-refactor: extract shared page-table helpers into replace/mod.rs
-docs: update DESIGN.md density-based dispatch section
-test: add proptest for Delete transform edge cases
+refactor: share candidate filtering across exhaustive queries
+docs: explain when the compiler selects a literal probe
+test: cover Delete matches across view boundaries
 ```
 
 ### Pull Requests
@@ -69,23 +72,14 @@ test: add proptest for Delete transform edge cases
 
 ### Benchmarking
 
-If your change touches the hot path, measure before and after:
+Use `just bench tiny-hit` to smoke-test the harness and `just bench` for a
+full run. Keep the machine idle and run one comparison at a time. Check result
+equivalence before interpreting timing differences. Report per-case results,
+build time and memory where relevant.
 
-```shell
-just bench-search --quick    # Smoke run: one repeat, no warmup
-just bench-search            # Repeated search and transform measurements
-just bench-build             # Construction measurements
-```
-
-Compare results:
-
-```shell
-just bench-compare path/to/baseline path/to/candidate
-```
-
-Results are saved under `scripts/bench_records/` with a manifest and raw measurements. Run serially with low background load. A quick run cannot establish stability: one repeat has no measurable between-run spread.
-
-For acceptance, build the baseline and candidate with identical settings, verify matching results, and alternate their runs. Evaluate each affected scenario rather than only an overall average. For small differences, require a confidence interval that resolves the agreed regression bound; stop and report inconclusive results when noise remains too large. Record construction time and memory when relevant. See [the architecture guide](./DESIGN.md#performance-evidence) for the current experiment gate.
+For controlled comparisons, see `python3 scripts/run_paired_matrix.py --help`
+and `python3 scripts/compare_rust_matrix.py --help`. The latter requires a
+clean baseline at commit `57cbd7e`. Keep raw measurements under `target/`.
 
 ## Project Structure
 

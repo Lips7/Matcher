@@ -1,13 +1,14 @@
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet, btree_map::Entry},
     num::NonZeroUsize,
     ops::{ControlFlow, Range},
 };
 
 use crate::{
-    RuleMatch,
+    MatcherError, SimpleResult,
     search::{Index, SearchBackend},
-    syntax::{self, BuildError, Guard, Segment, UNCONDITIONAL},
+    syntax::{self, Guard, Segment, UNCONDITIONAL},
     views::ProcessType,
 };
 
@@ -81,12 +82,14 @@ pub(crate) struct Rule {
 }
 
 impl Rule {
-    pub(crate) fn matching(&self) -> RuleMatch<'_> {
-        RuleMatch {
-            id: self.identity.id,
-            expression: &self.identity.expression,
-            process_type: self.identity.process_type,
+    pub(crate) fn matching(&self) -> SimpleResult<'_> {
+        SimpleResult {
+            word_id: self.identity.id,
+            word: Cow::Borrowed(&self.identity.expression),
         }
+    }
+    pub(crate) fn position_key(&self) -> (u8, u32) {
+        (self.identity.process_type.bits(), self.identity.id)
     }
 }
 
@@ -142,13 +145,12 @@ impl Compiled {
     pub(crate) fn build(
         specs: Vec<RuleSpec>,
         mut options: CompileOptions,
-    ) -> Result<Self, BuildError> {
+    ) -> Result<Self, MatcherError> {
         let mut unique = BTreeMap::new();
         for mut spec in specs {
             let process_type = spec.process_type;
             if process_type.is_empty() || ProcessType::from_bits(process_type.bits()).is_none() {
-                return Err(BuildError::InvalidProcessType {
-                    id: spec.id,
+                return Err(MatcherError::InvalidProcessType {
                     bits: process_type.bits(),
                 });
             }
@@ -156,7 +158,7 @@ impl Compiled {
             unique.insert((spec.process_type, spec.id), spec);
         }
         if unique.is_empty() {
-            return Err(BuildError::NoRules);
+            return Err(MatcherError::EmptyPatterns);
         }
 
         let mut rules = Vec::with_capacity(unique.len());
@@ -167,7 +169,7 @@ impl Compiled {
         for ((process_type, id), spec) in unique {
             let literal_pipeline = process_type.literal_pipeline();
             let segments = syntax::parse(&spec.expression, literal_pipeline)
-                .map_err(|reason| BuildError::InvalidRule { id, reason })?;
+                .map_err(|reason| MatcherError::InvalidRule { id, reason })?;
             literal_exists &= segments.len() == 1
                 && segments[0].threshold == 1
                 && segments[0]
@@ -326,7 +328,6 @@ impl Compiled {
         })
     }
 
-    #[cfg(feature = "_bench")]
     pub(crate) fn index_heap_bytes(&self) -> usize {
         self.indexes.capacity() * size_of::<Index>()
             + self.indexes.iter().map(Index::heap_bytes).sum::<usize>()
@@ -334,6 +335,33 @@ impl Compiled {
                 .groups
                 .iter()
                 .map(|group| group.shared_pattern_ids.capacity() * size_of::<usize>())
+                .sum::<usize>()
+    }
+
+    pub(crate) fn heap_bytes(&self) -> usize {
+        self.index_heap_bytes()
+            + self.rules.capacity() * size_of::<Rule>()
+            + self
+                .rules
+                .iter()
+                .map(|rule| rule.identity.expression.capacity())
+                .sum::<usize>()
+            + self.groups.capacity() * size_of::<Group>()
+            + self
+                .groups
+                .iter()
+                .map(|group| {
+                    group.rules.capacity() * size_of::<usize>()
+                        + group.segments.capacity() * size_of::<CompiledSegment>()
+                        + group.dispatch.capacity() * size_of::<Range<usize>>()
+                        + group.subscribers.capacity() * size_of::<Subscriber>()
+                        + group.fact_slots.capacity() * size_of::<Option<NonZeroUsize>>()
+                        + group.fact_limits.capacity() * size_of::<usize>()
+                        + group
+                            .guarded_rules
+                            .as_ref()
+                            .map_or(0, |guards| guards.capacity() * size_of::<Guard>())
+                })
                 .sum::<usize>()
     }
 
