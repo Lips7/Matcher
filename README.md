@@ -43,42 +43,35 @@ Bitflags select ordered transformations. Delete adds a companion view that
 omits Delete and applies all other selected transformations. The logical
 contract and performance work are tracked in [DESIGN.md](DESIGN.md).
 
-## Migrate Rust callers from 0.15
+## Building a dictionary
 
-Keep using `SimpleMatcherBuilder::new().add_word(...).build()` or pass a
-nested table directly to `SimpleMatcher::new(&table)`. The outer key is
-`ProcessType`, the inner key is a `u32` rule ID, and the value is the
-original expression. Use `SimpleTable` for borrowed strings or
-`SimpleTableSerde` for borrowed or owned strings. Results remain
-`SimpleResult { word_id, word }`. IDs may repeat across process types.
+Use `SimpleMatcherBuilder::new().add_word(...).build()` or pass a nested table
+to `SimpleMatcher::new(&table)`. The outer key is `ProcessType`, the inner key
+is a `u32` rule ID, and the value is the original expression. Use `SimpleTable`
+for borrowed strings or `SimpleTableSerde` for borrowed or owned strings.
+IDs can repeat across process types. The builder keeps the last registration
+for each normalized process type and ID.
+
+Empty alternatives, rules without a positive segment and literals that
+transform to empty text return `MatcherError::InvalidRule`. The optional
+`serde` feature enables numeric serialization and deserialization of
+`ProcessType` and serialization of `SimpleResult { word_id, word }`.
+
+## Query results and transforms
+
+`find_first_match` orders proofs by start offset, end offset, process type
+and rule ID. `for_each_match` stops delivering results when the callback
+returns true. Batch methods process one input at a time on the calling thread.
 
 `text_process` returns the final transformation. `reduce_text_process` keeps
 the input and each changed intermediate form. `reduce_text_process_emit`
 overwrites replacement stages and preserves the split at a changed Delete
-stage. These helpers expose transformation steps independently of which views
-the matcher searches.
+stage. These helpers expose transformation steps independently of which
+views the matcher searches.
 
-`for_each_match` stops when the callback returns true. `batch_find_match`
-returns one optional result per input. The `rayon` feature parallelizes batch
-queries and `serde` enables numeric flag serialization and result serialization.
-The legacy `perf`, `dfa` and `simd_runtime_dispatch` feature names remain
-accepted. The 2.0 planner chooses the search strategy independently of them.
-
-Use `is_match` for a boolean and `find_match` when any one result is
-sufficient. Use `find_first_match` when ordering matters. It returns the
-earliest sufficient proof, ordered by the start and end of its original byte
-range, followed by canonical process type and rule ID. Continue to use
-`process_into` when reusing an output buffer.
-
-- Recheck rules that relied on intermediate transformation stages. Each
-  segment can use an eligible terminal view. With `Delete`, the original
-  and deleted views of `a-b` can jointly satisfy `ab&a-b`. With `Delete | EmojiNorm`,
-  the companion view can match `fire` in 🔥 even though Delete removes it
-  in the full pipeline.
-- Recheck repeated alternatives. `x|x&x|x` needs two occurrences. Canonical
-  alternatives that describe the same match span contribute one occurrence.
-- Handle invalid rule errors. Empty alternatives, rules without a positive
-  segment and literals that transform to empty text return `MatcherError`.
+For example, a Delete rule can prove `ab&a-b` from the deleted and original
+views of `a-b`. With `Delete | EmojiNorm`, the companion view can match
+`fire` in 🔥 even though Delete removes it in the full pipeline.
 
 ## Build and test
 
@@ -105,6 +98,6 @@ for plain Cargo or `MATCHER_BACKEND=forge` to require Forge. CI uses Cargo.
 ## Performance
 
 Run `just bench tiny-hit` for a smoke test or `just bench` for the matrix.
-The benchmark compares build time and the cost of existence, exhaustive and
-position queries. Use the same toolchain, backend, inputs and query semantics
+The benchmark measures build time, estimated matcher heap and all four
+single-text queries. Use the same toolchain, backend, inputs and query semantics
 for comparisons. See [DESIGN.md](DESIGN.md) for how the compiler selects plans.

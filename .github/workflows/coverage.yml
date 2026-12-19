@@ -51,7 +51,6 @@ jobs:
         run: >
           cargo tarpaulin -p matcher_rs --fail-under 75 --out xml
           --exclude-files 'matcher_rs/benches/*'
-          --exclude-files 'matcher_rs/examples/*'
           --exclude-files 'matcher_py/*'
           --exclude-files 'matcher_java/*'
           --exclude-files 'matcher_c/*'

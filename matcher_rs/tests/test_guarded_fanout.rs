@@ -32,27 +32,11 @@ fn guarded_fanout_unions_boundary_classes_across_repeated_hits() {
     assert!(candidate.is_match("Xneedle"));
     assert_eq!(ids(&candidate, "Xneedle"), [1, 3, 5, 7]);
 
-    #[cfg(feature = "_bench")]
-    {
-        let fixed = matcher(SimpleMatcher::builder().with_fixed_plan());
-        assert_eq!(ids(&candidate, input), ids(&fixed, input));
-        assert_eq!(candidate.is_match("Xneedle"), fixed.is_match("Xneedle"));
-        assert_eq!(ids(&candidate, "Xneedle"), ids(&fixed, "Xneedle"));
-        let long_input = format!("{} needleX Xneedle", " filler".repeat(4_096));
-        let candidate_first = candidate.find_first_match(&long_input).unwrap();
-        assert_eq!(
-            candidate_first,
-            fixed.find_first_match(&long_input).unwrap()
-        );
-        assert_eq!(
-            (candidate_first.start..candidate_first.end),
-            long_input.find("needle").unwrap()..long_input.find("needle").unwrap() + 6
-        );
-        assert_eq!(candidate_first.result.word_id, 0);
-        for input in ["needleX", "Xneedle", "needle", "xneedlex", ""] {
-            assert_eq!(ids(&candidate, input), ids(&fixed, input), "{input:?}");
-        }
-    }
+    let long_input = format!("{} needleX Xneedle", " filler".repeat(4_096));
+    let first = candidate.find_first_match(&long_input).unwrap();
+    let start = long_input.find("needle").unwrap();
+    assert_eq!(first.start..first.end, start..start + 6);
+    assert_eq!(first.result.word_id, 0);
 }
 
 #[test]

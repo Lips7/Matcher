@@ -9,9 +9,7 @@ on:
       - 'matcher_py/**'
       - 'matcher_java/**'
       - 'matcher_c/**'
-      - 'scripts/compare_rust_matrix.py'
       - 'scripts/matcher-cargo'
-      - 'scripts/v1_matrix.rs'
       - '.github/workflows/test.yml'
       - 'Justfile'
   pull_request:
@@ -22,9 +20,7 @@ on:
       - 'matcher_py/**'
       - 'matcher_java/**'
       - 'matcher_c/**'
-      - 'scripts/compare_rust_matrix.py'
       - 'scripts/matcher-cargo'
-      - 'scripts/v1_matrix.rs'
       - '.github/workflows/test.yml'
       - 'Justfile'
 

@@ -17,13 +17,8 @@ use std::{
     sync::Arc,
 };
 
-use compiler::{CompileOptions, Compiled, PositionPlan, RuleSpec};
-#[cfg(feature = "_bench")]
-use query::Sparse;
-use query::{Dense, LiteralBits, Scratch};
-#[cfg(feature = "_bench")]
-#[doc(hidden)]
-pub use search::SearchBackend;
+use compiler::{Compiled, RuleSpec};
+use query::{LiteralBits, Scratch};
 pub use syntax::RuleError;
 pub use views::{ProcessType, reduce_text_process, reduce_text_process_emit, text_process};
 
@@ -83,21 +78,9 @@ impl std::error::Error for MatcherError {
         }
     }
 }
-#[cfg(feature = "_bench")]
-#[derive(Clone, Copy, Default)]
-enum ScratchLayout {
-    #[default]
-    Dense,
-    Sparse,
-    Adaptive,
-}
-
 /// Collects rules before compiling an immutable matcher.
 pub struct SimpleMatcherBuilder<'a> {
     rules: Vec<(ProcessType, u32, Cow<'a, str>)>,
-    options: CompileOptions,
-    #[cfg(feature = "_bench")]
-    scratch_layout: ScratchLayout,
 }
 
 impl Default for SimpleMatcherBuilder<'_> {
@@ -108,28 +91,7 @@ impl Default for SimpleMatcherBuilder<'_> {
 
 impl<'a> SimpleMatcherBuilder<'a> {
     pub fn new() -> Self {
-        Self {
-            rules: Vec::new(),
-            options: CompileOptions {
-                literal_queries: true,
-                position_plan: PositionPlan::Resume,
-                production_routes: true,
-                ..CompileOptions::default()
-            },
-            #[cfg(feature = "_bench")]
-            scratch_layout: ScratchLayout::Dense,
-        }
-    }
-
-    /// Use the historical general evaluator for controlled comparisons.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_fixed_plan(mut self) -> Self {
-        self.options.literal_queries = false;
-        self.options.position_plan = PositionPlan::General;
-        self.options.literal_proofs = compiler::LiteralProofs::Fixed;
-        self.options.production_routes = false;
-        self
+        Self { rules: Vec::new() }
     }
 
     /// Adds or replaces a rule with the same process type and identifier.
@@ -144,116 +106,6 @@ impl<'a> SimpleMatcherBuilder<'a> {
         self
     }
 
-    /// Use unabbreviated hit dispatch for controlled benchmark comparisons.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_direct_evidence(mut self) -> Self {
-        self.options.direct_evidence = true;
-        self
-    }
-
-    /// Select a backend for controlled comparisons.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_search_backend(mut self, backend: SearchBackend) -> Self {
-        self.options.backend = backend;
-        self
-    }
-
-    /// Use one index shared across view groups for controlled comparisons.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_shared_index(mut self) -> Self {
-        self.options.shared_index = true;
-        self
-    }
-
-    /// Share an exact index when groups use the same ordered literals and
-    /// probe.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_interned_indexes(mut self) -> Self {
-        self.options.intern_indexes = true;
-        self
-    }
-
-    /// Let a complete one-literal group use an existence proof for all its
-    /// rules.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_literal_proofs(mut self) -> Self {
-        self.options.literal_proofs = compiler::LiteralProofs::Always;
-        self
-    }
-
-    /// Use a direct proof only for the measured input and rule shapes.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_adaptive_literal_proofs(mut self) -> Self {
-        self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
-        self
-    }
-
-    /// Force scratch allocation only for visited slots.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_sparse_state(mut self) -> Self {
-        self.scratch_layout = ScratchLayout::Sparse;
-        self
-    }
-
-    /// Use sparse slots for short queries over large, low-fanout dictionaries.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_adaptive_state(mut self) -> Self {
-        self.scratch_layout = ScratchLayout::Adaptive;
-        self
-    }
-
-    /// Compile direct literal plans when all rules require one unguarded hit.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_compiled_literal_queries(mut self) -> Self {
-        self.options.literal_queries = true;
-        self.options.production_routes = false;
-        self
-    }
-
-    /// Probe a bounded transformed prefix for early positional proofs.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_position_prefix(mut self) -> Self {
-        self.options.literal_queries = true;
-        self.options.position_plan = PositionPlan::Prefix;
-        self.options.production_routes = false;
-        self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
-        self
-    }
-
-    /// Use one full projected view and one literal finder for positional
-    /// benchmark comparisons.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_position_single(mut self) -> Self {
-        self.options.literal_queries = true;
-        self.options.position_plan = PositionPlan::Full;
-        self.options.production_routes = false;
-        self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
-        self
-    }
-
-    /// Resume a bounded positional projection after a miss in benchmark
-    /// comparisons.
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn with_position_resume(mut self) -> Self {
-        self.options.literal_queries = true;
-        self.options.position_plan = PositionPlan::Resume;
-        self.options.production_routes = false;
-        self.options.literal_proofs = compiler::LiteralProofs::Adaptive;
-        self
-    }
-
     pub fn build(self) -> Result<SimpleMatcher, MatcherError> {
         let rules = self
             .rules
@@ -265,17 +117,13 @@ impl<'a> SimpleMatcherBuilder<'a> {
             })
             .collect();
         Ok(SimpleMatcher {
-            compiled: Arc::new(Compiled::build(rules, self.options)?),
-            #[cfg(feature = "_bench")]
-            scratch_layout: self.scratch_layout,
+            compiled: Arc::new(Compiled::build(rules)?),
         })
     }
 }
 
 thread_local! {
-    static SCRATCH: RefCell<Scratch<Dense>> = RefCell::new(Scratch::new());
-    #[cfg(feature = "_bench")]
-    static SPARSE_SCRATCH: RefCell<Scratch<Sparse>> = RefCell::new(Scratch::new());
+    static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::new());
     static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
     static IN_CALLBACK: Cell<bool> = const { Cell::new(false) };
 }
@@ -304,8 +152,6 @@ impl Drop for CallbackGuard {
 #[derive(Clone)]
 pub struct SimpleMatcher {
     compiled: Arc<Compiled>,
-    #[cfg(feature = "_bench")]
-    scratch_layout: ScratchLayout,
 }
 
 impl std::fmt::Debug for SimpleMatcher {
@@ -348,34 +194,6 @@ impl SimpleMatcher {
         self.compiled.heap_bytes()
     }
 
-    #[cfg(feature = "_bench")]
-    #[doc(hidden)]
-    pub fn index_heap_bytes(&self) -> usize {
-        self.compiled.index_heap_bytes()
-    }
-
-    #[cfg(feature = "_bench")]
-    fn use_sparse(&self, text: &str) -> bool {
-        match self.scratch_layout {
-            ScratchLayout::Dense => false,
-            ScratchLayout::Sparse => true,
-            ScratchLayout::Adaptive => {
-                let rules = self.compiled.rules.len();
-                rules >= 8_192
-                    && text.len() <= (rules / 2).min(16_384)
-                    && !self.compiled.has_shared_facts
-            }
-        }
-    }
-
-    #[cfg(feature = "_bench")]
-    fn with_sparse<R>(&self, query: impl FnOnce(&mut Scratch<Sparse>) -> R) -> R {
-        if matches!(self.scratch_layout, ScratchLayout::Adaptive) {
-            SCRATCH.with_borrow_mut(Scratch::discard_large);
-        }
-        SPARSE_SCRATCH.with_borrow_mut(query)
-    }
-
     /// Checks whether at least one rule is satisfied.
     ///
     /// ```
@@ -409,12 +227,8 @@ impl SimpleMatcher {
     }
 
     fn find_any(&self, text: &str) -> Option<SimpleResult<'_>> {
-        if self.compiled.uses_literal_queries(text) {
+        if self.compiled.literal_queries {
             return self.compiled.any_literal(text);
-        }
-        #[cfg(feature = "_bench")]
-        if self.use_sparse(text) {
-            return self.with_sparse(|scratch| self.compiled.any(text, scratch));
         }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.any(text, scratch))
     }
@@ -432,13 +246,8 @@ impl SimpleMatcher {
             return;
         }
         check_reentrant();
-        if self.compiled.uses_literal_queries(text) {
+        if self.compiled.literal_queries {
             LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
-            return;
-        }
-        #[cfg(feature = "_bench")]
-        if self.use_sparse(text) {
-            self.with_sparse(|scratch| self.compiled.all(text, scratch, output));
             return;
         }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.all(text, scratch, output));
@@ -451,12 +260,8 @@ impl SimpleMatcher {
             return None;
         }
         check_reentrant();
-        if self.compiled.uses_literal_queries(text) {
+        if self.compiled.literal_queries {
             return self.compiled.first_literal(text);
-        }
-        #[cfg(feature = "_bench")]
-        if self.use_sparse(text) {
-            return self.with_sparse(|scratch| self.compiled.first(text, scratch));
         }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
     }
@@ -492,13 +297,6 @@ impl SimpleMatcher {
     }
 }
 
-#[cfg(feature = "rayon")]
-fn batch<'a, T: Send, F: Fn(&'a str) -> T + Sync + Send>(texts: &[&'a str], f: F) -> Vec<T> {
-    use rayon::prelude::*;
-    texts.par_iter().map(|text| f(text)).collect()
-}
-
-#[cfg(not(feature = "rayon"))]
-fn batch<'a, T, F: Fn(&'a str) -> T>(texts: &[&'a str], f: F) -> Vec<T> {
+fn batch<'a, T>(texts: &[&'a str], f: impl Fn(&'a str) -> T) -> Vec<T> {
     texts.iter().map(|text| f(text)).collect()
 }

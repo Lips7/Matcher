@@ -1,5 +1,4 @@
 use std::{
-    hash::{DefaultHasher, Hash, Hasher},
     hint::black_box,
     time::{Duration, Instant},
 };
@@ -9,7 +8,6 @@ pub struct Case {
     pub rules: Vec<(u8, u32, String)>,
     pub text: String,
     pub expected: usize,
-    pub equivalent: bool,
 }
 
 pub fn cases() -> Vec<Case> {
@@ -115,12 +113,6 @@ pub fn cases() -> Vec<Case> {
             0,
         ),
     ];
-    for case in &mut cases {
-        if case.name.starts_with("mixed-expanded") {
-            case.equivalent = false;
-        }
-    }
-
     for (name, count, text) in [
         ("fanout-sparse-1000", 1_000, " token ".to_owned()),
         ("fanout-dense-10000", 10_000, " token ".repeat(256)),
@@ -132,7 +124,6 @@ pub fn cases() -> Vec<Case> {
                 .collect(),
             text,
             expected: count,
-            equivalent: true,
         });
     }
     for (name, text, expected) in [
@@ -152,7 +143,6 @@ pub fn cases() -> Vec<Case> {
                 .collect(),
             text,
             expected,
-            equivalent: true,
         });
     }
     for (name, count, needle, prefix) in [
@@ -172,7 +162,6 @@ pub fn cases() -> Vec<Case> {
                 .collect(),
             text: format!("{}{needle}", prefix.repeat(512)),
             expected: 1,
-            equivalent: true,
         });
     }
     for (name, size, start, filler) in [
@@ -187,7 +176,6 @@ pub fn cases() -> Vec<Case> {
                 .collect(),
             text: filler.repeat(2_048),
             expected: 0,
-            equivalent: true,
         });
     }
 
@@ -215,7 +203,6 @@ pub fn cases() -> Vec<Case> {
                 .collect(),
             text,
             expected: hits as usize,
-            equivalent: true,
         });
     }
 
@@ -239,7 +226,6 @@ pub fn cases() -> Vec<Case> {
             rules,
             text: format!("{} group0-000900!", "英文 ＦＵＬＬ 😀 plain ".repeat(512)),
             expected,
-            equivalent: false,
         });
     }
     cases
@@ -251,22 +237,12 @@ fn case(name: &'static str, bits: u8, pattern: &str, text: &str, expected: usize
         rules: vec![(bits, 0, pattern.into())],
         text: text.into(),
         expected,
-        equivalent: true,
     }
 }
 
 pub fn verify(case: &Case, exists: bool, count: usize) {
     assert_eq!(count, case.expected, "{}", case.name);
     assert_eq!(exists, count != 0, "{}", case.name);
-}
-
-/// Fingerprint the public result multiset shared by the v1 and v2 APIs.
-pub fn rule_set<'a>(case: &Case, matches: impl Iterator<Item = (u32, &'a str)>) {
-    let mut sorted = matches.collect::<Vec<_>>();
-    sorted.sort_unstable();
-    let mut digest = DefaultHasher::new();
-    sorted.hash(&mut digest);
-    println!("{}\trule-set\t0\t{:016x}\t0\t1", case.name, digest.finish());
 }
 
 pub fn selected(case: &Case) -> bool {

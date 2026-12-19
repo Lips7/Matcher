@@ -77,9 +77,9 @@ full run. Keep the machine idle and run one comparison at a time. Check result
 equivalence before interpreting timing differences. Report per-case results,
 build time and memory where relevant.
 
-For controlled comparisons, see `python3 scripts/run_paired_matrix.py --help`
-and `python3 scripts/compare_rust_matrix.py --help`. The latter requires a
-clean baseline at commit `57cbd7e`. Keep raw measurements under `target/`.
+Use the same fixture filters, Rust toolchain and backend for both revisions.
+Alternate runs and compare each query separately. Store measurements under
+`target/` and record the commit IDs and machine alongside the timings.
 
 ## Project Structure
 

@@ -2,59 +2,34 @@
 
 use std::ops::{ControlFlow, Range};
 
-use crate::{
-    PositionedMatch, SimpleResult,
-    compiler::{Compiled, PositionPlan},
-    search::Index,
-    views::ProcessType,
-};
+use crate::{PositionedMatch, SimpleResult, compiler::Compiled, search::Index, views::ProcessType};
 
 fn positional_literal_range(
     index: &Index,
     pipeline: ProcessType,
     text: &str,
-    plan: PositionPlan,
 ) -> Option<Range<usize>> {
     const PREFIX_BYTES: usize = 64;
-    let full = || {
+    if text.len() <= PREFIX_BYTES {
         let view = pipeline.projected(text);
-        index
+        return index
             .first_literal(&view.text)
-            .map(|span| view.original(span))
-    };
-
-    match plan {
-        PositionPlan::Full => full(),
-        PositionPlan::Prefix if text.len() > PREFIX_BYTES => {
-            let mut end = PREFIX_BYTES;
-            while !text.is_char_boundary(end) {
-                end -= 1;
-            }
-            let prefix = pipeline.projected(&text[..end]);
-            index
-                .first_literal(&prefix.text)
-                .map(|span| prefix.original(span))
-                .or_else(full)
-        }
-        PositionPlan::Resume if text.len() > PREFIX_BYTES => {
-            let mut end = PREFIX_BYTES;
-            while !text.is_char_boundary(end) {
-                end -= 1;
-            }
-            let mut prefix = pipeline.projected(&text[..end]);
-            if let Some(span) = index.first_literal(&prefix.text) {
-                Some(prefix.original(span))
-            } else if pipeline == ProcessType::DELETE && !index.is_delete_literal_possible(text) {
-                None
-            } else {
-                prefix.resume_one_stage(pipeline, text, end);
-                index
-                    .first_literal(&prefix.text)
-                    .map(|span| prefix.original(span))
-            }
-        }
-        PositionPlan::Prefix | PositionPlan::Resume => full(),
-        PositionPlan::General => unreachable!("general queries do not use positional plans"),
+            .map(|span| view.original(span));
+    }
+    let mut end = PREFIX_BYTES;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let mut prefix = pipeline.projected(&text[..end]);
+    if let Some(span) = index.first_literal(&prefix.text) {
+        Some(prefix.original(span))
+    } else if pipeline == ProcessType::DELETE && !index.is_delete_literal_possible(text) {
+        None
+    } else {
+        prefix.resume_one_stage(pipeline, text, end);
+        index
+            .first_literal(&prefix.text)
+            .map(|span| prefix.original(span))
     }
 }
 
@@ -119,12 +94,13 @@ impl Compiled {
     pub(crate) fn any_literal(&self, text: &str) -> Option<SimpleResult<'_>> {
         self.groups.iter().find_map(|group| {
             if group.single_literal_proof(text.len()) {
-                return self.indexes[group.index]
+                return group
+                    .index
                     .is_match_in_view(group.pipeline, text)
                     .then(|| self.rules[group.rules[0]].matching());
             }
             let view = group.pipeline.apply(text);
-            let result = group.visit_literal_hits(&self.indexes[group.index], &view, |hit, _| {
+            let result = group.visit_literal_hits(&view, |hit, _| {
                 ControlFlow::Break(
                     hit.rules()
                         .next()
@@ -145,9 +121,9 @@ impl Compiled {
             && group.single_literal_proof(text.len())
         {
             let found = if group.pipeline == ProcessType::DELETE {
-                self.indexes[group.index].is_match_in_delete_view(text)
+                group.index.is_match_in_delete_view(text)
             } else {
-                self.indexes[group.index].is_match_in_view(group.pipeline, text)
+                group.index.is_match_in_view(group.pipeline, text)
             };
             if found {
                 output.extend(group.rules.iter().map(|&id| self.rules[id].matching()));
@@ -158,9 +134,9 @@ impl Compiled {
         for group in &self.groups {
             if group.single_literal_proof(text.len()) {
                 let found = if group.pipeline == ProcessType::DELETE {
-                    self.indexes[group.index].is_match_in_delete_view(text)
+                    group.index.is_match_in_delete_view(text)
                 } else {
-                    self.indexes[group.index].is_match_in_view(group.pipeline, text)
+                    group.index.is_match_in_view(group.pipeline, text)
                 };
                 if found {
                     output.extend(
@@ -176,17 +152,16 @@ impl Compiled {
             }
             let view = group.pipeline.apply(text);
             let mut facts = Seen::new(group.fact_limits.len(), &mut bits.facts);
-            let _: ControlFlow<()> =
-                group.visit_literal_hits(&self.indexes[group.index], &view, |hit, _| {
-                    if hit.fact.is_none_or(|id| facts.insert(id)) {
-                        output.extend(
-                            hit.rules()
-                                .filter(|&id| seen.insert(id))
-                                .map(|id| self.rules[id].matching()),
-                        );
-                    }
-                    ControlFlow::Continue(())
-                });
+            let _: ControlFlow<()> = group.visit_literal_hits(&view, |hit, _| {
+                if hit.fact.is_none_or(|id| facts.insert(id)) {
+                    output.extend(
+                        hit.rules()
+                            .filter(|&id| seen.insert(id))
+                            .map(|id| self.rules[id].matching()),
+                    );
+                }
+                ControlFlow::Continue(())
+            });
         }
     }
 
@@ -195,7 +170,8 @@ impl Compiled {
             && group.pipeline == ProcessType::NONE
             && group.positional_literal_proof()
         {
-            return self.indexes[group.index]
+            return group
+                .index
                 .first_literal(text)
                 .map(|range| PositionedMatch {
                     result: self.rules[group.rules[0]].matching(),
@@ -205,16 +181,8 @@ impl Compiled {
         }
         let mut best: Option<(Range<usize>, usize)> = None;
         for group in &self.groups {
-            if self.position_plan != PositionPlan::General
-                && group.single_literal_proof(text.len())
-                && group.pipeline.one_stage()
-            {
-                let range = positional_literal_range(
-                    &self.indexes[group.index],
-                    group.pipeline,
-                    text,
-                    self.position_plan,
-                );
+            if group.single_literal_proof(text.len()) && group.pipeline.one_stage() {
+                let range = positional_literal_range(&group.index, group.pipeline, text);
                 if let Some(range) = range {
                     let id = group.rules[0];
                     if best.as_ref().is_none_or(|(prior, rule)| {
@@ -226,22 +194,21 @@ impl Compiled {
                 continue;
             }
             let view = group.pipeline.projected(text);
-            let _: ControlFlow<()> =
-                group.visit_literal_hits(&self.indexes[group.index], &view.text, |hit, span| {
-                    // Subscribers are compiled in canonical rule order.
-                    // Every subscriber has the same proof range here.
-                    let id = hit
-                        .rules()
-                        .next()
-                        .expect("an indexed literal serves a rule");
-                    let range = view.original(span);
-                    if best.as_ref().is_none_or(|(prior, rule)| {
-                        (range.start, range.end, id) < (prior.start, prior.end, *rule)
-                    }) {
-                        best = Some((range, id));
-                    }
-                    ControlFlow::Continue(())
-                });
+            let _: ControlFlow<()> = group.visit_literal_hits(&view.text, |hit, span| {
+                // Subscribers are compiled in canonical rule order.
+                // Every subscriber has the same proof range here.
+                let id = hit
+                    .rules()
+                    .next()
+                    .expect("an indexed literal serves a rule");
+                let range = view.original(span);
+                if best.as_ref().is_none_or(|(prior, rule)| {
+                    (range.start, range.end, id) < (prior.start, prior.end, *rule)
+                }) {
+                    best = Some((range, id));
+                }
+                ControlFlow::Continue(())
+            });
         }
         best.map(|(range, id)| PositionedMatch {
             result: self.rules[id].matching(),

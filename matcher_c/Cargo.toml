@@ -16,5 +16,5 @@ name = "matcher_c"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-matcher_rs = { workspace = true, features = ["serde", "rayon"] }
+matcher_rs = { workspace = true, features = ["serde"] }
 sonic-rs.workspace = true

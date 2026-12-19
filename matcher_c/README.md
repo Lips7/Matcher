@@ -118,9 +118,9 @@ if (hit) {
 size_t bytes = simple_matcher_heap_bytes(matcher);
 ```
 
-### Batch matching (parallel)
+### Batch matching
 
-Batch methods distribute work across all CPU cores via rayon:
+Batch methods return results in input order:
 
 ```c
 const char* texts[] = {"hello world", "goodbye", "say hello"};

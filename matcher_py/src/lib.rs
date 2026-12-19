@@ -449,7 +449,7 @@ impl PySimpleMatcher {
     }
 
     /// Batch `is_match`: `list[str] → list[bool]`. Single GIL release for the
-    /// entire batch. Uses rayon for parallel matching across CPU cores.
+    /// entire batch.
     ///
     /// Input uses `PyBackedStr` (zero-copy borrow from Python strings).
     #[pyo3(signature=(texts))]
@@ -462,7 +462,7 @@ impl PySimpleMatcher {
     }
 
     /// Batch `process`: `list[str] → list[list[SimpleResult]]`. Single GIL
-    /// release. Uses rayon for parallel matching across CPU cores.
+    /// release.
     ///
     /// Input uses `PyBackedStr` (zero-copy borrow from Python strings).
     #[pyo3(signature=(texts))]
@@ -495,7 +495,7 @@ impl PySimpleMatcher {
     }
 
     /// Batch `find_match`: `list[str] → list[Optional[SimpleResult]]`. Single
-    /// GIL release. Uses rayon for parallel matching across CPU cores.
+    /// GIL release.
     ///
     /// Input uses `PyBackedStr` (zero-copy borrow from Python strings).
     #[pyo3(signature=(texts))]

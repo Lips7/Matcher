@@ -11,8 +11,11 @@
 - Allow distinct required segments to match across eligible Delete views.
   Count repeated occurrences within one view and apply vetoes across views.
 - Report invalid rules at construction, including empty alternatives and
-  rules containing only vetoes. See the [migration notes](README.md#migrate-rust-callers-from-015).
+  rules containing only vetoes. See [rule syntax](README.md#rules).
 - Build and test Python, Java and C against the same workspace core.
+- Batch queries run sequentially in input order. The Rust core exposes only
+  the optional `serde` feature. Remove obsolete feature selections from
+  downstream manifests before upgrading.
 
 ## 0.15.5 - 2026-04-17
 

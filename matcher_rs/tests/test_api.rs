@@ -3,7 +3,7 @@ use std::{borrow::Cow, collections::HashMap};
 use matcher_rs::{ProcessType, SimpleMatcher, SimpleMatcherBuilder, SimpleResult, SimpleTable};
 
 #[test]
-fn builder_and_table_keep_legacy_result_shape() {
+fn builder_and_table_preserve_result_shape() {
     let matcher = SimpleMatcherBuilder::new()
         .add_word(ProcessType::NONE, 7, "hello")
         .add_word(ProcessType::NONE, 8, String::from("world"))

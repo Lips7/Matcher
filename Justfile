@@ -54,11 +54,8 @@ test-quick *args:
     scripts/matcher-cargo test -p matcher_rs --lib --tests {{args}}
 
 test-rs *args:
-    scripts/matcher-cargo test -p matcher_rs --no-default-features {{args}}
-    scripts/matcher-cargo test -p matcher_rs --no-default-features --features serde {{args}}
-    scripts/matcher-cargo test -p matcher_rs --no-default-features --features rayon {{args}}
     scripts/matcher-cargo test -p matcher_rs {{args}}
-    scripts/matcher-cargo test -p matcher_rs --all-features {{args}}
+    scripts/matcher-cargo test -p matcher_rs --features serde {{args}}
 
 test: test-rs test-py test-java test-c
 
@@ -73,7 +70,7 @@ test-c: build-native
     ./matcher_c/tests/test_matcher
 
 bench *args:
-    scripts/matcher-cargo bench -p matcher_rs --features _bench --bench matrix -- {{args}}
+    scripts/matcher-cargo bench -p matcher_rs --bench matrix -- {{args}}
 
 [working-directory('matcher_rs')]
 fuzz target="fuzz_matcher_new" *args="":

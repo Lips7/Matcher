@@ -7,21 +7,6 @@ use memchr::memmem::Finder;
 
 use crate::{MatcherError, views::ProcessType};
 
-/// Physical index choice for benchmark comparisons.
-#[derive(Clone, Copy, Default)]
-pub enum SearchBackend {
-    #[default]
-    Auto,
-    #[cfg(feature = "_bench")]
-    Nfa,
-    #[cfg(feature = "_bench")]
-    Dfa,
-    #[cfg(feature = "_bench")]
-    ByteDaac,
-    #[cfg(feature = "_bench")]
-    CharDaac,
-}
-
 pub(crate) enum Index {
     Literal {
         finder: Finder<'static>,
@@ -31,19 +16,10 @@ pub(crate) enum Index {
         index: AhoCorasick,
         cjk_prefix: Option<Finder<'static>>,
     },
-    #[cfg(feature = "_bench")]
-    ByteDaac(daachorse::DoubleArrayAhoCorasick<usize>),
-    #[cfg(feature = "_bench")]
-    CharDaac(daachorse::CharwiseDoubleArrayAhoCorasick<usize>),
 }
 
 impl Index {
-    pub(crate) fn build(
-        literals: &[&str],
-        probe: bool,
-        backend: SearchBackend,
-        allow_cjk_prefix: bool,
-    ) -> Result<Self, MatcherError> {
+    pub(crate) fn build(literals: &[&str], probe: bool) -> Result<Self, MatcherError> {
         if let [literal] = literals {
             return Ok(Self::Literal {
                 finder: Finder::new(literal).into_owned(),
@@ -54,47 +30,11 @@ impl Index {
                 },
             });
         }
-        #[cfg(feature = "_bench")]
-        {
-            let patterns = || literals.iter().enumerate().map(|(id, word)| (word, id));
-            match backend {
-                SearchBackend::ByteDaac => {
-                    return daachorse::DoubleArrayAhoCorasickBuilder::new()
-                        .match_kind(daachorse::MatchKind::Standard)
-                        .build_with_values(patterns())
-                        .map(Self::ByteDaac)
-                        .map_err(|error| MatcherError::AutomatonBuild {
-                            reason: error.to_string(),
-                        });
-                }
-                SearchBackend::CharDaac => {
-                    return daachorse::CharwiseDoubleArrayAhoCorasickBuilder::new()
-                        .match_kind(daachorse::MatchKind::Standard)
-                        .build_with_values(patterns())
-                        .map(Self::CharDaac)
-                        .map_err(|error| MatcherError::AutomatonBuild {
-                            reason: error.to_string(),
-                        });
-                }
-                _ => {}
-            }
-        }
-        let kind = match backend {
-            SearchBackend::Auto => None,
-            #[cfg(feature = "_bench")]
-            SearchBackend::Nfa => Some(aho_corasick::AhoCorasickKind::ContiguousNFA),
-            #[cfg(feature = "_bench")]
-            SearchBackend::Dfa => Some(aho_corasick::AhoCorasickKind::DFA),
-            #[cfg(feature = "_bench")]
-            SearchBackend::ByteDaac | SearchBackend::CharDaac => unreachable!(),
-        };
-        let cjk_prefix =
-            (allow_cjk_prefix && matches!(backend, SearchBackend::Auto) && literals.len() >= 1_024)
-                .then(|| shared_unicode_prefix(literals))
-                .flatten();
+        let cjk_prefix = (literals.len() >= 1_024)
+            .then(|| shared_unicode_prefix(literals))
+            .flatten();
         let index = AhoCorasickBuilder::new()
             .match_kind(MatchKind::Standard)
-            .kind(kind)
             .build(literals)
             .map_err(|error| MatcherError::AutomatonBuild {
                 reason: error.to_string(),
@@ -113,10 +53,6 @@ impl Index {
                         .as_ref()
                         .map_or(0, |finder| finder.needle().len())
             }
-            #[cfg(feature = "_bench")]
-            Self::ByteDaac(index) => index.heap_bytes(),
-            #[cfg(feature = "_bench")]
-            Self::CharDaac(index) => index.heap_bytes(),
         }
     }
 
@@ -133,10 +69,6 @@ impl Index {
                 };
                 index.is_match(text.get(start..).unwrap_or(text))
             }
-            #[cfg(feature = "_bench")]
-            Self::ByteDaac(index) => index.find_iter(text.as_bytes()).next().is_some(),
-            #[cfg(feature = "_bench")]
-            Self::CharDaac(index) => index.find_iter(text).next().is_some(),
         }
     }
 
@@ -272,18 +204,6 @@ impl Index {
                     on_hit(hit.pattern().as_usize(), hit.range())?;
                 }
             }
-            #[cfg(feature = "_bench")]
-            Self::ByteDaac(index) => {
-                for hit in index.find_overlapping_iter(text.as_bytes()) {
-                    on_hit(hit.value(), hit.start()..hit.end())?;
-                }
-            }
-            #[cfg(feature = "_bench")]
-            Self::CharDaac(index) => {
-                for hit in index.find_overlapping_iter(text) {
-                    on_hit(hit.value(), hit.start()..hit.end())?;
-                }
-            }
         }
         ControlFlow::Continue(())
     }
@@ -352,7 +272,7 @@ mod tests {
             .map(|id| format!("字-{id:06}!"))
             .collect::<Vec<_>>();
         let words = literals.iter().map(String::as_str).collect::<Vec<_>>();
-        let index = Index::build(&words, false, SearchBackend::Auto, true).unwrap();
+        let index = Index::build(&words, false).unwrap();
         let Index::Automaton { cjk_prefix, .. } = &index else {
             panic!("large dictionaries use the automaton backend");
         };
@@ -393,7 +313,7 @@ mod tests {
     fn unicode_prefix_gate_preserves_character_boundaries_and_size_threshold() {
         assert!(shared_unicode_prefix(&["中a", "乒b"]).is_none());
 
-        let small = Index::build(&["字-a", "字-b"], false, SearchBackend::Auto, true).unwrap();
+        let small = Index::build(&["字-a", "字-b"], false).unwrap();
         let Index::Automaton { cjk_prefix, .. } = small else {
             panic!("multiple literals use the automaton backend");
         };

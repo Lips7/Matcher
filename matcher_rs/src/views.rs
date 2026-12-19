@@ -670,11 +670,11 @@ fn append_source_span(
 }
 
 #[cfg(test)]
-mod compat_tests {
+mod process_type_tests {
     use super::*;
 
     #[test]
-    fn compatibility_aliases_and_normalize_preserve_iteration() {
+    fn names_and_normalization_preserve_iteration() {
         assert_eq!(ProcessType::default(), ProcessType::empty());
         assert_eq!(ProcessType::empty().normalize(), ProcessType::empty());
         assert_eq!(

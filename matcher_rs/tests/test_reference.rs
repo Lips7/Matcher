@@ -157,17 +157,8 @@ fn earliest_reference(text: &str, rule: &[Segment]) -> Option<(usize, usize)> {
 }
 
 #[test]
-fn fixed_engine_matches_reference_for_every_small_text() {
+fn production_matches_reference_for_every_small_text() {
     check_reference(SimpleMatcher::builder());
-}
-
-#[cfg(feature = "_bench")]
-#[test]
-fn forced_kernels_match_reference_for_every_small_text() {
-    use matcher_rs::SearchBackend::*;
-    for backend in [Nfa, Dfa, ByteDaac, CharDaac] {
-        check_reference(SimpleMatcher::builder().with_search_backend(backend));
-    }
 }
 
 fn check_reference(mut builder: matcher_rs::SimpleMatcherBuilder) {
@@ -215,10 +206,4 @@ fn check_reference(mut builder: matcher_rs::SimpleMatcherBuilder) {
             );
         }
     }
-}
-
-#[cfg(feature = "_bench")]
-#[test]
-fn sparse_query_state_matches_the_exhaustive_reference() {
-    check_reference(SimpleMatcher::builder().with_sparse_state());
 }

@@ -425,13 +425,13 @@ fn run_pure_literals(mut builder: matcher_rs::SimpleMatcherBuilder) {
 }
 
 #[test]
-fn fixed_routes_match_transformed_reference() {
+fn production_matches_transformed_reference() {
     run(SimpleMatcher::builder());
     run_pure_literals(SimpleMatcher::builder());
 }
 
 #[test]
-fn fixed_transformation_fixtures_match_reference() {
+fn transformation_fixtures_match_reference() {
     let mut builder = SimpleMatcher::builder();
     for rule in RULES {
         builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
@@ -442,19 +442,4 @@ fn fixed_transformation_fixtures_match_reference() {
     ] {
         check_text(&matcher, RULES, text);
     }
-}
-
-#[cfg(feature = "_bench")]
-#[test]
-fn bench_routes_match_transformed_reference() {
-    run(SimpleMatcher::builder().with_direct_evidence());
-    run(SimpleMatcher::builder().with_sparse_state());
-    run_pure_literals(SimpleMatcher::builder().with_compiled_literal_queries());
-    let mut builder = SimpleMatcher::builder().with_position_resume();
-    for rule in PURE_RULES {
-        builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
-    }
-    let matcher = builder.build().unwrap();
-    let padded = format!("{}中", "x".repeat(64));
-    check_text(&matcher, PURE_RULES, &padded);
 }

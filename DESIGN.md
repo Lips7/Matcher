@@ -15,7 +15,7 @@ The running example follows one dictionary through the compiler and all four pub
 - [5. Batch API and Bindings](#5-batch-api-and-bindings)
 - [Why It's Fast](#why-its-fast)
 - [Transform Pipeline](#transform-pipeline)
-- [Feature Flags](#feature-flags)
+- [Serialization](#serialization)
 - [Performance Evidence](#performance-evidence)
 
 ---
@@ -30,7 +30,7 @@ The running example follows one dictionary through the compiler and all four pub
 | Literal search, overlapping automaton scans and prefix probes | [search.rs](matcher_rs/src/search.rs) | `Index::build`, `Index::occurrences` |
 | General evaluation and positional evidence | [query.rs](matcher_rs/src/query.rs) | `search_inner`, `first`, `SegmentPosition` |
 | Queries over unconditional literals | [query/literals.rs](matcher_rs/src/query/literals.rs) | `any_literal`, `all_literals`, `first_literal` |
-| Reusable counter and result storage | [query/slots.rs](matcher_rs/src/query/slots.rs) | `Storage`, `Slots` |
+| Per-thread counters and candidate storage | [query.rs](matcher_rs/src/query.rs) | `Scratch`, `Count` |
 | Transform tables and source coordinates | [build.rs](matcher_rs/build.rs), [views.rs](matcher_rs/src/views.rs) | `Mapping::replacement`, `Projected` |
 
 ## Running Example
@@ -102,11 +102,11 @@ A group deduplicates its literals before building the index. For each pattern ID
 
 ### 1.4 Select the Search Index and Evaluation Plan
 
-A group with one distinct literal uses an owned `memmem::Finder`. Its occurrence loop advances one byte from the previous start to include overlaps. Multiple literals use Aho-Corasick with standard match semantics and overlapping enumeration. The default backend lets the library choose the automaton representation.
+A group with one distinct literal uses an owned `memmem::Finder`. Its occurrence loop advances one byte from the previous start to include overlaps. Multiple literals use Aho-Corasick with standard match semantics and overlapping enumeration. The library chooses the automaton representation at build time.
 
-The compiler also records what an index hit can prove. If every rule needs one unguarded occurrence from one positive segment, a hit can identify a satisfied rule directly. Alternatives are allowed. A repeated segment, a boundary or a veto can require more evidence. Individual groups may still qualify for a single-literal shortcut inside a mixed dictionary.
+The compiler also records what an index hit can prove. If every rule needs one unguarded occurrence from one positive segment, a hit can identify a satisfied rule directly. Alternatives are allowed. A repeated segment, a boundary or a veto can require more evidence. A dictionary containing just one Normalize rule with one literal uses the general result path. Its boolean query can still use the view index directly.
 
-`Compiled` owns the rule table, groups, physical indexes and plan decisions. `SimpleMatcher` shares this immutable structure through `Arc`. Clones share the compiled dictionary and borrow no data from the caller's input table.
+`Compiled` owns the rule table, view groups and plan decisions. Each group owns the exact index whose pattern IDs address its subscriber ranges. `SimpleMatcher` shares this immutable structure through `Arc`. Clones share the compiled dictionary and borrow no data from the caller's input table.
 
 ---
 
@@ -183,7 +183,7 @@ Boundary requirements change the calculation. For an eligible single-literal gro
 
 ### 3.4 Long Inputs and Selective Prefixes
 
-The automatic multi-pattern index considers a shared prefix at 1,024 or more distinct literals. The common prefix must end on a UTF-8 boundary, contain a non-ASCII character and occupy at least three bytes. For inputs of at least 8 KiB the finder can skip everything before its first occurrence. If the prefix is absent, none of those patterns can match.
+The multi-pattern index considers a shared prefix at 1,024 or more distinct literals. The common prefix must end on a UTF-8 boundary, contain a non-ASCII character and occupy at least three bytes. For inputs of at least 8 KiB the finder can skip everything before its first occurrence. If the prefix is absent, none of those patterns can match.
 
 This filter has a different guarantee from a bounded transform probe. An absent mandatory prefix rules out all hits. An unsuccessful probe of the first few input bytes leaves the rest of the text unresolved.
 
@@ -213,13 +213,13 @@ Keeping the earliest interval separately matters. An early long alternative can 
 
 `Projected` carries text and a sequence of spans. An empty span list denotes identity coordinates. Copied runs preserve byte displacement. Replacement runs map back to the input character that generated them, including spaces inserted by romanization. Deletions emit no bytes. A hit straddling a deletion still covers the removed interval in the original string.
 
-For an eligible single-stage literal, the resume plan projects a prefix of at most 64 input bytes, rounding down to a character boundary. A successful first hit is already the earliest hit in that view. On a miss, the plan extends the projection and searches the entire joined view so that a match crossing the cut is still visible.
+For an eligible single-stage literal, the evaluator projects a prefix of at most 64 input bytes, rounding down to a character boundary. A successful first hit is already the earliest hit in that view. On a miss, the plan extends the projection and searches the entire joined view so that a match crossing the cut is still visible.
 
 ---
 
 ## 5. Batch API and Bindings
 
-Each `batch_*` method maps the corresponding single-text method over the input slice. Sequential iteration is the default. With `rayon`, indexed parallel iteration preserves input order and each worker uses its own scratch. The order of rules inside an exhaustive result remains unspecified.
+Each `batch_*` method maps the corresponding single-text method over the input slice. The calling thread visits inputs in order and reuses its scratch between queries. Applications can share the immutable matcher across their own worker threads. The order of rules inside an exhaustive result remains unspecified.
 
 | Binding | Source | Ownership boundary |
 | --- | --- | --- |
@@ -273,31 +273,16 @@ A single-stage literal probe can feed transformed bytes into a KMP state over a 
 
 A fused multi-stage probe is more expensive. The current implementation considers inputs of at least 8 KiB with non-ASCII bytes in the first 16 bytes. It composes scalar mappings within bounded work and output budgets. A budget abort or inconclusive probe runs the exact materialized search. This preserves matches that start inside the probe and finish beyond it.
 
-## Feature Flags
+## Serialization
 
-| Feature | Effect |
-| --- | --- |
-| `serde` | Numeric `ProcessType` serialization and deserialization, plus `SimpleResult` serialization |
-| `rayon` | Parallel batch iteration |
-| `perf`, `dfa`, `simd_runtime_dispatch` | Accepted for existing build configurations. These names do not force a particular 2.0 backend. |
-| `_bench`, `_resources` | Internal controls for plan comparisons and allocation measurements |
+The optional `serde` feature represents `ProcessType` as a numeric bitmask and enables serialization of `SimpleResult`. Deserialization rejects unknown flag bits. The language bindings enable this feature for their table and result formats. Search and evaluation use the same plans in both builds.
 
 ## Performance Evidence
 
 Check semantics before comparing timings. [The raw reference](matcher_rs/tests/test_reference.rs) enumerates small rule and input combinations. [The transformed reference](matcher_rs/tests/test_transformed_reference.rs) independently checks transformed evidence and its original byte ranges. [Contract tests](matcher_rs/tests/test_contract.rs) exercise the public queries, and [batch tests](matcher_rs/tests/test_batch.rs) compare indexed outputs with individual calls.
 
-1. Run `just bench tiny-hit` to verify the harness, then `just bench` for the matrix. Separate construction, existence, exhaustive and earliest-position timings.
-2. Use [run_paired_matrix.py](scripts/run_paired_matrix.py) to compare the default and fixed plans on identical inputs. Check the full result multiset and the earliest range. An arbitrary match need only belong to the result set.
-3. Use [compare_rust_matrix.py](scripts/compare_rust_matrix.py) with a clean checkout of `57cbd7e` for comparable 0.15.5 workloads. Exclude cases where semantics differ. Record the toolchain, machine, input sizes and run order alongside per-case measurements.
-4. Use [measure_rust_resources.py](scripts/measure_rust_resources.py) for allocation and retention experiments. `heap_bytes` estimates compiled storage shared by matcher clones. Thread-local scratch, caller-owned results and peak process RSS are separate costs.
+Run `just bench tiny-hit` to check the harness and `just bench` for the full matrix. Each fixture measures construction and the four single-text queries. The exhaustive measurement clears and reuses a caller-owned output vector. `heap_bytes` estimates storage shared by matcher clones. Thread-local scratch, caller-owned results and peak process RSS are separate costs.
 
-A speedup on a frequently queried dictionary may justify a slower build. Estimate the break-even query count by dividing the added construction time by the saving per query for that workload. If the measured saving is within run-to-run noise, the break-even point remains unknown.
+Compare identical fixtures with the same toolchain and backend. Check result multiplicity and original byte ranges before interpreting timings. An arbitrary match need only belong to the exhaustive result set. Alternate revision order to reduce bias from temperature and system activity, and report uncertain results when timing variation exceeds the measured difference.
 
-### Decisions from Earlier Measurements
-
-Two experiments explain why the default routes have narrow eligibility checks. These measurements predate the public API migration. They describe particular Apple M4 fixtures and should be repeated before changing a threshold.
-
-- **Bounding a multi-stage probe.** An early version probed 64 source bytes. It made early hits cheap, but the 95% paired time-ratio intervals for late hits and misses reached 1.0164–1.0220 and 1.0123–1.0170. The final probe visits characters starting in the first 16 source bytes and allows up to 96 work units and 128 emitted bytes. Mapping lookups and calls to the terminal consumer both consume work units. At `916a30b`, ten paired rounds on the mixed expansion fixture put the late-hit interval at 1.0012–1.0035 and the miss interval at 1.0051–1.0069. The early-hit time ratio was 0.00104. The full fallback is essential when the prefix expands beyond the budget.
-- **Paying for compilation.** At `cf4d824`, the `fanout-dense-10000` fixture took 1.907 ms to build versus 1.068 ms at `57cbd7e`. An exhaustive query saved about 3.830 ms, enough to repay that difference in one call. The boolean-only workload needed roughly 30,500 calls at the measured medians. The same dictionary can justify different choices depending on the query mix and lifetime.
-
-The fixed-plan comparison at `cf4d824` covered 37 fixtures and three query types. One ambiguous cell required alternating both build order and measurement order. Its balanced default-to-fixed interval was 0.9975–1.0013. When evaluating small changes, include a fixed-versus-fixed control and retain uncertain results alongside successful ones.
+A frequently queried dictionary may justify a more expensive build. Estimate the break-even query count by dividing the additional construction time by the saving per query for that workload. Measure boolean, arbitrary, exhaustive and positional calls separately because their stopping conditions differ.

@@ -404,7 +404,7 @@ pub unsafe extern "C" fn drop_positioned_match(hit: *mut CPositionedMatch) {
     }));
 }
 
-/// Batch `is_match`: tests each text in parallel, returning a `bool` per text.
+/// Batch `is_match`: returns a `bool` per text.
 ///
 /// The caller must free the returned pointer with [`drop_bool_array`] when
 /// done. Returns null on error.
@@ -445,7 +445,7 @@ pub unsafe extern "C" fn simple_matcher_batch_is_match(
     })
 }
 
-/// Batch `process`: matches each text in parallel, returning a
+/// Batch `process`: returns a
 /// [`CSimpleResultList`] per text.
 ///
 /// Returns a heap-allocated array of `count` [`CSimpleResultList`] structs.
@@ -506,7 +506,7 @@ pub unsafe extern "C" fn simple_matcher_batch_process(
     })
 }
 
-/// Batch `find_match`: finds any match per text in parallel.
+/// Batch `find_match`: finds any match per text.
 ///
 /// Returns a heap-allocated array of `count` [`CSimpleResult`] pointers.
 /// Each element is either a valid pointer (match found) or null (no match).

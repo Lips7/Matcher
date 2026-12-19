@@ -86,20 +86,20 @@ void drop_positioned_match(PositionedMatch *match);
 // Approximate heap memory in bytes used by the matcher. Returns 0 on NULL.
 size_t simple_matcher_heap_bytes(const void *simple_matcher);
 
-// --- Batch matching (parallel via rayon) ---
+// --- Batch matching ---
 
-// Batch is_match: tests each text in parallel, returns bool array of `count`.
+// Batch is_match: returns bool array of `count`.
 // Caller must free with drop_bool_array(ptr, count).
 bool *simple_matcher_batch_is_match(const void *simple_matcher,
                                     const char **texts, size_t count);
 
-// Batch process: matches each text in parallel, returns SimpleResultList array
+// Batch process: returns SimpleResultList array
 // of `count`. Caller must free with drop_simple_result_list_array(ptr, count).
 SimpleResultList *simple_matcher_batch_process(const void *simple_matcher,
                                                const char **texts,
                                                size_t count);
 
-// Batch find_match: finds any match per text in parallel, returns
+// Batch find_match: finds any match per text, returns
 // SimpleResult* array. Each element is either a valid pointer (match found) or
 // NULL (no match). Caller must free with drop_simple_result_ptr_array(ptr,
 // count).

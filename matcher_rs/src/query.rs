@@ -1,7 +1,6 @@
 //! Query-specific evidence and scratch storage.
 
 mod literals;
-mod slots;
 
 use std::{
     collections::{BinaryHeap, HashMap, HashSet},
@@ -10,10 +9,6 @@ use std::{
 };
 
 pub(crate) use literals::LiteralBits;
-use slots::Slots;
-#[cfg(feature = "_bench")]
-pub(crate) use slots::Sparse;
-pub(crate) use slots::{Dense, Storage};
 
 use crate::{
     PositionedMatch, SimpleResult,
@@ -60,34 +55,40 @@ impl Count {
     }
 }
 
-pub(crate) struct Scratch<S: Storage> {
+fn ensure_len<T: Default>(slots: &mut Vec<T>, len: usize) {
+    if slots.len() < len {
+        slots.resize_with(len, T::default);
+    }
+}
+
+pub(crate) struct Scratch {
     query_epoch: u32,
     view_epoch: u32,
-    results: S::Slots<ResultSlot>,
+    results: Vec<ResultSlot>,
     candidates: Vec<usize>,
-    segments: S::Slots<Count>,
-    positive: S::Slots<Count>,
+    segments: Vec<Count>,
+    positive: Vec<Count>,
     canonical: HashSet<NonZeroUsize>,
     aggregate_rules: HashMap<usize, usize>,
-    facts: S::Slots<Count>,
+    facts: Vec<Count>,
     fact_epoch: u32,
     positions: HashMap<usize, SegmentPosition>,
     position_ranks: HashMap<usize, ViewRank>,
     cross_positions: HashMap<NonZeroUsize, (usize, (usize, usize), usize)>,
 }
 
-impl<S: Storage> Scratch<S> {
+impl Scratch {
     pub(crate) fn new() -> Self {
         Self {
             query_epoch: 0,
             view_epoch: 0,
-            results: S::Slots::default(),
+            results: Vec::new(),
             candidates: Vec::new(),
-            segments: S::Slots::default(),
-            positive: S::Slots::default(),
+            segments: Vec::new(),
+            positive: Vec::new(),
             canonical: HashSet::new(),
             aggregate_rules: HashMap::new(),
-            facts: S::Slots::default(),
+            facts: Vec::new(),
             fact_epoch: 0,
             positions: HashMap::new(),
             position_ranks: HashMap::new(),
@@ -101,32 +102,12 @@ impl<S: Storage> Scratch<S> {
             self.results.clear();
             self.query_epoch = 1;
         }
-        self.results.begin(count);
-        if self.canonical.capacity() > S::RETAIN_LIMIT {
-            self.canonical = HashSet::new();
-        } else {
-            self.canonical.clear();
-        }
-        if self.aggregate_rules.capacity() > S::RETAIN_LIMIT {
-            self.aggregate_rules = HashMap::new();
-        } else {
-            self.aggregate_rules.clear();
-        }
-        if self.cross_positions.capacity() > S::RETAIN_LIMIT {
-            self.cross_positions = HashMap::new();
-        } else {
-            self.cross_positions.clear();
-        }
+        self.results
+            .resize_with(count.max(self.results.len()), ResultSlot::default);
+        self.canonical.clear();
+        self.aggregate_rules.clear();
+        self.cross_positions.clear();
         self.candidates.clear();
-        if self.candidates.capacity() > S::RETAIN_LIMIT {
-            self.candidates = Vec::new();
-        }
-        if self.positions.capacity() > S::RETAIN_LIMIT {
-            self.positions = HashMap::new();
-        }
-        if self.position_ranks.capacity() > S::RETAIN_LIMIT {
-            self.position_ranks = HashMap::new();
-        }
     }
 
     fn view(&mut self, group: &Group) {
@@ -136,13 +117,13 @@ impl<S: Storage> Scratch<S> {
             self.positive.clear();
             self.view_epoch = 1;
         }
-        self.segments.begin(group.segments.len());
-        self.positive.begin(group.rules.len());
+        ensure_len(&mut self.segments, group.segments.len());
+        ensure_len(&mut self.positive, group.rules.len());
     }
 
     #[inline]
     fn result(&mut self, index: usize) -> &mut ResultSlot {
-        let result = self.results.at(index);
+        let result = &mut self.results[index];
         result.begin(self.query_epoch);
         result
     }
@@ -163,46 +144,26 @@ impl<S: Storage> Scratch<S> {
     }
 }
 
-#[cfg(feature = "_bench")]
-impl Scratch<Dense> {
-    pub(crate) fn discard_large(&mut self) {
-        const RETAINED_SLOTS: usize = 32_768;
-        if self.results.capacity() > RETAINED_SLOTS
-            || self.segments.capacity() > RETAINED_SLOTS
-            || self.positive.capacity() > RETAINED_SLOTS
-            || self.facts.capacity() > RETAINED_SLOTS
-            || self.candidates.capacity() > RETAINED_SLOTS
-            || self.positions.capacity() > RETAINED_SLOTS
-            || self.position_ranks.capacity() > RETAINED_SLOTS
-            || self.cross_positions.capacity() > RETAINED_SLOTS
-            || self.canonical.capacity() > RETAINED_SLOTS
-            || self.aggregate_rules.capacity() > RETAINED_SLOTS
-        {
-            *self = Self::new();
-        }
-    }
-}
-
 impl Compiled {
     /// Visits each proven rule once. Returns true if the visitor stopped early.
     pub(crate) fn for_each_match<'a>(
         &'a self,
         text: &str,
-        scratch: &mut Scratch<Dense>,
+        scratch: &mut Scratch,
         on_match: impl FnMut(SimpleResult<'a>) -> bool,
     ) -> bool {
         self.collect_candidates(text, scratch);
         self.matches(scratch).any(on_match)
     }
 
-    fn collect_candidates<S: Storage>(&self, text: &str, scratch: &mut Scratch<S>) {
+    fn collect_candidates(&self, text: &str, scratch: &mut Scratch) {
         scratch.start(self.rules.len());
-        let _ = self.search::<S, false>(text, scratch);
+        let _ = self.search::<false>(text, scratch);
     }
 
-    fn matches<'a, 's, S: Storage>(
+    fn matches<'a, 's>(
         &'a self,
-        scratch: &'s Scratch<S>,
+        scratch: &'s Scratch,
     ) -> impl Iterator<Item = SimpleResult<'a>> + 's
     where
         'a: 's,
@@ -215,20 +176,17 @@ impl Compiled {
             .map(|idx| self.rules[idx].matching())
     }
 
-    pub(crate) fn any<'a, S: Storage>(
-        &'a self,
-        text: &str,
-        scratch: &mut Scratch<S>,
-    ) -> Option<SimpleResult<'a>> {
+    pub(crate) fn any<'a>(&'a self, text: &str, scratch: &mut Scratch) -> Option<SimpleResult<'a>> {
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof(text.len())
         {
-            return self.indexes[group.index]
+            return group
+                .index
                 .is_match_in_view(group.pipeline, text)
                 .then(|| self.rules[group.rules[0]].matching());
         }
         scratch.start(self.rules.len());
-        if let ControlFlow::Break(witness) = self.search::<S, true>(text, scratch) {
+        if let ControlFlow::Break(witness) = self.search::<true>(text, scratch) {
             return Some(self.rules[witness].matching());
         }
         scratch
@@ -239,16 +197,16 @@ impl Compiled {
             .map(|idx| self.rules[idx].matching())
     }
 
-    pub(crate) fn all<'a, S: Storage>(
+    pub(crate) fn all<'a>(
         &'a self,
         text: &str,
-        scratch: &mut Scratch<S>,
+        scratch: &mut Scratch,
         output: &mut Vec<SimpleResult<'a>>,
     ) {
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof(text.len())
         {
-            if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
+            if group.index.is_match_in_view(group.pipeline, text) {
                 output.extend(group.rules.iter().map(|&rule| self.rules[rule].matching()));
             }
             return;
@@ -257,7 +215,7 @@ impl Compiled {
             && let Some(guards) = group.guarded_single_literal()
         {
             let view = group.pipeline.apply(text);
-            let classes = group.observed_guard_classes(&self.indexes[group.index], &view);
+            let classes = group.observed_guard_classes(&view);
             if classes & ALL_GUARDS_ACCEPT_CLASS != 0 {
                 output.extend(group.rules.iter().map(|&rule| self.rules[rule].matching()));
                 return;
@@ -279,32 +237,28 @@ impl Compiled {
         output.extend(self.matches(scratch));
     }
 
-    fn search<S: Storage, const EXISTS: bool>(
-        &self,
-        text: &str,
-        scratch: &mut Scratch<S>,
-    ) -> ControlFlow<usize> {
+    fn search<const EXISTS: bool>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
         // A short input has little opportunity to repeat a high-fanout
         // occurrence. Choose the direct path before touching fact scratch.
         const MIN_FACT_INPUT: usize = 64;
         if !self.has_shared_facts || text.len() < MIN_FACT_INPUT {
-            return self.search_inner::<S, EXISTS, false>(text, scratch, &mut S::Slots::default());
+            return self.search_inner::<EXISTS, false>(text, scratch, &mut Vec::new());
         }
         let mut facts = std::mem::take(&mut scratch.facts);
-        let result = self.search_inner::<S, EXISTS, true>(text, scratch, &mut facts);
+        let result = self.search_inner::<EXISTS, true>(text, scratch, &mut facts);
         scratch.facts = facts;
         result
     }
 
-    fn search_inner<S: Storage, const EXISTS: bool, const FACTS: bool>(
+    fn search_inner<const EXISTS: bool, const FACTS: bool>(
         &self,
         text: &str,
-        scratch: &mut Scratch<S>,
-        facts: &mut S::Slots<Count>,
+        scratch: &mut Scratch,
+        facts: &mut Vec<Count>,
     ) -> ControlFlow<usize> {
         for group in &self.groups {
             if group.single_literal_proof(text.len()) {
-                if self.indexes[group.index].is_match_in_view(group.pipeline, text) {
+                if group.index.is_match_in_view(group.pipeline, text) {
                     if EXISTS {
                         return ControlFlow::Break(group.rules[0]);
                     }
@@ -327,14 +281,12 @@ impl Compiled {
                     facts.clear();
                     scratch.fact_epoch = 1;
                 }
-                facts.begin(group.fact_limits.len());
+                ensure_len(facts, group.fact_limits.len());
                 Some(scratch.fact_epoch)
             };
             let update = |segment_id: usize, _: &std::ops::Range<usize>| {
                 let segment = &group.segments[segment_id];
-                if !scratch
-                    .segments
-                    .at(segment_id)
+                if !scratch.segments[segment_id]
                     .increment_until(scratch.view_epoch, segment.threshold)
                 {
                     return ControlFlow::Continue(());
@@ -360,9 +312,7 @@ impl Compiled {
                     }
                     scratch.proof(global);
                 } else {
-                    let proved = scratch
-                        .positive
-                        .at(segment.local_rule)
+                    let proved = scratch.positive[segment.local_rule]
                         .increment_until(scratch.view_epoch, self.rules[global].positive);
                     if !proved {
                         return ControlFlow::Continue(());
@@ -376,10 +326,9 @@ impl Compiled {
             };
             if let Some(epoch) = epoch {
                 group.visit_facts(
-                    &self.indexes[group.index],
                     &view,
                     |idx, limit| {
-                        let fact = facts.at(idx);
+                        let fact = &mut facts[idx];
                         if fact.epoch == epoch && fact.value >= limit {
                             return true;
                         }
@@ -389,22 +338,22 @@ impl Compiled {
                     update,
                 )?;
             } else {
-                group.visit(&self.indexes[group.index], &view, update)?;
+                group.visit(&view, update)?;
             }
         }
         ControlFlow::Continue(())
     }
 
-    pub(crate) fn first<'a, S: Storage>(
+    pub(crate) fn first<'a>(
         &'a self,
         text: &str,
-        scratch: &mut Scratch<S>,
+        scratch: &mut Scratch,
     ) -> Option<PositionedMatch<'a>> {
         if let [group] = self.groups.as_slice()
             && group.pipeline == ProcessType::NONE
             && group.single_literal_proof(text.len())
         {
-            return self.indexes[group.index].first_literal(text).map(|range| {
+            return group.index.first_literal(text).map(|range| {
                 PositionedMatch {
                     // One raw view, one literal, and no pending veto.
                     // The first compiled rule wins the positional tie.
@@ -423,33 +372,27 @@ impl Compiled {
             scratch.view(group);
             scratch.positions.clear();
             scratch.position_ranks.clear();
-            let _: ControlFlow<()> = group.visit(
-                &self.indexes[group.index],
-                &view.text,
-                |segment_id, span| {
-                    let segment = &group.segments[segment_id];
-                    let global = group.rules[segment.local_rule];
-                    if !scratch.is_vetoed(global) {
-                        if segment.negative {
-                            if scratch
-                                .segments
-                                .at(segment_id)
-                                .increment_until(scratch.view_epoch, segment.threshold)
-                            {
-                                scratch.result(global).vetoed = true;
-                            }
-                        } else {
-                            let source = view.original(span.clone());
-                            scratch
-                                .positions
-                                .entry(segment_id)
-                                .or_default()
-                                .record((source.start, source.end), segment.threshold);
+            let _: ControlFlow<()> = group.visit(&view.text, |segment_id, span| {
+                let segment = &group.segments[segment_id];
+                let global = group.rules[segment.local_rule];
+                if !scratch.is_vetoed(global) {
+                    if segment.negative {
+                        if scratch.segments[segment_id]
+                            .increment_until(scratch.view_epoch, segment.threshold)
+                        {
+                            scratch.result(global).vetoed = true;
                         }
+                    } else {
+                        let source = view.original(span.clone());
+                        scratch
+                            .positions
+                            .entry(segment_id)
+                            .or_default()
+                            .record((source.start, source.end), segment.threshold);
                     }
-                    ControlFlow::Continue(())
-                },
-            );
+                }
+                ControlFlow::Continue(())
+            });
             for (segment_id, proof) in scratch.positions.drain() {
                 let segment = &group.segments[segment_id];
                 if let Some(end) = proof.required_end(segment.threshold) {
@@ -482,7 +425,7 @@ impl Compiled {
                 }
                 let (start, first_end) = rank.first.expect("rules require positive evidence");
                 let range = (start, first_end.max(rank.threshold_end));
-                let slot = scratch.results.at(global);
+                let slot = &mut scratch.results[global];
                 slot.begin(scratch.query_epoch);
                 if slot.range.is_none() {
                     scratch.candidates.push(global);
@@ -504,7 +447,7 @@ impl Compiled {
             }
             let (start, first_end) = rank.first.expect("cross-view proof has evidence");
             let range = (start, first_end.max(rank.threshold_end));
-            let slot = scratch.results.at(global);
+            let slot = &mut scratch.results[global];
             slot.begin(scratch.query_epoch);
             if slot.range.is_none() {
                 scratch.candidates.push(global);

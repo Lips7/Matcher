@@ -47,9 +47,11 @@ eligible.
 
 Use `is_match` when only a boolean is needed, `process` for all matching rules,
 `find_match` for any one rule, and `find_first_match` when the earliest
-original-text proof matters. See the
-[Matcher 2.0 Rust migration notes](https://github.com/Lips7/Matcher#migrate-rust-callers-from-015)
-for rule semantics and feature selection.
+original-text proof matters. Batch methods apply these queries in input order.
+
+Enable the optional `serde` feature to serialize results and read or write
+numeric process flags. See the [design guide](https://github.com/Lips7/Matcher/blob/master/DESIGN.md)
+for rule evaluation and original-text offsets.
 
 ## License
 

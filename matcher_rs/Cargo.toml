@@ -11,26 +11,16 @@ version.workspace = true
 readme = "README.md"
 
 [features]
-default = ["perf"]
-perf = ["dfa", "simd_runtime_dispatch"]
-dfa = []
-simd_runtime_dispatch = []
-rayon = ["dep:rayon"]
 serde = ["dep:serde"]
-_bench = ["dep:daachorse"]
-_resources = ["_bench"]
 
 [dependencies]
-aho-corasick.workspace = true
-bitflags.workspace = true
-daachorse = { workspace = true, optional = true }
-memchr.workspace = true
-rayon = { workspace = true, optional = true }
-serde = { workspace = true, optional = true }
+aho-corasick = "1.1.5"
+bitflags = "2.13"
+memchr = "2.8"
+serde = { version = "1.0", features = ["derive"], optional = true }
 
 [dev-dependencies]
-dhat = "0.3.3"
-serde_json.workspace = true
+serde_json = "1.0"
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -38,12 +28,3 @@ unsafe_code = "forbid"
 [[bench]]
 name = "matrix"
 harness = false
-
-[[bench]]
-name = "paired"
-harness = false
-required-features = ["_bench"]
-
-[[example]]
-name = "measure_resources"
-required-features = ["_resources"]
