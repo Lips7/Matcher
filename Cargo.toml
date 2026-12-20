@@ -16,7 +16,7 @@ version = "2.0.0-alpha.1"
 
 [workspace.dependencies]
 matcher_rs = { path = "matcher_rs", version = "2.0.0-alpha.1" }
-sonic-rs = "0.5.10"
+sonic-rs = "0.5.12"
 
 [profile.release]
 lto = "thin"

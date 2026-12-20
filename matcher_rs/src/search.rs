@@ -2,10 +2,29 @@
 
 use std::ops::{ControlFlow, Range};
 
-use aho_corasick::{AhoCorasick, AhoCorasickBuilder, Input, MatchKind};
+use aho_corasick::{AhoCorasickBuilder, Input, MatchKind, dfa::DFA};
 use memchr::memmem::Finder;
 
-use crate::{MatcherError, views::ProcessType};
+use crate::MatcherError;
+
+mod backend;
+mod bytewise;
+mod charwise;
+mod first;
+mod inter;
+mod lanes;
+mod normalize;
+mod plan;
+mod probe;
+mod start;
+use backend::Backend;
+use bytewise::Bytewise;
+use charwise::Charwise;
+pub(crate) use inter::BatchDfa;
+pub(crate) use lanes::MIN_BLOCK_BYTES;
+pub(crate) use normalize::NormalizeScan;
+use probe::failure_links;
+use start::Start;
 
 pub(crate) enum Index {
     Literal {
@@ -13,13 +32,58 @@ pub(crate) enum Index {
         prefix: Vec<usize>,
     },
     Automaton {
-        index: AhoCorasick,
-        cjk_prefix: Option<Finder<'static>>,
+        index: Backend,
+        start: Start,
+        equal_width: bool,
+        max_len: usize,
     },
+    Charwise(Charwise),
+    Bytewise(Bytewise),
+}
+
+pub(crate) struct DoubleArray<T> {
+    index: T,
+    equal_width: bool,
+    max_len: usize,
+    stream_dense: bool,
+}
+
+impl<T> DoubleArray<T> {
+    fn new(index: T, literals: &[&str]) -> Self {
+        Self {
+            index,
+            equal_width: literals.iter().all(|s| s.len() == literals[0].len()),
+            max_len: literals.iter().map(|s| s.len()).max().unwrap_or(0),
+            stream_dense: false,
+        }
+    }
+
+    fn equal_width(&self) -> bool {
+        self.equal_width
+    }
+
+    fn max_pattern_len(&self) -> usize {
+        self.max_len
+    }
 }
 
 impl Index {
     pub(crate) fn build(literals: &[&str], probe: bool) -> Result<Self, MatcherError> {
+        Self::build_with(literals, probe, false, plan::select(literals))
+    }
+
+    pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
+        plan::folded_plan(literals)
+            .map(|plan| Self::build_with(literals, false, true, plan))
+            .transpose()
+    }
+
+    fn build_with(
+        literals: &[&str],
+        probe: bool,
+        ascii_folded: bool,
+        plan: plan::Plan,
+    ) -> Result<Self, MatcherError> {
         if let [literal] = literals {
             return Ok(Self::Literal {
                 finder: Finder::new(literal).into_owned(),
@@ -30,16 +94,50 @@ impl Index {
                 },
             });
         }
-        let cjk_prefix = (literals.len() >= 1_024)
-            .then(|| shared_unicode_prefix(literals))
+        if plan == plan::Plan::Charwise
+            && let Some(index) = Charwise::build(literals)
+        {
+            return Ok(Self::Charwise(index));
+        }
+        if plan == plan::Plan::Bytewise
+            && let Some(index) = Bytewise::build(literals)
+        {
+            return Ok(Self::Bytewise(index));
+        }
+        let start = Start::new(literals);
+        let dfa = (plan == plan::Plan::Dfa)
+            .then(|| {
+                DFA::builder()
+                    .match_kind(MatchKind::Standard)
+                    .ascii_case_insensitive(ascii_folded)
+                    .build(literals)
+                    .ok()
+            })
             .flatten();
-        let index = AhoCorasickBuilder::new()
-            .match_kind(MatchKind::Standard)
-            .build(literals)
-            .map_err(|error| MatcherError::AutomatonBuild {
-                reason: error.to_string(),
-            })?;
-        Ok(Self::Automaton { index, cjk_prefix })
+        let index = match dfa {
+            Some(dfa) => Backend::Dfa(Box::new(dfa)),
+            None => {
+                let mut builder = AhoCorasickBuilder::new();
+                builder
+                    .match_kind(MatchKind::Standard)
+                    .ascii_case_insensitive(ascii_folded);
+                let index =
+                    builder
+                        .build(literals)
+                        .map_err(|error| MatcherError::AutomatonBuild {
+                            reason: error.to_string(),
+                        })?;
+                Backend::Ac(index)
+            }
+        };
+        let max_len = index.max_pattern_len();
+        let equal_width = index.min_pattern_len() == max_len;
+        Ok(Self::Automaton {
+            index,
+            start,
+            equal_width,
+            max_len,
+        })
     }
 
     pub(crate) fn heap_bytes(&self) -> usize {
@@ -47,12 +145,9 @@ impl Index {
             Self::Literal { finder, prefix } => {
                 finder.needle().len() + prefix.capacity() * size_of::<usize>()
             }
-            Self::Automaton { index, cjk_prefix } => {
-                index.memory_usage()
-                    + cjk_prefix
-                        .as_ref()
-                        .map_or(0, |finder| finder.needle().len())
-            }
+            Self::Automaton { index, start, .. } => index.memory_usage() + start.heap_bytes(),
+            Self::Charwise(index) => index.heap_bytes(),
+            Self::Bytewise(index) => index.heap_bytes(),
         }
     }
 
@@ -60,115 +155,54 @@ impl Index {
     pub(crate) fn is_match(&self, text: &str) -> bool {
         match self {
             Self::Literal { finder, .. } => finder.find(text.as_bytes()).is_some(),
-            Self::Automaton { index, cjk_prefix } => {
-                let Some(prefix) = cjk_prefix.as_ref().filter(|_| text.len() >= 8_192) else {
-                    return index.is_match(text);
-                };
-                let Some(start) = prefix.find(text.as_bytes()) else {
+            Self::Automaton { index, start, .. } => {
+                let Some(start) = start.offset(text) else {
                     return false;
                 };
                 index.is_match(text.get(start..).unwrap_or(text))
             }
+            Self::Charwise(index) => index.is_match(text),
+            Self::Bytewise(index) => index.is_match(text),
         }
     }
 
-    pub(crate) fn first_literal(&self, text: &str) -> Option<Range<usize>> {
-        let Self::Literal { finder, .. } = self else {
-            unreachable!("the plan requires a single-literal index");
-        };
-        let start = finder.find(text.as_bytes())?;
-        Some(start..start + finder.needle().len())
-    }
-
-    fn delete_required_byte(&self) -> u8 {
-        let Self::Literal { finder, .. } = self else {
-            unreachable!("the delete prefilter requires a single-literal index");
-        };
-        *finder
-            .needle()
-            .last()
-            .expect("indexed literals are nonempty")
-    }
-
-    /// A delete-only transform cannot produce a literal's final byte if it is
-    /// absent from the original input.
-    pub(crate) fn is_delete_literal_possible(&self, text: &str) -> bool {
-        memchr::memchr(self.delete_required_byte(), text.as_bytes()).is_some()
-    }
-
-    /// For one literal and one transform, probe for an early proof without
-    /// allocating the view. If the prefix cannot prove a match, use the exact
-    /// materialized path for the full input, including across the probe edge.
-    pub(crate) fn is_match_in_view(&self, pipeline: ProcessType, text: &str) -> bool {
-        self.is_match_in_view_filtered(pipeline, text, None)
-    }
-
-    /// Compose a multi-stage scalar mapping over a bounded prefix to prove an
-    /// early literal hit without allocating intermediate views. Any miss or
-    /// budget abort uses the exact fully materialized path.
-    pub(crate) fn is_match_in_fused_view(&self, pipeline: ProcessType, text: &str) -> bool {
-        const MIN_TEXT_BYTES: usize = 8 * 1024;
-        const PROBE_BYTES: usize = 16;
-        // Only inspect the short byte prefix after the long-input gate; this
-        // avoids work on the small-input path and never slices UTF-8 text.
-        if text.len() >= MIN_TEXT_BYTES
-            && text.as_bytes()[..PROBE_BYTES]
-                .iter()
-                .any(|byte| !byte.is_ascii())
-            && let Self::Literal { finder, prefix } = self
-            && !prefix.is_empty()
-        {
-            let needle = finder.needle();
-            let mut matched = 0;
-            if pipeline.probe_prefix_fused(text, PROBE_BYTES, |bytes| {
-                kmp_consume(needle, prefix, &mut matched, bytes)
-            }) == Some(true)
-            {
-                return true;
+    #[inline]
+    pub(crate) fn first_pattern(&self, text: &str) -> Option<usize> {
+        match self {
+            Self::Literal { finder, .. } => finder.find(text.as_bytes()).map(|_| 0),
+            Self::Automaton { index, start, .. } => {
+                let start = start.offset(text)?;
+                index
+                    .find(Input::new(text).range(start..))
+                    .map(|hit| hit.pattern().as_usize())
             }
+            Self::Charwise(index) => index.first_pattern(text),
+            Self::Bytewise(index) => index.first_pattern(text),
         }
-        self.is_match(&pipeline.apply(text))
     }
 
-    /// Delete only removes bytes, so a missing needle byte rules out a match.
-    /// Apply this after the cheap transformed-prefix proof to skip a full
-    /// projection on obvious misses.
-    pub(crate) fn is_match_in_delete_view(&self, text: &str) -> bool {
-        let required = self.delete_required_byte();
-        self.is_match_in_view_filtered(ProcessType::DELETE, text, Some(required))
+    /// Equal-width patterns order their hits by both end and start.
+    pub(crate) fn equal_width_automaton(&self) -> bool {
+        match self {
+            Self::Automaton { equal_width, .. } => *equal_width,
+            Self::Charwise(index) => index.equal_width(),
+            Self::Bytewise(index) => index.equal_width(),
+            Self::Literal { .. } => false,
+        }
     }
 
-    fn is_match_in_view_filtered(
-        &self,
-        pipeline: ProcessType,
-        text: &str,
-        required_byte: Option<u8>,
-    ) -> bool {
-        const PROBE_BYTES: usize = 64;
-        if pipeline == ProcessType::NONE {
-            return self.is_match(text);
+    /// Maximum literal length in bytes, in the indexed view.
+    pub(crate) fn max_pattern_len(&self) -> usize {
+        match self {
+            Self::Literal { finder, .. } => finder.needle().len(),
+            Self::Automaton { max_len, .. } => *max_len,
+            Self::Charwise(index) => index.max_pattern_len(),
+            Self::Bytewise(index) => index.max_pattern_len(),
         }
-        if pipeline.one_stage()
-            && text.len() > PROBE_BYTES
-            && let Self::Literal { finder, prefix } = self
-            && !prefix.is_empty()
-        {
-            let needle = finder.needle();
-            let mut matched = 0;
-            if pipeline.probe_prefix(text, PROBE_BYTES, |bytes| {
-                kmp_consume(needle, prefix, &mut matched, bytes)
-            }) {
-                return true;
-            }
-        }
-        if text.len() > PROBE_BYTES
-            && required_byte.is_some_and(|byte| memchr::memchr(byte, text.as_bytes()).is_none())
-        {
-            return false;
-        }
-        self.is_match(&pipeline.apply(text))
     }
 
+    /// Visits overlapping hits in nondecreasing end-byte order. Hits with
+    /// the same end may have different starts. Callers may stop the scan.
     #[inline]
     pub(crate) fn occurrences<B>(
         &self,
@@ -186,84 +220,24 @@ impl Index {
                     from = start + 1;
                 }
             }
-            Self::Automaton { index, cjk_prefix } => {
-                let start = if text.len() >= 8_192 {
-                    match cjk_prefix
-                        .as_ref()
-                        .and_then(|prefix| prefix.find(text.as_bytes()))
-                    {
-                        Some(start) => start,
-                        None if cjk_prefix.is_some() => return ControlFlow::Continue(()),
-                        None => 0,
-                    }
-                } else {
-                    0
+            Self::Automaton { index, start, .. } => {
+                let Some(start) = start.offset(text) else {
+                    return ControlFlow::Continue(());
                 };
                 let input = Input::new(text).range(start..);
-                for hit in index.find_overlapping_iter(input) {
-                    on_hit(hit.pattern().as_usize(), hit.range())?;
-                }
+                return index.occurrences(input, on_hit);
             }
+            Self::Charwise(index) => return index.occurrences(text, on_hit),
+            Self::Bytewise(index) => return index.occurrences(text, on_hit),
         }
         ControlFlow::Continue(())
     }
 }
 
-#[inline(always)]
-fn kmp_consume(needle: &[u8], prefix: &[usize], matched: &mut usize, bytes: &[u8]) -> bool {
-    for &byte in bytes {
-        while *matched > 0 && needle[*matched] != byte {
-            *matched = prefix[*matched - 1];
-        }
-        if needle[*matched] == byte {
-            *matched += 1;
-            if *matched == needle.len() {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-fn shared_unicode_prefix(literals: &[&str]) -> Option<Finder<'static>> {
-    let (first, rest) = literals.split_first()?;
-    let mut common_bytes = first.len();
-    for literal in rest {
-        common_bytes = common_bytes.min(
-            first
-                .bytes()
-                .zip(literal.bytes())
-                .take_while(|(left, right)| left == right)
-                .count(),
-        );
-        if common_bytes == 0 {
-            return None;
-        }
-    }
-    while !first.is_char_boundary(common_bytes) {
-        common_bytes -= 1;
-    }
-    let prefix = &first[..common_bytes];
-    (prefix.len() >= 3 && !prefix.is_ascii()).then(|| Finder::new(prefix).into_owned())
-}
-
-fn failure_links(needle: &[u8]) -> Vec<usize> {
-    let mut links = vec![0; needle.len()];
-    let mut matched = 0;
-    for (i, &byte) in needle.iter().enumerate().skip(1) {
-        while matched > 0 && needle[matched] != byte {
-            matched = links[matched - 1];
-        }
-        if needle[matched] == byte {
-            matched += 1;
-        }
-        links[i] = matched;
-    }
-    links
-}
-
 #[cfg(test)]
 mod tests {
+    use aho_corasick::AhoCorasick;
+
     use super::*;
 
     #[test]
@@ -273,10 +247,10 @@ mod tests {
             .collect::<Vec<_>>();
         let words = literals.iter().map(String::as_str).collect::<Vec<_>>();
         let index = Index::build(&words, false).unwrap();
-        let Index::Automaton { cjk_prefix, .. } = &index else {
+        let Index::Automaton { start, .. } = &index else {
             panic!("large dictionaries use the automaton backend");
         };
-        assert!(cjk_prefix.is_some());
+        assert!(matches!(start, Start::Shared(_)));
 
         let threshold_hit = format!("字-000000!{}", "x".repeat(8_192 - "字-000000!".len()));
         let late_hit = format!("{}字-001023!", "前置中文 ".repeat(1_024));
@@ -311,12 +285,84 @@ mod tests {
 
     #[test]
     fn unicode_prefix_gate_preserves_character_boundaries_and_size_threshold() {
-        assert!(shared_unicode_prefix(&["中a", "乒b"]).is_none());
-
         let small = Index::build(&["字-a", "字-b"], false).unwrap();
-        let Index::Automaton { cjk_prefix, .. } = small else {
+        let Index::Automaton { start, .. } = small else {
             panic!("multiple literals use the automaton backend");
         };
-        assert!(cjk_prefix.is_none());
+        assert!(matches!(start, Start::NonAscii));
+    }
+
+    #[test]
+    fn non_ascii_start_skips_only_impossible_prefixes() {
+        let words: Vec<_> = (0..128)
+            .map(|i| format!("{}词语", char::from_u32(0x4e00 + i * 5).unwrap()))
+            .collect();
+        for count in [32, 128] {
+            let literals: Vec<_> = words[..count].iter().map(String::as_str).collect();
+            let index = Index::build(&literals, false).unwrap();
+            let Index::Automaton { start, .. } = &index else {
+                panic!("expected the byte automaton");
+            };
+            assert!(matches!(start, Start::NonAscii));
+            let reference = AhoCorasick::new(&literals).unwrap();
+            let mut texts = vec![
+                String::new(),
+                "x".repeat(8),
+                "x".repeat(48),
+                "x".repeat(65_536),
+                format!("{} trailing", words[0]),
+                "无关文字".repeat(1_024),
+            ];
+            for offset in [63, 64, 65, 4_096] {
+                texts.push(format!("{}{}🙂{}", "x".repeat(offset), words[0], words[1]));
+            }
+            for text in texts {
+                assert_eq!(index.is_match(&text), reference.is_match(&text));
+                assert_eq!(
+                    index.first_pattern(&text),
+                    reference.find(&text).map(|hit| hit.pattern().as_usize())
+                );
+                let mut actual = Vec::new();
+                let _: ControlFlow<()> = index.occurrences(&text, |id, range| {
+                    actual.push((id, range));
+                    ControlFlow::Continue(())
+                });
+                let expected: Vec<_> = reference
+                    .find_overlapping_iter(&text)
+                    .map(|hit| (hit.pattern().as_usize(), hit.range()))
+                    .collect();
+                assert_eq!(actual, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn ascii_start_keeps_possible_matches_before_unicode() {
+        let words: Vec<_> = (0..1_024).map(|i| format!("ab中-{i:06}!")).collect();
+        let literals: Vec<_> = words.iter().map(String::as_str).collect();
+        let index = Index::build(&literals, false).unwrap();
+        let Index::Automaton { start, .. } = &index else {
+            panic!("expected the byte automaton");
+        };
+        assert!(matches!(start, Start::Shared(_)));
+        for offset in [0, 63, 64, 65, 8_192] {
+            let text = format!("{}{}", "x".repeat(offset), words[0]);
+            assert!(index.is_match(&text));
+            assert_eq!(index.first_pattern(&text), Some(0));
+            let mut hits = Vec::new();
+            let _: ControlFlow<()> = index.occurrences(&text, |id, range| {
+                hits.push((id, range));
+                ControlFlow::Continue(())
+            });
+            assert_eq!(hits, [(0, offset..offset + words[0].len())]);
+        }
+
+        let mixed = Index::build(&["字-a", "ascii-start"], false).unwrap();
+        let Index::Automaton { start, .. } = &mixed else {
+            panic!("expected the byte automaton");
+        };
+        assert!(matches!(start, Start::Any));
+        assert!(mixed.is_match("ascii-start"));
+        assert_eq!(mixed.first_pattern("ascii-start"), Some(1));
     }
 }

@@ -3,9 +3,8 @@
 ## Prerequisites
 
 Install rustup and just. The repository pins Rust in
-[rust-toolchain.toml](rust-toolchain.toml). Local Rust commands use
-`scripts/matcher-cargo`, which chooses Forge when available. Run
-`scripts/matcher-cargo --print-target-dir` to locate the active build tree.
+[rust-toolchain.toml](rust-toolchain.toml). Just recipes choose Forge when
+available and place its artifacts in `target/forge`; Cargo uses `target`.
 Use `MATCHER_BACKEND=llvm just test` to exercise the Cargo fallback.
 
 To build and test all languages, install uv, Python, JDK 21 and a C compiler.
@@ -72,14 +71,21 @@ test: cover Delete matches across view boundaries
 
 ### Benchmarking
 
-Use `just bench tiny-hit` to smoke-test the harness and `just bench` for a
-full run. Keep the machine idle and run one comparison at a time. Check result
-equivalence before interpreting timing differences. Report per-case results,
-build time and memory where relevant.
+Use `just bench-quick` for a smoke run, `just bench` for the standard suite,
+and `just bench-full` for extended coverage. Use `just bench-matrix`,
+`just bench-corpus`, `just bench-corpus-parallel`, and `just bench-batch` for
+focused diagnostics. `RAYON_NUM_THREADS=4 just bench-batch` reports per-document
+latency, batch throughput on the caller and on one or four workers, and scaling
+relative to the calling thread. The [corpus guide](data/README.md) describes the inputs.
 
-Use the same fixture filters, Rust toolchain and backend for both revisions.
-Alternate runs and compare each query separately. Store measurements under
-`target/` and record the commit IDs and machine alongside the timings.
+The runner saves results and comparisons under
+`scripts/bench_records/<tier>/<UTC timestamp>/`. It uses the latest compatible
+run of the same tier as the baseline. Positive deltas mean slower or larger.
+
+Keep the machine idle and run one comparison at a time. Check result proofs
+before interpreting timing differences. Compare identical fixtures, queries,
+toolchains and backends; record commit IDs and machine details alongside the
+measurements. Report construction time and memory where relevant.
 
 ## Project Structure
 

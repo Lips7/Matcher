@@ -12,19 +12,33 @@ readme = "README.md"
 
 [features]
 serde = ["dep:serde"]
+parallel = ["dep:rayon"]
 
 [dependencies]
 aho-corasick = "1.1.5"
+daachorse = "5.1"
 bitflags = "2.13"
 memchr = "2.8"
 serde = { version = "1.0", features = ["derive"], optional = true }
+rayon = { version = "1.12", optional = true }
 
 [dev-dependencies]
 serde_json = "1.0"
 
-[lints.rust]
-unsafe_code = "forbid"
-
 [[bench]]
 name = "matrix"
 harness = false
+
+[[bench]]
+name = "corpus"
+harness = false
+
+[[bench]]
+name = "batch"
+harness = false
+required-features = ["parallel"]
+
+[[bench]]
+name = "suite"
+harness = false
+required-features = ["parallel"]

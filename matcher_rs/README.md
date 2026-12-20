@@ -49,6 +49,21 @@ Use `is_match` when only a boolean is needed, `process` for all matching rules,
 `find_match` for any one rule, and `find_first_match` when the earliest
 original-text proof matters. Batch methods apply these queries in input order.
 
+The `batch_*` methods always use one thread. For eligible raw literal dictionaries,
+`batch_is_match`, `batch_find_match` and `batch_process` can interleave four documents on one
+thread. Enable `parallel` to opt in to the separate `par_batch_*` methods.
+
+```toml
+[dependencies]
+matcher_rs = { version = "2.0.0-alpha.1", features = ["parallel"] }
+```
+
+Call `par_batch_is_match`, `par_batch_process`, `par_batch_find_match` or
+`par_batch_find_first_match` to use the current Rayon pool. A caller can choose
+its own pool with `pool.install(|| matcher.par_batch_process(&texts))`.
+Results preserve document order. Enabling the feature leaves ordinary
+`batch_*` calls on the calling thread.
+
 Enable the optional `serde` feature to serialize results and read or write
 numeric process flags. See the [design guide](https://github.com/Lips7/Matcher/blob/master/DESIGN.md)
 for rule evaluation and original-text offsets.

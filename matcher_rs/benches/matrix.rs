@@ -55,6 +55,21 @@ fn main() {
             matcher.process_into(black_box(&case.text), &mut output);
             black_box(&output).len()
         });
+        fixtures::timing(case.name, "callback-stop", || {
+            usize::from(matcher.for_each_match(black_box(&case.text), |hit| {
+                black_box(hit);
+                true
+            }))
+        });
+        fixtures::timing(case.name, "callback-all", || {
+            let mut count = 0;
+            matcher.for_each_match(black_box(&case.text), |hit| {
+                black_box(hit);
+                count += 1;
+                false
+            });
+            black_box(count)
+        });
         fixtures::timing(case.name, "first", || {
             matcher
                 .find_first_match(black_box(&case.text))

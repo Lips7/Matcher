@@ -25,9 +25,13 @@ assert_eq!((hit.result.word_id, hit.start..hit.end), (12, 3..6));
 ```
 
 Use `find_match` if any qualifying rule is sufficient. Results from `process`
-are unordered. `process_into` appends to a caller-owned buffer. Each batch
-method calls its single-text counterpart and preserves input order. Positions
-are half-open byte ranges in the original string.
+are unordered. `process_into` appends to a caller-owned buffer. Batch results
+preserve input order. Positions are half-open byte ranges in the original string.
+The `batch_*` methods always use the calling thread. For eligible literal dictionaries,
+`batch_is_match`, `batch_find_match` and `batch_process` can scan four documents together on that
+thread. Enable the optional `parallel` feature and call `par_batch_*` to
+distribute independent documents across the current Rayon pool. If migrating from the earlier alpha,
+replace the `rayon` feature with `parallel` and explicitly call `par_batch_*`.
 
 ## Rules
 
@@ -61,7 +65,7 @@ transform to empty text return `MatcherError::InvalidRule`. The optional
 
 `find_first_match` orders proofs by start offset, end offset, process type
 and rule ID. `for_each_match` stops delivering results when the callback
-returns true. Batch methods process one input at a time on the calling thread.
+returns true.
 
 `text_process` returns the final transformation. `reduce_text_process` keeps
 the input and each changed intermediate form. `reduce_text_process_emit`
@@ -89,6 +93,7 @@ for the development workflow.
 | `just test-py`, `just test-java`, `just test-c` | Test one language binding |
 | `just test` | Run the Rust and binding suites |
 | `just lint-check` | Check formatting, lints and documentation |
+| `just bench-batch` | Measure single-query latency, batch throughput and parallel efficiency |
 
 The pinned [toolchain](rust-toolchain.toml) is shared across the workspace.
 Local recipes prefer [Forge](https://forge.prismsdk.dev/) when installed
@@ -97,7 +102,21 @@ for plain Cargo or `MATCHER_BACKEND=forge` to require Forge. CI uses Cargo.
 
 ## Performance
 
-Run `just bench tiny-hit` for a smoke test or `just bench` for the matrix.
-The benchmark measures build time, estimated matcher heap and all four
-single-text queries. Use the same toolchain, backend, inputs and query semantics
-for comparisons. See [DESIGN.md](DESIGN.md) for how the compiler selects plans.
+Run `just bench-quick` for a smoke run, `just bench` for the standard suite,
+or `just bench-full` for extended coverage. The runner writes
+`results.tsv`, `comparison.tsv`, `report.md`, and `metadata.json` under
+`scripts/bench_records/<tier>/<UTC timestamp>/`. It compares against the
+latest compatible run of the same tier. Positive deltas mean slower timings
+or larger sizes. Use the same toolchain, backend and query semantics when
+comparing revisions.
+
+For focused diagnostics, use `just bench-matrix`, `just bench-corpus`
+(including `--holdout`), `just bench-corpus-parallel`, or `just bench-batch`.
+Install `samply` to run `just profile CASE [QUERY] [SECONDS]`, for example
+`just profile compound-dense find_first_match 1`. Recordings are saved as
+`<target_dir>/profile-<UTC>-<PID>.json.gz`; open one with
+`samply load <profile.json.gz>`. Profile a transform with
+`just profile variant-dense text 1` or a Rayon batch query with
+`just profile transform-32 par_batch_process 1`.
+See the [corpus guide](data/README.md) and
+[DESIGN.md](DESIGN.md#performance-evidence) for inputs and plan selection.

@@ -1,9 +1,17 @@
+#![cfg_attr(
+    all(target_arch = "aarch64", not(target_vendor = "apple")),
+    feature(stdarch_aarch64_sve)
+)]
+#![deny(unsafe_op_in_unsafe_fn)]
+#![warn(clippy::undocumented_unsafe_blocks)]
+
 //! Compile textual rules once and query UTF-8 inputs repeatedly.
 //!
 //! `SimpleMatcher` owns immutable indexes and can be shared across threads.
 //! Each query chooses how much evidence it needs: existence, the complete set
 //! of matching rules, or the earliest proof in the original input.
 
+mod batch;
 mod compiler;
 mod query;
 mod search;
@@ -80,7 +88,7 @@ impl std::error::Error for MatcherError {
 }
 /// Collects rules before compiling an immutable matcher.
 pub struct SimpleMatcherBuilder<'a> {
-    rules: Vec<(ProcessType, u32, Cow<'a, str>)>,
+    rules: Vec<RuleSpec<'a>>,
 }
 
 impl Default for SimpleMatcherBuilder<'_> {
@@ -102,22 +110,17 @@ impl<'a> SimpleMatcherBuilder<'a> {
         word_id: u32,
         word: impl Into<Cow<'a, str>>,
     ) -> Self {
-        self.rules.push((process_type, word_id, word.into()));
+        self.rules.push(RuleSpec {
+            process_type,
+            id: word_id,
+            expression: word.into(),
+        });
         self
     }
 
     pub fn build(self) -> Result<SimpleMatcher, MatcherError> {
-        let rules = self
-            .rules
-            .into_iter()
-            .map(|(process_type, id, word)| RuleSpec {
-                process_type,
-                id,
-                expression: word.into_owned(),
-            })
-            .collect();
         Ok(SimpleMatcher {
-            compiled: Arc::new(Compiled::build(rules)?),
+            compiled: Arc::new(Compiled::build(self.rules)?),
         })
     }
 }
@@ -157,7 +160,7 @@ pub struct SimpleMatcher {
 impl std::fmt::Debug for SimpleMatcher {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SimpleMatcher")
-            .field("rule_count", &self.compiled.rules.len())
+            .field("rule_count", &self.compiled.rule_count())
             .finish_non_exhaustive()
     }
 }
@@ -227,7 +230,7 @@ impl SimpleMatcher {
     }
 
     fn find_any(&self, text: &str) -> Option<SimpleResult<'_>> {
-        if self.compiled.literal_queries {
+        if self.compiled.literal_queries() {
             return self.compiled.any_literal(text);
         }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.any(text, scratch))
@@ -246,7 +249,7 @@ impl SimpleMatcher {
             return;
         }
         check_reentrant();
-        if self.compiled.literal_queries {
+        if self.compiled.literal_queries() {
             LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
             return;
         }
@@ -260,7 +263,7 @@ impl SimpleMatcher {
             return None;
         }
         check_reentrant();
-        if self.compiled.literal_queries {
+        if self.compiled.literal_queries() {
             return self.compiled.first_literal(text);
         }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
@@ -276,27 +279,77 @@ impl SimpleMatcher {
             return false;
         }
         let _guard = CallbackGuard::enter();
+        if self.compiled.literal_queries() {
+            return LITERAL_BITS
+                .with_borrow_mut(|bits| self.compiled.for_each_literal(text, bits, on_match));
+        }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.for_each_match(text, scratch, on_match))
     }
 
-    /// Runs existence queries in input order.
+    fn batch_is_match_into(&self, texts: &[&str], output: &mut [bool]) {
+        if !batch::exists(texts, &self.compiled, output) {
+            batch::map(texts, output, |text| self.is_match(text));
+        }
+    }
+
+    fn batch_find_match_into<'a>(
+        &'a self,
+        texts: &[&'a str],
+        output: &mut [Option<SimpleResult<'a>>],
+    ) {
+        if !batch::find(texts, &self.compiled, output) {
+            batch::map(texts, output, |text| self.find_match(text));
+        }
+    }
+
+    fn batch_process_into<'a>(&'a self, texts: &[&'a str], output: &mut [Vec<SimpleResult<'a>>]) {
+        if !batch::process(texts, &self.compiled, output, |text| self.process(text)) {
+            batch::map(texts, output, |text| self.process(text));
+        }
+    }
+
+    /// Runs existence queries in input order on the calling thread.
     pub fn batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
-        batch(texts, |text| self.is_match(text))
+        batch::run(texts, |docs, out| self.batch_is_match_into(docs, out))
     }
     /// Runs exhaustive queries in input order.
     pub fn batch_process<'a>(&'a self, texts: &[&'a str]) -> Vec<Vec<SimpleResult<'a>>> {
-        batch(texts, |text| self.process(text))
+        batch::run(texts, |docs, out| self.batch_process_into(docs, out))
     }
     /// Finds an arbitrary match for each input.
     pub fn batch_find_match<'a>(&'a self, texts: &[&'a str]) -> Vec<Option<SimpleResult<'a>>> {
-        batch(texts, |text| self.find_match(text))
+        batch::run(texts, |docs, out| self.batch_find_match_into(docs, out))
     }
     /// Runs earliest-position queries in input order.
     pub fn batch_find_first_match(&self, texts: &[&str]) -> Vec<Option<PositionedMatch<'_>>> {
-        batch(texts, |text| self.find_first_match(text))
+        batch::run(texts, |docs, out| {
+            batch::map(docs, out, |text| self.find_first_match(text))
+        })
     }
-}
 
-fn batch<'a, T>(texts: &[&'a str], f: impl Fn(&'a str) -> T) -> Vec<T> {
-    texts.iter().map(|text| f(text)).collect()
+    /// Runs ordered existence queries using the current Rayon pool.
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
+        batch::par_run(texts, |docs, out| self.batch_is_match_into(docs, out))
+    }
+
+    /// Runs ordered exhaustive queries using the current Rayon pool.
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_process<'a>(&'a self, texts: &[&'a str]) -> Vec<Vec<SimpleResult<'a>>> {
+        batch::par_run(texts, |docs, out| self.batch_process_into(docs, out))
+    }
+
+    /// Finds an arbitrary match per input using the current Rayon pool.
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_find_match<'a>(&'a self, texts: &[&'a str]) -> Vec<Option<SimpleResult<'a>>> {
+        batch::par_run(texts, |docs, out| self.batch_find_match_into(docs, out))
+    }
+
+    /// Runs earliest-position queries using the current Rayon pool.
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_find_first_match(&self, texts: &[&str]) -> Vec<Option<PositionedMatch<'_>>> {
+        batch::par_run(texts, |docs, out| {
+            batch::map(docs, out, |text| self.find_first_match(text))
+        })
+    }
 }

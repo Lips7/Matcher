@@ -9,7 +9,6 @@ on:
       - 'matcher_py/**'
       - 'matcher_java/**'
       - 'matcher_c/**'
-      - 'scripts/matcher-cargo'
       - '.github/workflows/test.yml'
       - 'Justfile'
   pull_request:
@@ -20,7 +19,6 @@ on:
       - 'matcher_py/**'
       - 'matcher_java/**'
       - 'matcher_c/**'
-      - 'scripts/matcher-cargo'
       - '.github/workflows/test.yml'
       - 'Justfile'
 

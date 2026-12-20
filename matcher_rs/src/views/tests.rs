@@ -1,0 +1,286 @@
+use std::borrow::Cow;
+
+use super::{
+    ascii::ascii_has_uppercase_swar as ascii_has_uppercase,
+    mapping::{DELETE, EMOJI, NORMALIZE, ROMANIZE, ROMANIZE_CHAR, VARIANT, edits},
+    *,
+};
+
+#[test]
+fn ascii_uppercase_state_matches_scalar_at_all_offsets() {
+    for len in (0..=160).chain([255, 256, 257, 319, 320, 511]) {
+        let plain = "a".repeat(len);
+        assert_eq!(ascii::ascii_uppercase(&plain), Some(false));
+        for offset in 0..len {
+            let mut bytes = plain.as_bytes().to_vec();
+            bytes[offset] = b'Z';
+            let uppercase = std::str::from_utf8(&bytes).unwrap();
+            assert_eq!(ascii::ascii_uppercase(uppercase), Some(true));
+            let mixed = format!("{}é{}", &uppercase[..offset], &uppercase[offset..]);
+            assert_eq!(ascii::ascii_uppercase(&mixed), None);
+            let late = format!("{uppercase}é");
+            assert_eq!(ascii::ascii_uppercase(&late), None);
+        }
+    }
+    for prefix in 0..16 {
+        let storage = format!(
+            "{}{}Z{}é",
+            "x".repeat(prefix),
+            "a".repeat(80),
+            "a".repeat(48)
+        );
+        assert_eq!(ascii::ascii_uppercase(&storage[prefix..]), None);
+        assert_eq!(
+            ascii::ascii_uppercase(&storage[prefix..storage.len() - 2]),
+            Some(true)
+        );
+    }
+}
+
+#[test]
+fn uppercase_detection_matches_scalar_for_each_lane_and_tail() {
+    for len in 0..=24 {
+        for lane in 0..len {
+            for byte in 0..=127 {
+                let mut bytes = vec![b'a'; len];
+                bytes[lane] = byte;
+                let text = std::str::from_utf8(&bytes).unwrap();
+                assert_eq!(ascii_has_uppercase(text), byte.is_ascii_uppercase());
+            }
+        }
+    }
+    for first in 0..=127 {
+        for second in 0..=127 {
+            let bytes = [first, second, first, second, first, second, first, second];
+            let text = std::str::from_utf8(&bytes).unwrap();
+            assert_eq!(
+                ascii_has_uppercase(text),
+                bytes.iter().any(u8::is_ascii_uppercase)
+            );
+        }
+    }
+}
+
+#[test]
+fn edits_match_scalar_lookup_for_ascii_and_mixed_text() {
+    let ascii: String = (0..=127).map(char::from).collect();
+    let mixed = format!("{ascii}測Ａ🙂é\u{10ffff}{ascii}简中文");
+    for stage in [
+        &VARIANT,
+        &DELETE,
+        &NORMALIZE,
+        &ROMANIZE,
+        &ROMANIZE_CHAR,
+        &EMOJI,
+    ] {
+        assert_eq!(
+            stage.ascii_keys,
+            ascii.chars().any(|ch| stage.replacement(ch).is_some())
+        );
+        for text in ["", "plain ascii 123", ascii.as_str(), mixed.as_str()] {
+            let expected: Vec<_> = text
+                .char_indices()
+                .filter_map(|(start, ch)| {
+                    stage
+                        .replacement(ch)
+                        .map(|value| (start, start + ch.len_utf8(), value))
+                })
+                .collect();
+            assert_eq!(edits(text, stage).collect::<Vec<_>>(), expected);
+        }
+    }
+}
+
+#[test]
+fn identity_projection_survives_ascii_edits_before_width_changes() {
+    let initial = Projected::new("A~ＢxＣ");
+    let normalized = initial.transform(&NORMALIZE).unwrap();
+    assert_eq!(normalized.text, "a~bxc");
+    for (view, source) in [
+        (0..1, 0..1),
+        (1..2, 1..2),
+        (2..3, 2..5),
+        (3..4, 5..6),
+        (4..5, 6..9),
+    ] {
+        assert_eq!(normalized.original(view), source);
+    }
+    let deleted = normalized.transform(&DELETE).unwrap();
+    assert_eq!(deleted.text, "abxc");
+    for (view, source) in [(0..1, 0..1), (1..2, 2..5), (2..3, 5..6), (3..4, 6..9)] {
+        assert_eq!(deleted.original(view), source);
+    }
+    let ascii = ProcessType::NORMALIZE.projected("ABx");
+    assert!(ascii.has_identity_offsets());
+    assert_eq!(ascii.original(1..3), 1..3);
+
+    let expanded = ProcessType::NORMALIZE.projected("AÆ~B");
+    assert_eq!(expanded.text, "aae~b");
+    assert_eq!(expanded.original(0..1), 0..1);
+    assert_eq!(expanded.original(1..2), 1..3);
+    assert_eq!(expanded.original(2..3), 1..3);
+    let deleted = expanded.transform(&DELETE).unwrap();
+    assert_eq!(deleted.text, "aaeb");
+    assert_eq!(deleted.original(1..3), 1..3);
+    assert_eq!(deleted.original(3..4), 4..5);
+}
+
+#[test]
+fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
+    let variant = ProcessType::VARIANT_NORM.projected("臺臺");
+    assert_eq!(variant.text, "台台");
+    assert!(variant.has_identity_offsets());
+    assert_eq!(variant.original(3..6), 3..6);
+
+    let normalized = variant.transform(&NORMALIZE).unwrap_or(variant);
+    let deleted = normalized.transform(&DELETE).unwrap_or(normalized);
+    assert_eq!(deleted.original(0..3), 0..3);
+    assert_eq!(deleted.original(3..6), 3..6);
+
+    let sigma = ProcessType::NORMALIZE.projected("ΣΣ");
+    assert_eq!(sigma.text, "σσ");
+    assert!(sigma.has_identity_offsets());
+    let twice = sigma.transform(&NORMALIZE).unwrap();
+    assert_eq!(twice.text, "oo");
+    assert_eq!(twice.original(0..1), 0..2);
+    assert_eq!(twice.original(1..2), 2..4);
+
+    let expanded = ProcessType::NORMALIZE.projected("ﬃ");
+    assert_eq!(expanded.text, "ffi");
+    assert!(!expanded.has_identity_offsets());
+    for index in 0..3 {
+        assert_eq!(expanded.original(index..index + 1), 0..3);
+    }
+}
+
+#[test]
+fn names_and_normalization_preserve_iteration() {
+    assert_eq!(ProcessType::default(), ProcessType::empty());
+    assert_eq!(ProcessType::empty().normalize(), ProcessType::empty());
+    assert_eq!(
+        ProcessType::from_name("DeleteNormalize"),
+        Some(ProcessType::DeleteNormalize)
+    );
+    assert_eq!(
+        ProcessType::from_name("VariantNormDeleteNormalize"),
+        Some(ProcessType::VariantNormDeleteNormalize)
+    );
+    assert_eq!(ProcessType::DeleteNormalize.to_string(), "delete_normalize");
+    assert_eq!(
+        format!("{:?}", ProcessType::VariantNorm),
+        "ProcessType(VariantNorm)"
+    );
+    let composite = ProcessType::None | ProcessType::VariantNorm | ProcessType::Delete;
+    assert_eq!(
+        composite.normalize(),
+        ProcessType::VARIANT_NORM | ProcessType::DELETE
+    );
+    assert_eq!(
+        composite.iter().collect::<Vec<_>>(),
+        vec![
+            ProcessType::None,
+            ProcessType::VariantNorm,
+            ProcessType::Delete
+        ]
+    );
+    assert_eq!(
+        ProcessType::DeleteNormalize,
+        ProcessType::DELETE | ProcessType::NORMALIZE
+    );
+    assert_eq!(ProcessType::None.normalize(), ProcessType::None);
+    assert_eq!(ProcessType::empty().to_string(), "");
+    assert_eq!(composite.to_string(), "none_variant_norm_delete");
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn process_type_serde_uses_validated_bits() {
+    let flags = ProcessType::VariantNorm | ProcessType::Delete;
+    assert_eq!(serde_json::to_string(&flags).unwrap(), "6");
+    assert_eq!(serde_json::from_str::<ProcessType>("6").unwrap(), flags);
+    assert!(serde_json::from_str::<ProcessType>("128").is_err());
+}
+
+#[test]
+fn standalone_transform_helpers_preserve_borrowing_and_emission() {
+    let unchanged = text_process(ProcessType::VariantNorm, "plain");
+    assert!(matches!(unchanged, Cow::Borrowed("plain")));
+
+    let pipeline = ProcessType::VariantNorm | ProcessType::Delete | ProcessType::Normalize;
+    let all = reduce_text_process(pipeline, "~測~Ａ~");
+    assert_eq!(
+        all.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
+        ["~測~Ａ~", "~测~Ａ~", "测Ａ", "测a"]
+    );
+    let emitted = reduce_text_process_emit(pipeline, "~測~Ａ~");
+    assert_eq!(
+        emitted.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
+        ["~测~Ａ~", "测a"]
+    );
+}
+
+#[test]
+fn reverse_source_ranges_match_projection() {
+    for input in ["aＡﬃß國中🔥\u{fe0f}𐀀z", "!a-b!c!", "!!中!文!"] {
+        for stage in [
+            ProcessType::VARIANT_NORM,
+            ProcessType::DELETE,
+            ProcessType::NORMALIZE,
+            ProcessType::ROMANIZE,
+            ProcessType::ROMANIZE_CHAR,
+            ProcessType::EMOJI_NORM,
+        ] {
+            let view = stage.projected(input);
+            let boundaries: Vec<_> = view
+                .text
+                .char_indices()
+                .map(|(offset, _)| offset)
+                .chain(std::iter::once(view.text.len()))
+                .collect();
+            let mut resolve = stage.source_ranges(input);
+            for (i, &end) in boundaries.iter().enumerate() {
+                for &start in &boundaries[..i] {
+                    assert_eq!(
+                        resolve(start..end),
+                        view.original(start..end),
+                        "{stage:?} {start}..{end}"
+                    );
+                    assert_eq!(
+                        stage.source_range_from_end(input, view.text.len() - end, end - start),
+                        view.original(start..end),
+                        "{stage:?} {start}..{end}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn stages_preserve_order_for_all_retained_bits() {
+    let ordered = [
+        (ProcessType::VARIANT_NORM, &VARIANT),
+        (ProcessType::DELETE, &DELETE),
+        (ProcessType::NORMALIZE, &NORMALIZE),
+        (ProcessType::ROMANIZE, &ROMANIZE),
+        (ProcessType::ROMANIZE_CHAR, &ROMANIZE_CHAR),
+        (ProcessType::EMOJI_NORM, &EMOJI),
+    ];
+    for bits in 0..=u8::MAX {
+        let process = ProcessType::from_bits_retain(bits);
+        let expected: Vec<_> = ordered
+            .iter()
+            .filter(|(flag, _)| process.contains(*flag))
+            .map(|(_, stage)| *stage)
+            .collect();
+        let actual: Vec<_> = process.stages().collect();
+        assert_eq!(actual.len(), expected.len(), "{bits:#010b}");
+        assert!(
+            actual
+                .iter()
+                .zip(expected)
+                .all(|(a, b)| std::ptr::eq(*a, b)),
+            "{bits:#010b}"
+        );
+    }
+}

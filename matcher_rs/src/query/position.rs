@@ -1,0 +1,308 @@
+//! Positional evidence and ordering in original input coordinates.
+
+use std::{
+    borrow::Cow,
+    ops::{ControlFlow, Range},
+};
+
+use super::Scratch;
+use crate::{
+    PositionedMatch,
+    compiler::{Compiled, Group},
+    views::{ProcessType, Projected},
+};
+
+pub(super) fn raw_threshold(group: &Group) -> Option<usize> {
+    if group.pipeline != ProcessType::NONE
+        || !matches!(group.index, crate::search::Index::Literal { .. })
+    {
+        return None;
+    }
+    let [segment] = group.segments.as_slice() else {
+        return None;
+    };
+    Some(segment.threshold)
+}
+
+pub(super) fn raw_threshold_range(
+    group: &Group,
+    text: &str,
+    threshold: usize,
+) -> Option<std::ops::Range<usize>> {
+    let mut count = 0;
+    let mut start = 0;
+    group
+        .visit(text, |_, span| {
+            if count == 0 {
+                start = span.start;
+            }
+            count += 1;
+            if count == threshold {
+                ControlFlow::Break(start..span.end)
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+        .break_value()
+}
+
+// Shared prefixes already carry source spans. For short views that
+// often change byte offsets, resolve coordinates only on positive hits.
+enum PositionView<'a, 'b> {
+    Shared(&'b Projected<'a>),
+    Full(Projected<'a>),
+    Deferred(Cow<'a, str>),
+}
+
+impl PositionView<'_, '_> {
+    fn text(&self) -> &str {
+        match self {
+            Self::Deferred(text) => text,
+            Self::Full(view) => &view.text,
+            Self::Shared(view) => &view.text,
+        }
+    }
+
+    fn original(
+        &self,
+        span: Range<usize>,
+        map: &mut impl FnMut(Range<usize>) -> Range<usize>,
+    ) -> Range<usize> {
+        match self {
+            Self::Deferred(Cow::Borrowed(_)) => span,
+            Self::Deferred(Cow::Owned(_)) => map(span),
+            Self::Full(view) => view.original(span),
+            Self::Shared(view) => view.original(span),
+        }
+    }
+
+    fn recycle(self, scratch: &mut Scratch) {
+        match self {
+            Self::Deferred(text) => scratch.projection.text.recycle(text),
+            Self::Full(view) => view.recycle(&mut scratch.projection),
+            Self::Shared(_) => {}
+        }
+    }
+}
+
+impl Compiled {
+    pub(crate) fn first<'a>(
+        &'a self,
+        text: &str,
+        scratch: &mut Scratch,
+    ) -> Option<PositionedMatch<'a>> {
+        let rules = self.general_rules();
+        if let [group] = self.groups.as_slice()
+            && group.pipeline == ProcessType::NONE
+            && group.guarded_single_literal().is_some()
+        {
+            return group
+                .visit(text, |segment, span| {
+                    let id = group.rules[group.segments[segment].local_rule];
+                    ControlFlow::Break(PositionedMatch {
+                        result: rules[id].matching(),
+                        start: span.start,
+                        end: span.end,
+                    })
+                })
+                .break_value();
+        }
+        if let [group] = self.groups.as_slice()
+            && let Some(threshold) = raw_threshold(group)
+        {
+            return raw_threshold_range(group, text, threshold).map(|range| PositionedMatch {
+                result: rules[group.rules[0]].matching(),
+                start: range.start,
+                end: range.end,
+            });
+        }
+        scratch.start(rules.len());
+        let prefix = self.shared_prefixes.project(text);
+        let mask = self.shared_prefixes.source_mask(text);
+        for group in self.query_groups_with_mask(text, mask) {
+            let pipeline = group.search_pipeline(text);
+            let pipeline = mask.map_or(pipeline, |m| pipeline.active_suffix(m));
+            let view = if text.len() <= 64
+                && matches!(
+                    pipeline,
+                    ProcessType::ROMANIZE | ProcessType::ROMANIZE_CHAR | ProcessType::DELETE
+                ) {
+                PositionView::Deferred(pipeline.apply_with(text, &mut scratch.projection.text))
+            } else if let Some((first, base)) = &prefix
+                && pipeline.first_stage() == Some(*first)
+            {
+                base.then((pipeline - *first).canonical(), &mut scratch.projection)
+                    .map_or(PositionView::Shared(base), PositionView::Full)
+            } else {
+                PositionView::Full(pipeline.projected_with(text, &mut scratch.projection))
+            };
+            if view.text().is_empty() {
+                view.recycle(scratch);
+                continue;
+            }
+            scratch.view(group);
+            scratch.positions.begin(group.segments.len());
+            let direct = self.direct_proofs();
+            let mut remaining = group.segments.len();
+            let mut resolve = pipeline.source_ranges(text);
+            let mut stop_at = usize::MAX;
+            let _: ControlFlow<()> = group.visit(view.text(), |segment_id, span| {
+                // Once all thresholds have witnesses, no later hit can start
+                // before their last end when the maximum width is accounted
+                // for.
+                if span.end >= stop_at {
+                    return ControlFlow::Break(());
+                }
+                let segment = &group.segments[segment_id];
+                let global = group.rules[segment.local_rule];
+                if !scratch.is_vetoed(global) {
+                    if segment.negative {
+                        if scratch.segments[segment_id]
+                            .increment_until(scratch.view_epoch, segment.threshold)
+                        {
+                            scratch.result(global).vetoed = true;
+                        }
+                    } else {
+                        let source = view.original(span.clone(), &mut resolve);
+                        let crossed = scratch
+                            .positions
+                            .entry_or_default(segment_id)
+                            .record((source.start, source.end), segment.threshold);
+                        if direct && crossed {
+                            remaining -= 1;
+                            if remaining == 0 {
+                                stop_at = span.end.saturating_add(group.index.max_pattern_len());
+                            }
+                        }
+                    }
+                }
+                ControlFlow::Continue(())
+            });
+            view.recycle(scratch);
+            if scratch.positions.is_empty() {
+                continue;
+            }
+            scratch.position_ranks.begin(group.rules.len());
+            for (segment_id, proof) in scratch.positions.drain() {
+                let segment = &group.segments[segment_id];
+                if let Some(end) = proof.required_end(segment.threshold) {
+                    let earliest = proof.first.expect("satisfied segment has evidence");
+                    if let Some(id) = segment.canonical_id {
+                        let anchor = (earliest.0, earliest.1.max(end));
+                        scratch
+                            .cross_positions
+                            .entry(id)
+                            .and_modify(|current| {
+                                current.1 = current.1.min(anchor);
+                                current.2 = current.2.min(end);
+                            })
+                            .or_insert((group.rules[segment.local_rule], anchor, end));
+                        continue;
+                    }
+                    let rank = scratch.position_ranks.entry_or_default(segment.local_rule);
+                    rank.first = Some(rank.first.map_or(earliest, |current| current.min(earliest)));
+                    rank.threshold_end = rank.threshold_end.max(end);
+                    rank.satisfied += 1;
+                }
+            }
+            if scratch.position_ranks.is_empty() {
+                continue;
+            }
+            for (local, rank) in scratch.position_ranks.iter() {
+                let global = group.rules[local];
+                if rank.satisfied != rules[global].positive {
+                    continue;
+                }
+                let (start, first_end) = rank.first.expect("rules require positive evidence");
+                let range = (start, first_end.max(rank.threshold_end));
+                let slot = &mut scratch.results[global];
+                slot.begin(scratch.query_epoch);
+                if slot.range.is_none() {
+                    scratch.candidates.push(global);
+                }
+                slot.range = Some(slot.range.map_or(range, |previous| previous.min(range)));
+            }
+        }
+
+        if !scratch.cross_positions.is_empty() {
+            scratch.position_ranks.begin(rules.len());
+            for (_, (global, anchor, threshold_end)) in scratch.cross_positions.drain() {
+                let rank = scratch.position_ranks.entry_or_default(global);
+                rank.first = Some(rank.first.map_or(anchor, |current| current.min(anchor)));
+                rank.threshold_end = rank.threshold_end.max(threshold_end);
+                rank.satisfied += 1;
+            }
+            for (global, rank) in scratch.position_ranks.iter() {
+                if rank.satisfied != rules[global].positive {
+                    continue;
+                }
+                let (start, first_end) = rank.first.expect("cross-view proof has evidence");
+                let range = (start, first_end.max(rank.threshold_end));
+                let slot = &mut scratch.results[global];
+                slot.begin(scratch.query_epoch);
+                if slot.range.is_none() {
+                    scratch.candidates.push(global);
+                }
+                slot.range = Some(slot.range.map_or(range, |previous| previous.min(range)));
+            }
+        }
+
+        scratch
+            .candidates
+            .iter()
+            .copied()
+            .filter(|&idx| !scratch.is_vetoed(idx))
+            .map(|idx| {
+                let (start, end) = scratch
+                    .results
+                    .get(idx)
+                    .and_then(|slot| slot.range)
+                    .expect("positioned candidate has a range");
+                (idx, start, end)
+            })
+            .min_by_key(|&(idx, start, end)| (start, end, rules[idx].position_key()))
+            .map(|(idx, start, end)| PositionedMatch {
+                result: rules[idx].matching(),
+                start,
+                end,
+            })
+    }
+}
+
+#[derive(Default)]
+pub(super) struct ViewRank {
+    first: Option<(usize, usize)>,
+    threshold_end: usize,
+    satisfied: usize,
+}
+
+/// Hits arrive in nondecreasing view end order. Projection preserves end order.
+/// Keep the earliest interval independently of the threshold witness.
+#[derive(Default)]
+pub(super) struct SegmentPosition {
+    first: Option<(usize, usize)>,
+    count: usize,
+    end: usize,
+}
+
+impl SegmentPosition {
+    /// Returns true when this hit first satisfies the threshold.
+    pub(super) fn record(&mut self, interval: (usize, usize), threshold: usize) -> bool {
+        self.first = Some(
+            self.first
+                .map_or(interval, |earliest| earliest.min(interval)),
+        );
+        if self.count < threshold {
+            self.count += 1;
+            self.end = interval.1;
+            if self.count == threshold {
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(super) fn required_end(&self, threshold: usize) -> Option<usize> {
+        (self.count == threshold).then_some(self.end)
+    }
+}

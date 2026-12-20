@@ -53,6 +53,23 @@ fn callback_rejects_reentry_and_true_stops() {
 }
 
 #[test]
+fn transformed_callback_unwind_releases_cached_views() {
+    let matcher = SimpleMatcherBuilder::new()
+        .add_word(ProcessType::DELETE, 1, "hello")
+        .add_word(ProcessType::DELETE, 2, "world")
+        .build()
+        .unwrap();
+    let interrupted = std::panic::catch_unwind(|| {
+        matcher.for_each_match("he-llo", |_| panic!("stop"));
+    });
+    assert!(interrupted.is_err());
+    assert!(!matcher.is_match("he"));
+    assert_eq!(matcher.process("wo-rld")[0].word_id, 2);
+    let hit = matcher.find_first_match("he-llo").unwrap();
+    assert_eq!((hit.start, hit.end), (0, 6));
+}
+
+#[test]
 fn batch_methods_preserve_input_order() {
     let matcher = SimpleMatcherBuilder::new()
         .add_word(ProcessType::NONE, 1, "yes")

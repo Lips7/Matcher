@@ -6,6 +6,20 @@ use matcher_rs::SimpleMatcher;
 pub fn fingerprint(matcher: &SimpleMatcher, text: &str) -> u64 {
     let mut hits = matcher.process(text);
     hits.sort_unstable_by(|a, b| (a.word_id, &a.word).cmp(&(b.word_id, &b.word)));
+    let mut callbacks = Vec::new();
+    assert!(!matcher.for_each_match(text, |hit| {
+        callbacks.push(hit);
+        false
+    }));
+    callbacks.sort_unstable_by(|a, b| (a.word_id, &a.word).cmp(&(b.word_id, &b.word)));
+    assert_eq!(callbacks, hits);
+    let mut stopped_after = 0;
+    let stopped = matcher.for_each_match(text, |_| {
+        stopped_after += 1;
+        true
+    });
+    assert_eq!(stopped, !hits.is_empty());
+    assert_eq!(stopped_after, usize::from(!hits.is_empty()));
     let first = matcher.find_first_match(text);
     assert_eq!(matcher.is_match(text), !hits.is_empty());
     assert_eq!(first.is_some(), !hits.is_empty());

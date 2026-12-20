@@ -8,13 +8,16 @@ fn main() {
     let data = PathBuf::from("process_map");
     println!("cargo:rerun-if-changed=process_map");
 
-    for (name, sources, prefix) in [
-        ("variant", &["VARIANT_NORM.txt"][..], false),
-        ("normalize", &["NORM.txt", "NUM-NORM.txt"][..], false),
-        ("romanize", &["ROMANIZE.txt"][..], true),
-        ("romanize_char", &["ROMANIZE.txt"][..], false),
-        ("emoji", &["EMOJI_NORM.txt"][..], true),
-        ("delete", &["TEXT-DELETE.txt"][..], false),
+    // Bits correspond to ProcessType. Scalars outside the BMP use the full
+    // mapping lookup at runtime.
+    let mut bmp_mask = vec![0u8; 0x10000];
+    for (name, sources, prefix, bit) in [
+        ("variant", &["VARIANT_NORM.txt"][..], false, 2),
+        ("normalize", &["NORM.txt", "NUM-NORM.txt"][..], false, 8),
+        ("romanize", &["ROMANIZE.txt"][..], true, 16),
+        ("romanize_char", &["ROMANIZE.txt"][..], false, 32),
+        ("emoji", &["EMOJI_NORM.txt"][..], true, 64),
+        ("delete", &["TEXT-DELETE.txt"][..], false, 4),
     ] {
         let mut pairs = BTreeMap::<char, String>::new();
         for source in sources {
@@ -51,14 +54,31 @@ fn main() {
                     })
                     && ('A'..='Z')
                         .all(|ch| pairs.get(&ch) == Some(&ch.to_ascii_lowercase().to_string()));
+            // Unmapped scalars cannot introduce ASCII uppercase bytes. This
+            // permits ASCII-insensitive search on a fully normalized view.
+            let no_ascii_uppercase = pairs
+                .values()
+                .all(|value| !value.bytes().any(|byte| byte.is_ascii_uppercase()));
             fs::write(
                 out.join("normalize_ascii_lowercase.rs"),
                 format!(
-                    "pub const NORMALIZE_ASCII_LOWERCASE_ONLY: bool = {ascii_lowercase_only};\n"
+                    "pub const NORMALIZE_ASCII_LOWERCASE_ONLY: bool = {ascii_lowercase_only};\npub const NORMALIZE_NO_ASCII_UPPERCASE_OUTPUT: bool = {no_ascii_uppercase};\n"
                 ),
             )
             .unwrap();
         }
+
+        for &ch in pairs.keys() {
+            if let Some(mask) = bmp_mask.get_mut(ch as usize) {
+                *mask |= bit;
+            }
+        }
+        let ascii_keys = pairs.keys().any(|ch| ch.is_ascii());
+        fs::write(
+            out.join(format!("{name}.ascii_keys.rs")),
+            ascii_keys.to_string(),
+        )
+        .unwrap();
 
         let mut top = [0u16; UNICODE_PAGES];
         let mut pages = vec![0u16; PAGE];
@@ -66,17 +86,21 @@ fn main() {
         // also a valid start for the first actual replacement.
         let mut offsets = vec![0u32];
         let mut values = String::new();
-        for (ch, replacement) in pairs {
+        let mut ids = BTreeMap::<&str, u16>::new();
+        for (&ch, replacement) in &pairs {
             let code = ch as usize;
             let page = &mut top[code / PAGE];
             if *page == 0 {
                 *page = u16::try_from(pages.len() / PAGE).expect("Unicode pages fit u16");
                 pages.resize(pages.len() + PAGE, 0);
             }
-            pages[*page as usize * PAGE + code % PAGE] =
-                u16::try_from(offsets.len()).expect("mapping IDs fit u16");
-            values.push_str(&replacement);
-            offsets.push(u32::try_from(values.len()).expect("transform strings fit u32"));
+            let id = *ids.entry(replacement.as_str()).or_insert_with(|| {
+                let id = u16::try_from(offsets.len()).expect("mapping IDs fit u16");
+                values.push_str(replacement);
+                offsets.push(u32::try_from(values.len()).expect("transform strings fit u32"));
+                id
+            });
+            pages[*page as usize * PAGE + code % PAGE] = id;
         }
         fs::write(
             out.join(format!("{name}.top")),
@@ -101,6 +125,12 @@ fn main() {
                 .collect::<Vec<_>>(),
         )
         .unwrap();
+        // Short replacements can read one whole 8-byte word, even at
+        // the last offset. An empty pool still identifies deletion.
+        if !values.is_empty() {
+            values.push_str("\0\0\0\0\0\0\0");
+        }
         fs::write(out.join(format!("{name}.values")), values).unwrap();
     }
+    fs::write(out.join("transform_bmp_mask.bin"), bmp_mask).unwrap();
 }
