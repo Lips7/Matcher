@@ -1,38 +1,27 @@
 //! Ordered batch execution. Parallelism is explicitly requested by the caller.
 
 mod inter;
-mod utf8;
+pub(super) use inter::{exhaustive, exists, find, process};
 
-pub(super) use inter::{exists, find, process};
-pub use utf8::Utf8Batch;
-
-/// Both layouts produce an exact row count and restartable borrowed rows.
-pub(crate) trait Rows<'a>: Copy {
-    fn rows(self) -> impl ExactSizeIterator<Item = &'a str>;
-}
-
-impl<'a> Rows<'a> for &[&'a str] {
-    fn rows(self) -> impl ExactSizeIterator<Item = &'a str> {
-        self.iter().copied()
-    }
-}
-
-pub(super) fn map<'a, T>(texts: impl Rows<'a>, output: &mut [T], f: impl Fn(&'a str) -> T) {
-    for (slot, text) in output.iter_mut().zip(texts.rows()) {
+pub(super) fn map<'a, T>(texts: &[&'a str], output: &mut [T], f: impl Fn(&'a str) -> T) {
+    for (slot, &text) in output.iter_mut().zip(texts) {
         *slot = f(text);
     }
 }
 
-fn check<'a>(texts: impl Rows<'a>) {
-    if super::IN_CALLBACK.get() && texts.rows().any(|text| !text.is_empty()) {
+pub(super) fn check(texts: &[&str]) {
+    if super::IN_CALLBACK.get() && texts.iter().any(|text| !text.is_empty()) {
         super::check_reentrant();
     }
 }
 
-pub(super) fn run<'a, T: Default, R: Rows<'a>>(texts: R, fill: impl FnOnce(R, &mut [T])) -> Vec<T> {
+pub(super) fn run<'a, T: Default>(
+    texts: &[&'a str],
+    fill: impl FnOnce(&[&'a str], &mut [T]),
+) -> Vec<T> {
     check(texts);
     let mut output: Vec<T> = std::iter::repeat_with(T::default)
-        .take(texts.rows().len())
+        .take(texts.len())
         .collect();
     fill(texts, &mut output);
     output

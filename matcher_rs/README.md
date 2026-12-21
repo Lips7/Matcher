@@ -68,34 +68,12 @@ Enable the optional `serde` feature to serialize results and read or write
 numeric process flags. See the [design guide](https://github.com/Lips7/Matcher/blob/master/DESIGN.md)
 for rule evaluation and original-text offsets.
 
-## Contiguous UTF-8 batches
+## Reusing batch output
 
-`Utf8Batch` borrows non-null UTF-8 rows from Arrow-style values and signed
-32-bit byte offsets. Validate once and reuse the view on the calling thread.
-Check the validity bitmap upstream and reject or handle null rows separately.
-Repeated offsets encode empty strings. A slice may start at a nonzero offset.
-
-```rust
-use matcher_rs::{ProcessType, SimpleMatcher, Utf8Batch};
-
-let matcher = SimpleMatcher::builder()
-    .add_word(ProcessType::NONE, 7, "猫")
-    .build()?;
-let batch = Utf8Batch::try_new("x猫y".as_bytes(), &[1, 4, 4, 5]).unwrap();
-assert_eq!(batch.is_match(&matcher), [true, false, false]);
-let (mut results, mut rows) = (Vec::new(), Vec::new());
-batch.process_into(&matcher, &mut results, &mut rows);
-assert_eq!(rows, [0, 1, 1, 1]);
-assert_eq!(results[rows[0]..rows[1]][0].word_id, 7);
-# Ok::<(), matcher_rs::MatcherError>(())
-```
-
-The view also supports `find_match`, `find_first_match` and `process`.
-Positions are byte ranges relative to each row. The view's `process_into`
-replaces both vectors on every call. Row offsets index results, with a final
-offset equal to the result count. Scalar `SimpleMatcher::process_into` still
-appends. For inputs beyond the i32 offset range, split at row boundaries
-and rebase each chunk. No Arrow dependency is required.
+`matcher.batch_process_into(&texts, &mut results, &mut offsets)` replaces
+both vectors on each call. Row `i` occupies `&results[offsets[i]..offsets[i + 1]]`.
+Offsets count matches. Empty input produces `[0]`. The single-document
+`process_into` continues to append.
 
 ## License
 

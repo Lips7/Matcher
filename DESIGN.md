@@ -260,12 +260,9 @@ finishes. Existence and any-match queries retire a lane on its first hit. Exhaus
 queries track distinct rules per document. No match crosses document boundaries.
 Long exhaustive inputs can use the single-document scanner.
 
-[`Utf8Batch`](matcher_rs/src/batch/utf8.rs) borrows a non-null values span and
-absolute i32 offsets. Construction checks UTF-8 once over the selected span and
-checks every row boundary. Both input layouts supply restartable row iterators
-to the same batch kernels. Earliest proofs use the scalar position engine.
-Flat exhaustive output normally appends each row directly to one reusable
-vector. Eligible DFA lanes finish out of order, so they stage up to 64 rows
+`batch_process_into` accepts the same string slices as `batch_process` and
+replaces the caller's result and row-offset vectors. Most scans append each
+row directly to one reusable vector. Eligible DFA lanes finish out of order, so they stage up to 64 rows
 and drain them in input order. Staging can allocate and nested output may be
 faster for short DFA scans. Row offsets always count results.
 

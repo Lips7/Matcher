@@ -26,17 +26,13 @@ assert_eq!((hit.result.word_id, hit.start..hit.end), (12, 3..6));
 
 Use `find_match` if any qualifying rule is sufficient. Results from `process`
 are unordered. `process_into` appends to a caller-owned buffer. Batch results
-preserve input order. Positions are half-open byte ranges in the original string.
+preserve input order. Use `batch_process_into` to replace two reusable buffers
+with flat results and row offsets. Positions are half-open byte ranges in the original string.
 The `batch_*` methods always use the calling thread. For eligible literal dictionaries,
 `batch_is_match`, `batch_find_match` and `batch_process` can scan four documents together on that
 thread. Enable the optional `parallel` feature and call `par_batch_*` to
 distribute independent documents across the current Rayon pool. If migrating from the earlier alpha,
 replace the `rayon` feature with `parallel` and explicitly call `par_batch_*`.
-
-For existing non-null UTF-8 values and 32-bit row offsets, use
-[`Utf8Batch`](matcher_rs/README.md#contiguous-utf-8-batches) to borrow the
-buffers and reuse flat result storage. Keep using `batch_*` for string slices
-to avoid repacking them.
 
 ## Rules
 

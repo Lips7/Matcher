@@ -25,7 +25,6 @@ use std::{
     sync::Arc,
 };
 
-pub use batch::Utf8Batch;
 use compiler::{Compiled, RuleSpec};
 use query::{LiteralBits, Scratch};
 pub use syntax::RuleError;
@@ -287,15 +286,15 @@ impl SimpleMatcher {
         SCRATCH.with_borrow_mut(|scratch| self.compiled.for_each_match(text, scratch, on_match))
     }
 
-    fn batch_is_match_into<'t>(&self, texts: impl batch::Rows<'t>, output: &mut [bool]) {
+    fn batch_is_match_into(&self, texts: &[&str], output: &mut [bool]) {
         if !batch::exists(texts, &self.compiled, output) {
             batch::map(texts, output, |text| self.is_match(text));
         }
     }
 
-    fn batch_find_match_into<'a, 't>(
+    fn batch_find_match_into<'a>(
         &'a self,
-        texts: impl batch::Rows<'t>,
+        texts: &[&str],
         output: &mut [Option<SimpleResult<'a>>],
     ) {
         if !batch::find(texts, &self.compiled, output) {
@@ -303,11 +302,7 @@ impl SimpleMatcher {
         }
     }
 
-    fn batch_process_into<'a, 't>(
-        &'a self,
-        texts: impl batch::Rows<'t>,
-        output: &mut [Vec<SimpleResult<'a>>],
-    ) {
+    fn fill_batch_results<'a>(&'a self, texts: &[&str], output: &mut [Vec<SimpleResult<'a>>]) {
         if !batch::process(texts, &self.compiled, output, |text| self.process(text)) {
             batch::map(texts, output, |text| self.process(text));
         }
@@ -319,8 +314,55 @@ impl SimpleMatcher {
     }
     /// Runs exhaustive queries in input order.
     pub fn batch_process<'a>(&'a self, texts: &[&'a str]) -> Vec<Vec<SimpleResult<'a>>> {
-        batch::run(texts, |docs, out| self.batch_process_into(docs, out))
+        batch::run(texts, |docs, out| self.fill_batch_results(docs, out))
     }
+    /// Replaces both buffers with all matches in input order on the calling
+    /// thread. Row `i` occupies `results[offsets[i]..offsets[i + 1]]`. Empty
+    /// input leaves a single zero offset. Match order within a row is
+    /// unspecified.
+    ///
+    /// ```
+    /// use matcher_rs::{ProcessType, SimpleMatcher};
+    /// let matcher = SimpleMatcher::builder()
+    ///     .add_word(ProcessType::NONE, 7, "猫")
+    ///     .build()?;
+    /// let (mut results, mut offsets) = (Vec::new(), Vec::new());
+    /// matcher.batch_process_into(&["猫", "", "小猫"], &mut results, &mut offsets);
+    /// assert_eq!(offsets, [0, 1, 1, 2]);
+    /// assert_eq!(results[0].word_id, 7);
+    /// # Ok::<(), matcher_rs::MatcherError>(())
+    /// ```
+    pub fn batch_process_into<'a>(
+        &'a self,
+        texts: &[&str],
+        results: &mut Vec<SimpleResult<'a>>,
+        offsets: &mut Vec<usize>,
+    ) {
+        batch::check(texts);
+        results.clear();
+        offsets.clear();
+        offsets.reserve(texts.len() + 1);
+        offsets.push(0);
+        if batch::exhaustive(texts, &self.compiled).is_some() {
+            // DFA lanes finish out of order. Drain bounded windows in row
+            // order.
+            let mut slots: [Vec<_>; 64] = std::array::from_fn(|_| Vec::new());
+            for chunk in texts.chunks(slots.len()) {
+                let rows = &mut slots[..chunk.len()];
+                self.fill_batch_results(chunk, rows);
+                for row in rows {
+                    results.append(row);
+                    offsets.push(results.len());
+                }
+            }
+        } else {
+            for text in texts {
+                self.process_into(text, results);
+                offsets.push(results.len());
+            }
+        }
+    }
+
     /// Finds an arbitrary match for each input.
     pub fn batch_find_match<'a>(&'a self, texts: &[&'a str]) -> Vec<Option<SimpleResult<'a>>> {
         batch::run(texts, |docs, out| self.batch_find_match_into(docs, out))
@@ -341,7 +383,7 @@ impl SimpleMatcher {
     /// Runs ordered exhaustive queries using the current Rayon pool.
     #[cfg(feature = "parallel")]
     pub fn par_batch_process<'a>(&'a self, texts: &[&'a str]) -> Vec<Vec<SimpleResult<'a>>> {
-        batch::par_run(texts, |docs, out| self.batch_process_into(docs, out))
+        batch::par_run(texts, |docs, out| self.fill_batch_results(docs, out))
     }
 
     /// Finds an arbitrary match per input using the current Rayon pool.
