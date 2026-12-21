@@ -224,7 +224,7 @@ mod tests {
         let refs = words.iter().map(String::as_str).collect::<Vec<_>>();
         assert_eq!(select(&refs), Plan::Charwise(None));
         let index = Index::build(&refs, false).unwrap();
-        assert!(matches!(&index, Index::Charwise(inner) if inner.ascii_start));
+        assert!(matches!(&index, Index::Charwise(inner) if inner.ascii_start()));
         let reference = AhoCorasick::new(&refs).unwrap();
         for text in [
             String::new(),

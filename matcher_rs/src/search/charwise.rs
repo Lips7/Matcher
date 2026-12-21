@@ -4,9 +4,16 @@ use std::ops::{ControlFlow, Range};
 
 use daachorse::CharwiseDoubleArrayAhoCorasick;
 
-use super::start::ascii_prefix;
+use super::{pair::PairFilter, start::ascii_prefix};
 
-pub(super) type Charwise = super::DoubleArray<CharwiseDoubleArrayAhoCorasick<u32>>;
+pub(super) type Charwise = super::DoubleArray<CharwiseDoubleArrayAhoCorasick<u32>, CharStart>;
+
+pub(crate) enum CharStart {
+    Any,
+    NonAscii,
+    Suffix(char),
+    Pair(Box<PairFilter>),
+}
 
 pub(super) const MIN_STREAM_DENSE_INITIALS: usize = 1_024;
 
@@ -14,25 +21,36 @@ impl Charwise {
     /// Return None if Daachorse cannot build the selected dictionary.
     pub(super) fn build(literals: &[&str], required_final: Option<char>) -> Option<Self> {
         let index = CharwiseDoubleArrayAhoCorasick::new(literals.iter().copied()).ok()?;
-        let mut result = Self::new(index, literals);
+        let start = if literals.iter().any(|s| s.as_bytes()[0].is_ascii()) {
+            CharStart::Any
+        } else if let Some(last) = required_final {
+            CharStart::Suffix(last)
+        } else if let Some(filter) = PairFilter::build(literals) {
+            CharStart::Pair(filter)
+        } else {
+            CharStart::NonAscii
+        };
+        let mut result = Self::new(index, literals, start);
         // Compiled literals are sorted by text. This heuristic affects search
         // cost only, so other input orders still preserve match results.
         result.stream_dense = super::plan::dense_initials(literals);
-        result.required_final = required_final;
-        result.ascii_start = literals.iter().any(|s| s.as_bytes()[0].is_ascii());
         Some(result)
     }
 
-    /// Every match must include the first occurrence of the required final
-    /// scalar or end later. Keep enough bytes before it for the longest rule.
+    pub(super) fn ascii_start(&self) -> bool {
+        matches!(self.start, CharStart::Any)
+    }
+
+    /// Every possible start survives. The original automaton resolves
+    /// false positives, overlaps and output ordering on the suffix.
     #[inline]
     fn scan_suffix<'a>(&self, text: &'a str) -> Option<(usize, &'a str)> {
-        if self.ascii_start {
+        if self.ascii_start() {
             return (!text.is_empty()).then_some((0, text));
         }
         let mut start = 0;
         if text.len() >= 4_096
-            && let Some(last) = self.required_final
+            && let CharStart::Suffix(last) = self.start
         {
             let mut encoded = [0; 4];
             let needle = last.encode_utf8(&mut encoded).as_bytes();
@@ -46,11 +64,19 @@ impl Charwise {
             start = text.floor_char_boundary(end.saturating_sub(self.max_len));
         }
         let (offset, suffix) = ascii_prefix(&text[start..])?;
+        if let CharStart::Pair(filter) = &self.start {
+            let skip = filter.offset(suffix)?;
+            return Some((start + offset + skip, &suffix[skip..]));
+        }
         Some((start + offset, suffix))
     }
 
     pub(super) fn heap_bytes(&self) -> usize {
         self.index.heap_bytes()
+            + match &self.start {
+                CharStart::Pair(filter) => size_of_val(&**filter),
+                _ => 0,
+            }
     }
 
     // Keep sparse dictionaries on the original path before checking the
@@ -118,6 +144,51 @@ mod tests {
 
     use super::*;
     use crate::search::Index;
+
+    #[cfg(all(
+        target_arch = "aarch64",
+        target_feature = "neon",
+        target_endian = "little"
+    ))]
+    #[test]
+    fn pair_filter_preserves_collisions_overlaps_and_offsets() {
+        // These first two pairs map to the same slot with different tags.
+        let literals = [
+            "一一",
+            "乀乀",
+            "一一一",
+            "中文",
+            "文字",
+            "中文字",
+            "한글",
+            "あい",
+        ];
+        let index = Charwise::build(&literals, None).unwrap();
+        assert!(matches!(index.start, CharStart::Pair(_)));
+        let index = Index::Charwise(index);
+        let reference = AhoCorasick::new(literals).unwrap();
+        for pad in 0..48 {
+            for tail in [0, 1, 14, 15, 16, 31] {
+                for hit in ["", "一一一", "乀乀", "中文字", "あい", "한글"] {
+                    let text = format!("abc😀é{}{hit}{}", "x".repeat(pad), "y".repeat(tail));
+                    let expected = reference
+                        .find_overlapping_iter(&text)
+                        .map(|m| (m.pattern().as_usize(), m.range()))
+                        .collect::<Vec<_>>();
+                    let mut actual = Vec::new();
+                    let _: ControlFlow<()> = index.occurrences(&text, |id, range| {
+                        actual.push((id, range));
+                        ControlFlow::Continue(())
+                    });
+                    assert_eq!(actual, expected, "{text}");
+                    assert_eq!(index.is_match(&text), !expected.is_empty());
+                }
+            }
+        }
+        for invalid in ["字", "a字", "😀字", "字é", "字😀"] {
+            assert!(PairFilter::build(&["中文", invalid]).is_none());
+        }
+    }
 
     #[test]
     fn overlaps_offsets_and_early_exit_match_the_byte_automaton() {
@@ -192,7 +263,7 @@ mod tests {
         let Index::Charwise(ref charwise) = index else {
             panic!("expected suffix-aware charwise index")
         };
-        assert_eq!(charwise.required_final, Some('站'));
+        assert!(matches!(charwise.start, super::CharStart::Suffix('站')));
         let reference = AhoCorasick::new(&literals).unwrap();
         for text in [
             format!("{}😀站{}服务站", "界".repeat(1_400), words[0]),

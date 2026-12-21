@@ -14,6 +14,7 @@ mod first;
 mod inter;
 mod lanes;
 mod normalize;
+mod pair;
 mod plan;
 mod probe;
 mod start;
@@ -41,25 +42,23 @@ pub(crate) enum Index {
     Bytewise(Bytewise),
 }
 
-pub(crate) struct DoubleArray<T> {
+pub(crate) struct DoubleArray<T, F = ()> {
     index: T,
     equal_width: bool,
     max_len: usize,
     stream_dense: bool,
-    required_final: Option<char>,
-    ascii_start: bool,
+    start: F,
     covered: Box<[u64]>,
 }
 
-impl<T> DoubleArray<T> {
-    fn new(index: T, literals: &[&str]) -> Self {
+impl<T, F> DoubleArray<T, F> {
+    fn new(index: T, literals: &[&str], start: F) -> Self {
         Self {
             index,
             equal_width: literals.iter().all(|s| s.len() == literals[0].len()),
             max_len: literals.iter().map(|s| s.len()).max().unwrap_or(0),
             stream_dense: false,
-            required_final: None,
-            ascii_start: false,
+            start,
             covered: Box::default(),
         }
     }
@@ -82,7 +81,7 @@ impl Index {
     /// exits and callbacks. Only exhaustive lanes use the larger byte table.
     pub(crate) fn exhaustive_dfa(&self, literals: &[&str]) -> Option<Box<Self>> {
         const BUDGET: usize = 64 * 1024 * 1024;
-        if !matches!(self, Self::Charwise(index) if index.ascii_start)
+        if !matches!(self, Self::Charwise(index) if index.ascii_start())
             || self.max_pattern_len() > lanes::MAX_OVERLAP_PATTERN
             || !plan::fits_budget(literals, false, BUDGET)
         {

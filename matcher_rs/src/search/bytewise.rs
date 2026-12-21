@@ -12,7 +12,7 @@ impl Bytewise {
             .use_prefilter(false)
             .build(literals.iter().copied())
             .ok()?;
-        Some(Self::new(index, literals))
+        Some(Self::new(index, literals, ()))
     }
 
     pub(super) fn heap_bytes(&self) -> usize {
