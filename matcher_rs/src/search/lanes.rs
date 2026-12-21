@@ -14,6 +14,7 @@ use aho_corasick::{
 use super::{Backend, Index};
 
 pub(crate) const MIN_BLOCK_BYTES: usize = 4096;
+pub(super) const MAX_OVERLAP_PATTERN: usize = 64;
 const BLOCK: usize = 8192;
 const CAPACITY: usize = 128;
 
@@ -84,7 +85,7 @@ impl Index {
         };
         if text.len() < MIN_BLOCK_BYTES
             || *max_len == 0
-            || *max_len > 64
+            || *max_len > MAX_OVERLAP_PATTERN
             || dfa.prefilter().is_some()
             || dfa.patterns_len() > u32::MAX as usize
         {

@@ -32,7 +32,7 @@ by transformation pipeline. Each distinct literal is indexed once per group.
 A hit selects a range of subscribers, each with a segment and boundary mask.
 
 [Selection](matcher_rs/src/search/plan.rs) uses dictionary shape and a memory
-budget. Each index owns one backend.
+budget. Each group has one primary scanner.
 
 | Dictionary | Preferred search | Why |
 | --- | --- | --- |
@@ -46,8 +46,16 @@ The compiler sorts literals by UTF-8 bytes. The first byte tells it whether
 any literal starts with ASCII. For a requested DFA, the bytes beyond adjacent
 common prefixes bound the number of new trie states. Byte classes determine
 the transition stride, including both ASCII cases for folded searches.
-The 10 MiB budget covers estimated transitions per index, excluding rules
-and other indexes.
+The primary DFA allows 10 MiB of estimated transitions. Plain mixed
+character dictionaries with patterns up to 64 bytes can also build a byte
+DFA for exhaustive lanes. Its separate 64 MiB budget covers estimated
+transitions before construction and reported index storage afterwards.
+Both scanners use the same lexical pattern IDs and packed results.
+
+Only long exhaustive searches and eligible exhaustive batches use the
+second index. Early exits, positions, short individual searches and
+callbacks keep the character scanner. If the optional table cannot be
+built or uses a prefilter, the primary scanner handles all queries.
 
 Character indexes skip leading ASCII only if every pattern starts with a
 non-ASCII scalar. For diverse CJK dictionaries with a common final scalar,

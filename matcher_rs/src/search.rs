@@ -78,6 +78,21 @@ impl Index {
         Self::build_with(literals, probe, false, plan::select(literals))
     }
 
+    /// Mixed character dictionaries retain their compact scanner for early
+    /// exits and callbacks. Only exhaustive lanes use the larger byte table.
+    pub(crate) fn exhaustive_dfa(&self, literals: &[&str]) -> Option<Box<Self>> {
+        const BUDGET: usize = 64 * 1024 * 1024;
+        if !matches!(self, Self::Charwise(index) if index.ascii_start)
+            || self.max_pattern_len() > lanes::MAX_OVERLAP_PATTERN
+            || !plan::fits_budget(literals, false, BUDGET)
+        {
+            return None;
+        }
+        let index = Self::direct_dfa(literals, false)?;
+        index.batch_dfa()?;
+        (index.heap_bytes() <= BUDGET).then(|| Box::new(index))
+    }
+
     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
         plan::folded_plan(literals)
             .map(|plan| Self::build_with(literals, false, true, plan))
@@ -110,40 +125,38 @@ impl Index {
         {
             return Ok(Self::Bytewise(index));
         }
-        let start = Start::new(literals);
-        let dfa = (plan == plan::Plan::Dfa)
-            .then(|| {
-                DFA::builder()
-                    .match_kind(MatchKind::Standard)
-                    .ascii_case_insensitive(ascii_folded)
-                    .build(literals)
-                    .ok()
-            })
-            .flatten();
-        let index = match dfa {
-            Some(dfa) => Backend::Dfa(Box::new(dfa)),
-            None => {
-                let mut builder = AhoCorasickBuilder::new();
-                builder
-                    .match_kind(MatchKind::Standard)
-                    .ascii_case_insensitive(ascii_folded);
-                let index =
-                    builder
-                        .build(literals)
-                        .map_err(|error| MatcherError::AutomatonBuild {
-                            reason: error.to_string(),
-                        })?;
-                Backend::Ac(index)
-            }
-        };
+        if plan == plan::Plan::Dfa
+            && let Some(index) = Self::direct_dfa(literals, ascii_folded)
+        {
+            return Ok(index);
+        }
+        let ac = AhoCorasickBuilder::new()
+            .match_kind(MatchKind::Standard)
+            .ascii_case_insensitive(ascii_folded)
+            .build(literals)
+            .map_err(|error| MatcherError::AutomatonBuild {
+                reason: error.to_string(),
+            })?;
+        Ok(Self::automaton(literals, Backend::Ac(ac)))
+    }
+
+    fn direct_dfa(literals: &[&str], ascii_folded: bool) -> Option<Self> {
+        let dfa = DFA::builder()
+            .match_kind(MatchKind::Standard)
+            .ascii_case_insensitive(ascii_folded)
+            .build(literals)
+            .ok()?;
+        Some(Self::automaton(literals, Backend::Dfa(Box::new(dfa))))
+    }
+
+    fn automaton(literals: &[&str], index: Backend) -> Self {
         let max_len = index.max_pattern_len();
-        let equal_width = index.min_pattern_len() == max_len;
-        Ok(Self::Automaton {
+        Self::Automaton {
+            equal_width: index.min_pattern_len() == max_len,
             index,
-            start,
-            equal_width,
+            start: Start::new(literals),
             max_len,
-        })
+        }
     }
 
     pub(crate) fn heap_bytes(&self) -> usize {

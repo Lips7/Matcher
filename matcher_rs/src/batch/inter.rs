@@ -11,9 +11,11 @@ use crate::{
     search::{BatchDfa, MIN_BLOCK_BYTES},
 };
 
-// Only plain dictionaries with a direct DFA can share the batch scanner.
+const MIN_BATCH: usize = 8;
+
+// Early queries always use the primary scanner.
 fn eligible<'a>(texts: &[&str], compiled: &'a Compiled) -> Option<BatchDfa<'a>> {
-    if texts.len() < 8 {
+    if texts.len() < MIN_BATCH {
         return None;
     }
     compiled.plain_rules()?;
@@ -65,15 +67,17 @@ pub(crate) fn process<'a>(
     output: &mut [Vec<SimpleResult<'a>>],
     fallback: impl Fn(&'a str) -> Vec<SimpleResult<'a>>,
 ) -> bool {
-    let Some(batch) = eligible(texts, compiled) else {
+    let Some(rules) = compiled.plain_rules() else {
         return false;
     };
-    // Long exhaustive inputs keep the single-document scanner, which
-    // already interleaves its own lanes.
-    if texts.iter().all(|text| text.len() >= MIN_BLOCK_BYTES) {
+    // Long documents already interleave their own lanes in the fallback.
+    if texts.len() < MIN_BATCH || texts.iter().all(|text| text.len() >= MIN_BLOCK_BYTES) {
         return false;
     }
-    let Some(rules) = compiled.plain_rules() else {
+    let Some(batch) = rules
+        .exhaustive_index(&compiled.groups[0].index)
+        .batch_dfa()
+    else {
         return false;
     };
     for (slot, &doc) in output.iter_mut().zip(texts) {

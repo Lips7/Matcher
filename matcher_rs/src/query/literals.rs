@@ -127,7 +127,9 @@ impl Compiled {
         output: &mut Vec<SimpleResult<'a>>,
     ) {
         if let Some(rules) = self.plain_rules()
-            && let Some(blocks) = self.groups[0].index.plain_blocks(text)
+            && let Some(blocks) = rules
+                .exhaustive_index(&self.groups[0].index)
+                .plain_blocks(text)
         {
             let mut seen = Seen::new(rules.len(), &mut bits.rules);
             let mut delivered = 0;

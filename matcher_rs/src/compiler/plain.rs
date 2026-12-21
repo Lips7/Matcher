@@ -10,6 +10,7 @@ use crate::{MatcherError, SimpleResult, search::Index, views::ProcessType};
 pub(crate) struct PackedRules {
     text: String,
     entries: Vec<(u32, u32)>,
+    exhaustive: Option<Box<Index>>,
 }
 
 impl PackedRules {
@@ -23,7 +24,15 @@ impl PackedRules {
             text.push_str(&spec.expression);
             entries.push((spec.id, text.len() as u32));
         }
-        Some(Self { text, entries })
+        Some(Self {
+            text,
+            entries,
+            exhaustive: None,
+        })
+    }
+
+    pub(crate) fn exhaustive_index<'a>(&'a self, primary: &'a Index) -> &'a Index {
+        self.exhaustive.as_deref().unwrap_or(primary)
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -31,7 +40,12 @@ impl PackedRules {
     }
 
     pub(super) fn heap_bytes(&self) -> usize {
-        self.text.capacity() + self.entries.capacity() * size_of::<(u32, u32)>()
+        self.text.capacity()
+            + self.entries.capacity() * size_of::<(u32, u32)>()
+            + self
+                .exhaustive
+                .as_ref()
+                .map_or(0, |i| size_of::<Index>() + i.heap_bytes())
     }
 
     pub(crate) fn matching(&self, index: usize) -> SimpleResult<'_> {
@@ -79,12 +93,13 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
     if specs.windows(2).any(|w| w[0].expression == w[1].expression) {
         return Ok(None);
     }
-    let Some(packed) = PackedRules::new(specs) else {
+    let Some(mut packed) = PackedRules::new(specs) else {
         return Ok(None);
     };
     let literals: Vec<_> = specs.iter().map(|s| s.expression.as_ref()).collect();
     let mut index = Index::build(&literals, false)?;
     index.prepare_first(&literals);
+    packed.exhaustive = index.exhaustive_dfa(&literals);
     let group = Group {
         pipeline: ProcessType::NONE,
         ascii_folded: false,
@@ -130,6 +145,58 @@ mod tests {
                 },
             })
             .collect()
+    }
+
+    #[test]
+    fn exhaustive_lanes_preserve_pattern_ids_and_overlaps() {
+        let mut words = ["ab", "abc", "bc", "de", "fg", "hi", "中文", "文"]
+            .map(str::to_owned)
+            .to_vec();
+        words.extend((0..2048).map(|i| {
+            let c = char::from_u32(0x4e00 + i).unwrap();
+            format!("{c}测试词条")
+        }));
+        let matcher = words
+            .iter()
+            .enumerate()
+            .fold(SimpleMatcher::builder(), |b, (i, word)| {
+                b.add_word(ProcessType::NONE, 3 + 7 * i as u32, word)
+            })
+            .build()
+            .unwrap();
+        let rules = matcher.compiled.plain_rules().unwrap();
+        assert!(rules.exhaustive.is_some());
+        let seam = format!("{}abc中文{}", "x".repeat(8191), "abc".repeat(3000));
+        let docs = [
+            "",
+            "abc",
+            "文",
+            "中文",
+            "de",
+            "一测试词条",
+            "hi",
+            "miss",
+            &seam,
+        ];
+        let batch = matcher.batch_process(&docs);
+        for (text, results) in docs.into_iter().zip(batch) {
+            let expected: Vec<_> = words
+                .iter()
+                .enumerate()
+                .filter(|(_, word)| text.contains(word.as_str()))
+                .map(|(i, _)| 3 + 7 * i as u32)
+                .collect();
+            for found in [results, matcher.process(text)] {
+                let mut ids: Vec<_> = found.into_iter().map(|r| r.word_id).collect();
+                ids.sort_unstable();
+                assert_eq!(ids, expected);
+            }
+        }
+        let first = matcher.find_first_match(&seam).unwrap();
+        assert_eq!(
+            (first.start, first.end, first.result.word_id),
+            (8191, 8193, 3)
+        );
     }
 
     #[test]
