@@ -22,6 +22,10 @@ impl AnchorPlan {
                 * size_of::<usize>()
     }
 
+    pub(crate) fn term_count(&self) -> usize {
+        self.anchor_offsets.len() - 1
+    }
+
     pub(crate) fn rule_terms(&self, rule: usize) -> &[usize] {
         &self.terms[self.rule_offsets[rule]..self.rule_offsets[rule + 1]]
     }
@@ -146,6 +150,26 @@ mod tests {
                 assert!(expected.contains(&hit.word_id));
             }
         }
+    }
+
+    #[test]
+    fn positional_anchors_project_and_rank_surviving_rules() {
+        let matcher = dictionary("common&other~tag001");
+        // Both proofs start at the same source offset. The earlier end wins,
+        // even though the corresponding rule has the larger ID.
+        let text = "🙂ＣＯＭＭＯＮ TAG002 other tag002";
+        let first = matcher.find_first_match(text).unwrap();
+        assert_eq!(first.result.word_id, 12);
+        assert_eq!(&text[first.start..first.end], "ＣＯＭＭＯＮ TAG002");
+        let late = format!("{text} blocked");
+        let other = matcher.find_first_match(&late).unwrap();
+        assert_eq!(other.result.word_id, 3);
+        assert_eq!(&late[other.start..other.end], "ＣＯＭＭＯＮ TAG002 other");
+        assert!(
+            matcher
+                .find_first_match(&format!("{late} tag001"))
+                .is_none()
+        );
     }
 
     #[test]

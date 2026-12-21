@@ -116,6 +116,9 @@ impl Compiled {
                 end: range.end,
             });
         }
+        if let Some(plan) = self.anchor_plan() {
+            return self.first_anchors(text, scratch, plan);
+        }
         let veto = self.deferred_veto(text);
         scratch.start(rules.len());
         let prefix = self.shared_prefixes.project(text);
@@ -276,6 +279,61 @@ impl Compiled {
             .min_by_key(|&(idx, start, end)| (start, end, rules[idx].position_key()))
             .map(|(idx, start, end)| PositionedMatch {
                 result: rules[idx].matching(),
+                start,
+                end,
+            })
+    }
+
+    fn first_anchors<'a>(
+        &'a self,
+        text: &str,
+        scratch: &mut Scratch,
+        plan: &crate::compiler::AnchorPlan,
+    ) -> Option<PositionedMatch<'a>> {
+        let group = &self.groups[0];
+        let rules = self.general_rules();
+        scratch.start(0);
+        scratch.positions.begin(plan.term_count());
+        let pipeline = group.search_pipeline(text);
+        let view = pipeline.projected_with(text, &mut scratch.projection);
+        let _: ControlFlow<()> = group.index.occurrences(&view.text, |term, span| {
+            // A fixed-width term's first occurrence minimizes both endpoints.
+            // Mapping those endpoints to the source preserves their order.
+            let hit = scratch.positions.entry_or_default(term);
+            if hit.first.is_none() {
+                let source = view.original(span);
+                hit.first = Some((source.start, source.end));
+                scratch.candidates.extend_from_slice(plan.anchored(term));
+            }
+            ControlFlow::Continue(())
+        });
+        view.recycle(&mut scratch.projection);
+
+        scratch
+            .candidates
+            .iter()
+            .copied()
+            .filter_map(|local| {
+                let global = group.rules[local];
+                let (positive, veto) = plan.rule_terms(local).split_at(rules[global].positive);
+                if veto
+                    .iter()
+                    .any(|&term| scratch.positions.get(term).is_some())
+                {
+                    return None;
+                }
+                let mut start = usize::MAX;
+                let mut end = 0;
+                for &term in positive {
+                    let (a, b) = scratch.positions.get(term)?.first?;
+                    start = start.min(a);
+                    end = end.max(b);
+                }
+                Some((start, end, global))
+            })
+            .min_by_key(|&(start, end, global)| (start, end, rules[global].position_key()))
+            .map(|(start, end, global)| PositionedMatch {
+                result: rules[global].matching(),
                 start,
                 end,
             })

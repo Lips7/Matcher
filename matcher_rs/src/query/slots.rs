@@ -38,6 +38,14 @@ impl<T: Default> Slots<T> {
         }
     }
 
+    pub(super) fn get(&self, id: usize) -> Option<&T> {
+        if self.direct {
+            self.dense.get(id).and_then(Option::as_ref)
+        } else {
+            self.sparse.get(&id)
+        }
+    }
+
     pub(super) fn entry_or_default(&mut self, id: usize) -> &mut T {
         if self.direct {
             if id >= self.dense.len() {

@@ -119,7 +119,9 @@ can select one [anchor](matcher_rs/src/compiler/anchors.rs) per rule.
 Each segment must be one unconditional term with threshold one. The
 least-shared required term nominates the rule. The scanner records each
 term once, then checks all positive and negative evidence for nominated
-rules. Position queries retain the original interval evaluator.
+rules. For positions, each fixed-width term's first occurrence minimizes both
+source endpoints. The earliest start and latest end of the required terms
+give the candidate interval.
 
 For a single raw rule with one unguarded, non-repeated literal veto, a
 long input may contain many redundant positive hits. Once the positive
