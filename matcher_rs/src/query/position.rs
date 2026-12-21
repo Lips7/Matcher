@@ -116,6 +116,7 @@ impl Compiled {
                 end: range.end,
             });
         }
+        let veto = self.deferred_veto(text);
         scratch.start(rules.len());
         let prefix = self.shared_prefixes.project(text);
         let mask = self.shared_prefixes.source_mask(text);
@@ -142,11 +143,11 @@ impl Compiled {
             }
             scratch.view(group);
             scratch.positions.begin(group.segments.len());
-            let direct = self.direct_proofs();
-            let mut remaining = group.segments.len();
+            let direct = self.direct_proofs() || veto.is_some();
+            let mut remaining = group.segments.len() - usize::from(veto.is_some());
             let mut resolve = pipeline.source_ranges(text);
             let mut stop_at = usize::MAX;
-            let _: ControlFlow<()> = group.visit(view.text(), |segment_id, span| {
+            let scan = group.visit(view.text(), |segment_id, span| {
                 // Once all thresholds have witnesses, no later hit can start
                 // before their last end when the maximum width is accounted
                 // for.
@@ -161,6 +162,10 @@ impl Compiled {
                             .increment_until(scratch.view_epoch, segment.threshold)
                         {
                             scratch.result(global).vetoed = true;
+                            if veto.is_some() {
+                                // The only rule has already been disqualified.
+                                return ControlFlow::Break(());
+                            }
                         }
                     } else {
                         let source = view.original(span.clone(), &mut resolve);
@@ -179,6 +184,14 @@ impl Compiled {
                 ControlFlow::Continue(())
             });
             view.recycle(scratch);
+            // A scan that reached EOF has already ruled out every later veto.
+            if scan.is_break()
+                && let Some(needle) = veto
+                && (scratch.is_vetoed(0)
+                    || memchr::memmem::find(text.as_bytes(), needle.as_bytes()).is_some())
+            {
+                return None;
+            }
             if scratch.positions.is_empty() {
                 continue;
             }

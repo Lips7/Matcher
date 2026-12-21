@@ -26,10 +26,11 @@ enum ExistencePlan {
     Views,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 enum EvaluationPlan {
     Literals,
     Direct,
+    SingleVeto(Box<str>),
     General,
 }
 
@@ -220,6 +221,14 @@ impl Compiled {
             EvaluationPlan::Literals
         } else if groups.len() == 1 && !has_vetoes {
             EvaluationPlan::Direct
+        } else if let [rule] = rules.as_slice()
+            && rule.process_type == ProcessType::NONE
+            && let [veto] = &parsed[0][rule.positive..]
+            && veto.threshold == 1
+            && let [term] = veto.alternatives.as_slice()
+            && term.guard == UNCONDITIONAL
+        {
+            EvaluationPlan::SingleVeto(term.literal.as_str().into())
         } else {
             EvaluationPlan::General
         };
@@ -241,6 +250,14 @@ impl Compiled {
     #[inline]
     pub(crate) fn direct_proofs(&self) -> bool {
         self.evaluation_plan == EvaluationPlan::Direct
+    }
+
+    #[inline]
+    pub(crate) fn raw_veto(&self) -> Option<&str> {
+        match &self.evaluation_plan {
+            EvaluationPlan::SingleVeto(needle) => Some(needle),
+            _ => None,
+        }
     }
 
     #[inline]
@@ -282,6 +299,7 @@ impl Compiled {
                             .sum::<usize>()
                 }
             }
+            + self.raw_veto().map_or(0, str::len)
             + self.groups.capacity() * size_of::<Group>()
             + self
                 .groups
@@ -343,7 +361,18 @@ mod tests {
         );
         assert_eq!(plan(&[(raw, r"\balpha\b")]), EvaluationPlan::Direct);
         assert_eq!(plan(&[(raw, "alpha&beta")]), EvaluationPlan::Direct);
-        assert_eq!(plan(&[(raw, "alpha~beta")]), EvaluationPlan::General);
+        assert_eq!(
+            plan(&[(raw, "alpha~beta")]),
+            EvaluationPlan::SingleVeto("beta".into())
+        );
+        for rule in [
+            "alpha~beta~beta",
+            "alpha~beta|gamma",
+            r"alpha~\bbeta",
+            "alpha~beta~gamma",
+        ] {
+            assert_eq!(plan(&[(raw, rule)]), EvaluationPlan::General);
+        }
         assert_eq!(
             plan(&[(raw, "alpha&beta"), (ProcessType::NORMALIZE, "gamma&delta")]),
             EvaluationPlan::General

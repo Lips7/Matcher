@@ -150,7 +150,29 @@ impl Compiled {
         output.extend(self.matches(scratch));
     }
 
+    // Only a single raw rule can defer a veto. On short inputs an extra
+    // scan is more expensive than finishing the original enumeration.
+    fn deferred_veto(&self, text: &str) -> Option<&str> {
+        if text.len() < 4096 {
+            None
+        } else {
+            self.raw_veto()
+        }
+    }
+
     fn search<const EXISTS: bool>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
+        if let Some(veto) = self.deferred_veto(text) {
+            // The direct evaluator stops on the sole positive proof. Check
+            // the whole document before allowing that candidate to escape.
+            let proof =
+                self.search_views::<false, false, false, true>(text, scratch, &mut Vec::new());
+            if proof.is_break() && memchr::memmem::find(text.as_bytes(), veto.as_bytes()).is_some()
+            {
+                scratch.candidates.clear();
+                return ControlFlow::Continue(());
+            }
+            return proof;
+        }
         // A short input has little opportunity to repeat a high-fanout
         // occurrence. Choose the direct path before touching fact scratch.
         const MIN_FACT_INPUT: usize = 64;

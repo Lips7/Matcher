@@ -1099,3 +1099,87 @@ fn delete_views_keep_distinct_proofs_and_late_vetoes() {
         assert_eq!(ids, expected);
     }
 }
+
+#[test]
+fn raw_vetoes_preserve_query_results_at_scan_boundaries() {
+    fn check(matcher: &SimpleMatcher, text: &str, expected: Option<std::ops::Range<usize>>) {
+        assert_eq!(matcher.is_match(text), expected.is_some());
+        assert_eq!(
+            matcher.find_match(text).map(|hit| hit.word_id),
+            expected.as_ref().map(|_| 7)
+        );
+        assert_eq!(
+            matcher.find_first_match(text).map(|hit| hit.start..hit.end),
+            expected
+        );
+        let hits = matcher.process(text);
+        assert_eq!(hits.len(), usize::from(expected.is_some()));
+        let mut callbacks = Vec::new();
+        assert!(!matcher.for_each_match(text, |hit| {
+            callbacks.push(hit.word_id);
+            false
+        }));
+        assert_eq!(
+            callbacks,
+            hits.iter().map(|hit| hit.word_id).collect::<Vec<_>>()
+        );
+        assert_eq!(matcher.for_each_match(text, |_| true), expected.is_some());
+        let mut output = matcher.process("alpha beta aa");
+        let prefix: Vec<_> = output.iter().map(|hit| hit.word_id).collect();
+        matcher.process_into(text, &mut output);
+        let ids: Vec<_> = output.iter().map(|hit| hit.word_id).collect();
+        assert_eq!(ids, [prefix, callbacks].concat());
+    }
+
+    let build = |rule: &str| {
+        SimpleMatcher::builder()
+            .add_word(Pt::NONE, 7, rule)
+            .build()
+            .unwrap()
+    };
+    let raw = build("alpha&beta~veto");
+    let dense = "alpha beta ".repeat(1000);
+    check(&raw, &dense, Some(0..10));
+    check(&raw, &format!("{dense}veto"), None);
+    check(&raw, &format!("veto{dense}"), None);
+    let guarded = build(r"alpha&beta~\bveto\b");
+    let threshold = build("alpha&beta~veto~veto");
+    let multiple = build("alpha&beta~veto~stop");
+    for length in [32, 4095, 4096, 4097] {
+        let text = |tail: &str| {
+            format!(
+                "😀alpha beta{}{}",
+                " ".repeat(length - 14 - tail.len()),
+                tail
+            )
+        };
+        check(&raw, &text(""), Some(4..14));
+        check(&raw, &text("veto"), None);
+        check(&guarded, &text("veto"), None);
+        check(&guarded, &text("vetoes"), Some(4..14));
+        check(&threshold, &text("veto"), Some(4..14));
+        check(&threshold, &text("veto veto"), None);
+        check(&multiple, &text("stop"), None);
+        check(&multiple, &text("veto"), None);
+    }
+    let overlap = build("aa&aa~veto");
+    for suffix in ["", &" ".repeat(4096)] {
+        check(&overlap, &format!("😀aaa{suffix}"), Some(4..7));
+        check(&overlap, &format!("😀aaa{suffix}veto"), None);
+        check(&overlap, &format!("😀aa{suffix}"), None);
+    }
+    let shared_id = SimpleMatcher::builder()
+        .add_word(Pt::NONE, 7, "alpha&beta~veto")
+        .add_word(Pt::NORMALIZE, 7, "alpha&beta")
+        .build()
+        .unwrap();
+    assert_eq!(shared_id.process("😀alpha beta").len(), 2);
+    let text = format!("😀alpha beta{}veto", " ".repeat(4096));
+    assert_eq!(shared_id.process(&text).len(), 1);
+    assert_eq!(
+        shared_id
+            .find_first_match(&text)
+            .map(|hit| hit.start..hit.end),
+        Some(4..14)
+    );
+}
