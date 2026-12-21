@@ -56,15 +56,16 @@ pub(super) fn change_mask(text: &str) -> u8 {
 
 /// Return false only when every scalar is unchanged by all selected stages.
 /// An astral scalar conservatively requires the full transform pipeline.
-#[inline]
-pub(crate) fn may_change(text: &str, bits: u8, mask: Option<u8>) -> bool {
-    if let Some(mask) = mask {
-        return mask & bits != 0;
-    }
+pub(crate) fn may_change(text: &str, bits: u8) -> bool {
     text.chars().any(|ch| {
         let code = ch as usize;
         code >= BMP_MASK.len() || BMP_MASK[code] & bits != 0
     })
+}
+
+/// Check stage membership directly for ASCII input.
+pub(super) fn may_change_ascii(text: &str, bits: u8) -> bool {
+    text.bytes().any(|byte| BMP_MASK[byte as usize] & bits != 0)
 }
 
 impl Mapping {

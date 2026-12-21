@@ -192,12 +192,9 @@ fn identity_group_preserves_original_view_proofs() {
         .unwrap();
     let compiled = &matcher.compiled;
     assert!(matches!(compiled.input, InputPlan::Identity(_)));
-    assert_eq!(compiled.input_groups("中国", None).len(), 1);
+    assert_eq!(compiled.input_groups("中国").len(), 1);
     for changed in ["ＡＬＰＨＡ", "a-lpha", "𠀀", &"x".repeat(65)] {
-        assert_eq!(
-            compiled.input_groups(changed, None).len(),
-            compiled.groups.len()
-        );
+        assert_eq!(compiled.input_groups(changed).len(), compiled.groups.len());
     }
     for text in ["中国", "ＡＬＰＨＡ", "a-lpha", "𠀀"] {
         let mask = compiled.shared_prefixes.source_mask(text).unwrap();
@@ -261,7 +258,7 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Identity(_)));
-    assert_eq!(matcher.compiled.input_groups("ababa", None).len(), 1);
+    assert_eq!(matcher.compiled.input_groups("ababa").len(), 1);
     let snapshot = |m: &crate::SimpleMatcher, text: &str| {
         let mut words = m
             .process(text)

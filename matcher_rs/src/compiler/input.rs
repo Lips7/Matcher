@@ -96,12 +96,11 @@ const MAX_IDENTITY_BYTES: usize = 64;
 
 impl Compiled {
     #[inline]
-    pub(super) fn input_groups(&self, text: &str, mask: Option<u8>) -> &[Group] {
+    pub(super) fn input_groups(&self, text: &str) -> &[Group] {
         match &self.input {
             InputPlan::Filter(filter) if !filter.possible(text) => &[],
             InputPlan::Identity(pair)
-                if text.len() <= MAX_IDENTITY_BYTES
-                    && !crate::views::may_change(text, pair.0, mask) =>
+                if text.len() <= MAX_IDENTITY_BYTES && !crate::views::may_change(text, pair.0) =>
             {
                 std::slice::from_ref(&pair.1)
             }
@@ -118,17 +117,33 @@ impl Compiled {
         text: &str,
         mask: Option<u8>,
     ) -> impl Iterator<Item = &'a Group> {
-        // Combined Delete rules also belong to their companion view.
-        self.input_groups(text, mask).iter().filter(move |group| {
+        let (mut delete, mut variant_delete) = (None, None);
+        self.input_groups(text).iter().filter(move |group| {
             let pipeline = group.pipeline;
-            if text.len() > MAX_IDENTITY_BYTES
-                || pipeline == ProcessType::DELETE
-                || !pipeline.contains(ProcessType::DELETE)
+            // Combined DELETE rules also belong to the earlier literal
+            // pipeline. Exact DELETE can own sole literals; avoid rescanning
+            // long inputs.
+            if text.len() <= MAX_IDENTITY_BYTES
+                && pipeline != ProcessType::DELETE
+                && pipeline.contains(ProcessType::DELETE)
             {
-                return true;
+                let unchanged = if pipeline.contains(ProcessType::VARIANT_NORM) {
+                    &mut variant_delete
+                } else {
+                    &mut delete
+                };
+                // Reuse the source mask when shared views already computed it.
+                if *unchanged.get_or_insert_with(|| match mask {
+                    Some(mask) => {
+                        mask & (pipeline & (ProcessType::VARIANT_NORM | ProcessType::DELETE)).bits()
+                            == 0
+                    }
+                    None => pipeline.unchanged_through_delete(text),
+                }) {
+                    return false;
+                }
             }
-            let through_delete = pipeline & (ProcessType::VARIANT_NORM | ProcessType::DELETE);
-            crate::views::may_change(text, through_delete.bits(), mask)
+            true
         })
     }
 }
@@ -180,7 +195,7 @@ mod tests {
             .build()
             .unwrap();
         assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
-        assert!(matcher.compiled.input_groups("xyz", None).is_empty());
+        assert!(matcher.compiled.input_groups("xyz").is_empty());
         let texts = [
             "xyz",
             "天气",

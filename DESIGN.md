@@ -143,8 +143,7 @@ failed optional build keeps separate views.
 
 With separate groups, a short source unchanged through Delete can skip a combined
 Delete pipeline already covered by its companion. Pure Delete can own rules alone
-and must remain eligible. Identity and Delete checks reuse the shared transformation
-mask when available. Otherwise they stop at the first scalar that can change.
+and must remain eligible.
 
 [Shared prefixes](matcher_rs/src/views/prefix.rs) cache the longest common ordered
 prefix for each family of pipelines with the same first stage. Skipping unchanged
