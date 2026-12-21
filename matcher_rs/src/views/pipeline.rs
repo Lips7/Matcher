@@ -4,7 +4,7 @@ use super::{
     ProcessType, Projected, ProjectionBuffer, TextBuffer,
     mapping::{
         DELETE, EMOJI, Mapping, NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, ROMANIZE, ROMANIZE_CHAR,
-        VARIANT, emit_composed_char, may_change, may_change_ascii, transform, transform_with,
+        VARIANT, emit_composed_char, may_change, transform, transform_with,
     },
 };
 
@@ -120,20 +120,12 @@ impl ProcessType {
         self != Self::NONE && self.bits().count_ones() == 1
     }
 
-    pub(crate) fn unchanged_through_delete(self, text: &str) -> bool {
-        let bits = (self & (Self::VARIANT_NORM | Self::DELETE)).bits();
-        if text.is_ascii() {
-            return !may_change_ascii(text, bits);
-        }
-        !may_change(text, bits)
-    }
-
     fn unchanged(self, text: &str) -> bool {
         let bits = self.bits() & !Self::NONE.bits();
         // ASCII prefixes favor the existing stage-specific fast paths.
         bits.count_ones() > 1
             && text.as_bytes().first().is_some_and(|byte| !byte.is_ascii())
-            && !may_change(text, bits)
+            && !may_change(text, bits, None)
     }
 
     /// Map nonempty hits through one transformation stage.

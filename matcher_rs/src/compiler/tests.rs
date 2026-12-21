@@ -187,13 +187,27 @@ fn identity_group_preserves_original_view_proofs() {
         .add_word(P::NORMALIZE, 3, "beta|alpha")
         .add_word(P::NONE, 4, "ab|ba")
         .add_word(P::VARIANT_NORM | P::NORMALIZE, 5, "臺灣|中国")
+        .add_word(P::DELETE | P::NORMALIZE, 6, "alpha")
         .build()
         .unwrap();
     let compiled = &matcher.compiled;
     assert!(matches!(compiled.input, InputPlan::Identity(_)));
-    assert_eq!(compiled.input_groups("中国").len(), 1);
+    assert_eq!(compiled.input_groups("中国", None).len(), 1);
     for changed in ["ＡＬＰＨＡ", "a-lpha", "𠀀", &"x".repeat(65)] {
-        assert_eq!(compiled.input_groups(changed).len(), compiled.groups.len());
+        assert_eq!(
+            compiled.input_groups(changed, None).len(),
+            compiled.groups.len()
+        );
+    }
+    for text in ["中国", "ＡＬＰＨＡ", "a-lpha", "𠀀"] {
+        let mask = compiled.shared_prefixes.source_mask(text).unwrap();
+        let groups = |mask| {
+            compiled
+                .query_groups_with_mask(text, mask)
+                .map(|g| g.pipeline)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(groups(Some(mask)), groups(None));
     }
     let snapshot = |m: &SimpleMatcher, text: &str| {
         let mut ids = Vec::new();
@@ -247,7 +261,7 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Identity(_)));
-    assert_eq!(matcher.compiled.input_groups("ababa").len(), 1);
+    assert_eq!(matcher.compiled.input_groups("ababa", None).len(), 1);
     let snapshot = |m: &crate::SimpleMatcher, text: &str| {
         let mut words = m
             .process(text)
