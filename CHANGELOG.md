@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Transform migration
+
+- Rust masks and Serde integer values now use `u16`. Recompile C clients with
+  the new `uint16_t` header. Existing JSON mask numbers remain valid. Rebuild
+  binary records that encode the old one-byte mask.
+- `NORMALIZE` now applies scalar NFKC and case folding. Enable `DIACRITIC`,
+  `CONFUSABLE` and `NUMBER` separately for the desired tolerances. Review
+  persisted rules before upgrading. Enabling all three still preserves units
+  such as 京 and kana voicing.
+- `VARIANT_NORM` resolves chains and maps 幺 to 么. `ROMANIZE` now surrounds
+  each reading with spaces and takes precedence over `ROMANIZE_CHAR`.
+  `EMOJI_NORM` protects mapped emoji from deletion and normalization.
+
 ### Breaking matcher API
 
 - Use uppercase Rust transform names and `Transform::checked(bits)`. The

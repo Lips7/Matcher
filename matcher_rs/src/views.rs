@@ -4,7 +4,7 @@ use bitflags::bitflags;
 
 bitflags! {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-    pub struct Transform: u8 {
+    pub struct Transform: u16 {
         const NONE = 0b00000001;
         const VARIANT_NORM = 0b00000010;
         const DELETE = 0b00000100;
@@ -14,11 +14,14 @@ bitflags! {
         const ROMANIZE = 0b00010000;
         const ROMANIZE_CHAR = 0b00100000;
         const EMOJI_NORM = 0b01000000;
+        const DIACRITIC = 1 << 7;
+        const CONFUSABLE = 1 << 8;
+        const NUMBER = 1 << 9;
     }
 }
 
 impl Transform {
-    pub fn checked(bits: u8) -> Result<Self, crate::MatcherError> {
+    pub fn checked(bits: u16) -> Result<Self, crate::MatcherError> {
         Self::from_bits(bits)
             .filter(|t| !t.is_empty())
             .map(Self::canonical)
@@ -26,7 +29,10 @@ impl Transform {
     }
 
     pub(crate) fn canonical(self) -> Self {
-        let steps = self - Self::NONE;
+        let mut steps = self - Self::NONE;
+        if steps.contains(Self::ROMANIZE) {
+            steps.remove(Self::ROMANIZE_CHAR);
+        }
         if steps.is_empty() { Self::NONE } else { steps }
     }
 
@@ -75,7 +81,7 @@ impl serde::Serialize for Transform {
     where
         S: serde::Serializer,
     {
-        serializer.serialize_u8(self.bits())
+        serializer.serialize_u16(self.bits())
     }
 }
 
@@ -85,7 +91,7 @@ impl<'de> serde::Deserialize<'de> for Transform {
     where
         D: serde::Deserializer<'de>,
     {
-        let bits = <u8 as serde::Deserialize>::deserialize(deserializer)?;
+        let bits = <u16 as serde::Deserialize>::deserialize(deserializer)?;
         Self::from_bits(bits).ok_or_else(|| {
             serde::de::Error::custom(format!(
                 "invalid Transform bits: {bits:#04x} (unknown bits set)"

@@ -55,7 +55,7 @@ Batch calls run on the calling thread. Rust also supports
   overlap; duplicate alternatives at the same interval count once.
 - `\b` before or after an alternative requires the corresponding word edge.
 
-Bitflags select ordered transformations. Delete adds a companion view that
+The [transform flags](matcher_rs/README.md#choosing-transforms) select ordered transformations. Delete adds a companion view that
 omits Delete and applies all other selected transformations. See [DESIGN.md](DESIGN.md)
 for rule semantics, query execution and performance tradeoffs.
 

@@ -1,11 +1,16 @@
 {
+  "confusable_sources": [
+    "unicode_confusables_ascii_latin"
+  ],
   "counts": {
+    "confusable": 1540,
+    "diacritic": 649,
     "emoji_norm": 1535,
-    "norm": 6960,
-    "num_norm": 1912,
+    "norm": 6340,
+    "num_norm": 821,
     "romanize": 53271,
     "text_delete": 11321,
-    "variant_norm": 6762
+    "variant_norm": 6761
   },
   "delete_categories": [
     "Cc",
@@ -32,19 +37,31 @@
     "opencc": "1.2.0",
     "pypinyin": "0.55.0"
   },
+  "diacritic_sources": [
+    "latin_nfd",
+    "combining_marks_0300_036f"
+  ],
   "emoji_norm_sources": [
-    "cldr_annotations_derived_en"
+    "cldr_annotations_en"
   ],
   "norm_sources": [
-    "nfkd_casefold",
-    "unicode_confusables"
+    "nfkc_casefold"
   ],
-  "python_version": "3.13.12",
+  "num_norm_sources": [
+    "unicode_digit",
+    "chinese_digit_allowlist"
+  ],
+  "python_version": "3.13",
   "romanize_sources": [
     "pypinyin",
     "kana_romaji",
     "korean_rr"
   ],
+  "source_sha256": {
+    "https://raw.githubusercontent.com/unicode-org/cldr/release-48/common/annotations/en.xml": "8511aadd046fdba2f0ffe590266ced8bbf48175ad139b2675d85d7141057b235",
+    "https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip": "f7a48b2b545acfaa77b2d607ae28747404ce02baefee16396c5d2d7a8ef34b5e",
+    "https://www.unicode.org/Public/security/15.1.0/confusables.txt": "8289f833e4cf78fde56b2080dc0e42934ef5182c9c3f4dd1fbdf2bced69fd5ed"
+  },
   "unicodedata_version": "15.1.0",
   "variant_norm_configs": [
     "t2s",
@@ -53,7 +70,7 @@
   ],
   "variant_norm_sources": [
     "opencc",
-    "unihan_kyujitai",
+    "unihan_simplified_variant",
     "halfwidth_katakana"
   ]
 }

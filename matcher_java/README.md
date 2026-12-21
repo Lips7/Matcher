@@ -40,12 +40,15 @@ just build-native
 | `NONE` | `0b00000001` | No transformation; match raw input |
 | `VARIANT_NORM` | `0b00000010` | CJK variant normalization |
 | `DELETE` | `0b00000100` | Remove symbols, punctuation, whitespace |
-| `NORMALIZE` | `0b00001000` | Normalize character variants to basic forms |
+| `NORMALIZE` | `0b00001000` | Apply scalar NFKC normalization and case folding |
 | `DELETE_NORMALIZE` | `0b00001100` | Delete + Normalize combined |
 | `VARIANT_NORM_DELETE_NORMALIZE` | `0b00001110` | VariantNorm + Delete + Normalize combined |
 | `ROMANIZE` | `0b00010000` | CJK characters to space-separated romanization (Pinyin, Romaji, RR) |
 | `ROMANIZE_CHAR` | `0b00100000` | CJK characters to romanization without boundary spaces |
 | `EMOJI_NORM` | `0b01000000` | Emoji → English words (CLDR short names), strips modifiers |
+| `DIACRITIC` | `128` | Strip diacritics |
+| `CONFUSABLE` | `256` | Map confusable characters |
+| `NUMBER` | `512` | Normalize numbers |
 
 ### Matcher
 

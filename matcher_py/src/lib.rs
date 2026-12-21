@@ -9,7 +9,7 @@ use pyo3::{
 };
 
 fn extract_transform(obj: &Bound<'_, PyAny>) -> PyResult<Transform> {
-    let bits = obj.extract::<u8>()?;
+    let bits = obj.extract::<u16>()?;
     Transform::checked(bits).map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
@@ -259,6 +259,9 @@ fn matcher_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
         ("ROMANIZE", Transform::ROMANIZE),
         ("ROMANIZE_CHAR", Transform::ROMANIZE_CHAR),
         ("EMOJI_NORM", Transform::EMOJI_NORM),
+        ("DIACRITIC", Transform::DIACRITIC),
+        ("CONFUSABLE", Transform::CONFUSABLE),
+        ("NUMBER", Transform::NUMBER),
     ] {
         members.set_item(name, transform.bits())?;
     }

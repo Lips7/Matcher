@@ -91,8 +91,8 @@ int main(void) {
   b = matcher_builder_new();
   assert(b);
   assert(!matcher_builder_add_rule(b, 0, 0, "x"));
-  assert(!matcher_builder_add_rule(b, 0, 128, "x"));
-  assert(!matcher_builder_add_rule(b, 0, 129, "x"));
+  assert(!matcher_builder_add_rule(b, 0, 1024, "x"));
+  assert(!matcher_builder_add_rule(b, 0, 1025, "x"));
   assert(!matcher_builder_add_rule(b, 0, TRANSFORM_NONE, invalid_utf8));
   assert(!matcher_builder_add_rule(b, 0, TRANSFORM_NONE, NULL));
   assert(matcher_builder_add_rule(b, 9, TRANSFORM_NONE | TRANSFORM_DELETE, "ab"));
@@ -103,7 +103,20 @@ int main(void) {
   matcher_rule_free(rule);
   matcher_free(m);
   assert(!matcher_new("{\"0\":{\"1\":\"x\"}}"));
-  assert(!matcher_new("{\"128\":{\"1\":\"x\"}}"));
+  assert(!matcher_new("{\"1024\":{\"1\":\"x\"}}"));
+  const Transform transforms[] = {TRANSFORM_DIACRITIC, TRANSFORM_CONFUSABLE, TRANSFORM_NUMBER};
+  const char *expressions[] = {"cafe", "a", "1"};
+  const char *transform_texts[] = {"café", "а", "一"};
+  for (size_t i = 0; i < 3; ++i) {
+    b = matcher_builder_new();
+    assert(b && matcher_builder_add_rule(b, 1, transforms[i], expressions[i]));
+    m = matcher_builder_build(b);
+    assert(m && matcher_is_match(m, transform_texts[i]));
+    rule = matcher_rule(m, 1);
+    assert(rule && rule->transform == transforms[i]);
+    matcher_rule_free(rule);
+    matcher_free(m);
+  }
   matcher_free(NULL);
   matcher_builder_free(NULL);
   return 0;

@@ -218,7 +218,7 @@ fn transformed_literals_at_source_chunk_boundaries() {
     let long_needle = "q".repeat(129);
     let roman_char = P::ROMANIZE_CHAR.apply("中q").trim().to_owned();
     for (transform, needle, source, dense) in [
-        (P::ROMANIZE, "zhongq", "中q", "界"),
+        (P::ROMANIZE, "zhong q", "中q", "界"),
         (P::ROMANIZE_CHAR, roman_char.as_str(), "中q", "界"),
         (P::EMOJI_NORM, "fireq", "🔥q", "🔥"),
         (P::VARIANT_NORM, "国台", "國臺", "體"),

@@ -3,32 +3,53 @@ use std::borrow::Cow;
 use super::{
     Projected, ProjectionBuffer, TextBuffer, Transform,
     mapping::{
-        DELETE, EMOJI, Mapping, NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, ROMANIZE, ROMANIZE_CHAR,
+        CONFUSABLE, DELETE, DELETE_KEEP_EMOJI, DIACRITIC, EMOJI, Mapping, NORMALIZE,
+        NORMALIZE_ASCII_LOWERCASE_ONLY, NORMALIZE_KEEP_EMOJI, NUMBER, ROMANIZE, ROMANIZE_CHAR,
         VARIANT, emit_composed_char, may_change, may_change_ascii, transform_with,
     },
 };
 
-const STAGES: [&Mapping; 6] = [
+pub(super) const STAGES: [&Mapping; 9] = [
     &VARIANT,
     &DELETE,
     &NORMALIZE,
+    &DIACRITIC,
+    &CONFUSABLE,
+    &NUMBER,
     &ROMANIZE,
     &ROMANIZE_CHAR,
     &EMOJI,
 ];
 
 impl Transform {
+    // Public bits 4..6 predate bits 7..9. Swap these blocks for execution
+    // and prefix comparisons. The permutation is its own inverse.
+    pub(super) fn ordered_bits(self) -> u16 {
+        let b = self.bits();
+        (b & 0x0e) | ((b & 0x70) << 3) | ((b & 0x380) >> 3)
+    }
+
+    pub(super) fn from_ordered(bits: u16) -> Self {
+        Self::from_bits_retain(Self::from_bits_retain(bits).ordered_bits())
+    }
+
+    pub(super) fn protects_emoji(self) -> bool {
+        self.contains(Self::EMOJI_NORM) && self.intersects(Self::DELETE | Self::NORMALIZE)
+    }
+
     pub(super) fn stages(self) -> impl Iterator<Item = &'static Mapping> {
-        // Bits 1 through 6 index STAGES; bit 0 is NONE and unknown bits are
-        // ignored.
-        let mut bits = (self & (Self::all() - Self::NONE)).bits();
+        let mut bits = self.ordered_bits();
         std::iter::from_fn(move || {
             if bits == 0 {
                 return None;
             }
             let index = bits.trailing_zeros() as usize - 1;
             bits &= bits - 1;
-            Some(STAGES[index])
+            Some(match index {
+                1 if self.contains(Self::EMOJI_NORM) => &DELETE_KEEP_EMOJI,
+                2 if self.contains(Self::EMOJI_NORM) => &NORMALIZE_KEEP_EMOJI,
+                _ => STAGES[index],
+            })
         })
     }
 
@@ -72,7 +93,7 @@ impl Transform {
         limit: usize,
         mut consume: impl FnMut(&[u8]) -> bool,
     ) -> Option<bool> {
-        const MAX_STAGES: usize = 6;
+        const MAX_STAGES: usize = STAGES.len();
         // Work counts mapping lookups and terminal consumer calls. Terminal
         // replacements are passed through as whole byte slices.
         const MAX_WORK: usize = 96;

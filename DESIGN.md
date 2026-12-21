@@ -123,12 +123,30 @@ flowchart LR
     T[Original UTF-8] --> V[VariantNorm]
     V --> D[Delete]
     D --> N[Normalize]
-    N --> R[Romanize]
-    R --> C[RomanizeChar]
-    C --> E[EmojiNorm]
+    N --> A[Diacritic]
+    A --> F[Confusable]
+    F --> B[Number]
+    B --> R[Romanize or RomanizeChar]
+    R --> E[EmojiNorm]
 ```
 
-Only enabled stages run, in bit order. Unchanged text can be borrowed. Delete also
+Only enabled stages run. The pipeline permutes the public mask into execution
+order for traversal and shared-prefix comparisons. The two romanization modes
+are alternatives. A combined mask canonicalizes to Romanize. Unchanged text
+can be borrowed.
+
+Each mapping consumes one Unicode scalar. Normalize applies NFKC and case
+folding to that scalar. It cannot compose adjacent scalars. Diacritic removes
+Latin accents and combining marks in U+0300..U+036F. Confusable maps selected
+non-ASCII lookalikes to lowercase Latin letters. Number converts digit characters
+and selected Chinese digits individually. It does no arithmetic on units.
+
+EmojiNorm reserves its source characters during Delete and Normalize. Those
+stages cannot share an ordinary deletion or normalization prefix. The
+necessary-substring filter falls back to exact evaluation for these groups.
+For example, a rule `a🔥b` can match `a-🔥b` with Delete and EmojiNorm.
+
+Delete also
 supplies a companion view without deletion, and literals are compiled without the
 Delete stage so punctuation in rules remains searchable. For example, `ab&a-b` on
 `中a-b` obtains `ab` from the deleted view and `a-b` from the original. Both project

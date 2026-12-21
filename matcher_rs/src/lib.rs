@@ -52,7 +52,7 @@ impl Match {
 #[non_exhaustive]
 pub enum MatcherError {
     AutomatonBuild { reason: String },
-    InvalidTransform { bits: u8 },
+    InvalidTransform { bits: u16 },
     DuplicateId { id: RuleId },
     EmptyPatterns,
     InvalidRule { id: RuleId, reason: RuleError },

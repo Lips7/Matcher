@@ -62,22 +62,23 @@ Matchers also support pickle. The builder drains its rules on every build attemp
 * `DELETE`: Delete all punctuation, special characters, separator characters, and configured control/format codepoints. Based on [TEXT_DELETE](../matcher_rs/process_map/TEXT-DELETE.txt).
   * `hello, world!` -> `helloworld`
   * `《你∷好》` -> `你好`
-* `NORMALIZE`: Normalize all English character variations and number variations to basic characters. Based on [NORM](../matcher_rs/process_map/NORM.txt) and [NUM_NORM](../matcher_rs/process_map/NUM-NORM.txt).
-  * `ＡＢⅣ①℉` -> `ab41°f`
-  * `ⅠⅡⅢ` -> `123`
+* `NORMALIZE`: Apply scalar NFKC normalization and case folding.
+  * `ＡＢⅣ①℉` -> `abiv1°f`
+  * `ⅠⅡⅢ` -> `iiiiii`
 * `ROMANIZE`: Convert CJK characters to space-separated romanization (Pinyin, Romaji, RR). Based on [ROMANIZE](../matcher_rs/process_map/ROMANIZE.txt).
-  * `你好` -> ` ni hao`
-  * `西安` -> ` xi an`
+  * `你好` -> ` ni  hao `
+  * `西安` -> ` xi  an `
 * `ROMANIZE_CHAR`: Convert CJK characters to romanized form without boundary spaces. Based on [ROMANIZE](../matcher_rs/process_map/ROMANIZE.txt).
   * `你好` -> `nihao`
   * `西安` -> `xian`
 * `EMOJI_NORM`: Convert emoji to English words (CLDR short names) and strip modifiers. Based on [EMOJI_NORM](../matcher_rs/process_map/EMOJI_NORM.txt).
   * `👍🏽` -> `thumbs_up`
   * `🔥` -> `fire`
+* `DIACRITIC` (128), `CONFUSABLE` (256), and `NUMBER` (512): strip diacritics, map confusable characters, and normalize numbers respectively.
 
 `Transform` is a Python `enum.IntFlag`. Combine flags with `|`. Values are validated when rules are added. `NONE` is removed from combinations containing other flags. Pre-defined combinations like `DELETE_NORMALIZE` and `VARIANT_NORM_DELETE_NORMALIZE` are provided for convenience.
 
-Choose the romanization flag that matches the desired word boundaries.
+When both romanization modes are set, `ROMANIZE` wins. See [transform order and limitations](../matcher_rs/README.md#choosing-transforms).
 
 ## Error Handling
 

@@ -57,7 +57,7 @@ impl CompiledRule {
     pub(crate) fn id(&self) -> RuleId {
         self.id
     }
-    pub(crate) fn position_key(&self) -> (u8, u32) {
+    pub(crate) fn position_key(&self) -> (u16, u32) {
         (self.transform.bits(), self.id)
     }
 }

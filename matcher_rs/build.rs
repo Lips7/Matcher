@@ -10,38 +10,44 @@ fn main() {
 
     // Bits correspond to Transform. Scalars outside the BMP use the full
     // mapping lookup at runtime.
-    let mut bmp_mask = vec![0u8; 0x10000];
-    for (name, sources, prefix, bit) in [
-        ("variant", &["VARIANT_NORM.txt"][..], false, 2),
-        ("normalize", &["NORM.txt", "NUM-NORM.txt"][..], false, 8),
-        ("romanize", &["ROMANIZE.txt"][..], true, 16),
-        ("romanize_char", &["ROMANIZE.txt"][..], false, 32),
-        ("emoji", &["EMOJI_NORM.txt"][..], true, 64),
-        ("delete", &["TEXT-DELETE.txt"][..], false, 4),
+    let mut bmp_mask = vec![0u16; 0x10000];
+    for (name, source, bit) in [
+        ("variant", "VARIANT_NORM.txt", 2),
+        ("normalize", "NORM.txt", 8),
+        ("diacritic", "DIACRITIC.txt", 128),
+        ("confusable", "CONFUSABLE.txt", 256),
+        ("number", "NUM-NORM.txt", 512),
+        ("romanize", "ROMANIZE.txt", 16),
+        ("romanize_char", "ROMANIZE.txt", 32),
+        ("emoji", "EMOJI_NORM.txt", 64),
+        ("delete", "TEXT-DELETE.txt", 4),
     ] {
         let mut pairs = BTreeMap::<char, String>::new();
-        for source in sources {
-            let input = fs::read_to_string(data.join(source)).expect("read transform data");
-            for line in input.lines().filter(|line| !line.is_empty()) {
-                if name == "delete" {
-                    let hex = line.strip_prefix("U+").expect("delete codepoint");
-                    let codepoint = u32::from_str_radix(hex, 16).expect("hexadecimal codepoint");
-                    if let Some(ch) = char::from_u32(codepoint) {
-                        pairs.insert(ch, String::new());
-                    }
-                    continue;
+        let input = fs::read_to_string(data.join(source)).expect("read transform data");
+        for line in input.lines().filter(|line| !line.is_empty()) {
+            if name == "delete" {
+                let hex = line.strip_prefix("U+").expect("delete codepoint");
+                let codepoint = u32::from_str_radix(hex, 16).expect("hexadecimal codepoint");
+                if let Some(ch) = char::from_u32(codepoint) {
+                    pairs.insert(ch, String::new());
                 }
-                let (key, replacement) = line.split_once('\t').expect("tab-separated transform");
-                let mut chars = key.chars();
-                let ch = chars.next().expect("transform key");
-                assert!(chars.next().is_none(), "non-scalar transform key");
-                let value = if prefix && !replacement.is_empty() {
-                    format!(" {replacement}")
-                } else {
-                    replacement.to_owned()
-                };
-                pairs.insert(ch, value);
+                continue;
             }
+            let (key, replacement) = line.split_once('\t').expect("tab-separated transform");
+            let mut chars = key.chars();
+            let ch = chars.next().expect("transform key");
+            assert!(chars.next().is_none(), "non-scalar transform key");
+            let value = if name == "romanize" {
+                format!(" {replacement} ")
+            } else if name == "emoji" && !replacement.is_empty() {
+                format!(" {replacement}")
+            } else {
+                replacement.to_owned()
+            };
+            assert!(
+                pairs.insert(ch, value).is_none(),
+                "duplicate key {ch:?} in {name}"
+            );
         }
 
         if name == "normalize" {
@@ -132,5 +138,12 @@ fn main() {
         }
         fs::write(out.join(format!("{name}.values")), values).unwrap();
     }
-    fs::write(out.join("transform_bmp_mask.bin"), bmp_mask).unwrap();
+    fs::write(
+        out.join("transform_bmp_mask.bin"),
+        bmp_mask
+            .into_iter()
+            .flat_map(u16::to_le_bytes)
+            .collect::<Vec<_>>(),
+    )
+    .unwrap();
 }

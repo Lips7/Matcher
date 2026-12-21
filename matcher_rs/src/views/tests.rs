@@ -117,7 +117,7 @@ fn identity_projection_survives_ascii_edits_before_width_changes() {
     assert!(ascii.has_identity_offsets());
     assert_eq!(ascii.original(1..3), 1..3);
 
-    let expanded = Transform::NORMALIZE.projected("AÆ~B");
+    let expanded = (Transform::NORMALIZE | Transform::CONFUSABLE).projected("AÆ~B");
     assert_eq!(expanded.text, "aae~b");
     assert_eq!(expanded.original(0..1), 0..1);
     assert_eq!(expanded.original(1..2), 1..3);
@@ -143,7 +143,8 @@ fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
     let sigma = Transform::NORMALIZE.projected("ΣΣ");
     assert_eq!(sigma.text, "σσ");
     assert!(sigma.has_identity_offsets());
-    let twice = sigma.transform(&NORMALIZE).unwrap();
+    assert!(sigma.transform(&NORMALIZE).is_none());
+    let twice = sigma.transform(&mapping::CONFUSABLE).unwrap();
     assert_eq!(twice.text, "oo");
     assert_eq!(twice.original(0..1), 0..2);
     assert_eq!(twice.original(1..2), 2..4);
@@ -160,7 +161,7 @@ fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
 fn names_and_normalization_preserve_iteration() {
     assert_eq!(Transform::default(), Transform::empty());
     assert!(Transform::checked(0).is_err());
-    assert!(Transform::checked(128).is_err());
+    assert!(Transform::checked(1024).is_err());
     assert_eq!(
         Transform::from_name("DELETE_NORMALIZE"),
         Some(Transform::DELETE_NORMALIZE)
@@ -188,6 +189,10 @@ fn names_and_normalization_preserve_iteration() {
         Transform::DELETE | Transform::NORMALIZE
     );
     assert_eq!(Transform::checked(1).unwrap(), Transform::NONE);
+    assert_eq!(
+        Transform::checked((Transform::ROMANIZE | Transform::ROMANIZE_CHAR).bits()).unwrap(),
+        Transform::ROMANIZE
+    );
     assert_eq!(Transform::empty().to_string(), "");
     assert_eq!(composite.to_string(), "none_variant_norm_delete");
 }
@@ -198,7 +203,11 @@ fn transform_serde_uses_validated_bits() {
     let flags = Transform::VARIANT_NORM | Transform::DELETE;
     assert_eq!(serde_json::to_string(&flags).unwrap(), "6");
     assert_eq!(serde_json::from_str::<Transform>("6").unwrap(), flags);
-    assert!(serde_json::from_str::<Transform>("128").is_err());
+    assert_eq!(
+        serde_json::from_str::<Transform>("896").unwrap(),
+        Transform::DIACRITIC | Transform::CONFUSABLE | Transform::NUMBER
+    );
+    assert!(serde_json::from_str::<Transform>("1024").is_err());
 }
 
 #[test]
@@ -222,7 +231,7 @@ fn projected_and_plain_views_agree_for_every_pipeline() {
         ),
         "ABC-123! text_45 / TEST@domain.com #[]() ~ ".repeat(256),
     ] {
-        for bits in 0..64 {
+        for bits in 0..512 {
             let pipeline = Transform::from_bits(bits << 1).unwrap();
             assert_eq!(
                 pipeline.projected(&text).text,
@@ -235,7 +244,7 @@ fn projected_and_plain_views_agree_for_every_pipeline() {
 
 #[test]
 fn reverse_source_ranges_match_projection() {
-    for input in ["aＡﬃß國中🔥\u{fe0f}𐀀z", "!a-b!c!", "!!中!文!"] {
+    for input in ["aＡﬃß國中🔥\u{fe0f}𐀀zé\u{301}а一", "!a-b!c!", "!!中!文!"] {
         for stage in [
             Transform::VARIANT_NORM,
             Transform::DELETE,
@@ -243,6 +252,9 @@ fn reverse_source_ranges_match_projection() {
             Transform::ROMANIZE,
             Transform::ROMANIZE_CHAR,
             Transform::EMOJI_NORM,
+            Transform::DIACRITIC,
+            Transform::CONFUSABLE,
+            Transform::NUMBER,
         ] {
             let view = stage.projected(input);
             let boundaries: Vec<_> = view
@@ -276,16 +288,27 @@ fn stages_preserve_order_for_all_retained_bits() {
         (Transform::VARIANT_NORM, &VARIANT),
         (Transform::DELETE, &DELETE),
         (Transform::NORMALIZE, &NORMALIZE),
+        (Transform::DIACRITIC, &mapping::DIACRITIC),
+        (Transform::CONFUSABLE, &mapping::CONFUSABLE),
+        (Transform::NUMBER, &mapping::NUMBER),
         (Transform::ROMANIZE, &ROMANIZE),
         (Transform::ROMANIZE_CHAR, &ROMANIZE_CHAR),
         (Transform::EMOJI_NORM, &EMOJI),
     ];
-    for bits in 0..=u8::MAX {
+    for bits in 0..=2047 {
         let transform = Transform::from_bits_retain(bits);
         let expected: Vec<_> = ordered
             .iter()
             .filter(|(flag, _)| transform.contains(*flag))
-            .map(|(_, stage)| *stage)
+            .map(|(flag, stage)| match *flag {
+                Transform::DELETE if transform.contains(Transform::EMOJI_NORM) => {
+                    &mapping::DELETE_KEEP_EMOJI
+                }
+                Transform::NORMALIZE if transform.contains(Transform::EMOJI_NORM) => {
+                    &mapping::NORMALIZE_KEEP_EMOJI
+                }
+                _ => *stage,
+            })
             .collect();
         let actual: Vec<_> = transform.stages().collect();
         assert_eq!(actual.len(), expected.len(), "{bits:#010b}");

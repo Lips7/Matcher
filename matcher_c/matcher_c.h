@@ -15,7 +15,7 @@ extern "C" {
 typedef struct Matcher Matcher;
 typedef struct MatcherBuilder MatcherBuilder;
 
-typedef uint8_t Transform;
+typedef uint16_t Transform;
 #define TRANSFORM_NONE 1
 #define TRANSFORM_VARIANT_NORM 2
 #define TRANSFORM_DELETE 4
@@ -25,6 +25,9 @@ typedef uint8_t Transform;
 #define TRANSFORM_ROMANIZE 16
 #define TRANSFORM_ROMANIZE_CHAR 32
 #define TRANSFORM_EMOJI_NORM 64
+#define TRANSFORM_DIACRITIC 128
+#define TRANSFORM_CONFUSABLE 256
+#define TRANSFORM_NUMBER 512
 
 typedef struct {
   uint32_t id;

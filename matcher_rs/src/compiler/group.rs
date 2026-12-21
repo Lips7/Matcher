@@ -251,7 +251,7 @@ mod tests {
         for (text, expected, first) in [
             ("XX ALPHA beta", vec![0, 1], Some((0, 3..8))),
             ("😀 ﬃ BETA", vec![1, 4], Some((4, 5..8))),
-            ("😀 Æ ALPHA", vec![0, 16], Some((16, 5..7))),
+            ("😀 Æ ALPHA", vec![0], Some((0, 8..13))),
             ("KILO ẞ", vec![9, 17], Some((9, 0..6))),
             ("nothing here", vec![], None),
         ] {

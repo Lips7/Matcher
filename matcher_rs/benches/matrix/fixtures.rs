@@ -2,7 +2,7 @@ use matcher_rs::Matcher;
 
 pub struct Case {
     pub name: &'static str,
-    pub rules: Vec<(u8, u32, String)>,
+    pub rules: Vec<(u16, u32, String)>,
     pub text: String,
     pub expected: usize,
 }
@@ -622,7 +622,7 @@ fn cjk_dictionary_cases() -> Vec<Case> {
     ]
 }
 
-fn case(name: &'static str, bits: u8, pattern: &str, text: &str, expected: usize) -> Case {
+fn case(name: &'static str, bits: u16, pattern: &str, text: &str, expected: usize) -> Case {
     Case {
         name,
         rules: vec![(bits, 0, pattern.into())],

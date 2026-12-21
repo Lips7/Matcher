@@ -41,7 +41,7 @@ pub(super) fn rule_views(
 
 pub(super) enum InputPlan {
     Separate,
-    Identity(Box<(u8, Group)>),
+    Identity(Box<(u16, Group)>),
     Filter(Box<Required>),
 }
 
@@ -113,7 +113,7 @@ impl Compiled {
     pub(crate) fn query_groups_with_mask<'a>(
         &'a self,
         text: &str,
-        mask: Option<u8>,
+        mask: Option<u16>,
     ) -> impl Iterator<Item = &'a Group> {
         let (mut delete, mut variant_delete) = (None, None);
         self.input_groups(text).iter().filter(move |group| {

@@ -49,7 +49,7 @@ pub struct MatchList {
 #[repr(C)]
 pub struct CRule {
     pub id: u32,
-    pub transform: u8,
+    pub transform: u16,
     pub expression: *mut u8,
     pub expression_len: usize,
 }
@@ -114,7 +114,7 @@ pub extern "C" fn matcher_builder_new() -> *mut CBuilder {
 pub unsafe extern "C" fn matcher_builder_add_rule(
     b: *mut CBuilder,
     id: u32,
-    transform: u8,
+    transform: u16,
     expression: *const c_char,
 ) -> bool {
     guard(false, || unsafe {

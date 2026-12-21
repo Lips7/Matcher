@@ -1,9 +1,9 @@
 # /// script
-# requires-python = ">=3.10"
+# requires-python = "==3.13.*"
 # dependencies = [
-#   "opencc",
-#   "pypinyin",
-#   "requests",
+#   "opencc==1.2.0",
+#   "pypinyin==0.55.0",
+#   "requests==2.32.5",
 # ]
 # ///
 """Generate matcher_rs/process_map/*.txt from OpenCC, Unihan, and pypinyin.
@@ -16,14 +16,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.metadata
 import io
 import json
-import math
 import sys
 import unicodedata
 import zipfile
-from fractions import Fraction
 from pathlib import Path
 
 import opencc
@@ -54,12 +53,23 @@ DELETE_CATEGORIES = frozenset(
         "Zs",
     }
 )
-MAX_FRACTION_DENOMINATOR = 1000
-NUMERIC_FRACTION_EPSILON = 1e-12
 VARIANT_NORM_CONFIGS = ("t2s", "tw2s", "hk2s")
 
-UNIHAN_ZIP_URL = "https://unicode.org/Public/UCD/latest/ucd/Unihan.zip"
-CONFUSABLES_URL = "https://www.unicode.org/Public/security/latest/confusables.txt"
+UNIHAN_ZIP_URL = "https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip"
+CONFUSABLES_URL = "https://www.unicode.org/Public/security/15.1.0/confusables.txt"
+SOURCE_SHA256 = {
+    UNIHAN_ZIP_URL: "f7a48b2b545acfaa77b2d607ae28747404ce02baefee16396c5d2d7a8ef34b5e",
+    CONFUSABLES_URL: "8289f833e4cf78fde56b2080dc0e42934ef5182c9c3f4dd1fbdf2bced69fd5ed",
+}
+
+
+def download_verified(url: str) -> bytes:
+    response = requests.get(url, timeout=60)
+    response.raise_for_status()
+    data = response.content
+    if hashlib.sha256(data).hexdigest() != SOURCE_SHA256[url]:
+        raise ValueError(f"Checksum mismatch for {url}")
+    return data
 
 # ---------------------------------------------------------------------------
 # Kana → Romaji tables (Modified Hepburn)
@@ -222,83 +232,25 @@ def iter_scalar_chars() -> list[str]:
     ]
 
 
-def format_numeric_value(value: float) -> str:
-    if not math.isfinite(value):
-        raise ValueError(f"unsupported numeric value: {value!r}")
-    if isinstance(value, int) or value.is_integer():
-        return str(int(value))
-
-    fraction = Fraction(value).limit_denominator(MAX_FRACTION_DENOMINATOR)
-    if abs(float(fraction) - value) <= NUMERIC_FRACTION_EPSILON:
-        return f"{fraction.numerator}/{fraction.denominator}"
-    return format(value, ".15g")
-
-
 # ---------------------------------------------------------------------------
 # Unihan data download and parsing
 # ---------------------------------------------------------------------------
 
-_unihan_cache: dict[str, dict[int, str]] | None = None
-
-
-def _download_unihan() -> dict[str, dict[int, str]]:
-    """Download and parse Unihan.zip, returning {field_name: {codepoint: value}}."""
-    global _unihan_cache
-    if _unihan_cache is not None:
-        return _unihan_cache
-
-    print("Downloading Unihan.zip from unicode.org...", file=sys.stderr)
-    resp = requests.get(UNIHAN_ZIP_URL, timeout=60)
-    resp.raise_for_status()
-
-    fields: dict[str, dict[int, str]] = {}
-    with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
-        for name in zf.namelist():
-            if not name.endswith(".txt"):
-                continue
-            with zf.open(name) as f:
-                for raw_line in f:
-                    line = raw_line.decode("utf-8").strip()
-                    if not line or line.startswith("#"):
-                        continue
-                    parts = line.split("\t", 2)
-                    if len(parts) < 3:
-                        continue
-                    cp_str, field, value = parts
-                    cp = int(cp_str.removeprefix("U+"), 16)
-                    fields.setdefault(field, {})[cp] = value
-
-    _unihan_cache = fields
-    return fields
-
-
 def _parse_unihan_simplified_variants() -> dict[int, int]:
-    """Parse kSimplifiedVariant: Kyūjitai → Shinjitai for JP-only kanji."""
-    unihan = _download_unihan()
-    raw = unihan.get("kSimplifiedVariant", {})
-    result: dict[int, int] = {}
-    for cp, value in raw.items():
-        # kSimplifiedVariant can list multiple codepoints; take first only
-        first = value.split()[0] if value else ""
-        if first.startswith("U+"):
-            target = int(first.removeprefix("U+"), 16)
-            if target != cp:
-                result[cp] = target
-    return result
-
-
-def _parse_unihan_hangul() -> dict[int, int]:
-    """Parse kHangul: Hanja → Hangul syllable."""
-    unihan = _download_unihan()
-    raw = unihan.get("kHangul", {})
-    result: dict[int, int] = {}
-    for cp, value in raw.items():
-        # kHangul format: "한:0E" or just "한", possibly multiple separated by space
-        first = value.split()[0]
-        hangul_char = first.split(":")[0]
-        if len(hangul_char) == 1:
-            target = ord(hangul_char)
-            if target != cp:
+    """Use the first kSimplifiedVariant candidate where OpenCC has no mapping."""
+    data = download_verified(UNIHAN_ZIP_URL)
+    result = {}
+    with (
+        zipfile.ZipFile(io.BytesIO(data)) as archive,
+        archive.open("Unihan_Variants.txt") as stream,
+    ):
+        for line in stream:
+            if b"\tkSimplifiedVariant\t" not in line:
+                continue
+            source, _, candidates = line.split(b"\t", 2)
+            cp = int(source.removeprefix(b"U+"), 16)
+            target = int(candidates.split()[0].removeprefix(b"U+"), 16)
+            if cp != target:
                 result[cp] = target
     return result
 
@@ -314,20 +266,19 @@ def _download_confusables() -> dict[int, str]:
     """Download Unicode confusables table, returning {source_codepoint: target_string}.
 
     Only includes single-codepoint sources whose target is all ASCII Latin (a-z/A-Z).
-    Used as a fallback in Normalize to resolve Greek/Cyrillic lookalikes to Latin.
+    Used by the independent confusable transform.
     """
     global _confusables_cache
     if _confusables_cache is not None:
         return _confusables_cache
 
     print("Downloading confusables.txt from unicode.org...", file=sys.stderr)
-    resp = requests.get(CONFUSABLES_URL, timeout=30)
-    resp.raise_for_status()
+    data = download_verified(CONFUSABLES_URL)
 
     combining_categories = frozenset({"Mn", "Mc", "Me"})
     ascii_latin = set(range(0x41, 0x5B)) | set(range(0x61, 0x7B))
     result: dict[int, str] = {}
-    for line in resp.text.splitlines():
+    for line in data.decode("utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -339,7 +290,7 @@ def _download_confusables() -> dict[int, str]:
         if len(src_cps) != 1:
             continue
         src_cp = src_cps[0]
-        if src_cp in ascii_latin:
+        if src_cp < 0x80:
             continue
         # Strip combining marks from target (e.g. η → n̩ becomes n)
         raw_target = "".join(chr(cp) for cp in tgt_cps)
@@ -355,7 +306,7 @@ def _download_confusables() -> dict[int, str]:
 
 
 # ---------------------------------------------------------------------------
-# VariantNorm: merged Chinese + Japanese + Korean variant normalization
+# VariantNorm: OpenCC, Unihan simplified variants and half-width katakana
 # ---------------------------------------------------------------------------
 
 def build_variant_norm_map(chars: list[str]) -> dict[str, str]:
@@ -372,9 +323,8 @@ def build_variant_norm_map(chars: list[str]) -> dict[str, str]:
                 continue
             mapping[char] = converted
 
-    # 2. Japanese Kyūjitai → Shinjitai (skip codepoints already in Chinese map)
-    kyujitai = _parse_unihan_simplified_variants()
-    for cp, target_cp in sorted(kyujitai.items()):
+    # 2. Unihan fallback across shared CJK ideographs.
+    for cp, target_cp in _parse_unihan_simplified_variants().items():
         char = chr(cp)
         if char not in mapping:
             target = chr(target_cp)
@@ -391,70 +341,77 @@ def build_variant_norm_map(chars: list[str]) -> dict[str, str]:
     # codepoints overlap with common CJK ideographs (e.g. 西安 Xi'an → 서안).
     # Hanja is a pronunciation/script conversion, not variant normalization.
 
-    return mapping
+    return collapse_variants(mapping)
+
+
+def collapse_variants(mapping: dict[str, str]) -> dict[str, str]:
+    """Resolve chains and cycles to a single representative per component."""
+    result: dict[str, str] = {}
+    for start in sorted(mapping):
+        path: list[str] = []
+        current = start
+        while current in mapping and current not in result and current not in path:
+            path.append(current)
+            current = mapping[current]
+        if current in result:
+            target = result[current]
+        elif current in path:
+            cycle = path[path.index(current):]
+            target = "么" if "么" in cycle else min(cycle)
+        else:
+            target = current
+        for char in path:
+            result[char] = target
+    return {char: target for char, target in result.items() if char != target}
 
 
 # ---------------------------------------------------------------------------
-# Delete / Normalize / NumNorm (unchanged)
+# Delete and independent normalization maps
 # ---------------------------------------------------------------------------
 
 def build_text_delete_codepoints(chars: list[str]) -> list[int]:
     return [ord(char) for char in chars if unicodedata.category(char) in DELETE_CATEGORIES]
 
 
-def build_norm_map(chars: list[str], num_norm: dict[str, str]) -> dict[str, str]:
-    combining_categories = frozenset({"Mn", "Mc", "Me"})
-    mapping: dict[str, str] = {}
-
-    # Pass 1: NFKD → strip combining marks → NFKC → casefold
+def build_norm_map(chars: list[str]) -> dict[str, str]:
+    mapping = {}
     for char in chars:
-        # Skip codepoints already handled by NUM-NORM (which takes priority
-        # at build time because it is loaded second into the same HashMap).
-        if char in num_norm:
-            continue
-        nfkd = unicodedata.normalize("NFKD", char)
-        stripped = "".join(
-            c for c in nfkd if unicodedata.category(c) not in combining_categories
-        )
-        normalized = unicodedata.normalize("NFKC", stripped).casefold()
-        if normalized and normalized != char:
+        normalized = unicodedata.normalize("NFKC", char).casefold()
+        if normalized != char:
             mapping[char] = normalized
-
-    # Pass 2: resolve non-ASCII endpoints via Unicode confusables (UTS #39).
-    # When NFKC+casefold leaves a character mapped to a non-ASCII lookalike
-    # (e.g. Greek η, Cyrillic а), fall back to the confusables table to reach
-    # the Latin equivalent. Never overrides an existing ASCII mapping.
-    confusables = _download_confusables()
-    for char in chars:
-        if char in num_norm:
-            continue
-        # Never remap ASCII characters themselves
-        if char.isascii():
-            continue
-        if char in mapping and mapping[char].isascii():
-            continue
-        cp = ord(char)
-        if cp not in confusables:
-            continue
-        target = confusables[cp].casefold()
-        if not target or target == char:
-            continue
-        if target.isascii():
-            mapping[char] = target
-
     return mapping
+
+
+def build_diacritic_map(chars: list[str]) -> dict[str, str]:
+    mapping = {}
+    for char in chars:
+        if 0x0300 <= ord(char) <= 0x036F and unicodedata.category(char) == "Mn":
+            mapping[char] = ""
+        elif "LATIN" in unicodedata.name(char, ""):
+            decomposed = unicodedata.normalize("NFD", char)
+            stripped = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+            if stripped != char:
+                mapping[char] = stripped
+    return mapping
+
+
+def build_confusable_map() -> dict[str, str]:
+    return {chr(cp): target.casefold() for cp, target in _download_confusables().items()}
 
 
 def build_num_norm_map(chars: list[str]) -> dict[str, str]:
     mapping: dict[str, str] = {}
     for char in chars:
         try:
-            numeric = unicodedata.numeric(char)
+            numeric = unicodedata.digit(char)
         except ValueError:
             continue
-        rendered = format_numeric_value(numeric)
+        rendered = str(numeric)
         if rendered != char:
             mapping[char] = rendered
+    for digit, characters in enumerate(("零〇", "一壹", "二贰貳", "三叁參", "四肆", "五伍", "六陆陸", "七柒", "八捌", "九玖")):
+        for char in characters:
+            mapping[char] = str(digit)
     return mapping
 
 
@@ -521,9 +478,10 @@ def build_romanize_map() -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 CLDR_ANNOTATIONS_URL = (
-    "https://raw.githubusercontent.com/unicode-org/cldr/main"
+    "https://raw.githubusercontent.com/unicode-org/cldr/release-48"
     "/common/annotations/en.xml"
 )
+SOURCE_SHA256[CLDR_ANNOTATIONS_URL] = "8511aadd046fdba2f0ffe590266ced8bbf48175ad139b2675d85d7141057b235"
 
 # Emoji modifier codepoints to strip (map to empty string).
 EMOJI_MODIFIER_CODEPOINTS = {
@@ -538,9 +496,7 @@ REGIONAL_INDICATOR_BASE = 0x1F1E6
 
 
 def _download_cldr_annotations() -> str:
-    resp = requests.get(CLDR_ANNOTATIONS_URL, timeout=30)
-    resp.raise_for_status()
-    return resp.text
+    return download_verified(CLDR_ANNOTATIONS_URL).decode("utf-8")
 
 
 def _parse_cldr_tts(xml_text: str) -> dict[str, str]:
@@ -604,6 +560,13 @@ def render_mapping(mapping: dict[str, str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def audit_idempotence(name: str, mapping: dict[str, str]) -> None:
+    for source, target in mapping.items():
+        repeated = "".join(mapping.get(char, char) for char in target)
+        if repeated != target:
+            raise ValueError(f"{name} is not idempotent at {source!r}: {target!r} -> {repeated!r}")
+
+
 def render_codepoints(codepoints: list[int]) -> str:
     return "\n".join(f"U+{codepoint:04X}" for codepoint in sorted(codepoints)) + "\n"
 
@@ -615,21 +578,32 @@ def collect_outputs(root: Path) -> tuple[dict[Path, str], dict[str, str | dict[s
     variant_norm = build_variant_norm_map(chars)
     text_delete = build_text_delete_codepoints(chars)
     num_norm = build_num_norm_map(chars)
-    norm = build_norm_map(chars, num_norm)
+    norm = build_norm_map(chars)
+    diacritic = build_diacritic_map(chars)
+    confusable = build_confusable_map()
     romanize = build_romanize_map()
     emoji_norm = build_emoji_norm_map()
+
+    for name, mapping in (
+        ("variant_norm", variant_norm), ("norm", norm), ("diacritic", diacritic),
+        ("confusable", confusable), ("num_norm", num_norm),
+        ("romanize", romanize), ("emoji_norm", emoji_norm),
+    ):
+        audit_idempotence(name, mapping)
 
     outputs = {
         process_map_dir / "VARIANT_NORM.txt": render_mapping(variant_norm),
         process_map_dir / "TEXT-DELETE.txt": render_codepoints(text_delete),
         process_map_dir / "NORM.txt": render_mapping(norm),
+        process_map_dir / "DIACRITIC.txt": render_mapping(diacritic),
+        process_map_dir / "CONFUSABLE.txt": render_mapping(confusable),
         process_map_dir / "NUM-NORM.txt": render_mapping(num_norm),
         process_map_dir / "ROMANIZE.txt": render_mapping(romanize),
         process_map_dir / "EMOJI_NORM.txt": render_mapping(emoji_norm),
     }
 
     manifest = {
-        "python_version": sys.version.split()[0],
+        "python_version": ".".join(map(str, sys.version_info[:2])),
         "unicodedata_version": unicodedata.unidata_version,
         "dependencies": {
             "opencc": importlib.metadata.version("opencc"),
@@ -638,26 +612,29 @@ def collect_outputs(root: Path) -> tuple[dict[Path, str], dict[str, str | dict[s
         "variant_norm_configs": list(VARIANT_NORM_CONFIGS),
         "variant_norm_sources": [
             "opencc",
-            "unihan_kyujitai",
+            "unihan_simplified_variant",
             "halfwidth_katakana",
         ],
         "norm_sources": [
-            "nfkd_casefold",
-            "unicode_confusables",
+            "nfkc_casefold",
         ],
+        "diacritic_sources": ["latin_nfd", "combining_marks_0300_036f"],
+        "confusable_sources": ["unicode_confusables_ascii_latin"],
+        "num_norm_sources": ["unicode_digit", "chinese_digit_allowlist"],
+        "source_sha256": SOURCE_SHA256,
         "romanize_sources": [
             "pypinyin",
             "kana_romaji",
             "korean_rr",
         ],
-        "emoji_norm_sources": [
-            "cldr_annotations_derived_en",
-        ],
+        "emoji_norm_sources": ["cldr_annotations_en"],
         "delete_categories": sorted(DELETE_CATEGORIES),
         "counts": {
             "variant_norm": len(variant_norm),
             "text_delete": len(text_delete),
             "norm": len(norm),
+            "diacritic": len(diacritic),
+            "confusable": len(confusable),
             "num_norm": len(num_norm),
             "romanize": len(romanize),
             "emoji_norm": len(emoji_norm),

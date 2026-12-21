@@ -106,7 +106,7 @@ def test_constructor_rejects_non_bytes(value):
 @pytest.mark.parametrize("data", [
     b"", b"123", b"invalid", b"[]", b"{}", b'{"1":{}}',
     b'{"a":1}', b'{"a":{"b":1}}', b'{"1":[]}', b'{"1":{"2":3}}',
-    b'{"128":{"1":"hello"}}',
+    b'{"1024":{"1":"hello"}}',
 ])
 def test_constructor_rejects_invalid_tables(data):
     with pytest.raises(ValueError):
@@ -117,13 +117,16 @@ def test_constructor_rejects_invalid_tables(data):
     (Transform.VARIANT_NORM, "测试", "測試", True),
     (Transform.VARIANT_NORM, "測試", "测试", True),
     (Transform.DELETE, "你好", "你！好", True),
-    (Transform.NORMALIZE, "ab41°f", "ＡＢⅣ①℉", True),
+    (Transform.NORMALIZE, "abiv1°f", "ＡＢⅣ①℉", True),
     (Transform.ROMANIZE, "西安", "洗按", True),
     (Transform.ROMANIZE, "西安", "现", False),
     (Transform.ROMANIZE_CHAR, "西安", "洗按", True),
     (Transform.ROMANIZE_CHAR, "西安", "现", True),
     (Transform.ROMANIZE_CHAR, "西安", "xian", True),
     (Transform.EMOJI_NORM, "fire", "🔥", True),
+    (Transform.DIACRITIC, "cafe", "café", True),
+    (Transform.CONFUSABLE, "a", "а", True),
+    (Transform.NUMBER, "1", "一", True),
 ])
 def test_transformations(transform, expression, text, matches):
     table = {transform: {1: expression}}
@@ -297,7 +300,7 @@ def test_transform_intflag_and_canonical_metadata():
 
 
 def test_invalid_transform_groups_and_failed_build_drain():
-    for bits in (0, 128, 255):
+    for bits in (0, 1024, 65535):
         with pytest.raises(ValueError):
             MatcherBuilder().add_rule(1, bits, "abc")
         table = {bits: {}, 1: {1: "ok"}}
@@ -316,3 +319,10 @@ def test_invalid_transform_groups_and_failed_build_drain():
     matcher = builder.build()
     assert matcher.rule(1) is None
     assert matcher.is_match("ok")
+
+
+def test_pickle_extended_transform():
+    matcher = Matcher.from_dict({Transform.NUMBER: {1: "1"}})
+    restored = pickle.loads(pickle.dumps(matcher))
+    assert restored.is_match("一")
+    assert restored.rule(1).transform == Transform.NUMBER

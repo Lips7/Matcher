@@ -8,7 +8,7 @@ use matcher_rs::{Matcher, Transform};
 
 #[derive(Arbitrary, Debug)]
 struct FuzzInput {
-    transform_bits: u8,
+    transform_bits: u16,
     text: String,
 }
 

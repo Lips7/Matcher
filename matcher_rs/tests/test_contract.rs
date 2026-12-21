@@ -250,7 +250,7 @@ fn transformed_proofs_use_original_utf8_offsets() {
         (Pt::ROMANIZE | Pt::EMOJI_NORM, "grinning_face", "中😀", 3..7),
         (Pt::ROMANIZE | Pt::EMOJI_NORM, "zhong&face", "中😀", 0..7),
         (Pt::NORMALIZE, "s&s", "😀ß", 4..6),
-        (Pt::NORMALIZE, "1/4", "中¼", 3..5),
+        (Pt::NORMALIZE, "1⁄4", "中¼", 3..5),
     ] {
         let matcher = Matcher::builder()
             .add_rule(1, transform, rule)
@@ -893,8 +893,8 @@ fn transformed_literal_groups_agree_for_every_pipeline() {
         format!("{}中文😀", " filler".repeat(640)),
         " unrelated".repeat(640),
     ];
-    for bits in 1u8..64 {
-        // The six transformation flags occupy bits 1 through 6.
+    for bits in 1u16..512 {
+        // Exercise every nonempty subset of the nine stages.
         let transform = Pt::from_bits_retain(bits << 1);
         let matcher = Matcher::builder()
             .add_rule(1, transform, "needle|ffi")

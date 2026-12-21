@@ -13,7 +13,10 @@ public enum Transform {
   VARIANT_NORM_DELETE_NORMALIZE(0b00001110),
   ROMANIZE(0b00010000),
   ROMANIZE_CHAR(0b00100000),
-  EMOJI_NORM(0b01000000);
+  EMOJI_NORM(64),
+  DIACRITIC(128),
+  CONFUSABLE(256),
+  NUMBER(512);
 
   private final int value;
 
@@ -24,7 +27,8 @@ public enum Transform {
   /** Rejects empty masks and bits unsupported by the native engine. */
   public static void checkBits(int bits) {
     int valid = NONE.value | VARIANT_NORM.value | DELETE.value | NORMALIZE.value
-        | ROMANIZE.value | ROMANIZE_CHAR.value | EMOJI_NORM.value;
+        | ROMANIZE.value | ROMANIZE_CHAR.value | EMOJI_NORM.value
+        | DIACRITIC.value | CONFUSABLE.value | NUMBER.value;
     if (bits == 0 || (bits & ~valid) != 0) {
       throw new IllegalArgumentException("Invalid transform bits: " + bits);
     }

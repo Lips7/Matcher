@@ -12,6 +12,19 @@ import org.junit.Test;
 
 public class TestMatcher {
   @Test
+  public void extendedTransforms() {
+    Transform[] transforms = {Transform.DIACRITIC, Transform.CONFUSABLE, Transform.NUMBER};
+    String[] expressions = {"cafe", "a", "1"};
+    String[] texts = {"café", "а", "一"};
+    for (int i = 0; i < transforms.length; i++) {
+      try (Matcher matcher = new MatcherBuilder().addRule(1, transforms[i], expressions[i]).build()) {
+        assertTrue(matcher.isMatch(texts[i]));
+        assertEquals(transforms[i].getValue(), matcher.rule(1).orElseThrow().transform());
+      }
+    }
+  }
+
+  @Test
   public void queriesAndUnsignedIds() {
     long high = 0xffff_ffffL;
     try (Matcher matcher = new MatcherBuilder()
@@ -50,7 +63,8 @@ public class TestMatcher {
   @Test
   public void serializedMatcher() throws Exception {
     byte[] bytes;
-    try (Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a&b").build()) {
+    try (Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a&b")
+        .addRule(2, Transform.NUMBER, "1").build()) {
       ByteArrayOutputStream buffer = new ByteArrayOutputStream();
       try (ObjectOutputStream out = new ObjectOutputStream(buffer)) {
         out.writeObject(matcher);
@@ -60,6 +74,8 @@ public class TestMatcher {
     try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes));
         Matcher matcher = (Matcher) in.readObject()) {
       assertTrue(matcher.isMatch("a b"));
+      assertTrue(matcher.isMatch("一"));
+      assertEquals(Transform.NUMBER.getValue(), matcher.rule(2).orElseThrow().transform());
     }
   }
 
@@ -155,7 +171,7 @@ public class TestMatcher {
         assertEquals("😀", matcher.rule(1).orElseThrow().expression());
       }
     }
-    for (int bits : new int[] {0, -1, 128, 256}) {
+    for (int bits : new int[] {0, -1, 1024, 65536}) {
       assertThrowsInvalid(() -> new MatcherBuilder().addRule(1, bits, "a"));
     }
   }

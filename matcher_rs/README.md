@@ -36,6 +36,31 @@ With the optional `serde` feature, deserialize a nested map such as
 a matcher produces its canonical rule table. Reading that table rebuilds
 the indexes. Duplicate keys in the input are rejected during deserialization.
 
+## Choosing transforms
+
+Combine flags with `|`. The table follows execution order. Flags use a
+`u16` mask. Use `NONE` (1) for exact matching.
+
+| Flag | Value | Meaning |
+| --- | ---: | --- |
+| `VARIANT_NORM` | 2 | Unify configured CJK variants, such as 國 → 国 |
+| `DELETE` | 4 | Also search a view with punctuation, marks, symbols and separators removed |
+| `NORMALIZE` | 8 | Apply NFKC and case folding per scalar, such as Ａ → a and ß → ss |
+| `DIACRITIC` | 128 | Strip Latin accents and combining marks in U+0300..U+036F |
+| `CONFUSABLE` | 256 | Fold selected non-ASCII lookalikes to Latin letters |
+| `NUMBER` | 512 | Map individual digits, including 一 and 壹, to ASCII digits |
+| `ROMANIZE` | 16 | Surround each mapped syllable with spaces |
+| `ROMANIZE_CHAR` | 32 | Concatenate readings, such as 西安 → xian |
+| `EMOJI_NORM` | 64 | Map individual emoji to English names and strip configured modifiers |
+
+For example, use `NORMALIZE | DIACRITIC` to match `cafe` against `CAFÉ`.
+`NORMALIZE` alone preserves the accent. Scalar normalization cannot compose
+adjacent code points. `NUMBER` leaves units such as 十 and 京 intact.
+`ROMANIZE` takes precedence over `ROMANIZE_CHAR` when both are selected.
+Its spaces distinguish 西 from 先 when the rule contains 西. Literal ASCII
+substrings still match inside readings. Readings are context independent.
+With `EMOJI_NORM`, Delete and Normalize preserve mapped emoji for expansion.
+
 ## Batch and reusable buffers
 
 ```rust

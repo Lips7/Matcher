@@ -5,43 +5,53 @@ use super::{Projected, TextBuffer, Transform, mapping::change_mask};
 impl Transform {
     // Only skip stages preceding the first change. Its output may activate
     // later stages.
-    pub(crate) fn active_suffix(self, mask: u8) -> Self {
-        let active = self.bits() & mask & !Self::NONE.bits();
+    pub(crate) fn active_suffix(self, mask: u16) -> Self {
+        let active = self.ordered_bits() & Self::from_bits_retain(mask).ordered_bits();
         if active == 0 {
             return Self::NONE;
         }
-        Self::from_bits_retain(self.bits() & (u8::MAX << active.trailing_zeros()))
+        Self::from_ordered(self.ordered_bits() & (u16::MAX << active.trailing_zeros()))
     }
 
     pub(crate) fn first_stage(self) -> Option<Self> {
-        (self - Self::NONE).iter().next()
+        let bits = self.ordered_bits();
+        let first = Self::from_ordered(bits.isolate_lowest_one());
+        // A protected stage cannot be projected as a standalone ordinary stage.
+        (!first.is_empty()
+            && !(self.protects_emoji() && first.intersects(Self::DELETE | Self::NORMALIZE)))
+        .then_some(first)
     }
 }
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct SharedPrefixes {
     first: Transform,
-    common: [Transform; 8],
+    common: [Transform; 10],
 }
 
 // Only stages before the first differing bit form an ordered prefix.
 fn common_prefix(a: Transform, b: Transform) -> Transform {
-    let different = (a ^ b).bits();
+    let different = (a ^ b).ordered_bits();
     if different == 0 {
         return a;
     }
-    let first_difference = 1u8 << different.trailing_zeros();
-    Transform::from_bits_retain(a.bits() & (first_difference - 1))
+    let first_difference = 1u16 << different.trailing_zeros();
+    Transform::from_ordered(a.ordered_bits() & (first_difference - 1))
 }
 
 impl SharedPrefixes {
     pub(crate) fn new(pipelines: impl Iterator<Item = Transform>) -> Self {
         let mut seen = Transform::empty();
         let mut shared = Transform::empty();
-        let mut common = [Transform::empty(); 8];
+        let mut common = [Transform::empty(); 10];
         for pipeline in pipelines {
             let Some(first) = pipeline.first_stage() else {
                 continue;
+            };
+            let pipeline = if pipeline.protects_emoji() {
+                first
+            } else {
+                pipeline
             };
             let index = first.bits().trailing_zeros() as usize;
             common[index] = if seen.contains(first) {
@@ -62,7 +72,7 @@ impl SharedPrefixes {
         self.first.is_empty()
     }
 
-    pub(crate) fn source_mask(self, text: &str) -> Option<u8> {
+    pub(crate) fn source_mask(self, text: &str) -> Option<u16> {
         (!self.is_empty() && text.len() <= 64).then(|| change_mask(text))
     }
 
@@ -79,8 +89,8 @@ impl SharedPrefixes {
 pub(crate) struct SharedViews<'a> {
     source: &'a str,
     shared: SharedPrefixes,
-    mask: u8,
-    stages: [Option<Cow<'a, str>>; u8::BITS as usize],
+    mask: u16,
+    stages: [Option<Cow<'a, str>>; 10],
 }
 
 impl<'a> SharedViews<'a> {
@@ -88,12 +98,12 @@ impl<'a> SharedViews<'a> {
         Self {
             source,
             shared,
-            mask: shared.source_mask(source).unwrap_or(u8::MAX),
+            mask: shared.source_mask(source).unwrap_or(u16::MAX),
             stages: std::array::from_fn(|_| None),
         }
     }
 
-    pub(crate) fn mask(&self) -> u8 {
+    pub(crate) fn mask(&self) -> u16 {
         self.mask
     }
 
@@ -102,8 +112,11 @@ impl<'a> SharedViews<'a> {
         if pipeline == Transform::NONE {
             return Cow::Borrowed(self.source);
         }
-        let index = pipeline.bits().trailing_zeros();
-        let first = Transform::from_bits_retain(1 << index);
+        if pipeline.protects_emoji() {
+            return pipeline.apply_with(self.source, buffer);
+        }
+        let first = pipeline.first_stage().expect("nonempty pipeline");
+        let index = first.bits().trailing_zeros();
         if !self.shared.first.contains(first) {
             return pipeline.apply_with(self.source, buffer);
         }
@@ -111,8 +124,8 @@ impl<'a> SharedViews<'a> {
         // active_suffix can move a group into another first-stage bucket.
         // That bucket's common prefix is only usable when it is still an
         // ordered prefix of this group's remaining stages.
-        let through_last = u8::MAX >> common.bits().leading_zeros();
-        if pipeline.bits() & through_last != common.bits() {
+        let through_last = u16::MAX >> common.ordered_bits().leading_zeros();
+        if pipeline.ordered_bits() & through_last != common.ordered_bits() {
             return pipeline.apply_with(self.source, buffer);
         }
         let prefix = self.stages[index as usize].get_or_insert_with(|| common.apply(self.source));
@@ -180,7 +193,7 @@ mod tests {
         let pipelines = [
             head | P::ROMANIZE,
             head | P::ROMANIZE_CHAR,
-            head | P::EMOJI_NORM,
+            head | P::NUMBER,
         ];
         let shared = SharedPrefixes::new(pipelines.into_iter());
         assert_eq!(
@@ -208,7 +221,7 @@ mod tests {
         let r = P::ROMANIZE;
         let c = P::ROMANIZE_CHAR;
         let v = P::VARIANT_NORM;
-        let pipelines = [v | n | c, n | r, n | r | P::EMOJI_NORM];
+        let pipelines = [v | n | c, n | r, n | r | c];
         let shared = SharedPrefixes::new(pipelines.into_iter());
         assert_eq!(shared.common[n.bits().trailing_zeros() as usize], n | r);
         let mut views = SharedViews::new("Ａ中", shared);
@@ -234,7 +247,7 @@ mod tests {
             Transform::DELETE | Transform::NORMALIZE | Transform::ROMANIZE
         );
         assert_eq!(pipeline.active_suffix(0), Transform::NONE);
-        assert_eq!(Transform::NONE.active_suffix(u8::MAX), Transform::NONE);
+        assert_eq!(Transform::NONE.active_suffix(u16::MAX), Transform::NONE);
     }
 
     #[test]
@@ -285,13 +298,14 @@ mod tests {
 
     #[test]
     fn shared_views_match_direct_pipelines() {
-        let pipelines: Vec<_> = (1..=127).map(Transform::from_bits_retain).collect();
+        let pipelines: Vec<_> = (1..=1023).map(Transform::from_bits_retain).collect();
         let prefixes = SharedPrefixes::new(pipelines.iter().copied());
         let texts = [
             "中文繁體臺灣".to_owned(),
             "Hello Ａ臺灣 㑯!".to_owned(),
             "unchanged".to_owned(),
             "😀㑯Ａ".to_owned(),
+            "а一Ée\u{301}™🔥㊗".to_owned(),
             "㑯".to_owned(),
             format!("{}臺", "x".repeat(60)),
             format!("{}臺", "x".repeat(61)),

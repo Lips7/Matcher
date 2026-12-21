@@ -116,3 +116,17 @@ See [DESIGN.md](./DESIGN.md) for the architectural walkthrough.
 ## License
 
 By contributing, you agree that your contributions will be licensed under MIT OR Apache-2.0.
+
+## Transform data
+
+Run `uv run scripts/generate_process_map.py --check` to verify the pinned
+downloads, generated maps and manifest. Omit `--check` to regenerate them.
+A trailing tab represents an empty replacement.
+
+Run `python3 scripts/audit_process_map.py --corpus` for an offline check of
+idempotence, maximum output bytes, overlapping keys and dictionary collisions.
+Add `--baseline PATH` pointing to an older process_map directory for a diff.
+The collision counts are the number of distinct words sharing a complete
+output with another word under each individual file's mapping. The raw
+ROMANIZE file contains unspaced readings. These counts measure collisions,
+not query false positives.

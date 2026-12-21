@@ -3,7 +3,8 @@ use super::{TextBuffer, Transform};
 
 pub(super) struct Mapping {
     pub(super) ascii_keys: bool,
-    bit: u8,
+    protect_emoji: bool,
+    bit: u16,
     top: &'static [[u8; 2]],
     pages: &'static [[u8; 2]],
     offsets: &'static [[u8; 4]],
@@ -37,39 +38,53 @@ pub(super) static ROMANIZE_CHAR: Mapping =
     mapping!("romanize_char", Transform::ROMANIZE_CHAR.bits());
 pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI_NORM.bits());
 
-include!(concat!(env!("OUT_DIR"), "/normalize_ascii_lowercase.rs"));
-static BMP_MASK: &[u8; 0x10000] =
-    include_bytes!(concat!(env!("OUT_DIR"), "/transform_bmp_mask.bin"));
+pub(super) static DIACRITIC: Mapping = mapping!("diacritic", Transform::DIACRITIC.bits());
+pub(super) static CONFUSABLE: Mapping = mapping!("confusable", Transform::CONFUSABLE.bits());
+pub(super) static NUMBER: Mapping = mapping!("number", Transform::NUMBER.bits());
+pub(super) static DELETE_KEEP_EMOJI: Mapping = Mapping {
+    protect_emoji: true,
+    ..DELETE
+};
+pub(super) static NORMALIZE_KEEP_EMOJI: Mapping = Mapping {
+    protect_emoji: true,
+    ..NORMALIZE
+};
 
-pub(super) fn change_mask(text: &str) -> u8 {
+include!(concat!(env!("OUT_DIR"), "/normalize_ascii_lowercase.rs"));
+static BMP_MASK: &[[u8; 2]] = include_bytes!(concat!(env!("OUT_DIR"), "/transform_bmp_mask.bin"))
+    .as_chunks::<2>()
+    .0;
+
+pub(super) fn change_mask(text: &str) -> u16 {
     let mut mask = 0;
     for ch in text.chars() {
         let code = ch as usize;
         if code >= BMP_MASK.len() {
-            return u8::MAX;
+            return u16::MAX;
         }
-        mask |= BMP_MASK[code];
+        mask |= u16::from_le_bytes(BMP_MASK[code]);
     }
     mask
 }
 
 // Return false only when every scalar is unchanged by all selected stages.
 // An astral scalar conservatively requires the full transform pipeline.
-pub(crate) fn may_change(text: &str, bits: u8) -> bool {
+pub(crate) fn may_change(text: &str, bits: u16) -> bool {
     text.chars().any(|ch| {
         let code = ch as usize;
-        code >= BMP_MASK.len() || BMP_MASK[code] & bits != 0
+        code >= BMP_MASK.len() || u16::from_le_bytes(BMP_MASK[code]) & bits != 0
     })
 }
 
-pub(super) fn may_change_ascii(text: &str, bits: u8) -> bool {
-    text.bytes().any(|byte| BMP_MASK[byte as usize] & bits != 0)
+pub(super) fn may_change_ascii(text: &str, bits: u16) -> bool {
+    text.bytes()
+        .any(|byte| u16::from_le_bytes(BMP_MASK[byte as usize]) & bits != 0)
 }
 
 impl Mapping {
     // All indices and string boundaries used by lookup are validated here.
     const fn new(
-        bit: u8,
+        bit: u16,
         ascii_keys: bool,
         top: &'static [[u8; 2]],
         pages: &'static [[u8; 2]],
@@ -102,6 +117,7 @@ impl Mapping {
         Self {
             bit,
             ascii_keys,
+            protect_emoji: false,
             top,
             pages,
             offsets,
@@ -111,9 +127,12 @@ impl Mapping {
 
     #[inline]
     pub(super) fn replacement(&self, ch: char) -> Option<&'static str> {
+        if self.protect_emoji && EMOJI.lookup(ch).is_some() {
+            return None;
+        }
         let code = ch as usize;
         if code < BMP_MASK.len() {
-            if BMP_MASK[code] & self.bit == 0 {
+            if u16::from_le_bytes(BMP_MASK[code]) & self.bit == 0 {
                 return None;
             }
             // A set BMP bit proves a mapping exists. If its interned values
@@ -341,7 +360,7 @@ pub(super) fn transform_with(
 #[inline(never)]
 fn ascii_delete(text: &str, stage: &'static Mapping, buffer: &mut TextBuffer) -> Option<String> {
     debug_assert!(text.is_ascii());
-    let keep = |byte: u8| BMP_MASK[usize::from(byte)] & stage.bit == 0;
+    let keep = |byte: u8| u16::from_le_bytes(BMP_MASK[usize::from(byte)]) & stage.bit == 0;
     let first = text.bytes().position(|byte| !keep(byte))?;
     let mut bytes = buffer.take(text.len()).into_bytes();
     bytes.clear();
@@ -488,6 +507,9 @@ mod tests {
             (&ROMANIZE, Transform::ROMANIZE),
             (&ROMANIZE_CHAR, Transform::ROMANIZE_CHAR),
             (&EMOJI, Transform::EMOJI_NORM),
+            (&DIACRITIC, Transform::DIACRITIC),
+            (&CONFUSABLE, Transform::CONFUSABLE),
+            (&NUMBER, Transform::NUMBER),
         ] {
             assert_eq!(stage.bit, flag.bits());
             let mut mapped = String::new();
@@ -497,7 +519,10 @@ mod tests {
                 };
                 let expected = stage.lookup_safe(code);
                 if let Some(mask) = BMP_MASK.get(code) {
-                    assert_eq!(mask & stage.bit != 0, expected.is_some());
+                    assert_eq!(
+                        u16::from_le_bytes(*mask) & stage.bit != 0,
+                        expected.is_some()
+                    );
                 }
                 assert_eq!(stage.replacement(ch), expected);
                 if expected.is_some() {

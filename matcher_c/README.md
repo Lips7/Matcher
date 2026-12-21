@@ -84,3 +84,7 @@ Pointers must refer to valid objects of the indicated type. The library
 cannot validate arbitrary pointers. Do not modify result fields or pointers
 before freeing them. Input strings end at the first NUL byte. Invalid UTF-8
 returns false or NULL, including when any batch input is invalid.
+
+## Transform masks
+
+`Transform` is a 16-bit unsigned mask. Recompile C clients against the updated header. The additional flags are `TRANSFORM_DIACRITIC` (128), `TRANSFORM_CONFUSABLE` (256), and `TRANSFORM_NUMBER` (512).
