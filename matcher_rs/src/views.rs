@@ -5,7 +5,6 @@ use bitflags::bitflags;
 bitflags! {
     /// Ordered Unicode transformations on a rule's eligible text.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-    #[allow(non_upper_case_globals)]
     pub struct Transform: u8 {
         const None = 0b00000001;
         const VariantNorm = 0b00000010;
