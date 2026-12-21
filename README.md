@@ -131,4 +131,4 @@ Install `samply` to run `just profile CASE [QUERY] [SECONDS]`, for example
 `just profile variant-dense text 1` or a Rayon batch query with
 `just profile transform-32 par_batch_process 1`.
 See the [corpus guide](data/README.md) and
-[DESIGN.md](DESIGN.md#performance-evidence) for inputs and plan selection.
+[query plans](DESIGN.md#compilation-and-plans) for inputs and execution choices.

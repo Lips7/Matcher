@@ -54,7 +54,10 @@ types and concurrency contract.
 The [parser](matcher_rs/src/syntax.rs) rejects empty alternatives, transformed empty
 literals and rules without positive segments. Equivalent alternatives at the same
 interval count once. Word bytes include ASCII letters, digits, underscore and
-non-ASCII bytes. Repeated segments become occurrence thresholds. Positive segments
+non-ASCII bytes. A requested edge fails only when both adjacent bytes are word
+bytes. An edge at the start or end of a view always passes.
+
+Repeated segments become occurrence thresholds. Positive segments
 can be satisfied in different eligible views, while repeated occurrences are counted
 within a view.
 
