@@ -1,6 +1,6 @@
 //! Construction of group indexes and subscriptions.
 
-use std::{collections::BTreeMap, num::NonZeroUsize};
+use std::num::NonZeroUsize;
 
 use super::{CompiledSegment, Group, Rule, Subscriber};
 use crate::{
@@ -24,7 +24,7 @@ impl Group {
                 s.alternatives.iter().all(|t| t.guard == UNCONDITIONAL))
         });
         let mut segments = Vec::new();
-        let mut by_literal = BTreeMap::<&str, Vec<Subscriber>>::new();
+        let mut by_literal = Vec::new();
         for (local_rule, &global) in rules.iter().enumerate() {
             let canonical_base = rule_meta[global].cross_view_base;
             for (canonical_offset, segment) in parsed[global].iter().enumerate() {
@@ -50,22 +50,29 @@ impl Group {
                     });
                 }
                 for alternative in &segment.alternatives {
-                    by_literal
-                        .entry(&alternative.literal)
-                        .or_default()
-                        .push(Subscriber {
+                    by_literal.push((
+                        alternative.literal.as_str(),
+                        Subscriber {
                             target: index,
                             guard: alternative.guard,
-                        });
+                        },
+                    ));
                 }
             }
         }
-        let mut literals = Vec::with_capacity(by_literal.len());
-        let mut dispatch = Vec::with_capacity(by_literal.len());
-        let mut subscribers = Vec::with_capacity(by_literal.values().map(Vec::len).sum());
+        // Stable sorting preserves segment order within each literal.
+        by_literal.sort_by_key(|&(literal, _)| literal);
+        let distinct = by_literal.chunk_by(|a, b| a.0 == b.0).count();
+        let mut literals = Vec::with_capacity(distinct);
+        let mut dispatch = Vec::with_capacity(distinct);
+        let mut subscribers = Vec::with_capacity(by_literal.len());
         let mut fact_slots = Vec::new();
         let mut fact_limits = Vec::new();
-        for (literal, postings) in by_literal {
+        for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
+            let literal = chunk[0].0;
+            let start = subscribers.len();
+            subscribers.extend(chunk.iter().map(|&(_, subscriber)| subscriber));
+            let postings = &subscribers[start..];
             // An unconditional occurrence counts once toward every listed
             // segment. Every subscriber has reached its own threshold after
             // this many hits, regardless of its other alternatives.
@@ -93,10 +100,10 @@ impl Group {
                 fact_slots.push(slot);
             }
             literals.push(literal);
-            let start = subscribers.len();
-            subscribers.extend(postings);
+
             dispatch.push(start..subscribers.len());
         }
+        drop(by_literal);
         // Literal proofs require one unconditional, positive hit per rule.
         // A sole indexed literal therefore proves every subscriber at once.
         let literal_proof = literal_exists && literals.len() == 1;

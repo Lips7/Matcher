@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, error::Error, fmt};
+use std::{error::Error, fmt};
 
 use crate::views::ProcessType;
 
@@ -38,38 +38,41 @@ pub(crate) struct Segment {
 }
 
 pub(crate) fn parse(expression: &str, pipeline: ProcessType) -> Result<Vec<Segment>, RuleError> {
-    let mut counts: BTreeMap<(bool, Vec<Alternative>), usize> = BTreeMap::new();
+    let mut segments = Vec::with_capacity(1);
     let mut from = 0;
     let mut negative = false;
     for (at, operator) in expression.match_indices(['&', '~']) {
         if at != 0 || operator != "~" {
-            insert_segment(&mut counts, &expression[from..at], negative, pipeline)?;
+            push_segment(&mut segments, &expression[from..at], negative, pipeline)?;
         }
         from = at + 1;
         negative = operator == "~";
     }
-    insert_segment(&mut counts, &expression[from..], negative, pipeline)?;
+    push_segment(&mut segments, &expression[from..], negative, pipeline)?;
 
-    if counts.keys().all(|(negative, _)| *negative) {
+    if segments.iter().all(|s| s.negative) {
         return Err(RuleError::MissingPositiveSegment);
     }
-    Ok(counts
-        .into_iter()
-        .map(|((negative, alternatives), threshold)| Segment {
-            alternatives,
-            threshold,
-            negative,
-        })
-        .collect())
+    segments
+        .sort_unstable_by(|a, b| (a.negative, &a.alternatives).cmp(&(b.negative, &b.alternatives)));
+    // Vec::dedup_by passes the entry it retains as the second argument.
+    segments.dedup_by(|a, b| {
+        if a.negative != b.negative || a.alternatives != b.alternatives {
+            return false;
+        }
+        b.threshold += 1;
+        true
+    });
+    Ok(segments)
 }
 
-fn insert_segment(
-    counts: &mut BTreeMap<(bool, Vec<Alternative>), usize>,
+fn push_segment(
+    segments: &mut Vec<Segment>,
     segment: &str,
     negative: bool,
     pipeline: ProcessType,
 ) -> Result<(), RuleError> {
-    let mut literals = BTreeMap::<String, Guard>::new();
+    let mut alternatives = Vec::with_capacity(1);
     for alternative in segment.split('|') {
         let (left, literal) = alternative
             .strip_prefix(r"\b")
@@ -86,12 +89,23 @@ fn insert_segment(
         }
         let left = if left { 0b1010 } else { UNCONDITIONAL };
         let right = if right { 0b1100 } else { UNCONDITIONAL };
-        *literals.entry(literal).or_default() |= left & right;
+        alternatives.push(Alternative {
+            literal,
+            guard: left & right,
+        });
     }
-    let alternatives = literals
-        .into_iter()
-        .map(|(literal, guard)| Alternative { literal, guard })
-        .collect();
-    *counts.entry((negative, alternatives)).or_default() += 1;
+    alternatives.sort_unstable_by(|a, b| a.literal.cmp(&b.literal));
+    alternatives.dedup_by(|a, b| {
+        if a.literal != b.literal {
+            return false;
+        }
+        b.guard |= a.guard;
+        true
+    });
+    segments.push(Segment {
+        negative,
+        alternatives,
+        threshold: 1,
+    });
     Ok(())
 }

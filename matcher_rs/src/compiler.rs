@@ -47,7 +47,7 @@ enum RuleStore {
 pub(crate) struct Rule {
     process_type: ProcessType,
     id: u32,
-    expression: String,
+    expression: Box<str>,
     pub positive: usize,
     pub has_negative: bool,
     pub cross_view_base: Option<NonZeroUsize>,
@@ -86,6 +86,7 @@ pub(crate) struct CompiledSegment {
     pub negative: bool,
 }
 
+#[derive(Clone, Copy)]
 struct Subscriber {
     // Local rule in literal plans; segment index in general plans.
     target: usize,
@@ -122,8 +123,7 @@ impl Compiled {
         if let Some(compiled) = plain::try_build(&mut specs)? {
             return Ok(compiled);
         }
-        let mut unique = BTreeMap::new();
-        for mut spec in specs {
+        for spec in &mut specs {
             let process_type = spec.process_type;
             if process_type.is_empty() || ProcessType::from_bits(process_type.bits()).is_none() {
                 return Err(MatcherError::InvalidProcessType {
@@ -131,18 +131,22 @@ impl Compiled {
                 });
             }
             spec.process_type = process_type.canonical();
-            unique.insert((spec.process_type, spec.id), spec);
         }
-        if unique.is_empty() {
+        // Reverse before stable sorting so the last registration wins.
+        specs.reverse();
+        specs.sort_by_key(|s| (s.process_type, s.id));
+        specs.dedup_by_key(|s| (s.process_type, s.id));
+        if specs.is_empty() {
             return Err(MatcherError::EmptyPatterns);
         }
 
-        let mut rules = Vec::with_capacity(unique.len());
-        let mut parsed = Vec::with_capacity(unique.len());
+        let mut rules = Vec::with_capacity(specs.len());
+        let mut parsed = Vec::with_capacity(specs.len());
         let mut pipelines = BTreeMap::<ProcessType, Vec<usize>>::new();
         let mut has_vetoes = false;
         let mut cross_view_segment_id = 1usize;
-        for ((process_type, id), spec) in unique {
+        for spec in specs {
+            let (process_type, id) = (spec.process_type, spec.id);
             let literal_pipeline = process_type.literal_pipeline();
             let segments = syntax::parse(&spec.expression, literal_pipeline)
                 .map_err(|reason| MatcherError::InvalidRule { id, reason })?;
@@ -163,7 +167,7 @@ impl Compiled {
             rules.push(Rule {
                 process_type: spec.process_type,
                 id: spec.id,
-                expression: spec.expression.into_owned(),
+                expression: spec.expression.into(),
                 positive,
                 has_negative,
                 cross_view_base,
@@ -228,7 +232,7 @@ impl Compiled {
                     rules.capacity() * size_of::<Rule>()
                         + rules
                             .iter()
-                            .map(|rule| rule.expression.capacity())
+                            .map(|rule| rule.expression.len())
                             .sum::<usize>()
                 }
             }

@@ -288,3 +288,17 @@ fn one_pipeline_does_not_build_an_identity_group() {
         assert!(!matches!(matcher.compiled.input, InputPlan::Identity(_)));
     }
 }
+
+#[test]
+fn canonical_overwrites_precede_guard_and_threshold_merging() {
+    let matcher = crate::SimpleMatcher::builder()
+        .add_word(ProcessType::Normalize, 7, "stale")
+        .add_word(ProcessType::Normalize | ProcessType::NONE, 7, "invalid|")
+        .add_word(ProcessType::Normalize, 7, r"\bA|a\b&a\b|\ba&\ba|a\b~B~b")
+        .build()
+        .unwrap();
+    for text in ["stale", "a a", "xax a a", "a a a b b"] {
+        assert!(!matcher.is_match(text), "{text}");
+    }
+    assert!(matcher.is_match("xa a ax b"));
+}
