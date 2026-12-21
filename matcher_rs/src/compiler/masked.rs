@@ -1,16 +1,43 @@
 //! Rule masks for a single view with up to three positive segments per rule.
+use std::ops::ControlFlow;
+
 use super::Group;
-use crate::syntax::UNCONDITIONAL;
+use crate::{search::Index, syntax::UNCONDITIONAL};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct RuleMasks {
     /// Indexed by pattern ID. The fourth lane contains all veto subscribers.
-    pub(crate) patterns: Vec<[u64; 4]>,
-    pub(crate) initial: [u64; 3],
-    pub(crate) no_veto: u64,
+    patterns: Vec<[u64; 4]>,
+    initial: [u64; 3],
+    no_veto: u64,
 }
 
 impl RuleMasks {
+    /// Return proven local rule bits. Existence queries may stop at the
+    /// first irrevocable proof, before all other rules have been resolved.
+    pub(crate) fn prove<const EXISTS: bool>(&self, index: &Index, view: &str) -> u64 {
+        let mut masks = [self.initial[0], self.initial[1], self.initial[2], 0];
+        let found = index.occurrences(view, |term, _| {
+            let hit = self.patterns[term];
+            masks[0] |= hit[0];
+            masks[1] |= hit[1];
+            masks[2] |= hit[2];
+            masks[3] |= hit[3];
+            // A veto-free rule is final as soon as its positive lanes agree.
+            if EXISTS && self.no_veto != 0 {
+                let proved = masks[0] & masks[1] & masks[2] & self.no_veto;
+                if proved != 0 {
+                    return ControlFlow::Break(proved);
+                }
+            }
+            ControlFlow::Continue(())
+        });
+        match found {
+            ControlFlow::Break(proved) => proved,
+            ControlFlow::Continue(()) => masks[0] & masks[1] & masks[2] & !masks[3],
+        }
+    }
+
     pub(super) fn heap_bytes(&self) -> usize {
         size_of::<Self>() + self.patterns.capacity() * size_of::<[u64; 4]>()
     }

@@ -36,10 +36,20 @@ impl ResultSlot {
 #[derive(Default)]
 pub(super) struct Count {
     pub(super) epoch: u32,
-    pub(super) value: usize,
+    value: usize,
 }
 
 impl Count {
+    /// The occurrence that reaches the limit must still reach subscribers.
+    #[inline]
+    pub(super) fn already_saturated(&mut self, epoch: u32, limit: usize) -> bool {
+        if self.epoch == epoch && self.value >= limit {
+            return true;
+        }
+        self.increment_until(epoch, limit);
+        false
+    }
+
     pub(super) fn increment_until(&mut self, epoch: u32, threshold: usize) -> bool {
         if self.epoch != epoch {
             self.epoch = epoch;
@@ -53,7 +63,7 @@ impl Count {
     }
 }
 
-pub(super) fn ensure_len<T: Default>(slots: &mut Vec<T>, len: usize) {
+fn ensure_len<T: Default>(slots: &mut Vec<T>, len: usize) {
     if slots.len() < len {
         slots.resize_with(len, T::default);
     }
@@ -70,7 +80,7 @@ pub(crate) struct Scratch {
     pub(super) canonical: HashSet<NonZeroUsize>,
     pub(super) aggregate_rules: HashMap<usize, usize>,
     pub(super) facts: Vec<Count>,
-    pub(super) fact_epoch: u32,
+    fact_epoch: u32,
     pub(super) positions: Slots<SegmentPosition>,
     pub(super) position_ranks: Slots<ViewRank>,
     pub(super) cross_positions: HashMap<NonZeroUsize, (usize, (usize, usize), usize)>,
@@ -108,6 +118,18 @@ impl Scratch {
         self.aggregate_rules.clear();
         self.cross_positions.clear();
         self.candidates.clear();
+    }
+
+    // Fact counters are split off while scanning so the subscriber callback
+    // can independently borrow the rest of the scratch state.
+    pub(super) fn begin_facts(&mut self, facts: &mut Vec<Count>, count: usize) -> u32 {
+        self.fact_epoch = self.fact_epoch.wrapping_add(1);
+        if self.fact_epoch == 0 {
+            facts.clear();
+            self.fact_epoch = 1;
+        }
+        ensure_len(facts, count);
+        self.fact_epoch
     }
 
     pub(super) fn view(&mut self, group: &Group) {
@@ -161,5 +183,25 @@ impl Scratch {
         } else {
             self.positive[segment.local_rule].increment_until(self.view_epoch, threshold)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Scratch;
+
+    #[test]
+    fn fact_limits_include_the_last_hit_and_reset_on_epoch_wrap() {
+        let mut scratch = Scratch::new();
+        let mut facts = Vec::new();
+        let epoch = scratch.begin_facts(&mut facts, 1);
+        assert!(!facts[0].already_saturated(epoch, 2));
+        assert!(!facts[0].already_saturated(epoch, 2));
+        assert!(facts[0].already_saturated(epoch, 2));
+        scratch.fact_epoch = u32::MAX;
+        let next = scratch.begin_facts(&mut facts, 1);
+        assert_eq!(next, epoch);
+        assert!(!facts[0].already_saturated(next, 1));
+        assert!(facts[0].already_saturated(next, 1));
     }
 }

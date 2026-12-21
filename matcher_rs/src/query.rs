@@ -9,8 +9,8 @@ mod slots;
 use std::ops::ControlFlow;
 
 use position::{raw_threshold, raw_threshold_range};
+use scratch::Count;
 pub(crate) use scratch::Scratch;
-use scratch::{Count, ensure_len};
 pub(crate) use seen::{LiteralBits, Seen};
 
 use crate::{
@@ -26,12 +26,8 @@ impl Compiled {
         scratch: &mut Scratch,
         on_match: impl FnMut(SimpleResult<'a>) -> bool,
     ) -> bool {
-        self.collect_candidates(text, scratch);
-        self.matches(scratch).any(on_match)
-    }
-
-    fn collect_candidates(&self, text: &str, scratch: &mut Scratch) {
         let _ = self.search::<false>(text, scratch);
+        self.matches(scratch).any(on_match)
     }
 
     fn matches<'a, 's>(
@@ -100,7 +96,7 @@ impl Compiled {
             );
             return;
         }
-        self.collect_candidates(text, scratch);
+        let _ = self.search::<false>(text, scratch);
         output.extend(self.matches(scratch));
     }
 
@@ -165,27 +161,8 @@ impl Compiled {
         let view = group
             .search_pipeline(text)
             .apply_with(text, &mut scratch.projection.text);
-        let mut masks = [plan.initial[0], plan.initial[1], plan.initial[2], 0];
-        let found = group.index.occurrences(&view, |term, _| {
-            let hit = plan.patterns[term];
-            masks[0] |= hit[0];
-            masks[1] |= hit[1];
-            masks[2] |= hit[2];
-            masks[3] |= hit[3];
-            // A veto-free rule is final as soon as its positive lanes agree.
-            if EXISTS && plan.no_veto != 0 {
-                let proved = masks[0] & masks[1] & masks[2] & plan.no_veto;
-                if proved != 0 {
-                    return ControlFlow::Break(group.rules[proved.trailing_zeros() as usize]);
-                }
-            }
-            ControlFlow::Continue(())
-        });
+        let mut proved = plan.prove::<EXISTS>(&group.index, &view);
         scratch.projection.text.recycle(view);
-        if found.is_break() {
-            return found;
-        }
-        let mut proved = masks[0] & masks[1] & masks[2] & !masks[3];
         if EXISTS && proved != 0 {
             return ControlFlow::Break(group.rules[proved.trailing_zeros() as usize]);
         }
@@ -281,13 +258,7 @@ impl Compiled {
             let epoch = if !FACTS || group.fact_limits.is_empty() {
                 None
             } else {
-                scratch.fact_epoch = scratch.fact_epoch.wrapping_add(1);
-                if scratch.fact_epoch == 0 {
-                    facts.clear();
-                    scratch.fact_epoch = 1;
-                }
-                ensure_len(facts, group.fact_limits.len());
-                Some(scratch.fact_epoch)
+                Some(scratch.begin_facts(facts, group.fact_limits.len()))
             };
             if !DIRECT && group.literal_only() {
                 let result = if EXISTS {
@@ -344,14 +315,7 @@ impl Compiled {
             let result = if let Some(epoch) = epoch {
                 group.visit_facts(
                     &view,
-                    |idx, limit| {
-                        let fact = &mut facts[idx];
-                        if fact.epoch == epoch && fact.value >= limit {
-                            return true;
-                        }
-                        fact.increment_until(epoch, limit);
-                        false
-                    },
+                    |idx, limit| facts[idx].already_saturated(epoch, limit),
                     update,
                 )
             } else {
