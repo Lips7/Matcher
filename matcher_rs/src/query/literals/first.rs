@@ -199,14 +199,15 @@ impl Compiled {
             return first_plain(&self.groups[0].index, rules, text);
         }
         let rules = self.general_rules();
-        if let Some(group) = self.single_literal_group()
+        if let [group] = self.groups.as_slice()
             && group.pipeline == ProcessType::NONE
+            && group.single_literal_proof()
         {
             return group
                 .index
                 .first_literal(text)
                 .map(|range| PositionedMatch {
-                    result: rules[0].matching(),
+                    result: rules[group.rules[0]].matching(),
                     start: range.start,
                     end: range.end,
                 });

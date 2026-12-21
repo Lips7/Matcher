@@ -108,12 +108,10 @@ impl Compiled {
         }
     }
 
-    #[inline]
     pub(crate) fn query_groups<'a>(&'a self, text: &str) -> impl Iterator<Item = &'a Group> {
         self.query_groups_with_mask(text, None)
     }
 
-    #[inline]
     pub(crate) fn query_groups_with_mask<'a>(
         &'a self,
         text: &str,

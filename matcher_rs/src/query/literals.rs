@@ -9,7 +9,7 @@ pub(super) use first::visit_first_literal;
 use super::seen::{LiteralBits, Seen};
 use crate::{
     SimpleResult,
-    compiler::{Compiled, Group, LiteralHit, PackedRules, Rule},
+    compiler::{Compiled, LiteralHit, PackedRules},
     search::Index,
     views::ProcessType,
 };
@@ -89,17 +89,6 @@ fn visit_small_plain<'a>(
 }
 
 impl Compiled {
-    // Each rule is registered in its primary group, then optionally in a
-    // different companion. With one group, local and global order coincide.
-    // A single unconditional pattern therefore proves the entire rule store.
-    #[inline]
-    fn single_literal_group(&self) -> Option<&Group> {
-        match self.groups.as_slice() {
-            [group] if group.single_literal_proof() => Some(group),
-            _ => None,
-        }
-    }
-
     pub(crate) fn any_literal(&self, text: &str) -> Option<SimpleResult<'_>> {
         if let Some(rules) = self.plain_rules() {
             return self.groups[0]
@@ -108,10 +97,14 @@ impl Compiled {
                 .map(|id| rules.matching(id));
         }
         let rules = self.general_rules();
-        if let Some(group) = self.single_literal_group()
+        if let [group] = self.groups.as_slice()
             && group.pipeline == ProcessType::NONE
+            && group.single_literal_proof()
         {
-            return group.index.is_match(text).then(|| rules[0].matching());
+            return group
+                .index
+                .is_match(text)
+                .then(|| rules[group.rules[0]].matching());
         }
         let rule = if self.shared_literal_views() {
             self.any_literal_group::<true>(text)
@@ -169,9 +162,13 @@ impl Compiled {
             });
             return;
         }
-        if let Some(group) = self.single_literal_group() {
-            if group.literal_exists(text) {
-                output.extend(self.general_rules().iter().map(Rule::matching));
+        if let [group] = self.groups.as_slice()
+            && group.single_literal_proof()
+        {
+            let found = group.literal_exists(text);
+            if found {
+                let rules = self.general_rules();
+                output.extend(group.rules.iter().map(|&id| rules[id].matching()));
             }
             return;
         }
@@ -188,13 +185,15 @@ impl Compiled {
         bits: &mut LiteralBits,
         mut on_match: impl FnMut(SimpleResult<'a>) -> bool,
     ) -> bool {
-        if let Some(group) = self.single_literal_group() {
+        if let [group] = self.groups.as_slice()
+            && group.single_literal_proof()
+        {
             // One literal proves every distinct rule in the only group.
             return group.literal_exists(text)
-                && self
-                    .general_rules()
+                && group
+                    .rules
                     .iter()
-                    .any(|rule| on_match(rule.matching()));
+                    .any(|&id| on_match(self.general_rules()[id].matching()));
         }
         self.visit_literal_groups(text, bits, on_match)
     }

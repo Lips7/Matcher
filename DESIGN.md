@@ -79,11 +79,6 @@ rules even when another group needs segment counters. Pattern IDs are local to a
 index. Subscriber ranges map them to local rules or segments, and the group maps
 local rules to dictionary-wide IDs.
 
-Each rule enters a primary group and optionally a different companion group.
-If there is just one group, its rules are already in dictionary order. When
-one unguarded pattern proves every rule in it, the matcher can deliver
-results directly from the rule store without following subscriber IDs.
-
 The [input plan](matcher_rs/src/compiler/input.rs) owns both view eligibility at
 compile time and selection at query time. The [scanner
 policy](matcher_rs/src/search/plan.rs) chooses a primary index per group. These
