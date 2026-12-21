@@ -29,7 +29,10 @@ Different pipelines may reuse an ID. Results borrow the original expression.
 literals in a contiguous UTF-8 buffer with IDs and end offsets. Pattern IDs
 index these records directly. For general rules the compiler groups literals
 by transformation pipeline. Each distinct literal is indexed once per group.
-A hit selects a range of subscribers, each with a segment and boundary mask.
+A hit selects a range of subscribers. If every rule in that group needs
+just one unconditional hit, each subscriber identifies a rule directly,
+even when other groups evaluate compound expressions. Other subscribers
+identify a segment and carry a boundary mask.
 
 [Selection](matcher_rs/src/search/plan.rs) uses dictionary shape and a memory
 budget. Each group has one primary scanner.
@@ -63,6 +66,14 @@ long searches can start near its first occurrence. A byte filter locates
 the first possible suffix, then a substring search verifies the scalar.
 Rewinding by the longest pattern and rounding down to a UTF-8 boundary
 preserves every possible start and the original offsets.
+
+On little-endian AArch64 with NEON, a [pair filter](matcher_rs/src/search/pair.rs)
+can skip impossible starts in character indexes of up to 1,024 patterns
+when each begins with two three-byte scalars. Two vector lookups test
+continuation-byte pairs at 16 offsets. A 4,096-entry table checks tags
+and admits collisions. The exact scanner starts at the first surviving
+UTF-8 boundary, preserving all overlapping hits. Each such filter costs
+8,320 bytes. A common final scalar takes priority.
 
 ## Views and evidence
 
@@ -99,6 +110,29 @@ and vetoes. Alternative-only searches retain the raw early exit. A single
 literal that contains a deleted character needs only its raw view.
 Guards and combined pipelines require separate analysis.
 
+The [input plan](matcher_rs/src/compiler/input.rs) chooses at most one
+shortcut per dictionary. With multiple groups, a nonliteral
+group, Romanize or RomanizeChar and at most 64 rules, the compiler first
+tries a [necessary substring filter](matcher_rs/src/views/mapping/required.rs).
+It selects one required positive segment per rule and keeps a two- or
+three-scalar substring for every alternative in every eligible view.
+At most 32 distinct (pipeline, substring) pairs fit. The compiler composes
+the scalar mappings backwards into a table of shared bit mask updates.
+A single pass over the source tracks prefixes through deletions and
+expansions. Missing every key proves no rule can match. A possible hit
+or a non-BMP input scalar leaves the exact evaluation intact. This saves
+view construction on misses at the cost of a table and an extra pass on
+some hits.
+
+Otherwise, for distinct rule pipelines the compiler can index all
+parsed terms as a single source group. It skips this extra build above
+524,288 original postings. For inputs up to 64 bytes the group selector
+checks whether any active transformation can change a source scalar.
+When none can, every view has identical bytes, boundaries and offsets.
+One scan proves the same thresholds without counting a repeated view
+as another occurrence. The original rule order resolves position ties.
+A possible change or a failed optional build keeps the separate views.
+
 The [parser](matcher_rs/src/syntax.rs) rejects empty alternatives and rules
 without a positive segment. Equivalent alternatives at the same interval
 count once. ASCII letters, digits, underscore and non-ASCII bytes are word
@@ -122,6 +156,15 @@ term once, then checks all positive and negative evidence for nominated
 rules. For positions, each fixed-width term's first occurrence minimizes both
 source endpoints. The earliest start and latest end of the required terms
 give the candidate interval.
+
+For a single view with 4–64 rules including vetoes, the compiler can
+instead use [rule masks](matcher_rs/src/compiler/masked.rs) when the
+anchor plan does not apply. Each pattern carries one bit per rule in
+three positive columns and one veto column. Alternatives share a column,
+unused positive slots start satisfied and each hit updates all subscribers
+by OR. Intersecting the positive columns and removing vetoed rules gives
+the final set. Rules without vetoes can prove existence early. Guards,
+repeated thresholds, wider conjunctions and positions use other plans.
 
 For a single raw rule with one unguarded, non-repeated literal veto, a
 long input may contain many redundant positive hits. Once the positive

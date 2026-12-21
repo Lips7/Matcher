@@ -104,9 +104,13 @@ for plain Cargo or `MATCHER_BACKEND=forge` to require Forge. CI uses Cargo.
 
 Build once and reuse the matcher across requests. Eligible mixed ASCII/CJK
 literal dictionaries can retain a second byte DFA for exhaustive searches.
-This trades higher construction time and memory for throughput. The extra
-index has a 64 MiB budget. Early exits, positions and callbacks keep the
-character scanner. Use `heap_bytes()` to estimate retained Rust heap storage
+The extra DFA has a 64 MiB budget. Early exits, positions and callbacks
+keep the character scanner. Dictionaries with multiple transformation
+pipelines can also retain a combined index for short inputs that all
+pipelines leave unchanged. Small rule sets with romanization may instead
+use a table to rule out matches before transforming the input. These
+plans trade construction time and memory for fewer scans. Use
+`heap_bytes()` to estimate retained Rust heap storage
 and measure peak memory separately during construction.
 
 Run `just bench-quick` for a smoke run, `just bench` for the standard suite,
