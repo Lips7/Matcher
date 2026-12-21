@@ -143,7 +143,8 @@ failed optional build keeps separate views.
 
 With separate groups, a short source unchanged through Delete can skip a combined
 Delete pipeline already covered by its companion. Pure Delete can own rules alone
-and must remain eligible.
+and must remain eligible. Identity and Delete checks reuse the shared transformation
+mask when available. Otherwise they stop at the first scalar that can change.
 
 [Shared prefixes](matcher_rs/src/views/prefix.rs) cache the longest common ordered
 prefix for each family of pipelines with the same first stage. Skipping unchanged
@@ -217,7 +218,11 @@ checked in the searched view.
 For high subscriber fanout with vetoes, an anchor plan selects the least-shared
 required term per rule. It requires unconditional single-term segments with
 threshold one. The scanner records terms once and checks all positive and negative
-evidence for nominated rules. A [mask plan](matcher_rs/src/compiler/masked.rs) can
+evidence for nominated rules. For non-positional queries, it converts surviving
+local IDs to dictionary IDs during filtering. Both anchored and masked queries
+produce final candidates without initializing general rule result slots.
+
+A [mask plan](matcher_rs/src/compiler/masked.rs) can
 handle 4–64 rules in one view with up to three positive columns and one veto column.
 Alternatives share a column and unused positive slots start satisfied. Intersecting
 positive columns and removing vetoes yields the result. Guards, repeated thresholds,

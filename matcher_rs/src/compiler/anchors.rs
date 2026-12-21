@@ -153,6 +153,21 @@ mod tests {
     }
 
     #[test]
+    fn anchored_results_ignore_prior_matcher_vetoes() {
+        let other = SimpleMatcher::builder()
+            .add_word(ProcessType::NONE, 1, "common~blocked")
+            .build()
+            .unwrap();
+        let matcher = dictionary("common&other~tag001");
+        // Reuse the same thread's scratch. The first local rule was vetoed
+        // by the previous matcher, but this scan has its own final evidence.
+        assert!(other.process("common blocked").is_empty());
+        assert_eq!(matcher.find_match("common other").unwrap().word_id, 3);
+        assert_eq!(matcher.process("common other")[0].word_id, 3);
+        assert!(matcher.process("common").is_empty());
+    }
+
+    #[test]
     fn positional_anchors_project_and_rank_surviving_rules() {
         let matcher = dictionary("common&other~tag001");
         // Both proofs start at the same source offset. The earlier end wins,
