@@ -41,6 +41,16 @@ shared through `Arc`. Python, Java and C bindings use the same Rust matcher. Add
 a scanner or changing an internal plan must preserve the public rule grammar, result
 types and concurrency contract.
 
+### Binding ownership
+
+Python queries return native results from the GIL-free section while the
+matcher is still borrowed. Each result becomes an owned Python string directly.
+Java batches encode each string once. For batches up to 1 MiB including
+four-byte big-endian lengths, JNI copies one byte array and borrows validated
+UTF-8 slices from it. Larger batches retain the array-of-arrays path. Both
+paths share result conversion. C callers retain the existing explicit release
+functions for owned results.
+
 ## Rule semantics
 
 | Expression | Requirement |
@@ -62,6 +72,14 @@ can be satisfied in different eligible views, while repeated occurrences are cou
 within a view.
 
 ## Compilation and plans
+
+The general compiler canonicalizes process flags before sorting registrations.
+It reverses registration order before a stable sort by flags and ID, so keeping
+the first item of each run implements last-write wins. Only surviving rules
+are parsed. Sorted alternatives merge their boundary guards by union. Equal
+segments become a single threshold. A stable sort by literal preserves the
+order of subscribers, which occupy consecutive ranges in one buffer. The
+original expressions use boxed strings with no spare capacity.
 
 Compilation separates three decisions.
 
