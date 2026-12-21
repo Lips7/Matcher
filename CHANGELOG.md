@@ -12,6 +12,7 @@
   Count repeated occurrences within one view and apply vetoes across views.
 - Report invalid rules at construction, including empty alternatives and
   rules containing only vetoes. See [rule syntax](README.md#rules).
+- Build wheels for Python 3.9 through 3.15. PyO3 0.30.1 drops Python 3.8 support.
 - Build and test Python, Java and C against the same workspace core.
 - Batch queries run sequentially in input order. The Rust core exposes only
   the optional `serde` feature. Remove obsolete feature selections from
