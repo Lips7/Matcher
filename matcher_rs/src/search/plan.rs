@@ -56,20 +56,16 @@ pub(super) fn select(literals: &[&str]) -> Plan {
             Plan::Auto
         };
     }
-    if literals.len() >= 128 && literals.len() <= u32::MAX as usize {
-        let first_byte = literals[0].as_bytes().first();
-        let distinct_bytes = !literals.iter().all(|s| s.as_bytes().first() == first_byte);
-        if distinct_bytes && cjk_eligible(literals) {
-            if has_disjoint_literals(literals) {
-                return Plan::Charwise(None);
-            }
-            if dense_initials(literals)
-                && let Some(last) = literals[0].chars().next_back()
-                && !last.is_ascii()
-                && literals.iter().all(|s| s.ends_with(last))
-            {
-                return Plan::Charwise(Some(last));
-            }
+    if literals.len() >= 128 && literals.len() <= u32::MAX as usize && cjk_eligible(literals) {
+        if has_disjoint_literals(literals) || disjoint_characters(literals) {
+            return Plan::Charwise(None);
+        }
+        if dense_initials(literals)
+            && let Some(last) = literals[0].chars().next_back()
+            && !last.is_ascii()
+            && literals.iter().all(|s| s.ends_with(last))
+        {
+            return Plan::Charwise(Some(last));
         }
     }
     Plan::Auto
@@ -162,6 +158,24 @@ fn cjk_eligible(literals: &[&str]) -> bool {
         }
     }
     true
+}
+
+// Unrelated CJK characters often share a leading UTF-8 byte. Look for
+// four literals with no shared scalar before relying on byte filtering.
+fn disjoint_characters(literals: &[&str]) -> bool {
+    let mut used = std::collections::HashSet::new();
+    let mut count = 0;
+    for literal in literals {
+        if literal.chars().any(|c| used.contains(&c)) {
+            continue;
+        }
+        count += 1;
+        if count == 4 {
+            return true;
+        }
+        used.extend(literal.chars());
+    }
+    false
 }
 
 fn has_disjoint_literals(literals: &[&str]) -> bool {
@@ -320,6 +334,36 @@ mod tests {
         words[7].push('𠀀');
         let refs: Vec<_> = words.iter().map(String::as_str).collect();
         assert_eq!(select(&refs), Plan::Auto);
+    }
+
+    #[test]
+    fn independent_cjk_words_can_share_the_same_leading_byte() {
+        let words: Vec<_> = (0..128)
+            .map(|i| {
+                let c = char::from_u32(0x4e00 + i).unwrap();
+                format!("{c}{c}")
+            })
+            .collect();
+        let refs: Vec<_> = words.iter().map(String::as_str).collect();
+        assert!(!super::has_disjoint_literals(&refs));
+        assert_eq!(select(&refs), Plan::Charwise(None));
+
+        let matcher = refs
+            .iter()
+            .enumerate()
+            .fold(crate::SimpleMatcher::builder(), |builder, (id, word)| {
+                builder.add_word(crate::ProcessType::NONE, id as u32, *word)
+            })
+            .build()
+            .unwrap();
+        let text = "a一一一丁丁";
+        let first = matcher.find_first_match(text).unwrap();
+        assert_eq!((first.start, first.end, first.result.word_id), (1, 7, 0));
+        assert_eq!(matcher.process(text).len(), 2);
+        assert_eq!(
+            matcher.batch_is_match(&[text, "一丁", ""]),
+            [true, false, false]
+        );
     }
 
     #[test]
