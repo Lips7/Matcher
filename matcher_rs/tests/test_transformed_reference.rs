@@ -443,3 +443,47 @@ fn transformation_fixtures_match_reference() {
         check_text(&matcher, RULES, text);
     }
 }
+
+#[test]
+fn deletion_preserves_thresholds_and_source_intervals() {
+    const CASES: &[Rule] = &[
+        Rule {
+            process: Pt::DELETE,
+            id: 31,
+            segments: &[seg(&[t("ab"), t("ba")], 2, false), seg(&[t("a")], 1, false)],
+        },
+        Rule {
+            process: Pt::DELETE,
+            id: 32,
+            segments: &[seg(&[t("ab")], 1, false), seg(&[t("ba")], 2, true)],
+        },
+        Rule {
+            process: Pt::DELETE,
+            id: 33,
+            segments: &[seg(&[t("a-b")], 2, false)],
+        },
+        Rule {
+            process: Pt::DELETE,
+            id: 34,
+            segments: &[seg(&[lb("b")], 1, false), seg(&[t("ab")], 1, false)],
+        },
+    ];
+    for rule in CASES {
+        let m = SimpleMatcher::builder()
+            .add_word(rule.process, rule.id, expression(rule.segments))
+            .build()
+            .unwrap();
+        for text in [
+            "",
+            "aba",
+            "ababa",
+            "a-baba",
+            "a-b a-b",
+            "ab-a-b-a",
+            "🙂a-b-a",
+            "aa-b",
+        ] {
+            check_text(&m, std::slice::from_ref(rule), text);
+        }
+    }
+}

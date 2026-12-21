@@ -105,6 +105,39 @@ pub(crate) struct LiteralHit<'a> {
     pub fact: Option<usize>,
 }
 
+/// Return the views required by a rule, retaining the raw fast path for
+/// alternative-only existence queries. Deletion preserves every occurrence
+/// of a stable literal, including multiplicity and original endpoints.
+/// Word boundaries can change even when the literal itself survives.
+fn rule_views(
+    process: ProcessType,
+    segments: &[syntax::Segment],
+) -> (ProcessType, Option<ProcessType>) {
+    let literal = process.literal_pipeline();
+    if literal == process {
+        return (process, None);
+    }
+    if process == ProcessType::DELETE
+        && !matches!(segments, [s] if s.threshold == 1 && s.alternatives.len() > 1)
+    {
+        let mut terms = segments.iter().flat_map(|s| &s.alternatives);
+        if terms
+            .all(|t| t.guard == UNCONDITIONAL && process.apply(&t.literal) == t.literal.as_str())
+        {
+            return (process, None);
+        }
+        if let [segment] = segments
+            && let [term] = segment.alternatives.as_slice()
+            && term.guard == UNCONDITIONAL
+        {
+            // A literal containing a deleted scalar is impossible after
+            // deletion.
+            return (literal, None);
+        }
+    }
+    (process, Some(literal))
+}
+
 impl Compiled {
     pub(crate) fn build(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         if let Some(compiled) = plain::try_build(&mut specs)? {
@@ -148,7 +181,8 @@ impl Compiled {
                 .count();
             let has_negative = positive < segments.len();
             has_vetoes |= has_negative;
-            let cross_view_segments = literal_pipeline != process_type && positive > 1;
+            let (primary, companion) = rule_views(process_type, &segments);
+            let cross_view_segments = companion.is_some() && positive > 1;
             let cross_view_base =
                 cross_view_segments.then(|| NonZeroUsize::new(cross_view_segment_id).unwrap());
             if cross_view_segments {
@@ -162,31 +196,9 @@ impl Compiled {
                 has_negative,
                 cross_view_base,
             });
-            // A simple DELETE rule needs only one view. A literal containing
-            // deleted characters can only occur in the raw view; otherwise
-            // every raw occurrence is also present in the deleted view.
-            let simple_delete = process_type == ProcessType::DELETE
-                && segments.len() == 1
-                && segments[0].threshold == 1
-                && !segments[0].negative
-                && segments[0].alternatives.len() == 1
-                && segments[0].alternatives[0].guard == UNCONDITIONAL;
-            if simple_delete {
-                let literal = &segments[0].alternatives[0].literal;
-                let preserved = ProcessType::DELETE.apply(literal) == literal.as_str();
-                pipelines
-                    .entry(if preserved {
-                        process_type
-                    } else {
-                        literal_pipeline
-                    })
-                    .or_default()
-                    .push(index);
-            } else {
-                pipelines.entry(process_type).or_default().push(index);
-                if literal_pipeline != process_type {
-                    pipelines.entry(literal_pipeline).or_default().push(index);
-                }
+            pipelines.entry(primary).or_default().push(index);
+            if let Some(other) = companion {
+                pipelines.entry(other).or_default().push(index);
             }
             parsed.push(segments);
         }

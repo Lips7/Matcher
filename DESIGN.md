@@ -92,6 +92,13 @@ deleted      中ab   ─── hit "ab"  ──┘
 | `a~b~b` | The second `b` in one view triggers the veto. |
 | `\bcat\b` | Check both word edges in the searched view. |
 
+For pure Delete, an unconditional literal unaffected by deletion retains
+every original occurrence and both source endpoints. If all terms meet
+this condition, the deleted view alone can prove counts, conjunctions
+and vetoes. Alternative-only searches retain the raw early exit. A single
+literal that contains a deleted character needs only its raw view.
+Guards and combined pipelines require separate analysis.
+
 The [parser](matcher_rs/src/syntax.rs) rejects empty alternatives and rules
 without a positive segment. Equivalent alternatives at the same interval
 count once. ASCII letters, digits, underscore and non-ASCII bytes are word
