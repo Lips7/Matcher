@@ -7,7 +7,7 @@
 
 //! Compile textual rules once and query UTF-8 inputs repeatedly.
 //!
-//! `SimpleMatcher` owns immutable indexes and can be shared across threads.
+//! `Matcher` owns immutable indexes and can be shared across threads.
 //! Each query chooses how much evidence it needs: existence, the complete set
 //! of matching rules, or the earliest proof in the original input.
 
@@ -16,43 +16,50 @@ mod compiler;
 mod query;
 mod search;
 mod syntax;
+mod table;
 mod views;
 
-use std::{
-    borrow::Cow,
-    cell::{Cell, RefCell},
-    collections::HashMap,
-    sync::Arc,
-};
+use std::{borrow::Cow, cell::RefCell, collections::HashMap, sync::Arc};
 
 use compiler::{Compiled, RuleSpec};
 use query::{LiteralBits, Scratch};
 pub use syntax::RuleError;
-pub use views::ProcessType;
+pub use table::RuleTableSerde;
+pub use views::Transform;
 
 /// Borrowed input rules grouped by transformation and identifier.
-pub type SimpleTable<'a> = HashMap<ProcessType, HashMap<u32, &'a str>>;
-/// Owned or borrowed input rules, suitable for deserialization.
-pub type SimpleTableSerde<'a> = HashMap<ProcessType, HashMap<u32, Cow<'a, str>>>;
-/// A satisfied rule, borrowing its original expression from the matcher.
-#[derive(Debug, PartialEq, Eq)]
+pub type RuleTable<'a> = HashMap<Transform, HashMap<RuleId, &'a str>>;
+
+/// Unique within one compiled matcher. All values, including zero, are valid.
+pub type RuleId = u32;
+
+/// Original metadata for a rule, borrowed from its matcher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct SimpleResult<'a> {
-    /// Caller assigned identifier.
-    pub word_id: u32,
-    /// Original rule expression.
-    pub word: Cow<'a, str>,
+pub struct Rule<'a> {
+    pub id: RuleId,
+    pub transform: Transform,
+    pub expression: &'a str,
 }
-/// A proof and its half-open byte range in the original input.
-#[derive(Debug, PartialEq, Eq)]
-pub struct PositionedMatch<'a> {
-    /// Matched rule.
-    pub result: SimpleResult<'a>,
-    /// Start byte offset.
+
+/// One rule's earliest proof in the original input. The half-open byte range
+/// covers its required positive evidence, including gaps between terms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Match {
+    pub id: RuleId,
+    /// Inclusive UTF-8 byte offset in the original text.
     pub start: usize,
-    /// End byte offset.
+    /// Exclusive UTF-8 byte offset in the original text.
     pub end: usize,
 }
+
+impl Match {
+    pub fn range(&self) -> std::ops::Range<usize> {
+        self.start..self.end
+    }
+}
+
 /// Matcher construction failure.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
@@ -60,7 +67,9 @@ pub enum MatcherError {
     /// Search index construction failed.
     AutomatonBuild { reason: String },
     /// Invalid process type bits.
-    InvalidProcessType { bits: u8 },
+    InvalidTransform { bits: u8 },
+    /// The same ID was registered more than once, even across transforms.
+    DuplicateId { id: RuleId },
     /// No rules were supplied.
     EmptyPatterns,
     /// A rule could not be parsed.
@@ -70,7 +79,8 @@ impl std::fmt::Display for MatcherError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::AutomatonBuild { reason } => write!(f, "automaton build failed: {reason}"),
-            Self::InvalidProcessType { bits } => write!(f, "invalid ProcessType bits: {bits:#04x}"),
+            Self::InvalidTransform { bits } => write!(f, "invalid Transform bits: {bits:#04x}"),
+            Self::DuplicateId { id } => write!(f, "duplicate rule ID {id}"),
             Self::EmptyPatterns => {
                 f.write_str("empty pattern set: at least one scannable pattern is required")
             }
@@ -87,39 +97,39 @@ impl std::error::Error for MatcherError {
     }
 }
 /// Collects rules before compiling an immutable matcher.
-pub struct SimpleMatcherBuilder<'a> {
+pub struct MatcherBuilder<'a> {
     rules: Vec<RuleSpec<'a>>,
 }
 
-impl Default for SimpleMatcherBuilder<'_> {
+impl Default for MatcherBuilder<'_> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<'a> SimpleMatcherBuilder<'a> {
+impl<'a> MatcherBuilder<'a> {
     pub fn new() -> Self {
         Self { rules: Vec::new() }
     }
 
-    /// Adds or replaces a rule with the same process type and identifier.
+    /// Registers a rule. Duplicate IDs fail at build time.
     #[must_use]
-    pub fn add_word(
+    pub fn add_rule(
         mut self,
-        process_type: ProcessType,
-        word_id: u32,
-        word: impl Into<Cow<'a, str>>,
+        id: RuleId,
+        transform: Transform,
+        expression: impl Into<Cow<'a, str>>,
     ) -> Self {
         self.rules.push(RuleSpec {
-            process_type,
-            id: word_id,
-            expression: word.into(),
+            process_type: transform,
+            id,
+            expression: expression.into(),
         });
         self
     }
 
-    pub fn build(self) -> Result<SimpleMatcher, MatcherError> {
-        Ok(SimpleMatcher {
+    pub fn build(self) -> Result<Matcher, MatcherError> {
+        Ok(Matcher {
             compiled: Arc::new(Compiled::build(self.rules)?),
         })
     }
@@ -128,67 +138,51 @@ impl<'a> SimpleMatcherBuilder<'a> {
 thread_local! {
     static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::new());
     static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
-    static IN_CALLBACK: Cell<bool> = const { Cell::new(false) };
-}
-
-fn check_reentrant() {
-    IN_CALLBACK.with(|active| assert!(!active.get(), "reentrant matcher scan"));
-}
-
-struct CallbackGuard;
-
-impl CallbackGuard {
-    fn enter() -> Self {
-        check_reentrant();
-        IN_CALLBACK.with(|active| active.set(true));
-        Self
-    }
-}
-
-impl Drop for CallbackGuard {
-    fn drop(&mut self) {
-        IN_CALLBACK.with(|active| active.set(false));
-    }
 }
 
 /// Immutable matching plans for a set of text rules.
 #[derive(Clone)]
-pub struct SimpleMatcher {
+pub struct Matcher {
     compiled: Arc<Compiled>,
 }
 
-impl std::fmt::Debug for SimpleMatcher {
+impl std::fmt::Debug for Matcher {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SimpleMatcher")
+        f.debug_struct("Matcher")
             .field("rule_count", &self.compiled.rule_count())
             .finish_non_exhaustive()
     }
 }
-impl SimpleMatcher {
+impl Matcher {
     /// Creates a builder.
-    pub fn builder<'a>() -> SimpleMatcherBuilder<'a> {
-        SimpleMatcherBuilder::new()
+    pub fn builder<'a>() -> MatcherBuilder<'a> {
+        MatcherBuilder::new()
     }
 
     /// Builds a matcher from a borrowed or owned rule table.
     pub fn new<'a, I, S1, S2>(
-        table: &'a HashMap<ProcessType, HashMap<u32, I, S1>, S2>,
+        table: &'a HashMap<Transform, HashMap<RuleId, I, S1>, S2>,
     ) -> Result<Self, MatcherError>
     where
         I: AsRef<str> + 'a,
     {
-        let mut builder = SimpleMatcherBuilder::new();
+        let mut builder = MatcherBuilder::new();
         for (&process_type, bucket) in table {
-            if process_type.is_empty() || ProcessType::from_bits(process_type.bits()).is_none() {
-                return Err(MatcherError::InvalidProcessType {
+            if process_type.is_empty() || Transform::from_bits(process_type.bits()).is_none() {
+                return Err(MatcherError::InvalidTransform {
                     bits: process_type.bits(),
                 });
             }
             for (&word_id, word) in bucket {
-                builder = builder.add_word(process_type, word_id, word.as_ref());
+                builder = builder.add_rule(word_id, process_type, word.as_ref());
             }
         }
         builder.build()
+    }
+
+    /// Looks up the original expression and canonical transformation flags.
+    pub fn rule(&self, id: RuleId) -> Option<Rule<'_>> {
+        self.compiled.rule(id)
     }
 
     /// Estimates matcher owned heap storage, excluding thread local scratch.
@@ -200,10 +194,10 @@ impl SimpleMatcher {
     /// Checks whether at least one rule is satisfied.
     ///
     /// ```
-    /// use matcher_rs::{ProcessType, SimpleMatcher};
+    /// use matcher_rs::{Matcher, Transform};
     ///
-    /// let matcher = SimpleMatcher::builder()
-    ///     .add_word(ProcessType::NONE, 8, "cat|dog&food~spoiled")
+    /// let matcher = Matcher::builder()
+    ///     .add_rule(8, Transform::NONE, "cat|dog&food~spoiled")
     ///     .build()?;
     /// assert!(matcher.is_match("dog food"));
     /// assert!(!matcher.is_match("dog food is spoiled"));
@@ -213,23 +207,21 @@ impl SimpleMatcher {
         if text.is_empty() {
             return false;
         }
-        check_reentrant();
         if let Some(found) = self.compiled.literal_exists(text) {
             return found;
         }
-        self.find_any(text).is_some()
+        self.any_nonempty(text).is_some()
     }
 
     /// Returns an arbitrary satisfied rule.
-    pub fn find_match(&self, text: &str) -> Option<SimpleResult<'_>> {
+    pub fn find_any(&self, text: &str) -> Option<RuleId> {
         if text.is_empty() {
             return None;
         }
-        check_reentrant();
-        self.find_any(text)
+        self.any_nonempty(text)
     }
 
-    fn find_any(&self, text: &str) -> Option<SimpleResult<'_>> {
+    fn any_nonempty(&self, text: &str) -> Option<RuleId> {
         if self.compiled.literal_queries() {
             return self.compiled.any_literal(text);
         }
@@ -237,18 +229,17 @@ impl SimpleMatcher {
     }
 
     /// Returns each satisfied rule once. The result order is unspecified.
-    pub fn process(&self, text: &str) -> Vec<SimpleResult<'_>> {
+    pub fn match_ids(&self, text: &str) -> Vec<RuleId> {
         let mut results = Vec::new();
-        self.process_into(text, &mut results);
+        self.match_ids_into(text, &mut results);
         results
     }
 
     /// Appends satisfied rules to the caller's reusable output buffer.
-    pub fn process_into<'a>(&'a self, text: &str, output: &mut Vec<SimpleResult<'a>>) {
+    pub fn match_ids_into(&self, text: &str, output: &mut Vec<RuleId>) {
         if text.is_empty() {
             return;
         }
-        check_reentrant();
         if self.compiled.literal_queries() {
             LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
             return;
@@ -257,36 +248,36 @@ impl SimpleMatcher {
     }
 
     /// Returns the proof with the earliest original byte offset. Equal starts
-    /// are ordered by end offset, canonical process type, then rule ID.
-    pub fn find_first_match(&self, text: &str) -> Option<PositionedMatch<'_>> {
+    /// are ordered by end offset, canonical transform bits, then rule ID.
+    pub fn find(&self, text: &str) -> Option<Match> {
         if text.is_empty() {
             return None;
         }
-        check_reentrant();
         if self.compiled.literal_queries() {
             return self.compiled.first_literal(text);
         }
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
     }
 
-    /// Visits matching rules in unspecified order until the callback returns
-    /// true. Returns whether the callback stopped delivery. General rules may
-    /// require a full scan before delivery. Do not run a nonempty matcher query
-    /// on the same thread from this callback.
-    pub fn for_each_match<'a>(
-        &'a self,
-        text: &'a str,
-        on_match: impl FnMut(SimpleResult<'a>) -> bool,
-    ) -> bool {
+    /// One earliest proof per matching rule, in unspecified order.
+    pub fn find_all(&self, text: &str) -> Vec<Match> {
+        let mut output = Vec::new();
+        self.find_all_into(text, &mut output);
+        output
+    }
+
+    /// Appends one earliest proof per matching rule to a reusable buffer.
+    pub fn find_all_into(&self, text: &str, output: &mut Vec<Match>) {
         if text.is_empty() {
-            return false;
+            return;
         }
-        let _guard = CallbackGuard::enter();
-        if self.compiled.literal_queries() {
-            return LITERAL_BITS
-                .with_borrow_mut(|bits| self.compiled.for_each_literal(text, bits, on_match));
+        if let Some(rules) = self.compiled.plain_rules() {
+            LITERAL_BITS.with_borrow_mut(|bits| {
+                self.compiled.plain_positions(text, rules, bits, output);
+            });
+        } else {
+            SCRATCH.with_borrow_mut(|scratch| self.compiled.all_positions(text, scratch, output));
         }
-        SCRATCH.with_borrow_mut(|scratch| self.compiled.for_each_match(text, scratch, on_match))
     }
 
     fn batch_is_match_into(&self, texts: &[&str], output: &mut [bool]) {
@@ -295,19 +286,15 @@ impl SimpleMatcher {
         }
     }
 
-    fn batch_find_match_into<'a>(
-        &'a self,
-        texts: &[&str],
-        output: &mut [Option<SimpleResult<'a>>],
-    ) {
+    fn batch_find_any_into(&self, texts: &[&str], output: &mut [Option<RuleId>]) {
         if !batch::find(texts, &self.compiled, output) {
-            batch::map(texts, output, |text| self.find_match(text));
+            batch::map(texts, output, |text| self.find_any(text));
         }
     }
 
-    fn fill_batch_results<'a>(&'a self, texts: &[&str], output: &mut [Vec<SimpleResult<'a>>]) {
-        if !batch::process(texts, &self.compiled, output, |text| self.process(text)) {
-            batch::map(texts, output, |text| self.process(text));
+    fn fill_batch_results(&self, texts: &[&str], output: &mut [Vec<RuleId>]) {
+        if !batch::process(texts, &self.compiled, output, |text| self.match_ids(text)) {
+            batch::map(texts, output, |text| self.match_ids(text));
         }
     }
 
@@ -316,7 +303,7 @@ impl SimpleMatcher {
         batch::run(texts, |docs, out| self.batch_is_match_into(docs, out))
     }
     /// Runs exhaustive queries in input order.
-    pub fn batch_process<'a>(&'a self, texts: &[&'a str]) -> Vec<Vec<SimpleResult<'a>>> {
+    pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
         batch::run(texts, |docs, out| self.fill_batch_results(docs, out))
     }
     /// Replaces both buffers with all matches in input order on the calling
@@ -325,23 +312,22 @@ impl SimpleMatcher {
     /// unspecified.
     ///
     /// ```
-    /// use matcher_rs::{ProcessType, SimpleMatcher};
-    /// let matcher = SimpleMatcher::builder()
-    ///     .add_word(ProcessType::NONE, 7, "猫")
+    /// use matcher_rs::{Matcher, Transform};
+    /// let matcher = Matcher::builder()
+    ///     .add_rule(7, Transform::NONE, "猫")
     ///     .build()?;
     /// let (mut results, mut offsets) = (Vec::new(), Vec::new());
-    /// matcher.batch_process_into(&["猫", "", "小猫"], &mut results, &mut offsets);
+    /// matcher.batch_match_ids_into(&["猫", "", "小猫"], &mut results, &mut offsets);
     /// assert_eq!(offsets, [0, 1, 1, 2]);
-    /// assert_eq!(results[0].word_id, 7);
+    /// assert_eq!(results[0], 7);
     /// # Ok::<(), matcher_rs::MatcherError>(())
     /// ```
-    pub fn batch_process_into<'a>(
-        &'a self,
+    pub fn batch_match_ids_into(
+        &self,
         texts: &[&str],
-        results: &mut Vec<SimpleResult<'a>>,
+        results: &mut Vec<RuleId>,
         offsets: &mut Vec<usize>,
     ) {
-        batch::check(texts);
         results.clear();
         offsets.clear();
         offsets.reserve(texts.len() + 1);
@@ -360,21 +346,19 @@ impl SimpleMatcher {
             }
         } else {
             for text in texts {
-                self.process_into(text, results);
+                self.match_ids_into(text, results);
                 offsets.push(results.len());
             }
         }
     }
 
     /// Finds an arbitrary match for each input.
-    pub fn batch_find_match<'a>(&'a self, texts: &[&'a str]) -> Vec<Option<SimpleResult<'a>>> {
-        batch::run(texts, |docs, out| self.batch_find_match_into(docs, out))
+    pub fn batch_find_any(&self, texts: &[&str]) -> Vec<Option<RuleId>> {
+        batch::run(texts, |docs, out| self.batch_find_any_into(docs, out))
     }
     /// Runs earliest-position queries in input order.
-    pub fn batch_find_first_match(&self, texts: &[&str]) -> Vec<Option<PositionedMatch<'_>>> {
-        batch::run(texts, |docs, out| {
-            batch::map(docs, out, |text| self.find_first_match(text))
-        })
+    pub fn batch_find(&self, texts: &[&str]) -> Vec<Option<Match>> {
+        texts.iter().map(|text| self.find(text)).collect()
     }
 
     /// Runs ordered existence queries using the current Rayon pool.
@@ -385,21 +369,51 @@ impl SimpleMatcher {
 
     /// Runs ordered exhaustive queries using the current Rayon pool.
     #[cfg(feature = "parallel")]
-    pub fn par_batch_process<'a>(&'a self, texts: &[&'a str]) -> Vec<Vec<SimpleResult<'a>>> {
+    pub fn par_batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
         batch::par_run(texts, |docs, out| self.fill_batch_results(docs, out))
     }
 
     /// Finds an arbitrary match per input using the current Rayon pool.
     #[cfg(feature = "parallel")]
-    pub fn par_batch_find_match<'a>(&'a self, texts: &[&'a str]) -> Vec<Option<SimpleResult<'a>>> {
-        batch::par_run(texts, |docs, out| self.batch_find_match_into(docs, out))
+    pub fn par_batch_find_any(&self, texts: &[&str]) -> Vec<Option<RuleId>> {
+        batch::par_run(texts, |docs, out| self.batch_find_any_into(docs, out))
     }
 
     /// Runs earliest-position queries using the current Rayon pool.
     #[cfg(feature = "parallel")]
-    pub fn par_batch_find_first_match(&self, texts: &[&str]) -> Vec<Option<PositionedMatch<'_>>> {
+    pub fn par_batch_find(&self, texts: &[&str]) -> Vec<Option<Match>> {
         batch::par_run(texts, |docs, out| {
-            batch::map(docs, out, |text| self.find_first_match(text))
+            batch::map(docs, out, |text| self.find(text))
+        })
+    }
+
+    /// Returns one row per input, preserving input order.
+    pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
+        texts.iter().map(|text| self.find_all(text)).collect()
+    }
+
+    /// Replaces both buffers. Row i occupies results[offsets[i]..offsets[i+1]].
+    pub fn batch_find_all_into(
+        &self,
+        texts: &[&str],
+        results: &mut Vec<Match>,
+        offsets: &mut Vec<usize>,
+    ) {
+        results.clear();
+        offsets.clear();
+        offsets.reserve(texts.len() + 1);
+        offsets.push(0);
+        for text in texts {
+            self.find_all_into(text, results);
+            offsets.push(results.len());
+        }
+    }
+
+    /// Runs ordered positional queries using the current Rayon pool.
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
+        batch::par_run(texts, |docs, out| {
+            batch::map(docs, out, |text| self.find_all(text))
         })
     }
 }

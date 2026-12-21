@@ -14,26 +14,12 @@ pub(crate) use scratch::Scratch;
 pub(crate) use seen::{Bitmap, LiteralBits, Seen};
 
 use crate::{
-    SimpleResult,
+    RuleId,
     compiler::{ALL_GUARDS_ACCEPT_CLASS, Compiled},
 };
 
 impl Compiled {
-    /// Visits each proven rule once. Returns true if the visitor stopped early.
-    pub(crate) fn for_each_match<'a>(
-        &'a self,
-        text: &str,
-        scratch: &mut Scratch,
-        on_match: impl FnMut(SimpleResult<'a>) -> bool,
-    ) -> bool {
-        let _ = self.search::<false>(text, scratch);
-        self.matches(scratch).any(on_match)
-    }
-
-    fn matches<'a, 's>(
-        &'a self,
-        scratch: &'s Scratch,
-    ) -> impl Iterator<Item = SimpleResult<'a>> + 's
+    fn matches<'a, 's>(&'a self, scratch: &'s Scratch) -> impl Iterator<Item = RuleId> + 's
     where
         'a: 's,
     {
@@ -43,34 +29,29 @@ impl Compiled {
             .iter()
             .copied()
             .filter(|&idx| self.final_candidates() || !scratch.is_vetoed(idx))
-            .map(|idx| rules[idx].matching())
+            .map(|idx| rules[idx].id())
     }
 
-    pub(crate) fn any<'a>(&'a self, text: &str, scratch: &mut Scratch) -> Option<SimpleResult<'a>> {
+    pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
         let rules = self.general_rules();
         if let ControlFlow::Break(witness) = self.search::<true>(text, scratch) {
-            return Some(rules[witness].matching());
+            return Some(rules[witness].id());
         }
         scratch
             .candidates
             .iter()
             .copied()
             .find(|&idx| !scratch.is_vetoed(idx))
-            .map(|idx| rules[idx].matching())
+            .map(|idx| rules[idx].id())
     }
 
-    pub(crate) fn all<'a>(
-        &'a self,
-        text: &str,
-        scratch: &mut Scratch,
-        output: &mut Vec<SimpleResult<'a>>,
-    ) {
+    pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
             && let Some(threshold) = raw_threshold(group)
         {
             if raw_threshold_range(group, text, threshold).is_some() {
-                output.push(rules[group.rules[0]].matching());
+                output.push(rules[group.rules[0]].id());
             }
             return;
         }
@@ -80,7 +61,7 @@ impl Compiled {
             let view = group.pipeline.apply(text);
             let classes = group.observed_guard_classes(&view);
             if classes & ALL_GUARDS_ACCEPT_CLASS != 0 {
-                output.extend(group.rules.iter().map(|&rule| rules[rule].matching()));
+                output.extend(group.rules.iter().map(|&rule| rules[rule].id()));
                 return;
             }
             if classes == 0 {
@@ -92,7 +73,7 @@ impl Compiled {
                     .iter()
                     .zip(guards)
                     .filter(|(_, guard)| *guard & classes != 0)
-                    .map(|(&rule, _)| rules[rule].matching()),
+                    .map(|(&rule, _)| rules[rule].id()),
             );
             return;
         }

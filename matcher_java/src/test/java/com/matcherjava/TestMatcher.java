@@ -1,0 +1,156 @@
+package com.matcherjava;
+
+import static org.junit.Assert.*;
+
+import com.matcherjava.extensiontypes.Match;
+import com.matcherjava.extensiontypes.Transform;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import org.junit.Test;
+
+public class TestMatcher {
+  @Test
+  public void queriesAndUnsignedIds() {
+    long high = 0xffff_ffffL;
+    try (Matcher matcher = new MatcherBuilder()
+        .addRule(high, Transform.DELETE, "ab")
+        .addRule(0, Transform.NONE, "cat|dog")
+        .build()) {
+      assertTrue(matcher.isMatch("中a-b"));
+      assertEquals(high, matcher.findAny("中a-b").orElseThrow());
+      assertArrayEquals(new long[] {high}, matcher.matchIds("中a-b"));
+      assertEquals(new Match(high, 3, 6), matcher.find("中a-b").orElseThrow());
+      assertEquals(1, matcher.findAll("中a-b").length);
+      assertEquals("ab", matcher.rule(high).orElseThrow().expression());
+      assertTrue(matcher.rule(42).isEmpty());
+      assertTrue(matcher.find("nothing").isEmpty());
+      String[] texts = {"中a-b", "dog", ""};
+      assertTrue(java.util.Arrays.equals(new boolean[] {true, true, false}, matcher.batchIsMatch(texts)));
+      assertArrayEquals(new long[] {high, 0, -1}, matcher.batchFindAny(texts));
+      assertArrayEquals(new long[] {high}, matcher.batchMatchIds(texts)[0]);
+      assertEquals(new Match(high, 3, 6), matcher.batchFind(texts)[0]);
+      assertNull(matcher.batchFind(texts)[2]);
+      assertEquals(0, matcher.batchFindAll(texts)[2].length);
+      assertEquals(0, matcher.batchFindAll(new String[0]).length);
+    }
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void duplicateIds() {
+    new MatcherBuilder().addRule(1, Transform.NONE, "a").addRule(1, Transform.DELETE, "b");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void outOfRangeId() {
+    new MatcherBuilder().addRule(0x1_0000_0000L, Transform.NONE, "a");
+  }
+
+  @Test
+  public void serializedMatcher() throws Exception {
+    byte[] bytes;
+    try (Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a&b").build()) {
+      ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+      try (ObjectOutputStream out = new ObjectOutputStream(buffer)) {
+        out.writeObject(matcher);
+      }
+      bytes = buffer.toByteArray();
+    }
+    try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes));
+        Matcher matcher = (Matcher) in.readObject()) {
+      assertTrue(matcher.isMatch("a b"));
+    }
+  }
+
+  @Test(expected = IllegalStateException.class)
+  public void closedMatcher() {
+    Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a").build();
+    matcher.close();
+    matcher.close();
+    matcher.isMatch("a");
+  }
+  @Test(expected = IllegalStateException.class)
+  public void emptyBuilder() {
+    new MatcherBuilder().build();
+  }
+
+  @Test(expected = NullPointerException.class)
+  public void nullConfig() {
+    new Matcher(null);
+  }
+
+  @Test(expected = RuntimeException.class)
+  public void invalidJson() {
+    new Matcher(new byte[] {'{'});
+  }
+
+  @Test(expected = RuntimeException.class)
+  public void duplicateJsonIds() {
+    new Matcher("{\"1\":{\"4\":\"a\"},\"4\":{\"4\":\"b\"}}"
+        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  @Test
+  public void unicodeAndBatchConsistency() throws Exception {
+    try (Matcher matcher = new MatcherBuilder()
+        .addRule(1, Transform.NONE, "猫")
+        .addRule(2, Transform.VARIANT_NORM, "测试")
+        .addRule(3, Transform.NONE, "a\\b\"c")
+        .build()) {
+      assertTrue(matcher.isMatch("測試"));
+      assertEquals("a\\b\"c", matcher.rule(3).orElseThrow().expression());
+      String[] texts = new String[4097];
+      for (int i = 0; i < texts.length; i++) {
+        texts[i] = i % 2 == 0 ? "前\0猫😀" : "";
+      }
+      boolean[] flags = matcher.batchIsMatch(texts);
+      long[][] ids = matcher.batchMatchIds(texts);
+      Match[][] hits = matcher.batchFindAll(texts);
+      Match[] first = matcher.batchFind(texts);
+      for (int i = 0; i < texts.length; i++) {
+        assertEquals(matcher.isMatch(texts[i]), flags[i]);
+        assertArrayEquals(matcher.matchIds(texts[i]), ids[i]);
+        assertArrayEquals(matcher.findAll(texts[i]), hits[i]);
+        assertEquals(matcher.find(texts[i]).orElse(null), first[i]);
+      }
+      assertEquals(new Match(1, 4, 7), first[0]);
+      String[] large = {"x".repeat(1_048_577) + "猫", "", "猫"};
+      assertTrue(matcher.batchIsMatch(large)[0]);
+      assertArrayEquals(new long[] {1, -1, 1}, matcher.batchFindAny(large));
+      assertArrayEquals(matcher.matchIds(large[0]), matcher.batchMatchIds(large)[0]);
+      assertEquals(matcher.find(large[0]).orElseThrow(), matcher.batchFind(large)[0]);
+      assertArrayEquals(matcher.findAll(large[0]), matcher.batchFindAll(large)[0]);
+      var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+      try {
+        var tasks = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+        for (int i = 0; i < 32; i++) {
+          tasks.add(pool.submit(() -> matcher.isMatch("猫")));
+        }
+        for (var task : tasks) {
+          assertTrue(task.get());
+        }
+      } finally {
+        pool.shutdown();
+      }
+    }
+  }
+  @Test
+  public void malformedPackedInput() {
+    long pointer = MatcherJava.create(new MatcherBuilder().addRule(1, Transform.NONE, "猫").toJsonBytes());
+    try {
+      for (byte[] bytes : new byte[][] {
+          {0, 0}, {0, 0, 0, 2, 1}, {0, 0, 0, 1, (byte) 0xff}
+      }) {
+        try {
+          MatcherJava.batchIsMatchPacked(pointer, bytes);
+          fail("Invalid packed input accepted");
+        } catch (RuntimeException expected) {
+          // Invalid framing and UTF-8 are reported through JNI.
+        }
+      }
+    } finally {
+      MatcherJava.destroy(pointer);
+    }
+  }
+}

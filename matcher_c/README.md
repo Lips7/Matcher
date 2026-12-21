@@ -1,195 +1,95 @@
-# Matcher C FFI Bindings
+# Matcher C bindings
 
-![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/lips7/Matcher/test.yml)
-![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)
+C11 bindings for [Matcher](https://github.com/Lips7/Matcher). See the
+[matching contract](../DESIGN.md) and [header](matcher_c.h).
 
-C FFI bindings for the [Matcher](https://github.com/Lips7/Matcher) library — a high-performance matcher designed to solve **LOGICAL** and **TEXT VARIATIONS** problems in word matching, implemented in Rust.
+Build with `just build-native` and run the C tests with `just test-c`.
+Include `matcher_c.h` and link with `-L/path/to/matcher_c -lmatcher_c`.
 
-For the matching contract, see the [Rust design](../DESIGN.md).
-
-**Requirements:** C11+. All strings are null-terminated UTF-8.
-
-## Installation
-
-### Build from source
-
-Requires the Rust **nightly** toolchain.
-
-```shell
-git clone https://github.com/Lips7/Matcher.git
-cd Matcher
-just build-native
-```
-
-`just build-native` builds the release libraries and copies the C library into `matcher_c/`. Run `just test-c` to compile and run the C tests.
-
-### Link
-
-```
--L/path/to/matcher_c -lmatcher_c
-```
-
-Include `matcher_c.h` in your source.
-
-## Usage
-
-### Builder (recommended)
-
-The builder API avoids manual JSON construction:
+## Construction
 
 ```c
 #include "matcher_c.h"
 
-void* builder = init_simple_matcher_builder();
-simple_matcher_builder_add_word(builder, PROCESS_TYPE_NONE, 1, "hello&world");
-simple_matcher_builder_add_word(builder, PROCESS_TYPE_DELETE, 2, "你好");
-
-void* matcher = simple_matcher_builder_build(builder);
-// builder is consumed — do NOT use or free it after build()
-
-if (simple_matcher_is_match(matcher, "hello, world")) {
-    printf("matched!\n");
+MatcherBuilder *builder = matcher_builder_new();
+if (!builder) return 1;
+if (!matcher_builder_add_rule(builder, 42, TRANSFORM_DELETE, "hello&world")) {
+    matcher_builder_free(builder);
+    return 1;
 }
+Matcher *matcher = matcher_builder_build(builder); // consumes builder
+if (!matcher) return 1;
 
-SimpleResult* first = simple_matcher_find_match(matcher, "hello, world");
-if (first) {
-    printf("word_id=%u, word=%s\n", first->word_id, first->word);
-    drop_simple_result(first);
+if (matcher_is_match(matcher, "hello, world")) {
+    MatcherMatch hit;
+    if (matcher_find(matcher, "hello, world", &hit)) {
+        // hit.id and [hit.start, hit.end) identify the proof
+    }
 }
-
-drop_simple_matcher(matcher);
+matcher_free(matcher);
 ```
 
-### JSON constructor
+Alternatively, use `matcher_new("{\"1\":{\"42\":\"cat|dog\"}}")`.
+The JSON maps transform bits to objects mapping IDs to expressions. IDs must
+be globally unique, including across transforms. Construction returns NULL
+for invalid rules or duplicate IDs. The builder copies expressions.
 
-You can also construct from raw JSON bytes:
+## Queries
+
+| Function | Result |
+| --- | --- |
+| `matcher_is_match` | Whether any rule matches |
+| `matcher_find_any` | Any matching ID through an output pointer |
+| `matcher_match_ids` | All matching IDs |
+| `matcher_find` | A match through an output pointer |
+| `matcher_find_all` | One earliest proof per matching rule |
+| `matcher_rule` | An owned copy of the rule expression and transform |
+
+Results are unordered. Match ranges are half-open UTF-8 byte offsets in the
+original text. ID zero and UINT32_MAX are valid. Single-result functions
+return false when no match is found or input is invalid. List functions return
+NULL on invalid input and an allocated empty list when nothing matches.
 
 ```c
-const char* json = "{\"1\":{\"1\":\"hello&world\"}}";
-void* matcher = init_simple_matcher(json);
-// ... use matcher ...
-drop_simple_matcher(matcher);
+MatcherIdList *ids = matcher_match_ids(matcher, text);
+if (ids) {
+    for (size_t i = 0; i < ids->len; ++i) {
+        MatcherRule *rule = matcher_rule(matcher, ids->items[i]);
+        if (rule) {
+            // rule->expression has expression_len bytes plus a trailing NUL
+            matcher_rule_free(rule);
+        }
+    }
+    matcher_id_list_free(ids);
+}
 ```
 
-### ProcessType
+## Batch queries
 
-| Constant | Value | Description |
-|----------|-------|-------------|
-| `PROCESS_TYPE_NONE` | 1 | No transformation; match raw input |
-| `PROCESS_TYPE_VARIANT_NORM` | 2 | CJK variant normalization |
-| `PROCESS_TYPE_DELETE` | 4 | Remove symbols, punctuation, whitespace |
-| `PROCESS_TYPE_NORMALIZE` | 8 | Normalize character variants to basic forms |
-| `PROCESS_TYPE_DELETE_NORMALIZE` | 12 | Delete + Normalize combined |
-| `PROCESS_TYPE_VARIANT_NORM_DELETE_NORMALIZE` | 14 | VariantNorm + Delete + Normalize |
-| `PROCESS_TYPE_ROMANIZE` | 16 | CJK → space-separated romanization |
-| `PROCESS_TYPE_ROMANIZE_CHAR` | 32 | CJK → romanization without spaces |
-| `PROCESS_TYPE_EMOJI_NORM` | 64 | Emoji → English words (CLDR) |
+Each batch function returns an array in input order. Pass the original count
+to the corresponding free function. A zero count or invalid input returns
+NULL. Each string must be valid NUL-terminated UTF-8.
 
-Combine with bitwise OR: `PROCESS_TYPE_DELETE | PROCESS_TYPE_NORMALIZE`.
+| Function | Free function |
+| --- | --- |
+| `matcher_batch_is_match` | `matcher_bool_array_free` |
+| `matcher_batch_find_any` | `matcher_optional_id_array_free` |
+| `matcher_batch_find` | `matcher_optional_match_array_free` |
+| `matcher_batch_match_ids` | `matcher_id_lists_free` |
+| `matcher_batch_find_all` | `matcher_match_lists_free` |
 
-### Query methods
+Optional results use a separate `found` field. Free batch lists as a whole,
+without freeing their individual elements.
 
-```c
-// Boolean check (fastest)
-bool matched = simple_matcher_is_match(matcher, text);
+Use `matcher_heap_bytes` to estimate owned matcher storage.
 
-// All matches
-SimpleResultList* results = simple_matcher_process(matcher, text);
-for (size_t i = 0; i < results->len; i++) {
-    printf("%u: %s\n", results->items[i].word_id, results->items[i].word);
-}
-drop_simple_result_list(results);
+## Ownership
 
-// Any match (early exit)
-SimpleResult* first = simple_matcher_find_match(matcher, text);
-if (first) {
-    // ...
-    drop_simple_result(first);
-}
-
-// Earliest proof, with half-open UTF-8 byte offsets
-PositionedMatch* hit = simple_matcher_find_first_match(matcher, text);
-if (hit) {
-    printf("%u: %zu..%zu\n", hit->result.word_id, hit->start, hit->end);
-    drop_positioned_match(hit);
-}
-
-// Memory introspection
-size_t bytes = simple_matcher_heap_bytes(matcher);
-```
-
-### Batch matching
-
-Batch methods return results in input order:
-
-```c
-const char* texts[] = {"hello world", "goodbye", "say hello"};
-size_t count = 3;
-
-// Batch is_match — returns bool array
-bool* matches = simple_matcher_batch_is_match(matcher, texts, count);
-for (size_t i = 0; i < count; i++) {
-    printf("%s: %s\n", texts[i], matches[i] ? "match" : "no match");
-}
-drop_bool_array(matches, count);
-
-// Batch process — returns SimpleResultList array
-SimpleResultList* results = simple_matcher_batch_process(matcher, texts, count);
-for (size_t i = 0; i < count; i++) {
-    printf("%s: %zu matches\n", texts[i], results[i].len);
-}
-drop_simple_result_list_array(results, count);
-
-// Batch find_match — returns SimpleResult* array (NULL for no match)
-SimpleResult** found = simple_matcher_batch_find_match(matcher, texts, count);
-for (size_t i = 0; i < count; i++) {
-    if (found[i]) printf("%s: word_id=%u\n", texts[i], found[i]->word_id);
-}
-drop_simple_result_ptr_array(found, count);
-```
-
-### OR, NOT, and Word Boundary
-
-Pattern operators work in both builder and JSON construction:
-
-```c
-void* builder = init_simple_matcher_builder();
-simple_matcher_builder_add_word(builder, PROCESS_TYPE_NONE, 1, "color|colour");      // OR
-simple_matcher_builder_add_word(builder, PROCESS_TYPE_NONE, 2, "banana~peel");       // NOT
-simple_matcher_builder_add_word(builder, PROCESS_TYPE_NONE, 3, "\\bcat\\b");         // word boundary
-simple_matcher_builder_add_word(builder, PROCESS_TYPE_NONE, 4, "bright&color|colour~\\bdark\\b"); // combined
-void* matcher = simple_matcher_builder_build(builder);
-
-simple_matcher_is_match(matcher, "nice colour");       // true  (OR)
-simple_matcher_is_match(matcher, "banana split");      // true  (NOT: no veto)
-simple_matcher_is_match(matcher, "banana peel");       // false (NOT: vetoed)
-simple_matcher_is_match(matcher, "the cat sat");       // true  (word boundary)
-simple_matcher_is_match(matcher, "concatenate");       // false (substring, not whole word)
-
-drop_simple_matcher(matcher);
-```
-
-## Memory Management
-
-Every pointer returned has a corresponding `drop_*` function:
-
-| Returned by | Free with |
-|-------------|-----------|
-| `init_simple_matcher` / `builder_build` | `drop_simple_matcher` |
-| `simple_matcher_process` | `drop_simple_result_list` |
-| `simple_matcher_find_match` | `drop_simple_result` |
-| `simple_matcher_batch_is_match` | `drop_bool_array` |
-| `simple_matcher_batch_process` | `drop_simple_result_list_array` |
-| `simple_matcher_batch_find_match` | `drop_simple_result_ptr_array` |
-
-`matcher_version()` returns a static pointer — do NOT free it.
-
-`simple_matcher_builder_build()` always consumes the builder — do NOT free or reuse it after calling build.
-
-## Error Handling
-
-All functions return null / `false` on error and print diagnostics to stderr. Construction (`init_simple_matcher`, `builder_build`) is the only operation that can fail. Matching methods are infallible once the matcher is built.
-
-## License
-
-`matcher_c` is licensed under the MIT OR Apache-2.0 license.
+All input strings remain owned by the caller. Free allocated rules and lists
+with the functions declared in the header. Free functions accept NULL.
+The string returned by `matcher_version` is static. An unused builder must
+be freed, and a builder passed to build must never be reused, even on failure.
+Pointers must refer to valid objects of the indicated type. The library
+cannot validate arbitrary pointers. Do not modify result fields or pointers
+before freeing them. Input strings end at the first NUL byte. Invalid UTF-8
+returns false or NULL, including when any batch input is invalid.

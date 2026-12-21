@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::ProcessType;
+use super::Transform;
 
 // One bit per key. For each source scalar, the two live masks represent
 // matching prefixes of length one and two. A deletion carries both across.
@@ -57,7 +57,7 @@ pub(crate) struct Required {
 }
 
 impl Required {
-    pub(crate) fn build(keys: &[(ProcessType, &[char])]) -> Option<Self> {
+    pub(crate) fn build(keys: &[(Transform, &[char])]) -> Option<Self> {
         let mut table = vec![Step::default(); 65536];
         for (i, &(_, key)) in keys.iter().enumerate() {
             let bit = 1u32.checked_shl(i as u32)?;
@@ -73,7 +73,7 @@ impl Required {
 
         // Work backwards. Compute each interned replacement once using the
         // suffix table before updating any entry for this stage.
-        let stages: Vec<_> = ProcessType::all().stages().collect();
+        let stages: Vec<_> = Transform::all().stages().collect();
         for stage in stages.into_iter().rev() {
             let mut mask = 0;
             for (i, (pipeline, _)) in keys.iter().enumerate() {
@@ -155,7 +155,7 @@ impl Required {
 
 #[cfg(test)]
 mod tests {
-    use super::{ProcessType as P, Required, Step};
+    use super::{Required, Step, Transform as P};
 
     fn letter(c: char, keys: &[Vec<char>]) -> Step {
         let mut s = Step::default();
@@ -232,7 +232,7 @@ mod tests {
         let required = filter(keys).expect("BMP keys of length two or three");
         for text in texts {
             for (pipeline, key) in keys {
-                // ProcessType::apply uses the real ordered mapping pipeline.
+                // Transform::apply uses the real ordered mapping pipeline.
                 let transformed = pipeline.apply(text);
                 let needle: String = key.iter().collect();
                 if transformed.contains(&needle) {

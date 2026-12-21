@@ -1,4 +1,4 @@
-use matcher_rs::ProcessType;
+use matcher_rs::Transform;
 
 use super::{Tier, build_row, build_timed, serial, validate};
 
@@ -15,7 +15,7 @@ pub(super) fn run(tier: Tier) {
         let position = ["early", "late", "miss"][i % 3];
         let word = |id: usize| format!("{prefix}{id:05}");
         let rules: Vec<_> = (0..size)
-            .map(|id| (ProcessType::None, id as u32, word(id)))
+            .map(|id| (Transform::None, id as u32, word(id)))
             .collect();
         let (unit, repeats) = match script {
             "ascii" => ("x ", if long { 2048 } else { 2 }),
@@ -34,13 +34,10 @@ pub(super) fn run(tier: Tier) {
             format!("{filler} {target}")
         };
         let (matcher, ns) = build_timed(&rules);
-        let hits = matcher.process(&input);
+        let hits = matcher.match_ids(&input);
         match position {
-            "early" => assert_eq!(hits.iter().map(|hit| hit.word_id).collect::<Vec<_>>(), [0]),
-            "late" => assert_eq!(
-                hits.iter().map(|hit| hit.word_id).collect::<Vec<_>>(),
-                [(size - 1) as u32]
-            ),
+            "early" => assert_eq!(hits.clone(), [0]),
+            "late" => assert_eq!(hits.clone(), [(size - 1) as u32]),
             _ => assert!(hits.is_empty()),
         }
         let case = format!(

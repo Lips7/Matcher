@@ -5,7 +5,7 @@ use std::ops::{ControlFlow, Range};
 use super::{ALL_GUARDS_ACCEPT_CLASS, Group, LiteralHit};
 use crate::{
     syntax::{Guard, UNCONDITIONAL},
-    views::ProcessType,
+    views::Transform,
 };
 
 impl LiteralHit<'_> {
@@ -20,9 +20,9 @@ impl Group {
     /// ASCII normalization only changes letter case and preserves byte offsets.
     /// Other inputs still use the full projection.
     #[inline]
-    pub(crate) fn search_pipeline(&self, text: &str) -> ProcessType {
+    pub(crate) fn search_pipeline(&self, text: &str) -> Transform {
         if self.ascii_folded && text.is_ascii() {
-            ProcessType::NONE
+            Transform::NONE
         } else {
             self.pipeline
         }
@@ -43,7 +43,7 @@ impl Group {
     /// Caller must prove all rules are unconditional literals. A prefix miss
     /// says nothing about matches crossing the cut.
     pub(crate) fn early_literal_rule(&self, text: &str) -> Option<usize> {
-        if self.literal_proof || self.pipeline == ProcessType::NONE || text.len() < 4096 {
+        if self.literal_proof || self.pipeline == Transform::NONE || text.len() < 4096 {
             return None;
         }
         let prefix = &text[..text.floor_char_boundary(64)];
@@ -51,7 +51,7 @@ impl Group {
         if prefix.is_ascii()
             && !self
                 .pipeline
-                .intersects(ProcessType::DELETE | ProcessType::NORMALIZE)
+                .intersects(Transform::DELETE | Transform::NORMALIZE)
         {
             return None;
         }
@@ -60,14 +60,14 @@ impl Group {
     }
 
     pub(crate) fn literal_exists(&self, text: &str) -> bool {
-        if self.pipeline == ProcessType::NONE {
+        if self.pipeline == Transform::NONE {
             return self.index.is_match(text);
         }
         if self.early_literal_rule(text).is_some() {
             return true;
         }
         let pipeline = self.search_pipeline(text);
-        if self.literal_proof && pipeline == ProcessType::DELETE {
+        if self.literal_proof && pipeline == Transform::DELETE {
             self.index.is_match_in_delete_view(text)
         } else if self.literal_proof && pipeline.bits().count_ones() > 1 {
             self.index.is_match_in_fused_view(pipeline, text)

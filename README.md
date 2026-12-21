@@ -1,4 +1,4 @@
-# Matcher 2.0
+# Matcher
 
 Matcher compiles a set of Unicode text rules once and runs them against UTF-8
 messages or documents. The Rust core provides existence, exhaustive and
@@ -9,27 +9,47 @@ earliest-position queries. The workspace includes [Rust](matcher_rs/README.md),
 ## Rust quick start
 
 ```rust
-use matcher_rs::{ProcessType, SimpleMatcherBuilder};
+use matcher_rs::{Matcher, Transform};
 
-let matcher = SimpleMatcherBuilder::new()
-    .add_word(ProcessType::None, 11, "foo&baz")
-    .add_word(ProcessType::Delete, 12, "ab")
+let matcher = Matcher::builder()
+    .add_rule(11, Transform::NONE, "foo&baz")
+    .add_rule(12, Transform::DELETE, "ab")
     .build()?;
 
 assert!(matcher.is_match("foo bar baz"));
-assert_eq!(matcher.process("foo bar baz")[0].word_id, 11);
+assert_eq!(matcher.match_ids("foo bar baz"), [11]);
+assert_eq!(matcher.rule(11).unwrap().expression, "foo&baz");
 
-let hit = matcher.find_first_match("中a-b").unwrap();
-assert_eq!((hit.result.word_id, hit.start..hit.end), (12, 3..6));
+let hit = matcher.find("中a-b").unwrap();
+assert_eq!((hit.id, hit.range()), (12, 3..6));
+assert_eq!(matcher.find_all("中a-b"), [hit]);
+assert_eq!(matcher.batch_find_any(&["", "a-b"]), [None, Some(12)]);
 # Ok::<(), matcher_rs::MatcherError>(())
 ```
 
-Use `find_match` if any qualifying rule is sufficient. Results from `process`
-are unordered. `process_into` appends to a caller-owned buffer. Batch results
-preserve input order. Use `batch_process_into` to replace two reusable buffers
-with flat results and row offsets. Positions are half-open byte ranges in the original string.
+| Single text | Batch | Result per text |
+| --- | --- | --- |
+| `is_match` | `batch_is_match` | Whether any rule is satisfied |
+| `find_any` | `batch_find_any` | Any satisfied rule ID, or none |
+| `match_ids` | `batch_match_ids` | All satisfied rule IDs |
+| `find` | `batch_find` | Earliest proof, or none |
+| `find_all` | `batch_find_all` | One earliest proof per satisfied rule |
+
+Each ID is a unique unsigned 32-bit integer within a matcher. Zero and
+`u32::MAX` are valid. Reusing an ID, including under a different transform,
+fails construction. Look up a rule with `matcher.rule(id)` to access its
+original expression and canonical transform flags.
+
+`Match { id, start, end }` uses half-open UTF-8 byte offsets in the original
+text. A proof covers the required positive terms, including any gap between
+them. The earliest proof minimizes start, then end, canonical transform bits
+and ID. Repeated occurrences can establish a rule only once. All-result
+queries leave rule order unspecified. Batch rows preserve input order.
+
+Rust's `match_ids_into` and `find_all_into` append to a caller-owned buffer.
+The corresponding `batch_*_into` methods replace flat results and row offsets.
 The `batch_*` methods always use the calling thread. For eligible literal dictionaries,
-`batch_is_match`, `batch_find_match` and `batch_process` can scan four documents together on that
+`batch_is_match`, `batch_find_any` and `batch_match_ids` can scan four documents together on that
 thread. Enable the optional `parallel` feature and call `par_batch_*` to
 distribute independent documents across the current Rayon pool. If migrating from the earlier alpha,
 replace the `rayon` feature with `parallel` and explicitly call `par_batch_*`.
@@ -50,25 +70,14 @@ for rule semantics, query execution and performance tradeoffs.
 
 ## Building a dictionary
 
-Use `SimpleMatcherBuilder::new().add_word(...).build()` or pass a nested table
-to `SimpleMatcher::new(&table)`. The outer key is `ProcessType`, the inner key
-is a `u32` rule ID, and the value is the original expression. Use `SimpleTable`
-for borrowed strings or `SimpleTableSerde` for borrowed or owned strings.
-IDs can repeat across process types. The builder keeps the last registration
-for each normalized process type and ID.
+Use `Matcher::builder().add_rule(id, transform, expression).build()` or
+`Matcher::new(&table)`. A `RuleTable` groups rule IDs and expressions by
+`Transform`. The optional `serde` feature provides `RuleTableSerde` for
+deserializing nested maps with duplicate detection. It also supports numeric
+flags and serialization of `Match` and `Rule`.
 
 Empty alternatives, rules without a positive segment and literals that
-transform to empty text return `MatcherError::InvalidRule`. The optional
-`serde` feature enables numeric serialization and deserialization of
-`ProcessType` and serialization of `SimpleResult { word_id, word }`.
-
-## Query results and transforms
-
-`find_first_match` orders proofs by start offset, end offset, process type
-and rule ID. Offsets are half-open UTF-8 byte ranges in the original input.
-`for_each_match` visits matching rules in unspecified order. Returning true stops
-delivery. A callback must not start another nonempty query on the same thread.
-
+transform to empty text return `MatcherError::InvalidRule`.
 Transformations run inside the matcher according to each rule's flags.
 For example, a Delete rule can prove `ab&a-b` from the deleted and original
 views of `a-b`. With `Delete | EmojiNorm`, the companion view can match
@@ -102,8 +111,8 @@ for plain Cargo or `MATCHER_BACKEND=forge` to require Forge. CI uses Cargo.
 
 Build once and reuse the matcher across requests. Eligible mixed ASCII/CJK
 literal dictionaries can retain a second byte DFA for exhaustive searches.
-The extra DFA has a 64 MiB budget. Early exits, positions and callbacks
-keep the character scanner. Dictionaries with multiple transformation
+The extra DFA has a 64 MiB budget. Early exits and earliest-position queries
+keep the primary scanner. Dictionaries with multiple transformation
 pipelines can also retain a combined index for short inputs that all
 pipelines leave unchanged. Small rule sets with romanization may instead
 use a table to rule out matches before transforming the input. These
@@ -122,9 +131,9 @@ comparing revisions.
 For focused diagnostics, use `just bench-matrix`, `just bench-corpus`
 (including `--holdout`), `just bench-corpus-parallel`, or `just bench-batch`.
 Install `samply` to run `just profile CASE [QUERY] [SECONDS]`, for example
-`just profile compound-dense find_first_match 1`. Recordings are saved as
+`just profile compound-dense find 1`. Recordings are saved as
 `<target_dir>/profile-<UTC>-<PID>.json.gz`; open one with
 `samply load <profile.json.gz>`. Profile a Rayon batch query with
-`just profile transform-32 par_batch_process 1`.
+`just profile transform-32 par_batch_match_ids 1`.
 See the [corpus guide](data/README.md) and
 [query plans](DESIGN.md#compilation-and-plans) for inputs and execution choices.

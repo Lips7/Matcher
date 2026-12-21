@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-use crate::views::ProcessType;
+use crate::views::Transform;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleError {
@@ -37,7 +37,7 @@ pub(crate) struct Segment {
     pub negative: bool,
 }
 
-pub(crate) fn parse(expression: &str, pipeline: ProcessType) -> Result<Vec<Segment>, RuleError> {
+pub(crate) fn parse(expression: &str, pipeline: Transform) -> Result<Vec<Segment>, RuleError> {
     let mut segments = Vec::with_capacity(1);
     let mut from = 0;
     let mut negative = false;
@@ -70,7 +70,7 @@ fn push_segment(
     segments: &mut Vec<Segment>,
     segment: &str,
     negative: bool,
-    pipeline: ProcessType,
+    pipeline: Transform,
 ) -> Result<(), RuleError> {
     let mut alternatives = Vec::with_capacity(1);
     for alternative in segment.split('|') {

@@ -57,7 +57,7 @@ Use the format: `scope: concise imperative summary`
 
 ```
 fix: correct Romanize boundary handling for multi-char sequences
-feat: add batch_process method to C bindings
+feat: add batch_match_ids method to C bindings
 refactor: share candidate filtering across exhaustive queries
 docs: explain when the compiler selects a literal probe
 test: cover Delete matches across view boundaries

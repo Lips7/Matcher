@@ -2,8 +2,6 @@
 
 #[path = "../benches/batch/fixtures.rs"]
 mod batch;
-#[path = "../benches/corpus/callbacks.rs"]
-mod callbacks;
 #[path = "../benches/corpus/fixtures.rs"]
 mod corpus;
 #[path = "../benches/matrix/fixtures.rs"]
@@ -16,10 +14,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use matcher_rs::{ProcessType, SimpleMatcher};
+use matcher_rs::{Matcher, Transform};
 
 struct Case {
-    rules: Vec<(ProcessType, u32, String)>,
+    rules: Vec<(Transform, u32, String)>,
     documents: Vec<String>,
     expected: Option<usize>,
 }
@@ -30,7 +28,7 @@ fn load_case(name: &str) -> Option<Case> {
             rules: case
                 .rules
                 .into_iter()
-                .map(|(bits, id, word)| (ProcessType::from_bits(bits).unwrap(), id, word))
+                .map(|(bits, id, word)| (Transform::from_bits(bits).unwrap(), id, word))
                 .collect(),
             documents: vec![case.text],
             expected: Some(case.expected),
@@ -47,11 +45,11 @@ fn load_case(name: &str) -> Option<Case> {
         })
 }
 
-fn build(case: &Case) -> SimpleMatcher {
+fn build(case: &Case) -> Matcher {
     case.rules
         .iter()
-        .fold(SimpleMatcher::builder(), |builder, (process, id, word)| {
-            builder.add_word(*process, *id, word)
+        .fold(Matcher::builder(), |builder, (process, id, word)| {
+            builder.add_rule(*id, *process, word)
         })
         .build()
         .expect("valid fixture rules")
@@ -84,18 +82,12 @@ fn run_builds(case: &Case, duration: Duration) -> usize {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: profile CASE QUERY [SECONDS]\nqueries: is_match, find_match, find_first_match, process, process_into, callback_stop, callback_all, batch_*, par_batch_*, build"
+        "usage: profile CASE QUERY [SECONDS]\nqueries: is_match, find_any, find, match_ids, match_ids_into, find_all, batch_*, par_batch_*, build"
     );
     std::process::exit(2);
 }
 
-fn profile_queries(
-    matcher: &SimpleMatcher,
-    docs: &[&str],
-    query: &str,
-    duration: Duration,
-    batch: bool,
-) {
+fn profile_queries(matcher: &Matcher, docs: &[&str], query: &str, duration: Duration, batch: bool) {
     let mut ran = false;
     let mut measure = |name: &str, run: &mut dyn FnMut() -> usize| {
         if name == query {
@@ -109,7 +101,6 @@ fn profile_queries(
         timing::parallel_batch(&mut measure, matcher, docs);
     } else {
         timing::serial(&mut measure, matcher, docs);
-        callbacks::measure(&mut measure, matcher, docs);
     }
     if !ran {
         usage();

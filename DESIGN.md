@@ -25,16 +25,18 @@ flowchart LR
     V --> S[Scan]
     I --> S
     S --> E[Evaluate evidence]
-    E --> O[Boolean, rule results or source range]
+    E --> O[Boolean, rule IDs or source ranges]
 ```
 
 The [compiler](matcher_rs/src/compiler.rs) serves both builder and table
 construction. It groups rules by canonical process flags, deduplicates literals
 within each group and records subscribers. Plain dictionaries use a packed UTF-8
 buffer with IDs and end offsets. General groups share each distinct literal among
-its subscribers. A rule is identified by its process flags and user ID. The last
-registration wins for the same pair. Equal IDs under different flags remain distinct
-rules. Results borrow the registered expression.
+its subscribers. Each rule has one globally unique caller-assigned `u32` ID.
+A sorted array of dense indices costs four bytes per rule and allows binary
+search for metadata without indexing by a potentially sparse external ID.
+The ID path needs no string slicing. `rule(id)` borrows the expression only
+when requested. A `Match` owns its ID and two byte offsets.
 
 The [Rust interface](matcher_rs/src/lib.rs) owns an immutable compiled dictionary
 shared through `Arc`. Python, Java and C bindings use the same Rust matcher. Adding
@@ -43,10 +45,9 @@ types and concurrency contract.
 
 ### Binding ownership
 
-Python queries return native results from the GIL-free section while the
-matcher is still borrowed. For full results, each matched word becomes an owned
-Python string directly. `batch_ids` collects the existing match visitor's IDs
-while the GIL is released. Only integer rows cross the Python boundary.
+Python borrows input strings while the GIL is released. ID queries return
+integers. Position queries create Python matches. Only a rule lookup copies
+the associated expression into a Python string.
 Java batches encode each string once. For batches up to 1 MiB including
 four-byte big-endian lengths, JNI copies one byte array and borrows validated
 UTF-8 slices from it. Larger batches retain the array-of-arrays path. Both
@@ -75,10 +76,10 @@ within a view.
 
 ## Compilation and plans
 
-The general compiler canonicalizes process flags before sorting registrations.
-It reverses registration order before a stable sort by flags and ID, so keeping
-the first item of each run implements last-write wins. Only surviving rules
-are parsed. Sorted alternatives merge their boundary guards by union. Equal
+The compiler rejects duplicate IDs before selecting a backend. Table
+deserialization also rejects repeated JSON keys before a map can overwrite
+them. The general compiler canonicalizes flags and sorts by flags and ID.
+Sorted alternatives merge their boundary guards by union. Equal
 segments become a single threshold. A stable sort by literal preserves the
 order of subscribers, which occupy consecutive ranges in one buffer. The
 original expressions use boxed strings with no spare capacity.
@@ -195,7 +196,7 @@ Plain mixed dictionaries with literals up to 64 bytes may also build a byte DFA 
 exhaustive lanes. Its separate budget is 64 MiB, checked against estimated
 transitions before construction and reported storage afterwards. Both indexes share
 pattern IDs. The secondary DFA serves eligible exhaustive batches and long
-exhaustive scans. Early exits, callbacks and positions keep the character scanner.
+exhaustive scans. Early exits and earliest-position queries keep the primary scanner.
 Failed construction or a prefilter on the optional table leaves the primary scanner
 in use.
 
@@ -204,16 +205,23 @@ in use.
 | Query | Completion |
 | --- | --- |
 | `is_match` | One rule proven, including veto checks |
-| `find_match` | One proven rule identified |
-| `find_first_match` | No remaining proof can beat or invalidate the winner |
-| `process` / `process_into` | Every satisfied rule delivered once |
-| `for_each_match` | The visitor returns true or all results have been delivered |
+| `find_any` | One proven rule ID |
+| `find` | No remaining proof can beat or invalidate the winner |
+| `match_ids` / `match_ids_into` | Every satisfied ID delivered once |
+| `find_all` / `find_all_into` | Earliest source interval for each satisfied rule |
 
 The [query evaluator](matcher_rs/src/query.rs) separates candidates from final
-proofs. A later veto can invalidate a candidate. Literal callbacks can stop scanning
-immediately. General callbacks may need to collect all candidates before delivery. A
-callback must not start another nonempty scan on the same thread, even through
-another matcher.
+proofs. A later veto can invalidate a candidate. ID queries skip position
+projection. Metadata lookup uses a separate sorted index of four bytes per rule.
+The query loop reads IDs directly and never needs to resolve expressions.
+
+Packed literals each have a fixed byte width. Their earliest end also gives
+their earliest start, so ID and position enumeration share the same dense-index
+deduplicator. For general rules the positional evaluator merges intervals by
+rule across all eligible views before excluding vetoed candidates. A first-only
+query may keep just the winner from a literal group. Full enumeration must
+retain a proof for each of its subscribers. Neither query enumerates every
+combination of occurrences.
 
 Direct postings serve unconditional single-positive rules with threshold one,
 including alternatives. General evaluation saturates occurrence counts at their
@@ -233,7 +241,7 @@ positive columns and removing vetoes yields the result. Guards, repeated thresho
 wider conjunctions and position queries use other paths.
 
 [Position proofs](matcher_rs/src/query/position.rs) are ordered by original `(start,
-end, process bits, word ID)`. A proof spans its required positive evidence. Earliest
+end, transform bits, rule ID)`. A proof spans its required positive evidence. Earliest
 ending alone does not guarantee earliest starting. For plain double arrays,
 compilation marks earliest-ending hits within each literal that have a nonzero
 start. An unmarked first hit cannot lose to an earlier containing match. Otherwise
@@ -269,11 +277,13 @@ finishes. Existence and any-match queries retire a lane on its first hit. Exhaus
 queries track distinct rules per document. No match crosses document boundaries.
 Long exhaustive inputs can use the single-document scanner.
 
-`batch_process_into` accepts the same string slices as `batch_process` and
+`batch_match_ids_into` accepts the same string slices as `batch_match_ids` and
 replaces the caller's result and row-offset vectors. Most scans append each
 row directly to one reusable vector. Eligible DFA lanes finish out of order, so they stage up to 64 rows
 and drain them in input order. Staging can allocate and nested output may be
 faster for short DFA scans. Row offsets always count results.
+`batch_find_all_into` uses the same layout for positional rows. It appends each
+document's proofs directly, with a fresh evidence epoch for each document.
 
 The optional `parallel` feature exposes `par_batch_*` through the current Rayon
 pool. Ordinary batch calls remain single-threaded. Small batches below 16 documents
@@ -290,7 +300,7 @@ Promotion advances the generation, so a new document only resets the words
 it touches. On wraparound it clears all retained words. At 100,000 IDs the
 bitmap payload is 25,000 bytes per promoted set, excluding spare capacity. Successive transforms reuse two text
 outputs, each retaining up to 32 KiB of text and 4,096 source spans per thread.
-Exhaustive rule order is unspecified. `process_into` appends to the caller's buffer.
+Exhaustive rule order is unspecified. `match_ids_into` and `find_all_into` append to the caller's buffer.
 
 `heap_bytes()` estimates retained dictionary storage. Measure construction peak and
 per-thread scratch separately. More indexes and filters trade build time and memory

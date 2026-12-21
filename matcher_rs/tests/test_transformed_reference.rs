@@ -2,7 +2,7 @@
 //! hand-authored sample; this deliberately does not read production tables.
 use std::collections::BTreeSet;
 
-use matcher_rs::{ProcessType as Pt, SimpleMatcher};
+use matcher_rs::{Matcher, Transform as Pt};
 
 #[derive(Clone)]
 struct Unit {
@@ -177,7 +177,7 @@ const RULES: &[Rule] = &[
     },
     Rule {
         process: Pt::NONE,
-        id: 1,
+        id: 11,
         segments: &[seg(&[t("b")], 1, false)],
     },
     Rule {
@@ -330,18 +330,14 @@ fn expected(text: &str, rule: Rule) -> Option<(usize, usize)> {
     best
 }
 
-fn check_text(matcher: &SimpleMatcher, rules: &[Rule], text: &str) {
+fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
     let expected: Vec<_> = rules
         .iter()
         .filter_map(|rule| {
             expected(text, *rule).map(|range| (range.0, range.1, rule.process, rule.id))
         })
         .collect();
-    let mut actual: Vec<_> = matcher
-        .process(text)
-        .into_iter()
-        .map(|hit| hit.word_id)
-        .collect();
+    let mut actual: Vec<_> = matcher.match_ids(text);
     actual.sort_unstable();
     let mut identities: Vec<_> = expected.iter().map(|hit| hit.3).collect();
     identities.sort_unstable();
@@ -351,29 +347,39 @@ fn check_text(matcher: &SimpleMatcher, rules: &[Rule], text: &str) {
         !expected.is_empty(),
         "is_match {text:?}"
     );
-    match (matcher.find_match(text), expected.is_empty()) {
+    match (matcher.find_any(text), expected.is_empty()) {
         (None, true) => {}
-        (Some(found), false) => assert!(identities.contains(&found.word_id), "find_match {text:?}"),
-        (None, false) => panic!("find_match missed {text:?}"),
-        (Some(_), true) => panic!("find_match spuriously matched {text:?}"),
+        (Some(found), false) => assert!(identities.contains(&found), "find_any {text:?}"),
+        (None, false) => panic!("find_any missed {text:?}"),
+        (Some(_), true) => panic!("find_any spuriously matched {text:?}"),
     }
+    let mut proofs: Vec<_> = matcher
+        .find_all(text)
+        .iter()
+        .map(|m| (m.start, m.end, m.id))
+        .collect();
+    let mut oracle: Vec<_> = expected
+        .iter()
+        .map(|&(start, end, _, id)| (start, end, id))
+        .collect();
+    proofs.sort_unstable();
+    oracle.sort_unstable();
+    assert_eq!(proofs, oracle, "find_all {text:?}");
     let first = expected
         .iter()
         .copied()
         .min()
         .map(|(start, end, _, id)| (start, end, id));
     assert_eq!(
-        matcher
-            .find_first_match(text)
-            .map(|hit| (hit.start, hit.end, hit.result.word_id)),
+        matcher.find(text).map(|hit| (hit.start, hit.end, hit.id)),
         first,
         "first {text:?}"
     );
 }
 
-fn run(mut builder: matcher_rs::SimpleMatcherBuilder) {
+fn run(mut builder: matcher_rs::MatcherBuilder) {
     for rule in RULES {
-        builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
+        builder = builder.add_rule(rule.id, rule.process, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     const ALPHABET: [char; 11] = ['a', 'b', ' ', '-', 'Ａ', '！', '中', '國', '国', '🔥', '😊'];
@@ -414,9 +420,9 @@ const PURE_RULES: &[Rule] = &[
     },
 ];
 
-fn run_pure_literals(mut builder: matcher_rs::SimpleMatcherBuilder) {
+fn run_pure_literals(mut builder: matcher_rs::MatcherBuilder) {
     for rule in PURE_RULES {
-        builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
+        builder = builder.add_rule(rule.id, rule.process, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     for text in ["a", "Ａ", "中", "a中", "🔥", "x", "a🔥"] {
@@ -426,15 +432,15 @@ fn run_pure_literals(mut builder: matcher_rs::SimpleMatcherBuilder) {
 
 #[test]
 fn production_matches_transformed_reference() {
-    run(SimpleMatcher::builder());
-    run_pure_literals(SimpleMatcher::builder());
+    run(Matcher::builder());
+    run_pure_literals(Matcher::builder());
 }
 
 #[test]
 fn transformation_fixtures_match_reference() {
-    let mut builder = SimpleMatcher::builder();
+    let mut builder = Matcher::builder();
     for rule in RULES {
-        builder = builder.add_word(rule.process, rule.id, expression(rule.segments));
+        builder = builder.add_rule(rule.id, rule.process, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     for text in [
@@ -469,8 +475,8 @@ fn deletion_preserves_thresholds_and_source_intervals() {
         },
     ];
     for rule in CASES {
-        let m = SimpleMatcher::builder()
-            .add_word(rule.process, rule.id, expression(rule.segments))
+        let m = Matcher::builder()
+            .add_rule(rule.id, rule.process, expression(rule.segments))
             .build()
             .unwrap();
         for text in [
@@ -490,64 +496,56 @@ fn deletion_preserves_thresholds_and_source_intervals() {
 
 #[test]
 fn independent_literal_groups_compete_with_cross_view_proofs() {
-    let mut builder = SimpleMatcher::builder()
-        .add_word(Pt::NONE, 7, "bc|abc")
-        .add_word(Pt::NONE, 3, "abc")
-        .add_word(Pt::NORMALIZE, 3, "abc")
-        .add_word(Pt::DELETE, 2, "a-b&ab~stop");
+    let mut builder = Matcher::builder()
+        .add_rule(7, Pt::NONE, "bc|abc")
+        .add_rule(3, Pt::NONE, "abc")
+        .add_rule(4, Pt::NORMALIZE, "abc")
+        .add_rule(2, Pt::DELETE, "a-b&ab~stop");
     for id in 10..22 {
-        builder = builder.add_word(Pt::NORMALIZE, id, "abc");
+        builder = builder.add_rule(id, Pt::NORMALIZE, "abc");
     }
     let matcher = builder.build().unwrap();
     for (text, winner, count) in [
         ("abc", Some((3, "abc", 0, 3)), 15),
-        ("ＡＢＣ", Some((3, "abc", 0, 9)), 13),
+        ("ＡＢＣ", Some((4, "abc", 0, 9)), 13),
         ("a-b abc", Some((2, "a-b&ab~stop", 0, 3)), 16),
         ("a-b abc stop", Some((3, "abc", 4, 7)), 15),
         ("a-b stop", None, 0),
         ("no hit", None, 0),
     ] {
         let text = format!("{text}{}", " ".repeat(80));
-        let results = matcher.process(&text);
+        let results = matcher.match_ids(&text);
         assert_eq!(results.len(), count);
         assert_eq!(matcher.is_match(&text), winner.is_some());
-        let first = matcher.find_first_match(&text);
+        let first = matcher.find(&text);
         assert_eq!(
             first
                 .as_ref()
-                .map(|h| (h.result.word_id, h.result.word.as_ref(), h.start, h.end)),
+                .map(|h| (h.id, matcher.rule(h.id).unwrap().expression, h.start, h.end)),
             winner
         );
         let mut output = results;
-        matcher.process_into(&text, &mut output);
+        matcher.match_ids_into(&text, &mut output);
         assert_eq!(output.len(), 2 * count);
-        let mut calls = 0;
-        assert_eq!(
-            matcher.for_each_match(&text, |_| {
-                calls += 1;
-                true
-            }),
-            winner.is_some()
-        );
-        assert_eq!(calls, usize::from(count > 0));
+        assert_eq!(matcher.find_all(&text).len(), count);
     }
 }
 
 #[test]
 fn raw_literal_winner_precedes_an_independent_veto_group() {
-    let matcher = SimpleMatcher::builder()
-        .add_word(Pt::NONE, 8, "bc|abcdef")
-        .add_word(Pt::NONE, 7, "abcdef")
-        .add_word(Pt::NORMALIZE, 1, "abcdef~later")
+    let matcher = Matcher::builder()
+        .add_rule(8, Pt::NONE, "bc|abcdef")
+        .add_rule(7, Pt::NONE, "abcdef")
+        .add_rule(1, Pt::NORMALIZE, "abcdef~later")
         .build()
         .unwrap();
     for text in ["abcdef", "abcdef later", "🙂abcdef later"] {
-        let found = matcher.find_first_match(text).unwrap();
-        assert_eq!(found.result.word_id, 7);
+        let found = matcher.find(text).unwrap();
+        assert_eq!(found.id, 7);
         assert_eq!(&text[found.start..found.end], "abcdef");
         assert!(matcher.is_match(text));
         assert_eq!(
-            matcher.process(text).len(),
+            matcher.match_ids(text).len(),
             if text.ends_with("later") { 2 } else { 3 }
         );
     }

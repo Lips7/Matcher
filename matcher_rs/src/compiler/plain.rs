@@ -1,15 +1,17 @@
 //! Compilation for dictionaries of independent raw literals.
 
+#[cfg(test)]
 use std::borrow::Cow;
 
 use super::{Compiled, EvaluationPlan, ExistencePlan, Group, RuleSpec, RuleStore};
-use crate::{MatcherError, SimpleResult, search::Index, views::ProcessType};
+use crate::{MatcherError, RuleId, search::Index, views::Transform};
 
 /// Raw rules in index pattern order. Ends are byte offsets into one UTF-8
 /// buffer.
 pub(crate) struct PackedRules {
     text: String,
-    entries: Vec<(u32, u32)>,
+    ids: Vec<RuleId>,
+    ends: Vec<u32>,
     exhaustive: Option<Box<Index>>,
 }
 
@@ -22,17 +24,17 @@ impl PackedRules {
 
     fn new(specs: &[RuleSpec<'_>], bytes: u32, exhaustive: Option<Box<Index>>) -> Self {
         let mut text = String::with_capacity(bytes as usize);
-        let mut entries = Vec::with_capacity(specs.len());
+        let mut ids = Vec::with_capacity(specs.len());
+        let mut ends = Vec::with_capacity(specs.len());
         for spec in specs {
             text.push_str(&spec.expression);
-            entries.push((
-                spec.id,
-                u32::try_from(text.len()).expect("checked packed length"),
-            ));
+            ids.push(spec.id);
+            ends.push(u32::try_from(text.len()).expect("checked packed length"));
         }
         Self {
             text,
-            entries,
+            ids,
+            ends,
             exhaustive,
         }
     }
@@ -42,34 +44,31 @@ impl PackedRules {
     }
 
     pub(crate) fn len(&self) -> usize {
-        self.entries.len()
+        self.ids.len()
     }
 
     pub(super) fn heap_bytes(&self) -> usize {
         self.text.capacity()
-            + self.entries.capacity() * size_of::<(u32, u32)>()
+            + (self.ids.capacity() + self.ends.capacity()) * size_of::<u32>()
             + self
                 .exhaustive
                 .as_ref()
                 .map_or(0, |i| size_of::<Index>() + i.heap_bytes())
     }
 
-    pub(crate) fn matching(&self, index: usize) -> SimpleResult<'_> {
-        let (word_id, end) = self.entries[index];
-        let start = if index == 0 {
-            0
-        } else {
-            self.entries[index - 1].1 as usize
-        };
-        let end = end as usize;
-        debug_assert!(self.text.get(start..end).is_some());
-        // SAFETY: The immutable contiguous string is built by pushing complete
-        // UTF-8 strings. Entries store cumulative byte lengths checked to fit
-        // u32 before construction, so both offsets are UTF-8 boundaries.
-        let word = unsafe { self.text.get_unchecked(start..end) };
-        SimpleResult {
-            word_id,
-            word: Cow::Borrowed(word),
+    #[inline]
+    pub(crate) fn id(&self, index: usize) -> RuleId {
+        self.ids[index]
+    }
+
+    pub(super) fn rule(&self, index: usize) -> crate::Rule<'_> {
+        let id = self.ids[index];
+        let end = self.ends[index];
+        let start = if index == 0 { 0 } else { self.ends[index - 1] };
+        crate::Rule {
+            id,
+            transform: Transform::NONE,
+            expression: &self.text[start as usize..end as usize],
         }
     }
 }
@@ -77,7 +76,7 @@ impl PackedRules {
 pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, MatcherError> {
     if specs.len() < 2
         || specs.iter().any(|spec| {
-            spec.process_type != ProcessType::NONE
+            spec.process_type != Transform::NONE
                 || spec.expression.is_empty()
                 || spec.expression.contains(['&', '~', '|'])
                 || spec.expression.starts_with(r"\b")
@@ -87,14 +86,7 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
         return Ok(None);
     }
 
-    // Stable order preserves the last supplied rule for duplicate IDs if the
-    // general compiler must handle them.
-    specs.sort_by_key(|spec| spec.id);
-    if specs.windows(2).any(|w| w[0].id == w[1].id) {
-        return Ok(None);
-    }
-    // IDs are now unique, so sorting by literal cannot affect fallback's
-    // last-write rule. Backend selection needs lexical order.
+    // The builder has already validated global ID uniqueness.
     specs.sort_unstable_by(|a, b| a.expression.cmp(&b.expression));
     if specs.windows(2).any(|w| w[0].expression == w[1].expression) {
         return Ok(None);
@@ -110,7 +102,7 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
     specs.swap(0, seed);
     let packed = PackedRules::new(specs, bytes, exhaustive);
     let group = Group {
-        pipeline: ProcessType::NONE,
+        pipeline: Transform::NONE,
         ascii_folded: false,
         // Empty for direct plans: pattern IDs are global rule indices.
         rules: Vec::new(),
@@ -125,6 +117,7 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
     };
     Ok(Some(Compiled {
         rules: RuleStore::Plain(packed),
+        by_id: Box::default(),
         input: super::InputPlan::Separate,
         groups: vec![group],
         existence_plan: ExistencePlan::OriginalLiteral,
@@ -139,13 +132,13 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::SimpleMatcher;
+    use crate::Matcher;
 
     fn specs() -> Vec<RuleSpec<'static>> {
         (0..16_384u32)
             .rev()
             .map(|id| RuleSpec {
-                process_type: ProcessType::NONE,
+                process_type: Transform::NONE,
                 id,
                 expression: match id {
                     37 => "abcdef".into(),
@@ -162,7 +155,7 @@ mod tests {
         let word = "a".repeat(1 << 20);
         let specs: Vec<_> = (0..4096)
             .map(|id| RuleSpec {
-                process_type: ProcessType::NONE,
+                process_type: Transform::NONE,
                 id,
                 expression: Cow::Borrowed(&word),
             })
@@ -174,21 +167,21 @@ mod tests {
     #[test]
     fn dfa_seed_preserves_original_ids_and_earliest_overlap() {
         let matcher = (0..256)
-            .fold(SimpleMatcher::builder(), |b, id| {
-                b.add_word(ProcessType::NONE, id, format!("ab{id}"))
+            .fold(Matcher::builder(), |b, id| {
+                b.add_rule(id, Transform::NONE, format!("ab{id}"))
             })
-            .add_word(ProcessType::NONE, 300, "before-ab25-after")
-            .add_word(ProcessType::NONE, 301, "aaa")
+            .add_rule(300, Transform::NONE, "before-ab25-after")
+            .add_rule(301, Transform::NONE, "aaa")
             .build()
             .unwrap();
         let text = "猫before-ab25-after aaa";
-        let hit = matcher.find_first_match(text).unwrap();
-        assert_eq!((hit.start, hit.end, hit.result.word_id), (3, 20, 300));
-        let mut hits = matcher.process(text);
-        hits.sort_by_key(|r| r.word_id);
+        let hit = matcher.find(text).unwrap();
+        assert_eq!((hit.start, hit.end, hit.id), (3, 20, 300));
+        let mut hits = matcher.match_ids(text);
+        hits.sort_unstable();
         assert_eq!(
             hits.iter()
-                .map(|r| (r.word_id, r.word.as_ref()))
+                .map(|r| (*r, matcher.rule(*r).unwrap().expression))
                 .collect::<Vec<_>>(),
             [
                 (2, "ab2"),
@@ -211,8 +204,8 @@ mod tests {
         let matcher = words
             .iter()
             .enumerate()
-            .fold(SimpleMatcher::builder(), |b, (i, word)| {
-                b.add_word(ProcessType::NONE, 3 + 7 * i as u32, word)
+            .fold(Matcher::builder(), |b, (i, word)| {
+                b.add_rule(3 + 7 * i as u32, Transform::NONE, word)
             })
             .build()
             .unwrap();
@@ -230,7 +223,7 @@ mod tests {
             "miss",
             &seam,
         ];
-        let batch = matcher.batch_process(&docs);
+        let batch = matcher.batch_match_ids(&docs);
         for (text, results) in docs.into_iter().zip(batch) {
             let expected: Vec<_> = words
                 .iter()
@@ -238,17 +231,14 @@ mod tests {
                 .filter(|(_, word)| text.contains(word.as_str()))
                 .map(|(i, _)| 3 + 7 * i as u32)
                 .collect();
-            for found in [results, matcher.process(text)] {
-                let mut ids: Vec<_> = found.into_iter().map(|r| r.word_id).collect();
+            for found in [results, matcher.match_ids(text)] {
+                let mut ids: Vec<_> = found.into_iter().collect();
                 ids.sort_unstable();
                 assert_eq!(ids, expected);
             }
         }
-        let first = matcher.find_first_match(&seam).unwrap();
-        assert_eq!(
-            (first.start, first.end, first.result.word_id),
-            (8191, 8193, 3)
-        );
+        let first = matcher.find(&seam).unwrap();
+        assert_eq!((first.start, first.end, first.id), (8191, 8193, 3));
     }
 
     #[test]
@@ -256,57 +246,46 @@ mod tests {
         let direct = Compiled::build(specs()).unwrap();
         assert!(direct.plain_rules().is_some());
         let mut general_specs = specs();
-        general_specs.push(RuleSpec {
-            process_type: ProcessType::NONE,
-            id: 37,
-            expression: "abcdef".into(),
-        });
+        // Equivalent alternative forces the general compiler.
+        general_specs
+            .iter_mut()
+            .find(|s| s.id == 37)
+            .unwrap()
+            .expression = "abcdef|abcdef".into();
         let general = Compiled::build(general_specs).unwrap();
         assert!(general.plain_rules().is_none());
-        let direct = SimpleMatcher {
+        let direct = Matcher {
             compiled: Arc::new(direct),
         };
-        let general = SimpleMatcher {
+        let general = Matcher {
             compiled: Arc::new(general),
         };
         for text in ["nothing", "zzabcdef word-04095", "bc abc", "😀word-00003"] {
-            let ids = |matcher: &SimpleMatcher| {
-                let mut ids = matcher
-                    .process(text)
-                    .into_iter()
-                    .map(|r| r.word_id)
-                    .collect::<Vec<_>>();
+            let ids = |matcher: &Matcher| {
+                let mut ids = matcher.match_ids(text);
                 ids.sort_unstable();
                 ids
             };
             assert_eq!(ids(&direct), ids(&general));
             assert_eq!(direct.is_match(text), general.is_match(text));
             assert_eq!(
-                direct.find_match(text).is_some(),
-                general.find_match(text).is_some()
+                direct.find_any(text).is_some(),
+                general.find_any(text).is_some()
             );
-            let first = |matcher: &SimpleMatcher| {
-                matcher
-                    .find_first_match(text)
-                    .map(|h| (h.result.word_id, h.start, h.end))
-            };
+            let first = |matcher: &Matcher| matcher.find(text).map(|h| (h.id, h.start, h.end));
             assert_eq!(first(&direct), first(&general));
-            let mut callbacks = Vec::new();
-            direct.for_each_match(text, |hit| {
-                callbacks.push(hit.word_id);
-                false
-            });
-            callbacks.sort_unstable();
-            assert_eq!(callbacks, ids(&general));
+            let mut positions: Vec<_> = direct.find_all(text).into_iter().map(|h| h.id).collect();
+            positions.sort_unstable();
+            assert_eq!(positions, ids(&general));
         }
         let docs = ["abc", "word-00003", "nothing"];
         assert_eq!(direct.batch_is_match(&docs), general.batch_is_match(&docs));
-        let batch_ids = |matcher: &SimpleMatcher| {
+        let batch_ids = |matcher: &Matcher| {
             matcher
-                .batch_process(&docs)
+                .batch_match_ids(&docs)
                 .into_iter()
                 .map(|hits| {
-                    let mut ids = hits.into_iter().map(|hit| hit.word_id).collect::<Vec<_>>();
+                    let mut ids = hits.into_iter().collect::<Vec<_>>();
                     ids.sort_unstable();
                     ids
                 })
@@ -316,26 +295,17 @@ mod tests {
     }
 
     #[test]
-    fn duplicates_and_syntax_fall_back_without_changing_last_write() {
+    fn duplicate_ids_fail_while_syntax_and_shared_literals_use_general_compilation() {
         let mut duplicate = specs();
         duplicate.push(RuleSpec {
-            process_type: ProcessType::NONE,
+            process_type: Transform::NONE,
             id: 0,
             expression: "replacement".into(),
         });
-        let compiled = Compiled::build(duplicate).unwrap();
-        assert!(compiled.plain_rules().is_none());
-        let matcher = SimpleMatcher {
-            compiled: Arc::new(compiled),
-        };
-        assert!(
-            matcher
-                .process("word-00000")
-                .iter()
-                .all(|hit| hit.word_id != 0)
-        );
-        assert_eq!(matcher.process("replacement")[0].word_id, 0);
-
+        assert!(matches!(
+            Compiled::build(duplicate),
+            Err(MatcherError::DuplicateId { id: 0 })
+        ));
         for expression in ["abc|def", "abc&def", "abc~def", r"\babc", r"abc\b", ""] {
             let mut words = specs();
             words[0].expression = expression.into();
@@ -359,7 +329,7 @@ mod tests {
         ]
         .into_iter()
         .map(|(id, word)| RuleSpec {
-            process_type: ProcessType::NONE,
+            process_type: Transform::NONE,
             id,
             expression: Cow::Borrowed(word),
         })
@@ -367,9 +337,9 @@ mod tests {
         specs.sort_unstable_by(|a, b| a.expression.cmp(&b.expression));
         let packed = PackedRules::new(&specs, PackedRules::text_bytes(&specs).unwrap(), None);
         for (index, spec) in specs.iter().enumerate() {
-            let hit = packed.matching(index);
-            assert_eq!(hit.word_id, spec.id);
-            assert_eq!(hit.word, spec.expression);
+            let hit = packed.id(index);
+            assert_eq!(hit, spec.id);
+            assert_eq!(packed.rule(index).expression, spec.expression);
         }
     }
 
@@ -379,7 +349,7 @@ mod tests {
             [(7, "東京駅"), (2, "京"), (4, "東京"), (9, "駅")]
                 .into_iter()
                 .map(|(id, word)| RuleSpec {
-                    process_type: ProcessType::NONE,
+                    process_type: Transform::NONE,
                     id,
                     expression: Cow::Borrowed(word),
                 })
@@ -387,31 +357,23 @@ mod tests {
         };
         let compiled = Compiled::build(specs()).unwrap();
         assert!(compiled.plain_rules().is_some());
-        let matcher = SimpleMatcher {
+        let matcher = Matcher {
             compiled: Arc::new(compiled),
         };
-        let mut ids: Vec<_> = matcher
-            .process("😀東京駅東京")
-            .into_iter()
-            .map(|h| h.word_id)
-            .collect();
+        let mut ids: Vec<_> = matcher.match_ids("😀東京駅東京");
         ids.sort_unstable();
         assert_eq!(ids, [2, 4, 7, 9]);
-        let first = matcher.find_first_match("😀東京駅東京").unwrap();
-        assert_eq!((first.result.word_id, first.start..first.end), (4, 4..10));
+        let first = matcher.find("😀東京駅東京").unwrap();
+        assert_eq!((first.id, first.start..first.end), (4, 4..10));
 
         let mut duplicates = specs();
         duplicates[1].expression = Cow::Borrowed("東京");
         let compiled = Compiled::build(duplicates).unwrap();
         assert!(compiled.plain_rules().is_none());
-        let matcher = SimpleMatcher {
+        let matcher = Matcher {
             compiled: Arc::new(compiled),
         };
-        let mut ids: Vec<_> = matcher
-            .process("東京")
-            .into_iter()
-            .map(|h| h.word_id)
-            .collect();
+        let mut ids: Vec<_> = matcher.match_ids("東京");
         ids.sort_unstable();
         assert_eq!(ids, [2, 4]);
     }
@@ -419,13 +381,12 @@ mod tests {
 
 #[cfg(test)]
 mod packed_tests {
-    use std::borrow::Cow;
 
-    use crate::{ProcessType, SimpleMatcher};
+    use crate::{Matcher, Transform};
 
     #[test]
     fn packed_ids_offsets_and_batches() {
-        let mut builder = SimpleMatcher::builder();
+        let mut builder = Matcher::builder();
         for i in (0..100_000u32).rev() {
             let id = if i == 99_999 {
                 u32::MAX
@@ -439,30 +400,27 @@ mod packed_tests {
                 3 => "😀é".to_owned(),
                 _ => format!("词条{i:06}"),
             };
-            builder = builder.add_word(ProcessType::NONE, id, word);
+            builder = builder.add_rule(id, Transform::NONE, word);
         }
         let matcher = builder.build().unwrap();
         let text = "zzabcdef abcdef 😀é 词条099999";
-        let mut hits = matcher.process(text);
-        hits.sort_unstable_by_key(|h| h.word_id);
+        let mut hits = matcher.match_ids(text);
+        hits.sort_unstable();
+        assert_eq!(hits.to_vec(), vec![0, 7_919, 15_838, 23_757, u32::MAX]);
+
         assert_eq!(
-            hits.iter().map(|h| h.word_id).collect::<Vec<_>>(),
-            vec![0, 7_919, 15_838, 23_757, u32::MAX]
+            matcher.rule(*hits.last().unwrap()).unwrap().expression,
+            "词条099999"
         );
-        assert!(hits.iter().all(|h| matches!(h.word, Cow::Borrowed(_))));
-        assert_eq!(hits.last().unwrap().word, "词条099999");
-        let first = matcher.find_first_match(text).unwrap();
-        assert_eq!(
-            (first.result.word_id, first.start, first.end),
-            (15_838, 2, 5)
-        );
+        let first = matcher.find(text).unwrap();
+        assert_eq!((first.id, first.start, first.end), (15_838, 2, 5));
         let docs = [text, "missing", "😀é"];
         assert_eq!(matcher.batch_is_match(&docs), vec![true, false, true]);
         let mut ids = matcher
-            .batch_process(&docs)
+            .batch_match_ids(&docs)
             .into_iter()
             .map(|hits| {
-                let mut ids = hits.into_iter().map(|h| h.word_id).collect::<Vec<_>>();
+                let mut ids = hits.into_iter().collect::<Vec<_>>();
                 ids.sort_unstable();
                 ids
             })

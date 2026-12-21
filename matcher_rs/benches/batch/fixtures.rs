@@ -1,12 +1,12 @@
-use matcher_rs::{ProcessType as Pt, SimpleMatcher, SimpleMatcherBuilder};
+use matcher_rs::{Matcher, MatcherBuilder, Transform as Pt};
 
 pub const SIZES: [usize; 5] = [8, 32, 128, 512, 2048];
 
 pub struct Fixtures {
-    raw: SimpleMatcher,
-    normalized: SimpleMatcher,
-    matcher: SimpleMatcher,
-    transformed: SimpleMatcher,
+    raw: Matcher,
+    normalized: Matcher,
+    matcher: Matcher,
+    transformed: Matcher,
     long_miss: String,
     long_hit: String,
     long_late: String,
@@ -21,26 +21,26 @@ impl Default for Fixtures {
 
 impl Fixtures {
     pub fn new() -> Self {
-        let raw = SimpleMatcherBuilder::new()
-            .add_word(Pt::None, 1, "needle")
+        let raw = MatcherBuilder::new()
+            .add_rule(1, Pt::None, "needle")
             .build()
             .unwrap();
-        let normalized = SimpleMatcherBuilder::new()
-            .add_word(Pt::Normalize, 1, "needle")
+        let normalized = MatcherBuilder::new()
+            .add_rule(1, Pt::Normalize, "needle")
             .build()
             .unwrap();
-        let matcher = SimpleMatcherBuilder::new()
-            .add_word(Pt::None, 1, "needle")
-            .add_word(Pt::None, 2, "other&word~veto")
+        let matcher = MatcherBuilder::new()
+            .add_rule(1, Pt::None, "needle")
+            .add_rule(2, Pt::None, "other&word~veto")
             .build()
             .unwrap();
-        let transformed = SimpleMatcherBuilder::new()
-            .add_word(
-                Pt::VariantNorm | Pt::Delete | Pt::Normalize,
+        let transformed = MatcherBuilder::new()
+            .add_rule(
                 1,
+                Pt::VariantNorm | Pt::Delete | Pt::Normalize,
                 "needle&word~veto",
             )
-            .add_word(Pt::Romanize, 2, "missing")
+            .add_rule(2, Pt::Romanize, "missing")
             .build()
             .unwrap();
         Self {
@@ -55,7 +55,7 @@ impl Fixtures {
         }
     }
 
-    pub fn cases(&self) -> [(&'static str, &SimpleMatcher, &str); 14] {
+    pub fn cases(&self) -> [(&'static str, &Matcher, &str); 14] {
         [
             ("short-hit", &self.matcher, "needle"),
             ("short-miss", &self.matcher, "nothing here"),

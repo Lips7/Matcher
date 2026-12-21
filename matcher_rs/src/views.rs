@@ -6,7 +6,7 @@ bitflags! {
     /// Ordered Unicode transformations on a rule's eligible text.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
     #[allow(non_upper_case_globals)]
-    pub struct ProcessType: u8 {
+    pub struct Transform: u8 {
         const None = 0b00000001;
         const VariantNorm = 0b00000010;
         const Delete = 0b00000100;
@@ -19,11 +19,13 @@ bitflags! {
     }
 }
 
-impl ProcessType {
+impl Transform {
     pub const NONE: Self = Self::None;
     pub const VARIANT_NORM: Self = Self::VariantNorm;
     pub const DELETE: Self = Self::Delete;
     pub const NORMALIZE: Self = Self::Normalize;
+    pub const DELETE_NORMALIZE: Self = Self::DeleteNormalize;
+    pub const VARIANT_NORM_DELETE_NORMALIZE: Self = Self::VariantNormDeleteNormalize;
     pub const ROMANIZE: Self = Self::Romanize;
     pub const ROMANIZE_CHAR: Self = Self::RomanizeChar;
     pub const EMOJI_NORM: Self = Self::EmojiNorm;
@@ -66,7 +68,7 @@ pub(crate) use buffer::TextBuffer;
 pub(crate) use prefix::{SharedPrefixes, SharedViews};
 pub(crate) use projection::{Projected, ProjectionBuffer};
 
-impl fmt::Display for ProcessType {
+impl fmt::Display for Transform {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut first = true;
         for (name, _) in self.iter_names() {
@@ -93,7 +95,7 @@ impl fmt::Display for ProcessType {
 }
 
 #[cfg(feature = "serde")]
-impl serde::Serialize for ProcessType {
+impl serde::Serialize for Transform {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -103,7 +105,7 @@ impl serde::Serialize for ProcessType {
 }
 
 #[cfg(feature = "serde")]
-impl<'de> serde::Deserialize<'de> for ProcessType {
+impl<'de> serde::Deserialize<'de> for Transform {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -111,7 +113,7 @@ impl<'de> serde::Deserialize<'de> for ProcessType {
         let bits = <u8 as serde::Deserialize>::deserialize(deserializer)?;
         Self::from_bits(bits).ok_or_else(|| {
             serde::de::Error::custom(format!(
-                "invalid ProcessType bits: {bits:#04x} (unknown bits set)"
+                "invalid Transform bits: {bits:#04x} (unknown bits set)"
             ))
         })
     }

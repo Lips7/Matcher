@@ -113,11 +113,11 @@ fn identity_projection_survives_ascii_edits_before_width_changes() {
     for (view, source) in [(0..1, 0..1), (1..2, 2..5), (2..3, 5..6), (3..4, 6..9)] {
         assert_eq!(deleted.original(view), source);
     }
-    let ascii = ProcessType::NORMALIZE.projected("ABx");
+    let ascii = Transform::NORMALIZE.projected("ABx");
     assert!(ascii.has_identity_offsets());
     assert_eq!(ascii.original(1..3), 1..3);
 
-    let expanded = ProcessType::NORMALIZE.projected("AÆ~B");
+    let expanded = Transform::NORMALIZE.projected("AÆ~B");
     assert_eq!(expanded.text, "aae~b");
     assert_eq!(expanded.original(0..1), 0..1);
     assert_eq!(expanded.original(1..2), 1..3);
@@ -130,7 +130,7 @@ fn identity_projection_survives_ascii_edits_before_width_changes() {
 
 #[test]
 fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
-    let variant = ProcessType::VARIANT_NORM.projected("臺臺");
+    let variant = Transform::VARIANT_NORM.projected("臺臺");
     assert_eq!(variant.text, "台台");
     assert!(variant.has_identity_offsets());
     assert_eq!(variant.original(3..6), 3..6);
@@ -140,7 +140,7 @@ fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
     assert_eq!(deleted.original(0..3), 0..3);
     assert_eq!(deleted.original(3..6), 3..6);
 
-    let sigma = ProcessType::NORMALIZE.projected("ΣΣ");
+    let sigma = Transform::NORMALIZE.projected("ΣΣ");
     assert_eq!(sigma.text, "σσ");
     assert!(sigma.has_identity_offsets());
     let twice = sigma.transform(&NORMALIZE).unwrap();
@@ -148,7 +148,7 @@ fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
     assert_eq!(twice.original(0..1), 0..2);
     assert_eq!(twice.original(1..2), 2..4);
 
-    let expanded = ProcessType::NORMALIZE.projected("ﬃ");
+    let expanded = Transform::NORMALIZE.projected("ﬃ");
     assert_eq!(expanded.text, "ffi");
     assert!(!expanded.has_identity_offsets());
     for index in 0..3 {
@@ -158,59 +158,55 @@ fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
 
 #[test]
 fn names_and_normalization_preserve_iteration() {
-    assert_eq!(ProcessType::default(), ProcessType::empty());
-    assert_eq!(ProcessType::empty().normalize(), ProcessType::empty());
+    assert_eq!(Transform::default(), Transform::empty());
+    assert_eq!(Transform::empty().normalize(), Transform::empty());
     assert_eq!(
-        ProcessType::from_name("DeleteNormalize"),
-        Some(ProcessType::DeleteNormalize)
+        Transform::from_name("DeleteNormalize"),
+        Some(Transform::DeleteNormalize)
     );
     assert_eq!(
-        ProcessType::from_name("VariantNormDeleteNormalize"),
-        Some(ProcessType::VariantNormDeleteNormalize)
+        Transform::from_name("VariantNormDeleteNormalize"),
+        Some(Transform::VariantNormDeleteNormalize)
     );
-    assert_eq!(ProcessType::DeleteNormalize.to_string(), "delete_normalize");
+    assert_eq!(Transform::DeleteNormalize.to_string(), "delete_normalize");
     assert_eq!(
-        format!("{:?}", ProcessType::VariantNorm),
-        "ProcessType(VariantNorm)"
+        format!("{:?}", Transform::VariantNorm),
+        "Transform(VariantNorm)"
     );
-    let composite = ProcessType::None | ProcessType::VariantNorm | ProcessType::Delete;
+    let composite = Transform::None | Transform::VariantNorm | Transform::Delete;
     assert_eq!(
         composite.normalize(),
-        ProcessType::VARIANT_NORM | ProcessType::DELETE
+        Transform::VARIANT_NORM | Transform::DELETE
     );
     assert_eq!(
         composite.iter().collect::<Vec<_>>(),
-        vec![
-            ProcessType::None,
-            ProcessType::VariantNorm,
-            ProcessType::Delete
-        ]
+        vec![Transform::None, Transform::VariantNorm, Transform::Delete]
     );
     assert_eq!(
-        ProcessType::DeleteNormalize,
-        ProcessType::DELETE | ProcessType::NORMALIZE
+        Transform::DeleteNormalize,
+        Transform::DELETE | Transform::NORMALIZE
     );
-    assert_eq!(ProcessType::None.normalize(), ProcessType::None);
-    assert_eq!(ProcessType::empty().to_string(), "");
+    assert_eq!(Transform::None.normalize(), Transform::None);
+    assert_eq!(Transform::empty().to_string(), "");
     assert_eq!(composite.to_string(), "none_variant_norm_delete");
 }
 
 #[cfg(feature = "serde")]
 #[test]
 fn process_type_serde_uses_validated_bits() {
-    let flags = ProcessType::VariantNorm | ProcessType::Delete;
+    let flags = Transform::VariantNorm | Transform::Delete;
     assert_eq!(serde_json::to_string(&flags).unwrap(), "6");
-    assert_eq!(serde_json::from_str::<ProcessType>("6").unwrap(), flags);
-    assert!(serde_json::from_str::<ProcessType>("128").is_err());
+    assert_eq!(serde_json::from_str::<Transform>("6").unwrap(), flags);
+    assert!(serde_json::from_str::<Transform>("128").is_err());
 }
 
 #[test]
 fn transformation_preserves_borrowing_and_stage_order() {
     assert!(matches!(
-        ProcessType::VARIANT_NORM.apply("plain"),
+        Transform::VARIANT_NORM.apply("plain"),
         Cow::Borrowed("plain")
     ));
-    let pipeline = ProcessType::VARIANT_NORM | ProcessType::DELETE | ProcessType::NORMALIZE;
+    let pipeline = Transform::VARIANT_NORM | Transform::DELETE | Transform::NORMALIZE;
     assert_eq!(pipeline.apply("~測~Ａ~"), "测a");
 }
 
@@ -226,7 +222,7 @@ fn projected_and_plain_views_agree_for_every_pipeline() {
         "ABC-123! text_45 / TEST@domain.com #[]() ~ ".repeat(256),
     ] {
         for bits in 0..64 {
-            let pipeline = ProcessType::from_bits(bits << 1).unwrap();
+            let pipeline = Transform::from_bits(bits << 1).unwrap();
             assert_eq!(
                 pipeline.projected(&text).text,
                 pipeline.apply(&text),
@@ -240,12 +236,12 @@ fn projected_and_plain_views_agree_for_every_pipeline() {
 fn reverse_source_ranges_match_projection() {
     for input in ["aＡﬃß國中🔥\u{fe0f}𐀀z", "!a-b!c!", "!!中!文!"] {
         for stage in [
-            ProcessType::VARIANT_NORM,
-            ProcessType::DELETE,
-            ProcessType::NORMALIZE,
-            ProcessType::ROMANIZE,
-            ProcessType::ROMANIZE_CHAR,
-            ProcessType::EMOJI_NORM,
+            Transform::VARIANT_NORM,
+            Transform::DELETE,
+            Transform::NORMALIZE,
+            Transform::ROMANIZE,
+            Transform::ROMANIZE_CHAR,
+            Transform::EMOJI_NORM,
         ] {
             let view = stage.projected(input);
             let boundaries: Vec<_> = view
@@ -276,15 +272,15 @@ fn reverse_source_ranges_match_projection() {
 #[test]
 fn stages_preserve_order_for_all_retained_bits() {
     let ordered = [
-        (ProcessType::VARIANT_NORM, &VARIANT),
-        (ProcessType::DELETE, &DELETE),
-        (ProcessType::NORMALIZE, &NORMALIZE),
-        (ProcessType::ROMANIZE, &ROMANIZE),
-        (ProcessType::ROMANIZE_CHAR, &ROMANIZE_CHAR),
-        (ProcessType::EMOJI_NORM, &EMOJI),
+        (Transform::VARIANT_NORM, &VARIANT),
+        (Transform::DELETE, &DELETE),
+        (Transform::NORMALIZE, &NORMALIZE),
+        (Transform::ROMANIZE, &ROMANIZE),
+        (Transform::ROMANIZE_CHAR, &ROMANIZE_CHAR),
+        (Transform::EMOJI_NORM, &EMOJI),
     ];
     for bits in 0..=u8::MAX {
-        let process = ProcessType::from_bits_retain(bits);
+        let process = Transform::from_bits_retain(bits);
         let expected: Vec<_> = ordered
             .iter()
             .filter(|(flag, _)| process.contains(*flag))

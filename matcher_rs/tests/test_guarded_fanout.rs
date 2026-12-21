@@ -1,29 +1,25 @@
-use matcher_rs::{ProcessType, SimpleMatcher};
+use matcher_rs::{Matcher, Transform};
 
-fn matcher(builder: matcher_rs::SimpleMatcherBuilder) -> SimpleMatcher {
+fn matcher(builder: matcher_rs::MatcherBuilder) -> Matcher {
     builder
-        .add_word(ProcessType::NONE, 0, r"\bneedle")
-        .add_word(ProcessType::NONE, 1, r"needle\b")
-        .add_word(ProcessType::NONE, 2, r"\bneedle\b")
-        .add_word(ProcessType::NONE, 3, "needle")
-        .add_word(ProcessType::NONE, 4, r"\bneedle")
-        .add_word(ProcessType::NONE, 5, r"needle\b")
-        .add_word(ProcessType::NONE, 6, r"\bneedle\b")
-        .add_word(ProcessType::NONE, 7, "needle")
+        .add_rule(0, Transform::NONE, r"\bneedle")
+        .add_rule(1, Transform::NONE, r"needle\b")
+        .add_rule(2, Transform::NONE, r"\bneedle\b")
+        .add_rule(3, Transform::NONE, "needle")
+        .add_rule(4, Transform::NONE, r"\bneedle")
+        .add_rule(5, Transform::NONE, r"needle\b")
+        .add_rule(6, Transform::NONE, r"\bneedle\b")
+        .add_rule(7, Transform::NONE, "needle")
         .build()
         .unwrap()
 }
 
 #[test]
 fn guarded_fanout_unions_boundary_classes_across_repeated_hits() {
-    let candidate = matcher(SimpleMatcher::builder());
+    let candidate = matcher(Matcher::builder());
     let input = "needleX Xneedle needle";
-    let ids = |matcher: &SimpleMatcher, input: &str| {
-        let mut ids: Vec<_> = matcher
-            .process(input)
-            .into_iter()
-            .map(|hit| hit.word_id)
-            .collect();
+    let ids = |matcher: &Matcher, input: &str| {
+        let mut ids: Vec<_> = matcher.match_ids(input);
         ids.sort_unstable();
         ids
     };
@@ -33,27 +29,27 @@ fn guarded_fanout_unions_boundary_classes_across_repeated_hits() {
     assert_eq!(ids(&candidate, "Xneedle"), [1, 3, 5, 7]);
 
     let long_input = format!("{} needleX Xneedle", " filler".repeat(4_096));
-    let first = candidate.find_first_match(&long_input).unwrap();
+    let first = candidate.find(&long_input).unwrap();
     let start = long_input.find("needle").unwrap();
     assert_eq!(first.start..first.end, start..start + 6);
-    assert_eq!(first.result.word_id, 0);
+    assert_eq!(first.id, 0);
 }
 
 #[test]
 fn all_guarded_fanout_does_not_prove_existence_without_a_boundary_hit() {
-    let candidate = SimpleMatcher::builder()
-        .add_word(ProcessType::NONE, 0, r"\bneedle")
-        .add_word(ProcessType::NONE, 1, r"needle\b")
-        .add_word(ProcessType::NONE, 2, r"\bneedle\b")
-        .add_word(ProcessType::NONE, 3, r"\bneedle")
-        .add_word(ProcessType::NONE, 4, r"needle\b")
-        .add_word(ProcessType::NONE, 5, r"\bneedle\b")
-        .add_word(ProcessType::NONE, 6, r"\bneedle")
-        .add_word(ProcessType::NONE, 7, r"needle\b")
+    let candidate = Matcher::builder()
+        .add_rule(0, Transform::NONE, r"\bneedle")
+        .add_rule(1, Transform::NONE, r"needle\b")
+        .add_rule(2, Transform::NONE, r"\bneedle\b")
+        .add_rule(3, Transform::NONE, r"\bneedle")
+        .add_rule(4, Transform::NONE, r"needle\b")
+        .add_rule(5, Transform::NONE, r"\bneedle\b")
+        .add_rule(6, Transform::NONE, r"\bneedle")
+        .add_rule(7, Transform::NONE, r"needle\b")
         .build()
         .unwrap();
     assert!(!candidate.is_match("xneedlex"));
-    assert!(candidate.process("xneedlex").is_empty());
+    assert!(candidate.match_ids("xneedlex").is_empty());
 }
 
 #[test]
@@ -68,32 +64,32 @@ fn raw_thresholds_and_guards() {
         ("aba", "xaba", Some(1..4)),
         ("aba~veto", "aba veto", None),
     ] {
-        let matcher = SimpleMatcher::builder()
-            .add_word(ProcessType::NONE, 7, expression)
+        let matcher = Matcher::builder()
+            .add_rule(7, Transform::NONE, expression)
             .build()
             .unwrap();
-        assert_eq!(matcher.process(text).len(), usize::from(expected.is_some()));
         assert_eq!(
-            matcher.find_first_match(text).map(|hit| hit.start..hit.end),
-            expected
+            matcher.match_ids(text).len(),
+            usize::from(expected.is_some())
         );
+        assert_eq!(matcher.find(text).map(|hit| hit.start..hit.end), expected);
     }
 }
 
 #[test]
 fn guarded_subscribers_choose_first_accepted_rule() {
-    let matcher = SimpleMatcher::builder()
-        .add_word(ProcessType::NONE, 1, r"\baba\b")
-        .add_word(ProcessType::NONE, 2, "aba")
-        .add_word(ProcessType::NONE, 3, r"aba\b")
-        .add_word(ProcessType::NONE, 4, "aba")
-        .add_word(ProcessType::NONE, 5, "aba")
-        .add_word(ProcessType::NONE, 6, "aba")
-        .add_word(ProcessType::NONE, 7, "aba")
-        .add_word(ProcessType::NONE, 8, "aba")
-        .add_word(ProcessType::NONE, 9, "aba")
+    let matcher = Matcher::builder()
+        .add_rule(1, Transform::NONE, r"\baba\b")
+        .add_rule(2, Transform::NONE, "aba")
+        .add_rule(3, Transform::NONE, r"aba\b")
+        .add_rule(4, Transform::NONE, "aba")
+        .add_rule(5, Transform::NONE, "aba")
+        .add_rule(6, Transform::NONE, "aba")
+        .add_rule(7, Transform::NONE, "aba")
+        .add_rule(8, Transform::NONE, "aba")
+        .add_rule(9, Transform::NONE, "aba")
         .build()
         .unwrap();
-    let first = matcher.find_first_match("xaba aba").unwrap();
-    assert_eq!((first.result.word_id, first.start, first.end), (2, 1, 4));
+    let first = matcher.find("xaba aba").unwrap();
+    assert_eq!((first.id, first.start, first.end), (2, 1, 4));
 }

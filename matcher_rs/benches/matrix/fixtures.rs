@@ -1,4 +1,4 @@
-use matcher_rs::SimpleMatcher;
+use matcher_rs::Matcher;
 
 pub struct Case {
     pub name: &'static str,
@@ -631,7 +631,7 @@ fn case(name: &'static str, bits: u8, pattern: &str, text: &str, expected: usize
     }
 }
 
-pub fn verify(name: &str, expected: usize, matcher: &SimpleMatcher, text: &str) {
+pub fn verify(name: &str, expected: usize, matcher: &Matcher, text: &str) {
     assert_eq!(matcher.is_match(text), expected != 0, "{name}");
-    assert_eq!(matcher.process(text).len(), expected, "{name}");
+    assert_eq!(matcher.match_ids(text).len(), expected, "{name}");
 }

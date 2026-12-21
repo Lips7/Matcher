@@ -9,7 +9,7 @@ mod timing;
 
 use std::{env, hint::black_box, time::Instant};
 
-use matcher_rs::SimpleMatcher;
+use matcher_rs::Matcher;
 
 fn parse() -> (fixtures::Options, bool, bool) {
     let mut holdout = false;
@@ -41,11 +41,11 @@ fn parse() -> (fixtures::Options, bool, bool) {
     )
 }
 
-fn build(case: &fixtures::Case) -> SimpleMatcher {
+fn build(case: &fixtures::Case) -> Matcher {
     case.rules
         .iter()
-        .fold(SimpleMatcher::builder(), |builder, (process, id, word)| {
-            builder.add_word(*process, *id, word)
+        .fold(Matcher::builder(), |builder, (process, id, word)| {
+            builder.add_rule(*id, *process, word)
         })
         .build()
         .expect("valid corpus rules")

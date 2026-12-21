@@ -1,4 +1,4 @@
-use crate::{ProcessType as P, SimpleMatcher};
+use crate::{Matcher, Transform as P};
 
 const RULES: [&str; 6] = [
     r"\balpha\b&beta~veto",
@@ -9,31 +9,25 @@ const RULES: [&str; 6] = [
     "eta&theta",
 ];
 
-fn matcher(pipeline: P) -> SimpleMatcher {
+fn matcher(pipeline: P) -> Matcher {
     RULES
         .iter()
         .enumerate()
-        .fold(SimpleMatcher::builder(), |builder, (id, rule)| {
-            builder.add_word(pipeline, id as u32, *rule)
+        .fold(Matcher::builder(), |builder, (id, rule)| {
+            builder.add_rule(id as u32, pipeline, *rule)
         })
         .build()
         .unwrap()
 }
 
-fn ids(matcher: &SimpleMatcher, text: &str) -> Vec<u32> {
-    let mut ids = matcher
-        .process(text)
-        .iter()
-        .map(|hit| hit.word_id)
-        .collect::<Vec<_>>();
+fn ids(matcher: &Matcher, text: &str) -> Vec<u32> {
+    let mut ids = matcher.match_ids(text);
     ids.sort_unstable();
     ids
 }
 
-fn first(matcher: &SimpleMatcher, text: &str) -> Option<(u32, usize, usize)> {
-    matcher
-        .find_first_match(text)
-        .map(|hit| (hit.result.word_id, hit.start, hit.end))
+fn first(matcher: &Matcher, text: &str) -> Option<(u32, usize, usize)> {
+    matcher.find(text).map(|hit| (hit.id, hit.start, hit.end))
 }
 
 #[test]
@@ -61,14 +55,10 @@ fn compound_guards_vetoes_and_thresholds_match_the_normalized_reference() {
         let expected = ids(&reference, &normalized);
         assert_eq!(ids(&folded, text), expected, "{text:?}");
         assert_eq!(folded.is_match(text), !expected.is_empty(), "{text:?}");
-        assert_eq!(folded.find_match(text).is_some(), !expected.is_empty());
-        let mut callbacks = Vec::new();
-        folded.for_each_match(text, |hit| {
-            callbacks.push(hit.word_id);
-            false
-        });
-        callbacks.sort_unstable();
-        assert_eq!(callbacks, expected);
+        assert_eq!(folded.find_any(text).is_some(), !expected.is_empty());
+        let mut positions: Vec<_> = folded.find_all(text).into_iter().map(|h| h.id).collect();
+        positions.sort_unstable();
+        assert_eq!(positions, expected);
         if text.is_ascii() {
             assert_eq!(
                 first(&folded, text),
@@ -83,17 +73,17 @@ fn compound_guards_vetoes_and_thresholds_match_the_normalized_reference() {
 #[test]
 fn shared_normalization_prefix_keeps_other_views_and_positions() {
     let normal = matcher(P::NORMALIZE);
-    let other = SimpleMatcher::builder()
-        .add_word(P::NORMALIZE | P::ROMANIZE_CHAR, 100, "omega")
+    let other = Matcher::builder()
+        .add_rule(100, P::NORMALIZE | P::ROMANIZE_CHAR, "omega")
         .build()
         .unwrap();
     let mixed = RULES
         .iter()
         .enumerate()
-        .fold(SimpleMatcher::builder(), |builder, (id, rule)| {
-            builder.add_word(P::NORMALIZE, id as u32, *rule)
+        .fold(Matcher::builder(), |builder, (id, rule)| {
+            builder.add_rule(id as u32, P::NORMALIZE, *rule)
         })
-        .add_word(P::NORMALIZE | P::ROMANIZE_CHAR, 100, "omega")
+        .add_rule(100, P::NORMALIZE | P::ROMANIZE_CHAR, "omega")
         .build()
         .unwrap();
     for text in [

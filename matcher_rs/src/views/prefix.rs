@@ -2,9 +2,9 @@
 
 use std::borrow::Cow;
 
-use super::{ProcessType, Projected, TextBuffer, mapping::change_mask};
+use super::{Projected, TextBuffer, Transform, mapping::change_mask};
 
-impl ProcessType {
+impl Transform {
     // Only skip stages preceding the first change. Its output may activate
     // later stages.
     pub(crate) fn active_suffix(self, mask: u8) -> Self {
@@ -22,34 +22,34 @@ impl ProcessType {
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct SharedPrefixes {
-    first: ProcessType,
-    common: [ProcessType; 8],
+    first: Transform,
+    common: [Transform; 8],
 }
 
 // Only stages before the first differing bit form an ordered prefix.
-fn common_prefix(a: ProcessType, b: ProcessType) -> ProcessType {
+fn common_prefix(a: Transform, b: Transform) -> Transform {
     let different = (a ^ b).bits();
     if different == 0 {
         return a;
     }
     let first_difference = 1u8 << different.trailing_zeros();
-    ProcessType::from_bits_retain(a.bits() & (first_difference - 1))
+    Transform::from_bits_retain(a.bits() & (first_difference - 1))
 }
 
 impl SharedPrefixes {
-    pub(crate) fn new(pipelines: impl Iterator<Item = ProcessType>) -> Self {
-        let mut seen = ProcessType::empty();
-        let mut shared = ProcessType::empty();
-        let mut common = [ProcessType::empty(); 8];
+    pub(crate) fn new(pipelines: impl Iterator<Item = Transform>) -> Self {
+        let mut seen = Transform::empty();
+        let mut shared = Transform::empty();
+        let mut common = [Transform::empty(); 8];
         for pipeline in pipelines {
             let Some(first) = pipeline.first_stage() else {
                 continue;
             };
             let index = first.bits().trailing_zeros() as usize;
             common[index] = if seen.contains(first) {
-                common_prefix(common[index], pipeline - ProcessType::NONE)
+                common_prefix(common[index], pipeline - Transform::NONE)
             } else {
-                pipeline - ProcessType::NONE
+                pipeline - Transform::NONE
             };
             shared |= seen & first;
             seen |= first;
@@ -68,7 +68,7 @@ impl SharedPrefixes {
         (!self.is_empty() && text.len() <= 64).then(|| change_mask(text))
     }
 
-    pub(crate) fn project(self, text: &str) -> Option<(ProcessType, Projected<'_>)> {
+    pub(crate) fn project(self, text: &str) -> Option<(Transform, Projected<'_>)> {
         // Short inputs benefit from the existing per-group pruning.
         if text.len() < 128 {
             return None;
@@ -99,13 +99,13 @@ impl<'a> SharedViews<'a> {
         self.mask
     }
 
-    pub(crate) fn apply(&mut self, pipeline: ProcessType, buffer: &mut TextBuffer) -> Cow<'_, str> {
+    pub(crate) fn apply(&mut self, pipeline: Transform, buffer: &mut TextBuffer) -> Cow<'_, str> {
         let pipeline = pipeline.active_suffix(self.mask);
-        if pipeline == ProcessType::NONE {
+        if pipeline == Transform::NONE {
             return Cow::Borrowed(self.source);
         }
         let index = pipeline.bits().trailing_zeros();
-        let first = ProcessType::from_bits_retain(1 << index);
+        let first = Transform::from_bits_retain(1 << index);
         if !self.shared.first.contains(first) {
             return pipeline.apply_with(self.source, buffer);
         }
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn every_pipeline_pair_shares_only_its_ordered_prefix() {
-        let pipeline = |bits| ProcessType::from_bits_retain(bits).canonical();
+        let pipeline = |bits| Transform::from_bits_retain(bits).canonical();
         for a in (0..=126).step_by(2).map(pipeline) {
             for b in (0..=126).step_by(2).map(pipeline) {
                 let shared = SharedPrefixes::new([a, b].into_iter());
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn shared_common_prefixes_respect_order_and_active_suffix() {
-        use ProcessType as P;
+        use Transform as P;
         let v = P::VARIANT_NORM;
         let d = P::DELETE;
         let n = P::NORMALIZE;
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn shared_two_stage_prefix_keeps_downstream_edits() {
-        use ProcessType as P;
+        use Transform as P;
         let head = P::VARIANT_NORM | P::NORMALIZE;
         let pipelines = [
             head | P::ROMANIZE,
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn active_suffix_cannot_use_another_buckets_deeper_prefix() {
-        use ProcessType as P;
+        use Transform as P;
         let n = P::NORMALIZE;
         let r = P::ROMANIZE;
         let c = P::ROMANIZE_CHAR;
@@ -227,21 +227,21 @@ mod tests {
 
     #[test]
     fn active_suffix_skips_only_unaffected_leading_stages() {
-        let pipeline = ProcessType::VARIANT_NORM
-            | ProcessType::DELETE
-            | ProcessType::NORMALIZE
-            | ProcessType::ROMANIZE;
+        let pipeline = Transform::VARIANT_NORM
+            | Transform::DELETE
+            | Transform::NORMALIZE
+            | Transform::ROMANIZE;
         assert_eq!(
-            pipeline.active_suffix(ProcessType::DELETE.bits()),
-            ProcessType::DELETE | ProcessType::NORMALIZE | ProcessType::ROMANIZE
+            pipeline.active_suffix(Transform::DELETE.bits()),
+            Transform::DELETE | Transform::NORMALIZE | Transform::ROMANIZE
         );
-        assert_eq!(pipeline.active_suffix(0), ProcessType::NONE);
-        assert_eq!(ProcessType::NONE.active_suffix(u8::MAX), ProcessType::NONE);
+        assert_eq!(pipeline.active_suffix(0), Transform::NONE);
+        assert_eq!(Transform::NONE.active_suffix(u8::MAX), Transform::NONE);
     }
 
     #[test]
     fn source_mask_stops_after_64_bytes() {
-        let shared = SharedPrefixes::new([ProcessType::DELETE, ProcessType::DELETE].into_iter());
+        let shared = SharedPrefixes::new([Transform::DELETE, Transform::DELETE].into_iter());
         assert!(shared.source_mask(&"a".repeat(64)).is_some());
         assert!(shared.source_mask(&"a".repeat(65)).is_none());
         assert!(SharedPrefixes::default().source_mask("a").is_none());
@@ -252,15 +252,15 @@ mod tests {
         let text = "㑮臺灣~Ａﬃ中文😀天气! music ".repeat(8);
         for (first, tail) in [
             (
-                ProcessType::VARIANT_NORM,
-                ProcessType::DELETE | ProcessType::NORMALIZE | ProcessType::ROMANIZE,
+                Transform::VARIANT_NORM,
+                Transform::DELETE | Transform::NORMALIZE | Transform::ROMANIZE,
             ),
             (
-                ProcessType::DELETE,
-                ProcessType::NORMALIZE | ProcessType::ROMANIZE,
+                Transform::DELETE,
+                Transform::NORMALIZE | Transform::ROMANIZE,
             ),
-            (ProcessType::NORMALIZE, ProcessType::ROMANIZE_CHAR),
-            (ProcessType::ROMANIZE, ProcessType::ROMANIZE_CHAR),
+            (Transform::NORMALIZE, Transform::ROMANIZE_CHAR),
+            (Transform::ROMANIZE, Transform::ROMANIZE_CHAR),
         ] {
             let pipelines = [first, first | tail];
             let shared = SharedPrefixes::new(pipelines.into_iter());
@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn shared_views_match_direct_pipelines() {
-        let pipelines: Vec<_> = (1..=127).map(ProcessType::from_bits_retain).collect();
+        let pipelines: Vec<_> = (1..=127).map(Transform::from_bits_retain).collect();
         let prefixes = SharedPrefixes::new(pipelines.iter().copied());
         let texts = [
             "中文繁體臺灣".to_owned(),

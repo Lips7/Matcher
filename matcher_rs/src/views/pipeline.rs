@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use super::{
-    ProcessType, Projected, ProjectionBuffer, TextBuffer,
+    Projected, ProjectionBuffer, TextBuffer, Transform,
     mapping::{
         DELETE, EMOJI, Mapping, NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, ROMANIZE, ROMANIZE_CHAR,
         VARIANT, emit_composed_char, may_change, may_change_ascii, transform_with,
@@ -17,7 +17,7 @@ const STAGES: [&Mapping; 6] = [
     &EMOJI,
 ];
 
-impl ProcessType {
+impl Transform {
     pub(super) fn stages(self) -> impl Iterator<Item = &'static Mapping> {
         // Bits 1 through 6 index STAGES; bit 0 is NONE and unknown bits are
         // ignored.

@@ -2,14 +2,22 @@
 
 ## Unreleased
 
-### Matcher 2.0 alpha
+### Breaking matcher API
 
-- Compile rules into immutable per-view indexes. Reuse the existing Rust
-  builder, tables and results.
-- Remove standalone text transformation APIs from Rust, Python, Java and C.
-  Apply transformations during matching with per-rule `ProcessType` flags.
-- Expose `find_first_match` with half-open UTF-8 byte offsets in the original
-  input. `find_match` still returns any qualifying rule.
+- Rename `SimpleMatcher`, `SimpleMatcherBuilder` and `ProcessType` to
+  `Matcher`, `MatcherBuilder` and `Transform`. Pass the ID first in
+  `add_rule(id, transform, expression)`. Duplicate IDs now fail across the
+  entire dictionary. Reassign reused IDs before loading old tables.
+- Replace `find_match` with `find_any` and `process` with `match_ids`. These
+  return unsigned IDs. Fetch metadata with `rule(id)`. Python's former
+  `batch_ids` becomes `batch_match_ids`.
+- Replace `find_first_match` with `find`. Use `find_all` for one earliest
+  original byte range per rule. `Match` contains `id`, `start` and `end`.
+  All five queries have batch counterparts in all four languages.
+- Remove `for_each_match` and standalone transformation functions. Rust callers
+  can reuse a vector with `match_ids_into` or `find_all_into`. Batch variants
+  replace flat values and row offsets. Update callers and rebuild bindings,
+  including the C header and native library together.
 - Allow distinct required segments to match across eligible Delete views.
   Count repeated occurrences within one view and apply vetoes across views.
 - Report invalid rules at construction, including empty alternatives and
@@ -17,8 +25,7 @@
 - Build wheels for Python 3.9 through 3.15. PyO3 0.30.1 drops Python 3.8 support.
 - Build and test Python, Java and C against the same workspace core.
 - Batch queries run sequentially in input order. The Rust core exposes only
-  the optional `serde` feature. Remove obsolete feature selections from
-  downstream manifests before upgrading.
+  optional `serde` and `parallel` features. Use `par_batch_*` for Rayon execution.
 
 ## 0.15.5 - 2026-04-17
 

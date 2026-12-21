@@ -8,15 +8,15 @@ pub(super) use first::visit_first_literal;
 
 use super::seen::{Bitmap, LiteralBits, Seen};
 use crate::{
-    SimpleResult,
+    RuleId,
     compiler::{Compiled, LiteralHit, PackedRules},
     search::Index,
-    views::ProcessType,
+    views::Transform,
 };
 
 const PREFIX_BYTES: usize = 64;
 
-impl ProcessType {
+impl Transform {
     // Literal queries run outside the general evaluator's scratch borrow.
     pub(crate) fn with_literal_view<R>(self, text: &str, visit: impl FnOnce(&str) -> R) -> R {
         if self == Self::NONE {
@@ -34,84 +34,85 @@ impl ProcessType {
 
 // Keep the plain scan separate from query dispatch to preserve its hot loop.
 #[inline(never)]
-fn visit_plain<'a>(
+fn visit_plain(
     index: &Index,
-    rules: &'a PackedRules,
+    rules: &PackedRules,
     text: &str,
     bitmap: &mut Bitmap,
-    mut on_match: impl FnMut(SimpleResult<'a>) -> bool,
-) -> bool {
-    let mut seen = Seen::new(rules.len(), bitmap);
-    let mut delivered = 0;
-    index
-        .occurrences(text, |id, _| {
-            if seen.insert(id) {
-                delivered += 1;
-                if on_match(rules.matching(id)) {
-                    return ControlFlow::Break(true);
-                }
-                if delivered == rules.len() {
-                    return ControlFlow::Break(false);
-                }
-            }
-            ControlFlow::Continue(())
-        })
-        .break_value()
-        .unwrap_or(false)
-}
-
-#[inline(never)]
-fn visit_small_plain<'a>(
-    index: &Index,
-    rules: &'a PackedRules,
-    text: &str,
-    mut on_match: impl FnMut(SimpleResult<'a>) -> bool,
-) -> bool {
-    // Plain pattern IDs are dense packed indices; the caller guarantees 2..=64
-    // rules.
-    let mut missing = u64::MAX >> (64 - rules.len());
-    index
-        .occurrences(text, |id, _| {
+    mut emit: impl FnMut(RuleId, std::ops::Range<usize>),
+) {
+    // Pattern indices are dense. Each has one fixed literal, so its first
+    // end is also its first start and both output shapes share deduplication.
+    if rules.len() <= 64 {
+        let mut missing = u64::MAX >> (64 - rules.len());
+        let _: ControlFlow<()> = index.occurrences(text, |id, span| {
             let bit = 1u64 << id;
             if missing & bit != 0 {
                 missing &= !bit;
-                if on_match(rules.matching(id)) {
-                    return ControlFlow::Break(true);
-                }
+                emit(rules.id(id), span);
                 if missing == 0 {
-                    return ControlFlow::Break(false);
+                    return ControlFlow::Break(());
                 }
             }
             ControlFlow::Continue(())
-        })
-        .break_value()
-        .unwrap_or(false)
+        });
+        return;
+    }
+    let mut seen = Seen::new(rules.len(), bitmap);
+    let mut delivered = 0;
+    let _: ControlFlow<()> = index.occurrences(text, |id, span| {
+        if seen.insert(id) {
+            delivered += 1;
+            emit(rules.id(id), span);
+            if delivered == rules.len() {
+                return ControlFlow::Break(());
+            }
+        }
+        ControlFlow::Continue(())
+    });
 }
 
 impl Compiled {
-    pub(crate) fn any_literal(&self, text: &str) -> Option<SimpleResult<'_>> {
+    pub(crate) fn plain_positions(
+        &self,
+        text: &str,
+        rules: &PackedRules,
+        bits: &mut LiteralBits,
+        output: &mut Vec<crate::Match>,
+    ) {
+        let index = rules.exhaustive_index(&self.groups[0].index);
+        visit_plain(index, rules, text, &mut bits.rules, |id, span| {
+            output.push(crate::Match {
+                id,
+                start: span.start,
+                end: span.end,
+            });
+        });
+    }
+
+    pub(crate) fn any_literal(&self, text: &str) -> Option<RuleId> {
         if let Some(rules) = self.plain_rules() {
             return self.groups[0]
                 .index
                 .first_pattern(text)
-                .map(|id| rules.matching(id));
+                .map(|id| rules.id(id));
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
-            && group.pipeline == ProcessType::NONE
+            && group.pipeline == Transform::NONE
             && group.single_literal_proof()
         {
             return group
                 .index
                 .is_match(text)
-                .then(|| rules[group.rules[0]].matching());
+                .then(|| rules[group.rules[0]].id());
         }
         let rule = if self.shared_literal_views() {
             self.any_literal_group::<true>(text)
         } else {
             self.any_literal_group::<false>(text)
         };
-        rule.map(|id| rules[id].matching())
+        rule.map(|id| rules[id].id())
     }
 
     pub(crate) fn any_literal_group<const SHARE: bool>(&self, text: &str) -> Option<usize> {
@@ -140,11 +141,11 @@ impl Compiled {
         })
     }
 
-    pub(crate) fn all_literals<'a>(
-        &'a self,
+    pub(crate) fn all_literals(
+        &self,
         text: &str,
         bits: &mut LiteralBits,
-        output: &mut Vec<SimpleResult<'a>>,
+        output: &mut Vec<RuleId>,
     ) {
         if let Some(rules) = self.plain_rules()
             && let Some(blocks) = rules
@@ -155,7 +156,7 @@ impl Compiled {
             let mut delivered = 0;
             blocks.visit(|id| {
                 if seen.insert(id) {
-                    output.push(rules.matching(id));
+                    output.push(rules.id(id));
                     delivered += 1;
                 }
                 delivered == rules.len()
@@ -168,52 +169,17 @@ impl Compiled {
             let found = group.literal_exists(text);
             if found {
                 let rules = self.general_rules();
-                output.extend(group.rules.iter().map(|&id| rules[id].matching()));
+                output.extend(group.rules.iter().map(|&id| rules[id].id()));
             }
             return;
         }
-        self.visit_literal_groups(text, bits, |result| {
-            output.push(result);
-            false
-        });
-    }
-
-    /// Delivers each matching rule once, stopping as soon as the visitor asks.
-    pub(crate) fn for_each_literal<'a>(
-        &'a self,
-        text: &str,
-        bits: &mut LiteralBits,
-        mut on_match: impl FnMut(SimpleResult<'a>) -> bool,
-    ) -> bool {
-        if let [group] = self.groups.as_slice()
-            && group.single_literal_proof()
-        {
-            // One literal proves every distinct rule in the only group.
-            return group.literal_exists(text)
-                && group
-                    .rules
-                    .iter()
-                    .any(|&id| on_match(self.general_rules()[id].matching()));
-        }
-        self.visit_literal_groups(text, bits, on_match)
-    }
-
-    fn visit_literal_groups<'a>(
-        &'a self,
-        text: &str,
-        bits: &mut LiteralBits,
-        mut on_match: impl FnMut(SimpleResult<'a>) -> bool,
-    ) -> bool {
         if let Some(rules) = self.plain_rules() {
-            if rules.len() <= 64 {
-                return visit_small_plain(&self.groups[0].index, rules, text, on_match);
-            }
             return visit_plain(
                 &self.groups[0].index,
                 rules,
                 text,
                 &mut bits.rules,
-                on_match,
+                |id, _| output.push(id),
             );
         }
         let rules = self.general_rules();
@@ -229,9 +195,7 @@ impl Compiled {
                     for &id in &group.rules {
                         if seen.insert(id) {
                             delivered += 1;
-                            if on_match(rules[id].matching()) {
-                                return true;
-                            }
+                            output.push(rules[id].id());
                         }
                     }
                 }
@@ -242,18 +206,16 @@ impl Compiled {
                         for id in hit.rules() {
                             if seen.insert(id) {
                                 delivered += 1;
-                                if on_match(rules[id].matching()) {
-                                    return ControlFlow::Break(true);
-                                }
+                                output.push(rules[id].id());
                             }
                         }
                         if delivered == limit {
-                            return ControlFlow::Break(false);
+                            return ControlFlow::Break(());
                         }
                     }
                     ControlFlow::Continue(())
                 };
-                if group.pipeline != ProcessType::NONE
+                if group.pipeline != Transform::NONE
                     && text.len() >= 4096
                     && group.rules.len() <= 64
                 {
@@ -265,27 +227,22 @@ impl Compiled {
                         .with_literal_view(prefix, |view| {
                             group.visit_literal_hits(view, &mut visit)
                         }) {
-                        ControlFlow::Break(true) => return true,
-                        ControlFlow::Break(false) => {
+                        ControlFlow::Break(()) => {
                             if delivered == rule_count {
-                                return false;
+                                return;
                             }
                             continue;
                         }
                         ControlFlow::Continue(()) => {}
                     }
                 }
-                let result = group
+                let _ = group
                     .search_pipeline(text)
                     .with_literal_view(text, |view| group.visit_literal_hits(view, visit));
-                if let ControlFlow::Break(true) = result {
-                    return true;
-                }
             }
             if delivered == rule_count {
-                return false;
+                return;
             }
         }
-        false
     }
 }

@@ -9,17 +9,10 @@ pub(super) fn map<'a, T>(texts: &[&'a str], output: &mut [T], f: impl Fn(&'a str
     }
 }
 
-pub(super) fn check(texts: &[&str]) {
-    if super::IN_CALLBACK.get() && texts.iter().any(|text| !text.is_empty()) {
-        super::check_reentrant();
-    }
-}
-
 pub(super) fn run<'a, T: Default>(
     texts: &[&'a str],
     fill: impl FnOnce(&[&'a str], &mut [T]),
 ) -> Vec<T> {
-    check(texts);
     let mut output: Vec<T> = std::iter::repeat_with(T::default)
         .take(texts.len())
         .collect();
@@ -35,7 +28,7 @@ pub(super) fn par_run<'a, T: Default + Send>(
     use rayon::prelude::*;
 
     run(texts, |docs, output| {
-        if super::IN_CALLBACK.get() || docs.len() < 16 {
+        if docs.len() < 16 {
             return fill(docs, output);
         }
         let workers = rayon::current_num_threads();

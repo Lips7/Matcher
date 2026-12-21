@@ -108,7 +108,7 @@ mod tests {
     use std::borrow::Cow;
 
     use crate::{
-        ProcessType, SimpleMatcher,
+        Matcher, Transform,
         compiler::{Compiled, RuleSpec},
     };
 
@@ -118,7 +118,7 @@ mod tests {
                 .iter()
                 .enumerate()
                 .map(|(id, word)| RuleSpec {
-                    process_type: ProcessType::NONE,
+                    process_type: Transform::NONE,
                     id: id as u32,
                     expression: Cow::Owned(word.clone()),
                 })
@@ -174,8 +174,8 @@ mod tests {
         let matcher = rules
             .iter()
             .enumerate()
-            .fold(SimpleMatcher::builder(), |b, (i, s)| {
-                b.add_word(ProcessType::NONE, i as u32, *s)
+            .fold(Matcher::builder(), |b, (i, s)| {
+                b.add_rule(i as u32, Transform::NONE, *s)
             })
             .build()
             .unwrap();
@@ -200,21 +200,21 @@ mod tests {
                 .filter(|(_, rule)| satisfied(rule, text))
                 .map(|(id, _)| id as u32)
                 .collect();
-            let all = matcher.process(text);
-            let mut actual: Vec<_> = all.iter().map(|r| r.word_id).collect();
+            let all = matcher.match_ids(text);
+            let mut actual: Vec<_> = all.to_vec();
             actual.sort_unstable();
             assert_eq!(actual, expected, "{text}");
             assert_eq!(matcher.is_match(text), !expected.is_empty());
-            assert_eq!(matcher.find_match(text).is_some(), !expected.is_empty());
-            if let Some(first) = matcher.find_first_match(text) {
-                assert!(all.contains(&first.result));
+            assert_eq!(matcher.find_any(text).is_some(), !expected.is_empty());
+            if let Some(first) = matcher.find(text) {
+                assert!(all.contains(&first.id));
                 assert!(text.get(first.start..first.end).is_some());
             } else {
                 assert!(expected.is_empty());
             }
             let mut output = Vec::new();
-            matcher.process_into(text, &mut output);
-            matcher.process_into(text, &mut output);
+            matcher.match_ids_into(text, &mut output);
+            matcher.match_ids_into(text, &mut output);
             assert_eq!(output.len(), 2 * expected.len());
         }
     }
@@ -226,13 +226,13 @@ mod tests {
         let matcher = rules
             .iter()
             .enumerate()
-            .fold(SimpleMatcher::builder(), |b, (i, s)| {
-                b.add_word(ProcessType::NONE, i as u32, s)
+            .fold(Matcher::builder(), |b, (i, s)| {
+                b.add_rule(i as u32, Transform::NONE, s)
             })
             .build()
             .unwrap();
         let ids = |text| {
-            let mut ids: Vec<_> = matcher.process(text).iter().map(|r| r.word_id).collect();
+            let mut ids: Vec<_> = matcher.match_ids(text);
             ids.sort_unstable();
             ids
         };

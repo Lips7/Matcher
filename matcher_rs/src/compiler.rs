@@ -17,20 +17,21 @@ pub(crate) use plain::PackedRules;
 use plan::{EvaluationPlan, ExistencePlan};
 
 use crate::{
-    MatcherError, SimpleResult,
+    MatcherError, RuleId,
     search::Index,
     syntax::{self, Guard},
-    views::ProcessType,
+    views::Transform,
 };
 
 pub(crate) struct RuleSpec<'a> {
-    pub process_type: ProcessType,
+    pub process_type: Transform,
     pub id: u32,
     pub expression: Cow<'a, str>,
 }
 
 pub(crate) struct Compiled {
     rules: RuleStore,
+    by_id: Box<[u32]>,
     input: InputPlan,
     pub groups: Vec<Group>,
     existence_plan: ExistencePlan,
@@ -45,7 +46,7 @@ enum RuleStore {
 }
 
 pub(crate) struct Rule {
-    process_type: ProcessType,
+    process_type: Transform,
     id: u32,
     expression: Box<str>,
     pub positive: usize,
@@ -54,11 +55,9 @@ pub(crate) struct Rule {
 }
 
 impl Rule {
-    pub(crate) fn matching(&self) -> SimpleResult<'_> {
-        SimpleResult {
-            word_id: self.id,
-            word: Cow::Borrowed(&self.expression),
-        }
+    #[inline]
+    pub(crate) fn id(&self) -> RuleId {
+        self.id
     }
     pub(crate) fn position_key(&self) -> (u8, u32) {
         (self.process_type.bits(), self.id)
@@ -66,7 +65,7 @@ impl Rule {
 }
 
 pub(crate) struct Group {
-    pub pipeline: ProcessType,
+    pub pipeline: Transform,
     ascii_folded: bool,
     pub rules: Vec<usize>,
     pub segments: Vec<CompiledSegment>,
@@ -120,29 +119,65 @@ impl Group {
 
 impl Compiled {
     pub(crate) fn build(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
+        specs.sort_unstable_by_key(|s| s.id);
+        if let Some(pair) = specs.windows(2).find(|pair| pair[0].id == pair[1].id) {
+            return Err(MatcherError::DuplicateId { id: pair[0].id });
+        }
+        let mut compiled = Self::compile(specs)?;
+        // Distinct u32 IDs bound the greatest dense rule index to u32::MAX.
+        let mut order: Vec<_> = (0..compiled.rule_count()).map(|i| i as u32).collect();
+        order.sort_unstable_by_key(|&i| compiled.id_at(i as usize));
+        compiled.by_id = order.into_boxed_slice();
+        Ok(compiled)
+    }
+
+    fn id_at(&self, index: usize) -> RuleId {
+        match &self.rules {
+            RuleStore::Plain(p) => p.id(index),
+            RuleStore::General(rules) => rules[index].id,
+        }
+    }
+
+    pub(crate) fn rule(&self, id: RuleId) -> Option<crate::Rule<'_>> {
+        let at = self
+            .by_id
+            .binary_search_by_key(&id, |&i| self.id_at(i as usize))
+            .ok()?;
+        let index = self.by_id[at] as usize;
+        Some(match &self.rules {
+            RuleStore::Plain(p) => p.rule(index),
+            RuleStore::General(rules) => {
+                let rule = &rules[index];
+                crate::Rule {
+                    id,
+                    transform: rule.process_type,
+                    expression: &rule.expression,
+                }
+            }
+        })
+    }
+
+    fn compile(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         if let Some(compiled) = plain::try_build(&mut specs)? {
             return Ok(compiled);
         }
         for spec in &mut specs {
             let process_type = spec.process_type;
-            if process_type.is_empty() || ProcessType::from_bits(process_type.bits()).is_none() {
-                return Err(MatcherError::InvalidProcessType {
+            if process_type.is_empty() || Transform::from_bits(process_type.bits()).is_none() {
+                return Err(MatcherError::InvalidTransform {
                     bits: process_type.bits(),
                 });
             }
             spec.process_type = process_type.canonical();
         }
-        // Reverse before stable sorting so the last registration wins.
-        specs.reverse();
-        specs.sort_by_key(|s| (s.process_type, s.id));
-        specs.dedup_by_key(|s| (s.process_type, s.id));
+        specs.sort_unstable_by_key(|s| (s.process_type, s.id));
         if specs.is_empty() {
             return Err(MatcherError::EmptyPatterns);
         }
 
         let mut rules = Vec::with_capacity(specs.len());
         let mut parsed = Vec::with_capacity(specs.len());
-        let mut pipelines = BTreeMap::<ProcessType, Vec<usize>>::new();
+        let mut pipelines = BTreeMap::<Transform, Vec<usize>>::new();
         let mut has_vetoes = false;
         let mut cross_view_segment_id = 1usize;
         for spec in specs {
@@ -191,6 +226,7 @@ impl Compiled {
             EvaluationPlan::build(&groups, &rules, &parsed, literal_exists, has_vetoes);
         Ok(Self {
             rules: RuleStore::General(rules),
+            by_id: Box::default(),
             input,
             evaluation_plan,
             groups,
@@ -225,7 +261,8 @@ impl Compiled {
     }
 
     pub(crate) fn heap_bytes(&self) -> usize {
-        self.input.heap_bytes()
+        size_of_val(&*self.by_id)
+            + self.input.heap_bytes()
             + match &self.rules {
                 RuleStore::Plain(rules) => rules.heap_bytes(),
                 RuleStore::General(rules) => {

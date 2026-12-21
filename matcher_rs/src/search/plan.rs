@@ -351,15 +351,15 @@ mod tests {
         let matcher = refs
             .iter()
             .enumerate()
-            .fold(crate::SimpleMatcher::builder(), |builder, (id, word)| {
-                builder.add_word(crate::ProcessType::NONE, id as u32, *word)
+            .fold(crate::Matcher::builder(), |builder, (id, word)| {
+                builder.add_rule(id as u32, crate::Transform::NONE, *word)
             })
             .build()
             .unwrap();
         let text = "a一一一丁丁";
-        let first = matcher.find_first_match(text).unwrap();
-        assert_eq!((first.start, first.end, first.result.word_id), (1, 7, 0));
-        assert_eq!(matcher.process(text).len(), 2);
+        let first = matcher.find(text).unwrap();
+        assert_eq!((first.start, first.end, first.id), (1, 7, 0));
+        assert_eq!(matcher.match_ids(text).len(), 2);
         assert_eq!(
             matcher.batch_is_match(&[text, "一丁", ""]),
             [true, false, false]

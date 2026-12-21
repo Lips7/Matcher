@@ -7,12 +7,12 @@ use crate::{
     MatcherError,
     search::Index,
     syntax::{Segment, UNCONDITIONAL},
-    views::{NORMALIZE_ASCII_FOLD_SAFE, ProcessType},
+    views::{NORMALIZE_ASCII_FOLD_SAFE, Transform},
 };
 
 impl Group {
     pub(super) fn build(
-        pipeline: ProcessType,
+        pipeline: Transform,
         rules: Vec<usize>,
         parsed: &[Vec<Segment>],
         rule_meta: &[Rule],
@@ -124,11 +124,11 @@ impl Group {
             }
             guards
         });
-        let probe = literal_proof && pipeline != ProcessType::NONE;
-        let fold_candidate = pipeline == ProcessType::NORMALIZE
+        let probe = literal_proof && pipeline != Transform::NONE;
+        let fold_candidate = pipeline == Transform::NORMALIZE
             && rules
                 .iter()
-                .all(|&id| rule_meta[id].process_type == ProcessType::NORMALIZE)
+                .all(|&id| rule_meta[id].process_type == Transform::NORMALIZE)
             && NORMALIZE_ASCII_FOLD_SAFE
             && ascii_fold_eligible(&literals);
         let folded = if fold_candidate {
@@ -141,7 +141,7 @@ impl Group {
             Some(index) => index,
             None => Index::build(&literals, probe)?,
         };
-        if literal_exists && pipeline == ProcessType::NONE {
+        if literal_exists && pipeline == Transform::NONE {
             index.prepare_first(&literals);
         }
         Ok(Self {
@@ -186,7 +186,7 @@ fn ascii_fold_eligible(literals: &[&str]) -> bool {
 mod tests {
     use super::*;
     use crate::{
-        SimpleMatcher,
+        Matcher,
         compiler::{Compiled, RuleSpec},
     };
 
@@ -211,31 +211,31 @@ mod tests {
             )
             .unwrap()
         };
-        let compiled = compile(ProcessType::NORMALIZE, &WORDS);
+        let compiled = compile(Transform::NORMALIZE, &WORDS);
         let group = &compiled.groups[0];
         assert!(group.ascii_folded);
-        assert_eq!(group.pipeline, ProcessType::NORMALIZE);
-        assert_eq!(group.search_pipeline("ALPHA"), ProcessType::NONE);
-        assert_eq!(group.search_pipeline("ﬃ"), ProcessType::NORMALIZE);
-        assert!(!compile(ProcessType::NORMALIZE, &WORDS[..2]).groups[0].ascii_folded);
-        assert!(!compile(ProcessType::NORMALIZE, &WORDS[..3]).groups[0].ascii_folded);
-        assert!(compile(ProcessType::NORMALIZE, &WORDS[..4]).groups[0].ascii_folded);
-        assert!(!compile(ProcessType::NORMALIZE, &WORDS[..1]).groups[0].ascii_folded);
-        assert!(!compile(ProcessType::NONE, &WORDS).groups[0].ascii_folded);
+        assert_eq!(group.pipeline, Transform::NORMALIZE);
+        assert_eq!(group.search_pipeline("ALPHA"), Transform::NONE);
+        assert_eq!(group.search_pipeline("ﬃ"), Transform::NORMALIZE);
+        assert!(!compile(Transform::NORMALIZE, &WORDS[..2]).groups[0].ascii_folded);
+        assert!(!compile(Transform::NORMALIZE, &WORDS[..3]).groups[0].ascii_folded);
+        assert!(compile(Transform::NORMALIZE, &WORDS[..4]).groups[0].ascii_folded);
+        assert!(!compile(Transform::NORMALIZE, &WORDS[..1]).groups[0].ascii_folded);
+        assert!(!compile(Transform::NONE, &WORDS).groups[0].ascii_folded);
         assert!(
-            compile(ProcessType::NORMALIZE | ProcessType::DELETE, &WORDS)
+            compile(Transform::NORMALIZE | Transform::DELETE, &WORDS)
                 .groups
                 .iter()
                 .all(|group| !group.ascii_folded)
         );
         let shared = (0..16).map(|i| format!("service-{i}")).collect::<Vec<_>>();
         let shared = shared.iter().map(String::as_str).collect::<Vec<_>>();
-        assert!(!compile(ProcessType::NORMALIZE, &shared).groups[0].ascii_folded);
+        assert!(!compile(Transform::NORMALIZE, &shared).groups[0].ascii_folded);
         let mut compound = WORDS.to_vec();
         compound[0] = "alpha&beta";
-        assert!(compile(ProcessType::NORMALIZE, &compound).groups[0].ascii_folded);
+        assert!(compile(Transform::NORMALIZE, &compound).groups[0].ascii_folded);
         compound[0] = r"\balpha\b~beta";
-        assert!(compile(ProcessType::NORMALIZE, &compound).groups[0].ascii_folded);
+        assert!(compile(Transform::NORMALIZE, &compound).groups[0].ascii_folded);
     }
 
     #[test]
@@ -243,8 +243,8 @@ mod tests {
         let matcher = WORDS
             .iter()
             .enumerate()
-            .fold(SimpleMatcher::builder(), |builder, (id, word)| {
-                builder.add_word(ProcessType::NORMALIZE, id as u32, *word)
+            .fold(Matcher::builder(), |builder, (id, word)| {
+                builder.add_rule(id as u32, Transform::NORMALIZE, *word)
             })
             .build()
             .unwrap();
@@ -255,28 +255,18 @@ mod tests {
             ("KILO ẞ", vec![9, 17], Some((9, 0..6))),
             ("nothing here", vec![], None),
         ] {
-            let mut ids = matcher
-                .process(text)
-                .iter()
-                .map(|hit| hit.word_id)
-                .collect::<Vec<_>>();
+            let mut ids = matcher.match_ids(text);
             ids.sort_unstable();
             assert_eq!(ids, expected, "{text}");
             assert_eq!(matcher.is_match(text), !expected.is_empty());
             assert_eq!(
-                matcher
-                    .find_first_match(text)
-                    .map(|hit| (hit.result.word_id, hit.start..hit.end)),
+                matcher.find(text).map(|hit| (hit.id, hit.start..hit.end)),
                 first
             );
-            assert_eq!(matcher.find_match(text).is_some(), !expected.is_empty());
-            let mut callbacks = Vec::new();
-            matcher.for_each_match(text, |hit| {
-                callbacks.push(hit.word_id);
-                false
-            });
-            callbacks.sort_unstable();
-            assert_eq!(callbacks, expected);
+            assert_eq!(matcher.find_any(text).is_some(), !expected.is_empty());
+            let mut positions: Vec<_> = matcher.find_all(text).into_iter().map(|h| h.id).collect();
+            positions.sort_unstable();
+            assert_eq!(positions, expected);
         }
     }
 
@@ -287,21 +277,21 @@ mod tests {
             words.extend(
                 (4..count).map(|i| format!("{}word{i}", char::from(b'a' + (i % 26) as u8))),
             );
-            let mut builder = SimpleMatcher::builder();
+            let mut builder = Matcher::builder();
             for (id, word) in words.iter().enumerate() {
-                builder = builder.add_word(ProcessType::NORMALIZE, id as u32, word.as_str());
+                builder = builder.add_rule(id as u32, Transform::NORMALIZE, word.as_str());
             }
             let matcher = builder
-                .add_word(ProcessType::NORMALIZE, 1000, r"\balpha\b~veto")
-                .add_word(ProcessType::NORMALIZE, 1001, "alpha")
+                .add_rule(1000, Transform::NORMALIZE, r"\balpha\b~veto")
+                .add_rule(1001, Transform::NORMALIZE, "alpha")
                 .build()
                 .unwrap();
             assert!(matcher.compiled.groups[0].ascii_folded);
             let text = "😀 ﬃ ALPHA";
-            let first = matcher.find_first_match(text).unwrap();
-            assert_eq!((first.result.word_id, first.start, first.end), (2, 5, 8));
+            let first = matcher.find(text).unwrap();
+            assert_eq!((first.id, first.start, first.end), (2, 5, 8));
             let ids = |text| {
-                let mut ids: Vec<_> = matcher.process(text).iter().map(|r| r.word_id).collect();
+                let mut ids: Vec<_> = matcher.match_ids(text);
                 ids.sort_unstable();
                 ids
             };

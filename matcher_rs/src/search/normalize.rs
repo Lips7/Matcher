@@ -80,11 +80,11 @@ fn scan_window<const N: usize>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::ProcessType;
+    use crate::views::Transform;
 
     fn check(needle: &str, text: &str) {
         let index = Index::build(&[needle], true).unwrap();
-        let view = ProcessType::NORMALIZE.projected(text);
+        let view = Transform::NORMALIZE.projected(text);
         let expected = index
             .first_literal(&view.text)
             .map(|span| view.original(span));
@@ -93,7 +93,7 @@ mod tests {
             NormalizeScan::Miss => None,
             NormalizeScan::Resume(start) => {
                 assert!(text.is_char_boundary(start));
-                let suffix = ProcessType::NORMALIZE.projected(&text[start..]);
+                let suffix = Transform::NORMALIZE.projected(&text[start..]);
                 index.first_literal(&suffix.text).map(|span| {
                     let range = suffix.original(span);
                     start + range.start..start + range.end

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use super::{Compiled, Group, Rule};
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
-    views::{ProcessType, Required},
+    views::{Required, Transform},
 };
 
 /// Return the views required by a rule, retaining the raw fast path for
@@ -13,14 +13,14 @@ use crate::{
 /// of a stable literal, including multiplicity and original endpoints.
 /// Word boundaries can change even when the literal itself survives.
 pub(super) fn rule_views(
-    process: ProcessType,
+    process: Transform,
     segments: &[Segment],
-) -> (ProcessType, Option<ProcessType>) {
+) -> (Transform, Option<Transform>) {
     let literal = process.literal_pipeline();
     if literal == process {
         return (process, None);
     }
-    if process == ProcessType::DELETE
+    if process == Transform::DELETE
         && !matches!(segments, [s] if s.threshold == 1 && s.alternatives.len() > 1)
     {
         let mut terms = segments.iter().flat_map(|s| &s.alternatives);
@@ -59,7 +59,7 @@ impl InputPlan {
             && groups.iter().any(|g| !g.literal_only())
             && groups.iter().any(|g| {
                 g.pipeline
-                    .intersects(ProcessType::ROMANIZE | ProcessType::ROMANIZE_CHAR)
+                    .intersects(Transform::ROMANIZE | Transform::ROMANIZE_CHAR)
             })
             && let Some(filter) = required_filter(groups, parsed)
         {
@@ -75,7 +75,7 @@ impl InputPlan {
             return Self::Separate;
         }
         let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
-        match Group::build(ProcessType::NONE, (0..rules.len()).collect(), parsed, rules) {
+        match Group::build(Transform::NONE, (0..rules.len()).collect(), parsed, rules) {
             Ok(group) => Self::Identity(Box::new((bits, group))),
             Err(_) => Self::Separate,
         }
@@ -124,10 +124,10 @@ impl Compiled {
             // pipeline. Exact DELETE can own sole literals; avoid rescanning
             // long inputs.
             if text.len() <= MAX_IDENTITY_BYTES
-                && pipeline != ProcessType::DELETE
-                && pipeline.contains(ProcessType::DELETE)
+                && pipeline != Transform::DELETE
+                && pipeline.contains(Transform::DELETE)
             {
-                let unchanged = if pipeline.contains(ProcessType::VARIANT_NORM) {
+                let unchanged = if pipeline.contains(Transform::VARIANT_NORM) {
                     &mut variant_delete
                 } else {
                     &mut delete
@@ -135,7 +135,7 @@ impl Compiled {
                 // Reuse the source mask when shared views already computed it.
                 if *unchanged.get_or_insert_with(|| match mask {
                     Some(mask) => {
-                        mask & (pipeline & (ProcessType::VARIANT_NORM | ProcessType::DELETE)).bits()
+                        mask & (pipeline & (Transform::VARIANT_NORM | Transform::DELETE)).bits()
                             == 0
                     }
                     None => pipeline.unchanged_through_delete(text),
@@ -182,16 +182,16 @@ fn required_filter(groups: &[Group], parsed: &[Vec<Segment>]) -> Option<Required
 mod tests {
     use std::sync::Arc;
 
-    use super::{InputPlan, ProcessType as P};
-    use crate::SimpleMatcher;
+    use super::{InputPlan, Transform as P};
+    use crate::Matcher;
 
     #[test]
     fn filter_requires_a_witness_in_any_eligible_view() {
-        let mut matcher = SimpleMatcher::builder()
-            .add_word(P::ROMANIZE_CHAR, 1, "天气|日历")
-            .add_word(P::DELETE, 2, "a-b&ab~cancel")
-            .add_word(P::NORMALIZE, 1, "ffi&ffi~bad")
-            .add_word(P::VARIANT_NORM | P::DELETE | P::NORMALIZE, 4, "臺灣&中國")
+        let mut matcher = Matcher::builder()
+            .add_rule(1, P::ROMANIZE_CHAR, "天气|日历")
+            .add_rule(2, P::DELETE, "a-b&ab~cancel")
+            .add_rule(3, P::NORMALIZE, "ffi&ffi~bad")
+            .add_rule(4, P::VARIANT_NORM | P::DELETE | P::NORMALIZE, "臺灣&中國")
             .build()
             .unwrap();
         assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
@@ -207,16 +207,16 @@ mod tests {
             "臺-灣 中國",
             "🙂日历",
         ];
-        let snapshot = |m: &SimpleMatcher, text: &str| {
+        let snapshot = |m: &Matcher, text: &str| {
             let mut words = m
-                .process(text)
+                .match_ids(text)
                 .into_iter()
-                .map(|r| r.word.into_owned())
+                .map(|r| m.rule(r).unwrap().expression.to_owned())
                 .collect::<Vec<_>>();
             words.sort();
             let first = m
-                .find_first_match(text)
-                .map(|r| (r.start, r.end, r.result.word.into_owned()));
+                .find(text)
+                .map(|r| (r.start, r.end, m.rule(r.id).unwrap().expression.to_owned()));
             (words, first, m.is_match(text))
         };
         let actual = texts.map(|s| snapshot(&matcher, s));

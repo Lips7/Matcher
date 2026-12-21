@@ -7,13 +7,13 @@ use std::{
 
 use super::Scratch;
 use crate::{
-    PositionedMatch,
+    Match,
     compiler::{Compiled, Group},
-    views::{ProcessType, Projected},
+    views::{Projected, Transform},
 };
 
 pub(super) fn raw_threshold(group: &Group) -> Option<usize> {
-    if group.pipeline != ProcessType::NONE
+    if group.pipeline != Transform::NONE
         || !matches!(group.index, crate::search::Index::Literal { .. })
     {
         return None;
@@ -86,21 +86,17 @@ impl PositionView<'_, '_> {
 }
 
 impl Compiled {
-    pub(crate) fn first<'a>(
-        &'a self,
-        text: &str,
-        scratch: &mut Scratch,
-    ) -> Option<PositionedMatch<'a>> {
+    pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
-            && group.pipeline == ProcessType::NONE
+            && group.pipeline == Transform::NONE
             && group.guarded_single_literal().is_some()
         {
             return group
                 .visit(text, |segment, span| {
                     let id = group.rules[group.segments[segment].local_rule];
-                    ControlFlow::Break(PositionedMatch {
-                        result: rules[id].matching(),
+                    ControlFlow::Break(Match {
+                        id: rules[id].id(),
                         start: span.start,
                         end: span.end,
                     })
@@ -110,15 +106,66 @@ impl Compiled {
         if let [group] = self.groups.as_slice()
             && let Some(threshold) = raw_threshold(group)
         {
-            return raw_threshold_range(group, text, threshold).map(|range| PositionedMatch {
-                result: rules[group.rules[0]].matching(),
+            return raw_threshold_range(group, text, threshold).map(|range| Match {
+                id: rules[group.rules[0]].id(),
                 start: range.start,
                 end: range.end,
             });
         }
         if let Some(plan) = self.anchor_plan() {
-            return self.first_anchors(text, scratch, plan);
+            return self
+                .anchor_proofs(text, scratch, plan)
+                .min_by_key(|&(start, end, global)| (start, end, rules[global].position_key()))
+                .map(|(start, end, global)| Match {
+                    id: rules[global].id(),
+                    start,
+                    end,
+                });
         }
+        self.proofs::<false>(text, scratch)
+            .min_by_key(|&(idx, start, end)| (start, end, rules[idx].position_key()))
+            .map(|(idx, start, end)| Match {
+                id: rules[idx].id(),
+                start,
+                end,
+            })
+    }
+
+    pub(crate) fn all_positions(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<Match>) {
+        let rules = self.general_rules();
+        if rules.len() == 1 {
+            output.extend(self.first(text, scratch));
+            return;
+        }
+        if let Some(plan) = self.anchor_plan() {
+            output.extend(
+                self.anchor_proofs(text, scratch, plan)
+                    .map(|(start, end, global)| Match {
+                        id: rules[global].id(),
+                        start,
+                        end,
+                    }),
+            );
+            return;
+        }
+        output.extend(
+            self.proofs::<true>(text, scratch)
+                .map(|(idx, start, end)| Match {
+                    id: rules[idx].id(),
+                    start,
+                    end,
+                }),
+        );
+    }
+
+    // In a first-only query a literal group can contribute at most one
+    // winner. All-position queries merge evidence per rule across views.
+    fn proofs<'a, const ALL: bool>(
+        &'a self,
+        text: &str,
+        scratch: &'a mut Scratch,
+    ) -> impl Iterator<Item = (usize, usize, usize)> + 'a {
+        let rules = self.general_rules();
         let veto = self.deferred_veto(text);
         scratch.start(rules.len());
         let mut literal = None;
@@ -131,7 +178,7 @@ impl Compiled {
                 && text.len() <= 64
                 && matches!(
                     pipeline,
-                    ProcessType::ROMANIZE | ProcessType::ROMANIZE_CHAR | ProcessType::DELETE
+                    Transform::ROMANIZE | Transform::ROMANIZE_CHAR | Transform::DELETE
                 ) {
                 PositionView::Deferred(pipeline.apply_with(text, &mut scratch.projection.text))
             } else if let Some((first, base)) = &prefix
@@ -152,7 +199,24 @@ impl Compiled {
                     PositionView::Full(v) => v,
                     PositionView::Deferred(_) => unreachable!(),
                 };
-                super::literals::visit_first_literal(group, projected, &mut literal);
+                if ALL {
+                    let _: ControlFlow<()> =
+                        group.visit_literal_hits(&projected.text, |hit, span| {
+                            let source = projected.original(span);
+                            for id in hit.rules() {
+                                record_range(
+                                    &mut scratch.results,
+                                    scratch.query_epoch,
+                                    &mut scratch.candidates,
+                                    id,
+                                    (source.start, source.end),
+                                );
+                            }
+                            ControlFlow::Continue(())
+                        });
+                } else {
+                    super::literals::visit_first_literal(group, projected, &mut literal);
+                }
                 view.recycle(scratch);
                 continue;
             }
@@ -205,7 +269,8 @@ impl Compiled {
                 && (scratch.is_vetoed(0)
                     || memchr::memmem::find(text.as_bytes(), needle.as_bytes()).is_some())
             {
-                return None;
+                scratch.candidates.clear();
+                break;
             }
             if scratch.positions.is_empty() {
                 continue;
@@ -243,12 +308,13 @@ impl Compiled {
                 }
                 let (start, first_end) = rank.first.expect("rules require positive evidence");
                 let range = (start, first_end.max(rank.threshold_end));
-                let slot = &mut scratch.results[global];
-                slot.begin(scratch.query_epoch);
-                if slot.range.is_none() {
-                    scratch.candidates.push(global);
-                }
-                slot.range = Some(slot.range.map_or(range, |previous| previous.min(range)));
+                record_range(
+                    &mut scratch.results,
+                    scratch.query_epoch,
+                    &mut scratch.candidates,
+                    global,
+                    range,
+                );
             }
         }
 
@@ -266,21 +332,23 @@ impl Compiled {
                 }
                 let (start, first_end) = rank.first.expect("cross-view proof has evidence");
                 let range = (start, first_end.max(rank.threshold_end));
-                let slot = &mut scratch.results[global];
-                slot.begin(scratch.query_epoch);
-                if slot.range.is_none() {
-                    scratch.candidates.push(global);
-                }
-                slot.range = Some(slot.range.map_or(range, |previous| previous.min(range)));
+                record_range(
+                    &mut scratch.results,
+                    scratch.query_epoch,
+                    &mut scratch.candidates,
+                    global,
+                    range,
+                );
             }
         }
 
+        let scratch = &*scratch;
         scratch
             .candidates
             .iter()
             .copied()
-            .filter(|&idx| !scratch.is_vetoed(idx))
-            .map(|idx| {
+            .filter(move |&idx| !scratch.is_vetoed(idx))
+            .map(move |idx| {
                 let (start, end) = scratch
                     .results
                     .get(idx)
@@ -289,20 +357,14 @@ impl Compiled {
                 (idx, start, end)
             })
             .chain(literal.map(|(range, id)| (id, range.start, range.end)))
-            .min_by_key(|&(idx, start, end)| (start, end, rules[idx].position_key()))
-            .map(|(idx, start, end)| PositionedMatch {
-                result: rules[idx].matching(),
-                start,
-                end,
-            })
     }
 
-    fn first_anchors<'a>(
+    fn anchor_proofs<'a>(
         &'a self,
         text: &str,
-        scratch: &mut Scratch,
-        plan: &crate::compiler::AnchorPlan,
-    ) -> Option<PositionedMatch<'a>> {
+        scratch: &'a mut Scratch,
+        plan: &'a crate::compiler::AnchorPlan,
+    ) -> impl Iterator<Item = (usize, usize, usize)> + 'a {
         let group = &self.groups[0];
         let rules = self.general_rules();
         scratch.start(0);
@@ -322,34 +384,25 @@ impl Compiled {
         });
         view.recycle(&mut scratch.projection);
 
-        scratch
-            .candidates
-            .iter()
-            .copied()
-            .filter_map(|local| {
-                let global = group.rules[local];
-                let (positive, veto) = plan.rule_terms(local).split_at(rules[global].positive);
-                if veto
-                    .iter()
-                    .any(|&term| scratch.positions.get(term).is_some())
-                {
-                    return None;
-                }
-                let mut start = usize::MAX;
-                let mut end = 0;
-                for &term in positive {
-                    let (a, b) = scratch.positions.get(term)?.first?;
-                    start = start.min(a);
-                    end = end.max(b);
-                }
-                Some((start, end, global))
-            })
-            .min_by_key(|&(start, end, global)| (start, end, rules[global].position_key()))
-            .map(|(start, end, global)| PositionedMatch {
-                result: rules[global].matching(),
-                start,
-                end,
-            })
+        let scratch = &*scratch;
+        scratch.candidates.iter().copied().filter_map(move |local| {
+            let global = group.rules[local];
+            let (positive, veto) = plan.rule_terms(local).split_at(rules[global].positive);
+            if veto
+                .iter()
+                .any(|&term| scratch.positions.get(term).is_some())
+            {
+                return None;
+            }
+            let mut start = usize::MAX;
+            let mut end = 0;
+            for &term in positive {
+                let (a, b) = scratch.positions.get(term)?.first?;
+                start = start.min(a);
+                end = end.max(b);
+            }
+            Some((start, end, global))
+        })
     }
 }
 
@@ -389,4 +442,19 @@ impl SegmentPosition {
     pub(super) fn required_end(&self, threshold: usize) -> Option<usize> {
         (self.count == threshold).then_some(self.end)
     }
+}
+
+fn record_range(
+    results: &mut [super::scratch::ResultSlot],
+    epoch: u32,
+    candidates: &mut Vec<usize>,
+    id: usize,
+    range: (usize, usize),
+) {
+    let slot = &mut results[id];
+    slot.begin(epoch);
+    if slot.range.is_none() {
+        candidates.push(id);
+    }
+    slot.range = Some(slot.range.map_or(range, |previous| previous.min(range)));
 }

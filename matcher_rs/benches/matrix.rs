@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use matcher_rs::{ProcessType, SimpleMatcher};
+use matcher_rs::{Matcher, Transform};
 
 fn selected(case: &fixtures::Case) -> bool {
     let args: Vec<_> = std::env::args()
@@ -54,16 +54,13 @@ fn main() {
         let matcher = case
             .rules
             .iter()
-            .fold(
-                SimpleMatcher::builder(),
-                |builder, (bits, id, expression)| {
-                    builder.add_word(
-                        ProcessType::from_bits(*bits).unwrap(),
-                        *id,
-                        expression.as_str(),
-                    )
-                },
-            )
+            .fold(Matcher::builder(), |builder, (bits, id, expression)| {
+                builder.add_rule(
+                    *id,
+                    Transform::from_bits(*bits).unwrap(),
+                    expression.as_str(),
+                )
+            })
             .build()
             .unwrap();
         let build_ns = start.elapsed().as_nanos();
@@ -82,34 +79,20 @@ fn main() {
         });
         timing(case.name, "any", || {
             matcher
-                .find_match(black_box(&case.text))
-                .map_or(0, |hit| hit.word_id as usize + 1)
+                .find_any(black_box(&case.text))
+                .map_or(0, |id| id as usize + 1)
         });
         let mut output = Vec::new();
         timing(case.name, "all-reuse", || {
             output.clear();
-            matcher.process_into(black_box(&case.text), &mut output);
+            matcher.match_ids_into(black_box(&case.text), &mut output);
             black_box(&output).len()
         });
-        timing(case.name, "callback-stop", || {
-            usize::from(matcher.for_each_match(black_box(&case.text), |hit| {
-                black_box(hit);
-                true
-            }))
-        });
-        timing(case.name, "callback-all", || {
-            let mut count = 0;
-            matcher.for_each_match(black_box(&case.text), |hit| {
-                black_box(hit);
-                count += 1;
-                false
-            });
-            black_box(count)
+        timing(case.name, "find-all", || {
+            black_box(matcher.find_all(black_box(&case.text))).len()
         });
         timing(case.name, "first", || {
-            matcher
-                .find_first_match(black_box(&case.text))
-                .map_or(0, |hit| hit.end)
+            matcher.find(black_box(&case.text)).map_or(0, |hit| hit.end)
         });
     }
 }

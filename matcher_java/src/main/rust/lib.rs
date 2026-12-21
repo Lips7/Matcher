@@ -1,355 +1,37 @@
-//! Java JNI bindings for the [`matcher_rs`] pattern-matching engine.
-//!
-//! # Lifecycle
-//!
-//! 1. Call [`Java_com_matcherjava_MatcherJava_initSimpleMatcher`] with JSON
-//!    `byte[]` to get a raw pointer (`jlong`).
-//! 2. Pass the pointer to query functions (`simpleMatcherIsMatch`,
-//!    `simpleMatcherProcess`, etc.).
-//! 3. Call [`Java_com_matcherjava_MatcherJava_dropSimpleMatcher`] to free.
-//!
-//! All text crosses the JNI boundary as `byte[]` (UTF-8). Errors are thrown as
-//! Java `RuntimeException` via `ThrowRuntimeExAndDefault`.
+//! JNI bindings for the Matcher engine. Text is passed as UTF-8 bytes.
 
 use std::ptr;
 
 use jni::{
     Env, EnvUnowned,
     errors::{Error as JniError, Result as JniResult, ThrowRuntimeExAndDefault},
-    objects::{JByteArray, JClass, JMethodID, JObject, JObjectArray},
-    sys::{jboolean, jbooleanArray, jint, jlong, jobject, jobjectArray, jvalue},
+    objects::{JByteArray, JClass, JObject, JObjectArray},
+    sys::{jboolean, jbooleanArray, jlong, jlongArray, jobject, jobjectArray, jvalue},
 };
-use matcher_rs::{SimpleMatcher, SimpleTableSerde as SimpleTable};
+use matcher_rs::{Match, Matcher, RuleTableSerde};
 
-/// JNI class path for `com.matcherjava.extensiontypes.SimpleResult`.
-macro_rules! simple_result_class {
-    () => {
-        jni::jni_str!("com/matcherjava/extensiontypes/SimpleResult")
-    };
-}
-/// JNI constructor signature `(int, String)` for `SimpleResult`.
-macro_rules! simple_result_init_sig {
-    () => {
-        jni::jni_sig!("(ILjava/lang/String;)V")
-    };
-}
-/// JNI array class path for `SimpleResult[]`.
-macro_rules! simple_result_array_class {
-    () => {
-        jni::jni_str!("[Lcom/matcherjava/extensiontypes/SimpleResult;")
-    };
+fn decode_text(env: &Env<'_>, bytes: &JByteArray<'_>) -> JniResult<String> {
+    String::from_utf8(env.convert_byte_array(bytes)?)
+        .map_err(|e| JniError::ParseFailed(e.to_string()))
 }
 
-/// Decodes a JNI `byte[]` into a Rust [`String`], failing on invalid UTF-8.
-fn decode_text(env: &Env<'_>, text_bytes: JByteArray<'_>) -> JniResult<String> {
-    String::from_utf8(env.convert_byte_array(text_bytes)?)
-        .map_err(|error| JniError::ParseFailed(error.to_string()))
-}
-
-/// Deserializes JSON bytes into a [`SimpleTable`] for matcher construction.
-fn parse_simple_table(simple_table_bytes: &[u8]) -> JniResult<SimpleTable<'_>> {
-    sonic_rs::from_slice(simple_table_bytes)
-        .map_err(|error| JniError::ParseFailed(error.to_string()))
-}
-
-/// Decodes a JNI `byte[][]` into `Vec<String>`.
-///
-/// # Safety (internal)
-///
-/// Uses `JByteArray::from_raw` — each element of the Java array must be a valid
-/// `byte[]`.
-fn decode_texts(env: &mut Env<'_>, texts_array: &JObjectArray<'_>) -> JniResult<Vec<String>> {
-    let len = texts_array.len(env)?;
-    let mut texts = Vec::with_capacity(len);
-    for i in 0..len {
-        let element = texts_array.get_element(env, i)?;
-        // SAFETY: the Java caller passes byte[][] — each element is a byte[].
-        let byte_array = unsafe { JByteArray::from_raw(env, element.into_raw()) };
-        texts.push(decode_text(env, byte_array)?);
+fn decode_texts(env: &mut Env<'_>, array: &JObjectArray<'_>) -> JniResult<Vec<String>> {
+    let mut texts = Vec::with_capacity(array.len(env)?);
+    for i in 0..array.len(env)? {
+        let element = array.get_element(env, i)?;
+        // The Java signature guarantees each element is a byte array.
+        let bytes = unsafe { JByteArray::from_raw(env, element.into_raw()) };
+        texts.push(decode_text(env, &bytes)?);
+        env.delete_local_ref(bytes);
     }
     Ok(texts)
 }
 
-/// Reconstructs `&SimpleMatcher` from a raw `jlong` pointer. Returns `None` for
-/// null (0).
-///
-/// # Safety (internal)
-///
-/// The pointer must have been returned by `initSimpleMatcher` and not yet
-/// freed.
-fn matcher_from_ptr(matcher_ptr: jlong) -> Option<&'static SimpleMatcher> {
-    if matcher_ptr == 0 {
-        return None;
-    }
-
-    Some(unsafe { &*(matcher_ptr as *const SimpleMatcher) })
-}
-
-/// Constructs a JNI `SimpleResult` object from a Rust match result.
-///
-/// # Safety (internal)
-///
-/// `init` must be the resolved `(int, String)` constructor for the
-/// `SimpleResult` class.
-fn build_result_object<'a>(
-    env: &mut Env<'a>,
-    class: &JClass<'a>,
-    init: JMethodID,
-    result: &matcher_rs::SimpleResult<'_>,
-) -> JniResult<JObject<'a>> {
-    let word = env.new_string(result.word.as_ref())?;
-    let word_raw = <jni::objects::JString as AsRef<JObject>>::as_ref(&word).as_raw();
-    // SAFETY: `init` is the (int, String) constructor resolved from `class`.
-    let obj = unsafe {
-        env.new_object_unchecked(
-            class,
-            init,
-            &[
-                jvalue {
-                    i: result.word_id as jint,
-                },
-                jvalue { l: word_raw },
-            ],
-        )
-    }?;
-    // The constructor holds its own reference to `word`; delete our local ref.
-    env.delete_local_ref(word);
-    Ok(obj)
-}
-
-/// Constructs a JNI `SimpleResult[]` array from a slice of Rust match results.
-fn build_result_array<'a>(
-    env: &mut Env<'a>,
-    class: &JClass<'a>,
-    init: JMethodID,
-    results: &[matcher_rs::SimpleResult<'_>],
-) -> JniResult<JObjectArray<'a>> {
-    let array = env.new_object_array(results.len() as i32, class, JObject::null())?;
-    for (i, r) in results.iter().enumerate() {
-        let obj = build_result_object(env, class, init, r)?;
-        array.set_element(env, i, &obj)?;
-        // Delete local ref immediately — prevents accumulation across large
-        // batches.
-        env.delete_local_ref(obj);
-    }
-    Ok(array)
-}
-
-/// Constructs a [`SimpleMatcher`] from JSON `byte[]` and returns a raw heap
-/// pointer as `jlong`.
-///
-/// The caller owns the pointer and must eventually pass it to
-/// [`dropSimpleMatcher`](Java_com_matcherjava_MatcherJava_dropSimpleMatcher) to
-/// free.
-///
-/// # Safety
-///
-/// `simple_table_bytes` must be a valid JNI `byte[]` containing UTF-8 JSON.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_initSimpleMatcher<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    simple_table_bytes: JByteArray<'local>,
-) -> jlong {
-    env.with_env(|env| -> JniResult<_> {
-        let bytes = env.convert_byte_array(simple_table_bytes)?;
-        let simple_table = parse_simple_table(&bytes)?;
-        let matcher = Box::new(
-            SimpleMatcher::new(&simple_table).map_err(|e| JniError::ParseFailed(e.to_string()))?,
-        );
-
-        Ok(Box::into_raw(matcher) as jlong)
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Returns whether any rule matches `text_bytes`.
-///
-/// # Safety
-///
-/// `matcher_ptr` must have been returned by `initSimpleMatcher` and not yet
-/// freed. `text_bytes` must be a valid JNI `byte[]` containing UTF-8.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherIsMatch<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    text_bytes: JByteArray<'local>,
-) -> jboolean {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(false);
-        };
-
-        let text = decode_text(env, text_bytes)?;
-        Ok(matcher.is_match(&text))
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Returns all matching rules as a `SimpleResult[]` array, or null if
-/// `matcher_ptr` is 0.
-///
-/// # Safety
-///
-/// Same as [`simpleMatcherIsMatch`](Java_com_matcherjava_MatcherJava_simpleMatcherIsMatch).
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherProcess<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    text_bytes: JByteArray<'local>,
-) -> jobjectArray {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-
-        let text = decode_text(env, text_bytes)?;
-        let results = matcher.process(&text);
-
-        let class = env.find_class(simple_result_class!())?;
-        let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
-        Ok(build_result_array(env, &class, init, &results)?.into_raw())
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Returns any matching rule as a `SimpleResult` object, or null.
-///
-/// # Safety
-///
-/// Same as [`simpleMatcherIsMatch`](Java_com_matcherjava_MatcherJava_simpleMatcherIsMatch).
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindMatch<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    text_bytes: JByteArray<'local>,
-) -> jobject {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-
-        let text = decode_text(env, text_bytes)?;
-        match matcher.find_match(&text) {
-            Some(result) => {
-                let class = env.find_class(simple_result_class!())?;
-                let init =
-                    env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
-                Ok(build_result_object(env, &class, init, &result)?.into_raw())
-            }
-            None => Ok(ptr::null_mut()),
-        }
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Returns the rule whose proof begins earliest in the original UTF-8 input.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindFirstMatch<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    text_bytes: JByteArray<'local>,
-) -> jobject {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-        let text = decode_text(env, text_bytes)?;
-        let Some(hit) = matcher.find_first_match(&text) else {
-            return Ok(ptr::null_mut());
-        };
-        let class = env.find_class(simple_result_class!())?;
-        let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
-        let result = build_result_object(env, &class, init, &hit.result)?;
-        let positioned = env.new_object(
-            jni::jni_str!("com/matcherjava/extensiontypes/PositionedMatch"),
-            jni::jni_sig!("(Lcom/matcherjava/extensiontypes/SimpleResult;JJ)V"),
-            &[
-                jni::objects::JValue::Object(&result),
-                jni::objects::JValue::Long(hit.start as jlong),
-                jni::objects::JValue::Long(hit.end as jlong),
-            ],
-        )?;
-        Ok(positioned.into_raw())
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-fn write_batch_bools(env: &mut Env<'_>, results: &[bool]) -> JniResult<jbooleanArray> {
-    let array = env.new_boolean_array(results.len())?;
-    array.set_region(env, 0, results)?;
-
-    Ok(array.into_raw())
-}
-
-fn write_batch_results(
-    env: &mut Env<'_>,
-    all_results: &[Vec<matcher_rs::SimpleResult<'_>>],
-) -> JniResult<jobjectArray> {
-    let class = env.find_class(simple_result_class!())?;
-    let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
-    let array_class = env.find_class(simple_result_array_class!())?;
-
-    let outer = env.new_object_array(all_results.len() as i32, &array_class, JObject::null())?;
-    for (i, results) in all_results.iter().enumerate() {
-        let inner = build_result_array(env, &class, init, results)?;
-        outer.set_element(env, i, &inner)?;
-        // Delete inner array local ref — prevents accumulation across large
-        // batches.
-        env.delete_local_ref(inner);
-    }
-
-    Ok(outer.into_raw())
-}
-
-fn write_batch_find_results(
-    env: &mut Env<'_>,
-    all_results: &[Option<matcher_rs::SimpleResult<'_>>],
-) -> JniResult<jobjectArray> {
-    let class = env.find_class(simple_result_class!())?;
-    let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
-
-    let array = env.new_object_array(all_results.len() as i32, &class, JObject::null())?;
-    for (i, result) in all_results.iter().enumerate() {
-        if let Some(result) = result {
-            let obj = build_result_object(env, &class, init, result)?;
-            array.set_element(env, i, &obj)?;
-            // Delete local ref immediately — prevents accumulation across
-            // large batches.
-            env.delete_local_ref(obj);
-        }
-    }
-
-    Ok(array.into_raw())
-}
-
-/// Batch `isMatch`: `byte[][] -> boolean[]`.
-///
-/// # Safety
-///
-/// `matcher_ptr` must be valid. `texts_bytes` must be a JNI `byte[][]`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchIsMatch<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    texts_bytes: JObjectArray<'local>,
-) -> jbooleanArray {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-
-        let texts = decode_texts(env, &texts_bytes)?;
-        let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-        let results = matcher.batch_is_match(&refs);
-        write_batch_bools(env, &results)
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
+// The Java wrapper holds a read lock until this callback returns.
+fn with_matcher<R>(pointer: jlong, action: impl FnOnce(&Matcher) -> R) -> R {
+    assert_ne!(pointer, 0);
+    let matcher = unsafe { &*(pointer as *const Matcher) };
+    action(matcher)
 }
 
 fn decode_packed(bytes: &[u8]) -> JniResult<Vec<&str>> {
@@ -369,136 +51,289 @@ fn decode_packed(bytes: &[u8]) -> JniResult<Vec<&str>> {
     Ok(texts)
 }
 
-/// Batch bool using length-prefixed UTF-8 strings in a single Java byte array.
-/// Each length is an unsigned 32-bit big-endian byte count.
+fn append_match(values: &mut Vec<jlong>, hit: Match) {
+    values.extend([hit.id as jlong, hit.start as jlong, hit.end as jlong]);
+}
+
+fn query(matcher: &Matcher, text: &str, operation: i32) -> JniResult<Vec<jlong>> {
+    let mut values = Vec::new();
+    match operation {
+        0 => values.extend(matcher.find_any(text).map(jlong::from)),
+        1 => values.extend(matcher.match_ids(text).into_iter().map(jlong::from)),
+        2 => {
+            if let Some(hit) = matcher.find(text) {
+                append_match(&mut values, hit);
+            }
+        }
+        3 => {
+            for hit in matcher.find_all(text) {
+                append_match(&mut values, hit);
+            }
+        }
+        _ => return Err(JniError::ParseFailed("invalid query operation".into())),
+    }
+    Ok(values)
+}
+
+fn longs(env: &mut Env<'_>, values: &[jlong]) -> JniResult<jlongArray> {
+    let array = env.new_long_array(values.len())?;
+    array.set_region(env, 0, values)?;
+    Ok(array.into_raw())
+}
+
+fn long_rows(env: &mut Env<'_>, rows: &[Vec<jlong>]) -> JniResult<jobjectArray> {
+    let class = env.find_class(jni::jni_str!("[J"))?;
+    let outer = env.new_object_array(rows.len() as i32, &class, JObject::null())?;
+    for (i, row) in rows.iter().enumerate() {
+        let array = env.new_long_array(row.len())?;
+        array.set_region(env, 0, row)?;
+        outer.set_element(env, i, &array)?;
+        env.delete_local_ref(array);
+    }
+    Ok(outer.into_raw())
+}
+
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchIsMatchPacked<'local>(
+pub extern "system" fn Java_com_matcherjava_MatcherJava_create<'local>(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
-    matcher_ptr: jlong,
-    packed: JByteArray<'local>,
-) -> jbooleanArray {
+    bytes: JByteArray<'local>,
+) -> jlong {
     env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-        let bytes = env.convert_byte_array(packed)?;
-        let texts = decode_packed(&bytes)?;
-        let results = matcher.batch_is_match(&texts);
-        write_batch_bools(env, &results)
+        let bytes = env.convert_byte_array(bytes)?;
+        let table: RuleTableSerde<'_> =
+            sonic_rs::from_slice(&bytes).map_err(|e| JniError::ParseFailed(e.to_string()))?;
+        let matcher = Matcher::new(&table).map_err(|e| JniError::ParseFailed(e.to_string()))?;
+        Ok(Box::into_raw(Box::new(matcher)) as jlong)
     })
     .resolve::<ThrowRuntimeExAndDefault>()
 }
 
-/// Batch `process`: `byte[][] -> SimpleResult[][]`.
-///
-/// # Safety
-///
-/// Same as [`simpleMatcherBatchIsMatch`](Java_com_matcherjava_MatcherJava_simpleMatcherBatchIsMatch).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchProcess<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    texts_bytes: JObjectArray<'local>,
-) -> jobjectArray {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-
-        let texts = decode_texts(env, &texts_bytes)?;
-        let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-        let all_results = matcher.batch_process(&refs);
-        write_batch_results(env, &all_results)
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Packed UTF-8 variant of batch `process`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchProcessPacked<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    packed: JByteArray<'local>,
-) -> jobjectArray {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-
-        let bytes = env.convert_byte_array(packed)?;
-        let refs = decode_packed(&bytes)?;
-        let all_results = matcher.batch_process(&refs);
-        write_batch_results(env, &all_results)
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Batch `findMatch`: `byte[][] -> SimpleResult[]` (null elements for
-/// non-matches).
-///
-/// # Safety
-///
-/// Same as [`simpleMatcherBatchIsMatch`](Java_com_matcherjava_MatcherJava_simpleMatcherBatchIsMatch).
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchFindMatch<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    texts_bytes: JObjectArray<'local>,
-) -> jobjectArray {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-
-        let texts = decode_texts(env, &texts_bytes)?;
-        let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-        let all_results = matcher.batch_find_match(&refs);
-        write_batch_find_results(env, &all_results)
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Packed UTF-8 variant of batch `findMatch`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchFindMatchPacked<
-    'local,
->(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    matcher_ptr: jlong,
-    packed: JByteArray<'local>,
-) -> jobjectArray {
-    env.with_env(|env| -> JniResult<_> {
-        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
-            return Ok(ptr::null_mut());
-        };
-
-        let bytes = env.convert_byte_array(packed)?;
-        let refs = decode_packed(&bytes)?;
-        let all_results = matcher.batch_find_match(&refs);
-        write_batch_find_results(env, &all_results)
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Frees the [`SimpleMatcher`] allocated by `initSimpleMatcher`. No-op when
-/// `matcher_ptr` is 0.
-///
-/// # Safety
-///
-/// `matcher_ptr` must have been returned by `initSimpleMatcher`. Double-free is
-/// undefined behavior.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_matcherjava_MatcherJava_dropSimpleMatcher<'local>(
+pub extern "system" fn Java_com_matcherjava_MatcherJava_destroy<'local>(
     _env: EnvUnowned<'local>,
     _class: JClass<'local>,
-    matcher_ptr: jlong,
+    pointer: jlong,
 ) {
-    if matcher_ptr != 0 {
-        unsafe { drop(Box::from_raw(matcher_ptr as *mut SimpleMatcher)) };
+    if pointer != 0 {
+        unsafe { drop(Box::from_raw(pointer as *mut Matcher)) };
     }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_isMatch<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    bytes: JByteArray<'local>,
+) -> jboolean {
+    env.with_env(|env| -> JniResult<_> {
+        let text = decode_text(env, &bytes)?;
+        Ok(with_matcher(pointer, |matcher| matcher.is_match(&text)))
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_batchIsMatch<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    bytes: JObjectArray<'local>,
+) -> jbooleanArray {
+    env.with_env(|env| -> JniResult<_> {
+        let texts = decode_texts(env, &bytes)?;
+        let refs: Vec<_> = texts.iter().map(String::as_str).collect();
+        batch_bools(env, &refs, pointer)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_query<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    bytes: JByteArray<'local>,
+    operation: i32,
+) -> jlongArray {
+    env.with_env(|env| -> JniResult<_> {
+        let text = decode_text(env, &bytes)?;
+        let values = with_matcher(pointer, |matcher| query(matcher, &text, operation))?;
+        longs(env, &values)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_batchQuery<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    bytes: JObjectArray<'local>,
+    operation: i32,
+) -> jobjectArray {
+    env.with_env(|env| -> JniResult<_> {
+        let texts = decode_texts(env, &bytes)?;
+        let refs: Vec<_> = texts.iter().map(String::as_str).collect();
+        let rows = with_matcher(pointer, |matcher| batch_rows(matcher, &refs, operation))?;
+        long_rows(env, &rows)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+fn batch_rows(matcher: &Matcher, refs: &[&str], operation: i32) -> JniResult<Vec<Vec<jlong>>> {
+    let rows = match operation {
+        1 => matcher
+            .batch_match_ids(refs)
+            .into_iter()
+            .map(|ids| ids.into_iter().map(jlong::from).collect())
+            .collect(),
+        2 => matcher
+            .batch_find(refs)
+            .into_iter()
+            .map(|hit| {
+                let mut row = Vec::new();
+                if let Some(hit) = hit {
+                    append_match(&mut row, hit);
+                }
+                row
+            })
+            .collect(),
+        3 => matcher
+            .batch_find_all(refs)
+            .into_iter()
+            .map(|hits| {
+                let mut row = Vec::new();
+                for hit in hits {
+                    append_match(&mut row, hit);
+                }
+                row
+            })
+            .collect(),
+        _ => return Err(JniError::ParseFailed("invalid query operation".into())),
+    };
+    Ok(rows)
+}
+
+fn batch_any(matcher: &Matcher, refs: &[&str]) -> Vec<jlong> {
+    matcher
+        .batch_find_any(refs)
+        .into_iter()
+        .map(|id| id.map_or(-1, jlong::from))
+        .collect()
+}
+
+fn batch_bools(env: &mut Env<'_>, refs: &[&str], pointer: jlong) -> JniResult<jbooleanArray> {
+    let values = with_matcher(pointer, |matcher| matcher.batch_is_match(refs));
+    let array = env.new_boolean_array(values.len())?;
+    array.set_region(env, 0, &values)?;
+    Ok(array.into_raw())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_batchIsMatchPacked<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    bytes: JByteArray<'local>,
+) -> jbooleanArray {
+    env.with_env(|env| -> JniResult<_> {
+        let bytes = env.convert_byte_array(bytes)?;
+        batch_bools(env, &decode_packed(&bytes)?, pointer)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_batchQueryPacked<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    bytes: JByteArray<'local>,
+    operation: i32,
+) -> jobjectArray {
+    env.with_env(|env| -> JniResult<_> {
+        let bytes = env.convert_byte_array(bytes)?;
+        let refs = decode_packed(&bytes)?;
+        let rows = with_matcher(pointer, |matcher| batch_rows(matcher, &refs, operation))?;
+        long_rows(env, &rows)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_batchFindAny<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    bytes: JObjectArray<'local>,
+) -> jlongArray {
+    env.with_env(|env| -> JniResult<_> {
+        let texts = decode_texts(env, &bytes)?;
+        let refs: Vec<_> = texts.iter().map(String::as_str).collect();
+        let values = with_matcher(pointer, |matcher| batch_any(matcher, &refs));
+        longs(env, &values)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_batchFindAnyPacked<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    bytes: JByteArray<'local>,
+) -> jlongArray {
+    env.with_env(|env| -> JniResult<_> {
+        let bytes = env.convert_byte_array(bytes)?;
+        let refs = decode_packed(&bytes)?;
+        let values = with_matcher(pointer, |matcher| batch_any(matcher, &refs));
+        longs(env, &values)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_rule<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+    id: jlong,
+) -> jobject {
+    env.with_env(|env| -> JniResult<_> {
+        let Some(rule) = with_matcher(pointer, |matcher| {
+            matcher
+                .rule(id as u32)
+                .map(|rule| (rule.id, rule.transform, rule.expression.to_owned()))
+        }) else {
+            return Ok(ptr::null_mut());
+        };
+        let (id, transform, expression) = rule;
+        let expression = env.new_string(expression)?;
+        let raw = <jni::objects::JString as AsRef<JObject>>::as_ref(&expression).as_raw();
+        let class = env.find_class(jni::jni_str!("com/matcherjava/extensiontypes/Rule"))?;
+        let init = env.get_method_id(
+            &class,
+            jni::jni_str!("<init>"),
+            jni::jni_sig!("(JLjava/lang/String;I)V"),
+        )?;
+        let object = unsafe {
+            env.new_object_unchecked(
+                &class,
+                init,
+                &[
+                    jvalue { j: id as jlong },
+                    jvalue { l: raw },
+                    jvalue {
+                        i: transform.bits() as i32,
+                    },
+                ],
+            )
+        }?;
+        env.delete_local_ref(expression);
+        env.delete_local_ref(class);
+        Ok(object.into_raw())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
 }

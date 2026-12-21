@@ -1,150 +1,59 @@
-# Matcher Python Bindings (PyO3)
+# Matcher Python Bindings
 
-![PyPI - Version](https://img.shields.io/pypi/v/matcher_py)
-![PyPI - Python Version](https://img.shields.io/pypi/pyversions/matcher_py)
-![PyPI - License](https://img.shields.io/pypi/l/matcher_py)
-
-Python bindings for the [Matcher](https://github.com/Lips7/Matcher) library — a high-performance matcher designed to solve **LOGICAL** and **TEXT VARIATIONS** problems in word matching, implemented in Rust via PyO3.
-
-For the matching contract, see the [Rust design](../DESIGN.md).
-
-## Features
-
-- **Text Transformation**:
-  - **VariantNorm**: CJK variant normalization.
-    Example: `測試` -> `测试`
-  - **Delete**: Remove specific characters.
-    Example: `*Fu&*iii&^%%*&kkkk` -> `Fuiiikkkk`
-  - **Normalize**: Normalize special characters to identifiable characters.
-    Example: `ＡＢⅣ①℉` -> `ab41°f`
-  - **Romanize**: Convert CJK characters to space-separated romanized form (Pinyin, Romaji, RR) for fuzzy matching.
-    Example: `西安` -> ` xi an`, matches `洗按` -> ` xi an`, but not `先` -> ` xian`
-  - **RomanizeChar**: Convert CJK characters to romanized form without boundary spaces.
-    Example: `西安` -> `xian`, matches `洗按` and `先` -> `xian`
-  - **EmojiNorm**: Convert emoji to English words (CLDR short names) and strip modifiers.
-    Example: `👍🏽` -> `thumbs_up`, `🔥` -> `fire`
-- **AND OR NOT Word Matching**:
-  - Takes into account the number of repetitions of words.
-  - `&` (AND): `hello&world` matches `hello world` and `world,hello`
-  - `|` (OR): `color|colour` matches `color` and `colour`
-  - `~` (NOT): `hello~helloo~hhello` matches `hello` but not `helloo` and `hhello`
-  - `\b` (word boundary): `\bcat\b` matches "the cat" but not "concatenate"
-  - Repeated segments: `无&法&无&天` matches `无无法天` (because `无` is repeated twice), but not `无法天`
-  - Combined: `color|colour&bright~dark` matches "bright color" but not "dark colour"
-- **Pickle Support**: `SimpleMatcher` instances can be pickled and unpickled for serialization.
+Python bindings for [Matcher](https://github.com/Lips7/Matcher), a Rust engine for logical pattern matching and text transformation. See the [Rust design](../DESIGN.md) for the matching contract and [type stubs](./matcher_py.pyi) for the Python API.
 
 ## Installation
-
-### Use pip
 
 ```shell
 pip install matcher_py
 ```
 
-### Build from source
-
-Requires the Rust **nightly** toolchain.
+To build from source with the Rust nightly toolchain, `just` and `uv`:
 
 ```shell
-git clone https://github.com/Lips7/Matcher.git
-cd Matcher
-just build-py  # build and stage the release extension
-just test-py   # run the Python tests against that extension
+just build-py
+just test-py
 ```
 
-These commands require `just` and `uv`. To build a distributable wheel, run
-`uv run maturin build --release` from `matcher_py/`.
+To build a wheel, run `uv run maturin build --release` from `matcher_py/`.
 
 ## Usage
 
-All relevant types are defined in [matcher_py.pyi](./matcher_py.pyi).
-
-### Simple Matcher — Builder (recommended)
-
 ```python
-from matcher_py import ProcessType, SimpleMatcherBuilder
+from matcher_py import MatcherBuilder, Transform
 
-builder = SimpleMatcherBuilder()
-builder.add_word(ProcessType.NONE, 1, "hello&world")
-builder.add_word(ProcessType.NONE, 2, "word&word~hello")
-builder.add_word(ProcessType.DELETE, 3, "hallo")
+builder = MatcherBuilder()
+builder.add_rule(1, Transform.NONE, "hello&world")
+builder.add_rule(2, Transform.DELETE_NORMALIZE, "cat")
 matcher = builder.build()
 
-assert matcher.is_match("hello^&!#*#&!^#*()world")
-result = matcher.process("hello,world,word,word,hallo")
-print(result)
-hit = matcher.find_first_match("hello,world")
+assert matcher.is_match("hello world")
+assert matcher.find_any("ＣＡＴ") == 2
+ids = matcher.match_ids("hello world cat")
+hit = matcher.find("ＣＡＴ")
 if hit is not None:
-    print(hit.result.word, hit.start, hit.end)  # half-open UTF-8 byte offsets
+    rule = matcher.rule(hit.id)
+    print(rule.expression, hit.start, hit.end)
 ```
 
-### Simple Matcher — JSON constructor
+IDs must be globally unique across transformations. `rule(id)` returns the original expression and transformation, or `None`. `find` returns a match with an ID and half-open UTF-8 byte offsets in the original text. `find_all` returns one earliest proof per matching rule, in unspecified order. `match_ids` returns IDs in unspecified order; `find_any` returns any matching ID or `None`.
 
-You can also construct from JSON bytes if you already have them:
+The batch methods `batch_is_match`, `batch_find_any`, `batch_match_ids`, `batch_find`, and `batch_find_all` return results in input order. Queries release the GIL and can run concurrently on the same matcher. `heap_bytes()` estimates compiled heap usage.
+
+Construct directly from a nested dict or JSON bytes:
 
 ```python
 import json
+from matcher_py import Matcher, Transform
 
-from matcher_py import ProcessType, SimpleMatcher
-
-matcher = SimpleMatcher(
-    json.dumps(
-        {
-            ProcessType.NONE: {
-                1: "hello&world",
-                2: "word&word~hello"
-            },
-            ProcessType.DELETE: {
-                3: "hallo"
-            }
-        }
-    ).encode()
-)
-assert matcher.is_match("hello^&!#*#&!^#*()world")
+table = {Transform.NONE: {1: "color|colour", 2: r"\bcat\b"}}
+matcher = Matcher.from_dict(table)
+restored = Matcher(json.dumps(table).encode())
 ```
 
-### Batch word IDs
+Matchers also support pickle. Expressions support `&` (AND), `|` (OR), `~` (NOT), and `\b` (word boundary). Repeated terms require repeated occurrences.
 
-Use `batch_ids` when the next step only needs word IDs. It releases the GIL
-once and skips Python result objects and word strings. Rows follow input order.
-Each row contains one ID per matching rule in unspecified order. If two
-matching rules use the same ID under different processing flags, the ID
-appears twice.
-
-```python
-from matcher_py import ProcessType, SimpleMatcher
-
-matcher = SimpleMatcher.from_dict({ProcessType.NONE: {7: "cat", 9: "dog"}})
-assert matcher.batch_ids(["cat cat", "", "dog"]) == [[7], [], [9]]
-```
-
-### OR, NOT, and Word Boundary
-
-```python
-from matcher_py import ProcessType, SimpleMatcherBuilder
-
-builder = SimpleMatcherBuilder()
-builder.add_word(ProcessType.NONE, 1, "color|colour")                     # OR
-builder.add_word(ProcessType.NONE, 2, "banana~peel")                      # NOT
-builder.add_word(ProcessType.NONE, 3, r"\bcat\b")                         # word boundary
-builder.add_word(ProcessType.NONE, 4, r"bright&color|colour~\bdark\b")    # combined
-matcher = builder.build()
-
-assert matcher.is_match("nice colour")            # OR
-assert matcher.is_match("banana split")            # NOT (no veto)
-assert not matcher.is_match("banana peel")         # NOT (vetoed)
-assert matcher.is_match("the cat sat")             # word boundary
-assert not matcher.is_match("concatenate")         # "cat" is substring
-assert matcher.is_match("bright colour")           # combined: AND + OR
-assert not matcher.is_match("bright dark color")   # combined: vetoed by \bdark\b
-assert matcher.is_match("bright darken color")     # "darken" ≠ \bdark\b
-```
-
-## Explanation of the configuration
-
-* `SimpleMatcher`'s configuration is defined by the `SimpleTable = Dict[ProcessType, Dict[int, str]]` type, the value `Dict[int, str]`'s key is called `word_id`, use globally unique IDs to identify rules from `batch_ids` alone.
-
-### ProcessType
+### Transform
 
 * `NONE`: No transformation.
 * `VARIANT_NORM`: CJK variant normalization. Based on [VARIANT_NORM](../matcher_rs/process_map/VARIANT_NORM.txt).
@@ -172,8 +81,8 @@ Be careful combining `ROMANIZE` and `ROMANIZE_CHAR`: they preserve different wor
 
 ## Error Handling
 
-- **Construction** (`SimpleMatcher(bytes)`): raises `ValueError` if the JSON is malformed or contains invalid `ProcessType` values. This is the only operation that can fail.
-- **Matching** (`is_match`, `process`, `batch_*`): infallible once the matcher is built. These methods never raise exceptions.
+- Construction raises `ValueError` for invalid JSON, transformations, expressions, or duplicate IDs.
+- Queries operate on the compiled matcher and release the GIL.
 
 ## Contributing
 

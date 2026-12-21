@@ -3,7 +3,7 @@
 use std::{borrow::Cow, ops::Range};
 
 use super::{Index, NormalizeScan};
-use crate::views::ProcessType;
+use crate::views::Transform;
 
 const MAX_WINDOW_NEEDLE: usize = 128;
 
@@ -47,14 +47,14 @@ impl Index {
     /// For one literal and one transform, probe for an early proof without
     /// allocating the view. On a prefix miss, search the remaining evidence
     /// with an exact windowed or materialized search.
-    pub(crate) fn is_match_in_view(&self, pipeline: ProcessType, text: &str) -> bool {
+    pub(crate) fn is_match_in_view(&self, pipeline: Transform, text: &str) -> bool {
         self.is_match_in_view_filtered(pipeline, text, false)
     }
 
     /// Compose a multi-stage scalar mapping over a bounded prefix to prove an
     /// early literal hit without allocating intermediate views. Any miss or
     /// budget abort uses the exact fully materialized path.
-    pub(crate) fn is_match_in_fused_view(&self, pipeline: ProcessType, text: &str) -> bool {
+    pub(crate) fn is_match_in_fused_view(&self, pipeline: Transform, text: &str) -> bool {
         const MIN_TEXT_BYTES: usize = 8 * 1024;
         const PROBE_BYTES: usize = 16;
         // Only inspect the short byte prefix after the long-input gate; this
@@ -100,15 +100,15 @@ impl Index {
         } else {
             text
         };
-        self.is_match_in_view_filtered(ProcessType::DELETE, text, true)
+        self.is_match_in_view_filtered(Transform::DELETE, text, true)
     }
 
-    fn is_match_in_view_filtered(&self, pipeline: ProcessType, text: &str, delete: bool) -> bool {
+    fn is_match_in_view_filtered(&self, pipeline: Transform, text: &str, delete: bool) -> bool {
         const PROBE_BYTES: usize = 64;
-        if pipeline == ProcessType::NONE {
+        if pipeline == Transform::NONE {
             return self.is_match(text);
         }
-        let text = if pipeline == ProcessType::NORMALIZE {
+        let text = if pipeline == Transform::NORMALIZE {
             match self.normalize_scan(text) {
                 NormalizeScan::Found(_) => return true,
                 NormalizeScan::Miss => return false,
@@ -144,9 +144,9 @@ impl Index {
         }
         pipeline.with_literal_view(text, |view| self.is_match(view))
     }
-    pub(crate) fn can_chunk_literal(&self, pipeline: ProcessType, text: &str) -> bool {
+    pub(crate) fn can_chunk_literal(&self, pipeline: Transform, text: &str) -> bool {
         pipeline.one_stage()
-            && pipeline != ProcessType::DELETE
+            && pipeline != Transform::DELETE
             && text.len() >= 16 * 1024
             && !text.as_bytes()[..64].is_ascii()
             && matches!(self, Self::Literal { finder, prefix }
@@ -155,7 +155,7 @@ impl Index {
 
     pub(crate) fn chunked_literal_range(
         &self,
-        pipeline: ProcessType,
+        pipeline: Transform,
         text: &str,
     ) -> Option<Range<usize>> {
         let Self::Literal { finder, .. } = self else {
@@ -183,7 +183,7 @@ enum WindowHit {
 
 fn chunked_find(
     finder: &memchr::memmem::Finder<'_>,
-    pipeline: ProcessType,
+    pipeline: Transform,
     mut text: &str,
 ) -> Option<WindowHit> {
     let original = text;

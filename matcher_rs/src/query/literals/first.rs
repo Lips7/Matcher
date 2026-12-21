@@ -4,33 +4,27 @@ use std::ops::{ControlFlow, Range};
 
 use super::PREFIX_BYTES;
 use crate::{
-    PositionedMatch,
+    Match,
     compiler::{Compiled, Group, PackedRules},
     search::{Index, NormalizeScan},
-    views::{ProcessType, Projected},
+    views::{Projected, Transform},
 };
 
 #[inline(never)]
-fn first_plain<'a>(
-    index: &Index,
-    rules: &'a PackedRules,
-    text: &str,
-) -> Option<PositionedMatch<'a>> {
-    index
-        .earliest_pattern(text)
-        .map(|(start, end, id)| PositionedMatch {
-            result: rules.matching(id),
-            start,
-            end,
-        })
+fn first_plain(index: &Index, rules: &PackedRules, text: &str) -> Option<Match> {
+    index.earliest_pattern(text).map(|(start, end, id)| Match {
+        id: rules.id(id),
+        start,
+        end,
+    })
 }
 
 fn with_projection<R>(
-    pipeline: ProcessType,
+    pipeline: Transform,
     text: &str,
     visit: impl FnOnce(&Projected<'_>) -> R,
 ) -> R {
-    if pipeline == ProcessType::NONE {
+    if pipeline == Transform::NONE {
         return visit(&pipeline.projected(text));
     }
     crate::SCRATCH.with_borrow_mut(|scratch| {
@@ -43,13 +37,13 @@ fn with_projection<R>(
 
 fn positional_literal_range(
     index: &Index,
-    pipeline: ProcessType,
+    pipeline: Transform,
     text: &str,
 ) -> Option<Range<usize>> {
-    if pipeline == ProcessType::NONE {
+    if pipeline == Transform::NONE {
         return index.first_literal(text);
     }
-    if pipeline == ProcessType::NORMALIZE {
+    if pipeline == Transform::NORMALIZE {
         return match index.normalize_scan(text) {
             NormalizeScan::Found(range) => Some(range),
             NormalizeScan::Miss => None,
@@ -57,7 +51,7 @@ fn positional_literal_range(
                 .map(|range| start + range.start..start + range.end),
         };
     }
-    if pipeline == ProcessType::DELETE && text.len() > PREFIX_BYTES {
+    if pipeline == Transform::DELETE && text.len() > PREFIX_BYTES {
         let (base, suffix, needle) = index.literal_start(text)?;
         if suffix.as_bytes().starts_with(needle) {
             return Some(base..base + needle.len());
@@ -69,11 +63,11 @@ fn positional_literal_range(
     positional_view_range(index, pipeline, text)
 }
 
-fn positional_view_range(index: &Index, pipeline: ProcessType, text: &str) -> Option<Range<usize>> {
+fn positional_view_range(index: &Index, pipeline: Transform, text: &str) -> Option<Range<usize>> {
     if text.len() <= PREFIX_BYTES || (!pipeline.one_stage() && text.len() < 8 * 1024) {
         // Variant normalization performs better with the projected identity
         // path.
-        if pipeline.one_stage() && pipeline != ProcessType::VARIANT_NORM {
+        if pipeline.one_stage() && pipeline != Transform::VARIANT_NORM {
             return pipeline.with_literal_view(text, |view| {
                 let span = index.first_literal(view)?;
                 Some(if std::ptr::eq(view, text) {
@@ -95,7 +89,7 @@ fn positional_view_range(index: &Index, pipeline: ProcessType, text: &str) -> Op
     if let Some(span) = index.first_literal(&prefix.text) {
         return Some(prefix.original(span));
     }
-    if pipeline == ProcessType::DELETE && !index.is_delete_literal_possible(text) {
+    if pipeline == Transform::DELETE && !index.is_delete_literal_possible(text) {
         return None;
     }
     if !prefix.has_identity_offsets() && index.can_chunk_literal(pipeline, text) {
@@ -121,7 +115,7 @@ pub(in crate::query) fn visit_first_literal(
     view: &Projected<'_>,
     best: &mut Option<(Range<usize>, usize)>,
 ) {
-    if group.pipeline == ProcessType::NONE {
+    if group.pipeline == Transform::NONE {
         if let Some((start, end, pattern)) = group.index.earliest_pattern(&view.text) {
             let id = group.first_subscriber(pattern);
             if best
@@ -194,23 +188,20 @@ fn settled_prefix_literal(
 }
 
 impl Compiled {
-    pub(crate) fn first_literal(&self, text: &str) -> Option<PositionedMatch<'_>> {
+    pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
         if let Some(rules) = self.plain_rules() {
             return first_plain(&self.groups[0].index, rules, text);
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
-            && group.pipeline == ProcessType::NONE
+            && group.pipeline == Transform::NONE
             && group.single_literal_proof()
         {
-            return group
-                .index
-                .first_literal(text)
-                .map(|range| PositionedMatch {
-                    result: rules[group.rules[0]].matching(),
-                    start: range.start,
-                    end: range.end,
-                });
+            return group.index.first_literal(text).map(|range| Match {
+                id: rules[group.rules[0]].id(),
+                start: range.start,
+                end: range.end,
+            });
         }
         let mut best: Option<(Range<usize>, usize)> = None;
         for group in self.query_groups(text) {
@@ -220,13 +211,13 @@ impl Compiled {
                 Some((prior, _)) if prior.start == 0 => &text[..prior.end],
                 _ => text,
             };
-            if group.pipeline != ProcessType::NONE
+            if group.pipeline != Transform::NONE
                 && text.len() >= 16 * 1024
                 && (!group.single_literal_proof()
                     || best.as_ref().is_some_and(|(prior, _)| prior.end <= 1024))
                 && (settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
                     || ((best.is_some()
-                        || group.pipeline.contains(ProcessType::DELETE)
+                        || group.pipeline.contains(Transform::DELETE)
                         || !text.as_bytes()[..1024].is_ascii())
                         && settled_prefix_literal(group, text, 1024, &mut best)))
             {
@@ -247,8 +238,8 @@ impl Compiled {
                 visit_first_literal(group, view, &mut best);
             });
         }
-        best.map(|(range, id)| PositionedMatch {
-            result: rules[id].matching(),
+        best.map(|(range, id)| Match {
+            id: rules[id].id(),
             start: range.start,
             end: range.end,
         })
@@ -257,44 +248,44 @@ impl Compiled {
 
 #[cfg(test)]
 mod tests {
-    use crate::{ProcessType as Pt, SimpleMatcher};
+    use crate::{Matcher, Transform as Pt};
 
     #[test]
     fn first_literal_keeps_later_end_with_earlier_start() {
-        let matcher = SimpleMatcher::builder()
-            .add_word(Pt::NONE, 7, "abcdef")
-            .add_word(Pt::NONE, 1, "bc")
-            .add_word(Pt::NONE, 2, "cdef")
-            .add_word(Pt::NONE, 3, "z")
+        let matcher = Matcher::builder()
+            .add_rule(7, Pt::NONE, "abcdef")
+            .add_rule(1, Pt::NONE, "bc")
+            .add_rule(2, Pt::NONE, "cdef")
+            .add_rule(3, Pt::NONE, "z")
             .build()
             .unwrap();
-        let hit = matcher.find_first_match("xxabcdef z").unwrap();
-        assert_eq!((hit.result.word_id, hit.start..hit.end), (7, 2..8));
+        let hit = matcher.find("xxabcdef z").unwrap();
+        assert_eq!((hit.id, hit.start..hit.end), (7, 2..8));
     }
 
     #[test]
     fn first_literal_preserves_end_and_rule_ties() {
-        let matcher = SimpleMatcher::builder()
-            .add_word(Pt::NONE, 9, "abc")
-            .add_word(Pt::NONE, 4, "ab")
-            .add_word(Pt::NONE, 2, "ab")
-            .add_word(Pt::NORMALIZE, 1, "abc")
+        let matcher = Matcher::builder()
+            .add_rule(9, Pt::NONE, "abc")
+            .add_rule(4, Pt::NONE, "ab")
+            .add_rule(2, Pt::NONE, "ab")
+            .add_rule(1, Pt::NORMALIZE, "abc")
             .build()
             .unwrap();
-        let hit = matcher.find_first_match("xxabc").unwrap();
-        assert_eq!((hit.result.word_id, hit.start..hit.end), (2, 2..4));
+        let hit = matcher.find("xxabc").unwrap();
+        assert_eq!((hit.id, hit.start..hit.end), (2, 2..4));
     }
 
     #[test]
     fn first_literal_compares_projected_expansion_ranges() {
-        let matcher = SimpleMatcher::builder()
-            .add_word(Pt::NORMALIZE, 2, "ffi")
-            .add_word(Pt::NORMALIZE, 1, "i")
-            .add_word(Pt::NORMALIZE, 3, "f")
+        let matcher = Matcher::builder()
+            .add_rule(2, Pt::NORMALIZE, "ffi")
+            .add_rule(1, Pt::NORMALIZE, "i")
+            .add_rule(3, Pt::NORMALIZE, "f")
             .build()
             .unwrap();
-        let hit = matcher.find_first_match("xﬃ").unwrap();
-        assert_eq!((hit.result.word_id, hit.start..hit.end), (1, 1..4));
+        let hit = matcher.find("xﬃ").unwrap();
+        assert_eq!((hit.id, hit.start..hit.end), (1, 1..4));
     }
 
     #[test]
@@ -317,9 +308,9 @@ mod tests {
                     (0..1_024).map(|i| format!("{}词语", char::from_u32(0x4e00 + i * 5).unwrap())),
                 );
             }
-            let mut builder = SimpleMatcher::builder();
+            let mut builder = Matcher::builder();
             for (id, word) in words.iter().enumerate() {
-                builder = builder.add_word(Pt::NONE, id as u32, word.as_str());
+                builder = builder.add_rule(id as u32, Pt::NONE, word.as_str());
             }
             let matcher = builder.build().unwrap();
             let long_miss = "🙂无关".repeat(512);
@@ -342,9 +333,7 @@ mod tests {
                             .map(|start| (start, start + word.len(), id as u32))
                     })
                     .min();
-                let actual = matcher
-                    .find_first_match(&text)
-                    .map(|hit| (hit.start, hit.end, hit.result.word_id));
+                let actual = matcher.find(&text).map(|hit| (hit.start, hit.end, hit.id));
                 assert_eq!(actual, expected);
             }
         }

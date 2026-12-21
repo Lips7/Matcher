@@ -3,7 +3,7 @@
 use super::{AnchorPlan, Compiled, Group, Rule, RuleMasks};
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
-    views::{ProcessType, SharedPrefixes},
+    views::{SharedPrefixes, Transform},
 };
 
 #[derive(Clone, Copy)]
@@ -31,7 +31,7 @@ impl ExistencePlan {
         shared_prefixes: &SharedPrefixes,
     ) -> Self {
         let original_literal_exists = groups.len() == 1
-            && groups[0].pipeline == ProcessType::NONE
+            && groups[0].pipeline == Transform::NONE
             && groups[0].dispatch.len() == 1
             && (literal_exists
                 || groups[0]
@@ -78,7 +78,7 @@ impl EvaluationPlan {
         } else if groups.len() == 1 && !has_vetoes {
             EvaluationPlan::Direct
         } else if let [rule] = rules
-            && rule.process_type == ProcessType::NONE
+            && rule.process_type == Transform::NONE
             && let [veto] = &parsed[0][rule.positive..]
             && veto.threshold == 1
             && let [term] = veto.alternatives.as_slice()

@@ -6,7 +6,7 @@ mod proof;
 
 use std::{hint::black_box, time::Instant};
 
-use matcher_rs::SimpleMatcher;
+use matcher_rs::Matcher;
 use rayon::ThreadPool;
 
 fn ns_per_doc<T>(run: impl Fn() -> T, docs: usize) -> f64 {
@@ -66,7 +66,7 @@ fn compare<'a, T>(
     );
 }
 
-fn queries(case: &str, matcher: &SimpleMatcher, docs: &[&str], pools: &Pools) {
+fn queries(case: &str, matcher: &Matcher, docs: &[&str], pools: &Pools) {
     compare(
         case,
         docs,
@@ -79,29 +79,38 @@ fn queries(case: &str, matcher: &SimpleMatcher, docs: &[&str], pools: &Pools) {
     compare(
         case,
         docs,
-        "process",
+        "match_ids",
         pools,
-        |doc| matcher.process(doc),
-        || matcher.batch_process(black_box(docs)),
-        || matcher.par_batch_process(black_box(docs)),
+        |doc| matcher.match_ids(doc),
+        || matcher.batch_match_ids(black_box(docs)),
+        || matcher.par_batch_match_ids(black_box(docs)),
     );
     compare(
         case,
         docs,
-        "find_match",
+        "find_any",
         pools,
-        |doc| matcher.find_match(doc),
-        || matcher.batch_find_match(black_box(docs)),
-        || matcher.par_batch_find_match(black_box(docs)),
+        |doc| matcher.find_any(doc),
+        || matcher.batch_find_any(black_box(docs)),
+        || matcher.par_batch_find_any(black_box(docs)),
     );
     compare(
         case,
         docs,
-        "find_first_match",
+        "find",
         pools,
-        |doc| matcher.find_first_match(doc),
-        || matcher.batch_find_first_match(black_box(docs)),
-        || matcher.par_batch_find_first_match(black_box(docs)),
+        |doc| matcher.find(doc),
+        || matcher.batch_find(black_box(docs)),
+        || matcher.par_batch_find(black_box(docs)),
+    );
+    compare(
+        case,
+        docs,
+        "find_all",
+        pools,
+        |doc| matcher.find_all(doc),
+        || matcher.batch_find_all(black_box(docs)),
+        || matcher.par_batch_find_all(black_box(docs)),
     );
 }
 
@@ -139,8 +148,8 @@ fn main() {
         let matcher = case
             .rules
             .iter()
-            .fold(SimpleMatcher::builder(), |builder, (process, id, word)| {
-                builder.add_word(*process, *id, word)
+            .fold(Matcher::builder(), |builder, (process, id, word)| {
+                builder.add_rule(*id, *process, word)
             })
             .build()
             .expect("valid benchmark rules");

@@ -1,5 +1,5 @@
 pub(crate) mod required;
-use super::{ProcessType, TextBuffer};
+use super::{TextBuffer, Transform};
 
 pub(super) struct Mapping {
     pub(super) ascii_keys: bool,
@@ -29,13 +29,13 @@ macro_rules! mapping {
     };
 }
 
-pub(super) static VARIANT: Mapping = mapping!("variant", ProcessType::VARIANT_NORM.bits());
-pub(super) static DELETE: Mapping = mapping!("delete", ProcessType::DELETE.bits());
-pub(super) static NORMALIZE: Mapping = mapping!("normalize", ProcessType::NORMALIZE.bits());
-pub(super) static ROMANIZE: Mapping = mapping!("romanize", ProcessType::ROMANIZE.bits());
+pub(super) static VARIANT: Mapping = mapping!("variant", Transform::VARIANT_NORM.bits());
+pub(super) static DELETE: Mapping = mapping!("delete", Transform::DELETE.bits());
+pub(super) static NORMALIZE: Mapping = mapping!("normalize", Transform::NORMALIZE.bits());
+pub(super) static ROMANIZE: Mapping = mapping!("romanize", Transform::ROMANIZE.bits());
 pub(super) static ROMANIZE_CHAR: Mapping =
-    mapping!("romanize_char", ProcessType::ROMANIZE_CHAR.bits());
-pub(super) static EMOJI: Mapping = mapping!("emoji", ProcessType::EMOJI_NORM.bits());
+    mapping!("romanize_char", Transform::ROMANIZE_CHAR.bits());
+pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI_NORM.bits());
 
 include!(concat!(env!("OUT_DIR"), "/normalize_ascii_lowercase.rs"));
 static BMP_MASK: &[u8; 0x10000] =
@@ -317,8 +317,7 @@ pub(super) fn transform_with(
     let mut edit = changes.next()?;
     // Romanization often expands text. Reserve extra space within the cache
     // limit.
-    let expanding =
-        stage.bit & (ProcessType::ROMANIZE.bits() | ProcessType::ROMANIZE_CHAR.bits()) != 0;
+    let expanding = stage.bit & (Transform::ROMANIZE.bits() | Transform::ROMANIZE_CHAR.bits()) != 0;
     let capacity = if expanding && text.len() <= super::buffer::CACHE_BYTES / 2 {
         text.len() * 2
     } else {
@@ -367,7 +366,7 @@ fn ascii_delete(text: &str, stage: &'static Mapping, buffer: &mut TextBuffer) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ProcessType;
+    use crate::Transform;
 
     fn scalar_transform(text: &str, stage: &Mapping) -> Option<String> {
         let mut changed = false;
@@ -392,7 +391,7 @@ mod tests {
         for text in ["", "abc123", "!\0", ascii.as_str(), "a!b\0c"] {
             let expected = scalar_transform(text, &DELETE);
             assert_eq!(transform(text, &DELETE), expected);
-            let output = ProcessType::DELETE.apply(text);
+            let output = Transform::DELETE.apply(text);
             assert_eq!(output.as_ref(), expected.as_deref().unwrap_or(text));
             if expected.is_none() {
                 assert!(matches!(output, Cow::Borrowed(_)));
@@ -485,12 +484,12 @@ mod tests {
     #[test]
     fn generated_mask_matches_every_mapping() {
         for (stage, process) in [
-            (&VARIANT, ProcessType::VARIANT_NORM),
-            (&DELETE, ProcessType::DELETE),
-            (&NORMALIZE, ProcessType::NORMALIZE),
-            (&ROMANIZE, ProcessType::ROMANIZE),
-            (&ROMANIZE_CHAR, ProcessType::ROMANIZE_CHAR),
-            (&EMOJI, ProcessType::EMOJI_NORM),
+            (&VARIANT, Transform::VARIANT_NORM),
+            (&DELETE, Transform::DELETE),
+            (&NORMALIZE, Transform::NORMALIZE),
+            (&ROMANIZE, Transform::ROMANIZE),
+            (&ROMANIZE_CHAR, Transform::ROMANIZE_CHAR),
+            (&EMOJI, Transform::EMOJI_NORM),
         ] {
             assert_eq!(stage.bit, process.bits());
             let mut mapped = String::new();

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use matcher_rs::{ProcessType, SimpleMatcher};
+use matcher_rs::{Matcher, Transform};
 
 #[derive(Clone, Copy)]
 struct Term {
@@ -158,12 +158,12 @@ fn earliest_reference(text: &str, rule: &[Segment]) -> Option<(usize, usize)> {
 
 #[test]
 fn production_matches_reference_for_every_small_text() {
-    check_reference(SimpleMatcher::builder());
+    check_reference(Matcher::builder());
 }
 
-fn check_reference(mut builder: matcher_rs::SimpleMatcherBuilder) {
+fn check_reference(mut builder: matcher_rs::MatcherBuilder) {
     for (id, rule) in RULES.iter().enumerate() {
-        builder = builder.add_word(ProcessType::NONE, id as u32, expression(rule));
+        builder = builder.add_rule(id as u32, Transform::NONE, expression(rule));
     }
     let matcher = builder.build().unwrap();
 
@@ -185,11 +185,14 @@ fn check_reference(mut builder: matcher_rs::SimpleMatcherBuilder) {
                     earliest_reference(&text, rule).map(|(start, end)| (start, end, id as u32))
                 })
                 .collect();
-            let mut actual = matcher
-                .process(&text)
-                .into_iter()
-                .map(|hit| hit.word_id)
-                .collect::<Vec<_>>();
+            let mut proofs: Vec<_> = matcher
+                .find_all(&text)
+                .iter()
+                .map(|m| (m.start, m.end, m.id))
+                .collect();
+            proofs.sort_unstable_by_key(|hit| hit.2);
+            assert_eq!(proofs, expected, "all positions {text:?}");
+            let mut actual = matcher.match_ids(&text);
             actual.sort_unstable();
             assert_eq!(
                 actual,
@@ -198,9 +201,7 @@ fn check_reference(mut builder: matcher_rs::SimpleMatcherBuilder) {
             );
             assert_eq!(matcher.is_match(&text), !expected.is_empty(), "{text:?}");
             assert_eq!(
-                matcher
-                    .find_first_match(&text)
-                    .map(|hit| (hit.start, hit.end, hit.result.word_id)),
+                matcher.find(&text).map(|hit| (hit.start, hit.end, hit.id)),
                 expected.iter().copied().min(),
                 "{text:?}",
             );

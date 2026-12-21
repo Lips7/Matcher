@@ -1,139 +1,93 @@
-//! Python bindings for the [`matcher_rs`] pattern-matching engine via PyO3.
-//!
-//! Exports [`ProcessType`](PyProcessType),
-//! [`SimpleMatcher`](PySimpleMatcher),
-//! [`SimpleMatcherBuilder`](PySimpleMatcherBuilder),
-//! [`SimpleResult`](PySimpleResult), and
-//! [`PositionedMatch`](PyPositionedMatch).
-//!
-//! All matcher operations release the GIL, so multiple Python threads can call
-//! [`SimpleMatcher::is_match`] / [`SimpleMatcher::process`] concurrently on the
-//! same immutable matcher instance.
-//!
-//! # Quick start
-//!
-//! ```python
-//! from matcher_py import SimpleMatcher, ProcessType
-//!
-//! table = {ProcessType.NONE: {1: "hello&world"}}
-//! matcher = SimpleMatcher.from_dict(table)
-//! assert matcher.is_match("hello beautiful world")
-//! ```
+//! Python bindings for the matcher engine.
+use std::collections::HashMap;
 
-use std::collections::{HashMap, HashSet};
-
-use matcher_rs::{ProcessType, SimpleMatcher, SimpleMatcherBuilder, SimpleTableSerde};
+use matcher_rs::{Matcher, MatcherBuilder, Transform};
 use pyo3::{
     Bound,
     exceptions::{PyTypeError, PyValueError},
     prelude::{Py, PyAny, PyModule, PyResult, Python, pyclass, pymethods, pymodule},
     pybacked::PyBackedStr,
-    types::{PyAnyMethods, PyBytes, PyDict, PyDictMethods, PyModuleMethods, PyString, PyType},
+    types::{PyAnyMethods, PyBytes, PyDict, PyDictMethods, PyModuleMethods, PyType},
 };
 
-/// Extracts a [`ProcessType`] from a Python `ProcessType` instance or raw
-/// `int`.
-fn extract_process_type(obj: &Bound<'_, PyAny>) -> PyResult<ProcessType> {
+fn extract_transform(obj: &Bound<'_, PyAny>) -> PyResult<Transform> {
     if let Ok(bits) = obj.extract::<u8>() {
-        Ok(ProcessType::from_bits_retain(bits))
-    } else if let Ok(pt) = obj.extract::<PyProcessType>() {
-        Ok(pt.0)
+        Ok(Transform::from_bits_retain(bits))
+    } else if let Ok(value) = obj.extract::<PyTransform>() {
+        Ok(value.0)
     } else {
-        Err(PyTypeError::new_err(
-            "process_type must be ProcessType or int",
-        ))
+        Err(PyTypeError::new_err("transform must be Transform or int"))
     }
-}
-
-/// Deserializes JSON bytes into a [`SimpleTableSerde`], mapping parse errors to
-/// [`PyValueError`].
-fn deserialize_table(bytes: &[u8]) -> PyResult<SimpleTableSerde<'_>> {
-    sonic_rs::from_slice(bytes)
-        .map_err(|e| PyValueError::new_err(format!("Deserialize simple_table_bytes failed: {e}")))
-}
-
-/// Collects `(process_type_bits, word_id, pattern)` triples from a deserialized
-/// table, for storage in [`PySimpleMatcher::words`].
-fn collect_words(table: &SimpleTableSerde<'_>) -> Vec<(u8, u32, String)> {
-    table
-        .iter()
-        .flat_map(|(pt, inner)| {
-            let bits = pt.bits();
-            inner
-                .iter()
-                .map(move |(&id, word)| (bits, id, word.to_string()))
-        })
-        .collect()
 }
 
 /// Bitflag enum controlling which text normalizations to apply before matching.
 ///
-/// Compose flags with the `|` operator: `ProcessType.DELETE |
-/// ProcessType.NORMALIZE`. Usable as dict keys in the JSON table passed to
-/// `SimpleMatcher`.
-#[pyclass(name = "ProcessType", module = "matcher_py", eq, from_py_object)]
+/// Compose flags with the `|` operator: `Transform.DELETE |
+/// Transform.NORMALIZE`. Usable as dict keys in the JSON table passed to
+/// `Matcher`.
+#[pyclass(name = "Transform", module = "matcher_py", eq, from_py_object)]
 #[derive(Clone, PartialEq, Eq)]
-pub struct PyProcessType(ProcessType);
+pub struct PyTransform(Transform);
 
 #[pymethods]
-impl PyProcessType {
+impl PyTransform {
     /// No transformation — match against raw text.
     #[classattr]
-    const NONE: u8 = ProcessType::None.bits();
+    const NONE: u8 = Transform::None.bits();
 
     /// CJK variant normalization (Traditional → Simplified, Kyūjitai →
     /// Shinjitai).
     #[classattr]
-    const VARIANT_NORM: u8 = ProcessType::VariantNorm.bits();
+    const VARIANT_NORM: u8 = Transform::VariantNorm.bits();
 
     /// Remove configured noise codepoints (punctuation, symbols).
     #[classattr]
-    const DELETE: u8 = ProcessType::Delete.bits();
+    const DELETE: u8 = Transform::Delete.bits();
 
     /// Fullwidth → halfwidth, uppercase → lowercase normalization.
     #[classattr]
-    const NORMALIZE: u8 = ProcessType::Normalize.bits();
+    const NORMALIZE: u8 = Transform::Normalize.bits();
 
     /// Shorthand for `DELETE | NORMALIZE`.
     #[classattr]
-    const DELETE_NORMALIZE: u8 = ProcessType::DeleteNormalize.bits();
+    const DELETE_NORMALIZE: u8 = Transform::DeleteNormalize.bits();
 
     /// Shorthand for `VARIANT_NORM | DELETE | NORMALIZE`.
     #[classattr]
-    const VARIANT_NORM_DELETE_NORMALIZE: u8 = ProcessType::VariantNormDeleteNormalize.bits();
+    const VARIANT_NORM_DELETE_NORMALIZE: u8 = Transform::VariantNormDeleteNormalize.bits();
 
     /// CJK → Latin romanization (word-level pinyin/romaji/revised
     /// romanization).
     #[classattr]
-    const ROMANIZE: u8 = ProcessType::Romanize.bits();
+    const ROMANIZE: u8 = Transform::Romanize.bits();
 
     /// CJK → Latin romanization (character-level, no inter-syllable spaces).
     #[classattr]
-    const ROMANIZE_CHAR: u8 = ProcessType::RomanizeChar.bits();
+    const ROMANIZE_CHAR: u8 = Transform::RomanizeChar.bits();
 
     /// Emoji → English word normalization via CLDR short names.
     #[classattr]
-    const EMOJI_NORM: u8 = ProcessType::EmojiNorm.bits();
+    const EMOJI_NORM: u8 = Transform::EmojiNorm.bits();
 
-    /// Construct a `ProcessType` from raw `u8` bits.
+    /// Construct a `Transform` from raw `u8` bits.
     #[new]
     fn new(bits: u8) -> Self {
-        PyProcessType(ProcessType::from_bits_retain(bits))
+        PyTransform(Transform::from_bits_retain(bits))
     }
 
-    /// Combine two process types: `ProcessType.DELETE | ProcessType.NORMALIZE`.
+    /// Combine two transforms: `Transform.DELETE | Transform.NORMALIZE`.
     fn __or__(&self, other: &Self) -> Self {
-        PyProcessType(self.0 | other.0)
+        PyTransform(self.0 | other.0)
     }
 
-    /// Intersect two process types.
+    /// Intersect two transforms.
     fn __and__(&self, other: &Self) -> Self {
-        PyProcessType(self.0 & other.0)
+        PyTransform(self.0 & other.0)
     }
 
     /// Bitwise complement.
     fn __invert__(&self) -> Self {
-        PyProcessType(!self.0)
+        PyTransform(!self.0)
     }
 
     /// Return the raw `u8` value.
@@ -146,333 +100,253 @@ impl PyProcessType {
         self.0.bits()
     }
 
+    fn __hash__(&self) -> isize {
+        self.0.bits() as isize
+    }
+
     /// Debug string showing the active flags.
     fn __repr__(&self) -> String {
         format!("{:?}", self.0)
     }
 }
 
-/// A single match result containing the rule identifier and the matched
-/// pattern.
-#[pyclass(name = "SimpleResult", module = "matcher_py")]
-pub struct PySimpleResult {
-    /// Caller-assigned rule identifier (the dict key in the matcher table).
+/// A matching rule's half-open UTF-8 byte range in the original text.
+#[pyclass(name = "Match", module = "matcher_py", frozen)]
+pub struct PyMatch {
     #[pyo3(get)]
-    pub word_id: u32,
-    /// The original pattern string that matched.
-    #[pyo3(get)]
-    pub word: Py<PyString>,
-}
-
-impl PySimpleResult {
-    // The native match borrows the compiled rule until Python owns its string.
-    fn from_match(py: Python<'_>, hit: matcher_rs::SimpleResult<'_>) -> Self {
-        Self {
-            word_id: hit.word_id,
-            word: PyString::new(py, &hit.word).into(),
-        }
-    }
-}
-
-/// A matched rule and its half-open UTF-8 byte range in the original text.
-#[pyclass(name = "PositionedMatch", module = "matcher_py")]
-pub struct PyPositionedMatch {
-    #[pyo3(get)]
-    result: Py<PySimpleResult>,
+    id: u32,
     #[pyo3(get)]
     start: usize,
     #[pyo3(get)]
     end: usize,
 }
 
-/// Fluent builder for constructing a [`SimpleMatcher`] without serialization.
-///
-/// ```python
-/// from matcher_py import SimpleMatcherBuilder, ProcessType
-///
-/// builder = SimpleMatcherBuilder()
-/// builder.add_word(ProcessType.NONE, 1, "hello")
-/// builder.add_word(ProcessType.NONE, 2, "world")
-/// matcher = builder.build()
-/// assert matcher.is_match("hello world")
-/// ```
-#[pyclass(name = "SimpleMatcherBuilder", module = "matcher_py")]
-pub struct PySimpleMatcherBuilder {
-    words: Vec<(u8, u32, String)>,
+impl From<matcher_rs::Match> for PyMatch {
+    fn from(hit: matcher_rs::Match) -> Self {
+        Self {
+            id: hit.id,
+            start: hit.start,
+            end: hit.end,
+        }
+    }
+}
+
+/// A rule's original expression and transformation.
+#[pyclass(name = "Rule", module = "matcher_py", frozen)]
+pub struct PyRule {
+    #[pyo3(get)]
+    id: u32,
+    #[pyo3(get)]
+    expression: String,
+    #[pyo3(get)]
+    transform: PyTransform,
+}
+
+/// Accumulate rules and compile them into a matcher.
+#[pyclass(name = "MatcherBuilder", module = "matcher_py")]
+pub struct PyMatcherBuilder {
+    rules: Vec<(u32, u8, String)>,
 }
 
 #[pymethods]
-impl PySimpleMatcherBuilder {
+impl PyMatcherBuilder {
     #[new]
     fn new() -> Self {
-        PySimpleMatcherBuilder { words: Vec::new() }
+        Self { rules: Vec::new() }
     }
 
-    /// Register a pattern under the given process type and word ID.
-    #[pyo3(signature=(process_type, word_id, word))]
-    fn add_word(
+    fn add_rule(
         &mut self,
-        process_type: &Bound<'_, PyAny>,
-        word_id: u32,
-        word: &str,
+        id: u32,
+        transform: &Bound<'_, PyAny>,
+        expression: &str,
     ) -> PyResult<()> {
-        let pt = extract_process_type(process_type)?;
-        self.words.push((pt.bits(), word_id, word.to_owned()));
+        self.rules.push((
+            id,
+            extract_transform(transform)?.bits(),
+            expression.to_owned(),
+        ));
         Ok(())
     }
 
-    /// Compile accumulated patterns into a [`SimpleMatcher`].
-    ///
-    /// Drains the builder — a second `build()` raises `ValueError`.
-    fn build(&mut self) -> PyResult<PySimpleMatcher> {
-        let words = std::mem::take(&mut self.words);
-        build_from_words(words)
+    /// Compile and drain the builder.
+    fn build(&mut self) -> PyResult<PyMatcher> {
+        build_from_rules(std::mem::take(&mut self.rules))
     }
 }
 
-/// Shared construction logic: builds a [`PySimpleMatcher`] from word triples.
-fn build_from_words(words: Vec<(u8, u32, String)>) -> PyResult<PySimpleMatcher> {
-    let mut builder = SimpleMatcherBuilder::new();
-    for &(bits, id, ref word) in &words {
-        builder = builder.add_word(ProcessType::from_bits_retain(bits), id, word.as_str());
+fn build_from_rules(rules: Vec<(u32, u8, String)>) -> PyResult<PyMatcher> {
+    let mut builder = MatcherBuilder::new();
+    for (id, bits, expression) in &rules {
+        builder = builder.add_rule(*id, Transform::from_bits_retain(*bits), expression);
     }
-    let simple_matcher = builder
+    let matcher = builder
         .build()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    Ok(PySimpleMatcher {
-        simple_matcher,
-        words,
-    })
+    Ok(PyMatcher { matcher, rules })
 }
 
-/// Immutable compiled pattern matcher. Thread-safe — all query methods release
-/// the GIL.
-///
-/// Constructed from a JSON table mapping `process_type` (int) → `word_id` (int)
-/// → `pattern` (str). Patterns support logical operators: `&` (AND), `~` (NOT),
-/// `|` (OR), and `\b` (word boundary).
-///
-/// ```python
-/// import json
-/// from matcher_py import SimpleMatcher, ProcessType
-///
-/// table = {ProcessType.NONE: {1: "hello&world"}}
-/// matcher = SimpleMatcher(json.dumps(table).encode())
-/// assert matcher.is_match("hello beautiful world")
-/// ```
-#[pyclass(name = "SimpleMatcher", module = "matcher_py")]
-pub struct PySimpleMatcher {
-    simple_matcher: SimpleMatcher,
-    words: Vec<(u8, u32, String)>,
+/// Immutable matcher. Query methods release the GIL.
+#[pyclass(name = "Matcher", module = "matcher_py")]
+pub struct PyMatcher {
+    matcher: Matcher,
+    rules: Vec<(u32, u8, String)>,
 }
 
 #[pymethods]
-impl PySimpleMatcher {
-    /// Construct a matcher from JSON bytes.
-    ///
-    /// The JSON format is `{process_type_u8: {word_id_int: "pattern_str"}}`.
-    /// Use `json.dumps(table).encode()` to produce the bytes.
-    ///
-    /// Raises `ValueError` on invalid JSON or pattern syntax errors.
+impl PyMatcher {
+    /// Construct from a JSON table of transform bits to rule IDs to
+    /// expressions.
     #[new]
-    #[pyo3(signature=(simple_table_bytes))]
-    fn new(_py: Python, simple_table_bytes: &[u8]) -> PyResult<PySimpleMatcher> {
-        let simple_table = deserialize_table(simple_table_bytes)?;
-        let words = collect_words(&simple_table);
-        Ok(PySimpleMatcher {
-            simple_matcher: SimpleMatcher::new(&simple_table)
-                .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            words,
-        })
+    fn new(table_bytes: &[u8]) -> PyResult<Self> {
+        let table: matcher_rs::RuleTableSerde<'_> = sonic_rs::from_slice(table_bytes)
+            .map_err(|e| PyValueError::new_err(format!("Invalid rule table: {e}")))?;
+        let rules = table
+            .iter()
+            .flat_map(|(transform, inner)| {
+                inner
+                    .iter()
+                    .map(move |(&id, expression)| (id, transform.bits(), expression.to_string()))
+            })
+            .collect();
+        let matcher = Matcher::new(&table).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(Self { matcher, rules })
     }
 
-    /// Construct a matcher from a Python dict.
-    ///
-    /// Iterates the dict directly — no JSON serialization overhead.
-    /// `SimpleMatcher.from_dict({ProcessType.NONE: {1: "hello"}})`.
+    /// Construct directly from a nested dict.
     #[classmethod]
-    #[pyo3(signature=(table))]
-    fn from_dict(
-        _cls: &Bound<'_, PyType>,
-        _py: Python,
-        table: &Bound<'_, PyDict>,
-    ) -> PyResult<PySimpleMatcher> {
-        let mut words = Vec::new();
-        for (pt_key, inner_val) in table.iter() {
-            let pt = extract_process_type(&pt_key)?;
-            let inner: &Bound<'_, PyDict> = inner_val
+    fn from_dict(_cls: &Bound<'_, PyType>, table: &Bound<'_, PyDict>) -> PyResult<Self> {
+        let mut rules = Vec::new();
+        for (transform, inner) in table.iter() {
+            let bits = extract_transform(&transform)?.bits();
+            let inner: &Bound<'_, PyDict> = inner
                 .cast()
                 .map_err(|_| PyTypeError::new_err("table values must be dict[int, str]"))?;
-            for (id_key, word_val) in inner.iter() {
-                let word_id: u32 = id_key
-                    .extract()
-                    .map_err(|_| PyTypeError::new_err("word_id keys must be int"))?;
-                let word: String = word_val
-                    .extract()
-                    .map_err(|_| PyTypeError::new_err("pattern values must be str"))?;
-                words.push((pt.bits(), word_id, word));
+            for (id, expression) in inner.iter() {
+                rules.push((id.extract::<u32>()?, bits, expression.extract::<String>()?));
             }
         }
-        build_from_words(words)
+        build_from_rules(rules)
     }
 
-    /// Pickle support: returns constructor args for `__new__`.
-    fn __getnewargs__(&self, py: Python) -> PyResult<(Py<PyBytes>,)> {
+    fn __getnewargs__(&self, py: Python<'_>) -> PyResult<(Py<PyBytes>,)> {
         let mut table: HashMap<u8, HashMap<u32, &str>> = HashMap::new();
-        for &(pt, id, ref word) in &self.words {
-            table.entry(pt).or_default().insert(id, word.as_str());
+        for (id, bits, expression) in &self.rules {
+            table.entry(*bits).or_default().insert(*id, expression);
         }
-        let bytes = sonic_rs::to_vec(&table)
-            .map_err(|e| PyValueError::new_err(format!("Pickle serialization failed: {e}")))?;
+        let bytes = sonic_rs::to_vec(&table).map_err(|e| PyValueError::new_err(e.to_string()))?;
         Ok((PyBytes::new(py, &bytes).into(),))
     }
 
-    /// Debug representation showing matcher internals.
+    fn __reduce__(&self, py: Python<'_>) -> PyResult<(Py<PyType>, (Py<PyBytes>,))> {
+        Ok((
+            py.get_type::<PyMatcher>().unbind(),
+            self.__getnewargs__(py)?,
+        ))
+    }
+
     fn __repr__(&self) -> String {
-        format!("{:?}", self.simple_matcher)
+        format!("Matcher(rules={})", self.rules.len())
     }
 
-    /// Returns `{"rule_count": int, "process_types": list[int]}` summarizing
-    /// the matcher configuration.
+    fn rule(&self, id: u32) -> Option<PyRule> {
+        self.matcher.rule(id).map(|rule| PyRule {
+            id: rule.id,
+            expression: rule.expression.to_owned(),
+            transform: PyTransform(rule.transform),
+        })
+    }
+
+    /// Summarize the compiled rule count and transformation flags.
     fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let dict = PyDict::new(py);
-        dict.set_item("rule_count", self.words.len())?;
-        let mut pts: Vec<u8> = self
-            .words
+        let stats = PyDict::new(py);
+        stats.set_item("rule_count", self.rules.len())?;
+        let mut transforms: Vec<u32> = self
+            .rules
             .iter()
-            .map(|(pt, _, _)| *pt)
-            .collect::<HashSet<_>>()
-            .into_iter()
+            .map(|(_, bits, _)| u32::from(*bits))
             .collect();
-        pts.sort_unstable();
-        dict.set_item("process_types", pts)?;
-        Ok(dict)
+        transforms.sort_unstable();
+        transforms.dedup();
+        stats.set_item("transforms", transforms)?;
+        Ok(stats)
     }
 
-    /// Estimated heap memory in bytes used by the compiled matcher internals.
     fn heap_bytes(&self) -> usize {
-        self.simple_matcher.heap_bytes()
+        self.matcher.heap_bytes()
     }
 
-    /// Return `True` if `text` matches any rule. Releases the GIL.
-    #[pyo3(signature=(text))]
     fn is_match(&self, py: Python<'_>, text: &str) -> bool {
-        let matcher = &self.simple_matcher;
-        py.detach(|| matcher.is_match(text))
+        py.detach(|| self.matcher.is_match(text))
     }
 
-    /// Return all matching rules as `list[SimpleResult]`. Releases the GIL.
-    #[pyo3(signature=(text))]
-    fn process(&self, py: Python<'_>, text: &str) -> Vec<PySimpleResult> {
-        let matcher = &self.simple_matcher;
-        py.detach(|| matcher.process(text))
+    fn find_any(&self, py: Python<'_>, text: &str) -> Option<u32> {
+        py.detach(|| self.matcher.find_any(text))
+    }
+
+    fn match_ids(&self, py: Python<'_>, text: &str) -> Vec<u32> {
+        py.detach(|| self.matcher.match_ids(text))
+    }
+
+    fn find(&self, py: Python<'_>, text: &str) -> Option<PyMatch> {
+        py.detach(|| self.matcher.find(text)).map(Into::into)
+    }
+
+    fn find_all(&self, py: Python<'_>, text: &str) -> Vec<PyMatch> {
+        py.detach(|| self.matcher.find_all(text))
             .into_iter()
-            .map(|hit| PySimpleResult::from_match(py, hit))
+            .map(Into::into)
             .collect()
     }
 
-    /// Return any matching rule as `SimpleResult`, or `None`. Releases
-    /// the GIL.
-    #[pyo3(signature=(text))]
-    fn find_match(&self, py: Python<'_>, text: &str) -> Option<PySimpleResult> {
-        let matcher = &self.simple_matcher;
-        py.detach(|| matcher.find_match(text))
-            .map(|hit| PySimpleResult::from_match(py, hit))
-    }
-
-    /// Return the earliest original UTF-8 byte range and its matching rule.
-    #[pyo3(signature=(text))]
-    fn find_first_match(&self, py: Python<'_>, text: &str) -> PyResult<Option<PyPositionedMatch>> {
-        let Some(hit) = py.detach(|| self.simple_matcher.find_first_match(text)) else {
-            return Ok(None);
-        };
-        Ok(Some(PyPositionedMatch {
-            result: Py::new(py, PySimpleResult::from_match(py, hit.result))?,
-            start: hit.start,
-            end: hit.end,
-        }))
-    }
-
-    /// Batch `is_match`: `list[str] → list[bool]`. Single GIL release for the
-    /// entire batch.
-    ///
-    /// Input uses `PyBackedStr` (zero-copy borrow from Python strings).
-    #[pyo3(signature=(texts))]
     fn batch_is_match(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<bool> {
-        let matcher = &self.simple_matcher;
         py.detach(|| {
             let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            matcher.batch_is_match(&refs)
+            self.matcher.batch_is_match(&refs)
         })
     }
 
-    /// Batch `process`: `list[str] → list[list[SimpleResult]]`. Single GIL
-    /// release.
-    ///
-    /// Input uses `PyBackedStr` (zero-copy borrow from Python strings).
-    #[pyo3(signature=(texts))]
-    fn batch_process(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<PySimpleResult>> {
-        let matcher = &self.simple_matcher;
+    fn batch_find_any(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Option<u32>> {
         py.detach(|| {
             let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            matcher.batch_process(&refs)
+            self.matcher.batch_find_any(&refs)
+        })
+    }
+
+    fn batch_match_ids(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<u32>> {
+        py.detach(|| {
+            let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
+            self.matcher.batch_match_ids(&refs)
+        })
+    }
+
+    fn batch_find(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Option<PyMatch>> {
+        py.detach(|| {
+            let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
+            self.matcher.batch_find(&refs)
         })
         .into_iter()
-        .map(|row| {
-            row.into_iter()
-                .map(|hit| PySimpleResult::from_match(py, hit))
-                .collect()
-        })
+        .map(|hit| hit.map(Into::into))
         .collect()
     }
 
-    /// Return rule IDs for each input without constructing result objects.
-    #[pyo3(signature=(texts))]
-    fn batch_ids(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<u32>> {
-        let matcher = &self.simple_matcher;
-        py.detach(|| {
-            texts
-                .iter()
-                .map(|text| {
-                    let mut row = Vec::new();
-                    matcher.for_each_match(text, |hit| {
-                        row.push(hit.word_id);
-                        false
-                    });
-                    row
-                })
-                .collect()
-        })
-    }
-
-    /// Batch `find_match`: `list[str] → list[Optional[SimpleResult]]`. Single
-    /// GIL release.
-    ///
-    /// Input uses `PyBackedStr` (zero-copy borrow from Python strings).
-    #[pyo3(signature=(texts))]
-    fn batch_find_match(
-        &self,
-        py: Python<'_>,
-        texts: Vec<PyBackedStr>,
-    ) -> Vec<Option<PySimpleResult>> {
-        let matcher = &self.simple_matcher;
+    fn batch_find_all(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<PyMatch>> {
         py.detach(|| {
             let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            matcher.batch_find_match(&refs)
+            self.matcher.batch_find_all(&refs)
         })
         .into_iter()
-        .map(|row| row.map(|hit| PySimpleResult::from_match(py, hit)))
+        .map(|row| row.into_iter().map(Into::into).collect())
         .collect()
     }
 }
 
-/// PyO3 module entry point. Registers classes and functions.
 #[pymodule]
-fn matcher_py(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<PyProcessType>()?;
-    m.add_class::<PySimpleMatcher>()?;
-    m.add_class::<PySimpleMatcherBuilder>()?;
-    m.add_class::<PySimpleResult>()?;
-    m.add_class::<PyPositionedMatch>()?;
+fn matcher_py(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<PyTransform>()?;
+    m.add_class::<PyMatcher>()?;
+    m.add_class::<PyMatcherBuilder>()?;
+    m.add_class::<PyMatch>()?;
+    m.add_class::<PyRule>()?;
     Ok(())
 }

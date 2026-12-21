@@ -106,7 +106,7 @@ bench-batch *args:
     python3 scripts/prepare_bench.py
     {{compile}} bench -p matcher_rs --features parallel --bench batch -- {{args}}
 
-profile case query='process_into' seconds='3':
+profile case query='match_ids_into' seconds='3':
     env CARGO_PROFILE_RELEASE_DEBUG=2 {{compile}} build --release -p matcher_rs {{if query =~ "^par_batch_" { "--features parallel" } else { "" }}} --example profile
     samply record --save-only --unstable-presymbolicate -r 1000 -o {{quote(target_dir)}}/profile-$(date -u +%Y%m%dT%H%M%SZ)-$$.json.gz -- {{quote(target_dir / 'release/examples/profile')}} {{quote(case)}} {{quote(query)}} {{quote(seconds)}}
 

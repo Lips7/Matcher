@@ -48,7 +48,7 @@
             },
             "args": [
                 "compound-dense",
-                "process_into",
+                "match_ids_into",
                 "1"
             ],
             "cwd": "${workspaceFolder}"

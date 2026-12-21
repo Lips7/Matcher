@@ -1,276 +1,100 @@
 #include "../matcher_c.h"
-#include <stdio.h>
-#include <stdlib.h>
+#include <assert.h>
 #include <string.h>
 
-static bool test_find_first_match(void) {
-  void *builder = init_simple_matcher_builder();
-  if (!builder) {
-    return false;
-  }
-  if (!simple_matcher_builder_add_word(builder, 4, 1, "ab") ||
-      !simple_matcher_builder_add_word(builder, 1, 2, "b")) {
-    drop_simple_matcher_builder(builder);
-    return false;
-  }
-  void *matcher = simple_matcher_builder_build(builder);
-  if (!matcher) {
-    return false;
-  }
-  PositionedMatch *hit = simple_matcher_find_first_match(matcher, "中a-b");
-  PositionedMatch *miss = simple_matcher_find_first_match(matcher, "missing");
-  bool passed = hit && hit->result.word_id == 1 && hit->start == 3 &&
-                hit->end == 6 && strcmp(hit->result.word, "ab") == 0 && !miss;
-  drop_positioned_match(hit);
-  drop_positioned_match(miss);
-  drop_simple_matcher(matcher);
-  return passed;
-}
+int main(void) {
+  MatcherBuilder *b = matcher_builder_new();
+  assert(b);
+  assert(matcher_builder_add_rule(b, UINT32_MAX, TRANSFORM_DELETE, "ab"));
+  assert(matcher_builder_add_rule(b, 0, TRANSFORM_NONE, "cat|dog"));
+  Matcher *m = matcher_builder_build(b);
+  assert(m);
+  assert(matcher_heap_bytes(m) > 0);
+  assert(matcher_is_match(m, "中a-b"));
+  assert(!matcher_is_match(m, "nothing"));
+  uint32_t id = 42;
+  assert(matcher_find_any(m, "a-b", &id) && id == UINT32_MAX);
+  assert(!matcher_find_any(m, "nothing", &id) && id == UINT32_MAX);
+  MatcherMatch hit;
+  assert(matcher_find(m, "中a-b", &hit));
+  assert(hit.id == UINT32_MAX && hit.start == 3 && hit.end == 6);
+  MatcherIdList *ids = matcher_match_ids(m, "a-b cat dog");
+  assert(ids && ids->len == 2);
+  matcher_id_list_free(ids);
+  MatcherMatchList *hits = matcher_find_all(m, "a-b cat dog");
+  assert(hits && hits->len == 2);
+  matcher_match_list_free(hits);
+  ids = matcher_match_ids(m, "nothing");
+  assert(ids && !ids->len && !ids->items);
+  matcher_id_list_free(ids);
+  MatcherRule *rule = matcher_rule(m, UINT32_MAX);
+  assert(rule && rule->transform == TRANSFORM_DELETE && rule->expression_len == 2);
+  assert(memcmp(rule->expression, "ab", 2) == 0);
+  matcher_rule_free(rule);
+  assert(!matcher_rule(m, 42));
+  const char *texts[] = {"a-b", "nothing", "dog"};
+  bool *bs = matcher_batch_is_match(m, texts, 3);
+  assert(bs && bs[0] && !bs[1] && bs[2]);
+  matcher_bool_array_free(bs, 3);
+  MatcherOptionalId *any = matcher_batch_find_any(m, texts, 3);
+  assert(any && any[0].found && any[0].id == UINT32_MAX && !any[1].found && any[2].found && any[2].id == 0);
+  matcher_optional_id_array_free(any, 3);
+  MatcherOptionalMatch *found = matcher_batch_find(m, texts, 3);
+  assert(found && found[0].found && !found[1].found && found[2].found);
+  matcher_optional_match_array_free(found, 3);
+  MatcherIdList *lists = matcher_batch_match_ids(m, texts, 3);
+  assert(lists && lists[0].len == 1 && lists[1].len == 0 && lists[2].len == 1);
+  matcher_id_lists_free(lists, 3);
+  MatcherMatchList *all = matcher_batch_find_all(m, texts, 3);
+  assert(all && all[0].len == 1 && all[1].len == 0 && all[2].len == 1);
+  matcher_match_lists_free(all, 3);
+  const char *invalid[] = {NULL};
+  assert(!matcher_batch_is_match(m, invalid, 1));
+  assert(!matcher_match_ids(m, NULL));
+  const char invalid_utf8[] = {(char)0xff, 0};
+  const char *bad_utf8[] = {"cat", invalid_utf8};
+  assert(!matcher_is_match(m, invalid_utf8));
+  assert(!matcher_find(m, invalid_utf8, &hit));
+  assert(!matcher_match_ids(m, invalid_utf8));
+  assert(!matcher_batch_find(m, bad_utf8, 2));
+  assert(!matcher_batch_find(m, texts, 0));
+  assert(!matcher_find_any(m, "", &id));
+  assert(!matcher_find(m, "cat", NULL));
+  assert(!matcher_is_match(NULL, "cat"));
+  assert(!matcher_new(invalid_utf8));
+  matcher_free(m);
 
-int main() {
-  if (!test_find_first_match()) {
-    fprintf(stderr, "Failed positioned match test\n");
-    return 1;
-  }
-  printf("Running matcher_c tests...\n");
-
-  // Test simple_matcher (JSON constructor)
-  const char *simple_table_json =
-      "{\"1\": {\"1\": \"測試\"}, \"2\": {\"2\": \"你好\"}}";
-  void *matcher = init_simple_matcher(simple_table_json);
-  if (matcher) {
-    printf("simple_matcher initialized successfully.\n");
-
-    // Test is_match
-    bool is_match = simple_matcher_is_match(matcher, "這是一個測試句子");
-    printf("simple_matcher is_match (測試): %s\n", is_match ? "true" : "false");
-    if (!is_match) {
-      fprintf(stderr, "Error: expected simple_matcher to match '測試'.\n");
-      return 1;
-    }
-
-    // Test process
-    SimpleResultList *results =
-        simple_matcher_process(matcher, "妳好，這是一個測試句子");
-    if (results) {
-      printf("simple_matcher_process: %zu match(es)\n", results->len);
-      for (size_t i = 0; i < results->len; i++) {
-        printf("  [%zu] word_id=%u, word=%s\n", i, results->items[i].word_id,
-               results->items[i].word);
-      }
-      if (results->len == 0) {
-        fprintf(stderr, "Error: expected at least one match.\n");
-        return 1;
-      }
-      drop_simple_result_list(results);
-    } else {
-      fprintf(stderr, "simple_matcher_process returned null.\n");
-      return 1;
-    }
-
-    // Test process with no matches
-    SimpleResultList *no_results =
-        simple_matcher_process(matcher, "nothing here");
-    if (no_results) {
-      printf("simple_matcher_process (no match): %zu match(es) (correct)\n",
-             no_results->len);
-      if (no_results->len != 0) {
-        fprintf(stderr, "Error: expected 0 matches.\n");
-        return 1;
-      }
-      drop_simple_result_list(no_results);
-    } else {
-      fprintf(stderr, "simple_matcher_process returned null unexpectedly.\n");
-      return 1;
-    }
-
-    // Test find_match
-    SimpleResult *found =
-        simple_matcher_find_match(matcher, "這是一個測試句子");
-    if (found) {
-      printf("simple_matcher_find_match: word_id=%u, word=%s\n", found->word_id,
-             found->word);
-      drop_simple_result(found);
-    } else {
-      fprintf(stderr, "Error: expected find_match to return a result.\n");
-      return 1;
-    }
-
-    // Test find_match with no match
-    SimpleResult *not_found =
-        simple_matcher_find_match(matcher, "nothing here");
-    if (not_found != NULL) {
-      fprintf(stderr,
-              "Error: expected find_match to return NULL for no match.\n");
-      drop_simple_result(not_found);
-      return 1;
-    }
-    printf("simple_matcher_find_match (no match): NULL (correct)\n");
-
-    // Test find_match with empty text
-    SimpleResult *empty = simple_matcher_find_match(matcher, "");
-    if (empty != NULL) {
-      fprintf(stderr,
-              "Error: expected find_match to return NULL for empty text.\n");
-      drop_simple_result(empty);
-      return 1;
-    }
-
-    // Test heap_bytes
-    size_t heap = simple_matcher_heap_bytes(matcher);
-    printf("simple_matcher_heap_bytes: %zu\n", heap);
-    if (heap == 0) {
-      fprintf(stderr, "Error: expected heap_bytes > 0.\n");
-      return 1;
-    }
-
-    drop_simple_matcher(matcher);
-  } else {
-    fprintf(stderr, "init_simple_matcher failed.\n");
-    return 1;
-  }
-
-  // Test batch methods
-  printf("\n--- Batch tests ---\n");
-  {
-    const char *json2 = "{\"1\": {\"1\": \"hello\", \"2\": \"world\"}}";
-    void *batch_matcher = init_simple_matcher(json2);
-    if (!batch_matcher) {
-      fprintf(stderr, "Error: init_simple_matcher for batch tests failed.\n");
-      return 1;
-    }
-
-    const char *batch_texts[] = {"hello world", "goodbye", "say hello",
-                                 "the world"};
-    size_t batch_count = 4;
-
-    // batch_is_match
-    bool *is_matches =
-        simple_matcher_batch_is_match(batch_matcher, batch_texts, batch_count);
-    if (!is_matches) {
-      fprintf(stderr, "Error: batch_is_match returned null.\n");
-      return 1;
-    }
-    printf("batch_is_match: [%d, %d, %d, %d]\n", is_matches[0], is_matches[1],
-           is_matches[2], is_matches[3]);
-    if (!is_matches[0] || is_matches[1] || !is_matches[2] || !is_matches[3]) {
-      fprintf(stderr, "Error: batch_is_match results incorrect.\n");
-      return 1;
-    }
-    drop_bool_array(is_matches, batch_count);
-
-    // batch_process
-    SimpleResultList *batch_results =
-        simple_matcher_batch_process(batch_matcher, batch_texts, batch_count);
-    if (!batch_results) {
-      fprintf(stderr, "Error: batch_process returned null.\n");
-      return 1;
-    }
-    printf("batch_process: [%zu, %zu, %zu, %zu] matches\n",
-           batch_results[0].len, batch_results[1].len, batch_results[2].len,
-           batch_results[3].len);
-    if (batch_results[0].len != 2 || batch_results[1].len != 0 ||
-        batch_results[2].len != 1 || batch_results[3].len != 1) {
-      fprintf(stderr, "Error: batch_process match counts incorrect.\n");
-      return 1;
-    }
-    drop_simple_result_list_array(batch_results, batch_count);
-
-    // batch_find_match
-    SimpleResult **batch_found = simple_matcher_batch_find_match(
-        batch_matcher, batch_texts, batch_count);
-    if (!batch_found) {
-      fprintf(stderr, "Error: batch_find_match returned null.\n");
-      return 1;
-    }
-    if (!batch_found[0] || batch_found[1] || !batch_found[2] ||
-        !batch_found[3]) {
-      fprintf(stderr, "Error: batch_find_match nullity pattern incorrect.\n");
-      return 1;
-    }
-    printf("batch_find_match: [word_id=%u, NULL, word_id=%u, word_id=%u]\n",
-           batch_found[0]->word_id, batch_found[2]->word_id,
-           batch_found[3]->word_id);
-    drop_simple_result_ptr_array(batch_found, batch_count);
-
-    drop_simple_matcher(batch_matcher);
-    printf("Batch tests: passed.\n");
-  }
-
-  // Test builder
-  printf("\n--- Builder tests ---\n");
-
-  void *builder = init_simple_matcher_builder();
-  if (!builder) {
-    fprintf(stderr, "Error: init_simple_matcher_builder returned NULL.\n");
-    return 1;
-  }
-
-  bool ok =
-      simple_matcher_builder_add_word(builder, PROCESS_TYPE_NONE, 1, "測試");
-  if (!ok) {
-    fprintf(stderr, "Error: add_word failed.\n");
-    return 1;
-  }
-  ok = simple_matcher_builder_add_word(builder, PROCESS_TYPE_DELETE, 2, "你好");
-  if (!ok) {
-    fprintf(stderr, "Error: add_word failed.\n");
-    return 1;
-  }
-
-  void *built_matcher = simple_matcher_builder_build(builder);
-  // builder is consumed — do NOT use or free it after this
-  if (!built_matcher) {
-    fprintf(stderr, "Error: builder_build returned NULL.\n");
-    return 1;
-  }
-
-  // Verify builder-constructed matcher works like JSON-constructed one
-  if (!simple_matcher_is_match(built_matcher, "這是一個測試句子")) {
-    fprintf(stderr, "Error: builder matcher should match '測試'.\n");
-    return 1;
-  }
-  if (!simple_matcher_is_match(built_matcher, "你！好")) {
-    fprintf(stderr, "Error: builder matcher should match '你好' via DELETE.\n");
-    return 1;
-  }
-  if (simple_matcher_is_match(built_matcher, "nothing")) {
-    fprintf(stderr, "Error: builder matcher should not match 'nothing'.\n");
-    return 1;
-  }
-  printf("Builder matcher: is_match tests passed.\n");
-
-  // heap_bytes on builder-constructed matcher
-  size_t builder_heap = simple_matcher_heap_bytes(built_matcher);
-  printf("Builder matcher heap_bytes: %zu\n", builder_heap);
-  if (builder_heap == 0) {
-    fprintf(stderr, "Error: expected heap_bytes > 0.\n");
-    return 1;
-  }
-
-  drop_simple_matcher(built_matcher);
-
-  // Test builder cleanup without build
-  void *abandoned = init_simple_matcher_builder();
-  simple_matcher_builder_add_word(abandoned, PROCESS_TYPE_NONE, 1, "test");
-  drop_simple_matcher_builder(abandoned);
-  printf("Builder drop (without build): no crash.\n");
-
-  // Edge cases
-  if (simple_matcher_builder_add_word(NULL, PROCESS_TYPE_NONE, 1, "test")) {
-    fprintf(stderr, "Error: add_word with NULL builder should return false.\n");
-    return 1;
-  }
-  if (simple_matcher_builder_build(NULL) != NULL) {
-    fprintf(stderr, "Error: build(NULL) should return NULL.\n");
-    return 1;
-  }
-  if (simple_matcher_heap_bytes(NULL) != 0) {
-    fprintf(stderr, "Error: heap_bytes(NULL) should return 0.\n");
-    return 1;
-  }
-  printf("Edge cases: passed.\n");
-
-  printf("\nAll tests passed successfully.\n");
+  b = matcher_builder_new();
+  assert(b && matcher_builder_add_rule(b, 5, TRANSFORM_NONE, "a"));
+  assert(matcher_builder_add_rule(b, 5, TRANSFORM_DELETE, "b"));
+  assert(!matcher_builder_build(b));
+  assert(!matcher_new("{\"1\":{\"5\":\"a\"},\"4\":{\"5\":\"b\"}}"));
+  m = matcher_new("{\"1\":{\"4294967295\":\"cat\"}}");
+  assert(m && matcher_is_match(m, "cat"));
+  matcher_free(m);
+  // JSON can represent embedded NUL bytes in expressions.
+  m = matcher_new("{\"1\":{\"7\":\"a\\u0000b\"}}");
+  assert(m);
+  rule = matcher_rule(m, 7);
+  assert(rule && rule->expression_len == 3);
+  assert(rule->expression[0] == 'a' && rule->expression[1] == 0 &&
+         rule->expression[2] == 'b' && rule->expression[3] == 0);
+  matcher_free(m);
+  // Rule copies remain valid after the matcher is freed.
+  assert(rule->id == 7 && rule->expression[2] == 'b');
+  matcher_rule_free(rule);
+  assert(!matcher_new("invalid"));
+  assert(!matcher_new("{\"1\":{\"1\":\"\"}}"));
+  assert(!matcher_builder_add_rule(NULL, 0, TRANSFORM_NONE, "x"));
+  assert(!matcher_builder_build(NULL));
+  assert(!matcher_heap_bytes(NULL));
+  b = matcher_builder_new();
+  assert(b);
+  assert(!matcher_builder_add_rule(b, 0, 128, "x"));
+  assert(!matcher_builder_add_rule(b, 0, TRANSFORM_NONE, invalid_utf8));
+  assert(!matcher_builder_add_rule(b, 0, TRANSFORM_NONE, NULL));
+  matcher_builder_free(b);
+  matcher_free(NULL);
+  matcher_builder_free(NULL);
   return 0;
 }

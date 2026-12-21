@@ -101,7 +101,7 @@ impl Index {
     }
 
     /// Mixed character dictionaries retain their compact scanner for early
-    /// exits and callbacks. Only exhaustive lanes use the larger byte table.
+    /// exits and positions. Only exhaustive lanes use the larger byte table.
     pub(crate) fn exhaustive_dfa(&self, literals: &[&str]) -> Option<Box<Self>> {
         const BUDGET: usize = 64 * 1024 * 1024;
         if !matches!(self, Self::Charwise(index) if index.ascii_start())

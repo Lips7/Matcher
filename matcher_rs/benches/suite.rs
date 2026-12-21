@@ -1,7 +1,5 @@
 #[path = "batch/fixtures.rs"]
 mod batch_fixtures;
-#[path = "corpus/callbacks.rs"]
-mod callbacks;
 #[path = "corpus/fixtures.rs"]
 mod corpus;
 #[path = "matrix/fixtures.rs"]
@@ -23,7 +21,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use matcher_rs::{ProcessType, SimpleMatcher};
+use matcher_rs::{Matcher, Transform};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tier {
@@ -97,19 +95,19 @@ fn bench_docs(
     println!("{suite}\t{case}\t{query}\t{:.2}\t{proof:016x}", samples[2]);
 }
 
-fn build_timed(rules: &[(ProcessType, u32, String)]) -> (SimpleMatcher, u128) {
+fn build_timed(rules: &[(Transform, u32, String)]) -> (Matcher, u128) {
     let start = Instant::now();
     let matcher = black_box(rules)
         .iter()
-        .fold(SimpleMatcher::builder(), |builder, (process, id, word)| {
-            builder.add_word(*process, *id, word)
+        .fold(Matcher::builder(), |builder, (process, id, word)| {
+            builder.add_rule(*id, *process, word)
         })
         .build()
         .expect("valid benchmark rules");
     (matcher, start.elapsed().as_nanos())
 }
 
-fn build_row(suite: &str, case: &str, matcher: &SimpleMatcher, ns: u128, proof: u64) {
+fn build_row(suite: &str, case: &str, matcher: &Matcher, ns: u128, proof: u64) {
     println!("{suite}\t{case}\tbuild\t{ns}\t{proof:016x}");
     println!(
         "{suite}\t{case}\theap_bytes\t{}\t{proof:016x}",
@@ -117,20 +115,19 @@ fn build_row(suite: &str, case: &str, matcher: &SimpleMatcher, ns: u128, proof: 
     );
 }
 
-fn validate(matcher: &SimpleMatcher, docs: &[&str]) -> u64 {
+fn validate(matcher: &Matcher, docs: &[&str]) -> u64 {
     assert!(!docs.is_empty());
     proof::validate(matcher, docs).fingerprint
 }
 
-fn serial(suite: &str, case: &str, matcher: &SimpleMatcher, docs: &[&str], proof: u64) {
+fn serial(suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
     let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
         bench_docs(suite, case, query, proof, docs.len(), run);
     };
     timing::serial(&mut measure, matcher, docs);
-    callbacks::measure(&mut measure, matcher, docs);
 }
 
-fn batch(suite: &str, case: &str, matcher: &SimpleMatcher, docs: &[&str], proof: u64) {
+fn batch(suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
     let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
         bench_docs(suite, case, query, proof, docs.len(), run);
     };
@@ -163,7 +160,7 @@ fn matrix_cases() {
         let rules: Vec<_> = case
             .rules
             .iter()
-            .map(|(bits, id, word)| (ProcessType::from_bits(*bits).unwrap(), *id, word.clone()))
+            .map(|(bits, id, word)| (Transform::from_bits(*bits).unwrap(), *id, word.clone()))
             .collect();
         let (matcher, ns) = build_timed(&rules);
         matrix::verify(case.name, case.expected, &matcher, &case.text);

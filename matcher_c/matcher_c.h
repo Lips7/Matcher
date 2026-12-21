@@ -8,135 +8,103 @@
 extern "C" {
 #endif
 
-// Returns the library version as a static string (do NOT free).
-const char *matcher_version(void);
+// Strings passed to this API must be NUL-terminated UTF-8.
+// Do not modify result fields or pointers.
+// All handles and allocated results must be freed exactly once with their
+// corresponding free function. Free functions accept NULL.
+typedef struct Matcher Matcher;
+typedef struct MatcherBuilder MatcherBuilder;
 
-// --- Result types ---
-
-// A single match result. word is an owned null-terminated UTF-8 string.
-typedef struct {
-  uint32_t word_id;
-  char *word;
-} SimpleResult;
-
-// A list of match results.
-typedef struct {
-  size_t len;
-  SimpleResult *items;
-} SimpleResultList;
-
-// --- SimpleMatcherBuilder ---
-
-// Create a new builder. Caller must either:
-//   (a) call simple_matcher_builder_build() which consumes the builder, OR
-//   (b) call drop_simple_matcher_builder() to free it without building.
-void *init_simple_matcher_builder(void);
-
-// Add a word pattern. The word string is copied; caller retains ownership.
-// Returns true on success, false on null builder/word or internal error.
-bool simple_matcher_builder_add_word(void *builder, uint8_t process_type,
-                                     uint32_t word_id, const char *word);
-
-// Consume the builder and produce a SimpleMatcher. Returns NULL on error.
-// The builder is ALWAYS freed by this call (even on error). Do NOT call
-// drop_simple_matcher_builder or use the builder pointer after this.
-void *simple_matcher_builder_build(void *builder);
-
-// Free a builder NOT consumed by build(). No-op on NULL.
-void drop_simple_matcher_builder(void *builder);
-
-// --- SimpleMatcher lifecycle ---
-
-// Initialize a SimpleMatcher from JSON bytes. Returns null on error.
-// Caller must free with drop_simple_matcher.
-void *init_simple_matcher(const char *simple_table_bytes);
-
-// Frees a SimpleMatcher created by init_simple_matcher or builder_build.
-void drop_simple_matcher(void *simple_matcher);
-
-// --- Matching ---
-
-// Returns true if text matches any pattern. Returns false on null input or
-// error.
-bool simple_matcher_is_match(const void *simple_matcher, const char *text);
-
-// Returns all matches for the input text, or NULL on error.
-// Caller must free with drop_simple_result_list.
-SimpleResultList *simple_matcher_process(const void *simple_matcher,
-                                         const char *text);
-
-// Returns any matching rule, or NULL if no match.
-// Caller must free a non-NULL return with drop_simple_result.
-SimpleResult *simple_matcher_find_match(const void *simple_matcher,
-                                        const char *text);
+typedef uint8_t Transform;
+#define TRANSFORM_NONE 1
+#define TRANSFORM_VARIANT_NORM 2
+#define TRANSFORM_DELETE 4
+#define TRANSFORM_NORMALIZE 8
+#define TRANSFORM_DELETE_NORMALIZE 12
+#define TRANSFORM_VARIANT_NORM_DELETE_NORMALIZE 14
+#define TRANSFORM_ROMANIZE 16
+#define TRANSFORM_ROMANIZE_CHAR 32
+#define TRANSFORM_EMOJI_NORM 64
 
 typedef struct {
-  SimpleResult result;
+  uint32_t id;
   size_t start;
   size_t end;
-} PositionedMatch;
+} MatcherMatch;
 
-// Returns the rule with the earliest proof in the original text, or NULL.
-// start and end are half-open UTF-8 byte offsets.
-PositionedMatch *simple_matcher_find_first_match(const void *simple_matcher,
-                                                 const char *text);
-// Frees the enclosing result and its embedded word. No-op on NULL.
-void drop_positioned_match(PositionedMatch *match);
+// Empty lists have len == 0 and items == NULL.
+typedef struct {
+  size_t len;
+  uint32_t *items;
+} MatcherIdList;
 
-// Approximate heap memory in bytes used by the matcher. Returns 0 on NULL.
-size_t simple_matcher_heap_bytes(const void *simple_matcher);
+typedef struct {
+  size_t len;
+  MatcherMatch *items;
+} MatcherMatchList;
 
-// --- Batch matching ---
+typedef struct {
+  uint32_t id;
+  Transform transform;
+  uint8_t *expression;
+  size_t expression_len;
+} MatcherRule;
 
-// Batch is_match: returns bool array of `count`.
-// Caller must free with drop_bool_array(ptr, count).
-bool *simple_matcher_batch_is_match(const void *simple_matcher,
-                                    const char **texts, size_t count);
+typedef struct {
+  bool found;
+  uint32_t id;
+} MatcherOptionalId;
 
-// Batch process: returns SimpleResultList array
-// of `count`. Caller must free with drop_simple_result_list_array(ptr, count).
-SimpleResultList *simple_matcher_batch_process(const void *simple_matcher,
-                                               const char **texts,
-                                               size_t count);
+typedef struct {
+  bool found;
+  MatcherMatch value;
+} MatcherOptionalMatch;
 
-// Batch find_match: finds any match per text, returns
-// SimpleResult* array. Each element is either a valid pointer (match found) or
-// NULL (no match). Caller must free with drop_simple_result_ptr_array(ptr,
-// count).
-SimpleResult **simple_matcher_batch_find_match(const void *simple_matcher,
-                                               const char **texts,
-                                               size_t count);
+const char *matcher_version(void); // Static string, never free.
 
-// --- Result deallocation ---
+// build consumes the builder even on failure. Free an unused builder.
+MatcherBuilder *matcher_builder_new(void);
+bool matcher_builder_add_rule(MatcherBuilder *, uint32_t id, Transform,
+                              const char *expression);
+Matcher *matcher_builder_build(MatcherBuilder *);
+void matcher_builder_free(MatcherBuilder *);
 
-// Frees a single SimpleResult returned by simple_matcher_find_match.
-void drop_simple_result(SimpleResult *result);
+// JSON maps transform bits to objects mapping IDs to expressions.
+// Duplicate IDs across transforms fail construction. Returns NULL on error.
+Matcher *matcher_new(const char *json);
+void matcher_free(Matcher *);
+size_t matcher_heap_bytes(const Matcher *); // Approximate owned heap bytes.
 
-// Frees a SimpleResultList returned by simple_matcher_process.
-void drop_simple_result_list(SimpleResultList *list);
+// false means no match or invalid input. Outputs are written only on success.
+bool matcher_is_match(const Matcher *, const char *text);
+bool matcher_find_any(const Matcher *, const char *text, uint32_t *out);
+bool matcher_find(const Matcher *, const char *text, MatcherMatch *out);
 
-// Frees a bool array returned by simple_matcher_batch_is_match.
-void drop_bool_array(bool *ptr, size_t count);
+// Results are unordered. find_all returns one earliest proof per rule.
+// NULL indicates invalid input or failure. Offsets are UTF-8 byte offsets.
+MatcherIdList *matcher_match_ids(const Matcher *, const char *text);
+MatcherMatchList *matcher_find_all(const Matcher *, const char *text);
 
-// Frees a SimpleResultList array returned by simple_matcher_batch_process.
-void drop_simple_result_list_array(SimpleResultList *ptr, size_t count);
+// Returns an owned copy or NULL for an unknown ID. expression_len excludes
+// the trailing NUL. Use the length if the expression contains embedded NULs.
+MatcherRule *matcher_rule(const Matcher *, uint32_t id);
+void matcher_rule_free(MatcherRule *);
+void matcher_id_list_free(MatcherIdList *);
+void matcher_match_list_free(MatcherMatchList *);
 
-// Frees a SimpleResult* array returned by simple_matcher_batch_find_match.
-void drop_simple_result_ptr_array(SimpleResult **ptr, size_t count);
+// Batch outputs contain count elements in input order. NULL indicates
+// failure or count == 0. All input strings must be valid.
+bool *matcher_batch_is_match(const Matcher *, const char *const *texts, size_t count);
+MatcherOptionalId *matcher_batch_find_any(const Matcher *, const char *const *texts, size_t count);
+MatcherOptionalMatch *matcher_batch_find(const Matcher *, const char *const *texts, size_t count);
+MatcherIdList *matcher_batch_match_ids(const Matcher *, const char *const *texts, size_t count);
+MatcherMatchList *matcher_batch_find_all(const Matcher *, const char *const *texts, size_t count);
 
-// --- ProcessType ---
-
-typedef uint8_t ProcessType;
-
-#define PROCESS_TYPE_NONE 1
-#define PROCESS_TYPE_VARIANT_NORM 2
-#define PROCESS_TYPE_DELETE 4
-#define PROCESS_TYPE_NORMALIZE 8
-#define PROCESS_TYPE_DELETE_NORMALIZE 12
-#define PROCESS_TYPE_VARIANT_NORM_DELETE_NORMALIZE 14
-#define PROCESS_TYPE_ROMANIZE 16
-#define PROCESS_TYPE_ROMANIZE_CHAR 32
-#define PROCESS_TYPE_EMOJI_NORM 64
+void matcher_bool_array_free(bool *, size_t count);
+void matcher_optional_id_array_free(MatcherOptionalId *, size_t count);
+void matcher_optional_match_array_free(MatcherOptionalMatch *, size_t count);
+void matcher_id_lists_free(MatcherIdList *, size_t count);
+void matcher_match_lists_free(MatcherMatchList *, size_t count);
 
 #ifdef __cplusplus
 }

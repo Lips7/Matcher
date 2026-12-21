@@ -4,7 +4,7 @@ package com.matcherjava.extensiontypes;
  * Enumeration representing the different types of processing that can be
  * applied during matching.
  */
-public enum ProcessType {
+public enum Transform {
   NONE(0b00000001),
   VARIANT_NORM(0b00000010),
   DELETE(0b00000100),
@@ -17,7 +17,7 @@ public enum ProcessType {
 
   private final int value;
 
-  ProcessType(int value) {
+  Transform(int value) {
     this.value = value;
   }
 
@@ -25,20 +25,20 @@ public enum ProcessType {
     return value;
   }
 
-  /** Combine two process types with bitwise OR. */
-  public static int or(ProcessType first, ProcessType second) {
+  /** Combine two transforms with bitwise OR. */
+  public static int or(Transform first, Transform second) {
     return first.value | second.value;
   }
 
-  /** Intersect two process types with bitwise AND. */
-  public static int and(ProcessType first, ProcessType second) {
+  /** Intersect two transforms with bitwise AND. */
+  public static int and(Transform first, Transform second) {
     return first.value & second.value;
   }
 
-  /** Combine any number of process types with bitwise OR. */
-  public static int combine(ProcessType... types) {
+  /** Combine any number of transforms with bitwise OR. */
+  public static int combine(Transform... types) {
     int result = 0;
-    for (ProcessType pt : types) {
+    for (Transform pt : types) {
       result |= pt.value;
     }
     return result;

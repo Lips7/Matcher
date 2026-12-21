@@ -1,9 +1,9 @@
 use super::{Compiled, EvaluationPlan, ExistencePlan, InputPlan, RuleSpec};
-use crate::views::ProcessType;
+use crate::views::Transform;
 
 #[test]
 fn evaluation_plan_selection() {
-    let plan = |rules: &[(ProcessType, &str)]| {
+    let plan = |rules: &[(Transform, &str)]| {
         Compiled::build(
             rules
                 .iter()
@@ -18,7 +18,7 @@ fn evaluation_plan_selection() {
         .unwrap()
         .evaluation_plan
     };
-    let raw = ProcessType::NONE;
+    let raw = Transform::NONE;
     assert_eq!(
         plan(&[(raw, "alpha"), (raw, "beta")]),
         EvaluationPlan::Literals
@@ -38,12 +38,12 @@ fn evaluation_plan_selection() {
         assert_eq!(plan(&[(raw, rule)]), EvaluationPlan::General);
     }
     assert_eq!(
-        plan(&[(raw, "alpha&beta"), (ProcessType::NORMALIZE, "gamma&delta")]),
+        plan(&[(raw, "alpha&beta"), (Transform::NORMALIZE, "gamma&delta")]),
         EvaluationPlan::General
     );
 }
 
-fn existence_plan(process_type: ProcessType, expression: &str) -> ExistencePlan {
+fn existence_plan(process_type: Transform, expression: &str) -> ExistencePlan {
     Compiled::build(vec![RuleSpec {
         process_type,
         id: 1,
@@ -55,7 +55,7 @@ fn existence_plan(process_type: ProcessType, expression: &str) -> ExistencePlan 
 
 #[test]
 fn shared_literal_plan_requires_one_common_first_stage() {
-    use ProcessType as P;
+    use Transform as P;
     let build = |pipelines: &[P]| {
         Compiled::build(
             pipelines
@@ -99,8 +99,8 @@ fn shared_literal_plan_requires_one_common_first_stage() {
             );
             assert_eq!(shared.literal_exists(&text), Some(expected.is_some()));
             assert_eq!(
-                shared.any_literal(&text).map(|hit| hit.word_id),
-                expected.map(|id| shared.general_rules()[id].matching().word_id)
+                shared.any_literal(&text),
+                expected.map(|id| shared.general_rules()[id].id())
             );
         }
     }
@@ -116,7 +116,7 @@ fn literal_prefix_miss_keeps_crossing_matches() {
             .into_iter()
             .enumerate()
             .map(|(id, word)| RuleSpec {
-                process_type: ProcessType::NORMALIZE,
+                process_type: Transform::NORMALIZE,
                 id: id as u32,
                 expression: word.into(),
             })
@@ -137,23 +137,23 @@ fn literal_prefix_miss_keeps_crossing_matches() {
 #[test]
 fn original_literal_existence_route_is_narrowly_eligible() {
     assert!(matches!(
-        existence_plan(ProcessType::NONE, "needle"),
+        existence_plan(Transform::NONE, "needle"),
         ExistencePlan::OriginalLiteral
     ));
     assert!(matches!(
-        existence_plan(ProcessType::NORMALIZE, "needle"),
+        existence_plan(Transform::NORMALIZE, "needle"),
         ExistencePlan::Views
     ));
     assert!(matches!(
-        existence_plan(ProcessType::VARIANT_NORM | ProcessType::ROMANIZE, "needle"),
+        existence_plan(Transform::VARIANT_NORM | Transform::ROMANIZE, "needle"),
         ExistencePlan::Views
     ));
     assert!(matches!(
-        existence_plan(ProcessType::NONE, r"\bneedle\b"),
+        existence_plan(Transform::NONE, r"\bneedle\b"),
         ExistencePlan::General
     ));
     assert!(matches!(
-        existence_plan(ProcessType::NONE, "needle&end"),
+        existence_plan(Transform::NONE, "needle&end"),
         ExistencePlan::General
     ));
 }
@@ -161,7 +161,7 @@ fn original_literal_existence_route_is_narrowly_eligible() {
 #[test]
 fn single_normalized_literal_uses_literal_queries() {
     let compiled = Compiled::build(vec![RuleSpec {
-        process_type: ProcessType::NORMALIZE,
+        process_type: Transform::NORMALIZE,
         id: 1,
         expression: "needle".into(),
     }])
@@ -175,19 +175,19 @@ fn single_normalized_literal_uses_literal_queries() {
 fn identity_group_preserves_original_view_proofs() {
     use std::sync::Arc;
 
-    use ProcessType as P;
+    use Transform as P;
 
-    use crate::SimpleMatcher;
+    use crate::Matcher;
 
-    let mut matcher = SimpleMatcher::builder()
-        .add_word(P::NONE, 1, "alpha")
-        .add_word(P::NORMALIZE, 1, "ALPHA")
-        .add_word(P::DELETE, 1, "alpha")
-        .add_word(P::DELETE, 2, "a-b")
-        .add_word(P::NORMALIZE, 3, "beta|alpha")
-        .add_word(P::NONE, 4, "ab|ba")
-        .add_word(P::VARIANT_NORM | P::NORMALIZE, 5, "臺灣|中国")
-        .add_word(P::DELETE | P::NORMALIZE, 6, "alpha")
+    let mut matcher = Matcher::builder()
+        .add_rule(1, P::NONE, "alpha")
+        .add_rule(7, P::NORMALIZE, "ALPHA")
+        .add_rule(8, P::DELETE, "alpha")
+        .add_rule(2, P::DELETE, "a-b")
+        .add_rule(3, P::NORMALIZE, "beta|alpha")
+        .add_rule(4, P::NONE, "ab|ba")
+        .add_rule(5, P::VARIANT_NORM | P::NORMALIZE, "臺灣|中国")
+        .add_rule(6, P::DELETE | P::NORMALIZE, "alpha")
         .build()
         .unwrap();
     let compiled = &matcher.compiled;
@@ -206,25 +206,29 @@ fn identity_group_preserves_original_view_proofs() {
         };
         assert_eq!(groups(Some(mask)), groups(None));
     }
-    let snapshot = |m: &SimpleMatcher, text: &str| {
+    let snapshot = |m: &Matcher, text: &str| {
         let mut ids = Vec::new();
-        m.for_each_match(text, |r| {
-            ids.push((r.word_id, r.word.into_owned()));
-            false
-        });
+        for r in m.find_all(text).into_iter().map(|h| h.id) {
+            ids.push((r, m.rule(r).unwrap().expression.to_owned()));
+        }
         ids.sort_unstable();
         let mut output = m
-            .process(text)
+            .match_ids(text)
             .into_iter()
-            .map(|r| (r.word_id, r.word.into_owned()))
+            .map(|r| (r, m.rule(r).unwrap().expression.to_owned()))
             .collect::<Vec<_>>();
         output.sort_unstable();
         assert_eq!(ids, output);
         assert_eq!(m.is_match(text), !ids.is_empty());
-        assert_eq!(m.find_match(text).is_some(), !ids.is_empty());
-        let first = m
-            .find_first_match(text)
-            .map(|r| (r.start, r.end, r.result.word_id, r.result.word.into_owned()));
+        assert_eq!(m.find_any(text).is_some(), !ids.is_empty());
+        let first = m.find(text).map(|r| {
+            (
+                r.start,
+                r.end,
+                r.id,
+                m.rule(r.id).unwrap().expression.to_owned(),
+            )
+        });
         (ids, first)
     };
     let inputs = [
@@ -249,26 +253,26 @@ fn identity_group_preserves_original_view_proofs() {
 fn identity_group_preserves_thresholds_guards_and_vetoes() {
     use std::sync::Arc;
 
-    use ProcessType as P;
-    let mut matcher = crate::SimpleMatcher::builder()
-        .add_word(P::NONE, 1, r"\bfoo\b&bar~stop")
-        .add_word(P::NORMALIZE, 1, "aba&aba~bad")
-        .add_word(P::DELETE, 2, "a-b&ab~cancel")
-        .add_word(P::DELETE, 3, "中|字&文~错")
+    use Transform as P;
+    let mut matcher = crate::Matcher::builder()
+        .add_rule(1, P::NONE, r"\bfoo\b&bar~stop")
+        .add_rule(4, P::NORMALIZE, "aba&aba~bad")
+        .add_rule(2, P::DELETE, "a-b&ab~cancel")
+        .add_rule(3, P::DELETE, "中|字&文~错")
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Identity(_)));
     assert_eq!(matcher.compiled.input_groups("ababa").len(), 1);
-    let snapshot = |m: &crate::SimpleMatcher, text: &str| {
+    let snapshot = |m: &crate::Matcher, text: &str| {
         let mut words = m
-            .process(text)
+            .match_ids(text)
             .into_iter()
-            .map(|r| r.word.into_owned())
+            .map(|r| m.rule(r).unwrap().expression.to_owned())
             .collect::<Vec<_>>();
         words.sort();
         let first = m
-            .find_first_match(text)
-            .map(|r| (r.start, r.end, r.result.word.into_owned()));
+            .find(text)
+            .map(|r| (r.start, r.end, m.rule(r.id).unwrap().expression.to_owned()));
         (words, first, m.is_match(text))
     };
     let inputs = [
@@ -289,11 +293,11 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
 
 #[test]
 fn one_pipeline_does_not_build_an_identity_group() {
-    use ProcessType as P;
+    use Transform as P;
     for process in [P::NORMALIZE, P::DELETE, P::DELETE | P::NORMALIZE] {
-        let matcher = crate::SimpleMatcher::builder()
-            .add_word(process, 1, "a-b&beta")
-            .add_word(process, 2, "beta")
+        let matcher = crate::Matcher::builder()
+            .add_rule(1, process, "a-b&beta")
+            .add_rule(2, process, "beta")
             .build()
             .unwrap();
         assert!(!matches!(matcher.compiled.input, InputPlan::Identity(_)));
@@ -301,11 +305,9 @@ fn one_pipeline_does_not_build_an_identity_group() {
 }
 
 #[test]
-fn canonical_overwrites_precede_guard_and_threshold_merging() {
-    let matcher = crate::SimpleMatcher::builder()
-        .add_word(ProcessType::Normalize, 7, "stale")
-        .add_word(ProcessType::Normalize | ProcessType::NONE, 7, "invalid|")
-        .add_word(ProcessType::Normalize, 7, r"\bA|a\b&a\b|\ba&\ba|a\b~B~b")
+fn canonical_guard_and_threshold_merging() {
+    let matcher = crate::Matcher::builder()
+        .add_rule(7, Transform::Normalize, r"\bA|a\b&a\b|\ba&\ba|a\b~B~b")
         .build()
         .unwrap();
     for text in ["stale", "a a", "xax a a", "a a a b b"] {

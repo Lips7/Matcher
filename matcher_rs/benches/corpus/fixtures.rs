@@ -1,6 +1,6 @@
 use std::{env, fs, path::PathBuf};
 
-use matcher_rs::ProcessType;
+use matcher_rs::Transform;
 
 pub struct Options {
     root: PathBuf,
@@ -37,10 +37,10 @@ impl Options {
 pub struct Case {
     pub name: &'static str,
     pub documents: String,
-    pub rules: Vec<(ProcessType, u32, String)>,
+    pub rules: Vec<(Transform, u32, String)>,
 }
 
-fn literal_rules<'a>(terms: impl Iterator<Item = &'a str>) -> Vec<(ProcessType, u32, String)> {
+fn literal_rules<'a>(terms: impl Iterator<Item = &'a str>) -> Vec<(Transform, u32, String)> {
     terms
         .enumerate()
         .map(|(id, term)| {
@@ -51,7 +51,7 @@ fn literal_rules<'a>(terms: impl Iterator<Item = &'a str>) -> Vec<(ProcessType, 
                     && !term.ends_with(r"\b"),
                 "invalid literal: {term:?}"
             );
-            (ProcessType::None, id as u32, term.to_owned())
+            (Transform::None, id as u32, term.to_owned())
         })
         .collect()
 }
@@ -140,7 +140,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
         let rules = terms
             .lines()
             .enumerate()
-            .map(|(id, word)| (ProcessType::Normalize, id as u32, word.to_owned()))
+            .map(|(id, word)| (Transform::Normalize, id as u32, word.to_owned()))
             .collect();
         cases.push(Case {
             name: "en-long-normalize-1024",
@@ -161,7 +161,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
         let rules = words
             .iter()
             .enumerate()
-            .map(|(id, word)| (ProcessType::Normalize, id as u32, (*word).to_owned()))
+            .map(|(id, word)| (Transform::Normalize, id as u32, (*word).to_owned()))
             .collect();
         cases.push(Case {
             name,
@@ -170,9 +170,9 @@ pub fn cases(options: &Options) -> Vec<Case> {
         });
     }
     if options.selected("zh-short-mixed") {
-        let normalize = ProcessType::VariantNorm | ProcessType::Normalize;
-        let compact = normalize | ProcessType::Delete;
-        let romanize = ProcessType::RomanizeChar;
+        let normalize = Transform::VariantNorm | Transform::Normalize;
+        let compact = normalize | Transform::Delete;
+        let romanize = Transform::RomanizeChar;
         let rules = [
             (normalize, "播放"),
             (normalize, "播放音乐|放音乐"),

@@ -177,12 +177,11 @@ impl PlainBlocks<'_> {
 
 #[cfg(test)]
 mod tests {
-    use std::borrow::Cow;
 
     use aho_corasick::{AhoCorasick, AhoCorasickKind};
 
     use super::super::{Backend, Index};
-    use crate::{ProcessType, SimpleMatcher, SimpleResult};
+    use crate::{Matcher, Transform};
 
     fn distinct(ids: impl Iterator<Item = usize>, count: usize) -> Vec<usize> {
         let mut seen = vec![false; count];
@@ -214,8 +213,8 @@ mod tests {
         let matcher = words
             .iter()
             .enumerate()
-            .fold(SimpleMatcher::builder(), |b, (id, w)| {
-                b.add_word(ProcessType::NONE, id as u32, w.as_str())
+            .fold(Matcher::builder(), |b, (id, w)| {
+                b.add_rule(id as u32, Transform::NONE, w.as_str())
             })
             .build()
             .unwrap();
@@ -280,21 +279,10 @@ mod tests {
                 false
             });
             assert_eq!(distinct(delivered.into_iter(), words.len()), expected);
-            let mut callback = vec![u32::MAX];
-            matcher.for_each_match(text, |r| {
-                callback.push(r.word_id);
-                false
-            });
-            let mut output = vec![SimpleResult {
-                word_id: u32::MAX,
-                word: Cow::Borrowed("sentinel"),
-            }];
-            matcher.process_into(text, &mut output);
-            assert_eq!(output[0].word, "sentinel");
-            assert_eq!(
-                output.iter().map(|r| r.word_id).collect::<Vec<_>>(),
-                callback
-            );
+            let mut output = vec![u32::MAX];
+            matcher.match_ids_into(text, &mut output);
+            assert_eq!(output[0], u32::MAX);
+            assert_eq!(output[1..], matcher.match_ids(text));
         }
         let long_word = "Z".repeat(65);
         let mut long_words = refs.clone();

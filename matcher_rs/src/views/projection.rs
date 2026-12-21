@@ -1,7 +1,7 @@
 use std::{borrow::Cow, ops::Range};
 
 use super::{
-    ProcessType, TextBuffer,
+    TextBuffer, Transform,
     buffer::CACHE_BYTES,
     mapping::{
         Mapping, NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, ROMANIZE, ROMANIZE_CHAR, Replacement,
@@ -92,7 +92,7 @@ impl<'a> Projected<'a> {
     /// probe misses, without transforming the prefix twice.
     pub(crate) fn resume_one_stage(
         &mut self,
-        pipeline: ProcessType,
+        pipeline: Transform,
         original: &'a str,
         source_offset: usize,
     ) {
@@ -176,11 +176,7 @@ impl<'a> Projected<'a> {
     }
 
     /// Apply the remaining stages while retaining source coordinates.
-    pub(crate) fn then(
-        &self,
-        pipeline: ProcessType,
-        buffer: &mut ProjectionBuffer,
-    ) -> Option<Self> {
+    pub(crate) fn then(&self, pipeline: Transform, buffer: &mut ProjectionBuffer) -> Option<Self> {
         let mut result: Option<Self> = None;
         for stage in pipeline.stages() {
             let Some(next) = result
@@ -429,7 +425,7 @@ mod tests {
 
     #[test]
     fn composed_spans_track_copies_and_partial_syllables_across_deletions() {
-        let pipeline = ProcessType::DELETE | ProcessType::ROMANIZE_CHAR;
+        let pipeline = Transform::DELETE | Transform::ROMANIZE_CHAR;
         let view = pipeline.projected("a!!中-b国c");
         assert_eq!(view.text, "azhongbguoc");
         assert_eq!(view.original(2..4), 3..6);
@@ -444,7 +440,7 @@ mod tests {
             .chain(["a", "中", "b", "国", "c", "文", "d", "字"].repeat(6))
             .collect();
         let source = pieces.concat();
-        for pipeline in [ProcessType::ROMANIZE, ProcessType::ROMANIZE_CHAR] {
+        for pipeline in [Transform::ROMANIZE, Transform::ROMANIZE_CHAR] {
             let view = pipeline.projected(&source);
             assert!(view.spans.len() > 16);
             let mut expected = String::new();
@@ -475,9 +471,9 @@ mod tests {
     #[test]
     fn resume_preserves_equal_width_scalars_and_tracks_deletions_and_expansions() {
         for (original, offset, pipeline) in [
-            ("臺臺臺臺", 6, ProcessType::VARIANT_NORM),
-            ("~~x~y", 2, ProcessType::DELETE),
-            ("ΣΣﬃz", 4, ProcessType::NORMALIZE),
+            ("臺臺臺臺", 6, Transform::VARIANT_NORM),
+            ("~~x~y", 2, Transform::DELETE),
+            ("ΣΣﬃz", 4, Transform::NORMALIZE),
         ] {
             let prefix = Projected::new(&original[..offset]);
             let stage = pipeline.stages().next().unwrap();
@@ -500,8 +496,8 @@ mod tests {
             let prefix = Projected::new(&original[..offset]);
             let mut resumed = prefix.transform(&NORMALIZE).unwrap_or(prefix);
             let prefix_spans = resumed.spans.len();
-            resumed.resume_one_stage(ProcessType::NORMALIZE, original, offset);
-            let full = ProcessType::NORMALIZE.projected(original);
+            resumed.resume_one_stage(Transform::NORMALIZE, original, offset);
+            let full = Transform::NORMALIZE.projected(original);
             assert_eq!(resumed.text, full.text);
             if prefix_spans == 0 {
                 assert!(resumed.has_identity_offsets());
@@ -518,14 +514,14 @@ mod tests {
 
         let original = "abcdef";
         let mut prefix = Projected::new(&original[..3]);
-        prefix.resume_one_stage(ProcessType::NORMALIZE, original, 3);
+        prefix.resume_one_stage(Transform::NORMALIZE, original, 3);
         assert!(matches!(prefix.text, Cow::Borrowed(_)));
         assert!(prefix.has_identity_offsets());
     }
 
     #[test]
     fn cached_projections_preserve_ranges_and_bound_storage() {
-        let pipeline = ProcessType::VARIANT_NORM | ProcessType::DELETE | ProcessType::NORMALIZE;
+        let pipeline = Transform::VARIANT_NORM | Transform::DELETE | Transform::NORMALIZE;
         let small = "㑮~臺ＡＢＣ😀".repeat(8);
         let large = "㑮~臺ＡＢＣ😀".repeat(2048);
         assert!(large.len() > CACHE_BYTES);
@@ -538,7 +534,7 @@ mod tests {
             "~~~",
             &small,
         ] {
-            for pipeline in [pipeline, ProcessType::DELETE, ProcessType::NORMALIZE] {
+            for pipeline in [pipeline, Transform::DELETE, Transform::NORMALIZE] {
                 let fresh = pipeline.projected(text);
                 let cached = pipeline.projected_with(text, &mut buffer);
                 assert_eq!(cached.text, fresh.text);

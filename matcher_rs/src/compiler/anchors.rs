@@ -104,18 +104,18 @@ impl Group {
 
 #[cfg(test)]
 mod tests {
-    use crate::{ProcessType, SimpleMatcher};
+    use crate::{Matcher, Transform};
 
-    fn dictionary(extra: &str) -> SimpleMatcher {
-        let builder = (0..128).fold(SimpleMatcher::builder(), |builder, i| {
-            builder.add_word(
-                ProcessType::NORMALIZE,
+    fn dictionary(extra: &str) -> Matcher {
+        let builder = (0..128).fold(Matcher::builder(), |builder, i| {
+            builder.add_rule(
                 i + 10,
+                Transform::NORMALIZE,
                 format!("common&tag{i:03}~blocked"),
             )
         });
         builder
-            .add_word(ProcessType::NORMALIZE, 3, extra)
+            .add_rule(3, Transform::NORMALIZE, extra)
             .build()
             .unwrap()
     }
@@ -132,39 +132,32 @@ mod tests {
             ("tag002", &[]),
             ("common tag001", &[11]),
         ] {
-            let mut ids = Vec::new();
-            matcher.for_each_match(text, |h| {
-                ids.push(h.word_id);
-                false
-            });
+            let mut ids: Vec<_> = matcher.find_all(text).into_iter().map(|h| h.id).collect();
             ids.sort_unstable();
             assert_eq!(ids, expected);
             assert_eq!(matcher.is_match(text), !expected.is_empty());
-            assert_eq!(
-                matcher.find_first_match(text).is_some(),
-                !expected.is_empty()
-            );
-            let any = matcher.find_match(text);
+            assert_eq!(matcher.find(text).is_some(), !expected.is_empty());
+            let any = matcher.find_any(text);
             assert_eq!(any.is_some(), !expected.is_empty());
             if let Some(hit) = any {
-                assert!(expected.contains(&hit.word_id));
+                assert!(expected.contains(&hit));
             }
         }
     }
 
     #[test]
     fn anchored_results_ignore_prior_matcher_vetoes() {
-        let other = SimpleMatcher::builder()
-            .add_word(ProcessType::NONE, 1, "common~blocked")
+        let other = Matcher::builder()
+            .add_rule(1, Transform::NONE, "common~blocked")
             .build()
             .unwrap();
         let matcher = dictionary("common&other~tag001");
         // Reuse the same thread's scratch. The first local rule was vetoed
         // by the previous matcher, but this scan has its own final evidence.
-        assert!(other.process("common blocked").is_empty());
-        assert_eq!(matcher.find_match("common other").unwrap().word_id, 3);
-        assert_eq!(matcher.process("common other")[0].word_id, 3);
-        assert!(matcher.process("common").is_empty());
+        assert!(other.match_ids("common blocked").is_empty());
+        assert_eq!(matcher.find_any("common other").unwrap(), 3);
+        assert_eq!(matcher.match_ids("common other")[0], 3);
+        assert!(matcher.match_ids("common").is_empty());
     }
 
     #[test]
@@ -173,18 +166,14 @@ mod tests {
         // Both proofs start at the same source offset. The earlier end wins,
         // even though the corresponding rule has the larger ID.
         let text = "🙂ＣＯＭＭＯＮ TAG002 other tag002";
-        let first = matcher.find_first_match(text).unwrap();
-        assert_eq!(first.result.word_id, 12);
+        let first = matcher.find(text).unwrap();
+        assert_eq!(first.id, 12);
         assert_eq!(&text[first.start..first.end], "ＣＯＭＭＯＮ TAG002");
         let late = format!("{text} blocked");
-        let other = matcher.find_first_match(&late).unwrap();
-        assert_eq!(other.result.word_id, 3);
+        let other = matcher.find(&late).unwrap();
+        assert_eq!(other.id, 3);
         assert_eq!(&late[other.start..other.end], "ＣＯＭＭＯＮ TAG002 other");
-        assert!(
-            matcher
-                .find_first_match(&format!("{late} tag001"))
-                .is_none()
-        );
+        assert!(matcher.find(&format!("{late} tag001")).is_none());
     }
 
     #[test]

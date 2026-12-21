@@ -8,7 +8,7 @@ fn main() {
     let data = PathBuf::from("process_map");
     println!("cargo:rerun-if-changed=process_map");
 
-    // Bits correspond to ProcessType. Scalars outside the BMP use the full
+    // Bits correspond to Transform. Scalars outside the BMP use the full
     // mapping lookup at runtime.
     let mut bmp_mask = vec![0u8; 0x10000];
     for (name, sources, prefix, bit) in [

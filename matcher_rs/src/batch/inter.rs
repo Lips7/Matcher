@@ -6,7 +6,7 @@ use aho_corasick::{
 };
 
 use crate::{
-    Compiled, SimpleResult,
+    Compiled, RuleId,
     query::{Bitmap, Seen},
     search::{BatchDfa, MIN_BLOCK_BYTES},
 };
@@ -44,11 +44,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) -
     true
 }
 
-pub(crate) fn find<'a>(
-    texts: &[&str],
-    compiled: &'a Compiled,
-    output: &mut [Option<SimpleResult<'a>>],
-) -> bool {
+pub(crate) fn find(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) -> bool {
     let Some(batch) = eligible(texts, compiled) else {
         return false;
     };
@@ -56,7 +52,7 @@ pub(crate) fn find<'a>(
         return false;
     };
     first(batch, texts, output, |dfa, state| {
-        Some(rules.matching(dfa.match_pattern(state, 0).as_usize()))
+        Some(rules.id(dfa.match_pattern(state, 0).as_usize()))
     });
     true
 }
@@ -79,11 +75,11 @@ pub(crate) fn exhaustive<'a>(
         .then_some((rules, batch))
 }
 
-pub(crate) fn process<'a, 't>(
+pub(crate) fn process<'t>(
     texts: &[&'t str],
-    compiled: &'a Compiled,
-    output: &mut [Vec<SimpleResult<'a>>],
-    fallback: impl Fn(&'t str) -> Vec<SimpleResult<'a>>,
+    compiled: &Compiled,
+    output: &mut [Vec<RuleId>],
+    fallback: impl Fn(&'t str) -> Vec<RuleId>,
 ) -> bool {
     let Some((rules, batch)) = exhaustive(texts, compiled) else {
         return false;
@@ -102,7 +98,7 @@ pub(crate) fn process<'a, 't>(
         for i in 0..dfa.match_len(state) {
             let pattern = dfa.match_pattern(state, i).as_usize();
             if seen[lane].insert(pattern) {
-                output[id].push(rules.matching(pattern));
+                output[id].push(rules.id(pattern));
             }
         }
         output[id].len() == rules.len()
@@ -112,7 +108,7 @@ pub(crate) fn process<'a, 't>(
 
 #[cfg(test)]
 mod tests {
-    use crate::{ProcessType, SimpleMatcher};
+    use crate::{Matcher, Transform};
 
     #[test]
     fn non_ascii_starts_skip_only_the_prefix_of_each_document() {
@@ -123,8 +119,8 @@ mod tests {
         let matcher = words
             .iter()
             .enumerate()
-            .fold(SimpleMatcher::builder(), |b, (i, w)| {
-                b.add_word(ProcessType::None, i as u32, *w)
+            .fold(Matcher::builder(), |b, (i, w)| {
+                b.add_rule(i as u32, Transform::None, *w)
             })
             .build()
             .unwrap();
@@ -139,12 +135,12 @@ mod tests {
             docs.map(|s| matcher.is_match(s))
         );
         assert_eq!(
-            matcher.batch_find_match(&docs),
-            docs.map(|s| matcher.find_match(s))
+            matcher.batch_find_any(&docs),
+            docs.map(|s| matcher.find_any(s))
         );
         assert_eq!(
-            matcher.batch_process(&docs),
-            docs.map(|s| matcher.process(s))
+            matcher.batch_match_ids(&docs),
+            docs.map(|s| matcher.match_ids(s))
         );
     }
 
@@ -158,8 +154,8 @@ mod tests {
         let matcher = words
             .iter()
             .enumerate()
-            .fold(SimpleMatcher::builder(), |b, (i, word)| {
-                b.add_word(ProcessType::None, 10 + (i as u32) * 7, word)
+            .fold(Matcher::builder(), |b, (i, word)| {
+                b.add_rule(10 + (i as u32) * 7, Transform::None, word)
             })
             .build()
             .unwrap();
@@ -168,17 +164,14 @@ mod tests {
             "abc", "中abc", "", "word127", "no match", "babc", "ab", "abcabc", "中", "word000",
         ];
         for n in [0, 1, 7, 8, docs.len()] {
-            let expected: Vec<_> = docs[..n]
-                .iter()
-                .map(|doc| matcher.find_match(doc))
-                .collect();
-            assert_eq!(matcher.batch_find_match(&docs[..n]), expected);
+            let expected: Vec<_> = docs[..n].iter().map(|doc| matcher.find_any(doc)).collect();
+            assert_eq!(matcher.batch_find_any(&docs[..n]), expected);
         }
-        let general = SimpleMatcher::builder()
-            .add_word(ProcessType::Normalize, 123, "abc")
+        let general = Matcher::builder()
+            .add_rule(123, Transform::Normalize, "abc")
             .build()
             .unwrap();
-        let expected: Vec<_> = docs.iter().map(|doc| general.find_match(doc)).collect();
-        assert_eq!(general.batch_find_match(&docs), expected);
+        let expected: Vec<_> = docs.iter().map(|doc| general.find_any(doc)).collect();
+        assert_eq!(general.batch_find_any(&docs), expected);
     }
 }
