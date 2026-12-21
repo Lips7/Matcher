@@ -36,13 +36,22 @@ pub(super) fn select(literals: &[&str]) -> Plan {
             return Plan::Dfa;
         }
         // Sorted UTF-8 puts non-ASCII starts last. A mixed dictionary
-        // that exceeds the DFA budget can still use a compact byte trie.
+        // outside the DFA budget benefits from one transition per CJK scalar.
         return if literals
             .last()
             .is_some_and(|s| s.as_bytes().first().is_some_and(|b| !b.is_ascii()))
             && bytewise()
         {
-            Plan::Bytewise
+            let split = literals.partition_point(|s| s.as_bytes()[0].is_ascii());
+            let tail = &literals[split..];
+            if dense_initials(tail)
+                && cjk_eligible(tail)
+                && literals[..split].iter().all(|s| s.is_ascii())
+            {
+                Plan::Charwise(None)
+            } else {
+                Plan::Bytewise
+            }
         } else {
             Plan::Auto
         };
@@ -192,6 +201,54 @@ fn is_cjk(ch: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mixed_dense_cjk_uses_full_character_scan() {
+        use std::ops::ControlFlow;
+
+        use aho_corasick::AhoCorasick;
+
+        use crate::search::Index;
+        let mut words = ["aa", "aaaa", "bbbb", "cccc", "dddd"]
+            .map(str::to_owned)
+            .to_vec();
+        words.extend((0..4096).map(|i| {
+            let ch = char::from_u32(0x4e00 + i).unwrap();
+            format!("{ch}词语")
+        }));
+        words.sort_unstable();
+        let refs = words.iter().map(String::as_str).collect::<Vec<_>>();
+        assert_eq!(select(&refs), Plan::Charwise(None));
+        let index = Index::build(&refs, false).unwrap();
+        assert!(matches!(&index, Index::Charwise(inner) if inner.ascii_start));
+        let reference = AhoCorasick::new(&refs).unwrap();
+        for text in [
+            String::new(),
+            "nothing ASCII".into(),
+            "aaaa bbbb cccc dddd".into(),
+            format!("😀aa{}词语bbbb", char::from_u32(0x4e00 + 42).unwrap()),
+            format!("{}aaaa", "x".repeat(8192)),
+            format!("{}词语", char::from_u32(0x4e00 + 4095).unwrap()),
+        ] {
+            assert_eq!(index.is_match(&text), reference.is_match(&text));
+            assert_eq!(
+                index.first_pattern(&text),
+                reference.find(&text).map(|m| m.pattern().as_usize())
+            );
+            let mut got = Vec::new();
+            let _: ControlFlow<()> = index.occurrences(&text, |id, span| {
+                got.push((id, span.start, span.end));
+                ControlFlow::Continue(())
+            });
+            let mut expected = reference
+                .find_overlapping_iter(&text)
+                .map(|m| (m.pattern().as_usize(), m.start(), m.end()))
+                .collect::<Vec<_>>();
+            got.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(got, expected);
+        }
+    }
 
     #[test]
     fn small_dictionaries_still_respect_transition_cost() {

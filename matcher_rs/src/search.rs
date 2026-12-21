@@ -47,6 +47,7 @@ pub(crate) struct DoubleArray<T> {
     max_len: usize,
     stream_dense: bool,
     required_final: Option<char>,
+    ascii_start: bool,
 }
 
 impl<T> DoubleArray<T> {
@@ -57,6 +58,7 @@ impl<T> DoubleArray<T> {
             max_len: literals.iter().map(|s| s.len()).max().unwrap_or(0),
             stream_dense: false,
             required_final: None,
+            ascii_start: false,
         }
     }
 

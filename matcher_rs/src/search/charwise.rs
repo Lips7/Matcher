@@ -1,4 +1,4 @@
-//! Character automata for large CJK dictionaries without a small byte filter.
+//! Character automata for diverse CJK and mixed dictionaries.
 
 use std::ops::{ControlFlow, Range};
 
@@ -19,6 +19,7 @@ impl Charwise {
         // cost only, so other input orders still preserve match results.
         result.stream_dense = super::plan::dense_initials(literals);
         result.required_final = required_final;
+        result.ascii_start = literals.iter().any(|s| s.as_bytes()[0].is_ascii());
         Some(result)
     }
 
@@ -26,6 +27,9 @@ impl Charwise {
     /// scalar or end later. Keep enough bytes before it for the longest rule.
     #[inline]
     fn scan_suffix<'a>(&self, text: &'a str) -> Option<(usize, &'a str)> {
+        if self.ascii_start {
+            return (!text.is_empty()).then_some((0, text));
+        }
         let mut start = 0;
         if text.len() >= 4_096
             && let Some(last) = self.required_final
@@ -54,7 +58,8 @@ impl Charwise {
     #[inline]
     pub(super) fn is_match(&self, text: &str) -> bool {
         if !self.stream_dense {
-            return ascii_prefix(text)
+            return self
+                .scan_suffix(text)
                 .is_some_and(|(_, suffix)| self.index.find_iter(suffix).next().is_some());
         }
         self.dense_first(text).is_some()
@@ -63,7 +68,7 @@ impl Charwise {
     #[inline]
     pub(super) fn first_pattern(&self, text: &str) -> Option<usize> {
         if !self.stream_dense {
-            let (_, suffix) = ascii_prefix(text)?;
+            let (_, suffix) = self.scan_suffix(text)?;
             return self
                 .index
                 .find_iter(suffix)
