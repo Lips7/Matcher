@@ -91,8 +91,8 @@ impl Index {
                 .iter()
                 .enumerate()
                 .max_by_key(|(_, word)| word.len())
-                .unwrap()
-                .0
+                .filter(|(_, word)| word.len() > literals[0].len())
+                .map_or(0, |(id, _)| id)
         } else {
             0
         };
