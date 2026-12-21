@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a v2 benchmark tier and compare it with its last successful run."""
+"""Run a Matcher benchmark tier and compare it with its last successful run."""
 
 import argparse
 import csv
@@ -130,7 +130,7 @@ def write_report(out, rows, deltas, metadata, prior=None):
         for key, (value, proof) in sorted(rows.items()):
             writer.writerow((*key, unit(key[2]), value, prior[key][0] if prior else "", proof,
                              f"{deltas[key]:+.4f}" if key in deltas else ""))
-    lines = [f"# Matcher v2: {metadata['tier']}", "", metadata["comparison"], "",
+    lines = [f"# Matcher benchmark · {metadata['tier']}", "", metadata["comparison"], "",
              "Positive deltas mean more time or memory than the previous run.", "",
              "## Median delta by suite and query", "", "| Suite | Query | Cases | Delta |",
              "|---|---|---:|---:|"]
