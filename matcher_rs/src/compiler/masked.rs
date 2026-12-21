@@ -35,6 +35,7 @@ impl RuleMasks {
         }
     }
 
+    #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
         size_of::<Self>() + self.patterns.capacity() * size_of::<[u64; 4]>()
     }

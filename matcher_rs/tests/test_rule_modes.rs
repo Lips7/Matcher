@@ -14,8 +14,8 @@ fn literal_metadata_round_trips_without_parsing_operators() {
     assert!(!m.is_match("T..AT cat bad"));
     assert_eq!(m.rule(0).unwrap().expression, "|=AT&T");
     assert_eq!(m.rule(6).unwrap().expression, "x");
-    let copy = m
-        .rules()
+    let copy = (0..terms.len() as u32)
+        .map(|id| m.rule(id).unwrap())
         .fold(Matcher::builder(), |b, r| {
             b.add_rule(r.id, r.transform, r.expression)
         })
@@ -28,7 +28,9 @@ fn literal_metadata_round_trips_without_parsing_operators() {
     #[cfg(feature = "serde")]
     {
         let restored: Matcher = serde_json::from_slice(&serde_json::to_vec(&m).unwrap()).unwrap();
-        assert!(m.rules().eq(restored.rules()));
+        for id in 0..terms.len() as u32 {
+            assert_eq!(m.rule(id), restored.rule(id));
+        }
         assert_eq!(m.batch_find(&terms), restored.batch_find(&terms));
     }
 }

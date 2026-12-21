@@ -8,7 +8,6 @@ on:
       - 'matcher_rs/**'
       - 'matcher_py/**'
       - 'matcher_java/**'
-      - 'matcher_c/**'
       - 'scripts/**'
       - '.github/workflows/test.yml'
       - 'Justfile'
@@ -19,7 +18,6 @@ on:
       - 'matcher_rs/**'
       - 'matcher_py/**'
       - 'matcher_java/**'
-      - 'matcher_c/**'
       - 'scripts/**'
       - '.github/workflows/test.yml'
       - 'Justfile'
@@ -49,11 +47,15 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all -- --check
+      - if: matrix.runner == 'ubuntu-latest'
+        run: cargo fmt --all -- --check
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --locked -p matcher_rs --no-default-features
+      - if: matrix.runner == 'ubuntu-latest'
+        run: cargo test --locked -p matcher_rs --features serde
       - run: cargo test --locked --workspace --all-features
-      - run: cargo doc --locked --workspace --all-features --no-deps --document-private-items
+      - if: matrix.runner == 'ubuntu-latest'
+        run: cargo doc --locked --workspace --all-features --no-deps --document-private-items
 
   bindings:
     runs-on: macos-latest
@@ -61,10 +63,7 @@ jobs:
       MATCHER_BACKEND: llvm
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v5
         with:
@@ -75,4 +74,4 @@ jobs:
           java-version: '21'
       - uses: astral-sh/setup-uv@v6
       - uses: extractions/setup-just@v2
-      - run: just test
+      - run: just test-bindings test-scripts

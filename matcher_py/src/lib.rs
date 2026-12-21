@@ -147,21 +147,17 @@ impl PyMatcher {
         compile(builder)
     }
 
-    fn __getnewargs__(&self, py: Python<'_>) -> PyResult<(Py<PyBytes>,)> {
+    fn __reduce__(&self, py: Python<'_>) -> PyResult<(Py<PyType>, (Py<PyBytes>,))> {
         let bytes =
             sonic_rs::to_vec(&self.matcher).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        Ok((PyBytes::new(py, &bytes).into(),))
-    }
-
-    fn __reduce__(&self, py: Python<'_>) -> PyResult<(Py<PyType>, (Py<PyBytes>,))> {
         Ok((
             py.get_type::<PyMatcher>().unbind(),
-            self.__getnewargs__(py)?,
+            (PyBytes::new(py, &bytes).into(),),
         ))
     }
 
     fn __repr__(&self) -> String {
-        format!("Matcher(rules={})", self.matcher.rules().len())
+        format!("{:?}", self.matcher)
     }
 
     fn rule(&self, id: u32) -> Option<PyRule> {
@@ -170,25 +166,6 @@ impl PyMatcher {
             expression: rule.expression.to_owned(),
             transform: rule.transform,
         })
-    }
-
-    /// Summarize the compiled rule count and transformation flags.
-    fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let stats = PyDict::new(py);
-        stats.set_item("rule_count", self.matcher.rules().len())?;
-        let mut transforms: Vec<u32> = self
-            .matcher
-            .rules()
-            .map(|rule| u32::from(rule.transform.bits()))
-            .collect();
-        transforms.sort_unstable();
-        transforms.dedup();
-        stats.set_item("transforms", transforms)?;
-        Ok(stats)
-    }
-
-    fn heap_bytes(&self) -> usize {
-        self.matcher.heap_bytes()
     }
 
     fn is_match(&self, py: Python<'_>, text: &str) -> bool {
@@ -215,44 +192,43 @@ impl PyMatcher {
     }
 
     fn batch_is_match(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<bool> {
-        py.detach(|| {
-            let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            self.matcher.batch_is_match(&refs)
-        })
+        self.batch(py, texts, Matcher::batch_is_match)
     }
 
     fn batch_find_any(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Option<u32>> {
-        py.detach(|| {
-            let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            self.matcher.batch_find_any(&refs)
-        })
+        self.batch(py, texts, Matcher::batch_find_any)
     }
 
     fn batch_match_ids(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<u32>> {
-        py.detach(|| {
-            let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            self.matcher.batch_match_ids(&refs)
-        })
+        self.batch(py, texts, Matcher::batch_match_ids)
     }
 
     fn batch_find(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Option<PyMatch>> {
-        py.detach(|| {
-            let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            self.matcher.batch_find(&refs)
-        })
-        .into_iter()
-        .map(|hit| hit.map(Into::into))
-        .collect()
+        self.batch(py, texts, Matcher::batch_find)
+            .into_iter()
+            .map(|hit| hit.map(Into::into))
+            .collect()
     }
 
     fn batch_find_all(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<PyMatch>> {
+        self.batch(py, texts, Matcher::batch_find_all)
+            .into_iter()
+            .map(|row| row.into_iter().map(Into::into).collect())
+            .collect()
+    }
+}
+
+impl PyMatcher {
+    fn batch<T: Send>(
+        &self,
+        py: Python<'_>,
+        texts: Vec<PyBackedStr>,
+        query: impl FnOnce(&Matcher, &[&str]) -> T + Send,
+    ) -> T {
         py.detach(|| {
             let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            self.matcher.batch_find_all(&refs)
+            query(&self.matcher, &refs)
         })
-        .into_iter()
-        .map(|row| row.into_iter().map(Into::into).collect())
-        .collect()
     }
 }
 

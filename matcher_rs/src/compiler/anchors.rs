@@ -10,6 +10,7 @@ pub(crate) struct AnchorPlan {
 }
 
 impl AnchorPlan {
+    #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
         size_of::<Self>()
             + (self.terms.capacity()

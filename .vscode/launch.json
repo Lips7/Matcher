@@ -69,18 +69,6 @@
             },
             "args": [],
             "cwd": "${workspaceFolder}/matcher_rs"
-        },
-        {
-            "name": "C: Debug test_matcher",
-            "type": "lldb",
-            "request": "launch",
-            "program": "${workspaceFolder}/matcher_c/tests/test_matcher",
-            "args": [],
-            "cwd": "${workspaceFolder}/matcher_c",
-            "env": {
-                "DYLD_LIBRARY_PATH": "${workspaceFolder}/matcher_c",
-                "LD_LIBRARY_PATH": "${workspaceFolder}/matcher_c"
-            }
         }
     ]
 }

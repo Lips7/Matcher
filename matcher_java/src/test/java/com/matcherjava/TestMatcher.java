@@ -12,6 +12,44 @@ import org.junit.Test;
 
 public class TestMatcher {
   @Test
+  public void builderRemainsUsableAfterInvalidAddsAndBuilds() {
+    MatcherBuilder builder = new MatcherBuilder().addLiteral(1, Transform.NONE, "猫");
+    assertThrowsInvalid(() -> builder.addRule(2, Transform.NONE, "\uD800"));
+    assertThrowsInvalid(() -> builder.addRule(2, 0, "bad"));
+    builder.addRule(1, Transform.NONE, "duplicate");
+    try {
+      builder.build();
+      fail("Duplicate ID accepted");
+    } catch (RuntimeException expected) {
+      // Native compilation rejected the duplicate.
+    }
+    builder.addLiteral(1, Transform.NONE, "猫");
+    try (Matcher first = builder.build()) {
+      try {
+        builder.build();
+        fail("Empty builder accepted");
+      } catch (IllegalStateException expected) {
+        // Builder was cleared.
+      }
+      builder.addRule(2, Transform.NONE, "dog");
+      try (Matcher second = builder.build()) {
+        assertTrue(first.isMatch("猫"));
+        assertFalse(first.isMatch("dog"));
+        assertTrue(second.isMatch("dog"));
+        assertFalse(second.isMatch("猫"));
+      }
+    }
+  }
+
+  @Test
+  public void explicitJson() {
+    byte[] json = "{\"1\":{\"42\":\"猫\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    try (Matcher matcher = new Matcher(json)) {
+      assertEquals(42, matcher.findAny("猫").orElseThrow());
+    }
+  }
+
+  @Test
   public void literalRules() {
     try (Matcher matcher = new MatcherBuilder()
         .addLiteral(1, Transform.NONE, "AT&T")
@@ -103,9 +141,9 @@ public class TestMatcher {
     }
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test(expected = RuntimeException.class)
   public void duplicateIds() {
-    new MatcherBuilder().addRule(1, Transform.NONE, "a").addRule(1, Transform.DELETE, "b");
+    new MatcherBuilder().addRule(1, Transform.NONE, "a").addRule(1, Transform.DELETE, "b").build();
   }
 
   @Test(expected = IllegalArgumentException.class)

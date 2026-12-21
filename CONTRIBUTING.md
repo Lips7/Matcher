@@ -7,7 +7,7 @@ Install rustup and just. The repository selects stable Rust in
 available and place its artifacts in `target/forge`; Cargo uses `target`.
 Use `MATCHER_BACKEND=llvm just test` to exercise the Cargo fallback.
 
-To build and test all languages, install uv, Python, JDK 21 and a C compiler.
+To build and test all languages, install uv, Python and JDK 21.
 Use the checked-in Maven wrapper for Java. The optional coverage and fuzz
 tasks require `cargo-tarpaulin` and `cargo-fuzz`, respectively. Fuzzing uses `cargo +nightly`. On non-Apple AArch64, use
 `RUSTFLAGS="--cfg matcher_nightly_sve" cargo +nightly test -p matcher_rs`
@@ -34,13 +34,14 @@ just check          # Type-check all workspace targets
 just fmt            # Auto-format all Rust code
 just test-quick     # Default-feature Rust tests
 just test-rs        # Core feature checks and doctests
+just test-bindings  # Python and Java integration tests
 just test-scripts   # Check workspace and binding versions
-just test           # Rust, Python, Java, C and release versions
+just test           # Rust, Python, Java and release versions
 ```
 
-Run `just build` to prepare all bindings. Use `just build-native` for the C
-and Java libraries, or `just build-py` to install a release build into `matcher_py/.venv`. During development, use
-`just test-py`, `just test-java` or `just test-c` to exercise one integration.
+Run `just build` to prepare all bindings. Use `just build-java` for the JNI
+library or `just build-py` to install a release build into `matcher_py/.venv`.
+Use `just test-py` or `just test-java` to exercise one integration.
 When changing a query, cover the Rust contract first and check the corresponding
 binding results, including UTF-8 offsets and empty input.
 
@@ -60,7 +61,7 @@ Use the format: `scope: concise imperative summary`
 
 ```
 fix: correct Romanize boundary handling for multi-char sequences
-feat: add batch_match_ids method to C bindings
+feat: add batch_match_ids to Python bindings
 refactor: share candidate filtering across exhaustive queries
 docs: explain when the compiler selects a literal probe
 test: cover Delete matches across view boundaries
@@ -76,7 +77,7 @@ test: cover Delete matches across view boundaries
 ### Benchmarking
 
 Use `just bench-quick` for a smoke run, `just bench` for the standard suite,
-and `just bench-full` for extended coverage. Use `just bench-matrix`,
+and `just bench-full` for extended coverage. Use `just bench-matrix tiny-hit` (or omit the filter for all matrix cases),
 `just bench-corpus`, `just bench-corpus-parallel`, and `just bench-batch` for
 focused diagnostics. `RAYON_NUM_THREADS=4 just bench-batch` reports per-document
 latency, batch throughput on the caller and on one or four workers, and scaling
@@ -106,14 +107,13 @@ From `matcher_py`, build a wheel with `uv run maturin build --release --locked -
 and a source distribution with `uv run maturin sdist --out dist`.
 The tag workflow checks versions with
 `scripts/bump-version.sh --check vX.Y.Z` before building. Only `matcher_rs`
-and Python distributions are published. C and Java are built from source.
+and Python distributions are published. Build Java from source.
 
 ## Project Structure
 
 - `matcher_rs/` — Core Rust library (all algorithms)
 - `matcher_py/` — Python bindings (PyO3)
 - `matcher_java/` — Java bindings (JNI)
-- `matcher_c/` — C FFI bindings
 
 See [DESIGN.md](./DESIGN.md) for the architectural walkthrough.
 

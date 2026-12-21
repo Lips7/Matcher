@@ -2,9 +2,8 @@
 
 Matcher compiles a set of Unicode text rules once and runs them against UTF-8
 messages or documents. The Rust core provides existence, exhaustive and
-earliest-position queries. The workspace includes [Rust](matcher_rs/README.md),
-[Python](matcher_py/README.md), [Java](matcher_java/README.md) and
-[C](matcher_c/README.md). All four use the same compiled rules.
+earliest-position queries. The [Rust core](matcher_rs/README.md) powers both the
+[Python](matcher_py/README.md) and [Java](matcher_java/README.md) bindings.
 
 ## Quick start
 

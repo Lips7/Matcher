@@ -21,7 +21,7 @@ public final class Matcher implements AutoCloseable, Serializable {
   private final transient Cleaner.Cleanable cleanable;
   private final transient ReentrantReadWriteLock lifecycle = new ReentrantReadWriteLock();
 
-  /** Constructs a matcher from a serialized rule table. */
+  /** Constructs a matcher from a UTF-8 JSON rule table. */
   public Matcher(byte[] configBytes) {
     this(MatcherJava.create(Objects.requireNonNull(configBytes, "configBytes")));
   }

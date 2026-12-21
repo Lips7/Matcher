@@ -38,7 +38,7 @@ if hit is not None:
 
 IDs must be globally unique across transformations. `rule(id)` returns the original expression and canonical transform, or `None`. `find` returns a match with an ID and half-open UTF-8 byte offsets in the original text. `find_all` returns one earliest proof per matching rule, in unspecified order. `match_ids` returns IDs in unspecified order; `find_any` returns any matching ID or `None`.
 
-The batch methods `batch_is_match`, `batch_find_any`, `batch_match_ids`, `batch_find`, and `batch_find_all` return results in input order. Queries release the GIL and can run concurrently on the same matcher. `heap_bytes()` estimates compiled heap usage.
+The batch methods `batch_is_match`, `batch_find_any`, `batch_match_ids`, `batch_find`, and `batch_find_all` return results in input order. Queries release the GIL and can run concurrently on the same matcher.
 
 Construct directly from a nested dict or JSON bytes:
 
@@ -55,30 +55,11 @@ Matchers also support pickle. The builder drains its rules on every build attemp
 
 ### Transform
 
-* `NONE`: No transformation.
-* `VARIANT_NORM`: CJK variant normalization. Based on [VARIANT_NORM](../matcher_rs/process_map/VARIANT_NORM.txt).
-  * `測試` -> `测试`
-  * `現⾝` -> `现身`
-* `DELETE`: Delete all punctuation, special characters, separator characters, and configured control/format codepoints. Based on [TEXT_DELETE](../matcher_rs/process_map/TEXT-DELETE.txt).
-  * `hello, world!` -> `helloworld`
-  * `《你∷好》` -> `你好`
-* `NORMALIZE`: Apply scalar NFKC normalization and case folding.
-  * `ＡＢⅣ①℉` -> `abiv1°f`
-  * `ⅠⅡⅢ` -> `iiiiii`
-* `ROMANIZE`: Convert CJK characters to space-separated romanization (Pinyin, Romaji, RR). Based on [ROMANIZE](../matcher_rs/process_map/ROMANIZE.txt).
-  * `你好` -> ` ni  hao `
-  * `西安` -> ` xi  an `
-* `ROMANIZE_CHAR`: Convert CJK characters to romanized form without boundary spaces. Based on [ROMANIZE](../matcher_rs/process_map/ROMANIZE.txt).
-  * `你好` -> `nihao`
-  * `西安` -> `xian`
-* `EMOJI_NORM`: Convert emoji to English words (CLDR short names) and strip modifiers. Based on [EMOJI_NORM](../matcher_rs/process_map/EMOJI_NORM.txt).
-  * `👍🏽` -> `thumbs_up`
-  * `🔥` -> `fire`
-* `DIACRITIC` (128), `CONFUSABLE` (256), and `NUMBER` (512): strip diacritics, map confusable characters, and normalize numbers respectively.
+See [Choosing transforms](../matcher_rs/README.md#choosing-transforms) for transform semantics and ordering.
 
-`Transform` is a Python `enum.IntFlag`. Combine flags with `|`. Values are validated when rules are added. `NONE` is removed from combinations containing other flags. Pre-defined combinations like `DELETE_NORMALIZE` and `VARIANT_NORM_DELETE_NORMALIZE` are provided for convenience.
+`Transform` is a Python `enum.IntFlag`. Combine flags with `|`. Values are validated when rules are added. Pre-defined combinations like `DELETE_NORMALIZE` and `VARIANT_NORM_DELETE_NORMALIZE` are provided for convenience.
 
-When both romanization modes are set, `ROMANIZE` wins. See [transform order and limitations](../matcher_rs/README.md#choosing-transforms).
+Use `MatcherBuilder.add_literal(id, transform, text)` to add text containing rule operators literally. Rule metadata exposes the encoded expression, such as `|=AT&T`.
 
 ## Error Handling
 
@@ -96,5 +77,3 @@ Contributions to `matcher_py` are welcome! If you find a bug or have a feature r
 ## More Information
 
 For more details, visit the [GitHub repository](https://github.com/Lips7/Matcher).
-
-Use `MatcherBuilder.add_literal(id, transform, text)` to add text containing rule operators literally. Rule metadata exposes the encoded expression, such as `|=AT&T`.

@@ -28,8 +28,8 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 IDs must be unique across all transforms. Both zero and `u32::MAX` are
 valid. Use `Transform::checked(bits)` to validate external flags. `NONE`
 is discarded when combined with other flags. `Matcher::new(&table)`
-accepts nested maps keyed by transform and ID. `matcher.rules()` iterates
-over the compiled metadata without copying expressions.
+accepts nested maps keyed by transform and ID. `matcher.rule(id)` borrows
+the stored expression and returns the canonical transform for that ID.
 
 With the optional `serde` feature, deserialize a nested map such as
 `{"1":{"8":"cat|dog&food~spoiled"}}` directly into `Matcher`. Serializing

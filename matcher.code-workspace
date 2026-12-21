@@ -19,7 +19,13 @@
             {
                 "name": "MatcherJavaConfig",
                 "vmArgs": [
-                    "-Djava.library.path=${workspaceFolder:Matcher}/matcher_java/src/main/resources"
+                    "-Djava.library.path=${workspaceFolder:Matcher}/target/release"
+                ]
+            },
+            {
+                "name": "MatcherJavaForge",
+                "vmArgs": [
+                    "-Djava.library.path=${workspaceFolder:Matcher}/target/forge/release"
                 ]
             }
         ],
@@ -134,12 +140,6 @@
                 "group": "test"
             },
             {
-                "label": "test-c",
-                "type": "shell",
-                "command": "just test-c",
-                "group": "test"
-            },
-            {
                 "label": "lint",
                 "type": "shell",
                 "command": "just lint-check",
@@ -153,7 +153,7 @@
             {
                 "label": "bench (smoke)",
                 "type": "shell",
-                "command": "just bench tiny-hit"
+                "command": "just bench-matrix tiny-hit"
             },
             {
                 "label": "coverage",

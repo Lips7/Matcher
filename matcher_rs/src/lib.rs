@@ -17,8 +17,6 @@ mod matcher;
 mod query;
 mod search;
 mod syntax;
-#[cfg(feature = "serde")]
-mod table;
 mod views;
 
 use std::sync::Arc;
@@ -92,9 +90,7 @@ pub struct Matcher {
 
 impl std::fmt::Debug for Matcher {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Matcher")
-            .field("rule_count", &self.compiled.rule_count())
-            .finish_non_exhaustive()
+        write!(f, "Matcher(rules={})", self.compiled.rule_count())
     }
 }
 
@@ -103,10 +99,8 @@ impl Matcher {
         self.compiled.rule(id)
     }
 
-    pub fn rules(&self) -> impl ExactSizeIterator<Item = Rule<'_>> {
-        self.compiled.rules()
-    }
-
+    /// Estimated retained dictionary storage for benchmarks.
+    #[cfg(feature = "diagnostics")]
     #[must_use]
     pub fn heap_bytes(&self) -> usize {
         self.compiled.heap_bytes()

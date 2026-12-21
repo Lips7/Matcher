@@ -11,6 +11,7 @@ version.workspace = true
 readme = "README.md"
 
 [features]
+diagnostics = []
 serde = ["dep:serde"]
 parallel = ["dep:rayon"]
 
@@ -31,10 +32,12 @@ serde_json = "1.0"
 [[bench]]
 name = "matrix"
 harness = false
+required-features = ["diagnostics"]
 
 [[bench]]
 name = "corpus"
 harness = false
+required-features = ["diagnostics"]
 
 [[bench]]
 name = "batch"
@@ -44,4 +47,4 @@ required-features = ["parallel"]
 [[bench]]
 name = "suite"
 harness = false
-required-features = ["parallel"]
+required-features = ["parallel", "diagnostics"]

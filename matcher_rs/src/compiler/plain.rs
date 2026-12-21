@@ -48,6 +48,7 @@ impl PackedRules {
         self.ids.len()
     }
 
+    #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
         self.text.capacity()
             + (self.ids.capacity() + self.ends.capacity()) * size_of::<u32>()
@@ -146,6 +147,38 @@ mod tests {
                 },
             })
             .collect()
+    }
+
+    #[test]
+    fn id_lookup_preserves_sparse_ids_in_both_stores() {
+        for general in [false, true] {
+            let specs = [
+                (u32::MAX, Transform::NONE, "z"),
+                (7, Transform::NONE, "a"),
+                (1, Transform::NONE, "m"),
+                (42, Transform::NONE, "b"),
+            ]
+            .into_iter()
+            .map(|(id, transform, expression)| RuleSpec {
+                id,
+                transform: if general && id == 7 {
+                    Transform::NORMALIZE
+                } else {
+                    transform
+                },
+                expression: expression.into(),
+            })
+            .collect();
+            let compiled = Compiled::build(specs).unwrap();
+            for (id, expression) in [(1, "m"), (7, "a"), (42, "b"), (u32::MAX, "z")] {
+                assert_eq!(compiled.rule(id).unwrap().expression, expression);
+            }
+            assert!(compiled.rule(2).is_none());
+            assert_eq!(
+                compiled.rules().map(|r| r.id).collect::<Vec<_>>(),
+                [1, 7, 42, u32::MAX]
+            );
+        }
     }
 
     #[test]

@@ -3,20 +3,43 @@ use std::{collections::HashSet, fmt};
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
     de::{DeserializeSeed, Error, MapAccess, Visitor},
+    ser::SerializeMap,
 };
 
-use crate::{Matcher, MatcherBuilder, RuleId, RuleTable, Transform};
+use super::{CompiledRule, RuleStore};
+use crate::{Matcher, MatcherBuilder, RuleId, Transform};
+
+// Serialize borrowed entries directly. Exact lengths also support binary formats.
+struct Entries<I>(I);
+
+impl<'a, I> Serialize for Entries<I>
+where
+    I: Clone + Iterator<Item = (RuleId, &'a str)>,
+{
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.clone())
+    }
+}
 
 impl Serialize for Matcher {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut table = RuleTable::new();
-        for rule in self.rules() {
-            table
-                .entry(rule.transform)
-                .or_default()
-                .insert(rule.id, rule.expression);
+        match &self.compiled.rules {
+            RuleStore::Plain(_) => {
+                let entries = self.compiled.rules().map(|rule| (rule.id, rule.expression));
+                serializer.collect_map([(Transform::NONE, Entries(entries))])
+            }
+            RuleStore::General(rules) => {
+                // The compiler stores general rules in (transform, id) order.
+                let same = |a: &CompiledRule, b: &CompiledRule| a.transform == b.transform;
+                let groups = rules.chunk_by(same);
+                let mut table = serializer.serialize_map(Some(groups.clone().count()))?;
+                for group in groups {
+                    let entries = group.iter().map(|r| (r.id, r.expression.as_ref()));
+                    table.serialize_entry(&group[0].transform, &Entries(entries))?;
+                }
+                table.end()
+            }
         }
-        table.serialize(serializer)
     }
 }
 
@@ -96,13 +119,32 @@ mod tests {
     }
 
     #[test]
+    fn serialization_uses_canonical_transform_and_id_order() {
+        for (input, expected) in [
+            (
+                r#"{"1":{"8":"a","2":"zz","4":"|=b&c"}}"#,
+                r#"{"1":{"2":"zz","4":"|=b&c","8":"a"}}"#,
+            ),
+            (
+                r#"{"9":{"9":"z"},"1":{"7":"a|b"},"8":{"1":"a"}}"#,
+                r#"{"1":{"7":"a|b"},"8":{"1":"a","9":"z"}}"#,
+            ),
+        ] {
+            let matcher: Matcher = serde_json::from_str(input).unwrap();
+            assert_eq!(serde_json::to_string(&matcher).unwrap(), expected);
+            let restored: Matcher = serde_json::from_str(expected).unwrap();
+            assert!(matcher.compiled.rules().eq(restored.compiled.rules()));
+        }
+    }
+
+    #[test]
     fn round_trip_preserves_canonical_rules() {
         let matcher: Matcher =
             serde_json::from_str(r#"{"1":{"7":"a"},"5":{"9":"b\u0000"}}"#).unwrap();
         assert_eq!(matcher.rule(9).unwrap().transform, Transform::DELETE);
         let bytes = serde_json::to_vec(&matcher).unwrap();
         let other: Matcher = serde_json::from_slice(&bytes).unwrap();
-        assert!(matcher.rules().eq(other.rules()));
-        assert_eq!(other.rules().len(), 2);
+        assert!(matcher.compiled.rules().eq(other.compiled.rules()));
+        assert_eq!(other.compiled.rules().len(), 2);
     }
 }

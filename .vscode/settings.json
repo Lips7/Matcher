@@ -3,7 +3,13 @@
         {
             "name": "MatcherJavaConfig",
             "vmArgs": [
-                "-Djava.library.path=${workspaceFolder}/matcher_java/src/main/resources"
+                "-Djava.library.path=${workspaceFolder}/target/release"
+            ]
+        },
+        {
+            "name": "MatcherJavaForge",
+            "vmArgs": [
+                "-Djava.library.path=${workspaceFolder}/target/forge/release"
             ]
         }
     ],

@@ -5,6 +5,8 @@ mod input;
 mod masked;
 mod plain;
 mod plan;
+#[cfg(feature = "serde")]
+mod table;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 
@@ -108,6 +110,7 @@ pub(crate) struct LiteralHit<'a> {
 }
 
 impl Group {
+    #[cfg(feature = "diagnostics")]
     fn heap_bytes(&self) -> usize {
         self.index.heap_bytes()
             + self.rules.capacity() * size_of::<usize>()
@@ -132,7 +135,12 @@ impl Compiled {
         let mut compiled = Self::compile(specs)?;
         // Distinct u32 IDs bound the greatest dense rule index to u32::MAX.
         let mut order: Vec<_> = (0..compiled.rule_count()).map(|i| i as u32).collect();
-        order.sort_unstable_by_key(|&i| compiled.id_at(i as usize));
+        // A single general bucket is already ordered by ID.
+        if !matches!(&compiled.rules, RuleStore::General(rules)
+            if rules.first().unwrap().transform == rules.last().unwrap().transform)
+        {
+            order.sort_unstable_by_key(|&i| compiled.id_at(i as usize));
+        }
         compiled.by_id = order.into_boxed_slice();
         Ok(compiled)
     }
@@ -152,7 +160,8 @@ impl Compiled {
         Some(self.rule_at(self.by_id[at] as usize))
     }
 
-    pub(crate) fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> {
+    #[cfg(any(feature = "serde", test))]
+    fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
         self.by_id.iter().map(|&i| self.rule_at(i as usize))
     }
 
@@ -267,6 +276,7 @@ impl Compiled {
         }
     }
 
+    #[cfg(feature = "diagnostics")]
     pub(crate) fn heap_bytes(&self) -> usize {
         size_of_val(&*self.by_id)
             + self.input.heap_bytes()

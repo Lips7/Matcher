@@ -76,7 +76,7 @@ just bench-corpus --large --verify-only
 Without a case filter, `--large` adds both large cases to the default suite.
 Each matcher is released before the next case is built. To measure peak RSS
 for one case, prepare the data, build the bench with
-`cargo bench -p matcher_rs --bench corpus --no-run`, then run the reported
+`cargo bench -p matcher_rs --features diagnostics --bench corpus --no-run`, then run the reported
 executable in a fresh process, for example:
 
 ```sh

@@ -166,7 +166,7 @@ def main():
     compatible = old_rows is not None
     env = dict(os.environ, CARGO_TARGET_DIR=str(args.target_dir.resolve()),
                MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"))
-    stdout = run(args.runner, "bench", "-p", "matcher_rs", "--features", "parallel", "--bench",
+    stdout = run(args.runner, "bench", "-p", "matcher_rs", "--features", "parallel,diagnostics", "--bench",
                  "suite", "--", "--tier", args.tier, env=env, stdout=subprocess.PIPE, text=True).stdout
     rows = parse(stdout)
     if source != source_hash() or inputs != workload(args.runner):

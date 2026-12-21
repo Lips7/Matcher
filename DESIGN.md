@@ -29,12 +29,14 @@ flowchart LR
 ```
 
 The [builder](matcher_rs/src/builder.rs) collects rules from code or nested maps.
-With `serde`, [deserialization](matcher_rs/src/table.rs) feeds entries directly
+With `serde`, [deserialization](matcher_rs/src/compiler/table.rs) feeds entries directly
 to the builder so repeated JSON keys remain visible. The compiler rejects
 duplicate IDs before selecting a plan. A transform group must have a valid
 nonzero bit mask even when it contains no rules. Canonicalization removes
 `NONE` when another flag is present. Python pickle and Java serialization
-read the compiled metadata on demand. Restoring a matcher recompiles it.
+stream the compiled rules directly in canonical transform and ID order.
+Packed dictionaries use the ID index, and general dictionaries use contiguous
+transform groups. Restoring a matcher recompiles it.
 Java rejects unpaired UTF-16 surrogates before encoding rules and input.
 
 [Single-document methods](matcher_rs/src/matcher.rs) choose the evidence
@@ -52,7 +54,7 @@ The ID path needs no string slicing. `rule(id)` borrows the expression only
 when requested. A `Match` owns its ID and two byte offsets.
 
 The [Rust interface](matcher_rs/src/lib.rs) owns an immutable compiled dictionary
-shared through `Arc`. Python, Java and C bindings use the same Rust matcher. Adding
+shared through `Arc`. Python and Java bindings use the same Rust matcher. Adding
 a scanner or changing an internal plan must preserve the public rule grammar, result
 types and concurrency contract.
 
@@ -64,8 +66,10 @@ the associated expression into a Python string.
 Java batches encode each string once. For batches up to 1 MiB including
 four-byte big-endian lengths, JNI copies one byte array and borrows validated
 UTF-8 slices from it. Larger batches retain the array-of-arrays path. Both
-paths share result conversion. C callers retain the existing explicit release
-functions for owned results.
+paths share result conversion.
+
+Rust consumes the builder on build. Python and Java clear pending rules on
+every build attempt. The Rust compiler checks global ID uniqueness.
 
 ## Rule semantics
 
@@ -359,7 +363,7 @@ bitmap payload is 25,000 bytes per promoted set, excluding spare capacity. Succe
 outputs, each retaining up to 32 KiB of text and 4,096 source spans per thread.
 Exhaustive rule order is unspecified. `match_ids_into` and `find_all_into` append to the caller's buffer.
 
-`heap_bytes()` estimates retained dictionary storage. Measure construction peak and
+The optional Rust `diagnostics` feature exposes `heap_bytes()` for benchmarks. Measure construction peak and
 per-thread scratch separately. More indexes and filters trade build time and memory
 for lower query cost. Early-exit queries favor short probes and the primary scanner.
 Exhaustive scans can exploit independent lanes. Input checks help most when they

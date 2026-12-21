@@ -79,6 +79,7 @@ impl InputPlan {
         }
     }
 
+    #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
         match self {
             Self::Separate => 0,

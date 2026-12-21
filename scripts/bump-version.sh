@@ -71,7 +71,7 @@ changes["Cargo.toml"] = replace_once(changes["Cargo.toml"],
     rf'\g<1>{version}\2', "Cargo.toml dependency")
 
 lock = read("Cargo.lock")
-for package in ("matcher_rs", "matcher_py", "matcher_java", "matcher_c"):
+for package in ("matcher_rs", "matcher_py", "matcher_java"):
     pattern = rf'(^\[\[package\]\]\nname = "{package}"\nversion = "){re.escape(current)}(")$'
     lock = replace_once(lock, pattern, rf'\g<1>{version}\2', "Cargo.lock")
 changes["Cargo.lock"] = lock

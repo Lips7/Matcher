@@ -34,18 +34,24 @@ fn with_matcher<R>(pointer: jlong, action: impl FnOnce(&Matcher) -> R) -> R {
     action(matcher)
 }
 
+fn take_text(bytes: &[u8]) -> JniResult<(&str, &[u8])> {
+    let (header, tail) = bytes
+        .split_at_checked(4)
+        .ok_or_else(|| JniError::ParseFailed("truncated length".into()))?;
+    let len = u32::from_be_bytes(header.try_into().unwrap()) as usize;
+    let (text, tail) = tail
+        .split_at_checked(len)
+        .ok_or_else(|| JniError::ParseFailed("truncated text".into()))?;
+    let text = std::str::from_utf8(text).map_err(|e| JniError::ParseFailed(e.to_string()))?;
+    Ok((text, tail))
+}
+
 fn decode_packed(bytes: &[u8]) -> JniResult<Vec<&str>> {
     let mut rest = bytes;
     let mut texts = Vec::new();
     while !rest.is_empty() {
-        let (header, tail) = rest
-            .split_at_checked(4)
-            .ok_or_else(|| JniError::ParseFailed("truncated length".into()))?;
-        let len = u32::from_be_bytes(header.try_into().unwrap()) as usize;
-        let (text, tail) = tail
-            .split_at_checked(len)
-            .ok_or_else(|| JniError::ParseFailed("truncated text".into()))?;
-        texts.push(std::str::from_utf8(text).map_err(|e| JniError::ParseFailed(e.to_string()))?);
+        let (text, tail) = take_text(rest)?;
+        texts.push(text);
         rest = tail;
     }
     Ok(texts)
@@ -150,14 +156,12 @@ fn build_rules(mut bytes: &[u8]) -> JniResult<Matcher> {
     let mut builder = MatcherBuilder::new();
     let invalid = || JniError::ParseFailed("invalid packed rule".into());
     while !bytes.is_empty() {
-        let (header, rest) = bytes.split_at_checked(11).ok_or_else(invalid)?;
+        let (header, rest) = bytes.split_at_checked(7).ok_or_else(invalid)?;
         let id = u32::from_be_bytes(header[0..4].try_into().unwrap());
         let bits = u16::from_be_bytes(header[4..6].try_into().unwrap());
         let transform =
             Transform::checked(bits).map_err(|e| JniError::ParseFailed(e.to_string()))?;
-        let len = u32::from_be_bytes(header[7..11].try_into().unwrap()) as usize;
-        let (text, rest) = rest.split_at_checked(len).ok_or_else(invalid)?;
-        let text = std::str::from_utf8(text).map_err(|e| JniError::ParseFailed(e.to_string()))?;
+        let (text, rest) = take_text(rest)?;
         builder = match header[6] {
             0 => builder.add_rule(id, transform, text),
             1 => builder.add_literal(id, transform, text),

@@ -36,16 +36,6 @@ public enum Transform {
     return value;
   }
 
-  /** Combine two transforms with bitwise OR. */
-  public static int or(Transform first, Transform second) {
-    return first.value | second.value;
-  }
-
-  /** Intersect two transforms with bitwise AND. */
-  public static int and(Transform first, Transform second) {
-    return first.value & second.value;
-  }
-
   /** Combine any number of transforms with bitwise OR. */
   public static int combine(Transform... types) {
     int result = 0;

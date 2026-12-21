@@ -64,7 +64,7 @@ class BumpVersionTests(unittest.TestCase):
         for name in ("matcher_py/pyproject.toml", "matcher_py/uv.lock"):
             self.assertIn('version = "9.8.7rc2"', (self.root / name).read_text())
         lock = (self.root / "Cargo.lock").read_text()
-        self.assertEqual(lock.count('version = "9.8.7-rc.2"'), 4)
+        self.assertEqual(lock.count('version = "9.8.7-rc.2"'), 3)
         updated = (self.root / "CHANGELOG.md").read_text()
         self.assertIn("## Unreleased\n\n## 9.8.7-rc.2 - ", updated)
         self.assertIn(changelog.split("## Unreleased", 1)[1].strip(), updated)

@@ -9,15 +9,11 @@ import pytest
 from matcher_py import Matcher, MatcherBuilder, Transform
 
 
-def test_binding_transform_constants():
+def test_transform_stub():
     root = Path(__file__).resolve().parents[2]
-    header = (root / "matcher_c/matcher_c.h").read_text()
-    java = (root / "matcher_java/src/main/java/com/matcherjava/extensiontypes/Transform.java").read_text()
     stub = (root / "matcher_py/matcher_py.pyi").read_text()
-    expected = {name: int(flag) for name, flag in Transform.__members__.items()}
-    assert {k: int(v, 0) for k, v in re.findall(r"#define TRANSFORM_(\w+) (\w+)", header)} == expected
-    assert {k: int(v, 0) for k, v in re.findall(r"^  ([A-Z_]+)\((\w+)\)", java, re.MULTILINE)} == expected
-    assert set(re.findall(r"^    ([A-Z_]+) = \.\.\.", stub, re.MULTILINE)) == set(expected)
+    expected = set(Transform.__members__)
+    assert set(re.findall(r"^    ([A-Z_]+) = \.\.\.", stub, re.MULTILINE)) == expected
 
 
 def make_matcher():
@@ -39,7 +35,6 @@ def test_queries():
     assert rule is not None
     assert (rule.id, rule.expression, int(rule.transform)) == (3, "abc", Transform.DELETE_NORMALIZE)
     assert matcher.rule(99) is None
-    assert matcher.heap_bytes() > 0
 
 
 def test_positions():
@@ -208,11 +203,9 @@ def test_from_dict_errors():
         Matcher.from_dict({Transform.NONE: {-1: "hello"}})
 
 
-def test_stats_and_repr():
+def test_repr():
     matcher = Matcher.from_dict({Transform.NONE: {1: "hello"}, Transform.DELETE: {2: "world"}})
-    assert matcher.stats() == {"rule_count": 2, "transforms": sorted([Transform.NONE, Transform.DELETE])}
-    assert "Matcher" in repr(matcher)
-    assert matcher.heap_bytes() > 0
+    assert repr(matcher) == "Matcher(rules=2)"
 
 
 def test_builder_errors_and_reuse():
@@ -244,7 +237,6 @@ def test_pickle_preserves_rules_and_transforms():
     original = builder.build()
     for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
         restored = pickle.loads(pickle.dumps(original, protocol=protocol))
-        assert restored.stats() == original.stats()
         for text in ["hello", "你！好", "ＡＢＣ", "miss"]:
             assert sorted(restored.match_ids(text)) == sorted(original.match_ids(text))
         for id in (1, 2, 3):
@@ -308,7 +300,6 @@ def test_transform_intflag_and_canonical_metadata():
     assert rule is not None
     assert isinstance(rule.transform, Transform)
     assert rule.transform == Transform.DELETE_NORMALIZE
-    assert matcher.stats()["transforms"] == [int(Transform.DELETE_NORMALIZE)]
     assert pickle.loads(pickle.dumps(matcher)).rule(1).transform == rule.transform
 
 

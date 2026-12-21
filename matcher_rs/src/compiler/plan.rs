@@ -55,6 +55,7 @@ impl ExistencePlan {
 }
 
 impl EvaluationPlan {
+    #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
         match self {
             Self::SingleVeto(needle) => needle.len(),

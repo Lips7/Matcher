@@ -2,19 +2,30 @@
 
 ## Unreleased
 
+### API simplification
+
+- Removed Python `Matcher.stats()`, `MatcherStats`, and `Matcher.heap_bytes()`.
+  Pickle still stores the canonical rule table, now in deterministic order.
+- Removed the C binding, including its header and native library target.
+- Rust callers can look up metadata with `rule(id)`. The full `rules()` iterator
+  is now internal. Enable `diagnostics` for benchmark heap estimates.
+- Java clears the builder on every build attempt. Duplicate IDs are rejected
+  at build time. Use `Transform.combine(...)` or bitwise operators on mask
+  values in place of `Transform.or` and `Transform.and`.
+- Use `just bench-matrix FILTER` for individual cases. `just bench` runs the standard suite.
+
 ### Builds and bindings
 
 - Stable Rust is the default. Non-Apple AArch64 builds can opt into SVE on nightly.
-- C and Java load native libraries from the build directory. Remove old copies
-  from source directories and set `java.library.path` for local Java applications.
-  The C crate now builds only a dynamic library.
+- Use `just build-java` in place of `just build-native`. Set `java.library.path`
+  to the build directory containing the JNI library.
 - Java builders submit rules directly to Rust. JSON construction and serialization
   remain available. `just build-py` installs into the binding's virtual environment.
 
 ### Rule inputs and mixed dictionaries
 
-- Rust and Python builders accept `add_literal`, Java accepts `addLiteral`,
-  and C provides `matcher_builder_add_literal`. Existing valid expressions
+- Rust and Python builders accept `add_literal`. Java accepts `addLiteral`.
+  Existing valid expressions
   retain their semantics. Upgrade readers before loading newly quoted `|=`
   expressions in persisted tables.
 - Mixed dictionaries can answer direct hits using the same index as complex
@@ -23,9 +34,8 @@
 
 ### Transform migration
 
-- Rust masks and Serde integer values now use `u16`. Recompile C clients with
-  the new `uint16_t` header. Existing JSON mask numbers remain valid. Rebuild
-  binary records that encode the old one-byte mask.
+- Rust masks and Serde integer values now use `u16`. Existing JSON mask
+  numbers remain valid. Rebuild binary records that encode the old one-byte mask.
 - `NORMALIZE` now applies scalar NFKC and case folding. Enable `DIACRITIC`,
   `CONFUSABLE` and `NUMBER` separately for the desired tolerances. Review
   persisted rules before upgrading. Enabling all three still preserves units
@@ -52,19 +62,17 @@
   `batch_ids` becomes `batch_match_ids`.
 - Replace `find_first_match` with `find`. Use `find_all` for one earliest
   original byte range per rule. `Match` contains `id`, `start` and `end`.
-  All five queries have batch counterparts in all four languages.
+  All five queries have batch counterparts in Rust, Python and Java.
 - Remove `for_each_match` and standalone transformation functions. Rust callers
   can reuse a vector with `match_ids_into` or `find_all_into`. Batch variants
-  replace flat values and row offsets. Update callers and rebuild bindings,
-  including the C header and native library together.
+  replace flat values and row offsets. Update callers and rebuild bindings.
 - Allow distinct required segments to match across eligible Delete views.
   Count repeated occurrences within one view and apply vetoes across views.
 - Report invalid rules at construction, including empty alternatives and
   rules containing only vetoes. See [rule syntax](README.md#rules).
 - Build wheels for Python 3.9 through 3.15. PyO3 0.30.1 drops Python 3.8 support.
-- Build and test Python, Java and C against the same workspace core.
-- Batch queries run sequentially in input order. The Rust core exposes only
-  optional `serde` and `parallel` features. Use `par_batch_*` for Rayon execution.
+- Batch queries run sequentially in input order. Enable the Rust `parallel`
+  feature and use `par_batch_*` for Rayon execution.
 
 ## 0.15.5 - 2026-04-17
 

@@ -2,16 +2,11 @@ package com.matcherjava;
 
 import com.matcherjava.extensiontypes.Transform;
 import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
 
 /** Builds a matcher from rules with globally unique unsigned 32-bit IDs. */
 public final class MatcherBuilder {
-  private record Entry(int transform, String expression, boolean literal) {}
-
-  private final Map<Long, Entry> rules = new LinkedHashMap<>();
+  private ByteArrayOutputStream rules = new ByteArrayOutputStream();
 
   /** Adds a rule using a named transform. */
   public MatcherBuilder addRule(long id, Transform transform, String expression) {
@@ -26,10 +21,13 @@ public final class MatcherBuilder {
   private MatcherBuilder add(long id, int transform, String expression, boolean literal) {
     Matcher.checkId(id);
     Transform.checkBits(transform);
-    Utf8.checked(expression);
-    if (rules.putIfAbsent(id, new Entry(transform, expression, literal)) != null) {
-      throw new IllegalArgumentException("Duplicate rule ID: " + id);
-    }
+    final byte[] text = Utf8.encode(expression);
+    writeInt(rules, (int) id);
+    rules.write(transform >>> 8);
+    rules.write(transform);
+    rules.write(literal ? 1 : 0);
+    writeInt(rules, text.length);
+    rules.writeBytes(text);
     return this;
   }
 
@@ -43,27 +41,14 @@ public final class MatcherBuilder {
     return add(id, transform, literal, true);
   }
 
-  /** Compiles the accumulated rules. */
+  /** Compiles and clears the accumulated rules, even if compilation fails. */
   public Matcher build() {
-    if (rules.isEmpty()) {
+    if (rules.size() == 0) {
       throw new IllegalStateException("No rules added to builder");
     }
-    return new Matcher(MatcherJava.createRules(packRules()));
-  }
-
-  // Each rule contains a big-endian ID, transform, literal flag and UTF-8 length.
-  private byte[] packRules() {
-    var out = new ByteArrayOutputStream();
-    rules.forEach((id, entry) -> {
-      writeInt(out, id.intValue());
-      out.write(entry.transform() >>> 8);
-      out.write(entry.transform());
-      out.write(entry.literal() ? 1 : 0);
-      byte[] text = entry.expression().getBytes(StandardCharsets.UTF_8);
-      writeInt(out, text.length);
-      out.writeBytes(text);
-    });
-    return out.toByteArray();
+    byte[] packed = rules.toByteArray();
+    rules = new ByteArrayOutputStream();
+    return new Matcher(MatcherJava.createRules(packed));
   }
 
   private static void writeInt(ByteArrayOutputStream out, int value) {

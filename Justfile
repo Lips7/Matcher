@@ -21,7 +21,7 @@ fmt-check:
 
 lint: lint-check
 
-lint-check: fmt-check lint-rs lint-py lint-java lint-c lint-scripts
+lint-check: fmt-check lint-rs lint-py lint-java lint-scripts
     {{compile}} doc --workspace --all-features --no-deps --document-private-items
 
 lint-rs:
@@ -35,22 +35,19 @@ lint-java:
     {{compile}} clippy -p matcher_java -- -D warnings
     cd matcher_java && ./mvnw checkstyle:check
 
-lint-c:
-    {{compile}} clippy -p matcher_c -- -D warnings
-
 lint-scripts:
     cd scripts && uv run ty check --config-file ty.toml
 
 python-env:
     cd matcher_py && uv sync --no-install-project --inexact
 
-build-native:
-    {{compile}} build --release -p matcher_c -p matcher_java
+build-java:
+    {{compile}} build --release -p matcher_java
 
 build-py: python-env
     cd matcher_py && CARGO_TARGET_DIR="{{target_dir}}" uv run --no-sync maturin develop --release --locked
 
-build: build-native build-py
+build: build-java build-py
 
 test-quick *args:
     {{compile}} test -p matcher_rs --lib --tests {{args}}
@@ -60,7 +57,9 @@ test-rs *args:
     {{compile}} test -p matcher_rs --features serde {{args}}
     {{compile}} test -p matcher_rs --all-features {{args}}
 
-test: test-rs test-py test-java test-c test-scripts
+test: test-rs test-bindings test-scripts
+
+test-bindings: test-py test-java
 
 test-scripts:
     scripts/bump-version.sh --check
@@ -69,15 +68,11 @@ test-scripts:
 test-py: build-py
     cd matcher_py && uv run --no-sync python -I -m pytest
 
-test-java: build-native
+test-java: build-java
     cd matcher_java && ./mvnw -Dmatcher.native.dir="{{target_dir}}/release" test
 
-test-c: build-native
-    {{env("CC", "cc")}} -Wall -Wextra -I matcher_c matcher_c/tests/test_matcher.c -L"{{target_dir}}/release" -lmatcher_c -Wl,-rpath,"{{target_dir}}/release" -o "{{target_dir}}/test_matcher"
-    "{{target_dir}}/test_matcher"
-
-bench *args:
-    {{ if args == "" { "python3 scripts/bench.py --tier standard --runner " + quote(runner) + " --target-dir " + quote(target_dir) } else { compile + " bench -p matcher_rs --bench matrix -- " + args } }}
+bench:
+    python3 scripts/bench.py --runner {{quote(runner)}} --target-dir {{quote(target_dir)}}
 
 bench-quick:
     python3 scripts/bench.py --tier quick --runner {{quote(runner)}} --target-dir {{quote(target_dir)}}
@@ -86,15 +81,15 @@ bench-full:
     python3 scripts/bench.py --tier full --runner {{quote(runner)}} --target-dir {{quote(target_dir)}}
 
 bench-matrix *args:
-    {{compile}} bench -p matcher_rs --bench matrix -- {{args}}
+    {{compile}} bench -p matcher_rs --features diagnostics --bench matrix -- {{args}}
 
 bench-corpus *args:
     python3 scripts/prepare_bench.py
-    {{compile}} bench -p matcher_rs --bench corpus -- {{args}}
+    {{compile}} bench -p matcher_rs --features diagnostics --bench corpus -- {{args}}
 
 bench-corpus-parallel *args:
     python3 scripts/prepare_bench.py
-    {{compile}} bench -p matcher_rs --features parallel --bench corpus -- {{args}}
+    {{compile}} bench -p matcher_rs --features parallel,diagnostics --bench corpus -- {{args}}
 
 bench-batch *args:
     python3 scripts/prepare_bench.py

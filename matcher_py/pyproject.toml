@@ -1,12 +1,11 @@
 [project]
 name = "matcher_py"
-description = "A high-performance matcher designed to solve LOGICAL and TEXT VARIATIONS problems in word matching, implemented in Rust."
+description = "Python bindings for compiled Unicode text rules"
 version = "2.0.0a1"
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = 'Foster Guo', email = "f975793771@gmail.com" }]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "License :: OSI Approved :: MIT License",
@@ -21,13 +20,11 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    "Programming Language :: Python",
     "Programming Language :: Rust",
     "Typing :: Typed",
 ]
 
 [project.urls]
-homepage = "https://github.com/Lips7/Matcher"
 repository = "https://github.com/Lips7/Matcher"
 changelog = "https://github.com/Lips7/Matcher/blob/master/CHANGELOG.md"
 
