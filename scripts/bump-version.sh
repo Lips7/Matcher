@@ -2,91 +2,96 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 [--dry-run] <new-version>"
-    echo "  e.g. $0 0.14.0"
-    echo "       $0 --dry-run 0.14.0"
-    echo ""
-    echo "Updates version in all workspace manifests, binding deps, and CHANGELOG."
-    echo ""
-    echo "Options:"
-    echo "  --dry-run   Show what would change without modifying any files"
-    exit 1
+    echo "Usage: $0 [--dry-run] <X.Y.Z[-{alpha,beta,rc}.N]>"
 }
 
-DRY_RUN=false
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --dry-run) DRY_RUN=true; shift ;;
-        -h|--help) usage ;;
-        -*) echo "Unknown option: $1"; usage ;;
-        *) break ;;
-    esac
-done
-
-[[ $# -ne 1 ]] && usage
-
-NEW_VERSION="$1"
-
-if ! [[ "$NEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
-    echo "Error: use X.Y.Z or X.Y.Z-{alpha,beta,rc}.N"
+dry_run=false
+if [[ ${1:-} == --dry-run ]]; then
+    dry_run=true
+    shift
+fi
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then
+    usage
+    exit 0
+fi
+if [[ $# != 1 ]]; then
+    usage >&2
     exit 1
 fi
 
-PY_VERSION="$NEW_VERSION"
-case "$NEW_VERSION" in
-    *-alpha.*) PY_VERSION="${NEW_VERSION%-alpha.*}a${NEW_VERSION##*.}" ;;
-    *-beta.*)  PY_VERSION="${NEW_VERSION%-beta.*}b${NEW_VERSION##*.}" ;;
-    *-rc.*)    PY_VERSION="${NEW_VERSION%-rc.*}rc${NEW_VERSION##*.}" ;;
-esac
+cd "$(dirname "$0")/.."
+python3 - "$1" "$dry_run" <<'PY'
+import datetime
+import re
+import sys
+from pathlib import Path
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$REPO_ROOT"
+version, dry_run = sys.argv[1:]
+number = r"(?:0|[1-9][0-9]*)"
+def pep440(value):
+    match = re.fullmatch(rf"({number}\.{number}\.{number})(?:-(alpha|beta|rc)\.({number}))?", value)
+    if not match:
+        sys.exit("Error: use X.Y.Z or X.Y.Z-{alpha,beta,rc}.N")
+    base, stage, serial = match.groups()
+    return base + ({"alpha": "a", "beta": "b", "rc": "rc"}[stage] + serial if stage else "")
 
-# Detect sed flavor (macOS BSD vs GNU).
-if sed --version 2>/dev/null | grep -q GNU; then
-    sedi() { sed -i "$@"; }
-else
-    sedi() { sed -i '' "$@"; }
-fi
+python_version = pep440(version)
+changes = {}
 
-# Read current version from workspace root.
-CURRENT=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
-CURRENT_RE=$(printf '%s' "$CURRENT" | sed 's/\./\\./g')
-echo "Bumping $CURRENT → $NEW_VERSION (Python: $PY_VERSION)"
-echo ""
+def read(path):
+    return Path(path).read_text()
 
-if $DRY_RUN; then
-    echo "Dry run — files that would be modified:"
-    echo "  Cargo.toml"
-    echo "  matcher_py/pyproject.toml"
-    echo "  matcher_java/pom.xml"
-    echo "  matcher_java/README.md"
-    echo "  CHANGELOG.md (new section: $NEW_VERSION - $(date +%Y-%m-%d))"
-    echo ""
-    echo "No files were changed."
-    exit 0
-fi
+def replace_once(text, pattern, replacement, path):
+    result, count = re.subn(pattern, replacement, text, flags=re.MULTILINE)
+    if count != 1:
+        sys.exit(f"Error: expected one match in {path}, found {count}")
+    return result
 
-# 1. Workspace root Cargo.toml
-sedi "s/^version = \"$CURRENT_RE\"/version = \"$NEW_VERSION\"/" Cargo.toml
-sedi "/^matcher_rs = /s/version = \"$CURRENT_RE\"/version = \"$NEW_VERSION\"/" Cargo.toml
+cargo = read("Cargo.toml")
+current_match = re.search(r'^version = "([^"]+)"$', cargo, re.MULTILINE)
+if not current_match:
+    sys.exit("Error: workspace version missing")
+current = current_match[1]
+if current == version:
+    sys.exit("Error: version is unchanged")
+changes["Cargo.toml"] = replace_once(cargo, rf'^version = "{re.escape(current)}"$',
+    f'version = "{version}"', "Cargo.toml")
+changes["Cargo.toml"] = replace_once(changes["Cargo.toml"],
+    rf'^(matcher_rs = .*version = "){re.escape(current)}(".*)$',
+    rf'\g<1>{version}\2', "Cargo.toml dependency")
 
-# 2. Python pyproject.toml
-sedi "s/^version = .*/version = \"$PY_VERSION\"/" matcher_py/pyproject.toml
+lock = read("Cargo.lock")
+for package in ("matcher_rs", "matcher_py", "matcher_java", "matcher_c"):
+    pattern = rf'(^\[\[package\]\]\nname = "{package}"\nversion = "){re.escape(current)}(")$'
+    lock = replace_once(lock, pattern, rf'\g<1>{version}\2', "Cargo.lock")
+changes["Cargo.lock"] = lock
 
-# 3. Java pom.xml (first <version> after <artifactId>matcher_java)
-sedi "s|<version>$CURRENT_RE</version>|<version>$NEW_VERSION</version>|" matcher_java/pom.xml
+path = "matcher_rs/fuzz/Cargo.lock"
+pattern = rf'(^\[\[package\]\]\nname = "matcher_rs"\nversion = "){re.escape(current)}(")$'
+changes[path] = replace_once(read(path), pattern, rf'\g<1>{version}\2', path)
 
-# 4. Java README Maven coordinates
-sedi "s|<version>$CURRENT_RE</version>|<version>$NEW_VERSION</version>|" matcher_java/README.md
+path = "matcher_py/uv.lock"
+old_python = pep440(current)
+pattern = rf'(^\[\[package\]\]\nname = "matcher-py"\nversion = "){re.escape(old_python)}(")$'
+changes[path] = replace_once(read(path), pattern, rf'\g<1>{python_version}\2', path)
 
-# 5. CHANGELOG — insert new section header after line 1
-TODAY=$(date +%Y-%m-%d)
-sedi "2a\\
-\\
-## $NEW_VERSION - $TODAY" CHANGELOG.md
+path = "matcher_py/pyproject.toml"
+changes[path] = replace_once(read(path), rf'^version = "{re.escape(old_python)}"$',
+    f'version = "{python_version}"', path)
+for path in ("matcher_java/pom.xml", "matcher_java/README.md"):
+    text = read(path)
+    pattern = rf'(<artifactId>matcher_java</artifactId>\s*<version>){re.escape(current)}(</version>)'
+    changes[path] = replace_once(text, pattern, rf'\g<1>{version}\2', path)
 
-echo "Updated files:"
-git diff --stat
-echo ""
-echo "Review with: git diff"
+path = "CHANGELOG.md"
+text = read(path)
+pattern = r'^## Unreleased[ \t]*$'
+changes[path] = replace_once(text, pattern,
+    f"## Unreleased\n\n## {version} - {datetime.date.today().isoformat()}", path)
+
+print(f"Bumping {current} to {version} (Python {python_version})")
+for path, text in changes.items():
+    print(f"{'Would update' if dry_run == 'true' else 'Updating'} {path}")
+    if dry_run != "true":
+        Path(path).write_text(text)
+PY
