@@ -759,6 +759,34 @@ fn callbacks_deduplicate_stop_and_restore_after_unwind() {
 }
 
 #[test]
+fn sole_literal_group_preserves_registrations_and_original_expressions() {
+    let matcher = SimpleMatcher::builder()
+        .add_word(Pt::DELETE, 7, "a-b")
+        .add_word(Pt::NONE, 7, "old")
+        .add_word(Pt::NONE, 7, "a-b|a-b")
+        .add_word(Pt::NONE, 99, "a-b")
+        .build()
+        .unwrap();
+    let text = "中a-b a-b";
+    let first = matcher.find_first_match(text).unwrap();
+    assert_eq!((first.start, first.end), (3, 6));
+    assert_eq!(first.result.word, "a-b|a-b");
+    let expected = [(7, "a-b"), (7, "a-b|a-b"), (99, "a-b")];
+    let mut results = matcher.process(text);
+    matcher.process_into("old", &mut results);
+    let mut callbacks = Vec::new();
+    assert!(!matcher.for_each_match(text, |r| {
+        callbacks.push(r);
+        false
+    }));
+    for hits in [results, callbacks] {
+        let mut actual: Vec<_> = hits.iter().map(|r| (r.word_id, r.word.as_ref())).collect();
+        actual.sort_unstable();
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
 fn literal_fanout_callback_stops_after_exactly_k_rules() {
     let mut builder = SimpleMatcher::builder();
     for id in 0..10_000 {
