@@ -460,6 +460,25 @@ impl PySimpleMatcher {
         .collect()
     }
 
+    /// Return rule IDs for each input without constructing result objects.
+    #[pyo3(signature=(texts))]
+    fn batch_ids(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<u32>> {
+        let matcher = &self.simple_matcher;
+        py.detach(|| {
+            texts
+                .iter()
+                .map(|text| {
+                    let mut row = Vec::new();
+                    matcher.for_each_match(text, |hit| {
+                        row.push(hit.word_id);
+                        false
+                    });
+                    row
+                })
+                .collect()
+        })
+    }
+
     /// Batch `find_match`: `list[str] → list[Optional[SimpleResult]]`. Single
     /// GIL release.
     ///

@@ -150,6 +150,29 @@ def test_batch_process():
     assert results[2][0].word == "hello"
 
 
+def test_batch_ids():
+    matcher = SimpleMatcher.from_dict(
+        {ProcessType.NONE: {0: "aa", 42: "aaa", 2**32 - 1: "猫"}}
+    )
+    assert matcher.batch_ids([]) == []
+    texts = ["aaaa", "", "猫猫", "miss", "aa猫"] * 53
+    expected = [[0, 42], [], [2**32 - 1], [], [0, 2**32 - 1]] * 53
+    assert [sorted(row) for row in matcher.batch_ids(texts)] == expected
+
+
+def test_batch_ids_agrees_with_full_rules():
+    matcher = SimpleMatcher.from_dict(
+        {
+            ProcessType.NONE: {1: "a&a~x", 2: r"\bcat\b", 3: "色|猫"},
+            ProcessType.DELETE: {4: "你好"},
+            ProcessType.NORMALIZE: {5: "abc"},
+        }
+    )
+    texts = ["a", "a a", "aax", "你好", "你-好", "cats", "cat 猫色", "ＡＢＣ", ""]
+    expected = [sorted(hit.word_id for hit in matcher.process(t)) for t in texts]
+    assert [sorted(row) for row in matcher.batch_ids(texts)] == expected
+
+
 def test_from_dict():
     matcher = SimpleMatcher.from_dict({ProcessType.NONE: {1: "hello", 2: "world"}})
     assert matcher.is_match("hello")

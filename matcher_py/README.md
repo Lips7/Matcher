@@ -116,6 +116,19 @@ matcher = SimpleMatcher(
 assert matcher.is_match("hello^&!#*#&!^#*()world")
 ```
 
+### Batch word IDs
+
+Use `batch_ids` when the next step only needs word IDs. It releases the GIL
+once and skips Python result objects and word strings. Rows follow input order.
+Each row contains distinct IDs in unspecified order.
+
+```python
+from matcher_py import ProcessType, SimpleMatcher
+
+matcher = SimpleMatcher.from_dict({ProcessType.NONE: {7: "cat", 9: "dog"}})
+assert matcher.batch_ids(["cat cat", "", "dog"]) == [[7], [], [9]]
+```
+
 ### OR, NOT, and Word Boundary
 
 ```python

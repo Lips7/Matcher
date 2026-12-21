@@ -44,7 +44,9 @@ types and concurrency contract.
 ### Binding ownership
 
 Python queries return native results from the GIL-free section while the
-matcher is still borrowed. Each result becomes an owned Python string directly.
+matcher is still borrowed. For full results, each matched word becomes an owned
+Python string directly. `batch_ids` collects the existing match visitor's IDs
+while the GIL is released. Only integer rows cross the Python boundary.
 Java batches encode each string once. For batches up to 1 MiB including
 four-byte big-endian lengths, JNI copies one byte array and borrows validated
 UTF-8 slices from it. Larger batches retain the array-of-arrays path. Both
