@@ -217,9 +217,8 @@ checked in the searched view.
 For high subscriber fanout with vetoes, an anchor plan selects the least-shared
 required term per rule. It requires unconditional single-term segments with
 threshold one. The scanner records terms once and checks all positive and negative
-evidence for nominated rules. For non-positional queries, it converts surviving
-local IDs to dictionary IDs during filtering. Both anchored and masked queries
-produce final candidates without initializing general rule result slots.
+evidence for nominated rules. Non-positional queries translate local rule IDs
+to dictionary IDs while filtering the candidates in place.
 
 A [mask plan](matcher_rs/src/compiler/masked.rs) can
 handle 4–64 rules in one view with up to three positive columns and one veto column.
