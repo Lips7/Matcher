@@ -77,6 +77,29 @@ impl Index {
         Self::build_with(literals, probe, false, plan::select(literals))
     }
 
+    /// Select on sorted literals, then seed the DFA's greedy byte prefilter
+    /// with a long pattern. A short first word can bias it toward a common
+    /// interior byte and force frequent rescans. Return the swap so packed
+    /// results and the scanner use exactly the same pattern IDs.
+    pub(crate) fn build_plain(literals: &mut [&str]) -> Result<(Self, usize), MatcherError> {
+        let plan = plan::select(literals);
+        let seed = if plan == plan::Plan::Dfa
+            && literals.len() > plan::SMALL_DICTIONARY
+            && literals.iter().all(|word| word.is_ascii())
+        {
+            literals
+                .iter()
+                .enumerate()
+                .max_by_key(|(_, word)| word.len())
+                .unwrap()
+                .0
+        } else {
+            0
+        };
+        literals.swap(0, seed);
+        Ok((Self::build_with(literals, false, false, plan)?, seed))
+    }
+
     /// Mixed character dictionaries retain their compact scanner for early
     /// exits and callbacks. Only exhaustive lanes use the larger byte table.
     pub(crate) fn exhaustive_dfa(&self, literals: &[&str]) -> Option<Box<Self>> {

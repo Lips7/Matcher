@@ -88,18 +88,20 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
         return Ok(None);
     }
     // IDs are now unique, so sorting by literal cannot affect fallback's
-    // last-write rule. The index and storage share this lexical order.
+    // last-write rule. Backend selection needs lexical order.
     specs.sort_unstable_by(|a, b| a.expression.cmp(&b.expression));
     if specs.windows(2).any(|w| w[0].expression == w[1].expression) {
         return Ok(None);
     }
+    let mut literals: Vec<_> = specs.iter().map(|s| s.expression.as_ref()).collect();
+    let (mut index, seed) = Index::build_plain(&mut literals)?;
+    index.prepare_first(&literals);
+    let exhaustive = index.exhaustive_dfa(&literals);
+    specs.swap(0, seed);
     let Some(mut packed) = PackedRules::new(specs) else {
         return Ok(None);
     };
-    let literals: Vec<_> = specs.iter().map(|s| s.expression.as_ref()).collect();
-    let mut index = Index::build(&literals, false)?;
-    index.prepare_first(&literals);
-    packed.exhaustive = index.exhaustive_dfa(&literals);
+    packed.exhaustive = exhaustive;
     let group = Group {
         pipeline: ProcessType::NONE,
         ascii_folded: false,
@@ -146,6 +148,34 @@ mod tests {
                 },
             })
             .collect()
+    }
+
+    #[test]
+    fn dfa_seed_preserves_original_ids_and_earliest_overlap() {
+        let matcher = (0..256)
+            .fold(SimpleMatcher::builder(), |b, id| {
+                b.add_word(ProcessType::NONE, id, format!("ab{id}"))
+            })
+            .add_word(ProcessType::NONE, 300, "before-ab25-after")
+            .add_word(ProcessType::NONE, 301, "aaa")
+            .build()
+            .unwrap();
+        let text = "猫before-ab25-after aaa";
+        let hit = matcher.find_first_match(text).unwrap();
+        assert_eq!((hit.start, hit.end, hit.result.word_id), (3, 20, 300));
+        let mut hits = matcher.process(text);
+        hits.sort_by_key(|r| r.word_id);
+        assert_eq!(
+            hits.iter()
+                .map(|r| (r.word_id, r.word.as_ref()))
+                .collect::<Vec<_>>(),
+            [
+                (2, "ab2"),
+                (25, "ab25"),
+                (300, "before-ab25-after"),
+                (301, "aaa")
+            ]
+        );
     }
 
     #[test]

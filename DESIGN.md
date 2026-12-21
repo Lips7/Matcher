@@ -168,7 +168,11 @@ output.
 Selection uses sorted UTF-8 literals. The DFA estimate counts trie states beyond
 shared prefixes and uses byte classes to estimate transition stride. The primary
 budget is 10 MiB of transitions and the pattern limit is 32,768. Folded estimates
-include both ASCII letter cases.
+include both ASCII letter cases. For plain ASCII dictionaries above the small
+dictionary threshold, a selected DFA receives a longest pattern first. This
+gives its greedy byte prefilter more choices than a short lexical first word.
+The compiler applies the same swap to packed results before assigning offsets.
+Rule IDs and position tie-breaking remain independent of construction order.
 
 For an all-CJK-start dictionary, character scanning requires at least 128 literals
 and each must be in the BMP with a CJK initial and at least half CJK scalars.

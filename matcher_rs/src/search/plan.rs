@@ -1,6 +1,6 @@
 //! Conservative index selection based on dictionary shape and DFA cost.
 
-const SMALL_DICTIONARY: usize = 100;
+pub(super) const SMALL_DICTIONARY: usize = 100;
 const MAX_DFA_PATTERNS: usize = 32_768;
 const MAX_DFA_TRANSITION_BYTES: usize = 10 * 1_024 * 1_024;
 
