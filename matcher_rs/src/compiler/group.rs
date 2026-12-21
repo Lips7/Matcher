@@ -124,26 +124,8 @@ impl Group {
             }
             guards
         });
-        let probe = literal_proof && pipeline != Transform::NONE;
-        let fold_candidate = pipeline == Transform::NORMALIZE
-            && rules
-                .iter()
-                .all(|&id| rule_meta[id].transform == Transform::NORMALIZE)
-            && NORMALIZE_ASCII_FOLD_SAFE
-            && ascii_fold_eligible(&literals);
-        let folded = if fold_candidate {
-            Index::build_ascii_folded(&literals)?
-        } else {
-            None
-        };
-        let ascii_folded = folded.is_some();
-        let mut index = match folded {
-            Some(index) => index,
-            None => Index::build(&literals, probe)?,
-        };
-        if literal_exists && pipeline == Transform::NONE {
-            index.prepare_first(&literals);
-        }
+        let (index, ascii_folded) =
+            build_index(pipeline, &literals, &rules, rule_meta, literal_exists)?;
         Ok(Self {
             pipeline,
             ascii_folded,
@@ -158,6 +140,31 @@ impl Group {
             guarded_rules,
         })
     }
+}
+
+fn build_index(
+    pipeline: Transform,
+    literals: &[&str],
+    rules: &[usize],
+    metadata: &[CompiledRule],
+    literal_only: bool,
+) -> Result<(Index, bool), MatcherError> {
+    if pipeline == Transform::NORMALIZE
+        && NORMALIZE_ASCII_FOLD_SAFE
+        && rules
+            .iter()
+            .all(|&id| metadata[id].transform == Transform::NORMALIZE)
+        && ascii_fold_eligible(literals)
+        && let Some(index) = Index::build_ascii_folded(literals)?
+    {
+        return Ok((index, true));
+    }
+    let probe = literal_only && literals.len() == 1 && pipeline != Transform::NONE;
+    let mut index = Index::build(literals, probe)?;
+    if literal_only && pipeline == Transform::NONE {
+        index.prepare_first(literals);
+    }
+    Ok((index, false))
 }
 
 fn ascii_fold_eligible(literals: &[&str]) -> bool {

@@ -115,8 +115,8 @@ impl Compiled {
         if let Some(plan) = self.anchor_plan() {
             return self
                 .anchor_proofs(text, scratch, plan)
-                .min_by_key(|&(start, end, global)| (start, end, rules[global].position_key()))
-                .map(|(start, end, global)| Match {
+                .min_by_key(|&(global, start, end)| (start, end, rules[global].position_key()))
+                .map(|(global, start, end)| Match {
                     id: rules[global].id(),
                     start,
                     end,
@@ -140,7 +140,7 @@ impl Compiled {
         if let Some(plan) = self.anchor_plan() {
             output.extend(
                 self.anchor_proofs(text, scratch, plan)
-                    .map(|(start, end, global)| Match {
+                    .map(|(global, start, end)| Match {
                         id: rules[global].id(),
                         start,
                         end,
@@ -237,14 +237,10 @@ impl Compiled {
                 let global = group.rules[segment.local_rule];
                 if !scratch.is_vetoed(global) {
                     if segment.negative {
-                        if scratch.segments[segment_id]
-                            .increment_until(scratch.view_epoch, segment.threshold)
+                        if scratch.record_veto(segment_id, segment.threshold, global)
+                            && veto.is_some()
                         {
-                            scratch.result(global).vetoed = true;
-                            if veto.is_some() {
-                                // The only rule has already been disqualified.
-                                return ControlFlow::Break(());
-                            }
+                            return ControlFlow::Break(());
                         }
                     } else {
                         let source = view.original(span.clone(), &mut resolve);
@@ -266,8 +262,7 @@ impl Compiled {
             // A scan that reached EOF has already ruled out every later veto.
             if scan.is_break()
                 && let Some(needle) = veto
-                && (scratch.is_vetoed(0)
-                    || memchr::memmem::find(text.as_bytes(), needle.as_bytes()).is_some())
+                && (scratch.is_vetoed(0) || super::contains_veto(text, needle))
             {
                 scratch.candidates.clear();
                 break;
@@ -292,54 +287,24 @@ impl Compiled {
                             .or_insert((group.rules[segment.local_rule], anchor, end));
                         continue;
                     }
-                    let rank = scratch.position_ranks.entry_or_default(segment.local_rule);
-                    rank.first = Some(rank.first.map_or(earliest, |current| current.min(earliest)));
-                    rank.threshold_end = rank.threshold_end.max(end);
-                    rank.satisfied += 1;
+                    scratch
+                        .position_ranks
+                        .entry_or_default(segment.local_rule)
+                        .add(earliest, end);
                 }
             }
-            if scratch.position_ranks.is_empty() {
-                continue;
-            }
-            for (local, rank) in scratch.position_ranks.iter() {
-                let global = group.rules[local];
-                if rank.satisfied != rules[global].positive {
-                    continue;
-                }
-                let (start, first_end) = rank.first.expect("rules require positive evidence");
-                let range = (start, first_end.max(rank.threshold_end));
-                record_range(
-                    &mut scratch.results,
-                    scratch.query_epoch,
-                    &mut scratch.candidates,
-                    global,
-                    range,
-                );
-            }
+            scratch.finish_positions(rules, |local| group.rules[local]);
         }
 
         if !scratch.cross_positions.is_empty() {
             scratch.position_ranks.begin(rules.len());
             for (_, (global, anchor, threshold_end)) in scratch.cross_positions.drain() {
-                let rank = scratch.position_ranks.entry_or_default(global);
-                rank.first = Some(rank.first.map_or(anchor, |current| current.min(anchor)));
-                rank.threshold_end = rank.threshold_end.max(threshold_end);
-                rank.satisfied += 1;
+                scratch
+                    .position_ranks
+                    .entry_or_default(global)
+                    .add(anchor, threshold_end);
             }
-            for (global, rank) in scratch.position_ranks.iter() {
-                if rank.satisfied != rules[global].positive {
-                    continue;
-                }
-                let (start, first_end) = rank.first.expect("cross-view proof has evidence");
-                let range = (start, first_end.max(rank.threshold_end));
-                record_range(
-                    &mut scratch.results,
-                    scratch.query_epoch,
-                    &mut scratch.candidates,
-                    global,
-                    range,
-                );
-            }
+            scratch.finish_positions(rules, |global| global);
         }
 
         let scratch = &*scratch;
@@ -401,7 +366,7 @@ impl Compiled {
                 start = start.min(a);
                 end = end.max(b);
             }
-            Some((start, end, global))
+            Some((global, start, end))
         })
     }
 }
@@ -411,6 +376,39 @@ pub(super) struct ViewRank {
     first: Option<(usize, usize)>,
     threshold_end: usize,
     satisfied: usize,
+}
+
+impl ViewRank {
+    fn add(&mut self, anchor: (usize, usize), end: usize) {
+        self.first = Some(self.first.map_or(anchor, |first| first.min(anchor)));
+        self.threshold_end = self.threshold_end.max(end);
+        self.satisfied += 1;
+    }
+}
+
+impl Scratch {
+    fn finish_positions(
+        &mut self,
+        rules: &[crate::compiler::CompiledRule],
+        global_id: impl Fn(usize) -> usize,
+    ) {
+        if self.position_ranks.is_empty() {
+            return;
+        }
+        for (id, rank) in self.position_ranks.iter() {
+            let global = global_id(id);
+            if rank.satisfied == rules[global].positive {
+                let (start, end) = rank.first.expect("satisfied rules have positive evidence");
+                record_range(
+                    &mut self.results,
+                    self.query_epoch,
+                    &mut self.candidates,
+                    global,
+                    (start, end.max(rank.threshold_end)),
+                );
+            }
+        }
+    }
 }
 
 /// Hits arrive in nondecreasing view end order. Projection preserves end order.

@@ -18,6 +18,12 @@ use crate::{
     compiler::{ALL_GUARDS_ACCEPT_CLASS, Compiled},
 };
 
+fn contains_veto(text: &str, needle: &str) -> bool {
+    memchr::memchr(needle.as_bytes()[0], text.as_bytes()).is_some_and(|start| {
+        memchr::memmem::find(&text.as_bytes()[start..], needle.as_bytes()).is_some()
+    })
+}
+
 impl Compiled {
     fn matches<'a, 's>(&'a self, scratch: &'s Scratch) -> impl Iterator<Item = RuleId> + 's
     where
@@ -98,13 +104,7 @@ impl Compiled {
             // the whole document before allowing that candidate to escape.
             let proof =
                 self.search_views::<false, false, false, true>(text, scratch, &mut Vec::new());
-            // Skip the impossible prefix before setting up a substring
-            // search. Parsed veto literals are always nonempty.
-            if proof.is_break()
-                && memchr::memchr(veto.as_bytes()[0], text.as_bytes()).is_some_and(|start| {
-                    memchr::memmem::find(&text.as_bytes()[start..], veto.as_bytes()).is_some()
-                })
-            {
+            if proof.is_break() && contains_veto(text, veto) {
                 scratch.candidates.clear();
                 return ControlFlow::Continue(());
             }
@@ -253,14 +253,14 @@ impl Compiled {
             scratch.view(group);
             let update = |segment_id: usize, _: &std::ops::Range<usize>| {
                 let segment = &group.segments[segment_id];
+                let global = group.rules[segment.local_rule];
+                if segment.negative {
+                    scratch.record_veto(segment_id, segment.threshold, global);
+                    return ControlFlow::Continue(());
+                }
                 if !scratch.segments[segment_id]
                     .increment_until(scratch.view_epoch, segment.threshold)
                 {
-                    return ControlFlow::Continue(());
-                }
-                let global = group.rules[segment.local_rule];
-                if segment.negative {
-                    scratch.result(global).vetoed = true;
                     return ControlFlow::Continue(());
                 }
                 let proved = scratch.positive_proof(segment, global, rules[global].positive);

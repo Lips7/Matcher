@@ -157,6 +157,15 @@ impl Scratch {
             .is_some_and(|state| state.epoch == self.query_epoch && state.vetoed)
     }
 
+    #[inline]
+    pub(super) fn record_veto(&mut self, segment: usize, threshold: usize, rule: usize) -> bool {
+        let vetoed = self.segments[segment].increment_until(self.view_epoch, threshold);
+        if vetoed {
+            self.result(rule).vetoed = true;
+        }
+        vetoed
+    }
+
     pub(super) fn proof(&mut self, index: usize) {
         let result = self.result(index);
         if !result.proved {
