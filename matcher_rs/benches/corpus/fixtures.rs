@@ -5,57 +5,12 @@ use matcher_rs::ProcessType;
 pub struct Options {
     root: PathBuf,
     pub partition: &'static str,
-    pub verify_only: bool,
-    pub allow_custom_data: bool,
     large: bool,
     filters: Vec<String>,
 }
 
 impl Options {
-    pub fn parse() -> Self {
-        let mut holdout = false;
-        let mut verify_only = false;
-        let mut allow_custom_data = false;
-        let mut large = false;
-        let mut filters = Vec::new();
-        for arg in env::args().skip(1) {
-            match arg.as_str() {
-                "--bench" => (),
-                "--holdout" => holdout = true,
-                "--verify-only" => verify_only = true,
-                "--allow-custom-data" => allow_custom_data = true,
-                "--large" => large = true,
-                "--help" => {
-                    println!(
-                        "corpus [--holdout] [--large] [--verify-only] [--allow-custom-data] [case substring ...]"
-                    );
-                    std::process::exit(0);
-                }
-                _ if arg.starts_with('-') => panic!("unknown option: {arg}"),
-                _ => filters.push(arg),
-            }
-        }
-        Self::new(holdout, verify_only, allow_custom_data, large, filters)
-    }
-
-    /// Use the standard corpus location and include the large comparison cases.
-    #[allow(dead_code)]
-    pub fn comparison(holdout: bool) -> Self {
-        Self::new(holdout, false, false, true, Vec::new())
-    }
-
-    #[allow(dead_code)]
     pub fn suite(holdout: bool, large: bool, filters: Vec<String>) -> Self {
-        Self::new(holdout, false, false, large, filters)
-    }
-
-    fn new(
-        holdout: bool,
-        verify_only: bool,
-        allow_custom_data: bool,
-        large: bool,
-        filters: Vec<String>,
-    ) -> Self {
         let root = env::var_os("MATCHER_BENCH_DATA").map_or_else(
             || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/bench-data"),
             PathBuf::from,
@@ -63,8 +18,6 @@ impl Options {
         Self {
             root,
             partition: if holdout { "holdout" } else { "dev" },
-            verify_only,
-            allow_custom_data,
             large,
             filters,
         }

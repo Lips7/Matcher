@@ -1,20 +1,6 @@
-use std::{
-    hash::{DefaultHasher, Hash, Hasher},
-    hint::black_box,
-};
+use std::hint::black_box;
 
 use matcher_rs::{ProcessType, reduce_text_process, reduce_text_process_emit, text_process};
-
-pub fn proof(process: ProcessType, input: &str, query: &str) -> u64 {
-    let mut proof = DefaultHasher::new();
-    match query {
-        "text" => text_process(process, input).hash(&mut proof),
-        "reduce" => reduce_text_process(process, input).hash(&mut proof),
-        "emit" => reduce_text_process_emit(process, input).hash(&mut proof),
-        _ => unreachable!(),
-    }
-    proof.finish()
-}
 
 pub fn steps() -> [(&'static str, ProcessType); 15] {
     [
@@ -86,17 +72,4 @@ pub fn query(process: ProcessType, input: &str, query: &str) -> usize {
         "emit" => black_box(reduce_text_process_emit(process, black_box(input))).len(),
         _ => unreachable!(),
     }
-}
-
-#[allow(dead_code)]
-pub fn load_case(name: &str) -> Option<(ProcessType, String)> {
-    let inputs = inputs();
-    for (step, process) in steps() {
-        for (density, input) in &inputs {
-            if name == format!("{step}-{density}") {
-                return Some((process, input.clone()));
-            }
-        }
-    }
-    None
 }

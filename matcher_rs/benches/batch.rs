@@ -1,8 +1,6 @@
 //! Compare single-query latency, serial batches and explicit parallel batches.
-#[allow(dead_code)]
 #[path = "corpus/fixtures.rs"]
 mod corpus;
-#[allow(dead_code)]
 #[path = "corpus/proof.rs"]
 mod proof;
 

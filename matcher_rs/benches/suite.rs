@@ -1,20 +1,20 @@
 #[path = "batch/fixtures.rs"]
-#[allow(dead_code)]
 mod batch_fixtures;
+#[path = "corpus/callbacks.rs"]
+mod callbacks;
 #[path = "corpus/fixtures.rs"]
-#[allow(dead_code)]
 mod corpus;
 #[path = "matrix/fixtures.rs"]
-#[allow(dead_code)]
 mod matrix;
 #[path = "matrix/outcome.rs"]
 mod outcome;
+#[path = "corpus/pinned.rs"]
+mod pinned;
 #[path = "corpus/proof.rs"]
 mod proof;
 #[path = "suite/shapes.rs"]
 mod shapes;
 #[path = "corpus/timing.rs"]
-#[allow(dead_code)]
 mod timing;
 #[path = "suite/transforms.rs"]
 mod transforms;
@@ -133,7 +133,7 @@ fn serial(suite: &str, case: &str, matcher: &SimpleMatcher, docs: &[&str], proof
         bench_docs(suite, case, query, proof, docs.len(), run);
     };
     timing::serial(&mut measure, matcher, docs);
-    timing::callbacks(&mut measure, matcher, docs);
+    callbacks::measure(&mut measure, matcher, docs);
 }
 
 fn batch(suite: &str, case: &str, matcher: &SimpleMatcher, docs: &[&str], proof: u64) {
@@ -172,11 +172,7 @@ fn matrix_cases() {
             .map(|(bits, id, word)| (ProcessType::from_bits(*bits).unwrap(), *id, word.clone()))
             .collect();
         let (matcher, ns) = build_timed(&rules);
-        matrix::verify(
-            &case,
-            matcher.is_match(&case.text),
-            matcher.process(&case.text).len(),
-        );
+        matrix::verify(case.name, case.expected, &matcher, &case.text);
         let docs = [case.text.as_str()];
         validate(&matcher, &docs);
         let proof = outcome::fingerprint(&matcher, &case.text);
@@ -214,8 +210,8 @@ fn corpus_cases() {
             let docs: Vec<_> = case.documents.lines().collect();
             assert!(!docs.is_empty(), "empty corpus: {}", case.name);
             let stats = proof::validate(&matcher, &docs);
-            let record = proof::record(options.partition, case.name, docs.len(), &stats);
-            proof::check(&record);
+            let record = pinned::record(options.partition, case.name, docs.len(), &stats);
+            pinned::check(&record);
             let proof = stats.fingerprint;
             build_row(suite, case.name, &matcher, ns, proof);
             serial(suite, case.name, &matcher, &docs, proof);

@@ -1,18 +1,15 @@
 //! Profile one suite case and query.
 
-#[allow(dead_code)]
 #[path = "../benches/batch/fixtures.rs"]
 mod batch;
-#[allow(dead_code)]
+#[path = "../benches/corpus/callbacks.rs"]
+mod callbacks;
 #[path = "../benches/corpus/fixtures.rs"]
 mod corpus;
-#[allow(dead_code)]
 #[path = "../benches/matrix/fixtures.rs"]
 mod matrix;
-#[allow(dead_code)]
 #[path = "../benches/corpus/timing.rs"]
 mod timing;
-#[allow(dead_code)]
 #[path = "../benches/suite/transforms.rs"]
 mod transforms;
 
@@ -26,7 +23,7 @@ use matcher_rs::{ProcessType, SimpleMatcher};
 struct Case {
     rules: Vec<(ProcessType, u32, String)>,
     documents: Vec<String>,
-    batch: bool,
+    expected: Option<usize>,
 }
 
 fn load_case(name: &str) -> Option<Case> {
@@ -38,7 +35,7 @@ fn load_case(name: &str) -> Option<Case> {
                 .map(|(bits, id, word)| (ProcessType::from_bits(bits).unwrap(), id, word))
                 .collect(),
             documents: vec![case.text],
-            batch: false,
+            expected: Some(case.expected),
         });
     }
     let options = corpus::Options::suite(false, true, vec![name.to_owned()]);
@@ -48,7 +45,7 @@ fn load_case(name: &str) -> Option<Case> {
         .map(|case| Case {
             rules: case.rules,
             documents: case.documents.lines().map(str::to_owned).collect(),
-            batch: true,
+            expected: None,
         })
 }
 
@@ -114,7 +111,7 @@ fn profile_queries(
         timing::parallel_batch(&mut measure, matcher, docs);
     } else {
         timing::serial(&mut measure, matcher, docs);
-        timing::callbacks(&mut measure, matcher, docs);
+        callbacks::measure(&mut measure, matcher, docs);
     }
     if !ran {
         usage();
@@ -136,6 +133,18 @@ fn profile_batch_case(name: &str, query: &str, duration: Duration) -> bool {
     false
 }
 
+fn load_transform(name: &str) -> Option<(ProcessType, String)> {
+    let inputs = transforms::inputs();
+    for (step, process) in transforms::steps() {
+        for (density, input) in &inputs {
+            if name == format!("{step}-{density}") {
+                return Some((process, input.clone()));
+            }
+        }
+    }
+    None
+}
+
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if !(2..=3).contains(&args.len()) {
@@ -149,7 +158,7 @@ fn main() {
         .unwrap_or_else(|| usage());
     let duration = Duration::from_secs(seconds);
     if matches!(query, "text" | "reduce" | "emit") {
-        let (process, input) = transforms::load_case(&args[0]).unwrap_or_else(|| {
+        let (process, input) = load_transform(&args[0]).unwrap_or_else(|| {
             eprintln!("unknown transform case: {}", args[0]);
             std::process::exit(2);
         });
@@ -174,8 +183,11 @@ fn main() {
     let matcher = build(&case);
     let docs: Vec<_> = case.documents.iter().map(String::as_str).collect();
     let batch = query.starts_with("batch_") || query.starts_with("par_batch_");
-    if batch && !case.batch {
-        usage();
+    if let Some(expected) = case.expected {
+        if batch {
+            usage();
+        }
+        matrix::verify(&args[0], expected, &matcher, docs[0]);
     }
     profile_queries(&matcher, &docs, query, duration, batch);
 }

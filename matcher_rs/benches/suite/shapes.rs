@@ -1,6 +1,19 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use matcher_rs::{ProcessType, reduce_text_process, reduce_text_process_emit, text_process};
 
 use super::{Tier, bench, build_row, build_timed, serial, transforms as transform_cases, validate};
+
+fn transform_proof(process: ProcessType, input: &str, query: &str) -> u64 {
+    let mut proof = DefaultHasher::new();
+    match query {
+        "text" => text_process(process, input).hash(&mut proof),
+        "reduce" => reduce_text_process(process, input).hash(&mut proof),
+        "emit" => reduce_text_process_emit(process, input).hash(&mut proof),
+        _ => unreachable!(),
+    }
+    proof.finish()
+}
 
 fn transforms(tier: Tier) {
     let steps = transform_cases::steps();
@@ -32,7 +45,7 @@ fn transforms(tier: Tier) {
         for (density, input) in inputs.iter().take(if tier == Tier::Quick { 1 } else { 3 }) {
             let case = format!("{step}-{density}");
             for query in ["text", "reduce", "emit"] {
-                let proof = transform_cases::proof(process, input, query);
+                let proof = transform_proof(process, input, query);
                 bench("transform", &case, query, proof, || {
                     transform_cases::query(process, input, query)
                 });

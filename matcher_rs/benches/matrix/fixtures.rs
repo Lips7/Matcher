@@ -1,7 +1,4 @@
-use std::{
-    hint::black_box,
-    time::{Duration, Instant},
-};
+use matcher_rs::SimpleMatcher;
 
 pub struct Case {
     pub name: &'static str,
@@ -634,44 +631,7 @@ fn case(name: &'static str, bits: u8, pattern: &str, text: &str, expected: usize
     }
 }
 
-pub fn verify(case: &Case, exists: bool, count: usize) {
-    assert_eq!(count, case.expected, "{}", case.name);
-    assert_eq!(exists, count != 0, "{}", case.name);
-}
-
-pub fn selected(case: &Case) -> bool {
-    let args: Vec<_> = std::env::args()
-        .skip(1)
-        .filter(|arg| arg != "--bench")
-        .collect();
-    args.is_empty() || args.iter().any(|filter| case.name.contains(filter))
-}
-
-pub fn timing(name: &str, query: &str, mut run: impl FnMut() -> usize) {
-    let mut iterations = 1;
-    loop {
-        let elapsed = run_sample(iterations, &mut run);
-        if elapsed >= Duration::from_millis(12) {
-            break;
-        }
-        iterations *= 2;
-    }
-
-    let mut per_call = [0.0; 5];
-    for sample in &mut per_call {
-        *sample = run_sample(iterations, &mut run).as_secs_f64() * 1e9 / iterations as f64;
-    }
-    per_call.sort_unstable_by(f64::total_cmp);
-    println!(
-        "{name}\t{query}\t{:.2}\t{:.2}\t{:.2}\t{iterations}",
-        per_call[2], per_call[0], per_call[4]
-    );
-}
-
-fn run_sample(iterations: usize, run: &mut impl FnMut() -> usize) -> Duration {
-    let start = Instant::now();
-    for _ in 0..iterations {
-        black_box(run());
-    }
-    start.elapsed()
+pub fn verify(name: &str, expected: usize, matcher: &SimpleMatcher, text: &str) {
+    assert_eq!(matcher.is_match(text), expected != 0, "{name}");
+    assert_eq!(matcher.process(text).len(), expected, "{name}");
 }
