@@ -6,7 +6,7 @@ use std::ops::ControlFlow;
 
 pub(super) use first::visit_first_literal;
 
-use super::seen::{LiteralBits, Seen};
+use super::seen::{Bitmap, LiteralBits, Seen};
 use crate::{
     SimpleResult,
     compiler::{Compiled, LiteralHit, PackedRules},
@@ -38,7 +38,7 @@ fn visit_plain<'a>(
     index: &Index,
     rules: &'a PackedRules,
     text: &str,
-    bitmap: &mut Vec<u64>,
+    bitmap: &mut Bitmap,
     mut on_match: impl FnMut(SimpleResult<'a>) -> bool,
 ) -> bool {
     let mut seen = Seen::new(rules.len(), bitmap);

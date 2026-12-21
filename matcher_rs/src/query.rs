@@ -11,7 +11,7 @@ use std::ops::ControlFlow;
 use position::{raw_threshold, raw_threshold_range};
 use scratch::Count;
 pub(crate) use scratch::Scratch;
-pub(crate) use seen::{LiteralBits, Seen};
+pub(crate) use seen::{Bitmap, LiteralBits, Seen};
 
 use crate::{
     SimpleResult,

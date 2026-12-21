@@ -280,8 +280,11 @@ private pool.
 ## Memory and performance
 
 [Thread-local scratch](matcher_rs/src/query/scratch.rs) uses epochs to avoid
-clearing all rule slots on each query. Deduplication starts with an inline set and
-promotes to a bitmap for dense results. Successive transforms reuse two text
+clearing all rule slots on each query. Deduplication compares four inline IDs. On the
+fifth distinct ID it promotes to a bitmap with a generation per 32 IDs.
+Promotion advances the generation, so a new document only resets the words
+it touches. On wraparound it clears all retained words. At 100,000 IDs the
+bitmap payload is 25,000 bytes per promoted set, excluding spare capacity. Successive transforms reuse two text
 outputs, each retaining up to 32 KiB of text and 4,096 source spans per thread.
 Exhaustive rule order is unspecified. `process_into` appends to the caller's buffer.
 

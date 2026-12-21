@@ -7,7 +7,7 @@ use aho_corasick::{
 
 use crate::{
     Compiled, SimpleResult,
-    query::Seen,
+    query::{Bitmap, Seen},
     search::{BatchDfa, MIN_BLOCK_BYTES},
 };
 
@@ -93,7 +93,7 @@ pub(crate) fn process<'a, 't>(
             *slot = fallback(doc);
         }
     }
-    let mut bits: [Vec<u64>; 4] = std::array::from_fn(|_| Vec::new());
+    let mut bits: [Bitmap; 4] = Default::default();
     let mut seen = bits.each_mut().map(|bits| Seen::new(rules.len(), bits));
     batch.scan::<true>(texts, |lane, id, dfa, state| {
         if output[id].is_empty() {
