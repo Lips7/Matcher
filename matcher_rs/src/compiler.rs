@@ -26,6 +26,7 @@ enum ExistencePlan {
     General,
     OriginalLiteral,
     Views,
+    SharedViews,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -229,6 +230,14 @@ impl Compiled {
             ExistencePlan::OriginalLiteral
         } else if !literal_exists {
             ExistencePlan::General
+        } else if groups.len() > 1
+            && !shared_prefixes.is_empty()
+            && let Some(first) = groups[0].pipeline.first_stage()
+            && groups
+                .iter()
+                .all(|group| group.pipeline.first_stage() == Some(first))
+        {
+            ExistencePlan::SharedViews
         } else {
             ExistencePlan::Views
         };
@@ -348,10 +357,16 @@ impl Compiled {
     }
 
     #[inline]
+    pub(crate) fn shared_literal_views(&self) -> bool {
+        matches!(self.existence_plan, ExistencePlan::SharedViews)
+    }
+
+    #[inline]
     pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
         match self.existence_plan {
             ExistencePlan::General => None,
             ExistencePlan::OriginalLiteral => Some(self.groups[0].index.is_match(text)),
+            ExistencePlan::SharedViews => Some(self.any_literal_group::<true>(text).is_some()),
             ExistencePlan::Views => Some(
                 self.query_groups(text)
                     .any(|group| group.literal_exists(text)),
@@ -415,6 +430,62 @@ mod tests {
         }])
         .unwrap()
         .existence_plan
+    }
+
+    #[test]
+    fn shared_literal_plan_requires_one_common_first_stage() {
+        use ProcessType as P;
+        let build = |pipelines: &[P]| {
+            Compiled::build(
+                pipelines
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(index, &process_type)| {
+                        ["alpha", "臺灣", "beta"].into_iter().enumerate().map(
+                            move |(word, expression)| RuleSpec {
+                                process_type,
+                                id: (index * 3 + word) as u32,
+                                expression: expression.into(),
+                            },
+                        )
+                    })
+                    .collect(),
+            )
+            .unwrap()
+        };
+        let shared = build(&[
+            P::VARIANT_NORM | P::NORMALIZE,
+            P::VARIANT_NORM | P::ROMANIZE,
+        ]);
+        assert!(shared.shared_literal_views());
+        for text in [
+            "",
+            "nothing",
+            "ALPHA",
+            "臺灣",
+            "台湾",
+            "beta",
+            "🙂ＡＬＰＨＡ臺灣",
+            "a-b",
+            "ﬃ",
+        ] {
+            for text in [text.to_owned(), format!("{}{text}", "x".repeat(4096))] {
+                let expected = shared.any_literal_group::<false>(&text);
+                assert_eq!(
+                    shared.any_literal_group::<true>(&text),
+                    expected,
+                    "{text:?}"
+                );
+                assert_eq!(shared.literal_exists(&text), Some(expected.is_some()));
+                assert_eq!(
+                    shared.any_literal(&text).map(|hit| hit.word_id),
+                    expected.map(|id| shared.general_rules()[id].matching().word_id)
+                );
+            }
+        }
+        assert!(!build(&[P::NORMALIZE, P::ROMANIZE]).shared_literal_views());
+        assert!(!build(&[P::NONE, P::NORMALIZE]).shared_literal_views());
+        assert!(!build(&[P::NORMALIZE]).shared_literal_views());
     }
 
     #[test]

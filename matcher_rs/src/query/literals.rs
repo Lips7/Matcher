@@ -104,19 +104,37 @@ impl Compiled {
                 .is_match(text)
                 .then(|| rules[group.rules[0]].matching());
         }
+        let rule = if self.shared_literal_views() {
+            self.any_literal_group::<true>(text)
+        } else {
+            self.any_literal_group::<false>(text)
+        };
+        rule.map(|id| rules[id].matching())
+    }
+
+    pub(crate) fn any_literal_group<const SHARE: bool>(&self, text: &str) -> Option<usize> {
+        let mut shared = None;
         self.query_groups(text).find_map(|group| {
             if group.single_literal_proof() {
-                return group
-                    .literal_exists(text)
-                    .then(|| rules[group.rules[0]].matching());
+                return group.literal_exists(text).then(|| group.rules[0]);
             }
             if let Some(rule) = group.early_literal_rule(text) {
-                return Some(rules[rule].matching());
+                return Some(rule);
             }
-            group
-                .search_pipeline(text)
-                .with_literal_view(text, |view| group.first_literal_rule(view))
-                .map(|rule| rules[rule].matching())
+            let pipeline = group.search_pipeline(text);
+            if SHARE {
+                let shared = shared.get_or_insert_with(|| {
+                    crate::views::SharedViews::new(text, self.shared_prefixes)
+                });
+                crate::SCRATCH.with_borrow_mut(|scratch| {
+                    let view = shared.apply(pipeline, &mut scratch.projection.text);
+                    let found = group.first_literal_rule(&view);
+                    scratch.projection.text.recycle(view);
+                    found
+                })
+            } else {
+                pipeline.with_literal_view(text, |view| group.first_literal_rule(view))
+            }
         })
     }
 

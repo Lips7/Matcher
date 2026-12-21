@@ -151,8 +151,10 @@ half-open byte ranges in the original UTF-8 input.
 The evaluator borrows unchanged text. For general queries the compiler finds
 the longest ordered prefix shared by all pipelines with the same first stage.
 Each call caches that prefix once. If unchanged leading stages are skipped,
-the remaining pipeline must still start with the cached stages. Position
-queries share only the first projected stage.
+the remaining pipeline must still start with the cached stages. Existence and any-match queries on unconditional literals share a view
+when all groups start with the same stage. Each group probes for an early
+hit before requesting the cached prefix. Position queries share only the
+first projected stage.
 
 Literal queries can probe a bounded prefix before materializing a full view. A failed
 probe must preserve matches crossing the cut. Eligible Normalize dictionaries
