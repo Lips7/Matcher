@@ -120,7 +120,9 @@ assert matcher.is_match("hello^&!#*#&!^#*()world")
 
 Use `batch_ids` when the next step only needs word IDs. It releases the GIL
 once and skips Python result objects and word strings. Rows follow input order.
-Each row contains distinct IDs in unspecified order.
+Each row contains one ID per matching rule in unspecified order. If two
+matching rules use the same ID under different processing flags, the ID
+appears twice.
 
 ```python
 from matcher_py import ProcessType, SimpleMatcher
@@ -153,7 +155,7 @@ assert matcher.is_match("bright darken color")     # "darken" ≠ \bdark\b
 
 ## Explanation of the configuration
 
-* `SimpleMatcher`'s configuration is defined by the `SimpleTable = Dict[ProcessType, Dict[int, str]]` type, the value `Dict[int, str]`'s key is called `word_id`, **`word_id` is required to be globally unique**.
+* `SimpleMatcher`'s configuration is defined by the `SimpleTable = Dict[ProcessType, Dict[int, str]]` type, the value `Dict[int, str]`'s key is called `word_id`, use globally unique IDs to identify rules from `batch_ids` alone.
 
 ### ProcessType
 

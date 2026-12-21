@@ -202,9 +202,10 @@ class SimpleMatcher:
         """
 
     def batch_ids(self, texts: list[str]) -> list[list[int]]:
-        """Return distinct matching word IDs per input, releasing the GIL once.
+        """Return one word ID per matching rule, releasing the GIL once.
 
-        Rows follow input order. IDs within each row are unordered.
+        Rows follow input order. IDs within each row are unordered and can
+        repeat for rules with different processing flags.
         """
 
     def batch_find_match(self, texts: list[str]) -> list[SimpleResult | None]:

@@ -160,6 +160,13 @@ def test_batch_ids():
     assert [sorted(row) for row in matcher.batch_ids(texts)] == expected
 
 
+def test_batch_ids_preserves_rule_identity_across_flags():
+    matcher = SimpleMatcher.from_dict(
+        {ProcessType.NONE: {7: "cat"}, ProcessType.NORMALIZE: {7: "dog"}}
+    )
+    assert matcher.batch_ids(["cat cat", "DOG", "cat DOG"]) == [[7], [7], [7, 7]]
+
+
 def test_batch_ids_agrees_with_full_rules():
     matcher = SimpleMatcher.from_dict(
         {
