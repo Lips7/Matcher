@@ -32,15 +32,14 @@ impl Index {
 impl BatchDfa<'_> {
     // Refill a lane when its document ends or its visitor retires it. A short
     // final group drains independently, preserving the state already consumed.
-    pub(crate) fn scan<const ALL: bool>(
+    pub(crate) fn scan<'t, const ALL: bool>(
         &self,
-        texts: &[&str],
+        texts: impl Iterator<Item = &'t str>,
         mut hit: impl FnMut(usize, usize, &DFA, StateID) -> bool,
     ) {
         let dfa = self.dfa;
         let initial = dfa.start_state(Anchored::No).expect("unanchored DFA");
         let mut pending = texts
-            .iter()
             .enumerate()
             .filter(|(_, s)| !s.is_empty() && (!ALL || s.len() < MIN_BLOCK_BYTES))
             .filter_map(|(id, text)| {
@@ -125,7 +124,7 @@ mod tests {
             dfa: &dfa,
             skip_ascii: false,
         };
-        batch.scan::<true>(&docs, |_, id, dfa, state| {
+        batch.scan::<true>(docs.into_iter(), |_, id, dfa, state| {
             for i in 0..dfa.match_len(state) {
                 hits[id].push(dfa.match_pattern(state, i).as_usize());
             }
@@ -140,7 +139,7 @@ mod tests {
             assert_eq!(hits[id], expected);
         }
         let mut found = vec![false; docs.len()];
-        batch.scan::<false>(&docs, |_, id, _, _| {
+        batch.scan::<false>(docs.into_iter(), |_, id, _, _| {
             found[id] = true;
             true
         });

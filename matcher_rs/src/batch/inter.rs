@@ -5,6 +5,7 @@ use aho_corasick::{
     dfa::DFA,
 };
 
+use super::Rows;
 use crate::{
     Compiled, SimpleResult,
     query::Seen,
@@ -14,8 +15,8 @@ use crate::{
 const MIN_BATCH: usize = 8;
 
 // Early queries always use the primary scanner.
-fn eligible<'a>(texts: &[&str], compiled: &'a Compiled) -> Option<BatchDfa<'a>> {
-    if texts.len() < MIN_BATCH {
+fn eligible<'a, 't>(texts: impl Rows<'t>, compiled: &'a Compiled) -> Option<BatchDfa<'a>> {
+    if texts.rows().len() < MIN_BATCH {
         return None;
     }
     compiled.plain_rules()?;
@@ -24,19 +25,19 @@ fn eligible<'a>(texts: &[&str], compiled: &'a Compiled) -> Option<BatchDfa<'a>> 
 
 // A document retires at its first matching state. Both queries use the
 // same traversal; find selects the native first pattern at that state.
-fn first<T>(
+fn first<'t, T>(
     batch: BatchDfa<'_>,
-    texts: &[&str],
+    texts: impl Rows<'t>,
     output: &mut [T],
     result: impl Fn(&DFA, StateID) -> T,
 ) {
-    batch.scan::<false>(texts, |_, id, dfa, state| {
+    batch.scan::<false>(texts.rows(), |_, id, dfa, state| {
         output[id] = result(dfa, state);
         true
     });
 }
 
-pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) -> bool {
+pub(crate) fn exists<'t>(texts: impl Rows<'t>, compiled: &Compiled, output: &mut [bool]) -> bool {
     let Some(batch) = eligible(texts, compiled) else {
         return false;
     };
@@ -44,8 +45,8 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) -
     true
 }
 
-pub(crate) fn find<'a>(
-    texts: &[&str],
+pub(crate) fn find<'a, 't>(
+    texts: impl Rows<'t>,
     compiled: &'a Compiled,
     output: &mut [Option<SimpleResult<'a>>],
 ) -> bool {
@@ -61,33 +62,41 @@ pub(crate) fn find<'a>(
     true
 }
 
-pub(crate) fn process<'a>(
-    texts: &[&'a str],
+pub(super) fn exhaustive<'a, 't>(
+    texts: impl Rows<'t>,
+    compiled: &'a Compiled,
+) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
+    if texts.rows().len() < MIN_BATCH {
+        return None;
+    }
+    let rules = compiled.plain_rules()?;
+    let batch = rules
+        .exhaustive_index(&compiled.groups[0].index)
+        .batch_dfa()?;
+    // Long documents already interleave their own lanes in the fallback.
+    texts
+        .rows()
+        .any(|text| text.len() < MIN_BLOCK_BYTES)
+        .then_some((rules, batch))
+}
+
+pub(crate) fn process<'a, 't>(
+    texts: impl Rows<'t>,
     compiled: &'a Compiled,
     output: &mut [Vec<SimpleResult<'a>>],
-    fallback: impl Fn(&'a str) -> Vec<SimpleResult<'a>>,
+    fallback: impl Fn(&'t str) -> Vec<SimpleResult<'a>>,
 ) -> bool {
-    let Some(rules) = compiled.plain_rules() else {
+    let Some((rules, batch)) = exhaustive(texts, compiled) else {
         return false;
     };
-    // Long documents already interleave their own lanes in the fallback.
-    if texts.len() < MIN_BATCH || texts.iter().all(|text| text.len() >= MIN_BLOCK_BYTES) {
-        return false;
-    }
-    let Some(batch) = rules
-        .exhaustive_index(&compiled.groups[0].index)
-        .batch_dfa()
-    else {
-        return false;
-    };
-    for (slot, &doc) in output.iter_mut().zip(texts) {
+    for (slot, doc) in output.iter_mut().zip(texts.rows()) {
         if doc.len() >= MIN_BLOCK_BYTES {
             *slot = fallback(doc);
         }
     }
     let mut bits: [Vec<u64>; 4] = std::array::from_fn(|_| Vec::new());
     let mut seen = bits.each_mut().map(|bits| Seen::new(rules.len(), bits));
-    batch.scan::<true>(texts, |lane, id, dfa, state| {
+    batch.scan::<true>(texts.rows(), |lane, id, dfa, state| {
         if output[id].is_empty() {
             seen[lane].reset();
         }

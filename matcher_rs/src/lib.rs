@@ -25,6 +25,7 @@ use std::{
     sync::Arc,
 };
 
+pub use batch::Utf8Batch;
 use compiler::{Compiled, RuleSpec};
 use query::{LiteralBits, Scratch};
 pub use syntax::RuleError;
@@ -221,7 +222,7 @@ impl SimpleMatcher {
     }
 
     /// Returns an arbitrary satisfied rule.
-    pub fn find_match<'a>(&'a self, text: &'a str) -> Option<SimpleResult<'a>> {
+    pub fn find_match(&self, text: &str) -> Option<SimpleResult<'_>> {
         if text.is_empty() {
             return None;
         }
@@ -237,7 +238,7 @@ impl SimpleMatcher {
     }
 
     /// Returns each satisfied rule once. The result order is unspecified.
-    pub fn process<'a>(&'a self, text: &'a str) -> Vec<SimpleResult<'a>> {
+    pub fn process(&self, text: &str) -> Vec<SimpleResult<'_>> {
         let mut results = Vec::new();
         self.process_into(text, &mut results);
         results
@@ -286,15 +287,15 @@ impl SimpleMatcher {
         SCRATCH.with_borrow_mut(|scratch| self.compiled.for_each_match(text, scratch, on_match))
     }
 
-    fn batch_is_match_into(&self, texts: &[&str], output: &mut [bool]) {
+    fn batch_is_match_into<'t>(&self, texts: impl batch::Rows<'t>, output: &mut [bool]) {
         if !batch::exists(texts, &self.compiled, output) {
             batch::map(texts, output, |text| self.is_match(text));
         }
     }
 
-    fn batch_find_match_into<'a>(
+    fn batch_find_match_into<'a, 't>(
         &'a self,
-        texts: &[&'a str],
+        texts: impl batch::Rows<'t>,
         output: &mut [Option<SimpleResult<'a>>],
     ) {
         if !batch::find(texts, &self.compiled, output) {
@@ -302,7 +303,11 @@ impl SimpleMatcher {
         }
     }
 
-    fn batch_process_into<'a>(&'a self, texts: &[&'a str], output: &mut [Vec<SimpleResult<'a>>]) {
+    fn batch_process_into<'a, 't>(
+        &'a self,
+        texts: impl batch::Rows<'t>,
+        output: &mut [Vec<SimpleResult<'a>>],
+    ) {
         if !batch::process(texts, &self.compiled, output, |text| self.process(text)) {
             batch::map(texts, output, |text| self.process(text));
         }
