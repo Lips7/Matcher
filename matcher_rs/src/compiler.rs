@@ -1,6 +1,8 @@
 mod anchors;
 mod dispatch;
 mod group;
+mod input;
+use input::InputPlan;
 mod masked;
 mod plain;
 
@@ -43,7 +45,7 @@ enum EvaluationPlan {
 
 pub(crate) struct Compiled {
     rules: RuleStore,
-    identity: Option<Box<(u8, Group)>>,
+    input: InputPlan,
     pub groups: Vec<Group>,
     existence_plan: ExistencePlan,
     pub has_shared_facts: bool,
@@ -208,27 +210,7 @@ impl Compiled {
             groups.push(Group::build(pipeline, group_rules, &parsed, &rules)?);
         }
         let literal_exists = groups.iter().all(Group::literal_only);
-        // A single source scan suffices when all views are unchanged.
-        // Rules are sorted by pipeline. A lone Delete pipeline already
-        // has a cheaper test for skipping its redundant companion.
-        // Bound duplicated postings before constructing the extra index.
-        const MAX_IDENTITY_POSTINGS: usize = 512 * 1024;
-        let identity = if groups.len() > 1
-            && rules[0].process_type != rules[rules.len() - 1].process_type
-            && groups.iter().map(|g| g.subscribers.len()).sum::<usize>() <= MAX_IDENTITY_POSTINGS
-        {
-            let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
-            Group::build(
-                ProcessType::NONE,
-                (0..rules.len()).collect(),
-                &parsed,
-                &rules,
-            )
-            .ok()
-            .map(|group| Box::new((bits, group)))
-        } else {
-            None
-        };
+        let input = InputPlan::build(&groups, &parsed, &rules);
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let original_literal_exists = groups.len() == 1
@@ -279,7 +261,7 @@ impl Compiled {
         };
         Ok(Self {
             rules: RuleStore::General(rules),
-            identity,
+            input,
             evaluation_plan,
             groups,
             existence_plan,
@@ -290,13 +272,22 @@ impl Compiled {
 
     #[inline]
     pub(crate) fn input_groups(&self, text: &str) -> &[Group] {
-        if text.len() <= 64
-            && let Some((bits, group)) = self.identity.as_deref()
-            && !crate::views::may_change(text, *bits)
-        {
-            return std::slice::from_ref(group);
+        match &self.input {
+            InputPlan::Filter(filter) if !filter.possible(text) => &[],
+            InputPlan::Identity(pair)
+                if text.len() <= 64 && !crate::views::may_change(text, pair.0) =>
+            {
+                std::slice::from_ref(&pair.1)
+            }
+            _ => &self.groups,
         }
-        &self.groups
+    }
+
+    fn identity_group(&self) -> Option<&Group> {
+        match &self.input {
+            InputPlan::Identity(pair) => Some(&pair.1),
+            _ => None,
+        }
     }
 
     #[inline]
@@ -366,7 +357,7 @@ impl Compiled {
     }
 
     pub(crate) fn heap_bytes(&self) -> usize {
-        self.identity.as_deref().map_or(0, size_of_val)
+        self.input.heap_bytes()
             + match &self.rules {
                 RuleStore::Plain(rules) => rules.heap_bytes(),
                 RuleStore::General(rules) => {
@@ -384,7 +375,7 @@ impl Compiled {
             + self
                 .groups
                 .iter()
-                .chain(self.identity.as_deref().map(|(_, group)| group))
+                .chain(self.identity_group())
                 .map(|group| {
                     group.index.heap_bytes()
                         + group.rules.capacity() * size_of::<usize>()
@@ -614,7 +605,7 @@ mod tests {
             .build()
             .unwrap();
         let compiled = &matcher.compiled;
-        assert!(compiled.identity.is_some());
+        assert!(compiled.identity_group().is_some());
         assert_eq!(compiled.input_groups("中国").len(), 1);
         for changed in ["ＡＬＰＨＡ", "a-lpha", "𠀀", &"x".repeat(65)] {
             assert_eq!(compiled.input_groups(changed).len(), compiled.groups.len());
@@ -654,7 +645,7 @@ mod tests {
             "ß",
         ];
         let expected = inputs.map(|t| snapshot(&matcher, t));
-        Arc::get_mut(&mut matcher.compiled).unwrap().identity = None;
+        Arc::get_mut(&mut matcher.compiled).unwrap().input = super::InputPlan::Separate;
         assert_eq!(expected, inputs.map(|t| snapshot(&matcher, t)));
     }
 
@@ -670,7 +661,7 @@ mod tests {
             .add_word(P::DELETE, 3, "中|字&文~错")
             .build()
             .unwrap();
-        assert!(matcher.compiled.identity.is_some());
+        assert!(matcher.compiled.identity_group().is_some());
         assert_eq!(matcher.compiled.input_groups("ababa").len(), 1);
         let snapshot = |m: &crate::SimpleMatcher, text: &str| {
             let mut words = m
@@ -696,7 +687,7 @@ mod tests {
             "ababa stop",
         ];
         let expected = inputs.map(|s| snapshot(&matcher, s));
-        Arc::get_mut(&mut matcher.compiled).unwrap().identity = None;
+        Arc::get_mut(&mut matcher.compiled).unwrap().input = super::InputPlan::Separate;
         assert_eq!(expected, inputs.map(|s| snapshot(&matcher, s)));
     }
 
@@ -709,7 +700,7 @@ mod tests {
                 .add_word(process, 2, "beta")
                 .build()
                 .unwrap();
-            assert!(matcher.compiled.identity.is_none());
+            assert!(matcher.compiled.identity_group().is_none());
         }
     }
 }

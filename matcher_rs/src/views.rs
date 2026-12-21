@@ -50,7 +50,7 @@ impl ProcessType {
 mod ascii;
 mod buffer;
 mod mapping;
-pub(crate) use mapping::may_change;
+pub(crate) use mapping::{may_change, required::Required};
 mod pipeline;
 mod prefix;
 mod projection;

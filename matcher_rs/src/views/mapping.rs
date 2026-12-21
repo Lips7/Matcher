@@ -1,3 +1,4 @@
+pub(crate) mod required;
 use super::{ProcessType, TextBuffer};
 
 pub(super) struct Mapping {

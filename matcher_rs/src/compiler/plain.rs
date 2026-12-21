@@ -116,7 +116,7 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
     };
     Ok(Some(Compiled {
         rules: RuleStore::Plain(packed),
-        identity: None,
+        input: super::InputPlan::Separate,
         groups: vec![group],
         existence_plan: ExistencePlan::OriginalLiteral,
         has_shared_facts: false,
