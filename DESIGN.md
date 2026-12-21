@@ -37,8 +37,8 @@ budget. Each index owns one backend.
 | Dictionary | Preferred search | Why |
 | --- | --- | --- |
 | One literal | `memmem::Finder` | No automaton setup |
-| Diverse CJK starts, BMP text | Character Daachorse | Fewer transitions per character |
-| Diverse large ASCII or over-budget mixed dictionary | Byte Daachorse | Compact double array |
+| Diverse CJK starts in BMP patterns, including eligible over-budget mixtures with ASCII | Character Daachorse | One transition per scalar |
+| Diverse large ASCII or remaining eligible over-budget mixed dictionary | Byte Daachorse | Compact double array |
 | Small dictionaries in any script, or larger ASCII-leading groups within budget | Byte DFA | Direct transitions and independent lanes |
 | Other groups or failed specialized builds | Automatic Aho-Corasick | Retains prefilters and NFA fallback |
 
@@ -48,6 +48,13 @@ common prefixes bound the number of new trie states. Byte classes determine
 the transition stride, including both ASCII cases for folded searches.
 The 10 MiB budget covers estimated transitions per index, excluding rules
 and other indexes.
+
+Character indexes skip leading ASCII only if every pattern starts with a
+non-ASCII scalar. For diverse CJK dictionaries with a common final scalar,
+long searches can start near its first occurrence. A byte filter locates
+the first possible suffix, then a substring search verifies the scalar.
+Rewinding by the longest pattern and rounding down to a UTF-8 boundary
+preserves every possible start and the original offsets.
 
 ## Views and evidence
 
@@ -92,6 +99,13 @@ and merges satisfied segment IDs across views.
 | `find_first_match` | No remaining proof can beat or invalidate the winner. |
 | `process` / `process_into` | Every satisfied rule has been delivered once. |
 
+For a single raw rule with one unguarded, non-repeated literal veto, a
+long input may contain many redundant positive hits. Once the positive
+proof is complete, the evaluator can check the veto with a substring search
+over the entire input before returning any result. Position queries first
+finish the window that can still improve the winning range. If they reach
+the end, the scan itself has already checked the veto.
+
 Exhaustive result order is unspecified. `process_into` appends to the caller's
 buffer. [Scratch](matcher_rs/src/query/scratch.rs) is thread local. Epochs
 avoid clearing all rule slots on each call. [Seen](matcher_rs/src/query/seen.rs)
@@ -106,8 +120,13 @@ earlier. For raw literals the maximum pattern length bounds the remaining
 search. [Projection](matcher_rs/src/views/projection.rs) maps edits back to
 half-open byte ranges in the original UTF-8 input.
 
-The evaluator borrows unchanged text, shares common transformation prefixes
-and can probe a bounded prefix before materializing a full view. A failed
+The evaluator borrows unchanged text. For general queries the compiler finds
+the longest ordered prefix shared by all pipelines with the same first stage.
+Each call caches that prefix once. If unchanged leading stages are skipped,
+the remaining pipeline must still start with the cached stages. Position
+queries share only the first projected stage.
+
+Literal queries can probe a bounded prefix before materializing a full view. A failed
 probe must preserve matches crossing the cut. Eligible Normalize dictionaries
 can fold ASCII during search. [ASCII classification](matcher_rs/src/views/ascii.rs)
 uses word operations for short inputs and dispatches to NEON, SVE, SSE2,
