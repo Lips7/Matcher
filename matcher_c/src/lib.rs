@@ -6,7 +6,7 @@ use std::{
     ptr, slice,
 };
 
-use matcher_rs::{Match, Matcher, MatcherBuilder, RuleTableSerde, Transform};
+use matcher_rs::{Match, Matcher, MatcherBuilder, Transform};
 
 fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or(fallback)
@@ -66,9 +66,7 @@ pub struct OptionalMatch {
     pub value: CMatch,
 }
 
-pub struct CBuilder {
-    rules: Vec<(u32, Transform, String)>,
-}
+pub type CBuilder = MatcherBuilder<'static>;
 
 fn array<T>(v: Vec<T>) -> *mut T {
     if v.is_empty() {
@@ -108,9 +106,7 @@ pub extern "C" fn matcher_version() -> *const c_char {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn matcher_builder_new() -> *mut CBuilder {
-    guard(ptr::null_mut(), || {
-        Box::into_raw(Box::new(CBuilder { rules: Vec::new() }))
-    })
+    guard(ptr::null_mut(), || Box::into_raw(Box::new(CBuilder::new())))
 }
 /// # Safety
 /// Builder and expression must be valid or null.
@@ -125,11 +121,11 @@ pub unsafe extern "C" fn matcher_builder_add_rule(
         let (Some(b), Some(s), Some(t)) = (
             b.as_mut(),
             decode(expression),
-            Transform::from_bits(transform),
+            Transform::checked(transform).ok(),
         ) else {
             return false;
         };
-        b.rules.push((id, t, s.to_owned()));
+        *b = std::mem::take(b).add_rule(id, t, s.to_owned());
         true
     })
 }
@@ -141,12 +137,7 @@ pub unsafe extern "C" fn matcher_builder_build(b: *mut CBuilder) -> *mut Matcher
         if b.is_null() {
             return ptr::null_mut();
         }
-        let b = Box::from_raw(b);
-        let mut builder = MatcherBuilder::new();
-        for (id, t, s) in b.rules {
-            builder = builder.add_rule(id, t, s);
-        }
-        builder
+        Box::from_raw(b)
             .build()
             .map_or(ptr::null_mut(), |m| Box::into_raw(Box::new(m)))
     })
@@ -169,10 +160,7 @@ pub unsafe extern "C" fn matcher_new(json: *const c_char) -> *mut Matcher {
         let Some(json) = decode(json) else {
             return ptr::null_mut();
         };
-        let Ok(table): Result<RuleTableSerde<'_>, _> = sonic_rs::from_str(json) else {
-            return ptr::null_mut();
-        };
-        Matcher::new(&table).map_or(ptr::null_mut(), |m| Box::into_raw(Box::new(m)))
+        sonic_rs::from_str::<Matcher>(json).map_or(ptr::null_mut(), |m| Box::into_raw(Box::new(m)))
     })
 }
 /// # Safety

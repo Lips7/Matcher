@@ -118,7 +118,7 @@ mod tests {
                 .iter()
                 .enumerate()
                 .map(|(id, word)| RuleSpec {
-                    process_type: Transform::NONE,
+                    transform: Transform::NONE,
                     id: id as u32,
                     expression: Cow::Owned(word.clone()),
                 })

@@ -76,7 +76,7 @@ impl PackedRules {
 pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, MatcherError> {
     if specs.len() < 2
         || specs.iter().any(|spec| {
-            spec.process_type != Transform::NONE
+            spec.transform != Transform::NONE
                 || spec.expression.is_empty()
                 || spec.expression.contains(['&', '~', '|'])
                 || spec.expression.starts_with(r"\b")
@@ -138,7 +138,7 @@ mod tests {
         (0..16_384u32)
             .rev()
             .map(|id| RuleSpec {
-                process_type: Transform::NONE,
+                transform: Transform::NONE,
                 id,
                 expression: match id {
                     37 => "abcdef".into(),
@@ -155,7 +155,7 @@ mod tests {
         let word = "a".repeat(1 << 20);
         let specs: Vec<_> = (0..4096)
             .map(|id| RuleSpec {
-                process_type: Transform::NONE,
+                transform: Transform::NONE,
                 id,
                 expression: Cow::Borrowed(&word),
             })
@@ -298,7 +298,7 @@ mod tests {
     fn duplicate_ids_fail_while_syntax_and_shared_literals_use_general_compilation() {
         let mut duplicate = specs();
         duplicate.push(RuleSpec {
-            process_type: Transform::NONE,
+            transform: Transform::NONE,
             id: 0,
             expression: "replacement".into(),
         });
@@ -329,7 +329,7 @@ mod tests {
         ]
         .into_iter()
         .map(|(id, word)| RuleSpec {
-            process_type: Transform::NONE,
+            transform: Transform::NONE,
             id,
             expression: Cow::Borrowed(word),
         })
@@ -349,7 +349,7 @@ mod tests {
             [(7, "東京駅"), (2, "京"), (4, "東京"), (9, "駅")]
                 .into_iter()
                 .map(|(id, word)| RuleSpec {
-                    process_type: Transform::NONE,
+                    transform: Transform::NONE,
                     id,
                     expression: Cow::Borrowed(word),
                 })

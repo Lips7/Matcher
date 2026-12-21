@@ -51,7 +51,7 @@ fn literal_rules<'a>(terms: impl Iterator<Item = &'a str>) -> Vec<(Transform, u3
                     && !term.ends_with(r"\b"),
                 "invalid literal: {term:?}"
             );
-            (Transform::None, id as u32, term.to_owned())
+            (Transform::NONE, id as u32, term.to_owned())
         })
         .collect()
 }
@@ -140,7 +140,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
         let rules = terms
             .lines()
             .enumerate()
-            .map(|(id, word)| (Transform::Normalize, id as u32, word.to_owned()))
+            .map(|(id, word)| (Transform::NORMALIZE, id as u32, word.to_owned()))
             .collect();
         cases.push(Case {
             name: "en-long-normalize-1024",
@@ -161,7 +161,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
         let rules = words
             .iter()
             .enumerate()
-            .map(|(id, word)| (Transform::Normalize, id as u32, (*word).to_owned()))
+            .map(|(id, word)| (Transform::NORMALIZE, id as u32, (*word).to_owned()))
             .collect();
         cases.push(Case {
             name,
@@ -170,9 +170,9 @@ pub fn cases(options: &Options) -> Vec<Case> {
         });
     }
     if options.selected("zh-short-mixed") {
-        let normalize = Transform::VariantNorm | Transform::Normalize;
-        let compact = normalize | Transform::Delete;
-        let romanize = Transform::RomanizeChar;
+        let normalize = Transform::VARIANT_NORM | Transform::NORMALIZE;
+        let compact = normalize | Transform::DELETE;
+        let romanize = Transform::ROMANIZE_CHAR;
         let rules = [
             (normalize, "播放"),
             (normalize, "播放音乐|放音乐"),

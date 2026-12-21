@@ -155,7 +155,7 @@ fn queries_use_distinct_stop_conditions() {
 
 #[test]
 fn evidence_is_counted_once_per_segment_per_view() {
-    for (process_type, rule, text, expected) in [
+    for (transform, rule, text, expected) in [
         (Pt::NONE, "x|x&x|x", "x", false),
         (Pt::NORMALIZE, "x|X&x|X", "Xx", true),
         (Pt::NONE, "aa&aa", "aaa", true),
@@ -179,10 +179,10 @@ fn evidence_is_counted_once_per_segment_per_view() {
         (Pt::ROMANIZE, "xian", "西安", false),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, process_type, rule)
+            .add_rule(1, transform, rule)
             .build()
             .unwrap();
-        let context = (process_type, rule, text);
+        let context = (transform, rule, text);
         assert_eq!(matcher.is_match(text), expected, "{context:?}");
         assert_eq!(matcher.find_any(text).is_some(), expected, "{context:?}");
         assert_eq!(!matcher.match_ids(text).is_empty(), expected, "{context:?}");
@@ -241,7 +241,7 @@ fn romanize_then_emoji_preserves_unmapped_emoji() {
 
 #[test]
 fn transformed_proofs_use_original_utf8_offsets() {
-    for (process_type, rule, text, range) in [
+    for (transform, rule, text, range) in [
         (Pt::DELETE, "ab", "!中a-b", 4..7),
         (Pt::NORMALIZE, "ab", "!AB", 1..3),
         (Pt::DELETE | Pt::NORMALIZE, "ab", "!A-B", 1..4),
@@ -253,14 +253,14 @@ fn transformed_proofs_use_original_utf8_offsets() {
         (Pt::NORMALIZE, "1/4", "中¼", 3..5),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, process_type, rule)
+            .add_rule(1, transform, rule)
             .build()
             .unwrap();
         let hit = matcher.find(text).unwrap();
         assert_eq!(
             (hit.start..hit.end),
             range.clone(),
-            "{process_type:?} {rule:?} {text:?}"
+            "{transform:?} {rule:?} {text:?}"
         );
         assert!(text.get(range).is_some());
     }

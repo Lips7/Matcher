@@ -11,22 +11,25 @@ Include `matcher_c.h` and link with `-L/path/to/matcher_c -lmatcher_c`.
 ```c
 #include "matcher_c.h"
 
-MatcherBuilder *builder = matcher_builder_new();
-if (!builder) return 1;
-if (!matcher_builder_add_rule(builder, 42, TRANSFORM_DELETE, "hello&world")) {
-    matcher_builder_free(builder);
-    return 1;
-}
-Matcher *matcher = matcher_builder_build(builder); // consumes builder
-if (!matcher) return 1;
-
-if (matcher_is_match(matcher, "hello, world")) {
-    MatcherMatch hit;
-    if (matcher_find(matcher, "hello, world", &hit)) {
-        // hit.id and [hit.start, hit.end) identify the proof
+int main(void) {
+    MatcherBuilder *builder = matcher_builder_new();
+    if (!builder) return 1;
+    if (!matcher_builder_add_rule(builder, 42, TRANSFORM_DELETE, "hello&world")) {
+        matcher_builder_free(builder);
+        return 1;
     }
+    Matcher *matcher = matcher_builder_build(builder); // consumes builder
+    if (!matcher) return 1;
+
+    if (matcher_is_match(matcher, "hello, world")) {
+        MatcherMatch hit;
+        if (matcher_find(matcher, "hello, world", &hit)) {
+            // hit.id and [hit.start, hit.end) identify the match
+        }
+    }
+    matcher_free(matcher);
+    return 0;
 }
-matcher_free(matcher);
 ```
 
 Alternatively, use `matcher_new("{\"1\":{\"42\":\"cat|dog\"}}")`.
@@ -50,19 +53,7 @@ original text. ID zero and UINT32_MAX are valid. Single-result functions
 return false when no match is found or input is invalid. List functions return
 NULL on invalid input and an allocated empty list when nothing matches.
 
-```c
-MatcherIdList *ids = matcher_match_ids(matcher, text);
-if (ids) {
-    for (size_t i = 0; i < ids->len; ++i) {
-        MatcherRule *rule = matcher_rule(matcher, ids->items[i]);
-        if (rule) {
-            // rule->expression has expression_len bytes plus a trailing NUL
-            matcher_rule_free(rule);
-        }
-    }
-    matcher_id_list_free(ids);
-}
-```
+
 
 ## Batch queries
 

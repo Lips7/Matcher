@@ -2,7 +2,7 @@
 
 use std::num::NonZeroUsize;
 
-use super::{CompiledSegment, Group, Rule, Subscriber};
+use super::{CompiledRule, CompiledSegment, Group, Subscriber};
 use crate::{
     MatcherError,
     search::Index,
@@ -15,7 +15,7 @@ impl Group {
         pipeline: Transform,
         rules: Vec<usize>,
         parsed: &[Vec<Segment>],
-        rule_meta: &[Rule],
+        rule_meta: &[CompiledRule],
     ) -> Result<Self, MatcherError> {
         // A complex rule in another view does not require segment counters
         // here. Every posting in this group can point straight to its rule.
@@ -128,7 +128,7 @@ impl Group {
         let fold_candidate = pipeline == Transform::NORMALIZE
             && rules
                 .iter()
-                .all(|&id| rule_meta[id].process_type == Transform::NORMALIZE)
+                .all(|&id| rule_meta[id].transform == Transform::NORMALIZE)
             && NORMALIZE_ASCII_FOLD_SAFE
             && ascii_fold_eligible(&literals);
         let folded = if fold_candidate {
@@ -203,7 +203,7 @@ mod tests {
                     .iter()
                     .enumerate()
                     .map(|(id, word)| RuleSpec {
-                        process_type: pipeline,
+                        transform: pipeline,
                         id: id as u32,
                         expression: (*word).into(),
                     })

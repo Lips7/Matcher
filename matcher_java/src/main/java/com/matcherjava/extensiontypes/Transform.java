@@ -21,6 +21,15 @@ public enum Transform {
     this.value = value;
   }
 
+  /** Rejects empty masks and bits unsupported by the native engine. */
+  public static void checkBits(int bits) {
+    int valid = NONE.value | VARIANT_NORM.value | DELETE.value | NORMALIZE.value
+        | ROMANIZE.value | ROMANIZE_CHAR.value | EMOJI_NORM.value;
+    if (bits == 0 || (bits & ~valid) != 0) {
+      throw new IllegalArgumentException("Invalid transform bits: " + bits);
+    }
+  }
+
   public int getValue() {
     return value;
   }

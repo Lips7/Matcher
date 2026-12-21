@@ -8,7 +8,7 @@ use jni::{
     objects::{JByteArray, JClass, JObject, JObjectArray},
     sys::{jboolean, jbooleanArray, jlong, jlongArray, jobject, jobjectArray, jvalue},
 };
-use matcher_rs::{Match, Matcher, RuleTableSerde};
+use matcher_rs::{Match, Matcher};
 
 fn decode_text(env: &Env<'_>, bytes: &JByteArray<'_>) -> JniResult<String> {
     String::from_utf8(env.convert_byte_array(bytes)?)
@@ -55,22 +55,44 @@ fn append_match(values: &mut Vec<jlong>, hit: Match) {
     values.extend([hit.id as jlong, hit.start as jlong, hit.end as jlong]);
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+enum Operation {
+    FindAny = 0,
+    MatchIds = 1,
+    Find = 2,
+    FindAll = 3,
+}
+
+impl TryFrom<i32> for Operation {
+    type Error = JniError;
+
+    fn try_from(value: i32) -> JniResult<Self> {
+        match value {
+            x if x == Self::FindAny as i32 => Ok(Self::FindAny),
+            x if x == Self::MatchIds as i32 => Ok(Self::MatchIds),
+            x if x == Self::Find as i32 => Ok(Self::Find),
+            x if x == Self::FindAll as i32 => Ok(Self::FindAll),
+            _ => Err(JniError::ParseFailed("invalid query operation".into())),
+        }
+    }
+}
+
 fn query(matcher: &Matcher, text: &str, operation: i32) -> JniResult<Vec<jlong>> {
     let mut values = Vec::new();
-    match operation {
-        0 => values.extend(matcher.find_any(text).map(jlong::from)),
-        1 => values.extend(matcher.match_ids(text).into_iter().map(jlong::from)),
-        2 => {
+    match Operation::try_from(operation)? {
+        Operation::FindAny => values.extend(matcher.find_any(text).map(jlong::from)),
+        Operation::MatchIds => values.extend(matcher.match_ids(text).into_iter().map(jlong::from)),
+        Operation::Find => {
             if let Some(hit) = matcher.find(text) {
                 append_match(&mut values, hit);
             }
         }
-        3 => {
+        Operation::FindAll => {
             for hit in matcher.find_all(text) {
                 append_match(&mut values, hit);
             }
         }
-        _ => return Err(JniError::ParseFailed("invalid query operation".into())),
     }
     Ok(values)
 }
@@ -94,6 +116,20 @@ fn long_rows(env: &mut Env<'_>, rows: &[Vec<jlong>]) -> JniResult<jobjectArray> 
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_serialize<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    pointer: jlong,
+) -> jni::sys::jbyteArray {
+    env.with_env(|env| -> JniResult<_> {
+        let bytes = with_matcher(pointer, sonic_rs::to_vec)
+            .map_err(|e| JniError::ParseFailed(e.to_string()))?;
+        Ok(env.byte_array_from_slice(&bytes)?.into_raw())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_matcherjava_MatcherJava_create<'local>(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
@@ -101,9 +137,8 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_create<'local>(
 ) -> jlong {
     env.with_env(|env| -> JniResult<_> {
         let bytes = env.convert_byte_array(bytes)?;
-        let table: RuleTableSerde<'_> =
+        let matcher: Matcher =
             sonic_rs::from_slice(&bytes).map_err(|e| JniError::ParseFailed(e.to_string()))?;
-        let matcher = Matcher::new(&table).map_err(|e| JniError::ParseFailed(e.to_string()))?;
         Ok(Box::into_raw(Box::new(matcher)) as jlong)
     })
     .resolve::<ThrowRuntimeExAndDefault>()
@@ -183,13 +218,13 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_batchQuery<'local>(
 }
 
 fn batch_rows(matcher: &Matcher, refs: &[&str], operation: i32) -> JniResult<Vec<Vec<jlong>>> {
-    let rows = match operation {
-        1 => matcher
+    let rows = match Operation::try_from(operation)? {
+        Operation::MatchIds => matcher
             .batch_match_ids(refs)
             .into_iter()
             .map(|ids| ids.into_iter().map(jlong::from).collect())
             .collect(),
-        2 => matcher
+        Operation::Find => matcher
             .batch_find(refs)
             .into_iter()
             .map(|hit| {
@@ -200,7 +235,7 @@ fn batch_rows(matcher: &Matcher, refs: &[&str], operation: i32) -> JniResult<Vec
                 row
             })
             .collect(),
-        3 => matcher
+        Operation::FindAll => matcher
             .batch_find_all(refs)
             .into_iter()
             .map(|hits| {

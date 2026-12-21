@@ -24,7 +24,7 @@ use crate::{
 };
 
 pub(crate) struct RuleSpec<'a> {
-    pub process_type: Transform,
+    pub transform: Transform,
     pub id: u32,
     pub expression: Cow<'a, str>,
 }
@@ -41,12 +41,12 @@ pub(crate) struct Compiled {
 }
 
 enum RuleStore {
-    General(Vec<Rule>),
+    General(Vec<CompiledRule>),
     Plain(plain::PackedRules),
 }
 
-pub(crate) struct Rule {
-    process_type: Transform,
+pub(crate) struct CompiledRule {
+    transform: Transform,
     id: u32,
     expression: Box<str>,
     pub positive: usize,
@@ -54,13 +54,13 @@ pub(crate) struct Rule {
     pub cross_view_base: Option<NonZeroUsize>,
 }
 
-impl Rule {
+impl CompiledRule {
     #[inline]
     pub(crate) fn id(&self) -> RuleId {
         self.id
     }
     pub(crate) fn position_key(&self) -> (u8, u32) {
-        (self.process_type.bits(), self.id)
+        (self.transform.bits(), self.id)
     }
 }
 
@@ -143,18 +143,25 @@ impl Compiled {
             .by_id
             .binary_search_by_key(&id, |&i| self.id_at(i as usize))
             .ok()?;
-        let index = self.by_id[at] as usize;
-        Some(match &self.rules {
+        Some(self.rule_at(self.by_id[at] as usize))
+    }
+
+    pub(crate) fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> {
+        self.by_id.iter().map(|&i| self.rule_at(i as usize))
+    }
+
+    fn rule_at(&self, index: usize) -> crate::Rule<'_> {
+        match &self.rules {
             RuleStore::Plain(p) => p.rule(index),
             RuleStore::General(rules) => {
                 let rule = &rules[index];
                 crate::Rule {
-                    id,
-                    transform: rule.process_type,
+                    id: rule.id,
+                    transform: rule.transform,
                     expression: &rule.expression,
                 }
             }
-        })
+        }
     }
 
     fn compile(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
@@ -162,15 +169,9 @@ impl Compiled {
             return Ok(compiled);
         }
         for spec in &mut specs {
-            let process_type = spec.process_type;
-            if process_type.is_empty() || Transform::from_bits(process_type.bits()).is_none() {
-                return Err(MatcherError::InvalidTransform {
-                    bits: process_type.bits(),
-                });
-            }
-            spec.process_type = process_type.canonical();
+            spec.transform = Transform::checked(spec.transform.bits())?;
         }
-        specs.sort_unstable_by_key(|s| (s.process_type, s.id));
+        specs.sort_unstable_by_key(|s| (s.transform, s.id));
         if specs.is_empty() {
             return Err(MatcherError::EmptyPatterns);
         }
@@ -181,8 +182,8 @@ impl Compiled {
         let mut has_vetoes = false;
         let mut cross_view_segment_id = 1usize;
         for spec in specs {
-            let (process_type, id) = (spec.process_type, spec.id);
-            let literal_pipeline = process_type.literal_pipeline();
+            let (transform, id) = (spec.transform, spec.id);
+            let literal_pipeline = transform.literal_pipeline();
             let segments = syntax::parse(&spec.expression, literal_pipeline)
                 .map_err(|reason| MatcherError::InvalidRule { id, reason })?;
             let index = rules.len();
@@ -192,15 +193,15 @@ impl Compiled {
                 .count();
             let has_negative = positive < segments.len();
             has_vetoes |= has_negative;
-            let (primary, companion) = input::rule_views(process_type, &segments);
+            let (primary, companion) = input::rule_views(transform, &segments);
             let cross_view_segments = companion.is_some() && positive > 1;
             let cross_view_base =
                 cross_view_segments.then(|| NonZeroUsize::new(cross_view_segment_id).unwrap());
             if cross_view_segments {
                 cross_view_segment_id += positive;
             }
-            rules.push(Rule {
-                process_type: spec.process_type,
+            rules.push(CompiledRule {
+                transform: spec.transform,
                 id: spec.id,
                 expression: spec.expression.into(),
                 positive,
@@ -245,7 +246,7 @@ impl Compiled {
     }
 
     #[inline]
-    pub(crate) fn general_rules(&self) -> &[Rule] {
+    pub(crate) fn general_rules(&self) -> &[CompiledRule] {
         match &self.rules {
             RuleStore::General(rules) => rules,
             RuleStore::Plain(_) => unreachable!("general query requires general rules"),
@@ -266,7 +267,7 @@ impl Compiled {
             + match &self.rules {
                 RuleStore::Plain(rules) => rules.heap_bytes(),
                 RuleStore::General(rules) => {
-                    rules.capacity() * size_of::<Rule>()
+                    rules.capacity() * size_of::<CompiledRule>()
                         + rules
                             .iter()
                             .map(|rule| rule.expression.len())

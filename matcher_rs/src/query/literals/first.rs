@@ -27,7 +27,7 @@ fn with_projection<R>(
     if pipeline == Transform::NONE {
         return visit(&pipeline.projected(text));
     }
-    crate::SCRATCH.with_borrow_mut(|scratch| {
+    crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
         let view = pipeline.projected_with(text, &mut scratch.projection);
         let result = visit(&view);
         view.recycle(&mut scratch.projection);

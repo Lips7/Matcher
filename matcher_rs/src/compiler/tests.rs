@@ -8,8 +8,8 @@ fn evaluation_plan_selection() {
             rules
                 .iter()
                 .enumerate()
-                .map(|(id, &(process_type, expression))| RuleSpec {
-                    process_type,
+                .map(|(id, &(transform, expression))| RuleSpec {
+                    transform,
                     id: id as u32,
                     expression: expression.into(),
                 })
@@ -43,9 +43,9 @@ fn evaluation_plan_selection() {
     );
 }
 
-fn existence_plan(process_type: Transform, expression: &str) -> ExistencePlan {
+fn existence_plan(transform: Transform, expression: &str) -> ExistencePlan {
     Compiled::build(vec![RuleSpec {
-        process_type,
+        transform,
         id: 1,
         expression: expression.into(),
     }])
@@ -61,10 +61,10 @@ fn shared_literal_plan_requires_one_common_first_stage() {
             pipelines
                 .iter()
                 .enumerate()
-                .flat_map(|(index, &process_type)| {
+                .flat_map(|(index, &transform)| {
                     ["alpha", "臺灣", "beta"].into_iter().enumerate().map(
                         move |(word, expression)| RuleSpec {
-                            process_type,
+                            transform,
                             id: (index * 3 + word) as u32,
                             expression: expression.into(),
                         },
@@ -116,7 +116,7 @@ fn literal_prefix_miss_keeps_crossing_matches() {
             .into_iter()
             .enumerate()
             .map(|(id, word)| RuleSpec {
-                process_type: Transform::NORMALIZE,
+                transform: Transform::NORMALIZE,
                 id: id as u32,
                 expression: word.into(),
             })
@@ -161,7 +161,7 @@ fn original_literal_existence_route_is_narrowly_eligible() {
 #[test]
 fn single_normalized_literal_uses_literal_queries() {
     let compiled = Compiled::build(vec![RuleSpec {
-        process_type: Transform::NORMALIZE,
+        transform: Transform::NORMALIZE,
         id: 1,
         expression: "needle".into(),
     }])
@@ -307,7 +307,7 @@ fn one_pipeline_does_not_build_an_identity_group() {
 #[test]
 fn canonical_guard_and_threshold_merging() {
     let matcher = crate::Matcher::builder()
-        .add_rule(7, Transform::Normalize, r"\bA|a\b&a\b|\ba&\ba|a\b~B~b")
+        .add_rule(7, Transform::NORMALIZE, r"\bA|a\b&a\b|\ba&\ba|a\b~B~b")
         .build()
         .unwrap();
     for text in ["stale", "a a", "xax a a", "a a a b b"] {

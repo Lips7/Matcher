@@ -263,8 +263,8 @@ mod tests {
             (P::VARIANT_NORM, "国台"),
             (P::EMOJI_NORM, "oma"), // Inside emoji expansion.
             (P::EMOJI_NORM, "man"), // Across a deleted joiner.
-            (P::VariantNormDeleteNormalize, "台a"),
-            (P::VariantNorm | P::Romanize, "tai"),
+            (P::VARIANT_NORM_DELETE_NORMALIZE, "台a"),
+            (P::VARIANT_NORM | P::ROMANIZE, "tai"),
         ]
         .into_iter()
         .map(|(p, s)| (p, s.chars().collect()))

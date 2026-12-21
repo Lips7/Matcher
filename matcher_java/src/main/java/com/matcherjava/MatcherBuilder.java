@@ -20,7 +20,8 @@ public final class MatcherBuilder {
   /** Adds a rule using a transform bit mask. */
   public MatcherBuilder addRule(long id, int transform, String expression) {
     Matcher.checkId(id);
-    Objects.requireNonNull(expression, "expression");
+    Transform.checkBits(transform);
+    Utf8.checked(expression);
     if (rules.putIfAbsent(id, new Entry(transform, expression)) != null) {
       throw new IllegalArgumentException("Duplicate rule ID: " + id);
     }

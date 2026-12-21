@@ -1,12 +1,12 @@
 package com.matcherjava;
 
+import com.matcherjava.MatcherJava.Operation;
 import com.matcherjava.extensiontypes.Match;
 import com.matcherjava.extensiontypes.Rule;
 import java.io.IOException;
 import java.io.Serializable;
 import java.lang.ref.Cleaner;
 import java.lang.ref.Reference;
-import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -17,18 +17,16 @@ import java.util.function.LongFunction;
 public final class Matcher implements AutoCloseable, Serializable {
   private static final long serialVersionUID = 1L;
   private static final Cleaner CLEANER = Cleaner.create();
-  private final byte[] configBytes;
   private transient long pointer;
   private transient Cleaner.Cleanable cleanable;
   private transient ReentrantReadWriteLock lifecycle;
 
   /** Constructs a matcher from a serialized rule table. */
   public Matcher(byte[] configBytes) {
-    this.configBytes = Objects.requireNonNull(configBytes, "configBytes").clone();
-    initialize();
+    initialize(Objects.requireNonNull(configBytes, "configBytes"));
   }
 
-  private void initialize() {
+  private void initialize(byte[] configBytes) {
     lifecycle = new ReentrantReadWriteLock();
     pointer = MatcherJava.create(configBytes);
     if (pointer == 0) {
@@ -52,7 +50,7 @@ public final class Matcher implements AutoCloseable, Serializable {
   }
 
   private static byte[] bytes(String text) {
-    return Objects.requireNonNull(text, "text").getBytes(StandardCharsets.UTF_8);
+    return Utf8.encode(text);
   }
 
   private static byte[][] bytes(String[] texts) {
@@ -79,16 +77,16 @@ public final class Matcher implements AutoCloseable, Serializable {
     return read(ptr -> MatcherJava.isMatch(ptr, bytes(text)));
   }
 
-  private long[] query(String text, int operation) {
-    return read(ptr -> MatcherJava.query(ptr, bytes(text), operation));
+  private long[] query(String text, Operation operation) {
+    return read(ptr -> MatcherJava.query(ptr, bytes(text), operation.ordinal()));
   }
 
-  private long[][] batchQuery(String[] texts, int operation) {
+  private long[][] batchQuery(String[] texts, Operation operation) {
     byte[][] encoded = bytes(texts);
     byte[] packed = packTexts(encoded);
     return read(ptr -> packed == null
-        ? MatcherJava.batchQuery(ptr, encoded, operation)
-        : MatcherJava.batchQueryPacked(ptr, packed, operation));
+        ? MatcherJava.batchQuery(ptr, encoded, operation.ordinal())
+        : MatcherJava.batchQueryPacked(ptr, packed, operation.ordinal()));
   }
 
   // Keep the additional packed allocation bounded. Larger batches use byte[][].
@@ -116,24 +114,24 @@ public final class Matcher implements AutoCloseable, Serializable {
 
   /** Returns any matching rule ID. */
   public OptionalLong findAny(String text) {
-    long[] result = query(text, 0);
+    long[] result = query(text, Operation.FIND_ANY);
     return result.length == 0 ? OptionalLong.empty() : OptionalLong.of(result[0]);
   }
 
   /** Returns all matching rule IDs. */
   public long[] matchIds(String text) {
-    return query(text, 1);
+    return query(text, Operation.MATCH_IDS);
   }
 
   /** Returns the earliest proof. */
   public Optional<Match> find(String text) {
-    long[] result = query(text, 2);
+    long[] result = query(text, Operation.FIND);
     return result.length == 0 ? Optional.empty() : Optional.of(matchAt(result, 0));
   }
 
   /** Returns one earliest proof per matching rule, in unspecified order. */
   public Match[] findAll(String text) {
-    return matches(query(text, 3));
+    return matches(query(text, Operation.FIND_ALL));
   }
 
   /** Looks up the original rule and its transform. */
@@ -162,12 +160,12 @@ public final class Matcher implements AutoCloseable, Serializable {
 
   /** Returns matching IDs for each input. */
   public long[][] batchMatchIds(String[] texts) {
-    return batchQuery(texts, 1);
+    return batchQuery(texts, Operation.MATCH_IDS);
   }
 
   /** Returns the earliest proof for each input, or null. */
   public Match[] batchFind(String[] texts) {
-    long[][] rows = batchQuery(texts, 2);
+    long[][] rows = batchQuery(texts, Operation.FIND);
     Match[] result = new Match[rows.length];
     for (int i = 0; i < rows.length; i++) {
       if (rows[i].length != 0) {
@@ -179,7 +177,7 @@ public final class Matcher implements AutoCloseable, Serializable {
 
   /** Returns all proofs for each input. */
   public Match[][] batchFindAll(String[] texts) {
-    long[][] rows = batchQuery(texts, 3);
+    long[][] rows = batchQuery(texts, Operation.FIND_ALL);
     Match[][] result = new Match[rows.length][];
     for (int i = 0; i < rows.length; i++) {
       result[i] = matches(rows[i]);
@@ -213,8 +211,21 @@ public final class Matcher implements AutoCloseable, Serializable {
     }
   }
 
-  private void readObject(java.io.ObjectInputStream in) throws IOException, ClassNotFoundException {
-    in.defaultReadObject();
-    initialize();
+  private Object writeReplace() throws java.io.ObjectStreamException {
+    try {
+      return read(ptr -> new Serialized(MatcherJava.serialize(ptr)));
+    } catch (IllegalStateException e) {
+      throw new java.io.NotSerializableException("Matcher is closed");
+    }
+  }
+
+  private void readObject(java.io.ObjectInputStream in) throws IOException {
+    throw new java.io.InvalidObjectException("Serialization proxy required");
+  }
+
+  private record Serialized(byte[] table) implements Serializable {
+    private Object readResolve() {
+      return new Matcher(table);
+    }
   }
 }

@@ -10,9 +10,16 @@ final class MatcherJava {
 
   private MatcherJava() {}
 
+  // Wire order must match Operation in the JNI library.
+  enum Operation {
+    FIND_ANY, MATCH_IDS, FIND, FIND_ALL
+  }
+
   static native long create(byte[] table);
 
   static native void destroy(long pointer);
+
+  static native byte[] serialize(long pointer);
 
   static native boolean isMatch(long pointer, byte[] text);
 

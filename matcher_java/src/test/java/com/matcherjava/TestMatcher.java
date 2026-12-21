@@ -70,6 +70,15 @@ public class TestMatcher {
     matcher.close();
     matcher.isMatch("a");
   }
+
+  @Test(expected = java.io.NotSerializableException.class)
+  public void cannotSerializeClosedMatcher() throws Exception {
+    Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a").build();
+    matcher.close();
+    try (ObjectOutputStream out = new ObjectOutputStream(new ByteArrayOutputStream())) {
+      out.writeObject(matcher);
+    }
+  }
   @Test(expected = IllegalStateException.class)
   public void emptyBuilder() {
     new MatcherBuilder().build();
@@ -135,6 +144,31 @@ public class TestMatcher {
       }
     }
   }
+  @Test
+  public void rejectsUnpairedSurrogatesAndInvalidBits() {
+    for (String invalid : new String[] {"\uD800", "\uDC00", "a\uD800b"}) {
+      assertThrowsInvalid(() -> new MatcherBuilder().addRule(1, Transform.NONE, invalid));
+      try (Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "😀").build()) {
+        assertThrowsInvalid(() -> matcher.isMatch(invalid));
+        assertThrowsInvalid(() -> matcher.batchFind(new String[] {invalid}));
+        assertTrue(matcher.isMatch("😀"));
+        assertEquals("😀", matcher.rule(1).orElseThrow().expression());
+      }
+    }
+    for (int bits : new int[] {0, -1, 128, 256}) {
+      assertThrowsInvalid(() -> new MatcherBuilder().addRule(1, bits, "a"));
+    }
+  }
+
+  private static void assertThrowsInvalid(Runnable action) {
+    try {
+      action.run();
+      fail("Invalid input accepted");
+    } catch (IllegalArgumentException expected) {
+      // Expected.
+    }
+  }
+
   @Test
   public void malformedPackedInput() {
     long pointer = MatcherJava.create(new MatcherBuilder().addRule(1, Transform.NONE, "猫").toJsonBytes());

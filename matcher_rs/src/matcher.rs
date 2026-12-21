@@ -1,0 +1,83 @@
+use std::cell::RefCell;
+
+use crate::{
+    Match, Matcher, RuleId,
+    query::{LiteralBits, Scratch},
+};
+
+thread_local! {
+    pub(crate) static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::new());
+    static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
+}
+
+impl Matcher {
+    pub fn is_match(&self, text: &str) -> bool {
+        if text.is_empty() {
+            return false;
+        }
+        if let Some(found) = self.compiled.literal_exists(text) {
+            return found;
+        }
+        self.any_nonempty(text).is_some()
+    }
+
+    pub fn find_any(&self, text: &str) -> Option<RuleId> {
+        if text.is_empty() {
+            return None;
+        }
+        self.any_nonempty(text)
+    }
+
+    fn any_nonempty(&self, text: &str) -> Option<RuleId> {
+        if self.compiled.literal_queries() {
+            return self.compiled.any_literal(text);
+        }
+        SCRATCH.with_borrow_mut(|scratch| self.compiled.any(text, scratch))
+    }
+
+    pub fn match_ids(&self, text: &str) -> Vec<RuleId> {
+        let mut results = Vec::new();
+        self.match_ids_into(text, &mut results);
+        results
+    }
+
+    pub fn match_ids_into(&self, text: &str, output: &mut Vec<RuleId>) {
+        if text.is_empty() {
+            return;
+        }
+        if self.compiled.literal_queries() {
+            LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
+            return;
+        }
+        SCRATCH.with_borrow_mut(|scratch| self.compiled.all(text, scratch, output));
+    }
+
+    pub fn find(&self, text: &str) -> Option<Match> {
+        if text.is_empty() {
+            return None;
+        }
+        if self.compiled.literal_queries() {
+            return self.compiled.first_literal(text);
+        }
+        SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
+    }
+
+    pub fn find_all(&self, text: &str) -> Vec<Match> {
+        let mut output = Vec::new();
+        self.find_all_into(text, &mut output);
+        output
+    }
+
+    pub fn find_all_into(&self, text: &str, output: &mut Vec<Match>) {
+        if text.is_empty() {
+            return;
+        }
+        if let Some(rules) = self.compiled.plain_rules() {
+            LITERAL_BITS.with_borrow_mut(|bits| {
+                self.compiled.plain_positions(text, rules, bits, output);
+            });
+        } else {
+            SCRATCH.with_borrow_mut(|scratch| self.compiled.all_positions(text, scratch, output));
+        }
+    }
+}

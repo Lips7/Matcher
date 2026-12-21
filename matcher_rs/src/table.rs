@@ -1,110 +1,108 @@
-use std::{borrow::Cow, collections::HashMap, ops::Deref};
+use std::{collections::HashSet, fmt};
 
-use crate::Transform;
+use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{DeserializeSeed, Error, MapAccess, Visitor},
+};
 
-/// A rule table that rejects repeated transformation keys and globally repeated
-/// IDs during deserialization.
-#[derive(Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-#[cfg_attr(feature = "serde", serde(transparent))]
-pub struct RuleTableSerde<'a>(HashMap<Transform, HashMap<u32, Cow<'a, str>>>);
+use crate::{Matcher, MatcherBuilder, RuleId, RuleTable, Transform};
 
-impl<'a> Deref for RuleTableSerde<'a> {
-    type Target = HashMap<Transform, HashMap<u32, Cow<'a, str>>>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
+impl Serialize for Matcher {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut table = RuleTable::new();
+        for rule in self.rules() {
+            table
+                .entry(rule.transform)
+                .or_default()
+                .insert(rule.id, rule.expression);
+        }
+        table.serialize(serializer)
     }
 }
 
-#[cfg(feature = "serde")]
-mod deserialize {
-    use std::{collections::HashSet, fmt, marker::PhantomData};
+impl<'de> Deserialize<'de> for Matcher {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_map(Table)
+    }
+}
 
-    use serde::de::{Deserialize, Deserializer, Error, MapAccess, Visitor};
+struct Table;
 
+impl<'de> Visitor<'de> for Table {
+    type Value = Matcher;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a map of transforms to rule maps")
+    }
+
+    fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Matcher, M::Error> {
+        let mut builder = Matcher::builder();
+        let mut seen = HashSet::new();
+        while let Some(key) = map.next_key::<Transform>()? {
+            if !seen.insert(key) {
+                return Err(M::Error::custom("duplicate transformation"));
+            }
+            let transform = Transform::checked(key.bits()).map_err(M::Error::custom)?;
+            builder = map.next_value_seed(Bucket { builder, transform })?;
+        }
+        builder.build().map_err(M::Error::custom)
+    }
+}
+
+// Preserve repeated JSON keys until the compiler checks global ID uniqueness.
+struct Bucket {
+    builder: MatcherBuilder<'static>,
+    transform: Transform,
+}
+
+impl<'de> DeserializeSeed<'de> for Bucket {
+    type Value = MatcherBuilder<'static>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Bucket {
+    type Value = MatcherBuilder<'static>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a map of rule IDs to expressions")
+    }
+
+    fn visit_map<M: MapAccess<'de>>(mut self, mut map: M) -> Result<Self::Value, M::Error> {
+        while let Some((id, expression)) = map.next_entry::<RuleId, String>()? {
+            self.builder = self.builder.add_rule(id, self.transform, expression);
+        }
+        Ok(self.builder)
+    }
+}
+
+#[cfg(test)]
+mod tests {
     use super::*;
 
-    struct TableVisitor<'a>(PhantomData<&'a str>);
-    struct Bucket<'s, 'a>(&'s mut HashSet<u32>, PhantomData<&'a str>);
-
-    impl<'de, 'a> serde::de::DeserializeSeed<'de> for Bucket<'_, 'a> {
-        type Value = HashMap<u32, Cow<'a, str>>;
-
-        fn deserialize<D: Deserializer<'de>>(
-            self,
-            deserializer: D,
-        ) -> Result<Self::Value, D::Error> {
-            deserializer.deserialize_map(self)
+    #[test]
+    fn rejects_duplicate_keys_and_invalid_empty_groups() {
+        for json in [
+            r#"{"1":{"7":"a","7":"b"}}"#,
+            r#"{"1":{"7":"a"},"8":{"7":"b"}}"#,
+            r#"{"1":{"7":"a"},"1":{"8":"b"}}"#,
+            r#"{"0":{},"1":{"8":"b"}}"#,
+            r#"{"128":{},"1":{"8":"b"}}"#,
+        ] {
+            assert!(serde_json::from_str::<Matcher>(json).is_err(), "{json}");
         }
     }
 
-    impl<'de, 'a> Visitor<'de> for Bucket<'_, 'a> {
-        type Value = HashMap<u32, Cow<'a, str>>;
-
-        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("a map of unique rule IDs to expressions")
-        }
-
-        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
-            let mut result = HashMap::new();
-            while let Some(id) = map.next_key::<u32>()? {
-                if !self.0.insert(id) {
-                    return Err(M::Error::custom(format!("duplicate rule ID {id}")));
-                }
-                result.insert(id, Cow::Owned(map.next_value::<String>()?));
-            }
-            Ok(result)
-        }
-    }
-
-    impl<'de, 'a> Visitor<'de> for TableVisitor<'a> {
-        type Value = RuleTableSerde<'a>;
-
-        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("a map of transformations to rule maps")
-        }
-
-        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
-            let mut result = HashMap::new();
-            let mut ids = HashSet::new();
-            while let Some(transform) = map.next_key::<Transform>()? {
-                if result.contains_key(&transform) {
-                    return Err(M::Error::custom("duplicate transformation"));
-                }
-                let bucket = map.next_value_seed(Bucket(&mut ids, PhantomData))?;
-                result.insert(transform, bucket);
-            }
-            Ok(RuleTableSerde(result))
-        }
-    }
-
-    impl<'de, 'a> Deserialize<'de> for RuleTableSerde<'a> {
-        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-            deserializer.deserialize_map(TableVisitor(PhantomData))
-        }
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn rejects_duplicates() {
-            for json in [
-                r#"{"1":{"7":"a","7":"b"}}"#,
-                r#"{"1":{"7":"a"},"8":{"7":"b"}}"#,
-                r#"{"1":{"7":"a"},"1":{"8":"b"}}"#,
-            ] {
-                assert!(serde_json::from_str::<RuleTableSerde<'_>>(json).is_err());
-            }
-        }
-
-        #[test]
-        fn accepts_distinct_rules() {
-            let table: RuleTableSerde<'_> =
-                serde_json::from_str(r#"{"1":{"7":"a"},"8":{"9":"b"}}"#).unwrap();
-            assert_eq!(table[&Transform::NONE][&7], "a");
-        }
+    #[test]
+    fn round_trip_preserves_canonical_rules() {
+        let matcher: Matcher =
+            serde_json::from_str(r#"{"1":{"7":"a"},"5":{"9":"b\u0000"}}"#).unwrap();
+        assert_eq!(matcher.rule(9).unwrap().transform, Transform::DELETE);
+        let bytes = serde_json::to_vec(&matcher).unwrap();
+        let other: Matcher = serde_json::from_slice(&bytes).unwrap();
+        assert!(matcher.rules().eq(other.rules()));
+        assert_eq!(other.rules().len(), 2);
     }
 }

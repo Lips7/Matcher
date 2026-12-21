@@ -36,7 +36,7 @@ fn first<T>(
     });
 }
 
-pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) -> bool {
+pub(super) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) -> bool {
     let Some(batch) = eligible(texts, compiled) else {
         return false;
     };
@@ -44,7 +44,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) -
     true
 }
 
-pub(crate) fn find(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) -> bool {
+pub(super) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) -> bool {
     let Some(batch) = eligible(texts, compiled) else {
         return false;
     };
@@ -57,7 +57,7 @@ pub(crate) fn find(texts: &[&str], compiled: &Compiled, output: &mut [Option<Rul
     true
 }
 
-pub(crate) fn exhaustive<'a>(
+pub(super) fn exhaustive<'a>(
     texts: &[&str],
     compiled: &'a Compiled,
 ) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
@@ -75,7 +75,7 @@ pub(crate) fn exhaustive<'a>(
         .then_some((rules, batch))
 }
 
-pub(crate) fn process<'t>(
+pub(super) fn match_ids<'t>(
     texts: &[&'t str],
     compiled: &Compiled,
     output: &mut [Vec<RuleId>],
@@ -120,7 +120,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |b, (i, w)| {
-                b.add_rule(i as u32, Transform::None, *w)
+                b.add_rule(i as u32, Transform::NONE, *w)
             })
             .build()
             .unwrap();
@@ -155,7 +155,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |b, (i, word)| {
-                b.add_rule(10 + (i as u32) * 7, Transform::None, word)
+                b.add_rule(10 + (i as u32) * 7, Transform::NONE, word)
             })
             .build()
             .unwrap();
@@ -168,7 +168,7 @@ mod tests {
             assert_eq!(matcher.batch_find_any(&docs[..n]), expected);
         }
         let general = Matcher::builder()
-            .add_rule(123, Transform::Normalize, "abc")
+            .add_rule(123, Transform::NORMALIZE, "abc")
             .build()
             .unwrap();
         let expected: Vec<_> = docs.iter().map(|doc| general.find_any(doc)).collect();

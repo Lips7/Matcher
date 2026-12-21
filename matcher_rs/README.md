@@ -27,7 +27,7 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 ```
 
 `Transform` flags can be combined with `|`, for
-example `Transform::VariantNorm | Transform::Delete`. Rules use `|` for
+example `Transform::VARIANT_NORM | Transform::DELETE`. Rules use `|` for
 alternatives, `&` for required segments, `~` for a veto, and `\b` for word
 edges. Different positive segments can be satisfied in different eligible
 views. A repeated segment reaches its threshold within a single view. With

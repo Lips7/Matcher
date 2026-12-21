@@ -36,7 +36,7 @@ if hit is not None:
     print(rule.expression, hit.start, hit.end)
 ```
 
-IDs must be globally unique across transformations. `rule(id)` returns the original expression and transformation, or `None`. `find` returns a match with an ID and half-open UTF-8 byte offsets in the original text. `find_all` returns one earliest proof per matching rule, in unspecified order. `match_ids` returns IDs in unspecified order; `find_any` returns any matching ID or `None`.
+IDs must be globally unique across transformations. `rule(id)` returns the original expression and canonical transform, or `None`. `find` returns a match with an ID and half-open UTF-8 byte offsets in the original text. `find_all` returns one earliest proof per matching rule, in unspecified order. `match_ids` returns IDs in unspecified order; `find_any` returns any matching ID or `None`.
 
 The batch methods `batch_is_match`, `batch_find_any`, `batch_match_ids`, `batch_find`, and `batch_find_all` return results in input order. Queries release the GIL and can run concurrently on the same matcher. `heap_bytes()` estimates compiled heap usage.
 
@@ -51,7 +51,7 @@ matcher = Matcher.from_dict(table)
 restored = Matcher(json.dumps(table).encode())
 ```
 
-Matchers also support pickle. Expressions support `&` (AND), `|` (OR), `~` (NOT), and `\b` (word boundary). Repeated terms require repeated occurrences.
+Matchers also support pickle. The builder drains its rules on every build attempt, including failed attempts. Add rules again before retrying. Expressions support `&` (AND), `|` (OR), `~` (NOT), and `\b` (word boundary). Repeated terms require repeated occurrences.
 
 ### Transform
 
@@ -75,9 +75,9 @@ Matchers also support pickle. Expressions support `&` (AND), `|` (OR), `~` (NOT)
   * `👍🏽` -> `thumbs_up`
   * `🔥` -> `fire`
 
-You can combine these transformations as needed. Pre-defined combinations like `DELETE_NORMALIZE` and `VARIANT_NORM_DELETE_NORMALIZE` are provided for convenience.
+`Transform` is a Python `enum.IntFlag`. Combine flags with `|`. Values are validated when rules are added. `NONE` is removed from combinations containing other flags. Pre-defined combinations like `DELETE_NORMALIZE` and `VARIANT_NORM_DELETE_NORMALIZE` are provided for convenience.
 
-Be careful combining `ROMANIZE` and `ROMANIZE_CHAR`: they preserve different word boundaries, so the same input can behave like `xi` + `an` in one pipeline and `xian` in the other.
+Choose the romanization flag that matches the desired word boundaries.
 
 ## Error Handling
 

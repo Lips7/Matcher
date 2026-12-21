@@ -159,42 +159,43 @@ fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
 #[test]
 fn names_and_normalization_preserve_iteration() {
     assert_eq!(Transform::default(), Transform::empty());
-    assert_eq!(Transform::empty().normalize(), Transform::empty());
+    assert!(Transform::checked(0).is_err());
+    assert!(Transform::checked(128).is_err());
     assert_eq!(
-        Transform::from_name("DeleteNormalize"),
-        Some(Transform::DeleteNormalize)
+        Transform::from_name("DELETE_NORMALIZE"),
+        Some(Transform::DELETE_NORMALIZE)
     );
     assert_eq!(
-        Transform::from_name("VariantNormDeleteNormalize"),
-        Some(Transform::VariantNormDeleteNormalize)
+        Transform::from_name("VARIANT_NORM_DELETE_NORMALIZE"),
+        Some(Transform::VARIANT_NORM_DELETE_NORMALIZE)
     );
-    assert_eq!(Transform::DeleteNormalize.to_string(), "delete_normalize");
+    assert_eq!(Transform::DELETE_NORMALIZE.to_string(), "delete_normalize");
     assert_eq!(
-        format!("{:?}", Transform::VariantNorm),
-        "Transform(VariantNorm)"
+        format!("{:?}", Transform::VARIANT_NORM),
+        "Transform(VARIANT_NORM)"
     );
-    let composite = Transform::None | Transform::VariantNorm | Transform::Delete;
+    let composite = Transform::NONE | Transform::VARIANT_NORM | Transform::DELETE;
     assert_eq!(
-        composite.normalize(),
+        Transform::checked(composite.bits()).unwrap(),
         Transform::VARIANT_NORM | Transform::DELETE
     );
     assert_eq!(
         composite.iter().collect::<Vec<_>>(),
-        vec![Transform::None, Transform::VariantNorm, Transform::Delete]
+        vec![Transform::NONE, Transform::VARIANT_NORM, Transform::DELETE]
     );
     assert_eq!(
-        Transform::DeleteNormalize,
+        Transform::DELETE_NORMALIZE,
         Transform::DELETE | Transform::NORMALIZE
     );
-    assert_eq!(Transform::None.normalize(), Transform::None);
+    assert_eq!(Transform::checked(1).unwrap(), Transform::NONE);
     assert_eq!(Transform::empty().to_string(), "");
     assert_eq!(composite.to_string(), "none_variant_norm_delete");
 }
 
 #[cfg(feature = "serde")]
 #[test]
-fn process_type_serde_uses_validated_bits() {
-    let flags = Transform::VariantNorm | Transform::Delete;
+fn transform_serde_uses_validated_bits() {
+    let flags = Transform::VARIANT_NORM | Transform::DELETE;
     assert_eq!(serde_json::to_string(&flags).unwrap(), "6");
     assert_eq!(serde_json::from_str::<Transform>("6").unwrap(), flags);
     assert!(serde_json::from_str::<Transform>("128").is_err());

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Compiled, Group, Rule};
+use super::{Compiled, CompiledRule, Group};
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
     views::{Required, Transform},
@@ -13,21 +13,21 @@ use crate::{
 /// of a stable literal, including multiplicity and original endpoints.
 /// Word boundaries can change even when the literal itself survives.
 pub(super) fn rule_views(
-    process: Transform,
+    transform: Transform,
     segments: &[Segment],
 ) -> (Transform, Option<Transform>) {
-    let literal = process.literal_pipeline();
-    if literal == process {
-        return (process, None);
+    let literal = transform.literal_pipeline();
+    if literal == transform {
+        return (transform, None);
     }
-    if process == Transform::DELETE
+    if transform == Transform::DELETE
         && !matches!(segments, [s] if s.threshold == 1 && s.alternatives.len() > 1)
     {
         let mut terms = segments.iter().flat_map(|s| &s.alternatives);
         if terms
-            .all(|t| t.guard == UNCONDITIONAL && process.apply(&t.literal) == t.literal.as_str())
+            .all(|t| t.guard == UNCONDITIONAL && transform.apply(&t.literal) == t.literal.as_str())
         {
-            return (process, None);
+            return (transform, None);
         }
         if let [segment] = segments
             && let [term] = segment.alternatives.as_slice()
@@ -38,7 +38,7 @@ pub(super) fn rule_views(
             return (literal, None);
         }
     }
-    (process, Some(literal))
+    (transform, Some(literal))
 }
 
 pub(super) enum InputPlan {
@@ -48,7 +48,7 @@ pub(super) enum InputPlan {
 }
 
 impl InputPlan {
-    pub(super) fn build(groups: &[Group], parsed: &[Vec<Segment>], rules: &[Rule]) -> Self {
+    pub(super) fn build(groups: &[Group], parsed: &[Vec<Segment>], rules: &[CompiledRule]) -> Self {
         if groups.len() < 2 {
             return Self::Separate;
         }
@@ -69,7 +69,7 @@ impl InputPlan {
         // Rules are sorted by pipeline. A lone Delete pipeline already
         // has a cheaper test for skipping its redundant companion.
         const MAX_IDENTITY_POSTINGS: usize = 512 * 1024;
-        if rules[0].process_type == rules[rules.len() - 1].process_type
+        if rules[0].transform == rules[rules.len() - 1].transform
             || groups.iter().map(|g| g.subscribers.len()).sum::<usize>() > MAX_IDENTITY_POSTINGS
         {
             return Self::Separate;

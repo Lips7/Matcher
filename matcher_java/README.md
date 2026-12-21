@@ -73,7 +73,12 @@ try (Matcher matcher = new MatcherBuilder()
 Each match contains the rule ID and a half-open range of UTF-8 byte offsets
 in the original input. `findAll` returns one earliest proof per matching
 rule, in unspecified order. Rule metadata contains the original expression
-and the transform bit mask.
+and the transform bit mask. Transform masks must contain only known bits and
+must be nonzero. Java strings with unpaired UTF-16 surrogates are rejected.
+
+Java serialization exports the native rule table on demand and recompiles it
+when read. The matcher must be open when serialized. Native state is never
+serialized.
 
 A serialized table can also be passed to `new Matcher(byte[])`. Its JSON
 shape groups expressions by transform mask and rule ID.

@@ -1,6 +1,4 @@
 //! Python bindings for the matcher engine.
-use std::collections::HashMap;
-
 use matcher_rs::{Matcher, MatcherBuilder, Transform};
 use pyo3::{
     Bound,
@@ -11,103 +9,16 @@ use pyo3::{
 };
 
 fn extract_transform(obj: &Bound<'_, PyAny>) -> PyResult<Transform> {
-    if let Ok(bits) = obj.extract::<u8>() {
-        Ok(Transform::from_bits_retain(bits))
-    } else if let Ok(value) = obj.extract::<PyTransform>() {
-        Ok(value.0)
-    } else {
-        Err(PyTypeError::new_err("transform must be Transform or int"))
-    }
+    let bits = obj.extract::<u8>()?;
+    Transform::checked(bits).map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
-/// Bitflag enum controlling which text normalizations to apply before matching.
-///
-/// Compose flags with the `|` operator: `Transform.DELETE |
-/// Transform.NORMALIZE`. Usable as dict keys in the JSON table passed to
-/// `Matcher`.
-#[pyclass(name = "Transform", module = "matcher_py", eq, from_py_object)]
-#[derive(Clone, PartialEq, Eq)]
-pub struct PyTransform(Transform);
-
-#[pymethods]
-impl PyTransform {
-    /// No transformation — match against raw text.
-    #[classattr]
-    const NONE: u8 = Transform::None.bits();
-
-    /// CJK variant normalization (Traditional → Simplified, Kyūjitai →
-    /// Shinjitai).
-    #[classattr]
-    const VARIANT_NORM: u8 = Transform::VariantNorm.bits();
-
-    /// Remove configured noise codepoints (punctuation, symbols).
-    #[classattr]
-    const DELETE: u8 = Transform::Delete.bits();
-
-    /// Fullwidth → halfwidth, uppercase → lowercase normalization.
-    #[classattr]
-    const NORMALIZE: u8 = Transform::Normalize.bits();
-
-    /// Shorthand for `DELETE | NORMALIZE`.
-    #[classattr]
-    const DELETE_NORMALIZE: u8 = Transform::DeleteNormalize.bits();
-
-    /// Shorthand for `VARIANT_NORM | DELETE | NORMALIZE`.
-    #[classattr]
-    const VARIANT_NORM_DELETE_NORMALIZE: u8 = Transform::VariantNormDeleteNormalize.bits();
-
-    /// CJK → Latin romanization (word-level pinyin/romaji/revised
-    /// romanization).
-    #[classattr]
-    const ROMANIZE: u8 = Transform::Romanize.bits();
-
-    /// CJK → Latin romanization (character-level, no inter-syllable spaces).
-    #[classattr]
-    const ROMANIZE_CHAR: u8 = Transform::RomanizeChar.bits();
-
-    /// Emoji → English word normalization via CLDR short names.
-    #[classattr]
-    const EMOJI_NORM: u8 = Transform::EmojiNorm.bits();
-
-    /// Construct a `Transform` from raw `u8` bits.
-    #[new]
-    fn new(bits: u8) -> Self {
-        PyTransform(Transform::from_bits_retain(bits))
-    }
-
-    /// Combine two transforms: `Transform.DELETE | Transform.NORMALIZE`.
-    fn __or__(&self, other: &Self) -> Self {
-        PyTransform(self.0 | other.0)
-    }
-
-    /// Intersect two transforms.
-    fn __and__(&self, other: &Self) -> Self {
-        PyTransform(self.0 & other.0)
-    }
-
-    /// Bitwise complement.
-    fn __invert__(&self) -> Self {
-        PyTransform(!self.0)
-    }
-
-    /// Return the raw `u8` value.
-    fn __int__(&self) -> u8 {
-        self.0.bits()
-    }
-
-    /// Support `int()` conversion and sequence indexing.
-    fn __index__(&self) -> u8 {
-        self.0.bits()
-    }
-
-    fn __hash__(&self) -> isize {
-        self.0.bits() as isize
-    }
-
-    /// Debug string showing the active flags.
-    fn __repr__(&self) -> String {
-        format!("{:?}", self.0)
-    }
+fn transform_object(py: Python<'_>, transform: Transform) -> PyResult<Py<PyAny>> {
+    Ok(py
+        .import("matcher_py")?
+        .getattr("Transform")?
+        .call1((transform.bits(),))?
+        .unbind())
 }
 
 /// A matching rule's half-open UTF-8 byte range in the original text.
@@ -131,28 +42,37 @@ impl From<matcher_rs::Match> for PyMatch {
     }
 }
 
-/// A rule's original expression and transformation.
+/// Original expression and canonical transform.
 #[pyclass(name = "Rule", module = "matcher_py", frozen)]
 pub struct PyRule {
     #[pyo3(get)]
     id: u32,
     #[pyo3(get)]
     expression: String,
-    #[pyo3(get)]
-    transform: PyTransform,
+    transform: Transform,
+}
+
+#[pymethods]
+impl PyRule {
+    #[getter]
+    fn transform(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        transform_object(py, self.transform)
+    }
 }
 
 /// Accumulate rules and compile them into a matcher.
 #[pyclass(name = "MatcherBuilder", module = "matcher_py")]
 pub struct PyMatcherBuilder {
-    rules: Vec<(u32, u8, String)>,
+    builder: MatcherBuilder<'static>,
 }
 
 #[pymethods]
 impl PyMatcherBuilder {
     #[new]
     fn new() -> Self {
-        Self { rules: Vec::new() }
+        Self {
+            builder: MatcherBuilder::new(),
+        }
     }
 
     fn add_rule(
@@ -161,36 +81,29 @@ impl PyMatcherBuilder {
         transform: &Bound<'_, PyAny>,
         expression: &str,
     ) -> PyResult<()> {
-        self.rules.push((
-            id,
-            extract_transform(transform)?.bits(),
-            expression.to_owned(),
-        ));
+        let transform = extract_transform(transform)?;
+        self.builder =
+            std::mem::take(&mut self.builder).add_rule(id, transform, expression.to_owned());
         Ok(())
     }
 
-    /// Compile and drain the builder.
+    /// Compile and drain the builder, even if compilation fails.
     fn build(&mut self) -> PyResult<PyMatcher> {
-        build_from_rules(std::mem::take(&mut self.rules))
+        compile(std::mem::take(&mut self.builder))
     }
 }
 
-fn build_from_rules(rules: Vec<(u32, u8, String)>) -> PyResult<PyMatcher> {
-    let mut builder = MatcherBuilder::new();
-    for (id, bits, expression) in &rules {
-        builder = builder.add_rule(*id, Transform::from_bits_retain(*bits), expression);
-    }
-    let matcher = builder
+fn compile(builder: MatcherBuilder<'_>) -> PyResult<PyMatcher> {
+    builder
         .build()
-        .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    Ok(PyMatcher { matcher, rules })
+        .map(|matcher| PyMatcher { matcher })
+        .map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
 /// Immutable matcher. Query methods release the GIL.
 #[pyclass(name = "Matcher", module = "matcher_py")]
 pub struct PyMatcher {
     matcher: Matcher,
-    rules: Vec<(u32, u8, String)>,
 }
 
 #[pymethods]
@@ -199,42 +112,31 @@ impl PyMatcher {
     /// expressions.
     #[new]
     fn new(table_bytes: &[u8]) -> PyResult<Self> {
-        let table: matcher_rs::RuleTableSerde<'_> = sonic_rs::from_slice(table_bytes)
+        let matcher = sonic_rs::from_slice(table_bytes)
             .map_err(|e| PyValueError::new_err(format!("Invalid rule table: {e}")))?;
-        let rules = table
-            .iter()
-            .flat_map(|(transform, inner)| {
-                inner
-                    .iter()
-                    .map(move |(&id, expression)| (id, transform.bits(), expression.to_string()))
-            })
-            .collect();
-        let matcher = Matcher::new(&table).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        Ok(Self { matcher, rules })
+        Ok(Self { matcher })
     }
 
     /// Construct directly from a nested dict.
     #[classmethod]
     fn from_dict(_cls: &Bound<'_, PyType>, table: &Bound<'_, PyDict>) -> PyResult<Self> {
-        let mut rules = Vec::new();
+        let mut builder = MatcherBuilder::new();
         for (transform, inner) in table.iter() {
-            let bits = extract_transform(&transform)?.bits();
+            let transform = extract_transform(&transform)?;
             let inner: &Bound<'_, PyDict> = inner
                 .cast()
                 .map_err(|_| PyTypeError::new_err("table values must be dict[int, str]"))?;
             for (id, expression) in inner.iter() {
-                rules.push((id.extract::<u32>()?, bits, expression.extract::<String>()?));
+                builder =
+                    builder.add_rule(id.extract()?, transform, expression.extract::<String>()?);
             }
         }
-        build_from_rules(rules)
+        compile(builder)
     }
 
     fn __getnewargs__(&self, py: Python<'_>) -> PyResult<(Py<PyBytes>,)> {
-        let mut table: HashMap<u8, HashMap<u32, &str>> = HashMap::new();
-        for (id, bits, expression) in &self.rules {
-            table.entry(*bits).or_default().insert(*id, expression);
-        }
-        let bytes = sonic_rs::to_vec(&table).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let bytes =
+            sonic_rs::to_vec(&self.matcher).map_err(|e| PyValueError::new_err(e.to_string()))?;
         Ok((PyBytes::new(py, &bytes).into(),))
     }
 
@@ -246,25 +148,25 @@ impl PyMatcher {
     }
 
     fn __repr__(&self) -> String {
-        format!("Matcher(rules={})", self.rules.len())
+        format!("Matcher(rules={})", self.matcher.rules().len())
     }
 
     fn rule(&self, id: u32) -> Option<PyRule> {
         self.matcher.rule(id).map(|rule| PyRule {
             id: rule.id,
             expression: rule.expression.to_owned(),
-            transform: PyTransform(rule.transform),
+            transform: rule.transform,
         })
     }
 
     /// Summarize the compiled rule count and transformation flags.
     fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let stats = PyDict::new(py);
-        stats.set_item("rule_count", self.rules.len())?;
+        stats.set_item("rule_count", self.matcher.rules().len())?;
         let mut transforms: Vec<u32> = self
-            .rules
-            .iter()
-            .map(|(_, bits, _)| u32::from(*bits))
+            .matcher
+            .rules()
+            .map(|rule| u32::from(rule.transform.bits()))
             .collect();
         transforms.sort_unstable();
         transforms.dedup();
@@ -342,8 +244,31 @@ impl PyMatcher {
 }
 
 #[pymodule]
-fn matcher_py(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<PyTransform>()?;
+fn matcher_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
+    let members = PyDict::new(py);
+    for (name, transform) in [
+        ("NONE", Transform::NONE),
+        ("VARIANT_NORM", Transform::VARIANT_NORM),
+        ("DELETE", Transform::DELETE),
+        ("NORMALIZE", Transform::NORMALIZE),
+        ("DELETE_NORMALIZE", Transform::DELETE_NORMALIZE),
+        (
+            "VARIANT_NORM_DELETE_NORMALIZE",
+            Transform::VARIANT_NORM_DELETE_NORMALIZE,
+        ),
+        ("ROMANIZE", Transform::ROMANIZE),
+        ("ROMANIZE_CHAR", Transform::ROMANIZE_CHAR),
+        ("EMOJI_NORM", Transform::EMOJI_NORM),
+    ] {
+        members.set_item(name, transform.bits())?;
+    }
+    let kwargs = PyDict::new(py);
+    kwargs.set_item("module", "matcher_py")?;
+    let transform = py
+        .import("enum")?
+        .getattr("IntFlag")?
+        .call(("Transform", members), Some(&kwargs))?;
+    m.add("Transform", transform)?;
     m.add_class::<PyMatcher>()?;
     m.add_class::<PyMatcherBuilder>()?;
     m.add_class::<PyMatch>()?;

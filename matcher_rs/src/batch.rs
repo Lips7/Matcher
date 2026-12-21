@@ -1,18 +1,15 @@
 //! Ordered batch execution. Parallelism is explicitly requested by the caller.
 
 mod inter;
-pub(super) use inter::{exhaustive, exists, find, process};
+use crate::{Match, Matcher, RuleId};
 
-pub(super) fn map<'a, T>(texts: &[&'a str], output: &mut [T], f: impl Fn(&'a str) -> T) {
+fn map<'a, T>(texts: &[&'a str], output: &mut [T], f: impl Fn(&'a str) -> T) {
     for (slot, &text) in output.iter_mut().zip(texts) {
         *slot = f(text);
     }
 }
 
-pub(super) fn run<'a, T: Default>(
-    texts: &[&'a str],
-    fill: impl FnOnce(&[&'a str], &mut [T]),
-) -> Vec<T> {
+fn run<'a, T: Default>(texts: &[&'a str], fill: impl FnOnce(&[&'a str], &mut [T])) -> Vec<T> {
     let mut output: Vec<T> = std::iter::repeat_with(T::default)
         .take(texts.len())
         .collect();
@@ -21,7 +18,7 @@ pub(super) fn run<'a, T: Default>(
 }
 
 #[cfg(feature = "parallel")]
-pub(super) fn par_run<'a, T: Default + Send>(
+fn par_run<'a, T: Default + Send>(
     texts: &[&'a str],
     fill: impl Fn(&[&'a str], &mut [T]) + Sync,
 ) -> Vec<T> {
@@ -41,4 +38,118 @@ pub(super) fn par_run<'a, T: Default + Send>(
             .zip(docs.par_chunks(chunk))
             .for_each(|(out, docs)| fill(docs, out));
     })
+}
+
+fn reset_rows<T>(results: &mut Vec<T>, offsets: &mut Vec<usize>, rows: usize) {
+    results.clear();
+    offsets.clear();
+    offsets.reserve(rows + 1);
+    offsets.push(0);
+}
+
+impl Matcher {
+    fn batch_is_match_into(&self, texts: &[&str], output: &mut [bool]) {
+        if !inter::exists(texts, &self.compiled, output) {
+            map(texts, output, |text| self.is_match(text));
+        }
+    }
+
+    fn batch_find_any_into(&self, texts: &[&str], output: &mut [Option<RuleId>]) {
+        if !inter::find_any(texts, &self.compiled, output) {
+            map(texts, output, |text| self.find_any(text));
+        }
+    }
+
+    fn fill_batch_results(&self, texts: &[&str], output: &mut [Vec<RuleId>]) {
+        if !inter::match_ids(texts, &self.compiled, output, |text| self.match_ids(text)) {
+            map(texts, output, |text| self.match_ids(text));
+        }
+    }
+
+    pub fn batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
+        run(texts, |docs, out| self.batch_is_match_into(docs, out))
+    }
+
+    pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
+        run(texts, |docs, out| self.fill_batch_results(docs, out))
+    }
+
+    pub fn batch_match_ids_into(
+        &self,
+        texts: &[&str],
+        results: &mut Vec<RuleId>,
+        offsets: &mut Vec<usize>,
+    ) {
+        reset_rows(results, offsets, texts.len());
+        if inter::exhaustive(texts, &self.compiled).is_some() {
+            // DFA lanes finish out of order. Drain bounded windows in row
+            // order.
+            let mut slots: [Vec<_>; 64] = std::array::from_fn(|_| Vec::new());
+            for chunk in texts.chunks(slots.len()) {
+                let rows = &mut slots[..chunk.len()];
+                self.fill_batch_results(chunk, rows);
+                for row in rows {
+                    results.append(row);
+                    offsets.push(results.len());
+                }
+            }
+        } else {
+            for text in texts {
+                self.match_ids_into(text, results);
+                offsets.push(results.len());
+            }
+        }
+    }
+
+    pub fn batch_find_any(&self, texts: &[&str]) -> Vec<Option<RuleId>> {
+        run(texts, |docs, out| self.batch_find_any_into(docs, out))
+    }
+
+    pub fn batch_find(&self, texts: &[&str]) -> Vec<Option<Match>> {
+        texts.iter().map(|text| self.find(text)).collect()
+    }
+
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
+        par_run(texts, |docs, out| self.batch_is_match_into(docs, out))
+    }
+
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
+        par_run(texts, |docs, out| self.fill_batch_results(docs, out))
+    }
+
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_find_any(&self, texts: &[&str]) -> Vec<Option<RuleId>> {
+        par_run(texts, |docs, out| self.batch_find_any_into(docs, out))
+    }
+
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_find(&self, texts: &[&str]) -> Vec<Option<Match>> {
+        par_run(texts, |docs, out| map(docs, out, |text| self.find(text)))
+    }
+
+    pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
+        texts.iter().map(|text| self.find_all(text)).collect()
+    }
+
+    pub fn batch_find_all_into(
+        &self,
+        texts: &[&str],
+        results: &mut Vec<Match>,
+        offsets: &mut Vec<usize>,
+    ) {
+        reset_rows(results, offsets, texts.len());
+        for text in texts {
+            self.find_all_into(text, results);
+            offsets.push(results.len());
+        }
+    }
+
+    #[cfg(feature = "parallel")]
+    pub fn par_batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
+        par_run(texts, |docs, out| {
+            map(docs, out, |text| self.find_all(text))
+        })
+    }
 }

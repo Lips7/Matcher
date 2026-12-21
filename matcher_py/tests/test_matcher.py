@@ -279,3 +279,40 @@ def test_query_argument_errors():
         matcher.batch_find(["hello", 42])
     with pytest.raises(TypeError):
         MatcherBuilder().add_rule(1, "invalid", "hello")  # ty: ignore[invalid-argument-type]
+
+
+def test_transform_intflag_and_canonical_metadata():
+    from enum import IntFlag
+
+    assert issubclass(Transform, IntFlag)
+    flags = Transform.NONE | Transform.DELETE | Transform.NORMALIZE
+    assert isinstance(flags, Transform)
+    matcher = Matcher.from_dict({flags: {1: "abc"}})
+    rule = matcher.rule(1)
+    assert rule is not None
+    assert isinstance(rule.transform, Transform)
+    assert rule.transform == Transform.DELETE_NORMALIZE
+    assert matcher.stats()["transforms"] == [int(Transform.DELETE_NORMALIZE)]
+    assert pickle.loads(pickle.dumps(matcher)).rule(1).transform == rule.transform
+
+
+def test_invalid_transform_groups_and_failed_build_drain():
+    for bits in (0, 128, 255):
+        with pytest.raises(ValueError):
+            MatcherBuilder().add_rule(1, bits, "abc")
+        table = {bits: {}, 1: {1: "ok"}}
+        with pytest.raises(ValueError):
+            Matcher.from_dict(table)
+        with pytest.raises(ValueError):
+            Matcher(json.dumps(table).encode())
+    assert Matcher.from_dict({8: {}, 1: {1: "ok"}}).is_match("ok")
+    with pytest.raises(ValueError):
+        Matcher.from_dict({Transform.NONE: {}})
+    builder = MatcherBuilder()
+    builder.add_rule(1, Transform.NONE, "a&")
+    with pytest.raises(ValueError):
+        builder.build()
+    builder.add_rule(2, Transform.NONE, "ok")
+    matcher = builder.build()
+    assert matcher.rule(1) is None
+    assert matcher.is_match("ok")

@@ -15,7 +15,7 @@ pub(super) fn run(tier: Tier) {
         let position = ["early", "late", "miss"][i % 3];
         let word = |id: usize| format!("{prefix}{id:05}");
         let rules: Vec<_> = (0..size)
-            .map(|id| (Transform::None, id as u32, word(id)))
+            .map(|id| (Transform::NONE, id as u32, word(id)))
             .collect();
         let (unit, repeats) = match script {
             "ascii" => ("x ", if long { 2048 } else { 2 }),

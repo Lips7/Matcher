@@ -22,7 +22,7 @@ impl Transform {
         if self == Self::NONE {
             return visit(text);
         }
-        crate::SCRATCH.with_borrow_mut(|scratch| {
+        crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
             let buffer = &mut scratch.projection.text;
             let view = self.apply_with(text, buffer);
             let result = visit(&view);
@@ -129,7 +129,7 @@ impl Compiled {
                 let shared = shared.get_or_insert_with(|| {
                     crate::views::SharedViews::new(text, self.shared_prefixes)
                 });
-                crate::SCRATCH.with_borrow_mut(|scratch| {
+                crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
                     let view = shared.apply(pipeline, &mut scratch.projection.text);
                     let found = group.first_literal_rule(&view);
                     scratch.projection.text.recycle(view);

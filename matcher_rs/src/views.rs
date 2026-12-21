@@ -6,36 +6,24 @@ bitflags! {
     /// Ordered Unicode transformations on a rule's eligible text.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
     pub struct Transform: u8 {
-        const None = 0b00000001;
-        const VariantNorm = 0b00000010;
-        const Delete = 0b00000100;
-        const Normalize = 0b00001000;
-        const DeleteNormalize = 0b00001100;
-        const VariantNormDeleteNormalize = 0b00001110;
-        const Romanize = 0b00010000;
-        const RomanizeChar = 0b00100000;
-        const EmojiNorm = 0b01000000;
+        const NONE = 0b00000001;
+        const VARIANT_NORM = 0b00000010;
+        const DELETE = 0b00000100;
+        const NORMALIZE = 0b00001000;
+        const DELETE_NORMALIZE = 0b00001100;
+        const VARIANT_NORM_DELETE_NORMALIZE = 0b00001110;
+        const ROMANIZE = 0b00010000;
+        const ROMANIZE_CHAR = 0b00100000;
+        const EMOJI_NORM = 0b01000000;
     }
 }
 
 impl Transform {
-    pub const NONE: Self = Self::None;
-    pub const VARIANT_NORM: Self = Self::VariantNorm;
-    pub const DELETE: Self = Self::Delete;
-    pub const NORMALIZE: Self = Self::Normalize;
-    pub const DELETE_NORMALIZE: Self = Self::DeleteNormalize;
-    pub const VARIANT_NORM_DELETE_NORMALIZE: Self = Self::VariantNormDeleteNormalize;
-    pub const ROMANIZE: Self = Self::Romanize;
-    pub const ROMANIZE_CHAR: Self = Self::RomanizeChar;
-    pub const EMOJI_NORM: Self = Self::EmojiNorm;
-
-    /// Removes `NONE` when any transformation is enabled.
-    pub fn normalize(self) -> Self {
-        if self != Self::None && self.contains(Self::None) {
-            self - Self::None
-        } else {
-            self
-        }
+    pub fn checked(bits: u8) -> Result<Self, crate::MatcherError> {
+        Self::from_bits(bits)
+            .filter(|t| !t.is_empty())
+            .map(Self::canonical)
+            .ok_or(crate::MatcherError::InvalidTransform { bits })
     }
 
     pub(crate) fn canonical(self) -> Self {
@@ -69,25 +57,14 @@ pub(crate) use projection::{Projected, ProjectionBuffer};
 
 impl fmt::Display for Transform {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut first = true;
-        for (name, _) in self.iter_names() {
-            let name = match name {
-                "None" => "none",
-                "VariantNorm" => "variant_norm",
-                "Delete" => "delete",
-                "Normalize" => "normalize",
-                "DeleteNormalize" => "delete_normalize",
-                "VariantNormDeleteNormalize" => "variant_norm_delete_normalize",
-                "Romanize" => "romanize",
-                "RomanizeChar" => "romanize_char",
-                "EmojiNorm" => "emoji_norm",
-                _ => "unknown",
-            };
-            if !first {
+        for (i, (name, _)) in self.iter_names().enumerate() {
+            if i != 0 {
                 f.write_str("_")?;
             }
-            f.write_str(name)?;
-            first = false;
+            for byte in name.bytes() {
+                use std::fmt::Write;
+                f.write_char(char::from(byte.to_ascii_lowercase()))?;
+            }
         }
         Ok(())
     }

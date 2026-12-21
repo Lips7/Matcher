@@ -1,6 +1,6 @@
 //! Choose shortcuts for existence checks and evidence collection independently.
 
-use super::{AnchorPlan, Compiled, Group, Rule, RuleMasks};
+use super::{AnchorPlan, Compiled, CompiledRule, Group, RuleMasks};
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
     views::{SharedPrefixes, Transform},
@@ -68,7 +68,7 @@ impl EvaluationPlan {
 
     pub(super) fn build(
         groups: &[Group],
-        rules: &[Rule],
+        rules: &[CompiledRule],
         parsed: &[Vec<Segment>],
         literal_exists: bool,
         has_vetoes: bool,
@@ -78,7 +78,7 @@ impl EvaluationPlan {
         } else if groups.len() == 1 && !has_vetoes {
             EvaluationPlan::Direct
         } else if let [rule] = rules
-            && rule.process_type == Transform::NONE
+            && rule.transform == Transform::NONE
             && let [veto] = &parsed[0][rule.positive..]
             && veto.threshold == 1
             && let [term] = veto.alternatives.as_slice()

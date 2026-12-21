@@ -6,16 +6,16 @@ use matcher_rs::{Matcher, Transform};
 
 #[derive(Arbitrary, Debug)]
 struct FuzzInput {
-    process_type_bits: u8,
-    word_id: u32,
+    transform_bits: u8,
+    rule_id: u32,
     pattern: String,
     haystack: String,
 }
 
 fuzz_target!(|input: FuzzInput| {
-    let process_type = Transform::from_bits_truncate(input.process_type_bits);
+    let transform = Transform::from_bits_truncate(input.transform_bits);
     let Ok(matcher) = Matcher::builder()
-        .add_rule(input.word_id, process_type, input.pattern)
+        .add_rule(input.rule_id, transform, input.pattern)
         .build()
     else {
         return;

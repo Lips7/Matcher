@@ -4,6 +4,12 @@
 
 ### Breaking matcher API
 
+- Use uppercase Rust transform names and `Transform::checked(bits)`. The
+  `serde` feature now reads and writes `Matcher` directly. Rebuild from the
+  rule table when migrating old Java serialized objects.
+- Python exposes `Transform` as an `IntFlag`. Metadata and serialization
+  use canonical flags. Java rejects unpaired surrogates in rules and input.
+
 - Rename `SimpleMatcher`, `SimpleMatcherBuilder` and `ProcessType` to
   `Matcher`, `MatcherBuilder` and `Transform`. Pass the ID first in
   `add_rule(id, transform, expression)`. Duplicate IDs now fail across the
