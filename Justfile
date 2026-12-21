@@ -67,7 +67,10 @@ test-rs *args:
     {{compile}} test -p matcher_rs --features serde {{args}}
     {{compile}} test -p matcher_rs --all-features {{args}}
 
-test: test-rs test-py test-java test-c
+test: test-rs test-py test-java test-c test-scripts
+
+test-scripts:
+    python3 -m unittest discover -s scripts -p 'test_*.py'
 
 test-py: build-py
     cd matcher_py && PYTHONPATH="{{target_dir}}/python" uv run --no-sync pytest

@@ -32,81 +32,26 @@
             "cwd": "${workspaceFolder}/matcher_py"
         },
         {
-            "name": "Rust: Debug Example 'basic'",
+            "name": "Rust: Debug matcher query",
             "type": "lldb",
             "request": "launch",
             "cargo": {
                 "args": [
                     "build",
-                    "--example=basic",
+                    "--example=profile",
                     "--package=matcher_rs"
                 ],
                 "filter": {
-                    "name": "basic",
-                    "kind": "example"
-                }
-            },
-            "args": [],
-            "cwd": "${workspaceFolder}/matcher_rs"
-        },
-        {
-            "name": "Rust: Debug Example 'transforms'",
-            "type": "lldb",
-            "request": "launch",
-            "cargo": {
-                "args": [
-                    "build",
-                    "--example=transforms",
-                    "--package=matcher_rs"
-                ],
-                "filter": {
-                    "name": "transforms",
-                    "kind": "example"
-                }
-            },
-            "args": [],
-            "cwd": "${workspaceFolder}/matcher_rs"
-        },
-        {
-            "name": "Rust: Profile Search",
-            "type": "lldb",
-            "request": "launch",
-            "cargo": {
-                "args": [
-                    "build",
-                    "--profile=profiling",
-                    "--example=profile_search",
-                    "--package=matcher_rs"
-                ],
-                "filter": {
-                    "name": "profile_search",
+                    "name": "profile",
                     "kind": "example"
                 }
             },
             "args": [
-                "--scene",
-                "all"
+                "compound-dense",
+                "process_into",
+                "1"
             ],
-            "cwd": "${workspaceFolder}/matcher_rs"
-        },
-        {
-            "name": "Rust: Profile Build",
-            "type": "lldb",
-            "request": "launch",
-            "cargo": {
-                "args": [
-                    "build",
-                    "--profile=profiling",
-                    "--example=profile_build",
-                    "--package=matcher_rs"
-                ],
-                "filter": {
-                    "name": "profile_build",
-                    "kind": "example"
-                }
-            },
-            "args": [],
-            "cwd": "${workspaceFolder}/matcher_rs"
+            "cwd": "${workspaceFolder}"
         },
         {
             "name": "Rust: Debug Unit Tests (matcher_rs)",

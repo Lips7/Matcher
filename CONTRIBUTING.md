@@ -31,7 +31,8 @@ just check          # Type-check all workspace targets
 just fmt            # Auto-format all Rust code
 just test-quick     # Default-feature Rust tests
 just test-rs        # Core feature checks and doctests
-just test           # All languages (Rust + Python + Java + C)
+just test-scripts   # Benchmark parser and comparison tests
+just test           # Rust, Python, Java, C and benchmark scripts
 ```
 
 Run `just build` to prepare all bindings. Use `just build-native` for the C
