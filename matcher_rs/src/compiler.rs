@@ -1,11 +1,13 @@
 mod anchors;
 mod dispatch;
 mod group;
+mod masked;
 mod plain;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 
 pub(crate) use anchors::AnchorPlan;
+pub(crate) use masked::RuleMasks;
 pub(crate) use plain::PackedRules;
 
 use crate::{
@@ -35,6 +37,7 @@ enum EvaluationPlan {
     Direct,
     SingleVeto(Box<str>),
     Anchored(Box<AnchorPlan>),
+    Masked(Box<RuleMasks>),
     General,
 }
 
@@ -245,6 +248,10 @@ impl Compiled {
             && let Some(plan) = group.anchor_plan()
         {
             EvaluationPlan::Anchored(Box::new(plan))
+        } else if let [group] = groups.as_slice()
+            && let Some(plan) = group.rule_masks()
+        {
+            EvaluationPlan::Masked(Box::new(plan))
         } else {
             EvaluationPlan::General
         };
@@ -266,6 +273,22 @@ impl Compiled {
     #[inline]
     pub(crate) fn direct_proofs(&self) -> bool {
         self.evaluation_plan == EvaluationPlan::Direct
+    }
+
+    #[inline]
+    pub(crate) fn final_candidates(&self) -> bool {
+        matches!(
+            self.evaluation_plan,
+            EvaluationPlan::Direct | EvaluationPlan::Masked(_)
+        )
+    }
+
+    #[inline]
+    pub(crate) fn rule_masks(&self) -> Option<&RuleMasks> {
+        match &self.evaluation_plan {
+            EvaluationPlan::Masked(plan) => Some(plan),
+            _ => None,
+        }
     }
 
     #[inline]
@@ -325,6 +348,7 @@ impl Compiled {
             }
             + self.raw_veto().map_or(0, str::len)
             + self.anchor_plan().map_or(0, AnchorPlan::heap_bytes)
+            + self.rule_masks().map_or(0, RuleMasks::heap_bytes)
             + self.groups.capacity() * size_of::<Group>()
             + self
                 .groups

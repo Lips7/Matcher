@@ -71,11 +71,6 @@ impl Compiled {
     }
 
     fn collect_candidates(&self, text: &str, scratch: &mut Scratch) {
-        scratch.start(if self.direct_proofs() {
-            0
-        } else {
-            self.rule_count()
-        });
         let _ = self.search::<false>(text, scratch);
     }
 
@@ -91,13 +86,12 @@ impl Compiled {
             .candidates
             .iter()
             .copied()
-            .filter(|&idx| self.direct_proofs() || !scratch.is_vetoed(idx))
+            .filter(|&idx| self.final_candidates() || !scratch.is_vetoed(idx))
             .map(|idx| rules[idx].matching())
     }
 
     pub(crate) fn any<'a>(&'a self, text: &str, scratch: &mut Scratch) -> Option<SimpleResult<'a>> {
         let rules = self.general_rules();
-        scratch.start(rules.len());
         if let ControlFlow::Break(witness) = self.search::<true>(text, scratch) {
             return Some(rules[witness].matching());
         }
@@ -161,6 +155,17 @@ impl Compiled {
     }
 
     fn search<const EXISTS: bool>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
+        if let Some(plan) = self.rule_masks() {
+            // The masks already resolve every veto. No result slots or
+            // per-view counters are needed, even for exhaustive queries.
+            scratch.candidates.clear();
+            return self.search_masked::<EXISTS>(text, scratch, plan);
+        }
+        scratch.start(if !EXISTS && self.direct_proofs() {
+            0
+        } else {
+            self.rule_count()
+        });
         if let Some(veto) = self.deferred_veto(text) {
             // The direct evaluator stops on the sole positive proof. Check
             // the whole document before allowing that candidate to escape.
@@ -188,6 +193,49 @@ impl Compiled {
         let result = self.search_inner::<EXISTS, true>(text, scratch, &mut facts);
         scratch.facts = facts;
         result
+    }
+
+    fn search_masked<const EXISTS: bool>(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        plan: &crate::compiler::RuleMasks,
+    ) -> ControlFlow<usize> {
+        let group = &self.groups[0];
+        let view = group
+            .search_pipeline(text)
+            .apply_with(text, &mut scratch.projection.text);
+        let mut masks = [plan.initial[0], plan.initial[1], plan.initial[2], 0];
+        let found = group.index.occurrences(&view, |term, _| {
+            let hit = plan.patterns[term];
+            masks[0] |= hit[0];
+            masks[1] |= hit[1];
+            masks[2] |= hit[2];
+            masks[3] |= hit[3];
+            // A veto-free rule is final as soon as its positive lanes agree.
+            if EXISTS && plan.no_veto != 0 {
+                let proved = masks[0] & masks[1] & masks[2] & plan.no_veto;
+                if proved != 0 {
+                    return ControlFlow::Break(group.rules[proved.trailing_zeros() as usize]);
+                }
+            }
+            ControlFlow::Continue(())
+        });
+        scratch.projection.text.recycle(view);
+        if found.is_break() {
+            return found;
+        }
+        let mut proved = masks[0] & masks[1] & masks[2] & !masks[3];
+        if EXISTS && proved != 0 {
+            return ControlFlow::Break(group.rules[proved.trailing_zeros() as usize]);
+        }
+        while proved != 0 {
+            scratch
+                .candidates
+                .push(group.rules[proved.trailing_zeros() as usize]);
+            proved &= proved - 1;
+        }
+        ControlFlow::Continue(())
     }
 
     fn search_anchors(
