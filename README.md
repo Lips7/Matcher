@@ -44,8 +44,8 @@ replace the `rayon` feature with `parallel` and explicitly call `par_batch_*`.
 - `\b` before or after an alternative requires the corresponding word edge.
 
 Bitflags select ordered transformations. Delete adds a companion view that
-omits Delete and applies all other selected transformations. The logical
-contract and performance work are tracked in [DESIGN.md](DESIGN.md).
+omits Delete and applies all other selected transformations. See [DESIGN.md](DESIGN.md)
+for rule semantics, query execution and performance tradeoffs.
 
 ## Building a dictionary
 
@@ -91,7 +91,8 @@ for the development workflow.
 | `just test-quick` | Run the core Rust tests during development |
 | `just test-rs` | Check the Rust core and doctests |
 | `just test-py`, `just test-java`, `just test-c` | Test one language binding |
-| `just test` | Run the Rust and binding suites |
+| `just test-scripts` | Verify the benchmark parser, comparisons and reports |
+| `just test` | Run the Rust, binding and benchmark script suites |
 | `just lint-check` | Check formatting, lints and documentation |
 | `just bench-batch` | Measure single-query latency, batch throughput and parallel efficiency |
 

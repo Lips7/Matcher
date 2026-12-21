@@ -1,260 +1,283 @@
 # Matcher architecture
 
-Matcher compiles a dictionary once. A query borrows the immutable indexes,
-chooses how much text to transform and stops when it has enough evidence.
-The caller controls concurrency.
+## Goals and constraints
+
+Matcher compiles a dictionary into immutable indexes and evaluates UTF-8 input
+against them. Queries do only the work needed to establish their result. The design
+favors general workloads, bounded auxiliary indexes and predictable fallback paths.
+The caller controls parallelism.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    R[Rules] --> C[Compiler]
-    C --> P[Packed literals]
+    R[Rules and process flags] --> C[Compiler]
     C --> G[View groups and subscribers]
-    P --> I[Search indexes]
+    C --> A[Packed raw literals]
+    A --> I[Search indexes]
+    C --> P
+    C --> Q[Query plans]
+    Q --> E
+    P -->|Proven miss| X[No results]
     G --> I
-    T[UTF-8 input] --> V[Borrow or transform]
+    T[UTF-8 input] --> P[Input plan]
+    P -->|Eligible groups| V[Borrow or transform]
     V --> S[Scan]
     I --> S
     S --> E[Evaluate evidence]
-    E --> O[Boolean, rules or source range]
+    E --> O[Boolean, rule results or source range]
 ```
 
-## Compile the dictionary
+The [compiler](matcher_rs/src/compiler.rs) serves both builder and table
+construction. It groups rules by canonical process flags, deduplicates literals
+within each group and records subscribers. Plain dictionaries use a packed UTF-8
+buffer with IDs and end offsets. General groups share each distinct literal among
+its subscribers. A rule is identified by its process flags and user ID. The last
+registration wins for the same pair. Equal IDs under different flags remain distinct
+rules. Results borrow the registered expression.
 
-The [builder](matcher_rs/src/lib.rs) and table constructor use the same
-[compiler](matcher_rs/src/compiler.rs). A rule is identified by normalized
-process flags and a user ID. The last registration wins for that pair.
-Different pipelines may reuse an ID. Results borrow the original expression.
+The [Rust interface](matcher_rs/src/lib.rs) owns an immutable compiled dictionary
+shared through `Arc`. Python, Java and C bindings use the same Rust matcher. Adding
+a scanner or changing an internal plan must preserve the public rule grammar, result
+types and concurrency contract.
 
-[Plain dictionaries](matcher_rs/src/compiler/plain.rs) store distinct raw
-literals in a contiguous UTF-8 buffer with IDs and end offsets. Pattern IDs
-index these records directly. For general rules the compiler groups literals
-by transformation pipeline. Each distinct literal is indexed once per group.
-A hit selects a range of subscribers. If every rule in that group needs
-just one unconditional hit, each subscriber identifies a rule directly,
-even when other groups evaluate compound expressions. Other subscribers
-identify a segment and carry a boundary mask.
+## Rule semantics
 
-[Selection](matcher_rs/src/search/plan.rs) uses dictionary shape and a memory
-budget. Each group has one primary scanner.
-
-| Dictionary | Preferred search | Why |
-| --- | --- | --- |
-| One literal | `memmem::Finder` | No automaton setup |
-| Diverse CJK starts in BMP patterns, including eligible over-budget mixtures with ASCII | Character Daachorse | One transition per scalar |
-| Diverse large ASCII or remaining eligible over-budget mixed dictionary | Byte Daachorse | Compact double array |
-| Small dictionaries in any script, or larger ASCII-leading groups within budget | Byte DFA | Direct transitions and independent lanes |
-| Other groups or failed specialized builds | Automatic Aho-Corasick | Retains prefilters and NFA fallback |
-
-The compiler sorts literals by UTF-8 bytes. The first byte tells it whether
-any literal starts with ASCII. For a requested DFA, the bytes beyond adjacent
-common prefixes bound the number of new trie states. Byte classes determine
-the transition stride, including both ASCII cases for folded searches.
-The primary DFA allows 10 MiB of estimated transitions. Plain mixed
-character dictionaries with patterns up to 64 bytes can also build a byte
-DFA for exhaustive lanes. Its separate 64 MiB budget covers estimated
-transitions before construction and reported index storage afterwards.
-Both scanners use the same lexical pattern IDs and packed results.
-
-Only long exhaustive searches and eligible exhaustive batches use the
-second index. Early exits, positions, short individual searches and
-callbacks keep the character scanner. If the optional table cannot be
-built or uses a prefilter, the primary scanner handles all queries.
-
-Character indexes skip leading ASCII only if every pattern starts with a
-non-ASCII scalar. For diverse CJK dictionaries with a common final scalar,
-long searches can start near its first occurrence. A byte filter locates
-the first possible suffix, then a substring search verifies the scalar.
-Rewinding by the longest pattern and rounding down to a UTF-8 boundary
-preserves every possible start and the original offsets.
-
-On little-endian AArch64 with NEON, a [pair filter](matcher_rs/src/search/pair.rs)
-can skip impossible starts in character indexes of up to 1,024 patterns
-when each begins with two three-byte scalars. Two vector lookups test
-continuation-byte pairs at 16 offsets. A 4,096-entry table checks tags
-and admits collisions. The exact scanner starts at the first surviving
-UTF-8 boundary, preserving all overlapping hits. Each such filter costs
-8,320 bytes. A common final scalar takes priority.
-
-## Views and evidence
-
-A view is the input after a sequence of [transformations](matcher_rs/src/views/pipeline.rs).
-Flags run in bit order. `None` means raw input.
-
-```text
-VariantNorm → Delete → Normalize → Romanize → RomanizeChar → EmojiNorm
-  variants    remove    fold       spaced      unspaced      emoji
-```
-
-Delete also creates a companion view that skips deletion. Patterns use that
-companion pipeline so punctuation in a rule stays searchable. For example,
-the Delete rule `ab&a-b` on `中a-b` uses two views.
-
-```text
-original     中a-b  ─── hit "a-b" ──┐
-                                    ├─ both segments satisfied → bytes 3..6
-deleted      中ab   ─── hit "ab"  ──┘
-```
-
-| Expression | Evidence |
+| Expression | Requirement |
 | --- | --- |
-| `a\|b&c` | Either alternative plus `c`. Different segments may use different views. |
-| `x&x` | Two distinct occurrences in one view. Overlaps count. |
-| `a~b` | A qualifying `b` in any eligible view vetoes the rule. |
-| `a~b~b` | The second `b` in one view triggers the veto. |
-| `\bcat\b` | Check both word edges in the searched view. |
+| `a\|b&c` | One alternative and `c` |
+| `x&x` | Two distinct occurrences in one view, including overlaps |
+| `a~b` | Positive evidence for `a` and no qualifying `b` in eligible views |
+| `a~b~b` | The second occurrence of `b` in one view vetoes the rule |
+| `\bcat\b` | Both word edges in the searched view |
 
-For pure Delete, an unconditional literal unaffected by deletion retains
-every original occurrence and both source endpoints. If all terms meet
-this condition, the deleted view alone can prove counts, conjunctions
-and vetoes. Alternative-only searches retain the raw early exit. A single
-literal that contains a deleted character needs only its raw view.
-Guards and combined pipelines require separate analysis.
+The [parser](matcher_rs/src/syntax.rs) rejects empty alternatives, transformed empty
+literals and rules without positive segments. Equivalent alternatives at the same
+interval count once. Word bytes include ASCII letters, digits, underscore and
+non-ASCII bytes. Repeated segments become occurrence thresholds. Positive segments
+can be satisfied in different eligible views, while repeated occurrences are counted
+within a view.
 
-The [input plan](matcher_rs/src/compiler/input.rs) chooses at most one
-shortcut per dictionary. With multiple groups, a nonliteral
-group, Romanize or RomanizeChar and at most 64 rules, the compiler first
-tries a [necessary substring filter](matcher_rs/src/views/mapping/required.rs).
-It selects one required positive segment per rule and keeps a two- or
-three-scalar substring for every alternative in every eligible view.
-At most 32 distinct (pipeline, substring) pairs fit. The compiler composes
-the scalar mappings backwards into a table of shared bit mask updates.
-A single pass over the source tracks prefixes through deletions and
-expansions. Missing every key proves no rule can match. A possible hit
-or a non-BMP input scalar leaves the exact evaluation intact. This saves
-view construction on misses at the cost of a table and an extra pass on
-some hits.
+## Compilation and plans
 
-Otherwise, for distinct rule pipelines the compiler can index all
-parsed terms as a single source group. It skips this extra build above
-524,288 original postings. For inputs up to 64 bytes the group selector
-checks whether any active transformation can change a source scalar.
-When none can, every view has identical bytes, boundaries and offsets.
-One scan proves the same thresholds without counting a repeated view
-as another occurrence. The original rule order resolves position ties.
-A possible change or a failed optional build keeps the separate views.
+Compilation separates three decisions.
 
-The [parser](matcher_rs/src/syntax.rs) rejects empty alternatives and rules
-without a positive segment. Equivalent alternatives at the same interval
-count once. ASCII letters, digits, underscore and non-ASCII bytes are word
-bytes. The evaluator saturates local occurrence counts at their thresholds
-and merges satisfied segment IDs across views.
+- The existence plan chooses the path for `is_match`, from an original literal check
+  to shared or separate views.
+- The evaluation plan chooses direct postings, a single veto, anchors, masks or
+  general evidence collection.
+- The input plan determines which views need scanning for a particular input.
 
-## Match only what the caller needs
+[Query plan selection](matcher_rs/src/compiler/plan.rs) runs once at build time. In
+priority order, the evaluator uses unconditional literal rules, a single group
+without vetoes, a deferred single veto, anchors, rule masks or general evaluation. A
+group containing only unconditional single-positive segments can point directly to
+rules even when another group needs segment counters. Pattern IDs are local to an
+index. Subscriber ranges map them to local rules or segments, and the group maps
+local rules to dictionary-wide IDs.
 
-| Query | Stopping condition |
+The [input plan](matcher_rs/src/compiler/input.rs) owns both view eligibility at
+compile time and selection at query time. The [scanner
+policy](matcher_rs/src/search/plan.rs) chooses a primary index per group. These
+choices are independent of whether the caller needs source positions.
+
+## Views and input reduction
+
+```mermaid
+flowchart LR
+    T[Original UTF-8] --> V[VariantNorm]
+    V --> D[Delete]
+    D --> N[Normalize]
+    N --> R[Romanize]
+    R --> C[RomanizeChar]
+    C --> E[EmojiNorm]
+```
+
+Only enabled stages run, in bit order. Unchanged text can be borrowed. Delete also
+supplies a companion view without deletion, and literals are compiled without the
+Delete stage so punctuation in rules remains searchable. For example, `ab&a-b` on
+`中a-b` obtains `ab` from the deleted view and `a-b` from the original. Both project
+to source bytes 3..6.
+
+For pure Delete, unconditional literals unaffected by deletion retain all original
+occurrences and endpoints. When all terms meet this condition, the deleted view can
+prove thresholds, conjunctions and vetoes alone. Alternative-only queries retain the
+raw early exit. A single literal containing a deleted character needs only the raw
+view. Guards and combined pipelines require separate analysis.
+
+For multiple groups, the input plan can build a necessary-substring filter for at
+most 64 rules when a nonliteral group and romanization are present. The
+[filter](matcher_rs/src/views/mapping/required.rs) selects one required positive
+segment per rule and includes a two- or three-scalar substring of every alternative
+in every eligible view. At most 32 distinct pipeline and substring pairs are
+allowed. Composed scalar mappings update shared prefix masks in one source pass. A
+miss proves no rule can match. A possible hit or non-BMP scalar falls back to exact
+evaluation.
+
+Otherwise, for distinct rule pipelines, an optional identity group indexes parsed
+terms together, subject to a limit of 524,288 original postings. For inputs up to 64
+bytes, a source transformation check can prove all views identical. One scan then
+supplies the evidence without counting the same view twice. A possible change or
+failed optional build keeps separate views.
+
+With separate groups, a short source unchanged through Delete can skip a combined
+Delete pipeline already covered by its companion. Pure Delete can own rules alone
+and must remain eligible.
+
+[Shared prefixes](matcher_rs/src/views/prefix.rs) cache the longest common ordered
+prefix for each family of pipelines with the same first stage. Skipping unchanged
+stages must preserve the cached prefix relationship. Position queries share only the
+first projected stage. Bounded prefix probes can find an early literal hit before
+materializing a full view. A miss must preserve matches crossing the cut. Eligible
+Normalize indexes fold ASCII during search when the mapping guarantees equivalent
+output.
+
+## Search backends
+
+| Shape | Preferred scanner |
 | --- | --- |
-| `is_match` | A rule is proven, including any veto checks. |
-| `find_match` | A proven rule can be identified. |
-| `find_first_match` | No remaining proof can beat or invalidate the winner. |
-| `process` / `process_into` | Every satisfied rule has been delivered once. |
+| One literal | `memmem::Finder` |
+| Small dictionary, up to 100 literals | Byte DFA when within budget |
+| Diverse eligible CJK starts | Character Daachorse |
+| Large disjoint ASCII dictionary | Byte Daachorse |
+| Other groups or failed specialized construction | Automatic Aho-Corasick |
 
-For a single group with vetoes and high subscriber fanout, the compiler
-can select one [anchor](matcher_rs/src/compiler/anchors.rs) per rule.
-Each segment must be one unconditional term with threshold one. The
-least-shared required term nominates the rule. The scanner records each
-term once, then checks all positive and negative evidence for nominated
-rules. For positions, each fixed-width term's first occurrence minimizes both
-source endpoints. The earliest start and latest end of the required terms
-give the candidate interval.
+Selection uses sorted UTF-8 literals. The DFA estimate counts trie states beyond
+shared prefixes and uses byte classes to estimate transition stride. The primary
+budget is 10 MiB of transitions and the pattern limit is 32,768. Folded estimates
+include both ASCII letter cases.
 
-For a single view with 4–64 rules including vetoes, the compiler can
-instead use [rule masks](matcher_rs/src/compiler/masked.rs) when the
-anchor plan does not apply. Each pattern carries one bit per rule in
-three positive columns and one veto column. Alternatives share a column,
-unused positive slots start satisfied and each hit updates all subscribers
-by OR. Intersecting the positive columns and removing vetoed rules gives
-the final set. Rules without vetoes can prove existence early. Guards,
-repeated thresholds, wider conjunctions and positions use other plans.
+For an all-CJK-start dictionary, character scanning requires at least 128 literals
+and distinct initial bytes. Each literal must be in the BMP with a CJK initial and
+at least half CJK scalars. The planner looks for disjoint literals to avoid
+expensive fallback chains. A common final scalar can also enable a character index
+for dense initials. Mixed dictionaries outside the DFA budget can use character or
+byte double arrays when the respective eligibility checks pass.
 
-For a single raw rule with one unguarded, non-repeated literal veto, a
-long input may contain many redundant positive hits. Once the positive
-proof is complete, the evaluator checks the entire input for the veto,
-skipping bytes before its first possible start. Position queries finish
-the window that can still improve the winning range. An observed veto
-immediately disqualifies the rule, even at the window boundary. A scan
-that reaches the end has already checked the veto.
+Character scanning may skip leading ASCII only when no pattern starts with ASCII. A
+common final scalar can locate a candidate region in long input. The scan rewinds by
+the longest pattern and rounds down to a UTF-8 boundary. The [NEON pair
+filter](matcher_rs/src/search/pair.rs) on little-endian AArch64 can reject
+impossible starts for up to 1,024 patterns beginning with two three-byte scalars.
+Its 4,096-entry table permits collisions and the exact scanner verifies survivors.
+It costs 8,320 bytes. A common final scalar takes priority.
 
-Exhaustive result order is unspecified. `process_into` appends to the caller's
-buffer. [Scratch](matcher_rs/src/query/scratch.rs) is thread local. Epochs
-avoid clearing all rule slots on each call. [Seen](matcher_rs/src/query/seen.rs)
-starts with an inline set and promotes to a bitmap for dense results.
-Successive transforms alternate between two reusable outputs. Each can
-retain up to 32 KiB of text and 4,096 source spans per thread.
+Plain mixed dictionaries with literals up to 64 bytes may also build a byte DFA for
+exhaustive lanes. Its separate budget is 64 MiB, checked against estimated
+transitions before construction and reported storage afterwards. Both indexes share
+pattern IDs. The secondary DFA serves eligible exhaustive batches and long
+exhaustive scans. Early exits, callbacks and positions keep the character scanner.
+Failed construction or a prefilter on the optional table leaves the primary scanner
+in use.
 
-[Position queries](matcher_rs/src/query/position.rs) compare proofs by original
-`(start, end, process bits, word ID)`. A proof spans the required positive
-evidence. The first hit by end offset can lose to a longer match starting
-earlier. For plain double-array indexes the compiler scans each literal and
-marks every earliest-ending hit inside it with a nonzero start. An unmarked
-first hit cannot lose, since any earlier winner would contain that hit and
-would have marked it during compilation. Otherwise the maximum pattern
-length bounds the remaining search.
-[Projection](matcher_rs/src/views/projection.rs) maps edits back to
-half-open byte ranges in the original UTF-8 input.
+## Query goals and evidence
 
-The evaluator borrows unchanged text. For general queries the compiler finds
-the longest ordered prefix shared by all pipelines with the same first stage.
-Each call caches that prefix once. If unchanged leading stages are skipped,
-the remaining pipeline must still start with the cached stages.
-Existence and any-match queries on unconditional literals share a view
-when all groups start with the same stage. Eligible groups probe for an
-early hit before requesting the cached prefix. Position queries share
-only the first projected stage.
+| Query | Completion |
+| --- | --- |
+| `is_match` | One rule proven, including veto checks |
+| `find_match` | One proven rule identified |
+| `find_first_match` | No remaining proof can beat or invalidate the winner |
+| `process` / `process_into` | Every satisfied rule delivered once |
+| `for_each_match` | The visitor returns true or all results have been delivered |
 
-Literal queries can probe a bounded prefix before materializing a full view. A failed
-probe must preserve matches crossing the cut. Eligible Normalize dictionaries
-can fold ASCII during search. [ASCII classification](matcher_rs/src/views/ascii.rs)
-uses word operations for short inputs and dispatches to NEON, SVE, SSE2,
-AVX2 or AVX-512BW where supported. SVE predicates the last load.
+The [query evaluator](matcher_rs/src/query.rs) separates candidates from final
+proofs. A later veto can invalidate a candidate. Literal callbacks can stop scanning
+immediately. General callbacks may need to collect all candidates before delivery. A
+callback must not start another nonempty scan on the same thread, even through
+another matcher.
 
-## One core first
+Direct postings serve unconditional single-positive rules with threshold one,
+including alternatives. General evaluation saturates occurrence counts at their
+thresholds and merges satisfied segment IDs across views. Boundary guards are
+checked in the searched view.
 
-Each DFA state depends on its previous state. [Four independent transitions](matcher_rs/src/search/lanes.rs)
-let a core overlap table lookups. This works without SIMD or worker threads.
+For high subscriber fanout with vetoes, an anchor plan selects the least-shared
+required term per rule. It requires unconditional single-term segments with
+threshold one. The scanner records terms once and checks all positive and negative
+evidence for nominated rules. A [mask plan](matcher_rs/src/compiler/masked.rs) can
+handle 4–64 rules in one view with up to three positive columns and one veto column.
+Alternatives share a column and unused positive slots start satisfied. Intersecting
+positive columns and removing vetoes yields the result. Guards, repeated thresholds,
+wider conjunctions and position queries use other paths.
 
-```text
-One long document                  Independent batch documents
-  [ A | B | C | D ]                 A       B       C       D
-    ↓   ↓   ↓   ↓                   ↓       ↓       ↓       ↓
-   s0  s1  s2  s3                  s0      s1      s2      s3
-    ↓   ↓   ↓   ↓                   ↓       ✓       ↓       ✓
-  ordered block results             A       E       C       F
+[Position proofs](matcher_rs/src/query/position.rs) are ordered by original `(start,
+end, process bits, word ID)`. A proof spans its required positive evidence. Earliest
+ending alone does not guarantee earliest starting. For plain double arrays,
+compilation marks earliest-ending hits within each literal that have a nonzero
+start. An unmarked first hit cannot lose to an earlier containing match. Otherwise
+the maximum pattern length bounds further scanning.
+[Projection](matcher_rs/src/views/projection.rs) maps transformed spans to half-open
+source byte ranges.
+
+For a single raw rule with one unguarded, non-repeated literal veto and at least
+4,096 input bytes, positive completion can trigger a separate veto scan starting at
+the first possible veto position. Position queries finish the window that can
+improve the range. A veto observed at its boundary still disqualifies the rule.
+
+## Batch execution and concurrency
+
+```mermaid
+flowchart LR
+    B[batch methods] --> K[Calling thread batch kernel]
+    P[par_batch methods] --> R[Rayon pool]
+    R --> A[Independent chunks]
+    A --> K1[Batch kernels]
+    K --> O[Ordered output slots]
+    K1 --> O
 ```
 
-**Long scans.** A lane reads up to one maximum pattern length minus one byte
-before its quarter to catch boundary matches. It owns hits by end offset.
-Overflow of the bounded hit buffer resumes the ordinary overlapping iterator.
+[Independent DFA lanes](matcher_rs/src/search/lanes.rs) overlap dependent table
+lookups on one core. Eligible exhaustive inputs of at least 4,096 bytes are
+processed in blocks of up to 8,192 bytes. Four lanes scan each block, warming up
+with at most one byte less than the longest pattern length. Each lane owns hits by
+end offset. A bounded hit buffer overflow resumes ordinary overlapping iteration.
 
-**Batches.** For plain DFA dictionaries, `is_match` and `find_match` retire a
-lane on its first hit. `process` tracks distinct rules per lane.
-The [batch scanner](matcher_rs/src/search/inter.rs) starts each
-document at the initial state. Finished lanes take new documents. Remaining
-lanes drain from their current states. Each document has its own output slot
-and deduplication state. A match cannot cross documents. Long exhaustive
-inputs retain the single-document scan.
+Batch lanes start each document at the initial state and refill when a lane
+finishes. Existence and any-match queries retire a lane on its first hit. Exhaustive
+queries track distinct rules per document. No match crosses document boundaries.
+Long exhaustive inputs can use the single-document scanner.
 
-## Concurrency
+The optional `parallel` feature exposes `par_batch_*` through the current Rayon
+pool. Ordinary batch calls remain single-threaded. Small batches below 16 documents
+or a single-worker pool use the sequential kernel. Output slots preserve document
+order. Applications can select a pool with `pool.install(...)`. Matcher creates no
+private pool.
 
-```text
-batch_*      → calling thread → one batch kernel
-par_batch_*  → Rayon pool     → independent chunks → ordered output slots
-                                 └─ same batch kernel per worker
-```
+## Memory and performance
 
-The optional `parallel` feature exposes `par_batch_*` methods. It never
-changes ordinary calls. [Scheduling](matcher_rs/src/batch.rs) uses the current
-Rayon pool. Applications can choose a pool with `pool.install(...)` or
-partition work themselves. Matcher creates no private pool or processes.
-The optional `serde` feature handles numeric process flags and result serialization.
+[Thread-local scratch](matcher_rs/src/query/scratch.rs) uses epochs to avoid
+clearing all rule slots on each query. Deduplication starts with an inline set and
+promotes to a bitmap for dense results. Successive transforms reuse two text
+outputs, each retaining up to 32 KiB of text and 4,096 source spans per thread.
+Exhaustive rule order is unspecified. `process_into` appends to the caller's buffer.
 
-## Performance evidence
+`heap_bytes()` estimates retained dictionary storage. Measure construction peak and
+per-thread scratch separately. More indexes and filters trade build time and memory
+for lower query cost. Early-exit queries favor short probes and the primary scanner.
+Exhaustive scans can exploit independent lanes. Input checks help most when they
+avoid expensive transformations on misses. The optional `serde` feature supports
+numeric process flags and result serialization.
 
-Run `just bench-quick`, `just bench` or `just bench-full` for progressively
-broader coverage. Compare runs with identical [inputs](data/README.md),
-toolchain and settings. Check result fingerprints before interpreting timing.
+Compare identical inputs, toolchains and settings with `just bench-quick`, `just
+bench` or `just bench-full`. Check result fingerprints before interpreting timings.
+`just bench-batch` separates single-query latency, single-thread throughput and
+parallel scaling. Speedup is parallel throughput divided by single-thread batch
+throughput. Efficiency divides speedup by worker count. `just profile CASE QUERY 3`
+provides CPU samples.
 
-Use `just bench-batch` to separate single-query latency, single-thread batch
-throughput and parallel scaling. For a fixed workload, speedup is parallel
-throughput divided by single-thread batch throughput. Divide speedup by the
-worker count for efficiency. Use `just profile CASE QUERY 3` to inspect CPU
-samples. For parallel calls, inspect workers as well as the calling thread.
+A change to scan layout can affect workloads that never select the new path. Repeat
+baseline and candidate in alternating order, include early and late hits, and
+compare construction and memory separately. Check a mix of short and long documents,
+single and rotating dictionaries, and both sparse and dense output.
+
+## Extension guide
+
+- Add transformations in the ordered [pipeline](matcher_rs/src/views/pipeline.rs)
+  and preserve source projection for deletions and expansions.
+- Update input identity checks and necessary-substring mappings whenever a
+  transformation can change text. Unknown cases must fall back to exact evaluation.
+- Add scanner selection only with explicit eligibility checks and a working general
+  fallback. Preserve overlapping hits, lexical IDs and UTF-8 byte offsets.
+- Keep evidence semantics independent of scanner order. Check repeated segments,
+  guards, vetoes, cross-view evidence and positional ties when extending an
+  evaluator.
