@@ -114,6 +114,13 @@ and merges satisfied segment IDs across views.
 | `find_first_match` | No remaining proof can beat or invalidate the winner. |
 | `process` / `process_into` | Every satisfied rule has been delivered once. |
 
+For a single group with vetoes and high subscriber fanout, the compiler
+can select one [anchor](matcher_rs/src/compiler/anchors.rs) per rule.
+Each segment must be one unconditional term with threshold one. The
+least-shared required term nominates the rule. The scanner records each
+term once, then checks all positive and negative evidence for nominated
+rules. Position queries retain the original interval evaluator.
+
 For a single raw rule with one unguarded, non-repeated literal veto, a
 long input may contain many redundant positive hits. Once the positive
 proof is complete, the evaluator checks the entire input for the veto,

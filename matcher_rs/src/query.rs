@@ -190,6 +190,44 @@ impl Compiled {
         result
     }
 
+    fn search_anchors(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        plan: &crate::compiler::AnchorPlan,
+    ) -> ControlFlow<usize> {
+        let group = &self.groups[0];
+        scratch.view(group);
+        let epoch = scratch.view_epoch;
+        let view = group
+            .search_pipeline(text)
+            .apply_with(text, &mut scratch.projection.text);
+        let _: ControlFlow<()> = group.index.occurrences(&view, |term, _| {
+            // Every term has a distinct single-term segment. Reuse the
+            // segment epochs as a dense presence table for this view.
+            let seen = &mut scratch.segments[term];
+            if seen.epoch != epoch {
+                seen.epoch = epoch;
+                scratch.candidates.extend_from_slice(plan.anchored(term));
+            }
+            ControlFlow::Continue(())
+        });
+        scratch.projection.text.recycle(view);
+        let seen = &scratch.segments;
+        let rules = self.general_rules();
+        scratch.candidates.retain(|&local| {
+            let (positive, veto) = plan
+                .rule_terms(local)
+                .split_at(rules[group.rules[local]].positive);
+            positive.iter().all(|&t| seen[t].epoch == epoch)
+                && veto.iter().all(|&t| seen[t].epoch != epoch)
+        });
+        for local in &mut scratch.candidates {
+            *local = group.rules[*local];
+        }
+        ControlFlow::Continue(())
+    }
+
     fn search_inner<const EXISTS: bool, const FACTS: bool>(
         &self,
         text: &str,
@@ -199,6 +237,8 @@ impl Compiled {
         if !EXISTS && self.direct_proofs() {
             // One view and no vetoes: each completed rule can be recorded once.
             self.search_views::<false, FACTS, false, true>(text, scratch, facts)
+        } else if let Some(plan) = self.anchor_plan() {
+            self.search_anchors(text, scratch, plan)
         } else if self.shared_prefixes.is_empty() {
             self.search_views::<EXISTS, FACTS, false, false>(text, scratch, facts)
         } else {

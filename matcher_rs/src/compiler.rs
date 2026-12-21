@@ -1,9 +1,11 @@
+mod anchors;
 mod dispatch;
 mod group;
 mod plain;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 
+pub(crate) use anchors::AnchorPlan;
 pub(crate) use plain::PackedRules;
 
 use crate::{
@@ -31,6 +33,7 @@ enum EvaluationPlan {
     Literals,
     Direct,
     SingleVeto(Box<str>),
+    Anchored(Box<AnchorPlan>),
     General,
 }
 
@@ -241,6 +244,10 @@ impl Compiled {
             && term.guard == UNCONDITIONAL
         {
             EvaluationPlan::SingleVeto(term.literal.as_str().into())
+        } else if let [group] = groups.as_slice()
+            && let Some(plan) = group.anchor_plan()
+        {
+            EvaluationPlan::Anchored(Box::new(plan))
         } else {
             EvaluationPlan::General
         };
@@ -262,6 +269,14 @@ impl Compiled {
     #[inline]
     pub(crate) fn direct_proofs(&self) -> bool {
         self.evaluation_plan == EvaluationPlan::Direct
+    }
+
+    #[inline]
+    pub(crate) fn anchor_plan(&self) -> Option<&AnchorPlan> {
+        match &self.evaluation_plan {
+            EvaluationPlan::Anchored(plan) => Some(plan),
+            _ => None,
+        }
     }
 
     #[inline]
@@ -312,6 +327,7 @@ impl Compiled {
                 }
             }
             + self.raw_veto().map_or(0, str::len)
+            + self.anchor_plan().map_or(0, AnchorPlan::heap_bytes)
             + self.groups.capacity() * size_of::<Group>()
             + self
                 .groups
