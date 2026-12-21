@@ -29,6 +29,8 @@ impl<'a> Seen<'a> {
         self.used = 0;
     }
 
+    // Keep promotion and bitmap updates out of each monomorphized scan loop.
+    #[inline(never)]
     pub(crate) fn insert(&mut self, id: usize) -> bool {
         if self.used > self.inline.len() {
             return self.bitmap.mark(id);
