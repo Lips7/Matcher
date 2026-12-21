@@ -93,13 +93,16 @@ impl Required {
             for pair in stage.offsets.windows(2) {
                 let range =
                     u32::from_le_bytes(pair[0]) as usize..u32::from_le_bytes(pair[1]) as usize;
-                actions.push(stage.values[range].chars().fold(identity, |acc, ch| {
-                    let action = table.get(ch as usize).copied().unwrap_or(Step {
-                        found: u32::MAX,
-                        ..Step::default()
-                    });
-                    acc.then(action)
-                }));
+                actions.push(stage.output(&stage.values[range]).chars().fold(
+                    identity,
+                    |acc, ch| {
+                        let action = table.get(ch as usize).copied().unwrap_or(Step {
+                            found: u32::MAX,
+                            ..Step::default()
+                        });
+                        acc.then(action)
+                    },
+                ));
             }
             for (chunk, &page) in table.as_chunks_mut::<256>().0.iter_mut().zip(stage.top) {
                 let start = usize::from(u16::from_le_bytes(page)) * 256;
@@ -157,6 +160,13 @@ impl Required {
 #[cfg(test)]
 mod tests {
     use super::{Required, Step, Transform as P};
+
+    #[test]
+    fn compact_romanization_can_match_across_syllables() {
+        let keys = [(P::ROMANIZE_CHAR, &['g', 'g'][..])];
+        let filter = Required::build(&keys).unwrap();
+        assert!(filter.possible("中国")); // zhong + guo
+    }
 
     fn letter(c: char, keys: &[Vec<char>]) -> Step {
         let mut s = Step::default();

@@ -2,14 +2,17 @@
 
 ## Prerequisites
 
-Install rustup and just. The repository pins Rust in
+Install rustup and just. The repository selects stable Rust in
 [rust-toolchain.toml](rust-toolchain.toml). Just recipes choose Forge when
 available and place its artifacts in `target/forge`; Cargo uses `target`.
 Use `MATCHER_BACKEND=llvm just test` to exercise the Cargo fallback.
 
 To build and test all languages, install uv, Python, JDK 21 and a C compiler.
 Use the checked-in Maven wrapper for Java. The optional coverage and fuzz
-tasks require `cargo-tarpaulin` and `cargo-fuzz`, respectively. The Python binding and maintenance
+tasks require `cargo-tarpaulin` and `cargo-fuzz`, respectively. Fuzzing uses `cargo +nightly`. On non-Apple AArch64, use
+`RUSTFLAGS="--cfg matcher_nightly_sve" cargo +nightly test -p matcher_rs`
+to opt into experimental SVE detection. Stable builds use NEON when available.
+The Python binding and maintenance
 scripts have separate uv environments. Run `just --list` for available tasks.
 
 ## Development Workflow
@@ -31,12 +34,12 @@ just check          # Type-check all workspace targets
 just fmt            # Auto-format all Rust code
 just test-quick     # Default-feature Rust tests
 just test-rs        # Core feature checks and doctests
-just test-scripts   # Benchmark parser and comparison tests
-just test           # Rust, Python, Java, C and benchmark scripts
+just test-scripts   # Check workspace and binding versions
+just test           # Rust, Python, Java, C and release versions
 ```
 
 Run `just build` to prepare all bindings. Use `just build-native` for the C
-and Java libraries, or `just build-py` for the local Python extension. During development, use
+and Java libraries, or `just build-py` to install a release build into `matcher_py/.venv`. During development, use
 `just test-py`, `just test-java` or `just test-c` to exercise one integration.
 When changing a query, cover the Rust contract first and check the corresponding
 binding results, including UTF-8 offsets and empty input.
@@ -95,14 +98,15 @@ runs against temporary copies of both seed corpora.
 ## Release checks
 
 Preview with `scripts/bump-version.sh --dry-run X.Y.Z`. The actual command
-updates manifests, lockfiles, Maven coordinates and the changelog. Check
+updates manifests, lockfiles, the local Maven project version and the changelog. Check
 the diff before committing. Run `just lint-check`, `just test` and
 `just fuzz-smoke` before publishing.
 
-Build one wheel in a clean `matcher_py/dist` with
-`uv run maturin build --release --out dist` from `matcher_py`. In a disposable
-environment for that Python version, run `python -I ../scripts/smoke_wheel.py`.
-It installs the wheel and checks matching and serialization in isolation.
+From `matcher_py`, build a wheel with `uv run maturin build --release --locked --out dist`
+and a source distribution with `uv run maturin sdist --out dist`.
+The tag workflow checks versions with
+`scripts/bump-version.sh --check vX.Y.Z` before building. Only `matcher_rs`
+and Python distributions are published. C and Java are built from source.
 
 ## Project Structure
 

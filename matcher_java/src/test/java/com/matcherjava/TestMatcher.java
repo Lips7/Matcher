@@ -12,6 +12,59 @@ import org.junit.Test;
 
 public class TestMatcher {
   @Test
+  public void literalRules() {
+    try (Matcher matcher = new MatcherBuilder()
+        .addLiteral(1, Transform.NONE, "AT&T")
+        .addLiteral(2, Transform.NONE.getValue(), "\\bword\\b")
+        .addLiteral(3, Transform.NONE, "plain")
+        .build()) {
+      assertTrue(matcher.isMatch("AT&T"));
+      assertTrue(matcher.isMatch("\\bword\\b"));
+      assertFalse(matcher.isMatch("AT"));
+      assertFalse(matcher.isMatch("word"));
+      assertEquals("|=AT&T", matcher.rule(1).orElseThrow().expression());
+      assertEquals("plain", matcher.rule(3).orElseThrow().expression());
+    }
+  }
+
+  @Test
+  public void builderAndJsonAgree() {
+    byte[] json = "{\"1\":{\"7\":\"cat|dog\",\"8\":\"|=a&b\",\"9\":\"|=|=x\"}}"
+        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    try (Matcher built = new MatcherBuilder()
+        .addRule(7, Transform.NONE, "cat|dog")
+        .addLiteral(8, Transform.NONE, "a&b")
+        .addLiteral(9, Transform.NONE, "|=x")
+        .build();
+        Matcher parsed = new Matcher(json)) {
+      for (String text : new String[] {"cat", "dog", "a&b", "a b", "|=x", "x", ""}) {
+        assertEquals(parsed.isMatch(text), built.isMatch(text));
+      }
+      for (long id : new long[] {7, 8, 9}) {
+        assertEquals(parsed.rule(id), built.rule(id));
+      }
+    }
+  }
+
+  @Test
+  public void rejectsMalformedPackedRules() {
+    for (byte[] bytes : new byte[][] {
+        {}, {0}, new byte[11],
+        {0, 0, 0, 1, 0, 1, 2, 0, 0, 0, 0},
+        {0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 2, 65},
+        {0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, (byte) 0xff}
+    }) {
+      try {
+        long pointer = MatcherJava.createRules(bytes);
+        if (pointer != 0) MatcherJava.destroy(pointer);
+        fail("Invalid packed rules accepted");
+      } catch (RuntimeException expected) {
+        // Expected.
+      }
+    }
+  }
+
+  @Test
   public void extendedTransforms() {
     Transform[] transforms = {Transform.DIACRITIC, Transform.CONFUSABLE, Transform.NUMBER};
     String[] expressions = {"cafe", "a", "1"};
@@ -187,7 +240,7 @@ public class TestMatcher {
 
   @Test
   public void malformedPackedInput() {
-    long pointer = MatcherJava.create(new MatcherBuilder().addRule(1, Transform.NONE, "猫").toJsonBytes());
+    long pointer = MatcherJava.create("{\"1\":{\"1\":\"猫\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     try {
       for (byte[] bytes : new byte[][] {
           {0, 0}, {0, 0, 0, 2, 1}, {0, 0, 0, 1, (byte) 0xff}

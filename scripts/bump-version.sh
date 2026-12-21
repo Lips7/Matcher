@@ -2,31 +2,38 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 [--dry-run] <X.Y.Z[-{alpha,beta,rc}.N]>"
+    echo "Usage: $0 [--dry-run] <X.Y.Z[-{alpha,beta,rc}.N]> | --check [v<VERSION>]"
 }
 
-dry_run=false
+mode=update
 if [[ ${1:-} == --dry-run ]]; then
-    dry_run=true
+    mode=preview
+    shift
+elif [[ ${1:-} == --check ]]; then
+    mode=check
     shift
 fi
 if [[ ${1:-} == -h || ${1:-} == --help ]]; then
     usage
     exit 0
 fi
-if [[ $# != 1 ]]; then
+if [[ $# != 1 && ! ( $mode == check && $# == 0 ) ]]; then
     usage >&2
     exit 1
 fi
 
 cd "$(dirname "$0")/.."
-python3 - "$1" "$dry_run" <<'PY'
+python3 - "${1:-}" "$mode" <<'PY'
 import datetime
 import re
 import sys
 from pathlib import Path
 
-version, dry_run = sys.argv[1:]
+version, mode = sys.argv[1:]
+if mode == "check" and version:
+    if not version.startswith("v") or version == "v":
+        sys.exit("Error: expected v-prefixed tag")
+    version = version[1:]
 number = r"(?:0|[1-9][0-9]*)"
 def pep440(value):
     match = re.fullmatch(rf"({number}\.{number}\.{number})(?:-(alpha|beta|rc)\.({number}))?", value)
@@ -35,7 +42,6 @@ def pep440(value):
     base, stage, serial = match.groups()
     return base + ({"alpha": "a", "beta": "b", "rc": "rc"}[stage] + serial if stage else "")
 
-python_version = pep440(version)
 changes = {}
 
 def read(path):
@@ -52,7 +58,11 @@ current_match = re.search(r'^version = "([^"]+)"$', cargo, re.MULTILINE)
 if not current_match:
     sys.exit("Error: workspace version missing")
 current = current_match[1]
-if current == version:
+version = version or current
+python_version = pep440(version)
+if mode == "check" and current != version:
+    sys.exit(f"Error: tag v{version} does not match workspace {current}")
+if mode != "check" and current == version:
     sys.exit("Error: version is unchanged")
 changes["Cargo.toml"] = replace_once(cargo, rf'^version = "{re.escape(current)}"$',
     f'version = "{version}"', "Cargo.toml")
@@ -78,10 +88,13 @@ changes[path] = replace_once(read(path), pattern, rf'\g<1>{python_version}\2', p
 path = "matcher_py/pyproject.toml"
 changes[path] = replace_once(read(path), rf'^version = "{re.escape(old_python)}"$',
     f'version = "{python_version}"', path)
-for path in ("matcher_java/pom.xml", "matcher_java/README.md"):
-    text = read(path)
-    pattern = rf'(<artifactId>matcher_java</artifactId>\s*<version>){re.escape(current)}(</version>)'
-    changes[path] = replace_once(text, pattern, rf'\g<1>{version}\2', path)
+path = "matcher_java/pom.xml"
+pattern = rf'(<artifactId>matcher_java</artifactId>\s*<version>){re.escape(current)}(</version>)'
+changes[path] = replace_once(read(path), pattern, rf'\g<1>{version}\2', path)
+
+if mode == "check":
+    print(f"Verified v{version} (Python {python_version})")
+    sys.exit(0)
 
 path = "CHANGELOG.md"
 text = read(path)
@@ -91,7 +104,7 @@ changes[path] = replace_once(text, pattern,
 
 print(f"Bumping {current} to {version} (Python {python_version})")
 for path, text in changes.items():
-    print(f"{'Would update' if dry_run == 'true' else 'Updating'} {path}")
-    if dry_run != "true":
+    print(f"{'Would update' if mode == 'preview' else 'Updating'} {path}")
+    if mode == "update":
         Path(path).write_text(text)
 PY

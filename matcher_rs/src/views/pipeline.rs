@@ -233,6 +233,14 @@ impl Transform {
         if self == Self::NONE || self.unchanged(input) {
             return Cow::Borrowed(input);
         }
+        if self.bits().count_ones() >= 3
+            && (Self::NORMALIZE | Self::DIACRITIC | Self::CONFUSABLE | Self::NUMBER).contains(self)
+            && input.as_bytes().first().is_some_and(|b| !b.is_ascii())
+        {
+            let mut output = buffer.take(input.len());
+            self.fold_into(input, &mut output);
+            return Cow::Owned(output);
+        }
         let mut text = Cow::Borrowed(input);
         for stage in self.stages() {
             if let Some(output) = transform_with(&text, stage, buffer) {

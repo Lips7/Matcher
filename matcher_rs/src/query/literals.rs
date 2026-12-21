@@ -182,6 +182,20 @@ impl Compiled {
         let rules = self.general_rules();
         let rule_count = rules.len();
         let mut seen = Seen::new(rule_count, &mut bits.rules);
+        // A literal-only group can publish unordered IDs immediately. Keep
+        // the fact-aware traversal for patterns with many subscribers.
+        if text.len() >= crate::search::MIN_BLOCK_BYTES
+            && !self.has_shared_facts
+            && let [group] = self.groups.as_slice()
+            && group.search_pipeline(text) == Transform::NONE
+            && group.visit_direct_ids(text, |id| {
+                if seen.insert(id) {
+                    output.push(rules[id].id());
+                }
+            })
+        {
+            return;
+        }
         let mut delivered = 0usize;
         for group in self.query_groups(text) {
             // Shared rules may already have been delivered. This is a

@@ -18,6 +18,7 @@ public enum Transform {
   CONFUSABLE(256),
   NUMBER(512);
 
+  private static final int VALID_BITS = combine(values());
   private final int value;
 
   Transform(int value) {
@@ -26,10 +27,7 @@ public enum Transform {
 
   /** Rejects empty masks and bits unsupported by the native engine. */
   public static void checkBits(int bits) {
-    int valid = NONE.value | VARIANT_NORM.value | DELETE.value | NORMALIZE.value
-        | ROMANIZE.value | ROMANIZE_CHAR.value | EMOJI_NORM.value
-        | DIACRITIC.value | CONFUSABLE.value | NUMBER.value;
-    if (bits == 0 || (bits & ~valid) != 0) {
+    if (bits == 0 || (bits & ~VALID_BITS) != 0) {
       throw new IllegalArgumentException("Invalid transform bits: " + bits);
     }
   }

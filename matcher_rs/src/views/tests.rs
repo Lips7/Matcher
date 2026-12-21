@@ -224,6 +224,7 @@ fn transformation_preserves_borrowing_and_stage_order() {
 fn projected_and_plain_views_agree_for_every_pipeline() {
     for text in [
         "國體 ＡＢＣ 中😀 ~ ".repeat(256),
+        "ＣＡＦÉ а一二三 ß 𝕬 𐀀 e\u{301} ⑴ Ⅸ".to_owned(),
         format!(
             "{}國體 ＡＢＣ 中😀{}",
             "plain text ".repeat(128),
@@ -239,6 +240,22 @@ fn projected_and_plain_views_agree_for_every_pipeline() {
                 "{pipeline}"
             );
         }
+    }
+}
+
+#[test]
+fn fused_folds_match_staged_projection_for_every_mapped_scalar() {
+    let folds =
+        Transform::NORMALIZE | Transform::DIACRITIC | Transform::CONFUSABLE | Transform::NUMBER;
+    let mut text = String::from("中文");
+    for ch in (0..=0x10ffff).filter_map(char::from_u32) {
+        if folds.stages().any(|stage| stage.replacement(ch).is_some()) {
+            text.push(ch);
+        }
+    }
+    for removed in folds.iter().chain([Transform::empty()]) {
+        let flags = folds - removed;
+        assert_eq!(flags.apply(&text), flags.projected(&text).text);
     }
 }
 

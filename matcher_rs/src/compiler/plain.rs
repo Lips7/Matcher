@@ -1,8 +1,13 @@
 #[cfg(test)]
 use std::borrow::Cow;
 
-use super::{Compiled, EvaluationPlan, ExistencePlan, Group, RuleSpec, RuleStore};
-use crate::{MatcherError, RuleId, search::Index, views::Transform};
+use super::{Compiled, EvaluationPlan, ExistencePlan, Group, GroupPlan, RuleSpec, RuleStore};
+use crate::{
+    MatcherError, RuleId,
+    search::Index,
+    syntax::{literal_text, plain_literal},
+    views::Transform,
+};
 
 pub(crate) struct PackedRules {
     text: String,
@@ -72,24 +77,23 @@ impl PackedRules {
 pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, MatcherError> {
     if specs.len() < 2
         || specs.iter().any(|spec| {
-            spec.transform != Transform::NONE
-                || spec.expression.is_empty()
-                || spec.expression.contains(['&', '~', '|'])
-                || spec.expression.starts_with(r"\b")
-                || spec.expression.ends_with(r"\b")
+            spec.transform != Transform::NONE || plain_literal(&spec.expression).is_none()
         })
     {
         return Ok(None);
     }
 
-    specs.sort_unstable_by(|a, b| a.expression.cmp(&b.expression));
-    if specs.windows(2).any(|w| w[0].expression == w[1].expression) {
+    fn text<'a>(s: &'a RuleSpec<'_>) -> &'a str {
+        literal_text(&s.expression)
+    }
+    specs.sort_unstable_by(|a, b| text(a).cmp(text(b)));
+    if specs.windows(2).any(|w| text(&w[0]) == text(&w[1])) {
         return Ok(None);
     }
     let Some(bytes) = PackedRules::text_bytes(specs) else {
         return Ok(None);
     };
-    let mut literals: Vec<_> = specs.iter().map(|s| s.expression.as_ref()).collect();
+    let mut literals: Vec<_> = specs.iter().map(text).collect();
     let (mut index, seed) = Index::build_plain(&mut literals)?;
     index.prepare_first(&literals);
     let exhaustive = index.exhaustive_dfa(&literals);
@@ -102,7 +106,7 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
         rules: Vec::new(),
         segments: Vec::new(),
         index,
-        literal_proof: false,
+        plan: GroupPlan::Packed,
         dispatch: Vec::new(),
         subscribers: Vec::new(),
         fact_slots: Vec::new(),
@@ -335,6 +339,29 @@ mod tests {
             assert_eq!(hit, spec.id);
             assert_eq!(packed.rule(index).expression, spec.expression);
         }
+    }
+
+    #[test]
+    fn quoted_literals_preserve_expressions_and_match_text() {
+        let matcher = Matcher::builder()
+            .add_rule(1, Transform::NONE, "|=a&b")
+            .add_rule(2, Transform::NONE, "other")
+            .build()
+            .unwrap();
+        assert!(matcher.compiled.plain_rules().is_some());
+        assert_eq!(matcher.rule(1).unwrap().expression, "|=a&b");
+        assert_eq!(matcher.match_ids("a&b").to_vec(), vec![1]);
+        assert!(!matcher.is_match("a"));
+
+        let duplicate = Matcher::builder()
+            .add_rule(1, Transform::NONE, "|=other")
+            .add_rule(2, Transform::NONE, "other")
+            .build()
+            .unwrap();
+        assert!(duplicate.compiled.plain_rules().is_none());
+        let mut ids = duplicate.match_ids("other").to_vec();
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 2]);
     }
 
     #[test]

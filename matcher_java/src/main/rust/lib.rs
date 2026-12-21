@@ -8,7 +8,7 @@ use jni::{
     objects::{JByteArray, JClass, JObject, JObjectArray},
     sys::{jboolean, jbooleanArray, jlong, jlongArray, jobject, jobjectArray, jvalue},
 };
-use matcher_rs::{Match, Matcher};
+use matcher_rs::{Match, Matcher, MatcherBuilder, Transform};
 
 fn decode_text(env: &Env<'_>, bytes: &JByteArray<'_>) -> JniResult<String> {
     String::from_utf8(env.convert_byte_array(bytes)?)
@@ -139,6 +139,46 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_create<'local>(
         let bytes = env.convert_byte_array(bytes)?;
         let matcher: Matcher =
             sonic_rs::from_slice(&bytes).map_err(|e| JniError::ParseFailed(e.to_string()))?;
+        Ok(Box::into_raw(Box::new(matcher)) as jlong)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+// The packed format is internal to the Java builder. Strings remain borrowed
+// until compilation finishes.
+fn build_rules(mut bytes: &[u8]) -> JniResult<Matcher> {
+    let mut builder = MatcherBuilder::new();
+    let invalid = || JniError::ParseFailed("invalid packed rule".into());
+    while !bytes.is_empty() {
+        let (header, rest) = bytes.split_at_checked(11).ok_or_else(invalid)?;
+        let id = u32::from_be_bytes(header[0..4].try_into().unwrap());
+        let bits = u16::from_be_bytes(header[4..6].try_into().unwrap());
+        let transform =
+            Transform::checked(bits).map_err(|e| JniError::ParseFailed(e.to_string()))?;
+        let len = u32::from_be_bytes(header[7..11].try_into().unwrap()) as usize;
+        let (text, rest) = rest.split_at_checked(len).ok_or_else(invalid)?;
+        let text = std::str::from_utf8(text).map_err(|e| JniError::ParseFailed(e.to_string()))?;
+        builder = match header[6] {
+            0 => builder.add_rule(id, transform, text),
+            1 => builder.add_literal(id, transform, text),
+            _ => return Err(invalid()),
+        };
+        bytes = rest;
+    }
+    builder
+        .build()
+        .map_err(|e| JniError::ParseFailed(e.to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_createRules<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    bytes: JByteArray<'local>,
+) -> jlong {
+    env.with_env(|env| -> JniResult<_> {
+        let bytes = env.convert_byte_array(bytes)?;
+        let matcher = build_rules(&bytes)?;
         Ok(Box::into_raw(Box::new(matcher)) as jlong)
     })
     .resolve::<ThrowRuntimeExAndDefault>()

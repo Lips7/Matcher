@@ -1,10 +1,22 @@
 use std::ops::{ControlFlow, Range};
 
-use super::{ALL_GUARDS_ACCEPT_CLASS, Group, LiteralHit};
+use super::{Compiled, Group, GroupPlan, LiteralHit};
 use crate::{
-    syntax::{Guard, UNCONDITIONAL},
+    syntax::{Guard, UNCONDITIONAL, boundary},
     views::Transform,
 };
+
+impl Compiled {
+    // Other views can change offsets and require cross-group tie breaking.
+    pub(crate) fn direct_majority_identity(&self, text: &str) -> Option<&Group> {
+        let [group] = self.groups.as_slice() else {
+            return None;
+        };
+        (matches!(group.plan, GroupPlan::DirectMajority)
+            && group.search_pipeline(text) == Transform::NONE)
+            .then_some(group)
+    }
+}
 
 impl LiteralHit<'_> {
     pub(crate) fn rules(&self) -> impl Iterator<Item = usize> + '_ {
@@ -24,19 +36,23 @@ impl Group {
         }
     }
 
+    #[inline]
     pub(crate) fn literal_only(&self) -> bool {
-        self.segments.is_empty()
+        matches!(
+            self.plan,
+            GroupPlan::Literals | GroupPlan::SingleLiteral | GroupPlan::Packed
+        )
     }
 
     #[inline]
     pub(crate) fn single_literal_proof(&self) -> bool {
-        self.literal_proof
+        matches!(self.plan, GroupPlan::SingleLiteral)
     }
 
     // Caller must prove all rules are unconditional literals. A prefix miss
     // says nothing about matches crossing the cut.
     pub(crate) fn early_literal_rule(&self, text: &str) -> Option<usize> {
-        if self.literal_proof || self.pipeline == Transform::NONE || text.len() < 4096 {
+        if self.single_literal_proof() || self.pipeline == Transform::NONE || text.len() < 4096 {
             return None;
         }
         let prefix = &text[..text.floor_char_boundary(64)];
@@ -60,13 +76,38 @@ impl Group {
             return true;
         }
         let pipeline = self.search_pipeline(text);
-        if self.literal_proof && pipeline == Transform::DELETE {
+        if self.single_literal_proof() && pipeline == Transform::DELETE {
             self.index.is_match_in_delete_view(text)
-        } else if self.literal_proof && pipeline.bits().count_ones() > 1 {
+        } else if self.single_literal_proof() && pipeline.bits().count_ones() > 1 {
             self.index.is_match_in_fused_view(pipeline, text)
         } else {
             self.index.is_match_in_view(pipeline, text)
         }
+    }
+
+    #[inline]
+    pub(crate) fn direct_hit(&self, pattern: usize) -> Option<usize> {
+        let first = self.subscribers[self.dispatch[pattern].start];
+        first.direct.then(|| self.subscriber_rule(first))
+    }
+
+    #[inline]
+    pub(crate) fn visit_direct_ids(&self, text: &str, mut emit: impl FnMut(usize)) -> bool {
+        let Some(blocks) = self.index.plain_blocks(text) else {
+            return false;
+        };
+        let mut complete = true;
+        blocks.visit(|pattern| {
+            for posting in &self.subscribers[self.dispatch[pattern].clone()] {
+                if !posting.direct {
+                    complete = false;
+                    return true;
+                }
+                emit(self.subscriber_rule(*posting));
+            }
+            false
+        });
+        complete
     }
 
     pub(crate) fn guarded_single_literal(&self) -> Option<&[Guard]> {
@@ -76,8 +117,8 @@ impl Group {
     pub(crate) fn observed_guard_classes(&self, text: &str) -> Guard {
         let mut classes = 0;
         let _ = self.index.occurrences(text, |_, span| {
-            classes |= check_boundaries(text.as_bytes(), &span);
-            if classes & ALL_GUARDS_ACCEPT_CLASS != 0 {
+            classes |= boundary::class(text.as_bytes(), &span);
+            if classes & boundary::BOTH_EDGES != 0 {
                 ControlFlow::Break(())
             } else {
                 ControlFlow::Continue(())
@@ -120,8 +161,20 @@ impl Group {
             .map(|id| self.first_subscriber(id))
     }
 
+    #[inline]
+    fn subscriber_rule(&self, posting: super::Subscriber) -> usize {
+        let local = match self.plan {
+            GroupPlan::Literals | GroupPlan::SingleLiteral => posting.target,
+            GroupPlan::Segments | GroupPlan::DirectMajority => {
+                self.segments[posting.target].local_rule
+            }
+            GroupPlan::Packed => unreachable!("packed indexes have no subscribers"),
+        };
+        self.rules[local]
+    }
+
     pub(crate) fn first_subscriber(&self, pattern: usize) -> usize {
-        self.rules[self.subscribers[self.dispatch[pattern].start].target]
+        self.subscriber_rule(self.subscribers[self.dispatch[pattern].start])
     }
 
     #[inline]
@@ -161,7 +214,7 @@ impl Group {
             for target in &self.subscribers[self.dispatch[pattern].clone()] {
                 if target.guard == UNCONDITIONAL
                     || target.guard
-                        & *boundary.get_or_insert_with(|| check_boundaries(text.as_bytes(), &span))
+                        & *boundary.get_or_insert_with(|| boundary::class(text.as_bytes(), &span))
                         != 0
                 {
                     on_occurrence(target.target, &span)?;
@@ -171,16 +224,4 @@ impl Group {
         };
         self.index.occurrences(text, visit)
     }
-}
-
-#[inline]
-fn word(byte: u8) -> bool {
-    byte >= 128 || byte.is_ascii_alphanumeric() || byte == b'_'
-}
-
-#[inline]
-fn check_boundaries(text: &[u8], span: &Range<usize>) -> Guard {
-    let left = span.start == 0 || !word(text[span.start - 1]) || !word(text[span.start]);
-    let right = span.end == text.len() || !word(text[span.end - 1]) || !word(text[span.end]);
-    1 << (u8::from(left) | (u8::from(right) << 1))
 }

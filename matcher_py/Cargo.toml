@@ -1,4 +1,5 @@
 [package]
+publish = false
 name = "matcher_py"
 authors.workspace = true
 categories.workspace = true
@@ -9,7 +10,6 @@ license.workspace = true
 repository.workspace = true
 version.workspace = true
 readme = "README.md"
-documentation = "https://docs.rs/crate/matcher_py/latest"
 build = "build.rs"
 
 [lib]
@@ -17,6 +17,7 @@ name = "matcher_py"
 crate-type = ["cdylib"]
 
 [dependencies]
+bitflags.workspace = true
 matcher_rs = { workspace = true, features = ["serde"] }
 pyo3 = { version = "0.30.1", features = ["extension-module"] }
 sonic-rs.workspace = true

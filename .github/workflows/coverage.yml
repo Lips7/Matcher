@@ -41,7 +41,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: nightly-2026-11-13
+          toolchain: stable
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true

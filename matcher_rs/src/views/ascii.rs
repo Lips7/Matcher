@@ -12,7 +12,11 @@ fn ascii_has_uppercase(text: &str) -> bool {
     if text.len() >= 64 {
         return x86::has_uppercase(text.as_bytes());
     }
-    #[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+    #[cfg(all(
+        matcher_nightly_sve,
+        target_arch = "aarch64",
+        not(target_vendor = "apple")
+    ))]
     if text.len() >= 256 && std::arch::is_aarch64_feature_detected!("sve") {
         // SAFETY: SVE is available on this CPU.
         return unsafe { ascii_has_uppercase_sve(text.as_bytes()) };
@@ -66,7 +70,11 @@ fn load(block: &[u8; 16]) -> std::arch::aarch64::uint8x16_t {
     unsafe { std::arch::aarch64::vld1q_u8(block.as_ptr()) }
 }
 
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(
+    matcher_nightly_sve,
+    target_arch = "aarch64",
+    not(target_vendor = "apple")
+))]
 #[target_feature(enable = "sve")]
 unsafe fn ascii_has_uppercase_sve(bytes: &[u8]) -> bool {
     use std::arch::aarch64::*;

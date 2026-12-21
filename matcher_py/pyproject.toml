@@ -39,7 +39,7 @@ build-backend = "maturin"
 dev = ["maturin", "pip", "pytest", "ruff", "ty"]
 
 [tool.uv]
-cache-keys = [{ file = "matcher_py.pyi"}, { file = "**/*.rs"}, { file = "**/*.toml"}, { file = "../matcher_rs/**/*.rs"}, { file = "../matcher_rs/**/*.toml"} ]
+cache-keys = [{ file = "matcher_py.pyi"}, { file = "**/*.rs"}, { file = "**/*.toml"}, { file = "../matcher_rs/**/*.rs"}, { file = "../matcher_rs/**/*.toml"}, { file = "../matcher_rs/process_map/*.txt"} ]
 
 [tool.maturin]
 bindings = "pyo3"

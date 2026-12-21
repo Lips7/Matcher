@@ -36,6 +36,35 @@ With the optional `serde` feature, deserialize a nested map such as
 a matcher produces its canonical rule table. Reading that table rebuilds
 the indexes. Duplicate keys in the input are rejected during deserialization.
 
+## Literal text and rule expressions
+
+```rust
+use matcher_rs::{Matcher, Transform};
+
+fn main() -> Result<(), matcher_rs::MatcherError> {
+    let matcher = Matcher::builder()
+        .add_literal(1, Transform::NORMALIZE, "AT&T")
+        .add_rule(2, Transform::NORMALIZE, "phone|mobile&plan~cancel")
+        .build()?;
+    assert_eq!(matcher.match_ids("at&t"), [1]);
+    assert!(!matcher.is_match("T ... AT"));
+    assert!(matcher.is_match("mobile plan"));
+    assert!(!matcher.is_match("phone plan cancel"));
+    Ok(())
+}
+```
+
+`add_literal` treats operators and leading or trailing `\b` as text. When the
+text would otherwise be parsed as syntax, the stored expression starts with
+`|=`. Rebuild from metadata with `add_rule` to decode this prefix exactly once.
+For example, the literal `|=x` is stored as `|=|=x`.
+
+In expressions, `a|b&c` requires either `a` or `b`, plus `c`. Repeating a
+segment raises its occurrence threshold. A qualifying negative segment
+vetoes the whole document, even when it appears after all positive terms.
+`\b` checks edges in the transformed view. ASCII letters, digits, underscore
+and every non-ASCII byte count as word bytes, including non-ASCII punctuation.
+
 ## Choosing transforms
 
 Combine flags with `|`. The table follows execution order. Flags use a

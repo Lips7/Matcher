@@ -130,6 +130,28 @@ pub unsafe extern "C" fn matcher_builder_add_rule(
     })
 }
 /// # Safety
+/// Builder and literal must be valid or null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn matcher_builder_add_literal(
+    b: *mut CBuilder,
+    id: u32,
+    transform: u16,
+    literal: *const c_char,
+) -> bool {
+    guard(false, || unsafe {
+        let (Some(b), Some(s), Some(t)) = (
+            b.as_mut(),
+            decode(literal),
+            Transform::checked(transform).ok(),
+        ) else {
+            return false;
+        };
+        *b = std::mem::take(b).add_literal(id, t, s.to_owned());
+        true
+    })
+}
+
+/// # Safety
 /// Consumes a valid builder or accepts null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn matcher_builder_build(b: *mut CBuilder) -> *mut Matcher {

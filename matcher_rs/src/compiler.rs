@@ -68,12 +68,21 @@ pub(crate) struct Group {
     pub rules: Vec<usize>,
     pub segments: Vec<CompiledSegment>,
     pub index: Index,
-    literal_proof: bool,
+    plan: GroupPlan,
     dispatch: Vec<Range<usize>>,
     subscribers: Vec<Subscriber>,
     fact_slots: Vec<Option<NonZeroUsize>>,
     pub fact_limits: Vec<usize>,
     guarded_rules: Option<Vec<Guard>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GroupPlan {
+    Packed,
+    Literals,
+    SingleLiteral,
+    Segments,
+    DirectMajority,
 }
 
 pub(crate) struct CompiledSegment {
@@ -85,12 +94,12 @@ pub(crate) struct CompiledSegment {
 
 #[derive(Clone, Copy)]
 struct Subscriber {
-    // Local rule in literal plans; segment index in general plans.
+    // Local rule in literal plans, segment index in segment plans.
     target: usize,
     guard: Guard,
+    // An unconditional hit proves the entire rule, including OR alternatives.
+    direct: bool,
 }
-
-pub(crate) const ALL_GUARDS_ACCEPT_CLASS: Guard = 1 << 3;
 
 pub(crate) struct LiteralHit<'a> {
     group: &'a Group,

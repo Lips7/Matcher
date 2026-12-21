@@ -86,6 +86,19 @@ impl PositionView<'_, '_> {
 impl Compiled {
     pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
         let rules = self.general_rules();
+        // Every proof spans at least one occurrence. The earliest occurrence
+        // already wins if its first subscriber is unconditional. Equal spans
+        // share one pattern and subscribers follow canonical rule order.
+        if let Some(group) = self.direct_majority_identity(text) {
+            let (start, end, pattern) = group.index.earliest_pattern(text)?;
+            if let Some(id) = group.direct_hit(pattern) {
+                return Some(Match {
+                    start,
+                    end,
+                    id: rules[id].id(),
+                });
+            }
+        }
         if let [group] = self.groups.as_slice()
             && group.pipeline == Transform::NONE
             && group.guarded_single_literal().is_some()

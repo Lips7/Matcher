@@ -7,13 +7,13 @@ Java JNI bindings for the [Matcher](https://github.com/Lips7/Matcher) library â€
 
 For the matching contract, see the [Rust design](../DESIGN.md).
 
-**Requirements:** Java 21+, Maven. Match results are returned as typed Java objects directly via JNI (no JSON serialization on the hot path).
+Use Java 21+ and the included Maven wrapper. JNI returns typed Java objects directly.
 
 ## Installation
 
 ### Build from source
 
-Requires the Rust **nightly** toolchain.
+Requires stable Rust, JDK 21 and just.
 
 ```shell
 git clone https://github.com/Lips7/Matcher.git
@@ -21,15 +21,11 @@ cd Matcher
 just build-native
 ```
 
-`just build-native` builds the release libraries and stages the JNI library in `matcher_java/src/main/resources/`. Run `just test-java` to run the Maven tests.
-
-### Maven coordinates
-
-```xml
-<groupId>com.matcher_java</groupId>
-<artifactId>matcher_java</artifactId>
-<version>2.0.0-alpha.1</version>
-```
+Run `just test-java` to build and exercise the JNI library. For a local JAR,
+run `cd matcher_java && ./mvnw package -DskipTests`. Supply the native library
+directory separately when starting Java. With Cargo use
+`-Djava.library.path=/absolute/path/to/target/release`. With Forge use
+`target/forge/release` instead. The JAR contains only Java classes.
 
 ## Usage
 
@@ -105,3 +101,5 @@ Batch results preserve input order. Each batch uses one JNI call. UTF-8 strings
 are length-prefixed and packed into a single buffer up to 1 MiB. Larger batches
 use individual byte arrays. Concurrent queries are supported, and closing waits
 for active native calls to finish.
+
+Use `MatcherBuilder.addLiteral(id, transform, text)` to add text containing rule operators literally. Rule metadata exposes the encoded expression, such as `|=AT&T`.

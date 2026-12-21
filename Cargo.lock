@@ -270,6 +270,7 @@ dependencies = [
 name = "matcher_py"
 version = "2.0.0-alpha.1"
 dependencies = [
+ "bitflags",
  "matcher_rs",
  "pyo3",
  "pyo3-build-config",

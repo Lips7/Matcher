@@ -1,26 +1,30 @@
 use std::{collections::BTreeMap, env, fs, path::PathBuf};
 
+#[path = "src/views/flags.rs"]
+mod flags;
+use flags::Transform as T;
+
 const PAGE: usize = 256;
 const UNICODE_PAGES: usize = 0x110000 / PAGE;
 
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(matcher_nightly_sve)");
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     let data = PathBuf::from("process_map");
     println!("cargo:rerun-if-changed=process_map");
+    println!("cargo:rerun-if-changed=src/views/flags.rs");
 
-    // Bits correspond to Transform. Scalars outside the BMP use the full
-    // mapping lookup at runtime.
+    // Both romanization modes share a dictionary and differ only in spacing.
     let mut bmp_mask = vec![0u16; 0x10000];
-    for (name, source, bit) in [
-        ("variant", "VARIANT_NORM.txt", 2),
-        ("normalize", "NORM.txt", 8),
-        ("diacritic", "DIACRITIC.txt", 128),
-        ("confusable", "CONFUSABLE.txt", 256),
-        ("number", "NUM-NORM.txt", 512),
-        ("romanize", "ROMANIZE.txt", 16),
-        ("romanize_char", "ROMANIZE.txt", 32),
-        ("emoji", "EMOJI_NORM.txt", 64),
-        ("delete", "TEXT-DELETE.txt", 4),
+    for (name, source, flags) in [
+        ("variant", "VARIANT_NORM.txt", T::VARIANT_NORM),
+        ("delete", "TEXT-DELETE.txt", T::DELETE),
+        ("normalize", "NORM.txt", T::NORMALIZE),
+        ("diacritic", "DIACRITIC.txt", T::DIACRITIC),
+        ("confusable", "CONFUSABLE.txt", T::CONFUSABLE),
+        ("number", "NUM-NORM.txt", T::NUMBER),
+        ("romanize", "ROMANIZE.txt", T::ROMANIZE | T::ROMANIZE_CHAR),
+        ("emoji", "EMOJI_NORM.txt", T::EMOJI_NORM),
     ] {
         let mut pairs = BTreeMap::<char, String>::new();
         let input = fs::read_to_string(data.join(source)).expect("read transform data");
@@ -76,7 +80,7 @@ fn main() {
 
         for &ch in pairs.keys() {
             if let Some(mask) = bmp_mask.get_mut(ch as usize) {
-                *mask |= bit;
+                *mask |= flags.bits();
             }
         }
         let ascii_keys = pairs.keys().any(|ch| ch.is_ascii());

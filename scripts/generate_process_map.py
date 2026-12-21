@@ -387,7 +387,7 @@ def build_diacritic_map(chars: list[str]) -> dict[str, str]:
     for char in chars:
         if 0x0300 <= ord(char) <= 0x036F and unicodedata.category(char) == "Mn":
             mapping[char] = ""
-        elif "LATIN" in unicodedata.name(char, ""):
+        elif unicodedata.category(char).startswith("L") and "LATIN" in unicodedata.name(char, ""):
             decomposed = unicodedata.normalize("NFD", char)
             stripped = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
             if stripped != char:

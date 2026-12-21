@@ -4,6 +4,7 @@ use super::{TextBuffer, Transform};
 pub(super) struct Mapping {
     pub(super) ascii_keys: bool,
     protect_emoji: bool,
+    unpad: bool,
     bit: u16,
     top: &'static [[u8; 2]],
     pages: &'static [[u8; 2]],
@@ -34,8 +35,11 @@ pub(super) static VARIANT: Mapping = mapping!("variant", Transform::VARIANT_NORM
 pub(super) static DELETE: Mapping = mapping!("delete", Transform::DELETE.bits());
 pub(super) static NORMALIZE: Mapping = mapping!("normalize", Transform::NORMALIZE.bits());
 pub(super) static ROMANIZE: Mapping = mapping!("romanize", Transform::ROMANIZE.bits());
-pub(super) static ROMANIZE_CHAR: Mapping =
-    mapping!("romanize_char", Transform::ROMANIZE_CHAR.bits());
+pub(super) static ROMANIZE_CHAR: Mapping = Mapping {
+    bit: Transform::ROMANIZE_CHAR.bits(),
+    unpad: true,
+    ..ROMANIZE
+};
 pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI_NORM.bits());
 
 pub(super) static DIACRITIC: Mapping = mapping!("diacritic", Transform::DIACRITIC.bits());
@@ -67,13 +71,45 @@ pub(super) fn change_mask(text: &str) -> u16 {
     mask
 }
 
-// Return false only when every scalar is unchanged by all selected stages.
 // An astral scalar conservatively requires the full transform pipeline.
+fn scalar_mask(ch: char) -> u16 {
+    BMP_MASK
+        .get(ch as usize)
+        .copied()
+        .map(u16::from_le_bytes)
+        .unwrap_or(u16::MAX)
+}
+
 pub(crate) fn may_change(text: &str, bits: u16) -> bool {
-    text.chars().any(|ch| {
-        let code = ch as usize;
-        code >= BMP_MASK.len() || u16::from_le_bytes(BMP_MASK[code]) & bits != 0
-    })
+    text.chars().any(|ch| scalar_mask(ch) & bits != 0)
+}
+
+impl Transform {
+    // These four scalar folds run in ascending flag order. Skip untouched runs
+    // and feed replacements only through the remaining folds.
+    pub(super) fn fold_into(self, text: &str, output: &mut String) {
+        let mut cursor = 0;
+        for (offset, ch) in text.char_indices() {
+            let mask = scalar_mask(ch) & self.bits();
+            if mask == 0 {
+                continue;
+            }
+            for stage in Self::from_bits_retain(mask).stages() {
+                if let Some(value) = stage.replacement(ch) {
+                    output.push_str(&text[cursor..offset]);
+                    let rest = Self::from_bits_retain(self.bits() & !(stage.bit | (stage.bit - 1)));
+                    if rest.is_empty() {
+                        output.push_str(value);
+                    } else {
+                        rest.fold_into(value, output);
+                    }
+                    cursor = offset + ch.len_utf8();
+                    break;
+                }
+            }
+        }
+        output.push_str(&text[cursor..]);
+    }
 }
 
 pub(super) fn may_change_ascii(text: &str, bits: u16) -> bool {
@@ -118,6 +154,7 @@ impl Mapping {
             bit,
             ascii_keys,
             protect_emoji: false,
+            unpad: false,
             top,
             pages,
             offsets,
@@ -159,7 +196,17 @@ impl Mapping {
             }
             let start = u32::from_le_bytes(*self.offsets.get_unchecked(id - 1)) as usize;
             let end = u32::from_le_bytes(*self.offsets.get_unchecked(id)) as usize;
-            Some(self.values.get_unchecked(start..end))
+            let value = self.values.get_unchecked(start..end);
+            Some(self.output(value))
+        }
+    }
+
+    #[inline]
+    fn output(&self, value: &'static str) -> &'static str {
+        if self.unpad {
+            &value[1..value.len() - 1]
+        } else {
+            value
         }
     }
 
@@ -168,8 +215,9 @@ impl Mapping {
         let page = u16::from_le_bytes(self.top[code >> 8]) as usize;
         let id = u16::from_le_bytes(self.pages[(page << 8) | (code & 255)]) as usize;
         (id != 0).then(|| {
-            &self.values[u32::from_le_bytes(self.offsets[id - 1]) as usize
-                ..u32::from_le_bytes(self.offsets[id]) as usize]
+            let value = &self.values[u32::from_le_bytes(self.offsets[id - 1]) as usize
+                ..u32::from_le_bytes(self.offsets[id]) as usize];
+            self.output(value)
         })
     }
 }
@@ -456,6 +504,27 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn diacritic_only_strips_latin_letters_and_basic_combining_marks() {
+        let text = "é e\u{0301} \u{1abf}\u{1dca}\u{1dd4}\u{036f} Ελληνικά";
+        assert_eq!(
+            Transform::DIACRITIC.apply(text),
+            "e e \u{1abf}\u{1dca}\u{1dd4} Ελληνικά"
+        );
+    }
+
+    #[test]
+    fn romanize_variants_share_values_with_distinct_spacing() {
+        for (text, spaced, plain) in [
+            ("中a文", " zhong a wen ", "zhongawen"),
+            ("かな", " ka  na ", "kana"),
+            ("😀", "😀", "😀"),
+        ] {
+            assert_eq!(Transform::ROMANIZE.apply(text), spaced);
+            assert_eq!(Transform::ROMANIZE_CHAR.apply(text), plain);
         }
     }
 

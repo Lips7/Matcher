@@ -18,22 +18,20 @@ public final class Matcher implements AutoCloseable, Serializable {
   private static final long serialVersionUID = 1L;
   private static final Cleaner CLEANER = Cleaner.create();
   private transient long pointer;
-  private transient Cleaner.Cleanable cleanable;
-  private transient ReentrantReadWriteLock lifecycle;
+  private final transient Cleaner.Cleanable cleanable;
+  private final transient ReentrantReadWriteLock lifecycle = new ReentrantReadWriteLock();
 
   /** Constructs a matcher from a serialized rule table. */
   public Matcher(byte[] configBytes) {
-    initialize(Objects.requireNonNull(configBytes, "configBytes"));
+    this(MatcherJava.create(Objects.requireNonNull(configBytes, "configBytes")));
   }
 
-  private void initialize(byte[] configBytes) {
-    lifecycle = new ReentrantReadWriteLock();
-    pointer = MatcherJava.create(configBytes);
+  Matcher(long nativePointer) {
+    pointer = nativePointer;
     if (pointer == 0) {
       throw new IllegalStateException("Failed to initialize Matcher");
     }
-    long owned = pointer;
-    cleanable = CLEANER.register(this, () -> MatcherJava.destroy(owned));
+    cleanable = CLEANER.register(this, () -> MatcherJava.destroy(nativePointer));
   }
 
   static void checkId(long id) {

@@ -1,4 +1,7 @@
+pub(crate) mod boundary;
 use std::{error::Error, fmt};
+
+pub(crate) use boundary::{Guard, UNCONDITIONAL};
 
 use crate::views::Transform;
 
@@ -21,13 +24,47 @@ impl fmt::Display for RuleError {
 
 impl Error for RuleError {}
 
-pub(crate) type Guard = u8;
-pub(crate) const UNCONDITIONAL: Guard = 0b1111;
+// An empty first alternative was invalid in the original grammar. Reserve
+// this prefix for a whole literal so existing expressions keep their meaning.
+pub(crate) const LITERAL_PREFIX: &str = "|=";
+
+pub(crate) fn needs_quoting(text: &str) -> bool {
+    text.contains(['&', '~', '|']) || text.starts_with(r"\b") || text.ends_with(r"\b")
+}
+
+#[inline]
+fn quoted_literal(expression: &str) -> Option<&str> {
+    expression.strip_prefix(LITERAL_PREFIX)
+}
+
+#[inline]
+pub(crate) fn literal_text(expression: &str) -> &str {
+    quoted_literal(expression).unwrap_or(expression)
+}
+
+pub(crate) fn plain_literal(expression: &str) -> Option<&str> {
+    let text = quoted_literal(expression)
+        .or_else(|| (!needs_quoting(expression)).then_some(expression))?;
+    (!text.is_empty()).then_some(text)
+}
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Alternative {
     pub literal: String,
     pub guard: Guard,
+}
+
+impl Alternative {
+    fn new(text: &str, guard: Guard, pipeline: Transform) -> Result<Self, RuleError> {
+        if text.is_empty() {
+            return Err(RuleError::EmptyAlternative);
+        }
+        let literal = pipeline.apply(text).into_owned();
+        if literal.is_empty() {
+            return Err(RuleError::EmptyTransformedLiteral);
+        }
+        Ok(Self { literal, guard })
+    }
 }
 
 pub(crate) struct Segment {
@@ -36,7 +73,19 @@ pub(crate) struct Segment {
     pub negative: bool,
 }
 
+pub(crate) fn is_direct(segments: &[Segment]) -> bool {
+    matches!(segments, [s] if !s.negative && s.threshold == 1 &&
+        s.alternatives.iter().all(|t| t.guard == UNCONDITIONAL))
+}
+
 pub(crate) fn parse(expression: &str, pipeline: Transform) -> Result<Vec<Segment>, RuleError> {
+    if let Some(text) = quoted_literal(expression) {
+        return Ok(vec![Segment {
+            alternatives: vec![Alternative::new(text, UNCONDITIONAL, pipeline)?],
+            threshold: 1,
+            negative: false,
+        }]);
+    }
     let mut segments = Vec::with_capacity(1);
     let mut from = 0;
     let mut negative = false;
@@ -73,25 +122,8 @@ fn push_segment(
 ) -> Result<(), RuleError> {
     let mut alternatives = Vec::with_capacity(1);
     for alternative in segment.split('|') {
-        let (left, literal) = alternative
-            .strip_prefix(r"\b")
-            .map_or((false, alternative), |literal| (true, literal));
-        let (right, literal) = literal
-            .strip_suffix(r"\b")
-            .map_or((false, literal), |literal| (true, literal));
-        if literal.is_empty() {
-            return Err(RuleError::EmptyAlternative);
-        }
-        let literal = pipeline.apply(literal).into_owned();
-        if literal.is_empty() {
-            return Err(RuleError::EmptyTransformedLiteral);
-        }
-        let left = if left { 0b1010 } else { UNCONDITIONAL };
-        let right = if right { 0b1100 } else { UNCONDITIONAL };
-        alternatives.push(Alternative {
-            literal,
-            guard: left & right,
-        });
+        let (literal, guard) = boundary::parse(alternative);
+        alternatives.push(Alternative::new(literal, guard, pipeline)?);
     }
     alternatives.sort_unstable_by(|a, b| a.literal.cmp(&b.literal));
     alternatives.dedup_by(|a, b| {

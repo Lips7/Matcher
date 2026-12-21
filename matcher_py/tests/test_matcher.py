@@ -1,10 +1,23 @@
 import json
 import pickle
+import re
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 
 from matcher_py import Matcher, MatcherBuilder, Transform
+
+
+def test_binding_transform_constants():
+    root = Path(__file__).resolve().parents[2]
+    header = (root / "matcher_c/matcher_c.h").read_text()
+    java = (root / "matcher_java/src/main/java/com/matcherjava/extensiontypes/Transform.java").read_text()
+    stub = (root / "matcher_py/matcher_py.pyi").read_text()
+    expected = {name: int(flag) for name, flag in Transform.__members__.items()}
+    assert {k: int(v, 0) for k, v in re.findall(r"#define TRANSFORM_(\w+) (\w+)", header)} == expected
+    assert {k: int(v, 0) for k, v in re.findall(r"^  ([A-Z_]+)\((\w+)\)", java, re.MULTILINE)} == expected
+    assert set(re.findall(r"^    ([A-Z_]+) = \.\.\.", stub, re.MULTILINE)) == set(expected)
 
 
 def make_matcher():
@@ -326,3 +339,20 @@ def test_pickle_extended_transform():
     restored = pickle.loads(pickle.dumps(matcher))
     assert restored.is_match("一")
     assert restored.rule(1).transform == Transform.NUMBER
+
+
+def test_literal_rules():
+    builder = MatcherBuilder()
+    builder.add_literal(1, Transform.NONE, "AT&T")
+    builder.add_literal(2, Transform.NONE, r"\bword\b")
+    builder.add_literal(3, Transform.NONE, "plain")
+    matcher = builder.build()
+    assert matcher.is_match("AT&T")
+    assert matcher.is_match(r"\bword\b")
+    assert not matcher.is_match("AT")
+    assert not matcher.is_match("word")
+    quoted, plain = matcher.rule(1), matcher.rule(3)
+    assert quoted is not None and quoted.expression == "|=AT&T"
+    assert plain is not None and plain.expression == "plain"
+    restored = pickle.loads(pickle.dumps(matcher))
+    assert restored.is_match("AT&T")

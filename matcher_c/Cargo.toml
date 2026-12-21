@@ -1,4 +1,5 @@
 [package]
+publish = false
 name = "matcher_c"
 authors.workspace = true
 categories.workspace = true
@@ -9,11 +10,10 @@ license.workspace = true
 repository.workspace = true
 version.workspace = true
 readme = "README.md"
-documentation = "https://docs.rs/crate/matcher_c/latest"
 
 [lib]
 name = "matcher_c"
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib"]
 
 [dependencies]
 matcher_rs = { workspace = true, features = ["serde"] }

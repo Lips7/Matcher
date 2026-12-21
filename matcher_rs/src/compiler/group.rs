@@ -1,6 +1,6 @@
 use std::num::NonZeroUsize;
 
-use super::{CompiledRule, CompiledSegment, Group, Subscriber};
+use super::{CompiledRule, CompiledSegment, Group, GroupPlan, Subscriber};
 use crate::{
     MatcherError,
     search::Index,
@@ -15,13 +15,15 @@ impl Group {
         parsed: &[Vec<Segment>],
         rule_meta: &[CompiledRule],
     ) -> Result<Self, MatcherError> {
-        let literal_exists = rules.iter().all(|&id| {
-            matches!(&parsed[id][..], [s] if !s.negative && s.threshold == 1 &&
-                s.alternatives.iter().all(|t| t.guard == UNCONDITIONAL))
-        });
+        let literal_exists = rules
+            .iter()
+            .all(|&id| crate::syntax::is_direct(&parsed[id]));
+        let mut direct_count = 0;
         let mut segments = Vec::new();
         let mut by_literal = Vec::new();
         for (local_rule, &global) in rules.iter().enumerate() {
+            let direct = literal_exists || crate::syntax::is_direct(&parsed[global]);
+            direct_count += usize::from(direct);
             let canonical_base = rule_meta[global].cross_view_base;
             for (canonical_offset, segment) in parsed[global].iter().enumerate() {
                 // Literal plans have exactly one positive segment per rule.
@@ -51,6 +53,7 @@ impl Group {
                         Subscriber {
                             target: index,
                             guard: alternative.guard,
+                            direct,
                         },
                     ));
                 }
@@ -99,7 +102,6 @@ impl Group {
             dispatch.push(start..subscribers.len());
         }
         drop(by_literal);
-        let literal_proof = literal_exists && literals.len() == 1;
         const GUARDED_FANOUT: usize = 8;
         let guarded_rules = (literals.len() == 1
             && segments.len() == rules.len()
@@ -119,13 +121,24 @@ impl Group {
         });
         let (index, ascii_folded) =
             build_index(pipeline, &literals, &rules, rule_meta, literal_exists)?;
+        // Use the speculative path only when most rules can prove a hit
+        // directly.
+        let plan = if literal_exists && literals.len() == 1 {
+            GroupPlan::SingleLiteral
+        } else if literal_exists {
+            GroupPlan::Literals
+        } else if direct_count > rules.len() / 2 {
+            GroupPlan::DirectMajority
+        } else {
+            GroupPlan::Segments
+        };
         Ok(Self {
             pipeline,
             ascii_folded,
             rules,
             segments,
             index,
-            literal_proof,
+            plan,
             dispatch,
             subscribers,
             fact_slots,

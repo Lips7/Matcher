@@ -4,7 +4,8 @@ C11 bindings for [Matcher](https://github.com/Lips7/Matcher). See the
 [matching contract](../DESIGN.md) and [header](matcher_c.h).
 
 Build with `just build-native` and run the C tests with `just test-c`.
-Include `matcher_c.h` and link with `-L/path/to/matcher_c -lmatcher_c`.
+Include `matcher_c.h` and link with `-L/path/to/target/release -lmatcher_c -Wl,-rpath,/path/to/target/release`.
+Forge builds use `target/forge/release` for both paths.
 
 ## Construction
 
@@ -88,3 +89,5 @@ returns false or NULL, including when any batch input is invalid.
 ## Transform masks
 
 `Transform` is a 16-bit unsigned mask. Recompile C clients against the updated header. The additional flags are `TRANSFORM_DIACRITIC` (128), `TRANSFORM_CONFUSABLE` (256), and `TRANSFORM_NUMBER` (512).
+
+Use `matcher_builder_add_literal` to add text containing rule operators literally. Rule metadata exposes the encoded expression, such as `|=AT&T`.

@@ -1,6 +1,4 @@
 # Forge is preferred; set MATCHER_BACKEND=llvm for Cargo.
-ext := if os() == "macos" { "dylib" } else if os() == "linux" { "so" } else { "dll" }
-pyext := if os() == "windows" { "pyd" } else { "so" }
 backend := env_var_or_default("MATCHER_BACKEND", "auto")
 forge := env_var_or_default("FORGE", env_var_or_default("HOME", "") / ".forge/bin/forge")
 runner := if backend == "llvm" { "cargo" } else if backend == "forge" { forge } else if backend == "auto" { if path_exists(forge) == "true" { forge } else { "cargo" } } else { error("MATCHER_BACKEND must be auto, forge, or llvm") }
@@ -44,18 +42,13 @@ lint-scripts:
     cd scripts && uv run ty check --config-file ty.toml
 
 python-env:
-    cd matcher_py && uv sync --no-install-project
+    cd matcher_py && uv sync --no-install-project --inexact
 
 build-native:
     {{compile}} build --release -p matcher_c -p matcher_java
-    mkdir -p matcher_java/src/main/resources
-    cp "{{target_dir}}/release/libmatcher_c.{{ext}}" "matcher_c/libmatcher_c.{{ext}}"
-    cp "{{target_dir}}/release/libmatcher_java.{{ext}}" "matcher_java/src/main/resources/libmatcher_java.{{ext}}"
 
 build-py: python-env
-    PYO3_PYTHON="{{justfile_directory()}}/matcher_py/.venv/bin/python" {{compile}} build --release -p matcher_py
-    mkdir -p "{{target_dir}}/python"
-    cp "{{target_dir}}/release/libmatcher_py.{{ext}}" "{{target_dir}}/python/matcher_py.{{pyext}}"
+    cd matcher_py && CARGO_TARGET_DIR="{{target_dir}}" uv run --no-sync maturin develop --release --locked
 
 build: build-native build-py
 
@@ -70,17 +63,18 @@ test-rs *args:
 test: test-rs test-py test-java test-c test-scripts
 
 test-scripts:
+    scripts/bump-version.sh --check
     python3 -m unittest discover -s scripts -p 'test_*.py'
 
 test-py: build-py
-    cd matcher_py && PYTHONPATH="{{target_dir}}/python" uv run --no-sync pytest
+    cd matcher_py && uv run --no-sync python -I -m pytest
 
 test-java: build-native
-    cd matcher_java && ./mvnw test
+    cd matcher_java && ./mvnw -Dmatcher.native.dir="{{target_dir}}/release" test
 
 test-c: build-native
-    {{env("CC", "cc")}} -Wall -Wextra -I matcher_c matcher_c/tests/test_matcher.c -L matcher_c -lmatcher_c -Wl,-rpath,"{{target_dir}}/release" -o matcher_c/tests/test_matcher
-    ./matcher_c/tests/test_matcher
+    {{env("CC", "cc")}} -Wall -Wextra -I matcher_c matcher_c/tests/test_matcher.c -L"{{target_dir}}/release" -lmatcher_c -Wl,-rpath,"{{target_dir}}/release" -o "{{target_dir}}/test_matcher"
+    "{{target_dir}}/test_matcher"
 
 bench *args:
     {{ if args == "" { "python3 scripts/bench.py --tier standard --runner " + quote(runner) + " --target-dir " + quote(target_dir) } else { compile + " bench -p matcher_rs --bench matrix -- " + args } }}
@@ -112,7 +106,7 @@ profile case query='match_ids_into' seconds='3':
 
 [working-directory('matcher_rs')]
 fuzz target="fuzz_matcher_new" *args="":
-    cargo fuzz run {{target}} {{args}}
+    cargo +nightly fuzz run {{target}} {{args}}
 
 [working-directory('matcher_rs')]
 fuzz-list:
@@ -126,12 +120,11 @@ fuzz-smoke:
     corpus_dir=$(mktemp -d)
     trap 'rm -rf "$corpus_dir"' EXIT
     cp -R fuzz/corpus/. "$corpus_dir/"
-    cargo fuzz run fuzz_matcher_new "$corpus_dir/fuzz_matcher_new" -- -runs=100
-    cargo fuzz run fuzz_transformed_queries "$corpus_dir/fuzz_transformed_queries" -- -runs=100
+    cargo +nightly fuzz run fuzz_matcher_new "$corpus_dir/fuzz_matcher_new" -- -runs=100
+    cargo +nightly fuzz run fuzz_transformed_queries "$corpus_dir/fuzz_transformed_queries" -- -runs=100
 
 coverage:
     cargo tarpaulin -p matcher_rs --fail-under 75 --out xml --exclude-files 'matcher_rs/benches/*'
 
 clean:
     CARGO_TARGET_DIR="{{target_dir}}" cargo clean
-    rm -f matcher_c/libmatcher_c.{{ext}} matcher_java/src/main/resources/libmatcher_java.{{ext}} matcher_c/tests/test_matcher

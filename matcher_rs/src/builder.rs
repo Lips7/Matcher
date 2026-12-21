@@ -37,6 +37,28 @@ impl<'a> MatcherBuilder<'a> {
         self
     }
 
+    /// Match the supplied text verbatim after the selected transforms.
+    /// Metadata stores a replayable expression, quoting syntax with `|=` as
+    /// needed.
+    #[must_use]
+    pub fn add_literal(
+        self,
+        id: RuleId,
+        transform: Transform,
+        literal: impl Into<Cow<'a, str>>,
+    ) -> Self {
+        let text = literal.into();
+        if crate::syntax::needs_quoting(&text) {
+            self.add_rule(
+                id,
+                transform,
+                format!("{}{text}", crate::syntax::LITERAL_PREFIX),
+            )
+        } else {
+            self.add_rule(id, transform, text)
+        }
+    }
+
     pub fn build(self) -> Result<Matcher, MatcherError> {
         Ok(Matcher {
             compiled: Arc::new(Compiled::build(self.rules)?),

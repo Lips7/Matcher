@@ -77,6 +77,12 @@ functions for owned results.
 | `a~b~b` | The second occurrence of `b` in one view vetoes the rule |
 | `\bcat\b` | Both word edges in the searched view |
 
+A whole expression starting with `|=` encodes one literal. This prefix used to
+start with an invalid empty alternative. The builder adds it only when required.
+The packed compiler sorts and indexes decoded text while retaining the original
+expression for metadata and serialization. It rejects duplicate decoded keys
+from the packed path so the general compiler can share their subscribers.
+
 The [parser](matcher_rs/src/syntax.rs) rejects empty alternatives, transformed empty
 literals and rules without positive segments. Equivalent alternatives at the same
 interval count once. Word bytes include ASCII letters, digits, underscore and
@@ -111,6 +117,20 @@ rules even when another group needs segment counters. Pattern IDs are local to a
 index. Subscriber ranges map them to local rules or segments, and the group maps
 local rules to dictionary-wide IDs.
 
+A mixed group keeps one search index. A direct rule has one positive segment,
+a threshold of one, and no guards or vetoes. Any of its alternatives can
+satisfy the rule on its own. The compiler enables speculative
+queries when direct rules form a majority. They require a single group with
+identity offsets, including ASCII input searched by a folded index.
+
+For `find`, the earliest indexed occurrence bounds every possible proof.
+If its first subscriber is direct, no other proof can have an earlier start,
+a shorter end at that start, or a better rule tie. Otherwise the general
+evaluator decides. ID-only block scans can emit unordered pattern IDs.
+Mixed groups stage direct hits in query scratch and restart with a fresh epoch
+on any conditional subscriber. This keeps partial results out of caller buffers.
+Position queries for all rules still evaluate all required evidence.
+
 The [input plan](matcher_rs/src/compiler/input.rs) owns both view eligibility at
 compile time and selection at query time. The [scanner
 policy](matcher_rs/src/search/plan.rs) chooses a primary index per group. These
@@ -140,6 +160,13 @@ folding to that scalar. It cannot compose adjacent scalars. Diacritic removes
 Latin accents and combining marks in U+0300..U+036F. Confusable maps selected
 non-ASCII lookalikes to lowercase Latin letters. Number converts digit characters
 and selected Chinese digits individually. It does no arithmetic on units.
+
+For text beginning with a non-ASCII scalar, three or more of Normalize,
+Diacritic, Confusable and Number can share one output buffer when no other
+stage is enabled. Each replacement passes through the remaining folds in
+order. Queries requiring source positions retain the staged projection.
+The two romanization modes share a dictionary. Compact readings omit one
+padding space on each side, including in the necessary-substring filter.
 
 EmojiNorm reserves its source characters during Delete and Normalize. Those
 stages cannot share an ordinary deletion or normalization prefix. The

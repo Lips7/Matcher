@@ -11,10 +11,7 @@ use scratch::Count;
 pub(crate) use scratch::Scratch;
 pub(crate) use seen::{Bitmap, LiteralBits, Seen};
 
-use crate::{
-    RuleId,
-    compiler::{ALL_GUARDS_ACCEPT_CLASS, Compiled},
-};
+use crate::{RuleId, compiler::Compiled, syntax::boundary::BOTH_EDGES};
 
 fn contains_veto(text: &str, needle: &str) -> bool {
     memchr::memchr(needle.as_bytes()[0], text.as_bytes()).is_some_and(|start| {
@@ -38,6 +35,12 @@ impl Compiled {
 
     pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
         let rules = self.general_rules();
+        if let Some(group) = self.direct_majority_identity(text) {
+            let pattern = group.index.first_pattern(text)?;
+            if let Some(id) = group.direct_hit(pattern) {
+                return Some(rules[id].id());
+            }
+        }
         if let ControlFlow::Break(witness) = self.search::<true>(text, scratch) {
             return Some(rules[witness].id());
         }
@@ -64,7 +67,7 @@ impl Compiled {
         {
             let view = group.pipeline.apply(text);
             let classes = group.observed_guard_classes(&view);
-            if classes & ALL_GUARDS_ACCEPT_CLASS != 0 {
+            if classes & BOTH_EDGES != 0 {
                 output.extend(group.rules.iter().map(|&rule| rules[rule].id()));
                 return;
             }
@@ -80,6 +83,17 @@ impl Compiled {
                     .map(|(&rule, _)| rules[rule].id()),
             );
             return;
+        }
+        // Block scans report unordered pattern IDs. Keep tentative results
+        // private until every hit is direct. A fallback starts a fresh epoch.
+        if text.len() >= crate::search::MIN_BLOCK_BYTES
+            && let Some(group) = self.direct_majority_identity(text)
+        {
+            scratch.start(rules.len());
+            if group.visit_direct_ids(text, |id| scratch.proof(id)) {
+                output.extend(self.matches(scratch));
+                return;
+            }
         }
         let _ = self.search::<false>(text, scratch);
         output.extend(self.matches(scratch));

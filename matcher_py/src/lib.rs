@@ -87,6 +87,19 @@ impl PyMatcherBuilder {
         Ok(())
     }
 
+    /// Add literal text without interpreting rule syntax.
+    fn add_literal(
+        &mut self,
+        id: u32,
+        transform: &Bound<'_, PyAny>,
+        literal: &str,
+    ) -> PyResult<()> {
+        let transform = extract_transform(transform)?;
+        self.builder =
+            std::mem::take(&mut self.builder).add_literal(id, transform, literal.to_owned());
+        Ok(())
+    }
+
     /// Compile and drain the builder, even if compilation fails.
     fn build(&mut self) -> PyResult<PyMatcher> {
         compile(std::mem::take(&mut self.builder))
@@ -246,24 +259,8 @@ impl PyMatcher {
 #[pymodule]
 fn matcher_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     let members = PyDict::new(py);
-    for (name, transform) in [
-        ("NONE", Transform::NONE),
-        ("VARIANT_NORM", Transform::VARIANT_NORM),
-        ("DELETE", Transform::DELETE),
-        ("NORMALIZE", Transform::NORMALIZE),
-        ("DELETE_NORMALIZE", Transform::DELETE_NORMALIZE),
-        (
-            "VARIANT_NORM_DELETE_NORMALIZE",
-            Transform::VARIANT_NORM_DELETE_NORMALIZE,
-        ),
-        ("ROMANIZE", Transform::ROMANIZE),
-        ("ROMANIZE_CHAR", Transform::ROMANIZE_CHAR),
-        ("EMOJI_NORM", Transform::EMOJI_NORM),
-        ("DIACRITIC", Transform::DIACRITIC),
-        ("CONFUSABLE", Transform::CONFUSABLE),
-        ("NUMBER", Transform::NUMBER),
-    ] {
-        members.set_item(name, transform.bits())?;
+    for flag in <Transform as bitflags::Flags>::FLAGS {
+        members.set_item(flag.name(), flag.value().bits())?;
     }
     let kwargs = PyDict::new(py);
     kwargs.set_item("module", "matcher_py")?;

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Builds and bindings
+
+- Stable Rust is the default. Non-Apple AArch64 builds can opt into SVE on nightly.
+- C and Java load native libraries from the build directory. Remove old copies
+  from source directories and set `java.library.path` for local Java applications.
+  The C crate now builds only a dynamic library.
+- Java builders submit rules directly to Rust. JSON construction and serialization
+  remain available. `just build-py` installs into the binding's virtual environment.
+
+### Rule inputs and mixed dictionaries
+
+- Rust and Python builders accept `add_literal`, Java accepts `addLiteral`,
+  and C provides `matcher_builder_add_literal`. Existing valid expressions
+  retain their semantics. Upgrade readers before loading newly quoted `|=`
+  expressions in persisted tables.
+- Mixed dictionaries can answer direct hits using the same index as complex
+  rules. Boundary checks, repeated segments and document-wide vetoes retain
+  the existing evaluation rules.
+
 ### Transform migration
 
 - Rust masks and Serde integer values now use `u16`. Recompile C clients with
@@ -11,6 +30,7 @@
   `CONFUSABLE` and `NUMBER` separately for the desired tolerances. Review
   persisted rules before upgrading. Enabling all three still preserves units
   such as 京 and kana voicing.
+- `DIACRITIC` preserves standalone combining Latin letters outside U+0300..U+036F.
 - `VARIANT_NORM` resolves chains and maps 幺 to 么. `ROMANIZE` now surrounds
   each reading with spaces and takes precedence over `ROMANIZE_CHAR`.
   `EMOJI_NORM` protects mapped emoji from deletion and normalization.

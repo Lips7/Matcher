@@ -15,7 +15,6 @@ FILES = (
     "matcher_py/uv.lock",
     "matcher_rs/fuzz/Cargo.lock",
     "matcher_java/pom.xml",
-    "matcher_java/README.md",
     "CHANGELOG.md",
 )
 
@@ -60,7 +59,7 @@ class BumpVersionTests(unittest.TestCase):
         result = self.run_bump("9.8.7-rc.2")
         self.assertEqual(result.returncode, 0, result.stderr)
         for name in ("Cargo.toml", "Cargo.lock", "matcher_rs/fuzz/Cargo.lock",
-                     "matcher_java/pom.xml", "matcher_java/README.md"):
+                     "matcher_java/pom.xml"):
             self.assertIn("9.8.7-rc.2", (self.root / name).read_text())
         for name in ("matcher_py/pyproject.toml", "matcher_py/uv.lock"):
             self.assertIn('version = "9.8.7rc2"', (self.root / name).read_text())

@@ -104,6 +104,17 @@ int main(void) {
   matcher_free(m);
   assert(!matcher_new("{\"0\":{\"1\":\"x\"}}"));
   assert(!matcher_new("{\"1024\":{\"1\":\"x\"}}"));
+  b = matcher_builder_new();
+  assert(b && matcher_builder_add_literal(b, 1, TRANSFORM_NONE, "AT&T"));
+  assert(matcher_builder_add_literal(b, 2, TRANSFORM_NONE, "\\bword\\b"));
+  assert(!matcher_builder_add_literal(b, 3, TRANSFORM_NONE, NULL));
+  m = matcher_builder_build(b);
+  assert(m && matcher_is_match(m, "AT&T") && matcher_is_match(m, "\\bword\\b"));
+  assert(!matcher_is_match(m, "AT") && !matcher_is_match(m, "word"));
+  rule = matcher_rule(m, 1);
+  assert(rule && rule->expression_len == 6 && memcmp(rule->expression, "|=AT&T", 6) == 0);
+  matcher_rule_free(rule);
+  matcher_free(m);
   const Transform transforms[] = {TRANSFORM_DIACRITIC, TRANSFORM_CONFUSABLE, TRANSFORM_NUMBER};
   const char *expressions[] = {"cafe", "a", "1"};
   const char *transform_texts[] = {"café", "а", "一"};

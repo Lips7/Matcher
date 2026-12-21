@@ -221,6 +221,25 @@ pub fn cases() -> Vec<Case> {
             expected,
         });
     }
+    // One rare condition must not force an exhaustive positional scan
+    // when the first dictionary hit proves an unconditional rule.
+    for (name, extra, tail, expected) in [
+        ("mixed-rule-boundary", r"\babsent\b", "", 1),
+        ("mixed-rule-conjunction", "absent&other", "", 1),
+        ("mixed-rule-veto", "absent~other", "", 1),
+        ("mixed-rule-late-fallback", "absent~other", " absent", 2),
+    ] {
+        let mut rules: Vec<_> = (0..1023)
+            .map(|id| (1, id, format!("term{id:04}")))
+            .collect();
+        rules.push((1, 1023, extra.into()));
+        cases.push(Case {
+            name,
+            rules,
+            text: format!("term0021{}{tail}", " filler".repeat(2048)),
+            expected,
+        });
+    }
     cases.push(Case {
         name: "emoji-sparse-unicode",
         rules: vec![(64, 1, "grinning_face".into()), (64, 2, "other".into())],

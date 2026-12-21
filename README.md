@@ -47,6 +47,11 @@ Batch calls run on the calling thread. Rust also supports
 
 ## Rules
 
+Use `add_literal` for dictionary entries such as `AT&T` and `a|b`. It applies
+the selected transforms and treats the entire entry as text. Use `add_rule`
+for expressions. A stored expression beginning with `|=` quotes everything
+that follows, so `|=AT&T` matches the literal `AT&T`.
+
 - `a|b` accepts either alternative within a segment.
 - `a&b` requires both segments to be satisfied. Each can be satisfied in a
   different eligible text view.

@@ -17,6 +17,8 @@ final class MatcherJava {
 
   static native long create(byte[] table);
 
+  static native long createRules(byte[] rules);
+
   static native void destroy(long pointer);
 
   static native byte[] serialize(long pointer);

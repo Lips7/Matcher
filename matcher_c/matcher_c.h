@@ -69,6 +69,9 @@ const char *matcher_version(void); // Static string, never free.
 MatcherBuilder *matcher_builder_new(void);
 bool matcher_builder_add_rule(MatcherBuilder *, uint32_t id, Transform,
                               const char *expression);
+// Adds literal text, including any rule syntax characters.
+bool matcher_builder_add_literal(MatcherBuilder *, uint32_t id, Transform,
+                                 const char *literal);
 Matcher *matcher_builder_build(MatcherBuilder *);
 void matcher_builder_free(MatcherBuilder *);
 

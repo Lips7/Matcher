@@ -8,7 +8,7 @@ Python bindings for [Matcher](https://github.com/Lips7/Matcher), a Rust engine f
 pip install matcher_py
 ```
 
-To build from source with the Rust nightly toolchain, `just` and `uv`:
+To build from source with the stable Rust toolchain, `just` and `uv`:
 
 ```shell
 just build-py
@@ -96,3 +96,5 @@ Contributions to `matcher_py` are welcome! If you find a bug or have a feature r
 ## More Information
 
 For more details, visit the [GitHub repository](https://github.com/Lips7/Matcher).
+
+Use `MatcherBuilder.add_literal(id, transform, text)` to add text containing rule operators literally. Rule metadata exposes the encoded expression, such as `|=AT&T`.
