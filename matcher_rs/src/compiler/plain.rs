@@ -14,21 +14,27 @@ pub(crate) struct PackedRules {
 }
 
 impl PackedRules {
-    fn new(specs: &[RuleSpec<'_>]) -> Option<Self> {
-        let bytes = specs.iter().try_fold(0u32, |total, spec| {
+    fn text_bytes(specs: &[RuleSpec<'_>]) -> Option<u32> {
+        specs.iter().try_fold(0u32, |total, spec| {
             total.checked_add(u32::try_from(spec.expression.len()).ok()?)
-        })?;
+        })
+    }
+
+    fn new(specs: &[RuleSpec<'_>], bytes: u32, exhaustive: Option<Box<Index>>) -> Self {
         let mut text = String::with_capacity(bytes as usize);
         let mut entries = Vec::with_capacity(specs.len());
         for spec in specs {
             text.push_str(&spec.expression);
-            entries.push((spec.id, text.len() as u32));
+            entries.push((
+                spec.id,
+                u32::try_from(text.len()).expect("checked packed length"),
+            ));
         }
-        Some(Self {
+        Self {
             text,
             entries,
-            exhaustive: None,
-        })
+            exhaustive,
+        }
     }
 
     pub(crate) fn exhaustive_index<'a>(&'a self, primary: &'a Index) -> &'a Index {
@@ -93,15 +99,16 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
     if specs.windows(2).any(|w| w[0].expression == w[1].expression) {
         return Ok(None);
     }
+    // Check offset capacity before allocating either automaton.
+    let Some(bytes) = PackedRules::text_bytes(specs) else {
+        return Ok(None);
+    };
     let mut literals: Vec<_> = specs.iter().map(|s| s.expression.as_ref()).collect();
     let (mut index, seed) = Index::build_plain(&mut literals)?;
     index.prepare_first(&literals);
     let exhaustive = index.exhaustive_dfa(&literals);
     specs.swap(0, seed);
-    let Some(mut packed) = PackedRules::new(specs) else {
-        return Ok(None);
-    };
-    packed.exhaustive = exhaustive;
+    let packed = PackedRules::new(specs, bytes, exhaustive);
     let group = Group {
         pipeline: ProcessType::NONE,
         ascii_folded: false,
@@ -148,6 +155,20 @@ mod tests {
                 },
             })
             .collect()
+    }
+
+    #[test]
+    fn packed_capacity_checks_the_total_before_index_construction() {
+        let word = "a".repeat(1 << 20);
+        let specs: Vec<_> = (0..4096)
+            .map(|id| RuleSpec {
+                process_type: ProcessType::NONE,
+                id,
+                expression: Cow::Borrowed(&word),
+            })
+            .collect();
+        assert_eq!(PackedRules::text_bytes(&specs[..4095]), Some(4095 << 20));
+        assert_eq!(PackedRules::text_bytes(&specs), None);
     }
 
     #[test]
@@ -344,7 +365,7 @@ mod tests {
         })
         .collect();
         specs.sort_unstable_by(|a, b| a.expression.cmp(&b.expression));
-        let packed = PackedRules::new(&specs).unwrap();
+        let packed = PackedRules::new(&specs, PackedRules::text_bytes(&specs).unwrap(), None);
         for (index, spec) in specs.iter().enumerate() {
             let hit = packed.matching(index);
             assert_eq!(hit.word_id, spec.id);
