@@ -48,6 +48,18 @@ public class TestMatcher {
   }
 
   @Test
+  public void readLegacyMatcher() throws Exception {
+    // Matcher stream written by 58f0d20 with rule 42, NONE | DELETE, "ab".
+    byte[] bytes = java.util.Base64.getDecoder().decode(
+        "rO0ABXNyABdjb20ubWF0Y2hlcmphdmEuTWF0Y2hlcgAAAAAAAAABAgABWwALY29u"
+        + "ZmlnQnl0ZXN0AAJbQnhwdXIAAltCrPMX+AYIVOACAAB4cAAAABF7IjUiOnsiNDIiOiJhYiJ9fQ==");
+    try (var in = new ObjectInputStream(new ByteArrayInputStream(bytes));
+        Matcher matcher = (Matcher) in.readObject()) {
+      assertEquals(42L, matcher.findAny("a-b").orElseThrow());
+    }
+  }
+
+  @Test
   public void serializedMatcher() throws Exception {
     byte[] bytes;
     try (Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a&b").build()) {

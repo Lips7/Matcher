@@ -4,6 +4,9 @@ import com.matcherjava.MatcherJava.Operation;
 import com.matcherjava.extensiontypes.Match;
 import com.matcherjava.extensiontypes.Rule;
 import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.ObjectStreamField;
 import java.io.Serializable;
 import java.lang.ref.Cleaner;
 import java.lang.ref.Reference;
@@ -16,6 +19,10 @@ import java.util.function.LongFunction;
 /** A native matcher. Positions are half-open UTF-8 byte offsets. */
 public final class Matcher implements AutoCloseable, Serializable {
   private static final long serialVersionUID = 1L;
+  // Preserve the original stream field without retaining a second rule table.
+  private static final ObjectStreamField[] serialPersistentFields = {
+      new ObjectStreamField("configBytes", byte[].class)
+  };
   private static final Cleaner CLEANER = Cleaner.create();
   private transient long pointer;
   private transient Cleaner.Cleanable cleanable;
@@ -211,21 +218,23 @@ public final class Matcher implements AutoCloseable, Serializable {
     }
   }
 
-  private Object writeReplace() throws java.io.ObjectStreamException {
+  private void writeObject(ObjectOutputStream out) throws IOException {
+    byte[] table;
     try {
-      return read(ptr -> new Serialized(MatcherJava.serialize(ptr)));
+      table = read(MatcherJava::serialize);
     } catch (IllegalStateException e) {
       throw new java.io.NotSerializableException("Matcher is closed");
     }
+    var fields = out.putFields();
+    fields.put("configBytes", table);
+    out.writeFields();
   }
 
-  private void readObject(java.io.ObjectInputStream in) throws IOException {
-    throw new java.io.InvalidObjectException("Serialization proxy required");
-  }
-
-  private record Serialized(byte[] table) implements Serializable {
-    private Object readResolve() {
-      return new Matcher(table);
+  private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+    var table = (byte[]) in.readFields().get("configBytes", null);
+    if (table == null) {
+      throw new java.io.InvalidObjectException("Missing matcher configuration");
     }
+    initialize(table);
   }
 }
