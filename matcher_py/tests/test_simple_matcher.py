@@ -324,3 +324,21 @@ def test_find_first_match_original_utf8_range():
     assert hit is not None
     assert (hit.result.word_id, hit.result.word, hit.start, hit.end) == (1, "ab", 3, 6)
     assert matcher.find_first_match("missing") is None
+
+
+def test_result_strings_outlive_matcher():
+    word = "天气🙂"
+    matcher = SimpleMatcher.from_dict({ProcessType.NONE: {7: word, 8: "other"}})
+    first = matcher.find_first_match(word)
+    assert first is not None
+    hits = [
+        matcher.process(word)[0],
+        matcher.find_match(word),
+        first.result,
+        matcher.batch_process([word])[0][0],
+        matcher.batch_find_match([word])[0],
+    ]
+    del matcher
+    for hit in hits:
+        assert hit is not None
+        assert (hit.word_id, hit.word) == (7, word)

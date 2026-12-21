@@ -173,6 +173,16 @@ pub struct PySimpleResult {
     pub word: Py<PyString>,
 }
 
+impl PySimpleResult {
+    // The native match borrows the compiled rule until Python owns its string.
+    fn from_match(py: Python<'_>, hit: matcher_rs::SimpleResult<'_>) -> Self {
+        Self {
+            word_id: hit.word_id,
+            word: PyString::new(py, &hit.word).into(),
+        }
+    }
+}
+
 /// A matched rule and its half-open UTF-8 byte range in the original text.
 #[pyclass(name = "PositionedMatch", module = "matcher_py")]
 pub struct PyPositionedMatch {
@@ -389,19 +399,9 @@ impl PySimpleMatcher {
     #[pyo3(signature=(text))]
     fn process(&self, py: Python<'_>, text: &str) -> Vec<PySimpleResult> {
         let matcher = &self.simple_matcher;
-        let owned: Vec<(u32, String)> = py.detach(|| {
-            matcher
-                .process(text)
-                .into_iter()
-                .map(|r| (r.word_id, r.word.into_owned()))
-                .collect()
-        });
-        owned
+        py.detach(|| matcher.process(text))
             .into_iter()
-            .map(|(word_id, word)| PySimpleResult {
-                word_id,
-                word: PyString::new(py, &word).into(),
-            })
+            .map(|hit| PySimpleResult::from_match(py, hit))
             .collect()
     }
 
@@ -410,41 +410,20 @@ impl PySimpleMatcher {
     #[pyo3(signature=(text))]
     fn find_match(&self, py: Python<'_>, text: &str) -> Option<PySimpleResult> {
         let matcher = &self.simple_matcher;
-        let owned: Option<(u32, String)> = py.detach(|| {
-            matcher
-                .find_match(text)
-                .map(|r| (r.word_id, r.word.into_owned()))
-        });
-        owned.map(|(word_id, word)| PySimpleResult {
-            word_id,
-            word: PyString::new(py, &word).into(),
-        })
+        py.detach(|| matcher.find_match(text))
+            .map(|hit| PySimpleResult::from_match(py, hit))
     }
 
     /// Return the earliest original UTF-8 byte range and its matching rule.
     #[pyo3(signature=(text))]
     fn find_first_match(&self, py: Python<'_>, text: &str) -> PyResult<Option<PyPositionedMatch>> {
-        let Some((result, start, end)) = py.detach(|| {
-            self.simple_matcher.find_first_match(text).map(|hit| {
-                (
-                    (hit.result.word_id, hit.result.word.into_owned()),
-                    hit.start,
-                    hit.end,
-                )
-            })
-        }) else {
+        let Some(hit) = py.detach(|| self.simple_matcher.find_first_match(text)) else {
             return Ok(None);
         };
         Ok(Some(PyPositionedMatch {
-            result: Py::new(
-                py,
-                PySimpleResult {
-                    word_id: result.0,
-                    word: PyString::new(py, &result.1).into(),
-                },
-            )?,
-            start,
-            end,
+            result: Py::new(py, PySimpleResult::from_match(py, hit.result))?,
+            start: hit.start,
+            end: hit.end,
         }))
     }
 
@@ -468,30 +447,17 @@ impl PySimpleMatcher {
     #[pyo3(signature=(texts))]
     fn batch_process(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<PySimpleResult>> {
         let matcher = &self.simple_matcher;
-        let all: Vec<Vec<(u32, String)>> = py.detach(|| {
+        py.detach(|| {
             let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            matcher
-                .batch_process(&refs)
-                .into_iter()
-                .map(|results| {
-                    results
-                        .into_iter()
-                        .map(|r| (r.word_id, r.word.into_owned()))
-                        .collect()
-                })
+            matcher.batch_process(&refs)
+        })
+        .into_iter()
+        .map(|row| {
+            row.into_iter()
+                .map(|hit| PySimpleResult::from_match(py, hit))
                 .collect()
-        });
-        all.into_iter()
-            .map(|results| {
-                results
-                    .into_iter()
-                    .map(|(word_id, word)| PySimpleResult {
-                        word_id,
-                        word: PyString::new(py, &word).into(),
-                    })
-                    .collect()
-            })
-            .collect()
+        })
+        .collect()
     }
 
     /// Batch `find_match`: `list[str] → list[Optional[SimpleResult]]`. Single
@@ -505,22 +471,13 @@ impl PySimpleMatcher {
         texts: Vec<PyBackedStr>,
     ) -> Vec<Option<PySimpleResult>> {
         let matcher = &self.simple_matcher;
-        let all: Vec<Option<(u32, String)>> = py.detach(|| {
+        py.detach(|| {
             let refs: Vec<&str> = texts.iter().map(|s| &**s).collect();
-            matcher
-                .batch_find_match(&refs)
-                .into_iter()
-                .map(|opt| opt.map(|r| (r.word_id, r.word.into_owned())))
-                .collect()
-        });
-        all.into_iter()
-            .map(|opt| {
-                opt.map(|(word_id, word)| PySimpleResult {
-                    word_id,
-                    word: PyString::new(py, &word).into(),
-                })
-            })
-            .collect()
+            matcher.batch_find_match(&refs)
+        })
+        .into_iter()
+        .map(|row| row.map(|hit| PySimpleResult::from_match(py, hit)))
+        .collect()
     }
 }
 
