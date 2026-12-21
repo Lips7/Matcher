@@ -1,4 +1,4 @@
-use super::{Compiled, EvaluationPlan, ExistencePlan, RuleSpec};
+use super::{Compiled, EvaluationPlan, ExistencePlan, InputPlan, RuleSpec};
 use crate::views::ProcessType;
 
 #[test]
@@ -190,7 +190,7 @@ fn identity_group_preserves_original_view_proofs() {
         .build()
         .unwrap();
     let compiled = &matcher.compiled;
-    assert!(compiled.identity_group().is_some());
+    assert!(matches!(compiled.input, InputPlan::Identity(_)));
     assert_eq!(compiled.input_groups("中国").len(), 1);
     for changed in ["ＡＬＰＨＡ", "a-lpha", "𠀀", &"x".repeat(65)] {
         assert_eq!(compiled.input_groups(changed).len(), compiled.groups.len());
@@ -246,7 +246,7 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
         .add_word(P::DELETE, 3, "中|字&文~错")
         .build()
         .unwrap();
-    assert!(matcher.compiled.identity_group().is_some());
+    assert!(matches!(matcher.compiled.input, InputPlan::Identity(_)));
     assert_eq!(matcher.compiled.input_groups("ababa").len(), 1);
     let snapshot = |m: &crate::SimpleMatcher, text: &str| {
         let mut words = m
@@ -285,6 +285,6 @@ fn one_pipeline_does_not_build_an_identity_group() {
             .add_word(process, 2, "beta")
             .build()
             .unwrap();
-        assert!(matcher.compiled.identity_group().is_none());
+        assert!(!matches!(matcher.compiled.input, InputPlan::Identity(_)));
     }
 }

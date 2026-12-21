@@ -134,6 +134,22 @@ fn rule_views(
     (process, Some(literal))
 }
 
+impl Group {
+    fn heap_bytes(&self) -> usize {
+        self.index.heap_bytes()
+            + self.rules.capacity() * size_of::<usize>()
+            + self.segments.capacity() * size_of::<CompiledSegment>()
+            + self.dispatch.capacity() * size_of::<Range<usize>>()
+            + self.subscribers.capacity() * size_of::<Subscriber>()
+            + self.fact_slots.capacity() * size_of::<Option<NonZeroUsize>>()
+            + self.fact_limits.capacity() * size_of::<usize>()
+            + self
+                .guarded_rules
+                .as_ref()
+                .map_or(0, |guards| guards.capacity() * size_of::<Guard>())
+    }
+}
+
 impl Compiled {
     pub(crate) fn build(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         if let Some(compiled) = plain::try_build(&mut specs)? {
@@ -211,26 +227,6 @@ impl Compiled {
             has_shared_facts,
             shared_prefixes,
         })
-    }
-
-    #[inline]
-    pub(crate) fn input_groups(&self, text: &str) -> &[Group] {
-        match &self.input {
-            InputPlan::Filter(filter) if !filter.possible(text) => &[],
-            InputPlan::Identity(pair)
-                if text.len() <= 64 && !crate::views::may_change(text, pair.0) =>
-            {
-                std::slice::from_ref(&pair.1)
-            }
-            _ => &self.groups,
-        }
-    }
-
-    fn identity_group(&self) -> Option<&Group> {
-        match &self.input {
-            InputPlan::Identity(pair) => Some(&pair.1),
-            _ => None,
-        }
     }
 
     #[inline]
@@ -315,24 +311,7 @@ impl Compiled {
             + self.anchor_plan().map_or(0, AnchorPlan::heap_bytes)
             + self.rule_masks().map_or(0, RuleMasks::heap_bytes)
             + self.groups.capacity() * size_of::<Group>()
-            + self
-                .groups
-                .iter()
-                .chain(self.identity_group())
-                .map(|group| {
-                    group.index.heap_bytes()
-                        + group.rules.capacity() * size_of::<usize>()
-                        + group.segments.capacity() * size_of::<CompiledSegment>()
-                        + group.dispatch.capacity() * size_of::<Range<usize>>()
-                        + group.subscribers.capacity() * size_of::<Subscriber>()
-                        + group.fact_slots.capacity() * size_of::<Option<NonZeroUsize>>()
-                        + group.fact_limits.capacity() * size_of::<usize>()
-                        + group
-                            .guarded_rules
-                            .as_ref()
-                            .map_or(0, |guards| guards.capacity() * size_of::<Guard>())
-                })
-                .sum::<usize>()
+            + self.groups.iter().map(Group::heap_bytes).sum::<usize>()
     }
 
     #[inline]

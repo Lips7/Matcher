@@ -15,50 +15,10 @@ pub(crate) use seen::{LiteralBits, Seen};
 
 use crate::{
     SimpleResult,
-    compiler::{ALL_GUARDS_ACCEPT_CLASS, Compiled, Group},
-    views::ProcessType,
+    compiler::{ALL_GUARDS_ACCEPT_CLASS, Compiled},
 };
 
 impl Compiled {
-    pub(crate) fn query_groups<'a>(&'a self, text: &str) -> impl Iterator<Item = &'a Group> {
-        self.query_groups_with_mask(text, None)
-    }
-
-    fn query_groups_with_mask<'a>(
-        &'a self,
-        text: &str,
-        mask: Option<u8>,
-    ) -> impl Iterator<Item = &'a Group> {
-        let (mut delete, mut variant_delete) = (None, None);
-        self.input_groups(text).iter().filter(move |group| {
-            let pipeline = group.pipeline;
-            // Combined DELETE rules also belong to the earlier literal
-            // pipeline. Exact DELETE can own sole literals; avoid rescanning
-            // long inputs.
-            if text.len() <= 64
-                && pipeline != ProcessType::DELETE
-                && pipeline.contains(ProcessType::DELETE)
-            {
-                let unchanged = if pipeline.contains(ProcessType::VARIANT_NORM) {
-                    &mut variant_delete
-                } else {
-                    &mut delete
-                };
-                // Reuse the source mask when shared views already computed it.
-                if *unchanged.get_or_insert_with(|| match mask {
-                    Some(mask) => {
-                        mask & (pipeline & (ProcessType::VARIANT_NORM | ProcessType::DELETE)).bits()
-                            == 0
-                    }
-                    None => pipeline.unchanged_through_delete(text),
-                }) {
-                    return false;
-                }
-            }
-            true
-        })
-    }
-
     /// Visits each proven rule once. Returns true if the visitor stopped early.
     pub(crate) fn for_each_match<'a>(
         &'a self,

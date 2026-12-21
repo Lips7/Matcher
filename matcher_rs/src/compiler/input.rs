@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Group, Rule};
+use super::{Compiled, Group, Rule};
 use crate::{
     syntax::Segment,
     views::{ProcessType, Required},
@@ -51,9 +51,67 @@ impl InputPlan {
     pub(super) fn heap_bytes(&self) -> usize {
         match self {
             Self::Separate => 0,
-            Self::Identity(pair) => size_of_val(&**pair),
+            Self::Identity(pair) => size_of_val(&**pair) + pair.1.heap_bytes(),
             Self::Filter(filter) => filter.heap_bytes(),
         }
+    }
+}
+
+// Below this size a source check can pay for itself by avoiding a scan.
+// The necessary-substring filter has no length limit.
+const MAX_IDENTITY_BYTES: usize = 64;
+
+impl Compiled {
+    #[inline]
+    pub(super) fn input_groups(&self, text: &str) -> &[Group] {
+        match &self.input {
+            InputPlan::Filter(filter) if !filter.possible(text) => &[],
+            InputPlan::Identity(pair)
+                if text.len() <= MAX_IDENTITY_BYTES && !crate::views::may_change(text, pair.0) =>
+            {
+                std::slice::from_ref(&pair.1)
+            }
+            _ => &self.groups,
+        }
+    }
+
+    pub(crate) fn query_groups<'a>(&'a self, text: &str) -> impl Iterator<Item = &'a Group> {
+        self.query_groups_with_mask(text, None)
+    }
+
+    pub(crate) fn query_groups_with_mask<'a>(
+        &'a self,
+        text: &str,
+        mask: Option<u8>,
+    ) -> impl Iterator<Item = &'a Group> {
+        let (mut delete, mut variant_delete) = (None, None);
+        self.input_groups(text).iter().filter(move |group| {
+            let pipeline = group.pipeline;
+            // Combined DELETE rules also belong to the earlier literal
+            // pipeline. Exact DELETE can own sole literals; avoid rescanning
+            // long inputs.
+            if text.len() <= MAX_IDENTITY_BYTES
+                && pipeline != ProcessType::DELETE
+                && pipeline.contains(ProcessType::DELETE)
+            {
+                let unchanged = if pipeline.contains(ProcessType::VARIANT_NORM) {
+                    &mut variant_delete
+                } else {
+                    &mut delete
+                };
+                // Reuse the source mask when shared views already computed it.
+                if *unchanged.get_or_insert_with(|| match mask {
+                    Some(mask) => {
+                        mask & (pipeline & (ProcessType::VARIANT_NORM | ProcessType::DELETE)).bits()
+                            == 0
+                    }
+                    None => pipeline.unchanged_through_delete(text),
+                }) {
+                    return false;
+                }
+            }
+            true
+        })
     }
 }
 
