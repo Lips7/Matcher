@@ -121,12 +121,14 @@ impl Compiled {
         }
         let veto = self.deferred_veto(text);
         scratch.start(rules.len());
+        let mut literal = None;
         let prefix = self.shared_prefixes.project(text);
         let mask = self.shared_prefixes.source_mask(text);
         for group in self.query_groups_with_mask(text, mask) {
             let pipeline = group.search_pipeline(text);
             let pipeline = mask.map_or(pipeline, |m| pipeline.active_suffix(m));
-            let view = if text.len() <= 64
+            let view = if !group.literal_only()
+                && text.len() <= 64
                 && matches!(
                     pipeline,
                     ProcessType::ROMANIZE | ProcessType::ROMANIZE_CHAR | ProcessType::DELETE
@@ -141,6 +143,16 @@ impl Compiled {
                 PositionView::Full(pipeline.projected_with(text, &mut scratch.projection))
             };
             if view.text().is_empty() {
+                view.recycle(scratch);
+                continue;
+            }
+            if group.literal_only() {
+                let projected = match &view {
+                    PositionView::Shared(v) => *v,
+                    PositionView::Full(v) => v,
+                    PositionView::Deferred(_) => unreachable!(),
+                };
+                super::literals::visit_first_literal(group, projected, &mut literal);
                 view.recycle(scratch);
                 continue;
             }
@@ -276,6 +288,7 @@ impl Compiled {
                     .expect("positioned candidate has a range");
                 (idx, start, end)
             })
+            .chain(literal.map(|(range, id)| (id, range.start, range.end)))
             .min_by_key(|&(idx, start, end)| (start, end, rules[idx].position_key()))
             .map(|(idx, start, end)| PositionedMatch {
                 result: rules[idx].matching(),

@@ -487,3 +487,68 @@ fn deletion_preserves_thresholds_and_source_intervals() {
         }
     }
 }
+
+#[test]
+fn independent_literal_groups_compete_with_cross_view_proofs() {
+    let mut builder = SimpleMatcher::builder()
+        .add_word(Pt::NONE, 7, "bc|abc")
+        .add_word(Pt::NONE, 3, "abc")
+        .add_word(Pt::NORMALIZE, 3, "abc")
+        .add_word(Pt::DELETE, 2, "a-b&ab~stop");
+    for id in 10..22 {
+        builder = builder.add_word(Pt::NORMALIZE, id, "abc");
+    }
+    let matcher = builder.build().unwrap();
+    for (text, winner, count) in [
+        ("abc", Some((3, "abc", 0, 3)), 15),
+        ("ＡＢＣ", Some((3, "abc", 0, 9)), 13),
+        ("a-b abc", Some((2, "a-b&ab~stop", 0, 3)), 16),
+        ("a-b abc stop", Some((3, "abc", 4, 7)), 15),
+        ("a-b stop", None, 0),
+        ("no hit", None, 0),
+    ] {
+        let text = format!("{text}{}", " ".repeat(80));
+        let results = matcher.process(&text);
+        assert_eq!(results.len(), count);
+        assert_eq!(matcher.is_match(&text), winner.is_some());
+        let first = matcher.find_first_match(&text);
+        assert_eq!(
+            first
+                .as_ref()
+                .map(|h| (h.result.word_id, h.result.word.as_ref(), h.start, h.end)),
+            winner
+        );
+        let mut output = results;
+        matcher.process_into(&text, &mut output);
+        assert_eq!(output.len(), 2 * count);
+        let mut calls = 0;
+        assert_eq!(
+            matcher.for_each_match(&text, |_| {
+                calls += 1;
+                true
+            }),
+            winner.is_some()
+        );
+        assert_eq!(calls, usize::from(count > 0));
+    }
+}
+
+#[test]
+fn raw_literal_winner_precedes_an_independent_veto_group() {
+    let matcher = SimpleMatcher::builder()
+        .add_word(Pt::NONE, 8, "bc|abcdef")
+        .add_word(Pt::NONE, 7, "abcdef")
+        .add_word(Pt::NORMALIZE, 1, "abcdef~later")
+        .build()
+        .unwrap();
+    for text in ["abcdef", "abcdef later", "🙂abcdef later"] {
+        let found = matcher.find_first_match(text).unwrap();
+        assert_eq!(found.result.word_id, 7);
+        assert_eq!(&text[found.start..found.end], "abcdef");
+        assert!(matcher.is_match(text));
+        assert_eq!(
+            matcher.process(text).len(),
+            if text.ends_with("later") { 2 } else { 3 }
+        );
+    }
+}

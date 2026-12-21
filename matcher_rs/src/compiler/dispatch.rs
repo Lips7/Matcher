@@ -28,6 +28,11 @@ impl Group {
         }
     }
 
+    /// In a general dictionary, empty segments mean direct rule postings.
+    pub(crate) fn literal_only(&self) -> bool {
+        self.segments.is_empty()
+    }
+
     /// Every rule needs exactly one unconditional occurrence of the sole
     /// literal in this index.
     #[inline]
@@ -117,9 +122,13 @@ impl Group {
 
     #[inline]
     pub(crate) fn first_literal_rule(&self, text: &str) -> Option<usize> {
-        let pattern = self.index.first_pattern(text)?;
-        let local = self.subscribers[self.dispatch[pattern].start].target;
-        Some(self.rules[local])
+        self.index
+            .first_pattern(text)
+            .map(|id| self.first_subscriber(id))
+    }
+
+    pub(crate) fn first_subscriber(&self, pattern: usize) -> usize {
+        self.rules[self.subscribers[self.dispatch[pattern].start].target]
     }
 
     #[inline]

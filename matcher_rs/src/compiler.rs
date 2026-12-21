@@ -165,19 +165,12 @@ impl Compiled {
         let mut rules = Vec::with_capacity(unique.len());
         let mut parsed = Vec::with_capacity(unique.len());
         let mut pipelines = BTreeMap::<ProcessType, Vec<usize>>::new();
-        let mut literal_exists = true;
         let mut has_vetoes = false;
         let mut cross_view_segment_id = 1usize;
         for ((process_type, id), spec) in unique {
             let literal_pipeline = process_type.literal_pipeline();
             let segments = syntax::parse(&spec.expression, literal_pipeline)
                 .map_err(|reason| MatcherError::InvalidRule { id, reason })?;
-            literal_exists &= segments.len() == 1
-                && segments[0].threshold == 1
-                && segments[0]
-                    .alternatives
-                    .iter()
-                    .all(|term| term.guard == UNCONDITIONAL);
             let index = rules.len();
             let positive = segments
                 .iter()
@@ -208,14 +201,9 @@ impl Compiled {
         }
         let mut groups = Vec::with_capacity(pipelines.len());
         for (pipeline, group_rules) in pipelines {
-            groups.push(Group::build(
-                pipeline,
-                group_rules,
-                &parsed,
-                &rules,
-                literal_exists,
-            )?);
+            groups.push(Group::build(pipeline, group_rules, &parsed, &rules)?);
         }
+        let literal_exists = groups.iter().all(Group::literal_only);
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let original_literal_exists = groups.len() == 1

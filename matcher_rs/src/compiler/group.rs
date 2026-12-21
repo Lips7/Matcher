@@ -16,8 +16,13 @@ impl Group {
         rules: Vec<usize>,
         parsed: &[Vec<Segment>],
         rule_meta: &[Rule],
-        literal_exists: bool,
     ) -> Result<Self, MatcherError> {
+        // A complex rule in another view does not require segment counters
+        // here. Every posting in this group can point straight to its rule.
+        let literal_exists = rules.iter().all(|&id| {
+            matches!(&parsed[id][..], [s] if !s.negative && s.threshold == 1 &&
+                s.alternatives.iter().all(|t| t.guard == UNCONDITIONAL))
+        });
         let mut segments = Vec::new();
         let mut by_literal = BTreeMap::<&str, Vec<Subscriber>>::new();
         for (local_rule, &global) in rules.iter().enumerate() {
@@ -125,10 +130,13 @@ impl Group {
             None
         };
         let ascii_folded = folded.is_some();
-        let index = match folded {
+        let mut index = match folded {
             Some(index) => index,
             None => Index::build(&literals, probe)?,
         };
+        if literal_exists && pipeline == ProcessType::NONE {
+            index.prepare_first(&literals);
+        }
         Ok(Self {
             pipeline,
             ascii_folded,

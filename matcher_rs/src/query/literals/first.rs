@@ -116,11 +116,23 @@ fn positional_view_range(index: &Index, pipeline: ProcessType, text: &str) -> Op
 
 // Share one hot loop between full and prefix scans.
 #[inline(never)]
-fn visit_first_literal(
+pub(in crate::query) fn visit_first_literal(
     group: &Group,
     view: &Projected<'_>,
     best: &mut Option<(Range<usize>, usize)>,
 ) {
+    if group.pipeline == ProcessType::NONE {
+        if let Some((start, end, pattern)) = group.index.earliest_pattern(&view.text) {
+            let id = group.first_subscriber(pattern);
+            if best
+                .as_ref()
+                .is_none_or(|(p, r)| (start, end, id) < (p.start, p.end, *r))
+            {
+                *best = Some((start..end, id));
+            }
+        }
+        return;
+    }
     let identity = view.has_identity_offsets();
     let stop_at_first = identity && group.index.equal_width_automaton();
     let max_len = group.index.max_pattern_len();

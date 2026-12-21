@@ -270,7 +270,6 @@ impl Compiled {
                 scratch.projection.text.recycle(view);
                 continue;
             }
-            scratch.view(group);
             let epoch = if !FACTS || group.fact_limits.is_empty() {
                 None
             } else {
@@ -282,6 +281,29 @@ impl Compiled {
                 ensure_len(facts, group.fact_limits.len());
                 Some(scratch.fact_epoch)
             };
+            if !DIRECT && group.literal_only() {
+                let result = if EXISTS {
+                    group
+                        .first_literal_rule(&view)
+                        .map_or(ControlFlow::Continue(()), ControlFlow::Break)
+                } else {
+                    group.visit_literal_hits(&view, |hit, _| {
+                        if let (Some(epoch), Some(id)) = (epoch, hit.fact)
+                            && !facts[id].increment_until(epoch, 1)
+                        {
+                            return ControlFlow::Continue(());
+                        }
+                        for id in hit.rules() {
+                            scratch.proof(id);
+                        }
+                        ControlFlow::Continue(())
+                    })
+                };
+                scratch.projection.text.recycle(view);
+                result?;
+                continue;
+            }
+            scratch.view(group);
             let update = |segment_id: usize, _: &std::ops::Range<usize>| {
                 let segment = &group.segments[segment_id];
                 if !scratch.segments[segment_id]
