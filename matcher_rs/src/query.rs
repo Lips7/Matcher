@@ -30,7 +30,7 @@ impl Compiled {
         mask: Option<u8>,
     ) -> impl Iterator<Item = &'a Group> {
         let (mut delete, mut variant_delete) = (None, None);
-        self.groups.iter().filter(move |group| {
+        self.input_groups(text).iter().filter(move |group| {
             let pipeline = group.pipeline;
             // Combined DELETE rules also belong to the earlier literal
             // pipeline. Exact DELETE can own sole literals; avoid rescanning

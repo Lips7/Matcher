@@ -43,6 +43,7 @@ enum EvaluationPlan {
 
 pub(crate) struct Compiled {
     rules: RuleStore,
+    identity: Option<Box<(u8, Group)>>,
     pub groups: Vec<Group>,
     existence_plan: ExistencePlan,
     pub has_shared_facts: bool,
@@ -207,6 +208,27 @@ impl Compiled {
             groups.push(Group::build(pipeline, group_rules, &parsed, &rules)?);
         }
         let literal_exists = groups.iter().all(Group::literal_only);
+        // A single source scan suffices when all views are unchanged.
+        // Rules are sorted by pipeline. A lone Delete pipeline already
+        // has a cheaper test for skipping its redundant companion.
+        // Bound duplicated postings before constructing the extra index.
+        const MAX_IDENTITY_POSTINGS: usize = 512 * 1024;
+        let identity = if groups.len() > 1
+            && rules[0].process_type != rules[rules.len() - 1].process_type
+            && groups.iter().map(|g| g.subscribers.len()).sum::<usize>() <= MAX_IDENTITY_POSTINGS
+        {
+            let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
+            Group::build(
+                ProcessType::NONE,
+                (0..rules.len()).collect(),
+                &parsed,
+                &rules,
+            )
+            .ok()
+            .map(|group| Box::new((bits, group)))
+        } else {
+            None
+        };
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let original_literal_exists = groups.len() == 1
@@ -257,12 +279,24 @@ impl Compiled {
         };
         Ok(Self {
             rules: RuleStore::General(rules),
+            identity,
             evaluation_plan,
             groups,
             existence_plan,
             has_shared_facts,
             shared_prefixes,
         })
+    }
+
+    #[inline]
+    pub(crate) fn input_groups(&self, text: &str) -> &[Group] {
+        if text.len() <= 64
+            && let Some((bits, group)) = self.identity.as_deref()
+            && !crate::views::may_change(text, *bits)
+        {
+            return std::slice::from_ref(group);
+        }
+        &self.groups
     }
 
     #[inline]
@@ -332,10 +366,7 @@ impl Compiled {
     }
 
     pub(crate) fn heap_bytes(&self) -> usize {
-        self.groups
-            .iter()
-            .map(|group| group.index.heap_bytes())
-            .sum::<usize>()
+        self.identity.as_deref().map_or(0, size_of_val)
             + match &self.rules {
                 RuleStore::Plain(rules) => rules.heap_bytes(),
                 RuleStore::General(rules) => {
@@ -353,8 +384,10 @@ impl Compiled {
             + self
                 .groups
                 .iter()
+                .chain(self.identity.as_deref().map(|(_, group)| group))
                 .map(|group| {
-                    group.rules.capacity() * size_of::<usize>()
+                    group.index.heap_bytes()
+                        + group.rules.capacity() * size_of::<usize>()
                         + group.segments.capacity() * size_of::<CompiledSegment>()
                         + group.dispatch.capacity() * size_of::<Range<usize>>()
                         + group.subscribers.capacity() * size_of::<Subscriber>()
@@ -560,5 +593,123 @@ mod tests {
         assert!(compiled.literal_queries());
         assert!(compiled.groups[0].single_literal_proof());
         assert!(compiled.groups[0].segments.is_empty());
+    }
+
+    #[test]
+    fn identity_group_preserves_original_view_proofs() {
+        use std::sync::Arc;
+
+        use ProcessType as P;
+
+        use crate::SimpleMatcher;
+
+        let mut matcher = SimpleMatcher::builder()
+            .add_word(P::NONE, 1, "alpha")
+            .add_word(P::NORMALIZE, 1, "ALPHA")
+            .add_word(P::DELETE, 1, "alpha")
+            .add_word(P::DELETE, 2, "a-b")
+            .add_word(P::NORMALIZE, 3, "beta|alpha")
+            .add_word(P::NONE, 4, "ab|ba")
+            .add_word(P::VARIANT_NORM | P::NORMALIZE, 5, "臺灣|中国")
+            .build()
+            .unwrap();
+        let compiled = &matcher.compiled;
+        assert!(compiled.identity.is_some());
+        assert_eq!(compiled.input_groups("中国").len(), 1);
+        for changed in ["ＡＬＰＨＡ", "a-lpha", "𠀀", &"x".repeat(65)] {
+            assert_eq!(compiled.input_groups(changed).len(), compiled.groups.len());
+        }
+        let snapshot = |m: &SimpleMatcher, text: &str| {
+            let mut ids = Vec::new();
+            m.for_each_match(text, |r| {
+                ids.push((r.word_id, r.word.into_owned()));
+                false
+            });
+            ids.sort_unstable();
+            let mut output = m
+                .process(text)
+                .into_iter()
+                .map(|r| (r.word_id, r.word.into_owned()))
+                .collect::<Vec<_>>();
+            output.sort_unstable();
+            assert_eq!(ids, output);
+            assert_eq!(m.is_match(text), !ids.is_empty());
+            assert_eq!(m.find_match(text).is_some(), !ids.is_empty());
+            let first = m
+                .find_first_match(text)
+                .map(|r| (r.start, r.end, r.result.word_id, r.result.word.into_owned()));
+            (ids, first)
+        };
+        let inputs = [
+            "",
+            "alpha",
+            "alphaalpha",
+            "ababa",
+            "a-b",
+            "a-lpha",
+            "中国",
+            "臺灣",
+            "ﬃ",
+            "🙂ＡＬＰＨＡ",
+            "ß",
+        ];
+        let expected = inputs.map(|t| snapshot(&matcher, t));
+        Arc::get_mut(&mut matcher.compiled).unwrap().identity = None;
+        assert_eq!(expected, inputs.map(|t| snapshot(&matcher, t)));
+    }
+
+    #[test]
+    fn identity_group_preserves_thresholds_guards_and_vetoes() {
+        use std::sync::Arc;
+
+        use ProcessType as P;
+        let mut matcher = crate::SimpleMatcher::builder()
+            .add_word(P::NONE, 1, r"\bfoo\b&bar~stop")
+            .add_word(P::NORMALIZE, 1, "aba&aba~bad")
+            .add_word(P::DELETE, 2, "a-b&ab~cancel")
+            .add_word(P::DELETE, 3, "中|字&文~错")
+            .build()
+            .unwrap();
+        assert!(matcher.compiled.identity.is_some());
+        assert_eq!(matcher.compiled.input_groups("ababa").len(), 1);
+        let snapshot = |m: &crate::SimpleMatcher, text: &str| {
+            let mut words = m
+                .process(text)
+                .into_iter()
+                .map(|r| r.word.into_owned())
+                .collect::<Vec<_>>();
+            words.sort();
+            let first = m
+                .find_first_match(text)
+                .map(|r| (r.start, r.end, r.result.word.into_owned()));
+            (words, first, m.is_match(text))
+        };
+        let inputs = [
+            "ababa",
+            "ababaBAD",
+            "中文",
+            "错中文",
+            "a-b",
+            "a-bcancel",
+            "foo bar",
+            "foobar",
+            "ababa stop",
+        ];
+        let expected = inputs.map(|s| snapshot(&matcher, s));
+        Arc::get_mut(&mut matcher.compiled).unwrap().identity = None;
+        assert_eq!(expected, inputs.map(|s| snapshot(&matcher, s)));
+    }
+
+    #[test]
+    fn one_pipeline_does_not_build_an_identity_group() {
+        use ProcessType as P;
+        for process in [P::NORMALIZE, P::DELETE, P::DELETE | P::NORMALIZE] {
+            let matcher = crate::SimpleMatcher::builder()
+                .add_word(process, 1, "a-b&beta")
+                .add_word(process, 2, "beta")
+                .build()
+                .unwrap();
+            assert!(matcher.compiled.identity.is_none());
+        }
     }
 }
