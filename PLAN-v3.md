@@ -1,14 +1,24 @@
 # Matcher v3 execution plan
 
-**Status** — Proposed experiments. Start with M0 and M1. Keep the v2 implementation as the reference until a replacement earns its place. No JIT, generated machine code, interpreter, new public configuration or version bump.
+**Mission** — Own Matcher v3 from investigation through implementation, verification and local commits. Start with M0 and M1, report the findings, then immediately pursue the highest-value experiment. Continue through the completion checklist below. No JIT, generated machine code, runtime interpreter, new public configuration or version bump.
 
-**Baseline** — `9b6767ac31c8f88cf4a9f0645d431e845eee8fd5` on the Matcher 2.0 branch. Read [DESIGN.md](DESIGN.md) for current behavior and [data/README.md](data/README.md) for corpus provenance. This document describes future work. The next session owns implementation.
+**Frozen v2** — `9b6767ac31c8f88cf4a9f0645d431e845eee8fd5`. Compare each candidate with both this revision and the last accepted implementation. Retire v1 comparisons.
+
+## Operating instructions for the executing session
+
+1. **Start or resume.** Read this whole plan, [DESIGN.md](DESIGN.md), [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md), [Justfile](Justfile), [data/README.md](data/README.md) and the relevant compiler, query, search, views and batch code. Inspect Git status and recent commits. Create `codex/matcher-v3` from the current tip containing this plan, or resume the existing v3 branch after checking its history. Keep the frozen revision for measurement. Preserve user changes. Never reset an existing branch to restart work.
+2. **Own the decisions.** Prioritize correctness and compatibility, representative end-to-end speed, single-core latency and throughput, maintainability, then build and memory costs. Reorder, replace or reject proposed designs when evidence warrants it. Decide ordinary dependencies, internal interfaces, experiments, tests and tradeoffs independently. Report progress and keep working without waiting for approval.
+3. **Divide the work.** The lead owns architecture, hypotheses, priorities, experimental controls and independent review. Use GPT-6 Luna when available for implementation, direct commands, builds, tests, profiling, measurements and data preparation. Parallelize independent tasks with separate write scopes. Run timings serially on an otherwise idle machine. If delegation is unavailable, continue locally. Use Rex and lean-ctx where available, Justfile with Forge for supported work and ordinary Cargo otherwise. Avoid new wrapper layers.
+4. **Keep changes local.** Commit accepted work in independently reversible steps. Remove only your own rejected experiments. Do not push, publish, change remotes or disrupt unrelated edits. Escalate only a required change to public semantics or concurrency, an irreversible or high-risk action, or a genuine blocker with no authorized workaround. Continue independent work when possible.
+5. **Manage usage.** If a reliable weekly remaining allowance is visible, check it at milestones. At roughly 5% remaining, stop starting experiments. Finish the current one if feasible, save evidence, commit verified changes and leave a precise resume note. If already near the limit at startup, checkpoint immediately. Never infer quota from elapsed time, token counts or a different usage window. When unavailable, use the technical completion criteria. Finish early when they are met. Never manufacture work to consume quota.
+
+Performance hypotheses are open-ended. Study relevant implementations and papers when useful, including Hyperscan, Vectorscan, regex-automata, Teddy and vectorized databases. Consider SWAR, SIMD, ILP, cache layout, precomputation, alternative automata and safe or justified unsafe Rust. Prefer established libraries when they fit. Explore allocator changes last. Keep hot paths direct and modules cohesive. Move decisions to compilation where possible and remove abstractions that only forward calls.
 
 ## What would justify v3?
 
 Reduce the work required to answer a query. Determine whether dictionary shape alone selects a good search index, whether transformations can stop sooner, and whether exhaustive queries spend time producing redundant evidence. Preserve fast paths that already win. A smaller change to v2 is a successful outcome if it closes most of the measured gap.
 
-The first deliverable is an experiment report. Run baseline measurements before adding instrumentation. For the first forced-backend sweep, keep one unmodified control in the same benchmark binary and verify its timing against the frozen executable. Do not start by introducing a new IR or rewriting the compiler.
+Run baseline measurements before adding instrumentation. For the first forced-backend sweep, keep one unmodified control in the same benchmark binary and verify its timing against the frozen executable. Do not start by introducing a new IR or rewriting the compiler.
 
 ```text
 build once
@@ -144,8 +154,32 @@ Do not implement the whole table by default. Re-rank after each result. SIMD and
 - **Release check.** Run just fmt-check, just lint-check, just test, the script tests from M0, just fuzz-smoke for changed parsing or unsafe scan paths, and a final full benchmark. Rebuild Python, Java and C through just test. Check default, serde and all features. Test concurrent readers and the explicit parallel path separately. The initial performance target is Apple Silicon. Report untested platforms honestly.
 - **Rollback.** Use one independently revertible commit per accepted optimization. Keep a fully correct primary path. Remove losing code and temporary knobs, retain useful differential tests. Update DESIGN.md only for shipped architectural changes. Keep the public interface and the existing three benchmark tiers stable.
 
-## Handoff after every milestone
+## Continuous execution and review
 
-Record the baseline and candidate revisions, exact commands, target profile samples, workloads, correctness checks, absolute and relative timings, build and memory costs, regressions, keep/revert decision and next hypothesis. Link local run directories and summarize decisive numbers in the handoff so another machine can reproduce them. Stop when no remaining hypothesis has a broad measurable payoff.
+For each experiment, profile or isolate a cost, state a falsifiable hypothesis and estimate its reach. Build the smallest comparison, prove correctness, then time it. Keep, simplify or revert the change. A failed experiment rules out a direction and frees the next one to start. After M1 report current versus best fixed, per-goal and oracle performance, then run the best justified next experiment. Report milestones without pausing for approval.
 
-**First session assignment** — Complete M0 and M1, then report the gap between current selection, best fixed backend, per-goal choice and oracle. Recommend exactly one next experiment based on that evidence. No production rewrite is required to complete this assignment.
+**Report after each meaningful result.** In Chinese, briefly explain the bottleneck, supporting evidence, change, before/after numbers and cumulative speedup against frozen v2. Include regressions, memory, build time, complexity, correctness checks, the decision and the next hypothesis with its rationale. Mark unmeasured costs explicitly. A simple repeatable 5% win can be useful. Avoid extra branches for rare inputs or a few nanoseconds. Never optimize for a target multiplier.
+
+**Keep a research log.** Append concise entries to `scripts/bench_records/v3/PROGRESS.md` (ignored locally). Record revisions, commands, fixture and proof hashes, profile and timing paths, decisive numbers, rejected approaches, unresolved risks and the next action. Read it when resuming and verify it against Git. Summarize durable conclusions in commit messages and the final report. Keep experiment history out of DESIGN.md.
+
+**Every 3–5 meaningful experiments**, including rejected ones, pause implementation for an architecture review. Reassess the following questions, record the decision, remove redundant code and continue autonomously.
+
+1. If designing from scratch today, would we choose this architecture?
+2. What costly work can disappear entirely?
+3. Could another algorithm beat further tuning of this one?
+4. Where would more precomputation or memory buy meaningful speed?
+5. Is an existing design hiding a simpler solution?
+6. What speed and complexity would we lose by deleting a recent module?
+7. Has the most valuable remaining problem changed?
+
+## Completion and handoff
+
+When the initial plan runs out, inspect the latest profiles and revisit the assumptions above. Pursue newly discovered high-value opportunities. Close the goal only after checking all of the following.
+
+- M0 and M1 have reproducible results. Each major remaining direction has a measured outcome or a specific evidence-based reason to defer it. Remaining gains are marginal, narrow or disproportionately complex.
+- Every retained change passes the verification rules above. An independent architecture and code review has checked the combined result, with cleanup and retesting complete. Use a separate reviewer when available, otherwise perform a fresh review against the frozen diff.
+- Rust feature combinations, Python, Java, C, script tests, relevant fuzzing, lint, documentation and final full benchmarks pass. Record outstanding failures honestly and keep working on fixable issues.
+- README and DESIGN.md match the shipped behavior. Keep DESIGN.md concise and in English, with ASCII or Mermaid diagrams explaining the final architecture and performance principles. Commit all accepted work locally.
+- Deliver a v2 versus v3 report by query and workload family, including absolute timings, ratios, build time, memory, architectural changes, regressions, rejected designs, limitations and future work. Include exact revisions and reproduction commands.
+
+On a quota pause or unavoidable blocker, label the work incomplete. Record the current branch and commit, pending changes, last successful checks, remaining risks and the next command. Resume from that checkpoint.
