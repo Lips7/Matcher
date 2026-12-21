@@ -125,7 +125,7 @@ impl Compiled {
     pub(crate) fn final_candidates(&self) -> bool {
         matches!(
             self.evaluation_plan,
-            EvaluationPlan::Direct | EvaluationPlan::Masked(_)
+            EvaluationPlan::Direct | EvaluationPlan::Masked(_) | EvaluationPlan::Anchored(_)
         )
     }
 

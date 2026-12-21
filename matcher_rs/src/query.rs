@@ -51,12 +51,7 @@ impl Compiled {
         if let ControlFlow::Break(witness) = self.search::<true>(text, scratch) {
             return Some(rules[witness].matching());
         }
-        scratch
-            .candidates
-            .iter()
-            .copied()
-            .find(|&idx| !scratch.is_vetoed(idx))
-            .map(|idx| rules[idx].matching())
+        self.matches(scratch).next()
     }
 
     pub(crate) fn all<'a>(
@@ -106,6 +101,11 @@ impl Compiled {
             // per-view counters are needed, even for exhaustive queries.
             scratch.candidates.clear();
             return self.search_masked::<EXISTS>(text, scratch, plan);
+        }
+        if let Some(plan) = self.anchor_plan() {
+            // The anchor scan resolves vetoes itself and needs no result slots.
+            scratch.candidates.clear();
+            return self.search_anchors(text, scratch, plan);
         }
         scratch.start(if !EXISTS && self.direct_proofs() {
             0
@@ -190,16 +190,13 @@ impl Compiled {
         scratch.projection.text.recycle(view);
         let seen = &scratch.segments;
         let rules = self.general_rules();
-        scratch.candidates.retain(|&local| {
-            let (positive, veto) = plan
-                .rule_terms(local)
-                .split_at(rules[group.rules[local]].positive);
+        scratch.candidates.retain_mut(|id| {
+            let local = *id;
+            *id = group.rules[local];
+            let (positive, veto) = plan.rule_terms(local).split_at(rules[*id].positive);
             positive.iter().all(|&t| seen[t].epoch == epoch)
                 && veto.iter().all(|&t| seen[t].epoch != epoch)
         });
-        for local in &mut scratch.candidates {
-            *local = group.rules[*local];
-        }
         ControlFlow::Continue(())
     }
 
@@ -212,8 +209,6 @@ impl Compiled {
         if !EXISTS && self.direct_proofs() {
             // One view and no vetoes: each completed rule can be recorded once.
             self.search_views::<false, FACTS, false, true>(text, scratch, facts)
-        } else if let Some(plan) = self.anchor_plan() {
-            self.search_anchors(text, scratch, plan)
         } else if self.shared_prefixes.is_empty() {
             self.search_views::<EXISTS, FACTS, false, false>(text, scratch, facts)
         } else {
