@@ -5,8 +5,8 @@
 ### Breaking matcher API
 
 - Use uppercase Rust transform names and `Transform::checked(bits)`. The
-  `serde` feature now reads and writes `Matcher` directly. Java preserves
-  the serialized rule table format without retaining a duplicate copy.
+  `serde` feature now reads and writes `Matcher` directly. Rebuild from the
+  rule table when migrating old Java serialized objects.
 - Python exposes `Transform` as an `IntFlag`. Metadata and serialization
   use canonical flags. Java rejects unpaired surrogates in rules and input.
 
