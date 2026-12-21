@@ -166,7 +166,12 @@ impl Compiled {
             // the whole document before allowing that candidate to escape.
             let proof =
                 self.search_views::<false, false, false, true>(text, scratch, &mut Vec::new());
-            if proof.is_break() && memchr::memmem::find(text.as_bytes(), veto.as_bytes()).is_some()
+            // Skip the impossible prefix before setting up a substring
+            // search. Parsed veto literals are always nonempty.
+            if proof.is_break()
+                && memchr::memchr(veto.as_bytes()[0], text.as_bytes()).is_some_and(|start| {
+                    memchr::memmem::find(&text.as_bytes()[start..], veto.as_bytes()).is_some()
+                })
             {
                 scratch.candidates.clear();
                 return ControlFlow::Continue(());

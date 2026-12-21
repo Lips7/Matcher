@@ -101,10 +101,11 @@ and merges satisfied segment IDs across views.
 
 For a single raw rule with one unguarded, non-repeated literal veto, a
 long input may contain many redundant positive hits. Once the positive
-proof is complete, the evaluator can check the veto with a substring search
-over the entire input before returning any result. Position queries first
-finish the window that can still improve the winning range. If they reach
-the end, the scan itself has already checked the veto.
+proof is complete, the evaluator checks the entire input for the veto,
+skipping bytes before its first possible start. Position queries finish
+the window that can still improve the winning range. An observed veto
+immediately disqualifies the rule, even at the window boundary. A scan
+that reaches the end has already checked the veto.
 
 Exhaustive result order is unspecified. `process_into` appends to the caller's
 buffer. [Scratch](matcher_rs/src/query/scratch.rs) is thread local. Epochs

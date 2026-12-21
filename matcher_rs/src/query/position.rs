@@ -150,11 +150,11 @@ impl Compiled {
             let scan = group.visit(view.text(), |segment_id, span| {
                 // Once all thresholds have witnesses, no later hit can start
                 // before their last end when the maximum width is accounted
-                // for.
-                if span.end >= stop_at {
+                // for. A veto at the horizon still invalidates the proof.
+                let segment = &group.segments[segment_id];
+                if span.end >= stop_at && !segment.negative {
                     return ControlFlow::Break(());
                 }
-                let segment = &group.segments[segment_id];
                 let global = group.rules[segment.local_rule];
                 if !scratch.is_vetoed(global) {
                     if segment.negative {

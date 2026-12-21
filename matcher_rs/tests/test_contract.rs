@@ -1137,6 +1137,10 @@ fn raw_vetoes_preserve_query_results_at_scan_boundaries() {
             .build()
             .unwrap()
     };
+    let sparse = build("needle~否决");
+    let text = format!("needle{}", "同".repeat(4096));
+    check(&sparse, &text, Some(0..6));
+    check(&sparse, &format!("{text}否决"), None);
     let raw = build("alpha&beta~veto");
     let dense = "alpha beta ".repeat(1000);
     check(&raw, &dense, Some(0..10));
