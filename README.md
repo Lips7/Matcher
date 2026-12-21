@@ -102,6 +102,13 @@ for plain Cargo or `MATCHER_BACKEND=forge` to require Forge. CI uses Cargo.
 
 ## Performance
 
+Build once and reuse the matcher across requests. Eligible mixed ASCII/CJK
+literal dictionaries can retain a second byte DFA for exhaustive searches.
+This trades higher construction time and memory for throughput. The extra
+index has a 64 MiB budget. Early exits, positions and callbacks keep the
+character scanner. Use `heap_bytes()` to estimate retained Rust heap storage
+and measure peak memory separately during construction.
+
 Run `just bench-quick` for a smoke run, `just bench` for the standard suite,
 or `just bench-full` for extended coverage. The runner writes
 `results.tsv`, `comparison.tsv`, `report.md`, and `metadata.json` under
