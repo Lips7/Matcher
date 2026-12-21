@@ -1,4 +1,3 @@
-//! Rule masks for a single view with up to three positive segments per rule.
 use std::ops::ControlFlow;
 
 use super::Group;
@@ -6,15 +5,13 @@ use crate::{search::Index, syntax::UNCONDITIONAL};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct RuleMasks {
-    /// Indexed by pattern ID. The fourth lane contains all veto subscribers.
+    // Indexed by pattern ID. The fourth lane contains all veto subscribers.
     patterns: Vec<[u64; 4]>,
     initial: [u64; 3],
     no_veto: u64,
 }
 
 impl RuleMasks {
-    /// Return proven local rule bits. Existence queries may stop at the
-    /// first irrevocable proof, before all other rules have been resolved.
     pub(crate) fn prove<const EXISTS: bool>(&self, index: &Index, view: &str) -> u64 {
         let mut masks = [self.initial[0], self.initial[1], self.initial[2], 0];
         let found = index.occurrences(view, |term, _| {
@@ -150,8 +147,6 @@ mod tests {
         }
     }
 
-    // These expressions have distinct segments and no boundary constraints.
-    // The oracle checks each segment directly against the original text.
     fn satisfied(expr: &str, text: &str) -> bool {
         let mut parts = expr.split('~');
         let positives = parts.next().unwrap();

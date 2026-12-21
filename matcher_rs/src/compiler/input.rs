@@ -1,5 +1,3 @@
-//! Source-dependent group selection for dictionaries with multiple views.
-
 use std::collections::BTreeSet;
 
 use super::{Compiled, CompiledRule, Group};
@@ -8,10 +6,10 @@ use crate::{
     views::{Required, Transform},
 };
 
-/// Return the views required by a rule, retaining the raw fast path for
-/// alternative-only existence queries. Deletion preserves every occurrence
-/// of a stable literal, including multiplicity and original endpoints.
-/// Word boundaries can change even when the literal itself survives.
+// Return the views required by a rule, retaining the raw fast path for
+// alternative-only existence queries. Deletion preserves every occurrence
+// of a stable literal, including multiplicity and original endpoints.
+// Word boundaries can change even when the literal itself survives.
 pub(super) fn rule_views(
     transform: Transform,
     segments: &[Segment],
@@ -132,7 +130,6 @@ impl Compiled {
                 } else {
                     &mut delete
                 };
-                // Reuse the source mask when shared views already computed it.
                 if *unchanged.get_or_insert_with(|| match mask {
                     Some(mask) => {
                         mask & (pipeline & (Transform::VARIANT_NORM | Transform::DELETE)).bits()

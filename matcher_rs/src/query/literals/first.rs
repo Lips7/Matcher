@@ -1,5 +1,3 @@
-//! Positional queries over unconditional literals.
-
 use std::ops::{ControlFlow, Range};
 
 use super::PREFIX_BYTES;

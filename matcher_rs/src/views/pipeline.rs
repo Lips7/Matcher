@@ -32,8 +32,6 @@ impl Transform {
         })
     }
 
-    /// Feed a bounded input prefix through a single transformation. A positive
-    /// witness is sound even if the rest of the view is never produced.
     pub(crate) fn probe_prefix(
         self,
         text: &str,
@@ -65,9 +63,9 @@ impl Transform {
         false
     }
 
-    /// Compose multiple scalar mappings over a bounded source prefix without
-    /// materializing intermediate transformed strings. `None` means the work
-    /// or output budget was exhausted and requires the exact fallback.
+    // Compose multiple scalar mappings over a bounded source prefix without
+    // materializing intermediate transformed strings. `None` means the work
+    // or output budget was exhausted and requires the exact fallback.
     pub(crate) fn probe_prefix_fused(
         self,
         text: &str,
@@ -136,9 +134,9 @@ impl Transform {
             && !may_change(text, bits)
     }
 
-    /// Map nonempty hits through one transformation stage.
-    /// Reuse the last start scalar for nearby hits. Overlapping patterns
-    /// can begin earlier despite ending later, so rewind on a backward start.
+    // Map nonempty hits through one transformation stage.
+    // Reuse the last start scalar for nearby hits. Overlapping patterns
+    // can begin earlier despite ending later, so rewind on a backward start.
     pub(crate) fn source_ranges(
         self,
         input: &str,
@@ -164,10 +162,6 @@ impl Transform {
         }
     }
 
-    /// Recover source scalars covering a nonempty single-stage output hit.
-    /// Walking backwards skips output after the hit. The first scalar whose
-    /// output crosses that skip supplies the end; the scalar reaching the
-    /// skip plus hit length supplies the start. Deleted scalars add no width.
     pub(crate) fn source_range_from_end(
         self,
         input: &str,

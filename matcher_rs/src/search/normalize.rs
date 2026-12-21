@@ -1,5 +1,3 @@
-//! Bounded ASCII normalization for a single literal.
-
 use std::ops::Range;
 
 use memchr::memmem::Finder;
@@ -14,8 +12,8 @@ pub(crate) enum NormalizeScan {
 }
 
 impl Index {
-    /// Search ASCII windows, leaving enough source bytes for a match spanning
-    /// the first non-ASCII scalar. Resume always points to a UTF-8 boundary.
+    // Search ASCII windows, leaving enough source bytes for a match spanning
+    // the first non-ASCII scalar. Resume always points to a UTF-8 boundary.
     pub(crate) fn normalize_scan(&self, text: &str) -> NormalizeScan {
         if text.as_bytes().first().is_some_and(|byte| !byte.is_ascii()) {
             return NormalizeScan::Resume(0);

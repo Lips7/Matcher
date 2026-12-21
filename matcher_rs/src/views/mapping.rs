@@ -41,7 +41,6 @@ include!(concat!(env!("OUT_DIR"), "/normalize_ascii_lowercase.rs"));
 static BMP_MASK: &[u8; 0x10000] =
     include_bytes!(concat!(env!("OUT_DIR"), "/transform_bmp_mask.bin"));
 
-/// Collect stages that could change a scalar in the original input.
 pub(super) fn change_mask(text: &str) -> u8 {
     let mut mask = 0;
     for ch in text.chars() {
@@ -54,8 +53,8 @@ pub(super) fn change_mask(text: &str) -> u8 {
     mask
 }
 
-/// Return false only when every scalar is unchanged by all selected stages.
-/// An astral scalar conservatively requires the full transform pipeline.
+// Return false only when every scalar is unchanged by all selected stages.
+// An astral scalar conservatively requires the full transform pipeline.
 pub(crate) fn may_change(text: &str, bits: u8) -> bool {
     text.chars().any(|ch| {
         let code = ch as usize;
@@ -63,7 +62,6 @@ pub(crate) fn may_change(text: &str, bits: u8) -> bool {
     })
 }
 
-/// Check stage membership directly for ASCII input.
 pub(super) fn may_change_ascii(text: &str, bits: u8) -> bool {
     text.bytes().any(|byte| BMP_MASK[byte as usize] & bits != 0)
 }
@@ -220,8 +218,8 @@ fn trim_blocks(len: usize, unchanged: impl Fn(std::ops::Range<usize>) -> bool) -
     (left, right)
 }
 
-/// Keep the backing pool with a projected edit so short writes can
-/// safely read past the replacement, even when the edit is buffered.
+// Keep the backing pool with a projected edit so short writes can
+// safely read past the replacement, even when the edit is buffered.
 pub(super) struct Replacement {
     value: &'static str,
     stage: &'static Mapping,
@@ -483,7 +481,7 @@ mod tests {
 
     #[test]
     fn generated_mask_matches_every_mapping() {
-        for (stage, process) in [
+        for (stage, flag) in [
             (&VARIANT, Transform::VARIANT_NORM),
             (&DELETE, Transform::DELETE),
             (&NORMALIZE, Transform::NORMALIZE),
@@ -491,7 +489,7 @@ mod tests {
             (&ROMANIZE_CHAR, Transform::ROMANIZE_CHAR),
             (&EMOJI, Transform::EMOJI_NORM),
         ] {
-            assert_eq!(stage.bit, process.bits());
+            assert_eq!(stage.bit, flag.bits());
             let mut mapped = String::new();
             for code in 0..=0x10ffff {
                 let Some(ch) = char::from_u32(code as u32) else {

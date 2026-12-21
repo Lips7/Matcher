@@ -1,13 +1,9 @@
-//! Compilation for dictionaries of independent raw literals.
-
 #[cfg(test)]
 use std::borrow::Cow;
 
 use super::{Compiled, EvaluationPlan, ExistencePlan, Group, RuleSpec, RuleStore};
 use crate::{MatcherError, RuleId, search::Index, views::Transform};
 
-/// Raw rules in index pattern order. Ends are byte offsets into one UTF-8
-/// buffer.
 pub(crate) struct PackedRules {
     text: String,
     ids: Vec<RuleId>,
@@ -86,12 +82,10 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
         return Ok(None);
     }
 
-    // The builder has already validated global ID uniqueness.
     specs.sort_unstable_by(|a, b| a.expression.cmp(&b.expression));
     if specs.windows(2).any(|w| w[0].expression == w[1].expression) {
         return Ok(None);
     }
-    // Check offset capacity before allocating either automaton.
     let Some(bytes) = PackedRules::text_bytes(specs) else {
         return Ok(None);
     };

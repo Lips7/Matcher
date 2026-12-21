@@ -1,3 +1,4 @@
+#![cfg_attr(doctest, doc = include_str!("../README.md"))]
 #![cfg_attr(
     all(target_arch = "aarch64", not(target_vendor = "apple")),
     feature(stdarch_aarch64_sve)

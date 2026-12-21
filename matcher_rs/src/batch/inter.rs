@@ -1,5 +1,3 @@
-//! A batch of plain literals shares one immutable DFA across all workers.
-
 use aho_corasick::{
     automaton::{Automaton, StateID},
     dfa::DFA,
@@ -13,7 +11,6 @@ use crate::{
 
 const MIN_BATCH: usize = 8;
 
-// Early queries always use the primary scanner.
 fn eligible<'a>(texts: &[&str], compiled: &'a Compiled) -> Option<BatchDfa<'a>> {
     if texts.len() < MIN_BATCH {
         return None;
@@ -68,7 +65,6 @@ pub(super) fn exhaustive<'a>(
     let batch = rules
         .exhaustive_index(&compiled.groups[0].index)
         .batch_dfa()?;
-    // Long documents already interleave their own lanes in the fallback.
     texts
         .iter()
         .any(|text| text.len() < MIN_BLOCK_BYTES)

@@ -345,13 +345,13 @@ fn reused_state_does_not_cross_inputs_or_threads() {
 
 #[test]
 fn transformed_literal_probe_and_fallback_agree_with_full_search() {
-    for (process, pattern, original_match, noise) in [
+    for (transform, pattern, original_match, noise) in [
         (Pt::ROMANIZE, "zhong", "中", "無"),
         (Pt::DELETE, "xxy", "xx-y", "-"),
         (Pt::NORMALIZE, "ababac", "ＡＢＡＢＡＢＡＣ", "z"),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, process, pattern)
+            .add_rule(1, transform, pattern)
             .build()
             .unwrap();
         for text in [
@@ -361,7 +361,11 @@ fn transformed_literal_probe_and_fallback_agree_with_full_search() {
             noise.repeat(400),
         ] {
             let exhaustive = !matcher.match_ids(&text).is_empty();
-            assert_eq!(matcher.is_match(&text), exhaustive, "{process:?} {text:?}");
+            assert_eq!(
+                matcher.is_match(&text),
+                exhaustive,
+                "{transform:?} {text:?}"
+            );
             assert_eq!(matcher.find(&text).is_some(), exhaustive);
         }
     }
@@ -369,13 +373,13 @@ fn transformed_literal_probe_and_fallback_agree_with_full_search() {
 
 #[test]
 fn transformed_literals_match_across_input_lengths() {
-    for (process, pattern, witness, noise) in [
+    for (transform, pattern, witness, noise) in [
         (Pt::VARIANT_NORM | Pt::ROMANIZE, "yi", "異", "😂"),
         (Pt::DELETE | Pt::NORMALIZE, "ab", "Ａ\0Ｂ", "Ａ"),
         (Pt::ROMANIZE | Pt::EMOJI_NORM, "grinning_face", "😀", "◕"),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, process, pattern)
+            .add_rule(1, transform, pattern)
             .build()
             .unwrap();
         let prefix = noise.repeat(4096);
@@ -384,7 +388,7 @@ fn transformed_literals_match_across_input_lengths() {
             (format!("{prefix}{witness}"), true),
             (prefix, false),
         ] {
-            assert_eq!(matcher.is_match(&text), expected, "{process:?}");
+            assert_eq!(matcher.is_match(&text), expected, "{transform:?}");
             assert_eq!(!matcher.match_ids(&text).is_empty(), expected);
             assert_eq!(matcher.find_any(&text).is_some(), expected);
             assert_eq!(matcher.find(&text).is_some(), expected);
@@ -793,7 +797,7 @@ fn raw_dictionary_sizes_preserve_unique_results() {
 
 #[test]
 fn transformed_queries_preserve_source_ranges_and_append() {
-    for (process, rule, text, expected) in [
+    for (transform, rule, text, expected) in [
         (
             Pt::NORMALIZE,
             "needle",
@@ -834,7 +838,7 @@ fn transformed_queries_preserve_source_ranges_and_append() {
         (Pt::DELETE, "abc", "xxa-b-c".to_owned(), Some(2..7)),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(7, process, rule)
+            .add_rule(7, transform, rule)
             .build()
             .unwrap();
         let hits = matcher.match_ids(&text);
@@ -891,20 +895,20 @@ fn transformed_literal_groups_agree_for_every_pipeline() {
     ];
     for bits in 1u8..64 {
         // The six transformation flags occupy bits 1 through 6.
-        let process = Pt::from_bits_retain(bits << 1);
+        let transform = Pt::from_bits_retain(bits << 1);
         let matcher = Matcher::builder()
-            .add_rule(1, process, "needle|ffi")
-            .add_rule(2, process, "中文|zhong")
-            .add_rule(3, process, "grinning_face|ab")
+            .add_rule(1, transform, "needle|ffi")
+            .add_rule(2, transform, "中文|zhong")
+            .add_rule(3, transform, "grinning_face|ab")
             .build()
             .unwrap();
         for text in &texts {
             let hits = matcher.match_ids(text);
-            assert_eq!(matcher.is_match(text), !hits.is_empty(), "{process:?}");
+            assert_eq!(matcher.is_match(text), !hits.is_empty(), "{transform:?}");
             let found = matcher.find_any(text);
-            assert_eq!(found.is_some(), !hits.is_empty(), "{process:?}");
+            assert_eq!(found.is_some(), !hits.is_empty(), "{transform:?}");
             if let Some(found) = found {
-                assert!(hits.contains(&found), "{process:?}: {found:?}");
+                assert!(hits.contains(&found), "{transform:?}: {found:?}");
             }
         }
     }

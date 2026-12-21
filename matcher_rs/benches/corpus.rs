@@ -44,8 +44,8 @@ fn parse() -> (fixtures::Options, bool, bool) {
 fn build(case: &fixtures::Case) -> Matcher {
     case.rules
         .iter()
-        .fold(Matcher::builder(), |builder, (process, id, word)| {
-            builder.add_rule(*id, *process, word)
+        .fold(Matcher::builder(), |builder, (transform, id, word)| {
+            builder.add_rule(*id, *transform, word)
         })
         .build()
         .expect("valid corpus rules")

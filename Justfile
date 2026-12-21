@@ -127,7 +127,7 @@ fuzz-smoke:
     trap 'rm -rf "$corpus_dir"' EXIT
     cp -R fuzz/corpus/. "$corpus_dir/"
     cargo fuzz run fuzz_matcher_new "$corpus_dir/fuzz_matcher_new" -- -runs=100
-    cargo fuzz run fuzz_text_process "$corpus_dir/fuzz_text_process" -- -runs=100
+    cargo fuzz run fuzz_transformed_queries "$corpus_dir/fuzz_transformed_queries" -- -runs=100
 
 coverage:
     cargo tarpaulin -p matcher_rs --fail-under 75 --out xml --exclude-files 'matcher_rs/benches/*'

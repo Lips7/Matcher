@@ -21,7 +21,6 @@ impl fmt::Display for RuleError {
 
 impl Error for RuleError {}
 
-/// Truth table indexed by (left word edge, right word edge).
 pub(crate) type Guard = u8;
 pub(crate) const UNCONDITIONAL: Guard = 0b1111;
 

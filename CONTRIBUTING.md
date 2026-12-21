@@ -85,8 +85,24 @@ run of the same tier as the baseline. Positive deltas mean slower or larger.
 
 Keep the machine idle and run one comparison at a time. Check result proofs
 before interpreting timing differences. Compare identical fixtures, queries,
-toolchains and backends; record commit IDs and machine details alongside the
+toolchains and backends. Record commit IDs and machine details alongside the
 measurements. Report construction time and memory where relevant.
+
+Run `just profile CASE QUERY 3` with samply installed, for example
+`just profile compound-dense find 1`. Use `just fuzz-smoke` for short
+runs against temporary copies of both seed corpora.
+
+## Release checks
+
+Preview with `scripts/bump-version.sh --dry-run X.Y.Z`. The actual command
+updates manifests, lockfiles, Maven coordinates and the changelog. Check
+the diff before committing. Run `just lint-check`, `just test` and
+`just fuzz-smoke` before publishing.
+
+Build one wheel in a clean `matcher_py/dist` with
+`uv run maturin build --release --out dist` from `matcher_py`. In a disposable
+environment for that Python version, run `python -I ../scripts/smoke_wheel.py`.
+It installs the wheel and checks matching and serialization in isolation.
 
 ## Project Structure
 

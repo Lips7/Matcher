@@ -192,7 +192,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
         ]
         .into_iter()
         .enumerate()
-        .map(|(id, (process, word))| (process, id as u32, word.to_owned()))
+        .map(|(id, (transform, word))| (transform, id as u32, word.to_owned()))
         .collect();
         cases.push(Case {
             name: "zh-short-mixed",

@@ -1,5 +1,3 @@
-//! Ordered batch execution. Parallelism is explicitly requested by the caller.
-
 mod inter;
 use crate::{Match, Matcher, RuleId};
 

@@ -1,4 +1,4 @@
-//! x86 byte scans. The caller validates ASCII before dispatch.
+// Callers validate ASCII before dispatch.
 
 #[inline]
 pub(super) fn has_uppercase(bytes: &[u8]) -> bool {

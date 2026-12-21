@@ -1,6 +1,3 @@
-//! Find the earliest literal by start, then end, without scanning past the
-//! winner.
-
 use std::ops::ControlFlow;
 
 use aho_corasick::{Input, automaton::OverlappingState};
@@ -11,10 +8,10 @@ use super::{Backend, Index};
 type Hit = (usize, usize, usize);
 
 impl Index {
-    /// A hit at the first matching end can lose only to a containing
-    /// literal that starts earlier. Inside that literal it must also be
-    /// among the earliest-ending hits. Include all ties, regardless of
-    /// automaton output order. At most one hit per start shares that end.
+    // A hit at the first matching end can lose only to a containing
+    // literal that starts earlier. Inside that literal it must also be
+    // among the earliest-ending hits. Include all ties, regardless of
+    // automaton output order. At most one hit per start shares that end.
     pub(crate) fn prepare_first(&mut self, literals: &[&str]) {
         if !matches!(self, Self::Charwise(_) | Self::Bytewise(_)) || self.equal_width_automaton() {
             return;

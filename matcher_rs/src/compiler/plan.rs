@@ -1,5 +1,3 @@
-//! Choose shortcuts for existence checks and evidence collection independently.
-
 use super::{AnchorPlan, Compiled, CompiledRule, Group, RuleMasks};
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
@@ -99,10 +97,7 @@ impl EvaluationPlan {
     }
 }
 
-// Keep eligibility and execution in sync for ordinary and positional queries.
 impl Compiled {
-    /// On short inputs, finishing the original scan is cheaper than starting
-    /// a separate veto search after the positive proof.
     #[inline]
     pub(crate) fn deferred_veto(&self, text: &str) -> Option<&str> {
         match &self.evaluation_plan {

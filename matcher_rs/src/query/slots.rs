@@ -1,4 +1,3 @@
-//! Sparse or direct storage for positional evidence in reusable query scratch.
 use std::{collections::HashMap, iter::from_fn};
 
 pub(super) struct Slots<T> {

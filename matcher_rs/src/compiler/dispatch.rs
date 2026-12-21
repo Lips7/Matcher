@@ -1,5 +1,3 @@
-//! Runtime visitation and subscriber dispatch for group indexes.
-
 use std::ops::{ControlFlow, Range};
 
 use super::{ALL_GUARDS_ACCEPT_CLASS, Group, LiteralHit};
@@ -17,8 +15,6 @@ impl LiteralHit<'_> {
 }
 
 impl Group {
-    /// ASCII normalization only changes letter case and preserves byte offsets.
-    /// Other inputs still use the full projection.
     #[inline]
     pub(crate) fn search_pipeline(&self, text: &str) -> Transform {
         if self.ascii_folded && text.is_ascii() {
@@ -28,20 +24,17 @@ impl Group {
         }
     }
 
-    /// In a general dictionary, empty segments mean direct rule postings.
     pub(crate) fn literal_only(&self) -> bool {
         self.segments.is_empty()
     }
 
-    /// Every rule needs exactly one unconditional occurrence of the sole
-    /// literal in this index.
     #[inline]
     pub(crate) fn single_literal_proof(&self) -> bool {
         self.literal_proof
     }
 
-    /// Caller must prove all rules are unconditional literals. A prefix miss
-    /// says nothing about matches crossing the cut.
+    // Caller must prove all rules are unconditional literals. A prefix miss
+    // says nothing about matches crossing the cut.
     pub(crate) fn early_literal_rule(&self, text: &str) -> Option<usize> {
         if self.literal_proof || self.pipeline == Transform::NONE || text.len() < 4096 {
             return None;
@@ -93,8 +86,8 @@ impl Group {
         classes
     }
 
-    /// Enumerate exact hits without applying guards. The compiler must
-    /// prove that all subscribers have one unconditional positive segment.
+    // Enumerate exact hits without applying guards. The compiler must
+    // prove that all subscribers have one unconditional positive segment.
     #[inline]
     pub(crate) fn visit_literal_hits<B>(
         &self,

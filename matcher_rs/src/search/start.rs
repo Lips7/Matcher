@@ -1,5 +1,3 @@
-//! Safe starting offsets for byte and character automata.
-
 use memchr::memmem::Finder;
 
 pub(crate) enum Start {
@@ -46,8 +44,8 @@ impl Start {
     }
 }
 
-/// All patterns start with a non-ASCII scalar. Skipped ASCII blocks end on
-/// UTF-8 boundaries, so the original byte offsets remain valid.
+// All patterns start with a non-ASCII scalar. Skipped ASCII blocks end on
+// UTF-8 boundaries, so the original byte offsets remain valid.
 #[inline]
 pub(super) fn ascii_prefix(text: &str) -> Option<(usize, &str)> {
     let bytes = text.as_bytes();

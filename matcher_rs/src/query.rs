@@ -1,5 +1,3 @@
-//! Query-specific evidence and scratch storage.
-
 mod literals;
 mod position;
 mod scratch;
@@ -110,8 +108,6 @@ impl Compiled {
             }
             return proof;
         }
-        // A short input has little opportunity to repeat a high-fanout
-        // occurrence. Choose the direct path before touching fact scratch.
         const MIN_FACT_INPUT: usize = 64;
         if !self.has_shared_facts || text.len() < MIN_FACT_INPUT {
             return self.search_inner::<EXISTS, false>(text, scratch, &mut Vec::new());

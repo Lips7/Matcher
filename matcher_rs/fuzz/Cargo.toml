@@ -23,8 +23,8 @@ path = "fuzz_targets/fuzz_matcher_new.rs"
 doc = false
 
 [[bin]]
-name = "fuzz_text_process"
-path = "fuzz_targets/fuzz_text_process.rs"
+name = "fuzz_transformed_queries"
+path = "fuzz_targets/fuzz_transformed_queries.rs"
 doc = false
 
 [workspace]

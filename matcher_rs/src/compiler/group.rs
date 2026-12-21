@@ -1,5 +1,3 @@
-//! Construction of group indexes and subscriptions.
-
 use std::num::NonZeroUsize;
 
 use super::{CompiledRule, CompiledSegment, Group, Subscriber};
@@ -17,8 +15,6 @@ impl Group {
         parsed: &[Vec<Segment>],
         rule_meta: &[CompiledRule],
     ) -> Result<Self, MatcherError> {
-        // A complex rule in another view does not require segment counters
-        // here. Every posting in this group can point straight to its rule.
         let literal_exists = rules.iter().all(|&id| {
             matches!(&parsed[id][..], [s] if !s.negative && s.threshold == 1 &&
                 s.alternatives.iter().all(|t| t.guard == UNCONDITIONAL))
@@ -94,7 +90,6 @@ impl Group {
             } else {
                 None
             };
-            // Leave groups without shared facts free of a second index.
             if slot.is_some() || !fact_slots.is_empty() {
                 fact_slots.resize(literals.len(), None);
                 fact_slots.push(slot);
@@ -104,8 +99,6 @@ impl Group {
             dispatch.push(start..subscribers.len());
         }
         drop(by_literal);
-        // Literal proofs require one unconditional, positive hit per rule.
-        // A sole indexed literal therefore proves every subscriber at once.
         let literal_proof = literal_exists && literals.len() == 1;
         const GUARDED_FANOUT: usize = 8;
         let guarded_rules = (literals.len() == 1

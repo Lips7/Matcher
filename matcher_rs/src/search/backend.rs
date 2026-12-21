@@ -1,6 +1,3 @@
-//! Own either the selected DFA or the general Aho-Corasick backend.
-//! A direct DFA exposes transitions without retaining a second automaton.
-
 use std::ops::{ControlFlow, Range};
 
 use aho_corasick::{

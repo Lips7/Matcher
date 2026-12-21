@@ -11,8 +11,8 @@ use super::{
 
 const CACHE_SPANS: usize = 4_096;
 
-/// The source projection is identity while spans is empty. Replacement spans
-/// are constant, while copied spans retain a byte-for-byte displacement.
+// The source projection is identity while spans is empty. Replacement spans
+// are constant, while copied spans retain a byte-for-byte displacement.
 pub(crate) struct Projected<'a> {
     pub text: Cow<'a, str>,
     spans: Vec<Span>,
@@ -88,8 +88,6 @@ impl<'a> Projected<'a> {
         }
     }
 
-    /// Continue a one-stage projection from a source prefix after a bounded
-    /// probe misses, without transforming the prefix twice.
     pub(crate) fn resume_one_stage(
         &mut self,
         pipeline: Transform,
@@ -175,7 +173,6 @@ impl<'a> Projected<'a> {
         }
     }
 
-    /// Apply the remaining stages while retaining source coordinates.
     pub(crate) fn then(&self, pipeline: Transform, buffer: &mut ProjectionBuffer) -> Option<Self> {
         let mut result: Option<Self> = None;
         for stage in pipeline.stages() {
@@ -193,7 +190,6 @@ impl<'a> Projected<'a> {
         result
     }
 
-    /// Keep bounded allocations for the next full positional projection.
     pub(crate) fn recycle(self, buffer: &mut ProjectionBuffer) {
         buffer.text.recycle(self.text);
         let mut spans = self.spans;
@@ -208,7 +204,6 @@ impl<'a> Projected<'a> {
         }
     }
 
-    /// Whether view offsets already refer to the same source bytes.
     pub(crate) fn has_identity_offsets(&self) -> bool {
         self.spans.is_empty()
     }

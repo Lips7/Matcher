@@ -1,4 +1,3 @@
-//! Byte Daachorse index for large, diverse ASCII and mixed dictionaries.
 use std::ops::{ControlFlow, Range};
 
 use daachorse::{DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder};

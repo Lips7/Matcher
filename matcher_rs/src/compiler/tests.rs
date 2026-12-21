@@ -294,10 +294,10 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
 #[test]
 fn one_pipeline_does_not_build_an_identity_group() {
     use Transform as P;
-    for process in [P::NORMALIZE, P::DELETE, P::DELETE | P::NORMALIZE] {
+    for transform in [P::NORMALIZE, P::DELETE, P::DELETE | P::NORMALIZE] {
         let matcher = crate::Matcher::builder()
-            .add_rule(1, process, "a-b&beta")
-            .add_rule(2, process, "beta")
+            .add_rule(1, transform, "a-b&beta")
+            .add_rule(2, transform, "beta")
             .build()
             .unwrap();
         assert!(!matches!(matcher.compiled.input, InputPlan::Identity(_)));

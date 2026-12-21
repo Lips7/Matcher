@@ -1,5 +1,3 @@
-//! Compile parsed rules into immutable groups and query plans.
-
 mod anchors;
 mod dispatch;
 mod group;
@@ -94,7 +92,6 @@ struct Subscriber {
 
 pub(crate) const ALL_GUARDS_ACCEPT_CLASS: Guard = 1 << 3;
 
-/// All rules in the postings are proven by this one literal occurrence.
 pub(crate) struct LiteralHit<'a> {
     group: &'a Group,
     subscribers: &'a [Subscriber],

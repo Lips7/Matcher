@@ -11,7 +11,7 @@ The caller controls parallelism.
 
 ```mermaid
 flowchart LR
-    R[Rules and process flags] --> C[Compiler]
+    R[Rules and transform flags] --> C[Compiler]
     C --> G[View groups and subscribers]
     C --> A[Packed raw literals]
     A --> I[Search indexes]
@@ -28,8 +28,21 @@ flowchart LR
     E --> O[Boolean, rule IDs or source ranges]
 ```
 
+The [builder](matcher_rs/src/builder.rs) collects rules from code or nested maps.
+With `serde`, [deserialization](matcher_rs/src/table.rs) feeds entries directly
+to the builder so repeated JSON keys remain visible. The compiler rejects
+duplicate IDs before selecting a plan. A transform group must have a valid
+nonzero bit mask even when it contains no rules. Canonicalization removes
+`NONE` when another flag is present. Python pickle and Java serialization
+read the compiled metadata on demand. Restoring a matcher recompiles it.
+Java rejects unpaired UTF-16 surrogates before encoding rules and input.
+
+[Single-document methods](matcher_rs/src/matcher.rs) choose the evidence
+needed for each query. [Batch execution](matcher_rs/src/batch.rs) owns
+row layout, lane selection and optional parallel scheduling.
+
 The [compiler](matcher_rs/src/compiler.rs) serves both builder and table
-construction. It groups rules by canonical process flags, deduplicates literals
+construction. It groups rules by canonical transform flags, deduplicates literals
 within each group and records subscribers. Plain dictionaries use a packed UTF-8
 buffer with IDs and end offsets. General groups share each distinct literal among
 its subscribers. Each rule has one globally unique caller-assigned `u32` ID.
@@ -76,9 +89,7 @@ within a view.
 
 ## Compilation and plans
 
-The compiler rejects duplicate IDs before selecting a backend. Table
-deserialization also rejects repeated JSON keys before a map can overwrite
-them. The general compiler canonicalizes flags and sorts by flags and ID.
+The general compiler sorts by canonical transform flags and ID.
 Sorted alternatives merge their boundary guards by union. Equal
 segments become a single threshold. A stable sort by literal preserves the
 order of subscribers, which occupy consecutive ranges in one buffer. The
@@ -212,8 +223,9 @@ in use.
 
 The [query evaluator](matcher_rs/src/query.rs) separates candidates from final
 proofs. A later veto can invalidate a candidate. ID queries skip position
-projection. Metadata lookup uses a separate sorted index of four bytes per rule.
-The query loop reads IDs directly and never needs to resolve expressions.
+projection and read IDs directly. Both paths count veto occurrences within
+a view and apply a completed veto across the rule’s eligible views. Position
+queries also retain the earliest interval and the threshold end separately.
 
 Packed literals each have a fixed byte width. Their earliest end also gives
 their earliest start, so ID and position enumeration share the same dense-index
@@ -306,8 +318,7 @@ Exhaustive rule order is unspecified. `match_ids_into` and `find_all_into` appen
 per-thread scratch separately. More indexes and filters trade build time and memory
 for lower query cost. Early-exit queries favor short probes and the primary scanner.
 Exhaustive scans can exploit independent lanes. Input checks help most when they
-avoid expensive transformations on misses. The optional `serde` feature supports
-numeric process flags and result serialization.
+avoid expensive transformations on misses.
 
 Compare identical inputs, toolchains and settings with `just bench-quick`, `just
 bench` or `just bench-full`. Check result fingerprints before interpreting timings.

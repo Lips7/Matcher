@@ -1,9 +1,5 @@
-//! Exhaustive plain searches can advance four independent DFA states to
-//! reduce the dependency chain between byte transitions. Each lane warms up
-//! on the preceding maximum-pattern overlap and owns hits by end offset.
-//! Blocks and lanes are drained in input order. On buffer overflow the
-//! ordinary iterator resumes at the block overlap; the caller's Seen set
-//! removes replayed IDs.
+// Lanes own hits by end offset. Replay the overlap on overflow and deduplicate
+// IDs.
 
 use aho_corasick::{
     Anchored, Input,

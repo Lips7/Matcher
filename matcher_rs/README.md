@@ -1,80 +1,66 @@
-# Matcher
+# matcher_rs
 
-`matcher_rs` compiles Unicode text rules for repeated single-text and batch
-queries. The example targets this workspace's breaking API.
+Build a matcher once and share it across threads. Choose a query based on
+the evidence you need. `is_match` returns a boolean, `find_any` returns any
+satisfied ID, and `match_ids` returns every satisfied ID once. Use `find` for
+the earliest proof and `find_all` for one earliest proof per rule. Ranges
+are half-open UTF-8 byte offsets in the original string.
 
-## Quick start
+## Building and querying
 
 ```rust
 use matcher_rs::{Matcher, Transform};
 
 fn main() -> Result<(), matcher_rs::MatcherError> {
     let matcher = Matcher::builder()
-        .add_rule(11, Transform::NONE, "foo&baz")
-        .add_rule(12, Transform::DELETE, "ab")
+        .add_rule(8, Transform::NONE, "cat|dog&food~spoiled")
+        .add_rule(9, Transform::DELETE | Transform::NORMALIZE, "ab")
         .build()?;
 
-    assert!(matcher.is_match("foo bar baz"));
-    assert_eq!(matcher.match_ids("foo bar baz"), [11]);
-    assert_eq!(matcher.rule(11).unwrap().expression, "foo&baz");
-
-    let hit = matcher.find("中a-b").unwrap();
-    assert_eq!((hit.id, hit.range()), (12, 3..6));
-    assert_eq!(matcher.find_all("中a-b"), [hit]);
-    assert_eq!(matcher.batch_find_any(&["", "a-b"]), [None, Some(12)]);
+    assert!(matcher.is_match("dog food"));
+    assert!(!matcher.is_match("dog food is spoiled"));
+    assert_eq!(matcher.rule(9).unwrap().expression, "ab");
+    assert_eq!(matcher.find("中Ａ-b").unwrap().range(), 3..8);
     Ok(())
 }
 ```
 
-`Transform` flags can be combined with `|`, for
-example `Transform::VARIANT_NORM | Transform::DELETE`. Rules use `|` for
-alternatives, `&` for required segments, `~` for a veto, and `\b` for word
-edges. Different positive segments can be satisfied in different eligible
-views. A repeated segment reaches its threshold within a single view. With
-`Delete`, both the full pipeline and the pipeline with `Delete` skipped are
-eligible.
+IDs must be unique across all transforms. Both zero and `u32::MAX` are
+valid. Use `Transform::checked(bits)` to validate external flags. `NONE`
+is discarded when combined with other flags. `Matcher::new(&table)`
+accepts nested maps keyed by transform and ID. `matcher.rules()` iterates
+over the compiled metadata without copying expressions.
 
-| Single text | Batch | Result per text |
-| --- | --- | --- |
-| `is_match` | `batch_is_match` | Whether any rule is satisfied |
-| `find_any` | `batch_find_any` | Any satisfied rule ID, or none |
-| `match_ids` | `batch_match_ids` | All satisfied rule IDs |
-| `find` | `batch_find` | Earliest proof, or none |
-| `find_all` | `batch_find_all` | One earliest proof per satisfied rule |
+With the optional `serde` feature, deserialize a nested map such as
+`{"1":{"8":"cat|dog&food~spoiled"}}` directly into `Matcher`. Serializing
+a matcher produces its canonical rule table. Reading that table rebuilds
+the indexes. Duplicate keys in the input are rejected during deserialization.
 
-Each ID is a unique unsigned 32-bit integer within a matcher. Zero and
-`u32::MAX` are valid. Reusing an ID, including under a different transform,
-fails construction. Look up a rule with `matcher.rule(id)` to access its
-original expression and canonical transform flags.
+## Batch and reusable buffers
 
-`Match { id, start, end }` uses half-open UTF-8 byte offsets in the original
-text. A proof covers the required positive terms, including any gap between
-them. The earliest proof minimizes start, then end, canonical transform bits
-and ID. Repeated occurrences can establish a rule only once. All-result
-queries leave rule order unspecified. Batch rows preserve input order.
+```rust
+use matcher_rs::{Matcher, Transform};
 
-The `batch_*` methods always use one thread. For eligible raw literal dictionaries,
-`batch_is_match`, `batch_find_any` and `batch_match_ids` can interleave four documents on one
-thread. Enable `parallel` to opt in to the separate `par_batch_*` methods.
+fn main() -> Result<(), matcher_rs::MatcherError> {
+    let matcher = Matcher::builder().add_rule(7, Transform::NONE, "猫").build()?;
+    let (mut ids, mut offsets) = (Vec::new(), Vec::new());
+    matcher.batch_match_ids_into(&["猫", "", "小猫"], &mut ids, &mut offsets);
+    assert_eq!(offsets, [0, 1, 1, 2]);
+    assert_eq!(ids, [7, 7]);
+    Ok(())
+}
+```
 
-Call `par_batch_is_match`, `par_batch_match_ids`, `par_batch_find_any`,
-`par_batch_find` or `par_batch_find_all` to use the current Rayon pool.
-A caller can choose its own pool with `pool.install(|| matcher.par_batch_match_ids(&texts))`.
-Results preserve document order. Enabling the feature leaves ordinary
-`batch_*` calls on the calling thread.
+`match_ids_into` and `find_all_into` append. Their batch counterparts
+replace both vectors. Row `i` occupies `offsets[i]..offsets[i + 1]` in
+the result vector. Offsets count results. Empty input leaves `[0]`.
+Rows preserve document order. Rule order within a row is unspecified.
 
-Enable the optional `serde` feature to serialize results and read or write
-numeric transform flags. See the [design guide](https://github.com/Lips7/Matcher/blob/master/DESIGN.md)
-for rule evaluation and original-text offsets.
+All five queries have single-threaded `batch_*` methods. Enable `parallel`
+and use `par_batch_*` to opt into the current Rayon pool. A caller can
+select its own pool with `pool.install(|| matcher.par_batch_match_ids(&texts))`.
 
-## Reusing batch output
+See the [design guide](https://github.com/Lips7/Matcher/blob/master/DESIGN.md)
+for rule semantics, tie-breaking and execution plans.
 
-`matcher.batch_match_ids_into(&texts, &mut results, &mut offsets)` and
-`matcher.batch_find_all_into(&texts, &mut matches, &mut offsets)` replace
-both vectors on each call. Row `i` occupies `&results[offsets[i]..offsets[i + 1]]`.
-Offsets count matches. Empty input produces `[0]`. The single-document
-`match_ids_into` and `find_all_into` append to an existing vector.
-
-## License
-
-Licensed under either Apache-2.0 or MIT, at your option.
+Licensed under Apache-2.0 or MIT, at your option.

@@ -217,7 +217,7 @@ fn shared_stages_preserve_rule_evidence_and_positions() {
 fn transformed_literals_at_source_chunk_boundaries() {
     let long_needle = "q".repeat(129);
     let roman_char = P::ROMANIZE_CHAR.apply("中q").trim().to_owned();
-    for (process, needle, source, dense) in [
+    for (transform, needle, source, dense) in [
         (P::ROMANIZE, "zhongq", "中q", "界"),
         (P::ROMANIZE_CHAR, roman_char.as_str(), "中q", "界"),
         (P::EMOJI_NORM, "fireq", "🔥q", "🔥"),
@@ -231,10 +231,10 @@ fn transformed_literals_at_source_chunk_boundaries() {
             "ﬀ",
         ),
     ] {
-        assert!(process.apply(source).contains(needle));
-        assert_eq!(process.apply(needle), needle);
+        assert!(transform.apply(source).contains(needle));
+        assert_eq!(transform.apply(needle), needle);
         let matcher = Matcher::builder()
-            .add_rule(901, process, needle)
+            .add_rule(901, transform, needle)
             .build()
             .unwrap();
 
@@ -244,12 +244,12 @@ fn transformed_literals_at_source_chunk_boundaries() {
         {
             let dense_prefix = dense.repeat(24);
             let prefix = format!("{dense_prefix}{}", "x".repeat(offset - dense_prefix.len()));
-            assert!(!process.apply(&prefix).contains(needle));
+            assert!(!transform.apply(&prefix).contains(needle));
             for present in [false, true] {
                 let inserted = if present { source } else { "x" };
                 let text = format!("{prefix}{inserted} {}", "x".repeat(20_480));
-                let expected = process.apply(&text).contains(needle);
-                assert_eq!(expected, present, "{process:?} at {offset}");
+                let expected = transform.apply(&text).contains(needle);
+                assert_eq!(expected, present, "{transform:?} at {offset}");
                 assert_results(
                     &matcher,
                     &text,

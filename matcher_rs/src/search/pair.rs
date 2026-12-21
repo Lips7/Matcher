@@ -1,6 +1,3 @@
-//! Necessary conditions for the first two three-byte scalars of a literal.
-//! False positives are resolved by the original overlapping scanner.
-
 pub(crate) struct PairFilter {
     masks: [[u8; 64]; 2],
     pairs: [u16; 4096],

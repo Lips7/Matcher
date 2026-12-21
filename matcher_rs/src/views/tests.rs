@@ -281,13 +281,13 @@ fn stages_preserve_order_for_all_retained_bits() {
         (Transform::EMOJI_NORM, &EMOJI),
     ];
     for bits in 0..=u8::MAX {
-        let process = Transform::from_bits_retain(bits);
+        let transform = Transform::from_bits_retain(bits);
         let expected: Vec<_> = ordered
             .iter()
-            .filter(|(flag, _)| process.contains(*flag))
+            .filter(|(flag, _)| transform.contains(*flag))
             .map(|(_, stage)| *stage)
             .collect();
-        let actual: Vec<_> = process.stages().collect();
+        let actual: Vec<_> = transform.stages().collect();
         assert_eq!(actual.len(), expected.len(), "{bits:#010b}");
         assert!(
             actual

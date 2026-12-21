@@ -1,5 +1,3 @@
-//! Exact word enumeration for compiled search indexes.
-
 use std::ops::{ControlFlow, Range};
 
 use aho_corasick::{AhoCorasickBuilder, Input, MatchKind, dfa::DFA};
@@ -77,10 +75,10 @@ impl Index {
         Self::build_with(literals, probe, false, plan::select(literals))
     }
 
-    /// Select on sorted literals, then seed the DFA's greedy byte prefilter
-    /// with a long pattern. A short first word can bias it toward a common
-    /// interior byte and force frequent rescans. Return the swap so packed
-    /// results and the scanner use exactly the same pattern IDs.
+    // Select on sorted literals, then seed the DFA's greedy byte prefilter
+    // with a long pattern. A short first word can bias it toward a common
+    // interior byte and force frequent rescans. Return the swap so packed
+    // results and the scanner use exactly the same pattern IDs.
     pub(crate) fn build_plain(literals: &mut [&str]) -> Result<(Self, usize), MatcherError> {
         let plan = plan::select(literals);
         let seed = if plan == plan::Plan::Dfa
@@ -100,8 +98,6 @@ impl Index {
         Ok((Self::build_with(literals, false, false, plan)?, seed))
     }
 
-    /// Mixed character dictionaries retain their compact scanner for early
-    /// exits and positions. Only exhaustive lanes use the larger byte table.
     pub(crate) fn exhaustive_dfa(&self, literals: &[&str]) -> Option<Box<Self>> {
         const BUDGET: usize = 64 * 1024 * 1024;
         if !matches!(self, Self::Charwise(index) if index.ascii_start())
@@ -222,7 +218,6 @@ impl Index {
         }
     }
 
-    /// Equal-width patterns order their hits by both end and start.
     pub(crate) fn equal_width_automaton(&self) -> bool {
         match self {
             Self::Automaton { equal_width, .. } => *equal_width,
@@ -232,7 +227,6 @@ impl Index {
         }
     }
 
-    /// Maximum literal length in bytes, in the indexed view.
     pub(crate) fn max_pattern_len(&self) -> usize {
         match self {
             Self::Literal { finder, .. } => finder.needle().len(),
@@ -242,8 +236,8 @@ impl Index {
         }
     }
 
-    /// Visits overlapping hits in nondecreasing end-byte order. Hits with
-    /// the same end may have different starts. Callers may stop the scan.
+    // Visits overlapping hits in nondecreasing end-byte order. Hits with
+    // the same end may have different starts. Callers may stop the scan.
     #[inline]
     pub(crate) fn occurrences<B>(
         &self,

@@ -1,6 +1,3 @@
-//! Compile short necessary substrings through scalar replacement tables.
-//! Only a miss is conclusive. Exact matching still resolves every proof.
-
 use std::collections::HashMap;
 
 use super::Transform;

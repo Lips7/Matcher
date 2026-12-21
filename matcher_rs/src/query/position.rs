@@ -1,5 +1,3 @@
-//! Positional evidence and ordering in original input coordinates.
-
 use std::{
     borrow::Cow,
     ops::{ControlFlow, Range},
@@ -411,8 +409,8 @@ impl Scratch {
     }
 }
 
-/// Hits arrive in nondecreasing view end order. Projection preserves end order.
-/// Keep the earliest interval independently of the threshold witness.
+// Hits arrive in nondecreasing view end order. Projection preserves end order.
+// Keep the earliest interval independently of the threshold witness.
 #[derive(Default)]
 pub(super) struct SegmentPosition {
     first: Option<(usize, usize)>,
@@ -421,7 +419,6 @@ pub(super) struct SegmentPosition {
 }
 
 impl SegmentPosition {
-    /// Returns true when this hit first satisfies the threshold.
     pub(super) fn record(&mut self, interval: (usize, usize), threshold: usize) -> bool {
         self.first = Some(
             self.first

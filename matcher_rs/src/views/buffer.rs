@@ -1,7 +1,5 @@
 pub(super) const CACHE_BYTES: usize = 32 * 1024;
 
-/// A stage reads the previous output while writing the next. Two slots
-/// let a chain reuse both allocations, regardless of the stage count.
 #[derive(Default)]
 pub(crate) struct TextBuffer {
     pub(super) primary: String,

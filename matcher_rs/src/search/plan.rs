@@ -1,5 +1,3 @@
-//! Conservative index selection based on dictionary shape and DFA cost.
-
 pub(super) const SMALL_DICTIONARY: usize = 100;
 const MAX_DFA_PATTERNS: usize = 32_768;
 const MAX_DFA_TRANSITION_BYTES: usize = 10 * 1_024 * 1_024;
@@ -83,9 +81,9 @@ fn dfa_fits(literals: &[&str], folded: bool) -> bool {
     fits_budget(literals, folded, MAX_DFA_TRANSITION_BYTES)
 }
 
-/// Aho-Corasick byte classes split at each used byte and the preceding byte.
-/// Counting the suffix after each shared prefix bounds new trie states even in
-/// arbitrary order. Case folding adds both ASCII letter classes.
+// Aho-Corasick byte classes split at each used byte and the preceding byte.
+// Counting the suffix after each shared prefix bounds new trie states even in
+// arbitrary order. Case folding adds both ASCII letter classes.
 pub(super) fn fits_budget(literals: &[&str], folded: bool, budget: usize) -> bool {
     let mut boundaries = [false; 256];
     let mut states = 4usize;

@@ -3,7 +3,6 @@ use std::fmt;
 use bitflags::bitflags;
 
 bitflags! {
-    /// Ordered Unicode transformations on a rule's eligible text.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
     pub struct Transform: u8 {
         const NONE = 0b00000001;

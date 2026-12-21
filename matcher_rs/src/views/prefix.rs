@@ -1,5 +1,3 @@
-//! Reuse the common ordered prefix of materialized views.
-
 use std::borrow::Cow;
 
 use super::{Projected, TextBuffer, Transform, mapping::change_mask};

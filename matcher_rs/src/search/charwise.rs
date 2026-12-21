@@ -1,5 +1,3 @@
-//! Character automata for diverse CJK and mixed dictionaries.
-
 use std::ops::{ControlFlow, Range};
 
 use daachorse::CharwiseDoubleArrayAhoCorasick;
@@ -18,7 +16,6 @@ pub(crate) enum CharStart {
 pub(super) const MIN_STREAM_DENSE_INITIALS: usize = 1_024;
 
 impl Charwise {
-    /// Return None if Daachorse cannot build the selected dictionary.
     pub(super) fn build(literals: &[&str], required_final: Option<char>) -> Option<Self> {
         let index = CharwiseDoubleArrayAhoCorasick::new(literals.iter().copied()).ok()?;
         let start = if literals.iter().any(|s| s.as_bytes()[0].is_ascii()) {
@@ -41,8 +38,6 @@ impl Charwise {
         matches!(self.start, CharStart::Any)
     }
 
-    /// Every possible start survives. The original automaton resolves
-    /// false positives, overlaps and output ordering on the suffix.
     #[inline]
     fn scan_suffix<'a>(&self, text: &'a str) -> Option<(usize, &'a str)> {
         if self.ascii_start() {

@@ -1,6 +1,3 @@
-//! For high fanout, record each literal once and visit a rule only after
-//! its least-shared required term occurs. Keep both directions contiguous.
-
 use super::Group;
 use crate::syntax::UNCONDITIONAL;
 
@@ -35,11 +32,8 @@ impl AnchorPlan {
 }
 
 impl Group {
-    /// Choose one selective positive literal per rule.
     pub(super) fn anchor_plan(&self) -> Option<AnchorPlan> {
         const MIN_FANOUT: usize = 64;
-        // The only caller has a single general group with vetoes. Reject
-        // low fanout before allocating any compilation workspace.
         let max_fanout = self.dispatch.iter().map(|range| range.len()).max()?;
         if max_fanout < MIN_FANOUT {
             return None;
@@ -80,7 +74,6 @@ impl Group {
             anchors.push(term);
             anchor_offsets[term + 1] += 1;
         }
-        // The auxiliary index must reduce worst-case fanout by at least 4x.
         if anchor_offsets.iter().copied().max().unwrap_or(0) > max_fanout / 4 {
             return None;
         }

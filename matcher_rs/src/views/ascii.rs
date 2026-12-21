@@ -1,13 +1,11 @@
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 mod x86;
 
-/// Returns None for non-ASCII input and otherwise whether it contains A..=Z.
 #[inline]
 pub(crate) fn ascii_uppercase(text: &str) -> Option<bool> {
     text.is_ascii().then(|| ascii_has_uppercase(text))
 }
 
-/// Check for uppercase in a string already validated as ASCII.
 #[inline]
 fn ascii_has_uppercase(text: &str) -> bool {
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]

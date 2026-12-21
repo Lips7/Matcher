@@ -99,8 +99,8 @@ fn build_timed(rules: &[(Transform, u32, String)]) -> (Matcher, u128) {
     let start = Instant::now();
     let matcher = black_box(rules)
         .iter()
-        .fold(Matcher::builder(), |builder, (process, id, word)| {
-            builder.add_rule(*id, *process, word)
+        .fold(Matcher::builder(), |builder, (transform, id, word)| {
+            builder.add_rule(*id, *transform, word)
         })
         .build()
         .expect("valid benchmark rules");

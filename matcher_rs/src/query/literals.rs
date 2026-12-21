@@ -1,5 +1,3 @@
-//! Query plans for dictionaries whose rules each need one unconditional hit.
-
 mod first;
 
 use std::ops::ControlFlow;
@@ -32,7 +30,6 @@ impl Transform {
     }
 }
 
-// Keep the plain scan separate from query dispatch to preserve its hot loop.
 #[inline(never)]
 fn visit_plain(
     index: &Index,

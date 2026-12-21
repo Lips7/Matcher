@@ -1,5 +1,3 @@
-//! Literal probes for transformed views and delete-only searches.
-
 use std::{borrow::Cow, ops::Range};
 
 use super::{Index, NormalizeScan};
@@ -16,7 +14,6 @@ impl Index {
         Some(start..start + finder.needle().len())
     }
 
-    /// Find the earliest possible start of a literal in a delete view.
     #[inline]
     pub(crate) fn literal_start<'a>(&self, text: &'a str) -> Option<(usize, &'a str, &[u8])> {
         let Self::Literal { finder, .. } = self else {
@@ -38,22 +35,17 @@ impl Index {
             .expect("indexed literals are nonempty")
     }
 
-    /// A delete-only transform cannot produce a literal's final byte if it is
-    /// absent from the original input.
     pub(crate) fn is_delete_literal_possible(&self, text: &str) -> bool {
         memchr::memchr(self.delete_required_byte(), text.as_bytes()).is_some()
     }
 
-    /// For one literal and one transform, probe for an early proof without
-    /// allocating the view. On a prefix miss, search the remaining evidence
-    /// with an exact windowed or materialized search.
     pub(crate) fn is_match_in_view(&self, pipeline: Transform, text: &str) -> bool {
         self.is_match_in_view_filtered(pipeline, text, false)
     }
 
-    /// Compose a multi-stage scalar mapping over a bounded prefix to prove an
-    /// early literal hit without allocating intermediate views. Any miss or
-    /// budget abort uses the exact fully materialized path.
+    // Compose a multi-stage scalar mapping over a bounded prefix to prove an
+    // early literal hit without allocating intermediate views. Any miss or
+    // budget abort uses the exact fully materialized path.
     pub(crate) fn is_match_in_fused_view(&self, pipeline: Transform, text: &str) -> bool {
         const MIN_TEXT_BYTES: usize = 8 * 1024;
         const PROBE_BYTES: usize = 16;
@@ -78,8 +70,6 @@ impl Index {
         pipeline.with_literal_view(text, |view| self.is_match(view))
     }
 
-    /// Delete only removes bytes. Find the first possible start and end before
-    /// probing; an intact literal there also proves a match.
     pub(crate) fn is_match_in_delete_view(&self, text: &str) -> bool {
         const PROBE_BYTES: usize = 64;
         let text = if text.len() > PROBE_BYTES {
@@ -173,12 +163,7 @@ impl Index {
 
 enum WindowHit {
     Direct(Range<usize>),
-    Mapped {
-        /// Source offset at the end of the processed window.
-        end: usize,
-        /// Number of output bytes after the hit in that window.
-        skip: usize,
-    },
+    Mapped { end: usize, skip: usize },
 }
 
 fn chunked_find(

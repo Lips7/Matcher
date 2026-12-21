@@ -46,7 +46,7 @@ fn replace(stage: Pt, ch: char) -> Option<&'static str> {
     }
 }
 
-fn transformed(text: &str, process: Pt, skip_delete: bool) -> View {
+fn transformed(text: &str, transform: Pt, skip_delete: bool) -> View {
     let mut units: Vec<_> = text
         .char_indices()
         .map(|(start, ch)| Unit {
@@ -61,7 +61,7 @@ fn transformed(text: &str, process: Pt, skip_delete: bool) -> View {
         Pt::ROMANIZE,
         Pt::EMOJI_NORM,
     ] {
-        if !process.contains(stage) || (skip_delete && stage == Pt::DELETE) {
+        if !transform.contains(stage) || (skip_delete && stage == Pt::DELETE) {
             continue;
         }
         let mut next = Vec::new();
@@ -97,7 +97,7 @@ struct Segment {
 }
 #[derive(Clone, Copy)]
 struct Rule {
-    process: Pt,
+    transform: Pt,
     id: u32,
     segments: &'static [Segment],
 }
@@ -133,32 +133,32 @@ const fn seg(alternatives: &'static [Term], repeats: usize, negative: bool) -> S
 
 const RULES: &[Rule] = &[
     Rule {
-        process: Pt::DELETE,
+        transform: Pt::DELETE,
         id: 1,
         segments: &[seg(&[t("ab")], 1, false)],
     },
     Rule {
-        process: Pt::DELETE,
+        transform: Pt::DELETE,
         id: 2,
         segments: &[seg(&[t("ab")], 1, false), seg(&[t("a-b")], 1, true)],
     },
     Rule {
-        process: Pt::NORMALIZE,
+        transform: Pt::NORMALIZE,
         id: 3,
         segments: &[seg(&[t("a")], 2, false)],
     },
     Rule {
-        process: Pt::from_bits_retain(0b0001_0010),
+        transform: Pt::from_bits_retain(0b0001_0010),
         id: 4,
         segments: &[seg(&[t("zhong")], 1, false), seg(&[t("guo")], 1, false)],
     },
     Rule {
-        process: Pt::from_bits_retain(0b0101_0000),
+        transform: Pt::from_bits_retain(0b0101_0000),
         id: 5,
         segments: &[seg(&[t("zhong")], 1, false), seg(&[t("fire")], 1, false)],
     },
     Rule {
-        process: Pt::EMOJI_NORM,
+        transform: Pt::EMOJI_NORM,
         id: 6,
         segments: &[
             seg(&[t("fire"), t("smiling_face_with_smiling_eyes")], 1, false),
@@ -166,27 +166,27 @@ const RULES: &[Rule] = &[
         ],
     },
     Rule {
-        process: Pt::NONE,
+        transform: Pt::NONE,
         id: 7,
         segments: &[seg(&[lb("a"), rb("b")], 1, false), seg(&[t("中")], 1, true)],
     },
     Rule {
-        process: Pt::from_bits_retain(0b0000_1100),
+        transform: Pt::from_bits_retain(0b0000_1100),
         id: 8,
         segments: &[seg(&[t("a")], 2, false)],
     },
     Rule {
-        process: Pt::NONE,
+        transform: Pt::NONE,
         id: 11,
         segments: &[seg(&[t("b")], 1, false)],
     },
     Rule {
-        process: Pt::ROMANIZE,
+        transform: Pt::ROMANIZE,
         id: 9,
         segments: &[seg(&[lb("zhong")], 1, false)],
     },
     Rule {
-        process: Pt::EMOJI_NORM,
+        transform: Pt::EMOJI_NORM,
         id: 10,
         segments: &[seg(&[lb("fire")], 1, false)],
     },
@@ -244,9 +244,9 @@ fn word(ch: char) -> bool {
 }
 
 fn expected(text: &str, rule: Rule) -> Option<(usize, usize)> {
-    let mut views = vec![transformed(text, rule.process, false)];
-    if rule.process.contains(Pt::DELETE) {
-        views.push(transformed(text, rule.process, true));
+    let mut views = vec![transformed(text, rule.transform, false)];
+    if rule.transform.contains(Pt::DELETE) {
+        views.push(transformed(text, rule.transform, true));
     }
     let mut positives = Vec::new();
     for segment in rule.segments {
@@ -334,14 +334,14 @@ fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
     let expected: Vec<_> = rules
         .iter()
         .filter_map(|rule| {
-            expected(text, *rule).map(|range| (range.0, range.1, rule.process, rule.id))
+            expected(text, *rule).map(|range| (range.0, range.1, rule.transform, rule.id))
         })
         .collect();
     let mut actual: Vec<_> = matcher.match_ids(text);
     actual.sort_unstable();
     let mut identities: Vec<_> = expected.iter().map(|hit| hit.3).collect();
     identities.sort_unstable();
-    assert_eq!(actual, identities, "process {text:?}");
+    assert_eq!(actual, identities, "transform {text:?}");
     assert_eq!(
         matcher.is_match(text),
         !expected.is_empty(),
@@ -379,7 +379,7 @@ fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
 
 fn run(mut builder: matcher_rs::MatcherBuilder) {
     for rule in RULES {
-        builder = builder.add_rule(rule.id, rule.process, expression(rule.segments));
+        builder = builder.add_rule(rule.id, rule.transform, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     const ALPHABET: [char; 11] = ['a', 'b', ' ', '-', 'Ａ', '！', '中', '國', '国', '🔥', '😊'];
@@ -399,22 +399,22 @@ fn run(mut builder: matcher_rs::MatcherBuilder) {
 
 const PURE_RULES: &[Rule] = &[
     Rule {
-        process: Pt::NONE,
+        transform: Pt::NONE,
         id: 20,
         segments: &[seg(&[t("a")], 1, false)],
     },
     Rule {
-        process: Pt::NORMALIZE,
+        transform: Pt::NORMALIZE,
         id: 21,
         segments: &[seg(&[t("a")], 1, false)],
     },
     Rule {
-        process: Pt::ROMANIZE,
+        transform: Pt::ROMANIZE,
         id: 22,
         segments: &[seg(&[t("zhong")], 1, false)],
     },
     Rule {
-        process: Pt::EMOJI_NORM,
+        transform: Pt::EMOJI_NORM,
         id: 23,
         segments: &[seg(&[t("fire")], 1, false)],
     },
@@ -422,7 +422,7 @@ const PURE_RULES: &[Rule] = &[
 
 fn run_pure_literals(mut builder: matcher_rs::MatcherBuilder) {
     for rule in PURE_RULES {
-        builder = builder.add_rule(rule.id, rule.process, expression(rule.segments));
+        builder = builder.add_rule(rule.id, rule.transform, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     for text in ["a", "Ａ", "中", "a中", "🔥", "x", "a🔥"] {
@@ -440,7 +440,7 @@ fn production_matches_transformed_reference() {
 fn transformation_fixtures_match_reference() {
     let mut builder = Matcher::builder();
     for rule in RULES {
-        builder = builder.add_rule(rule.id, rule.process, expression(rule.segments));
+        builder = builder.add_rule(rule.id, rule.transform, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     for text in [
@@ -454,29 +454,29 @@ fn transformation_fixtures_match_reference() {
 fn deletion_preserves_thresholds_and_source_intervals() {
     const CASES: &[Rule] = &[
         Rule {
-            process: Pt::DELETE,
+            transform: Pt::DELETE,
             id: 31,
             segments: &[seg(&[t("ab"), t("ba")], 2, false), seg(&[t("a")], 1, false)],
         },
         Rule {
-            process: Pt::DELETE,
+            transform: Pt::DELETE,
             id: 32,
             segments: &[seg(&[t("ab")], 1, false), seg(&[t("ba")], 2, true)],
         },
         Rule {
-            process: Pt::DELETE,
+            transform: Pt::DELETE,
             id: 33,
             segments: &[seg(&[t("a-b")], 2, false)],
         },
         Rule {
-            process: Pt::DELETE,
+            transform: Pt::DELETE,
             id: 34,
             segments: &[seg(&[lb("b")], 1, false), seg(&[t("ab")], 1, false)],
         },
     ];
     for rule in CASES {
         let m = Matcher::builder()
-            .add_rule(rule.id, rule.process, expression(rule.segments))
+            .add_rule(rule.id, rule.transform, expression(rule.segments))
             .build()
             .unwrap();
         for text in [

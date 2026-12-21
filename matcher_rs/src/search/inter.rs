@@ -1,5 +1,3 @@
-//! Interleave independent byte streams, preserving each document’s DFA state.
-
 use aho_corasick::{
     Anchored,
     automaton::{Automaton, StateID},

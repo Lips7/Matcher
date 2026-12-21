@@ -1,5 +1,3 @@
-//! Reusable query, view and fact state.
-
 use std::{
     collections::{HashMap, HashSet},
     num::NonZeroUsize,
@@ -40,7 +38,7 @@ pub(super) struct Count {
 }
 
 impl Count {
-    /// The occurrence that reaches the limit must still reach subscribers.
+    // The occurrence that reaches the limit must still reach subscribers.
     #[inline]
     pub(super) fn already_saturated(&mut self, epoch: u32, limit: usize) -> bool {
         if self.epoch == epoch && self.value >= limit {
@@ -174,7 +172,6 @@ impl Scratch {
         }
     }
 
-    /// Count a satisfied positive segment once, including across views.
     #[inline]
     pub(super) fn positive_proof(
         &mut self,
