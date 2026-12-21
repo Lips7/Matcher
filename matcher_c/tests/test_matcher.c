@@ -34,40 +34,7 @@ int main() {
   }
   printf("Running matcher_c tests...\n");
 
-  // 1. Test text_process
-  const char *input_text =
-      "This is a Test string with   Some extra   spaces! 測試";
-
-  char *processed = text_process(PROCESS_TYPE_NORMALIZE, input_text);
-  if (processed) {
-    printf("text_process result: %s\n", processed);
-    if (strlen(processed) == 0) {
-      fprintf(stderr, "Error: processed string is empty, expected content.\n");
-      return 1;
-    }
-    drop_string(processed);
-  } else {
-    fprintf(stderr, "text_process failed or returned null.\n");
-    return 1;
-  }
-
-  // 2. Test reduce_text_process
-  char **reduced = reduce_text_process(
-      PROCESS_TYPE_VARIANT_NORM_DELETE_NORMALIZE, input_text);
-  if (reduced) {
-    printf("reduce_text_process returned variants:\n");
-    size_t i = 0;
-    while (reduced[i] != NULL) {
-      printf("  Variant %zu: %s\n", i, reduced[i]);
-      i++;
-    }
-    drop_string_array(reduced);
-  } else {
-    fprintf(stderr, "reduce_text_process failed or returned no variants.\n");
-    return 1;
-  }
-
-  // 3. Test simple_matcher (JSON constructor)
+  // Test simple_matcher (JSON constructor)
   const char *simple_table_json =
       "{\"1\": {\"1\": \"測試\"}, \"2\": {\"2\": \"你好\"}}";
   void *matcher = init_simple_matcher(simple_table_json);
@@ -163,7 +130,7 @@ int main() {
     return 1;
   }
 
-  // 4. Test batch methods
+  // Test batch methods
   printf("\n--- Batch tests ---\n");
   {
     const char *json2 = "{\"1\": {\"1\": \"hello\", \"2\": \"world\"}}";
@@ -230,7 +197,7 @@ int main() {
     printf("Batch tests: passed.\n");
   }
 
-  // 5. Test builder
+  // Test builder
   printf("\n--- Builder tests ---\n");
 
   void *builder = init_simple_matcher_builder();
@@ -283,13 +250,13 @@ int main() {
 
   drop_simple_matcher(built_matcher);
 
-  // 5. Test builder cleanup without build
+  // Test builder cleanup without build
   void *abandoned = init_simple_matcher_builder();
   simple_matcher_builder_add_word(abandoned, PROCESS_TYPE_NONE, 1, "test");
   drop_simple_matcher_builder(abandoned);
   printf("Builder drop (without build): no crash.\n");
 
-  // 6. Edge cases
+  // Edge cases
   if (simple_matcher_builder_add_word(NULL, PROCESS_TYPE_NONE, 1, "test")) {
     fprintf(stderr, "Error: add_word with NULL builder should return false.\n");
     return 1;

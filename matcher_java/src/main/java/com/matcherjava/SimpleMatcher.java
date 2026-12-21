@@ -49,18 +49,6 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
     closed = false;
   }
 
-  // --- Static text processing utilities ---
-
-  /** Applies the text transformation pipeline and returns the result. */
-  public static String textProcess(int processType, String text) {
-    return MatcherJava.textProcess(processType, utf8Bytes(text));
-  }
-
-  /** Applies the transformation pipeline, returning all intermediate variants. */
-  public static String[] reduceTextProcess(int processType, String text) {
-    return MatcherJava.reduceTextProcess(processType, utf8Bytes(text));
-  }
-
   // --- Query methods ---
 
   /** Returns whether the input text matches any configured rule. */

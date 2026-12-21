@@ -5,7 +5,9 @@
 ### Matcher 2.0 alpha
 
 - Compile rules into immutable per-view indexes. Reuse the existing Rust
-  builder, tables, results and standalone transformation functions.
+  builder, tables and results.
+- Remove standalone text transformation APIs from Rust, Python, Java and C.
+  Apply transformations during matching with per-rule `ProcessType` flags.
 - Expose `find_first_match` with half-open UTF-8 byte offsets in the original
   input. `find_match` still returns any qualifying rule.
 - Allow distinct required segments to match across eligible Delete views.

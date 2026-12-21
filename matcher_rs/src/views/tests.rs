@@ -1,3 +1,6 @@
+mod ascii_fold;
+mod shared_prefix;
+
 use std::borrow::Cow;
 
 use super::{
@@ -202,21 +205,35 @@ fn process_type_serde_uses_validated_bits() {
 }
 
 #[test]
-fn standalone_transform_helpers_preserve_borrowing_and_emission() {
-    let unchanged = text_process(ProcessType::VariantNorm, "plain");
-    assert!(matches!(unchanged, Cow::Borrowed("plain")));
+fn transformation_preserves_borrowing_and_stage_order() {
+    assert!(matches!(
+        ProcessType::VARIANT_NORM.apply("plain"),
+        Cow::Borrowed("plain")
+    ));
+    let pipeline = ProcessType::VARIANT_NORM | ProcessType::DELETE | ProcessType::NORMALIZE;
+    assert_eq!(pipeline.apply("~測~Ａ~"), "测a");
+}
 
-    let pipeline = ProcessType::VariantNorm | ProcessType::Delete | ProcessType::Normalize;
-    let all = reduce_text_process(pipeline, "~測~Ａ~");
-    assert_eq!(
-        all.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
-        ["~測~Ａ~", "~测~Ａ~", "测Ａ", "测a"]
-    );
-    let emitted = reduce_text_process_emit(pipeline, "~測~Ａ~");
-    assert_eq!(
-        emitted.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
-        ["~测~Ａ~", "测a"]
-    );
+#[test]
+fn projected_and_plain_views_agree_for_every_pipeline() {
+    for text in [
+        "國體 ＡＢＣ 中😀 ~ ".repeat(256),
+        format!(
+            "{}國體 ＡＢＣ 中😀{}",
+            "plain text ".repeat(128),
+            " plain text".repeat(128)
+        ),
+        "ABC-123! text_45 / TEST@domain.com #[]() ~ ".repeat(256),
+    ] {
+        for bits in 0..64 {
+            let pipeline = ProcessType::from_bits(bits << 1).unwrap();
+            assert_eq!(
+                pipeline.projected(&text).text,
+                pipeline.apply(&text),
+                "{pipeline}"
+            );
+        }
+    }
 }
 
 #[test]

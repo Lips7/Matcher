@@ -7,8 +7,7 @@
 //! 2. Pass the pointer to query functions ([`simple_matcher_is_match`],
 //!    [`simple_matcher_process`], [`simple_matcher_find_match`]).
 //! 3. Free results with the corresponding `drop_*` function
-//!    ([`drop_simple_result`], [`drop_simple_result_list`], [`drop_string`],
-//!    [`drop_string_array`]).
+//!    ([`drop_simple_result`], [`drop_simple_result_list`]).
 //! 4. Call [`drop_simple_matcher`] when done.
 //!
 //! # Memory ownership
@@ -34,7 +33,6 @@ use std::{
 
 use matcher_rs::{
     ProcessType, SimpleMatcher, SimpleMatcherBuilder, SimpleTableSerde as SimpleTable,
-    reduce_text_process as reduce_text_process_rs, text_process as text_process_rs,
 };
 
 // ---------------------------------------------------------------------------
@@ -682,96 +680,6 @@ pub unsafe extern "C" fn drop_simple_result_list(list: *mut CSimpleResultList) {
                     }
                 }
             }
-        }
-    }));
-}
-
-// ---------------------------------------------------------------------------
-// Text processing
-// ---------------------------------------------------------------------------
-
-/// Applies the text transformation pipeline. Returns null on error.
-///
-/// # Safety
-///
-/// `text` must be a valid null-terminated C string. Free the result with
-/// [`drop_string`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn text_process(process_type: u8, text: *const c_char) -> *mut c_char {
-    ffi_fn!("text_process", ptr::null_mut(), unsafe {
-        let Some(text_str) = decode_c_str(text) else {
-            return ptr::null_mut();
-        };
-        let res = text_process_rs(ProcessType::from_bits_retain(process_type), text_str);
-        CString::new(res.as_ref())
-            .map(CString::into_raw)
-            .unwrap_or(ptr::null_mut())
-    })
-}
-
-/// Applies the transformation pipeline, returning a null-terminated array of
-/// all intermediate variants. Returns null on error.
-///
-/// # Safety
-///
-/// `text` must be a valid null-terminated C string. Free the result with
-/// [`drop_string_array`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn reduce_text_process(
-    process_type: u8,
-    text: *const c_char,
-) -> *mut *mut c_char {
-    ffi_fn!("reduce_text_process", ptr::null_mut(), unsafe {
-        let Some(text_str) = decode_c_str(text) else {
-            return ptr::null_mut();
-        };
-        let variants =
-            reduce_text_process_rs(ProcessType::from_bits_retain(process_type), text_str);
-        let mut c_strings: Vec<*mut c_char> = Vec::with_capacity(variants.len() + 1);
-        for cow in variants {
-            if let Ok(cs) = CString::new(cow.as_ref()) {
-                c_strings.push(cs.into_raw());
-            }
-        }
-        c_strings.push(ptr::null_mut());
-        Box::into_raw(c_strings.into_boxed_slice()) as *mut *mut c_char
-    })
-}
-
-// ---------------------------------------------------------------------------
-// String deallocation
-// ---------------------------------------------------------------------------
-
-/// Frees a C string returned by [`text_process`].
-///
-/// # Safety
-///
-/// `ptr` must have been returned by a function in this library.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn drop_string(ptr: *mut c_char) {
-    let _ = panic::catch_unwind(AssertUnwindSafe(|| unsafe {
-        if !ptr.is_null() {
-            drop(CString::from_raw(ptr))
-        }
-    }));
-}
-
-/// Frees a null-terminated `char**` array returned by
-/// [`reduce_text_process`].
-///
-/// # Safety
-///
-/// `array` must have been returned by [`reduce_text_process`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn drop_string_array(array: *mut *mut c_char) {
-    let _ = panic::catch_unwind(AssertUnwindSafe(|| unsafe {
-        if !array.is_null() {
-            let mut len = 0;
-            while !(*array.add(len)).is_null() {
-                drop(CString::from_raw(*array.add(len)));
-                len += 1;
-            }
-            drop(Box::from_raw(ptr::slice_from_raw_parts_mut(array, len + 1)));
         }
     }));
 }

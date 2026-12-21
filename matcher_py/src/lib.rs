@@ -1,10 +1,10 @@
 //! Python bindings for the [`matcher_rs`] pattern-matching engine via PyO3.
 //!
-//! Exports four classes ([`ProcessType`](PyProcessType),
+//! Exports [`ProcessType`](PyProcessType),
 //! [`SimpleMatcher`](PySimpleMatcher),
 //! [`SimpleMatcherBuilder`](PySimpleMatcherBuilder),
-//! [`SimpleResult`](PySimpleResult))
-//! and two standalone functions ([`text_process`], [`reduce_text_process`]).
+//! [`SimpleResult`](PySimpleResult), and
+//! [`PositionedMatch`](PyPositionedMatch).
 //!
 //! All matcher operations release the GIL, so multiple Python threads can call
 //! [`SimpleMatcher::is_match`] / [`SimpleMatcher::process`] concurrently on the
@@ -20,23 +20,14 @@
 //! assert matcher.is_match("hello beautiful world")
 //! ```
 
-use std::{
-    borrow::Cow,
-    collections::{HashMap, HashSet},
-};
+use std::collections::{HashMap, HashSet};
 
-use matcher_rs::{
-    ProcessType, SimpleMatcher, SimpleMatcherBuilder, SimpleTableSerde, reduce_text_process,
-    text_process,
-};
+use matcher_rs::{ProcessType, SimpleMatcher, SimpleMatcherBuilder, SimpleTableSerde};
 use pyo3::{
     Bound,
     exceptions::{PyTypeError, PyValueError},
-    prelude::{
-        Py, PyAny, PyModule, PyResult, Python, pyclass, pymethods, pymodule, wrap_pyfunction,
-    },
+    prelude::{Py, PyAny, PyModule, PyResult, Python, pyclass, pymethods, pymodule},
     pybacked::PyBackedStr,
-    pyfunction,
     types::{PyAnyMethods, PyBytes, PyDict, PyDictMethods, PyModuleMethods, PyString, PyType},
 };
 
@@ -192,31 +183,6 @@ pub struct PyPositionedMatch {
     start: usize,
     #[pyo3(get)]
     end: usize,
-}
-
-/// Apply the text transformation pipeline and return the final result.
-///
-/// `process_type` accepts a `ProcessType` instance or a raw `int`.
-#[pyfunction(name = "text_process")]
-#[pyo3(signature=(process_type, text))]
-fn py_text_process<'a>(process_type: Bound<'_, PyAny>, text: &'a str) -> PyResult<Cow<'a, str>> {
-    Ok(text_process(extract_process_type(&process_type)?, text))
-}
-
-/// Apply the transformation pipeline, returning all intermediate text variants.
-///
-/// The first element is always the original input; subsequent elements are the
-/// output of each transformation step that changed the text.
-#[pyfunction(name = "reduce_text_process")]
-#[pyo3(signature=(process_type, text))]
-fn py_reduce_text_process<'a>(
-    process_type: Bound<'_, PyAny>,
-    text: &'a str,
-) -> PyResult<Vec<Cow<'a, str>>> {
-    Ok(reduce_text_process(
-        extract_process_type(&process_type)?,
-        text,
-    ))
 }
 
 /// Fluent builder for constructing a [`SimpleMatcher`] without serialization.
@@ -508,7 +474,5 @@ fn matcher_py(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PySimpleMatcherBuilder>()?;
     m.add_class::<PySimpleResult>()?;
     m.add_class::<PyPositionedMatch>()?;
-    m.add_function(wrap_pyfunction!(py_reduce_text_process, m)?)?;
-    m.add_function(wrap_pyfunction!(py_text_process, m)?)?;
     Ok(())
 }

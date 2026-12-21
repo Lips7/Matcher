@@ -28,7 +28,7 @@ use std::{
 use compiler::{Compiled, RuleSpec};
 use query::{LiteralBits, Scratch};
 pub use syntax::RuleError;
-pub use views::{ProcessType, reduce_text_process, reduce_text_process_emit, text_process};
+pub use views::ProcessType;
 
 /// Borrowed input rules grouped by transformation and identifier.
 pub type SimpleTable<'a> = HashMap<ProcessType, HashMap<u32, &'a str>>;
@@ -269,7 +269,10 @@ impl SimpleMatcher {
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
     }
 
-    /// Calls the callback for each matching rule until it returns true.
+    /// Visits matching rules in unspecified order until the callback returns
+    /// true. Returns whether the callback stopped delivery. General rules may
+    /// require a full scan before delivery. Do not run a nonempty matcher query
+    /// on the same thread from this callback.
     pub fn for_each_match<'a>(
         &'a self,
         text: &'a str,

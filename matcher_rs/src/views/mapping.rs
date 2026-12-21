@@ -289,7 +289,8 @@ pub(super) fn edits<'a>(
         })
 }
 
-pub(super) fn transform(text: &str, stage: &'static Mapping) -> Option<String> {
+#[cfg(test)]
+fn transform(text: &str, stage: &'static Mapping) -> Option<String> {
     transform_with(text, stage, &mut TextBuffer::default())
 }
 
@@ -386,23 +387,15 @@ mod tests {
     fn ascii_delete_matches_scalar_and_preserves_offsets() {
         use std::borrow::Cow;
 
-        use crate::{reduce_text_process, reduce_text_process_emit, text_process};
-
         assert!(DELETE.values.is_empty());
         let ascii: String = (0..=127u8).map(char::from).collect();
         for text in ["", "abc123", "!\0", ascii.as_str(), "a!b\0c"] {
             let expected = scalar_transform(text, &DELETE);
             assert_eq!(transform(text, &DELETE), expected);
-            let output = text_process(ProcessType::DELETE, text);
+            let output = ProcessType::DELETE.apply(text);
             assert_eq!(output.as_ref(), expected.as_deref().unwrap_or(text));
             if expected.is_none() {
                 assert!(matches!(output, Cow::Borrowed(_)));
-            }
-            for reduce in [reduce_text_process, reduce_text_process_emit] {
-                let forms = reduce(ProcessType::DELETE, text);
-                assert_eq!(forms.len(), 1 + usize::from(expected.is_some()));
-                assert_eq!(forms[0].as_ref(), text);
-                assert_eq!(forms.last().unwrap().as_ref(), output.as_ref());
             }
         }
 

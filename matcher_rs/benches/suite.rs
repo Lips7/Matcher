@@ -16,8 +16,6 @@ mod proof;
 mod shapes;
 #[path = "corpus/timing.rs"]
 mod timing;
-#[path = "suite/transforms.rs"]
-mod transforms;
 
 use std::{
     hint::black_box,
@@ -71,10 +69,6 @@ fn sample(iterations: usize, run: &mut impl FnMut() -> usize) -> Duration {
         black_box(run());
     }
     start.elapsed()
-}
-
-fn bench(suite: &str, case: &str, query: &str, proof: u64, run: impl FnMut() -> usize) {
-    bench_docs(suite, case, query, proof, 1, run);
 }
 
 fn bench_docs(

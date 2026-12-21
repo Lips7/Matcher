@@ -156,23 +156,6 @@ try (SimpleMatcher matcher = new SimpleMatcher(json.getBytes())) {
 }
 ```
 
-### Text Processing
-
-Use the static methods on `SimpleMatcher` to apply transformations without a matcher:
-
-```java
-import com.matcherjava.SimpleMatcher;
-import com.matcherjava.extensiontypes.ProcessType;
-
-// Apply a single transformation
-String normalized = SimpleMatcher.textProcess(
-    ProcessType.NORMALIZE.getValue(), "Ｈｅｌｌｏ");
-
-// Get all intermediate transformation variants
-String[] variants = SimpleMatcher.reduceTextProcess(
-    ProcessType.VARIANT_NORM_DELETE_NORMALIZE.getValue(), "你好，世界！");
-```
-
 ## Error Handling
 
 - **Construction** (`new SimpleMatcher(bytes)` or `builder.build()`): throws a `RuntimeException` if the JSON config is malformed or contains invalid `ProcessType` values. This is the only operation that can fail.

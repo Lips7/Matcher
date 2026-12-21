@@ -124,9 +124,6 @@ void drop_simple_result_list_array(SimpleResultList *ptr, size_t count);
 // Frees a SimpleResult* array returned by simple_matcher_batch_find_match.
 void drop_simple_result_ptr_array(SimpleResult **ptr, size_t count);
 
-// Frees a string returned by text_process.
-void drop_string(char *ptr);
-
 // --- ProcessType ---
 
 typedef uint8_t ProcessType;
@@ -140,20 +137,6 @@ typedef uint8_t ProcessType;
 #define PROCESS_TYPE_ROMANIZE 16
 #define PROCESS_TYPE_ROMANIZE_CHAR 32
 #define PROCESS_TYPE_EMOJI_NORM 64
-
-// --- Text processing ---
-
-// Apply a single ProcessType transform to text. Caller must free result with
-// drop_string.
-char *text_process(ProcessType process_type, const char *text);
-
-// Apply all ProcessType transforms up to process_type and return
-// null-terminated array of variants. Caller must free the result with
-// drop_string_array.
-char **reduce_text_process(ProcessType process_type, const char *text);
-
-// Frees a null-terminated char** array returned by reduce_text_process.
-void drop_string_array(char **array);
 
 #ifdef __cplusplus
 }

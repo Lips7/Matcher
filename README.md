@@ -65,15 +65,11 @@ transform to empty text return `MatcherError::InvalidRule`. The optional
 ## Query results and transforms
 
 `find_first_match` orders proofs by start offset, end offset, process type
-and rule ID. `for_each_match` stops delivering results when the callback
-returns true.
+and rule ID. Offsets are half-open UTF-8 byte ranges in the original input.
+`for_each_match` visits matching rules in unspecified order. Returning true stops
+delivery. A callback must not start another nonempty query on the same thread.
 
-`text_process` returns the final transformation. `reduce_text_process` keeps
-the input and each changed intermediate form. `reduce_text_process_emit`
-overwrites replacement stages and preserves the split at a changed Delete
-stage. These helpers expose transformation steps independently of which
-views the matcher searches.
-
+Transformations run inside the matcher according to each rule's flags.
 For example, a Delete rule can prove `ab&a-b` from the deleted and original
 views of `a-b`. With `Delete | EmojiNorm`, the companion view can match
 `fire` in 🔥 even though Delete removes it in the full pipeline.
@@ -128,8 +124,7 @@ For focused diagnostics, use `just bench-matrix`, `just bench-corpus`
 Install `samply` to run `just profile CASE [QUERY] [SECONDS]`, for example
 `just profile compound-dense find_first_match 1`. Recordings are saved as
 `<target_dir>/profile-<UTC>-<PID>.json.gz`; open one with
-`samply load <profile.json.gz>`. Profile a transform with
-`just profile variant-dense text 1` or a Rayon batch query with
+`samply load <profile.json.gz>`. Profile a Rayon batch query with
 `just profile transform-32 par_batch_process 1`.
 See the [corpus guide](data/README.md) and
 [query plans](DESIGN.md#compilation-and-plans) for inputs and execution choices.

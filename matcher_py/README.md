@@ -59,19 +59,6 @@ These commands require `just` and `uv`. To build a distributable wheel, run
 
 All relevant types are defined in [matcher_py.pyi](./matcher_py.pyi).
 
-### Text Process Usage
-
-Here’s an example of how to use the `reduce_text_process` and `text_process` functions:
-
-```python
-from matcher_py import ProcessType, reduce_text_process, text_process
-
-# Combine and reduce multiple transformations
-print(reduce_text_process(ProcessType.DELETE_NORMALIZE, "hello, world!"))
-# Perform a single transformation
-print(text_process(ProcessType.DELETE, "hello, world!"))
-```
-
 ### Simple Matcher — Builder (recommended)
 
 ```python

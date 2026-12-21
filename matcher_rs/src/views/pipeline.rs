@@ -4,7 +4,7 @@ use super::{
     ProcessType, Projected, ProjectionBuffer, TextBuffer,
     mapping::{
         DELETE, EMOJI, Mapping, NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, ROMANIZE, ROMANIZE_CHAR,
-        VARIANT, emit_composed_char, may_change, may_change_ascii, transform, transform_with,
+        VARIANT, emit_composed_char, may_change, may_change_ascii, transform_with,
     },
 };
 
@@ -251,39 +251,4 @@ impl ProcessType {
         }
         view
     }
-}
-
-/// Apply each enabled transformation in ascending bit order.
-pub fn text_process<'a>(process_type: ProcessType, text: &'a str) -> Cow<'a, str> {
-    process_type.apply(text)
-}
-
-fn reduce_text_process_inner<'a>(
-    process_type: ProcessType,
-    text: &'a str,
-    overwrite_replace: bool,
-) -> Vec<Cow<'a, str>> {
-    let mut outputs = vec![Cow::Borrowed(text)];
-    for stage in process_type.stages() {
-        let current = outputs.last_mut().expect("seeded with original text");
-        if let Some(output) = transform(current.as_ref(), stage) {
-            if overwrite_replace && !std::ptr::eq(stage, &DELETE) {
-                *current = Cow::Owned(output);
-            } else {
-                outputs.push(Cow::Owned(output));
-            }
-        }
-    }
-    outputs
-}
-
-/// Apply transformations and retain every changed intermediate form.
-pub fn reduce_text_process<'a>(process_type: ProcessType, text: &'a str) -> Vec<Cow<'a, str>> {
-    reduce_text_process_inner(process_type, text, false)
-}
-
-/// Apply transformations, overwriting replace stages while preserving Delete
-/// boundaries.
-pub fn reduce_text_process_emit<'a>(process_type: ProcessType, text: &'a str) -> Vec<Cow<'a, str>> {
-    reduce_text_process_inner(process_type, text, true)
 }

@@ -16,13 +16,6 @@ final class MatcherJava {
 
   private MatcherJava() {}
 
-  public static native String textProcess(int processType, byte[] textBytes);
-
-  public static native String[] reduceTextProcess(
-      int processType,
-      byte[] textBytes
-  );
-
   public static native long initSimpleMatcher(byte[] simpleTableBytes);
 
   public static native boolean simpleMatcherIsMatch(

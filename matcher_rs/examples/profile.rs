@@ -10,8 +10,6 @@ mod corpus;
 mod matrix;
 #[path = "../benches/corpus/timing.rs"]
 mod timing;
-#[path = "../benches/suite/transforms.rs"]
-mod transforms;
 
 use std::{
     hint::black_box,
@@ -86,7 +84,7 @@ fn run_builds(case: &Case, duration: Duration) -> usize {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: profile CASE QUERY [SECONDS]\nqueries: is_match, find_match, find_first_match, process, process_into, callback_stop, callback_all, batch_*, par_batch_*, build, text, reduce, emit"
+        "usage: profile CASE QUERY [SECONDS]\nqueries: is_match, find_match, find_first_match, process, process_into, callback_stop, callback_all, batch_*, par_batch_*, build"
     );
     std::process::exit(2);
 }
@@ -133,18 +131,6 @@ fn profile_batch_case(name: &str, query: &str, duration: Duration) -> bool {
     false
 }
 
-fn load_transform(name: &str) -> Option<(ProcessType, String)> {
-    let inputs = transforms::inputs();
-    for (step, process) in transforms::steps() {
-        for (density, input) in &inputs {
-            if name == format!("{step}-{density}") {
-                return Some((process, input.clone()));
-            }
-        }
-    }
-    None
-}
-
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if !(2..=3).contains(&args.len()) {
@@ -157,15 +143,6 @@ fn main() {
         .filter(|&seconds| seconds > 0)
         .unwrap_or_else(|| usage());
     let duration = Duration::from_secs(seconds);
-    if matches!(query, "text" | "reduce" | "emit") {
-        let (process, input) = load_transform(&args[0]).unwrap_or_else(|| {
-            eprintln!("unknown transform case: {}", args[0]);
-            std::process::exit(2);
-        });
-        let mut run = || transforms::query(process, &input, query);
-        println!("{query}: {}", run_queries(&mut run, duration));
-        return;
-    }
     if (query.starts_with("batch_") || query.starts_with("par_batch_"))
         && profile_batch_case(&args[0], query, duration)
     {

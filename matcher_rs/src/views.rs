@@ -63,7 +63,6 @@ pub(crate) const NORMALIZE_ASCII_FOLD_SAFE: bool =
     mapping::NORMALIZE_ASCII_LOWERCASE_ONLY && mapping::NORMALIZE_NO_ASCII_UPPERCASE_OUTPUT;
 
 pub(crate) use buffer::TextBuffer;
-pub use pipeline::{reduce_text_process, reduce_text_process_emit, text_process};
 pub(crate) use prefix::{SharedPrefixes, SharedViews};
 pub(crate) use projection::{Projected, ProjectionBuffer};
 

@@ -1,4 +1,4 @@
-use matcher_rs::{ProcessType as P, SimpleMatcher};
+use crate::{ProcessType as P, SimpleMatcher};
 
 fn assert_results(
     matcher: &SimpleMatcher,
@@ -241,10 +241,8 @@ fn shared_stages_preserve_rule_evidence_and_callbacks() {
 
 #[test]
 fn transformed_literals_at_source_chunk_boundaries() {
-    use matcher_rs::text_process;
-
     let long_needle = "q".repeat(129);
-    let roman_char = text_process(P::ROMANIZE_CHAR, "中q").trim().to_owned();
+    let roman_char = P::ROMANIZE_CHAR.apply("中q").trim().to_owned();
     for (process, needle, source, dense) in [
         (P::ROMANIZE, "zhongq", "中q", "界"),
         (P::ROMANIZE_CHAR, roman_char.as_str(), "中q", "界"),
@@ -259,8 +257,8 @@ fn transformed_literals_at_source_chunk_boundaries() {
             "ﬀ",
         ),
     ] {
-        assert!(text_process(process, source).contains(needle));
-        assert_eq!(text_process(process, needle), needle);
+        assert!(process.apply(source).contains(needle));
+        assert_eq!(process.apply(needle), needle);
         let matcher = SimpleMatcher::builder()
             .add_word(process, 901, needle)
             .build()
@@ -272,11 +270,11 @@ fn transformed_literals_at_source_chunk_boundaries() {
         {
             let dense_prefix = dense.repeat(24);
             let prefix = format!("{dense_prefix}{}", "x".repeat(offset - dense_prefix.len()));
-            assert!(!text_process(process, &prefix).contains(needle));
+            assert!(!process.apply(&prefix).contains(needle));
             for present in [false, true] {
                 let inserted = if present { source } else { "x" };
                 let text = format!("{prefix}{inserted} {}", "x".repeat(20_480));
-                let expected = text_process(process, &text).contains(needle);
+                let expected = process.apply(&text).contains(needle);
                 assert_eq!(expected, present, "{process:?} at {offset}");
                 assert_results(
                     &matcher,
@@ -291,14 +289,12 @@ fn transformed_literals_at_source_chunk_boundaries() {
 
 #[test]
 fn transformed_literal_spans_empty_chunks() {
-    use matcher_rs::text_process;
-
     let matcher = SimpleMatcher::builder()
         .add_word(P::EMOJI_NORM, 902, "ab")
         .build()
         .unwrap();
     let text = format!("{}xxxa{}b", "🔥".repeat(4095), "\u{fe0f}".repeat(12000));
-    assert!(text_process(P::EMOJI_NORM, &text).ends_with("ab"));
+    assert!(P::EMOJI_NORM.apply(&text).ends_with("ab"));
     assert_results(&matcher, &text, &[902], Some((902, 16383, text.len())));
 
     let matcher = SimpleMatcher::builder()
@@ -311,7 +307,7 @@ fn transformed_literal_spans_empty_chunks() {
         "\u{fe0f}".repeat(5461),
         "\u{fe0f}".repeat(6000)
     );
-    assert!(text_process(P::EMOJI_NORM, &text).ends_with("axb"));
+    assert!(P::EMOJI_NORM.apply(&text).ends_with("axb"));
     assert_results(&matcher, &text, &[903], Some((903, 16383, text.len())));
 }
 

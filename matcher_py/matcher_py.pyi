@@ -34,32 +34,6 @@ class SimpleResult:
     word_id: int
     word: str
 
-def text_process(process_type: int | ProcessType, text: str) -> str:
-    """
-    Apply all transformations in *process_type* to *text* and return the
-    final transformed string.
-
-    Parameters:
-        process_type: Which transformations to apply (e.g. ``ProcessType.DELETE``).
-        text: The input text.
-
-    Returns:
-        The fully transformed text.
-    """
-
-def reduce_text_process(process_type: int | ProcessType, text: str) -> list[str]:
-    """
-    Apply transformations in *process_type* incrementally and return every
-    intermediate variant (one per transform step).
-
-    Parameters:
-        process_type: Which transformations to apply.
-        text: The input text.
-
-    Returns:
-        A list of strings, one for each intermediate transformation stage.
-    """
-
 class PositionedMatch:
     """A matched rule and its half-open UTF-8 byte range in the original text."""
 

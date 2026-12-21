@@ -451,7 +451,7 @@ mod tests {
             let mut ranges = Vec::new();
             let mut source_start = 0;
             for piece in &pieces {
-                let transformed = super::super::text_process(pipeline, piece);
+                let transformed = pipeline.apply(piece);
                 assert!(!transformed.is_empty());
                 let view_start = expected.len();
                 expected.push_str(&transformed);

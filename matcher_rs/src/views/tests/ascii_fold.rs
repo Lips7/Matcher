@@ -1,4 +1,4 @@
-use matcher_rs::{ProcessType as P, SimpleMatcher, text_process};
+use crate::{ProcessType as P, SimpleMatcher};
 
 const RULES: [&str; 6] = [
     r"\balpha\b&beta~veto",
@@ -57,7 +57,7 @@ fn compound_guards_vetoes_and_thresholds_match_the_normalized_reference() {
         "ＡＬＰＨＡ beta",
         "😀 ﬃ BETA VETO",
     ] {
-        let normalized = text_process(P::NORMALIZE, text);
+        let normalized = P::NORMALIZE.apply(text);
         let expected = ids(&reference, &normalized);
         assert_eq!(ids(&folded, text), expected, "{text:?}");
         assert_eq!(folded.is_match(text), !expected.is_empty(), "{text:?}");

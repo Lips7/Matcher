@@ -169,22 +169,6 @@ simple_matcher_is_match(matcher, "concatenate");       // false (substring, not 
 drop_simple_matcher(matcher);
 ```
 
-### Text Processing
-
-Apply transformations without a matcher:
-
-```c
-char* normalized = text_process(PROCESS_TYPE_NORMALIZE, "Ｈｅｌｌｏ");
-printf("%s\n", normalized);  // "hello"
-drop_string(normalized);
-
-char** variants = reduce_text_process(PROCESS_TYPE_VARIANT_NORM_DELETE_NORMALIZE, "你好，世界！");
-for (size_t i = 0; variants[i] != NULL; i++) {
-    printf("Variant %zu: %s\n", i, variants[i]);
-}
-drop_string_array(variants);
-```
-
 ## Memory Management
 
 Every pointer returned has a corresponding `drop_*` function:
@@ -197,8 +181,6 @@ Every pointer returned has a corresponding `drop_*` function:
 | `simple_matcher_batch_is_match` | `drop_bool_array` |
 | `simple_matcher_batch_process` | `drop_simple_result_list_array` |
 | `simple_matcher_batch_find_match` | `drop_simple_result_ptr_array` |
-| `text_process` | `drop_string` |
-| `reduce_text_process` | `drop_string_array` |
 
 `matcher_version()` returns a static pointer — do NOT free it.
 
