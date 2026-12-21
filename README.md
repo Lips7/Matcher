@@ -33,6 +33,11 @@ thread. Enable the optional `parallel` feature and call `par_batch_*` to
 distribute independent documents across the current Rayon pool. If migrating from the earlier alpha,
 replace the `rayon` feature with `parallel` and explicitly call `par_batch_*`.
 
+For existing non-null UTF-8 values and 32-bit row offsets, use
+[`Utf8Batch`](matcher_rs/README.md#contiguous-utf-8-batches) to borrow the
+buffers and reuse flat result storage. Keep using `batch_*` for string slices
+to avoid repacking them.
+
 ## Rules
 
 - `a|b` accepts either alternative within a segment.

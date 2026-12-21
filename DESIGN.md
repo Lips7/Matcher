@@ -159,7 +159,7 @@ output.
 | --- | --- |
 | One literal | `memmem::Finder` |
 | Small dictionary, up to 100 literals | Byte DFA when within budget |
-| Diverse eligible CJK starts | Character Daachorse |
+| Eligible CJK literals with independent characters or dense starts and a common suffix | Character Daachorse |
 | Large disjoint ASCII dictionary | Byte Daachorse |
 | Other groups or failed specialized construction | Automatic Aho-Corasick |
 
@@ -169,10 +169,12 @@ budget is 10 MiB of transitions and the pattern limit is 32,768. Folded estimate
 include both ASCII letter cases.
 
 For an all-CJK-start dictionary, character scanning requires at least 128 literals
-and distinct initial bytes. Each literal must be in the BMP with a CJK initial and
-at least half CJK scalars. The planner looks for disjoint literals to avoid
-expensive fallback chains. A common final scalar can also enable a character index
-for dense initials. Mixed dictionaries outside the DFA budget can use character or
+and each must be in the BMP with a CJK initial and at least half CJK scalars.
+The planner first looks for four literals with disjoint byte sets. Unrelated
+characters often share a leading UTF-8 byte, so a second greedy pass checks for
+four literals with disjoint scalar sets. This heuristic only selects the index.
+A common final non-ASCII scalar can also enable a character index for dense
+initials. Mixed dictionaries outside the DFA budget can use character or
 byte double arrays when the respective eligibility checks pass.
 
 Character scanning may skip leading ASCII only when no pattern starts with ASCII. A
@@ -257,6 +259,15 @@ Batch lanes start each document at the initial state and refill when a lane
 finishes. Existence and any-match queries retire a lane on its first hit. Exhaustive
 queries track distinct rules per document. No match crosses document boundaries.
 Long exhaustive inputs can use the single-document scanner.
+
+[`Utf8Batch`](matcher_rs/src/batch/utf8.rs) borrows a non-null values span and
+absolute i32 offsets. Construction checks UTF-8 once over the selected span and
+checks every row boundary. Both input layouts supply restartable row iterators
+to the same batch kernels. Earliest proofs use the scalar position engine.
+Flat exhaustive output normally appends each row directly to one reusable
+vector. Eligible DFA lanes finish out of order, so they stage up to 64 rows
+and drain them in input order. Staging can allocate and nested output may be
+faster for short DFA scans. Row offsets always count results.
 
 The optional `parallel` feature exposes `par_batch_*` through the current Rayon
 pool. Ordinary batch calls remain single-threaded. Small batches below 16 documents
