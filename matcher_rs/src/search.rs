@@ -48,6 +48,7 @@ pub(crate) struct DoubleArray<T> {
     stream_dense: bool,
     required_final: Option<char>,
     ascii_start: bool,
+    covered: Box<[u64]>,
 }
 
 impl<T> DoubleArray<T> {
@@ -59,6 +60,7 @@ impl<T> DoubleArray<T> {
             stream_dense: false,
             required_final: None,
             ascii_start: false,
+            covered: Box::default(),
         }
     }
 
@@ -150,8 +152,8 @@ impl Index {
                 finder.needle().len() + prefix.capacity() * size_of::<usize>()
             }
             Self::Automaton { index, start, .. } => index.memory_usage() + start.heap_bytes(),
-            Self::Charwise(index) => index.heap_bytes(),
-            Self::Bytewise(index) => index.heap_bytes(),
+            Self::Charwise(index) => index.heap_bytes() + size_of_val(&*index.covered),
+            Self::Bytewise(index) => index.heap_bytes() + size_of_val(&*index.covered),
         }
     }
 

@@ -11,6 +11,46 @@ use super::{Backend, Index};
 type Hit = (usize, usize, usize);
 
 impl Index {
+    /// A hit at the first matching end can lose only to a containing
+    /// literal that starts earlier. Inside that literal it must also be
+    /// among the earliest-ending hits. Include all ties, regardless of
+    /// automaton output order. At most one hit per start shares that end.
+    pub(crate) fn prepare_first(&mut self, literals: &[&str]) {
+        if !matches!(self, Self::Charwise(_) | Self::Bytewise(_)) || self.equal_width_automaton() {
+            return;
+        }
+        let mut covered = vec![0u64; literals.len().div_ceil(64)];
+        for word in literals {
+            let mut end = None;
+            let _: ControlFlow<()> = self.occurrences(word, |id, span| {
+                if *end.get_or_insert(span.end) != span.end {
+                    return ControlFlow::Break(());
+                }
+                if span.start > 0 {
+                    covered[id / 64] |= 1 << (id % 64);
+                }
+                ControlFlow::Continue(())
+            });
+        }
+        match self {
+            Self::Charwise(index) => index.covered = covered.into_boxed_slice(),
+            Self::Bytewise(index) => index.covered = covered.into_boxed_slice(),
+            _ => unreachable!(),
+        }
+    }
+
+    #[inline]
+    fn first_is_final(&self, id: usize) -> bool {
+        let covered = match self {
+            Self::Charwise(index) => &index.covered,
+            Self::Bytewise(index) => &index.covered,
+            _ => return false,
+        };
+        covered
+            .get(id / 64)
+            .is_some_and(|word| word & (1 << (id % 64)) == 0)
+    }
+
     #[inline]
     pub(crate) fn earliest_pattern(&self, text: &str) -> Option<Hit> {
         match self {
@@ -41,6 +81,9 @@ impl Index {
                 let (span, id) = index
                     .occurrences(text, |id, span| ControlFlow::Break((span, id)))
                     .break_value()?;
+                if self.first_is_final(id) {
+                    return Some((span.start, span.end, id));
+                }
                 Some(refine_first(self, text, span, id))
             }
             _ => earliest_scan(self, text),
@@ -95,6 +138,10 @@ fn earliest_scan(index: &Index, text: &str) -> Option<Hit> {
     let mut best: Option<Hit> = None;
     let visit = |best: &mut Option<Hit>, id, span: std::ops::Range<usize>| {
         let end = span.end;
+        if best.is_none() && index.first_is_final(id) {
+            *best = Some((span.start, end, id));
+            return ControlFlow::Break(());
+        }
         if best.is_none_or(|(start, end, _)| (span.start, span.end) < (start, end)) {
             *best = Some((span.start, span.end, id));
         }
@@ -115,7 +162,11 @@ fn earliest_scan(index: &Index, text: &str) -> Option<Hit> {
             let id = hit.value() as usize;
             // A late first hit suggests sparse matches. Bound the remaining
             // search instead of waiting for the iterator to find another hit.
-            if best.is_none() && span.start >= 128 && max_len <= 128 && text.len() - span.end > 128
+            if best.is_none()
+                && span.start >= 128
+                && max_len <= 128
+                && text.len() - span.end > 128
+                && !index.first_is_final(id)
             {
                 return Some(refine_first(index, text, span, id));
             }
@@ -132,6 +183,59 @@ fn earliest_scan(index: &Index, text: &str) -> Option<Hit> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_end_proof_includes_nested_and_tied_hits() {
+        use super::super::{Bytewise, Charwise};
+
+        let words = [
+            "b",
+            "abcd",
+            "abcde",
+            "bc",
+            "界",
+            "甲界乙",
+            "共",
+            "甲共",
+            "aba",
+            "aabaxa",
+            "aa",
+        ];
+        for mut index in [
+            Index::Bytewise(Bytewise::build(&words).unwrap()),
+            Index::Charwise(Charwise::build(&words, None).unwrap()),
+        ] {
+            index.prepare_first(&words);
+            for id in [0, 4, 6] {
+                assert!(!index.first_is_final(id));
+            }
+            assert!(index.first_is_final(1));
+            for left in [
+                "",
+                "中",
+                "ab",
+                "a",
+                "甲",
+                "甲界",
+                "aa",
+                "🙂".repeat(40).as_str(),
+            ] {
+                for right in words.into_iter().chain(["", "cde", "乙", "baxa"]) {
+                    for tail in ["", "末".repeat(50).as_str()] {
+                        let text = format!("{left}{right}{tail}");
+                        let expected = words
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(id, word)| {
+                                text.find(word).map(|start| (start, start + word.len(), id))
+                            })
+                            .min();
+                        assert_eq!(index.earliest_pattern(&text), expected, "{text:?}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn automaton_widths_and_earliest_hits_match_reference() {

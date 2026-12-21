@@ -83,7 +83,8 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
         return Ok(None);
     };
     let literals: Vec<_> = specs.iter().map(|s| s.expression.as_ref()).collect();
-    let index = Index::build(&literals, false)?;
+    let mut index = Index::build(&literals, false)?;
+    index.prepare_first(&literals);
     let group = Group {
         pipeline: ProcessType::NONE,
         ascii_folded: false,

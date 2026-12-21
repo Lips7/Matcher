@@ -117,8 +117,11 @@ retain up to 32 KiB of text and 4,096 source spans per thread.
 [Position queries](matcher_rs/src/query/position.rs) compare proofs by original
 `(start, end, process bits, word ID)`. A proof spans the required positive
 evidence. The first hit by end offset can lose to a longer match starting
-earlier. For raw literals the maximum pattern length bounds the remaining
-search. [Projection](matcher_rs/src/views/projection.rs) maps edits back to
+earlier. For plain double-array indexes the compiler scans each literal and
+marks every earliest-ending hit inside it with a nonzero start. An unmarked
+first hit cannot lose, since any earlier winner would contain that hit and
+would have marked it during compilation. Otherwise the maximum pattern
+length bounds the remaining search. [Projection](matcher_rs/src/views/projection.rs) maps edits back to
 half-open byte ranges in the original UTF-8 input.
 
 The evaluator borrows unchanged text. For general queries the compiler finds
