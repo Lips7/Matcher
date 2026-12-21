@@ -8,7 +8,7 @@ const MAX_DFA_TRANSITION_BYTES: usize = 10 * 1_024 * 1_024;
 pub(super) enum Plan {
     Auto,
     Dfa,
-    Charwise,
+    Charwise(Option<char>),
     Bytewise,
 }
 
@@ -47,8 +47,21 @@ pub(super) fn select(literals: &[&str]) -> Plan {
             Plan::Auto
         };
     }
-    if literals.len() >= 128 && literals.len() <= u32::MAX as usize && cjk_disjoint(literals) {
-        return Plan::Charwise;
+    if literals.len() >= 128 && literals.len() <= u32::MAX as usize {
+        let first_byte = literals[0].as_bytes().first();
+        let distinct_bytes = !literals.iter().all(|s| s.as_bytes().first() == first_byte);
+        if distinct_bytes && cjk_eligible(literals) {
+            if has_disjoint_literals(literals) {
+                return Plan::Charwise(None);
+            }
+            if dense_initials(literals)
+                && let Some(last) = literals[0].chars().next_back()
+                && !last.is_ascii()
+                && literals.iter().all(|s| s.ends_with(last))
+            {
+                return Plan::Charwise(Some(last));
+            }
+        }
     }
     Plan::Auto
 }
@@ -104,15 +117,14 @@ fn dfa_fits(literals: &[&str], folded: bool) -> bool {
         .is_some_and(|bytes| bytes <= MAX_DFA_TRANSITION_BYTES)
 }
 
-fn cjk_disjoint(literals: &[&str]) -> bool {
-    // Shared initial bytes let the byte automaton skip input efficiently.
-    let first_byte = literals[0].as_bytes().first();
-    if literals
-        .iter()
-        .all(|literal| literal.as_bytes().first() == first_byte)
-    {
-        return false;
-    }
+pub(super) fn dense_initials(literals: &[&str]) -> bool {
+    literals
+        .chunk_by(|a, b| a.chars().next() == b.chars().next())
+        .nth(super::charwise::MIN_STREAM_DENSE_INITIALS - 1)
+        .is_some()
+}
+
+fn cjk_eligible(literals: &[&str]) -> bool {
     for literal in literals {
         if literal.len() > u32::MAX as usize {
             return false;
@@ -136,7 +148,7 @@ fn cjk_disjoint(literals: &[&str]) -> bool {
             return false;
         }
     }
-    has_disjoint_literals(literals)
+    true
 }
 
 fn has_disjoint_literals(literals: &[&str]) -> bool {
@@ -243,7 +255,7 @@ mod tests {
         assert_eq!(select(&refs), Plan::Auto);
         words[..4].clone_from_slice(&["一", "偁", "悂", "烃"].map(str::to_owned));
         let refs: Vec<_> = words.iter().map(String::as_str).collect();
-        assert_eq!(select(&refs), Plan::Charwise);
+        assert_eq!(select(&refs), Plan::Charwise(None));
         words[7].push('𠀀');
         let refs: Vec<_> = words.iter().map(String::as_str).collect();
         assert_eq!(select(&refs), Plan::Auto);

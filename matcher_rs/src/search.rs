@@ -46,6 +46,7 @@ pub(crate) struct DoubleArray<T> {
     equal_width: bool,
     max_len: usize,
     stream_dense: bool,
+    required_final: Option<char>,
 }
 
 impl<T> DoubleArray<T> {
@@ -55,6 +56,7 @@ impl<T> DoubleArray<T> {
             equal_width: literals.iter().all(|s| s.len() == literals[0].len()),
             max_len: literals.iter().map(|s| s.len()).max().unwrap_or(0),
             stream_dense: false,
+            required_final: None,
         }
     }
 
@@ -94,8 +96,8 @@ impl Index {
                 },
             });
         }
-        if plan == plan::Plan::Charwise
-            && let Some(index) = Charwise::build(literals)
+        if let plan::Plan::Charwise(suffix) = plan
+            && let Some(index) = Charwise::build(literals, suffix)
         {
             return Ok(Self::Charwise(index));
         }

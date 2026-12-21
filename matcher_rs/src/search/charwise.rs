@@ -8,20 +8,41 @@ use super::start::ascii_prefix;
 
 pub(super) type Charwise = super::DoubleArray<CharwiseDoubleArrayAhoCorasick<u32>>;
 
-const MIN_STREAM_DENSE_INITIALS: usize = 1_024;
+pub(super) const MIN_STREAM_DENSE_INITIALS: usize = 1_024;
 
 impl Charwise {
     /// Return None if Daachorse cannot build the selected dictionary.
-    pub(super) fn build(literals: &[&str]) -> Option<Self> {
+    pub(super) fn build(literals: &[&str], required_final: Option<char>) -> Option<Self> {
         let index = CharwiseDoubleArrayAhoCorasick::new(literals.iter().copied()).ok()?;
         let mut result = Self::new(index, literals);
         // Compiled literals are sorted by text. This heuristic affects search
         // cost only, so other input orders still preserve match results.
-        result.stream_dense = literals
-            .chunk_by(|a, b| a.chars().next() == b.chars().next())
-            .nth(MIN_STREAM_DENSE_INITIALS - 1)
-            .is_some();
+        result.stream_dense = super::plan::dense_initials(literals);
+        result.required_final = required_final;
         Some(result)
+    }
+
+    /// Every match must include the first occurrence of the required final
+    /// scalar or end later. Keep enough bytes before it for the longest rule.
+    #[inline]
+    fn scan_suffix<'a>(&self, text: &'a str) -> Option<(usize, &'a str)> {
+        let mut start = 0;
+        if text.len() >= 4_096
+            && let Some(last) = self.required_final
+        {
+            let mut encoded = [0; 4];
+            let needle = last.encode_utf8(&mut encoded).as_bytes();
+            // A missing final byte rules out every pattern. Other scalars may
+            // share it, so verify the full suffix from its first possible
+            // start.
+            let bytes = text.as_bytes();
+            let at = memchr::memchr(needle[needle.len() - 1], bytes)?;
+            let from = (at + 1).saturating_sub(needle.len());
+            let end = from + memchr::memmem::find(&bytes[from..], needle)? + needle.len();
+            start = text.floor_char_boundary(end.saturating_sub(self.max_len));
+        }
+        let (offset, suffix) = ascii_prefix(&text[start..])?;
+        Some((start + offset, suffix))
     }
 
     pub(super) fn heap_bytes(&self) -> usize {
@@ -54,7 +75,7 @@ impl Charwise {
 
     #[inline]
     fn dense_first(&self, text: &str) -> Option<usize> {
-        let (_, suffix) = ascii_prefix(text)?;
+        let (_, suffix) = self.scan_suffix(text)?;
         if !suffix.as_bytes()[suffix.len() / 2].is_ascii() {
             // SAFETY: suffix is a complete UTF-8 string.
             unsafe { self.index.find_iter_from_iter(suffix.bytes()) }
@@ -74,7 +95,7 @@ impl Charwise {
         text: &str,
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        if let Some((offset, suffix)) = ascii_prefix(text) {
+        if let Some((offset, suffix)) = self.scan_suffix(text) {
             for hit in self.index.find_overlapping_iter(suffix) {
                 on_hit(
                     hit.value() as usize,
@@ -130,21 +151,68 @@ mod tests {
     }
 
     #[test]
-    fn shared_bytes_and_supplementary_patterns_use_the_byte_automaton() {
+    fn shared_suffix_selects_charwise_with_byte_fallbacks() {
         let mut words = (0..4_096)
             .map(|i| format!("{}域服务站", char::from_u32(0x4e00 + i * 5).unwrap()))
             .collect::<Vec<_>>();
         let literals = words.iter().map(String::as_str).collect::<Vec<_>>();
         assert!(matches!(
             Index::build(&literals, false).unwrap(),
+            Index::Charwise(_)
+        ));
+        words.push("中服务台".into());
+        let literals = words.iter().map(String::as_str).collect::<Vec<_>>();
+        assert!(matches!(
+            Index::build(&literals, false).unwrap(),
             Index::Automaton { .. }
         ));
+        words.pop();
         words.push("中𠀀服务站".into());
         let literals = words.iter().map(String::as_str).collect::<Vec<_>>();
         assert!(matches!(
             Index::build(&literals, false).unwrap(),
             Index::Automaton { .. }
         ));
+    }
+
+    #[test]
+    fn required_suffix_preserves_overlaps_and_utf8_offsets() {
+        let mut words = (0..4_096)
+            .map(|i| format!("{}域服务站", char::from_u32(0x4e00 + i * 5).unwrap()))
+            .collect::<Vec<_>>();
+        words.push("服务站".into());
+        words.sort_unstable();
+        let literals = words.iter().map(String::as_str).collect::<Vec<_>>();
+        let index = Index::build(&literals, false).unwrap();
+        let Index::Charwise(ref charwise) = index else {
+            panic!("expected suffix-aware charwise index")
+        };
+        assert_eq!(charwise.required_final, Some('站'));
+        let reference = AhoCorasick::new(&literals).unwrap();
+        for text in [
+            format!("{}😀站{}服务站", "界".repeat(1_400), words[0]),
+            format!("{}{}服务站", "x".repeat(4_097), words[100]),
+            format!("{}😀", "界".repeat(1_400)),
+            "一域服务站服务站".into(),
+        ] {
+            assert_eq!(index.is_match(&text), reference.is_match(&text));
+            assert_eq!(
+                index.first_pattern(&text),
+                reference.find(&text).map(|hit| hit.pattern().as_usize())
+            );
+            let mut actual = Vec::new();
+            let _: ControlFlow<()> = index.occurrences(&text, |id, span| {
+                actual.push((span.end, span.start, id));
+                ControlFlow::Continue(())
+            });
+            let mut expected = reference
+                .find_overlapping_iter(&text)
+                .map(|hit| (hit.end(), hit.start(), hit.pattern().as_usize()))
+                .collect::<Vec<_>>();
+            actual.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(actual, expected);
+        }
     }
 
     #[test]
