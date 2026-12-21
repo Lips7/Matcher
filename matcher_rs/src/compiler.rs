@@ -19,7 +19,7 @@ use plan::{EvaluationPlan, ExistencePlan};
 use crate::{
     MatcherError, SimpleResult,
     search::Index,
-    syntax::{self, Guard, UNCONDITIONAL},
+    syntax::{self, Guard},
     views::ProcessType,
 };
 
@@ -101,39 +101,6 @@ pub(crate) struct LiteralHit<'a> {
     pub fact: Option<usize>,
 }
 
-/// Return the views required by a rule, retaining the raw fast path for
-/// alternative-only existence queries. Deletion preserves every occurrence
-/// of a stable literal, including multiplicity and original endpoints.
-/// Word boundaries can change even when the literal itself survives.
-fn rule_views(
-    process: ProcessType,
-    segments: &[syntax::Segment],
-) -> (ProcessType, Option<ProcessType>) {
-    let literal = process.literal_pipeline();
-    if literal == process {
-        return (process, None);
-    }
-    if process == ProcessType::DELETE
-        && !matches!(segments, [s] if s.threshold == 1 && s.alternatives.len() > 1)
-    {
-        let mut terms = segments.iter().flat_map(|s| &s.alternatives);
-        if terms
-            .all(|t| t.guard == UNCONDITIONAL && process.apply(&t.literal) == t.literal.as_str())
-        {
-            return (process, None);
-        }
-        if let [segment] = segments
-            && let [term] = segment.alternatives.as_slice()
-            && term.guard == UNCONDITIONAL
-        {
-            // A literal containing a deleted scalar is impossible after
-            // deletion.
-            return (literal, None);
-        }
-    }
-    (process, Some(literal))
-}
-
 impl Group {
     fn heap_bytes(&self) -> usize {
         self.index.heap_bytes()
@@ -186,7 +153,7 @@ impl Compiled {
                 .count();
             let has_negative = positive < segments.len();
             has_vetoes |= has_negative;
-            let (primary, companion) = rule_views(process_type, &segments);
+            let (primary, companion) = input::rule_views(process_type, &segments);
             let cross_view_segments = companion.is_some() && positive > 1;
             let cross_view_base =
                 cross_view_segments.then(|| NonZeroUsize::new(cross_view_segment_id).unwrap());
@@ -230,48 +197,6 @@ impl Compiled {
     }
 
     #[inline]
-    pub(crate) fn literal_queries(&self) -> bool {
-        self.evaluation_plan == EvaluationPlan::Literals
-    }
-
-    #[inline]
-    pub(crate) fn direct_proofs(&self) -> bool {
-        self.evaluation_plan == EvaluationPlan::Direct
-    }
-
-    #[inline]
-    pub(crate) fn final_candidates(&self) -> bool {
-        matches!(
-            self.evaluation_plan,
-            EvaluationPlan::Direct | EvaluationPlan::Masked(_)
-        )
-    }
-
-    #[inline]
-    pub(crate) fn rule_masks(&self) -> Option<&RuleMasks> {
-        match &self.evaluation_plan {
-            EvaluationPlan::Masked(plan) => Some(plan),
-            _ => None,
-        }
-    }
-
-    #[inline]
-    pub(crate) fn anchor_plan(&self) -> Option<&AnchorPlan> {
-        match &self.evaluation_plan {
-            EvaluationPlan::Anchored(plan) => Some(plan),
-            _ => None,
-        }
-    }
-
-    #[inline]
-    pub(crate) fn raw_veto(&self) -> Option<&str> {
-        match &self.evaluation_plan {
-            EvaluationPlan::SingleVeto(needle) => Some(needle),
-            _ => None,
-        }
-    }
-
-    #[inline]
     pub(crate) fn rule_count(&self) -> usize {
         match &self.rules {
             RuleStore::General(rules) => rules.len(),
@@ -307,29 +232,9 @@ impl Compiled {
                             .sum::<usize>()
                 }
             }
-            + self.raw_veto().map_or(0, str::len)
-            + self.anchor_plan().map_or(0, AnchorPlan::heap_bytes)
-            + self.rule_masks().map_or(0, RuleMasks::heap_bytes)
+            + self.evaluation_plan.heap_bytes()
             + self.groups.capacity() * size_of::<Group>()
             + self.groups.iter().map(Group::heap_bytes).sum::<usize>()
-    }
-
-    #[inline]
-    pub(crate) fn shared_literal_views(&self) -> bool {
-        matches!(self.existence_plan, ExistencePlan::SharedViews)
-    }
-
-    #[inline]
-    pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
-        match self.existence_plan {
-            ExistencePlan::General => None,
-            ExistencePlan::OriginalLiteral => Some(self.groups[0].index.is_match(text)),
-            ExistencePlan::SharedViews => Some(self.any_literal_group::<true>(text).is_some()),
-            ExistencePlan::Views => Some(
-                self.query_groups(text)
-                    .any(|group| group.literal_exists(text)),
-            ),
-        }
     }
 }
 

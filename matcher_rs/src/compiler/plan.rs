@@ -1,6 +1,6 @@
 //! Choose shortcuts for existence checks and evidence collection independently.
 
-use super::{AnchorPlan, Group, Rule, RuleMasks};
+use super::{AnchorPlan, Compiled, Group, Rule, RuleMasks};
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
     views::{ProcessType, SharedPrefixes},
@@ -57,6 +57,15 @@ impl ExistencePlan {
 }
 
 impl EvaluationPlan {
+    pub(super) fn heap_bytes(&self) -> usize {
+        match self {
+            Self::SingleVeto(needle) => needle.len(),
+            Self::Anchored(plan) => plan.heap_bytes(),
+            Self::Masked(plan) => plan.heap_bytes(),
+            Self::General | Self::Literals | Self::Direct => 0,
+        }
+    }
+
     pub(super) fn build(
         groups: &[Group],
         rules: &[Rule],
@@ -86,6 +95,71 @@ impl EvaluationPlan {
             EvaluationPlan::Masked(Box::new(plan))
         } else {
             EvaluationPlan::General
+        }
+    }
+}
+
+// Keep eligibility and execution in sync for ordinary and positional queries.
+impl Compiled {
+    /// On short inputs, finishing the original scan is cheaper than starting
+    /// a separate veto search after the positive proof.
+    #[inline]
+    pub(crate) fn deferred_veto(&self, text: &str) -> Option<&str> {
+        match &self.evaluation_plan {
+            EvaluationPlan::SingleVeto(needle) if text.len() >= 4096 => Some(needle),
+            _ => None,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn literal_queries(&self) -> bool {
+        self.evaluation_plan == EvaluationPlan::Literals
+    }
+
+    #[inline]
+    pub(crate) fn direct_proofs(&self) -> bool {
+        self.evaluation_plan == EvaluationPlan::Direct
+    }
+
+    #[inline]
+    pub(crate) fn final_candidates(&self) -> bool {
+        matches!(
+            self.evaluation_plan,
+            EvaluationPlan::Direct | EvaluationPlan::Masked(_)
+        )
+    }
+
+    #[inline]
+    pub(crate) fn rule_masks(&self) -> Option<&RuleMasks> {
+        match &self.evaluation_plan {
+            EvaluationPlan::Masked(plan) => Some(plan),
+            _ => None,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn anchor_plan(&self) -> Option<&AnchorPlan> {
+        match &self.evaluation_plan {
+            EvaluationPlan::Anchored(plan) => Some(plan),
+            _ => None,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn shared_literal_views(&self) -> bool {
+        matches!(self.existence_plan, ExistencePlan::SharedViews)
+    }
+
+    #[inline]
+    pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
+        match self.existence_plan {
+            ExistencePlan::General => None,
+            ExistencePlan::OriginalLiteral => Some(self.groups[0].index.is_match(text)),
+            ExistencePlan::SharedViews => Some(self.any_literal_group::<true>(text).is_some()),
+            ExistencePlan::Views => Some(
+                self.query_groups(text)
+                    .any(|group| group.literal_exists(text)),
+            ),
         }
     }
 }

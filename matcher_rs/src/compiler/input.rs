@@ -4,9 +4,42 @@ use std::collections::BTreeSet;
 
 use super::{Compiled, Group, Rule};
 use crate::{
-    syntax::Segment,
+    syntax::{Segment, UNCONDITIONAL},
     views::{ProcessType, Required},
 };
+
+/// Return the views required by a rule, retaining the raw fast path for
+/// alternative-only existence queries. Deletion preserves every occurrence
+/// of a stable literal, including multiplicity and original endpoints.
+/// Word boundaries can change even when the literal itself survives.
+pub(super) fn rule_views(
+    process: ProcessType,
+    segments: &[Segment],
+) -> (ProcessType, Option<ProcessType>) {
+    let literal = process.literal_pipeline();
+    if literal == process {
+        return (process, None);
+    }
+    if process == ProcessType::DELETE
+        && !matches!(segments, [s] if s.threshold == 1 && s.alternatives.len() > 1)
+    {
+        let mut terms = segments.iter().flat_map(|s| &s.alternatives);
+        if terms
+            .all(|t| t.guard == UNCONDITIONAL && process.apply(&t.literal) == t.literal.as_str())
+        {
+            return (process, None);
+        }
+        if let [segment] = segments
+            && let [term] = segment.alternatives.as_slice()
+            && term.guard == UNCONDITIONAL
+        {
+            // A literal containing a deleted scalar is impossible after
+            // deletion.
+            return (literal, None);
+        }
+    }
+    (process, Some(literal))
+}
 
 pub(super) enum InputPlan {
     Separate,

@@ -100,16 +100,6 @@ impl Compiled {
         output.extend(self.matches(scratch));
     }
 
-    // Only a single raw rule can defer a veto. On short inputs an extra
-    // scan is more expensive than finishing the original enumeration.
-    fn deferred_veto(&self, text: &str) -> Option<&str> {
-        if text.len() < 4096 {
-            None
-        } else {
-            self.raw_veto()
-        }
-    }
-
     fn search<const EXISTS: bool>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
         if let Some(plan) = self.rule_masks() {
             // The masks already resolve every veto. No result slots or
