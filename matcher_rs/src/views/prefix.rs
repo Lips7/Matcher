@@ -1,4 +1,4 @@
-//! Reuse the first stage of materialized views that share a pipeline prefix.
+//! Reuse the common ordered prefix of materialized views.
 
 use std::borrow::Cow;
 
@@ -125,6 +125,23 @@ impl<'a> SharedViews<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_pipeline_pair_shares_only_its_ordered_prefix() {
+        let pipeline = |bits| ProcessType::from_bits_retain(bits).canonical();
+        for a in (0..=126).step_by(2).map(pipeline) {
+            for b in (0..=126).step_by(2).map(pipeline) {
+                let shared = SharedPrefixes::new([a, b].into_iter());
+                for text in ["Ａ中", "臺灣～ ﬃ👩‍💻", "a-b", "㑯"] {
+                    let mut views = SharedViews::new(text, shared);
+                    let mut buffer = TextBuffer::default();
+                    for p in [a, b, a] {
+                        assert_eq!(views.apply(p, &mut buffer), p.apply(text), "{a:?} {b:?}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn shared_common_prefixes_respect_order_and_active_suffix() {
