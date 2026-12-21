@@ -342,6 +342,54 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherFindFirstMa
     .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+fn write_batch_bools(env: &mut Env<'_>, results: &[bool]) -> JniResult<jbooleanArray> {
+    let array = env.new_boolean_array(results.len())?;
+    array.set_region(env, 0, results)?;
+
+    Ok(array.into_raw())
+}
+
+fn write_batch_results(
+    env: &mut Env<'_>,
+    all_results: &[Vec<matcher_rs::SimpleResult<'_>>],
+) -> JniResult<jobjectArray> {
+    let class = env.find_class(simple_result_class!())?;
+    let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
+    let array_class = env.find_class(simple_result_array_class!())?;
+
+    let outer = env.new_object_array(all_results.len() as i32, &array_class, JObject::null())?;
+    for (i, results) in all_results.iter().enumerate() {
+        let inner = build_result_array(env, &class, init, results)?;
+        outer.set_element(env, i, &inner)?;
+        // Delete inner array local ref — prevents accumulation across large
+        // batches.
+        env.delete_local_ref(inner);
+    }
+
+    Ok(outer.into_raw())
+}
+
+fn write_batch_find_results(
+    env: &mut Env<'_>,
+    all_results: &[Option<matcher_rs::SimpleResult<'_>>],
+) -> JniResult<jobjectArray> {
+    let class = env.find_class(simple_result_class!())?;
+    let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
+
+    let array = env.new_object_array(all_results.len() as i32, &class, JObject::null())?;
+    for (i, result) in all_results.iter().enumerate() {
+        if let Some(result) = result {
+            let obj = build_result_object(env, &class, init, result)?;
+            array.set_element(env, i, &obj)?;
+            // Delete local ref immediately — prevents accumulation across
+            // large batches.
+            env.delete_local_ref(obj);
+        }
+    }
+
+    Ok(array.into_raw())
+}
+
 /// Batch `isMatch`: `byte[][] -> boolean[]`.
 ///
 /// # Safety
@@ -362,10 +410,45 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchIsMatc
         let texts = decode_texts(env, &texts_bytes)?;
         let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
         let results = matcher.batch_is_match(&refs);
-        let array = env.new_boolean_array(results.len())?;
-        array.set_region(env, 0, &results)?;
+        write_batch_bools(env, &results)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
 
-        Ok(array.into_raw())
+fn decode_packed(bytes: &[u8]) -> JniResult<Vec<&str>> {
+    let mut rest = bytes;
+    let mut texts = Vec::new();
+    while !rest.is_empty() {
+        let (header, tail) = rest
+            .split_at_checked(4)
+            .ok_or_else(|| JniError::ParseFailed("truncated length".into()))?;
+        let len = u32::from_be_bytes(header.try_into().unwrap()) as usize;
+        let (text, tail) = tail
+            .split_at_checked(len)
+            .ok_or_else(|| JniError::ParseFailed("truncated text".into()))?;
+        texts.push(std::str::from_utf8(text).map_err(|e| JniError::ParseFailed(e.to_string()))?);
+        rest = tail;
+    }
+    Ok(texts)
+}
+
+/// Batch bool using length-prefixed UTF-8 strings in a single Java byte array.
+/// Each length is an unsigned 32-bit big-endian byte count.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchIsMatchPacked<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    matcher_ptr: jlong,
+    packed: JByteArray<'local>,
+) -> jbooleanArray {
+    env.with_env(|env| -> JniResult<_> {
+        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
+            return Ok(ptr::null_mut());
+        };
+        let bytes = env.convert_byte_array(packed)?;
+        let texts = decode_packed(&bytes)?;
+        let results = matcher.batch_is_match(&texts);
+        write_batch_bools(env, &results)
     })
     .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -390,21 +473,28 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchProces
         let texts = decode_texts(env, &texts_bytes)?;
         let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
         let all_results = matcher.batch_process(&refs);
-        let class = env.find_class(simple_result_class!())?;
-        let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
-        let array_class = env.find_class(simple_result_array_class!())?;
+        write_batch_results(env, &all_results)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
 
-        let outer =
-            env.new_object_array(all_results.len() as i32, &array_class, JObject::null())?;
-        for (i, results) in all_results.iter().enumerate() {
-            let inner = build_result_array(env, &class, init, results)?;
-            outer.set_element(env, i, &inner)?;
-            // Delete inner array local ref — prevents accumulation across large
-            // batches.
-            env.delete_local_ref(inner);
-        }
+/// Packed UTF-8 variant of batch `process`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchProcessPacked<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    matcher_ptr: jlong,
+    packed: JByteArray<'local>,
+) -> jobjectArray {
+    env.with_env(|env| -> JniResult<_> {
+        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
+            return Ok(ptr::null_mut());
+        };
 
-        Ok(outer.into_raw())
+        let bytes = env.convert_byte_array(packed)?;
+        let refs = decode_packed(&bytes)?;
+        let all_results = matcher.batch_process(&refs);
+        write_batch_results(env, &all_results)
     })
     .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -430,21 +520,30 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchFindMa
         let texts = decode_texts(env, &texts_bytes)?;
         let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
         let all_results = matcher.batch_find_match(&refs);
-        let class = env.find_class(simple_result_class!())?;
-        let init = env.get_method_id(&class, jni::jni_str!("<init>"), simple_result_init_sig!())?;
+        write_batch_find_results(env, &all_results)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
 
-        let array = env.new_object_array(all_results.len() as i32, &class, JObject::null())?;
-        for (i, result) in all_results.iter().enumerate() {
-            if let Some(result) = result {
-                let obj = build_result_object(env, &class, init, result)?;
-                array.set_element(env, i, &obj)?;
-                // Delete local ref immediately — prevents accumulation across
-                // large batches.
-                env.delete_local_ref(obj);
-            }
-        }
+/// Packed UTF-8 variant of batch `findMatch`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_matcherjava_MatcherJava_simpleMatcherBatchFindMatchPacked<
+    'local,
+>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    matcher_ptr: jlong,
+    packed: JByteArray<'local>,
+) -> jobjectArray {
+    env.with_env(|env| -> JniResult<_> {
+        let Some(matcher) = matcher_from_ptr(matcher_ptr) else {
+            return Ok(ptr::null_mut());
+        };
 
-        Ok(array.into_raw())
+        let bytes = env.convert_byte_array(packed)?;
+        let refs = decode_packed(&bytes)?;
+        let all_results = matcher.batch_find_match(&refs);
+        write_batch_find_results(env, &all_results)
     })
     .resolve::<ThrowRuntimeExAndDefault>()
 }

@@ -84,7 +84,9 @@ try (SimpleMatcher matcher = new SimpleMatcher(json.getBytes())) {
 
 ### Batch Operations
 
-Process multiple texts in a single native call to avoid per-text JNI overhead:
+Each batch makes one native call. The wrapper packs UTF-8 strings with their
+byte lengths into one buffer up to 1 MiB, including the length fields. Larger
+batches use individual byte arrays in the same call. Input order is preserved.
 
 ```java
 try (SimpleMatcher matcher = new SimpleMatcherBuilder()
@@ -98,7 +100,7 @@ try (SimpleMatcher matcher = new SimpleMatcherBuilder()
 
     List<List<SimpleResult>> results = matcher.batchProcess(texts);
 
-    List<SimpleResult> firstMatches = matcher.batchFindMatch(texts);
+    List<SimpleResult> anyMatches = matcher.batchFindMatch(texts);
 }
 ```
 

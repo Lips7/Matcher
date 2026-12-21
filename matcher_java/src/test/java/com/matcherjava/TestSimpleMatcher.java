@@ -360,4 +360,56 @@ public class TestSimpleMatcher {
       assertTrue(restored.isMatch("你！好"));
     }
   }
+
+  @Test
+  public void testMalformedPackedBatch() {
+    long ptr = MatcherJava.initSimpleMatcher(buildTable(ProcessType.NONE, words("1", "猫")));
+    try {
+      for (byte[] bytes : new byte[][] {
+        {0, 0}, {0, 0, 0, 2, 1}, {0, 0, 0, 1, (byte) 0xff}
+      }) {
+        try {
+          MatcherJava.simpleMatcherBatchIsMatchPacked(ptr, bytes);
+          fail("Invalid packed batch accepted");
+        } catch (RuntimeException expected) {
+          // JNI reports both malformed framing and invalid UTF-8.
+        }
+      }
+    } finally {
+      MatcherJava.dropSimpleMatcher(ptr);
+    }
+  }
+
+  @Test
+  public void testBatchUtf8AndFallback() {
+    byte[] table = buildTable(ProcessType.NONE, words("1", "猫"));
+    try (SimpleMatcher matcher = new SimpleMatcher(table)) {
+      List<String> texts = new ArrayList<>(Arrays.asList("", "猫", "前\0猫😀", "犬"));
+      checkBatchAgainstScalar(matcher, texts);
+      checkBatchAgainstScalar(matcher, new ArrayList<>());
+
+      // Exercise a large packed batch and the byte-size fallback.
+      List<String> many = new ArrayList<>();
+      for (int i = 0; i < 4097; i++) {
+        many.add(i % 1024 == 0 ? "猫" : "");
+      }
+      checkBatchAgainstScalar(matcher, many);
+      checkBatchAgainstScalar(matcher, Arrays.asList("x".repeat(1_048_577) + "猫"));
+    }
+  }
+
+  private static void checkBatchAgainstScalar(SimpleMatcher matcher, List<String> texts) {
+    List<Boolean> matches = matcher.batchIsMatch(texts);
+    List<List<SimpleResult>> processed = matcher.batchProcess(texts);
+    List<SimpleResult> found = matcher.batchFindMatch(texts);
+    assertEquals(texts.size(), matches.size());
+    assertEquals(texts.size(), processed.size());
+    assertEquals(texts.size(), found.size());
+    for (int i = 0; i < texts.size(); i++) {
+      String text = texts.get(i);
+      assertEquals(Boolean.valueOf(matcher.isMatch(text)), matches.get(i));
+      assertEquals(matcher.process(text), processed.get(i));
+      assertEquals(matcher.findMatch(text), found.get(i));
+    }
+  }
 }

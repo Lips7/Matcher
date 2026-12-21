@@ -50,9 +50,24 @@ final class MatcherJava {
       byte[][] textsBytes
   );
 
+  static native boolean[] simpleMatcherBatchIsMatchPacked(
+      long matcherPtr,
+      byte[] packedTexts
+  );
+
   public static native SimpleResult[][] simpleMatcherBatchProcess(
       long matcherPtr,
       byte[][] textsBytes
+  );
+
+  static native SimpleResult[][] simpleMatcherBatchProcessPacked(
+      long matcherPtr,
+      byte[] packedTexts
+  );
+
+  static native SimpleResult[] simpleMatcherBatchFindMatchPacked(
+      long matcherPtr,
+      byte[] packedTexts
   );
 
   public static native SimpleResult[] simpleMatcherBatchFindMatch(

@@ -99,10 +99,11 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
   /** Check multiple texts in a single native call. */
   public List<Boolean> batchIsMatch(List<String> texts) {
     checkClosed();
-    boolean[] results = MatcherJava.simpleMatcherBatchIsMatch(
-      matcherPtr,
-      toBytesArray(texts)
-    );
+    byte[][] bytes = toBytesArray(texts);
+    byte[] packed = packTexts(bytes);
+    boolean[] results = packed == null
+      ? MatcherJava.simpleMatcherBatchIsMatch(matcherPtr, bytes)
+      : MatcherJava.simpleMatcherBatchIsMatchPacked(matcherPtr, packed);
     List<Boolean> list = new ArrayList<>(results.length);
     for (boolean b : results) {
       list.add(b);
@@ -114,10 +115,10 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
   public List<List<SimpleResult>> batchProcess(List<String> texts) {
     checkClosed();
     byte[][] bytes = toBytesArray(texts);
-    SimpleResult[][] results = MatcherJava.simpleMatcherBatchProcess(
-      matcherPtr,
-      bytes
-    );
+    byte[] packed = packTexts(bytes);
+    SimpleResult[][] results = packed == null
+      ? MatcherJava.simpleMatcherBatchProcess(matcherPtr, bytes)
+      : MatcherJava.simpleMatcherBatchProcessPacked(matcherPtr, packed);
     if (results == null) {
       return null;
     }
@@ -132,10 +133,10 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
   public List<SimpleResult> batchFindMatch(List<String> texts) {
     checkClosed();
     byte[][] bytes = toBytesArray(texts);
-    SimpleResult[] results = MatcherJava.simpleMatcherBatchFindMatch(
-      matcherPtr,
-      bytes
-    );
+    byte[] packed = packTexts(bytes);
+    SimpleResult[] results = packed == null
+      ? MatcherJava.simpleMatcherBatchFindMatch(matcherPtr, bytes)
+      : MatcherJava.simpleMatcherBatchFindMatchPacked(matcherPtr, packed);
     return results == null ? null : Arrays.asList(results);
   }
 
@@ -176,6 +177,30 @@ public final class SimpleMatcher implements AutoCloseable, Serializable {
     return Objects.requireNonNull(text, "text").getBytes(
       StandardCharsets.UTF_8
     );
+  }
+
+  // Bound the additional packed allocation and retain the original JNI path
+  // for large batches. Each text has already been encoded exactly once.
+  private static byte[] packTexts(byte[][] texts) {
+    long size = 0;
+    for (byte[] text : texts) {
+      size += 4L + text.length;
+      if (size > 1_048_576) {
+        return null;
+      }
+    }
+    byte[] packed = new byte[(int) size];
+    int offset = 0;
+    for (byte[] text : texts) {
+      int len = text.length;
+      packed[offset++] = (byte) (len >>> 24);
+      packed[offset++] = (byte) (len >>> 16);
+      packed[offset++] = (byte) (len >>> 8);
+      packed[offset++] = (byte) len;
+      System.arraycopy(text, 0, packed, offset, len);
+      offset += len;
+    }
+    return packed;
   }
 
   private static byte[][] toBytesArray(List<String> texts) {
