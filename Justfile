@@ -1,3 +1,5 @@
+set windows-shell := ["bash", "-cu"]
+
 # Forge is preferred; set MATCHER_BACKEND=llvm for Cargo.
 backend := env_var_or_default("MATCHER_BACKEND", "auto")
 forge := env_var_or_default("FORGE", env_var_or_default("HOME", "") / ".forge/bin/forge")
@@ -7,7 +9,7 @@ native_dir := target_dir / 'release'
 compile := 'env CARGO_TARGET_DIR=' + quote(target_dir) + ' ' + quote(runner)
 
 check:
-    {{compile}} check --workspace --all-targets
+    {{compile}} check --locked --workspace --all-targets --all-features
 
 # Upgrade Rust dependency locks and requirements (requires cargo-edit).
 update:
@@ -16,13 +18,41 @@ update:
 
 fmt:
     cargo fmt --all
+    cargo fmt --manifest-path matcher_rs/fuzz/Cargo.toml
 
 fmt-check:
     cargo fmt --all -- --check
+    cargo fmt --manifest-path matcher_rs/fuzz/Cargo.toml -- --check
 
 lint: lint-check
 
-lint-check: fmt-check lint-rs lint-py lint-java lint-scripts docs
+lint-check: fmt-check lint-rs lint-py lint-java lint-scripts docs check-maps check-wire test-scripts
+
+verify: lint-check test
+
+check-wire:
+    {{compile}} test --locked -p matcher_java --lib
+
+check-maps:
+    python3 scripts/audit_process_map.py --check
+    {{compile}} test --locked -p matcher_rs --lib views::tests
+    {{compile}} test --locked -p matcher_rs --test test_transform_semantics
+
+generate-maps:
+    uv run scripts/generate_process_map.py
+
+verify-maps:
+    uv run scripts/generate_process_map.py --check
+
+smoke-wheel directory='matcher_py/dist' python='python3':
+    {{quote(python)}} -I scripts/smoke_wheel.py {{quote(directory)}}
+
+smoke-musllinux version:
+    docker run --rm -v "$PWD:/src:ro" -w /src python:{{quote(version)}}-alpine python -I scripts/smoke_wheel.py matcher_py/dist
+
+check-release tag: fuzz-smoke
+    scripts/bump-version.sh --check {{quote(tag)}}
+    cargo package --locked -p matcher_rs
 
 docs:
     {{compile}} doc --locked --workspace --all-features --no-deps --document-private-items
@@ -31,16 +61,16 @@ lint-rs:
     {{compile}} clippy --locked --workspace --all-targets --all-features -- -D warnings
 
 lint-py: python-env
-    cd matcher_py && uv run --no-sync ruff check && uv run --no-sync ty check
+    cd matcher_py && uv run --no-sync ruff check && uv run --no-sync ty check --error unused-ignore-comment
 
 lint-java:
     cd matcher_java && ./mvnw checkstyle:check
 
 lint-scripts:
-    cd scripts && uv run ty check --config-file ty.toml
+    cd scripts && uv run --locked ty check --config-file ty.toml
 
 python-env:
-    cd matcher_py && uv sync --no-install-project --inexact
+    cd matcher_py && uv sync --locked --no-install-project --inexact
 
 build-java:
     {{compile}} build --locked --release -p matcher_java
@@ -53,12 +83,12 @@ build-py: python-env
 build: build-java build-py
 
 test-quick *args:
-    {{compile}} test -p matcher_rs --lib --tests {{args}}
+    {{compile}} test --locked -p matcher_rs --lib --tests {{args}}
 
 test-rs *args:
-    {{compile}} test -p matcher_rs {{args}}
-    {{compile}} test -p matcher_rs --features serde {{args}}
-    {{compile}} test -p matcher_rs --all-features {{args}}
+    {{compile}} test --locked -p matcher_rs {{args}}
+    {{compile}} test --locked -p matcher_rs --features serde {{args}}
+    {{compile}} test --locked --workspace --all-features {{args}}
 
 test: test-rs test-bindings test-scripts
 
@@ -121,7 +151,7 @@ fuzz-smoke:
     cargo +nightly fuzz run fuzz_transformed_queries "$corpus_dir/fuzz_transformed_queries" -- -runs=100
 
 coverage:
-    cargo tarpaulin -p matcher_rs --fail-under 75 --out xml --exclude-files 'matcher_rs/benches/*'
+    cargo tarpaulin --locked -p matcher_rs --all-features --fail-under 75 --out xml --exclude-files 'matcher_rs/benches/*'
 
 clean:
     CARGO_TARGET_DIR="{{target_dir}}" cargo clean

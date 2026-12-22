@@ -317,6 +317,13 @@ fn stages_preserve_order_for_all_retained_bits() {
         {
             expected.insert(index, &mapping::COMBINING_MARKS);
         }
+        if transform.contains(Transform::DIGIT)
+            && let Some(index) = expected
+                .iter()
+                .position(|stage| matches!(stage.flag, Transform::NORMALIZE | Transform::VARIANT))
+        {
+            expected.insert(index, &mapping::DIGIT);
+        }
         let actual: Vec<_> = transform.stages().collect();
         assert_eq!(actual.len(), expected.len(), "{bits:#010b}");
         assert!(
@@ -363,4 +370,37 @@ fn flag_numbers_are_stable_independently_of_order() {
         assert_eq!(flag.bits(), 1 << bit);
     }
     assert_eq!(Transform::FLAGS.len(), pipeline::STAGES.len() + 1);
+}
+
+#[test]
+fn explicit_digits_survive_compatibility_and_variant_folds() {
+    for flags in [
+        Transform::NORMALIZE,
+        Transform::VARIANT,
+        Transform::NORMALIZE | Transform::VARIANT,
+    ] {
+        let pipeline = flags | Transform::DIGIT;
+        for row in include_str!("../../process_map/DIGIT.txt").lines() {
+            let (key, digit) = row.split_once('\t').unwrap();
+            assert_eq!(pipeline.apply(key), digit, "{key:?} {pipeline}");
+            assert_eq!(pipeline.projected(key).text, digit, "{key:?} {pipeline}");
+        }
+    }
+}
+
+#[test]
+fn confusable_folds_the_normalized_scalar_without_merging_ascii_letters() {
+    let flags = Transform::NORMALIZE | Transform::CONFUSABLE;
+    for row in include_str!("../../process_map/CONFUSABLE.txt").lines() {
+        let (key, target) = row.split_once('\t').unwrap();
+        assert_eq!(Transform::CONFUSABLE.apply(key), target);
+        let normalized = Transform::NORMALIZE.apply(key);
+        assert_eq!(
+            flags.apply(key),
+            Transform::CONFUSABLE.apply(&normalized),
+            "{key:?}"
+        );
+    }
+    assert_eq!(flags.apply("ſĲ"), "sij");
+    assert_ne!(flags.apply("s"), flags.apply("f"));
 }

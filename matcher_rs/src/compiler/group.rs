@@ -35,11 +35,12 @@ impl Group {
                 };
                 if !literal_exists {
                     segments.push(CompiledSegment {
-                        local_rule,
+                        local_rule: super::LocalRuleIndex(local_rule),
                         canonical_id: (!segment.negative)
                             .then(|| {
                                 canonical_base.and_then(|base| {
                                     NonZeroUsize::new(base.get() + canonical_offset)
+                                        .map(super::CrossViewId)
                                 })
                             })
                             .flatten(),
@@ -115,7 +116,7 @@ impl Group {
         .then(|| {
             let mut guards = vec![0; rules.len()];
             for subscriber in &subscribers {
-                guards[segments[subscriber.target].local_rule] |= subscriber.guard;
+                guards[segments[subscriber.target].local_rule.0] |= subscriber.guard;
             }
             guards
         });
@@ -135,7 +136,7 @@ impl Group {
         Ok(Self {
             pipeline,
             ascii_folded,
-            rules,
+            rules: rules.into_iter().map(super::RuleIndex).collect(),
             segments,
             index,
             plan,

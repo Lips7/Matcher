@@ -622,6 +622,10 @@ def collect_outputs(root: Path) -> tuple[dict[Path, str], dict[str, str | dict[s
         "confusable_sources": ["unicode_confusables_ascii_latin"],
         "digit_sources": ["unicode_digit", "chinese_digit_allowlist"],
         "source_sha256": SOURCE_SHA256,
+        "output_sha256": {
+            path.name: hashlib.sha256(content.encode("utf8")).hexdigest()
+            for path, content in outputs.items()
+        },
         "romanize_sources": [
             "pypinyin",
             "kana_romaji",

@@ -29,8 +29,8 @@ impl Compiled {
             .candidates
             .iter()
             .copied()
-            .filter(|&idx| self.final_candidates() || !scratch.is_vetoed(idx))
-            .map(|idx| rules[idx].id())
+            .filter(|&idx| self.final_candidates() || !scratch.is_vetoed(idx.0))
+            .map(|idx| rules[idx.0].id())
     }
 
     pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
@@ -38,7 +38,7 @@ impl Compiled {
         if let Some(group) = self.direct_majority_identity(text) {
             let pattern = group.index.first_pattern(text)?;
             if let Some(id) = group.direct_hit(pattern) {
-                return Some(rules[id].id());
+                return Some(rules[id.0].id());
             }
         }
         if let ControlFlow::Break(witness) = self.search::<true>(text, scratch) {
@@ -48,8 +48,8 @@ impl Compiled {
             .candidates
             .iter()
             .copied()
-            .find(|&idx| !scratch.is_vetoed(idx))
-            .map(|idx| rules[idx].id())
+            .find(|&idx| !scratch.is_vetoed(idx.0))
+            .map(|idx| rules[idx.0].id())
     }
 
     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
@@ -58,7 +58,7 @@ impl Compiled {
             && let Some(threshold) = raw_threshold(group)
         {
             if raw_threshold_range(group, text, threshold).is_some() {
-                output.push(rules[group.rules[0]].id());
+                output.push(rules[group.rules[0].0].id());
             }
             return;
         }
@@ -68,7 +68,7 @@ impl Compiled {
             let view = group.pipeline.apply(text);
             let classes = group.observed_guard_classes(&view);
             if classes & BOTH_EDGES != 0 {
-                output.extend(group.rules.iter().map(|&rule| rules[rule].id()));
+                output.extend(group.rules.iter().map(|&rule| rules[rule.0].id()));
                 return;
             }
             if classes == 0 {
@@ -80,7 +80,7 @@ impl Compiled {
                     .iter()
                     .zip(guards)
                     .filter(|(_, guard)| *guard & classes != 0)
-                    .map(|(&rule, _)| rules[rule].id()),
+                    .map(|(&rule, _)| rules[rule.0].id()),
             );
             return;
         }
@@ -145,7 +145,7 @@ impl Compiled {
         let mut proved = plan.prove::<EXISTS>(&group.index, &view);
         scratch.projection.text.recycle(view);
         if EXISTS && proved != 0 {
-            return ControlFlow::Break(group.rules[proved.trailing_zeros() as usize]);
+            return ControlFlow::Break(group.rules[proved.trailing_zeros() as usize].0);
         }
         while proved != 0 {
             scratch
@@ -174,20 +174,22 @@ impl Compiled {
             let seen = &mut scratch.segments[term];
             if seen.epoch != epoch {
                 seen.epoch = epoch;
-                scratch.candidates.extend_from_slice(plan.anchored(term));
+                scratch.anchors.extend_from_slice(plan.anchored(term));
             }
             ControlFlow::Continue(())
         });
         scratch.projection.text.recycle(view);
         let seen = &scratch.segments;
         let rules = self.general_rules();
-        scratch.candidates.retain_mut(|id| {
-            let local = *id;
-            *id = group.rules[local];
-            let (positive, veto) = plan.rule_terms(local).split_at(rules[*id].positive);
-            positive.iter().all(|&t| seen[t].epoch == epoch)
+        for local in scratch.anchors.drain(..) {
+            let global = group.rule_index(local);
+            let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
+            if positive.iter().all(|&t| seen[t].epoch == epoch)
                 && veto.iter().all(|&t| seen[t].epoch != epoch)
-        });
+            {
+                scratch.candidates.push(global);
+            }
+        }
         ControlFlow::Continue(())
     }
 
@@ -261,29 +263,29 @@ impl Compiled {
                 continue;
             }
             scratch.view(group);
-            let update = |segment_id: usize, _: &std::ops::Range<usize>| {
-                let segment = &group.segments[segment_id];
-                let global = group.rules[segment.local_rule];
+            let update = |segment_id: crate::compiler::SegmentIndex, _: &std::ops::Range<usize>| {
+                let segment = group.segment(segment_id);
+                let global = group.rule_index(segment.local_rule);
                 if segment.negative {
                     scratch.record_veto(segment_id, segment.threshold, global);
                     return ControlFlow::Continue(());
                 }
-                if !scratch.segments[segment_id]
+                if !scratch.segments[segment_id.0]
                     .increment_until(scratch.view_epoch, segment.threshold)
                 {
                     return ControlFlow::Continue(());
                 }
-                let proved = scratch.positive_proof(segment, global, rules[global].positive);
+                let proved = scratch.positive_proof(segment, global, rules[global.0].positive);
                 if !proved {
                     return ControlFlow::Continue(());
                 }
-                if EXISTS && !rules[global].has_negative {
-                    return ControlFlow::Break(global);
+                if EXISTS && !rules[global.0].has_negative {
+                    return ControlFlow::Break(global.0);
                 }
                 if DIRECT {
                     scratch.candidates.push(global);
                     if scratch.candidates.len() == rules.len() {
-                        return ControlFlow::Break(global);
+                        return ControlFlow::Break(global.0);
                     }
                 } else {
                     scratch.proof(global);

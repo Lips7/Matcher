@@ -200,3 +200,32 @@ fn boundaries_and_contained_count_limits_are_normalized() {
     check(T::NONE, r"a{2,}&\ba{0,1}", "aaa", Some("aa"));
     check(T::NONE, r"\b!\b", "a!b", Some("!"));
 }
+
+#[test]
+fn independent_upper_bounds_respect_guards_and_normalized_alternatives() {
+    for (flags, expression) in [
+        (T::NONE, "a|b{3}&a{0,1}&b{0,1}"),
+        (T::NORMALIZE, "Ａ|B|b{3,}&a{0,1}&b{0,1}"),
+        (T::NONE, r"\ba|b|c{4}&a{0,1}&b{0,2}~c"),
+        (T::DELETE, "a|b{3}&a{0,1}&b{0,1}"),
+    ] {
+        let m = Matcher::builder()
+            .add_expression(1, flags, expression)
+            .add_literal(1, T::NONE, "fallback")
+            .build()
+            .unwrap();
+        assert_eq!(m.rule(1).unwrap().text, "fallback", "{expression}");
+    }
+    check(T::NONE, "a|b{2}&a{0,1}&b{0,1}", "ab", Some("ab"));
+    check(T::NONE, r"a|b{3}&\ba{0,1}&b{0,1}", "aab", Some("aab"));
+    check(T::NONE, "a|b|c{3}&a{0,1}&b{0,1}", "ccc", Some("ccc"));
+    let m = Matcher::builder()
+        .add_expression(
+            1,
+            T::NONE,
+            "a|b{4294967295,}&a{0,4294967294}&b{0,4294967294}",
+        )
+        .build()
+        .unwrap();
+    assert!(m.rule(1).is_some());
+}

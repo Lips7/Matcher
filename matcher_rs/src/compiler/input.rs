@@ -143,7 +143,7 @@ impl Compiled {
 fn required_filter(groups: &[Group], parsed: &[Vec<Segment>]) -> Option<Required> {
     let mut keys = BTreeSet::new();
     for group in groups {
-        for &id in &group.rules {
+        for &super::RuleIndex(id) in &group.rules {
             let segment = parsed[id]
                 .iter()
                 .filter(|s| !s.negative)

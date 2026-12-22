@@ -1,14 +1,11 @@
-use std::{
-    collections::{HashMap, HashSet},
-    num::NonZeroUsize,
-};
+use std::collections::{HashMap, HashSet};
 
 use super::{
     position::{SegmentPosition, ViewRank},
     slots::Slots,
 };
 use crate::{
-    compiler::{CompiledSegment, Group},
+    compiler::{CompiledSegment, CrossViewId, Group, LocalRuleIndex, RuleIndex, SegmentIndex},
     views::ProjectionBuffer,
 };
 
@@ -72,16 +69,17 @@ pub(crate) struct Scratch {
     pub(super) query_epoch: u32,
     pub(super) view_epoch: u32,
     pub(super) results: Vec<ResultSlot>,
-    pub(super) candidates: Vec<usize>,
+    pub(super) candidates: Vec<RuleIndex>,
+    pub(super) anchors: Vec<LocalRuleIndex>,
     pub(super) segments: Vec<Count>,
     pub(super) positive: Vec<Count>,
-    pub(super) canonical: HashSet<NonZeroUsize>,
-    pub(super) aggregate_rules: HashMap<usize, usize>,
+    pub(super) canonical: HashSet<CrossViewId>,
+    pub(super) aggregate_rules: HashMap<RuleIndex, usize>,
     pub(super) facts: Vec<Count>,
     fact_epoch: u32,
     pub(super) positions: Slots<SegmentPosition>,
     pub(super) position_ranks: Slots<ViewRank>,
-    pub(super) cross_positions: HashMap<NonZeroUsize, (usize, (usize, usize), usize)>,
+    pub(super) cross_positions: HashMap<CrossViewId, (RuleIndex, (usize, usize), usize)>,
 }
 
 impl Scratch {
@@ -92,6 +90,7 @@ impl Scratch {
             view_epoch: 0,
             results: Vec::new(),
             candidates: Vec::new(),
+            anchors: Vec::new(),
             segments: Vec::new(),
             positive: Vec::new(),
             canonical: HashSet::new(),
@@ -116,6 +115,7 @@ impl Scratch {
         self.aggregate_rules.clear();
         self.cross_positions.clear();
         self.candidates.clear();
+        self.anchors.clear();
     }
 
     // Fact counters are split off while scanning so the subscriber callback
@@ -156,16 +156,21 @@ impl Scratch {
     }
 
     #[inline]
-    pub(super) fn record_veto(&mut self, segment: usize, threshold: usize, rule: usize) -> bool {
-        let vetoed = self.segments[segment].increment_until(self.view_epoch, threshold);
+    pub(super) fn record_veto(
+        &mut self,
+        segment: SegmentIndex,
+        threshold: usize,
+        rule: RuleIndex,
+    ) -> bool {
+        let vetoed = self.segments[segment.0].increment_until(self.view_epoch, threshold);
         if vetoed {
-            self.result(rule).vetoed = true;
+            self.result(rule.0).vetoed = true;
         }
         vetoed
     }
 
-    pub(super) fn proof(&mut self, index: usize) {
-        let result = self.result(index);
+    pub(super) fn proof(&mut self, index: RuleIndex) {
+        let result = self.result(index.0);
         if !result.proved {
             result.proved = true;
             self.candidates.push(index);
@@ -176,7 +181,7 @@ impl Scratch {
     pub(super) fn positive_proof(
         &mut self,
         segment: &CompiledSegment,
-        global: usize,
+        global: RuleIndex,
         threshold: usize,
     ) -> bool {
         if let Some(id) = segment.canonical_id {
@@ -187,7 +192,7 @@ impl Scratch {
             *count = (*count + 1).min(threshold);
             *count == threshold
         } else {
-            self.positive[segment.local_rule].increment_until(self.view_epoch, threshold)
+            self.positive[segment.local_rule.0].increment_until(self.view_epoch, threshold)
         }
     }
 }

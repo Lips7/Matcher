@@ -216,3 +216,35 @@ fn composed_transforms_normalize_generated_text_and_preserve_ranges() {
         }
     }
 }
+
+#[test]
+fn explicit_and_generated_digits_match_in_both_directions() {
+    let flags = T::NORMALIZE | T::VARIANT | T::DIGIT;
+    for (symbol, digit) in [
+        ("⑴", "1"),
+        ("⒈", "1"),
+        ("參", "3"),
+        ("叄", "3"),
+        ("⼀", "1"),
+    ] {
+        for (rule, text) in [(symbol, digit), (digit, symbol)] {
+            let m = Matcher::builder()
+                .add_literal(7, flags, rule)
+                .build()
+                .unwrap();
+            for prefix in ["", &".".repeat(256)] {
+                let input = format!("{prefix}{text}");
+                let hit = matcher_rs::Match {
+                    id: 7,
+                    start: prefix.len(),
+                    end: input.len(),
+                };
+                assert_eq!(m.find(&input), Some(hit));
+                assert_eq!(m.find_all(&input), [hit]);
+                assert!(m.is_match(&input));
+                assert_eq!(m.match_ids(&input), [7]);
+                assert_eq!(m.find_any(&input), Some(7));
+            }
+        }
+    }
+}

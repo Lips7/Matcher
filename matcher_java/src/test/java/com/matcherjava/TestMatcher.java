@@ -24,7 +24,7 @@ public class TestMatcher {
       try {
         builder.build();
         fail("Empty builder accepted");
-      } catch (IllegalStateException expected) {
+      } catch (IllegalArgumentException expected) {
         // Builder was cleared.
       }
       builder.addExpression(2, Transform.NONE, "dog");
@@ -54,6 +54,18 @@ public class TestMatcher {
   }
 
   @Test
+  public void packedKindsRoundTripThroughRust() {
+    try (Matcher m = new MatcherBuilder()
+        .addLiteral(1, Transform.NONE, "a&b")
+        .addExpression(2, Transform.NONE, "a&b")
+        .build()) {
+      assertEquals(RuleKind.LITERAL, m.rule(1).orElseThrow().kind());
+      assertEquals(RuleKind.EXPRESSION, m.rule(2).orElseThrow().kind());
+      assertArrayEquals(new long[] {2}, m.matchIds("a b"));
+    }
+  }
+
+  @Test
   public void stableMasksAndComposition() {
     assertEquals(5, Transform.NORMALIZE | Transform.VARIANT);
     assertEquals(264, Transform.EMOJI | Transform.DIACRITIC);
@@ -62,9 +74,12 @@ public class TestMatcher {
         .addLiteral(1, Transform.VARIANT | Transform.NORMALIZE, "车")
         .addExpression(2, Transform.NONE, "a{2}&a|b{0,1}")
         .addLiteral(2, Transform.EMOJI | Transform.DIACRITIC, "pinata")
+        .addExpression(3, Transform.NONE, "a|b{3}&a{0,1}&b{0,1}")
+        .addLiteral(3, Transform.NORMALIZE | Transform.DIGIT, "⑴")
         .build()) {
       assertEquals(new Match(1, 0, 3), m.find("\uF902").orElseThrow());
       assertEquals(new Match(2, 0, 4), m.find("🪅").orElseThrow());
+      assertEquals(new Match(3, 0, 1), m.find("1").orElseThrow());
     }
   }
 
@@ -209,7 +224,7 @@ public class TestMatcher {
     }
   }
 
-  @Test(expected = RuntimeException.class)
+  @Test(expected = IllegalArgumentException.class)
   public void allInvalidRules() {
     new MatcherBuilder().addLiteral(1, 512, "invalid").build();
   }
@@ -254,7 +269,7 @@ public class TestMatcher {
       out.writeObject(matcher);
     }
   }
-  @Test(expected = IllegalStateException.class)
+  @Test(expected = IllegalArgumentException.class)
   public void emptyBuilder() {
     new MatcherBuilder().build();
   }
@@ -264,7 +279,7 @@ public class TestMatcher {
     new Matcher(null);
   }
 
-  @Test(expected = RuntimeException.class)
+  @Test(expected = IllegalArgumentException.class)
   public void invalidJson() {
     new Matcher(new byte[] {'{'});
   }

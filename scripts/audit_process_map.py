@@ -1,6 +1,7 @@
 """Audit checked-in scalar maps offline. Compare with another process_map directory."""
 
 import argparse
+import hashlib
 import json
 from collections import Counter
 from itertools import combinations
@@ -38,11 +39,24 @@ def collisions(words: set[str], mapping: dict[str, str]) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--check", action="store_true", help="validate without printing the report")
     parser.add_argument(
         "--corpus", action="store_true", help="measure full-word collisions"
     )
     args = parser.parse_args()
-    maps = read_maps(ROOT / "matcher_rs/process_map")
+    directory = ROOT / "matcher_rs/process_map"
+    maps = read_maps(directory)
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf8"))
+    counts = {name.lower(): len(mapping) for name, mapping in maps.items()}
+    if counts != manifest["counts"]:
+        raise ValueError(f"Map names or entry counts differ from manifest: {counts}")
+    hashes = {
+        path.name: hashlib.sha256(path.read_text(encoding="utf8").encode("utf8")).hexdigest()
+        for path in directory.glob("*.txt")
+    }
+    if hashes != manifest["output_sha256"]:
+        raise ValueError("Map contents differ from manifest. Run just generate-maps to regenerate.")
+
     old = read_maps(args.baseline) if args.baseline else {}
     corpora = {}
     if args.corpus:
@@ -81,7 +95,8 @@ def main() -> None:
         for a, b in combinations(maps, 2)
         if not maps[a].keys().isdisjoint(maps[b])
     }
-    print(json.dumps({"maps": report, "source_overlap": overlaps}, indent=2))
+    if not args.check:
+        print(json.dumps({"maps": report, "source_overlap": overlaps}, indent=2))
 
 
 if __name__ == "__main__":

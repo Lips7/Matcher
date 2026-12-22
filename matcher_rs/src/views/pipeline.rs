@@ -29,34 +29,51 @@ macro_rules! define_pipeline {
 }
 transform_stages!(define_pipeline);
 
+impl Stage {
+    const SPACED: Transform = Transform::ROMANIZE.union(Transform::EMOJI);
+
+    // A stage can depend on an earlier edit even if its own mapping is unchanged.
+    fn before(&self, flags: Transform) -> Option<&'static Mapping> {
+        match self.flag {
+            // Protect explicit digits before a compatibility or variant fold can
+            // obscure them. The regular digit stage also handles generated digits.
+            Transform::NORMALIZE | Transform::VARIANT if flags.contains(Transform::DIGIT) => {
+                Some(&DIGIT)
+            }
+            _ if self.mapping.spaced() && flags.contains(Transform::DIACRITIC) => {
+                Some(&COMBINING_MARKS)
+            }
+            _ => None,
+        }
+    }
+
+    fn override_mapping(&self, flags: Transform) -> Option<&'static Mapping> {
+        self.with_emoji.filter(|_| flags.contains(Transform::EMOJI))
+    }
+
+    pub(super) fn depends_on_context(&self, flags: Transform) -> bool {
+        self.before(flags).is_some() || self.override_mapping(flags).is_some()
+    }
+}
+
 impl Transform {
-    pub(super) fn enabled(self) -> impl Iterator<Item = &'static Stage> {
+    pub(super) fn enabled(self) -> impl Iterator<Item = &'static Stage> + Clone {
         STAGES.iter().filter(move |stage| self.contains(stage.flag))
     }
 
-    pub(super) fn stage_depends_on_context(self, stage: &Stage) -> bool {
-        (self.contains(Self::EMOJI) && stage.with_emoji.is_some())
-            || (self.contains(Self::DIACRITIC) && stage.flag.spaced())
-    }
-
     pub(super) fn has_contextual_stages(self) -> bool {
-        self.enabled()
-            .any(|stage| self.stage_depends_on_context(stage))
+        self.enabled().any(|stage| stage.depends_on_context(self))
     }
 
-    pub(super) fn stages(self) -> impl Iterator<Item = &'static Mapping> {
-        let mut strip_marks = self.contains(Self::DIACRITIC);
+    pub(super) fn stages(self) -> impl Iterator<Item = &'static Mapping> + Clone {
+        let mut pending = self;
         self.enabled().flat_map(move |stage| {
-            let marks = (strip_marks && stage.flag.spaced()).then_some(&COMBINING_MARKS);
-            if marks.is_some() {
-                strip_marks = false;
+            let before = stage.before(pending);
+            if let Some(mapping) = before {
+                pending = pending.without(mapping.flag);
             }
-            let mapping = if self.contains(Self::EMOJI) {
-                stage.with_emoji.unwrap_or(stage.mapping)
-            } else {
-                stage.mapping
-            };
-            marks.into_iter().chain(std::iter::once(mapping))
+            let mapping = stage.override_mapping(self).unwrap_or(stage.mapping);
+            before.into_iter().chain(std::iter::once(mapping))
         })
     }
 
@@ -150,7 +167,7 @@ impl Transform {
     }
 
     pub(crate) fn spaced(self) -> bool {
-        self.intersects(Self::ROMANIZE | Self::EMOJI)
+        self.intersects(Stage::SPACED)
     }
 
     // A generated token at either end requires a word edge. Typed spaces
@@ -272,7 +289,7 @@ impl Transform {
             && input.as_bytes().first().is_some_and(|b| !b.is_ascii())
         {
             let mut output = buffer.take(input.len());
-            self.fold_into(input, &mut output);
+            super::mapping::fold_into(input, &mut output, self.stages());
             return Cow::Owned(output);
         }
         self.apply_stages(input, buffer, |_, _| {})

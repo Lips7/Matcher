@@ -7,18 +7,66 @@ use serde::{
 };
 
 use super::RuleSpec;
-use crate::{Matcher, Rule, RuleKind, Transform};
+#[cfg(feature = "bindings")]
+use crate::MatcherError;
+use crate::{Matcher, Rule, RuleId, RuleKind, Transform};
+
+// Both native bindings use the same wire format for construction and snapshots.
+#[cfg(feature = "bindings")]
+impl Matcher {
+    #[doc(hidden)]
+    pub fn from_rules_json(bytes: &[u8]) -> Result<Self, MatcherError> {
+        let rules = sonic_rs::from_slice(bytes).map_err(|error| MatcherError::InvalidTable {
+            reason: error.to_string(),
+        })?;
+        crate::MatcherBuilder { rules }.build()
+    }
+
+    #[doc(hidden)]
+    pub fn to_rules_json(&self) -> Result<Vec<u8>, sonic_rs::Error> {
+        sonic_rs::to_vec(self)
+    }
+}
+
+impl RuleKind {
+    #[doc(hidden)]
+    pub const KINDS: [Self; 2] = [Self::Literal, Self::Expression];
+
+    #[doc(hidden)]
+    pub const fn field_name(self) -> &'static str {
+        match self {
+            Self::Literal => "literal",
+            Self::Expression => "expression",
+        }
+    }
+}
+
+pub enum RuleField {
+    Id,
+    Transform,
+    Text(RuleKind),
+}
+
+impl RuleField {
+    pub fn parse(key: &str) -> Result<Self, &'static str> {
+        match key {
+            "id" => Ok(Self::Id),
+            "transform" => Ok(Self::Transform),
+            _ => RuleKind::KINDS
+                .into_iter()
+                .find(|kind| kind.field_name() == key)
+                .map(Self::Text)
+                .ok_or("unknown rule field"),
+        }
+    }
+}
 
 impl Serialize for Rule<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut row = serializer.serialize_map(Some(3))?;
         row.serialize_entry("id", &self.id)?;
         row.serialize_entry("transform", &self.transform)?;
-        let key = match self.kind {
-            RuleKind::Literal => "literal",
-            RuleKind::Expression => "expression",
-        };
-        row.serialize_entry(key, self.text)?;
+        row.serialize_entry(self.kind.field_name(), self.text)?;
         row.end()
     }
 }
@@ -31,13 +79,63 @@ impl Serialize for Matcher {
 
 impl<'de> Deserialize<'de> for RuleSpec<'static> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        d.deserialize_map(RuleFields)
+        d.deserialize_map(RuleVisitor)
     }
 }
 
-struct RuleFields;
+// The transport reads typed values. This accumulator owns the row schema.
+#[derive(Default)]
+pub struct RuleFields {
+    id: Option<RuleId>,
+    transform: Option<u16>,
+    pattern: Option<(RuleKind, String)>,
+}
 
-impl<'de> Visitor<'de> for RuleFields {
+fn set_once<T>(slot: &mut Option<T>, value: T, error: &'static str) -> Result<(), &'static str> {
+    if slot.is_some() {
+        return Err(error);
+    }
+    *slot = Some(value);
+    Ok(())
+}
+
+impl RuleFields {
+    pub fn id(&mut self, value: RuleId) -> Result<(), &'static str> {
+        set_once(&mut self.id, value, "duplicate id")
+    }
+
+    pub fn transform(&mut self, value: u16) -> Result<(), &'static str> {
+        set_once(&mut self.transform, value, "duplicate transform")
+    }
+
+    pub fn text(&mut self, kind: RuleKind, value: String) -> Result<(), &'static str> {
+        set_once(
+            &mut self.pattern,
+            (kind, value),
+            "expected exactly one of literal or expression",
+        )
+    }
+
+    fn finish(self) -> Result<RuleSpec<'static>, &'static str> {
+        let (kind, text) = self.pattern.ok_or("missing literal or expression")?;
+        Ok(RuleSpec {
+            id: self.id.ok_or("missing id")?,
+            transform: Transform(self.transform.ok_or("missing transform")?),
+            kind,
+            text: text.into(),
+        })
+    }
+
+    #[cfg(feature = "bindings")]
+    pub fn append(self, builder: &mut crate::MatcherBuilder<'static>) -> Result<(), &'static str> {
+        builder.rules.push(self.finish()?);
+        Ok(())
+    }
+}
+
+struct RuleVisitor;
+
+impl<'de> Visitor<'de> for RuleVisitor {
     type Value = RuleSpec<'static>;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -45,40 +143,16 @@ impl<'de> Visitor<'de> for RuleFields {
     }
 
     fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
-        let (mut id, mut transform, mut pattern) = (None, None, None);
+        let mut row = RuleFields::default();
         while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
-                "id" if id.is_none() => id = Some(map.next_value()?),
-                "transform" if transform.is_none() => transform = Some(map.next_value()?),
-                "literal" if pattern.is_none() => {
-                    pattern = Some((RuleKind::Literal, map.next_value()?))
-                }
-                "expression" if pattern.is_none() => {
-                    pattern = Some((RuleKind::Expression, map.next_value()?))
-                }
-                "id" => return Err(M::Error::duplicate_field("id")),
-                "transform" => return Err(M::Error::duplicate_field("transform")),
-                "literal" | "expression" => {
-                    return Err(M::Error::custom(
-                        "expected exactly one of literal or expression",
-                    ));
-                }
-                _ => {
-                    return Err(M::Error::unknown_field(
-                        &key,
-                        &["id", "transform", "literal", "expression"],
-                    ));
-                }
+            match RuleField::parse(&key).map_err(M::Error::custom)? {
+                RuleField::Id => row.id(map.next_value()?),
+                RuleField::Transform => row.transform(map.next_value()?),
+                RuleField::Text(kind) => row.text(kind, map.next_value()?),
             }
+            .map_err(M::Error::custom)?;
         }
-        let (kind, text) =
-            pattern.ok_or_else(|| M::Error::custom("missing literal or expression"))?;
-        Ok(RuleSpec {
-            id: id.ok_or_else(|| M::Error::missing_field("id"))?,
-            transform: Transform(transform.ok_or_else(|| M::Error::missing_field("transform"))?),
-            kind,
-            text: std::borrow::Cow::Owned(text),
-        })
+        row.finish().map_err(M::Error::custom)
     }
 }
 

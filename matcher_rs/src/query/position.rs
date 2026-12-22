@@ -6,7 +6,7 @@ use std::{
 use super::Scratch;
 use crate::{
     Match,
-    compiler::{Compiled, Group},
+    compiler::{Compiled, Group, LocalRuleIndex, RuleIndex, SegmentIndex},
     views::{Projected, Transform},
 };
 
@@ -95,7 +95,7 @@ impl Compiled {
                 return Some(Match {
                     start,
                     end,
-                    id: rules[id].id(),
+                    id: rules[id.0].id(),
                 });
             }
         }
@@ -105,7 +105,7 @@ impl Compiled {
         {
             return group
                 .visit(text, |segment, span| {
-                    let id = group.rules[group.segments[segment].local_rule];
+                    let id = group.rule_index(group.segment(segment).local_rule).0;
                     ControlFlow::Break(Match {
                         id: rules[id].id(),
                         start: span.start,
@@ -118,7 +118,7 @@ impl Compiled {
             && let Some(threshold) = raw_threshold(group)
         {
             return raw_threshold_range(group, text, threshold).map(|range| Match {
-                id: rules[group.rules[0]].id(),
+                id: rules[group.rules[0].0].id(),
                 start: range.start,
                 end: range.end,
             });
@@ -191,7 +191,7 @@ impl Compiled {
             {
                 PositionView::Deferred(pipeline.apply_with(text, &mut scratch.projection.text))
             } else if let Some((first, base)) = &prefix
-                && pipeline.first_stage() == Some(*first)
+                && pipeline.shareable_first_stage() == Some(*first)
             {
                 base.then(pipeline.without(*first), &mut scratch.projection)
                     .map_or(PositionView::Shared(base), PositionView::Full)
@@ -239,12 +239,12 @@ impl Compiled {
                 // Once all thresholds have witnesses, no later hit can start
                 // before their last end when the maximum width is accounted
                 // for. A veto at the horizon still invalidates the proof.
-                let segment = &group.segments[segment_id];
+                let segment = group.segment(segment_id);
                 if span.end >= stop_at && !segment.negative {
                     return ControlFlow::Break(());
                 }
-                let global = group.rules[segment.local_rule];
-                if !scratch.is_vetoed(global) {
+                let global = group.rule_index(segment.local_rule);
+                if !scratch.is_vetoed(global.0) {
                     if segment.negative {
                         if scratch.record_veto(segment_id, segment.threshold, global)
                             && veto.is_some()
@@ -255,7 +255,7 @@ impl Compiled {
                         let source = view.original(span.clone(), &mut resolve);
                         let crossed = scratch
                             .positions
-                            .entry_or_default(segment_id)
+                            .entry_or_default(segment_id.0)
                             .record((source.start, source.end), segment.threshold);
                         if direct && crossed {
                             remaining -= 1;
@@ -281,7 +281,7 @@ impl Compiled {
             }
             scratch.position_ranks.begin(group.rules.len());
             for (segment_id, proof) in scratch.positions.drain() {
-                let segment = &group.segments[segment_id];
+                let segment = group.segment(SegmentIndex(segment_id));
                 if let Some(end) = proof.required_end(segment.threshold) {
                     let earliest = proof.first.expect("satisfied segment has evidence");
                     if let Some(id) = segment.canonical_id {
@@ -293,16 +293,16 @@ impl Compiled {
                                 current.1 = current.1.min(anchor);
                                 current.2 = current.2.min(end);
                             })
-                            .or_insert((group.rules[segment.local_rule], anchor, end));
+                            .or_insert((group.rule_index(segment.local_rule), anchor, end));
                         continue;
                     }
                     scratch
                         .position_ranks
-                        .entry_or_default(segment.local_rule)
+                        .entry_or_default(segment.local_rule.0)
                         .add(earliest, end);
                 }
             }
-            scratch.finish_positions(rules, |local| group.rules[local]);
+            scratch.finish_positions(rules, |local| group.rule_index(LocalRuleIndex(local)));
         }
 
         if !scratch.cross_positions.is_empty() {
@@ -310,10 +310,10 @@ impl Compiled {
             for (_, (global, anchor, threshold_end)) in scratch.cross_positions.drain() {
                 scratch
                     .position_ranks
-                    .entry_or_default(global)
+                    .entry_or_default(global.0)
                     .add(anchor, threshold_end);
             }
-            scratch.finish_positions(rules, |global| global);
+            scratch.finish_positions(rules, RuleIndex);
         }
 
         let scratch = &*scratch;
@@ -321,6 +321,7 @@ impl Compiled {
             .candidates
             .iter()
             .copied()
+            .map(|idx| idx.0)
             .filter(move |&idx| !scratch.is_vetoed(idx))
             .map(move |idx| {
                 let (start, end) = scratch
@@ -352,16 +353,16 @@ impl Compiled {
             if hit.first.is_none() {
                 let source = view.original(span);
                 hit.first = Some((source.start, source.end));
-                scratch.candidates.extend_from_slice(plan.anchored(term));
+                scratch.anchors.extend_from_slice(plan.anchored(term));
             }
             ControlFlow::Continue(())
         });
         view.recycle(&mut scratch.projection);
 
         let scratch = &*scratch;
-        scratch.candidates.iter().copied().filter_map(move |local| {
-            let global = group.rules[local];
-            let (positive, veto) = plan.rule_terms(local).split_at(rules[global].positive);
+        scratch.anchors.iter().copied().filter_map(move |local| {
+            let global = group.rule_index(local);
+            let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
             if veto
                 .iter()
                 .any(|&term| scratch.positions.get(term).is_some())
@@ -375,7 +376,7 @@ impl Compiled {
                 start = start.min(a);
                 end = end.max(b);
             }
-            Some((global, start, end))
+            Some((global.0, start, end))
         })
     }
 }
@@ -399,14 +400,14 @@ impl Scratch {
     fn finish_positions(
         &mut self,
         rules: &[crate::compiler::CompiledRule],
-        global_id: impl Fn(usize) -> usize,
+        global_id: impl Fn(usize) -> RuleIndex,
     ) {
         if self.position_ranks.is_empty() {
             return;
         }
         for (id, rank) in self.position_ranks.iter() {
             let global = global_id(id);
-            if rank.satisfied == rules[global].positive {
+            if rank.satisfied == rules[global.0].positive {
                 let (start, end) = rank.first.expect("satisfied rules have positive evidence");
                 record_range(
                     &mut self.results,
@@ -453,11 +454,11 @@ impl SegmentPosition {
 fn record_range(
     results: &mut [super::scratch::ResultSlot],
     epoch: u32,
-    candidates: &mut Vec<usize>,
-    id: usize,
+    candidates: &mut Vec<RuleIndex>,
+    id: RuleIndex,
     range: (usize, usize),
 ) {
-    let slot = &mut results[id];
+    let slot = &mut results[id.0];
     slot.begin(epoch);
     if slot.range.is_none() {
         candidates.push(id);

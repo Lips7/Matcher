@@ -53,7 +53,7 @@ impl Group {
         let mut initial = [0u64; 3];
         let mut veto = 0u64;
         for segments in self.segments.chunk_by(|a, b| a.local_rule == b.local_rule) {
-            let bit = 1u64 << segments[0].local_rule;
+            let bit = 1u64 << segments[0].local_rule.0;
             let mut positives = 0;
             for segment in segments {
                 if segment.threshold != 1 || segment.canonical_id.is_some() {
@@ -88,7 +88,7 @@ impl Group {
                     return None;
                 }
                 let segment = &self.segments[posting.target];
-                masks[lanes[posting.target]] |= 1u64 << segment.local_rule;
+                masks[lanes[posting.target]] |= 1u64 << segment.local_rule.0;
             }
             patterns.push(masks);
         }

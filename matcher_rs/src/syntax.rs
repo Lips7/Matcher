@@ -65,6 +65,14 @@ struct Condition {
     max: Option<u32>,
 }
 
+impl Condition {
+    fn covers(&self, literal: &str, guard: Guard) -> bool {
+        self.alternatives
+            .iter()
+            .any(|a| a.literal == literal && guard & !a.guard == 0)
+    }
+}
+
 pub(crate) struct Segment {
     pub alternatives: Vec<Alternative>,
     pub threshold: usize,
@@ -132,24 +140,40 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
         }
     }
     for required in conditions.iter().filter(|c| c.min > 0) {
-        // A positive condition cannot exceed a bound covering all of its
-        // remaining alternatives. Zero bounds are already in forbidden.
-        for upper in conditions
+        // Remove forbidden edge classes only for this proof. The original
+        // alternatives still define the rule and its occurrence counts.
+        let remaining = required.alternatives.iter().filter_map(|term| {
+            let excluded = forbidden.get(term.literal.as_str()).copied().unwrap_or(0);
+            let guard = term.guard & !excluded;
+            (guard != 0).then_some((term.literal.as_str(), guard))
+        });
+        let limits = conditions
             .iter()
-            .filter(|c| c.max.is_some_and(|m| m < required.min))
-        {
-            let covered = required.alternatives.iter().all(|term| {
-                let excluded = forbidden.get(term.literal.as_str()).copied().unwrap_or(0);
-                let guard = upper
-                    .alternatives
-                    .iter()
-                    .find(|a| a.literal == term.literal)
-                    .map_or(0, |a| a.guard);
-                term.guard & !(guard | excluded) == 0
-            });
-            if covered {
-                return Err(RuleError::Unsatisfiable);
-            }
+            .filter_map(|c| c.max.filter(|&max| max < required.min).map(|max| (c, max)));
+        // A single bound may cover the entire disjunction.
+        if limits.clone().any(|(upper, _)| {
+            remaining
+                .clone()
+                .all(|(literal, guard)| upper.covers(literal, guard))
+        }) {
+            return Err(RuleError::Unsatisfiable);
+        }
+        // Independent bounds also cap the union. An uncovered alternative
+        // can supply the whole minimum. Saturate instead of overflowing u32.
+        let capacity = remaining
+            .map(|(literal, guard)| {
+                limits
+                    .clone()
+                    .filter(|(upper, _)| {
+                        upper.alternatives.len() == 1 && upper.covers(literal, guard)
+                    })
+                    .map(|(_, max)| max)
+                    .min()
+                    .unwrap_or(required.min)
+            })
+            .fold(0u32, u32::saturating_add);
+        if capacity < required.min {
+            return Err(RuleError::Unsatisfiable);
         }
     }
     Ok(())

@@ -8,7 +8,7 @@ use jni::{
     objects::{JByteArray, JClass, JObject, JObjectArray},
     sys::{jboolean, jbooleanArray, jlong, jlongArray, jobject, jobjectArray, jvalue},
 };
-use matcher_rs::{Match, Matcher, MatcherBuilder, RuleKind};
+use matcher_rs::{Match, Matcher, MatcherBuilder, MatcherError, RuleKind};
 
 fn decode_text(env: &Env<'_>, bytes: &JByteArray<'_>) -> JniResult<String> {
     String::from_utf8(env.convert_byte_array(bytes)?)
@@ -61,27 +61,35 @@ fn append_match(values: &mut Vec<jlong>, hit: Match) {
     values.extend([hit.id as jlong, hit.start as jlong, hit.end as jlong]);
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-#[repr(i32)]
-enum Operation {
-    FindAny = 0,
-    MatchIds = 1,
-    Find = 2,
-    FindAll = 3,
+// Explicit wire codes are independent of declaration order. Java's mirror is
+// checked against this table when running the workspace tests.
+macro_rules! operations {
+    ($($op:ident = $code:literal => $name:ident),+ $(,)?) => {
+        #[derive(Clone, Copy, PartialEq, Eq)]
+        #[repr(i32)]
+        enum Operation { $($op = $code),+ }
+
+        impl TryFrom<i32> for Operation {
+            type Error = JniError;
+
+            fn try_from(value: i32) -> JniResult<Self> {
+                match value {
+                    $($code => Ok(Self::$op),)+
+                    _ => Err(JniError::ParseFailed("invalid query operation".into())),
+                }
+            }
+        }
+
+        #[cfg(test)]
+        const OPERATIONS: &[(&str, i32)] = &[$((stringify!($name), $code)),+];
+    };
 }
 
-impl TryFrom<i32> for Operation {
-    type Error = JniError;
-
-    fn try_from(value: i32) -> JniResult<Self> {
-        match value {
-            x if x == Self::FindAny as i32 => Ok(Self::FindAny),
-            x if x == Self::MatchIds as i32 => Ok(Self::MatchIds),
-            x if x == Self::Find as i32 => Ok(Self::Find),
-            x if x == Self::FindAll as i32 => Ok(Self::FindAll),
-            _ => Err(JniError::ParseFailed("invalid query operation".into())),
-        }
-    }
+operations! {
+    FindAny = 0 => FIND_ANY,
+    MatchIds = 1 => MATCH_IDS,
+    Find = 2 => FIND,
+    FindAll = 3 => FIND_ALL,
 }
 
 fn query(matcher: &Matcher, text: &str, operation: i32) -> JniResult<Vec<jlong>> {
@@ -128,11 +136,27 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_serialize<'local>(
     pointer: jlong,
 ) -> jni::sys::jbyteArray {
     env.with_env(|env| -> JniResult<_> {
-        let bytes = with_matcher(pointer, sonic_rs::to_vec)
+        let bytes = with_matcher(pointer, Matcher::to_rules_json)
             .map_err(|e| JniError::ParseFailed(e.to_string()))?;
         Ok(env.byte_array_from_slice(&bytes)?.into_raw())
     })
     .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+fn finish_build(env: &mut Env<'_>, result: Result<Matcher, MatcherError>) -> JniResult<jlong> {
+    match result {
+        Ok(matcher) => Ok(Box::into_raw(Box::new(matcher)) as jlong),
+        Err(error) => {
+            let class = match error {
+                MatcherError::AutomatonBuild { .. } => {
+                    jni::jni_str!("java/lang/IllegalStateException")
+                }
+                _ => jni::jni_str!("java/lang/IllegalArgumentException"),
+            };
+            env.throw_new(class, jni::strings::JNIString::from(error.to_string()))?;
+            Ok(0)
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -143,16 +167,14 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_create<'local>(
 ) -> jlong {
     env.with_env(|env| -> JniResult<_> {
         let bytes = env.convert_byte_array(bytes)?;
-        let matcher: Matcher =
-            sonic_rs::from_slice(&bytes).map_err(|e| JniError::ParseFailed(e.to_string()))?;
-        Ok(Box::into_raw(Box::new(matcher)) as jlong)
+        finish_build(env, Matcher::from_rules_json(&bytes))
     })
     .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 // The packed format is internal to the Java builder. Strings remain borrowed
 // until compilation finishes.
-fn build_rules(mut bytes: &[u8]) -> JniResult<Matcher> {
+fn decode_rules(mut bytes: &[u8]) -> JniResult<MatcherBuilder<'_>> {
     let mut builder = MatcherBuilder::new();
     let invalid = || JniError::ParseFailed("invalid packed rule".into());
     while !bytes.is_empty() {
@@ -168,9 +190,7 @@ fn build_rules(mut bytes: &[u8]) -> JniResult<Matcher> {
         builder = builder.add_raw(id, bits, kind, text);
         bytes = rest;
     }
-    builder
-        .build()
-        .map_err(|e| JniError::ParseFailed(e.to_string()))
+    Ok(builder)
 }
 
 #[unsafe(no_mangle)]
@@ -181,8 +201,7 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_createRules<'local>(
 ) -> jlong {
     env.with_env(|env| -> JniResult<_> {
         let bytes = env.convert_byte_array(bytes)?;
-        let matcher = build_rules(&bytes)?;
-        Ok(Box::into_raw(Box::new(matcher)) as jlong)
+        finish_build(env, decode_rules(&bytes)?.build())
     })
     .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -420,4 +439,45 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_rule<'local>(
         Ok(object.into_raw())
     })
     .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn java_wire_declarations_match_rust() {
+        let flags = include_str!("../java/com/matcherjava/extensiontypes/Transform.java");
+        let declarations = flags
+            .lines()
+            .map(str::trim)
+            .filter_map(|line| line.strip_prefix("public static final int "))
+            .collect::<Vec<_>>();
+        assert_eq!(declarations.len(), matcher_rs::Transform::FLAGS.len());
+        for &(name, flag) in matcher_rs::Transform::FLAGS {
+            let expected = format!("{name} = {};", flag.bits());
+            assert!(declarations.contains(&expected.as_str()), "{expected}");
+        }
+        let kinds = include_str!("../java/com/matcherjava/extensiontypes/RuleKind.java");
+        let members = kinds.split_once('{').unwrap().1.split_once('}').unwrap().0;
+        let names = members.split(',').map(str::trim).collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            RuleKind::KINDS.map(|kind| kind.field_name().to_ascii_uppercase())
+        );
+        let source = include_str!("../java/com/matcherjava/MatcherJava.java");
+        let (_, body) = source.split_once("enum Operation {").unwrap();
+        let names = body
+            .split_once(';')
+            .unwrap()
+            .0
+            .split(',')
+            .map(str::trim)
+            .collect::<Vec<_>>();
+        assert_eq!(names.len(), OPERATIONS.len());
+        for &(name, code) in OPERATIONS {
+            let expected = format!("{name}({code})");
+            assert!(names.contains(&expected.as_str()), "{expected}");
+        }
+    }
 }

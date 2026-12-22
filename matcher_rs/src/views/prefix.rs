@@ -18,10 +18,10 @@ impl Transform {
         suffix
     }
 
-    pub(crate) fn first_stage(self) -> Option<Self> {
+    pub(crate) fn shareable_first_stage(self) -> Option<Self> {
         let first = self.enabled().next()?;
         // A dependent mapping cannot be shared with the ordinary stage.
-        (!self.stage_depends_on_context(first)).then_some(first.flag)
+        (!first.depends_on_context(self)).then_some(first.flag)
     }
 }
 
@@ -44,7 +44,7 @@ impl SharedPrefixes {
         let mut shared = Transform::NONE;
         let mut common = [Transform::NONE; FLAG_SLOTS];
         for pipeline in pipelines {
-            let Some(first) = pipeline.first_stage() else {
+            let Some(first) = pipeline.shareable_first_stage() else {
                 continue;
             };
             let pipeline = if pipeline.has_contextual_stages() {
@@ -114,7 +114,7 @@ impl<'a> SharedViews<'a> {
         if pipeline.has_contextual_stages() {
             return pipeline.apply_with(self.source, buffer);
         }
-        let first = pipeline.first_stage().expect("nonempty pipeline");
+        let first = pipeline.shareable_first_stage().expect("nonempty pipeline");
         let index = first.bits().trailing_zeros();
         if !self.shared.first.contains(first) {
             return pipeline.apply_with(self.source, buffer);
@@ -254,10 +254,18 @@ mod tests {
     }
 
     #[test]
+    fn explicit_digits_prevent_sharing_an_ordinary_fold() {
+        for first in [Transform::NORMALIZE, Transform::VARIANT] {
+            let shared = SharedPrefixes::new([first, first | Transform::DIGIT].into_iter());
+            assert!(shared.is_empty());
+        }
+    }
+
+    #[test]
     fn shared_projections_preserve_source_ranges() {
         let text = "㑮臺灣~Ａﬃ中文😀天气! music ".repeat(8);
         for (first, tail) in [
-            (Transform::VARIANT, Transform::DIGIT | Transform::ROMANIZE),
+            (Transform::VARIANT, Transform::ROMANIZE),
             (
                 Transform::DELETE,
                 Transform::NORMALIZE | Transform::ROMANIZE,
@@ -296,6 +304,7 @@ mod tests {
         let prefixes = SharedPrefixes::new(pipelines.iter().copied());
         let texts = [
             "中文繁體臺灣".to_owned(),
+            "⑴參叄㆒⼀ſĲ".repeat(3),
             "西\u{fe0f}安🔥中\u{200d}国".to_owned(),
             "車西\u{301}安🪅\u{301}🔥".to_owned(),
             "Hello Ａ臺灣 㑯!".to_owned(),

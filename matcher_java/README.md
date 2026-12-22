@@ -34,7 +34,13 @@ The builder accepts globally unique unsigned 32-bit rule IDs represented by Java
 `long`. The matcher owns native memory and supports try-with-resources.
 Each build clears the builder, including when compilation fails. Invalid rules
 and duplicate IDs are skipped with a warning on stderr. The first valid rule
-for each ID wins. Building with no valid rules fails.
+for each ID wins. Building with no valid rules fails. IDs must fit an unsigned
+32-bit integer and masks an unsigned 16-bit integer. Out-of-range values and
+malformed text fail at the binding boundary. A malformed JSON row rejects
+the table. In-range masks with unknown bits or conflicting modes are skipped
+during compilation. Malformed tables, empty builds and entirely invalid rule
+sets raise `IllegalArgumentException`. Index construction failures and access
+after close raise `IllegalStateException`.
 
 ```java
 import com.matcherjava.Matcher;

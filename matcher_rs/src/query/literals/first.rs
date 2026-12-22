@@ -118,7 +118,7 @@ pub(in crate::query) fn visit_first_literal(
 ) {
     if group.pipeline == Transform::NONE {
         if let Some((start, end, pattern)) = group.index.earliest_pattern(&view.text) {
-            let id = group.first_subscriber(pattern);
+            let id = group.first_subscriber(pattern).0;
             if best
                 .as_ref()
                 .is_none_or(|(p, r)| (start, end, id) < (p.start, p.end, *r))
@@ -136,7 +136,8 @@ pub(in crate::query) fn visit_first_literal(
         let id = hit
             .rules()
             .next()
-            .expect("an indexed literal serves a rule");
+            .expect("an indexed literal serves a rule")
+            .0;
         let at_start = span.start == 0;
         let end = span.end;
         let range = view.original(span);
@@ -199,7 +200,7 @@ impl Compiled {
             && group.single_literal_proof()
         {
             return group.index.first_literal(text).map(|range| Match {
-                id: rules[group.rules[0]].id(),
+                id: rules[group.rules[0].0].id(),
                 start: range.start,
                 end: range.end,
             });
@@ -228,7 +229,7 @@ impl Compiled {
                 continue;
             }
             if group.single_literal_proof() {
-                let id = group.rules[0];
+                let id = group.rules[0].0;
                 if let Some(range) = positional_literal_range(&group.index, group.pipeline, text)
                     && best.as_ref().is_none_or(|(prior, rule)| {
                         (range.start, range.end, id) < (prior.start, prior.end, *rule)

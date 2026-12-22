@@ -9,7 +9,20 @@ import pytest
 from matcher_py import Matcher, MatcherBuilder, RuleKind, Transform
 
 if TYPE_CHECKING:
-    from matcher_py import ExpressionRule, LiteralRule
+    from matcher_py import ExpressionRule, LiteralRule, Match, Rule
+
+    def check_public_types(literals: list[LiteralRule], expressions: tuple[ExpressionRule, ...]) -> None:
+        matcher = Matcher.from_rules(literals)
+        Matcher.from_rules(expressions)
+        hits: list[Match | None] = matcher.batch_find(("a", "b"))
+        rule: Rule | None = matcher.rule(0)
+        if rule is not None:
+            flags: Transform = rule.transform
+            MatcherBuilder().add_literal(rule.id, flags, rule.text)
+        assert len(hits) == 2
+        Matcher.from_rules([{"id": 0, "transform": 0}])  # ty: ignore[invalid-argument-type]
+        Matcher.from_rules([{"id": 0, "transform": 0, "literal": "x", "expression": "y"}])  # ty: ignore[invalid-argument-type]
+        matcher.batch_find([1])  # ty: ignore[invalid-argument-type]
 
 
 def test_rule_list_requires_named_fields():
@@ -280,7 +293,7 @@ def test_invalid_expression_and_builder_reuse(expression):
 
 def test_from_rules_argument_errors():
     with pytest.raises(TypeError):
-        Matcher.from_rules("not a list")  # ty: ignore[invalid-argument-type]
+        Matcher.from_rules("not a rule sequence")  # ty: ignore[invalid-argument-type]
     with pytest.raises((OverflowError, ValueError)):
         Matcher.from_rules([{"id": -1, "transform": 0, "literal": "hello"}])
     with pytest.raises(TypeError):
@@ -451,3 +464,33 @@ def test_mask_stability_and_composed_inputs():
         first, second = m.rule(1), m.rule(2)
         assert first is not None and first.transform == Transform.VARIANT | Transform.NORMALIZE
         assert second is not None and second.transform == Transform.EMOJI | Transform.DIACRITIC
+
+
+def test_typed_sequences_and_binding_round_trips() -> None:
+    from matcher_py import ExpressionRule, LiteralRule, RuleInput
+
+    literals: list[LiteralRule] = [LiteralRule(id=1, transform=Transform.NORMALIZE | Transform.DIGIT, literal="⑴")]
+    expressions: tuple[ExpressionRule, ...] = (ExpressionRule(id=1, transform=0, expression="a|b{3}&a{0,1}&b{0,1}"),)
+    rows: tuple[RuleInput, ...] = (*expressions, *literals)
+    single = Matcher.from_rules(literals)
+    mixed = Matcher.from_rules(rows)
+    for m in (single, mixed, Matcher(json.dumps(rows).encode()), pickle.loads(pickle.dumps(mixed))):
+        assert m.rule(1) == single.rule(1)
+        assert m.batch_find_any(("1", "⑴", "x")) == [1, 1, None]
+    for query in (single.batch_is_match, single.batch_find_any, single.batch_match_ids, single.batch_find, single.batch_find_all):
+        with pytest.raises(TypeError):
+            query("abc")
+
+
+def test_rule_transport_errors_fail_the_whole_table() -> None:
+    from matcher_py import RuleInput
+
+    for bits in (-1, 65536):
+        rows: list[RuleInput] = [
+            {"id": 1, "transform": 0, "literal": "valid"},
+            {"id": 2, "transform": bits, "literal": "bad"},
+        ]
+        with pytest.raises(ValueError):
+            Matcher.from_rules(rows)
+        with pytest.raises(ValueError):
+            Matcher(json.dumps(rows).encode())

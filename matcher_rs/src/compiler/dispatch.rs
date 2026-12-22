@@ -1,6 +1,6 @@
 use std::ops::{ControlFlow, Range};
 
-use super::{Compiled, Group, GroupPlan, LiteralHit};
+use super::{Compiled, Group, GroupPlan, LiteralHit, RuleIndex};
 use crate::{
     syntax::{Guard, UNCONDITIONAL, boundary},
     views::Transform,
@@ -19,7 +19,7 @@ impl Compiled {
 }
 
 impl LiteralHit<'_> {
-    pub(crate) fn rules(&self) -> impl Iterator<Item = usize> + '_ {
+    pub(crate) fn rules(&self) -> impl Iterator<Item = RuleIndex> + '_ {
         self.subscribers
             .iter()
             .map(|posting| self.group.rules[posting.target])
@@ -86,13 +86,13 @@ impl Group {
     }
 
     #[inline]
-    pub(crate) fn direct_hit(&self, pattern: usize) -> Option<usize> {
+    pub(crate) fn direct_hit(&self, pattern: usize) -> Option<RuleIndex> {
         let first = self.subscribers[self.dispatch[pattern].start];
         first.direct.then(|| self.subscriber_rule(first))
     }
 
     #[inline]
-    pub(crate) fn visit_direct_ids(&self, text: &str, mut emit: impl FnMut(usize)) -> bool {
+    pub(crate) fn visit_direct_ids(&self, text: &str, mut emit: impl FnMut(RuleIndex)) -> bool {
         let Some(blocks) = self.index.plain_blocks(text) else {
             return false;
         };
@@ -158,22 +158,22 @@ impl Group {
     pub(crate) fn first_literal_rule(&self, text: &str) -> Option<usize> {
         self.index
             .first_pattern(text)
-            .map(|id| self.first_subscriber(id))
+            .map(|id| self.first_subscriber(id).0)
     }
 
     #[inline]
-    fn subscriber_rule(&self, posting: super::Subscriber) -> usize {
+    fn subscriber_rule(&self, posting: super::Subscriber) -> RuleIndex {
         let local = match self.plan {
-            GroupPlan::Literals | GroupPlan::SingleLiteral => posting.target,
+            GroupPlan::Literals | GroupPlan::SingleLiteral => super::LocalRuleIndex(posting.target),
             GroupPlan::Segments | GroupPlan::DirectMajority => {
                 self.segments[posting.target].local_rule
             }
             GroupPlan::Packed => unreachable!("packed indexes have no subscribers"),
         };
-        self.rules[local]
+        self.rule_index(local)
     }
 
-    pub(crate) fn first_subscriber(&self, pattern: usize) -> usize {
+    pub(crate) fn first_subscriber(&self, pattern: usize) -> RuleIndex {
         self.subscriber_rule(self.subscribers[self.dispatch[pattern].start])
     }
 
@@ -181,7 +181,7 @@ impl Group {
     pub(crate) fn visit<B>(
         &self,
         text: &str,
-        on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
+        on_occurrence: impl FnMut(super::SegmentIndex, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         self.visit_inner::<false, B>(text, |_, _| false, on_occurrence)
     }
@@ -191,7 +191,7 @@ impl Group {
         &self,
         text: &str,
         skip: impl FnMut(usize, usize) -> bool,
-        on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
+        on_occurrence: impl FnMut(super::SegmentIndex, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         self.visit_inner::<true, B>(text, skip, on_occurrence)
     }
@@ -201,7 +201,7 @@ impl Group {
         &self,
         text: &str,
         mut skip: impl FnMut(usize, usize) -> bool,
-        mut on_occurrence: impl FnMut(usize, &Range<usize>) -> ControlFlow<B>,
+        mut on_occurrence: impl FnMut(super::SegmentIndex, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let visit = |pattern: usize, span: Range<usize>| {
             if FACTS
@@ -216,7 +216,7 @@ impl Group {
                     || target.guard & *boundary.get_or_insert_with(|| boundary::class(text, &span))
                         != 0
                 {
-                    on_occurrence(target.target, &span)?;
+                    on_occurrence(super::SegmentIndex(target.target), &span)?;
                 }
             }
             ControlFlow::Continue(())

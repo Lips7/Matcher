@@ -1,14 +1,13 @@
 //! Python bindings for the matcher engine.
-use matcher_rs::{Matcher, MatcherBuilder, RuleKind, Transform};
+use matcher_rs::{
+    Matcher, MatcherBuilder, MatcherError, RuleField, RuleFields, RuleId, RuleKind, Transform,
+};
 use pyo3::{
     Bound,
-    exceptions::PyValueError,
+    exceptions::{PyRuntimeError, PyValueError},
     prelude::{Py, PyAny, PyModule, PyResult, Python, pyclass, pymethods, pymodule},
     pybacked::PyBackedStr,
-    types::{
-        PyAnyMethods, PyBool, PyBytes, PyDict, PyDictMethods, PyInt, PyList, PyListMethods,
-        PyModuleMethods, PyType,
-    },
+    types::{PyAnyMethods, PyBool, PyBytes, PyDict, PyDictMethods, PyInt, PyModuleMethods, PyType},
 };
 
 fn extract_unsigned<T>(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<T>
@@ -49,7 +48,7 @@ fn transform_object(py: Python<'_>, transform: Transform) -> PyResult<Py<PyAny>>
 #[derive(PartialEq, Eq, Hash)]
 pub struct PyMatch {
     #[pyo3(get)]
-    id: u32,
+    id: RuleId,
     #[pyo3(get)]
     start: usize,
     #[pyo3(get)]
@@ -84,7 +83,7 @@ impl From<matcher_rs::Match> for PyMatch {
 #[derive(PartialEq, Eq, Hash)]
 pub struct PyRule {
     #[pyo3(get)]
-    id: u32,
+    id: RuleId,
     #[pyo3(get)]
     text: String,
     kind: RuleKind,
@@ -107,10 +106,7 @@ impl PyRule {
     }
     #[getter]
     fn kind(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let name = match self.kind {
-            RuleKind::Literal => "LITERAL",
-            RuleKind::Expression => "EXPRESSION",
-        };
+        let name = self.kind.field_name().to_ascii_uppercase();
         Ok(py
             .import("matcher_py")?
             .getattr("RuleKind")?
@@ -130,6 +126,21 @@ pub struct PyMatcherBuilder {
     builder: MatcherBuilder<'static>,
 }
 
+impl PyMatcherBuilder {
+    fn add(
+        &mut self,
+        id: &Bound<'_, PyAny>,
+        transform: &Bound<'_, PyAny>,
+        kind: RuleKind,
+        text: &str,
+    ) -> PyResult<()> {
+        let id = extract_unsigned::<RuleId>(id, "id")?;
+        let bits = extract_transform(transform)?;
+        self.builder = std::mem::take(&mut self.builder).add_raw(id, bits, kind, text.to_owned());
+        Ok(())
+    }
+}
+
 #[pymethods]
 impl PyMatcherBuilder {
     #[new]
@@ -145,15 +156,7 @@ impl PyMatcherBuilder {
         transform: &Bound<'_, PyAny>,
         expression: &str,
     ) -> PyResult<()> {
-        let id = extract_unsigned::<u32>(id, "id")?;
-        let transform = extract_transform(transform)?;
-        self.builder = std::mem::take(&mut self.builder).add_raw(
-            id,
-            transform,
-            RuleKind::Expression,
-            expression.to_owned(),
-        );
-        Ok(())
+        self.add(id, transform, RuleKind::Expression, expression)
     }
 
     /// Add literal text without interpreting rule syntax.
@@ -163,15 +166,7 @@ impl PyMatcherBuilder {
         transform: &Bound<'_, PyAny>,
         literal: &str,
     ) -> PyResult<()> {
-        let id = extract_unsigned::<u32>(id, "id")?;
-        let transform = extract_transform(transform)?;
-        self.builder = std::mem::take(&mut self.builder).add_raw(
-            id,
-            transform,
-            RuleKind::Literal,
-            literal.to_owned(),
-        );
-        Ok(())
+        self.add(id, transform, RuleKind::Literal, literal)
     }
 
     /// Compile and drain the builder, even if compilation fails.
@@ -181,11 +176,18 @@ impl PyMatcherBuilder {
     }
 }
 
+fn build_error(error: MatcherError) -> pyo3::PyErr {
+    match error {
+        MatcherError::AutomatonBuild { .. } => PyRuntimeError::new_err(error.to_string()),
+        _ => PyValueError::new_err(error.to_string()),
+    }
+}
+
 fn compile(builder: MatcherBuilder<'_>) -> PyResult<PyMatcher> {
     builder
         .build()
         .map(|matcher| PyMatcher { matcher })
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+        .map_err(build_error)
 }
 
 /// Immutable matcher. Query methods release the GIL.
@@ -200,64 +202,41 @@ impl PyMatcher {
     #[new]
     fn new(py: Python<'_>, rules_bytes: &[u8]) -> PyResult<Self> {
         let matcher = py
-            .detach(|| sonic_rs::from_slice(rules_bytes))
-            .map_err(|e| PyValueError::new_err(format!("Invalid rule list: {e}")))?;
+            .detach(|| Matcher::from_rules_json(rules_bytes))
+            .map_err(build_error)?;
         Ok(Self { matcher })
     }
 
-    /// Construct from a list of rule dictionaries.
+    /// Construct from a sequence of rule dictionaries.
     #[classmethod]
     fn from_rules(
         _cls: &Bound<'_, PyType>,
         py: Python<'_>,
-        rules: &Bound<'_, PyList>,
+        rules: Vec<Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
         let mut builder = MatcherBuilder::new();
-        for item in rules.iter() {
+        for item in rules {
             let rule: &Bound<'_, PyDict> = item
                 .cast()
                 .map_err(|_| PyValueError::new_err("each rule must be a dict"))?;
-            if rule.len() != 3 {
-                return Err(PyValueError::new_err(
-                    "rule requires id, transform and one of literal or expression",
-                ));
+            let mut row = RuleFields::default();
+            for (key, value) in rule.iter() {
+                let key = key.extract::<&str>()?;
+                match RuleField::parse(key).map_err(PyValueError::new_err)? {
+                    RuleField::Id => row.id(extract_unsigned(&value, key)?),
+                    RuleField::Transform => row.transform(extract_transform(&value)?),
+                    RuleField::Text(kind) => row.text(kind, value.extract()?),
+                }
+                .map_err(PyValueError::new_err)?;
             }
-            let id = extract_unsigned::<u32>(
-                &rule
-                    .get_item("id")?
-                    .ok_or_else(|| PyValueError::new_err("missing id"))?,
-                "id",
-            )?;
-            let transform = extract_transform(
-                &rule
-                    .get_item("transform")?
-                    .ok_or_else(|| PyValueError::new_err("missing transform"))?,
-            )?;
-            let literal = rule.get_item("literal")?;
-            let expression = rule.get_item("expression")?;
-            builder = match (literal, expression) {
-                (Some(text), None) => {
-                    builder.add_raw(id, transform, RuleKind::Literal, text.extract::<String>()?)
-                }
-                (None, Some(text)) => builder.add_raw(
-                    id,
-                    transform,
-                    RuleKind::Expression,
-                    text.extract::<String>()?,
-                ),
-                _ => {
-                    return Err(PyValueError::new_err(
-                        "rule requires exactly one of literal or expression",
-                    ));
-                }
-            };
+            row.append(&mut builder).map_err(PyValueError::new_err)?;
         }
         py.detach(|| compile(builder))
     }
 
     fn __reduce__(&self, py: Python<'_>) -> PyResult<(Py<PyType>, (Py<PyBytes>,))> {
         let bytes = py
-            .detach(|| sonic_rs::to_vec(&self.matcher))
+            .detach(|| self.matcher.to_rules_json())
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
         Ok((
             py.get_type::<PyMatcher>().unbind(),
@@ -270,7 +249,7 @@ impl PyMatcher {
     }
 
     fn rule(&self, id: &Bound<'_, PyAny>) -> PyResult<Option<PyRule>> {
-        let id = extract_unsigned::<u32>(id, "id")?;
+        let id = extract_unsigned::<RuleId>(id, "id")?;
         Ok(self.matcher.rule(id).map(|rule| PyRule {
             id: rule.id,
             text: rule.text.to_owned(),
@@ -283,11 +262,11 @@ impl PyMatcher {
         py.detach(|| self.matcher.is_match(text))
     }
 
-    fn find_any(&self, py: Python<'_>, text: &str) -> Option<u32> {
+    fn find_any(&self, py: Python<'_>, text: &str) -> Option<RuleId> {
         py.detach(|| self.matcher.find_any(text))
     }
 
-    fn match_ids(&self, py: Python<'_>, text: &str) -> Vec<u32> {
+    fn match_ids(&self, py: Python<'_>, text: &str) -> Vec<RuleId> {
         py.detach(|| self.matcher.match_ids(text))
     }
 
@@ -306,11 +285,11 @@ impl PyMatcher {
         self.batch(py, texts, Matcher::batch_is_match)
     }
 
-    fn batch_find_any(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Option<u32>> {
+    fn batch_find_any(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Option<RuleId>> {
         self.batch(py, texts, Matcher::batch_find_any)
     }
 
-    fn batch_match_ids(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<u32>> {
+    fn batch_match_ids(&self, py: Python<'_>, texts: Vec<PyBackedStr>) -> Vec<Vec<RuleId>> {
         self.batch(py, texts, Matcher::batch_match_ids)
     }
 
@@ -357,8 +336,9 @@ fn matcher_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
         .call(("Transform", members), Some(&kwargs))?;
     m.add("Transform", transform)?;
     let kinds = PyDict::new(py);
-    kinds.set_item("LITERAL", 0)?;
-    kinds.set_item("EXPRESSION", 1)?;
+    for (index, kind) in RuleKind::KINDS.into_iter().enumerate() {
+        kinds.set_item(kind.field_name().to_ascii_uppercase(), index)?;
+    }
     let kind = py
         .import("enum")?
         .getattr("Enum")?
@@ -374,8 +354,8 @@ fn matcher_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
         ty.setattr("__module__", "matcher_py")?;
         Ok(ty)
     };
-    let literal = input_type("LiteralRule", "literal")?;
-    let expression = input_type("ExpressionRule", "expression")?;
+    let literal = input_type("LiteralRule", RuleKind::Literal.field_name())?;
+    let expression = input_type("ExpressionRule", RuleKind::Expression.field_name())?;
     let rule_input = typing
         .getattr("Union")?
         .get_item((literal.clone(), expression.clone()))?;

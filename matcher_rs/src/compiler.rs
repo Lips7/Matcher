@@ -6,7 +6,7 @@ mod masked;
 mod plain;
 mod plan;
 #[cfg(feature = "serde")]
-mod table;
+pub(crate) mod table;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 
@@ -25,7 +25,7 @@ use crate::{
 
 pub(crate) struct RuleSpec<'a> {
     pub transform: Transform,
-    pub id: u32,
+    pub id: RuleId,
     pub kind: crate::RuleKind,
     pub text: Cow<'a, str>,
 }
@@ -47,7 +47,7 @@ enum RuleStore {
 
 pub(crate) struct CompiledRule {
     transform: Transform,
-    id: u32,
+    id: RuleId,
     kind: crate::RuleKind,
     text: Box<str>,
     pub positive: usize,
@@ -65,7 +65,7 @@ impl CompiledRule {
 pub(crate) struct Group {
     pub pipeline: Transform,
     ascii_folded: bool,
-    pub rules: Vec<usize>,
+    pub rules: Vec<RuleIndex>,
     pub segments: Vec<CompiledSegment>,
     pub index: Index,
     plan: GroupPlan,
@@ -85,9 +85,33 @@ enum GroupPlan {
     DirectMajority,
 }
 
+// Only the group translates local rule slots into dictionary slots.
+// Neither index is a caller's RuleId.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct RuleIndex(pub usize);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LocalRuleIndex(pub usize);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SegmentIndex(pub usize);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct CrossViewId(NonZeroUsize);
+
+impl Group {
+    pub(crate) fn rule_index(&self, local: LocalRuleIndex) -> RuleIndex {
+        self.rules[local.0]
+    }
+
+    pub(crate) fn segment(&self, index: SegmentIndex) -> &CompiledSegment {
+        &self.segments[index.0]
+    }
+}
+
 pub(crate) struct CompiledSegment {
-    pub local_rule: usize,
-    pub canonical_id: Option<NonZeroUsize>,
+    pub local_rule: LocalRuleIndex,
+    pub canonical_id: Option<CrossViewId>,
     pub threshold: usize,
     pub negative: bool,
 }
@@ -111,7 +135,7 @@ impl Group {
     #[cfg(feature = "diagnostics")]
     fn heap_bytes(&self) -> usize {
         self.index.heap_bytes()
-            + self.rules.capacity() * size_of::<usize>()
+            + self.rules.capacity() * size_of::<RuleIndex>()
             + self.segments.capacity() * size_of::<CompiledSegment>()
             + self.dispatch.capacity() * size_of::<Range<usize>>()
             + self.subscribers.capacity() * size_of::<Subscriber>()

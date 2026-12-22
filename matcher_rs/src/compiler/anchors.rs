@@ -1,4 +1,4 @@
-use super::Group;
+use super::{Group, LocalRuleIndex};
 use crate::syntax::UNCONDITIONAL;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -6,7 +6,7 @@ pub(crate) struct AnchorPlan {
     terms: Vec<usize>,
     rule_offsets: Vec<usize>,
     anchor_offsets: Vec<usize>,
-    anchor_rules: Vec<usize>,
+    anchor_rules: Vec<LocalRuleIndex>,
 }
 
 impl AnchorPlan {
@@ -24,10 +24,10 @@ impl AnchorPlan {
         self.anchor_offsets.len() - 1
     }
 
-    pub(crate) fn rule_terms(&self, rule: usize) -> &[usize] {
-        &self.terms[self.rule_offsets[rule]..self.rule_offsets[rule + 1]]
+    pub(crate) fn rule_terms(&self, rule: LocalRuleIndex) -> &[usize] {
+        &self.terms[self.rule_offsets[rule.0]..self.rule_offsets[rule.0 + 1]]
     }
-    pub(crate) fn anchored(&self, term: usize) -> &[usize] {
+    pub(crate) fn anchored(&self, term: usize) -> &[LocalRuleIndex] {
         &self.anchor_rules[self.anchor_offsets[term]..self.anchor_offsets[term + 1]]
     }
 }
@@ -82,9 +82,9 @@ impl Group {
             anchor_offsets[i] += anchor_offsets[i - 1];
         }
         let mut next = anchor_offsets.clone();
-        let mut anchor_rules = vec![0; anchors.len()];
+        let mut anchor_rules = vec![LocalRuleIndex(0); anchors.len()];
         for (id, term) in anchors.into_iter().enumerate() {
-            anchor_rules[next[term]] = id;
+            anchor_rules[next[term]] = LocalRuleIndex(id);
             next[term] += 1;
         }
         Some(AnchorPlan {

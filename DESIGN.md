@@ -29,12 +29,13 @@ flowchart LR
 ```
 
 The [builder](matcher_rs/src/builder.rs) collects literal and expression rules.
-With `serde`, [deserialization](matcher_rs/src/compiler/table.rs) streams flat
-records to the same builder. Each row has an ID, a transform and either
+With `serde`, [deserialization](matcher_rs/src/compiler/table.rs) collects flat
+records into the same builder's rule vector. Each row has an ID, a transform and either
 `literal` or `expression`. The compiler skips invalid rules and duplicate IDs, keeping the first valid
 entry for each ID. It emits one stderr warning with up to ten examples and
 fails if no valid rule remains. Unknown bits and conflicting romanization modes
-make a rule invalid. JSON rejects unknown, duplicate or missing fields.
+make a rule invalid. JSON rejects the entire table for
+unknown, duplicate or missing fields, invalid types or out-of-range integers.
 Python pickle and Java serialization write rules in ascending ID order.
 Restoring a matcher recompiles it.
 Java rejects unpaired UTF-16 surrogates before encoding rules and input.
@@ -54,8 +55,17 @@ The ID path needs no string slicing. `rule(id)` borrows the text only
 when requested. A `Match` owns its ID and two byte offsets.
 
 The Rust builder accepts typed flags. The `bindings` feature provides an
-internal adapter for raw masks so invalid numeric masks participate in
-the same per-rule diagnostics as JSON input.
+internal adapter for raw masks and shared JSON encoding and decoding.
+Bindings check language types and wire widths. Rust owns transform validation,
+rule compilation, diagnostics, rule ordering and serialized field names.
+The JSON visitor and Python dictionary adapter use the same typed `RuleField`
+and `RuleFields` parser. Invalid input and failed index construction remain
+distinct through native compilation. Each binding converts that result to its
+language's exceptions.
+
+The compiler separates local rule indices, dictionary indices, segment
+indices and cross-view IDs. A group maps a local slot to a dictionary slot.
+Only rule metadata supplies the caller's ID.
 
 The [Rust interface](matcher_rs/src/lib.rs) owns an immutable compiled dictionary
 shared through `Arc`. Python and Java bindings use the same Rust matcher. Adding
@@ -69,7 +79,9 @@ JSON parsing and pickle table serialization release it. Python borrows input
 strings during queries with the GIL released. ID queries return
 integers. Position queries create Python matches. Only a rule lookup copies
 the associated text into a Python string.
-Java batches encode each string once. For batches up to 1 MiB including
+The Java [codec](matcher_java/src/main/java/com/matcherjava/Codec.java) owns
+UTF-8, packed input and match decoding. The matcher manages native lifetime
+and holds its read lock during JNI calls. Java batches encode each string once. For batches up to 1 MiB including
 four-byte big-endian lengths, JNI copies one byte array and borrows validated
 UTF-8 slices from it. Larger batches retain the array-of-arrays path. Both
 paths share result conversion.
@@ -90,7 +102,10 @@ Equivalent conditions intersect their limits. The compiler also rejects a
 required condition whose minimum exceeds a covering condition’s maximum. The
 compiler rejects empty intersections and required conditions whose alternatives
 are all forbidden. It unions the forbidden edge classes for each literal so
-a guarded veto only rules out the edges it covers.
+a guarded veto only rules out the edges it covers. When all remaining alternatives
+have individual upper bounds covering their allowed edges, their sum must
+reach the minimum. More complex combinations of overlapping limits are left
+to query evaluation.
 
 Execution uses positive and veto segments. The minimum sets the positive
 threshold and a finite maximum sets a veto threshold one higher. A zero
@@ -164,6 +179,11 @@ folding to that scalar. It cannot compose adjacent scalars. Diacritic removes
 Latin accents and combining marks in U+0300..U+036F. Confusable maps selected
 non-ASCII lookalikes to lowercase Latin letters. Digit converts digit characters
 and selected Chinese digits individually. It does no arithmetic on units.
+When Digit is enabled, the pipeline also applies it before the first Normalize
+or Variant stage. Explicit digits such as ⑴ and 參 retain their readings,
+and the main Digit stage handles generated digits such as 一 from ⼀.
+Normalize takes precedence over Confusable when they disagree, so ſ becomes
+s with both flags enabled.
 
 Scalar folds pass replacements through later stages in order. Queries
 requiring source positions retain the staged projection.

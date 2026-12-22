@@ -8,15 +8,20 @@ permissions:
   contents: read
 
 jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+
   verify:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: scripts/bump-version.sh --check "$GITHUB_REF_NAME"
-      - run: cargo test --locked -p matcher_rs --all-features
-      - run: cargo package --locked -p matcher_rs
+      - uses: extractions/setup-just@v2
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: taiki-e/install-action@cargo-fuzz
+      - run: just check-release "$GITHUB_REF_NAME"
 
   wheels:
     needs: verify
@@ -37,6 +42,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - uses: extractions/setup-just@v2
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: matcher_py
@@ -45,6 +51,10 @@ jobs:
           args: --release --locked --out dist -i python${{ matrix.python }}
           rust-toolchain: stable
           sccache: 'true'
+      - if: matrix.platform.kind != 'musllinux'
+        run: just smoke-wheel matcher_py/dist python
+      - if: matrix.platform.kind == 'musllinux'
+        run: just smoke-musllinux ${{ matrix.python }}
       - uses: actions/upload-artifact@v4
         with:
           name: python-${{ matrix.platform.kind }}-${{ matrix.platform.target }}-${{ matrix.python }}

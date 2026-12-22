@@ -4,7 +4,9 @@ Build a matcher once and share it across threads. Choose a query based on
 the evidence you need. `is_match` returns a boolean, `find_any` returns any
 satisfied ID, and `match_ids` returns every satisfied ID once. Use `find` for
 the earliest proof and `find_all` for one earliest proof per rule. Ranges
-are half-open UTF-8 byte offsets in the original string.
+are half-open UTF-8 byte offsets in the original string. Earliest means the
+smallest start, then the smallest end, then the smallest rule ID. Result lists
+have no guaranteed rule order.
 
 ## Building and querying
 
@@ -36,7 +38,10 @@ ID and transform. Only the text is borrowed.
 
 With the optional `serde` feature, deserialize a list of rules into `Matcher`.
 Each entry requires an ID, a transform and exactly one text field. Unknown
-fields, duplicate fields and missing fields are rejected.
+fields, duplicate fields, missing fields, wrong types and values outside the
+`u32` ID or `u16` mask range reject the whole table. A well-formed row with
+unknown mask bits, conflicting flags or an invalid expression is skipped with
+the same warning as a builder rule.
 Serialization writes rules in ascending ID order. Loading rebuilds the indexes.
 
 ```json
@@ -75,7 +80,9 @@ It skips rules with conflicting limits and rules where every alternative of
 a required condition is explicitly forbidden. For example, `a|b~a~b` is
 invalid, while `a|b~a` can match `b`. A required minimum cannot exceed
 the maximum for a set covering all its remaining alternatives. Thus
-`a{2}&a|b{0,1}` is invalid. Validation only checks these direct conflicts.
+`a{2}&a|b{0,1}` is invalid. Independent limits can also prove a conflict.
+For example, `a|b{3}&a{0,1}&b{0,1}` requires three hits but permits at most
+two. Validation only checks direct conflicts, not general satisfiability.
 Word guards matter here. The rule
 `a~\ba\b` can match `cat` because the veto applies only to standalone words.
 
@@ -99,7 +106,7 @@ view. For example, `\bcat\b` accepts `猫，cat。` and rejects `猫cat`.
 
 ## Choosing transforms
 
-Combine flags with `|`. The table follows execution order. Numeric bit values are
+Combine flags with `|`. The table lists the main stages in execution order. Numeric bit values are
 stable identifiers in a `u16` mask. Use `NONE` (0, the default) for exact matching. Test for identity
 with `flags == Transform::NONE`. Every mask contains the empty set of bits,
 so `flags.contains(Transform::NONE)` always returns true.
@@ -126,7 +133,14 @@ With `EMOJI | DIACRITIC`, 🪅, `piñata` and `pinata` match each other.
 
 Use `NORMALIZE | DIACRITIC` to match `cafe` against `CAFÉ`. Scalar normalization
 cannot compose adjacent code points. `DIGIT` leaves units such as 十 and 京
-intact. Choose at most one romanization mode. Readings are context independent.
+intact. Explicit digit mappings take priority over `NORMALIZE` and `VARIANT`,
+so `⑴` maps to `1` and `參` to `3`. Digit conversion also applies to their
+output, so `⼀` becomes `一` and then `1`.
+
+Flags compose in order. Adding a flag can change which strings match.
+For example, `CONFUSABLE` alone maps `ſ` to `f`. With `NORMALIZE` enabled,
+`ſ` first becomes `s` and the visual fold preserves that ASCII letter.
+Choose at most one romanization mode. Readings are context independent.
 
 `ROMANIZE` and `EMOJI` separate generated tokens from neighboring text with
 one ASCII space. They reuse existing spaces, preserve repeated spaces and

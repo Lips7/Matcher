@@ -1,44 +1,9 @@
 repos:
   - repo: local
     hooks:
-      - id: cargo-fmt
-        name: cargo fmt
-        entry: just fmt-check
+      - id: matcher-lint
+        name: Matcher checks
+        entry: just lint-check
         language: system
-        files: \.rs$
-        pass_filenames: false
-
-      - id: clippy
-        name: clippy
-        entry: just lint-rs
-        language: system
-        files: (\.rs$|(^|/)Cargo\.(toml|lock)$)
-        pass_filenames: false
-
-      - id: doc
-        name: cargo doc
-        entry: just docs
-        language: system
-        files: ^matcher_rs/
-        pass_filenames: false
-
-      - id: lint-py
-        name: ruff and ty
-        entry: just lint-py
-        language: system
-        files: ^matcher_py/.*\.pyi?$
-        pass_filenames: false
-
-      - id: ty-check-scripts
-        name: ty check scripts
-        entry: just lint-scripts
-        language: system
-        files: ^scripts/.*\.py$
-        pass_filenames: false
-
-      - id: checkstyle-matcher-java
-        name: java checkstyle
-        entry: just lint-java
-        language: system
-        files: ^matcher_java/.*\.java$
+        always_run: true
         pass_filenames: false

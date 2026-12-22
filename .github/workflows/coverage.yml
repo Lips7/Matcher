@@ -2,25 +2,8 @@ name: Code Coverage
 
 on:
   push:
-    branches:
-      - master
-    paths:
-      - 'matcher_rs/src/**'
-      - 'matcher_rs/tests/**'
-      - 'matcher_rs/process_map/**'
-      - 'matcher_rs/Cargo.toml'
-      - '.github/workflows/coverage.yml'
-      - 'Cargo.toml'
-      - 'rust-toolchain.toml'
+    branches: [master]
   pull_request:
-    paths:
-      - 'matcher_rs/src/**'
-      - 'matcher_rs/tests/**'
-      - 'matcher_rs/process_map/**'
-      - 'matcher_rs/Cargo.toml'
-      - '.github/workflows/coverage.yml'
-      - 'Cargo.toml'
-      - 'rust-toolchain.toml'
 
 permissions:
   contents: read
@@ -47,12 +30,8 @@ jobs:
           cache-on-failure: true
       - name: Install tarpaulin
         uses: taiki-e/install-action@cargo-tarpaulin
-      - name: Generate code coverage
-        run: >
-          cargo tarpaulin -p matcher_rs --fail-under 75 --out xml
-          --exclude-files 'matcher_rs/benches/*'
-          --exclude-files 'matcher_py/*'
-          --exclude-files 'matcher_java/*'
+      - uses: extractions/setup-just@v2
+      - run: just coverage
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v4
         with:

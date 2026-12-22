@@ -102,7 +102,7 @@ impl Compiled {
             return group
                 .index
                 .is_match(text)
-                .then(|| rules[group.rules[0]].id());
+                .then(|| rules[group.rules[0].0].id());
         }
         let rule = if self.shared_literal_views() {
             self.any_literal_group::<true>(text)
@@ -116,7 +116,7 @@ impl Compiled {
         let mut shared = None;
         self.query_groups(text).find_map(|group| {
             if group.single_literal_proof() {
-                return group.literal_exists(text).then(|| group.rules[0]);
+                return group.literal_exists(text).then(|| group.rules[0].0);
             }
             if let Some(rule) = group.early_literal_rule(text) {
                 return Some(rule);
@@ -166,7 +166,7 @@ impl Compiled {
             let found = group.literal_exists(text);
             if found {
                 let rules = self.general_rules();
-                output.extend(group.rules.iter().map(|&id| rules[id].id()));
+                output.extend(group.rules.iter().map(|&id| rules[id.0].id()));
             }
             return;
         }
@@ -188,7 +188,7 @@ impl Compiled {
             && !self.has_shared_facts
             && let [group] = self.groups.as_slice()
             && group.search_pipeline(text) == Transform::NONE
-            && group.visit_direct_ids(text, |id| {
+            && group.visit_direct_ids(text, |crate::compiler::RuleIndex(id)| {
                 if seen.insert(id) {
                     output.push(rules[id].id());
                 }
@@ -203,7 +203,7 @@ impl Compiled {
             let limit = delivered.saturating_add(group.rules.len()).min(rule_count);
             if group.single_literal_proof() {
                 if group.literal_exists(text) {
-                    for &id in &group.rules {
+                    for &crate::compiler::RuleIndex(id) in &group.rules {
                         if seen.insert(id) {
                             delivered += 1;
                             output.push(rules[id].id());
@@ -214,7 +214,7 @@ impl Compiled {
                 let mut facts = Seen::new(group.fact_limits.len(), &mut bits.facts);
                 let mut visit = |hit: LiteralHit<'_>, _| {
                     if hit.fact.is_none_or(|id| facts.insert(id)) {
-                        for id in hit.rules() {
+                        for crate::compiler::RuleIndex(id) in hit.rules() {
                             if seen.insert(id) {
                                 delivered += 1;
                                 output.push(rules[id].id());

@@ -34,25 +34,11 @@ public final class Matcher implements AutoCloseable, Serializable {
     cleanable = CLEANER.register(this, () -> MatcherJava.destroy(nativePointer));
   }
 
-  static void checkId(long id) {
-    if (id < 0 || id > 0xffff_ffffL) {
-      throw new IllegalArgumentException("Rule ID must be an unsigned 32-bit integer");
-    }
-  }
-
   private long checkedPointer() {
     if (pointer == 0) {
       throw new IllegalStateException("Matcher is closed");
     }
     return pointer;
-  }
-
-  private static byte[][] bytes(String[] texts) {
-    byte[][] result = new byte[texts.length][];
-    for (int i = 0; i < texts.length; i++) {
-      result[i] = Utf8.encode(texts[i]);
-    }
-    return result;
   }
 
   private <T> T read(LongFunction<T> action) {
@@ -68,11 +54,11 @@ public final class Matcher implements AutoCloseable, Serializable {
 
   /** Returns whether any rule matches. */
   public boolean isMatch(String text) {
-    return read(ptr -> MatcherJava.isMatch(ptr, Utf8.encode(text)));
+    return read(ptr -> MatcherJava.isMatch(ptr, Codec.encode(text)));
   }
 
   private long[] query(String text, Operation operation) {
-    return read(ptr -> MatcherJava.query(ptr, Utf8.encode(text), operation.value));
+    return read(ptr -> MatcherJava.query(ptr, Codec.encode(text), operation.value));
   }
 
   @FunctionalInterface
@@ -81,8 +67,8 @@ public final class Matcher implements AutoCloseable, Serializable {
   }
 
   private <T> T batch(String[] texts, BatchQuery<byte[][], T> rows, BatchQuery<byte[], T> packed) {
-    byte[][] encoded = bytes(texts);
-    byte[] buffer = packTexts(encoded);
+    byte[][] encoded = Codec.bytes(texts);
+    byte[] buffer = Codec.packTexts(encoded);
     return read(ptr -> buffer == null ? rows.run(ptr, encoded) : packed.run(ptr, buffer));
   }
 
@@ -90,29 +76,6 @@ public final class Matcher implements AutoCloseable, Serializable {
     return batch(texts,
         (ptr, rows) -> MatcherJava.batchQuery(ptr, rows, operation.value),
         (ptr, buffer) -> MatcherJava.batchQueryPacked(ptr, buffer, operation.value));
-  }
-
-  // Keep the additional packed allocation bounded. Larger batches use byte[][].
-  private static byte[] packTexts(byte[][] texts) {
-    long size = 0;
-    for (byte[] text : texts) {
-      size += 4L + text.length;
-      if (size > 1_048_576) {
-        return null;
-      }
-    }
-    byte[] packed = new byte[(int) size];
-    int offset = 0;
-    for (byte[] text : texts) {
-      int length = text.length;
-      packed[offset++] = (byte) (length >>> 24);
-      packed[offset++] = (byte) (length >>> 16);
-      packed[offset++] = (byte) (length >>> 8);
-      packed[offset++] = (byte) length;
-      System.arraycopy(text, 0, packed, offset, length);
-      offset += length;
-    }
-    return packed;
   }
 
   /** Returns any matching rule ID. */
@@ -129,17 +92,17 @@ public final class Matcher implements AutoCloseable, Serializable {
   /** Returns the earliest proof. */
   public Optional<Match> find(String text) {
     long[] result = query(text, Operation.FIND);
-    return result.length == 0 ? Optional.empty() : Optional.of(matchAt(result, 0));
+    return result.length == 0 ? Optional.empty() : Optional.of(Codec.matchAt(result, 0));
   }
 
   /** Returns one earliest proof per matching rule, in unspecified order. */
   public Match[] findAll(String text) {
-    return matches(query(text, Operation.FIND_ALL));
+    return Codec.matches(query(text, Operation.FIND_ALL));
   }
 
   /** Looks up the original rule and its transform. */
   public Optional<Rule> rule(long id) {
-    checkId(id);
+    Codec.checkId(id);
     return read(ptr -> Optional.ofNullable(MatcherJava.rule(ptr, id)));
   }
 
@@ -160,36 +123,12 @@ public final class Matcher implements AutoCloseable, Serializable {
 
   /** Returns the earliest proof for each input, or null. */
   public Match[] batchFind(String[] texts) {
-    long[][] rows = batchQuery(texts, Operation.FIND);
-    Match[] result = new Match[rows.length];
-    for (int i = 0; i < rows.length; i++) {
-      if (rows[i].length != 0) {
-        result[i] = matchAt(rows[i], 0);
-      }
-    }
-    return result;
+    return Codec.firstMatches(batchQuery(texts, Operation.FIND));
   }
 
-  /** Returns all proofs for each input. */
+  /** Returns one earliest proof per matching rule for each input, in unspecified rule order. */
   public Match[][] batchFindAll(String[] texts) {
-    long[][] rows = batchQuery(texts, Operation.FIND_ALL);
-    Match[][] result = new Match[rows.length][];
-    for (int i = 0; i < rows.length; i++) {
-      result[i] = matches(rows[i]);
-    }
-    return result;
-  }
-
-  private static Match matchAt(long[] values, int i) {
-    return new Match(values[i], values[i + 1], values[i + 2]);
-  }
-
-  private static Match[] matches(long[] values) {
-    Match[] result = new Match[values.length / 3];
-    for (int i = 0; i < result.length; i++) {
-      result[i] = matchAt(values, i * 3);
-    }
-    return result;
+    return Codec.allMatches(batchQuery(texts, Operation.FIND_ALL));
   }
 
   @Override

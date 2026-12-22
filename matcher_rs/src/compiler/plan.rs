@@ -42,10 +42,10 @@ impl ExistencePlan {
             ExistencePlan::General
         } else if groups.len() > 1
             && !shared_prefixes.is_empty()
-            && let Some(first) = groups[0].pipeline.first_stage()
+            && let Some(first) = groups[0].pipeline.shareable_first_stage()
             && groups
                 .iter()
-                .all(|group| group.pipeline.first_stage() == Some(first))
+                .all(|group| group.pipeline.shareable_first_stage() == Some(first))
         {
             ExistencePlan::SharedViews
         } else {

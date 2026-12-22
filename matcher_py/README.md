@@ -23,6 +23,7 @@ matcher = builder.build()
 assert matcher.is_match("hello world")
 assert matcher.find_any("ＣＡＴ") == 2
 rule = matcher.rule(2)
+assert rule is not None
 assert rule.kind == RuleKind.LITERAL and rule.text == "cat"
 ```
 
@@ -30,13 +31,13 @@ IDs are globally unique unsigned 32-bit integers. Rule metadata contains the ori
 
 ## Rule tables
 
-Construct from a list of dictionaries or JSON bytes using the same flat format.
+Construct from a sequence of dictionaries or JSON bytes using the same flat format.
 
 ```python
 import json
-from matcher_py import Matcher, Transform
+from matcher_py import Matcher, RuleInput, Transform
 
-rules = [
+rules: list[RuleInput] = [
     {"id": 1, "transform": Transform.NONE, "expression": "color|colour"},
     {"id": 2, "transform": Transform.NORMALIZE, "literal": "AT&T"},
 ]
@@ -44,7 +45,14 @@ matcher = Matcher.from_rules(rules)
 restored = Matcher(json.dumps(rules).encode())
 ```
 
-Each rule requires `id`, `transform` and exactly one of `literal` or `expression`. Matchers support pickle. Building drains the builder even when compilation fails. Invalid expressions, duplicate IDs and invalid or conflicting transform masks are skipped at build time with a summarized warning on stderr. The first valid rule for an ID wins. An empty or entirely invalid rule set fails to build.
+Each rule requires `id`, `transform` and exactly one of `literal` or `expression`.
+IDs must fit an unsigned 32-bit integer and masks an unsigned 16-bit integer.
+Invalid field types, out-of-range values or malformed rows reject the entire input.
+
+Compilation skips invalid expressions, duplicate IDs, unknown mask bits and conflicting
+transforms with a summarized warning on stderr. The first valid rule for an ID wins.
+An empty or entirely invalid rule set fails to build. Building drains the builder
+even when compilation fails. Matchers support pickle.
 
 ## Transforms and expressions
 
@@ -57,6 +65,8 @@ to parse them. See the [expression and transform contract](../matcher_rs/README.
 
 `is_match`, `find_any`, `match_ids`, `find` and `find_all` release the GIL. Their `batch_` counterparts preserve input order. Queries can run concurrently on the same matcher.
 
-Invalid JSON and out-of-range integers raise `ValueError`. IDs and transform masks must be integers, and booleans are rejected.
+Malformed tables, out-of-range integers and builds with no valid rules raise
+`ValueError`. Incorrect argument types raise `TypeError`. An index construction
+failure raises `RuntimeError`. IDs and transform masks must be integers, and booleans are rejected.
 
-For type annotations, import `LiteralRule`, `ExpressionRule` or their union `RuleInput` from `matcher_py`. These describe the dictionaries accepted by `Matcher.from_rules`. Batch queries accept sequences of strings.
+For type annotations, import `LiteralRule`, `ExpressionRule` or their union `RuleInput` from `matcher_py`. These describe the dictionaries accepted by `Matcher.from_rules`. Lists and tuples of either rule type are accepted. Batch queries take a sequence of strings such as `["a", "b"]` or `("a", "b")`. A single `str` raises `TypeError` even though Python treats it as a `Sequence[str]`.

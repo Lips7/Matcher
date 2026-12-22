@@ -56,7 +56,7 @@ pub(crate) struct Required {
 impl Required {
     pub(crate) fn build(keys: &[(Transform, &[char])]) -> Option<Self> {
         // This prefilter assumes a single mapping per flag. Skip pipelines
-        // with protected emoji or combining marks removed before tokenization.
+        // with extra edits or context-dependent mappings.
         if keys.iter().any(|(p, _)| p.has_contextual_stages()) {
             return None;
         }
@@ -79,7 +79,7 @@ impl Required {
             let stage = stage.mapping;
             let mut mask = 0;
             for (i, (pipeline, _)) in keys.iter().enumerate() {
-                if pipeline.bits() & stage.bit != 0 {
+                if pipeline.contains(stage.flag) {
                     mask |= 1 << i;
                 }
             }

@@ -4,6 +4,11 @@
 
 ### API and bindings
 
+- Python dictionaries and JSON use the Rust rule schema. Both bindings use
+  the Rust JSON codec for snapshots. Java rejects empty or invalid tables with
+  `IllegalArgumentException`. Index construction errors raise `IllegalStateException`
+  in Java and `RuntimeError` in Python.
+
 - Construct matchers with `Matcher::builder()` or Python `MatcherBuilder`.
   Add text with `add_literal` or `add_expression`. Java uses
   `addLiteral` and `addExpression`. Rule metadata contains the original text,
@@ -11,7 +16,7 @@
   exactly one of `literal` or `expression`.
 - Rust builders accept `Transform`. Python exposes `LiteralRule`,
   `ExpressionRule` and `RuleInput` for rule tables. Batch queries accept
-  sequences of strings.
+  sequences of strings. Python rule tables accept lists and tuples.
 - Queries include `is_match`, `find_any`, `match_ids`, `find` and
   `find_all`, with corresponding batch methods. Java uses camelCase.
   Ranges are half-open UTF-8 byte offsets in the original input.
@@ -30,7 +35,7 @@
 - Use `{n}` for exactly n occurrences, `{n,}` for at least n and
   `{n,m}` for an inclusive range. Vetoes accept alternatives without counts.
   Equivalent conditions intersect their limits. Validation detects conflicting
-  limits and directly covered alternatives.
+  limits, directly covered alternatives and insufficient independent upper bounds.
 - Word guards on nonword edges are redundant. Bounds are validated before
   conditions are combined.
 - Transform flag values are stable. Execution follows Delete, Normalize,
@@ -38,7 +43,8 @@
   Romanize and Emoji separate generated tokens from adjacent text and preserve
   input spaces. Generated rule edges require word boundaries.
 - Normalize applies scalar NFKC and case folding. Diacritic and Confusable
-  remain independently selectable. Emoji protects mapped characters during
+  remain independently selectable. Explicit digits take priority over Normalize
+  and Variant. Normalize takes priority over Confusable. Emoji protects mapped characters during
   deletion and normalization. The two romanization modes are mutually exclusive.
 
 ### Migration

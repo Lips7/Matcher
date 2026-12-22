@@ -11,12 +11,13 @@ version.workspace = true
 readme = "README.md"
 
 [features]
-bindings = []
+bindings = ["serde", "dep:sonic-rs"]
 diagnostics = []
 serde = ["dep:serde"]
 parallel = ["dep:rayon"]
 
 [dependencies]
+sonic-rs = { workspace = true, optional = true }
 aho-corasick = "1.1.5"
 daachorse = "5.1"
 memchr = "2.8"

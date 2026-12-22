@@ -23,6 +23,9 @@ use std::sync::Arc;
 
 pub use builder::MatcherBuilder;
 use compiler::Compiled;
+#[cfg(feature = "bindings")]
+#[doc(hidden)]
+pub use compiler::table::{RuleField, RuleFields};
 pub use syntax::RuleError;
 pub use views::Transform;
 
@@ -76,6 +79,7 @@ impl Match {
 #[non_exhaustive]
 pub enum MatcherError {
     AutomatonBuild { reason: String },
+    InvalidTable { reason: String },
     InvalidTransform { bits: u16 },
     EmptyPatterns,
     InvalidRule { id: RuleId, reason: RuleError },
@@ -84,6 +88,7 @@ pub enum MatcherError {
 impl std::fmt::Display for MatcherError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::InvalidTable { reason } => write!(f, "invalid rule table: {reason}"),
             Self::AutomatonBuild { reason } => write!(f, "automaton build failed: {reason}"),
             Self::InvalidTransform { bits } => write!(f, "invalid Transform bits: {bits:#04x}"),
             Self::EmptyPatterns => {

@@ -13,7 +13,7 @@ enum MappingPolicy {
 pub(super) struct Mapping {
     pub(super) ascii_keys: bool,
     policy: MappingPolicy,
-    bit: u16,
+    pub(super) flag: Transform,
     top: &'static [[u8; 2]],
     pages: &'static [[u8; 2]],
     offsets: &'static [[u8; 4]],
@@ -21,9 +21,9 @@ pub(super) struct Mapping {
 }
 
 macro_rules! mapping {
-    ($name:literal, $bit:expr) => {
+    ($name:literal, $flag:expr) => {
         Mapping::new(
-            $bit,
+            $flag,
             include!(concat!(env!("OUT_DIR"), "/", $name, ".ascii_keys.rs")),
             include_bytes!(concat!(env!("OUT_DIR"), "/", $name, ".top"))
                 .as_chunks::<2>()
@@ -39,26 +39,26 @@ macro_rules! mapping {
     };
 }
 
-pub(super) static VARIANT: Mapping = mapping!("variant", Transform::VARIANT.bits());
-pub(super) static DELETE: Mapping = mapping!("delete", Transform::DELETE.bits());
-pub(super) static NORMALIZE: Mapping = mapping!("normalize", Transform::NORMALIZE.bits());
-pub(super) static ROMANIZE: Mapping = mapping!("romanize", Transform::ROMANIZE.bits());
+pub(super) static VARIANT: Mapping = mapping!("variant", Transform::VARIANT);
+pub(super) static DELETE: Mapping = mapping!("delete", Transform::DELETE);
+pub(super) static NORMALIZE: Mapping = mapping!("normalize", Transform::NORMALIZE);
+pub(super) static ROMANIZE: Mapping = mapping!("romanize", Transform::ROMANIZE);
 pub(super) static ROMANIZE_COMPACT: Mapping = Mapping {
-    bit: Transform::ROMANIZE_COMPACT.bits(),
+    flag: Transform::ROMANIZE_COMPACT,
     policy: MappingPolicy::Compact,
     ..ROMANIZE
 };
-pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI.bits());
+pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI);
 
-pub(super) static DIACRITIC: Mapping = mapping!("diacritic", Transform::DIACRITIC.bits());
+pub(super) static DIACRITIC: Mapping = mapping!("diacritic", Transform::DIACRITIC);
 // Only drop combining marks before tokenization. The full stage also
 // folds Latin letters in generated names, e.g. piñata.
 pub(super) static COMBINING_MARKS: Mapping = Mapping {
     policy: MappingPolicy::DeletionsOnly,
     ..DIACRITIC
 };
-pub(super) static CONFUSABLE: Mapping = mapping!("confusable", Transform::CONFUSABLE.bits());
-pub(super) static DIGIT: Mapping = mapping!("digit", Transform::DIGIT.bits());
+pub(super) static CONFUSABLE: Mapping = mapping!("confusable", Transform::CONFUSABLE);
+pub(super) static DIGIT: Mapping = mapping!("digit", Transform::DIGIT);
 // Strip invisible modifiers before deciding where syllables meet. Emoji
 // names are still rendered by the final stage.
 pub(super) static ROMANIZE_WITH_EMOJI: Mapping = Mapping {
@@ -104,37 +104,28 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
     text.chars().any(|ch| scalar_mask(ch) & bits != 0)
 }
 
-impl Transform {
-    // These four scalar folds run in pipeline order. Skip untouched runs
-    // and feed replacements only through the remaining folds.
-    pub(super) fn fold_into(self, text: &str, output: &mut String) {
-        let mut cursor = 0;
-        for (offset, ch) in text.char_indices() {
-            let mask = scalar_mask(ch) & self.bits();
-            if mask == 0 {
-                continue;
-            }
-            let mut rest = self;
-            for stage in self.enabled() {
-                rest = rest.without(stage.flag);
-                if stage.flag.bits() & mask == 0 {
-                    continue;
-                }
-                let stage = stage.mapping;
-                if let Some(value) = stage.replacement(ch) {
-                    output.push_str(&text[cursor..offset]);
-                    if rest.is_empty() {
-                        output.push_str(value);
-                    } else {
-                        rest.fold_into(value, output);
-                    }
-                    cursor = offset + ch.len_utf8();
-                    break;
-                }
+// Scalar folds and projected edits consume the same ordered mappings.
+pub(super) fn fold_into(
+    text: &str,
+    output: &mut String,
+    stages: impl Iterator<Item = &'static Mapping> + Clone,
+) {
+    let mut cursor = 0;
+    for (offset, ch) in text.char_indices() {
+        let mask = scalar_mask(ch);
+        let mut rest = stages.clone();
+        while let Some(stage) = rest.next() {
+            if stage.flag.bits() & mask != 0
+                && let Some(value) = stage.replacement(ch)
+            {
+                output.push_str(&text[cursor..offset]);
+                fold_into(value, output, rest);
+                cursor = offset + ch.len_utf8();
+                break;
             }
         }
-        output.push_str(&text[cursor..]);
     }
+    output.push_str(&text[cursor..]);
 }
 
 pub(super) fn may_change_ascii(text: &str, bits: u16) -> bool {
@@ -145,7 +136,7 @@ pub(super) fn may_change_ascii(text: &str, bits: u16) -> bool {
 impl Mapping {
     // All indices and string boundaries used by lookup are validated here.
     const fn new(
-        bit: u16,
+        flag: Transform,
         ascii_keys: bool,
         top: &'static [[u8; 2]],
         pages: &'static [[u8; 2]],
@@ -176,7 +167,7 @@ impl Mapping {
         // A nonempty replacement begins at or before previous - 1.
         assert!(values.is_empty() || previous + 7 <= values.len());
         Self {
-            bit,
+            flag,
             ascii_keys,
             policy: MappingPolicy::Ordinary,
             top,
@@ -196,7 +187,7 @@ impl Mapping {
         }
         let code = ch as usize;
         if code < BMP_MASK.len() {
-            if u16::from_le_bytes(BMP_MASK[code]) & self.bit == 0 {
+            if u16::from_le_bytes(BMP_MASK[code]) & self.flag.bits() == 0 {
                 return None;
             }
             // A set BMP bit proves a mapping exists. If its interned values
@@ -351,7 +342,7 @@ impl Replacement {
 
 impl Mapping {
     pub(super) fn spaced(&self) -> bool {
-        Transform(self.bit).spaced()
+        self.flag.spaced()
     }
 }
 
@@ -447,8 +438,9 @@ pub(super) fn transform_with(
     let mut edit = changes.next()?;
     // Romanization often expands text. Reserve extra space within the cache
     // limit.
-    let expanding =
-        stage.bit & (Transform::ROMANIZE.bits() | Transform::ROMANIZE_COMPACT.bits()) != 0;
+    let expanding = stage
+        .flag
+        .intersects(Transform::ROMANIZE | Transform::ROMANIZE_COMPACT);
     let capacity = if expanding && text.len() <= super::buffer::CACHE_BYTES / 2 {
         text.len() * 2
     } else {
@@ -474,7 +466,7 @@ pub(super) fn transform_with(
 #[inline(never)]
 fn ascii_delete(text: &str, stage: &'static Mapping, buffer: &mut TextBuffer) -> Option<String> {
     debug_assert!(text.is_ascii());
-    let keep = |byte: u8| u16::from_le_bytes(BMP_MASK[usize::from(byte)]) & stage.bit == 0;
+    let keep = |byte: u8| u16::from_le_bytes(BMP_MASK[usize::from(byte)]) & stage.flag.bits() == 0;
     let first = text.bytes().position(|byte| !keep(byte))?;
     let mut bytes = buffer.take(text.len()).into_bytes();
     bytes.clear();
@@ -663,7 +655,7 @@ mod tests {
             (&CONFUSABLE, Transform::CONFUSABLE),
             (&DIGIT, Transform::DIGIT),
         ] {
-            assert_eq!(stage.bit, flag.bits());
+            assert_eq!(stage.flag, flag);
             let mut mapped = String::new();
             for code in 0..=0x10ffff {
                 let Some(ch) = char::from_u32(code as u32) else {
@@ -672,7 +664,7 @@ mod tests {
                 let expected = stage.lookup_safe(code);
                 if let Some(mask) = BMP_MASK.get(code) {
                     assert_eq!(
-                        u16::from_le_bytes(*mask) & stage.bit != 0,
+                        u16::from_le_bytes(*mask) & stage.flag.bits() != 0,
                         expected.is_some()
                     );
                 }

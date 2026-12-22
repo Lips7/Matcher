@@ -33,10 +33,12 @@ Use hyphens, not slashes. Keep names short and descriptive.
 just check          # Type-check all workspace targets
 just fmt            # Auto-format all Rust code
 just test-quick     # Default-feature Rust tests
-just test-rs        # Core feature checks and doctests
+just test-rs        # Core feature checks and all-feature workspace tests
 just test-bindings  # Python and Java integration tests
 just test-scripts   # Check workspace and binding versions
 just test           # Rust, Python, Java and release versions
+just lint-check     # Same checks as the commit hook
+just verify         # Complete lint and test suite used by CI
 ```
 
 Run `just build` to prepare all bindings. Use `just build-java` for the JNI
@@ -47,13 +49,22 @@ binding results, including UTF-8 offsets and empty input.
 
 ### Pre-commit Checks
 
-Pre-commit hooks are configured in `.pre-commit-config.yaml`. Run before committing:
+Install the hook with `prek install`. Both `prek run --all-files` and the
+commit hook run `just lint-check`. It checks formatting, Clippy, Rust docs,
+Python lint and types, Java Checkstyle, the script types, the checked-in maps,
+Java wire declarations and version alignment. These checks require the full
+development toolchain even for a single-language change.
 
-```shell
-prek run
-```
+Run `just verify` for the complete suite. The macOS CI job uses this entry
+point. Linux and Windows jobs run `just lint-rs test-rs` for platform coverage.
+Release tags reuse the test workflow. Coverage runs through `just coverage`.
 
-Hooks run according to the staged file paths: Rust formatting checks, Clippy, documentation builds, and language-specific linters. Hooks use the same read-only lint recipes as `just lint-check`. Run `cd matcher_py && uv run ruff check --fix` to apply Python fixes explicitly.
+Rust, Python and Java consume [the same cases](matcher_rs/tests/fixtures/contracts.tsv).
+Each UTF-8 row contains a case name, input text, expected matches and a JSON
+rule table separated by tabs. Expected triples use `id:start:end` ordered by
+start, end and ID. Use `-` for no match and `error` for an invalid table.
+Add behavior shared by all three bindings here. Keep ownership, exceptions
+and native representation tests in their respective language suites.
 
 ### Commit Messages
 
@@ -105,13 +116,17 @@ runs against temporary copies of both seed corpora.
 Preview with `scripts/bump-version.sh --dry-run X.Y.Z`. The actual command
 reads workspace members with `cargo metadata` and updates manifests, lockfiles,
 the local Maven project version and the changelog. Check
-the diff before committing. Run `just lint-check`, `just test` and
+the diff before committing. Run `just verify` and
 `just fuzz-smoke` before publishing.
 
-From `matcher_py`, build a wheel with `uv run maturin build --release --locked --out dist`
-and a source distribution with `uv run maturin sdist --out dist`.
-The tag workflow checks versions with
-`scripts/bump-version.sh --check vX.Y.Z` before building. Only `matcher_rs`
+Build a wheel and a source distribution from `matcher_py` with
+`uv run maturin build --release --locked --out dist` and `uv run maturin sdist --out dist`.
+From the repository root, use `just smoke-wheel matcher_py/dist /path/to/python` with one wheel in the
+directory and the corresponding interpreter. It installs into an isolated
+environment and checks the stubs, typing marker, queries and pickle. The
+tag workflow runs `just check-release vX.Y.Z` for fuzz smoke tests, version
+checks and Rust packaging. It tests each wheel before
+uploading it. Musllinux wheels run via `just smoke-musllinux VERSION` in Alpine. Only `matcher_rs`
 and Python distributions are published. Build Java from source.
 
 ## Project Structure
@@ -128,8 +143,10 @@ By contributing, you agree that your contributions will be licensed under MIT OR
 
 ## Transform data
 
-Run `uv run scripts/generate_process_map.py --check` to verify the pinned
-downloads, generated maps and manifest. Omit `--check` to regenerate them.
+Run `just check-maps` to verify local table counts, hashes, idempotence and
+composition tests without downloading Unicode data. Run `just verify-maps`
+to compare against pinned upstream sources or `just generate-maps` to rewrite
+the tables and manifest.
 A trailing tab represents an empty replacement.
 
 Run `python3 scripts/audit_process_map.py --corpus` for an offline check of
