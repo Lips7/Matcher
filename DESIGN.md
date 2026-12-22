@@ -28,29 +28,27 @@ flowchart LR
     E --> O[Boolean, rule IDs or source ranges]
 ```
 
-The [builder](matcher_rs/src/builder.rs) collects rules from code or nested maps.
-With `serde`, [deserialization](matcher_rs/src/compiler/table.rs) feeds entries directly
-to the builder so repeated JSON keys remain visible. The compiler rejects
-duplicate IDs before selecting a plan. A transform group must have a valid
-nonzero bit mask even when it contains no rules. Canonicalization removes
-`NONE` when another flag is present. Python pickle and Java serialization
-stream the compiled rules directly in canonical transform and ID order.
-Packed dictionaries use the ID index, and general dictionaries use contiguous
-transform groups. Restoring a matcher recompiles it.
+The [builder](matcher_rs/src/builder.rs) collects literal and expression rules.
+With `serde`, [deserialization](matcher_rs/src/compiler/table.rs) streams flat
+records to the same builder. Each row has an ID, a transform and either
+`literal` or `expression`. The compiler rejects duplicate IDs, unknown transform
+bits and conflicting romanization modes before choosing a query plan.
+Python pickle and Java serialization write rules in ascending ID order.
+Restoring a matcher recompiles it.
 Java rejects unpaired UTF-16 surrogates before encoding rules and input.
 
 [Single-document methods](matcher_rs/src/matcher.rs) choose the evidence
 needed for each query. [Batch execution](matcher_rs/src/batch.rs) owns
 row layout, lane selection and optional parallel scheduling.
 
-The [compiler](matcher_rs/src/compiler.rs) serves both builder and table
+The [compiler](matcher_rs/src/compiler.rs) serves both builder and serialized list
 construction. It groups rules by canonical transform flags, deduplicates literals
 within each group and records subscribers. Plain dictionaries use a packed UTF-8
 buffer with IDs and end offsets. General groups share each distinct literal among
 its subscribers. Each rule has one globally unique caller-assigned `u32` ID.
-A sorted array of dense indices costs four bytes per rule and allows binary
-search for metadata without indexing by a potentially sparse external ID.
-The ID path needs no string slicing. `rule(id)` borrows the expression only
+General dictionaries support binary search by ID directly. Packed dictionaries
+use a sorted index of four bytes per rule to map IDs to pattern order.
+The ID path needs no string slicing. `rule(id)` borrows the text only
 when requested. A `Match` owns its ID and two byte offsets.
 
 The [Rust interface](matcher_rs/src/lib.rs) owns an immutable compiled dictionary
@@ -64,7 +62,7 @@ Python extracts dictionary entries while holding the GIL. Native compilation,
 JSON parsing and pickle table serialization release it. Python borrows input
 strings during queries with the GIL released. ID queries return
 integers. Position queries create Python matches. Only a rule lookup copies
-the associated expression into a Python string.
+the associated text into a Python string.
 Java batches encode each string once. For batches up to 1 MiB including
 four-byte big-endian lengths, JNI copies one byte array and borrows validated
 UTF-8 slices from it. Larger batches retain the array-of-arrays path. Both
@@ -78,34 +76,30 @@ every build attempt. The Rust compiler checks global ID uniqueness.
 | Expression | Requirement |
 | --- | --- |
 | `a\|b&c` | One alternative and `c` |
-| `x&x` | Two distinct occurrences in one view, including overlaps |
-| `a~b` | Positive evidence for `a` and no qualifying `b` in eligible views |
-| `a~b~b` | The second occurrence of `b` in one view vetoes the rule |
+| `x&x` | Same as x |
+| `x{2,}` | At least two distinct occurrences in one view, including overlaps |
+| `a~b` | Positive evidence for a and no b in eligible views |
+| `a&b{0,1}` | A second occurrence of b in one view vetoes the rule |
 | `\bcat\b` | Both word edges in the searched view |
 
-A whole expression starting with `|=` encodes one literal. This prefix used to
-start with an invalid empty alternative. The builder adds it only when required.
-The packed compiler sorts and indexes decoded text while retaining the original
-expression for metadata and serialization. It rejects duplicate decoded keys
-from the packed path so the general compiler can share their subscribers.
-
-The [parser](matcher_rs/src/syntax.rs) rejects empty alternatives, transformed empty
-literals and rules without positive segments. Equivalent alternatives at the same
-interval count once. Word bytes include ASCII letters, digits, underscore and
-non-ASCII bytes. A requested edge fails only when both adjacent bytes are word
-bytes. An edge at the start or end of a view always passes.
-
-Repeated segments become occurrence thresholds. Positive segments
-can be satisfied in different eligible views, while repeated occurrences are counted
-within a view.
+The [parser](matcher_rs/src/syntax.rs) interprets only expressions. Each
+alternative is transformed, identical literals merge their allowed edge classes,
+and equivalent segments keep the strongest minimum and tightest maximum.
+A word edge fails when both adjacent Unicode scalars are alphanumeric or
+underscore. A positive minimum supplies the proof. An inclusive maximum m
+becomes a veto at m + 1. This lets the existing counters enforce exact and
+bounded counts without expanding a pattern n times. A match subject to an
+upper bound must survive the entire document. Each view counts its own
+intervals. Any view may veto, and different positive segments may use
+different views. A rule with no positive minimum has no position proof and
+fails construction.
 
 ## Compilation and plans
 
-The general compiler sorts by canonical transform flags and ID.
-Sorted alternatives merge their boundary guards by union. Equal
-segments become a single threshold. A stable sort by literal preserves the
-order of subscribers, which occupy consecutive ranges in one buffer. The
-original expressions use boxed strings with no spare capacity.
+General rules are sorted by ID. A stable sort by literal keeps subscribers
+in ID order, so equal source ranges choose the smallest ID. The packed
+compiler stores original text and uses a bit per entry to distinguish literal
+inputs from expressions, omitting the bitmap for expression-only dictionaries.
 
 Compilation separates three decisions.
 
@@ -146,27 +140,25 @@ choices are independent of whether the caller needs source positions.
 
 ```mermaid
 flowchart LR
-    T[Original UTF-8] --> V[VariantNorm]
+    T[Original UTF-8] --> V[Variant]
     V --> D[Delete]
     D --> N[Normalize]
     N --> A[Diacritic]
     A --> F[Confusable]
-    F --> B[Number]
-    B --> R[Romanize or RomanizeChar]
-    R --> E[EmojiNorm]
+    F --> B[Digit]
+    B --> R[Romanize or RomanizeCompact]
+    R --> E[Emoji]
 ```
 
 The [stage declarations](matcher_rs/src/views/flags.rs) associate each public
 bit with its execution position and mapping. Only enabled stages run.
-The pipeline permutes the public mask into execution
-order for traversal and shared-prefix comparisons. The two romanization modes
-are alternatives. A combined mask canonicalizes to Romanize. Unchanged text
-can be borrowed.
+Bit order is execution order. The two romanization modes are mutually
+exclusive. Unchanged text can be borrowed.
 
 Each mapping consumes one Unicode scalar. Normalize applies NFKC and case
 folding to that scalar. It cannot compose adjacent scalars. Diacritic removes
 Latin accents and combining marks in U+0300..U+036F. Confusable maps selected
-non-ASCII lookalikes to lowercase Latin letters. Number converts digit characters
+non-ASCII lookalikes to lowercase Latin letters. Digit converts digit characters
 and selected Chinese digits individually. It does no arithmetic on units.
 
 For text beginning with a non-ASCII scalar, three or more of Normalize,
@@ -176,10 +168,10 @@ order. Queries requiring source positions retain the staged projection.
 The two romanization modes share a dictionary. Compact readings omit one
 padding space on each side, including in the necessary-substring filter.
 
-EmojiNorm reserves its source characters during Delete and Normalize. Those
+Emoji reserves its source characters during Delete and Normalize. Those
 stages cannot share an ordinary deletion or normalization prefix. The
 necessary-substring filter falls back to exact evaluation for these groups.
-For example, a rule `a🔥b` can match `a-🔥b` with Delete and EmojiNorm.
+For example, a rule `a🔥b` can match `a-🔥b` with Delete and Emoji.
 
 Delete also
 supplies a companion view without deletion, and literals are compiled without the
@@ -306,7 +298,7 @@ positive columns and removing vetoes yields the result. Guards, repeated thresho
 wider conjunctions and position queries use other paths.
 
 [Position proofs](matcher_rs/src/query/position.rs) are ordered by original `(start,
-end, transform bits, rule ID)`. A proof spans its required positive evidence. Earliest
+end, rule ID)`. A proof spans its required positive evidence. Earliest
 ending alone does not guarantee earliest starting. For plain double arrays,
 compilation marks earliest-ending hits within each literal that have a nonzero
 start. An unmarked first hit cannot lose to an earlier containing match. Otherwise
@@ -393,6 +385,6 @@ single and rotating dictionaries, and both sparse and dense output.
   transformation can change text. Unknown cases must fall back to exact evaluation.
 - Add scanner selection only with explicit eligibility checks and a working general
   fallback. Preserve overlapping hits, lexical IDs and UTF-8 byte offsets.
-- Keep evidence semantics independent of scanner order. Check repeated segments,
+- Keep evidence semantics independent of scanner order. Check explicit counts,
   guards, vetoes, cross-view evidence and positional ties when extending an
   evaluator.

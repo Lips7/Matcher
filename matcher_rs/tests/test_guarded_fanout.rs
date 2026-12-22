@@ -55,10 +55,10 @@ fn all_guarded_fanout_does_not_prove_existence_without_a_boundary_hit() {
 #[test]
 fn raw_thresholds_and_guards() {
     for (expression, text, expected) in [
-        ("aba&aba", "ababa", Some(0..5)),
-        (r"\baba\b&\baba\b", "xaba aba aba", Some(5..12)),
-        (r"\baba\b&\baba\b", "xaba aba", None),
-        ("aba&aba", "aba", None),
+        ("aba{2,}", "ababa", Some(0..5)),
+        (r"\baba\b{2,}", "xaba aba aba", Some(5..12)),
+        (r"\baba\b{2,}", "xaba aba", None),
+        ("aba{2,}", "aba", None),
         (r"\baba\b", "xaba aba", Some(5..8)),
         (r"\baba\b", "xaba", None),
         ("aba", "xaba", Some(1..4)),

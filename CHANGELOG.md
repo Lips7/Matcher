@@ -5,15 +5,15 @@
 ### API simplification
 
 - Removed Python `Matcher.stats()`, `MatcherStats`, and `Matcher.heap_bytes()`.
-  Pickle still stores the canonical rule table, now in deterministic order.
-- Removed the Rust `RuleTable` alias. Pass a nested `HashMap` to `Matcher::new`
-  or use `Matcher::builder()`.
+- Replace Rust `Matcher::new(&table)` with `Matcher::builder()` and Python
+  `Matcher.from_dict` with `Matcher.from_rules`. JSON is a list of records with
+  `id`, `transform` and exactly one of `literal` or `expression`. Rebuild persisted
+  data, including Python pickles and Java serialized objects, from source rules.
 - Removed the C binding, including its header and native library target.
 - Rust callers can look up metadata with `rule(id)`. The full `rules()` iterator
   is now internal. Enable `diagnostics` for benchmark heap estimates.
 - Java clears the builder on every build attempt. Duplicate IDs are rejected
-  at build time. Use `Transform.combine(...)` or bitwise operators on mask
-  values in place of `Transform.or` and `Transform.and`.
+  at build time. Combine Java integer flags with `|`.
 - Use `just bench-matrix FILTER` for individual cases. `just bench` runs the standard suite.
 
 ### Builds and bindings
@@ -28,28 +28,22 @@
 - Java builders submit rules directly to Rust. JSON construction and serialization
   remain available. `just build-py` installs into the binding's virtual environment.
 
-### Rule inputs and mixed dictionaries
+### Rule inputs and transforms
 
-- Rust and Python builders accept `add_literal`. Java accepts `addLiteral`.
-  Existing valid expressions
-  retain their semantics. Upgrade readers before loading newly quoted `|=`
-  expressions in persisted tables.
-- Mixed dictionaries can answer direct hits using the same index as complex
-  rules. Boundary checks, repeated segments and document-wide vetoes retain
-  the existing evaluation rules.
-
-### Transform migration
-
-- Rust masks and Serde integer values now use `u16`. Existing JSON mask
-  numbers remain valid. Rebuild binary records that encode the old one-byte mask.
-- `NORMALIZE` now applies scalar NFKC and case folding. Enable `DIACRITIC`,
-  `CONFUSABLE` and `NUMBER` separately for the desired tolerances. Review
-  persisted rules before upgrading. Enabling all three still preserves units
-  such as 京 and kana voicing.
-- `DIACRITIC` preserves standalone combining Latin letters outside U+0300..U+036F.
-- `VARIANT_NORM` resolves chains and maps 幺 to 么. `ROMANIZE` now surrounds
-  each reading with spaces and takes precedence over `ROMANIZE_CHAR`.
-  `EMOJI_NORM` protects mapped emoji from deletion and normalization.
+- `rule(id)` exposes `kind` and the original `text`. Pass unquoted text to
+  `add_literal` or Java `addLiteral`. Remove the old `|=` encoding from stored literals.
+- Replace repeated segments such as `a&a` with `a{2,}` and `x~b~b` with
+  `x&b{0,1}`. Duplicates now collapse. Use `{n}` for exactly n and `{n,m}`
+  for an inclusive interval. Braces are reserved in expressions.
+- `\b` recognizes Unicode alphanumerics and underscore. Punctuation can form
+  a boundary. Positional ties now use rule ID alone after start and end.
+- Recompute all numeric transform masks using the [flag table](matcher_rs/README.md#choosing-transforms).
+  `NONE` is zero. Replace `VARIANT_NORM`, `NUMBER`, `ROMANIZE_CHAR` and `EMOJI_NORM`
+  with `VARIANT`, `DIGIT`, `ROMANIZE_COMPACT` and `EMOJI`. Combine individual flags
+  instead of using compound constants. The two romanization modes conflict.
+- `NORMALIZE` applies scalar NFKC and case folding. Select `DIACRITIC`,
+  `CONFUSABLE` and `DIGIT` independently. `VARIANT` resolves chains, including
+  幺 to 么. `EMOJI` protects mapped emoji during deletion and normalization.
 
 ### Breaking matcher API
 

@@ -25,11 +25,7 @@ struct Case {
 fn load_case(name: &str) -> Option<Case> {
     if let Some(case) = matrix::cases().into_iter().find(|case| case.name == name) {
         return Some(Case {
-            rules: case
-                .rules
-                .into_iter()
-                .map(|(bits, id, word)| (Transform::from_bits(bits).unwrap(), id, word))
-                .collect(),
+            rules: case.rules,
             documents: vec![case.text],
             expected: Some(case.expected),
         });

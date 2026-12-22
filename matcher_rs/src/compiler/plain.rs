@@ -2,16 +2,13 @@
 use std::borrow::Cow;
 
 use super::{Compiled, EvaluationPlan, ExistencePlan, Group, GroupPlan, RuleSpec, RuleStore};
-use crate::{
-    MatcherError, RuleId,
-    search::Index,
-    syntax::{literal_text, plain_literal},
-    views::Transform,
-};
+use crate::{MatcherError, RuleId, RuleKind, search::Index, views::Transform};
 
 pub(crate) struct PackedRules {
     text: String,
     ids: Vec<RuleId>,
+    pub(super) by_id: Box<[u32]>,
+    literals: Vec<u64>,
     ends: Vec<u32>,
     exhaustive: Option<Box<Index>>,
 }
@@ -19,22 +16,33 @@ pub(crate) struct PackedRules {
 impl PackedRules {
     fn text_bytes(specs: &[RuleSpec<'_>]) -> Option<u32> {
         specs.iter().try_fold(0u32, |total, spec| {
-            total.checked_add(u32::try_from(spec.expression.len()).ok()?)
+            total.checked_add(u32::try_from(spec.text.len()).ok()?)
         })
     }
 
     fn new(specs: &[RuleSpec<'_>], bytes: u32, exhaustive: Option<Box<Index>>) -> Self {
         let mut text = String::with_capacity(bytes as usize);
         let mut ids = Vec::with_capacity(specs.len());
+        let mut literals = Vec::new();
         let mut ends = Vec::with_capacity(specs.len());
         for spec in specs {
-            text.push_str(&spec.expression);
+            text.push_str(&spec.text);
+            if spec.kind == RuleKind::Literal {
+                let word = ids.len() / 64;
+                literals.resize(word + 1, 0);
+                literals[word] |= 1 << (ids.len() % 64);
+            }
             ids.push(spec.id);
             ends.push(u32::try_from(text.len()).expect("checked packed length"));
         }
+        // Packed pattern order differs from the public ID order.
+        let mut by_id: Vec<_> = (0..ids.len()).map(|i| i as u32).collect();
+        by_id.sort_unstable_by_key(|&i| ids[i as usize]);
         Self {
+            by_id: by_id.into_boxed_slice(),
             text,
             ids,
+            literals,
             ends,
             exhaustive,
         }
@@ -50,7 +58,9 @@ impl PackedRules {
 
     #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
-        self.text.capacity()
+        size_of_val(&*self.by_id)
+            + self.text.capacity()
+            + self.literals.capacity() * size_of::<u64>()
             + (self.ids.capacity() + self.ends.capacity()) * size_of::<u32>()
             + self
                 .exhaustive
@@ -63,6 +73,14 @@ impl PackedRules {
         self.ids[index]
     }
 
+    pub(super) fn index_of(&self, id: RuleId) -> Option<usize> {
+        let at = self
+            .by_id
+            .binary_search_by_key(&id, |&i| self.id(i as usize))
+            .ok()?;
+        Some(self.by_id[at] as usize)
+    }
+
     pub(super) fn rule(&self, index: usize) -> crate::Rule<'_> {
         let id = self.ids[index];
         let end = self.ends[index];
@@ -70,7 +88,16 @@ impl PackedRules {
         crate::Rule {
             id,
             transform: Transform::NONE,
-            expression: &self.text[start as usize..end as usize],
+            kind: if self
+                .literals
+                .get(index / 64)
+                .is_some_and(|word| word & (1 << (index % 64)) != 0)
+            {
+                RuleKind::Literal
+            } else {
+                RuleKind::Expression
+            },
+            text: &self.text[start as usize..end as usize],
         }
     }
 }
@@ -78,23 +105,24 @@ impl PackedRules {
 pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, MatcherError> {
     if specs.len() < 2
         || specs.iter().any(|spec| {
-            spec.transform != Transform::NONE || plain_literal(&spec.expression).is_none()
+            spec.transform != Transform::NONE
+                || spec.text.is_empty()
+                || (spec.kind == RuleKind::Expression && crate::syntax::has_syntax(&spec.text))
         })
     {
         return Ok(None);
     }
 
-    fn text<'a>(s: &'a RuleSpec<'_>) -> &'a str {
-        literal_text(&s.expression)
-    }
-    specs.sort_unstable_by(|a, b| text(a).cmp(text(b)));
-    if specs.windows(2).any(|w| text(&w[0]) == text(&w[1])) {
-        return Ok(None);
-    }
     let Some(bytes) = PackedRules::text_bytes(specs) else {
         return Ok(None);
     };
-    let mut literals: Vec<_> = specs.iter().map(text).collect();
+    specs.sort_unstable_by(|a, b| a.text.cmp(&b.text));
+    if specs.windows(2).any(|w| w[0].text == w[1].text) {
+        // The general compiler relies on ascending ID order for tie-breaking.
+        specs.sort_unstable_by_key(|s| s.id);
+        return Ok(None);
+    }
+    let mut literals: Vec<_> = specs.iter().map(|s| s.text.as_ref()).collect();
     let (mut index, seed) = Index::build_plain(&mut literals)?;
     index.prepare_first(&literals);
     let exhaustive = index.exhaustive_dfa(&literals);
@@ -116,7 +144,6 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
     };
     Ok(Some(Compiled {
         rules: RuleStore::Plain(packed),
-        by_id: Box::default(),
         input: super::InputPlan::Separate,
         groups: vec![group],
         existence_plan: ExistencePlan::OriginalLiteral,
@@ -137,9 +164,10 @@ mod tests {
         (0..16_384u32)
             .rev()
             .map(|id| RuleSpec {
+                kind: crate::RuleKind::Expression,
                 transform: Transform::NONE,
                 id,
-                expression: match id {
+                text: match id {
                     37 => "abcdef".into(),
                     2 => "bc".into(),
                     910 => "abc".into(),
@@ -160,18 +188,19 @@ mod tests {
             ]
             .into_iter()
             .map(|(id, transform, expression)| RuleSpec {
+                kind: crate::RuleKind::Expression,
                 id,
                 transform: if general && id == 7 {
                     Transform::NORMALIZE
                 } else {
                     transform
                 },
-                expression: expression.into(),
+                text: expression.into(),
             })
             .collect();
             let compiled = Compiled::build(specs).unwrap();
             for (id, expression) in [(1, "m"), (7, "a"), (42, "b"), (u32::MAX, "z")] {
-                assert_eq!(compiled.rule(id).unwrap().expression, expression);
+                assert_eq!(compiled.rule(id).unwrap().text, expression);
             }
             assert!(compiled.rule(2).is_none());
             assert_eq!(
@@ -186,9 +215,10 @@ mod tests {
         let word = "a".repeat(1 << 20);
         let specs: Vec<_> = (0..4096)
             .map(|id| RuleSpec {
+                kind: crate::RuleKind::Expression,
                 transform: Transform::NONE,
                 id,
-                expression: Cow::Borrowed(&word),
+                text: Cow::Borrowed(&word),
             })
             .collect();
         assert_eq!(PackedRules::text_bytes(&specs[..4095]), Some(4095 << 20));
@@ -212,7 +242,7 @@ mod tests {
         hits.sort_unstable();
         assert_eq!(
             hits.iter()
-                .map(|r| (*r, matcher.rule(*r).unwrap().expression))
+                .map(|r| (*r, matcher.rule(*r).unwrap().text))
                 .collect::<Vec<_>>(),
             [
                 (2, "ab2"),
@@ -278,11 +308,7 @@ mod tests {
         assert!(direct.plain_rules().is_some());
         let mut general_specs = specs();
         // Equivalent alternative forces the general compiler.
-        general_specs
-            .iter_mut()
-            .find(|s| s.id == 37)
-            .unwrap()
-            .expression = "abcdef|abcdef".into();
+        general_specs.iter_mut().find(|s| s.id == 37).unwrap().text = "abcdef|abcdef".into();
         let general = Compiled::build(general_specs).unwrap();
         assert!(general.plain_rules().is_none());
         let direct = Matcher {
@@ -329,9 +355,10 @@ mod tests {
     fn duplicate_ids_fail_while_syntax_and_shared_literals_use_general_compilation() {
         let mut duplicate = specs();
         duplicate.push(RuleSpec {
+            kind: crate::RuleKind::Expression,
             transform: Transform::NONE,
             id: 0,
-            expression: "replacement".into(),
+            text: "replacement".into(),
         });
         assert!(matches!(
             Compiled::build(duplicate),
@@ -339,11 +366,11 @@ mod tests {
         ));
         for expression in ["abc|def", "abc&def", "abc~def", r"\babc", r"abc\b", ""] {
             let mut words = specs();
-            words[0].expression = expression.into();
+            words[0].text = expression.into();
             assert!(try_build(&mut words).unwrap().is_none());
         }
         let mut same_literal = specs();
-        same_literal[0].expression = same_literal[1].expression.clone();
+        same_literal[0].text = same_literal[1].text.clone();
         assert!(try_build(&mut same_literal).unwrap().is_none());
     }
 
@@ -360,34 +387,35 @@ mod tests {
         ]
         .into_iter()
         .map(|(id, word)| RuleSpec {
+            kind: crate::RuleKind::Expression,
             transform: Transform::NONE,
             id,
-            expression: Cow::Borrowed(word),
+            text: Cow::Borrowed(word),
         })
         .collect();
-        specs.sort_unstable_by(|a, b| a.expression.cmp(&b.expression));
+        specs.sort_unstable_by(|a, b| a.text.cmp(&b.text));
         let packed = PackedRules::new(&specs, PackedRules::text_bytes(&specs).unwrap(), None);
         for (index, spec) in specs.iter().enumerate() {
             let hit = packed.id(index);
             assert_eq!(hit, spec.id);
-            assert_eq!(packed.rule(index).expression, spec.expression);
+            assert_eq!(packed.rule(index).text, spec.text);
         }
     }
 
     #[test]
-    fn quoted_literals_preserve_expressions_and_match_text() {
+    fn literal_kind_survives_packing() {
         let matcher = Matcher::builder()
-            .add_rule(1, Transform::NONE, "|=a&b")
+            .add_literal(1, Transform::NONE, "a&b")
             .add_rule(2, Transform::NONE, "other")
             .build()
             .unwrap();
         assert!(matcher.compiled.plain_rules().is_some());
-        assert_eq!(matcher.rule(1).unwrap().expression, "|=a&b");
+        assert_eq!(matcher.rule(1).unwrap().text, "a&b");
         assert_eq!(matcher.match_ids("a&b").to_vec(), vec![1]);
         assert!(!matcher.is_match("a"));
 
         let duplicate = Matcher::builder()
-            .add_rule(1, Transform::NONE, "|=other")
+            .add_literal(1, Transform::NONE, "other")
             .add_rule(2, Transform::NONE, "other")
             .build()
             .unwrap();
@@ -403,9 +431,10 @@ mod tests {
             [(7, "東京駅"), (2, "京"), (4, "東京"), (9, "駅")]
                 .into_iter()
                 .map(|(id, word)| RuleSpec {
+                    kind: crate::RuleKind::Expression,
                     transform: Transform::NONE,
                     id,
-                    expression: Cow::Borrowed(word),
+                    text: Cow::Borrowed(word),
                 })
                 .collect::<Vec<_>>()
         };
@@ -421,7 +450,7 @@ mod tests {
         assert_eq!((first.id, first.start..first.end), (4, 4..10));
 
         let mut duplicates = specs();
-        duplicates[1].expression = Cow::Borrowed("東京");
+        duplicates[1].text = Cow::Borrowed("東京");
         let compiled = Compiled::build(duplicates).unwrap();
         assert!(compiled.plain_rules().is_none());
         let matcher = Matcher {
@@ -463,7 +492,7 @@ mod packed_tests {
         assert_eq!(hits.to_vec(), vec![0, 7_919, 15_838, 23_757, u32::MAX]);
 
         assert_eq!(
-            matcher.rule(*hits.last().unwrap()).unwrap().expression,
+            matcher.rule(*hits.last().unwrap()).unwrap().text,
             "词条099999"
         );
         let first = matcher.find(text).unwrap();

@@ -158,12 +158,7 @@ fn matrix_cases() {
         if tier() == Tier::Quick && !QUICK.contains(&case.name) {
             continue;
         }
-        let rules: Vec<_> = case
-            .rules
-            .iter()
-            .map(|(bits, id, word)| (Transform::from_bits(*bits).unwrap(), *id, word.clone()))
-            .collect();
-        let (matcher, ns) = build_timed(&rules);
+        let (matcher, ns) = build_timed(&case.rules);
         matrix::verify(case.name, case.expected, &matcher, &case.text);
         let docs = [case.text.as_str()];
         let proof = validate(&matcher, &docs);

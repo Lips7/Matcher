@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn compact_romanization_can_match_across_syllables() {
-        let keys = [(P::ROMANIZE_CHAR, &['g', 'g'][..])];
+        let keys = [(P::ROMANIZE_COMPACT, &['g', 'g'][..])];
         let filter = Required::build(&keys).unwrap();
         assert!(filter.possible("中国")); // zhong + guo
     }
@@ -260,11 +260,11 @@ mod tests {
     #[test]
     fn real_mapping_examples_and_cross_scalar_matches() {
         // Entries in process_map include NORM: ﬃ -> ffi, ß -> ss, Ａ -> a;
-        // VARIANT_NORM: 國 -> 国, 臺 -> 台; EMOJI_NORM: 👩 -> woman,
+        // VARIANT: 國 -> 国, 臺 -> 台; EMOJI: 👩 -> woman,
         // U+200D -> empty. TEXT-DELETE includes '-' and space.
         assert_eq!(P::NORMALIZE.apply("ﬃßＡ"), "ffissa");
-        assert_eq!(P::VARIANT_NORM.apply("國臺"), "国台");
-        assert_eq!(P::EMOJI_NORM.apply("👩"), " woman");
+        assert_eq!(P::VARIANT.apply("國臺"), "国台");
+        assert_eq!(P::EMOJI.apply("👩"), " woman");
         assert_eq!(P::DELETE.apply("a- b"), "ab");
 
         let keys: Vec<(P, Vec<char>)> = [
@@ -272,11 +272,11 @@ mod tests {
             (P::NORMALIZE, "iss"), // Across adjacent expansions.
             (P::NORMALIZE, "ssa"), // Expansion followed by fullwidth.
             (P::DELETE, "abc"),    // Across deleted punctuation.
-            (P::VARIANT_NORM, "国台"),
-            (P::EMOJI_NORM, "oma"), // Inside emoji expansion.
-            (P::EMOJI_NORM, "man"), // Across a deleted joiner.
-            (P::VARIANT_NORM_DELETE_NORMALIZE, "台a"),
-            (P::VARIANT_NORM | P::ROMANIZE, "tai"),
+            (P::VARIANT, "国台"),
+            (P::EMOJI, "oma"), // Inside emoji expansion.
+            (P::EMOJI, "man"), // Across a deleted joiner.
+            (P::VARIANT | P::DELETE | P::NORMALIZE, "台a"),
+            (P::VARIANT | P::ROMANIZE, "tai"),
         ]
         .into_iter()
         .map(|(p, s)| (p, s.chars().collect()))
@@ -332,10 +332,8 @@ mod tests {
             texts.push(text);
         }
         for bits in 0..512u16 {
-            let pipeline = if bits == 0 {
-                P::NONE
-            } else {
-                P::from_bits_retain(bits << 1)
+            let Ok(pipeline) = P::checked(bits) else {
+                continue;
             };
             // Mix masks in a single table. Keys are taken from actual
             // transformed outputs, including substrings spanning replacement
@@ -344,8 +342,8 @@ mod tests {
             for (p, sample) in [
                 (pipeline, "ﬃßＡ臺-國abc👩"),
                 (P::DELETE, "a-b-c"),
-                (P::EMOJI_NORM, "👩\u{200d}❤"),
-                (P::VARIANT_NORM | P::NORMALIZE, "臺Ａ國"),
+                (P::EMOJI, "👩\u{200d}❤"),
+                (P::VARIANT | P::NORMALIZE, "臺Ａ國"),
             ] {
                 let output = p.apply(sample);
                 let chars: Vec<_> = output.chars().filter(|&c| (c as usize) < 65536).collect();

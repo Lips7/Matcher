@@ -1,6 +1,6 @@
 # Matcher Python Bindings
 
-Python bindings for [Matcher](https://github.com/Lips7/Matcher), a Rust engine for logical pattern matching and text transformation. See the [Rust design](../DESIGN.md) for the matching contract and [type stubs](./matcher_py.pyi) for the Python API.
+Python bindings for [Matcher](https://github.com/Lips7/Matcher). See the [matching contract](../DESIGN.md) and [type stubs](./matcher_py.pyi).
 
 ## Installation
 
@@ -8,73 +8,52 @@ Python bindings for [Matcher](https://github.com/Lips7/Matcher), a Rust engine f
 pip install matcher_py
 ```
 
-To build from source with the stable Rust toolchain, `just` and `uv`:
-
-```shell
-just build-py
-just test-py
-```
-
-To build a wheel, run `uv run maturin build --release` from `matcher_py/`.
+For a source build, use `just build-py` and `just test-py` from the repository root. Build a wheel with `uv run maturin build --release` from `matcher_py/`.
 
 ## Usage
 
 ```python
-from matcher_py import MatcherBuilder, Transform
+from matcher_py import MatcherBuilder, RuleKind, Transform
 
 builder = MatcherBuilder()
 builder.add_rule(1, Transform.NONE, "hello&world")
-builder.add_rule(2, Transform.DELETE_NORMALIZE, "cat")
+builder.add_literal(2, Transform.DELETE | Transform.NORMALIZE, "cat")
 matcher = builder.build()
 
 assert matcher.is_match("hello world")
 assert matcher.find_any("ＣＡＴ") == 2
-ids = matcher.match_ids("hello world cat")
-hit = matcher.find("ＣＡＴ")
-if hit is not None:
-    rule = matcher.rule(hit.id)
-    print(rule.expression, hit.start, hit.end)
+rule = matcher.rule(2)
+assert rule.kind == RuleKind.LITERAL and rule.text == "cat"
 ```
 
-IDs must be globally unique across transformations. `rule(id)` returns the original expression and canonical transform, or `None`. `find` returns a match with an ID and half-open UTF-8 byte offsets in the original text. `find_all` returns one earliest proof per matching rule, in unspecified order. `match_ids` returns IDs in unspecified order; `find_any` returns any matching ID or `None`.
+IDs are globally unique unsigned 32-bit integers. Rule metadata contains the original text, kind and canonical transform. Matches use half-open UTF-8 byte offsets in the original input. Query results have unspecified rule order. `find_any` returns an ID or `None`.
 
-The batch methods `batch_is_match`, `batch_find_any`, `batch_match_ids`, `batch_find`, and `batch_find_all` return results in input order. Queries release the GIL and can run concurrently on the same matcher.
+## Rule tables
 
-Construct directly from a nested dict or JSON bytes:
+Construct from a list of dictionaries or JSON bytes using the same flat format.
 
 ```python
 import json
 from matcher_py import Matcher, Transform
 
-table = {Transform.NONE: {1: "color|colour", 2: r"\bcat\b"}}
-matcher = Matcher.from_dict(table)
-restored = Matcher(json.dumps(table).encode())
+rules = [
+    {"id": 1, "transform": Transform.NONE, "expression": "color|colour"},
+    {"id": 2, "transform": Transform.NORMALIZE, "literal": "AT&T"},
+]
+matcher = Matcher.from_rules(rules)
+restored = Matcher(json.dumps(rules).encode())
 ```
 
-Matchers also support pickle. The builder drains its rules on every build attempt, including failed attempts. Add rules again before retrying. Expressions support `&` (AND), `|` (OR), `~` (NOT), and `\b` (word boundary). Repeated terms require repeated occurrences.
+Each rule requires `id`, `transform` and exactly one of `literal` or `expression`. Matchers support pickle. Building drains the builder even when compilation fails.
 
-### Transform
+## Transforms and expressions
 
-See [Choosing transforms](../matcher_rs/README.md#choosing-transforms) for transform semantics and ordering.
+Combine flags with `|`. `NONE` is zero. The available flags are `VARIANT`, `DELETE`, `NORMALIZE`, `DIACRITIC`, `CONFUSABLE`, `DIGIT`, `ROMANIZE`, `ROMANIZE_COMPACT` and `EMOJI`. The two romanization flags cannot be combined. See [transform semantics](../matcher_rs/README.md#choosing-transforms).
 
-`Transform` is a Python `enum.IntFlag`. Combine flags with `|`. Values are validated when rules are added. Pre-defined combinations like `DELETE_NORMALIZE` and `VARIANT_NORM_DELETE_NORMALIZE` are provided for convenience.
+Expressions support alternatives, conjunctions, vetoes, word boundaries and occurrence counts. Repeating a term is idempotent. Use `a{2,}` for at least two occurrences and `a{2}` for exactly two. A maximum-only term such as `a{0,2}` requires another positive term. Boundaries use Unicode word characters in the searched view. See [DESIGN.md](../DESIGN.md) for the complete grammar.
 
-Use `MatcherBuilder.add_literal(id, transform, text)` to add text containing rule operators literally. Rule metadata exposes the encoded expression, such as `|=AT&T`.
+## Queries
 
-## Error Handling
+`is_match`, `find_any`, `match_ids`, `find` and `find_all` release the GIL. Their `batch_` counterparts preserve input order. Queries can run concurrently on the same matcher.
 
-- Construction raises `ValueError` for invalid JSON, transformations, expressions, or duplicate IDs.
-- Native compilation, JSON parsing, queries and serialization for pickle release
-  the GIL. Reading Python dicts and constructing Python results still require it.
-
-## Contributing
-
-Contributions to `matcher_py` are welcome! If you find a bug or have a feature request, please open an issue on the [GitHub repository](https://github.com/Lips7/Matcher). If you would like to contribute code, please fork the repository and submit a pull request.
-
-## License
-
-`matcher_py` is licensed under the MIT OR Apache-2.0 license.
-
-## More Information
-
-For more details, visit the [GitHub repository](https://github.com/Lips7/Matcher).
+Invalid rules, transforms and JSON raise `ValueError` during validation or compilation.

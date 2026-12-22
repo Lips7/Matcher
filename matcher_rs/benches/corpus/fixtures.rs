@@ -170,9 +170,9 @@ pub fn cases(options: &Options) -> Vec<Case> {
         });
     }
     if options.selected("zh-short-mixed") {
-        let normalize = Transform::VARIANT_NORM | Transform::NORMALIZE;
+        let normalize = Transform::VARIANT | Transform::NORMALIZE;
         let compact = normalize | Transform::DELETE;
-        let romanize = Transform::ROMANIZE_CHAR;
+        let romanize = Transform::ROMANIZE_COMPACT;
         let rules = [
             (normalize, "播放"),
             (normalize, "播放音乐|放音乐"),

@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import com.matcherjava.extensiontypes.Match;
 import com.matcherjava.extensiontypes.Transform;
+import com.matcherjava.extensiontypes.RuleKind;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -15,7 +16,7 @@ public class TestMatcher {
   public void builderRemainsUsableAfterInvalidAddsAndBuilds() {
     MatcherBuilder builder = new MatcherBuilder().addLiteral(1, Transform.NONE, "猫");
     assertThrowsInvalid(() -> builder.addRule(2, Transform.NONE, "\uD800"));
-    assertThrowsInvalid(() -> builder.addRule(2, 0, "bad"));
+    assertThrowsInvalid(() -> builder.addRule(2, -1, "bad"));
     builder.addRule(1, Transform.NONE, "duplicate");
     try {
       builder.build();
@@ -43,7 +44,9 @@ public class TestMatcher {
 
   @Test
   public void explicitJson() {
-    byte[] json = "{\"1\":{\"42\":\"猫\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    byte[] json = """
+        [{"id":42,"transform":0,"literal":"猫"}]
+        """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     try (Matcher matcher = new Matcher(json)) {
       assertEquals(42, matcher.findAny("猫").orElseThrow());
     }
@@ -53,22 +56,26 @@ public class TestMatcher {
   public void literalRules() {
     try (Matcher matcher = new MatcherBuilder()
         .addLiteral(1, Transform.NONE, "AT&T")
-        .addLiteral(2, Transform.NONE.getValue(), "\\bword\\b")
+        .addLiteral(2, Transform.NONE, "\\bword\\b")
         .addLiteral(3, Transform.NONE, "plain")
         .build()) {
       assertTrue(matcher.isMatch("AT&T"));
       assertTrue(matcher.isMatch("\\bword\\b"));
       assertFalse(matcher.isMatch("AT"));
       assertFalse(matcher.isMatch("word"));
-      assertEquals("|=AT&T", matcher.rule(1).orElseThrow().expression());
-      assertEquals("plain", matcher.rule(3).orElseThrow().expression());
+      assertEquals("AT&T", matcher.rule(1).orElseThrow().text());
+      assertEquals(RuleKind.LITERAL, matcher.rule(1).orElseThrow().kind());
+      assertEquals("plain", matcher.rule(3).orElseThrow().text());
     }
   }
 
   @Test
   public void builderAndJsonAgree() {
-    byte[] json = "{\"1\":{\"7\":\"cat|dog\",\"8\":\"|=a&b\",\"9\":\"|=|=x\"}}"
-        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    byte[] json = """
+        [{"id":7,"transform":0,"expression":"cat|dog"},
+         {"id":8,"transform":0,"literal":"a&b"},
+         {"id":9,"transform":0,"literal":"|=x"}]
+        """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     try (Matcher built = new MatcherBuilder()
         .addRule(7, Transform.NONE, "cat|dog")
         .addLiteral(8, Transform.NONE, "a&b")
@@ -81,6 +88,25 @@ public class TestMatcher {
       for (long id : new long[] {7, 8, 9}) {
         assertEquals(parsed.rule(id), built.rule(id));
       }
+    }
+  }
+
+  @Test
+  public void countsAndUnicodeBoundaries() {
+    try (Matcher matcher = new MatcherBuilder()
+        .addRule(1, Transform.NONE, "a&a")
+        .addRule(2, Transform.NONE, "a{2,}")
+        .addRule(3, Transform.NONE, "a{2}")
+        .addRule(4, Transform.NONE, "b&a{0,2}")
+        .addRule(5, Transform.NONE, "\\b猫\\b")
+        .build()) {
+      assertTrue(java.util.Arrays.stream(matcher.matchIds("a")).anyMatch(id -> id == 1));
+      assertFalse(java.util.Arrays.stream(matcher.matchIds("a")).anyMatch(id -> id == 2 || id == 3));
+      assertTrue(java.util.Arrays.stream(matcher.matchIds("aa")).anyMatch(id -> id == 2));
+      assertTrue(java.util.Arrays.stream(matcher.matchIds("aa")).anyMatch(id -> id == 3));
+      assertTrue(java.util.Arrays.stream(matcher.matchIds("b")).anyMatch(id -> id == 4));
+      assertTrue(java.util.Arrays.stream(matcher.matchIds(" 猫 ")).anyMatch(id -> id == 5));
+      assertFalse(java.util.Arrays.stream(matcher.matchIds("小猫")).anyMatch(id -> id == 5));
     }
   }
 
@@ -104,13 +130,13 @@ public class TestMatcher {
 
   @Test
   public void extendedTransforms() {
-    Transform[] transforms = {Transform.DIACRITIC, Transform.CONFUSABLE, Transform.NUMBER};
+    int[] transforms = {Transform.DIACRITIC, Transform.CONFUSABLE, Transform.DIGIT};
     String[] expressions = {"cafe", "a", "1"};
     String[] texts = {"café", "а", "一"};
     for (int i = 0; i < transforms.length; i++) {
       try (Matcher matcher = new MatcherBuilder().addRule(1, transforms[i], expressions[i]).build()) {
         assertTrue(matcher.isMatch(texts[i]));
-        assertEquals(transforms[i].getValue(), matcher.rule(1).orElseThrow().transform());
+        assertEquals(transforms[i], matcher.rule(1).orElseThrow().transform());
       }
     }
   }
@@ -127,7 +153,7 @@ public class TestMatcher {
       assertArrayEquals(new long[] {high}, matcher.matchIds("中a-b"));
       assertEquals(new Match(high, 3, 6), matcher.find("中a-b").orElseThrow());
       assertEquals(1, matcher.findAll("中a-b").length);
-      assertEquals("ab", matcher.rule(high).orElseThrow().expression());
+      assertEquals("ab", matcher.rule(high).orElseThrow().text());
       assertTrue(matcher.rule(42).isEmpty());
       assertTrue(matcher.find("nothing").isEmpty());
       String[] texts = {"中a-b", "dog", ""};
@@ -155,7 +181,7 @@ public class TestMatcher {
   public void serializedMatcher() throws Exception {
     byte[] bytes;
     try (Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a&b")
-        .addRule(2, Transform.NUMBER, "1").build()) {
+        .addRule(2, Transform.DIGIT, "1").build()) {
       ByteArrayOutputStream buffer = new ByteArrayOutputStream();
       try (ObjectOutputStream out = new ObjectOutputStream(buffer)) {
         out.writeObject(matcher);
@@ -166,7 +192,7 @@ public class TestMatcher {
         Matcher matcher = (Matcher) in.readObject()) {
       assertTrue(matcher.isMatch("a b"));
       assertTrue(matcher.isMatch("一"));
-      assertEquals(Transform.NUMBER.getValue(), matcher.rule(2).orElseThrow().transform());
+      assertEquals(Transform.DIGIT, matcher.rule(2).orElseThrow().transform());
     }
   }
 
@@ -203,7 +229,7 @@ public class TestMatcher {
 
   @Test(expected = RuntimeException.class)
   public void duplicateJsonIds() {
-    new Matcher("{\"1\":{\"4\":\"a\"},\"4\":{\"4\":\"b\"}}"
+    new Matcher("[{\"id\":4,\"transform\":0,\"literal\":\"a\"},{\"id\":4,\"transform\":2,\"literal\":\"b\"}]"
         .getBytes(java.nio.charset.StandardCharsets.UTF_8));
   }
 
@@ -211,11 +237,11 @@ public class TestMatcher {
   public void unicodeAndBatchConsistency() throws Exception {
     try (Matcher matcher = new MatcherBuilder()
         .addRule(1, Transform.NONE, "猫")
-        .addRule(2, Transform.VARIANT_NORM, "测试")
+        .addRule(2, Transform.VARIANT, "测试")
         .addRule(3, Transform.NONE, "a\\b\"c")
         .build()) {
       assertTrue(matcher.isMatch("測試"));
-      assertEquals("a\\b\"c", matcher.rule(3).orElseThrow().expression());
+      assertEquals("a\\b\"c", matcher.rule(3).orElseThrow().text());
       String[] texts = new String[4097];
       for (int i = 0; i < texts.length; i++) {
         texts[i] = i % 2 == 0 ? "前\0猫😀" : "";
@@ -259,10 +285,10 @@ public class TestMatcher {
         assertThrowsInvalid(() -> matcher.isMatch(invalid));
         assertThrowsInvalid(() -> matcher.batchFind(new String[] {invalid}));
         assertTrue(matcher.isMatch("😀"));
-        assertEquals("😀", matcher.rule(1).orElseThrow().expression());
+        assertEquals("😀", matcher.rule(1).orElseThrow().text());
       }
     }
-    for (int bits : new int[] {0, -1, 1024, 65536}) {
+    for (int bits : new int[] {-1, 512, 65536, Transform.ROMANIZE | Transform.ROMANIZE_COMPACT}) {
       assertThrowsInvalid(() -> new MatcherBuilder().addRule(1, bits, "a"));
     }
   }
@@ -278,7 +304,7 @@ public class TestMatcher {
 
   @Test
   public void malformedPackedInput() {
-    long pointer = MatcherJava.create("{\"1\":{\"1\":\"猫\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    long pointer = MatcherJava.create("[{\"id\":1,\"transform\":0,\"literal\":\"猫\"}]".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     try {
       for (byte[] bytes : new byte[][] {
           {0, 0}, {0, 0, 0, 2, 1}, {0, 0, 0, 1, (byte) 0xff}

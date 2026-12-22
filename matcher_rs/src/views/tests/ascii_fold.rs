@@ -3,7 +3,7 @@ use crate::{Matcher, Transform as P};
 const RULES: [&str; 6] = [
     r"\balpha\b&beta~veto",
     "ffi&beta~veto",
-    "gamma&gamma",
+    "gamma{2,}",
     "delta~veto",
     "epsilon|zeta",
     "eta&theta",
@@ -74,7 +74,7 @@ fn compound_guards_vetoes_and_thresholds_match_the_normalized_reference() {
 fn shared_normalization_prefix_keeps_other_views_and_positions() {
     let normal = matcher(P::NORMALIZE);
     let other = Matcher::builder()
-        .add_rule(100, P::NORMALIZE | P::ROMANIZE_CHAR, "omega")
+        .add_rule(100, P::NORMALIZE | P::ROMANIZE_COMPACT, "omega")
         .build()
         .unwrap();
     let mixed = RULES
@@ -83,7 +83,7 @@ fn shared_normalization_prefix_keeps_other_views_and_positions() {
         .fold(Matcher::builder(), |builder, (id, rule)| {
             builder.add_rule(id as u32, P::NORMALIZE, *rule)
         })
-        .add_rule(100, P::NORMALIZE | P::ROMANIZE_CHAR, "omega")
+        .add_rule(100, P::NORMALIZE | P::ROMANIZE_COMPACT, "omega")
         .build()
         .unwrap();
     for text in [

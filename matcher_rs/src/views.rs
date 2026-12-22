@@ -7,21 +7,12 @@ pub use flags::Transform;
 impl Transform {
     pub fn checked(bits: u16) -> Result<Self, crate::MatcherError> {
         Self::from_bits(bits)
-            .filter(|t| !t.is_empty())
-            .map(Self::canonical)
+            .filter(|t| !t.contains(Self::ROMANIZE | Self::ROMANIZE_COMPACT))
             .ok_or(crate::MatcherError::InvalidTransform { bits })
     }
 
-    pub(crate) fn canonical(self) -> Self {
-        let mut steps = self - Self::NONE;
-        if steps.contains(Self::ROMANIZE) {
-            steps.remove(Self::ROMANIZE_CHAR);
-        }
-        if steps.is_empty() { Self::NONE } else { steps }
-    }
-
     pub(crate) fn literal_pipeline(self) -> Self {
-        (self - Self::DELETE).canonical()
+        self - Self::DELETE
     }
 }
 
@@ -46,6 +37,9 @@ pub(crate) use projection::{Projected, ProjectionBuffer};
 
 impl fmt::Display for Transform {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_empty() {
+            return f.write_str("none");
+        }
         for (i, (name, _)) in self.iter_names().enumerate() {
             if i != 0 {
                 f.write_str("_")?;
@@ -65,6 +59,7 @@ impl serde::Serialize for Transform {
     where
         S: serde::Serializer,
     {
+        Self::checked(self.bits()).map_err(serde::ser::Error::custom)?;
         serializer.serialize_u16(self.bits())
     }
 }
@@ -76,11 +71,7 @@ impl<'de> serde::Deserialize<'de> for Transform {
         D: serde::Deserializer<'de>,
     {
         let bits = <u16 as serde::Deserialize>::deserialize(deserializer)?;
-        Self::from_bits(bits).ok_or_else(|| {
-            serde::de::Error::custom(format!(
-                "invalid Transform bits: {bits:#04x} (unknown bits set)"
-            ))
-        })
+        Self::checked(bits).map_err(serde::de::Error::custom)
     }
 }
 

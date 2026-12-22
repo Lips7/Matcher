@@ -1,9 +1,7 @@
-use std::collections::HashMap;
-
 use matcher_rs::{Matcher, MatcherBuilder, RuleId, Transform};
 
 #[test]
-fn builder_and_table_preserve_result_shape() {
+fn builder_preserves_result_shape() {
     let matcher = MatcherBuilder::new()
         .add_rule(7, Transform::NONE, "hello")
         .add_rule(8, Transform::NONE, String::from("world"))
@@ -13,11 +11,9 @@ fn builder_and_table_preserve_result_shape() {
     matcher.match_ids_into("hello world", &mut output);
     assert_eq!(output.len(), 2);
     assert!(output.contains(&7));
-    assert_eq!(matcher.rule(7).unwrap().expression, "hello");
-    assert_eq!(matcher.rule(8).unwrap().expression, "world");
+    assert_eq!(matcher.rule(7).unwrap().text, "hello");
+    assert_eq!(matcher.rule(8).unwrap().text, "world");
     assert_eq!(matcher.rule(9), None);
-    let table = HashMap::from([(Transform::NONE, HashMap::from([(9, "table")]))]);
-    assert!(Matcher::new(&table).unwrap().is_match("table text"));
 }
 
 #[test]
@@ -50,9 +46,9 @@ fn batch_methods_preserve_input_order() {
 fn positions_and_ids_agree_for_compound_and_transformed_rules() {
     let matcher = MatcherBuilder::new()
         .add_rule(1, Transform::NONE, "apple&pie~spoiled")
-        .add_rule(2, Transform::NONE, "a&a")
+        .add_rule(2, Transform::NONE, "a{2,}")
         .add_rule(4, Transform::DELETE, "ab&a-b")
-        .add_rule(3, Transform::VARIANT_NORM | Transform::ROMANIZE, "国&中")
+        .add_rule(3, Transform::VARIANT | Transform::ROMANIZE, "国&中")
         .build()
         .unwrap();
     for (text, ids) in [

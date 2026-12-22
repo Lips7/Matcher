@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use matcher_rs::{Matcher, Transform};
+use matcher_rs::Matcher;
 
 fn selected(case: &fixtures::Case) -> bool {
     let args: Vec<_> = std::env::args()
@@ -55,13 +55,12 @@ fn main() {
         let (matcher, samples) = build::measure(|| {
             case.rules
                 .iter()
-                .fold(Matcher::builder(), |builder, (bits, id, expression)| {
-                    builder.add_rule(
-                        *id,
-                        Transform::from_bits(*bits).unwrap(),
-                        expression.as_str(),
-                    )
-                })
+                .fold(
+                    Matcher::builder(),
+                    |builder, (transform, id, expression)| {
+                        builder.add_rule(*id, *transform, expression.as_str())
+                    },
+                )
                 .build()
                 .unwrap()
         });

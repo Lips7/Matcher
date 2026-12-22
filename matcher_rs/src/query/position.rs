@@ -88,7 +88,7 @@ impl Compiled {
         let rules = self.general_rules();
         // Every proof spans at least one occurrence. The earliest occurrence
         // already wins if its first subscriber is unconditional. Equal spans
-        // share one pattern and subscribers follow canonical rule order.
+        // share one pattern and subscribers follow ascending rule ID order.
         if let Some(group) = self.direct_majority_identity(text) {
             let (start, end, pattern) = group.index.earliest_pattern(text)?;
             if let Some(id) = group.direct_hit(pattern) {
@@ -126,7 +126,7 @@ impl Compiled {
         if let Some(plan) = self.anchor_plan() {
             return self
                 .anchor_proofs(text, scratch, plan)
-                .min_by_key(|&(global, start, end)| (start, end, rules[global].position_key()))
+                .min_by_key(|&(global, start, end)| (start, end, rules[global].id()))
                 .map(|(global, start, end)| Match {
                     id: rules[global].id(),
                     start,
@@ -134,7 +134,7 @@ impl Compiled {
                 });
         }
         self.proofs::<false>(text, scratch)
-            .min_by_key(|&(idx, start, end)| (start, end, rules[idx].position_key()))
+            .min_by_key(|&(idx, start, end)| (start, end, rules[idx].id()))
             .map(|(idx, start, end)| Match {
                 id: rules[idx].id(),
                 start,
@@ -189,13 +189,13 @@ impl Compiled {
                 && text.len() <= 64
                 && matches!(
                     pipeline,
-                    Transform::ROMANIZE | Transform::ROMANIZE_CHAR | Transform::DELETE
+                    Transform::ROMANIZE | Transform::ROMANIZE_COMPACT | Transform::DELETE
                 ) {
                 PositionView::Deferred(pipeline.apply_with(text, &mut scratch.projection.text))
             } else if let Some((first, base)) = &prefix
                 && pipeline.first_stage() == Some(*first)
             {
-                base.then((pipeline - *first).canonical(), &mut scratch.projection)
+                base.then(pipeline - *first, &mut scratch.projection)
                     .map_or(PositionView::Shared(base), PositionView::Full)
             } else {
                 PositionView::Full(pipeline.projected_with(text, &mut scratch.projection))

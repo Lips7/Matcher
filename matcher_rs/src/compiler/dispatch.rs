@@ -117,7 +117,7 @@ impl Group {
     pub(crate) fn observed_guard_classes(&self, text: &str) -> Guard {
         let mut classes = 0;
         let _ = self.index.occurrences(text, |_, span| {
-            classes |= boundary::class(text.as_bytes(), &span);
+            classes |= boundary::class(text, &span);
             if classes & boundary::BOTH_EDGES != 0 {
                 ControlFlow::Break(())
             } else {
@@ -213,8 +213,7 @@ impl Group {
             let mut boundary = None;
             for target in &self.subscribers[self.dispatch[pattern].clone()] {
                 if target.guard == UNCONDITIONAL
-                    || target.guard
-                        & *boundary.get_or_insert_with(|| boundary::class(text.as_bytes(), &span))
+                    || target.guard & *boundary.get_or_insert_with(|| boundary::class(text, &span))
                         != 0
                 {
                     on_occurrence(target.target, &span)?;

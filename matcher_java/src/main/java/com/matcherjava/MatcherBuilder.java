@@ -2,18 +2,12 @@ package com.matcherjava;
 
 import com.matcherjava.extensiontypes.Transform;
 import java.io.ByteArrayOutputStream;
-import java.util.Objects;
 
 /** Builds a matcher from rules with globally unique unsigned 32-bit IDs. */
 public final class MatcherBuilder {
   private ByteArrayOutputStream rules = new ByteArrayOutputStream();
 
-  /** Adds a rule using a named transform. */
-  public MatcherBuilder addRule(long id, Transform transform, String expression) {
-    return addRule(id, Objects.requireNonNull(transform, "transform").getValue(), expression);
-  }
-
-  /** Adds a rule using a transform bit mask. */
+  /** Adds a rule expression using a transform bit mask. */
   public MatcherBuilder addRule(long id, int transform, String expression) {
     return add(id, transform, expression, false);
   }
@@ -32,11 +26,6 @@ public final class MatcherBuilder {
   }
 
   /** Adds literal text without interpreting rule syntax. */
-  public MatcherBuilder addLiteral(long id, Transform transform, String literal) {
-    return addLiteral(id, Objects.requireNonNull(transform, "transform").getValue(), literal);
-  }
-
-  /** Adds literal text using a transform bit mask. */
   public MatcherBuilder addLiteral(long id, int transform, String literal) {
     return add(id, transform, literal, true);
   }

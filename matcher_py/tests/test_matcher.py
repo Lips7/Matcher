@@ -1,30 +1,44 @@
 import json
 import pickle
-import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
-from matcher_py import Matcher, MatcherBuilder, Transform
+from matcher_py import Matcher, MatcherBuilder, RuleKind, Transform
+
+if TYPE_CHECKING:
+    from matcher_py import ExpressionRule, LiteralRule
+
+
+def test_rule_list_requires_named_fields():
+    with pytest.raises(ValueError):
+        Matcher(rules_bytes=b'[[1,0,"foo"]]')
+    assert Matcher(rules_bytes=b'[{"id":1,"transform":0,"literal":"foo"}]').is_match("foo")
 
 
 def test_transform_stub():
     root = Path(__file__).resolve().parents[2]
     stub = (root / "matcher_py/matcher_py.pyi").read_text()
-    expected = set(Transform.__members__)
-    assert set(re.findall(r"^    ([A-Z_]+) = \.\.\.", stub, re.MULTILINE)) == expected
+    import re
+
+    block = stub.split("class Transform(IntFlag):", 1)[1].split("class RuleKind", 1)[0]
+    assert set(re.findall(r"^    ([A-Z_]+) = \.\.\.", block, re.MULTILINE)) == set(Transform.__members__)
+    assert int(Transform.NONE) == 0
+    assert int(Transform.EMOJI) == 256
 
 
 def make_matcher():
-    return Matcher.from_dict({
-        Transform.NONE: {1: "hello&world", 2: r"\bcat\b"},
-        Transform.DELETE_NORMALIZE: {3: "abc"},
-        Transform.VARIANT_NORM: {4: "测试"},
-    })
+    return Matcher.from_rules([
+        {"id": 1, "transform": Transform.NONE, "expression": "hello&world"},
+        {"id": 2, "transform": Transform.NONE, "expression": r"\bcat\b"},
+        {"id": 3, "transform": Transform.DELETE | Transform.NORMALIZE, "literal": "abc"},
+        {"id": 4, "transform": Transform.VARIANT, "literal": "测试"},
+    ])
 
 
-def test_queries():
+def test_queries_and_metadata():
     matcher = make_matcher()
     assert matcher.is_match("hello world")
     assert not matcher.is_match("hello")
@@ -33,76 +47,150 @@ def test_queries():
     assert sorted(matcher.match_ids("cat hello world")) == [1, 2]
     rule = matcher.rule(3)
     assert rule is not None
-    assert (rule.id, rule.expression, int(rule.transform)) == (3, "abc", Transform.DELETE_NORMALIZE)
+    assert (rule.id, rule.text, rule.kind) == (3, "abc", RuleKind.LITERAL)
+    assert rule.transform == Transform.DELETE | Transform.NORMALIZE
+    assert matcher.rule(1).kind == RuleKind.EXPRESSION
     assert matcher.rule(99) is None
 
 
-def test_positions():
-    matcher = Matcher.from_dict({Transform.DELETE_NORMALIZE: {7: "ab"}})
-    hit = matcher.find("中Ａ-Ｂ")
-    assert hit is not None
-    assert (hit.id, hit.start, hit.end) == (7, 3, 10)
-    assert matcher.find("miss") is None
-    hits = matcher.find_all("中Ａ-Ｂ ab")
-    assert len(hits) == 1
-    assert (hits[0].id, hits[0].start, hits[0].end) == (7, 3, 10)
-
-
-def test_batches():
+def test_positions_and_lifetime():
     matcher = make_matcher()
-    texts = ["cat", "miss", "Ａ-ＢＣ", "測試", "hello world"] * 10
+    hit = matcher.find("中Ａ-ＢＣ")
+    rule = matcher.rule(3)
+    del matcher
+    assert hit is not None and (hit.id, hit.start, hit.end) == (3, 3, 13)
+    assert rule is not None and rule.text == "abc"
+
+
+def test_batches_and_threads():
+    matcher = make_matcher()
+    texts = ["cat", "miss", "Ａ-ＢＣ", "測試", "hello world"] * 100
     assert matcher.batch_is_match(texts) == [matcher.is_match(t) for t in texts]
-    assert matcher.batch_find_any(texts) == [matcher.find_any(t) for t in texts]
     assert [sorted(row) for row in matcher.batch_match_ids(texts)] == [
         sorted(matcher.match_ids(t)) for t in texts
     ]
-    def positions(hit):
+    def position(hit):
         return None if hit is None else (hit.id, hit.start, hit.end)
-    assert list(map(positions, matcher.batch_find(texts))) == [
-        positions(matcher.find(t)) for t in texts
+    assert list(map(position, matcher.batch_find(texts))) == [position(matcher.find(t)) for t in texts]
+    assert [sorted(map(position, row)) for row in matcher.batch_find_all(texts)] == [
+        sorted(map(position, matcher.find_all(t))) for t in texts
     ]
-    assert [sorted(map(positions, row)) for row in matcher.batch_find_all(texts)] == [
-        sorted(map(positions, matcher.find_all(t))) for t in texts
-    ]
+    assert matcher.batch_find_any(texts) == [matcher.find_any(t) for t in texts]
     assert matcher.batch_find_all([]) == []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert list(pool.map(matcher.is_match, texts)) == matcher.batch_is_match(texts)
 
 
-def test_builder_and_pickle():
+def test_json_and_pickle():
+    rules: list[LiteralRule | ExpressionRule] = [
+        {"id": 0, "transform": Transform.NONE, "literal": "AT&T"},
+        {"id": 2**32 - 1, "transform": Transform.NORMALIZE, "expression": "cat|dog"},
+    ]
+    original = Matcher.from_rules(rules)
+    for matcher in (Matcher(json.dumps(rules).encode()), *(pickle.loads(pickle.dumps(original, protocol=p)) for p in range(pickle.HIGHEST_PROTOCOL + 1))):
+        assert matcher.is_match("AT&T")
+        assert not matcher.is_match("AT")
+        assert matcher.is_match("ＣＡＴ")
+        literal, expression = matcher.rule(0), matcher.rule(2**32 - 1)
+        assert literal is not None and expression is not None
+        assert literal.kind == RuleKind.LITERAL and literal.text == "AT&T"
+        assert expression.kind == RuleKind.EXPRESSION
+
+
+@pytest.mark.parametrize("expression,text,expected", [
+    ("hello&world", "world,hello", True),
+    ("color|colour", "colour", True),
+    ("hello~helloo", "helloo", False),
+    (r"\bcat\b", "the cat", True),
+    (r"\bcat\b", "concatenate", False),
+    ("a&a", "a", True),
+    ("a{2,}", "aa", True),
+    ("a{2,}", "a", False),
+    ("a{2}", "aa", True),
+    ("a{2}", "aaa", False),
+    ("b&a{0,2}", "baa", True),
+    ("b&a{0,2}", "baaa", False),
+    (r"\b猫\b", " 猫 ", True),
+    (r"\b猫\b", "小猫", False),
+])
+def test_expressions(expression, text, expected):
+    matcher = Matcher.from_rules([{"id": 1, "transform": Transform.NONE, "expression": expression}])
+    assert matcher.is_match(text) is expected
+    assert matcher.match_ids(text) == ([1] if expected else [])
+    assert [hit.id for hit in matcher.find_all(text)] == ([1] if expected else [])
+
+
+@pytest.mark.parametrize("transform,rule,text,expected", [
+    (Transform.VARIANT, "测试", "測試", True),
+    (Transform.VARIANT, "測試", "测试", True),
+    (Transform.DELETE, "你好", "你！好", True),
+    (Transform.NORMALIZE, "abc", "ＡＢＣ", True),
+    (Transform.NORMALIZE, "abiv1°f", "ＡＢⅣ①℉", True),
+    (Transform.ROMANIZE, "西安", "洗按", True),
+    (Transform.ROMANIZE, "西安", "现", False),
+    (Transform.ROMANIZE_COMPACT, "西安", "洗按", True),
+    (Transform.ROMANIZE_COMPACT, "西安", "现", True),
+    (Transform.ROMANIZE_COMPACT, "xian", "西安", True),
+    (Transform.EMOJI, "fire", "🔥", True),
+    (Transform.DIACRITIC, "cafe", "café", True),
+    (Transform.CONFUSABLE, "a", "а", True),
+    (Transform.DIGIT, "1", "一", True),
+])
+def test_transforms(transform, rule, text, expected):
+    rules: list[LiteralRule | ExpressionRule] = [{"id": 1, "transform": transform, "literal": rule}]
+    for matcher in (Matcher.from_rules(rules), Matcher(json.dumps(rules).encode())):
+        assert matcher.is_match(text) is expected
+        metadata = matcher.rule(1)
+        assert metadata is not None and metadata.transform == transform
+
+
+def test_builder_and_validation():
     builder = MatcherBuilder()
-    builder.add_rule(1, Transform.NONE, "hello")
-    builder.add_rule(2, Transform.DELETE, "你好")
+    builder.add_literal(1, Transform.NONE, r"\bAT&T\b")
+    builder.add_rule(2, Transform.NONE, "a&a")
     matcher = builder.build()
-    restored = pickle.loads(pickle.dumps(matcher))
-    assert restored.is_match("你！好")
-    rule = restored.rule(1)
-    assert rule is not None and rule.expression == "hello"
+    assert matcher.is_match(r"\bAT&T\b")
+    rule = matcher.rule(1)
+    assert rule is not None and rule.text == r"\bAT&T\b"
+    assert rule.kind == RuleKind.LITERAL
+    with pytest.raises(ValueError):
+        builder.build()
+    builder.add_rule(1, Transform.NONE, "a{0,2}")
+    with pytest.raises(ValueError):
+        builder.build()
+    builder.add_rule(1, Transform.NONE, "ok")
+    assert builder.build().is_match("ok")
+    for bits in (512, 65535, Transform.ROMANIZE | Transform.ROMANIZE_COMPACT):
+        with pytest.raises(ValueError):
+            builder.add_rule(1, bits, "abc")
 
 
-def test_duplicate_ids():
+def test_invalid_rules():
+    for rules in ([], [{}], [{"id": 1, "transform": 0}],
+                  [{"id": 1, "transform": 0, "literal": "x", "expression": "y"}],
+                  [{"id": 1, "transform": 0, "literal": "x"}] * 2):
+        with pytest.raises(ValueError):
+            Matcher.from_rules(rules)  # ty: ignore[invalid-argument-type]
+        with pytest.raises(ValueError):
+            Matcher(json.dumps(rules).encode())
+    for data in (b"", b"invalid", b"{}", b"123"):
+        with pytest.raises(ValueError):
+            Matcher(data)
+    with pytest.raises(TypeError):
+        Matcher("not bytes")  # ty: ignore[invalid-argument-type]
+
+
+def test_duplicate_ids_across_transforms():
     builder = MatcherBuilder()
     builder.add_rule(1, Transform.NONE, "cat")
-    builder.add_rule(1, Transform.NORMALIZE, "dog")
+    builder.add_literal(1, Transform.NORMALIZE, "dog")
     with pytest.raises(ValueError):
         builder.build()
     with pytest.raises(ValueError):
-        Matcher.from_dict({Transform.NONE: {1: "cat"}, Transform.NORMALIZE: {1: "dog"}})
-    with pytest.raises(ValueError):
-        Matcher(json.dumps({Transform.NONE: {1: "cat"}, Transform.NORMALIZE: {1: "dog"}}).encode())
-
-
-def test_json():
-    matcher = Matcher(json.dumps({Transform.NONE: {1: "hello"}}).encode())
-    assert matcher.is_match("hello")
-    for data in (b"", b"invalid", b"[]"):
-        with pytest.raises(ValueError):
-            Matcher(data)
-
-
-def test_threading():
-    matcher = make_matcher()
-    texts = ["測試", "cat", "miss", "Ａ-ＢＣ"] * 100
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        assert list(pool.map(matcher.is_match, texts)) == list(map(matcher.is_match, texts))
+        Matcher.from_rules([
+            {"id": 1, "transform": Transform.NONE, "literal": "cat"},
+            {"id": 1, "transform": Transform.NORMALIZE, "expression": "dog"},
+        ])
 
 
 @pytest.mark.parametrize("value", [1, "", [], {}, None])
@@ -112,70 +200,22 @@ def test_constructor_rejects_non_bytes(value):
 
 
 @pytest.mark.parametrize("data", [
-    b"", b"123", b"invalid", b"[]", b"{}", b'{"1":{}}',
-    b'{"a":1}', b'{"a":{"b":1}}', b'{"1":[]}', b'{"1":{"2":3}}',
-    b'{"1024":{"1":"hello"}}',
+    b"", b"123", b"invalid", b"[]", b"{}", b'[{"id":1}]',
+    b'[{"id":1,"transform":512,"literal":"hello"}]',
+    b'[{"id":1,"transform":0,"literal":3}]',
+    b'[{"id":1,"transform":0,"expression":"a&"}]',
 ])
-def test_constructor_rejects_invalid_tables(data):
+def test_invalid_json(data):
     with pytest.raises(ValueError):
         Matcher(data)
 
 
-@pytest.mark.parametrize(("transform", "expression", "text", "matches"), [
-    (Transform.VARIANT_NORM, "测试", "測試", True),
-    (Transform.VARIANT_NORM, "測試", "测试", True),
-    (Transform.DELETE, "你好", "你！好", True),
-    (Transform.NORMALIZE, "abiv1°f", "ＡＢⅣ①℉", True),
-    (Transform.ROMANIZE, "西安", "洗按", True),
-    (Transform.ROMANIZE, "西安", "现", False),
-    (Transform.ROMANIZE_CHAR, "西安", "洗按", True),
-    (Transform.ROMANIZE_CHAR, "西安", "现", True),
-    (Transform.ROMANIZE_CHAR, "西安", "xian", True),
-    (Transform.EMOJI_NORM, "fire", "🔥", True),
-    (Transform.DIACRITIC, "cafe", "café", True),
-    (Transform.CONFUSABLE, "a", "а", True),
-    (Transform.NUMBER, "1", "一", True),
-])
-def test_transformations(transform, expression, text, matches):
-    table = {transform: {1: expression}}
-    for matcher in (Matcher.from_dict(table), Matcher(json.dumps(table).encode())):
-        assert matcher.is_match(text) is matches
-        rule = matcher.rule(1)
-        assert rule is not None
-        assert (rule.id, rule.expression, int(rule.transform)) == (1, expression, transform)
-
-
-def test_backslashes_and_rule_lifetime():
-    expression = r"It's /\/\y duty"
-    matcher = Matcher(json.dumps({Transform.NONE: {1: expression}}).encode())
-    assert matcher.is_match(expression)
-    rule = matcher.rule(1)
-    hit = matcher.find(expression)
-    del matcher
-    assert rule is not None and rule.expression == expression
-    assert hit is not None and (hit.id, hit.start, hit.end) == (1, 0, len(expression.encode()))
-
-
-@pytest.mark.parametrize(("expression", "text", "expected"), [
-    ("hello&world", "world,hello", True),
-    ("color|colour", "colour", True),
-    ("hello~helloo", "helloo", False),
-    (r"\bcat\b", "the cat", True),
-    (r"\bcat\b", "concatenate", False),
-    ("无&法&无&天", "无无法天", True),
-    ("无&法&无&天", "无法天", False),
-    ("a&a~x", "a a", True),
-    ("a&a~x", "aax", False),
-])
-def test_logical_expressions(expression, text, expected):
-    matcher = Matcher.from_dict({Transform.NONE: {1: expression}})
-    assert matcher.is_match(text) is expected
-    assert matcher.match_ids(text) == ([1] if expected else [])
-    assert [hit.id for hit in matcher.find_all(text)] == ([1] if expected else [])
-
-
 def test_large_batch_ids():
-    matcher = Matcher.from_dict({Transform.NONE: {0: "aa", 42: "aaa", 2**32 - 1: "猫"}})
+    matcher = Matcher.from_rules([
+        {"id": 0, "transform": Transform.NONE, "literal": "aa"},
+        {"id": 42, "transform": Transform.NONE, "literal": "aaa"},
+        {"id": 2**32 - 1, "transform": Transform.NONE, "literal": "猫"},
+    ])
     assert matcher.batch_match_ids([]) == []
     texts = ["aaaa", "", "猫猫", "miss", "aa猫"] * 53
     expected = [[0, 42], [], [2**32 - 1], [], [0, 2**32 - 1]] * 53
@@ -183,100 +223,36 @@ def test_large_batch_ids():
 
 
 def test_batch_ids_agree_with_proofs():
-    matcher = Matcher.from_dict({
-        Transform.NONE: {1: "a&a~x", 2: r"\bcat\b", 3: "色|猫"},
-        Transform.DELETE: {4: "你好"},
-        Transform.NORMALIZE: {5: "abc"},
-    })
+    matcher = Matcher.from_rules([
+        {"id": 1, "transform": Transform.NONE, "expression": "a&a~x"},
+        {"id": 2, "transform": Transform.NONE, "expression": r"\bcat\b"},
+        {"id": 3, "transform": Transform.NONE, "expression": "色|猫"},
+        {"id": 4, "transform": Transform.DELETE, "literal": "你好"},
+        {"id": 5, "transform": Transform.NORMALIZE, "literal": "abc"},
+    ])
     texts = ["a", "a a", "aax", "你好", "你-好", "cats", "cat 猫色", "ＡＢＣ", ""]
     expected = [sorted(hit.id for hit in matcher.find_all(t)) for t in texts]
     assert [sorted(row) for row in matcher.batch_match_ids(texts)] == expected
 
 
-def test_from_dict_errors():
-    with pytest.raises(ValueError):
-        Matcher.from_dict({})
-    for table in ("not a dict", {Transform.NONE: []}, {Transform.NONE: {1: 3}}):
-        with pytest.raises(TypeError):
-            Matcher.from_dict(table)  # ty: ignore[invalid-argument-type]
-    with pytest.raises((OverflowError, ValueError)):
-        Matcher.from_dict({Transform.NONE: {-1: "hello"}})
-
-
-def test_repr():
-    matcher = Matcher.from_dict({Transform.NONE: {1: "hello"}, Transform.DELETE: {2: "world"}})
-    assert repr(matcher) == "Matcher(rules=2)"
-
-
-def test_builder_errors_and_reuse():
-    builder = MatcherBuilder()
-    with pytest.raises(ValueError):
-        builder.build()
-    builder.add_rule(1, Transform.VARIANT_NORM, "测试")
-    matcher = builder.build()
-    assert matcher.is_match("測試")
-    with pytest.raises(ValueError):
-        builder.build()
-    builder.add_rule(2, Transform.NONE, "world")
-    assert builder.build().is_match("world")
-
-
-@pytest.mark.parametrize("expression", ["", "a&", "|a", "a~"])
-def test_invalid_expression(expression):
-    builder = MatcherBuilder()
-    builder.add_rule(1, Transform.NONE, expression)
-    with pytest.raises(ValueError):
-        builder.build()
-
-
-def test_pickle_preserves_rules_and_transforms():
-    builder = MatcherBuilder()
-    builder.add_rule(1, Transform.NONE, "hello")
-    builder.add_rule(2, Transform.DELETE, "你好")
-    builder.add_rule(3, Transform.NORMALIZE, "abc")
-    original = builder.build()
-    for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
-        restored = pickle.loads(pickle.dumps(original, protocol=protocol))
-        for text in ["hello", "你！好", "ＡＢＣ", "miss"]:
-            assert sorted(restored.match_ids(text)) == sorted(original.match_ids(text))
-        for id in (1, 2, 3):
-            rule = restored.rule(id)
-            source = original.rule(id)
-            assert rule is not None and source is not None
-            assert (rule.expression, int(rule.transform)) == (source.expression, int(source.transform))
+def test_backslashes_and_rule_lifetime():
+    text = r"It's /\/\y duty"
+    matcher = Matcher.from_rules([{"id": 1, "transform": Transform.NONE, "literal": text}])
+    rule = matcher.rule(1)
+    hit = matcher.find(text)
+    del matcher
+    assert rule is not None and rule.text == text
+    assert hit is not None and (hit.id, hit.start, hit.end) == (1, 0, len(text.encode()))
 
 
 def test_original_utf8_offsets():
-    matcher = Matcher(json.dumps({Transform.NONE: {2: "b"}, Transform.DELETE: {1: "ab"}}).encode())
+    matcher = Matcher.from_rules([
+        {"id": 2, "transform": Transform.NONE, "literal": "b"},
+        {"id": 1, "transform": Transform.DELETE, "literal": "ab"},
+    ])
     hit = matcher.find("中a-b")
-    assert hit is not None
-    assert (hit.id, hit.start, hit.end) == (1, 3, 6)
+    assert hit is not None and (hit.id, hit.start, hit.end) == (1, 3, 6)
     assert matcher.find("missing") is None
-
-
-def test_results_outlive_matcher():
-    word = "天气🙂"
-    matcher = Matcher.from_dict({Transform.NONE: {7: word, 8: "other"}})
-    rule = matcher.rule(7)
-    hits = [
-        matcher.find(word),
-        matcher.find_all(word)[0],
-        matcher.batch_find([word])[0],
-        matcher.batch_find_all([word])[0][0],
-    ]
-    del matcher
-    assert rule is not None and rule.expression == word
-    for hit in hits:
-        assert hit is not None
-        assert (hit.id, hit.start, hit.end) == (7, 0, len(word.encode()))
-
-
-def test_transform_flags():
-    flags = Transform(Transform.DELETE) | Transform(Transform.NORMALIZE)
-    assert int(flags) == Transform.DELETE_NORMALIZE
-    assert int(flags & Transform(Transform.DELETE)) == Transform.DELETE
-    matcher = Matcher.from_dict({flags: {1: "abc"}})
-    assert matcher.is_match("Ａ-ＢＣ")
 
 
 def test_query_argument_errors():
@@ -289,34 +265,10 @@ def test_query_argument_errors():
         MatcherBuilder().add_rule(1, "invalid", "hello")  # ty: ignore[invalid-argument-type]
 
 
-def test_transform_intflag_and_canonical_metadata():
-    from enum import IntFlag
-
-    assert issubclass(Transform, IntFlag)
-    flags = Transform.NONE | Transform.DELETE | Transform.NORMALIZE
-    assert isinstance(flags, Transform)
-    matcher = Matcher.from_dict({flags: {1: "abc"}})
-    rule = matcher.rule(1)
-    assert rule is not None
-    assert isinstance(rule.transform, Transform)
-    assert rule.transform == Transform.DELETE_NORMALIZE
-    assert pickle.loads(pickle.dumps(matcher)).rule(1).transform == rule.transform
-
-
-def test_invalid_transform_groups_and_failed_build_drain():
-    for bits in (0, 1024, 65535):
-        with pytest.raises(ValueError):
-            MatcherBuilder().add_rule(1, bits, "abc")
-        table = {bits: {}, 1: {1: "ok"}}
-        with pytest.raises(ValueError):
-            Matcher.from_dict(table)
-        with pytest.raises(ValueError):
-            Matcher(json.dumps(table).encode())
-    assert Matcher.from_dict({8: {}, 1: {1: "ok"}}).is_match("ok")
-    with pytest.raises(ValueError):
-        Matcher.from_dict({Transform.NONE: {}})
+@pytest.mark.parametrize("expression", ["", "a&", "|a", "a~"])
+def test_invalid_expression_and_builder_reuse(expression):
     builder = MatcherBuilder()
-    builder.add_rule(1, Transform.NONE, "a&")
+    builder.add_rule(1, Transform.NONE, expression)
     with pytest.raises(ValueError):
         builder.build()
     builder.add_rule(2, Transform.NONE, "ok")
@@ -325,14 +277,40 @@ def test_invalid_transform_groups_and_failed_build_drain():
     assert matcher.is_match("ok")
 
 
-def test_pickle_extended_transform():
-    matcher = Matcher.from_dict({Transform.NUMBER: {1: "1"}})
+def test_from_rules_argument_errors():
+    with pytest.raises(TypeError):
+        Matcher.from_rules("not a list")  # ty: ignore[invalid-argument-type]
+    with pytest.raises((OverflowError, ValueError)):
+        Matcher.from_rules([{"id": -1, "transform": 0, "literal": "hello"}])
+    with pytest.raises(TypeError):
+        Matcher.from_rules([{"id": 1, "transform": 0, "literal": 3}])  # ty: ignore[invalid-argument-type]
+
+
+def test_transform_flags_and_pickle_metadata():
+    from enum import IntFlag
+
+    assert issubclass(Transform, IntFlag)
+    flags = Transform.DELETE | Transform.NORMALIZE | Transform.NONE
+    assert isinstance(flags, Transform)
+    assert flags & Transform.DELETE
+    original = Matcher.from_rules([{"id": 1, "transform": flags, "literal": "abc"}])
+    for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
+        restored = pickle.loads(pickle.dumps(original, protocol=protocol))
+        assert restored.is_match("Ａ-ＢＣ")
+        rule = restored.rule(1)
+        assert rule is not None
+        assert isinstance(rule.transform, Transform)
+        assert (rule.text, rule.kind, rule.transform) == ("abc", RuleKind.LITERAL, flags)
+
+
+def test_extended_transform_pickle():
+    matcher = Matcher.from_rules([{"id": 1, "transform": Transform.DIGIT, "literal": "1"}])
     restored = pickle.loads(pickle.dumps(matcher))
     assert restored.is_match("一")
-    assert restored.rule(1).transform == Transform.NUMBER
+    assert restored.rule(1).transform == Transform.DIGIT
 
 
-def test_literal_rules():
+def test_literal_syntax_and_metadata():
     builder = MatcherBuilder()
     builder.add_literal(1, Transform.NONE, "AT&T")
     builder.add_literal(2, Transform.NONE, r"\bword\b")
@@ -342,8 +320,7 @@ def test_literal_rules():
     assert matcher.is_match(r"\bword\b")
     assert not matcher.is_match("AT")
     assert not matcher.is_match("word")
-    quoted, plain = matcher.rule(1), matcher.rule(3)
-    assert quoted is not None and quoted.expression == "|=AT&T"
-    assert plain is not None and plain.expression == "plain"
-    restored = pickle.loads(pickle.dumps(matcher))
-    assert restored.is_match("AT&T")
+    first, third = matcher.rule(1), matcher.rule(3)
+    assert first is not None and first.text == "AT&T"
+    assert third is not None and third.text == "plain"
+    assert pickle.loads(pickle.dumps(matcher)).is_match("AT&T")

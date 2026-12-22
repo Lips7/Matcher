@@ -29,11 +29,18 @@ pub use views::Transform;
 pub type RuleId = u32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub enum RuleKind {
+    Literal,
+    Expression,
+}
+
+/// Metadata preserving the builder entry point and original, untransformed text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rule<'a> {
     pub id: RuleId,
     pub transform: Transform,
-    pub expression: &'a str,
+    pub kind: RuleKind,
+    pub text: &'a str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

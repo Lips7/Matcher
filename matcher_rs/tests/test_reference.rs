@@ -70,7 +70,7 @@ const RULES: &[&[Segment]] = &[
 fn expression(rule: &[Segment]) -> String {
     let mut encoded = String::new();
     for segment in rule {
-        for _ in 0..segment.repeats {
+        {
             if !encoded.is_empty() {
                 encoded.push(if segment.negative { '~' } else { '&' });
             }
@@ -86,13 +86,16 @@ fn expression(rule: &[Segment]) -> String {
                     encoded.push_str(r"\b");
                 }
             }
+            if segment.repeats > 1 {
+                encoded.push_str(&format!("{{{},}}", segment.repeats));
+            }
         }
     }
     encoded
 }
 
 fn occurrences(text: &str, terms: &[Term]) -> BTreeSet<(usize, usize)> {
-    let is_word = |ch: char| ch.is_ascii_alphanumeric() || !ch.is_ascii() || ch == '_';
+    let is_word = |ch: char| ch.is_alphanumeric() || ch == '_';
     let mut result = BTreeSet::new();
     for term in terms {
         for (start, ch) in text.char_indices() {

@@ -50,7 +50,7 @@ fn row_isolation() {
 fn transformed_rules_and_positions() {
     let m = Matcher::builder()
         .add_rule(1, P::DELETE | P::NORMALIZE, "ab&cd|ef~veto")
-        .add_rule(2, P::NORMALIZE, "aa&aa~bad~bad")
+        .add_rule(2, P::NORMALIZE, "aa{2,}~bad{2,}")
         .add_rule(7, P::NONE, "ab")
         .add_rule(10, P::NORMALIZE, "ab")
         .add_rule(8, P::NORMALIZE, "ae")

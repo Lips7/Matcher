@@ -5,11 +5,11 @@ fn independent_transform_semantics() {
     let n = T::NORMALIZE;
     let d = T::DIACRITIC;
     let r = T::ROMANIZE;
-    let c = T::ROMANIZE_CHAR;
-    let e = T::EMOJI_NORM;
+    let c = T::ROMANIZE_COMPACT;
+    let e = T::EMOJI;
     for (flags, rule, input, expected) in [
-        (T::VARIANT_NORM, "么", "幺", true),
-        (T::VARIANT_NORM, "麼", "么", true),
+        (T::VARIANT, "么", "幺", true),
+        (T::VARIANT, "麼", "么", true),
         (n, "Σ", "σ", true),
         (n, "十二", "102", false),
         (n, "山洞", "山0", false),
@@ -21,12 +21,12 @@ fn independent_transform_semantics() {
         (d, "éx", "e\u{301}x", true),
         (n, "a", "а", false),
         (T::CONFUSABLE, "a", "а", true),
-        (T::NUMBER, "12", "壹二", true),
-        (T::NUMBER, "102", "十二", false),
+        (T::DIGIT, "12", "壹二", true),
+        (T::DIGIT, "102", "十二", false),
         (n | c, "四海", "sihai", true),
-        (T::NUMBER | c, "1", "一", true),
-        (T::NUMBER | c, "yi", "一", false),
-        (T::CONFUSABLE | T::NUMBER, "a1", "а一", true),
+        (T::DIGIT | c, "1", "一", true),
+        (T::DIGIT | c, "yi", "一", false),
+        (T::CONFUSABLE | T::DIGIT, "a1", "а一", true),
         (r, "西", "先", false),
         (r, "西安", "先", false),
         (c, "西安", "先", true),
@@ -50,10 +50,10 @@ fn independent_transform_semantics() {
 #[test]
 fn distinct_views_retain_source_offsets() {
     let m = Matcher::builder()
-        .add_rule(1, T::DELETE | T::EMOJI_NORM, "a🔥b")
+        .add_rule(1, T::DELETE | T::EMOJI, "a🔥b")
         .add_rule(2, T::DELETE, "ab")
         .add_rule(3, T::NORMALIZE | T::DIACRITIC, "cafe")
-        .add_rule(4, T::NORMALIZE | T::CONFUSABLE | T::NUMBER, "a1")
+        .add_rule(4, T::NORMALIZE | T::CONFUSABLE | T::DIGIT, "a1")
         .build()
         .unwrap();
     for len in [0, 128] {

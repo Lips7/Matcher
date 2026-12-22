@@ -8,6 +8,7 @@ use crate::views::Transform;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleError {
     EmptyAlternative,
+    InvalidCount,
     MissingPositiveSegment,
     EmptyTransformedLiteral,
 }
@@ -15,6 +16,7 @@ pub enum RuleError {
 impl fmt::Display for RuleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::InvalidCount => "invalid occurrence count",
             Self::EmptyAlternative => "empty rule alternative",
             Self::MissingPositiveSegment => "rule requires at least one positive segment",
             Self::EmptyTransformedLiteral => "a rule literal transforms to empty text",
@@ -24,28 +26,8 @@ impl fmt::Display for RuleError {
 
 impl Error for RuleError {}
 
-// An empty first alternative was invalid in the original grammar. Reserve
-// this prefix for a whole literal so existing expressions keep their meaning.
-pub(crate) const LITERAL_PREFIX: &str = "|=";
-
-pub(crate) fn needs_quoting(text: &str) -> bool {
-    text.contains(['&', '~', '|']) || text.starts_with(r"\b") || text.ends_with(r"\b")
-}
-
-#[inline]
-fn quoted_literal(expression: &str) -> Option<&str> {
-    expression.strip_prefix(LITERAL_PREFIX)
-}
-
-#[inline]
-pub(crate) fn literal_text(expression: &str) -> &str {
-    quoted_literal(expression).unwrap_or(expression)
-}
-
-pub(crate) fn plain_literal(expression: &str) -> Option<&str> {
-    let text = quoted_literal(expression)
-        .or_else(|| (!needs_quoting(expression)).then_some(expression))?;
-    (!text.is_empty()).then_some(text)
+pub(crate) fn has_syntax(text: &str) -> bool {
+    text.contains(['&', '~', '|', '{', '}']) || text.starts_with(r"\b") || text.ends_with(r"\b")
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -78,10 +60,14 @@ pub(crate) fn is_direct(segments: &[Segment]) -> bool {
         s.alternatives.iter().all(|t| t.guard == UNCONDITIONAL))
 }
 
-pub(crate) fn parse(expression: &str, pipeline: Transform) -> Result<Vec<Segment>, RuleError> {
-    if let Some(text) = quoted_literal(expression) {
+pub(crate) fn parse(
+    kind: crate::RuleKind,
+    expression: &str,
+    pipeline: Transform,
+) -> Result<Vec<Segment>, RuleError> {
+    if kind == crate::RuleKind::Literal {
         return Ok(vec![Segment {
-            alternatives: vec![Alternative::new(text, UNCONDITIONAL, pipeline)?],
+            alternatives: vec![Alternative::new(expression, UNCONDITIONAL, pipeline)?],
             threshold: 1,
             negative: false,
         }]);
@@ -103,12 +89,17 @@ pub(crate) fn parse(expression: &str, pipeline: Transform) -> Result<Vec<Segment
     }
     segments
         .sort_unstable_by(|a, b| (a.negative, &a.alternatives).cmp(&(b.negative, &b.alternatives)));
-    // Vec::dedup_by passes the entry it retains as the second argument.
+    // Conjunction is idempotent, including after normalization. Keep the
+    // strongest lower bound and the earliest veto for equivalent terms.
     segments.dedup_by(|a, b| {
         if a.negative != b.negative || a.alternatives != b.alternatives {
             return false;
         }
-        b.threshold += 1;
+        b.threshold = if b.negative {
+            b.threshold.min(a.threshold)
+        } else {
+            b.threshold.max(a.threshold)
+        };
         true
     });
     Ok(segments)
@@ -120,6 +111,10 @@ fn push_segment(
     negative: bool,
     pipeline: Transform,
 ) -> Result<(), RuleError> {
+    let (segment, min, max) = bounds(segment)?;
+    if negative && (max.is_some() || min == 0) {
+        return Err(RuleError::InvalidCount);
+    }
     let mut alternatives = Vec::with_capacity(1);
     for alternative in segment.split('|') {
         let (literal, guard) = boundary::parse(alternative);
@@ -133,10 +128,55 @@ fn push_segment(
         b.guard |= a.guard;
         true
     });
+    // An upper bound is a veto on the next occurrence, including late hits.
+    if let Some(max) = max {
+        let threshold = max.checked_add(1).ok_or(RuleError::InvalidCount)?;
+        if min == 0 {
+            segments.push(Segment {
+                negative: true,
+                alternatives,
+                threshold,
+            });
+            return Ok(());
+        }
+        segments.push(Segment {
+            negative: true,
+            alternatives: alternatives.clone(),
+            threshold,
+        });
+    }
     segments.push(Segment {
         negative,
         alternatives,
-        threshold: 1,
+        threshold: min,
     });
     Ok(())
+}
+
+fn bounds(segment: &str) -> Result<(&str, usize, Option<usize>), RuleError> {
+    fn number(s: &str) -> Result<usize, RuleError> {
+        if !s.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(RuleError::InvalidCount);
+        }
+        s.parse().map_err(|_| RuleError::InvalidCount)
+    }
+    let Some(at) = segment.find(['{', '}']) else {
+        return Ok((segment, 1, None));
+    };
+    let count = segment[at..]
+        .strip_prefix('{')
+        .and_then(|s| s.strip_suffix('}'))
+        .ok_or(RuleError::InvalidCount)?;
+    let (min, max) = match count.split_once(',') {
+        Some((min, "")) => (number(min)?, None),
+        Some((min, max)) => (number(min)?, Some(number(max)?)),
+        None => {
+            let n = number(count)?;
+            (n, Some(n))
+        }
+    };
+    if max.is_some_and(|n| n < min) || (min == 0 && max.is_none()) {
+        return Err(RuleError::InvalidCount);
+    }
+    Ok((&segment[..at], min, max))
 }

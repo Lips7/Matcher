@@ -4,8 +4,8 @@ use super::{
     TextBuffer, Transform,
     buffer::CACHE_BYTES,
     mapping::{
-        Mapping, NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, ROMANIZE, ROMANIZE_CHAR, Replacement,
-        projected_edits,
+        Mapping, NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, ROMANIZE, ROMANIZE_COMPACT,
+        Replacement, projected_edits,
     },
 };
 
@@ -37,7 +37,7 @@ impl ProjectionBuffer {
             Vec::new()
         };
         // Dense romanization usually produces one span per Han scalar.
-        let extra = if std::ptr::eq(stage, &ROMANIZE) || std::ptr::eq(stage, &ROMANIZE_CHAR) {
+        let extra = if std::ptr::eq(stage, &ROMANIZE) || std::ptr::eq(stage, &ROMANIZE_COMPACT) {
             spans.reserve(capacity.div_ceil(3).min(CACHE_SPANS));
             capacity.min(16_384)
         } else {
@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn composed_spans_track_copies_and_partial_syllables_across_deletions() {
-        let pipeline = Transform::DELETE | Transform::ROMANIZE_CHAR;
+        let pipeline = Transform::DELETE | Transform::ROMANIZE_COMPACT;
         let view = pipeline.projected("a!!中-b国c");
         assert_eq!(view.text, "azhongbguoc");
         assert_eq!(view.original(2..4), 3..6);
@@ -435,7 +435,7 @@ mod tests {
             .chain(["a", "中", "b", "国", "c", "文", "d", "字"].repeat(6))
             .collect();
         let source = pieces.concat();
-        for pipeline in [Transform::ROMANIZE, Transform::ROMANIZE_CHAR] {
+        for pipeline in [Transform::ROMANIZE, Transform::ROMANIZE_COMPACT] {
             let view = pipeline.projected(&source);
             assert!(view.spans.len() > 16);
             let mut expected = String::new();
@@ -466,7 +466,7 @@ mod tests {
     #[test]
     fn resume_preserves_equal_width_scalars_and_tracks_deletions_and_expansions() {
         for (original, offset, pipeline) in [
-            ("臺臺臺臺", 6, Transform::VARIANT_NORM),
+            ("臺臺臺臺", 6, Transform::VARIANT),
             ("~~x~y", 2, Transform::DELETE),
             ("ΣΣﬃz", 4, Transform::NORMALIZE),
         ] {
@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn cached_projections_preserve_ranges_and_bound_storage() {
-        let pipeline = Transform::VARIANT_NORM | Transform::DELETE | Transform::NORMALIZE;
+        let pipeline = Transform::VARIANT | Transform::DELETE | Transform::NORMALIZE;
         let small = "㑮~臺ＡＢＣ😀".repeat(8);
         let large = "㑮~臺ＡＢＣ😀".repeat(2048);
         assert!(large.len() > CACHE_BYTES);

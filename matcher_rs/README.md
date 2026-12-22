@@ -19,22 +19,28 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 
     assert!(matcher.is_match("dog food"));
     assert!(!matcher.is_match("dog food is spoiled"));
-    assert_eq!(matcher.rule(9).unwrap().expression, "ab");
+    assert_eq!(matcher.rule(9).unwrap().text, "ab");
     assert_eq!(matcher.find("中Ａ-b").unwrap().range(), 3..8);
     Ok(())
 }
 ```
 
 IDs must be unique across all transforms. Both zero and `u32::MAX` are
-valid. Use `Transform::checked(bits)` to validate external flags. `NONE`
-is discarded when combined with other flags. `Matcher::new(&table)`
-accepts nested maps keyed by transform and ID. `matcher.rule(id)` borrows
-the stored expression and returns the canonical transform for that ID.
+valid. Use `Transform::checked(bits)` to validate external flags. The builder
+rejects unknown bits and conflicting romanization modes. `matcher.rule(id)`
+returns the original `text`, `kind` (`RuleKind::Literal` or `RuleKind::Expression`),
+ID and transform. Only the text is borrowed.
 
-With the optional `serde` feature, deserialize a nested map such as
-`{"1":{"8":"cat|dog&food~spoiled"}}` directly into `Matcher`. Serializing
-a matcher produces its canonical rule table. Reading that table rebuilds
-the indexes. Duplicate keys in the input are rejected during deserialization.
+With the optional `serde` feature, deserialize a list of rules into `Matcher`.
+Each entry requires a unique ID, a transform and exactly one text field.
+Serialization writes rules in ascending ID order. Loading rebuilds the indexes.
+
+```json
+[
+  {"id": 1, "transform": 4, "literal": "AT&T"},
+  {"id": 2, "transform": 0, "expression": "无{2}&天"}
+]
+```
 
 ## Literal text and rule expressions
 
@@ -54,41 +60,55 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 }
 ```
 
-`add_literal` treats operators and leading or trailing `\b` as text. When the
-text would otherwise be parsed as syntax, the stored expression starts with
-`|=`. Rebuild from metadata with `add_rule` to decode this prefix exactly once.
-For example, the literal `|=x` is stored as `|=|=x`.
+`add_literal` treats all characters literally, including braces and `\b`.
+In expressions, `a|b&c` requires either a or b, plus c. A tilde introduces a
+document-wide veto. Equivalent conditions merge after transformation, so
+`a&a` means `a` and `x~A~a` under `NORMALIZE` means `x~a`.
 
-In expressions, `a|b&c` requires either `a` or `b`, plus `c`. Repeating a
-segment raises its occurrence threshold. A qualifying negative segment
-vetoes the whole document, even when it appears after all positive terms.
-`\b` checks edges in the transformed view. ASCII letters, digits, underscore
-and every non-ASCII byte count as word bytes, including non-ASCII punctuation.
+A suffix on a segment specifies its count. `{n}` means exactly n, `{n,}` at
+least n, and `{n,m}` an inclusive range. The suffix applies to all alternatives
+in the segment. `a|b{2}` accepts `aa`, `ab` and `bb`, and rejects `aba`.
+Use `x&y{0,2}` for at most two y occurrences and `x~y` for none. A veto can
+take a minimum such as `x~y{3,}`. Bounded suffixes on vetoes, `{0,}`, reversed
+ranges and rules with no required positive hit are invalid.
+
+Count distinct intervals in a single transformed view. Overlaps count, so
+`aa{2}` matches `aaa`. With `NORMALIZE`, `s{2}` matches `ß`. Different positive
+segments can use different views. Exceeding a maximum in any eligible view
+vetoes the entire rule. A proof covers the earliest evidence for required
+minimums. Optional hits do not extend it.
+
+A leading or trailing `\b` on an alternative rejects an edge between two
+Unicode alphanumeric characters or underscores. Check edges in the searched
+view. For example, `\bcat\b` accepts `猫，cat。` and rejects `猫cat`.
 
 ## Choosing transforms
 
 Combine flags with `|`. The table follows execution order. Flags use a
-`u16` mask. Use `NONE` (1) for exact matching.
+`u16` mask. Use `NONE` (0, the default) for exact matching.
 
 | Flag | Value | Meaning |
 | --- | ---: | --- |
-| `VARIANT_NORM` | 2 | Unify configured CJK variants, such as 國 → 国 |
-| `DELETE` | 4 | Also search a view with punctuation, marks, symbols and separators removed |
-| `NORMALIZE` | 8 | Apply NFKC and case folding per scalar, such as Ａ → a and ß → ss |
-| `DIACRITIC` | 128 | Strip Latin accents and combining marks in U+0300..U+036F |
-| `CONFUSABLE` | 256 | Fold selected non-ASCII lookalikes to Latin letters |
-| `NUMBER` | 512 | Map individual digits, including 一 and 壹, to ASCII digits |
-| `ROMANIZE` | 16 | Surround each mapped syllable with spaces |
-| `ROMANIZE_CHAR` | 32 | Concatenate readings, such as 西安 → xian |
-| `EMOJI_NORM` | 64 | Map individual emoji to English names and strip configured modifiers |
+| `VARIANT` | 1 | Unify configured CJK variants, such as 國 → 国 |
+| `DELETE` | 2 | Also search input with punctuation, marks, symbols and separators removed |
+| `NORMALIZE` | 4 | Apply NFKC and case folding per scalar, such as Ａ → a and ß → ss |
+| `DIACRITIC` | 8 | Strip Latin accents and combining marks in U+0300..U+036F |
+| `CONFUSABLE` | 16 | Fold selected non-ASCII lookalikes to Latin letters |
+| `DIGIT` | 32 | Map individual digits, including 一 and 壹, to ASCII digits |
+| `ROMANIZE` | 64 | Surround each mapped syllable with spaces |
+| `ROMANIZE_COMPACT` | 128 | Concatenate readings, such as 西安 → xian |
+| `EMOJI` | 256 | Map individual emoji to English names and strip configured modifiers |
 
-For example, use `NORMALIZE | DIACRITIC` to match `cafe` against `CAFÉ`.
-`NORMALIZE` alone preserves the accent. Scalar normalization cannot compose
-adjacent code points. `NUMBER` leaves units such as 十 and 京 intact.
-`ROMANIZE` takes precedence over `ROMANIZE_CHAR` when both are selected.
-Its spaces distinguish 西 from 先 when the rule contains 西. Literal ASCII
-substrings still match inside readings. Readings are context independent.
-With `EMOJI_NORM`, Delete and Normalize preserve mapped emoji for expansion.
+`DELETE` applies only to input. It preserves a companion view with all other
+selected transforms. Thus `ab` can match `a-b`, while the rule `a-b` still
+requires punctuation. `EMOJI` protects mapped emoji during deletion and
+normalization.
+
+Use `NORMALIZE | DIACRITIC` to match `cafe` against `CAFÉ`. Scalar normalization
+cannot compose adjacent code points. `DIGIT` leaves units such as 十 and 京
+intact. Choose at most one romanization mode. Syllable spaces distinguish
+西 from 先 when the rule contains 西. ASCII substrings can still match inside
+readings. Readings are context independent.
 
 ## Batch and reusable buffers
 

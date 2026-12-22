@@ -18,13 +18,8 @@ pub fn queries(matcher: &Matcher, text: &str) {
         hits.iter()
             .all(|hit| hit.start < hit.end && text.get(hit.range()).is_some())
     );
-    let first = hits.into_iter().min_by_key(|hit| {
-        (
-            hit.start,
-            hit.end,
-            matcher.rule(hit.id).unwrap().transform.bits(),
-            hit.id,
-        )
-    });
+    let first = hits
+        .into_iter()
+        .min_by_key(|hit| (hit.start, hit.end, hit.id));
     assert_eq!(matcher.find(text), first);
 }

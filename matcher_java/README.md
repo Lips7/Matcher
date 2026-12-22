@@ -25,8 +25,7 @@ For other deployments, set `-Djava.library.path` to the JNI library directory.
 
 ## Usage
 
-Use `Transform.combine(Transform.NORMALIZE, Transform.DIACRITIC)` to combine
-flags. See [Choosing transforms](../matcher_rs/README.md#choosing-transforms)
+Use `Transform.NORMALIZE | Transform.DIACRITIC` to combine flags. See [Choosing transforms](../matcher_rs/README.md#choosing-transforms)
 for their behavior and execution order.
 
 ### Matcher
@@ -56,19 +55,19 @@ try (Matcher matcher = new MatcherBuilder()
 
 Each match contains the rule ID and a half-open range of UTF-8 byte offsets
 in the original input. `findAll` returns one earliest proof per matching
-rule, in unspecified order. Rule metadata contains the original expression
-and the transform bit mask. Transform masks must contain only known bits and
-must be nonzero. Java strings with unpaired UTF-16 surrogates are rejected.
+rule, in unspecified order. Rule metadata contains the original text, kind and transform bit mask.
+Transform masks must contain only known bits. NONE is zero. ROMANIZE and
+ROMANIZE_COMPACT cannot be combined. Java strings with unpaired UTF-16 surrogates are rejected.
 
 Java serialization exports the native rule table on demand and recompiles it
 when read. The matcher must be open when serialized. Native state is never
 serialized.
 
 A serialized table can also be passed to `new Matcher(byte[])`. Its JSON
-shape groups expressions by transform mask and rule ID.
+shape is an array of rules with either a literal or an expression.
 
 ```json
-{"1":{"1":"hello&world"},"4":{"2":"你好"}}
+[{"id":1,"transform":0,"expression":"hello&world"},{"id":2,"transform":2,"literal":"你好"}]
 ```
 
 ### Batch operations
@@ -87,4 +86,4 @@ are length-prefixed and packed into a single buffer up to 1 MiB. Larger batches
 use individual byte arrays. Concurrent queries are supported, and closing waits
 for active native calls to finish.
 
-Use `MatcherBuilder.addLiteral(id, transform, text)` to add text containing rule operators literally. Rule metadata exposes the encoded expression, such as `|=AT&T`.
+Use `MatcherBuilder.addLiteral(id, transform, text)` to add text containing rule operators literally. Rule metadata preserves the literal text and its kind.

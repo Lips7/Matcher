@@ -17,14 +17,18 @@ fn main() {
     // Both romanization modes share a dictionary and differ only in spacing.
     let mut bmp_mask = vec![0u16; 0x10000];
     for (name, source, flags) in [
-        ("variant", "VARIANT_NORM.txt", T::VARIANT_NORM),
+        ("variant", "VARIANT_NORM.txt", T::VARIANT),
         ("delete", "TEXT-DELETE.txt", T::DELETE),
         ("normalize", "NORM.txt", T::NORMALIZE),
         ("diacritic", "DIACRITIC.txt", T::DIACRITIC),
         ("confusable", "CONFUSABLE.txt", T::CONFUSABLE),
-        ("number", "NUM-NORM.txt", T::NUMBER),
-        ("romanize", "ROMANIZE.txt", T::ROMANIZE | T::ROMANIZE_CHAR),
-        ("emoji", "EMOJI_NORM.txt", T::EMOJI_NORM),
+        ("number", "NUM-NORM.txt", T::DIGIT),
+        (
+            "romanize",
+            "ROMANIZE.txt",
+            T::ROMANIZE | T::ROMANIZE_COMPACT,
+        ),
+        ("emoji", "EMOJI_NORM.txt", T::EMOJI),
     ] {
         let mut pairs = BTreeMap::<char, String>::new();
         let input = fs::read_to_string(data.join(source)).expect("read transform data");

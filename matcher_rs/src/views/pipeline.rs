@@ -3,49 +3,34 @@ use std::borrow::Cow;
 use super::{
     Projected, ProjectionBuffer, TextBuffer, Transform,
     mapping::{
-        CONFUSABLE, DELETE, DELETE_KEEP_EMOJI, DIACRITIC, EMOJI, Mapping, NORMALIZE,
-        NORMALIZE_ASCII_LOWERCASE_ONLY, NORMALIZE_KEEP_EMOJI, NUMBER, ROMANIZE, ROMANIZE_CHAR,
-        VARIANT, emit_composed_char, may_change, may_change_ascii, transform_with,
+        CONFUSABLE, DELETE, DELETE_KEEP_EMOJI, DIACRITIC, DIGIT, EMOJI, Mapping, NORMALIZE,
+        NORMALIZE_ASCII_LOWERCASE_ONLY, NORMALIZE_KEEP_EMOJI, ROMANIZE, ROMANIZE_COMPACT, VARIANT,
+        emit_composed_char, may_change, may_change_ascii, transform_with,
     },
 };
 
 macro_rules! define_pipeline {
-    ($($flag:ident = $bit:literal => $order:literal: $mapping:ident,)*) => {
-        pub(super) const STAGES: &[&Mapping] = &{
-            let mut stages = [&VARIANT; Transform::all().bits().count_ones() as usize - 1];
-            $(stages[$order - 1] = &$mapping;)*
-            stages
-        };
-
-        impl Transform {
-            pub(super) fn ordered_bits(self) -> u16 {
-                let bits = self.bits();
-                0 $(| (((bits >> $bit) & 1) << $order))*
-            }
-
-            pub(super) fn from_ordered(bits: u16) -> Self {
-                Self::from_bits_retain(0 $(| (((bits >> $order) & 1) << $bit))*)
-            }
-        }
+    ($($flag:ident = $bit:literal,)*) => {
+        pub(super) const STAGES: &[&Mapping] = &[$(&$flag,)*];
     };
 }
 transform_stages!(define_pipeline);
 
 impl Transform {
     pub(super) fn protects_emoji(self) -> bool {
-        self.contains(Self::EMOJI_NORM) && self.intersects(Self::DELETE | Self::NORMALIZE)
+        self.contains(Self::EMOJI) && self.intersects(Self::DELETE | Self::NORMALIZE)
     }
 
     pub(super) fn stages(self) -> impl Iterator<Item = &'static Mapping> {
-        let mut bits = self.ordered_bits();
+        let mut bits = self.bits();
         std::iter::from_fn(move || {
             if bits == 0 {
                 return None;
             }
-            let index = bits.trailing_zeros() as usize - 1;
+            let index = bits.trailing_zeros() as usize;
             bits &= bits - 1;
             let stage = STAGES[index];
-            if self.contains(Self::EMOJI_NORM) {
+            if self.contains(Self::EMOJI) {
                 if std::ptr::eq(stage, &DELETE) {
                     return Some(&DELETE_KEEP_EMOJI);
                 }
@@ -140,11 +125,11 @@ impl Transform {
     }
 
     pub(crate) fn one_stage(self) -> bool {
-        self != Self::NONE && self.bits().count_ones() == 1
+        self.bits().count_ones() == 1
     }
 
     pub(crate) fn unchanged_through_delete(self, text: &str) -> bool {
-        let bits = (self & (Self::VARIANT_NORM | Self::DELETE)).bits();
+        let bits = (self & (Self::VARIANT | Self::DELETE)).bits();
         if text.is_ascii() {
             return !may_change_ascii(text, bits);
         }
@@ -152,7 +137,7 @@ impl Transform {
     }
 
     fn unchanged(self, text: &str) -> bool {
-        let bits = self.bits() & !Self::NONE.bits();
+        let bits = self.bits();
         // ASCII prefixes favor the existing stage-specific fast paths.
         bits.count_ones() > 1
             && text.as_bytes().first().is_some_and(|byte| !byte.is_ascii())
@@ -238,7 +223,7 @@ impl Transform {
             return Cow::Borrowed(input);
         }
         if self.bits().count_ones() >= 3
-            && (Self::NORMALIZE | Self::DIACRITIC | Self::CONFUSABLE | Self::NUMBER).contains(self)
+            && (Self::NORMALIZE | Self::DIACRITIC | Self::CONFUSABLE | Self::DIGIT).contains(self)
             && input.as_bytes().first().is_some_and(|b| !b.is_ascii())
         {
             let mut output = buffer.take(input.len());

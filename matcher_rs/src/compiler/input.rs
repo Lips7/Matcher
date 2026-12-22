@@ -57,17 +57,19 @@ impl InputPlan {
             && groups.iter().any(|g| !g.literal_only())
             && groups.iter().any(|g| {
                 g.pipeline
-                    .intersects(Transform::ROMANIZE | Transform::ROMANIZE_CHAR)
+                    .intersects(Transform::ROMANIZE | Transform::ROMANIZE_COMPACT)
             })
             && let Some(filter) = required_filter(groups, parsed)
         {
             return Self::Filter(Box::new(filter));
         }
 
-        // Rules are sorted by pipeline. A lone Delete pipeline already
+        // A lone Delete pipeline already
         // has a cheaper test for skipping its redundant companion.
         const MAX_IDENTITY_POSTINGS: usize = 512 * 1024;
-        if rules[0].transform == rules[rules.len() - 1].transform
+        if rules
+            .iter()
+            .all(|rule| rule.transform == rules[0].transform)
             || groups.iter().map(|g| g.subscribers.len()).sum::<usize>() > MAX_IDENTITY_POSTINGS
         {
             return Self::Separate;
@@ -126,15 +128,14 @@ impl Compiled {
                 && pipeline != Transform::DELETE
                 && pipeline.contains(Transform::DELETE)
             {
-                let unchanged = if pipeline.contains(Transform::VARIANT_NORM) {
+                let unchanged = if pipeline.contains(Transform::VARIANT) {
                     &mut variant_delete
                 } else {
                     &mut delete
                 };
                 if *unchanged.get_or_insert_with(|| match mask {
                     Some(mask) => {
-                        mask & (pipeline & (Transform::VARIANT_NORM | Transform::DELETE)).bits()
-                            == 0
+                        mask & (pipeline & (Transform::VARIANT | Transform::DELETE)).bits() == 0
                     }
                     None => pipeline.unchanged_through_delete(text),
                 }) {
@@ -186,10 +187,10 @@ mod tests {
     #[test]
     fn filter_requires_a_witness_in_any_eligible_view() {
         let mut matcher = Matcher::builder()
-            .add_rule(1, P::ROMANIZE_CHAR, "天气|日历")
+            .add_rule(1, P::ROMANIZE_COMPACT, "天气|日历")
             .add_rule(2, P::DELETE, "a-b&ab~cancel")
-            .add_rule(3, P::NORMALIZE, "ffi&ffi~bad")
-            .add_rule(4, P::VARIANT_NORM | P::DELETE | P::NORMALIZE, "臺灣&中國")
+            .add_rule(3, P::NORMALIZE, "ffi{2,}~bad")
+            .add_rule(4, P::VARIANT | P::DELETE | P::NORMALIZE, "臺灣&中國")
             .build()
             .unwrap();
         assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
@@ -209,12 +210,12 @@ mod tests {
             let mut words = m
                 .match_ids(text)
                 .into_iter()
-                .map(|r| m.rule(r).unwrap().expression.to_owned())
+                .map(|r| m.rule(r).unwrap().text.to_owned())
                 .collect::<Vec<_>>();
             words.sort();
             let first = m
                 .find(text)
-                .map(|r| (r.start, r.end, m.rule(r.id).unwrap().expression.to_owned()));
+                .map(|r| (r.start, r.end, m.rule(r.id).unwrap().text.to_owned()));
             (words, first, m.is_match(text))
         };
         let actual = texts.map(|s| snapshot(&matcher, s));

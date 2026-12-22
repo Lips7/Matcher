@@ -1,4 +1,4 @@
-use matcher_rs::{Match, Matcher};
+use matcher_rs::{Match, Matcher, RuleKind};
 
 pub struct Stats {
     pub bytes: usize,
@@ -116,17 +116,7 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
         sort_hits(&mut flat_hits);
         assert_eq!(flat_hits, hits, "find_all_into at {i}");
         assert!(hits.iter().map(|hit| hit.id).eq(all.iter().copied()));
-        let winner = hits
-            .iter()
-            .min_by_key(|m| {
-                (
-                    m.start,
-                    m.end,
-                    matcher.rule(m.id).unwrap().transform.bits(),
-                    m.id,
-                )
-            })
-            .copied();
+        let winner = hits.iter().min_by_key(|m| (m.start, m.end, m.id)).copied();
         assert_eq!(matcher.find(doc), winner, "find at {i}");
         assert_eq!(first[i], winner, "batch_find at {i}");
 
@@ -141,8 +131,15 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
             hash(fingerprint, &(hit.start as u64).to_le_bytes());
             hash(fingerprint, &(hit.end as u64).to_le_bytes());
             hash(fingerprint, &rule.transform.bits().to_le_bytes());
-            hash(fingerprint, &(rule.expression.len() as u64).to_le_bytes());
-            hash(fingerprint, rule.expression.as_bytes());
+            hash(
+                fingerprint,
+                &[match rule.kind {
+                    RuleKind::Literal => 0,
+                    RuleKind::Expression => 1,
+                }],
+            );
+            hash(fingerprint, &(rule.text.len() as u64).to_le_bytes());
+            hash(fingerprint, rule.text.as_bytes());
         }
         stats.bytes += doc.len();
         stats.matching_docs += usize::from(exists[i]);

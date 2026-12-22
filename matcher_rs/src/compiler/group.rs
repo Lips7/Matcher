@@ -216,9 +216,10 @@ mod tests {
                     .iter()
                     .enumerate()
                     .map(|(id, word)| RuleSpec {
+                        kind: crate::RuleKind::Expression,
                         transform: pipeline,
                         id: id as u32,
-                        expression: (*word).into(),
+                        text: (*word).into(),
                     })
                     .collect(),
             )

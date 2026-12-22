@@ -1,7 +1,7 @@
-use std::{borrow::Cow, collections::HashMap, sync::Arc};
+use std::{borrow::Cow, sync::Arc};
 
 use crate::{
-    Matcher, MatcherError, RuleId, Transform,
+    Matcher, MatcherError, RuleId, RuleKind, Transform,
     compiler::{Compiled, RuleSpec},
 };
 
@@ -20,6 +20,7 @@ impl<'a> MatcherBuilder<'a> {
         Self { rules: Vec::new() }
     }
 
+    /// Parse an expression with alternatives, conjunctions, vetoes and counts.
     #[must_use]
     pub fn add_rule(
         mut self,
@@ -28,33 +29,29 @@ impl<'a> MatcherBuilder<'a> {
         expression: impl Into<Cow<'a, str>>,
     ) -> Self {
         self.rules.push(RuleSpec {
+            kind: RuleKind::Expression,
             transform,
             id,
-            expression: expression.into(),
+            text: expression.into(),
         });
         self
     }
 
-    /// Match the supplied text verbatim after the selected transforms.
-    /// Metadata stores a replayable expression, quoting syntax with `|=` as
-    /// needed.
+    /// Treat all characters as text, including operators and braces.
     #[must_use]
     pub fn add_literal(
-        self,
+        mut self,
         id: RuleId,
         transform: Transform,
         literal: impl Into<Cow<'a, str>>,
     ) -> Self {
-        let text = literal.into();
-        if crate::syntax::needs_quoting(&text) {
-            self.add_rule(
-                id,
-                transform,
-                format!("{}{text}", crate::syntax::LITERAL_PREFIX),
-            )
-        } else {
-            self.add_rule(id, transform, text)
-        }
+        self.rules.push(RuleSpec {
+            kind: RuleKind::Literal,
+            id,
+            transform,
+            text: literal.into(),
+        });
+        self
     }
 
     pub fn build(self) -> Result<Matcher, MatcherError> {
@@ -67,21 +64,5 @@ impl<'a> MatcherBuilder<'a> {
 impl Matcher {
     pub fn builder<'a>() -> MatcherBuilder<'a> {
         MatcherBuilder::new()
-    }
-
-    pub fn new<'a, I, S1, S2>(
-        table: &'a HashMap<Transform, HashMap<RuleId, I, S1>, S2>,
-    ) -> Result<Self, MatcherError>
-    where
-        I: AsRef<str> + 'a,
-    {
-        let mut builder = MatcherBuilder::new();
-        for (&transform, bucket) in table {
-            let transform = Transform::checked(transform.bits())?;
-            for (&id, expression) in bucket {
-                builder = builder.add_rule(id, transform, expression.as_ref());
-            }
-        }
-        builder.build()
     }
 }

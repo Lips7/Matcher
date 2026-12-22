@@ -116,9 +116,10 @@ mod tests {
                 .iter()
                 .enumerate()
                 .map(|(id, word)| RuleSpec {
+                    kind: crate::RuleKind::Expression,
                     transform: Transform::NONE,
                     id: id as u32,
-                    expression: Cow::Owned(word.clone()),
+                    text: Cow::Owned(word.clone()),
                 })
                 .collect(),
         )
@@ -142,7 +143,7 @@ mod tests {
             .collect::<Vec<_>>();
         assert!(compile(&anchored).anchor_plan().is_some());
         let mut invalid = words(4);
-        for expr in ["a&b&c&d~x", "a&a~x", r"\ba\b&b~x"] {
+        for expr in ["a&b&c&d~x", "a{2,}~x", r"\ba\b&b~x"] {
             invalid[0] = expr.to_owned();
             assert!(compile(&invalid).rule_masks().is_none(), "{expr}");
         }

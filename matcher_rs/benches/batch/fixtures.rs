@@ -37,7 +37,7 @@ impl Fixtures {
         let transformed = MatcherBuilder::new()
             .add_rule(
                 1,
-                Transform::VARIANT_NORM | Transform::DELETE | Transform::NORMALIZE,
+                Transform::VARIANT | Transform::DELETE | Transform::NORMALIZE,
                 "needle&word~veto",
             )
             .add_rule(2, Transform::ROMANIZE, "missing")

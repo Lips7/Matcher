@@ -35,13 +35,13 @@ fn replace(stage: Pt, ch: char) -> Option<&'static str> {
         (Pt::NORMALIZE, 'Ａ') => Some("a"),
         (Pt::NORMALIZE, '！') => Some("!"),
         (Pt::NORMALIZE, '，') => Some(","),
-        (Pt::VARIANT_NORM, '國') => Some("国"),
+        (Pt::VARIANT, '國') => Some("国"),
         (Pt::DELETE, '-' | '!' | ' ' | ',' | '！' | '，' | '_' | '🔥' | '😊') => Some(""),
         (Pt::ROMANIZE, '中') => Some(" zhong "),
         (Pt::ROMANIZE, '国') => Some(" guo "),
         (Pt::ROMANIZE, '國') => Some(" guo "),
-        (Pt::EMOJI_NORM, '🔥') => Some(" fire"),
-        (Pt::EMOJI_NORM, '😊') => Some(" smiling_face_with_smiling_eyes"),
+        (Pt::EMOJI, '🔥') => Some(" fire"),
+        (Pt::EMOJI, '😊') => Some(" smiling_face_with_smiling_eyes"),
         _ => None,
     }
 }
@@ -55,11 +55,11 @@ fn transformed(text: &str, transform: Pt, skip_delete: bool) -> View {
         })
         .collect();
     for stage in [
-        Pt::VARIANT_NORM,
+        Pt::VARIANT,
         Pt::DELETE,
         Pt::NORMALIZE,
         Pt::ROMANIZE,
-        Pt::EMOJI_NORM,
+        Pt::EMOJI,
     ] {
         if !transform.contains(stage) || (skip_delete && stage == Pt::DELETE) {
             continue;
@@ -148,17 +148,17 @@ const RULES: &[Rule] = &[
         segments: &[seg(&[t("a")], 2, false)],
     },
     Rule {
-        transform: Pt::from_bits_retain(0b0001_0010),
+        transform: Pt::VARIANT.union(Pt::ROMANIZE),
         id: 4,
         segments: &[seg(&[t("zhong")], 1, false), seg(&[t("guo")], 1, false)],
     },
     Rule {
-        transform: Pt::from_bits_retain(0b0101_0000),
+        transform: Pt::ROMANIZE.union(Pt::EMOJI),
         id: 5,
         segments: &[seg(&[t("zhong")], 1, false), seg(&[t("fire")], 1, false)],
     },
     Rule {
-        transform: Pt::EMOJI_NORM,
+        transform: Pt::EMOJI,
         id: 6,
         segments: &[
             seg(&[t("fire"), t("smiling_face_with_smiling_eyes")], 1, false),
@@ -171,7 +171,7 @@ const RULES: &[Rule] = &[
         segments: &[seg(&[lb("a"), rb("b")], 1, false), seg(&[t("中")], 1, true)],
     },
     Rule {
-        transform: Pt::from_bits_retain(0b0000_1100),
+        transform: Pt::DELETE.union(Pt::NORMALIZE),
         id: 8,
         segments: &[seg(&[t("a")], 2, false)],
     },
@@ -186,7 +186,7 @@ const RULES: &[Rule] = &[
         segments: &[seg(&[lb("zhong")], 1, false)],
     },
     Rule {
-        transform: Pt::EMOJI_NORM,
+        transform: Pt::EMOJI,
         id: 10,
         segments: &[seg(&[lb("fire")], 1, false)],
     },
@@ -195,7 +195,7 @@ const RULES: &[Rule] = &[
 fn expression(segments: &[Segment]) -> String {
     let mut out = String::new();
     for segment in segments {
-        for _ in 0..segment.repeats {
+        {
             if !out.is_empty() {
                 out.push(if segment.negative { '~' } else { '&' });
             }
@@ -210,6 +210,9 @@ fn expression(segments: &[Segment]) -> String {
                 if term.right {
                     out.push_str(r"\b");
                 }
+            }
+            if segment.repeats > 1 {
+                out.push_str(&format!("{{{},}}", segment.repeats));
             }
         }
     }
@@ -240,7 +243,7 @@ fn hits(view: &View, terms: &[Term]) -> BTreeSet<(usize, usize)> {
     found
 }
 fn word(ch: char) -> bool {
-    ch.is_ascii_alphanumeric() || ch == '_' || !ch.is_ascii()
+    ch.is_alphanumeric() || ch == '_'
 }
 
 fn expected(text: &str, rule: Rule) -> Option<(usize, usize)> {
@@ -368,8 +371,8 @@ fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
     let first = expected
         .iter()
         .copied()
-        .min()
-        .map(|(start, end, _, id)| (start, end, id));
+        .map(|(start, end, _, id)| (start, end, id))
+        .min();
     assert_eq!(
         matcher.find(text).map(|hit| (hit.start, hit.end, hit.id)),
         first,
@@ -414,7 +417,7 @@ const PURE_RULES: &[Rule] = &[
         segments: &[seg(&[t("zhong")], 1, false)],
     },
     Rule {
-        transform: Pt::EMOJI_NORM,
+        transform: Pt::EMOJI,
         id: 23,
         segments: &[seg(&[t("fire")], 1, false)],
     },
@@ -521,7 +524,7 @@ fn independent_literal_groups_compete_with_cross_view_proofs() {
         assert_eq!(
             first
                 .as_ref()
-                .map(|h| (h.id, matcher.rule(h.id).unwrap().expression, h.start, h.end)),
+                .map(|h| (h.id, matcher.rule(h.id).unwrap().text, h.start, h.end)),
             winner
         );
         let mut output = results;
@@ -541,7 +544,7 @@ fn raw_literal_winner_precedes_an_independent_veto_group() {
         .unwrap();
     for text in ["abcdef", "abcdef later", "🙂abcdef later"] {
         let found = matcher.find(text).unwrap();
-        assert_eq!(found.id, 7);
+        assert_eq!(found.id, if text.ends_with("later") { 7 } else { 1 });
         assert_eq!(&text[found.start..found.end], "abcdef");
         assert!(matcher.is_match(text));
         assert_eq!(

@@ -33,12 +33,11 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 Each ID is a unique unsigned 32-bit integer within a matcher. Zero and
 `u32::MAX` are valid. Reusing an ID, including under a different transform,
 fails construction. Look up a rule with `matcher.rule(id)` to access its
-original expression and canonical transform flags.
+original text, rule kind and transform flags.
 
 `Match { id, start, end }` uses half-open UTF-8 byte offsets in the original
 text. A proof covers the required positive terms, including any gap between
-them. The earliest proof minimizes start, then end, canonical transform bits
-and ID. Repeated occurrences can establish a rule only once. All-result
+them. The earliest proof minimizes start, then end, then rule ID. Repeated occurrences can establish a rule only once. All-result
 queries leave rule order unspecified. Batch rows preserve input order.
 
 Batch calls run on the calling thread. Rust also supports
@@ -46,22 +45,26 @@ Batch calls run on the calling thread. Rust also supports
 
 ## Rules
 
-Use `add_literal` for dictionary entries such as `AT&T` and `a|b`. It applies
-the selected transforms and treats the entire entry as text. Use `add_rule`
-for expressions. A stored expression beginning with `|=` quotes everything
-that follows, so `|=AT&T` matches the literal `AT&T`.
+Use `add_literal` for text such as `AT&T`, `a|b` or `x{2}`. Only `add_rule` parses
+operators. Both preserve the original text and apply the selected transforms.
 
-- `a|b` accepts either alternative within a segment.
-- `a&b` requires both segments to be satisfied. Each can be satisfied in a
-  different eligible text view.
-- `a~b` requires `a` and is vetoed by `b` in any eligible view.
-- `a&a` requires two distinct occurrences in one view. Occurrences can
-  overlap; duplicate alternatives at the same interval count once.
-- `\b` before or after an alternative requires the corresponding word edge.
+| Expression | Meaning |
+| --- | --- |
+| `a\|b&c` | Either a or b, plus c |
+| `a~b` | Require a and veto the document if b occurs |
+| `无{2}` | Exactly two occurrences, as in 无法无天 |
+| `无{2,}` | At least two occurrences |
+| `天&无{0,2}` | Require 天 and allow at most two occurrences of 无 |
+| `苹果\|香蕉{2,3}` | Two or three occurrences of either fruit in total |
+| `\bcat\b` | Match cat with both word edges, including in 猫，cat。 |
 
-The [transform flags](matcher_rs/README.md#choosing-transforms) select ordered transformations. Delete adds a companion view that
-omits Delete and applies all other selected transformations. See [DESIGN.md](DESIGN.md)
-for rule semantics, query execution and performance tradeoffs.
+Repeated conditions are idempotent. Use explicit counts for multiplicity.
+A bound applies to the whole segment and counts overlapping intervals in a
+single transformed view. An upper bound can invalidate a match anywhere in
+the document. Each rule needs positive evidence for a source range.
+
+See [rule details and transforms](matcher_rs/README.md#literal-text-and-rule-expressions)
+and the [engine design](DESIGN.md).
 
 ## Development
 

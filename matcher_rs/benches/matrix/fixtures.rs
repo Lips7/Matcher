@@ -1,8 +1,8 @@
-use matcher_rs::Matcher;
+use matcher_rs::{Matcher, Transform};
 
 pub struct Case {
     pub name: &'static str,
-    pub rules: Vec<(u16, u32, String)>,
+    pub rules: Vec<(Transform, u32, String)>,
     pub text: String,
     pub expected: usize,
 }
@@ -10,189 +10,243 @@ pub struct Case {
 pub fn cases() -> Vec<Case> {
     let dense_compound = "alpha beta ".repeat(1_489);
     let mut cases = vec![
-        case("tiny-miss", 1, "cat", "bus", 0),
-        case("tiny-hit", 1, "cat", "a cat", 1),
+        case("tiny-miss", Transform::NONE, "cat", "bus", 0),
+        case("tiny-hit", Transform::NONE, "cat", "a cat", 1),
         case(
             "ascii-long-early",
-            1,
+            Transform::NONE,
             "needle",
             &format!("needle{}", " filler".repeat(4_096)),
             1,
         ),
         case(
             "ascii-long-late",
-            1,
+            Transform::NONE,
             "needle",
             &format!("{} needle", " filler".repeat(4_096)),
             1,
         ),
         case(
             "ascii-proof-edge-hit-64",
-            1,
+            Transform::NONE,
             "needle",
             &format!("{}needle", " ".repeat(58)),
             1,
         ),
         case(
             "ascii-proof-edge-hit-65",
-            1,
+            Transform::NONE,
             "needle",
             &format!("{}needle", " ".repeat(59)),
             1,
         ),
-        case("ascii-proof-edge-miss-64", 1, "needle", &"x".repeat(64), 0),
-        case("ascii-proof-edge-miss-65", 1, "needle", &"x".repeat(65), 0),
-        case("ascii-long-miss", 1, "needle", &" filler".repeat(4_096), 0),
-        case("normalize-short-hit", 8, "needle", "a NEEDLE here", 1),
-        case("normalize-short-miss", 8, "needle", "a SAMPLE here", 0),
+        case(
+            "ascii-proof-edge-miss-64",
+            Transform::NONE,
+            "needle",
+            &"x".repeat(64),
+            0,
+        ),
+        case(
+            "ascii-proof-edge-miss-65",
+            Transform::NONE,
+            "needle",
+            &"x".repeat(65),
+            0,
+        ),
+        case(
+            "ascii-long-miss",
+            Transform::NONE,
+            "needle",
+            &" filler".repeat(4_096),
+            0,
+        ),
+        case(
+            "normalize-short-hit",
+            Transform::NORMALIZE,
+            "needle",
+            "a NEEDLE here",
+            1,
+        ),
+        case(
+            "normalize-short-miss",
+            Transform::NORMALIZE,
+            "needle",
+            "a SAMPLE here",
+            0,
+        ),
         case(
             "normalize-long-uppercase-early",
-            8,
+            Transform::NORMALIZE,
             "needle",
             &format!("NEEDLE{}", " UPPERCASE FILLER".repeat(4_096)),
             1,
         ),
         case(
             "normalize-long-uppercase-late",
-            8,
+            Transform::NORMALIZE,
             "needle",
             &format!("{} NEEDLE", " UPPERCASE FILLER".repeat(4_096)),
             1,
         ),
         case(
             "normalize-unicode-expanded-early",
-            8,
+            Transform::NORMALIZE,
             "ffi",
             &format!("ﬃ{}", " UPPERCASE FILLER".repeat(4_096)),
             1,
         ),
         case(
             "normalize-unicode-expanded-late",
-            8,
+            Transform::NORMALIZE,
             "ffi",
             &format!("{} ﬃ", " UPPERCASE FILLER".repeat(4_096)),
             1,
         ),
         case(
             "normalize-ascii-prefix-unicode-hit",
-            8,
+            Transform::NORMALIZE,
             "needle",
             &format!("{}ＮＥＥＤＬＥ", "plain ASCII ".repeat(512)),
             1,
         ),
         case(
             "normalize-cross-64-hit",
-            8,
+            Transform::NORMALIZE,
             "needle",
             &format!("{}NEEDLE{}", "X".repeat(62), "X".repeat(128)),
             1,
         ),
         case(
             "normalize-long-ascii-miss",
-            8,
+            Transform::NORMALIZE,
             "needle",
             &" unchanged ASCII text".repeat(512),
             0,
         ),
         case(
             "normalize-long-ascii-lowercase-miss",
-            8,
+            Transform::NORMALIZE,
             "needle",
             &" unchanged ascii text".repeat(512),
             0,
         ),
-        case("emoji-short", 64, "grinning_face", "😀", 1),
+        case("emoji-short", Transform::EMOJI, "grinning_face", "😀", 1),
         case(
             "late-veto",
-            1,
+            Transform::NONE,
             "needle~veto",
             &format!("needle{} veto", " filler".repeat(4_096)),
             0,
         ),
-        case("compound-dense", 1, "alpha&beta", &dense_compound, 1),
+        case(
+            "compound-dense",
+            Transform::NONE,
+            "alpha&beta",
+            &dense_compound,
+            1,
+        ),
         case(
             "compound-dense-veto-absent",
-            1,
+            Transform::NONE,
             "alpha&beta~veto",
             &dense_compound,
             1,
         ),
         case(
             "compound-dense-veto-late",
-            1,
+            Transform::NONE,
             "alpha&beta~veto",
             &format!("{dense_compound}veto"),
             0,
         ),
         case(
             "boundary-repeats",
-            1,
-            r"\bcat\b&\bcat\b",
+            Transform::NONE,
+            r"\bcat\b{2,}",
             &" a cat concatenate ".repeat(512),
             1,
         ),
         case(
             "cjk-sparse",
-            1,
+            Transform::NONE,
             "命中",
             &format!("{}命中", "无关内容".repeat(2_048)),
             1,
         ),
         case(
             "romanize-early",
-            16,
+            Transform::ROMANIZE,
             "zhong",
             &format!("中{}", "無關輸入".repeat(4_096)),
             1,
         ),
         case(
             "romanize-late",
-            16,
+            Transform::ROMANIZE,
             "zhong",
             &format!("{}中", "無關輸入".repeat(4_096)),
             1,
         ),
         case(
             "romanize-middle",
-            16,
+            Transform::ROMANIZE,
             "zhong",
             &format!("{}中{}", "無關輸入".repeat(2_048), "無關輸入".repeat(2_048)),
             1,
         ),
         case(
             "emoji-cross-window",
-            64,
+            Transform::EMOJI,
             "fireq",
             &format!("{}🔥q{}", "😂".repeat(4_095), "😂".repeat(4_096)),
             1,
         ),
-        case("romanize-miss", 16, "zhong", &"無關輸入".repeat(4_096), 0),
-        case("delete-span", 4, "ab", &"a-b ".repeat(2_048), 1),
+        case(
+            "romanize-miss",
+            Transform::ROMANIZE,
+            "zhong",
+            &"無關輸入".repeat(4_096),
+            0,
+        ),
+        case(
+            "delete-span",
+            Transform::DELETE,
+            "ab",
+            &"a-b ".repeat(2_048),
+            1,
+        ),
         case(
             "delete-late-raw",
-            4,
+            Transform::DELETE,
             "abc",
             &format!("{}abc", "x".repeat(8_192)),
             1,
         ),
-        case("delete-miss", 4, "ab", &"unrelated text ".repeat(128), 0),
+        case(
+            "delete-miss",
+            Transform::DELETE,
+            "ab",
+            &"unrelated text ".repeat(128),
+            0,
+        ),
         case(
             "mixed-expanded",
-            16 | 64,
+            Transform::ROMANIZE | Transform::EMOJI,
             "grinning_face",
             &"中😀 ".repeat(2_048),
             1,
         ),
         case(
             "mixed-expanded-late-hit",
-            16 | 64,
+            Transform::ROMANIZE | Transform::EMOJI,
             "grinning_face",
             &format!("{}😀", "😂".repeat(4_095)),
             1,
         ),
         case(
             "mixed-expanded-miss",
-            16 | 64,
+            Transform::ROMANIZE | Transform::EMOJI,
             "grinning_face",
             &"中文  ".repeat(2_048),
             0,
@@ -215,7 +269,7 @@ pub fn cases() -> Vec<Case> {
             name,
             rules: [(1, "needle"), (2, "ffi"), (3, "bridge")]
                 .into_iter()
-                .map(|(id, word)| (8, id, word.into()))
+                .map(|(id, word)| (Transform::NORMALIZE, id, word.into()))
                 .collect(),
             text,
             expected,
@@ -230,9 +284,9 @@ pub fn cases() -> Vec<Case> {
         ("mixed-rule-late-fallback", "absent~other", " absent", 2),
     ] {
         let mut rules: Vec<_> = (0..1023)
-            .map(|id| (1, id, format!("term{id:04}")))
+            .map(|id| (Transform::NONE, id, format!("term{id:04}")))
             .collect();
-        rules.push((1, 1023, extra.into()));
+        rules.push((Transform::NONE, 1023, extra.into()));
         cases.push(Case {
             name,
             rules,
@@ -242,7 +296,10 @@ pub fn cases() -> Vec<Case> {
     }
     cases.push(Case {
         name: "emoji-sparse-unicode",
-        rules: vec![(64, 1, "grinning_face".into()), (64, 2, "other".into())],
+        rules: vec![
+            (Transform::EMOJI, 1, "grinning_face".into()),
+            (Transform::EMOJI, 2, "other".into()),
+        ],
         text: format!(
             "{}😀{}",
             "plain ASCII ".repeat(2_048),
@@ -254,7 +311,7 @@ pub fn cases() -> Vec<Case> {
         name: "romanize-group-ascii-miss",
         rules: [(1, "Needle"), (2, "中国"), (3, "臺灣")]
             .into_iter()
-            .map(|(id, word)| (16, id, word.into()))
+            .map(|(id, word)| (Transform::ROMANIZE, id, word.into()))
             .collect(),
         text: "plain words ".repeat(512),
         expected: 0,
@@ -262,13 +319,13 @@ pub fn cases() -> Vec<Case> {
     cases.push(Case {
         name: "multi-view-early-raw-dense-tail",
         rules: [
-            (1, 1, "needle"),
-            (8, 2, "normalizeprobe"),
-            (16, 3, "romanprobe"),
-            (64, 4, "emojiprobe"),
+            (Transform::NONE, 1, "needle"),
+            (Transform::NORMALIZE, 2, "normalizeprobe"),
+            (Transform::ROMANIZE, 3, "romanprobe"),
+            (Transform::EMOJI, 4, "emojiprobe"),
         ]
         .into_iter()
-        .map(|(bits, id, word)| (bits, id, word.into()))
+        .map(|(transform, id, word)| (transform, id, word.into()))
         .collect(),
         text: format!("xxxxxxxxneedle{}", "ﬀ中😀".repeat(4_096)),
         expected: 1,
@@ -277,7 +334,7 @@ pub fn cases() -> Vec<Case> {
         name: "normalize-group-expanded-early-900",
         rules: [(1, "needle"), (2, "ffi"), (3, "bridge")]
             .into_iter()
-            .map(|(id, word)| (8, id, word.into()))
+            .map(|(id, word)| (Transform::NORMALIZE, id, word.into()))
             .collect(),
         text: format!("{}NEEDLE{}", "ﬀ".repeat(300), "ﬀ".repeat(8_192)),
         expected: 1,
@@ -289,7 +346,7 @@ pub fn cases() -> Vec<Case> {
         cases.push(Case {
             name,
             rules: (0..count)
-                .map(|id| (1, id as u32, "token".into()))
+                .map(|id| (Transform::NONE, id as u32, "token".into()))
                 .collect(),
             text,
             expected: count,
@@ -304,7 +361,7 @@ pub fn cases() -> Vec<Case> {
             rules: (0..256)
                 .map(|id| {
                     (
-                        1,
+                        Transform::NONE,
                         id,
                         if id % 2 == 0 { "token" } else { r"\btoken\b" }.into(),
                     )
@@ -327,7 +384,7 @@ pub fn cases() -> Vec<Case> {
         cases.push(Case {
             name,
             rules: (0..count)
-                .map(|id| (1, id, format!("{start}-{id:06}!")))
+                .map(|id| (Transform::NONE, id, format!("{start}-{id:06}!")))
                 .collect(),
             text: format!("{}{needle}", prefix.repeat(512)),
             expected: 1,
@@ -341,7 +398,7 @@ pub fn cases() -> Vec<Case> {
         cases.push(Case {
             name,
             rules: (0..size)
-                .map(|id| (1, id, format!("{start}{id:06}!")))
+                .map(|id| (Transform::NONE, id, format!("{start}{id:06}!")))
                 .collect(),
             text: filler.repeat(2_048),
             expected: 0,
@@ -364,7 +421,11 @@ pub fn cases() -> Vec<Case> {
             rules: (0..32_768)
                 .map(|id| {
                     (
-                        if id % 2 == 0 { 1 } else { 8 },
+                        if id % 2 == 0 {
+                            Transform::NONE
+                        } else {
+                            Transform::NORMALIZE
+                        },
                         id,
                         format!("word-{id:06}!"),
                     )
@@ -380,11 +441,14 @@ pub fn cases() -> Vec<Case> {
         ("views-overlap-high", true, 3),
     ] {
         let mut rules = Vec::new();
-        for (index, bits) in [1, 8, 64].into_iter().enumerate() {
+        for (index, transform) in [Transform::NONE, Transform::NORMALIZE, Transform::EMOJI]
+            .into_iter()
+            .enumerate()
+        {
             for id in 0..1_000 {
                 let group = if overlap { 0 } else { index };
                 rules.push((
-                    bits,
+                    transform,
                     index as u32 * 1_000 + id,
                     format!("group{group}-{id:06}!"),
                 ));
@@ -399,18 +463,24 @@ pub fn cases() -> Vec<Case> {
     }
     cases.push(Case {
         name: "shared-prefix-mixed-long-late",
-        rules: [10, 18, 66, 14, 24]
-            .into_iter()
-            .enumerate()
-            .map(|(id, bits)| (bits, id as u32, "alpha&omega~veto".into()))
-            .collect(),
+        rules: [
+            Transform::VARIANT | Transform::NORMALIZE,
+            Transform::VARIANT | Transform::ROMANIZE,
+            Transform::VARIANT | Transform::EMOJI,
+            Transform::VARIANT | Transform::DELETE | Transform::NORMALIZE,
+            Transform::NORMALIZE | Transform::ROMANIZE,
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(id, transform)| (transform, id as u32, "alpha&omega~veto".into()))
+        .collect(),
         text: format!("{} alpha omega", "國體龍臺 中abc ".repeat(512)),
         expected: 5,
     });
     cases.push(Case {
         name: "saturation-dict-dense",
         rules: (0..512)
-            .map(|id| (1, id, format!("word-{id:06}!")))
+            .map(|id| (Transform::NONE, id, format!("word-{id:06}!")))
             .collect(),
         text: (0..512)
             .map(|id| format!("word-{id:06}! "))
@@ -421,7 +491,7 @@ pub fn cases() -> Vec<Case> {
     for size in [64_u32, 65] {
         let rules = || {
             (0..size)
-                .map(|id| (1, id, format!("word-{id:03}!")))
+                .map(|id| (Transform::NONE, id, format!("word-{id:03}!")))
                 .collect()
         };
         let dense = (0..size)
@@ -495,7 +565,7 @@ fn cjk_small_dictionary_cases() -> Vec<Case> {
         WORDS
             .iter()
             .enumerate()
-            .map(|(id, word)| (1, id as u32, (*word).into()))
+            .map(|(id, word)| (Transform::NONE, id as u32, (*word).into()))
             .collect()
     };
     let ascii = "ordinary ASCII text without a match ".repeat(1_024);
@@ -558,7 +628,7 @@ fn cjk_disjoint_cases() -> Vec<Case> {
         patterns
             .iter()
             .enumerate()
-            .map(|(id, p)| (1, id as u32, p.clone()))
+            .map(|(id, p)| (Transform::NONE, id as u32, p.clone()))
             .collect()
     };
     vec![
@@ -608,7 +678,7 @@ fn cjk_dictionary_cases() -> Vec<Case> {
         patterns
             .iter()
             .enumerate()
-            .map(|(id, p)| (1, id as u32, p.clone()))
+            .map(|(id, p)| (Transform::NONE, id as u32, p.clone()))
             .collect()
     };
     vec![
@@ -633,7 +703,7 @@ fn cjk_dictionary_cases() -> Vec<Case> {
         Case {
             name: "cjk-shared-prefix-control",
             rules: (0..4_096)
-                .map(|id| (1, id, format!("共享前缀{id:04}站")))
+                .map(|id| (Transform::NONE, id, format!("共享前缀{id:04}站")))
                 .collect(),
             text: format!("{}共享前缀4095站", "今天城市公共交通服务 ".repeat(2_048)),
             expected: 1,
@@ -641,10 +711,16 @@ fn cjk_dictionary_cases() -> Vec<Case> {
     ]
 }
 
-fn case(name: &'static str, bits: u16, pattern: &str, text: &str, expected: usize) -> Case {
+fn case(
+    name: &'static str,
+    transform: Transform,
+    pattern: &str,
+    text: &str,
+    expected: usize,
+) -> Case {
     Case {
         name,
-        rules: vec![(bits, 0, pattern.into())],
+        rules: vec![(transform, 0, pattern.into())],
         text: text.into(),
         expected,
     }

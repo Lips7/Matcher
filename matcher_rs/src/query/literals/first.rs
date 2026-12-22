@@ -65,7 +65,7 @@ fn positional_view_range(index: &Index, pipeline: Transform, text: &str) -> Opti
     if text.len() <= PREFIX_BYTES || (!pipeline.one_stage() && text.len() < 8 * 1024) {
         // Variant normalization performs better with the projected identity
         // path.
-        if pipeline.one_stage() && pipeline != Transform::VARIANT_NORM {
+        if pipeline.one_stage() && pipeline != Transform::VARIANT {
             return pipeline.with_literal_view(text, |view| {
                 let span = index.first_literal(view)?;
                 Some(if std::ptr::eq(view, text) {
@@ -129,7 +129,7 @@ pub(in crate::query) fn visit_first_literal(
     let stop_at_first = identity && group.index.equal_width_automaton();
     let max_len = group.index.max_pattern_len();
     let _: ControlFlow<()> = group.visit_literal_hits(&view.text, |hit, span| {
-        // Subscribers are compiled in canonical rule order.
+        // Subscribers are compiled in ascending rule ID order.
         let id = hit
             .rules()
             .next()

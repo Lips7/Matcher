@@ -23,19 +23,19 @@ fn assert_results(matcher: &Matcher, text: &str, ids: &[u32], first: Option<(u32
 #[test]
 fn unchanged_and_changed_prefixes_keep_original_positions() {
     let matcher = Matcher::builder()
-        .add_rule(101, P::VARIANT_NORM | P::DELETE | P::NORMALIZE, "ab")
-        .add_rule(102, P::VARIANT_NORM | P::NORMALIZE, "ab")
+        .add_rule(101, P::VARIANT | P::DELETE | P::NORMALIZE, "ab")
+        .add_rule(102, P::VARIANT | P::NORMALIZE, "ab")
         .add_rule(103, P::NORMALIZE, "ab")
-        .add_rule(104, P::VARIANT_NORM | P::DELETE | P::NORMALIZE, "国")
-        .add_rule(105, P::VARIANT_NORM | P::NORMALIZE, "国")
+        .add_rule(104, P::VARIANT | P::DELETE | P::NORMALIZE, "国")
+        .add_rule(105, P::VARIANT | P::NORMALIZE, "国")
         .build()
         .unwrap();
 
-    assert_results(&matcher, "ab", &[101, 102, 103], Some((103, 0, 2)));
+    assert_results(&matcher, "ab", &[101, 102, 103], Some((101, 0, 2)));
     assert_results(&matcher, "A-b", &[101], Some((101, 0, 3)));
-    assert_results(&matcher, "國", &[104, 105], Some((105, 0, 3)));
-    assert_results(&matcher, "國!", &[104, 105], Some((105, 0, 3)));
-    assert_results(&matcher, "国", &[104, 105], Some((105, 0, 3)));
+    assert_results(&matcher, "國", &[104, 105], Some((104, 0, 3)));
+    assert_results(&matcher, "國!", &[104, 105], Some((104, 0, 3)));
+    assert_results(&matcher, "国", &[104, 105], Some((104, 0, 3)));
     assert_results(&matcher, "nothing", &[], None);
 }
 
@@ -62,11 +62,11 @@ fn transformed_single_groups_can_beat_an_earlier_raw_result() {
 
 #[test]
 fn duplicate_views_preserve_thresholds_guards_and_vetoes() {
-    let base = P::VARIANT_NORM | P::NORMALIZE;
+    let base = P::VARIANT | P::NORMALIZE;
     let deleted = base | P::DELETE;
     let matcher = Matcher::builder()
-        .add_rule(201, deleted, "alpha&alpha~veto")
-        .add_rule(202, base, "alpha&alpha~veto")
+        .add_rule(201, deleted, "alpha{2,}~veto")
+        .add_rule(202, base, "alpha{2,}~veto")
         .add_rule(203, deleted, r"\bbeta\b")
         .add_rule(204, base, r"\bbeta\b")
         .add_rule(205, deleted, "alpha&omega~veto")
@@ -76,11 +76,11 @@ fn duplicate_views_preserve_thresholds_guards_and_vetoes() {
 
     // Identical views cannot supply two occurrences of a repeated segment.
     assert_results(&matcher, "alpha", &[], None);
-    assert_results(&matcher, "alpha alpha", &[201, 202], Some((202, 0, 11)));
+    assert_results(&matcher, "alpha alpha", &[201, 202], Some((201, 0, 11)));
     // Deletion creates a match, and its range includes the removed byte.
     assert_results(&matcher, "al-pha alpha", &[201], Some((201, 0, 12)));
     // Raw boundaries can succeed even when deletion joins neighboring words.
-    assert_results(&matcher, "beta x", &[203, 204], Some((204, 0, 4)));
+    assert_results(&matcher, "beta x", &[203, 204], Some((203, 0, 4)));
     // A veto in the deleted view applies to the rule across all views.
     assert_results(&matcher, "alpha omega ve-to", &[206], Some((206, 0, 11)));
     assert_results(&matcher, "alpha omega veto", &[], None);
@@ -91,12 +91,12 @@ fn alternating_queries_reuse_views_without_leaking_evidence() {
     let long = format!("{}㑮臺灣", "x".repeat(5000));
     for other in [
         P::DELETE | P::NORMALIZE,
-        P::VARIANT_NORM | P::DELETE | P::NORMALIZE,
+        P::VARIANT | P::DELETE | P::NORMALIZE,
     ] {
         let matcher = Matcher::builder()
-            .add_rule(0, P::VARIANT_NORM | P::NORMALIZE, "𫝈&台湾")
+            .add_rule(0, P::VARIANT | P::NORMALIZE, "𫝈&台湾")
             .add_rule(1, other, "天气&音乐~取消")
-            .add_rule(2, other, "天气&天气")
+            .add_rule(2, other, "天气{2,}")
             .build()
             .unwrap();
         let mut output = matcher.match_ids("㑮臺灣");
@@ -156,12 +156,12 @@ fn delete_only_without_companion_keeps_unchanged_view() {
 #[test]
 fn shared_stages_preserve_rule_evidence_and_positions() {
     let rules = [
-        (P::VARIANT_NORM | P::NORMALIZE, 10, "alpha&omega~veto"),
-        (P::VARIANT_NORM | P::ROMANIZE, 20, "alpha&omega~veto"),
-        (P::VARIANT_NORM | P::EMOJI_NORM, 30, "alpha&alpha"),
-        (P::VARIANT_NORM | P::DELETE | P::NORMALIZE, 40, "ab&a-b"),
+        (P::VARIANT | P::NORMALIZE, 10, "alpha&omega~veto"),
+        (P::VARIANT | P::ROMANIZE, 20, "alpha&omega~veto"),
+        (P::VARIANT | P::EMOJI, 30, "alpha{2,}"),
+        (P::VARIANT | P::DELETE | P::NORMALIZE, 40, "ab&a-b"),
         (P::NORMALIZE | P::ROMANIZE, 50, "alpha&omega~veto"),
-        (P::NORMALIZE | P::EMOJI_NORM, 60, "alpha&alpha"),
+        (P::NORMALIZE | P::EMOJI, 60, "alpha{2,}"),
         (P::NONE, 70, "omega~veto"),
     ];
     let combined = rules
@@ -197,14 +197,14 @@ fn shared_stages_preserve_rule_evidence_and_positions() {
         let first = singles
             .iter()
             .zip(rules.iter())
-            .filter_map(|(m, &(p, id, _))| {
+            .filter_map(|(m, &(_, id, _))| {
                 let hit = m.find(text)?;
-                Some((hit.start, hit.end, p.bits(), id))
+                Some((hit.start, hit.end, id))
             })
             .min();
         assert_eq!(
             combined.find(text).map(|hit| (hit.start, hit.end, hit.id)),
-            first.map(|(start, end, _, id)| (start, end, id)),
+            first,
             "{text:?}"
         );
         let mut positions: Vec<_> = combined.find_all(text).into_iter().map(|h| h.id).collect();
@@ -216,12 +216,12 @@ fn shared_stages_preserve_rule_evidence_and_positions() {
 #[test]
 fn transformed_literals_at_source_chunk_boundaries() {
     let long_needle = "q".repeat(129);
-    let roman_char = P::ROMANIZE_CHAR.apply("中q").trim().to_owned();
+    let roman_char = P::ROMANIZE_COMPACT.apply("中q").trim().to_owned();
     for (transform, needle, source, dense) in [
         (P::ROMANIZE, "zhong q", "中q", "界"),
-        (P::ROMANIZE_CHAR, roman_char.as_str(), "中q", "界"),
-        (P::EMOJI_NORM, "fireq", "🔥q", "🔥"),
-        (P::VARIANT_NORM, "国台", "國臺", "體"),
+        (P::ROMANIZE_COMPACT, roman_char.as_str(), "中q", "界"),
+        (P::EMOJI, "fireq", "🔥q", "🔥"),
+        (P::VARIANT, "国台", "國臺", "體"),
         (P::NORMALIZE, "ffiffi", "ﬃﬃ", "ﬀ"),
         (P::NORMALIZE, "a", "Ａ", "ﬀ"),
         (
@@ -264,15 +264,15 @@ fn transformed_literals_at_source_chunk_boundaries() {
 #[test]
 fn transformed_literal_spans_empty_chunks() {
     let matcher = Matcher::builder()
-        .add_rule(902, P::EMOJI_NORM, "ab")
+        .add_rule(902, P::EMOJI, "ab")
         .build()
         .unwrap();
     let text = format!("{}xxxa{}b", "🔥".repeat(4095), "\u{fe0f}".repeat(12000));
-    assert!(P::EMOJI_NORM.apply(&text).ends_with("ab"));
+    assert!(P::EMOJI.apply(&text).ends_with("ab"));
     assert_results(&matcher, &text, &[902], Some((902, 16383, text.len())));
 
     let matcher = Matcher::builder()
-        .add_rule(903, P::EMOJI_NORM, "axb")
+        .add_rule(903, P::EMOJI, "axb")
         .build()
         .unwrap();
     let text = format!(
@@ -281,7 +281,7 @@ fn transformed_literal_spans_empty_chunks() {
         "\u{fe0f}".repeat(5461),
         "\u{fe0f}".repeat(6000)
     );
-    assert!(P::EMOJI_NORM.apply(&text).ends_with("axb"));
+    assert!(P::EMOJI.apply(&text).ends_with("axb"));
     assert_results(&matcher, &text, &[903], Some((903, 16383, text.len())));
 }
 
@@ -313,7 +313,7 @@ fn window_positions_include_expansions_and_deleted_source() {
     );
 
     let matcher = Matcher::builder()
-        .add_rule(906, P::EMOJI_NORM, "ab")
+        .add_rule(906, P::EMOJI, "ab")
         .build()
         .unwrap();
     let prefix = format!("🔥{}{}", "x".repeat(9000), "\u{fe0f}".repeat(4000));
@@ -481,7 +481,7 @@ fn transformed_literal_prefix_preserves_order_and_crossing_hits() {
 #[test]
 fn general_groups_preserve_thresholds_and_late_vetoes() {
     let matcher = Matcher::builder()
-        .add_rule(1221, P::NORMALIZE, "alpha&alpha~veto")
+        .add_rule(1221, P::NORMALIZE, "alpha{2,}~veto")
         .add_rule(1222, P::ROMANIZE, "omega&delta")
         .build()
         .unwrap();

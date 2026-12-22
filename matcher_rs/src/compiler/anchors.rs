@@ -171,8 +171,8 @@ mod tests {
     }
 
     #[test]
-    fn guarded_alternative_and_repeated_segments_use_regular_evidence() {
-        for expression in ["common&other|else", "common&other&other", r"common&\bother"] {
+    fn guards_alternatives_and_counts_use_regular_evidence() {
+        for expression in ["common&other|else", "common&other{2,}", r"common&\bother"] {
             assert!(dictionary(expression).compiled.anchor_plan().is_none());
         }
     }

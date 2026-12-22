@@ -1,0 +1,137 @@
+use matcher_rs::{Matcher, MatcherError, RuleError, RuleKind, Transform as T};
+
+fn check(flags: T, expression: &str, text: &str, expected: Option<&str>) {
+    let m = Matcher::builder()
+        .add_rule(7, flags, expression)
+        .build()
+        .unwrap();
+    let hit = expected.map(|s| {
+        let start = text.find(s).unwrap();
+        matcher_rs::Match {
+            id: 7,
+            start,
+            end: start + s.len(),
+        }
+    });
+    assert_eq!(m.is_match(text), hit.is_some(), "{expression} on {text}");
+    assert_eq!(m.find_any(text), hit.map(|h| h.id));
+    assert_eq!(m.match_ids(text), hit.map(|h| h.id).as_slice());
+    assert_eq!(m.find(text), hit);
+    assert_eq!(m.find_all(text), hit.as_slice());
+    assert_eq!(m.batch_find(&[text, "", text]), [hit, None, hit]);
+}
+
+#[test]
+fn explicit_counts_and_overlaps() {
+    for (expr, text, proof) in [
+        ("无{2}", "无法无天", Some("无法无")),
+        ("无{2}", "无", None),
+        ("无{2}", "无无无", None),
+        ("无{2,}", "无无无", Some("无无")),
+        ("天&无{0,2}", "天", Some("天")),
+        ("天&无{0,2}", "无法无天", Some("天")),
+        ("天&无{0,2}", "天无无无", None),
+        ("天&无{0}", "天无", None),
+        ("天&无{0,0}", "天", Some("天")),
+        ("天&无{1,2}", "无无天", Some("无无天")),
+        ("天&无{1,2}", "天", None),
+        ("aa{2}", "aaa", Some("aaa")),
+        ("aa{2}", "aaaa", None),
+        ("苹果|香蕉{2}", "苹果香蕉", Some("苹果香蕉")),
+        ("a|a{2}", "a", None),
+        ("a&a", "a", Some("a")),
+        ("x~a~a", "xa", None),
+        ("x~a{2,}", "xa", Some("x")),
+        ("a{1,3}&a{2,4}", "aa", Some("aa")),
+        ("a{1,3}&a{2,4}", "aaaa", None),
+    ] {
+        check(T::NONE, expr, text, proof);
+    }
+}
+
+#[test]
+fn counts_apply_per_view_and_normalized_duplicates_are_idempotent() {
+    check(T::NONE, "x{1,2}", "xx", Some("x"));
+    check(T::NORMALIZE, "x~A~a", "xa", None);
+    check(T::NORMALIZE, "A&a", "a", Some("a"));
+    check(T::NORMALIZE, "s{2}", "ß", Some("ß"));
+    check(T::NORMALIZE, "A|a{2}", "a", None);
+    check(T::DELETE, "ab{2}", "ab", None);
+    check(T::DELETE, "ab{2}&a-b", "ab a-b", Some("ab a-b"));
+    check(T::DELETE, "ab{1}&a-b", "ab a-b", None);
+    check(T::NONE, r"\bcat\b{2}", "猫，cat。cat！", Some("cat。cat"));
+    for text in ["猫cat", "caté", "cat９", "_cat", "cat_"] {
+        check(T::NONE, r"\bcat\b", text, None);
+    }
+}
+
+#[test]
+fn upper_bounds_observe_late_vetoes_in_mixed_plans() {
+    let mut b = Matcher::builder().add_rule(0, T::NONE, "x{2}");
+    for id in 1..32 {
+        b = b.add_rule(id, T::NORMALIZE, "x{2}").add_literal(
+            100 + id,
+            T::NONE,
+            format!("missing{id}"),
+        );
+    }
+    let m = b.build().unwrap();
+    let prefix = format!("xx{}", " ".repeat(16384));
+    let excess = format!("{prefix}x");
+    for text in [&prefix, &excess, &prefix] {
+        let expected = if text == &prefix { 32 } else { 0 };
+        assert_eq!(m.is_match(text), expected != 0);
+        assert_eq!(m.find_any(text).is_some(), expected != 0);
+        assert_eq!(m.match_ids(text).len(), expected);
+        assert_eq!(m.find_all(text).len(), expected);
+        assert_eq!(m.find(text).map(|h| h.id), (expected != 0).then_some(0));
+    }
+}
+
+#[test]
+fn invalid_bounds_fail_and_literal_braces_round_trip() {
+    for expr in [
+        "x{}",
+        "x{,2}",
+        "x{2,1}",
+        "x{0,}",
+        "x{1,2,3}",
+        "x{-1}",
+        "x{+1}",
+        "x{2}y",
+        "x{1}|y",
+        "x}",
+        "x{",
+        "x~y{2}",
+        "x{18446744073709551616}",
+    ] {
+        assert!(
+            matches!(
+                Matcher::builder().add_rule(1, T::NONE, expr).build(),
+                Err(MatcherError::InvalidRule {
+                    reason: RuleError::InvalidCount,
+                    ..
+                })
+            ),
+            "{expr}"
+        );
+    }
+    for expr in ["x{0}", "x{0,2}", "x{0,0}~y"] {
+        assert!(matches!(
+            Matcher::builder().add_rule(1, T::NONE, expr).build(),
+            Err(MatcherError::InvalidRule {
+                reason: RuleError::MissingPositiveSegment,
+                ..
+            })
+        ));
+    }
+    let m = Matcher::builder()
+        .add_literal(1, T::NONE, "a{2}")
+        .add_rule(2, T::NONE, "a{2}")
+        .build()
+        .unwrap();
+    assert_eq!(m.rule(1).unwrap().kind, RuleKind::Literal);
+    assert_eq!(m.rule(2).unwrap().kind, RuleKind::Expression);
+    assert_eq!(m.match_ids("a{2}"), [1]);
+    assert_eq!(m.match_ids("aa"), [2]);
+}

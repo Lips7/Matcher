@@ -16,15 +16,16 @@ pub(super) fn parse(text: &str) -> (&str, Guard) {
     (text, left & right)
 }
 
-// Preserve the original byte-based contract, including non-ASCII punctuation.
-#[inline]
-fn word(byte: u8) -> bool {
-    byte >= 128 || byte.is_ascii_alphanumeric() || byte == b'_'
+fn word(ch: char) -> bool {
+    ch == '_' || ch.is_alphanumeric()
 }
 
 #[inline]
-pub(crate) fn class(text: &[u8], span: &Range<usize>) -> Guard {
-    let left = span.start == 0 || !word(text[span.start - 1]) || !word(text[span.start]);
-    let right = span.end == text.len() || !word(text[span.end - 1]) || !word(text[span.end]);
+pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
+    let hit = &text[span.clone()];
+    let left = !text[..span.start].chars().next_back().is_some_and(word)
+        || !hit.chars().next().is_some_and(word);
+    let right = !text[span.end..].chars().next().is_some_and(word)
+        || !hit.chars().next_back().is_some_and(word);
     1 << (u8::from(left) | (u8::from(right) << 1))
 }

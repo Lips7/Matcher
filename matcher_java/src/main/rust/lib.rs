@@ -8,7 +8,7 @@ use jni::{
     objects::{JByteArray, JClass, JObject, JObjectArray},
     sys::{jboolean, jbooleanArray, jlong, jlongArray, jobject, jobjectArray, jvalue},
 };
-use matcher_rs::{Match, Matcher, MatcherBuilder, Transform};
+use matcher_rs::{Match, Matcher, MatcherBuilder, RuleKind, Transform};
 
 fn decode_text(env: &Env<'_>, bytes: &JByteArray<'_>) -> JniResult<String> {
     String::from_utf8(env.convert_byte_array(bytes)?)
@@ -382,20 +382,25 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_rule<'local>(
 ) -> jobject {
     env.with_env(|env| -> JniResult<_> {
         let Some(rule) = with_matcher(pointer, |matcher| {
-            matcher
-                .rule(id as u32)
-                .map(|rule| (rule.id, rule.transform, rule.expression.to_owned()))
+            matcher.rule(id as u32).map(|rule| {
+                (
+                    rule.id,
+                    rule.transform,
+                    rule.kind == RuleKind::Literal,
+                    rule.text.to_owned(),
+                )
+            })
         }) else {
             return Ok(ptr::null_mut());
         };
-        let (id, transform, expression) = rule;
-        let expression = env.new_string(expression)?;
-        let raw = <jni::objects::JString as AsRef<JObject>>::as_ref(&expression).as_raw();
+        let (id, transform, literal, text) = rule;
+        let text = env.new_string(text)?;
+        let raw = <jni::objects::JString as AsRef<JObject>>::as_ref(&text).as_raw();
         let class = env.find_class(jni::jni_str!("com/matcherjava/extensiontypes/Rule"))?;
         let init = env.get_method_id(
             &class,
             jni::jni_str!("<init>"),
-            jni::jni_sig!("(JLjava/lang/String;I)V"),
+            jni::jni_sig!("(JIZLjava/lang/String;)V"),
         )?;
         let object = unsafe {
             env.new_object_unchecked(
@@ -403,14 +408,15 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_rule<'local>(
                 init,
                 &[
                     jvalue { j: id as jlong },
-                    jvalue { l: raw },
                     jvalue {
                         i: transform.bits() as i32,
                     },
+                    jvalue { z: literal },
+                    jvalue { l: raw },
                 ],
             )
         }?;
-        env.delete_local_ref(expression);
+        env.delete_local_ref(text);
         env.delete_local_ref(class);
         Ok(object.into_raw())
     })

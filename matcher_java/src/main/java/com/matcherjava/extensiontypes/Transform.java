@@ -1,52 +1,27 @@
 package com.matcherjava.extensiontypes;
 
-/**
- * Enumeration representing the different types of processing that can be
- * applied during matching.
- */
-public enum Transform {
-  NONE(0b00000001),
-  VARIANT_NORM(0b00000010),
-  DELETE(0b00000100),
-  NORMALIZE(0b00001000),
-  DELETE_NORMALIZE(0b00001100),
-  VARIANT_NORM_DELETE_NORMALIZE(0b00001110),
-  ROMANIZE(0b00010000),
-  ROMANIZE_CHAR(0b00100000),
-  EMOJI_NORM(64),
-  DIACRITIC(128),
-  CONFUSABLE(256),
-  NUMBER(512);
+/** Bit flags controlling text transformation. Combine flags with bitwise OR. */
+public final class Transform {
+  private Transform() {}
 
-  private static final int VALID_BITS = combine(values());
-  private final int value;
+  public static final int NONE = 0;
+  public static final int VARIANT = 1;
+  public static final int DELETE = 2;
+  public static final int NORMALIZE = 4;
+  public static final int DIACRITIC = 8;
+  public static final int CONFUSABLE = 16;
+  public static final int DIGIT = 32;
+  public static final int ROMANIZE = 64;
+  public static final int ROMANIZE_COMPACT = 128;
+  public static final int EMOJI = 256;
 
-  Transform(int value) {
-    this.value = value;
-  }
+  private static final int VALID_BITS = (EMOJI << 1) - 1;
+  private static final int ROMANIZATION = ROMANIZE | ROMANIZE_COMPACT;
 
-  /** Rejects empty masks and bits unsupported by the native engine. */
+  /** Reject unknown bits and conflicting romanization modes. */
   public static void checkBits(int bits) {
-    if (bits == 0 || (bits & ~VALID_BITS) != 0) {
+    if ((bits & ~VALID_BITS) != 0 || (bits & ROMANIZATION) == ROMANIZATION) {
       throw new IllegalArgumentException("Invalid transform bits: " + bits);
     }
-  }
-
-  public int getValue() {
-    return value;
-  }
-
-  /** Combine any number of transforms with bitwise OR. */
-  public static int combine(Transform... types) {
-    int result = 0;
-    for (Transform pt : types) {
-      result |= pt.value;
-    }
-    return result;
-  }
-
-  @Override
-  public String toString() {
-    return String.valueOf(value);
   }
 }

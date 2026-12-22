@@ -12,12 +12,12 @@ fn literal_metadata_round_trips_without_parsing_operators() {
         .build()
         .unwrap();
     assert!(!m.is_match("T..AT cat bad"));
-    assert_eq!(m.rule(0).unwrap().expression, "|=AT&T");
-    assert_eq!(m.rule(6).unwrap().expression, "x");
+    assert_eq!(m.rule(0).unwrap().text, "AT&T");
+    assert_eq!(m.rule(6).unwrap().text, "x");
     let copy = (0..terms.len() as u32)
         .map(|id| m.rule(id).unwrap())
         .fold(Matcher::builder(), |b, r| {
-            b.add_rule(r.id, r.transform, r.expression)
+            b.add_literal(r.id, r.transform, r.text)
         })
         .build()
         .unwrap();
@@ -38,7 +38,7 @@ fn literal_metadata_round_trips_without_parsing_operators() {
 #[test]
 fn literal_views_keep_offsets_and_validation() {
     let m = Matcher::builder()
-        .add_literal(1, T::DELETE_NORMALIZE, "AT&T")
+        .add_literal(1, T::DELETE | T::NORMALIZE, "AT&T")
         .add_rule(2, T::NONE, "AT&T")
         .build()
         .unwrap();
@@ -75,7 +75,7 @@ fn mixed_rules_match_independent_evaluators() {
     let rules = [
         (0, r"\bcat\b"),
         (1, "alpha~reject"),
-        (2, "beta&beta"),
+        (2, "beta{2,}"),
         (3, "prefix&end"),
         (4, "cat"),
         (5, "alpha"),
@@ -87,7 +87,7 @@ fn mixed_rules_match_independent_evaluators() {
         (11, "ab"),
         (12, "spare"),
         (13, "AT&T"),
-        (14, "aaa&aaa"),
+        (14, "aaa{2,}"),
         (15, r"\btest|test\b"),
         (16, "xword"),
         (17, "ffi"),
@@ -164,7 +164,7 @@ fn long_block_hits_and_late_conditions_preserve_all_batch_rows() {
             .add_rule(1100, flags, r"\bguard\b")
             .add_rule(1101, flags, "start&end~veto")
             .add_rule(1102, flags, "key0001|alias")
-            .add_rule(1103, flags, "twice&twice")
+            .add_rule(1103, flags, "twice{2,}")
             .build()
             .unwrap();
         let pure = base().build().unwrap();

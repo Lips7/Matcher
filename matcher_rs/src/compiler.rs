@@ -26,12 +26,12 @@ use crate::{
 pub(crate) struct RuleSpec<'a> {
     pub transform: Transform,
     pub id: u32,
-    pub expression: Cow<'a, str>,
+    pub kind: crate::RuleKind,
+    pub text: Cow<'a, str>,
 }
 
 pub(crate) struct Compiled {
     rules: RuleStore,
-    by_id: Box<[u32]>,
     input: InputPlan,
     pub groups: Vec<Group>,
     existence_plan: ExistencePlan,
@@ -48,7 +48,8 @@ enum RuleStore {
 pub(crate) struct CompiledRule {
     transform: Transform,
     id: u32,
-    expression: Box<str>,
+    kind: crate::RuleKind,
+    text: Box<str>,
     pub positive: usize,
     pub has_negative: bool,
     pub cross_view_base: Option<NonZeroUsize>,
@@ -58,9 +59,6 @@ impl CompiledRule {
     #[inline]
     pub(crate) fn id(&self) -> RuleId {
         self.id
-    }
-    pub(crate) fn position_key(&self) -> (u16, u32) {
-        (self.transform.bits(), self.id)
     }
 }
 
@@ -132,37 +130,26 @@ impl Compiled {
         if let Some(pair) = specs.windows(2).find(|pair| pair[0].id == pair[1].id) {
             return Err(MatcherError::DuplicateId { id: pair[0].id });
         }
-        let mut compiled = Self::compile(specs)?;
-        // Distinct u32 IDs bound the greatest dense rule index to u32::MAX.
-        let mut order: Vec<_> = (0..compiled.rule_count()).map(|i| i as u32).collect();
-        // A single general bucket is already ordered by ID.
-        if !matches!(&compiled.rules, RuleStore::General(rules)
-            if rules.first().unwrap().transform == rules.last().unwrap().transform)
-        {
-            order.sort_unstable_by_key(|&i| compiled.id_at(i as usize));
-        }
-        compiled.by_id = order.into_boxed_slice();
-        Ok(compiled)
-    }
-
-    fn id_at(&self, index: usize) -> RuleId {
-        match &self.rules {
-            RuleStore::Plain(p) => p.id(index),
-            RuleStore::General(rules) => rules[index].id,
-        }
+        Self::compile(specs)
     }
 
     pub(crate) fn rule(&self, id: RuleId) -> Option<crate::Rule<'_>> {
-        let at = self
-            .by_id
-            .binary_search_by_key(&id, |&i| self.id_at(i as usize))
-            .ok()?;
-        Some(self.rule_at(self.by_id[at] as usize))
+        let index = match &self.rules {
+            RuleStore::Plain(p) => p.index_of(id)?,
+            RuleStore::General(rules) => rules.binary_search_by_key(&id, CompiledRule::id).ok()?,
+        };
+        Some(self.rule_at(index))
     }
 
     #[cfg(any(feature = "serde", test))]
     fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
-        self.by_id.iter().map(|&i| self.rule_at(i as usize))
+        (0..self.rule_count()).map(|i| {
+            let index = match &self.rules {
+                RuleStore::Plain(p) => p.by_id[i] as usize,
+                RuleStore::General(_) => i,
+            };
+            self.rule_at(index)
+        })
     }
 
     fn rule_at(&self, index: usize) -> crate::Rule<'_> {
@@ -173,7 +160,8 @@ impl Compiled {
                 crate::Rule {
                     id: rule.id,
                     transform: rule.transform,
-                    expression: &rule.expression,
+                    kind: rule.kind,
+                    text: &rule.text,
                 }
             }
         }
@@ -183,10 +171,6 @@ impl Compiled {
         if let Some(compiled) = plain::try_build(&mut specs)? {
             return Ok(compiled);
         }
-        for spec in &mut specs {
-            spec.transform = Transform::checked(spec.transform.bits())?;
-        }
-        specs.sort_unstable_by_key(|s| (s.transform, s.id));
         if specs.is_empty() {
             return Err(MatcherError::EmptyPatterns);
         }
@@ -197,9 +181,10 @@ impl Compiled {
         let mut has_vetoes = false;
         let mut cross_view_segment_id = 1usize;
         for spec in specs {
-            let (transform, id) = (spec.transform, spec.id);
+            let transform = Transform::checked(spec.transform.bits())?;
+            let id = spec.id;
             let literal_pipeline = transform.literal_pipeline();
-            let segments = syntax::parse(&spec.expression, literal_pipeline)
+            let segments = syntax::parse(spec.kind, &spec.text, literal_pipeline)
                 .map_err(|reason| MatcherError::InvalidRule { id, reason })?;
             let index = rules.len();
             let positive = segments
@@ -216,9 +201,10 @@ impl Compiled {
                 cross_view_segment_id += positive;
             }
             rules.push(CompiledRule {
-                transform: spec.transform,
+                transform,
                 id: spec.id,
-                expression: spec.expression.into(),
+                kind: spec.kind,
+                text: spec.text.into(),
                 positive,
                 has_negative,
                 cross_view_base,
@@ -242,7 +228,6 @@ impl Compiled {
             EvaluationPlan::build(&groups, &rules, &parsed, literal_exists, has_vetoes);
         Ok(Self {
             rules: RuleStore::General(rules),
-            by_id: Box::default(),
             input,
             evaluation_plan,
             groups,
@@ -278,16 +263,12 @@ impl Compiled {
 
     #[cfg(feature = "diagnostics")]
     pub(crate) fn heap_bytes(&self) -> usize {
-        size_of_val(&*self.by_id)
-            + self.input.heap_bytes()
+        self.input.heap_bytes()
             + match &self.rules {
                 RuleStore::Plain(rules) => rules.heap_bytes(),
                 RuleStore::General(rules) => {
                     rules.capacity() * size_of::<CompiledRule>()
-                        + rules
-                            .iter()
-                            .map(|rule| rule.expression.len())
-                            .sum::<usize>()
+                        + rules.iter().map(|rule| rule.text.len()).sum::<usize>()
                 }
             }
             + self.evaluation_plan.heap_bytes()

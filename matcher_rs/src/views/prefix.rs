@@ -8,16 +8,16 @@ impl Transform {
     // Only skip stages preceding the first change. Its output may activate
     // later stages.
     pub(crate) fn active_suffix(self, mask: u16) -> Self {
-        let active = self.ordered_bits() & Self::from_bits_retain(mask).ordered_bits();
+        let active = self.bits() & mask;
         if active == 0 {
             return Self::NONE;
         }
-        Self::from_ordered(self.ordered_bits() & (u16::MAX << active.trailing_zeros()))
+        Self::from_bits_retain(self.bits() & (u16::MAX << active.trailing_zeros()))
     }
 
     pub(crate) fn first_stage(self) -> Option<Self> {
-        let bits = self.ordered_bits();
-        let first = Self::from_ordered(bits.isolate_lowest_one());
+        let bits = self.bits();
+        let first = Self::from_bits_retain(bits.isolate_lowest_one());
         // A protected stage cannot be projected as a standalone ordinary stage.
         (!first.is_empty()
             && !(self.protects_emoji() && first.intersects(Self::DELETE | Self::NORMALIZE)))
@@ -33,12 +33,12 @@ pub(crate) struct SharedPrefixes {
 
 // Only stages before the first differing bit form an ordered prefix.
 fn common_prefix(a: Transform, b: Transform) -> Transform {
-    let different = (a ^ b).ordered_bits();
+    let different = (a ^ b).bits();
     if different == 0 {
         return a;
     }
     let first_difference = 1u16 << different.trailing_zeros();
-    Transform::from_ordered(a.ordered_bits() & (first_difference - 1))
+    Transform::from_bits_retain(a.bits() & (first_difference - 1))
 }
 
 impl SharedPrefixes {
@@ -57,9 +57,9 @@ impl SharedPrefixes {
             };
             let index = first.bits().trailing_zeros() as usize;
             common[index] = if seen.contains(first) {
-                common_prefix(common[index], pipeline - Transform::NONE)
+                common_prefix(common[index], pipeline)
             } else {
-                pipeline - Transform::NONE
+                pipeline
             };
             shared |= seen & first;
             seen |= first;
@@ -126,12 +126,12 @@ impl<'a> SharedViews<'a> {
         // active_suffix can move a group into another first-stage bucket.
         // That bucket's common prefix is only usable when it is still an
         // ordered prefix of this group's remaining stages.
-        let through_last = u16::MAX >> common.ordered_bits().leading_zeros();
-        if pipeline.ordered_bits() & through_last != common.ordered_bits() {
+        let through_last = u16::MAX >> common.bits().leading_zeros();
+        if pipeline.bits() & through_last != common.bits() {
             return pipeline.apply_with(self.source, buffer);
         }
         let prefix = self.stages[index as usize].get_or_insert_with(|| common.apply(self.source));
-        (pipeline - common).canonical().apply_with(prefix, buffer)
+        (pipeline - common).apply_with(prefix, buffer)
     }
 }
 
@@ -141,9 +141,9 @@ mod tests {
 
     #[test]
     fn every_pipeline_pair_shares_only_its_ordered_prefix() {
-        let pipeline = |bits| Transform::from_bits_retain(bits).canonical();
-        for a in (0..=126).step_by(2).map(pipeline) {
-            for b in (0..=126).step_by(2).map(pipeline) {
+        let pipeline = Transform::from_bits_retain;
+        for a in (0..=63).map(pipeline) {
+            for b in (0..=63).map(pipeline) {
                 let shared = SharedPrefixes::new([a, b].into_iter());
                 for text in ["Ａ中", "臺灣～ ﬃ👩‍💻", "a-b", "㑯"] {
                     let mut views = SharedViews::new(text, shared);
@@ -159,12 +159,12 @@ mod tests {
     #[test]
     fn shared_common_prefixes_respect_order_and_active_suffix() {
         use Transform as P;
-        let v = P::VARIANT_NORM;
+        let v = P::VARIANT;
         let d = P::DELETE;
         let n = P::NORMALIZE;
         let r = P::ROMANIZE;
-        let c = P::ROMANIZE_CHAR;
-        let e = P::EMOJI_NORM;
+        let c = P::ROMANIZE_COMPACT;
+        let e = P::EMOJI;
         let pipelines = [
             v | n | r,
             v | n | c,
@@ -191,15 +191,15 @@ mod tests {
     #[test]
     fn shared_two_stage_prefix_keeps_downstream_edits() {
         use Transform as P;
-        let head = P::VARIANT_NORM | P::NORMALIZE;
+        let head = P::VARIANT | P::NORMALIZE;
         let pipelines = [
             head | P::ROMANIZE,
-            head | P::ROMANIZE_CHAR,
-            head | P::NUMBER,
+            head | P::ROMANIZE_COMPACT,
+            head | P::DIGIT,
         ];
         let shared = SharedPrefixes::new(pipelines.into_iter());
         assert_eq!(
-            shared.common[P::VARIANT_NORM.bits().trailing_zeros() as usize],
+            shared.common[P::VARIANT.bits().trailing_zeros() as usize],
             head
         );
         for text in ["臺灣Ａ😀", "臺灣", "Ａ", "😀", "unchanged"] {
@@ -211,7 +211,7 @@ mod tests {
         }
         // A changed leading stage must not discard later transformations.
         let text = "臺灣";
-        let variant = P::VARIANT_NORM.apply(text);
+        let variant = P::VARIANT.apply(text);
         assert_ne!(variant, text);
         assert_ne!(P::ROMANIZE.apply(&variant), variant);
     }
@@ -221,9 +221,9 @@ mod tests {
         use Transform as P;
         let n = P::NORMALIZE;
         let r = P::ROMANIZE;
-        let c = P::ROMANIZE_CHAR;
-        let v = P::VARIANT_NORM;
-        let pipelines = [v | n | c, n | r, n | r | c];
+        let c = P::ROMANIZE_COMPACT;
+        let v = P::VARIANT;
+        let pipelines = [v | n | c, n | r, n | r | P::EMOJI];
         let shared = SharedPrefixes::new(pipelines.into_iter());
         assert_eq!(shared.common[n.bits().trailing_zeros() as usize], n | r);
         let mut views = SharedViews::new("Ａ中", shared);
@@ -240,10 +240,8 @@ mod tests {
 
     #[test]
     fn active_suffix_skips_only_unaffected_leading_stages() {
-        let pipeline = Transform::VARIANT_NORM
-            | Transform::DELETE
-            | Transform::NORMALIZE
-            | Transform::ROMANIZE;
+        let pipeline =
+            Transform::VARIANT | Transform::DELETE | Transform::NORMALIZE | Transform::ROMANIZE;
         assert_eq!(
             pipeline.active_suffix(Transform::DELETE.bits()),
             Transform::DELETE | Transform::NORMALIZE | Transform::ROMANIZE
@@ -265,15 +263,15 @@ mod tests {
         let text = "㑮臺灣~Ａﬃ中文😀天气! music ".repeat(8);
         for (first, tail) in [
             (
-                Transform::VARIANT_NORM,
+                Transform::VARIANT,
                 Transform::DELETE | Transform::NORMALIZE | Transform::ROMANIZE,
             ),
             (
                 Transform::DELETE,
                 Transform::NORMALIZE | Transform::ROMANIZE,
             ),
-            (Transform::NORMALIZE, Transform::ROMANIZE_CHAR),
-            (Transform::ROMANIZE, Transform::ROMANIZE_CHAR),
+            (Transform::NORMALIZE, Transform::ROMANIZE_COMPACT),
+            (Transform::ROMANIZE, Transform::ROMANIZE_COMPACT),
         ] {
             let pipelines = [first, first | tail];
             let shared = SharedPrefixes::new(pipelines.into_iter());
@@ -281,7 +279,7 @@ mod tests {
             let (stage, base) = shared.project(&text).unwrap();
             assert_eq!(stage, first);
             for pipeline in pipelines {
-                let continued = base.then((pipeline - stage).canonical(), &mut Default::default());
+                let continued = base.then(pipeline - stage, &mut Default::default());
                 let actual = continued.as_ref().unwrap_or(&base);
                 let expected = pipeline.projected(&text);
                 assert_eq!(actual.text, expected.text, "{pipeline:?}");
@@ -301,7 +299,7 @@ mod tests {
     #[test]
     fn shared_views_match_direct_pipelines() {
         let pipelines: Vec<_> = (1..=Transform::all().bits())
-            .map(Transform::from_bits_retain)
+            .filter_map(|bits| Transform::checked(bits).ok())
             .collect();
         let prefixes = SharedPrefixes::new(pipelines.iter().copied());
         let texts = [

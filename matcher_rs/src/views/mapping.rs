@@ -31,20 +31,20 @@ macro_rules! mapping {
     };
 }
 
-pub(super) static VARIANT: Mapping = mapping!("variant", Transform::VARIANT_NORM.bits());
+pub(super) static VARIANT: Mapping = mapping!("variant", Transform::VARIANT.bits());
 pub(super) static DELETE: Mapping = mapping!("delete", Transform::DELETE.bits());
 pub(super) static NORMALIZE: Mapping = mapping!("normalize", Transform::NORMALIZE.bits());
 pub(super) static ROMANIZE: Mapping = mapping!("romanize", Transform::ROMANIZE.bits());
-pub(super) static ROMANIZE_CHAR: Mapping = Mapping {
-    bit: Transform::ROMANIZE_CHAR.bits(),
+pub(super) static ROMANIZE_COMPACT: Mapping = Mapping {
+    bit: Transform::ROMANIZE_COMPACT.bits(),
     unpad: true,
     ..ROMANIZE
 };
-pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI_NORM.bits());
+pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI.bits());
 
 pub(super) static DIACRITIC: Mapping = mapping!("diacritic", Transform::DIACRITIC.bits());
 pub(super) static CONFUSABLE: Mapping = mapping!("confusable", Transform::CONFUSABLE.bits());
-pub(super) static NUMBER: Mapping = mapping!("number", Transform::NUMBER.bits());
+pub(super) static DIGIT: Mapping = mapping!("number", Transform::DIGIT.bits());
 pub(super) static DELETE_KEEP_EMOJI: Mapping = Mapping {
     protect_emoji: true,
     ..DELETE
@@ -382,7 +382,8 @@ pub(super) fn transform_with(
     let mut edit = changes.next()?;
     // Romanization often expands text. Reserve extra space within the cache
     // limit.
-    let expanding = stage.bit & (Transform::ROMANIZE.bits() | Transform::ROMANIZE_CHAR.bits()) != 0;
+    let expanding =
+        stage.bit & (Transform::ROMANIZE.bits() | Transform::ROMANIZE_COMPACT.bits()) != 0;
     let capacity = if expanding && text.len() <= super::buffer::CACHE_BYTES / 2 {
         text.len() * 2
     } else {
@@ -524,7 +525,7 @@ mod tests {
             ("😀", "😀", "😀"),
         ] {
             assert_eq!(Transform::ROMANIZE.apply(text), spaced);
-            assert_eq!(Transform::ROMANIZE_CHAR.apply(text), plain);
+            assert_eq!(Transform::ROMANIZE_COMPACT.apply(text), plain);
         }
     }
 
@@ -542,7 +543,7 @@ mod tests {
             &DELETE,
             &NORMALIZE,
             &ROMANIZE,
-            &ROMANIZE_CHAR,
+            &ROMANIZE_COMPACT,
             &EMOJI,
         ] {
             for left in [0, 1, 63, 64, 65, 127, 128, 129] {
@@ -570,15 +571,15 @@ mod tests {
     #[test]
     fn generated_mask_matches_every_mapping() {
         for (stage, flag) in [
-            (&VARIANT, Transform::VARIANT_NORM),
+            (&VARIANT, Transform::VARIANT),
             (&DELETE, Transform::DELETE),
             (&NORMALIZE, Transform::NORMALIZE),
             (&ROMANIZE, Transform::ROMANIZE),
-            (&ROMANIZE_CHAR, Transform::ROMANIZE_CHAR),
-            (&EMOJI, Transform::EMOJI_NORM),
+            (&ROMANIZE_COMPACT, Transform::ROMANIZE_COMPACT),
+            (&EMOJI, Transform::EMOJI),
             (&DIACRITIC, Transform::DIACRITIC),
             (&CONFUSABLE, Transform::CONFUSABLE),
-            (&NUMBER, Transform::NUMBER),
+            (&DIGIT, Transform::DIGIT),
         ] {
             assert_eq!(stage.bit, flag.bits());
             let mut mapped = String::new();
