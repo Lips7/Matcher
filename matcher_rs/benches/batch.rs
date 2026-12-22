@@ -1,6 +1,8 @@
 //! Compare single-query latency, serial batches and explicit parallel batches.
 #[path = "corpus/fixtures.rs"]
 mod corpus;
+#[path = "common/dictionary.rs"]
+mod dictionary;
 #[path = "corpus/proof.rs"]
 mod proof;
 
@@ -145,14 +147,12 @@ fn main() {
         "case\tdocs\tquery\tworkers\tsingle_ns_per_doc\tserial_batch_docs_per_s\tparallel1_docs_per_s\tparallel_docs_per_s\tspeedup_vs_serial_batch\tefficiency"
     );
     for case in corpus::cases(&options) {
-        let matcher = case
-            .rules
-            .iter()
-            .fold(Matcher::builder(), |builder, (transform, id, word)| {
-                builder.add_expression(*id, *transform, word)
-            })
-            .build()
-            .expect("valid benchmark rules");
+        let dict = dictionary::Dictionary {
+            kind: case.kind,
+            rules: &case.rules,
+        };
+        let matcher = dict.build();
+        dict.verify(&matcher);
         let source: Vec<_> = case.documents.lines().collect();
         assert!(!source.is_empty());
         for size in [32, 512, 2048] {

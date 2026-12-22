@@ -10,6 +10,9 @@ pub struct Case {
 pub fn cases() -> Vec<Case> {
     let dense_compound = "alpha beta ".repeat(1_489);
     let mut cases = vec![
+        case("diacritic-hit", Transform::DIACRITIC, "éx", "e\u{301}x", 1),
+        case("confusable-hit", Transform::CONFUSABLE, "a", "а", 1),
+        case("digit-hit", Transform::DIGIT, "12", "壹二", 1),
         case("tiny-miss", Transform::NONE, "cat", "bus", 0),
         case("tiny-hit", Transform::NONE, "cat", "a cat", 1),
         case(
@@ -291,6 +294,31 @@ pub fn cases() -> Vec<Case> {
             name,
             rules,
             text: format!("term0021{}{tail}", " filler".repeat(2048)),
+            expected,
+        });
+    }
+    for (name, text, expected) in [
+        ("shared-anchor-hit", "common tag127".to_owned(), 1),
+        (
+            "shared-anchor-late-veto",
+            format!("common tag127{}blocked", " filler".repeat(4_096)),
+            0,
+        ),
+        (
+            "shared-anchor-dense",
+            (0..128)
+                .map(|id| format!("common tag{id:03} "))
+                .collect::<String>()
+                .repeat(64),
+            128,
+        ),
+    ] {
+        cases.push(Case {
+            name,
+            rules: (0..128)
+                .map(|id| (Transform::NONE, id, format!("common&tag{id:03}~blocked")))
+                .collect(),
+            text,
             expected,
         });
     }

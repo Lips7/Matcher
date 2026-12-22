@@ -1,5 +1,7 @@
 #[path = "common/build.rs"]
 mod build;
+#[path = "common/dictionary.rs"]
+mod dictionary;
 #[path = "matrix/fixtures.rs"]
 mod fixtures;
 #[path = "corpus/proof.rs"]
@@ -10,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use matcher_rs::Matcher;
+use matcher_rs::RuleKind;
 
 fn selected(case: &fixtures::Case) -> bool {
     let args: Vec<_> = std::env::args()
@@ -52,18 +54,12 @@ fn run_sample(iterations: usize, run: &mut impl FnMut() -> usize) -> Duration {
 fn main() {
     println!("case\tquery\tmedian_ns\tmin_ns\tmax_ns\titerations");
     for case in fixtures::cases().into_iter().filter(selected) {
-        let (matcher, samples) = build::measure(|| {
-            case.rules
-                .iter()
-                .fold(
-                    Matcher::builder(),
-                    |builder, (transform, id, expression)| {
-                        builder.add_expression(*id, *transform, expression.as_str())
-                    },
-                )
-                .build()
-                .unwrap()
-        });
+        let dict = dictionary::Dictionary {
+            kind: RuleKind::Expression,
+            rules: &case.rules,
+        };
+        let (matcher, samples) = build::measure(|| dict.build());
+        dict.verify(&matcher);
         fixtures::verify(case.name, case.expected, &matcher, &case.text);
         let proof = proof::validate(&matcher, &[case.text.as_str()]).fingerprint;
         println!(

@@ -1,10 +1,10 @@
 use matcher_rs::Transform;
 
-use super::{Tier, build_row, build_timed, serial, validate};
+use super::{Dictionary, RuleKind, Runner, Tier};
 
-pub(super) fn run(tier: Tier) {
+pub(super) fn run(runner: &Runner) {
     // Rotate position and dictionary size across scripts and input lengths.
-    for i in (0..24).filter(|i| match tier {
+    for i in (0..24).filter(|i| match runner.coverage() {
         Tier::Quick => false,
         Tier::Standard => [0, 5, 10, 15, 16, 21].contains(i),
         Tier::Full => true,
@@ -13,6 +13,13 @@ pub(super) fn run(tier: Tier) {
         let long = i % 8 >= 4;
         let size = [4, 64, 1024, 16384][i % 4];
         let position = ["early", "late", "miss"][i % 3];
+        let case = format!(
+            "{script}-{}-{size}-{position}",
+            if long { "long" } else { "short" }
+        );
+        if !runner.selected("literal-shape", &case) {
+            continue;
+        }
         let word = |id: usize| format!("{prefix}{id:05}");
         let rules: Vec<_> = (0..size)
             .map(|id| (Transform::NONE, id as u32, word(id)))
@@ -33,20 +40,19 @@ pub(super) fn run(tier: Tier) {
         } else {
             format!("{filler} {target}")
         };
-        let (matcher, ns) = build_timed(&rules);
+        let (matcher, ns) = runner.build_timed(Dictionary {
+            kind: RuleKind::Literal,
+            rules: &rules,
+        });
         let hits = matcher.match_ids(&input);
         match position {
             "early" => assert_eq!(hits.clone(), [0]),
             "late" => assert_eq!(hits.clone(), [(size - 1) as u32]),
             _ => assert!(hits.is_empty()),
         }
-        let case = format!(
-            "{script}-{}-{size}-{position}",
-            if long { "long" } else { "short" }
-        );
         let docs = [input.as_str()];
-        let proof = validate(&matcher, &docs);
-        build_row("literal-shape", &case, &matcher, ns, proof);
-        serial("literal-shape", &case, &matcher, &docs, proof);
+        let proof = Runner::validate(&matcher, &docs);
+        runner.build_row("literal-shape", &case, &matcher, ns, proof);
+        runner.serial("literal-shape", &case, &matcher, &docs, proof);
     }
 }

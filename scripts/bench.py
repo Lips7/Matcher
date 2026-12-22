@@ -18,7 +18,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS = ROOT / "scripts/bench_records"
 KEY = ("suite", "case", "query")
-FIELDS = (*KEY, "ns", "proof")
+FIELDS = (*KEY, "ns", "proof", "samples")
 
 
 def run(*args, **kwargs):
@@ -46,6 +46,16 @@ def source_hash():
     return digest(manifests + files("matcher_rs/src") + files("matcher_rs/process_map"))
 
 
+def cpu_model():
+    if platform.system() == "Darwin":
+        return capture("sysctl", "-n", "machdep.cpu.brand_string")
+    if Path("/proc/cpuinfo").exists():
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.partition(":")[2].strip()
+    return platform.processor()
+
+
 def workload(runner):
     data = files("target/bench-data")
     if not data:
@@ -58,8 +68,13 @@ def workload(runner):
         "rustc": capture("rustc", "-Vv"),
         "backend": runner,
         "backend_version": capture(runner, "--version"),
-        "parallel": True,
-        "rayon_threads": os.environ.get("RAYON_NUM_THREADS", "default"),
+        "cpu_model": cpu_model(),
+        "features": ["parallel", "diagnostics"],
+        "build_config": digest([ROOT / "Cargo.toml", ROOT / "matcher_rs/Cargo.toml", Path(__file__).resolve()]
+                               + list((ROOT / ".cargo").glob("config*"))),
+        "cargo_env": {k: v for k, v in os.environ.items()
+                      if k.startswith("CARGO_PROFILE_") or k == "CARGO_BUILD_TARGET"},
+        "rayon_threads": int(os.environ["RAYON_NUM_THREADS"]),
         "rustflags": os.environ.get("RUSTFLAGS", ""),
         "encoded_rustflags": os.environ.get("CARGO_ENCODED_RUSTFLAGS", ""),
         "platform": platform.platform(),
@@ -81,7 +96,12 @@ def parse(stdout):
         value = float(row["ns"])
         if not math.isfinite(value) or value < 0 or (value == 0 and key[2] != "heap_bytes"):
             raise ValueError(f"Invalid measurement: {row}")
-        rows[key] = (value, row["proof"])
+        samples = json.loads(row["samples"])
+        if (not isinstance(samples, list) or not samples
+                or not all(math.isfinite(x) and x >= 0 for x in samples)
+                or not math.isclose(value, statistics.median(samples), abs_tol=0.000051)):
+            raise ValueError(f"Invalid samples for {key}")
+        rows[key] = (value, row["proof"], samples)
     if not rows:
         raise ValueError("Empty benchmark results")
     return rows
@@ -104,10 +124,10 @@ def compare(rows, prior, compatible):
         return {}
     if rows.keys() != prior.keys():
         raise ValueError("Benchmark keys changed with the same workload; baseline not updated")
-    for key, (_, proof) in rows.items():
+    for key, (_, proof, _) in rows.items():
         if proof != prior[key][1]:
             raise ValueError(f"Proof changed for {key}; baseline not updated")
-    return {key: (value / prior[key][0] - 1) * 100 for key, (value, _) in rows.items()
+    return {key: (value / prior[key][0] - 1) * 100 for key, (value, _, _) in rows.items()
             if prior[key][0] != 0}
 
 
@@ -119,6 +139,19 @@ def unit(query):
     return "ns/op" if query in {"text", "reduce", "emit"} else "ns/doc"
 
 
+def noise(row):
+    median, _, samples = row
+    return statistics.median(abs(x - median) for x in samples) * 100 / median if median else 0
+
+
+def signal(key, rows, prior, deltas):
+    if key not in deltas:
+        return ""
+    if abs(deltas[key]) <= max(noise(rows[key]), noise(prior[key])):
+        return "uncertain"
+    return "slower/larger" if deltas[key] > 0 else "faster/smaller"
+
+
 def write_report(out, rows, deltas, metadata, prior=None):
     with (out / "results.tsv").open("w", newline="") as f:
         writer = csv.writer(f, delimiter="\t", lineterminator="\n")
@@ -126,10 +159,12 @@ def write_report(out, rows, deltas, metadata, prior=None):
         writer.writerows((*key, *rows[key]) for key in sorted(rows))
     with (out / "comparison.tsv").open("w", newline="") as f:
         writer = csv.writer(f, delimiter="\t", lineterminator="\n")
-        writer.writerow((*KEY, "unit", "value", "previous", "proof", "delta_pct"))
-        for key, (value, proof) in sorted(rows.items()):
+        writer.writerow((*KEY, "unit", "value", "previous", "proof", "delta_pct", "mad_pct", "signal"))
+        for key, (value, proof, samples) in sorted(rows.items()):
+            mad = noise(rows[key])
             writer.writerow((*key, unit(key[2]), value, prior[key][0] if prior else "", proof,
-                             f"{deltas[key]:+.4f}" if key in deltas else ""))
+                             f"{deltas[key]:+.4f}" if key in deltas else "", f"{mad:.4f}",
+                             signal(key, rows, prior, deltas)))
     lines = [f"# Matcher benchmark · {metadata['tier']}", "", metadata["comparison"], "",
              "Positive deltas mean more time or memory than the previous run.", "",
              "## Median delta by suite and query", "", "| Suite | Query | Cases | Delta |",
@@ -141,14 +176,19 @@ def write_report(out, rows, deltas, metadata, prior=None):
         lines.append(f"| {suite} | {query} | {len(values)} | {statistics.median(values):+.2f}% |")
     if not groups:
         lines.append("| — | — | 0 | — |")
-    lines += ["", "## Scenarios", "", "| Suite | Case | Query | Unit | Value | Previous | Delta |",
-              "|---|---|---|---|---:|---:|---:|"]
-    for key, (value, _) in sorted(rows.items()):
+    lines += ["", "## Scenarios", "", "| Suite | Case | Query | Unit | Value | Previous | Delta | Signal |",
+              "|---|---|---|---|---:|---:|---:|---|"]
+    for key, (value, _, samples) in sorted(rows.items()):
         delta = f"{deltas[key]:+.2f}%" if key in deltas else "—"
         old = f"{prior[key][0]:,.2f}" if prior else "—"
-        lines.append(f"| {' | '.join(key)} | {unit(key[2])} | {value:,.2f} | {old} | {delta} |")
+        lines.append(f"| {' | '.join(key)} | {unit(key[2])} | {value:,.2f} | {old} | {delta} | {signal(key, rows, prior, deltas)} |")
     (out / "report.md").write_text("\n".join(lines) + "\n")
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+
+
+def configure_threads():
+    if not int(os.environ.get("RAYON_NUM_THREADS", "0")):
+        os.environ["RAYON_NUM_THREADS"] = str(os.cpu_count() or 1)
 
 
 def main():
@@ -156,13 +196,22 @@ def main():
     parser.add_argument("--tier", choices=("quick", "standard", "full"), default="standard")
     parser.add_argument("--runner", default="cargo")
     parser.add_argument("--target-dir", type=Path, default=ROOT / "target")
+    parser.add_argument("--baseline", type=Path, help="Compatible benchmark record directory")
     args = parser.parse_args()
+    configure_threads()
     run("python3", "scripts/prepare_bench.py")
     source = source_hash()
     inputs = workload(args.runner)
     directory = RECORDS / args.tier
     directory.mkdir(parents=True, exist_ok=True)
-    last, _, old_rows = previous(directory, inputs)
+    if args.baseline:
+        last = args.baseline.resolve()
+        meta = json.loads((last / "metadata.json").read_text())
+        if meta["workload"] != inputs or meta["tier"] != args.tier:
+            raise ValueError("Baseline workload or tier mismatch")
+        old_rows = parse((last / "results.tsv").read_text())
+    else:
+        last, _, old_rows = previous(directory, inputs)
     compatible = old_rows is not None
     env = dict(os.environ, CARGO_TARGET_DIR=str(args.target_dir.resolve()),
                MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"))

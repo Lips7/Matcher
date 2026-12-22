@@ -100,15 +100,31 @@ methods alongside the allocating queries.
 
 The runner saves results and comparisons under
 `scripts/bench_records/<tier>/<UTC timestamp>/`. It uses the latest compatible
-run of the same tier as the baseline. Positive deltas mean slower or larger.
+run of the same tier as the baseline. Select a record explicitly with
+`python3 scripts/bench.py --tier quick --baseline PATH`. Positive deltas mean
+slower or larger. The report stores individual samples and flags changes within
+either run's median absolute deviation as uncertain. Treat quick as a smoke test.
+
+For a paired comparison, build each revision with
+`cargo build --locked --profile bench -p matcher_rs --features parallel,diagnostics --bench suite --message-format=json`
+and save the suite executable named in the compiler output before switching revisions.
+Run `just bench-pair ./baseline ./candidate corpus-dev/mixed-long-literal-8192`.
+Six ABBA blocks use identical inputs and check proofs before comparing medians.
+The reported range is a distribution-free 96.875% interval for the population
+median assuming independent, identically distributed continuous block deltas.
+A range spanning zero is inconclusive. Both binaries must use the same workload
+and build settings.
 
 Keep the machine idle and run one comparison at a time. Check result proofs
 before interpreting timing differences. Compare identical fixtures, queries,
 toolchains and backends. Record commit IDs and machine details alongside the
 measurements. Report construction time and memory where relevant.
 
-Run `just profile CASE QUERY 3` with samply installed, for example
-`just profile compound-dense find 1`. Use `just fuzz-smoke` for short
+Use `just profile SUITE/CASE QUERY 3` with samply installed. Examples include
+`just profile corpus-holdout/mixed-long-literal-8192 find_all_into 3` and
+`just profile literal-shape/ascii-long-64-miss find 1`. Unqualified corpus
+names select dev. Filter query samples to `run_queries` and build samples to
+`Dictionary::build` to exclude setup and destruction. Use `just fuzz-smoke` for short
 runs against temporary copies of both seed corpora.
 
 ## Release checks

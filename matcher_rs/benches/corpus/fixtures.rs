@@ -1,6 +1,6 @@
 use std::{env, fs, path::PathBuf};
 
-use matcher_rs::Transform;
+use matcher_rs::{RuleKind, Transform};
 
 pub struct Options {
     root: PathBuf,
@@ -35,6 +35,7 @@ impl Options {
 }
 
 pub struct Case {
+    pub kind: RuleKind,
     pub name: &'static str,
     pub documents: String,
     pub rules: Vec<(Transform, u32, String)>,
@@ -84,6 +85,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
         let rules = literal_rules(terms.lines());
         assert_eq!(rules.len(), size, "wrong dictionary size");
         cases.push(Case {
+            kind: RuleKind::Literal,
             name,
             documents: options.read(&format!("{}/{}.txt", options.partition, docs)),
             rules,
@@ -128,6 +130,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
             .collect::<Vec<_>>()
             .join("\n");
         cases.push(Case {
+            kind: RuleKind::Literal,
             name,
             documents,
             rules,
@@ -143,6 +146,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
             .map(|(id, word)| (Transform::NORMALIZE, id as u32, word.to_owned()))
             .collect();
         cases.push(Case {
+            kind: RuleKind::Expression,
             name: "en-long-normalize-1024",
             documents: options.read(&format!("{}/en-long.txt", options.partition)),
             rules,
@@ -164,6 +168,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
             .map(|(id, word)| (Transform::NORMALIZE, id as u32, (*word).to_owned()))
             .collect();
         cases.push(Case {
+            kind: RuleKind::Expression,
             name,
             documents: options.read(&format!("{}/{}.txt", options.partition, docs)),
             rules,
@@ -195,6 +200,7 @@ pub fn cases(options: &Options) -> Vec<Case> {
         .map(|(id, (transform, word))| (transform, id as u32, word.to_owned()))
         .collect();
         cases.push(Case {
+            kind: RuleKind::Expression,
             name: "zh-short-mixed",
             documents: options.read(&format!("{}/zh-short.txt", options.partition)),
             rules,

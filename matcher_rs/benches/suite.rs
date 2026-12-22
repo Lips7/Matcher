@@ -1,47 +1,14 @@
-#[path = "batch/fixtures.rs"]
-mod batch_fixtures;
-#[path = "common/build.rs"]
-mod build;
-#[path = "corpus/fixtures.rs"]
-mod corpus;
-#[path = "matrix/fixtures.rs"]
-mod matrix;
-#[path = "corpus/pinned.rs"]
-mod pinned;
-#[path = "corpus/proof.rs"]
-mod proof;
-#[path = "suite/shapes.rs"]
-mod shapes;
-#[path = "corpus/timing.rs"]
-mod timing;
-
-use std::{
-    hint::black_box,
-    sync::OnceLock,
-    time::{Duration, Instant},
-};
-
-use matcher_rs::{Matcher, Transform};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tier {
-    Quick,
-    Standard,
-    Full,
-}
-
-static TIER: OnceLock<Tier> = OnceLock::new();
-
-fn tier() -> Tier {
-    *TIER.get().expect("tier initialized")
-}
-
-fn parse() -> Tier {
+#[path = "suite/runner.rs"]
+mod runner;
+use runner::Tier;
+fn main() {
     let mut args = std::env::args().skip(1);
     let mut tier = None;
+    let mut case = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--bench" => (),
+            "--case" => case = Some(args.next().expect("missing [suite/]case")),
             "--tier" => {
                 assert!(tier.is_none(), "duplicate --tier");
                 tier = Some(match args.next().as_deref() {
@@ -52,184 +19,11 @@ fn parse() -> Tier {
                 });
             }
             "--help" => {
-                println!("suite [--tier quick|standard|full]");
+                println!("suite [--tier quick|standard|full] [--case SUITE/CASE]");
                 std::process::exit(0);
             }
             _ => panic!("unknown option: {arg}"),
         }
     }
-    tier.unwrap_or(Tier::Standard)
-}
-
-fn sample(iterations: usize, run: &mut impl FnMut() -> usize) -> Duration {
-    let start = Instant::now();
-    for _ in 0..iterations {
-        black_box(run());
-    }
-    start.elapsed()
-}
-
-fn bench_docs(
-    suite: &str,
-    case: &str,
-    query: &str,
-    proof: u64,
-    docs: usize,
-    mut run: impl FnMut() -> usize,
-) {
-    let target = Duration::from_millis(match tier() {
-        Tier::Quick => 1,
-        Tier::Standard => 2,
-        Tier::Full => 4,
-    });
-    let mut iterations = 1;
-    while sample(iterations, &mut run) < target && iterations < 1 << 24 {
-        iterations *= 2;
-    }
-    let mut samples = [0.0; 5];
-    for value in &mut samples {
-        *value =
-            sample(iterations, &mut run).as_secs_f64() * 1e9 / (iterations as f64 * docs as f64);
-    }
-    samples.sort_unstable_by(f64::total_cmp);
-    println!("{suite}\t{case}\t{query}\t{:.2}\t{proof:016x}", samples[2]);
-}
-
-fn build_timed(rules: &[(Transform, u32, String)]) -> (Matcher, u128) {
-    let (matcher, samples) = build::measure(|| {
-        black_box(rules)
-            .iter()
-            .fold(Matcher::builder(), |builder, (transform, id, word)| {
-                builder.add_expression(*id, *transform, word)
-            })
-            .build()
-            .expect("valid benchmark rules")
-    });
-    (matcher, samples[2])
-}
-
-fn build_row(suite: &str, case: &str, matcher: &Matcher, ns: u128, proof: u64) {
-    println!("{suite}\t{case}\tbuild\t{ns}\t{proof:016x}");
-    println!(
-        "{suite}\t{case}\theap_bytes\t{}\t{proof:016x}",
-        matcher.heap_bytes()
-    );
-}
-
-fn validate(matcher: &Matcher, docs: &[&str]) -> u64 {
-    assert!(!docs.is_empty());
-    proof::validate(matcher, docs).fingerprint
-}
-
-fn serial(suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
-    let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
-        bench_docs(suite, case, query, proof, docs.len(), run);
-    };
-    timing::serial(&mut measure, matcher, docs);
-}
-
-fn batch(suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
-    let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
-        bench_docs(suite, case, query, proof, docs.len(), run);
-    };
-    timing::batch(&mut measure, matcher, docs);
-    #[cfg(feature = "parallel")]
-    timing::parallel_batch(&mut measure, matcher, docs);
-}
-
-fn matrix_cases() {
-    const QUICK: &[&str] = &[
-        "tiny-hit",
-        "tiny-miss",
-        "ascii-long-early",
-        "ascii-long-late",
-        "ascii-long-miss",
-        "normalize-short-hit",
-        "normalize-long-ascii-lowercase-miss",
-        "normalize-unicode-expanded-late",
-        "late-veto",
-        "boundary-repeats",
-        "shared-prefix-mixed-long-late",
-        "cjk-diverse-dense",
-        "cjk-disjoint-dense",
-        "saturation-dict-dense",
-    ];
-    for case in matrix::cases() {
-        if tier() == Tier::Quick && !QUICK.contains(&case.name) {
-            continue;
-        }
-        let (matcher, ns) = build_timed(&case.rules);
-        matrix::verify(case.name, case.expected, &matcher, &case.text);
-        let docs = [case.text.as_str()];
-        let proof = validate(&matcher, &docs);
-        build_row("matrix", case.name, &matcher, ns, proof);
-        serial("matrix", case.name, &matcher, &docs, proof);
-    }
-}
-
-fn corpus_cases() {
-    let partitions: &[bool] = if tier() == Tier::Full {
-        &[false, true]
-    } else {
-        &[false]
-    };
-    for &holdout in partitions {
-        let filters = if tier() == Tier::Quick {
-            [
-                "zh-short-literal-128",
-                "en-long-literal-1024",
-                "bank-compound",
-            ]
-            .map(str::to_owned)
-            .to_vec()
-        } else {
-            Vec::new()
-        };
-        let options = corpus::Options::suite(holdout, tier() == Tier::Full, filters);
-        let suite = if holdout {
-            "corpus-holdout"
-        } else {
-            "corpus-dev"
-        };
-        for case in corpus::cases(&options) {
-            let (matcher, ns) = build_timed(&case.rules);
-            let docs: Vec<_> = case.documents.lines().collect();
-            assert!(!docs.is_empty(), "empty corpus: {}", case.name);
-            let stats = proof::validate(&matcher, &docs);
-            let record = pinned::record(options.partition, case.name, docs.len(), &stats);
-            pinned::check(&record);
-            let proof = stats.fingerprint;
-            build_row(suite, case.name, &matcher, ns, proof);
-            serial(suite, case.name, &matcher, &docs, proof);
-            batch(suite, case.name, &matcher, &docs, proof);
-        }
-    }
-}
-
-fn batch_cases() {
-    let fixtures = batch_fixtures::Fixtures::new();
-    for (name, matcher, text) in fixtures.cases() {
-        if tier() == Tier::Quick && !matches!(name, "short-hit" | "raw-direct-mixed") {
-            continue;
-        }
-        let sizes: &[usize] = match tier() {
-            Tier::Quick => &[32],
-            Tier::Standard => &[32, 512],
-            Tier::Full => &batch_fixtures::SIZES,
-        };
-        for &size in sizes {
-            let docs = fixtures.texts(name, text, size);
-            let proof = validate(matcher, &docs);
-            batch("batch", &format!("{name}-{size}"), matcher, &docs, proof);
-        }
-    }
-}
-
-fn main() {
-    TIER.set(parse()).expect("tier initialized once");
-    println!("suite\tcase\tquery\tns\tproof");
-    matrix_cases();
-    corpus_cases();
-    batch_cases();
-    shapes::run(tier());
+    runner::run(tier.unwrap_or(Tier::Standard), case, None);
 }

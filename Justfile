@@ -112,6 +112,10 @@ bench-quick:
 bench-full:
     python3 scripts/bench.py --tier full --runner {{quote(runner)}} --target-dir {{quote(target_dir)}}
 
+bench-pair baseline candidate +cases:
+    python3 scripts/prepare_bench.py
+    python3 scripts/bench_pair.py {{quote(baseline)}} {{quote(candidate)}} {{cases}}
+
 bench-matrix *args:
     {{compile}} bench -p matcher_rs --features diagnostics --bench matrix -- {{args}}
 
@@ -128,7 +132,8 @@ bench-batch *args:
     {{compile}} bench -p matcher_rs --features parallel --bench batch -- {{args}}
 
 profile case query='match_ids_into' seconds='3':
-    env CARGO_PROFILE_RELEASE_DEBUG=2 {{compile}} build --release -p matcher_rs {{if query =~ "^par_batch_" { "--features parallel" } else { "" }}} --example profile
+    python3 scripts/prepare_bench.py
+    env CARGO_PROFILE_BENCH_DEBUG=2 {{compile}} build --profile bench -p matcher_rs --features parallel,diagnostics --example profile
     samply record --save-only --unstable-presymbolicate -r 1000 -o {{quote(target_dir)}}/profile-$(date -u +%Y%m%dT%H%M%SZ)-$$.json.gz -- {{quote(target_dir / 'release/examples/profile')}} {{quote(case)}} {{quote(query)}} {{quote(seconds)}}
 
 [working-directory('matcher_rs')]

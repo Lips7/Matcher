@@ -51,16 +51,18 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
     let mut flat_ids = Vec::new();
     let mut flat_hits = Vec::new();
     let mut offsets = Vec::new();
-    matcher.batch_match_ids_into(docs, &mut flat_ids, &mut offsets);
-    for range in offsets.windows(2) {
-        flat_ids[range[0]..range[1]].sort_unstable();
+    for len in [docs.len(), docs.len() / 2] {
+        matcher.batch_match_ids_into(&docs[..len], &mut flat_ids, &mut offsets);
+        for range in offsets.windows(2) {
+            flat_ids[range[0]..range[1]].sort_unstable();
+        }
+        check_rows(&flat_ids, &offsets, &ids[..len]);
+        matcher.batch_find_all_into(&docs[..len], &mut flat_hits, &mut offsets);
+        for range in offsets.windows(2) {
+            sort_hits(&mut flat_hits[range[0]..range[1]]);
+        }
+        check_rows(&flat_hits, &offsets, &positions[..len]);
     }
-    check_rows(&flat_ids, &offsets, &ids);
-    matcher.batch_find_all_into(docs, &mut flat_hits, &mut offsets);
-    for range in offsets.windows(2) {
-        sort_hits(&mut flat_hits[range[0]..range[1]]);
-    }
-    check_rows(&flat_hits, &offsets, &positions);
 
     #[cfg(feature = "parallel")]
     let parallel_any = {

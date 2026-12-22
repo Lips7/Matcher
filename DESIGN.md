@@ -397,7 +397,11 @@ bench` or `just bench-full`. Check result fingerprints before interpreting timin
 `just bench-batch` separates single-query latency, single-thread throughput and
 parallel scaling. Speedup is parallel throughput divided by single-thread batch
 throughput. Efficiency divides speedup by worker count. `just profile CASE QUERY 3`
-provides CPU samples.
+provides CPU samples. Both drivers use the [suite runner](matcher_rs/benches/suite/runner.rs).
+Each dictionary is checked against all input IDs, kinds, transforms and source
+texts outside the measured interval. The rotating suites cycle across eight
+independently constructed copies of a mixed dictionary, shifting the starting
+dictionary on each pass. They isolate cache locality from changes in rule content.
 
 A change to scan layout can affect workloads that never select the new path. Repeat
 baseline and candidate in alternating order, include early and late hits, and

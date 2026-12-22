@@ -46,3 +46,7 @@ required-features = ["parallel"]
 name = "suite"
 harness = false
 required-features = ["parallel", "diagnostics"]
+
+[[example]]
+name = "profile"
+required-features = ["parallel", "diagnostics"]

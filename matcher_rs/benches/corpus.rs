@@ -1,5 +1,7 @@
 #[path = "common/build.rs"]
 mod build;
+#[path = "common/dictionary.rs"]
+mod dictionary;
 #[path = "corpus/fixtures.rs"]
 mod fixtures;
 #[path = "corpus/pinned.rs"]
@@ -10,8 +12,6 @@ mod proof;
 mod timing;
 
 use std::{env, hint::black_box, time::Instant};
-
-use matcher_rs::Matcher;
 
 fn parse() -> (fixtures::Options, bool, bool) {
     let mut holdout = false;
@@ -41,16 +41,6 @@ fn parse() -> (fixtures::Options, bool, bool) {
         verify_only,
         allow_custom_data,
     )
-}
-
-fn build(case: &fixtures::Case) -> Matcher {
-    case.rules
-        .iter()
-        .fold(Matcher::builder(), |builder, (transform, id, word)| {
-            builder.add_expression(*id, *transform, word)
-        })
-        .build()
-        .expect("valid corpus rules")
 }
 
 struct Times {
@@ -105,12 +95,17 @@ fn main() {
     }
     // Keep one matcher alive at a time, including during validation and timing.
     for case in cases {
+        let dict = dictionary::Dictionary {
+            kind: case.kind,
+            rules: &case.rules,
+        };
         let (matcher, build_ns) = if verify_only {
-            (build(&case), 0)
+            (dict.build(), 0)
         } else {
-            let (matcher, samples) = build::measure(|| build(&case));
+            let (matcher, samples) = build::measure(|| dict.build());
             (matcher, samples[2])
         };
+        dict.verify(&matcher);
         let heap = matcher.heap_bytes();
         let docs: Vec<_> = case.documents.lines().collect();
         assert!(!docs.is_empty(), "empty corpus: {}", case.name);
