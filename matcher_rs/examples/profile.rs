@@ -2,6 +2,37 @@
 #[path = "../benches/suite/runner.rs"]
 mod runner;
 
+use matcher_rs::Matcher;
+use std::{
+    hint::black_box,
+    time::{Duration, Instant},
+};
+struct Cpu(Duration);
+impl runner::Profiler for Cpu {
+    #[inline(never)]
+    fn query(&self, run: &mut dyn FnMut() -> usize) {
+        black_box(run());
+        let start = Instant::now();
+        while start.elapsed() < self.0 {
+            for _ in 0..8 {
+                black_box(run());
+            }
+        }
+    }
+
+    fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher {
+        let mut matcher = build();
+        let mut elapsed = Duration::ZERO;
+        while elapsed < self.0 {
+            drop(matcher);
+            let start = Instant::now();
+            matcher = black_box(build());
+            elapsed += start.elapsed();
+        }
+        matcher
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let case = args.next().expect("expected [suite/]case");
@@ -16,6 +47,6 @@ fn main() {
     runner::run(
         runner::Tier::Full,
         Some(case),
-        Some((query, std::time::Duration::from_secs(seconds))),
+        Some((query, &Cpu(Duration::from_secs(seconds)))),
     );
 }

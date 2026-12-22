@@ -50,3 +50,7 @@ required-features = ["parallel", "diagnostics"]
 [[example]]
 name = "profile"
 required-features = ["parallel", "diagnostics"]
+
+[[example]]
+name = "memory"
+required-features = ["parallel", "diagnostics"]

@@ -4,6 +4,8 @@ mod batch_fixtures;
 mod build;
 #[path = "../corpus/fixtures.rs"]
 mod corpus;
+#[path = "../common/dictionary.rs"]
+mod dictionary;
 #[path = "../matrix/fixtures.rs"]
 mod matrix;
 #[path = "../corpus/pinned.rs"]
@@ -21,6 +23,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use dictionary::Dictionary;
 use matcher_rs::{Matcher, RuleKind};
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,17 +34,18 @@ pub enum Tier {
     Full,
 }
 
-#[path = "../common/dictionary.rs"]
-mod dictionary;
-use dictionary::Dictionary;
+pub trait Profiler {
+    fn query(&self, run: &mut dyn FnMut() -> usize);
+    fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
+}
 
-struct Runner {
+struct Runner<'a> {
     ran: Cell<bool>,
     tier: Tier,
     case: Option<String>,
-    profile: Option<(String, Duration)>,
+    profile: Option<(String, &'a dyn Profiler)>,
 }
-impl Runner {
+impl Runner<'_> {
     fn selected(&self, suite: &str, case: &str) -> bool {
         self.case
             .as_deref()
@@ -52,16 +56,6 @@ impl Runner {
                 }
             })
     }
-    #[inline(never)]
-    fn run_queries(run: &mut dyn FnMut() -> usize, duration: Duration) {
-        let start = Instant::now();
-        while start.elapsed() < duration {
-            for _ in 0..8 {
-                black_box(run());
-            }
-        }
-    }
-
     fn row(&self, suite: &str, case: &str, query: &str, proof: u64, samples: &[f64]) {
         let mut sorted = samples.to_vec();
         sorted.sort_unstable_by(f64::total_cmp);
@@ -86,10 +80,9 @@ impl Runner {
         docs: usize,
         run: &mut dyn FnMut() -> usize,
     ) {
-        if let Some((wanted, duration)) = &self.profile {
+        if let Some((wanted, profiler)) = &self.profile {
             if wanted == query {
-                black_box(run());
-                Self::run_queries(run, *duration);
+                profiler.query(run);
                 self.ran.set(true);
             }
             return;
@@ -112,24 +105,14 @@ impl Runner {
     }
 
     fn build_timed(&self, dict: Dictionary<'_>) -> (Matcher, [u128; 5]) {
-        if let Some((query, duration)) = &self.profile {
-            let m = dict.build();
-            dict.verify(&m);
-            if query == "build" {
-                drop(m);
-                let mut elapsed = Duration::ZERO;
-                while elapsed < *duration {
-                    let start = Instant::now();
-                    let built = black_box(dict.build());
-                    elapsed += start.elapsed();
-                    drop(built);
-                }
+        let (matcher, times) = match &self.profile {
+            Some((query, profiler)) if query == "build" => {
                 self.ran.set(true);
-                return (dict.build(), [0; 5]);
+                (profiler.build(&|| dict.build()), [0; 5])
             }
-            return (m, [0; 5]);
-        }
-        let (matcher, times) = build::measure(|| dict.build());
+            Some(_) => (dict.build(), [0; 5]),
+            None => build::measure(|| dict.build()),
+        };
         dict.verify(&matcher);
         (matcher, times)
     }
@@ -339,7 +322,7 @@ impl Runner {
         }
     }
 }
-pub fn run(tier: Tier, case: Option<String>, profile: Option<(String, Duration)>) {
+pub fn run(tier: Tier, case: Option<String>, profile: Option<(String, &dyn Profiler)>) {
     if profile.is_none() {
         println!("suite\tcase\tquery\tns\tproof\tsamples");
     }

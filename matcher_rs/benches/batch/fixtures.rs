@@ -1,4 +1,5 @@
-use matcher_rs::{Matcher, MatcherBuilder, Transform};
+use super::dictionary::Dictionary;
+use matcher_rs::{Matcher, RuleKind, Transform};
 
 pub const SIZES: [usize; 5] = [8, 32, 128, 512, 2048];
 
@@ -21,28 +22,29 @@ impl Default for Fixtures {
 
 impl Fixtures {
     pub fn new() -> Self {
-        let raw = MatcherBuilder::new()
-            .add_expression(1, Transform::NONE, "needle")
-            .build()
-            .unwrap();
-        let normalized = MatcherBuilder::new()
-            .add_expression(1, Transform::NORMALIZE, "needle")
-            .build()
-            .unwrap();
-        let matcher = MatcherBuilder::new()
-            .add_expression(1, Transform::NONE, "needle")
-            .add_expression(2, Transform::NONE, "other&word~veto")
-            .build()
-            .unwrap();
-        let transformed = MatcherBuilder::new()
-            .add_expression(
-                1,
+        let build = |rules: &[_]| {
+            let dict = Dictionary {
+                kind: RuleKind::Expression,
+                rules,
+            };
+            let m = dict.build();
+            dict.verify(&m);
+            m
+        };
+        let raw = build(&[(Transform::NONE, 1, "needle".into())]);
+        let normalized = build(&[(Transform::NORMALIZE, 1, "needle".into())]);
+        let matcher = build(&[
+            (Transform::NONE, 1, "needle".into()),
+            (Transform::NONE, 2, "other&word~veto".into()),
+        ]);
+        let transformed = build(&[
+            (
                 Transform::VARIANT | Transform::DELETE | Transform::NORMALIZE,
-                "needle&word~veto",
-            )
-            .add_expression(2, Transform::ROMANIZE, "missing")
-            .build()
-            .unwrap();
+                1,
+                "needle&word~veto".into(),
+            ),
+            (Transform::ROMANIZE, 2, "missing".into()),
+        ]);
         Self {
             raw,
             normalized,

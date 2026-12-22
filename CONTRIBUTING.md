@@ -123,8 +123,16 @@ measurements. Report construction time and memory where relevant.
 Use `just profile SUITE/CASE QUERY 3` with samply installed. Examples include
 `just profile corpus-holdout/mixed-long-literal-8192 find_all_into 3` and
 `just profile literal-shape/ascii-long-64-miss find 1`. Unqualified corpus
-names select dev. Filter query samples to `run_queries` and build samples to
-`Dictionary::build` to exclude setup and destruction. Use `just fuzz-smoke` for short
+names select dev. Filter query samples to `Cpu::query` and build samples to
+`Dictionary::build` to exclude setup and destruction.
+
+Use `just profile-memory SUITE/CASE QUERY` to count allocation and reallocation
+requests, peak additional live bytes and net live bytes in a separate executable.
+Use `build` for dictionary construction. Queries report two passes after validation,
+so thread-local scratch may already be warm. Counts are process-wide, include
+worker threads and output buffers, and exclude allocator overhead and RSS.
+
+Use `just fuzz-smoke` for short
 runs against temporary copies of both seed corpora.
 
 ## Release checks

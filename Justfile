@@ -131,6 +131,10 @@ bench-batch *args:
     python3 scripts/prepare_bench.py
     {{compile}} bench -p matcher_rs --features parallel --bench batch -- {{args}}
 
+profile-memory case query='match_ids_into':
+    python3 scripts/prepare_bench.py
+    {{compile}} run --profile bench -p matcher_rs --features parallel,diagnostics --example memory -- {{quote(case)}} {{quote(query)}}
+
 profile case query='match_ids_into' seconds='3':
     python3 scripts/prepare_bench.py
     env CARGO_PROFILE_BENCH_DEBUG=2 {{compile}} build --profile bench -p matcher_rs --features parallel,diagnostics --example profile
