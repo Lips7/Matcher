@@ -2,6 +2,8 @@ use std::borrow::Cow;
 
 use super::{Projected, TextBuffer, Transform, mapping::change_mask};
 
+const FLAG_SLOTS: usize = Transform::all().bits().ilog2() as usize + 1;
+
 impl Transform {
     // Only skip stages preceding the first change. Its output may activate
     // later stages.
@@ -26,7 +28,7 @@ impl Transform {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct SharedPrefixes {
     first: Transform,
-    common: [Transform; 10],
+    common: [Transform; FLAG_SLOTS],
 }
 
 // Only stages before the first differing bit form an ordered prefix.
@@ -43,7 +45,7 @@ impl SharedPrefixes {
     pub(crate) fn new(pipelines: impl Iterator<Item = Transform>) -> Self {
         let mut seen = Transform::empty();
         let mut shared = Transform::empty();
-        let mut common = [Transform::empty(); 10];
+        let mut common = [Transform::empty(); FLAG_SLOTS];
         for pipeline in pipelines {
             let Some(first) = pipeline.first_stage() else {
                 continue;
@@ -90,7 +92,7 @@ pub(crate) struct SharedViews<'a> {
     source: &'a str,
     shared: SharedPrefixes,
     mask: u16,
-    stages: [Option<Cow<'a, str>>; 10],
+    stages: [Option<Cow<'a, str>>; FLAG_SLOTS],
 }
 
 impl<'a> SharedViews<'a> {
@@ -298,7 +300,9 @@ mod tests {
 
     #[test]
     fn shared_views_match_direct_pipelines() {
-        let pipelines: Vec<_> = (1..=1023).map(Transform::from_bits_retain).collect();
+        let pipelines: Vec<_> = (1..=Transform::all().bits())
+            .map(Transform::from_bits_retain)
+            .collect();
         let prefixes = SharedPrefixes::new(pipelines.iter().copied());
         let texts = [
             "中文繁體臺灣".to_owned(),

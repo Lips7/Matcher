@@ -75,7 +75,7 @@ impl Required {
 
         // Work backwards. Compute each interned replacement once using the
         // suffix table before updating any entry for this stage.
-        for stage in super::super::pipeline::STAGES.into_iter().rev() {
+        for stage in super::super::pipeline::STAGES.iter().copied().rev() {
             let mut mask = 0;
             for (i, (pipeline, _)) in keys.iter().enumerate() {
                 if pipeline.bits() & stage.bit != 0 {

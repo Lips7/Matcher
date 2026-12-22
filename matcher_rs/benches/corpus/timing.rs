@@ -38,15 +38,25 @@ pub fn serial(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
             .map(|doc| black_box(matcher.find_all(black_box(doc))).len())
             .sum()
     });
-    let mut output = Vec::new();
+    let mut ids = Vec::new();
     measure("match_ids_into", &mut || {
-        let mut count = 0usize;
-        for &doc in docs {
-            output.clear();
-            matcher.match_ids_into(black_box(doc), &mut output);
-            count += black_box(&output).len();
-        }
-        count
+        docs.iter()
+            .map(|doc| {
+                ids.clear();
+                matcher.match_ids_into(black_box(doc), &mut ids);
+                black_box(&ids).len()
+            })
+            .sum()
+    });
+    let mut hits = Vec::new();
+    measure("find_all_into", &mut || {
+        docs.iter()
+            .map(|doc| {
+                hits.clear();
+                matcher.find_all_into(black_box(doc), &mut hits);
+                black_box(&hits).len()
+            })
+            .sum()
     });
 }
 
@@ -80,6 +90,17 @@ pub fn batch(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
             .into_iter()
             .map(|hits| hits.len())
             .sum()
+    });
+    let mut ids = Vec::new();
+    let mut hits = Vec::new();
+    let mut offsets = Vec::new();
+    measure("batch_match_ids_into", &mut || {
+        matcher.batch_match_ids_into(black_box(docs), &mut ids, &mut offsets);
+        black_box((&ids, &offsets)).0.len()
+    });
+    measure("batch_find_all_into", &mut || {
+        matcher.batch_find_all_into(black_box(docs), &mut hits, &mut offsets);
+        black_box((&hits, &offsets)).0.len()
     });
 }
 

@@ -1,7 +1,9 @@
+#[path = "common/build.rs"]
+mod build;
 #[path = "matrix/fixtures.rs"]
 mod fixtures;
-#[path = "matrix/outcome.rs"]
-mod outcome;
+#[path = "corpus/proof.rs"]
+mod proof;
 
 use std::{
     hint::black_box,
@@ -50,25 +52,28 @@ fn run_sample(iterations: usize, run: &mut impl FnMut() -> usize) -> Duration {
 fn main() {
     println!("case\tquery\tmedian_ns\tmin_ns\tmax_ns\titerations");
     for case in fixtures::cases().into_iter().filter(selected) {
-        let start = Instant::now();
-        let matcher = case
-            .rules
-            .iter()
-            .fold(Matcher::builder(), |builder, (bits, id, expression)| {
-                builder.add_rule(
-                    *id,
-                    Transform::from_bits(*bits).unwrap(),
-                    expression.as_str(),
-                )
-            })
-            .build()
-            .unwrap();
-        let build_ns = start.elapsed().as_nanos();
+        let (matcher, samples) = build::measure(|| {
+            case.rules
+                .iter()
+                .fold(Matcher::builder(), |builder, (bits, id, expression)| {
+                    builder.add_rule(
+                        *id,
+                        Transform::from_bits(*bits).unwrap(),
+                        expression.as_str(),
+                    )
+                })
+                .build()
+                .unwrap()
+        });
         fixtures::verify(case.name, case.expected, &matcher, &case.text);
-        let proof = outcome::fingerprint(&matcher, &case.text);
+        let proof = proof::validate(&matcher, &[case.text.as_str()]).fingerprint;
         println!(
-            "{}\tbuild\t{build_ns}\t{build_ns}\t{build_ns}\t1",
-            case.name
+            "{}\tbuild\t{}\t{}\t{}\t{}",
+            case.name,
+            samples[2],
+            samples[0],
+            samples[4],
+            samples.len()
         );
         let bytes = matcher.heap_bytes();
         println!("{}\theap-bytes\t{bytes}\t{bytes}\t{bytes}\t1", case.name);
@@ -87,6 +92,12 @@ fn main() {
             output.clear();
             matcher.match_ids_into(black_box(&case.text), &mut output);
             black_box(&output).len()
+        });
+        let mut hits = Vec::new();
+        timing(case.name, "find-all-reuse", || {
+            hits.clear();
+            matcher.find_all_into(black_box(&case.text), &mut hits);
+            black_box(&hits).len()
         });
         timing(case.name, "find-all", || {
             black_box(matcher.find_all(black_box(&case.text))).len()

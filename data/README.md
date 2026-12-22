@@ -87,7 +87,10 @@ Set `CORPUS_BIN` to that executable. Peak RSS includes input data, validation
 and allocator overhead. The large dictionary `zh-131072.txt` has SHA-256
 `1daa6bc066a7e40c9d7b79034514e2c2ba6901b90af3eee0ac36f76bdede181f`.
 The expected results for both splits are pinned in
-[`proofs.tsv`](../matcher_rs/benches/corpus/proofs.tsv).
+[`proofs.tsv`](../matcher_rs/benches/corpus/proofs.tsv). Each document contributes
+its bytes and every hit in ID order, including the original byte range, transform
+mask and expression. Any-match queries may return any of those IDs. Verification
+also checks row offsets and all four reusable-buffer methods.
 
 ### Attribution and sources
 

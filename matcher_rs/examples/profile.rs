@@ -82,7 +82,7 @@ fn run_builds(case: &Case, duration: Duration) -> usize {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: profile CASE QUERY [SECONDS]\nqueries: is_match, find_any, find, match_ids, match_ids_into, find_all, batch_*, par_batch_*, build"
+        "usage: profile CASE QUERY [SECONDS]\nqueries: is_match, find_any, find, match_ids, match_ids_into, find_all, find_all_into, batch_*, par_batch_*, build"
     );
     std::process::exit(2);
 }

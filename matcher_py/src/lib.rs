@@ -101,8 +101,9 @@ impl PyMatcherBuilder {
     }
 
     /// Compile and drain the builder, even if compilation fails.
-    fn build(&mut self) -> PyResult<PyMatcher> {
-        compile(std::mem::take(&mut self.builder))
+    fn build(&mut self, py: Python<'_>) -> PyResult<PyMatcher> {
+        let builder = std::mem::take(&mut self.builder);
+        py.detach(|| compile(builder))
     }
 }
 
@@ -124,15 +125,20 @@ impl PyMatcher {
     /// Construct from a JSON table of transform bits to rule IDs to
     /// expressions.
     #[new]
-    fn new(table_bytes: &[u8]) -> PyResult<Self> {
-        let matcher = sonic_rs::from_slice(table_bytes)
+    fn new(py: Python<'_>, table_bytes: &[u8]) -> PyResult<Self> {
+        let matcher = py
+            .detach(|| sonic_rs::from_slice(table_bytes))
             .map_err(|e| PyValueError::new_err(format!("Invalid rule table: {e}")))?;
         Ok(Self { matcher })
     }
 
     /// Construct directly from a nested dict.
     #[classmethod]
-    fn from_dict(_cls: &Bound<'_, PyType>, table: &Bound<'_, PyDict>) -> PyResult<Self> {
+    fn from_dict(
+        _cls: &Bound<'_, PyType>,
+        py: Python<'_>,
+        table: &Bound<'_, PyDict>,
+    ) -> PyResult<Self> {
         let mut builder = MatcherBuilder::new();
         for (transform, inner) in table.iter() {
             let transform = extract_transform(&transform)?;
@@ -144,12 +150,13 @@ impl PyMatcher {
                     builder.add_rule(id.extract()?, transform, expression.extract::<String>()?);
             }
         }
-        compile(builder)
+        py.detach(|| compile(builder))
     }
 
     fn __reduce__(&self, py: Python<'_>) -> PyResult<(Py<PyType>, (Py<PyBytes>,))> {
-        let bytes =
-            sonic_rs::to_vec(&self.matcher).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let bytes = py
+            .detach(|| sonic_rs::to_vec(&self.matcher))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
         Ok((
             py.get_type::<PyMatcher>().unbind(),
             (PyBytes::new(py, &bytes).into(),),

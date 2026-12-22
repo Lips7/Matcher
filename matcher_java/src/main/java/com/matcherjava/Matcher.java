@@ -47,14 +47,10 @@ public final class Matcher implements AutoCloseable, Serializable {
     return pointer;
   }
 
-  private static byte[] bytes(String text) {
-    return Utf8.encode(text);
-  }
-
   private static byte[][] bytes(String[] texts) {
     byte[][] result = new byte[texts.length][];
     for (int i = 0; i < texts.length; i++) {
-      result[i] = bytes(texts[i]);
+      result[i] = Utf8.encode(texts[i]);
     }
     return result;
   }
@@ -72,19 +68,28 @@ public final class Matcher implements AutoCloseable, Serializable {
 
   /** Returns whether any rule matches. */
   public boolean isMatch(String text) {
-    return read(ptr -> MatcherJava.isMatch(ptr, bytes(text)));
+    return read(ptr -> MatcherJava.isMatch(ptr, Utf8.encode(text)));
   }
 
   private long[] query(String text, Operation operation) {
-    return read(ptr -> MatcherJava.query(ptr, bytes(text), operation.ordinal()));
+    return read(ptr -> MatcherJava.query(ptr, Utf8.encode(text), operation.value));
+  }
+
+  @FunctionalInterface
+  private interface BatchQuery<I, T> {
+    T run(long pointer, I input);
+  }
+
+  private <T> T batch(String[] texts, BatchQuery<byte[][], T> rows, BatchQuery<byte[], T> packed) {
+    byte[][] encoded = bytes(texts);
+    byte[] buffer = packTexts(encoded);
+    return read(ptr -> buffer == null ? rows.run(ptr, encoded) : packed.run(ptr, buffer));
   }
 
   private long[][] batchQuery(String[] texts, Operation operation) {
-    byte[][] encoded = bytes(texts);
-    byte[] packed = packTexts(encoded);
-    return read(ptr -> packed == null
-        ? MatcherJava.batchQuery(ptr, encoded, operation.ordinal())
-        : MatcherJava.batchQueryPacked(ptr, packed, operation.ordinal()));
+    return batch(texts,
+        (ptr, rows) -> MatcherJava.batchQuery(ptr, rows, operation.value),
+        (ptr, buffer) -> MatcherJava.batchQueryPacked(ptr, buffer, operation.value));
   }
 
   // Keep the additional packed allocation bounded. Larger batches use byte[][].
@@ -140,20 +145,12 @@ public final class Matcher implements AutoCloseable, Serializable {
 
   /** Checks each input for a match. */
   public boolean[] batchIsMatch(String[] texts) {
-    byte[][] encoded = bytes(texts);
-    byte[] packed = packTexts(encoded);
-    return read(ptr -> packed == null
-        ? MatcherJava.batchIsMatch(ptr, encoded)
-        : MatcherJava.batchIsMatchPacked(ptr, packed));
+    return batch(texts, MatcherJava::batchIsMatch, MatcherJava::batchIsMatchPacked);
   }
 
   /** Returns -1 for each text with no matching rule. */
   public long[] batchFindAny(String[] texts) {
-    byte[][] encoded = bytes(texts);
-    byte[] packed = packTexts(encoded);
-    return read(ptr -> packed == null
-        ? MatcherJava.batchFindAny(ptr, encoded)
-        : MatcherJava.batchFindAnyPacked(ptr, packed));
+    return batch(texts, MatcherJava::batchFindAny, MatcherJava::batchFindAnyPacked);
   }
 
   /** Returns matching IDs for each input. */

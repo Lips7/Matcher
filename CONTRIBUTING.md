@@ -53,7 +53,7 @@ Pre-commit hooks are configured in `.pre-commit-config.yaml`. Run before committ
 prek run
 ```
 
-Hooks run according to the staged file paths: Rust formatting checks, Clippy, documentation builds, and language-specific linters. The Ruff hook can apply fixes. Use `just lint-check` for the repository-wide checks.
+Hooks run according to the staged file paths: Rust formatting checks, Clippy, documentation builds, and language-specific linters. Hooks use the same read-only lint recipes as `just lint-check`. Run `cd matcher_py && uv run ruff check --fix` to apply Python fixes explicitly.
 
 ### Commit Messages
 
@@ -83,6 +83,10 @@ focused diagnostics. `RAYON_NUM_THREADS=4 just bench-batch` reports per-document
 latency, batch throughput on the caller and on one or four workers, and scaling
 relative to the calling thread. The [corpus guide](data/README.md) describes the inputs.
 
+Build timings report the median of five builds after one warmup. Each sample
+excludes dropping the previous matcher. The suite times all four buffer reuse
+methods alongside the allocating queries.
+
 The runner saves results and comparisons under
 `scripts/bench_records/<tier>/<UTC timestamp>/`. It uses the latest compatible
 run of the same tier as the baseline. Positive deltas mean slower or larger.
@@ -99,7 +103,8 @@ runs against temporary copies of both seed corpora.
 ## Release checks
 
 Preview with `scripts/bump-version.sh --dry-run X.Y.Z`. The actual command
-updates manifests, lockfiles, the local Maven project version and the changelog. Check
+reads workspace members with `cargo metadata` and updates manifests, lockfiles,
+the local Maven project version and the changelog. Check
 the diff before committing. Run `just lint-check`, `just test` and
 `just fuzz-smoke` before publishing.
 

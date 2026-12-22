@@ -64,7 +64,8 @@ Use `MatcherBuilder.add_literal(id, transform, text)` to add text containing rul
 ## Error Handling
 
 - Construction raises `ValueError` for invalid JSON, transformations, expressions, or duplicate IDs.
-- Queries operate on the compiled matcher and release the GIL.
+- Native compilation, JSON parsing, queries and serialization for pickle release
+  the GIL. Reading Python dicts and constructing Python results still require it.
 
 ## Contributing
 

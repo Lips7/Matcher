@@ -6,6 +6,8 @@
 
 - Removed Python `Matcher.stats()`, `MatcherStats`, and `Matcher.heap_bytes()`.
   Pickle still stores the canonical rule table, now in deterministic order.
+- Removed the Rust `RuleTable` alias. Pass a nested `HashMap` to `Matcher::new`
+  or use `Matcher::builder()`.
 - Removed the C binding, including its header and native library target.
 - Rust callers can look up metadata with `rule(id)`. The full `rules()` iterator
   is now internal. Enable `diagnostics` for benchmark heap estimates.
@@ -16,6 +18,10 @@
 
 ### Builds and bindings
 
+- Python releases the GIL during native rule compilation, JSON loading and
+  serialization for pickle.
+- Benchmark fingerprints now cover all match ranges. Regenerate local timing
+  baselines with the updated suite.
 - Stable Rust is the default. Non-Apple AArch64 builds can opt into SVE on nightly.
 - Use `just build-java` in place of `just build-native`. Set `java.library.path`
   to the build directory containing the JNI library.

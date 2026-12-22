@@ -25,7 +25,9 @@ fi
 cd "$(dirname "$0")/.."
 python3 - "${1:-}" "$mode" <<'PY'
 import datetime
+import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -71,7 +73,11 @@ changes["Cargo.toml"] = replace_once(changes["Cargo.toml"],
     rf'\g<1>{version}\2', "Cargo.toml dependency")
 
 lock = read("Cargo.lock")
-for package in ("matcher_rs", "matcher_py", "matcher_java"):
+workspace = json.loads(subprocess.check_output([
+    "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
+]))
+for member in workspace["packages"]:
+    package = re.escape(member["name"])
     pattern = rf'(^\[\[package\]\]\nname = "{package}"\nversion = "){re.escape(current)}(")$'
     lock = replace_once(lock, pattern, rf'\g<1>{version}\2', "Cargo.lock")
 changes["Cargo.lock"] = lock

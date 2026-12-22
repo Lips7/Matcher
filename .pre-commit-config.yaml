@@ -1,56 +1,44 @@
 repos:
   - repo: local
     hooks:
-      # Workspace-wide format check — fast (<1s), any .rs change
       - id: cargo-fmt
         name: cargo fmt
-        entry: cargo fmt --all --check
+        entry: just fmt-check
         language: system
         files: \.rs$
         pass_filenames: false
 
-      # Workspace-wide clippy: all features and targets, including internal tools.
       - id: clippy
         name: clippy
-        entry: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        entry: just lint-rs
         language: system
         files: (\.rs$|(^|/)Cargo\.(toml|lock)$)
         pass_filenames: false
 
-      # Workspace-wide doc build
       - id: doc
-        name: doc
-        entry: cargo doc --workspace --all-features --no-deps
+        name: cargo doc
+        entry: just docs
         language: system
         files: ^matcher_rs/
         pass_filenames: false
 
-      # Python: ruff + ty
-      - id: ruff-check
-        name: ruff check
-        entry: bash -c 'cd matcher_py && uv run ruff check --fix'
+      - id: lint-py
+        name: ruff and ty
+        entry: just lint-py
         language: system
-        files: ^matcher_py/.*\.py$
-        pass_filenames: false
-
-      - id: ty-check
-        name: ty check
-        entry: bash -c 'cd matcher_py && uv run ty check'
-        language: system
-        files: ^matcher_py/.*\.py$
+        files: ^matcher_py/.*\.pyi?$
         pass_filenames: false
 
       - id: ty-check-scripts
         name: ty check scripts
-        entry: bash -c 'cd scripts && uv run ty check --config-file ty.toml'
+        entry: just lint-scripts
         language: system
         files: ^scripts/.*\.py$
         pass_filenames: false
 
-      # Java: checkstyle
       - id: checkstyle-matcher-java
         name: java checkstyle
-        entry: bash -c 'cd matcher_java && ./mvnw checkstyle:check'
+        entry: just lint-java
         language: system
         files: ^matcher_java/.*\.java$
         pass_filenames: false

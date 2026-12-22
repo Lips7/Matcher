@@ -1,11 +1,11 @@
 #[path = "batch/fixtures.rs"]
 mod batch_fixtures;
+#[path = "common/build.rs"]
+mod build;
 #[path = "corpus/fixtures.rs"]
 mod corpus;
 #[path = "matrix/fixtures.rs"]
 mod matrix;
-#[path = "matrix/outcome.rs"]
-mod outcome;
 #[path = "corpus/pinned.rs"]
 mod pinned;
 #[path = "corpus/proof.rs"]
@@ -96,15 +96,16 @@ fn bench_docs(
 }
 
 fn build_timed(rules: &[(Transform, u32, String)]) -> (Matcher, u128) {
-    let start = Instant::now();
-    let matcher = black_box(rules)
-        .iter()
-        .fold(Matcher::builder(), |builder, (transform, id, word)| {
-            builder.add_rule(*id, *transform, word)
-        })
-        .build()
-        .expect("valid benchmark rules");
-    (matcher, start.elapsed().as_nanos())
+    let (matcher, samples) = build::measure(|| {
+        black_box(rules)
+            .iter()
+            .fold(Matcher::builder(), |builder, (transform, id, word)| {
+                builder.add_rule(*id, *transform, word)
+            })
+            .build()
+            .expect("valid benchmark rules")
+    });
+    (matcher, samples[2])
 }
 
 fn build_row(suite: &str, case: &str, matcher: &Matcher, ns: u128, proof: u64) {
@@ -165,8 +166,7 @@ fn matrix_cases() {
         let (matcher, ns) = build_timed(&rules);
         matrix::verify(case.name, case.expected, &matcher, &case.text);
         let docs = [case.text.as_str()];
-        validate(&matcher, &docs);
-        let proof = outcome::fingerprint(&matcher, &case.text);
+        let proof = validate(&matcher, &docs);
         build_row("matrix", case.name, &matcher, ns, proof);
         serial("matrix", case.name, &matcher, &docs, proof);
     }

@@ -1,5 +1,6 @@
 use std::fmt;
 
+#[macro_use]
 mod flags;
 pub use flags::Transform;
 

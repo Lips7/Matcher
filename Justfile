@@ -3,6 +3,7 @@ backend := env_var_or_default("MATCHER_BACKEND", "auto")
 forge := env_var_or_default("FORGE", env_var_or_default("HOME", "") / ".forge/bin/forge")
 runner := if backend == "llvm" { "cargo" } else if backend == "forge" { forge } else if backend == "auto" { if path_exists(forge) == "true" { forge } else { "cargo" } } else { error("MATCHER_BACKEND must be auto, forge, or llvm") }
 target_dir := absolute_path(if runner == "cargo" { env_var_or_default("CARGO_TARGET_DIR", justfile_directory() / "target") } else { env_var_or_default("FORGE_TARGET_DIR", justfile_directory() / "target/forge") })
+native_dir := target_dir / 'release'
 compile := 'env CARGO_TARGET_DIR=' + quote(target_dir) + ' ' + quote(runner)
 
 check:
@@ -21,18 +22,18 @@ fmt-check:
 
 lint: lint-check
 
-lint-check: fmt-check lint-rs lint-py lint-java lint-scripts
-    {{compile}} doc --workspace --all-features --no-deps --document-private-items
+lint-check: fmt-check lint-rs lint-py lint-java lint-scripts docs
+
+docs:
+    {{compile}} doc --locked --workspace --all-features --no-deps --document-private-items
 
 lint-rs:
-    {{compile}} clippy -p matcher_rs --all-targets --all-features -- -D warnings
+    {{compile}} clippy --locked --workspace --all-targets --all-features -- -D warnings
 
 lint-py: python-env
-    {{compile}} clippy -p matcher_py -- -D warnings
     cd matcher_py && uv run --no-sync ruff check && uv run --no-sync ty check
 
 lint-java:
-    {{compile}} clippy -p matcher_java -- -D warnings
     cd matcher_java && ./mvnw checkstyle:check
 
 lint-scripts:
@@ -42,7 +43,9 @@ python-env:
     cd matcher_py && uv sync --no-install-project --inexact
 
 build-java:
-    {{compile}} build --release -p matcher_java
+    {{compile}} build --locked --release -p matcher_java
+    mkdir -p target
+    printf '%s\n' {{quote('"-Djava.library.path=' + replace(native_dir, "\\", "/") + '"')}} > target/matcher-java.args
 
 build-py: python-env
     cd matcher_py && CARGO_TARGET_DIR="{{target_dir}}" uv run --no-sync maturin develop --release --locked
@@ -63,13 +66,12 @@ test-bindings: test-py test-java
 
 test-scripts:
     scripts/bump-version.sh --check
-    python3 -m unittest discover -s scripts -p 'test_*.py'
 
 test-py: build-py
     cd matcher_py && uv run --no-sync python -I -m pytest
 
 test-java: build-java
-    cd matcher_java && ./mvnw -Dmatcher.native.dir="{{target_dir}}/release" test
+    cd matcher_java && ./mvnw -Dmatcher.native.dir={{quote(native_dir)}} test
 
 bench:
     python3 scripts/bench.py --runner {{quote(runner)}} --target-dir {{quote(target_dir)}}

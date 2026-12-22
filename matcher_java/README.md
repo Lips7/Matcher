@@ -14,11 +14,14 @@ cd Matcher
 just build-java
 ```
 
-Run `just test-java` to build and exercise the JNI library. For a local JAR,
-run `cd matcher_java && ./mvnw package -DskipTests`. Supply the native library
-directory separately when starting Java. With Cargo use
-`-Djava.library.path=/absolute/path/to/target/release`. With Forge use
-`target/forge/release` instead. The JAR contains only Java classes.
+Run `just test-java` to build and exercise the JNI library. Both Java recipes
+write the selected native library path to `target/matcher-java.args` for VS Code.
+Run `just build-java` again after switching backends or changing target directories.
+
+For a local JAR, run `cd matcher_java && ./mvnw package -DskipTests`. The JAR
+contains only Java classes. From the repository root, start Java with
+`java @target/matcher-java.args` followed by your classpath and main class.
+For other deployments, set `-Djava.library.path` to the JNI library directory.
 
 ## Usage
 

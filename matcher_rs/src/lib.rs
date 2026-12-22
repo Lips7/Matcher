@@ -21,7 +21,7 @@ mod views;
 
 use std::sync::Arc;
 
-pub use builder::{MatcherBuilder, RuleTable};
+pub use builder::MatcherBuilder;
 use compiler::Compiled;
 pub use syntax::RuleError;
 pub use views::Transform;

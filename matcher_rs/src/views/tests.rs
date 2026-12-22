@@ -158,6 +158,17 @@ fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
 }
 
 #[test]
+fn ordered_mask_preserves_every_stage() {
+    for bits in 0..=Transform::all().bits() {
+        let flags = Transform::from_bits_truncate(bits);
+        assert_eq!(
+            Transform::from_ordered(flags.ordered_bits()),
+            flags - Transform::NONE
+        );
+    }
+}
+
+#[test]
 fn names_and_normalization_preserve_iteration() {
     assert_eq!(Transform::default(), Transform::empty());
     assert!(Transform::checked(0).is_err());
@@ -169,6 +180,10 @@ fn names_and_normalization_preserve_iteration() {
     assert_eq!(
         Transform::from_name("VARIANT_NORM_DELETE_NORMALIZE"),
         Some(Transform::VARIANT_NORM_DELETE_NORMALIZE)
+    );
+    assert_eq!(
+        (Transform::ROMANIZE | Transform::DIACRITIC).to_string(),
+        "romanize_diacritic"
     );
     assert_eq!(Transform::DELETE_NORMALIZE.to_string(), "delete_normalize");
     assert_eq!(

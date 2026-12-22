@@ -9,30 +9,29 @@ use super::{
     },
 };
 
-pub(super) const STAGES: [&Mapping; 9] = [
-    &VARIANT,
-    &DELETE,
-    &NORMALIZE,
-    &DIACRITIC,
-    &CONFUSABLE,
-    &NUMBER,
-    &ROMANIZE,
-    &ROMANIZE_CHAR,
-    &EMOJI,
-];
+macro_rules! define_pipeline {
+    ($($flag:ident = $bit:literal => $order:literal: $mapping:ident,)*) => {
+        pub(super) const STAGES: &[&Mapping] = &{
+            let mut stages = [&VARIANT; Transform::all().bits().count_ones() as usize - 1];
+            $(stages[$order - 1] = &$mapping;)*
+            stages
+        };
+
+        impl Transform {
+            pub(super) fn ordered_bits(self) -> u16 {
+                let bits = self.bits();
+                0 $(| (((bits >> $bit) & 1) << $order))*
+            }
+
+            pub(super) fn from_ordered(bits: u16) -> Self {
+                Self::from_bits_retain(0 $(| (((bits >> $order) & 1) << $bit))*)
+            }
+        }
+    };
+}
+transform_stages!(define_pipeline);
 
 impl Transform {
-    // Public bits 4..6 predate bits 7..9. Swap these blocks for execution
-    // and prefix comparisons. The permutation is its own inverse.
-    pub(super) fn ordered_bits(self) -> u16 {
-        let b = self.bits();
-        (b & 0x0e) | ((b & 0x70) << 3) | ((b & 0x380) >> 3)
-    }
-
-    pub(super) fn from_ordered(bits: u16) -> Self {
-        Self::from_bits_retain(Self::from_bits_retain(bits).ordered_bits())
-    }
-
     pub(super) fn protects_emoji(self) -> bool {
         self.contains(Self::EMOJI_NORM) && self.intersects(Self::DELETE | Self::NORMALIZE)
     }
@@ -45,11 +44,16 @@ impl Transform {
             }
             let index = bits.trailing_zeros() as usize - 1;
             bits &= bits - 1;
-            Some(match index {
-                1 if self.contains(Self::EMOJI_NORM) => &DELETE_KEEP_EMOJI,
-                2 if self.contains(Self::EMOJI_NORM) => &NORMALIZE_KEEP_EMOJI,
-                _ => STAGES[index],
-            })
+            let stage = STAGES[index];
+            if self.contains(Self::EMOJI_NORM) {
+                if std::ptr::eq(stage, &DELETE) {
+                    return Some(&DELETE_KEEP_EMOJI);
+                }
+                if std::ptr::eq(stage, &NORMALIZE) {
+                    return Some(&NORMALIZE_KEEP_EMOJI);
+                }
+            }
+            Some(stage)
         })
     }
 

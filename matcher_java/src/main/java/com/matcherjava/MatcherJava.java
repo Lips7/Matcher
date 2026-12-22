@@ -10,9 +10,15 @@ final class MatcherJava {
 
   private MatcherJava() {}
 
-  // Wire order must match Operation in the JNI library.
+  // Wire values must match Operation in the JNI library.
   enum Operation {
-    FIND_ANY, MATCH_IDS, FIND, FIND_ALL
+    FIND_ANY(0), MATCH_IDS(1), FIND(2), FIND_ALL(3);
+
+    final int value;
+
+    Operation(int value) {
+      this.value = value;
+    }
   }
 
   static native long create(byte[] table);

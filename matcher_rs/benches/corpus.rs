@@ -1,3 +1,5 @@
+#[path = "common/build.rs"]
+mod build;
 #[path = "corpus/fixtures.rs"]
 mod fixtures;
 #[path = "corpus/pinned.rs"]
@@ -103,9 +105,12 @@ fn main() {
     }
     // Keep one matcher alive at a time, including during validation and timing.
     for case in cases {
-        let start = Instant::now();
-        let matcher = build(&case);
-        let build_ns = start.elapsed().as_nanos();
+        let (matcher, build_ns) = if verify_only {
+            (build(&case), 0)
+        } else {
+            let (matcher, samples) = build::measure(|| build(&case));
+            (matcher, samples[2])
+        };
         let heap = matcher.heap_bytes();
         let docs: Vec<_> = case.documents.lines().collect();
         assert!(!docs.is_empty(), "empty corpus: {}", case.name);

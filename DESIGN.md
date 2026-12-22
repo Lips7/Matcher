@@ -60,7 +60,9 @@ types and concurrency contract.
 
 ### Binding ownership
 
-Python borrows input strings while the GIL is released. ID queries return
+Python extracts dictionary entries while holding the GIL. Native compilation,
+JSON parsing and pickle table serialization release it. Python borrows input
+strings during queries with the GIL released. ID queries return
 integers. Position queries create Python matches. Only a rule lookup copies
 the associated expression into a Python string.
 Java batches encode each string once. For batches up to 1 MiB including
@@ -154,7 +156,9 @@ flowchart LR
     R --> E[EmojiNorm]
 ```
 
-Only enabled stages run. The pipeline permutes the public mask into execution
+The [stage declarations](matcher_rs/src/views/flags.rs) associate each public
+bit with its execution position and mapping. Only enabled stages run.
+The pipeline permutes the public mask into execution
 order for traversal and shared-prefix comparisons. The two romanization modes
 are alternatives. A combined mask canonicalizes to Romanize. Unchanged text
 can be borrowed.
@@ -383,8 +387,8 @@ single and rotating dictionaries, and both sparse and dense output.
 
 ## Extension guide
 
-- Add transformations in the ordered [pipeline](matcher_rs/src/views/pipeline.rs)
-  and preserve source projection for deletions and expansions.
+- Assign a new public bit and execution position in [flags.rs](matcher_rs/src/views/flags.rs).
+  Preserve source projection for deletions and expansions.
 - Update input identity checks and necessary-substring mappings whenever a
   transformation can change text. Unknown cases must fall back to exact evaluation.
 - Add scanner selection only with explicit eligibility checks and a working general

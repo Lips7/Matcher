@@ -1,19 +1,34 @@
 use bitflags::bitflags;
 
-bitflags! {
-    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-    pub struct Transform: u16 {
-        const NONE = 0b00000001;
-        const VARIANT_NORM = 0b00000010;
-        const DELETE = 0b00000100;
-        const NORMALIZE = 0b00001000;
-        const DELETE_NORMALIZE = Self::DELETE.bits() | Self::NORMALIZE.bits();
-        const VARIANT_NORM_DELETE_NORMALIZE = Self::VARIANT_NORM.bits() | Self::DELETE_NORMALIZE.bits();
-        const ROMANIZE = 0b00010000;
-        const ROMANIZE_CHAR = 0b00100000;
-        const EMOJI_NORM = 0b01000000;
-        const DIACRITIC = 1 << 7;
-        const CONFUSABLE = 1 << 8;
-        const NUMBER = 1 << 9;
-    }
+// Keep public iteration in bit order. Each entry maps a stable wire bit to
+// its one-based execution position and mapping. Bit zero denotes NONE.
+macro_rules! transform_stages {
+    ($define:ident) => {
+        $define! {
+            VARIANT_NORM  = 1 => 1: VARIANT,
+            DELETE        = 2 => 2: DELETE,
+            NORMALIZE     = 3 => 3: NORMALIZE,
+            ROMANIZE      = 4 => 7: ROMANIZE,
+            ROMANIZE_CHAR = 5 => 8: ROMANIZE_CHAR,
+            EMOJI_NORM    = 6 => 9: EMOJI,
+            DIACRITIC     = 7 => 4: DIACRITIC,
+            CONFUSABLE    = 8 => 5: CONFUSABLE,
+            NUMBER        = 9 => 6: NUMBER,
+        }
+    };
 }
+
+macro_rules! define_flags {
+    ($($flag:ident = $bit:literal => $order:literal: $mapping:ident,)*) => {
+        bitflags! {
+            #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+            pub struct Transform: u16 {
+                const NONE = 1;
+                $(const $flag = 1 << $bit;)*
+                const DELETE_NORMALIZE = Self::DELETE.bits() | Self::NORMALIZE.bits();
+                const VARIANT_NORM_DELETE_NORMALIZE = Self::VARIANT_NORM.bits() | Self::DELETE_NORMALIZE.bits();
+            }
+        }
+    };
+}
+transform_stages!(define_flags);

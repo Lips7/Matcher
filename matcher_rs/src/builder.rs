@@ -5,8 +5,6 @@ use crate::{
     compiler::{Compiled, RuleSpec},
 };
 
-pub type RuleTable<'a> = HashMap<Transform, HashMap<RuleId, &'a str>>;
-
 pub struct MatcherBuilder<'a> {
     rules: Vec<RuleSpec<'a>>,
 }

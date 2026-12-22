@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use matcher_rs::{Matcher, MatcherBuilder, RuleId, RuleTable, Transform};
+use matcher_rs::{Matcher, MatcherBuilder, RuleId, Transform};
 
 #[test]
 fn builder_and_table_preserve_result_shape() {
@@ -16,8 +16,7 @@ fn builder_and_table_preserve_result_shape() {
     assert_eq!(matcher.rule(7).unwrap().expression, "hello");
     assert_eq!(matcher.rule(8).unwrap().expression, "world");
     assert_eq!(matcher.rule(9), None);
-    let mut table: RuleTable<'_> = HashMap::new();
-    table.entry(Transform::NONE).or_default().insert(9, "table");
+    let table = HashMap::from([(Transform::NONE, HashMap::from([(9, "table")]))]);
     assert!(Matcher::new(&table).unwrap().is_match("table text"));
 }
 
