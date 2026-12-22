@@ -45,6 +45,7 @@ macro_rules! mapping {
 pub(super) static VARIANT: Mapping = mapping!("variant", Transform::VARIANT);
 pub(super) static DELETE: Mapping = mapping!("delete", Transform::DELETE);
 pub(super) static NORMALIZE: Mapping = mapping!("normalize", Transform::NORMALIZE);
+pub(crate) const NORMALIZE_NONEMPTY: bool = !NORMALIZE.deletes;
 pub(super) static ROMANIZE: Mapping = mapping!("romanize", Transform::ROMANIZE);
 
 // A final variant fold cannot join, create or split ASCII runs.

@@ -19,6 +19,9 @@ pub(crate) enum PlainIndex {
 
 pub(crate) struct PackedRules {
     pub(crate) scan: PlainIndex,
+    // The remainder always uses the general compiler, so nesting stops here.
+    pub(crate) remainder: Option<crate::Matcher>,
+    pub(crate) covered: bool,
     text: String,
     ids: Vec<RuleId>,
     pub(super) by_id: Box<[u32]>,
@@ -33,7 +36,12 @@ impl PackedRules {
         })
     }
 
-    fn new(specs: &mut [RuleSpec<'_>], bytes: u32) -> Result<Self, MatcherError> {
+    fn new(
+        specs: &mut [RuleSpec<'_>],
+        bytes: u32,
+        remainder: Option<crate::Matcher>,
+        covered: bool,
+    ) -> Result<Self, MatcherError> {
         let mut literals: Vec<_> = specs.iter().map(|s| s.text.as_ref()).collect();
         let scan = if let Some(prefix) = PrefixIndex::build(&literals) {
             PlainIndex::Prefix(prefix)
@@ -52,7 +60,9 @@ impl PackedRules {
             }
         };
         let mut text = String::with_capacity(bytes as usize);
-        let mut ids = Vec::with_capacity(specs.len());
+        let mut ids = Vec::with_capacity(
+            specs.len() + remainder.as_ref().map_or(0, |m| m.compiled.rule_count()),
+        );
         let mut literals = Vec::new();
         let mut ends = Vec::with_capacity(specs.len());
         for spec in specs {
@@ -65,11 +75,24 @@ impl PackedRules {
             ids.push(spec.id);
             ends.push(u32::try_from(text.len()).expect("checked packed length"));
         }
+        // Only the first ends.len() IDs have a packed pattern. The suffix
+        // addresses the general rules in their original ID order.
+        if let Some(extra) = &remainder {
+            ids.extend(
+                extra
+                    .compiled
+                    .general_rules()
+                    .iter()
+                    .map(super::CompiledRule::id),
+            );
+        }
         // Packed pattern order differs from the public ID order.
         let mut by_id: Vec<_> = (0..ids.len()).map(|i| i as u32).collect();
         by_id.sort_unstable_by_key(|&i| ids[i as usize]);
         Ok(Self {
             scan,
+            remainder,
+            covered,
             by_id: by_id.into_boxed_slice(),
             text,
             ids,
@@ -79,6 +102,9 @@ impl PackedRules {
     }
 
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
+        if self.remainder.is_some() {
+            return None;
+        }
         match &self.scan {
             PlainIndex::Prefix(_) => None,
             PlainIndex::Split(s) => s.joined.as_ref()?.batch_dfa(),
@@ -102,7 +128,7 @@ impl PackedRules {
     }
 
     pub(crate) fn len(&self) -> usize {
-        self.ids.len()
+        self.ends.len()
     }
 
     #[cfg(feature = "diagnostics")]
@@ -123,7 +149,11 @@ impl PackedRules {
                         .map_or(0, |i| size_of::<Index>() + i.heap_bytes())
             }
         };
-        scan + size_of_val(&*self.by_id)
+        scan + self
+            .remainder
+            .as_ref()
+            .map_or(0, |m| size_of::<Compiled>() + m.heap_bytes())
+            + size_of_val(&*self.by_id)
             + self.text.capacity()
             + self.literals.capacity() * size_of::<u64>()
             + (self.ids.capacity() + self.ends.capacity()) * size_of::<u32>()
@@ -143,6 +173,14 @@ impl PackedRules {
     }
 
     pub(super) fn rule(&self, index: usize) -> crate::Rule<'_> {
+        if index >= self.len() {
+            return self
+                .remainder
+                .as_ref()
+                .unwrap()
+                .compiled
+                .rule_at(index - self.len());
+        }
         let id = self.ids[index];
         crate::Rule {
             id,
@@ -161,27 +199,85 @@ impl PackedRules {
     }
 }
 
-pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, MatcherError> {
-    if specs.len() < 2
-        || specs.iter().any(|spec| {
-            spec.transform != Transform::NONE
-                || spec.text.is_empty()
-                || (spec.kind == RuleKind::Expression && crate::syntax::has_syntax(&spec.text))
+fn raw(spec: &RuleSpec<'_>) -> bool {
+    spec.transform == Transform::NONE
+        && !spec.text.is_empty()
+        && (spec.kind == RuleKind::Literal || !crate::syntax::has_syntax(&spec.text))
+}
+
+// A proof starts at one of its positive terms. If every such term
+// has a lower-ID literal, the literal wins even on an equal span.
+fn covered_by(spec: &RuleSpec<'_>, sorted: &[RuleSpec<'_>]) -> bool {
+    crate::syntax::parse(spec.kind, &spec.text, Transform::NONE).is_ok_and(|segments| {
+        segments.iter().filter(|s| !s.negative).all(|s| {
+            s.alternatives.iter().all(|a| {
+                sorted
+                    .binary_search_by(|p| p.text.as_ref().cmp(&a.literal))
+                    .is_ok_and(|i| sorted[i].id < spec.id)
+            })
         })
-    {
+    })
+}
+
+pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled>, MatcherError> {
+    const MAX_EXTRA: usize = 8;
+    if specs.len() < 2 || specs.len() > u32::MAX as usize {
         return Ok(None);
     }
-
-    let Some(bytes) = PackedRules::text_bytes(specs) else {
+    let budget = if specs.len() >= 4096 { MAX_EXTRA } else { 0 };
+    // Reject large mixed dictionaries without disturbing public ID order.
+    let mut exceptions = [0; MAX_EXTRA];
+    let mut count = 0;
+    for (i, spec) in specs.iter().enumerate() {
+        if !raw(spec) {
+            if count == budget {
+                return Ok(None);
+            }
+            exceptions[count] = i;
+            count += 1;
+        }
+    }
+    let mut n = specs.len();
+    for &i in exceptions[..count].iter().rev() {
+        n -= 1;
+        specs.swap(i, n);
+    }
+    specs[..n].sort_unstable_by(|a, b| a.text.cmp(&b.text).then_with(|| a.id.cmp(&b.id)));
+    let mut unique = 1;
+    for i in 1..n {
+        if specs[unique - 1].text != specs[i].text {
+            specs.swap(unique, i);
+            unique += 1;
+        }
+    }
+    let (main, extra) = specs.split_at(unique);
+    let Some(bytes) = PackedRules::text_bytes(main) else {
+        specs.sort_unstable_by_key(|s| s.id);
         return Ok(None);
     };
-    specs.sort_unstable_by(|a, b| a.text.cmp(&b.text));
-    if specs.windows(2).any(|w| w[0].text == w[1].text) {
-        // The general compiler relies on ascending ID order for tie-breaking.
+    // A separate transform already needs its own view. A second raw scan
+    // must pay for itself by disappearing from witness and first queries.
+    if extra.len() > budget
+        || extra
+            .iter()
+            .any(|s| s.transform == Transform::NONE && !covered_by(s, main))
+    {
         specs.sort_unstable_by_key(|s| s.id);
         return Ok(None);
     }
-    let packed = PackedRules::new(specs, bytes)?;
+    let covered = !extra.is_empty() && extra.iter().all(|s| s.transform == Transform::NONE);
+    let remainder = if extra.is_empty() {
+        None
+    } else {
+        let mut rules = specs.split_off(unique);
+        rules.sort_unstable_by_key(|s| s.id);
+        match Compiled::build_general(rules) {
+            Ok(c) => Some(crate::Matcher { compiled: c.into() }),
+            Err(MatcherError::InvalidRule { .. } | MatcherError::InvalidTransform { .. }) => None,
+            Err(e) => return Err(e),
+        }
+    };
+    let packed = PackedRules::new(specs, bytes, remainder, covered)?;
     Ok(Some(Compiled {
         rules: RuleStore::Plain(packed),
         input: super::InputPlan::Separate,

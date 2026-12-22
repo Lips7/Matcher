@@ -226,7 +226,7 @@ fn direct_queries_agree_with_general_compilation() {
 }
 
 #[test]
-fn duplicates_keep_first_while_syntax_and_shared_literals_use_general_compilation() {
+fn duplicates_keep_first_and_only_covered_syntax_can_be_packed() {
     let mut duplicate = specs();
     duplicate.push(RuleSpec {
         kind: crate::RuleKind::Expression,
@@ -236,14 +236,25 @@ fn duplicates_keep_first_while_syntax_and_shared_literals_use_general_compilatio
     });
     let compiled = Compiled::build(duplicate).unwrap();
     assert_ne!(compiled.rule(0).unwrap().text, "replacement");
-    for expression in ["abc|def", "abc&def", "abc~def", r"\babc", r"abc\b", ""] {
+    for (expression, packed) in [
+        ("abc|def", false),
+        ("abc&def", false),
+        ("abc~def", true),
+        (r"\babc", true),
+        (r"abc\b", true),
+        ("", false),
+    ] {
         let mut words = specs();
         words[0].text = expression.into();
-        assert!(try_build(&mut words).unwrap().is_none());
+        assert_eq!(
+            try_build(&mut words).unwrap().is_some(),
+            packed,
+            "{expression}"
+        );
     }
     let mut same_literal = specs();
     same_literal[0].text = same_literal[1].text.clone();
-    assert!(try_build(&mut same_literal).unwrap().is_none());
+    assert!(try_build(&mut same_literal).unwrap().is_some());
 }
 
 #[test]
@@ -267,7 +278,7 @@ fn packed_words_preserve_every_utf8_boundary() {
     .collect();
     specs.sort_unstable_by(|a, b| a.text.cmp(&b.text));
     let bytes = PackedRules::text_bytes(&specs).unwrap();
-    let packed = PackedRules::new(&mut specs, bytes).unwrap();
+    let packed = PackedRules::new(&mut specs, bytes, None, false).unwrap();
     for (index, spec) in specs.iter().enumerate() {
         let hit = packed.id(index);
         assert_eq!(hit, spec.id);
@@ -332,4 +343,25 @@ fn small_raw_dictionaries_preserve_unicode_and_overlaps() {
     let mut ids: Vec<_> = matcher.match_ids("東京");
     ids.sort_unstable();
     assert_eq!(ids, [2, 4]);
+}
+
+#[test]
+fn covered_remainder_requires_lower_id_raw_terms() {
+    let build = |expression_id, expression| {
+        let builder = (0..4095).fold(
+            Matcher::builder().add_literal(2, Transform::NONE, "gate"),
+            |b, i| b.add_literal(1000 + i, Transform::NONE, format!("token{i:04}")),
+        );
+        builder
+            .add_expression(expression_id, Transform::NONE, expression)
+            .build()
+            .unwrap()
+    };
+    let covered = build(6000, "gate&token0007~veto");
+    let packed = covered.compiled.plain_rules().unwrap();
+    assert!(packed.covered && packed.remainder.is_some());
+    // A lower-ID expression can win an equal-span tie, so it must fall back.
+    let competing = build(1, "gate~veto");
+    assert!(competing.compiled.plain_rules().is_none());
+    assert_eq!(competing.find("gate token0007").unwrap().id, 1);
 }

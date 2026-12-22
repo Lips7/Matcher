@@ -18,6 +18,15 @@ pub fn clear_scratch() {
 }
 
 impl Matcher {
+    fn competing(&self) -> Option<&Matcher> {
+        let rules = self.compiled.plain_rules()?;
+        if rules.covered {
+            None
+        } else {
+            rules.remainder.as_ref()
+        }
+    }
+
     /// Returns whether any rule is satisfied by `text`.
     pub fn is_match(&self, text: &str) -> bool {
         if text.is_empty() {
@@ -25,7 +34,7 @@ impl Matcher {
         }
         if let Some(found) = self.compiled.literal_exists(text) {
             observe!(LiteralQueries);
-            return found;
+            return found || self.competing().is_some_and(|m| m.is_match(text));
         }
         self.any_nonempty(text).is_some()
     }
@@ -42,7 +51,10 @@ impl Matcher {
     fn any_nonempty(&self, text: &str) -> Option<RuleId> {
         if self.compiled.literal_queries() {
             observe!(LiteralQueries);
-            return self.compiled.any_literal(text);
+            return self
+                .compiled
+                .any_literal(text)
+                .or_else(|| self.competing()?.find_any(text));
         }
         observe!(GeneralQueries);
         SCRATCH.with_borrow_mut(|scratch| self.compiled.any(text, scratch))
@@ -67,7 +79,14 @@ impl Matcher {
         }
         if self.compiled.literal_queries() {
             observe!(LiteralQueries);
+            let start = output.len();
             LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
+            if let Some(rules) = self.compiled.plain_rules()
+                && let Some(extra) = &rules.remainder
+                && (!rules.covered || output.len() > start)
+            {
+                extra.append_match_ids(text, output);
+            }
             return;
         }
         observe!(GeneralQueries);
@@ -82,7 +101,32 @@ impl Matcher {
         }
         if self.compiled.literal_queries() {
             observe!(LiteralQueries);
-            return self.compiled.first_literal(text);
+            let first = self.compiled.first_literal(text);
+            let Some(extra) = self.competing() else {
+                return first;
+            };
+            // Without deletions each matching output byte accounts for
+            // at most one source scalar. Include all ties at the best start.
+            let text = if let Some(hit) = first
+                && let [group] = extra.compiled.groups.as_slice()
+                && group.literal_only()
+                && group.pipeline == crate::Transform::NORMALIZE
+                && crate::views::NORMALIZE_NONEMPTY
+            {
+                let limit = if hit.start == 0 {
+                    hit.end
+                } else {
+                    hit.start
+                        .saturating_add(group.index.max_pattern_len().saturating_mul(4))
+                };
+                &text[..text.floor_char_boundary(limit)]
+            } else {
+                text
+            };
+            return first
+                .into_iter()
+                .chain(extra.find(text))
+                .min_by_key(|m| (m.start, m.end, m.id));
         }
         observe!(GeneralQueries);
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
@@ -113,9 +157,15 @@ impl Matcher {
             output.extend(self.find(text));
         } else if let Some(rules) = self.compiled.plain_rules() {
             observe!(LiteralQueries);
+            let start = output.len();
             LITERAL_BITS.with_borrow_mut(|bits| {
                 self.compiled.plain_positions(text, rules, bits, output);
             });
+            if let Some(extra) = &rules.remainder
+                && (!rules.covered || output.len() > start)
+            {
+                extra.append_find_all(text, output);
+            }
         } else if self.compiled.independent_literals() {
             observe!(LiteralQueries);
             self.compiled.independent_positions(text, output);

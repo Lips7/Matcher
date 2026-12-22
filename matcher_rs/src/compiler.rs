@@ -249,7 +249,10 @@ impl Compiled {
         {
             return Ok(compiled);
         }
+        Self::build_general(specs)
+    }
 
+    fn build_general(specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         let mut rules = Vec::with_capacity(specs.len());
         let mut parsed = Vec::with_capacity(specs.len());
         let mut pipelines = BTreeMap::<Transform, Vec<usize>>::new();
@@ -339,7 +342,7 @@ impl Compiled {
     pub(crate) fn rule_count(&self) -> usize {
         match &self.rules {
             RuleStore::General(rules) => rules.len(),
-            RuleStore::Plain(rules) => rules.len(),
+            RuleStore::Plain(rules) => rules.by_id.len(),
         }
     }
 

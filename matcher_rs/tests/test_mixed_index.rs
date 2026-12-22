@@ -160,3 +160,140 @@ fn dfa_seed_preserves_original_ids_and_earliest_overlap() {
         ]
     );
 }
+
+#[test]
+fn raw_and_general_rules_preserve_public_results() {
+    use matcher_rs::{MatcherBuilder, RuleKind};
+
+    let raw = |builder: MatcherBuilder<'static>| {
+        (0..4096).rev().fold(builder, |b, i| {
+            b.add_literal(1000 + i, Transform::NONE, format!("token{i:04}"))
+        })
+    };
+    let general = |b: MatcherBuilder<'static>| {
+        b.add_literal(1, Transform::NONE, "gate")
+            .add_literal(2, Transform::NONE, "token0007")
+            .add_expression(3, Transform::NONE, "token0007")
+            .add_expression(4, Transform::NONE, "gate&token0007~veto")
+            .add_literal(5, Transform::NORMALIZE, "alpha")
+    };
+    let raw_only = raw(Matcher::builder()).build().unwrap();
+    let general_only = general(Matcher::builder()).build().unwrap();
+    let combined = general(raw(Matcher::builder())).build().unwrap();
+    let late_veto = format!("gate token0007 {}veto", ".".repeat(8192));
+    let docs = [
+        "猫token0007 token4095",
+        "gate token0007",
+        &late_veto,
+        "ＡＬＰＨＡ token0007",
+        "missing",
+        "",
+        "gate only",
+        "token0007",
+        "veto gate token0007",
+        "token4095",
+        "alpha",
+        "nothing here",
+    ];
+    let mut expected_ids = Vec::new();
+    let mut expected_first = Vec::new();
+    for doc in docs {
+        let mut expected = raw_only.find_all(doc);
+        expected.extend(general_only.find_all(doc));
+        expected.sort_unstable_by_key(|h| h.id);
+        let mut actual = combined.find_all(doc);
+        actual.sort_unstable_by_key(|h| h.id);
+        assert_eq!(actual, expected);
+        let first = expected
+            .iter()
+            .min_by_key(|h| (h.start, h.end, h.id))
+            .copied();
+        assert_eq!(combined.find(doc), first);
+        assert_eq!(combined.is_match(doc), first.is_some());
+        let ids: Vec<_> = expected.iter().map(|h| h.id).collect();
+        assert_eq!(keys(&combined.match_ids(doc)), ids);
+        if let Some(id) = combined.find_any(doc) {
+            assert!(ids.contains(&id));
+        } else {
+            assert!(ids.is_empty());
+        }
+        expected_ids.push(ids);
+        expected_first.push(first);
+    }
+    assert_eq!(combined.find(docs[0]).unwrap().id, 2);
+    assert!(!expected_ids[2].contains(&4));
+    assert_eq!(combined.batch_find(&docs), expected_first);
+    assert_eq!(
+        combined
+            .batch_match_ids(&docs)
+            .iter()
+            .map(|ids| keys(ids))
+            .collect::<Vec<_>>(),
+        expected_ids
+    );
+    for (id, kind, transform, text) in [
+        (1, RuleKind::Literal, Transform::NONE, "gate"),
+        (2, RuleKind::Literal, Transform::NONE, "token0007"),
+        (3, RuleKind::Expression, Transform::NONE, "token0007"),
+        (
+            4,
+            RuleKind::Expression,
+            Transform::NONE,
+            "gate&token0007~veto",
+        ),
+        (5, RuleKind::Literal, Transform::NORMALIZE, "alpha"),
+        (1007, RuleKind::Literal, Transform::NONE, "token0007"),
+    ] {
+        let rule = combined.rule(id).unwrap();
+        assert_eq!(
+            (rule.id, rule.kind, rule.transform, rule.text),
+            (id, kind, transform, text)
+        );
+    }
+    #[cfg(feature = "serde")]
+    {
+        let json = serde_json::to_value(&combined).unwrap();
+        let rows = json.as_array().unwrap();
+        let ids: Vec<_> = rows.iter().map(|r| r["id"].as_u64().unwrap()).collect();
+        assert_eq!(ids, (1..=5).chain(1000..5096).collect::<Vec<_>>());
+        assert!(rows[0].get("literal").is_some());
+        assert!(rows[2].get("expression").is_some());
+        let restored: Matcher = serde_json::from_value(json).unwrap();
+        assert_eq!(restored.batch_find(&docs), expected_first);
+    }
+}
+
+#[test]
+fn normalized_proof_can_precede_or_tie_raw_proofs() {
+    let matcher = (0..4095)
+        .fold(Matcher::builder(), |b, i| {
+            b.add_literal(1000 + i, Transform::NONE, format!("token{i:04}"))
+        })
+        .add_literal(6000, Transform::NONE, "alpha token0007 omega")
+        .add_literal(1, Transform::NORMALIZE, "alpha token0007 omega")
+        .build()
+        .unwrap();
+    for (doc, raw_token, raw_phrase) in [
+        ("ＡＬＰＨＡ token0007 ＯＭＥＧＡ", true, false),
+        ("alpha token0007 omega", true, true),
+        ("ＡＬＰＨＡ ＴＯＫＥＮ０００７ ＯＭＥＧＡ", false, false),
+    ] {
+        let mut expected = vec![(1, 0, doc.len())];
+        if raw_token {
+            let start = doc.find("token0007").unwrap();
+            expected.push((1007, start, start + "token0007".len()));
+        }
+        if raw_phrase {
+            expected.push((6000, 0, doc.len()));
+        }
+        let mut hits: Vec<_> = matcher
+            .find_all(doc)
+            .into_iter()
+            .map(|h| (h.id, h.start, h.end))
+            .collect();
+        hits.sort_unstable();
+        assert_eq!(hits, expected);
+        let first = matcher.find(doc).unwrap();
+        assert_eq!((first.id, first.start, first.end), (1, 0, doc.len()));
+    }
+}

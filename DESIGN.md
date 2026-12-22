@@ -120,8 +120,26 @@ General rules are sorted by ID. A stable sort by literal keeps subscribers
 in ID order, so equal source ranges choose the smallest ID. The packed
 compiler stores original text and uses a bit per entry to distinguish literal
 inputs from expressions, omitting the bitmap for expression-only dictionaries.
-The packed store owns its search plan directly. It has no transform groups or
-subscriber lists.
+The packed store owns its search plan directly. Its main index has one
+pattern per distinct raw literal and no subscriber lists.
+
+With unique rule IDs and at least 4096 input rules, the compiler may keep
+up to eight exceptions in a separate general plan. Repeated raw literals
+leave the smallest ID in the main index. Each positive alternative of a
+raw exception must also have a lower-ID literal in that index. A proof
+starts at one of these occurrences, so a literal always beats or ties
+its span and wins any ID tie. Independent raw expressions retain the
+shared general scanner. Transformed rules can compete from a separate view.
+
+If every exception is covered, only exhaustive queries with a main hit
+need the general plan. Otherwise each plan can supply a witness and
+`find` compares their winners. For an unguarded Normalize literal group
+without deletions, each output byte can consume at most four source bytes.
+The main winner's start plus four times the maximum pattern length then
+bounds the competing scan. At start zero, the winner's end suffices.
+Disjoint rule IDs allow appending both result sets after releasing each
+scratch borrow. Batch queries use this same per-document path when a
+remainder exists. One sorted ID index covers both sets of metadata.
 
 Compilation separates three decisions.
 

@@ -119,6 +119,9 @@ impl PrefixIndex {
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let bytes = text.as_bytes();
+        if bytes.len() >= 256 && bytes[0].is_ascii() && text.is_ascii() {
+            return ControlFlow::Continue(());
+        }
         let mut verify = |pos: usize, short: usize| {
             let tail = &bytes[pos..];
             let short = short >> 1;

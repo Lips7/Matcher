@@ -26,7 +26,7 @@ pub struct GroupInfo {
 /// Describe compiled choices without formatting rule contents or index tables.
 pub fn plan(matcher: &Matcher) -> Plan {
     let compiled = &matcher.compiled;
-    let evaluation = match compiled.evaluation_plan {
+    let mut evaluation = match compiled.evaluation_plan {
         EvaluationPlan::Literals => "literals",
         EvaluationPlan::IndependentLiterals => "independent-literals",
         EvaluationPlan::Direct => "direct",
@@ -68,6 +68,14 @@ pub fn plan(matcher: &Matcher) -> Plan {
         })
         .collect();
     if let Some(rules) = compiled.plain_rules() {
+        if let Some(extra) = &rules.remainder {
+            evaluation = if rules.covered {
+                "packed-covered"
+            } else {
+                "packed-mixed"
+            };
+            groups.extend(plan(extra).groups);
+        }
         groups.push(GroupInfo {
             strategy: "packed",
             scanner: match &rules.scan {
