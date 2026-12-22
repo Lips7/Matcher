@@ -2,18 +2,26 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Transform(pub(crate) u16);
 
-// Bit positions are execution order.
+// Declaration order defines execution. Explicit bit numbers are the wire format.
+// An optional mapping after => replaces the ordinary one when EMOJI is enabled.
 macro_rules! transform_stages {
     ($define:ident) => {
         $define! {
-            VARIANT = 0, DELETE = 1, NORMALIZE = 2, DIACRITIC = 3,
-            CONFUSABLE = 4, DIGIT = 5, ROMANIZE = 6, ROMANIZE_COMPACT = 7, EMOJI = 8,
+            DELETE = 1 => DELETE_KEEP_EMOJI,
+            NORMALIZE = 2 => NORMALIZE_KEEP_EMOJI,
+            VARIANT = 0,
+            DIGIT = 5,
+            ROMANIZE = 6 => ROMANIZE_WITH_EMOJI,
+            ROMANIZE_COMPACT = 7,
+            EMOJI = 8,
+            DIACRITIC = 3,
+            CONFUSABLE = 4,
         }
     };
 }
 
 macro_rules! define_flags {
-    ($($flag:ident = $bit:literal,)*) => {
+    ($($flag:ident = $bit:literal $(=> $emoji:ident)?,)*) => {
         impl Transform {
             pub const NONE: Self = Self(0);
             $(pub const $flag: Self = Self(1 << $bit);)*
@@ -63,12 +71,5 @@ impl std::ops::BitAnd for Transform {
     type Output = Self;
     fn bitand(self, rhs: Self) -> Self {
         Self(self.0 & rhs.0)
-    }
-}
-
-impl std::ops::Sub for Transform {
-    type Output = Self;
-    fn sub(self, rhs: Self) -> Self {
-        Self(self.0 & !rhs.0)
     }
 }

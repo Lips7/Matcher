@@ -23,33 +23,55 @@ impl<'a> MatcherBuilder<'a> {
     /// Parse an expression with alternatives, conjunctions, vetoes and counts.
     #[must_use]
     pub fn add_expression(
-        mut self,
+        self,
         id: RuleId,
-        transform: impl Into<u16>,
+        transform: Transform,
         expression: impl Into<Cow<'a, str>>,
     ) -> Self {
-        self.rules.push(RuleSpec {
-            kind: RuleKind::Expression,
-            transform: Transform(transform.into()),
-            id,
-            text: expression.into(),
-        });
-        self
+        self.push(id, transform, RuleKind::Expression, expression.into())
     }
 
     /// Treat all characters as text, including operators and braces.
+    ///
+    /// ```compile_fail
+    /// matcher_rs::Matcher::builder().add_literal(1, true, "text");
+    /// ```
     #[must_use]
     pub fn add_literal(
-        mut self,
+        self,
         id: RuleId,
-        transform: impl Into<u16>,
+        transform: Transform,
         literal: impl Into<Cow<'a, str>>,
     ) -> Self {
+        self.push(id, transform, RuleKind::Literal, literal.into())
+    }
+
+    // Binding input stays unvalidated until the entire dictionary is built.
+    #[cfg(feature = "bindings")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn add_raw(
+        self,
+        id: RuleId,
+        bits: u16,
+        kind: RuleKind,
+        text: impl Into<Cow<'a, str>>,
+    ) -> Self {
+        self.push(id, Transform(bits), kind, text.into())
+    }
+
+    fn push(
+        mut self,
+        id: RuleId,
+        transform: Transform,
+        kind: RuleKind,
+        text: Cow<'a, str>,
+    ) -> Self {
         self.rules.push(RuleSpec {
-            kind: RuleKind::Literal,
             id,
-            transform: Transform(transform.into()),
-            text: literal.into(),
+            transform,
+            kind,
+            text,
         });
         self
     }

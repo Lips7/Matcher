@@ -1,6 +1,6 @@
 # Matcher Python Bindings
 
-Python bindings for [Matcher](https://github.com/Lips7/Matcher). See the [matching contract](../DESIGN.md) and [type stubs](./matcher_py.pyi).
+Python bindings for [Matcher](https://github.com/Lips7/Matcher). See the [public matching contract](../matcher_rs/README.md) and [type stubs](./matcher_py.pyi).
 
 ## Installation
 
@@ -58,3 +58,5 @@ to parse them. See the [expression and transform contract](../matcher_rs/README.
 `is_match`, `find_any`, `match_ids`, `find` and `find_all` release the GIL. Their `batch_` counterparts preserve input order. Queries can run concurrently on the same matcher.
 
 Invalid JSON and out-of-range integers raise `ValueError`. IDs and transform masks must be integers, and booleans are rejected.
+
+For type annotations, import `LiteralRule`, `ExpressionRule` or their union `RuleInput` from `matcher_py`. These describe the dictionaries accepted by `Matcher.from_rules`. Batch queries accept sequences of strings.

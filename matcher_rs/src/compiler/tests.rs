@@ -77,7 +77,10 @@ fn shared_literal_plan_requires_one_common_first_stage() {
         )
         .unwrap()
     };
-    let shared = build(&[P::VARIANT | P::NORMALIZE, P::VARIANT | P::ROMANIZE_COMPACT]);
+    let shared = build(&[
+        P::NORMALIZE | P::VARIANT,
+        P::NORMALIZE | P::ROMANIZE_COMPACT,
+    ]);
     assert!(shared.shared_literal_views());
     for text in [
         "",

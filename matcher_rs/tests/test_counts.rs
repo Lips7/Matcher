@@ -178,3 +178,25 @@ fn invalid_bounds_and_forbidden_alternatives_do_not_claim_ids() {
         .unwrap();
     assert!(matcher.is_match("cat"));
 }
+
+#[test]
+fn boundaries_and_contained_count_limits_are_normalized() {
+    for (flags, expression) in [
+        (T::NONE, r"!~\b!"),
+        (T::NONE, r"!{2}&\b!{1}"),
+        (T::NORMALIZE, r"！~\b!"),
+        (T::NONE, "a{2}&a|b{0,1}"),
+        (T::NONE, "a|b{2}&a{0}&b{0,1}"),
+        (T::NONE, r"\ba\b{2}&a{0,1}"),
+    ] {
+        let matcher = Matcher::builder()
+            .add_expression(1, flags, expression)
+            .add_literal(1, T::NONE, "fallback")
+            .build()
+            .unwrap();
+        assert_eq!(matcher.rule(1).unwrap().text, "fallback", "{expression}");
+    }
+    check(T::NONE, "a|b{2}&a{0,1}", "bb", Some("bb"));
+    check(T::NONE, r"a{2,}&\ba{0,1}", "aaa", Some("aa"));
+    check(T::NONE, r"\b!\b", "a!b", Some("!"));
+}

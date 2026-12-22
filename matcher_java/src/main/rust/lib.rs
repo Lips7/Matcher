@@ -159,13 +159,13 @@ fn build_rules(mut bytes: &[u8]) -> JniResult<Matcher> {
         let (header, rest) = bytes.split_at_checked(7).ok_or_else(invalid)?;
         let id = u32::from_be_bytes(header[0..4].try_into().unwrap());
         let bits = u16::from_be_bytes(header[4..6].try_into().unwrap());
-        let transform = bits;
         let (text, rest) = take_text(rest)?;
-        builder = match header[6] {
-            0 => builder.add_expression(id, transform, text),
-            1 => builder.add_literal(id, transform, text),
+        let kind = match header[6] {
+            0 => RuleKind::Expression,
+            1 => RuleKind::Literal,
             _ => return Err(invalid()),
         };
+        builder = builder.add_raw(id, bits, kind, text);
         bytes = rest;
     }
     builder

@@ -20,8 +20,12 @@ impl Transform {
             .ok_or(crate::MatcherError::InvalidTransform { bits })
     }
 
+    pub(crate) const fn without(self, flags: Self) -> Self {
+        Self(self.bits() & !flags.bits())
+    }
+
     pub(crate) fn literal_pipeline(self) -> Self {
-        self - Self::DELETE
+        self.without(Self::DELETE)
     }
 }
 

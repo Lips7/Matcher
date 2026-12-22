@@ -9,7 +9,7 @@ import pytest
 from matcher_py import Matcher, MatcherBuilder, RuleKind, Transform
 
 if TYPE_CHECKING:
-    from matcher_py import _ExpressionRule, _LiteralRule
+    from matcher_py import ExpressionRule, LiteralRule
 
 
 def test_rule_list_requires_named_fields():
@@ -82,7 +82,7 @@ def test_batches_and_threads():
 
 
 def test_json_and_pickle():
-    rules: list[_LiteralRule | _ExpressionRule] = [
+    rules: list[LiteralRule | ExpressionRule] = [
         {"id": 0, "transform": Transform.NONE, "literal": "AT&T"},
         {"id": 2**32 - 1, "transform": Transform.NORMALIZE, "expression": "cat|dog"},
     ]
@@ -137,7 +137,7 @@ def test_expressions(expression, text, expected):
     (Transform.DIGIT, "1", "一", True),
 ])
 def test_transforms(transform, rule, text, expected):
-    rules: list[_LiteralRule | _ExpressionRule] = [{"id": 1, "transform": transform, "literal": rule}]
+    rules: list[LiteralRule | ExpressionRule] = [{"id": 1, "transform": transform, "literal": rule}]
     for matcher in (Matcher.from_rules(rules), Matcher(json.dumps(rules).encode())):
         assert matcher.is_match(text) is expected
         metadata = matcher.rule(1)
@@ -404,7 +404,7 @@ def test_no_legacy_api():
 def test_rule_fallback_and_generated_boundaries(capfd):
     mask = Transform.ROMANIZE | Transform.EMOJI
     assert Transform.NONE in mask
-    rows: list[_LiteralRule | _ExpressionRule] = [
+    rows: list[LiteralRule | ExpressionRule] = [
         {"id": 1, "transform": 0, "expression": "a|b~a~b"},
         {"id": 1, "transform": mask, "literal": "西安"},
         {"id": 2, "transform": 0, "expression": "x{0,4294967295}&x{1}"},
@@ -419,3 +419,35 @@ def test_rule_fallback_and_generated_boundaries(capfd):
     assert warnings.count("skipped 2 rules") == 2
     assert "rule 1: conflicting occurrence limits" in warnings
     assert "rule 2: invalid occurrence count" in warnings
+
+
+def test_public_rule_types_and_batch_sequences():
+    from typing import Any, cast
+
+    from matcher_py import ExpressionRule, LiteralRule, Match, Rule, RuleInput
+
+    assert set(LiteralRule.__annotations__) == {"id", "transform", "literal"}
+    assert set(ExpressionRule.__annotations__) == {"id", "transform", "expression"}
+    assert RuleInput is not None
+    matcher = make_matcher()
+    assert matcher.batch_is_match(("hello world", "")) == [True, False]
+    for value_type in (Match, Rule):
+        with pytest.raises(TypeError):
+            cast(Any, value_type)()
+
+
+def test_mask_stability_and_composed_inputs():
+    from matcher_py import ExpressionRule, LiteralRule, RuleInput
+
+    rules: list[RuleInput] = [
+        ExpressionRule(id=1, transform=0, expression=r"!~\b!"),
+        LiteralRule(id=1, transform=5, literal="车"),
+        ExpressionRule(id=2, transform=0, expression="a{2}&a|b{0,1}"),
+        LiteralRule(id=2, transform=264, literal="pinata"),
+        LiteralRule(id=3, transform=72, literal="xi an"),
+    ]
+    for m in (Matcher.from_rules(rules), Matcher(json.dumps(rules).encode())):
+        assert m.batch_match_ids(("\uf902", "🪅", "西\u0301安")) == [[1], [2], [3]]
+        first, second = m.rule(1), m.rule(2)
+        assert first is not None and first.transform == Transform.VARIANT | Transform.NORMALIZE
+        assert second is not None and second.transform == Transform.EMOJI | Transform.DIACRITIC

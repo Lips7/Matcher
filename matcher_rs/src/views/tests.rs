@@ -159,9 +159,11 @@ fn identity_projection_preserves_equal_width_scalars_but_not_expansions() {
 
 #[test]
 fn flags_match_stage_order() {
-    for (bit, stage) in pipeline::STAGES.iter().enumerate() {
-        let flag = Transform::checked(1 << bit).unwrap();
-        assert!(std::ptr::eq(flag.stages().next().unwrap(), *stage));
+    for stage in pipeline::STAGES {
+        assert!(std::ptr::eq(
+            stage.flag.stages().next().unwrap(),
+            stage.mapping
+        ));
     }
     assert!(Transform::DELETE.contains(Transform::NONE));
     assert_eq!(Transform::DELETE.to_string(), "delete");
@@ -170,7 +172,7 @@ fn flags_match_stage_order() {
     assert_eq!(Transform::NONE.to_string(), "none");
     assert_eq!(
         (Transform::ROMANIZE | Transform::DIACRITIC).to_string(),
-        "diacritic_romanize"
+        "romanize_diacritic"
     );
     assert!(Transform::checked(512).is_err());
     assert!(Transform::checked(192).is_err());
@@ -236,7 +238,7 @@ fn fused_folds_match_staged_projection_for_every_mapped_scalar() {
         .map(|&(_, t)| t)
         .filter(|&t| folds.contains(t))
     {
-        let flags = folds - removed;
+        let flags = folds.without(removed);
         assert_eq!(flags.apply(&text), flags.projected(&text).text);
     }
 }
@@ -282,19 +284,19 @@ fn reverse_source_ranges_match_projection() {
 #[test]
 fn stages_preserve_order_for_all_retained_bits() {
     let ordered = [
-        (Transform::VARIANT, &VARIANT),
         (Transform::DELETE, &DELETE),
         (Transform::NORMALIZE, &NORMALIZE),
-        (Transform::DIACRITIC, &mapping::DIACRITIC),
-        (Transform::CONFUSABLE, &mapping::CONFUSABLE),
+        (Transform::VARIANT, &VARIANT),
         (Transform::DIGIT, &mapping::DIGIT),
         (Transform::ROMANIZE, &ROMANIZE),
         (Transform::ROMANIZE_COMPACT, &ROMANIZE_COMPACT),
         (Transform::EMOJI, &EMOJI),
+        (Transform::DIACRITIC, &mapping::DIACRITIC),
+        (Transform::CONFUSABLE, &mapping::CONFUSABLE),
     ];
     for bits in 0..=Transform::MASK {
         let transform = Transform(bits);
-        let expected: Vec<_> = ordered
+        let mut expected: Vec<_> = ordered
             .iter()
             .filter(|(flag, _)| transform.contains(*flag))
             .map(|(flag, stage)| match *flag {
@@ -310,6 +312,11 @@ fn stages_preserve_order_for_all_retained_bits() {
                 _ => *stage,
             })
             .collect();
+        if transform.contains(Transform::DIACRITIC)
+            && let Some(index) = expected.iter().position(|stage| stage.spaced())
+        {
+            expected.insert(index, &mapping::COMBINING_MARKS);
+        }
         let actual: Vec<_> = transform.stages().collect();
         assert_eq!(actual.len(), expected.len(), "{bits:#010b}");
         assert!(
@@ -320,4 +327,40 @@ fn stages_preserve_order_for_all_retained_bits() {
             "{bits:#010b}"
         );
     }
+}
+
+#[test]
+fn compatibility_and_variant_maps_reach_a_common_form() {
+    let flags = Transform::NORMALIZE | Transform::VARIANT;
+    for table in [
+        include_str!("../../process_map/NORMALIZE.txt"),
+        include_str!("../../process_map/VARIANT.txt"),
+    ] {
+        for row in table.lines() {
+            let (key, _) = row.split_once('\t').unwrap();
+            let once = flags.apply(key);
+            assert_eq!(flags.apply(&once), once, "{key:?}");
+        }
+    }
+}
+
+#[test]
+fn flag_numbers_are_stable_independently_of_order() {
+    for (bit, flag) in [
+        Transform::VARIANT,
+        Transform::DELETE,
+        Transform::NORMALIZE,
+        Transform::DIACRITIC,
+        Transform::CONFUSABLE,
+        Transform::DIGIT,
+        Transform::ROMANIZE,
+        Transform::ROMANIZE_COMPACT,
+        Transform::EMOJI,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(flag.bits(), 1 << bit);
+    }
+    assert_eq!(Transform::FLAGS.len(), pipeline::STAGES.len() + 1);
 }

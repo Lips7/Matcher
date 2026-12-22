@@ -2,16 +2,17 @@ pub(crate) mod required;
 use super::{TextBuffer, Transform};
 
 #[derive(Clone, Copy)]
-enum EmojiPolicy {
+enum MappingPolicy {
     Ordinary,
-    Preserve,
-    StripModifiers,
+    PreserveEmoji,
+    Compact,
+    DeletionsOnly,
+    StripEmojiModifiers,
 }
 
 pub(super) struct Mapping {
     pub(super) ascii_keys: bool,
-    emoji: EmojiPolicy,
-    unpad: bool,
+    policy: MappingPolicy,
     bit: u16,
     top: &'static [[u8; 2]],
     pages: &'static [[u8; 2]],
@@ -44,26 +45,32 @@ pub(super) static NORMALIZE: Mapping = mapping!("normalize", Transform::NORMALIZ
 pub(super) static ROMANIZE: Mapping = mapping!("romanize", Transform::ROMANIZE.bits());
 pub(super) static ROMANIZE_COMPACT: Mapping = Mapping {
     bit: Transform::ROMANIZE_COMPACT.bits(),
-    unpad: true,
+    policy: MappingPolicy::Compact,
     ..ROMANIZE
 };
 pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI.bits());
 
 pub(super) static DIACRITIC: Mapping = mapping!("diacritic", Transform::DIACRITIC.bits());
+// Only drop combining marks before tokenization. The full stage also
+// folds Latin letters in generated names, e.g. piñata.
+pub(super) static COMBINING_MARKS: Mapping = Mapping {
+    policy: MappingPolicy::DeletionsOnly,
+    ..DIACRITIC
+};
 pub(super) static CONFUSABLE: Mapping = mapping!("confusable", Transform::CONFUSABLE.bits());
 pub(super) static DIGIT: Mapping = mapping!("digit", Transform::DIGIT.bits());
 // Strip invisible modifiers before deciding where syllables meet. Emoji
 // names are still rendered by the final stage.
 pub(super) static ROMANIZE_WITH_EMOJI: Mapping = Mapping {
-    emoji: EmojiPolicy::StripModifiers,
+    policy: MappingPolicy::StripEmojiModifiers,
     ..ROMANIZE
 };
 pub(super) static DELETE_KEEP_EMOJI: Mapping = Mapping {
-    emoji: EmojiPolicy::Preserve,
+    policy: MappingPolicy::PreserveEmoji,
     ..DELETE
 };
 pub(super) static NORMALIZE_KEEP_EMOJI: Mapping = Mapping {
-    emoji: EmojiPolicy::Preserve,
+    policy: MappingPolicy::PreserveEmoji,
     ..NORMALIZE
 };
 
@@ -98,7 +105,7 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
 }
 
 impl Transform {
-    // These four scalar folds run in ascending flag order. Skip untouched runs
+    // These four scalar folds run in pipeline order. Skip untouched runs
     // and feed replacements only through the remaining folds.
     pub(super) fn fold_into(self, text: &str, output: &mut String) {
         let mut cursor = 0;
@@ -107,10 +114,15 @@ impl Transform {
             if mask == 0 {
                 continue;
             }
-            for stage in Self(mask).stages() {
+            let mut rest = self;
+            for stage in self.enabled() {
+                rest = rest.without(stage.flag);
+                if stage.flag.bits() & mask == 0 {
+                    continue;
+                }
+                let stage = stage.mapping;
                 if let Some(value) = stage.replacement(ch) {
                     output.push_str(&text[cursor..offset]);
-                    let rest = Self(self.bits() & !(stage.bit | (stage.bit - 1)));
                     if rest.is_empty() {
                         output.push_str(value);
                     } else {
@@ -166,8 +178,7 @@ impl Mapping {
         Self {
             bit,
             ascii_keys,
-            emoji: EmojiPolicy::Ordinary,
-            unpad: false,
+            policy: MappingPolicy::Ordinary,
             top,
             pages,
             offsets,
@@ -177,9 +188,10 @@ impl Mapping {
 
     #[inline]
     pub(super) fn replacement(&self, ch: char) -> Option<&'static str> {
-        match self.emoji {
-            EmojiPolicy::Preserve if EMOJI.lookup(ch).is_some() => return None,
-            EmojiPolicy::StripModifiers if EMOJI.lookup(ch) == Some("") => return Some(""),
+        match self.policy {
+            MappingPolicy::DeletionsOnly => return self.lookup(ch).filter(|v| v.is_empty()),
+            MappingPolicy::PreserveEmoji if EMOJI.lookup(ch).is_some() => return None,
+            MappingPolicy::StripEmojiModifiers if EMOJI.lookup(ch) == Some("") => return Some(""),
             _ => {}
         }
         let code = ch as usize;
@@ -218,7 +230,7 @@ impl Mapping {
 
     #[inline]
     fn output(&self, value: &'static str) -> &'static str {
-        if self.unpad {
+        if matches!(self.policy, MappingPolicy::Compact) {
             &value[1..value.len() - 1]
         } else {
             value

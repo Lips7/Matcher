@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)
 
 Build the JNI bindings with stable Rust, JDK 21, just and the included Maven wrapper.
-See the [matching contract](../DESIGN.md) for query semantics.
+See the [public matching contract](../matcher_rs/README.md) for query semantics.
 
 ## Build from source
 

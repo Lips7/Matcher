@@ -2,89 +2,69 @@
 
 ## Unreleased
 
-### API simplification
+### API and bindings
 
-- Removed Python `Matcher.stats()`, `MatcherStats`, and `Matcher.heap_bytes()`.
-- Replace Rust `Matcher::new(&table)` with `Matcher::builder()` and Python
-  `Matcher.from_dict` with `Matcher.from_rules`. JSON is a list of records with
-  `id`, `transform` and exactly one of `literal` or `expression`. Rebuild persisted
-  data, including Python pickles and Java serialized objects, from source rules.
-- Removed the C binding, including its header and native library target.
-- Rust callers can look up metadata with `rule(id)`. The full `rules()` iterator
-  is now internal. Enable `diagnostics` for benchmark heap estimates.
-- Java clears the builder on every build attempt. The first valid rule for each ID wins at build time. Combine Java integer flags with `|`.
-- Use `just bench-matrix FILTER` for individual cases. `just bench` runs the standard suite.
+- Construct matchers with `Matcher::builder()` or Python `MatcherBuilder`.
+  Add text with `add_literal` or `add_expression`. Java uses
+  `addLiteral` and `addExpression`. Rule metadata contains the original text,
+  kind and transform. JSON is a list of records with `id`, `transform` and
+  exactly one of `literal` or `expression`.
+- Rust builders accept `Transform`. Python exposes `LiteralRule`,
+  `ExpressionRule` and `RuleInput` for rule tables. Batch queries accept
+  sequences of strings.
+- Queries include `is_match`, `find_any`, `match_ids`, `find` and
+  `find_all`, with corresponding batch methods. Java uses camelCase.
+  Ranges are half-open UTF-8 byte offsets in the original input.
+- Rust `*_into` methods replace their output, including for empty input.
+  Enable `parallel` for `par_batch_*`. Batch queries otherwise run in
+  input order on the calling thread.
+- Java builders clear on every build attempt. Python and Java support
+  serialization through the rule table. Python releases the GIL during native
+  compilation and queries.
 
-### Builds and bindings
+### Rules and transforms
 
-- Python releases the GIL during native rule compilation, JSON loading and
-  serialization for pickle.
-- Benchmark fingerprints now cover all match ranges. Regenerate local timing
-  baselines with the updated suite.
+- Invalid rules and duplicate IDs are skipped with one warning showing up to
+  ten examples. The first valid rule for each ID wins. Building fails if no
+  valid rules remain. JSON rejects unknown, duplicate and missing fields.
+- Use `{n}` for exactly n occurrences, `{n,}` for at least n and
+  `{n,m}` for an inclusive range. Vetoes accept alternatives without counts.
+  Equivalent conditions intersect their limits. Validation detects conflicting
+  limits and directly covered alternatives.
+- Word guards on nonword edges are redundant. Bounds are validated before
+  conditions are combined.
+- Transform flag values are stable. Execution follows Delete, Normalize,
+  Variant, Digit, Romanize or RomanizeCompact, Emoji, Diacritic and Confusable.
+  Romanize and Emoji separate generated tokens from adjacent text and preserve
+  input spaces. Generated rule edges require word boundaries.
+- Normalize applies scalar NFKC and case folding. Diacritic and Confusable
+  remain independently selectable. Emoji protects mapped characters during
+  deletion and normalization. The two romanization modes are mutually exclusive.
+
+### Migration
+
+- Replace `SimpleMatcher`, `SimpleMatcherBuilder` and `ProcessType` with
+  `Matcher`, `MatcherBuilder` and `Transform`. Replace `find_match`, `process`,
+  `find_first_match` and Python `batch_ids` with `find_any`, `match_ids`,
+  `find` and `batch_match_ids`. Use `rule(id)` for metadata.
+- Replace Rust `Matcher::new(&table)` and Python `Matcher.from_dict` with
+  the builder and `Matcher.from_rules`. Pass literals directly without `|=`.
+  Rebuild old pickles and Java serialized objects from their source rules.
+- For pre-flag-table formats, replace `VARIANT_NORM`, `NUMBER`, `ROMANIZE_CHAR`
+  and `EMOJI_NORM` with `VARIANT`, `DIGIT`, `ROMANIZE_COMPACT` and `EMOJI`.
+  Recompute those legacy masks using the [flag table](matcher_rs/README.md#choosing-transforms).
+  The pipeline reordering preserves every value in that table.
+- Removed the C binding, standalone transforms, `for_each_match`, Python
+  statistics and heap estimates. The Rust `diagnostics` feature exposes
+  retained storage estimates. Python wheels support 3.9 through 3.15.
+- Replace Rust flag subtraction with explicit flag selection. Use
+  `Transform::checked(bits)` for external numeric masks.
+
+### Development
+
 - Stable Rust is the default. Non-Apple AArch64 builds can opt into SVE on nightly.
-- Use `just build-java` in place of `just build-native`. Set `java.library.path`
-  to the build directory containing the JNI library.
-- Java builders submit rules directly to Rust. JSON construction and serialization
-  remain available. `just build-py` installs into the binding's virtual environment.
-
-### Rule inputs and transforms
-
-- Use `add_expression` or Java `addExpression` for expressions. Invalid rules
-  and duplicates produce one warning per build with up to ten examples.
-  Each ID keeps its first valid entry. Counts on vetoes are invalid.
-- All Rust `*_into` queries replace their output, including on empty input.
-  Use equality to test for `Transform::NONE`. Every mask contains the empty set.
-- Finite count limits are checked before intersection. Rules with all required
-  alternatives explicitly forbidden are skipped. Duplicate IDs produce warnings
-  and are no longer a public `MatcherError` variant.
-- `ROMANIZE` and `EMOJI` insert separators only between tokens and neighboring
-  text. Invisible emoji modifiers cannot introduce extra syllable spaces.
-- `rule(id)` exposes `kind` and the original `text`. Pass unquoted text to
-  `add_literal` or Java `addLiteral`. Remove the old `|=` encoding from stored literals.
-- Use `a{2,}` for at least two occurrences. Repeated equivalent conditions
-  intersect their limits. Use `x&b{0,1}` to allow at most one b. Use `{n}` for exactly n and `{n,m}`
-  for an inclusive interval. Braces are reserved in expressions.
-- `\b` recognizes Unicode alphanumerics and underscore. Punctuation can form
-  a boundary. Positional ties now use rule ID alone after start and end.
-- Recompute all numeric transform masks using the [flag table](matcher_rs/README.md#choosing-transforms).
-  `NONE` is zero. Replace `VARIANT_NORM`, `NUMBER`, `ROMANIZE_CHAR` and `EMOJI_NORM`
-  with `VARIANT`, `DIGIT`, `ROMANIZE_COMPACT` and `EMOJI`. Combine individual flags
-  instead of using compound constants. The two romanization modes conflict.
-- `NORMALIZE` applies scalar NFKC and case folding. Select `DIACRITIC`,
-  `CONFUSABLE` and `DIGIT` independently. `VARIANT` resolves chains, including
-  幺 to 么. `EMOJI` protects mapped emoji during deletion and normalization.
-
-### Breaking matcher API
-
-- Use uppercase Rust transform names and `Transform::checked(bits)`. The
-  `serde` feature now reads and writes `Matcher` directly. Rebuild from the
-  rule table when migrating old Java serialized objects.
-- Python exposes `Transform` as an `IntFlag`. Metadata and serialization
-  use canonical flags. Java rejects unpaired surrogates in rules and input.
-
-- Rename `SimpleMatcher`, `SimpleMatcherBuilder` and `ProcessType` to
-  `Matcher`, `MatcherBuilder` and `Transform`. Pass the ID first in
-  `add_expression(id, transform, expression)`. The first valid rule for each ID wins across the
-  entire dictionary.
-- Replace `find_match` with `find_any` and `process` with `match_ids`. These
-  return unsigned IDs. Fetch metadata with `rule(id)`. Python's former
-  `batch_ids` becomes `batch_match_ids`.
-- Replace `find_first_match` with `find`. Use `find_all` for one earliest
-  original byte range per rule. `Match` contains `id`, `start` and `end`.
-  All five queries have batch counterparts in Rust, Python and Java.
-- Remove `for_each_match` and standalone transformation functions. Rust callers
-  can reuse a vector with `match_ids_into` or `find_all_into`. Batch variants
-  replace flat values and row offsets. Update callers and rebuild bindings.
-- Allow distinct required segments to match across eligible Delete views.
-  Count repeated occurrences within one view and apply vetoes across views.
-- Skip invalid rules at construction, including empty alternatives and
-  rules containing only vetoes. Construction fails if no valid rules remain. See [rule syntax](README.md#rules).
-- Build wheels for Python 3.9 through 3.15. PyO3 0.30.1 drops Python 3.8 support.
-- Batch queries run sequentially in input order. Enable the Rust `parallel`
-  feature and use `par_batch_*` for Rayon execution.
-
-- Invalid rules and duplicate IDs are skipped with one stderr warning containing up to ten examples. JSON records reject unknown or duplicate fields and require exactly one text field.
-- Vetoes accept plain alternatives only. Use positive count bounds for other limits. Romanize and Emoji pad generated tokens with one ASCII space per side, reusing adjacent spaces. Generated rule edges have implicit word guards.
+- Use `just build-java` for the JNI library and `just build-py` for the
+  Python binding. Use `just bench-matrix FILTER` for individual cases.
 
 ## 0.15.5 - 2026-04-17
 

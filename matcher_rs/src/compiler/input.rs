@@ -118,31 +118,21 @@ impl Compiled {
         text: &str,
         mask: Option<u16>,
     ) -> impl Iterator<Item = &'a Group> {
-        let (mut delete, mut variant_delete) = (None, None);
+        let mut delete_unchanged = None;
         self.input_groups(text).iter().filter(move |group| {
             let pipeline = group.pipeline;
-            // Combined DELETE rules also belong to the earlier literal
-            // pipeline. Exact DELETE can own sole literals; avoid rescanning
-            // long inputs.
-            if text.len() <= MAX_IDENTITY_BYTES
-                && pipeline != Transform::DELETE
-                && pipeline.contains(Transform::DELETE)
+            // A combined DELETE pipeline has a companion without DELETE.
+            // DELETE runs first, so this check is shared by all companions.
+            if text.len() > MAX_IDENTITY_BYTES
+                || pipeline == Transform::DELETE
+                || !pipeline.contains(Transform::DELETE)
             {
-                let unchanged = if pipeline.contains(Transform::VARIANT) {
-                    &mut variant_delete
-                } else {
-                    &mut delete
-                };
-                if *unchanged.get_or_insert_with(|| match mask {
-                    Some(mask) => {
-                        mask & (pipeline & (Transform::VARIANT | Transform::DELETE)).bits() == 0
-                    }
-                    None => pipeline.unchanged_through_delete(text),
-                }) {
-                    return false;
-                }
+                return true;
             }
-            true
+            !*delete_unchanged.get_or_insert_with(|| match mask {
+                Some(mask) => mask & Transform::DELETE.bits() == 0,
+                None => Transform::unchanged_by_delete(text),
+            })
         })
     }
 }

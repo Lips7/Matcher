@@ -58,9 +58,9 @@ fn transformed(text: &str, transform: Pt, skip_delete: bool) -> View {
         units.retain(|u| !matches!(u.ch, '\u{200d}' | '\u{fe0f}'));
     }
     for stage in [
-        Pt::VARIANT,
         Pt::DELETE,
         Pt::NORMALIZE,
+        Pt::VARIANT,
         Pt::ROMANIZE,
         Pt::EMOJI,
     ] {

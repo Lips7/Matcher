@@ -66,4 +66,4 @@ For count limits, word boundaries and transform behavior, see the
 
 See [Contributing](CONTRIBUTING.md) for builds, testing, profiling and releases.
 [Design](DESIGN.md) describes compilation, matching and position tracking.
-The [changelog](CHANGELOG.md) covers migration from earlier APIs.
+The [changelog](CHANGELOG.md) covers releases and migrations.

@@ -54,6 +54,21 @@ public class TestMatcher {
   }
 
   @Test
+  public void stableMasksAndComposition() {
+    assertEquals(5, Transform.NORMALIZE | Transform.VARIANT);
+    assertEquals(264, Transform.EMOJI | Transform.DIACRITIC);
+    try (Matcher m = new MatcherBuilder()
+        .addExpression(1, Transform.NONE, "!~\\b!")
+        .addLiteral(1, Transform.VARIANT | Transform.NORMALIZE, "车")
+        .addExpression(2, Transform.NONE, "a{2}&a|b{0,1}")
+        .addLiteral(2, Transform.EMOJI | Transform.DIACRITIC, "pinata")
+        .build()) {
+      assertEquals(new Match(1, 0, 3), m.find("\uF902").orElseThrow());
+      assertEquals(new Match(2, 0, 4), m.find("🪅").orElseThrow());
+    }
+  }
+
+  @Test
   public void explicitJson() {
     byte[] json = """
         [{"id":42,"transform":0,"literal":"猫"}]

@@ -54,6 +54,7 @@ impl Alternative {
         if literal.is_empty() {
             return Err(RuleError::EmptyTransformedLiteral);
         }
+        let guard = boundary::normalize(guard, &literal);
         Ok(Self { literal, guard })
     }
 }
@@ -130,15 +131,25 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
             }
         }
     }
-    for condition in conditions.iter() {
-        if condition.min > 0
-            && condition.alternatives.iter().all(|alternative| {
-                forbidden
-                    .get(alternative.literal.as_str())
-                    .is_some_and(|mask| alternative.guard & !mask == 0)
-            })
+    for required in conditions.iter().filter(|c| c.min > 0) {
+        // A positive condition cannot exceed a bound covering all of its
+        // remaining alternatives. Zero bounds are already in forbidden.
+        for upper in conditions
+            .iter()
+            .filter(|c| c.max.is_some_and(|m| m < required.min))
         {
-            return Err(RuleError::Unsatisfiable);
+            let covered = required.alternatives.iter().all(|term| {
+                let excluded = forbidden.get(term.literal.as_str()).copied().unwrap_or(0);
+                let guard = upper
+                    .alternatives
+                    .iter()
+                    .find(|a| a.literal == term.literal)
+                    .map_or(0, |a| a.guard);
+                term.guard & !(guard | excluded) == 0
+            });
+            if covered {
+                return Err(RuleError::Unsatisfiable);
+            }
         }
     }
     Ok(())

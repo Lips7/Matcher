@@ -29,7 +29,8 @@ The first valid rule for each ID wins across transforms. Invalid rules and
 duplicates are skipped with one stderr warning showing up to ten examples.
 Building fails if no valid rules remain. Both zero and `u32::MAX` are valid IDs.
 Unknown bits and conflicting romanization modes invalidate that rule.
-Use `Transform::checked(bits)` to validate external flags separately. `matcher.rule(id)`
+Rust builder methods require `Transform`. Use `Transform::checked(bits)` to
+validate an external mask before passing it to the builder. `matcher.rule(id)`
 returns the original `text`, `kind` (`RuleKind::Literal` or `RuleKind::Expression`),
 ID and transform. Only the text is borrowed.
 
@@ -67,10 +68,15 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 In expressions, `a|b&c` requires either a or b, plus c. A tilde introduces a
 document-wide veto. Equivalent conditions intersect their limits after transformation, so
 `a&a` means `a` and `x~A~a` under `NORMALIZE` means `x~a`.
-The compiler validates each bound before merging equivalent conditions.
+Word boundaries next to nonword characters are always satisfied, so `\b!`
+and `!` are equivalent. The compiler validates each bound before merging
+equivalent conditions.
 It skips rules with conflicting limits and rules where every alternative of
 a required condition is explicitly forbidden. For example, `a|b~a~b` is
-invalid, while `a|b~a` can match `b`. Word guards matter here. The rule
+invalid, while `a|b~a` can match `b`. A required minimum cannot exceed
+the maximum for a set covering all its remaining alternatives. Thus
+`a{2}&a|b{0,1}` is invalid. Validation only checks these direct conflicts.
+Word guards matter here. The rule
 `a~\ba\b` can match `cat` because the veto applies only to standalone words.
 
 A suffix on a segment specifies its count. `{n}` means exactly n, `{n,}` at
@@ -93,27 +99,30 @@ view. For example, `\bcat\b` accepts `猫，cat。` and rejects `猫cat`.
 
 ## Choosing transforms
 
-Combine flags with `|`. The table follows execution order. Flags use a
-`u16` mask. Use `NONE` (0, the default) for exact matching. Test for identity
+Combine flags with `|`. The table follows execution order. Numeric bit values are
+stable identifiers in a `u16` mask. Use `NONE` (0, the default) for exact matching. Test for identity
 with `flags == Transform::NONE`. Every mask contains the empty set of bits,
 so `flags.contains(Transform::NONE)` always returns true.
 
 | Flag | Value | Meaning |
 | --- | ---: | --- |
-| `VARIANT` | 1 | Unify configured CJK variants, such as 國 → 国 |
 | `DELETE` | 2 | Also search input with punctuation, marks, symbols and separators removed |
 | `NORMALIZE` | 4 | Apply NFKC and case folding per scalar, such as Ａ → a and ß → ss |
-| `DIACRITIC` | 8 | Strip Latin accents and combining marks in U+0300..U+036F |
-| `CONFUSABLE` | 16 | Fold selected non-ASCII lookalikes to Latin letters |
+| `VARIANT` | 1 | Unify configured CJK variants, such as 國 → 国 |
 | `DIGIT` | 32 | Map individual digits, including 一 and 壹, to ASCII digits |
 | `ROMANIZE` | 64 | Separate mapped syllables from adjacent text |
 | `ROMANIZE_COMPACT` | 128 | Concatenate readings, such as 西安 → xian |
 | `EMOJI` | 256 | Map emoji to spaced English names and strip configured modifiers |
+| `DIACRITIC` | 8 | Strip Latin accents and combining marks in U+0300..U+036F |
+| `CONFUSABLE` | 16 | Fold selected non-ASCII lookalikes to Latin letters |
 
 `DELETE` applies only to input. It preserves a companion view with all other
 selected transforms. Thus `ab` can match `a-b`, while the rule `a-b` still
 requires punctuation. `EMOJI` protects mapped emoji during deletion and
 normalization.
+
+With `NORMALIZE | VARIANT`, both 車 (U+F902) and 車 map to 车.
+With `EMOJI | DIACRITIC`, 🪅, `piñata` and `pinata` match each other.
 
 Use `NORMALIZE | DIACRITIC` to match `cafe` against `CAFÉ`. Scalar normalization
 cannot compose adjacent code points. `DIGIT` leaves units such as 十 and 京
@@ -123,6 +132,8 @@ intact. Choose at most one romanization mode. Readings are context independent.
 one ASCII space. They reuse existing spaces, preserve repeated spaces and
 never add spaces at the start or end of a view. With both flags enabled,
 configured emoji modifiers disappear before syllable spacing is determined.
+With `DIACRITIC`, combining marks are removed before inserting separators.
+Latin accents in generated names are folded after tokenization.
 
 - `中国` and `zhong guo` match in either direction. `中  国` retains two spaces.
 - A generated token at a rule edge requires a word boundary. The rule `西`

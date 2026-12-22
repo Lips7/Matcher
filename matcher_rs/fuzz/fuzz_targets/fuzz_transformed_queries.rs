@@ -13,7 +13,9 @@ struct FuzzInput {
 }
 
 fuzz_target!(|input: FuzzInput| {
-    let transform = input.transform_bits & 0x1ff;
+    let Ok(transform) = matcher_rs::Transform::checked(input.transform_bits & 0x1ff) else {
+        return;
+    };
     let builder = Matcher::builder()
         .add_expression(0, transform, "hello")
         .add_expression(1, transform, "你好")

@@ -53,6 +53,10 @@ use a sorted index of four bytes per rule to map IDs to pattern order.
 The ID path needs no string slicing. `rule(id)` borrows the text only
 when requested. A `Match` owns its ID and two byte offsets.
 
+The Rust builder accepts typed flags. The `bindings` feature provides an
+internal adapter for raw masks so invalid numeric masks participate in
+the same per-rule diagnostics as JSON input.
+
 The [Rust interface](matcher_rs/src/lib.rs) owns an immutable compiled dictionary
 shared through `Arc`. Python and Java bindings use the same Rust matcher. Adding
 a scanner or changing an internal plan must preserve the public rule grammar, result
@@ -80,8 +84,10 @@ defines the grammar and matching semantics. The [parser](matcher_rs/src/syntax.r
 validates each condition's bounds before combining conditions. A condition
 holds alternatives, an inclusive minimum and an optional inclusive maximum.
 
-After transformation, alternatives with identical literals merge their
-allowed edge classes. Equivalent conditions intersect their limits. The
+After transformation, redundant word guards on nonword edges are removed.
+Alternatives with identical literals merge their allowed edge classes.
+Equivalent conditions intersect their limits. The compiler also rejects a
+required condition whose minimum exceeds a covering condition’s maximum. The
 compiler rejects empty intersections and required conditions whose alternatives
 are all forbidden. It unions the forbidden edge classes for each literal so
 a guarded veto only rules out the edges it covers.
@@ -139,20 +145,19 @@ choices are independent of whether the caller needs source positions.
 
 ```mermaid
 flowchart LR
-    T[Original UTF-8] --> V[Variant]
-    V --> D[Delete]
+    T[Original UTF-8] --> D[Delete]
     D --> N[Normalize]
-    N --> A[Diacritic]
-    A --> F[Confusable]
-    F --> B[Digit]
+    N --> V[Variant]
+    V --> B[Digit]
     B --> R[Romanize or RomanizeCompact]
     R --> E[Emoji]
+    E --> A[Diacritic]
+    A --> F[Confusable]
 ```
 
-The [stage declarations](matcher_rs/src/views/flags.rs) associate each public
-bit with its execution position and mapping. Only enabled stages run.
-Bit order is execution order. The two romanization modes are mutually
-exclusive. Unchanged text can be borrowed.
+The [stage declarations](matcher_rs/src/views/flags.rs) define stable public
+bit values and the stage order. Only enabled stages run. The two romanization
+modes are mutually exclusive. Unchanged text can be borrowed.
 
 Each mapping consumes one Unicode scalar. Normalize applies NFKC and case
 folding to that scalar. It cannot compose adjacent scalars. Diacritic removes
@@ -160,10 +165,8 @@ Latin accents and combining marks in U+0300..U+036F. Confusable maps selected
 non-ASCII lookalikes to lowercase Latin letters. Digit converts digit characters
 and selected Chinese digits individually. It does no arithmetic on units.
 
-For text beginning with a non-ASCII scalar, three or more of Normalize,
-Diacritic, Confusable and Digit can share one output buffer when no other
-stage is enabled. Each replacement passes through the remaining folds in
-order. Queries requiring source positions retain the staged projection.
+Scalar folds pass replacements through later stages in order. Queries
+requiring source positions retain the staged projection.
 The two romanization modes share a dictionary. Romanize and Emoji use the
 same contextual edits for plain and projected text. A generated separator
 belongs to the source scalar that emitted it. An existing space retains its
@@ -171,8 +174,9 @@ own source range. Generated tokens at rule edges contribute boundary guards.
 
 Emoji protects its mapped characters during Delete and Normalize. Romanize
 with Emoji drops invisible modifiers before deciding whether to emit a
-separator. These three stages depend on the Emoji flag. Prefix sharing and
-the necessary-substring filter must account for their distinct mappings.
+separator. Diacritic removes combining marks before the first spaced stage,
+then folds accents in the resulting text, including generated emoji names.
+Prefix sharing and the necessary-substring filter account for these dependencies.
 
 Delete also supplies a companion view without deletion, and literals are compiled without the
 Delete stage so punctuation in rules remains searchable. For example, `ab&a-b` on

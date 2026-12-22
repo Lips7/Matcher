@@ -23,6 +23,19 @@ fn word(ch: char) -> bool {
     ch == '_' || ch.is_alphanumeric()
 }
 
+// An edge next to a nonword character always passes. Make guards that
+// differ only on impossible edge classes equivalent.
+pub(super) fn normalize(guard: Guard, literal: &str) -> Guard {
+    let mut guard = guard;
+    if !literal.chars().next().is_some_and(word) {
+        guard = (guard & LEFT) | ((guard & LEFT) >> 1);
+    }
+    if !literal.chars().next_back().is_some_and(word) {
+        guard = (guard & RIGHT) | ((guard & RIGHT) >> 2);
+    }
+    guard
+}
+
 #[inline]
 pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
     let hit = &text[span.clone()];

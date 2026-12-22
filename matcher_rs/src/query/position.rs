@@ -193,7 +193,7 @@ impl Compiled {
             } else if let Some((first, base)) = &prefix
                 && pipeline.first_stage() == Some(*first)
             {
-                base.then(pipeline - *first, &mut scratch.projection)
+                base.then(pipeline.without(*first), &mut scratch.projection)
                     .map_or(PositionView::Shared(base), PositionView::Full)
             } else {
                 PositionView::Full(pipeline.projected_with(text, &mut scratch.projection))

@@ -147,8 +147,12 @@ impl PyMatcherBuilder {
     ) -> PyResult<()> {
         let id = extract_unsigned::<u32>(id, "id")?;
         let transform = extract_transform(transform)?;
-        self.builder =
-            std::mem::take(&mut self.builder).add_expression(id, transform, expression.to_owned());
+        self.builder = std::mem::take(&mut self.builder).add_raw(
+            id,
+            transform,
+            RuleKind::Expression,
+            expression.to_owned(),
+        );
         Ok(())
     }
 
@@ -161,8 +165,12 @@ impl PyMatcherBuilder {
     ) -> PyResult<()> {
         let id = extract_unsigned::<u32>(id, "id")?;
         let transform = extract_transform(transform)?;
-        self.builder =
-            std::mem::take(&mut self.builder).add_literal(id, transform, literal.to_owned());
+        self.builder = std::mem::take(&mut self.builder).add_raw(
+            id,
+            transform,
+            RuleKind::Literal,
+            literal.to_owned(),
+        );
         Ok(())
     }
 
@@ -228,10 +236,15 @@ impl PyMatcher {
             let literal = rule.get_item("literal")?;
             let expression = rule.get_item("expression")?;
             builder = match (literal, expression) {
-                (Some(text), None) => builder.add_literal(id, transform, text.extract::<String>()?),
-                (None, Some(text)) => {
-                    builder.add_expression(id, transform, text.extract::<String>()?)
+                (Some(text), None) => {
+                    builder.add_raw(id, transform, RuleKind::Literal, text.extract::<String>()?)
                 }
+                (None, Some(text)) => builder.add_raw(
+                    id,
+                    transform,
+                    RuleKind::Expression,
+                    text.extract::<String>()?,
+                ),
                 _ => {
                     return Err(PyValueError::new_err(
                         "rule requires exactly one of literal or expression",
@@ -351,6 +364,24 @@ fn matcher_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
         .getattr("Enum")?
         .call(("RuleKind", kinds), Some(&kwargs))?;
     m.add("RuleKind", kind)?;
+    let typing = py.import("typing")?;
+    let input_type = |name: &str, field: &str| -> PyResult<_> {
+        let fields = PyDict::new(py);
+        fields.set_item("id", py.get_type::<PyInt>())?;
+        fields.set_item("transform", py.get_type::<PyInt>())?;
+        fields.set_item(field, py.get_type::<pyo3::types::PyString>())?;
+        let ty = typing.getattr("TypedDict")?.call1((name, fields))?;
+        ty.setattr("__module__", "matcher_py")?;
+        Ok(ty)
+    };
+    let literal = input_type("LiteralRule", "literal")?;
+    let expression = input_type("ExpressionRule", "expression")?;
+    let rule_input = typing
+        .getattr("Union")?
+        .get_item((literal.clone(), expression.clone()))?;
+    m.add("LiteralRule", literal)?;
+    m.add("ExpressionRule", expression)?;
+    m.add("RuleInput", rule_input)?;
     m.add_class::<PyMatcher>()?;
     m.add_class::<PyMatcherBuilder>()?;
     m.add_class::<PyMatch>()?;

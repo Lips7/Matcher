@@ -3,49 +3,60 @@ use std::borrow::Cow;
 use super::{
     Projected, ProjectionBuffer, TextBuffer, Transform,
     mapping::{
-        CONFUSABLE, DELETE, DELETE_KEEP_EMOJI, DIACRITIC, DIGIT, EMOJI, Mapping, NORMALIZE,
-        NORMALIZE_ASCII_LOWERCASE_ONLY, NORMALIZE_KEEP_EMOJI, ROMANIZE, ROMANIZE_COMPACT,
-        ROMANIZE_WITH_EMOJI, VARIANT, emit_composed_char, may_change, may_change_ascii,
-        transform_with,
+        COMBINING_MARKS, CONFUSABLE, DELETE, DELETE_KEEP_EMOJI, DIACRITIC, DIGIT, EMOJI, Mapping,
+        NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, NORMALIZE_KEEP_EMOJI, ROMANIZE,
+        ROMANIZE_COMPACT, ROMANIZE_WITH_EMOJI, VARIANT, emit_composed_char, may_change,
+        may_change_ascii, transform_with,
     },
 };
 
+pub(super) struct Stage {
+    pub(super) flag: Transform,
+    pub(super) mapping: &'static Mapping,
+    pub(super) with_emoji: Option<&'static Mapping>,
+}
+
 macro_rules! define_pipeline {
-    ($($flag:ident = $bit:literal,)*) => {
-        pub(super) const STAGES: &[&Mapping] = &[$(&$flag,)*];
+    ($($flag:ident = $bit:literal $(=> $emoji:ident)?,)*) => {
+        pub(super) const STAGES: &[Stage] = &[$(Stage {
+            flag: Transform::$flag,
+            mapping: &$flag,
+            with_emoji: define_pipeline!(@optional $($emoji)?),
+        },)*];
     };
+    (@optional) => { None };
+    (@optional $mapping:ident) => { Some(&$mapping) };
 }
 transform_stages!(define_pipeline);
 
 impl Transform {
-    pub(super) const EMOJI_DEPENDENT: Self =
-        Self::DELETE.union(Self::NORMALIZE).union(Self::ROMANIZE);
+    pub(super) fn enabled(self) -> impl Iterator<Item = &'static Stage> {
+        STAGES.iter().filter(move |stage| self.contains(stage.flag))
+    }
 
-    pub(super) fn has_emoji_dependency(self) -> bool {
-        self.contains(Self::EMOJI) && self.intersects(Self::EMOJI_DEPENDENT)
+    pub(super) fn stage_depends_on_context(self, stage: &Stage) -> bool {
+        (self.contains(Self::EMOJI) && stage.with_emoji.is_some())
+            || (self.contains(Self::DIACRITIC) && stage.flag.spaced())
+    }
+
+    pub(super) fn has_contextual_stages(self) -> bool {
+        self.enabled()
+            .any(|stage| self.stage_depends_on_context(stage))
     }
 
     pub(super) fn stages(self) -> impl Iterator<Item = &'static Mapping> {
-        let mut bits = self.bits();
-        std::iter::from_fn(move || {
-            if bits == 0 {
-                return None;
+        let mut strip_marks = self.contains(Self::DIACRITIC);
+        self.enabled().flat_map(move |stage| {
+            let marks = (strip_marks && stage.flag.spaced()).then_some(&COMBINING_MARKS);
+            if marks.is_some() {
+                strip_marks = false;
             }
-            let index = bits.trailing_zeros() as usize;
-            bits &= bits - 1;
-            let stage = STAGES[index];
-            if self.contains(Self::EMOJI) {
-                if std::ptr::eq(stage, &ROMANIZE) {
-                    return Some(&ROMANIZE_WITH_EMOJI);
-                }
-                if std::ptr::eq(stage, &DELETE) {
-                    return Some(&DELETE_KEEP_EMOJI);
-                }
-                if std::ptr::eq(stage, &NORMALIZE) {
-                    return Some(&NORMALIZE_KEEP_EMOJI);
-                }
-            }
-            Some(stage)
+            let mapping = if self.contains(Self::EMOJI) {
+                stage.with_emoji.unwrap_or(stage.mapping)
+            } else {
+                stage.mapping
+            };
+            marks.into_iter().chain(std::iter::once(mapping))
         })
     }
 
@@ -162,8 +173,8 @@ impl Transform {
         (text.into_owned(), left, right)
     }
 
-    pub(crate) fn unchanged_through_delete(self, text: &str) -> bool {
-        let bits = (self & (Self::VARIANT | Self::DELETE)).bits();
+    pub(crate) fn unchanged_by_delete(text: &str) -> bool {
+        let bits = Self::DELETE.bits();
         if text.is_ascii() {
             return !may_change_ascii(text, bits);
         }

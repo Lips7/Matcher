@@ -55,9 +55,9 @@ pub(crate) struct Required {
 
 impl Required {
     pub(crate) fn build(keys: &[(Transform, &[char])]) -> Option<Self> {
-        // This prefilter assumes a single mapping per flag. A protected emoji
-        // pipeline changes deletion, normalization or syllable separators.
-        if keys.iter().any(|(p, _)| p.has_emoji_dependency()) {
+        // This prefilter assumes a single mapping per flag. Skip pipelines
+        // with protected emoji or combining marks removed before tokenization.
+        if keys.iter().any(|(p, _)| p.has_contextual_stages()) {
             return None;
         }
         let mut table = vec![Step::default(); 65536];
@@ -75,7 +75,8 @@ impl Required {
 
         // Work backwards. Compute each interned replacement once using the
         // suffix table before updating any entry for this stage.
-        for stage in super::super::pipeline::STAGES.iter().copied().rev() {
+        for stage in super::super::pipeline::STAGES.iter().rev() {
+            let stage = stage.mapping;
             let mut mask = 0;
             for (i, (pipeline, _)) in keys.iter().enumerate() {
                 if pipeline.bits() & stage.bit != 0 {
@@ -354,7 +355,7 @@ mod tests {
                     }
                 }
             }
-            if pipeline.has_emoji_dependency() {
+            if pipeline.has_contextual_stages() {
                 assert!(filter(&keys).is_none());
             } else {
                 check(&keys, &texts);

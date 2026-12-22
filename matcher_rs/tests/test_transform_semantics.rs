@@ -175,3 +175,44 @@ fn emoji_modifiers_do_not_split_syllables_or_lose_guards() {
         }
     }
 }
+
+#[test]
+fn composed_transforms_normalize_generated_text_and_preserve_ranges() {
+    for (flags, forms) in [
+        (T::NORMALIZE | T::VARIANT, &["車", "車", "车", "⾞"][..]),
+        (T::NORMALIZE | T::VARIANT, &["㈾", "(資)", "(资)"]),
+        (T::EMOJI | T::DIACRITIC, &["🪅", "piñata", "pinata"]),
+        (
+            T::ROMANIZE | T::DIACRITIC,
+            &["西安", "西\u{301}安", "xi an"],
+        ),
+        (
+            T::EMOJI | T::DIACRITIC,
+            &["🔥🔥", "🔥\u{301}🔥", "fire fire"],
+        ),
+        (
+            T::EMOJI | T::ROMANIZE | T::DIACRITIC,
+            &["西🪅", "西\u{301}\u{fe0f}🪅", "xi pinata"],
+        ),
+    ] {
+        for &rule in forms {
+            let m = Matcher::builder()
+                .add_literal(1, flags, rule)
+                .build()
+                .unwrap();
+            for &input in forms {
+                let text = format!("!{input}!");
+                let expected = matcher_rs::Match {
+                    id: 1,
+                    start: 1,
+                    end: 1 + input.len(),
+                };
+                assert_eq!(m.find(&text), Some(expected), "{rule} on {text}");
+                assert_eq!(m.find_all(&text), [expected]);
+                assert_eq!(m.match_ids(&text), [1]);
+                assert!(m.is_match(&text));
+                assert_eq!(m.find_any(&text), Some(1));
+            }
+        }
+    }
+}
