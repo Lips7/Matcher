@@ -96,6 +96,7 @@ test-bindings: test-py test-java
 
 test-scripts:
     scripts/bump-version.sh --check
+    python3 -m unittest discover -s scripts -p "test_*.py"
 
 test-py: build-py
     cd matcher_py && uv run --no-sync python -I -m pytest
@@ -117,28 +118,38 @@ bench-pair baseline candidate +cases:
     python3 scripts/bench_pair.py {{quote(baseline)}} {{quote(candidate)}} {{cases}}
 
 bench-matrix *args:
-    {{compile}} bench -p matcher_rs --features diagnostics --bench matrix -- {{args}}
+    {{compile}} bench --locked -p matcher_rs --features diagnostics --bench suite -- --focus matrix {{args}}
 
 bench-corpus *args:
     python3 scripts/prepare_bench.py
-    {{compile}} bench -p matcher_rs --features diagnostics --bench corpus -- {{args}}
+    {{compile}} bench --locked -p matcher_rs --features diagnostics --bench suite -- --focus corpus-dev {{args}}
 
 bench-corpus-parallel *args:
     python3 scripts/prepare_bench.py
-    {{compile}} bench -p matcher_rs --features parallel,diagnostics --bench corpus -- {{args}}
+    {{compile}} bench --locked -p matcher_rs --features parallel,diagnostics --bench suite -- --focus corpus-dev {{args}}
 
 bench-batch *args:
     python3 scripts/prepare_bench.py
-    {{compile}} bench -p matcher_rs --features parallel --bench batch -- {{args}}
+    {{compile}} bench --locked -p matcher_rs --features parallel,diagnostics --bench suite -- --focus batch {{args}}
+
+diagnose case query='match_ids_into':
+    python3 scripts/prepare_bench.py
+    {{compile}} run --locked --profile bench -p matcher_rs --features parallel,instrumentation --example diagnose -- {{quote(case)}} {{quote(query)}}
 
 profile-memory case query='match_ids_into':
     python3 scripts/prepare_bench.py
-    {{compile}} run --profile bench -p matcher_rs --features parallel,diagnostics --example memory -- {{quote(case)}} {{quote(query)}}
+    {{compile}} run --locked --profile bench -p matcher_rs --features parallel,diagnostics --example memory -- {{quote(case)}} {{quote(query)}}
 
-profile case query='match_ids_into' seconds='3':
+[private]
+build-profiler:
     python3 scripts/prepare_bench.py
-    env CARGO_PROFILE_BENCH_DEBUG=2 {{compile}} build --profile bench -p matcher_rs --features parallel,diagnostics --example profile
-    samply record --save-only --unstable-presymbolicate -r 1000 -o {{quote(target_dir)}}/profile-$(date -u +%Y%m%dT%H%M%SZ)-$$.json.gz -- {{quote(target_dir / 'release/examples/profile')}} {{quote(case)}} {{quote(query)}} {{quote(seconds)}}
+    env CARGO_PROFILE_BENCH_DEBUG=2 {{compile}} build --locked --profile bench -p matcher_rs --features parallel,diagnostics --example profile
+
+profile case query='match_ids_into' seconds='3': build-profiler
+    python3 scripts/profile_run.py {{quote(target_dir / 'release/examples/profile')}} {{quote(case)}} {{quote(query)}} {{quote(seconds)}}
+
+profile-hardware case query='match_ids_into' seconds='3': build-profiler
+    python3 scripts/profile_run.py --hardware {{quote(target_dir / 'release/examples/profile')}} {{quote(case)}} {{quote(query)}} {{quote(seconds)}}
 
 [working-directory('matcher_rs')]
 fuzz target="fuzz_matcher_new" *args="":

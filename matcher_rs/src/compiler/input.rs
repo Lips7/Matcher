@@ -99,10 +99,14 @@ impl Compiled {
     #[inline]
     pub(super) fn input_groups(&self, text: &str) -> &[Group] {
         match &self.input {
-            InputPlan::Filter(filter) if !filter.possible(text) => &[],
+            InputPlan::Filter(filter) if !filter.possible(text) => {
+                observe!(FilterRejects);
+                &[]
+            }
             InputPlan::Identity(pair)
                 if text.len() <= MAX_IDENTITY_BYTES && !crate::views::may_change(text, pair.0) =>
             {
+                observe!(IdentityGroups);
                 std::slice::from_ref(&pair.1)
             }
             _ => &self.groups,
@@ -129,10 +133,12 @@ impl Compiled {
             {
                 return true;
             }
-            !*delete_unchanged.get_or_insert_with(|| match mask {
+            let skip = *delete_unchanged.get_or_insert_with(|| match mask {
                 Some(mask) => mask & Transform::DELETE.bits() == 0,
                 None => Transform::unchanged_by_delete(text),
-            })
+            });
+            observe!(TransformBypasses, usize::from(skip));
+            !skip
         })
     }
 }

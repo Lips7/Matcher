@@ -10,6 +10,24 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(clippy::undocumented_unsafe_blocks)]
 
+// Instrumentation arguments are not evaluated in production or timing builds.
+#[cfg(feature = "instrumentation")]
+#[doc(hidden)]
+pub mod instrumentation;
+macro_rules! observe {
+    ($key:ident) => {
+        observe!($key, 1)
+    };
+    ($key:ident,$value:expr) => {
+        #[cfg(feature = "instrumentation")]
+        crate::instrumentation::add(crate::instrumentation::Event::$key, $value)
+    };
+    (peak $key:ident,$value:expr) => {
+        #[cfg(feature = "instrumentation")]
+        crate::instrumentation::peak(crate::instrumentation::Event::$key, $value)
+    };
+}
+
 mod batch;
 mod builder;
 mod compiler;

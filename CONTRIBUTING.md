@@ -94,6 +94,15 @@ focused diagnostics. `RAYON_NUM_THREADS=4 just bench-batch` reports per-document
 latency, batch throughput on the caller and on one or four workers, and scaling
 relative to the calling thread. The [corpus guide](data/README.md) describes the inputs.
 
+The Rust `suite` target handles every tier and focused recipe. Matrix and corpus
+timing output uses the same TSV columns as the suite, with nanoseconds per
+document for queries, nanoseconds per build, and bytes for `heap_bytes`.
+Use `just bench-corpus --verify-only` for document, byte and hit totals.
+The batch scaling report keeps its throughput and worker-efficiency columns.
+Run one exact case with
+`cargo bench --locked -p matcher_rs --features parallel,diagnostics --bench suite -- --case mixed-rules/8192-t25-dense`.
+Explicit cases use the selected tier's sample duration and the full catalog.
+
 Build timings report the median of five builds after one warmup. Each sample
 excludes dropping the previous matcher. The suite times all four buffer reuse
 methods alongside the allocating queries.
@@ -113,18 +122,38 @@ Six ABBA blocks use identical inputs and check proofs before comparing medians.
 The reported range is a distribution-free 96.875% interval for the population
 median assuming independent, identically distributed continuous block deltas.
 A range spanning zero is inconclusive. Both binaries must use the same workload
-and build settings.
+and build settings. Append `--fail-above 5` to fail only if all six blocks for
+a row exceed a 5% increase. This opt-in threshold applies to time and retained bytes.
+Keep exploratory runs separate from acceptance runs on the holdout split.
 
 Keep the machine idle and run one comparison at a time. Check result proofs
 before interpreting timing differences. Compare identical fixtures, queries,
 toolchains and backends. Record commit IDs and machine details alongside the
 measurements. Report construction time and memory where relevant.
 
-Use `just profile SUITE/CASE QUERY 3` with samply installed. Examples include
-`just profile corpus-holdout/mixed-long-literal-8192 find_all_into 3` and
-`just profile literal-shape/ascii-long-64-miss find 1`. Unqualified corpus
-names select dev. Filter query samples to `Cpu::query` and build samples to
-`Dictionary::build` to exclude setup and destruction.
+### Diagnosing a workload
+
+All profiling recipes accept `SUITE/CASE` and a query name. Unqualified corpus
+names select dev. Examples include `matrix/shared-anchor-late-veto`,
+`mixed-rules/8192-t25-dense`, `batch/short-hit-512`,
+`literal-shape/ascii-long-64-miss`, `rotating-dev/mixed-long-literal-8192` and
+`distinct-holdout/mixed-long-literal-8192`.
+
+- `just diagnose matrix/shared-anchor-hit match_ids_into` emits JSON. The
+  `instrumentation` feature is exclusive to this diagnostic run. Its process-wide
+  counters include Rayon worker threads. `first` starts with cleared query storage
+  on the caller and workers, and `reuse` repeats the identical schedule. This
+  controls scratch reuse, not CPU caches. The `build` query reports plans only.
+- `just profile corpus-holdout/mixed-long-literal-8192 find_all_into 3` saves a
+  samply recording and a hotspot report. The report selects query or dictionary
+  build stacks, weights samples by per-thread CPU deltas when available and
+  includes matching engine stacks on workers inside the parallel query window.
+  Inclusive percentages overlap. Inspect the raw trace for scheduling and
+  unresolved symbols.
+- `just profile-hardware matrix/tiny-hit is_match 3` requests an Instruments
+  CPU Counters trace on macOS or a perf stat report on Linux. This measures
+  the whole process, including fixture preparation and checks. Hardware event
+  availability and permissions depend on the host. Missing counters are unknown.
 
 Use `just profile-memory SUITE/CASE QUERY` to count allocation and reallocation
 requests, peak additional live bytes and net live bytes in a separate executable.

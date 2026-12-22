@@ -51,7 +51,9 @@ impl<'a> Seen<'a> {
     #[cold]
     #[inline(never)]
     fn promote(&mut self) {
+        observe!(BitmapPromotions);
         self.bitmap.begin(self.len);
+        observe!(peak MaxBitmapWords,self.bitmap.words.capacity());
         for id in self.inline {
             self.bitmap.mark(id);
         }

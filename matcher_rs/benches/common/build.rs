@@ -12,6 +12,5 @@ pub fn measure(build: impl Fn() -> Matcher) -> (Matcher, [u128; 5]) {
         matcher = black_box(build());
         *ns = start.elapsed().as_nanos();
     }
-    samples.sort_unstable();
     (matcher, samples)
 }

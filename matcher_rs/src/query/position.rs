@@ -343,6 +343,7 @@ impl Compiled {
         let group = &self.groups[0];
         let rules = self.general_rules();
         scratch.start(0);
+        observe!(AnchorQueries);
         scratch.positions.begin(plan.term_count());
         let pipeline = group.search_pipeline(text);
         let view = pipeline.projected_with(text, &mut scratch.projection);
@@ -360,13 +361,16 @@ impl Compiled {
         view.recycle(&mut scratch.projection);
 
         let scratch = &*scratch;
+        observe!(AnchorNominations, scratch.anchors.len());
         scratch.anchors.iter().copied().filter_map(move |local| {
+            observe!(AnchorChecks);
             let global = group.rule_index(local);
             let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
             if veto
                 .iter()
                 .any(|&term| scratch.positions.get(term).is_some())
             {
+                observe!(AnchorVetoes);
                 return None;
             }
             let mut start = usize::MAX;
@@ -376,6 +380,7 @@ impl Compiled {
                 start = start.min(a);
                 end = end.max(b);
             }
+            observe!(AnchorAccepted);
             Some((global.0, start, end))
         })
     }

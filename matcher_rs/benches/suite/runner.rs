@@ -3,19 +3,21 @@ mod batch_fixtures;
 #[path = "../common/build.rs"]
 mod build;
 #[path = "../corpus/fixtures.rs"]
-mod corpus;
+pub(crate) mod corpus;
 #[path = "../common/dictionary.rs"]
-mod dictionary;
+pub(crate) mod dictionary;
 #[path = "../matrix/fixtures.rs"]
 mod matrix;
 #[path = "../corpus/pinned.rs"]
 mod pinned;
 #[path = "../corpus/proof.rs"]
-mod proof;
+pub(crate) mod proof;
 #[path = "shapes.rs"]
 mod shapes;
 #[path = "../corpus/timing.rs"]
 mod timing;
+#[path = "workloads.rs"]
+mod workloads;
 
 use std::{
     cell::Cell,
@@ -34,35 +36,7 @@ pub enum Tier {
     Full,
 }
 
-pub trait Profiler {
-    fn query(&self, run: &mut dyn FnMut() -> usize);
-    fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
-}
-
-struct Runner<'a> {
-    ran: Cell<bool>,
-    tier: Tier,
-    case: Option<String>,
-    profile: Option<(String, &'a dyn Profiler)>,
-}
-impl Runner<'_> {
-    fn selected(&self, suite: &str, case: &str) -> bool {
-        self.case
-            .as_deref()
-            .is_none_or(|name| match name.split_once('/') {
-                Some((group, filter)) => group == suite && case == filter,
-                None => {
-                    name == case && !suite.starts_with("rotating-") && suite != "corpus-holdout"
-                }
-            })
-    }
-    fn row(&self, suite: &str, case: &str, query: &str, proof: u64, samples: &[f64]) {
-        let mut sorted = samples.to_vec();
-        sorted.sort_unstable_by(f64::total_cmp);
-        let median = sorted[sorted.len() / 2];
-        println!("{suite}\t{case}\t{query}\t{median:.4}\t{proof:016x}\t{samples:?}");
-        self.ran.set(true);
-    }
+pub(crate) fn measure(tier: Tier, docs: usize, run: &mut dyn FnMut() -> usize) -> [f64; 5] {
     fn sample(iterations: usize, run: &mut dyn FnMut() -> usize) -> Duration {
         let start = Instant::now();
         for _ in 0..iterations {
@@ -71,6 +45,71 @@ impl Runner<'_> {
         start.elapsed()
     }
 
+    let target = Duration::from_millis(match tier {
+        Tier::Quick => 1,
+        Tier::Standard => 6,
+        Tier::Full => 12,
+    });
+    let mut iterations = 1;
+    while sample(iterations, run) < target && iterations < 1 << 24 {
+        iterations *= 2;
+    }
+    let mut samples = [0.0; 5];
+    for value in &mut samples {
+        *value = sample(iterations, run).as_secs_f64() * 1e9 / (iterations as f64 * docs as f64);
+    }
+    samples
+}
+
+#[derive(Default)]
+pub struct Focus {
+    pub suite: Option<String>,
+    pub filters: Vec<String>,
+    pub large: bool,
+    pub custom: bool,
+    pub verify: bool,
+}
+
+pub trait Profiler {
+    fn dictionary(&self, _matcher: &Matcher) {}
+    fn workload(&self, _suite: &str, _case: &str, _docs: usize, _proof: u64) {}
+
+    fn query(&self, run: &mut dyn FnMut() -> usize);
+    fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
+}
+
+struct Runner<'a> {
+    focus: Focus,
+    ran: Cell<bool>,
+    tier: Tier,
+    case: Option<String>,
+    profile: Option<(String, &'a dyn Profiler)>,
+}
+impl Runner<'_> {
+    fn selected(&self, suite: &str, case: &str) -> bool {
+        self.includes(suite)
+            && (self.focus.filters.is_empty()
+                || self.focus.filters.iter().any(|f| case.contains(f)))
+            && self
+                .case
+                .as_deref()
+                .is_none_or(|name| match name.split_once('/') {
+                    Some((group, filter)) => group == suite && case == filter,
+                    None => {
+                        name == case
+                            && !suite.starts_with("rotating-")
+                            && !suite.starts_with("distinct-")
+                            && suite != "corpus-holdout"
+                    }
+                })
+    }
+    fn row(&self, suite: &str, case: &str, query: &str, proof: u64, samples: &[f64]) {
+        let mut sorted = samples.to_vec();
+        sorted.sort_unstable_by(f64::total_cmp);
+        let median = sorted[sorted.len() / 2];
+        println!("{suite}\t{case}\t{query}\t{median:.4}\t{proof:016x}\t{samples:?}");
+        self.ran.set(true);
+    }
     fn bench_docs(
         &self,
         suite: &str,
@@ -82,30 +121,19 @@ impl Runner<'_> {
     ) {
         if let Some((wanted, profiler)) = &self.profile {
             if wanted == query {
+                profiler.workload(suite, case, docs, proof);
                 profiler.query(run);
                 self.ran.set(true);
             }
             return;
         }
-        let target = Duration::from_millis(match self.tier {
-            Tier::Quick => 1,
-            Tier::Standard => 6,
-            Tier::Full => 12,
-        });
-        let mut iterations = 1;
-        while Self::sample(iterations, run) < target && iterations < 1 << 24 {
-            iterations *= 2;
-        }
-        let mut samples = [0.0; 5];
-        for value in &mut samples {
-            *value = Self::sample(iterations, run).as_secs_f64() * 1e9
-                / (iterations as f64 * docs as f64);
-        }
+        let samples = measure(self.tier, docs, run);
         self.row(suite, case, query, proof, &samples);
     }
 
     fn build_timed(&self, dict: Dictionary<'_>) -> (Matcher, [u128; 5]) {
         let (matcher, times) = match &self.profile {
+            _ if self.focus.verify => (dict.build(), [0; 5]),
             Some((query, profiler)) if query == "build" => {
                 self.ran.set(true);
                 (profiler.build(&|| dict.build()), [0; 5])
@@ -114,7 +142,13 @@ impl Runner<'_> {
             None => build::measure(|| dict.build()),
         };
         dict.verify(&matcher);
+        self.inspect(&matcher);
         (matcher, times)
+    }
+    fn inspect(&self, matcher: &Matcher) {
+        if let Some((_, profiler)) = &self.profile {
+            profiler.dictionary(matcher);
+        }
     }
     fn build_row(&self, suite: &str, case: &str, matcher: &Matcher, ns: [u128; 5], proof: u64) {
         if self.profile.is_none() {
@@ -158,6 +192,9 @@ impl Runner<'_> {
     }
 
     fn includes(&self, suite: &str) -> bool {
+        if let Some(group) = &self.focus.suite {
+            return group == suite;
+        }
         self.case
             .as_deref()
             .and_then(|name| name.split_once('/'))
@@ -201,13 +238,17 @@ impl Runner<'_> {
     }
 
     fn corpus_cases(&self) {
-        let partitions: &[bool] = if self.coverage() == Tier::Full {
+        let partitions: &[bool] = if self.focus.suite.as_deref() == Some("corpus-holdout") {
+            &[true]
+        } else if self.coverage() == Tier::Full {
             &[false, true]
         } else {
             &[false]
         };
         for &holdout in partitions {
-            let filters = if let Some(name) = &self.case {
+            let filters = if self.focus.suite.is_some() {
+                self.focus.filters.clone()
+            } else if let Some(name) = &self.case {
                 vec![name.rsplit('/').next().unwrap().to_owned()]
             } else if self.tier == Tier::Quick {
                 [
@@ -220,17 +261,27 @@ impl Runner<'_> {
             } else {
                 Vec::new()
             };
-            let corpus_options =
-                corpus::Options::suite(holdout, self.coverage() == Tier::Full, filters);
+            let corpus_options = corpus::Options::suite(
+                holdout,
+                self.focus.large || self.coverage() == Tier::Full,
+                filters,
+            );
             let suite = if holdout {
                 "corpus-holdout"
             } else {
                 "corpus-dev"
             };
             let rotating = format!("rotating-{}", corpus_options.partition);
+            let distinct = format!("distinct-{}", corpus_options.partition);
+            if !self.includes(suite) && !self.includes(&rotating) && !self.includes(&distinct) {
+                continue;
+            }
             if let Some(name) = self.case.as_deref() {
                 let case = name.rsplit('/').next().unwrap();
-                if !self.selected(suite, case) && !self.selected(&rotating, case) {
+                if !self.selected(suite, case)
+                    && !self.selected(&rotating, case)
+                    && !self.selected(&distinct, case)
+                {
                     continue;
                 }
             }
@@ -239,8 +290,12 @@ impl Runner<'_> {
                     kind: case.kind,
                     rules: &case.rules,
                 };
-                if case.name == "mixed-long-literal-8192" && self.selected(&rotating, case.name) {
-                    self.rotate(&rotating, &case, dict, corpus_options.partition);
+                if case.name == "mixed-long-literal-8192" {
+                    for (name, diverse) in [(&rotating, false), (&distinct, true)] {
+                        if self.selected(name, case.name) {
+                            self.rotate(name, &case, corpus_options.partition, diverse);
+                        }
+                    }
                 }
                 if !self.selected(suite, case.name) {
                     continue;
@@ -251,7 +306,14 @@ impl Runner<'_> {
                 let stats = proof::validate(&matcher, &docs);
                 let record =
                     pinned::record(corpus_options.partition, case.name, docs.len(), &stats);
-                pinned::check(&record);
+                if !self.focus.custom {
+                    pinned::check(&record);
+                }
+                if self.focus.verify {
+                    println!("{record}");
+                    self.ran.set(true);
+                    continue;
+                }
                 let proof = stats.fingerprint;
                 self.build_row(suite, case.name, &matcher, ns, proof);
                 self.serial(suite, case.name, &matcher, &docs, proof);
@@ -276,44 +338,68 @@ impl Runner<'_> {
                     continue;
                 }
                 let docs = fixtures.texts(name, text, size);
+                self.inspect(matcher);
                 let proof = Self::validate(matcher, &docs);
                 self.batch("batch", &format!("{name}-{size}"), matcher, &docs, proof);
             }
         }
     }
 
-    fn rotate(&self, suite: &str, case: &corpus::Case, dict: Dictionary<'_>, partition: &str) {
+    fn rotate(&self, suite: &str, case: &corpus::Case, partition: &str, distinct: bool) {
         let docs: Vec<_> = case.documents.lines().collect();
-        let matchers: Vec<_> = (0..8)
-            .map(|_| {
-                let m = dict.build();
-                dict.verify(&m);
-                m
-            })
-            .collect();
-        let stats = proof::validate(&matchers[0], &docs);
-        pinned::check(&pinned::record(partition, case.name, docs.len(), &stats));
+        let mut matchers = Vec::with_capacity(8);
+        let mut fingerprint = 0_u64;
+        for offset in 0..8 {
+            // Each distinct dictionary omits a different eighth of the real terms.
+            let subset;
+            let rules = if distinct {
+                subset = case
+                    .rules
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| i % 8 != offset)
+                    .map(|(_, rule)| rule.clone())
+                    .collect::<Vec<_>>();
+                &subset
+            } else {
+                &case.rules
+            };
+            let dict = Dictionary {
+                kind: case.kind,
+                rules,
+            };
+            let matcher = dict.build();
+            dict.verify(&matcher);
+            self.inspect(&matcher);
+            let stats = proof::validate(&matcher, &docs);
+            if !distinct {
+                pinned::check(&pinned::record(partition, case.name, docs.len(), &stats));
+            }
+            fingerprint = fingerprint.rotate_left(7).wrapping_add(stats.fingerprint);
+            matchers.push(matcher);
+        }
         let mut ids = Vec::new();
         let mut hits = Vec::new();
         for query in ["match_ids_into", "find_all_into"] {
-            let mut start = 0;
             self.bench_docs(
                 suite,
                 case.name,
                 query,
-                stats.fingerprint,
-                docs.len(),
+                fingerprint,
+                docs.len() * matchers.len(),
                 &mut || {
-                    start = (start + 1) % matchers.len();
                     let mut count = 0;
-                    for (i, doc) in docs.iter().enumerate() {
-                        let matcher = &matchers[(start + i) % matchers.len()];
-                        if query == "match_ids_into" {
-                            matcher.match_ids_into(black_box(doc), &mut ids);
-                            count += black_box(&ids).len();
-                        } else {
-                            matcher.find_all_into(black_box(doc), &mut hits);
-                            count += black_box(&hits).len();
+                    // Every timed call performs exactly the same complete schedule.
+                    for start in 0..matchers.len() {
+                        for (i, doc) in docs.iter().enumerate() {
+                            let matcher = &matchers[(start + i) % matchers.len()];
+                            if query == "match_ids_into" {
+                                matcher.match_ids_into(black_box(doc), &mut ids);
+                                count += black_box(&ids).len();
+                            } else {
+                                matcher.find_all_into(black_box(doc), &mut hits);
+                                count += black_box(&hits).len();
+                            }
                         }
                     }
                     count
@@ -322,11 +408,19 @@ impl Runner<'_> {
         }
     }
 }
-pub fn run(tier: Tier, case: Option<String>, profile: Option<(String, &dyn Profiler)>) {
-    if profile.is_none() {
+pub fn run(
+    tier: Tier,
+    case: Option<String>,
+    profile: Option<(String, &dyn Profiler)>,
+    focus: Focus,
+) {
+    if focus.verify {
+        println!("split\tcase\tdocs\tbytes\tmatching_docs\thits\tproof");
+    } else if profile.is_none() {
         println!("suite\tcase\tquery\tns\tproof\tsamples");
     }
     let runner = Runner {
+        focus,
         tier,
         case,
         profile,
@@ -336,6 +430,9 @@ pub fn run(tier: Tier, case: Option<String>, profile: Option<(String, &dyn Profi
         runner.matrix_cases();
     }
     runner.corpus_cases();
+    if runner.includes("mixed-rules") {
+        workloads::run(&runner);
+    }
     if runner.includes("batch") {
         runner.batch_cases();
     }

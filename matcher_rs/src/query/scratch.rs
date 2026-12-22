@@ -104,6 +104,8 @@ impl Scratch {
     }
 
     pub(super) fn start(&mut self, count: usize) {
+        observe!(ScratchStarts);
+        observe!(ResultGrowths, usize::from(count > self.results.capacity()));
         self.query_epoch = self.query_epoch.wrapping_add(1);
         if self.query_epoch == 0 {
             self.results.clear();
@@ -111,6 +113,7 @@ impl Scratch {
         }
         self.results
             .resize_with(count.max(self.results.len()), ResultSlot::default);
+        observe!(peak MaxResultSlots,self.results.capacity());
         self.canonical.clear();
         self.aggregate_rules.clear();
         self.cross_positions.clear();
@@ -137,8 +140,19 @@ impl Scratch {
             self.positive.clear();
             self.view_epoch = 1;
         }
+        observe!(ViewStarts);
+        observe!(
+            SegmentGrowths,
+            usize::from(group.segments.len() > self.segments.capacity())
+        );
+        observe!(
+            PositiveGrowths,
+            usize::from(group.rules.len() > self.positive.capacity())
+        );
         ensure_len(&mut self.segments, group.segments.len());
         ensure_len(&mut self.positive, group.rules.len());
+        observe!(peak MaxSegmentSlots,self.segments.capacity());
+        observe!(peak MaxPositiveSlots,self.positive.capacity());
     }
 
     #[inline]
@@ -164,6 +178,7 @@ impl Scratch {
     ) -> bool {
         let vetoed = self.segments[segment.0].increment_until(self.view_epoch, threshold);
         if vetoed {
+            observe!(VetoThresholds);
             self.result(rule.0).vetoed = true;
         }
         vetoed
@@ -173,6 +188,7 @@ impl Scratch {
         let result = self.result(index.0);
         if !result.proved {
             result.proved = true;
+            observe!(CandidatePushes);
             self.candidates.push(index);
         }
     }

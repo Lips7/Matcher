@@ -102,12 +102,14 @@ impl Compiled {
 
     fn search<const EXISTS: bool>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
         if let Some(plan) = self.rule_masks() {
+            observe!(MaskQueries);
             // The masks already resolve every veto. No result slots or
             // per-view counters are needed, even for exhaustive queries.
             scratch.candidates.clear();
             return self.search_masked::<EXISTS>(text, scratch, plan);
         }
         if let Some(plan) = self.anchor_plan() {
+            observe!(AnchorQueries);
             // Every nomination is fully verified before it becomes a result.
             scratch.candidates.clear();
             scratch.anchors.clear();
@@ -119,6 +121,7 @@ impl Compiled {
             self.rule_count()
         });
         if let Some(veto) = self.deferred_veto(text) {
+            observe!(DeferredVetoQueries);
             // The direct evaluator stops on the sole positive proof. Check
             // the whole document before allowing that candidate to escape.
             let proof =
@@ -188,16 +191,25 @@ impl Compiled {
         scratch.projection.text.recycle(view);
         let seen = &scratch.segments;
         let rules = self.general_rules();
+        observe!(AnchorNominations, scratch.anchors.len());
         for local in scratch.anchors.drain(..) {
+            observe!(AnchorChecks);
             let global = group.rule_index(local);
             let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
             if positive.iter().all(|&t| seen[t].epoch == epoch)
                 && veto.iter().all(|&t| seen[t].epoch != epoch)
             {
+                observe!(AnchorAccepted);
                 if EXISTS {
                     return ControlFlow::Break(global.0);
                 }
                 scratch.candidates.push(global);
+            }
+            #[cfg(feature = "instrumentation")]
+            if positive.iter().all(|&t| seen[t].epoch == epoch)
+                && veto.iter().any(|&t| seen[t].epoch == epoch)
+            {
+                observe!(AnchorVetoes);
             }
         }
         ControlFlow::Continue(())

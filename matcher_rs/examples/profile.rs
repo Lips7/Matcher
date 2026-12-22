@@ -34,6 +34,10 @@ impl runner::Profiler for Cpu {
 }
 
 fn main() {
+    if cfg!(feature = "instrumentation") {
+        eprintln!("profiling requires instrumentation disabled");
+        std::process::exit(2);
+    }
     let mut args = std::env::args().skip(1);
     let case = args.next().expect("expected [suite/]case");
     let query = args.next().expect("expected query");
@@ -48,5 +52,6 @@ fn main() {
         runner::Tier::Full,
         Some(case),
         Some((query, &Cpu(Duration::from_secs(seconds)))),
+        Default::default(),
     );
 }

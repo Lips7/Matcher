@@ -68,10 +68,19 @@ impl runner::Profiler for Memory {
     }
 }
 fn main() {
+    if cfg!(feature = "instrumentation") {
+        eprintln!("profiling requires instrumentation disabled");
+        std::process::exit(2);
+    }
     let mut args = std::env::args().skip(1);
     let case = args.next().expect("expected [suite/]case");
     let query = args.next().expect("expected query");
     assert!(args.next().is_none(), "usage: memory [suite/]case query");
     println!("phase\talloc_or_realloc\tpeak_extra_bytes\tnet_bytes");
-    runner::run(runner::Tier::Full, Some(case), Some((query, &ALLOCATOR)));
+    runner::run(
+        runner::Tier::Full,
+        Some(case),
+        Some((query, &ALLOCATOR)),
+        Default::default(),
+    );
 }

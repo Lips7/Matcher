@@ -50,6 +50,8 @@ impl Index {
 
     #[inline]
     pub(crate) fn earliest_pattern(&self, text: &str) -> Option<Hit> {
+        observe!(EarliestCalls);
+        observe!(ProbeInputBytes, text.len());
         match self {
             Self::Automaton {
                 index,

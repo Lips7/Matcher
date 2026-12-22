@@ -394,11 +394,31 @@ bench` or `just bench-full`. Check result fingerprints before interpreting timin
 `just bench-batch` separates single-query latency, single-thread throughput and
 parallel scaling. Speedup is parallel throughput divided by single-thread batch
 throughput. Efficiency divides speedup by worker count. `just profile CASE QUERY 3`
-provides CPU samples. Both drivers use the [suite runner](matcher_rs/benches/suite/runner.rs).
-Each dictionary is checked against all input IDs, kinds, transforms and source
-texts outside the measured interval. The rotating suites cycle across eight
-independently constructed copies of a mixed dictionary, shifting the starting
-dictionary on each pass. They isolate cache locality from changes in rule content.
+provides CPU samples. The [suite runner](matcher_rs/benches/suite/runner.rs)
+shares fixtures, proof checks and query closures across timing and profiling.
+All timed queries use the same calibrated sampler, including the separate batch
+scaling report. Build and query validation happen outside timing intervals.
+
+Every input ID, kind, transform and source text is checked against the built
+dictionary. Synthetic mixed workloads also compare each document against
+independently generated IDs for conjunctions, vetoes, counts and single terms.
+They cross three dictionary sizes (1,024, 8,192 and 32,768), three normalized
+fractions (0%, 25% and 100%) and three hit densities. The rotating suites use
+eight independent copies of one dictionary. The distinct suites omit a different
+eighth of its terms in each copy. Each iteration visits every document with
+every dictionary, and the proof combines all eight validated fingerprints.
+
+The separate `instrumentation` feature records plan choices and observed work.
+Timing, CPU sampling and allocation profiling use builds without these counters.
+`OverlapInputBytes`, `ProbeInputBytes` and `BlockInputBytes` are bytes presented
+to the respective APIs. Calls can nest, skip prefixes or stop early, so their
+sum cannot measure memory traffic. `VisitorStops` and `StopEndBytes` describe
+callback exits and the sum of their end offsets within searched views.
+`BatchTransitions` counts actual lane transitions. Transform counters distinguish
+bypasses, individual materialized-stage attempts and changes, fused passes
+and prefix probes. `Max*Slots` and `MaxBitmapWords` are maximum capacities
+observed at those storage sites, not total thread memory. Mask, anchor and
+general evidence counters represent separate execution paths.
 
 A change to scan layout can affect workloads that never select the new path. Repeat
 baseline and candidate in alternating order, include early and late hits, and

@@ -35,6 +35,7 @@ impl BatchDfa<'_> {
         texts: &[&str],
         mut hit: impl FnMut(usize, usize, &DFA, StateID) -> bool,
     ) {
+        observe!(BatchScans);
         let dfa = self.dfa;
         let initial = dfa.start_state(Anchored::No).expect("unanchored DFA");
         let mut pending = texts
@@ -67,6 +68,7 @@ impl BatchDfa<'_> {
                     // lanes.
                     for j in 0..4 {
                         for &byte in bytes[j] {
+                            observe!(BatchTransitions);
                             states[j] = dfa.next_state(Anchored::No, states[j], byte);
                             if dfa.is_match(states[j]) && hit(j, ids[j], dfa, states[j]) {
                                 break;
@@ -80,6 +82,7 @@ impl BatchDfa<'_> {
             let len = a.len().min(b.len()).min(c.len()).min(d.len());
             let mut pos = 0;
             while pos < len {
+                observe!(BatchTransitions, 4);
                 let matched = advance(dfa, &mut states, [a[pos], b[pos], c[pos], d[pos]]);
                 pos += 1;
                 if matched {

@@ -10,6 +10,13 @@ thread_local! {
     static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
 }
 
+/// Drop the current thread's reusable query storage before a diagnostic pass.
+#[cfg(feature = "instrumentation")]
+pub fn clear_scratch() {
+    SCRATCH.with_borrow_mut(|s| *s = Scratch::new());
+    LITERAL_BITS.with_borrow_mut(|b| *b = LiteralBits::default());
+}
+
 impl Matcher {
     /// Returns whether any rule is satisfied by `text`.
     pub fn is_match(&self, text: &str) -> bool {
@@ -17,6 +24,7 @@ impl Matcher {
             return false;
         }
         if let Some(found) = self.compiled.literal_exists(text) {
+            observe!(LiteralQueries);
             return found;
         }
         self.any_nonempty(text).is_some()
@@ -33,8 +41,10 @@ impl Matcher {
 
     fn any_nonempty(&self, text: &str) -> Option<RuleId> {
         if self.compiled.literal_queries() {
+            observe!(LiteralQueries);
             return self.compiled.any_literal(text);
         }
+        observe!(GeneralQueries);
         SCRATCH.with_borrow_mut(|scratch| self.compiled.any(text, scratch))
     }
 
@@ -56,9 +66,11 @@ impl Matcher {
             return;
         }
         if self.compiled.literal_queries() {
+            observe!(LiteralQueries);
             LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
             return;
         }
+        observe!(GeneralQueries);
         SCRATCH.with_borrow_mut(|scratch| self.compiled.all(text, scratch, output));
     }
 
@@ -69,8 +81,10 @@ impl Matcher {
             return None;
         }
         if self.compiled.literal_queries() {
+            observe!(LiteralQueries);
             return self.compiled.first_literal(text);
         }
+        observe!(GeneralQueries);
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
     }
 
@@ -94,10 +108,12 @@ impl Matcher {
             return;
         }
         if let Some(rules) = self.compiled.plain_rules() {
+            observe!(LiteralQueries);
             LITERAL_BITS.with_borrow_mut(|bits| {
                 self.compiled.plain_positions(text, rules, bits, output);
             });
         } else {
+            observe!(GeneralQueries);
             SCRATCH.with_borrow_mut(|scratch| self.compiled.all_positions(text, scratch, output));
         }
     }

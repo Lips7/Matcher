@@ -29,6 +29,14 @@ impl RuleMasks {
             }
             ControlFlow::Continue(())
         });
+        observe!(
+            MaskPositive,
+            (masks[0] & masks[1] & masks[2]).count_ones() as usize
+        );
+        observe!(
+            MaskVetoed,
+            (masks[0] & masks[1] & masks[2] & masks[3]).count_ones() as usize
+        );
         match found {
             ControlFlow::Break(proved) => proved,
             ControlFlow::Continue(()) => masks[0] & masks[1] & masks[2] & !masks[3],

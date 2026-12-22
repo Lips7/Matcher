@@ -1,37 +1,19 @@
 //! Compare single-query latency, serial batches and explicit parallel batches.
-#[path = "corpus/fixtures.rs"]
-mod corpus;
-#[path = "common/dictionary.rs"]
-mod dictionary;
-#[path = "corpus/proof.rs"]
-mod proof;
-
-use std::{hint::black_box, time::Instant};
-
+use crate::runner::{Tier, corpus, dictionary, measure, proof};
 use matcher_rs::Matcher;
 use rayon::ThreadPool;
+use std::hint::black_box;
 
-fn ns_per_doc<T>(run: impl Fn() -> T, docs: usize) -> f64 {
-    let sample = |cycles| {
-        let start = Instant::now();
-        for _ in 0..cycles {
-            black_box(run());
-        }
-        start.elapsed()
-    };
-    let mut cycles = 1usize;
-    while sample(cycles).as_millis() < 2 && cycles < 1 << 20 {
-        cycles *= 2;
-    }
-    let mut samples = [0.0; 5];
-    for value in &mut samples {
-        *value = sample(cycles).as_nanos() as f64 / (cycles as f64 * docs as f64);
-    }
+fn ns_per_doc<T>(tier: Tier, run: impl Fn() -> T, docs: usize) -> f64 {
+    let mut samples = measure(tier, docs, &mut || {
+        black_box(run());
+        0
+    });
     samples.sort_unstable_by(f64::total_cmp);
     samples[2]
 }
-
 struct Pools {
+    tier: Tier,
     one: ThreadPool,
     workers: ThreadPool,
 }
@@ -46,6 +28,7 @@ fn compare<'a, T>(
     parallel: impl Fn() -> Vec<T> + Sync,
 ) {
     let single_ns = ns_per_doc(
+        pools.tier,
         || {
             for &doc in docs {
                 black_box(single(black_box(doc)));
@@ -54,9 +37,13 @@ fn compare<'a, T>(
         docs.len(),
     );
     let docs = docs.len();
-    let serial_ns = ns_per_doc(serial, docs);
-    let one_ns = pools.one.install(|| ns_per_doc(&parallel, docs));
-    let parallel_ns = pools.workers.install(|| ns_per_doc(&parallel, docs));
+    let serial_ns = ns_per_doc(pools.tier, serial, docs);
+    let one_ns = pools
+        .one
+        .install(|| ns_per_doc(pools.tier, &parallel, docs));
+    let parallel_ns = pools
+        .workers
+        .install(|| ns_per_doc(pools.tier, &parallel, docs));
     let speedup = serial_ns / parallel_ns;
     println!(
         "{case}\t{docs}\t{query}\t{}\t{single_ns:.2}\t{:.0}\t{:.0}\t{:.0}\t{speedup:.3}\t{:.3}",
@@ -116,7 +103,7 @@ fn queries(case: &str, matcher: &Matcher, docs: &[&str], pools: &Pools) {
     );
 }
 
-fn main() {
+pub fn run(tier: Tier, filters: Vec<String>) {
     let count = std::env::var("RAYON_NUM_THREADS").map_or(4, |value| {
         value
             .parse::<usize>()
@@ -131,22 +118,28 @@ fn main() {
         .num_threads(count)
         .build()
         .unwrap();
-    let pools = Pools { one, workers };
-    let filters = [
-        "en-long-literal-1024",
-        "zh-short-literal-4096",
-        "mixed-short-literal-2048",
-        "mixed-medium-literal-2048",
-        "mixed-long-literal-2048",
-        "bank-compound",
-    ]
-    .map(str::to_owned)
-    .to_vec();
+    let pools = Pools { tier, one, workers };
+    let filters = if filters.is_empty() {
+        [
+            "en-long-literal-1024",
+            "zh-short-literal-4096",
+            "mixed-short-literal-2048",
+            "mixed-medium-literal-2048",
+            "mixed-long-literal-2048",
+            "bank-compound",
+        ]
+        .map(str::to_owned)
+        .to_vec()
+    } else {
+        filters
+    };
     let options = corpus::Options::suite(false, false, filters);
     println!(
         "case\tdocs\tquery\tworkers\tsingle_ns_per_doc\tserial_batch_docs_per_s\tparallel1_docs_per_s\tparallel_docs_per_s\tspeedup_vs_serial_batch\tefficiency"
     );
-    for case in corpus::cases(&options) {
+    let cases = corpus::cases(&options);
+    assert!(!cases.is_empty(), "no scaling cases selected");
+    for case in cases {
         let dict = dictionary::Dictionary {
             kind: case.kind,
             rules: &case.rules,

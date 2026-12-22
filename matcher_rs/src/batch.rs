@@ -23,18 +23,24 @@ fn par_run<'a, T: Default + Send>(
     use rayon::prelude::*;
 
     run(texts, |docs, output| {
+        observe!(ParallelCalls);
         if docs.len() < 16 {
+            observe!(SerialFallbacks);
             return fill(docs, output);
         }
         let workers = rayon::current_num_threads();
         if workers <= 1 {
+            observe!(SerialFallbacks);
             return fill(docs, output);
         }
         let chunk = docs.len().div_ceil(workers.saturating_mul(4)).max(8);
         output
             .par_chunks_mut(chunk)
             .zip(docs.par_chunks(chunk))
-            .for_each(|(out, docs)| fill(docs, out));
+            .for_each(|(out, docs)| {
+                observe!(WorkerChunks);
+                fill(docs, out)
+            });
     })
 }
 

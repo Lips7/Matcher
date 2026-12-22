@@ -5,6 +5,8 @@ mod input;
 mod masked;
 mod plain;
 mod plan;
+#[cfg(feature = "instrumentation")]
+pub(crate) mod report;
 #[cfg(feature = "serde")]
 pub(crate) mod table;
 

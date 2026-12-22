@@ -103,6 +103,8 @@ impl PlainBlocks<'_> {
     // The caller retains its Seen set across blocks and the fallback. Replayed
     // overlap can only contain IDs already delivered by an earlier block.
     pub(crate) fn visit(&self, mut on_id: impl FnMut(usize) -> bool) {
+        observe!(BlockCalls);
+        observe!(BlockInputBytes, self.bytes.len());
         for begin in (0..self.bytes.len()).step_by(BLOCK) {
             let end = begin.saturating_add(BLOCK).min(self.bytes.len());
             if let Some(hits) = self.scan_block(begin, end) {
@@ -112,6 +114,7 @@ impl PlainBlocks<'_> {
                     }
                 }
             } else {
+                observe!(BlockFallbacks);
                 // Continue from this block using the ordinary ordered iterator.
                 let from = begin.saturating_sub(self.overlap);
                 let hits = self

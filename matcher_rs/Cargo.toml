@@ -13,6 +13,7 @@ readme = "README.md"
 [features]
 bindings = ["serde", "dep:sonic-rs"]
 diagnostics = []
+instrumentation = ["diagnostics", "dep:serde"]
 serde = ["dep:serde"]
 parallel = ["dep:rayon"]
 
@@ -28,24 +29,9 @@ rayon = { version = "1.12", optional = true }
 serde_json = "1.0"
 
 [[bench]]
-name = "matrix"
-harness = false
-required-features = ["diagnostics"]
-
-[[bench]]
-name = "corpus"
-harness = false
-required-features = ["diagnostics"]
-
-[[bench]]
-name = "batch"
-harness = false
-required-features = ["parallel"]
-
-[[bench]]
 name = "suite"
 harness = false
-required-features = ["parallel", "diagnostics"]
+required-features = ["diagnostics"]
 
 [[example]]
 name = "profile"
@@ -54,3 +40,7 @@ required-features = ["parallel", "diagnostics"]
 [[example]]
 name = "memory"
 required-features = ["parallel", "diagnostics"]
+
+[[example]]
+name = "diagnose"
+required-features = ["instrumentation", "parallel"]

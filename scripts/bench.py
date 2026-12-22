@@ -97,8 +97,8 @@ def parse(stdout):
         if not math.isfinite(value) or value < 0 or (value == 0 and key[2] != "heap_bytes"):
             raise ValueError(f"Invalid measurement: {row}")
         samples = json.loads(row["samples"])
-        if (not isinstance(samples, list) or not samples
-                or not all(math.isfinite(x) and x >= 0 for x in samples)
+        if (not isinstance(samples, list) or len(samples) != (1 if key[2] == "heap_bytes" else 5)
+                or not all(type(x) in (int, float) and math.isfinite(x) and x >= 0 for x in samples)
                 or not math.isclose(value, statistics.median(samples), abs_tol=0.000051)):
             raise ValueError(f"Invalid samples for {key}")
         rows[key] = (value, row["proof"], samples)
@@ -187,7 +187,10 @@ def write_report(out, rows, deltas, metadata, prior=None):
 
 
 def configure_threads():
-    if not int(os.environ.get("RAYON_NUM_THREADS", "0")):
+    threads = int(os.environ.get("RAYON_NUM_THREADS", "0"))
+    if threads < 0:
+        raise ValueError("RAYON_NUM_THREADS must be nonnegative")
+    if not threads:
         os.environ["RAYON_NUM_THREADS"] = str(os.cpu_count() or 1)
 
 
@@ -215,7 +218,7 @@ def main():
     compatible = old_rows is not None
     env = dict(os.environ, CARGO_TARGET_DIR=str(args.target_dir.resolve()),
                MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"))
-    stdout = run(args.runner, "bench", "-p", "matcher_rs", "--features", "parallel,diagnostics", "--bench",
+    stdout = run(args.runner, "bench", "--locked", "-p", "matcher_rs", "--features", "parallel,diagnostics", "--bench",
                  "suite", "--", "--tier", args.tier, env=env, stdout=subprocess.PIPE, text=True).stdout
     rows = parse(stdout)
     if source != source_hash() or inputs != workload(args.runner):
