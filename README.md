@@ -59,14 +59,8 @@ operators. Both preserve the original text and apply the selected transforms.
 | `苹果\|香蕉{2,3}` | Two or three occurrences of either fruit in total |
 | `\bcat\b` | Match cat with both word edges, including in 猫，cat。 |
 
-Equivalent conditions intersect their limits. Contradictions are skipped. A veto
-requires absence and cannot carry a count. Use explicit counts for multiplicity.
-A bound applies to the whole segment and counts overlapping intervals in a
-single transformed view. An upper bound can invalidate a match anywhere in
-the document. Each rule needs positive evidence for a source range.
-
-See [rule details and transforms](matcher_rs/README.md#literal-text-and-rule-expressions)
-and the [engine design](DESIGN.md).
+For count limits, word boundaries and transform behavior, see the
+[matching contract](matcher_rs/README.md#literal-text-and-rule-expressions).
 
 ## Development
 

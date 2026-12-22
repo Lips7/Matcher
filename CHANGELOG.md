@@ -32,9 +32,13 @@
 - Use `add_expression` or Java `addExpression` for expressions. Invalid rules
   and duplicates produce one warning per build with up to ten examples.
   Each ID keeps its first valid entry. Counts on vetoes are invalid.
-- `ROMANIZE` and `EMOJI` reuse adjacent spaces and guard generated rule edges.
-  For example, 中国 and `zhong guo` match in either direction with `ROMANIZE`.
-
+- All Rust `*_into` queries replace their output, including on empty input.
+  Use equality to test for `Transform::NONE`. Every mask contains the empty set.
+- Finite count limits are checked before intersection. Rules with all required
+  alternatives explicitly forbidden are skipped. Duplicate IDs produce warnings
+  and are no longer a public `MatcherError` variant.
+- `ROMANIZE` and `EMOJI` insert separators only between tokens and neighboring
+  text. Invisible emoji modifiers cannot introduce extra syllable spaces.
 - `rule(id)` exposes `kind` and the original `text`. Pass unquoted text to
   `add_literal` or Java `addLiteral`. Remove the old `|=` encoding from stored literals.
 - Use `a{2,}` for at least two occurrences. Repeated equivalent conditions

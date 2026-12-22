@@ -99,7 +99,7 @@ impl Matcher {
             }
         } else {
             for text in texts {
-                self.match_ids_into(text, results);
+                self.append_match_ids(text, results);
                 offsets.push(results.len());
             }
         }
@@ -164,7 +164,7 @@ impl Matcher {
     ) {
         reset_rows(results, offsets, texts.len());
         for text in texts {
-            self.find_all_into(text, results);
+            self.append_find_all(text, results);
             offsets.push(results.len());
         }
     }

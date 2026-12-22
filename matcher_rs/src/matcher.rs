@@ -45,9 +45,13 @@ impl Matcher {
         results
     }
 
-    /// Appends satisfied IDs to `output` without clearing it. The appended IDs
-    /// are unique within this query and have unspecified order.
+    /// Replaces `output` with the satisfied IDs in unspecified order.
     pub fn match_ids_into(&self, text: &str, output: &mut Vec<RuleId>) {
+        output.clear();
+        self.append_match_ids(text, output);
+    }
+
+    pub(crate) fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
         if text.is_empty() {
             return;
         }
@@ -78,9 +82,14 @@ impl Matcher {
         output
     }
 
-    /// Appends one earliest proof per satisfied rule to `output` without
-    /// clearing it. The appended proofs have unspecified order.
+    /// Replaces `output` with one earliest proof per satisfied rule.
+    /// Proof order is unspecified.
     pub fn find_all_into(&self, text: &str, output: &mut Vec<Match>) {
+        output.clear();
+        self.append_find_all(text, output);
+    }
+
+    pub(crate) fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
         if text.is_empty() {
             return;
         }

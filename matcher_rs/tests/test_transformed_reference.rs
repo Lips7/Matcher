@@ -54,6 +54,9 @@ fn transformed(text: &str, transform: Pt, skip_delete: bool) -> View {
             origin: (start, start + ch.len_utf8()),
         })
         .collect();
+    if transform.contains(Pt::EMOJI) {
+        units.retain(|u| !matches!(u.ch, '\u{200d}' | '\u{fe0f}'));
+    }
     for stage in [
         Pt::VARIANT,
         Pt::DELETE,
@@ -84,6 +87,16 @@ fn transformed(text: &str, transform: Pt, skip_delete: bool) -> View {
             }
         }
         units = next;
+    }
+    // The reference keeps edge padding only on patterns to derive guards.
+    if !skip_delete {
+        let generated = |u: &Unit| u.ch == ' ' && &text[u.origin.0..u.origin.1] != " ";
+        if units.last().is_some_and(generated) {
+            units.pop();
+        }
+        if units.first().is_some_and(generated) {
+            units.remove(0);
+        }
     }
     View {
         text: units.iter().map(|u| u.ch).collect(),
@@ -495,6 +508,11 @@ fn transformation_fixtures_match_reference() {
 fn generated_edges_and_typed_spaces_match_reference() {
     const CASES: &[Rule] = &[
         Rule {
+            transform: Pt::ROMANIZE.union(Pt::EMOJI),
+            id: 39,
+            segments: &[seg(&[t("中\u{fe0f}国")], 1, false)],
+        },
+        Rule {
             transform: Pt::ROMANIZE,
             id: 40,
             segments: &[seg(&[t("中")], 1, false)],
@@ -516,7 +534,21 @@ fn generated_edges_and_typed_spaces_match_reference() {
     }
     let matcher = builder.build().unwrap();
     for text in [
-        "中", "中中", "x中y", " 中 ", "  中  ", "zhong", "azhongb", "🔥", "x🔥y", " 🔥 ", "🔥🔥",
+        "中国",
+        "中\u{200d}国",
+        "中\u{fe0f}国",
+        "zhong guo",
+        "中",
+        "中中",
+        "x中y",
+        " 中 ",
+        "  中  ",
+        "zhong",
+        "azhongb",
+        "🔥",
+        "x🔥y",
+        " 🔥 ",
+        "🔥🔥",
     ] {
         check_text(&matcher, CASES, text);
     }
@@ -598,7 +630,7 @@ fn independent_literal_groups_compete_with_cross_view_proofs() {
         );
         let mut output = results;
         matcher.match_ids_into(&text, &mut output);
-        assert_eq!(output.len(), 2 * count);
+        assert_eq!(output.len(), count);
         assert_eq!(matcher.find_all(&text).len(), count);
     }
 }

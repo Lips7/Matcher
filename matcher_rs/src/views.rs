@@ -51,7 +51,7 @@ impl fmt::Display for Transform {
         }
         for (i, (name, _)) in Self::FLAGS
             .iter()
-            .filter(|(_, flag)| self.contains(*flag))
+            .filter(|(_, flag)| !flag.is_empty() && self.contains(*flag))
             .enumerate()
         {
             if i != 0 {

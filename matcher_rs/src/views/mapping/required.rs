@@ -56,8 +56,8 @@ pub(crate) struct Required {
 impl Required {
     pub(crate) fn build(keys: &[(Transform, &[char])]) -> Option<Self> {
         // This prefilter assumes a single mapping per flag. A protected emoji
-        // pipeline uses different deletion and normalization mappings.
-        if keys.iter().any(|(p, _)| p.protects_emoji()) {
+        // pipeline changes deletion, normalization or syllable separators.
+        if keys.iter().any(|(p, _)| p.has_emoji_dependency()) {
             return None;
         }
         let mut table = vec![Step::default(); 65536];
@@ -264,7 +264,7 @@ mod tests {
         // U+200D -> empty. DELETE includes '-' and space.
         assert_eq!(P::NORMALIZE.apply("ﬃßＡ"), "ffissa");
         assert_eq!(P::VARIANT.apply("國臺"), "国台");
-        assert_eq!(P::EMOJI.apply("👩"), " woman ");
+        assert_eq!(P::EMOJI.apply("👩"), "woman");
         assert_eq!(P::DELETE.apply("a- b"), "ab");
 
         let keys: Vec<(P, Vec<char>)> = [
@@ -354,7 +354,7 @@ mod tests {
                     }
                 }
             }
-            if pipeline.protects_emoji() {
+            if pipeline.has_emoji_dependency() {
                 assert!(filter(&keys).is_none());
             } else {
                 check(&keys, &texts);

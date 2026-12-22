@@ -57,8 +57,7 @@ fn mixed_literals_agree_with_substring_model() {
         }
         let mut output = matcher.match_ids("a");
         matcher.match_ids_into(text, &mut output);
-        assert_eq!(output[0], 0);
-        assert_eq!(keys(&output[1..]), expected);
+        assert_eq!(keys(&output), expected);
         let mut positions = matcher.find_all(text);
         positions.sort_unstable_by_key(|m| m.id);
         assert_eq!(positions.iter().map(|m| m.id).collect::<Vec<_>>(), expected);

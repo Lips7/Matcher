@@ -4,8 +4,9 @@ use super::{
     Projected, ProjectionBuffer, TextBuffer, Transform,
     mapping::{
         CONFUSABLE, DELETE, DELETE_KEEP_EMOJI, DIACRITIC, DIGIT, EMOJI, Mapping, NORMALIZE,
-        NORMALIZE_ASCII_LOWERCASE_ONLY, NORMALIZE_KEEP_EMOJI, ROMANIZE, ROMANIZE_COMPACT, VARIANT,
-        emit_composed_char, may_change, may_change_ascii, transform_with,
+        NORMALIZE_ASCII_LOWERCASE_ONLY, NORMALIZE_KEEP_EMOJI, ROMANIZE, ROMANIZE_COMPACT,
+        ROMANIZE_WITH_EMOJI, VARIANT, emit_composed_char, may_change, may_change_ascii,
+        transform_with,
     },
 };
 
@@ -17,8 +18,11 @@ macro_rules! define_pipeline {
 transform_stages!(define_pipeline);
 
 impl Transform {
-    pub(super) fn protects_emoji(self) -> bool {
-        self.contains(Self::EMOJI) && self.intersects(Self::DELETE | Self::NORMALIZE)
+    pub(super) const EMOJI_DEPENDENT: Self =
+        Self::DELETE.union(Self::NORMALIZE).union(Self::ROMANIZE);
+
+    pub(super) fn has_emoji_dependency(self) -> bool {
+        self.contains(Self::EMOJI) && self.intersects(Self::EMOJI_DEPENDENT)
     }
 
     pub(super) fn stages(self) -> impl Iterator<Item = &'static Mapping> {
@@ -31,6 +35,9 @@ impl Transform {
             bits &= bits - 1;
             let stage = STAGES[index];
             if self.contains(Self::EMOJI) {
+                if std::ptr::eq(stage, &ROMANIZE) {
+                    return Some(&ROMANIZE_WITH_EMOJI);
+                }
                 if std::ptr::eq(stage, &DELETE) {
                     return Some(&DELETE_KEEP_EMOJI);
                 }
@@ -135,16 +142,14 @@ impl Transform {
         self.intersects(Self::ROMANIZE | Self::EMOJI)
     }
 
-    // Only generated edge padding becomes a boundary requirement. Spaces
-    // supplied by the caller remain part of the search literal.
+    // A generated token at either end requires a word edge. Typed spaces
+    // stay in the literal and are never trimmed.
     pub(crate) fn rule_literal(self, input: &str) -> (String, bool, bool) {
         if !self.spaced() {
             return (self.apply(input).into_owned(), false, false);
         }
-        let mut text = Cow::Borrowed(input);
-        let mut buffer = TextBuffer::default();
         let (mut left, mut right) = (false, false);
-        for stage in self.stages() {
+        let text = self.apply_stages(input, &mut TextBuffer::default(), |stage, text| {
             if stage.spaced() {
                 let mut visible = text
                     .chars()
@@ -153,13 +158,8 @@ impl Transform {
                 left |= visible.clone().next().flatten().is_some();
                 right |= visible.next_back().flatten().is_some();
             }
-            if let Some(output) = transform_with(&text, stage, &mut buffer) {
-                buffer.recycle(text);
-                text = Cow::Owned(output);
-            }
-        }
-        let literal = &text[usize::from(left)..text.len() - usize::from(right)];
-        (literal.to_owned(), left, right)
+        });
+        (text.into_owned(), left, right)
     }
 
     pub(crate) fn unchanged_through_delete(self, text: &str) -> bool {
@@ -264,8 +264,18 @@ impl Transform {
             self.fold_into(input, &mut output);
             return Cow::Owned(output);
         }
+        self.apply_stages(input, buffer, |_, _| {})
+    }
+
+    fn apply_stages<'a>(
+        self,
+        input: &'a str,
+        buffer: &mut TextBuffer,
+        mut before: impl FnMut(&Mapping, &str),
+    ) -> Cow<'a, str> {
         let mut text = Cow::Borrowed(input);
         for stage in self.stages() {
+            before(stage, &text);
             if let Some(output) = transform_with(&text, stage, buffer) {
                 buffer.recycle(text);
                 text = Cow::Owned(output);

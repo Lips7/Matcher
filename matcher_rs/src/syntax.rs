@@ -58,7 +58,7 @@ impl Alternative {
     }
 }
 
-struct Constraint {
+struct Condition {
     alternatives: Vec<Alternative>,
     min: u32,
     max: Option<u32>,
@@ -87,25 +87,26 @@ pub(crate) fn parse(
             negative: false,
         }]);
     }
-    let mut constraints = Vec::new();
+    let mut conditions = Vec::new();
     let mut from = 0;
     let mut negative = false;
     for (at, operator) in expression.match_indices(['&', '~']) {
         if at != 0 || operator != "~" {
-            constraints.push(condition(&expression[from..at], negative, pipeline)?);
+            conditions.push(condition(&expression[from..at], negative, pipeline)?);
         }
         from = at + 1;
         negative = operator == "~";
     }
-    constraints.push(condition(&expression[from..], negative, pipeline)?);
-    lower(constraints)
+    conditions.push(condition(&expression[from..], negative, pipeline)?);
+    normalize_conditions(&mut conditions)?;
+    compile_conditions(conditions)
 }
 
 // Intersect equivalent conditions after normalizing both literals and guards.
 // Only the compiler needs separate positive and veto subscribers.
-fn lower(mut constraints: Vec<Constraint>) -> Result<Vec<Segment>, RuleError> {
-    constraints.sort_unstable_by(|a, b| a.alternatives.cmp(&b.alternatives));
-    constraints.dedup_by(|a, b| {
+fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError> {
+    conditions.sort_unstable_by(|a, b| a.alternatives.cmp(&b.alternatives));
+    conditions.dedup_by(|a, b| {
         if a.alternatives != b.alternatives {
             return false;
         }
@@ -116,19 +117,46 @@ fn lower(mut constraints: Vec<Constraint>) -> Result<Vec<Segment>, RuleError> {
         };
         true
     });
-    let mut segments = Vec::with_capacity(constraints.len());
+    // A required alternative cannot occur if all its edge classes are
+    // forbidden by zero-count conditions for the same literal.
+    let mut forbidden = std::collections::BTreeMap::<&str, Guard>::new();
+    for condition in conditions.iter() {
+        if condition.max.is_some_and(|max| condition.min > max) {
+            return Err(RuleError::Unsatisfiable);
+        }
+        if condition.max == Some(0) {
+            for alternative in &condition.alternatives {
+                *forbidden.entry(&alternative.literal).or_default() |= alternative.guard;
+            }
+        }
+    }
+    for condition in conditions.iter() {
+        if condition.min > 0
+            && condition.alternatives.iter().all(|alternative| {
+                forbidden
+                    .get(alternative.literal.as_str())
+                    .is_some_and(|mask| alternative.guard & !mask == 0)
+            })
+        {
+            return Err(RuleError::Unsatisfiable);
+        }
+    }
+    Ok(())
+}
+
+// Translate inclusive occurrence limits into positive and veto segments.
+fn compile_conditions(conditions: Vec<Condition>) -> Result<Vec<Segment>, RuleError> {
+    let mut segments = Vec::with_capacity(conditions.len());
     let mut vetoes = Vec::new();
-    for Constraint {
+    for Condition {
         alternatives,
         min,
         max,
-    } in constraints
+    } in conditions
     {
         if let Some(max) = max {
-            if min > max {
-                return Err(RuleError::Unsatisfiable);
-            }
-            let threshold = max.checked_add(1).ok_or(RuleError::InvalidCount)? as usize;
+            // bounds() reserves one count above every finite maximum.
+            let threshold = (max + 1) as usize;
             if min == 0 {
                 vetoes.push(Segment {
                     negative: true,
@@ -156,7 +184,7 @@ fn lower(mut constraints: Vec<Constraint>) -> Result<Vec<Segment>, RuleError> {
     Ok(segments)
 }
 
-fn condition(segment: &str, negative: bool, pipeline: Transform) -> Result<Constraint, RuleError> {
+fn condition(segment: &str, negative: bool, pipeline: Transform) -> Result<Condition, RuleError> {
     let (segment, min, max) = if negative {
         if segment.contains(['{', '}']) {
             return Err(RuleError::InvalidCount);
@@ -178,7 +206,7 @@ fn condition(segment: &str, negative: bool, pipeline: Transform) -> Result<Const
         b.guard |= a.guard;
         true
     });
-    Ok(Constraint {
+    Ok(Condition {
         alternatives,
         min,
         max,
@@ -207,7 +235,7 @@ fn bounds(segment: &str) -> Result<(&str, u32, Option<u32>), RuleError> {
             (n, Some(n))
         }
     };
-    if max.is_some_and(|n| n < min) || (min == 0 && max.is_none()) {
+    if max.is_some_and(|n| n < min || n == u32::MAX) || (min == 0 && max.is_none()) {
         return Err(RuleError::InvalidCount);
     }
     Ok((&segment[..at], min, max))

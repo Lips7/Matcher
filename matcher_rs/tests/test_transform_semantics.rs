@@ -117,3 +117,61 @@ fn generated_tokens_preserve_separators_and_source_ranges() {
         }
     }
 }
+
+#[test]
+fn only_internal_separators_and_explicit_spaces_are_searchable() {
+    let both = T::ROMANIZE | T::EMOJI;
+    let matcher = Matcher::builder()
+        .add_literal(1, both, " ")
+        .add_expression(2, both, " {2}")
+        .add_literal(3, both, " fire ")
+        .add_literal(4, both, " 西 ")
+        .build()
+        .unwrap();
+    for (text, expected) in [
+        ("中", &[][..]),
+        ("🔥", &[]),
+        ("西", &[]),
+        ("🔥\u{fe0f}", &[]),
+        ("🔥中", &[1]),
+        ("西\u{fe0f}安", &[1]),
+        ("西\u{200d}  安", &[1, 2]),
+        (" 🔥 ", &[1, 2, 3]),
+        (" 西 ", &[1, 2, 4]),
+    ] {
+        let mut ids = matcher.match_ids(text);
+        ids.sort_unstable();
+        assert_eq!(ids, expected, "{text:?}");
+        assert_eq!(matcher.find_all(text).len(), expected.len());
+        assert_eq!(matcher.find(text).is_some(), !expected.is_empty());
+    }
+}
+
+#[test]
+fn emoji_modifiers_do_not_split_syllables_or_lose_guards() {
+    let both = T::ROMANIZE | T::EMOJI;
+    let m = Matcher::builder()
+        .add_literal(1, both, "西安")
+        .add_literal(2, both, "西\u{fe0f}")
+        .add_literal(3, both, "xi  an")
+        .add_literal(4, T::ROMANIZE, "xi an")
+        .add_literal(5, T::ROMANIZE | T::VARIANT, "xi an")
+        .build()
+        .unwrap();
+    assert_eq!(m.match_ids("xi"), [2]);
+    assert!(!m.is_match("xian"));
+    assert_eq!(m.find("西  安").unwrap().id, 2);
+    assert!(m.match_ids("西  安").contains(&3));
+    for prefix in ["".to_owned(), ".".repeat(256)] {
+        for input in ["西\u{200d}安", "西\u{fe0f}安", "西\u{200d}\u{fe0f}安"] {
+            let text = format!("{prefix}{input}");
+            let mut hits = m.find_all(&text);
+            hits.sort_by_key(|h| h.id);
+            assert_eq!(hits.len(), 2);
+            assert_eq!((hits[0].id, &text[hits[0].range()]), (1, input));
+            assert_eq!((hits[1].id, &text[hits[1].range()]), (2, "西"));
+            assert_eq!(m.find(&text), Some(hits[1]));
+            assert_eq!(m.batch_find(&[&text]), [Some(hits[1])]);
+        }
+    }
+}

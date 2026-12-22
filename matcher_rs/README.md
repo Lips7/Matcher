@@ -67,7 +67,11 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 In expressions, `a|b&c` requires either a or b, plus c. A tilde introduces a
 document-wide veto. Equivalent conditions intersect their limits after transformation, so
 `a&a` means `a` and `x~A~a` under `NORMALIZE` means `x~a`.
-Contradictory limits make the rule invalid.
+The compiler validates each bound before merging equivalent conditions.
+It skips rules with conflicting limits and rules where every alternative of
+a required condition is explicitly forbidden. For example, `a|b~a~b` is
+invalid, while `a|b~a` can match `b`. Word guards matter here. The rule
+`a~\ba\b` can match `cat` because the veto applies only to standalone words.
 
 A suffix on a segment specifies its count. `{n}` means exactly n, `{n,}` at
 least n, and `{n,m}` an inclusive range. The suffix applies to all alternatives
@@ -90,7 +94,9 @@ view. For example, `\bcat\b` accepts `猫，cat。` and rejects `猫cat`.
 ## Choosing transforms
 
 Combine flags with `|`. The table follows execution order. Flags use a
-`u16` mask. Use `NONE` (0, the default) for exact matching.
+`u16` mask. Use `NONE` (0, the default) for exact matching. Test for identity
+with `flags == Transform::NONE`. Every mask contains the empty set of bits,
+so `flags.contains(Transform::NONE)` always returns true.
 
 | Flag | Value | Meaning |
 | --- | ---: | --- |
@@ -100,7 +106,7 @@ Combine flags with `|`. The table follows execution order. Flags use a
 | `DIACRITIC` | 8 | Strip Latin accents and combining marks in U+0300..U+036F |
 | `CONFUSABLE` | 16 | Fold selected non-ASCII lookalikes to Latin letters |
 | `DIGIT` | 32 | Map individual digits, including 一 and 壹, to ASCII digits |
-| `ROMANIZE` | 64 | Surround each mapped syllable with spaces |
+| `ROMANIZE` | 64 | Separate mapped syllables from adjacent text |
 | `ROMANIZE_COMPACT` | 128 | Concatenate readings, such as 西安 → xian |
 | `EMOJI` | 256 | Map emoji to spaced English names and strip configured modifiers |
 
@@ -111,12 +117,18 @@ normalization.
 
 Use `NORMALIZE | DIACRITIC` to match `cafe` against `CAFÉ`. Scalar normalization
 cannot compose adjacent code points. `DIGIT` leaves units such as 十 and 京
-intact. Choose at most one romanization mode. Syllable spaces distinguish
-西 from 先 when the rule contains 西. Plain ASCII rules match substrings.
-Generated `ROMANIZE` and `EMOJI` tokens use
-one space on each side, reusing adjacent input spaces. Generated rule edges
-carry implicit word guards. Compact romanization remains unspaced. Readings
-are context independent.
+intact. Choose at most one romanization mode. Readings are context independent.
+
+`ROMANIZE` and `EMOJI` separate generated tokens from neighboring text with
+one ASCII space. They reuse existing spaces, preserve repeated spaces and
+never add spaces at the start or end of a view. With both flags enabled,
+configured emoji modifiers disappear before syllable spacing is determined.
+
+- `中国` and `zhong guo` match in either direction. `中  国` retains two spaces.
+- A generated token at a rule edge requires a word boundary. The rule `西`
+  matches `xi` and misses `先` (`xian`). Plain ASCII rules match substrings.
+- `🔥` matches `fire`. A literal space cannot match `🔥` alone. The text
+  `a🔥b` yields `a fire b`, and a hit on `fire` maps back to the emoji.
 
 ## Batch and reusable buffers
 
@@ -133,9 +145,10 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 }
 ```
 
-`match_ids_into` and `find_all_into` append. Their batch counterparts
-replace both vectors. Row `i` occupies `offsets[i]..offsets[i + 1]` in
-the result vector. Offsets count results. Empty input leaves `[0]`.
+All `*_into` methods clear their output vectors before writing results,
+including on empty input. Batch methods also reset the offsets vector.
+Row `i` occupies `offsets[i]..offsets[i + 1]` in the result vector.
+Offsets count results. An empty batch leaves offsets equal to `[0]`.
 Rows preserve document order. Rule order within a row is unspecified.
 
 All five queries have single-threaded `batch_*` methods. Enable `parallel`

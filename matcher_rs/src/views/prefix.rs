@@ -20,7 +20,7 @@ impl Transform {
         let first = Self(bits.isolate_lowest_one());
         // A protected stage cannot be projected as a standalone ordinary stage.
         (!first.is_empty()
-            && !(self.protects_emoji() && first.intersects(Self::DELETE | Self::NORMALIZE)))
+            && !(self.has_emoji_dependency() && first.intersects(Self::EMOJI_DEPENDENT)))
         .then_some(first)
     }
 }
@@ -50,7 +50,7 @@ impl SharedPrefixes {
             let Some(first) = pipeline.first_stage() else {
                 continue;
             };
-            let pipeline = if pipeline.protects_emoji() {
+            let pipeline = if pipeline.has_emoji_dependency() {
                 first
             } else {
                 pipeline
@@ -114,7 +114,7 @@ impl<'a> SharedViews<'a> {
         if pipeline == Transform::NONE {
             return Cow::Borrowed(self.source);
         }
-        if pipeline.protects_emoji() {
+        if pipeline.has_emoji_dependency() {
             return pipeline.apply_with(self.source, buffer);
         }
         let first = pipeline.first_stage().expect("nonempty pipeline");
@@ -304,6 +304,7 @@ mod tests {
         let prefixes = SharedPrefixes::new(pipelines.iter().copied());
         let texts = [
             "中文繁體臺灣".to_owned(),
+            "西\u{fe0f}安🔥中\u{200d}国".to_owned(),
             "Hello Ａ臺灣 㑯!".to_owned(),
             "unchanged".to_owned(),
             "😀㑯Ａ".to_owned(),

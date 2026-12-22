@@ -30,7 +30,7 @@ pub use views::Transform;
 pub type RuleId = u32;
 
 /// The builder entry point used to define a rule.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RuleKind {
     /// Text passed to `add_literal`, interpreted verbatim.
     Literal,
@@ -77,7 +77,6 @@ impl Match {
 pub enum MatcherError {
     AutomatonBuild { reason: String },
     InvalidTransform { bits: u16 },
-    DuplicateId { id: RuleId },
     EmptyPatterns,
     InvalidRule { id: RuleId, reason: RuleError },
 }
@@ -87,7 +86,6 @@ impl std::fmt::Display for MatcherError {
         match self {
             Self::AutomatonBuild { reason } => write!(f, "automaton build failed: {reason}"),
             Self::InvalidTransform { bits } => write!(f, "invalid Transform bits: {bits:#04x}"),
-            Self::DuplicateId { id } => write!(f, "duplicate rule ID {id}"),
             Self::EmptyPatterns => {
                 f.write_str("empty pattern set: at least one scannable pattern is required")
             }

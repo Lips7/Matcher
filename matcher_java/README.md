@@ -87,4 +87,5 @@ are length-prefixed and packed into a single buffer up to 1 MiB. Larger batches
 use individual byte arrays. Concurrent queries are supported, and closing waits
 for active native calls to finish.
 
-Use `MatcherBuilder.addLiteral(id, transform, text)` to add text containing rule operators literally. Rule metadata preserves the literal text and its kind.
+Use `MatcherBuilder.addLiteral(id, transform, text)` to treat operators as text.
+See the [expression and transform contract](../matcher_rs/README.md#literal-text-and-rule-expressions).

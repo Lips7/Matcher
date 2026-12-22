@@ -150,9 +150,8 @@ fn mixed_rules_match_independent_evaluators() {
                 assert_eq!(hits, expected);
                 let mut ids = vec![u32::MAX];
                 m.match_ids_into(&text, &mut ids);
-                ids[1..].sort_unstable();
-                assert_eq!(ids[0], u32::MAX);
-                assert_eq!(ids[1..], expected.iter().map(|h| h.id).collect::<Vec<_>>());
+                ids.sort_unstable();
+                assert_eq!(ids, expected.iter().map(|h| h.id).collect::<Vec<_>>());
             }
         }
     }

@@ -42,7 +42,6 @@ pub fn serial(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
     measure("match_ids_into", &mut || {
         docs.iter()
             .map(|doc| {
-                ids.clear();
                 matcher.match_ids_into(black_box(doc), &mut ids);
                 black_box(&ids).len()
             })
@@ -52,7 +51,6 @@ pub fn serial(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
     measure("find_all_into", &mut || {
         docs.iter()
             .map(|doc| {
-                hits.clear();
                 matcher.find_all_into(black_box(doc), &mut hits);
                 black_box(&hits).len()
             })

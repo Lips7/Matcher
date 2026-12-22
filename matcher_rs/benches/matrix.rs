@@ -88,13 +88,11 @@ fn main() {
         });
         let mut output = Vec::new();
         timing(case.name, "all-reuse", || {
-            output.clear();
             matcher.match_ids_into(black_box(&case.text), &mut output);
             black_box(&output).len()
         });
         let mut hits = Vec::new();
         timing(case.name, "find-all-reuse", || {
-            hits.clear();
             matcher.find_all_into(black_box(&case.text), &mut hits);
             black_box(&hits).len()
         });

@@ -127,15 +127,24 @@ impl Group {
 #[derive(Default)]
 struct SkippedRules {
     total: usize,
-    examples: Vec<(RuleId, MatcherError)>,
+    examples: Vec<(RuleId, String)>,
+    first_error: Option<MatcherError>,
 }
 
 impl SkippedRules {
-    fn record(&mut self, id: RuleId, error: MatcherError) {
+    fn record(&mut self, id: RuleId, reason: impl std::fmt::Display) {
         self.total += 1;
         if self.examples.len() < 10 {
-            self.examples.push((id, error));
+            self.examples.push((id, reason.to_string()));
         }
+    }
+
+    fn reject(&mut self, id: RuleId, error: MatcherError) {
+        match &error {
+            MatcherError::InvalidRule { reason, .. } => self.record(id, reason),
+            _ => self.record(id, &error),
+        }
+        self.first_error.get_or_insert(error);
     }
 
     fn report(&self) {
@@ -150,15 +159,8 @@ impl SkippedRules {
             self.total,
             self.examples.len()
         );
-        for (id, error) in &self.examples {
-            match error {
-                MatcherError::InvalidTransform { .. } => {
-                    let _ = writeln!(stderr, "  rule {id}: {error}");
-                }
-                _ => {
-                    let _ = writeln!(stderr, "  {error}");
-                }
-            }
+        for (id, reason) in &self.examples {
+            let _ = writeln!(stderr, "  rule {id}: {reason}");
         }
     }
 }
@@ -206,9 +208,6 @@ impl Compiled {
         {
             return Ok(compiled);
         }
-        if specs.is_empty() {
-            return Err(MatcherError::EmptyPatterns);
-        }
 
         let mut rules = Vec::with_capacity(specs.len());
         let mut parsed = Vec::with_capacity(specs.len());
@@ -219,13 +218,13 @@ impl Compiled {
         for spec in specs {
             let id = spec.id;
             if rules.last().is_some_and(|r: &CompiledRule| r.id == id) {
-                skipped.record(id, MatcherError::DuplicateId { id });
+                skipped.record(id, "duplicate rule ID");
                 continue;
             }
             let transform = match Transform::checked(spec.transform.bits()) {
                 Ok(t) => t,
                 Err(error) => {
-                    skipped.record(id, error);
+                    skipped.reject(id, error);
                     continue;
                 }
             };
@@ -233,7 +232,7 @@ impl Compiled {
             {
                 Ok(segments) => segments,
                 Err(reason) => {
-                    skipped.record(id, MatcherError::InvalidRule { id, reason });
+                    skipped.reject(id, MatcherError::InvalidRule { id, reason });
                     continue;
                 }
             };
@@ -268,7 +267,7 @@ impl Compiled {
         }
         skipped.report();
         if rules.is_empty() {
-            return Err(skipped.examples.remove(0).1);
+            return Err(skipped.first_error.unwrap_or(MatcherError::EmptyPatterns));
         }
         let mut groups = Vec::with_capacity(pipelines.len());
         for (pipeline, group_rules) in pipelines {

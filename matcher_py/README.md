@@ -48,9 +48,10 @@ Each rule requires `id`, `transform` and exactly one of `literal` or `expression
 
 ## Transforms and expressions
 
-Combine flags with `|`. `NONE` is zero. The available flags are `VARIANT`, `DELETE`, `NORMALIZE`, `DIACRITIC`, `CONFUSABLE`, `DIGIT`, `ROMANIZE`, `ROMANIZE_COMPACT` and `EMOJI`. The two romanization flags cannot be combined. See [transform semantics and expression syntax](../matcher_rs/README.md).
-
-Expressions support alternatives, conjunctions, vetoes, word boundaries and occurrence counts. See the [Rust README](../matcher_rs/README.md) for the complete grammar and boundary rules.
+Combine `Transform` flags with `|`. Use `flags == Transform.NONE` to check for
+exact matching. As with other empty `IntFlag` masks, `Transform.NONE in flags`
+is always true. Use `add_literal` to treat operators as text and `add_expression`
+to parse them. See the [expression and transform contract](../matcher_rs/README.md#literal-text-and-rule-expressions).
 
 ## Queries
 

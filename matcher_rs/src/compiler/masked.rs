@@ -212,7 +212,7 @@ mod tests {
             let mut output = Vec::new();
             matcher.match_ids_into(text, &mut output);
             matcher.match_ids_into(text, &mut output);
-            assert_eq!(output.len(), 2 * expected.len());
+            assert_eq!(output.len(), expected.len());
         }
     }
 

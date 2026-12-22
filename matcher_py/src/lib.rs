@@ -81,7 +81,7 @@ impl From<matcher_rs::Match> for PyMatch {
 
 /// Original rule text, kind and canonical transform.
 #[pyclass(name = "Rule", module = "matcher_py", frozen, eq)]
-#[derive(PartialEq, Eq)]
+#[derive(PartialEq, Eq, Hash)]
 pub struct PyRule {
     #[pyo3(get)]
     id: u32,
@@ -94,7 +94,7 @@ pub struct PyRule {
 #[pymethods]
 impl PyRule {
     fn __hash__(&self) -> isize {
-        value_hash((self.id, &self.text, self.kind as u8, self.transform.bits()))
+        value_hash(self)
     }
     fn __repr__(&self) -> String {
         format!(

@@ -399,3 +399,23 @@ def test_warning_is_bounded_for_many_invalid_rules(capfd):
 def test_no_legacy_api():
     assert not hasattr(MatcherBuilder, "add_rule")
     assert not hasattr(Matcher, "from_dict")
+
+
+def test_rule_fallback_and_generated_boundaries(capfd):
+    mask = Transform.ROMANIZE | Transform.EMOJI
+    assert Transform.NONE in mask
+    rows: list[_LiteralRule | _ExpressionRule] = [
+        {"id": 1, "transform": 0, "expression": "a|b~a~b"},
+        {"id": 1, "transform": mask, "literal": "西安"},
+        {"id": 2, "transform": 0, "expression": "x{0,4294967295}&x{1}"},
+        {"id": 2, "transform": mask, "literal": " fire "},
+    ]
+    for m in (Matcher.from_rules(rows), Matcher(json.dumps(rows).encode())):
+        assert m.batch_match_ids(["西\ufe0f安", "xi an", "🔥", " 🔥 "]) == [[1], [1], [], [2]]
+        hit = m.find("!西\u200d安")
+        assert hit is not None and (hit.start, hit.end) == (1, 10)
+        assert pickle.loads(pickle.dumps(m)).rule(1) == m.rule(1)
+    warnings = capfd.readouterr().err
+    assert warnings.count("skipped 2 rules") == 2
+    assert "rule 1: conflicting occurrence limits" in warnings
+    assert "rule 2: invalid occurrence count" in warnings

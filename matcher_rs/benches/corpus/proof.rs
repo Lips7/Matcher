@@ -103,7 +103,6 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
         #[cfg(feature = "parallel")]
         check_any(parallel_any[i]);
 
-        flat_ids.clear();
         matcher.match_ids_into(doc, &mut flat_ids);
         flat_ids.sort_unstable();
         assert_eq!(flat_ids, all, "match_ids_into at {i}");
@@ -111,7 +110,7 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
         let mut hits = matcher.find_all(doc);
         sort_hits(&mut hits);
         assert_eq!(hits, positions[i], "batch_find_all at {i}");
-        flat_hits.clear();
+
         matcher.find_all_into(doc, &mut flat_hits);
         sort_hits(&mut flat_hits);
         assert_eq!(flat_hits, hits, "find_all_into at {i}");

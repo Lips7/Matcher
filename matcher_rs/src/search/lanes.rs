@@ -277,8 +277,7 @@ mod tests {
             assert_eq!(distinct(delivered.into_iter(), words.len()), expected);
             let mut output = vec![u32::MAX];
             matcher.match_ids_into(text, &mut output);
-            assert_eq!(output[0], u32::MAX);
-            assert_eq!(output[1..], matcher.match_ids(text));
+            assert_eq!(output, matcher.match_ids(text));
         }
         let long_word = "Z".repeat(65);
         let mut long_words = refs.clone();

@@ -1,9 +1,16 @@
 pub(crate) mod required;
 use super::{TextBuffer, Transform};
 
+#[derive(Clone, Copy)]
+enum EmojiPolicy {
+    Ordinary,
+    Preserve,
+    StripModifiers,
+}
+
 pub(super) struct Mapping {
     pub(super) ascii_keys: bool,
-    protect_emoji: bool,
+    emoji: EmojiPolicy,
     unpad: bool,
     bit: u16,
     top: &'static [[u8; 2]],
@@ -45,12 +52,18 @@ pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI.bits());
 pub(super) static DIACRITIC: Mapping = mapping!("diacritic", Transform::DIACRITIC.bits());
 pub(super) static CONFUSABLE: Mapping = mapping!("confusable", Transform::CONFUSABLE.bits());
 pub(super) static DIGIT: Mapping = mapping!("digit", Transform::DIGIT.bits());
+// Strip invisible modifiers before deciding where syllables meet. Emoji
+// names are still rendered by the final stage.
+pub(super) static ROMANIZE_WITH_EMOJI: Mapping = Mapping {
+    emoji: EmojiPolicy::StripModifiers,
+    ..ROMANIZE
+};
 pub(super) static DELETE_KEEP_EMOJI: Mapping = Mapping {
-    protect_emoji: true,
+    emoji: EmojiPolicy::Preserve,
     ..DELETE
 };
 pub(super) static NORMALIZE_KEEP_EMOJI: Mapping = Mapping {
-    protect_emoji: true,
+    emoji: EmojiPolicy::Preserve,
     ..NORMALIZE
 };
 
@@ -153,7 +166,7 @@ impl Mapping {
         Self {
             bit,
             ascii_keys,
-            protect_emoji: false,
+            emoji: EmojiPolicy::Ordinary,
             unpad: false,
             top,
             pages,
@@ -164,8 +177,10 @@ impl Mapping {
 
     #[inline]
     pub(super) fn replacement(&self, ch: char) -> Option<&'static str> {
-        if self.protect_emoji && EMOJI.lookup(ch).is_some() {
-            return None;
+        match self.emoji {
+            EmojiPolicy::Preserve if EMOJI.lookup(ch).is_some() => return None,
+            EmojiPolicy::StripModifiers if EMOJI.lookup(ch) == Some("") => return Some(""),
+            _ => {}
         }
         let code = ch as usize;
         if code < BMP_MASK.len() {
@@ -335,7 +350,7 @@ fn contextual_edits(
     stage: &'static Mapping,
 ) -> impl Iterator<Item = (usize, usize, &'static str)> {
     let mut cursor = 0;
-    let mut space = false;
+    let mut space = true; // No separator before the first visible character.
     edits(text, stage).map(move |(start, end, mut value)| {
         if stage.spaced() {
             if start != cursor {
@@ -348,7 +363,7 @@ fn contextual_edits(
                 let next = text[end..]
                     .chars()
                     .find(|&ch| stage.replacement(ch) != Some(""));
-                if next == Some(' ') {
+                if matches!(next, None | Some(' ')) {
                     value = &value[..value.len() - 1];
                 }
                 space = value.ends_with(' ');
@@ -480,7 +495,7 @@ mod tests {
             if let Some(value) = stage.replacement(ch) {
                 changed = true;
                 if stage.spaced() && !value.is_empty() {
-                    output.push_str(if output.ends_with(' ') {
+                    output.push_str(if output.is_empty() || output.ends_with(' ') {
                         value.trim_start()
                     } else {
                         value
@@ -496,6 +511,9 @@ mod tests {
                 generated_space = false;
                 output.push(ch);
             }
+        }
+        if generated_space {
+            output.pop();
         }
         changed.then_some(output)
     }
@@ -572,8 +590,8 @@ mod tests {
     #[test]
     fn romanize_variants_share_values_with_distinct_spacing() {
         for (text, spaced, plain) in [
-            ("中a文", " zhong a wen ", "zhongawen"),
-            ("かな", " ka na ", "kana"),
+            ("中a文", "zhong a wen", "zhongawen"),
+            ("かな", "ka na", "kana"),
             ("😀", "😀", "😀"),
         ] {
             assert_eq!(Transform::ROMANIZE.apply(text), spaced);

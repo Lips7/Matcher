@@ -34,12 +34,9 @@ impl Transform {
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
+    /// Tests whether all requested bits are set. Every mask contains NONE.
     pub const fn contains(self, other: Self) -> bool {
-        if other.0 == 0 {
-            self.0 == 0
-        } else {
-            self.0 & other.0 == other.0
-        }
+        self.0 & other.0 == other.0
     }
 }
 

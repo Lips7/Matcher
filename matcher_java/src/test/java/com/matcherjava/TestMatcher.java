@@ -38,6 +38,22 @@ public class TestMatcher {
   }
 
   @Test
+  public void ruleFallbackAndGeneratedBoundaries() {
+    int mask = Transform.ROMANIZE | Transform.EMOJI;
+    try (Matcher m = new MatcherBuilder()
+        .addExpression(1, Transform.NONE, "a|b~a~b")
+        .addLiteral(1, mask, "西安")
+        .addExpression(2, Transform.NONE, "x{0,4294967295}&x{1}")
+        .addLiteral(2, mask, " fire ")
+        .build()) {
+      assertEquals(new Match(1, 1, 10), m.find("!西\u200d安").orElseThrow());
+      assertTrue(java.util.Arrays.equals(new boolean[] {true, true, false, true},
+          m.batchIsMatch(new String[] {"西\ufe0f安", "xi an", "🔥", " 🔥 "})));
+      assertEquals(" fire ", m.rule(2).orElseThrow().text());
+    }
+  }
+
+  @Test
   public void explicitJson() {
     byte[] json = """
         [{"id":42,"transform":0,"literal":"猫"}]

@@ -154,3 +154,27 @@ fn equivalent_conditions_intersect_after_normalization() {
     check(T::NORMALIZE, "A{1,3}&a{2,}", "a", None);
     check(T::NORMALIZE, "A{1,3}&a{2,}", "aaaa", None);
 }
+
+#[test]
+fn invalid_bounds_and_forbidden_alternatives_do_not_claim_ids() {
+    for expression in [
+        "x{0,4294967295}&x{1}",
+        "x{4294967295}",
+        "a~a|b",
+        "a|b~a~b",
+        r"\ba\b~a",
+        r"a~\ba|a",
+    ] {
+        let matcher = Matcher::builder()
+            .add_expression(1, T::NONE, expression)
+            .add_literal(1, T::NONE, "fallback")
+            .build()
+            .unwrap();
+        assert_eq!(matcher.rule(1).unwrap().text, "fallback", "{expression}");
+    }
+    let matcher = Matcher::builder()
+        .add_expression(1, T::NONE, r"a~\ba\b")
+        .build()
+        .unwrap();
+    assert!(matcher.is_match("cat"));
+}

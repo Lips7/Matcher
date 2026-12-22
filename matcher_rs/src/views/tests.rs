@@ -163,6 +163,8 @@ fn flags_match_stage_order() {
         let flag = Transform::checked(1 << bit).unwrap();
         assert!(std::ptr::eq(flag.stages().next().unwrap(), *stage));
     }
+    assert!(Transform::DELETE.contains(Transform::NONE));
+    assert_eq!(Transform::DELETE.to_string(), "delete");
     assert_eq!(Transform::default(), Transform::NONE);
     assert_eq!(Transform::checked(0).unwrap(), Transform::NONE);
     assert_eq!(Transform::NONE.to_string(), "none");
@@ -232,7 +234,7 @@ fn fused_folds_match_staged_projection_for_every_mapped_scalar() {
     for removed in Transform::FLAGS
         .iter()
         .map(|&(_, t)| t)
-        .filter(|&t| t == Transform::NONE || folds.contains(t))
+        .filter(|&t| folds.contains(t))
     {
         let flags = folds - removed;
         assert_eq!(flags.apply(&text), flags.projected(&text).text);
@@ -296,6 +298,9 @@ fn stages_preserve_order_for_all_retained_bits() {
             .iter()
             .filter(|(flag, _)| transform.contains(*flag))
             .map(|(flag, stage)| match *flag {
+                Transform::ROMANIZE if transform.contains(Transform::EMOJI) => {
+                    &mapping::ROMANIZE_WITH_EMOJI
+                }
                 Transform::DELETE if transform.contains(Transform::EMOJI) => {
                     &mapping::DELETE_KEEP_EMOJI
                 }

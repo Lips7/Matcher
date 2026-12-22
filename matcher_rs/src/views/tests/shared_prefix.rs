@@ -113,12 +113,10 @@ fn alternating_queries_reuse_views_without_leaking_evidence() {
                 (long.as_str(), &[0][..], Some((0, 5000, 5009))),
             ] {
                 assert_results(&matcher, text, ids, first);
-                output.truncate(1);
                 matcher.match_ids_into(text, &mut output);
-                assert_eq!(output[0], 0);
-                let mut appended: Vec<_> = output[1..].to_vec();
-                appended.sort_unstable();
-                assert_eq!(appended, ids, "{text:?}");
+                let mut actual_ids = output.clone();
+                actual_ids.sort_unstable();
+                assert_eq!(actual_ids, ids, "{text:?}");
             }
         }
     }
@@ -463,10 +461,9 @@ fn literal_groups_continue_after_an_early_complete_group() {
     assert_eq!(ids, [1201, 1202, 1203, 1204, 1205]);
     let mut output = matcher.match_ids("alpha");
     matcher.match_ids_into(&text, &mut output);
-    let mut appended: Vec<_> = output.iter().skip(1).copied().collect();
-    assert_eq!(output[0], 1201);
-    appended.sort_unstable();
-    assert_eq!(appended, ids);
+    let mut actual_ids = output;
+    actual_ids.sort_unstable();
+    assert_eq!(actual_ids, ids);
 }
 
 #[test]

@@ -30,7 +30,7 @@ fn delete_first_literal_keeps_original_offsets() {
 }
 
 #[test]
-fn literal_collection_preserves_existing_output_and_distinct_rules() {
+fn literal_collection_replaces_output_and_preserves_distinct_rules() {
     let matcher = Matcher::builder()
         .add_expression(1, Pt::NONE, "token")
         .add_expression(2, Pt::NONE, "token")
@@ -45,20 +45,8 @@ fn literal_collection_preserves_existing_output_and_distinct_rules() {
         ("other token other token", vec![1, 2, 3, 4, 5]),
     ] {
         let mut output = matcher.match_ids("token");
-        let prefix: Vec<_> = output
-            .iter()
-            .map(|r| (*r, matcher.rule(*r).unwrap().text.to_owned()))
-            .collect();
-        let start = output.len();
         matcher.match_ids_into(text, &mut output);
-        assert_eq!(
-            prefix,
-            output[..start]
-                .iter()
-                .map(|r| (*r, matcher.rule(*r).unwrap().text.to_owned()))
-                .collect::<Vec<_>>()
-        );
-        let mut ids: Vec<_> = output[start..].to_vec();
+        let mut ids = output;
         ids.sort_unstable();
         assert_eq!(ids, expected);
     }
@@ -148,9 +136,9 @@ fn queries_use_distinct_stop_conditions() {
 
     let mut reusable = matcher.match_ids("bar");
     matcher.match_ids_into("", &mut reusable);
+    assert!(reusable.is_empty());
     matcher.match_ids_into(input, &mut reusable);
-    assert_eq!(reusable.len(), 3);
-    assert_eq!(reusable[0], 10);
+    assert_eq!(reusable.len(), 2);
 }
 
 #[test]
@@ -473,9 +461,8 @@ fn mixed_literal_rules_preserve_positions_and_reuse_output() {
             assert!(hits.is_empty());
         }
         let mut reused = matcher.match_ids("abc");
-        let initial_len = reused.len();
         matcher.match_ids_into(text, &mut reused);
-        assert_eq!(reused.len(), initial_len + hits.len());
+        assert_eq!(reused.len(), hits.len());
     }
 }
 
@@ -697,7 +684,7 @@ fn sole_literal_group_preserves_registrations_and_original_expressions() {
     assert_eq!(first.id, 6);
     let expected = [(6, "a-b"), (7, "a-b|a-b"), (99, "a-b")];
     let mut results = matcher.match_ids(text);
-    matcher.match_ids_into("old", &mut results);
+    matcher.match_ids_into("a-b", &mut results);
     let positions: Vec<_> = matcher.find_all(text).into_iter().map(|h| h.id).collect();
     for hits in [results, positions] {
         let mut actual: Vec<_> = hits
@@ -772,19 +759,10 @@ fn raw_dictionary_sizes_preserve_unique_results() {
                 assert_eq!(hits, expected, "size={size}, duplicate={duplicate}");
 
                 let mut output = matcher.match_ids(&sparse);
-                let prefix: Vec<_> = output
-                    .iter()
-                    .map(|hit| (*hit, matcher.rule(*hit).unwrap().text.to_owned()))
-                    .collect();
                 matcher.match_ids_into(text, &mut output);
-                let actual_prefix: Vec<_> = output[..prefix.len()]
-                    .iter()
-                    .map(|hit| (*hit, matcher.rule(*hit).unwrap().text.to_owned()))
-                    .collect();
-                assert_eq!(actual_prefix, prefix);
-                let mut appended: Vec<_> = output[prefix.len()..].to_vec();
-                appended.sort_unstable();
-                assert_eq!(appended, expected);
+                let mut actual_ids = output;
+                actual_ids.sort_unstable();
+                assert_eq!(actual_ids, expected);
 
                 assert_eq!(matcher.find_any(text).is_some(), !expected.is_empty());
             }
@@ -793,7 +771,7 @@ fn raw_dictionary_sizes_preserve_unique_results() {
 }
 
 #[test]
-fn transformed_queries_preserve_source_ranges_and_append() {
+fn transformed_queries_preserve_source_ranges_and_replace() {
     for (transform, rule, text, expected) in [
         (
             Pt::NORMALIZE,
@@ -846,10 +824,8 @@ fn transformed_queries_preserve_source_ranges_and_append() {
         let position_ids: Vec<_> = matcher.find_all(&text).into_iter().map(|h| h.id).collect();
         assert_eq!(position_ids, hits.to_vec());
         let mut output = matcher.match_ids("NEEDLE ﬃ a-b-c");
-        let prefix: Vec<_> = output.to_vec();
         matcher.match_ids_into(&text, &mut output);
-        assert_eq!(output[..prefix.len()].to_vec(), prefix);
-        assert_eq!(output[prefix.len()..].to_vec(), position_ids);
+        assert_eq!(output, position_ids);
     }
 }
 
@@ -953,10 +929,8 @@ fn dense_positive_proofs_finish_without_duplicates() {
         ("nothing", vec![]),
     ] {
         let mut output = matcher.match_ids("xx xx");
-        let prefix_len = output.len();
         matcher.match_ids_into(text, &mut output);
-        assert_eq!(output[0], 2);
-        let mut ids: Vec<_> = output[prefix_len..].to_vec();
+        let mut ids = output;
         ids.sort_unstable();
         assert_eq!(ids, expected);
         let mut positions: Vec<_> = matcher.find_all(text).into_iter().map(|h| h.id).collect();
@@ -1009,10 +983,8 @@ fn raw_vetoes_preserve_query_results_at_scan_boundaries() {
         assert_eq!(positions, hits.to_vec());
         assert_eq!(matcher.find_any(text).is_some(), expected.is_some());
         let mut output = matcher.match_ids("alpha beta aa");
-        let prefix: Vec<_> = output.to_vec();
         matcher.match_ids_into(text, &mut output);
-        let ids: Vec<_> = output.to_vec();
-        assert_eq!(ids, [prefix, positions].concat());
+        assert_eq!(output, positions);
     }
 
     let build = |rule: &str| {

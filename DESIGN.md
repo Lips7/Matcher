@@ -73,29 +73,25 @@ paths share result conversion.
 Rust consumes the builder on build. Python and Java clear pending rules on
 every build attempt. The Rust compiler checks global ID uniqueness.
 
-## Rule semantics
+## Rule compilation
 
-| Expression | Requirement |
-| --- | --- |
-| `a\|b&c` | One alternative and `c` |
-| `x&x` | Same as x |
-| `x{2,}` | At least two distinct occurrences in one view, including overlaps |
-| `a~b` | Positive evidence for a and no b in eligible views |
-| `a&b{0,1}` | A second occurrence of b in one view vetoes the rule |
-| `\bcat\b` | Both word edges in the searched view |
+The [public contract](matcher_rs/README.md#literal-text-and-rule-expressions)
+defines the grammar and matching semantics. The [parser](matcher_rs/src/syntax.rs)
+validates each condition's bounds before combining conditions. A condition
+holds alternatives, an inclusive minimum and an optional inclusive maximum.
 
-The [parser](matcher_rs/src/syntax.rs) interprets only expressions. Each
-alternative is transformed, identical literals merge their allowed edge classes,
-and equivalent segments intersect their limits. Contradictory limits make
-the rule invalid. A veto checks absence only and cannot carry a count.
-A word edge fails when both adjacent Unicode scalars are alphanumeric or
-underscore. A positive minimum supplies the proof. An inclusive maximum m
-becomes a veto at m + 1. Counters enforce exact and bounded counts without
-expanding a pattern n times. A match subject to an
-upper bound must survive the entire document. Each view counts its own
-intervals. Any view may veto, and different positive segments may use
-different views. A rule with no positive minimum has no position proof and
-is skipped.
+After transformation, alternatives with identical literals merge their
+allowed edge classes. Equivalent conditions intersect their limits. The
+compiler rejects empty intersections and required conditions whose alternatives
+are all forbidden. It unions the forbidden edge classes for each literal so
+a guarded veto only rules out the edges it covers.
+
+Execution uses positive and veto segments. The minimum sets the positive
+threshold and a finite maximum sets a veto threshold one higher. A zero
+minimum contributes no positive segment. Every rule needs a positive segment
+for a source range. Counters operate within a view, while evidence from
+different positive segments can combine across views. Any view can veto the
+rule, so an upper bound requires checking the whole document.
 
 ## Compilation and plans
 
@@ -168,16 +164,15 @@ For text beginning with a non-ASCII scalar, three or more of Normalize,
 Diacritic, Confusable and Digit can share one output buffer when no other
 stage is enabled. Each replacement passes through the remaining folds in
 order. Queries requiring source positions retain the staged projection.
-The two romanization modes share a dictionary. Romanize and Emoji surround
-generated tokens with one ASCII space on each side, reusing adjacent input
-spaces. Generated rule edges carry implicit word guards. Plain ASCII rules
-retain substring matching. Compact readings omit padding, including in the
-necessary-substring filter.
+The two romanization modes share a dictionary. Romanize and Emoji use the
+same contextual edits for plain and projected text. A generated separator
+belongs to the source scalar that emitted it. An existing space retains its
+own source range. Generated tokens at rule edges contribute boundary guards.
 
-Emoji reserves its source characters during Delete and Normalize. Those
-stages cannot share an ordinary deletion or normalization prefix. The
-necessary-substring filter falls back to exact evaluation for these groups.
-For example, a rule `a🔥b` can match `a-🔥b` with Delete and Emoji.
+Emoji protects its mapped characters during Delete and Normalize. Romanize
+with Emoji drops invisible modifiers before deciding whether to emit a
+separator. These three stages depend on the Emoji flag. Prefix sharing and
+the necessary-substring filter must account for their distinct mappings.
 
 Delete also supplies a companion view without deletion, and literals are compiled without the
 Delete stage so punctuation in rules remains searchable. For example, `ab&a-b` on
@@ -363,7 +358,9 @@ Promotion advances the generation, so a new document only resets the words
 it touches. On wraparound it clears all retained words. At 100,000 IDs the
 bitmap payload is 25,000 bytes per promoted set, excluding spare capacity. Successive transforms reuse two text
 outputs, each retaining up to 32 KiB of text and 4,096 source spans per thread.
-Exhaustive rule order is unspecified. `match_ids_into` and `find_all_into` append to the caller's buffer.
+Exhaustive rule order is unspecified. All public `*_into` methods replace their
+output, retaining vector capacity for reuse. Batch methods use internal
+append helpers to build rows.
 
 The optional Rust `diagnostics` feature exposes `heap_bytes()` for benchmarks. Measure construction peak and
 per-thread scratch separately. More indexes and filters trade build time and memory

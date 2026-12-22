@@ -445,7 +445,15 @@ mod tests {
                 let transformed = pipeline.apply(piece);
                 assert!(!transformed.is_empty());
                 let view_start = expected.len();
-                expected.push_str(&transformed);
+                if pipeline == Transform::ROMANIZE && transformed != *piece {
+                    expected.push(' ');
+                    expected.push_str(&transformed);
+                    if source_start + piece.len() < source.len() {
+                        expected.push(' ');
+                    }
+                } else {
+                    expected.push_str(&transformed);
+                }
                 let source_end = source_start + piece.len();
                 ranges.push((view_start..expected.len(), source_start..source_end));
                 source_start = source_end;
