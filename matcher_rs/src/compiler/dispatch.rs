@@ -92,10 +92,11 @@ impl Group {
     }
 
     #[inline]
-    pub(crate) fn visit_direct_ids(&self, text: &str, mut emit: impl FnMut(RuleIndex)) -> bool {
-        let Some(blocks) = self.index.plain_blocks(text) else {
-            return false;
-        };
+    pub(crate) fn visit_direct_ids(
+        &self,
+        blocks: crate::search::PlainBlocks<'_>,
+        mut emit: impl FnMut(RuleIndex),
+    ) -> bool {
         let mut complete = true;
         blocks.visit(|pattern| {
             for posting in &self.subscribers[self.dispatch[pattern].clone()] {

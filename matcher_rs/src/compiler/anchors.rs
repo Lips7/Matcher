@@ -44,9 +44,9 @@ impl Group {
         for (term, range) in self.dispatch.iter().enumerate() {
             for posting in &self.subscribers[range.clone()] {
                 let segment = &self.segments[posting.target];
+                debug_assert!(segment.canonical_id.is_none());
                 if posting.guard != UNCONDITIONAL
                     || segment.threshold != 1
-                    || segment.canonical_id.is_some()
                     || terms[posting.target] != usize::MAX
                 {
                     return None;

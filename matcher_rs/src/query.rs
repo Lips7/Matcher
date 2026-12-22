@@ -88,9 +88,10 @@ impl Compiled {
         // private until every hit is direct. A fallback starts a fresh epoch.
         if text.len() >= crate::search::MIN_BLOCK_BYTES
             && let Some(group) = self.direct_majority_identity(text)
+            && let Some(blocks) = group.index.plain_blocks(text)
         {
             scratch.start(rules.len());
-            if group.visit_direct_ids(text, |id| scratch.proof(id)) {
+            if group.visit_direct_ids(blocks, |id| scratch.proof(id)) {
                 output.extend(self.matches(scratch));
                 return;
             }
@@ -105,6 +106,12 @@ impl Compiled {
             // per-view counters are needed, even for exhaustive queries.
             scratch.candidates.clear();
             return self.search_masked::<EXISTS>(text, scratch, plan);
+        }
+        if let Some(plan) = self.anchor_plan() {
+            // Every nomination is fully verified before it becomes a result.
+            scratch.candidates.clear();
+            scratch.anchors.clear();
+            return self.search_anchors::<EXISTS>(text, scratch, plan);
         }
         scratch.start(if !EXISTS && self.direct_proofs() {
             0
@@ -156,7 +163,7 @@ impl Compiled {
         ControlFlow::Continue(())
     }
 
-    fn search_anchors(
+    fn search_anchors<const EXISTS: bool>(
         &self,
         text: &str,
         scratch: &mut Scratch,
@@ -187,6 +194,9 @@ impl Compiled {
             if positive.iter().all(|&t| seen[t].epoch == epoch)
                 && veto.iter().all(|&t| seen[t].epoch != epoch)
             {
+                if EXISTS {
+                    return ControlFlow::Break(global.0);
+                }
                 scratch.candidates.push(global);
             }
         }
@@ -202,8 +212,6 @@ impl Compiled {
         if !EXISTS && self.direct_proofs() {
             // One view and no vetoes: each completed rule can be recorded once.
             self.search_views::<false, FACTS, false, true>(text, scratch, facts)
-        } else if let Some(plan) = self.anchor_plan() {
-            self.search_anchors(text, scratch, plan)
         } else if self.shared_prefixes.is_empty() {
             self.search_views::<EXISTS, FACTS, false, false>(text, scratch, facts)
         } else {

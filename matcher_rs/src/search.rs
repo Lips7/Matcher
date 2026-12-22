@@ -20,7 +20,7 @@ use backend::Backend;
 use bytewise::Bytewise;
 use charwise::Charwise;
 pub(crate) use inter::BatchDfa;
-pub(crate) use lanes::MIN_BLOCK_BYTES;
+pub(crate) use lanes::{MIN_BLOCK_BYTES, PlainBlocks};
 pub(crate) use normalize::NormalizeScan;
 use probe::failure_links;
 use start::Start;
@@ -96,19 +96,6 @@ impl Index {
         };
         literals.swap(0, seed);
         Ok((Self::build_with(literals, false, false, plan)?, seed))
-    }
-
-    pub(crate) fn exhaustive_dfa(&self, literals: &[&str]) -> Option<Box<Self>> {
-        const BUDGET: usize = 64 * 1024 * 1024;
-        if !matches!(self, Self::Charwise(index) if index.ascii_start())
-            || self.max_pattern_len() > lanes::MAX_OVERLAP_PATTERN
-            || !plan::fits_budget(literals, false, BUDGET)
-        {
-            return None;
-        }
-        let index = Self::direct_dfa(literals, false)?;
-        index.batch_dfa()?;
-        (index.heap_bytes() <= BUDGET).then(|| Box::new(index))
     }
 
     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {

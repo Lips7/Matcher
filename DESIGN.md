@@ -273,13 +273,9 @@ impossible starts for up to 1,024 patterns beginning with two three-byte scalars
 Its 4,096-entry table permits collisions and the exact scanner verifies survivors.
 It costs 8,320 bytes. A common final scalar takes priority.
 
-Plain mixed dictionaries with literals up to 64 bytes may also build a byte DFA for
-exhaustive lanes. Its separate budget is 64 MiB, checked against estimated
-transitions before construction and reported storage afterwards. Both indexes share
-pattern IDs. The secondary DFA serves eligible exhaustive batches and long
-exhaustive scans. Early exits and earliest-position queries keep the primary scanner.
-Failed construction or a prefilter on the optional table leaves the primary scanner
-in use.
+Plain dictionaries use one index for every output shape. A primary DFA can
+serve eligible exhaustive lanes and batches. Other backends enumerate
+matches directly using the same index as early-exit queries.
 
 ## Query goals and evidence
 
@@ -313,8 +309,9 @@ checked in the searched view.
 For high subscriber fanout with vetoes, an anchor plan selects the least-shared
 required term per rule. It requires unconditional single-term segments with
 threshold one. The scanner records terms once and checks all positive and negative
-evidence for nominated rules. Non-positional queries translate local rule IDs
-to dictionary IDs while filtering the candidates in place.
+evidence for nominated rules. Non-positional queries keep
+local nominations separate from verified dictionary IDs. Existence queries stop
+at the first verified nomination. Neither path needs per-rule veto slots.
 
 A [mask plan](matcher_rs/src/compiler/masked.rs) can
 handle 4–64 rules in one view with up to three positive columns and one veto column.

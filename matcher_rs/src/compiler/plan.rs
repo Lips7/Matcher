@@ -109,19 +109,19 @@ impl Compiled {
 
     #[inline]
     pub(crate) fn literal_queries(&self) -> bool {
-        self.evaluation_plan == EvaluationPlan::Literals
+        matches!(self.evaluation_plan, EvaluationPlan::Literals)
     }
 
     #[inline]
     pub(crate) fn direct_proofs(&self) -> bool {
-        self.evaluation_plan == EvaluationPlan::Direct
+        matches!(self.evaluation_plan, EvaluationPlan::Direct)
     }
 
     #[inline]
     pub(crate) fn final_candidates(&self) -> bool {
         matches!(
             self.evaluation_plan,
-            EvaluationPlan::Direct | EvaluationPlan::Masked(_)
+            EvaluationPlan::Direct | EvaluationPlan::Masked(_) | EvaluationPlan::Anchored(_)
         )
     }
 

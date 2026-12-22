@@ -10,7 +10,7 @@ use aho_corasick::{
 use super::{Backend, Index};
 
 pub(crate) const MIN_BLOCK_BYTES: usize = 4096;
-pub(super) const MAX_OVERLAP_PATTERN: usize = 64;
+const MAX_OVERLAP_PATTERN: usize = 64;
 const BLOCK: usize = 8192;
 const CAPACITY: usize = 128;
 

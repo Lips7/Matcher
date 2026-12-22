@@ -11,12 +11,17 @@ use crate::{
 
 const MIN_BATCH: usize = 8;
 
-fn eligible<'a>(texts: &[&str], compiled: &'a Compiled) -> Option<BatchDfa<'a>> {
+fn eligible<'a>(
+    texts: &[&str],
+    compiled: &'a Compiled,
+) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
     if texts.len() < MIN_BATCH {
         return None;
     }
-    compiled.plain_rules()?;
-    compiled.groups[0].index.batch_dfa()
+    Some((
+        compiled.plain_rules()?,
+        compiled.groups[0].index.batch_dfa()?,
+    ))
 }
 
 // A document retires at its first matching state. Both queries use the
@@ -34,7 +39,7 @@ fn first<T>(
 }
 
 pub(super) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) -> bool {
-    let Some(batch) = eligible(texts, compiled) else {
+    let Some((_, batch)) = eligible(texts, compiled) else {
         return false;
     };
     first(batch, texts, output, |_, _| true);
@@ -42,10 +47,7 @@ pub(super) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) -
 }
 
 pub(super) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) -> bool {
-    let Some(batch) = eligible(texts, compiled) else {
-        return false;
-    };
-    let Some(rules) = compiled.plain_rules() else {
+    let Some((rules, batch)) = eligible(texts, compiled) else {
         return false;
     };
     first(batch, texts, output, |dfa, state| {
@@ -58,17 +60,11 @@ pub(super) fn exhaustive<'a>(
     texts: &[&str],
     compiled: &'a Compiled,
 ) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
-    if texts.len() < MIN_BATCH {
-        return None;
-    }
-    let rules = compiled.plain_rules()?;
-    let batch = rules
-        .exhaustive_index(&compiled.groups[0].index)
-        .batch_dfa()?;
+    let pair = eligible(texts, compiled)?;
     texts
         .iter()
         .any(|text| text.len() < MIN_BLOCK_BYTES)
-        .then_some((rules, batch))
+        .then_some(pair)
 }
 
 pub(super) fn match_ids<'t>(

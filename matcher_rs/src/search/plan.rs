@@ -77,14 +77,10 @@ pub(super) fn folded_plan(literals: &[&str]) -> Option<Plan> {
     }
 }
 
-fn dfa_fits(literals: &[&str], folded: bool) -> bool {
-    fits_budget(literals, folded, MAX_DFA_TRANSITION_BYTES)
-}
-
 // Aho-Corasick byte classes split at each used byte and the preceding byte.
 // Counting the suffix after each shared prefix bounds new trie states even in
 // arbitrary order. Case folding adds both ASCII letter classes.
-pub(super) fn fits_budget(literals: &[&str], folded: bool, budget: usize) -> bool {
+fn dfa_fits(literals: &[&str], folded: bool) -> bool {
     let mut boundaries = [false; 256];
     let mut states = 4usize;
     let mut previous: &[u8] = &[];
@@ -121,7 +117,7 @@ pub(super) fn fits_budget(literals: &[&str], folded: bool, budget: usize) -> boo
     states
         .checked_mul(stride)
         .and_then(|n| n.checked_mul(size_of::<u32>()))
-        .is_some_and(|bytes| bytes <= budget)
+        .is_some_and(|bytes| bytes <= MAX_DFA_TRANSITION_BYTES)
 }
 
 pub(super) fn dense_initials(literals: &[&str]) -> bool {

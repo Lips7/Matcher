@@ -44,7 +44,8 @@ impl RuleMasks {
 impl Group {
     pub(super) fn rule_masks(&self) -> Option<RuleMasks> {
         let n = self.rules.len();
-        if !(4..=64).contains(&n) || self.segments.is_empty() {
+        debug_assert!(!self.segments.is_empty());
+        if !(4..=64).contains(&n) {
             return None;
         }
         // Segments are contiguous by local rule, with positives before vetoes.
@@ -56,7 +57,8 @@ impl Group {
             let bit = 1u64 << segments[0].local_rule.0;
             let mut positives = 0;
             for segment in segments {
-                if segment.threshold != 1 || segment.canonical_id.is_some() {
+                debug_assert!(segment.canonical_id.is_none());
+                if segment.threshold != 1 {
                     return None;
                 }
                 if segment.negative {
@@ -70,16 +72,12 @@ impl Group {
                     positives += 1;
                 }
             }
-            if positives == 0 {
-                return None;
-            }
+            debug_assert!(positives > 0);
             for mask in &mut initial[positives..] {
                 *mask |= bit;
             }
         }
-        if veto == 0 {
-            return None;
-        }
+        debug_assert_ne!(veto, 0);
         let mut patterns = Vec::with_capacity(self.dispatch.len());
         for postings in &self.dispatch {
             let mut masks = [0u64; 4];

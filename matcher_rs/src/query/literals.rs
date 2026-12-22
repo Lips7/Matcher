@@ -77,7 +77,7 @@ impl Compiled {
         bits: &mut LiteralBits,
         output: &mut Vec<crate::Match>,
     ) {
-        let index = rules.exhaustive_index(&self.groups[0].index);
+        let index = &self.groups[0].index;
         visit_plain(index, rules, text, &mut bits.rules, |id, span| {
             output.push(crate::Match {
                 id,
@@ -144,11 +144,11 @@ impl Compiled {
         bits: &mut LiteralBits,
         output: &mut Vec<RuleId>,
     ) {
-        if let Some(rules) = self.plain_rules()
-            && let Some(blocks) = rules
-                .exhaustive_index(&self.groups[0].index)
-                .plain_blocks(text)
-        {
+        if let Some(rules) = self.plain_rules() {
+            let index = &self.groups[0].index;
+            let Some(blocks) = index.plain_blocks(text) else {
+                return visit_plain(index, rules, text, &mut bits.rules, |id, _| output.push(id));
+            };
             let mut seen = Seen::new(rules.len(), &mut bits.rules);
             let mut delivered = 0;
             blocks.visit(|id| {
@@ -170,15 +170,6 @@ impl Compiled {
             }
             return;
         }
-        if let Some(rules) = self.plain_rules() {
-            return visit_plain(
-                &self.groups[0].index,
-                rules,
-                text,
-                &mut bits.rules,
-                |id, _| output.push(id),
-            );
-        }
         let rules = self.general_rules();
         let rule_count = rules.len();
         let mut seen = Seen::new(rule_count, &mut bits.rules);
@@ -188,7 +179,8 @@ impl Compiled {
             && !self.has_shared_facts
             && let [group] = self.groups.as_slice()
             && group.search_pipeline(text) == Transform::NONE
-            && group.visit_direct_ids(text, |crate::compiler::RuleIndex(id)| {
+            && let Some(blocks) = group.index.plain_blocks(text)
+            && group.visit_direct_ids(blocks, |crate::compiler::RuleIndex(id)| {
                 if seen.insert(id) {
                     output.push(rules[id].id());
                 }

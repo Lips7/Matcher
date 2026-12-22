@@ -10,7 +10,6 @@ pub(crate) struct PackedRules {
     pub(super) by_id: Box<[u32]>,
     literals: Vec<u64>,
     ends: Vec<u32>,
-    exhaustive: Option<Box<Index>>,
 }
 
 impl PackedRules {
@@ -20,7 +19,7 @@ impl PackedRules {
         })
     }
 
-    fn new(specs: &[RuleSpec<'_>], bytes: u32, exhaustive: Option<Box<Index>>) -> Self {
+    fn new(specs: &[RuleSpec<'_>], bytes: u32) -> Self {
         let mut text = String::with_capacity(bytes as usize);
         let mut ids = Vec::with_capacity(specs.len());
         let mut literals = Vec::new();
@@ -44,12 +43,7 @@ impl PackedRules {
             ids,
             literals,
             ends,
-            exhaustive,
         }
-    }
-
-    pub(crate) fn exhaustive_index<'a>(&'a self, primary: &'a Index) -> &'a Index {
-        self.exhaustive.as_deref().unwrap_or(primary)
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -62,10 +56,6 @@ impl PackedRules {
             + self.text.capacity()
             + self.literals.capacity() * size_of::<u64>()
             + (self.ids.capacity() + self.ends.capacity()) * size_of::<u32>()
-            + self
-                .exhaustive
-                .as_ref()
-                .map_or(0, |i| size_of::<Index>() + i.heap_bytes())
     }
 
     #[inline]
@@ -125,9 +115,8 @@ pub(super) fn try_build(specs: &mut [RuleSpec<'_>]) -> Result<Option<Compiled>, 
     let mut literals: Vec<_> = specs.iter().map(|s| s.text.as_ref()).collect();
     let (mut index, seed) = Index::build_plain(&mut literals)?;
     index.prepare_first(&literals);
-    let exhaustive = index.exhaustive_dfa(&literals);
     specs.swap(0, seed);
-    let packed = PackedRules::new(specs, bytes, exhaustive);
+    let packed = PackedRules::new(specs, bytes);
     let group = Group {
         pipeline: Transform::NONE,
         ascii_folded: false,
@@ -254,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn exhaustive_lanes_preserve_pattern_ids_and_overlaps() {
+    fn mixed_dictionary_preserves_pattern_ids_and_overlaps() {
         let mut words = ["ab", "abc", "bc", "de", "fg", "hi", "中文", "文"]
             .map(str::to_owned)
             .to_vec();
@@ -270,8 +259,7 @@ mod tests {
             })
             .build()
             .unwrap();
-        let rules = matcher.compiled.plain_rules().unwrap();
-        assert!(rules.exhaustive.is_some());
+        assert!(matcher.compiled.plain_rules().is_some());
         let seam = format!("{}abc中文{}", "x".repeat(8191), "abc".repeat(3000));
         let docs = [
             "",
@@ -392,7 +380,7 @@ mod tests {
         })
         .collect();
         specs.sort_unstable_by(|a, b| a.text.cmp(&b.text));
-        let packed = PackedRules::new(&specs, PackedRules::text_bytes(&specs).unwrap(), None);
+        let packed = PackedRules::new(&specs, PackedRules::text_bytes(&specs).unwrap());
         for (index, spec) in specs.iter().enumerate() {
             let hit = packed.id(index);
             assert_eq!(hit, spec.id);
