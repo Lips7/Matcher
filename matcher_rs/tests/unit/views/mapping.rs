@@ -1,0 +1,212 @@
+use super::*;
+use crate::Transform;
+
+fn lookup_safe(stage: &Mapping, code: usize) -> Option<&'static str> {
+    let page = u16::from_le_bytes(stage.top[code >> 8]) as usize;
+    let id = u16::from_le_bytes(stage.pages[(page << 8) | (code & 255)]) as usize;
+    (id != 0).then(|| {
+        let value = &stage.values[u32::from_le_bytes(stage.offsets[id - 1]) as usize
+            ..u32::from_le_bytes(stage.offsets[id]) as usize];
+        stage.output(value)
+    })
+}
+
+fn transform(text: &str, stage: &'static Mapping) -> Option<String> {
+    transform_with(text, stage, &mut TextBuffer::default())
+}
+
+fn scalar_transform(text: &str, stage: &Mapping) -> Option<String> {
+    let mut changed = false;
+    let mut output = String::new();
+    let mut generated_space = false;
+    for ch in text.chars() {
+        if let Some(value) = stage.replacement(ch) {
+            changed = true;
+            if stage.spaced() && !value.is_empty() {
+                output.push_str(if output.is_empty() || output.ends_with(' ') {
+                    value.trim_start()
+                } else {
+                    value
+                });
+                generated_space = true;
+            } else {
+                output.push_str(value);
+            }
+        } else {
+            if generated_space && ch == ' ' {
+                output.pop();
+            }
+            generated_space = false;
+            output.push(ch);
+        }
+    }
+    if generated_space {
+        output.pop();
+    }
+    changed.then_some(output)
+}
+
+#[test]
+fn romanize_values_have_space_boundaries() {
+    for offsets in ROMANIZE.offsets.windows(2) {
+        let start = u32::from_le_bytes(offsets[0]) as usize;
+        let end = u32::from_le_bytes(offsets[1]) as usize;
+        let value = &ROMANIZE.values[start..end];
+        assert!(value.starts_with(' ') && value.ends_with(' '), "{value:?}");
+    }
+}
+
+#[test]
+fn ascii_delete_matches_scalar_and_preserves_offsets() {
+    use std::borrow::Cow;
+
+    assert!(DELETE.values.is_empty());
+    let ascii: String = (0..=127u8).map(char::from).collect();
+    for text in ["", "abc123", "!\0", ascii.as_str(), "a!b\0c"] {
+        let expected = scalar_transform(text, &DELETE);
+        assert_eq!(transform(text, &DELETE), expected);
+        let output = Transform::DELETE.apply(text);
+        assert_eq!(output.as_ref(), expected.as_deref().unwrap_or(text));
+        if expected.is_none() {
+            assert!(matches!(output, Cow::Borrowed(_)));
+        }
+    }
+
+    let text = "a!b\0c";
+    let projected = super::super::projection::Projected::new(text)
+        .transform(&DELETE)
+        .unwrap();
+    let origins: Vec<_> = text
+        .char_indices()
+        .filter(|&(_, ch)| DELETE.replacement(ch).is_none())
+        .map(|(offset, _)| offset)
+        .collect();
+    assert_eq!(projected.text.len(), origins.len());
+    for (offset, origin) in origins.into_iter().enumerate() {
+        assert_eq!(projected.original(offset..offset + 1), origin..origin + 1);
+    }
+}
+
+#[test]
+fn ascii_delete_reuses_buffer_at_boundaries() {
+    let mut buffer = TextBuffer::default();
+    for _ in 0..3 {
+        for len in [0, 1, 63, 64, 65, 4095, 4096, 4097] {
+            for text in [
+                "a".repeat(len),
+                "!".repeat(len),
+                if len == 0 {
+                    String::new()
+                } else {
+                    format!("!{}", "a".repeat(len - 1))
+                },
+                if len == 0 {
+                    String::new()
+                } else {
+                    format!("{}!", "a".repeat(len - 1))
+                },
+            ] {
+                let actual = transform_with(&text, &DELETE, &mut buffer);
+                assert_eq!(actual, scalar_transform(&text, &DELETE));
+                if let Some(output) = actual {
+                    buffer.recycle(std::borrow::Cow::Owned(output));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn diacritic_only_strips_latin_letters_and_basic_combining_marks() {
+    let text = "é e\u{0301} \u{1abf}\u{1dca}\u{1dd4}\u{036f} Ελληνικά";
+    assert_eq!(
+        Transform::DIACRITIC.apply(text),
+        "e e \u{1abf}\u{1dca}\u{1dd4} Ελληνικά"
+    );
+}
+
+#[test]
+fn romanize_variants_share_values_with_distinct_spacing() {
+    for (text, spaced, plain) in [
+        ("中a文", "zhong a wen", "zhongawen"),
+        ("かな", "ka na", "kana"),
+        ("😀", "😀", "😀"),
+    ] {
+        assert_eq!(Transform::ROMANIZE.apply(text), spaced);
+        assert_eq!(Transform::ROMANIZE_COMPACT.apply(text), plain);
+    }
+}
+
+#[test]
+fn non_ascii_delete_matches_scalar() {
+    for text in ["a!中é\0b", "😀，臺灣", "中文", "\0é!"] {
+        assert_eq!(transform(text, &DELETE), scalar_transform(text, &DELETE));
+    }
+}
+
+#[test]
+fn edits_match_scalar_reference_at_block_edges() {
+    for stage in [
+        &VARIANT,
+        &DELETE,
+        &NORMALIZE,
+        &ROMANIZE,
+        &ROMANIZE_COMPACT,
+        &EMOJI,
+    ] {
+        for left in [0, 1, 63, 64, 65, 127, 128, 129] {
+            for right in [0, 1, 63, 64, 65, 127, 128, 129] {
+                for text in [
+                    format!("{}臺中，🔥éＡß{}", "a".repeat(left), "Z".repeat(right)),
+                    format!("{}A臺中，🔥éＡßB{}", "a".repeat(left), "z".repeat(right)),
+                ] {
+                    let expected: Vec<_> = text
+                        .char_indices()
+                        .filter_map(|(start, ch)| {
+                            stage
+                                .replacement(ch)
+                                .map(|value| (start, start + ch.len_utf8(), value))
+                        })
+                        .collect();
+                    assert_eq!(edits(&text, stage).collect::<Vec<_>>(), expected);
+                    assert_eq!(transform(&text, stage), scalar_transform(&text, stage));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn generated_mask_matches_every_mapping() {
+    for (stage, flag) in [
+        (&VARIANT, Transform::VARIANT),
+        (&DELETE, Transform::DELETE),
+        (&NORMALIZE, Transform::NORMALIZE),
+        (&ROMANIZE, Transform::ROMANIZE),
+        (&ROMANIZE_COMPACT, Transform::ROMANIZE_COMPACT),
+        (&EMOJI, Transform::EMOJI),
+        (&DIACRITIC, Transform::DIACRITIC),
+        (&CONFUSABLE, Transform::CONFUSABLE),
+        (&DIGIT, Transform::DIGIT),
+    ] {
+        assert_eq!(stage.flag, flag);
+        let mut mapped = String::new();
+        for code in 0..=0x10ffff {
+            let Some(ch) = char::from_u32(code as u32) else {
+                continue;
+            };
+            let expected = lookup_safe(stage, code);
+            if let Some(mask) = BMP_MASK.get(code) {
+                assert_eq!(
+                    u16::from_le_bytes(*mask) & stage.flag.bits() != 0,
+                    expected.is_some()
+                );
+            }
+            assert_eq!(stage.replacement(ch), expected);
+            if expected.is_some() {
+                mapped.push(ch);
+            }
+        }
+        assert_eq!(transform(&mapped, stage), scalar_transform(&mapped, stage));
+    }
+}

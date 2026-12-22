@@ -3,7 +3,9 @@ use crate::syntax::UNCONDITIONAL;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct AnchorPlan {
+    pub(crate) early_witness: bool,
     terms: Vec<usize>,
+    pub(crate) thresholds: Vec<usize>,
     rule_offsets: Vec<usize>,
     anchor_offsets: Vec<usize>,
     anchor_rules: Vec<LocalRuleIndex>,
@@ -14,14 +16,11 @@ impl AnchorPlan {
     pub(super) fn heap_bytes(&self) -> usize {
         size_of::<Self>()
             + (self.terms.capacity()
+                + self.thresholds.capacity()
                 + self.rule_offsets.capacity()
                 + self.anchor_offsets.capacity()
                 + self.anchor_rules.capacity())
                 * size_of::<usize>()
-    }
-
-    pub(crate) fn term_count(&self) -> usize {
-        self.anchor_offsets.len() - 1
     }
 
     pub(crate) fn rule_terms(&self, rule: LocalRuleIndex) -> &[usize] {
@@ -36,17 +35,20 @@ impl Group {
     pub(super) fn anchor_plan(&self) -> Option<AnchorPlan> {
         const MIN_FANOUT: usize = 64;
         let max_fanout = self.dispatch.iter().map(|range| range.len()).max()?;
-        if max_fanout < MIN_FANOUT {
+        if max_fanout < MIN_FANOUT || self.literal_only() {
             return None;
         }
         let mut terms = vec![usize::MAX; self.segments.len()];
+        let mut thresholds = Vec::with_capacity(self.dispatch.len());
         let mut frequency = vec![0usize; self.dispatch.len()];
         for (term, range) in self.dispatch.iter().enumerate() {
+            let threshold = self.segments[self.subscribers[range.start].target].threshold;
+            thresholds.push(threshold);
             for posting in &self.subscribers[range.clone()] {
                 let segment = &self.segments[posting.target];
                 debug_assert!(segment.canonical_id.is_none());
                 if posting.guard != UNCONDITIONAL
-                    || segment.threshold != 1
+                    || segment.threshold != threshold
                     || terms[posting.target] != usize::MAX
                 {
                     return None;
@@ -69,9 +71,10 @@ impl Group {
             let start = *rule_offsets.last()?;
             rule_offsets.push(start + segments.len());
             let positive = segments.iter().take_while(|s| !s.negative).count();
-            let &term = terms[start..start + positive]
-                .iter()
-                .min_by_key(|&&t| frequency[t])?;
+            // The first positive is already satisfied on nomination.
+            let anchor = (start..start + positive).min_by_key(|&i| frequency[terms[i]])?;
+            terms.swap(start, anchor);
+            let term = terms[start];
             anchors.push(term);
             anchor_offsets[term + 1] += 1;
         }
@@ -83,12 +86,21 @@ impl Group {
         }
         let mut next = anchor_offsets.clone();
         let mut anchor_rules = vec![LocalRuleIndex(0); anchors.len()];
+        let mut early_witness = false;
         for (id, term) in anchors.into_iter().enumerate() {
             anchor_rules[next[term]] = LocalRuleIndex(id);
+            // Only a single positive with no pending veto is final on
+            // nomination. Put such a witness first for constant-time checks.
+            if rule_offsets[id + 1] - rule_offsets[id] == 1 {
+                early_witness = true;
+                anchor_rules.swap(anchor_offsets[term], next[term]);
+            }
             next[term] += 1;
         }
         Some(AnchorPlan {
+            early_witness,
             terms,
+            thresholds,
             rule_offsets,
             anchor_offsets,
             anchor_rules,
@@ -97,83 +109,5 @@ impl Group {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::{Matcher, Transform};
-
-    fn dictionary(extra: &str) -> Matcher {
-        let builder = (0..128).fold(Matcher::builder(), |builder, i| {
-            builder.add_expression(
-                i + 10,
-                Transform::NORMALIZE,
-                format!("common&tag{i:03}~blocked"),
-            )
-        });
-        builder
-            .add_expression(3, Transform::NORMALIZE, extra)
-            .build()
-            .unwrap()
-    }
-
-    #[test]
-    fn verify_candidates_after_all_evidence_including_late_vetoes() {
-        let matcher = dictionary("common&other~tag001");
-        assert!(matcher.compiled.anchor_plan().is_some());
-        for (text, expected) in [
-            ("tag001 TAG001 common other tag002", &[11, 12][..]),
-            ("common tag001 blocked", &[]),
-            ("other common tag002", &[3, 12]),
-            ("common blocked other", &[3]),
-            ("tag002", &[]),
-            ("common tag001", &[11]),
-        ] {
-            let mut ids: Vec<_> = matcher.find_all(text).into_iter().map(|h| h.id).collect();
-            ids.sort_unstable();
-            assert_eq!(ids, expected);
-            assert_eq!(matcher.is_match(text), !expected.is_empty());
-            assert_eq!(matcher.find(text).is_some(), !expected.is_empty());
-            let any = matcher.find_any(text);
-            assert_eq!(any.is_some(), !expected.is_empty());
-            if let Some(hit) = any {
-                assert!(expected.contains(&hit));
-            }
-        }
-    }
-
-    #[test]
-    fn anchored_results_ignore_prior_matcher_vetoes() {
-        let other = Matcher::builder()
-            .add_expression(1, Transform::NONE, "common~blocked")
-            .build()
-            .unwrap();
-        let matcher = dictionary("common&other~tag001");
-        // Reuse the same thread's scratch. The first local rule was vetoed
-        // by the previous matcher, but this scan has its own final evidence.
-        assert!(other.match_ids("common blocked").is_empty());
-        assert_eq!(matcher.find_any("common other").unwrap(), 3);
-        assert_eq!(matcher.match_ids("common other")[0], 3);
-        assert!(matcher.match_ids("common").is_empty());
-    }
-
-    #[test]
-    fn positional_anchors_project_and_rank_surviving_rules() {
-        let matcher = dictionary("common&other~tag001");
-        // Both proofs start at the same source offset. The earlier end wins,
-        // even though the corresponding rule has the larger ID.
-        let text = "🙂ＣＯＭＭＯＮ TAG002 other tag002";
-        let first = matcher.find(text).unwrap();
-        assert_eq!(first.id, 12);
-        assert_eq!(&text[first.start..first.end], "ＣＯＭＭＯＮ TAG002");
-        let late = format!("{text} blocked");
-        let other = matcher.find(&late).unwrap();
-        assert_eq!(other.id, 3);
-        assert_eq!(&late[other.start..other.end], "ＣＯＭＭＯＮ TAG002 other");
-        assert!(matcher.find(&format!("{late} tag001")).is_none());
-    }
-
-    #[test]
-    fn guards_alternatives_and_counts_use_regular_evidence() {
-        for expression in ["common&other|else", "common&other{2,}", r"common&\bother"] {
-            assert!(dictionary(expression).compiled.anchor_plan().is_none());
-        }
-    }
-}
+#[path = "../../tests/unit/compiler/anchors.rs"]
+mod tests;

@@ -18,10 +18,15 @@ fn eligible<'a>(
     if texts.len() < MIN_BATCH {
         return None;
     }
-    Some((
-        compiled.plain_rules()?,
-        compiled.groups[0].index.batch_dfa()?,
-    ))
+    let rules = compiled.plain_rules()?;
+    let batch = rules.batch_dfa()?;
+    // Long split dictionaries save more work by skipping irrelevant runs.
+    if matches!(rules.scan, crate::compiler::PlainIndex::Split(_))
+        && texts.iter().all(|text| text.len() >= MIN_BLOCK_BYTES)
+    {
+        return None;
+    }
+    Some((rules, batch))
 }
 
 // A document retires at its first matching state. Both queries use the
@@ -32,7 +37,7 @@ fn first<T>(
     output: &mut [T],
     result: impl Fn(&DFA, StateID) -> T,
 ) {
-    batch.scan::<false>(texts, |_, id, dfa, state| {
+    batch.scan::<false>(texts, |_, id, dfa, state, _| {
         output[id] = result(dfa, state);
         true
     });
@@ -67,11 +72,12 @@ pub(super) fn exhaustive<'a>(
         .then_some(pair)
 }
 
-pub(super) fn match_ids<'t>(
+pub(super) fn collect<'t, T>(
     texts: &[&'t str],
     compiled: &Compiled,
-    output: &mut [Vec<RuleId>],
-    fallback: impl Fn(&'t str) -> Vec<RuleId>,
+    output: &mut [Vec<T>],
+    fallback: impl Fn(&'t str) -> Vec<T>,
+    result: impl Fn(RuleId, usize, usize) -> T,
 ) -> bool {
     let Some((rules, batch)) = exhaustive(texts, compiled) else {
         return false;
@@ -83,14 +89,15 @@ pub(super) fn match_ids<'t>(
     }
     let mut bits: [Bitmap; 4] = Default::default();
     let mut seen = bits.each_mut().map(|bits| Seen::new(rules.len(), bits));
-    batch.scan::<true>(texts, |lane, id, dfa, state| {
+    batch.scan::<true>(texts, |lane, id, dfa, state, end| {
         if output[id].is_empty() {
             seen[lane].reset();
         }
         for i in 0..dfa.match_len(state) {
-            let pattern = dfa.match_pattern(state, i).as_usize();
+            let pid = dfa.match_pattern(state, i);
+            let pattern = pid.as_usize();
             if seen[lane].insert(pattern) {
-                output[id].push(rules.id(pattern));
+                output[id].push(result(rules.id(pattern), end - dfa.pattern_len(pid), end));
             }
         }
         output[id].len() == rules.len()
@@ -99,71 +106,5 @@ pub(super) fn match_ids<'t>(
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::{Matcher, Transform};
-
-    #[test]
-    fn non_ascii_starts_skip_only_the_prefix_of_each_document() {
-        let words = [
-            "中文", "国", "天气", "音乐", "播放", "查询", "提醒", "日历", "一", "地", "花", "电",
-            "问", "火", "金", "水",
-        ];
-        let matcher = words
-            .iter()
-            .enumerate()
-            .fold(Matcher::builder(), |b, (i, w)| {
-                b.add_expression(i as u32, Transform::NONE, *w)
-            })
-            .build()
-            .unwrap();
-        assert!(matcher.compiled.groups[0].index.batch_dfa().is_some());
-        let late = format!("{}中文", "x".repeat(8192));
-        let mixed = format!("{}播放音乐", "x".repeat(129));
-        let docs = [
-            "", "abc", "中", "文", "天气", &mixed, "音乐", &late, "abc火", "电", "x",
-        ];
-        assert_eq!(
-            matcher.batch_is_match(&docs),
-            docs.map(|s| matcher.is_match(s))
-        );
-        assert_eq!(
-            matcher.batch_find_any(&docs),
-            docs.map(|s| matcher.find_any(s))
-        );
-        assert_eq!(
-            matcher.batch_match_ids(&docs),
-            docs.map(|s| matcher.match_ids(s))
-        );
-    }
-
-    #[test]
-    fn find_preserves_native_first_match_and_fallback() {
-        let mut words: Vec<String> = ["a", "ab", "b", "abc", "bc", "中abc", "中"]
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
-        words.extend((0..128).map(|i| format!("word{i:03}")));
-        let matcher = words
-            .iter()
-            .enumerate()
-            .fold(Matcher::builder(), |b, (i, word)| {
-                b.add_expression(10 + (i as u32) * 7, Transform::NONE, word)
-            })
-            .build()
-            .unwrap();
-        assert!(matcher.compiled.groups[0].index.batch_dfa().is_some());
-        let docs = [
-            "abc", "中abc", "", "word127", "no match", "babc", "ab", "abcabc", "中", "word000",
-        ];
-        for n in [0, 1, 7, 8, docs.len()] {
-            let expected: Vec<_> = docs[..n].iter().map(|doc| matcher.find_any(doc)).collect();
-            assert_eq!(matcher.batch_find_any(&docs[..n]), expected);
-        }
-        let general = Matcher::builder()
-            .add_expression(123, Transform::NORMALIZE, "abc")
-            .build()
-            .unwrap();
-        let expected: Vec<_> = docs.iter().map(|doc| general.find_any(doc)).collect();
-        assert_eq!(general.batch_find_any(&docs), expected);
-    }
-}
+#[path = "../../tests/unit/batch/inter.rs"]
+mod tests;

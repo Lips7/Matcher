@@ -6,6 +6,51 @@ use crate::{
     views::{Required, Transform},
 };
 
+// Remove transparent suffixes before grouping rules. Every alternative,
+// including vetoes, must preserve its occurrences and original byte ranges.
+pub(super) fn simplify(
+    mut pipeline: Transform,
+    segments: &[Segment],
+    budget: &mut usize,
+) -> Transform {
+    use crate::views::{VARIANT_PRESERVES_ASCII_RUNS, romanization_preserves};
+    let suffixes = Transform::ROMANIZE | Transform::VARIANT;
+    if !pipeline.intersects(suffixes)
+        || !pipeline
+            .without(suffixes | Transform::NORMALIZE | Transform::DELETE)
+            .is_empty()
+    {
+        return pipeline;
+    }
+    let mut terms = segments.iter().flat_map(|s| &s.alternatives);
+    if !terms
+        .clone()
+        .all(|t| t.guard == UNCONDITIONAL && t.literal.is_ascii())
+    {
+        return pipeline;
+    }
+    if pipeline.contains(Transform::ROMANIZE) {
+        // Standalone literal groups already index the replacement pool.
+        if pipeline == Transform::ROMANIZE && crate::syntax::is_direct(segments) {
+            return pipeline;
+        }
+        if !terms.all(|t| {
+            if *budget == 0 {
+                return false;
+            }
+            *budget -= 1;
+            romanization_preserves(&t.literal)
+        }) {
+            return pipeline;
+        }
+        pipeline = pipeline.without(Transform::ROMANIZE);
+    }
+    if VARIANT_PRESERVES_ASCII_RUNS {
+        pipeline = pipeline.without(Transform::VARIANT);
+    }
+    pipeline
+}
+
 // Return the views required by a rule, retaining the raw fast path for
 // alternative-only existence queries. Deletion preserves every occurrence
 // of a stable literal, including multiplicity and original endpoints.
@@ -177,48 +222,5 @@ fn required_filter(groups: &[Group], parsed: &[Vec<Segment>]) -> Option<Required
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use super::{InputPlan, Transform as P};
-    use crate::Matcher;
-
-    #[test]
-    fn filter_requires_a_witness_in_any_eligible_view() {
-        let mut matcher = Matcher::builder()
-            .add_expression(1, P::ROMANIZE_COMPACT, "天气|日历")
-            .add_expression(2, P::DELETE, "a-b&ab~cancel")
-            .add_expression(3, P::NORMALIZE, "ffi{2,}~bad")
-            .add_expression(4, P::VARIANT | P::DELETE | P::NORMALIZE, "臺灣&中國")
-            .build()
-            .unwrap();
-        assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
-        assert!(matcher.compiled.input_groups("xyz").is_empty());
-        let texts = [
-            "xyz",
-            "天气",
-            "tianqi",
-            "a-b",
-            "a-bcancel",
-            "ﬃﬃ",
-            "ﬃﬃbad",
-            "臺-灣 中國",
-            "🙂日历",
-        ];
-        let snapshot = |m: &Matcher, text: &str| {
-            let mut words = m
-                .match_ids(text)
-                .into_iter()
-                .map(|r| m.rule(r).unwrap().text.to_owned())
-                .collect::<Vec<_>>();
-            words.sort();
-            let first = m
-                .find(text)
-                .map(|r| (r.start, r.end, m.rule(r.id).unwrap().text.to_owned()));
-            (words, first, m.is_match(text))
-        };
-        let actual = texts.map(|s| snapshot(&matcher, s));
-        Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
-        assert_eq!(actual, texts.map(|s| snapshot(&matcher, s)));
-    }
-}
+#[path = "../../tests/unit/compiler/input.rs"]
+mod tests;

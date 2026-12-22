@@ -36,7 +36,7 @@ check-wire:
 check-maps:
     python3 scripts/audit_process_map.py --check
     {{compile}} test --locked -p matcher_rs --lib views::tests
-    {{compile}} test --locked -p matcher_rs --test test_transform_semantics
+    {{compile}} test --locked -p matcher_rs --test test_transform_semantics --test test_literal_views
 
 generate-maps:
     uv run scripts/generate_process_map.py

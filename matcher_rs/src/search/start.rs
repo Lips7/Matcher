@@ -24,6 +24,7 @@ impl Start {
         }
     }
 
+    #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
         match self {
             Self::Shared(finder) => finder.needle().len(),
@@ -86,11 +87,5 @@ fn shared_unicode_prefix(literals: &[&str]) -> Option<Finder<'static>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn shared_prefix_ends_at_a_character_boundary() {
-        assert!(shared_unicode_prefix(&["中a", "乒b"]).is_none());
-    }
-}
+#[path = "../../tests/unit/search/start.rs"]
+mod tests;

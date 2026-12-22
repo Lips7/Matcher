@@ -2,6 +2,9 @@
 
 import contextlib
 import io
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +14,22 @@ import profile_run
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_identical_binaries_warn_but_allow_aa(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a", Path(tmp) / "b"
+            a.write_bytes(b"same binary")
+            b.write_bytes(a.read_bytes())
+            blocks = [(0.0, 100.0, 0.0, [0.0, 0.0])] * 6
+            with patch("sys.argv", ["pair", str(a), str(b), "matrix/case"]), \
+                    patch.object(bench_pair, "paired", return_value={("matrix", "case", "find"): blocks}) as paired, \
+                    patch.object(bench_pair, "configure_threads"), \
+                    contextlib.redirect_stdout(io.StringIO()) as out, \
+                    contextlib.redirect_stderr(io.StringIO()) as err:
+                bench_pair.main()
+            paired.assert_called_once_with(a, b, "matrix/case", "standard", None, None)
+            self.assertIn("A/A noise check", err.getvalue())
+            self.assertIn("matrix\tcase\tfind", out.getvalue())
+
     def test_samples_and_proofs(self):
         header = "\t".join(bench.FIELDS) + "\n"
         row = "matrix\tcase\tfind\t10\taabb\t[8, 9, 10, 11, 12]\n"
@@ -25,15 +44,58 @@ class MeasurementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Proof changed"):
             bench.compare(rows, bench.parse(header + row.replace("aabb", "abcd")), True)
 
-    def test_fail_only_when_every_block_exceeds_threshold(self):
-        samples = [6.0] * 6
+    def test_paired_counterbalances_and_preserves_sign(self):
+        calls = []
+        candidate = 110
+        key = ("matrix", "case", "find")
+
+        def run(binary, *args, **kwargs):
+            name = binary.name
+            calls.append(name)
+            self.assertEqual(kwargs["env"]["MATCHER_BENCH_QUERY"], "find")
+            self.assertEqual(kwargs["env"]["MATCHER_BENCH_SAMPLE_MS"], "40")
+            value = 100 if name == "a" else candidate
+            row = f"matrix\tcase\tfind\t{value}\taabb\t{[value] * 5}\n"
+            return SimpleNamespace(stdout="\t".join(bench.FIELDS) + "\n" + row)
+
+        with patch.object(bench_pair, "run", side_effect=run):
+            blocks = bench_pair.paired(Path("a"), Path("b"), "matrix/case", "standard", "find", 40)
+        self.assertEqual(calls, list("abbabaab" * 3))
+        for delta, base, difference, gaps in blocks[key]:
+            self.assertAlmostEqual(delta, 10)
+            self.assertEqual((base, difference, gaps), (100, 10, [0, 0]))
+        candidate = 90
+        with patch.object(bench_pair, "run", side_effect=run):
+            blocks = bench_pair.paired(Path("a"), Path("b"), "matrix/case", "standard", "find", 40)
+        for delta, base, difference, gaps in blocks[key]:
+            self.assertAlmostEqual(delta, -10)
+            self.assertEqual((base, difference, gaps), (100, -10, [0, 0]))
+
+    def test_pair_rejects_changed_proof_and_wrong_query(self):
+        def output(proof, query="find"):
+            return SimpleNamespace(stdout="\t".join(bench.FIELDS) +
+                                   f"\nmatrix\tcase\t{query}\t10\t{proof}\t{[10] * 5}\n")
+
+        with patch.object(bench_pair, "run", side_effect=[output("aabb"), output("abcd")]):
+            with self.assertRaisesRegex(ValueError, "Proof changed"):
+                bench_pair.paired(Path("a"), Path("b"), "case", "standard", "find")
+        with patch.object(bench_pair, "run", return_value=output("aabb", "is_match")):
+            with self.assertRaisesRegex(ValueError, "does not support focused"):
+                bench_pair.paired(Path("a"), Path("b"), "case", "standard", "find")
+
+    def test_noise_and_threshold_gate_regressions(self):
+        key = ("matrix", "case", "find")
+        blocks = [(6.0, 100.0, 6.0, [0.0, 0.0])] * 6
         with patch("sys.argv", ["pair", "a", "b", "matrix/case", "--fail-above", "5"]), \
-                patch.object(bench_pair, "paired", return_value={("matrix", "case", "find"): samples}), \
-                patch.object(bench_pair, "configure_threads"), contextlib.redirect_stdout(io.StringIO()):
+                patch.object(bench_pair, "paired", return_value={key: blocks}), \
+                patch.object(bench_pair, "configure_threads"), contextlib.redirect_stdout(io.StringIO()) as out:
             with self.assertRaisesRegex(SystemExit, "matrix/case/find"):
                 bench_pair.main()
-            samples[2] = 5.0
+            blocks[2] = (5.0, 100.0, 5.0, [0.0, 0.0])
             bench_pair.main()
+            blocks[:] = [(6.0, 100.0, 6.0, [9.0, 9.0])] * 6
+            bench_pair.main()
+            self.assertIn("uncertain", out.getvalue())
 
     def test_sample_window_excludes_setup_and_preserves_worker_cpu(self):
         def thread(names, prefix, times, weights):

@@ -1,0 +1,175 @@
+use aho_corasick::{AhoCorasick, AhoCorasickKind};
+
+use super::super::{Backend, Index};
+use crate::{Matcher, Transform};
+
+#[test]
+fn witness_tail_covers_overlap_and_lane_boundaries() {
+    let long = format!("{}Q", "X".repeat(64));
+    let words = ["needle", "bridge", "中🙂", "abc", "bc", &long];
+    let index = Index::direct_dfa(&words, false).unwrap();
+    let max_len = words.iter().map(|w| w.len()).max().unwrap();
+    let checked = 128usize;
+    for extra in 0..8 {
+        let len = 4096 + extra;
+        let rest_start = checked.saturating_sub(max_len - 1);
+        let stride = (len - rest_start - (max_len - 1)) / 4;
+        let mut boundaries = vec![checked, len];
+        boundaries.extend((1..4).map(|lane| rest_start + lane * stride));
+        let width = len - rest_start - 3 * stride;
+        boundaries.extend((0..3).map(|lane| rest_start + lane * stride + width));
+        let miss = vec![b'~'; len];
+        assert_eq!(index.witness_tail(&miss, checked), None);
+        for boundary in boundaries {
+            for word in words {
+                for before in [0, 1, word.len() / 2, word.len()] {
+                    let Some(start) = boundary.checked_sub(before) else {
+                        continue;
+                    };
+                    if start + word.len() > len || start + word.len() <= checked {
+                        continue;
+                    }
+                    let mut bytes = miss.clone();
+                    bytes[start..start + word.len()].copy_from_slice(word.as_bytes());
+                    let found = index.witness_tail(&bytes, checked);
+                    assert!(found.is_some(), "len={len} start={start} word={word}");
+                    let id = found.unwrap();
+                    assert!(
+                        bytes[rest_start..]
+                            .windows(words[id].len())
+                            .any(|part| part == words[id].as_bytes())
+                    );
+                }
+            }
+        }
+        // The longest word starts at the first byte retained after the probe.
+        let mut crossing = miss;
+        let start = checked - (max_len - 1);
+        crossing[start..start + max_len].copy_from_slice(long.as_bytes());
+        assert_eq!(
+            index.witness_tail(&crossing, checked),
+            Some(words.len() - 1)
+        );
+        crossing[checked + stride - 5..checked + stride + 1].copy_from_slice(b"needle");
+        assert!(matches!(
+            index.witness_tail(&crossing, checked),
+            Some(0 | 5)
+        ));
+    }
+}
+
+#[test]
+fn group_probe_keeps_partial_matches_across_windows() {
+    let index = Index::build(&["needle", "ffi", "bridge"], false).unwrap();
+    let mut text = " filler".repeat(1024);
+    for end in [64, 256, 4096] {
+        text.replace_range(end - 3..end + 3, "needle");
+    }
+    let mut hits = Vec::new();
+    let _: std::ops::ControlFlow<()> = index.group_hits(&text, |_, span| {
+        hits.push(span);
+        std::ops::ControlFlow::Continue(())
+    });
+    assert_eq!(hits, [61..67, 253..259, 4093..4099]);
+}
+
+#[test]
+fn ordered_blocks_match_reference_and_fallback() {
+    let mut words: Vec<String> = ["a", "b", "c", "d", "ab", "abc", "bc", "中", "中abc"]
+        .map(str::to_owned)
+        .into();
+    words.extend((0..120).map(|i| format!("P{i:03}")));
+    words.push("Z".repeat(64));
+    let refs: Vec<_> = words.iter().map(String::as_str).collect();
+    let index = Index::build(&refs, false).unwrap();
+    assert!(matches!(
+        &index,
+        Index::Automaton {
+            index: Backend::Dfa(_),
+            ..
+        }
+    ));
+    let reference = AhoCorasick::builder()
+        .kind(Some(AhoCorasickKind::DFA))
+        .prefilter(false)
+        .build(&refs)
+        .unwrap();
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, w)| {
+            b.add_expression(id as u32, Transform::NONE, w.as_str())
+        })
+        .build()
+        .unwrap();
+    assert!(index.plain_blocks("").is_none());
+    assert!(index.plain_blocks(&"x".repeat(4095)).is_none());
+    assert!(index.plain_blocks(&"x".repeat(4096)).is_some());
+
+    let mut docs = vec![
+        format!(
+            "{}{}P042{}{}",
+            "中".repeat(16),
+            "~".repeat(4096),
+            "~".repeat(4096),
+            "中".repeat(16)
+        ),
+        format!(
+            "{}P042{}{}",
+            "~".repeat(32),
+            "~".repeat(4096),
+            "中".repeat(16)
+        ),
+        format!(
+            "{}P042{}{}",
+            "中".repeat(16),
+            "~".repeat(4096),
+            "~".repeat(32)
+        ),
+    ];
+    for extra in 0..=3 {
+        let len = 2 * 8192 + extra;
+        let mut bytes = vec![b'x'; len];
+        for boundary in [2048, 4096, 6144, 8192, 10240, 12288, 14336] {
+            bytes[boundary - 2..boundary + 4].copy_from_slice("中abc".as_bytes());
+        }
+        bytes[8192 - 32..8192 + 32].fill(b'Z');
+        // For tails of 1, 2 and 3 bytes this hit crosses the final
+        // boundary.
+        bytes[len - 4..].copy_from_slice(b"P119");
+        docs.push(String::from_utf8(bytes).unwrap());
+    }
+    // Overflow in block two replays P042, which ended in block one.
+    let dense = format!(
+        "{}P042{}{}P119",
+        "x".repeat(8192 - 4),
+        "x".repeat(100),
+        "abc".repeat(2400)
+    );
+    let blocks = index.plain_blocks(&dense).unwrap();
+    let mut hits = super::LaneHits::empty();
+    assert!(blocks.scan_block(0, 8192, &mut hits));
+    assert!(!blocks.scan_block(8192, dense.len(), &mut hits));
+    docs.push(dense);
+    for text in &docs {
+        let expected: Vec<_> = reference
+            .find_overlapping_iter(text)
+            .map(|h| (h.pattern().as_usize(), h.range()))
+            .collect();
+        let mut delivered = Vec::new();
+        let _: std::ops::ControlFlow<()> = index.plain_blocks(text).unwrap().visit(|id, range| {
+            delivered.push((id, range));
+            std::ops::ControlFlow::Continue(())
+        });
+        assert_eq!(delivered, expected);
+        let mut output = vec![u32::MAX];
+        matcher.match_ids_into(text, &mut output);
+        assert_eq!(output, matcher.match_ids(text));
+    }
+    let long_word = "Z".repeat(65);
+    let mut long_words = refs.clone();
+    long_words.push(&long_word);
+    let long = Index::build(&long_words, false).unwrap();
+    assert!(matches!(&long, Index::Automaton { max_len: 65, .. }));
+    assert!(long.plain_blocks(&"x".repeat(8192)).is_none());
+}

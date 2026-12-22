@@ -36,7 +36,12 @@ pub enum Tier {
     Full,
 }
 
-pub(crate) fn measure(tier: Tier, docs: usize, run: &mut dyn FnMut() -> usize) -> [f64; 5] {
+pub(crate) fn measure(
+    tier: Tier,
+    sample_ms: Option<u64>,
+    docs: usize,
+    run: &mut dyn FnMut() -> usize,
+) -> [f64; 5] {
     fn sample(iterations: usize, run: &mut dyn FnMut() -> usize) -> Duration {
         let start = Instant::now();
         for _ in 0..iterations {
@@ -45,11 +50,11 @@ pub(crate) fn measure(tier: Tier, docs: usize, run: &mut dyn FnMut() -> usize) -
         start.elapsed()
     }
 
-    let target = Duration::from_millis(match tier {
+    let target = Duration::from_millis(sample_ms.unwrap_or(match tier {
         Tier::Quick => 1,
         Tier::Standard => 6,
         Tier::Full => 12,
-    });
+    }));
     let mut iterations = 1;
     while sample(iterations, run) < target && iterations < 1 << 24 {
         iterations *= 2;
@@ -80,6 +85,8 @@ pub trait Profiler {
 
 struct Runner<'a> {
     focus: Focus,
+    query: Option<String>,
+    sample_ms: Option<u64>,
     ran: Cell<bool>,
     tier: Tier,
     case: Option<String>,
@@ -119,6 +126,9 @@ impl Runner<'_> {
         docs: usize,
         run: &mut dyn FnMut() -> usize,
     ) {
+        if self.query.as_deref().is_some_and(|wanted| wanted != query) {
+            return;
+        }
         if let Some((wanted, profiler)) = &self.profile {
             if wanted == query {
                 profiler.workload(suite, case, docs, proof);
@@ -127,13 +137,13 @@ impl Runner<'_> {
             }
             return;
         }
-        let samples = measure(self.tier, docs, run);
+        let samples = measure(self.tier, self.sample_ms, docs, run);
         self.row(suite, case, query, proof, &samples);
     }
 
     fn build_timed(&self, dict: Dictionary<'_>) -> (Matcher, [u128; 5]) {
         let (matcher, times) = match &self.profile {
-            _ if self.focus.verify => (dict.build(), [0; 5]),
+            _ if self.focus.verify || self.query.is_some() => (dict.build(), [0; 5]),
             Some((query, profiler)) if query == "build" => {
                 self.ran.set(true);
                 (profiler.build(&|| dict.build()), [0; 5])
@@ -151,7 +161,7 @@ impl Runner<'_> {
         }
     }
     fn build_row(&self, suite: &str, case: &str, matcher: &Matcher, ns: [u128; 5], proof: u64) {
-        if self.profile.is_none() {
+        if self.profile.is_none() && self.query.is_none() {
             self.row(suite, case, "build", proof, &ns.map(|x| x as f64));
             self.row(
                 suite,
@@ -378,34 +388,50 @@ impl Runner<'_> {
             fingerprint = fingerprint.rotate_left(7).wrapping_add(stats.fingerprint);
             matchers.push(matcher);
         }
+        fn schedule(
+            matchers: &[Matcher],
+            docs: &[&str],
+            mut query: impl FnMut(&Matcher, &str) -> usize,
+        ) -> usize {
+            let mut count = 0;
+            for start in 0..matchers.len() {
+                for (i, doc) in docs.iter().enumerate() {
+                    let matcher = &matchers[(start + i) % matchers.len()];
+                    count += query(matcher, black_box(*doc));
+                }
+            }
+            count
+        }
+
         let mut ids = Vec::new();
         let mut hits = Vec::new();
-        for query in ["match_ids_into", "find_all_into"] {
-            self.bench_docs(
-                suite,
-                case.name,
-                query,
-                fingerprint,
-                docs.len() * matchers.len(),
-                &mut || {
-                    let mut count = 0;
-                    // Every timed call performs exactly the same complete schedule.
-                    for start in 0..matchers.len() {
-                        for (i, doc) in docs.iter().enumerate() {
-                            let matcher = &matchers[(start + i) % matchers.len()];
-                            if query == "match_ids_into" {
-                                matcher.match_ids_into(black_box(doc), &mut ids);
-                                count += black_box(&ids).len();
-                            } else {
-                                matcher.find_all_into(black_box(doc), &mut hits);
-                                count += black_box(&hits).len();
-                            }
-                        }
-                    }
-                    count
-                },
-            );
+        macro_rules! bench {
+            ($name:literal, $query:expr) => {
+                self.bench_docs(
+                    suite,
+                    case.name,
+                    $name,
+                    fingerprint,
+                    docs.len() * matchers.len(),
+                    &mut || schedule(&matchers, &docs, $query),
+                );
+            };
         }
+        bench!("is_match", |m, doc| usize::from(black_box(m.is_match(doc))));
+        bench!("find_any", |m, doc| usize::from(
+            black_box(m.find_any(doc)).is_some()
+        ));
+        bench!("find", |m, doc| usize::from(
+            black_box(m.find(doc)).is_some()
+        ));
+        bench!("match_ids_into", |m, doc| {
+            m.match_ids_into(doc, &mut ids);
+            black_box(&ids).len()
+        });
+        bench!("find_all_into", |m, doc| {
+            m.find_all_into(doc, &mut hits);
+            black_box(&hits).len()
+        });
     }
 }
 pub fn run(
@@ -419,8 +445,39 @@ pub fn run(
     } else if profile.is_none() {
         println!("suite\tcase\tquery\tns\tproof\tsamples");
     }
+    // Profiling and verification keep their existing behavior regardless of
+    // benchmark-only environment settings.
+    let (query, sample_ms) = if focus.verify || profile.is_some() {
+        (None, None)
+    } else {
+        let query = match std::env::var("MATCHER_BENCH_QUERY") {
+            Ok(value) => Some(value),
+            Err(std::env::VarError::NotPresent) => None,
+            Err(error) => panic!("invalid MATCHER_BENCH_QUERY: {error}"),
+        };
+        if let Some(ref query) = query {
+            assert!(
+                !query.is_empty() && query.trim() == query,
+                "invalid MATCHER_BENCH_QUERY"
+            );
+        }
+        let sample_ms = match std::env::var("MATCHER_BENCH_SAMPLE_MS") {
+            Ok(value) => Some(
+                value
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|&ms| ms > 0)
+                    .expect("MATCHER_BENCH_SAMPLE_MS must be a positive integer"),
+            ),
+            Err(std::env::VarError::NotPresent) => None,
+            Err(error) => panic!("invalid MATCHER_BENCH_SAMPLE_MS: {error}"),
+        };
+        (query, sample_ms)
+    };
     let runner = Runner {
         focus,
+        query,
+        sample_ms,
         tier,
         case,
         profile,
@@ -441,6 +498,6 @@ pub fn run(
     }
     assert!(
         runner.ran.get(),
-        "unknown case or unsupported query for this tier"
+        "unknown case or unsupported query for this tier (check MATCHER_BENCH_QUERY)"
     );
 }

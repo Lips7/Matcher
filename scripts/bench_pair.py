@@ -1,8 +1,9 @@
-"""Compare two suite binaries with six independent ABBA blocks per case."""
+"""Compare two suite binaries with six counterbalanced ABBA/BAAB blocks per case."""
 
 import argparse
 from collections import defaultdict
 import csv
+import filecmp
 import math
 import os
 from pathlib import Path
@@ -13,28 +14,36 @@ import sys
 from bench import ROOT, compare, configure_threads, parse, run
 
 
-def paired(a, b, case, tier):
+def paired(a, b, case, tier, query=None, sample_ms=None):
     baseline = None
     changes = defaultdict(list)
     env = dict(os.environ, MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"))
-    for _ in range(6):
+    if query:
+        env["MATCHER_BENCH_QUERY"] = query
+    if sample_ms:
+        env["MATCHER_BENCH_SAMPLE_MS"] = str(sample_ms)
+    for i in range(6):
         block = []
-        for binary in (a, b, b, a):
+        for binary in ((b, a, a, b) if i % 2 else (a, b, b, a)):
             result = run(binary.resolve(), "--tier", tier, "--case", case,
                          env=env, stdout=subprocess.PIPE, text=True)
             rows = parse(result.stdout)
+            if query and any(key[2] != query for key in rows):
+                raise ValueError(f"{binary} does not support focused measurement, rebuild the suite")
             if baseline is None:
                 baseline = rows
             compare(rows, baseline, True)
             block.append(rows)
         for key in block[0]:
-            left, right, right2, left2 = (rows[key][0] for rows in block)
-            if not left + left2:
-                if right + right2:
-                    raise ValueError(f"Cannot compare a nonzero result to a zero baseline for {key}")
-                changes[key].append(0.0)
-            else:
-                changes[key].append(100 * ((right + right2) / (left + left2) - 1))
+            x, y, z, w = (rows[key][0] for rows in block)
+            left, right = ((y, z), (x, w)) if i % 2 else ((x, w), (y, z))
+            base, candidate = statistics.mean(left), statistics.mean(right)
+            if not base and candidate:
+                raise ValueError(f"Cannot compare a nonzero result to a zero baseline for {key}")
+            delta = 100 * (candidate / base - 1) if base else 0.0
+            gaps = [100 * abs(u - v) / mean if mean else 0.0
+                    for (u, v), mean in ((left, base), (right, candidate))]
+            changes[key].append((delta, base, candidate - base, gaps))
     return changes
 
 
@@ -44,23 +53,35 @@ def main():
     parser.add_argument("candidate", type=Path)
     parser.add_argument("cases", nargs="+")
     parser.add_argument("--tier", choices=("quick", "standard", "full"), default="standard")
+    parser.add_argument("--query", help="time only this query on a rebuilt suite")
+    parser.add_argument("--sample-ms", type=int, help="target milliseconds per timed query sample")
     parser.add_argument("--fail-above", type=float, metavar="PERCENT",
-                        help="Fail only if every block exceeds this regression threshold")
+                        help="Fail only if every block exceeds this percentage and the repeat noise")
     args = parser.parse_args()
+    if args.baseline.is_file() and args.candidate.is_file() and filecmp.cmp(
+            args.baseline, args.candidate, shallow=False):
+        print("Identical binaries: this is an A/A noise check. Rebuild before comparing revisions.",
+              file=sys.stderr)
+    if args.sample_ms is not None and args.sample_ms <= 0:
+        parser.error("--sample-ms must be positive")
     if args.fail_above is not None and (not math.isfinite(args.fail_above) or args.fail_above < 0):
         parser.error("expected a finite nonnegative threshold")
     failures = []
     configure_threads()
     writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
-    writer.writerow(("suite", "case", "query", "median_pct", "low_pct", "high_pct", "signal", "blocks_pct"))
+    writer.writerow(("suite", "case", "query", "median_pct", "low_pct", "high_pct", "signal",
+                     "blocks_pct", "base_value", "delta_value", "repeat_gap_pct"))
     for case in args.cases:
-        for key, samples in paired(args.baseline, args.candidate, case, args.tier).items():
-            # With six independent blocks the min/max interval covers a continuous
-            # population median with probability 1 - 2*(1/2)^6 = 96.875%.
+        for key, blocks in paired(args.baseline, args.candidate, case, args.tier,
+                                  args.query, args.sample_ms).items():
+            samples, values, differences, gaps = zip(*blocks)
+            # Same-binary repeats measure local variability, not a confidence interval.
+            noise = statistics.median(gap for pair in gaps for gap in pair)
             low, high = min(samples), max(samples)
-            signal = "uncertain" if low <= 0 <= high else ("higher" if low > 0 else "lower")
-            writer.writerow((*key, statistics.median(samples), low, high, signal, samples))
-            if args.fail_above is not None and low > args.fail_above:
+            signal = "higher" if low > noise else "lower" if high < -noise else "uncertain"
+            writer.writerow((*key, statistics.median(samples), low, high, signal, list(samples),
+                             statistics.median(values), statistics.median(differences), noise))
+            if args.fail_above is not None and low > max(args.fail_above, noise):
                 failures.append("/".join(key))
         sys.stdout.flush()
     if failures:

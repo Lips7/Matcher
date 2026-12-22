@@ -15,7 +15,7 @@ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 pub(crate) use anchors::AnchorPlan;
 use input::InputPlan;
 pub(crate) use masked::RuleMasks;
-pub(crate) use plain::PackedRules;
+pub(crate) use plain::{PackedRules, PlainIndex};
 use plan::{EvaluationPlan, ExistencePlan};
 
 use crate::{
@@ -78,11 +78,11 @@ pub(crate) struct Group {
     guarded_rules: Option<Vec<Guard>>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
 enum GroupPlan {
-    Packed,
-    Literals,
-    SingleLiteral,
+    Stream,
+    Shift(Box<crate::views::Shift>),
+    Literals(Option<crate::views::RomanizedTokens>),
+    SingleLiteral(Option<crate::views::RomanizedToken>),
     Segments,
     DirectMajority,
 }
@@ -100,6 +100,12 @@ pub(crate) struct SegmentIndex(pub usize);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct CrossViewId(NonZeroUsize);
+
+impl CrossViewId {
+    pub(crate) fn index(self) -> usize {
+        self.0.get() - 1
+    }
+}
 
 impl Group {
     pub(crate) fn rule_index(&self, local: LocalRuleIndex) -> RuleIndex {
@@ -137,6 +143,14 @@ impl Group {
     #[cfg(feature = "diagnostics")]
     fn heap_bytes(&self) -> usize {
         self.index.heap_bytes()
+            + match &self.plan {
+                GroupPlan::Shift(plan) => size_of_val(&**plan),
+                _ => 0,
+            }
+            + self.romanized_token().map_or(0, |token| token.heap_bytes())
+            + self
+                .romanized_tokens()
+                .map_or(0, |tokens| tokens.heap_bytes())
             + self.rules.capacity() * size_of::<RuleIndex>()
             + self.segments.capacity() * size_of::<CompiledSegment>()
             + self.dispatch.capacity() * size_of::<Range<usize>>()
@@ -241,6 +255,8 @@ impl Compiled {
         let mut has_vetoes = false;
         let mut cross_view_segment_id = 1usize;
         let mut skipped = SkippedRules::default();
+        // Bound the number of replacement-pool scans across the dictionary.
+        let mut romanize_budget = 64;
         for spec in specs {
             let id = spec.id;
             if rules.last().is_some_and(|r: &CompiledRule| r.id == id) {
@@ -269,7 +285,8 @@ impl Compiled {
                 .count();
             let has_negative = positive < segments.len();
             has_vetoes |= has_negative;
-            let (primary, companion) = input::rule_views(transform, &segments);
+            let pipeline = input::simplify(transform, &segments, &mut romanize_budget);
+            let (primary, companion) = input::rule_views(pipeline, &segments);
             let cross_view_segments = companion.is_some() && positive > 1;
             let cross_view_base =
                 cross_view_segments.then(|| NonZeroUsize::new(cross_view_segment_id).unwrap());
@@ -358,4 +375,5 @@ impl Compiled {
 }
 
 #[cfg(test)]
+#[path = "../tests/unit/compiler.rs"]
 mod tests;

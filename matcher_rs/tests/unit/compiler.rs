@@ -150,6 +150,10 @@ fn original_literal_existence_route_is_narrowly_eligible() {
     ));
     assert!(matches!(
         existence_plan(Transform::VARIANT | Transform::ROMANIZE, "needle"),
+        ExistencePlan::OriginalLiteral
+    ));
+    assert!(matches!(
+        existence_plan(Transform::VARIANT | Transform::ROMANIZE, "zhong"),
         ExistencePlan::Views
     ));
     assert!(matches!(

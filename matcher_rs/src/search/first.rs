@@ -7,6 +7,130 @@ use super::{Backend, Index};
 // Byte start, byte end, and indexed pattern ID.
 type Hit = (usize, usize, usize);
 
+// Dense tables favor exhaustive scans. Early queries touch few states,
+// often in different cache lines, and benefit from compact double arrays.
+pub(crate) struct EarlyIndex {
+    witness: daachorse::DoubleArrayAhoCorasick<u32>,
+    first: daachorse::DoubleArrayAhoCorasick<u32>,
+}
+
+impl EarlyIndex {
+    // A short serial scan preserves early exit. Only long negative prefixes
+    // justify starting several independent DFA walks.
+    const PREFIX: usize = 512;
+
+    pub(crate) fn build(index: &Index, words: &[&str], seed: usize) -> Option<Box<Self>> {
+        use aho_corasick::automaton::Automaton;
+        let Index::Automaton {
+            index: Backend::Dfa(dfa),
+            ..
+        } = index
+        else {
+            return None;
+        };
+        // Preserve the original prefilter and small cache-resident DFAs.
+        if dfa.memory_usage() <= 1 << 20
+            || dfa.prefilter().is_some()
+            || !words.iter().all(|s| s.is_ascii())
+        {
+            return None;
+        }
+        Self::compile(index, words, seed)
+    }
+
+    fn compile(index: &Index, words: &[&str], seed: usize) -> Option<Box<Self>> {
+        use daachorse::{DoubleArrayAhoCorasickBuilder, MatchKind};
+        // A contained literal ending earlier always retires the search first.
+        // Keep suffix ties for the same winner as the interleaved batch DFA.
+        let proofs = words.iter().enumerate().filter_map(|(id, &word)| {
+            let found = index.occurrences(word, |_, span| {
+                if span.end < word.len() {
+                    ControlFlow::Break(())
+                } else {
+                    ControlFlow::Continue(())
+                }
+            });
+            found.is_continue().then_some((word, id as u32))
+        });
+        let witness = DoubleArrayAhoCorasickBuilder::new()
+            .use_prefilter(false)
+            .build_with_values(proofs)
+            .ok()?;
+
+        // Undo the prefilter seed swap for priority only. Lexical order puts
+        // prefixes first, so LeftmostFirst minimizes (start, end).
+        let sorted = (0..words.len()).map(|i| {
+            let id = if i == 0 {
+                seed
+            } else if i == seed {
+                0
+            } else {
+                i
+            };
+            (words[id], id as u32)
+        });
+        let first = DoubleArrayAhoCorasickBuilder::new()
+            .match_kind(MatchKind::LeftmostFirst)
+            .use_prefilter(false)
+            .build_with_values(sorted)
+            .ok()?;
+        Some(Box::new(Self { witness, first }))
+    }
+
+    #[inline]
+    pub(crate) fn any(&self, index: &Index, text: &str) -> Option<usize> {
+        let bytes = text.as_bytes();
+        let end = bytes.len().min(Self::PREFIX);
+        if let Some(hit) = self.witness.find_iter(&bytes[..end]).next() {
+            return Some(hit.value() as usize);
+        }
+        if end == bytes.len() {
+            return None;
+        }
+        index.witness_tail(bytes, end)
+    }
+
+    pub(crate) fn first_in(&self, index: &Index, text: &str) -> Option<Hit> {
+        const BLOCK: usize = 1024;
+        let bytes = text.as_bytes();
+        if bytes.len() < Self::PREFIX + BLOCK {
+            return self.find(bytes);
+        }
+        let overlap = index.max_pattern_len() - 1;
+        if overlap >= BLOCK / 4 {
+            return self.find(bytes);
+        }
+        let mut pos = Self::PREFIX - overlap;
+        if let Some(hit) = self.find(&bytes[..Self::PREFIX])
+            && hit.0 <= pos
+        {
+            return Some(hit);
+        }
+        // Only an empty block proves progress in start order. Recheck the
+        // first positive block with the leftmost scanner, including its tail.
+        while bytes.len() - pos >= BLOCK {
+            if index.witness_tail(&bytes[pos..pos + BLOCK], 0).is_some() {
+                break;
+            }
+            pos += BLOCK - overlap;
+        }
+        self.find(&bytes[pos..])
+            .map(|(s, e, id)| (pos + s, pos + e, id))
+    }
+
+    fn find(&self, text: &[u8]) -> Option<Hit> {
+        self.first
+            .leftmost_find_iter(text)
+            .next()
+            .map(|m| (m.start(), m.end(), m.value() as usize))
+    }
+
+    #[cfg(feature = "diagnostics")]
+    pub(crate) fn heap_bytes(&self) -> usize {
+        size_of::<Self>() + self.first.heap_bytes() + self.witness.heap_bytes()
+    }
+}
+
 impl Index {
     // A hit at the first matching end can lose only to a containing
     // literal that starts earlier. Inside that literal it must also be
@@ -180,87 +304,5 @@ fn earliest_scan(index: &Index, text: &str) -> Option<Hit> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn first_end_proof_includes_nested_and_tied_hits() {
-        use super::super::{Bytewise, Charwise};
-
-        let words = [
-            "b",
-            "abcd",
-            "abcde",
-            "bc",
-            "界",
-            "甲界乙",
-            "共",
-            "甲共",
-            "aba",
-            "aabaxa",
-            "aa",
-        ];
-        for mut index in [
-            Index::Bytewise(Bytewise::build(&words).unwrap()),
-            Index::Charwise(Charwise::build(&words, None).unwrap()),
-        ] {
-            index.prepare_first(&words);
-            for id in [0, 4, 6] {
-                assert!(!index.first_is_final(id));
-            }
-            assert!(index.first_is_final(1));
-            for left in [
-                "",
-                "中",
-                "ab",
-                "a",
-                "甲",
-                "甲界",
-                "aa",
-                "🙂".repeat(40).as_str(),
-            ] {
-                for right in words.into_iter().chain(["", "cde", "乙", "baxa"]) {
-                    for tail in ["", "末".repeat(50).as_str()] {
-                        let text = format!("{left}{right}{tail}");
-                        let expected = words
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(id, word)| {
-                                text.find(word).map(|start| (start, start + word.len(), id))
-                            })
-                            .min();
-                        assert_eq!(index.earliest_pattern(&text), expected, "{text:?}");
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn automaton_widths_and_earliest_hits_match_reference() {
-        let cases: &[(&[&str], bool)] = &[
-            (&["ab", "bc", "é"], true),
-            (&["abcdef", "bc", "xy", "xyz", "é中", "中"], false),
-        ];
-        for &(words, equal_width) in cases {
-            let index = Index::build(words, false).unwrap();
-            assert!(matches!(index, Index::Automaton { .. }));
-            assert_eq!(index.equal_width_automaton(), equal_width);
-            assert_eq!(
-                index.max_pattern_len(),
-                words.iter().map(|s| s.len()).max().unwrap()
-            );
-            for text in ["", "abc", "🙂xxabcdef", "xyz", "🙂é中xyz", "不存在"] {
-                let expected = words
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(id, word)| {
-                        text.find(*word)
-                            .map(|start| (start, start + word.len(), id))
-                    })
-                    .min();
-                assert_eq!(index.earliest_pattern(text), expected, "{text:?}");
-            }
-        }
-    }
-}
+#[path = "../../tests/unit/search/first.rs"]
+mod tests;

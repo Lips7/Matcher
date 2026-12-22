@@ -124,14 +124,14 @@ impl Compiled {
             });
         }
         if let Some(plan) = self.anchor_plan() {
-            return self
-                .anchor_proofs(text, scratch, plan)
-                .min_by_key(|&(global, start, end)| (start, end, rules[global].id()))
-                .map(|(global, start, end)| Match {
-                    id: rules[global].id(),
-                    start,
-                    end,
-                });
+            let mut first = None;
+            self.anchor_proofs(text, scratch, plan, |hit| {
+                let key = |m: &Match| (m.start, m.end, m.id);
+                if first.as_ref().is_none_or(|old| key(&hit) < key(old)) {
+                    first = Some(hit);
+                }
+            });
+            return first;
         }
         self.proofs::<false>(text, scratch)
             .min_by_key(|&(idx, start, end)| (start, end, rules[idx].id()))
@@ -144,19 +144,8 @@ impl Compiled {
 
     pub(crate) fn all_positions(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<Match>) {
         let rules = self.general_rules();
-        if rules.len() == 1 {
-            output.extend(self.first(text, scratch));
-            return;
-        }
         if let Some(plan) = self.anchor_plan() {
-            output.extend(
-                self.anchor_proofs(text, scratch, plan)
-                    .map(|(global, start, end)| Match {
-                        id: rules[global].id(),
-                        start,
-                        end,
-                    }),
-            );
+            self.anchor_proofs(text, scratch, plan, |hit| output.push(hit));
             return;
         }
         output.extend(
@@ -182,7 +171,41 @@ impl Compiled {
         let mut literal = None;
         let prefix = self.shared_prefixes.project(text);
         let mask = self.shared_prefixes.source_mask(text);
-        for group in self.query_groups_with_mask(text, mask) {
+        let mut groups = self.query_groups_with_mask(text, mask).peekable();
+        while let Some(group) = groups.next() {
+            if ALL {
+                let mut record = |owner: &Group, pattern, span: Range<usize>| {
+                    for id in owner.pattern_rules(pattern) {
+                        record_range(
+                            &mut scratch.results,
+                            scratch.query_epoch,
+                            &mut scratch.candidates,
+                            id,
+                            (span.start, span.end),
+                        );
+                    }
+                };
+                if let Some(dfa) = group.position_dfa::<false>(text) {
+                    let mut seen = super::Seen::new(group.literal_count(), &mut scratch.patterns);
+                    group.pipeline.scan_dfa::<false>(
+                        dfa,
+                        text,
+                        &mut |pattern, prefix, skip, len| {
+                            if seen.insert(pattern) {
+                                record(
+                                    group,
+                                    pattern,
+                                    group.pipeline.source_range_from_end(prefix, skip, len),
+                                );
+                            }
+                        },
+                    );
+                    continue;
+                }
+                if group.scan_shifts(text, &mut groups, Transform::source_range_from_end, record) {
+                    continue;
+                }
+            }
             let pipeline = group.search_pipeline(text);
             let pipeline = mask.map_or(pipeline, |m| pipeline.active_suffix(m));
             let view = if !group.literal_only()
@@ -209,8 +232,19 @@ impl Compiled {
                     PositionView::Deferred(_) => unreachable!(),
                 };
                 if ALL {
+                    let mut facts = std::mem::take(&mut scratch.facts);
+                    let epoch = scratch.begin_facts(&mut facts, group.fact_limits.len());
+                    let mut remaining = group.literal_count();
                     let _: ControlFlow<()> =
-                        group.visit_literal_hits(&projected.text, |hit, span| {
+                        group.visit_literal_hits::<true, _>(&projected.text, |hit, span| {
+                            // For a fixed literal, later occurrences cannot improve
+                            // its source range. Other alternatives still compete.
+                            if let Some(id) = hit.fact {
+                                if !facts[id].increment_until(epoch, 1) {
+                                    return ControlFlow::Continue(());
+                                }
+                                remaining -= 1;
+                            }
                             let source = projected.original(span);
                             for id in hit.rules() {
                                 record_range(
@@ -221,8 +255,13 @@ impl Compiled {
                                     (source.start, source.end),
                                 );
                             }
+                            // A literal without a fact keeps the scan open.
+                            if remaining == 0 {
+                                return ControlFlow::Break(());
+                            }
                             ControlFlow::Continue(())
                         });
+                    scratch.facts = facts;
                 } else {
                     super::literals::visit_first_literal(group, projected, &mut literal);
                 }
@@ -230,7 +269,7 @@ impl Compiled {
                 continue;
             }
             scratch.view(group);
-            scratch.positions.begin(group.segments.len());
+            scratch.positions.clear();
             let direct = self.direct_proofs() || veto.is_some();
             let mut remaining = group.segments.len() - usize::from(veto.is_some());
             let mut resolve = pipeline.source_ranges(text);
@@ -279,21 +318,24 @@ impl Compiled {
             if scratch.positions.is_empty() {
                 continue;
             }
-            scratch.position_ranks.begin(group.rules.len());
+            scratch.position_ranks.clear();
             for (segment_id, proof) in scratch.positions.drain() {
                 let segment = group.segment(SegmentIndex(segment_id));
                 if let Some(end) = proof.required_end(segment.threshold) {
                     let earliest = proof.first.expect("satisfied segment has evidence");
                     if let Some(id) = segment.canonical_id {
                         let anchor = (earliest.0, earliest.1.max(end));
-                        scratch
-                            .cross_positions
-                            .entry(id)
-                            .and_modify(|current| {
-                                current.1 = current.1.min(anchor);
-                                current.2 = current.2.min(end);
-                            })
-                            .or_insert((group.rule_index(segment.local_rule), anchor, end));
+                        let slot = scratch.cross_positions.entry_or_default(id.index());
+                        if let Some(prior) = slot {
+                            prior.anchor = prior.anchor.min(anchor);
+                            prior.end = prior.end.min(end);
+                        } else {
+                            *slot = Some(CrossPosition {
+                                rule: group.rule_index(segment.local_rule),
+                                anchor,
+                                end,
+                            });
+                        }
                         continue;
                     }
                     scratch
@@ -306,12 +348,12 @@ impl Compiled {
         }
 
         if !scratch.cross_positions.is_empty() {
-            scratch.position_ranks.begin(rules.len());
-            for (_, (global, anchor, threshold_end)) in scratch.cross_positions.drain() {
+            scratch.position_ranks.clear();
+            for proof in scratch.cross_positions.drain().filter_map(|(_, slot)| slot) {
                 scratch
                     .position_ranks
-                    .entry_or_default(global.0)
-                    .add(anchor, threshold_end);
+                    .entry_or_default(proof.rule.0)
+                    .add(proof.anchor, proof.end);
             }
             scratch.finish_positions(rules, RuleIndex);
         }
@@ -334,56 +376,72 @@ impl Compiled {
             .chain(literal.map(|(range, id)| (id, range.start, range.end)))
     }
 
-    fn anchor_proofs<'a>(
-        &'a self,
+    fn anchor_proofs(
+        &self,
         text: &str,
-        scratch: &'a mut Scratch,
-        plan: &'a crate::compiler::AnchorPlan,
-    ) -> impl Iterator<Item = (usize, usize, usize)> + 'a {
-        let group = &self.groups[0];
+        scratch: &mut Scratch,
+        plans: &[crate::compiler::AnchorPlan],
+        mut emit: impl FnMut(Match),
+    ) {
         let rules = self.general_rules();
-        scratch.start(0);
         observe!(AnchorQueries);
-        scratch.positions.begin(plan.term_count());
-        let pipeline = group.search_pipeline(text);
-        let view = pipeline.projected_with(text, &mut scratch.projection);
-        let _: ControlFlow<()> = group.index.occurrences(&view.text, |term, span| {
-            // A fixed-width term's first occurrence minimizes both endpoints.
-            // Mapping those endpoints to the source preserves their order.
-            let hit = scratch.positions.entry_or_default(term);
-            if hit.first.is_none() {
-                let source = view.original(span);
-                hit.first = Some((source.start, source.end));
-                scratch.anchors.extend_from_slice(plan.anchored(term));
-            }
-            ControlFlow::Continue(())
-        });
-        view.recycle(&mut scratch.projection);
+        for (group, plan) in self.groups.iter().zip(plans) {
+            scratch.anchors.clear();
+            scratch.positions.clear();
+            let view = group
+                .search_pipeline(text)
+                .projected_with(text, &mut scratch.projection);
+            let _: ControlFlow<()> = group.index.group_hits(&view.text, |term, span| {
+                let hit = scratch.positions.entry_or_default(term);
+                let threshold = plan.thresholds[term];
+                // Projection is monotone. Translate the combined endpoints only
+                // for accepted rules, after counts and vetoes are final.
+                if hit.count < threshold && hit.record((span.start, span.end), threshold) {
+                    scratch.anchors.extend_from_slice(plan.anchored(term));
+                }
+                ControlFlow::Continue(())
+            });
 
-        let scratch = &*scratch;
-        observe!(AnchorNominations, scratch.anchors.len());
-        scratch.anchors.iter().copied().filter_map(move |local| {
-            observe!(AnchorChecks);
-            let global = group.rule_index(local);
-            let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
-            if veto
-                .iter()
-                .any(|&term| scratch.positions.get(term).is_some())
-            {
-                observe!(AnchorVetoes);
-                return None;
+            observe!(AnchorNominations, scratch.anchors.len());
+            let proof = |term: usize| {
+                let pos = scratch.positions.get(term)?;
+                Some((pos.first?.0, pos.required_end(plan.thresholds[term])?))
+            };
+            'candidate: for &local in &scratch.anchors {
+                observe!(AnchorChecks);
+                let global = group.rule_index(local);
+                let rule = &rules[global.0];
+                let (positive, veto) = plan.rule_terms(local).split_at(rule.positive);
+                if veto.iter().any(|&term| proof(term).is_some()) {
+                    observe!(AnchorVetoes);
+                    continue;
+                }
+                let mut start = usize::MAX;
+                let mut end = 0;
+                for &term in positive {
+                    let Some((a, b)) = proof(term) else {
+                        continue 'candidate;
+                    };
+                    start = start.min(a);
+                    end = end.max(b);
+                }
+                observe!(AnchorAccepted);
+                let range = view.original(start..end);
+                emit(Match {
+                    id: rule.id(),
+                    start: range.start,
+                    end: range.end,
+                });
             }
-            let mut start = usize::MAX;
-            let mut end = 0;
-            for &term in positive {
-                let (a, b) = scratch.positions.get(term)?.first?;
-                start = start.min(a);
-                end = end.max(b);
-            }
-            observe!(AnchorAccepted);
-            Some((global.0, start, end))
-        })
+            view.recycle(&mut scratch.projection);
+        }
     }
+}
+
+pub(super) struct CrossPosition {
+    rule: RuleIndex,
+    anchor: (usize, usize),
+    end: usize,
 }
 
 #[derive(Default)]

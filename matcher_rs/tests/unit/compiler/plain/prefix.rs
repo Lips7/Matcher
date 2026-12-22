@@ -1,0 +1,106 @@
+use super::PrefixIndex;
+use crate::{Matcher, Transform};
+
+#[test]
+fn prefix_matches_literal_search() {
+    let mut words: Vec<String> = [
+        "中文",
+        "中文a",
+        "中文ab",
+        "中文词",
+        "中文词语",
+        "文词语",
+        "你好😀",
+        "你好😀中",
+        "你好😀中a",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    words.extend((0x5000..0x5000 + 160).map(|n| format!("{}文", char::from_u32(n).unwrap())));
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |builder, (i, word)| {
+            builder.add_literal(1000 - i as u32, Transform::NONE, word.as_str())
+        })
+        .build()
+        .unwrap();
+    assert!(matches!(
+        matcher.compiled.plain_rules().unwrap().scan,
+        crate::compiler::PlainIndex::Prefix(_)
+    ));
+
+    let dense = "中文词中文a中文ab".repeat(700);
+    let docs = ["", "🙂", "中文", &dense, "中文a", "中文ab", "x", "🙂中文词"];
+    assert_eq!(
+        matcher.batch_is_match(&docs),
+        docs.map(|s| matcher.is_match(s))
+    );
+    assert_eq!(matcher.batch_find(&docs), docs.map(|s| matcher.find(s)));
+    assert_eq!(
+        matcher.batch_find_all(&docs),
+        docs.map(|s| matcher.find_all(s))
+    );
+    let tie = matcher.find("你好😀中a").unwrap();
+    assert_eq!((tie.start, tie.end), (0, "你好😀".len()));
+    for padding in (0..8).chain([63, 64, 65, 511]) {
+        for tail in ["", "中", "中文", "中文a", "中文ab", "中文词", "🙂"] {
+            let text = format!(
+                "{}🙂中文ab中文词语 中文a {}文{}文 你好😀中a 中文ab{tail}",
+                "x".repeat(padding),
+                char::from_u32(0x5000 + 13).unwrap(),
+                char::from_u32(0x5000 + 159).unwrap(),
+            );
+            let mut expected: Vec<_> = words
+                .iter()
+                .enumerate()
+                .filter_map(|(i, word)| {
+                    text.find(word.as_str())
+                        .map(|start| (1000 - i as u32, start, start + word.len()))
+                })
+                .collect();
+            let first = expected.iter().map(|&(id, a, b)| (a, b, id)).min();
+            assert_eq!(matcher.find(&text).map(|h| (h.start, h.end, h.id)), first);
+            assert_eq!(matcher.is_match(&text), first.is_some());
+            let any = matcher.find_any(&text);
+            assert_eq!(any.is_some(), first.is_some());
+            assert!(any.is_none_or(|id| expected.iter().any(|h| h.0 == id)));
+            expected.sort_unstable();
+            let mut ids = matcher.match_ids(&text);
+            ids.sort_unstable();
+            assert_eq!(ids, expected.iter().map(|hit| hit.0).collect::<Vec<_>>());
+            let mut positions: Vec<_> = matcher
+                .find_all(&text)
+                .into_iter()
+                .map(|hit| (hit.id, hit.start, hit.end))
+                .collect();
+            positions.sort_unstable();
+            assert_eq!(positions, expected, "{text}");
+        }
+    }
+}
+
+#[test]
+fn rejects_unselective_or_ineligible_dictionaries() {
+    let shared: Vec<_> = (0..128).map(|i| format!("中文词{i:03}")).collect();
+    let words: Vec<_> = shared.iter().map(String::as_str).collect();
+    assert!(PrefixIndex::build(&words).is_none());
+
+    let valid: Vec<_> = (0x5000..0x5000 + 128)
+        .map(|n| format!("{}文", char::from_u32(n).unwrap()))
+        .collect();
+    let mut words: Vec<_> = valid.iter().map(String::as_str).collect();
+    assert!(PrefixIndex::build(&words).is_none());
+    let narrow: Vec<_> = (0..128)
+        .map(|i| format!("中{}", char::from_u32(0x5000 + i).unwrap()))
+        .collect();
+    assert!(PrefixIndex::build(&narrow.iter().map(String::as_str).collect::<Vec<_>>()).is_none());
+    words[0] = "一二";
+    assert!(PrefixIndex::build(&words).is_some());
+    assert!(PrefixIndex::build(&words[..127]).is_none());
+    for invalid in ["abc", "中a", "🙂文"] {
+        words[0] = invalid;
+        assert!(PrefixIndex::build(&words).is_none());
+    }
+}

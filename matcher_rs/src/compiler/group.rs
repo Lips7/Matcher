@@ -125,9 +125,28 @@ impl Group {
         // Use the speculative path only when most rules can prove a hit
         // directly.
         let plan = if literal_exists && literals.len() == 1 {
-            GroupPlan::SingleLiteral
+            let token = if pipeline == Transform::ROMANIZE {
+                crate::views::RomanizedToken::build(literals[0])
+            } else {
+                None
+            };
+            GroupPlan::SingleLiteral(token)
+        } else if literal_exists && let Some(plan) = crate::views::Shift::build(pipeline, &literals)
+        {
+            GroupPlan::Shift(plan)
+        } else if literal_exists
+            && (pipeline == Transform::DELETE
+                || (pipeline == Transform::NORMALIZE && NORMALIZE_ASCII_FOLD_SAFE))
+            && index.dfa().is_some()
+            && literals.iter().all(|word| word.is_ascii())
+        {
+            GroupPlan::Stream
         } else if literal_exists {
-            GroupPlan::Literals
+            GroupPlan::Literals(if pipeline == Transform::ROMANIZE {
+                crate::views::RomanizedTokens::build(&literals)
+            } else {
+                None
+            })
         } else if direct_count > rules.len() / 2 {
             GroupPlan::DirectMajority
         } else {
@@ -197,123 +216,5 @@ fn ascii_fold_eligible(literals: &[&str]) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{
-        Matcher,
-        compiler::{Compiled, RuleSpec},
-    };
-
-    const WORDS: [&str; 18] = [
-        "alpha", "beta", "cat", "delta", "ffi", "gamma", "hotel", "india", "juliet", "kilo",
-        "lima", "mango", "november", "omega", "papa", "quebec", "ae", "ss",
-    ];
-
-    #[test]
-    fn folded_plan_is_narrow_and_preserves_pipeline_identity() {
-        let compile = |pipeline, words: &[&str]| {
-            Compiled::build(
-                words
-                    .iter()
-                    .enumerate()
-                    .map(|(id, word)| RuleSpec {
-                        kind: crate::RuleKind::Expression,
-                        transform: pipeline,
-                        id: id as u32,
-                        text: (*word).into(),
-                    })
-                    .collect(),
-            )
-            .unwrap()
-        };
-        let compiled = compile(Transform::NORMALIZE, &WORDS);
-        let group = &compiled.groups[0];
-        assert!(group.ascii_folded);
-        assert_eq!(group.pipeline, Transform::NORMALIZE);
-        assert_eq!(group.search_pipeline("ALPHA"), Transform::NONE);
-        assert_eq!(group.search_pipeline("ﬃ"), Transform::NORMALIZE);
-        assert!(!compile(Transform::NORMALIZE, &WORDS[..2]).groups[0].ascii_folded);
-        assert!(!compile(Transform::NORMALIZE, &WORDS[..3]).groups[0].ascii_folded);
-        assert!(compile(Transform::NORMALIZE, &WORDS[..4]).groups[0].ascii_folded);
-        assert!(!compile(Transform::NORMALIZE, &WORDS[..1]).groups[0].ascii_folded);
-        assert!(!compile(Transform::NONE, &WORDS).groups[0].ascii_folded);
-        assert!(
-            compile(Transform::NORMALIZE | Transform::DELETE, &WORDS)
-                .groups
-                .iter()
-                .all(|group| !group.ascii_folded)
-        );
-        let shared = (0..16).map(|i| format!("service-{i}")).collect::<Vec<_>>();
-        let shared = shared.iter().map(String::as_str).collect::<Vec<_>>();
-        assert!(!compile(Transform::NORMALIZE, &shared).groups[0].ascii_folded);
-        let mut compound = WORDS.to_vec();
-        compound[0] = "alpha&beta";
-        assert!(compile(Transform::NORMALIZE, &compound).groups[0].ascii_folded);
-        compound[0] = r"\balpha\b~beta";
-        assert!(compile(Transform::NORMALIZE, &compound).groups[0].ascii_folded);
-    }
-
-    #[test]
-    fn folded_ascii_and_unicode_projection_agree_with_literals() {
-        let matcher = WORDS
-            .iter()
-            .enumerate()
-            .fold(Matcher::builder(), |builder, (id, word)| {
-                builder.add_expression(id as u32, Transform::NORMALIZE, *word)
-            })
-            .build()
-            .unwrap();
-        for (text, expected, first) in [
-            ("XX ALPHA beta", vec![0, 1], Some((0, 3..8))),
-            ("😀 ﬃ BETA", vec![1, 4], Some((4, 5..8))),
-            ("😀 Æ ALPHA", vec![0], Some((0, 8..13))),
-            ("KILO ẞ", vec![9, 17], Some((9, 0..6))),
-            ("nothing here", vec![], None),
-        ] {
-            let mut ids = matcher.match_ids(text);
-            ids.sort_unstable();
-            assert_eq!(ids, expected, "{text}");
-            assert_eq!(matcher.is_match(text), !expected.is_empty());
-            assert_eq!(
-                matcher.find(text).map(|hit| (hit.id, hit.start..hit.end)),
-                first
-            );
-            assert_eq!(matcher.find_any(text).is_some(), !expected.is_empty());
-            let mut positions: Vec<_> = matcher.find_all(text).into_iter().map(|h| h.id).collect();
-            positions.sort_unstable();
-            assert_eq!(positions, expected);
-        }
-    }
-
-    #[test]
-    fn folded_medium_dictionaries_keep_unicode_ranges_and_guards() {
-        for count in [65, 101, 128] {
-            let mut words = ["alpha", "beta", "ffi", "veto"].map(str::to_owned).to_vec();
-            words.extend(
-                (4..count).map(|i| format!("{}word{i}", char::from(b'a' + (i % 26) as u8))),
-            );
-            let mut builder = Matcher::builder();
-            for (id, word) in words.iter().enumerate() {
-                builder = builder.add_expression(id as u32, Transform::NORMALIZE, word.as_str());
-            }
-            let matcher = builder
-                .add_expression(1000, Transform::NORMALIZE, r"\balpha\b~veto")
-                .add_expression(1001, Transform::NORMALIZE, "alpha")
-                .build()
-                .unwrap();
-            assert!(matcher.compiled.groups[0].ascii_folded);
-            let text = "😀 ﬃ ALPHA";
-            let first = matcher.find(text).unwrap();
-            assert_eq!((first.id, first.start, first.end), (2, 5, 8));
-            let ids = |text| {
-                let mut ids: Vec<_> = matcher.match_ids(text);
-                ids.sort_unstable();
-                ids
-            };
-            assert_eq!(ids(text), [0, 2, 1000, 1001]);
-            assert_eq!(ids("ALPHA veto"), [0, 3, 1001]);
-            assert!(matcher.is_match("ＢＥＴＡ"));
-            assert!(!matcher.is_match("unrelated"));
-        }
-    }
-}
+#[path = "../../tests/unit/compiler/group.rs"]
+mod tests;

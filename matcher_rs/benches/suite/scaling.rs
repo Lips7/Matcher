@@ -5,7 +5,7 @@ use rayon::ThreadPool;
 use std::hint::black_box;
 
 fn ns_per_doc<T>(tier: Tier, run: impl Fn() -> T, docs: usize) -> f64 {
-    let mut samples = measure(tier, docs, &mut || {
+    let mut samples = measure(tier, None, docs, &mut || {
         black_box(run());
         0
     });

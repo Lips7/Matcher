@@ -12,6 +12,17 @@ pub(crate) struct BatchDfa<'a> {
 }
 
 impl Index {
+    // Keep the joint DFA only within the existing transition budget
+    // and only when it can actually interleave independent documents.
+    pub(crate) fn joined_batch(words: &[&str]) -> Option<Box<Self>> {
+        if super::plan::select(words) != super::plan::Plan::Dfa {
+            return None;
+        }
+        let index = Self::direct_dfa(words, false)?;
+        index.batch_dfa()?;
+        Some(Box::new(index))
+    }
+
     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
         match self {
             Self::Automaton {
@@ -33,7 +44,7 @@ impl BatchDfa<'_> {
     pub(crate) fn scan<const ALL: bool>(
         &self,
         texts: &[&str],
-        mut hit: impl FnMut(usize, usize, &DFA, StateID) -> bool,
+        mut hit: impl FnMut(usize, usize, &DFA, StateID, usize) -> bool,
     ) {
         observe!(BatchScans);
         let dfa = self.dfa;
@@ -67,10 +78,18 @@ impl BatchDfa<'_> {
                     // transition. Drain only the unread bytes in the other
                     // lanes.
                     for j in 0..4 {
-                        for &byte in bytes[j] {
+                        for (i, &byte) in bytes[j].iter().enumerate() {
                             observe!(BatchTransitions);
                             states[j] = dfa.next_state(Anchored::No, states[j], byte);
-                            if dfa.is_match(states[j]) && hit(j, ids[j], dfa, states[j]) {
+                            if dfa.is_match(states[j])
+                                && hit(
+                                    j,
+                                    ids[j],
+                                    dfa,
+                                    states[j],
+                                    texts[ids[j]].len() - bytes[j].len() + i + 1,
+                                )
+                            {
                                 break;
                             }
                         }
@@ -88,7 +107,15 @@ impl BatchDfa<'_> {
                 if matched {
                     let mut retired = false;
                     for lane in 0..4 {
-                        if dfa.is_match(states[lane]) && hit(lane, ids[lane], dfa, states[lane]) {
+                        if dfa.is_match(states[lane])
+                            && hit(
+                                lane,
+                                ids[lane],
+                                dfa,
+                                states[lane],
+                                texts[ids[lane]].len() - bytes[lane].len() + pos,
+                            )
+                        {
                             bytes[lane] = &[];
                             retired = true;
                         }
@@ -106,48 +133,7 @@ impl BatchDfa<'_> {
         }
     }
 }
+
 #[cfg(test)]
-mod tests {
-    use aho_corasick::{Input, automaton::Automaton, dfa::DFA};
-
-    use super::BatchDfa;
-
-    #[test]
-    fn refill_preserves_each_document_overlaps_and_final_states() {
-        let dfa = DFA::builder()
-            .prefilter(false)
-            .build(["a", "ab", "b", "abc", "bc", "中"])
-            .unwrap();
-        let docs = [
-            "abcabc", "ab", "", "中", "nothing", "a", "xxbc", "abc", "中abc",
-        ];
-        let mut hits: Vec<Vec<usize>> = vec![Vec::new(); docs.len()];
-        let batch = BatchDfa {
-            dfa: &dfa,
-            skip_ascii: false,
-        };
-        batch.scan::<true>(&docs, |_, id, dfa, state| {
-            for i in 0..dfa.match_len(state) {
-                hits[id].push(dfa.match_pattern(state, i).as_usize());
-            }
-            false
-        });
-        for (id, doc) in docs.iter().enumerate() {
-            let expected: Vec<_> = dfa
-                .try_find_overlapping_iter(Input::new(doc))
-                .unwrap()
-                .map(|hit| hit.pattern().as_usize())
-                .collect();
-            assert_eq!(hits[id], expected);
-        }
-        let mut found = vec![false; docs.len()];
-        batch.scan::<false>(&docs, |_, id, _, _| {
-            found[id] = true;
-            true
-        });
-        assert_eq!(
-            found,
-            docs.map(|doc| dfa.try_find(&Input::new(doc)).unwrap().is_some())
-        );
-    }
-}
+#[path = "../../tests/unit/search/inter.rs"]
+mod tests;

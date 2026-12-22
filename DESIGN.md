@@ -120,6 +120,8 @@ General rules are sorted by ID. A stable sort by literal keeps subscribers
 in ID order, so equal source ranges choose the smallest ID. The packed
 compiler stores original text and uses a bit per entry to distinguish literal
 inputs from expressions, omitting the bitmap for expression-only dictionaries.
+The packed store owns its search plan directly. It has no transform groups or
+subscriber lists.
 
 Compilation separates three decisions.
 
@@ -137,7 +139,7 @@ rules even when another group needs segment counters. Pattern IDs are local to a
 index. Subscriber ranges map them to local rules or segments, and the group maps
 local rules to dictionary-wide IDs.
 
-A mixed group keeps one search index. A direct rule has one positive segment,
+A general group mixing direct and conditional rules keeps one search index. A direct rule has one positive segment,
 a threshold of one, and no guards or vetoes. Any of its alternatives can
 satisfy the rule on its own. The compiler enables speculative
 queries when direct rules form a majority. They require a single group with
@@ -146,7 +148,7 @@ identity offsets, including ASCII input searched by a folded index.
 For `find`, the earliest indexed occurrence bounds every possible proof.
 If its first subscriber is direct, no other proof can have an earlier start,
 a shorter end at that start, or a better rule tie. Otherwise the general
-evaluator decides. ID-only block scans can emit unordered pattern IDs.
+evaluator decides. Block scans emit overlapping hits in end-byte order.
 Mixed groups stage direct hits in query scratch and restart with a fresh epoch
 on any conditional subscriber. This keeps partial results out of caller buffers.
 Position queries for all rules still evaluate all required evidence.
@@ -229,11 +231,21 @@ With separate groups, a short source unchanged through Delete can skip a combine
 Delete pipeline already covered by its companion. Pure Delete can own rules alone
 and must remain eligible.
 
+Before grouping, the compiler removes a trailing Variant stage when every
+term is unguarded ASCII and the mapping preserves ASCII runs. It can also
+remove spaced Romanize when no replacement can contain any of the rule's
+space-free ASCII terms. This proof includes vetoes. The compiler limits
+these checks to 64 replacement-pool searches per dictionary and keeps the
+declared transforms in rule metadata.
+
 [Shared prefixes](matcher_rs/src/views/prefix.rs) cache the longest common ordered
 prefix for each family of pipelines with the same first stage. Skipping unchanged
 stages must preserve the cached prefix relationship. Position queries share only the
 first projected stage. Bounded prefix probes can find an early literal hit before
-materializing a full view. A miss must preserve matches crossing the cut. Eligible
+materializing a full view. A miss must preserve matches crossing the cut.
+Appending text can add a separator belonging to the last source scalar.
+For spaced transforms, a prefix settles the winner only when the earliest
+possible unseen start is strictly later than the winning start. Eligible
 Normalize indexes fold ASCII during search when the mapping guarantees equivalent
 output.
 
@@ -243,13 +255,35 @@ output.
 | --- | --- |
 | One literal | `memmem::Finder` |
 | Small dictionary, up to 100 literals | Byte DFA when within budget |
-| Eligible CJK literals with independent characters or dense starts and a common suffix | Character Daachorse |
-| Large disjoint ASCII dictionary | Byte Daachorse |
+| Plain dictionary with selective three-byte scalar pairs | Prefix index |
+| Disjoint ASCII and prefix-eligible non-ASCII word sets | Per-alphabet scanners and an optional joint batch DFA |
+| Other eligible CJK literals with independent characters or dense starts and a common suffix | Character Daachorse |
+| Large disjoint ASCII dictionary | Byte DFA within budget, otherwise byte Daachorse |
 | Other groups or failed specialized construction | Automatic Aho-Corasick |
+
+The [prefix index](matcher_rs/src/compiler/plain/prefix.rs) takes 128 through
+1,048,576 unique plain literals of 6–64 bytes, each starting with two
+three-byte UTF-8 scalars. For N entries rounded up to a power of two it uses
+32N filter bits, 16N bucket heads and one link per literal. Heads and links
+are 32-bit indices. Construction falls back to the ordinary planner when
+a chain would exceed 64 entries, all words end in the same scalar or
+the number of distinct first scalars is below min(1024, floor(count / 4)).
+These dictionaries can benefit from suffix filtering or a compact active
+set of character transitions.
+
+Four adjacent starts can probe the six-byte filter independently. A possible
+hit checks the six-byte bucket for short words and the nine-byte bucket for
+longer words. Equal buckets are visited once. Each candidate must match the
+original bytes exactly. Starts are visited in order and chains in lexical
+order, so a matching prefix wins before any of its extensions. This supports
+both first and exhaustive queries without building a second automaton.
 
 Selection uses sorted UTF-8 literals. The DFA estimate counts trie states beyond
 shared prefixes and uses byte classes to estimate transition stride. The primary
-budget is 10 MiB of transitions and the pattern limit is 32,768. Folded estimates
+budget is 10 MiB of transitions and the pattern limit is 32,768. Disjoint
+ASCII dictionaries of at least 16,384 patterns can use up to 32 MiB of
+transitions to keep four-lane scans available. Each scan reuses an 8 KiB
+stack buffer for up to 512 packed hits per lane. Folded estimates
 include both ASCII letter cases. For plain ASCII dictionaries above the small
 dictionary threshold, a selected DFA receives a longest pattern first. This
 gives its greedy byte prefilter more choices than a short lexical first word.
@@ -273,9 +307,78 @@ impossible starts for up to 1,024 patterns beginning with two three-byte scalars
 Its 4,096-entry table permits collisions and the exact scanner verifies survivors.
 It costs 8,320 bytes. A common final scalar takes priority.
 
-Plain dictionaries use one index for every output shape. A primary DFA can
-serve eligible exhaustive lanes and batches. Other backends enumerate
-matches directly using the same index as early-exit queries.
+### Early queries on large ASCII dictionaries
+
+The [early index](matcher_rs/src/search/first.rs) supplements a plain ASCII
+DFA when the built automaton exceeds 1 MiB and has no prefilter. The cutoff
+separates a roughly 0.8 MB English case with inconclusive gains from a
+roughly 3 MB case with faster first-position queries. It is a planner
+estimate. The original DFA remains available for exhaustive scans and
+interleaved batches. If either auxiliary build fails, all queries use the
+original scanner.
+
+* Existence and arbitrary ID share a compact double array. The compiler
+  scans each word with the complete index and drops it if another word
+  finishes strictly earlier inside it. That earlier hit always suffices,
+  even if it is itself dominated by another hit. Suffix ties remain.
+* Earliest position uses a leftmost-first double array. Words enter in
+  lexical order so a prefix wins at the same start. The compiler reverses
+  the DFA seed swap for insertion priority while preserving packed IDs.
+  An earlier start can win even when another word ends first, so this
+  scanner keeps the containing words.
+
+On a long input the scanner tries the first 512 bytes serially. A miss
+lets existence and arbitrary ID use [four interleaved DFA walks](matcher_rs/src/search/lanes.rs)
+on the remaining bytes. Each window overlaps its neighbor by at least
+the maximum pattern width minus one. An occurrence crossing a cut is
+therefore fully present in a window. Any lane may return a valid ID.
+No lane needs an output buffer or a worker thread.
+
+Earliest position uses the same walks to skip empty 1 KiB blocks in order.
+A probe result is final only when no word crossing the cut can start
+earlier. The leftmost scanner resumes at the first block with a possible
+hit, retaining the overlap and the original byte offset. Short inputs
+and dictionaries with overlap at least a quarter block use the serial
+leftmost scanner throughout.
+
+### Planning for separate alphabets
+
+The [split plan](matcher_rs/src/compiler/plain/split.rs) requires at least
+two ASCII literals and a non-ASCII subset eligible for the prefix index.
+Every byte of each word must belong to the same alphabet. Sorted UTF-8
+makes ASCII ordinals a contiguous prefix. The compiler writes global ordinals
+into the prefix chains, trading four bytes per ASCII word for direct access
+to packed rules. A change of alphabet is a UTF-8 boundary and no
+literal can cross it. A single mixed word invalidates the proof.
+
+The compiler selects an ASCII scanner independently. It also retains a
+joint DFA when the combined transition estimate fits the existing budget
+and the DFA can interleave documents without a prefilter. This trades
+construction time and memory for lower latency on batches of short texts.
+Without a joint DFA, the ASCII side uses the same early-index selection
+as a plain ASCII dictionary. If the joint DFA is available, long
+exhaustive queries also use it when all four
+initial 64-byte windows contain both alphabets. This avoids repeated
+scanner setup on finely interleaved text. A failed ASCII existence probe
+keeps the last maximum-width minus one bytes for crossing matches.
+
+| Query | Work selected |
+| --- | --- |
+| Existence or any ID | Try an initial 512-byte ASCII probe on longer input, then stop at the first proven run hit |
+| Earliest position | Accept a probe hit only if no longer word crossing the cut could start earlier, otherwise search whole runs in order |
+| All IDs or positions | Use the local scanner on each run, adding the original byte offset for positions |
+| Interleaved batch | Use the joint DFA for eligible batches with short documents. Long exhaustive rows use the single-document plan |
+
+General-rule batches for existence and arbitrary ID queries borrow scratch
+once per serial batch or Rayon chunk. Each document still starts its own
+query. Literal batches keep their specialized early-exit paths.
+
+If splitting fails, a mixed character index may still use the existing
+auxiliary ASCII DFA for long runs when no word crosses alphabets. This
+path also supports non-ASCII words too short for the prefix index.
+
+Single-rule position queries use the same first-proof search for `find_all`
+and `find`.
 
 ## Query goals and evidence
 
@@ -301,23 +404,73 @@ query may keep just the winner from a literal group. Full enumeration must
 retain a proof for each of its subscribers. Neither query enumerates every
 combination of occurrences.
 
+When each rule belongs to one group and each group has one unconditional
+literal, one earliest interval per group supplies every subscriber.
+The evaluator can skip the cross-view merge. With multiple literals, the
+position evaluator expands a high-fanout posting list only on its first
+occurrence per view. For a fixed literal, source ranges advance monotonically.
+Other alternatives and views can still improve a rule's interval.
+
+For a single space-free ASCII literal under spaced romanization, the compiler
+marks the interned replacements containing the literal in a bitmap. Spaces
+isolate replacements and ASCII passes through unchanged. An existence query
+can accept a raw hit immediately. A first-position query also checks mapped
+scalars before that hit. A substring inside a replacement covers its entire
+source scalar. For 2–64 such literals, a 64-bit mask per replacement
+identifies all matching terms. First-position queries break same-scalar
+ties by rule ID. Exhaustive queries merge raw hits and first mapped hits in
+source order. Guarded terms, phrases and compact romanization keep the
+ordinary view evaluator.
+
+For a literal group using only Delete or only Normalize, the compiler can
+pack two or more distinct ASCII terms into one [Shift-And word](matcher_rs/src/views/mapping/shift.rs).
+The terms may total up to 63 bytes. The spare bit lets an all-ones mask
+represent a deletion. Each source scalar advances the active prefixes
+directly, including every byte of a Unicode expansion. Only a term's first
+hit needs a reverse lookup to recover its source interval. First-position
+queries finish the scalar and check for surviving prefixes before stopping.
+All-position and all-ID queries can advance two adjacent eligible groups
+during one UTF-8 traversal. ID collection skips reverse lookups and keeps
+the ASCII compaction path for Delete. ASCII Normalize inputs, existence
+and arbitrary-ID queries keep the existing scanner.
+
+When the terms exceed one word, eligible ASCII literal groups can
+[feed transformed bytes directly to their existing DFA](matcher_rs/src/views/mapping/stream.rs).
+An unmapped non-ASCII scalar resets the search. A deletion preserves its
+state. First-position queries finish the matching scalar and allow one
+maximum pattern length for an earlier start or a tie. All-position queries
+recover a source range once per distinct pattern using a reusable bitmap.
+On long inputs, an ASCII sample in the middle favors the existing parallel
+lanes for exhaustive Normalize queries and for Delete when the sample
+contains no deletions. Sampling affects only plan selection. ID queries,
+guarded rules and other backends keep their existing evaluators.
+
 Direct postings serve unconditional single-positive rules with threshold one,
 including alternatives. General evaluation saturates occurrence counts at their
 thresholds and merges satisfied segment IDs across views. Boundary guards are
 checked in the searched view.
 
-For high subscriber fanout with vetoes, an anchor plan selects the least-shared
-required term per rule. It requires unconditional single-term segments with
-threshold one. The scanner records terms once and checks all positive and negative
-evidence for nominated rules. Non-positional queries keep
-local nominations separate from verified dictionary IDs. Existence queries stop
-at the first verified nomination. Neither path needs per-rule veto slots.
+For high subscriber fanout, an anchor plan selects the least-shared required
+term per rule. Each rule must belong to exactly one view, and every group must
+qualify. Segments have one unguarded term, with a common threshold across
+subscribers of that term. The scanner counts once per term, nominates rules
+when an anchor reaches its threshold and verifies all positives and vetoes.
+A single positive with no veto can answer an existence query immediately.
+The compiler puts such a witness first among its anchor subscribers and
+records whether any term can finish the scan on nomination. When none can,
+even existence queries may use exhaustive lanes. Each group decides separately.
+Positions use the first start and the end that reached the threshold.
+The projection preserves their order, so the evaluator translates just the
+two endpoints of each accepted rule back to the source.
+Rules with companion views retain general evidence aggregation.
 
 A [mask plan](matcher_rs/src/compiler/masked.rs) can
 handle 4–64 rules in one view with up to three positive columns and one veto column.
 Alternatives share a column and unused positive slots start satisfied. Intersecting
 positive columns and removing vetoes yields the result. Guards, repeated thresholds,
-wider conjunctions and position queries use other paths.
+wider conjunctions and position queries use other paths. Only existence
+queries with a veto-free rule need serial early exit. Other mask scans
+consume pattern IDs from the same lane planner as anchor scans.
 
 [Position proofs](matcher_rs/src/query/position.rs) are ordered by original `(start,
 end, rule ID)`. A proof spans its required positive evidence. Earliest
@@ -349,7 +502,17 @@ flowchart LR
 lookups on one core. Eligible exhaustive inputs of at least 4,096 bytes are
 processed in blocks of up to 8,192 bytes. Four lanes scan each block, warming up
 with at most one byte less than the longest pattern length. Each lane owns hits by
-end offset. A bounded hit buffer overflow resumes ordinary overlapping iteration.
+end offset. Each buffered word packs a 16-bit pattern ID and 16-bit end within
+the block. Position consumers retrieve the width from the DFA. ID-only
+consumers can read just the pattern ID, including direct postings and
+packed dictionaries above the 64-rule inline mask limit. Both use one
+ordered scanner. On overflow, ordinary overlapping
+iteration replays the warmup and skips ends already delivered.
+For exhaustive group scans with a DFA prefilter, sample four successive
+64-byte windows. Candidates in every window enable lanes, including when
+most partial matches ultimately fail. The probe publishes no hits. Plain
+dictionaries retain their prefilter because they can stop once all IDs
+have been found. Plans capable of proving an early witness keep serial early exit.
 
 Batch lanes start each document at the initial state and refill when a lane
 finishes. Existence and any-match queries retire a lane on its first hit. Exhaustive
@@ -361,8 +524,8 @@ replaces the caller's result and row-offset vectors. Most scans append each
 row directly to one reusable vector. Eligible DFA lanes finish out of order, so they stage up to 64 rows
 and drain them in input order. Staging can allocate and nested output may be
 faster for short DFA scans. Row offsets always count results.
-`batch_find_all_into` uses the same layout for positional rows. It appends each
-document's proofs directly, with a fresh evidence epoch for each document.
+`batch_find_all_into` uses the same layout and staging policy for positional
+rows. Lane offsets include any skipped ASCII prefix.
 
 The optional `parallel` feature exposes `par_batch_*` through the current Rayon
 pool. Ordinary batch calls remain single-threaded. Small batches below 16 documents
@@ -377,7 +540,18 @@ clearing all rule slots on each query. Deduplication compares four inline IDs. O
 fifth distinct ID it promotes to a bitmap with a generation per 32 IDs.
 Promotion advances the generation, so a new document only resets the words
 it touches. On wraparound it clears all retained words. At 100,000 IDs the
-bitmap payload is 25,000 bytes per promoted set, excluding spare capacity. Successive transforms reuse two text
+bitmap payload is 25,000 bytes per promoted set, excluding spare capacity.
+
+Position evidence uses a [sparse set](matcher_rs/src/query/slots.rs). Each
+thread retains a vector of entries and an index up to the largest touched
+local ID. Entries contain the ID, so lookup can reject stale indices after
+clearing the entries. This avoids hashing and keeps iteration proportional
+to the number of distinct hits. A first hit with a high local ID can grow
+the index even when few other terms match. Cross-view positive segments
+have dense internal IDs. The same sparse storage merges their positions
+and counts, while query epochs reject duplicate evidence across views.
+
+Successive transforms reuse two text
 outputs, each retaining up to 32 KiB of text and 4,096 source spans per thread.
 Exhaustive rule order is unspecified. All public `*_into` methods replace their
 output, retaining vector capacity for reuse. Batch methods use internal
@@ -385,7 +559,7 @@ append helpers to build rows.
 
 The optional Rust `diagnostics` feature exposes `heap_bytes()` for benchmarks. Measure construction peak and
 per-thread scratch separately. More indexes and filters trade build time and memory
-for lower query cost. Early-exit queries favor short probes and the primary scanner.
+for lower query cost. Early-exit queries can use short probes and compact indexes.
 Exhaustive scans can exploit independent lanes. Input checks help most when they
 avoid expensive transformations on misses.
 
@@ -407,6 +581,10 @@ fractions (0%, 25% and 100%) and three hit densities. The rotating suites use
 eight independent copies of one dictionary. The distinct suites omit a different
 eighth of its terms in each copy. Each iteration visits every document with
 every dictionary, and the proof combines all eight validated fingerprints.
+Both schedules measure existence, arbitrary ID, earliest position and the
+two exhaustive queries with reused output buffers. Use the
+[paired comparison](CONTRIBUTING.md) to isolate a query and report
+same-binary variation alongside the candidate delta.
 
 The separate `instrumentation` feature records plan choices and observed work.
 Timing, CPU sampling and allocation profiling use builds without these counters.

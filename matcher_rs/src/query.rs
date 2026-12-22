@@ -113,7 +113,10 @@ impl Compiled {
             // Every nomination is fully verified before it becomes a result.
             scratch.candidates.clear();
             scratch.anchors.clear();
-            return self.search_anchors::<EXISTS>(text, scratch, plan);
+            for (group, plan) in self.groups.iter().zip(plan) {
+                self.search_anchors::<EXISTS>(text, scratch, group, plan)?;
+            }
+            return ControlFlow::Continue(());
         }
         scratch.start(if !EXISTS && self.direct_proofs() {
             0
@@ -170,25 +173,34 @@ impl Compiled {
         &self,
         text: &str,
         scratch: &mut Scratch,
+        group: &crate::compiler::Group,
         plan: &crate::compiler::AnchorPlan,
     ) -> ControlFlow<usize> {
-        let group = &self.groups[0];
         scratch.view(group);
         let epoch = scratch.view_epoch;
         let view = group
             .search_pipeline(text)
             .apply_with(text, &mut scratch.projection.text);
-        let _: ControlFlow<()> = group.index.occurrences(&view, |term, _| {
-            // Every term has a distinct single-term segment. Reuse the
-            // segment epochs as a dense presence table for this view.
-            let seen = &mut scratch.segments[term];
-            if seen.epoch != epoch {
-                seen.epoch = epoch;
-                scratch.anchors.extend_from_slice(plan.anchored(term));
+        let scan = |term: usize| {
+            // All subscribers of a term require the same count.
+            if scratch.segments[term].increment_until(epoch, plan.thresholds[term]) {
+                let nominated = plan.anchored(term);
+                if nominated.is_empty() {
+                    return ControlFlow::Continue(());
+                }
+                // A lone positive term has no pending veto or other condition.
+                if EXISTS && plan.rule_terms(nominated[0]).len() == 1 {
+                    return ControlFlow::Break(group.rule_index(nominated[0]).0);
+                }
+                scratch.anchors.extend_from_slice(nominated);
             }
             ControlFlow::Continue(())
-        });
+        };
+        let found = group
+            .index
+            .group_ids(&view, EXISTS && plan.early_witness, scan);
         scratch.projection.text.recycle(view);
+        found?;
         let seen = &scratch.segments;
         let rules = self.general_rules();
         observe!(AnchorNominations, scratch.anchors.len());
@@ -196,21 +208,19 @@ impl Compiled {
             observe!(AnchorChecks);
             let global = group.rule_index(local);
             let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
-            if positive.iter().all(|&t| seen[t].epoch == epoch)
-                && veto.iter().all(|&t| seen[t].epoch != epoch)
-            {
-                observe!(AnchorAccepted);
-                if EXISTS {
-                    return ControlFlow::Break(global.0);
-                }
-                scratch.candidates.push(global);
+            let satisfied = |&t: &usize| seen[t].reached(epoch, plan.thresholds[t]);
+            if !positive[1..].iter().all(satisfied) {
+                continue;
             }
-            #[cfg(feature = "instrumentation")]
-            if positive.iter().all(|&t| seen[t].epoch == epoch)
-                && veto.iter().any(|&t| seen[t].epoch == epoch)
-            {
+            if veto.iter().any(satisfied) {
                 observe!(AnchorVetoes);
+                continue;
             }
+            observe!(AnchorAccepted);
+            if EXISTS {
+                return ControlFlow::Break(global.0);
+            }
+            scratch.candidates.push(global);
         }
         ControlFlow::Continue(())
     }
@@ -266,7 +276,7 @@ impl Compiled {
                         .first_literal_rule(&view)
                         .map_or(ControlFlow::Continue(()), ControlFlow::Break)
                 } else {
-                    group.visit_literal_hits(&view, |hit, _| {
+                    group.visit_literal_hits::<true, _>(&view, |hit, _| {
                         if let (Some(epoch), Some(id)) = (epoch, hit.fact)
                             && !facts[id].increment_until(epoch, 1)
                         {

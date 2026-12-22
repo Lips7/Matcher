@@ -107,11 +107,18 @@ impl Matcher {
         if text.is_empty() {
             return;
         }
-        if let Some(rules) = self.compiled.plain_rules() {
+        // A single rule has at most one proof to return. Dispatch before
+        // borrowing scratch so transformed literals can use their first-hit scan.
+        if self.compiled.rule_count() == 1 {
+            output.extend(self.find(text));
+        } else if let Some(rules) = self.compiled.plain_rules() {
             observe!(LiteralQueries);
             LITERAL_BITS.with_borrow_mut(|bits| {
                 self.compiled.plain_positions(text, rules, bits, output);
             });
+        } else if self.compiled.independent_literals() {
+            observe!(LiteralQueries);
+            self.compiled.independent_positions(text, output);
         } else {
             observe!(GeneralQueries);
             SCRATCH.with_borrow_mut(|scratch| self.compiled.all_positions(text, scratch, output));

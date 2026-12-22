@@ -7,8 +7,7 @@ pub(super) use first::visit_first_literal;
 use super::seen::{Bitmap, LiteralBits, Seen};
 use crate::{
     RuleId,
-    compiler::{Compiled, LiteralHit, PackedRules},
-    search::Index,
+    compiler::{Compiled, LiteralHit, PackedRules, PlainIndex},
     views::Transform,
 };
 
@@ -32,17 +31,18 @@ impl Transform {
 
 #[inline(never)]
 fn visit_plain(
-    index: &Index,
     rules: &PackedRules,
     text: &str,
     bitmap: &mut Bitmap,
-    mut emit: impl FnMut(RuleId, std::ops::Range<usize>),
+    emit: &mut dyn FnMut(RuleId, std::ops::Range<usize>),
 ) {
     // Pattern indices are dense. Each has one fixed literal, so its first
     // end is also its first start and both output shapes share deduplication.
-    if rules.len() <= 64 {
+    if rules.len() <= 64
+        && let PlainIndex::Search { index, .. } = &rules.scan
+    {
         let mut missing = u64::MAX >> (64 - rules.len());
-        let _: ControlFlow<()> = index.occurrences(text, |id, span| {
+        let _: ControlFlow<()> = index.exhaustive(text, |id, span| {
             let bit = 1u64 << id;
             if missing & bit != 0 {
                 missing &= !bit;
@@ -57,7 +57,7 @@ fn visit_plain(
     }
     let mut seen = Seen::new(rules.len(), bitmap);
     let mut delivered = 0;
-    let _: ControlFlow<()> = index.occurrences(text, |id, span| {
+    let hit = |id, span| {
         if seen.insert(id) {
             delivered += 1;
             emit(rules.id(id), span);
@@ -66,7 +66,17 @@ fn visit_plain(
             }
         }
         ControlFlow::Continue(())
-    });
+    };
+    let _ = match &rules.scan {
+        PlainIndex::Split(s) => s.visit(rules, text, hit),
+        PlainIndex::Prefix(prefix) => prefix.visit(rules, text, hit),
+        PlainIndex::Search {
+            index,
+            ascii: Some(ascii),
+            ..
+        } if text.len() >= crate::search::MIN_BLOCK_BYTES => index.visit_mixed(ascii, text, hit),
+        PlainIndex::Search { index, .. } => index.exhaustive(text, hit),
+    };
 }
 
 impl Compiled {
@@ -77,8 +87,7 @@ impl Compiled {
         bits: &mut LiteralBits,
         output: &mut Vec<crate::Match>,
     ) {
-        let index = &self.groups[0].index;
-        visit_plain(index, rules, text, &mut bits.rules, |id, span| {
+        visit_plain(rules, text, &mut bits.rules, &mut |id, span| {
             output.push(crate::Match {
                 id,
                 start: span.start,
@@ -89,10 +98,14 @@ impl Compiled {
 
     pub(crate) fn any_literal(&self, text: &str) -> Option<RuleId> {
         if let Some(rules) = self.plain_rules() {
-            return self.groups[0]
-                .index
-                .first_pattern(text)
-                .map(|id| rules.id(id));
+            return match &rules.scan {
+                PlainIndex::Split(s) => s.any(rules, text),
+                PlainIndex::Prefix(prefix) => prefix.first(rules, text).map(|hit| hit.id),
+                PlainIndex::Search { index, early, .. } => early
+                    .as_ref()
+                    .map_or_else(|| index.first_pattern(text), |i| i.any(index, text))
+                    .map(|id| rules.id(id)),
+            };
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
@@ -145,20 +158,26 @@ impl Compiled {
         output: &mut Vec<RuleId>,
     ) {
         if let Some(rules) = self.plain_rules() {
-            let index = &self.groups[0].index;
-            let Some(blocks) = index.plain_blocks(text) else {
-                return visit_plain(index, rules, text, &mut bits.rules, |id, _| output.push(id));
-            };
-            let mut seen = Seen::new(rules.len(), &mut bits.rules);
-            let mut delivered = 0;
-            blocks.visit(|id| {
-                if seen.insert(id) {
-                    output.push(rules.id(id));
-                    delivered += 1;
-                }
-                delivered == rules.len()
-            });
-            return;
+            if text.len() >= crate::search::MIN_BLOCK_BYTES
+                && rules.len() > 64
+                && let PlainIndex::Search { index, .. } = &rules.scan
+                && let Some(blocks) = index.plain_blocks(text)
+            {
+                let mut seen = Seen::new(rules.len(), &mut bits.rules);
+                let mut remaining = rules.len();
+                let _ = blocks.visit_ids(|id| {
+                    if seen.insert(id) {
+                        output.push(rules.id(id));
+                        remaining -= 1;
+                        if remaining == 0 {
+                            return ControlFlow::Break(());
+                        }
+                    }
+                    ControlFlow::Continue(())
+                });
+                return;
+            }
+            return visit_plain(rules, text, &mut bits.rules, &mut |id, _| output.push(id));
         }
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof()
@@ -173,23 +192,31 @@ impl Compiled {
         let rules = self.general_rules();
         let rule_count = rules.len();
         let mut seen = Seen::new(rule_count, &mut bits.rules);
-        // A literal-only group can publish unordered IDs immediately. Keep
-        // the fact-aware traversal for patterns with many subscribers.
-        if text.len() >= crate::search::MIN_BLOCK_BYTES
-            && !self.has_shared_facts
-            && let [group] = self.groups.as_slice()
-            && group.search_pipeline(text) == Transform::NONE
-            && let Some(blocks) = group.index.plain_blocks(text)
-            && group.visit_direct_ids(blocks, |crate::compiler::RuleIndex(id)| {
-                if seen.insert(id) {
-                    output.push(rules[id].id());
-                }
-            })
-        {
-            return;
-        }
         let mut delivered = 0usize;
-        for group in self.query_groups(text) {
+        let mut groups = self.query_groups(text).peekable();
+        while let Some(group) = groups.next() {
+            // ASCII-only ID queries can compact deletions without building
+            // an offset map. Keep that path and skip position recovery here.
+            if (group.pipeline != Transform::DELETE || !text.is_ascii())
+                && group.scan_shifts(
+                    text,
+                    &mut groups,
+                    |_, _, _, _| (),
+                    |owner, pattern, ()| {
+                        for crate::compiler::RuleIndex(id) in owner.pattern_rules(pattern) {
+                            if seen.insert(id) {
+                                delivered += 1;
+                                output.push(rules[id].id());
+                            }
+                        }
+                    },
+                )
+            {
+                if delivered == rule_count {
+                    return;
+                }
+                continue;
+            }
             // Shared rules may already have been delivered. This is a
             // conservative upper bound on fresh results from this group.
             let limit = delivered.saturating_add(group.rules.len()).min(rule_count);
@@ -228,7 +255,7 @@ impl Compiled {
                     match group
                         .search_pipeline(prefix)
                         .with_literal_view(prefix, |view| {
-                            group.visit_literal_hits(view, &mut visit)
+                            group.visit_literal_hits::<true, _>(view, &mut visit)
                         }) {
                         ControlFlow::Break(()) => {
                             if delivered == rule_count {
@@ -239,9 +266,9 @@ impl Compiled {
                         ControlFlow::Continue(()) => {}
                     }
                 }
-                let _ = group
-                    .search_pipeline(text)
-                    .with_literal_view(text, |view| group.visit_literal_hits(view, visit));
+                let _ = group.search_pipeline(text).with_literal_view(text, |view| {
+                    group.visit_literal_hits::<true, _>(view, visit)
+                });
             }
             if delivered == rule_count {
                 return;

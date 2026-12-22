@@ -1,4 +1,6 @@
+#[path = "views/ascii_fold.rs"]
 mod ascii_fold;
+#[path = "views/shared_prefix.rs"]
 mod shared_prefix;
 
 use std::borrow::Cow;
@@ -176,16 +178,6 @@ fn flags_match_stage_order() {
     );
     assert!(Transform::checked(512).is_err());
     assert!(Transform::checked(192).is_err());
-}
-
-#[cfg(feature = "serde")]
-#[test]
-fn transform_serde_uses_validated_bits() {
-    for bits in 0..=512u16 {
-        let decoded = serde_json::from_str::<Transform>(&bits.to_string());
-        assert_eq!(decoded.ok(), Transform::checked(bits).ok());
-    }
-    assert!(serde_json::to_string(&(Transform::ROMANIZE | Transform::ROMANIZE_COMPACT)).is_err());
 }
 
 #[test]

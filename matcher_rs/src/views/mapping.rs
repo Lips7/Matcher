@@ -1,4 +1,6 @@
 pub(crate) mod required;
+pub(crate) mod shift;
+mod stream;
 use super::{TextBuffer, Transform};
 
 #[derive(Clone, Copy)]
@@ -13,6 +15,7 @@ enum MappingPolicy {
 pub(super) struct Mapping {
     pub(super) ascii_keys: bool,
     policy: MappingPolicy,
+    deletes: bool,
     pub(super) flag: Transform,
     top: &'static [[u8; 2]],
     pages: &'static [[u8; 2]],
@@ -43,6 +46,118 @@ pub(super) static VARIANT: Mapping = mapping!("variant", Transform::VARIANT);
 pub(super) static DELETE: Mapping = mapping!("delete", Transform::DELETE);
 pub(super) static NORMALIZE: Mapping = mapping!("normalize", Transform::NORMALIZE);
 pub(super) static ROMANIZE: Mapping = mapping!("romanize", Transform::ROMANIZE);
+
+// A final variant fold cannot join, create or split ASCII runs.
+pub(crate) const VARIANT_PRESERVES_ASCII_RUNS: bool = {
+    let mut i = u32::from_le_bytes(VARIANT.offsets[VARIANT.offsets.len() - 1]) as usize;
+    while i > 0 && !VARIANT.values.as_bytes()[i - 1].is_ascii() {
+        i -= 1;
+    }
+    !VARIANT.ascii_keys && !VARIANT.deletes && i == 0
+};
+
+pub(crate) fn romanization_preserves(needle: &str) -> bool {
+    token_literal(needle) && token_ids(needle).next().is_none()
+}
+
+/// A space-free ASCII match is either verbatim or inside one replacement.
+/// Spaced romanization separates every replacement from its neighbors.
+pub(crate) struct RomanizedToken(Box<[u64]>);
+
+fn token_ids(needle: &str) -> impl Iterator<Item = usize> + '_ {
+    let offsets = ROMANIZE.offsets;
+    let end = u32::from_le_bytes(offsets[offsets.len() - 1]) as usize;
+    // Surrounding spaces prevent a match from crossing entries.
+    memchr::memmem::find_iter(&ROMANIZE.values.as_bytes()[..end], needle.as_bytes())
+        .map(|start| offsets.partition_point(|o| u32::from_le_bytes(*o) as usize <= start))
+}
+
+fn token_literal(needle: &str) -> bool {
+    !ROMANIZE.ascii_keys
+        && !ROMANIZE.deletes
+        && !needle.is_empty()
+        && needle.is_ascii()
+        && !needle.contains(' ')
+}
+
+impl RomanizedToken {
+    pub(crate) fn build(needle: &str) -> Option<Self> {
+        if !token_literal(needle) {
+            return None;
+        }
+        let mut ids = token_ids(needle).peekable();
+        if ids.peek().is_none() {
+            return Some(Self(Box::default()));
+        }
+        let mut bits = vec![0u64; ROMANIZE.offsets.len().div_ceil(64)];
+        for id in ids {
+            bits[id / 64] |= 1 << (id % 64);
+        }
+        Some(Self(bits.into_boxed_slice()))
+    }
+
+    pub(crate) fn find(&self, text: &str) -> Option<std::ops::Range<usize>> {
+        if self.0.is_empty() || text.is_ascii() {
+            return None;
+        }
+        let (left, right) = trim_blocks(text.len(), |range| text.as_bytes()[range].is_ascii());
+        text[left..right].char_indices().find_map(|(offset, ch)| {
+            let start = left + offset;
+            let id = ROMANIZE.value_id(ch);
+            (self.0[id / 64] & (1 << (id % 64)) != 0).then(|| start..start + ch.len_utf8())
+        })
+    }
+
+    #[cfg(feature = "diagnostics")]
+    pub(crate) fn heap_bytes(&self) -> usize {
+        size_of_val(&*self.0)
+    }
+}
+
+/// Each replacement can prove several overlapping literals on one scalar.
+pub(crate) struct RomanizedTokens(Box<[u64]>);
+
+impl RomanizedTokens {
+    pub(crate) fn build(words: &[&str]) -> Option<Self> {
+        if words.len() > 64 || !words.iter().all(|word| token_literal(word)) {
+            return None;
+        }
+        let mut masks = vec![0u64; ROMANIZE.offsets.len()];
+        for (pattern, word) in words.iter().enumerate() {
+            for id in token_ids(word) {
+                masks[id] |= 1 << pattern;
+            }
+        }
+        Some(Self(masks.into_boxed_slice()))
+    }
+
+    // Only the first mapped occurrence of a literal can improve its proof.
+    pub(crate) fn hits<'a>(
+        &'a self,
+        text: &'a str,
+    ) -> impl Iterator<Item = (std::ops::Range<usize>, u64)> + 'a {
+        let (left, right) = if text.is_ascii() {
+            (0, 0)
+        } else {
+            trim_blocks(text.len(), |range| text.as_bytes()[range].is_ascii())
+        };
+        let mut seen = 0;
+        text[left..right]
+            .char_indices()
+            .filter_map(move |(offset, ch)| {
+                let mask = self.0[ROMANIZE.value_id(ch)] & !seen;
+                seen |= mask;
+                let start = left + offset;
+                (mask != 0).then(|| (start..start + ch.len_utf8(), mask))
+            })
+    }
+
+    #[cfg(feature = "diagnostics")]
+    pub(crate) fn heap_bytes(&self) -> usize {
+        size_of_val(&*self.0)
+    }
+}
+
 pub(super) static ROMANIZE_COMPACT: Mapping = Mapping {
     flag: Transform::ROMANIZE_COMPACT,
     policy: MappingPolicy::Compact,
@@ -63,6 +178,7 @@ pub(super) static DIGIT: Mapping = mapping!("digit", Transform::DIGIT);
 // names are still rendered by the final stage.
 pub(super) static ROMANIZE_WITH_EMOJI: Mapping = Mapping {
     policy: MappingPolicy::StripEmojiModifiers,
+    deletes: true,
     ..ROMANIZE
 };
 pub(super) static DELETE_KEEP_EMOJI: Mapping = Mapping {
@@ -158,9 +274,11 @@ impl Mapping {
         }
         i = 0;
         let mut previous = 0;
+        let mut deletes = false;
         while i < offsets.len() {
             let offset = u32::from_le_bytes(offsets[i]) as usize;
             assert!(offset >= previous && values.is_char_boundary(offset));
+            deletes |= i > 0 && offset == previous;
             previous = offset;
             i += 1;
         }
@@ -170,6 +288,7 @@ impl Mapping {
             flag,
             ascii_keys,
             policy: MappingPolicy::Ordinary,
+            deletes,
             top,
             pages,
             offsets,
@@ -200,15 +319,22 @@ impl Mapping {
     }
 
     #[inline]
-    fn lookup(&self, ch: char) -> Option<&'static str> {
+    fn value_id(&self, ch: char) -> usize {
         let code = ch as usize;
         // SAFETY: lookup is called only with a char's code point. The
         // constructor validates the page and ID indices and the ordered
         // UTF-8 boundaries of every offset.
         unsafe {
             let page = u16::from_le_bytes(*self.top.get_unchecked(code >> 8)) as usize;
-            let id =
-                u16::from_le_bytes(*self.pages.get_unchecked((page << 8) | (code & 255))) as usize;
+            u16::from_le_bytes(*self.pages.get_unchecked((page << 8) | (code & 255))) as usize
+        }
+    }
+
+    #[inline]
+    fn lookup(&self, ch: char) -> Option<&'static str> {
+        let id = self.value_id(ch);
+        // SAFETY: the constructor validates all IDs and their UTF-8 boundaries.
+        unsafe {
             if id == 0 {
                 return None;
             }
@@ -226,17 +352,6 @@ impl Mapping {
         } else {
             value
         }
-    }
-
-    #[cfg(test)]
-    fn lookup_safe(&self, code: usize) -> Option<&'static str> {
-        let page = u16::from_le_bytes(self.top[code >> 8]) as usize;
-        let id = u16::from_le_bytes(self.pages[(page << 8) | (code & 255)]) as usize;
-        (id != 0).then(|| {
-            let value = &self.values[u32::from_le_bytes(self.offsets[id - 1]) as usize
-                ..u32::from_le_bytes(self.offsets[id]) as usize];
-            self.output(value)
-        })
     }
 }
 
@@ -363,10 +478,17 @@ fn contextual_edits(
                 if space {
                     value = &value[1..];
                 }
-                let next = text[end..]
-                    .chars()
-                    .find(|&ch| stage.replacement(ch) != Some(""));
-                if matches!(next, None | Some(' ')) {
+                // Only a deletion can hide the next source separator.
+                let tail = &text[end..];
+                let trim = if stage.deletes {
+                    matches!(
+                        tail.chars().find(|&ch| stage.replacement(ch) != Some("")),
+                        None | Some(' ')
+                    )
+                } else {
+                    tail.is_empty() || tail.starts_with(' ')
+                };
+                if trim {
                     value = &value[..value.len() - 1];
                 }
                 space = value.ends_with(' ');
@@ -408,11 +530,6 @@ pub(super) fn edits<'a>(
                 .replacement(ch)
                 .map(|value| (start, start + ch.len_utf8(), value))
         })
-}
-
-#[cfg(test)]
-fn transform(text: &str, stage: &'static Mapping) -> Option<String> {
-    transform_with(text, stage, &mut TextBuffer::default())
 }
 
 pub(super) fn transform_with(
@@ -487,193 +604,5 @@ fn ascii_delete(text: &str, stage: &'static Mapping, buffer: &mut TextBuffer) ->
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::Transform;
-
-    fn scalar_transform(text: &str, stage: &Mapping) -> Option<String> {
-        let mut changed = false;
-        let mut output = String::new();
-        let mut generated_space = false;
-        for ch in text.chars() {
-            if let Some(value) = stage.replacement(ch) {
-                changed = true;
-                if stage.spaced() && !value.is_empty() {
-                    output.push_str(if output.is_empty() || output.ends_with(' ') {
-                        value.trim_start()
-                    } else {
-                        value
-                    });
-                    generated_space = true;
-                } else {
-                    output.push_str(value);
-                }
-            } else {
-                if generated_space && ch == ' ' {
-                    output.pop();
-                }
-                generated_space = false;
-                output.push(ch);
-            }
-        }
-        if generated_space {
-            output.pop();
-        }
-        changed.then_some(output)
-    }
-
-    #[test]
-    fn ascii_delete_matches_scalar_and_preserves_offsets() {
-        use std::borrow::Cow;
-
-        assert!(DELETE.values.is_empty());
-        let ascii: String = (0..=127u8).map(char::from).collect();
-        for text in ["", "abc123", "!\0", ascii.as_str(), "a!b\0c"] {
-            let expected = scalar_transform(text, &DELETE);
-            assert_eq!(transform(text, &DELETE), expected);
-            let output = Transform::DELETE.apply(text);
-            assert_eq!(output.as_ref(), expected.as_deref().unwrap_or(text));
-            if expected.is_none() {
-                assert!(matches!(output, Cow::Borrowed(_)));
-            }
-        }
-
-        let text = "a!b\0c";
-        let projected = super::super::projection::Projected::new(text)
-            .transform(&DELETE)
-            .unwrap();
-        let origins: Vec<_> = text
-            .char_indices()
-            .filter(|&(_, ch)| DELETE.replacement(ch).is_none())
-            .map(|(offset, _)| offset)
-            .collect();
-        assert_eq!(projected.text.len(), origins.len());
-        for (offset, origin) in origins.into_iter().enumerate() {
-            assert_eq!(projected.original(offset..offset + 1), origin..origin + 1);
-        }
-    }
-
-    #[test]
-    fn ascii_delete_reuses_buffer_at_boundaries() {
-        let mut buffer = TextBuffer::default();
-        for _ in 0..3 {
-            for len in [0, 1, 63, 64, 65, 4095, 4096, 4097] {
-                for text in [
-                    "a".repeat(len),
-                    "!".repeat(len),
-                    if len == 0 {
-                        String::new()
-                    } else {
-                        format!("!{}", "a".repeat(len - 1))
-                    },
-                    if len == 0 {
-                        String::new()
-                    } else {
-                        format!("{}!", "a".repeat(len - 1))
-                    },
-                ] {
-                    let actual = transform_with(&text, &DELETE, &mut buffer);
-                    assert_eq!(actual, scalar_transform(&text, &DELETE));
-                    if let Some(output) = actual {
-                        buffer.recycle(std::borrow::Cow::Owned(output));
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn diacritic_only_strips_latin_letters_and_basic_combining_marks() {
-        let text = "é e\u{0301} \u{1abf}\u{1dca}\u{1dd4}\u{036f} Ελληνικά";
-        assert_eq!(
-            Transform::DIACRITIC.apply(text),
-            "e e \u{1abf}\u{1dca}\u{1dd4} Ελληνικά"
-        );
-    }
-
-    #[test]
-    fn romanize_variants_share_values_with_distinct_spacing() {
-        for (text, spaced, plain) in [
-            ("中a文", "zhong a wen", "zhongawen"),
-            ("かな", "ka na", "kana"),
-            ("😀", "😀", "😀"),
-        ] {
-            assert_eq!(Transform::ROMANIZE.apply(text), spaced);
-            assert_eq!(Transform::ROMANIZE_COMPACT.apply(text), plain);
-        }
-    }
-
-    #[test]
-    fn non_ascii_delete_matches_scalar() {
-        for text in ["a!中é\0b", "😀，臺灣", "中文", "\0é!"] {
-            assert_eq!(transform(text, &DELETE), scalar_transform(text, &DELETE));
-        }
-    }
-
-    #[test]
-    fn edits_match_scalar_reference_at_block_edges() {
-        for stage in [
-            &VARIANT,
-            &DELETE,
-            &NORMALIZE,
-            &ROMANIZE,
-            &ROMANIZE_COMPACT,
-            &EMOJI,
-        ] {
-            for left in [0, 1, 63, 64, 65, 127, 128, 129] {
-                for right in [0, 1, 63, 64, 65, 127, 128, 129] {
-                    for text in [
-                        format!("{}臺中，🔥éＡß{}", "a".repeat(left), "Z".repeat(right)),
-                        format!("{}A臺中，🔥éＡßB{}", "a".repeat(left), "z".repeat(right)),
-                    ] {
-                        let expected: Vec<_> = text
-                            .char_indices()
-                            .filter_map(|(start, ch)| {
-                                stage
-                                    .replacement(ch)
-                                    .map(|value| (start, start + ch.len_utf8(), value))
-                            })
-                            .collect();
-                        assert_eq!(edits(&text, stage).collect::<Vec<_>>(), expected);
-                        assert_eq!(transform(&text, stage), scalar_transform(&text, stage));
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn generated_mask_matches_every_mapping() {
-        for (stage, flag) in [
-            (&VARIANT, Transform::VARIANT),
-            (&DELETE, Transform::DELETE),
-            (&NORMALIZE, Transform::NORMALIZE),
-            (&ROMANIZE, Transform::ROMANIZE),
-            (&ROMANIZE_COMPACT, Transform::ROMANIZE_COMPACT),
-            (&EMOJI, Transform::EMOJI),
-            (&DIACRITIC, Transform::DIACRITIC),
-            (&CONFUSABLE, Transform::CONFUSABLE),
-            (&DIGIT, Transform::DIGIT),
-        ] {
-            assert_eq!(stage.flag, flag);
-            let mut mapped = String::new();
-            for code in 0..=0x10ffff {
-                let Some(ch) = char::from_u32(code as u32) else {
-                    continue;
-                };
-                let expected = stage.lookup_safe(code);
-                if let Some(mask) = BMP_MASK.get(code) {
-                    assert_eq!(
-                        u16::from_le_bytes(*mask) & stage.flag.bits() != 0,
-                        expected.is_some()
-                    );
-                }
-                assert_eq!(stage.replacement(ch), expected);
-                if expected.is_some() {
-                    mapped.push(ch);
-                }
-            }
-            assert_eq!(transform(&mapped, stage), scalar_transform(&mapped, stage));
-        }
-    }
-}
+#[path = "../../tests/unit/views/mapping.rs"]
+mod tests;

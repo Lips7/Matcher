@@ -59,6 +59,11 @@ Run `just verify` for the complete suite. The macOS CI job uses this entry
 point. Linux and Windows jobs run `just lint-rs test-rs` for platform coverage.
 Release tags reuse the test workflow. Coverage runs through `just coverage`.
 
+Put public API tests in `matcher_rs/tests/test_*.rs`. For private invariants,
+mirror the source module under `matcher_rs/tests/unit/` and load it with
+`#[cfg(test)]` and `#[path]` in its owning module. Run these with
+`cargo test -p matcher_rs --lib`.
+
 Rust, Python and Java consume [the same cases](matcher_rs/tests/fixtures/contracts.tsv).
 Each UTF-8 row contains a case name, input text, expected matches and a JSON
 rule table separated by tabs. Expected triples use `id:start:end` ordered by
@@ -118,12 +123,30 @@ For a paired comparison, build each revision with
 `cargo build --locked --profile bench -p matcher_rs --features parallel,diagnostics --bench suite --message-format=json`
 and save the suite executable named in the compiler output before switching revisions.
 Run `just bench-pair ./baseline ./candidate corpus-dev/mixed-long-literal-8192`.
-Six ABBA blocks use identical inputs and check proofs before comparing medians.
-The reported range is a distribution-free 96.875% interval for the population
-median assuming independent, identically distributed continuous block deltas.
-A range spanning zero is inconclusive. Both binaries must use the same workload
-and build settings. Append `--fail-above 5` to fail only if all six blocks for
-a row exceed a 5% increase. This opt-in threshold applies to time and retained bytes.
+Six blocks alternate ABBA and BAAB, checking identical inputs and proofs.
+Each block compares the mean of the two candidate process medians with the
+mean of the two baseline process medians. The range shows the observed
+extremes across blocks. The `repeat_gap_pct` column reports the median of
+the twelve same-binary gaps, each divided by its pair's mean. A direction
+is reported only when all six changes exceed that gap in the same direction.
+Append `--fail-above 5` to fail only when every block exceeds both 5% and the
+repeat gap. `base_value` and `delta_value` give the median baseline and paired
+absolute change in nanoseconds per document, nanoseconds per build or bytes.
+
+For short queries, rebuild both suites with the same harness and try
+`python3 scripts/bench_pair.py ./baseline ./candidate batch/short-hit-512 --query batch_find_any --sample-ms 24`.
+Each of five timed samples uses a calibrated loop targeting 24 ms. Run the
+same command with the baseline on both sides to check local noise. Recheck
+small effects across sessions. Machine load and CPU frequency can affect
+multiple blocks together.
+
+Separate a repeatable change from one worth maintaining. For each query
+and hit distribution, multiply the absolute time change by calls per
+second. Sum the results and divide by 1e9 to estimate CPU cores for serial
+work. Account for build frequency and memory separately. A 1 ns change at
+one million calls per second is 0.001 core. Check slow requests separately
+when latency matters. Without production frequencies, report representative
+scenarios and label any assumed mix.
 Keep exploratory runs separate from acceptance runs on the holdout split.
 
 Keep the machine idle and run one comparison at a time. Check result proofs

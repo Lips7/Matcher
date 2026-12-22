@@ -3,7 +3,7 @@ use std::ops::{ControlFlow, Range};
 use super::PREFIX_BYTES;
 use crate::{
     Match,
-    compiler::{Compiled, Group, PackedRules},
+    compiler::{Compiled, Group, PackedRules, PlainIndex},
     search::{Index, NormalizeScan},
     views::{Projected, Transform},
 };
@@ -33,11 +33,14 @@ fn with_projection<R>(
     })
 }
 
-fn positional_literal_range(
-    index: &Index,
-    pipeline: Transform,
-    text: &str,
-) -> Option<Range<usize>> {
+fn positional_literal_range(group: &Group, text: &str) -> Option<Range<usize>> {
+    let index = &group.index;
+    let pipeline = group.pipeline;
+    if let Some(token) = group.romanized_token() {
+        let raw = index.first_literal(text);
+        let prefix = raw.as_ref().map_or(text, |span| &text[..span.start]);
+        return token.find(prefix).or(raw);
+    }
     if pipeline == Transform::NONE {
         return index.first_literal(text);
     }
@@ -116,8 +119,8 @@ pub(in crate::query) fn visit_first_literal(
     view: &Projected<'_>,
     best: &mut Option<(Range<usize>, usize)>,
 ) {
-    if group.pipeline == Transform::NONE {
-        if let Some((start, end, pattern)) = group.index.earliest_pattern(&view.text) {
+    if group.pipeline == Transform::NONE || group.romanized_tokens().is_some() {
+        if let Some((start, end, pattern)) = group.earliest_source_literal(&view.text) {
             let id = group.first_subscriber(pattern).0;
             if best
                 .as_ref()
@@ -131,7 +134,7 @@ pub(in crate::query) fn visit_first_literal(
     let identity = view.has_identity_offsets();
     let stop_at_first = identity && group.index.equal_width_automaton();
     let max_len = group.index.max_pattern_len();
-    let _: ControlFlow<()> = group.visit_literal_hits(&view.text, |hit, span| {
+    let _: ControlFlow<()> = group.visit_literal_hits::<false, _>(&view.text, |hit, span| {
         // Subscribers are compiled in ascending rule ID order.
         let id = hit
             .rules()
@@ -179,9 +182,12 @@ fn settled_prefix_literal(
         visit_first_literal(group, view, best);
         let len = view.text.len();
         let max_len = group.index.max_pattern_len();
-        // An unseen hit ends after the cut, so its later end loses a start tie.
-        // Its maximum width bounds the earliest possible source start.
+        // Appending input can add a trailing separator owned by the last
+        // scalar of the prefix. In that case even a source-end tie is possible.
         best.as_ref().is_some_and(|(prior, _)| {
+            if group.pipeline.spaced() {
+                return len >= max_len && view.original(len - max_len..len).start > prior.start;
+            }
             prior.end <= prefix.len()
                 && (prior.start == 0
                     || (len >= max_len && view.original(len - max_len..len).start >= prior.start))
@@ -190,9 +196,37 @@ fn settled_prefix_literal(
 }
 
 impl Compiled {
+    // Each rule belongs to exactly one group, and all subscribers of that
+    // group share one proof. No cross-view merge or exhaustive scan is needed.
+    pub(crate) fn independent_positions(&self, text: &str, output: &mut Vec<Match>) {
+        let rules = self.general_rules();
+        for group in &self.groups {
+            if let Some(range) = positional_literal_range(group, text) {
+                output.extend(group.rules.iter().map(|id| Match {
+                    id: rules[id.0].id(),
+                    start: range.start,
+                    end: range.end,
+                }));
+            }
+        }
+    }
+
     pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
         if let Some(rules) = self.plain_rules() {
-            return first_plain(&self.groups[0].index, rules, text);
+            return match &rules.scan {
+                PlainIndex::Split(s) => s.first(rules, text),
+                PlainIndex::Prefix(prefix) => prefix.first(rules, text),
+                PlainIndex::Search {
+                    index,
+                    early: Some(early),
+                    ..
+                } => early.first_in(index, text).map(|(start, end, id)| Match {
+                    id: rules.id(id),
+                    start,
+                    end,
+                }),
+                PlainIndex::Search { index, .. } => first_plain(index, rules, text),
+            };
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
@@ -216,27 +250,56 @@ impl Compiled {
                 _ => text,
             };
             if group.pipeline != Transform::NONE
-                && !group.pipeline.spaced()
                 && text.len() >= 16 * 1024
                 && (!group.single_literal_proof()
+                    || (group.pipeline.spaced() && group.romanized_token().is_none())
                     || best.as_ref().is_some_and(|(prior, _)| prior.end <= 1024))
                 && (settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
                     || ((best.is_some()
                         || group.pipeline.contains(Transform::DELETE)
-                        || !text.as_bytes()[..1024].is_ascii())
+                        || (!group.pipeline.spaced() && !text.as_bytes()[..1024].is_ascii()))
                         && settled_prefix_literal(group, text, 1024, &mut best)))
             {
                 continue;
             }
             if group.single_literal_proof() {
                 let id = group.rules[0].0;
-                if let Some(range) = positional_literal_range(&group.index, group.pipeline, text)
+                if let Some(range) = positional_literal_range(group, text)
                     && best.as_ref().is_none_or(|(prior, rule)| {
                         (range.start, range.end, id) < (prior.start, prior.end, *rule)
                     })
                 {
                     best = Some((range, id));
                 }
+                continue;
+            }
+            let mut consider = |pattern, range: Range<usize>| {
+                let id = group.first_subscriber(pattern).0;
+                if best.as_ref().is_none_or(|(prior, rule)| {
+                    (range.start, range.end, id) < (prior.start, prior.end, *rule)
+                }) {
+                    best = Some((range, id));
+                }
+            };
+            if let Some(dfa) = group.position_dfa::<true>(text) {
+                group
+                    .pipeline
+                    .scan_dfa::<true>(dfa, text, &mut |pattern, prefix, skip, len| {
+                        consider(
+                            pattern,
+                            group.pipeline.source_range_from_end(prefix, skip, len),
+                        );
+                    });
+                continue;
+            }
+            if let Some(plan) = group.shift(text) {
+                crate::views::Shift::scan(
+                    [plan],
+                    text,
+                    true,
+                    Transform::source_range_from_end,
+                    &mut |_, pattern, range| consider(pattern, range),
+                );
                 continue;
             }
             with_projection(group.search_pipeline(text), text, |view| {
@@ -248,99 +311,5 @@ impl Compiled {
             start: range.start,
             end: range.end,
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::{Matcher, Transform as Pt};
-
-    #[test]
-    fn first_literal_keeps_later_end_with_earlier_start() {
-        let matcher = Matcher::builder()
-            .add_expression(7, Pt::NONE, "abcdef")
-            .add_expression(1, Pt::NONE, "bc")
-            .add_expression(2, Pt::NONE, "cdef")
-            .add_expression(3, Pt::NONE, "z")
-            .build()
-            .unwrap();
-        let hit = matcher.find("xxabcdef z").unwrap();
-        assert_eq!((hit.id, hit.start..hit.end), (7, 2..8));
-    }
-
-    #[test]
-    fn first_literal_preserves_end_and_rule_ties() {
-        let matcher = Matcher::builder()
-            .add_expression(9, Pt::NONE, "abc")
-            .add_expression(4, Pt::NONE, "ab")
-            .add_expression(2, Pt::NONE, "ab")
-            .add_expression(1, Pt::NORMALIZE, "abc")
-            .build()
-            .unwrap();
-        let hit = matcher.find("xxabc").unwrap();
-        assert_eq!((hit.id, hit.start..hit.end), (2, 2..4));
-    }
-
-    #[test]
-    fn first_literal_compares_projected_expansion_ranges() {
-        let matcher = Matcher::builder()
-            .add_expression(2, Pt::NORMALIZE, "ffi")
-            .add_expression(1, Pt::NORMALIZE, "i")
-            .add_expression(3, Pt::NORMALIZE, "f")
-            .build()
-            .unwrap();
-        let hit = matcher.find("xﬃ").unwrap();
-        assert_eq!((hit.id, hit.start..hit.end), (1, 1..4));
-    }
-
-    #[test]
-    fn first_plain_matches_raw_reference() {
-        for large in [false, true] {
-            let mut words = if large {
-                ["甲乙丙丁戊己", "乙丙", "丙丁戊己", "天地", "天地人", "中文"]
-            } else {
-                ["abcdef", "bc", "cdef", "xy", "xyz", "中🙂"]
-            }
-            .map(str::to_owned)
-            .to_vec();
-            if large {
-                words = ["一", "偁", "悂", "烃"]
-                    .map(str::to_owned)
-                    .into_iter()
-                    .chain(words)
-                    .collect();
-                words.extend(
-                    (0..1_024).map(|i| format!("{}词语", char::from_u32(0x4e00 + i * 5).unwrap())),
-                );
-            }
-            let mut builder = Matcher::builder();
-            for (id, word) in words.iter().enumerate() {
-                builder = builder.add_expression(id as u32, Pt::NONE, word.as_str());
-            }
-            let matcher = builder.build().unwrap();
-            let long_miss = "🙂无关".repeat(512);
-            let texts = [
-                String::new(),
-                "🙂前abcdef后".into(),
-                "一词语偁悂烃".into(),
-                long_miss.clone(),
-                format!("{long_miss}abcbabcdef"),
-                format!("零🙂甲乙丙丁戊己abcdef{long_miss}"),
-                format!("🙂天地人xyz{long_miss}"),
-                format!("{}abcdef", "x".repeat(4_097)),
-            ];
-            for text in texts {
-                let expected = words
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(id, word)| {
-                        text.find(word.as_str())
-                            .map(|start| (start, start + word.len(), id as u32))
-                    })
-                    .min();
-                let actual = matcher.find(&text).map(|hit| (hit.start, hit.end, hit.id));
-                assert_eq!(actual, expected);
-            }
-        }
     }
 }

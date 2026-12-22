@@ -28,6 +28,7 @@ pub fn plan(matcher: &Matcher) -> Plan {
     let compiled = &matcher.compiled;
     let evaluation = match compiled.evaluation_plan {
         EvaluationPlan::Literals => "literals",
+        EvaluationPlan::IndependentLiterals => "independent-literals",
         EvaluationPlan::Direct => "direct",
         EvaluationPlan::Masked(_) => "masked",
         EvaluationPlan::Anchored(_) => "anchored",
@@ -45,14 +46,17 @@ pub fn plan(matcher: &Matcher) -> Plan {
         InputPlan::Filter(_) => "filter",
         InputPlan::Identity(_) => "identity",
     };
-    let groups = compiled
+    let mut groups: Vec<_> = compiled
         .groups
         .iter()
         .map(|g| GroupInfo {
             strategy: match g.plan {
-                super::GroupPlan::Packed => "packed",
-                super::GroupPlan::Literals => "literals",
-                super::GroupPlan::SingleLiteral => "single-literal",
+                super::GroupPlan::Stream => "stream-dfa",
+                super::GroupPlan::Shift(_) => "shift-and",
+                super::GroupPlan::Literals(Some(_)) => "romanized-tokens",
+                super::GroupPlan::Literals(None) => "literals",
+                super::GroupPlan::SingleLiteral(Some(_)) => "romanized-token",
+                super::GroupPlan::SingleLiteral(None) => "single-literal",
                 super::GroupPlan::Segments => "segments",
                 super::GroupPlan::DirectMajority => "direct-majority",
             },
@@ -63,6 +67,20 @@ pub fn plan(matcher: &Matcher) -> Plan {
             subscribers: g.subscribers.len(),
         })
         .collect();
+    if let Some(rules) = compiled.plain_rules() {
+        groups.push(GroupInfo {
+            strategy: "packed",
+            scanner: match &rules.scan {
+                super::PlainIndex::Split(_) => "split",
+                super::PlainIndex::Prefix(_) => "prefix",
+                super::PlainIndex::Search { index, .. } => index.scanner(),
+            },
+            transform: 0,
+            ascii_folded: false,
+            segments: 0,
+            subscribers: 0,
+        });
+    }
     let identity_scanner = match &compiled.input {
         InputPlan::Identity(pair) => Some(pair.1.index.scanner()),
         _ => None,

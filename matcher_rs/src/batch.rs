@@ -1,7 +1,7 @@
 mod inter;
 use crate::{Match, Matcher, RuleId};
 
-fn map<'a, T>(texts: &[&'a str], output: &mut [T], f: impl Fn(&'a str) -> T) {
+fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
     for (slot, &text) in output.iter_mut().zip(texts) {
         *slot = f(text);
     }
@@ -52,20 +52,48 @@ fn reset_rows<T>(results: &mut Vec<T>, offsets: &mut Vec<usize>, rows: usize) {
 }
 
 impl Matcher {
+    // General queries share one scratch borrow per serial batch or Rayon chunk.
+    fn batch_witness<T>(
+        &self,
+        texts: &[&str],
+        output: &mut [T],
+        literal: impl Fn(&str) -> T,
+        project: impl Fn(Option<RuleId>) -> T,
+    ) {
+        if self.compiled.literal_queries() {
+            return map(texts, output, literal);
+        }
+        crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
+            map(texts, output, |text| {
+                if text.is_empty() {
+                    return project(None);
+                }
+                observe!(GeneralQueries);
+                project(self.compiled.any(text, scratch))
+            });
+        });
+    }
+
     fn batch_is_match_into(&self, texts: &[&str], output: &mut [bool]) {
         if !inter::exists(texts, &self.compiled, output) {
-            map(texts, output, |text| self.is_match(text));
+            self.batch_witness(texts, output, |text| self.is_match(text), |id| id.is_some());
         }
     }
 
     fn batch_find_any_into(&self, texts: &[&str], output: &mut [Option<RuleId>]) {
         if !inter::find_any(texts, &self.compiled, output) {
-            map(texts, output, |text| self.find_any(text));
+            self.batch_witness(texts, output, |text| self.find_any(text), |id| id);
         }
     }
 
     fn fill_batch_results(&self, texts: &[&str], output: &mut [Vec<RuleId>]) {
-        if !inter::match_ids(texts, &self.compiled, output, |text| self.match_ids(text)) {
+        if !inter::collect(
+            texts,
+            &self.compiled,
+            output,
+            |text| self.match_ids(text),
+            |id, _, _| id,
+        ) {
             map(texts, output, |text| self.match_ids(text));
         }
     }
@@ -90,6 +118,23 @@ impl Matcher {
         results: &mut Vec<RuleId>,
         offsets: &mut Vec<usize>,
     ) {
+        self.flat(
+            texts,
+            results,
+            offsets,
+            |docs, out| self.fill_batch_results(docs, out),
+            |text, out| self.append_match_ids(text, out),
+        )
+    }
+
+    fn flat<T>(
+        &self,
+        texts: &[&str],
+        results: &mut Vec<T>,
+        offsets: &mut Vec<usize>,
+        fill: impl Fn(&[&str], &mut [Vec<T>]),
+        append: impl Fn(&str, &mut Vec<T>),
+    ) {
         reset_rows(results, offsets, texts.len());
         if inter::exhaustive(texts, &self.compiled).is_some() {
             // DFA lanes finish out of order. Drain bounded windows in row
@@ -97,7 +142,7 @@ impl Matcher {
             let mut slots: [Vec<_>; 64] = std::array::from_fn(|_| Vec::new());
             for chunk in texts.chunks(slots.len()) {
                 let rows = &mut slots[..chunk.len()];
-                self.fill_batch_results(chunk, rows);
+                fill(chunk, rows);
                 for row in rows {
                     results.append(row);
                     offsets.push(results.len());
@@ -105,7 +150,7 @@ impl Matcher {
             }
         } else {
             for text in texts {
-                self.append_match_ids(text, results);
+                append(text, results);
                 offsets.push(results.len());
             }
         }
@@ -156,7 +201,7 @@ impl Matcher {
     /// Returns one earliest proof per satisfied rule for each input, in input order. Proof
     /// order within a row is unspecified.
     pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
-        texts.iter().map(|text| self.find_all(text)).collect()
+        run(texts, |docs, out| self.fill_positions(docs, out))
     }
 
     /// Replaces both vectors with flat proofs and row offsets. Row `i` is
@@ -168,10 +213,24 @@ impl Matcher {
         results: &mut Vec<Match>,
         offsets: &mut Vec<usize>,
     ) {
-        reset_rows(results, offsets, texts.len());
-        for text in texts {
-            self.append_find_all(text, results);
-            offsets.push(results.len());
+        self.flat(
+            texts,
+            results,
+            offsets,
+            |docs, out| self.fill_positions(docs, out),
+            |text, out| self.append_find_all(text, out),
+        )
+    }
+
+    fn fill_positions(&self, texts: &[&str], output: &mut [Vec<Match>]) {
+        if !inter::collect(
+            texts,
+            &self.compiled,
+            output,
+            |text| self.find_all(text),
+            |id, start, end| Match { id, start, end },
+        ) {
+            map(texts, output, |text| self.find_all(text));
         }
     }
 
@@ -180,8 +239,6 @@ impl Matcher {
     /// order within a row is unspecified. Uses the current Rayon pool when parallel execution
     /// is worthwhile. Requires the `parallel` feature.
     pub fn par_batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
-        par_run(texts, |docs, out| {
-            map(docs, out, |text| self.find_all(text))
-        })
+        par_run(texts, |docs, out| self.fill_positions(docs, out))
     }
 }

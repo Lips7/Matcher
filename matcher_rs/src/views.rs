@@ -32,6 +32,10 @@ impl Transform {
 mod ascii;
 mod buffer;
 mod mapping;
+pub(crate) use mapping::shift::Shift;
+pub(crate) use mapping::{
+    RomanizedToken, RomanizedTokens, VARIANT_PRESERVES_ASCII_RUNS, romanization_preserves,
+};
 pub(crate) use mapping::{may_change, required::Required};
 mod pipeline;
 mod prefix;
@@ -93,4 +97,5 @@ impl<'de> serde::Deserialize<'de> for Transform {
 }
 
 #[cfg(test)]
+#[path = "../tests/unit/views.rs"]
 mod tests;

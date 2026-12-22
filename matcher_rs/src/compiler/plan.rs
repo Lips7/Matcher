@@ -15,9 +15,10 @@ pub(super) enum ExistencePlan {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum EvaluationPlan {
     Literals,
+    IndependentLiterals,
     Direct,
     SingleVeto(Box<str>),
-    Anchored(Box<AnchorPlan>),
+    Anchored(Box<[AnchorPlan]>),
     Masked(Box<RuleMasks>),
     General,
 }
@@ -59,9 +60,9 @@ impl EvaluationPlan {
     pub(super) fn heap_bytes(&self) -> usize {
         match self {
             Self::SingleVeto(needle) => needle.len(),
-            Self::Anchored(plan) => plan.heap_bytes(),
+            Self::Anchored(plans) => plans.iter().map(AnchorPlan::heap_bytes).sum(),
             Self::Masked(plan) => plan.heap_bytes(),
-            Self::General | Self::Literals | Self::Direct => 0,
+            Self::General | Self::Literals | Self::IndependentLiterals | Self::Direct => 0,
         }
     }
 
@@ -73,7 +74,13 @@ impl EvaluationPlan {
         has_vetoes: bool,
     ) -> Self {
         if literal_exists {
-            EvaluationPlan::Literals
+            if groups.iter().all(Group::single_literal_proof)
+                && groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
+            {
+                EvaluationPlan::IndependentLiterals
+            } else {
+                EvaluationPlan::Literals
+            }
         } else if groups.len() == 1 && !has_vetoes {
             EvaluationPlan::Direct
         } else if let [rule] = rules
@@ -84,10 +91,15 @@ impl EvaluationPlan {
             && term.guard == UNCONDITIONAL
         {
             EvaluationPlan::SingleVeto(term.literal.as_str().into())
-        } else if let [group] = groups
-            && let Some(plan) = group.anchor_plan()
+        // Every rule has one primary view. A companion would require
+        // combining evidence (including vetoes) across groups.
+        } else if groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
+            && let Some(plans) = groups
+                .iter()
+                .map(Group::anchor_plan)
+                .collect::<Option<Box<[_]>>>()
         {
-            EvaluationPlan::Anchored(Box::new(plan))
+            EvaluationPlan::Anchored(plans)
         } else if let [group] = groups
             && let Some(plan) = group.rule_masks()
         {
@@ -109,7 +121,14 @@ impl Compiled {
 
     #[inline]
     pub(crate) fn literal_queries(&self) -> bool {
-        matches!(self.evaluation_plan, EvaluationPlan::Literals)
+        matches!(
+            self.evaluation_plan,
+            EvaluationPlan::Literals | EvaluationPlan::IndependentLiterals
+        )
+    }
+
+    pub(crate) fn independent_literals(&self) -> bool {
+        matches!(self.evaluation_plan, EvaluationPlan::IndependentLiterals)
     }
 
     #[inline]
@@ -134,7 +153,7 @@ impl Compiled {
     }
 
     #[inline]
-    pub(crate) fn anchor_plan(&self) -> Option<&AnchorPlan> {
+    pub(crate) fn anchor_plan(&self) -> Option<&[AnchorPlan]> {
         match &self.evaluation_plan {
             EvaluationPlan::Anchored(plan) => Some(plan),
             _ => None,
@@ -150,7 +169,10 @@ impl Compiled {
     pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
         match self.existence_plan {
             ExistencePlan::General => None,
-            ExistencePlan::OriginalLiteral => Some(self.groups[0].index.is_match(text)),
+            ExistencePlan::OriginalLiteral => Some(
+                self.plain_rules()
+                    .map_or_else(|| self.groups[0].index.is_match(text), |r| r.is_match(text)),
+            ),
             ExistencePlan::SharedViews => Some(self.any_literal_group::<true>(text).is_some()),
             ExistencePlan::Views => Some(
                 self.query_groups(text)

@@ -87,3 +87,76 @@ fn mixed_literals_agree_with_substring_model() {
         assert_eq!(matcher.par_batch_find(&docs), matcher.batch_find(&docs));
     }
 }
+
+#[test]
+fn packed_ids_offsets_and_batches() {
+    let mut builder = Matcher::builder();
+    for i in (0..100_000u32).rev() {
+        let id = if i == 99_999 {
+            u32::MAX
+        } else {
+            i * 7_919 % 100_000
+        };
+        let word = match i {
+            0 => "abcdef".to_owned(),
+            1 => "bc".to_owned(),
+            2 => "abc".to_owned(),
+            3 => "😀é".to_owned(),
+            _ => format!("词条{i:06}"),
+        };
+        builder = builder.add_expression(id, Transform::NONE, word);
+    }
+    let matcher = builder.build().unwrap();
+    let text = "zzabcdef abcdef 😀é 词条099999";
+    let mut hits = matcher.match_ids(text);
+    hits.sort_unstable();
+    assert_eq!(hits.to_vec(), vec![0, 7_919, 15_838, 23_757, u32::MAX]);
+
+    assert_eq!(
+        matcher.rule(*hits.last().unwrap()).unwrap().text,
+        "词条099999"
+    );
+    let first = matcher.find(text).unwrap();
+    assert_eq!((first.id, first.start, first.end), (15_838, 2, 5));
+    let docs = [text, "missing", "😀é"];
+    assert_eq!(matcher.batch_is_match(&docs), vec![true, false, true]);
+    let mut ids = matcher
+        .batch_match_ids(&docs)
+        .into_iter()
+        .map(|hits| {
+            let mut ids = hits.into_iter().collect::<Vec<_>>();
+            ids.sort_unstable();
+            ids
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(ids.remove(0), vec![0, 7_919, 15_838, 23_757, u32::MAX]);
+    assert_eq!(ids, vec![Vec::<u32>::new(), vec![23_757]]);
+}
+
+#[test]
+fn dfa_seed_preserves_original_ids_and_earliest_overlap() {
+    let matcher = (0..256)
+        .fold(Matcher::builder(), |b, id| {
+            b.add_expression(id, Transform::NONE, format!("ab{id}"))
+        })
+        .add_expression(300, Transform::NONE, "before-ab25-after")
+        .add_expression(301, Transform::NONE, "aaa")
+        .build()
+        .unwrap();
+    let text = "猫before-ab25-after aaa";
+    let hit = matcher.find(text).unwrap();
+    assert_eq!((hit.start, hit.end, hit.id), (3, 20, 300));
+    let mut hits = matcher.match_ids(text);
+    hits.sort_unstable();
+    assert_eq!(
+        hits.iter()
+            .map(|r| (*r, matcher.rule(*r).unwrap().text))
+            .collect::<Vec<_>>(),
+        [
+            (2, "ab2"),
+            (25, "ab25"),
+            (300, "before-ab25-after"),
+            (301, "aaa")
+        ]
+    );
+}

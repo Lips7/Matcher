@@ -1,11 +1,9 @@
-use std::collections::{HashMap, HashSet};
-
 use super::{
-    position::{SegmentPosition, ViewRank},
+    position::{CrossPosition, SegmentPosition, ViewRank},
     slots::Slots,
 };
 use crate::{
-    compiler::{CompiledSegment, CrossViewId, Group, LocalRuleIndex, RuleIndex, SegmentIndex},
+    compiler::{CompiledSegment, Group, LocalRuleIndex, RuleIndex, SegmentIndex},
     views::ProjectionBuffer,
 };
 
@@ -35,6 +33,10 @@ pub(super) struct Count {
 }
 
 impl Count {
+    pub(super) fn reached(&self, epoch: u32, threshold: usize) -> bool {
+        self.epoch == epoch && self.value >= threshold
+    }
+
     // The occurrence that reaches the limit must still reach subscribers.
     #[inline]
     pub(super) fn already_saturated(&mut self, epoch: u32, limit: usize) -> bool {
@@ -73,13 +75,14 @@ pub(crate) struct Scratch {
     pub(super) anchors: Vec<LocalRuleIndex>,
     pub(super) segments: Vec<Count>,
     pub(super) positive: Vec<Count>,
-    pub(super) canonical: HashSet<CrossViewId>,
-    pub(super) aggregate_rules: HashMap<RuleIndex, usize>,
+    canonical: Vec<u32>,
+    aggregate_rules: Slots<usize>,
+    pub(super) patterns: super::Bitmap,
     pub(super) facts: Vec<Count>,
     fact_epoch: u32,
     pub(super) positions: Slots<SegmentPosition>,
     pub(super) position_ranks: Slots<ViewRank>,
-    pub(super) cross_positions: HashMap<CrossViewId, (RuleIndex, (usize, usize), usize)>,
+    pub(super) cross_positions: Slots<Option<CrossPosition>>,
 }
 
 impl Scratch {
@@ -93,13 +96,14 @@ impl Scratch {
             anchors: Vec::new(),
             segments: Vec::new(),
             positive: Vec::new(),
-            canonical: HashSet::new(),
-            aggregate_rules: HashMap::new(),
+            canonical: Vec::new(),
+            aggregate_rules: Slots::default(),
+            patterns: super::Bitmap::default(),
             facts: Vec::new(),
             fact_epoch: 0,
             positions: Slots::default(),
             position_ranks: Slots::default(),
-            cross_positions: HashMap::new(),
+            cross_positions: Slots::default(),
         }
     }
 
@@ -109,12 +113,12 @@ impl Scratch {
         self.query_epoch = self.query_epoch.wrapping_add(1);
         if self.query_epoch == 0 {
             self.results.clear();
+            self.canonical.clear();
             self.query_epoch = 1;
         }
         self.results
             .resize_with(count.max(self.results.len()), ResultSlot::default);
         observe!(peak MaxResultSlots,self.results.capacity());
-        self.canonical.clear();
         self.aggregate_rules.clear();
         self.cross_positions.clear();
         self.candidates.clear();
@@ -201,10 +205,13 @@ impl Scratch {
         threshold: usize,
     ) -> bool {
         if let Some(id) = segment.canonical_id {
-            if !self.canonical.insert(id) {
+            let index = id.index();
+            ensure_len(&mut self.canonical, index + 1);
+            if self.canonical[index] == self.query_epoch {
                 return false;
             }
-            let count = self.aggregate_rules.entry(global).or_default();
+            self.canonical[index] = self.query_epoch;
+            let count = self.aggregate_rules.entry_or_default(global.0);
             *count = (*count + 1).min(threshold);
             *count == threshold
         } else {
@@ -214,21 +221,5 @@ impl Scratch {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Scratch;
-
-    #[test]
-    fn fact_limits_include_the_last_hit_and_reset_on_epoch_wrap() {
-        let mut scratch = Scratch::new();
-        let mut facts = Vec::new();
-        let epoch = scratch.begin_facts(&mut facts, 1);
-        assert!(!facts[0].already_saturated(epoch, 2));
-        assert!(!facts[0].already_saturated(epoch, 2));
-        assert!(facts[0].already_saturated(epoch, 2));
-        scratch.fact_epoch = u32::MAX;
-        let next = scratch.begin_facts(&mut facts, 1);
-        assert_eq!(next, epoch);
-        assert!(!facts[0].already_saturated(next, 1));
-        assert!(facts[0].already_saturated(next, 1));
-    }
-}
+#[path = "../../tests/unit/query/scratch.rs"]
+mod tests;
