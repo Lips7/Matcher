@@ -33,7 +33,10 @@ impl Group {
 
     #[inline]
     pub(crate) fn search_pipeline(&self, text: &str) -> Transform {
-        if self.romanized_tokens().is_some() || (self.ascii_folded && text.is_ascii()) {
+        if self.romanized_tokens().is_some()
+            || (self.ascii_folded && text.is_ascii())
+            || (self.emoji_inert && !crate::views::emoji_deletion(text))
+        {
             observe!(TransformBypasses);
             Transform::NONE
         } else {

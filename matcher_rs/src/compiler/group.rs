@@ -155,6 +155,8 @@ impl Group {
         Ok(Self {
             pipeline,
             ascii_folded,
+            emoji_inert: crate::views::emoji_inert(pipeline, &literals)
+                && subscribers.iter().all(|s| s.guard == UNCONDITIONAL),
             rules: rules.into_iter().map(super::RuleIndex).collect(),
             segments,
             index,

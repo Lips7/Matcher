@@ -238,6 +238,16 @@ space-free ASCII terms. This proof includes vetoes. The compiler limits
 these checks to 64 replacement-pool searches per dictionary and keeps the
 declared transforms in rule metadata.
 
+For Emoji alone or after an ASCII-preserving Variant stage, a group of
+up to 64 unguarded, space-free ASCII terms can also rule out hits inside
+replacement names. Unlike Romanize, Emoji can delete scalars and join
+two runs. The group searches raw bytes only after excluding deletions in
+the input and, where applicable, in Variant outputs. The build extracts
+the third UTF-8 bytes of deleted scalars to avoid probing the shared
+lead bytes of common emoji. When all deletions have a third byte and
+there are three distinct values, `memchr3` filters candidates before
+boundary checks and exact table lookups. Other tables use scalar lookup.
+
 [Shared prefixes](matcher_rs/src/views/prefix.rs) cache the longest common ordered
 prefix for each family of pipelines with the same first stage. Skipping unchanged
 stages must preserve the cached prefix relationship. Position queries share only the
@@ -445,6 +455,13 @@ lanes for exhaustive Normalize queries and for Delete when the sample
 contains no deletions. Sampling affects only plan selection. ID queries,
 guarded rules and other backends keep their existing evaluators.
 
+For all-position queries, adjacent Delete and Normalize groups share a
+UTF-8 traversal when both select streaming DFAs. Each ASCII byte advances
+the two states independently. A deleted byte leaves the Delete state
+unchanged and cannot re-emit its previous match. The groups have disjoint
+pattern ranges in the same bitmap. First-position queries keep separate
+scans so each group can stop as soon as its winner is known.
+
 Direct postings serve unconditional single-positive rules with threshold one,
 including alternatives. General evaluation saturates occurrence counts at their
 thresholds and merges satisfied segment IDs across views. Boundary guards are
@@ -462,6 +479,12 @@ even existence queries may use exhaustive lanes. Each group decides separately.
 Positions use the first start and the end that reached the threshold.
 The projection preserves their order, so the evaluator translates just the
 two endpoints of each accepted rule back to the source.
+For `find` on long views with identity offsets, an exact-byte anchor plan
+with at most eight shared, single-hit secondary terms can first try a
+256-byte prefix. It checks at most eight nominations, looking up each
+secondary term once across the whole view, including late vetoes. A
+secondary term in the competing prefix, an unsupported count or a winner
+too close to the cut sends the query back to exhaustive evaluation.
 Rules with companion views retain general evidence aggregation.
 
 A [mask plan](matcher_rs/src/compiler/masked.rs) can
@@ -509,7 +532,9 @@ packed dictionaries above the 64-rule inline mask limit. Both use one
 ordered scanner. On overflow, ordinary overlapping
 iteration replays the warmup and skips ends already delivered.
 For exhaustive group scans with a DFA prefilter, sample four successive
-64-byte windows. Candidates in every window enable lanes, including when
+64-byte windows at the start. If this fails, sample four windows evenly
+spaced across the second half to catch a dense tail after a sparse prefix.
+Candidates in every window of either sample enable lanes, including when
 most partial matches ultimately fail. The probe publishes no hits. Plain
 dictionaries retain their prefilter because they can stop once all IDs
 have been found. Plans capable of proving an early witness keep serial early exit.

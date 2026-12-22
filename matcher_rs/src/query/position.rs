@@ -125,7 +125,7 @@ impl Compiled {
         }
         if let Some(plan) = self.anchor_plan() {
             let mut first = None;
-            self.anchor_proofs(text, scratch, plan, |hit| {
+            self.anchor_proofs::<true>(text, scratch, plan, |hit| {
                 let key = |m: &Match| (m.start, m.end, m.id);
                 if first.as_ref().is_none_or(|old| key(&hit) < key(old)) {
                     first = Some(hit);
@@ -145,7 +145,7 @@ impl Compiled {
     pub(crate) fn all_positions(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<Match>) {
         let rules = self.general_rules();
         if let Some(plan) = self.anchor_plan() {
-            self.anchor_proofs(text, scratch, plan, |hit| output.push(hit));
+            self.anchor_proofs::<false>(text, scratch, plan, |hit| output.push(hit));
             return;
         }
         output.extend(
@@ -186,6 +186,36 @@ impl Compiled {
                     }
                 };
                 if let Some(dfa) = group.position_dfa::<false>(text) {
+                    if group.pipeline == Transform::DELETE
+                        && let Some(&next) = groups.peek()
+                        && next.pipeline == Transform::NORMALIZE
+                        && let Some(other) = next.position_dfa::<false>(text)
+                    {
+                        groups.next();
+                        let base = group.literal_count();
+                        let mut seen =
+                            super::Seen::new(base + next.literal_count(), &mut scratch.patterns);
+                        Transform::scan_pair(
+                            dfa,
+                            other,
+                            text,
+                            &mut |stage, pattern, prefix, skip, len| {
+                                let (owner, key) = if stage == Transform::DELETE {
+                                    (group, pattern)
+                                } else {
+                                    (next, base + pattern)
+                                };
+                                if seen.insert(key) {
+                                    record(
+                                        owner,
+                                        pattern,
+                                        stage.source_range_from_end(prefix, skip, len),
+                                    );
+                                }
+                            },
+                        );
+                        continue;
+                    }
                     let mut seen = super::Seen::new(group.literal_count(), &mut scratch.patterns);
                     group.pipeline.scan_dfa::<false>(
                         dfa,
@@ -376,7 +406,88 @@ impl Compiled {
             .chain(literal.map(|(range, id)| (id, range.start, range.end)))
     }
 
-    fn anchor_proofs(
+    // Verify the secondary conditions against the whole view. A secondary
+    // hit in the prefix may itself start an earlier proof, so fall back.
+    fn first_anchor(
+        &self,
+        group: &Group,
+        plan: &crate::compiler::AnchorPlan,
+        text: &str,
+    ) -> Option<Match> {
+        if plan.checks.is_empty() {
+            return None;
+        }
+        let rules = self.general_rules();
+        let mut best: Option<Match> = None;
+        let mut budget = 8;
+        let mut checked = [None; crate::compiler::AnchorPlan::MAX_CHECKS];
+        let width = group.index.max_pattern_len();
+        let prefix = &text[..text.floor_char_boundary(256)];
+        let scan = group.index.occurrences(prefix, |term, span| {
+            if best.as_ref().is_some_and(|m| span.end > m.start + width) {
+                return ControlFlow::Break(true);
+            }
+            if plan.checks.iter().any(|&(id, _)| id == term) {
+                return ControlFlow::Break(false);
+            }
+            'rule: for &local in plan.anchored(term) {
+                if budget == 0 {
+                    return ControlFlow::Break(false);
+                }
+                budget -= 1;
+                let rule = &rules[group.rule_index(local).0];
+                let mut end = span.end;
+                if plan.thresholds[term] > 1 {
+                    if plan.thresholds[term] != 2 {
+                        return ControlFlow::Break(false);
+                    }
+                    let Some(next) = memchr::memmem::find(
+                        &text.as_bytes()[span.start + 1..],
+                        &text.as_bytes()[span.clone()],
+                    ) else {
+                        continue;
+                    };
+                    end += next + 1;
+                }
+                for (i, &other) in plan.rule_terms(local).iter().enumerate().skip(1) {
+                    let slot = plan.checks.iter().position(|&(id, _)| id == other).unwrap();
+                    let check = &plan.checks[slot].1;
+                    let found = *checked[slot].get_or_insert_with(|| {
+                        memchr::memmem::find(text.as_bytes(), check.as_bytes())
+                    });
+                    if i < rule.positive {
+                        let Some(at) = found else {
+                            continue 'rule;
+                        };
+                        if at < span.start {
+                            return ControlFlow::Break(false);
+                        }
+                        end = end.max(at + check.len());
+                    } else if found.is_some() {
+                        continue 'rule;
+                    }
+                }
+                let id = rule.id();
+                if best
+                    .as_ref()
+                    .is_none_or(|m| (span.start, end, id) < (m.start, m.end, m.id))
+                {
+                    best = Some(Match {
+                        id,
+                        start: span.start,
+                        end,
+                    });
+                }
+            }
+            ControlFlow::Continue(())
+        });
+        if scan == ControlFlow::Break(false) {
+            return None;
+        }
+        best.filter(|m| m.start + width <= prefix.len())
+    }
+
+    fn anchor_proofs<const FIRST: bool>(
         &self,
         text: &str,
         scratch: &mut Scratch,
@@ -391,6 +502,15 @@ impl Compiled {
             let view = group
                 .search_pipeline(text)
                 .projected_with(text, &mut scratch.projection);
+            if FIRST
+                && view.text.len() >= crate::search::MIN_BLOCK_BYTES
+                && view.has_identity_offsets()
+                && let Some(hit) = self.first_anchor(group, plan, &view.text)
+            {
+                emit(hit);
+                view.recycle(&mut scratch.projection);
+                continue;
+            }
             let _: ControlFlow<()> = group.index.group_hits(&view.text, |term, span| {
                 let hit = scratch.positions.entry_or_default(term);
                 let threshold = plan.thresholds[term];

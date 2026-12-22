@@ -96,7 +96,7 @@ impl EvaluationPlan {
         } else if groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
             && let Some(plans) = groups
                 .iter()
-                .map(Group::anchor_plan)
+                .map(|group| group.anchor_plan(parsed))
                 .collect::<Option<Box<[_]>>>()
         {
             EvaluationPlan::Anchored(plans)

@@ -5,6 +5,7 @@ use crate::syntax::UNCONDITIONAL;
 pub(crate) struct AnchorPlan {
     pub(crate) early_witness: bool,
     terms: Vec<usize>,
+    pub(crate) checks: Vec<(usize, Box<str>)>,
     pub(crate) thresholds: Vec<usize>,
     rule_offsets: Vec<usize>,
     anchor_offsets: Vec<usize>,
@@ -12,9 +13,13 @@ pub(crate) struct AnchorPlan {
 }
 
 impl AnchorPlan {
+    pub(crate) const MAX_CHECKS: usize = 8;
+
     #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
         size_of::<Self>()
+            + self.checks.capacity() * size_of::<(usize, Box<str>)>()
+            + self.checks.iter().map(|(_, s)| s.len()).sum::<usize>()
             + (self.terms.capacity()
                 + self.thresholds.capacity()
                 + self.rule_offsets.capacity()
@@ -32,7 +37,7 @@ impl AnchorPlan {
 }
 
 impl Group {
-    pub(super) fn anchor_plan(&self) -> Option<AnchorPlan> {
+    pub(super) fn anchor_plan(&self, parsed: &[Vec<crate::syntax::Segment>]) -> Option<AnchorPlan> {
         const MIN_FANOUT: usize = 64;
         let max_fanout = self.dispatch.iter().map(|range| range.len()).max()?;
         if max_fanout < MIN_FANOUT || self.literal_only() {
@@ -97,7 +102,30 @@ impl Group {
             }
             next[term] += 1;
         }
+        // Retain only a small shared vocabulary of secondary conditions.
+        // On a folded scanner the view may not contain the literal bytes.
+        let mut checks = Vec::new();
+        if !self.ascii_folded {
+            'rules: for offsets in rule_offsets.windows(2) {
+                for &term in &terms[offsets[0] + 1..offsets[1]] {
+                    if checks.iter().any(|&(id, _)| id == term) {
+                        continue;
+                    }
+                    if checks.len() == AnchorPlan::MAX_CHECKS || thresholds[term] != 1 {
+                        checks.clear();
+                        break 'rules;
+                    }
+                    let segment = self.subscribers[self.dispatch[term].start].target;
+                    let local = self.segments[segment].local_rule;
+                    let word = &parsed[self.rule_index(local).0][segment - rule_offsets[local.0]]
+                        .alternatives[0]
+                        .literal;
+                    checks.push((term, Box::from(word.as_str())));
+                }
+            }
+        }
         Some(AnchorPlan {
+            checks,
             early_witness,
             terms,
             thresholds,

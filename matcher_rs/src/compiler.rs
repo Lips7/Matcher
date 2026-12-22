@@ -67,6 +67,7 @@ impl CompiledRule {
 pub(crate) struct Group {
     pub pipeline: Transform,
     ascii_folded: bool,
+    emoji_inert: bool,
     pub rules: Vec<RuleIndex>,
     pub segments: Vec<CompiledSegment>,
     pub index: Index,

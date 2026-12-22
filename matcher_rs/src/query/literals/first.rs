@@ -35,7 +35,7 @@ fn with_projection<R>(
 
 fn positional_literal_range(group: &Group, text: &str) -> Option<Range<usize>> {
     let index = &group.index;
-    let pipeline = group.pipeline;
+    let pipeline = group.search_pipeline(text);
     if let Some(token) = group.romanized_token() {
         let raw = index.first_literal(text);
         let prefix = raw.as_ref().map_or(text, |span| &text[..span.start]);

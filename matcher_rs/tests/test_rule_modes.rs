@@ -760,3 +760,63 @@ fn fused_shift_groups_respect_word_budget_and_deleted_punctuation() {
         }
     }
 }
+
+#[test]
+fn high_fanout_gate_preserves_earliest_proof_with_late_veto_and_counts() {
+    let mut rules: Vec<(u32, String)> = (0..96)
+        .map(|id| (id, format!("gate&item{id:03}~veto")))
+        .collect();
+    rules.extend([
+        (100, "direct".into()),
+        (101, "count{2,}&finish~veto".into()),
+    ]);
+    let combined = rules
+        .iter()
+        .fold(Matcher::builder(), |b, (id, expr)| {
+            b.add_expression(*id, T::NONE, expr.as_str())
+        })
+        .build()
+        .unwrap();
+    let singles: Vec<_> = rules
+        .iter()
+        .map(|(id, expr)| {
+            Matcher::builder()
+                .add_expression(*id, T::NONE, expr.as_str())
+                .build()
+                .unwrap()
+        })
+        .collect();
+    let late_veto = format!(
+        "gate direct item007 count count finish {}veto",
+        ".".repeat(8192)
+    );
+    let long = [
+        format!("item007 direct {}gate", ".".repeat(8192)),
+        format!("item007 direct {}gate veto", ".".repeat(8192)),
+        format!("count direct {}count finish", ".".repeat(8192)),
+        format!("gate item095 direct {}item007 gate", ".".repeat(8192)),
+    ];
+    for text in [
+        "gate direct item007",
+        "direct gate item007",
+        "count direct finish count",
+        "count direct finish",
+        "gate item007 direct veto",
+        "gate item095 gate item007 direct",
+        &late_veto,
+    ]
+    .into_iter()
+    .chain(long.iter().map(String::as_str))
+    {
+        let mut expected: Vec<_> = singles.iter().filter_map(|m| m.find(text)).collect();
+        expected.sort_by_key(|h| h.id);
+        let first = expected
+            .iter()
+            .min_by_key(|h| (h.start, h.end, h.id))
+            .copied();
+        let mut actual = combined.find_all(text);
+        actual.sort_by_key(|h| h.id);
+        assert_eq!(actual, expected);
+        assert_eq!(combined.find(text), first);
+    }
+}

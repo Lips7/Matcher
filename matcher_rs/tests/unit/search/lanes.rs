@@ -59,6 +59,19 @@ fn witness_tail_covers_overlap_and_lane_boundaries() {
 }
 
 #[test]
+fn group_prefilter_distinguishes_dense_tail_from_local_burst() {
+    let words: Vec<_> = (0..128).map(|i| format!("word{i:03}!")).collect();
+    let literals: Vec<_> = words.iter().map(String::as_str).collect();
+    let index = Index::direct_dfa(&literals, false).unwrap();
+    let prefix = ".".repeat(4096);
+    let burst = format!("{prefix}{}{}", words[0].repeat(32), ".".repeat(3840));
+    let dense = format!("{prefix}{}", words[0].repeat(512));
+    assert!(index.blocks(&burst, true).is_none());
+    assert!(index.blocks(&dense, true).is_some());
+    assert!(index.plain_blocks(&dense).is_none());
+}
+
+#[test]
 fn group_probe_keeps_partial_matches_across_windows() {
     let index = Index::build(&["needle", "ffi", "bridge"], false).unwrap();
     let mut text = " filler".repeat(1024);

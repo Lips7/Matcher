@@ -56,6 +56,39 @@ pub(crate) const VARIANT_PRESERVES_ASCII_RUNS: bool = {
     !VARIANT.ascii_keys && !VARIANT.deletes && i == 0
 };
 
+// Generated names are separated by spaces. If none can contain a term,
+// only a deleted scalar can create a new match between raw ASCII runs.
+pub(crate) fn emoji_inert(pipeline: Transform, words: &[&str]) -> bool {
+    static SAFE_VARIANTS: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        VARIANT_PRESERVES_ASCII_RUNS && !emoji_deletion(VARIANT.values)
+    });
+    !EMOJI.ascii_keys
+        && pipeline.contains(Transform::EMOJI)
+        && pipeline
+            .without(Transform::EMOJI | Transform::VARIANT)
+            .is_empty()
+        && words.len() <= 64
+        && words.iter().all(|w| {
+            w.is_ascii()
+                && !w.contains(' ')
+                && memchr::memmem::find(EMOJI.values.as_bytes(), w.as_bytes()).is_none()
+        })
+        && (!pipeline.contains(Transform::VARIANT) || *SAFE_VARIANTS)
+}
+
+pub(crate) fn emoji_deletion(text: &str) -> bool {
+    // Search third bytes. Skipping two bytes makes each returned offset
+    // the potential scalar start, which may still be inside another scalar.
+    const PROBES: &[u8] = include!(concat!(env!("OUT_DIR"), "/emoji.delete_probes.rs"));
+    let deletes = |c| EMOJI.lookup(c) == Some("");
+    if let &[a, b, c] = PROBES {
+        memchr::memchr3_iter(a, b, c, text.as_bytes().get(2..).unwrap_or_default())
+            .any(|at| text.is_char_boundary(at) && deletes(text[at..].chars().next().unwrap()))
+    } else {
+        text.chars().any(deletes)
+    }
+}
+
 pub(crate) fn romanization_preserves(needle: &str) -> bool {
     token_literal(needle) && token_ids(needle).next().is_none()
 }

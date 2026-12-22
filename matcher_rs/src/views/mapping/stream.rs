@@ -57,4 +57,64 @@ impl Transform {
             }
         }
     }
+
+    // Each ASCII byte can advance two independent state chains. A deletion
+    // stalls only its own chain. Non-ASCII substitutions belong to Normalize.
+    pub(crate) fn scan_pair(
+        delete: &DFA,
+        normalize: &DFA,
+        text: &str,
+        hit: &mut dyn FnMut(Self, usize, &str, usize, usize),
+    ) {
+        const { assert!(DELETE.values.is_empty()) };
+        let root_d = delete.start_state(Anchored::No).expect("unanchored DFA");
+        let root_n = normalize.start_state(Anchored::No).expect("unanchored DFA");
+        let (mut d, mut n) = (root_d, root_n);
+        for (offset, ch) in text.char_indices() {
+            let mask = super::scalar_mask(ch);
+            let end = offset + ch.len_utf8();
+            let mut report = |stage, dfa: &DFA, state, skip| {
+                for m in 0..dfa.match_len(state) {
+                    let id = dfa.match_pattern(state, m);
+                    hit(
+                        stage,
+                        id.as_usize(),
+                        &text[..end],
+                        skip,
+                        dfa.pattern_len(id),
+                    );
+                }
+            };
+            if ch.is_ascii() {
+                let byte = ch as u8;
+                let keep = mask & Self::DELETE.bits() == 0;
+                n = normalize.next_state(Anchored::No, n, byte.to_ascii_lowercase());
+                if keep {
+                    d = delete.next_state(Anchored::No, d, byte);
+                }
+                if keep && delete.is_match(d) {
+                    report(Self::DELETE, delete, d, 0);
+                }
+                if normalize.is_match(n) {
+                    report(Self::NORMALIZE, normalize, n, 0);
+                }
+                continue;
+            }
+            if mask & Self::DELETE.bits() == 0 || DELETE.replacement(ch).is_none() {
+                d = root_d;
+            }
+            if mask & Self::NORMALIZE.bits() != 0
+                && let Some(value) = NORMALIZE.replacement(ch)
+            {
+                for (i, byte) in value.bytes().enumerate() {
+                    n = normalize.next_state(Anchored::No, n, byte);
+                    if normalize.is_match(n) {
+                        report(Self::NORMALIZE, normalize, n, value.len() - i - 1);
+                    }
+                }
+            } else {
+                n = root_n;
+            }
+        }
+    }
 }

@@ -234,17 +234,23 @@ impl Index {
         };
         // Sample prefilter candidates, including unsuccessful partial matches.
         // Avoid filling lane buffers for early-exiting plain dictionaries.
-        if let Some(filter) = dfa.prefilter()
-            && (!group
-                || bytes.len() < MIN_BLOCK_BYTES
-                || !bytes[..256].as_chunks::<64>().0.iter().all(|chunk| {
+        if let Some(filter) = dfa.prefilter() {
+            if !group || bytes.len() < MIN_BLOCK_BYTES {
+                return None;
+            }
+            let dense = |start: usize, stride: usize| {
+                (0..4).all(|i| {
+                    let at = start + i * stride;
+                    let chunk = &bytes[at..at + 64];
                     filter
                         .find_in(chunk, (0..chunk.len()).into())
                         .into_option()
                         .is_some()
-                }))
-        {
-            return None;
+                })
+            };
+            if !dense(0, 64) && !dense(bytes.len() / 2, bytes.len() / 8) {
+                return None;
+            }
         }
         Some(PlainBlocks {
             dfa,

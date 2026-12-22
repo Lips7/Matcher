@@ -40,6 +40,10 @@ fn long_ascii_views_match_independent_literal_proofs() {
     }
     let combined = builder.build().unwrap();
     let texts = [
+        "🙂al-pha".to_owned(),
+        "🙂ＡＬＰＨＡ".to_owned(),
+        "🙂alpha alphabet pha omega ffi fi".to_owned(),
+        "🙂nothing".to_owned(),
         format!("{}al{}phabet omega", "-".repeat(80), "-".repeat(96)),
         format!("{}ﬃ ALPHABET alpha OMEGA", "x".repeat(80)),
         "alphabet alpha ﬃ omega ".repeat(80),
@@ -75,5 +79,124 @@ fn long_ascii_views_match_independent_literal_proofs() {
         let mut expected_ids: Vec<_> = expected.iter().map(|&(_, _, id)| id).collect();
         expected_ids.sort_unstable();
         assert_eq!(ids, expected_ids, "{text:?}");
+    }
+}
+
+#[test]
+fn emoji_ascii_views_preserve_source_ranges() {
+    use matcher_rs::{Matcher, Transform as P};
+
+    for flags in [P::EMOJI, P::VARIANT | P::EMOJI] {
+        let matcher = Matcher::builder()
+            .add_literal(1, flags, "fire")
+            .add_literal(2, flags, "ire")
+            .add_literal(3, flags, "firewoman")
+            .add_literal(4, flags, "woman")
+            .add_literal(5, flags, "thumbs_up")
+            .add_literal(6, flags, "alpha")
+            .add_literal(7, flags, "ALPHA")
+            .add_literal(8, flags, "laptop")
+            .add_expression(9, flags, "fire~veto")
+            .add_expression(10, flags, "alpha&fire~veto")
+            .build()
+            .unwrap();
+        let cases: &[(&str, &[(u32, &str)])] = &[
+            ("猫🔥\u{fe0f}", &[(1, "🔥"), (2, "🔥"), (9, "🔥")]),
+            ("👩\u{200d}💻", &[(4, "👩"), (8, "💻")]),
+            ("👍🏽", &[(5, "👍")]),
+            ("al\u{200d}🏽\u{fe0f}pha", &[(6, "al\u{200d}🏽\u{fe0f}pha")]),
+            (
+                "alpha🔥",
+                &[
+                    (1, "🔥"),
+                    (2, "🔥"),
+                    (6, "alpha"),
+                    (9, "🔥"),
+                    (10, "alpha🔥"),
+                ],
+            ),
+            ("alpha🔥 veto", &[(1, "🔥"), (2, "🔥"), (6, "alpha")]),
+            ("ALPHA", &[(7, "ALPHA")]),
+            ("nothing", &[]),
+        ];
+        for &(doc, expected) in cases {
+            let mut expected: Vec<_> = expected
+                .iter()
+                .map(|&(id, source)| {
+                    let start = doc.find(source).unwrap();
+                    (id, start, start + source.len())
+                })
+                .collect();
+            expected.sort_unstable();
+            let mut actual: Vec<_> = matcher
+                .find_all(doc)
+                .iter()
+                .map(|hit| (hit.id, hit.start, hit.end))
+                .collect();
+            actual.sort_unstable();
+            assert_eq!(actual, expected, "{flags:?} {doc:?}");
+            assert_eq!(matcher.is_match(doc), !expected.is_empty());
+        }
+    }
+}
+
+#[test]
+fn emoji_ascii_proofs_without_name_matches() {
+    use matcher_rs::{Matcher, Transform as P};
+
+    for flags in [P::EMOJI, P::VARIANT | P::EMOJI] {
+        let matcher = Matcher::builder()
+            .add_literal(1, flags, "qzxprobe")
+            .add_literal(2, flags, "kzxgate")
+            .add_expression(3, flags, "qzxprobe&kzxgate~kzxveto")
+            .build()
+            .unwrap();
+        let cases: &[(&str, &[(u32, &str)])] = &[
+            (
+                "猫qzxprobe kzxgate",
+                &[(1, "qzxprobe"), (2, "kzxgate"), (3, "qzxprobe kzxgate")],
+            ),
+            (
+                "qzx\u{200d}🏽\u{fe0f}probe kzxgate",
+                &[
+                    (1, "qzx\u{200d}🏽\u{fe0f}probe"),
+                    (2, "kzxgate"),
+                    (3, "qzx\u{200d}🏽\u{fe0f}probe kzxgate"),
+                ],
+            ),
+            (
+                "qzxprobe kzxgate 🔥 kzxveto",
+                &[(1, "qzxprobe"), (2, "kzxgate")],
+            ),
+            ("🔥 QZXPROBE", &[]),
+        ];
+        for &(doc, expected) in cases {
+            let mut expected: Vec<_> = expected
+                .iter()
+                .map(|&(id, source)| {
+                    let start = doc.find(source).unwrap();
+                    (id, start, start + source.len())
+                })
+                .collect();
+            expected.sort_unstable();
+            let mut actual: Vec<_> = matcher
+                .find_all(doc)
+                .iter()
+                .map(|hit| (hit.id, hit.start, hit.end))
+                .collect();
+            actual.sort_unstable();
+            assert_eq!(actual, expected, "{flags:?} {doc:?}");
+            assert_eq!(
+                matcher.find(doc).map(|h| (h.start, h.end, h.id)),
+                expected
+                    .iter()
+                    .map(|&(id, start, end)| (start, end, id))
+                    .min()
+            );
+            assert_eq!(matcher.is_match(doc), !expected.is_empty());
+            let mut ids = matcher.match_ids(doc);
+            ids.sort_unstable();
+            assert_eq!(ids, expected.iter().map(|hit| hit.0).collect::<Vec<_>>());
+        }
     }
 }

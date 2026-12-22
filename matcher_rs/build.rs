@@ -58,6 +58,23 @@ fn main() {
             );
         }
 
+        if name == "emoji" {
+            // Emoji and ligatures often share the same UTF-8 lead byte.
+            let mut probes = Vec::new();
+            for (&ch, value) in &pairs {
+                if value.is_empty() {
+                    if ch.len_utf8() < 3 {
+                        probes.clear();
+                        break;
+                    }
+                    probes.push(ch.encode_utf8(&mut [0; 4]).as_bytes()[2]);
+                }
+            }
+            probes.sort_unstable();
+            probes.dedup();
+            fs::write(out.join("emoji.delete_probes.rs"), format!("&{probes:?}")).unwrap();
+        }
+
         if name == "normalize" {
             let ascii_lowercase_only =
                 pairs
