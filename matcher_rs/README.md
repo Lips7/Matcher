@@ -13,8 +13,8 @@ use matcher_rs::{Matcher, Transform};
 
 fn main() -> Result<(), matcher_rs::MatcherError> {
     let matcher = Matcher::builder()
-        .add_rule(8, Transform::NONE, "cat|dog&food~spoiled")
-        .add_rule(9, Transform::DELETE | Transform::NORMALIZE, "ab")
+        .add_expression(8, Transform::NONE, "cat|dog&food~spoiled")
+        .add_expression(9, Transform::DELETE | Transform::NORMALIZE, "ab")
         .build()?;
 
     assert!(matcher.is_match("dog food"));
@@ -25,14 +25,17 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 }
 ```
 
-IDs must be unique across all transforms. Both zero and `u32::MAX` are
-valid. Use `Transform::checked(bits)` to validate external flags. The builder
-rejects unknown bits and conflicting romanization modes. `matcher.rule(id)`
+The first valid rule for each ID wins across transforms. Invalid rules and
+duplicates are skipped with one stderr warning showing up to ten examples.
+Building fails if no valid rules remain. Both zero and `u32::MAX` are valid IDs.
+Unknown bits and conflicting romanization modes invalidate that rule.
+Use `Transform::checked(bits)` to validate external flags separately. `matcher.rule(id)`
 returns the original `text`, `kind` (`RuleKind::Literal` or `RuleKind::Expression`),
 ID and transform. Only the text is borrowed.
 
 With the optional `serde` feature, deserialize a list of rules into `Matcher`.
-Each entry requires a unique ID, a transform and exactly one text field.
+Each entry requires an ID, a transform and exactly one text field. Unknown
+fields, duplicate fields and missing fields are rejected.
 Serialization writes rules in ascending ID order. Loading rebuilds the indexes.
 
 ```json
@@ -50,7 +53,7 @@ use matcher_rs::{Matcher, Transform};
 fn main() -> Result<(), matcher_rs::MatcherError> {
     let matcher = Matcher::builder()
         .add_literal(1, Transform::NORMALIZE, "AT&T")
-        .add_rule(2, Transform::NORMALIZE, "phone|mobile&plan~cancel")
+        .add_expression(2, Transform::NORMALIZE, "phone|mobile&plan~cancel")
         .build()?;
     assert_eq!(matcher.match_ids("at&t"), [1]);
     assert!(!matcher.is_match("T ... AT"));
@@ -62,14 +65,16 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 
 `add_literal` treats all characters literally, including braces and `\b`.
 In expressions, `a|b&c` requires either a or b, plus c. A tilde introduces a
-document-wide veto. Equivalent conditions merge after transformation, so
+document-wide veto. Equivalent conditions intersect their limits after transformation, so
 `a&a` means `a` and `x~A~a` under `NORMALIZE` means `x~a`.
+Contradictory limits make the rule invalid.
 
 A suffix on a segment specifies its count. `{n}` means exactly n, `{n,}` at
 least n, and `{n,m}` an inclusive range. The suffix applies to all alternatives
 in the segment. `a|b{2}` accepts `aa`, `ab` and `bb`, and rejects `aba`.
-Use `x&y{0,2}` for at most two y occurrences and `x~y` for none. A veto can
-take a minimum such as `x~y{3,}`. Bounded suffixes on vetoes, `{0,}`, reversed
+Use `x&y{0,2}` for at most two y occurrences and `x~y` for none.
+Bounds are unsigned decimal `u32` values. A finite upper bound must leave
+room for one more occurrence in a `u32`. Counts on vetoes, `{0,}`, reversed
 ranges and rules with no required positive hit are invalid.
 
 Count distinct intervals in a single transformed view. Overlaps count, so
@@ -97,7 +102,7 @@ Combine flags with `|`. The table follows execution order. Flags use a
 | `DIGIT` | 32 | Map individual digits, including 一 and 壹, to ASCII digits |
 | `ROMANIZE` | 64 | Surround each mapped syllable with spaces |
 | `ROMANIZE_COMPACT` | 128 | Concatenate readings, such as 西安 → xian |
-| `EMOJI` | 256 | Map individual emoji to English names and strip configured modifiers |
+| `EMOJI` | 256 | Map emoji to spaced English names and strip configured modifiers |
 
 `DELETE` applies only to input. It preserves a companion view with all other
 selected transforms. Thus `ab` can match `a-b`, while the rule `a-b` still
@@ -107,8 +112,11 @@ normalization.
 Use `NORMALIZE | DIACRITIC` to match `cafe` against `CAFÉ`. Scalar normalization
 cannot compose adjacent code points. `DIGIT` leaves units such as 十 and 京
 intact. Choose at most one romanization mode. Syllable spaces distinguish
-西 from 先 when the rule contains 西. ASCII substrings can still match inside
-readings. Readings are context independent.
+西 from 先 when the rule contains 西. Plain ASCII rules match substrings.
+Generated `ROMANIZE` and `EMOJI` tokens use
+one space on each side, reusing adjacent input spaces. Generated rule edges
+carry implicit word guards. Compact romanization remains unspaced. Readings
+are context independent.
 
 ## Batch and reusable buffers
 
@@ -116,7 +124,7 @@ readings. Readings are context independent.
 use matcher_rs::{Matcher, Transform};
 
 fn main() -> Result<(), matcher_rs::MatcherError> {
-    let matcher = Matcher::builder().add_rule(7, Transform::NONE, "猫").build()?;
+    let matcher = Matcher::builder().add_expression(7, Transform::NONE, "猫").build()?;
     let (mut ids, mut offsets) = (Vec::new(), Vec::new());
     matcher.batch_match_ids_into(&["猫", "", "小猫"], &mut ids, &mut offsets);
     assert_eq!(offsets, [0, 1, 1, 2]);

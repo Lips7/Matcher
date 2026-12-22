@@ -16,20 +16,22 @@ fn main() {
 
     // Both romanization modes share a dictionary and differ only in spacing.
     let mut bmp_mask = vec![0u16; 0x10000];
+    let mut covered = 0;
     for (name, source, flags) in [
-        ("variant", "VARIANT_NORM.txt", T::VARIANT),
-        ("delete", "TEXT-DELETE.txt", T::DELETE),
-        ("normalize", "NORM.txt", T::NORMALIZE),
+        ("variant", "VARIANT.txt", T::VARIANT),
+        ("delete", "DELETE.txt", T::DELETE),
+        ("normalize", "NORMALIZE.txt", T::NORMALIZE),
         ("diacritic", "DIACRITIC.txt", T::DIACRITIC),
         ("confusable", "CONFUSABLE.txt", T::CONFUSABLE),
-        ("number", "NUM-NORM.txt", T::DIGIT),
+        ("digit", "DIGIT.txt", T::DIGIT),
         (
             "romanize",
             "ROMANIZE.txt",
             T::ROMANIZE | T::ROMANIZE_COMPACT,
         ),
-        ("emoji", "EMOJI_NORM.txt", T::EMOJI),
+        ("emoji", "EMOJI.txt", T::EMOJI),
     ] {
+        covered |= flags.bits();
         let mut pairs = BTreeMap::<char, String>::new();
         let input = fs::read_to_string(data.join(source)).expect("read transform data");
         for line in input.lines().filter(|line| !line.is_empty()) {
@@ -45,10 +47,8 @@ fn main() {
             let mut chars = key.chars();
             let ch = chars.next().expect("transform key");
             assert!(chars.next().is_none(), "non-scalar transform key");
-            let value = if name == "romanize" {
-                format!(" {replacement} ")
-            } else if name == "emoji" && !replacement.is_empty() {
-                format!(" {replacement}")
+            let value = if matches!(name, "romanize" | "emoji") && !replacement.is_empty() {
+                format!(" {} ", replacement.trim())
             } else {
                 replacement.to_owned()
             };
@@ -154,4 +154,5 @@ fn main() {
             .collect::<Vec<_>>(),
     )
     .unwrap();
+    assert_eq!(covered, T::MASK);
 }

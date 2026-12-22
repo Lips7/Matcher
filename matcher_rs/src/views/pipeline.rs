@@ -82,6 +82,9 @@ impl Transform {
         limit: usize,
         mut consume: impl FnMut(&[u8]) -> bool,
     ) -> Option<bool> {
+        if self.spaced() {
+            return None;
+        }
         const MAX_STAGES: usize = STAGES.len();
         // Work counts mapping lookups and terminal consumer calls. Terminal
         // replacements are passed through as whole byte slices.
@@ -124,8 +127,39 @@ impl Transform {
         Some(false)
     }
 
-    pub(crate) fn one_stage(self) -> bool {
-        self.bits().count_ones() == 1
+    pub(crate) fn one_scalar_stage(self) -> bool {
+        !self.spaced() && self.bits().count_ones() == 1
+    }
+
+    pub(crate) fn spaced(self) -> bool {
+        self.intersects(Self::ROMANIZE | Self::EMOJI)
+    }
+
+    // Only generated edge padding becomes a boundary requirement. Spaces
+    // supplied by the caller remain part of the search literal.
+    pub(crate) fn rule_literal(self, input: &str) -> (String, bool, bool) {
+        if !self.spaced() {
+            return (self.apply(input).into_owned(), false, false);
+        }
+        let mut text = Cow::Borrowed(input);
+        let mut buffer = TextBuffer::default();
+        let (mut left, mut right) = (false, false);
+        for stage in self.stages() {
+            if stage.spaced() {
+                let mut visible = text
+                    .chars()
+                    .map(|ch| stage.replacement(ch))
+                    .filter(|v| *v != Some(""));
+                left |= visible.clone().next().flatten().is_some();
+                right |= visible.next_back().flatten().is_some();
+            }
+            if let Some(output) = transform_with(&text, stage, &mut buffer) {
+                buffer.recycle(text);
+                text = Cow::Owned(output);
+            }
+        }
+        let literal = &text[usize::from(left)..text.len() - usize::from(right)];
+        (literal.to_owned(), left, right)
     }
 
     pub(crate) fn unchanged_through_delete(self, text: &str) -> bool {

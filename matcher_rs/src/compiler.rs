@@ -124,15 +124,46 @@ impl Group {
     }
 }
 
-impl Compiled {
-    pub(crate) fn build(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
-        specs.sort_unstable_by_key(|s| s.id);
-        if let Some(pair) = specs.windows(2).find(|pair| pair[0].id == pair[1].id) {
-            return Err(MatcherError::DuplicateId { id: pair[0].id });
+#[derive(Default)]
+struct SkippedRules {
+    total: usize,
+    examples: Vec<(RuleId, MatcherError)>,
+}
+
+impl SkippedRules {
+    fn record(&mut self, id: RuleId, error: MatcherError) {
+        self.total += 1;
+        if self.examples.len() < 10 {
+            self.examples.push((id, error));
         }
-        Self::compile(specs)
     }
 
+    fn report(&self) {
+        use std::io::Write;
+        if self.total == 0 {
+            return;
+        }
+        let mut stderr = std::io::stderr().lock();
+        let _ = writeln!(
+            stderr,
+            "WARN matcher: skipped {} rules (showing {})",
+            self.total,
+            self.examples.len()
+        );
+        for (id, error) in &self.examples {
+            match error {
+                MatcherError::InvalidTransform { .. } => {
+                    let _ = writeln!(stderr, "  rule {id}: {error}");
+                }
+                _ => {
+                    let _ = writeln!(stderr, "  {error}");
+                }
+            }
+        }
+    }
+}
+
+impl Compiled {
     pub(crate) fn rule(&self, id: RuleId) -> Option<crate::Rule<'_>> {
         let index = match &self.rules {
             RuleStore::Plain(p) => p.index_of(id)?,
@@ -167,8 +198,12 @@ impl Compiled {
         }
     }
 
-    fn compile(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
-        if let Some(compiled) = plain::try_build(&mut specs)? {
+    pub(crate) fn build(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
+        // Preserve input order for equal IDs. Only a valid rule claims its ID.
+        specs.sort_by_key(|s| s.id);
+        if !specs.windows(2).any(|pair| pair[0].id == pair[1].id)
+            && let Some(compiled) = plain::try_build(&mut specs)?
+        {
             return Ok(compiled);
         }
         if specs.is_empty() {
@@ -180,12 +215,28 @@ impl Compiled {
         let mut pipelines = BTreeMap::<Transform, Vec<usize>>::new();
         let mut has_vetoes = false;
         let mut cross_view_segment_id = 1usize;
+        let mut skipped = SkippedRules::default();
         for spec in specs {
-            let transform = Transform::checked(spec.transform.bits())?;
             let id = spec.id;
-            let literal_pipeline = transform.literal_pipeline();
-            let segments = syntax::parse(spec.kind, &spec.text, literal_pipeline)
-                .map_err(|reason| MatcherError::InvalidRule { id, reason })?;
+            if rules.last().is_some_and(|r: &CompiledRule| r.id == id) {
+                skipped.record(id, MatcherError::DuplicateId { id });
+                continue;
+            }
+            let transform = match Transform::checked(spec.transform.bits()) {
+                Ok(t) => t,
+                Err(error) => {
+                    skipped.record(id, error);
+                    continue;
+                }
+            };
+            let segments = match syntax::parse(spec.kind, &spec.text, transform.literal_pipeline())
+            {
+                Ok(segments) => segments,
+                Err(reason) => {
+                    skipped.record(id, MatcherError::InvalidRule { id, reason });
+                    continue;
+                }
+            };
             let index = rules.len();
             let positive = segments
                 .iter()
@@ -214,6 +265,10 @@ impl Compiled {
                 pipelines.entry(other).or_default().push(index);
             }
             parsed.push(segments);
+        }
+        skipped.report();
+        if rules.is_empty() {
+            return Err(skipped.examples.remove(0).1);
         }
         let mut groups = Vec::with_capacity(pipelines.len());
         for (pipeline, group_rules) in pipelines {

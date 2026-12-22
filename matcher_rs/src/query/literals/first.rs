@@ -62,10 +62,13 @@ fn positional_literal_range(
 }
 
 fn positional_view_range(index: &Index, pipeline: Transform, text: &str) -> Option<Range<usize>> {
-    if text.len() <= PREFIX_BYTES || (!pipeline.one_stage() && text.len() < 8 * 1024) {
+    if pipeline.spaced()
+        || text.len() <= PREFIX_BYTES
+        || (!pipeline.one_scalar_stage() && text.len() < 8 * 1024)
+    {
         // Variant normalization performs better with the projected identity
         // path.
-        if pipeline.one_stage() && pipeline != Transform::VARIANT {
+        if pipeline.one_scalar_stage() && pipeline != Transform::VARIANT {
             return pipeline.with_literal_view(text, |view| {
                 let span = index.first_literal(view)?;
                 Some(if std::ptr::eq(view, text) {
@@ -93,7 +96,7 @@ fn positional_view_range(index: &Index, pipeline: Transform, text: &str) -> Opti
     if !prefix.has_identity_offsets() && index.can_chunk_literal(pipeline, text) {
         return index.chunked_literal_range(pipeline, text);
     }
-    if pipeline.one_stage() {
+    if pipeline.one_scalar_stage() {
         prefix.resume_one_stage(pipeline, text, end);
         index
             .first_literal(&prefix.text)
@@ -206,10 +209,13 @@ impl Compiled {
             // A winner at zero can only be improved by a hit ending no later
             // than its source end. Keep equal ranges eligible for rule ties.
             let text = match &best {
-                Some((prior, _)) if prior.start == 0 => &text[..prior.end],
+                Some((prior, _)) if prior.start == 0 && !group.pipeline.spaced() => {
+                    &text[..prior.end]
+                }
                 _ => text,
             };
             if group.pipeline != Transform::NONE
+                && !group.pipeline.spaced()
                 && text.len() >= 16 * 1024
                 && (!group.single_literal_proof()
                     || best.as_ref().is_some_and(|(prior, _)| prior.end <= 1024))
@@ -251,10 +257,10 @@ mod tests {
     #[test]
     fn first_literal_keeps_later_end_with_earlier_start() {
         let matcher = Matcher::builder()
-            .add_rule(7, Pt::NONE, "abcdef")
-            .add_rule(1, Pt::NONE, "bc")
-            .add_rule(2, Pt::NONE, "cdef")
-            .add_rule(3, Pt::NONE, "z")
+            .add_expression(7, Pt::NONE, "abcdef")
+            .add_expression(1, Pt::NONE, "bc")
+            .add_expression(2, Pt::NONE, "cdef")
+            .add_expression(3, Pt::NONE, "z")
             .build()
             .unwrap();
         let hit = matcher.find("xxabcdef z").unwrap();
@@ -264,10 +270,10 @@ mod tests {
     #[test]
     fn first_literal_preserves_end_and_rule_ties() {
         let matcher = Matcher::builder()
-            .add_rule(9, Pt::NONE, "abc")
-            .add_rule(4, Pt::NONE, "ab")
-            .add_rule(2, Pt::NONE, "ab")
-            .add_rule(1, Pt::NORMALIZE, "abc")
+            .add_expression(9, Pt::NONE, "abc")
+            .add_expression(4, Pt::NONE, "ab")
+            .add_expression(2, Pt::NONE, "ab")
+            .add_expression(1, Pt::NORMALIZE, "abc")
             .build()
             .unwrap();
         let hit = matcher.find("xxabc").unwrap();
@@ -277,9 +283,9 @@ mod tests {
     #[test]
     fn first_literal_compares_projected_expansion_ranges() {
         let matcher = Matcher::builder()
-            .add_rule(2, Pt::NORMALIZE, "ffi")
-            .add_rule(1, Pt::NORMALIZE, "i")
-            .add_rule(3, Pt::NORMALIZE, "f")
+            .add_expression(2, Pt::NORMALIZE, "ffi")
+            .add_expression(1, Pt::NORMALIZE, "i")
+            .add_expression(3, Pt::NORMALIZE, "f")
             .build()
             .unwrap();
         let hit = matcher.find("xﬃ").unwrap();
@@ -308,7 +314,7 @@ mod tests {
             }
             let mut builder = Matcher::builder();
             for (id, word) in words.iter().enumerate() {
-                builder = builder.add_rule(id as u32, Pt::NONE, word.as_str());
+                builder = builder.add_expression(id as u32, Pt::NONE, word.as_str());
             }
             let matcher = builder.build().unwrap();
             let long_miss = "🙂无关".repeat(512);

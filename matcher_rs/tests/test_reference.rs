@@ -72,7 +72,11 @@ fn expression(rule: &[Segment]) -> String {
     for segment in rule {
         {
             if !encoded.is_empty() {
-                encoded.push(if segment.negative { '~' } else { '&' });
+                encoded.push(if segment.negative && segment.repeats == 1 {
+                    '~'
+                } else {
+                    '&'
+                });
             }
             for (i, term) in segment.terms.iter().enumerate() {
                 if i != 0 {
@@ -86,7 +90,9 @@ fn expression(rule: &[Segment]) -> String {
                     encoded.push_str(r"\b");
                 }
             }
-            if segment.repeats > 1 {
+            if segment.negative && segment.repeats > 1 {
+                encoded.push_str(&format!("{{0,{}}}", segment.repeats - 1));
+            } else if segment.repeats > 1 {
                 encoded.push_str(&format!("{{{},}}", segment.repeats));
             }
         }
@@ -166,7 +172,7 @@ fn production_matches_reference_for_every_small_text() {
 
 fn check_reference(mut builder: matcher_rs::MatcherBuilder) {
     for (id, rule) in RULES.iter().enumerate() {
-        builder = builder.add_rule(id as u32, Transform::NONE, expression(rule));
+        builder = builder.add_expression(id as u32, Transform::NONE, expression(rule));
     }
     let matcher = builder.build().unwrap();
 

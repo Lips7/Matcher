@@ -2,7 +2,7 @@ use matcher_rs::{Matcher, MatcherError, RuleError, RuleKind, Transform as T};
 
 fn check(flags: T, expression: &str, text: &str, expected: Option<&str>) {
     let m = Matcher::builder()
-        .add_rule(7, flags, expression)
+        .add_expression(7, flags, expression)
         .build()
         .unwrap();
     let hit = expected.map(|s| {
@@ -41,7 +41,7 @@ fn explicit_counts_and_overlaps() {
         ("a|a{2}", "a", None),
         ("a&a", "a", Some("a")),
         ("x~a~a", "xa", None),
-        ("x~a{2,}", "xa", Some("x")),
+        ("x&a{0,1}", "xa", Some("x")),
         ("a{1,3}&a{2,4}", "aa", Some("aa")),
         ("a{1,3}&a{2,4}", "aaaa", None),
     ] {
@@ -67,9 +67,9 @@ fn counts_apply_per_view_and_normalized_duplicates_are_idempotent() {
 
 #[test]
 fn upper_bounds_observe_late_vetoes_in_mixed_plans() {
-    let mut b = Matcher::builder().add_rule(0, T::NONE, "x{2}");
+    let mut b = Matcher::builder().add_expression(0, T::NONE, "x{2}");
     for id in 1..32 {
-        b = b.add_rule(id, T::NORMALIZE, "x{2}").add_literal(
+        b = b.add_expression(id, T::NORMALIZE, "x{2}").add_literal(
             100 + id,
             T::NONE,
             format!("missing{id}"),
@@ -103,11 +103,12 @@ fn invalid_bounds_fail_and_literal_braces_round_trip() {
         "x}",
         "x{",
         "x~y{2}",
+        "x~y{2,}",
         "x{18446744073709551616}",
     ] {
         assert!(
             matches!(
-                Matcher::builder().add_rule(1, T::NONE, expr).build(),
+                Matcher::builder().add_expression(1, T::NONE, expr).build(),
                 Err(MatcherError::InvalidRule {
                     reason: RuleError::InvalidCount,
                     ..
@@ -118,7 +119,7 @@ fn invalid_bounds_fail_and_literal_braces_round_trip() {
     }
     for expr in ["x{0}", "x{0,2}", "x{0,0}~y"] {
         assert!(matches!(
-            Matcher::builder().add_rule(1, T::NONE, expr).build(),
+            Matcher::builder().add_expression(1, T::NONE, expr).build(),
             Err(MatcherError::InvalidRule {
                 reason: RuleError::MissingPositiveSegment,
                 ..
@@ -127,11 +128,29 @@ fn invalid_bounds_fail_and_literal_braces_round_trip() {
     }
     let m = Matcher::builder()
         .add_literal(1, T::NONE, "a{2}")
-        .add_rule(2, T::NONE, "a{2}")
+        .add_expression(2, T::NONE, "a{2}")
         .build()
         .unwrap();
     assert_eq!(m.rule(1).unwrap().kind, RuleKind::Literal);
     assert_eq!(m.rule(2).unwrap().kind, RuleKind::Expression);
     assert_eq!(m.match_ids("a{2}"), [1]);
     assert_eq!(m.match_ids("aa"), [2]);
+}
+
+#[test]
+fn equivalent_conditions_intersect_after_normalization() {
+    for expr in ["a~a", "A~a", "a{2}&a{3}", "a|b{2,}&b|a{0,1}"] {
+        assert!(matches!(
+            Matcher::builder()
+                .add_expression(1, T::NORMALIZE, expr)
+                .build(),
+            Err(MatcherError::InvalidRule {
+                reason: RuleError::Unsatisfiable,
+                ..
+            })
+        ));
+    }
+    check(T::NORMALIZE, "A{1,3}&a{2,}", "aa", Some("aa"));
+    check(T::NORMALIZE, "A{1,3}&a{2,}", "a", None);
+    check(T::NORMALIZE, "A{1,3}&a{2,}", "aaaa", None);
 }

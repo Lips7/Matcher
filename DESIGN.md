@@ -31,8 +31,10 @@ flowchart LR
 The [builder](matcher_rs/src/builder.rs) collects literal and expression rules.
 With `serde`, [deserialization](matcher_rs/src/compiler/table.rs) streams flat
 records to the same builder. Each row has an ID, a transform and either
-`literal` or `expression`. The compiler rejects duplicate IDs, unknown transform
-bits and conflicting romanization modes before choosing a query plan.
+`literal` or `expression`. The compiler skips invalid rules and duplicate IDs, keeping the first valid
+entry for each ID. It emits one stderr warning with up to ten examples and
+fails if no valid rule remains. Unknown bits and conflicting romanization modes
+make a rule invalid. JSON rejects unknown, duplicate or missing fields.
 Python pickle and Java serialization write rules in ascending ID order.
 Restoring a matcher recompiles it.
 Java rejects unpaired UTF-16 surrogates before encoding rules and input.
@@ -84,15 +86,16 @@ every build attempt. The Rust compiler checks global ID uniqueness.
 
 The [parser](matcher_rs/src/syntax.rs) interprets only expressions. Each
 alternative is transformed, identical literals merge their allowed edge classes,
-and equivalent segments keep the strongest minimum and tightest maximum.
+and equivalent segments intersect their limits. Contradictory limits make
+the rule invalid. A veto checks absence only and cannot carry a count.
 A word edge fails when both adjacent Unicode scalars are alphanumeric or
 underscore. A positive minimum supplies the proof. An inclusive maximum m
-becomes a veto at m + 1. This lets the existing counters enforce exact and
-bounded counts without expanding a pattern n times. A match subject to an
+becomes a veto at m + 1. Counters enforce exact and bounded counts without
+expanding a pattern n times. A match subject to an
 upper bound must survive the entire document. Each view counts its own
 intervals. Any view may veto, and different positive segments may use
 different views. A rule with no positive minimum has no position proof and
-fails construction.
+is skipped.
 
 ## Compilation and plans
 
@@ -162,19 +165,21 @@ non-ASCII lookalikes to lowercase Latin letters. Digit converts digit characters
 and selected Chinese digits individually. It does no arithmetic on units.
 
 For text beginning with a non-ASCII scalar, three or more of Normalize,
-Diacritic, Confusable and Number can share one output buffer when no other
+Diacritic, Confusable and Digit can share one output buffer when no other
 stage is enabled. Each replacement passes through the remaining folds in
 order. Queries requiring source positions retain the staged projection.
-The two romanization modes share a dictionary. Compact readings omit one
-padding space on each side, including in the necessary-substring filter.
+The two romanization modes share a dictionary. Romanize and Emoji surround
+generated tokens with one ASCII space on each side, reusing adjacent input
+spaces. Generated rule edges carry implicit word guards. Plain ASCII rules
+retain substring matching. Compact readings omit padding, including in the
+necessary-substring filter.
 
 Emoji reserves its source characters during Delete and Normalize. Those
 stages cannot share an ordinary deletion or normalization prefix. The
 necessary-substring filter falls back to exact evaluation for these groups.
 For example, a rule `a🔥b` can match `a-🔥b` with Delete and Emoji.
 
-Delete also
-supplies a companion view without deletion, and literals are compiled without the
+Delete also supplies a companion view without deletion, and literals are compiled without the
 Delete stage so punctuation in rules remains searchable. For example, `ab&a-b` on
 `中a-b` obtains `ab` from the deleted view and `a-b` from the original. Both project
 to source bytes 3..6.
@@ -190,7 +195,8 @@ most 64 rules when a nonliteral group and romanization are present. The
 [filter](matcher_rs/src/views/mapping/required.rs) selects one required positive
 segment per rule and includes a two- or three-scalar substring of every alternative
 in every eligible view. At most 32 distinct pipeline and substring pairs are
-allowed. Composed scalar mappings update shared prefix masks in one source pass. A
+allowed. Keys containing spaces in Romanize or Emoji views bypass this filter
+because adjacent characters determine separator placement. Composed scalar mappings update shared prefix masks in one source pass. A
 miss proves no rule can match. A possible hit or non-BMP scalar falls back to exact
 evaluation.
 

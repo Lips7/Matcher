@@ -4,7 +4,7 @@ mod check;
 
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
-use matcher_rs::{Matcher, Transform};
+use matcher_rs::Matcher;
 
 #[derive(Arbitrary, Debug)]
 struct FuzzInput {
@@ -15,9 +15,9 @@ struct FuzzInput {
 }
 
 fuzz_target!(|input: FuzzInput| {
-    let transform = Transform::from_bits_truncate(input.transform_bits);
+    let transform = input.transform_bits & 0x1ff;
     let Ok(matcher) = Matcher::builder()
-        .add_rule(input.rule_id, transform, input.pattern)
+        .add_expression(input.rule_id, transform, input.pattern)
         .build()
     else {
         return;

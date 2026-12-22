@@ -44,7 +44,7 @@ pub(super) static EMOJI: Mapping = mapping!("emoji", Transform::EMOJI.bits());
 
 pub(super) static DIACRITIC: Mapping = mapping!("diacritic", Transform::DIACRITIC.bits());
 pub(super) static CONFUSABLE: Mapping = mapping!("confusable", Transform::CONFUSABLE.bits());
-pub(super) static DIGIT: Mapping = mapping!("number", Transform::DIGIT.bits());
+pub(super) static DIGIT: Mapping = mapping!("digit", Transform::DIGIT.bits());
 pub(super) static DELETE_KEEP_EMOJI: Mapping = Mapping {
     protect_emoji: true,
     ..DELETE
@@ -94,10 +94,10 @@ impl Transform {
             if mask == 0 {
                 continue;
             }
-            for stage in Self::from_bits_retain(mask).stages() {
+            for stage in Self(mask).stages() {
                 if let Some(value) = stage.replacement(ch) {
                     output.push_str(&text[cursor..offset]);
-                    let rest = Self::from_bits_retain(self.bits() & !(stage.bit | (stage.bit - 1)));
+                    let rest = Self(self.bits() & !(stage.bit | (stage.bit - 1)));
                     if rest.is_empty() {
                         output.push_str(value);
                     } else {
@@ -322,11 +322,49 @@ impl Replacement {
     }
 }
 
+impl Mapping {
+    pub(super) fn spaced(&self) -> bool {
+        Transform(self.bit).spaced()
+    }
+}
+
+// Generated separators share an adjacent space. Source spaces always retain
+// their original spans, including spaces after a deleted joiner.
+fn contextual_edits(
+    text: &str,
+    stage: &'static Mapping,
+) -> impl Iterator<Item = (usize, usize, &'static str)> {
+    let mut cursor = 0;
+    let mut space = false;
+    edits(text, stage).map(move |(start, end, mut value)| {
+        if stage.spaced() {
+            if start != cursor {
+                space = text[..start].ends_with(' ');
+            }
+            if !value.is_empty() {
+                if space {
+                    value = &value[1..];
+                }
+                let next = text[end..]
+                    .chars()
+                    .find(|&ch| stage.replacement(ch) != Some(""));
+                if next == Some(' ') {
+                    value = &value[..value.len() - 1];
+                }
+                space = value.ends_with(' ');
+            }
+            cursor = end;
+        }
+        (start, end, value)
+    })
+}
+
 pub(super) fn projected_edits(
     text: &str,
     stage: &'static Mapping,
 ) -> impl Iterator<Item = (usize, usize, Replacement)> {
-    edits(text, stage).map(move |(start, end, value)| (start, end, Replacement { value, stage }))
+    contextual_edits(text, stage)
+        .map(move |(start, end, value)| (start, end, Replacement { value, stage }))
 }
 
 pub(super) fn edits<'a>(
@@ -378,7 +416,7 @@ pub(super) fn transform_with(
     if !stage.ascii_keys && text.is_ascii() {
         return None;
     }
-    let mut changes = edits(text, stage);
+    let mut changes = contextual_edits(text, stage);
     let mut edit = changes.next()?;
     // Romanization often expands text. Reserve extra space within the cache
     // limit.
@@ -437,11 +475,25 @@ mod tests {
     fn scalar_transform(text: &str, stage: &Mapping) -> Option<String> {
         let mut changed = false;
         let mut output = String::new();
+        let mut generated_space = false;
         for ch in text.chars() {
             if let Some(value) = stage.replacement(ch) {
                 changed = true;
-                output.push_str(value);
+                if stage.spaced() && !value.is_empty() {
+                    output.push_str(if output.ends_with(' ') {
+                        value.trim_start()
+                    } else {
+                        value
+                    });
+                    generated_space = true;
+                } else {
+                    output.push_str(value);
+                }
             } else {
+                if generated_space && ch == ' ' {
+                    output.pop();
+                }
+                generated_space = false;
                 output.push(ch);
             }
         }
@@ -521,7 +573,7 @@ mod tests {
     fn romanize_variants_share_values_with_distinct_spacing() {
         for (text, spaced, plain) in [
             ("中a文", " zhong a wen ", "zhongawen"),
-            ("かな", " ka  na ", "kana"),
+            ("かな", " ka na ", "kana"),
             ("😀", "😀", "😀"),
         ] {
             assert_eq!(Transform::ROMANIZE.apply(text), spaced);

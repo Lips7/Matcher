@@ -162,6 +162,9 @@ fn required_filter(groups: &[Group], parsed: &[Vec<Segment>]) -> Option<Required
                 let n = term.literal.chars().count();
                 let start = n.saturating_sub(3) / 2;
                 let key = term.literal.chars().skip(start).take(3).collect::<Vec<_>>();
+                if group.pipeline.spaced() && key.contains(&' ') {
+                    return None;
+                }
                 keys.insert((group.pipeline, key));
                 if keys.len() > 32 {
                     return None;
@@ -187,10 +190,10 @@ mod tests {
     #[test]
     fn filter_requires_a_witness_in_any_eligible_view() {
         let mut matcher = Matcher::builder()
-            .add_rule(1, P::ROMANIZE_COMPACT, "天气|日历")
-            .add_rule(2, P::DELETE, "a-b&ab~cancel")
-            .add_rule(3, P::NORMALIZE, "ffi{2,}~bad")
-            .add_rule(4, P::VARIANT | P::DELETE | P::NORMALIZE, "臺灣&中國")
+            .add_expression(1, P::ROMANIZE_COMPACT, "天气|日历")
+            .add_expression(2, P::DELETE, "a-b&ab~cancel")
+            .add_expression(3, P::NORMALIZE, "ffi{2,}~bad")
+            .add_expression(4, P::VARIANT | P::DELETE | P::NORMALIZE, "臺灣&中國")
             .build()
             .unwrap();
         assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));

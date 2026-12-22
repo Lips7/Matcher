@@ -53,7 +53,7 @@ DELETE_CATEGORIES = frozenset(
         "Zs",
     }
 )
-VARIANT_NORM_CONFIGS = ("t2s", "tw2s", "hk2s")
+VARIANT_CONFIGS = ("t2s", "tw2s", "hk2s")
 
 UNIHAN_ZIP_URL = "https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip"
 CONFUSABLES_URL = "https://www.unicode.org/Public/security/15.1.0/confusables.txt"
@@ -309,11 +309,11 @@ def _download_confusables() -> dict[int, str]:
 # VariantNorm: OpenCC, Unihan simplified variants and half-width katakana
 # ---------------------------------------------------------------------------
 
-def build_variant_norm_map(chars: list[str]) -> dict[str, str]:
+def build_variant_map(chars: list[str]) -> dict[str, str]:
     # 1. Chinese Traditional → Simplified (existing, highest priority)
-    converters = {config: opencc.OpenCC(config) for config in VARIANT_NORM_CONFIGS}
+    converters = {config: opencc.OpenCC(config) for config in VARIANT_CONFIGS}
     mapping: dict[str, str] = {}
-    for config in VARIANT_NORM_CONFIGS:
+    for config in VARIANT_CONFIGS:
         converter = converters[config]
         for char in chars:
             if char in mapping:
@@ -369,11 +369,11 @@ def collapse_variants(mapping: dict[str, str]) -> dict[str, str]:
 # Delete and independent normalization maps
 # ---------------------------------------------------------------------------
 
-def build_text_delete_codepoints(chars: list[str]) -> list[int]:
+def build_delete_codepoints(chars: list[str]) -> list[int]:
     return [ord(char) for char in chars if unicodedata.category(char) in DELETE_CATEGORIES]
 
 
-def build_norm_map(chars: list[str]) -> dict[str, str]:
+def build_normalize_map(chars: list[str]) -> dict[str, str]:
     mapping = {}
     for char in chars:
         normalized = unicodedata.normalize("NFKC", char).casefold()
@@ -399,7 +399,7 @@ def build_confusable_map() -> dict[str, str]:
     return {chr(cp): target.casefold() for cp, target in _download_confusables().items()}
 
 
-def build_num_norm_map(chars: list[str]) -> dict[str, str]:
+def build_digit_map(chars: list[str]) -> dict[str, str]:
     mapping: dict[str, str] = {}
     for char in chars:
         try:
@@ -520,7 +520,7 @@ def _to_snake_case(name: str) -> str:
     return "_".join(name.lower().split())
 
 
-def build_emoji_norm_map() -> dict[str, str]:
+def build_emoji_map() -> dict[str, str]:
     xml_text = _download_cldr_annotations()
     cldr_tts = _parse_cldr_tts(xml_text)
 
@@ -575,31 +575,31 @@ def collect_outputs(root: Path) -> tuple[dict[Path, str], dict[str, str | dict[s
     chars = iter_scalar_chars()
     process_map_dir = root / "matcher_rs" / "process_map"
 
-    variant_norm = build_variant_norm_map(chars)
-    text_delete = build_text_delete_codepoints(chars)
-    num_norm = build_num_norm_map(chars)
-    norm = build_norm_map(chars)
+    variant = build_variant_map(chars)
+    delete = build_delete_codepoints(chars)
+    digit = build_digit_map(chars)
+    normalize = build_normalize_map(chars)
     diacritic = build_diacritic_map(chars)
     confusable = build_confusable_map()
     romanize = build_romanize_map()
-    emoji_norm = build_emoji_norm_map()
+    emoji = build_emoji_map()
 
     for name, mapping in (
-        ("variant_norm", variant_norm), ("norm", norm), ("diacritic", diacritic),
-        ("confusable", confusable), ("num_norm", num_norm),
-        ("romanize", romanize), ("emoji_norm", emoji_norm),
+        ("variant", variant), ("normalize", normalize), ("diacritic", diacritic),
+        ("confusable", confusable), ("digit", digit),
+        ("romanize", romanize), ("emoji", emoji),
     ):
         audit_idempotence(name, mapping)
 
     outputs = {
-        process_map_dir / "VARIANT_NORM.txt": render_mapping(variant_norm),
-        process_map_dir / "TEXT-DELETE.txt": render_codepoints(text_delete),
-        process_map_dir / "NORM.txt": render_mapping(norm),
+        process_map_dir / "VARIANT.txt": render_mapping(variant),
+        process_map_dir / "DELETE.txt": render_codepoints(delete),
+        process_map_dir / "NORMALIZE.txt": render_mapping(normalize),
         process_map_dir / "DIACRITIC.txt": render_mapping(diacritic),
         process_map_dir / "CONFUSABLE.txt": render_mapping(confusable),
-        process_map_dir / "NUM-NORM.txt": render_mapping(num_norm),
+        process_map_dir / "DIGIT.txt": render_mapping(digit),
         process_map_dir / "ROMANIZE.txt": render_mapping(romanize),
-        process_map_dir / "EMOJI_NORM.txt": render_mapping(emoji_norm),
+        process_map_dir / "EMOJI.txt": render_mapping(emoji),
     }
 
     manifest = {
@@ -609,35 +609,35 @@ def collect_outputs(root: Path) -> tuple[dict[Path, str], dict[str, str | dict[s
             "opencc": importlib.metadata.version("opencc"),
             "pypinyin": importlib.metadata.version("pypinyin"),
         },
-        "variant_norm_configs": list(VARIANT_NORM_CONFIGS),
-        "variant_norm_sources": [
+        "variant_configs": list(VARIANT_CONFIGS),
+        "variant_sources": [
             "opencc",
             "unihan_simplified_variant",
             "halfwidth_katakana",
         ],
-        "norm_sources": [
+        "normalize_sources": [
             "nfkc_casefold",
         ],
         "diacritic_sources": ["latin_nfd", "combining_marks_0300_036f"],
         "confusable_sources": ["unicode_confusables_ascii_latin"],
-        "num_norm_sources": ["unicode_digit", "chinese_digit_allowlist"],
+        "digit_sources": ["unicode_digit", "chinese_digit_allowlist"],
         "source_sha256": SOURCE_SHA256,
         "romanize_sources": [
             "pypinyin",
             "kana_romaji",
             "korean_rr",
         ],
-        "emoji_norm_sources": ["cldr_annotations_en"],
+        "emoji_sources": ["cldr_annotations_en"],
         "delete_categories": sorted(DELETE_CATEGORIES),
         "counts": {
-            "variant_norm": len(variant_norm),
-            "text_delete": len(text_delete),
-            "norm": len(norm),
+            "variant": len(variant),
+            "delete": len(delete),
+            "normalize": len(normalize),
             "diacritic": len(diacritic),
             "confusable": len(confusable),
-            "num_norm": len(num_norm),
+            "digit": len(digit),
             "romanize": len(romanize),
-            "emoji_norm": len(emoji_norm),
+            "emoji": len(emoji),
         },
     }
     outputs[process_map_dir / "manifest.json"] = (

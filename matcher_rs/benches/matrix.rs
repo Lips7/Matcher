@@ -58,7 +58,7 @@ fn main() {
                 .fold(
                     Matcher::builder(),
                     |builder, (transform, id, expression)| {
-                        builder.add_rule(*id, *transform, expression.as_str())
+                        builder.add_expression(*id, *transform, expression.as_str())
                     },
                 )
                 .build()

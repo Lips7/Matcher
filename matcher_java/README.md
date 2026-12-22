@@ -25,15 +25,16 @@ For other deployments, set `-Djava.library.path` to the JNI library directory.
 
 ## Usage
 
-Use `Transform.NORMALIZE | Transform.DIACRITIC` to combine flags. See [Choosing transforms](../matcher_rs/README.md#choosing-transforms)
+Use `Transform.NORMALIZE | Transform.DIACRITIC` to combine flags. See [Transform and expression semantics](../matcher_rs/README.md)
 for their behavior and execution order.
 
 ### Matcher
 
 The builder accepts globally unique unsigned 32-bit rule IDs represented by Java
 `long`. The matcher owns native memory and supports try-with-resources.
-Each build clears the builder, including when compilation fails. Duplicate IDs
-are rejected during compilation.
+Each build clears the builder, including when compilation fails. Invalid rules
+and duplicate IDs are skipped with a warning on stderr. The first valid rule
+for each ID wins. Building with no valid rules fails.
 
 ```java
 import com.matcherjava.Matcher;
@@ -41,8 +42,8 @@ import com.matcherjava.MatcherBuilder;
 import com.matcherjava.extensiontypes.Transform;
 
 try (Matcher matcher = new MatcherBuilder()
-    .addRule(1, Transform.NONE, "hello&world")
-    .addRule(2, Transform.DELETE, "你好")
+    .addExpression(1, Transform.NONE, "hello&world")
+    .addExpression(2, Transform.DELETE, "你好")
     .build()) {
     boolean matched = matcher.isMatch("hello,world");
     var anyId = matcher.findAny("hello,world"); // OptionalLong
@@ -59,11 +60,11 @@ rule, in unspecified order. Rule metadata contains the original text, kind and t
 Transform masks must contain only known bits. NONE is zero. ROMANIZE and
 ROMANIZE_COMPACT cannot be combined. Java strings with unpaired UTF-16 surrogates are rejected.
 
-Java serialization exports the native rule table on demand and recompiles it
+Java serialization exports the native rule list on demand and recompiles it
 when read. The matcher must be open when serialized. Native state is never
 serialized.
 
-A serialized table can also be passed to `new Matcher(byte[])`. Its JSON
+A serialized list can also be passed to `new Matcher(byte[])`. Its JSON
 shape is an array of rules with either a literal or an expression.
 
 ```json

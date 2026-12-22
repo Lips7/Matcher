@@ -22,7 +22,7 @@ fn mixed_literals_agree_with_substring_model() {
         .iter()
         .enumerate()
         .fold(Matcher::builder(), |builder, (id, word)| {
-            builder.add_rule(id as u32, Transform::NONE, word)
+            builder.add_expression(id as u32, Transform::NONE, word)
         })
         .build()
         .unwrap();

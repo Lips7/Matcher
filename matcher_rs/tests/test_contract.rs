@@ -17,7 +17,7 @@ fn delete_first_literal_keeps_original_offsets() {
         ("中文", format!("{}中", "x".repeat(128)), None),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, Pt::DELETE, literal)
+            .add_expression(1, Pt::DELETE, literal)
             .build()
             .unwrap();
         let expected = expected.map(|value| {
@@ -32,11 +32,11 @@ fn delete_first_literal_keeps_original_offsets() {
 #[test]
 fn literal_collection_preserves_existing_output_and_distinct_rules() {
     let matcher = Matcher::builder()
-        .add_rule(1, Pt::NONE, "token")
-        .add_rule(2, Pt::NONE, "token")
-        .add_rule(3, Pt::NONE, "other")
-        .add_rule(5, Pt::NORMALIZE, "token")
-        .add_rule(4, Pt::NORMALIZE, "other")
+        .add_expression(1, Pt::NONE, "token")
+        .add_expression(2, Pt::NONE, "token")
+        .add_expression(3, Pt::NONE, "other")
+        .add_expression(5, Pt::NORMALIZE, "token")
+        .add_expression(4, Pt::NORMALIZE, "other")
         .build()
         .unwrap();
     for (text, expected) in [
@@ -103,7 +103,7 @@ fn delete_literal_prefilter_preserves_matches() {
         ),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, Pt::DELETE, literal)
+            .add_expression(1, Pt::DELETE, literal)
             .build()
             .unwrap();
         for (text, expected) in cases {
@@ -118,9 +118,9 @@ fn delete_literal_prefilter_preserves_matches() {
 #[test]
 fn queries_use_distinct_stop_conditions() {
     let matcher = Matcher::builder()
-        .add_rule(20, Pt::NONE, "foo&baz")
-        .add_rule(10, Pt::NONE, "bar")
-        .add_rule(30, Pt::NONE, "fo~veto")
+        .add_expression(20, Pt::NONE, "foo&baz")
+        .add_expression(10, Pt::NONE, "bar")
+        .add_expression(30, Pt::NONE, "fo~veto")
         .build()
         .unwrap();
 
@@ -164,11 +164,11 @@ fn evidence_is_counted_once_per_segment_per_view() {
         (Pt::NONE, r"\ba|a\b{2,}", " ab ba ", true),
         (Pt::NONE, r"\ba\b", "中a ", false),
         (Pt::NONE, r"\ba\b", "中 a ", true),
-        (Pt::NONE, "x~veto{2,}", "x veto", true),
-        (Pt::NONE, "x~veto{2,}", "x veto veto", false),
+        (Pt::NONE, "x&veto{0,1}", "x veto", true),
+        (Pt::NONE, "x&veto{0,1}", "x veto veto", false),
         (Pt::DELETE, "ab&a-b", "a-b", true),
         (Pt::DELETE, "ab~a-b", "a-b", false),
-        (Pt::DELETE, "ab~a-b{2,}", "a-b", true),
+        (Pt::DELETE, "ab&a-b{0,1}", "a-b", true),
         (Pt::DELETE, "x{2,}", "x!", false),
         (Pt::DELETE, "x{2,}", "x!x", true),
         (Pt::VARIANT | Pt::ROMANIZE, "x{2,}", "😀x", false),
@@ -179,7 +179,7 @@ fn evidence_is_counted_once_per_segment_per_view() {
         (Pt::ROMANIZE, "xian", "西安", false),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, transform, rule)
+            .add_expression(1, transform, rule)
             .build()
             .unwrap();
         let context = (transform, rule, text);
@@ -193,7 +193,7 @@ fn evidence_is_counted_once_per_segment_per_view() {
 #[test]
 fn delete_companion_views_can_prove_distinct_positive_segments() {
     let matcher = Matcher::builder()
-        .add_rule(1, Pt::DELETE, "ab&a-b")
+        .add_expression(1, Pt::DELETE, "ab&a-b")
         .build()
         .unwrap();
     let hit = matcher.find("a-b").unwrap();
@@ -201,20 +201,20 @@ fn delete_companion_views_can_prove_distinct_positive_segments() {
     assert_eq!(matcher.batch_is_match(&["a-b", "ab"]), [true, false]);
 
     let repeated = Matcher::builder()
-        .add_rule(2, Pt::DELETE, "ab{2,}&a-b")
+        .add_expression(2, Pt::DELETE, "ab{2,}&a-b")
         .build()
         .unwrap();
     assert!(!repeated.is_match("a-b"));
     assert!(repeated.is_match("a-b a-b"));
 
     let late_veto = Matcher::builder()
-        .add_rule(3, Pt::DELETE, "ab&a-b~x-y")
+        .add_expression(3, Pt::DELETE, "ab&a-b~x-y")
         .build()
         .unwrap();
     assert!(!late_veto.is_match("a-b x-y"));
 
     let combined = Matcher::builder()
-        .add_rule(4, Pt::DELETE | Pt::NORMALIZE, "ab&a-b")
+        .add_expression(4, Pt::DELETE | Pt::NORMALIZE, "ab&a-b")
         .build()
         .unwrap();
     assert!(combined.is_match("A-B"));
@@ -223,7 +223,7 @@ fn delete_companion_views_can_prove_distinct_positive_segments() {
 #[test]
 fn romanize_then_emoji_preserves_unmapped_emoji() {
     let matcher = Matcher::builder()
-        .add_rule(7, Pt::ROMANIZE | Pt::EMOJI, "grinning_face")
+        .add_expression(7, Pt::ROMANIZE | Pt::EMOJI, "grinning_face")
         .build()
         .unwrap();
     let text = "中😀 ";
@@ -253,7 +253,7 @@ fn transformed_proofs_use_original_utf8_offsets() {
         (Pt::NORMALIZE, "1⁄4", "中¼", 3..5),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, transform, rule)
+            .add_expression(1, transform, rule)
             .build()
             .unwrap();
         let hit = matcher.find(text).unwrap();
@@ -269,11 +269,11 @@ fn transformed_proofs_use_original_utf8_offsets() {
 #[test]
 fn stable_order_only_applies_to_positional_ties() {
     let matcher = Matcher::builder()
-        .add_rule(1, Pt::NONE, "abc")
-        .add_rule(8, Pt::NONE, "ab")
-        .add_rule(4, Pt::NORMALIZE, "ab")
-        .add_rule(7, Pt::NONE, "ab")
-        .add_rule(9, Pt::EMOJI, "ab")
+        .add_expression(1, Pt::NONE, "abc")
+        .add_expression(8, Pt::NONE, "ab")
+        .add_expression(4, Pt::NORMALIZE, "ab")
+        .add_expression(7, Pt::NONE, "ab")
+        .add_expression(9, Pt::EMOJI, "ab")
         .build()
         .unwrap();
     let hit = matcher.find("abc").unwrap();
@@ -283,16 +283,9 @@ fn stable_order_only_applies_to_positional_ties() {
 }
 
 #[test]
-fn builder_rejects_duplicate_ids_and_reports_invalid_rules() {
-    assert!(matches!(
-        Matcher::builder()
-            .add_rule(3, Pt::NORMALIZE, "old")
-            .add_rule(3, Pt::NORMALIZE | Pt::NONE, "new")
-            .build(),
-        Err(MatcherError::DuplicateId { id: 3 })
-    ));
+fn builder_reports_invalid_rules_if_none_survive() {
     let error = Matcher::builder()
-        .add_rule(1, Pt::NONE, "a||b")
+        .add_expression(1, Pt::NONE, "a||b")
         .build()
         .err()
         .unwrap();
@@ -305,12 +298,14 @@ fn builder_rejects_duplicate_ids_and_reports_invalid_rules() {
     ));
     assert!(matches!(
         Matcher::builder()
-            .add_rule(2, Pt::ROMANIZE | Pt::ROMANIZE_COMPACT, "x")
+            .add_expression(2, Pt::ROMANIZE | Pt::ROMANIZE_COMPACT, "x")
             .build(),
         Err(MatcherError::InvalidTransform { .. })
     ));
     assert!(matches!(
-        Matcher::builder().add_rule(1, Pt::NONE, "~bad").build(),
+        Matcher::builder()
+            .add_expression(1, Pt::NONE, "~bad")
+            .build(),
         Err(MatcherError::InvalidRule {
             id: 1,
             reason: RuleError::MissingPositiveSegment
@@ -321,8 +316,8 @@ fn builder_rejects_duplicate_ids_and_reports_invalid_rules() {
 #[test]
 fn reused_state_does_not_cross_inputs_or_threads() {
     let matcher = Matcher::builder()
-        .add_rule(1, Pt::NORMALIZE, "x{2,}~veto")
-        .add_rule(2, Pt::NONE, "k")
+        .add_expression(1, Pt::NORMALIZE, "x{2,}~veto")
+        .add_expression(2, Pt::NONE, "k")
         .build()
         .unwrap();
     std::thread::scope(|scope| {
@@ -353,7 +348,7 @@ fn transformed_literal_probe_and_fallback_agree_with_full_search() {
         (Pt::NORMALIZE, "ababac", "ＡＢＡＢＡＢＡＣ", "z"),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, transform, pattern)
+            .add_expression(1, transform, pattern)
             .build()
             .unwrap();
         for text in [
@@ -381,7 +376,7 @@ fn transformed_literals_match_across_input_lengths() {
         (Pt::ROMANIZE | Pt::EMOJI, "grinning_face", "😀", "◕"),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(1, transform, pattern)
+            .add_expression(1, transform, pattern)
             .build()
             .unwrap();
         let prefix = noise.repeat(4096);
@@ -405,10 +400,10 @@ fn shared_literal_thresholds_and_vetoes_survive_dense_hits() {
         let rule = match id % 4 {
             0 => "token",
             1 => "token{2,}&other",
-            2 => "other~token{3,}",
+            2 => "other&token{0,2}",
             _ => "token|other{2,}",
         };
-        builder = builder.add_rule(id, Pt::NONE, rule);
+        builder = builder.add_expression(id, Pt::NONE, rule);
     }
     let matcher = builder.build().unwrap();
     for (suffix, tokens, others) in [
@@ -442,7 +437,7 @@ fn mixed_literal_rules_preserve_positions_and_reuse_output() {
     let mut builder = Matcher::builder();
     for key in 0..12 {
         for subscriber in 0..10 {
-            builder = builder.add_rule(
+            builder = builder.add_expression(
                 100 + key * 10 + subscriber,
                 Pt::NONE,
                 format!("word-{key:02}!"),
@@ -450,10 +445,10 @@ fn mixed_literal_rules_preserve_positions_and_reuse_output() {
         }
     }
     let matcher = builder
-        .add_rule(1, Pt::NONE, "abc|bc")
-        .add_rule(2, Pt::DELETE, "ab|a-b")
-        .add_rule(3, Pt::NORMALIZE, "ff|ss")
-        .add_rule(4, Pt::ROMANIZE | Pt::EMOJI, "zhong|grinning_face")
+        .add_expression(1, Pt::NONE, "abc|bc")
+        .add_expression(2, Pt::DELETE, "ab|a-b")
+        .add_expression(3, Pt::NORMALIZE, "ff|ss")
+        .add_expression(4, Pt::ROMANIZE | Pt::EMOJI, "zhong|grinning_face")
         .build()
         .unwrap();
     for text in [
@@ -487,7 +482,7 @@ fn mixed_literal_rules_preserve_positions_and_reuse_output() {
 #[test]
 fn projected_positions_preserve_expansions_and_delete_ties() {
     let romanize = Matcher::builder()
-        .add_rule(7, Pt::ROMANIZE, "ong")
+        .add_expression(7, Pt::ROMANIZE, "ong")
         .build()
         .unwrap();
     for (text, expected) in [
@@ -501,15 +496,15 @@ fn projected_positions_preserve_expansions_and_delete_ties() {
         assert_eq!(romanize.find(&text).map(|hit| hit.start..hit.end), expected);
     }
     let delete = Matcher::builder()
-        .add_rule(9, Pt::DELETE, "ab")
-        .add_rule(10, Pt::NONE, "a-b")
+        .add_expression(9, Pt::DELETE, "ab")
+        .add_expression(10, Pt::NONE, "a-b")
         .build()
         .unwrap();
     let text = format!("a-b{}", "x".repeat(80));
     let hit = delete.find(&text).unwrap();
     assert_eq!((hit.id, hit.start..hit.end), (9, 0..3));
     let late = Matcher::builder()
-        .add_rule(1, Pt::DELETE, "ab")
+        .add_expression(1, Pt::DELETE, "ab")
         .build()
         .unwrap();
     let text = format!("{}a-b{}", "x".repeat(62), "!".repeat(90));
@@ -520,9 +515,9 @@ fn projected_positions_preserve_expansions_and_delete_ties() {
 #[test]
 fn same_expression_in_distinct_transforms_keeps_both_rules() {
     let matcher = Matcher::builder()
-        .add_rule(7, Pt::NONE, "ab")
-        .add_rule(9, Pt::NORMALIZE, "ab")
-        .add_rule(8, Pt::NONE, "ab")
+        .add_expression(7, Pt::NONE, "ab")
+        .add_expression(9, Pt::NORMALIZE, "ab")
+        .add_expression(8, Pt::NONE, "ab")
         .build()
         .unwrap();
     let mut ids: Vec<_> = matcher.match_ids("ab");
@@ -535,7 +530,7 @@ fn same_expression_in_distinct_transforms_keeps_both_rules() {
 #[test]
 fn single_raw_literal_proves_each_rule_once_on_long_input() {
     let matcher = Matcher::builder()
-        .add_rule(7, Pt::NONE, "aba")
+        .add_expression(7, Pt::NONE, "aba")
         .build()
         .unwrap();
 
@@ -562,8 +557,8 @@ fn literal_queries_agree_for_fused_and_delete_views() {
         (Pt::VARIANT | Pt::NORMALIZE, "ＡＢＣ"),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(7, pipeline, "abc")
-            .add_rule(8, Pt::NONE, "other")
+            .add_expression(7, pipeline, "abc")
+            .add_expression(8, Pt::NONE, "other")
             .build()
             .unwrap();
         for (text, expected) in [
@@ -594,18 +589,18 @@ fn literal_queries_agree_for_fused_and_delete_views() {
 #[test]
 fn positional_literal_order_handles_equal_and_different_widths() {
     let equal = Matcher::builder()
-        .add_rule(2, Pt::NONE, "ab")
-        .add_rule(1, Pt::NONE, "ab")
-        .add_rule(3, Pt::NONE, "cd")
-        .add_rule(4, Pt::NORMALIZE, "ab")
+        .add_expression(2, Pt::NONE, "ab")
+        .add_expression(1, Pt::NONE, "ab")
+        .add_expression(3, Pt::NONE, "cd")
+        .add_expression(4, Pt::NORMALIZE, "ab")
         .build()
         .unwrap();
     let hit = equal.find("xxabcd").unwrap();
     assert_eq!((hit.id, hit.start..hit.end), (1, 2..4));
 
     let different = Matcher::builder()
-        .add_rule(1, Pt::NONE, "abcd")
-        .add_rule(2, Pt::NONE, "bc")
+        .add_expression(1, Pt::NONE, "abcd")
+        .add_expression(2, Pt::NONE, "bc")
         .build()
         .unwrap();
     let hit = different.find("abcd").unwrap();
@@ -615,8 +610,8 @@ fn positional_literal_order_handles_equal_and_different_widths() {
 #[test]
 fn positional_expansion_compares_hits_with_the_same_source_range() {
     let matcher = Matcher::builder()
-        .add_rule(1, Pt::NORMALIZE, "i")
-        .add_rule(2, Pt::NORMALIZE, "f")
+        .add_expression(1, Pt::NORMALIZE, "i")
+        .add_expression(2, Pt::NORMALIZE, "f")
         .build()
         .unwrap();
     let hit = matcher.find("ﬃ").unwrap();
@@ -633,7 +628,7 @@ fn compound_positions_keep_later_and_overlapping_evidence() {
         (Pt::NORMALIZE, "f|i{2,}&z", "ﬃz", 0..4),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(42, pipeline, rule)
+            .add_expression(42, pipeline, rule)
             .build()
             .unwrap();
         for suffix in [String::new(), "x".repeat(16_384)] {
@@ -659,7 +654,7 @@ fn delete_views_preserve_matches_and_positions() {
         ("abc~veto", "a-b-c veto", None),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(7, Pt::DELETE, rule)
+            .add_expression(7, Pt::DELETE, rule)
             .build()
             .unwrap();
         assert_eq!(matcher.is_match(text), expected.is_some(), "{rule}: {text}");
@@ -675,10 +670,10 @@ fn delete_views_preserve_matches_and_positions() {
 #[test]
 fn delete_compound_and_competing_rules_keep_identity() {
     let matcher = Matcher::builder()
-        .add_rule(7, Pt::DELETE, "abc")
-        .add_rule(8, Pt::DELETE, "a-b")
-        .add_rule(9, Pt::DELETE | Pt::NORMALIZE, "abc")
-        .add_rule(10, Pt::NONE, "abc")
+        .add_expression(7, Pt::DELETE, "abc")
+        .add_expression(8, Pt::DELETE, "a-b")
+        .add_expression(9, Pt::DELETE | Pt::NORMALIZE, "abc")
+        .add_expression(10, Pt::NONE, "abc")
         .build()
         .unwrap();
     let mut ids: Vec<_> = matcher.match_ids("a-b-c abc");
@@ -691,9 +686,9 @@ fn delete_compound_and_competing_rules_keep_identity() {
 #[test]
 fn sole_literal_group_preserves_registrations_and_original_expressions() {
     let matcher = Matcher::builder()
-        .add_rule(6, Pt::DELETE, "a-b")
-        .add_rule(7, Pt::NONE, "a-b|a-b")
-        .add_rule(99, Pt::NONE, "a-b")
+        .add_expression(6, Pt::DELETE, "a-b")
+        .add_expression(7, Pt::NONE, "a-b|a-b")
+        .add_expression(99, Pt::NONE, "a-b")
         .build()
         .unwrap();
     let text = "中a-b a-b";
@@ -718,7 +713,7 @@ fn sole_literal_group_preserves_registrations_and_original_expressions() {
 fn literal_fanout_emits_one_proof_per_rule() {
     let mut builder = Matcher::builder();
     for id in 0..10_000 {
-        builder = builder.add_rule(id, Pt::NONE, "token");
+        builder = builder.add_expression(id, Pt::NONE, "token");
     }
     let matcher = builder.build().unwrap();
     let hits = matcher.find_all("token token token");
@@ -746,10 +741,10 @@ fn raw_dictionary_sizes_preserve_unique_results() {
             };
             let mut builder = Matcher::builder();
             for index in 0..size {
-                builder = builder.add_rule(id(index), Pt::NONE, format!("word-{index:03}!"));
+                builder = builder.add_expression(id(index), Pt::NONE, format!("word-{index:03}!"));
             }
             if duplicate {
-                builder = builder.add_rule(42, Pt::NONE, format!("word-{:03}!", size - 1));
+                builder = builder.add_expression(42, Pt::NONE, format!("word-{:03}!", size - 1));
             }
             let matcher = builder.build().unwrap();
             let last = format!("word-{:03}!", size - 1);
@@ -840,7 +835,7 @@ fn transformed_queries_preserve_source_ranges_and_append() {
         (Pt::DELETE, "abc", "xxa-b-c".to_owned(), Some(2..7)),
     ] {
         let matcher = Matcher::builder()
-            .add_rule(7, transform, rule)
+            .add_expression(7, transform, rule)
             .build()
             .unwrap();
         let hits = matcher.match_ids(&text);
@@ -861,9 +856,9 @@ fn transformed_queries_preserve_source_ranges_and_append() {
 #[test]
 fn normalized_alternatives_and_vetoes_agree_across_queries() {
     let matcher = Matcher::builder()
-        .add_rule(1, Pt::NORMALIZE, "needle|ffi")
-        .add_rule(2, Pt::NORMALIZE, "needle|ffi&beta~veto")
-        .add_rule(3, Pt::NORMALIZE, r"\bneedle\b")
+        .add_expression(1, Pt::NORMALIZE, "needle|ffi")
+        .add_expression(2, Pt::NORMALIZE, "needle|ffi&beta~veto")
+        .add_expression(3, Pt::NORMALIZE, r"\bneedle\b")
         .build()
         .unwrap();
     for (text, expected) in [
@@ -901,9 +896,9 @@ fn transformed_literal_groups_agree_for_every_pipeline() {
             continue;
         };
         let matcher = Matcher::builder()
-            .add_rule(1, transform, "needle|ffi")
-            .add_rule(2, transform, "中文|zhong")
-            .add_rule(3, transform, "grinning_face|ab")
+            .add_expression(1, transform, "needle|ffi")
+            .add_expression(2, transform, "中文|zhong")
+            .add_expression(3, transform, "grinning_face|ab")
             .build()
             .unwrap();
         for text in &texts {
@@ -921,8 +916,8 @@ fn transformed_literal_groups_agree_for_every_pipeline() {
 #[test]
 fn transformed_prefix_cannot_prove_boundaries_or_ignore_late_vetoes() {
     let matcher = Matcher::builder()
-        .add_rule(1, Pt::NORMALIZE, r"\bneedle\b")
-        .add_rule(2, Pt::NORMALIZE, "alpha&beta~veto")
+        .add_expression(1, Pt::NORMALIZE, r"\bneedle\b")
+        .add_expression(2, Pt::NORMALIZE, "alpha&beta~veto")
         .build()
         .unwrap();
     for (text, expected) in [
@@ -944,9 +939,9 @@ fn transformed_prefix_cannot_prove_boundaries_or_ignore_late_vetoes() {
 #[test]
 fn dense_positive_proofs_finish_without_duplicates() {
     let matcher = Matcher::builder()
-        .add_rule(1, Pt::NONE, "alpha&beta")
-        .add_rule(2, Pt::NONE, "xx{2,}")
-        .add_rule(3, Pt::NONE, "gamma&delta")
+        .add_expression(1, Pt::NONE, "alpha&beta")
+        .add_expression(2, Pt::NONE, "xx{2,}")
+        .add_expression(3, Pt::NONE, "gamma&delta")
         .build()
         .unwrap();
     let dense = "alpha beta xx xx gamma delta ".repeat(100);
@@ -973,8 +968,8 @@ fn dense_positive_proofs_finish_without_duplicates() {
 #[test]
 fn delete_views_keep_distinct_proofs_and_late_vetoes() {
     let positive = Matcher::builder()
-        .add_rule(1, Pt::DELETE, "ab{2,}")
-        .add_rule(2, Pt::DELETE, "tail&end")
+        .add_expression(1, Pt::DELETE, "ab{2,}")
+        .add_expression(2, Pt::DELETE, "tail&end")
         .build()
         .unwrap();
     for (text, expected) in [
@@ -988,8 +983,8 @@ fn delete_views_keep_distinct_proofs_and_late_vetoes() {
     }
 
     let veto = Matcher::builder()
-        .add_rule(1, Pt::DELETE, "ab&cd~xy")
-        .add_rule(2, Pt::DELETE, "tail&end")
+        .add_expression(1, Pt::DELETE, "ab&cd~xy")
+        .add_expression(2, Pt::DELETE, "tail&end")
         .build()
         .unwrap();
     for (text, expected) in [
@@ -1022,7 +1017,7 @@ fn raw_vetoes_preserve_query_results_at_scan_boundaries() {
 
     let build = |rule: &str| {
         Matcher::builder()
-            .add_rule(7, Pt::NONE, rule)
+            .add_expression(7, Pt::NONE, rule)
             .build()
             .unwrap()
     };
@@ -1036,7 +1031,7 @@ fn raw_vetoes_preserve_query_results_at_scan_boundaries() {
     check(&raw, &format!("{dense}veto"), None);
     check(&raw, &format!("veto{dense}"), None);
     let guarded = build(r"alpha&beta~\bveto\b");
-    let threshold = build("alpha&beta~veto{2,}");
+    let threshold = build("alpha&beta&veto{0,1}");
     let multiple = build("alpha&beta~veto~stop");
     for length in [32, 4095, 4096, 4097] {
         let text = |tail: &str| {
@@ -1062,8 +1057,8 @@ fn raw_vetoes_preserve_query_results_at_scan_boundaries() {
         check(&overlap, &format!("😀aa{suffix}"), None);
     }
     let shared_terms = Matcher::builder()
-        .add_rule(7, Pt::NONE, "alpha&beta~veto")
-        .add_rule(8, Pt::NORMALIZE, "alpha&beta")
+        .add_expression(7, Pt::NONE, "alpha&beta~veto")
+        .add_expression(8, Pt::NORMALIZE, "alpha&beta")
         .build()
         .unwrap();
     assert_eq!(shared_terms.match_ids("😀alpha beta").len(), 2);

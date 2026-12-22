@@ -3,8 +3,8 @@ use matcher_rs::{Matcher, MatcherBuilder, RuleId, Transform};
 #[test]
 fn builder_preserves_result_shape() {
     let matcher = MatcherBuilder::new()
-        .add_rule(7, Transform::NONE, "hello")
-        .add_rule(8, Transform::NONE, String::from("world"))
+        .add_expression(7, Transform::NONE, "hello")
+        .add_expression(8, Transform::NONE, String::from("world"))
         .build()
         .unwrap();
     let mut output: Vec<RuleId> = Vec::new();
@@ -17,22 +17,23 @@ fn builder_preserves_result_shape() {
 }
 
 #[test]
-fn reject_duplicate_ids_in_any_transform() {
+fn first_valid_id_wins_across_transforms() {
     for t in [Transform::NONE, Transform::DELETE, Transform::NORMALIZE] {
-        assert!(matches!(
-            Matcher::builder()
-                .add_rule(0, Transform::NONE, "a")
-                .add_rule(0, t, "b")
-                .build(),
-            Err(matcher_rs::MatcherError::DuplicateId { id: 0 })
-        ));
+        let matcher = Matcher::builder()
+            .add_expression(0, t, "a||b")
+            .add_expression(0, Transform::NONE, "a")
+            .add_expression(0, t, "b")
+            .build()
+            .unwrap();
+        assert!(matcher.is_match("a"));
+        assert!(!matcher.is_match("b"));
     }
 }
 
 #[test]
 fn batch_methods_preserve_input_order() {
     let matcher = MatcherBuilder::new()
-        .add_rule(1, Transform::NONE, "yes")
+        .add_expression(1, Transform::NONE, "yes")
         .build()
         .unwrap();
     assert_eq!(matcher.batch_is_match(&["yes", "no"]), [true, false]);
@@ -45,10 +46,10 @@ fn batch_methods_preserve_input_order() {
 #[test]
 fn positions_and_ids_agree_for_compound_and_transformed_rules() {
     let matcher = MatcherBuilder::new()
-        .add_rule(1, Transform::NONE, "apple&pie~spoiled")
-        .add_rule(2, Transform::NONE, "a{2,}")
-        .add_rule(4, Transform::DELETE, "ab&a-b")
-        .add_rule(3, Transform::VARIANT | Transform::ROMANIZE, "国&中")
+        .add_expression(1, Transform::NONE, "apple&pie~spoiled")
+        .add_expression(2, Transform::NONE, "a{2,}")
+        .add_expression(4, Transform::DELETE, "ab&a-b")
+        .add_expression(3, Transform::VARIANT | Transform::ROMANIZE, "国&中")
         .build()
         .unwrap();
     for (text, ids) in [

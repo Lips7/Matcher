@@ -100,7 +100,7 @@ fn build_timed(rules: &[(Transform, u32, String)]) -> (Matcher, u128) {
         black_box(rules)
             .iter()
             .fold(Matcher::builder(), |builder, (transform, id, word)| {
-                builder.add_rule(*id, *transform, word)
+                builder.add_expression(*id, *transform, word)
             })
             .build()
             .expect("valid benchmark rules")

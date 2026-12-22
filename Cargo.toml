@@ -15,7 +15,6 @@ repository = "https://github.com/Lips7/Matcher"
 version = "2.0.0-alpha.1"
 
 [workspace.dependencies]
-bitflags = "2.13"
 matcher_rs = { path = "matcher_rs", version = "2.0.0-alpha.1" }
 sonic-rs = "0.5.12"
 

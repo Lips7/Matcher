@@ -39,7 +39,7 @@ fn literal_metadata_round_trips_without_parsing_operators() {
 fn literal_views_keep_offsets_and_validation() {
     let m = Matcher::builder()
         .add_literal(1, T::DELETE | T::NORMALIZE, "AT&T")
-        .add_rule(2, T::NONE, "AT&T")
+        .add_expression(2, T::NONE, "AT&T")
         .build()
         .unwrap();
     assert_eq!(m.match_ids("T..AT"), [2]);
@@ -47,7 +47,7 @@ fn literal_views_keep_offsets_and_validation() {
     assert!(!m.is_match("att"));
     for s in ["", "|="] {
         assert!(matches!(
-            Matcher::builder().add_rule(1, T::NONE, s).build(),
+            Matcher::builder().add_expression(1, T::NONE, s).build(),
             Err(MatcherError::InvalidRule {
                 reason: RuleError::EmptyAlternative,
                 ..
@@ -97,11 +97,17 @@ fn mixed_rules_match_independent_evaluators() {
     for flags in [T::NONE, T::NORMALIZE] {
         let m = rules
             .iter()
-            .fold(Matcher::builder(), |b, &(id, s)| b.add_rule(id, flags, s))
+            .fold(Matcher::builder(), |b, &(id, s)| {
+                b.add_expression(id, flags, s)
+            })
             .build()
             .unwrap();
-        let singles =
-            rules.map(|(id, s)| Matcher::builder().add_rule(id, flags, s).build().unwrap());
+        let singles = rules.map(|(id, s)| {
+            Matcher::builder()
+                .add_expression(id, flags, s)
+                .build()
+                .unwrap()
+        });
         let docs = [
             "cat",
             "cats",
@@ -161,10 +167,10 @@ fn long_block_hits_and_late_conditions_preserve_all_batch_rows() {
             })
         };
         let m = base()
-            .add_rule(1100, flags, r"\bguard\b")
-            .add_rule(1101, flags, "start&end~veto")
-            .add_rule(1102, flags, "key0001|alias")
-            .add_rule(1103, flags, "twice{2,}")
+            .add_expression(1100, flags, r"\bguard\b")
+            .add_expression(1101, flags, "start&end~veto")
+            .add_expression(1102, flags, "key0001|alias")
+            .add_expression(1103, flags, "twice{2,}")
             .build()
             .unwrap();
         let pure = base().build().unwrap();

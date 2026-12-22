@@ -31,7 +31,7 @@ fn evaluation_plan_selection() {
         EvaluationPlan::SingleVeto("beta".into())
     );
     for rule in [
-        "alpha~beta{2,}",
+        "alpha&beta{0,1}",
         "alpha~beta|gamma",
         r"alpha~\bbeta",
         "alpha~beta~gamma",
@@ -77,7 +77,7 @@ fn shared_literal_plan_requires_one_common_first_stage() {
         )
         .unwrap()
     };
-    let shared = build(&[P::VARIANT | P::NORMALIZE, P::VARIANT | P::ROMANIZE]);
+    let shared = build(&[P::VARIANT | P::NORMALIZE, P::VARIANT | P::ROMANIZE_COMPACT]);
     assert!(shared.shared_literal_views());
     for text in [
         "",
@@ -182,14 +182,14 @@ fn identity_group_preserves_original_view_proofs() {
     use crate::Matcher;
 
     let mut matcher = Matcher::builder()
-        .add_rule(1, P::NONE, "alpha")
-        .add_rule(7, P::NORMALIZE, "ALPHA")
-        .add_rule(8, P::DELETE, "alpha")
-        .add_rule(2, P::DELETE, "a-b")
-        .add_rule(3, P::NORMALIZE, "beta|alpha")
-        .add_rule(4, P::NONE, "ab|ba")
-        .add_rule(5, P::VARIANT | P::NORMALIZE, "臺灣|中国")
-        .add_rule(6, P::DELETE | P::NORMALIZE, "alpha")
+        .add_expression(1, P::NONE, "alpha")
+        .add_expression(7, P::NORMALIZE, "ALPHA")
+        .add_expression(8, P::DELETE, "alpha")
+        .add_expression(2, P::DELETE, "a-b")
+        .add_expression(3, P::NORMALIZE, "beta|alpha")
+        .add_expression(4, P::NONE, "ab|ba")
+        .add_expression(5, P::VARIANT | P::NORMALIZE, "臺灣|中国")
+        .add_expression(6, P::DELETE | P::NORMALIZE, "alpha")
         .build()
         .unwrap();
     let compiled = &matcher.compiled;
@@ -252,10 +252,10 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
 
     use Transform as P;
     let mut matcher = crate::Matcher::builder()
-        .add_rule(1, P::NONE, r"\bfoo\b&bar~stop")
-        .add_rule(4, P::NORMALIZE, "aba{2,}~bad")
-        .add_rule(2, P::DELETE, "a-b&ab~cancel")
-        .add_rule(3, P::DELETE, "中|字&文~错")
+        .add_expression(1, P::NONE, r"\bfoo\b&bar~stop")
+        .add_expression(4, P::NORMALIZE, "aba{2,}~bad")
+        .add_expression(2, P::DELETE, "a-b&ab~cancel")
+        .add_expression(3, P::DELETE, "中|字&文~错")
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Identity(_)));
@@ -293,8 +293,8 @@ fn one_pipeline_does_not_build_an_identity_group() {
     use Transform as P;
     for transform in [P::NORMALIZE, P::DELETE, P::DELETE | P::NORMALIZE] {
         let matcher = crate::Matcher::builder()
-            .add_rule(1, transform, "a-b&beta")
-            .add_rule(2, transform, "beta")
+            .add_expression(1, transform, "a-b&beta")
+            .add_expression(2, transform, "beta")
             .build()
             .unwrap();
         assert!(!matches!(matcher.compiled.input, InputPlan::Identity(_)));
@@ -304,10 +304,10 @@ fn one_pipeline_does_not_build_an_identity_group() {
 #[test]
 fn canonical_guard_and_threshold_merging() {
     let matcher = crate::Matcher::builder()
-        .add_rule(
+        .add_expression(
             7,
             Transform::NORMALIZE,
-            r"\bA|a\b{3,}&a\b|\ba&\ba|a\b~B{2,}~b{3,}",
+            r"\bA|a\b{3,}&a\b|\ba&\ba|a\b&B{0,1}&b{0,2}",
         )
         .build()
         .unwrap();

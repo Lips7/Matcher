@@ -12,7 +12,7 @@ use matcher_rs::{Matcher, Transform};
 
 fn main() -> Result<(), matcher_rs::MatcherError> {
     let matcher = Matcher::builder()
-        .add_rule(42, Transform::DELETE, "ab")
+        .add_expression(42, Transform::DELETE, "ab")
         .build()?;
     assert_eq!(matcher.match_ids("中a-b"), [42]);
 
@@ -31,8 +31,9 @@ fn main() -> Result<(), matcher_rs::MatcherError> {
 | `find_all` | `batch_find_all` | One earliest proof per satisfied rule |
 
 Each ID is a unique unsigned 32-bit integer within a matcher. Zero and
-`u32::MAX` are valid. Reusing an ID, including under a different transform,
-fails construction. Look up a rule with `matcher.rule(id)` to access its
+`u32::MAX` are valid. The first valid rule for an ID wins, including across transforms.
+Invalid rules and duplicates are skipped with one stderr warning showing up to
+ten examples. Construction fails when no valid rules remain. Look up a rule with `matcher.rule(id)` to access its
 original text, rule kind and transform flags.
 
 `Match { id, start, end }` uses half-open UTF-8 byte offsets in the original
@@ -45,7 +46,7 @@ Batch calls run on the calling thread. Rust also supports
 
 ## Rules
 
-Use `add_literal` for text such as `AT&T`, `a|b` or `x{2}`. Only `add_rule` parses
+Use `add_literal` for text such as `AT&T`, `a|b` or `x{2}`. Only `add_expression` parses
 operators. Both preserve the original text and apply the selected transforms.
 
 | Expression | Meaning |
@@ -58,7 +59,8 @@ operators. Both preserve the original text and apply the selected transforms.
 | `苹果\|香蕉{2,3}` | Two or three occurrences of either fruit in total |
 | `\bcat\b` | Match cat with both word edges, including in 猫，cat。 |
 
-Repeated conditions are idempotent. Use explicit counts for multiplicity.
+Equivalent conditions intersect their limits. Contradictions are skipped. A veto
+requires absence and cannot carry a count. Use explicit counts for multiplicity.
 A bound applies to the whole segment and counts overlapping intervals in a
 single transformed view. An upper bound can invalidate a match anywhere in
 the document. Each rule needs positive evidence for a source range.

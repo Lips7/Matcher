@@ -2,11 +2,12 @@ use std::fmt;
 
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
-    de::{Error, MapAccess, SeqAccess, Visitor},
+    de::{Error, MapAccess, Visitor},
     ser::SerializeMap,
 };
 
-use crate::{Matcher, Rule, RuleId, RuleKind, Transform};
+use super::RuleSpec;
+use crate::{Matcher, Rule, RuleKind, Transform};
 
 impl Serialize for Rule<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -28,14 +29,7 @@ impl Serialize for Matcher {
     }
 }
 
-struct Entry {
-    id: RuleId,
-    transform: Transform,
-    kind: RuleKind,
-    text: String,
-}
-
-impl<'de> Deserialize<'de> for Entry {
+impl<'de> Deserialize<'de> for RuleSpec<'static> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         d.deserialize_map(RuleFields)
     }
@@ -44,13 +38,13 @@ impl<'de> Deserialize<'de> for Entry {
 struct RuleFields;
 
 impl<'de> Visitor<'de> for RuleFields {
-    type Value = Entry;
+    type Value = RuleSpec<'static>;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a rule object with id, transform and either literal or expression")
     }
 
-    fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Entry, M::Error> {
+    fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
         let (mut id, mut transform, mut pattern) = (None, None, None);
         while let Some(key) = map.next_key::<String>()? {
             match key.as_str() {
@@ -79,51 +73,45 @@ impl<'de> Visitor<'de> for RuleFields {
         }
         let (kind, text) =
             pattern.ok_or_else(|| M::Error::custom("missing literal or expression"))?;
-        Ok(Entry {
+        Ok(RuleSpec {
             id: id.ok_or_else(|| M::Error::missing_field("id"))?,
-            transform: transform.ok_or_else(|| M::Error::missing_field("transform"))?,
+            transform: Transform(transform.ok_or_else(|| M::Error::missing_field("transform"))?),
             kind,
-            text,
+            text: std::borrow::Cow::Owned(text),
         })
     }
 }
 
 impl<'de> Deserialize<'de> for Matcher {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_seq(Rules)
-    }
-}
-
-struct Rules;
-
-impl<'de> Visitor<'de> for Rules {
-    type Value = Matcher;
-
-    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a list of matcher rules")
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut rows: A) -> Result<Matcher, A::Error> {
-        let mut builder = Matcher::builder();
-        while let Some(Entry {
-            id,
-            transform,
-            kind,
-            text,
-        }) = rows.next_element()?
-        {
-            builder = match kind {
-                RuleKind::Literal => builder.add_literal(id, transform, text),
-                RuleKind::Expression => builder.add_rule(id, transform, text),
-            };
+        crate::MatcherBuilder {
+            rules: Vec::deserialize(deserializer)?,
         }
-        builder.build().map_err(A::Error::custom)
+        .build()
+        .map_err(D::Error::custom)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_valid_rules_survive_a_round_trip() {
+        let rows = r#"[
+            {"id":9,"transform":0,"expression":"a~a"},
+            {"id":9,"transform":0,"literal":"a~a"},
+            {"id":9,"transform":4,"literal":"duplicate"},
+            {"id":7,"transform":192,"literal":"bad flags"},
+            {"id":8,"transform":512,"literal":"unknown flags"}
+        ]"#;
+        let m: Matcher = serde_json::from_str(rows).unwrap();
+        assert_eq!(m.match_ids("a~a"), [9]);
+        assert_eq!(
+            serde_json::to_string(&m).unwrap(),
+            r#"[{"id":9,"transform":0,"literal":"a~a"}]"#
+        );
+    }
 
     #[test]
     fn rejects_ambiguous_or_invalid_rules() {
@@ -134,7 +122,6 @@ mod tests {
             r#"[{"id":7,"transform":0,"literal":"a","expression":null}]"#,
             r#"[{"id":7,"transform":0}]"#,
             r#"[{"id":7,"transform":0,"literal":"a","extra":true}]"#,
-            r#"[{"id":7,"transform":0,"literal":"a"},{"id":7,"transform":4,"expression":"b"}]"#,
             r#"[{"id":7,"transform":192,"literal":"a"}]"#,
             r#"{"1":{"7":"a"}}"#,
         ] {

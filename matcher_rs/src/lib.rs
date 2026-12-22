@@ -1,4 +1,4 @@
-#![cfg_attr(doctest, doc = include_str!("../README.md"))]
+#![doc = include_str!("../README.md")]
 #![cfg_attr(
     all(
         matcher_nightly_sve,
@@ -26,37 +26,52 @@ use compiler::Compiled;
 pub use syntax::RuleError;
 pub use views::Transform;
 
+/// Caller-provided identifier, unique within a matcher.
 pub type RuleId = u32;
 
+/// The builder entry point used to define a rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuleKind {
+    /// Text passed to `add_literal`, interpreted verbatim.
     Literal,
+    /// Text passed to `add_expression`, interpreted as a rule expression.
     Expression,
 }
 
 /// Metadata preserving the builder entry point and original, untransformed text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rule<'a> {
+    /// Identifier supplied to the builder.
     pub id: RuleId,
+    /// Transform applied to the rule and input.
     pub transform: Transform,
+    /// Whether the original text is literal or an expression.
     pub kind: RuleKind,
+    /// Original builder text, before transformation.
     pub text: &'a str,
 }
 
+/// One rule's earliest proof in the original input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Match {
+    /// Identifier of the satisfied rule.
     pub id: RuleId,
+    /// Inclusive UTF-8 byte offset in the original input.
     pub start: usize,
+    /// Exclusive UTF-8 byte offset in the original input.
     pub end: usize,
 }
 
 impl Match {
+    /// Returns the half-open byte range in the original input.
     pub fn range(&self) -> std::ops::Range<usize> {
         self.start..self.end
     }
 }
 
+/// Compilation diagnostics. Invalid individual rules are skipped with a warning.
+/// Building fails if no valid rule remains or an index cannot be constructed.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum MatcherError {
@@ -90,6 +105,8 @@ impl std::error::Error for MatcherError {
     }
 }
 
+/// Immutable compiled rules. Clones share the compiled storage and can be used
+/// concurrently. Queries reuse thread-local scratch space.
 #[derive(Clone)]
 pub struct Matcher {
     compiled: Arc<Compiled>,
@@ -102,6 +119,7 @@ impl std::fmt::Debug for Matcher {
 }
 
 impl Matcher {
+    /// Returns the original metadata for an ID, or `None` if it is unknown.
     pub fn rule(&self, id: RuleId) -> Option<Rule<'_>> {
         self.compiled.rule(id)
     }

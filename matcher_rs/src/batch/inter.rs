@@ -116,7 +116,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |b, (i, w)| {
-                b.add_rule(i as u32, Transform::NONE, *w)
+                b.add_expression(i as u32, Transform::NONE, *w)
             })
             .build()
             .unwrap();
@@ -151,7 +151,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |b, (i, word)| {
-                b.add_rule(10 + (i as u32) * 7, Transform::NONE, word)
+                b.add_expression(10 + (i as u32) * 7, Transform::NONE, word)
             })
             .build()
             .unwrap();
@@ -164,7 +164,7 @@ mod tests {
             assert_eq!(matcher.batch_find_any(&docs[..n]), expected);
         }
         let general = Matcher::builder()
-            .add_rule(123, Transform::NORMALIZE, "abc")
+            .add_expression(123, Transform::NORMALIZE, "abc")
             .build()
             .unwrap();
         let expected: Vec<_> = docs.iter().map(|doc| general.find_any(doc)).collect();

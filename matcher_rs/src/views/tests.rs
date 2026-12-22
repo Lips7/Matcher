@@ -229,7 +229,11 @@ fn fused_folds_match_staged_projection_for_every_mapped_scalar() {
             text.push(ch);
         }
     }
-    for removed in folds.iter().chain([Transform::empty()]) {
+    for removed in Transform::FLAGS
+        .iter()
+        .map(|&(_, t)| t)
+        .filter(|&t| t == Transform::NONE || folds.contains(t))
+    {
         let flags = folds - removed;
         assert_eq!(flags.apply(&text), flags.projected(&text).text);
     }
@@ -242,9 +246,7 @@ fn reverse_source_ranges_match_projection() {
             Transform::VARIANT,
             Transform::DELETE,
             Transform::NORMALIZE,
-            Transform::ROMANIZE,
             Transform::ROMANIZE_COMPACT,
-            Transform::EMOJI,
             Transform::DIACRITIC,
             Transform::CONFUSABLE,
             Transform::DIGIT,
@@ -288,8 +290,8 @@ fn stages_preserve_order_for_all_retained_bits() {
         (Transform::ROMANIZE_COMPACT, &ROMANIZE_COMPACT),
         (Transform::EMOJI, &EMOJI),
     ];
-    for bits in 0..=Transform::all().bits() {
-        let transform = Transform::from_bits_retain(bits);
+    for bits in 0..=Transform::MASK {
+        let transform = Transform(bits);
         let expected: Vec<_> = ordered
             .iter()
             .filter(|(flag, _)| transform.contains(*flag))

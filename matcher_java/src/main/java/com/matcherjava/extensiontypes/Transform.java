@@ -15,13 +15,4 @@ public final class Transform {
   public static final int ROMANIZE_COMPACT = 128;
   public static final int EMOJI = 256;
 
-  private static final int VALID_BITS = (EMOJI << 1) - 1;
-  private static final int ROMANIZATION = ROMANIZE | ROMANIZE_COMPACT;
-
-  /** Reject unknown bits and conflicting romanization modes. */
-  public static void checkBits(int bits) {
-    if ((bits & ~VALID_BITS) != 0 || (bits & ROMANIZATION) == ROMANIZATION) {
-      throw new IllegalArgumentException("Invalid transform bits: " + bits);
-    }
-  }
 }

@@ -22,25 +22,25 @@ impl Default for Fixtures {
 impl Fixtures {
     pub fn new() -> Self {
         let raw = MatcherBuilder::new()
-            .add_rule(1, Transform::NONE, "needle")
+            .add_expression(1, Transform::NONE, "needle")
             .build()
             .unwrap();
         let normalized = MatcherBuilder::new()
-            .add_rule(1, Transform::NORMALIZE, "needle")
+            .add_expression(1, Transform::NORMALIZE, "needle")
             .build()
             .unwrap();
         let matcher = MatcherBuilder::new()
-            .add_rule(1, Transform::NONE, "needle")
-            .add_rule(2, Transform::NONE, "other&word~veto")
+            .add_expression(1, Transform::NONE, "needle")
+            .add_expression(2, Transform::NONE, "other&word~veto")
             .build()
             .unwrap();
         let transformed = MatcherBuilder::new()
-            .add_rule(
+            .add_expression(
                 1,
                 Transform::VARIANT | Transform::DELETE | Transform::NORMALIZE,
                 "needle&word~veto",
             )
-            .add_rule(2, Transform::ROMANIZE, "missing")
+            .add_expression(2, Transform::ROMANIZE, "missing")
             .build()
             .unwrap();
         Self {

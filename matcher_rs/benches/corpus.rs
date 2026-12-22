@@ -47,7 +47,7 @@ fn build(case: &fixtures::Case) -> Matcher {
     case.rules
         .iter()
         .fold(Matcher::builder(), |builder, (transform, id, word)| {
-            builder.add_rule(*id, *transform, word)
+            builder.add_expression(*id, *transform, word)
         })
         .build()
         .expect("valid corpus rules")

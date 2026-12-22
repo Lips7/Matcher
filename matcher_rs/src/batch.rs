@@ -64,14 +64,20 @@ impl Matcher {
         }
     }
 
+    /// Returns one existence result per input, in input order.
     pub fn batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
         run(texts, |docs, out| self.batch_is_match_into(docs, out))
     }
 
+    /// Returns the satisfied IDs for each input, in input order. ID order within each row is
+    /// unspecified.
     pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
         run(texts, |docs, out| self.fill_batch_results(docs, out))
     }
 
+    /// Replaces both vectors with flat IDs and row offsets. Row `i` is
+    /// `results[offsets[i]..offsets[i + 1]]`. Offsets have length `texts.len() + 1`, starting
+    /// at zero. ID order within a row is unspecified.
     pub fn batch_match_ids_into(
         &self,
         texts: &[&str],
@@ -99,38 +105,57 @@ impl Matcher {
         }
     }
 
+    /// Returns any satisfied ID for each input, in input order. A missing match is `None`.
     pub fn batch_find_any(&self, texts: &[&str]) -> Vec<Option<RuleId>> {
         run(texts, |docs, out| self.batch_find_any_into(docs, out))
     }
 
+    /// Returns the earliest proof for each input, in input order. Each proof uses original
+    /// UTF-8 byte offsets.
     pub fn batch_find(&self, texts: &[&str]) -> Vec<Option<Match>> {
         texts.iter().map(|text| self.find(text)).collect()
     }
 
     #[cfg(feature = "parallel")]
+    /// Returns one existence result per input, in input order. Uses the current Rayon pool when
+    /// parallel execution is worthwhile. Requires the `parallel` feature.
     pub fn par_batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
         par_run(texts, |docs, out| self.batch_is_match_into(docs, out))
     }
 
     #[cfg(feature = "parallel")]
+    /// Returns the satisfied IDs for each input, in input order. ID order within each row is
+    /// unspecified. Uses the current Rayon pool when parallel execution is worthwhile. Requires
+    /// the `parallel` feature.
     pub fn par_batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
         par_run(texts, |docs, out| self.fill_batch_results(docs, out))
     }
 
     #[cfg(feature = "parallel")]
+    /// Returns any satisfied ID for each input, in input order. A missing match is `None`. Uses
+    /// the current Rayon pool when parallel execution is worthwhile. Requires the `parallel`
+    /// feature.
     pub fn par_batch_find_any(&self, texts: &[&str]) -> Vec<Option<RuleId>> {
         par_run(texts, |docs, out| self.batch_find_any_into(docs, out))
     }
 
     #[cfg(feature = "parallel")]
+    /// Returns the earliest proof for each input, in input order. Each proof uses original
+    /// UTF-8 byte offsets. Uses the current Rayon pool when parallel execution is worthwhile.
+    /// Requires the `parallel` feature.
     pub fn par_batch_find(&self, texts: &[&str]) -> Vec<Option<Match>> {
         par_run(texts, |docs, out| map(docs, out, |text| self.find(text)))
     }
 
+    /// Returns one earliest proof per satisfied rule for each input, in input order. Proof
+    /// order within a row is unspecified.
     pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
         texts.iter().map(|text| self.find_all(text)).collect()
     }
 
+    /// Replaces both vectors with flat proofs and row offsets. Row `i` is
+    /// `results[offsets[i]..offsets[i + 1]]`. Offsets have length `texts.len() + 1`, starting
+    /// at zero. Proof order within a row is unspecified.
     pub fn batch_find_all_into(
         &self,
         texts: &[&str],
@@ -145,6 +170,9 @@ impl Matcher {
     }
 
     #[cfg(feature = "parallel")]
+    /// Returns one earliest proof per satisfied rule for each input, in input order. Proof
+    /// order within a row is unspecified. Uses the current Rayon pool when parallel execution
+    /// is worthwhile. Requires the `parallel` feature.
     pub fn par_batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
         par_run(texts, |docs, out| {
             map(docs, out, |text| self.find_all(text))

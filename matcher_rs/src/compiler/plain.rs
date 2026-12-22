@@ -229,10 +229,10 @@ mod tests {
     fn dfa_seed_preserves_original_ids_and_earliest_overlap() {
         let matcher = (0..256)
             .fold(Matcher::builder(), |b, id| {
-                b.add_rule(id, Transform::NONE, format!("ab{id}"))
+                b.add_expression(id, Transform::NONE, format!("ab{id}"))
             })
-            .add_rule(300, Transform::NONE, "before-ab25-after")
-            .add_rule(301, Transform::NONE, "aaa")
+            .add_expression(300, Transform::NONE, "before-ab25-after")
+            .add_expression(301, Transform::NONE, "aaa")
             .build()
             .unwrap();
         let text = "猫before-ab25-after aaa";
@@ -266,7 +266,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |b, (i, word)| {
-                b.add_rule(3 + 7 * i as u32, Transform::NONE, word)
+                b.add_expression(3 + 7 * i as u32, Transform::NONE, word)
             })
             .build()
             .unwrap();
@@ -352,7 +352,7 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_ids_fail_while_syntax_and_shared_literals_use_general_compilation() {
+    fn duplicates_keep_first_while_syntax_and_shared_literals_use_general_compilation() {
         let mut duplicate = specs();
         duplicate.push(RuleSpec {
             kind: crate::RuleKind::Expression,
@@ -360,10 +360,8 @@ mod tests {
             id: 0,
             text: "replacement".into(),
         });
-        assert!(matches!(
-            Compiled::build(duplicate),
-            Err(MatcherError::DuplicateId { id: 0 })
-        ));
+        let compiled = Compiled::build(duplicate).unwrap();
+        assert_ne!(compiled.rule(0).unwrap().text, "replacement");
         for expression in ["abc|def", "abc&def", "abc~def", r"\babc", r"abc\b", ""] {
             let mut words = specs();
             words[0].text = expression.into();
@@ -406,7 +404,7 @@ mod tests {
     fn literal_kind_survives_packing() {
         let matcher = Matcher::builder()
             .add_literal(1, Transform::NONE, "a&b")
-            .add_rule(2, Transform::NONE, "other")
+            .add_expression(2, Transform::NONE, "other")
             .build()
             .unwrap();
         assert!(matcher.compiled.plain_rules().is_some());
@@ -416,7 +414,7 @@ mod tests {
 
         let duplicate = Matcher::builder()
             .add_literal(1, Transform::NONE, "other")
-            .add_rule(2, Transform::NONE, "other")
+            .add_expression(2, Transform::NONE, "other")
             .build()
             .unwrap();
         assert!(duplicate.compiled.plain_rules().is_none());
@@ -483,7 +481,7 @@ mod packed_tests {
                 3 => "😀é".to_owned(),
                 _ => format!("词条{i:06}"),
             };
-            builder = builder.add_rule(id, Transform::NONE, word);
+            builder = builder.add_expression(id, Transform::NONE, word);
         }
         let matcher = builder.build().unwrap();
         let text = "zzabcdef abcdef 😀é 词条099999";

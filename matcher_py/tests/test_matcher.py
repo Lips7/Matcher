@@ -9,7 +9,7 @@ import pytest
 from matcher_py import Matcher, MatcherBuilder, RuleKind, Transform
 
 if TYPE_CHECKING:
-    from matcher_py import ExpressionRule, LiteralRule
+    from matcher_py import _ExpressionRule, _LiteralRule
 
 
 def test_rule_list_requires_named_fields():
@@ -82,7 +82,7 @@ def test_batches_and_threads():
 
 
 def test_json_and_pickle():
-    rules: list[LiteralRule | ExpressionRule] = [
+    rules: list[_LiteralRule | _ExpressionRule] = [
         {"id": 0, "transform": Transform.NONE, "literal": "AT&T"},
         {"id": 2**32 - 1, "transform": Transform.NORMALIZE, "expression": "cat|dog"},
     ]
@@ -137,7 +137,7 @@ def test_expressions(expression, text, expected):
     (Transform.DIGIT, "1", "一", True),
 ])
 def test_transforms(transform, rule, text, expected):
-    rules: list[LiteralRule | ExpressionRule] = [{"id": 1, "transform": transform, "literal": rule}]
+    rules: list[_LiteralRule | _ExpressionRule] = [{"id": 1, "transform": transform, "literal": rule}]
     for matcher in (Matcher.from_rules(rules), Matcher(json.dumps(rules).encode())):
         assert matcher.is_match(text) is expected
         metadata = matcher.rule(1)
@@ -147,7 +147,7 @@ def test_transforms(transform, rule, text, expected):
 def test_builder_and_validation():
     builder = MatcherBuilder()
     builder.add_literal(1, Transform.NONE, r"\bAT&T\b")
-    builder.add_rule(2, Transform.NONE, "a&a")
+    builder.add_expression(2, Transform.NONE, "a&a")
     matcher = builder.build()
     assert matcher.is_match(r"\bAT&T\b")
     rule = matcher.rule(1)
@@ -155,20 +155,20 @@ def test_builder_and_validation():
     assert rule.kind == RuleKind.LITERAL
     with pytest.raises(ValueError):
         builder.build()
-    builder.add_rule(1, Transform.NONE, "a{0,2}")
+    builder.add_expression(1, Transform.NONE, "a{0,2}")
     with pytest.raises(ValueError):
         builder.build()
-    builder.add_rule(1, Transform.NONE, "ok")
+    builder.add_expression(1, Transform.NONE, "ok")
     assert builder.build().is_match("ok")
     for bits in (512, 65535, Transform.ROMANIZE | Transform.ROMANIZE_COMPACT):
+        builder.add_expression(1, bits, "abc")
         with pytest.raises(ValueError):
-            builder.add_rule(1, bits, "abc")
+            builder.build()
 
 
 def test_invalid_rules():
     for rules in ([], [{}], [{"id": 1, "transform": 0}],
-                  [{"id": 1, "transform": 0, "literal": "x", "expression": "y"}],
-                  [{"id": 1, "transform": 0, "literal": "x"}] * 2):
+                  [{"id": 1, "transform": 0, "literal": "x", "expression": "y"}]):
         with pytest.raises(ValueError):
             Matcher.from_rules(rules)  # ty: ignore[invalid-argument-type]
         with pytest.raises(ValueError):
@@ -182,15 +182,16 @@ def test_invalid_rules():
 
 def test_duplicate_ids_across_transforms():
     builder = MatcherBuilder()
-    builder.add_rule(1, Transform.NONE, "cat")
+    builder.add_expression(1, Transform.NONE, "cat")
     builder.add_literal(1, Transform.NORMALIZE, "dog")
-    with pytest.raises(ValueError):
-        builder.build()
-    with pytest.raises(ValueError):
-        Matcher.from_rules([
-            {"id": 1, "transform": Transform.NONE, "literal": "cat"},
-            {"id": 1, "transform": Transform.NORMALIZE, "expression": "dog"},
-        ])
+    matcher = builder.build()
+    assert matcher.is_match("cat") and not matcher.is_match("dog")
+    assert matcher.rule(1) is not None
+    restored = Matcher.from_rules([
+        {"id": 1, "transform": Transform.NONE, "literal": "cat"},
+        {"id": 1, "transform": Transform.NORMALIZE, "expression": "dog"},
+    ])
+    assert restored.is_match("cat") and not restored.is_match("dog")
 
 
 @pytest.mark.parametrize("value", [1, "", [], {}, None])
@@ -262,16 +263,16 @@ def test_query_argument_errors():
     with pytest.raises(TypeError):
         matcher.batch_find(["hello", 42])
     with pytest.raises(TypeError):
-        MatcherBuilder().add_rule(1, "invalid", "hello")  # ty: ignore[invalid-argument-type]
+        MatcherBuilder().add_expression(1, "invalid", "hello")  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.parametrize("expression", ["", "a&", "|a", "a~"])
 def test_invalid_expression_and_builder_reuse(expression):
     builder = MatcherBuilder()
-    builder.add_rule(1, Transform.NONE, expression)
+    builder.add_expression(1, Transform.NONE, expression)
     with pytest.raises(ValueError):
         builder.build()
-    builder.add_rule(2, Transform.NONE, "ok")
+    builder.add_expression(2, Transform.NONE, "ok")
     matcher = builder.build()
     assert matcher.rule(1) is None
     assert matcher.is_match("ok")
@@ -324,3 +325,77 @@ def test_literal_syntax_and_metadata():
     assert first is not None and first.text == "AT&T"
     assert third is not None and third.text == "plain"
     assert pickle.loads(pickle.dumps(matcher)).is_match("AT&T")
+
+
+def test_mixed_invalid_rules_and_values(capfd):
+    builder = MatcherBuilder()
+    builder.add_expression(1, Transform.NONE, "a&")
+    builder.add_literal(1, Transform.NONE, "valid")
+    builder.add_literal(1, Transform.NONE, "duplicate")
+    builder.add_literal(2, 512, "badmask")
+    builder.add_literal(3, Transform.ROMANIZE | Transform.ROMANIZE_COMPACT, "conflict")
+    for i in range(4, 3004):
+        builder.add_literal(i, Transform.NONE, f"word{i}")
+    matcher = builder.build()
+    assert matcher.is_match("valid") and not matcher.is_match("duplicate")
+    assert matcher.rule(2) is None and matcher.rule(3) is None
+    assert matcher.find_any("word3003") is not None
+    assert matcher.rule(3003) is not None
+    assert "skipped 4 rules" in capfd.readouterr().err
+
+
+def test_value_objects():
+    matcher = make_matcher()
+    rule = matcher.rule(3)
+    assert rule is not None
+    other = matcher.rule(3)
+    assert rule == other and hash(rule) == hash(other)
+    assert "abc" in repr(rule)
+    hit = matcher.find("abc")
+    other_hit = matcher.find("abc")
+    assert hit is not None and hit == other_hit and hash(hit) == hash(other_hit)
+    assert "Match" in repr(hit)
+    from enum import Enum, IntEnum
+    assert issubclass(RuleKind, Enum) and not issubclass(RuleKind, IntEnum)
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_bool_ids_and_flags_rejected(value):
+    builder = MatcherBuilder()
+    with pytest.raises(TypeError):
+        builder.add_literal(value, Transform.NONE, "x")
+    with pytest.raises(TypeError):
+        builder.add_expression(1, value, "x")
+    with pytest.raises(TypeError):
+        Matcher.from_rules([{"id": value, "transform": 0, "literal": "x"}])
+    with pytest.raises(TypeError):
+        make_matcher().rule(value)
+
+
+@pytest.mark.parametrize("value", [-1, 2**32])
+def test_numeric_width_errors(value):
+    builder = MatcherBuilder()
+    with pytest.raises(ValueError):
+        builder.add_literal(value, Transform.NONE, "x")
+    for bits in (-1, 2**16):
+        with pytest.raises(ValueError):
+            builder.add_expression(1, bits, "x")
+
+
+def test_warning_is_bounded_for_many_invalid_rules(capfd):
+    builder = MatcherBuilder()
+    for i in range(1000):
+        builder.add_expression(i, Transform.NONE, "a&")
+    builder.add_literal(1000, Transform.NONE, "valid")
+    matcher = builder.build()
+    assert matcher.is_match("valid")
+    warning = capfd.readouterr().err
+    assert "skipped 1000 rules" in warning
+    assert warning.count("WARN") == 1
+    assert len(warning.splitlines()) == 11
+    assert "rule 0: empty rule alternative" in warning
+
+
+def test_no_legacy_api():
+    assert not hasattr(MatcherBuilder, "add_rule")
+    assert not hasattr(Matcher, "from_dict")

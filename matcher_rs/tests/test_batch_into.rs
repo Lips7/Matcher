@@ -38,8 +38,8 @@ fn verify(m: &Matcher, docs: &[&str]) {
 #[test]
 fn row_isolation() {
     let m = Matcher::builder()
-        .add_rule(1, P::NONE, "abc")
-        .add_rule(2, P::NONE, "猫犬")
+        .add_expression(1, P::NONE, "abc")
+        .add_expression(2, P::NONE, "猫犬")
         .build()
         .unwrap();
     verify(&m, &["", "ab", "", "c", "猫", "犬", "abc", "abc", ""]);
@@ -49,12 +49,12 @@ fn row_isolation() {
 #[test]
 fn transformed_rules_and_positions() {
     let m = Matcher::builder()
-        .add_rule(1, P::DELETE | P::NORMALIZE, "ab&cd|ef~veto")
-        .add_rule(2, P::NORMALIZE, "aa{2,}~bad{2,}")
-        .add_rule(7, P::NONE, "ab")
-        .add_rule(10, P::NORMALIZE, "ab")
-        .add_rule(8, P::NORMALIZE, "ae")
-        .add_rule(9, P::NONE, r"\bcat\b")
+        .add_expression(1, P::DELETE | P::NORMALIZE, "ab&cd|ef~veto")
+        .add_expression(2, P::NORMALIZE, "aa{2,}&bad{0,1}")
+        .add_expression(7, P::NONE, "ab")
+        .add_expression(10, P::NORMALIZE, "ab")
+        .add_expression(8, P::NORMALIZE, "ae")
+        .add_expression(9, P::NONE, r"\bcat\b")
         .build()
         .unwrap();
     verify(
@@ -81,11 +81,11 @@ fn transformed_rules_and_positions() {
 fn mixed_lengths_and_lane_refills() {
     let mut b = Matcher::builder();
     for i in 0..256 {
-        b = b.add_rule(i, P::NONE, format!("P{i:03}"));
+        b = b.add_expression(i, P::NONE, format!("P{i:03}"));
     }
     let m = b
-        .add_rule(300, P::NONE, "中文")
-        .add_rule(301, P::NONE, "文")
+        .add_expression(300, P::NONE, "中文")
+        .add_expression(301, P::NONE, "文")
         .build()
         .unwrap();
     let late = format!("{}中文P255", "~".repeat(8192));

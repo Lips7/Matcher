@@ -172,7 +172,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |b, (i, s)| {
-                b.add_rule(i as u32, Transform::NONE, *s)
+                b.add_expression(i as u32, Transform::NONE, *s)
             })
             .build()
             .unwrap();
@@ -224,7 +224,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |b, (i, s)| {
-                b.add_rule(i as u32, Transform::NONE, s)
+                b.add_expression(i as u32, Transform::NONE, s)
             })
             .build()
             .unwrap();

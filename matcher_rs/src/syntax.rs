@@ -9,6 +9,7 @@ use crate::views::Transform;
 pub enum RuleError {
     EmptyAlternative,
     InvalidCount,
+    Unsatisfiable,
     MissingPositiveSegment,
     EmptyTransformedLiteral,
 }
@@ -16,6 +17,7 @@ pub enum RuleError {
 impl fmt::Display for RuleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::Unsatisfiable => "conflicting occurrence limits",
             Self::InvalidCount => "invalid occurrence count",
             Self::EmptyAlternative => "empty rule alternative",
             Self::MissingPositiveSegment => "rule requires at least one positive segment",
@@ -41,12 +43,25 @@ impl Alternative {
         if text.is_empty() {
             return Err(RuleError::EmptyAlternative);
         }
-        let literal = pipeline.apply(text).into_owned();
+        let (literal, left, right) = pipeline.rule_literal(text);
+        let mut guard = guard;
+        if left {
+            guard &= boundary::LEFT;
+        }
+        if right {
+            guard &= boundary::RIGHT;
+        }
         if literal.is_empty() {
             return Err(RuleError::EmptyTransformedLiteral);
         }
         Ok(Self { literal, guard })
     }
+}
+
+struct Constraint {
+    alternatives: Vec<Alternative>,
+    min: u32,
+    max: Option<u32>,
 }
 
 pub(crate) struct Segment {
@@ -72,49 +87,84 @@ pub(crate) fn parse(
             negative: false,
         }]);
     }
-    let mut segments = Vec::with_capacity(1);
+    let mut constraints = Vec::new();
     let mut from = 0;
     let mut negative = false;
     for (at, operator) in expression.match_indices(['&', '~']) {
         if at != 0 || operator != "~" {
-            push_segment(&mut segments, &expression[from..at], negative, pipeline)?;
+            constraints.push(condition(&expression[from..at], negative, pipeline)?);
         }
         from = at + 1;
         negative = operator == "~";
     }
-    push_segment(&mut segments, &expression[from..], negative, pipeline)?;
+    constraints.push(condition(&expression[from..], negative, pipeline)?);
+    lower(constraints)
+}
 
-    if segments.iter().all(|s| s.negative) {
-        return Err(RuleError::MissingPositiveSegment);
-    }
-    segments
-        .sort_unstable_by(|a, b| (a.negative, &a.alternatives).cmp(&(b.negative, &b.alternatives)));
-    // Conjunction is idempotent, including after normalization. Keep the
-    // strongest lower bound and the earliest veto for equivalent terms.
-    segments.dedup_by(|a, b| {
-        if a.negative != b.negative || a.alternatives != b.alternatives {
+// Intersect equivalent conditions after normalizing both literals and guards.
+// Only the compiler needs separate positive and veto subscribers.
+fn lower(mut constraints: Vec<Constraint>) -> Result<Vec<Segment>, RuleError> {
+    constraints.sort_unstable_by(|a, b| a.alternatives.cmp(&b.alternatives));
+    constraints.dedup_by(|a, b| {
+        if a.alternatives != b.alternatives {
             return false;
         }
-        b.threshold = if b.negative {
-            b.threshold.min(a.threshold)
-        } else {
-            b.threshold.max(a.threshold)
+        b.min = b.min.max(a.min);
+        b.max = match (a.max, b.max) {
+            (Some(x), Some(y)) => Some(x.min(y)),
+            (x, y) => x.or(y),
         };
         true
     });
+    let mut segments = Vec::with_capacity(constraints.len());
+    let mut vetoes = Vec::new();
+    for Constraint {
+        alternatives,
+        min,
+        max,
+    } in constraints
+    {
+        if let Some(max) = max {
+            if min > max {
+                return Err(RuleError::Unsatisfiable);
+            }
+            let threshold = max.checked_add(1).ok_or(RuleError::InvalidCount)? as usize;
+            if min == 0 {
+                vetoes.push(Segment {
+                    negative: true,
+                    alternatives,
+                    threshold,
+                });
+                continue;
+            }
+            vetoes.push(Segment {
+                negative: true,
+                alternatives: alternatives.clone(),
+                threshold,
+            });
+        }
+        segments.push(Segment {
+            negative: false,
+            alternatives,
+            threshold: min as usize,
+        });
+    }
+    if segments.is_empty() {
+        return Err(RuleError::MissingPositiveSegment);
+    }
+    segments.extend(vetoes);
     Ok(segments)
 }
 
-fn push_segment(
-    segments: &mut Vec<Segment>,
-    segment: &str,
-    negative: bool,
-    pipeline: Transform,
-) -> Result<(), RuleError> {
-    let (segment, min, max) = bounds(segment)?;
-    if negative && (max.is_some() || min == 0) {
-        return Err(RuleError::InvalidCount);
-    }
+fn condition(segment: &str, negative: bool, pipeline: Transform) -> Result<Constraint, RuleError> {
+    let (segment, min, max) = if negative {
+        if segment.contains(['{', '}']) {
+            return Err(RuleError::InvalidCount);
+        }
+        (segment, 0, Some(0))
+    } else {
+        bounds(segment)?
+    };
     let mut alternatives = Vec::with_capacity(1);
     for alternative in segment.split('|') {
         let (literal, guard) = boundary::parse(alternative);
@@ -128,33 +178,15 @@ fn push_segment(
         b.guard |= a.guard;
         true
     });
-    // An upper bound is a veto on the next occurrence, including late hits.
-    if let Some(max) = max {
-        let threshold = max.checked_add(1).ok_or(RuleError::InvalidCount)?;
-        if min == 0 {
-            segments.push(Segment {
-                negative: true,
-                alternatives,
-                threshold,
-            });
-            return Ok(());
-        }
-        segments.push(Segment {
-            negative: true,
-            alternatives: alternatives.clone(),
-            threshold,
-        });
-    }
-    segments.push(Segment {
-        negative,
+    Ok(Constraint {
         alternatives,
-        threshold: min,
-    });
-    Ok(())
+        min,
+        max,
+    })
 }
 
-fn bounds(segment: &str) -> Result<(&str, usize, Option<usize>), RuleError> {
-    fn number(s: &str) -> Result<usize, RuleError> {
+fn bounds(segment: &str) -> Result<(&str, u32, Option<u32>), RuleError> {
+    fn number(s: &str) -> Result<u32, RuleError> {
         if !s.bytes().all(|b| b.is_ascii_digit()) {
             return Err(RuleError::InvalidCount);
         }

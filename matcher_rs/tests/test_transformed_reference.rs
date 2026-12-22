@@ -40,8 +40,8 @@ fn replace(stage: Pt, ch: char) -> Option<&'static str> {
         (Pt::ROMANIZE, '中') => Some(" zhong "),
         (Pt::ROMANIZE, '国') => Some(" guo "),
         (Pt::ROMANIZE, '國') => Some(" guo "),
-        (Pt::EMOJI, '🔥') => Some(" fire"),
-        (Pt::EMOJI, '😊') => Some(" smiling_face_with_smiling_eyes"),
+        (Pt::EMOJI, '🔥') => Some(" fire "),
+        (Pt::EMOJI, '😊') => Some(" smiling_face_with_smiling_eyes "),
         _ => None,
     }
 }
@@ -65,8 +65,16 @@ fn transformed(text: &str, transform: Pt, skip_delete: bool) -> View {
             continue;
         }
         let mut next = Vec::new();
-        for unit in units {
+        for (i, unit) in units.iter().cloned().enumerate() {
             if let Some(value) = replace(stage, unit.ch) {
+                let padded = stage == Pt::ROMANIZE || stage == Pt::EMOJI;
+                let mut value = value;
+                if padded && next.last().is_some_and(|u: &Unit| u.ch == ' ') {
+                    value = value.strip_prefix(' ').unwrap_or(value);
+                }
+                if padded && units.get(i + 1).is_some_and(|u| u.ch == ' ') {
+                    value = value.strip_suffix(' ').unwrap_or(value);
+                }
                 next.extend(value.chars().map(|ch| Unit {
                     ch,
                     origin: unit.origin,
@@ -197,7 +205,11 @@ fn expression(segments: &[Segment]) -> String {
     for segment in segments {
         {
             if !out.is_empty() {
-                out.push(if segment.negative { '~' } else { '&' });
+                out.push(if segment.negative && segment.repeats == 1 {
+                    '~'
+                } else {
+                    '&'
+                });
             }
             for (i, term) in segment.alternatives.iter().enumerate() {
                 if i != 0 {
@@ -211,7 +223,9 @@ fn expression(segments: &[Segment]) -> String {
                     out.push_str(r"\b");
                 }
             }
-            if segment.repeats > 1 {
+            if segment.negative && segment.repeats > 1 {
+                out.push_str(&format!("{{0,{}}}", segment.repeats - 1));
+            } else if segment.repeats > 1 {
                 out.push_str(&format!("{{{},}}", segment.repeats));
             }
         }
@@ -219,19 +233,44 @@ fn expression(segments: &[Segment]) -> String {
     out
 }
 
-fn hits(view: &View, terms: &[Term]) -> BTreeSet<(usize, usize)> {
+fn hits(view: &View, terms: &[Term], transform: Pt) -> BTreeSet<(usize, usize)> {
     let mut found = BTreeSet::new();
     for term in terms {
+        let mapped = transformed(term.text, transform, true);
+        let generated_space =
+            |unit: &Unit| unit.ch == ' ' && &term.text[unit.origin.0..unit.origin.1] != " ";
+        let left_guard = term.left || mapped.units.first().is_some_and(generated_space);
+        let right_guard = term.right || mapped.units.last().is_some_and(generated_space);
+        let left = usize::from(mapped.units.first().is_some_and(generated_space));
+        let right = usize::from(mapped.units.last().is_some_and(generated_space));
+        let start_byte = mapped
+            .text
+            .chars()
+            .take(left)
+            .map(char::len_utf8)
+            .sum::<usize>();
+        let end_byte = mapped.text.len()
+            - mapped
+                .text
+                .chars()
+                .rev()
+                .take(right)
+                .map(char::len_utf8)
+                .sum::<usize>();
+        let literal = &mapped.text[start_byte..end_byte];
+        if literal.is_empty() {
+            continue;
+        }
         for (start, _) in view.text.char_indices() {
-            if !view.text[start..].starts_with(term.text) {
+            if !view.text[start..].starts_with(literal) {
                 continue;
             }
-            let end = start + term.text.len();
-            let left_ok = !term.left
+            let end = start + literal.len();
+            let left_ok = !left_guard
                 || start == 0
                 || !word(view.text[..start].chars().next_back().unwrap())
                 || !word(view.text[start..].chars().next().unwrap());
-            let right_ok = !term.right
+            let right_ok = !right_guard
                 || end == view.text.len()
                 || !word(view.text[end..].chars().next().unwrap())
                 || !word(view.text[..end].chars().next_back().unwrap());
@@ -254,10 +293,9 @@ fn expected(text: &str, rule: Rule) -> Option<(usize, usize)> {
     let mut positives = Vec::new();
     for segment in rule.segments {
         if segment.negative {
-            if views
-                .iter()
-                .any(|view| hits(view, segment.alternatives).len() >= segment.repeats)
-            {
+            if views.iter().any(|view| {
+                hits(view, segment.alternatives, rule.transform).len() >= segment.repeats
+            }) {
                 return None;
             }
         } else {
@@ -270,7 +308,7 @@ fn expected(text: &str, rule: Rule) -> Option<(usize, usize)> {
             positives
                 .iter()
                 .map(|segment| {
-                    hits(view, segment.alternatives)
+                    hits(view, segment.alternatives, rule.transform)
                         .into_iter()
                         .map(|(s, e)| view.original_range(s, e))
                         .collect()
@@ -382,7 +420,7 @@ fn check_text(matcher: &Matcher, rules: &[Rule], text: &str) {
 
 fn run(mut builder: matcher_rs::MatcherBuilder) {
     for rule in RULES {
-        builder = builder.add_rule(rule.id, rule.transform, expression(rule.segments));
+        builder = builder.add_expression(rule.id, rule.transform, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     const ALPHABET: [char; 11] = ['a', 'b', ' ', '-', 'Ａ', '！', '中', '國', '国', '🔥', '😊'];
@@ -425,7 +463,7 @@ const PURE_RULES: &[Rule] = &[
 
 fn run_pure_literals(mut builder: matcher_rs::MatcherBuilder) {
     for rule in PURE_RULES {
-        builder = builder.add_rule(rule.id, rule.transform, expression(rule.segments));
+        builder = builder.add_expression(rule.id, rule.transform, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     for text in ["a", "Ａ", "中", "a中", "🔥", "x", "a🔥"] {
@@ -443,13 +481,44 @@ fn production_matches_transformed_reference() {
 fn transformation_fixtures_match_reference() {
     let mut builder = Matcher::builder();
     for rule in RULES {
-        builder = builder.add_rule(rule.id, rule.transform, expression(rule.segments));
+        builder = builder.add_expression(rule.id, rule.transform, expression(rule.segments));
     }
     let matcher = builder.build().unwrap();
     for text in [
         "中國", "😊", "🔥", "a-b", "Ａ！a", "a_b", " a ", "a中", "a🔥",
     ] {
         check_text(&matcher, RULES, text);
+    }
+}
+
+#[test]
+fn generated_edges_and_typed_spaces_match_reference() {
+    const CASES: &[Rule] = &[
+        Rule {
+            transform: Pt::ROMANIZE,
+            id: 40,
+            segments: &[seg(&[t("中")], 1, false)],
+        },
+        Rule {
+            transform: Pt::EMOJI,
+            id: 41,
+            segments: &[seg(&[t("🔥")], 1, false)],
+        },
+        Rule {
+            transform: Pt::ROMANIZE,
+            id: 42,
+            segments: &[seg(&[t("zhong")], 1, false)],
+        },
+    ];
+    let mut builder = Matcher::builder();
+    for rule in CASES {
+        builder = builder.add_expression(rule.id, rule.transform, expression(rule.segments));
+    }
+    let matcher = builder.build().unwrap();
+    for text in [
+        "中", "中中", "x中y", " 中 ", "  中  ", "zhong", "azhongb", "🔥", "x🔥y", " 🔥 ", "🔥🔥",
+    ] {
+        check_text(&matcher, CASES, text);
     }
 }
 
@@ -479,7 +548,7 @@ fn deletion_preserves_thresholds_and_source_intervals() {
     ];
     for rule in CASES {
         let m = Matcher::builder()
-            .add_rule(rule.id, rule.transform, expression(rule.segments))
+            .add_expression(rule.id, rule.transform, expression(rule.segments))
             .build()
             .unwrap();
         for text in [
@@ -500,12 +569,12 @@ fn deletion_preserves_thresholds_and_source_intervals() {
 #[test]
 fn independent_literal_groups_compete_with_cross_view_proofs() {
     let mut builder = Matcher::builder()
-        .add_rule(7, Pt::NONE, "bc|abc")
-        .add_rule(3, Pt::NONE, "abc")
-        .add_rule(4, Pt::NORMALIZE, "abc")
-        .add_rule(2, Pt::DELETE, "a-b&ab~stop");
+        .add_expression(7, Pt::NONE, "bc|abc")
+        .add_expression(3, Pt::NONE, "abc")
+        .add_expression(4, Pt::NORMALIZE, "abc")
+        .add_expression(2, Pt::DELETE, "a-b&ab~stop");
     for id in 10..22 {
-        builder = builder.add_rule(id, Pt::NORMALIZE, "abc");
+        builder = builder.add_expression(id, Pt::NORMALIZE, "abc");
     }
     let matcher = builder.build().unwrap();
     for (text, winner, count) in [
@@ -537,9 +606,9 @@ fn independent_literal_groups_compete_with_cross_view_proofs() {
 #[test]
 fn raw_literal_winner_precedes_an_independent_veto_group() {
     let matcher = Matcher::builder()
-        .add_rule(8, Pt::NONE, "bc|abcdef")
-        .add_rule(7, Pt::NONE, "abcdef")
-        .add_rule(1, Pt::NORMALIZE, "abcdef~later")
+        .add_expression(8, Pt::NONE, "bc|abcdef")
+        .add_expression(7, Pt::NONE, "abcdef")
+        .add_expression(1, Pt::NORMALIZE, "abcdef~later")
         .build()
         .unwrap();
     for text in ["abcdef", "abcdef later", "🙂abcdef later"] {

@@ -259,12 +259,12 @@ mod tests {
 
     #[test]
     fn real_mapping_examples_and_cross_scalar_matches() {
-        // Entries in process_map include NORM: ﬃ -> ffi, ß -> ss, Ａ -> a;
+        // Entries in process_map include NORMALIZE: ﬃ -> ffi, ß -> ss, Ａ -> a;
         // VARIANT: 國 -> 国, 臺 -> 台; EMOJI: 👩 -> woman,
-        // U+200D -> empty. TEXT-DELETE includes '-' and space.
+        // U+200D -> empty. DELETE includes '-' and space.
         assert_eq!(P::NORMALIZE.apply("ﬃßＡ"), "ffissa");
         assert_eq!(P::VARIANT.apply("國臺"), "国台");
-        assert_eq!(P::EMOJI.apply("👩"), " woman");
+        assert_eq!(P::EMOJI.apply("👩"), " woman ");
         assert_eq!(P::DELETE.apply("a- b"), "ab");
 
         let keys: Vec<(P, Vec<char>)> = [

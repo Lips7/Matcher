@@ -102,14 +102,14 @@ mod tests {
 
     fn dictionary(extra: &str) -> Matcher {
         let builder = (0..128).fold(Matcher::builder(), |builder, i| {
-            builder.add_rule(
+            builder.add_expression(
                 i + 10,
                 Transform::NORMALIZE,
                 format!("common&tag{i:03}~blocked"),
             )
         });
         builder
-            .add_rule(3, Transform::NORMALIZE, extra)
+            .add_expression(3, Transform::NORMALIZE, extra)
             .build()
             .unwrap()
     }
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn anchored_results_ignore_prior_matcher_vetoes() {
         let other = Matcher::builder()
-            .add_rule(1, Transform::NONE, "common~blocked")
+            .add_expression(1, Transform::NONE, "common~blocked")
             .build()
             .unwrap();
         let matcher = dictionary("common&other~tag001");

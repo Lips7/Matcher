@@ -45,7 +45,7 @@ fn build(case: &Case) -> Matcher {
     case.rules
         .iter()
         .fold(Matcher::builder(), |builder, (transform, id, word)| {
-            builder.add_rule(*id, *transform, word)
+            builder.add_expression(*id, *transform, word)
         })
         .build()
         .expect("valid fixture rules")

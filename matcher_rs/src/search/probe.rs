@@ -107,7 +107,7 @@ impl Index {
         } else {
             text
         };
-        if pipeline.one_stage()
+        if pipeline.one_scalar_stage()
             && text.len() > PROBE_BYTES
             && let Self::Literal { finder, prefix } = self
             && !prefix.is_empty()
@@ -135,7 +135,7 @@ impl Index {
         pipeline.with_literal_view(text, |view| self.is_match(view))
     }
     pub(crate) fn can_chunk_literal(&self, pipeline: Transform, text: &str) -> bool {
-        pipeline.one_stage()
+        pipeline.one_scalar_stage()
             && pipeline != Transform::DELETE
             && text.len() >= 16 * 1024
             && !text.as_bytes()[..64].is_ascii()

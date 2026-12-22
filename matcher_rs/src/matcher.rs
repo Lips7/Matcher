@@ -11,6 +11,7 @@ thread_local! {
 }
 
 impl Matcher {
+    /// Returns whether any rule is satisfied by `text`.
     pub fn is_match(&self, text: &str) -> bool {
         if text.is_empty() {
             return false;
@@ -21,6 +22,8 @@ impl Matcher {
         self.any_nonempty(text).is_some()
     }
 
+    /// Returns any satisfied rule ID, or `None` if no rule is satisfied.
+    /// The selected ID is unspecified when several rules match.
     pub fn find_any(&self, text: &str) -> Option<RuleId> {
         if text.is_empty() {
             return None;
@@ -35,12 +38,15 @@ impl Matcher {
         SCRATCH.with_borrow_mut(|scratch| self.compiled.any(text, scratch))
     }
 
+    /// Returns each satisfied rule ID once. The order is unspecified.
     pub fn match_ids(&self, text: &str) -> Vec<RuleId> {
         let mut results = Vec::new();
         self.match_ids_into(text, &mut results);
         results
     }
 
+    /// Appends satisfied IDs to `output` without clearing it. The appended IDs
+    /// are unique within this query and have unspecified order.
     pub fn match_ids_into(&self, text: &str, output: &mut Vec<RuleId>) {
         if text.is_empty() {
             return;
@@ -52,6 +58,8 @@ impl Matcher {
         SCRATCH.with_borrow_mut(|scratch| self.compiled.all(text, scratch, output));
     }
 
+    /// Returns the earliest proof, ordered by start, then end, then rule ID.
+    /// Offsets are half-open UTF-8 byte offsets in the original input.
     pub fn find(&self, text: &str) -> Option<Match> {
         if text.is_empty() {
             return None;
@@ -62,12 +70,16 @@ impl Matcher {
         SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
     }
 
+    /// Returns one earliest proof per satisfied rule, in unspecified order.
+    /// Each range refers to the original input.
     pub fn find_all(&self, text: &str) -> Vec<Match> {
         let mut output = Vec::new();
         self.find_all_into(text, &mut output);
         output
     }
 
+    /// Appends one earliest proof per satisfied rule to `output` without
+    /// clearing it. The appended proofs have unspecified order.
     pub fn find_all_into(&self, text: &str, output: &mut Vec<Match>) {
         if text.is_empty() {
             return;

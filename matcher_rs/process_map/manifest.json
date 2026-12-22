@@ -4,13 +4,13 @@
   ],
   "counts": {
     "confusable": 1540,
+    "delete": 11321,
     "diacritic": 609,
-    "emoji_norm": 1535,
-    "norm": 6340,
-    "num_norm": 821,
+    "digit": 821,
+    "emoji": 1535,
+    "normalize": 6340,
     "romanize": 53271,
-    "text_delete": 11321,
-    "variant_norm": 6761
+    "variant": 6761
   },
   "delete_categories": [
     "Cc",
@@ -41,15 +41,15 @@
     "latin_nfd",
     "combining_marks_0300_036f"
   ],
-  "emoji_norm_sources": [
-    "cldr_annotations_en"
-  ],
-  "norm_sources": [
-    "nfkc_casefold"
-  ],
-  "num_norm_sources": [
+  "digit_sources": [
     "unicode_digit",
     "chinese_digit_allowlist"
+  ],
+  "emoji_sources": [
+    "cldr_annotations_en"
+  ],
+  "normalize_sources": [
+    "nfkc_casefold"
   ],
   "python_version": "3.13",
   "romanize_sources": [
@@ -63,12 +63,12 @@
     "https://www.unicode.org/Public/security/15.1.0/confusables.txt": "8289f833e4cf78fde56b2080dc0e42934ef5182c9c3f4dd1fbdf2bced69fd5ed"
   },
   "unicodedata_version": "15.1.0",
-  "variant_norm_configs": [
+  "variant_configs": [
     "t2s",
     "tw2s",
     "hk2s"
   ],
-  "variant_norm_sources": [
+  "variant_sources": [
     "opencc",
     "unihan_simplified_variant",
     "halfwidth_katakana"

@@ -258,7 +258,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |builder, (id, word)| {
-                builder.add_rule(id as u32, Transform::NORMALIZE, *word)
+                builder.add_expression(id as u32, Transform::NORMALIZE, *word)
             })
             .build()
             .unwrap();
@@ -293,11 +293,11 @@ mod tests {
             );
             let mut builder = Matcher::builder();
             for (id, word) in words.iter().enumerate() {
-                builder = builder.add_rule(id as u32, Transform::NORMALIZE, word.as_str());
+                builder = builder.add_expression(id as u32, Transform::NORMALIZE, word.as_str());
             }
             let matcher = builder
-                .add_rule(1000, Transform::NORMALIZE, r"\balpha\b~veto")
-                .add_rule(1001, Transform::NORMALIZE, "alpha")
+                .add_expression(1000, Transform::NORMALIZE, r"\balpha\b~veto")
+                .add_expression(1001, Transform::NORMALIZE, "alpha")
                 .build()
                 .unwrap();
             assert!(matcher.compiled.groups[0].ascii_folded);

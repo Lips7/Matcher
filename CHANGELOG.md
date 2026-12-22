@@ -12,8 +12,7 @@
 - Removed the C binding, including its header and native library target.
 - Rust callers can look up metadata with `rule(id)`. The full `rules()` iterator
   is now internal. Enable `diagnostics` for benchmark heap estimates.
-- Java clears the builder on every build attempt. Duplicate IDs are rejected
-  at build time. Combine Java integer flags with `|`.
+- Java clears the builder on every build attempt. The first valid rule for each ID wins at build time. Combine Java integer flags with `|`.
 - Use `just bench-matrix FILTER` for individual cases. `just bench` runs the standard suite.
 
 ### Builds and bindings
@@ -30,10 +29,16 @@
 
 ### Rule inputs and transforms
 
+- Use `add_expression` or Java `addExpression` for expressions. Invalid rules
+  and duplicates produce one warning per build with up to ten examples.
+  Each ID keeps its first valid entry. Counts on vetoes are invalid.
+- `ROMANIZE` and `EMOJI` reuse adjacent spaces and guard generated rule edges.
+  For example, 中国 and `zhong guo` match in either direction with `ROMANIZE`.
+
 - `rule(id)` exposes `kind` and the original `text`. Pass unquoted text to
   `add_literal` or Java `addLiteral`. Remove the old `|=` encoding from stored literals.
-- Replace repeated segments such as `a&a` with `a{2,}` and `x~b~b` with
-  `x&b{0,1}`. Duplicates now collapse. Use `{n}` for exactly n and `{n,m}`
+- Use `a{2,}` for at least two occurrences. Repeated equivalent conditions
+  intersect their limits. Use `x&b{0,1}` to allow at most one b. Use `{n}` for exactly n and `{n,m}`
   for an inclusive interval. Braces are reserved in expressions.
 - `\b` recognizes Unicode alphanumerics and underscore. Punctuation can form
   a boundary. Positional ties now use rule ID alone after start and end.
@@ -55,8 +60,8 @@
 
 - Rename `SimpleMatcher`, `SimpleMatcherBuilder` and `ProcessType` to
   `Matcher`, `MatcherBuilder` and `Transform`. Pass the ID first in
-  `add_rule(id, transform, expression)`. Duplicate IDs now fail across the
-  entire dictionary. Reassign reused IDs before loading old tables.
+  `add_expression(id, transform, expression)`. The first valid rule for each ID wins across the
+  entire dictionary.
 - Replace `find_match` with `find_any` and `process` with `match_ids`. These
   return unsigned IDs. Fetch metadata with `rule(id)`. Python's former
   `batch_ids` becomes `batch_match_ids`.
@@ -68,11 +73,14 @@
   replace flat values and row offsets. Update callers and rebuild bindings.
 - Allow distinct required segments to match across eligible Delete views.
   Count repeated occurrences within one view and apply vetoes across views.
-- Report invalid rules at construction, including empty alternatives and
-  rules containing only vetoes. See [rule syntax](README.md#rules).
+- Skip invalid rules at construction, including empty alternatives and
+  rules containing only vetoes. Construction fails if no valid rules remain. See [rule syntax](README.md#rules).
 - Build wheels for Python 3.9 through 3.15. PyO3 0.30.1 drops Python 3.8 support.
 - Batch queries run sequentially in input order. Enable the Rust `parallel`
   feature and use `par_batch_*` for Rayon execution.
+
+- Invalid rules and duplicate IDs are skipped with one stderr warning containing up to ten examples. JSON records reject unknown or duplicate fields and require exactly one text field.
+- Vetoes accept plain alternatives only. Use positive count bounds for other limits. Romanize and Emoji pad generated tokens with one ASCII space per side, reusing adjacent spaces. Generated rule edges have implicit word guards.
 
 ## 0.15.5 - 2026-04-17
 

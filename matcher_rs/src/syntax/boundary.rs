@@ -6,13 +6,16 @@ pub(crate) type Guard = u8;
 pub(crate) const UNCONDITIONAL: Guard = 0b1111;
 pub(crate) const BOTH_EDGES: Guard = 0b1000;
 
+pub(super) const LEFT: Guard = 0b1010;
+pub(super) const RIGHT: Guard = 0b1100;
+
 pub(super) fn parse(text: &str) -> (&str, Guard) {
     let (text, left) = text
         .strip_prefix(r"\b")
-        .map_or((text, UNCONDITIONAL), |s| (s, 0b1010));
+        .map_or((text, UNCONDITIONAL), |s| (s, LEFT));
     let (text, right) = text
         .strip_suffix(r"\b")
-        .map_or((text, UNCONDITIONAL), |s| (s, 0b1100));
+        .map_or((text, UNCONDITIONAL), |s| (s, RIGHT));
     (text, left & right)
 }
 

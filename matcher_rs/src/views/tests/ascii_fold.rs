@@ -14,7 +14,7 @@ fn matcher(pipeline: P) -> Matcher {
         .iter()
         .enumerate()
         .fold(Matcher::builder(), |builder, (id, rule)| {
-            builder.add_rule(id as u32, pipeline, *rule)
+            builder.add_expression(id as u32, pipeline, *rule)
         })
         .build()
         .unwrap()
@@ -74,16 +74,16 @@ fn compound_guards_vetoes_and_thresholds_match_the_normalized_reference() {
 fn shared_normalization_prefix_keeps_other_views_and_positions() {
     let normal = matcher(P::NORMALIZE);
     let other = Matcher::builder()
-        .add_rule(100, P::NORMALIZE | P::ROMANIZE_COMPACT, "omega")
+        .add_expression(100, P::NORMALIZE | P::ROMANIZE_COMPACT, "omega")
         .build()
         .unwrap();
     let mixed = RULES
         .iter()
         .enumerate()
         .fold(Matcher::builder(), |builder, (id, rule)| {
-            builder.add_rule(id as u32, P::NORMALIZE, *rule)
+            builder.add_expression(id as u32, P::NORMALIZE, *rule)
         })
-        .add_rule(100, P::NORMALIZE | P::ROMANIZE_COMPACT, "omega")
+        .add_expression(100, P::NORMALIZE | P::ROMANIZE_COMPACT, "omega")
         .build()
         .unwrap();
     for text in [

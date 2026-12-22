@@ -187,10 +187,8 @@ impl Compiled {
             let pipeline = mask.map_or(pipeline, |m| pipeline.active_suffix(m));
             let view = if !group.literal_only()
                 && text.len() <= 64
-                && matches!(
-                    pipeline,
-                    Transform::ROMANIZE | Transform::ROMANIZE_COMPACT | Transform::DELETE
-                ) {
+                && matches!(pipeline, Transform::ROMANIZE_COMPACT | Transform::DELETE)
+            {
                 PositionView::Deferred(pipeline.apply_with(text, &mut scratch.projection.text))
             } else if let Some((first, base)) = &prefix
                 && pipeline.first_stage() == Some(*first)

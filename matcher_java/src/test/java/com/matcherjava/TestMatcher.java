@@ -15,24 +15,19 @@ public class TestMatcher {
   @Test
   public void builderRemainsUsableAfterInvalidAddsAndBuilds() {
     MatcherBuilder builder = new MatcherBuilder().addLiteral(1, Transform.NONE, "猫");
-    assertThrowsInvalid(() -> builder.addRule(2, Transform.NONE, "\uD800"));
-    assertThrowsInvalid(() -> builder.addRule(2, -1, "bad"));
-    builder.addRule(1, Transform.NONE, "duplicate");
-    try {
-      builder.build();
-      fail("Duplicate ID accepted");
-    } catch (RuntimeException expected) {
-      // Native compilation rejected the duplicate.
-    }
-    builder.addLiteral(1, Transform.NONE, "猫");
+    assertThrowsInvalid(() -> builder.addExpression(2, Transform.NONE, "\uD800"));
+    assertThrowsInvalid(() -> builder.addExpression(2, -1, "bad"));
+    builder.addExpression(1, Transform.NONE, "duplicate");
     try (Matcher first = builder.build()) {
+      assertTrue(first.isMatch("猫"));
+      assertFalse(first.isMatch("duplicate"));
       try {
         builder.build();
         fail("Empty builder accepted");
       } catch (IllegalStateException expected) {
         // Builder was cleared.
       }
-      builder.addRule(2, Transform.NONE, "dog");
+      builder.addExpression(2, Transform.NONE, "dog");
       try (Matcher second = builder.build()) {
         assertTrue(first.isMatch("猫"));
         assertFalse(first.isMatch("dog"));
@@ -77,7 +72,7 @@ public class TestMatcher {
          {"id":9,"transform":0,"literal":"|=x"}]
         """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     try (Matcher built = new MatcherBuilder()
-        .addRule(7, Transform.NONE, "cat|dog")
+        .addExpression(7, Transform.NONE, "cat|dog")
         .addLiteral(8, Transform.NONE, "a&b")
         .addLiteral(9, Transform.NONE, "|=x")
         .build();
@@ -94,11 +89,11 @@ public class TestMatcher {
   @Test
   public void countsAndUnicodeBoundaries() {
     try (Matcher matcher = new MatcherBuilder()
-        .addRule(1, Transform.NONE, "a&a")
-        .addRule(2, Transform.NONE, "a{2,}")
-        .addRule(3, Transform.NONE, "a{2}")
-        .addRule(4, Transform.NONE, "b&a{0,2}")
-        .addRule(5, Transform.NONE, "\\b猫\\b")
+        .addExpression(1, Transform.NONE, "a&a")
+        .addExpression(2, Transform.NONE, "a{2,}")
+        .addExpression(3, Transform.NONE, "a{2}")
+        .addExpression(4, Transform.NONE, "b&a{0,2}")
+        .addExpression(5, Transform.NONE, "\\b猫\\b")
         .build()) {
       assertTrue(java.util.Arrays.stream(matcher.matchIds("a")).anyMatch(id -> id == 1));
       assertFalse(java.util.Arrays.stream(matcher.matchIds("a")).anyMatch(id -> id == 2 || id == 3));
@@ -134,7 +129,7 @@ public class TestMatcher {
     String[] expressions = {"cafe", "a", "1"};
     String[] texts = {"café", "а", "一"};
     for (int i = 0; i < transforms.length; i++) {
-      try (Matcher matcher = new MatcherBuilder().addRule(1, transforms[i], expressions[i]).build()) {
+      try (Matcher matcher = new MatcherBuilder().addExpression(1, transforms[i], expressions[i]).build()) {
         assertTrue(matcher.isMatch(texts[i]));
         assertEquals(transforms[i], matcher.rule(1).orElseThrow().transform());
       }
@@ -145,8 +140,8 @@ public class TestMatcher {
   public void queriesAndUnsignedIds() {
     long high = 0xffff_ffffL;
     try (Matcher matcher = new MatcherBuilder()
-        .addRule(high, Transform.DELETE, "ab")
-        .addRule(0, Transform.NONE, "cat|dog")
+        .addExpression(high, Transform.DELETE, "ab")
+        .addExpression(0, Transform.NONE, "cat|dog")
         .build()) {
       assertTrue(matcher.isMatch("中a-b"));
       assertEquals(high, matcher.findAny("中a-b").orElseThrow());
@@ -167,21 +162,37 @@ public class TestMatcher {
     }
   }
 
+  @Test
+  public void skipsInvalidRulesAndDuplicateIds() {
+    try (Matcher matcher = new MatcherBuilder()
+        .addExpression(1, Transform.NONE, "a&&b")
+        .addLiteral(1, Transform.NONE, "first")
+        .addLiteral(1, Transform.NONE, "second")
+        .addLiteral(2, 512, "invalid")
+        .addLiteral(3, Transform.ROMANIZE | Transform.ROMANIZE_COMPACT, "conflict")
+        .build()) {
+      assertTrue(matcher.isMatch("first"));
+      assertFalse(matcher.isMatch("second"));
+      assertFalse(matcher.isMatch("invalid"));
+      assertFalse(matcher.isMatch("conflict"));
+    }
+  }
+
   @Test(expected = RuntimeException.class)
-  public void duplicateIds() {
-    new MatcherBuilder().addRule(1, Transform.NONE, "a").addRule(1, Transform.DELETE, "b").build();
+  public void allInvalidRules() {
+    new MatcherBuilder().addLiteral(1, 512, "invalid").build();
   }
 
   @Test(expected = IllegalArgumentException.class)
   public void outOfRangeId() {
-    new MatcherBuilder().addRule(0x1_0000_0000L, Transform.NONE, "a");
+    new MatcherBuilder().addExpression(0x1_0000_0000L, Transform.NONE, "a");
   }
 
   @Test
   public void serializedMatcher() throws Exception {
     byte[] bytes;
-    try (Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a&b")
-        .addRule(2, Transform.DIGIT, "1").build()) {
+    try (Matcher matcher = new MatcherBuilder().addExpression(1, Transform.NONE, "a&b")
+        .addExpression(2, Transform.DIGIT, "1").build()) {
       ByteArrayOutputStream buffer = new ByteArrayOutputStream();
       try (ObjectOutputStream out = new ObjectOutputStream(buffer)) {
         out.writeObject(matcher);
@@ -198,7 +209,7 @@ public class TestMatcher {
 
   @Test(expected = IllegalStateException.class)
   public void closedMatcher() {
-    Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a").build();
+    Matcher matcher = new MatcherBuilder().addExpression(1, Transform.NONE, "a").build();
     matcher.close();
     matcher.close();
     matcher.isMatch("a");
@@ -206,7 +217,7 @@ public class TestMatcher {
 
   @Test(expected = java.io.NotSerializableException.class)
   public void cannotSerializeClosedMatcher() throws Exception {
-    Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "a").build();
+    Matcher matcher = new MatcherBuilder().addExpression(1, Transform.NONE, "a").build();
     matcher.close();
     try (ObjectOutputStream out = new ObjectOutputStream(new ByteArrayOutputStream())) {
       out.writeObject(matcher);
@@ -227,18 +238,20 @@ public class TestMatcher {
     new Matcher(new byte[] {'{'});
   }
 
-  @Test(expected = RuntimeException.class)
+  @Test
   public void duplicateJsonIds() {
-    new Matcher("[{\"id\":4,\"transform\":0,\"literal\":\"a\"},{\"id\":4,\"transform\":2,\"literal\":\"b\"}]"
-        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    try (Matcher matcher = new Matcher("[{\"id\":4,\"transform\":0,\"literal\":\"a\"},{\"id\":4,\"transform\":2,\"literal\":\"b\"}]"
+        .getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+      assertEquals("a", matcher.rule(4).orElseThrow().text());
+    }
   }
 
   @Test
   public void unicodeAndBatchConsistency() throws Exception {
     try (Matcher matcher = new MatcherBuilder()
-        .addRule(1, Transform.NONE, "猫")
-        .addRule(2, Transform.VARIANT, "测试")
-        .addRule(3, Transform.NONE, "a\\b\"c")
+        .addExpression(1, Transform.NONE, "猫")
+        .addExpression(2, Transform.VARIANT, "测试")
+        .addExpression(3, Transform.NONE, "a\\b\"c")
         .build()) {
       assertTrue(matcher.isMatch("測試"));
       assertEquals("a\\b\"c", matcher.rule(3).orElseThrow().text());
@@ -280,16 +293,16 @@ public class TestMatcher {
   @Test
   public void rejectsUnpairedSurrogatesAndInvalidBits() {
     for (String invalid : new String[] {"\uD800", "\uDC00", "a\uD800b"}) {
-      assertThrowsInvalid(() -> new MatcherBuilder().addRule(1, Transform.NONE, invalid));
-      try (Matcher matcher = new MatcherBuilder().addRule(1, Transform.NONE, "😀").build()) {
+      assertThrowsInvalid(() -> new MatcherBuilder().addExpression(1, Transform.NONE, invalid));
+      try (Matcher matcher = new MatcherBuilder().addExpression(1, Transform.NONE, "😀").build()) {
         assertThrowsInvalid(() -> matcher.isMatch(invalid));
         assertThrowsInvalid(() -> matcher.batchFind(new String[] {invalid}));
         assertTrue(matcher.isMatch("😀"));
         assertEquals("😀", matcher.rule(1).orElseThrow().text());
       }
     }
-    for (int bits : new int[] {-1, 512, 65536, Transform.ROMANIZE | Transform.ROMANIZE_COMPACT}) {
-      assertThrowsInvalid(() -> new MatcherBuilder().addRule(1, bits, "a"));
+    for (int bits : new int[] {-1, 65536}) {
+      assertThrowsInvalid(() -> new MatcherBuilder().addExpression(1, bits, "a"));
     }
   }
 

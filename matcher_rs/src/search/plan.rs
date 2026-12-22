@@ -350,7 +350,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(crate::Matcher::builder(), |builder, (id, word)| {
-                builder.add_rule(id as u32, crate::Transform::NONE, *word)
+                builder.add_expression(id as u32, crate::Transform::NONE, *word)
             })
             .build()
             .unwrap();

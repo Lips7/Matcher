@@ -6,7 +6,7 @@ use crate::{
 };
 
 pub struct MatcherBuilder<'a> {
-    rules: Vec<RuleSpec<'a>>,
+    pub(crate) rules: Vec<RuleSpec<'a>>,
 }
 
 impl Default for MatcherBuilder<'_> {
@@ -22,15 +22,15 @@ impl<'a> MatcherBuilder<'a> {
 
     /// Parse an expression with alternatives, conjunctions, vetoes and counts.
     #[must_use]
-    pub fn add_rule(
+    pub fn add_expression(
         mut self,
         id: RuleId,
-        transform: Transform,
+        transform: impl Into<u16>,
         expression: impl Into<Cow<'a, str>>,
     ) -> Self {
         self.rules.push(RuleSpec {
             kind: RuleKind::Expression,
-            transform,
+            transform: Transform(transform.into()),
             id,
             text: expression.into(),
         });
@@ -42,18 +42,21 @@ impl<'a> MatcherBuilder<'a> {
     pub fn add_literal(
         mut self,
         id: RuleId,
-        transform: Transform,
+        transform: impl Into<u16>,
         literal: impl Into<Cow<'a, str>>,
     ) -> Self {
         self.rules.push(RuleSpec {
             kind: RuleKind::Literal,
             id,
-            transform,
+            transform: Transform(transform.into()),
             text: literal.into(),
         });
         self
     }
 
+    /// Compile valid rules. Skip conflicting IDs and invalid rules with a bounded
+    /// warning on stderr. The first valid entry for each ID wins.
+    /// Returns an error if no valid rule remains or index construction fails.
     pub fn build(self) -> Result<Matcher, MatcherError> {
         Ok(Matcher {
             compiled: Arc::new(Compiled::build(self.rules)?),

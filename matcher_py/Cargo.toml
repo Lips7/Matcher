@@ -17,7 +17,6 @@ name = "matcher_py"
 crate-type = ["cdylib"]
 
 [dependencies]
-bitflags.workspace = true
 matcher_rs = { workspace = true, features = ["serde"] }
 pyo3 = { version = "0.30.1", features = ["extension-module"] }
 sonic-rs.workspace = true

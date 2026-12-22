@@ -5,8 +5,17 @@ mod flags;
 pub use flags::Transform;
 
 impl Transform {
+    pub(crate) fn intersects(self, flags: Self) -> bool {
+        self.bits() & flags.bits() != 0
+    }
+    pub(crate) fn is_empty(self) -> bool {
+        self == Self::NONE
+    }
+
+    /// Reject unknown bits and simultaneous romanization modes.
     pub fn checked(bits: u16) -> Result<Self, crate::MatcherError> {
-        Self::from_bits(bits)
+        (bits & !Self::MASK == 0)
+            .then_some(Self(bits))
             .filter(|t| !t.contains(Self::ROMANIZE | Self::ROMANIZE_COMPACT))
             .ok_or(crate::MatcherError::InvalidTransform { bits })
     }
@@ -40,7 +49,11 @@ impl fmt::Display for Transform {
         if self.is_empty() {
             return f.write_str("none");
         }
-        for (i, (name, _)) in self.iter_names().enumerate() {
+        for (i, (name, _)) in Self::FLAGS
+            .iter()
+            .filter(|(_, flag)| self.contains(*flag))
+            .enumerate()
+        {
             if i != 0 {
                 f.write_str("_")?;
             }

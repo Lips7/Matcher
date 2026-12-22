@@ -210,7 +210,7 @@ mod tests {
             .iter()
             .enumerate()
             .fold(Matcher::builder(), |b, (id, w)| {
-                b.add_rule(id as u32, Transform::NONE, w.as_str())
+                b.add_expression(id as u32, Transform::NONE, w.as_str())
             })
             .build()
             .unwrap();

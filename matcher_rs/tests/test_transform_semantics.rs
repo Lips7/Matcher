@@ -35,7 +35,10 @@ fn independent_transform_semantics() {
         (T::DELETE | e, "ab", "a🔥b", false),
         (n | e, "trade_mark", "™", true),
     ] {
-        let m = Matcher::builder().add_rule(1, flags, rule).build().unwrap();
+        let m = Matcher::builder()
+            .add_expression(1, flags, rule)
+            .build()
+            .unwrap();
         for padding in [0, 150] {
             let text = format!("{}{input}", "x".repeat(padding));
             assert_eq!(m.is_match(&text), expected, "{flags} {rule} {input}");
@@ -50,10 +53,10 @@ fn independent_transform_semantics() {
 #[test]
 fn distinct_views_retain_source_offsets() {
     let m = Matcher::builder()
-        .add_rule(1, T::DELETE | T::EMOJI, "a🔥b")
-        .add_rule(2, T::DELETE, "ab")
-        .add_rule(3, T::NORMALIZE | T::DIACRITIC, "cafe")
-        .add_rule(4, T::NORMALIZE | T::CONFUSABLE | T::DIGIT, "a1")
+        .add_expression(1, T::DELETE | T::EMOJI, "a🔥b")
+        .add_expression(2, T::DELETE, "ab")
+        .add_expression(3, T::NORMALIZE | T::DIACRITIC, "cafe")
+        .add_expression(4, T::NORMALIZE | T::CONFUSABLE | T::DIGIT, "a1")
         .build()
         .unwrap();
     for len in [0, 128] {
@@ -66,5 +69,51 @@ fn distinct_views_retain_source_offsets() {
                 .collect::<Vec<_>>(),
             [(1, "a-🔥b"), (2, "a-🔥b"), (3, "CAFÉ"), (4, "а一")]
         );
+    }
+}
+
+#[test]
+fn generated_tokens_preserve_separators_and_source_ranges() {
+    for (flags, rule, text, hit) in [
+        (T::ROMANIZE, "zhong guo", "中国", Some("中国")),
+        (T::ROMANIZE, "中国", "zhong guo", Some("zhong guo")),
+        (T::ROMANIZE, "zhong  guo", "中国", None),
+        (T::ROMANIZE, "zhong  guo", "中  国", Some("中  国")),
+        (T::ROMANIZE, "西", "xian", None),
+        (T::ROMANIZE, " 西 ", "xi", None),
+        (T::EMOJI, "🔥", "bonfire", None),
+        (T::EMOJI, "🔥", "fire", Some("fire")),
+        (T::EMOJI, "fireq", "🔥q", None),
+        (T::EMOJI, "fire q", "🔥q", Some("🔥q")),
+        (T::EMOJI, "fire q", "🔥\u{fe0f} q", Some("🔥\u{fe0f} q")),
+        (T::EMOJI, "🔥q", "fire q", Some("fire q")),
+        (
+            T::ROMANIZE | T::EMOJI,
+            "zhong fire guo",
+            "中🔥国",
+            Some("中🔥国"),
+        ),
+    ] {
+        let m = Matcher::builder()
+            .add_literal(42, flags, rule)
+            .build()
+            .unwrap();
+        for padding in [0, 63, 4095, 16384] {
+            let input = format!("{}{text}", ".".repeat(padding));
+            let expected = hit.map(|s| matcher_rs::Match {
+                id: 42,
+                start: padding,
+                end: padding + s.len(),
+            });
+            assert_eq!(
+                m.find(&input),
+                expected,
+                "{rule} on {text}, offset {padding}"
+            );
+            assert_eq!(m.find_all(&input), expected.as_slice());
+            assert_eq!(m.is_match(&input), expected.is_some());
+            assert_eq!(m.find_any(&input), expected.map(|m| m.id));
+            assert_eq!(m.match_ids(&input), expected.map(|m| m.id).as_slice());
+        }
     }
 }

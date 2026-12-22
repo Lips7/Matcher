@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use super::{Projected, TextBuffer, Transform, mapping::change_mask};
 
-const FLAG_SLOTS: usize = Transform::all().bits().ilog2() as usize + 1;
+const FLAG_SLOTS: usize = Transform::MASK.ilog2() as usize + 1;
 
 impl Transform {
     // Only skip stages preceding the first change. Its output may activate
@@ -12,12 +12,12 @@ impl Transform {
         if active == 0 {
             return Self::NONE;
         }
-        Self::from_bits_retain(self.bits() & (u16::MAX << active.trailing_zeros()))
+        Self(self.bits() & (u16::MAX << active.trailing_zeros()))
     }
 
     pub(crate) fn first_stage(self) -> Option<Self> {
         let bits = self.bits();
-        let first = Self::from_bits_retain(bits.isolate_lowest_one());
+        let first = Self(bits.isolate_lowest_one());
         // A protected stage cannot be projected as a standalone ordinary stage.
         (!first.is_empty()
             && !(self.protects_emoji() && first.intersects(Self::DELETE | Self::NORMALIZE)))
@@ -33,19 +33,19 @@ pub(crate) struct SharedPrefixes {
 
 // Only stages before the first differing bit form an ordered prefix.
 fn common_prefix(a: Transform, b: Transform) -> Transform {
-    let different = (a ^ b).bits();
+    let different = a.bits() ^ b.bits();
     if different == 0 {
         return a;
     }
     let first_difference = 1u16 << different.trailing_zeros();
-    Transform::from_bits_retain(a.bits() & (first_difference - 1))
+    Transform(a.bits() & (first_difference - 1))
 }
 
 impl SharedPrefixes {
     pub(crate) fn new(pipelines: impl Iterator<Item = Transform>) -> Self {
-        let mut seen = Transform::empty();
-        let mut shared = Transform::empty();
-        let mut common = [Transform::empty(); FLAG_SLOTS];
+        let mut seen = Transform::NONE;
+        let mut shared = Transform::NONE;
+        let mut common = [Transform::NONE; FLAG_SLOTS];
         for pipeline in pipelines {
             let Some(first) = pipeline.first_stage() else {
                 continue;
@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn every_pipeline_pair_shares_only_its_ordered_prefix() {
-        let pipeline = Transform::from_bits_retain;
+        let pipeline = Transform;
         for a in (0..=63).map(pipeline) {
             for b in (0..=63).map(pipeline) {
                 let shared = SharedPrefixes::new([a, b].into_iter());
@@ -298,7 +298,7 @@ mod tests {
 
     #[test]
     fn shared_views_match_direct_pipelines() {
-        let pipelines: Vec<_> = (1..=Transform::all().bits())
+        let pipelines: Vec<_> = (1..=Transform::MASK)
             .filter_map(|bits| Transform::checked(bits).ok())
             .collect();
         let prefixes = SharedPrefixes::new(pipelines.iter().copied());

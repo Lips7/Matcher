@@ -23,11 +23,11 @@ fn assert_results(matcher: &Matcher, text: &str, ids: &[u32], first: Option<(u32
 #[test]
 fn unchanged_and_changed_prefixes_keep_original_positions() {
     let matcher = Matcher::builder()
-        .add_rule(101, P::VARIANT | P::DELETE | P::NORMALIZE, "ab")
-        .add_rule(102, P::VARIANT | P::NORMALIZE, "ab")
-        .add_rule(103, P::NORMALIZE, "ab")
-        .add_rule(104, P::VARIANT | P::DELETE | P::NORMALIZE, "国")
-        .add_rule(105, P::VARIANT | P::NORMALIZE, "国")
+        .add_expression(101, P::VARIANT | P::DELETE | P::NORMALIZE, "ab")
+        .add_expression(102, P::VARIANT | P::NORMALIZE, "ab")
+        .add_expression(103, P::NORMALIZE, "ab")
+        .add_expression(104, P::VARIANT | P::DELETE | P::NORMALIZE, "国")
+        .add_expression(105, P::VARIANT | P::NORMALIZE, "国")
         .build()
         .unwrap();
 
@@ -42,8 +42,8 @@ fn unchanged_and_changed_prefixes_keep_original_positions() {
 #[test]
 fn transformed_single_groups_can_beat_an_earlier_raw_result() {
     let matcher = Matcher::builder()
-        .add_rule(110, P::NONE, "Q")
-        .add_rule(111, P::NORMALIZE, "a")
+        .add_expression(110, P::NONE, "Q")
+        .add_expression(111, P::NORMALIZE, "a")
         .build()
         .unwrap();
     let text = format!("xxＡxxxQ{}", "x".repeat(20_000));
@@ -52,8 +52,8 @@ fn transformed_single_groups_can_beat_an_earlier_raw_result() {
     // The transformed needle starts before the raw hit and crosses both probes.
     let needle = format!("xxxxxq{}", "z".repeat(1100));
     let matcher = Matcher::builder()
-        .add_rule(112, P::NONE, "Q")
-        .add_rule(113, P::NORMALIZE, &needle)
+        .add_expression(112, P::NONE, "Q")
+        .add_expression(113, P::NORMALIZE, &needle)
         .build()
         .unwrap();
     let text = format!("xxxxxxxxQ{}{}", "z".repeat(1100), "x".repeat(20_000));
@@ -65,12 +65,12 @@ fn duplicate_views_preserve_thresholds_guards_and_vetoes() {
     let base = P::VARIANT | P::NORMALIZE;
     let deleted = base | P::DELETE;
     let matcher = Matcher::builder()
-        .add_rule(201, deleted, "alpha{2,}~veto")
-        .add_rule(202, base, "alpha{2,}~veto")
-        .add_rule(203, deleted, r"\bbeta\b")
-        .add_rule(204, base, r"\bbeta\b")
-        .add_rule(205, deleted, "alpha&omega~veto")
-        .add_rule(206, base, "alpha&omega~veto")
+        .add_expression(201, deleted, "alpha{2,}~veto")
+        .add_expression(202, base, "alpha{2,}~veto")
+        .add_expression(203, deleted, r"\bbeta\b")
+        .add_expression(204, base, r"\bbeta\b")
+        .add_expression(205, deleted, "alpha&omega~veto")
+        .add_expression(206, base, "alpha&omega~veto")
         .build()
         .unwrap();
 
@@ -94,9 +94,9 @@ fn alternating_queries_reuse_views_without_leaking_evidence() {
         P::VARIANT | P::DELETE | P::NORMALIZE,
     ] {
         let matcher = Matcher::builder()
-            .add_rule(0, P::VARIANT | P::NORMALIZE, "𫝈&台湾")
-            .add_rule(1, other, "天气&音乐~取消")
-            .add_rule(2, other, "天气{2,}")
+            .add_expression(0, P::VARIANT | P::NORMALIZE, "𫝈&台湾")
+            .add_expression(1, other, "天气&音乐~取消")
+            .add_expression(2, other, "天气{2,}")
             .build()
             .unwrap();
         let mut output = matcher.match_ids("㑮臺灣");
@@ -127,12 +127,12 @@ fn alternating_queries_reuse_views_without_leaking_evidence() {
 #[test]
 fn normalized_companion_and_unicode_fallback_keep_positions() {
     let matcher = Matcher::builder()
-        .add_rule(301, P::NORMALIZE, "alpha")
-        .add_rule(302, P::NORMALIZE, "beta")
-        .add_rule(303, P::NORMALIZE, "gamma")
-        .add_rule(304, P::NORMALIZE, "ffi")
-        .add_rule(305, P::DELETE | P::NORMALIZE, "alpha")
-        .add_rule(306, P::DELETE | P::NORMALIZE, "ffi")
+        .add_expression(301, P::NORMALIZE, "alpha")
+        .add_expression(302, P::NORMALIZE, "beta")
+        .add_expression(303, P::NORMALIZE, "gamma")
+        .add_expression(304, P::NORMALIZE, "ffi")
+        .add_expression(305, P::DELETE | P::NORMALIZE, "alpha")
+        .add_expression(306, P::DELETE | P::NORMALIZE, "ffi")
         .build()
         .unwrap();
 
@@ -147,7 +147,7 @@ fn normalized_companion_and_unicode_fallback_keep_positions() {
 #[test]
 fn delete_only_without_companion_keeps_unchanged_view() {
     let matcher = Matcher::builder()
-        .add_rule(401, P::DELETE, "xHELLOx")
+        .add_expression(401, P::DELETE, "xHELLOx")
         .build()
         .unwrap();
     assert_results(&matcher, "xHELLOx", &[401], Some((401, 0, 7)));
@@ -167,13 +167,18 @@ fn shared_stages_preserve_rule_evidence_and_positions() {
     let combined = rules
         .iter()
         .fold(Matcher::builder(), |b, &(p, id, word)| {
-            b.add_rule(id, p, word)
+            b.add_expression(id, p, word)
         })
         .build()
         .unwrap();
     let singles: Vec<_> = rules
         .iter()
-        .map(|&(p, id, word)| Matcher::builder().add_rule(id, p, word).build().unwrap())
+        .map(|&(p, id, word)| {
+            Matcher::builder()
+                .add_expression(id, p, word)
+                .build()
+                .unwrap()
+        })
         .collect();
 
     for text in [
@@ -220,7 +225,7 @@ fn transformed_literals_at_source_chunk_boundaries() {
     for (transform, needle, source, dense) in [
         (P::ROMANIZE, "zhong q", "中q", "界"),
         (P::ROMANIZE_COMPACT, roman_char.as_str(), "中q", "界"),
-        (P::EMOJI, "fireq", "🔥q", "🔥"),
+        (P::EMOJI, "fire q", "🔥q", "🔥"),
         (P::VARIANT, "国台", "國臺", "體"),
         (P::NORMALIZE, "ffiffi", "ﬃﬃ", "ﬀ"),
         (P::NORMALIZE, "a", "Ａ", "ﬀ"),
@@ -234,7 +239,7 @@ fn transformed_literals_at_source_chunk_boundaries() {
         assert!(transform.apply(source).contains(needle));
         assert_eq!(transform.apply(needle), needle);
         let matcher = Matcher::builder()
-            .add_rule(901, transform, needle)
+            .add_expression(901, transform, needle)
             .build()
             .unwrap();
 
@@ -264,7 +269,7 @@ fn transformed_literals_at_source_chunk_boundaries() {
 #[test]
 fn transformed_literal_spans_empty_chunks() {
     let matcher = Matcher::builder()
-        .add_rule(902, P::EMOJI, "ab")
+        .add_expression(902, P::EMOJI, "ab")
         .build()
         .unwrap();
     let text = format!("{}xxxa{}b", "🔥".repeat(4095), "\u{fe0f}".repeat(12000));
@@ -272,7 +277,7 @@ fn transformed_literal_spans_empty_chunks() {
     assert_results(&matcher, &text, &[902], Some((902, 16383, text.len())));
 
     let matcher = Matcher::builder()
-        .add_rule(903, P::EMOJI, "axb")
+        .add_expression(903, P::EMOJI, "axb")
         .build()
         .unwrap();
     let text = format!(
@@ -288,7 +293,7 @@ fn transformed_literal_spans_empty_chunks() {
 #[test]
 fn first_window_hit_precedes_later_local_hit() {
     let matcher = Matcher::builder()
-        .add_rule(904, P::NORMALIZE, "ab")
+        .add_expression(904, P::NORMALIZE, "ab")
         .build()
         .unwrap();
     let prefix = format!("ﬀ{}", "x".repeat(8191 - "ﬀ".len()));
@@ -299,7 +304,7 @@ fn first_window_hit_precedes_later_local_hit() {
 #[test]
 fn window_positions_include_expansions_and_deleted_source() {
     let matcher = Matcher::builder()
-        .add_rule(905, P::NORMALIZE, "fi")
+        .add_expression(905, P::NORMALIZE, "fi")
         .build()
         .unwrap();
     let prefix = format!("ﬀ{}", "x".repeat(9000));
@@ -313,7 +318,7 @@ fn window_positions_include_expansions_and_deleted_source() {
     );
 
     let matcher = Matcher::builder()
-        .add_rule(906, P::EMOJI, "ab")
+        .add_expression(906, P::EMOJI, "ab")
         .build()
         .unwrap();
     let prefix = format!("🔥{}{}", "x".repeat(9000), "\u{fe0f}".repeat(4000));
@@ -333,7 +338,7 @@ fn window_positions_include_expansions_and_deleted_source() {
 #[test]
 fn window_positions_after_sparse_raw_tail() {
     let matcher = Matcher::builder()
-        .add_rule(907, P::NORMALIZE, "needle")
+        .add_expression(907, P::NORMALIZE, "needle")
         .build()
         .unwrap();
     let prefix = format!("ﬀ{}", "x".repeat(50_000));
@@ -349,7 +354,7 @@ fn window_positions_after_sparse_raw_tail() {
 #[test]
 fn reverse_projection_skips_ascii_before_nonmapped_scalar() {
     let matcher = Matcher::builder()
-        .add_rule(908, P::NORMALIZE, "fi")
+        .add_expression(908, P::NORMALIZE, "fi")
         .build()
         .unwrap();
     let prefix = format!("ﬀ{}", "x".repeat(9000));
@@ -366,8 +371,8 @@ fn reverse_projection_skips_ascii_before_nonmapped_scalar() {
 #[test]
 fn first_literal_prefix_preserves_crossing_winners() {
     let matcher = Matcher::builder()
-        .add_rule(1001, P::NORMALIZE, "abcdef")
-        .add_rule(1002, P::NORMALIZE, "cd")
+        .add_expression(1001, P::NORMALIZE, "abcdef")
+        .add_expression(1002, P::NORMALIZE, "cd")
         .build()
         .unwrap();
     for cut in [64, 1024] {
@@ -385,8 +390,8 @@ fn first_literal_prefix_preserves_crossing_winners() {
 #[test]
 fn first_literal_prefix_preserves_projected_rule_ties() {
     let matcher = Matcher::builder()
-        .add_rule(1011, P::NORMALIZE, "fi")
-        .add_rule(1012, P::NORMALIZE, "ffi")
+        .add_expression(1011, P::NORMALIZE, "fi")
+        .add_expression(1012, P::NORMALIZE, "ffi")
         .build()
         .unwrap();
     let text = format!("ﬃ{}", "x".repeat(20_480));
@@ -396,9 +401,9 @@ fn first_literal_prefix_preserves_projected_rule_ties() {
 #[test]
 fn first_literal_prefix_preserves_winners_across_groups() {
     let matcher = Matcher::builder()
-        .add_rule(1021, P::NONE, "bc")
-        .add_rule(1022, P::NORMALIZE, "abc")
-        .add_rule(1023, P::NORMALIZE, "never")
+        .add_expression(1021, P::NONE, "bc")
+        .add_expression(1022, P::NORMALIZE, "abc")
+        .add_expression(1023, P::NORMALIZE, "never")
         .build()
         .unwrap();
     let text = format!("Abc{}", "x".repeat(20_480));
@@ -407,9 +412,9 @@ fn first_literal_prefix_preserves_winners_across_groups() {
     let raw = format!("A{}Z", "x".repeat(70));
     let normalized = format!("a{}", "x".repeat(65));
     let matcher = Matcher::builder()
-        .add_rule(1031, P::NONE, &raw)
-        .add_rule(1032, P::NORMALIZE, &normalized)
-        .add_rule(1033, P::NORMALIZE, "never")
+        .add_expression(1031, P::NONE, &raw)
+        .add_expression(1032, P::NORMALIZE, &normalized)
+        .add_expression(1033, P::NORMALIZE, "never")
         .build()
         .unwrap();
     let text = format!("{raw}{}", "x".repeat(20_480));
@@ -420,8 +425,8 @@ fn first_literal_prefix_preserves_winners_across_groups() {
 fn first_literal_prefix_handles_shrunken_projection() {
     let pipeline = P::DELETE | P::NORMALIZE;
     let matcher = Matcher::builder()
-        .add_rule(1041, pipeline, "abcde")
-        .add_rule(1042, pipeline, "b")
+        .add_expression(1041, pipeline, "abcde")
+        .add_expression(1042, pipeline, "b")
         .build()
         .unwrap();
     let text = format!("{}A-B-CDE{}", "-".repeat(61), "x".repeat(20_480));
@@ -431,10 +436,10 @@ fn first_literal_prefix_handles_shrunken_projection() {
 #[test]
 fn first_literal_prefix_rounds_down_at_utf8_boundary() {
     let mut builder = Matcher::builder()
-        .add_rule(1051, P::NORMALIZE, "abcdeffiz")
-        .add_rule(1052, P::NORMALIZE, "cd");
+        .add_expression(1051, P::NORMALIZE, "abcdeffiz")
+        .add_expression(1052, P::NORMALIZE, "cd");
     for id in 0..64 {
-        builder = builder.add_rule(1100 + id, P::NORMALIZE, format!("unusedword{id:02}"));
+        builder = builder.add_expression(1100 + id, P::NORMALIZE, format!("unusedword{id:02}"));
     }
     let matcher = builder.build().unwrap();
     // The scalar spans bytes 1023..1026, so the probe ends at 1023.
@@ -446,11 +451,11 @@ fn first_literal_prefix_rounds_down_at_utf8_boundary() {
 #[test]
 fn literal_groups_continue_after_an_early_complete_group() {
     let matcher = Matcher::builder()
-        .add_rule(1201, P::NONE, "alpha")
-        .add_rule(1202, P::NONE, "beta")
-        .add_rule(1203, P::NORMALIZE, "gamma")
-        .add_rule(1204, P::NORMALIZE, "delta")
-        .add_rule(1205, P::ROMANIZE, "omega")
+        .add_expression(1201, P::NONE, "alpha")
+        .add_expression(1202, P::NONE, "beta")
+        .add_expression(1203, P::NORMALIZE, "gamma")
+        .add_expression(1204, P::NORMALIZE, "delta")
+        .add_expression(1205, P::ROMANIZE, "omega")
         .build()
         .unwrap();
     let text = format!("alpha beta GAMMA DELTA {}omega", "x".repeat(4096));
@@ -467,9 +472,9 @@ fn literal_groups_continue_after_an_early_complete_group() {
 #[test]
 fn transformed_literal_prefix_preserves_order_and_crossing_hits() {
     let matcher = Matcher::builder()
-        .add_rule(1211, P::NORMALIZE, "alpha")
-        .add_rule(1212, P::NORMALIZE, "ffi")
-        .add_rule(1213, P::NORMALIZE, "beta")
+        .add_expression(1211, P::NORMALIZE, "alpha")
+        .add_expression(1212, P::NORMALIZE, "ffi")
+        .add_expression(1213, P::NORMALIZE, "beta")
         .build()
         .unwrap();
     let text = format!("ALPHA{}ﬃ beta alpha{}", "x".repeat(58), "x".repeat(4096));
@@ -481,8 +486,8 @@ fn transformed_literal_prefix_preserves_order_and_crossing_hits() {
 #[test]
 fn general_groups_preserve_thresholds_and_late_vetoes() {
     let matcher = Matcher::builder()
-        .add_rule(1221, P::NORMALIZE, "alpha{2,}~veto")
-        .add_rule(1222, P::ROMANIZE, "omega&delta")
+        .add_expression(1221, P::NORMALIZE, "alpha{2,}~veto")
+        .add_expression(1222, P::ROMANIZE, "omega&delta")
         .build()
         .unwrap();
     let gap = "x".repeat(4096);

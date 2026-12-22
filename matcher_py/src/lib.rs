@@ -6,14 +6,34 @@ use pyo3::{
     prelude::{Py, PyAny, PyModule, PyResult, Python, pyclass, pymethods, pymodule},
     pybacked::PyBackedStr,
     types::{
-        PyAnyMethods, PyBytes, PyDict, PyDictMethods, PyList, PyListMethods, PyModuleMethods,
-        PyType,
+        PyAnyMethods, PyBool, PyBytes, PyDict, PyDictMethods, PyInt, PyList, PyListMethods,
+        PyModuleMethods, PyType,
     },
 };
 
-fn extract_transform(obj: &Bound<'_, PyAny>) -> PyResult<Transform> {
-    let bits = obj.extract::<u16>()?;
-    Transform::checked(bits).map_err(|e| PyValueError::new_err(e.to_string()))
+fn extract_unsigned<T>(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<T>
+where
+    for<'a, 'py> T: pyo3::FromPyObject<'a, 'py>,
+{
+    if !obj.is_instance_of::<PyInt>() || obj.is_instance_of::<PyBool>() {
+        return Err(pyo3::exceptions::PyTypeError::new_err(format!(
+            "{name} must be an integer"
+        )));
+    }
+    obj.extract::<T>()
+        .map_err(|_| PyValueError::new_err(format!("{name} is out of range")))
+}
+
+fn extract_transform(obj: &Bound<'_, PyAny>) -> PyResult<u16> {
+    extract_unsigned::<u16>(obj, "transform")
+}
+
+fn value_hash(value: impl std::hash::Hash) -> isize {
+    use std::hash::{DefaultHasher, Hasher};
+    let mut hasher = DefaultHasher::new();
+    value.hash(&mut hasher);
+    let hash = hasher.finish() as isize;
+    if hash == -1 { -2 } else { hash }
 }
 
 fn transform_object(py: Python<'_>, transform: Transform) -> PyResult<Py<PyAny>> {
@@ -25,7 +45,8 @@ fn transform_object(py: Python<'_>, transform: Transform) -> PyResult<Py<PyAny>>
 }
 
 /// A matching rule's half-open UTF-8 byte range in the original text.
-#[pyclass(name = "Match", module = "matcher_py", frozen)]
+#[pyclass(name = "Match", module = "matcher_py", frozen, eq)]
+#[derive(PartialEq, Eq, Hash)]
 pub struct PyMatch {
     #[pyo3(get)]
     id: u32,
@@ -33,6 +54,19 @@ pub struct PyMatch {
     start: usize,
     #[pyo3(get)]
     end: usize,
+}
+
+#[pymethods]
+impl PyMatch {
+    fn __hash__(&self) -> isize {
+        value_hash(self)
+    }
+    fn __repr__(&self) -> String {
+        format!(
+            "Match(id={}, start={}, end={})",
+            self.id, self.start, self.end
+        )
+    }
 }
 
 impl From<matcher_rs::Match> for PyMatch {
@@ -46,7 +80,8 @@ impl From<matcher_rs::Match> for PyMatch {
 }
 
 /// Original rule text, kind and canonical transform.
-#[pyclass(name = "Rule", module = "matcher_py", frozen)]
+#[pyclass(name = "Rule", module = "matcher_py", frozen, eq)]
+#[derive(PartialEq, Eq)]
 pub struct PyRule {
     #[pyo3(get)]
     id: u32,
@@ -58,6 +93,18 @@ pub struct PyRule {
 
 #[pymethods]
 impl PyRule {
+    fn __hash__(&self) -> isize {
+        value_hash((self.id, &self.text, self.kind as u8, self.transform.bits()))
+    }
+    fn __repr__(&self) -> String {
+        format!(
+            "Rule(id={}, text={:?}, kind={:?}, transform={})",
+            self.id,
+            self.text,
+            self.kind,
+            self.transform.bits()
+        )
+    }
     #[getter]
     fn kind(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let name = match self.kind {
@@ -92,25 +139,27 @@ impl PyMatcherBuilder {
         }
     }
 
-    fn add_rule(
+    fn add_expression(
         &mut self,
-        id: u32,
+        id: &Bound<'_, PyAny>,
         transform: &Bound<'_, PyAny>,
         expression: &str,
     ) -> PyResult<()> {
+        let id = extract_unsigned::<u32>(id, "id")?;
         let transform = extract_transform(transform)?;
         self.builder =
-            std::mem::take(&mut self.builder).add_rule(id, transform, expression.to_owned());
+            std::mem::take(&mut self.builder).add_expression(id, transform, expression.to_owned());
         Ok(())
     }
 
     /// Add literal text without interpreting rule syntax.
     fn add_literal(
         &mut self,
-        id: u32,
+        id: &Bound<'_, PyAny>,
         transform: &Bound<'_, PyAny>,
         literal: &str,
     ) -> PyResult<()> {
+        let id = extract_unsigned::<u32>(id, "id")?;
         let transform = extract_transform(transform)?;
         self.builder =
             std::mem::take(&mut self.builder).add_literal(id, transform, literal.to_owned());
@@ -165,10 +214,12 @@ impl PyMatcher {
                     "rule requires id, transform and one of literal or expression",
                 ));
             }
-            let id = rule
-                .get_item("id")?
-                .ok_or_else(|| PyValueError::new_err("missing id"))?
-                .extract::<u32>()?;
+            let id = extract_unsigned::<u32>(
+                &rule
+                    .get_item("id")?
+                    .ok_or_else(|| PyValueError::new_err("missing id"))?,
+                "id",
+            )?;
             let transform = extract_transform(
                 &rule
                     .get_item("transform")?
@@ -178,7 +229,9 @@ impl PyMatcher {
             let expression = rule.get_item("expression")?;
             builder = match (literal, expression) {
                 (Some(text), None) => builder.add_literal(id, transform, text.extract::<String>()?),
-                (None, Some(text)) => builder.add_rule(id, transform, text.extract::<String>()?),
+                (None, Some(text)) => {
+                    builder.add_expression(id, transform, text.extract::<String>()?)
+                }
                 _ => {
                     return Err(PyValueError::new_err(
                         "rule requires exactly one of literal or expression",
@@ -203,13 +256,14 @@ impl PyMatcher {
         format!("{:?}", self.matcher)
     }
 
-    fn rule(&self, id: u32) -> Option<PyRule> {
-        self.matcher.rule(id).map(|rule| PyRule {
+    fn rule(&self, id: &Bound<'_, PyAny>) -> PyResult<Option<PyRule>> {
+        let id = extract_unsigned::<u32>(id, "id")?;
+        Ok(self.matcher.rule(id).map(|rule| PyRule {
             id: rule.id,
             text: rule.text.to_owned(),
             kind: rule.kind,
             transform: rule.transform,
-        })
+        }))
     }
 
     fn is_match(&self, py: Python<'_>, text: &str) -> bool {
@@ -279,8 +333,8 @@ impl PyMatcher {
 #[pymodule]
 fn matcher_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     let members = PyDict::new(py);
-    for flag in <Transform as bitflags::Flags>::FLAGS {
-        members.set_item(flag.name(), flag.value().bits())?;
+    for &(name, flag) in Transform::FLAGS {
+        members.set_item(name, flag.bits())?;
     }
     let kwargs = PyDict::new(py);
     kwargs.set_item("module", "matcher_py")?;
@@ -294,7 +348,7 @@ fn matcher_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     kinds.set_item("EXPRESSION", 1)?;
     let kind = py
         .import("enum")?
-        .getattr("IntEnum")?
+        .getattr("Enum")?
         .call(("RuleKind", kinds), Some(&kwargs))?;
     m.add("RuleKind", kind)?;
     m.add_class::<PyMatcher>()?;

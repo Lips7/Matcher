@@ -1,6 +1,5 @@
 package com.matcherjava;
 
-import com.matcherjava.extensiontypes.Transform;
 import java.io.ByteArrayOutputStream;
 
 /** Builds a matcher from rules with globally unique unsigned 32-bit IDs. */
@@ -8,13 +7,15 @@ public final class MatcherBuilder {
   private ByteArrayOutputStream rules = new ByteArrayOutputStream();
 
   /** Adds a rule expression using a transform bit mask. */
-  public MatcherBuilder addRule(long id, int transform, String expression) {
+  public MatcherBuilder addExpression(long id, int transform, String expression) {
     return add(id, transform, expression, false);
   }
 
   private MatcherBuilder add(long id, int transform, String expression, boolean literal) {
     Matcher.checkId(id);
-    Transform.checkBits(transform);
+    if (transform < 0 || transform > 0xffff) {
+      throw new IllegalArgumentException("Transform must fit in an unsigned 16-bit integer");
+    }
     final byte[] text = Utf8.encode(expression);
     writeInt(rules, (int) id);
     rules.write(transform >>> 8);

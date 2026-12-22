@@ -2,9 +2,9 @@ use matcher_rs::{Matcher, Transform as Pt};
 
 fn matcher() -> Matcher {
     Matcher::builder()
-        .add_rule(10, Pt::NONE, "foo&bar~veto")
-        .add_rule(20, Pt::NONE, "bar")
-        .add_rule(30, Pt::NORMALIZE, "bar")
+        .add_expression(10, Pt::NONE, "foo&bar~veto")
+        .add_expression(20, Pt::NONE, "bar")
+        .add_expression(30, Pt::NORMALIZE, "bar")
         .build()
         .unwrap()
 }
@@ -102,7 +102,7 @@ fn independent_documents_preserve_overlaps_and_reset_seen_rules() {
         .iter()
         .enumerate()
         .fold(Matcher::builder(), |builder, (id, word)| {
-            builder.add_rule(id as u32, Pt::NONE, word.as_str())
+            builder.add_expression(id as u32, Pt::NONE, word.as_str())
         })
         .build()
         .unwrap();

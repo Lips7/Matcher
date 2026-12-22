@@ -198,7 +198,7 @@ pub fn cases() -> Vec<Case> {
         case(
             "emoji-cross-window",
             Transform::EMOJI,
-            "fireq",
+            "fire q",
             &format!("{}🔥q{}", "😂".repeat(4_095), "😂".repeat(4_096)),
             1,
         ),

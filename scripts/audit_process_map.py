@@ -16,7 +16,7 @@ def read_maps(directory: Path) -> dict[str, dict[str, str]]:
         for line in path.read_text(encoding="utf8").split("\n"):
             if not line:
                 continue
-            if path.stem == "TEXT-DELETE":
+            if path.stem == "DELETE":
                 key, value = chr(int(line.removeprefix("U+"), 16)), ""
             else:
                 key, value = line.split("\t", 1)

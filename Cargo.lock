@@ -35,12 +35,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bitflags"
-version = "2.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
-
-[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -262,7 +256,6 @@ dependencies = [
 name = "matcher_py"
 version = "2.0.0-alpha.1"
 dependencies = [
- "bitflags",
  "matcher_rs",
  "pyo3",
  "pyo3-build-config",
@@ -274,7 +267,6 @@ name = "matcher_rs"
 version = "2.0.0-alpha.1"
 dependencies = [
  "aho-corasick",
- "bitflags",
  "daachorse",
  "memchr",
  "rayon",

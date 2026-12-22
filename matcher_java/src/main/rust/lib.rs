@@ -8,7 +8,7 @@ use jni::{
     objects::{JByteArray, JClass, JObject, JObjectArray},
     sys::{jboolean, jbooleanArray, jlong, jlongArray, jobject, jobjectArray, jvalue},
 };
-use matcher_rs::{Match, Matcher, MatcherBuilder, RuleKind, Transform};
+use matcher_rs::{Match, Matcher, MatcherBuilder, RuleKind};
 
 fn decode_text(env: &Env<'_>, bytes: &JByteArray<'_>) -> JniResult<String> {
     String::from_utf8(env.convert_byte_array(bytes)?)
@@ -159,11 +159,10 @@ fn build_rules(mut bytes: &[u8]) -> JniResult<Matcher> {
         let (header, rest) = bytes.split_at_checked(7).ok_or_else(invalid)?;
         let id = u32::from_be_bytes(header[0..4].try_into().unwrap());
         let bits = u16::from_be_bytes(header[4..6].try_into().unwrap());
-        let transform =
-            Transform::checked(bits).map_err(|e| JniError::ParseFailed(e.to_string()))?;
+        let transform = bits;
         let (text, rest) = take_text(rest)?;
         builder = match header[6] {
-            0 => builder.add_rule(id, transform, text),
+            0 => builder.add_expression(id, transform, text),
             1 => builder.add_literal(id, transform, text),
             _ => return Err(invalid()),
         };
