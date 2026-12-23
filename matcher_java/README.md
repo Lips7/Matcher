@@ -3,7 +3,7 @@
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/lips7/Matcher/test.yml)
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)
 
-Build the JNI bindings with stable Rust, JDK 21, just and the included Maven wrapper.
+Build the JNI bindings with stable Rust, JDK 17 or newer, just and the included Maven wrapper.
 See the [public matching contract](../matcher_rs/README.md) for query semantics.
 
 ## Build from source
@@ -21,7 +21,13 @@ Run `just build-java` again after switching backends or changing target director
 Run `just package-java` to build the JNI library, run tests and package a local JAR. The JAR
 contains only Java classes. From the repository root, start Java with
 `java @target/matcher-java.args` followed by your classpath and main class.
-For other deployments, set `-Djava.library.path` to the JNI library directory.
+The argument file enables native access for classpath libraries. When launching
+without it, set `-Djava.library.path` to the JNI library directory and pass
+`--enable-native-access=ALL-UNNAMED` for classpath use. For a named module,
+grant access to the module that loads the JNI library.
+
+Maven compiles with `--release 17`. A single newer JDK such as JDK 25 can build
+and test the project locally. CI runs the tests on JDK 17.
 
 ## Usage
 

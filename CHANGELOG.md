@@ -16,6 +16,9 @@
 
 ### API and bindings
 
+- Java targets JDK 17 and newer. The local launch arguments enable JNI
+  access for classpath deployments.
+
 - Python dictionaries and JSON use the Rust rule schema. Both bindings use
   the Rust JSON codec for snapshots. Java rejects empty or invalid tables with
   `IllegalArgumentException`. Index construction errors raise `IllegalStateException`

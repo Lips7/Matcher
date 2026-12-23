@@ -26,7 +26,7 @@ compile := 'env CARGO_TARGET_DIR=' + quote(target_dir) + ' ' + quote(runner)
 build-java:
     {{compile}} build --locked --release -p matcher_java
     mkdir -p target
-    printf '%s\n' {{quote('"-Djava.library.path=' + replace(native_dir, "\\", "/") + '"')}} > target/matcher-java.args
+    printf '%s\n' --enable-native-access=ALL-UNNAMED {{quote('"-Djava.library.path=' + replace(native_dir, "\\", "/") + '"')}} > target/matcher-java.args
 
 _java goal: build-java
     cd matcher_java && ./mvnw -Dmatcher.native.dir={{quote(native_dir)}} {{goal}}

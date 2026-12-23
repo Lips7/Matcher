@@ -70,7 +70,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
       - uses: astral-sh/setup-uv@v6
       - uses: taiki-e/install-action@nextest
       - uses: extractions/setup-just@v2

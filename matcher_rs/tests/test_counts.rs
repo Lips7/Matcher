@@ -292,3 +292,19 @@ fn large_groups_keep_shared_caps_and_uncovered_alternatives() {
         Some("xxxxxxxxxxxxxxxxx"),
     );
 }
+
+#[test]
+fn sparse_limits_only_constrain_their_own_literals() {
+    let unrelated = (0..512)
+        .map(|i| format!("&unrelated{i}{{0,1}}"))
+        .collect::<String>();
+    let valid = format!("a|b{{2,}}&a{{0,1}}&b{{0,1}}{unrelated}");
+    check(T::NONE, &valid, "ab", Some("ab"));
+    let invalid = format!("a|b{{3,}}&a{{0,1}}&b{{0,1}}{unrelated}");
+    let m = Matcher::builder()
+        .add_expression(1, T::NONE, invalid)
+        .add_literal(1, T::NONE, "fallback")
+        .build()
+        .unwrap();
+    assert_eq!(m.rule(1).unwrap().text, "fallback");
+}

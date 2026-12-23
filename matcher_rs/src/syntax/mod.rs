@@ -144,6 +144,12 @@ pub(crate) fn parse(
     compile_conditions(conditions)
 }
 
+struct Limit {
+    condition: usize,
+    guard: Guard,
+    max: u32,
+}
+
 // Intersect equivalent conditions after normalizing both literals and guards.
 // Only the compiler needs separate positive and veto subscribers.
 fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError> {
@@ -166,13 +172,23 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
     // A required alternative cannot occur if all its edge classes are
     // forbidden by zero-count conditions for the same literal.
     let mut forbidden = BTreeMap::<&str, Guard>::new();
-    for condition in conditions.iter() {
+    let largest = conditions.iter().map(|c| c.min).max().unwrap_or(0);
+    let mut limits = BTreeMap::<&str, Vec<Limit>>::new();
+    for (id, condition) in conditions.iter().enumerate() {
         if condition.max.is_some_and(|max| condition.min > max) {
             return Err(RuleError::Unsatisfiable);
         }
         if condition.max == Some(0) {
             for alternative in &condition.alternatives {
                 *forbidden.entry(&alternative.literal).or_default() |= alternative.guard;
+            }
+        } else if let Some(max) = condition.max.filter(|&max| max < largest) {
+            for term in &condition.alternatives {
+                limits.entry(&term.literal).or_default().push(Limit {
+                    condition: id,
+                    guard: term.guard,
+                    max,
+                });
             }
         }
     }
@@ -189,16 +205,7 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
         if remaining.clone().next().is_none() {
             return Err(RuleError::Unsatisfiable);
         }
-        if required.min == 1 {
-            continue;
-        }
-        let limits = conditions.iter().filter_map(|c| {
-            c.max
-                .filter(|&max| max > 0 && max < required.min)
-                .map(|max| (c, max))
-        });
-        if limits.clone().next().is_some()
-            && insufficient(remaining.collect(), limits, required.min)
+        if required.min > 1 && !limits.is_empty() && insufficient(remaining, &limits, required.min)
         {
             return Err(RuleError::Unsatisfiable);
         }
@@ -209,30 +216,38 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
 // Each alternative needs at least one covering limit. Alternatives covered by
 // exactly the same limits impose a single obligation, even in a large OR group.
 fn insufficient<'a>(
-    terms: Vec<(&str, Guard)>,
-    limits: impl Iterator<Item = (&'a Condition, u32)>,
+    terms: impl Iterator<Item = (&'a str, Guard)>,
+    limits: &BTreeMap<&str, Vec<Limit>>,
     minimum: u32,
 ) -> bool {
-    let mut choices = vec![Vec::new(); terms.len()];
+    // Share one cost across all terms covered by the same upper bound.
+    // Only number limits that actually participate in this proof.
+    let mut slots = BTreeMap::new();
     let mut costs = Vec::new();
-    for (upper, max) in limits {
-        let mut covered = 0;
-        for alt in &upper.alternatives {
-            let Ok(i) = terms.binary_search_by_key(&alt.literal.as_str(), |t| t.0) else {
+    let mut choices = Vec::new();
+    for (literal, guard) in terms {
+        let Some(bounds) = limits.get(literal) else {
+            return false;
+        };
+        let mut options = Vec::new();
+        for bound in bounds {
+            if bound.max >= minimum || guard & !bound.guard != 0 {
                 continue;
-            };
-            if terms[i].1 & !alt.guard == 0 {
-                choices[i].push(costs.len());
-                covered += 1;
             }
+            let slot = *slots.entry(bound.condition).or_insert_with(|| {
+                costs.push((bound.max, 0usize));
+                costs.len() - 1
+            });
+            costs[slot].1 += 1;
+            options.push(slot);
         }
-        if covered == terms.len() {
-            return true;
+        if options.is_empty() {
+            return false;
         }
-        costs.push((max, covered));
+        choices.push(options);
     }
-    if choices.iter().any(Vec::is_empty) {
-        return false;
+    if costs.iter().any(|&(_, covered)| covered == choices.len()) {
+        return true;
     }
     choices.sort_unstable();
     choices.dedup();
