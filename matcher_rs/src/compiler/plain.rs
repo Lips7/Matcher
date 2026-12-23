@@ -259,7 +259,7 @@ impl PackedRules {
 }
 
 fn literal(spec: &RuleSpec<'_>) -> bool {
-    spec.kind == RuleKind::Literal || !crate::syntax::has_syntax(&spec.text)
+    crate::syntax::is_literal(spec.kind, &spec.text)
 }
 
 enum Exception {

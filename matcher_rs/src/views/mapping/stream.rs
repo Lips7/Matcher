@@ -10,8 +10,8 @@ impl Transform {
         self,
         dfa: &DFA,
         text: &str,
-        hit: &mut dyn FnMut(usize, &str, usize, usize),
-    ) {
+        mut hit: impl FnMut(usize, &str, usize, usize) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
         let initial = dfa.start_state(Anchored::No).expect("unanchored DFA");
         let mut state = initial;
         let stage = if self == Self::DELETE {
@@ -21,11 +21,12 @@ impl Transform {
         };
         let mut limit = usize::MAX;
         let mut emitted = 0;
-        for (offset, ch) in text.char_indices() {
-            if emitted >= limit {
+        let mut chars = text.chars();
+        while let Some(ch) = chars.next() {
+            if FIRST && emitted >= limit {
                 break;
             }
-            let end = offset + ch.len_utf8();
+            let end = text.len() - chars.as_str().len();
             let mut consume = |byte, skip| {
                 emitted += 1;
                 state = dfa.next_state(Anchored::No, state, byte);
@@ -37,20 +38,21 @@ impl Transform {
                     }
                     for m in 0..dfa.match_len(state) {
                         let id = dfa.match_pattern(state, m);
-                        hit(id.as_usize(), &text[..end], skip, dfa.pattern_len(id));
+                        hit(id.as_usize(), &text[..end], skip, dfa.pattern_len(id))?;
                     }
                 }
+                ControlFlow::Continue(())
             };
             if ch.is_ascii() && self == Self::NORMALIZE {
-                consume((ch as u8).to_ascii_lowercase(), 0);
+                consume((ch as u8).to_ascii_lowercase(), 0)?;
             } else if super::scalar_mask(ch) & self.bits() != 0
                 && let Some(value) = stage.replacement(ch)
             {
                 for (i, byte) in value.bytes().enumerate() {
-                    consume(byte, value.len() - i - 1);
+                    consume(byte, value.len() - i - 1)?;
                 }
             } else if ch.is_ascii() {
-                consume(ch as u8, 0);
+                consume(ch as u8, 0)?;
             } else {
                 state = initial;
                 if limit != usize::MAX {
@@ -58,6 +60,7 @@ impl Transform {
                 }
             }
         }
+        ControlFlow::Continue(())
     }
 
     // Only ASCII literals reach this scan. Decode scalars without tracking

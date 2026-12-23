@@ -229,3 +229,17 @@ fn independent_upper_bounds_respect_guards_and_normalized_alternatives() {
         .unwrap();
     assert!(m.rule(1).is_some());
 }
+
+#[test]
+fn nonword_edges_do_not_cancel_the_opposite_guard() {
+    for (expr, text, proof) in [
+        (r"\b-cat\b", "猫-cat!", Some("-cat")),
+        (r"\b-cat\b", "猫-cat猫", None),
+        (r"\bcat-\b", "!cat-猫", Some("cat-")),
+        (r"\bcat-\b", "猫cat-猫", None),
+        (r"\b-cat\b|-cat~dog", "猫-cat猫", Some("-cat")),
+        (r"\b-cat\b|-cat~dog", "猫-cat猫dog", None),
+    ] {
+        check(T::NONE, expr, text, proof);
+    }
+}

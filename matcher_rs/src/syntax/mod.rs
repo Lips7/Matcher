@@ -28,8 +28,11 @@ impl fmt::Display for RuleError {
 
 impl Error for RuleError {}
 
-pub(crate) fn has_syntax(text: &str) -> bool {
-    text.contains(['&', '~', '|', '{', '}']) || text.starts_with(r"\b") || text.ends_with(r"\b")
+pub(crate) fn is_literal(kind: crate::RuleKind, text: &str) -> bool {
+    kind == crate::RuleKind::Literal
+        || !(text.contains(['&', '~', '|', '{', '}'])
+            || text.starts_with(r"\b")
+            || text.ends_with(r"\b"))
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -89,7 +92,7 @@ pub(crate) fn parse(
     expression: &str,
     pipeline: Transform,
 ) -> Result<Vec<Segment>, RuleError> {
-    if kind == crate::RuleKind::Literal {
+    if is_literal(kind, expression) {
         return Ok(vec![Segment {
             alternatives: vec![Alternative::new(expression, UNCONDITIONAL, pipeline)?],
             threshold: 1,
@@ -126,6 +129,10 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
         };
         true
     });
+    // Without an upper bound, no occurrence can invalidate a condition.
+    if conditions.iter().all(|c| c.max.is_none()) {
+        return Ok(());
+    }
     // A required alternative cannot occur if all its edge classes are
     // forbidden by zero-count conditions for the same literal.
     let mut forbidden = std::collections::BTreeMap::<&str, Guard>::new();
@@ -142,11 +149,19 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
     for required in conditions.iter().filter(|c| c.min > 0) {
         // Remove forbidden edge classes only for this proof. The original
         // alternatives still define the rule and its occurrence counts.
-        let remaining = required.alternatives.iter().filter_map(|term| {
+        let mut remaining = required.alternatives.iter().filter_map(|term| {
             let excluded = forbidden.get(term.literal.as_str()).copied().unwrap_or(0);
             let guard = term.guard & !excluded;
             (guard != 0).then_some((term.literal.as_str(), guard))
         });
+        // Only zero-count conditions can prevent a single occurrence.
+        // Their combined edge guards are already accounted for above.
+        if required.min == 1 {
+            if remaining.next().is_none() {
+                return Err(RuleError::Unsatisfiable);
+            }
+            continue;
+        }
         let limits = conditions
             .iter()
             .filter_map(|c| c.max.filter(|&max| max < required.min).map(|max| (c, max)));

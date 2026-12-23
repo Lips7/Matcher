@@ -22,16 +22,22 @@ fn visit_stream_ranges(
     bitmap: &mut super::Bitmap,
     mut emit: impl FnMut(usize, Range<usize>),
 ) {
-    let mut seen = super::Seen::new(group.literal_count(), bitmap);
-    group
+    let mut remaining = group.literal_count();
+    let mut seen = super::Seen::new(remaining, bitmap);
+    let _ = group
         .pipeline
-        .scan_dfa::<false>(dfa, text, &mut |pattern, prefix, skip, len| {
+        .scan_dfa::<false>(dfa, text, |pattern, prefix, skip, len| {
             if seen.insert(pattern) {
                 emit(
                     pattern,
                     group.pipeline.source_range_from_end(prefix, skip, len),
                 );
+                remaining -= 1;
+                if remaining == 0 {
+                    return ControlFlow::Break(());
+                }
             }
+            ControlFlow::Continue(())
         });
 }
 

@@ -39,7 +39,8 @@ impl AnchorPlan {
 impl Group {
     pub(super) fn anchor_plan(&self, parsed: &[Vec<crate::syntax::Segment>]) -> Option<AnchorPlan> {
         let max_fanout = self.dispatch.iter().map(|range| range.len()).max()?;
-        if max_fanout < 8 || self.literal_only() {
+        // Every segment owns at least one posting. Anchors need exactly one.
+        if max_fanout < 8 || self.subscribers.len() != self.segments.len() {
             return None;
         }
         let mut terms = vec![usize::MAX; self.segments.len()];
@@ -51,10 +52,7 @@ impl Group {
             for posting in &self.subscribers[range.clone()] {
                 let segment = &self.segments[posting.target];
                 debug_assert!(segment.canonical_id.is_none());
-                if posting.guard != UNCONDITIONAL
-                    || segment.threshold != threshold
-                    || terms[posting.target] != usize::MAX
-                {
+                if posting.guard != UNCONDITIONAL || segment.threshold != threshold {
                     return None;
                 }
                 terms[posting.target] = term;
@@ -63,13 +61,9 @@ impl Group {
                 }
             }
         }
-        if terms.contains(&usize::MAX) {
-            return None;
-        }
         // Segments are constructed in local-rule order, positive before veto.
         let mut rule_offsets = Vec::with_capacity(self.rules.len() + 1);
         rule_offsets.push(0);
-        let mut anchors = Vec::with_capacity(self.rules.len());
         let mut anchor_offsets = vec![0usize; self.dispatch.len() + 1];
         for segments in self.segments.chunk_by(|a, b| a.local_rule == b.local_rule) {
             let start = *rule_offsets.last()?;
@@ -79,23 +73,24 @@ impl Group {
             let anchor = (start..start + positive).min_by_key(|&i| frequency[terms[i]])?;
             terms.swap(start, anchor);
             let term = terms[start];
-            anchors.push(term);
             anchor_offsets[term + 1] += 1;
-        }
-        if anchor_offsets.iter().copied().max().unwrap_or(0) > max_fanout / 4 {
-            return None;
+            if anchor_offsets[term + 1] > max_fanout / 4 {
+                return None;
+            }
         }
         for i in 1..anchor_offsets.len() {
             anchor_offsets[i] += anchor_offsets[i - 1];
         }
-        let mut next = anchor_offsets.clone();
-        let mut anchor_rules = vec![LocalRuleIndex(0); anchors.len()];
+        let mut next = frequency;
+        next.copy_from_slice(&anchor_offsets[..self.dispatch.len()]);
+        let mut anchor_rules = vec![LocalRuleIndex(0); self.rules.len()];
         let mut early_witness = false;
-        for (id, term) in anchors.into_iter().enumerate() {
+        for (id, offsets) in rule_offsets.windows(2).enumerate() {
+            let term = terms[offsets[0]];
             anchor_rules[next[term]] = LocalRuleIndex(id);
             // Only a single positive with no pending veto is final on
             // nomination. Put such a witness first for constant-time checks.
-            if rule_offsets[id + 1] - rule_offsets[id] == 1 {
+            if offsets[1] - offsets[0] == 1 {
                 early_witness = true;
                 anchor_rules.swap(anchor_offsets[term], next[term]);
             }

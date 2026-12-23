@@ -129,12 +129,7 @@ pub(in crate::query) fn visit_first_literal(
     if group.pipeline == Transform::NONE || group.romanized_tokens().is_some() {
         if let Some((start, end, pattern)) = group.earliest_source_literal(&view.text) {
             let id = group.first_subscriber(pattern).0;
-            if best
-                .as_ref()
-                .is_none_or(|(p, r)| (start, end, id) < (p.start, p.end, *r))
-            {
-                *best = Some((start..end, id));
-            }
+            consider_first(best, start..end, id);
         }
         return;
     }
@@ -322,12 +317,8 @@ impl Compiled {
             }
             if group.single_literal_proof() {
                 let id = group.rules[0].0;
-                if let Some(range) = positional_literal_range(group, text)
-                    && best.as_ref().is_none_or(|(prior, rule)| {
-                        (range.start, range.end, id) < (prior.start, prior.end, *rule)
-                    })
-                {
-                    best = Some((range, id));
+                if let Some(range) = positional_literal_range(group, text) {
+                    consider_first(&mut best, range, id);
                 }
                 continue;
             }
@@ -335,13 +326,14 @@ impl Compiled {
                 consider_first(&mut best, range, group.first_subscriber(pattern).0);
             };
             if let Some(dfa) = group.stream_dfa(text, Goal::First) {
-                group
+                let _ = group
                     .pipeline
-                    .scan_dfa::<true>(dfa, text, &mut |pattern, prefix, skip, len| {
+                    .scan_dfa::<true>(dfa, text, |pattern, prefix, skip, len| {
                         consider(
                             pattern,
                             group.pipeline.source_range_from_end(prefix, skip, len),
                         );
+                        ControlFlow::Continue(())
                     });
                 continue;
             }

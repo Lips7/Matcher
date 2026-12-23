@@ -182,6 +182,28 @@ fn streaming_positions_emit_each_subscriber_once() {
         let end = "界".len() + first.len();
         let suffix = if stage == P::DELETE { 5 } else { 3 };
         assert_eq!(hits, [(42, 3, end), (81, 3, end), (93, suffix, end)]);
+
+        // The last scalar can complete two patterns and three subscribers.
+        // Repeated earlier hits must not count towards scan completion.
+        let mut text = "distantmarker0 ".repeat(16);
+        for i in 1..8 {
+            text.push_str(&format!("distantmarker{i} "));
+        }
+        let start = text.len();
+        text.push_str(first);
+        text.push_str(&"界".repeat(1500));
+        let mut hits = matcher.find_all(&text);
+        hits.sort_unstable_by_key(|m| m.id);
+        assert_eq!(hits.len(), 11);
+        for (i, hit) in hits[..8].iter().enumerate() {
+            assert_eq!(hit.id, i as u32);
+            assert_eq!(hit.start, text.find(&format!("distantmarker{i}")).unwrap());
+        }
+        for (hit, id) in hits[8..].iter().zip([42, 81, 93]) {
+            assert_eq!(hit.id, id);
+            assert_eq!(hit.start, start + if id == 93 { suffix - 3 } else { 0 });
+            assert_eq!(hit.end, start + first.len());
+        }
     }
 }
 

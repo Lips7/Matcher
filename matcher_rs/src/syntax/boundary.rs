@@ -26,6 +26,9 @@ fn word(ch: char) -> bool {
 // An edge next to a nonword character always passes. Make guards that
 // differ only on impossible edge classes equivalent.
 pub(super) fn normalize(guard: Guard, literal: &str) -> Guard {
+    if guard == UNCONDITIONAL {
+        return guard;
+    }
     let mut guard = guard;
     if !literal.chars().next().is_some_and(word) {
         guard = (guard & LEFT) | ((guard & LEFT) >> 1);
@@ -38,10 +41,8 @@ pub(super) fn normalize(guard: Guard, literal: &str) -> Guard {
 
 #[inline]
 pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
-    let hit = &text[span.clone()];
-    let left = !text[..span.start].chars().next_back().is_some_and(word)
-        || !hit.chars().next().is_some_and(word);
-    let right = !text[span.end..].chars().next().is_some_and(word)
-        || !hit.chars().next_back().is_some_and(word);
+    // Nonword edges already accept both neighbor classes after normalize().
+    let left = !text[..span.start].chars().next_back().is_some_and(word);
+    let right = !text[span.end..].chars().next().is_some_and(word);
     1 << (u8::from(left) | (u8::from(right) << 1))
 }
