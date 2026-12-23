@@ -218,6 +218,7 @@ version = "1.0.0"
 dependencies = [
  "jni",
  "matcher_rs",
+ "sonic-rs",
 ]
 
 [[package]]
@@ -227,6 +228,7 @@ dependencies = [
  "matcher_rs",
  "pyo3",
  "pyo3-build-config",
+ "sonic-rs",
 ]
 
 [[package]]
@@ -238,7 +240,6 @@ dependencies = [
  "memchr",
  "serde",
  "serde_json",
- "sonic-rs",
 ]
 
 [[package]]

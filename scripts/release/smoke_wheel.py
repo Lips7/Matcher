@@ -52,7 +52,7 @@ def main() -> None:
             license_path = (
                 f"{metadata_path.removesuffix('METADATA')}licenses/{license_name}"
             )
-            expected = Path(__file__).resolve().parent.parent / license_name
+            expected = Path(__file__).resolve().parents[2] / license_name
             assert wheel.read(license_path) == expected.read_bytes(), license_name
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, "-Im", "venv", tmp], check=True)

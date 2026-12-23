@@ -12,14 +12,6 @@ pub(crate) enum Backend {
 }
 
 impl Backend {
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn memory_usage(&self) -> usize {
-        match self {
-            Self::Ac(a) => a.memory_usage(),
-            Self::Dfa(a) => a.memory_usage() + size_of::<DFA>(),
-        }
-    }
-
     pub(super) fn min_pattern_len(&self) -> usize {
         match self {
             Self::Ac(a) => a.min_pattern_len(),

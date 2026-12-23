@@ -65,18 +65,6 @@ impl ExistencePlan {
 }
 
 impl EvaluationPlan {
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        match self {
-            Self::SingleVeto(needle) => needle.len(),
-            Self::Anchored(plans) => plans.iter().map(AnchorPlan::heap_bytes).sum(),
-            Self::Masked { ids, positions } => {
-                ids.heap_bytes() + positions.as_deref().map_or(0, AnchorPlan::heap_bytes)
-            }
-            Self::General | Self::Literals | Self::IndependentLiterals | Self::Direct => 0,
-        }
-    }
-
     pub(super) fn build(
         groups: &mut [Group],
         rules: &[CompiledRule],

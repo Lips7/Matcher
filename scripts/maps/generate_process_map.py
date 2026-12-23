@@ -1,17 +1,4 @@
-# /// script
-# requires-python = "==3.13.*"
-# dependencies = [
-#   "opencc==1.2.0",
-#   "pypinyin==0.55.0",
-#   "requests==2.32.5",
-# ]
-# ///
-"""Generate matcher_rs/process_map/*.txt from OpenCC, Unihan, and pypinyin.
-
-Usage:
-    uv run scripts/generate_process_map.py           # regenerate all map files
-    uv run scripts/generate_process_map.py --check   # verify output matches checked-in files
-"""
+"""Generate the Unicode transformation tables for matcher_rs."""
 
 from __future__ import annotations
 
@@ -22,12 +9,12 @@ import io
 import json
 import sys
 import unicodedata
+import urllib.request
 import zipfile
 from pathlib import Path
 
 import opencc
 import pypinyin.pinyin_dict
-import requests
 from pypinyin import Style, lazy_pinyin
 
 DELETE_CATEGORIES = frozenset(
@@ -64,80 +51,172 @@ SOURCE_SHA256 = {
 
 
 def download_verified(url: str) -> bytes:
-    response = requests.get(url, timeout=60)
-    response.raise_for_status()
-    data = response.content
+    with urllib.request.urlopen(url, timeout=60) as response:
+        data = response.read()
     if hashlib.sha256(data).hexdigest() != SOURCE_SHA256[url]:
         raise ValueError(f"Checksum mismatch for {url}")
     return data
 
-# ---------------------------------------------------------------------------
-# Kana → Romaji tables (Modified Hepburn)
-# ---------------------------------------------------------------------------
 
-HIRAGANA_ROMAJI: dict[int, str] = {
-    0x3041: "a", 0x3042: "a", 0x3043: "i", 0x3044: "i", 0x3045: "u",
-    0x3046: "u", 0x3047: "e", 0x3048: "e", 0x3049: "o", 0x304A: "o",
-    0x304B: "ka", 0x304C: "ga", 0x304D: "ki", 0x304E: "gi", 0x304F: "ku",
-    0x3050: "gu", 0x3051: "ke", 0x3052: "ge", 0x3053: "ko", 0x3054: "go",
-    0x3055: "sa", 0x3056: "za", 0x3057: "shi", 0x3058: "ji", 0x3059: "su",
-    0x305A: "zu", 0x305B: "se", 0x305C: "ze", 0x305D: "so", 0x305E: "zo",
-    0x305F: "ta", 0x3060: "da", 0x3061: "chi", 0x3062: "di", 0x3063: "tsu",
-    0x3064: "tsu", 0x3065: "du", 0x3066: "te", 0x3067: "de", 0x3068: "to",
-    0x3069: "do", 0x306A: "na", 0x306B: "ni", 0x306C: "nu", 0x306D: "ne",
-    0x306E: "no", 0x306F: "ha", 0x3070: "ba", 0x3071: "pa", 0x3072: "hi",
-    0x3073: "bi", 0x3074: "pi", 0x3075: "fu", 0x3076: "bu", 0x3077: "pu",
-    0x3078: "he", 0x3079: "be", 0x307A: "pe", 0x307B: "ho", 0x307C: "bo",
-    0x307D: "po", 0x307E: "ma", 0x307F: "mi", 0x3080: "mu", 0x3081: "me",
-    0x3082: "mo", 0x3083: "ya", 0x3084: "ya", 0x3085: "yu", 0x3086: "yu",
-    0x3087: "yo", 0x3088: "yo", 0x3089: "ra", 0x308A: "ri", 0x308B: "ru",
-    0x308C: "re", 0x308D: "ro", 0x308E: "wa", 0x308F: "wa", 0x3090: "wi",
-    0x3091: "we", 0x3092: "wo", 0x3093: "n", 0x3094: "vu",
-    0x3095: "ka", 0x3096: "ke",
+KANA_BY_ROMAJI = {
+    "a": "ぁあァア",
+    "i": "ぃいィイ",
+    "u": "ぅうゥウ",
+    "e": "ぇえェエ",
+    "o": "ぉおォオ",
+    "ka": "かゕカヵ",
+    "ga": "がガ",
+    "ki": "きキ",
+    "gi": "ぎギ",
+    "ku": "くク",
+    "gu": "ぐグ",
+    "ke": "けゖケヶ",
+    "ge": "げゲ",
+    "ko": "こコ",
+    "go": "ごゴ",
+    "sa": "さサ",
+    "za": "ざザ",
+    "shi": "しシ",
+    "ji": "じジ",
+    "su": "すス",
+    "zu": "ずズ",
+    "se": "せセ",
+    "ze": "ぜゼ",
+    "so": "そソ",
+    "zo": "ぞゾ",
+    "ta": "たタ",
+    "da": "だダ",
+    "chi": "ちチ",
+    "di": "ぢヂ",
+    "tsu": "っつッツ",
+    "du": "づヅ",
+    "te": "てテ",
+    "de": "でデ",
+    "to": "とト",
+    "do": "どド",
+    "na": "なナ",
+    "ni": "にニ",
+    "nu": "ぬヌ",
+    "ne": "ねネ",
+    "no": "のノ",
+    "ha": "はハ",
+    "ba": "ばバ",
+    "pa": "ぱパ",
+    "hi": "ひヒ",
+    "bi": "びビ",
+    "pi": "ぴピ",
+    "fu": "ふフ",
+    "bu": "ぶブ",
+    "pu": "ぷプ",
+    "he": "へヘ",
+    "be": "べベ",
+    "pe": "ぺペ",
+    "ho": "ほホ",
+    "bo": "ぼボ",
+    "po": "ぽポ",
+    "ma": "まマ",
+    "mi": "みミ",
+    "mu": "むム",
+    "me": "めメ",
+    "mo": "もモ",
+    "ya": "ゃやャヤ",
+    "yu": "ゅゆュユ",
+    "yo": "ょよョヨ",
+    "ra": "らラ",
+    "ri": "りリ",
+    "ru": "るル",
+    "re": "れレ",
+    "ro": "ろロ",
+    "wa": "ゎわヮワ",
+    "wi": "ゐヰ",
+    "we": "ゑヱ",
+    "wo": "をヲ",
+    "n": "んン",
+    "vu": "ゔヴ",
+    "va": "ヷ",
+    "vi": "ヸ",
+    "ve": "ヹ",
+    "vo": "ヺ",
 }
 
-KATAKANA_ROMAJI: dict[int, str] = {
-    0x30A1: "a", 0x30A2: "a", 0x30A3: "i", 0x30A4: "i", 0x30A5: "u",
-    0x30A6: "u", 0x30A7: "e", 0x30A8: "e", 0x30A9: "o", 0x30AA: "o",
-    0x30AB: "ka", 0x30AC: "ga", 0x30AD: "ki", 0x30AE: "gi", 0x30AF: "ku",
-    0x30B0: "gu", 0x30B1: "ke", 0x30B2: "ge", 0x30B3: "ko", 0x30B4: "go",
-    0x30B5: "sa", 0x30B6: "za", 0x30B7: "shi", 0x30B8: "ji", 0x30B9: "su",
-    0x30BA: "zu", 0x30BB: "se", 0x30BC: "ze", 0x30BD: "so", 0x30BE: "zo",
-    0x30BF: "ta", 0x30C0: "da", 0x30C1: "chi", 0x30C2: "di", 0x30C3: "tsu",
-    0x30C4: "tsu", 0x30C5: "du", 0x30C6: "te", 0x30C7: "de", 0x30C8: "to",
-    0x30C9: "do", 0x30CA: "na", 0x30CB: "ni", 0x30CC: "nu", 0x30CD: "ne",
-    0x30CE: "no", 0x30CF: "ha", 0x30D0: "ba", 0x30D1: "pa", 0x30D2: "hi",
-    0x30D3: "bi", 0x30D4: "pi", 0x30D5: "fu", 0x30D6: "bu", 0x30D7: "pu",
-    0x30D8: "he", 0x30D9: "be", 0x30DA: "pe", 0x30DB: "ho", 0x30DC: "bo",
-    0x30DD: "po", 0x30DE: "ma", 0x30DF: "mi", 0x30E0: "mu", 0x30E1: "me",
-    0x30E2: "mo", 0x30E3: "ya", 0x30E4: "ya", 0x30E5: "yu", 0x30E6: "yu",
-    0x30E7: "yo", 0x30E8: "yo", 0x30E9: "ra", 0x30EA: "ri", 0x30EB: "ru",
-    0x30EC: "re", 0x30ED: "ro", 0x30EE: "wa", 0x30EF: "wa", 0x30F0: "wi",
-    0x30F1: "we", 0x30F2: "wo", 0x30F3: "n", 0x30F4: "vu",
-    0x30F5: "ka", 0x30F6: "ke",
-    0x30F7: "va", 0x30F8: "vi", 0x30F9: "ve", 0x30FA: "vo",
-}
-
-# ---------------------------------------------------------------------------
 # Korean Revised Romanization tables
-# ---------------------------------------------------------------------------
 
 HANGUL_SYLLABLE_BASE = 0xAC00
 HANGUL_SYLLABLE_END = 0xD7A3
 
 RR_INITIAL = [
-    "g", "kk", "n", "d", "tt", "r", "m", "b", "pp",
-    "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h",
+    "g",
+    "kk",
+    "n",
+    "d",
+    "tt",
+    "r",
+    "m",
+    "b",
+    "pp",
+    "s",
+    "ss",
+    "",
+    "j",
+    "jj",
+    "ch",
+    "k",
+    "t",
+    "p",
+    "h",
 ]
 RR_MEDIAL = [
-    "a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o",
-    "wa", "wae", "oe", "yo", "u", "wo", "we", "wi", "yu",
-    "eu", "ui", "i",
+    "a",
+    "ae",
+    "ya",
+    "yae",
+    "eo",
+    "e",
+    "yeo",
+    "ye",
+    "o",
+    "wa",
+    "wae",
+    "oe",
+    "yo",
+    "u",
+    "wo",
+    "we",
+    "wi",
+    "yu",
+    "eu",
+    "ui",
+    "i",
 ]
 RR_FINAL = [
-    "", "g", "kk", "gs", "n", "nj", "nh", "d", "l",
-    "lg", "lm", "lb", "ls", "lt", "lp", "lh", "m", "b",
-    "bs", "s", "ss", "ng", "j", "ch", "k", "t", "p", "h",
+    "",
+    "g",
+    "kk",
+    "gs",
+    "n",
+    "nj",
+    "nh",
+    "d",
+    "l",
+    "lg",
+    "lm",
+    "lb",
+    "ls",
+    "lt",
+    "lp",
+    "lh",
+    "m",
+    "b",
+    "bs",
+    "s",
+    "ss",
+    "ng",
+    "j",
+    "ch",
+    "k",
+    "t",
+    "p",
+    "h",
 ]
 
 # Half-width katakana → full-width katakana (1:1 codepoint mappings only)
@@ -213,7 +292,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--root",
         type=Path,
-        default=Path(__file__).resolve().parents[1],
+        default=Path(__file__).resolve().parents[2],
         help="Repository root. Defaults to the current script's repo root.",
     )
     parser.add_argument(
@@ -231,10 +310,6 @@ def iter_scalar_chars() -> list[str]:
         if not 0xD800 <= codepoint <= 0xDFFF
     ]
 
-
-# ---------------------------------------------------------------------------
-# Unihan data download and parsing
-# ---------------------------------------------------------------------------
 
 def _parse_unihan_simplified_variants() -> dict[int, int]:
     """Use the first kSimplifiedVariant candidate where OpenCC has no mapping."""
@@ -255,9 +330,7 @@ def _parse_unihan_simplified_variants() -> dict[int, int]:
     return result
 
 
-# ---------------------------------------------------------------------------
 # Unicode Confusables (UTS #39): visually similar cross-script mappings
-# ---------------------------------------------------------------------------
 
 _confusables_cache: dict[int, str] | None = None
 
@@ -295,8 +368,7 @@ def _download_confusables() -> dict[int, str]:
         # Strip combining marks from target (e.g. η → n̩ becomes n)
         raw_target = "".join(chr(cp) for cp in tgt_cps)
         stripped = "".join(
-            c for c in raw_target
-            if unicodedata.category(c) not in combining_categories
+            c for c in raw_target if unicodedata.category(c) not in combining_categories
         )
         if stripped and all(ord(c) in ascii_latin for c in stripped):
             result[src_cp] = stripped
@@ -305,12 +377,8 @@ def _download_confusables() -> dict[int, str]:
     return result
 
 
-# ---------------------------------------------------------------------------
-# VariantNorm: OpenCC, Unihan simplified variants and half-width katakana
-# ---------------------------------------------------------------------------
-
 def build_variant_map(chars: list[str]) -> dict[str, str]:
-    # 1. Chinese Traditional → Simplified (existing, highest priority)
+    # OpenCC takes precedence over Unihan and half-width mappings.
     converters = {config: opencc.OpenCC(config) for config in VARIANT_CONFIGS}
     mapping: dict[str, str] = {}
     for config in VARIANT_CONFIGS:
@@ -323,7 +391,6 @@ def build_variant_map(chars: list[str]) -> dict[str, str]:
                 continue
             mapping[char] = converted
 
-    # 2. Unihan fallback across shared CJK ideographs.
     for cp, target_cp in _parse_unihan_simplified_variants().items():
         char = chr(cp)
         if char not in mapping:
@@ -331,15 +398,12 @@ def build_variant_map(chars: list[str]) -> dict[str, str]:
             if target != char:
                 mapping[char] = target
 
-    # 3. Half-width katakana → full-width katakana
     for hw_cp, fw_cp in sorted(HALFWIDTH_TO_FULLWIDTH_KATAKANA.items()):
         char = chr(hw_cp)
         if char not in mapping:
             mapping[char] = chr(fw_cp)
 
-    # Note: Korean Hanja → Hangul is NOT included in VariantNorm because Hanja
-    # codepoints overlap with common CJK ideographs (e.g. 西安 Xi'an → 서안).
-    # Hanja is a pronunciation/script conversion, not variant normalization.
+    # Hanja shares CJK codepoints. Converting it to Hangul would also rewrite Chinese text.
 
     return collapse_variants(mapping)
 
@@ -356,7 +420,7 @@ def collapse_variants(mapping: dict[str, str]) -> dict[str, str]:
         if current in result:
             target = result[current]
         elif current in path:
-            cycle = path[path.index(current):]
+            cycle = path[path.index(current) :]
             target = "么" if "么" in cycle else min(cycle)
         else:
             target = current
@@ -365,12 +429,10 @@ def collapse_variants(mapping: dict[str, str]) -> dict[str, str]:
     return {char: target for char, target in result.items() if char != target}
 
 
-# ---------------------------------------------------------------------------
-# Delete and independent normalization maps
-# ---------------------------------------------------------------------------
-
 def build_delete_codepoints(chars: list[str]) -> list[int]:
-    return [ord(char) for char in chars if unicodedata.category(char) in DELETE_CATEGORIES]
+    return [
+        ord(char) for char in chars if unicodedata.category(char) in DELETE_CATEGORIES
+    ]
 
 
 def build_normalize_map(chars: list[str]) -> dict[str, str]:
@@ -387,7 +449,9 @@ def build_diacritic_map(chars: list[str]) -> dict[str, str]:
     for char in chars:
         if 0x0300 <= ord(char) <= 0x036F and unicodedata.category(char) == "Mn":
             mapping[char] = ""
-        elif unicodedata.category(char).startswith("L") and "LATIN" in unicodedata.name(char, ""):
+        elif unicodedata.category(char).startswith("L") and "LATIN" in unicodedata.name(
+            char, ""
+        ):
             decomposed = unicodedata.normalize("NFD", char)
             stripped = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
             if stripped != char:
@@ -396,7 +460,9 @@ def build_diacritic_map(chars: list[str]) -> dict[str, str]:
 
 
 def build_confusable_map() -> dict[str, str]:
-    return {chr(cp): target.casefold() for cp, target in _download_confusables().items()}
+    return {
+        chr(cp): target.casefold() for cp, target in _download_confusables().items()
+    }
 
 
 def build_digit_map(chars: list[str]) -> dict[str, str]:
@@ -409,15 +475,24 @@ def build_digit_map(chars: list[str]) -> dict[str, str]:
         rendered = str(numeric)
         if rendered != char:
             mapping[char] = rendered
-    for digit, characters in enumerate(("零〇", "一壹", "二贰貳", "三叁參", "四肆", "五伍", "六陆陸", "七柒", "八捌", "九玖")):
+    for digit, characters in enumerate(
+        (
+            "零〇",
+            "一壹",
+            "二贰貳",
+            "三叁參",
+            "四肆",
+            "五伍",
+            "六陆陸",
+            "七柒",
+            "八捌",
+            "九玖",
+        )
+    ):
         for char in characters:
             mapping[char] = str(digit)
     return mapping
 
-
-# ---------------------------------------------------------------------------
-# Romanize: merged Chinese Pinyin + Japanese kana Romaji + Korean RR
-# ---------------------------------------------------------------------------
 
 def _build_hangul_rr() -> dict[str, str]:
     """Pre-generate Revised Romanization for all 11,172 Hangul syllable blocks."""
@@ -433,18 +508,8 @@ def _build_hangul_rr() -> dict[str, str]:
     return mapping
 
 
-def _build_kana_romaji() -> dict[str, str]:
-    """Build kana → romaji mapping from static tables."""
-    mapping: dict[str, str] = {}
-    for cp, romaji in HIRAGANA_ROMAJI.items():
-        mapping[chr(cp)] = romaji
-    for cp, romaji in KATAKANA_ROMAJI.items():
-        mapping[chr(cp)] = romaji
-    return mapping
-
-
 def build_romanize_map() -> dict[str, str]:
-    # 1. Chinese Pinyin (highest priority for shared CJK ideographs)
+    # Pinyin takes precedence for shared CJK ideographs.
     mapping: dict[str, str] = {}
     for codepoint in sorted(pypinyin.pinyin_dict.pinyin_dict):
         if 0xD800 <= codepoint <= 0xDFFF:
@@ -458,36 +523,28 @@ def build_romanize_map() -> dict[str, str]:
             continue
         mapping[char] = syllable
 
-    # 2. Japanese kana → Romaji (disjoint Unicode blocks, no conflicts)
-    kana_romaji = _build_kana_romaji()
-    for char, romaji in kana_romaji.items():
-        if char not in mapping:
-            mapping[char] = romaji
+    for romaji, kana in KANA_BY_ROMAJI.items():
+        for char in kana:
+            mapping.setdefault(char, romaji)
 
-    # 3. Korean Hangul → Revised Romanization (disjoint Unicode block)
-    hangul_rr = _build_hangul_rr()
-    for char, rr in hangul_rr.items():
-        if char not in mapping:
-            mapping[char] = rr
-
+    for char, rr in _build_hangul_rr().items():
+        mapping.setdefault(char, rr)
     return mapping
 
-
-# ---------------------------------------------------------------------------
-# Emoji Normalization: CLDR short names → snake_case English words
-# ---------------------------------------------------------------------------
 
 CLDR_ANNOTATIONS_URL = (
     "https://raw.githubusercontent.com/unicode-org/cldr/release-48"
     "/common/annotations/en.xml"
 )
-SOURCE_SHA256[CLDR_ANNOTATIONS_URL] = "8511aadd046fdba2f0ffe590266ced8bbf48175ad139b2675d85d7141057b235"
+SOURCE_SHA256[CLDR_ANNOTATIONS_URL] = (
+    "8511aadd046fdba2f0ffe590266ced8bbf48175ad139b2675d85d7141057b235"
+)
 
 # Emoji modifier codepoints to strip (map to empty string).
 EMOJI_MODIFIER_CODEPOINTS = {
-    0x200D,   # Zero Width Joiner
-    0xFE0F,   # Variation Selector-16
-    0xFE0E,   # Variation Selector-15
+    0x200D,  # Zero Width Joiner
+    0xFE0F,  # Variation Selector-16
+    0xFE0E,  # Variation Selector-15
     *range(0x1F3FB, 0x1F400),  # Skin tone modifiers (Fitzpatrick types 1-2 through 6)
 }
 
@@ -526,7 +583,6 @@ def build_emoji_map() -> dict[str, str]:
 
     mapping: dict[str, str] = {}
 
-    # 1. CLDR short names for So (Other Symbol) codepoints >= U+0200
     for char, name in cldr_tts.items():
         code = ord(char)
         cat = unicodedata.category(char)
@@ -536,13 +592,11 @@ def build_emoji_map() -> dict[str, str]:
         if snake:
             mapping[char] = snake
 
-    # 2. Modifier codepoints → empty string (strip them)
     for cp in sorted(EMOJI_MODIFIER_CODEPOINTS):
         char = chr(cp)
         if char not in mapping:
             mapping[char] = ""
 
-    # 3. Regional indicator symbols → lowercase letter
     for offset in range(26):
         char = chr(REGIONAL_INDICATOR_BASE + offset)
         if char not in mapping:
@@ -550,10 +604,6 @@ def build_emoji_map() -> dict[str, str]:
 
     return mapping
 
-
-# ---------------------------------------------------------------------------
-# Output rendering and main
-# ---------------------------------------------------------------------------
 
 def render_mapping(mapping: dict[str, str]) -> str:
     lines = [f"{key}\t{mapping[key]}" for key in sorted(mapping)]
@@ -564,14 +614,20 @@ def audit_idempotence(name: str, mapping: dict[str, str]) -> None:
     for source, target in mapping.items():
         repeated = "".join(mapping.get(char, char) for char in target)
         if repeated != target:
-            raise ValueError(f"{name} is not idempotent at {source!r}: {target!r} -> {repeated!r}")
+            raise ValueError(
+                f"{name} is not idempotent at {source!r}: {target!r} -> {repeated!r}"
+            )
 
 
 def render_codepoints(codepoints: list[int]) -> str:
     return "\n".join(f"U+{codepoint:04X}" for codepoint in sorted(codepoints)) + "\n"
 
 
-def collect_outputs(root: Path) -> tuple[dict[Path, str], dict[str, str | dict[str, str] | list[str] | dict[str, int]]]:
+def collect_outputs(
+    root: Path,
+) -> tuple[
+    dict[Path, str], dict[str, str | dict[str, str] | list[str] | dict[str, int]]
+]:
     chars = iter_scalar_chars()
     process_map_dir = root / "matcher_rs" / "process_map"
 
@@ -585,9 +641,13 @@ def collect_outputs(root: Path) -> tuple[dict[Path, str], dict[str, str | dict[s
     emoji = build_emoji_map()
 
     for name, mapping in (
-        ("variant", variant), ("normalize", normalize), ("diacritic", diacritic),
-        ("confusable", confusable), ("digit", digit),
-        ("romanize", romanize), ("emoji", emoji),
+        ("variant", variant),
+        ("normalize", normalize),
+        ("diacritic", diacritic),
+        ("confusable", confusable),
+        ("digit", digit),
+        ("romanize", romanize),
+        ("emoji", emoji),
     ):
         audit_idempotence(name, mapping)
 

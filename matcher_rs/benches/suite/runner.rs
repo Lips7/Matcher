@@ -76,9 +76,6 @@ pub struct Focus {
 }
 
 pub trait Profiler {
-    fn dictionary(&self, _matcher: &Matcher) {}
-    fn workload(&self, _suite: &str, _case: &str, _docs: usize, _proof: u64) {}
-
     fn query(&self, run: &mut dyn FnMut() -> usize);
     fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
 }
@@ -110,8 +107,8 @@ impl Runner<'_> {
                     }
                 })
     }
-    fn row(&self, suite: &str, case: &str, query: &str, proof: u64, samples: &[f64]) {
-        let mut sorted = samples.to_vec();
+    fn row(&self, suite: &str, case: &str, query: &str, proof: u64, samples: [f64; 5]) {
+        let mut sorted = samples;
         sorted.sort_unstable_by(f64::total_cmp);
         let median = sorted[sorted.len() / 2];
         println!("{suite}\t{case}\t{query}\t{median:.4}\t{proof:016x}\t{samples:?}");
@@ -131,14 +128,13 @@ impl Runner<'_> {
         }
         if let Some((wanted, profiler)) = &self.profile {
             if wanted == query {
-                profiler.workload(suite, case, docs, proof);
                 profiler.query(run);
                 self.ran.set(true);
             }
             return;
         }
         let samples = measure(self.tier, self.sample_ms, docs, run);
-        self.row(suite, case, query, proof, &samples);
+        self.row(suite, case, query, proof, samples);
     }
 
     fn build_timed(&self, dict: Dictionary<'_>) -> (Matcher, [u128; 5]) {
@@ -152,24 +148,11 @@ impl Runner<'_> {
             None => build::measure(|| dict.build()),
         };
         dict.verify(&matcher);
-        self.inspect(&matcher);
         (matcher, times)
     }
-    fn inspect(&self, matcher: &Matcher) {
-        if let Some((_, profiler)) = &self.profile {
-            profiler.dictionary(matcher);
-        }
-    }
-    fn build_row(&self, suite: &str, case: &str, matcher: &Matcher, ns: [u128; 5], proof: u64) {
+    fn build_row(&self, suite: &str, case: &str, ns: [u128; 5], proof: u64) {
         if self.profile.is_none() && self.query.is_none() {
-            self.row(suite, case, "build", proof, &ns.map(|x| x as f64));
-            self.row(
-                suite,
-                case,
-                "heap_bytes",
-                proof,
-                &[matcher.heap_bytes() as f64],
-            );
+            self.row(suite, case, "build", proof, ns.map(|x| x as f64));
         }
     }
     fn validate(matcher: &Matcher, docs: &[&str]) -> u64 {
@@ -240,7 +223,7 @@ impl Runner<'_> {
             matrix::verify(case.name, case.expected, &matcher, &case.text);
             let docs = [case.text.as_str()];
             let proof = Self::validate(&matcher, &docs);
-            self.build_row("matrix", case.name, &matcher, ns, proof);
+            self.build_row("matrix", case.name, ns, proof);
             self.serial("matrix", case.name, &matcher, &docs, proof);
         }
     }
@@ -323,7 +306,7 @@ impl Runner<'_> {
                     continue;
                 }
                 let proof = stats.fingerprint;
-                self.build_row(suite, case.name, &matcher, ns, proof);
+                self.build_row(suite, case.name, ns, proof);
                 self.serial(suite, case.name, &matcher, &docs, proof);
                 self.batch(suite, case.name, &matcher, &docs, proof);
             }
@@ -346,7 +329,6 @@ impl Runner<'_> {
                     continue;
                 }
                 let docs = fixtures.texts(name, text, size);
-                self.inspect(matcher);
                 let proof = Self::validate(matcher, &docs);
                 self.batch("batch", &format!("{name}-{size}"), matcher, &docs, proof);
             }
@@ -378,7 +360,6 @@ impl Runner<'_> {
             };
             let matcher = dict.build();
             dict.verify(&matcher);
-            self.inspect(&matcher);
             let stats = proof::validate(&matcher, &docs);
             if !distinct {
                 pinned::check(&pinned::record(partition, case.name, docs.len(), &stats));

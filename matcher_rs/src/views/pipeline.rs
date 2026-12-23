@@ -83,7 +83,6 @@ impl Transform {
         limit: usize,
         mut consume: impl FnMut(&[u8]) -> bool,
     ) -> bool {
-        observe!(PrefixProbes);
         let mut stages = self.stages();
         let Some(stage) = stages.next() else {
             return false;
@@ -121,7 +120,6 @@ impl Transform {
         if self.spaced() {
             return None;
         }
-        observe!(PrefixProbes);
         const MAX_STAGES: usize = STAGES.len();
         // Work counts mapping lookups and terminal consumer calls. Terminal
         // replacements are passed through as whole byte slices.
@@ -284,7 +282,6 @@ impl Transform {
 
     pub(crate) fn apply_with<'a>(self, input: &'a str, buffer: &mut TextBuffer) -> Cow<'a, str> {
         if self == Self::NONE || self.unchanged(input) {
-            observe!(TransformBypasses, usize::from(self != Self::NONE));
             return Cow::Borrowed(input);
         }
         if self.bits().count_ones() >= 3
@@ -292,7 +289,6 @@ impl Transform {
             && input.as_bytes().first().is_some_and(|b| !b.is_ascii())
         {
             let mut output = buffer.take(input.len());
-            observe!(FusedPasses);
             super::mapping::fold_into(input, &mut output, self.stages());
             return Cow::Owned(output);
         }
@@ -307,10 +303,8 @@ impl Transform {
     ) -> Cow<'a, str> {
         let mut text = Cow::Borrowed(input);
         for stage in self.stages() {
-            observe!(TransformStages);
             before(stage, &text);
             if let Some(output) = transform_with(&text, stage, buffer) {
-                observe!(ChangedStages);
                 buffer.recycle(text);
                 text = Cow::Owned(output);
             }
@@ -329,13 +323,10 @@ impl Transform {
     ) -> Projected<'a> {
         let mut view = Projected::new(input);
         if self == Self::NONE || self.unchanged(input) {
-            observe!(TransformBypasses, usize::from(self != Self::NONE));
             return view;
         }
         for stage in self.stages() {
-            observe!(TransformStages);
             if let Some(next) = view.transform_with(stage, buffer) {
-                observe!(ChangedStages);
                 if matches!(view.text, Cow::Owned(_)) {
                     view.recycle(buffer);
                 }

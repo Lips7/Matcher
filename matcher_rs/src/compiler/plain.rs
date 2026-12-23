@@ -184,41 +184,6 @@ impl PackedRules {
         self.ends.len() - self.derived.len()
     }
 
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        let scan = match &self.scan {
-            PlainIndex::Split(s) => s.heap_bytes(),
-            PlainIndex::Prefix(prefix) => prefix.heap_bytes(),
-            PlainIndex::Search {
-                index,
-                ascii,
-                early,
-            } => {
-                size_of::<Index>()
-                    + early.as_ref().map_or(0, |i| i.heap_bytes())
-                    + index.heap_bytes()
-                    + ascii
-                        .as_ref()
-                        .map_or(0, |i| size_of::<Index>() + i.heap_bytes())
-            }
-        };
-        scan + self.heads.capacity() * size_of::<u32>()
-            + self.derived.capacity() * size_of::<Derived>()
-            + self
-                .derived
-                .iter()
-                .map(|d| size_of_val(&*d.terms))
-                .sum::<usize>()
-            + self
-                .remainder
-                .as_ref()
-                .map_or(0, |m| size_of::<Compiled>() + m.heap_bytes())
-            + size_of_val(&*self.by_id)
-            + self.text.capacity()
-            + self.literals.capacity() * size_of::<u64>()
-            + (self.ids.capacity() + self.ends.capacity()) * size_of::<u32>()
-    }
-
     #[inline]
     pub(crate) fn id(&self, index: usize) -> RuleId {
         self.ids[index]

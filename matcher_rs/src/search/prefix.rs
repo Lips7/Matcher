@@ -108,14 +108,6 @@ impl PrefixIndex {
         Some(Box::new(result))
     }
 
-    #[cfg(feature = "diagnostics")]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        size_of::<Self>()
-            + size_of_val(&*self.filter)
-            + size_of_val(&*self.heads)
-            + size_of_val(&*self.next)
-    }
-
     #[inline(always)]
     fn hash(&self, key: u64) -> usize {
         // The filter has two bits per bucket. Use the high bits for both.

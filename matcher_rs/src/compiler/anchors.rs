@@ -15,19 +15,6 @@ pub(crate) struct AnchorPlan {
 impl AnchorPlan {
     pub(crate) const MAX_CHECKS: usize = 8;
 
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        size_of::<Self>()
-            + self.checks.capacity() * size_of::<(usize, Box<str>)>()
-            + self.checks.iter().map(|(_, s)| s.len()).sum::<usize>()
-            + (self.terms.capacity()
-                + self.thresholds.capacity()
-                + self.rule_offsets.capacity()
-                + self.anchor_offsets.capacity()
-                + self.anchor_rules.capacity())
-                * size_of::<usize>()
-    }
-
     pub(crate) fn rule_terms(&self, rule: LocalRuleIndex) -> &[usize] {
         &self.terms[self.rule_offsets[rule.0]..self.rule_offsets[rule.0 + 1]]
     }

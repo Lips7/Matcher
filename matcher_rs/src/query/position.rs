@@ -329,7 +329,6 @@ impl Compiled {
                 continue;
             }
             if let Some(plan) = group.local_anchors() {
-                observe!(AnchorQueries);
                 self.scan_anchor_positions(
                     group,
                     plan,

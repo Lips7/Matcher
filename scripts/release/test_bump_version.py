@@ -2,13 +2,14 @@
 
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 FILES = (
-    "scripts/bump-version.sh",
+    "scripts/release/bump_version.py",
     "Cargo.toml",
     "Cargo.lock",
     "matcher_py/pyproject.toml",
@@ -50,7 +51,7 @@ class BumpVersionTests(unittest.TestCase):
 
     def run_bump(self, *args):
         return subprocess.run(
-            ["bash", "scripts/bump-version.sh", *args],
+            [sys.executable, "scripts/release/bump_version.py", *args],
             cwd=self.root,
             capture_output=True,
             text=True,

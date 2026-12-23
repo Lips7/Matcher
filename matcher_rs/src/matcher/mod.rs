@@ -15,7 +15,7 @@
 //! # Module Layout
 //!
 //! - `batch` preserves input order and manages flat output buffers.
-//! - `table` implements the Serde wire format and native binding adapters.
+//! - `table` implements the Serde rule table format.
 //! - `compiler` owns the dictionary, rule metadata and execution plans.
 //! - `query` evaluates conditions and projects matches onto the source.
 //! - `search` supplies the indexes and scanning kernels.
@@ -60,7 +60,7 @@ use crate::{
 /// assert_eq!(matcher.find_any("Phone plan"), Some(2));
 /// ```
 pub struct MatcherBuilder<'a> {
-    pub(crate) rules: Vec<RuleSpec<'a>>,
+    rules: Vec<RuleSpec<'a>>,
 }
 
 impl Default for MatcherBuilder<'_> {
@@ -154,7 +154,7 @@ impl<'a> MatcherBuilder<'a> {
         transform: Transform,
         expression: impl Into<Cow<'a, str>>,
     ) -> Self {
-        self.push(id, transform, RuleKind::Expression, expression.into())
+        self.add_raw(id, transform.bits(), RuleKind::Expression, expression)
     }
 
     /// Adds a rule that searches for the entire literal as a substring.
@@ -197,35 +197,43 @@ impl<'a> MatcherBuilder<'a> {
         transform: Transform,
         literal: impl Into<Cow<'a, str>>,
     ) -> Self {
-        self.push(id, transform, RuleKind::Literal, literal.into())
+        self.add_raw(id, transform.bits(), RuleKind::Literal, literal)
     }
 
-    // Binding input stays unvalidated until the entire dictionary is built.
-    #[cfg(feature = "bindings")]
-    #[doc(hidden)]
+    /// Adds a rule from a table whose transform is a raw `u16` mask.
+    ///
+    /// Use this when the rule kind and mask are read from data. The builder
+    /// borrows or owns `text` just like [`add_literal`](Self::add_literal).
+    /// [`build`](Self::build) validates the mask along with the rule. An invalid
+    /// mask leaves the ID available to a later valid row. To reject an invalid
+    /// mask immediately, use [`Transform::checked`] before adding the rule.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use matcher_rs::{Matcher, RuleKind};
+    ///
+    /// let matcher = Matcher::builder()
+    ///     .add_raw(7, u16::MAX, RuleKind::Expression, "bad mask")
+    ///     .add_raw(7, 0, RuleKind::Literal, "a&b")
+    ///     .build()
+    ///     .unwrap();
+    /// assert_eq!(matcher.match_ids("a&b"), [7]);
+    /// assert!(!matcher.is_match("a b"));
+    /// ```
     #[must_use]
     pub fn add_raw(
-        self,
+        mut self,
         id: RuleId,
         bits: u16,
         kind: RuleKind,
         text: impl Into<Cow<'a, str>>,
     ) -> Self {
-        self.push(id, Transform(bits), kind, text.into())
-    }
-
-    fn push(
-        mut self,
-        id: RuleId,
-        transform: Transform,
-        kind: RuleKind,
-        text: Cow<'a, str>,
-    ) -> Self {
         self.rules.push(RuleSpec {
             id,
-            transform,
+            transform: Transform(bits),
             kind,
-            text,
+            text: text.into(),
         });
         self
     }
@@ -419,30 +427,6 @@ impl Matcher {
     /// ```
     pub fn rule(&self, id: RuleId) -> Option<Rule<'_>> {
         self.compiled.rule(id)
-    }
-
-    /// Estimates the heap storage retained by the compiled dictionary, in bytes.
-    ///
-    /// Available with the `diagnostics` feature. Use this estimate to compare
-    /// dictionaries built with the same configuration. It excludes query scratch
-    /// space, result vectors and temporary allocations during compilation.
-    /// Clones report the same shared dictionary, so count it only once.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// use matcher_rs::{Matcher, Transform};
-    ///
-    /// let matcher = Matcher::builder()
-    ///     .add_literal(1, Transform::NONE, "hello")
-    ///     .build()
-    ///     .unwrap();
-    /// assert_eq!(matcher.heap_bytes(), matcher.clone().heap_bytes());
-    /// ```
-    #[cfg(feature = "diagnostics")]
-    #[must_use]
-    pub fn heap_bytes(&self) -> usize {
-        self.compiled.heap_bytes()
     }
 
     /// Returns `true` if at least one complete rule is satisfied.

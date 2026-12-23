@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.91.0 --profile minimal --no-self-update
       - run: cargo +1.91.0 check --locked -p matcher_rs --all-targets --all-features
+      - run: cargo +1.91.0 check --locked -p matcher_rs --all-features --bench profile --bench memory
 
   rust:
     strategy:

@@ -6,27 +6,8 @@ use serde::{
     ser::SerializeMap,
 };
 
-#[cfg(feature = "bindings")]
-use crate::MatcherError;
 use crate::compiler::RuleSpec;
-use crate::{Matcher, Rule, RuleId, RuleKind, Transform};
-
-// Both native bindings use the same wire format for construction and snapshots.
-#[cfg(feature = "bindings")]
-impl Matcher {
-    #[doc(hidden)]
-    pub fn from_rules_json(bytes: &[u8]) -> Result<Self, MatcherError> {
-        let rules = sonic_rs::from_slice(bytes).map_err(|error| MatcherError::InvalidTable {
-            reason: error.to_string(),
-        })?;
-        crate::MatcherBuilder { rules }.build()
-    }
-
-    #[doc(hidden)]
-    pub fn to_rules_json(&self) -> Result<Vec<u8>, sonic_rs::Error> {
-        sonic_rs::to_vec(self)
-    }
-}
+use crate::{Matcher, MatcherBuilder, Rule, RuleId, RuleKind, Transform};
 
 impl RuleKind {
     #[doc(hidden)]
@@ -138,9 +119,8 @@ impl RuleFields {
         })
     }
 
-    #[cfg(feature = "bindings")]
     /// Appends a complete row or reports a missing field without changing the builder.
-    pub fn append(self, builder: &mut crate::MatcherBuilder<'static>) -> Result<(), &'static str> {
+    pub fn append(self, builder: &mut MatcherBuilder<'static>) -> Result<(), &'static str> {
         builder.rules.push(self.finish()?);
         Ok(())
     }
@@ -166,6 +146,27 @@ impl<'de> Visitor<'de> for RuleVisitor {
             .map_err(M::Error::custom)?;
         }
         row.finish().map_err(M::Error::custom)
+    }
+}
+
+/// Decodes an owned rule table without compiling it. Malformed rows fail
+/// during deserialization. Call [`MatcherBuilder::build`] separately to
+/// handle validation and index construction errors as [`crate::MatcherError`].
+///
+/// # Examples
+///
+/// ```rust
+/// use matcher_rs::{MatcherBuilder, MatcherError};
+///
+/// let rows = r#"[{"id":1,"transform":65535,"literal":"bad mask"}]"#;
+/// let builder: MatcherBuilder<'static> = serde_json::from_str(rows).unwrap();
+/// assert!(matches!(builder.build(), Err(MatcherError::InvalidTransform { .. })));
+/// ```
+impl<'de> Deserialize<'de> for MatcherBuilder<'static> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self {
+            rules: Vec::deserialize(deserializer)?,
+        })
     }
 }
 
@@ -195,10 +196,8 @@ impl<'de> Visitor<'de> for RuleVisitor {
 /// ```
 impl<'de> Deserialize<'de> for Matcher {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        crate::MatcherBuilder {
-            rules: Vec::deserialize(deserializer)?,
-        }
-        .build()
-        .map_err(D::Error::custom)
+        MatcherBuilder::deserialize(deserializer)?
+            .build()
+            .map_err(D::Error::custom)
     }
 }

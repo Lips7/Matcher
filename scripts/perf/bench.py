@@ -1,21 +1,22 @@
-#!/usr/bin/env python3
 """Run a Matcher benchmark tier and compare it with its last successful run."""
 
 import argparse
 import csv
-from datetime import datetime, timezone
 import hashlib
 import io
 import json
 import math
 import os
-from pathlib import Path
 import platform
 import statistics
 import subprocess
 import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import prepare_bench
+
+ROOT = prepare_bench.ROOT
 RECORDS = ROOT / "scripts/bench_records"
 KEY = ("suite", "case", "query")
 FIELDS = (*KEY, "ns", "proof", "samples")
@@ -42,7 +43,15 @@ def files(directory):
 
 
 def source_hash():
-    manifests = [ROOT / p for p in ("Cargo.toml", "Cargo.lock", "matcher_rs/Cargo.toml", "matcher_rs/build.rs")]
+    manifests = [
+        ROOT / p
+        for p in (
+            "Cargo.toml",
+            "Cargo.lock",
+            "matcher_rs/Cargo.toml",
+            "matcher_rs/build.rs",
+        )
+    ]
     return digest(manifests + files("matcher_rs/src") + files("matcher_rs/process_map"))
 
 
@@ -63,17 +72,25 @@ def workload(runner):
     inputs = {
         "benches_sha256": digest(files("matcher_rs/benches")),
         "data_sha256": digest(data),
-        "prepare_sha256": digest([ROOT / "scripts/prepare_bench.py"]),
+        "prepare_sha256": digest([Path(prepare_bench.__file__).resolve()]),
         "lock_sha256": digest([ROOT / "Cargo.lock"]),
         "rustc": capture("rustc", "-Vv"),
         "backend": runner,
         "backend_version": capture(runner, "--version"),
         "cpu_model": cpu_model(),
-        "features": ["diagnostics"],
-        "build_config": digest([ROOT / "Cargo.toml", ROOT / "matcher_rs/Cargo.toml", Path(__file__).resolve()]
-                               + list((ROOT / ".cargo").glob("config*"))),
-        "cargo_env": {k: v for k, v in os.environ.items()
-                      if k.startswith("CARGO_PROFILE_") or k == "CARGO_BUILD_TARGET"},
+        "build_config": digest(
+            [
+                ROOT / "Cargo.toml",
+                ROOT / "matcher_rs/Cargo.toml",
+                Path(__file__).resolve(),
+            ]
+            + list((ROOT / ".cargo").glob("config*"))
+        ),
+        "cargo_env": {
+            k: v
+            for k, v in os.environ.items()
+            if k.startswith("CARGO_PROFILE_") or k == "CARGO_BUILD_TARGET"
+        },
         "rustflags": os.environ.get("RUSTFLAGS", ""),
         "encoded_rustflags": os.environ.get("CARGO_ENCODED_RUSTFLAGS", ""),
         "platform": platform.platform(),
@@ -93,12 +110,17 @@ def parse(stdout):
         if not all(key) or key in rows or None in row or not row["proof"]:
             raise ValueError(f"Invalid benchmark row: {row}")
         value = float(row["ns"])
-        if not math.isfinite(value) or value < 0 or (value == 0 and key[2] != "heap_bytes"):
+        if not math.isfinite(value) or value <= 0:
             raise ValueError(f"Invalid measurement: {row}")
         samples = json.loads(row["samples"])
-        if (not isinstance(samples, list) or len(samples) != (1 if key[2] == "heap_bytes" else 5)
-                or not all(type(x) in (int, float) and math.isfinite(x) and x >= 0 for x in samples)
-                or not math.isclose(value, statistics.median(samples), abs_tol=0.000051)):
+        if (
+            not isinstance(samples, list)
+            or len(samples) != 5
+            or not all(
+                type(x) in (int, float) and math.isfinite(x) and x >= 0 for x in samples
+            )
+            or not math.isclose(value, statistics.median(samples), abs_tol=0.000051)
+        ):
             raise ValueError(f"Invalid samples for {key}")
         rows[key] = (value, row["proof"], samples)
     if not rows:
@@ -107,8 +129,14 @@ def parse(stdout):
 
 
 def previous(directory, inputs=None):
-    runs = sorted(p for p in directory.iterdir() if p.is_dir() and not p.name.startswith(".")
-                  and (p / "metadata.json").is_file() and (p / "results.tsv").is_file())
+    runs = sorted(
+        p
+        for p in directory.iterdir()
+        if p.is_dir()
+        and not p.name.startswith(".")
+        and (p / "metadata.json").is_file()
+        and (p / "results.tsv").is_file()
+    )
     if not runs:
         return None, None, None
     for last in reversed(runs):
@@ -122,17 +150,20 @@ def compare(rows, prior, compatible):
     if prior is None or not compatible:
         return {}
     if rows.keys() != prior.keys():
-        raise ValueError("Benchmark keys changed with the same workload; baseline not updated")
+        raise ValueError(
+            "Benchmark keys changed with the same workload; baseline not updated"
+        )
     for key, (_, proof, _) in rows.items():
         if proof != prior[key][1]:
             raise ValueError(f"Proof changed for {key}; baseline not updated")
-    return {key: (value / prior[key][0] - 1) * 100 for key, (value, _, _) in rows.items()
-            if prior[key][0] != 0}
+    return {
+        key: (value / prior[key][0] - 1) * 100
+        for key, (value, _, _) in rows.items()
+        if prior[key][0] != 0
+    }
 
 
 def unit(query):
-    if query == "heap_bytes":
-        return "bytes"
     if query == "build":
         return "ns/build"
     return "ns/op" if query in {"text", "reduce", "emit"} else "ns/doc"
@@ -140,7 +171,11 @@ def unit(query):
 
 def noise(row):
     median, _, samples = row
-    return statistics.median(abs(x - median) for x in samples) * 100 / median if median else 0
+    return (
+        statistics.median(abs(x - median) for x in samples) * 100 / median
+        if median
+        else 0
+    )
 
 
 def signal(key, rows, prior, deltas):
@@ -148,7 +183,7 @@ def signal(key, rows, prior, deltas):
         return ""
     if abs(deltas[key]) <= max(noise(rows[key]), noise(prior[key])):
         return "uncertain"
-    return "slower/larger" if deltas[key] > 0 else "faster/smaller"
+    return "slower" if deltas[key] > 0 else "faster"
 
 
 def write_report(out, rows, deltas, metadata, prior=None):
@@ -158,41 +193,82 @@ def write_report(out, rows, deltas, metadata, prior=None):
         writer.writerows((*key, *rows[key]) for key in sorted(rows))
     with (out / "comparison.tsv").open("w", newline="") as f:
         writer = csv.writer(f, delimiter="\t", lineterminator="\n")
-        writer.writerow((*KEY, "unit", "value", "previous", "proof", "delta_pct", "mad_pct", "signal"))
+        writer.writerow(
+            (
+                *KEY,
+                "unit",
+                "value",
+                "previous",
+                "proof",
+                "delta_pct",
+                "mad_pct",
+                "signal",
+            )
+        )
         for key, (value, proof, samples) in sorted(rows.items()):
             mad = noise(rows[key])
-            writer.writerow((*key, unit(key[2]), value, prior[key][0] if prior else "", proof,
-                             f"{deltas[key]:+.4f}" if key in deltas else "", f"{mad:.4f}",
-                             signal(key, rows, prior, deltas)))
-    lines = [f"# Matcher benchmark · {metadata['tier']}", "", metadata["comparison"], "",
-             "Positive deltas mean more time or memory than the previous run.", "",
-             "## Median delta by suite and query", "", "| Suite | Query | Cases | Delta |",
-             "|---|---|---:|---:|"]
+            writer.writerow(
+                (
+                    *key,
+                    unit(key[2]),
+                    value,
+                    prior[key][0] if prior else "",
+                    proof,
+                    f"{deltas[key]:+.4f}" if key in deltas else "",
+                    f"{mad:.4f}",
+                    signal(key, rows, prior, deltas),
+                )
+            )
+    lines = [
+        f"# Matcher benchmark · {metadata['tier']}",
+        "",
+        metadata["comparison"],
+        "",
+        "Positive deltas mean more time than the previous run.",
+        "",
+        "## Median delta by suite and query",
+        "",
+        "| Suite | Query | Cases | Delta |",
+        "|---|---|---:|---:|",
+    ]
     groups = {}
     for (suite, _, query), delta in deltas.items():
         groups.setdefault((suite, query), []).append(delta)
     for (suite, query), values in sorted(groups.items()):
-        lines.append(f"| {suite} | {query} | {len(values)} | {statistics.median(values):+.2f}% |")
+        lines.append(
+            f"| {suite} | {query} | {len(values)} | {statistics.median(values):+.2f}% |"
+        )
     if not groups:
         lines.append("| — | — | 0 | — |")
-    lines += ["", "## Scenarios", "", "| Suite | Case | Query | Unit | Value | Previous | Delta | Signal |",
-              "|---|---|---|---|---:|---:|---:|---|"]
+    lines += [
+        "",
+        "## Scenarios",
+        "",
+        "| Suite | Case | Query | Unit | Value | Previous | Delta | Signal |",
+        "|---|---|---|---|---:|---:|---:|---|",
+    ]
     for key, (value, _, samples) in sorted(rows.items()):
         delta = f"{deltas[key]:+.2f}%" if key in deltas else "—"
         old = f"{prior[key][0]:,.2f}" if prior else "—"
-        lines.append(f"| {' | '.join(key)} | {unit(key[2])} | {value:,.2f} | {old} | {delta} | {signal(key, rows, prior, deltas)} |")
+        lines.append(
+            f"| {' | '.join(key)} | {unit(key[2])} | {value:,.2f} | {old} | {delta} | {signal(key, rows, prior, deltas)} |"
+        )
     (out / "report.md").write_text("\n".join(lines) + "\n")
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tier", choices=("quick", "standard", "full"), default="standard")
+    parser.add_argument(
+        "--tier", choices=("quick", "standard", "full"), default="standard"
+    )
     parser.add_argument("--runner", default="cargo")
     parser.add_argument("--target-dir", type=Path, default=ROOT / "target")
-    parser.add_argument("--baseline", type=Path, help="Compatible benchmark record directory")
+    parser.add_argument(
+        "--baseline", type=Path, help="Compatible benchmark record directory"
+    )
     args = parser.parse_args()
-    run("python3", "scripts/prepare_bench.py")
+    prepare_bench.prepare()
     source = source_hash()
     inputs = workload(args.runner)
     directory = RECORDS / args.tier
@@ -206,21 +282,54 @@ def main():
     else:
         last, _, old_rows = previous(directory, inputs)
     compatible = old_rows is not None
-    env = dict(os.environ, CARGO_TARGET_DIR=str(args.target_dir.resolve()),
-               MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"))
-    stdout = run(args.runner, "bench", "--locked", "-p", "matcher_rs", "--features", "diagnostics", "--bench",
-                 "suite", "--", "--tier", args.tier, env=env, stdout=subprocess.PIPE, text=True).stdout
+    env = dict(
+        os.environ,
+        CARGO_TARGET_DIR=str(args.target_dir.resolve()),
+        MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"),
+    )
+    stdout = run(
+        args.runner,
+        "bench",
+        "--locked",
+        "-p",
+        "matcher_rs",
+        "--bench",
+        "suite",
+        "--",
+        "--tier",
+        args.tier,
+        env=env,
+        stdout=subprocess.PIPE,
+        text=True,
+    ).stdout
     rows = parse(stdout)
     if source != source_hash() or inputs != workload(args.runner):
-        raise ValueError("Sources or workload changed during the run; baseline not updated")
+        raise ValueError(
+            "Sources or workload changed during the run; baseline not updated"
+        )
     deltas = compare(rows, old_rows, compatible)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S_%f")
-    has_runs = any(p.is_dir() and not p.name.startswith(".") for p in directory.iterdir())
-    label = f"Compared with {last.name}." if compatible else (
-        "New baseline: no compatible workload." if has_runs else "New baseline: first successful run.")
-    metadata = {"tier": args.tier, "timestamp_utc": stamp, "revision": capture("git", "rev-parse", "HEAD"),
-                "dirty": bool(capture("git", "status", "--porcelain")), "source_sha256": source,
-                "workload": inputs, "comparison": label}
+    has_runs = any(
+        p.is_dir() and not p.name.startswith(".") for p in directory.iterdir()
+    )
+    label = (
+        f"Compared with {last.name}."
+        if compatible
+        else (
+            "New baseline: no compatible workload."
+            if has_runs
+            else "New baseline: first successful run."
+        )
+    )
+    metadata = {
+        "tier": args.tier,
+        "timestamp_utc": stamp,
+        "revision": capture("git", "rev-parse", "HEAD"),
+        "dirty": bool(capture("git", "status", "--porcelain")),
+        "source_sha256": source,
+        "workload": inputs,
+        "comparison": label,
+    }
     out = directory / stamp
     with tempfile.TemporaryDirectory(prefix=".pending-", dir=directory) as tmp:
         staging = Path(tmp)

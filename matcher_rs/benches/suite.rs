@@ -5,10 +5,6 @@ use runner::Tier;
 mod scaling;
 fn main() {
     let mut args = std::env::args().skip(1);
-    if cfg!(feature = "instrumentation") {
-        eprintln!("timing requires instrumentation disabled");
-        std::process::exit(2);
-    }
     let mut focus = runner::Focus::default();
     let mut tier = None;
     let mut case = None;

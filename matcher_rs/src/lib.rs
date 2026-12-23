@@ -1,14 +1,6 @@
-#![warn(missing_docs)]
-#![cfg_attr(
-    all(
-        matcher_nightly_sve,
-        target_arch = "aarch64",
-        not(target_vendor = "apple")
-    ),
-    feature(stdarch_aarch64_sve)
-)]
-#![deny(unsafe_op_in_unsafe_fn)]
 #![warn(clippy::undocumented_unsafe_blocks)]
+#![warn(missing_docs)]
+#![deny(unsafe_op_in_unsafe_fn)]
 //! Multi-pattern search over Unicode text with logical rules, per-rule
 //! transformations and matches in original UTF-8 coordinates.
 //!
@@ -104,10 +96,7 @@
 //!
 //! | Feature | Effect |
 //! | --- | --- |
-//! | `serde` | Serialize and deserialize [`Matcher`] and [`Transform`]. Serialize [`Rule`] and [`Match`]. |
-//! | `diagnostics` | Adds `Matcher::heap_bytes` for estimating retained dictionary storage. |
-//! | `bindings` | Enables the native bindings' JSON codec and `serde` support. |
-//! | `instrumentation` | Adds internal benchmark counters and `diagnostics`. Disable it for timing. |
+//! | `serde` | Serialize and deserialize [`Matcher`] and [`Transform`]. Deserialize [`MatcherBuilder`]. Serialize [`Rule`] and [`Match`]. |
 //!
 //! # Terminology
 //!
@@ -143,24 +132,6 @@
 #[doc = include_str!("../README.md")]
 mod readme {}
 
-// Instrumentation arguments are not evaluated in production or timing builds.
-#[cfg(feature = "instrumentation")]
-#[doc(hidden)]
-pub mod instrumentation;
-macro_rules! observe {
-    ($key:ident) => {
-        observe!($key, 1)
-    };
-    ($key:ident,$value:expr) => {
-        #[cfg(feature = "instrumentation")]
-        crate::instrumentation::add(crate::instrumentation::Event::$key, $value)
-    };
-    (peak $key:ident,$value:expr) => {
-        #[cfg(feature = "instrumentation")]
-        crate::instrumentation::peak(crate::instrumentation::Event::$key, $value)
-    };
-}
-
 mod compiler;
 mod matcher;
 mod query;
@@ -168,7 +139,7 @@ mod search;
 mod syntax;
 mod views;
 
-#[cfg(feature = "bindings")]
+#[cfg(feature = "serde")]
 #[doc(hidden)]
 pub use matcher::table::{RuleField, RuleFields};
 pub use matcher::{Matcher, MatcherBuilder};

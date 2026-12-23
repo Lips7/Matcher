@@ -43,9 +43,7 @@ impl Compiled {
         found?;
         let seen = &scratch.segments;
         let rules = self.general_rules();
-        observe!(AnchorNominations, scratch.anchors.len());
         for local in scratch.anchors.drain(..) {
-            observe!(AnchorChecks);
             let global = group.rule_index(local);
             let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
             let satisfied = |&t: &usize| seen[t].reached(epoch, plan.thresholds[t]);
@@ -53,10 +51,8 @@ impl Compiled {
                 continue;
             }
             if veto.iter().any(satisfied) {
-                observe!(AnchorVetoes);
                 continue;
             }
-            observe!(AnchorAccepted);
             if EXISTS {
                 return ControlFlow::Break(global.0);
             }
@@ -149,7 +145,6 @@ impl Compiled {
         mut emit: impl FnMut(Match),
     ) {
         let rules = self.general_rules();
-        observe!(AnchorQueries);
         for (group, plan) in self.groups.iter().zip(plans) {
             let view = group
                 .search_pipeline(text)
@@ -197,7 +192,6 @@ impl Compiled {
             ControlFlow::Continue(())
         });
 
-        observe!(AnchorNominations, scratch.anchors.len());
         'candidate: for i in 0..scratch.anchors.len() {
             let local = scratch.anchors[i];
             let proof = |term: usize| {
@@ -205,12 +199,10 @@ impl Compiled {
                 Some((pos.first?.0, pos.required_end(plan.thresholds[term])?))
             };
 
-            observe!(AnchorChecks);
             let global = group.rule_index(local);
             let rule = &rules[global.0];
             let (positive, veto) = plan.rule_terms(local).split_at(rule.positive);
             if veto.iter().any(|&term| proof(term).is_some()) {
-                observe!(AnchorVetoes);
                 continue;
             }
             let mut start = usize::MAX;
@@ -222,7 +214,6 @@ impl Compiled {
                 start = start.min(a);
                 end = end.max(b);
             }
-            observe!(AnchorAccepted);
             let range = view.original(start..end);
             emit(scratch, global, range);
         }

@@ -98,7 +98,7 @@ pub(super) fn run(runner: &Runner<'_>) {
                     assert_eq!(&actual, ids, "{case}");
                 }
                 let proof = Runner::validate(&matcher, &docs);
-                runner.build_row("mixed-rules", &case, &matcher, ns, proof);
+                runner.build_row("mixed-rules", &case, ns, proof);
                 runner.serial("mixed-rules", &case, &matcher, &docs, proof);
                 runner.batch("mixed-rules", &case, &matcher, &docs, proof);
             }

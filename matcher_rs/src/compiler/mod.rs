@@ -5,8 +5,6 @@ mod input;
 mod masked;
 mod plain;
 mod plan;
-#[cfg(feature = "instrumentation")]
-pub(crate) mod report;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 
@@ -142,35 +140,6 @@ pub(crate) struct LiteralHit<'a> {
     group: &'a Group,
     subscribers: &'a [Subscriber],
     pub fact: Option<usize>,
-}
-
-impl Group {
-    #[cfg(feature = "diagnostics")]
-    fn heap_bytes(&self) -> usize {
-        self.index.heap_bytes()
-            + match &self.plan {
-                GroupPlan::Shift(plan) => size_of_val(&**plan),
-                GroupPlan::Local { masks, anchors } => {
-                    masks.as_deref().map_or(0, RuleMasks::heap_bytes)
-                        + anchors.as_deref().map_or(0, AnchorPlan::heap_bytes)
-                }
-                _ => 0,
-            }
-            + self.romanized_token().map_or(0, |token| token.heap_bytes())
-            + self
-                .romanized_tokens()
-                .map_or(0, |tokens| tokens.heap_bytes())
-            + self.rules.capacity() * size_of::<RuleIndex>()
-            + self.segments.capacity() * size_of::<CompiledSegment>()
-            + self.dispatch.capacity() * size_of::<Range<usize>>()
-            + self.subscribers.capacity() * size_of::<Subscriber>()
-            + self.fact_slots.capacity() * size_of::<Option<NonZeroUsize>>()
-            + self.fact_limits.capacity() * size_of::<usize>()
-            + self
-                .guarded_rules
-                .as_ref()
-                .map_or(0, |guards| guards.capacity() * size_of::<Guard>())
-    }
 }
 
 #[derive(Default)]
@@ -382,21 +351,6 @@ impl Compiled {
             RuleStore::Plain(rules) => Some(rules),
             RuleStore::General(_) => None,
         }
-    }
-
-    #[cfg(feature = "diagnostics")]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        self.input.heap_bytes()
-            + match &self.rules {
-                RuleStore::Plain(rules) => rules.heap_bytes(),
-                RuleStore::General(rules) => {
-                    rules.capacity() * size_of::<CompiledRule>()
-                        + rules.iter().map(|rule| rule.text.len()).sum::<usize>()
-                }
-            }
-            + self.evaluation_plan.heap_bytes()
-            + self.groups.capacity() * size_of::<Group>()
-            + self.groups.iter().map(Group::heap_bytes).sum::<usize>()
     }
 }
 

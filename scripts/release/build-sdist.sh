@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-cd "$(dirname "$0")/../matcher_py"
+cd "$(dirname "$0")/../../matcher_py"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 maturin sdist --out "$work"

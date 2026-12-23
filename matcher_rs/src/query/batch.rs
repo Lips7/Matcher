@@ -28,7 +28,6 @@ impl Compiled {
                 if text.is_empty() {
                     return project(None);
                 }
-                observe!(GeneralQueries);
                 project(self.any(text, scratch))
             });
         });

@@ -8,7 +8,6 @@ const PAGE: usize = 256;
 const UNICODE_PAGES: usize = 0x110000 / PAGE;
 
 fn main() {
-    println!("cargo:rustc-check-cfg=cfg(matcher_nightly_sve)");
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     let data = PathBuf::from("process_map");
     println!("cargo:rerun-if-changed=process_map");

@@ -138,15 +138,6 @@ impl InputPlan {
             Err(_) => Self::Separate,
         }
     }
-
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        match self {
-            Self::Separate => 0,
-            Self::Identity(pair) => size_of_val(&**pair) + pair.1.heap_bytes(),
-            Self::Filter(filter) => filter.heap_bytes(),
-        }
-    }
 }
 
 // Below this size a source check can pay for itself by avoiding a scan.
@@ -172,7 +163,6 @@ impl Group {
             || (self.ascii_folded && text.is_ascii())
             || (self.emoji_inert && !crate::views::emoji_deletion(text))
         {
-            observe!(TransformBypasses);
             Transform::NONE
         } else {
             self.pipeline
@@ -184,10 +174,7 @@ impl Compiled {
     #[inline]
     pub(crate) fn input_groups(&self, text: &str, mask: Option<u16>) -> &[Group] {
         match &self.input {
-            InputPlan::Filter(filter) if !filter.possible(text) => {
-                observe!(FilterRejects);
-                &[]
-            }
+            InputPlan::Filter(filter) if !filter.possible(text) => &[],
             InputPlan::Identity(pair)
                 if text.len() <= MAX_IDENTITY_BYTES
                     && !mask.map_or_else(
@@ -195,7 +182,6 @@ impl Compiled {
                         |mask| mask & pair.0 != 0,
                     ) =>
             {
-                observe!(IdentityGroups);
                 std::slice::from_ref(&pair.1)
             }
             _ => &self.groups,
@@ -226,7 +212,6 @@ impl Compiled {
                 Some(mask) => mask & Transform::DELETE.bits() == 0,
                 None => Transform::unchanged_by_delete(text),
             });
-            observe!(TransformBypasses, usize::from(skip));
             !skip
         })
     }

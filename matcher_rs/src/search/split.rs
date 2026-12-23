@@ -44,18 +44,6 @@ impl SplitIndex {
         }))
     }
 
-    #[cfg(feature = "diagnostics")]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        size_of::<Self>()
-            + self.early.as_ref().map_or(0, |i| i.heap_bytes())
-            + self
-                .joined
-                .as_ref()
-                .map_or(0, |i| size_of::<Index>() + i.heap_bytes())
-            + self.ascii.heap_bytes()
-            + self.other.heap_bytes()
-    }
-
     pub(crate) fn is_match(&self, patterns: Patterns<'_>, text: &str) -> bool {
         self.witness(
             text,

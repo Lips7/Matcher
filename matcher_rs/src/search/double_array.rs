@@ -68,15 +68,6 @@ impl Charwise {
         Some((start + offset, suffix))
     }
 
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        self.index.heap_bytes()
-            + match &self.start {
-                CharStart::Pair(filter) => size_of_val(&**filter),
-                _ => 0,
-            }
-    }
-
     // Keep sparse dictionaries on the original path before checking the
     // input prefix, avoiding dispatch overhead in small searches.
     #[inline]
@@ -146,11 +137,6 @@ impl Bytewise {
             .build(literals.iter().copied())
             .ok()?;
         Some(Self::new(index, literals, ()))
-    }
-
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        self.index.heap_bytes()
     }
 
     #[inline]

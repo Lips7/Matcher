@@ -25,9 +25,7 @@ impl Group {
 
     #[inline]
     pub(crate) fn direct_hit(&self, pattern: usize) -> Option<RuleIndex> {
-        observe!(DirectProbes);
         let first = self.subscribers[self.dispatch[pattern].start];
-        observe!(DirectHits, usize::from(first.direct));
         first.direct.then(|| self.subscriber_rule(first))
     }
 
@@ -37,12 +35,10 @@ impl Group {
         blocks: crate::search::PlainBlocks<'_>,
         mut emit: impl FnMut(RuleIndex),
     ) -> bool {
-        observe!(DirectBlockAttempts);
         blocks
             .visit_ids(|pattern| {
                 for posting in &self.subscribers[self.dispatch[pattern].clone()] {
                     if !posting.direct {
-                        observe!(DirectBlockFallbacks);
                         return ControlFlow::Break(());
                     }
                     emit(self.subscriber_rule(*posting));
@@ -129,12 +125,10 @@ impl Group {
                 && let Some(Some(slot)) = self.fact_slots.get(pattern)
                 && skip(slot.get() - 1, self.fact_limits[slot.get() - 1])
             {
-                observe!(SharedFactSkips);
                 return ControlFlow::Continue(());
             }
             let mut boundary = None;
             for target in &self.subscribers[self.dispatch[pattern].clone()] {
-                observe!(SubscriberVisits);
                 if target.guard == UNCONDITIONAL
                     || target.guard & *boundary.get_or_insert_with(|| boundary::class(text, &span))
                         != 0

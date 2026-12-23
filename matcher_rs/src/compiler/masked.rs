@@ -32,23 +32,10 @@ impl RuleMasks {
             }
             ControlFlow::Continue(())
         });
-        observe!(
-            MaskPositive,
-            (masks[0] & masks[1] & masks[2]).count_ones() as usize
-        );
-        observe!(
-            MaskVetoed,
-            (masks[0] & masks[1] & masks[2] & masks[3]).count_ones() as usize
-        );
         match found {
             ControlFlow::Break(proved) => proved,
             ControlFlow::Continue(()) => masks[0] & masks[1] & masks[2] & !masks[3],
         }
-    }
-
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        size_of::<Self>() + self.patterns.capacity() * size_of::<[u64; 4]>()
     }
 }
 

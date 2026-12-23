@@ -19,13 +19,6 @@ thread_local! {
     static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
 }
 
-/// Drop the current thread's reusable query storage before a diagnostic pass.
-#[cfg(feature = "instrumentation")]
-pub fn clear_scratch() {
-    SCRATCH.with_borrow_mut(|s| *s = Scratch::new());
-    LITERAL_BITS.with_borrow_mut(|b| *b = LiteralBits::default());
-}
-
 fn raw_threshold(group: &Group) -> Option<usize> {
     if group.pipeline != Transform::NONE
         || !matches!(group.index, crate::search::Index::Literal { .. })
@@ -76,7 +69,6 @@ impl Compiled {
             return false;
         }
         if let Some(found) = self.literal_exists(text) {
-            observe!(LiteralQueries);
             return found || self.competing().is_some_and(|m| m.is_match(text));
         }
         self.any_nonempty(text).is_some()
@@ -91,12 +83,10 @@ impl Compiled {
 
     fn any_nonempty(&self, text: &str) -> Option<RuleId> {
         if self.literal_queries() {
-            observe!(LiteralQueries);
             return self
                 .any_literal(text)
                 .or_else(|| self.competing()?.find_any(text));
         }
-        observe!(GeneralQueries);
         SCRATCH.with_borrow_mut(|scratch| self.any(text, scratch))
     }
 
@@ -105,7 +95,6 @@ impl Compiled {
             return;
         }
         if self.literal_queries() {
-            observe!(LiteralQueries);
             let start = output.len();
             LITERAL_BITS.with_borrow_mut(|bits| self.all_literals(text, bits, output));
             if let Some(rules) = self.plain_rules()
@@ -115,7 +104,6 @@ impl Compiled {
             }
             return;
         }
-        observe!(GeneralQueries);
         SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
     }
 
@@ -124,7 +112,6 @@ impl Compiled {
             return None;
         }
         if self.literal_queries() {
-            observe!(LiteralQueries);
             let first = self.first_literal(text);
             let Some(extra) = self.competing() else {
                 return first;
@@ -143,7 +130,6 @@ impl Compiled {
                 .chain(extra.find(text))
                 .min_by_key(|m| (m.start, m.end, m.id));
         }
-        observe!(GeneralQueries);
         SCRATCH.with_borrow_mut(|scratch| self.first(text, scratch))
     }
 
@@ -156,7 +142,6 @@ impl Compiled {
         if self.rule_count() == 1 {
             output.extend(self.find(text));
         } else if let Some(rules) = self.plain_rules() {
-            observe!(LiteralQueries);
             let start = output.len();
             LITERAL_BITS.with_borrow_mut(|bits| {
                 rules.plain_positions(text, bits, output);
@@ -165,10 +150,8 @@ impl Compiled {
                 extra.append_find_all(text, output);
             }
         } else if self.independent_literals() {
-            observe!(LiteralQueries);
             self.independent_positions(text, output);
         } else {
-            observe!(GeneralQueries);
             SCRATCH.with_borrow_mut(|scratch| self.all_positions(text, scratch, output));
         }
     }

@@ -118,11 +118,6 @@ impl EarlyIndex {
             .next()
             .map(|m| (m.start(), m.end(), m.value() as usize))
     }
-
-    #[cfg(feature = "diagnostics")]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        size_of::<Self>() + self.first.heap_bytes() + self.witness.heap_bytes()
-    }
 }
 
 impl Index {
@@ -181,8 +176,6 @@ impl Index {
 
     #[inline]
     pub(crate) fn earliest_pattern(&self, text: &str) -> Option<Hit> {
-        observe!(EarliestCalls);
-        observe!(ProbeInputBytes, text.len());
         match self {
             Self::Automaton {
                 index,

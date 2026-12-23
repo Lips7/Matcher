@@ -16,5 +16,6 @@ crate-type = ["cdylib"]
 path = "src/main/rust/lib.rs"
 
 [dependencies]
-matcher_rs = { workspace = true, features = ["bindings"] }
+matcher_rs = { workspace = true, features = ["serde"] }
+sonic-rs.workspace = true
 jni = "0.22.5"

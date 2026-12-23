@@ -1,5 +1,5 @@
 //! Profile one verified benchmark workload.
-#[path = "../benches/suite/runner.rs"]
+#[path = "suite/runner.rs"]
 mod runner;
 
 use matcher_rs::Matcher;
@@ -34,11 +34,7 @@ impl runner::Profiler for Cpu {
 }
 
 fn main() {
-    if cfg!(feature = "instrumentation") {
-        eprintln!("profiling requires instrumentation disabled");
-        std::process::exit(2);
-    }
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).filter(|arg| arg != "--bench");
     let case = args.next().expect("expected [suite/]case");
     let query = args.next().expect("expected query");
     let seconds = args

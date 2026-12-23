@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Prepare reproducible benchmark inputs for offline runs."""
 
 import argparse
@@ -6,13 +5,13 @@ import csv
 import hashlib
 import io
 import json
-from pathlib import Path
 import re
 import tarfile
 import tempfile
 import urllib.request
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 CORPUS = DATA / "corpus"
 OUT = ROOT / "target/bench-data"
@@ -112,10 +111,13 @@ def refresh_downloads():
             for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
         ]
     seen = set()
-    save_sample("banking77-sample.csv", [
-        ("dev", sample(bank["train"], seen)),
-        ("holdout", sample(bank["test"], seen)),
-    ])
+    save_sample(
+        "banking77-sample.csv",
+        [
+            ("dev", sample(bank["train"], seen)),
+            ("holdout", sample(bank["test"], seen)),
+        ],
+    )
 
     archive = download(MASSIVE_URL, MASSIVE_HASH)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
@@ -129,10 +131,13 @@ def refresh_downloads():
         if row["partition"] in massive:
             massive[row["partition"]].append((row["intent"], row["utt"]))
     seen = set()
-    save_sample("massive-zh-cn-sample.csv", [
-        ("dev", sample(massive["dev"], seen)),
-        ("holdout", sample(massive["test"], seen)),
-    ])
+    save_sample(
+        "massive-zh-cn-sample.csv",
+        [
+            ("dev", sample(massive["dev"], seen)),
+            ("holdout", sample(massive["test"], seen)),
+        ],
+    )
 
 
 def read_sample(name):
@@ -182,37 +187,64 @@ def prepare(out=OUT):
     chinese = read_sample("massive-zh-cn-sample.csv")
     zh_lines = local_text("corpus/三体.txt").splitlines()
     en_lines = local_text("corpus/sherlock.txt").splitlines()
-    start = next(i for i, line in enumerate(en_lines) if "*** START OF THIS PROJECT GUTENBERG EBOOK" in line)
-    end = next(i for i, line in enumerate(en_lines) if "*** END OF THIS PROJECT GUTENBERG EBOOK" in line)
+    start = next(
+        i
+        for i, line in enumerate(en_lines)
+        if "*** START OF THIS PROJECT GUTENBERG EBOOK" in line
+    )
+    end = next(
+        i
+        for i, line in enumerate(en_lines)
+        if "*** END OF THIS PROJECT GUTENBERG EBOOK" in line
+    )
     zh_passages = passages(zh_lines)
-    en_passages = passages(en_lines[start + 1:end])
+    en_passages = passages(en_lines[start + 1 : end])
     for i, split in enumerate(("dev", "holdout")):
         write_lines(out / split / "bank.txt", bank[split])
         write_lines(out / split / "zh-short.txt", chinese[split])
         write_lines(out / split / "zh-long.txt", zh_passages[i::2])
         write_lines(out / split / "en-long.txt", en_passages[i::2])
-    terms = sorted({
-        word for line in local_text("dictionaries/jieba.txt").splitlines()
-        if len(word := line.strip()) >= 2 and all("\u4e00" <= c <= "\u9fff" for c in word)
-    })
-    english = sorted({
-        word for line in local_text("dictionaries/dictionary.txt").splitlines()
-        if re.fullmatch(r"[a-z]{3,}", word := line.strip().lower())
-    })
-    for language, words, counts in (("zh", terms, ZH_COUNTS), ("en", english, EN_COUNTS)):
+    terms = sorted(
+        {
+            word
+            for line in local_text("dictionaries/jieba.txt").splitlines()
+            if len(word := line.strip()) >= 2
+            and all("\u4e00" <= c <= "\u9fff" for c in word)
+        }
+    )
+    english = sorted(
+        {
+            word
+            for line in local_text("dictionaries/dictionary.txt").splitlines()
+            if re.fullmatch(r"[a-z]{3,}", word := line.strip().lower())
+        }
+    )
+    for language, words, counts in (
+        ("zh", terms, ZH_COUNTS),
+        ("en", english, EN_COUNTS),
+    ):
         for count in counts:
             if count > len(words):
                 raise ValueError(f"Not enough {language} terms")
-            write_lines(out / f"{language}-{count}.txt",
-                        (words[i * len(words) // count] for i in range(count)))
+            write_lines(
+                out / f"{language}-{count}.txt",
+                (words[i * len(words) // count] for i in range(count)),
+            )
 
 
 def verify():
     """Check split isolation, sizes, and byte-for-byte repeatability."""
-    for name, count in (("bank", 256), ("zh-short", 256), ("zh-long", 8), ("en-long", 8)):
+    for name, count in (
+        ("bank", 256),
+        ("zh-short", 256),
+        ("zh-long", 8),
+        ("en-long", 8),
+    ):
         splits = []
         for split in ("dev", "holdout"):
-            lines = (OUT / split / f"{name}.txt").read_text(encoding="utf-8").splitlines()
+            lines = (
+                (OUT / split / f"{name}.txt").read_text(encoding="utf-8").splitlines()
+            )
             assert len(lines) == count and all(lines), (split, name)
             unique = {line.casefold() for line in lines}
             assert len(unique) == count, (split, name, "duplicates")
@@ -221,7 +253,10 @@ def verify():
     for count in ZH_COUNTS:
         lines = (OUT / f"zh-{count}.txt").read_text(encoding="utf-8").splitlines()
         assert len(lines) == len(set(lines)) == count
-        assert all(len(word) >= 2 and all("\u4e00" <= c <= "\u9fff" for c in word) for word in lines)
+        assert all(
+            len(word) >= 2 and all("\u4e00" <= c <= "\u9fff" for c in word)
+            for word in lines
+        )
     for count in EN_COUNTS:
         lines = (OUT / f"en-{count}.txt").read_text(encoding="utf-8").splitlines()
         assert len(lines) == len(set(lines)) == count
@@ -230,13 +265,21 @@ def verify():
         repeat = Path(tmp)
         prepare(repeat)
         for path in repeat.rglob("*.txt"):
-            assert path.read_bytes() == (OUT / path.relative_to(repeat)).read_bytes(), path
+            assert path.read_bytes() == (OUT / path.relative_to(repeat)).read_bytes(), (
+                path
+            )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--refresh-downloads", action="store_true", help="fetch and verify upstream sources")
-    parser.add_argument("--verify", action="store_true", help="check split isolation and repeatability")
+    parser.add_argument(
+        "--refresh-downloads",
+        action="store_true",
+        help="fetch and verify upstream sources",
+    )
+    parser.add_argument(
+        "--verify", action="store_true", help="check split isolation and repeatability"
+    )
     args = parser.parse_args()
     if args.refresh_downloads:
         refresh_downloads()

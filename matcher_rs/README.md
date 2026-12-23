@@ -96,6 +96,11 @@ unknown mask bits, conflicting flags or an invalid expression is skipped with
 the same warning as a builder rule.
 Serialization writes the accepted rules in ascending ID order.
 
+To handle decoding and compilation errors separately, deserialize into
+`MatcherBuilder<'static>` and call `build()`. When importing rows directly
+from a table, `add_raw(id, bits, kind, text)` defers mask validation until
+`build()`, so a rejected row leaves its ID available to a later valid row.
+
 ```json
 [
   {"id": 1, "transform": 4, "literal": "AT&T"},
@@ -291,10 +296,7 @@ All features are opt-in.
 
 | Feature | Effect |
 | --- | --- |
-| `serde` | Serialize and deserialize `Matcher` and `Transform`. Serialize `Rule` and `Match`. |
-| `diagnostics` | Enables `Matcher::heap_bytes` for estimating retained dictionary storage. |
-| `bindings` | Enables the native bindings' JSON codec and `serde` support. |
-| `instrumentation` | Adds internal benchmark counters and `diagnostics`. Leave this off when measuring throughput. |
+| `serde` | Serialize and deserialize `Matcher` and `Transform`. Deserialize `MatcherBuilder`. Serialize `Rule` and `Match`. |
 
 ## Execution and safety
 

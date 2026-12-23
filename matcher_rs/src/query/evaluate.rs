@@ -86,14 +86,12 @@ impl Compiled {
 
     fn search<const EXISTS: bool>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
         if let Some(plan) = self.rule_masks() {
-            observe!(MaskQueries);
             // The masks already resolve every veto. No result slots or
             // per-view counters are needed, even for exhaustive queries.
             scratch.candidates.clear();
             return self.search_masked::<EXISTS>(text, scratch, &self.groups[0], plan);
         }
         if let Some(plan) = self.anchor_plan() {
-            observe!(AnchorQueries);
             // Every nomination is fully verified before it becomes a result.
             scratch.candidates.clear();
             scratch.anchors.clear();
@@ -104,7 +102,6 @@ impl Compiled {
         }
         scratch.start();
         if let Some(veto) = self.deferred_veto(text) {
-            observe!(DeferredVetoQueries);
             // The direct evaluator stops on the sole positive proof. Check
             // the whole document before allowing that candidate to escape.
             let proof =
@@ -181,12 +178,10 @@ impl Compiled {
         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
         for group in self.query_groups_with_mask(text, mask) {
             if let Some(masks) = group.local_masks() {
-                observe!(MaskQueries);
                 self.search_masked::<EXISTS>(text, scratch, group, masks)?;
                 continue;
             }
             if let Some(plan) = group.local_anchors() {
-                observe!(AnchorQueries);
                 self.search_anchors::<EXISTS>(text, scratch, group, plan)?;
                 continue;
             }

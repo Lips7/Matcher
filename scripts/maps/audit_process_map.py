@@ -7,7 +7,7 @@ from collections import Counter
 from itertools import combinations
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def read_maps(directory: Path) -> dict[str, dict[str, str]]:
@@ -39,7 +39,9 @@ def collisions(words: set[str], mapping: dict[str, str]) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path)
-    parser.add_argument("--check", action="store_true", help="validate without printing the report")
+    parser.add_argument(
+        "--check", action="store_true", help="validate without printing the report"
+    )
     parser.add_argument(
         "--corpus", action="store_true", help="measure full-word collisions"
     )
@@ -51,11 +53,15 @@ def main() -> None:
     if counts != manifest["counts"]:
         raise ValueError(f"Map names or entry counts differ from manifest: {counts}")
     hashes = {
-        path.name: hashlib.sha256(path.read_text(encoding="utf8").encode("utf8")).hexdigest()
+        path.name: hashlib.sha256(
+            path.read_text(encoding="utf8").encode("utf8")
+        ).hexdigest()
         for path in directory.glob("*.txt")
     }
     if hashes != manifest["output_sha256"]:
-        raise ValueError("Map contents differ from manifest. Run just generate-maps to regenerate.")
+        raise ValueError(
+            "Map contents differ from manifest. Run just generate-maps to regenerate."
+        )
 
     old = read_maps(args.baseline) if args.baseline else {}
     corpora = {}

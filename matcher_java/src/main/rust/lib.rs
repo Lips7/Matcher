@@ -136,7 +136,7 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_serialize<'local>(
     pointer: jlong,
 ) -> jni::sys::jbyteArray {
     env.with_env(|env| -> JniResult<_> {
-        let bytes = with_matcher(pointer, Matcher::to_rules_json)
+        let bytes = with_matcher(pointer, sonic_rs::to_vec)
             .map_err(|e| JniError::ParseFailed(e.to_string()))?;
         Ok(env.byte_array_from_slice(&bytes)?.into_raw())
     })
@@ -167,7 +167,12 @@ pub extern "system" fn Java_com_matcherjava_MatcherJava_create<'local>(
 ) -> jlong {
     env.with_env(|env| -> JniResult<_> {
         let bytes = env.convert_byte_array(bytes)?;
-        finish_build(env, Matcher::from_rules_json(&bytes))
+        let builder = sonic_rs::from_slice::<MatcherBuilder<'static>>(&bytes).map_err(|e| {
+            MatcherError::InvalidTable {
+                reason: e.to_string(),
+            }
+        });
+        finish_build(env, builder.and_then(MatcherBuilder::build))
     })
     .resolve::<ThrowRuntimeExAndDefault>()
 }

@@ -154,11 +154,6 @@ impl Required {
         }
         false
     }
-
-    #[cfg(feature = "diagnostics")]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        size_of_val(&*self.codes) + size_of_val(&*self.steps) + size_of::<Self>()
-    }
 }
 
 #[cfg(test)]

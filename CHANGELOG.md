@@ -81,14 +81,13 @@
   [migration table](matcher_rs/README.md#migrating-from-0155) and review
   numeric substitutions previously bundled with `Normalize`.
 - Removed the C binding, standalone transforms, `for_each_match`, Python
-  statistics and heap estimates. The Rust `diagnostics` feature exposes
-  retained storage estimates. Python wheels support 3.9 through 3.15.
+  statistics, and heap estimates in Rust and Python. Python wheels support
+  3.9 through 3.15.
 - Replace Rust flag subtraction with explicit flag selection. Use
   `Transform::checked(bits)` for external numeric masks.
 
 ### Development
 
-- Stable Rust is the default. Non-Apple AArch64 builds can opt into SVE on nightly.
 - Use `just build-java` for the JNI library and `just build-py` for the
   Python binding. Use `just bench-matrix FILTER` for individual cases.
 

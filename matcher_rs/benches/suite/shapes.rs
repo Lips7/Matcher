@@ -52,7 +52,7 @@ pub(super) fn run(runner: &Runner) {
         }
         let docs = [input.as_str()];
         let proof = Runner::validate(&matcher, &docs);
-        runner.build_row("literal-shape", &case, &matcher, ns, proof);
+        runner.build_row("literal-shape", &case, ns, proof);
         runner.serial("literal-shape", &case, &matcher, &docs, proof);
     }
 }

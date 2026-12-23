@@ -83,26 +83,6 @@ impl Index {
         }
     }
 
-    #[cfg(feature = "instrumentation")]
-    pub(crate) fn scanner(&self) -> &'static str {
-        match self {
-            Self::Literal { .. } => "literal",
-            Self::Automaton {
-                index: Backend::Dfa(_),
-                ..
-            } => "dfa",
-            Self::Automaton {
-                index: Backend::Ac(a),
-                ..
-            } => match a.kind() {
-                aho_corasick::AhoCorasickKind::DFA => "ac-dfa",
-                aho_corasick::AhoCorasickKind::ContiguousNFA => "contiguous-nfa",
-                _ => "noncontiguous-nfa",
-            },
-            Self::Charwise(_) => "charwise",
-            Self::Bytewise(_) => "bytewise",
-        }
-    }
     pub(crate) fn build(literals: &[&str], probe: bool) -> Result<Self, MatcherError> {
         Self::build_with(literals, probe, false, plan::select(literals))
     }
@@ -215,25 +195,11 @@ impl Index {
         }
     }
 
-    #[cfg(feature = "diagnostics")]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        match self {
-            Self::Literal { finder, prefix } => {
-                finder.needle().len() + prefix.capacity() * size_of::<usize>()
-            }
-            Self::Automaton { index, start, .. } => index.memory_usage() + start.heap_bytes(),
-            Self::Charwise(index) => index.heap_bytes() + size_of_val(&*index.covered),
-            Self::Bytewise(index) => index.heap_bytes() + size_of_val(&*index.covered),
-        }
-    }
-
     #[inline]
     pub(crate) fn is_match(&self, text: &str) -> bool {
-        observe!(ExistenceCalls);
         if text.len() >= MIN_BLOCK_BYTES && self.dfa().is_some() {
             return self.any_pattern(text).is_some();
         }
-        observe!(ProbeInputBytes, text.len());
         match self {
             Self::Literal { finder, .. } => finder.find(text.as_bytes()).is_some(),
             Self::Automaton { index, start, .. } => {
@@ -249,8 +215,6 @@ impl Index {
 
     #[inline]
     pub(crate) fn first_pattern(&self, text: &str) -> Option<usize> {
-        observe!(FirstPatternCalls);
-        observe!(ProbeInputBytes, text.len());
         match self {
             Self::Literal { finder, .. } => finder.find(text.as_bytes()).map(|_| 0),
             Self::Automaton { index, start, .. } => {
@@ -290,19 +254,6 @@ impl Index {
         text: &str,
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        observe!(OverlapCalls);
-        observe!(OverlapInputBytes, text.len());
-        #[cfg(feature = "instrumentation")]
-        let mut on_hit = |id, span: Range<usize>| {
-            observe!(OverlapHits);
-            let end = span.end;
-            let flow = on_hit(id, span);
-            if flow.is_break() {
-                observe!(VisitorStops);
-                observe!(StopEndBytes, end);
-            }
-            flow
-        };
         match self {
             Self::Literal { finder, .. } => {
                 let mut from = 0;

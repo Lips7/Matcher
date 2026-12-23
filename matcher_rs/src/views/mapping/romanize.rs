@@ -51,11 +51,6 @@ impl RomanizedToken {
             (self.0[id / 64] & (1 << (id % 64)) != 0).then(|| start..start + ch.len_utf8())
         })
     }
-
-    #[cfg(feature = "diagnostics")]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        size_of_val(&*self.0)
-    }
 }
 
 /// Each replacement can prove several overlapping literals on one scalar.
@@ -98,10 +93,5 @@ impl RomanizedTokens {
                 let start = left + offset;
                 (mask != 0).then(|| (start..start + ch.len_utf8(), mask))
             })
-    }
-
-    #[cfg(feature = "diagnostics")]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        size_of_val(&*self.0)
     }
 }

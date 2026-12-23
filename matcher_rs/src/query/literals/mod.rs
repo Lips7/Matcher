@@ -123,7 +123,6 @@ impl Compiled {
                         );
                     }
                     Stream::Single(dfa) => {
-                        observe!(FusedIdScans);
                         let _ = Transform::scan_normalize_ids(dfa, text, |pattern| {
                             visit(group.literal_hit(pattern), 0)
                         });

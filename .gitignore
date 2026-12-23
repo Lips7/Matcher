@@ -36,7 +36,6 @@ matcher_java/.project
 
 # Local benchmark run sets
 scripts/bench_records/
-scripts/profile_records/
 
 # AI
 .claude/

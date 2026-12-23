@@ -57,3 +57,27 @@ fn transform_serde_uses_validated_bits() {
     }
     assert!(serde_json::to_string(&(Transform::ROMANIZE | Transform::ROMANIZE_COMPACT)).is_err());
 }
+
+#[test]
+fn decoded_builder_preserves_input_order_until_build() {
+    use matcher_rs::MatcherBuilder;
+
+    let invalid = r#"[{"id":7,"transform":0,"literal":"a","literal":"b"}]"#;
+    assert!(serde_json::from_str::<MatcherBuilder<'static>>(invalid).is_err());
+
+    let rows = String::from(
+        r#"[
+        {"id":7,"transform":65535,"literal":"invalid"},
+        {"id":8,"transform":0,"literal":"first"}
+    ]"#,
+    );
+    let builder: MatcherBuilder<'static> = serde_json::from_str(&rows).unwrap();
+    drop(rows);
+    let matcher = builder
+        .add_raw(7, 0, RuleKind::Literal, "replacement")
+        .add_expression(8, Transform::NONE, "duplicate")
+        .build()
+        .unwrap();
+    assert_eq!(matcher.rule(7).unwrap().text, "replacement");
+    assert_eq!(matcher.rule(8).unwrap().text, "first");
+}

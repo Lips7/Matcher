@@ -31,19 +31,6 @@ impl Start {
         }
     }
 
-    #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        match self {
-            Self::Shared(finder) => {
-                let bytes = finder.needle().len();
-                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-                let bytes = bytes + size_of_val(&**finder);
-                bytes
-            }
-            _ => 0,
-        }
-    }
-
     #[inline]
     pub(super) fn offset(&self, text: &str) -> Option<usize> {
         match self {

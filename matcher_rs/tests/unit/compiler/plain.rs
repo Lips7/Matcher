@@ -401,21 +401,6 @@ fn derived_and_normalized_rules_share_a_packed_dictionary() {
     assert_eq!(packed.derived.len(), 2);
     assert!(!packed.covered);
     assert_eq!(packed.remainder.as_ref().unwrap().rule_count(), 1);
-    #[cfg(feature = "instrumentation")]
-    {
-        let plan = crate::instrumentation::plan(&matcher);
-        assert_eq!(plan.groups.len(), 1);
-        assert_eq!(plan.groups[0].strategy, "packed");
-        let remainder = plan.remainder.as_ref().unwrap();
-        assert_eq!(remainder.rules, 1);
-        assert!(!remainder.groups.is_empty());
-        assert!(
-            remainder
-                .groups
-                .iter()
-                .all(|group| group.strategy != "packed")
-        );
-    }
     assert_eq!(matcher.rule(301).unwrap().text, "word000&word001~word002");
     assert_eq!(matcher.rule(1).unwrap().transform, Transform::NORMALIZE);
     let docs = [

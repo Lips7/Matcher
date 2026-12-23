@@ -1,11 +1,5 @@
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 mod neon;
-#[cfg(all(
-    matcher_nightly_sve,
-    target_arch = "aarch64",
-    not(target_vendor = "apple")
-))]
-mod sve;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 mod x86;
 
@@ -19,15 +13,6 @@ fn ascii_has_uppercase(text: &str) -> bool {
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if text.len() >= 64 {
         return x86::has_uppercase(text.as_bytes());
-    }
-    #[cfg(all(
-        matcher_nightly_sve,
-        target_arch = "aarch64",
-        not(target_vendor = "apple")
-    ))]
-    if text.len() >= 256 && std::arch::is_aarch64_feature_detected!("sve") {
-        // SAFETY: SVE is available on this CPU.
-        return unsafe { sve::has_uppercase(text.as_bytes()) };
     }
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     if text.len() >= 64 {

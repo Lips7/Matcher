@@ -202,7 +202,13 @@ impl PyMatcher {
     #[new]
     fn new(py: Python<'_>, rules_bytes: &[u8]) -> PyResult<Self> {
         let matcher = py
-            .detach(|| Matcher::from_rules_json(rules_bytes))
+            .detach(|| {
+                sonic_rs::from_slice::<MatcherBuilder<'static>>(rules_bytes)
+                    .map_err(|e| MatcherError::InvalidTable {
+                        reason: e.to_string(),
+                    })?
+                    .build()
+            })
             .map_err(build_error)?;
         Ok(Self { matcher })
     }
@@ -236,7 +242,7 @@ impl PyMatcher {
 
     fn __reduce__(&self, py: Python<'_>) -> PyResult<(Py<PyType>, (Py<PyBytes>,))> {
         let bytes = py
-            .detach(|| self.matcher.to_rules_json())
+            .detach(|| sonic_rs::to_vec(&self.matcher))
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
         Ok((
             py.get_type::<PyMatcher>().unbind(),

@@ -4,4 +4,11 @@ version = "0.0.0"
 requires-python = ">=3.10"
 
 [dependency-groups]
-dev = ["opencc", "pypinyin", "requests", "ty"]
+dev = ["ruff", "ty"]
+maps = ["opencc==1.2.0", "pypinyin==0.55.0"]
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "SIM", "DTZ"]
+
+[tool.ty.environment]
+extra-paths = ["perf"]

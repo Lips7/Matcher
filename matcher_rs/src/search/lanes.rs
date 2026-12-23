@@ -86,8 +86,6 @@ impl Index {
         if text.len() >= MIN_BLOCK_BYTES
             && let Some(blocks) = self.plain_blocks(text)
         {
-            observe!(BlockCalls);
-            observe!(BlockInputBytes, blocks.bytes.len());
             self.witness_tail(blocks.bytes, 0)
         } else {
             self.first_pattern(text)
@@ -276,8 +274,6 @@ impl PlainBlocks<'_> {
         &self,
         mut on_hit: impl FnMut(PatternID, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        observe!(BlockCalls);
-        observe!(BlockInputBytes, self.bytes.len());
         let mut hits = LaneHits::empty();
         for begin in (0..self.bytes.len()).step_by(BLOCK) {
             let end = begin.saturating_add(BLOCK).min(self.bytes.len());
@@ -287,7 +283,6 @@ impl PlainBlocks<'_> {
                     on_hit(id, end)?;
                 }
             } else {
-                observe!(BlockFallbacks);
                 // Continue from this block using the ordinary ordered iterator.
                 let from = begin.saturating_sub(self.overlap);
                 let hits = self

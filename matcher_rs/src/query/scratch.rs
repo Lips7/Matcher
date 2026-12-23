@@ -17,9 +17,7 @@ impl ResultSlot {
     #[inline]
     pub(super) fn touch(slots: &mut Vec<Self>, index: usize, epoch: u32) -> &mut Self {
         if index >= slots.len() {
-            observe!(ResultGrowths, usize::from(index >= slots.capacity()));
             slots.resize_with(index + 1, Self::default);
-            observe!(peak MaxResultSlots,slots.capacity());
         }
         let slot = &mut slots[index];
         if slot.epoch != epoch {
@@ -114,14 +112,12 @@ impl Scratch {
     }
 
     pub(super) fn start(&mut self) {
-        observe!(ScratchStarts);
         self.query_epoch = self.query_epoch.wrapping_add(1);
         if self.query_epoch == 0 {
             self.results.clear();
             self.canonical.clear();
             self.query_epoch = 1;
         }
-        observe!(peak MaxResultSlots,self.results.capacity());
         self.aggregate_rules.clear();
         self.cross_positions.clear();
         self.candidates.clear();
@@ -147,23 +143,12 @@ impl Scratch {
             self.positive.clear();
             self.view_epoch = 1;
         }
-        observe!(ViewStarts);
-        observe!(
-            SegmentGrowths,
-            usize::from(count > self.segments.capacity())
-        );
         ensure_len(&mut self.segments, count);
-        observe!(peak MaxSegmentSlots,self.segments.capacity());
     }
 
     pub(super) fn view(&mut self, group: &Group) {
         self.begin_terms(group.segments.len());
-        observe!(
-            PositiveGrowths,
-            usize::from(group.rules.len() > self.positive.capacity())
-        );
         ensure_len(&mut self.positive, group.rules.len());
-        observe!(peak MaxPositiveSlots,self.positive.capacity());
     }
 
     #[inline]
@@ -187,7 +172,6 @@ impl Scratch {
     ) -> bool {
         let vetoed = self.segments[segment.0].increment_until(self.view_epoch, threshold);
         if vetoed {
-            observe!(VetoThresholds);
             self.result(rule.0).vetoed = true;
         }
         vetoed
@@ -197,7 +181,6 @@ impl Scratch {
         let result = self.result(index.0);
         if !result.proved {
             result.proved = true;
-            observe!(CandidatePushes);
             self.candidates.push(index);
         }
     }
@@ -280,9 +263,7 @@ impl<'a> Seen<'a> {
     #[cold]
     #[inline(never)]
     fn promote(&mut self) {
-        observe!(BitmapPromotions);
         self.bitmap.begin(self.len);
-        observe!(peak MaxBitmapWords,self.bitmap.words.capacity());
         for id in self.inline {
             self.bitmap.mark(id);
         }
