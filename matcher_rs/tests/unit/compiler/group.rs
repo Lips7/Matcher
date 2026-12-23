@@ -1,4 +1,5 @@
 use super::*;
+use crate::query::stream::Goal;
 use crate::{
     Matcher,
     compiler::{Compiled, RuleSpec},
@@ -34,14 +35,27 @@ fn folded_plan_is_narrow_and_preserves_pipeline_identity() {
     assert_eq!(group.search_pipeline("ﬃ"), Transform::NORMALIZE);
     let ascii = "x".repeat(crate::search::MIN_BLOCK_BYTES);
     let late = format!("{ascii}ﬃ");
-    assert!(group.stream_dfa::<true>(&late).is_some());
-    assert!(group.stream_dfa::<false>(&late).is_none());
+    assert!(group.stream_dfa(&late, Goal::First).is_some());
+    assert!(group.stream_dfa(&late, Goal::Positions).is_none());
+    assert!(group.stream_dfa(&ascii, Goal::Ids).is_none());
+    assert!(group.stream_dfa(&late, Goal::Ids).is_none());
+    assert!(group.stream_dfa("ﬃ", Goal::Ids).is_none());
+    let middle = format!("{ascii}ﬃ{ascii}");
+    assert!(group.stream_dfa(&middle, Goal::Ids).is_some());
+    // The midpoint falls inside the two-byte UTF-8 scalar.
+    let half = crate::search::MIN_BLOCK_BYTES - 1;
+    let split = format!("{}é{}", "x".repeat(half), "x".repeat(half));
+    assert!(!split.is_char_boundary(split.len() / 2));
+    assert!(group.stream_dfa(&split, Goal::Ids).is_some());
     let delete = compile(Transform::DELETE, &WORDS);
     let group = &delete.groups[0];
-    assert!(group.stream_dfa::<false>(&ascii).is_none());
+    assert!(group.stream_dfa(&ascii, Goal::Ids).is_none());
+    assert!(group.stream_dfa(&middle, Goal::Ids).is_none());
+    assert!(group.stream_dfa("a-lpha", Goal::Ids).is_none());
+    assert!(group.stream_dfa(&ascii, Goal::Positions).is_none());
     assert!(
         group
-            .stream_dfa::<false>(&"a-".repeat(ascii.len()))
+            .stream_dfa(&"a-".repeat(ascii.len()), Goal::Positions)
             .is_some()
     );
     assert!(!compile(Transform::NORMALIZE, &WORDS[..2]).groups[0].ascii_folded);
@@ -63,6 +77,56 @@ fn folded_plan_is_narrow_and_preserves_pipeline_identity() {
     assert!(compile(Transform::NORMALIZE, &compound).groups[0].ascii_folded);
     compound[0] = r"\balpha\b~beta";
     assert!(compile(Transform::NORMALIZE, &compound).groups[0].ascii_folded);
+}
+
+#[test]
+fn folded_ids_cover_ascii_and_unicode_at_different_offsets() {
+    let padding = "x".repeat(crate::search::MIN_BLOCK_BYTES);
+    for transform in [Transform::NORMALIZE, Transform::DELETE] {
+        let matcher = WORDS
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |builder, (id, word)| {
+                builder.add_expression(id as u32, transform, *word)
+            })
+            .build()
+            .unwrap();
+        for (text, expected) in [
+            ("alpha beta".to_owned(), vec![0, 1]),
+            (format!("{padding} alpha beta"), vec![0, 1]),
+            (
+                format!("{padding} ﬃ {padding} alpha"),
+                if transform == Transform::NORMALIZE {
+                    vec![0, 4]
+                } else {
+                    vec![0]
+                },
+            ),
+            (
+                format!("{padding} alpha ﬃ"),
+                if transform == Transform::NORMALIZE {
+                    vec![0, 4]
+                } else {
+                    vec![0]
+                },
+            ),
+            (
+                format!(
+                    "{}é{} alpha",
+                    "x".repeat(crate::search::MIN_BLOCK_BYTES - 1),
+                    "x".repeat(crate::search::MIN_BLOCK_BYTES - 1)
+                ),
+                vec![0],
+            ),
+        ] {
+            let mut ids = matcher.match_ids(&text);
+            ids.sort_unstable();
+            assert_eq!(ids, expected);
+        }
+        if transform == Transform::DELETE {
+            assert_eq!(matcher.match_ids("al-pha"), [0]);
+        }
+    }
 }
 
 #[test]

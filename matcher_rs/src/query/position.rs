@@ -3,10 +3,13 @@ use std::{
     ops::{ControlFlow, Range},
 };
 
-use super::Scratch;
+use super::{
+    Scratch,
+    stream::{Goal, Stream},
+};
 use crate::{
     Match,
-    compiler::{Compiled, Group, LocalRuleIndex, RuleIndex, SegmentIndex, Stream},
+    compiler::{Compiled, Group, LocalRuleIndex, RuleIndex, SegmentIndex},
     views::{Projected, Transform},
 };
 
@@ -194,7 +197,7 @@ impl Compiled {
         }
         if let [group] = self.groups.as_slice()
             && group.single_posting_literals()
-            && let Some(dfa) = group.stream_dfa::<false>(text)
+            && let Some(dfa) = group.stream_dfa(text, Goal::Positions)
         {
             visit_stream_ranges(group, dfa, text, &mut scratch.patterns, |pattern, span| {
                 for id in group.pattern_rules(pattern) {
@@ -244,7 +247,7 @@ impl Compiled {
                         );
                     }
                 };
-                let stream = group.exhaustive_stream::<true>(text, &mut groups);
+                let stream = group.exhaustive_stream(text, Goal::Positions, &mut groups);
                 if let Stream::Pair(next, dfa, other) = stream {
                     let base = group.literal_count();
                     let mut remaining = base + next.literal_count();
@@ -287,7 +290,13 @@ impl Compiled {
                     );
                     continue;
                 }
-                if group.scan_shifts(text, &mut groups, Transform::source_range_from_end, record) {
+                if group.scan_shifts(
+                    text,
+                    &mut groups,
+                    Goal::Positions,
+                    Transform::source_range_from_end,
+                    record,
+                ) {
                     continue;
                 }
             }

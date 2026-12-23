@@ -72,6 +72,7 @@ are resolved by start, end, then rule ID. [Batch queries](matcher_rs/src/query/b
 deduplicate hits per document. [Search](matcher_rs/src/search/batch.rs) owns DFA
 state and interleaves independent scans.
 
-[Stream selection](matcher_rs/src/compiler/stream.rs) uses the input to choose
-between equivalent scans. A sample may favor one scan. Skipping input requires
-proof that it cannot change the answer.
+[Stream selection](matcher_rs/src/query/stream.rs) chooses among the scans
+allowed by the compiled plan. ID queries can skip source mapping. Position
+queries map hits back to the input. Sampling may change the scan, but only a
+complete proof can stop it early.

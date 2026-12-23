@@ -1,6 +1,7 @@
 use std::ops::{ControlFlow, Range};
 
 use super::PREFIX_BYTES;
+use crate::query::stream::Goal;
 use crate::{
     Match,
     compiler::{Compiled, Group, PlainIndex},
@@ -198,6 +199,28 @@ fn settled_prefix_literal(
 }
 
 impl Group {
+    fn earliest_source_literal(&self, text: &str) -> Option<(usize, usize, usize)> {
+        let mapped = self
+            .romanized_tokens()
+            .and_then(|tokens| tokens.hits(text).next());
+        let prefix = mapped
+            .as_ref()
+            .map_or(text, |(span, _)| &text[..span.start]);
+        self.index.earliest_pattern(prefix).or_else(|| {
+            let (span, mut mask) = mapped?;
+            // All terms in this scalar tie on both endpoints.
+            let mut winner = mask.trailing_zeros() as usize;
+            while mask & (mask - 1) != 0 {
+                mask &= mask - 1;
+                let other = mask.trailing_zeros() as usize;
+                if self.first_subscriber(other).0 < self.first_subscriber(winner).0 {
+                    winner = other;
+                }
+            }
+            Some((span.start, span.end, winner))
+        })
+    }
+
     // Keep all earlier starts and ties. In a non-erasing Normalize view,
     // each matched byte can account for at most one four-byte source scalar.
     pub(crate) fn competing_prefix<'t>(&self, text: &'t str, start: usize, end: usize) -> &'t str {
@@ -311,7 +334,7 @@ impl Compiled {
             let mut consider = |pattern, range: Range<usize>| {
                 consider_first(&mut best, range, group.first_subscriber(pattern).0);
             };
-            if let Some(dfa) = group.stream_dfa::<true>(text) {
+            if let Some(dfa) = group.stream_dfa(text, Goal::First) {
                 group
                     .pipeline
                     .scan_dfa::<true>(dfa, text, &mut |pattern, prefix, skip, len| {

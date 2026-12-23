@@ -1,4 +1,5 @@
 //! Stop on the first unconditional proof. The chosen ID need not be the earliest.
+use crate::query::stream::Goal;
 use std::ops::ControlFlow;
 
 use crate::{
@@ -32,7 +33,7 @@ impl Compiled {
             if group.single_literal_proof() {
                 return group.literal_exists(text).then(|| group.rules[0].0);
             }
-            if let Some(dfa) = group.normalize_id_dfa(text) {
+            if let Some(dfa) = group.stream_dfa(text, Goal::Ids) {
                 return group.first_normalized_rule(dfa, text);
             }
             if let Some(rule) = group.early_literal_rule(text) {
@@ -59,9 +60,7 @@ impl Compiled {
     fn any_view_rule(&self, text: &str) -> Option<usize> {
         match self.existence_plan {
             ExistencePlan::SharedViews => self.any_literal_group::<true>(text),
-            ExistencePlan::StreamPair if self.use_stream_pair(text) => {
-                self.paired_literal_rule(text)
-            }
+            _ if self.use_stream_pair(text) => self.paired_literal_rule(text),
             _ => self.any_literal_group::<false>(text),
         }
     }
@@ -148,7 +147,7 @@ impl Group {
         if self.pipeline == Transform::NONE {
             return self.index.is_match(text);
         }
-        if let Some(dfa) = self.normalize_id_dfa(text) {
+        if let Some(dfa) = self.stream_dfa(text, Goal::Ids) {
             return self.first_normalized_rule(dfa, text).is_some();
         }
         if self.early_literal_rule(text).is_some() {

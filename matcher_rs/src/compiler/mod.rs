@@ -7,7 +7,6 @@ mod plain;
 mod plan;
 #[cfg(feature = "instrumentation")]
 pub(crate) mod report;
-mod stream;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 
@@ -17,7 +16,6 @@ pub(crate) use masked::RuleMasks;
 pub(crate) use plain::{PackedRules, PlainIndex};
 use plan::EvaluationPlan;
 pub(crate) use plan::ExistencePlan;
-pub(crate) use stream::Stream;
 
 use crate::{
     MatcherError, RuleId,

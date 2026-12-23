@@ -1,31 +1,8 @@
+//! Translate pattern hits into rule or segment subscribers.
 use std::ops::{ControlFlow, Range};
 
-use super::{Compiled, Group, GroupPlan, LiteralHit, RuleIndex};
-use crate::{
-    syntax::{Guard, UNCONDITIONAL, boundary},
-    views::Transform,
-};
-
-impl Compiled {
-    #[cfg(feature = "parallel")]
-    pub(crate) fn raw_witness(&self) -> bool {
-        if let Some(rules) = self.plain_rules() {
-            return rules.covered || rules.remainder.is_none();
-        }
-        matches!(self.groups.as_slice(), [group] if group.pipeline == Transform::NONE
-            && matches!(group.plan, GroupPlan::DirectMajority))
-    }
-
-    // Other views can change offsets and require cross-group tie breaking.
-    pub(crate) fn direct_majority_identity(&self, text: &str) -> Option<&Group> {
-        let [group] = self.groups.as_slice() else {
-            return None;
-        };
-        (matches!(group.plan, GroupPlan::DirectMajority)
-            && group.search_pipeline(text) == Transform::NONE)
-            .then_some(group)
-    }
-}
+use super::{Group, LiteralHit, RuleIndex};
+use crate::syntax::{Guard, UNCONDITIONAL, boundary};
 
 impl LiteralHit<'_> {
     pub(crate) fn rules(&self) -> impl Iterator<Item = RuleIndex> + '_ {
@@ -40,122 +17,10 @@ impl Group {
         self.dispatch.len()
     }
 
-    #[inline]
-    pub(crate) fn search_pipeline(&self, text: &str) -> Transform {
-        if self.romanized_tokens().is_some()
-            || (self.ascii_folded && text.is_ascii())
-            || (self.emoji_inert && !crate::views::emoji_deletion(text))
-        {
-            observe!(TransformBypasses);
-            Transform::NONE
-        } else {
-            self.pipeline
-        }
-    }
-
-    #[inline]
-    pub(crate) fn literal_only(&self) -> bool {
-        matches!(
-            self.plan,
-            GroupPlan::Literals(_)
-                | GroupPlan::SingleLiteral(_)
-                | GroupPlan::Shift(_)
-                | GroupPlan::Stream
-        )
-    }
-
-    pub(crate) fn shift(&self, text: &str) -> Option<&crate::views::Shift> {
-        match &self.plan {
-            GroupPlan::Shift(plan) if self.pipeline == Transform::DELETE || !text.is_ascii() => {
-                Some(plan)
-            }
-            _ => None,
-        }
-    }
-
-    // The next group can share decoding only when its own plan accepts
-    // this input. Leave other views in the iterator for normal evaluation.
-    pub(crate) fn scan_shifts<'a, T>(
-        &'a self,
-        text: &str,
-        groups: &mut std::iter::Peekable<impl Iterator<Item = &'a Group>>,
-        resolve: impl Fn(Transform, &str, usize, usize) -> T,
-        mut hit: impl FnMut(&Group, usize, T),
-    ) -> bool {
-        let Some(plan) = self.shift(text) else {
-            return false;
-        };
-        if let Some(&next) = groups.peek()
-            && let Some(other) = next.shift(text)
-        {
-            groups.next();
-            crate::views::Shift::scan(
-                [plan, other],
-                text,
-                false,
-                resolve,
-                &mut |i, pattern, proof| hit([self, next][i], pattern, proof),
-            );
-        } else {
-            crate::views::Shift::scan([plan], text, false, resolve, &mut |_, pattern, proof| {
-                hit(self, pattern, proof)
-            });
-        }
-        true
-    }
-
     pub(crate) fn pattern_rules(&self, pattern: usize) -> impl Iterator<Item = RuleIndex> + '_ {
         self.subscribers[self.dispatch[pattern].clone()]
             .iter()
             .map(|s| self.rules[s.target])
-    }
-
-    #[inline]
-    // A stream plan has one unconditional segment per rule. Equal posting
-    // and rule counts therefore exclude rules with multiple alternatives.
-    pub(crate) fn single_posting_literals(&self) -> bool {
-        matches!(self.plan, GroupPlan::Stream) && self.subscribers.len() == self.rules.len()
-    }
-
-    #[inline]
-    pub(crate) fn single_literal_proof(&self) -> bool {
-        matches!(self.plan, GroupPlan::SingleLiteral(_))
-    }
-
-    pub(crate) fn romanized_token(&self) -> Option<&crate::views::RomanizedToken> {
-        match &self.plan {
-            GroupPlan::SingleLiteral(token) => token.as_ref(),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn romanized_tokens(&self) -> Option<&crate::views::RomanizedTokens> {
-        match &self.plan {
-            GroupPlan::Literals(tokens) => tokens.as_ref(),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn earliest_source_literal(&self, text: &str) -> Option<(usize, usize, usize)> {
-        let mapped = self
-            .romanized_tokens()
-            .and_then(|tokens| tokens.hits(text).next());
-        let prefix = mapped
-            .as_ref()
-            .map_or(text, |(span, _)| &text[..span.start]);
-        self.index.earliest_pattern(prefix).or_else(|| {
-            let (span, mut mask) = mapped?;
-            // All terms in this scalar tie on both endpoints.
-            let mut winner = mask.trailing_zeros() as usize;
-            while mask & (mask - 1) != 0 {
-                mask &= mask - 1;
-                let other = mask.trailing_zeros() as usize;
-                if self.first_subscriber(other).0 < self.first_subscriber(winner).0 {
-                    winner = other;
-                }
-            }
-            Some((span.start, span.end, winner))
-        })
     }
 
     #[inline]
@@ -219,51 +84,12 @@ impl Group {
         }
     }
 
-    // Enumerate exact hits without applying guards. The compiler must
-    // prove that all subscribers have one unconditional positive segment.
-    #[inline]
-    pub(crate) fn visit_literal_hits<const ALL: bool, B>(
-        &self,
-        text: &str,
-        mut on_hit: impl FnMut(LiteralHit<'_>, Range<usize>) -> ControlFlow<B>,
-    ) -> ControlFlow<B> {
-        let mut visit = |pattern: usize, span| on_hit(self.literal_hit(pattern), span);
-        if let Some(tokens) = self.romanized_tokens() {
-            // A mapped scalar separates ASCII runs. Merge in source order
-            // so the first proof of a shared posting remains authoritative.
-            let mut from = 0;
-            for (span, mut mask) in tokens.hits(text) {
-                if span.start > from {
-                    self.index.group_hits(&text[from..span.start], |id, r| {
-                        visit(id, from + r.start..from + r.end)
-                    })?;
-                }
-                from = span.end;
-                while mask != 0 {
-                    visit(mask.trailing_zeros() as usize, span.clone())?;
-                    mask &= mask - 1;
-                }
-            }
-            self.index.group_hits(&text[from..], |id, r| {
-                visit(id, from + r.start..from + r.end)
-            })
-        } else if ALL {
-            self.index.group_hits(text, visit)
-        } else {
-            self.index.occurrences(text, visit)
-        }
-    }
-
     #[inline]
     fn subscriber_rule(&self, posting: super::Subscriber) -> RuleIndex {
-        let local = match self.plan {
-            GroupPlan::Literals(_)
-            | GroupPlan::SingleLiteral(_)
-            | GroupPlan::Shift(_)
-            | GroupPlan::Stream => super::LocalRuleIndex(posting.target),
-            GroupPlan::Local { .. } | GroupPlan::Segments | GroupPlan::DirectMajority => {
-                self.segments[posting.target].local_rule
-            }
+        let local = if self.literal_only() {
+            super::LocalRuleIndex(posting.target)
+        } else {
+            self.segments[posting.target].local_rule
         };
         self.rule_index(local)
     }

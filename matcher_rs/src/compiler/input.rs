@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{Compiled, CompiledRule, Group};
+use super::{Compiled, CompiledRule, Group, GroupPlan};
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
     views::{Required, Transform},
@@ -152,6 +152,33 @@ impl InputPlan {
 // Below this size a source check can pay for itself by avoiding a scan.
 // The necessary-substring filter has no length limit.
 const MAX_IDENTITY_BYTES: usize = 64;
+
+impl Compiled {
+    // Other views can change offsets and require cross-group tie breaking.
+    pub(crate) fn direct_majority_identity(&self, text: &str) -> Option<&Group> {
+        let [group] = self.groups.as_slice() else {
+            return None;
+        };
+        (matches!(group.plan, GroupPlan::DirectMajority)
+            && group.search_pipeline(text) == Transform::NONE)
+            .then_some(group)
+    }
+}
+
+impl Group {
+    #[inline]
+    pub(crate) fn search_pipeline(&self, text: &str) -> Transform {
+        if self.romanized_tokens().is_some()
+            || (self.ascii_folded && text.is_ascii())
+            || (self.emoji_inert && !crate::views::emoji_deletion(text))
+        {
+            observe!(TransformBypasses);
+            Transform::NONE
+        } else {
+            self.pipeline
+        }
+    }
+}
 
 impl Compiled {
     #[inline]

@@ -2,14 +2,17 @@ mod first;
 mod plain;
 mod witness;
 
-use std::ops::ControlFlow;
+use std::ops::{ControlFlow, Range};
 
 pub(super) use first::visit_first_literal;
 
-use super::{LiteralBits, Seen};
+use super::{
+    LiteralBits, Seen,
+    stream::{Goal, Stream},
+};
 use crate::{
     RuleId,
-    compiler::{Compiled, LiteralHit, Stream},
+    compiler::{Compiled, Group, LiteralHit, RuleIndex},
     views::Transform,
 };
 
@@ -57,135 +60,139 @@ impl Compiled {
         let mut delivered = 0usize;
         let mut groups = self.query_groups(text).peekable();
         while let Some(group) = groups.next() {
-            let stream = group.exhaustive_stream::<false>(text, &mut groups);
-            if let Stream::Pair(next, delete, normalize) = stream {
-                let limit = delivered
-                    .saturating_add(group.rules.len())
-                    .saturating_add(next.rules.len())
-                    .min(rule_count);
-                let fact_base = group.fact_limits.len();
-                let mut facts = Seen::new(fact_base + next.fact_limits.len(), &mut bits.facts);
-                let _ = Transform::scan_pair::<false, _>(
-                    delete,
-                    normalize,
-                    text,
-                    |stage, pattern, _, _, _| {
-                        let (owner, offset) = if stage == Transform::DELETE {
-                            (group, 0)
-                        } else {
-                            (next, fact_base)
-                        };
-                        let hit = owner.literal_hit(pattern);
-                        // A shared literal proves all its unconditional subscribers
-                        // on the first occurrence. Fact slots are local to a group.
-                        if hit.fact.is_some_and(|fact| !facts.insert(offset + fact)) {
-                            return ControlFlow::Continue(());
-                        }
-                        for crate::compiler::RuleIndex(id) in hit.rules() {
-                            if seen.insert(id) {
-                                delivered += 1;
-                                output.push(rules[id].id());
-                            }
-                        }
-                        if delivered == limit {
-                            return ControlFlow::Break(());
-                        }
-                        ControlFlow::Continue(())
-                    },
-                );
-                if delivered == rule_count {
-                    return;
+            let stream = group.exhaustive_stream(text, Goal::Ids, &mut groups);
+            let (extra_rules, extra_facts) = match stream {
+                Stream::Pair(next, ..) => (next.rules.len(), next.fact_limits.len()),
+                _ => (0, 0),
+            };
+            // Another view may already have proved some of these rules.
+            let limit = delivered
+                .saturating_add(group.rules.len())
+                .saturating_add(extra_rules)
+                .min(rule_count);
+            let mut emit = |RuleIndex(id)| {
+                if seen.insert(id) {
+                    delivered += 1;
+                    output.push(rules[id].id());
                 }
-                continue;
-            }
-            // ASCII-only ID queries can compact deletions without building
-            // an offset map. Keep that path and skip position recovery here.
-            if (group.pipeline != Transform::DELETE || !text.is_ascii())
-                && group.scan_shifts(
-                    text,
-                    &mut groups,
-                    |_, _, _, _| (),
-                    |owner, pattern, ()| {
-                        for crate::compiler::RuleIndex(id) in owner.pattern_rules(pattern) {
-                            if seen.insert(id) {
-                                delivered += 1;
-                                output.push(rules[id].id());
-                            }
-                        }
-                    },
-                )
-            {
-                if delivered == rule_count {
-                    return;
-                }
-                continue;
-            }
-            // Shared rules may already have been delivered. This is a
-            // conservative upper bound on fresh results from this group.
-            let limit = delivered.saturating_add(group.rules.len()).min(rule_count);
+                delivered
+            };
             if group.single_literal_proof() {
                 if group.literal_exists(text) {
-                    for &crate::compiler::RuleIndex(id) in &group.rules {
-                        if seen.insert(id) {
-                            delivered += 1;
-                            output.push(rules[id].id());
-                        }
+                    for &id in &group.rules {
+                        emit(id);
                     }
                 }
-            } else {
-                let mut facts = Seen::new(group.fact_limits.len(), &mut bits.facts);
-                let mut visit = |hit: LiteralHit<'_>| {
-                    if hit.fact.is_none_or(|id| facts.insert(id)) {
-                        for crate::compiler::RuleIndex(id) in hit.rules() {
-                            if seen.insert(id) {
-                                delivered += 1;
-                                output.push(rules[id].id());
+            } else if !group.scan_shifts(
+                text,
+                &mut groups,
+                Goal::Ids,
+                |_, _, _, _| (),
+                |owner, pattern, ()| {
+                    for id in owner.pattern_rules(pattern) {
+                        emit(id);
+                    }
+                },
+            ) {
+                // Fact slots are local to a group, even for a fused scan.
+                let base = group.fact_limits.len();
+                let mut facts = Seen::new(base + extra_facts, &mut bits.facts);
+                let mut visit = |hit: LiteralHit<'_>, offset: usize| {
+                    if hit.fact.is_none_or(|id| facts.insert(offset + id)) {
+                        for id in hit.rules() {
+                            if emit(id) == limit {
+                                return ControlFlow::Break(());
                             }
-                        }
-                        if delivered == limit {
-                            return ControlFlow::Break(());
                         }
                     }
                     ControlFlow::Continue(())
                 };
-                if let Stream::Single(dfa) = stream {
-                    observe!(FusedIdScans);
-                    let _ = Transform::scan_normalize_ids(dfa, text, |pattern| {
-                        visit(group.literal_hit(pattern))
-                    });
-                    if delivered == rule_count {
-                        return;
+                match stream {
+                    Stream::Pair(next, delete, normalize) => {
+                        let _ = Transform::scan_pair::<false, _>(
+                            delete,
+                            normalize,
+                            text,
+                            |stage, pattern, _, _, _| {
+                                if stage == Transform::DELETE {
+                                    visit(group.literal_hit(pattern), 0)
+                                } else {
+                                    visit(next.literal_hit(pattern), base)
+                                }
+                            },
+                        );
                     }
-                    continue;
-                }
-                if group.pipeline != Transform::NONE
-                    && text.len() >= 4096
-                    && group.rules.len() <= 64
-                {
-                    // A miss can cross the cut; the full scan retains the same
-                    // evidence.
-                    let prefix = &text[..text.floor_char_boundary(PREFIX_BYTES)];
-                    match group
-                        .search_pipeline(prefix)
-                        .with_literal_view(prefix, |view| {
-                            group.visit_literal_hits::<true, _>(view, |hit, _| visit(hit))
-                        }) {
-                        ControlFlow::Break(()) => {
-                            if delivered == rule_count {
-                                return;
-                            }
-                            continue;
-                        }
-                        ControlFlow::Continue(()) => {}
+                    Stream::Single(dfa) => {
+                        observe!(FusedIdScans);
+                        let _ = Transform::scan_normalize_ids(dfa, text, |pattern| {
+                            visit(group.literal_hit(pattern), 0)
+                        });
                     }
+                    Stream::Separate => group.scan_literal_ids(text, |hit| visit(hit, 0)),
                 }
-                let _ = group.search_pipeline(text).with_literal_view(text, |view| {
-                    group.visit_literal_hits::<true, _>(view, |hit, _| visit(hit))
-                });
             }
             if delivered == rule_count {
                 return;
             }
+        }
+    }
+}
+
+impl Group {
+    fn scan_literal_ids(
+        &self,
+        text: &str,
+        mut visit: impl FnMut(LiteralHit<'_>) -> ControlFlow<()>,
+    ) {
+        let mut scan = |input: &str| {
+            self.search_pipeline(input)
+                .with_literal_view(input, |view| {
+                    self.visit_literal_hits::<true, _>(view, |hit, _| visit(hit))
+                })
+        };
+        // Only a complete set of proofs can stop at the cut: a match may span it.
+        if self.pipeline != Transform::NONE
+            && text.len() >= 4096
+            && self.rules.len() <= 64
+            && scan(&text[..text.floor_char_boundary(PREFIX_BYTES)]).is_break()
+        {
+            return;
+        }
+        let _ = scan(text);
+    }
+
+    // Enumerate exact hits without applying guards. The compiler must
+    // prove that all subscribers have one unconditional positive segment.
+    #[inline]
+    pub(super) fn visit_literal_hits<const ALL: bool, B>(
+        &self,
+        text: &str,
+        mut on_hit: impl FnMut(LiteralHit<'_>, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let mut visit = |pattern: usize, span| on_hit(self.literal_hit(pattern), span);
+        if let Some(tokens) = self.romanized_tokens() {
+            // A mapped scalar separates ASCII runs. Merge in source order
+            // so the first proof of a shared posting remains authoritative.
+            let mut from = 0;
+            for (span, mut mask) in tokens.hits(text) {
+                if span.start > from {
+                    self.index.group_hits(&text[from..span.start], |id, r| {
+                        visit(id, from + r.start..from + r.end)
+                    })?;
+                }
+                from = span.end;
+                while mask != 0 {
+                    visit(mask.trailing_zeros() as usize, span.clone())?;
+                    mask &= mask - 1;
+                }
+            }
+            self.index.group_hits(&text[from..], |id, r| {
+                visit(id, from + r.start..from + r.end)
+            })
+        } else if ALL {
+            self.index.group_hits(text, visit)
+        } else {
+            self.index.occurrences(text, visit)
         }
     }
 }

@@ -4,6 +4,7 @@ mod evaluate;
 mod literals;
 mod position;
 mod scratch;
+pub(crate) mod stream;
 
 use crate::{Match, RuleId, compiler::Compiled};
 use scratch::{Bitmap, LiteralBits, Scratch, Seen};

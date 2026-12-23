@@ -3,6 +3,7 @@ use crate::{
     syntax::{Segment, UNCONDITIONAL},
     views::{SharedPrefixes, Transform},
 };
+use aho_corasick::dfa::DFA;
 
 #[derive(Clone, Copy)]
 pub(crate) enum ExistencePlan {
@@ -166,6 +167,65 @@ impl Group {
             _ => None,
         }
     }
+
+    #[inline]
+    pub(crate) fn literal_only(&self) -> bool {
+        matches!(
+            self.plan,
+            GroupPlan::Literals(_)
+                | GroupPlan::SingleLiteral(_)
+                | GroupPlan::Shift(_)
+                | GroupPlan::Stream
+        )
+    }
+
+    #[inline]
+    // A stream plan has one unconditional segment per rule. Equal posting
+    // and rule counts therefore exclude rules with multiple alternatives.
+    pub(crate) fn single_posting_literals(&self) -> bool {
+        matches!(self.plan, GroupPlan::Stream) && self.subscribers.len() == self.rules.len()
+    }
+
+    #[inline]
+    pub(crate) fn single_literal_proof(&self) -> bool {
+        matches!(self.plan, GroupPlan::SingleLiteral(_))
+    }
+
+    pub(crate) fn romanized_token(&self) -> Option<&crate::views::RomanizedToken> {
+        match &self.plan {
+            GroupPlan::SingleLiteral(token) => token.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn romanized_tokens(&self) -> Option<&crate::views::RomanizedTokens> {
+        match &self.plan {
+            GroupPlan::Literals(tokens) => tokens.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn paired_dfas<'a>(&'a self, next: &'a Group) -> Option<(&'a DFA, &'a DFA)> {
+        if self.pipeline != Transform::DELETE || next.pipeline != Transform::NORMALIZE {
+            return None;
+        }
+        Some((self.stream_index()?, next.stream_index()?))
+    }
+
+    pub(crate) fn stream_index(&self) -> Option<&DFA> {
+        if matches!(self.plan, GroupPlan::Stream) {
+            self.index.dfa()
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn shift_plan(&self) -> Option<&crate::views::Shift> {
+        match &self.plan {
+            GroupPlan::Shift(plan) => Some(plan),
+            _ => None,
+        }
+    }
 }
 
 impl Compiled {
@@ -219,5 +279,14 @@ impl Compiled {
             }
             _ => None,
         }
+    }
+
+    #[cfg(feature = "parallel")]
+    pub(crate) fn raw_witness(&self) -> bool {
+        if let Some(rules) = self.plain_rules() {
+            return rules.covered || rules.remainder.is_none();
+        }
+        matches!(self.groups.as_slice(), [group] if group.pipeline == Transform::NONE
+            && matches!(group.plan, GroupPlan::DirectMajority))
     }
 }
