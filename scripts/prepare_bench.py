@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare reproducible, offline benchmark inputs. See data/README.md."""
+"""Prepare reproducible benchmark inputs for offline runs."""
 
 import argparse
 import csv

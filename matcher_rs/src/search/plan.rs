@@ -132,7 +132,7 @@ fn transitions_fit(literals: &[&str], folded: bool, limit: usize) -> bool {
 pub(super) fn dense_initials(literals: &[&str]) -> bool {
     literals
         .chunk_by(|a, b| a.chars().next() == b.chars().next())
-        .nth(super::charwise::MIN_STREAM_DENSE_INITIALS - 1)
+        .nth(super::double_array::MIN_STREAM_DENSE_INITIALS - 1)
         .is_some()
 }
 

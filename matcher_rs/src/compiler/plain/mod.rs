@@ -394,5 +394,5 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
 }
 
 #[cfg(test)]
-#[path = "../../tests/unit/compiler/plain.rs"]
+#[path = "../../../tests/unit/compiler/plain.rs"]
 mod tests;

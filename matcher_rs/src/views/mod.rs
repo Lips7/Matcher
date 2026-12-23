@@ -30,7 +30,6 @@ impl Transform {
 }
 
 mod ascii;
-mod buffer;
 mod mapping;
 pub(crate) use mapping::shift::Shift;
 pub(crate) use mapping::{
@@ -49,9 +48,57 @@ pub(crate) use ascii::ascii_uppercase;
 pub(crate) const NORMALIZE_ASCII_FOLD_SAFE: bool =
     mapping::NORMALIZE_ASCII_LOWERCASE_ONLY && mapping::NORMALIZE_NO_ASCII_UPPERCASE_OUTPUT;
 
-pub(crate) use buffer::TextBuffer;
 pub(crate) use prefix::{SharedPrefixes, SharedViews};
 pub(crate) use projection::{Projected, ProjectionBuffer};
+
+const CACHE_BYTES: usize = 32 * 1024;
+
+#[derive(Default)]
+pub(crate) struct TextBuffer {
+    primary: String,
+    spare: String,
+}
+
+impl TextBuffer {
+    pub(crate) fn take(&mut self, capacity: usize) -> String {
+        if capacity > CACHE_BYTES {
+            return String::with_capacity(capacity);
+        }
+        let mut text = std::mem::take(if self.primary.capacity() != 0 {
+            &mut self.primary
+        } else {
+            &mut self.spare
+        });
+        text.reserve(capacity);
+        text
+    }
+
+    fn lowercase(&mut self, input: &str) -> String {
+        if input.len() > CACHE_BYTES || (self.primary.capacity() == 0 && self.spare.capacity() == 0)
+        {
+            return input.to_ascii_lowercase();
+        }
+        let mut output = self.take(input.len());
+        output.push_str(input);
+        output.make_ascii_lowercase();
+        output
+    }
+
+    pub(crate) fn recycle(&mut self, text: std::borrow::Cow<'_, str>) {
+        let dest = if self.primary.capacity() != 0 {
+            &mut self.spare
+        } else {
+            &mut self.primary
+        };
+        if let std::borrow::Cow::Owned(mut text) = text
+            && text.capacity() > dest.capacity()
+            && text.capacity() <= CACHE_BYTES
+        {
+            text.clear();
+            *dest = text;
+        }
+    }
+}
 
 impl fmt::Display for Transform {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -98,5 +145,5 @@ impl<'de> serde::Deserialize<'de> for Transform {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/views.rs"]
+#[path = "../../tests/unit/views.rs"]
 mod tests;

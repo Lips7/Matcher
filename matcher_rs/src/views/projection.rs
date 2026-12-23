@@ -1,8 +1,7 @@
 use std::{borrow::Cow, ops::Range};
 
 use super::{
-    TextBuffer, Transform,
-    buffer::CACHE_BYTES,
+    CACHE_BYTES, TextBuffer, Transform,
     mapping::{
         Mapping, NORMALIZE, NORMALIZE_ASCII_LOWERCASE_ONLY, ROMANIZE, ROMANIZE_COMPACT,
         Replacement, projected_edits,

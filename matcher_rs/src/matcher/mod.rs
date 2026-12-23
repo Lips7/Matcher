@@ -1,3 +1,10 @@
+//! Construction, single-document entry points and batch scheduling.
+mod batch;
+mod batch_scan;
+mod builder;
+
+pub use builder::MatcherBuilder;
+
 use std::cell::RefCell;
 
 use crate::{

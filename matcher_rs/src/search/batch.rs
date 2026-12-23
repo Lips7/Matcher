@@ -135,5 +135,5 @@ impl BatchDfa<'_> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/unit/search/inter.rs"]
+#[path = "../../tests/unit/search/batch.rs"]
 mod tests;

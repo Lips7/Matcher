@@ -592,7 +592,7 @@ pub(super) fn transform_with(
     let expanding = stage
         .flag
         .intersects(Transform::ROMANIZE | Transform::ROMANIZE_COMPACT);
-    let capacity = if expanding && text.len() <= super::buffer::CACHE_BYTES / 2 {
+    let capacity = if expanding && text.len() <= super::CACHE_BYTES / 2 {
         text.len() * 2
     } else {
         text.len()
@@ -702,5 +702,5 @@ const DELETE_KEEPS_ASCII_ALNUM: bool = {
 };
 
 #[cfg(test)]
-#[path = "../../tests/unit/views/mapping.rs"]
+#[path = "../../../tests/unit/views/mapping.rs"]
 mod tests;

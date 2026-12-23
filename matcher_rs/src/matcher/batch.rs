@@ -1,4 +1,4 @@
-mod inter;
+use super::batch_scan;
 use crate::{Match, Matcher, RuleId};
 
 fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
@@ -94,19 +94,19 @@ impl Matcher {
     }
 
     fn batch_is_match_into(&self, texts: &[&str], output: &mut [bool]) {
-        if !inter::exists(texts, &self.compiled, output) {
+        if !batch_scan::exists(texts, &self.compiled, output) {
             self.batch_witness(texts, output, |text| self.is_match(text), |id| id.is_some());
         }
     }
 
     fn batch_find_any_into(&self, texts: &[&str], output: &mut [Option<RuleId>]) {
-        if !inter::find_any(texts, &self.compiled, output) {
+        if !batch_scan::find_any(texts, &self.compiled, output) {
             self.batch_witness(texts, output, |text| self.find_any(text), |id| id);
         }
     }
 
     fn fill_batch_results(&self, texts: &[&str], output: &mut [Vec<RuleId>]) {
-        if !inter::collect(
+        if !batch_scan::collect(
             texts,
             &self.compiled,
             output,
@@ -155,7 +155,7 @@ impl Matcher {
         append: impl Fn(&str, &mut Vec<T>),
     ) {
         reset_rows(results, offsets, texts.len());
-        if inter::exhaustive(texts, &self.compiled).is_some() {
+        if batch_scan::exhaustive(texts, &self.compiled).is_some() {
             // DFA lanes finish out of order. Drain bounded windows in row
             // order.
             let mut slots: [Vec<_>; 64] = std::array::from_fn(|_| Vec::new());
@@ -242,7 +242,7 @@ impl Matcher {
     }
 
     fn fill_positions(&self, texts: &[&str], output: &mut [Vec<Match>]) {
-        if !inter::collect(
+        if !batch_scan::collect(
             texts,
             &self.compiled,
             output,

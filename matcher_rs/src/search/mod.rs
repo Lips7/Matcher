@@ -6,10 +6,9 @@ use memchr::memmem::Finder;
 use crate::MatcherError;
 
 mod backend;
-mod bytewise;
-mod charwise;
+mod batch;
+mod double_array;
 mod first;
-mod inter;
 mod lanes;
 mod normalize;
 mod pair;
@@ -17,10 +16,9 @@ mod plan;
 mod probe;
 mod start;
 use backend::Backend;
-use bytewise::Bytewise;
-use charwise::Charwise;
+pub(crate) use batch::BatchDfa;
+use double_array::{Bytewise, Charwise};
 pub(crate) use first::EarlyIndex;
-pub(crate) use inter::BatchDfa;
 pub(crate) use lanes::{MIN_BLOCK_BYTES, PlainBlocks};
 pub(crate) use normalize::NormalizeScan;
 use probe::failure_links;
@@ -309,5 +307,5 @@ impl Index {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/search.rs"]
+#[path = "../../tests/unit/search.rs"]
 mod tests;

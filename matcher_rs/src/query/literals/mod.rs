@@ -5,7 +5,7 @@ use std::ops::ControlFlow;
 
 pub(super) use first::visit_first_literal;
 
-use super::seen::{LiteralBits, Seen};
+use super::{LiteralBits, Seen};
 use crate::{
     RuleId,
     compiler::{Compiled, LiteralHit, Stream},

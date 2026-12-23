@@ -4,7 +4,7 @@ use super::{LiteralBits, Seen};
 use crate::{
     RuleId,
     compiler::{PackedRules, PlainIndex},
-    query::seen::Bitmap,
+    query::Bitmap,
 };
 
 #[inline(never)]

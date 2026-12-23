@@ -400,5 +400,5 @@ impl Compiled {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/compiler.rs"]
+#[path = "../../tests/unit/compiler.rs"]
 mod tests;

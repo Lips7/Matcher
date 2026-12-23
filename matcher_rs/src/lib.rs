@@ -28,8 +28,6 @@ macro_rules! observe {
     };
 }
 
-mod batch;
-mod builder;
 mod compiler;
 mod matcher;
 mod query;
@@ -39,11 +37,11 @@ mod views;
 
 use std::sync::Arc;
 
-pub use builder::MatcherBuilder;
 use compiler::Compiled;
 #[cfg(feature = "bindings")]
 #[doc(hidden)]
 pub use compiler::table::{RuleField, RuleFields};
+pub use matcher::MatcherBuilder;
 pub use syntax::RuleError;
 pub use views::Transform;
 

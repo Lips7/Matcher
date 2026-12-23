@@ -106,5 +106,5 @@ pub(super) fn collect<'t, T>(
 }
 
 #[cfg(test)]
-#[path = "../../tests/unit/batch/inter.rs"]
+#[path = "../../tests/unit/matcher/batch_scan.rs"]
 mod tests;
