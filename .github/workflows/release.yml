@@ -8,11 +8,51 @@ permissions:
   contents: read
 
 jobs:
+  test_status:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    timeout-minutes: 30
+    outputs:
+      reuse: ${{ steps.lookup.outputs.reuse }}
+    steps:
+      - name: Check master Tests for this exact commit
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs"
+          query="branch=master&event=push&head_sha=$GITHUB_SHA&per_page=1"
+          while true; do
+            runs=$(gh api "$endpoint?$query")
+            if jq -e '.total_count == 0 and .workflow_runs == []' <<<"$runs" >/dev/null; then
+              echo "No master run for $GITHUB_SHA. Running Tests here."
+              echo "reuse=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            run=$(jq -ce --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .workflow_runs[0] | select(.head_sha == $sha and .head_branch == "master"
+                and .event == "push" and .head_repository.full_name == $repo)
+            ' <<<"$runs")
+            jq -r '"\(.html_url)  \(.conclusion // .status)"' <<<"$run"
+            if jq -e '.status == "completed"' <<<"$run" >/dev/null; then
+              jq -e '.conclusion == "success"' <<<"$run" >/dev/null || exit 1
+              echo "reuse=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 20
+          done
+
   tests:
+    needs: test_status
+    if: needs.test_status.outputs.reuse == 'false'
     uses: ./.github/workflows/test.yml
 
   verify:
-    needs: tests
+    needs: [test_status, tests]
+    if: >-
+      !cancelled() && needs.test_status.result == 'success' &&
+      (needs.test_status.outputs.reuse == 'true' || needs.tests.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -20,7 +60,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: extractions/setup-just@v4
       - uses: dtolnay/rust-toolchain@nightly
-      - uses: taiki-e/install-action@cargo-fuzz
+      - run: cargo +stable install cargo-fuzz --locked --version 0.13.2
       - uses: astral-sh/setup-uv@v7
       - run: just check-release "$GITHUB_REF_NAME"
 
