@@ -55,7 +55,7 @@ jobs:
       - run: just check-corpus
 
   verify:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     env:
       RUSTDOCFLAGS: -D warnings
     steps:
