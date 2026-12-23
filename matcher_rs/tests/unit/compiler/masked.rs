@@ -1,0 +1,213 @@
+use std::borrow::Cow;
+
+use crate::{
+    Matcher, Transform,
+    compiler::{Compiled, RuleSpec},
+};
+
+fn compile(words: &[String]) -> Compiled {
+    Compiled::build(
+        words
+            .iter()
+            .enumerate()
+            .map(|(id, word)| RuleSpec {
+                kind: crate::RuleKind::Expression,
+                transform: Transform::NONE,
+                id: id as u32,
+                text: Cow::Owned(word.clone()),
+            })
+            .collect(),
+    )
+    .unwrap()
+}
+
+fn words(n: usize) -> Vec<String> {
+    (0..n).map(|i| format!("p{i:02}&q{i:02}~v{i:02}")).collect()
+}
+
+#[test]
+fn masked_limits_and_priorities() {
+    assert!(compile(&words(3)).rule_masks().is_none());
+    assert!(compile(&words(4)).rule_masks().is_some());
+    assert!(compile(&words(64)).rule_masks().is_some());
+    assert!(compile(&words(65)).rule_masks().is_none());
+    let direct = (0..4).map(|i| format!("p{i}&q{i}")).collect::<Vec<_>>();
+    assert!(compile(&direct).direct_proofs());
+    for n in [32, 63, 64, 65] {
+        let shared = (0..n)
+            .map(|i| format!("common&tag{i:02}~blocked"))
+            .collect::<Vec<_>>();
+        let compiled = compile(&shared);
+        assert!(compiled.anchor_plan().is_some());
+        assert_eq!(compiled.rule_masks().is_some(), n <= 64);
+    }
+    let mut invalid = words(4);
+    for expr in ["a&b&c&d~x", "a{2,}~x", r"\ba\b&b~x"] {
+        invalid[0] = expr.to_owned();
+        assert!(compile(&invalid).rule_masks().is_none(), "{expr}");
+    }
+}
+
+fn satisfied(expr: &str, text: &str) -> bool {
+    let mut parts = expr.split('~');
+    let positives = parts.next().unwrap();
+    let hit = |segment: &str| segment.split('|').any(|word| text.contains(word));
+    positives.split('&').all(hit) && !parts.any(hit)
+}
+
+#[test]
+fn masked_matches_oracle() {
+    let rules = [
+        "a|ab&a|bc~bad",
+        "ab&bc&c~stop~bad",
+        "a&b~ab",
+        "b|bc&c",
+        "ab&c~stop",
+        "abc&bc~bad",
+    ];
+    let compiled = compile(&rules.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    assert!(compiled.rule_masks().is_some());
+    let matcher = rules
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, s)| {
+            b.add_expression(i as u32, Transform::NONE, *s)
+        })
+        .build()
+        .unwrap();
+    for text in [
+        "",
+        "x",
+        "a",
+        "ab",
+        "abc",
+        "abc bad",
+        "abc stop",
+        "abc bad stop",
+        "a b c",
+        "bc",
+        "ab ab ab",
+        "zabcx",
+        "bad abc",
+    ] {
+        let expected: Vec<_> = rules
+            .iter()
+            .enumerate()
+            .filter(|(_, rule)| satisfied(rule, text))
+            .map(|(id, _)| id as u32)
+            .collect();
+        let all = matcher.match_ids(text);
+        let mut actual: Vec<_> = all.to_vec();
+        actual.sort_unstable();
+        assert_eq!(actual, expected, "{text}");
+        assert_eq!(matcher.is_match(text), !expected.is_empty());
+        assert_eq!(matcher.find_any(text).is_some(), !expected.is_empty());
+        if let Some(first) = matcher.find(text) {
+            assert!(all.contains(&first.id));
+            assert!(text.get(first.start..first.end).is_some());
+        } else {
+            assert!(expected.is_empty());
+        }
+        let mut output = Vec::new();
+        matcher.match_ids_into(text, &mut output);
+        matcher.match_ids_into(text, &mut output);
+        assert_eq!(output.len(), expected.len());
+    }
+}
+
+#[test]
+fn masked_high_bit_and_veto() {
+    let rules = words(64);
+    assert!(compile(&rules).rule_masks().is_some());
+    let matcher = rules
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, s)| {
+            b.add_expression(i as u32, Transform::NONE, s)
+        })
+        .build()
+        .unwrap();
+    let ids = |text| {
+        let mut ids: Vec<_> = matcher.match_ids(text);
+        ids.sort_unstable();
+        ids
+    };
+    assert_eq!(ids("p63 q63"), [63]);
+    assert!(ids("p63 q63 v63").is_empty());
+    assert_eq!(ids("p00 q00 p63 q63 v00"), [63]);
+    let dense = "p63 q63 ".repeat(2048);
+    assert_eq!(ids(&dense), [63]);
+    let late = format!("{dense}v63");
+    assert!(!matcher.is_match(&late));
+    assert_eq!(matcher.find_any(&late), None);
+    assert!(ids(&late).is_empty());
+}
+
+#[test]
+fn masked_veto_saturation_at_rule_count_boundaries() {
+    for n in [4, 64] {
+        let rules = words(n);
+        assert!(compile(&rules).rule_masks().is_some());
+        let matcher = rules
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, rule)| {
+                b.add_expression(id as u32, Transform::NONE, rule)
+            })
+            .build()
+            .unwrap();
+        let mut text = String::new();
+        for id in 0..n {
+            text.push_str(&format!("p{id:02} q{id:02} "));
+        }
+        for id in 0..n - 1 {
+            text.push_str(&format!("v{id:02} "));
+        }
+        assert_eq!(matcher.match_ids(&text).to_vec(), [n as u32 - 1]);
+        assert!(matcher.is_match(&text));
+        text.push_str(&format!("v{:02}", n - 1));
+        assert!(matcher.match_ids(&text).is_empty());
+        assert!(!matcher.is_match(&text));
+        assert_eq!(matcher.find_any(&text), None);
+        let veto_first = format!("{text} p00 q00");
+        assert!(matcher.match_ids(&veto_first).is_empty());
+    }
+}
+
+#[test]
+fn masked_saturation_preserves_other_rules_and_groups() {
+    let rules = ["p00&q00~v00", "p01&q01~v01", "p02&q02~v02", "p03&q03"];
+    assert!(compile(&rules.map(str::to_owned)).rule_masks().is_some());
+    let builder = || {
+        rules
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, rule)| {
+                b.add_expression(id as u32, Transform::NONE, *rule)
+            })
+    };
+    let single = builder().build().unwrap();
+    let text = "p00 q00 p01 q01 p02 q02 p03 q03 v00 v01 v02";
+    assert_eq!(single.match_ids(text).to_vec(), [3]);
+    assert!(single.is_match(text));
+
+    let multi = words(4)
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, rule)| {
+            b.add_expression(id as u32, Transform::NONE, rule.as_str())
+        })
+        .add_literal(10, Transform::NORMALIZE, "extra")
+        .build()
+        .unwrap();
+    assert!(
+        multi
+            .compiled
+            .groups
+            .iter()
+            .any(|g| g.local_masks().is_some())
+    );
+    let text = "p00 q00 p01 q01 p02 q02 p03 q03 v00 v01 v02 v03 ＥＸＴＲＡ";
+    assert_eq!(multi.match_ids(text).to_vec(), [10]);
+    assert!(multi.is_match(text));
+}

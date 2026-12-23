@@ -4,6 +4,6 @@ slow-timeout = { period = "30s", terminate-after = 2 }
 fail-fast = true
 
 [profile.ci]
-retries = 1
+retries = 0
 slow-timeout = { period = "60s", terminate-after = 2 }
 fail-fast = false

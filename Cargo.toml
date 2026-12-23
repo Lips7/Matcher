@@ -1,37 +1,26 @@
 [workspace]
-resolver = "2"
-members = ["matcher_rs", "matcher_py", "matcher_c", "matcher_java"]
+resolver = "3"
+members = ["matcher_rs", "matcher_py", "matcher_java"]
 default-members = ["matcher_rs"]
+exclude = ["matcher_rs/fuzz"]
 
 [workspace.package]
 authors = ["Foster Guo <f975793771@gmail.com>"]
 categories = ["text-processing"]
-description = "A high-performance matcher designed to solve LOGICAL and TEXT VARIATIONS problems in word matching, implemented in Rust."
+description = "A compiled Unicode text-rule matcher"
 edition = "2024"
 keywords = ["text", "string", "search", "pattern", "multi"]
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/Lips7/Matcher"
-version = "0.15.5"
+version = "1.0.0"
+
+[workspace.dependencies]
+matcher_rs = { path = "matcher_rs", version = "1.0.0" }
+sonic-rs = "0.5.12"
 
 [profile.release]
-strip = true
-opt-level = 3
-lto = true
+lto = "thin"
 codegen-units = 1
-incremental = false
-debug = false
-debug-assertions = false
-
-[profile.profiling]
-inherits = "release"
-strip = "none"
-debug = "line-tables-only"
 
 [profile.bench]
-strip = "none"
-opt-level = 3
-lto = true
-codegen-units = 1
-incremental = false
-debug = false
-debug-assertions = false
+inherits = "release"

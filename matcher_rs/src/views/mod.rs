@@ -1,0 +1,173 @@
+use std::fmt;
+
+#[macro_use]
+mod flags;
+pub use flags::Transform;
+
+impl Transform {
+    pub(crate) fn intersects(self, flags: Self) -> bool {
+        self.bits() & flags.bits() != 0
+    }
+    pub(crate) fn is_empty(self) -> bool {
+        self == Self::NONE
+    }
+
+    /// Validates a raw mask from a rule table or configuration file.
+    ///
+    /// Zero selects [`NONE`](Self::NONE). Use [`bits`](Self::bits) for the
+    /// reverse conversion.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MatcherError::InvalidTransform`](crate::MatcherError::InvalidTransform)
+    /// if any bit is unknown or both [`ROMANIZE`](Self::ROMANIZE) and
+    /// [`ROMANIZE_COMPACT`](Self::ROMANIZE_COMPACT) are set.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use matcher_rs::{MatcherError, Transform};
+    ///
+    /// assert_eq!(Transform::checked(0).unwrap(), Transform::NONE);
+    /// assert_eq!(Transform::checked(6).unwrap(), Transform::DELETE | Transform::NORMALIZE);
+    /// let modes = Transform::ROMANIZE | Transform::ROMANIZE_COMPACT;
+    /// assert!(Transform::checked(modes.bits()).is_err());
+    /// assert!(matches!(
+    ///     Transform::checked(0x8000),
+    ///     Err(MatcherError::InvalidTransform { bits: 0x8000 }),
+    /// ));
+    /// ```
+    pub fn checked(bits: u16) -> Result<Self, crate::MatcherError> {
+        (bits & !Self::MASK == 0)
+            .then_some(Self(bits))
+            .filter(|t| !t.contains(Self::ROMANIZE | Self::ROMANIZE_COMPACT))
+            .ok_or(crate::MatcherError::InvalidTransform { bits })
+    }
+
+    pub(crate) const fn without(self, flags: Self) -> Self {
+        Self(self.bits() & !flags.bits())
+    }
+
+    pub(crate) fn literal_pipeline(self) -> Self {
+        self.without(Self::DELETE)
+    }
+}
+
+mod ascii;
+mod mapping;
+pub(crate) use mapping::shift::Shift;
+pub(crate) use mapping::{
+    NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens, VARIANT_PRESERVES_ASCII_RUNS,
+    emoji_deletion, emoji_inert, romanization_preserves,
+};
+pub(crate) use mapping::{may_change, required::Required};
+mod pipeline;
+mod prefix;
+mod projection;
+
+pub(crate) use ascii::ascii_uppercase;
+
+// ASCII input must only be lowercased, and Unicode replacements must never
+// introduce uppercase ASCII when the folded index searches a normalized view.
+pub(crate) const NORMALIZE_ASCII_FOLD_SAFE: bool =
+    mapping::NORMALIZE_ASCII_LOWERCASE_ONLY && mapping::NORMALIZE_NO_ASCII_UPPERCASE_OUTPUT;
+
+pub(crate) use prefix::{SharedPrefixes, SharedViews};
+pub(crate) use projection::{Projected, ProjectionBuffer};
+
+const CACHE_BYTES: usize = 32 * 1024;
+
+#[derive(Default)]
+pub(crate) struct TextBuffer {
+    primary: String,
+    spare: String,
+}
+
+impl TextBuffer {
+    pub(crate) fn take(&mut self, capacity: usize) -> String {
+        if capacity > CACHE_BYTES {
+            return String::with_capacity(capacity);
+        }
+        let mut text = std::mem::take(if self.primary.capacity() != 0 {
+            &mut self.primary
+        } else {
+            &mut self.spare
+        });
+        text.reserve(capacity);
+        text
+    }
+
+    fn lowercase(&mut self, input: &str) -> String {
+        if input.len() > CACHE_BYTES || (self.primary.capacity() == 0 && self.spare.capacity() == 0)
+        {
+            return input.to_ascii_lowercase();
+        }
+        let mut output = self.take(input.len());
+        output.push_str(input);
+        output.make_ascii_lowercase();
+        output
+    }
+
+    pub(crate) fn recycle(&mut self, text: std::borrow::Cow<'_, str>) {
+        let dest = if self.primary.capacity() != 0 {
+            &mut self.spare
+        } else {
+            &mut self.primary
+        };
+        if let std::borrow::Cow::Owned(mut text) = text
+            && text.capacity() > dest.capacity()
+            && text.capacity() <= CACHE_BYTES
+        {
+            text.clear();
+            *dest = text;
+        }
+    }
+}
+
+impl fmt::Display for Transform {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_empty() {
+            return f.write_str("none");
+        }
+        for (i, (name, _)) in Self::FLAGS
+            .iter()
+            .filter(|(_, flag)| !flag.is_empty() && self.contains(*flag))
+            .enumerate()
+        {
+            if i != 0 {
+                f.write_str("_")?;
+            }
+            for byte in name.bytes() {
+                use std::fmt::Write;
+                f.write_char(char::from(byte.to_ascii_lowercase()))?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for Transform {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        Self::checked(self.bits()).map_err(serde::ser::Error::custom)?;
+        serializer.serialize_u16(self.bits())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for Transform {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let bits = <u16 as serde::Deserialize>::deserialize(deserializer)?;
+        Self::checked(bits).map_err(serde::de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/views.rs"]
+mod tests;

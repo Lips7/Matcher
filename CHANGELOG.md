@@ -2,20 +2,99 @@
 
 ## Unreleased
 
-### Performance
+## 1.0.0 - 2026-12-23
 
-- **Core**: Remove the unreachable bytewise daachorse automaton when `dfa` is enabled. Matcher uses DFA for every bytewise scan path, reducing matcher heap and build work without changing scan behavior. No-DFA and charwise builders retain daachorse and its default SOG policy.
-- **Core**: Consider aho-corasick's Teddy prefilter only for dictionaries of at most 100 patterns, while retaining its pattern-selectivity heuristic.
-- **Core**: With `dfa`, materialize low-density `VariantNorm` and `Normalize` leaf transforms so charwise DAAC can use its slice API; retain streaming for Romanize and RomanizeChar.
+### Rust compatibility
 
-### Tooling
+- The Rust core targets stable Rust 1.91 and newer. Match `RuleKind`,
+  `RuleError` and `MatcherError` with a wildcard arm to allow future variants.
+- The old `process_into` appended results. All `*_into` queries now replace
+  their outputs, including on an empty input. The `rayon` feature has been
+  removed. Share the matcher across your own workers for parallel execution.
+- Translate 0.15.5 transform masks by name. The old raw-text bit now selects
+  `VARIANT`. See the [migration table](matcher_rs/README.md#migrating-from-0155).
 
-- Replace the historical high-level engine sweep with a production-equivalent characterization facade covering materialized, streaming, hit-density, SOG eligibility, build time, and heap size.
-- Add density-threshold regret analysis across repeated characterization runs.
+### API and bindings
 
-### Documentation
+- Java targets JDK 17 and newer. The local launch arguments enable JNI
+  access for classpath deployments.
 
-- Record the current `aho-corasick` / `daachorse` review and explain why `CHARWISE_DENSITY_THRESHOLD` remains 0.55: current engine choice is not a monotonic function of character density, and candidate replacement thresholds exceeded the regression guardrail.
+- Python dictionaries and JSON use the Rust rule schema. Both bindings use
+  the Rust JSON codec for snapshots. Java rejects empty or invalid tables with
+  `IllegalArgumentException`. Index construction errors raise `IllegalStateException`
+  in Java and `RuntimeError` in Python.
+
+- Construct matchers with `Matcher::builder()` or Python `MatcherBuilder`.
+  Add text with `add_literal` or `add_expression`. Java uses
+  `addLiteral` and `addExpression`. Rule metadata contains the original text,
+  kind and transform. JSON is a list of records with `id`, `transform` and
+  exactly one of `literal` or `expression`.
+- Rust builders accept `Transform`. Python exposes `LiteralRule`,
+  `ExpressionRule` and `RuleInput` for rule tables. Batch queries accept
+  sequences of strings. Python rule tables accept lists and tuples.
+- Queries include `is_match`, `find_any`, `match_ids`, `find` and
+  `find_all`, with corresponding batch methods. Java uses camelCase.
+  Ranges are half-open UTF-8 byte offsets in the original input.
+- Rust `*_into` methods replace their output, including for empty input.
+  Batch queries preserve input order and run on the calling thread.
+- Java builders clear on every build attempt. Python and Java support
+  serialization through the rule table. Python releases the GIL during native
+  compilation and queries.
+
+### Rules and transforms
+
+- Invalid rules and duplicate IDs are skipped with one warning showing up to
+  ten examples. The first valid rule for each ID wins. Building fails if no
+  valid rules remain. JSON rejects unknown, duplicate and missing fields.
+- Use `{n}` for exactly n occurrences, `{n,}` for at least n and
+  `{n,m}` for an inclusive range. Vetoes accept alternatives without counts.
+  Equivalent conditions intersect their limits. Validation detects conflicting
+  limits, directly covered alternatives and insufficient combined upper bounds.
+  Overlapping groups use a bounded check. Accepted rules can still be
+  unsatisfiable and reserve their IDs.
+- Word guards on nonword edges are redundant. Bounds are validated before
+  conditions are combined.
+- Transform masks differ from 0.15.5. Execution follows Delete, Normalize,
+  Variant, Digit, Romanize or RomanizeCompact, Emoji, Diacritic and Confusable.
+  Romanize and Emoji separate generated tokens from adjacent text and preserve
+  input spaces. Generated rule edges require word boundaries.
+- Normalize applies scalar NFKC and case folding. Diacritic and Confusable
+  remain independently selectable. Explicit digits take priority over Normalize
+  and Variant. Normalize takes priority over Confusable. Emoji protects mapped characters during
+  deletion and normalization. The two romanization modes are mutually exclusive.
+
+### Migration from 0.15.5
+
+- In Rust, replace `SimpleMatcher::new(&table)` with `Matcher::builder()`.
+  Replace `SimpleMatcherBuilder::add_word` with `add_expression` for rule
+  syntax or `add_literal` for plain text. Use `match_ids` for `process` and
+  `find_any` for `find_match`. Look up metadata with `rule(id)`. For the
+  earliest source span, use `find`.
+- In Python, replace `SimpleMatcher.from_dict` with `Matcher.from_rules`.
+  Convert the nested dictionary to a list of rule records. Replace
+  `batch_process` and `batch_find_match` with `batch_match_ids` and
+  `batch_find_any`. These return IDs in place of `SimpleResult` objects.
+- In Java, replace `SimpleMatcher` with `Matcher`. Pass `String[]` instead
+  of `List<String>` to batch queries. Replace `batchProcess` with
+  `batchMatchIds` and `batchFindMatch` with `batchFindAny` (−1 for a miss).
+  Rebuild old Java serialized objects and Python pickles from source rules.
+- Python and Java batch calls now process rows serially on the calling
+  thread. In 0.15.5 these calls used Rayon internally. For concurrent
+  processing, submit independent batches to your own worker pool using
+  the same matcher.
+- Replace `ProcessType` with `Transform`. Rebuild masks using the
+  [migration table](matcher_rs/README.md#migrating-from-0155) and review
+  numeric substitutions previously bundled with `Normalize`.
+- Removed the C binding, standalone transforms, `for_each_match`, Python
+  statistics, and heap estimates in Rust and Python. Python wheels support
+  3.9 through 3.15.
+- Replace Rust flag subtraction with explicit flag selection. Use
+  `Transform::checked(bits)` for external numeric masks.
+
+### Development
+
+- Use `just build-java` for the JNI library and `just build-py` for the
+  Python binding. Use `just bench-matrix FILTER` for individual cases.
 
 ## 0.15.5 - 2026-04-17
 

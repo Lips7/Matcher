@@ -1,44 +1,42 @@
 [project]
 name = "matcher_py"
-description = "A high-performance matcher designed to solve LOGICAL and TEXT VARIATIONS problems in word matching, implemented in Rust."
-version = "0.15.5"
+description = "Python bindings for compiled Unicode text rules"
+version = "1.0.0"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
+license = "Apache-2.0 OR MIT"
+license-files = ["LICENSE-APACHE", "LICENSE-MIT"]
 authors = [{ name = 'Foster Guo', email = "f975793771@gmail.com" }]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Rust",
     "Typing :: Typed",
 ]
 
 [project.urls]
-homepage = "https://github.com/Lips7/Matcher"
 repository = "https://github.com/Lips7/Matcher"
-changelog = "https://github.com/Lips7/Matcher/blob/master/CHANGELOG.md"
+changelog = "https://github.com/Lips7/Matcher/blob/v1.0.0/CHANGELOG.md"
 
 [build-system]
-requires = ["maturin>=1,<2"]
+requires = ["maturin>=1.10,<2"]
 build-backend = "maturin"
 
 [dependency-groups]
 dev = ["maturin", "pip", "pytest", "ruff", "ty"]
 
 [tool.uv]
-cache-keys = [{ file = "matcher_py.pyi"}, { file = "**/*.rs"}, { file = "**/*.toml"}, { file = "../matcher_rs/**/*.rs"}, { file = "../matcher_rs/**/*.toml"} ]
+cache-keys = [{ file = "matcher_py.pyi"}, { file = "**/*.rs"}, { file = "**/*.toml"}, { file = "../matcher_rs/**/*.rs"}, { file = "../matcher_rs/**/*.toml"}, { file = "../matcher_rs/process_map/*.txt"} ]
 
 [tool.maturin]
 bindings = "pyo3"

@@ -29,18 +29,13 @@ __pycache__/
 .idea/
 .metals/
 
-# C-specific
-matcher_c/tests/test_matcher
-
 # Java-specific (matcher_java)
-matcher_java/src/main/resources/*
 matcher_java/*.class
 matcher_java/.classpath
 matcher_java/.project
 
 # Local benchmark run sets
 scripts/bench_records/
-scripts/profile_records/
 
 # AI
 .claude/

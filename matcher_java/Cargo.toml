@@ -1,4 +1,5 @@
 [package]
+publish = false
 name = "matcher_java"
 authors.workspace = true
 categories.workspace = true
@@ -15,6 +16,6 @@ crate-type = ["cdylib"]
 path = "src/main/rust/lib.rs"
 
 [dependencies]
-matcher_rs = { path = "../matcher_rs", version = "0.15.5", features = ["serde", "rayon"] }
-jni = "0.22.4"
-sonic-rs = "0.5.10"
+matcher_rs = { workspace = true, features = ["serde"] }
+sonic-rs.workspace = true
+jni = "0.22.5"

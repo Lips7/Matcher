@@ -1,0 +1,2 @@
+# The tab before an empty replacement and literal spaces are significant.
+*.txt whitespace=-blank-at-eol

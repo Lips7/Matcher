@@ -1,197 +1,73 @@
-import typing
+from collections.abc import Sequence
+from enum import Enum, IntFlag
+from typing import NoReturn, TypedDict
 
-class Stats(typing.TypedDict):
-    rule_count: int
-    process_types: list[int]
+class Transform(IntFlag):
+    NONE = ...
+    VARIANT = ...
+    DELETE = ...
+    NORMALIZE = ...
+    DIACRITIC = ...
+    CONFUSABLE = ...
+    DIGIT = ...
+    ROMANIZE = ...
+    ROMANIZE_COMPACT = ...
+    EMOJI = ...
 
-class ProcessType:
-    """
-    An enumeration representing various types of text processing operations.
+class RuleKind(Enum):
+    LITERAL = ...
+    EXPRESSION = ...
 
-    Flags compose with ``|``. For example, ``ProcessType.DELETE | ProcessType.NORMALIZE``
-    is equivalent to ``ProcessType.DELETE_NORMALIZE``.
-    """
+class LiteralRule(TypedDict):
+    id: int
+    transform: int | Transform
+    literal: str
 
-    NONE: int
-    VARIANT_NORM: int
-    DELETE: int
-    NORMALIZE: int
-    DELETE_NORMALIZE: int
-    VARIANT_NORM_DELETE_NORMALIZE: int
-    ROMANIZE: int
-    ROMANIZE_CHAR: int
-    EMOJI_NORM: int
+class ExpressionRule(TypedDict):
+    id: int
+    transform: int | Transform
+    expression: str
 
-class SimpleResult:
-    """
-    A match result returned by :meth:`SimpleMatcher.process`.
+RuleInput = LiteralRule | ExpressionRule  # noqa: PYI026
 
-    Attributes:
-        word_id (int): The identifier of the word within the word list.
-        word (str): The word corresponding to the word_id.
-    """
+class Match:
+    def __new__(cls, _unavailable: NoReturn) -> Match: ...  # noqa: PYI034, PYI050
+    @property
+    def id(self) -> int: ...
+    @property
+    def start(self) -> int: ...
+    @property
+    def end(self) -> int: ...
 
-    word_id: int
-    word: str
+class Rule:
+    def __new__(cls, _unavailable: NoReturn) -> Rule: ...  # noqa: PYI034, PYI050
+    @property
+    def id(self) -> int: ...
+    @property
+    def text(self) -> str: ...
+    @property
+    def kind(self) -> RuleKind: ...
+    @property
+    def transform(self) -> Transform: ...
 
-def text_process(process_type: int | ProcessType, text: str) -> str:
-    """
-    Apply all transformations in *process_type* to *text* and return the
-    final transformed string.
-
-    Parameters:
-        process_type: Which transformations to apply (e.g. ``ProcessType.DELETE``).
-        text: The input text.
-
-    Returns:
-        The fully transformed text.
-    """
-
-def reduce_text_process(process_type: int | ProcessType, text: str) -> list[str]:
-    """
-    Apply transformations in *process_type* incrementally and return every
-    intermediate variant (one per transform step).
-
-    Parameters:
-        process_type: Which transformations to apply.
-        text: The input text.
-
-    Returns:
-        A list of strings, one for each intermediate transformation stage.
-    """
-
-class SimpleMatcherBuilder:
-    """
-    Fluent builder for constructing a :class:`SimpleMatcher` without
-    serialization overhead.
-
-    Example::
-
-        builder = SimpleMatcherBuilder()
-        builder.add_word(ProcessType.NONE, 1, "hello")
-        builder.add_word(ProcessType.NONE, 2, "world")
-        matcher = builder.build()
-    """
-
+class MatcherBuilder:
     def __init__(self) -> None: ...
-    def add_word(
-        self, process_type: int | ProcessType, word_id: int, word: str
-    ) -> None:
-        """
-        Register a pattern under the given process type and word ID.
+    def add_expression(self, id: int, transform: int | Transform, expression: str) -> None: ...
+    def add_literal(self, id: int, transform: int | Transform, literal: str) -> None: ...
+    def build(self) -> Matcher: ...
 
-        Parameters:
-            process_type: Which transformations to apply before matching.
-            word_id: Caller-assigned identifier returned in match results.
-            word: Pattern string (supports ``&``, ``~``, ``|``, ``\\b``).
-        """
-
-    def build(self) -> SimpleMatcher:
-        """
-        Compile accumulated patterns into a :class:`SimpleMatcher`.
-
-        Drains the builder — a second ``build()`` raises ``ValueError``.
-
-        Raises:
-            ValueError: If no patterns were added or compilation fails.
-        """
-
-class SimpleMatcher:
-    """
-    High-performance multi-pattern matcher with logical operators and text
-    normalization.
-
-    Construct from a JSON-encoded ``SimpleTable`` mapping
-    ``{ProcessType: {word_id: pattern_string}}``.  Once built, matching
-    methods are infallible and thread-safe.
-    """
-
-    def __init__(self, simple_table_bytes: bytes) -> None:
-        """
-        Build a matcher from a JSON-encoded ``SimpleTable``.
-
-        Parameters:
-            simple_table_bytes: UTF-8 JSON bytes of the form
-                ``{ProcessType: {word_id: pattern}}``.
-
-        Raises:
-            ValueError: If the JSON is malformed or contains invalid
-                ``ProcessType`` values.
-        """
-
+class Matcher:
+    def __init__(self, rules_bytes: bytes) -> None: ...
     @classmethod
-    def from_dict(cls, table: dict) -> SimpleMatcher:
-        """
-        Build a matcher from a Python dict.
-
-        Iterates the dict directly — no JSON serialization overhead.
-
-        Parameters:
-            table: Mapping of ``{ProcessType_int: {word_id: pattern}}``.
-
-        Raises:
-            TypeError: If the table structure has wrong types.
-            ValueError: If compilation fails.
-        """
-
-    def __getnewargs__(self) -> tuple[bytes]:
-        """Return constructor args for pickle support."""
-
-
-    def stats(self) -> Stats:
-        """
-        Return metadata about the compiled matcher.
-
-        Returns a dict with keys:
-
-        - ``rule_count`` (int): Total number of rules across all process types.
-        - ``process_types`` (list[int]): Sorted list of ProcessType bit values.
-        """
-
-    def heap_bytes(self) -> int:
-        """Return estimated heap memory in bytes used by the compiled matcher."""
-
-    def is_match(self, text: str) -> bool:
-        """
-        Return ``True`` if *text* matches any pattern in the matcher.
-
-        This is the fastest check — use it when you only need a boolean answer.
-        """
-
-    def process(self, text: str) -> list[SimpleResult]:
-        """
-        Return all patterns that match *text*.
-
-        Each :class:`SimpleResult` contains the ``word_id`` and ``word``
-        of a matched pattern. Results are deduplicated but unordered.
-        """
-
-    def find_match(self, text: str) -> SimpleResult | None:
-        """
-        Return the first pattern that matches *text*, or ``None``.
-
-        Faster than :meth:`process` when you only need one result —
-        exits early on simple literal matchers.
-        """
-
-    def batch_is_match(self, texts: list[str]) -> list[bool]:
-        """
-        Check multiple texts in one call. Releases the GIL internally.
-
-        Returns a list of booleans, one per input text.
-        """
-
-    def batch_process(self, texts: list[str]) -> list[list[SimpleResult]]:
-        """
-        Process multiple texts in one call. Releases the GIL internally.
-
-        Returns a list of result lists, one per input text.
-        """
-
-    def batch_find_match(self, texts: list[str]) -> list[SimpleResult | None]:
-        """
-        Find the first match for each text in one call. Releases the GIL internally.
-
-        Returns a list with one element per input text — each is either
-        a :class:`SimpleResult` or ``None``.
-        """
+    def from_rules(cls, rules: Sequence[RuleInput]) -> Matcher: ...
+    def rule(self, id: int) -> Rule | None: ...
+    def is_match(self, text: str) -> bool: ...
+    def find_any(self, text: str) -> int | None: ...
+    def match_ids(self, text: str) -> list[int]: ...
+    def find(self, text: str) -> Match | None: ...
+    def find_all(self, text: str) -> list[Match]: ...
+    def batch_is_match(self, texts: Sequence[str]) -> list[bool]: ...
+    def batch_find_any(self, texts: Sequence[str]) -> list[int | None]: ...
+    def batch_match_ids(self, texts: Sequence[str]) -> list[list[int]]: ...
+    def batch_find(self, texts: Sequence[str]) -> list[Match | None]: ...
+    def batch_find_all(self, texts: Sequence[str]) -> list[list[Match]]: ...

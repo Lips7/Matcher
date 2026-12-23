@@ -1,27 +1,29 @@
 #![no_main]
 
+mod check;
+
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
-use matcher_rs::{ProcessType, SimpleMatcherBuilder};
+use matcher_rs::Matcher;
 
 #[derive(Arbitrary, Debug)]
 struct FuzzInput {
-    process_type_bits: u8,
-    word_id: u32,
+    transform_bits: u16,
+    rule_id: u32,
     pattern: String,
     haystack: String,
 }
 
 fuzz_target!(|input: FuzzInput| {
-    let pt = ProcessType::from_bits_truncate(input.process_type_bits);
-    let Ok(matcher) = SimpleMatcherBuilder::new()
-        .add_word(pt, input.word_id, &input.pattern)
+    let Ok(transform) = matcher_rs::Transform::checked(input.transform_bits & 0x1ff) else {
+        return;
+    };
+    let Ok(matcher) = Matcher::builder()
+        .add_expression(input.rule_id, transform, input.pattern)
         .build()
     else {
         return;
     };
 
-    // Exercise both is_match and process — they must not panic.
-    let _ = matcher.is_match(&input.haystack);
-    let _ = matcher.process(&input.haystack);
+    check::queries(&matcher, &input.haystack);
 });

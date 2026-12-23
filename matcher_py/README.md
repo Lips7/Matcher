@@ -1,186 +1,78 @@
-# Matcher Python Bindings (PyO3)
+# Matcher Python Bindings
 
-![PyPI - Version](https://img.shields.io/pypi/v/matcher_py)
-![PyPI - Python Version](https://img.shields.io/pypi/pyversions/matcher_py)
-![PyPI - License](https://img.shields.io/pypi/l/matcher_py)
-
-Python bindings for the [Matcher](https://github.com/Lips7/Matcher) library — a high-performance matcher designed to solve **LOGICAL** and **TEXT VARIATIONS** problems in word matching, implemented in Rust via PyO3.
-
-For detailed implementation, see the [Design Document](../DESIGN.md).
-
-## Features
-
-- **Text Transformation**:
-  - **VariantNorm**: CJK variant normalization.
-    Example: `測試` -> `测试`
-  - **Delete**: Remove specific characters.
-    Example: `*Fu&*iii&^%%*&kkkk` -> `Fuiiikkkk`
-  - **Normalize**: Normalize special characters to identifiable characters.
-    Example: `ＡＢⅣ①℉` -> `ab41°f`
-  - **Romanize**: Convert CJK characters to space-separated romanized form (Pinyin, Romaji, RR) for fuzzy matching.
-    Example: `西安` -> ` xi an`, matches `洗按` -> ` xi an`, but not `先` -> ` xian`
-  - **RomanizeChar**: Convert CJK characters to romanized form without boundary spaces.
-    Example: `西安` -> `xian`, matches `洗按` and `先` -> `xian`
-  - **EmojiNorm**: Convert emoji to English words (CLDR short names) and strip modifiers.
-    Example: `👍🏽` -> `thumbs_up`, `🔥` -> `fire`
-- **AND OR NOT Word Matching**:
-  - Takes into account the number of repetitions of words.
-  - `&` (AND): `hello&world` matches `hello world` and `world,hello`
-  - `|` (OR): `color|colour` matches `color` and `colour`
-  - `~` (NOT): `hello~helloo~hhello` matches `hello` but not `helloo` and `hhello`
-  - `\b` (word boundary): `\bcat\b` matches "the cat" but not "concatenate"
-  - Repeated segments: `无&法&无&天` matches `无无法天` (because `无` is repeated twice), but not `无法天`
-  - Combined: `color|colour&bright~dark` matches "bright color" but not "dark colour"
-- **Pickle Support**: `SimpleMatcher` instances can be pickled and unpickled for serialization.
+Python bindings for [Matcher](https://github.com/Lips7/Matcher). See the [public matching contract](https://github.com/Lips7/Matcher/blob/v1.0.0/matcher_rs/README.md) and [type stubs](https://github.com/Lips7/Matcher/blob/v1.0.0/matcher_py/matcher_py.pyi).
 
 ## Installation
-
-### Use pip
 
 ```shell
 pip install matcher_py
 ```
 
-### Build from source
-
-Requires the Rust **nightly** toolchain.
-
-```shell
-git clone https://github.com/Lips7/Matcher.git
-cd Matcher/matcher_py
-
-# Option 1: Using uv (recommended for development)
-pip install uv
-uv sync
-
-# Option 2: Using maturin directly
-pip install maturin
-maturin develop --release
-```
+For a source build, use `just build-py` and `just test-py` from the repository root. Build a wheel with `uv run maturin build --release` from `matcher_py/`.
 
 ## Usage
 
-All relevant types are defined in [matcher_py.pyi](./matcher_py.pyi).
-
-### Text Process Usage
-
-Here’s an example of how to use the `reduce_text_process` and `text_process` functions:
-
 ```python
-from matcher_py import ProcessType, reduce_text_process, text_process
+from matcher_py import MatcherBuilder, RuleKind, Transform
 
-# Combine and reduce multiple transformations
-print(reduce_text_process(ProcessType.DELETE_NORMALIZE, "hello, world!"))
-# Perform a single transformation
-print(text_process(ProcessType.DELETE, "hello, world!"))
-```
-
-### Simple Matcher — Builder (recommended)
-
-```python
-from matcher_py import ProcessType, SimpleMatcherBuilder
-
-builder = SimpleMatcherBuilder()
-builder.add_word(ProcessType.NONE, 1, "hello&world")
-builder.add_word(ProcessType.NONE, 2, "word&word~hello")
-builder.add_word(ProcessType.DELETE, 3, "hallo")
+builder = MatcherBuilder()
+builder.add_expression(1, Transform.NONE, "hello&world")
+builder.add_literal(2, Transform.DELETE | Transform.NORMALIZE, "cat")
 matcher = builder.build()
 
-assert matcher.is_match("hello^&!#*#&!^#*()world")
-result = matcher.process("hello,world,word,word,hallo")
-print(result)
+assert matcher.is_match("hello world")
+assert matcher.find_any("ＣＡＴ") == 2
+rule = matcher.rule(2)
+assert rule is not None
+assert rule.kind == RuleKind.LITERAL and rule.text == "cat"
 ```
 
-### Simple Matcher — JSON constructor
+IDs are globally unique unsigned 32-bit integers. Rule metadata contains the original text, kind and canonical transform. Matches use half-open UTF-8 byte offsets in the original input. Query results have unspecified rule order. `find_any` returns an ID or `None`.
 
-You can also construct from JSON bytes if you already have them:
+## Rule tables
+
+Construct from a sequence of dictionaries or JSON bytes using the same flat format.
 
 ```python
 import json
+from matcher_py import Matcher, RuleInput, Transform
 
-from matcher_py import ProcessType, SimpleMatcher
-
-matcher = SimpleMatcher(
-    json.dumps(
-        {
-            ProcessType.NONE: {
-                1: "hello&world",
-                2: "word&word~hello"
-            },
-            ProcessType.DELETE: {
-                3: "hallo"
-            }
-        }
-    ).encode()
-)
-assert matcher.is_match("hello^&!#*#&!^#*()world")
+rules: list[RuleInput] = [
+    {"id": 1, "transform": Transform.NONE, "expression": "color|colour"},
+    {"id": 2, "transform": Transform.NORMALIZE, "literal": "AT&T"},
+]
+matcher = Matcher.from_rules(rules)
+restored = Matcher(json.dumps(rules).encode())
 ```
 
-### OR, NOT, and Word Boundary
+Each rule requires `id`, `transform` and exactly one of `literal` or `expression`.
+IDs must fit an unsigned 32-bit integer and masks an unsigned 16-bit integer.
+Invalid field types, out-of-range values or malformed rows reject the entire input.
 
-```python
-from matcher_py import ProcessType, SimpleMatcherBuilder
+Compilation skips invalid expressions, duplicate IDs, unknown mask bits and conflicting
+transforms with a summarized warning on stderr. The first valid rule for an ID wins.
+The compiler checks direct conflicts and overlapping count limits, but cannot
+prove every impossible expression. An accepted expression reserves its ID
+even if it never matches. An empty or entirely invalid rule set fails to build. Building drains the builder
+even when compilation fails. Matchers support pickle.
 
-builder = SimpleMatcherBuilder()
-builder.add_word(ProcessType.NONE, 1, "color|colour")                     # OR
-builder.add_word(ProcessType.NONE, 2, "banana~peel")                      # NOT
-builder.add_word(ProcessType.NONE, 3, r"\bcat\b")                         # word boundary
-builder.add_word(ProcessType.NONE, 4, r"bright&color|colour~\bdark\b")    # combined
-matcher = builder.build()
+## Transforms and expressions
 
-assert matcher.is_match("nice colour")            # OR
-assert matcher.is_match("banana split")            # NOT (no veto)
-assert not matcher.is_match("banana peel")         # NOT (vetoed)
-assert matcher.is_match("the cat sat")             # word boundary
-assert not matcher.is_match("concatenate")         # "cat" is substring
-assert matcher.is_match("bright colour")           # combined: AND + OR
-assert not matcher.is_match("bright dark color")   # combined: vetoed by \bdark\b
-assert matcher.is_match("bright darken color")     # "darken" ≠ \bdark\b
-```
+Combine `Transform` flags with `|`. Use `flags == Transform.NONE` to check for
+exact matching. As with other empty `IntFlag` masks, `Transform.NONE in flags`
+is always true. Use `add_literal` to treat operators as text and `add_expression`
+to parse them. See the [expression and transform contract](https://github.com/Lips7/Matcher/blob/v1.0.0/matcher_rs/README.md#literal-text-and-rule-expressions).
 
-## Explanation of the configuration
+## Queries
 
-* `SimpleMatcher`'s configuration is defined by the `SimpleTable = Dict[ProcessType, Dict[int, str]]` type, the value `Dict[int, str]`'s key is called `word_id`, **`word_id` is required to be globally unique**.
+`is_match`, `find_any`, `match_ids`, `find` and `find_all` release the GIL. Their `batch_` counterparts preserve input order. Queries can run concurrently on the same matcher.
 
-### ProcessType
+Unlike 0.15.5, a batch processes its rows on the calling thread without
+an internal Rayon pool. To use multiple cores, submit separate batches
+to your own worker pool. Workers can share one matcher.
 
-* `NONE`: No transformation.
-* `VARIANT_NORM`: CJK variant normalization. Based on [VARIANT_NORM](../matcher_rs/process_map/VARIANT_NORM.txt).
-  * `測試` -> `测试`
-  * `現⾝` -> `现身`
-* `DELETE`: Delete all punctuation, special characters, separator characters, and configured control/format codepoints. Based on [TEXT_DELETE](../matcher_rs/process_map/TEXT-DELETE.txt).
-  * `hello, world!` -> `helloworld`
-  * `《你∷好》` -> `你好`
-* `NORMALIZE`: Normalize all English character variations and number variations to basic characters. Based on [NORM](../matcher_rs/process_map/NORM.txt) and [NUM_NORM](../matcher_rs/process_map/NUM-NORM.txt).
-  * `ＡＢⅣ①℉` -> `ab41°f`
-  * `ⅠⅡⅢ` -> `123`
-* `ROMANIZE`: Convert CJK characters to space-separated romanization (Pinyin, Romaji, RR). Based on [ROMANIZE](../matcher_rs/process_map/ROMANIZE.txt).
-  * `你好` -> ` ni hao`
-  * `西安` -> ` xi an`
-* `ROMANIZE_CHAR`: Convert CJK characters to romanized form without boundary spaces. Based on [ROMANIZE](../matcher_rs/process_map/ROMANIZE.txt).
-  * `你好` -> `nihao`
-  * `西安` -> `xian`
-* `EMOJI_NORM`: Convert emoji to English words (CLDR short names) and strip modifiers. Based on [EMOJI_NORM](../matcher_rs/process_map/EMOJI_NORM.txt).
-  * `👍🏽` -> `thumbs_up`
-  * `🔥` -> `fire`
+Malformed tables, out-of-range integers and builds with no valid rules raise
+`ValueError`. Incorrect argument types raise `TypeError`. An index construction
+failure raises `RuntimeError`. IDs and transform masks must be integers, and booleans are rejected.
 
-You can combine these transformations as needed. Pre-defined combinations like `DELETE_NORMALIZE` and `VARIANT_NORM_DELETE_NORMALIZE` are provided for convenience.
-
-Be careful combining `ROMANIZE` and `ROMANIZE_CHAR`: they preserve different word boundaries, so the same input can behave like `xi` + `an` in one pipeline and `xian` in the other.
-
-## Error Handling
-
-- **Construction** (`SimpleMatcher(bytes)`): raises `ValueError` if the JSON is malformed or contains invalid `ProcessType` values. This is the only operation that can fail.
-- **Matching** (`is_match`, `process`, `batch_*`): infallible once the matcher is built. These methods never raise exceptions.
-
-## Contributing
-
-Contributions to `matcher_py` are welcome! If you find a bug or have a feature request, please open an issue on the [GitHub repository](https://github.com/Lips7/Matcher). If you would like to contribute code, please fork the repository and submit a pull request.
-
-## License
-
-`matcher_py` is licensed under the MIT OR Apache-2.0 license.
-
-## More Information
-
-For more details, visit the [GitHub repository](https://github.com/Lips7/Matcher).
+For type annotations, import `LiteralRule`, `ExpressionRule` or their union `RuleInput` from `matcher_py`. These describe the dictionaries accepted by `Matcher.from_rules`. Lists and tuples of either rule type are accepted. Batch queries take a sequence of strings such as `["a", "b"]` or `("a", "b")`. A single `str` raises `TypeError` even though Python treats it as a `Sequence[str]`.

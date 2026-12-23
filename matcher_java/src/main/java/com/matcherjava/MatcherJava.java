@@ -1,58 +1,49 @@
 package com.matcherjava;
 
-import com.matcherjava.extensiontypes.SimpleResult;
+import com.matcherjava.extensiontypes.Rule;
 
-/** Native entry points backed by the Rust matcher library. */
+/** JNI entry points. */
 final class MatcherJava {
-
   static {
-    try {
-      System.loadLibrary("matcher_java");
-    } catch (UnsatisfiedLinkError e) {
-      throw new ExceptionInInitializerError(e);
-    }
+    System.loadLibrary("matcher_java");
   }
 
   private MatcherJava() {}
 
-  public static native String textProcess(int processType, byte[] textBytes);
+  // Wire values must match Operation in the JNI library.
+  enum Operation {
+    FIND_ANY(0), MATCH_IDS(1), FIND(2), FIND_ALL(3);
 
-  public static native String[] reduceTextProcess(
-      int processType,
-      byte[] textBytes
-  );
+    final int value;
 
-  public static native long initSimpleMatcher(byte[] simpleTableBytes);
+    Operation(int value) {
+      this.value = value;
+    }
+  }
 
-  public static native boolean simpleMatcherIsMatch(
-      long matcherPtr,
-      byte[] textBytes
-  );
+  static native long create(byte[] table);
 
-  public static native SimpleResult[] simpleMatcherProcess(
-      long matcherPtr,
-      byte[] textBytes
-  );
+  static native long createRules(byte[] rules);
 
-  public static native SimpleResult simpleMatcherFindMatch(
-      long matcherPtr,
-      byte[] textBytes
-  );
+  static native void destroy(long pointer);
 
-  public static native boolean[] simpleMatcherBatchIsMatch(
-      long matcherPtr,
-      byte[][] textsBytes
-  );
+  static native byte[] serialize(long pointer);
 
-  public static native SimpleResult[][] simpleMatcherBatchProcess(
-      long matcherPtr,
-      byte[][] textsBytes
-  );
+  static native boolean isMatch(long pointer, byte[] text);
 
-  public static native SimpleResult[] simpleMatcherBatchFindMatch(
-      long matcherPtr,
-      byte[][] textsBytes
-  );
+  static native boolean[] batchIsMatch(long pointer, byte[][] texts);
 
-  public static native void dropSimpleMatcher(long matcherPtr);
+  static native long[] query(long pointer, byte[] text, int operation);
+
+  static native long[][] batchQuery(long pointer, byte[][] texts, int operation);
+
+  static native boolean[] batchIsMatchPacked(long pointer, byte[] texts);
+
+  static native long[][] batchQueryPacked(long pointer, byte[] texts, int operation);
+
+  static native long[] batchFindAny(long pointer, byte[][] texts);
+
+  static native long[] batchFindAnyPacked(long pointer, byte[] texts);
+
+  static native Rule rule(long pointer, long id);
 }
