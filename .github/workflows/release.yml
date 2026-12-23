@@ -15,13 +15,13 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - uses: dtolnay/rust-toolchain@nightly
       - uses: taiki-e/install-action@cargo-fuzz
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: just check-release "$GITHUB_REF_NAME"
 
   wheels:
@@ -36,14 +36,14 @@ jobs:
           - { runner: ubuntu-latest, target: x86_64, kind: musllinux }
           - { runner: ubuntu-24.04-arm, target: aarch64, kind: musllinux }
           - { runner: windows-latest, target: x64, kind: windows }
-          - { runner: macos-latest, target: aarch64, kind: macos }
+          - { runner: macos-15, target: aarch64, kind: macos }
         python: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: matcher_py
@@ -56,7 +56,7 @@ jobs:
         run: just smoke-wheel matcher_py/dist python
       - if: matrix.platform.kind == 'musllinux'
         run: just smoke-musllinux ${{ matrix.python }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: python-${{ matrix.platform.kind }}-${{ matrix.platform.target }}-${{ matrix.python }}
           path: matcher_py/dist/*.whl
@@ -66,9 +66,9 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Build and install the source distribution
@@ -78,7 +78,7 @@ jobs:
           python -m pip wheel --no-cache-dir --no-deps --no-build-isolation \
             --config-settings=build-args=--locked --wheel-dir "$RUNNER_TEMP/sdist-wheel" matcher_py/dist/*.tar.gz
           python -I scripts/release/smoke_wheel.py "$RUNNER_TEMP/sdist-wheel"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: python-sdist
           path: matcher_py/dist/*.tar.gz
@@ -88,17 +88,17 @@ jobs:
     needs: [wheels, sdist]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: python-*
           merge-multiple: true
           path: dist
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install twine
       - run: python -m twine check --strict dist/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: checked-distributions
           path: dist/*
@@ -108,7 +108,7 @@ jobs:
     needs: distributions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo publish --locked -p matcher_rs
         env:
@@ -118,11 +118,11 @@ jobs:
     needs: distributions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: checked-distributions
           path: dist
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install twine

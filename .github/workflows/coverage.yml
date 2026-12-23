@@ -20,7 +20,7 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
@@ -30,7 +30,7 @@ jobs:
           cache-on-failure: true
       - name: Install tarpaulin
         uses: taiki-e/install-action@cargo-tarpaulin
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - run: just coverage
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v4
