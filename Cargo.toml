@@ -12,10 +12,10 @@ edition = "2024"
 keywords = ["text", "string", "search", "pattern", "multi"]
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/Lips7/Matcher"
-version = "2.0.0-alpha.1"
+version = "1.0.0"
 
 [workspace.dependencies]
-matcher_rs = { path = "matcher_rs", version = "2.0.0-alpha.1" }
+matcher_rs = { path = "matcher_rs", version = "1.0.0" }
 sonic-rs = "0.5.12"
 
 [profile.release]

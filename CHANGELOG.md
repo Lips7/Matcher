@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-23
+
 ### API and bindings
 
 - Python dictionaries and JSON use the Rust rule schema. Both bindings use

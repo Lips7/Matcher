@@ -1,7 +1,7 @@
 [project]
 name = "matcher_py"
 description = "Python bindings for compiled Unicode text rules"
-version = "2.0.0a1"
+version = "1.0.0"
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = 'Foster Guo', email = "f975793771@gmail.com" }]

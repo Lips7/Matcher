@@ -245,7 +245,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "matcher_java"
-version = "2.0.0-alpha.1"
+version = "1.0.0"
 dependencies = [
  "jni",
  "matcher_rs",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "matcher_py"
-version = "2.0.0-alpha.1"
+version = "1.0.0"
 dependencies = [
  "matcher_rs",
  "pyo3",
@@ -262,7 +262,7 @@ dependencies = [
 
 [[package]]
 name = "matcher_rs"
-version = "2.0.0-alpha.1"
+version = "1.0.0"
 dependencies = [
  "aho-corasick",
  "daachorse",
