@@ -75,6 +75,28 @@ pub(super) fn select(literals: &[&str]) -> Plan {
     Plan::Auto
 }
 
+pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {
+    if literals.len() < 4 {
+        return false;
+    }
+    let mut bytes = 0usize;
+    let mut starts = 0u128;
+    for literal in literals {
+        if !literal.is_ascii()
+            || !literal.bytes().any(|byte| byte.is_ascii_alphabetic())
+            || literal.bytes().any(|byte| byte.is_ascii_uppercase())
+        {
+            return false;
+        }
+        bytes = bytes.saturating_add(literal.len());
+        if literals.len() <= 64 && bytes > 512 {
+            return false;
+        }
+        starts |= 1u128 << literal.as_bytes()[0];
+    }
+    starts.count_ones() >= 4
+}
+
 pub(super) fn folded_plan(literals: &[&str]) -> Option<Plan> {
     if literals.len() <= MAX_DFA_PATTERNS && dfa_fits(literals, true) {
         Some(Plan::Dfa)

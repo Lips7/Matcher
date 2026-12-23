@@ -10,18 +10,17 @@ mod batch;
 mod double_array;
 mod first;
 mod lanes;
-mod normalize;
+mod literal;
 mod pair;
 mod plan;
-mod probe;
 mod start;
 use backend::Backend;
 pub(crate) use batch::BatchDfa;
 use double_array::{Bytewise, Charwise};
 pub(crate) use first::EarlyIndex;
 pub(crate) use lanes::{MIN_BLOCK_BYTES, PlainBlocks};
-pub(crate) use normalize::NormalizeScan;
-use probe::failure_links;
+pub(crate) use literal::NormalizeScan;
+use literal::failure_links;
 use start::Start;
 
 pub(crate) enum Index {
@@ -124,10 +123,15 @@ impl Index {
             0
         };
         literals.swap(0, seed);
-        Ok((Self::build_with(literals, false, false, plan)?, seed))
+        let mut index = Self::build_with(literals, false, false, plan)?;
+        index.prepare_first(literals);
+        Ok((index, seed))
     }
 
     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
+        if !plan::ascii_fold_eligible(literals) {
+            return Ok(None);
+        }
         plan::folded_plan(literals)
             .map(|plan| Self::build_with(literals, false, true, plan))
             .transpose()
@@ -149,19 +153,13 @@ impl Index {
                 },
             });
         }
-        if let plan::Plan::Charwise(suffix) = plan
-            && let Some(index) = Charwise::build(literals, suffix)
-        {
-            return Ok(Self::Charwise(index));
-        }
-        if plan == plan::Plan::Bytewise
-            && let Some(index) = Bytewise::build(literals)
-        {
-            return Ok(Self::Bytewise(index));
-        }
-        if plan == plan::Plan::Dfa
-            && let Some(index) = Self::direct_dfa(literals, ascii_folded)
-        {
+        let selected = match plan {
+            plan::Plan::Charwise(suffix) => Charwise::build(literals, suffix).map(Self::Charwise),
+            plan::Plan::Bytewise => Bytewise::build(literals).map(Self::Bytewise),
+            plan::Plan::Dfa => Self::direct_dfa(literals, ascii_folded),
+            plan::Plan::Auto => None,
+        };
+        if let Some(index) = selected {
             return Ok(index);
         }
         let ac = AhoCorasickBuilder::new()
@@ -172,6 +170,26 @@ impl Index {
                 reason: error.to_string(),
             })?;
         Ok(Self::automaton(literals, Backend::Ac(ac)))
+    }
+
+    // Optional indexes must fit the DFA budget and support interleaved
+    // scans. A fallback automaton would duplicate the main index.
+    pub(crate) fn lane_dfa(words: &[&str]) -> Option<Box<Self>> {
+        if plan::select(words) != plan::Plan::Dfa {
+            return None;
+        }
+        let index = Self::direct_dfa(words, false)?;
+        index.batch_dfa()?;
+        Some(Box::new(index))
+    }
+
+    pub(crate) fn ascii_lanes(&self, ascii: &[&str]) -> Option<Box<Self>> {
+        if !matches!(self, Self::Charwise(i) if i.ascii_start())
+            || ascii.iter().any(|s| s.len() > lanes::MAX_OVERLAP_PATTERN)
+        {
+            return None;
+        }
+        Self::lane_dfa(ascii)
     }
 
     fn direct_dfa(literals: &[&str], ascii_folded: bool) -> Option<Self> {

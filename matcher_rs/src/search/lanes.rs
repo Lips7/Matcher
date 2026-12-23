@@ -12,7 +12,7 @@ use aho_corasick::{
 use super::{Backend, Index};
 
 pub(crate) const MIN_BLOCK_BYTES: usize = 4096;
-const MAX_OVERLAP_PATTERN: usize = 64;
+pub(super) const MAX_OVERLAP_PATTERN: usize = 64;
 const BLOCK: usize = 8192;
 const CAPACITY: usize = 512;
 
@@ -118,27 +118,6 @@ impl Index {
             }
         }
         None
-    }
-
-    pub(crate) fn ascii_lanes(&self, literals: &[&str]) -> Option<Box<Self>> {
-        if !matches!(self, Self::Charwise(i) if i.ascii_start()) {
-            return None;
-        }
-        // Sorted ASCII patterns form a prefix, preserving pattern IDs.
-        // No literal may straddle an ASCII/non-ASCII boundary.
-        let split = literals.partition_point(|s| s.as_bytes()[0].is_ascii());
-        let (ascii, other) = literals.split_at(split);
-        if !ascii
-            .iter()
-            .all(|s| s.is_ascii() && s.len() <= MAX_OVERLAP_PATTERN)
-            || other.iter().any(|s| s.bytes().any(|b| b.is_ascii()))
-            || super::plan::select(ascii) != super::plan::Plan::Dfa
-        {
-            return None;
-        }
-        let index = Self::direct_dfa(ascii, false)?;
-        index.batch_dfa()?;
-        Some(Box::new(index))
     }
 
     // Split only at changes of alphabet. No pattern can cross the cut.

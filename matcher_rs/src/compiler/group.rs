@@ -184,7 +184,6 @@ fn build_index(
         && rules
             .iter()
             .all(|&id| metadata[id].transform == Transform::NORMALIZE)
-        && ascii_fold_eligible(literals)
         && let Some(index) = Index::build_ascii_folded(literals)?
     {
         return Ok((index, true));
@@ -195,28 +194,6 @@ fn build_index(
         index.prepare_first(literals);
     }
     Ok((index, false))
-}
-
-fn ascii_fold_eligible(literals: &[&str]) -> bool {
-    if literals.len() < 4 {
-        return false;
-    }
-    let mut bytes = 0usize;
-    let mut starts = 0u128;
-    for literal in literals {
-        if !literal.is_ascii()
-            || !literal.bytes().any(|byte| byte.is_ascii_alphabetic())
-            || literal.bytes().any(|byte| byte.is_ascii_uppercase())
-        {
-            return false;
-        }
-        bytes = bytes.saturating_add(literal.len());
-        if literals.len() <= 64 && bytes > 512 {
-            return false;
-        }
-        starts |= 1u128 << literal.as_bytes()[0];
-    }
-    starts.count_ones() >= 4
 }
 
 #[cfg(test)]

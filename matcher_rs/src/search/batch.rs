@@ -12,17 +12,6 @@ pub(crate) struct BatchDfa<'a> {
 }
 
 impl Index {
-    // Keep the joint DFA only within the existing transition budget
-    // and only when it can actually interleave independent documents.
-    pub(crate) fn joined_batch(words: &[&str]) -> Option<Box<Self>> {
-        if super::plan::select(words) != super::plan::Plan::Dfa {
-            return None;
-        }
-        let index = Self::direct_dfa(words, false)?;
-        index.batch_dfa()?;
-        Some(Box::new(index))
-    }
-
     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
         match self {
             Self::Automaton {

@@ -11,23 +11,27 @@ pub(crate) struct SplitIndex {
     other: Box<PrefixIndex>,
 }
 
+// Sorted UTF-8 puts ASCII starts first. A literal containing both alphabets
+// could cross a run boundary and makes both split strategies invalid.
+pub(super) fn alphabet_boundary(words: &[&str]) -> Option<usize> {
+    if !words.first()?.is_ascii() || words.last()?.is_ascii() {
+        return None;
+    }
+    let split = words.partition_point(|w| w.as_bytes()[0].is_ascii());
+    let (ascii, other) = words.split_at(split);
+    (ascii.len() >= 2
+        && ascii.iter().all(|w| w.is_ascii())
+        && other.iter().all(|w| w.bytes().all(|b| !b.is_ascii())))
+    .then_some(split)
+}
+
 impl SplitIndex {
-    pub(super) fn build(words: &[&str]) -> Option<Box<Self>> {
-        if !words.first()?.is_ascii() || words.last()?.is_ascii() {
-            return None;
-        }
-        let split = words.partition_point(|w| w.as_bytes()[0].is_ascii());
+    pub(super) fn build(words: &[&str], split: usize) -> Option<Box<Self>> {
         let (ascii, other) = words.split_at(split);
-        if ascii.len() < 2
-            || !ascii.iter().all(|w| w.is_ascii())
-            || other.iter().any(|w| w.bytes().any(|b| b.is_ascii()))
-        {
-            return None;
-        }
         let other = PrefixIndex::build_at(other, split)?;
         let mut ascii = Index::build(ascii, false).ok()?;
         ascii.prepare_first(&words[..split]);
-        let joined = Index::joined_batch(words);
+        let joined = Index::lane_dfa(words);
         let early = if joined.is_none() {
             EarlyIndex::build(&ascii, &words[..split], 0)
         } else {

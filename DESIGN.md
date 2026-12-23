@@ -44,10 +44,11 @@ The [compiler](matcher_rs/src/compiler/mod.rs) records which rules subscribe to
 each term. It selects [existence and evaluation plans](matcher_rs/src/compiler/plan.rs)
 separately. A packed index can coexist with a general plan for the remaining rules.
 
-[Search](matcher_rs/src/search/plan.rs) chooses an index for each literal set.
-A single literal can use a substring finder. Larger sets can use a DFA or a
-bytewise or characterwise double array, with Aho-Corasick as the fallback.
-Dictionary shape and estimated table size guide the choice.
+The [packed compiler](matcher_rs/src/compiler/plain/mod.rs) checks whether
+any literal crosses an ASCII boundary before splitting the dictionary.
+[Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
+table size to select a finder, DFA or double array. [Index construction](matcher_rs/src/search/mod.rs)
+falls back to Aho-Corasick for the main scan and omits unsuitable auxiliary indexes.
 
 ## Execute for the requested result
 

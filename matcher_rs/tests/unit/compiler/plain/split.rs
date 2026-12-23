@@ -1,4 +1,4 @@
-use super::{super::PlainIndex, SplitIndex};
+use super::{super::PlainIndex, alphabet_boundary};
 use crate::{Matcher, Transform};
 
 fn words() -> Vec<String> {
@@ -94,11 +94,14 @@ fn split_matches_literal_search_and_batches() {
 
 #[test]
 fn mixed_alphabet_word_rejects_split() {
+    // Either side of the candidate boundary can contain a crossing term.
+    assert_eq!(alphabet_boundary(&["abc", "def", "中", "文"]), Some(2));
+    assert_eq!(alphabet_boundary(&["abc", "def中", "文"]), None);
     let mut words = words();
     words.push("中abc".into());
     let mut sorted: Vec<_> = words.iter().map(String::as_str).collect();
     sorted.sort_unstable();
-    assert!(SplitIndex::build(&sorted).is_none());
+    assert!(alphabet_boundary(&sorted).is_none());
     let matcher = matcher(&words);
     assert!(matches!(
         matcher.compiled.plain_rules().unwrap().scan,

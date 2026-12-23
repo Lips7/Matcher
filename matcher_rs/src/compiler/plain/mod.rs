@@ -17,6 +17,33 @@ pub(crate) enum PlainIndex {
     },
 }
 
+impl PlainIndex {
+    fn build(words: &mut [&str]) -> Result<(Self, usize), MatcherError> {
+        if let Some(prefix) = PrefixIndex::build(words) {
+            return Ok((Self::Prefix(prefix), 0));
+        }
+        // A split index and an auxiliary ASCII scanner need the same proof.
+        // Check the sorted dictionary once, before any prefilter seed swap.
+        let boundary = split::alphabet_boundary(words);
+        if let Some(at) = boundary
+            && let Some(split) = SplitIndex::build(words, at)
+        {
+            return Ok((Self::Split(split), 0));
+        }
+        let (index, seed) = Index::build_plain(words)?;
+        let ascii = boundary.and_then(|at| index.ascii_lanes(&words[..at]));
+        let early = crate::search::EarlyIndex::build(&index, words, seed);
+        Ok((
+            Self::Search {
+                index: Box::new(index),
+                ascii,
+                early,
+            },
+            seed,
+        ))
+    }
+}
+
 pub(crate) struct Derived {
     pub(crate) terms: Box<[u32]>,
     pub(crate) positive: usize,
@@ -53,31 +80,18 @@ impl PackedRules {
     ) -> Result<Self, MatcherError> {
         let patterns = specs.len() - derived.len();
         let mut literals: Vec<_> = specs[..patterns].iter().map(|s| s.text.as_ref()).collect();
-        let scan = if let Some(prefix) = PrefixIndex::build(&literals) {
-            PlainIndex::Prefix(prefix)
-        } else if let Some(split) = SplitIndex::build(&literals) {
-            PlainIndex::Split(split)
-        } else {
-            let (mut index, seed) = Index::build_plain(&mut literals)?;
-            index.prepare_first(&literals);
-            let ascii = index.ascii_lanes(&literals);
-            let early = crate::search::EarlyIndex::build(&index, &literals, seed);
+        let (scan, seed) = PlainIndex::build(&mut literals)?;
+        // Match the scanner's pattern order in both storage and derived rules.
+        if seed != 0 {
             specs.swap(0, seed);
-            if seed != 0 {
-                for term in derived.iter_mut().flat_map(|d| &mut d.terms) {
-                    if *term == 0 {
-                        *term = seed as u32;
-                    } else if *term == seed as u32 {
-                        *term = 0;
-                    }
+            for term in derived.iter_mut().flat_map(|d| &mut d.terms) {
+                if *term == 0 {
+                    *term = seed as u32;
+                } else if *term == seed as u32 {
+                    *term = 0;
                 }
             }
-            PlainIndex::Search {
-                early,
-                index: Box::new(index),
-                ascii,
-            }
-        };
+        }
         // Nominate each rule from its least shared positive term. Reuse
         // the frequency table as one-based posting heads.
         let mut heads = Vec::new();
