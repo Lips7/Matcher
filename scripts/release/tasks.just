@@ -1,8 +1,23 @@
+import '../common.just'
+
 # Update all package versions and the changelog. Pass --dry-run to preview.
 [group('release')]
 [positional-arguments]
 bump-version +args:
     {{script}} scripts/release/bump_version.py "$@"
+
+# Run against temporary copies so the committed corpus stays unchanged.
+[group('fuzz')]
+[working-directory('matcher_rs')]
+fuzz-smoke:
+    #!/bin/sh
+    set -eu
+    corpus_dir=$(mktemp -d)
+    trap 'rm -rf "$corpus_dir"' EXIT
+    cp -R fuzz/corpus/. "$corpus_dir/"
+    cargo +nightly fuzz run fuzz_matcher_new "$corpus_dir/fuzz_matcher_new" -- -runs=100
+    cargo +nightly fuzz run fuzz_transformed_queries "$corpus_dir/fuzz_transformed_queries" -- -runs=100
+    cargo +nightly fuzz run fuzz_counts "$corpus_dir/fuzz_counts" -- -runs=100
 
 # Validate the checked-out release commit before fuzzing and packaging.
 [group('release')]

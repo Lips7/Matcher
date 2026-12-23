@@ -1,3 +1,5 @@
+import '../common.just'
+
 suite := compile + " bench --locked -p matcher_rs --bench suite -- --focus"
 profiler := script + " scripts/perf/profile_run.py --runner " + quote(runner) + " --target-dir " + quote(target_dir)
 

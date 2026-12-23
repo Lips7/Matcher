@@ -1,34 +1,14 @@
-set windows-shell := ["bash", "-cu"]
+[windows]
+set shell := ["bash", "-cu"]
 
-# The checked-in maps use Python 3.13's Unicode database.
-scripts := "uv run --locked --project scripts --python 3.13"
-script := scripts + " --no-dev python"
+import 'scripts/common.just'
+
 generate_maps := scripts + " --only-group maps python scripts/maps/generate_process_map.py"
-
-# Forge is preferred; set MATCHER_BACKEND=llvm for Cargo.
-backend := env_var_or_default("MATCHER_BACKEND", "auto")
-forge := env_var_or_default("FORGE", env_var_or_default("HOME", "") / ".forge/bin/forge")
-runner := if backend == "llvm" {
-    "cargo"
-} else if backend == "forge" {
-    forge
-} else if backend == "auto" {
-    if path_exists(forge) == "true" { forge } else { "cargo" }
-} else {
-    error("MATCHER_BACKEND must be auto, forge, or llvm")
-}
-target_dir := absolute_path(if runner == "cargo" {
-    env_var_or_default("CARGO_TARGET_DIR", justfile_directory() / "target")
-} else {
-    env_var_or_default("FORGE_TARGET_DIR", justfile_directory() / "target/forge")
-})
-native_dir := target_dir / 'release'
-compile := 'env CARGO_TARGET_DIR=' + quote(target_dir) + ' ' + quote(runner)
 
 # Keep plain Cargo available to contributors without cargo-nextest.
 test_runner := if runner != "cargo" {
     "test --fast"
-} else if env_var_or_default("NEXTEST_PROFILE", "") == "ci" {
+} else if env("NEXTEST_PROFILE", "") == "ci" {
     "nextest run"
 } else if `command -v cargo-nextest || true` != "" {
     "nextest run"
@@ -65,6 +45,19 @@ lint: lint-check
 
 [group('development')]
 lint-check: fmt-check lint-rs lint-py lint-java lint-scripts docs check-maps check-wire test-scripts
+    @if command -v just-lsp >/dev/null; then just lint-just; fi
+
+# The analyzer exits successfully for warnings, so check its output too.
+[group('development')]
+lint-just:
+    #!/bin/sh
+    set -eu
+    for file in Justfile scripts/*.just scripts/*/*.just; do
+        if ! diagnostics=$(just-lsp analyze "$file" 2>&1) || [ -n "$diagnostics" ]; then
+            printf '%s\n' "$diagnostics" >&2
+            exit 1
+        fi
+    done
 
 [group('development')]
 lint-rs:
@@ -109,12 +102,6 @@ build-py: python-env
 python-env:
     cd matcher_py && uv sync --locked --no-install-project --inexact
 
-[group('build')]
-build-java:
-    {{compile}} build --locked --release -p matcher_java
-    mkdir -p target
-    printf '%s\n' {{quote('"-Djava.library.path=' + replace(native_dir, "\\", "/") + '"')}} > target/matcher-java.args
-
 [group('tests')]
 test: test-rs test-bindings test-scripts
 
@@ -124,12 +111,13 @@ test-quick:
     {{compile}} {{test_runner}} --locked -p matcher_rs --lib --tests
 
 [group('tests')]
-test-rs: (_suite "-p matcher_rs") (_suite "-p matcher_rs --features serde") (_suite "--workspace --all-features")
+test-rs: (_suite "-p matcher_rs") (_suite "-p matcher_rs --features serde") (_suite "--workspace --all-features" "-p matcher_rs --all-features")
 
 # Parallel runners need a separate doctest pass. Plain cargo test includes it.
-_suite flags:
+# Only the Rust library exposes doctests. Both bindings are cdylibs.
+_suite flags docs=flags:
     {{compile}} {{test_runner}} --locked {{flags}}
-    @if [ {{quote(test_runner)}} != test ]; then {{compile}} test --doc --locked {{flags}}; fi
+    @if [ {{quote(test_runner)}} != test ]; then {{compile}} test --doc --locked {{docs}}; fi
 
 [group('tests')]
 test-bindings: test-py test-java
@@ -141,18 +129,9 @@ test-py: build-py
 [group('tests')]
 test-java: (_java "test")
 
-_java goal: build-java
-    cd matcher_java && ./mvnw -Dmatcher.native.dir={{quote(native_dir)}} {{goal}}
-
 [group('tests')]
 check-wire:
     {{compile}} test --locked -p matcher_java --lib
-
-[group('tests')]
-test-scripts:
-    {{script}} scripts/release/bump_version.py --check
-    {{script}} -m unittest discover -s scripts/release
-    {{script}} -m unittest discover -s scripts/perf
 
 [group('tests')]
 coverage:
@@ -181,19 +160,6 @@ fuzz target="fuzz_matcher_new" *args="":
 [working-directory('matcher_rs')]
 fuzz-list:
     cargo fuzz list
-
-# Run against temporary copies so the committed corpus stays unchanged.
-[group('fuzz')]
-[working-directory('matcher_rs')]
-fuzz-smoke:
-    #!/bin/sh
-    set -eu
-    corpus_dir=$(mktemp -d)
-    trap 'rm -rf "$corpus_dir"' EXIT
-    cp -R fuzz/corpus/. "$corpus_dir/"
-    cargo +nightly fuzz run fuzz_matcher_new "$corpus_dir/fuzz_matcher_new" -- -runs=100
-    cargo +nightly fuzz run fuzz_transformed_queries "$corpus_dir/fuzz_transformed_queries" -- -runs=100
-    cargo +nightly fuzz run fuzz_counts "$corpus_dir/fuzz_counts" -- -runs=100
 
 import 'scripts/perf/tasks.just'
 import 'scripts/release/tasks.just'

@@ -79,8 +79,10 @@ after a fingerprint format change.
 
 Run `just test-quick` for the Rust core or `just test-rs` for the default,
 Serde and all-feature workspace suites, including doctests. `just verify`
-also checks the bindings, scripts and documentation. For a filtered run,
-use `cargo test -p matcher_rs FILTER` directly. The test recipes take no
+also checks the bindings, scripts and documentation. When `just-lsp` is
+installed, `just lint-check` and the pre-commit hook treat its Justfile
+diagnostics as errors. Run `just lint-just` to check task files alone.
+For a filtered run, use `cargo test -p matcher_rs FILTER` directly. The test recipes take no
 arguments so they can be combined with other recipes.
 
 Local tests use `forge test --fast` when Forge is installed. Set
