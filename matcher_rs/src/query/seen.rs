@@ -1,5 +1,7 @@
 #[derive(Default)]
 pub(crate) struct LiteralBits {
+    pub(super) rows: Vec<u32>,
+    pub(super) nominees: Vec<u32>,
     pub(super) rules: Bitmap,
     pub(super) facts: Bitmap,
 }

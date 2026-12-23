@@ -52,6 +52,25 @@ fn reset_rows<T>(results: &mut Vec<T>, offsets: &mut Vec<usize>, rows: usize) {
 }
 
 impl Matcher {
+    #[cfg(feature = "parallel")]
+    fn par_witness<'a, T: Default + Send>(
+        &self,
+        texts: &[&'a str],
+        fill: impl Fn(&[&'a str], &mut [T]) + Sync,
+    ) -> Vec<T> {
+        // Short raw witness queries often finish before a second worker
+        // can take a chunk. Bound the length prepass as well as the bytes.
+        if (16..=64).contains(&texts.len())
+            && self.compiled.raw_witness()
+            && texts.iter().map(|s| s.len() as u64).sum::<u64>() <= 8192
+        {
+            observe!(ParallelCalls);
+            observe!(SerialFallbacks);
+            return run(texts, fill);
+        }
+        par_run(texts, fill)
+    }
+
     // General queries share one scratch borrow per serial batch or Rayon chunk.
     fn batch_witness<T>(
         &self,
@@ -171,7 +190,7 @@ impl Matcher {
     /// Returns one existence result per input, in input order. Uses the current Rayon pool when
     /// parallel execution is worthwhile. Requires the `parallel` feature.
     pub fn par_batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
-        par_run(texts, |docs, out| self.batch_is_match_into(docs, out))
+        self.par_witness(texts, |docs, out| self.batch_is_match_into(docs, out))
     }
 
     #[cfg(feature = "parallel")]
@@ -187,7 +206,7 @@ impl Matcher {
     /// the current Rayon pool when parallel execution is worthwhile. Requires the `parallel`
     /// feature.
     pub fn par_batch_find_any(&self, texts: &[&str]) -> Vec<Option<RuleId>> {
-        par_run(texts, |docs, out| self.batch_find_any_into(docs, out))
+        self.par_witness(texts, |docs, out| self.batch_find_any_into(docs, out))
     }
 
     #[cfg(feature = "parallel")]

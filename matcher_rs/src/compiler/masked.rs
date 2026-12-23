@@ -7,19 +7,22 @@ use crate::{search::Index, syntax::UNCONDITIONAL};
 pub(crate) struct RuleMasks {
     // Indexed by pattern ID. The fourth lane contains all veto subscribers.
     patterns: Vec<[u64; 4]>,
-    initial: [u64; 3],
+    initial: [u64; 4],
     no_veto: u64,
 }
 
 impl RuleMasks {
     pub(crate) fn prove<const EXISTS: bool>(&self, index: &Index, view: &str) -> u64 {
-        let mut masks = [self.initial[0], self.initial[1], self.initial[2], 0];
+        let mut masks = self.initial;
         let found = index.group_ids(view, EXISTS && self.no_veto != 0, |term| {
             let hit = self.patterns[term];
             masks[0] |= hit[0];
             masks[1] |= hit[1];
             masks[2] |= hit[2];
             masks[3] |= hit[3];
+            if masks[3] == u64::MAX {
+                return ControlFlow::Break(0);
+            }
             // A veto-free rule is final as soon as its positive lanes agree.
             if EXISTS && self.no_veto != 0 {
                 let proved = masks[0] & masks[1] & masks[2] & self.no_veto;
@@ -85,7 +88,9 @@ impl Group {
                 *mask |= bit;
             }
         }
-        debug_assert_ne!(veto, 0);
+        if veto == 0 {
+            return None;
+        }
         let mut patterns = Vec::with_capacity(self.dispatch.len());
         for postings in &self.dispatch {
             let mut masks = [0u64; 4];
@@ -101,7 +106,9 @@ impl Group {
         let valid = u64::MAX >> (64 - n);
         Some(RuleMasks {
             patterns,
-            initial,
+            // Unused bits are already vetoed, so a full lane proves that
+            // every valid rule has been vetoed, including at n < 64.
+            initial: [initial[0], initial[1], initial[2], !valid],
             no_veto: valid & !veto,
         })
     }

@@ -5,6 +5,7 @@ use std::ops::{ControlFlow, Range};
 use super::PackedRules;
 
 pub(crate) struct PrefixIndex {
+    long_filter: bool,
     filter: Box<[u64]>,
     heads: Box<[u32]>,
     next: Box<[u32]>,
@@ -40,11 +41,22 @@ impl PrefixIndex {
         // A shared suffix can reject a whole document with one search.
         // With few distinct starts the character automaton stays cache-hot.
         let last = words[0].chars().next_back()?;
-        if words.iter().all(|word| word.ends_with(last))
-            || words
-                .chunk_by(|a, b| a.as_bytes()[..3] == b.as_bytes()[..3])
-                .nth((words.len() / 4).min(1024) - 1)
-                .is_none()
+        if words.iter().all(|word| word.ends_with(last)) {
+            return None;
+        }
+        let target = (words.len() / 4).min(1024);
+        let distinct = |width| {
+            words
+                .chunk_by(|a, b| a.as_bytes()[..width] == b.as_bytes()[..width])
+                .take(target)
+                .count()
+        };
+        let initials = distinct(3);
+        let long_filter = initials < target;
+        // With clustered initials, require diverse pairs and probe nine
+        // bytes to reject near misses that share the first two scalars.
+        if long_filter
+            && (initials < 128 || words.iter().any(|w| w.len() < 9) || distinct(6) < target)
         {
             return None;
         }
@@ -53,6 +65,7 @@ impl PrefixIndex {
             return None;
         }
         let mut result = Self {
+            long_filter,
             filter: vec![0; size / 2].into_boxed_slice(),
             heads: vec![0; size * 16].into_boxed_slice(),
             // Global ordinals keep verification identical for split and pure indexes.
@@ -64,12 +77,13 @@ impl PrefixIndex {
         for (id, word) in words.iter().enumerate().rev() {
             let b = word.as_bytes();
             let short = result.hash(short_key(b));
-            result.filter[short / 64] |= 1 << (short % 64);
             let key = if b.len() >= 9 {
                 result.hash(long_key(b))
             } else {
                 short
             };
+            let probe = if long_filter { key } else { short };
+            result.filter[probe / 64] |= 1 << (probe % 64);
             let bucket = key >> 1;
             counts[bucket] += 1;
             if counts[bucket] > 64 {
@@ -116,8 +130,28 @@ impl PrefixIndex {
         &self,
         rules: &PackedRules,
         text: &str,
+        hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        if self.long_filter {
+            self.scan::<9, B>(rules, text, hit)
+        } else {
+            self.scan::<6, B>(rules, text, hit)
+        }
+    }
+
+    fn scan<const WIDTH: usize, B>(
+        &self,
+        rules: &PackedRules,
+        text: &str,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
+        let probe = |b: &[u8]| {
+            self.hash(if WIDTH == 9 {
+                long_key(b)
+            } else {
+                short_key(b)
+            })
+        };
         let bytes = text.as_bytes();
         if bytes.len() >= 256 && bytes[0].is_ascii() && text.is_ascii() {
             return ControlFlow::Continue(());
@@ -125,7 +159,7 @@ impl PrefixIndex {
         let mut verify = |pos: usize, short: usize| {
             let tail = &bytes[pos..];
             let short = short >> 1;
-            let long = if tail.len() >= 9 {
+            let long = if WIDTH == 6 && tail.len() >= 9 {
                 self.hash(long_key(tail)) >> 1
             } else {
                 short
@@ -147,7 +181,7 @@ impl PrefixIndex {
             ControlFlow::Continue(())
         };
         let mut pos = 0;
-        while pos + 6 <= bytes.len() {
+        while pos + WIDTH <= bytes.len() {
             if bytes[pos] >> 4 != 14 {
                 // Skip long ASCII runs without decoding individual bytes.
                 pos += if bytes.len() - pos >= 64 && bytes[pos..pos + 64].is_ascii() {
@@ -158,10 +192,12 @@ impl PrefixIndex {
                 continue;
             }
             // Four consecutive three-byte scalars give four independent
-            // lookups. Each needs six readable bytes, including the last.
-            if pos + 15 <= bytes.len() && [3, 6, 9].into_iter().all(|i| bytes[pos + i] >> 4 == 14) {
-                let block = &bytes[pos..pos + 15];
-                let keys = [0, 3, 6, 9].map(|i| self.hash(short_key(&block[i..])));
+            // lookups. The last probe also needs a full key.
+            if pos + 9 + WIDTH <= bytes.len()
+                && [3, 6, 9].into_iter().all(|i| bytes[pos + i] >> 4 == 14)
+            {
+                let block = &bytes[pos..pos + 9 + WIDTH];
+                let keys = [0, 3, 6, 9].map(|i| probe(&block[i..]));
                 let flags = keys.map(|key| self.possible(key));
                 if flags.into_iter().fold(0, |a, b| a | b) != 0 {
                     for i in 0..4 {
@@ -172,7 +208,7 @@ impl PrefixIndex {
                 }
                 pos += 12;
             } else {
-                let key = self.hash(short_key(&bytes[pos..]));
+                let key = probe(&bytes[pos..]);
                 if self.possible(key) != 0 {
                     verify(pos, key)?;
                 }

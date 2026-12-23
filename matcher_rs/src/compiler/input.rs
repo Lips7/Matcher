@@ -120,8 +120,20 @@ impl InputPlan {
             return Self::Separate;
         }
         let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
-        match Group::build(Transform::NONE, (0..rules.len()).collect(), parsed, rules) {
-            Ok(group) => Self::Identity(Box::new((bits, group))),
+        let shared = groups.iter().any(|g| g.has_companion);
+        match Group::build(
+            Transform::NONE,
+            (0..rules.len()).collect(),
+            parsed,
+            rules,
+            shared,
+        ) {
+            Ok(mut group) => {
+                if let Some(plan) = group.local_plan(parsed) {
+                    group.plan = plan;
+                }
+                Self::Identity(Box::new((bits, group)))
+            }
             Err(_) => Self::Separate,
         }
     }
@@ -142,14 +154,18 @@ const MAX_IDENTITY_BYTES: usize = 64;
 
 impl Compiled {
     #[inline]
-    pub(super) fn input_groups(&self, text: &str) -> &[Group] {
+    pub(super) fn input_groups(&self, text: &str, mask: Option<u16>) -> &[Group] {
         match &self.input {
             InputPlan::Filter(filter) if !filter.possible(text) => {
                 observe!(FilterRejects);
                 &[]
             }
             InputPlan::Identity(pair)
-                if text.len() <= MAX_IDENTITY_BYTES && !crate::views::may_change(text, pair.0) =>
+                if text.len() <= MAX_IDENTITY_BYTES
+                    && !mask.map_or_else(
+                        || crate::views::may_change(text, pair.0),
+                        |mask| mask & pair.0 != 0,
+                    ) =>
             {
                 observe!(IdentityGroups);
                 std::slice::from_ref(&pair.1)
@@ -168,7 +184,7 @@ impl Compiled {
         mask: Option<u16>,
     ) -> impl Iterator<Item = &'a Group> {
         let mut delete_unchanged = None;
-        self.input_groups(text).iter().filter(move |group| {
+        self.input_groups(text, mask).iter().filter(move |group| {
             let pipeline = group.pipeline;
             // A combined DELETE pipeline has a companion without DELETE.
             // DELETE runs first, so this check is shared by all companions.

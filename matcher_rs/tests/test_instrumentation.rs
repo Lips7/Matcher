@@ -49,5 +49,20 @@ fn counts_only_the_requested_pass() {
         reset();
         let _ = matcher.par_batch_is_match(&[text; 2]);
         assert_eq!(snapshot()["SerialFallbacks"], 1);
+
+        let raw = Matcher::builder()
+            .add_literal(1, Transform::NONE, "tag")
+            .add_literal(2, Transform::NONE, "other")
+            .build()
+            .unwrap();
+        pool.install(|| {
+            reset();
+            assert_eq!(raw.par_batch_find_any(&[text; 32]), [Some(1); 32]);
+            assert_eq!(snapshot()["SerialFallbacks"], 1);
+            reset();
+            let long = "x".repeat(8192);
+            assert_eq!(raw.par_batch_is_match(&[long.as_str(); 32]), [false; 32]);
+            assert_eq!(snapshot()["WorkerChunks"], 4);
+        });
     }
 }

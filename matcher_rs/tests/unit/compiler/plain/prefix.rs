@@ -82,6 +82,41 @@ fn prefix_matches_literal_search() {
 }
 
 #[test]
+fn clustered_initials_use_full_keys_and_preserve_tail_matches() {
+    let words: Vec<_> = (0..1024)
+        .map(|i| {
+            let first = char::from_u32(0x4e00 + i % 128).unwrap();
+            let second = char::from_u32(0x5200 + i / 128).unwrap();
+            let third = char::from_u32(0x5400 + i % 31).unwrap();
+            format!("{first}{second}{third}")
+        })
+        .collect();
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, word)| {
+            b.add_literal(i as u32, Transform::NONE, word)
+        })
+        .build()
+        .unwrap();
+    let crate::compiler::PlainIndex::Prefix(index) = &matcher.compiled.plain_rules().unwrap().scan
+    else {
+        panic!("expected a prefix index");
+    };
+    assert!(index.long_filter);
+    for padding in 0..8 {
+        let prefix = format!("🙂{}{}错", "词".repeat(padding), &words[42][..6]);
+        assert!(!matcher.is_match(&prefix));
+        let text = format!("{prefix}{}", words[42]);
+        assert_eq!(matcher.match_ids(&text), [42]);
+        assert_eq!(
+            matcher.find(&text).unwrap().range(),
+            prefix.len()..text.len()
+        );
+    }
+}
+
+#[test]
 fn rejects_unselective_or_ineligible_dictionaries() {
     let shared: Vec<_> = (0..128).map(|i| format!("中文词{i:03}")).collect();
     let words: Vec<_> = shared.iter().map(String::as_str).collect();

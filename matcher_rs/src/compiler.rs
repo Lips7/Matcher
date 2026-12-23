@@ -66,6 +66,7 @@ impl CompiledRule {
 
 pub(crate) struct Group {
     pub pipeline: Transform,
+    has_companion: bool,
     ascii_folded: bool,
     emoji_inert: bool,
     pub rules: Vec<RuleIndex>,
@@ -84,6 +85,10 @@ enum GroupPlan {
     Shift(Box<crate::views::Shift>),
     Literals(Option<crate::views::RomanizedTokens>),
     SingleLiteral(Option<crate::views::RomanizedToken>),
+    Local {
+        masks: Option<Box<RuleMasks>>,
+        anchors: Option<Box<AnchorPlan>>,
+    },
     Segments,
     DirectMajority,
 }
@@ -146,6 +151,10 @@ impl Group {
         self.index.heap_bytes()
             + match &self.plan {
                 GroupPlan::Shift(plan) => size_of_val(&**plan),
+                GroupPlan::Local { masks, anchors } => {
+                    masks.as_deref().map_or(0, RuleMasks::heap_bytes)
+                        + anchors.as_deref().map_or(0, AnchorPlan::heap_bytes)
+                }
                 _ => 0,
             }
             + self.romanized_token().map_or(0, |token| token.heap_bytes())
@@ -255,7 +264,7 @@ impl Compiled {
     fn build_general(specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         let mut rules = Vec::with_capacity(specs.len());
         let mut parsed = Vec::with_capacity(specs.len());
-        let mut pipelines = BTreeMap::<Transform, Vec<usize>>::new();
+        let mut pipelines = BTreeMap::<Transform, (Vec<usize>, bool)>::new();
         let mut has_vetoes = false;
         let mut cross_view_segment_id = 1usize;
         let mut skipped = SkippedRules::default();
@@ -306,9 +315,13 @@ impl Compiled {
                 has_negative,
                 cross_view_base,
             });
-            pipelines.entry(primary).or_default().push(index);
+            let (members, shared) = pipelines.entry(primary).or_default();
+            members.push(index);
             if let Some(other) = companion {
-                pipelines.entry(other).or_default().push(index);
+                *shared = true;
+                let (members, shared) = pipelines.entry(other).or_default();
+                members.push(index);
+                *shared = true;
             }
             parsed.push(segments);
         }
@@ -317,8 +330,14 @@ impl Compiled {
             return Err(skipped.first_error.unwrap_or(MatcherError::EmptyPatterns));
         }
         let mut groups = Vec::with_capacity(pipelines.len());
-        for (pipeline, group_rules) in pipelines {
-            groups.push(Group::build(pipeline, group_rules, &parsed, &rules)?);
+        for (pipeline, (group_rules, shared)) in pipelines {
+            groups.push(Group::build(
+                pipeline,
+                group_rules,
+                &parsed,
+                &rules,
+                shared,
+            )?);
         }
         let literal_exists = groups.iter().all(Group::literal_only);
         let input = InputPlan::build(&groups, &parsed, &rules);
@@ -326,7 +345,7 @@ impl Compiled {
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let existence_plan = ExistencePlan::build(&groups, literal_exists, &shared_prefixes);
         let evaluation_plan =
-            EvaluationPlan::build(&groups, &rules, &parsed, literal_exists, has_vetoes);
+            EvaluationPlan::build(&mut groups, &rules, &parsed, literal_exists, has_vetoes);
         Ok(Self {
             rules: RuleStore::General(rules),
             input,

@@ -38,9 +38,8 @@ impl AnchorPlan {
 
 impl Group {
     pub(super) fn anchor_plan(&self, parsed: &[Vec<crate::syntax::Segment>]) -> Option<AnchorPlan> {
-        const MIN_FANOUT: usize = 64;
         let max_fanout = self.dispatch.iter().map(|range| range.len()).max()?;
-        if max_fanout < MIN_FANOUT || self.literal_only() {
+        if max_fanout < 8 || self.literal_only() {
             return None;
         }
         let mut terms = vec![usize::MAX; self.segments.len()];

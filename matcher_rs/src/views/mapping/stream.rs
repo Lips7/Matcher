@@ -1,3 +1,5 @@
+use std::ops::ControlFlow;
+
 use super::{DELETE, NORMALIZE, Transform};
 use aho_corasick::{Anchored, automaton::Automaton, dfa::DFA};
 
@@ -64,8 +66,8 @@ impl Transform {
         delete: &DFA,
         normalize: &DFA,
         text: &str,
-        hit: &mut dyn FnMut(Self, usize, &str, usize, usize),
-    ) {
+        mut hit: impl FnMut(Self, usize, &str, usize, usize) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
         const { assert!(DELETE.values.is_empty()) };
         let root_d = delete.start_state(Anchored::No).expect("unanchored DFA");
         let root_n = normalize.start_state(Anchored::No).expect("unanchored DFA");
@@ -82,8 +84,9 @@ impl Transform {
                         &text[..end],
                         skip,
                         dfa.pattern_len(id),
-                    );
+                    )?;
                 }
+                ControlFlow::Continue(())
             };
             if ch.is_ascii() {
                 let byte = ch as u8;
@@ -93,10 +96,10 @@ impl Transform {
                     d = delete.next_state(Anchored::No, d, byte);
                 }
                 if keep && delete.is_match(d) {
-                    report(Self::DELETE, delete, d, 0);
+                    report(Self::DELETE, delete, d, 0)?;
                 }
                 if normalize.is_match(n) {
-                    report(Self::NORMALIZE, normalize, n, 0);
+                    report(Self::NORMALIZE, normalize, n, 0)?;
                 }
                 continue;
             }
@@ -109,12 +112,13 @@ impl Transform {
                 for (i, byte) in value.bytes().enumerate() {
                     n = normalize.next_state(Anchored::No, n, byte);
                     if normalize.is_match(n) {
-                        report(Self::NORMALIZE, normalize, n, value.len() - i - 1);
+                        report(Self::NORMALIZE, normalize, n, value.len() - i - 1)?;
                     }
                 }
             } else {
                 n = root_n;
             }
         }
+        ControlFlow::Continue(())
     }
 }

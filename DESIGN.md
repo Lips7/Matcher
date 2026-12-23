@@ -121,25 +121,41 @@ in ID order, so equal source ranges choose the smallest ID. The packed
 compiler stores original text and uses a bit per entry to distinguish literal
 inputs from expressions, omitting the bitmap for expression-only dictionaries.
 The packed store owns its search plan directly. Its main index has one
-pattern per distinct raw literal and no subscriber lists.
+pattern per distinct raw literal.
 
-With unique rule IDs and at least 4096 input rules, the compiler may keep
-up to eight exceptions in a separate general plan. Repeated raw literals
-leave the smallest ID in the main index. Each positive alternative of a
+For dictionaries with unique IDs and at least 128 rules, the compiler
+can keep the packed index with up to 20% exceptions by total rule count.
+The compiler partitions these exceptions in place. Rules fully derivable
+from raw hits stay with the main index even if other rules need a scan.
+Only the remaining rules count toward the scan budget. Normalize literals
+alone can use the full allowance. Other remainders have a smaller budget
+of one rule per 512 inputs because they can require a second full scan.
+Repeated raw literals leave the smallest ID in the main index.
+Each positive alternative of a
 raw exception must also have a lower-ID literal in that index. A proof
 starts at one of these occurrences, so a literal always beats or ties
 its span and wins any ID tie. Independent raw expressions retain the
 shared general scanner. Transformed rules can compete from a separate view.
 
-If every exception is covered, only exhaustive queries with a main hit
-need the general plan. Otherwise each plan can supply a witness and
+When each condition has one unguarded indexed term and a threshold
+of one, including all vetoes, the compiler stores
+pattern indices instead of building another scanner. Each rule is linked
+to its least shared positive term. An exhaustive query records the output
+slot of each first hit and nominates the linked rules. It checks nominees
+after the scan so late vetoes still apply. Slot lookup verifies the rule ID
+in the current output row, allowing reuse across documents and dictionaries
+without clearing the slot table. ID queries need no source intervals.
+
+For a separate general remainder whose positives are all covered, only
+exhaustive queries with a main hit need that plan. Otherwise each plan
+can supply a witness and
 `find` compares their winners. For an unguarded Normalize literal group
 without deletions, each output byte can consume at most four source bytes.
 The main winner's start plus four times the maximum pattern length then
 bounds the competing scan. At start zero, the winner's end suffices.
 Disjoint rule IDs allow appending both result sets after releasing each
-scratch borrow. Batch queries use this same per-document path when a
-remainder exists. One sorted ID index covers both sets of metadata.
+scratch borrow. Batch queries use this same per-document path for both
+derived results and separate remainders. One sorted ID index covers all metadata.
 
 Compilation separates three decisions.
 
@@ -151,7 +167,11 @@ Compilation separates three decisions.
 
 [Query plan selection](matcher_rs/src/compiler/plan.rs) runs once at build time. In
 priority order, the evaluator uses unconditional literal rules, a single group
-without vetoes, a deferred single veto, anchors, rule masks or general evaluation. A
+without vetoes, a deferred single veto, rule masks with optional positional
+anchors, standalone anchors or general evaluation. In a mixed dictionary each
+group whose rules have no companion view can choose masks for IDs and anchors
+for positions independently. Groups with shared rules keep the general
+evaluator so a later view can still contribute a positive or a veto. A
 group containing only unconditional single-positive segments can point directly to
 rules even when another group needs segment counters. Pattern IDs are local to an
 index. Subscriber ranges map them to local rules or segments, and the group maps
@@ -166,7 +186,9 @@ identity offsets, including ASCII input searched by a folded index.
 For `find`, the earliest indexed occurrence bounds every possible proof.
 If its first subscriber is direct, no other proof can have an earlier start,
 a shorter end at that start, or a better rule tie. Otherwise the general
-evaluator decides. Block scans emit overlapping hits in end-byte order.
+evaluator decides. For raw rules it resumes at the scalar immediately before
+the earliest occurrence to preserve left-boundary checks. No positive or
+veto term can start earlier. Block scans emit overlapping hits in end-byte order.
 Mixed groups stage direct hits in query scratch and restart with a fresh epoch
 on any conditional subscriber. This keeps partial results out of caller buffers.
 Position queries for all rules still evaluate all required evidence.
@@ -241,9 +263,11 @@ evaluation.
 
 Otherwise, for distinct rule pipelines, an optional identity group indexes parsed
 terms together, subject to a limit of 524,288 original postings. For inputs up to 64
-bytes, a source transformation check can prove all views identical. One scan then
-supplies the evidence without counting the same view twice. A possible change or
-failed optional build keeps separate views.
+bytes, a source transformation check can prove all views identical. If shared
+prefix processing already computed the source mask, this check reuses it.
+One scan then supplies the evidence without counting the same view twice. The compiler
+evaluates masks and anchors again on the merged postings when no rule
+has a companion. A possible change or failed optional build keeps separate views.
 
 With separate groups, a short source unchanged through Delete can skip a combined
 Delete pipeline already covered by its companion. Pure Delete can own rules alone
@@ -294,10 +318,12 @@ The [prefix index](matcher_rs/src/compiler/plain/prefix.rs) takes 128 through
 three-byte UTF-8 scalars. For N entries rounded up to a power of two it uses
 32N filter bits, 16N bucket heads and one link per literal. Heads and links
 are 32-bit indices. Construction falls back to the ordinary planner when
-a chain would exceed 64 entries, all words end in the same scalar or
-the number of distinct first scalars is below min(1024, floor(count / 4)).
-These dictionaries can benefit from suffix filtering or a compact active
-set of character transitions.
+a chain would exceed 64 entries or all words end in the same scalar.
+The six-byte filter requires at least min(1024, floor(count / 4)) distinct
+first scalars. When fewer initials occur, a nine-byte filter can still
+qualify with at least 128 initials, enough distinct first scalar pairs to
+meet that same target and no literal shorter than nine bytes. It checks
+only the nine-byte bucket, rejecting common two-scalar prefixes earlier.
 
 Four adjacent starts can probe the six-byte filter independently. A possible
 hit checks the six-byte bucket for short words and the nine-byte bucket for
@@ -470,14 +496,15 @@ maximum pattern length for an earlier start or a tie. All-position queries
 recover a source range once per distinct pattern using a reusable bitmap.
 On long inputs, an ASCII sample in the middle favors the existing parallel
 lanes for exhaustive Normalize queries and for Delete when the sample
-contains no deletions. Sampling affects only plan selection. ID queries,
-guarded rules and other backends keep their existing evaluators.
+contains no deletions. Sampling affects only plan selection.
 
-For all-position queries, adjacent Delete and Normalize groups share a
+For all-position and all-ID queries, adjacent Delete and Normalize groups share a
 UTF-8 traversal when both select streaming DFAs. Each ASCII byte advances
 the two states independently. A deleted byte leaves the Delete state
 unchanged and cannot re-emit its previous match. The groups have disjoint
-pattern ranges in the same bitmap. First-position queries keep separate
+pattern ranges in the same bitmap for positions. ID queries deduplicate
+rule IDs without computing source ranges. The pair stops once all its
+patterns or required IDs have been found. First-position queries keep separate
 scans so each group can stop as soon as its winner is known.
 
 Direct postings serve unconditional single-positive rules with threshold one,
@@ -486,8 +513,10 @@ thresholds and merges satisfied segment IDs across views. Boundary guards are
 checked in the searched view.
 
 For high subscriber fanout, an anchor plan selects the least-shared required
-term per rule. Each rule must belong to exactly one view, and every group must
-qualify. Segments have one unguarded term, with a common threshold across
+term per rule. Every rule in the group must belong to exactly one view.
+The busiest term must have at least eight subscribers and the busiest
+anchor must have at most a quarter of that fanout.
+Segments have one unguarded term, with a common threshold across
 subscribers of that term. The scanner counts once per term, nominates rules
 when an anchor reaches its threshold and verifies all positives and vetoes.
 A single positive with no veto can answer an existence query immediately.
@@ -507,11 +536,14 @@ Rules with companion views retain general evidence aggregation.
 
 A [mask plan](matcher_rs/src/compiler/masked.rs) can
 handle 4–64 rules in one view with up to three positive columns and one veto column.
-Alternatives share a column and unused positive slots start satisfied. Intersecting
+Alternatives share a column and unused positive slots start satisfied.
+Unused rule bits start vetoed, so an all-ones veto column ends the current
+group immediately. Other groups can still produce matches. Intersecting
 positive columns and removing vetoes yields the result. Guards, repeated thresholds,
 wider conjunctions and position queries use other paths. Only existence
 queries with a veto-free rule need serial early exit. Other mask scans
 consume pattern IDs from the same lane planner as anchor scans.
+Masks and positional anchors use the same scanner when both apply.
 
 [Position proofs](matcher_rs/src/query/position.rs) are ordered by original `(start,
 end, rule ID)`. A proof spans its required positive evidence. Earliest
@@ -572,7 +604,9 @@ rows. Lane offsets include any skipped ASCII prefix.
 
 The optional `parallel` feature exposes `par_batch_*` through the current Rayon
 pool. Ordinary batch calls remain single-threaded. Small batches below 16 documents
-or a single-worker pool use the sequential kernel. Output slots preserve document
+or a single-worker pool use the sequential kernel. For existence and any-ID
+queries on raw packed or direct-majority plans, up to 64 documents totaling
+at most 8 KiB also run serially. Output slots preserve document
 order. Applications can select a pool with `pool.install(...)`. Matcher creates no
 private pool.
 

@@ -33,10 +33,14 @@ fn masked_limits_and_priorities() {
     assert!(compile(&words(65)).rule_masks().is_none());
     let direct = (0..4).map(|i| format!("p{i}&q{i}")).collect::<Vec<_>>();
     assert!(compile(&direct).direct_proofs());
-    let anchored = (0..64)
-        .map(|i| format!("common&tag{i:02}~blocked"))
-        .collect::<Vec<_>>();
-    assert!(compile(&anchored).anchor_plan().is_some());
+    for n in [32, 63, 64, 65] {
+        let shared = (0..n)
+            .map(|i| format!("common&tag{i:02}~blocked"))
+            .collect::<Vec<_>>();
+        let compiled = compile(&shared);
+        assert!(compiled.anchor_plan().is_some());
+        assert_eq!(compiled.rule_masks().is_some(), n <= 64);
+    }
     let mut invalid = words(4);
     for expr in ["a&b&c&d~x", "a{2,}~x", r"\ba\b&b~x"] {
         invalid[0] = expr.to_owned();
@@ -137,4 +141,73 @@ fn masked_high_bit_and_veto() {
     assert!(!matcher.is_match(&late));
     assert_eq!(matcher.find_any(&late), None);
     assert!(ids(&late).is_empty());
+}
+
+#[test]
+fn masked_veto_saturation_at_rule_count_boundaries() {
+    for n in [4, 64] {
+        let rules = words(n);
+        assert!(compile(&rules).rule_masks().is_some());
+        let matcher = rules
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, rule)| {
+                b.add_expression(id as u32, Transform::NONE, rule)
+            })
+            .build()
+            .unwrap();
+        let mut text = String::new();
+        for id in 0..n {
+            text.push_str(&format!("p{id:02} q{id:02} "));
+        }
+        for id in 0..n - 1 {
+            text.push_str(&format!("v{id:02} "));
+        }
+        assert_eq!(matcher.match_ids(&text).to_vec(), [n as u32 - 1]);
+        assert!(matcher.is_match(&text));
+        text.push_str(&format!("v{:02}", n - 1));
+        assert!(matcher.match_ids(&text).is_empty());
+        assert!(!matcher.is_match(&text));
+        assert_eq!(matcher.find_any(&text), None);
+        let veto_first = format!("{text} p00 q00");
+        assert!(matcher.match_ids(&veto_first).is_empty());
+    }
+}
+
+#[test]
+fn masked_saturation_preserves_other_rules_and_groups() {
+    let rules = ["p00&q00~v00", "p01&q01~v01", "p02&q02~v02", "p03&q03"];
+    assert!(compile(&rules.map(str::to_owned)).rule_masks().is_some());
+    let builder = || {
+        rules
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, rule)| {
+                b.add_expression(id as u32, Transform::NONE, *rule)
+            })
+    };
+    let single = builder().build().unwrap();
+    let text = "p00 q00 p01 q01 p02 q02 p03 q03 v00 v01 v02";
+    assert_eq!(single.match_ids(text).to_vec(), [3]);
+    assert!(single.is_match(text));
+
+    let multi = words(4)
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, rule)| {
+            b.add_expression(id as u32, Transform::NONE, rule.as_str())
+        })
+        .add_literal(10, Transform::NORMALIZE, "extra")
+        .build()
+        .unwrap();
+    assert!(
+        multi
+            .compiled
+            .groups
+            .iter()
+            .any(|g| g.local_masks().is_some())
+    );
+    let text = "p00 q00 p01 q01 p02 q02 p03 q03 v00 v01 v02 v03 ＥＸＴＲＡ";
+    assert_eq!(multi.match_ids(text).to_vec(), [10]);
+    assert!(multi.is_match(text));
 }

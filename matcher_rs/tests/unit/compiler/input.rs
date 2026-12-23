@@ -13,7 +13,7 @@ fn filter_requires_a_witness_in_any_eligible_view() {
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
-    assert!(matcher.compiled.input_groups("xyz").is_empty());
+    assert!(matcher.compiled.input_groups("xyz", None).is_empty());
     let texts = [
         "xyz",
         "天气",

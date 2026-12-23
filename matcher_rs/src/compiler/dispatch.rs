@@ -7,6 +7,15 @@ use crate::{
 };
 
 impl Compiled {
+    #[cfg(feature = "parallel")]
+    pub(crate) fn raw_witness(&self) -> bool {
+        if let Some(rules) = self.plain_rules() {
+            return rules.covered || rules.remainder.is_none();
+        }
+        matches!(self.groups.as_slice(), [group] if group.pipeline == Transform::NONE
+            && matches!(group.plan, GroupPlan::DirectMajority))
+    }
+
     // Other views can change offsets and require cross-group tie breaking.
     pub(crate) fn direct_majority_identity(&self, text: &str) -> Option<&Group> {
         let [group] = self.groups.as_slice() else {
@@ -55,7 +64,7 @@ impl Group {
         )
     }
 
-    pub(crate) fn position_dfa<const FIRST: bool>(
+    pub(crate) fn stream_dfa<const FIRST: bool>(
         &self,
         text: &str,
     ) -> Option<&aho_corasick::dfa::DFA> {
@@ -324,7 +333,7 @@ impl Group {
             | GroupPlan::SingleLiteral(_)
             | GroupPlan::Shift(_)
             | GroupPlan::Stream => super::LocalRuleIndex(posting.target),
-            GroupPlan::Segments | GroupPlan::DirectMajority => {
+            GroupPlan::Local { .. } | GroupPlan::Segments | GroupPlan::DirectMajority => {
                 self.segments[posting.target].local_rule
             }
         };

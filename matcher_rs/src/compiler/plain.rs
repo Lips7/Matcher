@@ -17,7 +17,15 @@ pub(crate) enum PlainIndex {
     },
 }
 
+pub(crate) struct Derived {
+    pub(crate) terms: Box<[u32]>,
+    pub(crate) positive: usize,
+    pub(crate) next: u32,
+}
+
 pub(crate) struct PackedRules {
+    pub(crate) derived: Vec<Derived>,
+    pub(crate) heads: Vec<u32>,
     pub(crate) scan: PlainIndex,
     // The remainder always uses the general compiler, so nesting stops here.
     pub(crate) remainder: Option<crate::Matcher>,
@@ -41,8 +49,10 @@ impl PackedRules {
         bytes: u32,
         remainder: Option<crate::Matcher>,
         covered: bool,
+        mut derived: Vec<Derived>,
     ) -> Result<Self, MatcherError> {
-        let mut literals: Vec<_> = specs.iter().map(|s| s.text.as_ref()).collect();
+        let patterns = specs.len() - derived.len();
+        let mut literals: Vec<_> = specs[..patterns].iter().map(|s| s.text.as_ref()).collect();
         let scan = if let Some(prefix) = PrefixIndex::build(&literals) {
             PlainIndex::Prefix(prefix)
         } else if let Some(split) = SplitIndex::build(&literals) {
@@ -53,12 +63,42 @@ impl PackedRules {
             let ascii = index.ascii_lanes(&literals);
             let early = crate::search::EarlyIndex::build(&index, &literals, seed);
             specs.swap(0, seed);
+            if seed != 0 {
+                for term in derived.iter_mut().flat_map(|d| &mut d.terms) {
+                    if *term == 0 {
+                        *term = seed as u32;
+                    } else if *term == seed as u32 {
+                        *term = 0;
+                    }
+                }
+            }
             PlainIndex::Search {
                 early,
                 index: Box::new(index),
                 ascii,
             }
         };
+        // Nominate each rule from its least shared positive term. Reuse
+        // the frequency table as one-based posting heads.
+        let mut heads = Vec::new();
+        if !derived.is_empty() {
+            heads.resize(patterns, 0u32);
+            for rule in &derived {
+                for &term in &rule.terms[..rule.positive] {
+                    heads[term as usize] += 1;
+                }
+            }
+            for rule in &mut derived {
+                let anchor = (0..rule.positive)
+                    .min_by_key(|&i| heads[rule.terms[i] as usize])
+                    .unwrap();
+                rule.terms.swap(0, anchor);
+            }
+            heads.fill(0);
+            for (i, rule) in derived.iter_mut().enumerate() {
+                rule.next = std::mem::replace(&mut heads[rule.terms[0] as usize], i as u32 + 1);
+            }
+        }
         let mut text = String::with_capacity(bytes as usize);
         let mut ids = Vec::with_capacity(
             specs.len() + remainder.as_ref().map_or(0, |m| m.compiled.rule_count()),
@@ -91,6 +131,8 @@ impl PackedRules {
         by_id.sort_unstable_by_key(|&i| ids[i as usize]);
         Ok(Self {
             scan,
+            heads,
+            derived,
             remainder,
             covered,
             by_id: by_id.into_boxed_slice(),
@@ -102,7 +144,7 @@ impl PackedRules {
     }
 
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
-        if self.remainder.is_some() {
+        if self.remainder.is_some() || !self.derived.is_empty() {
             return None;
         }
         match &self.scan {
@@ -128,7 +170,7 @@ impl PackedRules {
     }
 
     pub(crate) fn len(&self) -> usize {
-        self.ends.len()
+        self.ends.len() - self.derived.len()
     }
 
     #[cfg(feature = "diagnostics")]
@@ -149,10 +191,17 @@ impl PackedRules {
                         .map_or(0, |i| size_of::<Index>() + i.heap_bytes())
             }
         };
-        scan + self
-            .remainder
-            .as_ref()
-            .map_or(0, |m| size_of::<Compiled>() + m.heap_bytes())
+        scan + self.heads.capacity() * size_of::<u32>()
+            + self.derived.capacity() * size_of::<Derived>()
+            + self
+                .derived
+                .iter()
+                .map(|d| size_of_val(&*d.terms))
+                .sum::<usize>()
+            + self
+                .remainder
+                .as_ref()
+                .map_or(0, |m| size_of::<Compiled>() + m.heap_bytes())
             + size_of_val(&*self.by_id)
             + self.text.capacity()
             + self.literals.capacity() * size_of::<u64>()
@@ -173,13 +222,13 @@ impl PackedRules {
     }
 
     pub(super) fn rule(&self, index: usize) -> crate::Rule<'_> {
-        if index >= self.len() {
+        if index >= self.ends.len() {
             return self
                 .remainder
                 .as_ref()
                 .unwrap()
                 .compiled
-                .rule_at(index - self.len());
+                .rule_at(index - self.ends.len());
         }
         let id = self.ids[index];
         crate::Rule {
@@ -219,26 +268,63 @@ fn covered_by(spec: &RuleSpec<'_>, sorted: &[RuleSpec<'_>]) -> bool {
     })
 }
 
+// A literal's first range is enough for a single unguarded occurrence.
+// Vetoes must also be present in the main index.
+fn derive(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Option<Derived> {
+    if spec.transform != Transform::NONE {
+        return None;
+    }
+    let segments = crate::syntax::parse(spec.kind, &spec.text, Transform::NONE).ok()?;
+    let mut terms = Vec::with_capacity(segments.len());
+    let mut positive = 0;
+    for segment in segments {
+        let [term] = segment.alternatives.as_slice() else {
+            return None;
+        };
+        if segment.threshold != 1 || term.guard != crate::syntax::UNCONDITIONAL {
+            return None;
+        }
+        let index = main
+            .binary_search_by(|p| p.text.as_ref().cmp(&term.literal))
+            .ok()?;
+        if !segment.negative {
+            if main[index].id >= spec.id {
+                return None;
+            }
+            positive += 1;
+        }
+        terms.push(index as u32);
+    }
+    Some(Derived {
+        next: 0,
+        terms: terms.into_boxed_slice(),
+        positive,
+    })
+}
+
 pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled>, MatcherError> {
-    const MAX_EXTRA: usize = 8;
     if specs.len() < 2 || specs.len() > u32::MAX as usize {
         return Ok(None);
     }
-    let budget = if specs.len() >= 4096 { MAX_EXTRA } else { 0 };
+    // Small dictionaries already fit the general scanner. Above that
+    // range, keep at least four main patterns per exception.
+    let budget = if specs.len() >= 128 {
+        specs.len() / 5
+    } else {
+        0
+    };
     // Reject large mixed dictionaries without disturbing public ID order.
-    let mut exceptions = [0; MAX_EXTRA];
-    let mut count = 0;
+    let mut exceptions = Vec::new();
     for (i, spec) in specs.iter().enumerate() {
         if !raw(spec) {
-            if count == budget {
+            if exceptions.len() == budget {
                 return Ok(None);
             }
-            exceptions[count] = i;
-            count += 1;
+            exceptions.push(i);
         }
     }
     let mut n = specs.len();
-    for &i in exceptions[..count].iter().rev() {
+    for i in exceptions.into_iter().rev() {
         n -= 1;
         specs.swap(i, n);
     }
@@ -250,26 +336,44 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
             unique += 1;
         }
     }
-    let (main, extra) = specs.split_at(unique);
-    let Some(bytes) = PackedRules::text_bytes(main) else {
+    let scan_budget = specs.len() / 512;
+    let (main, extra) = specs.split_at_mut(unique);
+    if extra.len() > budget {
         specs.sort_unstable_by_key(|s| s.id);
         return Ok(None);
-    };
-    // A separate transform already needs its own view. A second raw scan
-    // must pay for itself by disappearing from witness and first queries.
-    if extra.len() > budget
-        || extra
+    }
+    // Keep derived metadata in posting order immediately after the main
+    // patterns. Only the remaining suffix needs a separate scanner.
+    let mut derived = Vec::new();
+    for i in 0..extra.len() {
+        if let Some(rule) = derive(&extra[i], main) {
+            extra.swap(i, derived.len());
+            derived.push(rule);
+        }
+    }
+    let rest = &extra[derived.len()..];
+    let normalize_only = rest.iter().all(|s| {
+        s.transform == Transform::NORMALIZE
+            && (s.kind == RuleKind::Literal || !crate::syntax::has_syntax(&s.text))
+    });
+    if (!normalize_only && rest.len() > scan_budget)
+        || rest
             .iter()
             .any(|s| s.transform == Transform::NONE && !covered_by(s, main))
     {
         specs.sort_unstable_by_key(|s| s.id);
         return Ok(None);
     }
-    let covered = !extra.is_empty() && extra.iter().all(|s| s.transform == Transform::NONE);
-    let remainder = if extra.is_empty() {
+    let covered = !rest.is_empty() && rest.iter().all(|s| s.transform == Transform::NONE);
+    let packed_len = unique + derived.len();
+    let Some(bytes) = PackedRules::text_bytes(&specs[..packed_len]) else {
+        specs.sort_unstable_by_key(|s| s.id);
+        return Ok(None);
+    };
+    let remainder = if packed_len == specs.len() {
         None
     } else {
-        let mut rules = specs.split_off(unique);
+        let mut rules = specs.split_off(packed_len);
         rules.sort_unstable_by_key(|s| s.id);
         match Compiled::build_general(rules) {
             Ok(c) => Some(crate::Matcher { compiled: c.into() }),
@@ -277,7 +381,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
             Err(e) => return Err(e),
         }
     };
-    let packed = PackedRules::new(specs, bytes, remainder, covered)?;
+    let packed = PackedRules::new(specs, bytes, remainder, covered, derived)?;
     Ok(Some(Compiled {
         rules: RuleStore::Plain(packed),
         input: super::InputPlan::Separate,

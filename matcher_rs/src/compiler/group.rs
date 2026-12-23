@@ -14,6 +14,7 @@ impl Group {
         rules: Vec<usize>,
         parsed: &[Vec<Segment>],
         rule_meta: &[CompiledRule],
+        has_companion: bool,
     ) -> Result<Self, MatcherError> {
         let literal_exists = rules
             .iter()
@@ -154,6 +155,7 @@ impl Group {
         };
         Ok(Self {
             pipeline,
+            has_companion,
             ascii_folded,
             emoji_inert: crate::views::emoji_inert(pipeline, &literals)
                 && subscribers.iter().all(|s| s.guard == UNCONDITIONAL),

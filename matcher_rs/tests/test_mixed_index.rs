@@ -297,3 +297,118 @@ fn normalized_proof_can_precede_or_tie_raw_proofs() {
         assert_eq!((first.id, first.start, first.end), (1, 0, doc.len()));
     }
 }
+
+#[test]
+fn packed_shared_rules_match_separate_references() {
+    for size in [1024u32, 4096] {
+        // IDs are sparse and deliberately unrelated to insertion order.
+        let raw = || {
+            let mut b = Matcher::builder()
+                .add_literal(1, Transform::NONE, "gate")
+                .add_literal(2, Transform::NONE, "veto")
+                .add_literal(3, Transform::NONE, "term")
+                .add_literal(4, Transform::NONE, "erm");
+            for i in (0..size - 4).rev() {
+                b = b.add_literal(
+                    100 + (i * 7919 % size) * 7,
+                    Transform::NONE,
+                    format!("term{i:04}"),
+                );
+            }
+            b
+        };
+        let mut extra = Vec::new();
+        for i in (0..size - 4).step_by(128) {
+            let id = 100_000 + (size - i) * 3;
+            extra.push((id + 2, format!("term{i:04}"), false));
+            extra.push((id + 1, format!("term{i:04}&gate~veto"), true));
+        }
+        let combined = extra
+            .iter()
+            .fold(raw(), |b, (id, word, expression)| {
+                if *expression {
+                    b.add_expression(*id, Transform::NONE, word.as_str())
+                } else {
+                    b.add_literal(*id, Transform::NONE, word.as_str())
+                }
+            })
+            .build()
+            .unwrap();
+        let body = raw().build().unwrap();
+        let singles: Vec<_> = extra
+            .iter()
+            .map(|(id, word, expression)| {
+                let b = Matcher::builder();
+                if *expression {
+                    b.add_expression(*id, Transform::NONE, word.as_str())
+                } else {
+                    b.add_literal(*id, Transform::NONE, word.as_str())
+                }
+                .build()
+                .unwrap()
+            })
+            .collect();
+        let dense = format!(
+            "gate {}",
+            (0..size - 4)
+                .map(|i| format!("term{i:04}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        let late = format!("gate term0000 {}veto", ".".repeat(8192));
+        let docs = [
+            "🙂gate term0000 term0000",
+            "veto gate term0128",
+            "term0128 gate",
+            "no matches here",
+            &dense,
+            &late,
+            "term0001 term0000 gate",
+            "",
+        ]
+        .repeat(2);
+        let mut expected_ids = Vec::new();
+        let mut expected_first = Vec::new();
+        let mut scratch = Vec::new();
+        for &doc in &docs {
+            let mut expected = body.find_all(doc);
+            expected.extend(singles.iter().filter_map(|m| m.find(doc)));
+            expected.sort_unstable_by_key(|h| h.id);
+            let ids: Vec<_> = expected.iter().map(|h| h.id).collect();
+            let first = expected
+                .iter()
+                .min_by_key(|h| (h.start, h.end, h.id))
+                .copied();
+            combined.find_all_into(doc, &mut scratch);
+            scratch.sort_unstable_by_key(|h| h.id);
+            assert_eq!(scratch, expected);
+            assert_eq!(combined.find(doc), first);
+            assert_eq!(combined.is_match(doc), first.is_some());
+            assert_eq!(keys(&combined.match_ids(doc)), ids);
+            assert!(
+                combined
+                    .find_any(doc)
+                    .map_or(ids.is_empty(), |id| ids.contains(&id))
+            );
+            expected_ids.push(ids);
+            expected_first.push(first);
+        }
+        let mut flat = Vec::new();
+        let mut offsets = Vec::new();
+        combined.batch_match_ids_into(&docs, &mut flat, &mut offsets);
+        assert_eq!(offsets.len(), docs.len() + 1);
+        for (i, ids) in expected_ids.iter().enumerate() {
+            assert_eq!(keys(&flat[offsets[i]..offsets[i + 1]]), *ids);
+        }
+        assert_eq!(combined.batch_find(&docs), expected_first);
+        #[cfg(feature = "serde")]
+        {
+            let json = serde_json::to_value(&combined).unwrap();
+            let rows = json.as_array().unwrap();
+            let ids: Vec<_> = rows.iter().map(|row| row["id"].as_u64().unwrap()).collect();
+            assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
+            let restored: Matcher = serde_json::from_value(json).unwrap();
+            assert_eq!(restored.batch_find(&docs), expected_first);
+        }
+    }
+}

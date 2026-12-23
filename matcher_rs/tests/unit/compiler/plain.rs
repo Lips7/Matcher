@@ -278,7 +278,7 @@ fn packed_words_preserve_every_utf8_boundary() {
     .collect();
     specs.sort_unstable_by(|a, b| a.text.cmp(&b.text));
     let bytes = PackedRules::text_bytes(&specs).unwrap();
-    let packed = PackedRules::new(&mut specs, bytes, None, false).unwrap();
+    let packed = PackedRules::new(&mut specs, bytes, None, false, Vec::new()).unwrap();
     for (index, spec) in specs.iter().enumerate() {
         let hit = packed.id(index);
         assert_eq!(hit, spec.id);
@@ -364,4 +364,108 @@ fn covered_remainder_requires_lower_id_raw_terms() {
     let competing = build(1, "gate~veto");
     assert!(competing.compiled.plain_rules().is_none());
     assert_eq!(competing.find("gate token0007").unwrap().id, 1);
+}
+
+#[test]
+fn derived_and_normalized_rules_share_a_packed_dictionary() {
+    let matcher = (0..128)
+        .fold(Matcher::builder(), |b, i| {
+            b.add_literal(100 + i, Transform::NONE, format!("word{i:03}"))
+        })
+        .add_literal(1, Transform::NORMALIZE, "word000")
+        .add_expression(301, Transform::NONE, "word000&word001~word002")
+        .add_literal(302, Transform::NONE, "word001")
+        .build()
+        .unwrap();
+    let packed = matcher.compiled.plain_rules().unwrap();
+    assert_eq!(packed.derived.len(), 2);
+    assert_eq!(packed.remainder.as_ref().unwrap().compiled.rule_count(), 1);
+    assert_eq!(matcher.rule(301).unwrap().text, "word000&word001~word002");
+    assert_eq!(matcher.rule(1).unwrap().transform, Transform::NORMALIZE);
+    let docs = [
+        "word000 word001",
+        "ＷＯＲＤ０００",
+        "word001 word000 word002",
+    ];
+    let mut ids = matcher.batch_match_ids(&docs);
+    for row in &mut ids {
+        row.sort_unstable();
+    }
+    assert_eq!(
+        ids,
+        [
+            vec![1, 100, 101, 301, 302],
+            vec![1],
+            vec![1, 100, 101, 102, 302]
+        ]
+    );
+    assert_eq!(matcher.find(docs[0]).unwrap().id, 1);
+    let proof = matcher
+        .find_all(docs[0])
+        .into_iter()
+        .find(|m| m.id == 301)
+        .unwrap();
+    assert_eq!(proof.range(), 0..docs[0].len());
+}
+
+#[test]
+fn derived_terms_follow_the_dfa_seed_swap() {
+    let longest = "a-very-long-unique-pattern";
+    let matcher = (0..1021)
+        .fold(
+            Matcher::builder()
+                .add_literal(1, Transform::NONE, "a")
+                .add_literal(2, Transform::NONE, longest)
+                .add_literal(3, Transform::NONE, "veto"),
+            |b, i| b.add_literal(100 + i, Transform::NONE, format!("b{i:04}")),
+        )
+        .add_literal(9000, Transform::NONE, "a")
+        .add_literal(9001, Transform::NONE, longest)
+        .add_expression(9002, Transform::NONE, "a&b0001~veto")
+        .build()
+        .unwrap();
+    let packed = matcher.compiled.plain_rules().unwrap();
+    assert!(matches!(packed.scan, PlainIndex::Search { .. }));
+    assert_eq!(packed.id(0), 2);
+    assert_eq!(packed.derived.len(), 3);
+    assert!(packed.remainder.is_none());
+    let text = format!("xx {longest} b0001");
+    let mut hits: Vec<_> = matcher
+        .find_all(&text)
+        .into_iter()
+        .map(|h| (h.id, h.start, h.end))
+        .collect();
+    hits.sort_unstable();
+    assert_eq!(
+        hits,
+        [
+            (1, 3, 4),
+            (2, 3, 3 + longest.len()),
+            (101, 4 + longest.len(), text.len()),
+            (9000, 3, 4),
+            (9001, 3, 3 + longest.len()),
+            (9002, 3, text.len()),
+        ]
+    );
+    assert!(!matcher.match_ids("a b0001 veto").contains(&9002));
+    assert_eq!(matcher.rule(9001).unwrap().text, longest);
+    assert_eq!(matcher.rule(9002).unwrap().text, "a&b0001~veto");
+
+    for (raw_count, duplicates, packed_expected) in [
+        (126, 1, false),
+        (127, 1, true),
+        (128, 32, true),
+        (128, 33, false),
+    ] {
+        let base = (0..raw_count).fold(Matcher::builder(), |b, i| {
+            b.add_literal(i, Transform::NONE, format!("x{i:04}"))
+        });
+        let small = (0..duplicates)
+            .fold(base, |b, i| {
+                b.add_literal(1000 + i, Transform::NONE, "x0000")
+            })
+            .build()
+            .unwrap();
+        assert_eq!(small.compiled.plain_rules().is_some(), packed_expected);
+    }
 }

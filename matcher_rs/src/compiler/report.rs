@@ -30,7 +30,10 @@ pub fn plan(matcher: &Matcher) -> Plan {
         EvaluationPlan::Literals => "literals",
         EvaluationPlan::IndependentLiterals => "independent-literals",
         EvaluationPlan::Direct => "direct",
-        EvaluationPlan::Masked(_) => "masked",
+        EvaluationPlan::Masked {
+            positions: Some(_), ..
+        } => "masked-anchored",
+        EvaluationPlan::Masked { .. } => "masked",
         EvaluationPlan::Anchored(_) => "anchored",
         EvaluationPlan::SingleVeto(_) => "single-veto",
         EvaluationPlan::General => "general",
@@ -57,6 +60,12 @@ pub fn plan(matcher: &Matcher) -> Plan {
                 super::GroupPlan::Literals(None) => "literals",
                 super::GroupPlan::SingleLiteral(Some(_)) => "romanized-token",
                 super::GroupPlan::SingleLiteral(None) => "single-literal",
+                super::GroupPlan::Local {
+                    masks: Some(_),
+                    anchors: Some(_),
+                } => "masked-anchored",
+                super::GroupPlan::Local { masks: Some(_), .. } => "masked",
+                super::GroupPlan::Local { .. } => "anchored",
                 super::GroupPlan::Segments => "segments",
                 super::GroupPlan::DirectMajority => "direct-majority",
             },
@@ -69,12 +78,15 @@ pub fn plan(matcher: &Matcher) -> Plan {
         .collect();
     if let Some(rules) = compiled.plain_rules() {
         if let Some(extra) = &rules.remainder {
-            evaluation = if rules.covered {
-                "packed-covered"
-            } else {
-                "packed-mixed"
+            evaluation = match (rules.derived.is_empty(), rules.covered) {
+                (true, true) => "packed-covered",
+                (true, false) => "packed-mixed",
+                (false, true) => "packed-derived-covered",
+                (false, false) => "packed-derived-mixed",
             };
             groups.extend(plan(extra).groups);
+        } else if !rules.derived.is_empty() {
+            evaluation = "packed-derived";
         }
         groups.push(GroupInfo {
             strategy: "packed",

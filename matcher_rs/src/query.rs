@@ -106,7 +106,7 @@ impl Compiled {
             // The masks already resolve every veto. No result slots or
             // per-view counters are needed, even for exhaustive queries.
             scratch.candidates.clear();
-            return self.search_masked::<EXISTS>(text, scratch, plan);
+            return self.search_masked::<EXISTS>(text, scratch, &self.groups[0], plan);
         }
         if let Some(plan) = self.anchor_plan() {
             observe!(AnchorQueries);
@@ -149,9 +149,9 @@ impl Compiled {
         &self,
         text: &str,
         scratch: &mut Scratch,
+        group: &crate::compiler::Group,
         plan: &crate::compiler::RuleMasks,
     ) -> ControlFlow<usize> {
-        let group = &self.groups[0];
         let view = group
             .search_pipeline(text)
             .apply_with(text, &mut scratch.projection.text);
@@ -256,6 +256,16 @@ impl Compiled {
         let mut shared = SHARED.then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
         for group in self.query_groups_with_mask(text, mask) {
+            if let Some(masks) = group.local_masks() {
+                observe!(MaskQueries);
+                self.search_masked::<EXISTS>(text, scratch, group, masks)?;
+                continue;
+            }
+            if let Some(plan) = group.local_anchors() {
+                observe!(AnchorQueries);
+                self.search_anchors::<EXISTS>(text, scratch, group, plan)?;
+                continue;
+            }
             let pipeline = group.search_pipeline(text);
             let view = match &mut shared {
                 Some(shared) => shared.apply(pipeline, &mut scratch.projection.text),

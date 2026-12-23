@@ -98,7 +98,21 @@ impl Compiled {
                     id: rules[id.0].id(),
                 });
             }
+            // No indexed term (including a veto) starts before this hit.
+            // Keep the preceding scalar for left-boundary guards.
+            if start > 0 && group.pipeline == Transform::NONE {
+                let base = text.floor_char_boundary(start - 1);
+                let mut hit = self.first_proof(&text[base..], scratch)?;
+                hit.start += base;
+                hit.end += base;
+                return Some(hit);
+            }
         }
+        self.first_proof(text, scratch)
+    }
+
+    fn first_proof(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
+        let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
             && group.pipeline == Transform::NONE
             && group.guarded_single_literal().is_some()
@@ -173,6 +187,23 @@ impl Compiled {
         let mask = self.shared_prefixes.source_mask(text);
         let mut groups = self.query_groups_with_mask(text, mask).peekable();
         while let Some(group) = groups.next() {
+            if let Some(plan) = group.local_anchors() {
+                observe!(AnchorQueries);
+                let view = group
+                    .search_pipeline(text)
+                    .projected_with(text, &mut scratch.projection);
+                self.scan_anchor_positions(group, plan, &view, scratch, |scratch, id, range| {
+                    record_range(
+                        &mut scratch.results,
+                        scratch.query_epoch,
+                        &mut scratch.candidates,
+                        id,
+                        (range.start, range.end),
+                    );
+                });
+                view.recycle(&mut scratch.projection);
+                continue;
+            }
             if ALL {
                 let mut record = |owner: &Group, pattern, span: Range<usize>| {
                     for id in owner.pattern_rules(pattern) {
@@ -185,21 +216,21 @@ impl Compiled {
                         );
                     }
                 };
-                if let Some(dfa) = group.position_dfa::<false>(text) {
+                if let Some(dfa) = group.stream_dfa::<false>(text) {
                     if group.pipeline == Transform::DELETE
                         && let Some(&next) = groups.peek()
                         && next.pipeline == Transform::NORMALIZE
-                        && let Some(other) = next.position_dfa::<false>(text)
+                        && let Some(other) = next.stream_dfa::<false>(text)
                     {
                         groups.next();
                         let base = group.literal_count();
-                        let mut seen =
-                            super::Seen::new(base + next.literal_count(), &mut scratch.patterns);
-                        Transform::scan_pair(
+                        let mut remaining = base + next.literal_count();
+                        let mut seen = super::Seen::new(remaining, &mut scratch.patterns);
+                        let _ = Transform::scan_pair(
                             dfa,
                             other,
                             text,
-                            &mut |stage, pattern, prefix, skip, len| {
+                            |stage, pattern, prefix, skip, len| {
                                 let (owner, key) = if stage == Transform::DELETE {
                                     (group, pattern)
                                 } else {
@@ -211,7 +242,12 @@ impl Compiled {
                                         pattern,
                                         stage.source_range_from_end(prefix, skip, len),
                                     );
+                                    remaining -= 1;
+                                    if remaining == 0 {
+                                        return ControlFlow::Break(());
+                                    }
                                 }
+                                ControlFlow::Continue(())
                             },
                         );
                         continue;
@@ -497,8 +533,6 @@ impl Compiled {
         let rules = self.general_rules();
         observe!(AnchorQueries);
         for (group, plan) in self.groups.iter().zip(plans) {
-            scratch.anchors.clear();
-            scratch.positions.clear();
             let view = group
                 .search_pipeline(text)
                 .projected_with(text, &mut scratch.projection);
@@ -511,49 +545,66 @@ impl Compiled {
                 view.recycle(&mut scratch.projection);
                 continue;
             }
-            let _: ControlFlow<()> = group.index.group_hits(&view.text, |term, span| {
-                let hit = scratch.positions.entry_or_default(term);
-                let threshold = plan.thresholds[term];
-                // Projection is monotone. Translate the combined endpoints only
-                // for accepted rules, after counts and vetoes are final.
-                if hit.count < threshold && hit.record((span.start, span.end), threshold) {
-                    scratch.anchors.extend_from_slice(plan.anchored(term));
-                }
-                ControlFlow::Continue(())
+            self.scan_anchor_positions(group, plan, &view, scratch, |_, global, range| {
+                emit(Match {
+                    id: rules[global.0].id(),
+                    start: range.start,
+                    end: range.end,
+                });
             });
+            view.recycle(&mut scratch.projection);
+        }
+    }
+    fn scan_anchor_positions(
+        &self,
+        group: &Group,
+        plan: &crate::compiler::AnchorPlan,
+        view: &Projected<'_>,
+        scratch: &mut Scratch,
+        mut emit: impl FnMut(&mut Scratch, RuleIndex, Range<usize>),
+    ) {
+        let rules = self.general_rules();
+        scratch.anchors.clear();
+        scratch.positions.clear();
+        let _: ControlFlow<()> = group.index.group_hits(&view.text, |term, span| {
+            let hit = scratch.positions.entry_or_default(term);
+            let threshold = plan.thresholds[term];
+            // Projection is monotone. Translate the combined endpoints only
+            // for accepted rules, after counts and vetoes are final.
+            if hit.count < threshold && hit.record((span.start, span.end), threshold) {
+                scratch.anchors.extend_from_slice(plan.anchored(term));
+            }
+            ControlFlow::Continue(())
+        });
 
-            observe!(AnchorNominations, scratch.anchors.len());
+        observe!(AnchorNominations, scratch.anchors.len());
+        'candidate: for i in 0..scratch.anchors.len() {
+            let local = scratch.anchors[i];
             let proof = |term: usize| {
                 let pos = scratch.positions.get(term)?;
                 Some((pos.first?.0, pos.required_end(plan.thresholds[term])?))
             };
-            'candidate: for &local in &scratch.anchors {
-                observe!(AnchorChecks);
-                let global = group.rule_index(local);
-                let rule = &rules[global.0];
-                let (positive, veto) = plan.rule_terms(local).split_at(rule.positive);
-                if veto.iter().any(|&term| proof(term).is_some()) {
-                    observe!(AnchorVetoes);
-                    continue;
-                }
-                let mut start = usize::MAX;
-                let mut end = 0;
-                for &term in positive {
-                    let Some((a, b)) = proof(term) else {
-                        continue 'candidate;
-                    };
-                    start = start.min(a);
-                    end = end.max(b);
-                }
-                observe!(AnchorAccepted);
-                let range = view.original(start..end);
-                emit(Match {
-                    id: rule.id(),
-                    start: range.start,
-                    end: range.end,
-                });
+
+            observe!(AnchorChecks);
+            let global = group.rule_index(local);
+            let rule = &rules[global.0];
+            let (positive, veto) = plan.rule_terms(local).split_at(rule.positive);
+            if veto.iter().any(|&term| proof(term).is_some()) {
+                observe!(AnchorVetoes);
+                continue;
             }
-            view.recycle(&mut scratch.projection);
+            let mut start = usize::MAX;
+            let mut end = 0;
+            for &term in positive {
+                let Some((a, b)) = proof(term) else {
+                    continue 'candidate;
+                };
+                start = start.min(a);
+                end = end.max(b);
+            }
+            observe!(AnchorAccepted);
+            let range = view.original(start..end);
+            emit(scratch, global, range);
         }
     }
 }

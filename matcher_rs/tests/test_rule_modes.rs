@@ -1,6 +1,31 @@
 use matcher_rs::{Matcher, MatcherError, RuleError, Transform as T};
 
 #[test]
+fn late_conditional_first_keeps_left_context_and_vetoes() {
+    let matcher = Matcher::builder()
+        .add_expression(1, T::NONE, r"\brare&other~blocked")
+        .add_literal(2, T::NONE, "direct")
+        .add_literal(3, T::NONE, "another")
+        .build()
+        .unwrap();
+    let prefix = "空".repeat(2048);
+    for (tail, id) in [
+        ("rare other direct", 2),
+        ("🙂rare other direct", 1),
+        ("🙂rare other direct blocked", 2),
+        ("blocked rare other direct", 2),
+    ] {
+        let text = format!("{prefix}{tail}");
+        let first = matcher.find(&text).unwrap();
+        assert_eq!(first.id, id);
+        assert_eq!(
+            &text[first.range()],
+            if id == 1 { "rare other" } else { "direct" }
+        );
+    }
+}
+
+#[test]
 fn literal_metadata_round_trips_without_parsing_operators() {
     let terms = ["AT&T", "a|b", "~bad", r"\bcat\b", "|=escaped", "a\\b", "x"];
     let m = terms
@@ -718,6 +743,8 @@ fn fused_shift_groups_respect_word_budget_and_deleted_punctuation() {
             (2, T::DELETE, b.as_str()),
             (7, T::NORMALIZE, a.as_str()),
             (1, T::NORMALIZE, b.as_str()),
+            (18, T::NONE, "raw"),
+            (23, T::ROMANIZE_COMPACT, "zhong"),
         ];
         let combined = rules
             .iter()
@@ -737,7 +764,9 @@ fn fused_shift_groups_respect_word_budget_and_deleted_punctuation() {
             .collect();
         let punct = format!("{}，。！？{}", "a".repeat(15), "a".repeat(len - 15));
         let dense = format!("{punct}{b}{a}").repeat(20);
-        for text in ["", "none", &a, &b, &punct, &dense] {
+        // Finishing the paired scan must still leave later groups to run.
+        let tail = format!("raw {a}{b}{}中", "空".repeat(4096));
+        for text in ["", "none", &a, &b, &punct, &dense, &tail] {
             let mut expected: Vec<_> = singles.iter().filter_map(|m| m.find(text)).collect();
             expected.sort_by_key(|h| h.id);
             let first = expected

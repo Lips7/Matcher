@@ -1,4 +1,4 @@
-use super::{AnchorPlan, Compiled, CompiledRule, Group, RuleMasks};
+use super::{AnchorPlan, Compiled, CompiledRule, Group, GroupPlan, RuleMasks};
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
     views::{SharedPrefixes, Transform},
@@ -19,7 +19,10 @@ pub(super) enum EvaluationPlan {
     Direct,
     SingleVeto(Box<str>),
     Anchored(Box<[AnchorPlan]>),
-    Masked(Box<RuleMasks>),
+    Masked {
+        ids: Box<RuleMasks>,
+        positions: Option<Box<AnchorPlan>>,
+    },
     General,
 }
 
@@ -61,13 +64,15 @@ impl EvaluationPlan {
         match self {
             Self::SingleVeto(needle) => needle.len(),
             Self::Anchored(plans) => plans.iter().map(AnchorPlan::heap_bytes).sum(),
-            Self::Masked(plan) => plan.heap_bytes(),
+            Self::Masked { ids, positions } => {
+                ids.heap_bytes() + positions.as_deref().map_or(0, AnchorPlan::heap_bytes)
+            }
             Self::General | Self::Literals | Self::IndependentLiterals | Self::Direct => 0,
         }
     }
 
     pub(super) fn build(
-        groups: &[Group],
+        groups: &mut [Group],
         rules: &[CompiledRule],
         parsed: &[Vec<Segment>],
         literal_exists: bool,
@@ -91,21 +96,69 @@ impl EvaluationPlan {
             && term.guard == UNCONDITIONAL
         {
             EvaluationPlan::SingleVeto(term.literal.as_str().into())
-        // Every rule has one primary view. A companion would require
-        // combining evidence (including vetoes) across groups.
-        } else if groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
-            && let Some(plans) = groups
-                .iter()
-                .map(|group| group.anchor_plan(parsed))
-                .collect::<Option<Box<[_]>>>()
-        {
-            EvaluationPlan::Anchored(plans)
-        } else if let [group] = groups
-            && let Some(plan) = group.rule_masks()
-        {
-            EvaluationPlan::Masked(Box::new(plan))
+        } else if let [group] = groups {
+            let anchors = group.anchor_plan(parsed);
+            if let Some(ids) = group.rule_masks() {
+                Self::Masked {
+                    ids: Box::new(ids),
+                    positions: anchors.map(Box::new),
+                }
+            } else if let Some(plan) = anchors {
+                Self::Anchored(Box::new([plan]))
+            } else {
+                Self::General
+            }
         } else {
-            EvaluationPlan::General
+            // A companion can supply a positive or veto in another view.
+            // Leave its groups on shared evidence, even for one positive.
+            let mut standalone = Vec::new();
+            for (index, group) in groups.iter_mut().enumerate() {
+                match group.local_plan(parsed) {
+                    Some(GroupPlan::Local {
+                        masks: None,
+                        anchors: Some(plan),
+                    }) => standalone.push((index, plan)),
+                    Some(plan) => group.plan = plan,
+                    None => {}
+                }
+            }
+            // Preserve the direct result path when every group can
+            // emit final anchor proofs without a general evaluation pass.
+            if standalone.len() == groups.len() {
+                return Self::Anchored(standalone.into_iter().map(|(_, plan)| *plan).collect());
+            }
+            for (index, plan) in standalone {
+                groups[index].plan = GroupPlan::Local {
+                    masks: None,
+                    anchors: Some(plan),
+                };
+            }
+            Self::General
+        }
+    }
+}
+
+impl Group {
+    pub(super) fn local_plan(&self, parsed: &[Vec<Segment>]) -> Option<GroupPlan> {
+        if self.literal_only() || self.has_companion {
+            return None;
+        }
+        let masks = self.rule_masks().map(Box::new);
+        let anchors = self.anchor_plan(parsed).map(Box::new);
+        (masks.is_some() || anchors.is_some()).then_some(GroupPlan::Local { masks, anchors })
+    }
+
+    pub(crate) fn local_masks(&self) -> Option<&RuleMasks> {
+        match &self.plan {
+            GroupPlan::Local { masks, .. } => masks.as_deref(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn local_anchors(&self) -> Option<&AnchorPlan> {
+        match &self.plan {
+            GroupPlan::Local { anchors, .. } => anchors.as_deref(),
+            _ => None,
         }
     }
 }
@@ -140,14 +193,14 @@ impl Compiled {
     pub(crate) fn final_candidates(&self) -> bool {
         matches!(
             self.evaluation_plan,
-            EvaluationPlan::Direct | EvaluationPlan::Masked(_) | EvaluationPlan::Anchored(_)
+            EvaluationPlan::Direct | EvaluationPlan::Masked { .. } | EvaluationPlan::Anchored(_)
         )
     }
 
     #[inline]
     pub(crate) fn rule_masks(&self) -> Option<&RuleMasks> {
         match &self.evaluation_plan {
-            EvaluationPlan::Masked(plan) => Some(plan),
+            EvaluationPlan::Masked { ids, .. } => Some(ids),
             _ => None,
         }
     }
@@ -156,6 +209,9 @@ impl Compiled {
     pub(crate) fn anchor_plan(&self) -> Option<&[AnchorPlan]> {
         match &self.evaluation_plan {
             EvaluationPlan::Anchored(plan) => Some(plan),
+            EvaluationPlan::Masked { positions, .. } => {
+                positions.as_deref().map(std::slice::from_ref)
+            }
             _ => None,
         }
     }

@@ -34,14 +34,14 @@ fn folded_plan_is_narrow_and_preserves_pipeline_identity() {
     assert_eq!(group.search_pipeline("ﬃ"), Transform::NORMALIZE);
     let ascii = "x".repeat(crate::search::MIN_BLOCK_BYTES);
     let late = format!("{ascii}ﬃ");
-    assert!(group.position_dfa::<true>(&late).is_some());
-    assert!(group.position_dfa::<false>(&late).is_none());
+    assert!(group.stream_dfa::<true>(&late).is_some());
+    assert!(group.stream_dfa::<false>(&late).is_none());
     let delete = compile(Transform::DELETE, &WORDS);
     let group = &delete.groups[0];
-    assert!(group.position_dfa::<false>(&ascii).is_none());
+    assert!(group.stream_dfa::<false>(&ascii).is_none());
     assert!(
         group
-            .position_dfa::<false>(&"a-".repeat(ascii.len()))
+            .stream_dfa::<false>(&"a-".repeat(ascii.len()))
             .is_some()
     );
     assert!(!compile(Transform::NORMALIZE, &WORDS[..2]).groups[0].ascii_folded);

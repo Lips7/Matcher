@@ -281,7 +281,7 @@ impl Compiled {
                     best = Some((range, id));
                 }
             };
-            if let Some(dfa) = group.position_dfa::<true>(text) {
+            if let Some(dfa) = group.stream_dfa::<true>(text) {
                 group
                     .pipeline
                     .scan_dfa::<true>(dfa, text, &mut |pattern, prefix, skip, len| {

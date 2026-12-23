@@ -1,5 +1,112 @@
 use crate::{Matcher, Transform};
 
+#[test]
+fn merged_identity_preserves_local_plans() {
+    let matcher = (0..8)
+        .fold(Matcher::builder(), |b, i| {
+            b.add_expression(i, Transform::NONE, format!("common&tag{i}~blocked"))
+        })
+        .add_literal(10, Transform::NORMALIZE, "extra")
+        .build()
+        .unwrap();
+    let text = "common tag1 extra";
+    let [merged] = matcher.compiled.input_groups(text, None) else {
+        panic!("expected an identity group");
+    };
+    assert!(merged.local_anchors().is_some() && merged.local_masks().is_some());
+    for len in [63, 64, 65] {
+        let doc = format!("{text:len$}");
+        let mut ids = matcher.match_ids(&doc);
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 10]);
+        assert_eq!(matcher.find(&doc).unwrap().range(), 0..11);
+    }
+    assert_eq!(matcher.match_ids("common tag1 extra blocked"), [10]);
+}
+
+#[test]
+fn local_plans_keep_companion_vetoes_and_global_rule_ids() {
+    let mut rules = Vec::new();
+    for i in 0..16 {
+        rules.push((3 * i, Transform::NONE, format!("gate&item{i:02}~stop")));
+        rules.push((
+            3 * i + 1,
+            Transform::NORMALIZE,
+            format!("common&tag{i:02}~blocked"),
+        ));
+    }
+    // One positive can still have a veto supplied by a different view.
+    rules.push((
+        2,
+        Transform::NORMALIZE | Transform::DELETE,
+        "signal~veto".into(),
+    ));
+    let combined = rules
+        .iter()
+        .fold(Matcher::builder(), |b, (id, t, s)| {
+            b.add_expression(*id, *t, s)
+        })
+        .build()
+        .unwrap();
+    let raw = combined
+        .compiled
+        .groups
+        .iter()
+        .find(|g| g.pipeline == Transform::NONE)
+        .unwrap();
+    assert!(raw.local_masks().is_some() && raw.local_anchors().is_some());
+    for g in &combined.compiled.groups {
+        if g.pipeline != Transform::NONE {
+            assert!(g.local_masks().is_none() && g.local_anchors().is_none());
+        }
+    }
+    let singles: Vec<_> = rules
+        .iter()
+        .map(|(id, t, s)| {
+            Matcher::builder()
+                .add_expression(*id, *t, s)
+                .build()
+                .unwrap()
+        })
+        .collect();
+    let late = format!(
+        "signal gate item03 ＣＯＭＭＯＮ tag04 {}v-e-t-o",
+        " ".repeat(4096)
+    );
+    for doc in [
+        "gate item01",
+        "signal ＶＥＴＯ",
+        "signal v-e-t-o",
+        "signal",
+        &late,
+        "ＣＯＭＭＯＮ tag03 gate item01 stop",
+        "gate item00 tag02 common blocked",
+        "miss",
+    ] {
+        let mut expected: Vec<_> = singles.iter().filter_map(|m| m.find(doc)).collect();
+        expected.sort_by_key(|hit| hit.id);
+        let mut actual = combined.find_all(doc);
+        actual.sort_by_key(|hit| hit.id);
+        assert_eq!(actual, expected, "{doc}");
+        let mut ids = combined.match_ids(doc);
+        ids.sort_unstable();
+        assert_eq!(ids, expected.iter().map(|m| m.id).collect::<Vec<_>>());
+        assert_eq!(
+            combined.find(doc),
+            expected
+                .iter()
+                .min_by_key(|m| (m.start, m.end, m.id))
+                .copied()
+        );
+        assert_eq!(combined.is_match(doc), !ids.is_empty());
+        assert!(
+            combined
+                .find_any(doc)
+                .map_or(ids.is_empty(), |id| ids.contains(&id))
+        );
+    }
+}
+
 fn dictionary(extra: &str) -> Matcher {
     let builder = (0..128).fold(Matcher::builder(), |builder, i| {
         builder.add_expression(
