@@ -1,4 +1,4 @@
-use super::{EarlyIndex, Index, Patterns, PrefixIndex};
+use super::{EarlyIndex, Hit, Index, Patterns, PrefixIndex};
 use std::ops::{ControlFlow, Range};
 
 // All words are entirely ASCII or entirely non-ASCII. This proof lets
@@ -70,7 +70,7 @@ impl SplitIndex {
                     |i| i.any(&self.ascii, run),
                 )
             },
-            |run| self.other.first(patterns, run).map(|(_, _, id)| id),
+            |run| self.other.first(patterns, run).map(|hit| hit.pattern),
         )
     }
 
@@ -97,11 +97,7 @@ impl SplitIndex {
         })
     }
 
-    pub(crate) fn first(
-        &self,
-        patterns: Patterns<'_>,
-        text: &str,
-    ) -> Option<(usize, usize, usize)> {
+    pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
         let first = |s: &str| match &self.early {
             Some(index) => index.first_in(&self.ascii, s),
             None => self.ascii.earliest_pattern(s),
@@ -109,18 +105,18 @@ impl SplitIndex {
         // A longer word spanning the cut could start before the current
         // winner. Only publish a result when the maximum width rules it out.
         if let Some(probe) = ascii_probe(text)
-            && let Some((start, end, id)) = first(probe)
-            && (start == 0 || self.ascii.max_pattern_len() <= probe.len() - start)
+            && let Some(hit) = first(probe)
+            && (hit.start == 0 || self.ascii.max_pattern_len() <= probe.len() - hit.start)
         {
-            return Some((start, end, id));
+            return Some(hit);
         }
         runs(text).find_map(|(offset, run)| {
-            let (start, end, id) = if run.as_bytes()[0].is_ascii() {
+            let hit = if run.as_bytes()[0].is_ascii() {
                 first(run)?
             } else {
                 self.other.first(patterns, run)?
             };
-            Some((offset + start, offset + end, id))
+            Some(Hit::new(offset + hit.start, offset + hit.end, hit.pattern))
         })
     }
 

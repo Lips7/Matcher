@@ -5,12 +5,12 @@ use crate::query::stream::Goal;
 use crate::{
     Match,
     compiler::{Compiled, Group, PlainIndex},
-    search::{Index, NormalizeScan},
+    search::{Hit, Index, NormalizeScan},
     views::{Projected, Transform},
 };
 
 #[inline(never)]
-fn first_plain(index: &Index, text: &str) -> Option<(usize, usize, usize)> {
+fn first_plain(index: &Index, text: &str) -> Option<Hit> {
     index.earliest_pattern(text)
 }
 
@@ -127,9 +127,9 @@ pub(in crate::query) fn visit_first_literal(
     best: &mut Option<(Range<usize>, usize)>,
 ) {
     if group.pipeline == Transform::NONE || group.romanized_tokens().is_some() {
-        if let Some((start, end, pattern)) = group.earliest_source_literal(&view.text) {
-            let id = group.first_subscriber(pattern).0;
-            consider_first(best, start..end, id);
+        if let Some(hit) = group.earliest_source_literal(&view.text) {
+            let id = group.first_subscriber(hit.pattern).0;
+            consider_first(best, hit.start..hit.end, id);
         }
         return;
     }
@@ -194,7 +194,7 @@ fn settled_prefix_literal(
 }
 
 impl Group {
-    fn earliest_source_literal(&self, text: &str) -> Option<(usize, usize, usize)> {
+    fn earliest_source_literal(&self, text: &str) -> Option<Hit> {
         let mapped = self
             .romanized_tokens()
             .and_then(|tokens| tokens.hits(text).next());
@@ -212,7 +212,7 @@ impl Group {
                     winner = other;
                 }
             }
-            Some((span.start, span.end, winner))
+            Some(Hit::new(span.start, span.end, winner))
         })
     }
 
@@ -258,10 +258,10 @@ impl Compiled {
                 } => early.first_in(index, text),
                 PlainIndex::Search { index, .. } => first_plain(index, text),
             }
-            .map(|(start, end, id)| Match {
-                id: rules.id(id),
-                start,
-                end,
+            .map(|hit| Match {
+                id: rules.id(hit.pattern),
+                start: hit.start,
+                end: hit.end,
             });
         }
         let rules = self.general_rules();

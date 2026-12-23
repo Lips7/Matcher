@@ -2,6 +2,8 @@
 // has a fixed width, so visiting in start order preserves its earliest span.
 use std::ops::{ControlFlow, Range};
 
+use super::Hit;
+
 // Borrow the packed dictionary in scanner order without copying its bytes.
 #[derive(Clone, Copy)]
 pub(crate) struct Patterns<'a> {
@@ -119,13 +121,9 @@ impl PrefixIndex {
         self.filter[hash / 64] & (1 << (hash % 64))
     }
 
-    pub(crate) fn first(
-        &self,
-        patterns: Patterns<'_>,
-        text: &str,
-    ) -> Option<(usize, usize, usize)> {
+    pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
         self.visit(patterns, text, |id, r| {
-            ControlFlow::Break((r.start, r.end, id))
+            ControlFlow::Break(Hit::new(r.start, r.end, id))
         })
         .break_value()
     }

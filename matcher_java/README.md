@@ -78,6 +78,10 @@ shape is an array of rules with either a literal or an expression.
 [{"id":1,"transform":0,"expression":"hello&world"},{"id":2,"transform":2,"literal":"你好"}]
 ```
 
+The first accepted definition reserves its ID. The compiler rejects proven
+count conflicts, including overlapping upper bounds. An accepted expression
+can still be impossible to match.
+
 ### Batch operations
 
 ```java

@@ -44,6 +44,16 @@ jobs:
       - uses: extractions/setup-just@v2
       - run: just lint-rs test-rs
 
+  corpus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: extractions/setup-just@v2
+      - uses: astral-sh/setup-uv@v6
+      - run: just check-corpus
+
   verify:
     runs-on: macos-latest
     env:

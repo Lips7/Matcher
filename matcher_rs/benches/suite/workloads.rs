@@ -87,7 +87,7 @@ pub(super) fn run(runner: &Runner<'_>) {
                     documents.push(doc);
                     expected.push(ids);
                 }
-                let (matcher, ns) = runner.build_timed(Dictionary {
+                let (matcher, ns, digest) = runner.build_timed(Dictionary {
                     kind: RuleKind::Expression,
                     rules: &rules,
                 });
@@ -97,7 +97,7 @@ pub(super) fn run(runner: &Runner<'_>) {
                     actual.sort_unstable();
                     assert_eq!(&actual, ids, "{case}");
                 }
-                let proof = Runner::validate(&matcher, &docs);
+                let proof = Runner::validate(&matcher, &docs, digest);
                 runner.build_row("mixed-rules", &case, ns, proof);
                 runner.serial("mixed-rules", &case, &matcher, &docs, proof);
                 runner.batch("mixed-rules", &case, &matcher, &docs, proof);

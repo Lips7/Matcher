@@ -26,7 +26,7 @@ ZH_HASH = "992bf0bef3d678f08c27e514739bc851163e8f40f530bfb4d5970a2c24408ace"
 LOCAL_HASH = {
     "dictionaries/jieba.txt": "4d5d0cabe0837659b2cb4ad903b8c33b8a37280626d789b0cff121780753a777",
     "dictionaries/dictionary.txt": "58e8fc21838d564a423bab8cc815b418b24200809cc8e820def364f727e2c3e5",
-    "corpus/三体.txt": "fbdbe724577b32c5f443192743314eb196f0ba08b16bddfdb63d69a05f5f1be7",
+    "corpus/kubernetes-zh-cn.txt": "535d6d5ba13438f3d6ad75fa0ee80c2936579a5e4def6121d97be752a2517d50",
     "corpus/sherlock.txt": "9b9753740669ccd5b603f879c29793d4160cd0869a1f82e1d04f7313d6950184",
 }
 ZH_COUNTS = (128, 1024, 4096, 32768, 131072)
@@ -185,7 +185,7 @@ def write_lines(path, lines):
 def prepare(out=OUT):
     bank = read_sample("banking77-sample.csv")
     chinese = read_sample("massive-zh-cn-sample.csv")
-    zh_lines = local_text("corpus/三体.txt").splitlines()
+    zh_passages = local_text("corpus/kubernetes-zh-cn.txt").splitlines()
     en_lines = local_text("corpus/sherlock.txt").splitlines()
     start = next(
         i
@@ -197,7 +197,8 @@ def prepare(out=OUT):
         for i, line in enumerate(en_lines)
         if "*** END OF THIS PROJECT GUTENBERG EBOOK" in line
     )
-    zh_passages = passages(zh_lines)
+    if len(zh_passages) != 16 or any(len(row.encode()) < 8192 for row in zh_passages):
+        raise ValueError("Expected 16 complete Chinese passages of at least 8 KiB")
     en_passages = passages(en_lines[start + 1 : end])
     for i, split in enumerate(("dev", "holdout")):
         write_lines(out / split / "bank.txt", bank[split])

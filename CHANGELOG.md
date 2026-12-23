@@ -46,7 +46,9 @@
 - Use `{n}` for exactly n occurrences, `{n,}` for at least n and
   `{n,m}` for an inclusive range. Vetoes accept alternatives without counts.
   Equivalent conditions intersect their limits. Validation detects conflicting
-  limits, directly covered alternatives and insufficient independent upper bounds.
+  limits, directly covered alternatives and insufficient combined upper bounds.
+  Overlapping groups use a bounded check. Accepted rules can still be
+  unsatisfiable and reserve their IDs.
 - Word guards on nonword edges are redundant. Bounds are validated before
   conditions are combined.
 - Transform masks differ from 0.15.5. Execution follows Delete, Normalize,

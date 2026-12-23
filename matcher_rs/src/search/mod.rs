@@ -19,7 +19,7 @@ mod start;
 use backend::Backend;
 pub(crate) use batch::BatchDfa;
 use double_array::{Bytewise, Charwise};
-pub(crate) use first::EarlyIndex;
+pub(crate) use first::{EarlyIndex, Hit};
 pub(crate) use lanes::{MIN_BLOCK_BYTES, PlainBlocks};
 pub(crate) use literal::NormalizeScan;
 use literal::failure_links;

@@ -4,8 +4,27 @@ use aho_corasick::{Input, automaton::OverlappingState};
 
 use super::{Backend, Index};
 
-// Byte start, byte end, and indexed pattern ID.
-type Hit = (usize, usize, usize);
+/// A byte range and its index in the search dictionary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Hit {
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    pub(crate) pattern: usize,
+}
+
+impl Hit {
+    pub(crate) fn new(start: usize, end: usize, pattern: usize) -> Self {
+        Self {
+            start,
+            end,
+            pattern,
+        }
+    }
+
+    fn span(self) -> (usize, usize) {
+        (self.start, self.end)
+    }
+}
 
 const BLOCK: usize = 1024;
 
@@ -103,20 +122,20 @@ impl EarlyIndex {
         }
         let pos = Self::PREFIX - overlap;
         if let Some(hit) = self.find(&bytes[..Self::PREFIX])
-            && hit.0 <= pos
+            && hit.start <= pos
         {
             return Some(hit);
         }
         let pos = index.skip_empty_blocks(bytes, pos, overlap);
         self.find(&bytes[pos..])
-            .map(|(s, e, id)| (pos + s, pos + e, id))
+            .map(|hit| Hit::new(pos + hit.start, pos + hit.end, hit.pattern))
     }
 
     fn find(&self, text: &[u8]) -> Option<Hit> {
         self.first
             .leftmost_find_iter(text)
             .next()
-            .map(|m| (m.start(), m.end(), m.value() as usize))
+            .map(|m| Hit::new(m.start(), m.end(), m.value() as usize))
     }
 }
 
@@ -196,7 +215,7 @@ impl Index {
                     // and start.
                     index
                         .find(input)
-                        .map(|hit| (hit.start(), hit.end(), hit.pattern().as_usize()))
+                        .map(|hit| Hit::new(hit.start(), hit.end(), hit.pattern().as_usize()))
                 } else {
                     earliest_automaton(index, input, *max_len)
                 }
@@ -211,7 +230,7 @@ impl Index {
                     .occurrences(text, |id, span| ControlFlow::Break((span, id)))
                     .break_value()?;
                 if self.first_is_final(id) {
-                    return Some((span.start, span.end, id));
+                    return Some(Hit::new(span.start, span.end, id));
                 }
                 Some(refine_first(self, text, span, id))
             }
@@ -226,11 +245,11 @@ fn earliest_automaton(index: &Backend, mut input: Input<'_>, max_len: usize) -> 
     loop {
         index.find_overlapping(input.clone(), &mut state);
         let Some(hit) = state.get_match() else { break };
-        let candidate = (hit.start(), hit.end(), hit.pattern().as_usize());
-        if best.is_none_or(|(start, end, _)| (candidate.0, candidate.1) < (start, end)) {
+        let candidate = Hit::new(hit.start(), hit.end(), hit.pattern().as_usize());
+        if best.is_none_or(|prior| candidate.span() < prior.span()) {
             best = Some(candidate);
         }
-        let start = best?.0;
+        let start = best?.start;
         if start == 0 || hit.end() >= start.saturating_add(max_len) {
             break;
         }
@@ -242,7 +261,7 @@ fn earliest_automaton(index: &Backend, mut input: Input<'_>, max_len: usize) -> 
 
 fn refine_first(index: &Index, text: &str, span: std::ops::Range<usize>, id: usize) -> Hit {
     let max_len = index.max_pattern_len();
-    let mut best = (span.start, span.end, id);
+    let mut best = Hit::new(span.start, span.end, id);
     if span.start == 0 || span.len() == max_len {
         return best;
     }
@@ -252,8 +271,8 @@ fn refine_first(index: &Index, text: &str, span: std::ops::Range<usize>, id: usi
     let from = text.floor_char_boundary(span.end.saturating_sub(max_len));
     let to = text.floor_char_boundary(text.len().min(span.start.saturating_add(max_len - 1)));
     let _: ControlFlow<()> = index.occurrences(&text[from..to], |id, span| {
-        let candidate = (from + span.start, from + span.end, id);
-        if (candidate.0, candidate.1) < (best.0, best.1) {
+        let candidate = Hit::new(from + span.start, from + span.end, id);
+        if candidate.span() < best.span() {
             best = candidate;
         }
         ControlFlow::Continue(())
@@ -268,14 +287,15 @@ fn earliest_scan(index: &Index, text: &str) -> Option<Hit> {
     let visit = |best: &mut Option<Hit>, id, span: std::ops::Range<usize>| {
         let end = span.end;
         if best.is_none() && index.first_is_final(id) {
-            *best = Some((span.start, end, id));
+            *best = Some(Hit::new(span.start, end, id));
             return ControlFlow::Break(());
         }
-        if best.is_none_or(|(start, end, _)| (span.start, span.end) < (start, end)) {
-            *best = Some((span.start, span.end, id));
+        if best.is_none_or(|prior| (span.start, span.end) < prior.span()) {
+            *best = Some(Hit::new(span.start, span.end, id));
         }
         if equal_width
-            || best.is_some_and(|(start, _, _)| start == 0 || end >= start.saturating_add(max_len))
+            || best
+                .is_some_and(|prior| prior.start == 0 || end >= prior.start.saturating_add(max_len))
         {
             ControlFlow::Break(())
         } else {

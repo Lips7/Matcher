@@ -3,6 +3,26 @@ use super::{Scratch, contains_veto, raw_threshold, raw_threshold_range, scratch:
 use crate::{RuleId, compiler::Compiled, syntax::boundary::BOTH_EDGES};
 use std::ops::ControlFlow;
 
+// Query intent is independent of whether views and term counts are shared.
+pub(super) trait QueryMode {
+    const WITNESS: bool = false;
+    const DIRECT: bool = false;
+}
+
+struct Witness;
+struct Collect;
+struct Direct;
+
+impl QueryMode for Witness {
+    const WITNESS: bool = true;
+}
+
+impl QueryMode for Collect {}
+
+impl QueryMode for Direct {
+    const DIRECT: bool = true;
+}
+
 impl Compiled {
     fn matches<'a, 's>(&'a self, scratch: &'s Scratch) -> impl Iterator<Item = RuleId> + 's
     where
@@ -25,7 +45,7 @@ impl Compiled {
                 return Some(rules[id.0].id());
             }
         }
-        if let ControlFlow::Break(witness) = self.search::<true>(text, scratch) {
+        if let ControlFlow::Break(witness) = self.search::<Witness>(text, scratch) {
             return Some(rules[witness].id());
         }
         scratch
@@ -80,23 +100,23 @@ impl Compiled {
                 return;
             }
         }
-        let _ = self.search::<false>(text, scratch);
+        let _ = self.search::<Collect>(text, scratch);
         output.extend(self.matches(scratch));
     }
 
-    fn search<const EXISTS: bool>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
+    fn search<Q: QueryMode>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
         if let Some(plan) = self.rule_masks() {
             // The masks already resolve every veto. No result slots or
             // per-view counters are needed, even for exhaustive queries.
             scratch.candidates.clear();
-            return self.search_masked::<EXISTS>(text, scratch, &self.groups[0], plan);
+            return self.search_masked::<Q>(text, scratch, &self.groups[0], plan);
         }
         if let Some(plan) = self.anchor_plan() {
             // Every nomination is fully verified before it becomes a result.
             scratch.candidates.clear();
             scratch.anchors.clear();
             for (group, plan) in self.groups.iter().zip(plan) {
-                self.search_anchors::<EXISTS>(text, scratch, group, plan)?;
+                self.search_anchors::<Q>(text, scratch, group, plan)?;
             }
             return ControlFlow::Continue(());
         }
@@ -104,8 +124,7 @@ impl Compiled {
         if let Some(veto) = self.deferred_veto(text) {
             // The direct evaluator stops on the sole positive proof. Check
             // the whole document before allowing that candidate to escape.
-            let proof =
-                self.search_views::<false, false, false, true>(text, scratch, &mut Vec::new());
+            let proof = self.search_views::<Direct, false, false>(text, scratch, &mut Vec::new());
             if proof.is_break() && contains_veto(text, veto) {
                 scratch.candidates.clear();
                 return ControlFlow::Continue(());
@@ -114,15 +133,15 @@ impl Compiled {
         }
         const MIN_FACT_INPUT: usize = 64;
         if !self.has_shared_facts || text.len() < MIN_FACT_INPUT {
-            return self.search_inner::<EXISTS, false>(text, scratch, &mut Vec::new());
+            return self.search_inner::<Q, false>(text, scratch, &mut Vec::new());
         }
         let mut facts = std::mem::take(&mut scratch.facts);
-        let result = self.search_inner::<EXISTS, true>(text, scratch, &mut facts);
+        let result = self.search_inner::<Q, true>(text, scratch, &mut facts);
         scratch.facts = facts;
         result
     }
 
-    fn search_masked<const EXISTS: bool>(
+    fn search_masked<Q: QueryMode>(
         &self,
         text: &str,
         scratch: &mut Scratch,
@@ -132,9 +151,9 @@ impl Compiled {
         let view = group
             .search_pipeline(text)
             .apply_with(text, &mut scratch.projection.text);
-        let mut proved = plan.prove::<EXISTS>(&group.index, &view);
+        let mut proved = plan.prove(&group.index, &view, Q::WITNESS);
         scratch.projection.text.recycle(view);
-        if EXISTS && proved != 0 {
+        if Q::WITNESS && proved != 0 {
             return ControlFlow::Break(group.rules[proved.trailing_zeros() as usize].0);
         }
         while proved != 0 {
@@ -146,28 +165,23 @@ impl Compiled {
         ControlFlow::Continue(())
     }
 
-    fn search_inner<const EXISTS: bool, const FACTS: bool>(
+    fn search_inner<Q: QueryMode, const FACTS: bool>(
         &self,
         text: &str,
         scratch: &mut Scratch,
         facts: &mut Vec<Count>,
     ) -> ControlFlow<usize> {
-        if !EXISTS && self.direct_proofs() {
+        if !Q::WITNESS && self.direct_proofs() {
             // One view and no vetoes: each completed rule can be recorded once.
-            self.search_views::<false, FACTS, false, true>(text, scratch, facts)
+            self.search_views::<Direct, FACTS, false>(text, scratch, facts)
         } else if self.shared_prefixes.is_empty() {
-            self.search_views::<EXISTS, FACTS, false, false>(text, scratch, facts)
+            self.search_views::<Q, FACTS, false>(text, scratch, facts)
         } else {
-            self.search_views::<EXISTS, FACTS, true, false>(text, scratch, facts)
+            self.search_views::<Q, FACTS, true>(text, scratch, facts)
         }
     }
 
-    fn search_views<
-        const EXISTS: bool,
-        const FACTS: bool,
-        const SHARED: bool,
-        const DIRECT: bool,
-    >(
+    fn search_views<Q: QueryMode, const FACTS: bool, const SHARED: bool>(
         &self,
         text: &str,
         scratch: &mut Scratch,
@@ -178,11 +192,11 @@ impl Compiled {
         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
         for group in self.query_groups_with_mask(text, mask) {
             if let Some(masks) = group.local_masks() {
-                self.search_masked::<EXISTS>(text, scratch, group, masks)?;
+                self.search_masked::<Q>(text, scratch, group, masks)?;
                 continue;
             }
             if let Some(plan) = group.local_anchors() {
-                self.search_anchors::<EXISTS>(text, scratch, group, plan)?;
+                self.search_anchors::<Q>(text, scratch, group, plan)?;
                 continue;
             }
             let pipeline = group.search_pipeline(text);
@@ -199,8 +213,8 @@ impl Compiled {
             } else {
                 Some(scratch.begin_facts(facts, group.fact_limits.len()))
             };
-            if !DIRECT && group.literal_only() {
-                let result = if EXISTS {
+            if !Q::DIRECT && group.literal_only() {
+                let result = if Q::WITNESS {
                     group
                         .any_literal_rule(&view)
                         .map_or(ControlFlow::Continue(()), ControlFlow::Break)
@@ -238,10 +252,10 @@ impl Compiled {
                 if !proved {
                     return ControlFlow::Continue(());
                 }
-                if EXISTS && !rules[global.0].has_negative {
+                if Q::WITNESS && !rules[global.0].has_negative {
                     return ControlFlow::Break(global.0);
                 }
-                if DIRECT {
+                if Q::DIRECT {
                     scratch.candidates.push(global);
                     if scratch.candidates.len() == rules.len() {
                         return ControlFlow::Break(global.0);

@@ -167,7 +167,21 @@ invalid, while `a|b~a` can match `b`. A required minimum cannot exceed
 the maximum for a set covering all its remaining alternatives. Thus
 `a{2}&a|b{0,1}` is invalid. Independent limits can also prove a conflict.
 For example, `a|b{3}&a{0,1}&b{0,1}` requires three hits but permits at most
-two. Validation only checks direct conflicts, not general satisfiability.
+two. A limit shared by several alternatives counts once. For example,
+`a|b|c{3}&a|b{0,1}&c{0,1}` allows at most one hit from `a|b` and one
+from `c`.
+
+Overlapping limits can also prove a conflict. In
+`a|b|c|d{3}&a|b{0,1}&c|d{0,1}&a|c{0,1}`, the first two upper bounds
+already allow at most two hits. Adding the last bound leaves that proof
+intact. A rejected rule leaves its ID available to the next definition.
+
+Validation groups alternatives covered by the same limits and accounts for
+limits that must be used. For up to 12 remaining groups it checks the cheapest combination of covering upper bounds.
+For larger sets it uses a bounded check that can miss a conflict. Validation
+does not solve general satisfiability. An accepted rule can still have no
+matching document and will reserve its ID. Use distinct IDs for independent
+rules.
 Word guards matter here. The rule `a~\ba\b` can match `cat` because the veto
 applies only to standalone words.
 

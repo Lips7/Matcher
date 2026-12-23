@@ -21,7 +21,9 @@ impl Dictionary<'_> {
             .expect("valid fixture")
     }
 
-    pub fn verify(self, matcher: &Matcher) {
+    pub fn verify(self, matcher: &Matcher) -> u64 {
+        let mut digest = 0xcbf29ce484222325;
+        super::proof::hash(&mut digest, &(self.rules.len() as u64).to_le_bytes());
         let mut ids = HashSet::with_capacity(self.rules.len());
         for (t, id, text) in self.rules {
             assert!(ids.insert(*id), "duplicate fixture ID {id}");
@@ -32,6 +34,8 @@ impl Dictionary<'_> {
                 (rule.id, rule.kind, rule.transform, rule.text),
                 (*id, self.kind, *t, text.as_str())
             );
+            super::proof::hash_rule(&mut digest, rule);
         }
+        digest
     }
 }

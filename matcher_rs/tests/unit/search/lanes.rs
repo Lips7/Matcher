@@ -176,8 +176,8 @@ fn ordered_blocks_match_reference_and_fallback() {
             .collect();
         let first = expected
             .iter()
-            .map(|(id, span)| (span.start, span.end, *id))
-            .min();
+            .map(|(id, span)| crate::search::Hit::new(span.start, span.end, *id))
+            .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
         assert_eq!(index.earliest_pattern(text), first);
         let mut delivered = Vec::new();
         let witness = index.any_pattern(text);

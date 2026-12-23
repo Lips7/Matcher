@@ -49,3 +49,15 @@ profile-hardware case query='match_ids_into' seconds='3': _prepare
 [group('profiling')]
 profile-memory case query='match_ids_into': _prepare
     {{compile}} bench --locked -p matcher_rs --bench memory -- {{quote(case)}} {{quote(query)}}
+
+# Verify both complete corpus splits without collecting timing samples.
+[group('tests')]
+check-corpus:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{script}} scripts/perf/prepare_bench.py --verify
+    actual=$(mktemp)
+    trap 'rm -f "$actual"' EXIT
+    {{suite}} corpus-dev --large --verify-only > "$actual"
+    {{suite}} corpus-dev --large --verify-only --holdout | tail -n +2 >> "$actual"
+    diff -u matcher_rs/benches/corpus/proofs.tsv "$actual"

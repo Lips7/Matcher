@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +15,22 @@ import profile_run
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_workload_tracks_query_and_sample_overrides(self):
+        with (
+            patch.object(bench, "files", return_value=[Path("fixture")]),
+            patch.object(bench, "digest", return_value="fixture"),
+            patch.object(bench, "capture", return_value="test"),
+            patch.object(bench, "cpu_model", return_value="test"),
+            patch.dict(os.environ, clear=True),
+        ):
+            baseline = bench.workload("cargo")
+            for key, value in (
+                ("MATCHER_BENCH_QUERY", "find"),
+                ("MATCHER_BENCH_SAMPLE_MS", "20"),
+            ):
+                with patch.dict(os.environ, {key: value}):
+                    self.assertNotEqual(bench.workload("cargo"), baseline)
+
     def test_identical_binaries_warn_but_allow_aa(self):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp) / "a", Path(tmp) / "b"
@@ -107,6 +124,17 @@ class MeasurementTests(unittest.TestCase):
         for delta, base, difference, gaps in blocks[key]:
             self.assertAlmostEqual(delta, -10)
             self.assertEqual((base, difference, gaps), (100, -10, [0, 0]))
+
+    def test_pair_ignores_ambient_filters(self):
+        env = {"MATCHER_BENCH_QUERY": "find", "MATCHER_BENCH_SAMPLE_MS": "20"}
+        with (
+            patch.dict(os.environ, env),
+            patch.object(bench_pair, "run", side_effect=RuntimeError("stop")) as run,
+            self.assertRaisesRegex(RuntimeError, "stop"),
+        ):
+            bench_pair.paired(Path("a"), Path("b"), "case", "standard")
+        for key in env:
+            self.assertNotIn(key, run.call_args.kwargs["env"])
 
     def test_pair_rejects_changed_proof_and_wrong_query(self):
         def output(proof, query="find"):

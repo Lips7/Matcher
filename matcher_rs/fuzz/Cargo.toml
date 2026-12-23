@@ -27,4 +27,9 @@ name = "fuzz_transformed_queries"
 path = "fuzz_targets/fuzz_transformed_queries.rs"
 doc = false
 
+[[bin]]
+name = "fuzz_counts"
+path = "fuzz_targets/fuzz_counts.rs"
+doc = false
+
 [workspace]

@@ -205,6 +205,15 @@ fn boundaries_and_contained_count_limits_are_normalized() {
 fn independent_upper_bounds_respect_guards_and_normalized_alternatives() {
     for (flags, expression) in [
         (T::NONE, "a|b{3}&a{0,1}&b{0,1}"),
+        (T::NONE, "a|b|c{3}&a|b{0,1}&c{0,1}"),
+        (T::NONE, "a|b|c{3}&a|b{0,1}&c{0,1}&a|d|e{0,2}"),
+        (T::NONE, "a|b|c|d{3}&a|b{0,1}&c|d{0,1}&b|c{0,1}"),
+        (T::NONE, "a|b{3}&a|z{0,1}&b{0,1}~z"),
+        (T::NONE, r"\ba|b|c{3}&a|b{0,1}&c{0,1}"),
+        (T::NORMALIZE, "Ａ|b|Ｃ|d{5,}&a|Ｂ{0,2}&c|D{0,2}"),
+        (T::NONE, "a|b|c{3}&a|b{0,1}&a{0,1}&c{0,1}"),
+        (T::NONE, "a|b|c{4}&a|b{0,2}&a{0,1}&c{0,1}"),
+        (T::NONE, "a|b|c{4}&a|b{0,3}&a{0,1}&b{0,1}&c{0,1}"),
         (T::NORMALIZE, "Ａ|B|b{3,}&a{0,1}&b{0,1}"),
         (T::NONE, r"\ba|b|c{4}&a{0,1}&b{0,2}~c"),
         (T::DELETE, "a|b{3}&a{0,1}&b{0,1}"),
@@ -216,6 +225,8 @@ fn independent_upper_bounds_respect_guards_and_normalized_alternatives() {
             .unwrap();
         assert_eq!(m.rule(1).unwrap().text, "fallback", "{expression}");
     }
+    check(T::NONE, "a|b|c{2}&a|b{0,1}&c{0,1}", "ac", Some("ac"));
+    check(T::NONE, r"a|b|c{3}&\ba|b{0,1}&c{0,1}", "aaa", Some("aaa"));
     check(T::NONE, "a|b{2}&a{0,1}&b{0,1}", "ab", Some("ab"));
     check(T::NONE, r"a|b{3}&\ba{0,1}&b{0,1}", "aab", Some("aab"));
     check(T::NONE, "a|b|c{3}&a{0,1}&b{0,1}", "ccc", Some("ccc"));
@@ -242,4 +253,42 @@ fn nonword_edges_do_not_cancel_the_opposite_guard() {
     ] {
         check(T::NONE, expr, text, proof);
     }
+}
+
+#[path = "fixtures/count_oracle.rs"]
+mod count_oracle;
+
+#[test]
+fn intersecting_caps_agree_with_independent_counts() {
+    for bits in 0..81 {
+        let caps = std::array::from_fn(|i| 1 + bits / 3usize.pow(i as u32) % 3);
+        for need in 1..=7 {
+            let text = &"acdbbaac"[..need];
+            count_oracle::check(need, caps, &format!("猫{text}!"));
+        }
+    }
+}
+
+#[test]
+fn large_groups_keep_shared_caps_and_uncovered_alternatives() {
+    let words: Vec<_> = (0..256).map(|i| format!("t{i:03}")).collect();
+    let group = words.join("|");
+    let bounds = words
+        .chunks(16)
+        .map(|chunk| format!("&{}{{0,1}}", chunk.join("|")))
+        .collect::<String>();
+    let impossible = format!("{group}{{17,}}{bounds}&t000|t016{{0,1}}");
+    assert!(
+        Matcher::builder()
+            .add_expression(1, T::NONE, impossible)
+            .build()
+            .is_err()
+    );
+    let possible = format!("{group}|x{{17,}}{bounds}");
+    check(
+        T::NONE,
+        &possible,
+        "xxxxxxxxxxxxxxxxx",
+        Some("xxxxxxxxxxxxxxxxx"),
+    );
 }

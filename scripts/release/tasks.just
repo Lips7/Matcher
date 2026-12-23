@@ -4,10 +4,14 @@
 bump-version +args:
     {{script}} scripts/release/bump_version.py "$@"
 
+# Validate the checked-out release commit before fuzzing and packaging.
 [group('release')]
-check-release tag: fuzz-smoke
-    {{script}} scripts/release/bump_version.py --check {{quote(tag)}}
+check-release tag: (_release-tag tag) fuzz-smoke
     cargo package --locked -p matcher_rs
+
+_release-tag tag:
+    {{script}} scripts/release/bump_version.py --check {{quote(tag)}}
+    @test "$(git tag --points-at HEAD --list {{quote(tag)}})" = {{quote(tag)}} || { echo "Expected tag" {{quote(tag)}} "at HEAD" >&2; exit 1; }
 
 [group('release')]
 package-java: (_java "package")

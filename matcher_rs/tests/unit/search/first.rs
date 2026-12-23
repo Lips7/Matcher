@@ -12,9 +12,9 @@ fn first_in_preserves_cross_block_winners() {
             .enumerate()
             .filter_map(|(id, word)| {
                 text.find(*word)
-                    .map(|start| (start, start + word.len(), id))
+                    .map(|start| Hit::new(start, start + word.len(), id))
             })
-            .min();
+            .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
         assert_eq!(early.first_in(&index, text), expected);
     };
     let make_text = |hits: &[(usize, &str)]| {
@@ -57,9 +57,9 @@ fn early_index_restores_seed_and_keeps_containers_for_first() {
 
     // A contained word suffices for existence, but the container starts first.
     assert_eq!(early.any(&scanner, "zabx"), Some(2));
-    assert_eq!(early.first_in(&scanner, "zabx"), Some((0, 4, 0)));
+    assert_eq!(early.first_in(&scanner, "zabx"), Some(Hit::new(0, 4, 0)));
     assert_eq!(early.any(&scanner, "zzz"), Some(3));
-    assert_eq!(early.first_in(&scanner, "zzz"), Some((0, 2, 3)));
+    assert_eq!(early.first_in(&scanner, "zzz"), Some(Hit::new(0, 2, 3)));
 
     for text in ["", "none", "abc", "zabx", "zzz", "🙂zabx bc", "bc zabx"] {
         let expected = words
@@ -67,9 +67,9 @@ fn early_index_restores_seed_and_keeps_containers_for_first() {
             .enumerate()
             .filter_map(|(id, word)| {
                 text.find(*word)
-                    .map(|start| (start, start + word.len(), id))
+                    .map(|start| Hit::new(start, start + word.len(), id))
             })
-            .min();
+            .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
         assert_eq!(early.first_in(&scanner, text), expected, "{text:?}");
         assert_eq!(
             early.any(&scanner, text).is_some(),
@@ -114,9 +114,9 @@ fn leftmost_preserves_sorted_ordinals() {
             .enumerate()
             .filter_map(|(id, word)| {
                 text.find(*word)
-                    .map(|start| (start, start + word.len(), id))
+                    .map(|start| Hit::new(start, start + word.len(), id))
             })
-            .min();
+            .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
         assert_eq!(index.find(text.as_bytes()), expected, "{text:?}");
     }
 }
@@ -164,9 +164,10 @@ fn first_end_proof_includes_nested_and_tied_hits() {
                         .iter()
                         .enumerate()
                         .filter_map(|(id, word)| {
-                            text.find(word).map(|start| (start, start + word.len(), id))
+                            text.find(word)
+                                .map(|start| Hit::new(start, start + word.len(), id))
                         })
-                        .min();
+                        .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
                     assert_eq!(index.earliest_pattern(&text), expected, "{text:?}");
                 }
             }
@@ -194,9 +195,9 @@ fn automaton_widths_and_earliest_hits_match_reference() {
                 .enumerate()
                 .filter_map(|(id, word)| {
                     text.find(*word)
-                        .map(|start| (start, start + word.len(), id))
+                        .map(|start| Hit::new(start, start + word.len(), id))
                 })
-                .min();
+                .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
             assert_eq!(index.earliest_pattern(text), expected, "{text:?}");
         }
     }

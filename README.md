@@ -66,6 +66,16 @@ For count limits, word boundaries and transform behavior, see the
 
 [Design](DESIGN.md) describes compilation, matching and position tracking.
 The [changelog](CHANGELOG.md) covers releases and migrations.
+For this checkout, read the [rule contract](matcher_rs/README.md#literal-text-and-rule-expressions)
+and [Python type stubs](matcher_py/matcher_py.pyi) directly. Package pages
+link to the corresponding release tag.
+
+Run `just check-corpus` to verify the complete development and holdout
+[benchmark data](data/README.md) without timing queries. The CI corpus job
+runs this separately from `just verify`. Standard benchmark baselines track
+`MATCHER_BENCH_QUERY` and `MATCHER_BENCH_SAMPLE_MS`. For `just bench-pair`,
+pass `--query` and `--sample-ms` explicitly. Rebuild both suite binaries
+after a fingerprint format change.
 
 Run `just test-quick` for the Rust core or `just test-rs` for the default,
 Serde and all-feature workspace suites, including doctests. `just verify`

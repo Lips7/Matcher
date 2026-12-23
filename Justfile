@@ -193,6 +193,7 @@ fuzz-smoke:
     cp -R fuzz/corpus/. "$corpus_dir/"
     cargo +nightly fuzz run fuzz_matcher_new "$corpus_dir/fuzz_matcher_new" -- -runs=100
     cargo +nightly fuzz run fuzz_transformed_queries "$corpus_dir/fuzz_transformed_queries" -- -runs=100
+    cargo +nightly fuzz run fuzz_counts "$corpus_dir/fuzz_counts" -- -runs=100
 
 import 'scripts/perf/tasks.just'
 import 'scripts/release/tasks.just'

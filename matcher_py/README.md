@@ -51,7 +51,9 @@ Invalid field types, out-of-range values or malformed rows reject the entire inp
 
 Compilation skips invalid expressions, duplicate IDs, unknown mask bits and conflicting
 transforms with a summarized warning on stderr. The first valid rule for an ID wins.
-An empty or entirely invalid rule set fails to build. Building drains the builder
+The compiler checks direct conflicts and overlapping count limits, but cannot
+prove every impossible expression. An accepted expression reserves its ID
+even if it never matches. An empty or entirely invalid rule set fails to build. Building drains the builder
 even when compilation fails. Matchers support pickle.
 
 ## Transforms and expressions

@@ -137,7 +137,7 @@ impl Runner<'_> {
         self.row(suite, case, query, proof, samples);
     }
 
-    fn build_timed(&self, dict: Dictionary<'_>) -> (Matcher, [u128; 5]) {
+    fn build_timed(&self, dict: Dictionary<'_>) -> (Matcher, [u128; 5], u64) {
         let (matcher, times) = match &self.profile {
             _ if self.focus.verify || self.query.is_some() => (dict.build(), [0; 5]),
             Some((query, profiler)) if query == "build" => {
@@ -147,17 +147,17 @@ impl Runner<'_> {
             Some(_) => (dict.build(), [0; 5]),
             None => build::measure(|| dict.build()),
         };
-        dict.verify(&matcher);
-        (matcher, times)
+        let digest = dict.verify(&matcher);
+        (matcher, times, digest)
     }
     fn build_row(&self, suite: &str, case: &str, ns: [u128; 5], proof: u64) {
         if self.profile.is_none() && self.query.is_none() {
             self.row(suite, case, "build", proof, ns.map(|x| x as f64));
         }
     }
-    fn validate(matcher: &Matcher, docs: &[&str]) -> u64 {
+    fn validate(matcher: &Matcher, docs: &[&str], digest: u64) -> u64 {
         assert!(!docs.is_empty());
-        proof::validate(matcher, docs).fingerprint
+        proof::validate(matcher, docs).comparison(digest)
     }
 
     fn serial(&self, suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
@@ -216,13 +216,13 @@ impl Runner<'_> {
             {
                 continue;
             }
-            let (matcher, ns) = self.build_timed(Dictionary {
+            let (matcher, ns, digest) = self.build_timed(Dictionary {
                 kind: RuleKind::Expression,
                 rules: &case.rules,
             });
             matrix::verify(case.name, case.expected, &matcher, &case.text);
             let docs = [case.text.as_str()];
-            let proof = Self::validate(&matcher, &docs);
+            let proof = Self::validate(&matcher, &docs, digest);
             self.build_row("matrix", case.name, ns, proof);
             self.serial("matrix", case.name, &matcher, &docs, proof);
         }
@@ -291,12 +291,17 @@ impl Runner<'_> {
                 if !self.selected(suite, case.name) {
                     continue;
                 }
-                let (matcher, ns) = self.build_timed(dict);
+                let (matcher, ns, digest) = self.build_timed(dict);
                 let docs: Vec<_> = case.documents.lines().collect();
                 assert!(!docs.is_empty(), "empty corpus: {}", case.name);
                 let stats = proof::validate(&matcher, &docs);
-                let record =
-                    pinned::record(corpus_options.partition, case.name, docs.len(), &stats);
+                let record = pinned::record(
+                    corpus_options.partition,
+                    case.name,
+                    docs.len(),
+                    &stats,
+                    digest,
+                );
                 if !self.focus.custom {
                     pinned::check(&record);
                 }
@@ -305,7 +310,7 @@ impl Runner<'_> {
                     self.ran.set(true);
                     continue;
                 }
-                let proof = stats.fingerprint;
+                let proof = stats.comparison(digest);
                 self.build_row(suite, case.name, ns, proof);
                 self.serial(suite, case.name, &matcher, &docs, proof);
                 self.batch(suite, case.name, &matcher, &docs, proof);
@@ -315,7 +320,7 @@ impl Runner<'_> {
 
     fn batch_cases(&self) {
         let fixtures = batch_fixtures::Fixtures::new();
-        for (name, matcher, text) in fixtures.cases() {
+        for (name, (matcher, digest), text) in fixtures.cases() {
             if self.coverage() == Tier::Quick && !matches!(name, "short-hit" | "raw-direct-mixed") {
                 continue;
             }
@@ -329,7 +334,7 @@ impl Runner<'_> {
                     continue;
                 }
                 let docs = fixtures.texts(name, text, size);
-                let proof = Self::validate(matcher, &docs);
+                let proof = Self::validate(matcher, &docs, *digest);
                 self.batch("batch", &format!("{name}-{size}"), matcher, &docs, proof);
             }
         }
@@ -359,12 +364,20 @@ impl Runner<'_> {
                 rules,
             };
             let matcher = dict.build();
-            dict.verify(&matcher);
+            let digest = dict.verify(&matcher);
             let stats = proof::validate(&matcher, &docs);
             if !distinct {
-                pinned::check(&pinned::record(partition, case.name, docs.len(), &stats));
+                pinned::check(&pinned::record(
+                    partition,
+                    case.name,
+                    docs.len(),
+                    &stats,
+                    digest,
+                ));
             }
-            fingerprint = fingerprint.rotate_left(7).wrapping_add(stats.fingerprint);
+            fingerprint = fingerprint
+                .rotate_left(7)
+                .wrapping_add(stats.comparison(digest));
             matchers.push(matcher);
         }
         fn schedule(
@@ -420,7 +433,7 @@ pub fn run(
     focus: Focus,
 ) {
     if focus.verify {
-        println!("split\tcase\tdocs\tbytes\tmatching_docs\thits\tproof");
+        println!("split\tcase\tdocs\tbytes\tmatching_docs\thits\tproof\tdictionary");
     } else if profile.is_none() {
         println!("suite\tcase\tquery\tns\tproof\tsamples");
     }

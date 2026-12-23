@@ -1,6 +1,6 @@
 //! Anchor nominations share a plan. ID queries count terms, while position
 //! queries keep the endpoints needed to reconstruct the original range.
-use super::Scratch;
+use super::{Scratch, evaluate::QueryMode};
 use crate::{
     Match,
     compiler::{AnchorPlan, Compiled, Group, RuleIndex},
@@ -9,7 +9,7 @@ use crate::{
 use std::ops::{ControlFlow, Range};
 
 impl Compiled {
-    pub(super) fn search_anchors<const EXISTS: bool>(
+    pub(super) fn search_anchors<Q: QueryMode>(
         &self,
         text: &str,
         scratch: &mut Scratch,
@@ -29,7 +29,7 @@ impl Compiled {
                     return ControlFlow::Continue(());
                 }
                 // A lone positive term has no pending veto or other condition.
-                if EXISTS && plan.rule_terms(nominated[0]).len() == 1 {
+                if Q::WITNESS && plan.rule_terms(nominated[0]).len() == 1 {
                     return ControlFlow::Break(group.rule_index(nominated[0]).0);
                 }
                 scratch.anchors.extend_from_slice(nominated);
@@ -38,7 +38,7 @@ impl Compiled {
         };
         let found = group
             .index
-            .group_ids(&view, EXISTS && plan.early_witness, scan);
+            .group_ids(&view, Q::WITNESS && plan.early_witness, scan);
         scratch.projection.text.recycle(view);
         found?;
         let seen = &scratch.segments;
@@ -53,7 +53,7 @@ impl Compiled {
             if veto.iter().any(satisfied) {
                 continue;
             }
-            if EXISTS {
+            if Q::WITNESS {
                 return ControlFlow::Break(global.0);
             }
             scratch.candidates.push(global);

@@ -7,7 +7,35 @@ pub struct Stats {
     pub fingerprint: u64,
 }
 
-fn hash(state: &mut u64, bytes: &[u8]) {
+// Preserve the pinned result digest independently of the dictionary.
+impl Stats {
+    pub fn comparison(&self, dictionary: u64) -> u64 {
+        let mut digest = dictionary;
+        hash(&mut digest, &self.fingerprint.to_le_bytes());
+        digest
+    }
+}
+
+pub(super) fn hash_rule(fingerprint: &mut u64, rule: matcher_rs::Rule<'_>) {
+    hash(fingerprint, &rule.id.to_le_bytes());
+    hash_metadata(fingerprint, rule);
+}
+
+fn hash_metadata(fingerprint: &mut u64, rule: matcher_rs::Rule<'_>) {
+    hash(fingerprint, &rule.transform.bits().to_le_bytes());
+    hash(
+        fingerprint,
+        &[match rule.kind {
+            RuleKind::Literal => 0,
+            RuleKind::Expression => 1,
+            kind => panic!("missing fingerprint encoding for {kind:?}"),
+        }],
+    );
+    hash(fingerprint, &(rule.text.len() as u64).to_le_bytes());
+    hash(fingerprint, rule.text.as_bytes());
+}
+
+pub(super) fn hash(state: &mut u64, bytes: &[u8]) {
     for &byte in bytes {
         *state = (*state ^ u64::from(byte)).wrapping_mul(0x100000001b3);
     }
@@ -110,17 +138,7 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
             hash(fingerprint, &hit.id.to_le_bytes());
             hash(fingerprint, &(hit.start as u64).to_le_bytes());
             hash(fingerprint, &(hit.end as u64).to_le_bytes());
-            hash(fingerprint, &rule.transform.bits().to_le_bytes());
-            hash(
-                fingerprint,
-                &[match rule.kind {
-                    RuleKind::Literal => 0,
-                    RuleKind::Expression => 1,
-                    kind => panic!("missing fingerprint encoding for {kind:?}"),
-                }],
-            );
-            hash(fingerprint, &(rule.text.len() as u64).to_le_bytes());
-            hash(fingerprint, rule.text.as_bytes());
+            hash_metadata(fingerprint, rule);
         }
         stats.bytes += doc.len();
         stats.matching_docs += usize::from(exists[i]);

@@ -45,8 +45,10 @@ fn large_diverse_dictionary_preserves_overlaps_and_offsets() {
             let text = format!("{head}{}", "x".repeat(len - head.len()));
             let expected = reference
                 .find_overlapping_iter(&text)
-                .map(|hit| (hit.start(), hit.end(), hit.pattern().as_usize()))
-                .min();
+                .map(|hit| {
+                    crate::search::Hit::new(hit.start(), hit.end(), hit.pattern().as_usize())
+                })
+                .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
             assert_eq!(index.earliest_pattern(&text), expected, "{len}: {body}");
         }
     }
@@ -84,7 +86,7 @@ fn sparse_first_hit_can_lose_to_a_later_end() {
         let text = format!("{}文中abcd{}", ".".repeat(padding), "中".repeat(100));
         assert_eq!(
             index.earliest_pattern(&text),
-            Some((padding, padding + 10, 2))
+            Some(crate::search::Hit::new(padding, padding + 10, 2))
         );
     }
 }

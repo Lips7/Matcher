@@ -4,10 +4,10 @@ use matcher_rs::{Matcher, RuleKind, Transform};
 pub const SIZES: [usize; 5] = [8, 32, 128, 512, 2048];
 
 pub struct Fixtures {
-    raw: Matcher,
-    normalized: Matcher,
-    matcher: Matcher,
-    transformed: Matcher,
+    raw: (Matcher, u64),
+    normalized: (Matcher, u64),
+    matcher: (Matcher, u64),
+    transformed: (Matcher, u64),
     long_miss: String,
     long_hit: String,
     long_late: String,
@@ -28,8 +28,8 @@ impl Fixtures {
                 rules,
             };
             let m = dict.build();
-            dict.verify(&m);
-            m
+            let digest = dict.verify(&m);
+            (m, digest)
         };
         let raw = build(&[(Transform::NONE, 1, "needle".into())]);
         let normalized = build(&[(Transform::NORMALIZE, 1, "needle".into())]);
@@ -57,7 +57,7 @@ impl Fixtures {
         }
     }
 
-    pub fn cases(&self) -> [(&'static str, &Matcher, &str); 14] {
+    pub fn cases(&self) -> [(&'static str, &(Matcher, u64), &str); 14] {
         [
             ("short-hit", &self.matcher, "needle"),
             ("short-miss", &self.matcher, "nothing here"),

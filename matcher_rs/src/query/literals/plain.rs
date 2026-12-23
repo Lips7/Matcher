@@ -164,7 +164,9 @@ impl PackedRules {
     pub(super) fn any_id(&self, text: &str) -> Option<RuleId> {
         match &self.scan {
             PlainIndex::Split(s) => s.any(self.patterns(), text),
-            PlainIndex::Prefix(prefix) => prefix.first(self.patterns(), text).map(|(_, _, id)| id),
+            PlainIndex::Prefix(prefix) => {
+                prefix.first(self.patterns(), text).map(|hit| hit.pattern)
+            }
             PlainIndex::Search { index, early, .. } => early
                 .as_ref()
                 .map_or_else(|| index.any_pattern(text), |i| i.any(index, text)),

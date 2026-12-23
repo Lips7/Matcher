@@ -40,7 +40,7 @@ pub(super) fn run(runner: &Runner) {
         } else {
             format!("{filler} {target}")
         };
-        let (matcher, ns) = runner.build_timed(Dictionary {
+        let (matcher, ns, digest) = runner.build_timed(Dictionary {
             kind: RuleKind::Literal,
             rules: &rules,
         });
@@ -51,7 +51,7 @@ pub(super) fn run(runner: &Runner) {
             _ => assert!(hits.is_empty()),
         }
         let docs = [input.as_str()];
-        let proof = Runner::validate(&matcher, &docs);
+        let proof = Runner::validate(&matcher, &docs, digest);
         runner.build_row("literal-shape", &case, ns, proof);
         runner.serial("literal-shape", &case, &matcher, &docs, proof);
     }

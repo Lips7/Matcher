@@ -12,9 +12,10 @@ pub(crate) struct RuleMasks {
 }
 
 impl RuleMasks {
-    pub(crate) fn prove<const EXISTS: bool>(&self, index: &Index, view: &str) -> u64 {
+    #[inline]
+    pub(crate) fn prove(&self, index: &Index, view: &str, witness: bool) -> u64 {
         let mut masks = self.initial;
-        let found = index.group_ids(view, EXISTS && self.no_veto != 0, |term| {
+        let found = index.group_ids(view, witness && self.no_veto != 0, |term| {
             let hit = self.patterns[term];
             masks[0] |= hit[0];
             masks[1] |= hit[1];
@@ -24,7 +25,7 @@ impl RuleMasks {
                 return ControlFlow::Break(0);
             }
             // A veto-free rule is final as soon as its positive lanes agree.
-            if EXISTS && self.no_veto != 0 {
+            if witness && self.no_veto != 0 {
                 let proved = masks[0] & masks[1] & masks[2] & self.no_veto;
                 if proved != 0 {
                     return ControlFlow::Break(proved);

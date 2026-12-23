@@ -190,8 +190,9 @@ impl Compiled {
         // already wins if its first subscriber is unconditional. Equal spans
         // share one pattern and subscribers follow ascending rule ID order.
         if let Some(group) = self.direct_majority_identity(text) {
-            let (start, end, pattern) = group.index.earliest_pattern(text)?;
-            if let Some(id) = group.direct_hit(pattern) {
+            let hit = group.index.earliest_pattern(text)?;
+            let (start, end) = (hit.start, hit.end);
+            if let Some(id) = group.direct_hit(hit.pattern) {
                 return Some(Match {
                     start,
                     end,

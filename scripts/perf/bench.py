@@ -91,6 +91,8 @@ def workload(runner):
             for k, v in os.environ.items()
             if k.startswith("CARGO_PROFILE_") or k == "CARGO_BUILD_TARGET"
         },
+        "query": os.environ.get("MATCHER_BENCH_QUERY"),
+        "sample_ms": os.environ.get("MATCHER_BENCH_SAMPLE_MS"),
         "rustflags": os.environ.get("RUSTFLAGS", ""),
         "encoded_rustflags": os.environ.get("CARGO_ENCODED_RUSTFLAGS", ""),
         "platform": platform.platform(),

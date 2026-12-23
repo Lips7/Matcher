@@ -18,6 +18,9 @@ def paired(a, b, case, tier, query=None, sample_ms=None):
     baseline = None
     changes = defaultdict(list)
     env = dict(os.environ, MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"))
+    # Only command-line options may narrow a paired comparison.
+    env.pop("MATCHER_BENCH_QUERY", None)
+    env.pop("MATCHER_BENCH_SAMPLE_MS", None)
     if query:
         env["MATCHER_BENCH_QUERY"] = query
     if sample_ms:

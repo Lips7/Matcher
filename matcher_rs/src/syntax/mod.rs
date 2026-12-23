@@ -1,5 +1,5 @@
 pub(crate) mod boundary;
-use std::{error::Error, fmt};
+use std::{cmp::Reverse, collections::BTreeMap, error::Error, fmt};
 
 pub(crate) use boundary::{Guard, UNCONDITIONAL};
 
@@ -39,7 +39,10 @@ pub enum RuleError {
     InvalidCount,
     /// The compiler proved a conflict between required and forbidden hits
     /// or incompatible occurrence limits, as in `a|b~a~b` or `x{2}&x{1}`.
-    /// Validation does not attempt a general satisfiability proof.
+    /// A shared maximum counts once when covering the alternatives of a
+    /// required segment. For example, `a|b|c|d{3}&a|b{0,1}&c|d{0,1}&a|c{0,1}`
+    /// can supply at most two hits. Validation does not attempt a general
+    /// satisfiability proof. An accepted rule can still be impossible to match.
     Unsatisfiable,
     /// No segment requires a hit. A veto such as `~draft` or an upper bound
     /// such as `draft{0,2}` needs a positive condition alongside it.
@@ -103,14 +106,6 @@ struct Condition {
     max: Option<u32>,
 }
 
-impl Condition {
-    fn covers(&self, literal: &str, guard: Guard) -> bool {
-        self.alternatives
-            .iter()
-            .any(|a| a.literal == literal && guard & !a.guard == 0)
-    }
-}
-
 pub(crate) struct Segment {
     pub alternatives: Vec<Alternative>,
     pub threshold: usize,
@@ -170,7 +165,7 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
     }
     // A required alternative cannot occur if all its edge classes are
     // forbidden by zero-count conditions for the same literal.
-    let mut forbidden = std::collections::BTreeMap::<&str, Guard>::new();
+    let mut forbidden = BTreeMap::<&str, Guard>::new();
     for condition in conditions.iter() {
         if condition.max.is_some_and(|max| condition.min > max) {
             return Err(RuleError::Unsatisfiable);
@@ -184,49 +179,116 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
     for required in conditions.iter().filter(|c| c.min > 0) {
         // Remove forbidden edge classes only for this proof. The original
         // alternatives still define the rule and its occurrence counts.
-        let mut remaining = required.alternatives.iter().filter_map(|term| {
+        let remaining = required.alternatives.iter().filter_map(|term| {
             let excluded = forbidden.get(term.literal.as_str()).copied().unwrap_or(0);
             let guard = term.guard & !excluded;
             (guard != 0).then_some((term.literal.as_str(), guard))
         });
         // Only zero-count conditions can prevent a single occurrence.
         // Their combined edge guards are already accounted for above.
-        if required.min == 1 {
-            if remaining.next().is_none() {
-                return Err(RuleError::Unsatisfiable);
-            }
-            continue;
-        }
-        let limits = conditions
-            .iter()
-            .filter_map(|c| c.max.filter(|&max| max < required.min).map(|max| (c, max)));
-        // A single bound may cover the entire disjunction.
-        if limits.clone().any(|(upper, _)| {
-            remaining
-                .clone()
-                .all(|(literal, guard)| upper.covers(literal, guard))
-        }) {
+        if remaining.clone().next().is_none() {
             return Err(RuleError::Unsatisfiable);
         }
-        // Independent bounds also cap the union. An uncovered alternative
-        // can supply the whole minimum. Saturate instead of overflowing u32.
-        let capacity = remaining
-            .map(|(literal, guard)| {
-                limits
-                    .clone()
-                    .filter(|(upper, _)| {
-                        upper.alternatives.len() == 1 && upper.covers(literal, guard)
-                    })
-                    .map(|(_, max)| max)
-                    .min()
-                    .unwrap_or(required.min)
-            })
-            .fold(0u32, u32::saturating_add);
-        if capacity < required.min {
+        if required.min == 1 {
+            continue;
+        }
+        let limits = conditions.iter().filter_map(|c| {
+            c.max
+                .filter(|&max| max > 0 && max < required.min)
+                .map(|max| (c, max))
+        });
+        if limits.clone().next().is_some()
+            && insufficient(remaining.collect(), limits, required.min)
+        {
             return Err(RuleError::Unsatisfiable);
         }
     }
     Ok(())
+}
+
+// Each alternative needs at least one covering limit. Alternatives covered by
+// exactly the same limits impose a single obligation, even in a large OR group.
+fn insufficient<'a>(
+    terms: Vec<(&str, Guard)>,
+    limits: impl Iterator<Item = (&'a Condition, u32)>,
+    minimum: u32,
+) -> bool {
+    let mut choices = vec![Vec::new(); terms.len()];
+    let mut costs = Vec::new();
+    for (upper, max) in limits {
+        let mut covered = 0;
+        for alt in &upper.alternatives {
+            let Ok(i) = terms.binary_search_by_key(&alt.literal.as_str(), |t| t.0) else {
+                continue;
+            };
+            if terms[i].1 & !alt.guard == 0 {
+                choices[i].push(costs.len());
+                covered += 1;
+            }
+        }
+        if covered == terms.len() {
+            return true;
+        }
+        costs.push((max, covered));
+    }
+    if choices.iter().any(Vec::is_empty) {
+        return false;
+    }
+    choices.sort_unstable();
+    choices.dedup();
+
+    // A term covered by only one limit forces that limit into every cover.
+    // Remove everything it covers before bounding the overlap search.
+    let mut forced = vec![false; costs.len()];
+    let mut budget = minimum;
+    for options in &choices {
+        if let [i] = options[..] {
+            forced[i] = true;
+            budget = budget.saturating_sub(costs[i].0);
+        }
+    }
+    if budget == 0 {
+        return false;
+    }
+    choices.retain(|options| !options.iter().any(|&i| forced[i]));
+    if choices.is_empty() {
+        return true;
+    }
+
+    // Pay each shared limit once. For small overlapping sets, try every
+    // cover so an extra constraint cannot displace a cheaper proof.
+    const EXACT_BITS: usize = 12;
+    if choices.len() <= EXACT_BITS {
+        let mut masks = vec![0usize; costs.len()];
+        for (bit, options) in choices.iter().enumerate() {
+            for &i in options {
+                masks[i] |= 1 << bit;
+            }
+        }
+        let mut best = vec![budget; 1 << choices.len()];
+        best[0] = 0;
+        for pending in 1..best.len() {
+            let first = pending.trailing_zeros() as usize;
+            for &i in &choices[first] {
+                let cost = costs[i].0.saturating_add(best[pending & !masks[i]]);
+                best[pending] = best[pending].min(cost);
+            }
+        }
+        return best[best.len() - 1] < budget;
+    }
+
+    // Bound compilation work for large sets. Any cover proves an upper
+    // bound, even when it isn't the cheapest one.
+    let mut totals = vec![0u32; costs.len()];
+    for options in choices {
+        let &group = options
+            .iter()
+            .min_by_key(|&&i| (Reverse(costs[i].1), costs[i].0))
+            .unwrap();
+        let cap = options.iter().map(|&i| costs[i].0).min().unwrap();
+        totals[group] = totals[group].saturating_add(cap).min(costs[group].0);
+    }
+    totals.into_iter().fold(0u32, u32::saturating_add) < budget
 }
 
 // Translate inclusive occurrence limits into positive and veto segments.
