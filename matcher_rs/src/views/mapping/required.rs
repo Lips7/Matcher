@@ -57,7 +57,9 @@ impl Required {
     pub(crate) fn build(keys: &[(Transform, &[char])]) -> Option<Self> {
         // This prefilter assumes a single mapping per flag. Skip pipelines
         // with extra edits or context-dependent mappings.
-        if keys.iter().any(|(p, _)| p.has_contextual_stages()) {
+        if keys.iter().any(|(p, key)| {
+            p.has_contextual_stages() || key.len() < 2 || key.iter().any(|&ch| ch as u32 > 0xffff)
+        }) {
             return None;
         }
         let mut table = vec![Step::default(); 65536];

@@ -57,6 +57,23 @@ fn romanize_values_have_space_boundaries() {
 }
 
 #[test]
+fn romanized_token_sets_allocate_only_for_mapped_words() {
+    let empty = RomanizedTokens::build(&["zzzzqzx", "qzxzzzz"]).unwrap();
+    #[cfg(feature = "diagnostics")]
+    assert_eq!(empty.heap_bytes(), 0);
+    assert_eq!(empty.hits("中国 zzzzqzx").next(), None);
+
+    let mixed = RomanizedTokens::build(&["zhong", "zzzzqzx", "hong", "guo"]).unwrap();
+    #[cfg(feature = "diagnostics")]
+    assert!(mixed.heap_bytes() > 0);
+    assert_eq!(
+        mixed.hits("中国中").collect::<Vec<_>>(),
+        [(0..3, 0b0101), (3..6, 0b1000)]
+    );
+    assert_eq!(mixed.hits("zhong guo").next(), None);
+}
+
+#[test]
 fn ascii_delete_matches_scalar_and_preserves_offsets() {
     use std::borrow::Cow;
 

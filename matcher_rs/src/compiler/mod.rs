@@ -339,12 +339,16 @@ impl Compiled {
             )?);
         }
         let literal_exists = groups.iter().all(Group::literal_only);
-        let input = InputPlan::build(&groups, &parsed, &rules);
         let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let existence_plan = ExistencePlan::build(&groups, literal_exists, &shared_prefixes);
         let evaluation_plan =
             EvaluationPlan::build(&mut groups, &rules, &parsed, literal_exists, has_vetoes);
+        // Global anchor queries visit their original groups directly.
+        let input = match evaluation_plan {
+            EvaluationPlan::Anchored(_) => InputPlan::Separate,
+            _ => InputPlan::build(&groups, &parsed, &rules),
+        };
         Ok(Self {
             rules: RuleStore::General(rules),
             input,

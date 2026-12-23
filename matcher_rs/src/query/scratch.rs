@@ -140,7 +140,7 @@ impl Scratch {
         self.fact_epoch
     }
 
-    pub(super) fn view(&mut self, group: &Group) {
+    pub(super) fn begin_terms(&mut self, count: usize) {
         self.view_epoch = self.view_epoch.wrapping_add(1);
         if self.view_epoch == 0 {
             self.segments.clear();
@@ -150,15 +150,19 @@ impl Scratch {
         observe!(ViewStarts);
         observe!(
             SegmentGrowths,
-            usize::from(group.segments.len() > self.segments.capacity())
+            usize::from(count > self.segments.capacity())
         );
+        ensure_len(&mut self.segments, count);
+        observe!(peak MaxSegmentSlots,self.segments.capacity());
+    }
+
+    pub(super) fn view(&mut self, group: &Group) {
+        self.begin_terms(group.segments.len());
         observe!(
             PositiveGrowths,
             usize::from(group.rules.len() > self.positive.capacity())
         );
-        ensure_len(&mut self.segments, group.segments.len());
         ensure_len(&mut self.positive, group.rules.len());
-        observe!(peak MaxSegmentSlots,self.segments.capacity());
         observe!(peak MaxPositiveSlots,self.positive.capacity());
     }
 

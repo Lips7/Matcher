@@ -1,9 +1,5 @@
 //! General rule evaluation for witnesses and IDs.
-use super::{
-    Scratch, contains_veto,
-    position::{raw_threshold, raw_threshold_range},
-    scratch::Count,
-};
+use super::{Scratch, contains_veto, raw_threshold, raw_threshold_range, scratch::Count};
 use crate::{RuleId, compiler::Compiled, syntax::boundary::BOTH_EDGES};
 use std::ops::ControlFlow;
 
@@ -149,62 +145,6 @@ impl Compiled {
                 .candidates
                 .push(group.rules[proved.trailing_zeros() as usize]);
             proved &= proved - 1;
-        }
-        ControlFlow::Continue(())
-    }
-
-    fn search_anchors<const EXISTS: bool>(
-        &self,
-        text: &str,
-        scratch: &mut Scratch,
-        group: &crate::compiler::Group,
-        plan: &crate::compiler::AnchorPlan,
-    ) -> ControlFlow<usize> {
-        scratch.view(group);
-        let epoch = scratch.view_epoch;
-        let view = group
-            .search_pipeline(text)
-            .apply_with(text, &mut scratch.projection.text);
-        let scan = |term: usize| {
-            // All subscribers of a term require the same count.
-            if scratch.segments[term].increment_until(epoch, plan.thresholds[term]) {
-                let nominated = plan.anchored(term);
-                if nominated.is_empty() {
-                    return ControlFlow::Continue(());
-                }
-                // A lone positive term has no pending veto or other condition.
-                if EXISTS && plan.rule_terms(nominated[0]).len() == 1 {
-                    return ControlFlow::Break(group.rule_index(nominated[0]).0);
-                }
-                scratch.anchors.extend_from_slice(nominated);
-            }
-            ControlFlow::Continue(())
-        };
-        let found = group
-            .index
-            .group_ids(&view, EXISTS && plan.early_witness, scan);
-        scratch.projection.text.recycle(view);
-        found?;
-        let seen = &scratch.segments;
-        let rules = self.general_rules();
-        observe!(AnchorNominations, scratch.anchors.len());
-        for local in scratch.anchors.drain(..) {
-            observe!(AnchorChecks);
-            let global = group.rule_index(local);
-            let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
-            let satisfied = |&t: &usize| seen[t].reached(epoch, plan.thresholds[t]);
-            if !positive[1..].iter().all(satisfied) {
-                continue;
-            }
-            if veto.iter().any(satisfied) {
-                observe!(AnchorVetoes);
-                continue;
-            }
-            observe!(AnchorAccepted);
-            if EXISTS {
-                return ControlFlow::Break(global.0);
-            }
-            scratch.candidates.push(global);
         }
         ControlFlow::Continue(())
     }

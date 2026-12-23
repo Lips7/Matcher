@@ -360,6 +360,26 @@ fn covered_remainder_requires_lower_id_raw_terms() {
     let covered = build(6000, "gate&token0007~veto");
     let packed = covered.compiled.plain_rules().unwrap();
     assert!(packed.covered && packed.remainder.is_some());
+    let text = "gate token0007";
+    let mut ids = vec![u32::MAX];
+    covered.compiled.append_match_ids(text, &mut ids);
+    assert_eq!(ids.remove(0), u32::MAX);
+    ids.sort_unstable();
+    assert_eq!(ids, [2, 1007, 6000]);
+    let mut hits = vec![crate::Match {
+        id: u32::MAX,
+        start: 9,
+        end: 10,
+    }];
+    covered.compiled.append_find_all(text, &mut hits);
+    assert_eq!(hits.remove(0).id, u32::MAX);
+    hits.sort_by_key(|hit| hit.id);
+    assert_eq!(
+        hits.iter()
+            .map(|hit| (hit.id, hit.start, hit.end))
+            .collect::<Vec<_>>(),
+        [(2, 0, 4), (1007, 5, 14), (6000, 0, 14)]
+    );
     // A lower-ID expression can win an equal-span tie, so it must fall back.
     let competing = build(1, "gate~veto");
     assert!(competing.compiled.plain_rules().is_none());
@@ -379,7 +399,23 @@ fn derived_and_normalized_rules_share_a_packed_dictionary() {
         .unwrap();
     let packed = matcher.compiled.plain_rules().unwrap();
     assert_eq!(packed.derived.len(), 2);
+    assert!(!packed.covered);
     assert_eq!(packed.remainder.as_ref().unwrap().rule_count(), 1);
+    #[cfg(feature = "instrumentation")]
+    {
+        let plan = crate::instrumentation::plan(&matcher);
+        assert_eq!(plan.groups.len(), 1);
+        assert_eq!(plan.groups[0].strategy, "packed");
+        let remainder = plan.remainder.as_ref().unwrap();
+        assert_eq!(remainder.rules, 1);
+        assert!(!remainder.groups.is_empty());
+        assert!(
+            remainder
+                .groups
+                .iter()
+                .all(|group| group.strategy != "packed")
+        );
+    }
     assert_eq!(matcher.rule(301).unwrap().text, "word000&word001~word002");
     assert_eq!(matcher.rule(1).unwrap().transform, Transform::NORMALIZE);
     let docs = [
@@ -406,6 +442,21 @@ fn derived_and_normalized_rules_share_a_packed_dictionary() {
         .find(|m| m.id == 301)
         .unwrap();
     assert_eq!(proof.range(), 0..docs[0].len());
+    let mut ids = vec![u32::MAX];
+    matcher.compiled.append_match_ids(docs[1], &mut ids);
+    assert_eq!(ids, [u32::MAX, 1]);
+    let mut hits = vec![crate::Match {
+        id: u32::MAX,
+        start: 9,
+        end: 10,
+    }];
+    matcher.compiled.append_find_all(docs[1], &mut hits);
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].id, u32::MAX);
+    assert_eq!(
+        (hits[1].id, hits[1].start, hits[1].end),
+        (1, 0, docs[1].len())
+    );
 }
 
 #[test]

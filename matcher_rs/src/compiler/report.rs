@@ -10,6 +10,8 @@ pub struct Plan {
     pub existence: &'static str,
     pub input: &'static str,
     pub groups: Vec<GroupInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remainder: Option<Box<Plan>>,
     pub identity_scanner: Option<&'static str>,
 }
 
@@ -76,6 +78,7 @@ pub(crate) fn plan(compiled: &Compiled) -> Plan {
             subscribers: g.subscribers.len(),
         })
         .collect();
+    let mut remainder = None;
     if let Some(rules) = compiled.plain_rules() {
         if let Some(extra) = &rules.remainder {
             evaluation = match (rules.derived.is_empty(), rules.covered) {
@@ -84,7 +87,7 @@ pub(crate) fn plan(compiled: &Compiled) -> Plan {
                 (false, true) => "packed-derived-covered",
                 (false, false) => "packed-derived-mixed",
             };
-            groups.extend(plan(extra).groups);
+            remainder = Some(Box::new(plan(extra)));
         } else if !rules.derived.is_empty() {
             evaluation = "packed-derived";
         }
@@ -112,6 +115,7 @@ pub(crate) fn plan(compiled: &Compiled) -> Plan {
         existence,
         input,
         groups,
+        remainder,
         identity_scanner,
     }
 }

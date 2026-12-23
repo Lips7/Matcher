@@ -254,6 +254,10 @@ fn multiple_anchor_groups_match_regular_evidence() {
     let anchored = build(false);
     let regular = build(true);
     assert_eq!(anchored.compiled.anchor_plan().unwrap().len(), 2);
+    assert!(matches!(
+        anchored.compiled.input,
+        crate::compiler::InputPlan::Separate
+    ));
     assert!(regular.compiled.anchor_plan().is_none());
 
     // Dense hits exercise the lane scanner. The first threshold spans

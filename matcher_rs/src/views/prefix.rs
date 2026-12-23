@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use super::{Projected, TextBuffer, Transform, mapping::change_mask};
+use super::{TextBuffer, Transform, mapping::change_mask};
 
 const FLAG_SLOTS: usize = Transform::MASK.ilog2() as usize + 1;
 
@@ -75,13 +75,12 @@ impl SharedPrefixes {
         (!self.is_empty() && text.len() <= 64).then(|| change_mask(text))
     }
 
-    pub(crate) fn project(self, text: &str) -> Option<(Transform, Projected<'_>)> {
+    pub(crate) fn projection_stage(self, text: &str) -> Option<Transform> {
         // Short inputs benefit from the existing per-group pruning.
         if text.len() < 128 {
             return None;
         }
-        let first = self.first.enabled().next()?.flag;
-        Some((first, first.projected(text)))
+        Some(self.first.enabled().next()?.flag)
     }
 }
 

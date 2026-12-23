@@ -446,6 +446,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn packed_rule_kind_tags() {
+        // The Java Codec writes these fixed tags independently of enum order.
+        let bytes = [
+            0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, b'a', b'&', b'b', 0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 3,
+            b'a', b'&', b'b',
+        ];
+        let matcher = decode_rules(&bytes).unwrap().build().unwrap();
+        assert_eq!(matcher.rule(1).unwrap().kind, RuleKind::Expression);
+        assert_eq!(matcher.rule(2).unwrap().kind, RuleKind::Literal);
+        assert!(matcher.is_match("a b"));
+        assert_eq!(matcher.match_ids("a b"), vec![1]);
+        assert!(decode_rules(&[0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0]).is_err());
+    }
+
+    #[test]
     fn java_wire_declarations_match_rust() {
         let flags = include_str!("../java/com/matcherjava/extensiontypes/Transform.java");
         let declarations = flags

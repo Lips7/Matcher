@@ -45,6 +45,19 @@ fn non_ascii_starts_skip_only_the_prefix_of_each_document() {
     );
 
     let many: Vec<_> = (0..150).map(|i| docs[i % docs.len()]).collect();
+    let mut ids = vec![u32::MAX];
+    let mut id_offsets = vec![usize::MAX];
+    matcher.batch_match_ids_into(&many, &mut ids, &mut id_offsets);
+    assert_eq!(id_offsets.len(), many.len() + 1);
+    assert_eq!(id_offsets[0], 0);
+    assert_eq!(id_offsets[many.len()], ids.len());
+    for (i, doc) in many.iter().enumerate() {
+        let mut actual = ids[id_offsets[i]..id_offsets[i + 1]].to_vec();
+        let mut expected = matcher.match_ids(doc);
+        actual.sort_unstable();
+        expected.sort_unstable();
+        assert_eq!(actual, expected, "row {i}");
+    }
     let mut results = matcher.find_all("中文");
     let mut offsets = vec![usize::MAX; 200];
     for inputs in [&many[..], &many[..9], &[]] {

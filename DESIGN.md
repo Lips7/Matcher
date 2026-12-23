@@ -45,10 +45,12 @@ flowchart TD
 
 The [compiler](matcher_rs/src/compiler/mod.rs) records which rules subscribe to
 each term. It selects [existence and evaluation plans](matcher_rs/src/compiler/plan.rs)
-separately. A packed index can coexist with a general plan for the remaining rules.
+separately. A global [anchor plan](matcher_rs/src/query/anchors.rs) always visits
+the original groups, so the compiler skips the merged identity index.
 
-The [packed compiler](matcher_rs/src/compiler/plain.rs) checks whether
-any literal crosses an ASCII boundary before splitting the dictionary.
+The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
+from main-index hits. A covered remainder needs evaluation only after a main
+hit and only for exhaustive results. Other rules can compete independently.
 The [prefix](matcher_rs/src/search/prefix.rs) and [split](matcher_rs/src/search/split.rs)
 scanners borrow packed text and offsets. Queries map pattern numbers to rule IDs.
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and

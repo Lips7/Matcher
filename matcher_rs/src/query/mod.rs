@@ -1,4 +1,5 @@
 //! Dispatch a query against the compiled dictionary and any remaining rules.
+mod anchors;
 pub(crate) mod batch;
 mod evaluate;
 mod literals;
@@ -6,9 +7,12 @@ mod position;
 mod scratch;
 pub(crate) mod stream;
 
-use crate::{Match, RuleId, compiler::Compiled};
+use crate::{
+    Match, RuleId, Transform,
+    compiler::{Compiled, Group},
+};
 use scratch::{Bitmap, LiteralBits, Scratch, Seen};
-use std::cell::RefCell;
+use std::{cell::RefCell, ops::ControlFlow};
 
 thread_local! {
     static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::new());
@@ -22,6 +26,40 @@ pub fn clear_scratch() {
     LITERAL_BITS.with_borrow_mut(|b| *b = LiteralBits::default());
 }
 
+fn raw_threshold(group: &Group) -> Option<usize> {
+    if group.pipeline != Transform::NONE
+        || !matches!(group.index, crate::search::Index::Literal { .. })
+    {
+        return None;
+    }
+    let [segment] = group.segments.as_slice() else {
+        return None;
+    };
+    Some(segment.threshold)
+}
+
+fn raw_threshold_range(
+    group: &Group,
+    text: &str,
+    threshold: usize,
+) -> Option<std::ops::Range<usize>> {
+    let mut count = 0;
+    let mut start = 0;
+    group
+        .visit(text, |_, span| {
+            if count == 0 {
+                start = span.start;
+            }
+            count += 1;
+            if count == threshold {
+                ControlFlow::Break(start..span.end)
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+        .break_value()
+}
+
 fn contains_veto(text: &str, needle: &str) -> bool {
     memchr::memchr(needle.as_bytes()[0], text.as_bytes()).is_some_and(|start| {
         memchr::memmem::find(&text.as_bytes()[start..], needle.as_bytes()).is_some()
@@ -30,12 +68,7 @@ fn contains_veto(text: &str, needle: &str) -> bool {
 
 impl Compiled {
     fn competing(&self) -> Option<&Self> {
-        let rules = self.plain_rules()?;
-        if rules.covered {
-            None
-        } else {
-            rules.remainder.as_deref()
-        }
+        self.plain_rules()?.competing()
     }
 
     pub(crate) fn is_match(&self, text: &str) -> bool {
@@ -76,8 +109,7 @@ impl Compiled {
             let start = output.len();
             LITERAL_BITS.with_borrow_mut(|bits| self.all_literals(text, bits, output));
             if let Some(rules) = self.plain_rules()
-                && let Some(extra) = &rules.remainder
-                && (!rules.covered || output.len() > start)
+                && let Some(extra) = rules.remaining_after(output.len() > start)
             {
                 extra.append_match_ids(text, output);
             }
@@ -129,9 +161,7 @@ impl Compiled {
             LITERAL_BITS.with_borrow_mut(|bits| {
                 rules.plain_positions(text, bits, output);
             });
-            if let Some(extra) = &rules.remainder
-                && (!rules.covered || output.len() > start)
-            {
+            if let Some(extra) = rules.remaining_after(output.len() > start) {
                 extra.append_find_all(text, output);
             }
         } else if self.independent_literals() {

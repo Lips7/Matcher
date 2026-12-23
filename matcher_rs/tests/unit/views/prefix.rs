@@ -140,8 +140,9 @@ fn shared_projections_preserve_source_ranges() {
     ] {
         let pipelines = [first, first | tail];
         let shared = SharedPrefixes::new(pipelines.into_iter());
-        assert!(shared.project(&"x".repeat(127)).is_none());
-        let (stage, base) = shared.project(&text).unwrap();
+        assert!(shared.projection_stage(&"x".repeat(127)).is_none());
+        let stage = shared.projection_stage(&text).unwrap();
+        let base = stage.projected(&text);
         assert_eq!(stage, first);
         for pipeline in pipelines {
             let continued = base.then(pipeline.without(stage), &mut Default::default());

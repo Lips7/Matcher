@@ -102,24 +102,22 @@ impl EvaluationPlan {
             && term.guard == UNCONDITIONAL
         {
             EvaluationPlan::SingleVeto(term.literal.as_str().into())
-        } else if let [group] = groups {
-            let anchors = group.anchor_plan(parsed);
-            if let Some(ids) = group.rule_masks() {
-                Self::Masked {
-                    ids: Box::new(ids),
-                    positions: anchors.map(Box::new),
-                }
-            } else if let Some(plan) = anchors {
-                Self::Anchored(Box::new([plan]))
-            } else {
-                Self::General
-            }
         } else {
+            let single = groups.len() == 1;
             // A companion can supply a positive or veto in another view.
             // Leave its groups on shared evidence, even for one positive.
             let mut standalone = Vec::new();
             for (index, group) in groups.iter_mut().enumerate() {
                 match group.local_plan(parsed) {
+                    Some(GroupPlan::Local {
+                        masks: Some(ids),
+                        anchors,
+                    }) if single => {
+                        return Self::Masked {
+                            ids,
+                            positions: anchors,
+                        };
+                    }
                     Some(GroupPlan::Local {
                         masks: None,
                         anchors: Some(plan),
@@ -284,7 +282,7 @@ impl Compiled {
     #[cfg(feature = "parallel")]
     pub(crate) fn raw_witness(&self) -> bool {
         if let Some(rules) = self.plain_rules() {
-            return rules.covered || rules.remainder.is_none();
+            return rules.competing().is_none();
         }
         matches!(self.groups.as_slice(), [group] if group.pipeline == Transform::NONE
             && matches!(group.plan, GroupPlan::DirectMajority))

@@ -50,8 +50,8 @@ pub(crate) struct PackedRules {
     pub(crate) heads: Vec<u32>,
     pub(crate) scan: PlainIndex,
     // The remainder always uses the general compiler, so nesting stops here.
-    pub(crate) remainder: Option<Box<Compiled>>,
-    pub(crate) covered: bool,
+    pub(super) remainder: Option<Box<Compiled>>,
+    pub(super) covered: bool,
     text: String,
     ids: Vec<RuleId>,
     pub(super) by_id: Box<[u32]>,
@@ -143,6 +143,23 @@ impl PackedRules {
             literals,
             ends,
         })
+    }
+
+    // A lower-ID main literal always wins over a covered proof.
+    pub(crate) fn competing(&self) -> Option<&Compiled> {
+        if self.covered {
+            None
+        } else {
+            self.remainder.as_deref()
+        }
+    }
+
+    pub(crate) fn remaining_after(&self, main_hit: bool) -> Option<&Compiled> {
+        if main_hit {
+            self.remainder.as_deref()
+        } else {
+            self.competing()
+        }
     }
 
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
@@ -241,54 +258,49 @@ impl PackedRules {
     }
 }
 
-fn raw(spec: &RuleSpec<'_>) -> bool {
-    spec.transform == Transform::NONE
-        && !spec.text.is_empty()
-        && (spec.kind == RuleKind::Literal || !crate::syntax::has_syntax(&spec.text))
+fn literal(spec: &RuleSpec<'_>) -> bool {
+    spec.kind == RuleKind::Literal || !crate::syntax::has_syntax(&spec.text)
 }
 
-// A proof starts at one of its positive terms. If every such term
-// has a lower-ID literal, the literal wins even on an equal span.
-fn covered_by(spec: &RuleSpec<'_>, sorted: &[RuleSpec<'_>]) -> bool {
-    crate::syntax::parse(spec.kind, &spec.text, Transform::NONE).is_ok_and(|segments| {
-        segments.iter().filter(|s| !s.negative).all(|s| {
-            s.alternatives.iter().all(|a| {
-                sorted
-                    .binary_search_by(|p| p.text.as_ref().cmp(&a.literal))
-                    .is_ok_and(|i| sorted[i].id < spec.id)
-            })
-        })
-    })
+enum Exception {
+    Derived(Derived),
+    Covered,
+    Uncovered,
 }
 
-// A literal's first range is enough for a single unguarded occurrence.
-// Vetoes must also be present in the main index.
-fn derive(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Option<Derived> {
-    if spec.transform != Transform::NONE {
-        return None;
-    }
-    let segments = crate::syntax::parse(spec.kind, &spec.text, Transform::NONE).ok()?;
+// Every positive alternative must have a lower-ID main literal to cover
+// the proof. Derivation also needs exact, single-occurrence terms and
+// every veto in the main index. Check both conditions in one traversal.
+fn classify(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Exception {
+    let Ok(segments) = crate::syntax::parse(spec.kind, &spec.text, Transform::NONE) else {
+        return Exception::Uncovered;
+    };
     let mut terms = Vec::with_capacity(segments.len());
     let mut positive = 0;
+    let mut derivable = true;
     for segment in segments {
-        let [term] = segment.alternatives.as_slice() else {
-            return None;
-        };
-        if segment.threshold != 1 || term.guard != crate::syntax::UNCONDITIONAL {
-            return None;
-        }
-        let index = main
-            .binary_search_by(|p| p.text.as_ref().cmp(&term.literal))
-            .ok()?;
-        if !segment.negative {
-            if main[index].id >= spec.id {
-                return None;
+        derivable &= segment.threshold == 1 && segment.alternatives.len() == 1;
+        for term in segment.alternatives {
+            let index = main.binary_search_by(|p| p.text.as_ref().cmp(&term.literal));
+            if !segment.negative {
+                if !index.is_ok_and(|i| main[i].id < spec.id) {
+                    return Exception::Uncovered;
+                }
+                positive += 1;
             }
-            positive += 1;
+            if let Ok(index) = index
+                && term.guard == crate::syntax::UNCONDITIONAL
+            {
+                terms.push(index as u32);
+            } else {
+                derivable = false;
+            }
         }
-        terms.push(index as u32);
     }
-    Some(Derived {
+    if !derivable {
+        return Exception::Covered;
+    }
+    Exception::Derived(Derived {
         next: 0,
         terms: terms.into_boxed_slice(),
         positive,
@@ -309,7 +321,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
     // Reject large mixed dictionaries without disturbing public ID order.
     let mut exceptions = Vec::new();
     for (i, spec) in specs.iter().enumerate() {
-        if !raw(spec) {
+        if spec.transform != Transform::NONE || spec.text.is_empty() || !literal(spec) {
             if exceptions.len() == budget {
                 return Ok(None);
             }
@@ -339,20 +351,26 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
     // patterns. Only the remaining suffix needs a separate scanner.
     let mut derived = Vec::new();
     for i in 0..extra.len() {
-        if let Some(rule) = derive(&extra[i], main) {
-            extra.swap(i, derived.len());
-            derived.push(rule);
+        if extra[i].transform != Transform::NONE {
+            continue;
+        }
+        match classify(&extra[i], main) {
+            Exception::Derived(rule) => {
+                extra.swap(i, derived.len());
+                derived.push(rule);
+            }
+            Exception::Covered => {}
+            Exception::Uncovered => {
+                specs.sort_unstable_by_key(|s| s.id);
+                return Ok(None);
+            }
         }
     }
     let rest = &extra[derived.len()..];
-    let normalize_only = rest.iter().all(|s| {
-        s.transform == Transform::NORMALIZE
-            && (s.kind == RuleKind::Literal || !crate::syntax::has_syntax(&s.text))
-    });
-    if (!normalize_only && rest.len() > scan_budget)
-        || rest
+    if rest.len() > scan_budget
+        && !rest
             .iter()
-            .any(|s| s.transform == Transform::NONE && !covered_by(s, main))
+            .all(|s| s.transform == Transform::NORMALIZE && literal(s))
     {
         specs.sort_unstable_by_key(|s| s.id);
         return Ok(None);

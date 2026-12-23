@@ -54,6 +54,17 @@ public class TestMatcher {
   }
 
   @Test
+  public void packedKindWireTags() {
+    var bytes = new ByteArrayOutputStream();
+    Codec.writeRule(bytes, 1, Transform.NONE, RuleKind.EXPRESSION, "a&b");
+    Codec.writeRule(bytes, 2, Transform.NONE, RuleKind.LITERAL, "a&b");
+    assertArrayEquals(new byte[] {
+        0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 'a', '&', 'b',
+        0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 3, 'a', '&', 'b'
+    }, bytes.toByteArray());
+  }
+
+  @Test
   public void packedKindsRoundTripThroughRust() {
     try (Matcher m = new MatcherBuilder()
         .addLiteral(1, Transform.NONE, "a&b")
