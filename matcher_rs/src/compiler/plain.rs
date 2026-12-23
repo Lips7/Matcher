@@ -1,10 +1,5 @@
-mod prefix;
-mod split;
-
-use prefix::PrefixIndex;
-use split::SplitIndex;
-
 use super::{Compiled, EvaluationPlan, ExistencePlan, RuleSpec, RuleStore};
+use crate::search::{Patterns, PrefixIndex, SplitIndex, alphabet_boundary};
 use crate::{MatcherError, RuleId, RuleKind, search::Index, views::Transform};
 
 pub(crate) enum PlainIndex {
@@ -24,7 +19,7 @@ impl PlainIndex {
         }
         // A split index and an auxiliary ASCII scanner need the same proof.
         // Check the sorted dictionary once, before any prefilter seed swap.
-        let boundary = split::alphabet_boundary(words);
+        let boundary = alphabet_boundary(words);
         if let Some(at) = boundary
             && let Some(split) = SplitIndex::build(words, at)
         {
@@ -55,7 +50,7 @@ pub(crate) struct PackedRules {
     pub(crate) heads: Vec<u32>,
     pub(crate) scan: PlainIndex,
     // The remainder always uses the general compiler, so nesting stops here.
-    pub(crate) remainder: Option<crate::Matcher>,
+    pub(crate) remainder: Option<Box<Compiled>>,
     pub(crate) covered: bool,
     text: String,
     ids: Vec<RuleId>,
@@ -74,7 +69,7 @@ impl PackedRules {
     fn new(
         specs: &mut [RuleSpec<'_>],
         bytes: u32,
-        remainder: Option<crate::Matcher>,
+        remainder: Option<Box<Compiled>>,
         covered: bool,
         mut derived: Vec<Derived>,
     ) -> Result<Self, MatcherError> {
@@ -114,9 +109,8 @@ impl PackedRules {
             }
         }
         let mut text = String::with_capacity(bytes as usize);
-        let mut ids = Vec::with_capacity(
-            specs.len() + remainder.as_ref().map_or(0, |m| m.compiled.rule_count()),
-        );
+        let mut ids =
+            Vec::with_capacity(specs.len() + remainder.as_ref().map_or(0, |m| m.rule_count()));
         let mut literals = Vec::new();
         let mut ends = Vec::with_capacity(specs.len());
         for spec in specs {
@@ -132,13 +126,7 @@ impl PackedRules {
         // Only the first ends.len() IDs have a packed pattern. The suffix
         // addresses the general rules in their original ID order.
         if let Some(extra) = &remainder {
-            ids.extend(
-                extra
-                    .compiled
-                    .general_rules()
-                    .iter()
-                    .map(super::CompiledRule::id),
-            );
+            ids.extend(extra.general_rules().iter().map(super::CompiledRule::id));
         }
         // Packed pattern order differs from the public ID order.
         let mut by_id: Vec<_> = (0..ids.len()).map(|i| i as u32).collect();
@@ -168,19 +156,11 @@ impl PackedRules {
         }
     }
 
-    pub(crate) fn is_match(&self, text: &str) -> bool {
-        match &self.scan {
-            PlainIndex::Split(s) => s.is_match(self, text),
-            PlainIndex::Prefix(prefix) => prefix.first(self, text).is_some(),
-            PlainIndex::Search { index, early, .. } => early
-                .as_ref()
-                .map_or_else(|| index.is_match(text), |i| i.any(index, text).is_some()),
+    pub(crate) fn patterns(&self) -> Patterns<'_> {
+        Patterns {
+            text: &self.text,
+            ends: &self.ends,
         }
-    }
-
-    fn range(&self, id: usize) -> std::ops::Range<usize> {
-        let start = if id == 0 { 0 } else { self.ends[id - 1] };
-        start as usize..self.ends[id] as usize
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -241,7 +221,6 @@ impl PackedRules {
                 .remainder
                 .as_ref()
                 .unwrap()
-                .compiled
                 .rule_at(index - self.ends.len());
         }
         let id = self.ids[index];
@@ -257,7 +236,7 @@ impl PackedRules {
             } else {
                 RuleKind::Expression
             },
-            text: &self.text[self.range(index)],
+            text: &self.text[self.patterns().range(index)],
         }
     }
 }
@@ -390,7 +369,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
         let mut rules = specs.split_off(packed_len);
         rules.sort_unstable_by_key(|s| s.id);
         match Compiled::build_general(rules) {
-            Ok(c) => Some(crate::Matcher { compiled: c.into() }),
+            Ok(c) => Some(Box::new(c)),
             Err(MatcherError::InvalidRule { .. } | MatcherError::InvalidTransform { .. }) => None,
             Err(e) => return Err(e),
         }
@@ -408,5 +387,5 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/compiler/plain.rs"]
+#[path = "../../tests/unit/compiler/plain.rs"]
 mod tests;

@@ -8,8 +8,6 @@ mod plan;
 #[cfg(feature = "instrumentation")]
 pub(crate) mod report;
 mod stream;
-#[cfg(feature = "serde")]
-pub(crate) mod table;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 
@@ -17,7 +15,8 @@ pub(crate) use anchors::AnchorPlan;
 use input::InputPlan;
 pub(crate) use masked::RuleMasks;
 pub(crate) use plain::{PackedRules, PlainIndex};
-use plan::{EvaluationPlan, ExistencePlan};
+use plan::EvaluationPlan;
+pub(crate) use plan::ExistencePlan;
 pub(crate) use stream::Stream;
 
 use crate::{
@@ -38,7 +37,7 @@ pub(crate) struct Compiled {
     rules: RuleStore,
     input: InputPlan,
     pub groups: Vec<Group>,
-    existence_plan: ExistencePlan,
+    pub(crate) existence_plan: ExistencePlan,
     pub has_shared_facts: bool,
     evaluation_plan: EvaluationPlan,
     pub shared_prefixes: crate::views::SharedPrefixes,
@@ -227,7 +226,7 @@ impl Compiled {
     }
 
     #[cfg(any(feature = "serde", test))]
-    fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
+    pub(crate) fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
         (0..self.rule_count()).map(|i| {
             let index = match &self.rules {
                 RuleStore::Plain(p) => p.by_id[i] as usize,

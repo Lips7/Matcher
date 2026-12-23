@@ -1,5 +1,5 @@
+use super::Compiled;
 use super::{EvaluationPlan, ExistencePlan, InputPlan};
-use crate::Matcher;
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -24,8 +24,7 @@ pub struct GroupInfo {
 }
 
 /// Describe compiled choices without formatting rule contents or index tables.
-pub fn plan(matcher: &Matcher) -> Plan {
-    let compiled = &matcher.compiled;
+pub(crate) fn plan(compiled: &Compiled) -> Plan {
     let mut evaluation = match compiled.evaluation_plan {
         EvaluationPlan::Literals => "literals",
         EvaluationPlan::IndependentLiterals => "independent-literals",
@@ -108,7 +107,7 @@ pub fn plan(matcher: &Matcher) -> Plan {
     };
     Plan {
         rules: compiled.rule_count(),
-        heap_bytes: matcher.heap_bytes(),
+        heap_bytes: compiled.heap_bytes(),
         evaluation,
         existence,
         input,

@@ -1,5 +1,6 @@
 mod first;
 mod plain;
+mod witness;
 
 use std::ops::ControlFlow;
 
@@ -20,7 +21,7 @@ impl Transform {
         if self == Self::NONE {
             return visit(text);
         }
-        crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
+        super::SCRATCH.with_borrow_mut(|scratch| {
             let buffer = &mut scratch.projection.text;
             let view = self.apply_with(text, buffer);
             let result = visit(&view);
@@ -31,52 +32,6 @@ impl Transform {
 }
 
 impl Compiled {
-    pub(crate) fn any_literal(&self, text: &str) -> Option<RuleId> {
-        if let Some(rules) = self.plain_rules() {
-            return rules.any_id(text);
-        }
-        let rules = self.general_rules();
-        if let [group] = self.groups.as_slice()
-            && group.pipeline == Transform::NONE
-            && group.single_literal_proof()
-        {
-            return group
-                .index
-                .is_match(text)
-                .then(|| rules[group.rules[0].0].id());
-        }
-        self.any_view_rule(text).map(|id| rules[id].id())
-    }
-
-    pub(crate) fn any_literal_group<const SHARE: bool>(&self, text: &str) -> Option<usize> {
-        let mut shared = None;
-        self.query_groups(text).find_map(|group| {
-            if group.single_literal_proof() {
-                return group.literal_exists(text).then(|| group.rules[0].0);
-            }
-            if let Some(dfa) = group.normalize_id_dfa(text) {
-                return group.first_normalized_rule(dfa, text);
-            }
-            if let Some(rule) = group.early_literal_rule(text) {
-                return Some(rule);
-            }
-            let pipeline = group.search_pipeline(text);
-            if SHARE {
-                let shared = shared.get_or_insert_with(|| {
-                    crate::views::SharedViews::new(text, self.shared_prefixes)
-                });
-                crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
-                    let view = shared.apply(pipeline, &mut scratch.projection.text);
-                    let found = group.any_literal_rule(&view);
-                    scratch.projection.text.recycle(view);
-                    found
-                })
-            } else {
-                pipeline.with_literal_view(text, |view| group.any_literal_rule(view))
-            }
-        })
-    }
-
     pub(crate) fn all_literals(
         &self,
         text: &str,

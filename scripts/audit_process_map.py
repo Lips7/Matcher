@@ -60,7 +60,7 @@ def main() -> None:
     old = read_maps(args.baseline) if args.baseline else {}
     corpora = {}
     if args.corpus:
-        for path in sorted((ROOT / "data/word").glob("*/*.txt")):
+        for path in sorted((ROOT / "data/dictionaries").glob("*.txt")):
             corpora[path.stem] = set(path.read_text(encoding="utf8").splitlines()) - {
                 ""
             }

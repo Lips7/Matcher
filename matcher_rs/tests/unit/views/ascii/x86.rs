@@ -33,15 +33,15 @@ fn supported_kernels_match_scalar() {
                     // SAFETY: each ISA is checked immediately before use.
                     unsafe {
                         if std::is_x86_feature_detected!("sse2") {
-                            assert_eq!(ascii_has_uppercase_sse2(bytes), expected);
+                            assert_eq!(sse2::has_uppercase(bytes), expected);
                         }
                         if std::is_x86_feature_detected!("avx2") {
-                            assert_eq!(ascii_has_uppercase_avx2(bytes), expected);
+                            assert_eq!(avx2::has_uppercase(bytes), expected);
                         }
                         if std::is_x86_feature_detected!("avx512bw")
                             && std::is_x86_feature_detected!("avx512f")
                         {
-                            assert_eq!(ascii_has_uppercase_avx512(bytes), expected);
+                            assert_eq!(avx512::has_uppercase(bytes), expected);
                         }
                     }
                 }

@@ -6,9 +6,9 @@ use serde::{
     ser::SerializeMap,
 };
 
-use super::RuleSpec;
 #[cfg(feature = "bindings")]
 use crate::MatcherError;
+use crate::compiler::RuleSpec;
 use crate::{Matcher, Rule, RuleId, RuleKind, Transform};
 
 // Both native bindings use the same wire format for construction and snapshots.

@@ -1,70 +1,135 @@
-//! Construction, single-document entry points and batch scheduling.
+//! Public construction and single-document queries.
 mod batch;
-mod batch_scan;
-mod builder;
+#[cfg(feature = "serde")]
+pub(crate) mod table;
 
-pub use builder::MatcherBuilder;
-
-use std::cell::RefCell;
+use std::{borrow::Cow, sync::Arc};
 
 use crate::{
-    Match, Matcher, RuleId,
-    query::{LiteralBits, Scratch},
+    Match, MatcherError, Rule, RuleId, RuleKind, Transform,
+    compiler::{Compiled, RuleSpec},
 };
 
-thread_local! {
-    pub(crate) static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::new());
-    static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
+pub struct MatcherBuilder<'a> {
+    pub(crate) rules: Vec<RuleSpec<'a>>,
 }
 
-/// Drop the current thread's reusable query storage before a diagnostic pass.
-#[cfg(feature = "instrumentation")]
-pub fn clear_scratch() {
-    SCRATCH.with_borrow_mut(|s| *s = Scratch::new());
-    LITERAL_BITS.with_borrow_mut(|b| *b = LiteralBits::default());
+impl Default for MatcherBuilder<'_> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<'a> MatcherBuilder<'a> {
+    pub fn new() -> Self {
+        Self { rules: Vec::new() }
+    }
+
+    /// Parse an expression with alternatives, conjunctions, vetoes and counts.
+    #[must_use]
+    pub fn add_expression(
+        self,
+        id: RuleId,
+        transform: Transform,
+        expression: impl Into<Cow<'a, str>>,
+    ) -> Self {
+        self.push(id, transform, RuleKind::Expression, expression.into())
+    }
+
+    /// Treat all characters as text, including operators and braces.
+    ///
+    /// ```compile_fail
+    /// matcher_rs::Matcher::builder().add_literal(1, true, "text");
+    /// ```
+    #[must_use]
+    pub fn add_literal(
+        self,
+        id: RuleId,
+        transform: Transform,
+        literal: impl Into<Cow<'a, str>>,
+    ) -> Self {
+        self.push(id, transform, RuleKind::Literal, literal.into())
+    }
+
+    // Binding input stays unvalidated until the entire dictionary is built.
+    #[cfg(feature = "bindings")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn add_raw(
+        self,
+        id: RuleId,
+        bits: u16,
+        kind: RuleKind,
+        text: impl Into<Cow<'a, str>>,
+    ) -> Self {
+        self.push(id, Transform(bits), kind, text.into())
+    }
+
+    fn push(
+        mut self,
+        id: RuleId,
+        transform: Transform,
+        kind: RuleKind,
+        text: Cow<'a, str>,
+    ) -> Self {
+        self.rules.push(RuleSpec {
+            id,
+            transform,
+            kind,
+            text,
+        });
+        self
+    }
+
+    /// Compile valid rules. Skip conflicting IDs and invalid rules with a bounded
+    /// warning on stderr. The first valid entry for each ID wins.
+    /// Returns an error if no valid rule remains or index construction fails.
+    pub fn build(self) -> Result<Matcher, MatcherError> {
+        Ok(Matcher {
+            compiled: Arc::new(Compiled::build(self.rules)?),
+        })
+    }
+}
+
+/// Immutable compiled rules. Clones share the compiled storage and can be used
+/// concurrently. Queries reuse thread-local scratch space.
+#[derive(Clone)]
+pub struct Matcher {
+    pub(crate) compiled: Arc<Compiled>,
+}
+
+impl std::fmt::Debug for Matcher {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Matcher(rules={})", self.compiled.rule_count())
+    }
 }
 
 impl Matcher {
-    fn competing(&self) -> Option<&Matcher> {
-        let rules = self.compiled.plain_rules()?;
-        if rules.covered {
-            None
-        } else {
-            rules.remainder.as_ref()
-        }
+    pub fn builder<'a>() -> MatcherBuilder<'a> {
+        MatcherBuilder::new()
+    }
+
+    /// Returns the original metadata for an ID, or `None` if it is unknown.
+    pub fn rule(&self, id: RuleId) -> Option<Rule<'_>> {
+        self.compiled.rule(id)
+    }
+
+    /// Estimated retained dictionary storage for benchmarks.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        self.compiled.heap_bytes()
     }
 
     /// Returns whether any rule is satisfied by `text`.
     pub fn is_match(&self, text: &str) -> bool {
-        if text.is_empty() {
-            return false;
-        }
-        if let Some(found) = self.compiled.literal_exists(text) {
-            observe!(LiteralQueries);
-            return found || self.competing().is_some_and(|m| m.is_match(text));
-        }
-        self.any_nonempty(text).is_some()
+        self.compiled.is_match(text)
     }
 
     /// Returns any satisfied rule ID, or `None` if no rule is satisfied.
     /// The selected ID is unspecified when several rules match.
     pub fn find_any(&self, text: &str) -> Option<RuleId> {
-        if text.is_empty() {
-            return None;
-        }
-        self.any_nonempty(text)
-    }
-
-    fn any_nonempty(&self, text: &str) -> Option<RuleId> {
-        if self.compiled.literal_queries() {
-            observe!(LiteralQueries);
-            return self
-                .compiled
-                .any_literal(text)
-                .or_else(|| self.competing()?.find_any(text));
-        }
-        observe!(GeneralQueries);
-        SCRATCH.with_borrow_mut(|scratch| self.compiled.any(text, scratch))
+        self.compiled.find_any(text)
     }
 
     /// Returns each satisfied rule ID once. The order is unspecified.
@@ -77,57 +142,13 @@ impl Matcher {
     /// Replaces `output` with the satisfied IDs in unspecified order.
     pub fn match_ids_into(&self, text: &str, output: &mut Vec<RuleId>) {
         output.clear();
-        self.append_match_ids(text, output);
-    }
-
-    pub(crate) fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
-        if text.is_empty() {
-            return;
-        }
-        if self.compiled.literal_queries() {
-            observe!(LiteralQueries);
-            let start = output.len();
-            LITERAL_BITS.with_borrow_mut(|bits| self.compiled.all_literals(text, bits, output));
-            if let Some(rules) = self.compiled.plain_rules()
-                && let Some(extra) = &rules.remainder
-                && (!rules.covered || output.len() > start)
-            {
-                extra.append_match_ids(text, output);
-            }
-            return;
-        }
-        observe!(GeneralQueries);
-        SCRATCH.with_borrow_mut(|scratch| self.compiled.all(text, scratch, output));
+        self.compiled.append_match_ids(text, output);
     }
 
     /// Returns the earliest proof, ordered by start, then end, then rule ID.
     /// Offsets are half-open UTF-8 byte offsets in the original input.
     pub fn find(&self, text: &str) -> Option<Match> {
-        if text.is_empty() {
-            return None;
-        }
-        if self.compiled.literal_queries() {
-            observe!(LiteralQueries);
-            let first = self.compiled.first_literal(text);
-            let Some(extra) = self.competing() else {
-                return first;
-            };
-            let text = if let Some(hit) = first
-                && let [group] = extra.compiled.groups.as_slice()
-                && group.literal_only()
-                && group.pipeline == crate::Transform::NORMALIZE
-            {
-                group.competing_prefix(text, hit.start, hit.end)
-            } else {
-                text
-            };
-            return first
-                .into_iter()
-                .chain(extra.find(text))
-                .min_by_key(|m| (m.start, m.end, m.id));
-        }
-        observe!(GeneralQueries);
-        SCRATCH.with_borrow_mut(|scratch| self.compiled.first(text, scratch))
+        self.compiled.find(text)
     }
 
     /// Returns one earliest proof per satisfied rule, in unspecified order.
@@ -142,34 +163,6 @@ impl Matcher {
     /// Proof order is unspecified.
     pub fn find_all_into(&self, text: &str, output: &mut Vec<Match>) {
         output.clear();
-        self.append_find_all(text, output);
-    }
-
-    pub(crate) fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
-        if text.is_empty() {
-            return;
-        }
-        // A single rule has at most one proof to return. Dispatch before
-        // borrowing scratch so transformed literals can use their first-hit scan.
-        if self.compiled.rule_count() == 1 {
-            output.extend(self.find(text));
-        } else if let Some(rules) = self.compiled.plain_rules() {
-            observe!(LiteralQueries);
-            let start = output.len();
-            LITERAL_BITS.with_borrow_mut(|bits| {
-                rules.plain_positions(text, bits, output);
-            });
-            if let Some(extra) = &rules.remainder
-                && (!rules.covered || output.len() > start)
-            {
-                extra.append_find_all(text, output);
-            }
-        } else if self.compiled.independent_literals() {
-            observe!(LiteralQueries);
-            self.compiled.independent_positions(text, output);
-        } else {
-            observe!(GeneralQueries);
-            SCRATCH.with_borrow_mut(|scratch| self.compiled.all_positions(text, scratch, output));
-        }
+        self.compiled.append_find_all(text, output);
     }
 }

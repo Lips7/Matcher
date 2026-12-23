@@ -14,6 +14,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
+CORPUS = DATA / "corpus"
 OUT = ROOT / "target/bench-data"
 BANK_REV = "9d081458ff52e53cf7e848f414e6e9344e4e6696"
 BANK_HASH = {
@@ -24,10 +25,10 @@ MASSIVE_URL = "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massiv
 MASSIVE_HASH = "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577"
 ZH_HASH = "992bf0bef3d678f08c27e514739bc851163e8f40f530bfb4d5970a2c24408ace"
 LOCAL_HASH = {
-    "word/cn/jieba.txt": "4d5d0cabe0837659b2cb4ad903b8c33b8a37280626d789b0cff121780753a777",
-    "word/en/dictionary.txt": "58e8fc21838d564a423bab8cc815b418b24200809cc8e820def364f727e2c3e5",
-    "text/cn/三体.txt": "fbdbe724577b32c5f443192743314eb196f0ba08b16bddfdb63d69a05f5f1be7",
-    "text/en/sherlock.txt": "9b9753740669ccd5b603f879c29793d4160cd0869a1f82e1d04f7313d6950184",
+    "dictionaries/jieba.txt": "4d5d0cabe0837659b2cb4ad903b8c33b8a37280626d789b0cff121780753a777",
+    "dictionaries/dictionary.txt": "58e8fc21838d564a423bab8cc815b418b24200809cc8e820def364f727e2c3e5",
+    "corpus/三体.txt": "fbdbe724577b32c5f443192743314eb196f0ba08b16bddfdb63d69a05f5f1be7",
+    "corpus/sherlock.txt": "9b9753740669ccd5b603f879c29793d4160cd0869a1f82e1d04f7313d6950184",
 }
 ZH_COUNTS = (128, 1024, 4096, 32768, 131072)
 EN_COUNTS = (128, 1024, 4096, 16384, 32768)
@@ -91,7 +92,7 @@ def sample(rows, seen, count=256):
 
 
 def save_sample(name, splits):
-    with (DATA / name).open("w", encoding="utf-8", newline="") as out:
+    with (CORPUS / name).open("w", encoding="utf-8", newline="") as out:
         writer = csv.writer(out, lineterminator="\n")
         writer.writerow(("split", "intent", "text"))
         for split, rows in splits:
@@ -137,7 +138,7 @@ def refresh_downloads():
 def read_sample(name):
     splits = {"dev": [], "holdout": []}
     seen = set()
-    raw = checked((DATA / name).read_bytes(), SAMPLE_HASH[name], name)
+    raw = checked((CORPUS / name).read_bytes(), SAMPLE_HASH[name], name)
     with io.StringIO(raw.decode("utf-8"), newline="") as src:
         for row in csv.DictReader(src):
             text = clean(row["text"])
@@ -179,8 +180,8 @@ def write_lines(path, lines):
 def prepare(out=OUT):
     bank = read_sample("banking77-sample.csv")
     chinese = read_sample("massive-zh-cn-sample.csv")
-    zh_lines = local_text("text/cn/三体.txt").splitlines()
-    en_lines = local_text("text/en/sherlock.txt").splitlines()
+    zh_lines = local_text("corpus/三体.txt").splitlines()
+    en_lines = local_text("corpus/sherlock.txt").splitlines()
     start = next(i for i, line in enumerate(en_lines) if "*** START OF THIS PROJECT GUTENBERG EBOOK" in line)
     end = next(i for i, line in enumerate(en_lines) if "*** END OF THIS PROJECT GUTENBERG EBOOK" in line)
     zh_passages = passages(zh_lines)
@@ -191,11 +192,11 @@ def prepare(out=OUT):
         write_lines(out / split / "zh-long.txt", zh_passages[i::2])
         write_lines(out / split / "en-long.txt", en_passages[i::2])
     terms = sorted({
-        word for line in local_text("word/cn/jieba.txt").splitlines()
+        word for line in local_text("dictionaries/jieba.txt").splitlines()
         if len(word := line.strip()) >= 2 and all("\u4e00" <= c <= "\u9fff" for c in word)
     })
     english = sorted({
-        word for line in local_text("word/en/dictionary.txt").splitlines()
+        word for line in local_text("dictionaries/dictionary.txt").splitlines()
         if re.fullmatch(r"[a-z]{3,}", word := line.strip().lower())
     })
     for language, words, counts in (("zh", terms, ZH_COUNTS), ("en", english, EN_COUNTS)):

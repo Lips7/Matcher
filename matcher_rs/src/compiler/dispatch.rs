@@ -158,51 +158,6 @@ impl Group {
         })
     }
 
-    // Caller must prove all rules are unconditional literals. A prefix miss
-    // says nothing about matches crossing the cut.
-    pub(crate) fn early_literal_rule(&self, text: &str) -> Option<usize> {
-        if self.single_literal_proof() || self.pipeline == Transform::NONE || text.len() < 4096 {
-            return None;
-        }
-        let prefix = &text[..text.floor_char_boundary(64)];
-        // ASCII-inert pipelines would scan the same prefix twice.
-        if prefix.is_ascii()
-            && !self
-                .pipeline
-                .intersects(Transform::DELETE | Transform::NORMALIZE)
-        {
-            return None;
-        }
-        self.search_pipeline(prefix)
-            .with_literal_view(prefix, |view| self.any_literal_rule(view))
-    }
-
-    pub(crate) fn literal_exists(&self, text: &str) -> bool {
-        if let Some(token) = self.romanized_token() {
-            return self.index.is_match(text) || token.find(text).is_some();
-        }
-        if self.pipeline == Transform::NONE {
-            return self.index.is_match(text);
-        }
-        if let Some(dfa) = self.normalize_id_dfa(text) {
-            return self.first_normalized_rule(dfa, text).is_some();
-        }
-        if self.early_literal_rule(text).is_some() {
-            return true;
-        }
-        if self.romanized_tokens().is_some() {
-            return self.any_literal_rule(text).is_some();
-        }
-        let pipeline = self.search_pipeline(text);
-        if self.single_literal_proof() && pipeline == Transform::DELETE {
-            self.index.is_match_in_delete_view(text)
-        } else if self.single_literal_proof() && pipeline.bits().count_ones() > 1 {
-            self.index.is_match_in_fused_view(pipeline, text)
-        } else {
-            self.index.is_match_in_view(pipeline, text)
-        }
-    }
-
     #[inline]
     pub(crate) fn direct_hit(&self, pattern: usize) -> Option<RuleIndex> {
         observe!(DirectProbes);
@@ -297,19 +252,6 @@ impl Group {
         } else {
             self.index.occurrences(text, visit)
         }
-    }
-
-    #[inline]
-    pub(crate) fn any_literal_rule(&self, text: &str) -> Option<usize> {
-        self.index
-            .any_pattern(text)
-            .or_else(|| {
-                self.romanized_tokens()?
-                    .hits(text)
-                    .next()
-                    .map(|(_, mask)| mask.trailing_zeros() as usize)
-            })
-            .map(|id| self.first_subscriber(id).0)
     }
 
     #[inline]

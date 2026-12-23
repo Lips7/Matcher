@@ -6,8 +6,12 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering::Relaxed},
 };
 
-pub use crate::compiler::report::{GroupInfo, Plan, plan};
-pub use crate::matcher::clear_scratch;
+pub use crate::compiler::report::{GroupInfo, Plan};
+pub use crate::query::clear_scratch;
+
+pub fn plan(matcher: &crate::Matcher) -> Plan {
+    crate::compiler::report::plan(&matcher.compiled)
+}
 
 macro_rules! counters {
     ($($key:ident),+ $(,)?) => {

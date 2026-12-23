@@ -2,7 +2,19 @@
 // has a fixed width, so visiting in start order preserves its earliest span.
 use std::ops::{ControlFlow, Range};
 
-use super::PackedRules;
+// Borrow the packed dictionary in scanner order without copying its bytes.
+#[derive(Clone, Copy)]
+pub(crate) struct Patterns<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) ends: &'a [u32],
+}
+
+impl Patterns<'_> {
+    pub(crate) fn range(self, id: usize) -> Range<usize> {
+        let start = if id == 0 { 0 } else { self.ends[id - 1] };
+        start as usize..self.ends[id] as usize
+    }
+}
 
 pub(crate) struct PrefixIndex {
     long_filter: bool,
@@ -23,11 +35,11 @@ fn long_key(bytes: &[u8]) -> u64 {
 }
 
 impl PrefixIndex {
-    pub(super) fn build(words: &[&str]) -> Option<Box<Self>> {
+    pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
         Self::build_at(words, 0)
     }
 
-    pub(super) fn build_at(words: &[&str], base: usize) -> Option<Box<Self>> {
+    pub(crate) fn build_at(words: &[&str], base: usize) -> Option<Box<Self>> {
         // Bound both the allocation and the amount of exact verification
         // per bucket. Keep the primary automaton for less selective sets.
         if words.len() < 128
@@ -97,7 +109,7 @@ impl PrefixIndex {
     }
 
     #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
+    pub(crate) fn heap_bytes(&self) -> usize {
         size_of::<Self>()
             + size_of_val(&*self.filter)
             + size_of_val(&*self.heads)
@@ -115,33 +127,33 @@ impl PrefixIndex {
         self.filter[hash / 64] & (1 << (hash % 64))
     }
 
-    pub(crate) fn first(&self, rules: &PackedRules, text: &str) -> Option<crate::Match> {
-        self.visit(rules, text, |id, r| {
-            ControlFlow::Break(crate::Match {
-                id: rules.id(id),
-                start: r.start,
-                end: r.end,
-            })
+    pub(crate) fn first(
+        &self,
+        patterns: Patterns<'_>,
+        text: &str,
+    ) -> Option<(usize, usize, usize)> {
+        self.visit(patterns, text, |id, r| {
+            ControlFlow::Break((r.start, r.end, id))
         })
         .break_value()
     }
 
     pub(crate) fn visit<B>(
         &self,
-        rules: &PackedRules,
+        patterns: Patterns<'_>,
         text: &str,
         hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         if self.long_filter {
-            self.scan::<9, B>(rules, text, hit)
+            self.scan::<9, B>(patterns, text, hit)
         } else {
-            self.scan::<6, B>(rules, text, hit)
+            self.scan::<6, B>(patterns, text, hit)
         }
     }
 
     fn scan<const WIDTH: usize, B>(
         &self,
-        rules: &PackedRules,
+        patterns: Patterns<'_>,
         text: &str,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
@@ -168,7 +180,7 @@ impl PrefixIndex {
                 let mut link = self.heads[bucket];
                 while link != 0 {
                     let id = (link - 1) as usize;
-                    let pattern = &rules.text.as_bytes()[rules.range(id)];
+                    let pattern = &patterns.text.as_bytes()[patterns.range(id)];
                     if tail.starts_with(pattern) {
                         hit(id, pos..pos + pattern.len())?;
                     }
@@ -220,5 +232,5 @@ impl PrefixIndex {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/compiler/plain/prefix.rs"]
+#[path = "../../tests/unit/search/prefix.rs"]
 mod tests;

@@ -626,69 +626,16 @@ pub(super) fn ascii_delete_with<const RUNS: bool, T>(
     text: &str,
     stage: &'static Mapping,
     take: impl FnOnce() -> (String, T),
-    mut keep_run: impl FnMut(&mut T, usize, usize),
+    keep_run: impl FnMut(&mut T, usize, usize),
 ) -> Option<(String, T)> {
-    assert!(text.is_ascii() && stage.values.is_empty());
+    assert!(stage.values.is_empty());
     let keep = |byte: u8| u16::from_le_bytes(BMP_MASK[usize::from(byte)]) & stage.flag.bits() == 0;
-    let first = text.bytes().position(|byte| !keep(byte))?;
-    let (output, mut state) = take();
-    let mut bytes = output.into_bytes();
-    bytes.clear();
-    bytes.reserve(text.len());
-    bytes.extend_from_slice(&text.as_bytes()[..first]);
-    if RUNS && first != 0 {
-        keep_run(&mut state, 0, first);
-    }
-    let mut written = first;
-    let rest = &text.as_bytes()[first + 1..];
-    let offset = first + 1;
-    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
-    let (rest, offset) =
-        if DELETE_KEEPS_ASCII_ALNUM && text.len() >= 128 && stage.flag == Transform::DELETE {
-            let (blocks, tail) = rest.as_chunks::<8>();
-            // SAFETY: the allocation covers the input length, and the helper
-            // writes at most eight bytes per input block.
-            written += unsafe {
-                super::ascii::delete_neon::<RUNS>(
-                    blocks,
-                    bytes.as_mut_ptr().add(written),
-                    |start, end| {
-                        keep_run(&mut state, offset + start, offset + end);
-                    },
-                )
-            };
-            (tail, offset + blocks.len() * 8)
-        } else {
-            (rest, offset)
-        };
-    let mut run_start = None;
-    for (index, &byte) in rest.iter().enumerate() {
-        let retained = keep(byte);
-        // SAFETY: capacity covers the input, and written never exceeds
-        // the number of processed bytes.
-        unsafe { bytes.as_mut_ptr().add(written).write(byte) }
-        written += usize::from(retained);
-        if RUNS {
-            if retained {
-                run_start.get_or_insert(offset + index);
-            } else if let Some(start) = run_start.take() {
-                keep_run(&mut state, start, offset + index);
-            }
-        }
-    }
-    if RUNS && let Some(start) = run_start {
-        keep_run(&mut state, start, offset + rest.len());
-    }
-    // SAFETY: all retained ASCII bytes have been initialized without gaps.
-    unsafe {
-        bytes.set_len(written);
-        Some((String::from_utf8_unchecked(bytes), state))
-    }
+    let alnum = DELETE_KEEPS_ASCII_ALNUM && stage.flag == Transform::DELETE;
+    super::ascii::compact::<RUNS, _>(text, keep, alnum, take, keep_run)
 }
 
 // The vector classifier is valid only for the current ASCII DELETE map.
 // If the generated data changes, use the scalar implementation.
-#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 const DELETE_KEEPS_ASCII_ALNUM: bool = {
     let mut valid = true;
     let mut i = 0;

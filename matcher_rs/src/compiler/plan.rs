@@ -5,7 +5,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy)]
-pub(super) enum ExistencePlan {
+pub(crate) enum ExistencePlan {
     General,
     OriginalLiteral,
     Views,
@@ -218,35 +218,6 @@ impl Compiled {
                 positions.as_deref().map(std::slice::from_ref)
             }
             _ => None,
-        }
-    }
-
-    #[inline]
-    pub(crate) fn any_view_rule(&self, text: &str) -> Option<usize> {
-        match self.existence_plan {
-            ExistencePlan::SharedViews => self.any_literal_group::<true>(text),
-            ExistencePlan::StreamPair if self.use_stream_pair(text) => {
-                self.paired_literal_rule(text)
-            }
-            _ => self.any_literal_group::<false>(text),
-        }
-    }
-
-    #[inline]
-    pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
-        match self.existence_plan {
-            ExistencePlan::General => None,
-            ExistencePlan::OriginalLiteral => Some(
-                self.plain_rules()
-                    .map_or_else(|| self.groups[0].index.is_match(text), |r| r.is_match(text)),
-            ),
-            ExistencePlan::SharedViews | ExistencePlan::StreamPair => {
-                Some(self.any_view_rule(text).is_some())
-            }
-            ExistencePlan::Views => Some(
-                self.query_groups(text)
-                    .any(|group| group.literal_exists(text)),
-            ),
         }
     }
 }

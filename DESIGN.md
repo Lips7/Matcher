@@ -20,10 +20,13 @@ flowchart LR
     E --> O[Boolean, IDs or original ranges]
 ```
 
-[Matcher](matcher_rs/src/matcher/mod.rs) owns construction and query entry points.
+[Matcher](matcher_rs/src/matcher/mod.rs) owns the public builder and result containers.
+[Query](matcher_rs/src/query/mod.rs) runs compiled plans and owns per-thread buffers.
 [Syntax](matcher_rs/src/syntax/mod.rs) defines expressions and boundaries.
 [Views](matcher_rs/src/views/mod.rs) can borrow input, stream transformed bytes
 or materialize a projection that maps hits back to the original UTF-8 bytes.
+[ASCII dispatch](matcher_rs/src/views/ascii/mod.rs) selects a supported kernel.
+The transform map determines which bytes may be removed.
 
 ## Compile once per dictionary
 
@@ -44,8 +47,10 @@ The [compiler](matcher_rs/src/compiler/mod.rs) records which rules subscribe to
 each term. It selects [existence and evaluation plans](matcher_rs/src/compiler/plan.rs)
 separately. A packed index can coexist with a general plan for the remaining rules.
 
-The [packed compiler](matcher_rs/src/compiler/plain/mod.rs) checks whether
+The [packed compiler](matcher_rs/src/compiler/plain.rs) checks whether
 any literal crosses an ASCII boundary before splitting the dictionary.
+The [prefix](matcher_rs/src/search/prefix.rs) and [split](matcher_rs/src/search/split.rs)
+scanners borrow packed text and offsets. Queries map pattern numbers to rule IDs.
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
 table size to select a finder, DFA or double array. [Index construction](matcher_rs/src/search/mod.rs)
 falls back to Aho-Corasick for the main scan and omits unsuitable auxiliary indexes.
@@ -63,8 +68,9 @@ flowchart TD
 
 [Query execution](matcher_rs/src/query/mod.rs) checks counts and vetoes before
 accepting a rule. Positions use half-open source byte ranges. Ties in `find`
-are resolved by start, end, then rule ID. [Batch queries](matcher_rs/src/matcher/batch.rs)
-preserve document order and can interleave independent scans.
+are resolved by start, end, then rule ID. [Batch queries](matcher_rs/src/query/batch.rs)
+deduplicate hits per document. [Search](matcher_rs/src/search/batch.rs) owns DFA
+state and interleaves independent scans.
 
 [Stream selection](matcher_rs/src/compiler/stream.rs) uses the input to choose
 between equivalent scans. A sample may favor one scan. Skipping input requires

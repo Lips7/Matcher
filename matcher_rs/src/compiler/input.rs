@@ -155,7 +155,7 @@ const MAX_IDENTITY_BYTES: usize = 64;
 
 impl Compiled {
     #[inline]
-    pub(super) fn input_groups(&self, text: &str, mask: Option<u16>) -> &[Group] {
+    pub(crate) fn input_groups(&self, text: &str, mask: Option<u16>) -> &[Group] {
         match &self.input {
             InputPlan::Filter(filter) if !filter.possible(text) => {
                 observe!(FilterRejects);

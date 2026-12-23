@@ -1,11 +1,5 @@
-use super::batch_scan;
+use crate::query::batch;
 use crate::{Match, Matcher, RuleId};
-
-fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
-    for (slot, &text) in output.iter_mut().zip(texts) {
-        *slot = f(text);
-    }
-}
 
 fn run<'a, T: Default>(texts: &[&'a str], fill: impl FnOnce(&[&'a str], &mut [T])) -> Vec<T> {
     let mut output: Vec<T> = std::iter::repeat_with(T::default)
@@ -71,50 +65,22 @@ impl Matcher {
         par_run(texts, fill)
     }
 
-    // General queries share one scratch borrow per serial batch or Rayon chunk.
-    fn batch_witness<T>(
-        &self,
-        texts: &[&str],
-        output: &mut [T],
-        literal: impl Fn(&str) -> T,
-        project: impl Fn(Option<RuleId>) -> T,
-    ) {
-        if self.compiled.literal_queries() {
-            return map(texts, output, literal);
-        }
-        crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
-            map(texts, output, |text| {
-                if text.is_empty() {
-                    return project(None);
-                }
-                observe!(GeneralQueries);
-                project(self.compiled.any(text, scratch))
-            });
-        });
-    }
-
     fn batch_is_match_into(&self, texts: &[&str], output: &mut [bool]) {
-        if !batch_scan::exists(texts, &self.compiled, output) {
-            self.batch_witness(texts, output, |text| self.is_match(text), |id| id.is_some());
-        }
+        batch::exists(texts, &self.compiled, output);
     }
 
     fn batch_find_any_into(&self, texts: &[&str], output: &mut [Option<RuleId>]) {
-        if !batch_scan::find_any(texts, &self.compiled, output) {
-            self.batch_witness(texts, output, |text| self.find_any(text), |id| id);
-        }
+        batch::find_any(texts, &self.compiled, output);
     }
 
     fn fill_batch_results(&self, texts: &[&str], output: &mut [Vec<RuleId>]) {
-        if !batch_scan::collect(
+        batch::collect(
             texts,
             &self.compiled,
             output,
             |text| self.match_ids(text),
             |id, _, _| id,
-        ) {
-            map(texts, output, |text| self.match_ids(text));
-        }
+        );
     }
 
     /// Returns one existence result per input, in input order.
@@ -142,7 +108,7 @@ impl Matcher {
             results,
             offsets,
             |docs, out| self.fill_batch_results(docs, out),
-            |text, out| self.append_match_ids(text, out),
+            |text, out| self.compiled.append_match_ids(text, out),
         )
     }
 
@@ -155,7 +121,7 @@ impl Matcher {
         append: impl Fn(&str, &mut Vec<T>),
     ) {
         reset_rows(results, offsets, texts.len());
-        if batch_scan::exhaustive(texts, &self.compiled).is_some() {
+        if batch::uses_lanes(texts, &self.compiled) {
             // DFA lanes finish out of order. Drain bounded windows in row
             // order.
             let mut slots: [Vec<_>; 64] = std::array::from_fn(|_| Vec::new());
@@ -214,7 +180,9 @@ impl Matcher {
     /// UTF-8 byte offsets. Uses the current Rayon pool when parallel execution is worthwhile.
     /// Requires the `parallel` feature.
     pub fn par_batch_find(&self, texts: &[&str]) -> Vec<Option<Match>> {
-        par_run(texts, |docs, out| map(docs, out, |text| self.find(text)))
+        par_run(texts, |docs, out| {
+            batch::map(docs, out, |text| self.find(text))
+        })
     }
 
     /// Returns one earliest proof per satisfied rule for each input, in input order. Proof
@@ -237,20 +205,18 @@ impl Matcher {
             results,
             offsets,
             |docs, out| self.fill_positions(docs, out),
-            |text, out| self.append_find_all(text, out),
+            |text, out| self.compiled.append_find_all(text, out),
         )
     }
 
     fn fill_positions(&self, texts: &[&str], output: &mut [Vec<Match>]) {
-        if !batch_scan::collect(
+        batch::collect(
             texts,
             &self.compiled,
             output,
             |text| self.find_all(text),
             |id, start, end| Match { id, start, end },
-        ) {
-            map(texts, output, |text| self.find_all(text));
-        }
+        );
     }
 
     #[cfg(feature = "parallel")]

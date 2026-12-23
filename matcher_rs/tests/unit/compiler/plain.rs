@@ -379,7 +379,7 @@ fn derived_and_normalized_rules_share_a_packed_dictionary() {
         .unwrap();
     let packed = matcher.compiled.plain_rules().unwrap();
     assert_eq!(packed.derived.len(), 2);
-    assert_eq!(packed.remainder.as_ref().unwrap().compiled.rule_count(), 1);
+    assert_eq!(packed.remainder.as_ref().unwrap().rule_count(), 1);
     assert_eq!(matcher.rule(301).unwrap().text, "word000&word001~word002");
     assert_eq!(matcher.rule(1).unwrap().transform, Transform::NORMALIZE);
     let docs = [

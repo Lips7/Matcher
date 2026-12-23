@@ -13,6 +13,8 @@ mod lanes;
 mod literal;
 mod pair;
 mod plan;
+mod prefix;
+mod split;
 mod start;
 use backend::Backend;
 pub(crate) use batch::BatchDfa;
@@ -21,6 +23,8 @@ pub(crate) use first::EarlyIndex;
 pub(crate) use lanes::{MIN_BLOCK_BYTES, PlainBlocks};
 pub(crate) use literal::NormalizeScan;
 use literal::failure_links;
+pub(crate) use prefix::{Patterns, PrefixIndex};
+pub(crate) use split::{SplitIndex, alphabet_boundary};
 use start::Start;
 
 pub(crate) enum Index {

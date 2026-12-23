@@ -35,13 +35,10 @@ mod search;
 mod syntax;
 mod views;
 
-use std::sync::Arc;
-
-use compiler::Compiled;
 #[cfg(feature = "bindings")]
 #[doc(hidden)]
-pub use compiler::table::{RuleField, RuleFields};
-pub use matcher::MatcherBuilder;
+pub use matcher::table::{RuleField, RuleFields};
+pub use matcher::{Matcher, MatcherBuilder};
 pub use syntax::RuleError;
 pub use views::Transform;
 
@@ -121,32 +118,5 @@ impl std::error::Error for MatcherError {
             Self::InvalidRule { reason, .. } => Some(reason),
             _ => None,
         }
-    }
-}
-
-/// Immutable compiled rules. Clones share the compiled storage and can be used
-/// concurrently. Queries reuse thread-local scratch space.
-#[derive(Clone)]
-pub struct Matcher {
-    compiled: Arc<Compiled>,
-}
-
-impl std::fmt::Debug for Matcher {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Matcher(rules={})", self.compiled.rule_count())
-    }
-}
-
-impl Matcher {
-    /// Returns the original metadata for an ID, or `None` if it is unknown.
-    pub fn rule(&self, id: RuleId) -> Option<Rule<'_>> {
-        self.compiled.rule(id)
-    }
-
-    /// Estimated retained dictionary storage for benchmarks.
-    #[cfg(feature = "diagnostics")]
-    #[must_use]
-    pub fn heap_bytes(&self) -> usize {
-        self.compiled.heap_bytes()
     }
 }

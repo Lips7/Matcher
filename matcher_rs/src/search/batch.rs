@@ -28,9 +28,39 @@ impl Index {
 }
 
 impl BatchDfa<'_> {
+    pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+        self.scan::<false>(texts, |_, id, dfa, state, _| {
+            output[id] = result(dfa.match_pattern(state, 0).as_usize());
+            true
+        });
+    }
+
+    // Retire a document when the visitor has collected all its patterns.
+    pub(crate) fn visit(
+        &self,
+        texts: &[&str],
+        mut emit: impl FnMut(usize, usize, usize, usize, usize) -> bool,
+    ) {
+        self.scan::<true>(texts, |lane, id, dfa, state, end| {
+            for i in 0..dfa.match_len(state) {
+                let pattern = dfa.match_pattern(state, i);
+                if emit(
+                    lane,
+                    id,
+                    pattern.as_usize(),
+                    end - dfa.pattern_len(pattern),
+                    end,
+                ) {
+                    return true;
+                }
+            }
+            false
+        });
+    }
+
     // Refill a lane when its document ends or its visitor retires it. A short
     // final group drains independently, preserving the state already consumed.
-    pub(crate) fn scan<const ALL: bool>(
+    fn scan<const ALL: bool>(
         &self,
         texts: &[&str],
         mut hit: impl FnMut(usize, usize, &DFA, StateID, usize) -> bool,

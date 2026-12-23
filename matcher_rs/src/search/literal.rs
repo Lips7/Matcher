@@ -1,4 +1,7 @@
-use std::{borrow::Cow, ops::Range};
+use std::{
+    borrow::Cow,
+    ops::{ControlFlow, Range},
+};
 
 use memchr::memmem::Finder;
 
@@ -41,14 +44,27 @@ impl Index {
         memchr::memchr(self.delete_required_byte(), text.as_bytes()).is_some()
     }
 
-    pub(crate) fn is_match_in_view(&self, pipeline: Transform, text: &str) -> bool {
-        self.is_match_in_view_filtered(pipeline, text, false)
+    // A conclusive probe ends the query. Otherwise the caller transforms
+    // the returned source suffix using its own scratch storage.
+    pub(crate) fn probe_view<'a>(
+        &self,
+        pipeline: Transform,
+        text: &'a str,
+        single: bool,
+    ) -> ControlFlow<bool, &'a str> {
+        if single && pipeline == Transform::DELETE {
+            self.probe_delete(text)
+        } else if single && pipeline.bits().count_ones() > 1 {
+            self.probe_fused(pipeline, text)
+        } else {
+            self.probe_filtered(pipeline, text, false)
+        }
     }
 
     // Compose a multi-stage scalar mapping over a bounded prefix to prove an
     // early literal hit without allocating intermediate views. Any miss or
     // budget abort uses the exact fully materialized path.
-    pub(crate) fn is_match_in_fused_view(&self, pipeline: Transform, text: &str) -> bool {
+    fn probe_fused<'a>(&self, pipeline: Transform, text: &'a str) -> ControlFlow<bool, &'a str> {
         const MIN_TEXT_BYTES: usize = 8 * 1024;
         const PROBE_BYTES: usize = 16;
         // Only inspect the short byte prefix after the long-input gate; this
@@ -66,44 +82,49 @@ impl Index {
                 kmp_consume(needle, prefix, &mut matched, bytes)
             }) == Some(true)
             {
-                return true;
+                return ControlFlow::Break(true);
             }
         }
-        pipeline.with_literal_view(text, |view| self.is_match(view))
+        ControlFlow::Continue(text)
     }
 
-    pub(crate) fn is_match_in_delete_view(&self, text: &str) -> bool {
+    fn probe_delete<'a>(&self, text: &'a str) -> ControlFlow<bool, &'a str> {
         const PROBE_BYTES: usize = 64;
         let text = if text.len() > PROBE_BYTES {
             let Some((_, suffix, needle)) = self.literal_start(text) else {
-                return false;
+                return ControlFlow::Break(false);
             };
             if suffix.len() < needle.len() {
-                return false;
+                return ControlFlow::Break(false);
             }
             let offset = needle.len() - 1;
             let Some(end) = memchr::memchr(needle[offset], &suffix.as_bytes()[offset..]) else {
-                return false;
+                return ControlFlow::Break(false);
             };
             if suffix.as_bytes()[..=offset + end].ends_with(needle) {
-                return true;
+                return ControlFlow::Break(true);
             }
             suffix
         } else {
             text
         };
-        self.is_match_in_view_filtered(Transform::DELETE, text, true)
+        self.probe_filtered(Transform::DELETE, text, true)
     }
 
-    fn is_match_in_view_filtered(&self, pipeline: Transform, text: &str, delete: bool) -> bool {
+    fn probe_filtered<'a>(
+        &self,
+        pipeline: Transform,
+        text: &'a str,
+        delete: bool,
+    ) -> ControlFlow<bool, &'a str> {
         const PROBE_BYTES: usize = 64;
         if pipeline == Transform::NONE {
-            return self.is_match(text);
+            return ControlFlow::Break(self.is_match(text));
         }
         let text = if pipeline == Transform::NORMALIZE {
             match self.normalize_scan(text) {
-                NormalizeScan::Found(_) => return true,
-                NormalizeScan::Miss => return false,
+                NormalizeScan::Found(_) => return ControlFlow::Break(true),
+                NormalizeScan::Miss => return ControlFlow::Break(false),
                 NormalizeScan::Resume(start) => &text[start..],
             }
         } else {
@@ -119,10 +140,10 @@ impl Index {
             if pipeline.probe_prefix(text, PROBE_BYTES, |bytes| {
                 kmp_consume(needle, prefix, &mut matched, bytes)
             }) {
-                return true;
+                return ControlFlow::Break(true);
             }
             if self.can_chunk_literal(pipeline, text) {
-                return chunked_find(finder, pipeline, text).is_some();
+                return ControlFlow::Break(chunked_find(finder, pipeline, text).is_some());
             }
         }
         // A proven DELETE literal can also match the raw view. If it
@@ -132,10 +153,11 @@ impl Index {
             && let Self::Literal { finder, .. } = self
             && finder.find(text.as_bytes()).is_some()
         {
-            return true;
+            return ControlFlow::Break(true);
         }
-        pipeline.with_literal_view(text, |view| self.is_match(view))
+        ControlFlow::Continue(text)
     }
+
     pub(crate) fn can_chunk_literal(&self, pipeline: Transform, text: &str) -> bool {
         pipeline.one_scalar_stage()
             && pipeline != Transform::DELETE

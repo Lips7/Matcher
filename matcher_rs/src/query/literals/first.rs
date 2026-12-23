@@ -3,18 +3,14 @@ use std::ops::{ControlFlow, Range};
 use super::PREFIX_BYTES;
 use crate::{
     Match,
-    compiler::{Compiled, Group, PackedRules, PlainIndex},
+    compiler::{Compiled, Group, PlainIndex},
     search::{Index, NormalizeScan},
     views::{Projected, Transform},
 };
 
 #[inline(never)]
-fn first_plain(index: &Index, rules: &PackedRules, text: &str) -> Option<Match> {
-    index.earliest_pattern(text).map(|(start, end, id)| Match {
-        id: rules.id(id),
-        start,
-        end,
-    })
+fn first_plain(index: &Index, text: &str) -> Option<(usize, usize, usize)> {
+    index.earliest_pattern(text)
 }
 
 fn with_projection<R>(
@@ -25,7 +21,7 @@ fn with_projection<R>(
     if pipeline == Transform::NONE {
         return visit(&pipeline.projected(text));
     }
-    crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
+    crate::query::SCRATCH.with_borrow_mut(|scratch| {
         let view = pipeline.projected_with(text, &mut scratch.projection);
         let result = visit(&view);
         view.recycle(&mut scratch.projection);
@@ -235,19 +231,20 @@ impl Compiled {
     pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
         if let Some(rules) = self.plain_rules() {
             return match &rules.scan {
-                PlainIndex::Split(s) => s.first(rules, text),
-                PlainIndex::Prefix(prefix) => prefix.first(rules, text),
+                PlainIndex::Split(s) => s.first(rules.patterns(), text),
+                PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
                 PlainIndex::Search {
                     index,
                     early: Some(early),
                     ..
-                } => early.first_in(index, text).map(|(start, end, id)| Match {
-                    id: rules.id(id),
-                    start,
-                    end,
-                }),
-                PlainIndex::Search { index, .. } => first_plain(index, rules, text),
-            };
+                } => early.first_in(index, text),
+                PlainIndex::Search { index, .. } => first_plain(index, text),
+            }
+            .map(|(start, end, id)| Match {
+                id: rules.id(id),
+                start,
+                end,
+            });
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()

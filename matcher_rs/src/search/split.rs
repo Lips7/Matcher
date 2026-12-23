@@ -1,11 +1,10 @@
-use super::{Index, PackedRules, PrefixIndex};
-use crate::{Match, search::EarlyIndex};
+use super::{EarlyIndex, Index, Patterns, PrefixIndex};
 use std::ops::{ControlFlow, Range};
 
 // All words are entirely ASCII or entirely non-ASCII. This proof lets
 // each alphabet have its own scanner and makes every cut a UTF-8 boundary.
 pub(crate) struct SplitIndex {
-    pub(super) joined: Option<Box<Index>>,
+    pub(crate) joined: Option<Box<Index>>,
     early: Option<Box<EarlyIndex>>,
     ascii: Index,
     other: Box<PrefixIndex>,
@@ -13,7 +12,7 @@ pub(crate) struct SplitIndex {
 
 // Sorted UTF-8 puts ASCII starts first. A literal containing both alphabets
 // could cross a run boundary and makes both split strategies invalid.
-pub(super) fn alphabet_boundary(words: &[&str]) -> Option<usize> {
+pub(crate) fn alphabet_boundary(words: &[&str]) -> Option<usize> {
     if !words.first()?.is_ascii() || words.last()?.is_ascii() {
         return None;
     }
@@ -26,7 +25,7 @@ pub(super) fn alphabet_boundary(words: &[&str]) -> Option<usize> {
 }
 
 impl SplitIndex {
-    pub(super) fn build(words: &[&str], split: usize) -> Option<Box<Self>> {
+    pub(crate) fn build(words: &[&str], split: usize) -> Option<Box<Self>> {
         let (ascii, other) = words.split_at(split);
         let other = PrefixIndex::build_at(other, split)?;
         let mut ascii = Index::build(ascii, false).ok()?;
@@ -46,7 +45,7 @@ impl SplitIndex {
     }
 
     #[cfg(feature = "diagnostics")]
-    pub(super) fn heap_bytes(&self) -> usize {
+    pub(crate) fn heap_bytes(&self) -> usize {
         size_of::<Self>()
             + self.early.as_ref().map_or(0, |i| i.heap_bytes())
             + self
@@ -57,7 +56,7 @@ impl SplitIndex {
             + self.other.heap_bytes()
     }
 
-    pub(crate) fn is_match(&self, rules: &PackedRules, text: &str) -> bool {
+    pub(crate) fn is_match(&self, patterns: Patterns<'_>, text: &str) -> bool {
         self.witness(
             text,
             |run| {
@@ -69,24 +68,21 @@ impl SplitIndex {
                     )
                     .then_some(())
             },
-            |run| self.other.first(rules, run).map(|_| ()),
+            |run| self.other.first(patterns, run).map(|_| ()),
         )
         .is_some()
     }
 
-    pub(crate) fn any(&self, rules: &PackedRules, text: &str) -> Option<crate::RuleId> {
+    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
         self.witness(
             text,
             |run| {
-                self.early
-                    .as_ref()
-                    .map_or_else(
-                        || self.ascii.first_pattern(run),
-                        |i| i.any(&self.ascii, run),
-                    )
-                    .map(|id| rules.id(id))
+                self.early.as_ref().map_or_else(
+                    || self.ascii.first_pattern(run),
+                    |i| i.any(&self.ascii, run),
+                )
             },
-            |run| self.other.first(rules, run).map(|m| m.id),
+            |run| self.other.first(patterns, run).map(|(_, _, id)| id),
         )
     }
 
@@ -113,7 +109,11 @@ impl SplitIndex {
         })
     }
 
-    pub(crate) fn first(&self, rules: &PackedRules, text: &str) -> Option<Match> {
+    pub(crate) fn first(
+        &self,
+        patterns: Patterns<'_>,
+        text: &str,
+    ) -> Option<(usize, usize, usize)> {
         let first = |s: &str| match &self.early {
             Some(index) => index.first_in(&self.ascii, s),
             None => self.ascii.earliest_pattern(s),
@@ -124,32 +124,21 @@ impl SplitIndex {
             && let Some((start, end, id)) = first(probe)
             && (start == 0 || self.ascii.max_pattern_len() <= probe.len() - start)
         {
-            return Some(Match {
-                id: rules.id(id),
-                start,
-                end,
-            });
+            return Some((start, end, id));
         }
         runs(text).find_map(|(offset, run)| {
-            let mut hit = if run.as_bytes()[0].is_ascii() {
-                let (start, end, id) = first(run)?;
-                Match {
-                    id: rules.id(id),
-                    start,
-                    end,
-                }
+            let (start, end, id) = if run.as_bytes()[0].is_ascii() {
+                first(run)?
             } else {
-                self.other.first(rules, run)?
+                self.other.first(patterns, run)?
             };
-            hit.start += offset;
-            hit.end += offset;
-            Some(hit)
+            Some((offset + start, offset + end, id))
         })
     }
 
     pub(crate) fn visit(
         &self,
-        rules: &PackedRules,
+        patterns: Patterns<'_>,
         text: &str,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
@@ -170,7 +159,7 @@ impl SplitIndex {
             if s.as_bytes()[0].is_ascii() {
                 self.ascii.exhaustive(s, emit)
             } else {
-                self.other.visit(rules, s, emit)
+                self.other.visit(patterns, s, emit)
             }
         })
     }
@@ -209,5 +198,5 @@ fn runs(text: &str) -> impl Iterator<Item = (usize, &str)> {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/compiler/plain/split.rs"]
+#[path = "../../tests/unit/search/split.rs"]
 mod tests;

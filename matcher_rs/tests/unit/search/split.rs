@@ -1,4 +1,5 @@
-use super::{super::PlainIndex, alphabet_boundary};
+use super::alphabet_boundary;
+use crate::compiler::PlainIndex;
 use crate::{Matcher, Transform};
 
 fn words() -> Vec<String> {

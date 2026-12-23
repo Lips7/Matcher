@@ -54,8 +54,8 @@ fn scan_plain(
     hit: impl FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()>,
 ) {
     let _ = match &rules.scan {
-        PlainIndex::Split(s) => s.visit(rules, text, hit),
-        PlainIndex::Prefix(prefix) => prefix.visit(rules, text, hit),
+        PlainIndex::Split(s) => s.visit(rules.patterns(), text, hit),
+        PlainIndex::Prefix(prefix) => prefix.visit(rules.patterns(), text, hit),
         PlainIndex::Search {
             index,
             ascii: Some(ascii),
@@ -122,6 +122,16 @@ fn derive_results<T: Copy>(
 }
 
 impl PackedRules {
+    pub(crate) fn is_match(&self, text: &str) -> bool {
+        match &self.scan {
+            PlainIndex::Split(s) => s.is_match(self.patterns(), text),
+            PlainIndex::Prefix(prefix) => prefix.first(self.patterns(), text).is_some(),
+            PlainIndex::Search { index, early, .. } => early
+                .as_ref()
+                .map_or_else(|| index.is_match(text), |i| i.any(index, text).is_some()),
+        }
+    }
+
     pub(crate) fn plain_positions(
         &self,
         text: &str,
@@ -153,13 +163,13 @@ impl PackedRules {
 
     pub(super) fn any_id(&self, text: &str) -> Option<RuleId> {
         match &self.scan {
-            PlainIndex::Split(s) => s.any(self, text),
-            PlainIndex::Prefix(prefix) => prefix.first(self, text).map(|hit| hit.id),
+            PlainIndex::Split(s) => s.any(self.patterns(), text),
+            PlainIndex::Prefix(prefix) => prefix.first(self.patterns(), text).map(|(_, _, id)| id),
             PlainIndex::Search { index, early, .. } => early
                 .as_ref()
-                .map_or_else(|| index.any_pattern(text), |i| i.any(index, text))
-                .map(|id| self.id(id)),
+                .map_or_else(|| index.any_pattern(text), |i| i.any(index, text)),
         }
+        .map(|id| self.id(id))
     }
 
     pub(super) fn all_ids(&self, text: &str, bits: &mut LiteralBits, output: &mut Vec<RuleId>) {
