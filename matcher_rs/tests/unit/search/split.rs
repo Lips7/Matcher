@@ -115,3 +115,30 @@ fn mixed_alphabet_word_rejects_split() {
             .contains(&(1000 - (words.len() - 1) as u32))
     );
 }
+
+#[test]
+fn flat_batch_with_only_one_short_text_in_the_tail() {
+    let mut terms = words();
+    terms.extend(('a'..='z').map(|ch| format!("{ch}xyz")));
+    let matcher = matcher(&terms);
+    assert!(matches!(
+        matcher.compiled.plain_rules().unwrap().scan,
+        PlainIndex::Split(_)
+    ));
+    let long = format!("{}abc", "x".repeat(crate::search::MIN_BLOCK_BYTES - 3));
+    let mut docs = [long.as_str(); 72];
+    let short = format!("{}efg", "x".repeat(long.len() - 4));
+    docs[64] = &short;
+    let uses_lanes = |texts: &[&str]| crate::query::batch::uses_lanes(texts, &matcher.compiled);
+    assert!(!uses_lanes(&docs[..64]));
+    assert!(!uses_lanes(&docs[64..71]));
+    assert!(uses_lanes(&docs[64..]));
+
+    for n in [64, 71, 72] {
+        let mut ids = Vec::new();
+        let mut offsets = Vec::new();
+        matcher.batch_match_ids_into(&docs[..n], &mut ids, &mut offsets);
+        assert_eq!(ids, matcher.batch_match_ids(&docs[..n]).concat());
+        assert_eq!(offsets, (0..=n).collect::<Vec<_>>());
+    }
+}
