@@ -50,8 +50,11 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: just check-release "$GITHUB_REF_NAME"
 
+  # Reusing Tests skips one ancestor. Check each direct dependency explicitly
+  # so the default success() condition does not skip the release as well.
   wheels:
     needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -95,6 +98,7 @@ jobs:
 
   sdist:
     needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -117,6 +121,7 @@ jobs:
 
   distributions:
     needs: [wheels, sdist]
+    if: ${{ !cancelled() && needs.wheels.result == 'success' && needs.sdist.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v7
@@ -134,6 +139,7 @@ jobs:
 
   crates:
     needs: distributions
+    if: ${{ !cancelled() && needs.distributions.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -144,6 +150,7 @@ jobs:
 
   pypi:
     needs: distributions
+    if: ${{ !cancelled() && needs.distributions.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v7
