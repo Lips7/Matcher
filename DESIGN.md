@@ -265,9 +265,11 @@ Otherwise, for distinct rule pipelines, an optional identity group indexes parse
 terms together, subject to a limit of 524,288 original postings. For inputs up to 64
 bytes, a source transformation check can prove all views identical. If shared
 prefix processing already computed the source mask, this check reuses it.
-One scan then supplies the evidence without counting the same view twice. The compiler
-evaluates masks and anchors again on the merged postings when no rule
-has a companion. A possible change or failed optional build keeps separate views.
+The merged group contains each rule once. All positive and negative evidence
+then belongs to the same view, so the compiler can omit cross-view segment
+IDs and select masks and anchors directly on the merged postings. A possible
+change or failed optional build keeps the original groups and their shared
+evidence.
 
 With separate groups, a short source unchanged through Delete can skip a combined
 Delete pipeline already covered by its companion. Pure Delete can own rules alone
@@ -293,7 +295,9 @@ boundary checks and exact table lookups. Other tables use scalar lookup.
 [Shared prefixes](matcher_rs/src/views/prefix.rs) cache the longest common ordered
 prefix for each family of pipelines with the same first stage. Skipping unchanged
 stages must preserve the cached prefix relationship. Position queries share only the
-first projected stage. Bounded prefix probes can find an early literal hit before
+first projected stage. Local anchor plans use that projection too, so they can
+recover source ranges without repeating the first transform. Bounded prefix probes
+can find an early literal hit before
 materializing a full view. A miss must preserve matches crossing the cut.
 Appending text can add a separator belonging to the last source scalar.
 For spaced transforms, a prefix settles the winner only when the earliest
@@ -488,24 +492,76 @@ during one UTF-8 traversal. ID collection skips reverse lookups and keeps
 the ASCII compaction path for Delete. ASCII Normalize inputs, existence
 and arbitrary-ID queries keep the existing scanner.
 
+For ASCII Delete inputs of at least 128 bytes, AArch64 NEON packs eight
+bytes at a time after the first deletion. A 2 KiB shuffle table preserves
+the order of retained bytes. The compiler checks that the generated map
+keeps exactly ASCII letters and digits before enabling this path. Other
+targets, incompatible maps and partial blocks use scalar compaction.
+When input offsets still match the source, position queries reuse the
+same compaction pass. Each contiguous run of retained bytes contributes
+one source span, even when it crosses a vector boundary. Queries without
+positions omit run tracking.
+
 When the terms exceed one word, eligible ASCII literal groups can
 [feed transformed bytes directly to their existing DFA](matcher_rs/src/views/mapping/stream.rs).
 An unmapped non-ASCII scalar resets the search. A deletion preserves its
 state. First-position queries finish the matching scalar and allow one
 maximum pattern length for an earlier start or a tie. All-position queries
-recover a source range once per distinct pattern using a reusable bitmap.
+recover a source range once per distinct pattern. When one streaming
+group covers every rule and each rule has exactly one posting, its first
+occurrence settles all subscribers of that pattern. They can be emitted
+directly without reserving one result slot per rule. Rules with multiple
+alternatives still compare proofs before returning a range.
 On long inputs, an ASCII sample in the middle favors the existing parallel
 lanes for exhaustive Normalize queries and for Delete when the sample
 contains no deletions. Sampling affects only plan selection.
 
-For all-position and all-ID queries, adjacent Delete and Normalize groups share a
-UTF-8 traversal when both select streaming DFAs. Each ASCII byte advances
-the two states independently. A deleted byte leaves the Delete state
-unchanged and cannot re-emit its previous match. The groups have disjoint
-pattern ranges in the same bitmap for positions. ID queries deduplicate
-rule IDs without computing source ranges. The pair stops once all its
-patterns or required IDs have been found. First-position queries keep separate
-scans so each group can stop as soon as its winner is known.
+For a standalone Normalize scan on inputs at least one block long, the
+planner checks 128 bytes from the midpoint for existence and `find_any`.
+Any non-ASCII byte there favors streaming, which can stop at the first
+unconditional subscriber. All-ID queries check 64-byte windows instead.
+Streaming requires non-ASCII bytes at the midpoint and at either quarter
+point. An isolated edit in English text leaves the parallel lanes available.
+A leading ASCII title does not decide the plan for the whole document.
+The stream needs neither
+a normalized buffer nor source ranges and can stop within an expansion.
+
+Adjacent Delete and Normalize groups with streaming DFAs can share
+one UTF-8 traversal. A deleted byte leaves the Delete state unchanged
+and cannot re-emit its previous match. The query goal determines when
+the two scans run together.
+
+* All positions share the traversal for non-ASCII input. Each view owns
+  a disjoint range in the pattern bitmap. On long ASCII input, compact
+  Delete while recording source spans and search each view separately
+  so eligible DFAs can use lanes. Short ASCII input keeps the individual
+  stream decisions to avoid paying for a full source map.
+* All IDs share the traversal for non-ASCII input. This avoids materializing
+  transformed buffers even if a single edit falls outside a sampled region.
+  ASCII input retains fast compaction and independent lane scans. Each
+  group has disjoint fact slots, so repeated hits of a heavily shared
+  literal walk the postings only once.
+* With just these two groups on long input, existence and `find_any`
+  can stop at the first hit. An ASCII prefix gets a joint 64-byte probe
+  before checking the rest of the input. After a miss, restart at byte zero
+  to retain crossing matches. Use the joint traversal for non-ASCII input.
+  For all-ASCII input, search each view separately. When the existing
+  four-lane scan is eligible, the first matching lane supplies the witness
+  immediately, without buffering or ordering the other matches.
+
+For the earliest position, the same two groups share one traversal on
+long input, including ASCII. After the first match, finish both views of
+its source scalar. Count a subsequent scalar only when it advances or
+resets both searches, or when
+Delete has no pending prefix. Once the longest pattern length is covered,
+no later match can start early enough to win. Two root states settle
+the result immediately. This requires non-erasing Normalize mappings.
+
+When scanning views separately after a prior hit, a non-erasing Normalize
+view only needs the bytes through the best start plus four times its
+longest pattern length. Each source
+scalar contributes at least one byte and occupies at most four. Delete
+can skip arbitrarily long gaps, so this bound does not apply to it.
 
 Direct postings serve unconditional single-positive rules with threshold one,
 including alternatives. General evaluation saturates occurrence counts at their
@@ -587,7 +643,19 @@ spaced across the second half to catch a dense tail after a sparse prefix.
 Candidates in every window of either sample enable lanes, including when
 most partial matches ultimately fail. The probe publishes no hits. Plain
 dictionaries retain their prefilter because they can stop once all IDs
-have been found. Plans capable of proving an early witness keep serial early exit.
+have been found.
+
+For existence and `find_any`, a long literal view with an eligible DFA
+can instead use four overlapping lanes across the whole view. Return
+the first witness from any lane without buffering hits. Selective
+prefilters retain serial search. A dedicated early index, when present,
+still probes the start before splitting the remaining input. Queries
+that need the earliest source position never use a lane's arbitrary
+witness as their result. For an eligible DFA, they skip empty 1 KiB
+blocks while retaining the longest pattern length minus one byte of
+overlap. At the first positive block, ordered search resumes at its
+start and includes the entire suffix. This preserves earlier starts
+even when a shorter match finishes first.
 
 Batch lanes start each document at the initial state and refill when a lane
 finishes. Existence and any-match queries retire a lane on its first hit. Exhaustive
@@ -613,7 +681,10 @@ private pool.
 ## Memory and performance
 
 [Thread-local scratch](matcher_rs/src/query/scratch.rs) uses epochs to avoid
-clearing all rule slots on each query. Deduplication compares four inline IDs. On the
+clearing all rule slots on each query. The result vector grows through the
+highest internal rule index touched by a proof or veto. A scan with neither
+can leave the vector empty even for a large dictionary.
+Deduplication compares four inline IDs. On the
 fifth distinct ID it promotes to a bitmap with a generation per 32 IDs.
 Promotion advances the generation, so a new document only resets the words
 it touches. On wraparound it clears all retained words. At 100,000 IDs the

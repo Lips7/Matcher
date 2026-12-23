@@ -3,11 +3,17 @@ use super::Scratch;
 #[test]
 fn cross_view_marks_expire_on_epoch_wrap() {
     let mut scratch = Scratch::new();
+    scratch.start();
+    assert!(scratch.results.is_empty());
+    scratch.result(42).vetoed = true;
+    assert!(scratch.is_vetoed(42));
     scratch.canonical.push(1);
     scratch.query_epoch = u32::MAX;
-    scratch.start(1);
+    scratch.start();
     assert_eq!(scratch.query_epoch, 1);
     assert!(scratch.canonical.is_empty());
+    assert!(!scratch.is_vetoed(42));
+    assert!(!scratch.result(42).vetoed);
 }
 
 #[test]

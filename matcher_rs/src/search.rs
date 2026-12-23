@@ -210,6 +210,9 @@ impl Index {
     #[inline]
     pub(crate) fn is_match(&self, text: &str) -> bool {
         observe!(ExistenceCalls);
+        if text.len() >= MIN_BLOCK_BYTES && self.dfa().is_some() {
+            return self.any_pattern(text).is_some();
+        }
         observe!(ProbeInputBytes, text.len());
         match self {
             Self::Literal { finder, .. } => finder.find(text.as_bytes()).is_some(),

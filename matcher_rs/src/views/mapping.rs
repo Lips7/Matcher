@@ -616,26 +616,90 @@ pub(super) fn transform_with(
 // Keep byte compaction out of the shared Unicode edit loop.
 #[inline(never)]
 fn ascii_delete(text: &str, stage: &'static Mapping, buffer: &mut TextBuffer) -> Option<String> {
-    debug_assert!(text.is_ascii());
+    ascii_delete_with::<false, _>(text, stage, || (buffer.take(text.len()), ()), |_, _, _| {})
+        .map(|(output, ())| output)
+}
+
+// Report retained runs in input coordinates when the caller needs offsets.
+// Allocate only after finding an edit, preserving the no-change fast path.
+pub(super) fn ascii_delete_with<const RUNS: bool, T>(
+    text: &str,
+    stage: &'static Mapping,
+    take: impl FnOnce() -> (String, T),
+    mut keep_run: impl FnMut(&mut T, usize, usize),
+) -> Option<(String, T)> {
+    assert!(text.is_ascii() && stage.values.is_empty());
     let keep = |byte: u8| u16::from_le_bytes(BMP_MASK[usize::from(byte)]) & stage.flag.bits() == 0;
     let first = text.bytes().position(|byte| !keep(byte))?;
-    let mut bytes = buffer.take(text.len()).into_bytes();
+    let (output, mut state) = take();
+    let mut bytes = output.into_bytes();
     bytes.clear();
+    bytes.reserve(text.len());
     bytes.extend_from_slice(&text.as_bytes()[..first]);
-    let mut written = first;
-    for &byte in &text.as_bytes()[first + 1..] {
-        // SAFETY: The caller checks ASCII. Capacity from buffer.take covers
-        // the input, and written never exceeds the number of processed bytes.
-        unsafe { bytes.as_mut_ptr().add(written).write(byte) };
-        written += usize::from(keep(byte));
+    if RUNS && first != 0 {
+        keep_run(&mut state, 0, first);
     }
-    // SAFETY: The prefix and each retained byte are initialized without gaps.
-    // All bytes are ASCII, so the resulting string is valid UTF-8.
+    let mut written = first;
+    let rest = &text.as_bytes()[first + 1..];
+    let offset = first + 1;
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    let (rest, offset) =
+        if DELETE_KEEPS_ASCII_ALNUM && text.len() >= 128 && stage.flag == Transform::DELETE {
+            let (blocks, tail) = rest.as_chunks::<8>();
+            // SAFETY: the allocation covers the input length, and the helper
+            // writes at most eight bytes per input block.
+            written += unsafe {
+                super::ascii::delete_neon::<RUNS>(
+                    blocks,
+                    bytes.as_mut_ptr().add(written),
+                    |start, end| {
+                        keep_run(&mut state, offset + start, offset + end);
+                    },
+                )
+            };
+            (tail, offset + blocks.len() * 8)
+        } else {
+            (rest, offset)
+        };
+    let mut run_start = None;
+    for (index, &byte) in rest.iter().enumerate() {
+        let retained = keep(byte);
+        // SAFETY: capacity covers the input, and written never exceeds
+        // the number of processed bytes.
+        unsafe { bytes.as_mut_ptr().add(written).write(byte) }
+        written += usize::from(retained);
+        if RUNS {
+            if retained {
+                run_start.get_or_insert(offset + index);
+            } else if let Some(start) = run_start.take() {
+                keep_run(&mut state, start, offset + index);
+            }
+        }
+    }
+    if RUNS && let Some(start) = run_start {
+        keep_run(&mut state, start, offset + rest.len());
+    }
+    // SAFETY: all retained ASCII bytes have been initialized without gaps.
     unsafe {
         bytes.set_len(written);
-        Some(String::from_utf8_unchecked(bytes))
+        Some((String::from_utf8_unchecked(bytes), state))
     }
 }
+
+// The vector classifier is valid only for the current ASCII DELETE map.
+// If the generated data changes, use the scalar implementation.
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+const DELETE_KEEPS_ASCII_ALNUM: bool = {
+    let mut valid = true;
+    let mut i = 0;
+    while i < 128 {
+        let alnum = (i as u8).is_ascii_alphanumeric();
+        let deleted = u16::from_le_bytes(BMP_MASK[i]) & Transform::DELETE.bits() != 0;
+        valid = valid && deleted != alnum;
+        i += 1;
+    }
+    valid
+};
 
 #[cfg(test)]
 #[path = "../../tests/unit/views/mapping.rs"]

@@ -290,6 +290,37 @@ impl<'a> Projected<'a> {
         stage: &'static Mapping,
         buffer: &mut ProjectionBuffer,
     ) -> Option<Self> {
+        if std::ptr::eq(stage, &super::mapping::DELETE)
+            && self.text.len() >= 128
+            && self.text.is_ascii()
+        {
+            let (output, spans) = super::mapping::ascii_delete_with::<true, _>(
+                &self.text,
+                stage,
+                || buffer.take(self.text.len(), stage),
+                |spans, start, end| {
+                    let width = end - start;
+                    if let Some(last) = spans.last_mut()
+                        && last.origin_start + last.width == start
+                    {
+                        last.view_end += width;
+                        last.width += width;
+                    } else {
+                        let view_end = spans.last().map_or(0, |last| last.view_end) + width;
+                        spans.push(Span {
+                            view_end,
+                            origin_start: start,
+                            width,
+                            copied: true,
+                        });
+                    }
+                },
+            )?;
+            return Some(Self {
+                text: Cow::Owned(output),
+                spans,
+            });
+        }
         let mut changes = projected_edits(&self.text, stage);
         let first = changes.next()?;
         let (mut output, mut spans) = buffer.take(self.text.len(), stage);

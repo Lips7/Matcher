@@ -90,7 +90,7 @@ impl Compiled {
             && let Some(group) = self.direct_majority_identity(text)
             && let Some(blocks) = group.index.plain_blocks(text)
         {
-            scratch.start(rules.len());
+            scratch.start();
             if group.visit_direct_ids(blocks, |id| scratch.proof(id)) {
                 output.extend(self.matches(scratch));
                 return;
@@ -118,11 +118,7 @@ impl Compiled {
             }
             return ControlFlow::Continue(());
         }
-        scratch.start(if !EXISTS && self.direct_proofs() {
-            0
-        } else {
-            self.rule_count()
-        });
+        scratch.start();
         if let Some(veto) = self.deferred_veto(text) {
             observe!(DeferredVetoQueries);
             // The direct evaluator stops on the sole positive proof. Check
@@ -283,7 +279,7 @@ impl Compiled {
             if !DIRECT && group.literal_only() {
                 let result = if EXISTS {
                     group
-                        .first_literal_rule(&view)
+                        .any_literal_rule(&view)
                         .map_or(ControlFlow::Continue(()), ControlFlow::Break)
                 } else {
                     group.visit_literal_hits::<true, _>(&view, |hit, _| {

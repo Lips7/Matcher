@@ -10,6 +10,7 @@ pub(super) enum ExistencePlan {
     OriginalLiteral,
     Views,
     SharedViews,
+    StreamPair,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -44,6 +45,13 @@ impl ExistencePlan {
             ExistencePlan::OriginalLiteral
         } else if !literal_exists {
             ExistencePlan::General
+        } else if let [delete, normalize] = groups
+            && delete.pipeline == Transform::DELETE
+            && normalize.pipeline == Transform::NORMALIZE
+            && matches!(delete.plan, GroupPlan::Stream)
+            && matches!(normalize.plan, GroupPlan::Stream)
+        {
+            ExistencePlan::StreamPair
         } else if groups.len() > 1
             && !shared_prefixes.is_empty()
             && let Some(first) = groups[0].pipeline.shareable_first_stage()
@@ -217,8 +225,20 @@ impl Compiled {
     }
 
     #[inline]
-    pub(crate) fn shared_literal_views(&self) -> bool {
-        matches!(self.existence_plan, ExistencePlan::SharedViews)
+    pub(crate) fn use_stream_pair(&self, text: &str) -> bool {
+        matches!(self.existence_plan, ExistencePlan::StreamPair)
+            && text.len() >= crate::search::MIN_BLOCK_BYTES
+    }
+
+    #[inline]
+    pub(crate) fn any_view_rule(&self, text: &str) -> Option<usize> {
+        match self.existence_plan {
+            ExistencePlan::SharedViews => self.any_literal_group::<true>(text),
+            ExistencePlan::StreamPair if self.use_stream_pair(text) => {
+                self.paired_literal_rule(text)
+            }
+            _ => self.any_literal_group::<false>(text),
+        }
     }
 
     #[inline]
@@ -229,7 +249,9 @@ impl Compiled {
                 self.plain_rules()
                     .map_or_else(|| self.groups[0].index.is_match(text), |r| r.is_match(text)),
             ),
-            ExistencePlan::SharedViews => Some(self.any_literal_group::<true>(text).is_some()),
+            ExistencePlan::SharedViews | ExistencePlan::StreamPair => {
+                Some(self.any_view_rule(text).is_some())
+            }
             ExistencePlan::Views => Some(
                 self.query_groups(text)
                     .any(|group| group.literal_exists(text)),

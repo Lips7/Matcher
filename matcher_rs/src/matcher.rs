@@ -105,21 +105,12 @@ impl Matcher {
             let Some(extra) = self.competing() else {
                 return first;
             };
-            // Without deletions each matching output byte accounts for
-            // at most one source scalar. Include all ties at the best start.
             let text = if let Some(hit) = first
                 && let [group] = extra.compiled.groups.as_slice()
                 && group.literal_only()
                 && group.pipeline == crate::Transform::NORMALIZE
-                && crate::views::NORMALIZE_NONEMPTY
             {
-                let limit = if hit.start == 0 {
-                    hit.end
-                } else {
-                    hit.start
-                        .saturating_add(group.index.max_pattern_len().saturating_mul(4))
-                };
-                &text[..text.floor_char_boundary(limit)]
+                group.competing_prefix(text, hit.start, hit.end)
             } else {
                 text
             };

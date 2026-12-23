@@ -42,6 +42,7 @@ pub fn plan(matcher: &Matcher) -> Plan {
         ExistencePlan::General => "general",
         ExistencePlan::OriginalLiteral => "original",
         ExistencePlan::Views => "views",
+        ExistencePlan::StreamPair => "stream-pair",
         ExistencePlan::SharedViews => "shared-views",
     };
     let input = match compiled.input {

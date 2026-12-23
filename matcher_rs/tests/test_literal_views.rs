@@ -4,16 +4,65 @@ mod first;
 mod shared_prefix;
 
 #[test]
+fn long_normalized_ids_preserve_shared_subscribers() {
+    use matcher_rs::{Matcher, Transform as P};
+
+    let rules = [
+        (9001, "alphaquartz|sharedmarker"),
+        (7, "bravomarble|sharedmarker"),
+        (u32::MAX, "ffi"),
+        (0, "fi"),
+        (42, "i"),
+        (300, "deltaforest"),
+        (81, "echogarden"),
+        (501, "foxtrotriver"),
+        (22, "golfmeadow"),
+        (19, "alphaquartz"),
+    ];
+    let matcher = rules
+        .iter()
+        .fold(Matcher::builder(), |b, &(id, rule)| {
+            b.add_expression(id, P::NORMALIZE, rule)
+        })
+        .build()
+        .unwrap();
+
+    for (input, expected) in [
+        ("ﬃ ﬃ", &[0, 42, u32::MAX][..]),
+        ("fＦＩ", &[0, 42, u32::MAX][..]),
+        ("f𐀀f𐀀i", &[42][..]),
+        (
+            "aＬＰＨＡＱＵＡＲＴz sharedmarker alphaquartz",
+            &[7, 19, 9001][..],
+        ),
+        ("𐀀", &[][..]),
+    ] {
+        // Non-ASCII padding keeps the long-input streaming path eligible.
+        let text = format!("界 {input} {}", "界".repeat(1600));
+        let mut ids = matcher.match_ids(&text);
+        ids.sort_unstable();
+        assert_eq!(ids, expected, "{input}");
+        // Even when both alternatives match, return one proof for their rule.
+        let mut proofs = matcher.find_all(&text);
+        proofs.sort_unstable_by_key(|hit| hit.id);
+        assert!(proofs.iter().map(|hit| hit.id).eq(expected.iter().copied()));
+        assert_eq!(matcher.is_match(&text), !expected.is_empty(), "{input}");
+        match matcher.find_any(&text) {
+            Some(id) => assert!(expected.contains(&id), "{input} returned {id}"),
+            None => assert!(expected.is_empty(), "{input}"),
+        }
+    }
+}
+
+#[test]
 fn long_ascii_views_match_independent_literal_proofs() {
     use matcher_rs::{Matcher, Transform as P};
 
     let mut rules = Vec::new();
     for pipeline in [P::DELETE, P::NORMALIZE] {
         for word in [
-            "alpha",
             "alphabet",
             "pha",
-            "alpha",
             "ffi",
             "fi",
             "f",
@@ -23,7 +72,11 @@ fn long_ascii_views_match_independent_literal_proofs() {
             "distantmarker",
             "unrelatedmarker",
             "anothermarker",
-        ] {
+        ]
+        .into_iter()
+        // Both groups assign their first shared fact to the same local slot.
+        .chain(std::iter::repeat_n("alpha", 8))
+        {
             rules.push((rules.len() as u32 + 1, pipeline, word));
         }
     }
@@ -50,6 +103,17 @@ fn long_ascii_views_match_independent_literal_proofs() {
         format!("{}omega ALPHA", "x".repeat(128)),
         // A clean middle sample must not hide edits near the end.
         format!("{}al-phabet ﬃ", "x".repeat(8192)),
+        format!("Title\n{}al-pha", "界".repeat(1500)),
+        format!("  ＡＬＰＨＡ{}ﬃ", "界".repeat(1500)),
+        format!("alpha{}ＯＭＥＧＡ", "界".repeat(1500)),
+        format!("{}{}", "al-pha ＡＬＰＨＡ ".repeat(32), "界".repeat(1800)),
+        format!("ＡＬＰＨＡ{}", "x".repeat(8192)),
+        format!("{}al-pha{}", "x".repeat(61), "x".repeat(8192)),
+        format!("{}ﬃ{}", "x".repeat(63), "x".repeat(8192)),
+        format!("{}ALPHA{}", "x".repeat(2046), "x".repeat(6144)),
+        format!("{}al-pha{}", "x".repeat(4094), "x".repeat(4096)),
+        format!("{}ＯＭＥＧＡ", "x".repeat(8192)),
+        "界".repeat(1500),
         "x".repeat(128),
     ];
     for text in texts {
@@ -79,6 +143,39 @@ fn long_ascii_views_match_independent_literal_proofs() {
         let mut expected_ids: Vec<_> = expected.iter().map(|&(_, _, id)| id).collect();
         expected_ids.sort_unstable();
         assert_eq!(ids, expected_ids, "{text:?}");
+        assert_eq!(combined.is_match(&text), !expected_ids.is_empty());
+        match combined.find_any(&text) {
+            Some(id) => assert!(expected_ids.contains(&id)),
+            None => assert!(expected_ids.is_empty()),
+        }
+    }
+}
+
+#[test]
+fn streaming_positions_emit_each_subscriber_once() {
+    use matcher_rs::{Matcher, Transform as P};
+
+    for (stage, first) in [(P::DELETE, "f-f-i"), (P::NORMALIZE, "ﬃ")] {
+        let mut builder = Matcher::builder();
+        for id in 0..8 {
+            builder = builder.add_literal(id, stage, format!("distantmarker{id}"));
+        }
+        let matcher = builder
+            .add_literal(81, stage, "ffi")
+            .add_literal(42, stage, "ffi")
+            .add_literal(93, stage, "fi")
+            .build()
+            .unwrap();
+        let text = format!("界{first} ffi fi {}", "界".repeat(1500));
+        let mut hits: Vec<_> = matcher
+            .find_all(&text)
+            .into_iter()
+            .map(|m| (m.id, m.start, m.end))
+            .collect();
+        hits.sort_unstable();
+        let end = "界".len() + first.len();
+        let suffix = if stage == P::DELETE { 5 } else { 3 };
+        assert_eq!(hits, [(42, 3, end), (81, 3, end), (93, suffix, end)]);
     }
 }
 
@@ -198,5 +295,40 @@ fn emoji_ascii_proofs_without_name_matches() {
             ids.sort_unstable();
             assert_eq!(ids, expected.iter().map(|hit| hit.0).collect::<Vec<_>>());
         }
+    }
+}
+
+#[test]
+fn long_single_view_existence_preserves_ids_and_positions() {
+    use matcher_rs::{Matcher, Transform as P};
+
+    let fillers: Vec<_> = ('a'..='z')
+        .flat_map(|c| ["lamp", "pond", "yard"].map(move |tail| format!("{c}{tail}")))
+        .collect();
+    for (flags, needle) in [
+        (P::NONE, "anchor"),
+        (P::DELETE, "an-ch-or"),
+        (P::NORMALIZE, "ANCHOR"),
+    ] {
+        let mut builder = Matcher::builder()
+            .add_literal(901, flags, "anchor")
+            .add_literal(17, flags, "bridge");
+        for (i, word) in fillers.iter().rev().enumerate() {
+            builder = builder.add_literal(1000 + i as u32 * 7, flags, word.as_str());
+        }
+        let matcher = builder.build().unwrap();
+        let mut text = "z".repeat(16384);
+        assert!(!matcher.is_match(&text));
+        assert_eq!(matcher.find_any(&text), None);
+        text.replace_range(4094..4094 + needle.len(), needle);
+        assert!(matcher.is_match(&text));
+        assert_eq!(matcher.find_any(&text), Some(901));
+        text.replace_range(8192..8198, "bridge");
+        assert!(matches!(matcher.find_any(&text), Some(901 | 17)));
+        let first = matcher.find(&text).unwrap();
+        assert_eq!(
+            (first.id, first.start, first.end),
+            (901, 4094, 4094 + needle.len())
+        );
     }
 }

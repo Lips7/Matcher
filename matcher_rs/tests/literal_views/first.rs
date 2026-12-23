@@ -1,6 +1,25 @@
 use matcher_rs::{Matcher, Transform as Pt};
 
 #[test]
+fn later_normalize_view_keeps_earlier_starts_and_ties() {
+    let matcher = Matcher::builder()
+        .add_literal(9, Pt::DELETE, "beta")
+        .add_literal(2, Pt::NORMALIZE, "beta")
+        .add_literal(3, Pt::NORMALIZE, "ffibetaomega")
+        .build()
+        .unwrap();
+    let prefix = "界".repeat(700);
+    for (input, id) in [("beta", 2), ("ﬃbetaＯＭＥＧＡ", 3), ("be-ta", 9)] {
+        let text = format!("{prefix}{input}{}", "🙂".repeat(4096));
+        let hit = matcher.find(&text).unwrap();
+        assert_eq!(
+            (hit.id, hit.start, hit.end),
+            (id, prefix.len(), prefix.len() + input.len())
+        );
+    }
+}
+
+#[test]
 fn first_literal_keeps_later_end_with_earlier_start() {
     let matcher = Matcher::builder()
         .add_expression(7, Pt::NONE, "abcdef")
@@ -86,5 +105,36 @@ fn first_plain_matches_raw_reference() {
             let actual = matcher.find(&text).map(|hit| (hit.start, hit.end, hit.id));
             assert_eq!(actual, expected);
         }
+    }
+}
+
+#[test]
+fn first_across_streams_waits_for_deletion_gaps_and_scalar_ties() {
+    let mut builder = Matcher::builder();
+    for i in 0..8 {
+        for (id, stage) in [(100 + i, Pt::DELETE), (200 + i, Pt::NORMALIZE)] {
+            builder = builder.add_literal(id, stage, format!("unrelatedmarker{i}"));
+        }
+    }
+    let matcher = builder
+        .add_literal(9, Pt::DELETE, "ab")
+        .add_literal(8, Pt::DELETE, "xy")
+        .add_literal(7, Pt::NORMALIZE, "-")
+        .add_literal(6, Pt::NORMALIZE, "xy")
+        .add_literal(5, Pt::NORMALIZE, "f")
+        .add_literal(4, Pt::NORMALIZE, "ffi")
+        .build()
+        .unwrap();
+    // Keep the midpoint non-ASCII even when the first two letters are far apart.
+    let tail = "界".repeat(4096);
+    let gap = "-".repeat(8192);
+    for (input, id, span) in [
+        (format!("a{gap}b"), 9, 0..8194),
+        (format!("a{gap}c"), 7, 1..2),
+        ("xy".into(), 6, 0..2),
+        ("ﬃ".into(), 4, 0..3),
+    ] {
+        let hit = matcher.find(&format!("{input}{tail}")).unwrap();
+        assert_eq!((hit.id, hit.start..hit.end), (id, span));
     }
 }

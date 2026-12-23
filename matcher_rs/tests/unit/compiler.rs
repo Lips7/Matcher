@@ -81,7 +81,7 @@ fn shared_literal_plan_requires_one_common_first_stage() {
         P::NORMALIZE | P::VARIANT,
         P::NORMALIZE | P::ROMANIZE_COMPACT,
     ]);
-    assert!(shared.shared_literal_views());
+    assert!(matches!(shared.existence_plan, ExistencePlan::SharedViews));
     for text in [
         "",
         "nothing",
@@ -107,9 +107,16 @@ fn shared_literal_plan_requires_one_common_first_stage() {
             );
         }
     }
-    assert!(!build(&[P::NORMALIZE, P::ROMANIZE]).shared_literal_views());
-    assert!(!build(&[P::NONE, P::NORMALIZE]).shared_literal_views());
-    assert!(!build(&[P::NORMALIZE]).shared_literal_views());
+    for pipelines in [
+        &[P::NORMALIZE, P::ROMANIZE][..],
+        &[P::NONE, P::NORMALIZE],
+        &[P::NORMALIZE],
+    ] {
+        assert!(!matches!(
+            build(pipelines).existence_plan,
+            ExistencePlan::SharedViews
+        ));
+    }
 }
 
 #[test]

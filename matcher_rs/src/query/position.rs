@@ -10,6 +10,28 @@ use crate::{
     views::{Projected, Transform},
 };
 
+// A fixed literal's first transformed occurrence has its earliest source
+// range, including matches inside an expanded scalar.
+fn visit_stream_ranges(
+    group: &Group,
+    dfa: &aho_corasick::dfa::DFA,
+    text: &str,
+    bitmap: &mut super::Bitmap,
+    mut emit: impl FnMut(usize, Range<usize>),
+) {
+    let mut seen = super::Seen::new(group.literal_count(), bitmap);
+    group
+        .pipeline
+        .scan_dfa::<false>(dfa, text, &mut |pattern, prefix, skip, len| {
+            if seen.insert(pattern) {
+                emit(
+                    pattern,
+                    group.pipeline.source_range_from_end(prefix, skip, len),
+                );
+            }
+        });
+}
+
 pub(super) fn raw_threshold(group: &Group) -> Option<usize> {
     if group.pipeline != Transform::NONE
         || !matches!(group.index, crate::search::Index::Literal { .. })
@@ -71,6 +93,14 @@ impl PositionView<'_, '_> {
             Self::Deferred(Cow::Owned(_)) => map(span),
             Self::Full(view) => view.original(span),
             Self::Shared(view) => view.original(span),
+        }
+    }
+
+    fn projected(&self) -> &Projected<'_> {
+        match self {
+            Self::Shared(view) => view,
+            Self::Full(view) => view,
+            Self::Deferred(_) => unreachable!(),
         }
     }
 
@@ -162,6 +192,21 @@ impl Compiled {
             self.anchor_proofs::<false>(text, scratch, plan, |hit| output.push(hit));
             return;
         }
+        if let [group] = self.groups.as_slice()
+            && group.single_posting_literals()
+            && let Some(dfa) = group.stream_dfa::<false>(text)
+        {
+            visit_stream_ranges(group, dfa, text, &mut scratch.patterns, |pattern, span| {
+                for id in group.pattern_rules(pattern) {
+                    output.push(Match {
+                        id: rules[id.0].id(),
+                        start: span.start,
+                        end: span.end,
+                    });
+                }
+            });
+            return;
+        }
         output.extend(
             self.proofs::<true>(text, scratch)
                 .map(|(idx, start, end)| Match {
@@ -181,29 +226,12 @@ impl Compiled {
     ) -> impl Iterator<Item = (usize, usize, usize)> + 'a {
         let rules = self.general_rules();
         let veto = self.deferred_veto(text);
-        scratch.start(rules.len());
+        scratch.start();
         let mut literal = None;
         let prefix = self.shared_prefixes.project(text);
         let mask = self.shared_prefixes.source_mask(text);
         let mut groups = self.query_groups_with_mask(text, mask).peekable();
         while let Some(group) = groups.next() {
-            if let Some(plan) = group.local_anchors() {
-                observe!(AnchorQueries);
-                let view = group
-                    .search_pipeline(text)
-                    .projected_with(text, &mut scratch.projection);
-                self.scan_anchor_positions(group, plan, &view, scratch, |scratch, id, range| {
-                    record_range(
-                        &mut scratch.results,
-                        scratch.query_epoch,
-                        &mut scratch.candidates,
-                        id,
-                        (range.start, range.end),
-                    );
-                });
-                view.recycle(&mut scratch.projection);
-                continue;
-            }
             if ALL {
                 let mut record = |owner: &Group, pattern, span: Range<usize>| {
                     for id in owner.pattern_rules(pattern) {
@@ -216,54 +244,52 @@ impl Compiled {
                         );
                     }
                 };
-                if let Some(dfa) = group.stream_dfa::<false>(text) {
-                    if group.pipeline == Transform::DELETE
-                        && let Some(&next) = groups.peek()
-                        && next.pipeline == Transform::NORMALIZE
-                        && let Some(other) = next.stream_dfa::<false>(text)
-                    {
-                        groups.next();
-                        let base = group.literal_count();
-                        let mut remaining = base + next.literal_count();
-                        let mut seen = super::Seen::new(remaining, &mut scratch.patterns);
-                        let _ = Transform::scan_pair(
-                            dfa,
-                            other,
-                            text,
-                            |stage, pattern, prefix, skip, len| {
-                                let (owner, key) = if stage == Transform::DELETE {
-                                    (group, pattern)
-                                } else {
-                                    (next, base + pattern)
-                                };
-                                if seen.insert(key) {
-                                    record(
-                                        owner,
-                                        pattern,
-                                        stage.source_range_from_end(prefix, skip, len),
-                                    );
-                                    remaining -= 1;
-                                    if remaining == 0 {
-                                        return ControlFlow::Break(());
-                                    }
+                let pair = group.stream_pair(&mut groups);
+                if let Some((next, dfa, other)) = pair
+                    && !text.is_ascii()
+                {
+                    groups.next();
+                    let base = group.literal_count();
+                    let mut remaining = base + next.literal_count();
+                    let mut seen = super::Seen::new(remaining, &mut scratch.patterns);
+                    let _ = Transform::scan_pair::<false, _>(
+                        dfa,
+                        other,
+                        text,
+                        |stage, pattern, prefix, skip, len| {
+                            let (owner, key) = if stage == Transform::DELETE {
+                                (group, pattern)
+                            } else {
+                                (next, base + pattern)
+                            };
+                            if seen.insert(key) {
+                                record(
+                                    owner,
+                                    pattern,
+                                    stage.source_range_from_end(prefix, skip, len),
+                                );
+                                remaining -= 1;
+                                if remaining == 0 {
+                                    return ControlFlow::Break(());
                                 }
-                                ControlFlow::Continue(())
-                            },
-                        );
-                        continue;
-                    }
-                    let mut seen = super::Seen::new(group.literal_count(), &mut scratch.patterns);
-                    group.pipeline.scan_dfa::<false>(
+                            }
+                            ControlFlow::Continue(())
+                        },
+                    );
+                    continue;
+                }
+                // A long ASCII pair can compact Delete with source spans
+                // and scan both views in lanes. Keep short scans allocation-free.
+                if (pair.is_none() || text.len() < crate::search::MIN_BLOCK_BYTES)
+                    && let Some(dfa) = group.stream_dfa::<false>(text)
+                {
+                    visit_stream_ranges(
+                        group,
                         dfa,
                         text,
-                        &mut |pattern, prefix, skip, len| {
-                            if seen.insert(pattern) {
-                                record(
-                                    group,
-                                    pattern,
-                                    group.pipeline.source_range_from_end(prefix, skip, len),
-                                );
-                            }
+                        &mut scratch.patterns,
+                        |pattern, span| {
+                            record(group, pattern, span);
                         },
                     );
                     continue;
@@ -274,7 +300,8 @@ impl Compiled {
             }
             let pipeline = group.search_pipeline(text);
             let pipeline = mask.map_or(pipeline, |m| pipeline.active_suffix(m));
-            let view = if !group.literal_only()
+            let view = if group.local_anchors().is_none()
+                && !group.literal_only()
                 && text.len() <= 64
                 && matches!(pipeline, Transform::ROMANIZE_COMPACT | Transform::DELETE)
             {
@@ -291,12 +318,28 @@ impl Compiled {
                 view.recycle(scratch);
                 continue;
             }
+            if let Some(plan) = group.local_anchors() {
+                observe!(AnchorQueries);
+                self.scan_anchor_positions(
+                    group,
+                    plan,
+                    view.projected(),
+                    scratch,
+                    |scratch, id, range| {
+                        record_range(
+                            &mut scratch.results,
+                            scratch.query_epoch,
+                            &mut scratch.candidates,
+                            id,
+                            (range.start, range.end),
+                        );
+                    },
+                );
+                view.recycle(scratch);
+                continue;
+            }
             if group.literal_only() {
-                let projected = match &view {
-                    PositionView::Shared(v) => *v,
-                    PositionView::Full(v) => v,
-                    PositionView::Deferred(_) => unreachable!(),
-                };
+                let projected = view.projected();
                 if ALL {
                     let mut facts = std::mem::take(&mut scratch.facts);
                     let epoch = scratch.begin_facts(&mut facts, group.fact_limits.len());
@@ -686,14 +729,13 @@ impl SegmentPosition {
 }
 
 fn record_range(
-    results: &mut [super::scratch::ResultSlot],
+    results: &mut Vec<super::scratch::ResultSlot>,
     epoch: u32,
     candidates: &mut Vec<RuleIndex>,
     id: RuleIndex,
     range: (usize, usize),
 ) {
-    let slot = &mut results[id.0];
-    slot.begin(epoch);
+    let slot = super::scratch::ResultSlot::touch(results, id.0, epoch);
     if slot.range.is_none() {
         candidates.push(id);
     }

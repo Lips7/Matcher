@@ -1,5 +1,7 @@
 use std::ops::{ControlFlow, Range};
 
+use aho_corasick::dfa::DFA;
+
 use super::{Compiled, Group, GroupPlan, LiteralHit, RuleIndex};
 use crate::{
     syntax::{Guard, UNCONDITIONAL, boundary},
@@ -7,6 +9,49 @@ use crate::{
 };
 
 impl Compiled {
+    pub(super) fn paired_literal_rule(&self, text: &str) -> Option<usize> {
+        let groups = self.input_groups(text, None);
+        let [delete, normalize] = groups else {
+            return None;
+        };
+        let d = delete
+            .index
+            .dfa()
+            .expect("StreamPair requires a Delete DFA");
+        let n = normalize
+            .index
+            .dfa()
+            .expect("StreamPair requires a Normalize DFA");
+        let scan = |input: &str| {
+            Transform::scan_pair::<false, _>(d, n, input, |stage, pattern, _, _, _| {
+                let group = if stage == Transform::DELETE {
+                    delete
+                } else {
+                    normalize
+                };
+                ControlFlow::Break(group.first_subscriber(pattern).0)
+            })
+            .break_value()
+        };
+
+        // Probe before classifying the whole input. An ASCII prefix miss
+        // still needs a full scan because either view may match across it.
+        let (prefix, rest) = text.split_at(text.floor_char_boundary(64));
+        if !prefix.is_ascii() {
+            return scan(text);
+        }
+        if let Some(rule) = scan(prefix) {
+            return Some(rule);
+        }
+        if !rest.is_ascii() {
+            return scan(text);
+        }
+        groups.iter().find_map(|g| {
+            g.search_pipeline(text)
+                .with_literal_view(text, |view| g.any_literal_rule(view))
+        })
+    }
+
     #[cfg(feature = "parallel")]
     pub(crate) fn raw_witness(&self) -> bool {
         if let Some(rules) = self.plain_rules() {
@@ -64,13 +109,66 @@ impl Group {
         )
     }
 
-    pub(crate) fn stream_dfa<const FIRST: bool>(
-        &self,
-        text: &str,
-    ) -> Option<&aho_corasick::dfa::DFA> {
-        if !matches!(self.plan, GroupPlan::Stream) {
+    // Existence needs only one hit. For all IDs, require non-ASCII
+    // evidence near the midpoint and in a separate part of the input.
+    pub(crate) fn normalize_id_dfa<const ANY: bool>(&self, text: &str) -> Option<&DFA> {
+        if self.pipeline != Transform::NORMALIZE
+            || !matches!(self.plan, GroupPlan::Stream)
+            || text.len() < crate::search::MIN_BLOCK_BYTES
+        {
             return None;
         }
+        let bytes = text.as_bytes();
+        let mid = bytes.len() / 2;
+        let enough = if ANY {
+            !bytes[mid..mid + 128].is_ascii()
+        } else {
+            let quarter = bytes.len() / 4;
+            let last_quarter = bytes.len() - quarter;
+            !bytes[mid..mid + 64].is_ascii()
+                && (!bytes[quarter..quarter + 64].is_ascii()
+                    || !bytes[last_quarter..last_quarter + 64].is_ascii())
+        };
+        if !enough {
+            return None;
+        }
+        self.index.dfa()
+    }
+
+    pub(crate) fn first_normalized_rule(&self, dfa: &DFA, text: &str) -> Option<usize> {
+        Transform::scan_normalize_ids(dfa, text, |pattern| {
+            ControlFlow::Break(self.first_subscriber(pattern).0)
+        })
+        .break_value()
+    }
+
+    // A Stream plan proves that the DFA only contains ASCII literals.
+    fn stream_index(&self) -> Option<&DFA> {
+        if matches!(self.plan, GroupPlan::Stream) {
+            self.index.dfa()
+        } else {
+            None
+        }
+    }
+
+    // Adjacent literal groups can share one traversal. Inspect the next
+    // group only for Delete so other groups keep lazy input selection.
+    pub(crate) fn stream_pair<'a>(
+        &'a self,
+        groups: &mut std::iter::Peekable<impl Iterator<Item = &'a Group>>,
+    ) -> Option<(&'a Group, &'a DFA, &'a DFA)> {
+        if self.pipeline != Transform::DELETE {
+            return None;
+        }
+        let &next = groups.peek()?;
+        if next.pipeline != Transform::NORMALIZE {
+            return None;
+        }
+        Some((next, self.stream_index()?, next.stream_index()?))
+    }
+
+    pub(crate) fn stream_dfa<const FIRST: bool>(&self, text: &str) -> Option<&DFA> {
+        let dfa = self.stream_index()?;
         let normalize = self.pipeline == Transform::NORMALIZE;
         if normalize && text.is_ascii() {
             return None;
@@ -85,7 +183,7 @@ impl Group {
         {
             return None;
         }
-        self.index.dfa()
+        Some(dfa)
     }
 
     pub(crate) fn shift(&self, text: &str) -> Option<&crate::views::Shift> {
@@ -132,6 +230,13 @@ impl Group {
         self.subscribers[self.dispatch[pattern].clone()]
             .iter()
             .map(|s| self.rules[s.target])
+    }
+
+    #[inline]
+    // A stream plan has one unconditional segment per rule. Equal posting
+    // and rule counts therefore exclude rules with multiple alternatives.
+    pub(crate) fn single_posting_literals(&self) -> bool {
+        matches!(self.plan, GroupPlan::Stream) && self.subscribers.len() == self.rules.len()
     }
 
     #[inline]
@@ -191,7 +296,7 @@ impl Group {
             return None;
         }
         self.search_pipeline(prefix)
-            .with_literal_view(prefix, |view| self.first_literal_rule(view))
+            .with_literal_view(prefix, |view| self.any_literal_rule(view))
     }
 
     pub(crate) fn literal_exists(&self, text: &str) -> bool {
@@ -201,11 +306,14 @@ impl Group {
         if self.pipeline == Transform::NONE {
             return self.index.is_match(text);
         }
+        if let Some(dfa) = self.normalize_id_dfa::<true>(text) {
+            return self.first_normalized_rule(dfa, text).is_some();
+        }
         if self.early_literal_rule(text).is_some() {
             return true;
         }
         if self.romanized_tokens().is_some() {
-            return self.first_literal_rule(text).is_some();
+            return self.any_literal_rule(text).is_some();
         }
         let pipeline = self.search_pipeline(text);
         if self.single_literal_proof() && pipeline == Transform::DELETE {
@@ -263,6 +371,21 @@ impl Group {
         classes
     }
 
+    #[inline]
+    pub(crate) fn literal_hit(&self, pattern: usize) -> LiteralHit<'_> {
+        let fact = self
+            .fact_slots
+            .get(pattern)
+            .copied()
+            .flatten()
+            .map(|id| id.get() - 1);
+        LiteralHit {
+            group: self,
+            subscribers: &self.subscribers[self.dispatch[pattern].clone()],
+            fact,
+        }
+    }
+
     // Enumerate exact hits without applying guards. The compiler must
     // prove that all subscribers have one unconditional positive segment.
     #[inline]
@@ -271,22 +394,7 @@ impl Group {
         text: &str,
         mut on_hit: impl FnMut(LiteralHit<'_>, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        let mut visit = |pattern: usize, span| {
-            let fact = self
-                .fact_slots
-                .get(pattern)
-                .copied()
-                .flatten()
-                .map(|id| id.get() - 1);
-            on_hit(
-                LiteralHit {
-                    group: self,
-                    subscribers: &self.subscribers[self.dispatch[pattern].clone()],
-                    fact,
-                },
-                span,
-            )
-        };
+        let mut visit = |pattern: usize, span| on_hit(self.literal_hit(pattern), span);
         if let Some(tokens) = self.romanized_tokens() {
             // A mapped scalar separates ASCII runs. Merge in source order
             // so the first proof of a shared posting remains authoritative.
@@ -314,9 +422,9 @@ impl Group {
     }
 
     #[inline]
-    pub(crate) fn first_literal_rule(&self, text: &str) -> Option<usize> {
+    pub(crate) fn any_literal_rule(&self, text: &str) -> Option<usize> {
         self.index
-            .first_pattern(text)
+            .any_pattern(text)
             .or_else(|| {
                 self.romanized_tokens()?
                     .hits(text)

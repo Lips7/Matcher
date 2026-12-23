@@ -120,6 +120,11 @@ fn ordered_blocks_match_reference_and_fallback() {
     assert!(index.plain_blocks(&"x".repeat(4096)).is_some());
 
     let mut docs = vec![
+        "x".repeat(8192),
+        // A 64-byte pattern leaves 63 bytes of overlap. The next
+        // window starts at byte 961, inside the emoji.
+        format!("{}🙂{}P042", "x".repeat(960), "x".repeat(4096)),
+        format!("{}{}a{}", "x".repeat(961), "Z".repeat(64), "x".repeat(4096)),
         format!(
             "{}{}P042{}{}",
             "中".repeat(16),
@@ -169,7 +174,17 @@ fn ordered_blocks_match_reference_and_fallback() {
             .find_overlapping_iter(text)
             .map(|h| (h.pattern().as_usize(), h.range()))
             .collect();
+        let first = expected
+            .iter()
+            .map(|(id, span)| (span.start, span.end, *id))
+            .min();
+        assert_eq!(index.earliest_pattern(text), first);
         let mut delivered = Vec::new();
+        let witness = index.any_pattern(text);
+        assert_eq!(witness.is_some(), !expected.is_empty());
+        if let Some(id) = witness {
+            assert!(expected.iter().any(|(pattern, _)| *pattern == id));
+        }
         let _: std::ops::ControlFlow<()> = index.plain_blocks(text).unwrap().visit(|id, range| {
             delivered.push((id, range));
             std::ops::ControlFlow::Continue(())

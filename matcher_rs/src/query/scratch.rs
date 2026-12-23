@@ -16,13 +16,22 @@ pub(super) struct ResultSlot {
 }
 
 impl ResultSlot {
-    pub(super) fn begin(&mut self, epoch: u32) {
-        if self.epoch != epoch {
-            *self = Self {
+    // Grow only for a proof or veto. A query with neither needs no slots.
+    #[inline]
+    pub(super) fn touch(slots: &mut Vec<Self>, index: usize, epoch: u32) -> &mut Self {
+        if index >= slots.len() {
+            observe!(ResultGrowths, usize::from(index >= slots.capacity()));
+            slots.resize_with(index + 1, Self::default);
+            observe!(peak MaxResultSlots,slots.capacity());
+        }
+        let slot = &mut slots[index];
+        if slot.epoch != epoch {
+            *slot = Self {
                 epoch,
                 ..Self::default()
             };
         }
+        slot
     }
 }
 
@@ -107,17 +116,14 @@ impl Scratch {
         }
     }
 
-    pub(super) fn start(&mut self, count: usize) {
+    pub(super) fn start(&mut self) {
         observe!(ScratchStarts);
-        observe!(ResultGrowths, usize::from(count > self.results.capacity()));
         self.query_epoch = self.query_epoch.wrapping_add(1);
         if self.query_epoch == 0 {
             self.results.clear();
             self.canonical.clear();
             self.query_epoch = 1;
         }
-        self.results
-            .resize_with(count.max(self.results.len()), ResultSlot::default);
         observe!(peak MaxResultSlots,self.results.capacity());
         self.aggregate_rules.clear();
         self.cross_positions.clear();
@@ -161,9 +167,7 @@ impl Scratch {
 
     #[inline]
     pub(super) fn result(&mut self, index: usize) -> &mut ResultSlot {
-        let result = &mut self.results[index];
-        result.begin(self.query_epoch);
-        result
+        ResultSlot::touch(&mut self.results, index, self.query_epoch)
     }
 
     #[inline]

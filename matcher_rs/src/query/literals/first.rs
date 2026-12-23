@@ -112,6 +112,16 @@ fn positional_view_range(index: &Index, pipeline: Transform, text: &str) -> Opti
     }
 }
 
+#[inline]
+fn consider_first(best: &mut Option<(Range<usize>, usize)>, range: Range<usize>, id: usize) {
+    if best
+        .as_ref()
+        .is_none_or(|(prior, rule)| (range.start, range.end, id) < (prior.start, prior.end, *rule))
+    {
+        *best = Some((range, id));
+    }
+}
+
 // Share one hot loop between full and prefix scans.
 #[inline(never)]
 pub(in crate::query) fn visit_first_literal(
@@ -144,11 +154,7 @@ pub(in crate::query) fn visit_first_literal(
         let at_start = span.start == 0;
         let end = span.end;
         let range = view.original(span);
-        if best.as_ref().is_none_or(|(prior, rule)| {
-            (range.start, range.end, id) < (prior.start, prior.end, *rule)
-        }) {
-            *best = Some((range, id));
-        }
+        consider_first(best, range, id);
         // The strict bound preserves ties with a proof from an earlier group.
         let past_best = if identity {
             at_start
@@ -193,6 +199,21 @@ fn settled_prefix_literal(
                     || (len >= max_len && view.original(len - max_len..len).start >= prior.start))
         })
     })
+}
+
+impl Group {
+    // Keep all earlier starts and ties. In a non-erasing Normalize view,
+    // each matched byte can account for at most one four-byte source scalar.
+    pub(crate) fn competing_prefix<'t>(&self, text: &'t str, start: usize, end: usize) -> &'t str {
+        if start == 0 && !self.pipeline.spaced() {
+            &text[..end]
+        } else if self.pipeline == Transform::NORMALIZE && crate::views::NORMALIZE_NONEMPTY {
+            let limit = start.saturating_add(self.index.max_pattern_len().saturating_mul(4));
+            &text[..text.floor_char_boundary(limit)]
+        } else {
+            text
+        }
+    }
 }
 
 impl Compiled {
@@ -240,15 +261,32 @@ impl Compiled {
             });
         }
         let mut best: Option<(Range<usize>, usize)> = None;
+        if crate::views::NORMALIZE_NONEMPTY
+            && self.use_stream_pair(text)
+            && let [delete, normalize] = self.groups.as_slice()
+            && let (Some(d), Some(n)) = (delete.index.dfa(), normalize.index.dfa())
+        {
+            let _: ControlFlow<()> =
+                Transform::scan_pair::<true, _>(d, n, text, |stage, pattern, prefix, skip, len| {
+                    let owner = if stage == Transform::DELETE {
+                        delete
+                    } else {
+                        normalize
+                    };
+                    let span = stage.source_range_from_end(prefix, skip, len);
+                    consider_first(&mut best, span, owner.first_subscriber(pattern).0);
+                    ControlFlow::Continue(())
+                });
+            return best.map(|(range, id)| Match {
+                id: rules[id].id(),
+                start: range.start,
+                end: range.end,
+            });
+        }
         for group in self.query_groups(text) {
-            // A winner at zero can only be improved by a hit ending no later
-            // than its source end. Keep equal ranges eligible for rule ties.
-            let text = match &best {
-                Some((prior, _)) if prior.start == 0 && !group.pipeline.spaced() => {
-                    &text[..prior.end]
-                }
-                _ => text,
-            };
+            let text = best.as_ref().map_or(text, |(prior, _)| {
+                group.competing_prefix(text, prior.start, prior.end)
+            });
             if group.pipeline != Transform::NONE
                 && text.len() >= 16 * 1024
                 && (!group.single_literal_proof()
@@ -274,12 +312,7 @@ impl Compiled {
                 continue;
             }
             let mut consider = |pattern, range: Range<usize>| {
-                let id = group.first_subscriber(pattern).0;
-                if best.as_ref().is_none_or(|(prior, rule)| {
-                    (range.start, range.end, id) < (prior.start, prior.end, *rule)
-                }) {
-                    best = Some((range, id));
-                }
+                consider_first(&mut best, range, group.first_subscriber(pattern).0);
             };
             if let Some(dfa) = group.stream_dfa::<true>(text) {
                 group

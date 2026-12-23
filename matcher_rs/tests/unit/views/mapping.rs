@@ -210,3 +210,49 @@ fn generated_mask_matches_every_mapping() {
         assert_eq!(transform(&mapped, stage), scalar_transform(&mapped, stage));
     }
 }
+
+#[test]
+fn ascii_delete_all_masks_and_tails() {
+    let mut buffer = TextBuffer::default();
+    for mask in 0u16..256 {
+        for tail in 0..8 {
+            let mut text = String::from("!");
+            for lane in 0..8 {
+                text.push(if mask & (1 << lane) != 0 {
+                    char::from(b'a' + lane)
+                } else {
+                    '!'
+                });
+            }
+            // Exercise every mask inside the vector path.
+            text = text.repeat(16);
+            text.push_str(&"0!a?".repeat(2)[..tail]);
+            assert_eq!(
+                transform_with(&text, &DELETE, &mut buffer),
+                scalar_transform(&text, &DELETE)
+            );
+        }
+    }
+    for byte in 0u8..=127 {
+        let text: String = (0..257)
+            .map(|i| char::from(if i % 3 == 0 { byte } else { (i % 128) as u8 }))
+            .collect();
+        assert_eq!(
+            transform_with(&text, &DELETE, &mut buffer),
+            scalar_transform(&text, &DELETE)
+        );
+    }
+    for len in [0, 127, 128, 129, 32768, 32769] {
+        for text in [
+            "a".repeat(len),
+            "!".repeat(len),
+            format!("{}!", "a".repeat(len)),
+            format!("!{}", "a".repeat(len)),
+        ] {
+            assert_eq!(
+                transform_with(&text, &DELETE, &mut buffer),
+                scalar_transform(&text, &DELETE)
+            );
+        }
+    }
+}

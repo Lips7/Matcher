@@ -181,7 +181,7 @@ impl Compiled {
                 PlainIndex::Prefix(prefix) => prefix.first(rules, text).map(|hit| hit.id),
                 PlainIndex::Search { index, early, .. } => early
                     .as_ref()
-                    .map_or_else(|| index.first_pattern(text), |i| i.any(index, text))
+                    .map_or_else(|| index.any_pattern(text), |i| i.any(index, text))
                     .map(|id| rules.id(id)),
             };
         }
@@ -195,12 +195,7 @@ impl Compiled {
                 .is_match(text)
                 .then(|| rules[group.rules[0].0].id());
         }
-        let rule = if self.shared_literal_views() {
-            self.any_literal_group::<true>(text)
-        } else {
-            self.any_literal_group::<false>(text)
-        };
-        rule.map(|id| rules[id].id())
+        self.any_view_rule(text).map(|id| rules[id].id())
     }
 
     pub(crate) fn any_literal_group<const SHARE: bool>(&self, text: &str) -> Option<usize> {
@@ -208,6 +203,9 @@ impl Compiled {
         self.query_groups(text).find_map(|group| {
             if group.single_literal_proof() {
                 return group.literal_exists(text).then(|| group.rules[0].0);
+            }
+            if let Some(dfa) = group.normalize_id_dfa::<true>(text) {
+                return group.first_normalized_rule(dfa, text);
             }
             if let Some(rule) = group.early_literal_rule(text) {
                 return Some(rule);
@@ -219,12 +217,12 @@ impl Compiled {
                 });
                 crate::matcher::SCRATCH.with_borrow_mut(|scratch| {
                     let view = shared.apply(pipeline, &mut scratch.projection.text);
-                    let found = group.first_literal_rule(&view);
+                    let found = group.any_literal_rule(&view);
                     scratch.projection.text.recycle(view);
                     found
                 })
             } else {
-                pipeline.with_literal_view(text, |view| group.first_literal_rule(view))
+                pipeline.with_literal_view(text, |view| group.any_literal_rule(view))
             }
         })
     }
@@ -276,34 +274,46 @@ impl Compiled {
         let mut delivered = 0usize;
         let mut groups = self.query_groups(text).peekable();
         while let Some(group) = groups.next() {
-            if group.pipeline == Transform::DELETE
-                && let Some(&next) = groups.peek()
-                && next.pipeline == Transform::NORMALIZE
-                && let Some(delete) = group.stream_dfa::<false>(text)
-                && let Some(normalize) = next.stream_dfa::<false>(text)
+            if let Some((next, delete, normalize)) = group.stream_pair(&mut groups)
+                // ASCII views can use compaction and independent lane scans.
+                // Even one non-ASCII edit can force a full transformed buffer.
+                && !text.is_ascii()
             {
                 groups.next();
                 let limit = delivered
                     .saturating_add(group.rules.len())
                     .saturating_add(next.rules.len())
                     .min(rule_count);
-                let _ = Transform::scan_pair(delete, normalize, text, |stage, pattern, _, _, _| {
-                    let owner = if stage == Transform::DELETE {
-                        group
-                    } else {
-                        next
-                    };
-                    for crate::compiler::RuleIndex(id) in owner.pattern_rules(pattern) {
-                        if seen.insert(id) {
-                            delivered += 1;
-                            output.push(rules[id].id());
+                let fact_base = group.fact_limits.len();
+                let mut facts = Seen::new(fact_base + next.fact_limits.len(), &mut bits.facts);
+                let _ = Transform::scan_pair::<false, _>(
+                    delete,
+                    normalize,
+                    text,
+                    |stage, pattern, _, _, _| {
+                        let (owner, offset) = if stage == Transform::DELETE {
+                            (group, 0)
+                        } else {
+                            (next, fact_base)
+                        };
+                        let hit = owner.literal_hit(pattern);
+                        // A shared literal proves all its unconditional subscribers
+                        // on the first occurrence. Fact slots are local to a group.
+                        if hit.fact.is_some_and(|fact| !facts.insert(offset + fact)) {
+                            return ControlFlow::Continue(());
                         }
-                    }
-                    if delivered == limit {
-                        return ControlFlow::Break(());
-                    }
-                    ControlFlow::Continue(())
-                });
+                        for crate::compiler::RuleIndex(id) in hit.rules() {
+                            if seen.insert(id) {
+                                delivered += 1;
+                                output.push(rules[id].id());
+                            }
+                        }
+                        if delivered == limit {
+                            return ControlFlow::Break(());
+                        }
+                        ControlFlow::Continue(())
+                    },
+                );
                 if delivered == rule_count {
                     return;
                 }
@@ -345,7 +355,7 @@ impl Compiled {
                 }
             } else {
                 let mut facts = Seen::new(group.fact_limits.len(), &mut bits.facts);
-                let mut visit = |hit: LiteralHit<'_>, _| {
+                let mut visit = |hit: LiteralHit<'_>| {
                     if hit.fact.is_none_or(|id| facts.insert(id)) {
                         for crate::compiler::RuleIndex(id) in hit.rules() {
                             if seen.insert(id) {
@@ -359,6 +369,16 @@ impl Compiled {
                     }
                     ControlFlow::Continue(())
                 };
+                if let Some(dfa) = group.normalize_id_dfa::<false>(text) {
+                    observe!(FusedIdScans);
+                    let _ = Transform::scan_normalize_ids(dfa, text, |pattern| {
+                        visit(group.literal_hit(pattern))
+                    });
+                    if delivered == rule_count {
+                        return;
+                    }
+                    continue;
+                }
                 if group.pipeline != Transform::NONE
                     && text.len() >= 4096
                     && group.rules.len() <= 64
@@ -369,7 +389,7 @@ impl Compiled {
                     match group
                         .search_pipeline(prefix)
                         .with_literal_view(prefix, |view| {
-                            group.visit_literal_hits::<true, _>(view, &mut visit)
+                            group.visit_literal_hits::<true, _>(view, |hit, _| visit(hit))
                         }) {
                         ControlFlow::Break(()) => {
                             if delivered == rule_count {
@@ -381,7 +401,7 @@ impl Compiled {
                     }
                 }
                 let _ = group.search_pipeline(text).with_literal_view(text, |view| {
-                    group.visit_literal_hits::<true, _>(view, visit)
+                    group.visit_literal_hits::<true, _>(view, |hit, _| visit(hit))
                 });
             }
             if delivered == rule_count {

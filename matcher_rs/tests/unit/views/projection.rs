@@ -1,6 +1,41 @@
 use super::*;
 
 #[test]
+fn ascii_delete_preserves_source_ranges_across_blocks_and_tails() {
+    for mask in 0u16..256 {
+        let block: String = (0..8)
+            .map(|lane| if mask & (1 << lane) != 0 { 'A' } else { '-' })
+            .collect();
+        for tail in 0..8 {
+            let source = format!("x!{}{}", block.repeat(16), &"y!B?c:1"[..tail]);
+            let retained: Vec<_> = source
+                .bytes()
+                .enumerate()
+                .filter(|(_, byte)| byte.is_ascii_alphanumeric())
+                .collect();
+            let expected: String = retained.iter().map(|&(_, b)| char::from(b)).collect();
+            let view = Transform::DELETE.projected(&source);
+            assert_eq!(view.text, expected);
+            let folded = view.transform(&NORMALIZE);
+            let folded = folded.as_ref().unwrap_or(&view);
+            assert_eq!(folded.text, expected.to_ascii_lowercase());
+            for start in 0..retained.len() {
+                let end = (start + 10).min(retained.len());
+                let original = retained[start].0..retained[end - 1].0 + 1;
+                assert_eq!(view.original(start..end), original);
+                assert_eq!(folded.original(start..end), original);
+            }
+        }
+    }
+    assert!(
+        Transform::DELETE
+            .projected(&"!".repeat(128))
+            .text
+            .is_empty()
+    );
+}
+
+#[test]
 fn composed_spans_track_copies_and_partial_syllables_across_deletions() {
     let pipeline = Transform::DELETE | Transform::ROMANIZE_COMPACT;
     let view = pipeline.projected("a!!中-b国c");

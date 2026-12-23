@@ -120,13 +120,14 @@ impl InputPlan {
             return Self::Separate;
         }
         let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
-        let shared = groups.iter().any(|g| g.has_companion);
+        // The merged group is used only when every pipeline leaves the input
+        // unchanged. Each rule occurs once, so it needs no companion evidence.
         match Group::build(
             Transform::NONE,
             (0..rules.len()).collect(),
             parsed,
             rules,
-            shared,
+            false,
         ) {
             Ok(mut group) => {
                 if let Some(plan) = group.local_plan(parsed) {

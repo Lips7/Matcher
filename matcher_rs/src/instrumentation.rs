@@ -19,7 +19,7 @@ macro_rules! counters {
 }
 
 counters! {
-    LiteralQueries, GeneralQueries, MaskQueries, AnchorQueries, DeferredVetoQueries,
+    FusedIdScans, LiteralQueries, GeneralQueries, MaskQueries, AnchorQueries, DeferredVetoQueries,
     DirectProbes, DirectHits, DirectBlockAttempts, DirectBlockFallbacks,
     IdentityGroups, FilterRejects, SharedFactSkips, SubscriberVisits,
     TransformBypasses, TransformStages, ChangedStages, FusedPasses, PrefixProbes,

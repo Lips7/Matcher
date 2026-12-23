@@ -37,7 +37,7 @@ impl Group {
                 if !literal_exists {
                     segments.push(CompiledSegment {
                         local_rule: super::LocalRuleIndex(local_rule),
-                        canonical_id: (!segment.negative)
+                        canonical_id: (has_companion && !segment.negative)
                             .then(|| {
                                 canonical_base.and_then(|base| {
                                     NonZeroUsize::new(base.get() + canonical_offset)

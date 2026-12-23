@@ -7,6 +7,8 @@ use super::{Backend, Index};
 // Byte start, byte end, and indexed pattern ID.
 type Hit = (usize, usize, usize);
 
+const BLOCK: usize = 1024;
+
 // Dense tables favor exhaustive scans. Early queries touch few states,
 // often in different cache lines, and benefit from compact double arrays.
 pub(crate) struct EarlyIndex {
@@ -91,7 +93,6 @@ impl EarlyIndex {
     }
 
     pub(crate) fn first_in(&self, index: &Index, text: &str) -> Option<Hit> {
-        const BLOCK: usize = 1024;
         let bytes = text.as_bytes();
         if bytes.len() < Self::PREFIX + BLOCK {
             return self.find(bytes);
@@ -100,20 +101,13 @@ impl EarlyIndex {
         if overlap >= BLOCK / 4 {
             return self.find(bytes);
         }
-        let mut pos = Self::PREFIX - overlap;
+        let pos = Self::PREFIX - overlap;
         if let Some(hit) = self.find(&bytes[..Self::PREFIX])
             && hit.0 <= pos
         {
             return Some(hit);
         }
-        // Only an empty block proves progress in start order. Recheck the
-        // first positive block with the leftmost scanner, including its tail.
-        while bytes.len() - pos >= BLOCK {
-            if index.witness_tail(&bytes[pos..pos + BLOCK], 0).is_some() {
-                break;
-            }
-            pos += BLOCK - overlap;
-        }
+        let pos = index.skip_empty_blocks(bytes, pos, overlap);
         self.find(&bytes[pos..])
             .map(|(s, e, id)| (pos + s, pos + e, id))
     }
@@ -172,6 +166,19 @@ impl Index {
             .is_some_and(|word| word & (1 << (id % 64)) == 0)
     }
 
+    fn skip_empty_blocks(&self, bytes: &[u8], mut pos: usize, overlap: usize) -> usize {
+        debug_assert!(overlap < BLOCK);
+        // Only an empty block proves progress in start order. Recheck the
+        // first positive block with the leftmost scanner, including its tail.
+        while bytes.len() - pos >= BLOCK {
+            if self.witness_tail(&bytes[pos..pos + BLOCK], 0).is_some() {
+                break;
+            }
+            pos += BLOCK - overlap;
+        }
+        pos
+    }
+
     #[inline]
     pub(crate) fn earliest_pattern(&self, text: &str) -> Option<Hit> {
         observe!(EarliestCalls);
@@ -183,7 +190,13 @@ impl Index {
                 equal_width,
                 max_len,
             } => {
-                let offset = start.offset(text)?;
+                let offset = if text.len() >= super::MIN_BLOCK_BYTES
+                    && let Some(blocks) = self.plain_blocks(text)
+                {
+                    self.skip_empty_blocks(text.as_bytes(), blocks.offset, max_len - 1)
+                } else {
+                    start.offset(text)?
+                };
                 let input = Input::new(text).range(offset..);
                 if *equal_width {
                     // Equal-width raw literals have the same ordering by end

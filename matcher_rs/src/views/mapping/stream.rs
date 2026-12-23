@@ -60,22 +60,70 @@ impl Transform {
         }
     }
 
+    // Only ASCII literals reach this scan. Decode scalars without tracking
+    // positions, and stop even within an expansion once all IDs are known.
+    pub(crate) fn scan_normalize_ids<B>(
+        dfa: &DFA,
+        text: &str,
+        mut hit: impl FnMut(usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let initial = dfa.start_state(Anchored::No).expect("unanchored DFA");
+        let mut state = initial;
+        for ch in text.chars() {
+            let mut consume = |byte| {
+                state = dfa.next_state(Anchored::No, state, byte);
+                if dfa.is_match(state) {
+                    for m in 0..dfa.match_len(state) {
+                        hit(dfa.match_pattern(state, m).as_usize())?;
+                    }
+                }
+                ControlFlow::Continue(())
+            };
+            if ch.is_ascii() {
+                consume((ch as u8).to_ascii_lowercase())?;
+            } else if super::scalar_mask(ch) & Self::NORMALIZE.bits() != 0
+                && let Some(value) = NORMALIZE.replacement(ch)
+            {
+                for byte in value.bytes() {
+                    consume(byte)?;
+                }
+            } else {
+                state = initial;
+            }
+        }
+        ControlFlow::Continue(())
+    }
+
     // Each ASCII byte can advance two independent state chains. A deletion
     // stalls only its own chain. Non-ASCII substitutions belong to Normalize.
-    pub(crate) fn scan_pair(
+    pub(crate) fn scan_pair<const FIRST: bool, B>(
         delete: &DFA,
         normalize: &DFA,
         text: &str,
-        mut hit: impl FnMut(Self, usize, &str, usize, usize) -> ControlFlow<()>,
-    ) -> ControlFlow<()> {
+        mut hit: impl FnMut(Self, usize, &str, usize, usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
         const { assert!(DELETE.values.is_empty()) };
         let root_d = delete.start_state(Anchored::No).expect("unanchored DFA");
         let root_n = normalize.start_state(Anchored::No).expect("unanchored DFA");
         let (mut d, mut n) = (root_d, root_n);
+        let mut remaining = usize::MAX;
         for (offset, ch) in text.char_indices() {
             let mask = super::scalar_mask(ch);
             let end = offset + ch.len_utf8();
+            // After the first matching scalar, count only source scalars
+            // that advance or reset both DFAs. Deletion gaps have no bound.
+            if FIRST && remaining != usize::MAX {
+                if remaining == 0 || (d == root_d && n == root_n) {
+                    break;
+                }
+                if d == root_d || mask & Self::DELETE.bits() == 0 {
+                    remaining -= 1;
+                }
+            }
             let mut report = |stage, dfa: &DFA, state, skip| {
+                if FIRST && remaining == usize::MAX {
+                    remaining = delete.max_pattern_len().max(normalize.max_pattern_len());
+                }
                 for m in 0..dfa.match_len(state) {
                     let id = dfa.match_pattern(state, m);
                     hit(

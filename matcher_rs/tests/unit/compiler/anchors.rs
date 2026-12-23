@@ -25,6 +25,39 @@ fn merged_identity_preserves_local_plans() {
 }
 
 #[test]
+fn merged_identity_keeps_companion_vetoes_and_counts() {
+    for counted in [false, true] {
+        let matcher = (0..8)
+            .fold(Matcher::builder(), |b, i| {
+                let transform = if i % 2 == 0 {
+                    Transform::NONE
+                } else {
+                    Transform::DELETE | Transform::NORMALIZE
+                };
+                let count = if counted { "{2,}" } else { "" };
+                b.add_expression(i, transform, format!("gate&key{i:02}{count}~blocked"))
+            })
+            .build()
+            .unwrap();
+        let [merged] = matcher.compiled.input_groups("gatekey07", None) else {
+            panic!("expected an identity group");
+        };
+        assert!(merged.local_anchors().is_some());
+        assert_eq!(merged.local_masks().is_some(), !counted);
+
+        let tail = if counted { "key07key07" } else { "key07" };
+        let unchanged = format!("gate{tail}");
+        let changed = format!("猫ＧＡＴＥ{tail}");
+        let vetoed = format!("{unchanged}bl-ocked");
+        assert_eq!(matcher.match_ids(&unchanged), [7]);
+        let hit = matcher.find(&changed).unwrap();
+        assert_eq!((hit.id, hit.range()), (7, 3..changed.len()));
+        assert!(matcher.match_ids(&vetoed).is_empty());
+        assert!(matcher.find_all(&vetoed).is_empty());
+    }
+}
+
+#[test]
 fn local_plans_keep_companion_vetoes_and_global_rule_ids() {
     let mut rules = Vec::new();
     for i in 0..16 {
@@ -266,5 +299,56 @@ fn multiple_anchor_groups_match_regular_evidence() {
         if let Some(id) = any {
             assert!(expected.contains(&id));
         }
+    }
+}
+
+#[test]
+fn local_anchors_preserve_source_ranges_with_shared_delete_prefix() {
+    let pipelines = [
+        Transform::NONE,
+        Transform::NORMALIZE,
+        Transform::DELETE,
+        Transform::DELETE | Transform::NORMALIZE,
+    ];
+    let mut builder = Matcher::builder();
+    for (group, pipeline) in pipelines.into_iter().enumerate() {
+        for key in 0..16 {
+            builder = builder.add_expression(
+                (group * 16 + key) as u32,
+                pipeline,
+                format!("the&key{group}{key:02}~blocked"),
+            );
+        }
+    }
+    let matcher = builder.build().unwrap();
+    let delete = matcher
+        .compiled
+        .groups
+        .iter()
+        .find(|group| group.pipeline == Transform::DELETE)
+        .unwrap();
+    assert!(delete.local_anchors().is_some());
+    assert!(!matcher.compiled.shared_prefixes.is_empty());
+
+    for (prefix, body) in [
+        ("".to_owned(), "thekey207"),
+        ("".to_owned(), "t-hekey207"),
+        ("x".repeat(128), "thekey207"),
+        ("猫".repeat(90), "t-hekey207"),
+    ] {
+        let text = format!("{prefix}{body}");
+        let expected = crate::Match {
+            id: 39,
+            start: prefix.len(),
+            end: text.len(),
+        };
+        assert_eq!(matcher.find(&text), Some(expected));
+        let mut positions = matcher.find_all(&text);
+        positions.sort_unstable_by_key(|hit| hit.id);
+        assert_eq!(positions, [expected]);
+        assert_eq!(matcher.match_ids(&text), [39]);
+        let vetoed = format!("{text} bl-ocked");
+        assert!(matcher.find(&vetoed).is_none());
+        assert!(matcher.find_all(&vetoed).is_empty());
     }
 }

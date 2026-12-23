@@ -75,10 +75,25 @@ pub(crate) struct PlainBlocks<'a> {
     dfa: &'a DFA,
     bytes: &'a [u8],
     overlap: usize,
-    offset: usize,
+    pub(super) offset: usize,
 }
 
 impl Index {
+    // Only use lanes when any witness is sufficient. Retain selective
+    // prefilters and the normal search on small views.
+    #[inline]
+    pub(crate) fn any_pattern(&self, text: &str) -> Option<usize> {
+        if text.len() >= MIN_BLOCK_BYTES
+            && let Some(blocks) = self.plain_blocks(text)
+        {
+            observe!(BlockCalls);
+            observe!(BlockInputBytes, blocks.bytes.len());
+            self.witness_tail(blocks.bytes, 0)
+        } else {
+            self.first_pattern(text)
+        }
+    }
+
     // Any occurrence suffices. Equal-sized windows overlap by at least
     // max_len - 1 bytes, so each possible match fits entirely in one lane.
     pub(super) fn witness_tail(&self, bytes: &[u8], checked: usize) -> Option<usize> {
@@ -225,6 +240,7 @@ impl Index {
             || *max_len == 0
             || *max_len > MAX_OVERLAP_PATTERN
             || dfa.patterns_len() > u16::MAX as usize + 1
+            || (!group && dfa.prefilter().is_some())
         {
             return None;
         }
@@ -235,7 +251,7 @@ impl Index {
         // Sample prefilter candidates, including unsuccessful partial matches.
         // Avoid filling lane buffers for early-exiting plain dictionaries.
         if let Some(filter) = dfa.prefilter() {
-            if !group || bytes.len() < MIN_BLOCK_BYTES {
+            if bytes.len() < MIN_BLOCK_BYTES {
                 return None;
             }
             let dense = |start: usize, stride: usize| {
