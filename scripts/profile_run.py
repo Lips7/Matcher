@@ -11,8 +11,6 @@ import platform
 import shutil
 import subprocess
 
-from bench import configure_threads
-
 
 def stacks(thread, libs, symbols):
     frames = thread["frameTable"]
@@ -55,17 +53,13 @@ def summarize(profile, syms, query):
                 measured = any("Dictionary" in f and f.endswith("::build") for f in path)
             else:
                 measured = any("::Cpu " in f and f.endswith("::query") for f in path)
-            samples.append((measured, data["time"][pos], path, weight))
+            samples.append((measured, path, weight))
 
-    window = [time for measured, time, _, _ in samples if measured]
-    if not window:
+    if not any(measured for measured, _, _ in samples):
         raise ValueError("No symbolicated workload samples. Inspect the raw profile or increase duration.")
-    begin, end = min(window), max(window)
     leaves, inclusive = Counter(), Counter()
-    for measured, time, path, weight in samples:
-        # Rayon workers have independent stacks. Only match engine work in the measured interval.
-        if not measured and not (query.startswith("par_batch_") and begin <= time <= end
-                                 and any("matcher_rs::" in name for name in path)):
+    for measured, path, weight in samples:
+        if not measured:
             continue
         leaves[path[-1]] += weight
         inclusive.update({name: weight for name in set(path)})
@@ -100,7 +94,6 @@ def main():
     args = parser.parse_args()
     if args.seconds <= 0:
         parser.error("duration must be positive")
-    configure_threads()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     base = args.binary.resolve().parents[2] / f"profile-{stamp}-{os.getpid()}"
     command = [str(args.binary.resolve()), args.case, args.query, str(args.seconds)]

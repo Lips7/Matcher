@@ -3,6 +3,11 @@ use memchr::memmem::Finder;
 pub(crate) enum Start {
     Any,
     NonAscii,
+    // The x86 Finder includes wide SIMD state. Keep the smaller ARM finder
+    // inline to avoid an extra allocation and indirection on long scans.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    Shared(Box<Finder<'static>>),
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
     Shared(Finder<'static>),
 }
 
@@ -11,6 +16,8 @@ impl Start {
         let shared = (literals.len() >= 1_024)
             .then(|| shared_unicode_prefix(literals))
             .flatten();
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        let shared = shared.map(Box::new);
         match shared {
             Some(prefix) => Start::Shared(prefix),
             None if !literals.is_empty()
@@ -27,7 +34,12 @@ impl Start {
     #[cfg(feature = "diagnostics")]
     pub(super) fn heap_bytes(&self) -> usize {
         match self {
-            Self::Shared(finder) => finder.needle().len(),
+            Self::Shared(finder) => {
+                let bytes = finder.needle().len();
+                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+                let bytes = bytes + size_of_val(&**finder);
+                bytes
+            }
             _ => 0,
         }
     }

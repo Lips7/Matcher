@@ -11,7 +11,7 @@ import statistics
 import subprocess
 import sys
 
-from bench import ROOT, compare, configure_threads, parse, run
+from bench import ROOT, compare, parse, run
 
 
 def paired(a, b, case, tier, query=None, sample_ms=None):
@@ -67,7 +67,6 @@ def main():
     if args.fail_above is not None and (not math.isfinite(args.fail_above) or args.fail_above < 0):
         parser.error("expected a finite nonnegative threshold")
     failures = []
-    configure_threads()
     writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     writer.writerow(("suite", "case", "query", "median_pct", "low_pct", "high_pct", "signal",
                      "blocks_pct", "base_value", "delta_value", "repeat_gap_pct"))

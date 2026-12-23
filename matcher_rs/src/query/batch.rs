@@ -5,14 +5,14 @@ use crate::{
     search::{BatchDfa, MIN_BLOCK_BYTES},
 };
 
-pub(crate) fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
+fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
     for (slot, &text) in output.iter_mut().zip(texts) {
         *slot = f(text);
     }
 }
 
 impl Compiled {
-    // General queries share one scratch borrow per serial batch or Rayon chunk.
+    // General queries share one scratch borrow per batch.
     fn batch_witness<T>(
         &self,
         texts: &[&str],

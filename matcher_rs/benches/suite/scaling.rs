@@ -1,7 +1,6 @@
-//! Compare single-query latency, serial batches and explicit parallel batches.
+//! Compare individual queries with serial batches at several batch sizes.
 use crate::runner::{Tier, corpus, dictionary, measure, proof};
 use matcher_rs::Matcher;
-use rayon::ThreadPool;
 use std::hint::black_box;
 
 fn ns_per_doc<T>(tier: Tier, run: impl Fn() -> T, docs: usize) -> f64 {
@@ -12,23 +11,17 @@ fn ns_per_doc<T>(tier: Tier, run: impl Fn() -> T, docs: usize) -> f64 {
     samples.sort_unstable_by(f64::total_cmp);
     samples[2]
 }
-struct Pools {
-    tier: Tier,
-    one: ThreadPool,
-    workers: ThreadPool,
-}
 
 fn compare<'a, T>(
     case: &str,
     docs: &[&'a str],
     query: &str,
-    pools: &Pools,
+    tier: Tier,
     single: impl Fn(&'a str) -> T,
-    serial: impl Fn() -> Vec<T>,
-    parallel: impl Fn() -> Vec<T> + Sync,
+    batch: impl Fn() -> Vec<T>,
 ) {
     let single_ns = ns_per_doc(
-        pools.tier,
+        tier,
         || {
             for &doc in docs {
                 black_box(single(black_box(doc)));
@@ -36,89 +29,58 @@ fn compare<'a, T>(
         },
         docs.len(),
     );
-    let docs = docs.len();
-    let serial_ns = ns_per_doc(pools.tier, serial, docs);
-    let one_ns = pools
-        .one
-        .install(|| ns_per_doc(pools.tier, &parallel, docs));
-    let parallel_ns = pools
-        .workers
-        .install(|| ns_per_doc(pools.tier, &parallel, docs));
-    let speedup = serial_ns / parallel_ns;
+    let batch_ns = ns_per_doc(tier, batch, docs.len());
     println!(
-        "{case}\t{docs}\t{query}\t{}\t{single_ns:.2}\t{:.0}\t{:.0}\t{:.0}\t{speedup:.3}\t{:.3}",
-        pools.workers.current_num_threads(),
-        1e9 / serial_ns,
-        1e9 / one_ns,
-        1e9 / parallel_ns,
-        speedup / pools.workers.current_num_threads() as f64,
+        "{case}\t{}\t{query}\t{single_ns:.2}\t{batch_ns:.2}\t{:.3}",
+        docs.len(),
+        single_ns / batch_ns
     );
 }
 
-fn queries(case: &str, matcher: &Matcher, docs: &[&str], pools: &Pools) {
+fn queries(case: &str, matcher: &Matcher, docs: &[&str], tier: Tier) {
     compare(
         case,
         docs,
         "is_match",
-        pools,
+        tier,
         |doc| matcher.is_match(doc),
         || matcher.batch_is_match(black_box(docs)),
-        || matcher.par_batch_is_match(black_box(docs)),
     );
     compare(
         case,
         docs,
         "match_ids",
-        pools,
+        tier,
         |doc| matcher.match_ids(doc),
         || matcher.batch_match_ids(black_box(docs)),
-        || matcher.par_batch_match_ids(black_box(docs)),
     );
     compare(
         case,
         docs,
         "find_any",
-        pools,
+        tier,
         |doc| matcher.find_any(doc),
         || matcher.batch_find_any(black_box(docs)),
-        || matcher.par_batch_find_any(black_box(docs)),
     );
     compare(
         case,
         docs,
         "find",
-        pools,
+        tier,
         |doc| matcher.find(doc),
         || matcher.batch_find(black_box(docs)),
-        || matcher.par_batch_find(black_box(docs)),
     );
     compare(
         case,
         docs,
         "find_all",
-        pools,
+        tier,
         |doc| matcher.find_all(doc),
         || matcher.batch_find_all(black_box(docs)),
-        || matcher.par_batch_find_all(black_box(docs)),
     );
 }
 
 pub fn run(tier: Tier, filters: Vec<String>) {
-    let count = std::env::var("RAYON_NUM_THREADS").map_or(4, |value| {
-        value
-            .parse::<usize>()
-            .expect("RAYON_NUM_THREADS must be a positive integer")
-    });
-    assert!(count > 0, "RAYON_NUM_THREADS must be positive");
-    let one = rayon::ThreadPoolBuilder::new()
-        .num_threads(1)
-        .build()
-        .unwrap();
-    let workers = rayon::ThreadPoolBuilder::new()
-        .num_threads(count)
-        .build()
-        .unwrap();
-    let pools = Pools { tier, one, workers };
     let filters = if filters.is_empty() {
         [
             "en-long-literal-1024",
@@ -134,9 +96,7 @@ pub fn run(tier: Tier, filters: Vec<String>) {
         filters
     };
     let options = corpus::Options::suite(false, false, filters);
-    println!(
-        "case\tdocs\tquery\tworkers\tsingle_ns_per_doc\tserial_batch_docs_per_s\tparallel1_docs_per_s\tparallel_docs_per_s\tspeedup_vs_serial_batch\tefficiency"
-    );
+    println!("case\tdocs\tquery\tsingle_ns_per_doc\tbatch_ns_per_doc\tspeedup_vs_single");
     let cases = corpus::cases(&options);
     assert!(!cases.is_empty(), "no scaling cases selected");
     for case in cases {
@@ -150,8 +110,8 @@ pub fn run(tier: Tier, filters: Vec<String>) {
         assert!(!source.is_empty());
         for size in [32, 512, 2048] {
             let docs: Vec<_> = source.iter().copied().cycle().take(size).collect();
-            pools.workers.install(|| proof::validate(&matcher, &docs));
-            queries(case.name, &matcher, &docs, &pools);
+            proof::validate(&matcher, &docs);
+            queries(case.name, &matcher, &docs, tier);
         }
     }
 }

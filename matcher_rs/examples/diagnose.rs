@@ -24,7 +24,6 @@ impl runner::Profiler for Report {
     }
     fn query(&self, run: &mut dyn FnMut() -> usize) {
         instrumentation::clear_scratch();
-        rayon::broadcast(|_| instrumentation::clear_scratch());
         let mut pass = || {
             instrumentation::reset();
             let output = std::hint::black_box(run());

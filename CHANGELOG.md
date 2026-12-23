@@ -4,6 +4,16 @@
 
 ## 1.0.0 - 2026-12-23
 
+### Rust compatibility
+
+- The Rust core targets stable Rust 1.91 and newer. Match `RuleKind`,
+  `RuleError` and `MatcherError` with a wildcard arm to allow future variants.
+- The old `process_into` appended results. All `*_into` queries now replace
+  their outputs, including on an empty input. The `rayon` feature has been
+  removed. Share the matcher across your own workers for parallel execution.
+- Translate 0.15.5 transform masks by name. The old raw-text bit now selects
+  `VARIANT`. See the [migration table](matcher_rs/README.md#migrating-from-0155).
+
 ### API and bindings
 
 - Python dictionaries and JSON use the Rust rule schema. Both bindings use
@@ -23,8 +33,7 @@
   `find_all`, with corresponding batch methods. Java uses camelCase.
   Ranges are half-open UTF-8 byte offsets in the original input.
 - Rust `*_into` methods replace their output, including for empty input.
-  Enable `parallel` for `par_batch_*`. Batch queries otherwise run in
-  input order on the calling thread.
+  Batch queries preserve input order and run on the calling thread.
 - Java builders clear on every build attempt. Python and Java support
   serialization through the rule table. Python releases the GIL during native
   compilation and queries.
@@ -40,7 +49,7 @@
   limits, directly covered alternatives and insufficient independent upper bounds.
 - Word guards on nonword edges are redundant. Bounds are validated before
   conditions are combined.
-- Transform flag values are stable. Execution follows Delete, Normalize,
+- Transform masks differ from 0.15.5. Execution follows Delete, Normalize,
   Variant, Digit, Romanize or RomanizeCompact, Emoji, Diacritic and Confusable.
   Romanize and Emoji separate generated tokens from adjacent text and preserve
   input spaces. Generated rule edges require word boundaries.
@@ -49,19 +58,28 @@
   and Variant. Normalize takes priority over Confusable. Emoji protects mapped characters during
   deletion and normalization. The two romanization modes are mutually exclusive.
 
-### Migration
+### Migration from 0.15.5
 
-- Replace `SimpleMatcher`, `SimpleMatcherBuilder` and `ProcessType` with
-  `Matcher`, `MatcherBuilder` and `Transform`. Replace `find_match`, `process`,
-  `find_first_match` and Python `batch_ids` with `find_any`, `match_ids`,
-  `find` and `batch_match_ids`. Use `rule(id)` for metadata.
-- Replace Rust `Matcher::new(&table)` and Python `Matcher.from_dict` with
-  the builder and `Matcher.from_rules`. Pass literals directly without `|=`.
-  Rebuild old pickles and Java serialized objects from their source rules.
-- For pre-flag-table formats, replace `VARIANT_NORM`, `NUMBER`, `ROMANIZE_CHAR`
-  and `EMOJI_NORM` with `VARIANT`, `DIGIT`, `ROMANIZE_COMPACT` and `EMOJI`.
-  Recompute those legacy masks using the [flag table](matcher_rs/README.md#choosing-transforms).
-  The pipeline reordering preserves every value in that table.
+- In Rust, replace `SimpleMatcher::new(&table)` with `Matcher::builder()`.
+  Replace `SimpleMatcherBuilder::add_word` with `add_expression` for rule
+  syntax or `add_literal` for plain text. Use `match_ids` for `process` and
+  `find_any` for `find_match`. Look up metadata with `rule(id)`. For the
+  earliest source span, use `find`.
+- In Python, replace `SimpleMatcher.from_dict` with `Matcher.from_rules`.
+  Convert the nested dictionary to a list of rule records. Replace
+  `batch_process` and `batch_find_match` with `batch_match_ids` and
+  `batch_find_any`. These return IDs in place of `SimpleResult` objects.
+- In Java, replace `SimpleMatcher` with `Matcher`. Pass `String[]` instead
+  of `List<String>` to batch queries. Replace `batchProcess` with
+  `batchMatchIds` and `batchFindMatch` with `batchFindAny` (−1 for a miss).
+  Rebuild old Java serialized objects and Python pickles from source rules.
+- Python and Java batch calls now process rows serially on the calling
+  thread. In 0.15.5 these calls used Rayon internally. For concurrent
+  processing, submit independent batches to your own worker pool using
+  the same matcher.
+- Replace `ProcessType` with `Transform`. Rebuild masks using the
+  [migration table](matcher_rs/README.md#migrating-from-0155) and review
+  numeric substitutions previously bundled with `Normalize`.
 - Removed the C binding, standalone transforms, `for_each_match`, Python
   statistics and heap estimates. The Rust `diagnostics` feature exposes
   retained storage estimates. Python wheels support 3.9 through 3.15.

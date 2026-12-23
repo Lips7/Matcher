@@ -1,6 +1,6 @@
 # Matcher Python Bindings
 
-Python bindings for [Matcher](https://github.com/Lips7/Matcher). See the [public matching contract](../matcher_rs/README.md) and [type stubs](./matcher_py.pyi).
+Python bindings for [Matcher](https://github.com/Lips7/Matcher). See the [public matching contract](https://github.com/Lips7/Matcher/blob/v1.0.0/matcher_rs/README.md) and [type stubs](https://github.com/Lips7/Matcher/blob/v1.0.0/matcher_py/matcher_py.pyi).
 
 ## Installation
 
@@ -59,11 +59,15 @@ even when compilation fails. Matchers support pickle.
 Combine `Transform` flags with `|`. Use `flags == Transform.NONE` to check for
 exact matching. As with other empty `IntFlag` masks, `Transform.NONE in flags`
 is always true. Use `add_literal` to treat operators as text and `add_expression`
-to parse them. See the [expression and transform contract](../matcher_rs/README.md#literal-text-and-rule-expressions).
+to parse them. See the [expression and transform contract](https://github.com/Lips7/Matcher/blob/v1.0.0/matcher_rs/README.md#literal-text-and-rule-expressions).
 
 ## Queries
 
 `is_match`, `find_any`, `match_ids`, `find` and `find_all` release the GIL. Their `batch_` counterparts preserve input order. Queries can run concurrently on the same matcher.
+
+Unlike 0.15.5, a batch processes its rows on the calling thread without
+an internal Rayon pool. To use multiple cores, submit separate batches
+to your own worker pool. Workers can share one matcher.
 
 Malformed tables, out-of-range integers and builds with no valid rules raise
 `ValueError`. Incorrect argument types raise `TypeError`. An index construction

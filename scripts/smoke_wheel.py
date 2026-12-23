@@ -6,6 +6,8 @@ import os
 import subprocess
 import sys
 import tempfile
+import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 SMOKE = r"""
@@ -36,7 +38,22 @@ def main() -> None:
     directory = Path(sys.argv[1])
     wheels = list(directory.glob("*.whl"))
     if len(wheels) != 1:
-        raise SystemExit(f"Expected exactly one wheel in {directory}, found {len(wheels)}")
+        raise SystemExit(
+            f"Expected exactly one wheel in {directory}, found {len(wheels)}"
+        )
+    with zipfile.ZipFile(wheels[0]) as wheel:
+        (metadata_path,) = (
+            name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")
+        )
+        metadata = BytesParser().parsebytes(wheel.read(metadata_path))
+        assert metadata["License-Expression"] == "Apache-2.0 OR MIT"
+        for license_name in ("LICENSE-APACHE", "LICENSE-MIT"):
+            assert license_name in metadata.get_all("License-File", [])
+            license_path = (
+                f"{metadata_path.removesuffix('METADATA')}licenses/{license_name}"
+            )
+            expected = Path(__file__).resolve().parent.parent / license_name
+            assert wheel.read(license_path) == expected.read_bytes(), license_name
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, "-Im", "venv", tmp], check=True)
         python = Path(tmp) / ("Scripts/python.exe" if os.name == "nt" else "bin/python")

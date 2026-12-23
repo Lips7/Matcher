@@ -13,12 +13,20 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   MATCHER_BACKEND: llvm
+  NEXTEST_PROFILE: ci
 
 concurrency:
   group: matcher-tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.91.0 --profile minimal --no-self-update
+      - run: cargo +1.91.0 check --locked -p matcher_rs --all-targets --all-features
+
   rust:
     strategy:
       fail-fast: false
@@ -31,11 +39,14 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@nextest
       - uses: extractions/setup-just@v2
       - run: just lint-rs test-rs
 
   verify:
     runs-on: macos-latest
+    env:
+      RUSTDOCFLAGS: -D warnings
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -50,5 +61,6 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: astral-sh/setup-uv@v6
+      - uses: taiki-e/install-action@nextest
       - uses: extractions/setup-just@v2
       - run: just verify

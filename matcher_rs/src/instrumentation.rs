@@ -29,7 +29,6 @@ counters! {
     TransformBypasses, TransformStages, ChangedStages, FusedPasses, PrefixProbes,
     OverlapCalls, OverlapInputBytes, OverlapHits, VisitorStops, StopEndBytes,
     ExistenceCalls, FirstPatternCalls, EarliestCalls, ProbeInputBytes,
-    ParallelCalls, SerialFallbacks, WorkerChunks,
     BlockCalls, BlockInputBytes, BlockFallbacks, BatchScans, BatchTransitions,
     AnchorNominations, AnchorChecks, AnchorAccepted, AnchorVetoes,
     CandidatePushes, VetoThresholds, MaskPositive, MaskVetoed, BitmapPromotions,
@@ -50,7 +49,7 @@ pub fn reset() {
         value.store(0, Relaxed);
     }
 }
-/// Read totals after the query and any parallel work have returned.
+/// Read totals after all queries have returned.
 pub fn snapshot() -> BTreeMap<&'static str, usize> {
     EVENTS
         .iter()

@@ -2,26 +2,42 @@ use super::Compiled;
 use super::{EvaluationPlan, ExistencePlan, InputPlan};
 use serde::Serialize;
 
+/// A snapshot of compiler choices for one matcher or residual dictionary.
 #[derive(Serialize)]
 pub struct Plan {
+    /// Number of accepted rule IDs in this dictionary.
     pub rules: usize,
+    /// Estimated heap bytes retained by the compiled dictionary.
     pub heap_bytes: usize,
+    /// Strategy for combining hits into satisfied rules.
     pub evaluation: &'static str,
+    /// Strategy for queries that can stop at any satisfied rule.
     pub existence: &'static str,
+    /// How the matcher selects input views before scanning.
     pub input: &'static str,
+    /// Search groups in this plan, excluding those listed under the remainder.
     pub groups: Vec<GroupInfo>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Additional plan for rules outside the packed index, when present.
     pub remainder: Option<Box<Plan>>,
+    /// Scanner used when the input can be searched without transformation.
     pub identity_scanner: Option<&'static str>,
 }
 
+/// How one group of rules shares a search index and an input view.
 #[derive(Serialize)]
 pub struct GroupInfo {
+    /// How hits from this group are evaluated.
     pub strategy: &'static str,
+    /// Search backend selected for the group.
     pub scanner: &'static str,
+    /// Transformation mask for the input view, or zero for a packed group.
     pub transform: u16,
+    /// Whether this group folds ASCII case in its scanner.
     pub ascii_folded: bool,
+    /// Number of compiled segment records in the group.
     pub segments: usize,
+    /// Number of dispatch entries mapping pattern hits to rule or segment slots.
     pub subscribers: usize,
 }
 

@@ -69,12 +69,11 @@ def workload(runner):
         "backend": runner,
         "backend_version": capture(runner, "--version"),
         "cpu_model": cpu_model(),
-        "features": ["parallel", "diagnostics"],
+        "features": ["diagnostics"],
         "build_config": digest([ROOT / "Cargo.toml", ROOT / "matcher_rs/Cargo.toml", Path(__file__).resolve()]
                                + list((ROOT / ".cargo").glob("config*"))),
         "cargo_env": {k: v for k, v in os.environ.items()
                       if k.startswith("CARGO_PROFILE_") or k == "CARGO_BUILD_TARGET"},
-        "rayon_threads": int(os.environ["RAYON_NUM_THREADS"]),
         "rustflags": os.environ.get("RUSTFLAGS", ""),
         "encoded_rustflags": os.environ.get("CARGO_ENCODED_RUSTFLAGS", ""),
         "platform": platform.platform(),
@@ -186,14 +185,6 @@ def write_report(out, rows, deltas, metadata, prior=None):
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
 
 
-def configure_threads():
-    threads = int(os.environ.get("RAYON_NUM_THREADS", "0"))
-    if threads < 0:
-        raise ValueError("RAYON_NUM_THREADS must be nonnegative")
-    if not threads:
-        os.environ["RAYON_NUM_THREADS"] = str(os.cpu_count() or 1)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tier", choices=("quick", "standard", "full"), default="standard")
@@ -201,7 +192,6 @@ def main():
     parser.add_argument("--target-dir", type=Path, default=ROOT / "target")
     parser.add_argument("--baseline", type=Path, help="Compatible benchmark record directory")
     args = parser.parse_args()
-    configure_threads()
     run("python3", "scripts/prepare_bench.py")
     source = source_hash()
     inputs = workload(args.runner)
@@ -218,7 +208,7 @@ def main():
     compatible = old_rows is not None
     env = dict(os.environ, CARGO_TARGET_DIR=str(args.target_dir.resolve()),
                MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"))
-    stdout = run(args.runner, "bench", "--locked", "-p", "matcher_rs", "--features", "parallel,diagnostics", "--bench",
+    stdout = run(args.runner, "bench", "--locked", "-p", "matcher_rs", "--features", "diagnostics", "--bench",
                  "suite", "--", "--tier", args.tier, env=env, stdout=subprocess.PIPE, text=True).stdout
     rows = parse(stdout)
     if source != source_hash() or inputs != workload(args.runner):

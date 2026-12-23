@@ -1,7 +1,6 @@
 #[path = "suite/runner.rs"]
 mod runner;
 use runner::Tier;
-#[cfg(feature = "parallel")]
 #[path = "suite/scaling.rs"]
 mod scaling;
 fn main() {
@@ -17,7 +16,10 @@ fn main() {
         match arg.as_str() {
             "--bench" => (),
             "--focus" => {
-                focus.suite = Some(args.next().expect("expected matrix, corpus-dev or batch"))
+                focus.suite = Some(
+                    args.next()
+                        .expect("expected matrix, corpus-dev, batch or scaling"),
+                )
             }
             "--holdout" if focus.suite.as_deref() == Some("corpus-dev") => {
                 focus.suite = Some("corpus-holdout".into())
@@ -38,7 +40,7 @@ fn main() {
             }
             "--help" => {
                 println!(
-                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus matrix|corpus-dev|batch [FILTER ...]] [--holdout --large --verify-only --allow-custom-data]"
+                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus matrix|corpus-dev|batch|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data]"
                 );
                 std::process::exit(0);
             }
@@ -58,14 +60,13 @@ fn main() {
             "corpus options require --focus corpus-dev"
         );
     }
-    #[cfg(feature = "parallel")]
-    if focus.suite.as_deref() == Some("batch") {
+    if focus.suite.as_deref() == Some("scaling") {
         return scaling::run(tier.unwrap_or_default(), focus.filters);
     }
     assert!(
         matches!(
             focus.suite.as_deref(),
-            None | Some("matrix" | "corpus-dev" | "corpus-holdout")
+            None | Some("matrix" | "corpus-dev" | "corpus-holdout" | "batch")
         ),
         "unsupported focus"
     );

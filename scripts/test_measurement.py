@@ -22,7 +22,6 @@ class MeasurementTests(unittest.TestCase):
             blocks = [(0.0, 100.0, 0.0, [0.0, 0.0])] * 6
             with patch("sys.argv", ["pair", str(a), str(b), "matrix/case"]), \
                     patch.object(bench_pair, "paired", return_value={("matrix", "case", "find"): blocks}) as paired, \
-                    patch.object(bench_pair, "configure_threads"), \
                     contextlib.redirect_stdout(io.StringIO()) as out, \
                     contextlib.redirect_stderr(io.StringIO()) as err:
                 bench_pair.main()
@@ -43,6 +42,26 @@ class MeasurementTests(unittest.TestCase):
                 bench.parse(header + bad)
         with self.assertRaisesRegex(ValueError, "Proof changed"):
             bench.compare(rows, bench.parse(header + row.replace("aabb", "abcd")), True)
+        with self.assertRaisesRegex(ValueError, "keys changed"):
+            bench.compare({}, rows, True)
+        self.assertEqual(bench.compare({}, rows, False), {})
+
+    def test_report_round_trip_selects_latest_compatible_baseline(self):
+        key = ("matrix", "case", "find")
+        rows = {key: (10, "aabb", [8, 9, 10, 11, 12])}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for stamp, backend in (("1", "a"), ("2", "a"), ("3", "b")):
+                out = root / stamp
+                out.mkdir()
+                metadata = {"tier": "quick", "comparison": "baseline", "workload": {"backend": backend}}
+                bench.write_report(out, rows, {}, metadata)
+            self.assertEqual(bench.previous(root), (root / "3", metadata, rows))
+            last, saved, results = bench.previous(root, {"backend": "a"})
+            self.assertEqual(last, root / "2")
+            self.assertEqual(saved["workload"], {"backend": "a"})
+            self.assertEqual(results, rows)
+            self.assertIsNone(bench.previous(root, {"backend": "c"})[0])
 
     def test_paired_counterbalances_and_preserves_sign(self):
         calls = []
@@ -88,7 +107,7 @@ class MeasurementTests(unittest.TestCase):
         blocks = [(6.0, 100.0, 6.0, [0.0, 0.0])] * 6
         with patch("sys.argv", ["pair", "a", "b", "matrix/case", "--fail-above", "5"]), \
                 patch.object(bench_pair, "paired", return_value={key: blocks}), \
-                patch.object(bench_pair, "configure_threads"), contextlib.redirect_stdout(io.StringIO()) as out:
+                contextlib.redirect_stdout(io.StringIO()) as out:
             with self.assertRaisesRegex(SystemExit, "matrix/case/find"):
                 bench_pair.main()
             blocks[2] = (5.0, 100.0, 5.0, [0.0, 0.0])
@@ -97,7 +116,7 @@ class MeasurementTests(unittest.TestCase):
             bench_pair.main()
             self.assertIn("uncertain", out.getvalue())
 
-    def test_sample_window_excludes_setup_and_preserves_worker_cpu(self):
+    def test_sample_window_excludes_setup_and_unrelated_threads(self):
         def thread(names, prefix, times, weights):
             return {"stringArray": names, "frameTable": {"func": [0, 1], "address": [0, 1]},
                     "funcTable": {"resource": [-1, -1], "name": [0, 1]}, "resourceTable": {},
@@ -109,8 +128,8 @@ class MeasurementTests(unittest.TestCase):
         worker = thread(["matcher_rs::batch", "scan"], [None, 0], [2, 15, 21], [90, 6, 90])
         data = {"threads": [main, worker], "libs": []}
         syms = {"data": [], "string_table": []}
-        leaves, inclusive, _ = profile_run.summarize(data, syms, "par_batch_find")
-        self.assertEqual(dict(leaves), {cpu: 7, "scan": 6})
-        self.assertEqual(inclusive["matcher_rs::batch"], 6)
+        leaves, inclusive, _ = profile_run.summarize(data, syms, "batch_find")
+        self.assertEqual(dict(leaves), {cpu: 7})
+        self.assertEqual(inclusive["matcher_rs::batch"], 0)
         with self.assertRaisesRegex(ValueError, "No symbolicated"):
             profile_run.summarize(data, syms, "build")

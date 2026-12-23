@@ -41,8 +41,8 @@ text. A proof covers the required positive terms, including any gap between
 them. The earliest proof minimizes start, then end, then rule ID. Repeated occurrences can establish a rule only once. All-result
 queries leave rule order unspecified. Batch rows preserve input order.
 
-Batch calls run on the calling thread. Rust also supports
-[reusable buffers and optional Rayon execution](matcher_rs/README.md).
+Batch calls run on the calling thread. Workers can share a matcher and
+process independent batches. Rust also supports [reusable buffers](matcher_rs/README.md).
 
 ## Rules
 
@@ -66,3 +66,14 @@ For count limits, word boundaries and transform behavior, see the
 
 [Design](DESIGN.md) describes compilation, matching and position tracking.
 The [changelog](CHANGELOG.md) covers releases and migrations.
+
+Run `just test-quick` for the Rust core or `just test-rs` for the default,
+Serde and all-feature workspace suites, including doctests. `just verify`
+also checks the bindings, scripts and documentation. For a filtered run,
+use `cargo test -p matcher_rs FILTER` directly. The test recipes take no
+arguments so they can be combined with other recipes.
+
+Local tests use `forge test --fast` when Forge is installed. Set
+`MATCHER_BACKEND=llvm` to use Cargo. Cargo uses `cargo-nextest` when
+available and falls back to `cargo test` if it is missing locally.
+CI installs nextest and runs without retries. Doctests run separately.

@@ -4,18 +4,21 @@ authors.workspace = true
 categories.workspace = true
 description.workspace = true
 edition.workspace = true
+rust-version = "1.91"
 keywords.workspace = true
 license.workspace = true
 repository.workspace = true
 version.workspace = true
 readme = "README.md"
 
+[package.metadata.docs.rs]
+features = ["serde", "diagnostics"]
+
 [features]
 bindings = ["serde", "dep:sonic-rs"]
 diagnostics = []
 instrumentation = ["diagnostics", "dep:serde"]
 serde = ["dep:serde"]
-parallel = ["dep:rayon"]
 
 [dependencies]
 sonic-rs = { workspace = true, optional = true }
@@ -23,7 +26,6 @@ aho-corasick = "1.1.5"
 daachorse = "5.1"
 memchr = "2.8"
 serde = { version = "1.0", features = ["derive"], optional = true }
-rayon = { version = "1.12", optional = true }
 
 [dev-dependencies]
 serde_json = "1.0"
@@ -35,12 +37,12 @@ required-features = ["diagnostics"]
 
 [[example]]
 name = "profile"
-required-features = ["parallel", "diagnostics"]
+required-features = ["diagnostics"]
 
 [[example]]
 name = "memory"
-required-features = ["parallel", "diagnostics"]
+required-features = ["diagnostics"]
 
 [[example]]
 name = "diagnose"
-required-features = ["instrumentation", "parallel"]
+required-features = ["instrumentation"]

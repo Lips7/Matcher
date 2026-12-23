@@ -64,25 +64,6 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
         check_rows(&flat_hits, &offsets, &positions[..len]);
     }
 
-    #[cfg(feature = "parallel")]
-    let parallel_any = {
-        assert_eq!(matcher.par_batch_is_match(docs), exists);
-        assert_eq!(matcher.par_batch_find(docs), first);
-        let mut results = matcher.par_batch_match_ids(docs);
-        for row in &mut results {
-            row.sort_unstable();
-        }
-        assert_eq!(results, ids);
-        let mut hits = matcher.par_batch_find_all(docs);
-        for row in &mut hits {
-            sort_hits(row);
-        }
-        assert_eq!(hits, positions);
-        let any = matcher.par_batch_find_any(docs);
-        assert_eq!(any.len(), docs.len());
-        any
-    };
-
     let mut stats = Stats {
         bytes: 0,
         matching_docs: 0,
@@ -102,8 +83,6 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
         };
         check_any(matcher.find_any(doc));
         check_any(any[i]);
-        #[cfg(feature = "parallel")]
-        check_any(parallel_any[i]);
 
         matcher.match_ids_into(doc, &mut flat_ids);
         flat_ids.sort_unstable();
@@ -137,6 +116,7 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
                 &[match rule.kind {
                     RuleKind::Literal => 0,
                     RuleKind::Expression => 1,
+                    kind => panic!("missing fingerprint encoding for {kind:?}"),
                 }],
             );
             hash(fingerprint, &(rule.text.len() as u64).to_le_bytes());

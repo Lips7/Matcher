@@ -17,7 +17,7 @@ pub(super) struct Stage {
 }
 
 macro_rules! define_pipeline {
-    ($($flag:ident = $bit:literal $(=> $emoji:ident)?,)*) => {
+    ($($(#[$doc:meta])* $flag:ident = $bit:literal $(=> $emoji:ident)?,)*) => {
         pub(super) const STAGES: &[Stage] = &[$(Stage {
             flag: Transform::$flag,
             mapping: &$flag,

@@ -12,7 +12,31 @@ impl Transform {
         self == Self::NONE
     }
 
-    /// Reject unknown bits and simultaneous romanization modes.
+    /// Validates a raw mask from a rule table or configuration file.
+    ///
+    /// Zero selects [`NONE`](Self::NONE). Use [`bits`](Self::bits) for the
+    /// reverse conversion.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MatcherError::InvalidTransform`](crate::MatcherError::InvalidTransform)
+    /// if any bit is unknown or both [`ROMANIZE`](Self::ROMANIZE) and
+    /// [`ROMANIZE_COMPACT`](Self::ROMANIZE_COMPACT) are set.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use matcher_rs::{MatcherError, Transform};
+    ///
+    /// assert_eq!(Transform::checked(0).unwrap(), Transform::NONE);
+    /// assert_eq!(Transform::checked(6).unwrap(), Transform::DELETE | Transform::NORMALIZE);
+    /// let modes = Transform::ROMANIZE | Transform::ROMANIZE_COMPACT;
+    /// assert!(Transform::checked(modes.bits()).is_err());
+    /// assert!(matches!(
+    ///     Transform::checked(0x8000),
+    ///     Err(MatcherError::InvalidTransform { bits: 0x8000 }),
+    /// ));
+    /// ```
     pub fn checked(bits: u16) -> Result<Self, crate::MatcherError> {
         (bits & !Self::MASK == 0)
             .then_some(Self(bits))

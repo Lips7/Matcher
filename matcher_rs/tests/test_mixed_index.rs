@@ -77,15 +77,6 @@ fn mixed_literals_agree_with_substring_model() {
             scope.spawn(|| check(matcher.batch_match_ids(&docs)));
         }
     });
-    #[cfg(feature = "parallel")]
-    {
-        check(matcher.par_batch_match_ids(&docs));
-        assert_eq!(
-            matcher.par_batch_is_match(&docs),
-            matcher.batch_is_match(&docs)
-        );
-        assert_eq!(matcher.par_batch_find(&docs), matcher.batch_find(&docs));
-    }
 }
 
 #[test]

@@ -4,11 +4,11 @@ description = "Python bindings for compiled Unicode text rules"
 version = "1.0.0"
 readme = "README.md"
 requires-python = ">=3.9"
+license = "Apache-2.0 OR MIT"
+license-files = ["LICENSE-APACHE", "LICENSE-MIT"]
 authors = [{ name = 'Foster Guo', email = "f975793771@gmail.com" }]
 classifiers = [
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
@@ -26,10 +26,10 @@ classifiers = [
 
 [project.urls]
 repository = "https://github.com/Lips7/Matcher"
-changelog = "https://github.com/Lips7/Matcher/blob/master/CHANGELOG.md"
+changelog = "https://github.com/Lips7/Matcher/blob/v1.0.0/CHANGELOG.md"
 
 [build-system]
-requires = ["maturin>=1,<2"]
+requires = ["maturin>=1.10,<2"]
 build-backend = "maturin"
 
 [dependency-groups]

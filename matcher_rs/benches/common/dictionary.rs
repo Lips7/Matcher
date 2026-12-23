@@ -15,6 +15,7 @@ impl Dictionary<'_> {
             .fold(Matcher::builder(), |b, (t, id, text)| match self.kind {
                 RuleKind::Expression => b.add_expression(*id, *t, text),
                 RuleKind::Literal => b.add_literal(*id, *t, text),
+                kind => panic!("unsupported fixture rule kind {kind:?}"),
             })
             .build()
             .expect("valid fixture")

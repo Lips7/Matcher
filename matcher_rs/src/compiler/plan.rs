@@ -278,13 +278,4 @@ impl Compiled {
             _ => None,
         }
     }
-
-    #[cfg(feature = "parallel")]
-    pub(crate) fn raw_witness(&self) -> bool {
-        if let Some(rules) = self.plain_rules() {
-            return rules.competing().is_none();
-        }
-        matches!(self.groups.as_slice(), [group] if group.pipeline == Transform::NONE
-            && matches!(group.plan, GroupPlan::DirectMajority))
-    }
 }

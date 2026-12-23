@@ -189,8 +189,6 @@ impl Runner<'_> {
             self.bench_docs(suite, case, query, proof, docs.len(), run);
         };
         timing::batch(&mut measure, matcher, docs);
-        #[cfg(feature = "parallel")]
-        timing::parallel_batch(&mut measure, matcher, docs);
     }
 
     fn coverage(&self) -> Tier {

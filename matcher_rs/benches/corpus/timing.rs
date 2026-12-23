@@ -101,37 +101,3 @@ pub fn batch(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
         black_box((&hits, &offsets)).0.len()
     });
 }
-
-#[cfg(feature = "parallel")]
-pub fn parallel_batch(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
-    measure("par_batch_is_match", &mut || {
-        black_box(matcher.par_batch_is_match(black_box(docs)))
-            .into_iter()
-            .filter(|&matched| matched)
-            .count()
-    });
-    measure("par_batch_match_ids", &mut || {
-        black_box(matcher.par_batch_match_ids(black_box(docs)))
-            .into_iter()
-            .map(|hits| hits.len())
-            .sum()
-    });
-    measure("par_batch_find_any", &mut || {
-        black_box(matcher.par_batch_find_any(black_box(docs)))
-            .into_iter()
-            .filter(Option::is_some)
-            .count()
-    });
-    measure("par_batch_find", &mut || {
-        black_box(matcher.par_batch_find(black_box(docs)))
-            .into_iter()
-            .filter(Option::is_some)
-            .count()
-    });
-    measure("par_batch_find_all", &mut || {
-        black_box(matcher.par_batch_find_all(black_box(docs)))
-            .into_iter()
-            .map(|hits| hits.len())
-            .sum()
-    });
-}

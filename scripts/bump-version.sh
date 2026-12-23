@@ -98,6 +98,15 @@ path = "matcher_java/pom.xml"
 pattern = rf'(<artifactId>matcher_java</artifactId>\s*<version>){re.escape(current)}(</version>)'
 changes[path] = replace_once(read(path), pattern, rf'\g<1>{version}\2', path)
 
+# Package pages are rendered outside the checkout. Link to their release tag.
+base = "https://github.com/Lips7/Matcher/blob/v"
+for path in ("matcher_rs/README.md", "matcher_py/README.md", "matcher_py/pyproject.toml"):
+    text = changes[path] if path in changes else read(path)
+    tags = set(re.findall(re.escape(base) + r"([^/]+)/", text))
+    if tags != {current}:
+        sys.exit(f"Error: expected links to v{current} in {path}")
+    changes[path] = text.replace(f"{base}{current}/", f"{base}{version}/")
+
 if mode == "check":
     print(f"Verified v{version} (Python {python_version})")
     sys.exit(0)

@@ -41,13 +41,18 @@ impl RuleKind {
     }
 }
 
+/// A recognized key in a serialized rule or native binding dictionary.
 pub enum RuleField {
+    /// The caller-supplied rule ID.
     Id,
+    /// The raw transform mask.
     Transform,
+    /// The text field and its literal or expression interpretation.
     Text(RuleKind),
 }
 
 impl RuleField {
+    /// Maps a field name to its role. Returns an error for an unknown key.
     pub fn parse(key: &str) -> Result<Self, &'static str> {
         match key {
             "id" => Ok(Self::Id),
@@ -71,6 +76,9 @@ impl Serialize for Rule<'_> {
     }
 }
 
+/// Writes accepted rules in ascending ID order. Each row preserves its
+/// original text, entry point, numeric transform mask and ID. Compiled
+/// indexes and thread-local query state are omitted.
 impl Serialize for Matcher {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_seq(self.compiled.rules())
@@ -84,6 +92,7 @@ impl<'de> Deserialize<'de> for RuleSpec<'static> {
 }
 
 // The transport reads typed values. This accumulator owns the row schema.
+/// Collects one table row in any field order before passing it to the builder.
 #[derive(Default)]
 pub struct RuleFields {
     id: Option<RuleId>,
@@ -100,14 +109,17 @@ fn set_once<T>(slot: &mut Option<T>, value: T, error: &'static str) -> Result<()
 }
 
 impl RuleFields {
+    /// Records the ID once. A second ID is a structural error.
     pub fn id(&mut self, value: RuleId) -> Result<(), &'static str> {
         set_once(&mut self.id, value, "duplicate id")
     }
 
+    /// Records the mask once. The compiler checks its bits during construction.
     pub fn transform(&mut self, value: u16) -> Result<(), &'static str> {
         set_once(&mut self.transform, value, "duplicate transform")
     }
 
+    /// Records exactly one text field. Rejects repeated or mixed text keys.
     pub fn text(&mut self, kind: RuleKind, value: String) -> Result<(), &'static str> {
         set_once(
             &mut self.pattern,
@@ -127,6 +139,7 @@ impl RuleFields {
     }
 
     #[cfg(feature = "bindings")]
+    /// Appends a complete row or reports a missing field without changing the builder.
     pub fn append(self, builder: &mut crate::MatcherBuilder<'static>) -> Result<(), &'static str> {
         builder.rules.push(self.finish()?);
         Ok(())
@@ -156,6 +169,30 @@ impl<'de> Visitor<'de> for RuleVisitor {
     }
 }
 
+/// Rebuilds a matcher from a sequence of rule objects with the `serde` feature.
+///
+/// Each object must contain `id`, `transform` and exactly one of `literal` or
+/// `expression`. A malformed object fails the entire load. After decoding,
+/// [`MatcherBuilder::build`](crate::MatcherBuilder::build) applies the same
+/// validation and duplicate-ID policy as for manually constructed rules.
+///
+/// # Examples
+///
+/// Round-trip a dictionary with `serde_json`. Only the accepted definitions
+/// are stored. The spelling of the original literal survives normalization.
+///
+/// ```rust
+/// use matcher_rs::{Matcher, RuleKind};
+///
+/// let rows = r#"[{"id":1,"transform":4,"literal":"AT&T"}]"#;
+/// let matcher: Matcher = serde_json::from_str(rows).unwrap();
+/// assert_eq!(matcher.find_any("at&t"), Some(1));
+/// let saved = serde_json::to_vec(&matcher).unwrap();
+/// let restored: Matcher = serde_json::from_slice(&saved).unwrap();
+/// let rule = restored.rule(1).unwrap();
+/// assert_eq!(rule.kind, RuleKind::Literal);
+/// assert_eq!(rule.text, "AT&T");
+/// ```
 impl<'de> Deserialize<'de> for Matcher {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         crate::MatcherBuilder {

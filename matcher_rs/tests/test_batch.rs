@@ -72,25 +72,30 @@ fn batches_preserve_input_order_and_agree_with_single_queries() {
 }
 
 #[test]
-fn large_batches_preserve_order_and_results() {
+fn batch_query_variants_agree_with_single_queries() {
     let matcher = matcher();
-    let texts: Vec<_> = (0..2048)
-        .map(|i| match i % 4 {
-            0 => "foo bar",
-            1 => "BAR",
-            2 => "none",
-            _ => "中foo bar veto",
-        })
+    let docs: Vec<_> = ["", "foo bar", "BAR", "none", "中foo bar veto"]
+        .into_iter()
+        .cycle()
+        .take(2051)
         .collect();
-    let exists = matcher.batch_is_match(&texts);
-    let all = matcher.batch_match_ids(&texts);
-    let any = matcher.batch_find_any(&texts);
-    let first = matcher.batch_find(&texts);
-    for (i, text) in texts.iter().enumerate() {
-        assert_eq!(exists[i], matcher.is_match(text));
-        assert_eq!(all[i], matcher.match_ids(text));
-        assert_eq!(any[i], matcher.find_any(text));
-        assert_eq!(first[i], matcher.find(text));
+    for n in [0, 1, 7, 8, 15, 16, 17, 32, 2048, docs.len()] {
+        let texts = &docs[..n];
+        let exists = matcher.batch_is_match(texts);
+        let ids = matcher.batch_match_ids(texts);
+        let any = matcher.batch_find_any(texts);
+        let first = matcher.batch_find(texts);
+        let all = matcher.batch_find_all(texts);
+        for (i, text) in texts.iter().enumerate() {
+            assert_eq!(exists[i], matcher.is_match(text));
+            assert_eq!(ids[i], matcher.match_ids(text));
+            assert_eq!(any[i].is_some(), exists[i]);
+            if let Some(id) = any[i] {
+                assert!(ids[i].contains(&id));
+            }
+            assert_eq!(first[i], matcher.find(text));
+            assert_eq!(all[i], matcher.find_all(text));
+        }
     }
 }
 
@@ -133,56 +138,9 @@ fn independent_documents_preserve_overlaps_and_reset_seen_rules() {
         let exists = matcher.batch_is_match(docs);
         let all = matcher.batch_match_ids(docs);
         assert_eq!((exists.len(), all.len()), (n, n));
-        #[cfg(feature = "parallel")]
-        {
-            assert_eq!(matcher.par_batch_is_match(docs), exists);
-            assert_eq!(matcher.par_batch_match_ids(docs), all);
-        }
         for (i, text) in docs.iter().enumerate() {
             assert_eq!(exists[i], matcher.is_match(text), "n={n} i={i}");
             assert_eq!(all[i], matcher.match_ids(text), "n={n} i={i}");
         }
-    }
-}
-
-#[cfg(feature = "parallel")]
-#[test]
-fn batches_work_in_single_and_multi_worker_pools() {
-    for workers in [1, 4] {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(workers)
-            .build()
-            .unwrap();
-        pool.install(|| {
-            large_batches_preserve_order_and_results();
-            independent_documents_preserve_overlaps_and_reset_seen_rules();
-
-            let matcher = matcher();
-            let docs: Vec<_> = ["", "foo bar", "BAR", "none", "中foo bar veto"]
-                .into_iter()
-                .cycle()
-                .take(2051)
-                .collect();
-            for n in [0, 1, 7, 8, 15, 16, 17, 32, docs.len()] {
-                let docs = &docs[..n];
-                assert_eq!(
-                    matcher.par_batch_is_match(docs),
-                    matcher.batch_is_match(docs)
-                );
-                assert_eq!(
-                    matcher.par_batch_match_ids(docs),
-                    matcher.batch_match_ids(docs)
-                );
-                assert_eq!(
-                    matcher.par_batch_find_any(docs),
-                    matcher.batch_find_any(docs)
-                );
-                assert_eq!(
-                    matcher.par_batch_find_all(docs),
-                    matcher.batch_find_all(docs)
-                );
-                assert_eq!(matcher.par_batch_find(docs), matcher.batch_find(docs));
-            }
-        });
     }
 }

@@ -8,6 +8,17 @@ target_dir := absolute_path(if runner == "cargo" { env_var_or_default("CARGO_TAR
 native_dir := target_dir / 'release'
 compile := 'env CARGO_TARGET_DIR=' + quote(target_dir) + ' ' + quote(runner)
 
+# Keep plain Cargo available to contributors without cargo-nextest.
+test_runner := if runner != "cargo" {
+    "test --fast"
+} else if env_var_or_default("NEXTEST_PROFILE", "") == "ci" {
+    "nextest run"
+} else if `command -v cargo-nextest || true` != "" {
+    "nextest run"
+} else {
+    "test"
+}
+
 check:
     {{compile}} check --locked --workspace --all-targets --all-features
 
@@ -82,13 +93,15 @@ build-py: python-env
 
 build: build-java build-py
 
-test-quick *args:
-    {{compile}} test --locked -p matcher_rs --lib --tests {{args}}
+test-quick:
+    {{compile}} {{test_runner}} --locked -p matcher_rs --lib --tests
 
-test-rs *args:
-    {{compile}} test --locked -p matcher_rs {{args}}
-    {{compile}} test --locked -p matcher_rs --features serde {{args}}
-    {{compile}} test --locked --workspace --all-features {{args}}
+test-rs: (_suite "-p matcher_rs") (_suite "-p matcher_rs --features serde") (_suite "--workspace --all-features")
+
+# Parallel runners need a separate doctest pass. Plain cargo test includes it.
+_suite flags:
+    {{compile}} {{test_runner}} --locked {{flags}}
+    @if [ {{quote(test_runner)}} != test ]; then {{compile}} test --doc --locked {{flags}}; fi
 
 test: test-rs test-bindings test-scripts
 
@@ -101,8 +114,12 @@ test-scripts:
 test-py: build-py
     cd matcher_py && uv run --no-sync python -I -m pytest
 
-test-java: build-java
-    cd matcher_java && ./mvnw -Dmatcher.native.dir={{quote(native_dir)}} test
+test-java: (_java "test")
+
+package-java: (_java "package")
+
+_java goal: build-java
+    cd matcher_java && ./mvnw -Dmatcher.native.dir={{quote(native_dir)}} {{goal}}
 
 bench:
     python3 scripts/bench.py --runner {{quote(runner)}} --target-dir {{quote(target_dir)}}
@@ -124,26 +141,25 @@ bench-corpus *args:
     python3 scripts/prepare_bench.py
     {{compile}} bench --locked -p matcher_rs --features diagnostics --bench suite -- --focus corpus-dev {{args}}
 
-bench-corpus-parallel *args:
-    python3 scripts/prepare_bench.py
-    {{compile}} bench --locked -p matcher_rs --features parallel,diagnostics --bench suite -- --focus corpus-dev {{args}}
-
 bench-batch *args:
+    {{compile}} bench --locked -p matcher_rs --features diagnostics --bench suite -- --focus batch {{args}}
+
+bench-scaling *args:
     python3 scripts/prepare_bench.py
-    {{compile}} bench --locked -p matcher_rs --features parallel,diagnostics --bench suite -- --focus batch {{args}}
+    {{compile}} bench --locked -p matcher_rs --features diagnostics --bench suite -- --focus scaling {{args}}
 
 diagnose case query='match_ids_into':
     python3 scripts/prepare_bench.py
-    {{compile}} run --locked --profile bench -p matcher_rs --features parallel,instrumentation --example diagnose -- {{quote(case)}} {{quote(query)}}
+    {{compile}} run --locked --profile bench -p matcher_rs --features instrumentation --example diagnose -- {{quote(case)}} {{quote(query)}}
 
 profile-memory case query='match_ids_into':
     python3 scripts/prepare_bench.py
-    {{compile}} run --locked --profile bench -p matcher_rs --features parallel,diagnostics --example memory -- {{quote(case)}} {{quote(query)}}
+    {{compile}} run --locked --profile bench -p matcher_rs --features diagnostics --example memory -- {{quote(case)}} {{quote(query)}}
 
 [private]
 build-profiler:
     python3 scripts/prepare_bench.py
-    env CARGO_PROFILE_BENCH_DEBUG=2 {{compile}} build --locked --profile bench -p matcher_rs --features parallel,diagnostics --example profile
+    env CARGO_PROFILE_BENCH_DEBUG=2 {{compile}} build --locked --profile bench -p matcher_rs --features diagnostics --example profile
 
 profile case query='match_ids_into' seconds='3': build-profiler
     python3 scripts/profile_run.py {{quote(target_dir / 'release/examples/profile')}} {{quote(case)}} {{quote(query)}} {{quote(seconds)}}

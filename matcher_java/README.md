@@ -18,7 +18,7 @@ Run `just test-java` to build and exercise the JNI library. Both Java recipes
 write the selected native library path to `target/matcher-java.args` for VS Code.
 Run `just build-java` again after switching backends or changing target directories.
 
-For a local JAR, run `cd matcher_java && ./mvnw package -DskipTests`. The JAR
+Run `just package-java` to build the JNI library, run tests and package a local JAR. The JAR
 contains only Java classes. From the repository root, start Java with
 `java @target/matcher-java.args` followed by your classpath and main class.
 For other deployments, set `-Djava.library.path` to the JNI library directory.
@@ -39,8 +39,9 @@ for each ID wins. Building with no valid rules fails. IDs must fit an unsigned
 malformed text fail at the binding boundary. A malformed JSON row rejects
 the table. In-range masks with unknown bits or conflicting modes are skipped
 during compilation. Malformed tables, empty builds and entirely invalid rule
-sets raise `IllegalArgumentException`. Index construction failures and access
-after close raise `IllegalStateException`.
+sets raise `IllegalArgumentException`. Index construction failures and queries on
+a closed matcher raise `IllegalStateException`. Serializing a closed matcher
+raises `NotSerializableException`. Repeated calls to `close()` are safe.
 
 ```java
 import com.matcherjava.Matcher;
@@ -92,6 +93,10 @@ Batch results preserve input order. Each batch uses one JNI call. UTF-8 strings
 are length-prefixed and packed into a single buffer up to 1 MiB. Larger batches
 use individual byte arrays. Concurrent queries are supported, and closing waits
 for active native calls to finish.
+
+Unlike 0.15.5, a batch processes its rows on the calling thread without
+an internal Rayon pool. To use multiple cores, submit separate batches
+to your own worker pool. Workers can share one matcher.
 
 Use `MatcherBuilder.addLiteral(id, transform, text)` to treat operators as text.
 See the [expression and transform contract](../matcher_rs/README.md#literal-text-and-rule-expressions).

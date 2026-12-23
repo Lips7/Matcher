@@ -5,12 +5,47 @@ pub(crate) use boundary::{Guard, UNCONDITIONAL};
 
 use crate::views::Transform;
 
+/// The reason a literal or expression was rejected during compilation.
+///
+/// A malformed alternative invalidates its entire rule. Other valid rules
+/// can still build a matcher. When none survive, inspect
+/// [`MatcherError::InvalidRule`](crate::MatcherError::InvalidRule) for the
+/// rule ID and this reason. Include a wildcard arm when matching this enum
+/// to allow new diagnostics in later versions.
+///
+/// # Examples
+///
+/// Normalization can turn two different spellings into a contradiction.
+///
+/// ```rust
+/// use matcher_rs::{Matcher, MatcherError, RuleError, Transform};
+///
+/// let result = Matcher::builder()
+///     .add_expression(5, Transform::NORMALIZE, "A~a")
+///     .build();
+/// assert!(matches!(result, Err(MatcherError::InvalidRule {
+///     id: 5, reason: RuleError::Unsatisfiable,
+/// })));
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RuleError {
+    /// An empty literal, an empty branch such as `a||b`, or a boundary
+    /// marker with no text to guard.
     EmptyAlternative,
+    /// Malformed or out-of-range count, reversed bounds, `{0,}`, or a count
+    /// attached to a veto. A finite maximum must be less than [`u32::MAX`]
+    /// so the next occurrence can signal overflow of the allowed count.
     InvalidCount,
+    /// The compiler proved a conflict between required and forbidden hits
+    /// or incompatible occurrence limits, as in `a|b~a~b` or `x{2}&x{1}`.
+    /// Validation does not attempt a general satisfiability proof.
     Unsatisfiable,
+    /// No segment requires a hit. A veto such as `~draft` or an upper bound
+    /// such as `draft{0,2}` needs a positive condition alongside it.
     MissingPositiveSegment,
+    /// A nonempty alternative became empty after its rule transforms,
+    /// for example a lone combining accent under [`Transform::DIACRITIC`].
     EmptyTransformedLiteral,
 }
 

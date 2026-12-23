@@ -70,10 +70,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - working-directory: matcher_py
+      - name: Build and install the source distribution
         run: |
-          python -m pip install 'maturin>=1,<2'
-          maturin sdist --out dist
+          python -m pip install 'maturin>=1.10,<2'
+          scripts/build-sdist.sh
+          python -m pip wheel --no-cache-dir --no-deps --no-build-isolation \
+            --config-settings=build-args=--locked --wheel-dir "$RUNNER_TEMP/sdist-wheel" matcher_py/dist/*.tar.gz
+          python -I scripts/smoke_wheel.py "$RUNNER_TEMP/sdist-wheel"
       - uses: actions/upload-artifact@v4
         with:
           name: python-sdist
