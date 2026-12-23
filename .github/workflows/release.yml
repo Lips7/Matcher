@@ -12,47 +12,33 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      checks: read
     timeout-minutes: 30
     outputs:
-      reuse: ${{ steps.lookup.outputs.reuse }}
+      run_id: ${{ steps.lookup.outputs.run_id }}
     steps:
-      - name: Check master Tests for this exact commit
-        id: lookup
+      - id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs"
-          query="branch=master&event=push&head_sha=$GITHUB_SHA&per_page=1"
-          while true; do
-            runs=$(gh api "$endpoint?$query")
-            if jq -e '.total_count == 0 and .workflow_runs == []' <<<"$runs" >/dev/null; then
-              echo "No master run for $GITHUB_SHA. Running Tests here."
-              echo "reuse=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            run=$(jq -ce --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
-              .workflow_runs[0] | select(.head_sha == $sha and .head_branch == "master"
-                and .event == "push" and .head_repository.full_name == $repo)
-            ' <<<"$runs")
-            jq -r '"\(.html_url)  \(.conclusion // .status)"' <<<"$run"
-            if jq -e '.status == "completed"' <<<"$run" >/dev/null; then
-              jq -e '.conclusion == "success"' <<<"$run" >/dev/null || exit 1
-              echo "reuse=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            sleep 20
-          done
+          id=$(gh run list --workflow test.yml --branch master --event push \
+            --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+          if [[ -n "$id" ]]; then
+            gh run watch "$id" --exit-status --interval 20
+          fi
 
   tests:
     needs: test_status
-    if: needs.test_status.outputs.reuse == 'false'
+    if: needs.test_status.outputs.run_id == ''
     uses: ./.github/workflows/test.yml
 
   verify:
     needs: [test_status, tests]
     if: >-
       !cancelled() && needs.test_status.result == 'success' &&
-      (needs.test_status.outputs.reuse == 'true' || needs.tests.result == 'success')
+      (needs.test_status.outputs.run_id != '' || needs.tests.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -133,11 +119,8 @@ jobs:
           pattern: python-*
           merge-multiple: true
           path: dist
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-      - run: python -m pip install twine
-      - run: python -m twine check --strict dist/*
+      - uses: astral-sh/setup-uv@v7
+      - run: uvx twine check --strict dist/*
       - uses: actions/upload-artifact@v6
         with:
           name: checked-distributions
@@ -162,11 +145,6 @@ jobs:
         with:
           name: checked-distributions
           path: dist
-      - uses: actions/setup-python@v6
+      - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          python-version: '3.13'
-      - run: python -m pip install twine
-      - run: python -m twine upload dist/*
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+          password: ${{ secrets.PYPI_API_TOKEN }}
