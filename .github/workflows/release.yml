@@ -62,8 +62,13 @@ jobs:
           - { runner: ubuntu-latest, target: x86_64, kind: musllinux }
           - { runner: ubuntu-24.04-arm, target: aarch64, kind: musllinux }
           - { runner: windows-latest, target: x64, kind: windows }
+          - &windows-arm { runner: windows-11-arm, target: aarch64, kind: windows }
           - { runner: macos-15, target: aarch64, kind: macos }
         python: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
+        # Native Windows ARM64 interpreters start at CPython 3.11.
+        exclude:
+          - { platform: *windows-arm, python: '3.9' }
+          - { platform: *windows-arm, python: '3.10' }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -75,7 +80,7 @@ jobs:
           working-directory: matcher_py
           target: ${{ matrix.platform.target }}
           manylinux: ${{ matrix.platform.kind == 'musllinux' && 'musllinux_1_2' || 'auto' }}
-          args: --release --locked --out dist -i python${{ matrix.python }}
+          args: --release --locked --out dist -i python${{ runner.os == 'Linux' && matrix.python || '' }}
           rust-toolchain: stable
           sccache: 'true'
       - if: matrix.platform.kind != 'musllinux'

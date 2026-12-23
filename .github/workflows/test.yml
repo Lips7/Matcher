@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+        runner: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
@@ -43,6 +43,13 @@ jobs:
       - uses: taiki-e/install-action@nextest
       - uses: extractions/setup-just@v4
       - run: just lint-rs test-rs
+      # The verify job already exercises Python on Linux x64.
+      - if: matrix.runner != 'ubuntu-latest'
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.13'
+      - if: matrix.runner != 'ubuntu-latest'
+        run: just test-py
 
   corpus:
     runs-on: ubuntu-latest
