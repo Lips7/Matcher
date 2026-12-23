@@ -150,7 +150,7 @@ impl Matcher {
             observe!(LiteralQueries);
             let start = output.len();
             LITERAL_BITS.with_borrow_mut(|bits| {
-                self.compiled.plain_positions(text, rules, bits, output);
+                rules.plain_positions(text, bits, output);
             });
             if let Some(extra) = &rules.remainder
                 && (!rules.covered || output.len() > start)

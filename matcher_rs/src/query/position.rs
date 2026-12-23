@@ -6,7 +6,7 @@ use std::{
 use super::Scratch;
 use crate::{
     Match,
-    compiler::{Compiled, Group, LocalRuleIndex, RuleIndex, SegmentIndex},
+    compiler::{Compiled, Group, LocalRuleIndex, RuleIndex, SegmentIndex, Stream},
     views::{Projected, Transform},
 };
 
@@ -244,11 +244,8 @@ impl Compiled {
                         );
                     }
                 };
-                let pair = group.stream_pair(&mut groups);
-                if let Some((next, dfa, other)) = pair
-                    && !text.is_ascii()
-                {
-                    groups.next();
+                let stream = group.exhaustive_stream::<true>(text, &mut groups);
+                if let Stream::Pair(next, dfa, other) = stream {
                     let base = group.literal_count();
                     let mut remaining = base + next.literal_count();
                     let mut seen = super::Seen::new(remaining, &mut scratch.patterns);
@@ -278,11 +275,7 @@ impl Compiled {
                     );
                     continue;
                 }
-                // A long ASCII pair can compact Delete with source spans
-                // and scan both views in lanes. Keep short scans allocation-free.
-                if (pair.is_none() || text.len() < crate::search::MIN_BLOCK_BYTES)
-                    && let Some(dfa) = group.stream_dfa::<false>(text)
-                {
+                if let Stream::Single(dfa) = stream {
                     visit_stream_ranges(
                         group,
                         dfa,

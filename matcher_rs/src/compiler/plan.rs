@@ -46,10 +46,7 @@ impl ExistencePlan {
         } else if !literal_exists {
             ExistencePlan::General
         } else if let [delete, normalize] = groups
-            && delete.pipeline == Transform::DELETE
-            && normalize.pipeline == Transform::NORMALIZE
-            && matches!(delete.plan, GroupPlan::Stream)
-            && matches!(normalize.plan, GroupPlan::Stream)
+            && delete.paired_dfas(normalize).is_some()
         {
             ExistencePlan::StreamPair
         } else if groups.len() > 1
@@ -222,12 +219,6 @@ impl Compiled {
             }
             _ => None,
         }
-    }
-
-    #[inline]
-    pub(crate) fn use_stream_pair(&self, text: &str) -> bool {
-        matches!(self.existence_plan, ExistencePlan::StreamPair)
-            && text.len() >= crate::search::MIN_BLOCK_BYTES
     }
 
     #[inline]

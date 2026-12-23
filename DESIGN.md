@@ -9,6 +9,35 @@ The caller controls parallelism.
 
 ## Architecture
 
+### Where decisions belong
+
+| Question | Owner |
+| --- | --- |
+| What do the rules prove about legal scans? | [Group compilation](matcher_rs/src/compiler/group.rs) |
+| Which evidence can settle this query? | [Query plans](matcher_rs/src/compiler/plan.rs) |
+| Can transformed groups share a scan on this input? | [Stream selection](matcher_rs/src/compiler/stream.rs) |
+| Which index and scan kernel suit these literals? | [Search](matcher_rs/src/search/plan.rs) |
+| How do packed literals produce IDs and ranges? | [Packed queries](matcher_rs/src/query/literals/plain.rs) |
+| How do transformed groups combine evidence? | [Literal IDs](matcher_rs/src/query/literals.rs) and [positions](matcher_rs/src/query/position.rs) |
+
+Keep a decision with the module that has the facts to make it. Compile
+dictionary facts once. Defer input-dependent costs to the point of use.
+A sample may choose between equivalent scans. Only a proof may skip work
+that could change the result. Keep shared choices behind one function and
+keep goal-specific stopping and output rules with their consumers.
+
+Use a parent Rust file for the shared types and entry points. Split out a
+child module when it owns a cohesive decision or algorithm. Keep tests of
+observable behavior in `matcher_rs/tests` and private invariant tests local.
+
+Tune on development inputs and freeze the candidate before checking holdout.
+Both splits reuse dictionaries and long-text sources. To assess generalization,
+reserve a new source and independently chosen rules. Report short messages and
+long documents separately. Synthetic edits and concatenated messages exercise
+specific costs without implying a frequency in production.
+
+### Data flow
+
 ```mermaid
 flowchart LR
     R[Rules and transform flags] --> C[Compiler]
@@ -516,15 +545,10 @@ On long inputs, an ASCII sample in the middle favors the existing parallel
 lanes for exhaustive Normalize queries and for Delete when the sample
 contains no deletions. Sampling affects only plan selection.
 
-For a standalone Normalize scan on inputs at least one block long, the
-planner checks 128 bytes from the midpoint for existence and `find_any`.
-Any non-ASCII byte there favors streaming, which can stop at the first
-unconditional subscriber. All-ID queries check 64-byte windows instead.
-Streaming requires non-ASCII bytes at the midpoint and at either quarter
-point. An isolated edit in English text leaves the parallel lanes available.
-A leading ASCII title does not decide the plan for the whole document.
-The stream needs neither
-a normalized buffer nor source ranges and can stop within an expansion.
+For standalone Normalize scans on inputs at least one block long, existence,
+`find_any` and all-ID queries share one 128-byte midpoint sample. A non-ASCII
+byte favors streaming. The stream needs neither a normalized buffer nor
+source ranges. A witness query can stop within an expansion.
 
 Adjacent Delete and Normalize groups with streaming DFAs can share
 one UTF-8 traversal. A deleted byte leaves the Delete state unchanged

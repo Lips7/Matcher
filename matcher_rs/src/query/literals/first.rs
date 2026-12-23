@@ -264,7 +264,7 @@ impl Compiled {
         if crate::views::NORMALIZE_NONEMPTY
             && self.use_stream_pair(text)
             && let [delete, normalize] = self.groups.as_slice()
-            && let (Some(d), Some(n)) = (delete.index.dfa(), normalize.index.dfa())
+            && let Some((d, n)) = delete.paired_dfas(normalize)
         {
             let _: ControlFlow<()> =
                 Transform::scan_pair::<true, _>(d, n, text, |stage, pattern, prefix, skip, len| {

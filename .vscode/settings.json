@@ -1,9 +1,0 @@
-{
-    "java.test.config": [
-        {
-            "name": "MatcherJavaConfig",
-            "vmArgs": ["@${workspaceFolder}/target/matcher-java.args"]
-        }
-    ],
-    "java.test.defaultConfig": "MatcherJavaConfig"
-}

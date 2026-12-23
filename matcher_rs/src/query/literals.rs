@@ -1,13 +1,14 @@
 mod first;
+mod plain;
 
 use std::ops::ControlFlow;
 
 pub(super) use first::visit_first_literal;
 
-use super::seen::{Bitmap, LiteralBits, Seen};
+use super::seen::{LiteralBits, Seen};
 use crate::{
     RuleId,
-    compiler::{Compiled, LiteralHit, PackedRules, PlainIndex},
+    compiler::{Compiled, LiteralHit, Stream},
     views::Transform,
 };
 
@@ -29,161 +30,10 @@ impl Transform {
     }
 }
 
-#[inline(never)]
-fn visit_plain(
-    rules: &PackedRules,
-    text: &str,
-    bitmap: &mut Bitmap,
-    emit: &mut dyn FnMut(RuleId, std::ops::Range<usize>),
-) {
-    // Pattern indices are dense. Each has one fixed literal, so its first
-    // end is also its first start and both output shapes share deduplication.
-    if rules.len() <= 64
-        && let PlainIndex::Search { index, .. } = &rules.scan
-    {
-        let mut missing = u64::MAX >> (64 - rules.len());
-        let _: ControlFlow<()> = index.exhaustive(text, |id, span| {
-            let bit = 1u64 << id;
-            if missing & bit != 0 {
-                missing &= !bit;
-                emit(rules.id(id), span);
-                if missing == 0 {
-                    return ControlFlow::Break(());
-                }
-            }
-            ControlFlow::Continue(())
-        });
-        return;
-    }
-    let mut seen = Seen::new(rules.len(), bitmap);
-    let mut delivered = 0;
-    let hit = |id, span| {
-        if seen.insert(id) {
-            delivered += 1;
-            emit(rules.id(id), span);
-            if delivered == rules.len() {
-                return ControlFlow::Break(());
-            }
-        }
-        ControlFlow::Continue(())
-    };
-    scan_plain(rules, text, hit);
-}
-
-fn scan_plain(
-    rules: &PackedRules,
-    text: &str,
-    hit: impl FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()>,
-) {
-    let _ = match &rules.scan {
-        PlainIndex::Split(s) => s.visit(rules, text, hit),
-        PlainIndex::Prefix(prefix) => prefix.visit(rules, text, hit),
-        PlainIndex::Search {
-            index,
-            ascii: Some(ascii),
-            ..
-        } if text.len() >= crate::search::MIN_BLOCK_BYTES => index.visit_mixed(ascii, text, hit),
-        PlainIndex::Search { index, .. } => index.exhaustive(text, hit),
-    };
-}
-
-// The output itself holds the current row's evidence. Stale offsets
-// from earlier queries are harmless because the ID must also match.
-fn derive_results<T: Copy>(
-    rules: &PackedRules,
-    text: &str,
-    bits: &mut LiteralBits,
-    output: &mut Vec<T>,
-    make: impl Fn(RuleId, std::ops::Range<usize>) -> T,
-    read: impl Fn(T) -> (RuleId, std::ops::Range<usize>),
-) {
-    let start = output.len();
-    let n = rules.len();
-    let rows = &mut bits.rows;
-    bits.nominees.clear();
-    if rows.len() < n {
-        rows.resize(n, 0);
-    }
-    let lookup = |rows: &[u32], hits: &[T], pattern: usize| {
-        let (id, span) = read(*hits.get(rows[pattern] as usize)?);
-        (id == rules.id(pattern)).then_some(span)
-    };
-    scan_plain(rules, text, |pattern, span| {
-        if lookup(rows, &output[start..], pattern).is_none() {
-            rows[pattern] = (output.len() - start) as u32;
-            let mut link = rules.heads[pattern];
-            while link != 0 {
-                bits.nominees.push(link - 1);
-                link = rules.derived[(link - 1) as usize].next;
-            }
-            output.push(make(rules.id(pattern), span));
-            if output.len() - start == n {
-                return ControlFlow::Break(());
-            }
-        }
-        ControlFlow::Continue(())
-    });
-    let end = output.len();
-    'rule: for &index in &bits.nominees {
-        let i = index as usize;
-        let rule = &rules.derived[i];
-        let get = |&term: &u32| lookup(rows, &output[start..end], term as usize);
-        let (required, veto) = rule.terms.split_at(rule.positive);
-        let mut span = get(&required[0]).expect("the anchor nominated this rule");
-        for term in &required[1..] {
-            let Some(hit) = get(term) else {
-                continue 'rule;
-            };
-            span.start = span.start.min(hit.start);
-            span.end = span.end.max(hit.end);
-        }
-        if !veto.iter().any(|term| get(term).is_some()) {
-            output.push(make(rules.id(n + i), span));
-        }
-    }
-}
-
 impl Compiled {
-    pub(crate) fn plain_positions(
-        &self,
-        text: &str,
-        rules: &PackedRules,
-        bits: &mut LiteralBits,
-        output: &mut Vec<crate::Match>,
-    ) {
-        if !rules.derived.is_empty() {
-            return derive_results(
-                rules,
-                text,
-                bits,
-                output,
-                |id, span| crate::Match {
-                    id,
-                    start: span.start,
-                    end: span.end,
-                },
-                |hit| (hit.id, hit.start..hit.end),
-            );
-        }
-        visit_plain(rules, text, &mut bits.rules, &mut |id, span| {
-            output.push(crate::Match {
-                id,
-                start: span.start,
-                end: span.end,
-            });
-        });
-    }
-
     pub(crate) fn any_literal(&self, text: &str) -> Option<RuleId> {
         if let Some(rules) = self.plain_rules() {
-            return match &rules.scan {
-                PlainIndex::Split(s) => s.any(rules, text),
-                PlainIndex::Prefix(prefix) => prefix.first(rules, text).map(|hit| hit.id),
-                PlainIndex::Search { index, early, .. } => early
-                    .as_ref()
-                    .map_or_else(|| index.any_pattern(text), |i| i.any(index, text))
-                    .map(|id| rules.id(id)),
-            };
+            return rules.any_id(text);
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
@@ -204,7 +54,7 @@ impl Compiled {
             if group.single_literal_proof() {
                 return group.literal_exists(text).then(|| group.rules[0].0);
             }
-            if let Some(dfa) = group.normalize_id_dfa::<true>(text) {
+            if let Some(dfa) = group.normalize_id_dfa(text) {
                 return group.first_normalized_rule(dfa, text);
             }
             if let Some(rule) = group.early_literal_rule(text) {
@@ -234,29 +84,7 @@ impl Compiled {
         output: &mut Vec<RuleId>,
     ) {
         if let Some(rules) = self.plain_rules() {
-            if !rules.derived.is_empty() {
-                return derive_results(rules, text, bits, output, |id, _| id, |id| (id, 0..0));
-            }
-            if text.len() >= crate::search::MIN_BLOCK_BYTES
-                && rules.len() > 64
-                && let PlainIndex::Search { index, .. } = &rules.scan
-                && let Some(blocks) = index.plain_blocks(text)
-            {
-                let mut seen = Seen::new(rules.len(), &mut bits.rules);
-                let mut remaining = rules.len();
-                let _ = blocks.visit_ids(|id| {
-                    if seen.insert(id) {
-                        output.push(rules.id(id));
-                        remaining -= 1;
-                        if remaining == 0 {
-                            return ControlFlow::Break(());
-                        }
-                    }
-                    ControlFlow::Continue(())
-                });
-                return;
-            }
-            return visit_plain(rules, text, &mut bits.rules, &mut |id, _| output.push(id));
+            return rules.all_ids(text, bits, output);
         }
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof()
@@ -274,12 +102,8 @@ impl Compiled {
         let mut delivered = 0usize;
         let mut groups = self.query_groups(text).peekable();
         while let Some(group) = groups.next() {
-            if let Some((next, delete, normalize)) = group.stream_pair(&mut groups)
-                // ASCII views can use compaction and independent lane scans.
-                // Even one non-ASCII edit can force a full transformed buffer.
-                && !text.is_ascii()
-            {
-                groups.next();
+            let stream = group.exhaustive_stream::<false>(text, &mut groups);
+            if let Stream::Pair(next, delete, normalize) = stream {
                 let limit = delivered
                     .saturating_add(group.rules.len())
                     .saturating_add(next.rules.len())
@@ -369,7 +193,7 @@ impl Compiled {
                     }
                     ControlFlow::Continue(())
                 };
-                if let Some(dfa) = group.normalize_id_dfa::<false>(text) {
+                if let Stream::Single(dfa) = stream {
                     observe!(FusedIdScans);
                     let _ = Transform::scan_normalize_ids(dfa, text, |pattern| {
                         visit(group.literal_hit(pattern))

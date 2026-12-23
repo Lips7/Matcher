@@ -7,6 +7,7 @@ mod plain;
 mod plan;
 #[cfg(feature = "instrumentation")]
 pub(crate) mod report;
+mod stream;
 #[cfg(feature = "serde")]
 pub(crate) mod table;
 
@@ -17,6 +18,7 @@ use input::InputPlan;
 pub(crate) use masked::RuleMasks;
 pub(crate) use plain::{PackedRules, PlainIndex};
 use plan::{EvaluationPlan, ExistencePlan};
+pub(crate) use stream::Stream;
 
 use crate::{
     MatcherError, RuleId,

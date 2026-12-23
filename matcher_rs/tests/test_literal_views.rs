@@ -52,6 +52,12 @@ fn long_normalized_ids_preserve_shared_subscribers() {
             None => assert!(expected.is_empty(), "{input}"),
         }
     }
+    // An isolated expansion in an ASCII document must still deliver
+    // every subscriber, including overlapping literals.
+    let padding = "x".repeat(4096);
+    let mut ids = matcher.match_ids(&format!("{padding}ﬃ{padding}"));
+    ids.sort_unstable();
+    assert_eq!(ids, [0, 42, u32::MAX]);
 }
 
 #[test]
