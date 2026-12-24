@@ -1,7 +1,5 @@
 use std::ops::ControlFlow;
 
-use aho_corasick::{Input, automaton::OverlappingState};
-
 use super::{Backend, Index};
 
 /// A byte range and its index in the search dictionary.
@@ -146,9 +144,7 @@ impl Index {
                 } else {
                     match index {
                         Backend::Dfa(dfa) => dfa.earliest(text.as_bytes(), offset),
-                        Backend::Ac(ac) => {
-                            earliest_automaton(ac, Input::new(text).range(offset..), *max_len)
-                        }
+                        Backend::General(dfa) => dfa.earliest(text.as_bytes(), offset),
                     }
                 }
             }
@@ -169,30 +165,6 @@ impl Index {
             _ => earliest_scan(self, text),
         }
     }
-}
-
-fn earliest_automaton(
-    ac: &aho_corasick::AhoCorasick,
-    mut input: Input<'_>,
-    max_len: usize,
-) -> Option<Hit> {
-    let mut state = OverlappingState::start();
-    let mut best: Option<Hit> = None;
-    loop {
-        ac.find_overlapping(input.clone(), &mut state);
-        let Some(hit) = state.get_match() else { break };
-        let candidate = Hit::new(hit.start(), hit.end(), hit.pattern().as_usize());
-        if best.is_none_or(|prior| candidate.span() < prior.span()) {
-            best = Some(candidate);
-        }
-        let start = best?.start;
-        if start == 0 || hit.end() >= start.saturating_add(max_len) {
-            break;
-        }
-        // A better start must be at most start - 1, so its end is bounded.
-        input.set_end(input.end().min(start.saturating_add(max_len - 1)));
-    }
-    best
 }
 
 fn refine_first(index: &Index, text: &str, span: std::ops::Range<usize>, id: usize) -> Hit {

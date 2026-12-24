@@ -158,15 +158,14 @@ fn folded_budget_accounts_for_uppercase_classes() {
 }
 #[test]
 fn requested_kind_and_fallback_preserve_hits() {
-    use aho_corasick::{AhoCorasick, AhoCorasickKind};
+    use aho_corasick::AhoCorasick;
 
     use crate::search::Index;
 
     let words: Vec<_> = (0..128).map(|i| format!("word{i}")).collect();
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
     let index = Index::build(&refs, false).unwrap();
-    assert!(matches!(&index, Index::Automaton { index, .. }
-        if index.kind() == AhoCorasickKind::DFA));
+    assert!(index.dfa().is_some());
     let reference = AhoCorasick::new(&refs).unwrap();
     for text in ["word123word12", "🙂word0 word127", "missing"] {
         assert_eq!(index.is_match(text), reference.is_match(text));

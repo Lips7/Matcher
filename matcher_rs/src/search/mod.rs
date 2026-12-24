@@ -1,6 +1,5 @@
 use std::ops::{ControlFlow, Range};
 
-use aho_corasick::{AhoCorasickBuilder, MatchKind};
 use memchr::memmem::Finder;
 
 use crate::MatcherError;
@@ -123,14 +122,12 @@ impl Index {
         if let Some(index) = selected {
             return Ok(index);
         }
-        let ac = AhoCorasickBuilder::new()
-            .match_kind(MatchKind::Standard)
-            .ascii_case_insensitive(ascii_folded)
-            .build(literals)
-            .map_err(|error| MatcherError::AutomatonBuild {
-                reason: error.to_string(),
-            })?;
-        Ok(Self::automaton(literals, Backend::Ac(ac)))
+        let table = dense::General::build(literals, ascii_folded).ok_or_else(|| {
+            MatcherError::AutomatonBuild {
+                reason: "dictionary exceeds the transition table capacity".to_owned(),
+            }
+        })?;
+        Ok(Self::automaton(literals, Backend::General(Box::new(table))))
     }
 
     // Optional indexes must fit the DFA budget and support interleaved

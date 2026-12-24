@@ -20,6 +20,7 @@ impl Patterns<'_> {
 
 pub(crate) struct PrefixIndex {
     long_filter: bool,
+    shared: Option<Box<memchr::memmem::Finder<'static>>>,
     filter: Box<[u64]>,
     heads: Box<[u32]>,
     next: Box<[u32]>,
@@ -53,7 +54,6 @@ impl PrefixIndex {
             return None;
         }
         // A shared suffix can reject a whole document with one search.
-        // With few distinct starts the character automaton stays cache-hot.
         let last = words[0].chars().next_back()?;
         if words.iter().all(|word| word.ends_with(last)) {
             return None;
@@ -69,9 +69,7 @@ impl PrefixIndex {
         let long_filter = initials < target;
         // With clustered initials, require diverse pairs and probe nine
         // bytes to reject near misses that share the first two scalars.
-        if long_filter
-            && (initials < 128 || words.iter().any(|w| w.len() < 9) || distinct(6) < target)
-        {
+        if long_filter && (words.iter().any(|w| w.len() < 9) || distinct(6) < target) {
             return None;
         }
         let size = words.len().checked_next_power_of_two()?;
@@ -80,6 +78,9 @@ impl PrefixIndex {
         }
         let mut result = Self {
             long_filter,
+            shared: (initials == 1).then(|| {
+                Box::new(memchr::memmem::Finder::new(&words[0].as_bytes()[..3]).into_owned())
+            }),
             filter: vec![0; size / 2].into_boxed_slice(),
             heads: vec![0; size * 16].into_boxed_slice(),
             // Global ordinals keep verification identical for split and pure indexes.
@@ -182,6 +183,17 @@ impl PrefixIndex {
             }
             ControlFlow::Continue(())
         };
+        // A three-byte UTF-8 scalar cannot overlap itself. Its occurrences
+        // enumerate all candidate starts without probing unrelated bytes.
+        if let Some(shared) = &self.shared {
+            for pos in shared.find_iter(&bytes[..bytes.len().saturating_sub(WIDTH - 3)]) {
+                let key = probe(&bytes[pos..]);
+                if self.possible(key) != 0 {
+                    verify(pos, key)?;
+                }
+            }
+            return ControlFlow::Continue(());
+        }
         let mut pos = 0;
         while pos + WIDTH <= bytes.len() {
             if bytes[pos] >> 4 != 14 {

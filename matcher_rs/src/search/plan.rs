@@ -105,7 +105,7 @@ pub(super) fn folded_plan(literals: &[&str]) -> Option<Plan> {
     }
 }
 
-// Aho-Corasick byte classes split at each used byte and the preceding byte.
+// Conservative budget inherited from the original byte-class layout.
 // Counting the suffix after each shared prefix bounds new trie states even in
 // arbitrary order. Case folding adds both ASCII letter classes.
 fn dfa_fits(literals: &[&str], folded: bool) -> bool {

@@ -22,6 +22,9 @@ fn differential_against_direct_suffix_checks() {
         }
         let words: Vec<_> = words.iter().map(String::as_str).collect();
         let dfa = Dfa::build(&words, folded).unwrap();
+        let compact =
+            General::with_budget(&words, folded, if trial % 3 == 0 { usize::MAX } else { 0 })
+                .unwrap();
         let bytes = text.as_bytes();
         let start = draw(bytes.len() + 1);
         let end = start + draw(bytes.len() - start + 1);
@@ -41,6 +44,16 @@ fn differential_against_direct_suffix_checks() {
             ControlFlow::Continue(())
         });
         assert_eq!(got, expected, "trial {trial}");
+        got.clear();
+        let _: ControlFlow<()> = compact.occurrences(&bytes[..end], start, |id, r| {
+            got.push(Hit::new(r.start, r.end, id));
+            ControlFlow::Continue(())
+        });
+        assert_eq!(got, expected, "compact trial {trial}");
+        assert_eq!(
+            dfa.earliest(&bytes[..end], start),
+            compact.earliest(&bytes[..end], start)
+        );
         assert_eq!(
             dfa.earliest(&bytes[..end], start),
             expected
@@ -66,6 +79,52 @@ fn inherited_outputs_and_late_failure_rows() {
                 ControlFlow::Continue(())
             });
             assert_eq!(got, expected);
+        }
+    }
+}
+
+#[test]
+fn trimmed_and_blocked_tables_preserve_suffix_ties_and_partial_candidates() {
+    let words = ["a界x", "ba界x", "aba界x", "a界x", "界界x", "🙂界x"];
+    let reference = aho_corasick::AhoCorasick::builder()
+        .ascii_case_insensitive(true)
+        .build(words)
+        .unwrap();
+    for budget in [0, usize::MAX] {
+        let index = General::with_budget(&words, true, budget).unwrap();
+        assert_eq!(&*index.tail, "界x".as_bytes());
+        assert_eq!(index.blocks.is_empty(), budget != 0);
+        for text in [
+            "aba界X🙂界X",
+            "A界ba界x",
+            "ABA界",
+            "界界x",
+            "aba界y",
+            "界X",
+            "ba界xaba界X",
+        ] {
+            for start in 0..=text.len() {
+                let expected: Vec<_> = reference
+                    .find_overlapping_iter(&text.as_bytes()[start..])
+                    .map(|m| Hit::new(m.start() + start, m.end() + start, m.pattern().as_usize()))
+                    .collect();
+                let mut got = vec![];
+                let _: ControlFlow<()> = index.occurrences(text.as_bytes(), start, |id, r| {
+                    got.push(Hit::new(r.start, r.end, id));
+                    ControlFlow::Continue(())
+                });
+                assert_eq!(got, expected);
+                assert_eq!(
+                    index.find(text.as_bytes(), start),
+                    expected.first().copied()
+                );
+                assert_eq!(
+                    index.earliest(text.as_bytes(), start),
+                    expected
+                        .into_iter()
+                        .min_by_key(|h| (h.start, h.end, h.pattern))
+                );
+            }
         }
     }
 }

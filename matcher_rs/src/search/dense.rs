@@ -1,9 +1,23 @@
-use super::Hit;
 use std::ops::{ControlFlow, Range};
+
+use super::Hit;
 
 pub(crate) type State = u32;
 
-pub(crate) struct Dfa {
+// Only a full table can expose its states to streaming and batch scans.
+// A general table may verify a common tail against the input slice.
+pub(crate) type Dfa = Table<false>;
+pub(crate) type General = Table<true>;
+
+const BLOCK: usize = 8;
+// Permit large flat tables where an extra load per byte hurts the hot loop.
+// Beyond this budget share 8-entry blocks instead of copying whole rows.
+const FLAT_BYTES: usize = 128 << 20;
+
+// The flat table stores destinations directly. Wider automata can share
+// blocks inherited from failure rows, copying only blocks with trie edges.
+pub(crate) struct Table<const GENERAL: bool> {
+    blocks: Vec<[u32; BLOCK]>,
     classes: [u8; 256],
     rows: Vec<u32>,
     shift: u32,
@@ -12,7 +26,10 @@ pub(crate) struct Dfa {
     patterns: Vec<Pattern>,
     min: usize,
     max: usize,
-    starts: Vec<u8>,
+    needles: Vec<u8>,
+    rewind: usize,
+    tail: Box<[u8]>,
+    folded: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -21,6 +38,7 @@ struct Output {
     len: u32,
     depth: u32,
 }
+
 struct Pattern {
     len: u32,
     suffix: u32,
@@ -28,11 +46,77 @@ struct Pattern {
 
 const NONE: u32 = u32::MAX;
 
-impl Dfa {
+// Removing the same number of trailing bytes from every pattern keeps
+// both end order and suffix ties. Limit verification to one cache line
+// and retain a nonempty UTF-8 prefix, even for a repeated single scalar.
+fn common_tail<'a>(words: &[&'a str]) -> &'a [u8] {
+    let first = words[0];
+    let mut n = first.len().saturating_sub(1).min(64);
+    for word in &words[1..] {
+        n = word
+            .bytes()
+            .rev()
+            .zip(first.bytes().rev())
+            .take(n.min(word.len().saturating_sub(1)))
+            .take_while(|(x, y)| x == y)
+            .count();
+        if n == 0 {
+            return &[];
+        }
+    }
+    &first.as_bytes()[first.ceil_char_boundary(first.len() - n)..]
+}
+
+// A hit must contain a selected byte within the first rewind + 1
+// bytes. Select from the shortest word first to avoid committing to a
+// rare byte that only occurs in a long extension.
+fn rare_bytes(words: &[&str], folded: bool) -> Option<(Vec<u8>, usize)> {
+    use memchr::arch::all::packedpair::Pair;
+    let mut keys = Vec::with_capacity(3);
+    let mut rewind = 0;
+    let shortest = words.iter().min_by_key(|word| word.len())?;
+    for word in std::iter::once(shortest).chain(words) {
+        let b = word.as_bytes();
+        let at = if let Some(at) = b.iter().position(|v| keys.contains(v)) {
+            at
+        } else {
+            let at = Pair::new(b).map_or(0, |pair| usize::from(pair.index1()));
+            let byte = b[at];
+            keys.push(byte);
+            if folded && byte.is_ascii_lowercase() {
+                keys.push(byte.to_ascii_uppercase());
+            }
+            if keys.len() > 3 {
+                return None;
+            }
+            at
+        };
+        rewind = rewind.max(at);
+    }
+    Some((keys, rewind))
+}
+
+impl<const GENERAL: bool> Table<GENERAL> {
     pub(super) fn build(words: &[&str], folded: bool) -> Option<Self> {
+        Self::with_budget(words, folded, FLAT_BYTES)
+    }
+
+    fn with_budget(words: &[&str], folded: bool, budget: usize) -> Option<Self> {
         if words.is_empty() || words.len() >= NONE as usize {
             return None;
         }
+        let original = words;
+        let tail = if GENERAL { common_tail(words) } else { &[] };
+        let prefixes;
+        let words = if !tail.is_empty() {
+            prefixes = words
+                .iter()
+                .map(|s| &s[..s.len() - tail.len()])
+                .collect::<Vec<_>>();
+            &prefixes[..]
+        } else {
+            words
+        };
         let mut order: Vec<_> = (0..words.len()).collect();
         if !words.is_sorted() {
             order.sort_unstable_by_key(|&i| (words[i], i));
@@ -69,11 +153,32 @@ impl Dfa {
         if starts.len() > 3 {
             starts.clear();
         }
-        let width = width.next_power_of_two();
+        let mut rewind = 0;
+        if GENERAL
+            && let Some((keys, offset)) = rare_bytes(original, folded)
+            && (starts.is_empty() || keys.len() <= starts.len())
+        {
+            starts = keys;
+            rewind = offset;
+        }
+        let stride = width.next_power_of_two();
+        let block = if GENERAL && count > budget / size_of::<u32>() / stride {
+            BLOCK
+        } else {
+            1
+        };
+        let width = stride.div_ceil(block);
         let shift = width.trailing_zeros();
         let size = count.checked_mul(width)?;
         u32::try_from(size).ok()?;
-        let mut rows = vec![0u32; size];
+        let mut rows = Vec::new();
+        rows.try_reserve_exact(size).ok()?;
+        rows.resize(size, 0u32);
+        let mut blocks = Vec::new();
+        if block > 1 {
+            blocks.try_reserve_exact(count).ok()?;
+            blocks.push([0u32; BLOCK]);
+        }
         let mut heads = vec![
             Output {
                 id: NONE,
@@ -108,8 +213,22 @@ impl Dfa {
                     while i < end && words[order[i]].as_bytes()[depth] == b {
                         i += 1;
                     }
-                    let edge = row + classes[b as usize] as usize;
-                    let fallback = rows[edge] as usize;
+                    let class = classes[b as usize] as usize;
+                    let col = class / block;
+                    let edge = row + col;
+                    let target = if block == 1 {
+                        &mut rows[edge]
+                    } else {
+                        let old = rows[edge];
+                        if (row == 0 && old == 0) || (row != 0 && old == rows[fail + col]) {
+                            // Each private block needs a distinct trie edge.
+                            // Including the zero block, there are at most count.
+                            rows[edge] = blocks.len() as u32;
+                            blocks.push(blocks[old as usize]);
+                        }
+                        &mut blocks[rows[edge] as usize][class % BLOCK]
+                    };
+                    let fallback = *target as usize;
                     let mut output = heads[fallback >> shift].id;
                     let mut start = a;
                     while start < i && words[order[start]].len() == depth + 1 {
@@ -137,7 +256,7 @@ impl Dfa {
                         },
                         depth: (depth + 1) as u32,
                     };
-                    rows[edge] = child as u32;
+                    *target = child as u32;
                     next.push((start, i, child, fallback));
                 }
             }
@@ -148,20 +267,30 @@ impl Dfa {
         debug_assert_eq!(lo, hi);
         Some(Self {
             classes,
+            blocks,
             rows,
             shift,
             first_match: hi as u32,
             heads,
             patterns,
-            min: words.iter().map(|s| s.len()).min()?,
-            max: words.iter().map(|s| s.len()).max()?,
-            starts,
+            tail: tail.into(),
+            folded,
+            min: original.iter().map(|s| s.len()).min()?,
+            max: original.iter().map(|s| s.len()).max()?,
+            needles: starts,
+            rewind,
         })
     }
 
     #[inline]
     pub(crate) fn next_state(&self, state: State, b: u8) -> State {
-        self.rows[state as usize + self.classes[b as usize] as usize]
+        let class = self.classes[b as usize] as usize;
+        if !GENERAL || self.blocks.is_empty() {
+            self.rows[state as usize + class]
+        } else {
+            let edge = self.rows[state as usize + class / BLOCK];
+            self.blocks[edge as usize][class % BLOCK]
+        }
     }
 
     #[inline]
@@ -186,11 +315,11 @@ impl Dfa {
     }
 
     pub(super) fn filtered(&self) -> bool {
-        !self.starts.is_empty()
+        !self.needles.is_empty()
     }
 
     pub(super) fn candidate(&self, bytes: &[u8]) -> Option<usize> {
-        match *self.starts.as_slice() {
+        match *self.needles.as_slice() {
             [a] => memchr::memchr(a, bytes),
             [a, b] => memchr::memchr2(a, b, bytes),
             [a, b, c] => memchr::memchr3(a, b, c, bytes),
@@ -216,6 +345,18 @@ impl Dfa {
     }
 
     #[inline]
+    fn accepts(&self, bytes: &[u8], end: usize) -> bool {
+        !GENERAL
+            || self.tail.is_empty()
+            || bytes[end..].get(..self.tail.len()).is_some_and(|s| {
+                if self.folded {
+                    s.eq_ignore_ascii_case(&self.tail)
+                } else {
+                    s == self.tail.as_ref()
+                }
+            })
+    }
+    #[inline]
     fn scan<B>(
         &self,
         bytes: &[u8],
@@ -227,21 +368,25 @@ impl Dfa {
         if !self.filtered() {
             for (offset, &b) in bytes[pos..].iter().enumerate() {
                 state = self.next_state(state, b);
-                if self.is_match(state) {
+                if self.is_match(state) && self.accepts(bytes, pos + offset + 1) {
                     visit(state, pos + offset + 1)?;
                 }
             }
         } else {
+            let mut resume = start;
             while pos < bytes.len() {
-                if state == 0 {
+                if state == 0 && (!GENERAL || pos >= resume) {
                     let Some(skip) = self.candidate(&bytes[pos..]) else {
                         break;
                     };
-                    pos += skip;
+                    // Search each byte at most once, even when the chosen
+                    // byte is deep inside a pattern and we must rewind.
+                    resume = pos + skip + 1;
+                    pos += skip.saturating_sub(self.rewind);
                 }
                 state = self.next_state(state, bytes[pos]);
                 pos += 1;
-                if self.is_match(state) {
+                if self.is_match(state) && self.accepts(bytes, pos) {
                     visit(state, pos)?;
                 }
             }
@@ -263,12 +408,15 @@ impl Dfa {
         {
             state = self.next_state(state, bytes[end]);
             end += 1;
-            if self.is_match(state) {
+            if self.is_match(state) && self.accepts(bytes, end) {
                 let candidate = hit(state, end);
                 if candidate.start < best.start {
                     best = candidate;
                 }
             }
+        }
+        if GENERAL {
+            best.end += self.tail.len();
         }
         best
     }
@@ -295,7 +443,11 @@ impl Dfa {
     pub(super) fn find(&self, bytes: &[u8], start: usize) -> Option<Hit> {
         self.scan(bytes, start, |s, end| {
             let id = self.longest(s);
-            ControlFlow::Break(Hit::new(end - self.pattern_len(id), end, id))
+            ControlFlow::Break(Hit::new(
+                end - self.pattern_len(id),
+                end + self.tail.len(),
+                id,
+            ))
         })
         .break_value()
     }
@@ -308,7 +460,7 @@ impl Dfa {
     ) -> ControlFlow<B> {
         self.scan(bytes, start, |s, end| {
             for id in self.outputs(s) {
-                visit(id, end - self.pattern_len(id)..end)?;
+                visit(id, end - self.pattern_len(id)..end + self.tail.len())?;
             }
             ControlFlow::Continue(())
         })

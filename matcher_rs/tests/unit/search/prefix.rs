@@ -139,3 +139,53 @@ fn rejects_unselective_or_ineligible_dictionaries() {
         assert!(PrefixIndex::build(&words).is_none());
     }
 }
+
+#[test]
+fn one_shared_scalar_keeps_overlaps_and_the_last_possible_start() {
+    let mut words: Vec<_> = (0..512)
+        .map(|i| format!("字{}尾{}", char::from_u32(0x5100 + i).unwrap(), i % 7))
+        .collect();
+    words.extend([
+        "字字字".to_owned(),
+        "字字字字".to_owned(),
+        "字字尾".to_owned(),
+    ]);
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, w)| {
+            b.add_literal(id as u32, Transform::NONE, w.as_str())
+        })
+        .build()
+        .unwrap();
+    let crate::compiler::PlainIndex::Prefix(index) = &matcher.compiled.plain_rules().unwrap().scan
+    else {
+        panic!("expected a prefix index")
+    };
+    assert!(index.shared.is_some());
+    for pad in ["", "字", "🙂字", "字字", "abc", &"x".repeat(8192)] {
+        for tail in ["", "字", "字字", "字字字字尾", "字字尾", &words[25]] {
+            let text = format!("{pad}{tail}");
+            let mut expected: Vec<_> = words
+                .iter()
+                .enumerate()
+                .filter_map(|(id, w)| {
+                    text.find(w)
+                        .map(|start| (start, start + w.len(), id as u32))
+                })
+                .collect();
+            expected.sort_unstable();
+            let mut actual: Vec<_> = matcher
+                .find_all(&text)
+                .into_iter()
+                .map(|m| (m.start, m.end, m.id))
+                .collect();
+            actual.sort_unstable();
+            assert_eq!(actual, expected);
+            assert_eq!(
+                matcher.find(&text).map(|m| (m.start, m.end, m.id)),
+                expected.first().copied()
+            );
+        }
+    }
+}
