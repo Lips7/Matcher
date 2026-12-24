@@ -188,7 +188,7 @@ impl Compiled {
         let rules = self.general_rules();
         let mut shared = SHARED.then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
-        for group in self.query_groups_with_mask(text, mask) {
+        for group in self.query_groups(text, mask, Q::WITNESS) {
             if let Some(masks) = group.local_masks() {
                 self.search_masked::<Q>(text, scratch, group, masks)?;
                 continue;

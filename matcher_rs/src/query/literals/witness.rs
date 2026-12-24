@@ -29,7 +29,7 @@ impl Compiled {
 
     fn any_literal_group<const SHARE: bool>(&self, text: &str) -> Option<usize> {
         let mut shared = None;
-        self.query_groups(text).find_map(|group| {
+        self.query_groups(text, None, true).find_map(|group| {
             if group.single_literal_proof() {
                 return group.literal_exists(text).then(|| group.rules[0].0);
             }
@@ -68,7 +68,7 @@ impl Compiled {
                 Some(self.any_view_rule(text).is_some())
             }
             ExistencePlan::Views => Some(
-                self.query_groups(text)
+                self.query_groups(text, None, true)
                     .any(|group| group.literal_exists(text)),
             ),
         }

@@ -118,27 +118,27 @@ fn identity_group_preserves_original_view_proofs() {
         .unwrap();
     let compiled = &matcher.compiled;
     assert!(matches!(compiled.input, InputPlan::Identity(_)));
-    assert_eq!(compiled.input_groups("中国", None).len(), 1);
-    for ascii in ["a-lpha", &"x".repeat(65)] {
-        let groups = compiled.input_groups(ascii, None);
+    assert_eq!(compiled.input_groups("中国", None, false).len(), 1);
+    for input in ["a-lpha", &"x".repeat(65), &"中".repeat(22)] {
+        let groups = compiled.input_groups(input, None, false);
         assert_eq!(groups.len(), 4);
         assert!(groups.iter().all(|g| !g.pipeline.contains(P::VARIANT)));
     }
-    for changed in ["ＡＬＰＨＡ", "𠀀", &"中".repeat(22)] {
+    for changed in ["ＡＬＰＨＡ", "𠀀"] {
         assert_eq!(
-            compiled.input_groups(changed, None).len(),
+            compiled.input_groups(changed, None, false).len(),
             compiled.groups.len()
         );
     }
     for text in ["中国", "ＡＬＰＨＡ", "a-lpha", "𠀀"] {
         let mask = compiled.shared_prefixes.source_mask(text).unwrap();
         assert!(std::ptr::eq(
-            compiled.input_groups(text, Some(mask)),
-            compiled.input_groups(text, None),
+            compiled.input_groups(text, Some(mask), false),
+            compiled.input_groups(text, None, false),
         ));
         let groups = |mask| {
             compiled
-                .query_groups_with_mask(text, mask)
+                .query_groups(text, mask, false)
                 .map(|g| g.pipeline)
                 .collect::<Vec<_>>()
         };
@@ -195,7 +195,7 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Identity(_)));
-    assert_eq!(matcher.compiled.input_groups("ababa", None).len(), 1);
+    assert_eq!(matcher.compiled.input_groups("ababa", None, false).len(), 1);
     let snapshot = |m: &crate::Matcher, text: &str| {
         let mut words = m
             .match_ids(text)

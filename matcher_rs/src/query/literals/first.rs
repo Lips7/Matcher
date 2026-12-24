@@ -287,7 +287,7 @@ impl Compiled {
                 end: range.end,
             });
         }
-        for group in self.query_groups(text) {
+        for group in self.query_groups(text, None, true) {
             let text = best.as_ref().map_or(text, |(prior, _)| {
                 group.competing_prefix(text, prior.start, prior.end)
             });

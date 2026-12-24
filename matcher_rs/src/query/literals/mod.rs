@@ -58,7 +58,7 @@ impl Compiled {
         let rule_count = rules.len();
         let mut seen = Seen::new(rule_count, &mut bits.rules);
         let mut delivered = 0usize;
-        let mut groups = self.query_groups(text).peekable();
+        let mut groups = self.query_groups(text, None, false).peekable();
         while let Some(group) = groups.next() {
             let stream = group.exhaustive_stream(text, Goal::Ids, &mut groups);
             let (extra_rules, extra_facts) = match stream {

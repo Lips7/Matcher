@@ -60,7 +60,7 @@ pub(crate) use mapping::{
     ASCII_STAGES, NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens,
     VARIANT_PRESERVES_ASCII_RUNS, emoji_deletion, emoji_inert, romanization_preserves,
 };
-pub(crate) use mapping::{may_change, required::Required};
+pub(crate) use mapping::{may_change, may_change_non_ascii, required::Required};
 mod pipeline;
 mod prefix;
 mod projection;

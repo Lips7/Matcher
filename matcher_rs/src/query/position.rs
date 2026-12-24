@@ -296,7 +296,7 @@ impl Compiled {
         let stage = self.shared_prefixes.projection_stage(text);
         let mut prefix = None;
         let mask = self.shared_prefixes.source_mask(text);
-        let mut groups = self.query_groups_with_mask(text, mask).peekable();
+        let mut groups = self.query_groups(text, mask, !ALL).peekable();
         while let Some(group) = groups.next() {
             if ALL && scan_stream_positions(group, text, &mut groups, scratch) {
                 continue;

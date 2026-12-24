@@ -94,6 +94,12 @@ pub(super) struct InputViews {
     bits: u16,
     merged: Group,
     ascii: Option<Box<[Group]>>,
+    reduced: Option<ReducedViews>,
+}
+
+struct ReducedViews {
+    check: u16,
+    groups: Box<[Group]>,
 }
 
 fn input_group(
@@ -112,21 +118,40 @@ fn input_group(
 
 // Keep the already transformed literals. Only the input pipelines collapse.
 // DELETE still distinguishes companion views, including counts and vetoes.
-fn ascii_groups(
+fn reduced_groups(
+    ascii: bool,
     groups: &[Group],
     parsed: &[Vec<Segment>],
     rules: &[CompiledRule],
-) -> Option<Box<[Group]>> {
+) -> Option<ReducedViews> {
+    let mut check = 0;
     let mut plans = BTreeMap::new();
     let mut changed = false;
     for group in groups {
-        let pipeline = group.pipeline & crate::views::ASCII_STAGES;
-        changed |= pipeline != group.pipeline;
+        // Keep pipelines that translate Han text or numerals intact.
+        // Otherwise a single such scalar would prevent every other merge.
+        let pipeline = if !ascii
+            && group
+                .pipeline
+                .intersects(Transform::ROMANIZE | Transform::ROMANIZE_COMPACT | Transform::DIGIT)
+        {
+            group.pipeline
+        } else {
+            group.pipeline & crate::views::ASCII_STAGES
+        };
+        if pipeline != group.pipeline {
+            changed = true;
+            check |= group.pipeline.without(pipeline).bits();
+            // Deletion cannot introduce new scalars. Normalization can
+            // activate a later stage, e.g. ⾒ -> 見 -> 见.
+            check |= (pipeline & Transform::NORMALIZE).bits();
+        }
         for &super::RuleIndex(id) in &group.rules {
             // Every positive segment needs at least one possible alternative.
-            if parsed[id][..rules[id].positive]
-                .iter()
-                .any(|s| s.alternatives.iter().all(|t| !t.literal.is_ascii()))
+            if ascii
+                && parsed[id][..rules[id].positive]
+                    .iter()
+                    .any(|s| s.alternatives.iter().all(|t| !t.literal.is_ascii()))
             {
                 changed = true;
                 continue;
@@ -136,17 +161,18 @@ fn ascii_groups(
             *shared |= group.has_companion;
         }
     }
-    if !changed {
+    if !changed || (!ascii && plans.len() == groups.len()) {
         return None;
     }
-    plans
+    let groups = plans
         .into_iter()
         .map(|(pipeline, (mut ids, shared))| {
             // Subscribers tied on a source span must stay in rule ID order.
             ids.sort_unstable();
             input_group(pipeline, ids, shared, parsed, rules)
         })
-        .collect()
+        .collect::<Option<_>>()?;
+    Some(ReducedViews { check, groups })
 }
 
 impl InputPlan {
@@ -190,11 +216,13 @@ impl InputPlan {
         ) else {
             return Self::Separate;
         };
-        let ascii = ascii_groups(groups, parsed, rules);
+        let ascii = reduced_groups(true, groups, parsed, rules).map(|plan| plan.groups);
+        let reduced = reduced_groups(false, groups, parsed, rules);
         Self::Identity(Box::new(InputViews {
             bits,
             merged,
             ascii,
+            reduced,
         }))
     }
 }
@@ -231,7 +259,7 @@ impl Group {
 
 impl Compiled {
     #[inline]
-    pub(crate) fn input_groups(&self, text: &str, mask: Option<u16>) -> &[Group] {
+    pub(crate) fn input_groups(&self, text: &str, mask: Option<u16>, early: bool) -> &[Group] {
         match &self.input {
             InputPlan::Filter(filter) if !filter.possible(text) => &[],
             InputPlan::Identity(views) => {
@@ -246,6 +274,13 @@ impl Compiled {
                     && text.is_ascii()
                 {
                     ascii
+                } else if let Some(plan) = &views.reduced
+                    // Long witness and first queries can finish in a prefix.
+                    // Do not decode the entire input just to select a plan.
+                    && (!early || text.len() < 4096)
+                    && !crate::views::may_change_non_ascii(text, plan.check)
+                {
+                    &plan.groups
                 } else {
                     &self.groups
                 }
@@ -254,32 +289,31 @@ impl Compiled {
         }
     }
 
-    pub(crate) fn query_groups<'a>(&'a self, text: &str) -> impl Iterator<Item = &'a Group> {
-        self.query_groups_with_mask(text, None)
-    }
-
-    pub(crate) fn query_groups_with_mask<'a>(
+    pub(crate) fn query_groups<'a>(
         &'a self,
         text: &str,
         mask: Option<u16>,
+        early: bool,
     ) -> impl Iterator<Item = &'a Group> {
         let mut delete_unchanged = None;
-        self.input_groups(text, mask).iter().filter(move |group| {
-            let pipeline = group.pipeline;
-            // A combined DELETE pipeline has a companion without DELETE.
-            // DELETE runs first, so this check is shared by all companions.
-            if text.len() > MAX_IDENTITY_BYTES
-                || pipeline == Transform::DELETE
-                || !pipeline.contains(Transform::DELETE)
-            {
-                return true;
-            }
-            let skip = *delete_unchanged.get_or_insert_with(|| match mask {
-                Some(mask) => mask & Transform::DELETE.bits() == 0,
-                None => Transform::unchanged_by_delete(text),
-            });
-            !skip
-        })
+        self.input_groups(text, mask, early)
+            .iter()
+            .filter(move |group| {
+                let pipeline = group.pipeline;
+                // A combined DELETE pipeline has a companion without DELETE.
+                // DELETE runs first, so this check is shared by all companions.
+                if text.len() > MAX_IDENTITY_BYTES
+                    || pipeline == Transform::DELETE
+                    || !pipeline.contains(Transform::DELETE)
+                {
+                    return true;
+                }
+                let skip = *delete_unchanged.get_or_insert_with(|| match mask {
+                    Some(mask) => mask & Transform::DELETE.bits() == 0,
+                    None => Transform::unchanged_by_delete(text),
+                });
+                !skip
+            })
     }
 }
 

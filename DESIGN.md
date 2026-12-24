@@ -55,6 +55,13 @@ this against the generated maps and groups rules by those two flags. It keeps
 the transformed terms and skips a rule if any required segment has no ASCII
 alternative. Deletion and its companion still contribute separate evidence.
 
+For Unicode input, the same grouping keeps romanization and digit pipelines
+intact. The compiler retains this plan only if it eliminates a scan. The input
+must leave every omitted stage inactive. When normalization precedes an
+omitted stage, a non-ASCII normalization also disqualifies the plan because
+its replacement may trigger that stage. Witness and first-match queries skip
+this Unicode check from 4 KiB onward to preserve early exits.
+
 The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
 from main-index hits. A covered remainder needs evaluation only after a main
 hit and only for exhaustive results. Other rules can compete independently.

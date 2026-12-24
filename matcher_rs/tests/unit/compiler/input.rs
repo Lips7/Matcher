@@ -13,7 +13,7 @@ fn filter_requires_a_witness_in_any_eligible_view() {
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
-    assert!(matcher.compiled.input_groups("xyz", None).is_empty());
+    assert!(matcher.compiled.input_groups("xyz", None, false).is_empty());
     let texts = [
         "xyz",
         "天气",
@@ -55,7 +55,7 @@ fn ascii_views_preserve_companions_alternatives_and_ties() {
         .add_expression(10, P::NORMALIZE | P::EMOJI, "ABC")
         .build()
         .unwrap();
-    let ascii = matcher.compiled.input_groups("a-b AB", None);
+    let ascii = matcher.compiled.input_groups("a-b AB", None, false);
     assert!(ascii.len() < matcher.compiled.groups.len());
     assert!(
         ascii
@@ -105,10 +105,37 @@ fn ascii_can_rule_out_every_group() {
         .add_literal(2, P::VARIANT, "國")
         .build()
         .unwrap();
-    assert!(m.compiled.input_groups("ABC", None).is_empty());
+    assert!(m.compiled.input_groups("ABC", None, false).is_empty());
     assert!(!m.is_match("ABC"));
     assert!(m.find("ABC").is_none());
     assert!(m.match_ids("ABC").is_empty());
     assert!(m.find_all("ABC").is_empty());
     assert_eq!(m.match_ids("ABC猫"), [1]);
+}
+
+#[test]
+fn unicode_views_keep_active_stages_and_fall_back_on_generated_changes() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NONE, "中国")
+        .add_literal(2, P::NORMALIZE, "a")
+        .add_literal(3, P::VARIANT | P::NORMALIZE, "见")
+        .add_literal(4, P::ROMANIZE_COMPACT, "zhongguo")
+        .add_literal(5, P::DIGIT, "1")
+        .build()
+        .unwrap();
+    let groups = |text| m.compiled.input_groups(text, None, false).len();
+    let text = "中国A一";
+    assert!(groups(text) < m.compiled.groups.len());
+    let long = text.repeat(512);
+    let original = m.compiled.groups.len();
+    assert_eq!(m.compiled.input_groups(&long, None, true).len(), original);
+    assert!(groups(&long) < original);
+    assert_eq!(m.find(&long), m.find(text));
+    let mut ids = m.match_ids(text);
+    ids.sort_unstable();
+    assert_eq!(ids, [1, 2, 4, 5]);
+    for text in ["見", "⾒"] {
+        assert_eq!(groups(text), m.compiled.groups.len());
+        assert_eq!(m.match_ids(text), [3]);
+    }
 }

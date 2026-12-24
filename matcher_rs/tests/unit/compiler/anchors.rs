@@ -10,7 +10,7 @@ fn merged_identity_preserves_local_plans() {
         .build()
         .unwrap();
     let text = "common tag1 extra";
-    let [merged] = matcher.compiled.input_groups(text, None) else {
+    let [merged] = matcher.compiled.input_groups(text, None, false) else {
         panic!("expected an identity group");
     };
     assert!(merged.local_anchors().is_some() && merged.local_masks().is_some());
@@ -39,7 +39,7 @@ fn merged_identity_keeps_companion_vetoes_and_counts() {
             })
             .build()
             .unwrap();
-        let [merged] = matcher.compiled.input_groups("gatekey07", None) else {
+        let [merged] = matcher.compiled.input_groups("gatekey07", None, false) else {
             panic!("expected an identity group");
         };
         assert!(merged.local_anchors().is_some());
