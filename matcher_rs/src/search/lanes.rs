@@ -9,6 +9,7 @@ pub(crate) const MIN_BLOCK_BYTES: usize = 4096;
 pub(super) const MAX_OVERLAP_PATTERN: usize = 64;
 const BLOCK: usize = 8192;
 const CAPACITY: usize = 1024;
+const MIN_LANE_BYTES: usize = 64;
 
 // Group independent loads and avoid short-circuiting the four match checks.
 // A lane can own a quarter of a long input or a complete batch document.
@@ -154,12 +155,12 @@ impl Index {
     pub(crate) fn exhaustive<B>(
         &self,
         text: &str,
-        hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         if text.len() >= MIN_BLOCK_BYTES
             && let Some(blocks) = self.plain_blocks(text)
         {
-            return blocks.visit(hit);
+            return blocks.literal_ends(|id, end| hit(id, end - blocks.dfa.pattern_len(id)..end));
         }
         self.occurrences(text, hit)
     }
@@ -251,7 +252,7 @@ impl PlainBlocks<'_> {
         &self,
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_ends(|id, end| on_hit(id, end - self.dfa.pattern_len(id)..end))
+        self.visit_ends::<false, B>(|id, end| on_hit(id, end - self.dfa.pattern_len(id)..end))
     }
 
     // The packed ID path needs neither a pattern-length lookup nor a range.
@@ -259,10 +260,19 @@ impl PlainBlocks<'_> {
         &self,
         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_ends(|id, _| on_hit(id))
+        self.visit_ends::<false, B>(|id, _| on_hit(id))
     }
 
-    fn visit_ends<B>(
+    // Packed literals need the first end per ID. Duplicates between
+    // blocks are harmless, but groups with counts need every occurrence.
+    pub(crate) fn literal_ends<B>(
+        &self,
+        hit: impl FnMut(usize, usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        self.visit_ends::<true, B>(hit)
+    }
+
+    fn visit_ends<const LITERALS: bool, B>(
         &self,
         mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
@@ -275,7 +285,10 @@ impl PlainBlocks<'_> {
                     on_hit(id, end)?;
                 }
             } else {
-                // Continue from this block using the ordinary ordered iterator.
+                if LITERALS && end - begin >= MIN_LANE_BYTES {
+                    return self.replay_literals(begin, on_hit);
+                }
+                // A tiny tail or a counted rule needs ordinary ordered replay.
                 let from = begin.saturating_sub(self.overlap);
                 let base = self.offset + from;
                 self.dfa.occurrences(&self.bytes[from..], 0, |id, span| {
@@ -290,10 +303,44 @@ impl PlainBlocks<'_> {
         ControlFlow::Continue(())
     }
 
+    // A full lane signals dense output. Replay in end order and report
+    // each literal at most once across the remaining blocks.
+    #[inline(never)]
+    fn replay_literals<B>(
+        &self,
+        begin: usize,
+        mut hit: impl FnMut(usize, usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let mut seen = vec![0u64; self.dfa.patterns_len().div_ceil(64)];
+        let mut state = 0;
+        for &byte in &self.bytes[begin.saturating_sub(self.overlap)..begin] {
+            state = self.dfa.next_state(state, byte);
+        }
+        let mut previous = 0;
+        for (i, &byte) in self.bytes[begin..].iter().enumerate() {
+            state = self.dfa.next_state(state, byte);
+            if self.dfa.is_match(state) && state != previous {
+                previous = state;
+                for id in self.dfa.outputs(state) {
+                    let bit = 1u64 << (id % 64);
+                    let word = &mut seen[id / 64];
+                    // The suffix chain after this ID is fixed. An earlier
+                    // visit therefore covered all remaining outputs too.
+                    if *word & bit != 0 {
+                        break;
+                    }
+                    *word |= bit;
+                    hit(id, self.offset + begin + i + 1)?;
+                }
+            }
+        }
+        ControlFlow::Continue(())
+    }
+
     fn scan_block(&self, begin: usize, end: usize, hits: &mut LaneHits) -> bool {
         // A prefix filter can leave a tiny suffix. Use the ordered
         // iterator from here without repeating the prefix search.
-        if end - begin < 64 {
+        if end - begin < MIN_LANE_BYTES {
             return false;
         }
         let quarter = (end - begin) / 4;

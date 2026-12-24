@@ -189,7 +189,7 @@ impl PackedRules {
         {
             let mut seen = Seen::new(self.len(), &mut bits.rules);
             let mut remaining = self.len();
-            let _ = blocks.visit_ids(|id| {
+            let _ = blocks.literal_ends(|id, _| {
                 if seen.insert(id) {
                     output.push(self.id(id));
                     remaining -= 1;

@@ -169,6 +169,15 @@ fn ordered_blocks_match_reference_and_fallback() {
     assert!(blocks.scan_block(0, 8192, &mut hits));
     assert!(!blocks.scan_block(8192, dense.len(), &mut hits));
     docs.push(dense);
+    // Overflow after the first block. The long word starts before replay,
+    // then successive states share a suffix chain. Keep late IDs as well.
+    docs.push(format!(
+        "{}{}{}{}P119",
+        ".".repeat(super::BLOCK - 32),
+        "Z".repeat(64),
+        "a".repeat(super::BLOCK),
+        "中abcabc".repeat(2000)
+    ));
     for text in &docs {
         let expected: Vec<_> = reference
             .find_overlapping_iter(text)
@@ -193,6 +202,20 @@ fn ordered_blocks_match_reference_and_fallback() {
         let mut output = vec![u32::MAX];
         matcher.match_ids_into(text, &mut output);
         assert_eq!(output, matcher.match_ids(text));
+        let mut earliest = std::collections::BTreeMap::new();
+        for (id, span) in expected {
+            earliest.entry(id as u32).or_insert(span);
+        }
+        output.sort_unstable();
+        assert!(output.iter().copied().eq(earliest.keys().copied()));
+        let mut spans = matcher.find_all(text);
+        spans.sort_unstable_by_key(|m| m.id);
+        assert!(
+            spans
+                .into_iter()
+                .map(|m| (m.id, m.start..m.end))
+                .eq(earliest)
+        );
     }
     let long_word = "Z".repeat(65);
     let mut long_words = refs.clone();
