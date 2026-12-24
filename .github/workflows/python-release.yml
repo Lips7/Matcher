@@ -1,0 +1,61 @@
+name: Python release
+
+on:
+  workflow_call:
+    secrets:
+      PYPI_API_TOKEN:
+        required: true
+    outputs:
+      checked:
+        value: ${{ jobs.distributions.outputs.checked }}
+
+permissions:
+  contents: read
+
+jobs:
+  distributions:
+    outputs:
+      checked: ${{ steps.checked.outcome == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15'
+      - name: Build and install the source distribution
+        run: |
+          python -m pip install 'maturin>=1.10,<2'
+          scripts/release/build-sdist.sh
+          python -m pip wheel --no-cache-dir --no-deps --no-build-isolation \
+            --config-settings=build-args=--locked --wheel-dir "$RUNNER_TEMP/sdist-wheel" matcher_py/dist/*.tar.gz
+          python -I scripts/release/smoke_wheel.py "$RUNNER_TEMP/sdist-wheel"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: python-*
+          merge-multiple: true
+          path: dist
+      - uses: astral-sh/setup-uv@v7
+      - run: |
+          cp matcher_py/dist/*.tar.gz dist/
+          wheels=(dist/*.whl)
+          test "${#wheels[@]}" -eq 47
+          uvx twine check --strict dist/*
+      - id: checked
+        uses: actions/upload-artifact@v6
+        with:
+          name: checked-distributions
+          path: dist/*
+          if-no-files-found: error
+
+  pypi:
+    needs: distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: checked-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}

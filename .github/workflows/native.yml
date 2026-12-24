@@ -1,0 +1,131 @@
+name: Native release builds
+
+on:
+  workflow_call:
+    inputs:
+      binding:
+        type: string
+        default: all
+      tag:
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag matching the checked-out sources (build only)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  BINDING: ${{ inputs.binding || 'all' }}
+
+jobs:
+  hosts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-22.04, java: linux-x86_64, node: linux-x64-gnu, wheel: manylinux, arch: x86_64 }
+          - { runner: ubuntu-22.04-arm, java: linux-aarch64, node: linux-arm64-gnu, wheel: manylinux, arch: aarch64 }
+          - { runner: windows-latest, java: windows-x86_64, node: win32-x64-msvc, wheel: windows, arch: x64 }
+          - { runner: windows-11-arm, java: windows-aarch64, node: win32-arm64-msvc, wheel: windows, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/native
+        with:
+          binding: ${{ env.BINDING }}
+          java: ${{ matrix.java }}
+          node: ${{ matrix.node }}
+          wheel: ${{ matrix.wheel }}
+          arch: ${{ matrix.arch }}
+
+  musl:
+    if: inputs.binding != 'java'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, platform: linux-x64-musl, arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, platform: linux-arm64-musl, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v6
+      - if: inputs.binding == 'npm'
+        run: |
+          git fetch --depth=1 origin "refs/tags/$TAG"
+          git restore --source=FETCH_HEAD -- matcher_rs
+      - run: |
+          docker run --rm -v "$PWD:/src" -w /src -e PLATFORM -e CARGO_TARGET_DIR=/tmp/build rust:alpine sh -ec '
+            apk add --no-cache musl-dev nodejs
+            RUSTFLAGS="-C target-feature=-crt-static" cargo build --release --locked -p matcher_node
+            mkdir -p matcher_node/dist
+            cp /tmp/build/release/libmatcher_node.so "matcher_node/dist/matcher.$PLATFORM.node"
+            node matcher_node/test/native.cjs
+          '
+      - uses: actions/upload-artifact@v6
+        with:
+          name: napi-${{ matrix.platform }}
+          path: matcher_node/dist/*.node
+          if-no-files-found: error
+      - if: env.BINDING == 'all'
+        uses: ./.github/actions/wheels
+        with:
+          kind: musllinux
+          target: ${{ matrix.arch }}
+
+  # Assemble the five-platform JAR on the last host and run it there too.
+  macos:
+    needs: hosts
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/native
+        with:
+          binding: ${{ env.BINDING }}
+          java: macos-aarch64
+          node: darwin-arm64
+          wheel: macos
+          arch: aarch64
+      - if: env.BINDING != 'npm'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - if: env.BINDING != 'npm'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: jni-*
+          path: jni
+      - name: Assemble Java and native artifacts
+        if: env.BINDING != 'npm'
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+([-a-zA-Z0-9.]+)?$ ]]
+          mkdir -p matcher_java/natives dist
+          for dir in jni/jni-*; do
+            platform=${dir#jni/jni-}
+            mv "$dir" "matcher_java/natives/$platform"
+            zip -j "dist/matcher-java-$platform-$TAG.zip" "matcher_java/natives/$platform/"* LICENSE-*
+          done
+          cd matcher_java
+          ./mvnw -B -ntp -Prelease -Dproject.build.outputTimestamp="$(git log -1 --format=%ct)" clean package
+          jar="matcher-${TAG#v}.jar"
+          test "$(jar tf "target/$jar" | grep -Ec '^META-INF/native/[^/]+/[^/]+$')" = 5
+          cp "target/$jar" ../dist/
+          cd ../dist
+          shasum -a 256 -- *.jar *.zip > SHA256SUMS
+          cd ..
+          java -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED -cp "dist/$jar" scripts/release/Smoke.java
+      - if: env.BINDING != 'npm'
+        uses: actions/upload-artifact@v6
+        with:
+          name: java-distribution
+          path: dist/

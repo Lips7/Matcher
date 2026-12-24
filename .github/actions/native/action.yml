@@ -1,0 +1,75 @@
+name: Native bindings
+description: Build and test the bindings for one host, sharing the Cargo target directory
+inputs:
+  binding:
+    description: all, java or npm
+    required: true
+  java:
+    description: JNI platform
+    required: true
+  node:
+    description: npm platform
+    required: true
+  wheel:
+    description: Python wheel OS
+    required: true
+  arch:
+    description: Python wheel architecture
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+    - if: inputs.binding == 'npm'
+      shell: bash
+      run: |
+        git fetch --depth=1 origin "refs/tags/$TAG"
+        git restore --source=FETCH_HEAD -- matcher_rs
+    - if: inputs.binding == 'java'
+      uses: actions/checkout@v6
+      with:
+        ref: refs/tags/${{ env.TAG }}
+        path: tagged
+    - name: Compile native libraries
+      shell: bash
+      env:
+        BINDING: ${{ inputs.binding }}
+      run: |
+        case "$BINDING" in
+          java) cd tagged; packages=(-p matcher_java) ;;
+          npm) packages=(-p matcher_node) ;;
+          all) packages=(-p matcher_java -p matcher_node) ;;
+          *) exit 1 ;;
+        esac
+        cargo build --release --locked "${packages[@]}"
+    - if: inputs.binding != 'npm'
+      uses: actions/upload-artifact@v6
+      with:
+        name: jni-${{ inputs.java }}
+        path: ${{ inputs.binding == 'java' && 'tagged/' || '' }}target/release/*matcher_java.${{ runner.os == 'Windows' && 'dll' || runner.os == 'macOS' && 'dylib' || 'so' }}
+        if-no-files-found: error
+    - if: inputs.binding != 'java'
+      uses: actions/setup-node@v6
+      with:
+        node-version: '24'
+    - if: inputs.binding != 'java'
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.node }}
+      run: |
+        mkdir -p matcher_node/dist
+        shopt -s nullglob
+        cp target/release/*matcher_node.{so,dylib,dll} "matcher_node/dist/matcher.$PLATFORM.node"
+        node matcher_node/test/native.cjs
+    - if: inputs.binding != 'java'
+      uses: actions/upload-artifact@v6
+      with:
+        name: napi-${{ inputs.node }}
+        path: matcher_node/dist/*.node
+        if-no-files-found: error
+    - if: inputs.binding == 'all'
+      uses: ./.github/actions/wheels
+      with:
+        kind: ${{ inputs.wheel }}
+        target: ${{ inputs.arch }}
