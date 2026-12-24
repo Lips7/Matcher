@@ -73,14 +73,27 @@ impl<T, F> DoubleArray<T, F> {
 }
 
 impl Index {
-    pub(crate) fn dfa(&self) -> Option<&Dfa> {
+    #[inline]
+    fn dense_index(&self) -> Option<(&Dfa, &Start)> {
         match self {
             Self::Automaton {
                 index: Backend::Dfa(dfa),
+                start,
                 ..
-            } => Some(dfa),
+            } => Some((dfa, start)),
             _ => None,
         }
+    }
+
+    pub(crate) fn dfa(&self) -> Option<&Dfa> {
+        self.dense_index().map(|(dfa, _)| dfa)
+    }
+
+    // Interleaved scans and external filters bypass the DFA candidate
+    // search. Callers still decide how to honor the start constraint.
+    #[inline]
+    fn unfiltered_dfa(&self) -> Option<(&Dfa, &Start)> {
+        self.dense_index().filter(|(dfa, _)| !dfa.filtered())
     }
 
     pub(crate) fn build(literals: &[&str], probe: bool) -> Result<Self, MatcherError> {
@@ -136,7 +149,7 @@ impl Index {
             return None;
         };
         let index = Self::automaton(words, Backend::Dfa(dfa));
-        index.batch_dfa()?;
+        index.unfiltered_dfa()?;
         Some(Box::new(index))
     }
 
@@ -161,20 +174,7 @@ impl Index {
 
     #[inline]
     pub(crate) fn is_match(&self, text: &str) -> bool {
-        if text.len() >= MIN_BLOCK_BYTES && self.dfa().is_some() {
-            return self.any_pattern(text).is_some();
-        }
-        match self {
-            Self::Literal { finder, .. } => finder.find(text.as_bytes()).is_some(),
-            Self::Automaton { index, start, .. } => {
-                let Some(start) = start.offset(text) else {
-                    return false;
-                };
-                index.is_match(text.get(start..).unwrap_or(text))
-            }
-            Self::Charwise(index) => index.is_match(text),
-            Self::Bytewise(index) => index.is_match(text),
-        }
+        self.any_pattern(text).is_some()
     }
 
     #[inline]

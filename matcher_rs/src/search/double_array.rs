@@ -49,19 +49,12 @@ impl Charwise {
         if text.len() >= 4_096
             && let CharStart::Suffix(finder) = &self.start
         {
+            // Bound the first possible suffix with a single-byte search.
             let bytes = text.as_bytes();
-            let len = finder.needle().len();
-            // The first occurrence of the last byte bounds how far we can
-            // skip before verifying the entire common suffix.
-            let at = memchr::memchr(finder.needle()[len - 1], bytes)?;
-            let from = (at + 1).saturating_sub(len);
-            // When the first possible end already completes the suffix,
-            // no substring search or later candidate can improve the bound.
-            let end = if bytes[from..=at] == *finder.needle() {
-                at + 1
-            } else {
-                from + finder.find(&bytes[from..])? + len
-            };
+            let needle = finder.needle();
+            let end = memchr::memchr(*needle.last()?, bytes)? + 1;
+            let from = end.saturating_sub(needle.len());
+            let end = from + finder.find(&bytes[from..])? + needle.len();
             start = text.floor_char_boundary(end.saturating_sub(self.max_len));
         }
         let (offset, suffix) = ascii_prefix(&text[start..])?;
@@ -70,11 +63,6 @@ impl Charwise {
             return Some((start + offset + skip, &suffix[skip..]));
         }
         Some((start + offset, suffix))
-    }
-
-    #[inline]
-    pub(super) fn is_match(&self, text: &str) -> bool {
-        self.first_pattern(text).is_some()
     }
 
     #[inline]
@@ -106,10 +94,6 @@ impl Charwise {
 impl Bytewise {
     pub(super) fn build(literals: &[&str]) -> Option<Self> {
         Some(Self::new(Trie::build(literals)?, literals, ()))
-    }
-    #[inline]
-    pub(super) fn is_match(&self, text: &str) -> bool {
-        self.index.first(text).is_some()
     }
     #[inline]
     pub(super) fn first_pattern(&self, text: &str) -> Option<usize> {

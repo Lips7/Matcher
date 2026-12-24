@@ -1,4 +1,4 @@
-use super::{Backend, Dfa, Hit, Index, MIN_BLOCK_BYTES, Start, dense::State, lanes::advance};
+use super::{Dfa, Hit, Index, MIN_BLOCK_BYTES, Start, dense::State, lanes::advance};
 
 pub(crate) struct BatchDfa<'a> {
     dfa: &'a Dfa,
@@ -7,17 +7,11 @@ pub(crate) struct BatchDfa<'a> {
 
 impl Index {
     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
-        match self {
-            Self::Automaton {
-                index: Backend::Dfa(dfa),
-                start,
-                ..
-            } if !dfa.filtered() => Some(BatchDfa {
-                dfa,
-                skip_ascii: matches!(start, Start::NonAscii),
-            }),
-            _ => None,
-        }
+        let (dfa, start) = self.unfiltered_dfa()?;
+        Some(BatchDfa {
+            dfa,
+            skip_ascii: matches!(start, Start::NonAscii),
+        })
     }
 }
 

@@ -97,6 +97,11 @@ flowchart TD
     Q -->|find_all| A[Keep the earliest proof per rule]
 ```
 
+For [packed literals](matcher_rs/src/query/literals/plain.rs), `is_match` and
+`find_any` share a witness search. Only `find_any` translates the pattern to a
+rule ID. Exhaustive queries share a scan because each literal has fixed width
+and its first end gives its first start. Counted rules still need every hit.
+
 [Query execution](matcher_rs/src/query/mod.rs) checks counts and vetoes before
 accepting a rule. Positions use half-open source byte ranges. Ties in `find`
 are resolved by start, end, then rule ID. [Batch queries](matcher_rs/src/query/batch.rs)

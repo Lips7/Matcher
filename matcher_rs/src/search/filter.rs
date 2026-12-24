@@ -19,7 +19,7 @@ impl Filter {
             target_endian = "little"
         )) || !(2..=16).contains(&words.len())
             || words.iter().any(|s| !(3..=64).contains(&s.len()))
-            || !index.dfa().is_some_and(|dfa| !dfa.filtered())
+            || index.unfiltered_dfa().is_none()
         {
             return Err(index);
         }

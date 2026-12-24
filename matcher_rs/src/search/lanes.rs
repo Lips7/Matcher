@@ -160,7 +160,8 @@ impl Index {
         if text.len() >= MIN_BLOCK_BYTES
             && let Some(blocks) = self.plain_blocks(text)
         {
-            return blocks.literal_ends(|id, end| hit(id, end - blocks.dfa.pattern_len(id)..end));
+            return blocks
+                .visit_ends::<true, B>(|id, end| hit(id, end - blocks.dfa.pattern_len(id)..end));
         }
         self.occurrences(text, hit)
     }
@@ -255,7 +256,7 @@ impl PlainBlocks<'_> {
         self.visit_ends::<false, B>(|id, end| on_hit(id, end - self.dfa.pattern_len(id)..end))
     }
 
-    // The packed ID path needs neither a pattern-length lookup nor a range.
+    // Rule groups counting occurrences need no ranges for ID queries.
     pub(crate) fn visit_ids<B>(
         &self,
         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
@@ -265,13 +266,6 @@ impl PlainBlocks<'_> {
 
     // Packed literals need the first end per ID. Duplicates between
     // blocks are harmless, but groups with counts need every occurrence.
-    pub(crate) fn literal_ends<B>(
-        &self,
-        hit: impl FnMut(usize, usize) -> ControlFlow<B>,
-    ) -> ControlFlow<B> {
-        self.visit_ends::<true, B>(hit)
-    }
-
     fn visit_ends<const LITERALS: bool, B>(
         &self,
         mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,

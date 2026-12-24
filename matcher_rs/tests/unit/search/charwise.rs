@@ -126,6 +126,9 @@ fn required_suffix_preserves_overlaps_and_utf8_offsets() {
     );
     let reference = AhoCorasick::new(&literals).unwrap();
     for text in [
+        // The first suffix can be a complete hit, or just a false lead.
+        format!("服务站{}", "x".repeat(4096)),
+        format!("站{}{}", "x".repeat(4096), words[100]),
         format!("{}😀站{}服务站", "界".repeat(1_400), words[0]),
         format!("{}{}服务站", "x".repeat(4_097), words[100]),
         format!("{}😀", "界".repeat(1_400)),

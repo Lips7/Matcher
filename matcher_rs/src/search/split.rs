@@ -36,30 +36,9 @@ impl SplitIndex {
         }))
     }
 
-    pub(crate) fn is_match(&self, patterns: Patterns<'_>, text: &str) -> bool {
-        self.witness(
-            text,
-            |run| self.ascii.plain_any(run).map(|_| ()),
-            |run| self.other.first(patterns, run).map(|_| ()),
-        )
-        .is_some()
-    }
-
-    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
-        self.witness(
-            text,
-            |run| self.ascii.plain_any(run),
-            |run| self.other.first(patterns, run).map(|hit| hit.pattern),
-        )
-    }
-
     // An early ASCII witness need not wait for the end of a long run.
-    fn witness<T>(
-        &self,
-        mut text: &str,
-        ascii: impl Fn(&str) -> Option<T>,
-        other: impl Fn(&str) -> Option<T>,
-    ) -> Option<T> {
+    pub(crate) fn any(&self, patterns: Patterns<'_>, mut text: &str) -> Option<usize> {
+        let ascii = |s: &str| self.ascii.plain_any(s);
         if let Some(probe) = ascii_probe(text) {
             if let Some(hit) = ascii(probe) {
                 return Some(hit);
@@ -71,7 +50,7 @@ impl SplitIndex {
             if run.as_bytes()[0].is_ascii() {
                 ascii(run)
             } else {
-                other(run)
+                self.other.first(patterns, run).map(|hit| hit.pattern)
             }
         })
     }
@@ -118,7 +97,7 @@ impl SplitIndex {
         // independent lanes. Both dictionaries are alphabet-disjoint, so
         // each ID still receives its hits in order across two full passes.
         if text.len() >= MIN_BLOCK_BYTES
-            && self.ascii.dfa().is_some_and(|dfa| !dfa.filtered())
+            && self.ascii.unfiltered_dfa().is_some()
             && runs(&text[..text.ceil_char_boundary(MIN_BLOCK_BYTES)])
                 .nth(2)
                 .is_some()

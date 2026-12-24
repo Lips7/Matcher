@@ -22,13 +22,6 @@ impl Backend {
         }
     }
 
-    pub(super) fn is_match(&self, text: &str) -> bool {
-        match self {
-            Self::General(a) => a.find(text.as_bytes(), 0).is_some(),
-            Self::Dfa(a) => a.find(text.as_bytes(), 0).is_some(),
-        }
-    }
-
     pub(super) fn find(&self, bytes: &[u8], start: usize) -> Option<Hit> {
         match self {
             Self::General(a) => a.find(bytes, start),

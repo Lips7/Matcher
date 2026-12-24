@@ -128,13 +128,26 @@ fn derive_results<T: Copy>(
 }
 
 impl PackedRules {
-    pub(crate) fn is_match(&self, text: &str) -> bool {
+    // Existence and witness queries need the same proof. Only the
+    // witness query has to translate a pattern number to a rule ID.
+    #[inline]
+    fn any_pattern(&self, text: &str) -> Option<usize> {
         match &self.scan {
-            PlainIndex::Split(s) => s.is_match(self.patterns(), text),
-            PlainIndex::Prefix(prefix) => prefix.first(self.patterns(), text).is_some(),
-            PlainIndex::Small(filter) => filter.first(self.patterns(), text).is_some(),
-            PlainIndex::Search { index, .. } => index.plain_any(text).is_some(),
+            PlainIndex::Split(s) => s.any(self.patterns(), text),
+            PlainIndex::Prefix(prefix) => {
+                prefix.first(self.patterns(), text).map(|hit| hit.pattern)
+            }
+            PlainIndex::Small(filter) => filter.first(self.patterns(), text).map(|h| h.pattern),
+            PlainIndex::Search { index, .. } => index.plain_any(text),
         }
+    }
+
+    pub(crate) fn is_match(&self, text: &str) -> bool {
+        self.any_pattern(text).is_some()
+    }
+
+    pub(super) fn any_id(&self, text: &str) -> Option<RuleId> {
+        self.any_pattern(text).map(|id| self.id(id))
     }
 
     pub(crate) fn plain_positions(
@@ -166,40 +179,9 @@ impl PackedRules {
         });
     }
 
-    pub(super) fn any_id(&self, text: &str) -> Option<RuleId> {
-        match &self.scan {
-            PlainIndex::Split(s) => s.any(self.patterns(), text),
-            PlainIndex::Prefix(prefix) => {
-                prefix.first(self.patterns(), text).map(|hit| hit.pattern)
-            }
-            PlainIndex::Small(filter) => filter.first(self.patterns(), text).map(|h| h.pattern),
-            PlainIndex::Search { index, .. } => index.plain_any(text),
-        }
-        .map(|id| self.id(id))
-    }
-
     pub(super) fn all_ids(&self, text: &str, bits: &mut LiteralBits, output: &mut Vec<RuleId>) {
         if !self.derived.is_empty() {
             return derive_results(self, text, bits, output, |id, _| id, |id| (id, 0..0));
-        }
-        if text.len() >= crate::search::MIN_BLOCK_BYTES
-            && self.len() > 64
-            && let PlainIndex::Search { index, .. } = &self.scan
-            && let Some(blocks) = index.plain_blocks(text)
-        {
-            let mut seen = Seen::new(self.len(), &mut bits.rules);
-            let mut remaining = self.len();
-            let _ = blocks.literal_ends(|id, _| {
-                if seen.insert(id) {
-                    output.push(self.id(id));
-                    remaining -= 1;
-                    if remaining == 0 {
-                        return ControlFlow::Break(());
-                    }
-                }
-                ControlFlow::Continue(())
-            });
-            return;
         }
         visit_plain(self, text, &mut bits.rules, &mut |id, _| output.push(id))
     }
