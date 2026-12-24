@@ -189,3 +189,17 @@ fn one_shared_scalar_keeps_overlaps_and_the_last_possible_start() {
         }
     }
 }
+
+#[test]
+fn triple_starts_handles_borrows_and_lane_order() {
+    for mask in 0..=255u8 {
+        for byte in 0..=255u8 {
+            let bytes: [u8; 8] =
+                std::array::from_fn(|i| if mask & (1 << i) == 0 { byte } else { 0xef });
+            let expected = bytes.iter().enumerate().fold(0u64, |bits, (i, b)| {
+                bits | (u64::from(b >> 4 == 14) << (8 * i + 7))
+            });
+            assert_eq!(super::triple_starts(&bytes), expected);
+        }
+    }
+}
