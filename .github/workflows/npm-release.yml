@@ -19,61 +19,10 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  native:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: ubuntu-22.04, platform: linux-x64-gnu, lib: libmatcher_node.so }
-          - { runner: ubuntu-22.04-arm, platform: linux-arm64-gnu, lib: libmatcher_node.so }
-          - { runner: ubuntu-latest, platform: linux-x64-musl }
-          - { runner: ubuntu-24.04-arm, platform: linux-arm64-musl }
-          - { runner: windows-latest, platform: win32-x64-msvc, lib: matcher_node.dll }
-          - { runner: windows-11-arm, platform: win32-arm64-msvc, lib: matcher_node.dll }
-          - { runner: macos-latest, platform: darwin-arm64, lib: libmatcher_node.dylib }
-    runs-on: ${{ matrix.runner }}
-    env:
-      PLATFORM: ${{ matrix.platform }}
-      MACOSX_DEPLOYMENT_TARGET: "11.0"
-    steps:
-      - uses: actions/checkout@v6
-      - if: github.event_name == 'workflow_dispatch'
-        shell: bash
-        run: |
-          git fetch --depth=1 origin "refs/tags/$TAG"
-          git restore --source=FETCH_HEAD -- matcher_rs
-      - if: matrix.lib
-        uses: dtolnay/rust-toolchain@stable
-      - if: matrix.lib
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - if: matrix.lib
-        uses: Swatinem/rust-cache@v2
-      - if: matrix.lib
-        shell: bash
-        run: |
-          cargo build --release --locked -p matcher_node
-          mkdir -p matcher_node/dist
-          cp "target/release/${{ matrix.lib }}" "matcher_node/dist/matcher.$PLATFORM.node"
-          node matcher_node/test/native.cjs
-      - if: endsWith(matrix.platform, '-musl')
-        run: |
-          docker run --rm -v "$PWD:/src" -w /src -e PLATFORM rust:alpine sh -ec '
-            apk add --no-cache musl-dev nodejs
-            RUSTFLAGS="-C target-feature=-crt-static" cargo build --release --locked -p matcher_node
-            mkdir -p matcher_node/dist
-            cp target/release/libmatcher_node.so "matcher_node/dist/matcher.$PLATFORM.node"
-            node matcher_node/test/native.cjs
-          '
-      - uses: actions/upload-artifact@v6
-        with:
-          name: napi-${{ matrix.platform }}
-          path: matcher_node/dist/*.node
-          if-no-files-found: error
-
   packages:
-    needs: native
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -96,10 +45,14 @@ jobs:
           bun-version: '1.5.0'
       - uses: actions/download-artifact@v7
         with:
+          # v1.0.0 core, identical matcher_node sources. Verify the published binaries.
+          github-token: ${{ github.token }}
+          run-id: 51498316637
           pattern: napi-*
           merge-multiple: true
           path: matcher_node/dist
       - run: |
+          sha256sum --check native.sha256
           bun install --frozen-lockfile
           bun run build:wasm
           bun test

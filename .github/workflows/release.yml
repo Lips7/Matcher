@@ -2,7 +2,7 @@ name: npm prerelease
 
 on:
   push:
-    tags: ['v-npm-1.0.1-rc.0-macos-latest']
+    tags: ['v-npm-1.0.1-rc.0-repack']
 
 permissions:
   contents: read
@@ -10,6 +10,7 @@ permissions:
 jobs:
   npm:
     permissions:
+      actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/npm-release.yml

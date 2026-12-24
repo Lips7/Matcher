@@ -1,0 +1,7 @@
+aca56da034ad6a3f7a71bcababbc7ba50dabd4879eef2311c5994053eb1ea3e9  dist/matcher.darwin-arm64.node
+4c0b7b3ef3f08daa062f16da3bb4559c7542585469c9abe9cb00fb75a6aae31a  dist/matcher.linux-arm64-gnu.node
+d2b3106461b403a56673cdb5350258315f263f2c3010368a34227539f9a8a847  dist/matcher.linux-arm64-musl.node
+550cdc7c477bceb9882745b8470e086207774f3c2915438a9b159a1d182f51ca  dist/matcher.linux-x64-gnu.node
+03a7cfe7cfa8a51df74f08f68ec67c00c93522e3f6900284a1172f4384fde21f  dist/matcher.linux-x64-musl.node
+8d9a38d410541d803a30f961cc1a0a4a449399ae7de0c0bfcc5afa33a6a3e822  dist/matcher.win32-arm64-msvc.node
+2d5834da15347d29d7610877e83451ac5a3cb0dfd8296a2889248d127adfa719  dist/matcher.win32-x64-msvc.node
