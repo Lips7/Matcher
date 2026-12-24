@@ -117,7 +117,7 @@ impl Matcher {
     /// assert_eq!(hits[2].unwrap().range(), 0..3);
     /// ```
     pub fn batch_find(&self, texts: &[&str]) -> Vec<Option<Match>> {
-        texts.iter().map(|text| self.find(text)).collect()
+        batch::find(texts, &self.compiled)
     }
 
     /// Returns one earliest proof per satisfied rule for each document.

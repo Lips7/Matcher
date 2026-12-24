@@ -35,6 +35,7 @@ fn non_ascii_starts_skip_only_the_prefix_of_each_document() {
         matcher.batch_find_any(&docs),
         docs.map(|s| matcher.find_any(s))
     );
+    assert_eq!(matcher.batch_find(&docs), docs.map(|s| matcher.find(s)));
     assert_eq!(
         matcher.batch_find_all(&docs),
         docs.map(|s| matcher.find_all(s))
@@ -81,4 +82,35 @@ fn find_preserves_native_first_match_and_fallback() {
         .unwrap();
     let expected: Vec<_> = docs.iter().map(|doc| general.find_any(doc)).collect();
     assert_eq!(general.batch_find_any(&docs), expected);
+}
+
+#[test]
+fn batch_find_resolves_earlier_starts_and_shorter_ties_across_refills() {
+    let words = [
+        "b", "abcd", "pbcdef", "cd", "xy", "xyz", "yz", "猫犬", "犬", "q", "r", "s", "t", "u", "v",
+    ];
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, word)| {
+            b.add_literal(100 - i as u32, Transform::NONE, *word)
+        })
+        .build()
+        .unwrap();
+    assert!(
+        matcher
+            .compiled
+            .plain_rules()
+            .unwrap()
+            .batch_dfa()
+            .is_some()
+    );
+    let late = format!("{}abcd", ".".repeat(4092));
+    let docs = [
+        "abcd", "xyz", "", "犬", "猫犬", "...abcd", "abc", "pbcdef", &late, "..xyz", "abcd", "猫犬",
+    ];
+    for n in [7, 8, 9, docs.len()] {
+        let expected: Vec<_> = docs[..n].iter().map(|doc| matcher.find(doc)).collect();
+        assert_eq!(matcher.batch_find(&docs[..n]), expected);
+    }
 }

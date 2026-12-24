@@ -8,6 +8,8 @@ pub struct Fixtures {
     split: (Matcher, u64),
     boundary: [String; 3],
     balanced: String,
+    early: String,
+    prefix: String,
     outlier: String,
     raw: (Matcher, u64),
     normalized: (Matcher, u64),
@@ -76,9 +78,12 @@ impl Fixtures {
                 ),
             )
         }));
+        words.push((Transform::NONE, 2048, "overlappinglongword".into()));
         Self {
             ascii,
             split: build(&words),
+            early: format!("a0000{}", ".".repeat(8187)),
+            prefix: format!("...a0000{}", ".".repeat(1016)),
             balanced: format!("{}a0000", ".".repeat(1019)),
             outlier: format!("{}a0000", ".".repeat(8192 - 7 * 8 - 5)),
             boundary: [4095, 4096, 4097].map(|n| format!("{}a0000", ".".repeat(n - 5))),
@@ -93,7 +98,7 @@ impl Fixtures {
         }
     }
 
-    pub fn cases(&self) -> [(&'static str, &(Matcher, u64), &str); 23] {
+    pub fn cases(&self) -> [(&'static str, &(Matcher, u64), &str); 25] {
         [
             ("ascii-varied", &self.ascii, ""),
             (
@@ -101,6 +106,8 @@ impl Fixtures {
                 &self.ascii,
                 "a0000b1009c2018d3027e4036f5045a0000b1009",
             ),
+            ("ascii-long-early", &self.ascii, &self.early),
+            ("split-early", &self.split, &self.prefix),
             ("ascii-balanced", &self.ascii, &self.balanced),
             ("ascii-outlier", &self.ascii, &self.outlier),
             ("ascii-grouped", &self.ascii, &self.outlier),

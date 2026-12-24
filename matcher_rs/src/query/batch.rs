@@ -1,5 +1,5 @@
 use crate::{
-    RuleId,
+    Match, RuleId,
     compiler::Compiled,
     query::{Bitmap, Seen},
     search::{BatchDfa, MIN_BLOCK_BYTES},
@@ -36,7 +36,7 @@ impl Compiled {
 
 const MIN_BATCH: usize = 8;
 
-fn eligible<'a, const ALL: bool>(
+fn eligible<'a, const SHORT_ONLY: bool>(
     texts: &[&str],
     compiled: &'a Compiled,
 ) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
@@ -45,9 +45,9 @@ fn eligible<'a, const ALL: bool>(
     }
     let rules = compiled.plain_rules()?;
     let batch = rules.batch_dfa()?;
-    // Exhaustive lanes skip long texts. Split indexes also prefer single-text
-    // scans for all-long witness queries so they can skip irrelevant runs.
-    if (ALL || matches!(rules.scan, crate::compiler::PlainIndex::Split(_)))
+    // Position and exhaustive scans skip long texts. Split indexes also
+    // skip irrelevant runs in single-document witness scans.
+    if (SHORT_ONLY || matches!(rules.scan, crate::compiler::PlainIndex::Split(_)))
         && texts.iter().all(|text| text.len() >= MIN_BLOCK_BYTES)
     {
         return None;
@@ -72,6 +72,30 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
     };
     batch.first(texts, output, |pattern| Some(rules.id(pattern)));
+}
+
+pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+    let Some((rules, batch)) = eligible::<true>(texts, compiled) else {
+        return texts.iter().map(|text| compiled.find(text)).collect();
+    };
+    let mut output: Vec<_> = texts
+        .iter()
+        .map(|text| {
+            if text.len() >= MIN_BLOCK_BYTES {
+                compiled.find(text)
+            } else {
+                None
+            }
+        })
+        .collect();
+    batch.earliest(texts, |row, hit| {
+        output[row] = Some(Match {
+            id: rules.id(hit.pattern),
+            start: hit.start,
+            end: hit.end,
+        });
+    });
+    output
 }
 
 pub(crate) fn collect<'t, T>(

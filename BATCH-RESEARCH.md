@@ -32,3 +32,35 @@ Diagnostic counters and memory instrumentation are excluded from timings.
   on mixed short dev (49 matching rows). See `ref-memory.txt`.
 - Next test single-document block scanning for long witnesses, then compare
   position-aware lanes and output collection separately.
+
+## First positions and output collection
+
+Two early-hit cases exposed regressions that the initial fixtures missed.
+The extended old-engine run is `reference2.tsv` (645 rows). In particular,
+continuing a joined DFA until another hit or the end of the row took 463
+instead of 29 ns/doc on split-early-32. A later hit can win only by starting
+earlier. After the first matching state we finish just that DFA state through
+at most best_start + max_pattern_len - 1 bytes from the original start of the
+document. Long documents and unsupported dictionaries retain scalar matching.
+
+Six standard paired blocks (`position-dev-batch_find.pair`, via
+`just bench-pair target/batch-lab/base target/batch-lab/position --tier standard --query batch_find corpus-dev/mixed-short-literal-2048 corpus-dev/mixed-medium-literal-2048`)
+reduced time by 29.6% and 29.3%. Split early improved 35.6%. The long outlier,
+transform, bank, Chinese prefix and long English controls were inconclusive.
+
+Rejected separate experiments (screening runs in `target/batch-lab`):
+
+- Forcing scalar calls cost 50% on mixed short witness queries and 172% on
+  equal-length ASCII scans. One long outlier per eight rows instead favored
+  scalar by 13%, even at fixed total bytes and hit count (`scalar-is_match.tsv`).
+- Collecting directly into nested vectors changed mixed short IDs by +1.8%
+  and all spans by +0.1% (`direct-*.tsv`). It did not remove row allocations.
+- Seeding Seen directly on the first hit helped synthetic varied hits by
+  about 3–5% but was inconsistent on real data. Dense 512-row ID scans
+  made 1,029 allocations including just four bitmap allocations. Retaining
+  four additional bitmaps per thread would save little (`seen-*.tsv`).
+- Sharing one scratch borrow for general first positions saved about 4%
+  on bank, with a similar or greater change in the opposite direction on
+  other paths. Avoid a second general dispatch path (`scratch-find.tsv`).
+- Next isolate the serial tail of witness scans. Keep short initial matches
+  cheap even on very long documents.

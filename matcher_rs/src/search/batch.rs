@@ -4,7 +4,7 @@ use aho_corasick::{
     dfa::DFA,
 };
 
-use super::{Backend, Index, MIN_BLOCK_BYTES, Start, lanes::advance};
+use super::{Backend, Hit, Index, MIN_BLOCK_BYTES, Start, lanes::advance};
 
 pub(crate) struct BatchDfa<'a> {
     dfa: &'a DFA,
@@ -28,6 +28,39 @@ impl Index {
 }
 
 impl BatchDfa<'_> {
+    // The first matching state gives the earliest end. Continue that state
+    // only while a longer literal could still beat the best start. Packed
+    // literals are unique, so equal ranges cannot have competing IDs.
+    pub(crate) fn earliest(&self, texts: &[&str], mut emit: impl FnMut(usize, Hit)) {
+        self.scan::<true>(texts, |_, row, dfa, mut state, mut end| {
+            let bytes = texts[row].as_bytes();
+            let longest = |state, end| {
+                let pattern = (0..dfa.match_len(state))
+                    .map(|i| dfa.match_pattern(state, i))
+                    .max_by_key(|&p| dfa.pattern_len(p))
+                    .expect("a matching state has a pattern");
+                Hit::new(end - dfa.pattern_len(pattern), end, pattern.as_usize())
+            };
+            let mut best = longest(state, end);
+            // A later match must start at least one byte earlier to win.
+            while best.start > 0
+                && end < bytes.len()
+                && end - best.start < dfa.max_pattern_len() - 1
+            {
+                state = dfa.next_state(Anchored::No, state, bytes[end]);
+                end += 1;
+                if dfa.is_match(state) {
+                    let candidate = longest(state, end);
+                    if candidate.start < best.start {
+                        best = candidate;
+                    }
+                }
+            }
+            emit(row, best);
+            true
+        });
+    }
+
     pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
         self.scan::<false>(texts, |_, id, dfa, state, _| {
             output[id] = result(dfa.match_pattern(state, 0).as_usize());
@@ -60,7 +93,7 @@ impl BatchDfa<'_> {
 
     // Refill a lane when its document ends or its visitor retires it. A short
     // final group drains independently, preserving the state already consumed.
-    fn scan<const ALL: bool>(
+    fn scan<const SHORT_ONLY: bool>(
         &self,
         texts: &[&str],
         mut hit: impl FnMut(usize, usize, &DFA, StateID, usize) -> bool,
@@ -70,7 +103,7 @@ impl BatchDfa<'_> {
         let mut pending = texts
             .iter()
             .enumerate()
-            .filter(|(_, s)| !s.is_empty() && (!ALL || s.len() < MIN_BLOCK_BYTES))
+            .filter(|(_, s)| !s.is_empty() && (!SHORT_ONLY || s.len() < MIN_BLOCK_BYTES))
             .filter_map(|(id, text)| {
                 let text = if self.skip_ascii {
                     super::start::ascii_prefix(text)?.1
