@@ -1,17 +1,14 @@
 use std::ops::{ControlFlow, Range};
 
-use daachorse::{
-    CharwiseDoubleArrayAhoCorasick, DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder,
-};
+use super::{Hit, pair::PairFilter, start::ascii_prefix, xor::Trie};
 
-use super::{pair::PairFilter, start::ascii_prefix};
-
-pub(super) type Charwise = super::DoubleArray<CharwiseDoubleArrayAhoCorasick<u32>, CharStart>;
+pub(super) type Charwise = super::DoubleArray<Trie<true>, CharStart>;
+pub(super) type Bytewise = super::DoubleArray<Trie<false>>;
 
 pub(crate) enum CharStart {
     Any,
     NonAscii,
-    Suffix(char),
+    Suffix(Box<memchr::memmem::Finder<'static>>),
     Pair(Box<PairFilter>),
 }
 
@@ -19,21 +16,24 @@ pub(super) const MIN_STREAM_DENSE_INITIALS: usize = 1_024;
 
 impl Charwise {
     pub(super) fn build(literals: &[&str], required_final: Option<char>) -> Option<Self> {
-        let index = CharwiseDoubleArrayAhoCorasick::new(literals.iter().copied()).ok()?;
+        let index = Trie::build(literals)?;
         let start = if literals.iter().any(|s| s.as_bytes()[0].is_ascii()) {
             CharStart::Any
         } else if let Some(last) = required_final {
-            CharStart::Suffix(last)
+            let tail = super::dense::common_tail(literals);
+            let mut buf = [0; 4];
+            let needle = if tail.is_empty() {
+                last.encode_utf8(&mut buf).as_bytes()
+            } else {
+                tail
+            };
+            CharStart::Suffix(Box::new(memchr::memmem::Finder::new(needle).into_owned()))
         } else if let Some(filter) = PairFilter::build(literals) {
             CharStart::Pair(filter)
         } else {
             CharStart::NonAscii
         };
-        let mut result = Self::new(index, literals, start);
-        // Compiled literals are sorted by text. This heuristic affects search
-        // cost only, so other input orders still preserve match results.
-        result.stream_dense = super::plan::dense_initials(literals);
-        Some(result)
+        Some(Self::new(index, literals, start))
     }
 
     pub(super) fn ascii_start(&self) -> bool {
@@ -47,17 +47,15 @@ impl Charwise {
         }
         let mut start = 0;
         if text.len() >= 4_096
-            && let CharStart::Suffix(last) = self.start
+            && let CharStart::Suffix(finder) = &self.start
         {
-            let mut encoded = [0; 4];
-            let needle = last.encode_utf8(&mut encoded).as_bytes();
-            // A missing final byte rules out every pattern. Other scalars may
-            // share it, so verify the full suffix from its first possible
-            // start.
             let bytes = text.as_bytes();
-            let at = memchr::memchr(needle[needle.len() - 1], bytes)?;
-            let from = (at + 1).saturating_sub(needle.len());
-            let end = from + memchr::memmem::find(&bytes[from..], needle)? + needle.len();
+            let len = finder.needle().len();
+            // The first occurrence of the last byte bounds how far we can
+            // skip before verifying the entire common suffix.
+            let at = memchr::memchr(finder.needle()[len - 1], bytes)?;
+            let from = (at + 1).saturating_sub(len);
+            let end = from + finder.find(&bytes[from..])? + len;
             start = text.floor_char_boundary(end.saturating_sub(self.max_len));
         }
         let (offset, suffix) = ascii_prefix(&text[start..])?;
@@ -68,100 +66,56 @@ impl Charwise {
         Some((start + offset, suffix))
     }
 
-    // Keep sparse dictionaries on the original path before checking the
-    // input prefix, avoiding dispatch overhead in small searches.
     #[inline]
     pub(super) fn is_match(&self, text: &str) -> bool {
-        if !self.stream_dense {
-            return self
-                .scan_suffix(text)
-                .is_some_and(|(_, suffix)| self.index.find_iter(suffix).next().is_some());
-        }
-        self.dense_first(text).is_some()
+        self.first_pattern(text).is_some()
     }
 
     #[inline]
     pub(super) fn first_pattern(&self, text: &str) -> Option<usize> {
-        if !self.stream_dense {
-            let (_, suffix) = self.scan_suffix(text)?;
-            return self
-                .index
-                .find_iter(suffix)
-                .next()
-                .map(|hit| hit.value() as usize);
-        }
-        self.dense_first(text)
+        let (_, suffix) = self.scan_suffix(text)?;
+        self.index.first(suffix)
     }
 
-    #[inline]
-    fn dense_first(&self, text: &str) -> Option<usize> {
-        let (_, suffix) = self.scan_suffix(text)?;
-        if !suffix.as_bytes()[suffix.len() / 2].is_ascii() {
-            // SAFETY: suffix is a complete UTF-8 string.
-            unsafe { self.index.find_iter_from_iter(suffix.bytes()) }
-                .next()
-                .map(|hit| hit.value() as usize)
-        } else {
-            self.index
-                .find_iter(suffix)
-                .next()
-                .map(|hit| hit.value() as usize)
-        }
+    pub(super) fn earliest(&self, text: &str) -> Option<Hit> {
+        let (base, suffix) = self.scan_suffix(text)?;
+        let h = self.index.earliest(suffix)?;
+        Some(Hit::new(base + h.start, base + h.end, h.pattern))
     }
 
     #[inline]
     pub(super) fn occurrences<B>(
         &self,
         text: &str,
-        mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        if let Some((offset, suffix)) = self.scan_suffix(text) {
-            for hit in self.index.find_overlapping_iter(suffix) {
-                on_hit(
-                    hit.value() as usize,
-                    offset + hit.start()..offset + hit.end(),
-                )?;
-            }
-        }
-        ControlFlow::Continue(())
+        let Some((base, suffix)) = self.scan_suffix(text) else {
+            return ControlFlow::Continue(());
+        };
+        self.index
+            .occurrences(suffix, |id, r| hit(id, base + r.start..base + r.end))
     }
 }
 
-pub(super) type Bytewise = super::DoubleArray<DoubleArrayAhoCorasick<u32>>;
-
 impl Bytewise {
     pub(super) fn build(literals: &[&str]) -> Option<Self> {
-        // Diverse dictionary starts make the prefilter less selective.
-        let index = DoubleArrayAhoCorasickBuilder::new()
-            .use_prefilter(false)
-            .build(literals.iter().copied())
-            .ok()?;
-        Some(Self::new(index, literals, ()))
+        Some(Self::new(Trie::build(literals)?, literals, ()))
     }
-
     #[inline]
     pub(super) fn is_match(&self, text: &str) -> bool {
-        self.index.find_iter(text).next().is_some()
+        self.index.first(text).is_some()
     }
-
     #[inline]
     pub(super) fn first_pattern(&self, text: &str) -> Option<usize> {
-        self.index
-            .find_iter(text)
-            .next()
-            .map(|hit| hit.value() as usize)
+        self.index.first(text)
     }
-
     #[inline]
     pub(super) fn occurrences<B>(
         &self,
         text: &str,
-        mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+        hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        for hit in self.index.find_overlapping_iter(text) {
-            on_hit(hit.value() as usize, hit.start()..hit.end())?;
-        }
-        ControlFlow::Continue(())
+        self.index.occurrences(text, hit)
     }
 }
 

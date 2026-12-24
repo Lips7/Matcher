@@ -16,6 +16,7 @@ mod plan;
 mod prefix;
 mod split;
 mod start;
+mod xor;
 use backend::Backend;
 pub(crate) use batch::BatchDfa;
 pub(crate) use dense::Dfa;
@@ -47,9 +48,7 @@ pub(crate) struct DoubleArray<T, F = ()> {
     index: T,
     equal_width: bool,
     max_len: usize,
-    stream_dense: bool,
     start: F,
-    covered: Box<[u64]>,
 }
 
 impl<T, F> DoubleArray<T, F> {
@@ -58,9 +57,7 @@ impl<T, F> DoubleArray<T, F> {
             index,
             equal_width: literals.iter().all(|s| s.len() == literals[0].len()),
             max_len: literals.iter().map(|s| s.len()).max().unwrap_or(0),
-            stream_dense: false,
             start,
-            covered: Box::default(),
         }
     }
 

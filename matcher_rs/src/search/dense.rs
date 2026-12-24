@@ -49,7 +49,7 @@ const NONE: u32 = u32::MAX;
 // Removing the same number of trailing bytes from every pattern keeps
 // both end order and suffix ties. Limit verification to one cache line
 // and retain a nonempty UTF-8 prefix, even for a repeated single scalar.
-fn common_tail<'a>(words: &[&'a str]) -> &'a [u8] {
+pub(super) fn common_tail<'a>(words: &[&'a str]) -> &'a [u8] {
     let first = words[0];
     let mut n = first.len().saturating_sub(1).min(64);
     for word in &words[1..] {

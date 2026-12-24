@@ -23,8 +23,7 @@ impl PlainIndex {
         {
             return Ok(Self::Split(split));
         }
-        let mut index = Index::build(words, false)?;
-        index.prepare_first(words);
+        let index = Index::build(words, false)?;
         let ascii = boundary.and_then(|at| index.ascii_lanes(&words[..at]));
         Ok(Self::Search {
             index: Box::new(index),

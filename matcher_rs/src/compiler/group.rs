@@ -189,10 +189,7 @@ fn build_index(
         return Ok((index, true));
     }
     let probe = literal_only && literals.len() == 1 && pipeline != Transform::NONE;
-    let mut index = Index::build(literals, probe)?;
-    if literal_only && pipeline == Transform::NONE {
-        index.prepare_first(literals);
-    }
+    let index = Index::build(literals, probe)?;
     Ok((index, false))
 }
 

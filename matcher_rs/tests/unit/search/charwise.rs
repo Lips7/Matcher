@@ -121,7 +121,9 @@ fn required_suffix_preserves_overlaps_and_utf8_offsets() {
     let Index::Charwise(ref charwise) = index else {
         panic!("expected suffix-aware charwise index")
     };
-    assert!(matches!(charwise.start, super::CharStart::Suffix('站')));
+    assert!(
+        matches!(&charwise.start, super::CharStart::Suffix(f) if f.needle() == "务站".as_bytes())
+    );
     let reference = AhoCorasick::new(&literals).unwrap();
     for text in [
         format!("{}😀站{}服务站", "界".repeat(1_400), words[0]),
@@ -162,10 +164,10 @@ fn dense_first_hits_match_slice_reference() {
     words.sort_unstable();
     let literals: Vec<_> = words.iter().map(String::as_str).collect();
     let index = Index::build(&literals, false).unwrap();
-    let Index::Charwise(ref charwise) = index else {
+    let Index::Charwise(_) = index else {
         panic!("expected charwise")
     };
-    assert!(charwise.stream_dense);
+    assert!(super::super::plan::dense_initials(&literals));
     let reference = AhoCorasick::new(&literals).unwrap();
     let continuation = "一词语一词语一a";
     assert!(!continuation.is_char_boundary(continuation.len() / 2));

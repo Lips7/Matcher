@@ -1,0 +1,58 @@
+use super::*;
+
+fn compare<const SCALAR: bool>(words: &[&str], text: &str, expected: &[Hit]) {
+    let trie = Trie::<SCALAR>::build(words).unwrap();
+    let mut got = Vec::new();
+    let _: ControlFlow<()> = trie.occurrences(text, |id, r| {
+        got.push(Hit::new(r.start, r.end, id));
+        ControlFlow::Continue(())
+    });
+    assert_eq!(got, expected);
+    assert_eq!(trie.first(text), expected.first().map(|h| h.pattern));
+    assert_eq!(
+        trie.earliest(text),
+        expected
+            .iter()
+            .min_by_key(|h| (h.start, h.end, h.pattern))
+            .copied()
+    );
+}
+
+#[test]
+fn scalar_and_byte_arrays_preserve_every_output() {
+    let mut seed = 0x45773255_u32;
+    let mut draw = |n: usize| {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (seed >> 8) as usize % n
+    };
+    let chars = [
+        'a', 'b', 'c', '中', '国', 'é', '\0', '\u{ffff}', 'あ', '\u{301}',
+    ];
+    for trial in 0..512 {
+        let width = 1 + trial % chars.len();
+        let mut generate = |n| (0..n).map(|_| chars[draw(width)]).collect::<String>();
+        let owned: Vec<_> = (0..2 + trial % 73).map(|i| generate(1 + i % 9)).collect();
+        let words: Vec<_> = owned.iter().map(String::as_str).collect();
+        let text = format!("🙂{}𠀀{}{}", generate(50), words.join(""), generate(18));
+        let ac = aho_corasick::AhoCorasick::new(&words).unwrap();
+        let expected: Vec<_> = ac
+            .find_overlapping_iter(&text)
+            .map(|m| Hit::new(m.start(), m.end(), m.pattern().as_usize()))
+            .collect();
+        compare::<true>(&words, &text, &expected);
+        compare::<false>(&words, &text, &expected);
+    }
+}
+
+#[test]
+fn supplementary_symbols_fall_back_to_bytes() {
+    let words = ["🙂", "🙂中", "中", "中🙂", "𠀀🙂"];
+    assert!(Trie::<true>::build(&words).is_none());
+    let text = "🙂中🙂𠀀🙂";
+    let ac = aho_corasick::AhoCorasick::new(words).unwrap();
+    let expected: Vec<_> = ac
+        .find_overlapping_iter(text)
+        .map(|m| Hit::new(m.start(), m.end(), m.pattern().as_usize()))
+        .collect();
+    compare::<false>(&words, text, &expected);
+}

@@ -27,8 +27,7 @@ impl SplitIndex {
     pub(crate) fn build(words: &[&str], split: usize) -> Option<Box<Self>> {
         let (ascii, other) = words.split_at(split);
         let other = PrefixIndex::build_at(other, split)?;
-        let mut ascii = Index::build(ascii, false).ok()?;
-        ascii.prepare_first(&words[..split]);
+        let ascii = Index::build(ascii, false).ok()?;
         let joined = Index::lane_dfa(words);
         Some(Box::new(Self {
             ascii,

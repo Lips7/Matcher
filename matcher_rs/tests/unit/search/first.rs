@@ -136,15 +136,10 @@ fn first_end_proof_includes_nested_and_tied_hits() {
         "aabaxa",
         "aa",
     ];
-    for mut index in [
+    for index in [
         Index::Bytewise(Bytewise::build(&words).unwrap()),
         Index::Charwise(Charwise::build(&words, None).unwrap()),
     ] {
-        index.prepare_first(&words);
-        for id in [0, 4, 6] {
-            assert!(!index.first_is_final(id));
-        }
-        assert!(index.first_is_final(1));
         for left in [
             "",
             "中",

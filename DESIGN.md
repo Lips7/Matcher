@@ -54,8 +54,14 @@ hit and only for exhaustive results. Other rules can compete independently.
 The [prefix](matcher_rs/src/search/prefix.rs) and [split](matcher_rs/src/search/split.rs)
 scanners borrow packed text and offsets. Queries map pattern numbers to rule IDs.
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
-table size to select a finder, DFA or double array. [Index construction](matcher_rs/src/search/mod.rs)
-falls back to Aho-Corasick for the main scan and omits unsuitable auxiliary indexes.
+table size to select a finder, DFA or double array. The [DFA](matcher_rs/src/search/dense.rs)
+copies completed failure rows and patches trie edges. Large fallback tables share
+blocks of eight transitions. The [double array](matcher_rs/src/search/xor.rs)
+places sibling edges by XOR and checks the parent on lookup. Its root children
+are numbered by their byte or Unicode label. Both builders visit sorted prefix
+ranges breadth first and link suffix outputs as each state is created.
+[First-match queries](matcher_rs/src/search/first.rs) use the live prefix depth
+to stop once no earlier start can still win.
 
 ## Execute for the requested result
 
