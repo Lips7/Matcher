@@ -3,10 +3,33 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.matcher_java</groupId>
-  <artifactId>matcher_java</artifactId>
+  <groupId>io.github.lips7</groupId>
+  <artifactId>matcher</artifactId>
   <version>1.0.0</version>
-  <name>matcher_java</name>
+  <name>Matcher</name>
+  <description>Java bindings for compiled Unicode text rules</description>
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/license/mit/</url>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>Lips7</id>
+      <name>Foster Guo</name>
+      <url>https://github.com/Lips7</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/Lips7/Matcher.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/Lips7/Matcher.git</developerConnection>
+    <url>https://github.com/Lips7/Matcher</url>
+  </scm>
   <url>https://github.com/Lips7/Matcher</url>
   <properties>
     <matcher.native.dir>${project.basedir}/../target/release</matcher.native.dir>
@@ -22,6 +45,16 @@
     </dependency>
   </dependencies>
   <build>
+    <resources>
+      <resource>
+        <directory>..</directory>
+        <targetPath>META-INF</targetPath>
+        <includes>
+          <include>LICENSE-APACHE</include>
+          <include>LICENSE-MIT</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -39,12 +72,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
-        <version>3.0.2</version>
-        <configuration>
-          <includes>
-            <include>**/*.class</include>
-          </includes>
-        </configuration>
+        <version>3.4.2</version>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -60,4 +88,59 @@
       </plugin>
     </plugins>
   </build>
+  <profiles>
+    <profile>
+      <id>release</id>
+      <build>
+        <resources>
+          <resource>
+            <directory>${project.basedir}/natives</directory>
+            <targetPath>META-INF/native</targetPath>
+          </resource>
+        </resources>
+        <plugins>
+          <plugin>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.3.1</version>
+            <configuration><excludeResources>true</excludeResources></configuration>
+            <executions>
+              <execution><goals><goal>jar-no-fork</goal></goals></execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.12.0</version>
+            <executions>
+              <execution><goals><goal>jar</goal></goals></execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <configuration>
+              <signer>bc</signer>
+              <bestPractices>true</bestPractices>
+            </configuration>
+            <executions>
+              <execution>
+                <phase>verify</phase>
+                <goals><goal>sign</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>true</autoPublish>
+              <waitUntil>published</waitUntil>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

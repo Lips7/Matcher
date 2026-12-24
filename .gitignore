@@ -30,6 +30,7 @@ __pycache__/
 .metals/
 
 # Java-specific (matcher_java)
+/matcher_java/natives/
 matcher_java/*.class
 matcher_java/.classpath
 matcher_java/.project

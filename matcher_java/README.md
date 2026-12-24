@@ -3,10 +3,27 @@
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/lips7/Matcher/test.yml)
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)
 
-Build the JNI bindings with stable Rust, JDK 17 or newer, just and the included Maven wrapper.
+Use Java 17 or newer. Add the following Maven dependency.
+
+```xml
+<dependency>
+  <groupId>io.github.lips7</groupId>
+  <artifactId>matcher</artifactId>
+  <version>1.0.0</version>
+</dependency>
+```
+
+The release JAR includes JNI libraries for Linux (glibc), macOS and Windows on
+x86-64 and ARM64. It extracts the JVM's library to a private temporary directory.
+Pass `--enable-native-access=ALL-UNNAMED` for classpath applications. If your
+temporary directory disallows executable code, set `-Dmatcher.native.path` to
+the absolute path of the matching library from the GitHub release.
+
 See the [public matching contract](../matcher_rs/README.md) for query semantics.
 
 ## Build from source
+
+Install stable Rust, JDK 17 or newer and just. Use the included Maven wrapper.
 
 ```shell
 git clone https://github.com/Lips7/Matcher.git

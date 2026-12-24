@@ -5,7 +5,7 @@ import com.matcherjava.extensiontypes.Rule;
 /** JNI entry points. */
 final class MatcherJava {
   static {
-    System.loadLibrary("matcher_java");
+    NativeLoader.load();
   }
 
   private MatcherJava() {}

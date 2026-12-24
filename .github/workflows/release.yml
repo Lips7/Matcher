@@ -189,3 +189,10 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           password: ${{ secrets.PYPI_API_TOKEN }}
+
+  java:
+    needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/java-release.yml

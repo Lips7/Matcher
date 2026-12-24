@@ -92,8 +92,14 @@ def main() -> None:
     )
     replace(
         "matcher_java/pom.xml",
-        rf"(<artifactId>matcher_java</artifactId>\s*<version>){old}(</version>)",
+        rf"(<artifactId>matcher</artifactId>\s*<version>){old}(</version>)",
         rf"\g<1>{version}\2",
+    )
+
+    replace(
+        "matcher_java/README.md",
+        rf"<version>{old}</version>",
+        f"<version>{version}</version>",
     )
 
     # Package pages are rendered outside the checkout. Link to their release tag.
