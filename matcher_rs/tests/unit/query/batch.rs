@@ -106,6 +106,15 @@ fn batch_find_resolves_earlier_starts_and_shorter_ties_across_refills() {
             .is_some()
     );
     let late = format!("{}abcd", ".".repeat(4092));
+    let mut sparse = ["abcd", "", &late, "xyz", &late, &late, "猫犬", &late];
+    for (replacement, full) in [("", false), ("b", true)] {
+        sparse[1] = replacement;
+        assert_eq!(
+            super::eligible::<4>(&sparse, &matcher.compiled).is_some(),
+            full
+        );
+        assert_eq!(matcher.batch_find(&sparse), sparse.map(|s| matcher.find(s)));
+    }
     let docs = [
         "abcd", "xyz", "", "犬", "猫犬", "...abcd", "abc", "pbcdef", &late, "..xyz", "abcd", "猫犬",
     ];

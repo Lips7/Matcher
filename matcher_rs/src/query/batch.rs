@@ -36,7 +36,7 @@ impl Compiled {
 
 const MIN_BATCH: usize = 8;
 
-fn eligible<'a, const SHORT_ONLY: bool>(
+fn eligible<'a, const SHORT_ROWS: usize>(
     texts: &[&str],
     compiled: &'a Compiled,
 ) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
@@ -45,9 +45,13 @@ fn eligible<'a, const SHORT_ONLY: bool>(
     }
     let rules = compiled.plain_rules()?;
     let batch = rules.batch_dfa()?;
-    // Position and exhaustive scans skip long texts. Split indexes also
-    // skip irrelevant runs in single-document witness scans.
-    if (SHORT_ONLY || matches!(rules.scan, crate::compiler::PlainIndex::Split(_)))
+    // Position queries need a full group. Exhaustive scans can collect individual rows.
+    if SHORT_ROWS > 0 {
+        texts
+            .iter()
+            .filter(|text| (1..MIN_BLOCK_BYTES).contains(&text.len()))
+            .nth(SHORT_ROWS - 1)?;
+    } else if matches!(rules.scan, crate::compiler::PlainIndex::Split(_))
         && texts.iter().all(|text| text.len() >= MIN_BLOCK_BYTES)
     {
         return None;
@@ -56,7 +60,7 @@ fn eligible<'a, const SHORT_ONLY: bool>(
 }
 
 pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
-    let Some((_, batch)) = eligible::<false>(texts, compiled) else {
+    let Some((_, batch)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(
             texts,
             output,
@@ -68,14 +72,14 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
 }
 
 pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
-    let Some((rules, batch)) = eligible::<false>(texts, compiled) else {
+    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
     };
     batch.first(texts, output, |pattern| Some(rules.id(pattern)));
 }
 
 pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
-    let Some((rules, batch)) = eligible::<true>(texts, compiled) else {
+    let Some((rules, batch)) = eligible::<4>(texts, compiled) else {
         return texts.iter().map(|text| compiled.find(text)).collect();
     };
     let mut output: Vec<_> = texts
@@ -105,7 +109,7 @@ pub(crate) fn collect<'t, T>(
     fallback: impl Fn(&'t str) -> Vec<T>,
     result: impl Fn(RuleId, usize, usize) -> T,
 ) {
-    let Some((rules, batch)) = eligible::<true>(texts, compiled) else {
+    let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
         return map(texts, output, fallback);
     };
     for (slot, &doc) in output.iter_mut().zip(texts) {

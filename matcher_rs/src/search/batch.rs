@@ -27,6 +27,33 @@ impl Index {
     }
 }
 
+// When the batch runs out of documents, at most three lanes are live.
+// Advance two long witnesses together until either could match. Leave
+// the matching byte for the normal drain so it can report both hits.
+#[inline(never)]
+fn skip_unmatched_pair(dfa: &DFA, states: &mut [StateID; 4], bytes: &mut [&[u8]; 4]) {
+    let mut long = (0..4).filter(|&i| bytes[i].len() >= MIN_BLOCK_BYTES);
+    let (Some(x), Some(y)) = (long.next(), long.next()) else {
+        return;
+    };
+    let (a, b) = (bytes[x], bytes[y]);
+    let (mut left, mut right) = (states[x], states[y]);
+    let mut pos = 0;
+    for (&u, &v) in a.iter().zip(b) {
+        let next_left = dfa.next_state(Anchored::No, left, u);
+        let next_right = dfa.next_state(Anchored::No, right, v);
+        if dfa.is_match(next_left) | dfa.is_match(next_right) {
+            break;
+        }
+        (left, right) = (next_left, next_right);
+        pos += 1;
+    }
+    states[x] = left;
+    states[y] = right;
+    bytes[x] = &a[pos..];
+    bytes[y] = &b[pos..];
+}
+
 impl BatchDfa<'_> {
     // The first matching state gives the earliest end. Continue that state
     // only while a longer literal could still beat the best start. Packed
@@ -125,9 +152,9 @@ impl BatchDfa<'_> {
                     ids[lane] = id;
                     bytes[lane] = text;
                 } else {
-                    // All matching states were handled immediately after each
-                    // transition. Drain only the unread bytes in the other
-                    // lanes.
+                    if !SHORT_ONLY {
+                        skip_unmatched_pair(dfa, &mut states, &mut bytes);
+                    }
                     for j in 0..4 {
                         for (i, &byte) in bytes[j].iter().enumerate() {
                             states[j] = dfa.next_state(Anchored::No, states[j], byte);

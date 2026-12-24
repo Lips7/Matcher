@@ -72,7 +72,12 @@ flowchart TD
 accepting a rule. Positions use half-open source byte ranges. Ties in `find`
 are resolved by start, end, then rule ID. [Batch queries](matcher_rs/src/query/batch.rs)
 deduplicate hits per document. [Search](matcher_rs/src/search/batch.rs) owns DFA
-state and interleaves independent scans.
+state and interleaves independent scans. For eligible literal batches
+with at least four nonempty short rows,
+`batch_find` follows the first matching state only while a later match could
+start earlier. When the four lanes can no longer refill,
+boolean and arbitrary ID searches can advance two long rows together
+until one reaches a match or ends. Each row keeps its own DFA state.
 
 [Stream selection](matcher_rs/src/query/stream.rs) chooses among the scans
 allowed by the compiled plan. ID queries can skip source mapping. Position

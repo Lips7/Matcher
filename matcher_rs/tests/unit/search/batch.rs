@@ -40,3 +40,46 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
         docs.map(|doc| dfa.try_find(&Input::new(doc)).unwrap().is_some())
     );
 }
+
+#[test]
+fn witness_tail_keeps_both_partial_states_and_row_offsets() {
+    let dfa = DFA::builder()
+        .prefilter(false)
+        .build(["abcdef", "猫犬"])
+        .unwrap();
+    let batch = BatchDfa {
+        dfa: &dfa,
+        skip_ascii: false,
+    };
+    // Two short rows finish after four bytes, possibly in the middle of
+    // the first pattern or a UTF-8 scalar in either remaining lane.
+    let miss = ".".repeat(8200);
+    for gap in [0, 1, 3, 4, 512, 4095] {
+        let left = format!("{}abcdef{}", ".".repeat(gap), ".".repeat(4096));
+        let right = format!("{}猫犬{miss}", ".".repeat(gap));
+        for (a, b) in [
+            (&left, &right),
+            (&miss, &left),
+            (&right, &miss),
+            (&miss, &miss),
+        ] {
+            let docs = ["....", a.as_str(), "....", b.as_str()];
+            let mut found = [None; 4];
+            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+                assert!(
+                    found[row]
+                        .replace((dfa.match_pattern(state, 0), end))
+                        .is_none()
+                );
+                true
+            });
+            assert_eq!(
+                found,
+                docs.map(|doc| dfa
+                    .try_find(&Input::new(doc))
+                    .unwrap()
+                    .map(|hit| (hit.pattern(), hit.end())))
+            );
+        }
+    }
+}
