@@ -27,7 +27,6 @@ jobs:
         include:
           - { runner: ubuntu-22.04, platform: linux-x86_64, lib: libmatcher_java.so }
           - { runner: ubuntu-22.04-arm, platform: linux-aarch64, lib: libmatcher_java.so }
-          - { runner: macos-15-intel, platform: macos-x86_64, lib: libmatcher_java.dylib }
           - { runner: macos-15, platform: macos-aarch64, lib: libmatcher_java.dylib }
           - { runner: windows-latest, platform: windows-x86_64, lib: matcher_java.dll }
           - { runner: windows-11-arm, platform: windows-aarch64, lib: matcher_java.dll }
@@ -70,7 +69,7 @@ jobs:
           cd matcher_java
           ./mvnw -B -ntp -Prelease -Dproject.build.outputTimestamp="$(git log -1 --format=%ct)" clean package
           jar="matcher-${TAG#v}.jar"
-          test "$(jar tf "target/$jar" | grep -Ec '^META-INF/native/[^/]+/[^/]+$')" = 6
+          test "$(jar tf "target/$jar" | grep -Ec '^META-INF/native/[^/]+/[^/]+$')" = 5
           cp "target/$jar" ../dist/
           cd ../dist
           sha256sum -- *.jar *.zip > SHA256SUMS
@@ -84,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-15, windows-latest, windows-11-arm]
+        runner: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6

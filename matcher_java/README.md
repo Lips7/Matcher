@@ -13,8 +13,8 @@ Use Java 17 or newer. Add the following Maven dependency.
 </dependency>
 ```
 
-The release JAR includes JNI libraries for Linux (glibc), macOS and Windows on
-x86-64 and ARM64. It extracts the JVM's library to a private temporary directory.
+The release JAR supports macOS on Apple Silicon, plus Linux (glibc) and Windows
+on x86-64 and ARM64. It extracts the JVM's library to a private temporary directory.
 Pass `--enable-native-access=ALL-UNNAMED` for classpath applications. If your
 temporary directory disallows executable code, set `-Dmatcher.native.path` to
 the absolute path of the matching library from the GitHub release.
