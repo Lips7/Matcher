@@ -30,10 +30,11 @@ jobs:
           - { runner: ubuntu-24.04-arm, platform: linux-arm64-musl }
           - { runner: windows-latest, platform: win32-x64-msvc, lib: matcher_node.dll }
           - { runner: windows-11-arm, platform: win32-arm64-msvc, lib: matcher_node.dll }
-          - { runner: macos-15, platform: darwin-arm64, lib: libmatcher_node.dylib }
+          - { runner: macos-latest, platform: darwin-arm64, lib: libmatcher_node.dylib }
     runs-on: ${{ matrix.runner }}
     env:
       PLATFORM: ${{ matrix.platform }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v6
       - if: github.event_name == 'workflow_dispatch'
