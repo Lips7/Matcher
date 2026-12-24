@@ -90,14 +90,14 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
         with:
-          distribution: temurin
+          distribution: ${{ matrix.runner == 'windows-11-arm' && 'microsoft' || 'temurin' }}
           java-version: '17'
       - uses: actions/download-artifact@v7
         with:
           name: java-distribution
           path: dist
       - shell: bash
-        run: java --enable-native-access=ALL-UNNAMED -cp "dist/matcher-${TAG#v}.jar" scripts/release/Smoke.java
+        run: java -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED -cp "dist/matcher-${TAG#v}.jar" scripts/release/Smoke.java
 
   github:
     needs: smoke
