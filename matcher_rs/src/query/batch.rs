@@ -74,10 +74,6 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
     batch.first(texts, output, |pattern| Some(rules.id(pattern)));
 }
 
-pub(crate) fn uses_lanes(texts: &[&str], compiled: &Compiled) -> bool {
-    eligible::<true>(texts, compiled).is_some()
-}
-
 pub(crate) fn collect<'t, T>(
     texts: &[&'t str],
     compiled: &Compiled,

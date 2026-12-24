@@ -144,3 +144,86 @@ fn independent_documents_preserve_overlaps_and_reset_seen_rules() {
         }
     }
 }
+
+fn verify_rows(m: &Matcher, docs: &[&str]) {
+    let mut ids = m.batch_match_ids(docs);
+    let mut hits = m.batch_find_all(docs);
+    assert_eq!(ids.len(), docs.len());
+    assert_eq!(hits.len(), docs.len());
+    for (i, doc) in docs.iter().enumerate() {
+        let mut expected = m.find_all(doc);
+        expected.sort_unstable_by_key(|hit| hit.id);
+        hits[i].sort_unstable_by_key(|hit| hit.id);
+        assert_eq!(hits[i], expected, "row {i}");
+        ids[i].sort_unstable();
+        assert_eq!(
+            ids[i],
+            expected.iter().map(|hit| hit.id).collect::<Vec<_>>(),
+            "row {i}"
+        );
+    }
+}
+
+#[test]
+fn row_isolation() {
+    let m = Matcher::builder()
+        .add_expression(1, Pt::NONE, "abc")
+        .add_expression(2, Pt::NONE, "猫犬")
+        .build()
+        .unwrap();
+    verify_rows(&m, &["", "ab", "", "c", "猫", "犬", "abc", "abc", ""]);
+    verify_rows(&m, &[]);
+}
+
+#[test]
+fn transformed_rules_and_positions() {
+    let m = Matcher::builder()
+        .add_expression(1, Pt::DELETE | Pt::NORMALIZE, "ab&cd|ef~veto")
+        .add_expression(2, Pt::NORMALIZE, "aa{2,}&bad{0,1}")
+        .add_expression(7, Pt::NONE, "ab")
+        .add_expression(10, Pt::NORMALIZE, "ab")
+        .add_expression(8, Pt::NORMALIZE, "ae")
+        .add_expression(9, Pt::NONE, r"\bcat\b")
+        .build()
+        .unwrap();
+    verify_rows(
+        &m,
+        &[
+            "",
+            "a-b c-d",
+            "a-b c-d veto",
+            "aaaa bad",
+            "aaaa bad bad",
+            "🙂Æ AB",
+            "ab",
+            "cat",
+            "cats",
+            "中cat!",
+            "a",
+            "b",
+            "cd",
+        ],
+    );
+}
+
+#[test]
+fn mixed_lengths_and_lane_refills() {
+    let mut b = Matcher::builder();
+    for i in 0..256 {
+        b = b.add_expression(i, Pt::NONE, format!("P{i:03}"));
+    }
+    let m = b
+        .add_expression(300, Pt::NONE, "中文")
+        .add_expression(301, Pt::NONE, "文")
+        .build()
+        .unwrap();
+    let late = format!("{}中文P255", "~".repeat(8192));
+    let dense = "中文P001P002P003P004P005P006P007P008P009P001".repeat(64);
+    let pattern = [
+        "", "P0", "01", "P001", "中文", &late, "nothing", &dense, "文",
+    ];
+    let docs: Vec<_> = pattern.into_iter().cycle().take(137).collect();
+    for n in [7, 8, 9, 16, 17, 32, 33, 65, 137] {
+        verify_rows(&m, &docs[..n]);
+    }
+}

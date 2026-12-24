@@ -384,13 +384,11 @@ fn packed_shared_rules_match_separate_references() {
             expected_ids.push(ids);
             expected_first.push(first);
         }
-        let mut flat = Vec::new();
-        let mut offsets = Vec::new();
-        combined.batch_match_ids_into(&docs, &mut flat, &mut offsets);
-        assert_eq!(offsets.len(), docs.len() + 1);
-        for (i, ids) in expected_ids.iter().enumerate() {
-            assert_eq!(keys(&flat[offsets[i]..offsets[i + 1]]), *ids);
-        }
+        let rows = combined.batch_match_ids(&docs);
+        assert_eq!(
+            rows.iter().map(|row| keys(row)).collect::<Vec<_>>(),
+            expected_ids
+        );
         assert_eq!(combined.batch_find(&docs), expected_first);
         #[cfg(feature = "serde")]
         {

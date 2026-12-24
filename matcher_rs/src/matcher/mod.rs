@@ -14,7 +14,7 @@
 //!
 //! # Module Layout
 //!
-//! - `batch` preserves input order and manages flat output buffers.
+//! - `batch` preserves input order.
 //! - `table` implements the Serde rule table format.
 //! - `compiler` owns the dictionary, rule metadata and execution plans.
 //! - `query` evaluates conditions and projects matches onto the source.
@@ -325,8 +325,7 @@ impl<'a> MatcherBuilder<'a> {
 ///
 /// ID-only queries avoid computing source ranges. For repeated searches,
 /// [`match_ids_into`](Self::match_ids_into) and [`find_all_into`](Self::find_all_into)
-/// reuse caller-owned buffers. Their batch counterparts store all rows in
-/// one vector and write a separate table of row offsets.
+/// reuse caller-owned buffers.
 ///
 /// # Thread Safety
 ///
@@ -344,9 +343,6 @@ impl<'a> MatcherBuilder<'a> {
 ///   A finite maximum or veto may require reading the entire document.
 /// - **Reuse shared work.** Compatible pipelines can share transformed
 ///   prefixes. The matcher can skip stages that leave an input unchanged.
-/// - **Choose the batch layout.** [`batch_match_ids_into`](Self::batch_match_ids_into)
-///   avoids returning a separate vector per document. Give each worker its
-///   own output buffers when processing batches concurrently.
 ///
 /// # Examples
 ///

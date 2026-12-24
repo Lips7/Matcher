@@ -69,3 +69,22 @@ fn positions_and_ids_agree_for_compound_and_transformed_rules() {
         assert_eq!(actual, expected);
     }
 }
+
+#[test]
+fn single_into_replaces_existing_results_even_for_empty_input() {
+    let matcher = matcher_rs::Matcher::builder()
+        .add_expression(1, matcher_rs::Transform::NONE, "cat")
+        .add_expression(2, matcher_rs::Transform::NONE, "dog")
+        .build()
+        .unwrap();
+    let mut ids = vec![99];
+    let mut hits = matcher.find_all("dog");
+    matcher.match_ids_into("cat", &mut ids);
+    matcher.find_all_into("cat", &mut hits);
+    assert_eq!(ids, [1]);
+    assert_eq!(hits, matcher.find_all("cat"));
+    matcher.match_ids_into("", &mut ids);
+    matcher.find_all_into("", &mut hits);
+    assert!(ids.is_empty());
+    assert!(hits.is_empty());
+}

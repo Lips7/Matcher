@@ -43,41 +43,6 @@ fn non_ascii_starts_skip_only_the_prefix_of_each_document() {
         matcher.batch_match_ids(&docs),
         docs.map(|s| matcher.match_ids(s))
     );
-
-    let many: Vec<_> = (0..150).map(|i| docs[i % docs.len()]).collect();
-    let mut ids = vec![u32::MAX];
-    let mut id_offsets = vec![usize::MAX];
-    matcher.batch_match_ids_into(&many, &mut ids, &mut id_offsets);
-    assert_eq!(id_offsets.len(), many.len() + 1);
-    assert_eq!(id_offsets[0], 0);
-    assert_eq!(id_offsets[many.len()], ids.len());
-    for (i, doc) in many.iter().enumerate() {
-        let mut actual = ids[id_offsets[i]..id_offsets[i + 1]].to_vec();
-        let mut expected = matcher.match_ids(doc);
-        actual.sort_unstable();
-        expected.sort_unstable();
-        assert_eq!(actual, expected, "row {i}");
-    }
-    let mut results = matcher.find_all("中文");
-    let mut offsets = vec![usize::MAX; 200];
-    for inputs in [&many[..], &many[..9], &[]] {
-        matcher.batch_find_all_into(inputs, &mut results, &mut offsets);
-        assert_eq!(offsets.len(), inputs.len() + 1);
-        assert_eq!(offsets[0], 0);
-        assert_eq!(offsets[inputs.len()], results.len());
-        for (i, doc) in inputs.iter().enumerate() {
-            let positions = |hits: &[crate::Match]| {
-                let mut hits: Vec<_> = hits.iter().map(|h| (h.id, h.start, h.end)).collect();
-                hits.sort_unstable();
-                hits
-            };
-            assert_eq!(
-                positions(&results[offsets[i]..offsets[i + 1]]),
-                positions(&matcher.find_all(doc)),
-                "row {i}"
-            );
-        }
-    }
 }
 
 #[test]

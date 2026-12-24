@@ -9,24 +9,7 @@ fn run<'a, T: Default>(texts: &[&'a str], fill: impl FnOnce(&[&'a str], &mut [T]
     output
 }
 
-fn reset_rows<T>(results: &mut Vec<T>, offsets: &mut Vec<usize>, rows: usize) {
-    results.clear();
-    offsets.clear();
-    offsets.reserve(rows + 1);
-    offsets.push(0);
-}
-
 impl Matcher {
-    fn fill_batch_results(&self, texts: &[&str], output: &mut [Vec<RuleId>]) {
-        batch::collect(
-            texts,
-            &self.compiled,
-            output,
-            |text| self.match_ids(text),
-            |id, _, _| id,
-        );
-    }
-
     /// Checks each document independently and returns one boolean per input.
     ///
     /// Row `i` is equivalent to [`is_match`](Self::is_match) on `texts[i]`.
@@ -54,8 +37,7 @@ impl Matcher {
     ///
     /// Each row follows [`match_ids`](Self::match_ids). A matched ID appears
     /// once per row, in unspecified order. A miss keeps its place as an empty
-    /// vector. For a flat result with reusable storage, see
-    /// [`batch_match_ids_into`](Self::batch_match_ids_into).
+    /// vector.
     ///
     /// # Examples
     ///
@@ -73,78 +55,15 @@ impl Matcher {
     /// assert_eq!(rows, [vec![1, 2], vec![], vec![2]]);
     /// ```
     pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
-        run(texts, |docs, out| self.fill_batch_results(docs, out))
-    }
-
-    /// Writes [`batch_match_ids`](Self::batch_match_ids) into two reusable buffers.
-    ///
-    /// Both vectors are cleared first. `results` holds IDs grouped by document,
-    /// with no guaranteed order within a row. `offsets` has `texts.len() + 1`
-    /// entries, starting at zero and ending at `results.len()`. Row `i` occupies
-    /// `&results[offsets[i]..offsets[i + 1]]`. Adjacent equal offsets mark a miss.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// use matcher_rs::{Matcher, Transform};
-    ///
-    /// let matcher = Matcher::builder()
-    ///     .add_literal(4, Transform::NONE, "red")
-    ///     .add_literal(8, Transform::NONE, "blue")
-    ///     .build()
-    ///     .unwrap();
-    ///
-    /// let (mut ids, mut offsets) = (Vec::new(), Vec::new());
-    /// matcher.batch_match_ids_into(&["blue", "", "red red"], &mut ids, &mut offsets);
-    /// assert_eq!(offsets, [0, 1, 1, 2]);
-    /// assert_eq!(&ids[offsets[2]..offsets[3]], &[4]);
-    ///
-    /// matcher.batch_match_ids_into(&[], &mut ids, &mut offsets);
-    /// assert!(ids.is_empty());
-    /// assert_eq!(offsets, [0]);
-    /// ```
-    pub fn batch_match_ids_into(
-        &self,
-        texts: &[&str],
-        results: &mut Vec<RuleId>,
-        offsets: &mut Vec<usize>,
-    ) {
-        self.flat(
-            texts,
-            results,
-            offsets,
-            |docs, out| self.fill_batch_results(docs, out),
-            |text, out| self.compiled.append_match_ids(text, out),
-        )
-    }
-
-    fn flat<T>(
-        &self,
-        texts: &[&str],
-        results: &mut Vec<T>,
-        offsets: &mut Vec<usize>,
-        fill: impl Fn(&[&str], &mut [Vec<T>]),
-        append: impl Fn(&str, &mut Vec<T>),
-    ) {
-        reset_rows(results, offsets, texts.len());
-        if batch::uses_lanes(texts, &self.compiled) {
-            // DFA lanes finish out of order. Drain bounded windows in row
-            // order.
-            let mut slots: [Vec<_>; 64] = std::array::from_fn(|_| Vec::new());
-            for chunk in texts.chunks(slots.len()) {
-                let rows = &mut slots[..chunk.len()];
-                fill(chunk, rows);
-                for row in rows {
-                    results.append(row);
-                    offsets.push(results.len());
-                }
-            }
-        } else {
-            for text in texts {
-                append(text, results);
-                offsets.push(results.len());
-            }
-        }
+        run(texts, |docs, out| {
+            batch::collect(
+                docs,
+                &self.compiled,
+                out,
+                |text| self.match_ids(text),
+                |id, _, _| id,
+            );
+        })
     }
 
     /// Returns one matching ID or `None` for each document in input order.
@@ -205,8 +124,7 @@ impl Matcher {
     ///
     /// Rows preserve input order. As in [`find_all`](Self::find_all), proofs
     /// within a row have unspecified order and refer to the original document.
-    /// A miss produces an empty row. See [`batch_find_all_into`](Self::batch_find_all_into)
-    /// to reuse a flat output buffer.
+    /// A miss produces an empty row.
     ///
     /// # Examples
     ///
@@ -227,60 +145,14 @@ impl Matcher {
     /// assert!(rows[1].is_empty());
     /// ```
     pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
-        run(texts, |docs, out| self.fill_positions(docs, out))
-    }
-
-    /// Writes [`batch_find_all`](Self::batch_find_all) into two reusable buffers.
-    ///
-    /// Both vectors are cleared first. `offsets` counts [`Match`] entries in
-    /// `results`. It starts at zero, ends at `results.len()`, and contains
-    /// `texts.len() + 1` entries. An empty batch leaves `offsets` equal to `[0]`.
-    ///
-    /// Row `i` is `&results[offsets[i]..offsets[i + 1]]`. Within that row,
-    /// proof order is unspecified and each [`Match::range`] indexes the original
-    /// UTF-8 bytes of `texts[i]`.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// use matcher_rs::{Matcher, Transform};
-    ///
-    /// let matcher = Matcher::builder()
-    ///     .add_literal(3, Transform::DELETE, "ab")
-    ///     .build()
-    ///     .unwrap();
-    ///
-    /// let texts = ["ab", "no match", "猫a-b"];
-    /// let (mut hits, mut offsets) = (Vec::new(), Vec::new());
-    /// matcher.batch_find_all_into(&texts, &mut hits, &mut offsets);
-    /// assert_eq!(offsets, [0, 1, 1, 2]);
-    ///
-    /// let row = &hits[offsets[2]..offsets[3]];
-    /// assert_eq!(row[0].range(), 3..6);
-    /// assert_eq!(&texts[2][row[0].range()], "a-b");
-    /// ```
-    pub fn batch_find_all_into(
-        &self,
-        texts: &[&str],
-        results: &mut Vec<Match>,
-        offsets: &mut Vec<usize>,
-    ) {
-        self.flat(
-            texts,
-            results,
-            offsets,
-            |docs, out| self.fill_positions(docs, out),
-            |text, out| self.compiled.append_find_all(text, out),
-        )
-    }
-
-    fn fill_positions(&self, texts: &[&str], output: &mut [Vec<Match>]) {
-        batch::collect(
-            texts,
-            &self.compiled,
-            output,
-            |text| self.find_all(text),
-            |id, start, end| Match { id, start, end },
-        );
+        run(texts, |docs, out| {
+            batch::collect(
+                docs,
+                &self.compiled,
+                out,
+                |text| self.find_all(text),
+                |id, start, end| Match { id, start, end },
+            );
+        })
     }
 }

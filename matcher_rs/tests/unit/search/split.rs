@@ -117,7 +117,7 @@ fn mixed_alphabet_word_rejects_split() {
 }
 
 #[test]
-fn flat_batch_with_only_one_short_text_in_the_tail() {
+fn batch_with_only_one_short_text_in_the_tail() {
     let mut terms = words();
     terms.extend(('a'..='z').map(|ch| format!("{ch}xyz")));
     let matcher = matcher(&terms);
@@ -129,16 +129,8 @@ fn flat_batch_with_only_one_short_text_in_the_tail() {
     let mut docs = [long.as_str(); 72];
     let short = format!("{}efg", "x".repeat(long.len() - 4));
     docs[64] = &short;
-    let uses_lanes = |texts: &[&str]| crate::query::batch::uses_lanes(texts, &matcher.compiled);
-    assert!(!uses_lanes(&docs[..64]));
-    assert!(!uses_lanes(&docs[64..71]));
-    assert!(uses_lanes(&docs[64..]));
-
     for n in [64, 71, 72] {
-        let mut ids = Vec::new();
-        let mut offsets = Vec::new();
-        matcher.batch_match_ids_into(&docs[..n], &mut ids, &mut offsets);
-        assert_eq!(ids, matcher.batch_match_ids(&docs[..n]).concat());
-        assert_eq!(offsets, (0..=n).collect::<Vec<_>>());
+        let expected: Vec<_> = docs[..n].iter().map(|doc| matcher.match_ids(doc)).collect();
+        assert_eq!(matcher.batch_match_ids(&docs[..n]), expected);
     }
 }

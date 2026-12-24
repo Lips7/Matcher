@@ -284,25 +284,28 @@ use matcher_rs::{Matcher, Transform};
 
 fn main() -> Result<(), matcher_rs::MatcherError> {
     let matcher = Matcher::builder().add_expression(7, Transform::NONE, "猫").build()?;
-    let (mut ids, mut offsets) = (Vec::new(), Vec::new());
-    matcher.batch_match_ids_into(&["猫", "", "小猫"], &mut ids, &mut offsets);
-    assert_eq!(offsets, [0, 1, 1, 2]);
-    assert_eq!(ids, [7, 7]);
+    let rows = matcher.batch_match_ids(&["猫", "", "小猫"]);
+    assert_eq!(rows, [vec![7], vec![], vec![7]]);
+
+    let mut ids = Vec::new();
+    matcher.match_ids_into("猫", &mut ids);
+    assert_eq!(ids, [7]);
+    matcher.match_ids_into("", &mut ids);
+    assert!(ids.is_empty());
     Ok(())
 }
 ```
 
-All `*_into` methods clear their output vectors before writing results,
-including on empty input. Batch methods also reset the offsets vector.
-Row `i` occupies `offsets[i]..offsets[i + 1]` in the result vector.
-Offsets count results. An empty batch leaves offsets equal to `[0]`.
-Rows preserve document order. Rule order within a row is unspecified.
+For single documents, `match_ids_into` and `find_all_into` clear the output
+vector before writing results, including on empty input.
+
+Batch queries return one row per document in input order. Rule order within
+a row is unspecified.
 
 All five `batch_*` methods run on the calling thread. To use multiple cores,
 share the matcher across your own workers. Give each worker a slice of
-documents and its own output buffers. Keep the slices in input order when
-combining results. Batching several documents per worker lets the matcher
-interleave independent scans.
+documents and combine results in slice order. Batching several documents
+per worker lets the matcher interleave independent scans.
 
 ## Cargo features
 
@@ -347,7 +350,7 @@ across all transforms. Give rules distinct IDs if both must survive.
 
 - **Output buffers.** The old `process_into` appended matches. Every
   `*_into` method now clears the destination first, even on a miss. To
-  accumulate results, extend a separate vector or use the flat batch methods.
+  accumulate results, extend a separate vector.
 - **Counts.** Repeated equivalent conditions now intersect their limits.
   Translate the old `a&a~b~b` to `a{2,}&b{0,1}` for at least two occurrences
   of `a` and fewer than two of `b`.
