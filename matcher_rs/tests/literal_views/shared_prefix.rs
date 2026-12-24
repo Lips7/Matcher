@@ -385,13 +385,17 @@ fn literal_groups_continue_after_an_early_complete_group() {
         .build()
         .unwrap();
     let text = format!("alpha beta GAMMA DELTA {}omega", "x".repeat(4096));
-    let ids: Vec<_> = matcher.find_all(&text).into_iter().map(|h| h.id).collect();
-    assert_eq!(ids, [1201, 1202, 1203, 1204, 1205]);
-    let mut output = matcher.match_ids("alpha");
-    matcher.match_ids_into(&text, &mut output);
-    let mut actual_ids = output;
-    actual_ids.sort_unstable();
-    assert_eq!(actual_ids, ids);
+    // The ASCII plan can combine omega with the raw group. Also exercise
+    // the original three groups with a non-ASCII suffix.
+    for input in [&text, &format!("{text}中")] {
+        let mut ids: Vec<_> = matcher.find_all(input).into_iter().map(|h| h.id).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [1201, 1202, 1203, 1204, 1205]);
+        let mut output = matcher.match_ids("alpha");
+        matcher.match_ids_into(input, &mut output);
+        output.sort_unstable();
+        assert_eq!(output, ids);
+    }
 }
 
 #[test]

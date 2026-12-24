@@ -129,6 +129,20 @@ static BMP_MASK: &[[u8; 2]] = include_bytes!(concat!(env!("OUT_DIR"), "/transfor
     .as_chunks::<2>()
     .0;
 
+// On ASCII input only deletion and case folding can act, and both
+// preserve ASCII. Recheck this proof whenever the generated maps change.
+pub(crate) const ASCII_STAGES: Transform = {
+    let mut bits = 0;
+    let mut i = 0;
+    while i < 128 {
+        bits |= u16::from_le_bytes(BMP_MASK[i]);
+        i += 1;
+    }
+    assert!(bits == Transform::DELETE.union(Transform::NORMALIZE).bits());
+    assert!(DELETE.values.is_empty() && NORMALIZE_ASCII_LOWERCASE_ONLY);
+    Transform(bits)
+};
+
 pub(super) fn change_mask(text: &str) -> u16 {
     let mut mask = 0;
     for ch in text.chars() {

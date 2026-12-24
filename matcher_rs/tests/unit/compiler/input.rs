@@ -41,3 +41,74 @@ fn filter_requires_a_witness_in_any_eligible_view() {
     Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
     assert_eq!(actual, texts.map(|s| snapshot(&matcher, s)));
 }
+
+#[test]
+fn ascii_views_preserve_companions_alternatives_and_ties() {
+    let mut matcher = Matcher::builder()
+        .add_expression(20, P::NONE, "ab")
+        .add_expression(4, P::VARIANT, "ab")
+        .add_expression(5, P::VARIANT, "國&ab")
+        .add_expression(6, P::NORMALIZE | P::DIACRITIC, "國|ab~bad")
+        .add_expression(7, P::NORMALIZE | P::DELETE, "a-b&ab~stop")
+        .add_expression(8, P::DELETE | P::VARIANT, r"\bab\b{2,}")
+        .add_expression(9, P::DIGIT, "壹")
+        .add_expression(10, P::NORMALIZE | P::EMOJI, "ABC")
+        .build()
+        .unwrap();
+    let ascii = matcher.compiled.input_groups("a-b AB", None);
+    assert!(ascii.len() < matcher.compiled.groups.len());
+    assert!(
+        ascii
+            .iter()
+            .all(|g| g.pipeline.without(crate::views::ASCII_STAGES).is_empty())
+    );
+    assert_eq!(matcher.find("ab!").unwrap().id, 4);
+    let snapshot = |m: &Matcher, s: &str| {
+        let mut hits = m.find_all(s);
+        hits.sort_by_key(|h| h.id);
+        let mut ids = m.match_ids(s);
+        ids.sort_unstable();
+        assert!(ids.iter().copied().eq(hits.iter().map(|h| h.id)));
+        assert_eq!(m.is_match(s), !ids.is_empty());
+        assert_eq!(
+            m.find(s),
+            hits.iter().min_by_key(|h| (h.start, h.end, h.id)).copied()
+        );
+        match m.find_any(s) {
+            Some(id) => assert!(ids.contains(&id)),
+            None => assert!(ids.is_empty()),
+        }
+        hits
+    };
+    let inputs = [
+        "ab!",
+        "A-B ab",
+        "a-b AB stop",
+        "ab ab",
+        "a-b",
+        "ab BAD",
+        "1 ABC",
+        "國ab",
+        "ＡＢ",
+        "💡a-b",
+        &"a-b AB ".repeat(600),
+    ];
+    let hits = inputs.map(|s| snapshot(&matcher, s));
+    Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(hits, inputs.map(|s| snapshot(&matcher, s)));
+}
+
+#[test]
+fn ascii_can_rule_out_every_group() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NORMALIZE, "猫")
+        .add_literal(2, P::VARIANT, "國")
+        .build()
+        .unwrap();
+    assert!(m.compiled.input_groups("ABC", None).is_empty());
+    assert!(!m.is_match("ABC"));
+    assert!(m.find("ABC").is_none());
+    assert!(m.match_ids("ABC").is_empty());
+    assert!(m.find_all("ABC").is_empty());
+    assert_eq!(m.match_ids("ABC猫"), [1]);
+}

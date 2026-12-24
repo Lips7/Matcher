@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Compiled, CompiledRule, Group, GroupPlan};
 use crate::{
@@ -86,8 +86,67 @@ pub(super) fn rule_views(
 
 pub(super) enum InputPlan {
     Separate,
-    Identity(Box<(u16, Group)>),
+    Identity(Box<InputViews>),
     Filter(Box<Required>),
+}
+
+pub(super) struct InputViews {
+    bits: u16,
+    merged: Group,
+    ascii: Option<Box<[Group]>>,
+}
+
+fn input_group(
+    pipeline: Transform,
+    ids: Vec<usize>,
+    shared: bool,
+    parsed: &[Vec<Segment>],
+    rules: &[CompiledRule],
+) -> Option<Group> {
+    let mut group = Group::build(pipeline, ids, parsed, rules, shared).ok()?;
+    if let Some(plan) = group.local_plan(parsed) {
+        group.plan = plan;
+    }
+    Some(group)
+}
+
+// Keep the already transformed literals. Only the input pipelines collapse.
+// DELETE still distinguishes companion views, including counts and vetoes.
+fn ascii_groups(
+    groups: &[Group],
+    parsed: &[Vec<Segment>],
+    rules: &[CompiledRule],
+) -> Option<Box<[Group]>> {
+    let mut plans = BTreeMap::new();
+    let mut changed = false;
+    for group in groups {
+        let pipeline = group.pipeline & crate::views::ASCII_STAGES;
+        changed |= pipeline != group.pipeline;
+        for &super::RuleIndex(id) in &group.rules {
+            // Every positive segment needs at least one possible alternative.
+            if parsed[id][..rules[id].positive]
+                .iter()
+                .any(|s| s.alternatives.iter().all(|t| !t.literal.is_ascii()))
+            {
+                changed = true;
+                continue;
+            }
+            let (ids, shared) = plans.entry(pipeline).or_insert_with(|| (Vec::new(), false));
+            ids.push(id);
+            *shared |= group.has_companion;
+        }
+    }
+    if !changed {
+        return None;
+    }
+    plans
+        .into_iter()
+        .map(|(pipeline, (mut ids, shared))| {
+            // Subscribers tied on a source span must stay in rule ID order.
+            ids.sort_unstable();
+            input_group(pipeline, ids, shared, parsed, rules)
+        })
+        .collect()
 }
 
 impl InputPlan {
@@ -122,21 +181,21 @@ impl InputPlan {
         let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
         // The merged group is used only when every pipeline leaves the input
         // unchanged. Each rule occurs once, so it needs no companion evidence.
-        match Group::build(
+        let Some(merged) = input_group(
             Transform::NONE,
             (0..rules.len()).collect(),
+            false,
             parsed,
             rules,
-            false,
-        ) {
-            Ok(mut group) => {
-                if let Some(plan) = group.local_plan(parsed) {
-                    group.plan = plan;
-                }
-                Self::Identity(Box::new((bits, group)))
-            }
-            Err(_) => Self::Separate,
-        }
+        ) else {
+            return Self::Separate;
+        };
+        let ascii = ascii_groups(groups, parsed, rules);
+        Self::Identity(Box::new(InputViews {
+            bits,
+            merged,
+            ascii,
+        }))
     }
 }
 
@@ -175,14 +234,21 @@ impl Compiled {
     pub(crate) fn input_groups(&self, text: &str, mask: Option<u16>) -> &[Group] {
         match &self.input {
             InputPlan::Filter(filter) if !filter.possible(text) => &[],
-            InputPlan::Identity(pair)
+            InputPlan::Identity(views) => {
                 if text.len() <= MAX_IDENTITY_BYTES
                     && !mask.map_or_else(
-                        || crate::views::may_change(text, pair.0),
-                        |mask| mask & pair.0 != 0,
-                    ) =>
-            {
-                std::slice::from_ref(&pair.1)
+                        || crate::views::may_change(text, views.bits),
+                        |mask| mask & views.bits != 0,
+                    )
+                {
+                    std::slice::from_ref(&views.merged)
+                } else if let Some(ascii) = &views.ascii
+                    && text.is_ascii()
+                {
+                    ascii
+                } else {
+                    &self.groups
+                }
             }
             _ => &self.groups,
         }

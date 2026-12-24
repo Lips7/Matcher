@@ -57,8 +57,8 @@ mod ascii;
 mod mapping;
 pub(crate) use mapping::shift::Shift;
 pub(crate) use mapping::{
-    NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens, VARIANT_PRESERVES_ASCII_RUNS,
-    emoji_deletion, emoji_inert, romanization_preserves,
+    ASCII_STAGES, NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens,
+    VARIANT_PRESERVES_ASCII_RUNS, emoji_deletion, emoji_inert, romanization_preserves,
 };
 pub(crate) use mapping::{may_change, required::Required};
 mod pipeline;

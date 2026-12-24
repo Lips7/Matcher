@@ -48,6 +48,13 @@ each term. It selects [existence and evaluation plans](matcher_rs/src/compiler/p
 separately. A global [anchor plan](matcher_rs/src/query/anchors.rs) always visits
 the original groups, so the compiler skips the merged identity index.
 
+For eligible dictionaries, the [input plan](matcher_rs/src/compiler/input.rs)
+merges all groups when a short input survives every transform unchanged.
+On ASCII input, only deletion and case folding can act. The compiler checks
+this against the generated maps and groups rules by those two flags. It keeps
+the transformed terms and skips a rule if any required segment has no ASCII
+alternative. Deletion and its companion still contribute separate evidence.
+
 The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
 from main-index hits. A covered remainder needs evaluation only after a main
 hit and only for exhaustive results. Other rules can compete independently.
