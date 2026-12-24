@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Compiled Unicode text rules for Node.js and WebAssembly",
   "license": "Apache-2.0 OR MIT",
-  "repository": "github:Lips7/Matcher",
+  "repository": { "type": "git", "url": "git+https://github.com/Lips7/Matcher.git", "directory": "matcher_node" },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "browser": "./dist/index.mjs",
@@ -11,6 +11,7 @@
     "build": "bun run build:native && bun run build:wasm",
     "build:wasm": "napi build --output-dir dist --platform --release --strip --target wasm32-wasip1 -- --locked && bun build-wasm.ts",
     "test": "bun test",
+    "pack:release": "napi create-npm-dirs --npm-dir dist/platforms && bun pack-release.ts",
     "build:native": "napi build --output-dir dist --platform --release -- --locked"
   },
   "napi": {
