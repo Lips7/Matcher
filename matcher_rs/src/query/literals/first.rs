@@ -246,6 +246,7 @@ impl Compiled {
             return match &rules.scan {
                 PlainIndex::Split(s) => s.first(rules.patterns(), text),
                 PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
+                PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
                 PlainIndex::Search { index, .. } => index.plain_first(text),
             }
             .map(|hit| Match {

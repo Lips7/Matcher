@@ -14,6 +14,11 @@ fn visit_plain(
     bitmap: &mut Bitmap,
     emit: &mut dyn FnMut(RuleId, std::ops::Range<usize>),
 ) {
+    if let PlainIndex::Small(filter) = &rules.scan {
+        return filter.visit(rules.patterns(), text, |h| {
+            emit(rules.id(h.pattern), h.start..h.end)
+        });
+    }
     // Pattern indices are dense. Each has one fixed literal, so its first
     // end is also its first start and both output shapes share deduplication.
     if rules.len() <= 64
@@ -54,6 +59,7 @@ fn scan_plain(
     hit: impl FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()>,
 ) {
     let _ = match &rules.scan {
+        PlainIndex::Small(f) => f.index.exhaustive(text, hit),
         PlainIndex::Split(s) => s.visit(rules.patterns(), text, hit),
         PlainIndex::Prefix(prefix) => prefix.visit(rules.patterns(), text, hit),
         PlainIndex::Search {
@@ -126,6 +132,7 @@ impl PackedRules {
         match &self.scan {
             PlainIndex::Split(s) => s.is_match(self.patterns(), text),
             PlainIndex::Prefix(prefix) => prefix.first(self.patterns(), text).is_some(),
+            PlainIndex::Small(filter) => filter.first(self.patterns(), text).is_some(),
             PlainIndex::Search { index, .. } => index.plain_any(text).is_some(),
         }
     }
@@ -165,6 +172,7 @@ impl PackedRules {
             PlainIndex::Prefix(prefix) => {
                 prefix.first(self.patterns(), text).map(|hit| hit.pattern)
             }
+            PlainIndex::Small(filter) => filter.first(self.patterns(), text).map(|h| h.pattern),
             PlainIndex::Search { index, .. } => index.plain_any(text),
         }
         .map(|id| self.id(id))

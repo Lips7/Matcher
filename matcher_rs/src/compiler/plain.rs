@@ -5,6 +5,7 @@ use crate::{MatcherError, RuleId, RuleKind, search::Index, views::Transform};
 pub(crate) enum PlainIndex {
     Split(Box<SplitIndex>),
     Prefix(Box<PrefixIndex>),
+    Small(Box<crate::search::Filter>),
     Search {
         index: Box<Index>,
         ascii: Option<Box<Index>>,
@@ -24,11 +25,12 @@ impl PlainIndex {
             return Ok(Self::Split(split));
         }
         let index = Index::build(words, false)?;
+        let index = match crate::search::Filter::build(words, Box::new(index)) {
+            Ok(filter) => return Ok(Self::Small(filter)),
+            Err(index) => index,
+        };
         let ascii = boundary.and_then(|at| index.ascii_lanes(&words[..at]));
-        Ok(Self::Search {
-            index: Box::new(index),
-            ascii,
-        })
+        Ok(Self::Search { index, ascii })
     }
 }
 
@@ -150,6 +152,7 @@ impl PackedRules {
         }
         match &self.scan {
             PlainIndex::Prefix(_) => None,
+            PlainIndex::Small(f) => f.index.batch_dfa(),
             PlainIndex::Split(s) => s.joined.as_ref()?.batch_dfa(),
             PlainIndex::Search { index, .. } => index.batch_dfa(),
         }
