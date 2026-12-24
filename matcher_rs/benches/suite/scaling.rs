@@ -29,11 +29,23 @@ fn compare<'a, T>(
         },
         docs.len(),
     );
+    let collect_ns = ns_per_doc(
+        tier,
+        || {
+            black_box(docs)
+                .iter()
+                .copied()
+                .map(&single)
+                .collect::<Vec<_>>()
+        },
+        docs.len(),
+    );
     let batch_ns = ns_per_doc(tier, batch, docs.len());
     println!(
-        "{case}\t{}\t{query}\t{single_ns:.2}\t{batch_ns:.2}\t{:.3}",
+        "{case}\t{}\t{query}\t{single_ns:.2}\t{collect_ns:.2}\t{batch_ns:.2}\t{:.3}\t{:.3}",
         docs.len(),
-        single_ns / batch_ns
+        single_ns / batch_ns,
+        collect_ns / batch_ns
     );
 }
 
@@ -96,7 +108,9 @@ pub fn run(tier: Tier, filters: Vec<String>) {
         filters
     };
     let options = corpus::Options::suite(false, false, filters);
-    println!("case\tdocs\tquery\tsingle_ns_per_doc\tbatch_ns_per_doc\tspeedup_vs_single");
+    println!(
+        "case\tdocs\tquery\tsingle_ns_per_doc\tcollect_ns_per_doc\tbatch_ns_per_doc\tspeedup_vs_single\tspeedup_vs_collect"
+    );
     let cases = corpus::cases(&options);
     assert!(!cases.is_empty(), "no scaling cases selected");
     for case in cases {

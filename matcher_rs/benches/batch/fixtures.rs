@@ -4,6 +4,11 @@ use matcher_rs::{Matcher, RuleKind, Transform};
 pub const SIZES: [usize; 5] = [8, 32, 128, 512, 2048];
 
 pub struct Fixtures {
+    ascii: (Matcher, u64),
+    split: (Matcher, u64),
+    boundary: [String; 3],
+    balanced: String,
+    outlier: String,
     raw: (Matcher, u64),
     normalized: (Matcher, u64),
     matcher: (Matcher, u64),
@@ -45,7 +50,38 @@ impl Fixtures {
             ),
             (Transform::ROMANIZE, 2, "missing".into()),
         ]);
+        // Vary both ends to avoid a shared-byte prefilter or suffix.
+        let mut words: Vec<_> = (0..1024)
+            .map(|i| {
+                (
+                    Transform::NONE,
+                    i,
+                    format!(
+                        "{}{:04}",
+                        (b'a' + (i % 26) as u8) as char,
+                        (i * 1009) % 10000
+                    ),
+                )
+            })
+            .collect();
+        let ascii = build(&words);
+        words.extend((0..1024).map(|i| {
+            (
+                Transform::NONE,
+                1024 + i,
+                format!(
+                    "{}{}",
+                    char::from_u32(0x5000 + i).unwrap(),
+                    if i % 2 == 0 { "猫" } else { "犬" }
+                ),
+            )
+        }));
         Self {
+            ascii,
+            split: build(&words),
+            balanced: format!("{}a0000", ".".repeat(1019)),
+            outlier: format!("{}a0000", ".".repeat(8192 - 7 * 8 - 5)),
+            boundary: [4095, 4096, 4097].map(|n| format!("{}a0000", ".".repeat(n - 5))),
             raw,
             normalized,
             matcher,
@@ -57,8 +93,21 @@ impl Fixtures {
         }
     }
 
-    pub fn cases(&self) -> [(&'static str, &(Matcher, u64), &str); 14] {
+    pub fn cases(&self) -> [(&'static str, &(Matcher, u64), &str); 23] {
         [
+            ("ascii-varied", &self.ascii, ""),
+            (
+                "ascii-dense",
+                &self.ascii,
+                "a0000b1009c2018d3027e4036f5045a0000b1009",
+            ),
+            ("ascii-balanced", &self.ascii, &self.balanced),
+            ("ascii-outlier", &self.ascii, &self.outlier),
+            ("ascii-grouped", &self.ascii, &self.outlier),
+            ("ascii-long-miss", &self.ascii, &self.long_miss),
+            ("ascii-boundary", &self.ascii, ""),
+            ("split-varied", &self.split, ""),
+            ("split-boundary", &self.split, ""),
             ("short-hit", &self.matcher, "needle"),
             ("short-miss", &self.matcher, "nothing here"),
             ("long-miss", &self.matcher, &self.long_miss),
@@ -77,6 +126,43 @@ impl Fixtures {
     }
 
     pub fn texts<'a>(&'a self, name: &str, text: &'a str, n: usize) -> Vec<&'a str> {
+        // Same bytes and one late hit per row as the balanced case.
+        if matches!(name, "ascii-outlier" | "ascii-grouped") {
+            let mut docs = vec!["...a0000"; n];
+            if name == "ascii-grouped" {
+                docs[..n / 8].fill(text);
+            } else {
+                for row in docs.iter_mut().step_by(8) {
+                    *row = text;
+                }
+            }
+            return docs;
+        }
+        if name.ends_with("-varied") {
+            return [
+                "a0000 early",
+                "",
+                "miss",
+                "倀猫",
+                "a0000a0000",
+                "late b1009",
+                "倁犬",
+                "other",
+            ]
+            .into_iter()
+            .cycle()
+            .take(n)
+            .collect();
+        }
+        if name.ends_with("-boundary") {
+            return self
+                .boundary
+                .iter()
+                .map(String::as_str)
+                .cycle()
+                .take(n)
+                .collect();
+        }
         if name.ends_with("-mixed") {
             (0..n)
                 .map(|i| match i % 5 {

@@ -327,6 +327,7 @@ impl Runner<'_> {
             let sizes: &[usize] = match self.coverage() {
                 Tier::Quick => &[32],
                 Tier::Standard => &[32, 512],
+                Tier::Full if name.ends_with("-varied") => &[7, 8, 9, 32, 128, 512, 2048],
                 Tier::Full => &batch_fixtures::SIZES,
             };
             for &size in sizes {
