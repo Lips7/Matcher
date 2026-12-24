@@ -85,6 +85,6 @@ jobs:
       - run: |
           channel=latest
           if [[ "$TAG" == *-* ]]; then channel=next; fi
-          for package in packages/native-*.tgz packages/root.tgz; do
+          for package in ./packages/native-*.tgz ./packages/root.tgz; do
             npm publish "$package" --ignore-scripts --access public --tag "$channel" --provenance
           done

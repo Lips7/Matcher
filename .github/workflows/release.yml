@@ -2,7 +2,7 @@ name: npm prerelease
 
 on:
   push:
-    tags: ['v-npm-1.0.1-rc.0-repack']
+    tags: ['v-npm-1.0.1-rc.0-oidc']
 
 permissions:
   contents: read
