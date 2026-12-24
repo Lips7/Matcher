@@ -134,6 +134,16 @@ fn unicode_views_keep_active_stages_and_fall_back_on_generated_changes() {
     let mut ids = m.match_ids(text);
     ids.sort_unstable();
     assert_eq!(ids, [1, 2, 4, 5]);
+    // Fullwidth punctuation and letters fold entirely to ASCII.
+    let folded = "中国，Ａ！";
+    assert!(groups(folded) < original);
+    assert_eq!(
+        m.find_all(folded)
+            .into_iter()
+            .find(|h| h.id == 2)
+            .map(|h| &folded[h.start..h.end]),
+        Some("Ａ")
+    );
     for text in ["見", "⾒"] {
         assert_eq!(groups(text), m.compiled.groups.len());
         assert_eq!(m.match_ids(text), [3]);

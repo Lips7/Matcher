@@ -210,6 +210,12 @@ fn generated_mask_matches_every_mapping() {
             };
             let expected = lookup_safe(stage, code);
             if let Some(mask) = BMP_MASK.get(code) {
+                if flag == Transform::NORMALIZE {
+                    assert_eq!(
+                        u16::from_le_bytes(*mask) & crate::views::NON_ASCII_FOLD != 0,
+                        expected.is_some_and(|value| !value.is_ascii())
+                    );
+                }
                 assert_eq!(
                     u16::from_le_bytes(*mask) & stage.flag.bits() != 0,
                     expected.is_some()

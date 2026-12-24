@@ -144,7 +144,9 @@ fn reduced_groups(
             check |= group.pipeline.without(pipeline).bits();
             // Deletion cannot introduce new scalars. Normalization can
             // activate a later stage, e.g. ⾒ -> 見 -> 见.
-            check |= (pipeline & Transform::NORMALIZE).bits();
+            if pipeline.contains(Transform::NORMALIZE) {
+                check |= crate::views::NON_ASCII_FOLD;
+            }
         }
         for &super::RuleIndex(id) in &group.rules {
             // Every positive segment needs at least one possible alternative.
@@ -263,12 +265,12 @@ impl Compiled {
         match &self.input {
             InputPlan::Filter(filter) if !filter.possible(text) => &[],
             InputPlan::Identity(views) => {
-                if text.len() <= MAX_IDENTITY_BYTES
-                    && !mask.map_or_else(
-                        || crate::views::may_change(text, views.bits),
-                        |mask| mask & views.bits != 0,
-                    )
-                {
+                // Shared views use all bits set when no source mask was computed.
+                let unchanged = |bits| {
+                    mask.filter(|&m| m != u16::MAX)
+                        .map_or_else(|| !crate::views::may_change(text, bits), |m| m & bits == 0)
+                };
+                if text.len() <= MAX_IDENTITY_BYTES && unchanged(views.bits) {
                     std::slice::from_ref(&views.merged)
                 } else if let Some(ascii) = &views.ascii
                     && text.is_ascii()
@@ -278,7 +280,7 @@ impl Compiled {
                     // Long witness and first queries can finish in a prefix.
                     // Do not decode the entire input just to select a plan.
                     && (!early || text.len() < 4096)
-                    && !crate::views::may_change_non_ascii(text, plan.check)
+                    && unchanged(plan.check)
                 {
                     &plan.groups
                 } else {

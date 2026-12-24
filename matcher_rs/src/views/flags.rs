@@ -64,6 +64,10 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Transform(pub(crate) u16);
 
+// Internal BMP table metadata, never a public transform.
+pub(crate) const NON_ASCII_FOLD: u16 = 1 << 15;
+const _: () = assert!(Transform::MASK & NON_ASCII_FOLD == 0);
+
 // Declaration order defines execution. Explicit bit numbers are the wire format.
 // An optional mapping after => replaces the ordinary one when EMOJI is enabled.
 macro_rules! transform_stages {

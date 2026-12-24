@@ -168,13 +168,6 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
     text.chars().any(|ch| scalar_mask(ch) & bits != 0)
 }
 
-// The reduced plan retains both ASCII stages. Their ASCII output
-// cannot trigger any stage omitted from that plan.
-pub(crate) fn may_change_non_ascii(text: &str, bits: u16) -> bool {
-    text.chars()
-        .any(|ch| !ch.is_ascii() && scalar_mask(ch) & bits != 0)
-}
-
 // Scalar folds and projected edits consume the same ordered mappings.
 pub(super) fn fold_into(
     text: &str,

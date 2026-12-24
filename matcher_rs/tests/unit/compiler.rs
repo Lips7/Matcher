@@ -119,12 +119,12 @@ fn identity_group_preserves_original_view_proofs() {
     let compiled = &matcher.compiled;
     assert!(matches!(compiled.input, InputPlan::Identity(_)));
     assert_eq!(compiled.input_groups("中国", None, false).len(), 1);
-    for input in ["a-lpha", &"x".repeat(65), &"中".repeat(22)] {
+    for input in ["a-lpha", "ＡＬＰＨＡ", &"x".repeat(65), &"中".repeat(22)] {
         let groups = compiled.input_groups(input, None, false);
         assert_eq!(groups.len(), 4);
         assert!(groups.iter().all(|g| !g.pipeline.contains(P::VARIANT)));
     }
-    for changed in ["ＡＬＰＨＡ", "𠀀"] {
+    for changed in ["⾒", "𠀀"] {
         assert_eq!(
             compiled.input_groups(changed, None, false).len(),
             compiled.groups.len()

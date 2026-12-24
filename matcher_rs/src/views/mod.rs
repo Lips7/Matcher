@@ -55,12 +55,13 @@ impl Transform {
 
 mod ascii;
 mod mapping;
+pub(crate) use flags::NON_ASCII_FOLD;
 pub(crate) use mapping::shift::Shift;
 pub(crate) use mapping::{
     ASCII_STAGES, NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens,
     VARIANT_PRESERVES_ASCII_RUNS, emoji_deletion, emoji_inert, romanization_preserves,
 };
-pub(crate) use mapping::{may_change, may_change_non_ascii, required::Required};
+pub(crate) use mapping::{may_change, required::Required};
 mod pipeline;
 mod prefix;
 mod projection;

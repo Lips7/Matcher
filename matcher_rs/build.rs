@@ -98,9 +98,12 @@ fn main() {
             .unwrap();
         }
 
-        for &ch in pairs.keys() {
+        for (&ch, value) in &pairs {
             if let Some(mask) = bmp_mask.get_mut(ch as usize) {
                 *mask |= flags.bits();
+                if flags == T::NORMALIZE && !value.is_ascii() {
+                    *mask |= flags::NON_ASCII_FOLD;
+                }
             }
         }
         let ascii_keys = pairs.keys().any(|ch| ch.is_ascii());

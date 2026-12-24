@@ -58,9 +58,11 @@ alternative. Deletion and its companion still contribute separate evidence.
 For Unicode input, the same grouping keeps romanization and digit pipelines
 intact. The compiler retains this plan only if it eliminates a scan. The input
 must leave every omitted stage inactive. When normalization precedes an
-omitted stage, a non-ASCII normalization also disqualifies the plan because
-its replacement may trigger that stage. Witness and first-match queries skip
-this Unicode check from 4 KiB onward to preserve early exits.
+omitted stage, the generated mask also checks whether the replacement
+contains non-ASCII text. A fullwidth comma folds to ASCII and is safe.
+A radical such as ⾒ folds to 見 and may need a subsequent variant fold.
+Witness and first-match queries skip this Unicode check from 4 KiB onward
+to preserve early exits.
 
 The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
 from main-index hits. A covered remainder needs evaluation only after a main
