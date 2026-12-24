@@ -134,3 +134,68 @@ fn batch_with_only_one_short_text_in_the_tail() {
         assert_eq!(matcher.batch_match_ids(&docs[..n]), expected);
     }
 }
+
+#[test]
+fn fragmented_runs_preserve_first_span_per_id_without_joint_table() {
+    let mut words = words();
+    words.extend(["alpha", "beta", "gamma", "delta"].map(str::to_owned));
+    words.sort_unstable();
+    let refs = words.iter().map(String::as_str).collect::<Vec<_>>();
+    let mut split = super::SplitIndex::build(&refs, alphabet_boundary(&refs).unwrap()).unwrap();
+    split.joined = None;
+    assert!(!split.ascii.dfa().unwrap().filtered());
+    let mut packed = String::new();
+    let ends: Vec<_> = words
+        .iter()
+        .map(|word| {
+            packed.push_str(word);
+            packed.len() as u32
+        })
+        .collect();
+    let patterns = super::Patterns {
+        text: &packed,
+        ends: &ends,
+    };
+    for gap in [1, 256, 4096] {
+        let text = format!(
+            "{}alpha{}beta😀delta{}",
+            words[19],
+            words[30],
+            ".".repeat(gap)
+        )
+        .repeat(220);
+        let mut got = vec![None; words.len()];
+        let _ = split.visit(patterns, &text, |id, span| {
+            got[id].get_or_insert(span);
+            std::ops::ControlFlow::Continue(())
+        });
+        for (i, word) in words.iter().enumerate() {
+            assert_eq!(got[i], text.find(word).map(|pos| pos..pos + word.len()));
+        }
+    }
+}
+
+#[test]
+fn alphabet_changes_at_every_vector_offset() {
+    for start in 0..80 {
+        for n in 1..25 {
+            let text = format!(
+                "{}{}é😀a中{}",
+                "x".repeat(start),
+                "字".repeat(n),
+                "z".repeat(67)
+            );
+            let mut pos = 0;
+            let mut previous = None;
+            for (offset, run) in super::runs(&text) {
+                assert_eq!(offset, pos);
+                let ascii = run.as_bytes()[0].is_ascii();
+                assert_ne!(previous, Some(ascii));
+                assert!(run.bytes().all(|b| b.is_ascii() == ascii));
+                pos += run.len();
+                previous = Some(ascii);
+            }
+            assert_eq!(pos, text.len());
+        }
+    }
+}

@@ -1,4 +1,4 @@
-use super::{Hit, Index, Patterns, PrefixIndex};
+use super::{Hit, Index, MIN_BLOCK_BYTES, Patterns, PrefixIndex};
 use std::ops::{ControlFlow, Range};
 
 // All words are entirely ASCII or entirely non-ASCII. This proof lets
@@ -105,7 +105,7 @@ impl SplitIndex {
         // Frequent alphabet changes can cost more than full DFA transitions.
         // Probe only when the joint index is already available for batches.
         if let Some(joint) = &self.joined
-            && text.len() >= crate::search::MIN_BLOCK_BYTES
+            && text.len() >= MIN_BLOCK_BYTES
             && text.as_bytes()[..256]
                 .as_chunks::<64>()
                 .0
@@ -113,6 +113,18 @@ impl SplitIndex {
                 .all(|w| !w.is_ascii() && w.iter().any(u8::is_ascii))
         {
             return joint.exhaustive(text, hit);
+        }
+        // Short alternating runs prevent the ASCII scanner from using
+        // independent lanes. Both dictionaries are alphabet-disjoint, so
+        // each ID still receives its hits in order across two full passes.
+        if text.len() >= MIN_BLOCK_BYTES
+            && self.ascii.dfa().is_some_and(|dfa| !dfa.filtered())
+            && runs(&text[..text.ceil_char_boundary(MIN_BLOCK_BYTES)])
+                .nth(2)
+                .is_some()
+        {
+            self.ascii.exhaustive(text, &mut hit)?;
+            return self.other.visit(patterns, text, hit);
         }
         runs(text).try_for_each(|(offset, s)| {
             let emit = |id, r: Range<usize>| hit(id, offset + r.start..offset + r.end);
@@ -131,7 +143,7 @@ fn ascii_probe(text: &str) -> Option<&str> {
 }
 
 fn runs(text: &str) -> impl Iterator<Item = (usize, &str)> {
-    const HIGH: u128 = u128::from_ne_bytes([0x80; 16]);
+    const HIGH: u64 = u64::from_ne_bytes([0x80; 8]);
     let bytes = text.as_bytes();
     let mut pos = 0;
     std::iter::from_fn(move || {
@@ -142,13 +154,25 @@ fn runs(text: &str) -> impl Iterator<Item = (usize, &str)> {
                 pos += 64;
             }
         } else {
-            // A vector step can stop inside a scalar. The byte loop below
-            // consumes all remaining continuation bytes before slicing.
+            const HIGH_16: u128 = u128::from_ne_bytes([0x80; 16]);
             while pos + 16 <= bytes.len()
-                && u128::from_ne_bytes(bytes[pos..pos + 16].try_into().unwrap()) & HIGH == HIGH
+                && u128::from_ne_bytes(bytes[pos..pos + 16].try_into().unwrap()) & HIGH_16
+                    == HIGH_16
             {
                 pos += 16;
             }
+        }
+        // In valid UTF-8, any change of the high bit crosses a scalar
+        // boundary. Find the first such byte without decoding the run.
+        let expected = if ascii { 0 } else { HIGH };
+        while pos + 8 <= bytes.len() {
+            let word = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+            let changed = (word & HIGH) ^ expected;
+            if changed != 0 {
+                pos += changed.trailing_zeros() as usize / 8;
+                return Some((start, &text[start..pos]));
+            }
+            pos += 8;
         }
         while pos < bytes.len() && bytes[pos].is_ascii() == ascii {
             pos += 1;
