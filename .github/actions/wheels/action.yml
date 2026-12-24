@@ -12,6 +12,7 @@ runs:
   steps:
     - if: inputs.kind != 'musllinux'
       uses: astral-sh/setup-uv@v7
+    # The host Cargo build scripts require newer glibc than manylinux provides.
     - if: runner.os == 'Linux'
       uses: PyO3/maturin-action@v1
       with:
@@ -19,7 +20,7 @@ runs:
         target: ${{ inputs.target }}
         manylinux: ${{ inputs.kind == 'musllinux' && 'musllinux_1_2' || 'auto' }}
         args: >-
-          --release --locked --out dist -i
+          --release --locked --target-dir /tmp/wheel-target --out dist -i
           python3.9 python3.10 python3.11 python3.12 python3.13 python3.14 python3.15
         rust-toolchain: stable
         sccache: 'true'
