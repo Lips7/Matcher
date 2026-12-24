@@ -1,50 +1,40 @@
 pub(super) const SMALL_DICTIONARY: usize = 100;
 const ASCII_DFA_TRANSITION_BYTES: usize = 32 << 20;
-const MAX_DFA_PATTERNS: usize = 32_768;
 const MAX_DFA_TRANSITION_BYTES: usize = 10 * 1_024 * 1_024;
 
-#[derive(Debug, PartialEq, Eq)]
 pub(super) enum Plan {
     Auto,
-    Dfa,
+    Dfa(Box<super::Dfa>),
     Charwise(Option<char>),
     Bytewise,
 }
 
+// The row builder knows the exact shared-prefix count and compressed
+// alphabet. Admit a table before allocating its rows and keep that build.
+fn direct(words: &[&str], folded: bool, budget: usize) -> Option<Plan> {
+    super::Dfa::with_budget(words, folded, budget).map(|dfa| Plan::Dfa(Box::new(dfa)))
+}
+
 pub(super) fn select(literals: &[&str]) -> Plan {
-    // Small dictionaries can use the same lane scans as larger DFAs.
+    if literals.len() <= 1 {
+        return Plan::Auto;
+    }
     if literals.len() <= SMALL_DICTIONARY {
-        return if literals.len() > 1 && dfa_fits(literals, false) {
-            Plan::Dfa
-        } else {
-            Plan::Auto
-        };
+        return direct(literals, false, MAX_DFA_TRANSITION_BYTES).unwrap_or(Plan::Auto);
     }
     if literals[0].as_bytes().first().is_some_and(u8::is_ascii) {
-        let bytewise = || {
-            literals.len() <= u32::MAX as usize
-                && literals
-                    .iter()
-                    .all(|s| !s.is_empty() && s.len() <= u32::MAX as usize)
-                && has_disjoint_literals(literals)
-        };
-        if literals.len() >= 16_384 && literals.iter().all(|s| s.is_ascii()) && bytewise() {
-            if literals.len() <= MAX_DFA_PATTERNS
-                && transitions_fit(literals, false, ASCII_DFA_TRANSITION_BYTES)
-            {
-                return Plan::Dfa;
-            }
-            return Plan::Bytewise;
+        if literals.iter().all(|s| s.is_ascii()) && has_disjoint_literals(literals) {
+            return direct(literals, false, ASCII_DFA_TRANSITION_BYTES).unwrap_or(Plan::Bytewise);
         }
-        if literals.len() <= MAX_DFA_PATTERNS && dfa_fits(literals, false) {
-            return Plan::Dfa;
+        if let Some(dfa) = direct(literals, false, MAX_DFA_TRANSITION_BYTES) {
+            return dfa;
         }
         // Sorted UTF-8 puts non-ASCII starts last. A mixed dictionary
         // outside the DFA budget benefits from one transition per CJK scalar.
         return if literals
             .last()
             .is_some_and(|s| s.as_bytes().first().is_some_and(|b| !b.is_ascii()))
-            && bytewise()
+            && has_disjoint_literals(literals)
         {
             let split = literals.partition_point(|s| s.as_bytes()[0].is_ascii());
             let tail = &literals[split..];
@@ -98,57 +88,8 @@ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {
 }
 
 pub(super) fn folded_plan(literals: &[&str]) -> Option<Plan> {
-    if literals.len() <= MAX_DFA_PATTERNS && dfa_fits(literals, true) {
-        Some(Plan::Dfa)
-    } else {
-        (literals.len() <= 64).then_some(Plan::Auto)
-    }
-}
-
-// Conservative budget inherited from the original byte-class layout.
-// Counting the suffix after each shared prefix bounds new trie states even in
-// arbitrary order. Case folding adds both ASCII letter classes.
-fn dfa_fits(literals: &[&str], folded: bool) -> bool {
-    transitions_fit(literals, folded, MAX_DFA_TRANSITION_BYTES)
-}
-fn transitions_fit(literals: &[&str], folded: bool, limit: usize) -> bool {
-    let mut boundaries = [false; 256];
-    let mut states = 4usize;
-    let mut previous: &[u8] = &[];
-    for literal in literals {
-        if literal.is_empty() {
-            return false;
-        }
-        let bytes = literal.as_bytes();
-        let shared = previous
-            .iter()
-            .zip(bytes)
-            .take_while(|(a, b)| a == b)
-            .count();
-        let Some(next) = states.checked_add(bytes.len() - shared) else {
-            return false;
-        };
-        states = next;
-        previous = bytes;
-        for &byte in &bytes[shared..] {
-            let mut mark = |byte| {
-                let b = usize::from(byte);
-                if b > 0 {
-                    boundaries[b - 1] = true;
-                }
-                boundaries[b] = true;
-            };
-            mark(byte);
-            if folded && byte.is_ascii_lowercase() {
-                mark(byte.to_ascii_uppercase());
-            }
-        }
-    }
-    let stride = (boundaries.iter().filter(|&&set| set).count() + 1).next_power_of_two();
-    states
-        .checked_mul(stride)
-        .and_then(|n| n.checked_mul(size_of::<u32>()))
-        .is_some_and(|bytes| bytes <= limit)
+    direct(literals, true, MAX_DFA_TRANSITION_BYTES)
+        .or_else(|| (literals.len() <= 64).then_some(Plan::Auto))
 }
 
 pub(super) fn dense_initials(literals: &[&str]) -> bool {

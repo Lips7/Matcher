@@ -4,7 +4,7 @@ use super::*;
 fn first_in_preserves_cross_block_winners() {
     let mut words = ["ab", "abc", "zabxyz", "needle", "中", "🙂中"];
     words.sort();
-    let index = Index::direct_dfa(&words, false).unwrap();
+    let index = Index::build(&words, false).unwrap();
     let check = |text: &str| {
         let expected = words
             .iter()

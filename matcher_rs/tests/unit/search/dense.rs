@@ -128,3 +128,16 @@ fn trimmed_and_blocked_tables_preserve_suffix_ties_and_partial_candidates() {
         }
     }
 }
+
+#[test]
+fn direct_budget_charges_actual_prefix_rows_and_folded_columns() {
+    // Root, a, ab, ac. With the default column there are four classes.
+    let words = ["ac", "a", "ab", "a"];
+    let bytes = 4 * 4 * size_of::<u32>();
+    for folded in [false, true] {
+        assert!(Dfa::with_budget(&words, folded, bytes - 1).is_none());
+        let table = Dfa::with_budget(&words, folded, bytes).unwrap();
+        assert_eq!(table.rows.len() * size_of::<u32>(), bytes);
+        assert_eq!(table.earliest(b"AB", 0).is_some(), folded);
+    }
+}

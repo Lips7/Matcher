@@ -7,7 +7,7 @@ use crate::{Matcher, Transform};
 fn witness_tail_covers_overlap_and_lane_boundaries() {
     let long = format!("{}Q", "X".repeat(64));
     let words = ["needle", "bridge", "中🙂", "abc", "bc", &long];
-    let index = Index::direct_dfa(&words, false).unwrap();
+    let index = Index::build(&words, false).unwrap();
     let max_len = words.iter().map(|w| w.len()).max().unwrap();
     let checked = 128usize;
     for extra in 0..8 {
@@ -62,7 +62,7 @@ fn witness_tail_covers_overlap_and_lane_boundaries() {
 fn group_prefilter_distinguishes_dense_tail_from_local_burst() {
     let words: Vec<_> = (0..128).map(|i| format!("word{i:03}!")).collect();
     let literals: Vec<_> = words.iter().map(String::as_str).collect();
-    let index = Index::direct_dfa(&literals, false).unwrap();
+    let index = Index::build(&literals, false).unwrap();
     let prefix = ".".repeat(4096);
     let burst = format!("{prefix}{}{}", words[0].repeat(32), ".".repeat(3840));
     let dense = format!("{prefix}{}", words[0].repeat(512));
@@ -200,4 +200,29 @@ fn ordered_blocks_match_reference_and_fallback() {
     let long = Index::build(&long_words, false).unwrap();
     assert!(matches!(&long, Index::Automaton { max_len: 65, .. }));
     assert!(long.plain_blocks(&"x".repeat(8192)).is_none());
+}
+
+#[test]
+fn wide_ids_and_last_byte_survive_lane_packing_and_replay() {
+    let mut words = vec!["a", "b", "c", "d"];
+    let rest: Vec<_> = (0..65536).map(|i| format!("x{i:04x}")).collect();
+    words.extend(rest.iter().map(String::as_str));
+    let index = Index::build(&words, false).unwrap();
+    for fill in ['.', 'a'] {
+        let mut text = ".".repeat(super::BLOCK - 5);
+        text.push_str("xffff");
+        text.extend(std::iter::repeat_n(fill, super::BLOCK - 5));
+        text.push_str("xffff");
+        let mut got = Vec::new();
+        let _: std::ops::ControlFlow<()> = index.plain_blocks(&text).unwrap().visit(|id, span| {
+            got.push((id, span));
+            std::ops::ControlFlow::Continue(())
+        });
+        let mut expected = vec![(words.len() - 1, super::BLOCK - 5..super::BLOCK)];
+        if fill == 'a' {
+            expected.extend((super::BLOCK..text.len() - 5).map(|i| (0, i..i + 1)));
+        }
+        expected.push((words.len() - 1, text.len() - 5..text.len()));
+        assert_eq!(got, expected);
+    }
 }

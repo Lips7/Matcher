@@ -16,7 +16,7 @@ fn mixed_dense_cjk_uses_full_character_scan() {
     }));
     words.sort_unstable();
     let refs = words.iter().map(String::as_str).collect::<Vec<_>>();
-    assert_eq!(select(&refs), Plan::Charwise(None));
+    assert!(matches!(select(&refs), Plan::Charwise(None)));
     let index = Index::build(&refs, false).unwrap();
     assert!(matches!(&index, Index::Charwise(inner) if inner.ascii_start()));
     let reference = AhoCorasick::new(&refs).unwrap();
@@ -50,55 +50,54 @@ fn mixed_dense_cjk_uses_full_character_scan() {
 
 #[test]
 fn small_dictionaries_still_respect_transition_cost() {
-    assert_eq!(select(&["天气", "音乐"]), Plan::Dfa);
+    assert!(matches!(select(&["天气", "音乐"]), Plan::Dfa(_)));
     let long = "abcdefghijklmnopqrstuvwxyz".repeat(4_000);
     let words = ["a", long.as_str()];
-    assert_eq!(select(&words), Plan::Auto);
-    assert_eq!(folded_plan(&words), Some(Plan::Auto));
+    assert!(matches!(select(&words), Plan::Auto));
+    assert!(matches!(folded_plan(&words), Some(Plan::Auto)));
 }
 
 #[test]
 fn selection_and_budget() {
     let words: Vec<_> = (0..8_193).map(|i| format!("word{i}")).collect();
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
-    assert_eq!(select(&refs[..100]), Plan::Dfa);
-    assert_eq!(select(&refs[..128]), Plan::Dfa);
-    assert_eq!(select(&refs), Plan::Dfa);
+    assert!(matches!(select(&refs[..100]), Plan::Dfa(_)));
+    assert!(matches!(select(&refs[..128]), Plan::Dfa(_)));
+    assert!(matches!(select(&refs), Plan::Dfa(_)));
     let shared: Vec<_> = (0..16_384).map(|i| format!("word-{i:06}!")).collect();
-    assert_eq!(
+    assert!(matches!(
         select(&shared.iter().map(String::as_str).collect::<Vec<_>>()),
-        Plan::Dfa
-    );
-    assert_eq!(select(&vec!["a"; MAX_DFA_PATTERNS]), Plan::Dfa);
-    assert_eq!(select(&vec!["a"; MAX_DFA_PATTERNS + 1]), Plan::Auto);
-    assert_eq!(folded_plan(&refs[..128]), Some(Plan::Dfa));
-    assert_eq!(folded_plan(&refs[..100]), Some(Plan::Dfa));
+        Plan::Dfa(_)
+    ));
+    assert!(matches!(select(&vec!["a"; 32_769]), Plan::Dfa(_)));
+    assert!(matches!(folded_plan(&refs[..128]), Some(Plan::Dfa(_))));
+    assert!(matches!(folded_plan(&refs[..100]), Some(Plan::Dfa(_))));
     let long: Vec<_> = (0..128)
         .map(|i| format!("{}{}", "a".repeat(4_000), i))
         .collect();
-    assert_eq!(
+    assert!(matches!(
         select(&long.iter().map(String::as_str).collect::<Vec<_>>()),
-        Plan::Dfa
-    );
+        Plan::Dfa(_)
+    ));
     let large: Vec<_> = (0..128)
         .map(|i| format!("{i:04}{}", "x".repeat(4_000)))
         .collect();
-    assert_eq!(
+    assert!(matches!(
         select(&large.iter().map(String::as_str).collect::<Vec<_>>()),
         Plan::Auto
-    );
+    ));
     let large_mixed: Vec<_> = (0..128)
         .map(|i| format!("word{i:03}中{}", "x".repeat(4_000)))
         .collect();
-    assert_eq!(
+    assert!(matches!(
         select(&large_mixed.iter().map(String::as_str).collect::<Vec<_>>()),
         Plan::Auto
-    );
+    ));
     let mixed: Vec<_> = (0..128).map(|i| format!("word{i}中")).collect();
-    assert_eq!(
+    assert!(matches!(
         select(&mixed.iter().map(String::as_str).collect::<Vec<_>>()),
-        Plan::Dfa
-    );
+        Plan::Dfa(_)
+    ));
 }
 
 #[test]
@@ -107,13 +106,13 @@ fn cjk_requires_disjoint_bmp_literals() {
         .map(|i| format!("一{}", char::from_u32(0x4e00 + i).unwrap()))
         .collect();
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
-    assert_eq!(select(&refs), Plan::Auto);
+    assert!(matches!(select(&refs), Plan::Auto));
     words[..4].clone_from_slice(&["一", "偁", "悂", "烃"].map(str::to_owned));
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
-    assert_eq!(select(&refs), Plan::Charwise(None));
+    assert!(matches!(select(&refs), Plan::Charwise(None)));
     words[7].push('𠀀');
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
-    assert_eq!(select(&refs), Plan::Auto);
+    assert!(matches!(select(&refs), Plan::Auto));
 }
 
 #[test]
@@ -126,7 +125,7 @@ fn independent_cjk_words_can_share_the_same_leading_byte() {
         .collect();
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
     assert!(!super::has_disjoint_literals(&refs));
-    assert_eq!(select(&refs), Plan::Charwise(None));
+    assert!(matches!(select(&refs), Plan::Charwise(None)));
 
     let matcher = refs
         .iter()
@@ -147,14 +146,13 @@ fn independent_cjk_words_can_share_the_same_leading_byte() {
 }
 
 #[test]
-fn folded_budget_accounts_for_uppercase_classes() {
+fn folded_letters_share_transition_columns() {
     let words: Vec<_> = (0..128)
         .map(|i| format!("{i:03}{}", "abcdefghijklmnopqrstuvwxyz".repeat(10)))
         .collect();
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
-    assert!(dfa_fits(&refs, false));
-    assert!(!dfa_fits(&refs, true));
-    assert_eq!(folded_plan(&refs), None);
+    assert!(matches!(select(&refs), Plan::Dfa(_)));
+    assert!(matches!(folded_plan(&refs), Some(Plan::Dfa(_))));
 }
 #[test]
 fn requested_kind_and_fallback_preserve_hits() {
@@ -183,7 +181,7 @@ fn requested_kind_and_fallback_preserve_hits() {
 
     let mixed: Vec<_> = words.iter().map(|w| format!("{w}中")).collect();
     let refs: Vec<_> = mixed.iter().map(String::as_str).collect();
-    assert_eq!(select(&refs), Plan::Dfa);
+    assert!(matches!(select(&refs), Plan::Dfa(_)));
     assert!(matches!(
         Index::build(&refs, false).unwrap(),
         Index::Automaton { .. }

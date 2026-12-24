@@ -113,7 +113,7 @@ impl Index {
         let selected = match plan {
             plan::Plan::Charwise(suffix) => Charwise::build(literals, suffix).map(Self::Charwise),
             plan::Plan::Bytewise => Bytewise::build(literals).map(Self::Bytewise),
-            plan::Plan::Dfa => Self::direct_dfa(literals, ascii_folded),
+            plan::Plan::Dfa(dfa) => Some(Self::automaton(literals, Backend::Dfa(dfa))),
             plan::Plan::Auto => None,
         };
         if let Some(index) = selected {
@@ -130,10 +130,10 @@ impl Index {
     // Optional indexes must fit the DFA budget and support interleaved
     // scans. A fallback automaton would duplicate the main index.
     pub(crate) fn lane_dfa(words: &[&str]) -> Option<Box<Self>> {
-        if plan::select(words) != plan::Plan::Dfa {
+        let plan::Plan::Dfa(dfa) = plan::select(words) else {
             return None;
-        }
-        let index = Self::direct_dfa(words, false)?;
+        };
+        let index = Self::automaton(words, Backend::Dfa(dfa));
         index.batch_dfa()?;
         Some(Box::new(index))
     }
@@ -145,11 +145,6 @@ impl Index {
             return None;
         }
         Self::lane_dfa(ascii)
-    }
-
-    fn direct_dfa(literals: &[&str], ascii_folded: bool) -> Option<Self> {
-        let dfa = Dfa::build(literals, ascii_folded)?;
-        Some(Self::automaton(literals, Backend::Dfa(Box::new(dfa))))
     }
 
     fn automaton(literals: &[&str], index: Backend) -> Self {

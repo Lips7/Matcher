@@ -8,7 +8,7 @@ use super::{Backend, Dfa, Index, dense::State};
 pub(crate) const MIN_BLOCK_BYTES: usize = 4096;
 pub(super) const MAX_OVERLAP_PATTERN: usize = 64;
 const BLOCK: usize = 8192;
-const CAPACITY: usize = 512;
+const CAPACITY: usize = 1024;
 
 // Group independent loads and avoid short-circuiting the four match checks.
 // A lane can own a quarter of a long input or a complete batch document.
@@ -26,9 +26,11 @@ pub(super) fn advance(dfa: &Dfa, states: &mut [State; 4], bytes: [u8; 4]) -> boo
         | dfa.is_match(states[3])
 }
 
-// Upper 16 bits hold the pattern ID and lower 16 the end within the block.
-// Keeping a single word per hit also bounds the stack cost for ID queries.
-const _: () = assert!(BLOCK <= u16::MAX as usize);
+// Ends are in 1..=BLOCK. Store end - 1 so all remaining bits
+// are available for the pattern ID, including at the last byte.
+const _: () = assert!(BLOCK.is_power_of_two());
+const END_BITS: u32 = BLOCK.trailing_zeros();
+const MAX_ID: usize = (u32::MAX >> END_BITS) as usize;
 struct LaneHits {
     ids: [[MaybeUninit<u32>; CAPACITY]; 4],
     counts: [usize; 4],
@@ -47,7 +49,7 @@ impl LaneHits {
             if self.counts[lane] == CAPACITY {
                 return false;
             }
-            self.ids[lane][self.counts[lane]].write(((id as u32) << 16) | end as u32);
+            self.ids[lane][self.counts[lane]].write(((id as u32) << END_BITS) | (end - 1) as u32);
             self.counts[lane] += 1;
         }
         true
@@ -58,7 +60,7 @@ impl LaneHits {
             ids[..count].iter().map(|&hit| {
                 // SAFETY: record initializes each slot before incrementing its lane count.
                 let hit = unsafe { hit.assume_init() };
-                ((hit >> 16) as usize, hit as u16 as usize)
+                ((hit >> END_BITS) as usize, (hit as usize & (BLOCK - 1)) + 1)
             })
         })
     }
@@ -209,7 +211,7 @@ impl Index {
         if text.len() < MIN_BLOCK_BYTES
             || *max_len == 0
             || *max_len > MAX_OVERLAP_PATTERN
-            || dfa.patterns_len() > u16::MAX as usize + 1
+            || dfa.patterns_len() > MAX_ID + 1
             || (!group && dfa.filtered())
         {
             return None;

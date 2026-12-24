@@ -101,7 +101,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
         Self::with_budget(words, folded, FLAT_BYTES)
     }
 
-    fn with_budget(words: &[&str], folded: bool, budget: usize) -> Option<Self> {
+    pub(super) fn with_budget(words: &[&str], folded: bool, budget: usize) -> Option<Self> {
         if words.is_empty() || words.len() >= NONE as usize {
             return None;
         }
@@ -162,10 +162,12 @@ impl<const GENERAL: bool> Table<GENERAL> {
             rewind = offset;
         }
         let stride = width.next_power_of_two();
-        let block = if GENERAL && count > budget / size_of::<u32>() / stride {
+        let block = if count <= budget / size_of::<u32>() / stride {
+            1
+        } else if GENERAL {
             BLOCK
         } else {
-            1
+            return None;
         };
         let width = stride.div_ceil(block);
         let shift = width.trailing_zeros();
