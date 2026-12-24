@@ -203,3 +203,15 @@ fn triple_starts_handles_borrows_and_lane_order() {
         }
     }
 }
+
+#[test]
+fn split_prefix_bounds_collision_chains() {
+    let mut words: Vec<_> = (0x5000..0x5100)
+        .map(|n| format!("{}文", char::from_u32(n).unwrap()))
+        .chain((0..65).map(|i| format!("测试词{i:02}")))
+        .collect();
+    words.sort_unstable();
+    let words: Vec<_> = words.iter().map(String::as_str).collect();
+    assert!(PrefixIndex::build_at(&words[..words.len() - 1], 137).is_some());
+    assert!(PrefixIndex::build_at(&words, 137).is_none());
+}

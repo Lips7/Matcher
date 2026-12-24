@@ -55,7 +55,13 @@ impl Charwise {
             // skip before verifying the entire common suffix.
             let at = memchr::memchr(finder.needle()[len - 1], bytes)?;
             let from = (at + 1).saturating_sub(len);
-            let end = from + finder.find(&bytes[from..])? + len;
+            // When the first possible end already completes the suffix,
+            // no substring search or later candidate can improve the bound.
+            let end = if bytes[from..=at] == *finder.needle() {
+                at + 1
+            } else {
+                from + finder.find(&bytes[from..])? + len
+            };
             start = text.floor_char_boundary(end.saturating_sub(self.max_len));
         }
         let (offset, suffix) = ascii_prefix(&text[start..])?;

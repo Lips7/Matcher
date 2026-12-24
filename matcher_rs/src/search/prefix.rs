@@ -96,7 +96,8 @@ impl PrefixIndex {
             // Global ordinals keep verification identical for split and pure indexes.
             next: vec![0; base + words.len()].into_boxed_slice(),
         };
-        let mut counts = vec![0u8; result.heads.len()];
+        // Store the number of successors per word instead of a counter per sparse bucket.
+        let mut successors = vec![0u8; words.len()];
         // Prepend in reverse dictionary order. At a given start every matching
         // shorter literal precedes its extensions, even on a hash collision.
         for (id, word) in words.iter().enumerate().rev() {
@@ -110,12 +111,16 @@ impl PrefixIndex {
             let probe = if long_filter { key } else { short };
             result.filter[probe / 64] |= 1 << (probe % 64);
             let bucket = key >> 1;
-            counts[bucket] += 1;
-            if counts[bucket] > 64 {
-                return None;
+            let head = result.heads[bucket];
+            if head != 0 {
+                let length = successors[(head - 1) as usize - base] + 1;
+                if length == 64 {
+                    return None;
+                }
+                successors[id] = length;
             }
             let id = base + id;
-            result.next[id] = result.heads[bucket];
+            result.next[id] = head;
             result.heads[bucket] = id as u32 + 1;
         }
         Some(Box::new(result))
