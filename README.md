@@ -2,8 +2,9 @@
 
 Matcher compiles a set of Unicode text rules once and runs them against UTF-8
 messages or documents. The Rust core provides existence, exhaustive and
-earliest-position queries. The [Rust core](matcher_rs/README.md) powers both the
-[Python](matcher_py/README.md) and [Java](matcher_java/README.md) bindings.
+earliest-position queries. The [Rust core](matcher_rs/README.md) powers the
+[Python](matcher_py/README.md), [Java](matcher_java/README.md) and
+[JavaScript](matcher_node/README.md) bindings.
 
 ## Quick start
 
@@ -79,7 +80,8 @@ after a fingerprint format change.
 
 Run `just test-quick` for the Rust core or `just test-rs` for the default,
 Serde and all-feature workspace suites, including doctests. `just verify`
-also checks the bindings, scripts and documentation. When `just-lsp` is
+also checks the bindings, scripts and documentation. For JavaScript, install Bun
+and Node.js, run `rustup target add wasm32-wasip1`, then `just test-node`. When `just-lsp` is
 installed, `just lint-check` and the pre-commit hook treat its Justfile
 diagnostics as errors. Run `just lint-just` to check task files alone.
 For a filtered run, use `cargo test -p matcher_rs FILTER` directly. The test recipes take no

@@ -92,7 +92,11 @@ clean:
     CARGO_TARGET_DIR="{{target_dir}}" cargo clean
 
 [group('build')]
-build: build-java build-py
+build: build-java build-py build-node
+
+[group('build')]
+build-node:
+    cd matcher_node && bun install --frozen-lockfile && bun run build
 
 [group('build')]
 build-py: python-env
@@ -120,7 +124,11 @@ _suite flags docs=flags:
     @if [ {{quote(test_runner)}} != test ]; then {{compile}} test --doc --locked {{docs}}; fi
 
 [group('tests')]
-test-bindings: test-py test-java
+test-bindings: test-py test-java test-node
+
+[group('tests')]
+test-node: build-node
+    cd matcher_node && bun test && node --test test/contract.test.mjs
 
 [group('tests')]
 test-py: build-py

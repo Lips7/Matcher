@@ -83,6 +83,12 @@ def main() -> None:
         lock("Cargo.lock", member["name"], current, version)
     lock("matcher_rs/fuzz/Cargo.lock", "matcher_rs", current, version)
 
+    replace(
+        "matcher_node/package.json",
+        rf'^  "version": "{old}",$',
+        f'  "version": "{version}",',
+    )
+
     old_python = pep440(current)
     lock("matcher_py/uv.lock", "matcher-py", old_python, python_version)
     replace(

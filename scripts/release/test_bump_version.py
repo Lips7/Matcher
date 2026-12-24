@@ -15,6 +15,7 @@ FILES = (
     "matcher_py/pyproject.toml",
     "matcher_py/uv.lock",
     "matcher_rs/fuzz/Cargo.lock",
+    "matcher_node/package.json",
     "matcher_java/pom.xml",
     "matcher_java/README.md",
     "matcher_rs/README.md",
@@ -109,6 +110,7 @@ class BumpVersionTests(unittest.TestCase):
             "Cargo.toml",
             "Cargo.lock",
             "matcher_rs/fuzz/Cargo.lock",
+            "matcher_node/package.json",
             "matcher_java/pom.xml",
             "matcher_java/README.md",
         ):

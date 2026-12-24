@@ -1,0 +1,50 @@
+{
+  "name": "@lips7/matcher",
+  "version": "1.0.0",
+  "description": "Compiled Unicode text rules for Node.js and WebAssembly",
+  "license": "Apache-2.0 OR MIT",
+  "repository": "github:Lips7/Matcher",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "browser": "./dist/index.mjs",
+  "scripts": {
+    "build": "bun run build:native && bun run build:wasm",
+    "build:wasm": "napi build --output-dir dist --platform --release --strip --target wasm32-wasip1 -- --locked && bun build-wasm.ts",
+    "test": "bun test",
+    "build:native": "napi build --output-dir dist --platform --release -- --locked"
+  },
+  "napi": {
+    "binaryName": "matcher",
+    "wasm": {
+      "threadlessInitialMemory": 128,
+      "stackSizeBytes": 2097152
+    },
+    "targets": [
+      "aarch64-apple-darwin",
+      "aarch64-pc-windows-msvc",
+      "x86_64-pc-windows-msvc",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-musl",
+      "x86_64-unknown-linux-musl",
+      "wasm32-wasip1"
+    ],
+    "constEnum": false
+  },
+  "devDependencies": {
+    "@emnapi/core": "2.0.0-rc.1",
+    "@emnapi/runtime": "2.0.0-rc.1",
+    "@napi-rs/cli": "3.13.0",
+    "@napi-rs/wasm-runtime": "1.3.1",
+    "emnapi": "2.0.0-rc.1"
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/*.node",
+    "dist/index.mjs",
+    "dist/matcher.wasm32-wasip1.wasm",
+    "dist/LICENSE-MIT",
+    "dist/LICENSE-APACHE"
+  ]
+}

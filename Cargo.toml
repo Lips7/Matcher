@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["matcher_rs", "matcher_py", "matcher_java"]
+members = ["matcher_rs", "matcher_py", "matcher_java", "matcher_node"]
 default-members = ["matcher_rs"]
 exclude = ["matcher_rs/fuzz"]
 
