@@ -70,6 +70,13 @@ without a selective byte filter can use a [NEON filter](matcher_rs/src/search/fi
 It verifies three-byte candidates and resumes DFA scanning at the first
 untested start if too many candidates survive.
 
+Small DFAs with many distinct initials can search for up to three interior
+bytes if every literal contains one. The maximum selected offset bounds how
+far to rewind. A shared non-ASCII initial also permits checking its last
+UTF-8 byte. First-byte filters skip the rewind logic, and scans shorter than
+16 bytes use direct transitions. First-match probes respect the same start
+constraints as exhaustive scans, including skipping all-ASCII prefixes.
+
 The [DFA](matcher_rs/src/search/dense.rs)
 copies completed failure rows and patches trie edges. Large fallback tables share
 blocks of eight transitions. The [double array](matcher_rs/src/search/xor.rs)

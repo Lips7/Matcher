@@ -157,3 +157,28 @@ fn removing_a_common_tail_can_reverse_prefix_order() {
         [(0, 0..3), (1, 1..3), (2, 4..7), (1, 5..7), (3, 8..10)]
     );
 }
+
+#[test]
+fn interior_candidates_preserve_matches_across_scan_boundaries() {
+    for (words, noise) in [
+        (["a~", "b~", "c~", "d~"], "~~~"),
+        (["🙂b", "🙂a", "🙂", "🙂🙂"], "🙃😂🙂x"),
+    ] {
+        let dfa = Dfa::build(&words, false).unwrap();
+        assert!(dfa.rewind > 0);
+        let reference = aho_corasick::AhoCorasick::new(words).unwrap();
+        let text = format!("{noise}{}{}", ".".repeat(64), words.concat());
+        for start in 0..=text.len() {
+            let expected: Vec<_> = reference
+                .find_overlapping_iter(&text.as_bytes()[start..])
+                .map(|m| (m.pattern().as_usize(), start + m.start()..start + m.end()))
+                .collect();
+            let mut got = Vec::new();
+            let _: ControlFlow<()> = dfa.occurrences(text.as_bytes(), start, |id, range| {
+                got.push((id, range));
+                ControlFlow::Continue(())
+            });
+            assert_eq!(got, expected, "start {start}");
+        }
+    }
+}

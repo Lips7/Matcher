@@ -1,4 +1,4 @@
-use super::{Backend, Index};
+use super::{Backend, Dfa, Index, Start};
 
 /// A byte range and its index in the search dictionary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,10 +25,23 @@ impl Index {
     // parts of the text. The tail replays at most max_len - 1 bytes.
     const PREFIX: usize = 512;
 
+    // A start constraint can skip the entire input before the DFA runs.
+    #[inline]
+    fn unfiltered_dfa(&self) -> Option<&Dfa> {
+        match self {
+            Self::Automaton {
+                index: Backend::Dfa(dfa),
+                start: Start::Any,
+                ..
+            } if !dfa.filtered() => Some(dfa),
+            _ => None,
+        }
+    }
+
     #[inline]
     pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
-        let Some(dfa) = self.dfa().filter(|dfa| !dfa.filtered()) else {
-            return self.first_pattern(text);
+        let Some(dfa) = self.unfiltered_dfa() else {
+            return self.any_pattern(text);
         };
         let bytes = text.as_bytes();
         // A witness can come from any lane. Keep this serial probe short
@@ -45,7 +58,7 @@ impl Index {
 
     #[inline]
     pub(crate) fn plain_first(&self, text: &str) -> Option<Hit> {
-        let Some(dfa) = self.dfa().filter(|dfa| !dfa.filtered()) else {
+        let Some(dfa) = self.unfiltered_dfa() else {
             return self.earliest_pattern(text);
         };
         let bytes = text.as_bytes();

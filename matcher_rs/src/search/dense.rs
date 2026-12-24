@@ -162,12 +162,22 @@ impl<const GENERAL: bool> Table<GENERAL> {
             starts.clear();
         }
         let mut rewind = 0;
-        if GENERAL
+        if (GENERAL || (original.len() <= super::plan::SMALL_DICTIONARY && starts.is_empty()))
             && let Some((keys, offset)) = rare_bytes(original, folded)
             && (starts.is_empty() || keys.len() <= starts.len())
         {
             starts = keys;
             rewind = offset;
+        }
+        // Sorted endpoints prove a shared scalar. Its final byte can
+        // distinguish literals with the same UTF-8 leading byte.
+        if let [lead] = starts.as_mut_slice()
+            && !lead.is_ascii()
+            && let Some(ch) = words[0].chars().next()
+            && words[words.len() - 1].starts_with(ch)
+        {
+            rewind = ch.len_utf8() - 1;
+            *lead = words[0].as_bytes()[rewind];
         }
         let stride = width.next_power_of_two();
         let block = if count <= budget / size_of::<u32>() / stride {
@@ -393,32 +403,52 @@ impl<const GENERAL: bool> Table<GENERAL> {
         start: usize,
         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        let mut pos = start;
         let mut state = 0;
-        if !self.filtered() {
-            for (offset, &b) in bytes[pos..].iter().enumerate() {
+        // A sub-vector search cannot amortize repeated candidate probes.
+        if !self.filtered() || bytes.len() - start < 16 {
+            for (offset, &b) in bytes[start..].iter().enumerate() {
                 state = self.next_state(state, b);
-                if self.is_match(state) && self.accepts(bytes, pos + offset + 1) {
-                    visit(state, pos + offset + 1)?;
+                if self.is_match(state) && self.accepts(bytes, start + offset + 1) {
+                    visit(state, start + offset + 1)?;
                 }
             }
+        } else if GENERAL || self.rewind != 0 {
+            return self.scan_candidates::<true, B>(bytes, start, visit);
         } else {
-            let mut resume = start;
-            while pos < bytes.len() {
-                if state == 0 && (!GENERAL || pos >= resume) {
-                    let Some(skip) = self.candidate(&bytes[pos..]) else {
-                        break;
-                    };
-                    // Search each byte at most once, even when the chosen
-                    // byte is deep inside a pattern and we must rewind.
-                    resume = pos + skip + 1;
-                    pos += skip.saturating_sub(self.rewind);
-                }
-                state = self.next_state(state, bytes[pos]);
-                pos += 1;
-                if self.is_match(state) && self.accepts(bytes, pos) {
-                    visit(state, pos)?;
-                }
+            return self.scan_candidates::<false, B>(bytes, start, visit);
+        }
+        ControlFlow::Continue(())
+    }
+
+    // First-byte filters never rewind. Keep resume checks out of their hot loop.
+    #[inline(always)]
+    fn scan_candidates<const REWIND: bool, B>(
+        &self,
+        bytes: &[u8],
+        start: usize,
+        mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let mut state = 0;
+        let mut pos = start;
+        let mut resume = start;
+        while pos < bytes.len() {
+            if state == 0 && (!REWIND || pos >= resume) {
+                let Some(skip) = self.candidate(&bytes[pos..]) else {
+                    break;
+                };
+                // Search each byte at most once, even when the chosen
+                // byte is deep inside a pattern and we must rewind.
+                resume = pos + skip + 1;
+                pos += if REWIND {
+                    skip.saturating_sub(self.rewind)
+                } else {
+                    skip
+                };
+            }
+            state = self.next_state(state, bytes[pos]);
+            pos += 1;
+            if self.is_match(state) && self.accepts(bytes, pos) {
+                visit(state, pos)?;
             }
         }
         ControlFlow::Continue(())
