@@ -15,4 +15,4 @@ cargo update --workspace --offline --manifest-path "$work/$root/Cargo.toml"
 # Maturin looks for the type stub beside the relocated pyproject.toml.
 cp "$work/$root/matcher_py/matcher_py.pyi" "$work/$root/"
 mkdir -p dist
-COPYFILE_DISABLE=1 tar -czf "dist/$archive" -C "$work" "$root"
+COPYFILE_DISABLE=1 tar --format=pax --no-xattrs -czf "dist/$archive" -C "$work" "$root"
