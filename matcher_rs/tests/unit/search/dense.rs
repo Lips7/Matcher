@@ -141,3 +141,19 @@ fn direct_budget_charges_actual_prefix_rows_and_folded_columns() {
         assert_eq!(table.earliest(b"AB", 0).is_some(), folded);
     }
 }
+
+#[test]
+fn removing_a_common_tail_can_reverse_prefix_order() {
+    let words = ["aax", "ax", "bax", "bx"];
+    let index = General::build(&words, false).unwrap();
+    assert_eq!(&*index.tail, b"x");
+    let mut got = Vec::new();
+    let _: ControlFlow<()> = index.occurrences(b"aax bax bx", 0, |id, range| {
+        got.push((id, range));
+        ControlFlow::Continue(())
+    });
+    assert_eq!(
+        got,
+        [(0, 0..3), (1, 1..3), (2, 4..7), (1, 5..7), (3, 8..10)]
+    );
+}

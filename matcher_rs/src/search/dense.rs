@@ -117,17 +117,25 @@ impl<const GENERAL: bool> Table<GENERAL> {
         } else {
             words
         };
-        let mut order: Vec<_> = (0..words.len()).collect();
-        if !words.is_sorted() {
+        // Read sorted literals directly at each depth. Trimming a shared
+        // tail can change prefix order, so remap output IDs when needed.
+        let mut order = Vec::new();
+        let sorted;
+        let words = if words.is_sorted() {
+            words
+        } else {
+            order.extend(0..words.len());
             order.sort_unstable_by_key(|&i| (words[i], i));
-        }
+            sorted = order.iter().map(|&i| words[i]).collect::<Vec<_>>();
+            &sorted
+        };
         let mut classes = [0; 256];
         let mut width = 1usize;
         let mut count = 1usize;
         let mut prev: &[u8] = &[];
         let mut starts = Vec::new();
-        for &id in &order {
-            let word = words[id].as_bytes();
+        for literal in words {
+            let word = literal.as_bytes();
             if word.is_empty() || (folded && word.iter().any(u8::is_ascii_uppercase)) {
                 return None;
             }
@@ -173,9 +181,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
         let shift = width.trailing_zeros();
         let size = count.checked_mul(width)?;
         u32::try_from(size).ok()?;
-        let mut rows = Vec::new();
-        rows.try_reserve_exact(size).ok()?;
-        rows.resize(size, 0u32);
+        // Each non-root row will be fully overwritten by its failure row.
+        let mut storage = Vec::new();
+        storage.try_reserve_exact(size).ok()?;
+        let rows = &mut storage.spare_capacity_mut()[..size];
+        rows[..width].fill(std::mem::MaybeUninit::new(0u32));
         let mut blocks = Vec::new();
         if block > 1 {
             blocks.try_reserve_exact(count).ok()?;
@@ -189,10 +199,10 @@ impl<const GENERAL: bool> Table<GENERAL> {
             };
             count
         ];
-        let mut patterns: Vec<_> = words
+        let mut patterns: Vec<_> = original
             .iter()
             .map(|s| Pattern {
-                len: s.len() as u32,
+                len: (s.len() - tail.len()) as u32,
                 suffix: NONE,
             })
             .collect();
@@ -210,33 +220,47 @@ impl<const GENERAL: bool> Table<GENERAL> {
                 }
                 while i < end {
                     let a = i;
-                    let b = words[order[i]].as_bytes()[depth];
+                    let b = words[i].as_bytes()[depth];
                     i += 1;
-                    while i < end && words[order[i]].as_bytes()[depth] == b {
+                    while i < end && words[i].as_bytes()[depth] == b {
                         i += 1;
                     }
                     let class = classes[b as usize] as usize;
                     let col = class / block;
                     let edge = row + col;
-                    let target = if block == 1 {
-                        &mut rows[edge]
+                    let inherited = if block == 1 || row == 0 {
+                        0
                     } else {
-                        let old = rows[edge];
-                        if (row == 0 && old == 0) || (row != 0 && old == rows[fail + col]) {
+                        // SAFETY: failure rows are strictly shallower and complete.
+                        unsafe { rows[fail + col].assume_init() }
+                    };
+                    // SAFETY: the root was initialized above. Each other row
+                    // was copied in full from its completed failure row.
+                    let slot = unsafe { rows[edge].assume_init_mut() };
+                    let target = if block == 1 {
+                        slot
+                    } else {
+                        if *slot == inherited {
                             // Each private block needs a distinct trie edge.
                             // Including the zero block, there are at most count.
-                            rows[edge] = blocks.len() as u32;
-                            blocks.push(blocks[old as usize]);
+                            let private = blocks.len() as u32;
+                            blocks.push(blocks[*slot as usize]);
+                            *slot = private;
                         }
-                        &mut blocks[rows[edge] as usize][class % BLOCK]
+                        &mut blocks[*slot as usize][class % BLOCK]
                     };
                     let fallback = *target as usize;
                     let mut output = heads[fallback >> shift].id;
                     let mut start = a;
-                    while start < i && words[order[start]].len() == depth + 1 {
+                    while start < i && words[start].len() == depth + 1 {
                         start += 1;
                     }
-                    for &id in order[a..start].iter().rev() {
+                    for index in (a..start).rev() {
+                        let id = if order.is_empty() {
+                            index
+                        } else {
+                            order[index]
+                        };
                         patterns[id].suffix = output;
                         output = id as u32;
                     }
@@ -266,11 +290,15 @@ impl<const GENERAL: bool> Table<GENERAL> {
             std::mem::swap(&mut level, &mut next);
             depth += 1;
         }
-        debug_assert_eq!(lo, hi);
+        // Every allocated child is queued exactly once, including leaves.
+        // Meeting cursors and an empty queue prove all rows were filled.
+        assert_eq!(lo, hi);
+        // SAFETY: each of the size reserved slots now holds a u32.
+        unsafe { storage.set_len(size) };
         Some(Self {
             classes,
             blocks,
-            rows,
+            rows: storage,
             shift,
             first_match: hi as u32,
             heads,
