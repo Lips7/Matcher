@@ -1,13 +1,7 @@
-use aho_corasick::{
-    Anchored,
-    automaton::{Automaton, StateID},
-    dfa::DFA,
-};
-
-use super::{Backend, Hit, Index, MIN_BLOCK_BYTES, Start, lanes::advance};
+use super::{Backend, Dfa, Hit, Index, MIN_BLOCK_BYTES, Start, dense::State, lanes::advance};
 
 pub(crate) struct BatchDfa<'a> {
-    dfa: &'a DFA,
+    dfa: &'a Dfa,
     skip_ascii: bool,
 }
 
@@ -18,7 +12,7 @@ impl Index {
                 index: Backend::Dfa(dfa),
                 start,
                 ..
-            } if dfa.prefilter().is_none() => Some(BatchDfa {
+            } if !dfa.filtered() => Some(BatchDfa {
                 dfa,
                 skip_ascii: matches!(start, Start::NonAscii),
             }),
@@ -31,7 +25,7 @@ impl Index {
 // Advance two long witnesses together until either could match. Leave
 // the matching byte for the normal drain so it can report both hits.
 #[inline(never)]
-fn skip_unmatched_pair(dfa: &DFA, states: &mut [StateID; 4], bytes: &mut [&[u8]; 4]) {
+fn skip_unmatched_pair(dfa: &Dfa, states: &mut [State; 4], bytes: &mut [&[u8]; 4]) {
     let mut long = (0..4).filter(|&i| bytes[i].len() >= MIN_BLOCK_BYTES);
     let (Some(x), Some(y)) = (long.next(), long.next()) else {
         return;
@@ -40,8 +34,8 @@ fn skip_unmatched_pair(dfa: &DFA, states: &mut [StateID; 4], bytes: &mut [&[u8];
     let (mut left, mut right) = (states[x], states[y]);
     let mut pos = 0;
     for (&u, &v) in a.iter().zip(b) {
-        let next_left = dfa.next_state(Anchored::No, left, u);
-        let next_right = dfa.next_state(Anchored::No, right, v);
+        let next_left = dfa.next_state(left, u);
+        let next_right = dfa.next_state(right, v);
         if dfa.is_match(next_left) | dfa.is_match(next_right) {
             break;
         }
@@ -59,38 +53,15 @@ impl BatchDfa<'_> {
     // only while a longer literal could still beat the best start. Packed
     // literals are unique, so equal ranges cannot have competing IDs.
     pub(crate) fn earliest(&self, texts: &[&str], mut emit: impl FnMut(usize, Hit)) {
-        self.scan::<true>(texts, |_, row, dfa, mut state, mut end| {
-            let bytes = texts[row].as_bytes();
-            let longest = |state, end| {
-                let pattern = (0..dfa.match_len(state))
-                    .map(|i| dfa.match_pattern(state, i))
-                    .max_by_key(|&p| dfa.pattern_len(p))
-                    .expect("a matching state has a pattern");
-                Hit::new(end - dfa.pattern_len(pattern), end, pattern.as_usize())
-            };
-            let mut best = longest(state, end);
-            // A later match must start at least one byte earlier to win.
-            while best.start > 0
-                && end < bytes.len()
-                && end - best.start < dfa.max_pattern_len() - 1
-            {
-                state = dfa.next_state(Anchored::No, state, bytes[end]);
-                end += 1;
-                if dfa.is_match(state) {
-                    let candidate = longest(state, end);
-                    if candidate.start < best.start {
-                        best = candidate;
-                    }
-                }
-            }
-            emit(row, best);
+        self.scan::<true>(texts, |_, row, dfa, state, end| {
+            emit(row, dfa.refine(texts[row].as_bytes(), state, end));
             true
         });
     }
 
     pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
         self.scan::<false>(texts, |_, id, dfa, state, _| {
-            output[id] = result(dfa.match_pattern(state, 0).as_usize());
+            output[id] = result(dfa.longest(state));
             true
         });
     }
@@ -102,15 +73,8 @@ impl BatchDfa<'_> {
         mut emit: impl FnMut(usize, usize, usize, usize, usize) -> bool,
     ) {
         self.scan::<true>(texts, |lane, id, dfa, state, end| {
-            for i in 0..dfa.match_len(state) {
-                let pattern = dfa.match_pattern(state, i);
-                if emit(
-                    lane,
-                    id,
-                    pattern.as_usize(),
-                    end - dfa.pattern_len(pattern),
-                    end,
-                ) {
+            for pattern in dfa.outputs(state) {
+                if emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
                     return true;
                 }
             }
@@ -123,10 +87,10 @@ impl BatchDfa<'_> {
     fn scan<const SHORT_ONLY: bool>(
         &self,
         texts: &[&str],
-        mut hit: impl FnMut(usize, usize, &DFA, StateID, usize) -> bool,
+        mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
     ) {
         let dfa = self.dfa;
-        let initial = dfa.start_state(Anchored::No).expect("unanchored DFA");
+        let initial = 0;
         let mut pending = texts
             .iter()
             .enumerate()
@@ -157,7 +121,7 @@ impl BatchDfa<'_> {
                     }
                     for j in 0..4 {
                         for (i, &byte) in bytes[j].iter().enumerate() {
-                            states[j] = dfa.next_state(Anchored::No, states[j], byte);
+                            states[j] = dfa.next_state(states[j], byte);
                             if dfa.is_match(states[j])
                                 && hit(
                                     j,

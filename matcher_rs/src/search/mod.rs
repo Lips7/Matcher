@@ -1,12 +1,13 @@
 use std::ops::{ControlFlow, Range};
 
-use aho_corasick::{AhoCorasickBuilder, Input, MatchKind, dfa::DFA};
+use aho_corasick::{AhoCorasickBuilder, MatchKind};
 use memchr::memmem::Finder;
 
 use crate::MatcherError;
 
 mod backend;
 mod batch;
+mod dense;
 mod double_array;
 mod first;
 mod lanes;
@@ -18,8 +19,9 @@ mod split;
 mod start;
 use backend::Backend;
 pub(crate) use batch::BatchDfa;
+pub(crate) use dense::Dfa;
 use double_array::{Bytewise, Charwise};
-pub(crate) use first::{EarlyIndex, Hit};
+pub(crate) use first::Hit;
 pub(crate) use lanes::{MIN_BLOCK_BYTES, PlainBlocks};
 pub(crate) use literal::NormalizeScan;
 use literal::failure_links;
@@ -73,7 +75,7 @@ impl<T, F> DoubleArray<T, F> {
 }
 
 impl Index {
-    pub(crate) fn dfa(&self) -> Option<&DFA> {
+    pub(crate) fn dfa(&self) -> Option<&Dfa> {
         match self {
             Self::Automaton {
                 index: Backend::Dfa(dfa),
@@ -85,31 +87,6 @@ impl Index {
 
     pub(crate) fn build(literals: &[&str], probe: bool) -> Result<Self, MatcherError> {
         Self::build_with(literals, probe, false, plan::select(literals))
-    }
-
-    // Select on sorted literals, then seed the DFA's greedy byte prefilter
-    // with a long pattern. A short first word can bias it toward a common
-    // interior byte and force frequent rescans. Return the swap so packed
-    // results and the scanner use exactly the same pattern IDs.
-    pub(crate) fn build_plain(literals: &mut [&str]) -> Result<(Self, usize), MatcherError> {
-        let plan = plan::select(literals);
-        let seed = if plan == plan::Plan::Dfa
-            && literals.len() > plan::SMALL_DICTIONARY
-            && literals.iter().all(|word| word.is_ascii())
-        {
-            literals
-                .iter()
-                .enumerate()
-                .max_by_key(|(_, word)| word.len())
-                .filter(|(_, word)| word.len() > literals[0].len())
-                .map_or(0, |(id, _)| id)
-        } else {
-            0
-        };
-        literals.swap(0, seed);
-        let mut index = Self::build_with(literals, false, false, plan)?;
-        index.prepare_first(literals);
-        Ok((index, seed))
     }
 
     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
@@ -177,11 +154,7 @@ impl Index {
     }
 
     fn direct_dfa(literals: &[&str], ascii_folded: bool) -> Option<Self> {
-        let dfa = DFA::builder()
-            .match_kind(MatchKind::Standard)
-            .ascii_case_insensitive(ascii_folded)
-            .build(literals)
-            .ok()?;
+        let dfa = Dfa::build(literals, ascii_folded)?;
         Some(Self::automaton(literals, Backend::Dfa(Box::new(dfa))))
     }
 
@@ -219,9 +192,7 @@ impl Index {
             Self::Literal { finder, .. } => finder.find(text.as_bytes()).map(|_| 0),
             Self::Automaton { index, start, .. } => {
                 let start = start.offset(text)?;
-                index
-                    .find(Input::new(text).range(start..))
-                    .map(|hit| hit.pattern().as_usize())
+                index.find(text.as_bytes(), start).map(|hit| hit.pattern)
             }
             Self::Charwise(index) => index.first_pattern(text),
             Self::Bytewise(index) => index.first_pattern(text),
@@ -269,8 +240,7 @@ impl Index {
                 let Some(start) = start.offset(text) else {
                     return ControlFlow::Continue(());
                 };
-                let input = Input::new(text).range(start..);
-                return index.occurrences(input, on_hit);
+                return index.occurrences(text.as_bytes(), start, on_hit);
             }
             Self::Charwise(index) => return index.occurrences(text, on_hit),
             Self::Bytewise(index) => return index.occurrences(text, on_hit),

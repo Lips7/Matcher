@@ -3,13 +3,7 @@
 use std::mem::MaybeUninit;
 use std::ops::{ControlFlow, Range};
 
-use aho_corasick::{
-    Anchored, Input, PatternID,
-    automaton::{Automaton, StateID},
-    dfa::DFA,
-};
-
-use super::{Backend, Index};
+use super::{Backend, Dfa, Index, dense::State};
 
 pub(crate) const MIN_BLOCK_BYTES: usize = 4096;
 pub(super) const MAX_OVERLAP_PATTERN: usize = 64;
@@ -19,12 +13,12 @@ const CAPACITY: usize = 512;
 // Group independent loads and avoid short-circuiting the four match checks.
 // A lane can own a quarter of a long input or a complete batch document.
 #[inline(always)]
-pub(super) fn advance(dfa: &DFA, states: &mut [StateID; 4], bytes: [u8; 4]) -> bool {
+pub(super) fn advance(dfa: &Dfa, states: &mut [State; 4], bytes: [u8; 4]) -> bool {
     *states = [
-        dfa.next_state(Anchored::No, states[0], bytes[0]),
-        dfa.next_state(Anchored::No, states[1], bytes[1]),
-        dfa.next_state(Anchored::No, states[2], bytes[2]),
-        dfa.next_state(Anchored::No, states[3], bytes[3]),
+        dfa.next_state(states[0], bytes[0]),
+        dfa.next_state(states[1], bytes[1]),
+        dfa.next_state(states[2], bytes[2]),
+        dfa.next_state(states[3], bytes[3]),
     ];
     dfa.is_match(states[0])
         | dfa.is_match(states[1])
@@ -48,31 +42,30 @@ impl LaneHits {
         }
     }
 
-    fn record(&mut self, dfa: &DFA, state: StateID, lane: usize, end: usize) -> bool {
-        for m in 0..dfa.match_len(state) {
+    fn record(&mut self, dfa: &Dfa, state: State, lane: usize, end: usize) -> bool {
+        for id in dfa.outputs(state) {
             if self.counts[lane] == CAPACITY {
                 return false;
             }
-            self.ids[lane][self.counts[lane]]
-                .write((dfa.match_pattern(state, m).as_u32() << 16) | end as u32);
+            self.ids[lane][self.counts[lane]].write(((id as u32) << 16) | end as u32);
             self.counts[lane] += 1;
         }
         true
     }
 
-    fn iter(&self) -> impl Iterator<Item = (PatternID, usize)> + '_ {
+    fn iter(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.ids.iter().zip(self.counts).flat_map(|(ids, count)| {
             ids[..count].iter().map(|&hit| {
                 // SAFETY: record initializes each slot before incrementing its lane count.
                 let hit = unsafe { hit.assume_init() };
-                (PatternID::must((hit >> 16) as usize), hit as u16 as usize)
+                ((hit >> 16) as usize, hit as u16 as usize)
             })
         })
     }
 }
 
 pub(crate) struct PlainBlocks<'a> {
-    dfa: &'a DFA,
+    dfa: &'a Dfa,
     bytes: &'a [u8],
     overlap: usize,
     pub(super) offset: usize,
@@ -101,18 +94,18 @@ impl Index {
             ..
         } = self
         else {
-            unreachable!("early indexes require a DFA")
+            unreachable!("independent lanes require a DFA")
         };
         let overlap = max_len - 1;
         let rest = &bytes[checked.saturating_sub(overlap)..];
         let stride = rest.len().saturating_sub(overlap) / 4;
         let width = rest.len() - 3 * stride;
         let [a, b, c, d] = [0, 1, 2, 3].map(|lane| &rest[lane * stride..][..width]);
-        let mut states = [dfa.start_state(Anchored::No).expect("unanchored DFA"); 4];
+        let mut states = [0; 4];
         for i in 0..width {
             if advance(dfa, &mut states, [a[i], b[i], c[i], d[i]]) {
                 let state = states.into_iter().find(|&s| dfa.is_match(s)).unwrap();
-                return Some(dfa.match_pattern(state, 0).as_usize());
+                return Some(dfa.longest(state));
             }
         }
         None
@@ -217,7 +210,7 @@ impl Index {
             || *max_len == 0
             || *max_len > MAX_OVERLAP_PATTERN
             || dfa.patterns_len() > u16::MAX as usize + 1
-            || (!group && dfa.prefilter().is_some())
+            || (!group && dfa.filtered())
         {
             return None;
         }
@@ -227,7 +220,7 @@ impl Index {
         };
         // Sample prefilter candidates, including unsuccessful partial matches.
         // Avoid filling lane buffers for early-exiting plain dictionaries.
-        if let Some(filter) = dfa.prefilter() {
+        if dfa.filtered() {
             if bytes.len() < MIN_BLOCK_BYTES {
                 return None;
             }
@@ -235,10 +228,7 @@ impl Index {
                 (0..4).all(|i| {
                     let at = start + i * stride;
                     let chunk = &bytes[at..at + 64];
-                    filter
-                        .find_in(chunk, (0..chunk.len()).into())
-                        .into_option()
-                        .is_some()
+                    dfa.candidate(chunk).is_some()
                 })
             };
             if !dense(0, 64) && !dense(bytes.len() / 2, bytes.len() / 8) {
@@ -259,7 +249,7 @@ impl PlainBlocks<'_> {
         &self,
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_ends(|id, end| on_hit(id.as_usize(), end - self.dfa.pattern_len(id)..end))
+        self.visit_ends(|id, end| on_hit(id, end - self.dfa.pattern_len(id)..end))
     }
 
     // The packed ID path needs neither a pattern-length lookup nor a range.
@@ -267,12 +257,12 @@ impl PlainBlocks<'_> {
         &self,
         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_ends(|id, _| on_hit(id.as_usize()))
+        self.visit_ends(|id, _| on_hit(id))
     }
 
     fn visit_ends<B>(
         &self,
-        mut on_hit: impl FnMut(PatternID, usize) -> ControlFlow<B>,
+        mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let mut hits = LaneHits::empty();
         for begin in (0..self.bytes.len()).step_by(BLOCK) {
@@ -285,16 +275,13 @@ impl PlainBlocks<'_> {
             } else {
                 // Continue from this block using the ordinary ordered iterator.
                 let from = begin.saturating_sub(self.overlap);
-                let hits = self
-                    .dfa
-                    .try_find_overlapping_iter(Input::new(&self.bytes[from..]))
-                    .expect("standard DFA");
                 let base = self.offset + from;
-                for hit in hits {
-                    if from + hit.end() > begin {
-                        on_hit(hit.pattern(), base + hit.end())?;
+                self.dfa.occurrences(&self.bytes[from..], 0, |id, span| {
+                    if from + span.end > begin {
+                        on_hit(id, base + span.end)?;
                     }
-                }
+                    ControlFlow::Continue(())
+                })?;
                 break;
             }
         }
@@ -308,13 +295,13 @@ impl PlainBlocks<'_> {
             return false;
         }
         let quarter = (end - begin) / 4;
-        let initial = self.dfa.start_state(Anchored::No).expect("unanchored DFA");
+        let initial = 0;
         let mut states = [initial; 4];
         // Warm each lane with preceding bytes to preserve boundary matches.
         for (lane, state) in states.iter_mut().enumerate() {
             let start = begin + lane * quarter;
             for &byte in &self.bytes[start.saturating_sub(self.overlap)..start] {
-                *state = self.dfa.next_state(Anchored::No, *state, byte);
+                *state = self.dfa.next_state(*state, byte);
             }
         }
         // Advance independent quarters together before handling the rare hits.
@@ -336,7 +323,7 @@ impl PlainBlocks<'_> {
             }
         }
         for (i, &byte) in tail.iter().enumerate() {
-            let state = self.dfa.next_state(Anchored::No, states[3], byte);
+            let state = self.dfa.next_state(states[3], byte);
             states[3] = state;
             if self.dfa.is_match(state) && !hits.record(self.dfa, state, 3, 4 * quarter + i + 1) {
                 return false;

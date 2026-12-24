@@ -1,13 +1,12 @@
 use aho_corasick::{Input, automaton::Automaton, dfa::DFA};
 
-use super::BatchDfa;
+use super::{BatchDfa, Dfa};
 
 #[test]
 fn refill_preserves_each_document_overlaps_and_final_states() {
-    let dfa = DFA::builder()
-        .prefilter(false)
-        .build(["a", "ab", "b", "abc", "bc", "中"])
-        .unwrap();
+    let words = ["a", "ab", "b", "abc", "bc", "中"];
+    let reference = DFA::builder().prefilter(false).build(words).unwrap();
+    let dfa = Dfa::build(&words, false).unwrap();
     let docs = [
         "abcabc", "ab", "", "中", "nothing", "a", "xxbc", "abc", "中abc",
     ];
@@ -17,13 +16,13 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
         skip_ascii: false,
     };
     batch.scan::<true>(&docs, |_, id, dfa, state, _| {
-        for i in 0..dfa.match_len(state) {
-            hits[id].push(dfa.match_pattern(state, i).as_usize());
+        for pattern in dfa.outputs(state) {
+            hits[id].push(pattern);
         }
         false
     });
     for (id, doc) in docs.iter().enumerate() {
-        let expected: Vec<_> = dfa
+        let expected: Vec<_> = reference
             .try_find_overlapping_iter(Input::new(doc))
             .unwrap()
             .map(|hit| hit.pattern().as_usize())
@@ -37,16 +36,15 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
     });
     assert_eq!(
         found,
-        docs.map(|doc| dfa.try_find(&Input::new(doc)).unwrap().is_some())
+        docs.map(|doc| reference.try_find(&Input::new(doc)).unwrap().is_some())
     );
 }
 
 #[test]
 fn witness_tail_keeps_both_partial_states_and_row_offsets() {
-    let dfa = DFA::builder()
-        .prefilter(false)
-        .build(["abcdef", "猫犬"])
-        .unwrap();
+    let words = ["abcdef", "猫犬"];
+    let reference = DFA::builder().prefilter(false).build(words).unwrap();
+    let dfa = Dfa::build(&words, false).unwrap();
     let batch = BatchDfa {
         dfa: &dfa,
         skip_ascii: false,
@@ -66,19 +64,15 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
             let docs = ["....", a.as_str(), "....", b.as_str()];
             let mut found = [None; 4];
             batch.scan::<false>(&docs, |_, row, dfa, state, end| {
-                assert!(
-                    found[row]
-                        .replace((dfa.match_pattern(state, 0), end))
-                        .is_none()
-                );
+                assert!(found[row].replace((dfa.longest(state), end)).is_none());
                 true
             });
             assert_eq!(
                 found,
-                docs.map(|doc| dfa
+                docs.map(|doc| reference
                     .try_find(&Input::new(doc))
                     .unwrap()
-                    .map(|hit| (hit.pattern(), hit.end())))
+                    .map(|hit| (hit.pattern().as_usize(), hit.end())))
             );
         }
     }

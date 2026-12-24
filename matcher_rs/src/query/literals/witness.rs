@@ -2,12 +2,12 @@
 use crate::query::stream::Goal;
 use std::ops::ControlFlow;
 
+use crate::search::Dfa;
 use crate::{
     RuleId,
     compiler::{Compiled, ExistencePlan, Group},
     views::Transform,
 };
-use aho_corasick::dfa::DFA;
 
 impl Compiled {
     pub(crate) fn any_literal(&self, text: &str) -> Option<RuleId> {
@@ -168,7 +168,7 @@ impl Group {
         }
     }
 
-    fn first_normalized_rule(&self, dfa: &DFA, text: &str) -> Option<usize> {
+    fn first_normalized_rule(&self, dfa: &Dfa, text: &str) -> Option<usize> {
         Transform::scan_normalize_ids(dfa, text, |pattern| {
             ControlFlow::Break(self.first_subscriber(pattern).0)
         })

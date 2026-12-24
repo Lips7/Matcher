@@ -5,7 +5,6 @@ fn first_in_preserves_cross_block_winners() {
     let mut words = ["ab", "abc", "zabxyz", "needle", "中", "🙂中"];
     words.sort();
     let index = Index::direct_dfa(&words, false).unwrap();
-    let early = EarlyIndex::compile(&index, &words, 0).unwrap();
     let check = |text: &str| {
         let expected = words
             .iter()
@@ -15,7 +14,7 @@ fn first_in_preserves_cross_block_winners() {
                     .map(|start| Hit::new(start, start + word.len(), id))
             })
             .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
-        assert_eq!(early.first_in(&index, text), expected);
+        assert_eq!(index.plain_first(text), expected);
     };
     let make_text = |hits: &[(usize, &str)]| {
         let mut bytes = vec![b'~'; 4099];
@@ -47,19 +46,18 @@ fn first_in_preserves_cross_block_winners() {
 }
 
 #[test]
-fn early_index_restores_seed_and_keeps_containers_for_first() {
+fn unsorted_patterns_keep_containers_for_first() {
     // The scanner uses swapped ordinals, while first priority is lexical.
     let mut words = ["ab", "bc", "zabx", "zz", "zzz"];
     let seed = 2;
     words.swap(0, seed);
     let scanner = Index::build(&words, false).unwrap();
-    let early = EarlyIndex::compile(&scanner, &words, seed).unwrap();
 
     // A contained word suffices for existence, but the container starts first.
-    assert_eq!(early.any(&scanner, "zabx"), Some(2));
-    assert_eq!(early.first_in(&scanner, "zabx"), Some(Hit::new(0, 4, 0)));
-    assert_eq!(early.any(&scanner, "zzz"), Some(3));
-    assert_eq!(early.first_in(&scanner, "zzz"), Some(Hit::new(0, 2, 3)));
+    assert_eq!(scanner.plain_any("zabx"), Some(2));
+    assert_eq!(scanner.plain_first("zabx"), Some(Hit::new(0, 4, 0)));
+    assert_eq!(scanner.plain_any("zzz"), Some(3));
+    assert_eq!(scanner.plain_first("zzz"), Some(Hit::new(0, 2, 3)));
 
     for text in ["", "none", "abc", "zabx", "zzz", "🙂zabx bc", "bc zabx"] {
         let expected = words
@@ -70,13 +68,13 @@ fn early_index_restores_seed_and_keeps_containers_for_first() {
                     .map(|start| Hit::new(start, start + word.len(), id))
             })
             .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
-        assert_eq!(early.first_in(&scanner, text), expected, "{text:?}");
+        assert_eq!(scanner.plain_first(text), expected, "{text:?}");
         assert_eq!(
-            early.any(&scanner, text).is_some(),
+            scanner.plain_any(text).is_some(),
             expected.is_some(),
             "{text:?}"
         );
-        if let Some(id) = early.any(&scanner, text) {
+        if let Some(id) = scanner.plain_any(text) {
             assert!(text.contains(words[id]), "{text:?}");
         }
     }
@@ -97,7 +95,7 @@ fn leftmost_preserves_sorted_ordinals() {
     words.extend((0..256).map(|i| format!("term{i:03}")));
     words.sort();
     let words: Vec<_> = words.iter().map(String::as_str).collect();
-    let index = EarlyIndex::compile(&Index::build(&words, false).unwrap(), &words, 0).unwrap();
+    let index = Index::build(&words, false).unwrap();
     for text in [
         "",
         "none",
@@ -117,7 +115,7 @@ fn leftmost_preserves_sorted_ordinals() {
                     .map(|start| Hit::new(start, start + word.len(), id))
             })
             .min_by_key(|hit| (hit.start, hit.end, hit.pattern));
-        assert_eq!(index.find(text.as_bytes()), expected, "{text:?}");
+        assert_eq!(index.plain_first(text), expected, "{text:?}");
     }
 }
 

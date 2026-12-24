@@ -1,11 +1,10 @@
-use super::{EarlyIndex, Hit, Index, Patterns, PrefixIndex};
+use super::{Hit, Index, Patterns, PrefixIndex};
 use std::ops::{ControlFlow, Range};
 
 // All words are entirely ASCII or entirely non-ASCII. This proof lets
 // each alphabet have its own scanner and makes every cut a UTF-8 boundary.
 pub(crate) struct SplitIndex {
     pub(crate) joined: Option<Box<Index>>,
-    early: Option<Box<EarlyIndex>>,
     ascii: Index,
     other: Box<PrefixIndex>,
 }
@@ -31,13 +30,7 @@ impl SplitIndex {
         let mut ascii = Index::build(ascii, false).ok()?;
         ascii.prepare_first(&words[..split]);
         let joined = Index::lane_dfa(words);
-        let early = if joined.is_none() {
-            EarlyIndex::build(&ascii, &words[..split], 0)
-        } else {
-            None
-        };
         Some(Box::new(Self {
-            early,
             ascii,
             other,
             joined,
@@ -47,15 +40,7 @@ impl SplitIndex {
     pub(crate) fn is_match(&self, patterns: Patterns<'_>, text: &str) -> bool {
         self.witness(
             text,
-            |run| {
-                self.early
-                    .as_ref()
-                    .map_or_else(
-                        || self.ascii.is_match(run),
-                        |i| i.any(&self.ascii, run).is_some(),
-                    )
-                    .then_some(())
-            },
+            |run| self.ascii.plain_any(run).map(|_| ()),
             |run| self.other.first(patterns, run).map(|_| ()),
         )
         .is_some()
@@ -64,12 +49,7 @@ impl SplitIndex {
     pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
         self.witness(
             text,
-            |run| {
-                self.early.as_ref().map_or_else(
-                    || self.ascii.first_pattern(run),
-                    |i| i.any(&self.ascii, run),
-                )
-            },
+            |run| self.ascii.plain_any(run),
             |run| self.other.first(patterns, run).map(|hit| hit.pattern),
         )
     }
@@ -98,10 +78,7 @@ impl SplitIndex {
     }
 
     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
-        let first = |s: &str| match &self.early {
-            Some(index) => index.first_in(&self.ascii, s),
-            None => self.ascii.earliest_pattern(s),
-        };
+        let first = |s: &str| self.ascii.plain_first(s);
         // A longer word spanning the cut could start before the current
         // winner. Only publish a result when the maximum width rules it out.
         if let Some(probe) = ascii_probe(text)

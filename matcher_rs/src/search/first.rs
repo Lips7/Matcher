@@ -28,118 +28,50 @@ impl Hit {
 
 const BLOCK: usize = 1024;
 
-// Dense tables favor exhaustive scans. Early queries touch few states,
-// often in different cache lines, and benefit from compact double arrays.
-pub(crate) struct EarlyIndex {
-    witness: daachorse::DoubleArrayAhoCorasick<u32>,
-    first: daachorse::DoubleArrayAhoCorasick<u32>,
-}
-
-impl EarlyIndex {
-    // A short serial scan preserves early exit. Only long negative prefixes
-    // justify starting several independent DFA walks.
+impl Index {
+    // Probe the beginning before loading independent lanes from distant
+    // parts of the text. The tail replays at most max_len - 1 bytes.
     const PREFIX: usize = 512;
 
-    pub(crate) fn build(index: &Index, words: &[&str], seed: usize) -> Option<Box<Self>> {
-        use aho_corasick::automaton::Automaton;
-        let Index::Automaton {
-            index: Backend::Dfa(dfa),
-            ..
-        } = index
-        else {
-            return None;
-        };
-        // Preserve the original prefilter and small cache-resident DFAs.
-        if dfa.memory_usage() <= 1 << 20
-            || dfa.prefilter().is_some()
-            || !words.iter().all(|s| s.is_ascii())
-        {
-            return None;
-        }
-        Self::compile(index, words, seed)
-    }
-
-    fn compile(index: &Index, words: &[&str], seed: usize) -> Option<Box<Self>> {
-        use daachorse::{DoubleArrayAhoCorasickBuilder, MatchKind};
-        // A contained literal ending earlier always retires the search first.
-        // Keep suffix ties for the same winner as the interleaved batch DFA.
-        let proofs = words.iter().enumerate().filter_map(|(id, &word)| {
-            let found = index.occurrences(word, |_, span| {
-                if span.end < word.len() {
-                    ControlFlow::Break(())
-                } else {
-                    ControlFlow::Continue(())
-                }
-            });
-            found.is_continue().then_some((word, id as u32))
-        });
-        let witness = DoubleArrayAhoCorasickBuilder::new()
-            .use_prefilter(false)
-            .build_with_values(proofs)
-            .ok()?;
-
-        // Undo the prefilter seed swap for priority only. Lexical order puts
-        // prefixes first, so LeftmostFirst minimizes (start, end).
-        let sorted = (0..words.len()).map(|i| {
-            let id = if i == 0 {
-                seed
-            } else if i == seed {
-                0
-            } else {
-                i
-            };
-            (words[id], id as u32)
-        });
-        let first = DoubleArrayAhoCorasickBuilder::new()
-            .match_kind(MatchKind::LeftmostFirst)
-            .use_prefilter(false)
-            .build_with_values(sorted)
-            .ok()?;
-        Some(Box::new(Self { witness, first }))
-    }
-
     #[inline]
-    pub(crate) fn any(&self, index: &Index, text: &str) -> Option<usize> {
+    pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
+        let Some(dfa) = self.dfa().filter(|dfa| !dfa.filtered()) else {
+            return self.first_pattern(text);
+        };
         let bytes = text.as_bytes();
-        let end = bytes.len().min(Self::PREFIX);
-        if let Some(hit) = self.witness.find_iter(&bytes[..end]).next() {
-            return Some(hit.value() as usize);
+        // A witness can come from any lane. Keep this serial probe short
+        // even when earliest-start queries profit from a longer prefix.
+        let end = bytes.len().min(16);
+        if let Some((s, _)) = dfa.probe(&bytes[..end]) {
+            return Some(dfa.longest(s));
         }
         if end == bytes.len() {
             return None;
         }
-        index.witness_tail(bytes, end)
+        self.witness_tail(bytes, 0)
     }
 
-    pub(crate) fn first_in(&self, index: &Index, text: &str) -> Option<Hit> {
+    #[inline]
+    pub(crate) fn plain_first(&self, text: &str) -> Option<Hit> {
+        let Some(dfa) = self.dfa().filter(|dfa| !dfa.filtered()) else {
+            return self.earliest_pattern(text);
+        };
         let bytes = text.as_bytes();
-        if bytes.len() < Self::PREFIX + BLOCK {
-            return self.find(bytes);
+        let end = bytes.len().min(Self::PREFIX);
+        if let Some((s, pos)) = dfa.probe(&bytes[..end]) {
+            return Some(dfa.refine(bytes, s, pos));
         }
-        let overlap = index.max_pattern_len() - 1;
-        if overlap >= BLOCK / 4 {
-            return self.find(bytes);
+        if end == bytes.len() {
+            return None;
         }
-        let pos = Self::PREFIX - overlap;
-        if let Some(hit) = self.find(&bytes[..Self::PREFIX])
-            && hit.start <= pos
-        {
-            return Some(hit);
+        let overlap = dfa.max_pattern_len() - 1;
+        let mut pos = end.saturating_sub(overlap);
+        if overlap < BLOCK / 4 {
+            pos = self.skip_empty_blocks(bytes, pos, overlap);
         }
-        let pos = index.skip_empty_blocks(bytes, pos, overlap);
-        self.find(&bytes[pos..])
-            .map(|hit| Hit::new(pos + hit.start, pos + hit.end, hit.pattern))
+        dfa.earliest(bytes, pos)
     }
 
-    fn find(&self, text: &[u8]) -> Option<Hit> {
-        self.first
-            .leftmost_find_iter(text)
-            .next()
-            .map(|m| Hit::new(m.start(), m.end(), m.value() as usize))
-    }
-}
-
-impl Index {
     // A hit at the first matching end can lose only to a containing
     // literal that starts earlier. Inside that literal it must also be
     // among the earliest-ending hits. Include all ties, regardless of
@@ -209,15 +141,15 @@ impl Index {
                 } else {
                     start.offset(text)?
                 };
-                let input = Input::new(text).range(offset..);
                 if *equal_width {
-                    // Equal-width raw literals have the same ordering by end
-                    // and start.
-                    index
-                        .find(input)
-                        .map(|hit| Hit::new(hit.start(), hit.end(), hit.pattern().as_usize()))
+                    index.find(text.as_bytes(), offset)
                 } else {
-                    earliest_automaton(index, input, *max_len)
+                    match index {
+                        Backend::Dfa(dfa) => dfa.earliest(text.as_bytes(), offset),
+                        Backend::Ac(ac) => {
+                            earliest_automaton(ac, Input::new(text).range(offset..), *max_len)
+                        }
+                    }
                 }
             }
             Self::Charwise(index)
@@ -239,11 +171,15 @@ impl Index {
     }
 }
 
-fn earliest_automaton(index: &Backend, mut input: Input<'_>, max_len: usize) -> Option<Hit> {
+fn earliest_automaton(
+    ac: &aho_corasick::AhoCorasick,
+    mut input: Input<'_>,
+    max_len: usize,
+) -> Option<Hit> {
     let mut state = OverlappingState::start();
     let mut best: Option<Hit> = None;
     loop {
-        index.find_overlapping(input.clone(), &mut state);
+        ac.find_overlapping(input.clone(), &mut state);
         let Some(hit) = state.get_match() else { break };
         let candidate = Hit::new(hit.start(), hit.end(), hit.pattern().as_usize());
         if best.is_none_or(|prior| candidate.span() < prior.span()) {

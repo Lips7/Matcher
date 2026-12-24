@@ -17,7 +17,7 @@ use crate::{
 // range, including matches inside an expanded scalar.
 fn visit_stream_ranges(
     group: &Group,
-    dfa: &aho_corasick::dfa::DFA,
+    dfa: &crate::search::Dfa,
     text: &str,
     bitmap: &mut super::Bitmap,
     mut emit: impl FnMut(usize, Range<usize>),

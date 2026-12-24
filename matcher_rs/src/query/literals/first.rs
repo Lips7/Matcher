@@ -9,11 +9,6 @@ use crate::{
     views::{Projected, Transform},
 };
 
-#[inline(never)]
-fn first_plain(index: &Index, text: &str) -> Option<Hit> {
-    index.earliest_pattern(text)
-}
-
 fn with_projection<R>(
     pipeline: Transform,
     text: &str,
@@ -251,12 +246,7 @@ impl Compiled {
             return match &rules.scan {
                 PlainIndex::Split(s) => s.first(rules.patterns(), text),
                 PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
-                PlainIndex::Search {
-                    index,
-                    early: Some(early),
-                    ..
-                } => early.first_in(index, text),
-                PlainIndex::Search { index, .. } => first_plain(index, text),
+                PlainIndex::Search { index, .. } => index.plain_first(text),
             }
             .map(|hit| Match {
                 id: rules.id(hit.pattern),

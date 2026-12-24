@@ -126,9 +126,7 @@ impl PackedRules {
         match &self.scan {
             PlainIndex::Split(s) => s.is_match(self.patterns(), text),
             PlainIndex::Prefix(prefix) => prefix.first(self.patterns(), text).is_some(),
-            PlainIndex::Search { index, early, .. } => early
-                .as_ref()
-                .map_or_else(|| index.is_match(text), |i| i.any(index, text).is_some()),
+            PlainIndex::Search { index, .. } => index.plain_any(text).is_some(),
         }
     }
 
@@ -167,9 +165,7 @@ impl PackedRules {
             PlainIndex::Prefix(prefix) => {
                 prefix.first(self.patterns(), text).map(|hit| hit.pattern)
             }
-            PlainIndex::Search { index, early, .. } => early
-                .as_ref()
-                .map_or_else(|| index.any_pattern(text), |i| i.any(index, text)),
+            PlainIndex::Search { index, .. } => index.plain_any(text),
         }
         .map(|id| self.id(id))
     }

@@ -445,7 +445,7 @@ fn derived_and_normalized_rules_share_a_packed_dictionary() {
 }
 
 #[test]
-fn derived_terms_follow_the_dfa_seed_swap() {
+fn derived_terms_keep_sorted_dfa_ordinals() {
     let longest = "a-very-long-unique-pattern";
     let matcher = (0..1021)
         .fold(
@@ -462,7 +462,7 @@ fn derived_terms_follow_the_dfa_seed_swap() {
         .unwrap();
     let packed = matcher.compiled.plain_rules().unwrap();
     assert!(matches!(packed.scan, PlainIndex::Search { .. }));
-    assert_eq!(packed.id(0), 2);
+    assert_eq!(packed.id(0), 1);
     assert_eq!(packed.derived.len(), 3);
     assert!(packed.remainder.is_none());
     let text = format!("xx {longest} b0001");

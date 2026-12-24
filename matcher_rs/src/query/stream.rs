@@ -2,7 +2,7 @@
 //! all its literals are ASCII and unconditional. Input samples affect cost only.
 use std::iter::Peekable;
 
-use aho_corasick::dfa::DFA;
+use crate::search::Dfa;
 
 use crate::compiler::{Compiled, ExistencePlan, Group};
 use crate::{search::MIN_BLOCK_BYTES, views::Transform};
@@ -10,8 +10,8 @@ use crate::{search::MIN_BLOCK_BYTES, views::Transform};
 const SAMPLE: usize = 128;
 
 pub(super) enum Stream<'a> {
-    Pair(&'a Group, &'a DFA, &'a DFA),
-    Single(&'a DFA),
+    Pair(&'a Group, &'a Dfa, &'a Dfa),
+    Single(&'a Dfa),
     Separate,
 }
 
@@ -49,7 +49,7 @@ impl Group {
     }
 
     #[inline]
-    pub(crate) fn stream_dfa(&self, text: &str, goal: Goal) -> Option<&DFA> {
+    pub(crate) fn stream_dfa(&self, text: &str, goal: Goal) -> Option<&Dfa> {
         let dfa = self.stream_index()?;
         let long = text.len() >= MIN_BLOCK_BYTES;
         let sample = || {

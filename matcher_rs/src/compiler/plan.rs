@@ -1,9 +1,9 @@
 use super::{AnchorPlan, Compiled, CompiledRule, Group, GroupPlan, RuleMasks};
+use crate::search::Dfa;
 use crate::{
     syntax::{Segment, UNCONDITIONAL},
     views::{SharedPrefixes, Transform},
 };
-use aho_corasick::dfa::DFA;
 
 #[derive(Clone, Copy)]
 pub(crate) enum ExistencePlan {
@@ -191,14 +191,14 @@ impl Group {
         }
     }
 
-    pub(crate) fn paired_dfas<'a>(&'a self, next: &'a Group) -> Option<(&'a DFA, &'a DFA)> {
+    pub(crate) fn paired_dfas<'a>(&'a self, next: &'a Group) -> Option<(&'a Dfa, &'a Dfa)> {
         if self.pipeline != Transform::DELETE || next.pipeline != Transform::NORMALIZE {
             return None;
         }
         Some((self.stream_index()?, next.stream_index()?))
     }
 
-    pub(crate) fn stream_index(&self) -> Option<&DFA> {
+    pub(crate) fn stream_index(&self) -> Option<&Dfa> {
         if matches!(self.plan, GroupPlan::Stream) {
             self.index.dfa()
         } else {
