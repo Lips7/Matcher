@@ -1,5 +1,4 @@
-# The checked-in maps use Python 3.13's Unicode database.
-scripts := "uv run --locked --project scripts --python 3.13"
+scripts := "uv run --locked --project scripts --python 3.15"
 script := scripts + " --no-dev python"
 
 # Forge is preferred; set MATCHER_BACKEND=llvm for Cargo.

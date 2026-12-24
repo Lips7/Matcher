@@ -47,7 +47,7 @@ jobs:
       - if: matrix.runner != 'ubuntu-latest'
         uses: astral-sh/setup-uv@v7
         with:
-          python-version: '3.13'
+          python-version: '3.15'
       - if: matrix.runner != 'ubuntu-latest'
         run: just test-py
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Regenerated the character maps with Python 3.15 and Unicode 17.0.
+  `DELETE` now removes 949 additional characters, `NORMALIZE` folds 92 more,
+  `DIGIT` converts 90 more digits, and `EMOJI` recognizes 14 more symbols.
+
 ## 1.0.0 - 2026-12-23
 
 ### Rust compatibility
