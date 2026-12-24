@@ -51,10 +51,26 @@ the original groups, so the compiler skips the merged identity index.
 The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
 from main-index hits. A covered remainder needs evaluation only after a main
 hit and only for exhaustive results. Other rules can compete independently.
-The [prefix](matcher_rs/src/search/prefix.rs) and [split](matcher_rs/src/search/split.rs)
-scanners borrow packed text and offsets. Queries map pattern numbers to rule IDs.
+
+## Choose a scanner
+
+Packed scanners borrow literal bytes and offsets. Queries map pattern numbers
+to rule IDs. A selective [prefix index](matcher_rs/src/search/prefix.rs) probes
+six or nine bytes at UTF-8 starts and verifies candidates against the literals.
+The [split index](matcher_rs/src/search/split.rs) requires every literal to be
+entirely ASCII or entirely non-ASCII. Exhaustive queries can scan runs, use a
+joint DFA or make two passes when runs are fragmented. Each ID belongs to one
+scanner, so two passes preserve its earliest occurrence.
+
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
-table size to select a finder, DFA or double array. The [DFA](matcher_rs/src/search/dense.rs)
+transition bytes to select a finder, DFA or double array. The DFA builder
+counts distinct prefixes and rounds the compressed alphabet to a power of
+two before allocating rows. On little-endian AArch64, small packed dictionaries
+without a selective byte filter can use a [NEON filter](matcher_rs/src/search/filter.rs).
+It verifies three-byte candidates and resumes DFA scanning at the first
+untested start if too many candidates survive.
+
+The [DFA](matcher_rs/src/search/dense.rs)
 copies completed failure rows and patches trie edges. Large fallback tables share
 blocks of eight transitions. The [double array](matcher_rs/src/search/xor.rs)
 places sibling edges by XOR and checks the parent on lookup. Its root children
