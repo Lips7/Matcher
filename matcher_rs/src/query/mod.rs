@@ -7,50 +7,13 @@ mod position;
 mod scratch;
 pub(crate) mod stream;
 
-use crate::{
-    Match, RuleId, Transform,
-    compiler::{Compiled, Group},
-};
+use crate::{Match, RuleId, Transform, compiler::Compiled};
 use scratch::{Bitmap, LiteralBits, Scratch, Seen};
 use std::{cell::RefCell, ops::ControlFlow};
 
 thread_local! {
     static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::new());
     static LITERAL_BITS: RefCell<LiteralBits> = RefCell::new(LiteralBits::default());
-}
-
-fn raw_threshold(group: &Group) -> Option<usize> {
-    if group.pipeline != Transform::NONE
-        || !matches!(group.index, crate::search::Index::Literal { .. })
-    {
-        return None;
-    }
-    let [segment] = group.segments.as_slice() else {
-        return None;
-    };
-    Some(segment.threshold)
-}
-
-fn raw_threshold_range(
-    group: &Group,
-    text: &str,
-    threshold: usize,
-) -> Option<std::ops::Range<usize>> {
-    let mut count = 0;
-    let mut start = 0;
-    group
-        .visit(text, |_, span| {
-            if count == 0 {
-                start = span.start;
-            }
-            count += 1;
-            if count == threshold {
-                ControlFlow::Break(start..span.end)
-            } else {
-                ControlFlow::Continue(())
-            }
-        })
-        .break_value()
 }
 
 fn contains_veto(text: &str, needle: &str) -> bool {
@@ -60,6 +23,40 @@ fn contains_veto(text: &str, needle: &str) -> bool {
 }
 
 impl Compiled {
+    // A single fixed-width pattern arrives in source order. Its first
+    // occurrence and the one reaching the threshold delimit the proof.
+    fn raw_threshold(&self, text: &str) -> ControlFlow<Option<Match>> {
+        let [group] = self.groups.as_slice() else {
+            return ControlFlow::Continue(());
+        };
+        let [segment] = group.segments.as_slice() else {
+            return ControlFlow::Continue(());
+        };
+        if group.pipeline != Transform::NONE
+            || !matches!(group.index, crate::search::Index::Literal { .. })
+        {
+            return ControlFlow::Continue(());
+        }
+        let mut count = 0;
+        let mut start = 0;
+        let hit = group.visit(text, |_, span| {
+            if count == 0 {
+                start = span.start;
+            }
+            count += 1;
+            if count == segment.threshold {
+                ControlFlow::Break(Match {
+                    id: self.general_rules()[group.rules[0].0].id(),
+                    start,
+                    end: span.end,
+                })
+            } else {
+                ControlFlow::Continue(())
+            }
+        });
+        ControlFlow::Break(hit.break_value())
+    }
+
     fn competing(&self) -> Option<&Self> {
         self.plain_rules()?.competing()
     }

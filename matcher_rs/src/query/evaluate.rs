@@ -1,5 +1,5 @@
 //! General rule evaluation for witnesses and IDs.
-use super::{Scratch, contains_veto, raw_threshold, raw_threshold_range, scratch::Count};
+use super::{Scratch, contains_veto, scratch::Count};
 use crate::{RuleId, compiler::Compiled, syntax::boundary::BOTH_EDGES};
 use std::ops::ControlFlow;
 
@@ -58,11 +58,9 @@ impl Compiled {
 
     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
         let rules = self.general_rules();
-        if let [group] = self.groups.as_slice()
-            && let Some(threshold) = raw_threshold(group)
-        {
-            if raw_threshold_range(group, text, threshold).is_some() {
-                output.push(rules[group.rules[0].0].id());
+        if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+            if let Some(hit) = hit {
+                output.push(hit.id);
             }
             return;
         }

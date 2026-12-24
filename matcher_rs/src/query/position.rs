@@ -4,7 +4,7 @@ use std::{
 };
 
 use super::{
-    Scratch, raw_threshold, raw_threshold_range,
+    Scratch,
     stream::{Goal, Stream},
 };
 use crate::{
@@ -229,14 +229,8 @@ impl Compiled {
                 })
                 .break_value();
         }
-        if let [group] = self.groups.as_slice()
-            && let Some(threshold) = raw_threshold(group)
-        {
-            return raw_threshold_range(group, text, threshold).map(|range| Match {
-                id: rules[group.rules[0].0].id(),
-                start: range.start,
-                end: range.end,
-            });
+        if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+            return hit;
         }
         if let Some(plan) = self.anchor_plan() {
             let mut first = None;

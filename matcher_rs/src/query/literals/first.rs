@@ -268,9 +268,7 @@ impl Compiled {
         }
         let mut best: Option<(Range<usize>, usize)> = None;
         if crate::views::NORMALIZE_NONEMPTY
-            && self.use_stream_pair(text)
-            && let [delete, normalize] = self.groups.as_slice()
-            && let Some((d, n)) = delete.paired_dfas(normalize)
+            && let Some((delete, normalize, d, n)) = self.stream_pair(text)
         {
             let _: ControlFlow<()> =
                 Transform::scan_pair::<true, _>(d, n, text, |stage, pattern, prefix, skip, len| {

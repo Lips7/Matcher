@@ -57,15 +57,6 @@ impl Compiled {
     }
 
     #[inline]
-    fn any_view_rule(&self, text: &str) -> Option<usize> {
-        match self.existence_plan {
-            ExistencePlan::SharedViews => self.any_literal_group::<true>(text),
-            _ if self.use_stream_pair(text) => self.paired_literal_rule(text),
-            _ => self.any_literal_group::<false>(text),
-        }
-    }
-
-    #[inline]
     pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
         match self.existence_plan {
             ExistencePlan::General => None,
@@ -83,12 +74,13 @@ impl Compiled {
         }
     }
 
-    fn paired_literal_rule(&self, text: &str) -> Option<usize> {
-        let groups = self.input_groups(text, None);
-        let [delete, normalize] = groups else {
-            return None;
+    fn any_view_rule(&self, text: &str) -> Option<usize> {
+        if matches!(self.existence_plan, ExistencePlan::SharedViews) {
+            return self.any_literal_group::<true>(text);
+        }
+        let Some((delete, normalize, d, n)) = self.stream_pair(text) else {
+            return self.any_literal_group::<false>(text);
         };
-        let (d, n) = delete.paired_dfas(normalize)?;
         let scan = |input: &str| {
             Transform::scan_pair::<false, _>(d, n, input, |stage, pattern, _, _, _| {
                 let group = if stage == Transform::DELETE {
@@ -113,7 +105,7 @@ impl Compiled {
         if !rest.is_ascii() {
             return scan(text);
         }
-        groups.iter().find_map(|g| {
+        [delete, normalize].into_iter().find_map(|g| {
             g.search_pipeline(text)
                 .with_literal_view(text, |view| g.any_literal_rule(view))
         })

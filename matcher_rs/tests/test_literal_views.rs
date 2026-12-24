@@ -114,6 +114,9 @@ fn long_ascii_views_match_independent_literal_proofs() {
         format!("alpha{}ＯＭＥＧＡ", "界".repeat(1500)),
         format!("{}{}", "al-pha ＡＬＰＨＡ ".repeat(32), "界".repeat(1800)),
         format!("ＡＬＰＨＡ{}", "x".repeat(8192)),
+        // Cross the ASCII probe at 64 bytes on both sides of the stream cutoff.
+        format!("{}al-pha{}", "x".repeat(61), "x".repeat(4095 - 67)),
+        format!("{}al-pha{}", "x".repeat(61), "x".repeat(4096 - 67)),
         format!("{}al-pha{}", "x".repeat(61), "x".repeat(8192)),
         format!("{}ﬃ{}", "x".repeat(63), "x".repeat(8192)),
         format!("{}ALPHA{}", "x".repeat(2046), "x".repeat(6144)),

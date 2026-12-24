@@ -112,7 +112,15 @@ impl Group {
 
 impl Compiled {
     #[inline]
-    pub(super) fn use_stream_pair(&self, text: &str) -> bool {
-        matches!(self.existence_plan, ExistencePlan::StreamPair) && text.len() >= MIN_BLOCK_BYTES
+    pub(super) fn stream_pair(&self, text: &str) -> Option<(&Group, &Group, &Dfa, &Dfa)> {
+        if text.len() < MIN_BLOCK_BYTES || !matches!(self.existence_plan, ExistencePlan::StreamPair)
+        {
+            return None;
+        }
+        let [delete, normalize] = self.groups.as_slice() else {
+            return None;
+        };
+        let (d, n) = delete.paired_dfas(normalize)?;
+        Some((delete, normalize, d, n))
     }
 }
