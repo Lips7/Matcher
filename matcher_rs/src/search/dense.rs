@@ -16,12 +16,14 @@ const FLAT_BYTES: usize = 128 << 20;
 
 // The flat table stores destinations directly. Wider automata can share
 // blocks inherited from failure rows, copying only blocks with trie edges.
+// Put the byte map at offset zero for direct indexed loads.
+#[repr(C)]
 pub(crate) struct Table<const GENERAL: bool> {
-    blocks: Vec<[u32; BLOCK]>,
     classes: [u8; 256],
     rows: Vec<u32>,
-    shift: u32,
     first_match: u32,
+    shift: u32,
+    blocks: Vec<[u32; BLOCK]>,
     heads: Vec<Output>,
     patterns: Vec<Pattern>,
     min: usize,

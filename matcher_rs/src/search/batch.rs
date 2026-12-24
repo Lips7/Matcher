@@ -114,15 +114,15 @@ impl BatchDfa<'_> {
                     if !SHORT_ONLY {
                         skip_unmatched_pair(dfa, &mut states, &mut bytes);
                     }
-                    for j in 0..4 {
+                    for (j, mut state) in states.into_iter().enumerate() {
                         for (i, &byte) in bytes[j].iter().enumerate() {
-                            states[j] = dfa.next_state(states[j], byte);
-                            if dfa.is_match(states[j])
+                            state = dfa.next_state(state, byte);
+                            if dfa.is_match(state)
                                 && hit(
                                     j,
                                     ids[j],
                                     dfa,
-                                    states[j],
+                                    state,
                                     texts[ids[j]].len() - bytes[j].len() + i + 1,
                                 )
                             {
