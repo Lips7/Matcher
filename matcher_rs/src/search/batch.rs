@@ -84,6 +84,7 @@ impl BatchDfa<'_> {
 
     // Refill a lane when its document ends or its visitor retires it. A short
     // final group drains independently, preserving the state already consumed.
+    #[inline(always)]
     fn scan<const SHORT_ONLY: bool>(
         &self,
         texts: &[&str],
