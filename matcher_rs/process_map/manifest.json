@@ -4,11 +4,11 @@
   ],
   "counts": {
     "confusable": 1540,
-    "delete": 12270,
+    "delete": 11321,
     "diacritic": 609,
-    "digit": 911,
-    "emoji": 1549,
-    "normalize": 6432,
+    "digit": 821,
+    "emoji": 1535,
+    "normalize": 6340,
     "romanize": 53271,
     "variant": 6761
   },
@@ -53,15 +53,15 @@
   ],
   "output_sha256": {
     "CONFUSABLE.txt": "d548c8fd713cd19ca828568206e9e5cb5b02477a71b94ef291f6a074af4e437d",
-    "DELETE.txt": "5a584844d74c0c82ae5cd6ae40d653857cbb5ae3120ccc3b6b1fe9624f6940f2",
+    "DELETE.txt": "45a2131ebe2c24aba7347cca53b8a6cfd3853166d5ce9a2c7b6dc046a1a9afd5",
     "DIACRITIC.txt": "bd305c807629d9db4d491ff9369d4959375c8c874c1ef818aaef32049575f991",
-    "DIGIT.txt": "7bde7a6f9c281dd301ed8dda8a73268e6076877361087047ebf0f194da05ebf9",
-    "EMOJI.txt": "7739e07379db3b316bf7848911f5b34da0d5237d1c80fe092327a2ed6c3b0740",
-    "NORMALIZE.txt": "213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3",
+    "DIGIT.txt": "bf23b6086912d61eba75e8f11f96b04a28a1389652e944898052e8b9a21ea32f",
+    "EMOJI.txt": "036c8aed13edf2abd738640d2be9623939227bfe7d04ba499320d1e032432d32",
+    "NORMALIZE.txt": "e34622c2b30b98207542d427677c097f2cc6faf051dda92c5b7d96aff9a29ff5",
     "ROMANIZE.txt": "8244c548421e55f2b0c6f65b33039373921e8f74b2a9d8432e3ca4a8bdcfde23",
     "VARIANT.txt": "8a9b943c2839c32bd70ba0d14d3e8f0448a2806e25e5db2999d179ff715a62bd"
   },
-  "python_version": "3.15",
+  "python_version": "3.13",
   "romanize_sources": [
     "pypinyin",
     "kana_romaji",
@@ -72,7 +72,7 @@
     "https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip": "f7a48b2b545acfaa77b2d607ae28747404ce02baefee16396c5d2d7a8ef34b5e",
     "https://www.unicode.org/Public/security/15.1.0/confusables.txt": "8289f833e4cf78fde56b2080dc0e42934ef5182c9c3f4dd1fbdf2bced69fd5ed"
   },
-  "unicodedata_version": "17.0.0",
+  "unicodedata_version": "15.1.0",
   "variant_configs": [
     "t2s",
     "tw2s",

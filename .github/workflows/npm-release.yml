@@ -2,6 +2,9 @@ name: npm release
 
 on:
   workflow_call:
+    inputs:
+      tag:
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -100,6 +103,7 @@ jobs:
           bun run build:wasm
           bun test
           node --test test/contract.test.mjs
+          npm pkg set "version=${TAG#v}"
           bun run pack:release
       - uses: actions/upload-artifact@v6
         with:

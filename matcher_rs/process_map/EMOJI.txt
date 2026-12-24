@@ -1147,7 +1147,6 @@
 🛕	hindu_temple
 🛖	hut
 🛗	elevator
-🛘	landslide
 🛜	wireless
 🛝	playground_slide
 🛞	wheel
@@ -1449,10 +1448,6 @@
 🪆	nesting_dolls
 🪇	maracas
 🪈	flute
-🪉	harp
-🪊	trombone
-🪎	treasure_chest
-🪏	shovel
 🪐	ringed_planet
 🪑	chair
 🪒	razor
@@ -1499,7 +1494,6 @@
 🪻	hyacinth
 🪼	jellyfish
 🪽	wing
-🪾	leafless_tree
 🪿	goose
 🫀	anatomical_heart
 🫁	lungs
@@ -1507,9 +1501,6 @@
 🫃	pregnant_man
 🫄	pregnant_person
 🫅	person_with_crown
-🫆	fingerprint
-🫈	hairy_creature
-🫍	orca
 🫎	moose
 🫏	donkey
 🫐	blueberries
@@ -1524,8 +1515,6 @@
 🫙	jar
 🫚	ginger_root
 🫛	pea_pod
-🫜	root_vegetable
-🫟	splatter
 🫠	melting_face
 🫡	saluting_face
 🫢	face_with_open_eyes_and_hand_over_mouth
@@ -1535,9 +1524,6 @@
 🫦	biting_lip
 🫧	bubbles
 🫨	shaking_face
-🫩	face_with_bags_under_eyes
-🫪	distorted_face
-🫯	fight_cloud
 🫰	hand_with_index_finger_and_thumb_crossed
 🫱	rightwards_hand
 🫲	leftwards_hand
