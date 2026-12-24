@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@lips7/matcher",
+      "name": "@lippsapple/matcher",
       "devDependencies": {
         "@emnapi/core": "2.0.0-rc.1",
         "@emnapi/runtime": "2.0.0-rc.1",

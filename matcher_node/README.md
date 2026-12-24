@@ -18,8 +18,10 @@ and the portable browser bundle. No public npm release is required.
 
 ## Usage
 
+Install with `bun add @lippsapple/matcher` or `npm install @lippsapple/matcher`.
+
 ```js
-import { Matcher, Transform } from './dist/index.js'
+import { Matcher, Transform } from '@lippsapple/matcher'
 
 const matcher = Matcher.fromRules([
   { id: 42, transform: Transform.DELETE, literal: 'ab' },

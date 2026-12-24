@@ -1,5 +1,5 @@
 {
-  "name": "@lips7/matcher",
+  "name": "@lippsapple/matcher",
   "version": "1.0.0",
   "description": "Compiled Unicode text rules for Node.js and WebAssembly",
   "license": "Apache-2.0 OR MIT",
