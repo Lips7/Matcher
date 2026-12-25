@@ -14,7 +14,7 @@ fn main() {
             "--focus" => {
                 focus.suite = Some(
                     args.next()
-                        .expect("expected matrix, corpus-dev, batch or scaling"),
+                        .expect("expected decisions, matrix, corpus-dev, batch or scaling"),
                 )
             }
             "--holdout" if focus.suite.as_deref() == Some("corpus-dev") => {
@@ -36,7 +36,7 @@ fn main() {
             }
             "--help" => {
                 println!(
-                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus matrix|corpus-dev|batch|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data]"
+                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|batch|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data]"
                 );
                 std::process::exit(0);
             }
@@ -62,7 +62,7 @@ fn main() {
     assert!(
         matches!(
             focus.suite.as_deref(),
-            None | Some("matrix" | "corpus-dev" | "corpus-holdout" | "batch")
+            None | Some("decisions" | "matrix" | "corpus-dev" | "corpus-holdout" | "batch")
         ),
         "unsupported focus"
     );

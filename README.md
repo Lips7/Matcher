@@ -78,6 +78,8 @@ runs this separately from `just verify`.
 Run `just bench-baseline` on an idle machine to pin a standard reference.
 It stores five independent runs and their per-row medians in
 `scripts/bench_records`. Use `just bench-baseline full` for full coverage.
+Both tiers include `decisions` for mixed dictionaries, evidence sharing and transformed scans.
+Run `cargo bench -p matcher_rs --bench suite -- --focus decisions` to isolate those cases.
 `just bench` compares with the latest compatible calibration, falling back
 to the last compatible run. Both `MATCHER_BENCH_QUERY` and
 `MATCHER_BENCH_SAMPLE_MS` affect compatibility.

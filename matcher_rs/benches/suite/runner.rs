@@ -4,6 +4,8 @@ mod batch_fixtures;
 mod build;
 #[path = "../corpus/fixtures.rs"]
 pub(crate) mod corpus;
+#[path = "decisions.rs"]
+mod decisions;
 #[path = "../common/dictionary.rs"]
 pub(crate) mod dictionary;
 #[path = "../matrix/fixtures.rs"]
@@ -485,6 +487,9 @@ pub fn run(
     }
     if runner.includes("batch") {
         runner.batch_cases();
+    }
+    if runner.includes("decisions") {
+        decisions::run(&runner);
     }
     if runner.includes("literal-shape") {
         shapes::run(&runner);
