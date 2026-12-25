@@ -3,13 +3,11 @@ use aho_corasick::AhoCorasick;
 use super::*;
 use crate::search::Index;
 
-#[cfg(all(
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_endian = "little"
-))]
 #[test]
 fn pair_filter_preserves_collisions_overlaps_and_offsets() {
+    if crate::search::simd::Backend::detect().is_none() {
+        return;
+    }
     // These first two pairs map to the same slot with different tags.
     let literals = [
         "一一",

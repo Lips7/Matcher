@@ -129,7 +129,12 @@ fn ordered_blocks_match_reference_and_fallback() {
             .unwrap()
             .scan_block(0, 64, &mut hits)
     );
-    assert_eq!(hits.iter().collect::<Vec<_>>(), [(words.len() - 1, 64)]);
+    let dfa = index.dfa().unwrap();
+    let outputs: Vec<_> = hits
+        .iter()
+        .flat_map(|(state, end)| dfa.outputs(state).map(move |id| (id, end)))
+        .collect();
+    assert_eq!(outputs, [(words.len() - 1, 64)]);
 
     let mut docs = vec![
         "x".repeat(8192),
@@ -157,6 +162,9 @@ fn ordered_blocks_match_reference_and_fallback() {
             "~".repeat(32)
         ),
     ];
+    // Repeated visits to one accepting state emit both suffixes each
+    // time for counted groups, but only the first span per literal.
+    docs.push("abc_________".repeat(512));
     // Exercise every remainder and both sides of each lane's ownership
     // boundary. A crossing word must be emitted once, in end order.
     for extra in 0..LANES {

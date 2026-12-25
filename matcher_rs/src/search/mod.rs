@@ -15,6 +15,7 @@ mod literal;
 mod pair;
 mod plan;
 mod prefix;
+mod simd;
 mod split;
 mod start;
 mod window;

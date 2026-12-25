@@ -195,7 +195,14 @@ impl PrefixIndex {
                 while link != 0 {
                     let id = (link - 1) as usize;
                     let pattern = &patterns.text.as_bytes()[patterns.range(id)];
-                    if tail.starts_with(pattern) {
+                    // Every probe already has six bytes. Compare the full
+                    // two-scalar key directly for the shortest dictionary entries.
+                    let matches = if pattern.len() == 6 {
+                        short_key(tail) == short_key(pattern)
+                    } else {
+                        tail.starts_with(pattern)
+                    };
+                    if matches {
                         hit(id, pos..pos + pattern.len())?;
                     }
                     link = self.next[id];

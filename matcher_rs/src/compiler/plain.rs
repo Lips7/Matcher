@@ -2,6 +2,13 @@ use super::{Compiled, EvaluationPlan, ExistencePlan, RuleSpec, RuleStore};
 use crate::search::{Patterns, PrefixIndex, SplitIndex, alphabet_boundary};
 use crate::{MatcherError, RuleId, RuleKind, search::Index, views::Transform};
 
+#[derive(Clone, Copy)]
+pub(crate) enum WindowGoal {
+    Any,
+    First,
+    All,
+}
+
 pub(crate) enum PlainIndex {
     Split(Box<SplitIndex>),
     Prefix(Box<PrefixIndex>),
@@ -72,13 +79,15 @@ impl PackedRules {
         let patterns = specs.len() - derived.len();
         let literals: Vec<_> = specs[..patterns].iter().map(|s| s.text.as_ref()).collect();
         let mut scan = PlainIndex::build(&literals)?;
-        let eligible = match &scan {
-            PlainIndex::Search { index, .. } if index.supports_windows() => true,
-            PlainIndex::Split(_) => true,
-            _ => false,
-        };
-        let windows = if eligible && derived.is_empty() {
-            crate::search::Windows::build(&literals).map(Box::new)
+        let windows = if derived.is_empty() {
+            match &scan {
+                PlainIndex::Search { index, .. } if index.dfa().is_some() => {
+                    crate::search::Windows::build(&literals, Some(index))
+                }
+                PlainIndex::Split(_) => crate::search::Windows::build(&literals, None),
+                _ => None,
+            }
+            .map(Box::new)
         } else {
             None
         };
@@ -160,15 +169,20 @@ impl PackedRules {
         }
     }
 
-    pub(crate) fn windows(&self, text: &str, earliest: bool) -> Option<&crate::search::Windows> {
-        // A single DFA can scan long inputs in independent lanes. Windows
-        // avoid revisiting a positive block for earliest-start queries and
-        // avoid splitting mixed text into runs.
-        self.windows.as_deref().filter(|_| {
-            earliest
-                || text.len() < crate::search::MIN_BLOCK_BYTES
-                || matches!(self.scan, PlainIndex::Split(_))
-        })
+    pub(crate) fn windows(&self, text: &str, goal: WindowGoal) -> Option<&crate::search::Windows> {
+        let windows = self.windows.as_deref()?;
+        // Any witness can race six lanes. Ordered and exhaustive queries
+        // benefit from selective anchors even when the text is long.
+        if let PlainIndex::Search { index, .. } = &self.scan {
+            let long = text.len() >= crate::search::MIN_BLOCK_BYTES;
+            if long && matches!(goal, WindowGoal::All) && !windows.vectorized() {
+                return None;
+            }
+            if !index.prefer_windows(text, long && matches!(goal, WindowGoal::Any)) {
+                return None;
+            }
+        }
+        Some(windows)
     }
 
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {

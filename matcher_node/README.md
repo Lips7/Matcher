@@ -44,7 +44,9 @@ Use `new TextEncoder().encode(text).subarray(start, end)` to slice by bytes.
 
 ## Browser memory
 
-Serve `dist/index.mjs` and `dist/matcher.wasm32-wasip1.wasm` together. Import
+Serve `dist/index.mjs`, `dist/matcher.wasm32-wasip1.wasm` and
+`dist/matcher.scalar.wasm` together. The loader checks SIMD support before
+fetching a single module. Engines without SIMD use the scalar build. Import
 the named exports from `./dist/index.mjs` in a module worker. This build
 uses ordinary growable memory and needs no cross-origin isolation. The
 single-threaded loader currently uses a pinned emnapi release candidate.

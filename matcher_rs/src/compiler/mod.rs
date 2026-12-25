@@ -11,7 +11,7 @@ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
 pub(crate) use anchors::AnchorPlan;
 use input::InputPlan;
 pub(crate) use masked::RuleMasks;
-pub(crate) use plain::{PackedRules, PlainIndex};
+pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
 use plan::EvaluationPlan;
 pub(crate) use plan::ExistencePlan;
 

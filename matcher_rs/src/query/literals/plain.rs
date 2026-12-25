@@ -3,7 +3,7 @@ use std::ops::ControlFlow;
 use super::{LiteralBits, Seen};
 use crate::{
     RuleId,
-    compiler::{PackedRules, PlainIndex},
+    compiler::{PackedRules, PlainIndex, WindowGoal},
     query::Bitmap,
 };
 
@@ -25,7 +25,7 @@ fn visit_plain(
         && let PlainIndex::Search { index, .. } = &rules.scan
     {
         let mut missing = u64::MAX >> (64 - rules.len());
-        let _: ControlFlow<()> = index.exhaustive(text, |id, span| {
+        let mut hit = |id: usize, span| {
             let bit = 1u64 << id;
             if missing & bit != 0 {
                 missing &= !bit;
@@ -35,12 +35,17 @@ fn visit_plain(
                 }
             }
             ControlFlow::Continue(())
-        });
+        };
+        if let Some(base) = scan_windows(rules, text, &mut hit) {
+            let _: ControlFlow<()> = index.exhaustive(&text[base..], |id, span| {
+                hit(id, base + span.start..base + span.end)
+            });
+        }
         return;
     }
     let mut seen = Seen::new(rules.len(), bitmap);
     let mut delivered = 0;
-    let mut hit = |id, span| {
+    let mut hit = |id: usize, span| {
         if seen.insert(id) {
             delivered += 1;
             emit(rules.id(id), span);
@@ -50,24 +55,31 @@ fn visit_plain(
         }
         ControlFlow::Continue(())
     };
-    let base = if let Some(w) = rules.windows(text, false) {
-        let Err(base) = w.scan(rules.patterns(), text, |h| {
-            if hit(h.pattern, h.start..h.end).is_break() {
-                0
-            } else {
-                usize::MAX
-            }
-        }) else {
-            return;
-        };
-        base
-    } else {
-        0
+    if let Some(base) = scan_windows(rules, text, &mut hit) {
+        scan_plain(rules, &text[base..], |id, span| {
+            hit(id, base + span.start..base + span.end)
+        });
+    }
+}
+
+// Return the suffix still owed by the ordinary scanner. Both passes
+// share the caller's deduplication state across the overlap.
+fn scan_windows(
+    rules: &PackedRules,
+    text: &str,
+    hit: &mut dyn FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()>,
+) -> Option<usize> {
+    let Some(w) = rules.windows(text, WindowGoal::All) else {
+        return Some(0);
     };
-    // The same seen bitmap suppresses duplicates in the overlap.
-    scan_plain(rules, &text[base..], |id, span| {
-        hit(id, base + span.start..base + span.end)
-    });
+    w.scan(rules.patterns(), text, |h| {
+        if hit(h.pattern, h.start..h.end).is_break() {
+            0
+        } else {
+            usize::MAX
+        }
+    })
+    .err()
 }
 
 fn scan_plain(
@@ -148,18 +160,20 @@ impl PackedRules {
     pub(super) fn window_first(
         &self,
         text: &str,
-        any: bool,
+        goal: WindowGoal,
     ) -> Result<Option<crate::search::Hit>, usize> {
-        self.windows(text, !any)
-            .ok_or(0usize)?
-            .first(self.patterns(), text, any)
+        self.windows(text, goal).ok_or(0usize)?.first(
+            self.patterns(),
+            text,
+            matches!(goal, WindowGoal::Any),
+        )
     }
 
     // Existence and witness queries need the same proof. Only the
     // witness query has to translate a pattern number to a rule ID.
     #[inline]
     fn any_pattern(&self, text: &str) -> Option<usize> {
-        let text = match self.window_first(text, true) {
+        let text = match self.window_first(text, WindowGoal::Any) {
             Ok(hit) => return hit.map(|h| h.pattern),
             Err(base) => &text[base..],
         };

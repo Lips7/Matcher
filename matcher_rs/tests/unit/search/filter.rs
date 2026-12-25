@@ -15,12 +15,7 @@ fn small_dictionary_matches_each_start_and_fallback_tail() {
             })
             .build()
             .unwrap();
-        #[cfg(all(
-            target_arch = "aarch64",
-            target_feature = "neon",
-            target_endian = "little"
-        ))]
-        if n >= 8 {
+        if n >= 8 && crate::search::simd::Backend::detect().is_some() {
             assert!(matches!(
                 m.compiled.plain_rules().unwrap().scan,
                 crate::compiler::PlainIndex::Small(_)

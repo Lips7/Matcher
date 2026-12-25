@@ -11,46 +11,44 @@ const BLOCK: usize = 8192;
 // Long blocks can sustain more independent loads than a batch with
 // frequent refills. Share the same 16 KiB hit budget across lanes.
 const LANES: usize = 6;
-const CAPACITY: usize = 4096 / LANES;
+const CAPACITY: usize = 2048 / LANES;
 const MIN_LANE_BYTES: usize = 64;
 
-// Ends are in 1..=BLOCK. Store end - 1 so all remaining bits
-// are available for the pattern ID, including at the last byte.
-const _: () = assert!(BLOCK.is_power_of_two());
-const END_BITS: u32 = BLOCK.trailing_zeros();
-const MAX_ID: usize = (u32::MAX >> END_BITS) as usize;
+// Defer output-chain traversal until the block is known to fit. One
+// accepting state may produce several IDs, all with the same end.
 struct LaneHits {
-    ids: [[MaybeUninit<u32>; CAPACITY]; LANES],
+    states: [[MaybeUninit<(State, u32)>; CAPACITY]; LANES],
     counts: [usize; LANES],
 }
 
 impl LaneHits {
     fn empty() -> Self {
         Self {
-            ids: [[MaybeUninit::uninit(); CAPACITY]; LANES],
+            states: [[MaybeUninit::uninit(); CAPACITY]; LANES],
             counts: [0; LANES],
         }
     }
 
-    fn record(&mut self, dfa: &Dfa, state: State, lane: usize, end: usize) -> bool {
-        for id in dfa.outputs(state) {
-            if self.counts[lane] == CAPACITY {
-                return false;
-            }
-            self.ids[lane][self.counts[lane]].write(((id as u32) << END_BITS) | (end - 1) as u32);
-            self.counts[lane] += 1;
+    fn record(&mut self, state: State, lane: usize, end: usize) -> bool {
+        let count = &mut self.counts[lane];
+        if *count == CAPACITY {
+            return false;
         }
+        self.states[lane][*count].write((state, end as u32));
+        *count += 1;
         true
     }
 
-    fn iter(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
-        self.ids.iter().zip(self.counts).flat_map(|(ids, count)| {
-            ids[..count].iter().map(|&hit| {
-                // SAFETY: record initializes each slot before incrementing its lane count.
-                let hit = unsafe { hit.assume_init() };
-                ((hit >> END_BITS) as usize, (hit as usize & (BLOCK - 1)) + 1)
+    fn iter(&self) -> impl Iterator<Item = (State, u32)> + '_ {
+        self.states
+            .iter()
+            .zip(self.counts)
+            .flat_map(|(states, count)| {
+                states[..count].iter().map(|&hit| {
+                    // SAFETY: record initializes each slot before incrementing its lane count.
+                    unsafe { hit.assume_init() }
+                })
             })
-        })
     }
 }
 
@@ -195,7 +193,6 @@ impl Index {
         if text.len() < MIN_BLOCK_BYTES
             || *max_len == 0
             || *max_len > MAX_OVERLAP_PATTERN
-            || dfa.patterns_len() > MAX_ID + 1
             || (!group && dfa.filtered())
         {
             return None;
@@ -210,14 +207,17 @@ impl Index {
             if bytes.len() < MIN_BLOCK_BYTES {
                 return None;
             }
+            // A shared prefix can skip straight to a single local burst.
+            // Judge density against the full text, before the skip.
+            let sample = text.as_bytes();
             let dense = |start: usize, stride: usize| {
                 (0..4).all(|i| {
                     let at = start + i * stride;
-                    let chunk = &bytes[at..at + 64];
+                    let chunk = &sample[at..at + 64];
                     dfa.candidate(chunk).is_some()
                 })
             };
-            if !dense(0, 64) && !dense(bytes.len() / 2, bytes.len() / 8) {
+            if !dense(0, 64) && !dense(sample.len() / 2, sample.len() / 8) {
                 return None;
             }
         }
@@ -256,9 +256,18 @@ impl PlainBlocks<'_> {
         for begin in (0..self.bytes.len()).step_by(BLOCK) {
             let end = begin.saturating_add(BLOCK).min(self.bytes.len());
             if self.scan_block(begin, end, &mut hits) {
-                for (id, offset) in hits.iter() {
-                    let end = self.offset + begin + offset;
-                    on_hit(id, end)?;
+                let mut previous = 0;
+                for (state, offset) in hits.iter() {
+                    // Later visits to this state cannot improve a literal's
+                    // first span. Counted groups still need every occurrence.
+                    if LITERALS && previous == state {
+                        continue;
+                    }
+                    previous = state;
+                    let end = self.offset + begin + offset as usize;
+                    for id in self.dfa.outputs(state) {
+                        on_hit(id, end)?;
+                    }
                 }
             } else {
                 if LITERALS && end - begin >= MIN_LANE_BYTES {
@@ -333,7 +342,7 @@ impl PlainBlocks<'_> {
                         continue;
                     }
                     let pos = start + lane * stride + step + 1;
-                    if pos > begin && !hits.record(self.dfa, state, lane, pos - begin) {
+                    if pos > begin && !hits.record(state, lane, pos - begin) {
                         return ControlFlow::Break(());
                     }
                 }

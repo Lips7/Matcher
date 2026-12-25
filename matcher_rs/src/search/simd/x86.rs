@@ -1,0 +1,201 @@
+use super::{BITS, Block, ControlFlow, Probe, Table};
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+
+#[derive(Clone, Copy)]
+pub(in crate::search) struct Backend(Width);
+
+#[derive(Clone, Copy)]
+enum Width {
+    Ssse3,
+    Avx2,
+    Vbmi,
+}
+
+impl Backend {
+    pub(in crate::search) fn detect() -> Option<Self> {
+        Self::supported().next()
+    }
+
+    #[inline]
+    pub(super) fn supported() -> impl Iterator<Item = Self> {
+        [Width::Vbmi, Width::Avx2, Width::Ssse3]
+            .into_iter()
+            .filter(|width| match width {
+                Width::Vbmi => {
+                    is_x86_feature_detected!("avx512vbmi")
+                        && is_x86_feature_detected!("avx512bw")
+                        && is_x86_feature_detected!("avx512f")
+                }
+                Width::Avx2 => is_x86_feature_detected!("avx2"),
+                Width::Ssse3 => is_x86_feature_detected!("ssse3"),
+            })
+            .map(Self)
+    }
+
+    pub(in crate::search) fn rows(self) -> usize {
+        match self.0 {
+            Width::Ssse3 => 16,
+            Width::Avx2 => 32,
+            Width::Vbmi => 64,
+        }
+    }
+
+    pub(in crate::search) fn scan<B>(
+        self,
+        probe: &impl Probe,
+        bytes: &[u8],
+        visit: impl FnMut(usize, u8) -> ControlFlow<B>,
+    ) -> ControlFlow<B, usize> {
+        // SAFETY: supported checked the ISA before constructing this token.
+        unsafe {
+            match self.0 {
+                Width::Ssse3 => ssse3(probe, bytes, visit),
+                Width::Avx2 => avx2(probe, bytes, visit),
+                Width::Vbmi => vbmi(probe, bytes, visit),
+            }
+        }
+    }
+}
+
+// Keep vector types private to the matching target_feature entry point.
+// The broadcast shuffle always uses one 16-byte table per 128-bit lane.
+macro_rules! kernel {
+    ($name:ident, $feature:literal, $v:ty, $lanes:literal,
+     $splat:ident, $add:ident, $sub:ident, $and:ident, $shr:ident,
+     $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr) => {
+        #[target_feature(enable = $feature)]
+        unsafe fn $name<B>(
+            probe: &impl Probe,
+            bytes: &[u8],
+            visit: impl FnMut(usize, u8) -> ControlFlow<B>,
+        ) -> ControlFlow<B, usize> {
+            #[derive(Clone, Copy)]
+            struct Bytes($v);
+            impl Block for Bytes {
+                const LANES: usize = $lanes;
+                #[inline(always)]
+                fn load(bytes: &[u8]) -> Self {
+                    // SAFETY: the checked slice holds the entire unaligned vector.
+                    Self(unsafe { bytes[..$lanes].as_ptr().cast::<$v>().read_unaligned() })
+                }
+                #[inline(always)]
+                fn and(self, other: Self) -> Self {
+                    // SAFETY: this block is local to the detected ISA.
+                    Self(unsafe { $and(self.0, other.0) })
+                }
+                #[inline(always)]
+                fn nibbles(self, [lo, hi]: &[[u8; 16]; 2]) -> Self {
+                    // SAFETY: this block is local to the detected ISA.
+                    unsafe {
+                        let shuffle = |table: &[u8; 16], x| {
+                            $shuffle(($broadcast)(table), $and(x, $splat(15)))
+                        };
+                        Self($and(shuffle(lo, self.0), shuffle(hi, $shr::<4>(self.0))))
+                    }
+                }
+                #[inline(always)]
+                fn pair(self, other: Self, table: &Table) -> Self {
+                    // SAFETY: this block is local to the detected ISA.
+                    unsafe {
+                        let hash = $sub($sub(self.0, other.0), $add(other.0, other.0));
+                        Self(($lookup)(Self::load(table).0, hash))
+                    }
+                }
+                #[inline(always)]
+                fn member(self, other: Self, table: &Table) -> Self {
+                    // SAFETY: this block is local to the detected ISA.
+                    unsafe {
+                        let bit = $shuffle(($broadcast)(&BITS), $and(other.0, $splat(7)));
+                        let row = ($lookup)(Self::load(table).0, self.0);
+                        let valid = ($eq)($and(self.0, $splat(-64)), $splat(-128));
+                        Self($and(valid, ($eq)($and(row, bit), bit)))
+                    }
+                }
+                #[inline(always)]
+                fn visit<B>(
+                    self,
+                    start: usize,
+                    visit: &mut impl FnMut(usize, u8) -> ControlFlow<B>,
+                ) -> ControlFlow<B> {
+                    // SAFETY: this block is local to the detected ISA. Each
+                    // lane corresponds to one byte of the unaligned input.
+                    let mut bits = unsafe { ($bits)(self.0) };
+                    // SAFETY: vector and byte array have identical size and lane order.
+                    let flags = unsafe { std::mem::transmute::<$v, [u8; $lanes]>(self.0) };
+                    while bits != 0 {
+                        let i = bits.trailing_zeros() as usize;
+                        visit(start + i, flags[i])?;
+                        bits &= bits - 1;
+                    }
+                    ControlFlow::Continue(())
+                }
+            }
+            super::scan::<Bytes, _, _>(probe, bytes, visit)
+        }
+    };
+}
+
+kernel!(
+    ssse3,
+    "ssse3",
+    __m128i,
+    16,
+    _mm_set1_epi8,
+    _mm_add_epi8,
+    _mm_sub_epi8,
+    _mm_and_si128,
+    _mm_srli_epi16,
+    _mm_shuffle_epi8,
+    |t: &[u8; 16]| _mm_loadu_si128(t.as_ptr().cast()),
+    |t, x| _mm_shuffle_epi8(t, _mm_and_si128(x, _mm_set1_epi8(15))),
+    _mm_cmpeq_epi8,
+    |v| !(_mm_movemask_epi8(_mm_cmpeq_epi8(v, _mm_setzero_si128())) as u16)
+);
+
+kernel!(
+    avx2,
+    "avx2",
+    __m256i,
+    32,
+    _mm256_set1_epi8,
+    _mm256_add_epi8,
+    _mm256_sub_epi8,
+    _mm256_and_si256,
+    _mm256_srli_epi16,
+    _mm256_shuffle_epi8,
+    |t: &[u8; 16]| _mm256_broadcastsi128_si256(_mm_loadu_si128(t.as_ptr().cast())),
+    |t, x| {
+        // The low nibble selects one byte in each half. Bit four
+        // selects the half, independently for each output byte.
+        let lo = _mm256_permute2x128_si256::<0>(t, t);
+        let hi = _mm256_permute2x128_si256::<0x11>(t, t);
+        let index = _mm256_and_si256(x, _mm256_set1_epi8(15));
+        _mm256_blendv_epi8(
+            _mm256_shuffle_epi8(lo, index),
+            _mm256_shuffle_epi8(hi, index),
+            _mm256_slli_epi16::<3>(x),
+        )
+    },
+    _mm256_cmpeq_epi8,
+    |v| !(_mm256_movemask_epi8(_mm256_cmpeq_epi8(v, _mm256_setzero_si256())) as u32)
+);
+
+kernel!(
+    vbmi,
+    "avx512vbmi,avx512bw",
+    __m512i,
+    64,
+    _mm512_set1_epi8,
+    _mm512_add_epi8,
+    _mm512_sub_epi8,
+    _mm512_and_si512,
+    _mm512_srli_epi16,
+    _mm512_shuffle_epi8,
+    |t: &[u8; 16]| _mm512_broadcast_i32x4(_mm_loadu_si128(t.as_ptr().cast())),
+    |t, x| _mm512_permutexvar_epi8(x, t),
+    |x, y| _mm512_movm_epi8(_mm512_cmpeq_epi8_mask(x, y)),
+    |v| _mm512_cmpneq_epi8_mask(v, _mm512_setzero_si512())
+);

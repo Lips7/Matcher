@@ -40,7 +40,11 @@ fn split_matches_literal_search_and_batches() {
     let unicode = format!("🙂{}!abc中{} abc", words[3], words[80]);
     let overlap = format!("{}qrstabcdefghijklmn", "x".repeat(510));
     let frequent = format!("abc{}🙂", words[12]).repeat(1024);
-    assert!(rules.windows(&frequent, false).is_some());
+    assert!(
+        rules
+            .windows(&frequent, crate::compiler::WindowGoal::Any)
+            .is_some()
+    );
     assert!(split.joined.is_none());
     let late = format!("{}{}{}", "ab中".repeat(4096), words[20], words[0]);
     let burst = format!("{}{}{}", "_".repeat(8192), "abc".repeat(512), words[17]);

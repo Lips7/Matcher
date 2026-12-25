@@ -120,6 +120,48 @@ fn ascii_delete_matches_scalar_and_preserves_offsets() {
 }
 
 #[test]
+fn ascii_compaction_matches_scalar_for_every_keep_mask_and_tail() {
+    for len in [63, 64, 65, 127, 128, 129, 255, 256, 257, 319, 320, 321, 513] {
+        for mask in 0u8..=255 {
+            // First deletion starts the kernel at byte one. Every complete
+            // block after it has exactly the requested alphanumeric mask.
+            let mut text = String::from("!");
+            for i in 0..len - 1 {
+                let set = if mask & (1 << (i % 8)) != 0 {
+                    b"azAZ09"
+                } else {
+                    b"@[/:`{"
+                };
+                text.push(set[i % set.len()] as char);
+            }
+            let keep = |b: u8| b.is_ascii_alphanumeric();
+            let expected: String = text.bytes().filter(|&b| keep(b)).map(char::from).collect();
+            for runs in [false, true] {
+                let collect = |indices: &mut Vec<usize>, start, end| indices.extend(start..end);
+                let take = || (String::new(), Vec::new());
+                let (out, positions) = if runs {
+                    super::super::ascii::compact::<true, _>(&text, keep, true, take, collect)
+                } else {
+                    super::super::ascii::compact::<false, _>(&text, keep, true, take, collect)
+                }
+                .unwrap();
+                assert_eq!(out, expected, "len={len}, mask={mask}");
+                if runs {
+                    assert!(
+                        positions.into_iter().eq(text
+                            .bytes()
+                            .enumerate()
+                            .filter_map(|(i, b)| keep(b).then_some(i)))
+                    );
+                } else {
+                    assert!(positions.is_empty());
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn ascii_delete_reuses_buffer_at_boundaries() {
     let mut buffer = TextBuffer::default();
     for _ in 0..3 {

@@ -1,5 +1,14 @@
-#[target_feature(enable = "neon")]
+pub(super) fn can_compact() -> bool {
+    true
+}
+
 pub(super) fn has_uppercase(bytes: &[u8]) -> bool {
+    // SAFETY: this module is compiled only when NEON is available.
+    unsafe { uppercase(bytes) }
+}
+
+#[target_feature(enable = "neon")]
+fn uppercase(bytes: &[u8]) -> bool {
     use std::arch::aarch64::*;
 
     let a = vdupq_n_u8(b'A');
@@ -37,24 +46,6 @@ fn load(block: &[u8; 16]) -> std::arch::aarch64::uint8x16_t {
     unsafe { std::arch::aarch64::vld1q_u8(block.as_ptr()) }
 }
 
-const DELETE_SHUFFLES: [[u8; 8]; 256] = {
-    let mut table = [[255; 8]; 256];
-    let mut mask = 0;
-    while mask < 256 {
-        let mut lane = 0;
-        let mut kept = 0;
-        while lane < 8 {
-            if mask & (1 << lane) != 0 {
-                table[mask][kept] = lane as u8;
-                kept += 1;
-            }
-            lane += 1;
-        }
-        mask += 1;
-    }
-    table
-};
-
 /// Compacts ASCII alphanumeric bytes from complete eight-byte blocks.
 /// The caller must provide space for the full input length at `output`.
 #[target_feature(enable = "neon")]
@@ -78,16 +69,10 @@ pub(super) unsafe fn compact_alnum<const RUNS: bool>(
             let digit = vcle_u8(vsub_u8(bytes, zero), vdup_n_u8(9));
             let letter = vcle_u8(vsub_u8(vorr_u8(bytes, case), a), vdup_n_u8(25));
             let mask = vaddv_u8(vand_u8(vorr_u8(digit, letter), weights));
-            let indices = vld1_u8(DELETE_SHUFFLES[mask as usize].as_ptr());
+            let indices = vld1_u8(super::DELETE_SHUFFLES[mask as usize].as_ptr());
             vst1_u8(output.add(written), vtbl1_u8(bytes, indices));
             if RUNS {
-                let mut remaining = u16::from(mask);
-                while remaining != 0 {
-                    let start = remaining.trailing_zeros() as usize;
-                    let width = (remaining >> start).trailing_ones() as usize;
-                    keep_run(index * 8 + start, index * 8 + start + width);
-                    remaining &= !(((1u16 << width) - 1) << start);
-                }
+                super::report_runs(index * 8, mask, &mut keep_run);
             }
             written += mask.count_ones() as usize;
         }

@@ -2,7 +2,12 @@ use super::*;
 
 #[test]
 fn shared_prefix_ends_at_a_character_boundary() {
-    assert!(shared_unicode_prefix(&["中a", "乒b"]).is_none());
+    let prefix = shared_prefix(&["key中a", "key乒b"]).unwrap();
+    assert_eq!(prefix.needle(), b"key");
+    assert!(shared_prefix(&["key1", "not-key", "key2"]).is_none());
+    let start = Start::new(&["key中a", "key乒b"]);
+    let text = format!("k{}key乒b", "x".repeat(256));
+    assert_eq!(start.offset(&text), Some(257));
 }
 
 #[test]

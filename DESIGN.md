@@ -54,6 +54,10 @@ On ASCII input, only deletion and case folding can act. The compiler checks
 this against the generated maps and groups rules by those two flags. It keeps
 the transformed terms and skips a rule if any required segment has no ASCII
 alternative. Deletion and its companion still contribute separate evidence.
+The [ASCII kernels](matcher_rs/src/views/ascii/mod.rs) detect uppercase
+letters and compact alphanumeric runs on NEON, x86 and Wasm SIMD128.
+Compaction uses the same eight-byte shuffle table and source offsets on
+each backend. Other mappings and short tails use the scalar predicate.
 
 For Unicode input, the same grouping keeps romanization and digit pipelines
 intact. The compiler retains this plan only if it eliminates a scan. The input
@@ -78,10 +82,31 @@ entirely ASCII or entirely non-ASCII. Exhaustive queries can scan runs, use a
 joint DFA or make two passes when runs are fragmented. Each ID belongs to one
 scanner, so two passes preserve its earliest occurrence.
 
-For selective literal dictionaries, [independent windows](matcher_rs/src/search/window.rs)
-probe eight overlapping starts at once. Each literal uses one anchor chosen
-by trigram frequency and bucket size. Exact verification preserves the first
-span per ID. Earliest-match queries also account for the largest anchor offset.
+Three filters share a [block scanner](matcher_rs/src/search/simd/mod.rs).
+It visits candidates in order and hands the caller the first unchecked
+start. x86 selects a supported backend at construction. Other builds use
+the target features. Without SIMD the planner skips the optional filters.
+
+| Backend | Starts per block | Byte-pair table rows | Literal count considered |
+| --- | ---: | ---: | ---: |
+| SSSE3 or Wasm SIMD128 | 16 | 16 | 17–48 |
+| AVX2 | 32 | 32 | 17–96 |
+| Little-endian AArch64 NEON | 16 | 64 | 17–192 |
+| AVX-512 VBMI and BW | 64 | 64 | 17–192 |
+
+[Independent windows](matcher_rs/src/search/window.rs) choose one anchor
+per literal by trigram frequency and bucket size. For anchor `abcd`, the
+[byte-pair filter](matcher_rs/src/search/window/pairs.rs) intersects bucket
+masks for `ab`, `bc`, `ca`, `cd` and `db`. A match must keep its bucket bit
+in every mask. Triples reserve a bit that accepts any fourth byte.
+NEON indexes by `x + 13y` and the other backends by `x - 3y`, modulo
+the row count. A narrower table increases collisions without losing hits.
+The compiler sums the products of the five mask densities per bucket.
+It requires an estimate below 1/48 and checks actual probe density
+during the scan. Scalar windows probe eight overlapping starts at once.
+
+Exact verification preserves the first span per ID. Earliest-match queries
+also account for the largest anchor offset.
 Each entry caches the first and last four bytes, enough to verify literals
 up to eight bytes without fetching the dictionary text. A dictionary sample
 estimates verification cost. If local candidate density exceeds the budget,
@@ -92,19 +117,27 @@ in the overlap.
 When one DFA covers a long input, [six lanes](matcher_rs/src/search/lanes.rs)
 scan equal-width slices. Overlap covers at least the longest pattern minus
 one byte and absorbs the division remainder. A witness can come from any
-lane. Exhaustive queries assign each end to the first lane covering it,
-then drain the lane buffers in order. Earliest-start queries prefer
-available windows to avoid rescanning positive blocks. A split dictionary
-builds a joint batch DFA only when it has no window index. Otherwise all
-batch rows share the window index and can resume with the split scanners.
+lane. Exhaustive queries assign each end to the first lane covering it.
+The lanes buffer accepting states and end offsets within a shared 16 KiB
+budget. Draining them in order defers suffix traversal until the block
+fits. Consecutive identical states need one expansion for literal IDs
+and first spans. Counted groups expand every visit. A full lane triggers
+ordered replay before any result from that block has been delivered.
+Earliest-start queries prefer available windows to avoid rescanning
+positive blocks. Selective vector windows also handle long exhaustive
+queries. A split dictionary builds a joint batch DFA only when it has
+no window index. Otherwise all batch rows share the window index and
+can resume with the split scanners.
 
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
 transition bytes to select a finder, DFA or double array. The DFA builder
 counts distinct prefixes and rounds the compressed alphabet to a power of
-two before allocating rows. On little-endian AArch64, small packed dictionaries
-without a selective byte filter can use a [NEON filter](matcher_rs/src/search/filter.rs).
-It verifies three-byte candidates and resumes DFA scanning at the first
-untested start if too many candidates survive.
+two before allocating rows. Packed dictionaries of 2–16 literals without a
+selective byte filter can use a [three-byte nibble filter](matcher_rs/src/search/filter.rs).
+It verifies candidates and resumes DFA scanning at the first untested start
+if too many survive. For words beginning with two three-byte UTF-8 scalars,
+the [prefix filter](matcher_rs/src/search/pair.rs) tests continuation-byte
+pairs before checking the prefix tag. It considers up to 16 words per table row.
 
 Small DFAs with many distinct initials can search for up to three interior
 bytes if every literal contains one. The maximum selected offset bounds how
@@ -112,6 +145,10 @@ far to rewind. A shared non-ASCII initial also permits checking its last
 UTF-8 byte. First-byte filters skip the rewind logic, and scans shorter than
 16 bytes use direct transitions. First-match probes respect the same start
 constraints as exhaustive scans, including skipping all-ASCII prefixes.
+If a shared ASCII prefix is absent at the start of the text, a single-byte
+search can reject a miss before the full prefix search. When a filtered DFA
+also has vector windows, a nearby prefix or byte candidate favors the
+windows. This sample only selects a scanner and never rules out a match.
 
 The [DFA](matcher_rs/src/search/dense.rs)
 copies completed failure rows and patches trie edges. Large fallback tables share

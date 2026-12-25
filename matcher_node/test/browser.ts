@@ -18,6 +18,7 @@ for (const row of ['dictionary,1000,0', 'dictionary,10000,0', 'dictionary,123115
 </script>`, { headers: { 'Content-Type': 'text/html' } }),
     '/test/profile.mjs': new Response(Bun.file('test/profile.mjs')),
     '/dist/index.mjs': new Response(Bun.file('dist/index.mjs')),
+    '/dist/matcher.scalar.wasm': new Response(Bun.file('dist/matcher.scalar.wasm')),
     '/dist/matcher.wasm32-wasip1.wasm': new Response(Bun.file('dist/matcher.wasm32-wasip1.wasm')),
     '/data/dictionaries/dictionary.txt': new Response(Bun.file('../data/dictionaries/dictionary.txt')),
     '/data/dictionaries/jieba.txt': new Response(Bun.file('../data/dictionaries/jieba.txt')),

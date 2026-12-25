@@ -1,17 +1,26 @@
-//! Probe eight overlapping four-byte windows without a serial DFA dependency.
+//! Probe overlapping four-byte windows without a serial DFA dependency.
 //! Each literal has one fixed anchor, so its first verified anchor gives its
 //! earliest occurrence. Different literals may have different anchor offsets.
 
-use super::{Hit, Patterns};
+use super::{Hit, Index, Patterns, Start};
 
-const ROWS: usize = 1 << 15;
+mod pairs;
+
+const ROWS: usize = 1 << 13;
 const LANES: usize = 8;
 
 pub(crate) struct Windows {
-    masks: Box<[u32; ROWS]>,
-    starts: Box<[u16]>,
+    rows: Box<[Row; ROWS]>,
+    pairs: Option<Box<pairs::Masks>>,
     entries: Box<[Entry]>,
     max_offset: usize,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Row {
+    mask: u32,
+    start: u16,
+    len: u16,
 }
 
 struct Entry {
@@ -33,7 +42,7 @@ fn load(bytes: &[u8]) -> u32 {
 
 // The first three bytes select a row. The fourth selects a bit within it.
 fn row(x: u32) -> usize {
-    ((x & 0xff_ffff).wrapping_mul(0x9e37_79b9) >> 17) as usize
+    ((x & 0xff_ffff).wrapping_mul(0x9e37_79b9) >> (32 - ROWS.ilog2())) as usize
 }
 
 fn bit(x: u32) -> u32 {
@@ -41,10 +50,15 @@ fn bit(x: u32) -> u32 {
 }
 
 impl Windows {
-    pub(crate) fn build(words: &[&str]) -> Option<Self> {
-        // Leave small dictionaries to the single-word ID bitmap. Bound the
-        // cost of exact checks and keep pattern numbers within u16.
-        if !(65..=u16::MAX as usize).contains(&words.len())
+    pub(crate) fn build(words: &[&str], index: Option<&Index>) -> Option<Self> {
+        // Split dictionaries can always use scalar windows. A selective
+        // byte search or single-word ID bitmap is only worth replacing
+        // when the vector filter can reject most positions.
+        let scalar = words.len() > 64
+            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))));
+        let vector = pairs::backend(words.len());
+        if (!scalar && vector.is_none())
+            || words.len() > u16::MAX as usize
             || !words.iter().any(|word| word.is_ascii())
             || !words.iter().all(|w| (3..=64).contains(&w.len()))
         {
@@ -57,8 +71,10 @@ impl Windows {
                 freq[row(x >> 8)] += 1;
             }
         }
-        let mut masks: Box<[u32; ROWS]> = vec![0u32; ROWS].into_boxed_slice().try_into().ok()?;
-        let mut starts = vec![0u16; ROWS + 1].into_boxed_slice();
+        let mut rows: Box<[Row; ROWS]> = vec![Row::default(); ROWS]
+            .into_boxed_slice()
+            .try_into()
+            .ok()?;
         let mut entries = Vec::with_capacity(words.len());
         let mut max_offset = 0;
         for (pattern, word) in words.iter().enumerate() {
@@ -70,13 +86,13 @@ impl Windows {
                 .enumerate()
                 .min_by_key(|&(_, x)| {
                     let k = row(x);
-                    u64::from(freq[k] + freq[row(x >> 8)]) * (1 + u64::from(starts[k + 1]))
+                    u64::from(freq[k] + freq[row(x >> 8)]) * (1 + u64::from(rows[k].len))
                 })
                 .unwrap_or_else(|| (0, load_three(bytes)));
             max_offset = max_offset.max(offset);
             let k = row(x);
-            masks[k] |= if bytes.len() == 3 { u32::MAX } else { bit(x) };
-            starts[k + 1] += 1;
+            rows[k].mask |= if bytes.len() == 3 { u32::MAX } else { bit(x) };
+            rows[k].len += 1;
             entries.push(Entry {
                 edges: if bytes.len() > 4 {
                     edges(bytes)
@@ -89,15 +105,16 @@ impl Windows {
                 len: bytes.len() as u8,
             });
         }
-        for i in 1..=ROWS {
-            starts[i] += starts[i - 1];
-        }
+        let pairs = vector.and_then(|backend| pairs::build(&entries, backend));
         let mut index = Self {
-            masks,
-            starts,
+            pairs,
+            rows,
             entries: entries.into_boxed_slice(),
             max_offset,
         };
+        if !scalar && !index.vectorized() {
+            return None;
+        }
         // Use the dictionary as a sample. Discount each term's own anchor
         // and reject more than one extra verification per group of probes.
         let mut checks = 0usize;
@@ -111,7 +128,7 @@ impl Windows {
                 .chain((bytes.len() == 3).then(|| load_three(bytes)))
             {
                 if index.candidate(x) {
-                    checks = checks.saturating_add(index.bucket(x).len());
+                    checks = checks.saturating_add(index.rows[row(x)].len as usize);
                 }
             }
         }
@@ -119,18 +136,27 @@ impl Windows {
             return None;
         }
         index.entries.sort_unstable_by_key(|e| row(e.bytes));
+        // Reverse order leaves the first entry of each populated row.
+        for (start, entry) in index.entries.iter().enumerate().rev() {
+            index.rows[row(entry.bytes)].start = start as u16;
+        }
         Some(index)
+    }
+
+    pub(crate) fn vectorized(&self) -> bool {
+        self.pairs.is_some()
     }
 
     #[inline]
     fn bucket(&self, x: u32) -> &[Entry] {
-        let k = row(x);
-        &self.entries[self.starts[k] as usize..self.starts[k + 1] as usize]
+        let r = self.rows[row(x)];
+        let start = usize::from(r.start);
+        &self.entries[start..start + usize::from(r.len)]
     }
 
     #[inline(always)]
     fn candidate(&self, x: u32) -> bool {
-        self.masks[row(x)] & bit(x) != 0
+        self.rows[row(x)].mask & bit(x) != 0
     }
 
     // Err(base) requests a suffix scan. No unchecked anchor can start a
@@ -176,7 +202,37 @@ impl Windows {
         };
         let mut pos = 0;
         let mut limit = usize::MAX;
-        while pos + LANES + 3 <= bytes.len() {
+        if let Some(pairs) = &self.pairs
+            && bytes.len() >= 64
+        {
+            use std::ops::ControlFlow;
+            const STEP: usize = 12;
+            let mut until = 0usize;
+            pos = match pairs.backend.scan(&pairs.tables, bytes, |at, _| {
+                // Eight probes of slack, then one per twelve input bytes.
+                until = until.max(at) + STEP;
+                if until > at + 8 * STEP {
+                    return ControlFlow::Break(Err(
+                        text.ceil_char_boundary(at.saturating_sub(self.max_offset))
+                    ));
+                }
+                let x = load(&bytes[at..]);
+                if self.candidate(x)
+                    && let Err(base) = verify(at, x, &mut limit)
+                {
+                    return ControlFlow::Break(Err(base));
+                }
+                // Only a bounded scalar suffix can improve a verified first hit.
+                if limit != usize::MAX {
+                    return ControlFlow::Break(Ok(at + 1));
+                }
+                ControlFlow::Continue(())
+            }) {
+                ControlFlow::Continue(tail) => tail,
+                ControlFlow::Break(result) => result?,
+            };
+        }
+        while pos <= limit && pos + LANES + 3 <= bytes.len() {
             let block = &bytes[pos..pos + LANES + 3];
             let mut mask = 0u32;
             for lane in 0..LANES {
@@ -244,9 +300,18 @@ fn load_three(bytes: &[u8]) -> u32 {
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], 0])
 }
 
-impl super::Index {
-    pub(crate) fn supports_windows(&self) -> bool {
-        matches!(self.unfiltered_dfa(), Some((_, super::Start::Any)))
+impl Index {
+    // Keep a selective prefix search when its first candidate is distant.
+    // A nearby prefix may repeat often enough to favor independent anchors.
+    pub(crate) fn prefer_windows(&self, text: &str, race_lanes: bool) -> bool {
+        let Some((dfa, start)) = self.dense_index() else {
+            return false;
+        };
+        if !dfa.filtered() {
+            return !race_lanes;
+        }
+        let sample = &text[..text.floor_char_boundary(256.min(text.len()))];
+        start.offset(sample).is_some() && dfa.candidate(sample.as_bytes()).is_some()
     }
 }
 

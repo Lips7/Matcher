@@ -32,7 +32,7 @@ for (const platform of platforms) {
 const root = 'dist/root'
 await mkdir(root + '/dist', { recursive: true })
 await copyFile('README.md', root + '/README.md')
-for (const file of ['index.js', 'index.d.ts', 'index.mjs', 'matcher.wasm32-wasip1.wasm']) {
+for (const file of ['index.js', 'index.d.ts', 'index.mjs', 'matcher.wasm32-wasip1.wasm', 'matcher.scalar.wasm']) {
   await copyFile('dist/' + file, root + '/dist/' + file)
 }
 await pack(root, 'root', {

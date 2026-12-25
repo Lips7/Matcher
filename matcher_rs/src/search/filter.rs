@@ -1,11 +1,12 @@
 //! Three-byte candidate filter for small packed dictionaries.
 use std::ops::ControlFlow;
 
-use super::{Hit, Index, Patterns};
+use super::{Hit, Index, Patterns, simd};
 
 pub(crate) struct Filter {
     pub(crate) index: Box<Index>,
-    tables: [[[u8; 16]; 2]; 3],
+    backend: simd::Backend,
+    tables: simd::Nibbles,
     all: u64,
 }
 
@@ -13,16 +14,15 @@ impl Filter {
     pub(crate) fn build(words: &[&str], index: Box<Index>) -> Result<Box<Self>, Box<Index>> {
         // Each bucket represents at most two words. Wider buckets raised
         // verification cost above a four-lane DFA on ordinary prose.
-        if !cfg!(all(
-            target_arch = "aarch64",
-            target_feature = "neon",
-            target_endian = "little"
-        )) || !(2..=16).contains(&words.len())
+        if !(2..=16).contains(&words.len())
             || words.iter().any(|s| !(3..=64).contains(&s.len()))
             || index.unfiltered_dfa().is_none()
         {
             return Err(index);
         }
+        let Some(backend) = simd::Backend::detect() else {
+            return Err(index);
+        };
         let mut tables = [[[0; 16]; 2]; 3];
         for (id, word) in words.iter().enumerate() {
             for (table, &b) in tables.iter_mut().zip(word.as_bytes()) {
@@ -32,6 +32,7 @@ impl Filter {
         }
         Ok(Box::new(Self {
             index,
+            backend,
             tables,
             all: (1 << words.len()) - 1,
         }))
@@ -99,85 +100,37 @@ impl Filter {
         }
         let mut missing = self.all;
         let bytes = text.as_bytes();
-        let mut pos = 0;
         let mut attempts = 0;
-        while pos + 18 <= bytes.len() {
-            let mut bits = self.candidates(&bytes[pos..pos + 18]);
-            while bits != 0 {
-                let lane = bits.trailing_zeros() as usize / 8;
-                let flags = (bits >> (8 * lane)) as u8;
-                bits &= !(255u128 << (8 * lane));
-                let start = pos + lane;
-                // Pattern IDs follow lexical order. At a fixed start a
-                // shorter match therefore wins before any extension.
-                let mut ids = (u64::from(flags) * 0x0101_0101_0101_0101) & missing;
-                while ids != 0 {
-                    let id = ids.trailing_zeros() as usize;
-                    ids &= ids - 1;
-                    let word = &patterns.text.as_bytes()[patterns.range(id)];
-                    if bytes[start..].starts_with(word) {
-                        hit(Hit::new(start, start + word.len(), id))?;
-                        missing &= !(1 << id);
-                        if missing == 0 {
-                            return ControlFlow::Continue((bytes.len(), 0));
-                        }
+        let result = self.backend.scan(&self.tables, bytes, |start, flags| {
+            // IDs follow lexical order. At one start, shorter matches win.
+            let mut ids = (u64::from(flags) * 0x0101_0101_0101_0101) & missing;
+            while ids != 0 {
+                let id = ids.trailing_zeros() as usize;
+                ids &= ids - 1;
+                let word = &patterns.text.as_bytes()[patterns.range(id)];
+                if bytes[start..].starts_with(word) {
+                    if let ControlFlow::Break(value) = hit(Hit::new(start, start + word.len(), id))
+                    {
+                        return ControlFlow::Break(Err(value));
                     }
-                    attempts += 1;
+                    missing &= !(1 << id);
+                    if missing == 0 {
+                        return ControlFlow::Break(Ok(bytes.len()));
+                    }
                 }
+                attempts += 1;
             }
-            pos += 16;
-            // Amortize the initial eight probes. Once verification exceeds
-            // two candidates per vector, resume with the bounded DFA scan.
-            if attempts > 8 + pos / 8 {
-                break;
+            // Budget two verifications per 16 bytes, plus eight at startup.
+            if attempts > 8 + start / 8 {
+                return ControlFlow::Break(Ok(start + 1));
             }
-        }
-        // A continuation byte cannot begin a valid literal.
+            ControlFlow::Continue(())
+        });
+        let pos = match result {
+            ControlFlow::Break(Err(value)) => return ControlFlow::Break(value),
+            ControlFlow::Break(Ok(pos)) | ControlFlow::Continue(pos) => pos,
+        };
         ControlFlow::Continue((text.ceil_char_boundary(pos), missing))
-    }
-
-    // Intersect low/high nibble membership for three consecutive bytes.
-    // A set bit is only a candidate; verification above is mandatory.
-    #[cfg(all(
-        target_arch = "aarch64",
-        target_feature = "neon",
-        target_endian = "little"
-    ))]
-    #[inline(always)]
-    fn candidates(&self, bytes: &[u8]) -> u128 {
-        use std::arch::aarch64::*;
-        assert!(bytes.len() >= 18);
-        // SAFETY: each table has 16 bytes and the last 16-byte input
-        // starts at offset two. NEON is enabled on this target.
-        unsafe {
-            let mut flags = vdupq_n_u8(255);
-            for (j, [low, high]) in self.tables.iter().enumerate() {
-                let x = vld1q_u8(bytes.as_ptr().add(j));
-                let lo = vqtbl1q_u8(vld1q_u8(low.as_ptr()), vandq_u8(x, vdupq_n_u8(15)));
-                let hi = vqtbl1q_u8(vld1q_u8(high.as_ptr()), vshrq_n_u8::<4>(x));
-                flags = vandq_u8(flags, vandq_u8(lo, hi));
-            }
-            if vmaxvq_u8(flags) == 0 {
-                return 0;
-            }
-            std::mem::transmute::<uint8x16_t, u128>(flags)
-        }
-    }
-
-    #[cfg(not(all(
-        target_arch = "aarch64",
-        target_feature = "neon",
-        target_endian = "little"
-    )))]
-    fn candidates(&self, bytes: &[u8]) -> u128 {
-        u128::from_le_bytes(std::array::from_fn(|i| {
-            self.tables
-                .iter()
-                .zip(&bytes[i..])
-                .fold(255, |mask, ([lo, hi], &b)| {
-                    mask & lo[usize::from(b & 15)] & hi[usize::from(b >> 4)]
-                })
-        }))
     }
 }
 

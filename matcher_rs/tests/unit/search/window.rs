@@ -1,4 +1,4 @@
-use crate::{Matcher, Transform};
+use crate::{Matcher, Transform, compiler::WindowGoal};
 
 #[test]
 fn window_offsets_tails_and_resume_match_literal_search() {
@@ -39,7 +39,7 @@ fn window_offsets_tails_and_resume_match_literal_search() {
         .build()
         .unwrap();
     let rules = m.compiled.plain_rules().unwrap();
-    let window = rules.windows("abc", false).unwrap();
+    let window = rules.windows("abc", WindowGoal::Any).unwrap();
     assert!(window.max_offset > 0);
     // Every AAAA anchor survives the mask, but every fifth byte fails.
     // The suffix must include a later hit and retain its absolute span.
@@ -79,8 +79,8 @@ fn window_offsets_tails_and_resume_match_literal_search() {
         texts.push(s);
     }
     let long = format!("{}{}abc", "🦀".repeat(2048), "AAAA_".repeat(100));
-    assert!(rules.windows(&long, true).is_some());
-    assert!(rules.windows(&long, false).is_none());
+    assert!(rules.windows(&long, WindowGoal::First).is_some());
+    assert!(rules.windows(&long, WindowGoal::Any).is_none());
     texts.push(long);
     for n in [4095, 4096, 4097, 8191, 8192, 8193, 65536] {
         texts.push(format!("{}abc", "_".repeat(n - 3)));
@@ -117,5 +117,60 @@ fn window_offsets_tails_and_resume_match_literal_search() {
             first.map(|h| (h.start, h.end, h.id)),
             expected.first().copied()
         );
+    }
+}
+
+#[test]
+fn vector_filter_keeps_triples_in_every_lane_with_any_following_byte() {
+    use super::Windows;
+    use std::ops::ControlFlow;
+    if crate::search::simd::Backend::detect().is_none() {
+        return;
+    }
+    let words = [
+        "abc", "abcdef", "bcdx", "efgh", "ijkl", "mnop", "qrst", "uvwx", "yzab", "0123", "4567",
+        "8901", "2345", "6789", "abcd", "abcdé", "💡",
+    ];
+    let window = Windows::build(&words, None).unwrap();
+    let masks = window.pairs.unwrap();
+    for lane in 0..64 {
+        let mut block = [0; 67];
+        block[lane..lane + 3].copy_from_slice(b"abc");
+        for byte in 0..=255 {
+            block[lane + 3] = byte;
+            let found = masks.backend.scan(&masks.tables, &block, |i, mask| {
+                if i == lane {
+                    ControlFlow::Break(mask)
+                } else {
+                    ControlFlow::Continue(())
+                }
+            });
+            assert_ne!(found.break_value().unwrap() & 1, 0);
+        }
+    }
+}
+
+#[test]
+fn shared_prefix_sample_selects_a_scanner_without_discarding_late_matches() {
+    if crate::search::simd::Backend::detect().is_none() {
+        return;
+    }
+    let word = |id: u32| format!("customer-{:08x}", id.wrapping_mul(0x9e37_79b9));
+    let matcher = (0..32)
+        .fold(Matcher::builder(), |builder, id| {
+            builder.add_literal(id, Transform::NONE, word(id))
+        })
+        .build()
+        .unwrap();
+    let rules = matcher.compiled.plain_rules().unwrap();
+    for (unit, vector) in [("account updated ", false), ("customer-other ", true)] {
+        let prefix = unit.repeat(512);
+        let text = format!("{prefix}{}", word(31));
+        for goal in [WindowGoal::All, WindowGoal::Any, WindowGoal::First] {
+            assert_eq!(rules.windows(&text, goal).is_some(), vector);
+        }
+        assert_eq!(matcher.find(&text).unwrap().start, prefix.len());
+        assert_eq!(matcher.find_any(&text), Some(31));
+        assert_eq!(matcher.match_ids(&text), [31]);
     }
 }

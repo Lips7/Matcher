@@ -13,9 +13,7 @@ pub(crate) enum Start {
 
 impl Start {
     pub(super) fn new(literals: &[&str]) -> Self {
-        let shared = (literals.len() >= 1_024)
-            .then(|| shared_unicode_prefix(literals))
-            .flatten();
+        let shared = shared_prefix(literals);
         #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
         let shared = shared.map(Box::new);
         match shared {
@@ -34,10 +32,23 @@ impl Start {
     #[inline]
     pub(super) fn offset(&self, text: &str) -> Option<usize> {
         match self {
-            Start::Shared(prefix) if text.len() >= 8_192 => prefix.find(text.as_bytes()),
             Start::NonAscii => ascii_prefix(text).map(|(offset, _)| offset),
             Start::Shared(prefix) if !prefix.needle()[0].is_ascii() => {
-                ascii_prefix(text).map(|(offset, _)| offset)
+                if text.len() >= 8192 {
+                    prefix.find(text.as_bytes())
+                } else {
+                    ascii_prefix(text).map(|(offset, _)| offset)
+                }
+            }
+            Start::Shared(prefix) if text.len() >= 128 => {
+                // A missing initial rules out the input more cheaply than
+                // a substring search. Pay for the latter only after a hit.
+                let bytes = text.as_bytes();
+                if bytes.starts_with(prefix.needle()) {
+                    return Some(0);
+                }
+                let base = memchr::memchr(prefix.needle()[0], bytes)?;
+                prefix.find(&bytes[base..]).map(|pos| base + pos)
             }
             _ => Some(0),
         }
@@ -63,8 +74,14 @@ pub(super) fn ascii_prefix(text: &str) -> Option<(usize, &str)> {
     (!remainder.is_ascii()).then(|| (offset, &text[offset..]))
 }
 
-fn shared_unicode_prefix(literals: &[&str]) -> Option<Finder<'static>> {
+fn shared_prefix(literals: &[&str]) -> Option<Finder<'static>> {
     let (first, rest) = literals.split_first()?;
+    // Reject disjoint endpoints before inspecting the rest of the dictionary.
+    // Folded ASCII plans require at least four different initial bytes.
+    let head = first.as_bytes().get(..3)?;
+    if (!head.is_ascii() && literals.len() < 1024) || !rest.last()?.as_bytes().starts_with(head) {
+        return None;
+    }
     let mut common_bytes = first.len();
     for literal in rest {
         common_bytes = common_bytes.min(
@@ -74,15 +91,12 @@ fn shared_unicode_prefix(literals: &[&str]) -> Option<Finder<'static>> {
                 .take_while(|(left, right)| left == right)
                 .count(),
         );
-        if common_bytes == 0 {
+        if common_bytes < 3 {
             return None;
         }
     }
-    while !first.is_char_boundary(common_bytes) {
-        common_bytes -= 1;
-    }
-    let prefix = &first[..common_bytes];
-    (prefix.len() >= 3 && !prefix.is_ascii()).then(|| Finder::new(prefix).into_owned())
+    let prefix = &first[..first.floor_char_boundary(common_bytes)];
+    (prefix.len() >= 3).then(|| Finder::new(prefix).into_owned())
 }
 
 #[cfg(test)]
