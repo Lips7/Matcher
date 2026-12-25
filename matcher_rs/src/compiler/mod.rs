@@ -34,7 +34,6 @@ pub(crate) struct Compiled {
     input: InputPlan,
     pub groups: Vec<Group>,
     pub(crate) existence_plan: ExistencePlan,
-    pub has_shared_facts: bool,
     evaluation_plan: EvaluationPlan,
     pub shared_prefixes: crate::views::SharedPrefixes,
 }
@@ -308,7 +307,6 @@ impl Compiled {
             )?);
         }
         let literal_exists = groups.iter().all(Group::literal_only);
-        let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let existence_plan = ExistencePlan::build(&groups, literal_exists, &shared_prefixes);
         let evaluation_plan =
@@ -324,7 +322,6 @@ impl Compiled {
             evaluation_plan,
             groups,
             existence_plan,
-            has_shared_facts,
             shared_prefixes,
         })
     }

@@ -119,23 +119,22 @@ impl Compiled {
             return ControlFlow::Continue(());
         }
         scratch.start();
-        if let Some(veto) = self.deferred_veto(text) {
-            // The direct evaluator stops on the sole positive proof. Check
-            // the whole document before allowing that candidate to escape.
-            let proof = self.search_views::<Direct, false, false>(text, scratch, &mut Vec::new());
-            if proof.is_break() && contains_veto(text, veto) {
-                scratch.candidates.clear();
-                return ControlFlow::Continue(());
-            }
-            return proof;
-        }
-        const MIN_FACT_INPUT: usize = 64;
-        if !self.has_shared_facts || text.len() < MIN_FACT_INPUT {
-            return self.search_inner::<Q, false>(text, scratch, &mut Vec::new());
-        }
+        let veto = self.deferred_veto(text);
         let mut facts = std::mem::take(&mut scratch.facts);
-        let result = self.search_inner::<Q, true>(text, scratch, &mut facts);
+        let result = if veto.is_some() || (!Q::WITNESS && self.direct_proofs()) {
+            self.search_views::<Direct, false>(text, scratch, &mut facts)
+        } else if self.shared_prefixes.is_empty() {
+            self.search_views::<Q, false>(text, scratch, &mut facts)
+        } else {
+            self.search_views::<Q, true>(text, scratch, &mut facts)
+        };
         scratch.facts = facts;
+        // A deferred veto can invalidate the sole positive proof even
+        // after direct evaluation has stopped scanning.
+        if result.is_break() && veto.is_some_and(|needle| contains_veto(text, needle)) {
+            scratch.candidates.clear();
+            return ControlFlow::Continue(());
+        }
         result
     }
 
@@ -163,23 +162,7 @@ impl Compiled {
         ControlFlow::Continue(())
     }
 
-    fn search_inner<Q: QueryMode, const FACTS: bool>(
-        &self,
-        text: &str,
-        scratch: &mut Scratch,
-        facts: &mut Vec<Count>,
-    ) -> ControlFlow<usize> {
-        if !Q::WITNESS && self.direct_proofs() {
-            // One view and no vetoes: each completed rule can be recorded once.
-            self.search_views::<Direct, FACTS, false>(text, scratch, facts)
-        } else if self.shared_prefixes.is_empty() {
-            self.search_views::<Q, FACTS, false>(text, scratch, facts)
-        } else {
-            self.search_views::<Q, FACTS, true>(text, scratch, facts)
-        }
-    }
-
-    fn search_views<Q: QueryMode, const FACTS: bool, const SHARED: bool>(
+    fn search_views<Q: QueryMode, const SHARED: bool>(
         &self,
         text: &str,
         scratch: &mut Scratch,
@@ -206,7 +189,8 @@ impl Compiled {
                 scratch.projection.text.recycle(view);
                 continue;
             }
-            let epoch = if !FACTS || group.fact_limits.is_empty() {
+            const MIN_FACT_INPUT: usize = 64;
+            let epoch = if text.len() < MIN_FACT_INPUT || group.fact_limits.is_empty() {
                 None
             } else {
                 Some(scratch.begin_facts(facts, group.fact_limits.len()))

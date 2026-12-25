@@ -377,7 +377,6 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
         input: super::InputPlan::Separate,
         groups: Vec::new(),
         existence_plan: ExistencePlan::OriginalLiteral,
-        has_shared_facts: false,
         evaluation_plan: EvaluationPlan::Literals,
         shared_prefixes: Default::default(),
     }))
