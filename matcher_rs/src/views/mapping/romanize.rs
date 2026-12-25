@@ -4,10 +4,6 @@ pub(crate) fn romanization_preserves(needle: &str) -> bool {
     token_literal(needle) && token_ids(needle).next().is_none()
 }
 
-/// A space-free ASCII match is either verbatim or inside one replacement.
-/// Spaced romanization separates every replacement from its neighbors.
-pub(crate) struct RomanizedToken(Box<[u64]>);
-
 fn token_ids(needle: &str) -> impl Iterator<Item = usize> + '_ {
     let offsets = ROMANIZE.offsets;
     let end = u32::from_le_bytes(offsets[offsets.len() - 1]) as usize;
@@ -24,54 +20,59 @@ fn token_literal(needle: &str) -> bool {
         && !needle.contains(' ')
 }
 
+/// Spaced romanization separates replacements from their neighbors. A
+/// space-free ASCII literal is either verbatim or inside one replacement.
+/// Each scalar can prove several overlapping literals at the same offset.
+pub(crate) struct RomanizedToken(Box<[u8]>);
+pub(crate) struct RomanizedTokens(Box<[u64]>);
+
+fn token_masks<T: Copy + Default>(
+    words: &[&str],
+    mut mark: impl FnMut(&mut T, usize),
+) -> Option<Box<[T]>> {
+    if words.len() > 64 || !words.iter().all(|word| token_literal(word)) {
+        return None;
+    }
+    // An empty table proves the raw ASCII index suffices.
+    let mut masks = Vec::new();
+    for (pattern, word) in words.iter().enumerate() {
+        for id in token_ids(word) {
+            if masks.is_empty() {
+                masks.resize(ROMANIZE.offsets.len(), T::default());
+            }
+            mark(&mut masks[id], pattern);
+        }
+    }
+    Some(masks.into_boxed_slice())
+}
+
+fn mapped_text<'a, T>(masks: &[T], text: &'a str) -> (usize, &'a str) {
+    if masks.is_empty() || text.is_ascii() {
+        return (0, "");
+    }
+    let (left, right) = trim_blocks(text.len(), |range| text.as_bytes()[range].is_ascii());
+    (left, &text[left..right])
+}
+
 impl RomanizedToken {
     pub(crate) fn build(needle: &str) -> Option<Self> {
-        if !token_literal(needle) {
-            return None;
-        }
-        let mut ids = token_ids(needle).peekable();
-        if ids.peek().is_none() {
-            return Some(Self(Box::default()));
-        }
-        let mut bits = vec![0u64; ROMANIZE.offsets.len().div_ceil(64)];
-        for id in ids {
-            bits[id / 64] |= 1 << (id % 64);
-        }
-        Some(Self(bits.into_boxed_slice()))
+        token_masks(&[needle], |hit, _| *hit = 1).map(Self)
     }
 
+    // With one literal, any nonzero mask proves it. No deduplication is needed.
+    #[inline(never)]
     pub(crate) fn find(&self, text: &str) -> Option<std::ops::Range<usize>> {
-        if self.0.is_empty() || text.is_ascii() {
-            return None;
-        }
-        let (left, right) = trim_blocks(text.len(), |range| text.as_bytes()[range].is_ascii());
-        text[left..right].char_indices().find_map(|(offset, ch)| {
-            let start = left + offset;
-            let id = ROMANIZE.value_id(ch);
-            (self.0[id / 64] & (1 << (id % 64)) != 0).then(|| start..start + ch.len_utf8())
+        let (base, mapped) = mapped_text(&self.0, text);
+        mapped.char_indices().find_map(|(offset, ch)| {
+            let start = base + offset;
+            (self.0[ROMANIZE.value_id(ch)] != 0).then(|| start..start + ch.len_utf8())
         })
     }
 }
 
-/// Each replacement can prove several overlapping literals on one scalar.
-pub(crate) struct RomanizedTokens(Box<[u64]>);
-
 impl RomanizedTokens {
     pub(crate) fn build(words: &[&str]) -> Option<Self> {
-        if words.len() > 64 || !words.iter().all(|word| token_literal(word)) {
-            return None;
-        }
-        // An empty table still proves that the raw ASCII index suffices.
-        let mut masks = Vec::new();
-        for (pattern, word) in words.iter().enumerate() {
-            for id in token_ids(word) {
-                if masks.is_empty() {
-                    masks.resize(ROMANIZE.offsets.len(), 0u64);
-                }
-                masks[id] |= 1 << pattern;
-            }
-        }
-        Some(Self(masks.into_boxed_slice()))
+        token_masks(words, |mask, pattern| *mask |= 1u64 << pattern).map(Self)
     }
 
     // Only the first mapped occurrence of a literal can improve its proof.
@@ -79,19 +80,13 @@ impl RomanizedTokens {
         &'a self,
         text: &'a str,
     ) -> impl Iterator<Item = (std::ops::Range<usize>, u64)> + 'a {
-        let (left, right) = if self.0.is_empty() || text.is_ascii() {
-            (0, 0)
-        } else {
-            trim_blocks(text.len(), |range| text.as_bytes()[range].is_ascii())
-        };
+        let (base, mapped) = mapped_text(&self.0, text);
         let mut seen = 0;
-        text[left..right]
-            .char_indices()
-            .filter_map(move |(offset, ch)| {
-                let mask = self.0[ROMANIZE.value_id(ch)] & !seen;
-                seen |= mask;
-                let start = left + offset;
-                (mask != 0).then(|| (start..start + ch.len_utf8(), mask))
-            })
+        mapped.char_indices().filter_map(move |(offset, ch)| {
+            let mask = self.0[ROMANIZE.value_id(ch)] & !seen;
+            seen |= mask;
+            let start = base + offset;
+            (mask != 0).then(|| (start..start + ch.len_utf8(), mask))
+        })
     }
 }

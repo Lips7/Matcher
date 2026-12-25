@@ -49,12 +49,7 @@ impl Charwise {
         if text.len() >= 4_096
             && let CharStart::Suffix(finder) = &self.start
         {
-            // Bound the first possible suffix with a single-byte search.
-            let bytes = text.as_bytes();
-            let needle = finder.needle();
-            let end = memchr::memchr(*needle.last()?, bytes)? + 1;
-            let from = end.saturating_sub(needle.len());
-            let end = from + finder.find(&bytes[from..])? + needle.len();
+            let end = finder.find(text.as_bytes())? + finder.needle().len();
             start = text.floor_char_boundary(end.saturating_sub(self.max_len));
         }
         let (offset, suffix) = ascii_prefix(&text[start..])?;

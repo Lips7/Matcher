@@ -70,6 +70,25 @@ fn romanized_token_sets_match_only_mapped_words() {
 }
 
 #[test]
+fn single_romanized_token_finds_the_first_mapped_span() {
+    for needle in ["zhong", "hong", "guo", "zzzzqzx"] {
+        let single = RomanizedToken::build(needle).unwrap();
+        let tokens = RomanizedTokens::build(&[needle]).unwrap();
+        for padding in [0, 15, 16, 31, 32, 63, 64, 65, 256] {
+            let text = format!("{}😀中国中{}", "x".repeat(padding), "y".repeat(padding));
+            let expected = text.char_indices().find_map(|(offset, ch)| {
+                ROMANIZE
+                    .replacement(ch)
+                    .is_some_and(|s| s.contains(needle))
+                    .then(|| offset..offset + ch.len_utf8())
+            });
+            assert_eq!(single.find(&text), expected);
+            assert_eq!(tokens.hits(&text).next().map(|(span, _)| span), expected);
+        }
+    }
+}
+
+#[test]
 fn ascii_delete_matches_scalar_and_preserves_offsets() {
     use std::borrow::Cow;
 
