@@ -112,13 +112,12 @@ impl PackedRules {
         let mut text = String::with_capacity(bytes as usize);
         let mut ids =
             Vec::with_capacity(specs.len() + remainder.as_ref().map_or(0, |m| m.rule_count()));
-        let mut literals = Vec::new();
+        let mut literals = vec![0u64; specs.len().div_ceil(64)];
         let mut ends = Vec::with_capacity(specs.len());
         for spec in specs {
             text.push_str(&spec.text);
             if spec.kind == RuleKind::Literal {
                 let word = ids.len() / 64;
-                literals.resize(word + 1, 0);
                 literals[word] |= 1 << (ids.len() % 64);
             }
             ids.push(spec.id);
@@ -129,16 +128,13 @@ impl PackedRules {
         if let Some(extra) = &remainder {
             ids.extend(extra.general_rules().iter().map(super::CompiledRule::id));
         }
-        // Packed pattern order differs from the public ID order.
-        let mut by_id: Vec<_> = (0..ids.len()).map(|i| i as u32).collect();
-        by_id.sort_unstable_by_key(|&i| ids[i as usize]);
         Ok(Self {
             scan,
             heads,
             derived,
             remainder,
             covered,
-            by_id: by_id.into_boxed_slice(),
+            by_id: id_order(&ids),
             text,
             ids,
             literals,
@@ -286,6 +282,41 @@ fn classify(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Exception {
     })
 }
 
+// Packed IDs are unique but follow scanner order. Invert a contiguous
+// range directly, including ranges that start at a nonzero ID.
+fn id_order(ids: &[u32]) -> Box<[u32]> {
+    let mut order: Box<[_]> = (0..ids.len() as u32).collect();
+    if ids.is_sorted() {
+        return order;
+    }
+    let lo = *ids.iter().min().unwrap();
+    let hi = *ids.iter().max().unwrap();
+    if (hi - lo) as usize == ids.len() - 1 {
+        for (i, &id) in ids.iter().enumerate() {
+            order[(id - lo) as usize] = i as u32;
+        }
+    } else {
+        order.sort_unstable_by_key(|&i| ids[i as usize]);
+    }
+    order
+}
+
+// Keep the lowest ID for each pattern and move duplicates to the suffix.
+fn unique_patterns(specs: &mut [RuleSpec<'_>]) -> usize {
+    if specs.is_sorted_by(|a, b| a.text < b.text) {
+        return specs.len();
+    }
+    specs.sort_unstable_by(|a, b| a.text.cmp(&b.text).then_with(|| a.id.cmp(&b.id)));
+    let mut unique = 1;
+    for i in 1..specs.len() {
+        if specs[unique - 1].text != specs[i].text {
+            specs.swap(unique, i);
+            unique += 1;
+        }
+    }
+    unique
+}
+
 pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled>, MatcherError> {
     if specs.len() < 2 || specs.len() > u32::MAX as usize {
         return Ok(None);
@@ -312,14 +343,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
         n -= 1;
         specs.swap(i, n);
     }
-    specs[..n].sort_unstable_by(|a, b| a.text.cmp(&b.text).then_with(|| a.id.cmp(&b.id)));
-    let mut unique = 1;
-    for i in 1..n {
-        if specs[unique - 1].text != specs[i].text {
-            specs.swap(unique, i);
-            unique += 1;
-        }
-    }
+    let unique = unique_patterns(&mut specs[..n]);
     let scan_budget = specs.len() / 512;
     let (main, extra) = specs.split_at_mut(unique);
     if extra.len() > budget {

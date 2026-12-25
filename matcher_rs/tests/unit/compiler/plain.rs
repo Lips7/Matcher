@@ -505,3 +505,24 @@ fn derived_terms_keep_sorted_dfa_ordinals() {
         assert_eq!(small.compiled.plain_rules().is_some(), packed_expected);
     }
 }
+
+#[test]
+fn packed_rule_order_handles_offset_and_sparse_ids() {
+    for ids in [[7, 8, 9], [0, 42, u32::MAX]] {
+        let matcher = Matcher::builder()
+            .add_literal(ids[2], Transform::NONE, "beta")
+            .add_literal(ids[0], Transform::NONE, "gamma")
+            .add_literal(ids[1], Transform::NONE, "alpha")
+            .build()
+            .unwrap();
+        assert!(matcher.compiled.plain_rules().is_some());
+        assert_eq!(
+            matcher.compiled.rules().map(|r| r.id).collect::<Vec<_>>(),
+            ids
+        );
+        for (id, word) in ids.into_iter().zip(["gamma", "alpha", "beta"]) {
+            assert_eq!(matcher.rule(id).unwrap().text, word);
+            assert_eq!(matcher.match_ids(word).as_slice(), &[id]);
+        }
+    }
+}
