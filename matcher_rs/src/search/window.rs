@@ -15,10 +15,16 @@ pub(crate) struct Windows {
 }
 
 struct Entry {
+    edges: [u32; 2],
     bytes: u32,
     pattern: u16,
     offset: u8,
     len: u8,
+}
+
+// Together the two ends cover every byte of a 4..=8 byte literal.
+fn edges(bytes: &[u8]) -> [u32; 2] {
+    [load(bytes), load(&bytes[bytes.len() - 4..])]
 }
 
 fn load(bytes: &[u8]) -> u32 {
@@ -37,7 +43,7 @@ fn bit(x: u32) -> u32 {
 impl Windows {
     pub(crate) fn build(words: &[&str]) -> Option<Self> {
         // Leave small dictionaries to the single-word ID bitmap. Bound the
-        // cost of exact checks and keep every posting in eight bytes.
+        // cost of exact checks and keep pattern numbers within u16.
         if !(65..=u16::MAX as usize).contains(&words.len())
             || !words.iter().any(|word| word.is_ascii())
             || !words.iter().all(|w| (3..=64).contains(&w.len()))
@@ -72,6 +78,11 @@ impl Windows {
             masks[k] |= if bytes.len() == 3 { u32::MAX } else { bit(x) };
             starts[k + 1] += 1;
             entries.push(Entry {
+                edges: if bytes.len() > 4 {
+                    edges(bytes)
+                } else {
+                    [0; 2]
+                },
                 bytes: x,
                 pattern: pattern as u16,
                 offset: offset as u8,
@@ -122,21 +133,23 @@ impl Windows {
         self.masks[row(x)] & bit(x) != 0
     }
 
-    // Each callback gives the last anchor that could still affect the
-    // result. On excessive fanout return false to replay the original index.
+    // Err(base) requests a suffix scan. No unchecked anchor can start a
+    // match before pos - max_offset, rounded up to a UTF-8 boundary.
     pub(crate) fn scan(
         &self,
         patterns: Patterns<'_>,
         text: &str,
         mut emit: impl FnMut(Hit) -> usize,
-    ) -> bool {
+    ) -> Result<(), usize> {
         let bytes = text.as_bytes();
-        let mut checks = 0;
+        // Each bucket entry spends one group of probes. Idle stretches
+        // clear the debt but cannot bank credit for a later dense run.
+        let mut paid_until = 0;
         let mut verify = |pos: usize, x: u32, limit: &mut usize| {
             let bucket = self.bucket(x);
-            checks += bucket.len();
-            if checks > LANES + pos / LANES {
-                return false;
+            paid_until = paid_until.max(pos) + LANES * bucket.len();
+            if paid_until > pos + LANES * LANES {
+                return Err(text.ceil_char_boundary(pos.saturating_sub(self.max_offset)));
             }
             for e in bucket {
                 let id = e.pattern as usize;
@@ -150,7 +163,8 @@ impl Windows {
                     }
                 } else if x != e.bytes
                     || len > bytes.len() - start
-                    || (len > 4
+                    || (len > 4 && edges(&bytes[start..start + len]) != e.edges)
+                    || (len > 8
                         && !bytes[start..]
                             .starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
                 {
@@ -158,7 +172,7 @@ impl Windows {
                 }
                 *limit = emit(Hit::new(start, start + len, id));
             }
-            true
+            Ok(())
         };
         let mut pos = 0;
         let mut limit = usize::MAX;
@@ -171,42 +185,40 @@ impl Windows {
             while mask != 0 {
                 let lane = mask.trailing_zeros() as usize;
                 if pos + lane > limit {
-                    return true;
+                    return Ok(());
                 }
-                if !verify(pos + lane, load(&block[lane..]), &mut limit) {
-                    return false;
-                }
+                verify(pos + lane, load(&block[lane..]), &mut limit)?;
                 mask &= mask - 1;
             }
             pos += LANES;
             if pos > limit {
-                return true;
+                return Ok(());
             }
         }
         while pos <= limit && pos + 4 <= bytes.len() {
             let x = load(&bytes[pos..]);
-            if self.candidate(x) && !verify(pos, x, &mut limit) {
-                return false;
+            if self.candidate(x) {
+                verify(pos, x, &mut limit)?;
             }
             pos += 1;
         }
         if pos <= limit && pos + 3 == bytes.len() {
             let x = load_three(&bytes[pos..]);
-            if self.candidate(x) && !verify(pos, x, &mut limit) {
-                return false;
+            if self.candidate(x) {
+                verify(pos, x, &mut limit)?;
             }
         }
-        true
+        Ok(())
     }
 
-    // None requests a replay. Some(None) is a proven miss. For an earliest
-    // hit at s, any competitor must have its anchor at or before s + max_offset.
+    // A competing anchor must be at or before best.start + max_offset.
+    // Thus a fallback still includes the current best in its suffix.
     pub(crate) fn first(
         &self,
         patterns: Patterns<'_>,
         text: &str,
         any: bool,
-    ) -> Option<Option<Hit>> {
+    ) -> Result<Option<Hit>, usize> {
         let mut best: Option<Hit> = None;
         let key = |h: Hit| (h.start, h.end, h.pattern);
         self.scan(patterns, text, |hit| {
@@ -219,12 +231,12 @@ impl Windows {
             } else if current.start == 0 {
                 // Only a shorter prefix can win, and its anchor must
                 // fit inside the current match.
-                current.end - 3
+                self.max_offset.min(current.end - 3)
             } else {
                 current.start + self.max_offset
             }
-        })
-        .then_some(best)
+        })?;
+        Ok(best)
     }
 }
 

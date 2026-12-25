@@ -1,13 +1,16 @@
 use crate::{Matcher, Transform};
 
 #[test]
-fn window_offsets_tails_and_replay_match_literal_search() {
+fn window_offsets_tails_and_resume_match_literal_search() {
     let mut words = [
+        "AAAAA",
+        "WXYZ1WXYZ",
         "abc",
         "abc\0",
         "abcd",
         "bcd",
         "xyz\0",
+        "界",
         "中文",
         "a中b",
         "💡",
@@ -38,11 +41,30 @@ fn window_offsets_tails_and_replay_match_literal_search() {
     let rules = m.compiled.plain_rules().unwrap();
     let window = rules.windows("abc").unwrap();
     assert!(window.max_offset > 0);
-    let dense = "abc".repeat(100);
-    assert!(!window.scan(rules.patterns(), &dense, |_| usize::MAX));
+    // Every AAAA anchor survives the mask, but every fifth byte fails.
+    // The suffix must include a later hit and retain its absolute span.
+    let burst = format!("{}{}", "🦀".repeat(192), "AAAA_".repeat(80));
+    let base = window.first(rules.patterns(), &burst, false).unwrap_err();
+    assert!(base >= 768 - window.max_offset && burst.is_char_boundary(base));
+    let dense = format!("abc{}{}中文", "_".repeat(512), "abc".repeat(100));
+    let base = window
+        .scan(rules.patterns(), &dense, |_| usize::MAX)
+        .unwrap_err();
+    assert!(base >= 512 - window.max_offset);
+    let unicode = format!("{}{}abcd", "🦀".repeat(128), "界".repeat(80));
+    let base = window
+        .scan(rules.patterns(), &unicode, |_| usize::MAX)
+        .unwrap_err();
+    assert!(base >= 512 - window.max_offset && unicode.is_char_boundary(base));
     let mut texts = vec![
+        unicode,
         String::new(),
         dense,
+        format!("{burst}中文"),
+        format!("{burst}AAAAA"),
+        burst,
+        "WXYZ2WXYZ".into(),
+        "WXYZ1WXYZ".into(),
         "abc\0xyz".into(),
         "abcdefghijklmnop".into(),
     ];

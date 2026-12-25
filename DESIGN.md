@@ -82,8 +82,12 @@ For selective literal dictionaries, [independent windows](matcher_rs/src/search/
 probe eight overlapping starts at once. Each literal uses one anchor chosen
 by trigram frequency and bucket size. Exact verification preserves the first
 span per ID. Earliest-match queries also account for the largest anchor offset.
-A dictionary sample estimates verification cost. If the text exceeds the
-budget, the original scanner replays it with the same ID bitmap.
+Each entry caches the first and last four bytes, enough to verify literals
+up to eight bytes without fetching the dictionary text. A dictionary sample
+estimates verification cost. If local candidate density exceeds the budget,
+the original scanner resumes at the first UTF-8 boundary at or after the
+unchecked anchor minus the largest offset. The ID bitmap suppresses duplicates
+in the overlap.
 
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
 transition bytes to select a finder, DFA or double array. The DFA builder

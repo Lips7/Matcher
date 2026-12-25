@@ -50,20 +50,24 @@ fn visit_plain(
         }
         ControlFlow::Continue(())
     };
-    // Replay is safe: each delivered pattern already has its earliest
-    // span, and the same bitmap suppresses duplicate callbacks.
-    if let Some(w) = rules.windows(text)
-        && w.scan(rules.patterns(), text, |h| {
+    let base = if let Some(w) = rules.windows(text) {
+        let Err(base) = w.scan(rules.patterns(), text, |h| {
             if hit(h.pattern, h.start..h.end).is_break() {
                 0
             } else {
                 usize::MAX
             }
-        })
-    {
-        return;
-    }
-    scan_plain(rules, text, hit);
+        }) else {
+            return;
+        };
+        base
+    } else {
+        0
+    };
+    // The same seen bitmap suppresses duplicates in the overlap.
+    scan_plain(rules, &text[base..], |id, span| {
+        hit(id, base + span.start..base + span.end)
+    });
 }
 
 fn scan_plain(
@@ -141,16 +145,24 @@ fn derive_results<T: Copy>(
 }
 
 impl PackedRules {
+    pub(super) fn window_first(
+        &self,
+        text: &str,
+        any: bool,
+    ) -> Result<Option<crate::search::Hit>, usize> {
+        self.windows(text)
+            .ok_or(0usize)?
+            .first(self.patterns(), text, any)
+    }
+
     // Existence and witness queries need the same proof. Only the
     // witness query has to translate a pattern number to a rule ID.
     #[inline]
     fn any_pattern(&self, text: &str) -> Option<usize> {
-        if let Some(v) = self
-            .windows(text)
-            .and_then(|w| w.first(self.patterns(), text, true))
-        {
-            return v.map(|h| h.pattern);
-        }
+        let text = match self.window_first(text, true) {
+            Ok(hit) => return hit.map(|h| h.pattern),
+            Err(base) => &text[base..],
+        };
         match &self.scan {
             PlainIndex::Split(s) => s.any(self.patterns(), text),
             PlainIndex::Prefix(prefix) => {
