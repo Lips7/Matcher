@@ -89,8 +89,11 @@ the original scanner resumes at the first UTF-8 boundary at or after the
 unchecked anchor minus the largest offset. The ID bitmap suppresses duplicates
 in the overlap.
 
-On long inputs the four-lane DFA handles exhaustive and witness queries
-when one automaton covers the dictionary. Earliest-start queries prefer
+When one DFA covers a long input, [six lanes](matcher_rs/src/search/lanes.rs)
+scan equal-width slices. Overlap covers at least the longest pattern minus
+one byte and absorbs the division remainder. A witness can come from any
+lane. Exhaustive queries assign each end to the first lane covering it,
+then drain the lane buffers in order. Earliest-start queries prefer
 available windows to avoid rescanning positive blocks. A split dictionary
 builds a joint batch DFA only when it has no window index. Otherwise all
 batch rows share the window index and can resume with the split scanners.

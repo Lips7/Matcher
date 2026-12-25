@@ -8,24 +8,11 @@ use super::{Backend, Dfa, Index, dense::State};
 pub(crate) const MIN_BLOCK_BYTES: usize = 4096;
 pub(super) const MAX_OVERLAP_PATTERN: usize = 64;
 const BLOCK: usize = 8192;
-const CAPACITY: usize = 1024;
+// Long blocks can sustain more independent loads than a batch with
+// frequent refills. Share the same 16 KiB hit budget across lanes.
+const LANES: usize = 6;
+const CAPACITY: usize = 4096 / LANES;
 const MIN_LANE_BYTES: usize = 64;
-
-// Group independent loads and avoid short-circuiting the four match checks.
-// A lane can own a quarter of a long input or a complete batch document.
-#[inline(always)]
-pub(super) fn advance(dfa: &Dfa, states: &mut [State; 4], bytes: [u8; 4]) -> bool {
-    *states = [
-        dfa.next_state(states[0], bytes[0]),
-        dfa.next_state(states[1], bytes[1]),
-        dfa.next_state(states[2], bytes[2]),
-        dfa.next_state(states[3], bytes[3]),
-    ];
-    dfa.is_match(states[0])
-        | dfa.is_match(states[1])
-        | dfa.is_match(states[2])
-        | dfa.is_match(states[3])
-}
 
 // Ends are in 1..=BLOCK. Store end - 1 so all remaining bits
 // are available for the pattern ID, including at the last byte.
@@ -33,15 +20,15 @@ const _: () = assert!(BLOCK.is_power_of_two());
 const END_BITS: u32 = BLOCK.trailing_zeros();
 const MAX_ID: usize = (u32::MAX >> END_BITS) as usize;
 struct LaneHits {
-    ids: [[MaybeUninit<u32>; CAPACITY]; 4],
-    counts: [usize; 4],
+    ids: [[MaybeUninit<u32>; CAPACITY]; LANES],
+    counts: [usize; LANES],
 }
 
 impl LaneHits {
     fn empty() -> Self {
         Self {
-            ids: [[MaybeUninit::uninit(); CAPACITY]; 4],
-            counts: [0; 4],
+            ids: [[MaybeUninit::uninit(); CAPACITY]; LANES],
+            counts: [0; LANES],
         }
     }
 
@@ -101,17 +88,12 @@ impl Index {
         };
         let overlap = max_len - 1;
         let rest = &bytes[checked.saturating_sub(overlap)..];
-        let stride = rest.len().saturating_sub(overlap) / 4;
-        let width = rest.len() - 3 * stride;
-        let [a, b, c, d] = [0, 1, 2, 3].map(|lane| &rest[lane * stride..][..width]);
-        let mut states = [0; 4];
-        for i in 0..width {
-            if advance(dfa, &mut states, [a[i], b[i], c[i], d[i]]) {
-                let state = states.into_iter().find(|&s| dfa.is_match(s)).unwrap();
-                return Some(dfa.longest(state));
-            }
-        }
-        None
+        // A witness can come from any lane, including its overlap.
+        scan_lanes(dfa, rest, overlap, |states, _, _, _| {
+            let state = states.iter().copied().find(|&s| dfa.is_match(s)).unwrap();
+            ControlFlow::Break(dfa.longest(state))
+        })
+        .break_value()
     }
 
     // Split only at changes of alphabet. No pattern can cross the cut.
@@ -337,43 +319,56 @@ impl PlainBlocks<'_> {
         if end - begin < MIN_LANE_BYTES {
             return false;
         }
-        let quarter = (end - begin) / 4;
-        let initial = 0;
-        let mut states = [initial; 4];
-        // Warm each lane with preceding bytes to preserve boundary matches.
-        for (lane, state) in states.iter_mut().enumerate() {
-            let start = begin + lane * quarter;
-            for &byte in &self.bytes[start.saturating_sub(self.overlap)..start] {
-                *state = self.dfa.next_state(*state, byte);
-            }
-        }
-        // Advance independent quarters together before handling the rare hits.
-        let (a, rest) = self.bytes[begin..end].split_at(quarter);
-        let (b, rest) = rest.split_at(quarter);
-        let (c, rest) = rest.split_at(quarter);
-        let (d, tail) = rest.split_at(quarter);
-        hits.counts = [0; 4];
-        for step in 0..quarter {
-            if !advance(self.dfa, &mut states, [a[step], b[step], c[step], d[step]]) {
-                continue;
-            }
-            for (lane, state) in states.iter().copied().enumerate() {
-                if self.dfa.is_match(state)
-                    && !hits.record(self.dfa, state, lane, lane * quarter + step + 1)
-                {
-                    return false;
+        let start = begin.saturating_sub(self.overlap);
+        hits.counts.fill(0);
+        scan_lanes(
+            self.dfa,
+            &self.bytes[start..end],
+            self.overlap,
+            |states, stride, overlap, step| {
+                for (lane, state) in states.iter().copied().enumerate() {
+                    // Only lane zero owns its prefix. Exclude bytes from the
+                    // previous block as well, including when the stride is zero.
+                    if !self.dfa.is_match(state) || (lane != 0 && step < overlap) {
+                        continue;
+                    }
+                    let pos = start + lane * stride + step + 1;
+                    if pos > begin && !hits.record(self.dfa, state, lane, pos - begin) {
+                        return ControlFlow::Break(());
+                    }
                 }
-            }
-        }
-        for (i, &byte) in tail.iter().enumerate() {
-            let state = self.dfa.next_state(states[3], byte);
-            states[3] = state;
-            if self.dfa.is_match(state) && !hits.record(self.dfa, state, 3, 4 * quarter + i + 1) {
-                return false;
-            }
-        }
-        true
+                ControlFlow::Continue(())
+            },
+        )
+        .is_continue()
     }
+}
+
+// Round the overlap up so equal-width lanes cover the entire slice.
+// Warm-up transitions run in parallel and the last lane ends at bytes.len().
+#[inline(never)]
+fn scan_lanes<B>(
+    dfa: &Dfa,
+    bytes: &[u8],
+    overlap: usize,
+    mut hit: impl FnMut(&[State; LANES], usize, usize, usize) -> ControlFlow<B>,
+) -> ControlFlow<B> {
+    let stride = bytes.len().saturating_sub(overlap) / LANES;
+    let width = bytes.len() - (LANES - 1) * stride;
+    let lanes: [&[u8]; LANES] = std::array::from_fn(|i| &bytes[i * stride..][..width]);
+    let mut states = [0; LANES];
+    #[expect(clippy::needless_range_loop)]
+    for step in 0..width {
+        let mut matched = false;
+        for i in 0..LANES {
+            states[i] = dfa.next_state(states[i], lanes[i][step]);
+            matched |= dfa.is_match(states[i]);
+        }
+        if matched {
+            hit(&states, stride, width - stride, step)?;
+        }
+    }
+    ControlFlow::Continue(())
 }
 
 #[cfg(test)]

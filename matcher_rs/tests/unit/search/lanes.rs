@@ -1,6 +1,7 @@
 use aho_corasick::{AhoCorasick, AhoCorasickKind};
 
 use super::super::{Backend, Index};
+use super::{BLOCK, LANES};
 use crate::{Matcher, Transform};
 
 #[test]
@@ -10,14 +11,14 @@ fn witness_tail_covers_overlap_and_lane_boundaries() {
     let index = Index::build(&words, false).unwrap();
     let max_len = words.iter().map(|w| w.len()).max().unwrap();
     let checked = 128usize;
-    for extra in 0..8 {
+    for extra in 0..LANES {
         let len = 4096 + extra;
         let rest_start = checked.saturating_sub(max_len - 1);
-        let stride = (len - rest_start - (max_len - 1)) / 4;
+        let stride = (len - rest_start - (max_len - 1)) / LANES;
         let mut boundaries = vec![checked, len];
-        boundaries.extend((1..4).map(|lane| rest_start + lane * stride));
-        let width = len - rest_start - 3 * stride;
-        boundaries.extend((0..3).map(|lane| rest_start + lane * stride + width));
+        boundaries.extend((1..LANES).map(|lane| rest_start + lane * stride));
+        let width = len - rest_start - (LANES - 1) * stride;
+        boundaries.extend((0..LANES - 1).map(|lane| rest_start + lane * stride + width));
         let miss = vec![b'~'; len];
         assert_eq!(index.witness_tail(&miss, checked), None);
         for boundary in boundaries {
@@ -119,6 +120,17 @@ fn ordered_blocks_match_reference_and_fallback() {
     assert!(index.plain_blocks(&"x".repeat(4095)).is_none());
     assert!(index.plain_blocks(&"x".repeat(4096)).is_some());
 
+    // With just one pattern length left, all lanes start at zero.
+    let head = "Z".repeat(4096);
+    let mut hits = super::LaneHits::empty();
+    assert!(
+        index
+            .plain_blocks(&head)
+            .unwrap()
+            .scan_block(0, 64, &mut hits)
+    );
+    assert_eq!(hits.iter().collect::<Vec<_>>(), [(words.len() - 1, 64)]);
+
     let mut docs = vec![
         "x".repeat(8192),
         // A 64-byte pattern leaves 63 bytes of overlap. The next
@@ -145,15 +157,38 @@ fn ordered_blocks_match_reference_and_fallback() {
             "~".repeat(32)
         ),
     ];
-    for extra in 0..=3 {
-        let len = 2 * 8192 + extra;
+    // Exercise every remainder and both sides of each lane's ownership
+    // boundary. A crossing word must be emitted once, in end order.
+    for extra in 0..LANES {
+        let len = BLOCK - LANES + extra;
+        let stride = (len - 63) / LANES;
+        let width = len - (LANES - 1) * stride;
         let mut bytes = vec![b'x'; len];
-        for boundary in [2048, 4096, 6144, 8192, 10240, 12288, 14336] {
-            bytes[boundary - 2..boundary + 4].copy_from_slice("中abc".as_bytes());
+        bytes[0] = b'a'; // Keep the prefix filter at offset zero.
+        for lane in 0..LANES - 1 {
+            let boundary = width + lane * stride;
+            if (lane + extra) % 2 == 0 {
+                bytes[boundary - 2..boundary + 4].copy_from_slice("中abc".as_bytes());
+            } else {
+                // The first end owned by the next lane needs all 63 warm-up bytes.
+                bytes[boundary - 63..=boundary].fill(b'Z');
+            }
         }
-        bytes[8192 - 32..8192 + 32].fill(b'Z');
-        // For tails of 1, 2 and 3 bytes this hit crosses the final
-        // boundary.
+        bytes[len - 4..].copy_from_slice(b"P119");
+        docs.push(String::from_utf8(bytes).unwrap());
+        // Cross a block boundary before a short final block.
+        docs.push(format!(
+            "a{}{}{}P119",
+            "x".repeat(BLOCK - 33),
+            "Z".repeat(64),
+            "a".repeat(28 + extra)
+        ));
+    }
+    for extra in 0..=3 {
+        let len = 2 * BLOCK + extra;
+        let mut bytes = vec![b'x'; len];
+        bytes[0] = b'a';
+        bytes[BLOCK - 32..BLOCK + 32].fill(b'Z');
         bytes[len - 4..].copy_from_slice(b"P119");
         docs.push(String::from_utf8(bytes).unwrap());
     }

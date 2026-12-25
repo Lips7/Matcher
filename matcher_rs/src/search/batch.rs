@@ -1,4 +1,19 @@
-use super::{Dfa, Hit, Index, MIN_BLOCK_BYTES, Start, dense::State, lanes::advance};
+use super::{Dfa, Hit, Index, MIN_BLOCK_BYTES, Start, dense::State};
+
+// Group independent loads and avoid short-circuiting the four match checks.
+#[inline(always)]
+fn advance(dfa: &Dfa, states: &mut [State; 4], bytes: [u8; 4]) -> bool {
+    *states = [
+        dfa.next_state(states[0], bytes[0]),
+        dfa.next_state(states[1], bytes[1]),
+        dfa.next_state(states[2], bytes[2]),
+        dfa.next_state(states[3], bytes[3]),
+    ];
+    dfa.is_match(states[0])
+        | dfa.is_match(states[1])
+        | dfa.is_match(states[2])
+        | dfa.is_match(states[3])
+}
 
 pub(crate) struct BatchDfa<'a> {
     dfa: &'a Dfa,
