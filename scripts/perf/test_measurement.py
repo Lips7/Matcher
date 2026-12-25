@@ -94,6 +94,48 @@ class MeasurementTests(unittest.TestCase):
             self.assertEqual(results, rows)
             self.assertIsNone(bench.previous(root, {"backend": "c"})[0])
 
+    def test_calibration_uses_process_medians_and_checks_every_proof(self):
+        key = ("matrix", "case", "find")
+        runs = [{key: (x, "aabb", [x] * 5)} for x in [10, 8, 90, 9, 11]]
+        reference = bench.calibrate(runs)
+        self.assertEqual(reference[key], (10, "aabb", [10, 8, 90, 9, 11]))
+        self.assertEqual(bench.noise(reference[key]), 10)
+        with self.assertRaisesRegex(ValueError, "five"):
+            bench.calibrate(runs[:4])
+        runs[-1][key] = (11, "abcd", [11] * 5)
+        with self.assertRaisesRegex(ValueError, "Proof changed"):
+            bench.calibrate(runs)
+
+    def test_pinned_reference_survives_ordinary_runs(self):
+        key = ("matrix", "case", "find")
+        rows = {key: (10, "aabb", [10] * 5)}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for stamp in ("1", "2", "3", "4"):
+                out = root / stamp
+                out.mkdir()
+                metadata = {
+                    "tier": "standard",
+                    "comparison": "baseline",
+                    "workload": {"cpu": "b" if stamp == "4" else "a"},
+                    "calibrated": stamp != "3",
+                }
+                bench.write_report(out, rows, {}, metadata)
+            self.assertEqual(bench.previous(root, {"cpu": "a"})[0], root / "2")
+
+    def test_screen_only_flags_disjoint_ranges(self):
+        key = ("matrix", "case", "find")
+        base = {key: (10, "aabb", [9, 10, 10, 10, 12])}
+        for x, expected in [
+            (12, "uncertain"),
+            (13, "check slower"),
+            (8, "check faster"),
+        ]:
+            rows = {key: (x, "aabb", [x] * 5)}
+            self.assertEqual(
+                bench.signal(key, rows, base, bench.compare(rows, base, True)), expected
+            )
+
     def test_paired_counterbalances_and_preserves_sign(self):
         calls = []
         candidate = 110

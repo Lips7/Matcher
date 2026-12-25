@@ -73,10 +73,20 @@ link to the corresponding release tag.
 
 Run `just check-corpus` to verify the complete development and holdout
 [benchmark data](data/README.md) without timing queries. The CI corpus job
-runs this separately from `just verify`. Standard benchmark baselines track
-`MATCHER_BENCH_QUERY` and `MATCHER_BENCH_SAMPLE_MS`. For `just bench-pair`,
-pass `--query` and `--sample-ms` explicitly. Rebuild both suite binaries
-after a fingerprint format change.
+runs this separately from `just verify`.
+
+Run `just bench-baseline` on an idle machine to pin a standard reference.
+It stores five independent runs and their per-row medians in
+`scripts/bench_records`. Use `just bench-baseline full` for full coverage.
+`just bench` compares with the latest compatible calibration, falling back
+to the last compatible run. Both `MATCHER_BENCH_QUERY` and
+`MATCHER_BENCH_SAMPLE_MS` affect compatibility.
+
+Treat a single comparison as a screen. Check absolute time alongside percent
+changes. For close calls run `just bench-pair BASE HEAD SUITE/CASE` with
+explicit `--query` and `--sample-ms` options. Pass the same binary twice
+to measure local noise. The paired runner alternates ABBA and BAAB for
+six blocks. Rebuild both binaries when the benchmark changes.
 
 Run `just test-quick` for the Rust core or `just test-rs` for the default,
 Serde and all-feature workspace suites, including doctests. `just verify`
