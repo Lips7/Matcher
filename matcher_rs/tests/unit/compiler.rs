@@ -30,13 +30,14 @@ fn evaluation_plan_selection() {
         plan(&[(raw, "alpha~beta")]),
         EvaluationPlan::SingleVeto("beta".into())
     );
-    for rule in [
-        "alpha&beta{0,1}",
-        "alpha~beta|gamma",
-        r"alpha~\bbeta",
-        "alpha~beta~gamma",
-    ] {
+    for rule in ["alpha&beta{0,1}", r"alpha~\bbeta"] {
         assert_eq!(plan(&[(raw, rule)]), EvaluationPlan::General);
+    }
+    for rule in ["alpha~beta|gamma", "alpha~beta~gamma"] {
+        assert!(matches!(
+            plan(&[(raw, rule)]),
+            EvaluationPlan::Masked { .. }
+        ));
     }
     assert_eq!(
         plan(&[(raw, "alpha&beta"), (Transform::NORMALIZE, "gamma&delta")]),

@@ -27,7 +27,7 @@ fn words(n: usize) -> Vec<String> {
 
 #[test]
 fn masked_limits_and_priorities() {
-    assert!(compile(&words(3)).rule_masks().is_none());
+    assert!(compile(&words(3)).rule_masks().is_some());
     assert!(compile(&words(4)).rule_masks().is_some());
     assert!(compile(&words(64)).rule_masks().is_some());
     assert!(compile(&words(65)).rule_masks().is_none());
@@ -210,4 +210,41 @@ fn masked_saturation_preserves_other_rules_and_groups() {
     let text = "p00 q00 p01 q01 p02 q02 p03 q03 v00 v01 v02 v03 ＥＸＴＲＡ";
     assert_eq!(multi.match_ids(text).to_vec(), [10]);
     assert!(multi.is_match(text));
+}
+
+#[test]
+fn small_rule_masks_preserve_vetoes_and_transformed_groups() {
+    let one = Matcher::builder()
+        .add_expression(0, Transform::NONE, "p&q~v~w")
+        .build()
+        .unwrap();
+    assert!(one.compiled.rule_masks().is_some());
+    assert_eq!(one.match_ids("p q").to_vec(), [0]);
+    assert!(one.match_ids("p q v").is_empty() && one.match_ids("p q w").is_empty());
+
+    let matcher = words(3)
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, rule)| {
+            b.add_expression(id as u32, Transform::NONE, rule)
+        })
+        .add_literal(10, Transform::NORMALIZE, "extra")
+        .build()
+        .unwrap();
+    let groups = &matcher.compiled.groups;
+    assert!(
+        groups
+            .iter()
+            .any(|g| g.pipeline == Transform::NONE && g.local_masks().is_some())
+    );
+    assert!(
+        groups
+            .iter()
+            .any(|g| g.pipeline == Transform::NORMALIZE && g.local_masks().is_none())
+    );
+    let mut ids = matcher
+        .match_ids("p00 q00 p01 q01 p02 q02 v00 ＥＸＴＲＡ")
+        .to_vec();
+    ids.sort_unstable();
+    assert_eq!(ids, [1, 2, 10]);
 }

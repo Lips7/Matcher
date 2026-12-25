@@ -44,7 +44,7 @@ impl Group {
     pub(super) fn rule_masks(&self) -> Option<RuleMasks> {
         let n = self.rules.len();
         debug_assert!(!self.segments.is_empty());
-        if !(4..=64).contains(&n) {
+        if !(1..=u64::BITS as usize).contains(&n) {
             return None;
         }
         // Segments are contiguous by local rule, with positives before vetoes.

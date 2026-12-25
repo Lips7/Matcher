@@ -26,8 +26,9 @@ impl AnchorPlan {
 impl Group {
     pub(super) fn anchor_plan(&self, parsed: &[Vec<crate::syntax::Segment>]) -> Option<AnchorPlan> {
         let max_fanout = self.dispatch.iter().map(|range| range.len()).max()?;
+        let anchor_limit = max_fanout / 4;
         // Every segment owns at least one posting. Anchors need exactly one.
-        if max_fanout < 8 || self.subscribers.len() != self.segments.len() {
+        if anchor_limit == 0 || self.subscribers.len() != self.segments.len() {
             return None;
         }
         let mut terms = vec![usize::MAX; self.segments.len()];
@@ -61,7 +62,7 @@ impl Group {
             terms.swap(start, anchor);
             let term = terms[start];
             anchor_offsets[term + 1] += 1;
-            if anchor_offsets[term + 1] > max_fanout / 4 {
+            if anchor_offsets[term + 1] > anchor_limit {
                 return None;
             }
         }

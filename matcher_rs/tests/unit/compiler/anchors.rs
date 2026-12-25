@@ -356,3 +356,20 @@ fn local_anchors_preserve_source_ranges_with_shared_delete_prefix() {
         assert!(matcher.find_all(&vetoed).is_empty());
     }
 }
+
+#[test]
+fn anchor_fanout_three_rejects_and_four_admits_distributed_anchors() {
+    for count in [3usize, 4] {
+        let matcher = (0..count)
+            .fold(Matcher::builder(), |b, id| {
+                b.add_expression(id as u32, Transform::NONE, format!("gate&key{id:02}~stop"))
+            })
+            .build()
+            .unwrap();
+        assert_eq!(matcher.compiled.anchor_plan().is_some(), count == 4);
+        let hit = matcher.find("gate key02").unwrap();
+        assert_eq!((hit.id, hit.start, hit.end), (2, 0, 10));
+        assert_eq!(matcher.find_all("gate key02").len(), 1);
+        assert!(matcher.find_all("gate key02 stop").is_empty());
+    }
+}
