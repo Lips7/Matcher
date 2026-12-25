@@ -50,7 +50,7 @@ fn visit_plain(
         }
         ControlFlow::Continue(())
     };
-    let base = if let Some(w) = rules.windows(text) {
+    let base = if let Some(w) = rules.windows(text, false) {
         let Err(base) = w.scan(rules.patterns(), text, |h| {
             if hit(h.pattern, h.start..h.end).is_break() {
                 0
@@ -150,7 +150,7 @@ impl PackedRules {
         text: &str,
         any: bool,
     ) -> Result<Option<crate::search::Hit>, usize> {
-        self.windows(text)
+        self.windows(text, !any)
             .ok_or(0usize)?
             .first(self.patterns(), text, any)
     }

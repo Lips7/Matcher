@@ -32,17 +32,21 @@ fn matcher(words: &[String]) -> Matcher {
 fn split_matches_literal_search_and_batches() {
     let words = words();
     let matcher = matcher(&words);
-    assert!(matches!(
-        matcher.compiled.plain_rules().unwrap().scan,
-        PlainIndex::Split(_)
-    ));
+    let rules = matcher.compiled.plain_rules().unwrap();
+    let PlainIndex::Split(split) = &rules.scan else {
+        panic!("expected split dictionary");
+    };
     let crossing = format!("{}qrstabcdefghijklmn", "x".repeat(504));
     let unicode = format!("🙂{}!abc中{} abc", words[3], words[80]);
     let overlap = format!("{}qrstabcdefghijklmn", "x".repeat(510));
     let frequent = format!("abc{}🙂", words[12]).repeat(1024);
+    assert!(rules.windows(&frequent, false).is_some());
+    assert!(split.joined.is_none());
+    let late = format!("{}{}{}", "ab中".repeat(4096), words[20], words[0]);
+    let burst = format!("{}{}{}", "_".repeat(8192), "abc".repeat(512), words[17]);
     let docs = [
-        &overlap, &frequent, "", &crossing, &unicode, "abc", "🙂", &words[40], "efg", &crossing,
-        &unicode,
+        &late, &burst, &overlap, &frequent, "", &crossing, &unicode, "abc", "🙂", &words[40],
+        "efg", &crossing, &unicode,
     ];
     let expected = |doc: &str| {
         let mut hits: Vec<_> = words
@@ -61,12 +65,14 @@ fn split_matches_literal_search_and_batches() {
         hits.sort_unstable();
         hits
     };
+    let first = matcher.batch_find(&docs);
     let batch = matcher.batch_find_all(&docs);
     let batch_ids = matcher.batch_match_ids(&docs);
     let batch_any = matcher.batch_find_any(&docs);
     let batch_exists = matcher.batch_is_match(&docs);
     for (i, doc) in docs.iter().enumerate() {
         let hits = expected(doc);
+        assert_eq!(first[i], matcher.find(doc));
         let ids: Vec<_> = hits.iter().map(|h| h.0).collect();
         let mut actual_ids = matcher.match_ids(doc);
         actual_ids.sort_unstable();
@@ -141,8 +147,7 @@ fn fragmented_runs_preserve_first_span_per_id_without_joint_table() {
     words.extend(["alpha", "beta", "gamma", "delta"].map(str::to_owned));
     words.sort_unstable();
     let refs = words.iter().map(String::as_str).collect::<Vec<_>>();
-    let mut split = super::SplitIndex::build(&refs, alphabet_boundary(&refs).unwrap()).unwrap();
-    split.joined = None;
+    let split = super::SplitIndex::build(&refs, alphabet_boundary(&refs).unwrap()).unwrap();
     assert!(!split.ascii.dfa().unwrap().filtered());
     let mut packed = String::new();
     let ends: Vec<_> = words

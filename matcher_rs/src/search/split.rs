@@ -28,11 +28,10 @@ impl SplitIndex {
         let (ascii, other) = words.split_at(split);
         let other = PrefixIndex::build_at(other, split)?;
         let ascii = Index::build(ascii, false).ok()?;
-        let joined = Index::lane_dfa(words);
         Some(Box::new(Self {
             ascii,
             other,
-            joined,
+            joined: None,
         }))
     }
 

@@ -39,7 +39,7 @@ fn window_offsets_tails_and_resume_match_literal_search() {
         .build()
         .unwrap();
     let rules = m.compiled.plain_rules().unwrap();
-    let window = rules.windows("abc").unwrap();
+    let window = rules.windows("abc", false).unwrap();
     assert!(window.max_offset > 0);
     // Every AAAA anchor survives the mask, but every fifth byte fails.
     // The suffix must include a later hit and retain its absolute span.
@@ -78,7 +78,11 @@ fn window_offsets_tails_and_resume_match_literal_search() {
         }
         texts.push(s);
     }
-    for n in [4095, 4096, 4097] {
+    let long = format!("{}{}abc", "🦀".repeat(2048), "AAAA_".repeat(100));
+    assert!(rules.windows(&long, true).is_some());
+    assert!(rules.windows(&long, false).is_none());
+    texts.push(long);
+    for n in [4095, 4096, 4097, 8191, 8192, 8193, 65536] {
         texts.push(format!("{}abc", "_".repeat(n - 3)));
     }
     let docs: Vec<_> = texts.iter().map(String::as_str).collect();

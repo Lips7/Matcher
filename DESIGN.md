@@ -89,6 +89,12 @@ the original scanner resumes at the first UTF-8 boundary at or after the
 unchecked anchor minus the largest offset. The ID bitmap suppresses duplicates
 in the overlap.
 
+On long inputs the four-lane DFA handles exhaustive and witness queries
+when one automaton covers the dictionary. Earliest-start queries prefer
+available windows to avoid rescanning positive blocks. A split dictionary
+builds a joint batch DFA only when it has no window index. Otherwise all
+batch rows share the window index and can resume with the split scanners.
+
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
 transition bytes to select a finder, DFA or double array. The DFA builder
 counts distinct prefixes and rounds the compressed alphabet to a power of

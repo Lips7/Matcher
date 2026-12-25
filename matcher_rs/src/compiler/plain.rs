@@ -71,7 +71,7 @@ impl PackedRules {
     ) -> Result<Self, MatcherError> {
         let patterns = specs.len() - derived.len();
         let literals: Vec<_> = specs[..patterns].iter().map(|s| s.text.as_ref()).collect();
-        let scan = PlainIndex::build(&literals)?;
+        let mut scan = PlainIndex::build(&literals)?;
         let eligible = match &scan {
             PlainIndex::Search { index, .. } if index.supports_windows() => true,
             PlainIndex::Split(_) => true,
@@ -82,6 +82,12 @@ impl PackedRules {
         } else {
             None
         };
+        // A split dictionary needs only one scanner spanning both alphabets.
+        if windows.is_none()
+            && let PlainIndex::Split(split) = &mut scan
+        {
+            split.joined = Index::lane_dfa(&literals);
+        }
         // Nominate each rule from its least shared positive term. Reuse
         // the frequency table as one-based posting heads.
         let mut heads = Vec::new();
@@ -158,11 +164,15 @@ impl PackedRules {
         }
     }
 
-    pub(crate) fn windows(&self, text: &str) -> Option<&crate::search::Windows> {
-        // Long inputs can use independent DFA lanes.
-        self.windows
-            .as_deref()
-            .filter(|_| text.len() < crate::search::MIN_BLOCK_BYTES)
+    pub(crate) fn windows(&self, text: &str, earliest: bool) -> Option<&crate::search::Windows> {
+        // A single DFA can scan long inputs in independent lanes. Windows
+        // avoid revisiting a positive block for earliest-start queries and
+        // avoid splitting mixed text into runs.
+        self.windows.as_deref().filter(|_| {
+            earliest
+                || text.len() < crate::search::MIN_BLOCK_BYTES
+                || matches!(self.scan, PlainIndex::Split(_))
+        })
     }
 
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
