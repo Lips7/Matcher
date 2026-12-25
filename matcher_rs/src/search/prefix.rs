@@ -21,10 +21,13 @@ impl Patterns<'_> {
 pub(crate) struct PrefixIndex {
     long_filter: bool,
     shared: Option<Box<memchr::memmem::Finder<'static>>>,
-    filter: Box<[u64]>,
+    tags: Box<[u8]>,
     heads: Box<[u32]>,
     next: Box<[u32]>,
 }
+
+const SHORT_TAG: u8 = 0b01;
+const LONG_TAG: u8 = 0b10;
 
 // Each byte with high nibble 1110 starts a three-byte UTF-8 scalar.
 // After clearing low nibbles, every nonzero lane is at least 16, so a
@@ -91,7 +94,7 @@ impl PrefixIndex {
             shared: (initials == 1).then(|| {
                 Box::new(memchr::memmem::Finder::new(&words[0].as_bytes()[..3]).into_owned())
             }),
-            filter: vec![0; size / 2].into_boxed_slice(),
+            tags: vec![0; size * 32].into_boxed_slice(),
             heads: vec![0; size * 16].into_boxed_slice(),
             // Global ordinals keep verification identical for split and pure indexes.
             next: vec![0; base + words.len()].into_boxed_slice(),
@@ -108,8 +111,11 @@ impl PrefixIndex {
             } else {
                 short
             };
+            // When the short key is the probe, long words share its slot. The tag
+            // routes a hit there through the long-key verifier as well.
+            let tag = if b.len() >= 9 { LONG_TAG } else { SHORT_TAG };
             let probe = if long_filter { key } else { short };
-            result.filter[probe / 64] |= 1 << (probe % 64);
+            result.tags[probe] |= tag;
             let bucket = key >> 1;
             let head = result.heads[bucket];
             if head != 0 {
@@ -128,13 +134,13 @@ impl PrefixIndex {
 
     #[inline(always)]
     fn hash(&self, key: u64) -> usize {
-        // The filter has two bits per bucket. Use the high bits for both.
-        let bits = self.filter.len().trailing_zeros() + 6;
+        // Two tag slots share a chain head. Both use the high hash bits.
+        let bits = self.tags.len().trailing_zeros();
         (key.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (64 - bits)) as usize
     }
 
-    fn possible(&self, hash: usize) -> u64 {
-        self.filter[hash / 64] & (1 << (hash % 64))
+    fn tags_at(&self, hash: usize) -> u8 {
+        self.tags[hash]
     }
 
     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
@@ -174,15 +180,17 @@ impl PrefixIndex {
         if bytes.len() >= 256 && bytes[0].is_ascii() && text.is_ascii() {
             return ControlFlow::Continue(());
         }
-        let mut verify = |pos: usize, short: usize| {
+        let mut verify = |pos: usize, key: usize, tags: u8| {
             let tail = &bytes[pos..];
-            let short = short >> 1;
-            let long = if WIDTH == 6 && tail.len() >= 9 {
+            let short_bucket = key >> 1;
+            let short_enabled = WIDTH == 6 && tags & SHORT_TAG != 0;
+            let long_enabled = tags & LONG_TAG != 0 && (WIDTH == 9 || tail.len() >= 9);
+            let long_bucket = if WIDTH == 6 && long_enabled {
                 self.hash(long_key(tail)) >> 1
             } else {
-                short
+                short_bucket
             };
-            for bucket in [short, long] {
+            let mut scan_bucket = |bucket| -> ControlFlow<B> {
                 let mut link = self.heads[bucket];
                 while link != 0 {
                     let id = (link - 1) as usize;
@@ -192,9 +200,13 @@ impl PrefixIndex {
                     }
                     link = self.next[id];
                 }
-                if short == long {
-                    break;
-                }
+                ControlFlow::Continue(())
+            };
+            if short_enabled {
+                scan_bucket(short_bucket)?;
+            }
+            if long_enabled && (!short_enabled || long_bucket != short_bucket) {
+                scan_bucket(long_bucket)?;
             }
             ControlFlow::Continue(())
         };
@@ -203,8 +215,9 @@ impl PrefixIndex {
         if let Some(shared) = &self.shared {
             for pos in shared.find_iter(&bytes[..bytes.len().saturating_sub(WIDTH - 3)]) {
                 let key = probe(&bytes[pos..]);
-                if self.possible(key) != 0 {
-                    verify(pos, key)?;
+                let tags = self.tags_at(key);
+                if tags != 0 {
+                    verify(pos, key, tags)?;
                 }
             }
             return ControlFlow::Continue(());
@@ -227,11 +240,11 @@ impl PrefixIndex {
                         probe(&block[i..])
                     }
                 });
-                let flags = keys.map(|key| self.possible(key));
-                if flags.into_iter().fold(0, |a, b| a | b) != 0 {
+                let tags = keys.map(|key| self.tags_at(key));
+                if tags.into_iter().fold(0u8, |a, b| a | b) != 0 {
                     for i in 0..3 {
-                        if flags[i] != 0 {
-                            verify(pos + i * 3, keys[i])?;
+                        if tags[i] != 0 {
+                            verify(pos + i * 3, keys[i], tags[i])?;
                         }
                     }
                 }
@@ -243,8 +256,9 @@ impl PrefixIndex {
                 let start = pos + mask.trailing_zeros() as usize / 8;
                 mask &= mask - 1;
                 let key = probe(&bytes[start..]);
-                if self.possible(key) != 0 {
-                    verify(start, key)?;
+                let tags = self.tags_at(key);
+                if tags != 0 {
+                    verify(start, key, tags)?;
                 }
             }
             pos += 8;
@@ -252,8 +266,9 @@ impl PrefixIndex {
         while pos + WIDTH <= bytes.len() {
             if bytes[pos] >> 4 == 14 {
                 let key = probe(&bytes[pos..]);
-                if self.possible(key) != 0 {
-                    verify(pos, key)?;
+                let tags = self.tags_at(key);
+                if tags != 0 {
+                    verify(pos, key, tags)?;
                 }
                 pos += 3;
             } else {

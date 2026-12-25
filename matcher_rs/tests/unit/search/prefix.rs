@@ -205,6 +205,61 @@ fn triple_starts_handles_borrows_and_lane_order() {
 }
 
 #[test]
+fn prefix_routes_cover_bucket_collision_and_short_tail() {
+    let mut words: Vec<_> = (0..123)
+        .map(|i| {
+            format!(
+                "{}{}",
+                char::from_u32(0x5000 + i).unwrap(),
+                char::from_u32(0x7000 + i).unwrap()
+            )
+        })
+        .collect();
+    words.extend(["一怀", "一怀詭", "中文", "中文词", "乙安终"].map(str::to_owned));
+    words.sort_unstable();
+    let refs: Vec<_> = words.iter().map(String::as_str).collect();
+    let index = PrefixIndex::build(&refs).unwrap();
+    assert!(!index.long_filter);
+    let bucket = |s: &str, l: &str| {
+        (
+            index.hash(super::short_key(s.as_bytes())) >> 1,
+            index.hash(super::long_key(l.as_bytes())) >> 1,
+        )
+    };
+    let mut packed = String::new();
+    let ends: Vec<_> = words
+        .iter()
+        .map(|word| {
+            packed.push_str(word);
+            packed.len() as u32
+        })
+        .collect();
+    let patterns = super::Patterns {
+        text: &packed,
+        ends: &ends,
+    };
+    let id = |word: &str| words.binary_search_by(|w| w.as_str().cmp(word)).unwrap();
+    for (short, long, collide) in [("一怀", "一怀詭", true), ("中文", "中文词", false)] {
+        let (short_bucket, long_bucket) = bucket(short, long);
+        assert_eq!(short_bucket == long_bucket, collide);
+        let mut got = Vec::new();
+        let _ = index.visit(patterns, long, |id, span| {
+            got.push((id, span));
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        assert_eq!(
+            got,
+            vec![(id(short), 0..short.len()), (id(long), 0..long.len())]
+        );
+        assert_eq!(
+            index.first(patterns, long).map(|hit| hit.pattern),
+            Some(id(short))
+        );
+    }
+    assert!(index.first(patterns, "乙安").is_none());
+}
+
+#[test]
 fn split_prefix_bounds_collision_chains() {
     let mut words: Vec<_> = (0x5000..0x5100)
         .map(|n| format!("{}文", char::from_u32(n).unwrap()))
