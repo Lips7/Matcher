@@ -116,6 +116,9 @@ impl Runner<'_> {
         println!("{suite}\t{case}\t{query}\t{median:.4}\t{proof:016x}\t{samples:?}");
         self.ran.set(true);
     }
+    fn wants(&self, query: &str) -> bool {
+        self.query.as_deref().is_none_or(|wanted| wanted == query)
+    }
     fn bench_docs(
         &self,
         suite: &str,
@@ -125,7 +128,7 @@ impl Runner<'_> {
         docs: usize,
         run: &mut dyn FnMut() -> usize,
     ) {
-        if self.query.as_deref().is_some_and(|wanted| wanted != query) {
+        if !self.wants(query) {
             return;
         }
         if let Some((wanted, profiler)) = &self.profile {
@@ -141,7 +144,7 @@ impl Runner<'_> {
 
     fn build_timed(&self, dict: Dictionary<'_>) -> (Matcher, [u128; 5], u64) {
         let (matcher, times) = match &self.profile {
-            _ if self.focus.verify || self.query.is_some() => (dict.build(), [0; 5]),
+            _ if self.focus.verify || !self.wants("build") => (dict.build(), [0; 5]),
             Some((query, profiler)) if query == "build" => {
                 self.ran.set(true);
                 (profiler.build(&|| dict.build()), [0; 5])
@@ -153,7 +156,7 @@ impl Runner<'_> {
         (matcher, times, digest)
     }
     fn build_row(&self, suite: &str, case: &str, ns: [u128; 5], proof: u64) {
-        if self.profile.is_none() && self.query.is_none() {
+        if self.profile.is_none() && self.wants("build") {
             self.row(suite, case, "build", proof, ns.map(|x| x as f64));
         }
     }
