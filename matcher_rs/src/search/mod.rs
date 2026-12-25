@@ -17,6 +17,7 @@ mod plan;
 mod prefix;
 mod split;
 mod start;
+mod window;
 mod xor;
 use backend::Backend;
 pub(crate) use batch::BatchDfa;
@@ -30,6 +31,7 @@ use literal::failure_links;
 pub(crate) use prefix::{Patterns, PrefixIndex};
 pub(crate) use split::{SplitIndex, alphabet_boundary};
 use start::Start;
+pub(crate) use window::Windows;
 
 pub(crate) enum Index {
     Literal {

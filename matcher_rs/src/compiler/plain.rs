@@ -41,6 +41,7 @@ pub(crate) struct Derived {
 }
 
 pub(crate) struct PackedRules {
+    windows: Option<Box<crate::search::Windows>>,
     pub(crate) derived: Vec<Derived>,
     pub(crate) heads: Vec<u32>,
     pub(crate) scan: PlainIndex,
@@ -71,6 +72,16 @@ impl PackedRules {
         let patterns = specs.len() - derived.len();
         let literals: Vec<_> = specs[..patterns].iter().map(|s| s.text.as_ref()).collect();
         let scan = PlainIndex::build(&literals)?;
+        let eligible = match &scan {
+            PlainIndex::Search { index, .. } if index.supports_windows() => true,
+            PlainIndex::Split(_) => true,
+            _ => false,
+        };
+        let windows = if eligible && derived.is_empty() {
+            crate::search::Windows::build(&literals).map(Box::new)
+        } else {
+            None
+        };
         // Nominate each rule from its least shared positive term. Reuse
         // the frequency table as one-based posting heads.
         let mut heads = Vec::new();
@@ -126,6 +137,7 @@ impl PackedRules {
             ids,
             literals,
             ends,
+            windows,
         })
     }
 
@@ -144,6 +156,13 @@ impl PackedRules {
         } else {
             self.competing()
         }
+    }
+
+    pub(crate) fn windows(&self, text: &str) -> Option<&crate::search::Windows> {
+        // Long inputs can use independent DFA lanes.
+        self.windows
+            .as_deref()
+            .filter(|_| text.len() < crate::search::MIN_BLOCK_BYTES)
     }
 
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {

@@ -243,17 +243,20 @@ impl Compiled {
 
     pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
         if let Some(rules) = self.plain_rules() {
-            return match &rules.scan {
-                PlainIndex::Split(s) => s.first(rules.patterns(), text),
-                PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
-                PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
-                PlainIndex::Search { index, .. } => index.plain_first(text),
-            }
-            .map(|hit| Match {
-                id: rules.id(hit.pattern),
-                start: hit.start,
-                end: hit.end,
-            });
+            return rules
+                .windows(text)
+                .and_then(|w| w.first(rules.patterns(), text, false))
+                .unwrap_or_else(|| match &rules.scan {
+                    PlainIndex::Split(s) => s.first(rules.patterns(), text),
+                    PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
+                    PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
+                    PlainIndex::Search { index, .. } => index.plain_first(text),
+                })
+                .map(|hit| Match {
+                    id: rules.id(hit.pattern),
+                    start: hit.start,
+                    end: hit.end,
+                });
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()

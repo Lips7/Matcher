@@ -40,7 +40,7 @@ fn visit_plain(
     }
     let mut seen = Seen::new(rules.len(), bitmap);
     let mut delivered = 0;
-    let hit = |id, span| {
+    let mut hit = |id, span| {
         if seen.insert(id) {
             delivered += 1;
             emit(rules.id(id), span);
@@ -50,6 +50,19 @@ fn visit_plain(
         }
         ControlFlow::Continue(())
     };
+    // Replay is safe: each delivered pattern already has its earliest
+    // span, and the same bitmap suppresses duplicate callbacks.
+    if let Some(w) = rules.windows(text)
+        && w.scan(rules.patterns(), text, |h| {
+            if hit(h.pattern, h.start..h.end).is_break() {
+                0
+            } else {
+                usize::MAX
+            }
+        })
+    {
+        return;
+    }
     scan_plain(rules, text, hit);
 }
 
@@ -132,6 +145,12 @@ impl PackedRules {
     // witness query has to translate a pattern number to a rule ID.
     #[inline]
     fn any_pattern(&self, text: &str) -> Option<usize> {
+        if let Some(v) = self
+            .windows(text)
+            .and_then(|w| w.first(self.patterns(), text, true))
+        {
+            return v.map(|h| h.pattern);
+        }
         match &self.scan {
             PlainIndex::Split(s) => s.any(self.patterns(), text),
             PlainIndex::Prefix(prefix) => {

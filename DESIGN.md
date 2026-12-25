@@ -78,6 +78,13 @@ entirely ASCII or entirely non-ASCII. Exhaustive queries can scan runs, use a
 joint DFA or make two passes when runs are fragmented. Each ID belongs to one
 scanner, so two passes preserve its earliest occurrence.
 
+For selective literal dictionaries, [independent windows](matcher_rs/src/search/window.rs)
+probe eight overlapping starts at once. Each literal uses one anchor chosen
+by trigram frequency and bucket size. Exact verification preserves the first
+span per ID. Earliest-match queries also account for the largest anchor offset.
+A dictionary sample estimates verification cost. If the text exceeds the
+budget, the original scanner replays it with the same ID bitmap.
+
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
 transition bytes to select a finder, DFA or double array. The DFA builder
 counts distinct prefixes and rounds the compressed alphabet to a power of
