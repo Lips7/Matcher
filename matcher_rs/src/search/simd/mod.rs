@@ -61,6 +61,10 @@ mod fixed {
             (Bytes::LANES > 1).then_some(Self(()))
         }
 
+        pub(in crate::search) fn multiplier(self) -> u8 {
+            MULTIPLIER
+        }
+
         pub(in crate::search) fn rows(self) -> usize {
             if cfg!(target_arch = "aarch64") {
                 64
@@ -81,8 +85,8 @@ mod fixed {
     }
 }
 
-// NEON has a byte multiply-add. On shuffle-based targets x - 3*y
-// needs only byte arithmetic and has the same low four bits.
+// Default pair hash. NEON can multiply-add directly. SSSE3, VBMI and
+// Wasm use x - 3*y. AVX2 selects x + y for both table sizes.
 pub(super) const MULTIPLIER: u8 = if cfg!(target_arch = "aarch64") {
     13
 } else {

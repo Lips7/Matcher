@@ -174,3 +174,26 @@ fn shared_prefix_sample_selects_a_scanner_without_discarding_late_matches() {
         assert_eq!(matcher.match_ids(&text), [31]);
     }
 }
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[test]
+fn avx2_falls_back_to_wider_tables_when_the_small_filter_saturates() {
+    use super::{Entry, pairs};
+    use crate::search::simd::Backend;
+    let Some(cpu) = Backend::supported().find(|b| b.rows() == 32) else {
+        return;
+    };
+    let entries: Vec<_> = (0..96)
+        .map(|id| Entry {
+            edges: [0; 2],
+            bytes: u32::from_le_bytes([id as u8; 4]),
+            pattern: id,
+            offset: 0,
+            len: 4,
+        })
+        .collect();
+    for (size, rows) in [(32, Some(16)), (48, Some(32)), (64, Some(32)), (96, None)] {
+        let masks = pairs::build(&entries[..size], cpu);
+        assert_eq!(masks.map(|m| m.backend.rows()), rows, "size={size}");
+    }
+}

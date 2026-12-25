@@ -3,9 +3,9 @@ use super::{Block, ControlFlow, MULTIPLIER, Table};
 // The scalar implementation serves as an oracle at every table width.
 // Without vector instructions detect() declines the optional index.
 #[derive(Clone, Copy)]
-pub(super) struct Scalar<const ROWS: usize>(u8);
+pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
 
-impl<const ROWS: usize> Block for Scalar<ROWS> {
+impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
     const LANES: usize = 1;
 
     fn load(bytes: &[u8]) -> Self {
@@ -18,7 +18,7 @@ impl<const ROWS: usize> Block for Scalar<ROWS> {
         Self(lo[(self.0 & 15) as usize] & hi[(self.0 >> 4) as usize])
     }
     fn pair(self, other: Self, table: &Table) -> Self {
-        let row = self.0.wrapping_add(other.0.wrapping_mul(MULTIPLIER));
+        let row = self.0.wrapping_add(other.0.wrapping_mul(MUL));
         Self(table[usize::from(row) & (ROWS - 1)])
     }
     fn member(self, other: Self, table: &Table) -> Self {

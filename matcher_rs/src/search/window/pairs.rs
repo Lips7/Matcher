@@ -17,7 +17,19 @@ pub(super) fn backend(len: usize) -> Option<simd::Backend> {
 }
 
 pub(super) fn build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    if let Some(slim) = backend.slim()
+        && entries.len() <= 3 * slim.rows()
+        && let Some(masks) = try_build(entries, slim)
+    {
+        return Some(masks);
+    }
+    try_build(entries, backend)
+}
+
+fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
     let rows = backend.rows();
+    let multiplier = backend.multiplier();
     let mut masks = [[0u8; 64]; 5];
     // Bit zero represents triples. Accept every fourth byte in that
     // bucket without weakening either test for the longer words.
@@ -34,8 +46,7 @@ pub(super) fn build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Mas
             .iter_mut()
             .zip([(a, b), (b, c), (c, a), (c, d), (d, b)])
         {
-            table[usize::from(x.wrapping_add(y.wrapping_mul(simd::MULTIPLIER))) & (rows - 1)] |=
-                bit;
+            table[usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1)] |= bit;
         }
     }
     // Under uniform independent lookups the product of the five column

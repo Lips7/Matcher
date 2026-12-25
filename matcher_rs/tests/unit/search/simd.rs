@@ -17,10 +17,11 @@ fn compare<P: Probe>(backend: Backend, probe: &P, bytes: &[u8]) {
         ControlFlow::<()>::Continue(())
     };
     let covered = &bytes[..bytes.len().min(tail + P::EXTRA)];
-    let end = match backend.rows() {
-        16 => scan::<Scalar<16>, _, _>(probe, covered, collect),
-        32 => scan::<Scalar<32>, _, _>(probe, covered, collect),
-        64 => scan::<Scalar<64>, _, _>(probe, covered, collect),
+    let end = match (backend.rows(), backend.multiplier()) {
+        (16, 1) => scan::<Scalar<16, 1>, _, _>(probe, covered, collect),
+        (16, _) => scan::<Scalar<16>, _, _>(probe, covered, collect),
+        (32, 1) => scan::<Scalar<32, 1>, _, _>(probe, covered, collect),
+        (64, _) => scan::<Scalar<64>, _, _>(probe, covered, collect),
         _ => unreachable!(),
     };
     assert_eq!(end, ControlFlow::Continue(tail));

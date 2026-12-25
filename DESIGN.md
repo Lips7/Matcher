@@ -90,7 +90,7 @@ the target features. Without SIMD the planner skips the optional filters.
 | Backend | Starts per block | Byte-pair table rows | Literal count considered |
 | --- | ---: | ---: | ---: |
 | SSSE3 or Wasm SIMD128 | 16 | 16 | 17–48 |
-| AVX2 | 32 | 32 | 17–96 |
+| AVX2 | 32 | 16 or 32 | 17–48 or 17–96 |
 | Little-endian AArch64 NEON | 16 | 64 | 17–192 |
 | AVX-512 VBMI and BW | 64 | 64 | 17–192 |
 
@@ -99,11 +99,18 @@ per literal by trigram frequency and bucket size. For anchor `abcd`, the
 [byte-pair filter](matcher_rs/src/search/window/pairs.rs) intersects bucket
 masks for `ab`, `bc`, `ca`, `cd` and `db`. A match must keep its bucket bit
 in every mask. Triples reserve a bit that accepts any fourth byte.
-NEON indexes by `x + 13y` and the other backends by `x - 3y`, modulo
-the row count. A narrower table increases collisions without losing hits.
+NEON indexes by `x + 13y`, AVX2 by `x + y`, and the remaining backends
+by `x - 3y`, modulo the row count. Collisions only add candidates.
 The compiler sums the products of the five mask densities per bucket.
 It requires an estimate below 1/48 and checks actual probe density
 during the scan. Scalar windows probe eight overlapping starts at once.
+
+AVX2 tries 16 rows first for up to 48 literals. Replicating the table
+in both 128-bit halves gives one shuffle per pair. If the estimate is
+too high or the dictionary is larger, the compiler tries 32 rows with
+two shuffles and a blend per pair. Both loops test for an empty intersection
+before extracting candidate positions. The CPU and table layout are fixed
+before scanning.
 
 Exact verification preserves the first span per ID. Earliest-match queries
 also account for the largest anchor offset.

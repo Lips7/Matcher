@@ -11,6 +11,7 @@ pub(in crate::search) struct Backend(Width);
 enum Width {
     Ssse3,
     Avx2,
+    Avx2Slim,
     Vbmi,
 }
 
@@ -20,8 +21,8 @@ impl Backend {
     }
 
     #[inline]
-    pub(super) fn supported() -> impl Iterator<Item = Self> {
-        [Width::Vbmi, Width::Avx2, Width::Ssse3]
+    pub(in crate::search) fn supported() -> impl Iterator<Item = Self> {
+        [Width::Vbmi, Width::Avx2, Width::Avx2Slim, Width::Ssse3]
             .into_iter()
             .filter(|width| match width {
                 Width::Vbmi => {
@@ -29,15 +30,28 @@ impl Backend {
                         && is_x86_feature_detected!("avx512bw")
                         && is_x86_feature_detected!("avx512f")
                 }
-                Width::Avx2 => is_x86_feature_detected!("avx2"),
+                Width::Avx2 | Width::Avx2Slim => is_x86_feature_detected!("avx2"),
                 Width::Ssse3 => is_x86_feature_detected!("ssse3"),
             })
             .map(Self)
     }
 
+    // Both AVX2 layouts scan 32 starts. A 16-row table needs only
+    // one shuffle when the same table is broadcast into both halves.
+    pub(in crate::search) fn slim(self) -> Option<Self> {
+        matches!(self.0, Width::Avx2).then_some(Self(Width::Avx2Slim))
+    }
+
+    pub(in crate::search) fn multiplier(self) -> u8 {
+        match self.0 {
+            Width::Avx2 | Width::Avx2Slim => 1,
+            _ => super::MULTIPLIER,
+        }
+    }
+
     pub(in crate::search) fn rows(self) -> usize {
         match self.0 {
-            Width::Ssse3 => 16,
+            Width::Ssse3 | Width::Avx2Slim => 16,
             Width::Avx2 => 32,
             Width::Vbmi => 64,
         }
@@ -52,9 +66,10 @@ impl Backend {
         // SAFETY: supported checked the ISA before constructing this token.
         unsafe {
             match self.0 {
-                Width::Ssse3 => ssse3(probe, bytes, visit),
-                Width::Avx2 => avx2(probe, bytes, visit),
-                Width::Vbmi => vbmi(probe, bytes, visit),
+                Width::Ssse3 => ssse3::<false, _>(probe, bytes, visit),
+                Width::Avx2 => avx2::<false, _>(probe, bytes, visit),
+                Width::Avx2Slim => avx2::<true, _>(probe, bytes, visit),
+                Width::Vbmi => vbmi::<false, _>(probe, bytes, visit),
             }
         }
     }
@@ -64,17 +79,17 @@ impl Backend {
 // The broadcast shuffle always uses one 16-byte table per 128-bit lane.
 macro_rules! kernel {
     ($name:ident, $feature:literal, $v:ty, $lanes:literal,
-     $splat:ident, $add:ident, $sub:ident, $and:ident, $shr:ident,
+     $splat:ident, $hash:expr, $and:ident, $shr:ident,
      $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr) => {
         #[target_feature(enable = $feature)]
-        unsafe fn $name<B>(
+        unsafe fn $name<const SLIM: bool, B>(
             probe: &impl Probe,
             bytes: &[u8],
             visit: impl FnMut(usize, u8) -> ControlFlow<B>,
         ) -> ControlFlow<B, usize> {
             #[derive(Clone, Copy)]
-            struct Bytes($v);
-            impl Block for Bytes {
+            struct Bytes<const SLIM: bool>($v);
+            impl<const SLIM: bool> Block for Bytes<SLIM> {
                 const LANES: usize = $lanes;
                 #[inline(always)]
                 fn load(bytes: &[u8]) -> Self {
@@ -100,8 +115,8 @@ macro_rules! kernel {
                 fn pair(self, other: Self, table: &Table) -> Self {
                     // SAFETY: this block is local to the detected ISA.
                     unsafe {
-                        let hash = $sub($sub(self.0, other.0), $add(other.0, other.0));
-                        Self(($lookup)(Self::load(table).0, hash))
+                        let hash = ($hash)(self.0, other.0);
+                        Self(($lookup)(Self::load(table).0, hash, SLIM))
                     }
                 }
                 #[inline(always)]
@@ -109,7 +124,7 @@ macro_rules! kernel {
                     // SAFETY: this block is local to the detected ISA.
                     unsafe {
                         let bit = $shuffle(($broadcast)(&BITS), $and(other.0, $splat(7)));
-                        let row = ($lookup)(Self::load(table).0, self.0);
+                        let row = ($lookup)(Self::load(table).0, self.0, SLIM);
                         let valid = ($eq)($and(self.0, $splat(-64)), $splat(-128));
                         Self($and(valid, ($eq)($and(row, bit), bit)))
                     }
@@ -133,7 +148,7 @@ macro_rules! kernel {
                     ControlFlow::Continue(())
                 }
             }
-            super::scan::<Bytes, _, _>(probe, bytes, visit)
+            super::scan::<Bytes<SLIM>, _, _>(probe, bytes, visit)
         }
     };
 }
@@ -144,13 +159,12 @@ kernel!(
     __m128i,
     16,
     _mm_set1_epi8,
-    _mm_add_epi8,
-    _mm_sub_epi8,
+    |x, y| _mm_sub_epi8(_mm_sub_epi8(x, y), _mm_add_epi8(y, y)),
     _mm_and_si128,
     _mm_srli_epi16,
     _mm_shuffle_epi8,
     |t: &[u8; 16]| _mm_loadu_si128(t.as_ptr().cast()),
-    |t, x| _mm_shuffle_epi8(t, _mm_and_si128(x, _mm_set1_epi8(15))),
+    |t, x, _| _mm_shuffle_epi8(t, _mm_and_si128(x, _mm_set1_epi8(15))),
     _mm_cmpeq_epi8,
     |v| !(_mm_movemask_epi8(_mm_cmpeq_epi8(v, _mm_setzero_si128())) as u16)
 );
@@ -162,25 +176,33 @@ kernel!(
     32,
     _mm256_set1_epi8,
     _mm256_add_epi8,
-    _mm256_sub_epi8,
     _mm256_and_si256,
     _mm256_srli_epi16,
     _mm256_shuffle_epi8,
     |t: &[u8; 16]| _mm256_broadcastsi128_si256(_mm_loadu_si128(t.as_ptr().cast())),
-    |t, x| {
+    |t, x, slim| {
         // The low nibble selects one byte in each half. Bit four
         // selects the half, independently for each output byte.
         let lo = _mm256_permute2x128_si256::<0>(t, t);
-        let hi = _mm256_permute2x128_si256::<0x11>(t, t);
         let index = _mm256_and_si256(x, _mm256_set1_epi8(15));
+        let low = _mm256_shuffle_epi8(lo, index);
+        if slim {
+            return low;
+        }
+        let hi = _mm256_permute2x128_si256::<0x11>(t, t);
         _mm256_blendv_epi8(
-            _mm256_shuffle_epi8(lo, index),
+            low,
             _mm256_shuffle_epi8(hi, index),
             _mm256_slli_epi16::<3>(x),
         )
     },
     _mm256_cmpeq_epi8,
-    |v| !(_mm256_movemask_epi8(_mm256_cmpeq_epi8(v, _mm256_setzero_si256())) as u32)
+    // Skip the byte comparison and movemask on empty blocks.
+    |v| if _mm256_testz_si256(v, v) != 0 {
+        0u32
+    } else {
+        !(_mm256_movemask_epi8(_mm256_cmpeq_epi8(v, _mm256_setzero_si256())) as u32)
+    }
 );
 
 kernel!(
@@ -189,13 +211,12 @@ kernel!(
     __m512i,
     64,
     _mm512_set1_epi8,
-    _mm512_add_epi8,
-    _mm512_sub_epi8,
+    |x, y| _mm512_sub_epi8(_mm512_sub_epi8(x, y), _mm512_add_epi8(y, y)),
     _mm512_and_si512,
     _mm512_srli_epi16,
     _mm512_shuffle_epi8,
     |t: &[u8; 16]| _mm512_broadcast_i32x4(_mm_loadu_si128(t.as_ptr().cast())),
-    |t, x| _mm512_permutexvar_epi8(x, t),
+    |t, x, _| _mm512_permutexvar_epi8(x, t),
     |x, y| _mm512_movm_epi8(_mm512_cmpeq_epi8_mask(x, y)),
     |v| _mm512_cmpneq_epi8_mask(v, _mm512_setzero_si512())
 );
