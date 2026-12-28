@@ -73,38 +73,41 @@ def load(path, held_panel):
     return rows
 
 
+def expected_apis(suite):
+    serial = SERIAL | {"find_any"}
+    if suite.startswith("panel"):
+        return serial
+    batch = BATCH | {"batch_find_any"}
+    if suite == "batch":
+        return batch
+    serial |= {"build", "match_ids", "find_all"}
+    return serial if suite == "matrix" else serial | batch
+
+
 def compare(before, after, held_panel=False):
     a, b = load(before, held_panel), load(after, held_panel)
     if a.keys() != b.keys():
         raise ValueError(f"Unpaired rows: {sorted(a.keys() ^ b.keys())[:3]}")
     groups = defaultdict(list)
+    cases = defaultdict(set)
     for key, (metadata, units, ir, trace) in a.items():
         if metadata != b[key][0]:
             raise ValueError(f"Different workload or result for {key}")
         change = Change(*key, units, ir, b[key][2], (trace, b[key][3]))
         groups[change.suite, change.mode].append(change)
-    for (suite, mode), rows in groups.items():
-        required = {
-            "build": {"build"},
-            "batch": BATCH | {"batch_find_any"},
-            "serial": SERIAL | {"find_any"},
-        }[mode]
-        if mode == "serial" and not suite.startswith("panel"):
-            required |= {"match_ids", "find_all"}
-        cases = defaultdict(set)
-        for row in rows:
-            cases[row.case].add(row.api)
-        for case, apis in cases.items():
-            if apis != required:
-                raise ValueError(
-                    f"Unexpected API set for {suite}/{case}/{mode}: {apis ^ required}"
-                )
+        cases[change.suite, change.case].add(change.api)
+    for (suite, case), apis in cases.items():
+        missing_or_extra = apis ^ expected_apis(suite)
+        if missing_or_extra:
+            raise ValueError(
+                f"Unexpected API set for {suite}/{case}: {missing_or_extra}"
+            )
     return groups
 
 
 def report(groups, detail):
     print(
-        "suite\tmode\tprimary\tgeomean\tmedian\tall\tdown>5%\tup>5%\tworst\tworst_case/api\tdelta_Ir/unit"
+        "suite\tmode\tprimary\tgeomean\tmedian\tall\tdown>5%\tup>5%\tworst\tworst_case/api\tworst_delta_Ir/unit"
     )
     for (suite, mode), rows in sorted(groups.items()):
         ratios = [r.ratio for r in rows if r.api in PRIMARY]

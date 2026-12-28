@@ -79,3 +79,8 @@ class FixedWorkTests(unittest.TestCase):
             "cfn=(5) 0xabcdef\ncalls=1 0\n0 7\n0 1\nob=(4)\nfn=(5)\n0 7\n"
         )
         self.assertEqual(work.self_costs(self.a, 10), {"???": 3, "??? (libc.so.6)": 7})
+
+    def test_matching_build_only_files_are_incomplete(self):
+        self.a.write_text(self.header + "matrix\tcase\tbuild\t1\tcafe\t160\n")
+        with self.assertRaises(ValueError):
+            work.compare(self.a, self.a)
