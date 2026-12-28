@@ -1,0 +1,24 @@
+diff --git a/matcher_rs/src/query/literals/mod.rs b/matcher_rs/src/query/literals/mod.rs
+index c376d52..e68ce99 100644
+--- a/matcher_rs/src/query/literals/mod.rs
++++ b/matcher_rs/src/query/literals/mod.rs
+@@ -146,7 +146,18 @@ impl Group {
+         let mut scan = |input: &str| {
+             self.search_pipeline(input)
+                 .with_literal_view(input, |view| {
+-                    self.scan_patterns(view, |pattern, _| visit(self.literal_hit(pattern)))
++                    // IDs only need a set. Report the index and the mapped
++                    // tokens independently, without merging source ranges.
++                    self.index.group_ids(view, false, |id| visit(self.literal_hit(id)))?;
++                    if let Some(tokens) = self.romanized_tokens() {
++                        for (_, mut mask) in tokens.hits(view) {
++                            while mask != 0 {
++                                visit(self.literal_hit(mask.trailing_zeros() as usize))?;
++                                mask &= mask - 1;
++                            }
++                        }
++                    }
++                    ControlFlow::Continue(())
+                 })
+         };
+         // Only a complete set of proofs can stop at the cut: a match may span it.

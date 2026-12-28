@@ -1,0 +1,46 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 3d0fb66..297b30a 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -113,7 +113,7 @@ impl BatchDfa<'_> {
+         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
+     ) {
+         let dfa = self.dfa;
+-        let initial = dfa.cursor();
++
+         let mut pending = texts
+             .iter()
+             .enumerate()
+@@ -126,7 +126,7 @@ impl BatchDfa<'_> {
+                 };
+                 Some((id, text.as_bytes()))
+             });
+-        let mut cursors = [initial; 4];
++        let mut cursors = [dfa.cursor(); 4];
+         let mut ids = [0; 4];
+         let mut bytes: [&[u8]; 4] = [&[]; 4];
+         loop {
+@@ -135,7 +135,7 @@ impl BatchDfa<'_> {
+                     continue;
+                 }
+                 if let Some((id, text)) = pending.next() {
+-                    cursors[lane] = initial;
++                    cursors[lane].reset();
+                     ids[lane] = id;
+                     bytes[lane] = text;
+                 } else {
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 7978f2d..5741cc2 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -47,6 +47,10 @@ pub(super) struct Cursor<'a, const GENERAL: bool> {
+ }
+ 
+ impl<const GENERAL: bool> Cursor<'_, GENERAL> {
++    pub(super) fn reset(&mut self) {
++        self.state = 0;
++    }
++
+     #[inline]
+     pub(super) fn advance(&mut self, b: u8) -> State {
+         let table = self.table;

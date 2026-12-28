@@ -1,0 +1,12 @@
+corpus-dev/zh-short-literal-4096/is_match
+corpus-dev/mixed-medium-literal-2048/find_all_into
+corpus-dev/en-long-normalize-1024/find
+corpus-dev/bank-compound/match_ids_into
+corpus-dev/zh-short-normalize/find
+varied/mixed-fold-2048/find_all_into
+varied/han-fold-2048/match_ids_into
+varied/cyrillic-compound-32/batch_find
+varied/ascii-literal-2048/batch_match_ids
+batch/short-hit-512/batch_is_match
+mixed-rules/32768-t100-sparse/batch_match_ids
+matrix/fanout-specialized-hit-256/find_all

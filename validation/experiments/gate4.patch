@@ -1,0 +1,73 @@
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index a4a8286..a450662 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -22,6 +22,8 @@ pub(super) struct Mapping {
+     policy: MappingPolicy,
+     deletes: bool,
+     pub(super) flag: Transform,
++    // Contextual mappings may also consume keys from a second stage.
++    keys: Transform,
+     top: &'static [[u8; 2]],
+     pages: &'static [[u8; 2]],
+     offsets: &'static [[u8; 4]],
+@@ -97,6 +99,7 @@ pub(crate) fn emoji_deletion(text: &str) -> bool {
+ 
+ pub(super) static ROMANIZE_COMPACT: Mapping = Mapping {
+     flag: Transform::ROMANIZE_COMPACT,
++    keys: Transform::ROMANIZE_COMPACT,
+     policy: MappingPolicy::Compact,
+     ..ROMANIZE
+ };
+@@ -115,6 +118,7 @@ pub(super) static DIGIT: Mapping = mapping!("digit", Transform::DIGIT);
+ // names are still rendered by the final stage.
+ pub(super) static ROMANIZE_WITH_EMOJI: Mapping = Mapping {
+     policy: MappingPolicy::StripEmojiModifiers,
++    keys: Transform::ROMANIZE.union(Transform::EMOJI),
+     deletes: true,
+     ..ROMANIZE
+ };
+@@ -227,6 +231,7 @@ impl Mapping {
+         assert!(values.is_empty() || previous + 7 <= values.len());
+         Self {
+             flag,
++            keys: flag,
+             ascii_keys,
+             policy: MappingPolicy::Ordinary,
+             deletes,
+@@ -237,17 +242,30 @@ impl Mapping {
+         }
+     }
+ 
+-    #[inline]
++    // Preserve the membership test in the scalar walk. Only a mapped
++    // scalar needs the policy and variable-length replacement tables.
++    #[inline(always)]
+     pub(super) fn replacement(&self, ch: char) -> Option<&'static str> {
++        if scalar_mask(ch) & self.keys.bits() == 0 {
++            return None;
++        }
++        self.mapped(ch)
++    }
++
++    fn mapped(&self, ch: char) -> Option<&'static str> {
+         match self.policy {
+             MappingPolicy::DeletionsOnly => return self.lookup(ch).filter(|v| v.is_empty()),
+             MappingPolicy::PreserveEmoji if EMOJI.lookup(ch).is_some() => return None,
+-            MappingPolicy::StripEmojiModifiers if EMOJI.lookup(ch) == Some("") => return Some(""),
++            MappingPolicy::StripEmojiModifiers => {
++                if EMOJI.lookup(ch) == Some("") {
++                    return Some("");
++                }
++                if scalar_mask(ch) & self.flag.bits() == 0 {
++                    return None;
++                }
++            }
+             _ => {}
+         }
+-        if scalar_mask(ch) & self.flag.bits() == 0 {
+-            return None;
+-        }
+         if self.values.is_empty() {
+             return Some("");
+         }

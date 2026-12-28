@@ -1,0 +1,171 @@
+diff --git a/matcher_rs/benches/corpus/timing.rs b/matcher_rs/benches/corpus/timing.rs
+index a7a7189..124ab75 100644
+--- a/matcher_rs/benches/corpus/timing.rs
++++ b/matcher_rs/benches/corpus/timing.rs
+@@ -8,41 +8,41 @@ pub fn serial(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
+     measure("is_match", &mut || {
+         let mut count = 0usize;
+         for &doc in docs {
+-            count += usize::from(black_box(matcher.is_match(black_box(doc))));
++            count += usize::from(black_box(matcher.is_match(black_box(matcher_rs::norm_probe::doc(doc)))));
+         }
+         count
+     });
+     measure("find_any", &mut || {
+         let mut count = 0usize;
+         for &doc in docs {
+-            count += usize::from(black_box(matcher.find_any(black_box(doc))).is_some());
++            count += usize::from(black_box(matcher.find_any(black_box(matcher_rs::norm_probe::doc(doc)))).is_some());
+         }
+         count
+     });
+     measure("find", &mut || {
+         let mut count = 0usize;
+         for &doc in docs {
+-            count += usize::from(black_box(matcher.find(black_box(doc))).is_some());
++            count += usize::from(black_box(matcher.find(black_box(matcher_rs::norm_probe::doc(doc)))).is_some());
+         }
+         count
+     });
+     measure("match_ids", &mut || {
+         let mut count = 0usize;
+         for &doc in docs {
+-            count += black_box(matcher.match_ids(black_box(doc))).len();
++            count += black_box(matcher.match_ids(black_box(matcher_rs::norm_probe::doc(doc)))).len();
+         }
+         count
+     });
+     measure("find_all", &mut || {
+         docs.iter()
+-            .map(|doc| black_box(matcher.find_all(black_box(doc))).len())
++            .map(|doc| black_box(matcher.find_all(black_box(matcher_rs::norm_probe::doc(doc)))).len())
+             .sum()
+     });
+     let mut ids = Vec::new();
+     measure("match_ids_into", &mut || {
+         docs.iter()
+             .map(|doc| {
+-                matcher.match_ids_into(black_box(doc), &mut ids);
++                matcher.match_ids_into(black_box(matcher_rs::norm_probe::doc(doc)), &mut ids);
+                 black_box(&ids).len()
+             })
+             .sum()
+@@ -51,7 +51,7 @@ pub fn serial(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
+     measure("find_all_into", &mut || {
+         docs.iter()
+             .map(|doc| {
+-                matcher.find_all_into(black_box(doc), &mut hits);
++                matcher.find_all_into(black_box(matcher_rs::norm_probe::doc(doc)), &mut hits);
+                 black_box(&hits).len()
+             })
+             .sum()
+diff --git a/matcher_rs/benches/suite/runner.rs b/matcher_rs/benches/suite/runner.rs
+index aebd29f..7716150 100644
+--- a/matcher_rs/benches/suite/runner.rs
++++ b/matcher_rs/benches/suite/runner.rs
+@@ -157,7 +157,9 @@ impl Runner<'_> {
+         }
+         if self.focus.fixed_work {
+             let expected = black_box(run());
++            matcher_rs::norm_probe::begin();
+             assert_eq!(trace_unit(run), expected);
++            matcher_rs::norm_probe::finish(suite,case,query,docs);
+             println!("{suite}\t{case}\t{query}\t{docs}\t{proof:016x}");
+             self.ran.set(true);
+             return;
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 28dfcb3..922424d 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -338,10 +338,10 @@ impl Group {
+             || (self.emoji_inert && !crate::views::emoji_deletion(text))
+         {
+             Transform::NONE
+-        } else if let Some(check) = self.normalization_check
++        } else if let Some(check) = self.normalization_check.map(crate::norm_probe::eligible)
+             && (check == 0
+                 || mask.filter(|m| *m != u16::MAX).map_or_else(
+-                    || text.is_ascii() || !crate::views::may_change(text, check),
++                    || text.is_ascii() || !crate::views::norm_may_change(text, check),
+                     |m| m & check == 0,
+                 ))
+         {
+diff --git a/matcher_rs/src/lib.rs b/matcher_rs/src/lib.rs
+index a592443..4ed622b 100644
+--- a/matcher_rs/src/lib.rs
++++ b/matcher_rs/src/lib.rs
+@@ -389,3 +389,45 @@ impl std::error::Error for MatcherError {
+         }
+     }
+ }
++
++// Detached measurement only. Active exclusively inside measured suite rows.
++#[allow(missing_docs)]
++pub mod norm_probe {
++    use std::{cell::RefCell,collections::HashSet};
++    #[derive(Default)]
++    struct Stats {
++        seen: HashSet<(usize,usize,u16)>,
++        repeats: HashSet<usize>,
++        eligible: usize,
++        probes: usize,
++        redone: usize,
++        chars: usize,
++        dup_chars: usize,
++        bytes: usize,
++        dup_bytes: usize,
++        dup_short: usize,
++    }
++    thread_local! {static PROBE: RefCell<Option<Stats>>=RefCell::new(None);}
++    pub fn begin(){PROBE.set(Some(Stats::default()));}
++    pub fn doc(text:&str)->&str {
++        PROBE.with_borrow_mut(|s| if let Some(s)=s {s.seen.clear()});
++        text
++    }
++    pub(crate) fn eligible(check:u16)->u16 {
++        PROBE.with_borrow_mut(|s| if let Some(s)=s {s.eligible+=1;});
++        check
++    }
++    pub(crate) fn record(text:&str,bits:u16,n:usize,b:usize,changed:bool){
++        PROBE.with_borrow_mut(|s| if let Some(s)=s {
++           s.probes+=1;s.chars+=n;s.bytes+=b;
++           let key=(text.as_ptr() as usize,text.len(),bits);
++           if !s.seen.insert(key) {
++              s.repeats.insert(key.0);s.redone+=1;s.dup_chars+=n;s.dup_bytes+=b;s.dup_short+=usize::from(changed);
++           }
++        });
++    }
++    pub fn finish(suite:&str,case:&str,api:&str,docs:usize){
++        let s=PROBE.take().unwrap();
++        eprintln!("{suite}\t{case}\t{api}\t{docs}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",s.eligible,s.probes,s.redone,s.repeats.len(),s.chars,s.dup_chars,s.bytes,s.dup_bytes,s.dup_short);
++    }
++}
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 375321b..3853716 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -575,3 +575,11 @@ const DELETE_KEEPS_ASCII_ALNUM: bool = {
+ #[cfg(test)]
+ #[path = "../../../tests/unit/views/mapping.rs"]
+ mod tests;
++
++pub(crate) fn norm_may_change(text:&str,bits:u16)->bool {
++    assert!(!text.is_ascii() && bits!=0);
++    let (mut n,mut bytes)=(0,0);
++    let changed=text.chars().any(|ch| {n+=1;bytes+=ch.len_utf8();scalar_mask(ch)&bits!=0});
++    crate::norm_probe::record(text,bits,n,bytes,changed);
++    changed
++}
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index c45e693..990a82a 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -62,7 +62,7 @@ pub(crate) use mapping::{
+     VARIANT_PRESERVES_ASCII_RUNS, delete_covers, deleted_marks, emoji_deletion, emoji_inert,
+     romanization_preserves,
+ };
+-pub(crate) use mapping::{may_change, required::Required};
++pub(crate) use mapping::{may_change, norm_may_change, required::Required};
+ mod pipeline;
+ mod prefix;
+ mod projection;

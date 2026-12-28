@@ -1,0 +1,32 @@
+diff --git a/matcher_rs/src/views/mapping/compact.rs b/matcher_rs/src/views/mapping/compact.rs
+index 0c8e5ee..175ccbd 100644
+--- a/matcher_rs/src/views/mapping/compact.rs
++++ b/matcher_rs/src/views/mapping/compact.rs
+@@ -20,6 +20,11 @@ pub(crate) fn deleted_marks(word: &str) -> u64 {
+ // The caller has ruled out guards and spacing. Each removed scalar must be
+ // unable to contribute even a single byte to any ordinary occurrence.
+ pub(crate) fn delete_covers(text: &str, ordinary: Transform, marks: u64) -> bool {
++    // ASCII_STAGES proves that an ordinary fold leaves every deleted
++    // byte alone. Without a mark, none can occur in an indexed word.
++    if marks == 0 && text.is_ascii() {
++        return true;
++    }
+     text.chars().all(|ch| {
+         let mask = scalar_mask(ch);
+         mask & Transform::DELETE.bits() == 0
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index a4a8286..7dcf8d1 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -141,7 +141,10 @@ pub(crate) const ASCII_STAGES: Transform = {
+     let mut bits = 0;
+     let mut i = 0;
+     while i < 128 {
+-        bits |= u16::from_le_bytes(SCALAR_MASK[i]);
++        let edits = u16::from_le_bytes(SCALAR_MASK[i]);
++        // No deleted ASCII byte also has an ordinary replacement.
++        assert!(edits.count_ones() <= 1);
++        bits |= edits;
+         i += 1;
+     }
+     assert!(bits == Transform::DELETE.union(Transform::NORMALIZE).bits());

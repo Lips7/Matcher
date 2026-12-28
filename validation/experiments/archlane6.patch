@@ -1,0 +1,25 @@
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index b661010..66d9751 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -32,10 +32,16 @@ impl Compiled {
+             return None;
+         };
+         let masks = group.local_masks()?;
+-        let buffer = &mut scratch.projection.text;
+-        let view = group.search_pipeline(text).apply_with(text, buffer);
+-        let proved = masks.prove(&group.index, &view, witness);
+-        buffer.recycle(view);
++        let pipeline = group.search_pipeline(text);
++        let proved = if pipeline.is_empty() {
++            masks.prove(&group.index, text, witness)
++        } else {
++            let buffer = &mut scratch.projection.text;
++            let view = pipeline.apply_with(text, buffer);
++            let proved = masks.prove(&group.index, &view, witness);
++            buffer.recycle(view);
++            proved
++        };
+         let rules = self.general_rules();
+         Some(mask_rules(group, proved).map(move |id| rules[id].id()))
+     }

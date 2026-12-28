@@ -1,0 +1,25 @@
+before_Ir/unit	after_Ir/unit	delta_Ir/unit	function
+2096.00	3464.00	+1368.00	??? (libc.so.6)
+11370.00	11372.00	+2.00	<matcher_rs::compiler::Compiled>::visit_proofs::<true, <matcher_rs::compiler::Compiled>::all_positions::{closure#0}>
+168.00	168.00	+0.00	<alloc::raw_vec::RawVec<matcher_rs::Match>>::grow_one
+309.00	309.00	+0.00	<alloc::raw_vec::RawVecInner>::finish_grow
+50.00	50.00	+0.00	<matcher_rs::compiler::Compiled>::append_find_all
+185.00	185.00	+0.00	<matcher_rs::compiler::Compiled>::expression_positions
+220.00	220.00	+0.00	<matcher_rs::compiler::Compiled>::expression_positions::{closure#0}
+22.00	22.00	+0.00	<matcher_rs::compiler::Compiled>::input_groups
+22.00	22.00	+0.00	<matcher_rs::compiler::Group>::exhaustive_stream::<core::iter::adapters::filter::Filter<core::slice::iter::Iter<matcher_rs::compiler::Group>, <matcher_rs::compiler::Compiled>::active_groups::{closure#0}>>
+21.00	21.00	+0.00	<matcher_rs::compiler::Group>::pipeline_for
+21.00	21.00	+0.00	<matcher_rs::query::position::PositionView>::recycle
+74.00	74.00	+0.00	<matcher_rs::query::scratch::Slots<matcher_rs::query::position::Bounds>>::entry_or_default
+37.00	37.00	+0.00	<matcher_rs::views::flags::Transform>::projected_with
+7.00	7.00	+0.00	<matcher_rs::views::projection::Projected>::original
+35.00	35.00	+0.00	<matcher_rs::views::projection::Projected>::recycle
+23.00	23.00	+0.00	<matcher_rs::views::projection::ProjectionBuffer>::compact_offsets
+55.00	55.00	+0.00	free
+41.00	41.00	+0.00	malloc
+69.00	69.00	+0.00	matcher_rs::syntax::boundary::class
+19.00	19.00	+0.00	memchr::arch::all::rabinkarp::is_equal_raw
+157.00	157.00	+0.00	memchr::memmem::searcher::searcher_kind_avx2
+468.00	468.00	+0.00	realloc
+7.00	7.00	+0.00	suite::runner::count_unit::<usize, &mut dyn core::ops::function::FnMut<(), Output = usize>>
+51.00	51.00	+0.00	suite::runner::timing::serial::{closure#4}

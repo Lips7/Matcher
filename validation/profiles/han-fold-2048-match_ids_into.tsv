@@ -1,0 +1,28 @@
+before_Ir/unit	after_Ir/unit	delta_Ir/unit	function
+0.00	40446.62	+40446.62	<matcher_rs::compiler::Group>::scan_patterns::<(), <matcher_rs::compiler::Group>::scan_literal_ids<<matcher_rs::compiler::Compiled>::all_literals::{closure#7}>::{closure#0}::{closure#0}::{closure#0}>
+36798.79	0.00	-36798.79	<matcher_rs::compiler::Group>::scan_patterns::<true, (), <matcher_rs::compiler::Group>::visit_literal_hits<true, (), <matcher_rs::compiler::Group>::scan_literal_ids<<matcher_rs::compiler::Compiled>::all_literals::{closure#7}>::{closure#0}::{closure#0}::{closure#0}>::{closure#0}>
+14202.25	52.00	-14150.25	<matcher_rs::compiler::Group>::pipeline_for
+78.46	7135.21	+7056.75	<matcher_rs::compiler::Compiled>::input_groups
+16364.75	15248.54	-1116.21	matcher_rs::views::mapping::transform_with
+168.00	0.00	-168.00	<matcher_rs::views::flags::Transform>::apply_with
+0.00	164.00	+164.00	<matcher_rs::views::flags::Transform>::transform_with
+78.00	0.00	-78.00	<matcher_rs::views::mapping::Mapping>::replacement
+1972.83	1902.38	-70.46	matcher_rs::views::mapping::contextual_edits::{closure#0}
+0.00	13.00	+13.00	<matcher_rs::views::mapping::Mapping>::mapped
+103.00	99.00	-4.00	<matcher_rs::compiler::Group>::scan_literal_ids::<<matcher_rs::compiler::Compiled>::all_literals::{closure#7}>::{closure#0}
+458.08	458.08	+0.00	<matcher_rs::compiler::Compiled>::all_literals::{closure#4}
+312.46	312.46	+0.00	<matcher_rs::compiler::Compiled>::append_match_ids
+44.00	44.00	+0.00	<matcher_rs::compiler::Group>::exhaustive_stream::<core::iter::adapters::filter::Filter<core::slice::iter::Iter<matcher_rs::compiler::Group>, <matcher_rs::compiler::Compiled>::active_groups::{closure#0}>>
+80.71	80.71	+0.00	<matcher_rs::compiler::Group>::postings
+2.67	2.67	+0.00	<matcher_rs::query::scratch::Bitmap>::mark
+155.83	155.83	+0.00	<matcher_rs::query::scratch::Seen>::insert
+13.00	13.00	+0.00	<matcher_rs::query::scratch::Seen>::promote
+90.00	90.00	+0.00	<matcher_rs::search::DoubleArray<matcher_rs::search::xor::Trie<true>, matcher_rs::search::double_array::CharStart>>::scan_suffix
+36.00	36.00	+0.00	<matcher_rs::search::Index>::blocks
+29.00	29.00	+0.00	<matcher_rs::views::TextBuffer>::take
+28.67	28.67	+0.00	<matcher_rs::views::flags::Transform>::unchanged_by_delete
+919.58	919.58	+0.00	??? (libc.so.6)
+22.00	22.00	+0.00	matcher_rs::search::start::ascii_prefix
+44.00	44.00	+0.00	matcher_rs::views::mapping::contextual_edits
+0.29	0.29	+0.00	suite::runner::count_unit::<usize, &mut dyn core::ops::function::FnMut<(), Output = usize>>
+16.12	16.12	+0.00	suite::runner::timing::serial::{closure#5}

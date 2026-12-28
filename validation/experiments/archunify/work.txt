@@ -1,0 +1,36 @@
+run	suite	mode	primary	geomean	median	all	down>5%	up>5%	worst	worst_case/api	worst_delta_Ir/unit
+panel	panel	serial	100	-1.24%	+0.00%	125	9	0	+1.54%	route-t7/request/find	+21.63
+reverse	panel	serial	100	-1.24%	+0.00%	125	9	0	+1.54%	route-t7/request/find	+21.63
+held	panel-control	serial	40	+0.14%	+0.02%	50	0	0	+0.74%	alarm/meal/find	+24.35
+held	panel-held	serial	60	-2.21%	-0.00%	75	9	0	+1.57%	route-t7/request/find	+21.72
+corpus-dev	corpus-dev	batch	84	-6.57%	-2.07%	105	42	0	+0.15%	zh-short-normalize/batch_find_all	+2.31
+corpus-dev	corpus-dev	build	21	-3.20%	-0.70%	21	5	0	+0.32%	en-long-normalize/build	+311.00
+corpus-dev	corpus-dev	serial	84	-6.95%	-2.35%	147	46	0	+0.02%	zh-short-normalize/find_all_into	+0.27
+holdout	corpus-holdout	batch	84	-6.16%	-2.24%	105	47	0	+0.20%	zh-short-normalize/batch_find_all	+2.89
+holdout	corpus-holdout	build	21	-3.28%	-0.69%	21	5	0	+0.23%	en-long-normalize-1024/build	+5762.00
+holdout	corpus-holdout	serial	84	-6.37%	-2.25%	147	51	0	+0.02%	zh-short-normalize/find_all_into	+0.25
+varied	varied	batch	96	-4.74%	-3.82%	120	48	0	+3.30%	han-fold-2048/batch_match_ids	+2392.54
+varied	varied	build	24	-0.83%	-0.50%	24	1	0	+0.56%	cyrillic-literal-2048/build	+30642.00
+varied	varied	serial	96	-4.45%	-2.18%	168	54	1	+11.99%	han-literal-32/find	+430.21
+varheld	varied-holdout	batch	96	-4.59%	-3.72%	120	47	0	+3.25%	han-fold-2048/batch_match_ids	+2340.21
+varheld	varied-holdout	build	24	-0.94%	-0.61%	24	1	0	+1.04%	ascii-compound-2048/build	+170013.00
+varheld	varied-holdout	serial	96	-4.46%	-2.33%	168	54	1	+12.23%	han-literal-32/find	+444.21
+decisions	decisions	batch	40	-2.93%	-0.10%	50	9	0	+0.56%	late-condition/batch_find	+426.67
+decisions	decisions	build	10	-1.51%	-0.91%	10	0	0	+0.69%	reduced-views/build	+828.00
+decisions	decisions	serial	40	-3.08%	-0.12%	70	10	0	+0.56%	late-condition/find	+426.67
+mixed-rules	mixed-rules	batch	16	-1.48%	-1.22%	20	3	1	+7.67%	32768-t100-sparse/batch_match_ids	+474.25
+mixed-rules	mixed-rules	build	4	-8.94%	-9.09%	4	4	0	-7.55%	32768-t100-sparse/build	-11284996.00
+mixed-rules	mixed-rules	serial	16	-1.84%	-0.39%	28	5	0	+3.04%	32768-t100-sparse/match_ids	+186.25
+batch	batch	batch	200	-5.04%	-0.04%	250	88	0	+1.55%	short-hit-512/batch_find	+17.98
+matrix	matrix	build	83	-0.85%	-0.00%	83	3	0	+1.98%	boundary-repeats/build	+118.00
+matrix	matrix	serial	332	-1.25%	-0.01%	581	52	1	+6.37%	fanout-specialized-hit-256/find_all	+989.00
+
+run	case	api	change	Ir/unit delta
+varied	han-literal-32	find	+11.99%	+430.21
+varheld	han-literal-32	find	+12.23%	+444.21
+mixed-rules	32768-t100-sparse	batch_match_ids	+7.67%	+474.25
+matrix	fanout-specialized-hit-256	find_all	+6.37%	+989.00
+
+Historical census by API row, with aliases
+query 1251 median -0.09% 255 down >5% 2 up >5%
+build 118 median -0.01% 12 down >5% 0 up >5%

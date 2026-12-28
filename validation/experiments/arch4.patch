@@ -1,0 +1,81 @@
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index 0804b74..fc64d9b 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -21,43 +21,27 @@ fn visit_plain(
+     }
+     // Pattern indices are dense. Each has one fixed literal, so its first
+     // end is also its first start and both output shapes share deduplication.
+-    if rules.len() <= 64
+-        && let PlainIndex::Search { index, .. } = &rules.scan
+-    {
+-        let missing = std::cell::Cell::new(u64::MAX >> (64 - rules.len()));
+-        let fresh = |id: usize| {
++    let n = rules.len();
++    if n <= 64 {
++        let mut marked = 0u64;
++        visit_distinct(rules, text, emit, |id| {
+             let bit = 1u64 << id;
+-            if missing.get() & bit == 0 {
+-                return false;
+-            }
+-            missing.set(missing.get() & !bit);
+-            true
+-        };
+-        let mut deliver = |id, span| {
+-            emit(rules.id(id), span);
+-            if missing.get() == 0 {
+-                return ControlFlow::Break(());
+-            }
+-            ControlFlow::Continue(())
+-        };
+-        let Some(windows) = rules.windows(text, WindowGoal::All) else {
+-            let _ = index.distinct(text, fresh, deliver);
+-            return;
+-        };
+-        let mut hit = |id, span| {
+-            if fresh(id) {
+-                deliver(id, span)?;
+-            }
+-            ControlFlow::Continue(())
+-        };
+-        if let Some(base) = scan_windows(windows, rules, text, &mut hit) {
+-            let _: ControlFlow<()> = index.exhaustive(&text[base..], |id, span| {
+-                hit(id, base + span.start..base + span.end)
+-            });
+-        }
+-        return;
++            let new = marked & bit == 0;
++            marked |= bit;
++            new
++        });
++    } else {
++        let mut seen = Seen::new(n, bitmap);
++        visit_distinct(rules, text, emit, |id| seen.insert(id));
+     }
+-    let mut seen = Seen::new(rules.len(), bitmap);
++}
++
++fn visit_distinct(
++    rules: &PackedRules,
++    text: &str,
++    emit: &mut dyn FnMut(RuleId, std::ops::Range<usize>),
++    mut fresh: impl FnMut(usize) -> bool,
++) {
+     let mut delivered = 0;
+     let mut deliver = |id, span| {
+         delivered += 1;
+@@ -72,11 +56,11 @@ fn visit_plain(
+         && let PlainIndex::Search { index, ascii, .. } = &rules.scan
+         && (ascii.is_none() || text.len() < crate::search::MIN_BLOCK_BYTES)
+     {
+-        let _ = index.distinct(text, |id| seen.insert(id), deliver);
++        let _ = index.distinct(text, fresh, deliver);
+         return;
+     }
+     let mut hit = |id, span| {
+-        if seen.insert(id) {
++        if fresh(id) {
+             deliver(id, span)?;
+         }
+         ControlFlow::Continue(())

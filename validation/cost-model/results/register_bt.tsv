@@ -1,0 +1,12 @@
+side	pc	operation	Ir	Dr	Dw	I1mr	D1mr	D1mw	ILmr	DLmr	DLmw	Bc	Bcm	Bi	Bim
+base	0x46026c	bt esi,edx	2651	2651	2651	0	0	0	0	0	0	0	0	0	0
+base	0x460482	bt ecx,esi	214	214	214	0	0	0	0	0	0	0	0	0	0
+final	0x457c51	bt ecx,esi	2651	2651	2651	0	0	1	0	0	0	0	0	0	0
+final	0x457c88	bt ecx,esi	2651	2651	2651	0	0	0	0	0	0	0	0	0	0
+final	0x457cc9	bt ecx,esi	2651	2651	2651	0	0	0	0	0	0	0	0	0	0
+final	0x457d0a	bt ecx,esi	2651	2651	2651	0	0	0	0	0	0	0	0	0	0
+final	0x457d4b	bt ecx,esi	2651	2651	2651	0	0	0	0	0	0	0	0	0	0
+final	0x457d8c	bt ecx,esi	2651	2651	2651	0	0	0	0	0	0	0	0	0	0
+final	0x457dcd	bt ecx,esi	2651	2651	2651	0	0	0	0	0	0	0	0	0	0
+final	0x457e06	bt ecx,esi	2651	2651	2651	0	0	0	0	0	0	0	0	0	0
+final	0x457eea	bt ecx,esi	214	214	214	0	0	0	0	0	0	0	0	0	0

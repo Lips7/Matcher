@@ -1,0 +1,4 @@
+valgrind-3.24.0
+--tool=callgrind --cache-sim=yes --branch-sim=yes --I1=32768,8,64 --D1=32768,8,64 --LL=16777216,16,64 --collect-atstart=no --toggle-collect=*suite::runner::count_unit* --dump-after=*suite::runner::trace_unit*
+base sha256 68d3202f02773182f9673db3c40a2c5290023f76d2e0194e29616f58b9019b9c
+final sha256 dbab0d84a1193f2f7927e2bb35e73a9867d8a6c34ee7ce647563d2078c13b409

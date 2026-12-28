@@ -1,0 +1,35 @@
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index 4308c16..c45e693 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -110,6 +110,7 @@ impl TextBuffer {
+         output
+     }
+ 
++    #[inline(always)]
+     pub(crate) fn recycle(&mut self, text: std::borrow::Cow<'_, str>) {
+         let dest = if self.primary.capacity() != 0 {
+             &mut self.spare
+diff --git a/matcher_rs/src/views/pipeline.rs b/matcher_rs/src/views/pipeline.rs
+index 59387e6..6a92914 100644
+--- a/matcher_rs/src/views/pipeline.rs
++++ b/matcher_rs/src/views/pipeline.rs
+@@ -280,8 +280,17 @@ impl Transform {
+         self.apply_with(input, &mut TextBuffer::default())
+     }
+ 
++    #[inline(always)]
+     pub(crate) fn apply_with<'a>(self, input: &'a str, buffer: &mut TextBuffer) -> Cow<'a, str> {
+-        if self == Self::NONE || self.unchanged(input) {
++        if self == Self::NONE {
++            Cow::Borrowed(input)
++        } else {
++            self.transform_with(input, buffer)
++        }
++    }
++
++    fn transform_with<'a>(self, input: &'a str, buffer: &mut TextBuffer) -> Cow<'a, str> {
++        if self.unchanged(input) {
+             return Cow::Borrowed(input);
+         }
+         if self.fused() {

@@ -1,0 +1,11 @@
+before_Ir/unit	after_Ir/unit	delta_Ir/unit	function
+4373.98	3303.66	-1070.33	matcher_rs::query::literals::plain::scan_windows
+802.84	858.03	+55.19	<matcher_rs::search::window::Windows>::scan::<matcher_rs::query::literals::plain::scan_windows::{closure#0}>::{closure#0}
+18.00	0.00	-18.00	<matcher_rs::compiler::plain::PackedRules>::windows
+74.00	69.00	-5.00	matcher_rs::query::literals::plain::visit_plain
+67.00	67.00	+0.00	<matcher_rs::compiler::Compiled>::append_find_all
+17.88	17.88	+0.00	<matcher_rs::compiler::plain::PackedRules>::plain_positions::{closure#2}
+20.55	20.55	+0.00	<matcher_rs::query::scratch::Seen>::insert
+32.44	32.44	+0.00	matcher_rs::query::literals::plain::visit_plain::{closure#7}
+0.11	0.11	+0.00	suite::runner::count_unit::<usize, &mut dyn core::ops::function::FnMut<(), Output = usize>>
+15.42	15.42	+0.00	suite::runner::timing::serial::{closure#6}

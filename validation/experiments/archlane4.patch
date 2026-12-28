@@ -1,0 +1,40 @@
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 23afd0c..a4ca3d9 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -40,9 +40,10 @@ fn load(bytes: &[u8]) -> u32 {
+     u32::from_le_bytes(bytes[..4].try_into().unwrap())
+ }
+ 
++// Shifting the multiplier by a byte drops the fourth byte of the window.
+ // The first three bytes select a row. The fourth selects a bit within it.
+ fn row(x: u32) -> usize {
+-    ((x & 0xff_ffff).wrapping_mul(0x9e37_79b9) >> (32 - ROWS.ilog2())) as usize
++    (x.wrapping_mul(0x9e37_79b9 << 8) >> (32 - ROWS.ilog2())) as usize
+ }
+ 
+ fn bit(x: u32) -> u32 {
+@@ -234,17 +235,14 @@ impl Windows {
+         }
+         while pos <= limit && pos + LANES + 3 <= bytes.len() {
+             let block = &bytes[pos..pos + LANES + 3];
+-            let mut mask = 0u32;
+             for lane in 0..LANES {
+-                mask |= u32::from(self.candidate(load(&block[lane..]))) << lane;
+-            }
+-            while mask != 0 {
+-                let lane = mask.trailing_zeros() as usize;
+-                if pos + lane > limit {
+-                    return Ok(());
++                let x = load(&block[lane..]);
++                if self.candidate(x) {
++                    if pos + lane > limit {
++                        return Ok(());
++                    }
++                    verify(pos + lane, x, &mut limit)?;
+                 }
+-                verify(pos + lane, load(&block[lane..]), &mut limit)?;
+-                mask &= mask - 1;
+             }
+             pos += LANES;
+             if pos > limit {

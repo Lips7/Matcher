@@ -1,0 +1,8 @@
+veto opt-target cold	1	131080	131080 warm	0	0	0
+veto control-target cold	13	196616	196616 warm	0	0	0
+both opt-target cold	13	196616	196616 warm	0	0	0
+both control-target cold	15	393224	393224 warm	0	0	0
+gate opt-target cold	13	196616	196616 warm	0	0	0
+gate control-target cold	14	262152	262152 warm	0	0	0
+shared opt-target cold	12	139272	139272 warm	0	0	0
+shared control-target cold	11	90120	90120 warm	0	0	0

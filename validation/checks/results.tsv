@@ -1,0 +1,16 @@
+engine	configuration	passed	failed	ignored	notes
+33b3cfa	workspace	402	0	1	workspace all features
+33b3cfa	core	392	0	1	matcher_rs default
+33b3cfa	serde	400	0	1	matcher_rs with serde
+33b3cfa	minimal	392	0	1	no default features
+33b3cfa	oracle	1	0	0	shared_conditions_extended run separately
+33b3cfa	replay	7	0	0	detached test sources with three seeds
+33b3cfa	contract	2	0	0	literal and expression differentials
+33b3cfa	arm	398	0	1	aarch64-unknown-linux-musl under QEMU
+33b3cfa	wasm-simd	201	0	1	wasm32-wasip1
+33b3cfa	wasm-scalar	201	0	1	wasm32-wasip1
+33b3cfa	python	97	0	0	binding tests
+33b3cfa	java	26	0	0	binding tests
+33b3cfa	bun	42	0	0	binding tests
+33b3cfa	node	42	0	0	binding tests
+33b3cfa	perf-scripts	22	0	0	unittest discover -s scripts/perf

@@ -1,0 +1,28 @@
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 28dfcb3..33b6a8e 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -288,7 +288,22 @@ impl InputPlan {
+         let prior = ascii
+             .as_deref()
+             .unwrap_or_else(|| std::slice::from_ref(&merged));
+-        let reduced = reduced_groups(false, groups, prior, source, layout);
++        let reduced = reduced_groups(false, groups, prior, source, layout).or_else(|| {
++            // A common normalization barrier can be disproved once for
++            // all interested pipelines, even when no indexes merge.
++            let mut checks = groups.iter().filter_map(|g| g.normalization_check).filter(|&b| b != 0);
++            let check = checks.next()?;
++            if !checks.any(|b| b == check) {
++                return None;
++            }
++            let mut groups: Box<[Group]> = groups.into();
++            for group in &mut groups {
++                if let Some(bits) = &mut group.normalization_check {
++                    *bits &= !check;
++                }
++            }
++            Some(ReducedViews { check, groups })
++        });
+         Self::Identity(Box::new(InputViews {
+             join_check: joined_check(&merged, source),
+             bits,

@@ -1,0 +1,27 @@
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index c777643..02fee40 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -91,7 +91,21 @@ impl Index {
+                 {
+                     self.skip_empty_blocks(text.as_bytes(), blocks.offset, max_len - 1)
+                 } else {
+-                    start.offset(text)?
++                    let offset = start.offset(text)?;
++                    // With no block probe to narrow the search, race
++                    // independent rows and refine the first accepting end.
++                    if let Backend::Dfa(dfa) = index
++                        && dfa.can_split(text.len() - offset)
++                    {
++                        let bytes = text.as_bytes();
++                        let (state, end) = dfa
++                            .ordered(bytes, offset, &mut |s, end| {
++                                std::ops::ControlFlow::Break((s, end))
++                            })
++                            .break_value()?;
++                        return Some(dfa.refine(bytes, state, end));
++                    }
++                    offset
+                 };
+                 if *equal_width {
+                     index.find(text.as_bytes(), offset)

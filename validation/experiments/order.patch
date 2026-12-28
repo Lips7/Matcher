@@ -1,0 +1,37 @@
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index a4ca3d9..4fece62 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -23,6 +23,7 @@ struct Row {
+     len: u16,
+ }
+ 
++#[derive(Clone, Copy, Default)]
+ struct Entry {
+     edges: [u32; 2],
+     bytes: u32,
+@@ -136,11 +137,20 @@ impl Windows {
+         if checks - words.len() > total / LANES {
+             return None;
+         }
+-        index.entries.sort_unstable_by_key(|e| row(e.bytes));
+-        // Reverse order leaves the first entry of each populated row.
+-        for (start, entry) in index.entries.iter().enumerate().rev() {
+-            index.rows[row(entry.bytes)].start = start as u16;
++        // The histogram already gives each bucket's output range. Fill
++        // backwards from its exclusive end so start lands on the first entry.
++        let mut end = 0;
++        for r in index.rows.iter_mut() {
++            end += r.len;
++            r.start = end;
++        }
++        let mut ordered = vec![Entry::default(); words.len()];
++        for entry in &index.entries {
++            let r = &mut index.rows[row(entry.bytes)];
++            r.start -= 1;
++            ordered[usize::from(r.start)] = *entry;
+         }
++        index.entries = ordered.into_boxed_slice();
+         Some(index)
+     }
+ 

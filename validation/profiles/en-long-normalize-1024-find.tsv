@@ -1,0 +1,23 @@
+before_Ir/unit	after_Ir/unit	delta_Ir/unit	function
+13678.25	0.00	-13678.25	matcher_rs::search::lanes::scan_lanes::<4, false, <matcher_rs::search::dense::Table<_>>::ordered::Stop<()>, <matcher_rs::search::dense::Table<false>>::ordered<()>::{closure#0}>
+0.00	4125.50	+4125.50	matcher_rs::search::lanes::scan_lanes::<4, false, <matcher_rs::search::dense::Table<_>>::ordered::Stop<(u32, usize)>, <matcher_rs::search::dense::Table<false>>::ordered<(u32, usize)>::{closure#0}>
+0.00	1548.50	+1548.50	matcher_rs::search::lanes::scan_lanes::<6, false, usize, <matcher_rs::search::Index>::witness_tail::{closure#0}>
+137.12	0.00	-137.12	<matcher_rs::search::dense::Table<false>>::ordered::<()>
+120.12	0.00	-120.12	<matcher_rs::compiler::Group>::visit_literal_hits::<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}
+90.75	0.00	-90.75	<matcher_rs::search::dense::Table<false>>::occurrences::<(), <matcher_rs::search::Index>::occurrences<(), <matcher_rs::compiler::Group>::visit_literal_hits<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>::{closure#0}, <matcher_rs::compiler::Group>::visit_literal_hits<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>::{closure#0}
+0.00	88.00	+88.00	<matcher_rs::search::dense::Table<false>>::ordered::<(u32, usize)>
+0.00	86.00	+86.00	<matcher_rs::search::Index>::earliest_pattern
+83.00	0.00	-83.00	<matcher_rs::compiler::Group>::scan_patterns::<false, (), <matcher_rs::compiler::Group>::visit_literal_hits<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>
+0.00	57.00	+57.00	<matcher_rs::search::Index>::blocks
+0.00	51.00	+51.00	<matcher_rs::search::dense::Table<false>>::earliest
+0.00	40.00	+40.00	<matcher_rs::search::dense::Table<false>>::refine
+13.12	0.00	-13.12	<matcher_rs::views::projection::Projected>::original
+24.38	13.00	-11.38	<matcher_rs::compiler::Group>::postings
+0.00	5.00	+5.00	<matcher_rs::search::dense::Table<false>>::earliest::{closure#0}
+58.00	55.00	-3.00	matcher_rs::query::literals::first::visit_first_literal
+1947.25	1946.25	-1.00	<matcher_rs::compiler::Compiled>::find
+22.00	22.00	+0.00	<matcher_rs::compiler::Compiled>::input_groups
+1838.50	1838.50	+0.00	<matcher_rs::compiler::Group>::pipeline_for
+16.00	16.00	+0.00	<matcher_rs::search::start::Start>::offset
+0.88	0.88	+0.00	suite::runner::count_unit::<usize, &mut dyn core::ops::function::FnMut<(), Output = usize>>
+20.62	20.62	+0.00	suite::runner::timing::serial::{closure#2}

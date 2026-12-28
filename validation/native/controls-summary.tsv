@@ -1,0 +1,13 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks
+corpus-dev/zh-short-literal-4096/is_match	-2.33%	1.95%	6/8	+2.38%	6/8
+corpus-dev/mixed-medium-literal-2048/find_all_into	+0.47%	3.90%	3/8	-0.41%	3/8
+corpus-dev/en-long-normalize-1024/find	-1.95%	2.27%	6/8	+1.97%	7/8
+corpus-dev/bank-compound/match_ids_into	+3.89%	1.93%	0/8	-15.12%	0/8
+corpus-dev/zh-short-normalize/find	+0.26%	4.75%	4/8	-1.68%	4/8
+varied/mixed-fold-2048/find_all_into	-3.80%	3.36%	5/8	+4.08%	5/8
+varied/han-fold-2048/match_ids_into	-1.18%	1.62%	5/8	+1.40%	5/8
+varied/cyrillic-compound-32/batch_find	+1.53%	6.99%	3/8	-1.53%	3/8
+varied/ascii-literal-2048/batch_match_ids	+2.53%	3.73%	2/8	-2.52%	3/8
+batch/short-hit-512/batch_is_match	-2.56%	1.63%	7/8	+2.56%	7/8
+mixed-rules/32768-t100-sparse/batch_match_ids	-0.15%	5.68%	4/8	+0.57%	5/8
+matrix/fanout-specialized-hit-256/find_all	+2.47%	3.70%	3/8	-2.48%	3/8

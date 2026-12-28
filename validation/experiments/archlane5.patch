@@ -1,0 +1,186 @@
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 36fa142..c268d01 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -60,6 +60,7 @@ impl Matcher {
+                 docs,
+                 &self.compiled,
+                 out,
++                false,
+                 |text| self.match_ids(text),
+                 |id, _, _| id,
+             );
+@@ -150,6 +151,7 @@ impl Matcher {
+                 docs,
+                 &self.compiled,
+                 out,
++                true,
+                 |text| self.find_all(text),
+                 |id, start, end| Match { id, start, end },
+             );
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..c346e66 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -1,6 +1,6 @@
+ use crate::{
+     Match, RuleId,
+-    compiler::Compiled,
++    compiler::{Compiled, Group},
+     query::{Bitmap, Seen},
+     search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES},
+ };
+@@ -11,6 +11,32 @@ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) ->
+     }
+ }
+ 
++// Independent groups share no rules. Scan one literal across the column
++// before switching views. A single occurrence proves every subscriber.
++fn independent<T>(
++    texts: &[&str],
++    compiled: &Compiled,
++    output: &mut [T],
++    positions: bool,
++    done: impl Fn(&T) -> bool,
++    mut emit: impl FnMut(&mut T, &Group, usize, usize),
++) {
++    for group in &compiled.groups {
++        for (slot, &text) in output.iter_mut().zip(texts) {
++            if text.is_empty() || done(slot) {
++                continue;
++            }
++            if positions {
++                if let Some(span) = super::literals::positional_literal_range(group, text) {
++                    emit(slot, group, span.start, span.end);
++                }
++            } else if group.literal_exists(text) {
++                emit(slot, group, 0, 0);
++            }
++        }
++    }
++}
++
+ impl Compiled {
+     // General queries share one scratch borrow per batch.
+     fn batch_witness<T>(
+@@ -19,7 +45,14 @@ impl Compiled {
+         output: &mut [T],
+         literal: impl Fn(&str) -> T,
+         project: impl Fn(Option<RuleId>) -> T,
++        done: impl Fn(&T) -> bool,
+     ) {
++        if self.independent_literals() {
++            let rules = self.general_rules();
++            return independent(texts, self, output, false, done, |slot, group, _, _| {
++                *slot = project(Some(rules[group.rules[0].0].id()));
++            });
++        }
+         if self.literal_queries() {
+             return map(texts, output, literal);
+         }
+@@ -66,6 +99,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             output,
+             |text| compiled.is_match(text),
+             |id| id.is_some(),
++            |slot| *slot,
+         );
+     };
+     batch.first(texts, output, |_| true);
+@@ -73,13 +107,37 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+     let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+-        return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
++        return compiled.batch_witness(
++            texts,
++            output,
++            |text| compiled.find_any(text),
++            |id| id,
++            Option::is_some,
++        );
+     };
+     batch.first(texts, output, |pattern| Some(rules.id(pattern)));
+ }
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+     let Some((rules, batch)) = eligible::<4>(texts, compiled) else {
++        if compiled.independent_literals() {
++            let rules = compiled.general_rules();
++            let mut output: Vec<Option<Match>> = vec![None; texts.len()];
++            independent(
++                texts,
++                compiled,
++                &mut output,
++                true,
++                |_| false,
++                |slot, group, start, end| {
++                    let id = rules[group.rules[0].0].id();
++                    if slot.is_none_or(|m| (start, end, id) < (m.start, m.end, m.id)) {
++                        *slot = Some(Match { id, start, end });
++                    }
++                },
++            );
++            return output;
++        }
+         return texts.iter().map(|text| compiled.find(text)).collect();
+     };
+     let mut output: Vec<_> = texts
+@@ -106,10 +164,29 @@ pub(crate) fn collect<'t, T>(
+     texts: &[&'t str],
+     compiled: &Compiled,
+     output: &mut [Vec<T>],
++    positions: bool,
+     fallback: impl Fn(&'t str) -> Vec<T>,
+     result: impl Fn(RuleId, usize, usize) -> T,
+ ) {
+     let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
++        if compiled.independent_literals() {
++            let rules = compiled.general_rules();
++            return independent(
++                texts,
++                compiled,
++                output,
++                positions,
++                |_| false,
++                |slot, group, start, end| {
++                    slot.extend(
++                        group
++                            .rules
++                            .iter()
++                            .map(|id| result(rules[id.0].id(), start, end)),
++                    );
++                },
++            );
++        }
+         return map(texts, output, fallback);
+     };
+     for (slot, &doc) in output.iter_mut().zip(texts) {
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index de7ffc8..d04c05f 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -25,7 +25,10 @@ fn with_projection<R>(
+     })
+ }
+ 
+-fn positional_literal_range(group: &Group, text: &str) -> Option<Range<usize>> {
++pub(in crate::query) fn positional_literal_range(
++    group: &Group,
++    text: &str,
++) -> Option<Range<usize>> {
+     let index = &group.index;
+     let pipeline = group.search_pipeline(text);
+     if let Some(token) = group.romanized_token() {
+diff --git a/matcher_rs/src/query/literals/mod.rs b/matcher_rs/src/query/literals/mod.rs
+index 04268db..83735f9 100644
+--- a/matcher_rs/src/query/literals/mod.rs
++++ b/matcher_rs/src/query/literals/mod.rs
+@@ -4,7 +4,7 @@ mod witness;
+ 
+ use std::ops::{ControlFlow, Range};
+ 
+-pub(super) use first::visit_first_literal;
++pub(super) use first::{positional_literal_range, visit_first_literal};
+ 
+ use super::{
+     LiteralBits, Seen,

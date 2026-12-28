@@ -1,0 +1,15 @@
+check	result	evidence
+working_tree	clean detached 3cf5cc03ca46d03e80237b9e5f40a98488a2fc01	git status and rev-parse in architecture/measure
+kernel-evidence-validation	Git tag 8397f1d5fcd72e18051e10d116c66f26430aae26 points to commit whose parent is 3cf5cc03ca46d03e80237b9e5f40a98488a2fc01	verified-restore archive/kernel-evidence-validation
+D-archive-validation	78 of 78 files match tagged validation tree byte-for-byte; tree 931b382d402934da81ad98fb6ea734a9d28b9315	SHA256 comparison across /research/archive/validation
+kernel-next-validation	Git tag 5c540194af64d4ee45c72d6b9af6c928fda550bb; separate earlier archive, parent is 5ace3b2	github-verify archive/kernel-next-validation
+annotated-tag-signatures	Neither archive tag has a cryptographic signature; git verify-tag reports no signature	both Git tag objects
+suite-final-binary	534e1f3b1d6c55e4786003bdc40f08c5e3d38ddad63dfc906e0e68caba86282d matches archive manifest	sha256 /research/suite-final
+panel-final-binary	d80b640382c2cdea8873956e43613c97409ce4ae8cf207a01009127a8fe7244fd matches archive manifest	sha256 /research/panel-final
+fresh-panel-AA	125/125 signatures match; 0 Ir delta vs archived final; median 0.00000%, range 0.00000 to 0.00000%	luna-panel-run/ir.tsv vs research/archive/validation/panel/final.tsv
+fresh-corpus-dev-AA	273/273 proof values match; median Ir delta 0.00000%, range -0.00097 to +0.00191%	luna-corpus-dev-run/ir.tsv vs research/archive/validation/suite/final-corpus-dev/ir.tsv
+panel-final-v-base	125/125 proof signatures match; median -24.95%; 116 rows improve >5%; none regress >5%	archive panel base.tsv vs final.tsv
+corpus-dev-query-final-v-base	252 query rows; median -2.64%; 87 improve >5%; none regress >5%	archive suite base-corpus-dev/ir.tsv vs final-corpus-dev/ir.tsv
+prior-rejected-changes	serial supported by 33 of 35 paired CPU losses / 5 workloads; dyn added >5% to 10 short batch rows; four regressed two normalized first-result cases; maximum raised 83 query rows >5%; predict panel median benefit only 0.03%	archive README and experiments/summary.tsv
+historical-limit	No support to compare against lost object 7426256 or the unavailable historical report; current tag says object unavailable	archive README; kernel-next-validation README
+holdout	Not accessed	per task instruction

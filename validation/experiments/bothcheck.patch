@@ -1,0 +1,71 @@
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 28dfcb3..67bd0f1 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -139,6 +139,28 @@ fn joined_check(merged: &Group, source: &super::RuleInput<'_>) -> Option<u16> {
+ struct ReducedViews {
+     check: u16,
+     groups: Box<[Group]>,
++    changed: Option<Box<[Group]>>,
++}
++
++// A shared predicate decides both plans. Keep the original groups for
++// callers that can finish before probing the whole source.
++fn shared_barrier(groups: &[Group]) -> Option<ReducedViews> {
++    let check = groups.first()?.normalization_check?;
++    if check == 0 || !groups.iter().all(|g| g.normalization_check == Some(check)) {
++        return None;
++    }
++    let plan = |answer| {
++        let mut result: Box<[Group]> = groups.into();
++        for group in &mut result {
++            group.normalization_check = answer;
++        }
++        result
++    };
++    Some(ReducedViews {
++        check,
++        groups: plan(Some(0)),
++        changed: Some(plan(None)),
++    })
+ }
+ 
+ // Keep the already transformed literals. Only the input pipelines collapse.
+@@ -218,7 +240,11 @@ fn reduced_groups(
+             }
+         }
+     }
+-    Some(ReducedViews { check, groups })
++    Some(ReducedViews {
++        check,
++        groups,
++        changed: None,
++    })
+ }
+ 
+ impl InputPlan {
+@@ -288,7 +314,8 @@ impl InputPlan {
+         let prior = ascii
+             .as_deref()
+             .unwrap_or_else(|| std::slice::from_ref(&merged));
+-        let reduced = reduced_groups(false, groups, prior, source, layout);
++        let reduced =
++            reduced_groups(false, groups, prior, source, layout).or_else(|| shared_barrier(groups));
+         Self::Identity(Box::new(InputViews {
+             join_check: joined_check(&merged, source),
+             bits,
+@@ -426,9 +453,12 @@ impl Compiled {
+                     // A witness or first literal can finish in a prefix.
+                     // Do not decode the entire input just to select a plan.
+                     && (!early || text.len() < 4096)
+-                    && unchanged(plan.check)
+                 {
+-                    &plan.groups
++                    if unchanged(plan.check) {
++                        &plan.groups
++                    } else {
++                        plan.changed.as_deref().unwrap_or(&self.groups)
++                    }
+                 } else {
+                     &self.groups
+                 }

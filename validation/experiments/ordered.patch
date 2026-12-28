@@ -1,0 +1,23 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 5741cc2..5b2ccc5 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -622,9 +622,15 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     }
+ 
+     pub(super) fn earliest(&self, bytes: &[u8], start: usize) -> Option<Hit> {
+-        let (s, end) = self
+-            .scan(bytes, start, |s, end| ControlFlow::Break((s, end)))
+-            .break_value()?;
++        // The first accepting end in an ordered scan has a complete
++        // failure state. Reuse it for the same bounded refinement.
++        let mut accept = |s, end| ControlFlow::Break((s, end));
++        let (s, end) = if self.can_split(bytes.len() - start) {
++            self.ordered(bytes, start, &mut accept)
++        } else {
++            self.scan(bytes, start, accept)
++        }
++        .break_value()?;
+         Some(self.refine(bytes, s, end))
+     }
+ 

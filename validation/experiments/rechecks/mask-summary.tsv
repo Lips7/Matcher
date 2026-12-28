@@ -1,0 +1,28 @@
+corpus-dev proofs verified 273
+varied proofs verified 312
+batch counters agree with serial analogs
+suite	group	apis	rows	rows_duplicating	docs	eligible	probes	repeated	sources_with_repeat	scalars	repeat_scalars	bytes	repeat_bytes	repeated_true
+corpus-dev	all	primary	84	0	8832	1071	1071	0	0	11246	0	32674	0	0
+corpus-dev	zh-short-mixed	primary	4	0	1024	47	47	0	0	898	0	2202	0	0
+corpus-dev	zh-short-normalize	primary	4	0	1024	1024	1024	0	0	10348	0	30472	0	0
+corpus-dev	all	serial	147	0	15456	1874	1874	0	0	19674	0	57160	0	0
+corpus-dev	zh-short-mixed	serial	7	0	1792	82	82	0	0	1565	0	3834	0	0
+corpus-dev	zh-short-normalize	serial	7	0	1792	1792	1792	0	0	18109	0	53326	0	0
+varied	all	primary	96	16	2304	1012	1012	322	322	262265	74120	602604	169832	117
+varied	cyrillic-compound-2048	primary	4	0	96	71	71	0	0	18095	0	32234	0	0
+varied	cyrillic-compound-32	primary	4	0	96	76	76	0	0	17966	0	31998	0	0
+varied	cyrillic-fold-2048	primary	4	4	96	182	182	80	80	28092	13174	50029	23461	57
+varied	cyrillic-fold-32	primary	4	4	96	182	182	84	84	27243	12713	48398	22582	60
+varied	han-compound-2048	primary	4	0	96	70	70	0	0	29822	0	77302	0	0
+varied	han-compound-32	primary	4	0	96	69	69	0	0	30190	0	78038	0	0
+varied	han-fold-2048	primary	4	4	96	181	181	79	79	56025	24577	143883	63067	0
+varied	han-fold-32	primary	4	4	96	181	181	79	79	54832	23656	140722	60722	0
+varied	all	serial	168	28	4032	1755	1755	568	568	457497	129952	1051370	298504	206
+varied	cyrillic-compound-2048	serial	7	0	168	123	123	0	0	31629	0	56343	0	0
+varied	cyrillic-compound-32	serial	7	0	168	132	132	0	0	31432	0	55981	0	0
+varied	cyrillic-fold-2048	serial	7	7	168	316	316	142	142	48728	22626	86780	40295	102
+varied	cyrillic-fold-32	serial	7	7	168	316	316	146	146	47222	21796	83890	38715	104
+varied	han-compound-2048	serial	7	0	168	121	121	0	0	51288	0	132906	0	0
+varied	han-compound-32	serial	7	0	168	119	119	0	0	52139	0	134737	0	0
+varied	han-fold-2048	serial	7	7	168	314	314	140	140	98253	43255	252311	110991	0
+varied	han-fold-32	serial	7	7	168	314	314	140	140	96806	42275	248422	108503	0

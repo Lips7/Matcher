@@ -1,0 +1,257 @@
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 36fa142..9651854 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -1,14 +1,6 @@
+ use crate::query::batch;
+ use crate::{Match, Matcher, RuleId};
+ 
+-fn run<'a, T: Default>(texts: &[&'a str], fill: impl FnOnce(&[&'a str], &mut [T])) -> Vec<T> {
+-    let mut output: Vec<T> = std::iter::repeat_with(T::default)
+-        .take(texts.len())
+-        .collect();
+-    fill(texts, &mut output);
+-    output
+-}
+-
+ impl Matcher {
+     /// Checks each document independently and returns one boolean per input.
+     ///
+@@ -30,7 +22,7 @@ impl Matcher {
+     /// assert_eq!(matcher.batch_is_match(&texts), [false, false, true, false]);
+     /// ```
+     pub fn batch_is_match(&self, texts: &[&str]) -> Vec<bool> {
+-        run(texts, |docs, out| batch::exists(docs, &self.compiled, out))
++        batch::exists(texts, &self.compiled)
+     }
+ 
+     /// Returns the satisfied rule IDs for each document in input order.
+@@ -55,15 +47,7 @@ impl Matcher {
+     /// assert_eq!(rows, [vec![1, 2], vec![], vec![2]]);
+     /// ```
+     pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
+-        run(texts, |docs, out| {
+-            batch::collect(
+-                docs,
+-                &self.compiled,
+-                out,
+-                |text| self.match_ids(text),
+-                |id, _, _| id,
+-            );
+-        })
++        batch::match_ids(texts, &self.compiled)
+     }
+ 
+     /// Returns one matching ID or `None` for each document in input order.
+@@ -90,9 +74,7 @@ impl Matcher {
+     /// assert_eq!(ids[2], None);
+     /// ```
+     pub fn batch_find_any(&self, texts: &[&str]) -> Vec<Option<RuleId>> {
+-        run(texts, |docs, out| {
+-            batch::find_any(docs, &self.compiled, out)
+-        })
++        batch::find_any(texts, &self.compiled)
+     }
+ 
+     /// Returns the earliest proof or `None` for each document in input order.
+@@ -145,14 +127,6 @@ impl Matcher {
+     /// assert!(rows[1].is_empty());
+     /// ```
+     pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
+-        run(texts, |docs, out| {
+-            batch::collect(
+-                docs,
+-                &self.compiled,
+-                out,
+-                |text| self.find_all(text),
+-                |id, start, end| Match { id, start, end },
+-            );
+-        })
++        batch::find_all(texts, &self.compiled)
+     }
+ }
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..58498ae 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -5,33 +5,29 @@ use crate::{
+     search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES},
+ };
+ 
+-fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
+-    for (slot, &text) in output.iter_mut().zip(texts) {
+-        *slot = f(text);
++// General plans can borrow scratch once for the whole batch. A literal
++// query may borrow scratch internally to transform a view.
++fn map<T: Default>(
++    texts: &[&str],
++    compiled: &Compiled,
++    literal: impl Fn(&str) -> T,
++    general: impl Fn(&str, &mut super::Scratch) -> T,
++) -> Vec<T> {
++    if compiled.literal_queries() {
++        return texts.iter().copied().map(literal).collect();
+     }
+-}
+-
+-impl Compiled {
+-    // General queries share one scratch borrow per batch.
+-    fn batch_witness<T>(
+-        &self,
+-        texts: &[&str],
+-        output: &mut [T],
+-        literal: impl Fn(&str) -> T,
+-        project: impl Fn(Option<RuleId>) -> T,
+-    ) {
+-        if self.literal_queries() {
+-            return map(texts, output, literal);
+-        }
+-        super::SCRATCH.with_borrow_mut(|scratch| {
+-            map(texts, output, |text| {
++    super::SCRATCH.with_borrow_mut(|scratch| {
++        texts
++            .iter()
++            .map(|text| {
+                 if text.is_empty() {
+-                    return project(None);
++                    T::default()
++                } else {
++                    general(text, scratch)
+                 }
+-                project(self.any(text, scratch))
+-            });
+-        });
+-    }
++            })
++            .collect()
++    })
+ }
+ 
+ const MIN_BATCH: usize = 8;
+@@ -59,28 +55,42 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+     Some((rules, batch))
+ }
+ 
+-pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
++pub(crate) fn exists(texts: &[&str], compiled: &Compiled) -> Vec<bool> {
+     let Some((_, batch)) = eligible::<0>(texts, compiled) else {
+-        return compiled.batch_witness(
++        return map(
+             texts,
+-            output,
++            compiled,
+             |text| compiled.is_match(text),
+-            |id| id.is_some(),
++            |text, scratch| compiled.any(text, scratch).is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    let mut output = vec![false; texts.len()];
++    batch.first(texts, &mut output, |_| true);
++    output
+ }
+ 
+-pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
++pub(crate) fn find_any(texts: &[&str], compiled: &Compiled) -> Vec<Option<RuleId>> {
+     let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+-        return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
++        return map(
++            texts,
++            compiled,
++            |text| compiled.find_any(text),
++            |text, scratch| compiled.any(text, scratch),
++        );
+     };
+-    batch.first(texts, output, |pattern| Some(rules.id(pattern)));
++    let mut output = vec![None; texts.len()];
++    batch.first(texts, &mut output, |pattern| Some(rules.id(pattern)));
++    output
+ }
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+     let Some((rules, batch)) = eligible::<4>(texts, compiled) else {
+-        return texts.iter().map(|text| compiled.find(text)).collect();
++        return map(
++            texts,
++            compiled,
++            |text| compiled.find(text),
++            |text, scratch| compiled.first(text, scratch),
++        );
+     };
+     let mut output: Vec<_> = texts
+         .iter()
+@@ -102,21 +112,55 @@ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+     output
+ }
+ 
+-pub(crate) fn collect<'t, T>(
+-    texts: &[&'t str],
++pub(crate) fn match_ids(texts: &[&str], compiled: &Compiled) -> Vec<Vec<RuleId>> {
++    collect(
++        texts,
++        compiled,
++        |text, out| compiled.append_match_ids(text, out),
++        |text, scratch, out| compiled.all(text, scratch, out),
++        |id, _, _| id,
++    )
++}
++
++pub(crate) fn find_all(texts: &[&str], compiled: &Compiled) -> Vec<Vec<Match>> {
++    collect(
++        texts,
++        compiled,
++        |text, out| compiled.append_find_all(text, out),
++        |text, scratch, out| compiled.all_positions(text, scratch, out),
++        |id, start, end| Match { id, start, end },
++    )
++}
++
++fn collect<T>(
++    texts: &[&str],
+     compiled: &Compiled,
+-    output: &mut [Vec<T>],
+-    fallback: impl Fn(&'t str) -> Vec<T>,
++    append: impl Fn(&str, &mut Vec<T>),
++    general: impl Fn(&str, &mut super::Scratch, &mut Vec<T>),
+     result: impl Fn(RuleId, usize, usize) -> T,
+-) {
++) -> Vec<Vec<T>> {
++    let single = |text: &str| {
++        let mut row = Vec::new();
++        append(text, &mut row);
++        row
++    };
+     let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
+-        return map(texts, output, fallback);
++        return map(texts, compiled, single, |text, scratch| {
++            let mut row = Vec::new();
++            general(text, scratch, &mut row);
++            row
++        });
+     };
+-    for (slot, &doc) in output.iter_mut().zip(texts) {
+-        if doc.len() >= MIN_BLOCK_BYTES {
+-            *slot = fallback(doc);
+-        }
+-    }
++    let mut output: Vec<_> = texts
++        .iter()
++        .map(|text| {
++            if text.len() >= MIN_BLOCK_BYTES {
++                single(text)
++            } else {
++                Vec::new()
++            }
++        })
++        .collect();
+     let mut bits: [Bitmap; 4] = Default::default();
+     let mut seen = bits.each_mut().map(|bits| Seen::new(rules.len(), bits));
+     batch.visit(texts, |lane, id, pattern, start, end| {
+@@ -133,6 +177,7 @@ pub(crate) fn collect<'t, T>(
+             BatchAction::Continue
+         }
+     });
++    output
+ }
+ 
+ #[cfg(test)]

@@ -1,0 +1,27 @@
+before_Ir/unit	after_Ir/unit	delta_Ir/unit	function
+341.50	708.25	+366.75	??? (libc.so.6)
+171.00	0.00	-171.00	<matcher_rs::views::flags::Transform>::apply_with
+0.00	167.00	+167.00	<matcher_rs::views::flags::Transform>::transform_with
+3400.00	3528.50	+128.50	<matcher_rs::compiler::Compiled>::search
+78.00	59.00	-19.00	realloc
+51.25	53.25	+2.00	malloc
+48.00	48.00	+0.00	<alloc::raw_vec::RawVec<u32>>::grow_one
+89.00	89.00	+0.00	<alloc::raw_vec::RawVecInner>::finish_grow
+98.00	98.00	+0.00	<matcher_rs::compiler::Compiled>::append_match_ids
+22.00	22.00	+0.00	<matcher_rs::compiler::Compiled>::input_groups
+24.00	24.00	+0.00	<matcher_rs::compiler::Compiled>::mask_ids
+743.00	743.00	+0.00	<matcher_rs::compiler::Compiled>::search_anchors::{closure#0}
+21.00	21.00	+0.00	<matcher_rs::compiler::Group>::pipeline_for
+42.50	42.50	+0.00	<matcher_rs::matcher::Matcher>::batch_match_ids
+24.00	24.00	+0.00	<matcher_rs::search::Index>::blocks
+16.00	16.00	+0.00	<matcher_rs::search::start::Start>::offset
+220.50	220.50	+0.00	<matcher_rs::views::TextBuffer>::lowercase
+29.00	29.00	+0.00	<matcher_rs::views::TextBuffer>::take
+6.00	6.00	+0.00	core::ptr::drop_glue::<core::option::Option<matcher_rs::views::prefix::SharedViews>>
+78.25	78.25	+0.00	free
+16.00	16.00	+0.00	matcher_rs::views::ascii::arch::avx2::has_uppercase
+241.50	241.50	+0.00	matcher_rs::views::ascii::ascii_uppercase
+35.00	35.00	+0.00	matcher_rs::views::mapping::transform_with
+364.00	364.00	+0.00	memchr::arch::x86_64::memchr::memchr3_raw::find_avx2
+1.75	1.75	+0.00	suite::runner::count_unit::<usize, &mut dyn core::ops::function::FnMut<(), Output = usize>>
+22.25	22.25	+0.00	suite::runner::timing::batch::{closure#1}

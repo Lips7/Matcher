@@ -1,0 +1,16 @@
+before_Ir/unit	after_Ir/unit	delta_Ir/unit	function
+0.00	3564.62	+3564.62	matcher_rs::search::lanes::scan_lanes::<4, false, <matcher_rs::search::dense::Table<_>>::ordered::Stop<(u32, usize)>, <matcher_rs::search::dense::Table<false>>::ordered<(u32, usize)>::{closure#0}>
+3256.42	104.83	-3151.58	<matcher_rs::search::dense::Table<false>>::scan_contiguous::<(u32, usize), <matcher_rs::search::dense::Table<false>>::earliest::{closure#0}>
+0.00	64.83	+64.83	<matcher_rs::search::dense::Table<false>>::ordered::<(u32, usize)>
+31.00	0.00	-31.00	<matcher_rs::compiler::plain::PackedRules>::window_first
+15.00	0.00	-15.00	<matcher_rs::compiler::plain::PackedRules>::windows
+79.00	73.75	-5.25	<matcher_rs::compiler::Compiled>::find
+47.25	49.17	+1.92	<matcher_rs::search::dense::Table<false>>::earliest
+0.00	1.67	+1.67	<matcher_rs::search::dense::Table<false>>::earliest::{closure#0}
+51.00	51.00	+0.00	<matcher_rs::search::Index>::earliest_pattern
+23.00	23.00	+0.00	<matcher_rs::search::Index>::plain_first
+30.00	30.00	+0.00	<matcher_rs::search::dense::Table<false>>::refine
+27.00	27.00	+0.00	<matcher_rs::search::start::Start>::offset
+11.00	11.00	+0.00	matcher_rs::search::start::ascii_prefix
+0.29	0.29	+0.00	suite::runner::count_unit::<usize, &mut dyn core::ops::function::FnMut<(), Output = usize>>
+18.21	18.21	+0.00	suite::runner::timing::serial::{closure#2}

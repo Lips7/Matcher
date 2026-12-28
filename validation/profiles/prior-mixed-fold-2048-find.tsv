@@ -1,0 +1,42 @@
+before_Ir/unit	after_Ir/unit	delta_Ir/unit	function
+5320.17	0.00	-5320.17	<matcher_rs::views::mapping::Mapping>::replacement
+5138.46	2074.67	-3063.79	matcher_rs::search::lanes::scan_lanes::<4, false, <matcher_rs::search::dense::Table<_>>::ordered::Stop<()>, <matcher_rs::search::dense::Table<false>>::ordered<()>::{closure#0}>
+0.00	2528.38	+2528.38	<matcher_rs::search::dense::Table<false>>::scan_contiguous::<(u32, usize), <matcher_rs::search::dense::Table<false>>::earliest::{closure#0}>
+0.00	671.83	+671.83	<matcher_rs::views::mapping::Mapping>::mapped
+281.00	0.00	-281.00	<matcher_rs::search::dense::Table<false>>::scan_contiguous::<(), <matcher_rs::search::dense::Table<false>>::occurrences<(), <matcher_rs::search::Index>::occurrences<(), <matcher_rs::compiler::Group>::visit_literal_hits<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>::{closure#0}, <matcher_rs::compiler::Group>::visit_literal_hits<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>::{closure#0}>
+166.00	0.00	-166.00	<matcher_rs::compiler::Group>::scan_patterns::<false, (), <matcher_rs::compiler::Group>::visit_literal_hits<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>
+0.00	142.46	+142.46	<matcher_rs::search::dense::Table<false>>::scan_contiguous::<(), <matcher_rs::search::dense::Table<false>>::occurrences<(), <matcher_rs::search::Index>::occurrences<(), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}, matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>
+10056.29	10146.71	+90.42	<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::str::iter::CharIndices, matcher_rs::views::mapping::edits::{closure#2}>, matcher_rs::views::mapping::contextual_edits::{closure#0}> as core::iter::traits::iterator::Iterator>::next
+99.04	35.17	-63.88	<matcher_rs::search::dense::Table<false>>::ordered::<()>
+0.00	55.25	+55.25	<matcher_rs::search::Index>::earliest_pattern
+0.00	49.12	+49.12	<matcher_rs::search::dense::Table<false>>::earliest
+36.38	0.00	-36.38	<matcher_rs::compiler::Group>::visit_literal_hits::<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}
+0.00	25.00	+25.00	<matcher_rs::search::dense::Table<false>>::refine
+24.12	0.00	-24.12	<matcher_rs::search::dense::Table<false>>::occurrences::<(), <matcher_rs::search::Index>::occurrences<(), <matcher_rs::compiler::Group>::visit_literal_hits<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>::{closure#0}, <matcher_rs::compiler::Group>::visit_literal_hits<false, (), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}>::{closure#0}
+648.67	625.50	-23.17	matcher_rs::views::mapping::contextual_edits::{closure#0}
+115.42	120.67	+5.25	matcher_rs::query::literals::first::visit_first_literal
+0.00	4.54	+4.54	matcher_rs::query::literals::first::visit_first_literal::{closure#0}
+0.00	4.08	+4.08	<matcher_rs::search::dense::Table<false>>::occurrences::<(), <matcher_rs::search::Index>::occurrences<(), matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}, matcher_rs::query::literals::first::visit_first_literal::{closure#0}>::{closure#0}
+22.79	19.00	-3.79	<matcher_rs::views::projection::Projected>::original
+8.12	10.29	+2.17	<matcher_rs::compiler::Group>::postings
+233.12	231.88	-1.25	<matcher_rs::compiler::Compiled>::find
+73.42	73.42	+0.00	<matcher_rs::compiler::Compiled>::input_groups
+8.25	8.25	+0.00	<matcher_rs::compiler::Group>::competing_prefix
+46.00	46.00	+0.00	<matcher_rs::compiler::Group>::pipeline_for
+32.00	32.00	+0.00	<matcher_rs::search::start::Start>::offset
+50.75	50.75	+0.00	<matcher_rs::views::TextBuffer>::take
+245.54	245.54	+0.00	<matcher_rs::views::flags::Transform>::projected_with
+30.58	30.58	+0.00	<matcher_rs::views::flags::Transform>::unchanged_by_delete
+87.83	87.83	+0.00	<matcher_rs::views::mapping::Replacement>::append_folded
+2190.58	2190.58	+0.00	<matcher_rs::views::projection::Projected>::compact_normalized
+101.50	101.50	+0.00	<matcher_rs::views::projection::Projected>::recycle
+100.00	100.00	+0.00	<matcher_rs::views::projection::Projected>::transform_with
+33.00	33.00	+0.00	<matcher_rs::views::projection::ProjectionBuffer>::take
+827.62	827.62	+0.00	??? (libc.so.6)
+24.00	24.00	+0.00	matcher_rs::views::ascii::ascii_uppercase
+5538.25	5538.25	+0.00	matcher_rs::views::mapping::compact::compact_edits::{closure#0}
+73.92	73.92	+0.00	matcher_rs::views::mapping::contextual_edits
+2081.62	2081.62	+0.00	matcher_rs::views::projection::append_edits::<core::iter::adapters::chain::Chain<core::iter::sources::once::Once<(usize, usize, matcher_rs::views::mapping::Replacement)>, core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::str::iter::CharIndices, matcher_rs::views::mapping::edits::{closure#2}>, matcher_rs::views::mapping::contextual_edits::{closure#0}>, matcher_rs::views::mapping::projected_edits::{closure#0}>>>
+2537.25	2537.25	+0.00	matcher_rs::views::projection::append_source_span
+0.29	0.29	+0.00	suite::runner::count_unit::<usize, &mut dyn core::ops::function::FnMut<(), Output = usize>>
+18.21	18.21	+0.00	suite::runner::timing::serial::{closure#2}

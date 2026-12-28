@@ -1,0 +1,9 @@
+trial	suite	n	CPU	median_CPU	wall_rate	wall>2xCPU	samples	disagree	subset_n	subset_CPU	CPU_down_5	CPU_up_5
+main	corpus-dev	168	-7.55%	-2.75%	+11.62%	371	5376	29	108	-2.24%	70	4
+main	varied	192	-5.95%	-3.70%	+7.97%	538	6144	43	108	-2.75%	87	14
+held	corpus-holdout	168	-6.88%	-3.46%	+8.24%	424	4032	37	108	-2.68%	75	10
+held	varied-holdout	192	-5.11%	-2.97%	+7.44%	511	4608	49	108	-2.17%	75	15
+main-repeat	corpus-dev	168	-7.35%	-3.69%	+7.87%	12	4032	4	108	-2.78%	72	3
+main-repeat	varied	192	-5.26%	-3.28%	+5.59%	8	4608	4	108	-1.79%	73	14
+held-repeat	corpus-holdout	168	-7.38%	-3.94%	+7.92%	4	4032	4	108	-3.48%	76	1
+held-repeat	varied-holdout	192	-5.39%	-2.80%	+5.95%	11	4608	5	108	-2.30%	77	12

@@ -1,0 +1,37 @@
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index a4a8286..9a719bb 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -237,17 +237,28 @@ impl Mapping {
+         }
+     }
+ 
+-    #[inline]
++    // Preserve the membership test in the scalar walk. Only a mapped
++    // scalar needs the policy and variable-length replacement tables.
++    #[inline(always)]
+     pub(super) fn replacement(&self, ch: char) -> Option<&'static str> {
++        let bits = if matches!(self.policy, MappingPolicy::StripEmojiModifiers) {
++            self.flag | Transform::EMOJI
++        } else {
++            self.flag
++        };
++        if scalar_mask(ch) & bits.bits() == 0 {
++            return None;
++        }
++        self.mapped(ch)
++    }
++
++    fn mapped(&self, ch: char) -> Option<&'static str> {
+         match self.policy {
+             MappingPolicy::DeletionsOnly => return self.lookup(ch).filter(|v| v.is_empty()),
+             MappingPolicy::PreserveEmoji if EMOJI.lookup(ch).is_some() => return None,
+             MappingPolicy::StripEmojiModifiers if EMOJI.lookup(ch) == Some("") => return Some(""),
+             _ => {}
+         }
+-        if scalar_mask(ch) & self.flag.bits() == 0 {
+-            return None;
+-        }
+         if self.values.is_empty() {
+             return Some("");
+         }

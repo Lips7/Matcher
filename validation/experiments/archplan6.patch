@@ -1,0 +1,105 @@
+diff --git a/matcher_rs/src/query/anchors.rs b/matcher_rs/src/query/anchors.rs
+index 844bc49..dddd4d0 100644
+--- a/matcher_rs/src/query/anchors.rs
++++ b/matcher_rs/src/query/anchors.rs
+@@ -22,15 +22,17 @@ impl Compiled {
+         let scan = |term: usize| {
+             // All subscribers of a term require the same count.
+             if scratch.segments[term].increment_until(epoch, plan.thresholds[term]) {
+-                let nominated = plan.anchored(term);
+-                if nominated.is_empty() {
+-                    return ControlFlow::Continue(());
+-                }
+-                // A lone positive term has no pending veto or other condition.
+-                if witness && plan.rule_terms(nominated[0]).len() == 1 {
+-                    return ControlFlow::Break(group.rule_index(nominated[0]).0);
++                // Only a lone positive can settle a witness immediately.
++                if witness
++                    && plan.early_witness
++                    && let Some(&local) = plan.anchored(term).first()
++                    && plan.rule_terms(local).len() == 1
++                {
++                    return ControlFlow::Break(group.rule_index(local).0);
+                 }
+-                scratch.anchors.extend_from_slice(nominated);
++                // A count crosses its threshold once. Keep one term and
++                // borrow its entire nomination list when resolving vetoes.
++                scratch.anchor_terms.push(term);
+             }
+             ControlFlow::Continue(())
+         };
+@@ -40,20 +42,22 @@ impl Compiled {
+         found?;
+         let seen = &scratch.segments;
+         let rules = self.general_rules();
+-        for local in scratch.anchors.drain(..) {
+-            let global = group.rule_index(local);
+-            let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
+-            let satisfied = |&t: &usize| seen[t].reached(epoch, plan.thresholds[t]);
+-            if !positive[1..].iter().all(satisfied) {
+-                continue;
+-            }
+-            if veto.iter().any(satisfied) {
+-                continue;
++        for &term in &scratch.anchor_terms {
++            for &local in plan.anchored(term) {
++                let global = group.rule_index(local);
++                let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
++                let satisfied = |&t: &usize| seen[t].reached(epoch, plan.thresholds[t]);
++                if !positive[1..].iter().all(satisfied) {
++                    continue;
++                }
++                if veto.iter().any(satisfied) {
++                    continue;
++                }
++                let Some(out) = output.as_deref_mut() else {
++                    return ControlFlow::Break(global.0);
++                };
++                out.push(rules[global.0].id());
+             }
+-            let Some(out) = output.as_deref_mut() else {
+-                return ControlFlow::Break(global.0);
+-            };
+-            out.push(rules[global.0].id());
+         }
+         ControlFlow::Continue(())
+     }
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index 6334879..3acb770 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -2,7 +2,7 @@ use std::ops::{ControlFlow, Range};
+ 
+ use super::position::{Bounds, SegmentPosition};
+ use crate::{
+-    compiler::{Compiled, CompiledRule, Group, LocalRuleIndex},
++    compiler::{Compiled, CompiledRule, Group},
+     views::{CACHE_BYTES, ProjectionBuffer},
+ };
+ 
+@@ -153,7 +153,7 @@ pub(crate) struct Scratch {
+     pub(super) ids: Ids,
+     pub(super) gaps: Gaps,
+     pub(super) view_epoch: u32,
+-    pub(super) anchors: Vec<LocalRuleIndex>,
++    pub(super) anchor_terms: Vec<usize>,
+     pub(super) segments: Vec<Count>,
+     pub(super) patterns: Bitmap,
+     pub(super) positions: Slots<SegmentPosition>,
+@@ -169,7 +169,6 @@ impl Scratch {
+     pub(super) fn start(&mut self) {
+         self.ids.clear();
+         self.ranges.clear();
+-        self.anchors.clear();
+     }
+ 
+     pub(super) fn begin_terms(&mut self, count: usize) -> u32 {
+@@ -179,7 +178,7 @@ impl Scratch {
+             self.routes.clear();
+             self.view_epoch = 1;
+         }
+-        self.anchors.clear();
++        self.anchor_terms.clear();
+         if self.segments.len() < count {
+             self.segments.resize_with(count, Count::default);
+         }
