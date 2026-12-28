@@ -6,6 +6,7 @@ mod scaling;
 fn main() {
     let mut args = std::env::args().skip(1);
     let mut focus = runner::Focus::default();
+    let mut holdout = false;
     let mut tier = None;
     let mut case = None;
     while let Some(arg) = args.next() {
@@ -13,12 +14,10 @@ fn main() {
             "--bench" => (),
             "--focus" => {
                 focus.suite = Some(args.next().expect(
-                    "expected decisions, matrix, corpus-dev, mixed-rules, batch or scaling",
+                    "expected decisions, matrix, corpus-dev, mixed-rules, batch, varied or scaling",
                 ))
             }
-            "--holdout" if focus.suite.as_deref() == Some("corpus-dev") => {
-                focus.suite = Some("corpus-holdout".into())
-            }
+            "--holdout" => holdout = true,
             "--fixed-work" => focus.fixed_work = true,
             "--verify-only" => focus.verify = true,
             "--large" => focus.large = true,
@@ -36,7 +35,7 @@ fn main() {
             }
             "--help" => {
                 println!(
-                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|mixed-rules|batch|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data --fixed-work]"
+                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|mixed-rules|batch|varied|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data --fixed-work]"
                 );
                 std::process::exit(0);
             }
@@ -47,6 +46,16 @@ fn main() {
         focus.suite.is_none() || case.is_none(),
         "choose --case or --focus"
     );
+    if holdout {
+        focus.suite = Some(
+            match focus.suite.as_deref() {
+                Some("corpus-dev") => "corpus-holdout",
+                Some("varied") => "varied-holdout",
+                _ => panic!("--holdout requires --focus corpus-dev or varied"),
+            }
+            .into(),
+        );
+    }
     if focus.fixed_work {
         assert!(
             !focus.verify && focus.suite.as_deref().is_some_and(|s| s != "scaling"),
@@ -69,7 +78,14 @@ fn main() {
         matches!(
             focus.suite.as_deref(),
             None | Some(
-                "mixed-rules" | "decisions" | "matrix" | "corpus-dev" | "corpus-holdout" | "batch"
+                "mixed-rules"
+                    | "decisions"
+                    | "matrix"
+                    | "corpus-dev"
+                    | "corpus-holdout"
+                    | "batch"
+                    | "varied"
+                    | "varied-holdout"
             )
         ),
         "unsupported focus"

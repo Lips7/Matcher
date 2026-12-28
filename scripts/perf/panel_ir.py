@@ -1,8 +1,9 @@
 """Collect simulated instructions for the query panel or a fixed-work suite.
 
 The panel runs three passes per cell. With a suite executable, add
---focus corpus-dev, matrix, decisions, mixed-rules or batch for a single
-pass per row. Each build counts once. Each query counts one pass over
+--focus corpus-dev, matrix, decisions, mixed-rules, varied or batch for
+a single pass per row. Use --holdout with corpus-dev or varied for a
+separate partition. Each build counts once. Each query counts one pass over
 all documents after warming the same output buffers once. Divide Ir by
 units for instructions per document. Compare rows only when the suite,
 case, query, unit count and result proof agree.
@@ -38,7 +39,11 @@ def summarize(out: Path, suite=False):
         rows = list(csv.DictReader(src, delimiter="\t"))
     fields = ("suite", "case", "query") if suite else ("group", "source", "api")
     keys = {tuple(r[name] for name in fields) for r in rows}
-    if not rows or len(keys) != len(rows) or len(list(out.glob("events.*"))) != len(rows):
+    if (
+        not rows
+        or len(keys) != len(rows)
+        or len(list(out.glob("events.*"))) != len(rows)
+    ):
         raise ValueError("Expected distinct cells and one dump per cell")
     if not suite and len(rows) != 125:
         raise ValueError("Expected 125 panel cells")
@@ -65,14 +70,15 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--reverse", action="store_true")
     parser.add_argument(
-        "--focus", choices=["corpus-dev", "matrix", "decisions", "mixed-rules", "batch"]
+        "--focus",
+        choices=["corpus-dev", "matrix", "decisions", "mixed-rules", "batch", "varied"],
     )
     parser.add_argument("--holdout", action="store_true")
     args = parser.parse_args()
     if args.focus and args.reverse:
         parser.error("--reverse is only available on the panel")
-    if args.holdout and args.focus != "corpus-dev":
-        parser.error("--holdout requires --focus corpus-dev")
+    if args.holdout and args.focus not in ("corpus-dev", "varied"):
+        parser.error("--holdout requires --focus corpus-dev or varied")
     if args.focus:
         collect, dump = "suite::runner::count_unit", "suite::runner::trace_unit"
         workload = ["--fixed-work", "--focus", args.focus]

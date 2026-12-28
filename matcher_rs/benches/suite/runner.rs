@@ -18,6 +18,8 @@ pub(crate) mod proof;
 mod shapes;
 #[path = "../corpus/timing.rs"]
 mod timing;
+#[path = "varied.rs"]
+mod varied;
 #[path = "workloads.rs"]
 mod workloads;
 
@@ -213,14 +215,15 @@ impl Runner<'_> {
         }
     }
 
+    fn group(&self) -> Option<&str> {
+        self.focus.suite.as_deref().or_else(|| {
+            let (suite, _) = self.case.as_deref()?.split_once('/')?;
+            Some(suite)
+        })
+    }
+
     fn includes(&self, suite: &str) -> bool {
-        if let Some(group) = &self.focus.suite {
-            return group == suite;
-        }
-        self.case
-            .as_deref()
-            .and_then(|name| name.split_once('/'))
-            .is_none_or(|(group, _)| group == suite)
+        self.group().is_none_or(|group| group == suite)
     }
 
     fn matrix_cases(&self) {
@@ -509,6 +512,10 @@ pub fn run(
         profile,
         ran: Cell::new(false),
     };
+    // Generated workloads require an explicit focus or qualified case at every tier.
+    if let Some(suite @ ("varied" | "varied-holdout")) = runner.group() {
+        varied::run(&runner, suite);
+    }
     if runner.includes("matrix") {
         runner.matrix_cases();
     }
