@@ -68,7 +68,7 @@ pub(super) fn rule_views(
     {
         let mut terms = segments.iter().flat_map(|s| &s.alternatives);
         if terms
-            .all(|t| t.guard == UNCONDITIONAL && transform.apply(&t.literal) == t.literal.as_str())
+            .all(|t| t.guard == UNCONDITIONAL && transform.apply(&t.literal) == t.literal.as_ref())
         {
             return (transform, None);
         }

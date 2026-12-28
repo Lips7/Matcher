@@ -102,7 +102,7 @@ impl Group {
                     let word = &parsed[self.rule_index(local).0][segment - rule_offsets[local.0]]
                         .alternatives[0]
                         .literal;
-                    checks.push((term, Box::from(word.as_str())));
+                    checks.push((term, Box::from(word.as_ref())));
                 }
             }
         }

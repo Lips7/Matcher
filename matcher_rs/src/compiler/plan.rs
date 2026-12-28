@@ -89,7 +89,7 @@ impl EvaluationPlan {
             && let [term] = veto.alternatives.as_slice()
             && term.guard == UNCONDITIONAL
         {
-            EvaluationPlan::SingleVeto(term.literal.as_str().into())
+            EvaluationPlan::SingleVeto(term.literal.as_ref().into())
         } else {
             let single = groups.len() == 1;
             // A companion can supply a positive or veto in another view.

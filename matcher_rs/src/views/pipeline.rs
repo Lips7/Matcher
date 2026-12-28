@@ -172,9 +172,9 @@ impl Transform {
 
     // A generated token at either end requires a word edge. Typed spaces
     // stay in the literal and are never trimmed.
-    pub(crate) fn rule_literal(self, input: &str) -> (String, bool, bool) {
+    pub(crate) fn rule_literal(self, input: &str) -> (Cow<'_, str>, bool, bool) {
         if !self.spaced() {
-            return (self.apply(input).into_owned(), false, false);
+            return (self.apply(input), false, false);
         }
         let (mut left, mut right) = (false, false);
         let text = self.apply_stages(input, &mut TextBuffer::default(), |stage, text| {
@@ -187,7 +187,7 @@ impl Transform {
                 right |= visible.next_back().flatten().is_some();
             }
         });
-        (text.into_owned(), left, right)
+        (text, left, right)
     }
 
     pub(crate) fn unchanged_by_delete(text: &str) -> bool {

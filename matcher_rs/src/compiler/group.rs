@@ -51,7 +51,7 @@ impl Group {
                 }
                 for alternative in &segment.alternatives {
                     by_literal.push((
-                        alternative.literal.as_str(),
+                        alternative.literal.as_ref(),
                         Subscriber {
                             target: index,
                             guard: alternative.guard,

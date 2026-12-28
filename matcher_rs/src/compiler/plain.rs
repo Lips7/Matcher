@@ -57,7 +57,7 @@ pub(crate) struct PackedRules {
     pub(super) covered: bool,
     text: String,
     ids: Vec<RuleId>,
-    pub(super) by_id: Box<[u32]>,
+    by_id: Box<[u32]>,
     literals: Vec<u64>,
     ends: Vec<u32>,
 }
@@ -213,7 +213,19 @@ impl PackedRules {
         self.ids[index]
     }
 
+    pub(super) fn rule_count(&self) -> usize {
+        self.ids.len()
+    }
+
+    #[cfg(any(feature = "serde", test))]
+    pub(super) fn ordered_index(&self, i: usize) -> usize {
+        self.by_id.get(i).map_or(i, |&n| n as usize)
+    }
+
     pub(super) fn index_of(&self, id: RuleId) -> Option<usize> {
+        if self.by_id.is_empty() {
+            return self.ids.binary_search(&id).ok();
+        }
         let at = self
             .by_id
             .binary_search_by_key(&id, |&i| self.id(i as usize))
@@ -299,10 +311,10 @@ fn classify(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Exception {
 // Packed IDs are unique but follow scanner order. Invert a contiguous
 // range directly, including ranges that start at a nonzero ID.
 fn id_order(ids: &[u32]) -> Box<[u32]> {
-    let mut order: Box<[_]> = (0..ids.len() as u32).collect();
     if ids.is_sorted() {
-        return order;
+        return Box::default();
     }
+    let mut order: Box<[_]> = (0..ids.len() as u32).collect();
     let lo = *ids.iter().min().unwrap();
     let hi = *ids.iter().max().unwrap();
     if (hi - lo) as usize == ids.len() - 1 {

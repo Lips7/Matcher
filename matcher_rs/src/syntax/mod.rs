@@ -74,13 +74,13 @@ pub(crate) fn is_literal(kind: crate::RuleKind, text: &str) -> bool {
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Alternative {
-    pub literal: String,
+pub(crate) struct Alternative<'a> {
+    pub literal: std::borrow::Cow<'a, str>,
     pub guard: Guard,
 }
 
-impl Alternative {
-    fn new(text: &str, guard: Guard, pipeline: Transform) -> Result<Self, RuleError> {
+impl<'a> Alternative<'a> {
+    fn new(text: &'a str, guard: Guard, pipeline: Transform) -> Result<Self, RuleError> {
         if text.is_empty() {
             return Err(RuleError::EmptyAlternative);
         }
@@ -100,14 +100,16 @@ impl Alternative {
     }
 }
 
-struct Condition {
-    alternatives: Vec<Alternative>,
+struct Condition<'a> {
+    alternatives: Vec<Alternative<'a>>,
     min: u32,
     max: Option<u32>,
 }
 
-pub(crate) struct Segment {
-    pub alternatives: Vec<Alternative>,
+pub(crate) type Parsed<'a> = Vec<Segment<'a>>;
+
+pub(crate) struct Segment<'a> {
+    pub alternatives: Vec<Alternative<'a>>,
     pub threshold: usize,
     pub negative: bool,
 }
@@ -121,7 +123,7 @@ pub(crate) fn parse(
     kind: crate::RuleKind,
     expression: &str,
     pipeline: Transform,
-) -> Result<Vec<Segment>, RuleError> {
+) -> Result<Parsed<'_>, RuleError> {
     if is_literal(kind, expression) {
         return Ok(vec![Segment {
             alternatives: vec![Alternative::new(expression, UNCONDITIONAL, pipeline)?],
@@ -196,9 +198,9 @@ fn normalize_conditions(conditions: &mut Vec<Condition>) -> Result<(), RuleError
         // Remove forbidden edge classes only for this proof. The original
         // alternatives still define the rule and its occurrence counts.
         let remaining = required.alternatives.iter().filter_map(|term| {
-            let excluded = forbidden.get(term.literal.as_str()).copied().unwrap_or(0);
+            let excluded = forbidden.get(term.literal.as_ref()).copied().unwrap_or(0);
             let guard = term.guard & !excluded;
-            (guard != 0).then_some((term.literal.as_str(), guard))
+            (guard != 0).then_some((term.literal.as_ref(), guard))
         });
         // Only zero-count conditions can prevent a single occurrence.
         // Their combined edge guards are already accounted for above.
@@ -307,7 +309,7 @@ fn insufficient<'a>(
 }
 
 // Translate inclusive occurrence limits into positive and veto segments.
-fn compile_conditions(conditions: Vec<Condition>) -> Result<Vec<Segment>, RuleError> {
+fn compile_conditions(conditions: Vec<Condition<'_>>) -> Result<Parsed<'_>, RuleError> {
     let mut segments = Vec::with_capacity(conditions.len());
     let mut vetoes = Vec::new();
     for Condition {
@@ -346,7 +348,11 @@ fn compile_conditions(conditions: Vec<Condition>) -> Result<Vec<Segment>, RuleEr
     Ok(segments)
 }
 
-fn condition(segment: &str, negative: bool, pipeline: Transform) -> Result<Condition, RuleError> {
+fn condition(
+    segment: &str,
+    negative: bool,
+    pipeline: Transform,
+) -> Result<Condition<'_>, RuleError> {
     let (segment, min, max) = if negative {
         if segment.contains(['{', '}']) {
             return Err(RuleError::InvalidCount);

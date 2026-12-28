@@ -195,7 +195,7 @@ impl Compiled {
     pub(crate) fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
         (0..self.rule_count()).map(|i| {
             let index = match &self.rules {
-                RuleStore::Plain(p) => p.by_id[i] as usize,
+                RuleStore::Plain(p) => p.ordered_index(i),
                 RuleStore::General(_) => i,
             };
             self.rule_at(index)
@@ -237,7 +237,10 @@ impl Compiled {
         let mut skipped = SkippedRules::default();
         // Bound the number of replacement-pool scans across the dictionary.
         let mut romanize_budget = 64;
-        for spec in specs {
+        // Keep the backing strings in place until all borrowed terms have
+        // been interned. Invalid rules can leave holes in the input order.
+        let mut accepted = Vec::with_capacity(specs.len());
+        for (slot, spec) in specs.iter().enumerate() {
             let id = spec.id;
             if rules.last().is_some_and(|r: &CompiledRule| r.id == id) {
                 skipped.record(id, "duplicate rule ID");
@@ -273,11 +276,12 @@ impl Compiled {
             if cross_view_segments {
                 cross_view_segment_id += positive;
             }
+            accepted.push(slot);
             rules.push(CompiledRule {
                 transform,
                 id: spec.id,
                 kind: spec.kind,
-                text: spec.text.into(),
+                text: Box::default(),
                 positive,
                 has_negative,
                 cross_view_base,
@@ -316,6 +320,10 @@ impl Compiled {
             EvaluationPlan::Anchored(_) => InputPlan::Separate,
             _ => InputPlan::build(&groups, &parsed, &rules),
         };
+        let mut specs = specs;
+        for (rule, slot) in rules.iter_mut().zip(accepted) {
+            rule.text = std::mem::take(&mut specs[slot].text).into();
+        }
         Ok(Self {
             rules: RuleStore::General(rules),
             input,
@@ -330,7 +338,7 @@ impl Compiled {
     pub(crate) fn rule_count(&self) -> usize {
         match &self.rules {
             RuleStore::General(rules) => rules.len(),
-            RuleStore::Plain(rules) => rules.by_id.len(),
+            RuleStore::Plain(rules) => rules.rule_count(),
         }
     }
 
