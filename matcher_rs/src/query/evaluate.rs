@@ -69,7 +69,11 @@ impl Compiled {
         if let ControlFlow::Break(witness) = self.search(text, scratch, None) {
             return Some(rules[witness].id());
         }
-        scratch.ids.matches(self).next().map(|rule| rule.id())
+        scratch
+            .ids
+            .matching_indices(self)
+            .next()
+            .map(|id| rules[id].id())
     }
 
     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
@@ -107,7 +111,7 @@ impl Compiled {
             return;
         }
         let _ = self.search(text, scratch, Some(output));
-        output.extend(scratch.ids.matches(self).map(|rule| rule.id()));
+        output.extend(scratch.ids.matching_indices(self).map(|id| rules[id].id()));
     }
 
     // A missing output buffer requests one conclusive witness. Masks and

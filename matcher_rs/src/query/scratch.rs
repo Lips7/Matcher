@@ -2,7 +2,7 @@ use std::ops::{ControlFlow, Range};
 
 use super::position::{Bounds, SegmentPosition};
 use crate::{
-    compiler::{Compiled, CompiledRule, Group, LocalRuleIndex},
+    compiler::{Compiled, Group, LocalRuleIndex},
     views::{CACHE_BYTES, ProjectionBuffer},
 };
 
@@ -73,26 +73,23 @@ impl Ids {
         ControlFlow::Continue(())
     }
 
-    pub(super) fn matches<'a>(
+    pub(super) fn matching_indices<'a>(
         &'a self,
         compiled: &'a Compiled,
-    ) -> impl Iterator<Item = &'a CompiledRule> {
+    ) -> impl Iterator<Item = usize> + 'a {
         let rules = compiled.general_rules();
         let facts = &compiled.facts;
         self.nominations
             .iter()
             .flat_map(move |&fact| facts.nominees(fact))
-            .filter_map(move |id| {
+            .filter(move |&id| {
                 let rule = &rules[id];
-                if rule.positive > 1 || rule.has_negative {
-                    let (required, veto) = facts.conditions(rules, id).split_at(rule.positive);
-                    if !required[1..].iter().all(|&f| self.proved.contains(f))
-                        || veto.iter().any(|&f| self.proved.contains(f))
-                    {
-                        return None;
-                    }
+                if rule.positive == 1 && !rule.has_negative {
+                    return true;
                 }
-                Some(rule)
+                let (required, veto) = facts.conditions(rules, id).split_at(rule.positive);
+                required[1..].iter().all(|&f| self.proved.contains(f))
+                    && !veto.iter().any(|&f| self.proved.contains(f))
             })
     }
 }

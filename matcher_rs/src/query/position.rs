@@ -204,6 +204,17 @@ impl Compiled {
             if !prefix {
                 break;
             }
+            // A rule's nominating fact may arrive before its other terms.
+            // Recheck completed conjunctions here. A later veto could still
+            // invalidate any rule with a negative condition.
+            let rules = self.general_rules();
+            if let Some(id) = scratch
+                .ids
+                .matching_indices(self)
+                .find(|&id| !rules[id].has_negative)
+            {
+                return ControlFlow::Break(id);
+            }
             scratch.ids.clear();
             prefix = false;
         }

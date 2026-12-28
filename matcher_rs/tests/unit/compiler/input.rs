@@ -677,3 +677,28 @@ fn shared_fact_with_private_anchors_retains_the_local_plan() {
     );
     assert_eq!(m.match_ids("word1 word1 z"), [1]);
 }
+
+#[test]
+fn joint_fold_allows_either_term_order_but_waits_for_vetoes() {
+    let m = Matcher::builder()
+        .add_expression(9, P::NONE, r"\bfoo\b&bar")
+        .add_expression(21, P::NORMALIZE, r"\bbaz\b&qux")
+        .add_expression(42, P::NORMALIZE, "one&two~stop")
+        .build()
+        .unwrap();
+    assert!(m.compiled.joint_fold().is_some());
+    for (prefix, expected) in [
+        ("foo bar", Some(9)),
+        ("bar foo", Some(9)),
+        ("ＢＡＺ QUX", Some(21)),
+        ("QUX ＢＡＺ", Some(21)),
+        ("one two", None),
+        ("two one", None),
+        ("one two foo bar", Some(9)),
+        ("one two ＢＡＺ QUX", Some(21)),
+    ] {
+        let text = format!("{prefix} {} STOP", " ".repeat(1024));
+        assert_eq!(m.find_any(&text), expected);
+        assert_eq!(m.is_match(&text), expected.is_some());
+    }
+}
