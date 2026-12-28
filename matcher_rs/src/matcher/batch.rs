@@ -9,6 +9,23 @@ fn run<'a, T: Default>(texts: &[&'a str], fill: impl FnOnce(&[&'a str], &mut [T]
     output
 }
 
+// One rule yields at most one item per document. Keep existing buffers,
+// and allocate exactly one slot on a hit when extending the batch.
+fn single_rule<T>(texts: &[&str], rows: &mut Vec<Vec<T>>, find: impl Fn(&str) -> Option<T>) {
+    rows.truncate(texts.len());
+    for (row, &doc) in rows.iter_mut().zip(texts) {
+        row.clear();
+        if let Some(hit) = find(doc) {
+            row.push(hit);
+        }
+    }
+    rows.extend(
+        texts[rows.len()..]
+            .iter()
+            .map(|text| find(text).map_or_else(Vec::new, |hit| vec![hit])),
+    );
+}
+
 impl Matcher {
     /// Checks each document independently and returns one boolean per input.
     ///
@@ -66,6 +83,11 @@ impl Matcher {
     /// resized to `texts.len()`. Retained rows reuse their buffers. Shorter
     /// batches drop excess rows and their allocations.
     pub fn batch_match_ids_into(&self, texts: &[&str], rows: &mut Vec<Vec<RuleId>>) {
+        if let Some(id) = self.compiled.sole_literal_id() {
+            return single_rule(texts, rows, |text| {
+                self.compiled.is_match(text).then_some(id)
+            });
+        }
         batch::collect(
             texts,
             &self.compiled,
@@ -165,6 +187,9 @@ impl Matcher {
     /// resized to `texts.len()`. Retained rows reuse their buffers. Shorter
     /// batches drop excess rows and their allocations.
     pub fn batch_find_all_into(&self, texts: &[&str], rows: &mut Vec<Vec<Match>>) {
+        if self.compiled.rule_count() == 1 {
+            return single_rule(texts, rows, |text| self.compiled.find(text));
+        }
         batch::collect(
             texts,
             &self.compiled,

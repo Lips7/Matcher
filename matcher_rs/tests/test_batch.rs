@@ -165,6 +165,41 @@ fn verify_rows(m: &Matcher, docs: &[&str]) {
 }
 
 #[test]
+fn single_rule_collects_once_across_overlaps_and_views() {
+    let docs = [
+        "",
+        "aaa",
+        "aa",
+        "Ａ-ＡＡ",
+        "ＡＡ aaa",
+        "aaa veto",
+        "miss",
+        "ＡＡ",
+        "猫aaa",
+    ];
+    for (flags, rule) in [
+        (Pt::NONE, "aa"),
+        (Pt::NORMALIZE | Pt::DELETE, "aa|aaa"),
+        (Pt::NORMALIZE | Pt::DELETE, "aa{2,}~veto"),
+    ] {
+        let matcher = Matcher::builder()
+            .add_expression(u32::MAX, flags, rule)
+            .build()
+            .unwrap();
+        for n in [0, 1, 7, docs.len()] {
+            let rows = &docs[..n];
+            verify_rows(&matcher, rows);
+            assert_eq!(
+                matcher.batch_match_ids(rows),
+                rows.iter()
+                    .map(|doc| matcher.match_ids(doc))
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+#[test]
 fn row_isolation() {
     let m = Matcher::builder()
         .add_expression(1, Pt::NONE, "abc")

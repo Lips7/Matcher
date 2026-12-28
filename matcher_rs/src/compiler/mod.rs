@@ -249,6 +249,12 @@ impl Compiled {
         })
     }
 
+    // A literal proof identifies the only possible answer. Keep general
+    // expressions on their own count and boundary evaluation paths.
+    pub(crate) fn sole_literal_id(&self) -> Option<RuleId> {
+        (self.rule_count() == 1 && self.literal_queries()).then(|| self.rule_at(0).id)
+    }
+
     fn rule_at(&self, index: usize) -> crate::Rule<'_> {
         match &self.rules {
             RuleStore::Plain(p) => p.rule(index),
