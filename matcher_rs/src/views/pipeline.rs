@@ -284,6 +284,12 @@ impl Transform {
         if self == Self::NONE || self.unchanged(input) {
             return Cow::Borrowed(input);
         }
+        if self.fused() {
+            if input.is_ascii() {
+                return (self & super::ASCII_STAGES).apply_stages(input, buffer, |_, _| {});
+            }
+            return self.compact_text(input, buffer, &mut false);
+        }
         if self.bits().count_ones() >= 3
             && (Self::NORMALIZE | Self::DIACRITIC | Self::CONFUSABLE | Self::DIGIT).contains(self)
             && input.as_bytes().first().is_some_and(|b| !b.is_ascii())
@@ -325,7 +331,15 @@ impl Transform {
         if self == Self::NONE || self.unchanged(input) {
             return view;
         }
-        for stage in self.stages() {
+        let pipeline = if self.fused() {
+            if !input.is_ascii() {
+                return Projected::compact_normalized(self, input, buffer, &mut false);
+            }
+            self & super::ASCII_STAGES
+        } else {
+            self
+        };
+        for stage in pipeline.stages() {
             if let Some(next) = view.transform_with(stage, buffer) {
                 if matches!(view.text, Cow::Owned(_)) {
                     view.recycle(buffer);

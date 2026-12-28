@@ -370,3 +370,19 @@ fn same_terms_in_different_scopes_keep_independent_ranges_and_vetoes() {
         check_proofs(&m, &format!("{pad}ABCD"), &[(1, "ABCD"), (65_537, "ABCD")]);
     }
 }
+
+#[test]
+fn deleted_expansions_preserve_folds_on_both_sides_of_a_witness_prefix() {
+    let flags = P::NORMALIZE | P::DELETE | P::VARIANT | P::DIACRITIC;
+    let m = Matcher::builder()
+        .add_expression(11, flags, "tm见e&ab")
+        .add_expression(12, flags, "ab~tm见e")
+        .build()
+        .unwrap();
+    for n in [0, 117, 121, 124, 128, 257] {
+        let text = format!("a-b{}™見É", "x".repeat(n));
+        check_proofs(&m, &text, &[(11, &text)]);
+        let text = format!("{}™見Éa-b", "x".repeat(n));
+        check_proofs(&m, &text, &[(11, "™見Éa-b")]);
+    }
+}

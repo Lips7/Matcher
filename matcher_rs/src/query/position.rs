@@ -149,6 +149,9 @@ impl Compiled {
         const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
         let width = group.index.max_pattern_len();
         let split = WITNESS && text.len() > PREFIX && width <= crate::search::MAX_OVERLAP_PATTERN;
+        // A merged group has no pipeline. A pair must retain all of its
+        // folds, including when a deleted expansion forces an ordinary scan.
+        let pipeline = group.pipeline | crate::views::ASCII_STAGES;
         let mut covers = true;
         let mut input = text;
         let mut head = split;
@@ -158,13 +161,12 @@ impl Compiled {
             } else {
                 input
             };
-            let pipeline = crate::views::ASCII_STAGES;
             let compact = if WITNESS && !head && group.pipeline.contains(Transform::DELETE) {
                 // All rules have a compact view. No subscriber needs cuts.
                 PositionView::Deferred(if source.is_ascii() {
                     pipeline.apply_with(source, &mut scratch.projection.text)
                 } else {
-                    Transform::compact_text(source, &mut scratch.projection.text, &mut covers)
+                    pipeline.compact_text(source, &mut scratch.projection.text, &mut covers)
                 })
             } else if let Some((flat, offsets)) =
                 scratch.projection.compact_offsets(pipeline, source)
@@ -172,12 +174,13 @@ impl Compiled {
                 PositionView::Packed(flat, offsets)
             } else if positions || head {
                 PositionView::Full(Projected::compact_normalized(
+                    pipeline,
                     source,
                     &mut scratch.projection,
                     &mut covers,
                 ))
             } else {
-                PositionView::Deferred(Transform::compact_with_gaps(
+                PositionView::Deferred(pipeline.compact_with_gaps(
                     source,
                     &mut scratch.projection.text,
                     &mut covers,
@@ -202,14 +205,11 @@ impl Compiled {
         // in the ordinary view. Retain the compact facts and add only the
         // missing view, including any vetoes.
         if !covers {
+            let ordinary = pipeline.without(Transform::DELETE);
             let raw = if positions {
-                PositionView::Full(
-                    Transform::NORMALIZE.projected_with(text, &mut scratch.projection),
-                )
+                PositionView::Full(ordinary.projected_with(text, &mut scratch.projection))
             } else {
-                PositionView::Deferred(
-                    Transform::NORMALIZE.apply_with(text, &mut scratch.projection.text),
-                )
+                PositionView::Deferred(ordinary.apply_with(text, &mut scratch.projection.text))
             };
             let result = self.scan_joined::<WITNESS>(group, &raw, scratch, goal);
             raw.recycle(scratch);
@@ -380,6 +380,7 @@ impl Compiled {
         } else {
             self.remaining_groups(text, mask, false, |group, covers| {
                 let view = PositionView::Full(Projected::compact_normalized(
+                    group.pipeline,
                     text,
                     &mut scratch.projection,
                     covers,

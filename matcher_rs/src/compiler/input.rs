@@ -364,16 +364,15 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
 }
 
 impl Compiled {
-    // A pure normalization pair can check coverage as it compacts.
-    // Extra folds need an input check, which rarely pays for short witnesses.
+    // A normalization pair can check ordinary coverage as it compacts.
+    // Extra scalar folds travel with the compact projection.
     pub(crate) fn witness_index(&self, text: &str) -> Option<&Group> {
         match &self.input {
             InputPlan::DeleteCovers(0) => {
                 let group = &self.groups[1];
                 (group.presence_only
                     && (group.pipeline == crate::views::ASCII_STAGES
-                        || text.len() > MAX_IDENTITY_BYTES
-                            && group.pipeline.compact_normalized(text)))
+                        || group.pipeline.compact_normalized(text)))
                 .then_some(group)
             }
             // On ASCII, the ordinary view can settle a witness cheaply

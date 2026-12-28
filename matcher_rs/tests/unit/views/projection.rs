@@ -206,13 +206,14 @@ fn compact_projection_preserves_ranges_cuts_and_ordinary_coverage() {
         ("", true),
     ] {
         let mut covers = true;
-        let view = Projected::compact_normalized(text, &mut buffer, &mut covers);
-        let full = ASCII_STAGES.projected(text);
+        let view = Projected::compact_normalized(ASCII_STAGES, text, &mut buffer, &mut covers);
+        let base = Projected::new(text);
+        let full = base.then(ASCII_STAGES, &mut buffer).unwrap_or(base);
         assert_eq!(view.text, full.text);
         assert_eq!(covers, expected_coverage, "{text}");
         covers = true;
         let mut cuts = Vec::new();
-        let flat = Transform::compact_with_gaps(text, &mut buffer.text, &mut covers, |at| {
+        let flat = ASCII_STAGES.compact_with_gaps(text, &mut buffer.text, &mut covers, |at| {
             cuts.push(at);
         });
         assert_eq!(flat, full.text);
@@ -247,7 +248,12 @@ fn packed_endpoints_cover_last_u16_byte_and_recycle_only_small_buffers() {
     for len in [1, 7, 64, 127, 128, 129, 1024, 65535, 65536, 64] {
         let text = format!("-{}", "z.X7".repeat(len / 4 + 1));
         let text = &text[..len];
-        for pipeline in [Transform::DELETE, ASCII_STAGES] {
+        for pipeline in [
+            Transform::DELETE,
+            ASCII_STAGES,
+            ASCII_STAGES | Transform::VARIANT | Transform::DIACRITIC,
+            Transform::DELETE | Transform::DIGIT | Transform::EMOJI,
+        ] {
             let (flat, positions) = buffer.compact_offsets(pipeline, text).unwrap();
             assert_eq!(flat, pipeline.apply(text));
             let expected = text
@@ -281,14 +287,46 @@ fn deletion_coverage_checks_removed_scalars_and_later_edits() {
     assert!(ASCII_STAGES.compact_normalized("Ａ--B"));
     let pair = ASCII_STAGES | Transform::VARIANT;
     assert!(pair.compact_normalized("Ａ--B"));
-    assert!(!pair.compact_normalized("⾒"));
-    assert!(!pair.compact_normalized("見"));
+    assert!(pair.compact_normalized("⾒"));
+    assert!(pair.compact_normalized("見"));
     assert!(!(Transform::VARIANT | Transform::DELETE).compact_normalized("Ａ--B"));
     let mut covers = true;
     let mut buffer = TextBuffer::default();
     assert_eq!(
-        Transform::compact_text("Ａ™B", &mut buffer, &mut covers),
+        ASCII_STAGES.compact_text("Ａ™B", &mut buffer, &mut covers),
         "ab"
     );
     assert!(!covers);
+}
+
+#[test]
+fn fused_edits_preserve_every_mapped_scalar_and_source_range() {
+    let stages = crate::views::ASCII_STAGES
+        | Transform::VARIANT
+        | Transform::DIACRITIC
+        | Transform::CONFUSABLE;
+    let text: String = (0..=0x10ffff)
+        .filter_map(char::from_u32)
+        .filter(|&ch| stages.stages().any(|stage| stage.replacement(ch).is_some()))
+        .collect();
+    let mut buffer = ProjectionBuffer::default();
+    for flags in (0..=stages.bits())
+        .map(Transform)
+        .filter(|flags| flags.fused())
+    {
+        // Build a reference by composing the stages independently. Adjacent
+        // expansions and partial replacement hits must retain scalar endpoints.
+        let staged = Projected::new(&text).then(flags, &mut buffer).unwrap();
+        let view = flags.projected_with(&text, &mut buffer);
+        assert_eq!(view.text, staged.text, "{flags}");
+        assert_eq!(flags.apply(&text), staged.text, "{flags}");
+        for (start, ch) in view.text.char_indices() {
+            let range = start..start + ch.len_utf8();
+            assert_eq!(
+                view.original(range.clone()),
+                staged.original(range),
+                "{flags} at {start}"
+            );
+        }
+    }
 }

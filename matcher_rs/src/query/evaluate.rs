@@ -131,8 +131,9 @@ impl Compiled {
             .then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
         let groups = self.remaining_groups(text, mask, witness, |group, covers| {
-            let view =
-                crate::views::Transform::compact_text(text, &mut scratch.projection.text, covers);
+            let view = group
+                .pipeline
+                .compact_text(text, &mut scratch.projection.text, covers);
             if !view.is_empty() {
                 let result = self.expression_ids(group, text, &view, scratch, false, false);
                 debug_assert!(result.is_continue());
