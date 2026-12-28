@@ -205,6 +205,17 @@ fn triple_starts_handles_borrows_and_lane_order() {
 }
 
 #[test]
+fn two_scalar_keys_ignore_following_bytes() {
+    let mut input = *b"12345600";
+    let expected = super::short_key(&input[..6]);
+    for tail in 0..=u16::MAX {
+        input[6..].copy_from_slice(&tail.to_le_bytes());
+        assert_eq!(super::short_key(&input[..7]), expected);
+        assert_eq!(super::short_key(&input), expected);
+    }
+}
+
+#[test]
 fn prefix_routes_cover_bucket_collision_and_short_tail() {
     let mut words: Vec<_> = (0..123)
         .map(|i| {
@@ -215,7 +226,7 @@ fn prefix_routes_cover_bucket_collision_and_short_tail() {
             )
         })
         .collect();
-    words.extend(["一怀", "一怀詭", "中文", "中文词", "乙安终"].map(str::to_owned));
+    words.extend(["一怀", "一怀奓", "中文", "中文词", "乙安终"].map(str::to_owned));
     words.sort_unstable();
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
     let index = PrefixIndex::build(&refs).unwrap();
@@ -239,7 +250,7 @@ fn prefix_routes_cover_bucket_collision_and_short_tail() {
         ends: &ends,
     };
     let id = |word: &str| words.binary_search_by(|w| w.as_str().cmp(word)).unwrap();
-    for (short, long, collide) in [("一怀", "一怀詭", true), ("中文", "中文词", false)] {
+    for (short, long, collide) in [("一怀", "一怀奓", true), ("中文", "中文词", false)] {
         let (short_bucket, long_bucket) = bucket(short, long);
         assert_eq!(short_bucket == long_bucket, collide);
         let mut got = Vec::new();

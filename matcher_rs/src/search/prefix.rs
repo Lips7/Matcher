@@ -39,10 +39,15 @@ fn triple_starts(bytes: &[u8]) -> u64 {
     x.wrapping_sub(0x0101_0101_0101_0101) & !x & 0x8080_8080_8080_8080
 }
 
+// Put the six relevant bytes in the high bits. In the wide path the
+// shift can fold into the hash multiplier and drops both following bytes.
 fn short_key(bytes: &[u8]) -> u64 {
+    if let Some(&word) = bytes.first_chunk::<8>() {
+        return u64::from_le_bytes(word) << 16;
+    }
     let lo = u32::from_le_bytes(bytes[..4].try_into().unwrap());
     let hi = u16::from_le_bytes(bytes[4..6].try_into().unwrap());
-    u64::from(lo) | (u64::from(hi) << 32)
+    (u64::from(lo) << 16) | (u64::from(hi) << 48)
 }
 
 fn long_key(bytes: &[u8]) -> u64 {
@@ -237,16 +242,7 @@ impl PrefixIndex {
             // must be a continuation byte, so this path can consume nine.
             if mask == 0x0080_0000_8000_0080 {
                 let block = &bytes[pos..pos + 6 + WIDTH.max(8)];
-                let keys = [0, 3, 6].map(|i| {
-                    if WIDTH == 6 {
-                        self.hash(
-                            u64::from_le_bytes(block[i..i + 8].try_into().unwrap())
-                                & 0xffff_ffff_ffff,
-                        )
-                    } else {
-                        probe(&block[i..])
-                    }
-                });
+                let keys = [0, 3, 6].map(|i| probe(&block[i..]));
                 let tags = keys.map(|key| self.tags_at(key));
                 if tags.into_iter().fold(0u8, |a, b| a | b) != 0 {
                     for i in 0..3 {
