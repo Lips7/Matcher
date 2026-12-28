@@ -82,6 +82,24 @@ fn differential_against_direct_suffix_checks() {
 }
 
 #[test]
+fn earliest_refines_across_lane_boundary_and_replay() {
+    let dfa = Dfa::build(&["abcdef", "bc", "q", "r", "s", "t"], false).unwrap();
+    let mut bytes = [b'.'; 257];
+    let start = 9;
+    assert!(dfa.can_split(bytes.len() - start));
+
+    // The second lane owns end 78. Its first output is "bc", but
+    // its state still contains the longer prefix starting at 75.
+    bytes[75..81].copy_from_slice(b"abcdef");
+    let expected = Some(Hit::new(75, 81, 0));
+    assert_eq!(dfa.earliest(&bytes, start), expected);
+
+    // Overflow the later lanes' buffer before any result is delivered.
+    bytes[197..217].fill(b'r');
+    assert_eq!(dfa.earliest(&bytes, start), expected);
+}
+
+#[test]
 fn inherited_outputs_and_late_failure_rows() {
     for words in [["ab", "b", "bc", "a", "b"], ["aa", "a", "aaa", "aaaa", "a"]] {
         let dfa = Dfa::build(&words, false).unwrap();

@@ -163,7 +163,10 @@ can still skip unrelated runs when the cursor is at the root.
 An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src/search/lanes.rs)
 as soon as a lane accepts. Each end belongs to one lane, including hits
 spanning a split. When the caller needs ordered ranges, it drains hits in
-source order instead.
+source order instead. Earliest-start queries use the same ordered scan.
+At the first accepting end, the lane still holds every live prefix needed
+to refine the result. This keeps independent state chains in flight until
+a hit, even when the query only needs one range.
 
 When one DFA covers a long input, six lanes
 scan equal-width slices. Overlap covers at least the longest pattern minus
