@@ -155,6 +155,15 @@ impl Windows {
         Some(index)
     }
 
+    // Only complete SIMD blocks are probed. A scalar tail may still match.
+    pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+        self.pairs.as_ref().is_some_and(|p| {
+            p.backend
+                .scan(&p.tables, bytes, |_, _| std::ops::ControlFlow::Break(()))
+                .is_continue()
+        })
+    }
+
     pub(crate) fn vectorized(&self) -> bool {
         self.pairs.is_some()
     }

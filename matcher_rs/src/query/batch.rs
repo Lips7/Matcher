@@ -44,7 +44,12 @@ fn eligible<'a, const SHORT_ROWS: usize>(
         return None;
     }
     let rules = compiled.plain_rules()?;
-    let batch = rules.batch_dfa()?;
+    // Only exhaustive queries amortize the filter probe on early hits.
+    let batch = if SHORT_ROWS == 1 {
+        rules.exhaustive_batch_dfa(texts)?
+    } else {
+        rules.batch_dfa()?
+    };
     // Position queries need a full group. Exhaustive scans can collect individual rows.
     if SHORT_ROWS > 0 {
         texts
@@ -126,14 +131,14 @@ pub(crate) fn collect<'t, T>(
     let mut bits: [Bitmap; 4] = Default::default();
     let mut seen = bits.each_mut().map(|bits| Seen::new(rules.len(), bits));
     batch.visit(texts, |lane, id, pattern, start, end| {
-        if output[id].is_empty() {
-            seen[lane].reset();
-        }
-        if !seen[lane].insert(pattern) {
+        let row = &mut output[id];
+        if row.is_empty() {
+            seen[lane].restart(pattern);
+        } else if !seen[lane].insert(pattern) {
             return BatchAction::SkipSuffixes;
         }
-        output[id].push(result(rules.id(pattern), start, end));
-        if output[id].len() == rules.len() {
+        row.push(result(rules.id(pattern), start, end));
+        if row.len() == rules.len() {
             BatchAction::Retire
         } else {
             BatchAction::Continue

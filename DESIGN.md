@@ -262,10 +262,21 @@ range. [Batch queries](matcher_rs/src/query/batch.rs) deduplicate hits per
 document. [Search](matcher_rs/src/search/batch.rs) owns DFA state and
 interleaves independent scans. For eligible literal batches with at least
 four nonempty short rows, `batch_find` follows the first matching state only
-while a later match could start earlier. When the four lanes can no longer
-refill, boolean and arbitrary ID searches can advance two long rows together
-until one reaches a match or ends. Refilling a lane resets its state while
-retaining the same transition table.
+while a later match could start earlier. Refilling a lane resets its state
+and retains the same transition table. Once the batch runs out of new rows,
+one to three rows can remain. Each can use independent scans within that
+document. Boolean and arbitrary ID queries first probe up to 64 bytes with
+the current state. If no hit occurs and every pattern fits that width, a
+six-lane scan can nominate a suffix containing a witness. Ordered queries
+resume at most one pattern width before the cut and ignore ends they have
+already delivered.
+
+Only exhaustive queries sample SIMD candidate density. The selector checks
+up to two medium rows from the interior of each half of the batch. A clear
+sample in both halves favors the per-document filter. Both plans run on the
+complete inputs. Each batch lane that promotes from four inline IDs to a
+bitmap can reuse that bitmap with a fresh generation on later rows.
+Caller-owned output buffers are independent of this per-call scratch.
 
 [Stream selection](matcher_rs/src/query/stream.rs) chooses among the scans
 allowed by the compiled plan. ID queries can skip source mapping. Position

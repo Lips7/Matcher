@@ -432,6 +432,23 @@ impl PlainBlocks<'_> {
     }
 }
 
+impl Dfa {
+    // Select a suffix containing a witness for the batch drain. Replaying
+    // at most one pattern width restores both the hit and its row offset.
+    pub(super) fn witness_suffix<'a>(&self, bytes: &'a [u8], checked: usize) -> &'a [u8] {
+        let overlap = self.max_pattern_len() - 1;
+        let rest = &bytes[checked.saturating_sub(overlap)..];
+        let (stride, _) = layout::<LANES>(rest.len(), overlap);
+        scan_lanes::<LANES, _, _>(self, rest, overlap, |states, step| {
+            let lane = states.iter().position(|&s| self.is_match(s)).unwrap();
+            let start = (lane * stride + step).saturating_sub(overlap);
+            ControlFlow::Break(&rest[start..])
+        })
+        .break_value()
+        .unwrap_or_default()
+    }
+}
+
 // Round the overlap up so equal-width lanes cover the entire slice.
 // Warm-up transitions run in parallel and the last lane ends at len.
 #[inline]

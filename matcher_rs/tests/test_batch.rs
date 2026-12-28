@@ -269,6 +269,10 @@ fn reusable_batches_replace_results_and_keep_retained_capacity() {
         .fold(Matcher::builder(), |b, i| {
             b.add_literal(i, Pt::NONE, format!("term{i:03}"))
         })
+        .add_literal(128, Pt::NONE, "a")
+        .add_literal(129, Pt::NONE, "b")
+        .add_literal(130, Pt::NONE, "c")
+        .add_literal(131, Pt::NONE, "d")
         .build()
         .unwrap();
     let single = Matcher::builder()

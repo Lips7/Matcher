@@ -123,3 +123,55 @@ fn batch_find_resolves_earlier_starts_and_shorter_ties_across_refills() {
         assert_eq!(matcher.batch_find(&docs[..n]), expected);
     }
 }
+
+#[test]
+fn a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan() {
+    let matcher = [
+        "abcd", "efgh", "ijkl", "mnop", "qrst", "uvwx", "yzab", "cdef",
+    ]
+    .iter()
+    .enumerate()
+    .fold(Matcher::builder(), |b, (i, word)| {
+        b.add_literal(i as u32, Transform::NONE, *word)
+    })
+    .build()
+    .unwrap();
+    let rules = matcher.compiled.plain_rules().unwrap();
+    let sparse = format!("{}abcd", ".".repeat(320));
+    let dense = "abcd".repeat(81);
+    let check = |docs: &[&str]| {
+        let mut ids = matcher.batch_match_ids(docs);
+        let mut hits = matcher.batch_find_all(docs);
+        for (i, doc) in docs.iter().enumerate() {
+            let mut expected = matcher.find_all(doc);
+            expected.sort_unstable_by_key(|v| v.id);
+            hits[i].sort_unstable_by_key(|v| v.id);
+            ids[i].sort_unstable();
+            assert_eq!(hits[i], expected);
+            assert!(ids[i].iter().copied().eq(expected.iter().map(|v| v.id)));
+        }
+    };
+    let late = [sparse.as_str(); 16];
+    assert!(rules.exhaustive_batch_dfa(&late[..8]).is_some());
+    // The small nibble filter rejects every complete vector of dots.
+    assert_eq!(
+        rules.exhaustive_batch_dfa(&late).is_none(),
+        matches!(rules.scan, crate::compiler::PlainIndex::Small(_))
+    );
+    for (start, end) in [(0, 8), (8, 16)] {
+        let mut docs = late;
+        docs[start..end].fill(dense.as_str());
+        assert!(rules.exhaustive_batch_dfa(&docs).is_some());
+        check(&docs);
+    }
+    check(&late);
+    // Clear prefixes and sparse rows at the edges can mask dense regions.
+    let false_alarms = format!("{}{}", ".".repeat(192), "abc#".repeat(144));
+    let mut masked = [false_alarms.as_str(); 64];
+    masked[..2].fill(sparse.as_str());
+    masked[62..].fill(sparse.as_str());
+    assert!(rules.exhaustive_batch_dfa(&masked).is_some());
+    check(&masked);
+    let short = ["abcd"; 16];
+    assert!(rules.exhaustive_batch_dfa(&short).is_some());
+}

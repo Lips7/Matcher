@@ -40,30 +40,45 @@ impl Index {
     }
 }
 
-// When the batch runs out of documents, at most three lanes are live.
-// Advance two long witnesses together until either could match. Leave
-// the matching byte for the normal drain so it can report both hits.
+// At most three rows remain. Probe for an early witness before dividing
+// a row among independent lanes. After a full pattern width any live
+// prefix starts in this slice, so the parallel scan can restart here.
 #[inline(never)]
-fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
-    let mut long = (0..4).filter(|&i| bytes[i].len() >= MIN_BLOCK_BYTES);
-    let (Some(x), Some(y)) = (long.next(), long.next()) else {
+fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
+    use super::MAX_OVERLAP_PATTERN as WIDTH;
+    if dfa.max_pattern_len() > WIDTH {
         return;
-    };
-    let (a, b) = (bytes[x], bytes[y]);
-    let (mut left, mut right) = (cursors[x], cursors[y]);
-    let mut pos = 0;
-    for (&u, &v) in a.iter().zip(b) {
-        let (mut next_left, mut next_right) = (left, right);
-        if dfa.is_match(next_left.advance(u)) | dfa.is_match(next_right.advance(v)) {
-            break;
-        }
-        (left, right) = (next_left, next_right);
-        pos += 1;
     }
-    cursors[x] = left;
-    cursors[y] = right;
-    bytes[x] = &a[pos..];
-    bytes[y] = &b[pos..];
+    'row: for (cursor, rest) in cursors.iter_mut().zip(bytes) {
+        if rest.len() < 2 * WIDTH {
+            continue;
+        }
+        for (i, &b) in rest[..WIDTH].iter().enumerate() {
+            let mut next = *cursor;
+            if dfa.is_match(next.advance(b)) {
+                *rest = &rest[i..];
+                continue 'row;
+            }
+            *cursor = next;
+        }
+        cursor.reset();
+        *rest = dfa.witness_suffix(rest, WIDTH);
+    }
+}
+
+// Resume at the last possible start of a crossing pattern. The prefix
+// restores DFA state, but its earlier ends have already been delivered.
+#[inline(never)]
+fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State, usize) -> bool) {
+    use std::ops::ControlFlow::{Break, Continue};
+    let start = done.saturating_sub(dfa.max_pattern_len() - 1);
+    let _ = dfa.ordered(text, start, &mut |state, end| {
+        if end > done && hit(state, end) {
+            Break(())
+        } else {
+            Continue(())
+        }
+    });
 }
 
 impl BatchDfa<'_> {
@@ -106,8 +121,9 @@ impl BatchDfa<'_> {
 
     // Refill a lane when its document ends or its visitor retires it. A short
     // final group drains independently, preserving the state already consumed.
-    #[inline(always)]
-    fn scan<const SHORT_ONLY: bool>(
+    // Isolate the four transition chains from the caller's live registers.
+    #[inline(never)]
+    fn scan<const ORDERED: bool>(
         &self,
         texts: &[&str],
         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
@@ -117,7 +133,7 @@ impl BatchDfa<'_> {
         let mut pending = texts
             .iter()
             .enumerate()
-            .filter(|(_, s)| !s.is_empty() && (!SHORT_ONLY || s.len() < MIN_BLOCK_BYTES))
+            .filter(|(_, s)| !s.is_empty() && (!ORDERED || s.len() < MIN_BLOCK_BYTES))
             .filter_map(|(id, text)| {
                 let text = if self.skip_ascii {
                     super::start::ascii_prefix(text)?.1
@@ -139,10 +155,21 @@ impl BatchDfa<'_> {
                     ids[lane] = id;
                     bytes[lane] = text;
                 } else {
-                    if !SHORT_ONLY {
-                        skip_unmatched_pair(dfa, &mut cursors, &mut bytes);
+                    if !ORDERED {
+                        prepare_witnesses(dfa, &mut cursors, &mut bytes);
                     }
                     for (j, mut cursor) in cursors.into_iter().enumerate() {
+                        if ORDERED && dfa.can_split(bytes[j].len()) {
+                            let row = ids[j];
+                            let text = texts[row].as_bytes();
+                            finish_ordered(
+                                dfa,
+                                text,
+                                text.len() - bytes[j].len(),
+                                &mut |state, end| hit(j, row, dfa, state, end),
+                            );
+                            continue;
+                        }
                         for (i, &byte) in bytes[j].iter().enumerate() {
                             let state = cursor.advance(byte);
                             if dfa.is_match(state)

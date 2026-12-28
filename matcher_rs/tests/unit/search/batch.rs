@@ -52,7 +52,9 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
     // Two short rows finish after four bytes, possibly in the middle of
     // the first pattern or a UTF-8 scalar in either remaining lane.
     let miss = ".".repeat(8200);
-    for gap in [0, 1, 3, 4, 512, 4095] {
+    // A six-byte pattern at offsets 62 and 63 ends just at and
+    // immediately after the 64-byte witness probe.
+    for gap in [0, 1, 3, 4, 62, 63, 64, 512, 4095] {
         let left = format!("{}abcdef{}", ".".repeat(gap), ".".repeat(4096));
         let right = format!("{}猫犬{miss}", ".".repeat(gap));
         for (a, b) in [
@@ -74,6 +76,31 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
                     .unwrap()
                     .map(|hit| (hit.pattern().as_usize(), hit.end())))
             );
+        }
+    }
+}
+
+#[test]
+fn witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries() {
+    for len in [64, 66] {
+        let word = format!("a{}b", "x".repeat(len - 2));
+        let dfa = Dfa::build(&[word.as_str()], false).unwrap();
+        let batch = BatchDfa {
+            dfa: &dfa,
+            skip_ascii: false,
+        };
+        // Three bytes of padding put the first byte of a long pattern in
+        // the original four-lane scan. Later starts exercise lane overlap.
+        let miss = ".".repeat(8200);
+        for start in [3, 4, 5, 680, 1352, 1360, 1368, 2700, 4095, 8120] {
+            let text = format!("{}{word}{}", &miss[..start], &miss[start + len..]);
+            let docs = ["....", &text, "....", &miss];
+            let mut found = [None; 4];
+            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+                assert!(found[row].replace((dfa.longest(state), end)).is_none());
+                true
+            });
+            assert_eq!(found, [None, Some((0, start + len)), None, None]);
         }
     }
 }
@@ -125,5 +152,40 @@ fn repeated_suffix_chains_stop_within_each_document_only() {
             expected[hit.pattern().as_usize()].get_or_insert(hit.range());
         }
         assert_eq!(first[row], expected);
+    }
+}
+
+#[test]
+fn draining_uneven_rows_preserves_every_end_across_replay() {
+    let words = ["b", "abcd", "bc", "c", "d", "猫犬", "犬", "xx"];
+    let reference = DFA::builder().prefilter(false).build(words).unwrap();
+    let dfa = Dfa::build(&words, false).unwrap();
+    let batch = BatchDfa {
+        dfa: &dfa,
+        skip_ascii: false,
+    };
+    let dense = "abcd猫犬xx".repeat(80);
+    assert!(dfa.can_split(dense.len()));
+    // Cut through a pattern, a UTF-8 code point, or a run of suffix hits.
+    // Dense later lanes also force the bounded ordered buffer to replay.
+    for cut in 1..=16 {
+        let short = ".".repeat(cut);
+        for n in 1..=3 {
+            let mut docs = [short.as_str(); 4];
+            docs[..n].fill(&dense);
+            let mut hits = [const { Vec::new() }; 4];
+            batch.scan::<true>(&docs, |_, row, dfa, state, end| {
+                hits[row].extend(dfa.outputs(state).map(|id| (end, id)));
+                false
+            });
+            for (row, text) in docs.iter().enumerate() {
+                let expected: Vec<_> = reference
+                    .try_find_overlapping_iter(Input::new(text))
+                    .unwrap()
+                    .map(|hit| (hit.end(), hit.pattern().as_usize()))
+                    .collect();
+                assert_eq!(hits[row], expected, "row {row} at cut {cut}");
+            }
+        }
     }
 }

@@ -5,17 +5,21 @@ fn promotion_and_lane_reuse_preserve_distinct_ids() {
     let mut bitmap = Bitmap::default();
     let mut seen = Seen::new(100_000, &mut bitmap);
     for generation in 0..3 {
-        for id in [0, 31, 32, 63] {
+        seen.restart(0);
+        assert!(!seen.insert(0));
+        for id in [31, 32, 63] {
             assert!(seen.insert(id));
             assert!(!seen.insert(id));
         }
-        assert_eq!(seen.bitmap.generation, generation);
+        assert_eq!(
+            seen.bitmap.generation,
+            if generation == 0 { 0 } else { generation + 1 }
+        );
         assert!(seen.insert(99_999));
         for id in [32, 0, 63, 99_999, 31] {
             assert!(!seen.insert(id));
         }
         assert!(seen.insert(33));
-        seen.reset();
     }
 }
 

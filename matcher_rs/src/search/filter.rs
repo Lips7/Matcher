@@ -38,6 +38,13 @@ impl Filter {
         }))
     }
 
+    // Only complete SIMD blocks are probed. A scalar tail may still match.
+    pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+        self.backend
+            .scan(&self.tables, bytes, |_, _| ControlFlow::Break(()))
+            .is_continue()
+    }
+
     #[inline]
     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
         let index = &self.index;

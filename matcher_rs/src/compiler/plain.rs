@@ -186,6 +186,46 @@ impl PackedRules {
         Some(windows)
     }
 
+    // Probe the middle of each half so a sparse first or last row cannot
+    // pick a scanner on its own. Look past any common prefix, leaving
+    // the last pattern width for late matches. Early or frequent candidates
+    // favor the DFA lanes. This choice never rules out a hit.
+    #[inline(never)]
+    pub(crate) fn exhaustive_batch_dfa(
+        &self,
+        texts: &[&str],
+    ) -> Option<crate::search::BatchDfa<'_>> {
+        let batch = self.batch_dfa()?;
+        const SAMPLE: usize = 8;
+        if texts.len() >= 2 * SAMPLE
+            && (matches!(self.scan, PlainIndex::Small(_))
+                || self.windows.as_ref().is_some_and(|w| w.vectorized()))
+        {
+            let selective = |half: &[&str]| {
+                let start = (half.len() - SAMPLE) / 2;
+                half[start..start + SAMPLE]
+                    .iter()
+                    .filter(|s| (256..crate::search::MIN_BLOCK_BYTES).contains(&s.len()))
+                    .take(2)
+                    .any(|s| {
+                        let bytes = &s.as_bytes()[..s.len() - crate::search::MAX_OVERLAP_PATTERN];
+                        match &self.scan {
+                            PlainIndex::Small(f) => f.clear_vector_blocks(bytes),
+                            _ => self
+                                .windows
+                                .as_ref()
+                                .is_some_and(|w| w.clear_vector_blocks(bytes)),
+                        }
+                    })
+            };
+            let (left, right) = texts.split_at(texts.len() / 2);
+            if selective(left) && selective(right) {
+                return None;
+            }
+        }
+        Some(batch)
+    }
+
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
         if self.remainder.is_some() || !self.derived.is_empty() {
             return None;

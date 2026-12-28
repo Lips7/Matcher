@@ -306,7 +306,7 @@ a row is unspecified. For repeated batches, `batch_match_ids_into` and
 `batch_find_all_into` replace all rows and reuse retained row buffers.
 Shrinking a batch drops the extra rows, including their allocations.
 
-All five `batch_*` methods run on the calling thread. To use multiple cores,
+All `batch_*` methods run on the calling thread. To use multiple cores,
 share the matcher across your own workers. Give each worker a slice of
 documents and combine results in slice order. Batching several documents
 per worker lets the matcher interleave independent scans.
