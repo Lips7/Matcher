@@ -16,6 +16,8 @@ mod pinned;
 pub(crate) mod proof;
 #[path = "shapes.rs"]
 mod shapes;
+#[path = "stream.rs"]
+mod stream;
 #[path = "../corpus/timing.rs"]
 mod timing;
 #[path = "varied.rs"]
@@ -210,6 +212,11 @@ impl Runner<'_> {
         let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
             self.bench_docs(suite, case, query, proof, docs.len(), run);
         };
+        if let Some((selector, _)) = &self.profile
+            && selector.contains('@')
+        {
+            return stream::profile(&mut measure, matcher, docs, selector);
+        }
         timing::batch(&mut measure, matcher, docs);
     }
 

@@ -109,3 +109,13 @@ class NativeWorkTests(unittest.TestCase):
     def test_calibrate_uses_fastest_side(self):
         workers = [(lambda n: (4 * n, 7 * n), None), (lambda n: (2 * n, 6 * n), None)]
         self.assertEqual(native_pair.calibrate(workers, 1000), 500)
+
+    def test_chunk_queries_keep_the_same_batch_contract_and_size(self):
+        self.assertEqual(native_pair.queries("find"), ("find", "find"))
+        self.assertEqual(
+            native_pair.queries("batch_find@rows,batch:17"),
+            ("batch_find@rows:17", "batch_find@batch:17"),
+        )
+        for selector in ("find@rows,batch:8", "batch_find@rows,batch:0", "batch_find@rows:8"):
+            with self.assertRaises(ValueError):
+                native_pair.queries(selector)

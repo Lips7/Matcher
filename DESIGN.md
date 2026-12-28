@@ -361,3 +361,22 @@ can indicate scheduling delays. The two clocks cover slightly different
 intervals, so this ratio can fall below one. The absolute medians show scale.
 Use the paired ratios for comparisons because they preserve block order.
 The raw TSV preserves pass counts and sample order.
+
+For batch comparisons, keep the output lifetime identical on both sides.
+This profiles every document in the case, including a partial last chunk.
+
+```sh
+python3 scripts/perf/native_pair.py "$NEW_PROFILE" "$NEW_PROFILE" chunks.tsv \
+  corpus-dev/bank-normalize/batch_find@rows,batch:17 \
+  varied/ascii-literal-32/batch_match_ids@rows,batch:8 --pairs 3
+```
+
+The two modes are selected as `batch_API@BASE,CANDIDATE:ROWS`.
+`rows` collects single-document calls into a vector. `batch` uses the public
+batch method. Both consume and drop one vector per chunk. Each worker also
+checks the actual chunks against single-document results outside timing.
+Use `batch,batch` for a revision comparison. Size must fit the case.
+`--pairs` repeats calibration with fresh processes, reversing launch and
+initial sampling order on alternate pairs. Each consecutive set of
+`--blocks` blocks comes from one pair. Compare repeated process pairs as
+well as individual blocks, since blocks share process state.

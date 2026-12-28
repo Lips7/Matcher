@@ -1,6 +1,8 @@
 """Interleave two Linux profile executables on one CPU using equal pass counts.
 
 Example: native_pair.py BASE FINAL samples.tsv corpus-dev/bank-normalize/find
+For a chunked comparison, use e.g. corpus-dev/bank-normalize/batch_find@rows,batch:32
+with the same executable on both sides. Each pass processes the entire case.
 CPU time includes the worker's pipe operations. Wall time covers the Rust loop
 only. A query unit is a document. A build unit includes dropping the matcher.
 """
@@ -54,14 +56,30 @@ def calibrate(workers, target):
         passes *= min(128, max(2, target // max(1, fastest)))
 
 
-def measure(exes, selector, blocks, target):
+def queries(api):
+    if "@" not in api:
+        return (api, api)
+    name, options = api.split("@")
+    modes, size = options.split(":")
+    base, candidate = modes.split(",")
+    if not name.startswith("batch_") or int(size) <= 0:
+        raise ValueError("expected batch_API@BASE,CANDIDATE:ROWS")
+    return (f"{name}@{base}:{size}", f"{name}@{candidate}:{size}")
+
+
+def measure(exes, selector, blocks, target, reverse=False):
     case, api = selector.rsplit("/", 1)
     with ExitStack() as stack:
-        workers = [stack.enter_context(worker(path, case, api)) for path in exes]
+        sides = list(zip(exes, queries(api), strict=True))
+        if reverse:
+            sides.reverse()
+        workers = [stack.enter_context(worker(path, case, query)) for path, query in sides]
+        if reverse:
+            workers.reverse()
         passes = calibrate(workers, target)
         rows = []
         for block in range(blocks):
-            order = (0, 1, 1, 0) if block % 2 == 0 else (1, 0, 0, 1)
+            order = (0, 1, 1, 0) if (block + reverse) % 2 == 0 else (1, 0, 0, 1)
             for slot, side in enumerate(order):
                 cpu, wall = workers[side][0](passes)
                 rows.append((block, slot, side, cpu, wall))
@@ -103,11 +121,12 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("cells", nargs="+", help="SUITE/CASE/API")
     parser.add_argument("--blocks", type=int, default=8)
+    parser.add_argument("--pairs", type=int, default=1, help="fresh worker pairs, alternating launch and sampling order")
     parser.add_argument("--ms", type=int, default=20)
     parser.add_argument("--cpu", type=int, default=max(os.sched_getaffinity(0)))
     args = parser.parse_args()
-    if args.ms < 1 or args.blocks < 2 or len(set(args.cells)) != len(args.cells):
-        parser.error("use distinct cells, at least two blocks and a positive duration")
+    if args.pairs < 1 or args.ms < 1 or args.blocks < 2 or len(set(args.cells)) != len(args.cells):
+        parser.error("use distinct cells, at least two blocks and positive duration/pair count")
     os.sched_setaffinity(0, {args.cpu})
     print(
         "cell\tCPU/unit\tCPU_MAD\tCPU_lower_blocks\twall_units/s\twall_higher_blocks"
@@ -130,11 +149,24 @@ def main():
             ]
         )
         for cell in args.cells:
-            passes, units, proof, rows = measure(
-                [args.base, args.candidate], cell, args.blocks, args.ms * 1_000_000
-            )
-            for row in rows:
-                writer.writerow([cell, args.cpu, passes, units, proof, *row])
+            rows = []
+            scales = []
+            signature = None
+            for pair in range(args.pairs):
+                passes, units, proof, samples = measure(
+                    [args.base, args.candidate], cell, args.blocks,
+                    args.ms * 1_000_000, reverse=bool(pair % 2),
+                )
+                if signature is not None and signature != (units, proof):
+                    raise ValueError(f"Workload changed between pairs for {cell}")
+                signature = units, proof
+                for block, *sample in samples:
+                    row = (pair * args.blocks + block, *sample)
+                    rows.append(row)
+                    cpu, wall = sample[-2:]
+                    work = passes * units
+                    scales.append((*row[:3], cpu / work, wall / work))
+                    writer.writerow([cell, args.cpu, passes, units, proof, *row])
             out.flush()
             costs = list(ratios(rows, 3))
             rates = [1 / ratio for ratio in ratios(rows, 4)]
@@ -148,7 +180,7 @@ def main():
                 f"{statistics.median(rates) - 1:+.2%}",
                 f"{sum(x > 1 for x in rates)}/{len(rates)}",
                 sep="\t",
-                *(f"{x:.2f}" for x in sample_scale(rows, passes * units)),
+                *(f"{x:.2f}" for x in sample_scale(scales, 1)),
                 flush=True,
             )
 
