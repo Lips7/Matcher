@@ -41,7 +41,10 @@ pub(crate) struct Compiled {
 }
 
 enum RuleStore {
-    General(Vec<CompiledRule>),
+    General {
+        rules: Vec<CompiledRule>,
+        text: String,
+    },
     Plain(plain::PackedRules),
 }
 
@@ -49,7 +52,7 @@ pub(crate) struct CompiledRule {
     transform: Transform,
     id: RuleId,
     kind: crate::RuleKind,
-    text: Box<str>,
+    text_end: usize,
     pub positive: usize,
     pub has_negative: bool,
     term_start: usize,
@@ -228,7 +231,9 @@ impl Compiled {
     pub(crate) fn rule(&self, id: RuleId) -> Option<crate::Rule<'_>> {
         let index = match &self.rules {
             RuleStore::Plain(p) => p.index_of(id)?,
-            RuleStore::General(rules) => rules.binary_search_by_key(&id, CompiledRule::id).ok()?,
+            RuleStore::General { rules, .. } => {
+                rules.binary_search_by_key(&id, CompiledRule::id).ok()?
+            }
         };
         Some(self.rule_at(index))
     }
@@ -238,7 +243,7 @@ impl Compiled {
         (0..self.rule_count()).map(|i| {
             let index = match &self.rules {
                 RuleStore::Plain(p) => p.ordered_index(i),
-                RuleStore::General(_) => i,
+                RuleStore::General { .. } => i,
             };
             self.rule_at(index)
         })
@@ -247,13 +252,18 @@ impl Compiled {
     fn rule_at(&self, index: usize) -> crate::Rule<'_> {
         match &self.rules {
             RuleStore::Plain(p) => p.rule(index),
-            RuleStore::General(rules) => {
+            RuleStore::General { rules, text } => {
                 let rule = &rules[index];
+                let start = if index == 0 {
+                    0
+                } else {
+                    rules[index - 1].text_end
+                };
                 crate::Rule {
                     id: rule.id,
                     transform: rule.transform,
                     kind: rule.kind,
-                    text: &rule.text,
+                    text: &text[start..rule.text_end],
                 }
             }
         }
@@ -284,6 +294,7 @@ impl Compiled {
         // Keep the backing strings in place until all borrowed terms have
         // been interned. Invalid rules can leave holes in the input order.
         let mut accepted = Vec::with_capacity(specs.len());
+        let mut bytes = 0;
         for (slot, spec) in specs.iter().enumerate() {
             let id = spec.id;
             if rules.last().is_some_and(|r: &CompiledRule| r.id == id) {
@@ -320,11 +331,12 @@ impl Compiled {
             scopes.push((primary, companion));
             literal_exists &= syntax::is_direct(segments);
             accepted.push(slot);
+            bytes += spec.text.len();
             rules.push(CompiledRule {
                 transform,
                 id: spec.id,
                 kind: spec.kind,
-                text: Box::default(),
+                text_end: bytes,
                 positive,
                 has_negative,
                 term_start,
@@ -395,12 +407,13 @@ impl Compiled {
         } else {
             evaluation_plan
         };
-        let mut specs = specs;
-        for (rule, slot) in rules.iter_mut().zip(accepted) {
-            rule.text = std::mem::take(&mut specs[slot].text).into();
+        drop(terms);
+        let mut text = String::with_capacity(bytes);
+        for slot in accepted {
+            text.push_str(&specs[slot].text);
         }
         Ok(Self {
-            rules: RuleStore::General(rules),
+            rules: RuleStore::General { rules, text },
             input,
             facts,
             evaluation_plan,
@@ -413,7 +426,7 @@ impl Compiled {
     #[inline]
     pub(crate) fn rule_count(&self) -> usize {
         match &self.rules {
-            RuleStore::General(rules) => rules.len(),
+            RuleStore::General { rules, .. } => rules.len(),
             RuleStore::Plain(rules) => rules.rule_count(),
         }
     }
@@ -421,7 +434,7 @@ impl Compiled {
     #[inline]
     pub(crate) fn general_rules(&self) -> &[CompiledRule] {
         match &self.rules {
-            RuleStore::General(rules) => rules,
+            RuleStore::General { rules, .. } => rules,
             RuleStore::Plain(_) => unreachable!("general query requires general rules"),
         }
     }
@@ -430,7 +443,7 @@ impl Compiled {
     pub(crate) fn plain_rules(&self) -> Option<&plain::PackedRules> {
         match &self.rules {
             RuleStore::Plain(rules) => Some(rules),
-            RuleStore::General(_) => None,
+            RuleStore::General { .. } => None,
         }
     }
 }
