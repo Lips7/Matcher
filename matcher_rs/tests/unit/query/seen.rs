@@ -11,10 +11,7 @@ fn promotion_and_lane_reuse_preserve_distinct_ids() {
             assert!(seen.insert(id));
             assert!(!seen.insert(id));
         }
-        assert_eq!(
-            seen.bitmap.generation,
-            if generation == 0 { 0 } else { generation + 1 }
-        );
+        assert_eq!(seen.bitmap.generation, generation);
         assert!(seen.insert(99_999));
         for id in [32, 0, 63, 99_999, 31] {
             assert!(!seen.insert(id));

@@ -250,17 +250,10 @@ impl<'a> Seen<'a> {
         }
     }
 
-    // A lane that already paid for a bitmap can keep it across documents.
-    // The next generation makes all evidence from the previous row invisible.
-    #[inline(never)]
+    // The next promotion advances the generation before consulting the bitmap.
     pub(crate) fn restart(&mut self, first: usize) {
-        if self.used > self.inline.len() {
-            self.bitmap.begin(self.len);
-            self.bitmap.mark(first);
-        } else {
-            self.inline = [first, usize::MAX, usize::MAX, usize::MAX];
-            self.used = 1;
-        }
+        self.inline = [first, usize::MAX, usize::MAX, usize::MAX];
+        self.used = 1;
     }
 
     // Keep promotion and bitmap updates out of each monomorphized scan loop.
