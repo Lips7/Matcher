@@ -239,6 +239,12 @@ fn vector_witness_preserves_every_anchor_and_the_last_triple() {
                 let tail = format!("{}{word}", "_".repeat(64 + n));
                 assert_eq!(w.any(patterns, &tail), Ok(Some(i)));
             }
+            // Cover the masked-load boundary with the last admissible
+            // start, including the final three-byte pattern.
+            for len in [32, 63, 64, 65, 66, 67] {
+                let input = format!("{}{word}", "_".repeat(len - word.len()));
+                assert_eq!(w.any(patterns, &input), Ok(Some(i)));
+            }
         }
     }
 }
