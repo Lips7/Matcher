@@ -77,7 +77,7 @@ pub(crate) const NORMALIZE_ASCII_FOLD_SAFE: bool =
 pub(crate) use prefix::{SharedPrefixes, SharedViews};
 pub(crate) use projection::{Projected, ProjectionBuffer};
 
-const CACHE_BYTES: usize = 32 * 1024;
+pub(crate) const CACHE_BYTES: usize = 32 * 1024;
 
 #[derive(Default)]
 pub(crate) struct TextBuffer {

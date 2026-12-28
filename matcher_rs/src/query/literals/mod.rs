@@ -62,7 +62,7 @@ impl Compiled {
         while let Some(group) = groups.next() {
             let stream = group.exhaustive_stream(text, Goal::Ids, &mut groups);
             let (extra_rules, extra_facts) = match stream {
-                Stream::Pair(next, ..) => (next.rules.len(), next.fact_limits.len()),
+                Stream::Pair(next, ..) => (next.rules.len(), next.limits.len()),
                 _ => (0, 0),
             };
             // Another view may already have proved some of these rules.
@@ -95,7 +95,7 @@ impl Compiled {
                 },
             ) {
                 // Fact slots are local to a group, even for a fused scan.
-                let base = group.fact_limits.len();
+                let base = group.limits.len();
                 let mut facts = Seen::new(base + extra_facts, &mut bits.facts);
                 let mut visit = |hit: LiteralHit<'_>, offset: usize| {
                     if hit.fact.is_none_or(|id| facts.insert(offset + id)) {
@@ -168,7 +168,32 @@ impl Group {
         text: &str,
         mut on_hit: impl FnMut(LiteralHit<'_>, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        let mut visit = |pattern: usize, span| on_hit(self.literal_hit(pattern), span);
+        self.scan_patterns::<ALL, _>(text, |pattern, span| {
+            on_hit(self.literal_hit(pattern), span)
+        })
+    }
+
+    pub(super) fn distinct_literals<B>(
+        &self,
+        text: &str,
+        seen: &mut Seen<'_>,
+        mut record: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        self.scan_patterns::<true, _>(text, |pattern, span| {
+            if seen.insert(pattern) {
+                record(pattern, span)
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+    }
+
+    #[inline]
+    fn scan_patterns<const ALL: bool, B>(
+        &self,
+        text: &str,
+        mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
         if let Some(tokens) = self.romanized_tokens() {
             // A mapped scalar separates ASCII runs. Merge in source order
             // so the first proof of a shared posting remains authoritative.

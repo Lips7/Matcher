@@ -2,6 +2,7 @@ use super::{DELETE, NORMALIZE, Transform};
 
 /// Multi-pattern Shift-And. Each bit represents one byte of one literal.
 /// The all-ones mask is reserved for deleted source bytes.
+#[derive(Clone)]
 pub(crate) struct Shift {
     pipeline: Transform,
     masks: [u64; 128],

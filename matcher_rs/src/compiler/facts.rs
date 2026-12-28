@@ -1,0 +1,140 @@
+//! Equal conditions in the same views share one proof. Each rule registers
+//! at one required fact and interprets its own positive and negative uses.
+use super::{CompiledRule, CompiledSegment, Subscriber};
+use crate::{Transform, syntax::Parsed};
+use std::collections::BTreeMap;
+
+#[derive(Default)]
+pub(crate) struct Facts {
+    terms: Vec<usize>,
+    heads: Vec<usize>,
+    next: Vec<usize>,
+}
+
+pub(super) struct Layout {
+    scopes: Vec<(Transform, Option<Transform>)>,
+    pub(super) terms: Vec<usize>,
+    fanout: Vec<usize>,
+}
+
+impl Layout {
+    pub(super) fn new(scopes: Vec<(Transform, Option<Transform>)>, count: usize) -> Self {
+        Self {
+            scopes,
+            terms: vec![usize::MAX; count],
+            fanout: Vec::new(),
+        }
+    }
+
+    // An edge can be visited again while building a companion, a merged
+    // identity group or an ASCII subset. Its fact ID must stay unchanged.
+    fn assign(&mut self, edge: usize) -> usize {
+        if self.terms[edge] == usize::MAX {
+            self.terms[edge] = self.fanout.len();
+            self.fanout.push(1);
+        }
+        self.terms[edge]
+    }
+
+    // Alternatives are sorted. Intern a complete condition on its first
+    // literal only. A partial overlap still contributes to the fanout.
+    pub(super) fn merge(
+        &mut self,
+        chunk: &[(&str, Subscriber)],
+        segments: &mut [CompiledSegment],
+        members: &[usize],
+        rules: &[CompiledRule],
+        parsed: &[Parsed<'_>],
+    ) {
+        let mut shared = BTreeMap::new();
+        for &(text, sub) in chunk {
+            let segment = &mut segments[sub.target()];
+            let edge = segment.edge;
+            if !segment.unique {
+                let rule = members[segment.local_rule.0];
+                let alts = &*parsed[rule][edge - rules[rule].term_start].alternatives;
+                if alts[0].literal == text {
+                    let key = (self.scopes[rule], alts, segment.threshold);
+                    let owner = *shared.entry(key).or_insert(edge);
+                    if owner != edge {
+                        // The first subscriber in this particular group owns
+                        // the count, even if reduction pruned an earlier rule.
+                        debug_assert!(
+                            self.terms[edge] == usize::MAX || self.terms[edge] == self.terms[owner]
+                        );
+                        self.terms[edge] = self.terms[owner];
+                        segment.duplicate = true;
+                    }
+                }
+            }
+            let fact = self.assign(edge);
+            self.fanout[fact] = self.fanout[fact].max(chunk.len());
+        }
+    }
+
+    pub(super) fn finish(mut self, rules: &[CompiledRule]) -> Facts {
+        if self.terms.is_empty() {
+            return Facts::default();
+        }
+        // Rules in literal-only groups have no segment counters.
+        for edge in 0..self.terms.len() {
+            self.assign(edge);
+        }
+        let mut heads = self.fanout;
+        heads.shrink_to_fit();
+        // A common alternative can activate many otherwise distinct
+        // conditions. Start with the smallest maximum posting list.
+        for r in rules {
+            let positive = &mut self.terms[r.term_start..][..r.positive];
+            let least = (0..positive.len())
+                .min_by_key(|&i| heads[positive[i]])
+                .unwrap();
+            positive.swap(0, least);
+        }
+        heads.fill(usize::MAX);
+        let mut next = vec![usize::MAX; rules.len()];
+        for (id, r) in rules.iter().enumerate().rev() {
+            let first = self.terms[r.term_start];
+            next[id] = std::mem::replace(&mut heads[first], id);
+        }
+        Facts {
+            terms: self.terms,
+            heads,
+            next,
+        }
+    }
+}
+
+impl Facts {
+    pub(crate) fn conditions(&self, rules: &[CompiledRule], id: usize) -> &[usize] {
+        let end = rules
+            .get(id + 1)
+            .map_or(self.terms.len(), |rule| rule.term_start);
+        &self.terms[rules[id].term_start..end]
+    }
+
+    // A literal-only matcher needs no incidence table. Its rule IDs
+    // already name distinct facts when combining position results.
+    pub(crate) fn literal(&self, rules: &[CompiledRule], id: usize) -> usize {
+        if self.terms.is_empty() {
+            id
+        } else {
+            self.terms[rules[id].term_start]
+        }
+    }
+
+    pub(crate) fn nominates(&self, fact: usize) -> bool {
+        self.heads[fact] != usize::MAX
+    }
+
+    pub(crate) fn nominees(&self, fact: usize) -> impl Iterator<Item = usize> + '_ {
+        let first = if self.heads.is_empty() {
+            fact
+        } else {
+            self.heads[fact]
+        };
+        std::iter::successors((first != usize::MAX).then_some(first), |&r| {
+            self.next.get(r).copied().filter(|&n| n != usize::MAX)
+        })
+    }
+}

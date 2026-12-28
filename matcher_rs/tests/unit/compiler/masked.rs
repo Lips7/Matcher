@@ -27,10 +27,10 @@ fn words(n: usize) -> Vec<String> {
 
 #[test]
 fn masked_limits_and_priorities() {
-    assert!(compile(&words(3)).rule_masks().is_some());
-    assert!(compile(&words(4)).rule_masks().is_some());
-    assert!(compile(&words(64)).rule_masks().is_some());
-    assert!(compile(&words(65)).rule_masks().is_none());
+    assert!(compile(&words(3)).groups[0].local_masks().is_some());
+    assert!(compile(&words(4)).groups[0].local_masks().is_some());
+    assert!(compile(&words(64)).groups[0].local_masks().is_some());
+    assert!(compile(&words(65)).groups[0].local_masks().is_none());
     let direct = (0..4).map(|i| format!("p{i}&q{i}")).collect::<Vec<_>>();
     assert!(compile(&direct).direct_proofs());
     for n in [32, 63, 64, 65] {
@@ -38,13 +38,13 @@ fn masked_limits_and_priorities() {
             .map(|i| format!("common&tag{i:02}~blocked"))
             .collect::<Vec<_>>();
         let compiled = compile(&shared);
-        assert!(compiled.anchor_plan().is_some());
-        assert_eq!(compiled.rule_masks().is_some(), n <= 64);
+        assert!(compiled.groups[0].local_anchors().is_some());
+        assert_eq!(compiled.groups[0].local_masks().is_some(), n <= 64);
     }
     let mut invalid = words(4);
     for expr in ["a&b&c&d~x", "a{2,}~x", r"\ba\b&b~x"] {
         invalid[0] = expr.to_owned();
-        assert!(compile(&invalid).rule_masks().is_none(), "{expr}");
+        assert!(compile(&invalid).groups[0].local_masks().is_none(), "{expr}");
     }
 }
 
@@ -66,7 +66,7 @@ fn masked_matches_oracle() {
         "abc&bc~bad",
     ];
     let compiled = compile(&rules.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-    assert!(compiled.rule_masks().is_some());
+    assert!(compiled.groups[0].local_masks().is_some());
     let matcher = rules
         .iter()
         .enumerate()
@@ -118,7 +118,7 @@ fn masked_matches_oracle() {
 #[test]
 fn masked_high_bit_and_veto() {
     let rules = words(64);
-    assert!(compile(&rules).rule_masks().is_some());
+    assert!(compile(&rules).groups[0].local_masks().is_some());
     let matcher = rules
         .iter()
         .enumerate()
@@ -147,7 +147,7 @@ fn masked_high_bit_and_veto() {
 fn masked_veto_saturation_at_rule_count_boundaries() {
     for n in [4, 64] {
         let rules = words(n);
-        assert!(compile(&rules).rule_masks().is_some());
+        assert!(compile(&rules).groups[0].local_masks().is_some());
         let matcher = rules
             .iter()
             .enumerate()
@@ -177,7 +177,7 @@ fn masked_veto_saturation_at_rule_count_boundaries() {
 #[test]
 fn masked_saturation_preserves_other_rules_and_groups() {
     let rules = ["p00&q00~v00", "p01&q01~v01", "p02&q02~v02", "p03&q03"];
-    assert!(compile(&rules.map(str::to_owned)).rule_masks().is_some());
+    assert!(compile(&rules.map(str::to_owned)).groups[0].local_masks().is_some());
     let builder = || {
         rules
             .iter()
@@ -218,7 +218,7 @@ fn small_rule_masks_preserve_vetoes_and_transformed_groups() {
         .add_expression(0, Transform::NONE, "p&q~v~w")
         .build()
         .unwrap();
-    assert!(one.compiled.rule_masks().is_some());
+    assert!(one.compiled.groups[0].local_masks().is_some());
     assert_eq!(one.match_ids("p q").to_vec(), [0]);
     assert!(one.match_ids("p q v").is_empty() && one.match_ids("p q w").is_empty());
 

@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Compiled, CompiledRule, Group, GroupPlan};
+use super::{Compiled, Group, GroupPlan};
 use crate::{
-    syntax::{Segment, UNCONDITIONAL},
+    syntax::{Parsed, Segment, UNCONDITIONAL},
     views::{Required, Transform},
 };
 
@@ -10,7 +10,7 @@ use crate::{
 // including vetoes, must preserve its occurrences and original byte ranges.
 pub(super) fn simplify(
     mut pipeline: Transform,
-    segments: &[Segment],
+    segments: &[Segment<'_>],
     budget: &mut usize,
 ) -> Transform {
     use crate::views::{VARIANT_PRESERVES_ASCII_RUNS, romanization_preserves};
@@ -22,7 +22,7 @@ pub(super) fn simplify(
     {
         return pipeline;
     }
-    let mut terms = segments.iter().flat_map(|s| &s.alternatives);
+    let mut terms = segments.iter().flat_map(|s| s.alternatives.iter());
     if !terms
         .clone()
         .all(|t| t.guard == UNCONDITIONAL && t.literal.is_ascii())
@@ -57,7 +57,7 @@ pub(super) fn simplify(
 // Word boundaries can change even when the literal itself survives.
 pub(super) fn rule_views(
     transform: Transform,
-    segments: &[Segment],
+    segments: &[Segment<'_>],
 ) -> (Transform, Option<Transform>) {
     let literal = transform.literal_pipeline();
     if literal == transform {
@@ -66,14 +66,12 @@ pub(super) fn rule_views(
     if transform == Transform::DELETE
         && !matches!(segments, [s] if s.threshold == 1 && s.alternatives.len() > 1)
     {
-        let mut terms = segments.iter().flat_map(|s| &s.alternatives);
-        if terms
-            .all(|t| t.guard == UNCONDITIONAL && transform.apply(&t.literal) == t.literal.as_ref())
-        {
+        let mut terms = segments.iter().flat_map(|s| s.alternatives.iter());
+        if terms.all(|t| t.guard == UNCONDITIONAL && transform.apply(&t.literal) == t.literal) {
             return (transform, None);
         }
         if let [segment] = segments
-            && let [term] = segment.alternatives.as_slice()
+            && let [term] = &*segment.alternatives
             && term.guard == UNCONDITIONAL
         {
             // A literal containing a deleted scalar is impossible after
@@ -85,6 +83,7 @@ pub(super) fn rule_views(
 }
 
 pub(super) enum InputPlan {
+    DeleteCovers(u64),
     Separate,
     Identity(Box<InputViews>),
     Filter(Box<Required>),
@@ -95,6 +94,46 @@ pub(super) struct InputViews {
     merged: Group,
     ascii: Option<Box<[Group]>>,
     reduced: Option<ReducedViews>,
+    // Changes that would invalidate the shared compact scan.
+    join_check: Option<u16>,
+}
+
+// A guarded match can disappear even when deletion leaves its literal
+// intact. Every alternative matters here, including vetoes.
+fn deletion_marks(parsed: &[Parsed<'_>]) -> Option<u64> {
+    parsed
+        .iter()
+        .flat_map(|r| r.iter())
+        .flat_map(|s| s.alternatives.iter())
+        .try_fold(0, |bits, term| {
+            (term.guard == UNCONDITIONAL).then(|| bits | crate::views::deleted_marks(&term.literal))
+        })
+}
+
+// A contiguous compact occurrence also proves ordinary subscribers.
+// This requires a common normalization, no empty replacements, and
+// independent evidence for the two scopes (one occurrence suffices).
+fn joined_check(merged: &Group, source: &super::RuleInput<'_>) -> Option<u16> {
+    if !merged.presence_only || !crate::views::NORMALIZE_NONEMPTY {
+        return None;
+    }
+    let mut stages = Transform::NONE;
+    let mut ordinary = false;
+    for rule in source.rules {
+        if !rule.transform.contains(Transform::NORMALIZE) || rule.transform.spaced() {
+            return None;
+        }
+        stages |= rule.transform;
+        ordinary |= !rule.transform.contains(Transform::DELETE);
+    }
+    if !ordinary || !stages.contains(Transform::DELETE) || deletion_marks(source.parsed)? != 0 {
+        return None;
+    }
+    Some(if stages == crate::views::ASCII_STAGES {
+        0
+    } else {
+        stages.non_ascii_changes()
+    })
 }
 
 struct ReducedViews {
@@ -102,28 +141,16 @@ struct ReducedViews {
     groups: Box<[Group]>,
 }
 
-fn input_group(
-    pipeline: Transform,
-    ids: Vec<usize>,
-    shared: bool,
-    parsed: &[Vec<Segment>],
-    rules: &[CompiledRule],
-) -> Option<Group> {
-    let mut group = Group::build(pipeline, ids, parsed, rules, shared).ok()?;
-    if let Some(plan) = group.local_plan(parsed) {
-        group.plan = plan;
-    }
-    Some(group)
-}
-
 // Keep the already transformed literals. Only the input pipelines collapse.
 // DELETE still distinguishes companion views, including counts and vetoes.
 fn reduced_groups(
     ascii: bool,
     groups: &[Group],
-    parsed: &[Vec<Segment>],
-    rules: &[CompiledRule],
+    prior: &[Group],
+    source: &super::RuleInput<'_>,
+    layout: &mut super::facts::Layout,
 ) -> Option<ReducedViews> {
+    let (parsed, rules) = (source.parsed, source.rules);
     let mut check = 0;
     let mut plans = BTreeMap::new();
     let mut changed = false;
@@ -141,12 +168,7 @@ fn reduced_groups(
         };
         if pipeline != group.pipeline {
             changed = true;
-            check |= group.pipeline.without(pipeline).bits();
-            // Deletion cannot introduce new scalars. Normalization can
-            // activate a later stage, e.g. ⾒ -> 見 -> 见.
-            if pipeline.contains(Transform::NORMALIZE) {
-                check |= crate::views::NON_ASCII_FOLD;
-            }
+            check |= group.pipeline.non_ascii_changes();
         }
         for &super::RuleIndex(id) in &group.rules {
             // Every positive segment needs at least one possible alternative.
@@ -166,19 +188,46 @@ fn reduced_groups(
     if !changed || (!ascii && plans.len() == groups.len()) {
         return None;
     }
-    let groups = plans
+    let mut groups: Box<[Group]> = plans
         .into_iter()
         .map(|(pipeline, (mut ids, shared))| {
             // Subscribers tied on a source span must stay in rule ID order.
             ids.sort_unstable();
-            input_group(pipeline, ids, shared, parsed, rules)
+            // Pruning another pipeline can leave this entire group intact.
+            // Match the exact inputs of Group::build, including companion
+            // evidence. A clone shares the dictionary and its search index.
+            if let Some(same) = groups.iter().chain(prior).find(|g| {
+                g.pipeline == pipeline
+                    && g.has_companion == shared
+                    && g.rules.len() == ids.len()
+                    && g.rules.iter().map(|id| id.0).eq(ids.iter().copied())
+            }) {
+                return Some(same.clone());
+            }
+            Group::build(pipeline, ids, source, shared, None, layout, None)
+                .ok()
+                .map(|(group, _)| group)
         })
         .collect::<Option<_>>()?;
+    // A reduced plan is entered only after these source bits were
+    // ruled out. ASCII plans may also supply clones to a reduced plan.
+    if !ascii {
+        for group in &mut groups {
+            if let Some(bits) = &mut group.normalization_check {
+                *bits &= !check;
+            }
+        }
+    }
     Some(ReducedViews { check, groups })
 }
 
 impl InputPlan {
-    pub(super) fn build(groups: &[Group], parsed: &[Vec<Segment>], rules: &[CompiledRule]) -> Self {
+    pub(super) fn build(
+        groups: &[Group],
+        source: &super::RuleInput<'_>,
+        layout: &mut super::facts::Layout,
+    ) -> Self {
+        let (parsed, rules) = (source.parsed, source.rules);
         if groups.len() < 2 {
             return Self::Separate;
         }
@@ -196,31 +245,54 @@ impl InputPlan {
             return Self::Filter(Box::new(filter));
         }
 
-        // A lone Delete pipeline already
-        // has a cheaper test for skipping its redundant companion.
+        // With identical subscribers it suffices to show that all
+        // ordinary occurrences survive in the compact view.
+        // Literal queries can deliver all IDs from an ordinary prefix.
+        // Keep their existing normalization pair. More general coverage
+        // is for expression plans that need the whole input.
+        if let [raw, compact] = groups
+            && (!raw.literal_only() || raw.pipeline == Transform::NORMALIZE)
+            && !raw.pipeline.spaced()
+            && compact.pipeline == raw.pipeline | Transform::DELETE
+            && raw.rules == compact.rules
+            && let Some(marks) = deletion_marks(parsed)
+        {
+            return Self::DeleteCovers(marks);
+        }
+
+        // A single pipeline already has a cheaper companion check.
         const MAX_IDENTITY_POSTINGS: usize = 512 * 1024;
         if rules
             .iter()
             .all(|rule| rule.transform == rules[0].transform)
-            || groups.iter().map(|g| g.subscribers.len()).sum::<usize>() > MAX_IDENTITY_POSTINGS
+            || groups.iter().map(|g| g.posting_count).sum::<usize>() > MAX_IDENTITY_POSTINGS
         {
             return Self::Separate;
         }
         let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
-        // The merged group is used only when every pipeline leaves the input
-        // unchanged. Each rule occurs once, so it needs no companion evidence.
-        let Some(merged) = input_group(
+        // The merged group indexes each rule once. It can serve an unchanged
+        // input or a compact view that preserves each subscriber's evidence.
+        let Ok((merged, _)) = Group::build(
             Transform::NONE,
             (0..rules.len()).collect(),
+            source,
             false,
-            parsed,
-            rules,
+            None,
+            layout,
+            groups
+                .iter()
+                .find(|g| g.rules.len() == rules.len() && !g.literal_only() && !g.ascii_folded),
         ) else {
             return Self::Separate;
         };
-        let ascii = reduced_groups(true, groups, parsed, rules).map(|plan| plan.groups);
-        let reduced = reduced_groups(false, groups, parsed, rules);
+        let ascii = reduced_groups(true, groups, std::slice::from_ref(&merged), source, layout)
+            .map(|plan| plan.groups);
+        let prior = ascii
+            .as_deref()
+            .unwrap_or_else(|| std::slice::from_ref(&merged));
+        let reduced = reduced_groups(false, groups, prior, source, layout);
         Self::Identity(Box::new(InputViews {
+            join_check: joined_check(&merged, source),
             bits,
             merged,
             ascii,
@@ -236,33 +308,110 @@ const MAX_IDENTITY_BYTES: usize = 64;
 impl Compiled {
     // Other views can change offsets and require cross-group tie breaking.
     pub(crate) fn direct_majority_identity(&self, text: &str) -> Option<&Group> {
+        self.direct_majority()
+            .filter(|group| group.search_pipeline(text) == Transform::NONE)
+    }
+
+    pub(crate) fn direct_majority(&self) -> Option<&Group> {
         let [group] = self.groups.as_slice() else {
             return None;
         };
-        (matches!(group.plan, GroupPlan::DirectMajority)
-            && group.search_pipeline(text) == Transform::NONE)
-            .then_some(group)
+        matches!(
+            group.plan,
+            GroupPlan::Expressions {
+                direct_majority: true,
+                ..
+            }
+        )
+        .then_some(group)
     }
 }
 
 impl Group {
     #[inline]
     pub(crate) fn search_pipeline(&self, text: &str) -> Transform {
+        self.pipeline_for(text, None)
+    }
+
+    #[inline]
+    pub(crate) fn pipeline_for(&self, text: &str, mask: Option<u16>) -> Transform {
         if self.romanized_tokens().is_some()
             || (self.ascii_folded && text.is_ascii())
             || (self.emoji_inert && !crate::views::emoji_deletion(text))
         {
             Transform::NONE
+        } else if let Some(check) = self.normalization_check
+            && (check == 0
+                || mask.filter(|m| *m != u16::MAX).map_or_else(
+                    || text.is_ascii() || !crate::views::may_change(text, check),
+                    |m| m & check == 0,
+                ))
+        {
+            // No term contains an edited scalar or its nonempty ASCII
+            // replacement. Deletion can still join the surrounding runs.
+            self.pipeline & Transform::DELETE
         } else {
             self.pipeline
         }
     }
 }
 
+fn delete_inert(text: &str, mask: Option<u16>) -> bool {
+    mask.map_or_else(
+        || Transform::unchanged_by_delete(text),
+        |m| m & Transform::DELETE.bits() == 0,
+    )
+}
+
 impl Compiled {
+    // A witness can be conclusive in a prefix. Only use compact evidence
+    // when coverage can be checked during the transform itself.
+    pub(crate) fn witness_index(&self, text: &str) -> Option<&Group> {
+        let group = match &self.input {
+            InputPlan::DeleteCovers(0)
+                if self.groups[1].pipeline == crate::views::ASCII_STAGES
+                    && self.groups[1].presence_only =>
+            {
+                &self.groups[1]
+            }
+            InputPlan::Identity(views) if views.join_check == Some(0) => &views.merged,
+            _ => return None,
+        };
+        if text.len() <= MAX_IDENTITY_BYTES && Transform::unchanged_by_delete(text) {
+            return None;
+        }
+        Some(group)
+    }
+
+    #[inline]
+    pub(crate) fn joined_index(&self, text: &str) -> Option<&Group> {
+        let InputPlan::Identity(views) = &self.input else {
+            return None;
+        };
+        let check = views.join_check?;
+        if text.len() <= MAX_IDENTITY_BYTES && Transform::unchanged_by_delete(text)
+            || check != 0 && crate::views::may_change(text, check)
+        {
+            return None;
+        }
+        Some(&views.merged)
+    }
+
     #[inline]
     pub(crate) fn input_groups(&self, text: &str, mask: Option<u16>, early: bool) -> &[Group] {
         match &self.input {
+            // Witness queries can often finish before a whole-input check.
+            InputPlan::DeleteCovers(marks) if !early => {
+                // Prefer the raw view when a short input needs no deletions.
+                // Otherwise one compact scan can still cover both views.
+                if text.len() <= MAX_IDENTITY_BYTES && delete_inert(text, mask) {
+                    &self.groups[..1]
+                } else if crate::views::delete_covers(text, self.groups[0].pipeline, *marks) {
+                    &self.groups[1..]
+                } else {
+                    &self.groups
+                }
+            }
             InputPlan::Filter(filter) if !filter.possible(text) => &[],
             InputPlan::Identity(views) => {
                 // Shared views use all bits set when no source mask was computed.
@@ -277,7 +426,7 @@ impl Compiled {
                 {
                     ascii
                 } else if let Some(plan) = &views.reduced
-                    // Long witness and first queries can finish in a prefix.
+                    // A witness or first literal can finish in a prefix.
                     // Do not decode the entire input just to select a plan.
                     && (!early || text.len() < 4096)
                     && unchanged(plan.check)
@@ -297,32 +446,59 @@ impl Compiled {
         mask: Option<u16>,
         early: bool,
     ) -> impl Iterator<Item = &'a Group> {
+        let groups = self.input_groups(text, mask, early);
+        Self::active_groups(groups, text, mask)
+    }
+
+    // A pair with identical subscriptions has no local proof or prefix
+    // plan. Consume its compact expression group before entering the
+    // regular loop. Only a conflicting edit requires the ordinary group.
+    pub(crate) fn remaining_groups(
+        &self,
+        text: &str,
+        mask: Option<u16>,
+        early: bool,
+        consume: impl FnOnce(&Group, &mut bool),
+    ) -> &[Group] {
+        if !early
+            && matches!(self.input, InputPlan::DeleteCovers(0))
+            && !self.literal_queries()
+            && self.groups[1].pipeline.compact_normalized(text)
+        {
+            let mut covers = true;
+            consume(&self.groups[1], &mut covers);
+            &self.groups[..usize::from(!covers)]
+        } else {
+            self.input_groups(text, mask, early)
+        }
+    }
+
+    pub(crate) fn active_groups<'a>(
+        groups: &'a [Group],
+        text: &str,
+        mask: Option<u16>,
+    ) -> impl Iterator<Item = &'a Group> {
         let mut delete_unchanged = None;
-        self.input_groups(text, mask, early)
-            .iter()
-            .filter(move |group| {
-                let pipeline = group.pipeline;
-                // A combined DELETE pipeline has a companion without DELETE.
-                // DELETE runs first, so this check is shared by all companions.
-                if text.len() > MAX_IDENTITY_BYTES
-                    || pipeline == Transform::DELETE
-                    || !pipeline.contains(Transform::DELETE)
-                {
-                    return true;
-                }
-                let skip = *delete_unchanged.get_or_insert_with(|| match mask {
-                    Some(mask) => mask & Transform::DELETE.bits() == 0,
-                    None => Transform::unchanged_by_delete(text),
-                });
-                !skip
-            })
+        groups.iter().filter(move |group| {
+            let pipeline = group.pipeline;
+            // Only skip a redundant companion. The input plan may
+            // already have selected the compact view on its own.
+            if groups.len() == 1
+                || text.len() > MAX_IDENTITY_BYTES
+                || pipeline == Transform::DELETE
+                || !pipeline.contains(Transform::DELETE)
+            {
+                return true;
+            }
+            !*delete_unchanged.get_or_insert_with(|| delete_inert(text, mask))
+        })
     }
 }
 
 // A satisfied rule needs an alternative from every positive segment.
 // Pick one segment, then include every eligible view of each alternative.
 // Other evidence can still come from a different view.
-fn required_filter(groups: &[Group], parsed: &[Vec<Segment>]) -> Option<Required> {
+fn required_filter(groups: &[Group], parsed: &[Parsed<'_>]) -> Option<Required> {
     let mut keys = BTreeSet::new();
     for group in groups {
         for &super::RuleIndex(id) in &group.rules {
@@ -330,7 +506,7 @@ fn required_filter(groups: &[Group], parsed: &[Vec<Segment>]) -> Option<Required
                 .iter()
                 .filter(|s| !s.negative)
                 .max_by_key(|s| s.alternatives.iter().map(|a| a.literal.len()).min())?;
-            for term in &segment.alternatives {
+            for term in segment.alternatives.iter() {
                 let n = term.literal.chars().count();
                 let start = n.saturating_sub(3) / 2;
                 let key = term.literal.chars().skip(start).take(3).collect::<Vec<_>>();

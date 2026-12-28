@@ -1,10 +1,13 @@
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, sync::Arc};
 
-use super::{CompiledRule, CompiledSegment, Group, GroupPlan, Subscriber};
+use super::{
+    AnchorPlan, CompiledRule, CompiledSegment, Dictionary, EvaluationPlan, Evidence, Group,
+    GroupPlan, Items, RuleInput, RuleMasks, Subscriber,
+};
 use crate::{
     MatcherError,
     search::Index,
-    syntax::{Segment, UNCONDITIONAL},
+    syntax::UNCONDITIONAL,
     views::{NORMALIZE_ASCII_FOLD_SAFE, Transform},
 };
 
@@ -12,10 +15,13 @@ impl Group {
     pub(super) fn build(
         pipeline: Transform,
         rules: Vec<usize>,
-        parsed: &[Vec<Segment>],
-        rule_meta: &[CompiledRule],
+        source: &RuleInput<'_>,
         has_companion: bool,
-    ) -> Result<Self, MatcherError> {
+        companion: Option<Transform>,
+        layout: &mut super::facts::Layout,
+        reuse: Option<&Self>,
+    ) -> Result<(Self, Option<Self>), MatcherError> {
+        let (parsed, rule_meta) = (source.parsed, source.rules);
         let literal_exists = rules
             .iter()
             .all(|&id| crate::syntax::is_direct(&parsed[id]));
@@ -25,7 +31,6 @@ impl Group {
         for (local_rule, &global) in rules.iter().enumerate() {
             let direct = literal_exists || crate::syntax::is_direct(&parsed[global]);
             direct_count += usize::from(direct);
-            let canonical_base = rule_meta[global].cross_view_base;
             for (canonical_offset, segment) in parsed[global].iter().enumerate() {
                 // Literal plans have exactly one positive segment per rule.
                 // Their postings address the local rule directly.
@@ -37,138 +42,231 @@ impl Group {
                 if !literal_exists {
                     segments.push(CompiledSegment {
                         local_rule: super::LocalRuleIndex(local_rule),
-                        canonical_id: (has_companion && !segment.negative)
-                            .then(|| {
-                                canonical_base.and_then(|base| {
-                                    NonZeroUsize::new(base.get() + canonical_offset)
-                                        .map(super::CrossViewId)
-                                })
-                            })
-                            .flatten(),
+                        edge: rule_meta[global].term_start + canonical_offset,
+                        unique: false,
+                        duplicate: false,
                         threshold: segment.threshold,
                         negative: segment.negative,
                     });
                 }
-                for alternative in &segment.alternatives {
+                for alternative in segment.alternatives.iter() {
                     by_literal.push((
                         alternative.literal.as_ref(),
-                        Subscriber {
-                            target: index,
-                            guard: alternative.guard,
-                            direct,
-                        },
+                        Subscriber::new(index, alternative.guard, direct),
                     ));
                 }
             }
         }
         // Stable sorting preserves segment order within each literal.
         by_literal.sort_by_key(|&(literal, _)| literal);
-        let distinct = by_literal.chunk_by(|a, b| a.0 == b.0).count();
-        let mut literals = Vec::with_capacity(distinct);
-        let mut dispatch = Vec::with_capacity(distinct);
-        let mut subscribers = Vec::with_capacity(by_literal.len());
-        let mut fact_slots = Vec::new();
-        let mut fact_limits = Vec::new();
+        // A private alternative rules out an equal condition anywhere
+        // else in this group, even if another alternative is very common.
+        let mut distinct = 0;
         for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
-            let literal = chunk[0].0;
-            let start = subscribers.len();
-            subscribers.extend(chunk.iter().map(|&(_, subscriber)| subscriber));
-            let postings = &subscribers[start..];
-            // An unconditional occurrence counts once toward every listed
-            // segment. Every subscriber has reached its own threshold after
-            // this many hits, regardless of its other alternatives.
-            const SHARED_FACT_FANOUT: usize = 8;
-            let slot = if postings.len() >= SHARED_FACT_FANOUT
-                && postings.iter().all(|entry| entry.guard == UNCONDITIONAL)
-            {
-                let limit = if literal_exists {
-                    1
-                } else {
-                    postings
-                        .iter()
-                        .map(|entry| segments[entry.target].threshold)
-                        .max()
-                        .unwrap()
-                };
-                fact_limits.push(limit);
-                NonZeroUsize::new(fact_limits.len())
-            } else {
-                None
-            };
-            if slot.is_some() || !fact_slots.is_empty() {
-                fact_slots.resize(literals.len(), None);
-                fact_slots.push(slot);
+            if !literal_exists && chunk.len() == 1 {
+                segments[chunk[0].1.target()].unique = true;
             }
-            literals.push(literal);
-
-            dispatch.push(start..subscribers.len());
+            distinct += 1;
         }
-        drop(by_literal);
+        let mut literals = Vec::with_capacity(distinct);
+        // Only literal groups retain postings. Expression plans borrow the
+        // sorted buckets directly, including duplicate subscriptions.
+        let mut max_fanout = 0;
+        let posting_count = by_literal.len();
+        let mut subscribers = Vec::with_capacity(if literal_exists { posting_count } else { 0 });
+        let mut posting_offsets = Vec::new();
+        if literal_exists && distinct != posting_count {
+            posting_offsets.reserve_exact(distinct + 1);
+            posting_offsets.push(0);
+        }
+        let mut limits = Vec::new();
+        let mut route_slots = Vec::new();
+        let mut evidence = Vec::new();
+        if !literal_exists {
+            evidence.reserve_exact(distinct);
+        }
+        for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
+            max_fanout = max_fanout.max(chunk.len());
+            if !literal_exists {
+                layout.merge(chunk, &mut segments, &rules, rule_meta, parsed);
+                // A condition's first alternative sorts before its others.
+                // Its owner and fact are therefore known for every posting.
+                let first_direct = chunk[0].1.direct();
+                let mut iter = chunk.iter().filter_map(|&(_, sub)| {
+                    let segment = &segments[sub.target()];
+                    (!segment.duplicate).then(|| Evidence {
+                        fact: layout.terms[segment.edge],
+                        threshold: segment.threshold,
+                        negative: segment.negative,
+                        guard: sub.guard(),
+                        first_direct,
+                        allows_gap: rule_meta[rules[segment.local_rule.0]]
+                            .transform
+                            .contains(Transform::DELETE),
+                    })
+                });
+                let first = iter.next().expect("every pattern has a fact owner");
+                let targets = if let Some(second) = iter.next() {
+                    Items::Many([first, second].into_iter().chain(iter).collect())
+                } else {
+                    Items::One(first)
+                };
+                const SHARED_FACT_FANOUT: usize = 8;
+                let entries = &*targets;
+                if chunk.len() >= SHARED_FACT_FANOUT
+                    && entries.iter().all(|e| e.guard == UNCONDITIONAL)
+                {
+                    limits.push(entries.iter().map(|e| e.threshold).max().unwrap());
+                    route_slots.resize(literals.len(), None);
+                    route_slots.push(NonZeroUsize::new(limits.len()));
+                }
+                evidence.push(targets);
+            }
+            literals.push(chunk[0].0);
+            if literal_exists {
+                if chunk.len() >= 8 {
+                    limits.push(1);
+                    route_slots.resize(literals.len() - 1, None);
+                    route_slots.push(NonZeroUsize::new(limits.len()));
+                }
+                subscribers.extend(chunk.iter().map(|&(_, subscriber)| subscriber));
+            }
+            if !posting_offsets.is_empty() {
+                posting_offsets.push(subscribers.len());
+            }
+        }
+        // Only self-contained groups may settle their rules locally.
+        let local = !has_companion && !literal_exists;
+        let direct = matches!(source.plan, EvaluationPlan::Direct);
+        let general = matches!(source.plan, EvaluationPlan::General);
+        let masks = if local && (direct || general) {
+            RuleMasks::build(&rules, rule_meta, &segments, &by_literal, distinct, direct)
+                .map(Arc::new)
+        } else {
+            None
+        };
+        let mut anchors = if local && general {
+            AnchorPlan::build(rules.len(), &segments, &by_literal, distinct, max_fanout)
+        } else {
+            None
+        };
+        let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
         const GUARDED_FANOUT: usize = 8;
         let guarded_rules = (literals.len() == 1
             && segments.len() == rules.len()
-            && subscribers.len() >= GUARDED_FANOUT
-            && subscribers
+            && posting_count >= GUARDED_FANOUT
+            && by_literal
                 .iter()
-                .any(|subscriber| subscriber.guard != UNCONDITIONAL)
+                .any(|(_, subscriber)| subscriber.guard() != UNCONDITIONAL)
             && segments
                 .iter()
                 .all(|segment| segment.threshold == 1 && !segment.negative))
         .then(|| {
             let mut guards = vec![0; rules.len()];
-            for subscriber in &subscribers {
-                guards[segments[subscriber.target].local_rule.0] |= subscriber.guard;
+            for &(_, subscriber) in &by_literal {
+                guards[segments[subscriber.target()].local_rule.0] |= subscriber.guard();
             }
             guards
         });
-        let (index, ascii_folded) =
-            build_index(pipeline, &literals, &rules, rule_meta, literal_exists)?;
-        // Use the speculative path only when most rules can prove a hit
-        // directly.
-        let plan = if literal_exists && literals.len() == 1 {
-            let token = if pipeline == Transform::ROMANIZE {
-                crate::views::RomanizedToken::build(literals[0])
-            } else {
-                None
-            };
-            GroupPlan::SingleLiteral(token)
-        } else if literal_exists && let Some(plan) = crate::views::Shift::build(pipeline, &literals)
-        {
-            GroupPlan::Shift(plan)
-        } else if literal_exists
-            && (pipeline == Transform::DELETE
-                || (pipeline == Transform::NORMALIZE && NORMALIZE_ASCII_FOLD_SAFE))
-            && index.dfa().is_some()
-            && literals.iter().all(|word| word.is_ascii())
-        {
-            GroupPlan::Stream
-        } else if literal_exists {
-            GroupPlan::Literals(if pipeline == Transform::ROMANIZE {
-                crate::views::RomanizedTokens::build(&literals)
-            } else {
-                None
-            })
-        } else if direct_count > rules.len() / 2 {
-            GroupPlan::DirectMajority
+        let unguarded = by_literal
+            .iter()
+            .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
+        let presence_only =
+            !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
+        let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
+            && crate::views::NORMALIZE_NONEMPTY
+            && unguarded
+            && literals.iter().all(|word| {
+                !word.bytes().any(|b| b.is_ascii())
+                    && !crate::views::may_change(word, Transform::NORMALIZE.bits())
+            });
+        drop(by_literal);
+        drop(segments);
+        // The identity plan may have the same expression dictionary as
+        // the ordinary view. Keep its local masks and anchors independent.
+        let (dictionary, ascii_folded) = if let Some(group) = reuse {
+            debug_assert!(pipeline == Transform::NONE && !group.ascii_folded && !literal_exists);
+            debug_assert!(group.rules.iter().map(|r| r.0).eq(rules.iter().copied()));
+            (Arc::clone(&group.dictionary), false)
         } else {
-            GroupPlan::Segments
+            let (index, ascii_folded) =
+                build_index(pipeline, &literals, &rules, rule_meta, literal_exists)?;
+            let dictionary = Arc::new(Dictionary {
+                rules: rules.into_iter().map(super::RuleIndex).collect(),
+                targets: evidence,
+                distinct_conditions,
+                presence_only,
+                literal_count: literals.len(),
+                posting_count,
+                index,
+                posting_offsets: posting_offsets.into_boxed_slice(),
+                subscribers,
+                route_slots,
+                limits,
+                guarded_rules,
+            });
+            (dictionary, ascii_folded)
         };
-        Ok(Self {
-            pipeline,
-            has_companion,
-            ascii_folded,
-            emoji_inert: crate::views::emoji_inert(pipeline, &literals)
-                && subscribers.iter().all(|s| s.guard == UNCONDITIONAL),
-            rules: rules.into_iter().map(super::RuleIndex).collect(),
-            segments,
-            index,
-            plan,
-            dispatch,
-            subscribers,
-            fact_slots,
-            fact_limits,
-            guarded_rules,
-        })
+        // Folded scanners may match without the exact literal bytes.
+        if !ascii_folded && let Some(plan) = &mut anchors {
+            plan.build_checks(&literals);
+        }
+        let anchors = anchors.map(Arc::new);
+        let bind = |pipeline, dictionary: Arc<Dictionary>| {
+            let direct_majority = !literal_exists && direct_count > dictionary.rules.len() / 2;
+            let plan = if literal_exists && literals.len() == 1 {
+                let token = if pipeline == Transform::ROMANIZE {
+                    crate::views::RomanizedToken::build(literals[0])
+                } else {
+                    None
+                };
+                GroupPlan::SingleLiteral(token)
+            } else if literal_exists
+                && let Some(plan) = crate::views::Shift::build(pipeline, &literals)
+            {
+                GroupPlan::Shift(plan)
+            } else if literal_exists
+                && (pipeline == Transform::DELETE
+                    || (pipeline == Transform::NORMALIZE && NORMALIZE_ASCII_FOLD_SAFE))
+                && dictionary.index.dfa().is_some()
+                && literals.iter().all(|word| word.is_ascii())
+            {
+                GroupPlan::Stream
+            } else if literal_exists {
+                GroupPlan::Literals(if pipeline == Transform::ROMANIZE {
+                    crate::views::RomanizedTokens::build(&literals)
+                } else {
+                    None
+                })
+            } else {
+                GroupPlan::Expressions {
+                    direct_majority,
+                    masks: masks.clone(),
+                    anchors: anchors.clone(),
+                }
+            };
+            Self {
+                pipeline,
+                has_companion,
+                ascii_folded,
+                // A folded ASCII index already has a cheap identity check.
+                // A raw prefix can also prove a direct hit when every
+                // scalar in the indexed words survives all stages.
+                stable_terms: direct_majority
+                    && !ascii_folded
+                    && pipeline != Transform::NONE
+                    && !pipeline.spaced()
+                    && literals
+                        .iter()
+                        .all(|word| !crate::views::may_change(word, pipeline.bits())),
+                normalization_check: normalization_barriers.then(|| pipeline.non_ascii_changes()),
+                emoji_inert: unguarded && crate::views::emoji_inert(pipeline, &literals),
+                plan,
+                dictionary,
+            }
+        };
+        let paired = companion.map(|other| bind(other, Arc::clone(&dictionary)));
+        Ok((bind(pipeline, dictionary), paired))
     }
 }
 

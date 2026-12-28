@@ -1,6 +1,6 @@
 //! Select transformed DFA scans. Only a compiled Stream group proves that
 //! all its literals are ASCII and unconditional. Input samples affect cost only.
-use std::iter::Peekable;
+use std::{iter::Peekable, ops::ControlFlow};
 
 use crate::search::Dfa;
 
@@ -17,6 +17,7 @@ pub(super) enum Stream<'a> {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Goal {
+    Witness,
     Ids,
     First,
     Positions,
@@ -66,6 +67,69 @@ impl Group {
             _ => !long || !sample().is_some_and(Transform::unchanged_by_delete),
         };
         stream.then_some(dfa)
+    }
+
+    // Paired views have independent pattern namespaces. A literal only
+    // needs a source range for its first occurrence in each view.
+    pub(super) fn stream_literals<'a, T>(
+        &'a self,
+        text: &str,
+        groups: &mut Peekable<impl Iterator<Item = &'a Group>>,
+        goal: Goal,
+        bitmap: &mut super::Bitmap,
+        resolve: impl Fn(Transform, &str, usize, usize) -> T,
+        mut hit: impl FnMut(&Group, usize, T) -> ControlFlow<()>,
+    ) -> bool {
+        let scan = self.exhaustive_stream(text, goal, groups);
+        let base = self.literal_count();
+        let mut remaining = match scan {
+            Stream::Pair(other, ..) => base + other.literal_count(),
+            Stream::Single(_) => base,
+            Stream::Separate => {
+                let mut done = false;
+                return self.scan_shifts(text, groups, goal, resolve, |group, pattern, span| {
+                    if !done {
+                        done = hit(group, pattern, span).is_break();
+                    }
+                });
+            }
+        };
+        let mut seen = super::Seen::new(remaining, bitmap);
+        let mut visit = |group: &Group, key, pattern, prefix: &str, skip, len| {
+            if seen.insert(key) {
+                hit(group, pattern, resolve(group.pipeline, prefix, skip, len))?;
+                remaining -= 1;
+                if remaining == 0 {
+                    return ControlFlow::Break(());
+                }
+            }
+            ControlFlow::Continue(())
+        };
+        match scan {
+            Stream::Pair(other, delete, normalize) => {
+                let _ = Transform::scan_pair::<false, _>(
+                    delete,
+                    normalize,
+                    text,
+                    |stage, pattern, prefix, skip, len| {
+                        if stage == Transform::DELETE {
+                            visit(self, pattern, pattern, prefix, skip, len)
+                        } else {
+                            visit(other, base + pattern, pattern, prefix, skip, len)
+                        }
+                    },
+                );
+            }
+            Stream::Single(dfa) => {
+                let _ = self
+                    .pipeline
+                    .scan_dfa::<false>(dfa, text, |pattern, prefix, skip, len| {
+                        visit(self, pattern, pattern, prefix, skip, len)
+                    });
+            }
+            Stream::Separate => unreachable!(),
+        }
+        true
     }
 
     pub(super) fn shift(&self, text: &str) -> Option<&crate::views::Shift> {

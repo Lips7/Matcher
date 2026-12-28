@@ -29,9 +29,15 @@ impl Compiled {
         let [group] = self.groups.as_slice() else {
             return ControlFlow::Continue(());
         };
-        let [segment] = group.segments.as_slice() else {
+        let [row] = group.targets.as_slice() else {
             return ControlFlow::Continue(());
         };
+        let [segment] = &**row else {
+            return ControlFlow::Continue(());
+        };
+        if group.rules.len() != 1 {
+            return ControlFlow::Continue(());
+        }
         if group.pipeline != Transform::NONE
             || !matches!(group.index, crate::search::Index::Literal { .. })
         {

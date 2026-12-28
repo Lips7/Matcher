@@ -425,6 +425,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
     Ok(Some(Compiled {
         rules: RuleStore::Plain(packed),
         input: super::InputPlan::Separate,
+        facts: Default::default(),
         groups: Vec::new(),
         existence_plan: ExistencePlan::OriginalLiteral,
         evaluation_plan: EvaluationPlan::Literals,

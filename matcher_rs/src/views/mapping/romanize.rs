@@ -23,7 +23,9 @@ fn token_literal(needle: &str) -> bool {
 /// Spaced romanization separates replacements from their neighbors. A
 /// space-free ASCII literal is either verbatim or inside one replacement.
 /// Each scalar can prove several overlapping literals at the same offset.
+#[derive(Clone)]
 pub(crate) struct RomanizedToken(Box<[u8]>);
+#[derive(Clone)]
 pub(crate) struct RomanizedTokens(Box<[u64]>);
 
 fn token_masks<T: Copy + Default>(
