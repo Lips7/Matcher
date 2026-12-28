@@ -23,6 +23,7 @@ struct Row {
     len: u16,
 }
 
+#[derive(Clone, Copy, Default)]
 struct Entry {
     edges: [u32; 2],
     bytes: u32,
@@ -136,11 +137,21 @@ impl Windows {
         if checks - words.len() > total / LANES {
             return None;
         }
-        index.entries.sort_unstable_by_key(|e| row(e.bytes));
-        // Reverse order leaves the first entry of each populated row.
-        for (start, entry) in index.entries.iter().enumerate().rev() {
-            index.rows[row(entry.bytes)].start = start as u16;
+        // Claim a contiguous bucket on first use and fill it backwards.
+        // Only the very last insertion in the first bucket can return
+        // its cursor to zero, when no entries for that bucket remain.
+        let mut end = 0;
+        let mut ordered = vec![Entry::default(); words.len()];
+        for entry in &index.entries {
+            let r = &mut index.rows[row(entry.bytes)];
+            if r.start == 0 {
+                end += r.len;
+                r.start = end;
+            }
+            r.start -= 1;
+            ordered[usize::from(r.start)] = *entry;
         }
+        index.entries = ordered.into_boxed_slice();
         Some(index)
     }
 
