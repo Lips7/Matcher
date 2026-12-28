@@ -75,7 +75,7 @@ impl EvaluationPlan {
             && rule.transform == Transform::NONE
             && let [veto] = &parsed[0][rule.positive..]
             && veto.threshold == 1
-            && let [term] = veto.alternatives.as_slice()
+            && let [term] = &*veto.alternatives
             && term.guard == UNCONDITIONAL
         {
             EvaluationPlan::SingleVeto(term.literal.as_ref().into())

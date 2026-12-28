@@ -22,14 +22,12 @@ impl Group {
         reuse: Option<&Self>,
     ) -> Result<(Self, Option<Self>), MatcherError> {
         let (parsed, rule_meta) = (source.parsed, source.rules);
-        let literal_exists = rules
-            .iter()
-            .all(|&id| crate::syntax::is_direct(&parsed[id]));
+        let literal_exists = rules.iter().all(|&id| crate::syntax::is_direct(parsed[id]));
         let mut direct_count = 0;
         let mut segments = Vec::new();
         let mut by_literal = Vec::new();
         for (local_rule, &global) in rules.iter().enumerate() {
-            let direct = literal_exists || crate::syntax::is_direct(&parsed[global]);
+            let direct = literal_exists || crate::syntax::is_direct(parsed[global]);
             direct_count += usize::from(direct);
             for (canonical_offset, segment) in parsed[global].iter().enumerate() {
                 // Literal plans have exactly one positive segment per rule.

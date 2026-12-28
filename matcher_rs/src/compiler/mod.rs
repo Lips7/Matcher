@@ -19,7 +19,7 @@ pub(crate) use plan::ExistencePlan;
 use crate::{
     MatcherError, RuleId,
     search::Index,
-    syntax::{self, Guard},
+    syntax::{self, Guard, Items},
     views::Transform,
 };
 
@@ -102,21 +102,6 @@ pub(crate) struct Dictionary {
     pub route_slots: Vec<Option<NonZeroUsize>>,
     pub limits: Vec<usize>,
     guarded_rules: Option<Vec<Guard>>,
-}
-
-// A pattern normally has just one condition. Keep that case inline.
-pub(crate) enum Items<T> {
-    One(T),
-    Many(Box<[T]>),
-}
-impl<T> Deref for Items<T> {
-    type Target = [T];
-    fn deref(&self) -> &[T] {
-        match self {
-            Self::One(item) => std::slice::from_ref(item),
-            Self::Many(items) => items,
-        }
-    }
 }
 
 pub(crate) struct Evidence {
@@ -287,11 +272,11 @@ impl Compiled {
 
     fn build_general(specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         let mut rules = Vec::with_capacity(specs.len());
-        let mut parsed = Vec::with_capacity(specs.len());
+        let mut parser = syntax::Parser::default();
+        let mut terms = Vec::with_capacity(specs.len());
         let mut pipelines = BTreeMap::<Transform, (Vec<usize>, bool)>::new();
         let mut has_vetoes = false;
         let mut scopes = Vec::with_capacity(specs.len());
-        let mut term_count = 0;
         let mut literal_exists = true;
         let mut skipped = SkippedRules::default();
         // Bound the number of replacement-pool scans across the dictionary.
@@ -312,14 +297,17 @@ impl Compiled {
                     continue;
                 }
             };
-            let segments = match syntax::parse(spec.kind, &spec.text, transform.literal_pipeline())
-            {
-                Ok(segments) => segments,
-                Err(reason) => {
-                    skipped.reject(id, MatcherError::InvalidRule { id, reason });
-                    continue;
-                }
-            };
+            let term_start = terms.len();
+            if let Err(reason) = parser.parse(
+                spec.kind,
+                &spec.text,
+                transform.literal_pipeline(),
+                &mut terms,
+            ) {
+                skipped.reject(id, MatcherError::InvalidRule { id, reason });
+                continue;
+            }
+            let segments = &terms[term_start..];
             let index = rules.len();
             let positive = segments
                 .iter()
@@ -327,12 +315,10 @@ impl Compiled {
                 .count();
             let has_negative = positive < segments.len();
             has_vetoes |= has_negative;
-            let pipeline = input::simplify(transform, &segments, &mut romanize_budget);
-            let (primary, companion) = input::rule_views(pipeline, &segments);
+            let pipeline = input::simplify(transform, segments, &mut romanize_budget);
+            let (primary, companion) = input::rule_views(pipeline, segments);
             scopes.push((primary, companion));
-            literal_exists &= syntax::is_direct(&segments);
-            let term_start = term_count;
-            term_count += segments.len();
+            literal_exists &= syntax::is_direct(segments);
             accepted.push(slot);
             rules.push(CompiledRule {
                 transform,
@@ -351,12 +337,21 @@ impl Compiled {
                 members.push(index);
                 *shared = true;
             }
-            parsed.push(segments);
         }
+        drop(parser);
         skipped.report();
         if rules.is_empty() {
             return Err(skipped.first_error.unwrap_or(MatcherError::EmptyPatterns));
         }
+        let terms = terms.into_boxed_slice();
+        let parsed: Vec<_> = rules
+            .iter()
+            .enumerate()
+            .map(|(i, rule)| {
+                let end = rules.get(i + 1).map_or(terms.len(), |r| r.term_start);
+                &terms[rule.term_start..end]
+            })
+            .collect();
         let evaluation_plan =
             EvaluationPlan::build(pipelines.len(), &rules, &parsed, literal_exists, has_vetoes);
         let source = RuleInput {
@@ -364,7 +359,7 @@ impl Compiled {
             parsed: &parsed,
             plan: &evaluation_plan,
         };
-        let mut layout = facts::Layout::new(scopes, if literal_exists { 0 } else { term_count });
+        let mut layout = facts::Layout::new(scopes, if literal_exists { 0 } else { terms.len() });
         let mut groups = Vec::with_capacity(pipelines.len());
         while let Some((pipeline, (ids, shared))) = pipelines.pop_first() {
             // DELETE is the first stage. Only pair exact companion sets.

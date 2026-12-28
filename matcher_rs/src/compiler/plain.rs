@@ -273,7 +273,12 @@ enum Exception {
 // the proof. Derivation also needs exact, single-occurrence terms and
 // every veto in the main index. Check both conditions in one traversal.
 fn classify(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Exception {
-    let Ok(segments) = crate::syntax::parse(spec.kind, &spec.text, Transform::NONE) else {
+    let mut segments = Vec::new();
+    let mut parser = crate::syntax::Parser::default();
+    if parser
+        .parse(spec.kind, &spec.text, Transform::NONE, &mut segments)
+        .is_err()
+    {
         return Exception::Uncovered;
     };
     let mut terms = Vec::with_capacity(segments.len());
@@ -281,7 +286,7 @@ fn classify(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Exception {
     let mut derivable = true;
     for segment in segments {
         derivable &= segment.threshold == 1 && segment.alternatives.len() == 1;
-        for term in segment.alternatives {
+        for term in &*segment.alternatives {
             let index = main.binary_search_by(|p| p.text.as_ref().cmp(&term.literal));
             if !segment.negative {
                 if !index.is_ok_and(|i| main[i].id < spec.id) {
