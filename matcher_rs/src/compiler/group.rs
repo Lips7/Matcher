@@ -210,8 +210,14 @@ impl Group {
             debug_assert!(group.rules.iter().map(|r| r.0).eq(rules.iter().copied()));
             (Arc::clone(&group.dictionary), false)
         } else {
-            let (index, ascii_folded) =
-                build_index(pipeline, &literals, &rules, rule_meta, literal_exists)?;
+            let (index, ascii_folded) = build_index(
+                pipeline,
+                &literals,
+                &rules,
+                rule_meta,
+                literal_exists,
+                joint,
+            )?;
             let dictionary = Arc::new(Dictionary {
                 rules: rules.into_iter().map(super::RuleIndex).collect(),
                 targets: evidence,
@@ -296,12 +302,14 @@ fn build_index(
     rules: &[usize],
     metadata: &[CompiledRule],
     literal_only: bool,
+    joint: bool,
 ) -> Result<(Index, bool), MatcherError> {
     if pipeline == Transform::NORMALIZE
         && NORMALIZE_ASCII_FOLD_SAFE
-        && rules
-            .iter()
-            .all(|&id| metadata[id].transform == Transform::NORMALIZE)
+        && (joint
+            || rules
+                .iter()
+                .all(|&id| metadata[id].transform == Transform::NORMALIZE))
         && let Some(index) = Index::build_ascii_folded(literals)?
     {
         return Ok((index, true));

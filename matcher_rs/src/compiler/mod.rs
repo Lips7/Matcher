@@ -77,7 +77,7 @@ struct RuleInput<'a> {
 pub(crate) struct Group {
     pub pipeline: Transform,
     has_companion: bool,
-    ascii_folded: bool,
+    pub(crate) ascii_folded: bool,
     emoji_inert: bool,
     pub(crate) stable_terms: bool,
     normalization_check: Option<u16>,

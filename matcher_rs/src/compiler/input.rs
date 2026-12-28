@@ -361,7 +361,7 @@ impl Group {
     #[inline]
     pub(crate) fn pipeline_for(&self, text: &str, mask: Option<u16>) -> Transform {
         if self.romanized_tokens().is_some()
-            || (self.ascii_folded && text.is_ascii())
+            || (self.ascii_folded && crate::views::only_ascii_case_changes(text))
             || (self.emoji_inert && !crate::views::emoji_deletion(text))
         {
             Transform::NONE

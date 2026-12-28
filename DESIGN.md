@@ -87,6 +87,13 @@ in the corresponding text. The two scopes retain separate counters. A
 witness at the end of a partial view defers any unresolved boundary check.
 A miss restarts on the complete input, including terms across the cut.
 
+For eligible normalization dictionaries, the automaton folds ASCII case
+in its byte classes. If the input needs no other normalization edits, it
+can be searched directly. ASCII case changes preserve boundaries and
+offsets. A raw candidate still has to contain no uppercase ASCII, since
+raw spellings are stable under normalization. A non-ASCII normalization
+key requires a projected view even when its replacement is entirely ASCII.
+
 This plan excludes token spacing, companion views, direct-only groups and
 long raw terms. For repeated terms, the compiler considers local anchors
 before deciding whether to keep the shared index. When both groups

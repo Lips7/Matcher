@@ -719,17 +719,35 @@ fn identical_guarded_conditions_share_the_folded_scan_without_crossing_scopes() 
                 builder = builder.add_expression(i, pipeline, expression);
             }
         }
+        for (id, pipeline) in [(32, P::NONE), (33, P::NORMALIZE)] {
+            if include.contains(&pipeline) {
+                builder = builder.add_expression(id, pipeline, r"\bshared\b&dass");
+            }
+        }
         builder.build().unwrap()
     };
     let both = matcher(&[P::NONE, P::NORMALIZE]);
     let raw = matcher(&[P::NONE]);
     let folded = matcher(&[P::NORMALIZE]);
-    assert!(both.compiled.joint_fold().is_some());
+    assert!(both.compiled.joint_fold().unwrap().ascii_folded);
+    // A non-ASCII key can expand entirely to ASCII.
+    let expansion = checked_positions(&both, "shared daß");
+    assert!(expansion.iter().any(|hit| hit.id == 33));
+    assert!(!expansion.iter().any(|hit| hit.id == 32));
     for pad in [0, 121, 122, 123, 128, 4096] {
         for content in [
             "SHARED value",
             "shared VALUE",
             "shared deny",
+            "shared daß",
+            "shared dass",
+            "SHARED DASS",
+            "SHARED💡dass",
+            "shared DASS",
+            "shared DASS é",
+            "💡 shared DASS",
+            "SHARED daß",
+            "shared ｖａｌｕｅ",
             "shared DENY",
             "Ｑshared ＳＨＡＲＥＤ ＶＡＬＵＥ",
             "shared FIRST ＢＬＯＣＫ",

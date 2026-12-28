@@ -72,8 +72,7 @@ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {
     let mut bytes = 0usize;
     let mut starts = 0u128;
     for literal in literals {
-        if !literal.is_ascii()
-            || !literal.bytes().any(|byte| byte.is_ascii_alphabetic())
+        if !literal.bytes().any(|byte| byte.is_ascii_alphabetic())
             || literal.bytes().any(|byte| byte.is_ascii_uppercase())
         {
             return false;
@@ -82,7 +81,12 @@ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {
         if literals.len() <= 64 && bytes > 512 {
             return false;
         }
-        starts |= 1u128 << literal.as_bytes()[0];
+        // The DFA folds only ASCII letters. Non-ASCII bytes in the
+        // same word stay exact and do not count toward start diversity.
+        let first = literal.as_bytes()[0];
+        if first.is_ascii() {
+            starts |= 1u128 << first;
+        }
     }
     starts.count_ones() >= 4
 }

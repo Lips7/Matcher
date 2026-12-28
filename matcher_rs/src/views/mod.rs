@@ -74,6 +74,13 @@ pub(crate) use ascii::ascii_uppercase;
 pub(crate) const NORMALIZE_ASCII_FOLD_SAFE: bool =
     mapping::NORMALIZE_ASCII_LOWERCASE_ONLY && mapping::NORMALIZE_NO_ASCII_UPPERCASE_OUTPUT;
 
+// Folded automatons already handle ASCII case. Test input keys here:
+// a non-ASCII key can expand into nothing but ASCII (e.g. ß to ss).
+#[inline]
+pub(crate) fn only_ascii_case_changes(text: &str) -> bool {
+    text.is_ascii() || !may_change(text, flags::NON_ASCII_NORMALIZE_KEY)
+}
+
 pub(crate) use prefix::{SharedPrefixes, SharedViews};
 pub(crate) use projection::{Projected, ProjectionBuffer};
 

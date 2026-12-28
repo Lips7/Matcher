@@ -161,12 +161,18 @@ impl Compiled {
             } else {
                 text
             };
-            let transform =
-                if !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits()) {
-                    Transform::NONE
-                } else {
-                    group.pipeline
-                };
+            // The folded DFA maps ASCII case in its byte classes. This
+            // preserves all boundaries and offsets when no other edit is needed.
+            let borrow = if group.ascii_folded {
+                crate::views::only_ascii_case_changes(input)
+            } else {
+                !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits())
+            };
+            let transform = if borrow {
+                Transform::NONE
+            } else {
+                group.pipeline
+            };
             let view = transform.projected_with(input, &mut scratch.projection);
             scratch.positions.clear();
             scratch.begin_terms(0);
@@ -174,9 +180,18 @@ impl Compiled {
                 let source = view.original(span.clone());
                 for target in &*group.targets[pattern] {
                     let (haystack, range) = if target.scope == Scope::Raw {
-                        if matches!(view.text, Cow::Owned(_))
-                            && text[source.clone()] != view.text[span.clone()]
-                        {
+                        // A folded index contains no uppercase ASCII.
+                        // A borrowed raw hit is exact iff no source
+                        // byte needed ASCII folding.
+                        let changed = if matches!(view.text, Cow::Owned(_)) {
+                            text[source.clone()] != view.text[span.clone()]
+                        } else {
+                            group.ascii_folded
+                                && text.as_bytes()[source.clone()]
+                                    .iter()
+                                    .any(u8::is_ascii_uppercase)
+                        };
+                        if changed {
                             continue;
                         }
                         (text, &source)

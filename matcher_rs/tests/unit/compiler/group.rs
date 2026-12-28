@@ -190,3 +190,66 @@ fn folded_medium_dictionaries_keep_unicode_ranges_and_guards() {
         assert!(!matcher.is_match("unrelated"));
     }
 }
+
+#[test]
+fn folded_index_handles_mixed_words_and_unicode_edits() {
+    let words = ["a猫", "b猫", "café", "dass", "e尾", "南a", "zoo", "f猫t"];
+    let make = |selected: &[&str]| {
+        selected
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, word)| {
+                b.add_literal(id as u32, Transform::NORMALIZE, *word)
+            })
+            .build()
+            .unwrap()
+    };
+    let both = make(&words);
+    let group = &both.compiled.groups[0];
+    assert!(group.ascii_folded);
+    assert_eq!(group.search_pipeline("DASS 💡"), Transform::NONE);
+    assert_eq!(group.search_pipeline("daß"), Transform::NORMALIZE);
+    let single: Vec<_> = words.iter().map(|w| make(&[*w])).collect();
+    for pad in [0, 61, 126, 4096] {
+        for sample in [
+            "A猫",
+            "daß",
+            "café",
+            "x F猫T 💡南A",
+            "Ｂ猫",
+            "ＤＡＳＳ",
+            "cafe DASS A猫",
+            "南x",
+        ] {
+            let text = format!("{}{sample}", "x".repeat(pad));
+            let mut expected = single
+                .iter()
+                .enumerate()
+                .filter_map(|(id, m)| m.find(&text).map(|h| (h.start, h.end, id as u32)))
+                .collect::<Vec<_>>();
+            expected.sort_unstable();
+            let key = |m: crate::Match| (m.start, m.end, m.id);
+            assert_eq!(
+                both.find(&text).map(key),
+                expected.first().copied(),
+                "{sample}"
+            );
+            let mut got = both
+                .find_all(&text)
+                .into_iter()
+                .map(key)
+                .collect::<Vec<_>>();
+            got.sort_unstable();
+            assert_eq!(got, expected, "{sample}");
+            assert_eq!(both.is_match(&text), !expected.is_empty());
+            let any = both.find_any(&text);
+            assert_eq!(any.is_some(), !expected.is_empty());
+            assert!(any.is_none_or(|id| expected.iter().any(|h| h.2 == id)));
+            let mut ids = both.match_ids(&text);
+            ids.sort_unstable();
+            let mut expected_ids = expected.into_iter().map(|h| h.2).collect::<Vec<_>>();
+            expected_ids.sort_unstable();
+            assert_eq!(ids, expected_ids);
+        }
+    }
+}
