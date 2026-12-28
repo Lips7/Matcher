@@ -43,10 +43,19 @@ flowchart TD
     G -->|No shortcut applies| H[General evaluation]
 ```
 
-The [compiler](matcher_rs/src/compiler/mod.rs) records which rules subscribe to
-each term. It selects [existence and evaluation plans](matcher_rs/src/compiler/plan.rs)
-separately. A global [anchor plan](matcher_rs/src/query/anchors.rs) always visits
-the original groups, so the compiler skips the merged identity index.
+The [compiler](matcher_rs/src/compiler/mod.rs) interns equivalent segment
+conditions as shared facts within compatible transform scopes. Each rule is
+nominated from its least-frequent positive fact. The query then checks that
+rule's remaining positive and veto conditions, including their thresholds.
+Shared facts let separate groups and merged views contribute to the same proof
+without counting the same condition twice. The compiler selects
+[existence and evaluation plans](matcher_rs/src/compiler/plan.rs) separately.
+
+A self-contained expression group can use a [local anchor plan](matcher_rs/src/compiler/anchors.rs).
+It nominates each rule from a low-frequency positive term, then checks its
+remaining conditions. This plan is only available when the group has no
+companion evidence and its postings are unguarded, single-owner conditions.
+Otherwise the general fact evaluator handles it.
 
 For eligible dictionaries, the [input plan](matcher_rs/src/compiler/input.rs)
 merges all groups when a short input survives every transform unchanged.
@@ -55,18 +64,19 @@ this against the generated maps and groups rules by those two flags. It keeps
 the transformed terms and skips a rule if any required segment has no ASCII
 alternative. Deletion and its companion still contribute separate evidence.
 The [ASCII kernels](matcher_rs/src/views/ascii/mod.rs) detect uppercase
-letters and compact alphanumeric runs on NEON, x86 and Wasm SIMD128.
-Compaction uses the same eight-byte shuffle table and source offsets on
-each backend. Other mappings and short tails use the scalar predicate.
+letters and compact alphanumeric runs on NEON, x86 and Wasm SIMD128. The
+compaction kernel uses an eight-byte shuffle table and can report retained
+runs with source offsets. Other mappings and short tails use the scalar
+predicate.
 
-For Unicode input, the same grouping keeps romanization and digit pipelines
-intact. The compiler retains this plan only if it eliminates a scan. The input
-must leave every omitted stage inactive. When normalization precedes an
-omitted stage, the generated mask also checks whether the replacement
-contains non-ASCII text. A fullwidth comma folds to ASCII and is safe.
-A radical such as ⾒ folds to 見 and may need a subsequent variant fold.
-Witness and first-match queries skip this Unicode check from 4 KiB onward
-to preserve early exits.
+For Unicode input, reduced views keep romanization and digit pipelines
+intact while collapsing compatible ASCII stages. The compiler retains a
+reduced plan only when it removes a scan. Before using it, the query checks
+that omitted stages cannot change the input. Normalization checks also account
+for non-ASCII replacements. A fullwidth comma folds to ASCII and is safe. A
+radical such as ⾒ folds to 見 and may need a subsequent variant fold. Early
+queries defer the whole-input check on inputs of 4 KiB or more so a prefix
+witness can still finish first.
 
 The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
 from main-index hits. A covered remainder needs evaluation only after a main
@@ -182,18 +192,22 @@ For [packed literals](matcher_rs/src/query/literals/plain.rs), `is_match` and
 rule ID. Exhaustive queries share a scan because each literal has fixed width
 and its first end gives its first start. Counted rules still need every hit.
 
-[Query execution](matcher_rs/src/query/mod.rs) checks counts and vetoes before
-accepting a rule. Positions use half-open source byte ranges. Ties in `find`
-are resolved by start, end, then rule ID. [Batch queries](matcher_rs/src/query/batch.rs)
-deduplicate hits per document. [Search](matcher_rs/src/search/batch.rs) owns DFA
-state and interleaves independent scans. For eligible literal batches
-with at least four nonempty short rows,
-`batch_find` follows the first matching state only while a later match could
-start earlier. When the four lanes can no longer refill,
-boolean and arbitrary ID searches can advance two long rows together
+[Query execution](matcher_rs/src/query/mod.rs) nominates rules from shared
+facts, then checks their remaining counts and vetoes before accepting a proof.
+Position queries retain the earliest source span for each fact and combine the
+spans needed by each rule. Positions use half-open source byte ranges. Ties in
+`find` are resolved by start, end, then rule ID. Long transformed literal
+queries can project scalar-local pipelines in overlapping tiles. One bitmap
+covers the whole input so a literal is reported only at its earliest source
+range. [Batch queries](matcher_rs/src/query/batch.rs) deduplicate hits per
+document. [Search](matcher_rs/src/search/batch.rs) owns DFA state and
+interleaves independent scans. For eligible literal batches with at least
+four nonempty short rows, `batch_find` follows the first matching state only
+while a later match could start earlier. When the four lanes can no longer
+refill, boolean and arbitrary ID searches can advance two long rows together
 until one reaches a match or ends. Each row keeps its own DFA state.
 
 [Stream selection](matcher_rs/src/query/stream.rs) chooses among the scans
 allowed by the compiled plan. ID queries can skip source mapping. Position
-queries map hits back to the input. Sampling may change the scan, but only a
-complete proof can stop it early.
+queries map hits back to the input. Sampling can select a scan or reject
+impossible views, but only a complete proof can stop a query early.
