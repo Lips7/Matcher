@@ -44,7 +44,7 @@ fn eligible<'a, const SHORT_ROWS: usize>(
         return None;
     }
     let rules = compiled.plain_rules()?;
-    // Only exhaustive queries amortize the filter probe on early hits.
+    // Only exhaustive queries pay for the longer selectivity probe.
     let batch = if SHORT_ROWS == 1 {
         rules.exhaustive_batch_dfa(texts)?
     } else {
@@ -59,6 +59,9 @@ fn eligible<'a, const SHORT_ROWS: usize>(
     } else if matches!(rules.scan, crate::compiler::PlainIndex::Split(_))
         && texts.iter().all(|text| text.len() >= MIN_BLOCK_BYTES)
     {
+        return None;
+    }
+    if rules.prefer_rows(texts) {
         return None;
     }
     Some((rules, batch))

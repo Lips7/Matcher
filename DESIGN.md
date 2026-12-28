@@ -351,8 +351,13 @@ four nonempty short rows, `batch_find` follows the first matching state only
 while a later match could start earlier. Refilling a lane resets its state
 and retains the same transition table.
 
-Boolean and arbitrary ID queries can stop anywhere. With a vector filter,
-the four cursors scan short rows completely and probe the first 16 bytes
+For dictionaries with vectorized window filters, the planner samples one
+row in each half of a batch. If both can use the vector scanner and their
+first 32 candidate starts (or fewer on short rows) are clear, each row
+uses its regular single-query path. Every row still starts at byte zero.
+
+Boolean and arbitrary ID queries can stop anywhere. With a vector filter
+on the interleaved path, the four cursors scan short rows completely and probe the first 16 bytes
 of rows at least 128 bytes long. The result slots identify unresolved rows.
 Their suffixes retain every possible crossing start and resume at a UTF-8
 boundary. A final vector aligned to the right edge covers partial blocks.

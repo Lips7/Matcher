@@ -259,3 +259,73 @@ fn suffix_begins_inside_a_scalar_before_a_crossing_hit() {
         expected.map(|v| v.then_some(0))
     );
 }
+
+#[test]
+fn pair_windows_choose_rows_only_for_vector_sized_sparse_samples() {
+    let words = [
+        "amber", "badge", "chair", "dream", "elmwood", "frost", "grape", "honey", "ivory", "jewel",
+        "kites", "lemon", "mouse", "night", "olive", "pearl", "queen", "river", "stone", "tulip",
+        "under", "violet", "wheat", "xenon", "yacht", "zebra", "light", "cedar", "raven", "flame",
+        "poppy", "maple",
+    ];
+    let m = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, word)| {
+            b.add_literal(i as u32, Transform::NONE, *word)
+        })
+        .build()
+        .unwrap();
+    let rules = m.compiled.plain_rules().unwrap();
+    assert!(rules.batch_dfa().is_some());
+    let late = format!("{}zebra", ".".repeat(192));
+    let early = format!("amber{late}");
+    let boundary = format!("{}猫lemon", ".".repeat(31));
+    let mut docs: [&str; 8] = [
+        &early,
+        &late,
+        &late,
+        "",
+        &late,
+        &late,
+        &boundary,
+        "amberamber",
+    ];
+    let mut ids = vec![vec![999]; 12];
+    let mut hits = Vec::new();
+    for (probe, clear) in [
+        (late.as_str(), true),
+        (early.as_str(), false),
+        ("", false),
+        ("short", false),
+    ] {
+        for i in [2, 5] {
+            docs[2] = &late;
+            docs[5] = &late;
+            docs[i] = probe;
+            let compiled = &m.compiled;
+            let by_row = clear && rules.vectorized();
+            assert_eq!(super::eligible::<0>(&docs, compiled).is_none(), by_row);
+            assert_eq!(super::eligible::<1>(&docs, compiled).is_none(), by_row);
+            assert_eq!(super::eligible::<4>(&docs, compiled).is_none(), by_row);
+            assert_eq!(m.batch_is_match(&docs), docs.map(|d| m.is_match(d)));
+            assert_eq!(m.batch_find(&docs), docs.map(|d| m.find(d)));
+            let witnesses = m.batch_find_any(&docs);
+            m.batch_match_ids_into(&docs, &mut ids);
+            m.batch_find_all_into(&docs, &mut hits);
+            assert_eq!((ids.len(), hits.len()), (docs.len(), docs.len()));
+            for (j, d) in docs.iter().enumerate() {
+                let mut expected = m.find_all(d);
+                expected.sort_unstable_by_key(|hit| hit.id);
+                hits[j].sort_unstable_by_key(|hit| hit.id);
+                ids[j].sort_unstable();
+                assert_eq!(hits[j], expected);
+                assert!(ids[j].iter().copied().eq(expected.iter().map(|hit| hit.id)));
+                assert_eq!(witnesses[j].is_some(), !ids[j].is_empty());
+                if let Some(id) = witnesses[j] {
+                    assert!(ids[j].contains(&id));
+                }
+            }
+        }
+    }
+}

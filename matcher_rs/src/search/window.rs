@@ -185,6 +185,16 @@ impl Windows {
             || (bytes.len() >= 32 && backend.masked_loads() && !self.candidate(load(bytes)))
     }
 
+    // Use the single-row scanner only when it would vectorize. A clear
+    // prefix of up to 32 starts favors it over interleaved DFA lanes.
+    pub(crate) fn prefer_row(&self, text: &str) -> bool {
+        let bytes = text.as_bytes();
+        self.pairs.as_ref().is_some_and(|pairs| {
+            self.use_vector(pairs.backend, bytes)
+                && self.clear_vector_blocks(&bytes[..bytes.len().min(32 + 3)])
+        })
+    }
+
     // A scalar tail may still match after the vector probes.
     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
         self.pairs.as_ref().is_some_and(|p| {

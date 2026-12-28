@@ -226,6 +226,15 @@ impl PackedRules {
         Some(batch)
     }
 
+    pub(crate) fn prefer_rows(&self, texts: &[&str]) -> bool {
+        // Sample one row from each half, away from the batch edges.
+        // This only selects a scanner. Every row still starts at byte zero.
+        self.windows.as_ref().is_some_and(|w| {
+            let quarter = texts.len() / 4;
+            w.prefer_row(texts[quarter]) && w.prefer_row(texts[texts.len() - 1 - quarter])
+        })
+    }
+
     pub(crate) fn vectorized(&self) -> bool {
         matches!(self.scan, PlainIndex::Small(_))
             || self.windows.as_ref().is_some_and(|w| w.vectorized())
