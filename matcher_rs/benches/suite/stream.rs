@@ -14,8 +14,8 @@ impl Stream<'_> {
     fn run<T>(
         &self,
         measure: &mut Measure<'_>,
-        mut query: impl FnMut(&[&str]) -> Vec<T>,
-        count: impl Fn(&T) -> usize,
+        mut query: impl FnMut(&[&str]) -> Vec<T> + Send,
+        count: impl Fn(&T) -> usize + Sync,
     ) {
         measure(self.selector, &mut || {
             black_box(self.docs)
@@ -31,9 +31,9 @@ impl Stream<'_> {
     fn owned<T>(
         &self,
         measure: &mut Measure<'_>,
-        single: impl Fn(&str) -> T,
-        batch: impl Fn(&[&str]) -> Vec<T>,
-        count: impl Fn(&T) -> usize,
+        single: impl Fn(&str) -> T + Sync,
+        batch: impl Fn(&[&str]) -> Vec<T> + Send,
+        count: impl Fn(&T) -> usize + Sync,
     ) {
         match self.mode {
             "rows" => self.run(
@@ -46,10 +46,10 @@ impl Stream<'_> {
         }
     }
 
-    fn reuse<T: Eq + std::fmt::Debug>(
+    fn reuse<T: Eq + std::fmt::Debug + Send>(
         &self,
         measure: &mut Measure<'_>,
-        batch: impl Fn(&[&str], &mut Vec<Vec<T>>),
+        batch: impl Fn(&[&str], &mut Vec<Vec<T>>) + Sync,
         single: impl Fn(&str) -> Vec<T>,
         key: impl Fn(&T) -> u32,
     ) {

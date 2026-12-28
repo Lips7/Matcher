@@ -10,7 +10,7 @@ use std::{
 struct Cpu(Duration);
 impl runner::Profiler for Cpu {
     #[inline(never)]
-    fn query(&self, run: &mut dyn FnMut() -> usize) {
+    fn query(&self, run: &mut runner::Query<'_>) {
         black_box(run());
         let start = Instant::now();
         while start.elapsed() < self.0 {
@@ -54,7 +54,7 @@ fn sample<T>(mut run: impl FnMut() -> T) {
 }
 
 impl runner::Profiler for Paired {
-    fn query(&self, run: &mut dyn FnMut() -> usize) {
+    fn query(&self, run: &mut runner::Query<'_>) {
         black_box(run());
         sample(run);
     }

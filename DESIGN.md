@@ -461,6 +461,16 @@ starts with an empty output vector. Fixture validation has already warmed
 the matcher. The next pass retains the output buffers. A short final chunk
 can discard some buffers, just as it does in an application.
 
+To include the first allocation of thread-local matcher scratch, add
+`--fresh-thread` after the query. For example, run
+`memory corpus-dev/bank-normalize find_all_into --fresh-thread`.
+Validation stays on the original thread. Both measured passes run on
+one new thread. The `fresh` row includes the scratch and output buffers
+needed for one pass through the fixture. The `reuse` row measures the
+next pass with those buffers available. Thread creation and teardown
+fall outside both measurements. The compiled matcher is shared and
+the process has already loaded its tables.
+
 For a summary, run the same selectors and options against an unchanged
 binary, with identical modes on each side, and keep that run as a noise
 control. Use a matching CPU and sampling plan for both files.

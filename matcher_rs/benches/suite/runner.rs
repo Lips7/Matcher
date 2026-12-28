@@ -33,6 +33,7 @@ use std::{
 
 use dictionary::Dictionary;
 use matcher_rs::{Matcher, RuleKind};
+pub use timing::Query;
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tier {
@@ -96,7 +97,7 @@ fn trace_unit<T>(run: impl FnOnce() -> T) -> T {
 
 pub trait Profiler {
     fn verified(&self, _units: usize, _proof: u64) {}
-    fn query(&self, run: &mut dyn FnMut() -> usize);
+    fn query(&self, run: &mut Query<'_>);
     fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
 }
 
@@ -144,7 +145,7 @@ impl Runner<'_> {
         query: &str,
         proof: u64,
         docs: usize,
-        run: &mut dyn FnMut() -> usize,
+        run: &mut Query<'_>,
     ) {
         if !self.wants(query) {
             return;
@@ -202,14 +203,14 @@ impl Runner<'_> {
     }
 
     fn serial(&self, suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
-        let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
+        let mut measure = |query: &str, run: &mut Query<'_>| {
             self.bench_docs(suite, case, query, proof, docs.len(), run);
         };
         timing::serial(&mut measure, matcher, docs);
     }
 
     fn batch(&self, suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
-        let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
+        let mut measure = |query: &str, run: &mut Query<'_>| {
             self.bench_docs(suite, case, query, proof, docs.len(), run);
         };
         if let Some((selector, _)) = &self.profile

@@ -58,10 +58,24 @@ fn measure<T>(phase: &str, run: impl FnOnce() -> T) -> T {
     println!("{phase}\t{calls}\t{peak}\t{retained}");
     result
 }
-impl runner::Profiler for Memory {
-    fn query(&self, run: &mut dyn FnMut() -> usize) {
-        measure("first", &mut *run);
-        measure("reuse", run);
+
+struct Profile {
+    fresh: bool,
+}
+
+impl runner::Profiler for Profile {
+    fn query(&self, run: &mut runner::Query<'_>) {
+        // Validation has queried the matcher on the current thread. Move only
+        // the measured passes to isolate their scratch from that earlier use.
+        let mut passes = || {
+            let first = measure(if self.fresh { "fresh" } else { "first" }, &mut *run);
+            assert_eq!(first, measure("reuse", &mut *run));
+        };
+        if self.fresh {
+            std::thread::scope(|scope| scope.spawn(passes).join().unwrap());
+        } else {
+            passes();
+        }
     }
     fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher {
         measure("build", build)
@@ -71,12 +85,16 @@ fn main() {
     let mut args = std::env::args().skip(1).filter(|arg| arg != "--bench");
     let case = args.next().expect("expected [suite/]case");
     let query = args.next().expect("expected query");
-    assert!(args.next().is_none(), "usage: memory [suite/]case query");
+    let fresh = match args.next().as_deref() {
+        None => false,
+        Some("--fresh-thread") if query != "build" && args.next().is_none() => true,
+        _ => panic!("usage: memory [suite/]case query [--fresh-thread]"),
+    };
     println!("phase\talloc_or_realloc\tpeak_extra_bytes\tnet_bytes");
     runner::run(
         runner::Tier::Full,
         Some(case),
-        Some((query, &ALLOCATOR)),
+        Some((query, &Profile { fresh })),
         Default::default(),
     );
 }

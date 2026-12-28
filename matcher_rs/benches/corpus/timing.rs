@@ -2,7 +2,8 @@ use std::hint::black_box;
 
 use matcher_rs::Matcher;
 
-pub type Measure<'a> = dyn FnMut(&str, &mut dyn FnMut() -> usize) + 'a;
+pub type Query<'a> = dyn FnMut() -> usize + Send + 'a;
+pub type Measure<'a> = dyn FnMut(&str, &mut Query<'_>) + 'a;
 
 pub fn serial(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
     measure("is_match", &mut || {
