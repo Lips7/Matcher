@@ -4,7 +4,13 @@
 
 type Table = [u8; 256];
 
-pub(super) fn skip(text: &str, bit: u16) -> usize {
+#[inline(never)]
+pub(super) fn untested(text: &str, bit: u16) -> &str {
+    &text[skip(text, bit)..]
+}
+
+#[inline(always)]
+fn skip(text: &str, bit: u16) -> usize {
     const PREFIX: &[Table] = include_bytes!(concat!(env!("OUT_DIR"), "/transform_prefix.bin"))
         .as_chunks::<256>()
         .0;
@@ -17,6 +23,11 @@ pub(super) fn skip(text: &str, bit: u16) -> usize {
     {
         // SAFETY: the CPU supports this scanner.
         return unsafe { vbmi(text, bit, table) };
+    }
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    if std::is_x86_feature_detected!("avx2") {
+        // SAFETY: the CPU supports this scanner.
+        return unsafe { avx2(text, bit, table) };
     }
     #[cfg(target_arch = "aarch64")]
     {
@@ -35,6 +46,10 @@ fn scan<const N: usize>(text: &str, bit: u16, candidates: impl Fn(&[u8; N]) -> u
     let mut base = 0;
     while let Some(block) = text.as_bytes()[base..].first_chunk::<N>() {
         let mut pending = candidates(block);
+        if pending == 0 {
+            base += N - 1;
+            continue;
+        }
         if pending.count_ones() as usize > (N - 1) / 8 {
             break;
         }
@@ -101,6 +116,67 @@ unsafe fn vbmi(text: &str, bit: u16, table: &Table) -> usize {
     })
 }
 
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[target_feature(enable = "avx2")]
+unsafe fn avx2(text: &str, bit: u16, table: &Table) -> usize {
+    #[cfg(target_arch = "x86")]
+    use std::arch::x86::*;
+    #[cfg(target_arch = "x86_64")]
+    use std::arch::x86_64::*;
+
+    // Only 0xc0..0xff can begin a non-ASCII scalar. One 16-byte row
+    // per high nibble, repeated in each shuffle lane, covers this range.
+    let rows = std::array::from_fn::<_, 4, _>(|i| {
+        let offset = 192 + i * 16;
+        // SAFETY: the table contains four complete rows from 192 onward.
+        let row = unsafe { _mm_loadu_si128(table[offset..offset + 16].as_ptr().cast()) };
+        _mm256_broadcastsi128_si256(row)
+    });
+    // The low three bits after shifting select 1, 2, 4, ..., 128.
+    let classes = _mm256_set1_epi64x(0x8040_2010_0804_0201u64 as i64);
+    scan(text, bit, |block: &[u8; 33]| {
+        // SAFETY: both unaligned loads fit in this 33-byte block.
+        let (a, b) = unsafe {
+            let p = block.as_ptr();
+            (
+                _mm256_loadu_si256(p.cast()),
+                _mm256_loadu_si256(p.add(1).cast()),
+            )
+        };
+        let x = _mm256_and_si256(a, _mm256_set1_epi8(15));
+        let hi = _mm256_and_si256(a, _mm256_set1_epi8(-16));
+        let part = |i: usize| {
+            _mm256_and_si256(
+                _mm256_cmpeq_epi8(hi, _mm256_set1_epi8((192 + i * 16) as i8)),
+                _mm256_shuffle_epi8(rows[i], x),
+            )
+        };
+        let mask = _mm256_or_si256(
+            _mm256_or_si256(part(0), part(1)),
+            _mm256_or_si256(part(2), part(3)),
+        );
+        let class = _mm256_shuffle_epi8(
+            classes,
+            _mm256_and_si256(_mm256_srli_epi16::<3>(b), _mm256_set1_epi8(7)),
+        );
+        // ASCII_STAGES proves that only uppercase normalization and
+        // deletion can act on ASCII. Conservatively admit every ASCII
+        // deletion candidate and leave dense blocks to the scalar walk.
+        let ascii = if bit == super::Transform::NORMALIZE.bits() {
+            _mm256_and_si256(
+                _mm256_cmpgt_epi8(a, _mm256_set1_epi8(b'@' as i8)),
+                _mm256_cmpgt_epi8(_mm256_set1_epi8(b'[' as i8), a),
+            )
+        } else if bit == super::Transform::DELETE.bits() {
+            _mm256_cmpgt_epi8(a, _mm256_set1_epi8(-1))
+        } else {
+            _mm256_setzero_si256()
+        };
+        let hit = _mm256_or_si256(ascii, _mm256_and_si256(mask, class));
+        u64::from(!_mm256_movemask_epi8(_mm256_cmpeq_epi8(hit, _mm256_setzero_si256())) as u32)
+    })
+}
+
 #[cfg(target_arch = "aarch64")]
 fn neon(text: &str, bit: u16, table: &Table) -> usize {
     use std::arch::aarch64::*;
@@ -128,3 +204,7 @@ fn neon(text: &str, bit: u16, table: &Table) -> usize {
         })
     }
 }
+
+#[cfg(all(test, any(target_arch = "x86", target_arch = "x86_64")))]
+#[path = "../../../tests/unit/views/mapping/prefix.rs"]
+mod tests;

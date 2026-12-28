@@ -172,7 +172,7 @@ fn scalar_mask(ch: char) -> u16 {
 mod prefix;
 
 // Keep all untested scalars, including those beyond a dense block.
-#[inline]
+#[inline(always)]
 fn untested(text: &str, _bits: u16) -> &str {
     #[cfg(any(
         target_arch = "x86",
@@ -180,7 +180,7 @@ fn untested(text: &str, _bits: u16) -> &str {
         all(target_arch = "aarch64", target_feature = "neon")
     ))]
     if text.len() >= 128 && _bits.is_power_of_two() {
-        return &text[prefix::skip(text, _bits)..];
+        return prefix::untested(text, _bits);
     }
     text
 }
