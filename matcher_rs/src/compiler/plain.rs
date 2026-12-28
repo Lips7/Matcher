@@ -169,6 +169,7 @@ impl PackedRules {
         }
     }
 
+    #[inline(always)]
     pub(crate) fn windows(&self, text: &str, goal: WindowGoal) -> Option<&crate::search::Windows> {
         let windows = self.windows.as_deref()?;
         // Any witness can race six lanes. Ordered and exhaustive queries

@@ -186,6 +186,7 @@ fn derive_results<T: Copy>(
 }
 
 impl PackedRules {
+    #[inline(always)]
     pub(super) fn window_first(
         &self,
         text: &str,
