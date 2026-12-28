@@ -218,3 +218,155 @@ fn raw_mask_proves_conjunctions_but_waits_for_generated_vetoes() {
     let crossing = format!("丙{}⾒", "ξ".repeat(64));
     assert!(checked_positions(&m, &crossing).is_empty());
 }
+
+// Each expected proof names its first literal spelling in the source. This
+// checks original byte offsets independently of the transformed projections.
+fn check_proofs(m: &Matcher, text: &str, expected: &[(crate::RuleId, &str)]) {
+    let expected = expected
+        .iter()
+        .map(|&(id, source)| {
+            let start = text.find(source).unwrap();
+            crate::Match {
+                id,
+                start,
+                end: start + source.len(),
+            }
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(checked_positions(m, text), expected, "{text:?}");
+}
+
+#[test]
+fn non_ascii_terms_keep_barriers_until_a_stage_really_removes_them() {
+    let raw = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(0, raw, "停车~见")
+        .add_expression(u32::MAX, raw | P::DELETE, "停车~见")
+        .build()
+        .unwrap();
+    for text in ["停Ａ车", "停ﬃ车", "停⾞ ⾒", "停-车 見"] {
+        check_proofs(&m, text, &[]);
+    }
+    check_proofs(&m, "停-车", &[(u32::MAX, "停-车")]);
+    check_proofs(&m, "停-車", &[(u32::MAX, "停-車")]);
+    // The radical folds to 車 but is itself a symbol removed by DELETE.
+    check_proofs(&m, "停-⾞", &[]);
+    check_proofs(&m, "停⾞", &[(0, "停⾞"), (u32::MAX, "停⾞")]);
+}
+
+#[test]
+fn later_stages_can_create_requirements_and_vetoes() {
+    for (stage, source, term) in [
+        (P::VARIANT, "⾒", "见"),
+        (P::DIGIT, "⼀", "1"),
+        (P::DIGIT | P::VARIANT, "⑴參", "13"),
+        (P::DIACRITIC, "É", "e"),
+        (P::CONFUSABLE, "а", "a"), // Cyrillic small a
+        (P::ROMANIZE_COMPACT, "西安", "xian"),
+        (P::EMOJI | P::DIACRITIC, "🪅", "pinata"),
+    ] {
+        let flags = P::NORMALIZE | P::DELETE | stage;
+        let m = Matcher::builder()
+            .add_expression(17, flags, format!("jk&{term}"))
+            .add_expression(91, flags, format!("jk~{term}"))
+            .build()
+            .unwrap();
+        check_proofs(&m, "Ｊ-k", &[(91, "Ｊ-k")]);
+        let text = format!("{source} Ｊ-k");
+        check_proofs(&m, &text, &[(17, &text)]);
+    }
+}
+
+#[test]
+fn deletion_with_other_folds_does_not_imply_normalization() {
+    let m = Matcher::builder()
+        .add_expression(3, P::DELETE | P::DIACRITIC, "ab~e")
+        .build()
+        .unwrap();
+    check_proofs(&m, "猫a-b", &[(3, "a-b")]);
+    for text in ["A-b", "猫A-b", "猫a-bé"] {
+        check_proofs(&m, text, &[]);
+    }
+}
+
+#[test]
+fn deleted_expansions_supply_ordinary_proofs_and_late_vetoes() {
+    for extra in [P::NONE, P::DIACRITIC, P::DIGIT | P::VARIANT] {
+        let flags = P::NORMALIZE | P::DELETE | extra;
+        let m = Matcher::builder()
+            .add_expression(0, flags, "ab~tm")
+            .add_expression(87, flags, "tm&ab")
+            .add_expression(u32::MAX, flags, "tm")
+            .build()
+            .unwrap();
+        check_proofs(&m, "Ａ-b", &[(0, "Ａ-b")]);
+        check_proofs(&m, "Ａ™b", &[(87, "Ａ™b"), (u32::MAX, "™")]);
+        let text = format!("Ａ-b{}™", "x".repeat(128));
+        check_proofs(&m, &text, &[(87, &text), (u32::MAX, "™")]);
+    }
+}
+
+#[test]
+fn counts_use_one_view_for_the_minimum_and_either_for_overflow() {
+    let flags = P::NORMALIZE | P::DELETE | P::DIACRITIC;
+    let m = Matcher::builder()
+        .add_expression(9, flags, "x&ab|tm{2,3}&z{0,1}")
+        .build()
+        .unwrap();
+    // A™B contributes one tm before deletion and one ab after it.
+    for text in [
+        "x A™B",
+        "x A™B A™B ™ ™",
+        "x A™B A™B A-B A-B",
+        "x A™B A-B zz",
+    ] {
+        check_proofs(&m, text, &[]);
+    }
+    // The ordinary view reaches two hits before the second B.
+    check_proofs(&m, "x A™B A™B AB z", &[(9, "x A™B A™")]);
+    for proof in ["x A™B ™", "x A™B A-B"] {
+        check_proofs(&m, &format!("{proof} AB z"), &[(9, proof)]);
+    }
+}
+
+#[test]
+fn deletion_cannot_discard_punctuation_or_word_boundaries() {
+    let flags = P::NORMALIZE | P::DELETE;
+    for (term, source) in [("a-b", "Ａ-b"), (r"\bab\b", "Ａb")] {
+        let m = Matcher::builder()
+            .add_expression(1, flags, format!("zz&{term}"))
+            .add_expression(2, flags, format!("zz~{term}"))
+            .build()
+            .unwrap();
+        let text = format!("z-z {source}");
+        check_proofs(&m, &text, &[(1, &text)]);
+        check_proofs(&m, "z-z xab", &[(2, "z-z")]);
+    }
+}
+
+#[test]
+fn same_terms_in_different_scopes_keep_independent_ranges_and_vetoes() {
+    let raw = P::NORMALIZE;
+    let both = raw | P::DELETE;
+    let m = Matcher::builder()
+        .add_expression(u32::MAX, raw, "ab~cd")
+        .add_expression(0, both, "ab~cd")
+        .add_expression(65_537, raw, "ab&cd")
+        .add_expression(1, both, "ab&cd")
+        .build()
+        .unwrap();
+    for n in [0, 62, 63, 64, 126, 127, 128, 65_536] {
+        let pad = "x".repeat(n);
+        check_proofs(
+            &m,
+            &format!("{pad}A-B--AB"),
+            &[(0, "A-B"), (u32::MAX, "AB")],
+        );
+        check_proofs(
+            &m,
+            &format!("{pad}A-B--AB--C-D"),
+            &[(1, "A-B--AB--C-D"), (u32::MAX, "AB")],
+        );
+        check_proofs(&m, &format!("{pad}ABCD"), &[(1, "ABCD"), (65_537, "ABCD")]);
+    }
+}
