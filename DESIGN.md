@@ -99,6 +99,12 @@ radical such as ⾒ folds to 見 and may need a subsequent variant fold. Early
 queries defer the whole-input check on inputs of 4 KiB or more so a prefix
 witness can still finish first.
 
+When every group needs the same non-ASCII normalization check, one source
+probe can select the pipelines for all groups. The compiler shares the
+dictionaries and prepares both outcomes. An unchanged input can skip
+normalization even on shorter prefixes. A potential edit retains the full
+pipelines. Early queries keep the original groups for the long-input bypass.
+
 The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
 from main-index hits. A covered remainder needs evaluation only after a main
 hit and only for exhaustive results. Other rules can compete independently.

@@ -386,3 +386,55 @@ fn deleted_expansions_preserve_folds_on_both_sides_of_a_witness_prefix() {
         check_proofs(&m, &text, &[(11, "™見Éa-b")]);
     }
 }
+
+#[test]
+fn shared_normalization_check_preserves_prefixes_and_ties() {
+    let mut m = Matcher::builder()
+        .add_literal(4, P::NORMALIZE, "見")
+        .add_literal(3, P::NORMALIZE, "天气")
+        .add_literal(2, P::NORMALIZE | P::DELETE, "天地")
+        .add_literal(1, P::NORMALIZE, "天地")
+        .build()
+        .unwrap();
+    let plain = "天-地 天气";
+    let edited = "天-地 天气 ⾒";
+    let long = "天-地 ⾒".repeat(600);
+    assert_eq!(m.find("⾒").unwrap().id, 4);
+    let groups = |s| m.compiled.input_groups(s, None, false);
+    assert!(
+        groups(plain)
+            .iter()
+            .all(|g| g.normalization_check == Some(0))
+    );
+    assert!(
+        groups(edited)
+            .iter()
+            .all(|g| g.normalization_check.is_none())
+    );
+    assert!(std::ptr::eq(
+        m.compiled.input_groups(&long, None, true),
+        m.compiled.groups.as_ref()
+    ));
+
+    let tie = format!("天地{}⾒", "天".repeat(400));
+    let cases = [
+        plain,
+        edited,
+        &long,
+        &tie,
+        "天地Ａ",
+        "天⾒地",
+        "天 气",
+        "天",
+    ];
+    let snapshot = |m: &Matcher, s: &str| {
+        let mut hits = m.find_all(s);
+        hits.sort_by_key(|h| h.id);
+        let mut ids = m.match_ids(s);
+        ids.sort_unstable();
+        (m.is_match(s), m.find(s), ids, hits)
+    };
+    let actual = cases.map(|s| snapshot(&m, s));
+    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(actual, cases.map(|s| snapshot(&m, s)));
+}
