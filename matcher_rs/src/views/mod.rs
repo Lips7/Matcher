@@ -110,6 +110,7 @@ impl TextBuffer {
         output
     }
 
+    #[inline(always)]
     pub(crate) fn recycle(&mut self, text: std::borrow::Cow<'_, str>) {
         let dest = if self.primary.capacity() != 0 {
             &mut self.spare

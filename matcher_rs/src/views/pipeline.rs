@@ -280,8 +280,17 @@ impl Transform {
         self.apply_with(input, &mut TextBuffer::default())
     }
 
+    #[inline(always)]
     pub(crate) fn apply_with<'a>(self, input: &'a str, buffer: &mut TextBuffer) -> Cow<'a, str> {
-        if self == Self::NONE || self.unchanged(input) {
+        if self == Self::NONE {
+            Cow::Borrowed(input)
+        } else {
+            self.transform_with(input, buffer)
+        }
+    }
+
+    fn transform_with<'a>(self, input: &'a str, buffer: &mut TextBuffer) -> Cow<'a, str> {
+        if self.unchanged(input) {
             return Cow::Borrowed(input);
         }
         if self.fused() {
