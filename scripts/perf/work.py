@@ -148,11 +148,18 @@ def report(groups, detail):
 
 def self_costs(path, total):
     """Read Callgrind line positions, excluding inclusive callee costs."""
-    names, costs = {}, Counter()
+    names, objects, costs = {}, {}, Counter()
+    current = obj = None
     called = False
     with path.open() as trace:
         for line in trace:
-            if match := re.fullmatch(r"(c?)fn=\((\d+)\)(?: (.+))?\n?", line):
+            if match := re.fullmatch(r"(c?)ob=\((\d+)\)(?: (.+))?\n?", line):
+                callee, index, name = match.groups()
+                if name:
+                    objects[index] = Path(name).name
+                if not callee:
+                    obj = index
+            elif match := re.fullmatch(r"(c?)fn=\((\d+)\)(?: (.+))?\n?", line):
                 callee, index, name = match.groups()
                 if name:
                     names[index] = name
@@ -162,14 +169,19 @@ def self_costs(path, total):
                 called = True
             elif match := re.fullmatch(r"(?:[+-]?\d+|\*) (\d+)\s*", line):
                 if not called:
-                    costs[current] += int(match[1])
+                    costs[obj, current] += int(match[1])
                 called = False
     if sum(costs.values()) != total:
         raise ValueError(f"Self costs do not sum to measured Ir in {path}")
     result = Counter()
-    for key, cost in costs.items():
+    for (obj, key), cost in costs.items():
         name = names.get(key, "???")
-        result["???" if name.startswith("0x") else name] += cost
+        if name == "???" or name.startswith("0x"):
+            # Raw addresses shift between builds. Keep shared libraries
+            # separate so their work cannot be attributed to the engine.
+            image = objects.get(obj, "")
+            name = f"??? ({image})" if ".so" in image else "???"
+        result[name] += cost
     return result
 
 

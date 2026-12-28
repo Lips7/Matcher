@@ -72,3 +72,10 @@ class FixedWorkTests(unittest.TestCase):
         self.assertEqual(work.self_costs(self.a, 100), {"root": 10, "leaf": 90})
         with self.assertRaises(ValueError):
             work.self_costs(self.a, 190)
+
+    def test_separate_unsymbolized_library_and_program_costs(self):
+        self.a.write_text(
+            "ob=(1) suite\nfn=(1) 0x123\n0 2\ncob=(4) /lib/libc.so.6\n"
+            "cfn=(5) 0xabcdef\ncalls=1 0\n0 7\n0 1\nob=(4)\nfn=(5)\n0 7\n"
+        )
+        self.assertEqual(work.self_costs(self.a, 10), {"???": 3, "??? (libc.so.6)": 7})
