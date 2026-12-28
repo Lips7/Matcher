@@ -292,3 +292,86 @@ fn wide_ids_and_last_byte_survive_lane_packing_and_replay() {
         assert_eq!(got, expected);
     }
 }
+
+#[test]
+fn group_ids_preserve_multiplicity_and_short_circuit_at_lane_seams() {
+    use std::ops::ControlFlow;
+
+    for words in [
+        &["a", "b", "c", "d", "aa", "baa", "abcbaa"][..],
+        &["b", "ba", "baa", "bba", "bbbaa"],
+        &["prefix", "prefixa", "prefixab", "prefixabc"],
+        &["é", "中", "あ", "🦀", "中é", "あ中é", "中中"],
+    ] {
+        let index = Index::build(words, false).unwrap();
+        let dfa = index.dfa().unwrap();
+        let longest = words.iter().max_by_key(|w| w.len()).unwrap();
+        let reference = AhoCorasick::builder()
+            .kind(Some(AhoCorasickKind::DFA))
+            .prefilter(false)
+            .build(words)
+            .unwrap();
+        assert_eq!(dfa.can_split(64), matches!(words[0], "a" | "é"));
+        for len in [
+            63, 64, 65, 66, 67, 127, 128, 129, 383, 384, 385, 4095, 4096, 4097, 8191, 8192, 8193,
+        ] {
+            let mut seam = vec![b'.'; len];
+            let stride = (len - (longest.len() - 1)) / 4;
+            for lane in 1..4 {
+                // The longest pattern needs all its warm-up bytes when
+                // it ends at the first byte owned by the next lane.
+                let end = len - (4 - lane) * stride + 1;
+                seam[end - longest.len()..end].copy_from_slice(longest.as_bytes());
+            }
+            let dense = longest.repeat(len / longest.len());
+            let tail = format!("{}{longest}", ".".repeat(len - longest.len()));
+            for doc in [
+                String::from_utf8(seam).unwrap(),
+                format!("{}{dense}", ".".repeat(len - dense.len())),
+                tail,
+            ] {
+                let expected: Vec<_> = reference
+                    .find_overlapping_iter(&doc)
+                    .map(|m| (m.pattern().as_usize(), m.range()))
+                    .collect();
+                let mut counts = vec![0; words.len()];
+                for (id, _) in &expected {
+                    counts[*id] += 1;
+                }
+                for early in [false, true] {
+                    for limit in [1, 3, usize::MAX] {
+                        let mut got = vec![0; words.len()];
+                        let mut n = 0;
+                        let result = index.group_ids(&doc, early, |id| {
+                            got[id] += 1;
+                            n += 1;
+                            if n == limit {
+                                ControlFlow::Break(n)
+                            } else {
+                                ControlFlow::Continue(())
+                            }
+                        });
+                        assert_eq!(n, expected.len().min(limit));
+                        assert_eq!(result.break_value(), (n == limit).then_some(limit));
+                        assert!(got.iter().zip(&counts).all(|(n, total)| n <= total));
+                        if n == expected.len() {
+                            assert_eq!(got, counts);
+                        }
+
+                        let mut ordered = Vec::new();
+                        let stop = index.evidence(&doc, early, |id, range| {
+                            ordered.push((id, range));
+                            if ordered.len() == limit {
+                                ControlFlow::Break(limit)
+                            } else {
+                                ControlFlow::Continue(())
+                            }
+                        });
+                        assert_eq!(stop, result);
+                        assert_eq!(ordered, &expected[..n]);
+                    }
+                }
+            }
+        }
+    }
+}

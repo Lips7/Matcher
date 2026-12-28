@@ -616,7 +616,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
         mut fresh: impl FnMut(usize) -> bool,
         mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.scan(bytes, start, |s, end| {
+        let mut emit = |s, end| {
             for id in self.outputs(s) {
                 if !fresh(id) {
                     break;
@@ -624,7 +624,12 @@ impl<const GENERAL: bool> Table<GENERAL> {
                 visit(id, end - self.pattern_len(id)..end + self.tail.len())?;
             }
             ControlFlow::Continue(())
-        })
+        };
+        if self.can_split(bytes.len() - start) {
+            self.ordered(bytes, start, &mut emit)
+        } else {
+            self.scan(bytes, start, emit)
+        }
     }
 }
 

@@ -26,7 +26,7 @@ pub(crate) use dense::Dfa;
 use double_array::{Bytewise, Charwise};
 pub(crate) use filter::Filter;
 pub(crate) use first::Hit;
-pub(crate) use lanes::{MIN_BLOCK_BYTES, PlainBlocks};
+pub(crate) use lanes::{MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES, PlainBlocks};
 pub(crate) use literal::NormalizeScan;
 use literal::failure_links;
 pub(crate) use prefix::{Patterns, PrefixIndex};
@@ -158,7 +158,7 @@ impl Index {
 
     pub(crate) fn ascii_lanes(&self, ascii: &[&str]) -> Option<Box<Self>> {
         if !matches!(self, Self::Charwise(i) if i.ascii_start())
-            || ascii.iter().any(|s| s.len() > lanes::MAX_OVERLAP_PATTERN)
+            || ascii.iter().any(|s| s.len() > MAX_OVERLAP_PATTERN)
         {
             return None;
         }
