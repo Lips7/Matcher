@@ -142,15 +142,40 @@ impl Index {
     pub(crate) fn exhaustive<B>(
         &self,
         text: &str,
+        hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        self.distinct(text, |_| true, hit)
+    }
+
+    // Only for whole literal scans. Seeing a pattern again proves that
+    // its entire fixed suffix chain has already been delivered. A partial
+    // scan elsewhere (e.g. an anchor filter) cannot supply that proof.
+    #[inline]
+    pub(crate) fn distinct<B>(
+        &self,
+        text: &str,
+        mut fresh: impl FnMut(usize) -> bool,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         if text.len() >= MIN_BLOCK_BYTES
             && let Some(blocks) = self.plain_blocks(text)
         {
-            return blocks
-                .visit_ends::<true, B>(|id, end| hit(id, end - blocks.dfa.pattern_len(id)..end));
+            return blocks.visit_ends::<true, B>(fresh, |id, end| {
+                hit(id, end - blocks.dfa.pattern_len(id)..end)
+            });
         }
-        self.occurrences(text, hit)
+        if let Self::Automaton { index, start, .. } = self {
+            let Some(start) = start.offset(text) else {
+                return ControlFlow::Continue(());
+            };
+            return index.occurrences(text.as_bytes(), start, fresh, hit);
+        }
+        self.occurrences(text, |id, span| {
+            if fresh(id) {
+                hit(id, span)?;
+            }
+            ControlFlow::Continue(())
+        })
     }
 
     // Group IDs need each occurrence once, in any order.
@@ -275,7 +300,10 @@ impl PlainBlocks<'_> {
         &self,
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_ends::<false, B>(|id, end| on_hit(id, end - self.dfa.pattern_len(id)..end))
+        self.visit_ends::<false, B>(
+            |_| true,
+            |id, end| on_hit(id, end - self.dfa.pattern_len(id)..end),
+        )
     }
 
     // Rule groups counting occurrences need no ranges for ID queries.
@@ -283,13 +311,14 @@ impl PlainBlocks<'_> {
         &self,
         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_ends::<false, B>(|id, _| on_hit(id))
+        self.visit_ends::<false, B>(|_| true, |id, _| on_hit(id))
     }
 
     // Packed literals need the first end per ID. Duplicates between
     // blocks are harmless, but groups with counts need every occurrence.
     fn visit_ends<const LITERALS: bool, B>(
         &self,
+        mut fresh: impl FnMut(usize) -> bool,
         mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let mut hits = LaneHits::empty();
@@ -306,12 +335,20 @@ impl PlainBlocks<'_> {
                     previous = state;
                     let end = self.offset + begin + offset as usize;
                     for id in self.dfa.outputs(state) {
+                        if !fresh(id) {
+                            break;
+                        }
                         on_hit(id, end)?;
                     }
                 }
             } else {
                 if LITERALS && end - begin >= MIN_LANE_BYTES {
-                    return self.replay_literals(begin, on_hit);
+                    return self.replay_literals(begin, |id, end| {
+                        if fresh(id) {
+                            on_hit(id, end)?;
+                        }
+                        ControlFlow::Continue(())
+                    });
                 }
                 // A tiny tail or a counted rule needs ordinary ordered replay.
                 let from = begin.saturating_sub(self.overlap);
@@ -321,7 +358,7 @@ impl PlainBlocks<'_> {
                     0,
                     |_| true,
                     |id, span| {
-                        if from + span.end > begin {
+                        if from + span.end > begin && fresh(id) {
                             on_hit(id, base + span.end)?;
                         }
                         ControlFlow::Continue(())

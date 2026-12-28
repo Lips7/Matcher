@@ -234,7 +234,7 @@ impl Index {
                 let Some(start) = start.offset(text) else {
                     return ControlFlow::Continue(());
                 };
-                return index.occurrences(text.as_bytes(), start, on_hit);
+                return index.occurrences(text.as_bytes(), start, |_| true, on_hit);
             }
             Self::Charwise(index) => return index.occurrences(text, on_hit),
             Self::Bytewise(index) => return index.occurrences(text, on_hit),

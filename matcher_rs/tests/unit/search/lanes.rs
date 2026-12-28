@@ -375,3 +375,68 @@ fn group_ids_preserve_multiplicity_and_short_circuit_at_lane_seams() {
         }
     }
 }
+
+#[test]
+fn complete_literal_scans_cut_repeated_suffixes_without_losing_later_words() {
+    use std::ops::ControlFlow;
+
+    for depth in [32, 128] {
+        let mut words: Vec<_> = (1..=depth).map(|n| "a".repeat(n)).collect();
+        words.extend(["ab", "b", "c", "d", "cba", "last"].map(str::to_owned));
+        let refs: Vec<_> = words.iter().map(String::as_str).collect();
+        let index = Index::build(&refs, false).unwrap();
+        let matcher = refs
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, w)| {
+                b.add_literal(id as u32, Transform::NONE, *w)
+            })
+            .build()
+            .unwrap();
+        for text in [
+            "a".repeat(256),
+            format!("{}abcba{}last", ".".repeat(BLOCK - 3), "a".repeat(BLOCK)),
+            format!(
+                "{}abcba{}last",
+                "a...b...".repeat(BLOCK / 8),
+                "a".repeat(18)
+            ),
+        ] {
+            let expected: Vec<_> = words
+                .iter()
+                .map(|word| text.find(word).map(|at| at..at + word.len()))
+                .collect();
+            let mut seen = vec![false; words.len()];
+            let mut got = vec![None; words.len()];
+            let mut probes = 0;
+            let _: ControlFlow<()> = index.distinct(
+                &text,
+                |id| {
+                    probes += 1;
+                    !std::mem::replace(&mut seen[id], true)
+                },
+                |id, span| {
+                    assert!(got[id].replace(span).is_none());
+                    ControlFlow::Continue(())
+                },
+            );
+            // At most one old output per matching end, plus all fresh IDs.
+            assert!(probes <= text.len() + words.len());
+            assert_eq!(got, expected);
+
+            let mut spans = vec![None; words.len()];
+            for hit in matcher.find_all(&text) {
+                assert!(spans[hit.id as usize].replace(hit.range()).is_none());
+            }
+            assert_eq!(spans, expected);
+            let mut ids = matcher.match_ids(&text);
+            ids.sort_unstable();
+            assert!(
+                ids.into_iter().eq(expected
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(id, span)| span.as_ref().map(|_| id as u32)))
+            );
+        }
+    }
+}

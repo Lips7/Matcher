@@ -24,19 +24,33 @@ fn visit_plain(
     if rules.len() <= 64
         && let PlainIndex::Search { index, .. } = &rules.scan
     {
-        let mut missing = u64::MAX >> (64 - rules.len());
-        let mut hit = |id: usize, span| {
+        let missing = std::cell::Cell::new(u64::MAX >> (64 - rules.len()));
+        let fresh = |id: usize| {
             let bit = 1u64 << id;
-            if missing & bit != 0 {
-                missing &= !bit;
-                emit(rules.id(id), span);
-                if missing == 0 {
-                    return ControlFlow::Break(());
-                }
+            if missing.get() & bit == 0 {
+                return false;
+            }
+            missing.set(missing.get() & !bit);
+            true
+        };
+        let mut deliver = |id, span| {
+            emit(rules.id(id), span);
+            if missing.get() == 0 {
+                return ControlFlow::Break(());
             }
             ControlFlow::Continue(())
         };
-        if let Some(base) = scan_windows(rules, text, &mut hit) {
+        let Some(windows) = rules.windows(text, WindowGoal::All) else {
+            let _ = index.distinct(text, fresh, deliver);
+            return;
+        };
+        let mut hit = |id, span| {
+            if fresh(id) {
+                deliver(id, span)?;
+            }
+            ControlFlow::Continue(())
+        };
+        if let Some(base) = scan_windows(windows, rules, text, &mut hit) {
             let _: ControlFlow<()> = index.exhaustive(&text[base..], |id, span| {
                 hit(id, base + span.start..base + span.end)
             });
@@ -45,33 +59,48 @@ fn visit_plain(
     }
     let mut seen = Seen::new(rules.len(), bitmap);
     let mut delivered = 0;
-    let mut hit = |id: usize, span| {
-        if seen.insert(id) {
-            delivered += 1;
-            emit(rules.id(id), span);
-            if delivered == rules.len() {
-                return ControlFlow::Break(());
-            }
+    let mut deliver = |id, span| {
+        delivered += 1;
+        emit(rules.id(id), span);
+        if delivered == rules.len() {
+            return ControlFlow::Break(());
         }
         ControlFlow::Continue(())
     };
-    if let Some(base) = scan_windows(rules, text, &mut hit) {
-        scan_plain(rules, &text[base..], |id, span| {
-            hit(id, base + span.start..base + span.end)
-        });
+    let windows = rules.windows(text, WindowGoal::All);
+    if windows.is_none()
+        && let PlainIndex::Search { index, ascii, .. } = &rules.scan
+        && (ascii.is_none() || text.len() < crate::search::MIN_BLOCK_BYTES)
+    {
+        let _ = index.distinct(text, |id| seen.insert(id), deliver);
+        return;
     }
+    let mut hit = |id, span| {
+        if seen.insert(id) {
+            deliver(id, span)?;
+        }
+        ControlFlow::Continue(())
+    };
+    let base = match windows {
+        Some(w) => match scan_windows(w, rules, text, &mut hit) {
+            Some(offset) => offset,
+            None => return,
+        },
+        None => 0,
+    };
+    scan_plain(rules, &text[base..], |id, span| {
+        hit(id, base + span.start..base + span.end)
+    });
 }
 
-// Return the suffix still owed by the ordinary scanner. Both passes
-// share the caller's deduplication state across the overlap.
+// A window may supply a word without its shorter suffixes. Share the
+// caller's deduplication state, but never prune those suffixes on replay.
 fn scan_windows(
+    w: &crate::search::Windows,
     rules: &PackedRules,
     text: &str,
     hit: &mut dyn FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()>,
 ) -> Option<usize> {
-    let Some(w) = rules.windows(text, WindowGoal::All) else {
-        return Some(0);
-    };
     w.scan(rules.patterns(), text, |h| {
         if hit(h.pattern, h.start..h.end).is_break() {
             0

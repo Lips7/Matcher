@@ -33,11 +33,12 @@ impl Backend {
         &self,
         bytes: &[u8],
         start: usize,
+        fresh: impl FnMut(usize) -> bool,
         visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         match self {
-            Self::General(a) => a.occurrences(bytes, start, |_| true, visit),
-            Self::Dfa(a) => a.occurrences(bytes, start, |_| true, visit),
+            Self::General(a) => a.occurrences(bytes, start, fresh, visit),
+            Self::Dfa(a) => a.occurrences(bytes, start, fresh, visit),
         }
     }
 }
