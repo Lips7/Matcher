@@ -288,6 +288,30 @@ fn generated_mask_matches_every_mapping() {
 }
 
 #[test]
+fn contextual_mapping_keys_cover_modifier_and_deletion_overrides() {
+    for ch in char::MIN..=char::MAX {
+        let code = ch as usize;
+        let emoji = lookup_safe(&EMOJI, code);
+        let romanized = if emoji == Some("") {
+            Some("")
+        } else {
+            lookup_safe(&ROMANIZE, code)
+        };
+        assert_eq!(ROMANIZE_WITH_EMOJI.replacement(ch), romanized);
+        assert_eq!(
+            COMBINING_MARKS.replacement(ch),
+            lookup_safe(&DIACRITIC, code).filter(|s| s.is_empty())
+        );
+        for stage in [&NORMALIZE_KEEP_EMOJI, &DELETE_KEEP_EMOJI] {
+            assert_eq!(
+                stage.replacement(ch),
+                lookup_safe(stage, code).filter(|_| emoji.is_none())
+            );
+        }
+    }
+}
+
+#[test]
 fn ascii_delete_all_masks_and_tails() {
     let mut buffer = TextBuffer::default();
     for mask in 0u16..256 {
