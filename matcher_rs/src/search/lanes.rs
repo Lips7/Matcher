@@ -316,6 +316,8 @@ impl PlainBlocks<'_> {
 
     // Packed literals need the first end per ID. Duplicates between
     // blocks are harmless, but groups with counts need every occurrence.
+    // Keep the lane buffer and its stack probes out of shorter scans.
+    #[inline(never)]
     fn visit_ends<const LITERALS: bool, B>(
         &self,
         mut fresh: impl FnMut(usize) -> bool,
