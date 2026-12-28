@@ -24,8 +24,14 @@ impl Group {
         let (parsed, rule_meta) = (source.parsed, source.rules);
         let literal_exists = rules.iter().all(|&id| crate::syntax::is_direct(parsed[id]));
         let mut direct_count = 0;
-        let mut segments = Vec::new();
-        let mut by_literal = Vec::new();
+        let count = if literal_exists {
+            rules.len()
+        } else {
+            rules.iter().map(|&id| parsed[id].len()).sum()
+        };
+        let mut segments = Vec::with_capacity(if literal_exists { 0 } else { count });
+        // Every segment contributes at least one posting.
+        let mut by_literal = Vec::with_capacity(count);
         for (local_rule, &global) in rules.iter().enumerate() {
             let direct = literal_exists || crate::syntax::is_direct(parsed[global]);
             direct_count += usize::from(direct);
@@ -57,11 +63,14 @@ impl Group {
         }
         // Stable sorting preserves segment order within each literal.
         by_literal.sort_by_key(|&(literal, _)| literal);
+        // An identity view reusing a dictionary needs its own local
+        // plan, but it already has this exact set of facts and targets.
+        let build_targets = !literal_exists && reuse.is_none();
         // A private alternative rules out an equal condition anywhere
         // else in this group, even if another alternative is very common.
         let mut distinct = 0;
         for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
-            if !literal_exists && chunk.len() == 1 {
+            if build_targets && chunk.len() == 1 {
                 segments[chunk[0].1.target()].unique = true;
             }
             distinct += 1;
@@ -79,13 +88,10 @@ impl Group {
         }
         let mut limits = Vec::new();
         let mut route_slots = Vec::new();
-        let mut evidence = Vec::new();
-        if !literal_exists {
-            evidence.reserve_exact(distinct);
-        }
+        let mut evidence = Vec::with_capacity(if build_targets { distinct } else { 0 });
         for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
             max_fanout = max_fanout.max(chunk.len());
-            if !literal_exists {
+            if build_targets {
                 layout.merge(chunk, &mut segments, &rules, rule_meta, parsed);
                 // A condition's first alternative sorts before its others.
                 // Its owner and fact are therefore known for every posting.
@@ -150,7 +156,8 @@ impl Group {
         };
         let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
         const GUARDED_FANOUT: usize = 8;
-        let guarded_rules = (literals.len() == 1
+        let guarded_rules = (build_targets
+            && literals.len() == 1
             && segments.len() == rules.len()
             && posting_count >= GUARDED_FANOUT
             && by_literal

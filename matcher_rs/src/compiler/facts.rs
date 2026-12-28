@@ -46,6 +46,12 @@ impl Layout {
         rules: &[CompiledRule],
         parsed: &[Parsed<'_>],
     ) {
+        if let [(_, sub)] = chunk {
+            // New facts start at fanout one.
+            self.assign(segments[sub.target()].edge);
+            return;
+        }
+        let mut first = None;
         let mut shared = BTreeMap::new();
         for &(text, sub) in chunk {
             let segment = &mut segments[sub.target()];
@@ -55,7 +61,16 @@ impl Layout {
                 let alts = &*parsed[rule][edge - rules[rule].term_start].alternatives;
                 if alts[0].literal == text {
                     let key = (self.scopes[rule], alts, segment.threshold);
-                    let owner = *shared.entry(key).or_insert(edge);
+                    // A common literal often has just one condition across
+                    // all its subscribers. Only index additional conditions.
+                    let owner = match first {
+                        None => {
+                            first = Some((key, edge));
+                            edge
+                        }
+                        Some((first_key, owner)) if first_key == key => owner,
+                        Some(_) => *shared.entry(key).or_insert(edge),
+                    };
                     if owner != edge {
                         // The first subscriber in this particular group owns
                         // the count, even if reduction pruned an earlier rule.
