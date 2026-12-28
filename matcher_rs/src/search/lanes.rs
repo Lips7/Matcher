@@ -157,8 +157,8 @@ impl Index {
         mut fresh: impl FnMut(usize) -> bool,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        if text.len() >= MIN_BLOCK_BYTES
-            && let Some(blocks) = self.plain_blocks(text)
+        if text.len() >= 2 * MIN_LANE_BYTES
+            && let Some(blocks) = self.blocks(text, false)
         {
             return blocks.visit_ends::<true, B>(fresh, |id, end| {
                 hit(id, end - blocks.dfa.pattern_len(id)..end)
@@ -237,6 +237,9 @@ impl Index {
     }
 
     pub(crate) fn plain_blocks<'a>(&'a self, text: &'a str) -> Option<PlainBlocks<'a>> {
+        if text.len() < MIN_BLOCK_BYTES {
+            return None;
+        }
         self.blocks(text, false)
     }
 
@@ -250,16 +253,20 @@ impl Index {
         else {
             return None;
         };
-        let minimum = if group {
-            MIN_EVIDENCE_BYTES
-        } else {
-            MIN_BLOCK_BYTES
-        };
-        if text.len() < minimum
-            || *max_len == 0
-            || *max_len > MAX_OVERLAP_PATTERN
-            || (!group && dfa.filtered())
+        if *max_len == 0 || *max_len > MAX_OVERLAP_PATTERN || (!group && dfa.filtered()) {
+            return None;
+        }
+        if group {
+            if text.len() < MIN_EVIDENCE_BYTES {
+                return None;
+            }
+        } else if text.len() < MIN_BLOCK_BYTES
+            && (*max_len > text.len() / (2 * LANES)
+                || dfa.patterns_len() <= text.len() / SHORT_LANES)
         {
+            // The ordered scanner can retire in its first lane. Buffer
+            // shorter inputs only when the dictionary exceeds that lane's
+            // byte count and each block lane has two pattern widths.
             return None;
         }
         let bytes = match start.offset(text) {

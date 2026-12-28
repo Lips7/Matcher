@@ -256,8 +256,13 @@ At the first accepting end, the lane still holds every live prefix needed
 to refine the result. This keeps independent state chains in flight until
 a hit, even when the query only needs one range.
 
-When one DFA covers a long input, six lanes
-scan equal-width slices. Overlap covers at least the longest pattern minus
+When one DFA covers a long input, six lanes scan equal-width slices.
+Exhaustive literal searches can use the same buffer on shorter inputs
+from 128 bytes when each lane has room for two maximum-width patterns
+and the dictionary is larger than the byte count of one ordered lane.
+The latter condition keeps the ordered path for small dictionaries that
+can finish after seeing all their terms near the start of the document.
+Overlap covers at least the longest pattern minus
 one byte and absorbs the division remainder. A witness can come from any
 lane. Exhaustive queries assign each end to the first lane covering it.
 The lanes buffer accepting states and end offsets within a shared 16 KiB

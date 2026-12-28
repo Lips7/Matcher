@@ -440,3 +440,55 @@ fn complete_literal_scans_cut_repeated_suffixes_without_losing_later_words() {
         }
     }
 }
+
+#[test]
+fn medium_literal_blocks_cover_crossing_ends_and_dense_replay() {
+    let mut words = ["a", "abc", "bc", "中abc", "d", "e"]
+        .map(str::to_owned)
+        .to_vec();
+    words.push("Z".repeat(64));
+    words.extend((0..1000).map(|i| format!("P{i:03}")));
+    let refs: Vec<_> = words.iter().map(String::as_str).collect();
+    let index = Index::build(&refs, false).unwrap();
+
+    let minimum = 2 * LANES * 64;
+    let limit = super::SHORT_LANES * refs.len();
+    for len in [minimum - 1, minimum, limit - 1, limit] {
+        let text = ".".repeat(len);
+        assert_eq!(
+            index.blocks(&text, false).is_some(),
+            (minimum..limit).contains(&len)
+        );
+        assert!(index.plain_blocks(&text).is_none());
+    }
+    let check = |text: &str| {
+        let mut seen = vec![false; refs.len()];
+        let mut got = vec![None; refs.len()];
+        let _: std::ops::ControlFlow<()> = index.distinct(
+            text,
+            |id| !std::mem::replace(&mut seen[id], true),
+            |id, span| {
+                assert!(got[id].replace(span).is_none());
+                std::ops::ControlFlow::Continue(())
+            },
+        );
+        for (word, span) in refs.iter().zip(got) {
+            assert_eq!(span, text.find(word).map(|i| i..i + word.len()));
+        }
+    };
+    for len in minimum..minimum + LANES {
+        let (stride, width) = super::layout::<LANES>(len, 63);
+        let mut text = ".".repeat(len);
+        // The first owned byte ends a maximum-width match. The next
+        // boundary bisects a scalar in a word with matching suffixes.
+        text.replace_range(width - 63..=width, &words[6]);
+        let split = width + stride;
+        text.replace_range(split - 1..split + 5, "中abc");
+        text.replace_range(len - 4.., "P999");
+        check(&text);
+    }
+    let dense = format!("{}中abcP999", "a".repeat(3000));
+    let blocks = index.blocks(&dense, false).unwrap();
+    assert!(!blocks.scan_block(0, dense.len(), &mut super::LaneHits::empty()));
+    check(&dense);
+}
