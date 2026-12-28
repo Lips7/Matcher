@@ -93,6 +93,7 @@ fn trace_unit<T>(run: impl FnOnce() -> T) -> T {
 }
 
 pub trait Profiler {
+    fn verified(&self, _units: usize, _proof: u64) {}
     fn query(&self, run: &mut dyn FnMut() -> usize);
     fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
 }
@@ -149,6 +150,7 @@ impl Runner<'_> {
         if let Some((wanted, profiler)) = &self.profile {
             if wanted == query {
                 profiler.query(run);
+                profiler.verified(docs, proof);
                 self.ran.set(true);
             }
             return;
@@ -179,7 +181,11 @@ impl Runner<'_> {
         (matcher, times, digest)
     }
     fn build_row(&self, suite: &str, case: &str, ns: [u128; 5], proof: u64) {
-        if self.profile.is_none() && self.wants("build") {
+        if let Some((query, profiler)) = &self.profile {
+            if query == "build" {
+                profiler.verified(1, proof);
+            }
+        } else if self.wants("build") {
             if self.focus.fixed_work {
                 println!("{suite}\t{case}\tbuild\t1\t{proof:016x}");
                 self.ran.set(true);

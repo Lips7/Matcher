@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import native_pair
 import work
 
 
@@ -84,3 +85,18 @@ class FixedWorkTests(unittest.TestCase):
         self.a.write_text(self.header + "matrix\tcase\tbuild\t1\tcafe\t160\n")
         with self.assertRaises(ValueError):
             work.compare(self.a, self.a)
+
+
+class NativeWorkTests(unittest.TestCase):
+    def test_both_orders_compare_equal_passes_per_side(self):
+        rows = [
+            (block, slot, side, 50 if side else 100, 20 if side else 80)
+            for block, order in enumerate(((0, 1, 1, 0), (1, 0, 0, 1)))
+            for slot, side in enumerate(order)
+        ]
+        self.assertEqual(list(native_pair.ratios(rows, 3)), [0.5, 0.5])
+        self.assertEqual(list(native_pair.ratios(rows, 4)), [0.25, 0.25])
+
+    def test_calibrate_uses_fastest_side(self):
+        workers = [(lambda n: (4 * n, 7 * n), None), (lambda n: (2 * n, 6 * n), None)]
+        self.assertEqual(native_pair.calibrate(workers, 1000), 500)

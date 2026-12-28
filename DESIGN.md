@@ -317,3 +317,30 @@ instructions per unit. It excludes inclusive call edges and checks the sum
 against the recorded total. Inlining can move work between symbols, so check
 the total alongside individual changes. Shared library work remains in the
 total, including allocations made by APIs returning owned collections.
+
+## Check time and throughput
+
+Instruction counts cannot predict the cost of dependency chains, branch
+misses or memory stalls. Cross-check material changes using the same
+`--bench profile` driver built against each engine. For example, on Linux
+with the pinned inputs installed, run
+
+```sh
+python3 scripts/perf/native_pair.py "$BASE_PROFILE" "$NEW_PROFILE" samples.tsv \
+  corpus-dev/bank-normalize/find varied/mixed-fold-2048/find_all_into \
+  batch/ascii-balanced-512/batch_find --blocks 8 --ms 20
+```
+
+The two workers share a CPU and keep fixtures and buffers alive. The faster
+worker sets the common pass count during calibration. Blocks alternate ABBA
+and BAAB. Each row records both the worker's process CPU time, including
+pipe handling, and elapsed time inside the Rust loop. Queries count documents,
+including every row of a batch. A native build sample includes destruction.
+The script verifies units and proofs before writing any samples for the case.
+
+The console reports the median change in CPU cost per unit, median absolute
+deviation of the paired ratios, and the change in wall-clock throughput.
+Lower CPU cost and higher throughput are favorable. Check both block counts.
+Run the same executable on both sides to estimate local noise, especially
+on shared hosts. Repeat inconsistent cases over longer windows before making
+a performance decision. The raw TSV preserves pass counts and sample order.

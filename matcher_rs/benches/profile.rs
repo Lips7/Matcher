@@ -33,21 +33,66 @@ impl runner::Profiler for Cpu {
     }
 }
 
+// A parent process interleaves two warmed executables on the same CPU.
+// One input line requests a fixed number of passes. Zero ends sampling
+// and lets the runner finish validating the fixture before reporting it.
+struct Paired;
+
+fn sample<T>(mut run: impl FnMut() -> T) {
+    println!("ready");
+    for line in std::io::stdin().lines() {
+        let passes: usize = line.unwrap().parse().expect("expected pass count");
+        if passes == 0 {
+            break;
+        }
+        let start = Instant::now();
+        for _ in 0..passes {
+            black_box(run());
+        }
+        println!("{}", start.elapsed().as_nanos());
+    }
+}
+
+impl runner::Profiler for Paired {
+    fn query(&self, run: &mut dyn FnMut() -> usize) {
+        black_box(run());
+        sample(run);
+    }
+
+    fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher {
+        let matcher = build();
+        sample(build);
+        matcher
+    }
+
+    fn verified(&self, units: usize, proof: u64) {
+        println!("{units} {proof:016x}");
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1).filter(|arg| arg != "--bench");
     let case = args.next().expect("expected [suite/]case");
     let query = args.next().expect("expected query");
-    let seconds = args
-        .next()
-        .map_or(3, |s| s.parse().expect("invalid duration"));
+    let duration = args.next();
     assert!(
-        seconds > 0 && args.next().is_none(),
-        "usage: profile [suite/]case query [seconds]"
+        args.next().is_none(),
+        "usage: profile [suite/]case query [seconds|--paired]"
     );
+    let cpu;
+    let profiler: &dyn runner::Profiler = match duration.as_deref() {
+        Some("--paired") => &Paired,
+        other => {
+            let seconds = other.map_or(3, |s| s.parse().expect("invalid duration"));
+            assert!(seconds > 0);
+            cpu = Cpu(Duration::from_secs(seconds));
+            &cpu
+        }
+    };
     runner::run(
         runner::Tier::Full,
         Some(case),
-        Some((query, &Cpu(Duration::from_secs(seconds)))),
+        Some((query, profiler)),
         Default::default(),
     );
 }
