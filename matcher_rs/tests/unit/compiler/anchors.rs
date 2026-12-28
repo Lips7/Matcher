@@ -447,3 +447,22 @@ fn anchored_groups_keep_targets_for_direct_and_joined_queries() {
     assert_eq!(joined.find(text).unwrap().range(), 0..10);
     assert!(joined.find_all("gate key-1 st-op").is_empty());
 }
+
+#[test]
+fn counted_anchors_can_finish_in_the_opposite_order() {
+    let matcher = (0..8)
+        .fold(Matcher::builder(), |b, i| {
+            b.add_expression(i, Transform::NONE, format!("gate&k{i}{{2,}}~stop"))
+        })
+        .build()
+        .unwrap();
+    assert!(matcher.compiled.groups[0].local_anchors().is_some());
+    let text = "gate k0 k1 k1 k0 k2";
+    let mut hits = matcher.find_all(text);
+    hits.sort_unstable_by_key(|hit| hit.id);
+    assert_eq!(hits.len(), 2);
+    assert_eq!((hits[0].id, hits[0].range()), (0, 0..16));
+    assert_eq!((hits[1].id, hits[1].range()), (1, 0..13));
+    assert_eq!(matcher.find(text), Some(hits[1]));
+    assert!(matcher.find_all(&format!("{text} stop")).is_empty());
+}
