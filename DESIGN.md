@@ -103,7 +103,8 @@ When every group needs the same non-ASCII normalization check, one source
 probe can select the pipelines for all groups. The compiler shares the
 dictionaries and prepares both outcomes. An unchanged input can skip
 normalization even on shorter prefixes. A potential edit retains the full
-pipelines. Early queries keep the original groups for the long-input bypass.
+pipelines. At 4 KiB or more, keep the original groups for this check.
+Even a query for every ID may finish within the first 64 bytes.
 
 The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
 from main-index hits. A covered remainder needs evaluation only after a main

@@ -411,10 +411,13 @@ fn shared_normalization_check_preserves_prefixes_and_ties() {
             .iter()
             .all(|g| g.normalization_check.is_none())
     );
-    assert!(std::ptr::eq(
-        m.compiled.input_groups(&long, None, true),
-        m.compiled.groups.as_ref()
-    ));
+    // Both witnesses and complete ID sets can settle on the prefix.
+    for early in [false, true] {
+        assert!(std::ptr::eq(
+            m.compiled.input_groups(&long, None, early),
+            m.compiled.groups.as_ref()
+        ));
+    }
 
     let tie = format!("天地{}⾒", "天".repeat(400));
     let cases = [

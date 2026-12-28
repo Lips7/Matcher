@@ -450,9 +450,10 @@ impl Compiled {
                 {
                     ascii
                 } else if let Some(plan) = &views.reduced
-                    // A witness or first literal can finish in a prefix.
-                    // Do not decode the entire input just to select a plan.
-                    && (!early || text.len() < 4096)
+                    // A shared predicate saves no scanners. Even all IDs
+                    // can settle within a prefix, so reserve long-input
+                    // probes for exhaustive plans that merge scanners.
+                    && (text.len() < 4096 || (!early && plan.changed.is_none()))
                 {
                     if unchanged(plan.check) {
                         &plan.groups
