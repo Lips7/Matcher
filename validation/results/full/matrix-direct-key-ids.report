@@ -1,0 +1,38 @@
+up matrix-direct +247.80% +248.82% matrix/raw-sparse-65/is_match
+up matrix-direct +8.21% +11.51% matrix/normalize-short-miss/find_all
+up matrix-direct +167.09% +199.14% matrix/raw-dense-65/is_match
+up matrix-direct +8.50% +8.87% matrix/fanout-sparse-1000/is_match
+up matrix-direct +9.98% +10.13% matrix/fanout-specialized-empty-256/find_any
+up matrix-direct +46.17% +46.52% matrix/fanout-sparse-1000/match_ids
+up matrix-direct +247.24% +138.11% matrix/raw-sparse-65/find_any
+up matrix-direct +9.78% +10.28% matrix/ascii-long-miss/find_all_into
+up matrix-direct +9.19% +9.08% matrix/cjk-dict-10000/find_all
+up matrix-direct +13.67% +13.75% matrix/ascii-proof-edge-hit-64/match_ids_into
+up matrix-direct +213.13% +194.06% matrix/raw-dense-65/find_any
+up matrix-direct +18.67% +14.92% matrix/fanout-dense-10000/match_ids
+up matrix-direct +7.67% +7.66% matrix/cjk-large-dict-miss/match_ids_into
+up matrix-direct +10.21% +10.20% matrix/normalize-short-miss/find
+up matrix-direct +9.41% +9.43% matrix/shared-anchor-dense/match_ids_into
+up matrix-direct +233.91% +234.72% matrix/raw-sparse-64/find_any
+up matrix-direct +8.80% +8.86% matrix/fanout-sparse-1000/match_ids_into
+up matrix-direct +10.91% +10.92% matrix/ascii-proof-edge-hit-65/match_ids_into
+up matrix-direct +10.11% +10.12% matrix/fanout-specialized-empty-256/find_all_into
+up matrix-direct +252.17% +253.20% matrix/raw-dense-64/find_any
+up matrix-direct +281.57% +282.61% matrix/raw-sparse-64/is_match
+up matrix-direct +11.27% +11.23% matrix/ascii-long-early/match_ids_into
+up matrix-direct +11.14% +11.17% matrix/fanout-dense-10000/match_ids_into
+up matrix-direct +16.80% +16.85% matrix/mixed-rule-boundary/is_match
+up matrix-direct +10.54% +10.70% matrix/fanout-specialized-empty-256/find_all
+up matrix-direct +294.12% +296.33% matrix/raw-dense-64/is_match
+up matrix-direct +9.63% +9.67% matrix/digit-hit/is_match
+
+matrix-direct                    fix APIs      CPU     wall  low high
+single                            83  581   +2.02%   +1.97%   21   27
+single find                       83   83   -0.31%   -0.30%    3    1
+single find_all                   83   83   +0.02%   +0.29%    4    3
+single find_all_into              83   83   +0.73%   +0.48%    2    2
+single find_any                   83   83   +5.88%   +5.19%    4    5
+single is_match                   83   83   +6.91%   +7.23%    2    7
+single match_ids                  83   83   +0.20%   +0.20%    2    2
+single match_ids_into             83   83   +0.97%   +0.99%    4    7
+single suite matrix               83  581   +2.02%   +1.97%   21   27

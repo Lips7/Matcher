@@ -1,0 +1,41 @@
+up fresh +7.51% +8.09% external/es-short-logic/is_match
+up fresh +7.40% +7.41% external/de-short-logic/match_ids_into
+up fresh +18.20% +18.40% external/en-short-frequent/batch_is_match
+up fresh +15.41% +15.43% external/de-short-logic/is_match
+up fresh +24.54% +23.81% external/en-short-frequent/batch_find_any
+up fresh +10.34% +9.54% external/en-short-logic/batch_is_match
+
+fresh                            fix APIs      CPU     wall  low high
+batch                             72  360  -26.33%  -27.32%  193    3
+batch batch_find                  72   72  -18.46%  -19.13%   36    0
+batch batch_find_all              72   72  -20.35%  -20.77%   37    0
+batch batch_find_any              72   72  -36.70%  -37.99%   44    1
+batch batch_is_match              72   72  -36.83%  -38.33%   42    2
+batch batch_match_ids             72   72  -16.42%  -17.25%   34    0
+batch family frequent              9   45   -6.49%   -6.74%   12    2
+batch family infrequent            9   45  -40.39%  -41.53%   35    0
+batch family large                 9   45   +0.14%   +0.17%    1    0
+batch family logic                 9   45   -8.27%   -8.29%   11    1
+batch family midrank               9   45   -9.70%   -9.62%   20    0
+batch family mixed                 9   45  -53.75%  -55.70%   44    0
+batch family mixed-small           9   45  -48.26%  -50.22%   44    0
+batch family norm                  9   45  -21.53%  -22.05%   26    0
+batch length long                 24  120  -35.74%  -37.13%   78    0
+batch length medium               24  120  -24.40%  -25.17%   66    0
+batch length short                24  120  -17.69%  -18.40%   49    3
+single                            72  288  -24.10%  -24.57%  181    3
+single family frequent             9   36   -7.11%   -6.65%   11    0
+single family infrequent           9   36  -31.18%  -31.63%   36    0
+single family large                9   36   -9.06%   -9.73%    6    0
+single family logic                9   36   -4.38%   -4.35%    5    3
+single family midrank              9   36  -17.49%  -17.50%   34    0
+single family mixed                9   36  -46.74%  -47.83%   35    0
+single family mixed-small          9   36  -43.20%  -43.83%   33    0
+single family norm                 9   36  -20.58%  -21.33%   21    0
+single find                       72   72  -17.27%  -16.90%   39    0
+single find_all_into              72   72  -19.28%  -19.50%   45    0
+single is_match                   72   72  -39.79%  -41.04%   51    2
+single length long                24   96  -29.37%  -30.25%   57    0
+single length medium              24   96  -20.26%  -20.64%   64    0
+single length short               24   96  -22.36%  -22.46%   60    3
+single match_ids_into             72   72  -17.45%  -17.93%   46    1

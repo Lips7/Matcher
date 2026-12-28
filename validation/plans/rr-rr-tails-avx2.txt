@@ -1,0 +1,11 @@
+external/skew-389-32/batch_is_match@batch,batch:32
+external/dense-21-128/batch_find@batch,batch:32
+external/initial-21-128/batch_match_ids@batch,batch:32
+external/cluster-389-128/batch_match_ids@batch,batch:32
+external/near-389-128/batch_find@batch,batch:32
+external/prefix-389-32/batch_match_ids@batch,batch:32
+external/en-short-terms-128/batch_find_any@batch,batch:32
+external/en-128-24/batch_find_any@batch,batch:32
+external/bank-chat-128/batch_match_ids@batch,batch:32
+external/es-short-80/batch_find_all@batch,batch:8
+external/fr-medium-80/batch_find@batch,batch:64

@@ -1,0 +1,81 @@
+first first-reuse 54 noise +5.83% +6.03%
+all                          54   -1.98%   -2.08%   8   9
+infrequent                   18   +5.52%   +5.57%   0   6
+long                         18   -3.29%   -3.46%   3   4
+long infrequent               6   +2.11%   +2.21%   0   2
+long midrank                  6   +0.05%   -0.14%   0   1
+long norm                     6  -11.46%  -11.84%   3   1
+medium                       18   -2.78%   -2.78%   5   5
+medium infrequent             6  +15.00%  +15.02%   0   4
+medium midrank                6   +1.23%   +0.98%   1   1
+medium norm                   6  -21.07%  -20.89%   4   0
+midrank                      18   +0.65%   +0.52%   1   2
+mixed                        26   -5.89%   -5.98%   8   7
+mixed long                   13   -6.60%   -6.81%   3   2
+mixed long infrequent         5   +2.71%   +2.80%   0   2
+mixed long midrank            4   -2.10%   -2.34%   0   0
+mixed long norm               4  -20.86%  -21.34%   3   0
+mixed medium                 13   -5.18%   -5.14%   5   5
+mixed medium infrequent       5  +16.91%  +16.94%   0   4
+mixed medium midrank          4   +0.25%   +0.09%   1   1
+mixed medium norm             4  -30.97%  -30.78%   4   0
+norm                         18  -11.31%  -11.53%   7   1
+short                        18   +0.18%   +0.04%   0   0
+short infrequent              6   +0.06%   +0.09%   0   0
+short midrank                 6   +0.67%   +0.73%   0   0
+short norm                    6   -0.19%   -0.71%   0   0
+case cpu wall direction base_ns trial_ns
+external/de-long-infrequent/find                          -1.26%   -1.18%  0 11724.2 11309.0
+external/de-long-midrank/find                             -5.28%   -4.83%  0  6654.9  7039.1
+external/de-long-norm/find                                -3.01%   -2.76%  0   833.4   815.4
+external/de-medium-infrequent/find                       +14.13%  +14.21%  1   948.8  1073.6
+external/de-medium-midrank/find                          -10.67%  -11.04% -1   559.7   506.8
+external/de-medium-norm/find                             -55.97%  -56.06% -1   845.0   368.5
+external/de-short-infrequent/find                         +1.42%   +1.44%  0   136.1   135.4
+external/de-short-midrank/find                            -2.17%   -1.45%  0   132.6   125.5
+external/de-short-norm/find                               +5.27%   +5.48%  0   137.7   149.7
+external/en-long-infrequent/find                          -0.83%   -0.70%  0  2910.2  2812.4
+external/en-long-midrank/find                             +9.97%   +9.55%  1   472.6   509.5
+external/en-long-norm/find                               +16.66%  +16.73%  1   242.0   278.7
+external/en-medium-infrequent/find                        +5.90%   +5.86%  0   261.4   274.5
+external/en-medium-midrank/find                           +3.99%   +4.07%  0   275.0   289.8
+external/en-medium-norm/find                              +2.40%   +2.69%  0   144.4   147.4
+external/en-short-infrequent/find                         +2.96%   +3.23%  0   125.3   129.2
+external/en-short-midrank/find                            +6.23%   +6.23%  0    82.4    85.2
+external/en-short-norm/find                               -0.05%   -2.95%  0    79.7    78.5
+external/es-long-infrequent/find                          -0.21%   -0.21%  0  2130.1  2107.9
+external/es-long-midrank/find                            -10.43%  -10.46%  0  1354.2  1229.6
+external/es-long-norm/find                               -25.19%  -25.20% -1   617.2   469.9
+external/es-medium-infrequent/find                        +5.51%   +5.46%  0   254.9   303.3
+external/es-medium-midrank/find                           +7.47%   +7.33%  1   248.5   255.3
+external/es-medium-norm/find                             -16.77%  -17.03% -1   143.9   120.0
+external/es-short-infrequent/find                         +4.38%   +4.35%  0    94.1    94.9
+external/es-short-midrank/find                            -0.98%   -1.37%  0   151.8   135.4
+external/es-short-norm/find                               -5.20%   -5.25%  0   106.9   102.5
+external/fr-long-infrequent/find                          +6.95%   +6.96%  1  4860.0  5177.0
+external/fr-long-midrank/find                             +4.92%   +3.44%  0  5558.2  5696.8
+external/fr-long-norm/find                               -37.58%  -37.66% -1   265.6   170.6
+external/fr-medium-infrequent/find                       +24.00%  +24.05%  1   439.6   551.1
+external/fr-medium-midrank/find                           +3.62%   +3.56%  0   256.0   265.7
+external/fr-medium-norm/find                             -18.43%  -17.05% -1   149.2   120.1
+external/fr-short-infrequent/find                         -4.41%   -4.42%  0   121.4   115.6
+external/fr-short-midrank/find                            -0.27%   -0.14%  0   114.2   115.5
+external/fr-short-norm/find                               -0.15%   -0.35%  0   166.1   164.9
+external/it-long-infrequent/find                          +2.15%   +2.15%  0  3782.9  3812.5
+external/it-long-midrank/find                             +3.20%   +3.22%  0  1818.0  1862.3
+external/it-long-norm/find                               -13.38%  -15.57% -1   789.8   633.6
+external/it-medium-infrequent/find                       +24.26%  +24.28%  1   311.4   397.3
+external/it-medium-midrank/find                           +1.53%   +1.49%  0   247.3   252.2
+external/it-medium-norm/find                             -24.03%  -24.10% -1   177.0   132.4
+external/it-short-infrequent/find                         +2.08%   +2.09%  0   100.3   102.2
+external/it-short-midrank/find                            +2.89%   +2.76%  0   150.4   154.0
+external/it-short-norm/find                               +0.06%   +0.07%  0    96.2    90.9
+external/nl-long-infrequent/find                          +6.18%   +6.57%  1  1877.5  1987.7
+external/nl-long-midrank/find                             -0.73%   -0.52%  0  1287.8  1240.0
+external/nl-long-norm/find                                +5.24%   +5.09%  0   257.0   262.1
+external/nl-medium-infrequent/find                       +17.71%  +17.77%  1   224.8   265.3
+external/nl-medium-midrank/find                           +2.44%   +1.54%  0   426.3   430.1
+external/nl-medium-norm/find                              +4.00%   +3.99%  0   146.1   151.1
+external/nl-short-infrequent/find                         -5.63%   -5.71%  0   110.9   100.8
+external/nl-short-midrank/find                            -1.44%   -1.41%  0   111.0   109.4
+external/nl-short-norm/find                               -0.80%   -0.92%  0    97.7    97.1

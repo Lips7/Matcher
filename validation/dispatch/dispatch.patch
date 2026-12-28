@@ -1,0 +1,14 @@
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 8873802..f10c7ff 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -381,6 +381,9 @@ impl Group {
+     }
+ }
+ 
++// Keep the deletion scan out of the group iterator. Most queries
++// visit a single group and need no companion check.
++#[inline(never)]
+ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
+     mask.map_or_else(
+         || Transform::unchanged_by_delete(text),

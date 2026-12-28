@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;H=$s/horizon
+for width in avx2 ssse3;do
+    patch="$H/row-recheck/force-avx2.patch"
+    if [[ "$width" == ssse3 ]];then patch="$H/results/width/force-ssse3.patch";fi
+    for arm in start core;do
+        if [[ "$arm" == start ]];then rev=5bd24fe;else rev=3218111;fi
+        "$H/variant" "$rev" "w-$width-$arm" 4 opt-target "$patch"
+    done
+    for p in fresh-width confirm-width scripts-width;do
+        "$H/run" 4 "$p" "$p-$width-aa" "horizon-w-$width-start" "horizon-w-$width-start" 4
+        "$H/run" 4 "$p" "$p-$width" "horizon-w-$width-start" "horizon-w-$width-core" 4
+    done
+done

@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+D=$H/scope-log
+E=$H/early
+B=/workspace/scratch/batchlab
+F=/workspace/scratch/flow
+n=$1; plan=$2; pairs=${3:-2}; ms=${4:-3}
+target=${CANDIDATE:-horizon-$n}; baseline=${BASE:-horizon-e0}
+if [[ $n == aa ]]; then target=$baseline; fi
+tag=${TAG:-}$n-$plan
+case $plan in
+ordinary*) export MATCHER_BENCH_DATA=$D/ordinary ;;
+ud1*) export MATCHER_BENCH_DATA=$F/data ;;
+ud2*) export MATCHER_BENCH_DATA=$F/confirm-log/work/data ;;
+variety*) export MATCHER_BENCH_DATA=$E/variety ;;
+esac
+python3 scripts/perf/native_pair.py $B/profile-"$baseline"ext $B/profile-"$target"ext "$E/$tag.tsv" --pairs "$pairs" --blocks 4 --ms "$ms" --cpu 4 $(cat "$E/$plan.txt") >"$E/$tag.log"
+if [[ $n != aa && -s "$E/${TAG:-}aa-$plan.tsv" ]];then
+python3 scripts/perf/native_report.py "$E/$tag.tsv" --control "$E/${TAG:-}aa-$plan.tsv" >"$E/$tag.report"
+cat "$E/$tag.report"
+fi

@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 1f3b42c)
+HEAD is now at 1f3b42c Use one normalization boundary for literal positions and text-only ID scans
+[2026-12-28T16:18:50Z] arm SHA=1f3b42ce1def41a7696273d0998d77b7f01e6a9a
+passed=435 failed=0 ignored=1
+[2026-12-28T16:28:38Z] wasm-simd SHA=1f3b42ce1def41a7696273d0998d77b7f01e6a9a RUSTFLAGS=-C target-feature=+simd128
+passed=234 failed=0 ignored=1
+[2026-12-28T16:29:05Z] wasm-scalar SHA=1f3b42ce1def41a7696273d0998d77b7f01e6a9a RUSTFLAGS=-C target-feature=-simd128
+passed=234 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 1f3b42ce1def41a7696273d0998d77b7f01e6a9a; logs: /workspace/scratch/research/meter/logs/1f3b42c

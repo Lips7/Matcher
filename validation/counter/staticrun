@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+cd /workspace/scratch/horizon/counter-tree
+D=/workspace/scratch/horizon/counter
+git apply ../results/last/many.patch
+trap 'git restore -- matcher_rs/src/query/{scratch,position}.rs matcher_rs/src/compiler/{mod,group}.rs matcher_rs/tests/unit/compiler/input.rs' EXIT
+python3 -B "$D/static.py"
+git diff matcher_rs/src/query/position.rs matcher_rs/src/compiler > "$D/static.patch"
+bash "$D/b" static > "$D/sbuild.log" 2>&1
+export MATCHER_BENCH_DATA=$D/controls
+python3 -B scripts/perf/native_pair.py "$D/prof-many" "$D/prof-static" "$D/static-controls.tsv" --pairs 2 --blocks 4 --ms 3 --cpu 4 $(cat "$D/controls.txt") > "$D/static-controls.log" 2>&1
+python3 -B scripts/perf/native_report.py "$D/static-controls.tsv" --control "$D/ab-controls.tsv" >"$D/static-controls.report"
+cat "$D/tests.rs" >> matcher_rs/tests/unit/compiler/input.rs
+. /workspace/scratch/tool-env
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/workspace/scratch/counter-target
+cargo test --offline --locked -p matcher_rs --lib -- --nocapture --test-threads=1 >"$D/stest.log" 2>&1

@@ -1,0 +1,9 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/nl-long-norm/find	+9.19%	1.10%	0/18	-8.64%	0/18	252.95	278.45	1.00
+external/nl-long-norm/match_ids_into	-0.39%	1.16%	10/18	+0.02%	9/18	5867.98	5871.80	1.00
+external/nl-long-norm/batch_find	+9.98%	0.77%	1/18	-8.42%	2/18	249.70	274.52	1.01
+external/nl-long-norm/batch_match_ids	-0.56%	1.60%	11/18	+0.59%	11/18	6084.83	6075.89	1.02
+external/fr-short-norm/find	-0.02%	1.74%	9/18	+0.46%	10/18	106.36	106.97	1.00
+external/fr-short-norm/match_ids_into	+1.66%	2.17%	7/18	-1.30%	7/18	170.27	173.14	1.00
+external/fr-short-norm/batch_find	+1.44%	2.39%	8/18	-2.31%	8/18	106.50	107.97	1.00
+external/fr-short-norm/batch_match_ids	+0.63%	1.54%	5/18	-0.36%	5/18	208.14	210.69	1.00

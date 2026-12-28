@@ -1,0 +1,21 @@
+up fresh-more +14.19% +14.29% external/en-long-norm/match_ids
+up fresh-more +6.72% +6.79% external/en-short-norm/find_all
+up fresh-more +12.25% +12.23% external/de-short-logic/find_any
+up fresh-more +6.70% +7.13% external/es-short-logic/match_ids
+
+fresh-more                       fix APIs      CPU     wall  low high
+single                            72  216  -25.59%  -26.00%  143    4
+single family frequent             9   27   -7.88%   -7.69%   10    0
+single family infrequent           9   27  -32.30%  -33.07%   27    0
+single family large                9   27  -11.35%  -11.70%    6    0
+single family logic                9   27   -5.68%   -6.50%    5    2
+single family midrank              9   27  -18.79%  -18.59%   26    0
+single family mixed                9   27  -50.18%  -50.93%   26    0
+single family mixed-small          9   27  -45.69%  -45.96%   26    0
+single family norm                 9   27  -18.01%  -18.36%   17    2
+single find_all                   72   72  -19.13%  -19.18%   47    1
+single find_any                   72   72  -38.43%  -39.41%   50    1
+single length long                24   72  -32.99%  -33.85%   48    1
+single length medium              24   72  -20.68%  -20.50%   48    0
+single length short               24   72  -22.49%  -22.95%   47    3
+single match_ids                  72   72  -17.26%  -17.25%   46    2

@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+D=/workspace/scratch/horizon/partial-log
+p=matcher_rs/tests/unit/search/simd.rs
+cp "$p" "$D/simd-test.tmp"
+trap 'mv "$D/simd-test.tmp" "$p"' EXIT
+cat "$D/guards.rs" >> "$p"
+cargo test --locked -p matcher_rs --lib search::simd >$D/$1-guard.log 2>&1 || { tail -30 $D/$1-guard.log; exit 1; }
+tail -8 $D/$1-guard.log

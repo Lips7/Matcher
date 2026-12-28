@@ -1,0 +1,29 @@
+up hold-single +11.56% +11.76% external/sv-long-norm/find_all_into
+up hold-single +12.05% +15.32% external/pt-long-mixed-small/find
+up hold-single +9.52% +9.54% external/pt-long-mixed-small/find_all
+up hold-single +25.40% +25.45% external/sv-long-large/match_ids
+up hold-single +8.65% +8.80% external/ro-long-norm/find_all_into
+up hold-single +12.03% +12.50% external/sv-long-norm/find_all
+up hold-single +17.50% +17.62% external/pt-long-mixed-small/match_ids_into
+up hold-single +27.64% +27.69% external/ro-long-norm/find
+
+hold-single                      fix APIs      CPU     wall  low high
+single                            72  504  -24.09%  -24.54%  311    8
+single family frequent             9   63  -12.27%  -12.36%   30    0
+single family infrequent           9   63  -30.04%  -30.36%   60    0
+single family large                9   63   -9.27%   -9.91%   12    1
+single family logic                9   63   -3.92%   -4.22%    8    0
+single family midrank              9   63  -18.26%  -18.02%   53    0
+single family mixed                9   63  -46.27%  -47.71%   57    0
+single family mixed-small          9   63  -41.58%  -41.95%   53    3
+single family norm                 9   63  -19.68%  -19.75%   38    4
+single find                       72   72  -16.12%  -16.46%   34    2
+single find_all                   72   72  -17.57%  -17.59%   39    2
+single find_all_into              72   72  -18.80%  -19.01%   44    2
+single find_any                   72   72  -37.71%  -38.84%   57    0
+single is_match                   72   72  -38.96%  -40.07%   57    0
+single length long                24  168  -25.87%  -26.77%   88    8
+single length medium              24  168  -20.06%  -19.99%  105    0
+single length short               24  168  -26.19%  -26.65%  118    0
+single match_ids                  72   72  -16.54%  -16.75%   42    1
+single match_ids_into             72   72  -18.48%  -18.09%   38    1

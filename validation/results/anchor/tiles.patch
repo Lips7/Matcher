@@ -1,0 +1,152 @@
+diff --git a/matcher_rs/src/compiler/anchors.rs b/matcher_rs/src/compiler/anchors.rs
+index eb99d63..1272d73 100644
+--- a/matcher_rs/src/compiler/anchors.rs
++++ b/matcher_rs/src/compiler/anchors.rs
+@@ -58,10 +58,12 @@ impl AnchorPlan {
+         let mut rule_offsets = Vec::with_capacity(rule_count + 1);
+         rule_offsets.push(0);
+         let mut anchor_offsets = vec![0usize; distinct + 1];
++        let mut early_witness = false;
+         for segments in segments.chunk_by(|a, b| a.local_rule == b.local_rule) {
+             let start = *rule_offsets.last()?;
+             rule_offsets.push(start + segments.len());
+             let positive = segments.iter().take_while(|s| !s.negative).count();
++            early_witness |= positive == segments.len();
+             // The first positive is already satisfied on nomination.
+             let anchor = (start..start + positive).min_by_key(|&i| frequency[terms[i]])?;
+             terms.swap(start, anchor);
+@@ -77,14 +79,12 @@ impl AnchorPlan {
+         let mut next = frequency;
+         next.copy_from_slice(&anchor_offsets[..distinct]);
+         let mut anchor_rules = vec![LocalRuleIndex(0); rule_count];
+-        let mut early_witness = false;
+         for (id, offsets) in rule_offsets.windows(2).enumerate() {
+             let term = terms[offsets[0]];
+             anchor_rules[next[term]] = LocalRuleIndex(id);
+             // Only a single positive with no pending veto is final on
+             // nomination. Put such a witness first for constant-time checks.
+             if offsets[1] - offsets[0] == 1 {
+-                early_witness = true;
+                 anchor_rules.swap(anchor_offsets[term], next[term]);
+             }
+             next[term] += 1;
+diff --git a/matcher_rs/src/query/anchors.rs b/matcher_rs/src/query/anchors.rs
+index 844bc49..a717609 100644
+--- a/matcher_rs/src/query/anchors.rs
++++ b/matcher_rs/src/query/anchors.rs
+@@ -18,7 +18,7 @@ impl Compiled {
+         mut output: Option<&mut Vec<RuleId>>,
+     ) -> ControlFlow<usize> {
+         let epoch = scratch.begin_terms(plan.thresholds.len());
+-        let witness = output.is_none();
++        let witness = output.is_none() && plan.early_witness;
+         let scan = |term: usize| {
+             // All subscribers of a term require the same count.
+             if scratch.segments[term].increment_until(epoch, plan.thresholds[term]) {
+@@ -26,17 +26,26 @@ impl Compiled {
+                 if nominated.is_empty() {
+                     return ControlFlow::Continue(());
+                 }
+-                // A lone positive term has no pending veto or other condition.
+-                if witness && plan.rule_terms(nominated[0]).len() == 1 {
+-                    return ControlFlow::Break(group.rule_index(nominated[0]).0);
++                // The anchor can arrive after every other required term.
++                if witness {
++                    for &local in nominated {
++                        let id = group.rule_index(local).0;
++                        let terms = plan.rule_terms(local);
++                        if terms.len() == 1
++                            || (!self.general_rules()[id].has_negative
++                                && terms[1..].iter().all(|&t| {
++                                    scratch.segments[t].reached(epoch, plan.thresholds[t])
++                                }))
++                        {
++                            return ControlFlow::Break(id);
++                        }
++                    }
+                 }
+                 scratch.anchors.extend_from_slice(nominated);
+             }
+             ControlFlow::Continue(())
+         };
+-        let found = group
+-            .index
+-            .group_ids(view, witness && plan.early_witness, scan);
++        let found = group.index.group_ids(view, witness, scan);
+         found?;
+         let seen = &scratch.segments;
+         let rules = self.general_rules();
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index b9d0c56..c9e54ad 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -160,7 +160,7 @@ impl Index {
+         if text.len() >= 2 * MIN_LANE_BYTES
+             && let Some(blocks) = self.blocks(text, false)
+         {
+-            return blocks.visit_ends::<true, B>(fresh, |id, end| {
++            return blocks.visit_ends::<true, B>(false, fresh, |id, end| {
+                 hit(id, end - blocks.dfa.pattern_len(id)..end)
+             });
+         }
+@@ -186,8 +186,8 @@ impl Index {
+         early: bool,
+         mut hit: impl FnMut(usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        if !early && let Some(blocks) = self.blocks(text, true) {
+-            return blocks.visit_ids(hit);
++        if let Some(blocks) = self.blocks(text, true) {
++            return blocks.visit_ids(early, hit);
+         }
+         if let Some((dfa, start)) = self.dense_index() {
+             let Some(start) = start.offset(text) else {
+@@ -308,6 +308,7 @@ impl PlainBlocks<'_> {
+         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         self.visit_ends::<false, B>(
++            false,
+             |_| true,
+             |id, end| on_hit(id, end - self.dfa.pattern_len(id)..end),
+         )
+@@ -316,9 +317,10 @@ impl PlainBlocks<'_> {
+     // Rule groups counting occurrences need no ranges for ID queries.
+     pub(crate) fn visit_ids<B>(
+         &self,
++        early: bool,
+         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.visit_ends::<false, B>(|_| true, |id, _| on_hit(id))
++        self.visit_ends::<false, B>(early, |_| true, |id, _| on_hit(id))
+     }
+ 
+     // Packed literals need the first end per ID. Duplicates between
+@@ -327,12 +329,19 @@ impl PlainBlocks<'_> {
+     #[inline(never)]
+     fn visit_ends<const LITERALS: bool, B>(
+         &self,
++        early: bool,
+         mut fresh: impl FnMut(usize) -> bool,
+         mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut hits = LaneHits::empty();
+-        for begin in (0..self.bytes.len()).step_by(BLOCK) {
+-            let end = begin.saturating_add(BLOCK).min(self.bytes.len());
++        let mut begin: usize = 0;
++        while begin < self.bytes.len() {
++            let block = if early && begin == 0 && self.bytes.len() >= 2 * MIN_EVIDENCE_BYTES {
++                MIN_EVIDENCE_BYTES
++            } else {
++                BLOCK
++            };
++            let end = begin.saturating_add(block).min(self.bytes.len());
+             if self.scan_block(begin, end, &mut hits) {
+                 let mut previous = 0;
+                 for (state, offset) in hits.iter() {
+@@ -375,6 +384,7 @@ impl PlainBlocks<'_> {
+                 )?;
+                 break;
+             }
++            begin = end;
+         }
+         ControlFlow::Continue(())
+     }

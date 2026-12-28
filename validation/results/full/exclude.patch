@@ -1,0 +1,29 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index 8f01c62..db8b652 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -326,18 +326,18 @@ impl Compiled {
+                 );
+                 continue;
+             }
+-            let pipeline = group.search_pipeline(text);
+-            // Only probe when a full projection remains. Streaming and
+-            // shift scans already stop early. The longer-input path above
+-            // has already tried this prefix.
+-            if pipeline == Transform::NORMALIZE
++            // Prove the earliest match before checking the entire input
++            // for normalization keys. Streaming and shift scans already
++            // stop early. Longer inputs have already tried this prefix.
++            if group.pipeline == Transform::NORMALIZE
+                 && (MIN_BLOCK_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
++                && group.stream_index().is_none()
+                 && !text.is_ascii()
+                 && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
+             {
+                 continue;
+             }
+-            with_projection(pipeline, text, |view| {
++            with_projection(group.search_pipeline(text), text, |view| {
+                 visit_first_literal(group, view, &mut best);
+             });
+         }

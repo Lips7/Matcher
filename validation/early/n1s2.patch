@@ -1,0 +1,292 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 35b0d11..d98a6a7 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -87,6 +87,13 @@ in the corresponding text. The two scopes retain separate counters. A
+ witness at the end of a partial view defers any unresolved boundary check.
+ A miss restarts on the complete input, including terms across the cut.
+ 
++For eligible normalization dictionaries, the automaton folds ASCII case
++in its byte classes. If the input needs no other normalization edits, it
++can be searched directly. ASCII case changes preserve boundaries and
++offsets. A raw candidate still has to contain no uppercase ASCII, since
++raw spellings are stable under normalization. A non-ASCII normalization
++key requires a projected view even when its replacement is entirely ASCII.
++
+ This plan excludes token spacing, companion views, direct-only groups and
+ long raw terms. For repeated terms, the compiler considers local anchors
+ before deciding whether to keep the shared index. When both groups
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 8ee2bdc..0574a82 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -210,8 +210,14 @@ impl Group {
+             debug_assert!(group.rules.iter().map(|r| r.0).eq(rules.iter().copied()));
+             (Arc::clone(&group.dictionary), false)
+         } else {
+-            let (index, ascii_folded) =
+-                build_index(pipeline, &literals, &rules, rule_meta, literal_exists)?;
++            let (index, ascii_folded) = build_index(
++                pipeline,
++                &literals,
++                &rules,
++                rule_meta,
++                literal_exists,
++                joint,
++            )?;
+             let dictionary = Arc::new(Dictionary {
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+@@ -296,12 +302,14 @@ fn build_index(
+     rules: &[usize],
+     metadata: &[CompiledRule],
+     literal_only: bool,
++    joint: bool,
+ ) -> Result<(Index, bool), MatcherError> {
+     if pipeline == Transform::NORMALIZE
+         && NORMALIZE_ASCII_FOLD_SAFE
+-        && rules
+-            .iter()
+-            .all(|&id| metadata[id].transform == Transform::NORMALIZE)
++        && (joint
++            || rules
++                .iter()
++                .all(|&id| metadata[id].transform == Transform::NORMALIZE))
+         && let Some(index) = Index::build_ascii_folded(literals)?
+     {
+         return Ok((index, true));
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 463b8e0..8873802 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -361,7 +361,7 @@ impl Group {
+     #[inline]
+     pub(crate) fn pipeline_for(&self, text: &str, mask: Option<u16>) -> Transform {
+         if self.romanized_tokens().is_some()
+-            || (self.ascii_folded && text.is_ascii())
++            || (self.ascii_folded && crate::views::only_ascii_case_changes(text))
+             || (self.emoji_inert && !crate::views::emoji_deletion(text))
+         {
+             Transform::NONE
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index b2b9a20..04f2f1c 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -77,7 +77,7 @@ struct RuleInput<'a> {
+ pub(crate) struct Group {
+     pub pipeline: Transform,
+     has_companion: bool,
+-    ascii_folded: bool,
++    pub(crate) ascii_folded: bool,
+     emoji_inert: bool,
+     pub(crate) stable_terms: bool,
+     normalization_check: Option<u16>,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index a257597..d94fd29 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -161,12 +161,18 @@ impl Compiled {
+             } else {
+                 text
+             };
+-            let transform =
+-                if !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits()) {
+-                    Transform::NONE
+-                } else {
+-                    group.pipeline
+-                };
++            // The folded DFA maps ASCII case in its byte classes. This
++            // preserves all boundaries and offsets when no other edit is needed.
++            let borrow = if group.ascii_folded {
++                crate::views::only_ascii_case_changes(input)
++            } else {
++                !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits())
++            };
++            let transform = if borrow {
++                Transform::NONE
++            } else {
++                group.pipeline
++            };
+             let view = transform.projected_with(input, &mut scratch.projection);
+             scratch.positions.clear();
+             scratch.begin_terms(0);
+@@ -174,9 +180,18 @@ impl Compiled {
+                 let source = view.original(span.clone());
+                 for target in &*group.targets[pattern] {
+                     let (haystack, range) = if target.scope == Scope::Raw {
+-                        if matches!(view.text, Cow::Owned(_))
+-                            && text[source.clone()] != view.text[span.clone()]
+-                        {
++                        // A folded index contains no uppercase ASCII.
++                        // A borrowed raw hit is exact iff no source
++                        // byte needed ASCII folding.
++                        let changed = if matches!(view.text, Cow::Owned(_)) {
++                            text[source.clone()] != view.text[span.clone()]
++                        } else {
++                            group.ascii_folded
++                                && text.as_bytes()[source.clone()]
++                                    .iter()
++                                    .any(u8::is_ascii_uppercase)
++                        };
++                        if changed {
+                             continue;
+                         }
+                         (text, &source)
+diff --git a/matcher_rs/src/search/plan.rs b/matcher_rs/src/search/plan.rs
+index 2bed5a1..96c0443 100644
+--- a/matcher_rs/src/search/plan.rs
++++ b/matcher_rs/src/search/plan.rs
+@@ -72,8 +72,7 @@ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {
+     let mut bytes = 0usize;
+     let mut starts = 0u128;
+     for literal in literals {
+-        if !literal.is_ascii()
+-            || !literal.bytes().any(|byte| byte.is_ascii_alphabetic())
++        if !literal.bytes().any(|byte| byte.is_ascii_alphabetic())
+             || literal.bytes().any(|byte| byte.is_ascii_uppercase())
+         {
+             return false;
+@@ -82,7 +81,12 @@ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {
+         if literals.len() <= 64 && bytes > 512 {
+             return false;
+         }
+-        starts |= 1u128 << literal.as_bytes()[0];
++        // The DFA folds only ASCII letters. Non-ASCII bytes in the
++        // same word stay exact and do not count toward start diversity.
++        let first = literal.as_bytes()[0];
++        if first.is_ascii() {
++            starts |= 1u128 << first;
++        }
+     }
+     starts.count_ones() >= 4
+ }
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index c45e693..dbea047 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -74,6 +74,13 @@ pub(crate) use ascii::ascii_uppercase;
+ pub(crate) const NORMALIZE_ASCII_FOLD_SAFE: bool =
+     mapping::NORMALIZE_ASCII_LOWERCASE_ONLY && mapping::NORMALIZE_NO_ASCII_UPPERCASE_OUTPUT;
+ 
++// Folded automatons already handle ASCII case. Test input keys here:
++// a non-ASCII key can expand into nothing but ASCII (e.g. ß to ss).
++#[inline]
++pub(crate) fn only_ascii_case_changes(text: &str) -> bool {
++    text.is_ascii() || !may_change(text, flags::NON_ASCII_NORMALIZE_KEY)
++}
++
+ pub(crate) use prefix::{SharedPrefixes, SharedViews};
+ pub(crate) use projection::{Projected, ProjectionBuffer};
+ 
+diff --git a/matcher_rs/tests/unit/compiler/group.rs b/matcher_rs/tests/unit/compiler/group.rs
+index b1c135c..81b1048 100644
+--- a/matcher_rs/tests/unit/compiler/group.rs
++++ b/matcher_rs/tests/unit/compiler/group.rs
+@@ -190,3 +190,66 @@ fn folded_medium_dictionaries_keep_unicode_ranges_and_guards() {
+         assert!(!matcher.is_match("unrelated"));
+     }
+ }
++
++#[test]
++fn folded_index_handles_mixed_words_and_unicode_edits() {
++    let words = ["a猫", "b猫", "café", "dass", "e尾", "南a", "zoo", "f猫t"];
++    let make = |selected: &[&str]| {
++        selected
++            .iter()
++            .enumerate()
++            .fold(Matcher::builder(), |b, (id, word)| {
++                b.add_literal(id as u32, Transform::NORMALIZE, *word)
++            })
++            .build()
++            .unwrap()
++    };
++    let both = make(&words);
++    let group = &both.compiled.groups[0];
++    assert!(group.ascii_folded);
++    assert_eq!(group.search_pipeline("DASS 💡"), Transform::NONE);
++    assert_eq!(group.search_pipeline("daß"), Transform::NORMALIZE);
++    let single: Vec<_> = words.iter().map(|w| make(&[*w])).collect();
++    for pad in [0, 61, 126, 4096] {
++        for sample in [
++            "A猫",
++            "daß",
++            "café",
++            "x F猫T 💡南A",
++            "Ｂ猫",
++            "ＤＡＳＳ",
++            "cafe DASS A猫",
++            "南x",
++        ] {
++            let text = format!("{}{sample}", "x".repeat(pad));
++            let mut expected = single
++                .iter()
++                .enumerate()
++                .filter_map(|(id, m)| m.find(&text).map(|h| (h.start, h.end, id as u32)))
++                .collect::<Vec<_>>();
++            expected.sort_unstable();
++            let key = |m: crate::Match| (m.start, m.end, m.id);
++            assert_eq!(
++                both.find(&text).map(key),
++                expected.first().copied(),
++                "{sample}"
++            );
++            let mut got = both
++                .find_all(&text)
++                .into_iter()
++                .map(key)
++                .collect::<Vec<_>>();
++            got.sort_unstable();
++            assert_eq!(got, expected, "{sample}");
++            assert_eq!(both.is_match(&text), !expected.is_empty());
++            let any = both.find_any(&text);
++            assert_eq!(any.is_some(), !expected.is_empty());
++            assert!(any.is_none_or(|id| expected.iter().any(|h| h.2 == id)));
++            let mut ids = both.match_ids(&text);
++            ids.sort_unstable();
++            let mut expected_ids = expected.into_iter().map(|h| h.2).collect::<Vec<_>>();
++            expected_ids.sort_unstable();
++            assert_eq!(ids, expected_ids);
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 0edb363..2fdb4c5 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -719,17 +719,35 @@ fn identical_guarded_conditions_share_the_folded_scan_without_crossing_scopes()
+                 builder = builder.add_expression(i, pipeline, expression);
+             }
+         }
++        for (id, pipeline) in [(32, P::NONE), (33, P::NORMALIZE)] {
++            if include.contains(&pipeline) {
++                builder = builder.add_expression(id, pipeline, r"\bshared\b&dass");
++            }
++        }
+         builder.build().unwrap()
+     };
+     let both = matcher(&[P::NONE, P::NORMALIZE]);
+     let raw = matcher(&[P::NONE]);
+     let folded = matcher(&[P::NORMALIZE]);
+-    assert!(both.compiled.joint_fold().is_some());
++    assert!(both.compiled.joint_fold().unwrap().ascii_folded);
++    // A non-ASCII key can expand entirely to ASCII.
++    let expansion = checked_positions(&both, "shared daß");
++    assert!(expansion.iter().any(|hit| hit.id == 33));
++    assert!(!expansion.iter().any(|hit| hit.id == 32));
+     for pad in [0, 121, 122, 123, 128, 4096] {
+         for content in [
+             "SHARED value",
+             "shared VALUE",
+             "shared deny",
++            "shared daß",
++            "shared dass",
++            "SHARED DASS",
++            "SHARED💡dass",
++            "shared DASS",
++            "shared DASS é",
++            "💡 shared DASS",
++            "SHARED daß",
++            "shared ｖａｌｕｅ",
+             "shared DENY",
+             "Ｑshared ＳＨＡＲＥＤ ＶＡＬＵＥ",
+             "shared FIRST ＢＬＯＣＫ",

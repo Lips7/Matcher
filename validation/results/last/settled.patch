@@ -1,0 +1,172 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index d94fd29..04c1f9a 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -151,15 +151,20 @@ impl Compiled {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+-        // A prefix may settle a positive witness. Unresolved counts and
+-        // vetoes restart from scratch to include terms crossing the cut.
++        // Grow witness windows until a positive rule settles. A possible
++        // veto still requires evidence from the entire document.
+         const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
+         let mut prefix = witness && text.len() >= 2 * PREFIX;
++        let mut size = PREFIX;
++        let mut tail = text;
++        let mut consumed = 0;
++        scratch.positions.clear();
++        scratch.begin_terms(0);
+         loop {
+             let input = if prefix {
+-                &text[..text.floor_char_boundary(PREFIX)]
++                &tail[..tail.floor_char_boundary(size)]
+             } else {
+-                text
++                tail
+             };
+             // The folded DFA maps ASCII case in its byte classes. This
+             // preserves all boundaries and offsets when no other edit is needed.
+@@ -174,27 +179,30 @@ impl Compiled {
+                 group.pipeline
+             };
+             let view = transform.projected_with(input, &mut scratch.projection);
+-            scratch.positions.clear();
+-            scratch.begin_terms(0);
+             let found = group.index.evidence(&view.text, witness, |pattern, span| {
+                 let source = view.original(span.clone());
++                // Defer the last source scalar of each window until the
++                // right neighbor is available. Count every expansion once.
++                if source.end <= consumed || (prefix && source.end == input.len()) {
++                    return ControlFlow::Continue(());
++                }
+                 for target in &*group.targets[pattern] {
+                     let (haystack, range) = if target.scope == Scope::Raw {
+                         // A folded index contains no uppercase ASCII.
+                         // A borrowed raw hit is exact iff no source
+                         // byte needed ASCII folding.
+                         let changed = if matches!(view.text, Cow::Owned(_)) {
+-                            text[source.clone()] != view.text[span.clone()]
++                            input[source.clone()] != view.text[span.clone()]
+                         } else {
+                             group.ascii_folded
+-                                && text.as_bytes()[source.clone()]
++                                && input.as_bytes()[source.clone()]
+                                     .iter()
+                                     .any(u8::is_ascii_uppercase)
+                         };
+                         if changed {
+                             continue;
+                         }
+-                        (text, &source)
++                        (input, &source)
+                     } else {
+                         (&*view.text, &span)
+                     };
+@@ -214,6 +222,7 @@ impl Compiled {
+                 }
+                 ControlFlow::Continue(())
+             });
++            let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+             if !prefix {
+@@ -230,8 +239,25 @@ impl Compiled {
+             {
+                 return ControlFlow::Break(id);
+             }
+-            scratch.ids.clear();
+-            prefix = false;
++            let width = group.index.max_pattern_len();
++            if group.pipeline == Transform::NORMALIZE
++                && crate::views::NORMALIZE_NONEMPTY
++                && width <= crate::search::MAX_OVERLAP_PATTERN
++            {
++                // Retain a crossing pattern and one left neighbor. Each
++                // normalized byte consumes at most one UTF-8 scalar.
++                let keep = (if identity { width } else { 4 * width }) + 4;
++                let skip = input.floor_char_boundary(input.len().saturating_sub(keep));
++                tail = &tail[skip..];
++                consumed = input.len() - skip - 1;
++                size = size.saturating_mul(2);
++                prefix = tail.len() > size;
++            } else {
++                // Deletions may bridge an unbounded gap in the source.
++                scratch.ids.clear();
++                scratch.begin_terms(0);
++                prefix = false;
++            }
+         }
+         scratch.finish_positions();
+         ControlFlow::Continue(true)
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index bca553c..cfbcfa7 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -36,12 +36,18 @@ impl Count {
+ pub(super) struct Ids {
+     proved: Bitmap,
+     nominations: Vec<usize>,
++    // One positive-only proof per missing fact is enough for a witness.
++    // A collision only delays early termination, since the final pass
++    // still visits all nominees.
++    waiting: [(usize, usize); 32],
++    live: u32,
+ }
+ 
+ impl Ids {
+     pub(super) fn clear(&mut self) {
+         self.proved.begin(0);
+         self.nominations.clear();
++        self.live = 0;
+     }
+ 
+     #[inline]
+@@ -52,20 +58,40 @@ impl Ids {
+         witness: bool,
+     ) -> ControlFlow<usize> {
+         let facts = &compiled.facts;
+-        if !self.proved.mark_growing(fact) || !facts.nominates(fact) {
++        if !self.proved.mark_growing(fact) {
++            return ControlFlow::Continue(());
++        }
++        let slot = fact % self.waiting.len();
++        if witness && self.live & (1 << slot) != 0 {
++            let (missing, id) = self.waiting[slot];
++            if missing == fact {
++                return ControlFlow::Break(id);
++            }
++        }
++        if !facts.nominates(fact) {
+             return ControlFlow::Continue(());
+         }
+         if witness {
+             let rules = compiled.general_rules();
+             for id in facts.nominees(fact) {
+                 let rule = &rules[id];
+-                if !rule.has_negative
+-                    && (rule.positive == 1
+-                        || facts.conditions(rules, id)[1..]
+-                            .iter()
+-                            .all(|&f| self.proved.contains(f)))
+-                {
++                if rule.has_negative {
++                    continue;
++                }
++                if rule.positive == 1 {
++                    return ControlFlow::Break(id);
++                }
++                let mut missing = facts.conditions(rules, id)[1..]
++                    .iter()
++                    .copied()
++                    .filter(|&f| !self.proved.contains(f));
++                let Some(need) = missing.next() else {
+                     return ControlFlow::Break(id);
++                };
++                if missing.next().is_none() {
++                    let slot = need % self.waiting.len();
++                    self.waiting[slot] = (need, id);
++                    self.live |= 1 << slot;
+                 }
+             }
+         }

@@ -1,0 +1,16 @@
+flags aa 3 horizon-key-ids horizon-key-ids 3 4 2
+flags trial 3 horizon-key-ids horizon-dispatch 3 4 2
+fresh aa 3 horizon-key-ids horizon-key-ids 3 4 2
+fresh trial 3 horizon-key-ids horizon-dispatch 3 4 2
+singles aa 3 horizon-key-ids horizon-key-ids 3 4 2
+singles trial 3 horizon-key-ids horizon-dispatch 3 4 2
+hold aa 3 horizon-key-ids horizon-key-ids 3 4 2
+hold trial 3 horizon-key-ids horizon-dispatch 3 4 2
+batch aa 3 horizon-key-ids horizon-key-ids 3 4 2
+batch trial 3 horizon-key-ids horizon-dispatch 3 4 2
+confirm aa 3 horizon-key-ids horizon-key-ids 3 4 2
+confirm trial 3 horizon-key-ids horizon-dispatch 3 4 2
+rules aa 3 horizon-key-ids horizon-key-ids 3 4 2
+rules trial 3 horizon-key-ids horizon-dispatch 3 4 2
+spot aa 3 horizon-key-ids horizon-key-ids 7 6 3
+spot trial 3 horizon-key-ids horizon-dispatch 7 6 3

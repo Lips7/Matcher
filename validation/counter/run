@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eu
+cd /workspace/scratch/horizon/counter-tree
+D=/workspace/scratch/horizon/counter
+export MATCHER_BENCH_DATA=$D/data
+base=$1; target=$2; plan=${3:-cases}; tag=${4:-$target}; pairs=${5:-2}; ms=${6:-3}
+python3 -B scripts/perf/native_pair.py "$D/prof-$base" "$D/prof-$target" "$D/$tag-$plan.tsv" --pairs "$pairs" --blocks 4 --ms "$ms" --cpu 4 $(cat "$D/$plan.txt") >"$D/$tag-$plan.log" 2>&1
+if [ "$tag" != "aa" ]; then
+python3 -B scripts/perf/native_report.py "$D/$tag-$plan.tsv" --control "$D/aa-$plan.tsv" >"$D/$tag-$plan.report"
+fi

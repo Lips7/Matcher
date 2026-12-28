@@ -1,0 +1,25 @@
+5475 queries with matching fixture, API, document count and result digest
+short any 36 
+short first 18 
+short exhaustive 36 
+short batch 90 
+medium any 36 
+medium first 18 
+medium exhaustive 36 
+medium batch 90 
+long any 36 
+long first 18 
+long exhaustive 36 
+long batch 90 
+prefix any 72 
+prefix first 36 
+prefix exhaustive 72 
+prefix batch 180 
+corpus any 84 
+corpus first 42 
+corpus exhaustive 84 
+corpus batch 210 
+all any 940 
+all first 470 
+all exhaustive 940 
+all batch 2185 

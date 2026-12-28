@@ -1,0 +1,9 @@
+   Compiling matcher_rs v1.0.0 (/workspace/Matcher/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 19.59s
+     Running tests/test_transformed_reference.rs (/workspace/scratch/test-target/debug/build/matcher_rs/1597e838845f0db0/out/test_transformed_reference-1597e838845f0db0)
+
+running 1 test
+test shared_conditions_extended ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 39.44s
+

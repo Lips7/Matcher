@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD e74570a)
+HEAD is now at e74570a Exercise dense replay after a counted anchor crosses the first block
+[2026-12-28T16:03:45Z] arm SHA=e74570a46a2d2e901b1c289ed9353abc183c124d
+passed=433 failed=0 ignored=1
+[2026-12-28T16:08:57Z] wasm-simd SHA=e74570a46a2d2e901b1c289ed9353abc183c124d RUSTFLAGS=-C target-feature=+simd128
+passed=232 failed=0 ignored=1
+[2026-12-28T16:09:24Z] wasm-scalar SHA=e74570a46a2d2e901b1c289ed9353abc183c124d RUSTFLAGS=-C target-feature=-simd128
+passed=232 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for e74570a46a2d2e901b1c289ed9353abc183c124d; logs: /workspace/scratch/research/meter/logs/e74570a

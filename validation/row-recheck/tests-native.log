@@ -1,0 +1,14 @@
++ R=/workspace/scratch/horizon/row-recheck
++ cd /workspace/scratch/horizon/row-recheck/inspect
++ export CARGO_TARGET_DIR=/workspace/scratch/horizon/row-recheck/target CARGO_BUILD_JOBS=1
++ CARGO_TARGET_DIR=/workspace/scratch/horizon/row-recheck/target
++ CARGO_BUILD_JOBS=1
++ for width in "$@"
++ [[ native == avx2 ]]
++ touch matcher_rs/src/lib.rs
++ cargo test --lib --locked -p matcher_rs -- query::batch::tests family_probe --test-threads=1 --nocapture
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/row-recheck/inspect/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 39.08s
+     Running unittests src/lib.rs (/workspace/scratch/horizon/row-recheck/target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
++ grep -o 'diag[[:space:]].*' /workspace/scratch/horizon/row-recheck/inspect-native.log
++ grep -o 'covered[[:space:]].*' /workspace/scratch/horizon/row-recheck/inspect-native.log

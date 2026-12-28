@@ -1,0 +1,9 @@
+cells: 102; matched proofs: 102 on both executables (successful runner validation)
+baseline first: allocation/reallocation calls=2202; peak-extra-bytes=182144; net-bytes=182144; zero-allocation-cells=0/102
+baseline reuse: allocation/reallocation calls=0; peak-extra-bytes=0; net-bytes=0; zero-allocation-cells=102/102
+candidate first: allocation/reallocation calls=2202; peak-extra-bytes=182144; net-bytes=182144; zero-allocation-cells=0/102
+candidate reuse: allocation/reallocation calls=0; peak-extra-bytes=0; net-bytes=0; zero-allocation-cells=102/102
+reuse allocation-call changes: lower=0, same=102, higher=0
+reuse calls change distribution: +0:102
+reuse peak-extra-bytes change distribution: +0:102
+reuse net-bytes change distribution: +0:102

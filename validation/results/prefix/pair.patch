@@ -1,0 +1,36 @@
+diff --git a/matcher_rs/src/search/prefix.rs b/matcher_rs/src/search/prefix.rs
+index 4008f5f..f14be08 100644
+--- a/matcher_rs/src/search/prefix.rs
++++ b/matcher_rs/src/search/prefix.rs
+@@ -33,9 +33,11 @@ const LONG_TAG: u8 = 0b10;
+ // After clearing low nibbles, every nonzero lane is at least 16, so a
+ // borrow from a preceding zero cannot turn it into a false positive.
+ #[inline]
+-fn triple_starts(bytes: &[u8]) -> u64 {
++fn pair_starts(bytes: &[u8]) -> u64 {
++    // Every indexed term begins with two three-byte scalars.
+     let word = u64::from_le_bytes(bytes[..8].try_into().unwrap());
+-    let x = (word ^ 0xe0e0_e0e0_e0e0_e0e0) & 0xf0f0_f0f0_f0f0_f0f0;
++    let next = u64::from_le_bytes(bytes[3..11].try_into().unwrap());
++    let x = ((word ^ 0xe0e0_e0e0_e0e0_e0e0) | (next ^ 0xe0e0_e0e0_e0e0_e0e0)) & 0xf0f0_f0f0_f0f0_f0f0;
+     x.wrapping_sub(0x0101_0101_0101_0101) & !x & 0x8080_8080_8080_8080
+ }
+ 
+@@ -237,7 +239,7 @@ impl PrefixIndex {
+         let mut pos = 0;
+         // Reserve a complete key at byte 7 and a wide load at byte 6.
+         while pos + (7 + WIDTH).max(6 + 8) <= bytes.len() {
+-            let mut mask = triple_starts(&bytes[pos..]);
++            let mut mask = pair_starts(&bytes[pos..]);
+             // Three adjacent scalars expose independent lookups. Byte 8
+             // must be a continuation byte, so this path can consume nine.
+             if mask == 0x0080_0000_8000_0080 {
+@@ -267,7 +269,7 @@ impl PrefixIndex {
+             pos += 8;
+         }
+         while pos + WIDTH <= bytes.len() {
+-            if bytes[pos] >> 4 == 14 {
++            if bytes[pos] >> 4 == 14 && bytes[pos+3] >> 4 == 14 {
+                 let key = probe(&bytes[pos..]);
+                 let tags = self.tags_at(key);
+                 if tags != 0 {

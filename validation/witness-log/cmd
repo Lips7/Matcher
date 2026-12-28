@@ -1,0 +1,20 @@
+aa fencedext fencedext quick 4 2
+1 fencedext horizon-w1 quick
+2 fencedext horizon-w2 quick
+bcost2 fencedext horizon-w2 bcost 5 2
+3 fencedext horizon-w3 quick
+4 fencedext horizon-w4 testfast
+5 fencedext horizon-w5 testfast
+6 fencedext horizon-w6 testfast
+7 fencedext horizon-w7 testfast
+8 fencedext horizon-w8 testfast
+9 fencedext horizon-w9 quick
+final-aa fencedext fencedext final 4 2
+final-ab fencedext horizon-w9 final 4 2
+final-old original horizon-w9 targets 4 2
+positions-aa fencedext fencedext positions 4 2
+positions-ab fencedext horizon-w9 positions 4 2
+10 fencedext horizon-w10 near
+positions-direct fencedext horizon-w10 positions 4 2
+11 fencedext horizon-w11 near
+positions-safe fencedext horizon-w11 positions 4 2

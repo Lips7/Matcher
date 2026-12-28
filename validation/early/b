@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+E=/workspace/scratch/horizon/early
+B=/workspace/scratch/batchlab
+F=/workspace/scratch/flow
+n=$1
+p=matcher_rs/src/query/position.rs
+git diff --check
+diff -u --label "a/$p" --label "b/$p" "$E/position-base.rs" "$p" >"$E/$n.patch" || test $? -eq 1
+git apply "$F/kit/extended.patch"
+trap 'git apply -R "$F/kit/extended.patch"' EXIT
+$B/build horizon-$n'ext' gap-target profile > "$E/$n-ext.build" 2>&1 || { tail -22 "$E/$n-ext.build"; exit 1; }

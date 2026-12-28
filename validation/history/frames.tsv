@@ -1,0 +1,16 @@
+executable	function	stack_sub_bytes	page_steps	code_bytes
+profile-horizon-start	append_find_all	312	0	2773
+profile-horizon-start	append_match_ids	664	0	14202
+profile-horizon-start	visit_plain	408	0	20480
+profile-horizon-plain	append_find_all	312	0	2773
+profile-horizon-plain	append_match_ids	664	0	14202
+profile-horizon-plain	visit_plain	408	0	20480
+profile-horizon-joined	append_find_all	312	0	2773
+profile-horizon-joined	append_match_ids	680	0	14596
+profile-horizon-joined	visit_plain	456	0	22098
+profile-horizon-n1	append_find_all	312	0	2773
+profile-horizon-n1	append_match_ids	664	0	14202
+profile-horizon-n1	visit_plain	408	0	20480
+profile-horizon-byrow	append_find_all	312	0	2773
+profile-horizon-byrow	append_match_ids	664	0	14202
+profile-horizon-byrow	visit_plain	408	0	20480

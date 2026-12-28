@@ -1,0 +1,25 @@
+5475 queries with matching fixture, API, document count and result digest
+short any 36 
+short first 18 
+short exhaustive 36 
+short batch 90 blocks=0->4336 emitted_starts=0->1789 entries=0->1579 partial_blocks=0->1490 vector_scans=0->2991 window_buckets=0->2649 window_checks=0->23466
+medium any 36 
+medium first 18 
+medium exhaustive 36 
+medium batch 90 blocks=9788->18234 emitted_starts=5966->10276 entries=4718->8094 partial_blocks=0->135 vector_scans=2460->3957 window_buckets=6960->10276 window_checks=2392->8952
+long any 36 
+long first 18 
+long exhaustive 36 
+long batch 90 blocks=59504->59564 emitted_starts=44965->44991 entries=37679->37687 partial_blocks=0->54 vector_scans=1501->1559 window_buckets=38257->38265 window_checks=41718->41724
+prefix any 72 
+prefix first 36 
+prefix exhaustive 72 
+prefix batch 180 
+corpus any 84 
+corpus first 42 
+corpus exhaustive 84 
+corpus batch 210 blocks=4950->4956 emitted_starts=1963->1965 partial_blocks=0->6 vector_scans=80->86
+all any 940 accepted=4241->5813 copied_input=1846676->470222 fold_bytes=8099314->4476770 folds=22372->25530 nominees=76468->57818 notices=164025->127577 reported_events=130856->106542 sampled=824->864 wakeups=0->2738
+all first 470 
+all exhaustive 940 
+all batch 2185 accepted=4238->5810 blocks=146171->159051 copied_input=5330813->3954359 emitted_starts=56817->62960 entries=86006->90969 fold_bytes=21086644->17464100 folds=47320->50478 nominees=142852->124202 notices=331823->295375 partial_blocks=60->1777 reported_events=504263->479949 sampled=5190->5230 vector_scans=5691->10275 wakeups=0->2738 window_buckets=87236->93209 window_checks=20340372->20370404

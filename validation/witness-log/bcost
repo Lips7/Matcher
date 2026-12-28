@@ -1,0 +1,9 @@
+external/it-long-midrank/build
+external/it-long-infrequent/build
+external/it-long-frequent/build
+external/de-long-midrank/build
+external/de-long-infrequent/build
+external/de-long-frequent/build
+external/nl-long-midrank/build
+external/nl-long-infrequent/build
+external/nl-long-frequent/build

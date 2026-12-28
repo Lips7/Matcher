@@ -1,0 +1,37 @@
+up singles +9.76% +9.65% decisions/shift-pair/is_match
+up singles +27.74% +27.79% decisions/shift-pair/match_ids
+up singles +10.87% +10.74% varied-holdout/han-compound-32/find_any
+up singles +13.25% +13.35% decisions/shift-pair/find_all_into
+up singles +24.90% +24.76% varied-holdout/mixed-literal-32/find_any
+up singles +14.84% +14.88% varied/han-compound-32/is_match
+up singles +9.03% +9.11% decisions/shift-pair/find_all
+up singles +15.41% +15.52% decisions/shift-pair/find
+up singles +7.56% +7.65% corpus-holdout/zh-short-normalize/match_ids_into
+up singles +15.69% +17.29% varied-holdout/han-compound-32/is_match
+up singles +22.93% +42.56% corpus-holdout/bank-normalize/match_ids
+up singles +8.58% +8.78% decisions/covered-small/match_ids_into
+up singles +14.39% +14.62% varied/han-compound-32/find_any
+up singles +7.23% +7.23% corpus-holdout/zh-short-normalize/is_match
+up singles +12.78% +13.13% decisions/shift-pair/match_ids_into
+up singles +8.70% +8.84% mixed-rules/1024-t0-miss/match_ids
+up singles +10.98% +11.30% mixed-rules/1024-t0-miss/find_all_into
+up singles +19.45% +19.52% corpus-dev/zh-short-normalize/match_ids_into
+up singles +8.32% +8.04% corpus-holdout/zh-short-normalize/match_ids
+up singles +10.26% +18.92% corpus-dev/zh-short-normalize/find
+up singles +14.05% +22.52% corpus-holdout/zh-short-normalize/find
+
+singles                          fix APIs      CPU     wall  low high
+single                           104  728   -1.81%   -1.77%   75   21
+single find                      104  104   -0.61%   -0.32%    8    3
+single find_all                  104  104   -1.96%   -1.97%    9    1
+single find_all_into             104  104   -2.19%   -2.61%    9    2
+single find_any                  104  104   -1.98%   -2.10%   14    3
+single is_match                  104  104   -2.12%   -2.23%   13    4
+single match_ids                 104  104   -1.60%   -1.30%   11    4
+single match_ids_into            104  104   -2.19%   -1.86%   11    4
+single suite corpus-dev           21  147   -2.12%   -1.87%   20    2
+single suite corpus-holdout       21  147   -3.00%   -3.01%   18    5
+single suite decisions            10   70   +2.53%   +2.27%    0    7
+single suite mixed-rules           4   28   +4.42%   +4.29%    0    2
+single suite varied               24  168   -2.65%   -2.60%   20    2
+single suite varied-holdout       24  168   -2.42%   -2.39%   17    3

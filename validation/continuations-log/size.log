@@ -1,0 +1,6 @@
+   text	   data	    bss	    dec	    hex	filename
+5145072	  42504	   4960	5192536	 4f3b58	/workspace/scratch/batchlab/profile-fenced
+5227172	  42504	   4784	5274460	 507b5c	/workspace/scratch/batchlab/profile-horizon-c1
+5227060	  42504	   4896	5274460	 507b5c	/workspace/scratch/batchlab/profile-horizon-c2
+5181476	  46768	   1144	5229388	 4fcb4c	/workspace/scratch/batchlab/profile-horizon-c3
+5182904	  46848	   3704	5233456	 4fdb30	/workspace/scratch/batchlab/profile-horizon-c4

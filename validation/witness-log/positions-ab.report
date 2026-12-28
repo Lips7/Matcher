@@ -1,0 +1,23 @@
+positions-ab
+group	n	CPU	wall	CPU_drift	wall_drift	faster	slower
+positions	48	+0.32%	+1.07%	4.34%	11.42%	14	17
+positions long-mixed	8	-46.11%	-48.16%	1.73%	10.95%	8	0
+positions long-shifted	8	+67.60%	+79.23%	10.10%	17.77%	0	6
+positions long-zero	8	+29.04%	+33.59%	21.74%	9.11%	0	5
+positions medium-mixed	8	-12.26%	-13.28%	2.80%	11.42%	3	0
+positions medium-shifted	8	+0.16%	+1.55%	6.96%	20.84%	0	2
+positions medium-zero	8	-0.50%	-2.47%	4.34%	9.39%	1	2
+positions mixed	16	-31.24%	-32.95%	1.73%	11.16%	11	0
+positions shifted	16	+29.56%	+34.91%	6.96%	17.77%	1	8
+positions zero	16	+13.32%	+14.14%	4.34%	9.11%	1	8
+Top CPU regressions
+external/pos-tokens-96-long-shifted/is_match	+212.21%	+207.85%
+external/pos-tokens-24-long-shifted/is_match	+150.54%	+156.84%
+external/pos-tokens-144-long-shifted/is_match	+92.19%	+109.52%
+external/pos-tokens-96-long-zero/is_match	+86.69%	+112.24%
+external/pos-tokens-192-long-shifted/is_match	+83.72%	+125.33%
+external/pos-random-24-long-shifted/is_match	+66.39%	+77.87%
+external/pos-tokens-24-long-zero/is_match	+55.25%	+56.19%
+external/pos-tokens-192-medium-shifted/is_match	+55.12%	+55.18%
+external/pos-random-96-long-zero/is_match	+52.30%	+67.84%
+external/pos-tokens-144-long-zero/is_match	+48.68%	+49.57%

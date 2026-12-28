@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;B=$s/batchlab; F=$s/flow; H=$s/horizon; . "$s/tool-env"; . "$s/business-results/env";export PYTHONDONTWRITEBYTECODE=1
+cd /workspace/Matcher
+cpu=$1;panel=$2;name=$3;a=$4;b=$5;size=${6:-4};blocks=${7:-4};pairs=${8:-2}
+f=$H/runs/$name
+for attempt in $(seq 1 90); do if [[ -x "$B/profile-$b" ]];then break;fi;sleep 2;done
+if [[ $panel == hold-* ]];then export MATCHER_BENCH_DATA=$H/hold/data;fi
+if [[ $panel == rules-* ]];then export MATCHER_BENCH_DATA=$H/scope-log/ordinary;fi
+if [[ $panel == start-* ]];then export MATCHER_BENCH_DATA=$H/results/prefix/data;fi
+if [[ $panel == fresh* ]];then export MATCHER_BENCH_DATA=$F/data;fi
+if [[ $panel == confirm* ]];then export MATCHER_BENCH_DATA=$F/confirm-log/work/data;fi
+if [[ $panel == scripts* ]];then export MATCHER_BENCH_DATA=$F/dense-inputs;fi
+if [[ $panel == rr-* ]]; then export MATCHER_BENCH_DATA=$H/row-recheck/data; fi
+mapfile -t cells <"$H/plans/$panel.txt"
+echo "$*" >>$H/labels
+python3 scripts/perf/native_pair.py "$B/profile-$a" "$B/profile-$b" "$f.tsv" --cpu "$cpu" --pairs "$pairs" --ms "$size" --blocks "$blocks" "${cells[@]}" > "$f.log"
+echo "$name ${#cells[@]} done"

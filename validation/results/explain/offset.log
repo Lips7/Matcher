@@ -1,0 +1,6 @@
+plain 168 search.lanes 34.3% search.prefix 24.4% query.literals 10.5% search.dense 4.8% compiler.Compiled> 3.9% outer 3.3% views.mapping 3.0% search.window 2.7% dispatch 2.4% other 2.3%
+short 74 search.prefix 21.3% other 16.9% compiler.Compiled> 10.8% query.literals 8.0% views.mapping 7.6% outer 7.2% search.dense 5.6% dispatch 5.0% search.Index> 4.8% compiler.Group> 2.6%
+varied 192 search.lanes 24.7% views.mapping 19.5% compiler.Compiled> 10.4% search.batch 7.8% views.projection 5.9% search.dense 5.6% compiler.Group> 4.8% dispatch 4.1% search.prefix 3.8% other 3.4%
+batch 308 search.lanes 23.6% other 15.6% compiler.Compiled> 9.9% search.batch 8.2% search.prefix 7.7% views.mapping 7.3% query.literals 5.7% search.dense 4.1% views.projection 2.3% compiler.Group> 2.3%
+matrix 166 other 35.3% views.mapping 13.3% outer 7.8% compiler.Compiled> 7.0% search.lanes 6.4% search.Index> 5.9% search.dense 4.6% dispatch 3.0% views.flags 2.6% search.start 2.6%
+single 374 search.lanes 19.7% other 16.9% views.mapping 12.0% compiler.Compiled> 8.7% search.prefix 7.5% search.dense 5.3% outer 5.1% query.literals 3.5% dispatch 3.1% search.Index> 3.0%

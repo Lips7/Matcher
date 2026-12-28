@@ -1,0 +1,10 @@
+tri False rows 16 mult -3 score 8480 max 21845 failing word examples [] count 0
+tri False rows 16 mult 1 score 4368 max 21845 failing word examples [] count 0
+tri False rows 32 mult 1 score 7508 max 699050 failing word examples [] count 0
+tri False rows 64 mult 13 score 13697 max 22369621 failing word examples [] count 0
+tri False rows 64 mult -2 score 23552 max 1431655765 failing word examples [] count 0
+tri True rows 16 mult -3 score 8736 max 21845 failing word examples [] count 0
+tri True rows 16 mult 1 score 4624 max 21845 failing word examples [] count 0
+tri True rows 32 mult 1 score 8532 max 699050 failing word examples [] count 0
+tri True rows 64 mult 13 score 17793 max 22369621 failing word examples [] count 0
+tri True rows 64 mult -2 score 309123 max 1431655765 failing word examples [] count 0

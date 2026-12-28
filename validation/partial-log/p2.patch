@@ -1,0 +1,182 @@
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 86556de..a82d1c3 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -48,7 +48,7 @@ impl Filter {
+     #[inline]
+     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
+         let index = &self.index;
+-        if text.len() < 64 {
++        if text.len() < 16 {
+             return index.plain_first(text);
+         }
+         let Some(dfa) = index.dfa() else {
+@@ -67,7 +67,7 @@ impl Filter {
+         text: &str,
+     ) -> Option<usize> {
+         if !PROBED {
+-            if text.len() < 64 {
++            if text.len() < 16 {
+                 return self.index.plain_first(text).map(|h| h.pattern);
+             }
+             if let Some(id) = self.index.probe_any(text) {
+@@ -132,7 +132,7 @@ impl Filter {
+         witness: bool,
+         mut hit: impl FnMut(Hit) -> ControlFlow<B>,
+     ) -> ControlFlow<B, (usize, u64)> {
+-        if text.len() < 64 {
++        if text.len() < 16 {
+             return ControlFlow::Continue((0, self.all));
+         }
+         let mut missing = self.all;
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index 6a07b2c..bc01291 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -96,6 +96,10 @@ pub(super) const MULTIPLIER: u8 = if cfg!(target_arch = "aarch64") {
+ pub(super) trait Block: Copy {
+     const LANES: usize;
+     fn load(bytes: &[u8]) -> Self;
++    // A backend with masked loads can probe a single short vector.
++    fn partial<P: Probe>(_probe: &P, _bytes: &[u8]) -> Option<Self> {
++        None
++    }
+     fn and(self, other: Self) -> Self;
+     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
+     fn pair(self, other: Self, table: &Table) -> Self;
+@@ -109,25 +113,25 @@ pub(super) trait Block: Copy {
+ 
+ pub(super) trait Probe {
+     const EXTRA: usize;
+-    fn candidates<V: Block>(&self, bytes: &[u8]) -> V;
++    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V;
+ }
+ 
+ impl Probe for Nibbles {
+     const EXTRA: usize = 2;
+     #[inline(always)]
+-    fn candidates<V: Block>(&self, bytes: &[u8]) -> V {
+-        V::load(bytes)
++    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V {
++        load(0)
+             .nibbles(&self[0])
+-            .and(V::load(&bytes[1..]).nibbles(&self[1]))
+-            .and(V::load(&bytes[2..]).nibbles(&self[2]))
++            .and(load(1).nibbles(&self[1]))
++            .and(load(2).nibbles(&self[2]))
+     }
+ }
+ 
+ impl Probe for Pairs {
+     const EXTRA: usize = 3;
+     #[inline(always)]
+-    fn candidates<V: Block>(&self, bytes: &[u8]) -> V {
+-        let [a, b, c, d] = std::array::from_fn(|i| V::load(&bytes[i..]));
++    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V {
++        let [a, b, c, d] = std::array::from_fn(load);
+         let left = a.pair(b, &self[0]).and(b.pair(c, &self[1]));
+         let right = c.pair(a, &self[2]).and(c.pair(d, &self[3]));
+         left.and(right).and(d.pair(b, &self[4]))
+@@ -137,10 +141,10 @@ impl Probe for Pairs {
+ impl Probe for Prefix {
+     const EXTRA: usize = 5;
+     #[inline(always)]
+-    fn candidates<V: Block>(&self, bytes: &[u8]) -> V {
+-        V::load(&bytes[1..])
+-            .member(V::load(&bytes[5..]), &self[0])
+-            .and(V::load(&bytes[2..]).member(V::load(&bytes[4..]), &self[1]))
++    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V {
++        load(1)
++            .member(load(5), &self[0])
++            .and(load(2).member(load(4), &self[1]))
+     }
+ }
+ 
+@@ -151,10 +155,17 @@ fn scan<V: Block, P: Probe, B>(
+     mut visit: impl FnMut(usize, u8) -> ControlFlow<B>,
+ ) -> ControlFlow<B, usize> {
+     let size = V::LANES + P::EXTRA;
++    if bytes.len() < size {
++        if let Some(v) = V::partial(probe, bytes) {
++            v.visit(0, &mut visit)?;
++            return ControlFlow::Continue(bytes.len() - P::EXTRA);
++        }
++        return ControlFlow::Continue(0);
++    }
+     let mut pos = 0;
+     while pos + size <= bytes.len() {
+         probe
+-            .candidates::<V>(&bytes[pos..pos + size])
++            .candidates::<V>(|i| V::load(&bytes[pos + i..pos + size]))
+             .visit(pos, &mut visit)?;
+         pos += V::LANES;
+     }
+@@ -163,7 +174,7 @@ fn scan<V: Block, P: Probe, B>(
+     if pos != 0 && pos + P::EXTRA < bytes.len() {
+         let base = bytes.len() - size;
+         probe
+-            .candidates::<V>(&bytes[base..])
++            .candidates::<V>(|i| V::load(&bytes[base + i..]))
+             .visit(base, &mut |i, flags| {
+                 if i >= pos {
+                     visit(i, flags)
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 8a5a5cd..30543bc 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -80,7 +80,7 @@ impl Backend {
+ macro_rules! kernel {
+     ($name:ident, $feature:literal, $v:ty, $lanes:literal,
+      $splat:ident, $hash:expr, $and:ident, $shr:ident,
+-     $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr) => {
++     $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr $(, $masked_load:ident, $masked_move:ident)?) => {
+         #[target_feature(enable = $feature)]
+         unsafe fn $name<const SLIM: bool, B>(
+             probe: &impl Probe,
+@@ -97,6 +97,25 @@ macro_rules! kernel {
+                     Self(unsafe { bytes[..$lanes].as_ptr().cast::<$v>().read_unaligned() })
+                 }
+                 #[inline(always)]
++                $(
++                fn partial<P: Probe>(probe: &P, bytes: &[u8]) -> Option<Self> {
++                    let n = bytes.len().checked_sub(P::EXTRA)?;
++                    if !(1..64).contains(&n) {
++                        return None;
++                    }
++                    let active = (1u64 << n) - 1;
++                    let result = probe.candidates(|i| {
++                        let slice = &bytes[i..][..n];
++                        // SAFETY: only the first n lanes are enabled and
++                        // the checked slice contains exactly those bytes.
++                        Self(unsafe { $masked_load(active, slice.as_ptr().cast()) })
++                    });
++                    // SAFETY: this block is local to the detected ISA.
++                    // Padding cannot contribute candidates outside the slice.
++                    Some(Self(unsafe { $masked_move(active, result.0) }))
++                }
++                #[inline(always)]
++                )?
+                 fn and(self, other: Self) -> Self {
+                     // SAFETY: this block is local to the detected ISA.
+                     Self(unsafe { $and(self.0, other.0) })
+@@ -218,5 +237,6 @@ kernel!(
+     |t: &[u8; 16]| _mm512_broadcast_i32x4(_mm_loadu_si128(t.as_ptr().cast())),
+     |t, x, _| _mm512_permutexvar_epi8(x, t),
+     |x, y| _mm512_movm_epi8(_mm512_cmpeq_epi8_mask(x, y)),
+-    |v| _mm512_cmpneq_epi8_mask(v, _mm512_setzero_si512())
++    |v| _mm512_cmpneq_epi8_mask(v, _mm512_setzero_si512()),
++    _mm512_maskz_loadu_epi8, _mm512_maskz_mov_epi8
+ );
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 32a161d..17cb220 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -234,7 +234,7 @@ impl Windows {
+         let mut pos = 0;
+         let mut limit = usize::MAX;
+         if let Some(pairs) = &self.pairs
+-            && bytes.len() >= 64
++            && bytes.len() >= 16
+         {
+             use std::ops::ControlFlow;
+             const STEP: usize = 12;

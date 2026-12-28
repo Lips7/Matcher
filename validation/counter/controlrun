@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+D=/workspace/scratch/horizon/counter
+cd /workspace/scratch/horizon/counter-tree
+python3 -B "$D/controls.py"
+export MATCHER_BENCH_DATA=$D/controls
+for arm in ab direct; do
+target=many
+if [ "$arm" = direct ];then target=conditional;fi
+python3 -B scripts/perf/native_pair.py "$D/prof-many" "$D/prof-$target" "$D/$arm-controls.tsv" --pairs 2 --blocks 4 --ms 3 --cpu 4 $(cat "$D/controls.txt") > "$D/$arm-controls.log" 2>&1
+done
+python3 -B scripts/perf/native_report.py "$D/direct-controls.tsv" --control "$D/ab-controls.tsv" >"$D/direct-controls.report"

@@ -1,0 +1,17 @@
+   Compiling matcher_rs v1.0.0 (/workspace/Matcher/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 18.52s
+     Running unittests src/lib.rs (/workspace/scratch/test-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 9 tests
+test search::prefix::tests::clustered_initials_use_full_keys_and_preserve_tail_matches ... ok
+test search::prefix::tests::dense_and_sparse_prefix_blocks_agree_at_every_alignment ... ok
+test search::prefix::tests::one_shared_scalar_keeps_overlaps_and_the_last_possible_start ... ok
+test search::prefix::tests::prefix_matches_literal_search ... ok
+test search::prefix::tests::prefix_routes_cover_bucket_collision_and_short_tail ... ok
+test search::prefix::tests::rejects_unselective_or_ineligible_dictionaries ... ok
+test search::prefix::tests::split_prefix_bounds_collision_chains ... ok
+test search::prefix::tests::triple_starts_handles_borrows_and_lane_order ... ok
+test search::prefix::tests::two_scalar_keys_ignore_following_bytes ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 216 filtered out; finished in 0.04s
+

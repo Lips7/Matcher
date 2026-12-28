@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; H=$s/horizon; F=$s/flow; B=$s/batchlab; . "$s/tool-env"
+base=$1; name=$2; cpu=$3; target=$4;shift 4
+git -C /workspace/Matcher worktree add --detach "$H/$name" "$base"
+cd "$H/$name"
+for patch in "$@";do git apply "$patch";done
+if [[ "$name" == mirror || "$name" == slots ]];then python3 $H/results/last/variants.py $name;fi
+cargo fmt -p matcher_rs
+git diff -- matcher_rs/src >$H/results/last/$name.patch
+git apply $F/kit/extended.patch
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+taskset -c "$cpu" "$B/build" "horizon-$name" "$target" profile >$H/results/last/$name.log 2>&1 || { tail -30 $H/results/last/$name.log;exit 1; }

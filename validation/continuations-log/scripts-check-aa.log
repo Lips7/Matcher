@@ -1,0 +1,14 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/arabic-88-long/find_any	+0.07%	0.37%	5/12	-0.06%	5/12	853.90	854.74	1.00
+external/hebrew-88-short/find_any	-0.77%	1.40%	7/12	+0.75%	8/12	78.81	78.41	1.00
+external/arabic-24-medium/find_all_into	+0.04%	0.94%	5/12	+0.00%	6/12	237.01	236.08	1.00
+external/greek-24-medium/find_all_into	+1.11%	2.73%	4/12	-1.02%	4/12	236.66	238.97	1.00
+external/arabic-24-medium/match_ids_into	-0.63%	1.65%	8/12	+0.58%	7/12	235.39	236.41	1.00
+external/arabic-88-medium/find_all_into	+1.24%	2.29%	5/12	-1.21%	5/12	274.03	278.96	1.00
+external/greek-24-short/is_match	-0.65%	1.86%	7/12	+0.66%	7/12	72.24	71.29	1.00
+external/arabic-88-short/is_match	-0.13%	1.39%	6/12	+0.55%	7/12	69.74	69.70	1.00
+external/hebrew-24-short/is_match	+1.98%	4.97%	5/12	-1.91%	5/12	90.99	87.62	1.00
+external/hebrew-24-short/find_any	+0.64%	1.57%	4/12	-0.71%	4/12	110.35	111.59	1.00
+external/hebrew-24-short/find	-0.11%	1.21%	6/12	+0.06%	6/12	107.26	108.71	1.00
+external/hebrew-24-medium/find_all_into	+0.91%	2.38%	3/12	+0.18%	7/12	255.58	267.00	1.80
+external/hebrew-88-medium/match_ids_into	-0.28%	2.03%	7/12	-2.28%	4/12	277.29	282.37	2.09

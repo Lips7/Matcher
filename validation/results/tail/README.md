@@ -1,0 +1,17 @@
+# Returning the unprocessed UTF-8 suffix
+
+The common classifier can report either whether any key needs work or where projection must resume. The previous scalar tail found the first matching character and rebuilt the suffix from its byte offset. The new version borrows the iterator's unconsumed slice before advancing. That slice includes the matching scalar. Exhaustion returns None. A successful search cannot begin at a continuation byte. The word and vector prefixes, fallback eligibility and projection logic are unchanged.
+
+## Comparison
+
+The reference is `1f3b42c` (`key-ids`). `char-tail` is the ordinary borrowing change in `843829b`. `boolean` adds forced inlining. `dispatch` makes a different change to the previous worker, moving the deletion predicate out of the hot iterator. Each uses the same extended benchmark. No variant changes rule semantics, allocations, thresholds, hardware checks or text-specific dispatch. Commands in `try`, `bench`, `expand`, and `measure` record the original build paths. Use `../../labels` for CPU and sampling plans.
+
+The timing panels overlap. Never add the savings. `report.txt` measures 1,066 combinations per alternative including dense scripts, normalization, literal and batch controls. `cross.txt` compares both leading alternatives with the same control on the same cores using 688 combinations per alternative. The original search in `../../dispatch` runs separately. Its panel counts give each API cell a vote, while the comparisons here give each fixture the same weight. The selected regression panel is intentionally biased. The broader panels help determine whether changing a general path is warranted.
+
+Single and batch queries in the 149- and 177-cell sets had previously executed an out-of-line group iterator under Callgrind. On these sets the direct slice version changed CPU by −1.87% and −1.90%. The single changes did not clear the per-cell drift tests. Ten batch cells cleared both clocks in the favorable direction, with none in the other direction. For the 216 external cases across nine languages the change was −1.25%. The isolated deletion helper showed −0.74%, −0.88% and +0.19% in the same comparisons. On the first dense mapping panel, single find rose 1.80% even with the selected change. On the earlier external panel single is_match rose 0.72%.
+
+The worker changed in two ways. The scalar loop can return the remaining input without maintaining a byte position, and a previously separate group iterator was inlined in this build. This is a compiler-dependent observation. The selection by iterator cost does not show that all selected cases call the scalar loop. Do not attribute all savings to the character iterator or rely on a particular inline decision on another compiler.
+
+## Attribution in the final build
+
+The static iterator symbol no longer appears in the measured worker. `attribution.py` checks the same built-in Callgrind cases at the start, the penultimate commit and the endpoint. On the 472 single and 205 batch API cells that executed this symbol in the intermediate build, the last change reduced simulated instructions by 1.46% and 1.83%. Other cells changed by −0.26% and −0.32%. On short Chinese normalized find the instruction increase against the original build shrank from 18.60% to 7.68%. The Han compound witness increase remained above 11%. This diagnostic weights API cells directly and does not use the timing data.

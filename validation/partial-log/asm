@@ -1,0 +1,6 @@
+#!/bin/bash
+set -euo pipefail
+D=/workspace/scratch/horizon/partial-log
+B=/workspace/scratch/batchlab
+objdump -d -M intel -C $B/profile-horizon-$1ext | awk '/^[0-9a-f]+ <.*>:$/{p=($0 ~ /::vbmi/ && $0 ~ /window|array::try/)};p' >$D/$1-vbmi.S
+grep -n -m30 -E 'vmovdqu8.*\{k|^[0-9a-f]+ <|call.*array::try' $D/$1-vbmi.S | cut -c1-200

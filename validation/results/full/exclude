@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;H=$s/horizon;F=$s/flow;B=$s/batchlab
+git -C /workspace/Matcher worktree add --detach "$H/exclude" e74570a;cd "$H/exclude"
+git apply "$H/results/full/order.patch"
+sed -i '/^                && (MIN_BLOCK_BYTES\.\.LONG_PREFIX_THRESHOLD)/a\                \&\& group.stream_index().is_none()' matcher_rs/src/query/literals/first.rs
+cargo fmt -p matcher_rs;git diff -- matcher_rs/src >"$H/results/full/exclude.patch"
+git apply "$F/kit/extended.patch";touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+taskset -c 4 "$B/build" horizon-exclude panel-target profile >"$H/results/full/exclude.log" 2>&1 || { tail -20 "$H/results/full/exclude.log";exit 1; }
+for p in arch-core hold-order arch-order;do
+ "$H/run" 4 "$p" "$p-exclude-aa" horizon-delivery horizon-delivery 5
+ "$H/run" 4 "$p" "$p-exclude" horizon-delivery horizon-exclude 5
+done

@@ -1,0 +1,7 @@
+#!/bin/bash
+set -eu
+D=/workspace/scratch/horizon/counter
+python3 -B "$D/generate.py"
+bash "$D/run" baseline baseline cases aa
+bash "$D/run" baseline many
+bash "$D/run" baseline old

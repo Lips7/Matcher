@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+H=/workspace/scratch/horizon; L=$H/large-log
+label=$1;shift
+for plan in "$@"; do
+  b=horizon-large; if [[ $label == aa* ]]; then b=horizon-folded; fi
+  taskset -c 3 $H/run 3 $plan $plan-$label horizon-folded $b ${MS:-3} ${BLOCKS:-4} ${PAIRS:-2}
+done

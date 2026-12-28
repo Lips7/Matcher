@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; B=$s/horizon; . $s/tool-env; export CARGO_BUILD_JOBS=1; cd /workspace/Matcher
+show(){
+  name=$1;shift
+  echo "Begin $name $(date -u)"
+  "$@" >"$B/qa/5cb2380/$name.log" 2>&1 || { tail -34 "$B/qa/5cb2380/$name.log";exit 1; }
+  awk '/^test result:/{a+=$4;b+=$6;c+=$8}END{print a+0,b+0,c+0}' "$B/qa/5cb2380/$name.log"
+}
+case "$1" in
+test)
+show workspace cargo test --locked --workspace --all-features --no-fail-fast
+show oracle cargo test --locked -p matcher_rs --test test_transformed_reference -- shared_conditions_extended --ignored --nocapture
+show core cargo test --locked -p matcher_rs
+show minimal cargo test --locked -p matcher_rs --no-default-features
+;;
+lint)
+export CARGO_TARGET_DIR=$s/lint-target
+show fmt cargo fmt --all -- --check
+show clippy cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+show python python3 -m unittest discover -s scripts/perf
+;;
+esac

@@ -1,0 +1,14 @@
+#!/bin/bash
+set -eu
+export PYTHONDONTWRITEBYTECODE=1
+for v in lane2 lane3;do
+$L/report $v fresh-large-ids confirm-large-ids core-large-ids >$L/$v.report
+$L/report $v scripts-large-ids >$L/scripts-$v.report
+$L/report $v density >$L/density-$v.report
+$L/report $v reflow >$L/reflow-$v.report
+done
+$L/verify
+export MS=8 BLOCKS=6 PAIRS=3
+$L/bench lane3 fresh-large-repeat confirm-large-repeat core-large-repeat
+$L/bench aa fresh-large-repeat confirm-large-repeat core-large-repeat
+$L/report lane3 fresh-large-repeat confirm-large-repeat core-large-repeat >$L/repeat-lane3.report

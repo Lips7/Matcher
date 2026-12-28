@@ -1,0 +1,39 @@
+up singles +11.09% +11.08% mixed-rules/1024-t0-miss/match_ids_into
+up singles +15.18% +15.22% decisions/reduced-views/find_any
+up singles +6.57% +20.73% decisions/reduced-views/match_ids_into
+up singles +8.44% +8.46% mixed-rules/1024-t0-miss/find_any
+up singles +15.65% +15.68% varied-holdout/han-compound-32/find_any
+up singles +9.61% +10.19% mixed-rules/1024-t25-sparse/is_match
+up singles +9.83% +9.12% decisions/shift-pair/find_all_into
+up singles +9.66% +9.71% decisions/reduced-views/match_ids
+up singles +18.67% +18.69% varied/han-compound-32/is_match
+up singles +21.32% +21.45% decisions/reduced-views/is_match
+up singles +7.86% +7.85% decisions/shift-pair/find_all
+up singles +8.74% +8.75% decisions/shift-pair/find
+up singles +9.12% +24.00% corpus-dev/zh-short-normalize/find_all_into
+up singles +11.63% +12.15% varied-holdout/han-compound-32/is_match
+up singles +15.39% +15.13% decisions/covered-small/match_ids_into
+up singles +12.33% +13.14% decisions/covered-small/match_ids
+up singles +14.38% +14.73% varied/han-compound-32/find_any
+up singles +9.80% +9.83% mixed-rules/8192-t25-dense/find_any
+up singles +10.05% +10.12% decisions/shift-pair/match_ids_into
+up singles +8.30% +8.34% corpus-dev/zh-short-mixed/find_any
+up singles +7.92% +25.98% mixed-rules/1024-t0-miss/find_all_into
+up singles +8.66% +8.39% corpus-holdout/zh-short-normalize/find_all
+up singles +9.72% +9.97% mixed-rules/32768-t100-sparse/find_any
+
+singles                          fix APIs      CPU     wall  low high
+single                           104  728   -2.16%   -2.21%   75   23
+single find                      104  104   -1.76%   -2.25%   11    1
+single find_all                  104  104   -2.28%   -2.49%    8    2
+single find_all_into             104  104   -2.20%   -2.13%    7    3
+single find_any                  104  104   -2.73%   -2.83%   16    7
+single is_match                  104  104   -1.91%   -2.13%   11    4
+single match_ids                 104  104   -2.60%   -2.20%   11    2
+single match_ids_into            104  104   -1.66%   -1.45%   11    4
+single suite corpus-dev           21  147   -2.68%   -2.82%   21    2
+single suite corpus-holdout       21  147   -3.61%   -3.36%   16    1
+single suite decisions            10   70   +1.53%   +1.49%    2   10
+single suite mixed-rules           4   28   +4.31%   +4.65%    0    6
+single suite varied               24  168   -2.69%   -3.10%   19    2
+single suite varied-holdout       24  168   -2.46%   -2.39%   17    2

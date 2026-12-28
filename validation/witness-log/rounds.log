@@ -1,0 +1,21 @@
+case avg-end anchors checksOld checksNew old drop pOld pNew
+dev 1332.62 4.62 8.62 6.25 0.647 0.469
+holdout 796.62 2.62 4.5 4.5 0.565 0.565
+it-long-midrank 251.83 4.42 5.67 4.92 2.25 1.952
+it-long-infrequent 3358.25 28.42 34.42 37.58 1.025 1.119
+it-long-frequent 62.92 1.5 1.5 1.5 2.384 2.384
+de-long-midrank 235.17 2.65 3.83 3.57 1.627 1.516
+de-long-infrequent 3447.57 17.17 28.7 25.43 0.832 0.738
+de-long-frequent 51.91 1.04 1.04 1.04 2.01 2.01
+fr-long-midrank 447.58 4.75 6.67 6.33 1.489 1.415
+fr-long-infrequent 3767.42 15.5 21.25 19.0 0.564 0.504
+fr-long-frequent 70.25 1.25 1.25 1.25 1.779 1.779
+en-long-midrank 254.92 2.54 3.71 3.38 1.455 1.324
+en-long-infrequent 3540.29 10.17 13.79 15.29 0.39 0.432
+en-long-frequent 53.21 1.0 1.0 1.0 1.879 1.879
+nl-long-midrank 199.53 3.2 3.67 3.33 1.838 1.671
+nl-long-infrequent 3367.47 17.0 38.87 24.0 1.154 0.713
+nl-long-frequent 86.33 1.07 1.07 1.13 1.236 1.313
+es-long-midrank 243.17 3.29 3.58 3.88 1.474 1.594
+es-long-infrequent 2980.46 20.29 25.42 22.67 0.853 0.761
+es-long-frequent 110.96 1.25 1.25 1.25 1.127 1.127

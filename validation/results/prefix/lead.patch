@@ -1,0 +1,25 @@
+diff --git a/matcher_rs/src/search/prefix.rs b/matcher_rs/src/search/prefix.rs
+index 4008f5f..d58b2c1 100644
+--- a/matcher_rs/src/search/prefix.rs
++++ b/matcher_rs/src/search/prefix.rs
+@@ -237,10 +237,10 @@ impl PrefixIndex {
+         let mut pos = 0;
+         // Reserve a complete key at byte 7 and a wide load at byte 6.
+         while pos + (7 + WIDTH).max(6 + 8) <= bytes.len() {
+-            let mut mask = triple_starts(&bytes[pos..]);
++            let word = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+             // Three adjacent scalars expose independent lookups. Byte 8
+             // must be a continuation byte, so this path can consume nine.
+-            if mask == 0x0080_0000_8000_0080 {
++            if word & 0x00f0_0000_f000_00f0 == 0x00e0_0000_e000_00e0 {
+                 let block = &bytes[pos..pos + 6 + WIDTH.max(8)];
+                 let keys = [0, 3, 6].map(|i| probe(&block[i..]));
+                 let tags = keys.map(|key| self.tags_at(key));
+@@ -255,6 +255,7 @@ impl PrefixIndex {
+                 continue;
+             }
+             // For sparse blocks only visit actual starts, in byte order.
++            let mut mask = triple_starts(&bytes[pos..]);
+             while mask != 0 {
+                 let start = pos + mask.trailing_zeros() as usize / 8;
+                 mask &= mask - 1;

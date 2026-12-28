@@ -1,0 +1,6 @@
+set -eu
+git apply -C1 "$s/horizon/partial-log/p5.patch"
+python3 "$l/merge.py"
+rustfmt --edition 2024 matcher_rs/src/search/window.rs matcher_rs/src/query/literals/{first,plain}.rs matcher_rs/tests/unit/search/simd.rs
+git diff -- matcher_rs/src matcher_rs/tests >"$l/combined.patch"
+git diff --check

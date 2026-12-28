@@ -1,0 +1,243 @@
+up singles +12.99% +13.14% mixed-rules/1024-t25-sparse/find_all
+up singles +8.49% +8.47% varied/cyrillic-compound-32/find_any
+up singles +13.20% +12.29% varied-holdout/han-compound-32/find_any
+up singles +12.33% +12.32% mixed-rules/1024-t25-sparse/is_match
+up singles +7.83% +7.71% varied/han-compound-2048/is_match
+up singles +12.98% +13.32% varied/han-compound-32/is_match
+up singles +6.81% +21.25% varied-holdout/mixed-compound-32/find
+up singles +11.42% +11.52% varied/han-compound-2048/find_any
+up singles +12.57% +12.66% varied-holdout/han-compound-32/is_match
+up singles +13.86% +11.75% varied/han-compound-32/find_any
+up singles +16.66% +15.48% corpus-dev/mixed-short-literal-2048/match_ids
+up singles +13.42% +13.28% corpus-holdout/mixed-short-literal-2048/match_ids
+up singles +14.11% +14.27% corpus-holdout/mixed-short-literal-2048/find_all
+up singles +13.35% +13.28% corpus-holdout/mixed-short-literal-2048/find_all_into
+up singles +7.14% +7.20% varied-holdout/ascii-literal-2048/match_ids_into
+up singles +9.06% +9.08% corpus-holdout/mixed-long-literal-2048/find_all_into
+up singles +8.72% +8.76% varied-holdout/cyrillic-compound-32/find_any
+up singles +13.85% +14.90% varied/ascii-literal-2048/match_ids
+up singles +8.51% +8.97% mixed-rules/1024-t25-sparse/find
+up singles +8.71% +10.39% varied/cyrillic-compound-32/is_match
+up batch +16.07% +16.15% batch/split-varied-512/batch_find_any
+up batch +16.87% +16.76% varied-holdout/mixed-compound-32/batch_find
+up batch +4.56% +4.56% batch/raw-direct-mixed-32/batch_is_match
+up batch +5.81% +5.87% decisions/reduced-views/batch_is_match
+up batch +8.09% +5.66% corpus-dev/en-long-literal-32768/batch_find_any
+up batch +7.70% +8.69% batch/raw-direct-short-miss-32/batch_is_match
+up batch +12.94% +13.64% batch/split-varied-32/batch_is_match
+up batch +14.90% +14.90% varied/han-compound-2048/batch_find_any
+up batch +8.02% +7.92% batch/raw-direct-long-late-32/batch_find_any
+up batch +13.87% +17.42% varied/han-fold-2048/batch_find_all
+up batch +16.43% +15.12% batch/raw-direct-long-miss-512/batch_find_any
+up batch +17.96% +18.05% batch/split-varied-32/batch_find_any
+up batch +10.95% +11.04% varied/han-compound-2048/batch_match_ids
+up batch +6.51% +6.55% varied/mixed-compound-2048/batch_find
+up batch +7.18% +7.23% varied-holdout/han-compound-2048/batch_find
+up batch +14.04% +14.04% batch/ascii-long-miss-512/batch_match_ids
+up batch +9.73% +10.01% batch/raw-direct-mixed-32/batch_find_all
+up batch +7.48% +7.53% varied-holdout/ascii-literal-2048/batch_find_any
+up batch +12.49% +12.61% batch/raw-direct-long-early-512/batch_find
+up batch +9.63% +9.52% varied/mixed-fold-32/batch_find
+up batch +15.08% +15.06% batch/split-early-32/batch_is_match
+up batch +22.17% +22.24% batch/split-early-512/batch_find_any
+up batch +6.47% +6.52% corpus-dev/en-long-literal-32768/batch_is_match
+up batch +8.34% +8.52% varied/han-compound-2048/batch_is_match
+up batch +30.97% +31.16% batch/split-early-512/batch_is_match
+up batch +6.94% +6.95% decisions/reduced-views/batch_find_any
+up batch +8.56% +8.50% batch/raw-direct-short-miss-512/batch_find_all
+up batch +15.28% +15.31% varied/han-compound-32/batch_find_any
+up batch +5.56% +7.22% varied/mixed-compound-2048/batch_find_all
+up batch +20.17% +28.44% varied-holdout/han-compound-32/batch_is_match
+up batch +9.13% +9.13% varied/cyrillic-compound-32/batch_find_any
+up batch +4.94% +4.94% varied/mixed-compound-32/batch_find_all
+up batch +25.46% +25.49% batch/split-varied-512/batch_is_match
+up batch +13.90% +21.20% varied-holdout/cyrillic-compound-32/batch_is_match
+up batch +4.33% +4.31% varied-holdout/han-compound-2048/batch_find_all
+up batch +9.87% +10.12% batch/raw-direct-long-miss-32/batch_is_match
+up batch +11.36% +11.12% decisions/stream-pair/batch_match_ids
+up batch +8.28% +8.28% varied-holdout/cyrillic-compound-32/batch_find_any
+up batch +12.94% +11.48% corpus-dev/mixed-medium-literal-2048/batch_find_all
+up batch +12.90% +12.83% batch/raw-direct-long-late-32/batch_find
+up batch +14.26% +15.47% varied/han-compound-32/batch_is_match
+up batch +5.03% +5.10% decisions/shift-pair/batch_is_match
+up batch +15.73% +15.75% batch/split-early-32/batch_find_any
+up batch +5.34% +5.51% varied-holdout/han-compound-2048/batch_find_any
+up batch +7.83% +7.03% decisions/independent-delete/batch_find
+up batch +11.21% +12.38% varied/han-compound-2048/batch_find_all
+up batch +7.69% +8.22% varied/cyrillic-compound-32/batch_is_match
+up batch +4.89% +4.90% varied-holdout/cyrillic-compound-2048/batch_match_ids
+
+singles,batch                    fix APIs      CPU     wall  low high
+batch                            154  770   -1.20%   -1.33%   94   48
+batch batch_find                 154  154   -1.33%   -1.31%   17    7
+batch batch_find_all             154  154   -0.91%   -0.95%   15    8
+batch batch_find_any             154  154   -1.17%   -1.84%   21   14
+batch batch_is_match             154  154   -1.15%   -1.23%   20   15
+batch batch_match_ids            154  154   -1.44%   -1.32%   21    4
+batch suite batch                 50  250   -0.21%   -0.49%   19   18
+batch suite corpus-dev            21  105   -2.94%   -3.25%   22    3
+batch suite corpus-holdout        21  105   -4.16%   -3.79%   24    0
+batch suite decisions             10   50   -0.67%   -0.42%    5    5
+batch suite mixed-rules            4   20   +1.88%   +0.46%    0    0
+batch suite varied                24  120   -0.46%   -0.46%   11   13
+batch suite varied-holdout        24  120   -0.54%   -0.74%   13    9
+single                           104  728   -2.47%   -2.48%   74   20
+single find                      104  104   -0.91%   -1.23%    8    2
+single find_all                  104  104   -1.91%   -1.59%    6    2
+single find_all_into             104  104   -2.97%   -3.17%   11    2
+single find_any                  104  104   -2.57%   -2.68%   14    5
+single is_match                  104  104   -3.12%   -2.53%   14    5
+single match_ids                 104  104   -2.78%   -3.13%   13    3
+single match_ids_into            104  104   -3.01%   -3.01%    8    1
+single suite corpus-dev           21  147   -2.85%   -2.55%   16    1
+single suite corpus-holdout       21  147   -3.67%   -3.56%   20    4
+single suite decisions            10   70   -0.53%   -0.29%    2    0
+single suite mixed-rules           4   28   +3.44%   +3.06%    0    3
+single suite varied               24  168   -2.53%   -2.70%   17    7
+single suite varied-holdout       24  168   -2.77%   -3.05%   19    5
+up fresh +16.56% +17.58% external/en-short-frequent/batch_is_match
+up fresh +8.09% +9.14% external/en-long-large/batch_find_all
+up fresh +10.26% +10.34% external/de-short-logic/is_match
+up fresh +8.72% +8.80% external/de-short-logic/batch_find_any
+up fresh +26.42% +54.00% external/en-short-frequent/batch_find_any
+up fresh +8.11% +8.17% external/en-short-frequent/batch_find
+up fresh-more +12.91% +13.02% external/de-long-mixed/match_ids
+up fresh-more +10.07% +22.88% external/es-short-large/find_any
+up fresh-more +8.22% +8.44% external/de-short-logic/find_any
+up confirm +10.79% +10.89% external/fr-long-large/find
+up confirm +11.74% +11.78% external/fr-long-large/batch_find_all
+up confirm +6.74% +7.58% external/fr-long-norm/find_all_into
+up confirm +4.58% +4.58% external/it-long-mixed-small/find_all_into
+up confirm +6.20% +6.22% external/nl-long-logic/match_ids_into
+up confirm +12.23% +12.31% external/it-long-norm/find
+up confirm +9.62% +9.63% external/nl-long-large/find
+up confirm +7.39% +7.51% external/it-long-mixed-small/batch_find_all
+up confirm +6.79% +6.84% external/it-long-mixed-small/match_ids_into
+up confirm +14.62% +28.82% external/it-long-norm/batch_find
+up confirm +6.21% +6.17% external/it-long-mixed-small/batch_find
+up confirm +8.33% +15.22% external/it-long-mixed-small/find
+up confirm +8.02% +7.96% external/fr-short-large/find
+up confirm +6.83% +17.64% external/fr-short-logic/find
+up confirm +8.97% +8.79% external/fr-long-norm/batch_find_all
+up confirm +11.69% +11.78% external/fr-long-large/batch_find_any
+up confirm +11.95% +23.16% external/it-long-large/batch_find
+
+fresh,fresh-more,confirm,confirm-more  fix APIs      CPU     wall  low high
+batch                            144  720  -24.09%  -25.10%  384   12
+batch batch_find                 144  144  -16.69%  -17.17%   63    4
+batch batch_find_all             144  144  -16.85%  -17.65%   63    4
+batch batch_find_any             144  144  -34.69%  -36.21%   95    3
+batch batch_is_match             144  144  -35.08%  -36.71%   97    1
+batch batch_match_ids            144  144  -14.16%  -14.40%   66    0
+batch family frequent             18   90   -4.98%   -5.04%   26    3
+batch family infrequent           18   90  -36.45%  -37.99%   69    0
+batch family large                18   90   +0.63%   +0.97%    2    4
+batch family logic                18   90   -7.11%   -7.19%   21    1
+batch family midrank              18   90  -13.65%  -14.06%   49    0
+batch family mixed                18   90  -51.12%  -52.92%   85    0
+batch family mixed-small          18   90  -41.07%  -43.52%   80    2
+batch family norm                 18   90  -21.43%  -21.46%   52    2
+batch length long                 48  240  -31.54%  -33.34%  143    8
+batch length medium               48  240  -21.62%  -22.00%  134    0
+batch length short                48  240  -18.46%  -19.19%  107    4
+single                           144 1008  -23.12%  -23.88%  635   14
+single family frequent            18  126   -8.79%   -9.05%   51    0
+single family infrequent          18  126  -29.91%  -31.20%  125    0
+single family large               18  126  -10.16%  -10.77%   27    4
+single family logic               18  126   -4.77%   -4.91%   22    4
+single family midrank             18  126  -18.55%  -18.66%  116    0
+single family mixed               18  126  -46.29%  -47.60%  119    1
+single family mixed-small         18  126  -37.74%  -38.90%  108    3
+single family norm                18  126  -18.06%  -18.51%   67    2
+single find                      144  144  -15.23%  -15.88%   74    6
+single find_all                  144  144  -17.26%  -17.85%   86    0
+single find_all_into             144  144  -17.82%  -18.29%   89    2
+single find_any                  144  144  -36.89%  -37.51%  100    2
+single is_match                  144  144  -38.38%  -40.13%  111    1
+single length long                48  336  -27.36%  -28.53%  190    9
+single length medium              48  336  -19.83%  -20.28%  221    0
+single length short               48  336  -21.96%  -22.61%  224    5
+single match_ids                 144  144  -15.66%  -15.96%   90    1
+single match_ids_into            144  144  -16.01%  -16.64%   85    2
+up matrix-direct +9.26% +10.95% matrix/tiny-hit/find
+up matrix-direct +16.51% +16.55% matrix/saturation-dict-dense/match_ids_into
+up matrix-direct +268.67% +277.18% matrix/raw-sparse-65/is_match
+up matrix-direct +265.92% +266.63% matrix/raw-dense-65/is_match
+up matrix-direct +13.01% +13.07% matrix/state-dict-miss/is_match
+up matrix-direct +6.20% +6.39% matrix/normalize-group-long-early/find_any
+up matrix-direct +29.98% +30.13% matrix/fanout-specialized-hit-256/match_ids_into
+up matrix-direct +6.36% +6.40% matrix/fanout-sparse-1000/match_ids
+up matrix-direct +16.48% +16.72% matrix/saturation-dict-dense/find_all
+up matrix-direct +310.70% +311.84% matrix/raw-sparse-65/find_any
+up matrix-direct +16.98% +16.98% matrix/digit-hit/find_any
+up matrix-direct +8.91% +8.82% matrix/ascii-dict-100000/find_all
+up matrix-direct +6.10% +6.17% matrix/ascii-proof-edge-hit-64/match_ids_into
+up matrix-direct +270.02% +270.61% matrix/raw-dense-65/find_any
+up matrix-direct +8.69% +8.58% matrix/fanout-dense-10000/match_ids
+up matrix-direct +12.62% +12.65% matrix/state-dict-miss/find_any
+up matrix-direct +7.47% +7.47% matrix/shared-anchor-dense/is_match
+up matrix-direct +20.10% +20.05% matrix/fanout-specialized-hit-256/match_ids
+up matrix-direct +10.68% +10.78% matrix/ascii-long-miss/match_ids_into
+up matrix-direct +12.54% +12.52% matrix/normalize-long-uppercase-late/find
+up matrix-direct +10.37% +10.42% matrix/mixed-rule-boundary/find_all_into
+up matrix-direct +17.53% +17.68% matrix/fanout-specialized-empty-256/is_match
+up matrix-direct +6.79% +6.86% matrix/normalize-long-ascii-miss/match_ids_into
+up matrix-direct +8.82% +8.51% matrix/cjk-sparse/match_ids
+up matrix-direct +11.50% +12.01% matrix/romanize-early/match_ids_into
+up matrix-direct +6.64% +6.48% matrix/shared-anchor-dense/find_any
+up matrix-direct +253.64% +254.30% matrix/raw-sparse-64/find_any
+up matrix-direct +20.15% +20.27% matrix/fanout-sparse-1000/match_ids_into
+up matrix-direct +17.20% +17.68% matrix/digit-hit/match_ids_into
+up matrix-direct +256.85% +259.40% matrix/raw-dense-64/find_any
+up matrix-direct +267.36% +269.45% matrix/raw-sparse-64/is_match
+up matrix-direct +246.37% +247.62% matrix/raw-dense-64/is_match
+up matrix-direct +13.41% +13.04% matrix/tiny-hit/find_all_into
+
+matrix-direct                    fix APIs      CPU     wall  low high
+single                            83  581   +1.12%   +1.12%   38   33
+single find                       83   83   -1.90%   -1.85%    4    2
+single find_all                   83   83   -0.04%   -0.02%    4    2
+single find_all_into              83   83   -0.83%   -0.85%    5    2
+single find_any                   83   83   +6.00%   +6.02%    6    8
+single is_match                   83   83   +4.87%   +4.97%   11    7
+single match_ids                  83   83   -0.77%   -0.83%    5    4
+single match_ids_into             83   83   +0.77%   +0.70%    3    8
+single suite matrix               83  581   +1.12%   +1.12%   38   33
+up scripts +11.65% +11.81% external/latin-24-short/is_match
+up scripts +7.67% +6.68% external/latin-24-short/find_any
+
+scripts                          fix APIs      CPU     wall  low high
+single                            24  120   -3.34%   -3.36%   16    2
+single family long                 8   40   -3.76%   -3.81%    9    0
+single family medium               8   40   -4.50%   -4.09%    5    0
+single family short                8   40   -1.75%   -2.17%    2    2
+single find                       24   24   -0.34%   -0.38%    2    0
+single find_all_into              24   24   -5.10%   -3.95%    3    0
+single find_any                   24   24   -3.91%   -4.33%    4    1
+single is_match                   24   24   -5.71%   -6.02%    4    1
+single length 24                  12   60   -4.20%   -3.93%    9    2
+single length 88                  12   60   -2.48%   -2.78%    7    0
+single match_ids_into             24   24   -1.53%   -2.02%    3    0
+up rules-ordinary +25.21% +23.99% external/de-long-choices/match_ids_into
+up rules-ordinary +30.63% +39.13% external/fr-long-choices/is_match
+up rules-ordinary +11.52% +11.49% external/de-long-exceptions/match_ids_into
+up rules-ordinary +10.80% +10.76% external/de-medium-choices/match_ids_into
+up rules-ordinary +16.65% +15.61% external/de-long-topics/match_ids_into
+up rules-ordinary +30.43% +30.46% external/nl-long-choices/is_match
+up rules-ordinary +31.45% +29.91% external/it-long-choices/is_match
+up rules-ordinary +48.39% +48.57% external/de-long-localized/is_match
+up rules-ordinary +41.68% +41.77% external/de-long-choices/is_match
+
+rules-ordinary                   fix APIs      CPU     wall  low high
+single                            72  288  -31.43%  -32.14%  253    9
+single family choices             18   72  -23.34%  -24.13%   53    6
+single family exceptions          18   72  -31.80%  -32.66%   65    1
+single family localized           18   72  -35.21%  -35.77%   67    1
+single family topics              18   72  -34.73%  -35.40%   68    1
+single find                       72   72  -34.60%  -35.18%   67    0
+single find_all_into              72   72  -36.21%  -37.48%   67    0
+single is_match                   72   72  -28.34%  -28.28%   60    5
+single length long                24   96  -20.45%  -21.17%   70    8
+single length medium              24   96  -26.88%  -27.02%   87    1
+single length short               24   96  -44.58%  -45.69%   96    0
+single match_ids_into             72   72  -26.06%  -27.05%   59    4

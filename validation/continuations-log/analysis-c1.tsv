@@ -1,0 +1,33 @@
+mask c1 A/A p90 +4.98 +5.34
+group	fixtures	cells	CPU	wall	lower	higher
+mask:overall	3	15	-26.04%	-26.01%	14	0
+api:is_match	3	3	-31.16%	-31.22%	3	0
+suite:matrix	3	15	-26.04%	-26.01%	14	0
+compound-dense	1	5	-38.45%	-38.47%	4	0
+api:find_any	3	3	-29.28%	-29.20%	3	0
+api:match_ids_into	3	3	-32.71%	-32.45%	3	0
+api:find	3	3	-15.68%	-15.79%	2	0
+api:find_all_into	3	3	-19.85%	-19.96%	3	0
+compound-dense-veto-absent	1	5	-19.32%	-19.19%	5	0
+compound-dense-veto-late	1	5	-18.52%	-18.53%	5	0
+guards c1 A/A p90 +5.17 +5.26
+group	fixtures	cells	CPU	wall	lower	higher
+guards:overall	18	54	+0.68%	+0.26%	1	3
+api:is_match	18	18	+0.04%	-0.47%	1	0
+suite:varied	8	24	+1.28%	+0.37%	0	2
+cyrillic	4	12	+2.90%	+2.65%	0	2
+api:match_ids_into	18	18	-0.52%	-1.04%	0	0
+api:find	18	18	+2.55%	+2.33%	0	3
+ascii	4	12	+0.04%	-0.05%	0	0
+mixed	2	6	+0.22%	-2.37%	0	0
+han	2	6	+3.44%	+3.77%	0	1
+suite:varied-holdout	4	12	+2.19%	+2.51%	0	1
+suite:corpus-dev	3	9	-1.03%	-1.46%	1	0
+bank	2	6	+1.46%	+0.61%	0	0
+en	2	6	-1.58%	-1.60%	0	0
+zh	2	6	-3.10%	-3.02%	1	0
+suite:corpus-holdout	3	9	-1.15%	-1.23%	0	0
+flag	varied/cyrillic-literal-32/find	1	+24.73%	+25.76%
+flag	varied/han-literal-32/find	1	+26.64%	+26.80%
+flag	varied-holdout/cyrillic-literal-32/find	1	+17.88%	+18.04%
+flag	corpus-dev/bank-compound/is_match	0	+15.79%	+16.10%

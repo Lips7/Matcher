@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euxo pipefail
+H=/workspace/scratch/horizon
+cd "$H/row-recheck"
+tag="$1"; width="$2"; variant="$3"; ms="$4"
+shift 4
+base=horizon-rr-base-$width; if [[ $width == native ]]; then base=horizon-plain; fi
+for plan in "$@"; do
+    tool=$H/run; if [[ $plan == rr-* ]]; then tool=$PWD/run; fi
+    "$tool" 2 "$plan" rr-"$plan-$tag-$width" "$base" "horizon-rr-$variant-$width" "$ms" 4 2
+done

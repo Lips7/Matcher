@@ -1,0 +1,285 @@
+
+running 8 tests
+test query::batch::tests::a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan ... ok
+test query::batch::tests::batch_find_resolves_earlier_starts_and_shorter_ties_across_refills ... ok
+test query::batch::tests::find_preserves_native_first_match_and_fallback ... ok
+test query::batch::tests::interleaved_prefix_and_vector_suffix_share_every_crossing_start ... ok
+test query::batch::tests::non_ascii_starts_skip_only_the_prefix_of_each_document ... ok
+test query::batch::tests::pair_windows_choose_rows_only_for_vector_sized_sparse_samples ... ok
+test query::batch::tests::suffix_begins_inside_a_scalar_before_a_crossing_hit ... ok
+test search::window::tests::family_probe ... covered	de-short-frequent	127	0	0	0
+diag	de-short-frequent	32	127	8074	true	0	0	0	0	0	0
+covered	de-short-midrank	127	0	0	0
+diag	de-short-midrank	128	127	8074	true	0	0	0	0	0	0
+covered	de-short-infrequent	127	0	0	0
+diag	de-short-infrequent	128	127	8074	true	0	0	0	0	0	0
+covered	de-medium-frequent	75	0	0	0
+diag	de-medium-frequent	32	75	26245	true	0	0	0	0	0	0
+covered	de-medium-midrank	75	0	0	0
+diag	de-medium-midrank	128	75	26245	true	0	0	0	0	0	0
+covered	de-medium-infrequent	75	0	0	0
+diag	de-medium-infrequent	128	75	26245	true	0	0	0	0	0	0
+covered	de-long-frequent	23	0	0	0
+diag	de-long-frequent	32	23	96194	true	0	0	0	0	0	0
+covered	de-long-midrank	23	0	0	0
+diag	de-long-midrank	128	23	96194	true	0	0	0	0	0	0
+covered	de-long-infrequent	23	0	0	0
+diag	de-long-infrequent	128	23	96194	true	0	0	0	0	0	0
+covered	es-short-frequent	127	0	0	0
+diag	es-short-frequent	32	127	8903	true	16	31	312	0	41	116
+covered	es-short-midrank	127	0	0	0
+diag	es-short-midrank	128	127	8903	true	0	0	0	0	0	0
+covered	es-short-infrequent	127	0	0	0
+diag	es-short-infrequent	128	127	8903	true	0	0	0	0	0	0
+covered	es-medium-frequent	75	8	0	0
+diag	es-medium-frequent	32	75	31296	true	16	0	1196	0	32	67
+covered	es-medium-midrank	75	0	0	0
+diag	es-medium-midrank	128	75	31296	true	0	0	0	0	0	0
+covered	es-medium-infrequent	75	0	0	0
+diag	es-medium-infrequent	128	75	31296	true	0	0	0	0	0	0
+covered	es-long-frequent	24	0	0	0
+diag	es-long-frequent	32	24	101562	true	16	0	3754	0	7	18
+covered	es-long-midrank	24	0	0	0
+diag	es-long-midrank	128	24	101562	true	0	0	0	0	0	0
+covered	es-long-infrequent	24	0	0	0
+diag	es-long-infrequent	128	24	101562	true	0	0	0	0	0	0
+covered	en-short-frequent	127	0	0	0
+diag	en-short-frequent	32	127	6066	true	16	55	182	0	25	77
+covered	en-short-midrank	127	0	0	0
+diag	en-short-midrank	128	127	6066	true	0	0	0	0	0	0
+covered	en-short-infrequent	127	0	0	0
+diag	en-short-infrequent	128	127	6066	true	0	0	0	0	0	0
+covered	en-medium-frequent	75	0	0	0
+diag	en-medium-frequent	32	75	28378	true	16	0	900	0	33	68
+covered	en-medium-midrank	75	0	0	0
+diag	en-medium-midrank	128	75	28378	true	0	0	0	0	0	0
+covered	en-medium-infrequent	75	0	0	0
+diag	en-medium-infrequent	128	75	28378	true	0	0	0	0	0	0
+covered	en-long-frequent	24	0	0	0
+diag	en-long-frequent	32	24	99565	true	16	0	3229	0	11	26
+covered	en-long-midrank	24	0	0	0
+diag	en-long-midrank	128	24	99565	true	0	0	0	0	0	0
+covered	en-long-infrequent	24	0	0	0
+diag	en-long-infrequent	128	24	99565	true	0	0	0	0	0	0
+covered	fr-short-frequent	127	8	0	0
+diag	fr-short-frequent	32	127	8865	true	16	27	242	0	39	93
+covered	fr-short-midrank	127	0	0	0
+diag	fr-short-midrank	128	127	8865	true	0	0	0	0	0	0
+covered	fr-short-infrequent	127	0	0	0
+diag	fr-short-infrequent	128	127	8865	true	0	0	0	0	0	0
+covered	fr-medium-frequent	75	0	0	0
+diag	fr-medium-frequent	32	75	29782	true	16	0	925	0	21	71
+covered	fr-medium-midrank	75	0	0	0
+diag	fr-medium-midrank	128	75	29782	true	0	0	0	0	0	0
+covered	fr-medium-infrequent	75	0	0	0
+diag	fr-medium-infrequent	128	75	29782	true	0	0	0	0	0	0
+covered	fr-long-frequent	12	0	0	0
+diag	fr-long-frequent	32	12	49832	true	16	0	1555	0	5	12
+covered	fr-long-midrank	12	0	0	0
+diag	fr-long-midrank	128	12	49832	true	0	0	0	0	0	0
+covered	fr-long-infrequent	12	0	0	0
+diag	fr-long-infrequent	128	12	49832	true	0	0	0	0	0	0
+covered	it-short-frequent	127	0	32	0
+diag	it-short-frequent	32	127	7786	true	16	30	276	0	50	112
+covered	it-short-midrank	127	0	0	0
+diag	it-short-midrank	128	127	7786	true	0	0	0	0	0	0
+covered	it-short-infrequent	127	0	0	0
+diag	it-short-infrequent	128	127	7786	true	0	0	0	0	0	0
+covered	it-medium-frequent	75	8	0	0
+diag	it-medium-frequent	32	75	28947	true	16	0	1145	0	28	78
+covered	it-medium-midrank	75	0	0	0
+diag	it-medium-midrank	128	75	28947	true	0	0	0	0	0	0
+covered	it-medium-infrequent	75	0	0	0
+diag	it-medium-infrequent	128	75	28947	true	0	0	0	0	0	0
+covered	it-long-frequent	12	0	0	0
+diag	it-long-frequent	32	12	49935	true	16	0	1975	0	5	13
+covered	it-long-midrank	12	0	0	0
+diag	it-long-midrank	128	12	49935	true	0	0	0	0	0	0
+covered	it-long-infrequent	12	0	0	0
+diag	it-long-infrequent	128	12	49935	true	0	0	0	0	0	0
+covered	nl-short-frequent	127	16	0	0
+diag	nl-short-frequent	32	127	8863	true	16	24	269	0	41	103
+covered	nl-short-midrank	127	0	0	0
+diag	nl-short-midrank	128	127	8863	true	0	0	0	0	0	0
+covered	nl-short-infrequent	127	0	0	0
+diag	nl-short-infrequent	128	127	8863	true	0	0	0	0	0	0
+covered	nl-medium-frequent	75	8	0	0
+diag	nl-medium-frequent	32	75	27620	true	16	0	868	0	27	61
+covered	nl-medium-midrank	75	0	0	0
+diag	nl-medium-midrank	128	75	27620	true	0	0	0	0	0	0
+covered	nl-medium-infrequent	75	0	0	0
+diag	nl-medium-infrequent	128	75	27620	true	0	0	0	0	0	0
+covered	nl-long-frequent	15	0	0	0
+diag	nl-long-frequent	32	15	62460	true	16	0	1882	0	6	12
+covered	nl-long-midrank	15	0	0	0
+diag	nl-long-midrank	128	15	62460	true	0	0	0	0	0	0
+covered	nl-long-infrequent	15	0	0	0
+diag	nl-long-infrequent	128	15	62460	true	0	0	0	0	0	0
+covered	es-short-24	127	8	0	0
+diag	es-short-24	24	127	8903	true	16	46	161	0	23	63
+covered	es-medium-24	75	16	32	0
+diag	es-medium-24	24	75	31296	true	16	0	640	0	19	34
+covered	es-short-48	127	0	31	0
+diag	es-short-48	48	127	8903	true	32	66	82	0	12	31
+covered	es-medium-48	75	40	32	64
+diag	es-medium-48	48	75	31296	true	32	2	302	0	9	19
+covered	es-short-80	127	0	0	0
+diag	es-short-80	80	127	8903	true	32	37	188	0	27	62
+covered	es-medium-80	75	8	0	0
+diag	es-medium-80	80	75	31296	true	32	0	675	0	10	40
+covered	fr-short-24	127	0	0	0
+diag	fr-short-24	24	127	8865	true	16	36	187	0	31	73
+covered	fr-medium-24	75	0	32	0
+diag	fr-medium-24	24	75	29782	true	16	0	796	0	16	49
+covered	fr-short-48	127	24	32	64
+diag	fr-short-48	48	127	8865	true	32	71	69	0	9	22
+covered	fr-medium-48	75	32	11	11
+diag	fr-medium-48	48	75	29782	true	32	3	269	0	4	15
+covered	fr-short-80	127	8	32	0
+diag	fr-short-80	80	127	8865	true	32	28	247	0	23	79
+covered	fr-medium-80	75	8	0	0
+diag	fr-medium-80	80	75	29782	true	32	0	1071	0	15	50
+covered	bank-chat-24	256	0	0	0
+diag	bank-chat-24	24	256	14310	true	16	70	511	0	73	214
+covered	en-40-24	96	0	0	0
+diag	en-40-24	24	96	3840	true	16	37	88	0	18	56
+covered	en-128-24	96	16	0	0
+diag	en-128-24	24	96	12288	true	16	5	283	0	20	50
+covered	en-512-24	96	32	64	0
+diag	en-512-24	24	96	49152	true	16	0	1196	0	21	55
+covered	en-mid-24	96	56	64	32
+diag	en-mid-24	24	96	33312	true	16	15	187	0	2	11
+covered	zh-en-24	192	8	0	64
+diag	zh-en-24	24	192	10373	true	16	111	142	0	14	47
+covered	zh-only-24	256	0	0	0
+diag	zh-only-24	24	256	7370	true	0	0	0	0	0	0
+covered	en-triples-24	96	0	0	0
+diag	en-triples-24	24	96	18432	true	0	0	0	0	0	0
+covered	en-short-terms-24	96	0	0	0
+diag	en-short-terms-24	24	96	18432	true	0	0	0	0	0	0
+covered	bank-chat-48	256	0	0	0
+diag	bank-chat-48	48	256	14310	true	32	60	719	0	116	312
+covered	en-40-48	96	0	0	0
+diag	en-40-48	48	96	3840	true	32	29	116	0	20	72
+covered	en-128-48	96	8	0	0
+diag	en-128-48	48	96	12288	true	32	3	390	0	29	73
+covered	en-512-48	96	16	64	0
+diag	en-512-48	48	96	49152	true	32	0	1656	0	34	78
+covered	en-mid-48	96	64	64	32
+diag	en-mid-48	48	96	33312	true	32	3	306	0	3	16
+covered	zh-en-48	192	8	0	64
+diag	zh-en-48	48	192	10373	true	32	106	195	0	23	73
+covered	zh-only-48	256	0	0	0
+diag	zh-only-48	48	256	7370	true	0	0	0	0	0	0
+covered	en-triples-48	96	0	0	0
+diag	en-triples-48	48	96	18432	true	0	0	0	0	0	0
+covered	en-short-terms-48	96	0	0	0
+diag	en-short-terms-48	48	96	18432	true	0	0	0	0	0	0
+covered	bank-chat-80	256	0	0	0
+diag	bank-chat-80	80	256	14310	true	32	53	1149	0	164	498
+covered	en-40-80	96	0	0	0
+diag	en-40-80	80	96	3840	true	32	12	205	0	42	130
+covered	en-128-80	96	0	0	0
+diag	en-128-80	80	96	12288	true	32	0	684	0	41	118
+covered	en-512-80	96	8	32	0
+diag	en-512-80	80	96	49152	true	32	0	2850	3	42	123
+covered	en-mid-80	96	0	0	0
+diag	en-mid-80	80	96	33312	true	0	0	0	0	0	0
+covered	zh-en-80	192	8	0	0
+diag	zh-en-80	80	192	10373	true	32	83	417	0	49	130
+covered	zh-only-80	256	0	0	0
+diag	zh-only-80	80	256	7370	true	0	0	0	0	0	0
+covered	en-triples-80	96	0	0	0
+diag	en-triples-80	80	96	18432	true	0	0	0	0	0	0
+covered	en-short-terms-80	96	0	0	0
+diag	en-short-terms-80	80	96	18432	true	0	0	0	0	0	0
+covered	bank-chat-128	256	0	0	0
+diag	bank-chat-128	128	256	14310	true	0	0	0	0	0	0
+covered	en-40-128	96	0	0	0
+diag	en-40-128	128	96	3840	true	0	0	0	0	0	0
+covered	en-128-128	96	0	0	0
+diag	en-128-128	128	96	12288	true	0	0	0	0	0	0
+covered	en-512-128	96	0	0	0
+diag	en-512-128	128	96	49152	true	0	0	0	0	0	0
+covered	en-mid-128	96	0	0	0
+diag	en-mid-128	128	96	33312	true	0	0	0	0	0	0
+covered	zh-en-128	192	0	0	0
+diag	zh-en-128	128	192	10373	true	0	0	0	0	0	0
+covered	zh-only-128	256	0	0	0
+diag	zh-only-128	128	256	7370	false	0	0	0	0	0	0
+covered	en-triples-128	96	0	0	0
+diag	en-triples-128	128	96	18432	true	0	0	0	0	0	0
+covered	en-short-terms-128	96	0	0	0
+diag	en-short-terms-128	128	96	18432	true	0	0	0	0	0	0
+covered	plain-21-32	64	0	0	0
+diag	plain-21-32	32	64	1344	true	16	64	0	0	0	0
+covered	initial-21-32	64	0	0	0
+diag	initial-21-32	32	64	1344	true	16	64	0	0	0	0
+covered	dense-21-32	64	0	0	0
+diag	dense-21-32	32	64	1344	true	16	64	0	0	0	0
+covered	plain-50-32	64	0	0	0
+diag	plain-50-32	32	64	3200	true	16	41	32	0	3	13
+covered	initial-50-32	64	0	0	0
+diag	initial-50-32	32	64	3200	true	16	0	96	0	67	77
+covered	dense-50-32	64	0	0	0
+diag	dense-50-32	32	64	3200	true	16	0	530	0	108	266
+covered	plain-389-32	64	40	64	0
+diag	plain-389-32	32	64	24896	true	16	1	203	0	6	13
+covered	initial-389-32	64	0	0	0
+diag	initial-389-32	32	64	24896	true	16	0	265	0	68	75
+covered	dense-389-32	64	0	0	0
+diag	dense-389-32	32	64	24896	true	16	0	4158	64	108	266
+covered	end-389-32	64	40	64	0
+diag	end-389-32	32	64	24896	true	16	0	265	0	6	13
+covered	skew-389-32	64	0	0	0
+diag	skew-389-32	32	64	4120	true	16	56	28	0	0	3
+covered	mixed-389-32	64	0	0	0
+diag	mixed-389-32	32	64	24896	true	16	1	2061	32	58	133
+covered	prefix-389-32	64	40	64	0
+diag	prefix-389-32	32	64	24896	true	16	0	3174	64	6	13
+covered	parallel-389-32	64	0	0	0
+diag	parallel-389-32	32	64	7280	true	16	48	60	0	7	10
+covered	near-389-32	64	0	0	0
+diag	near-389-32	32	64	24896	true	16	0	4004	64	106	258
+covered	cluster-389-32	64	16	32	0
+diag	cluster-389-32	32	64	24896	true	16	1	2180	32	56	139
+covered	noise-389-32	64	0	0	0
+diag	noise-389-32	32	64	24896	true	16	0	261	0	64	71
+covered	plain-21-128	64	0	0	0
+diag	plain-21-128	128	64	1344	true	0	0	0	0	0	0
+covered	initial-21-128	64	0	0	0
+diag	initial-21-128	128	64	1344	true	0	0	0	0	0	0
+covered	dense-21-128	64	0	0	0
+diag	dense-21-128	128	64	1344	true	0	0	0	0	0	0
+covered	plain-50-128	64	0	0	0
+diag	plain-50-128	128	64	3200	true	0	0	0	0	0	0
+covered	initial-50-128	64	0	0	0
+diag	initial-50-128	128	64	3200	true	0	0	0	0	0	0
+covered	dense-50-128	64	0	0	0
+diag	dense-50-128	128	64	3200	true	0	0	0	0	0	0
+covered	plain-389-128	64	0	0	0
+diag	plain-389-128	128	64	24896	true	0	0	0	0	0	0
+covered	initial-389-128	64	0	0	0
+diag	initial-389-128	128	64	24896	true	0	0	0	0	0	0
+covered	dense-389-128	64	0	0	0
+diag	dense-389-128	128	64	24896	true	0	0	0	0	0	0
+covered	end-389-128	64	0	0	0
+diag	end-389-128	128	64	24896	true	0	0	0	0	0	0
+covered	skew-389-128	64	0	0	0
+diag	skew-389-128	128	64	4120	true	0	0	0	0	0	0
+covered	mixed-389-128	64	0	0	0
+diag	mixed-389-128	128	64	24896	true	0	0	0	0	0	0
+covered	prefix-389-128	64	0	0	0
+diag	prefix-389-128	128	64	24896	true	0	0	0	0	0	0
+covered	parallel-389-128	64	0	0	0
+diag	parallel-389-128	128	64	7280	true	0	0	0	0	0	0
+covered	near-389-128	64	0	0	0
+diag	near-389-128	128	64	24896	true	0	0	0	0	0	0
+covered	cluster-389-128	64	0	0	0
+diag	cluster-389-128	128	64	24896	true	0	0	0	0	0	0
+covered	noise-389-128	64	0	0	0
+diag	noise-389-128	128	64	24896	true	0	0	0	0	0	0
+ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 222 filtered out; finished in 1.04s
+

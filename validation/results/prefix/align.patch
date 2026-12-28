@@ -1,0 +1,23 @@
+diff --git a/matcher_rs/src/search/prefix.rs b/matcher_rs/src/search/prefix.rs
+index 4008f5f..6f2d6d0 100644
+--- a/matcher_rs/src/search/prefix.rs
++++ b/matcher_rs/src/search/prefix.rs
+@@ -254,6 +254,9 @@ impl PrefixIndex {
+                 pos += 9;
+                 continue;
+             }
++            // A lead in byte six or seven consumes one or two bytes in the
++            // next block. Resume at the scalar boundary to expose whole runs.
++            let next = pos + 8 + ((mask >> 55) & 1) as usize + ((mask >> 63) as usize * 2);
+             // For sparse blocks only visit actual starts, in byte order.
+             while mask != 0 {
+                 let start = pos + mask.trailing_zeros() as usize / 8;
+@@ -264,7 +267,7 @@ impl PrefixIndex {
+                     verify(start, key, tags)?;
+                 }
+             }
+-            pos += 8;
++            pos = next;
+         }
+         while pos + WIDTH <= bytes.len() {
+             if bytes[pos] >> 4 == 14 {

@@ -1,0 +1,4 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/multi-4-late/match_ids_into	+0.09%	2.34%	6/12	-0.01%	6/12	1703.64	1666.43	1.00
+external/multi-48-repeat/match_ids_into	-0.01%	1.52%	6/12	-0.85%	5/12	2421.83	2775.75	1.00
+external/multi-16-repeat/match_ids_into	+0.43%	2.04%	5/12	-0.49%	4/12	1057.97	1060.44	1.00

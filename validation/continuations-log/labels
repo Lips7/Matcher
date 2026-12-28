@@ -1,0 +1,55 @@
+mask aa fenced 6 6 2
+mask c1 horizon-c1 6 6 2
+guards aa fenced
+guards c1 horizon-c1
+mask c2 horizon-c2 6 6 2
+guards c2 horizon-c2
+bursts aa fenced
+bursts c2 horizon-c2
+decoys aa fenced
+decoys c2 horizon-c2
+scripts aa fenced
+scripts c2 horizon-c2
+wordchecks aa fenced
+wordchecks c2 horizon-c2
+mask c3 horizon-c3 6 6 2
+guards c3 horizon-c3
+family aa fenced 3 3 2
+family c2 horizon-c2 3 3 2
+proof aa fenced 3 3 2
+proof c2 horizon-c2 3 3 2
+family c3 horizon-c3 3 3 2
+proof c3 horizon-c3 3 3 2
+bursts c3 horizon-c3
+decoys c3 horizon-c3
+scripts c3 horizon-c3
+wordchecks c3 horizon-c3
+corpora aa fenced 3 3 2
+corpora c3 horizon-c3 3 3 2
+mask c4 horizon-c4 6 6 2
+guards c4 horizon-c4
+bursts c4 horizon-c4
+decoys c4 horizon-c4
+scripts c4 horizon-c4
+family c4 horizon-c4 3 3 2
+proof c4 horizon-c4 3 3 2
+wordchecks c4 horizon-c4
+corpora c4 horizon-c4 3 3 2
+previous aa flowcurrent 7 4 3 flowcurrent
+previous c4 horizon-c4 7 4 3 flowcurrent
+bursts-check aa fenced 7 4 3
+bursts-check c4 horizon-c4 7 4 3
+corpora-check aa fenced 7 4 3
+corpora-check c4 horizon-c4 7 4 3
+decoys-check aa fenced 7 4 3
+decoys-check c4 horizon-c4 7 4 3
+family-check aa fenced 7 4 3
+family-check c4 horizon-c4 7 4 3
+guards-check aa fenced 7 4 3
+guards-check c4 horizon-c4 7 4 3
+proof-check aa fenced 7 4 3
+proof-check c4 horizon-c4 7 4 3
+scripts-check aa fenced 7 4 3
+scripts-check c4 horizon-c4 7 4 3
+wordchecks-check aa fenced 7 4 3
+wordchecks-check c4 horizon-c4 7 4 3

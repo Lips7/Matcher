@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; H=$s/horizon; F=$s/flow; r=$H/results/work;name=$1
+git -C /workspace/Matcher worktree add --detach "$H/instrument-$name" "$2"
+cd "$H/instrument-$name"
+if [[ -n ${3-} ]];then git apply "$3";fi
+git apply "$F/kit/extended.patch"
+bash "$r/collect" "$name" > "$r/$name.log" 2>&1 || { tail -24 "$r/$name.log";exit 1; }
+tail -15 "$r/$name.log"

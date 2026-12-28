@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD f28a9db)
+HEAD is now at f28a9db Deliver local anchor proofs when their positive conditions are complete
+[2026-12-28T15:56:10Z] arm SHA=f28a9db08d939df5cc781d44e466ee715c200334
+passed=433 failed=0 ignored=1
+[2026-12-28T16:02:33Z] wasm-simd SHA=f28a9db08d939df5cc781d44e466ee715c200334 RUSTFLAGS=-C target-feature=+simd128
+passed=232 failed=0 ignored=1
+[2026-12-28T16:03:11Z] wasm-scalar SHA=f28a9db08d939df5cc781d44e466ee715c200334 RUSTFLAGS=-C target-feature=-simd128
+passed=232 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for f28a9db08d939df5cc781d44e466ee715c200334; logs: /workspace/scratch/research/meter/logs/f28a9db

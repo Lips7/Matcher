@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+for p in hold-order arch-order arch-core;do
+ case $p in
+  hold-order) grep -hE 'norm/(find|batch_find)$' "$H"/plans/hold-{single,batch}.txt > "$H/plans/$p.txt";;
+  arch-order) cat "$H"/architect/{first,batch}.txt >"$H/plans/$p.txt";;
+  arch-core) cp "$H/architect/core.txt" "$H/plans/$p.txt";;
+ esac
+ "$H/run" 4 "$p" "$p-order-aa" horizon-delivery horizon-delivery 5
+ "$H/run" 4 "$p" "$p-order" horizon-delivery horizon-order 5
+done

@@ -1,0 +1,10 @@
+set -eu
+python3 "$l/conservative.py"
+git restore matcher_rs/src matcher_rs/tests
+git apply "$l/conservative.patch"
+git diff --check
+cmp "$l/conservative.patch" <(git diff -- matcher_rs/src matcher_rs/tests)
+bash "$l/build" 11 near
+bash "$l/run" positions-safe fencedext horizon-w11 positions 4 2
+export CARGO_TARGET_DIR=$s/gap-target
+cargo test --locked -p matcher_rs --lib search:: >"$l/11.test" 2>&1

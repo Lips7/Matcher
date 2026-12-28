@@ -1,0 +1,12 @@
+external/fr-long-frequent/batch_find_any
+external/fr-long-large/batch_find_any
+external/fr-medium-frequent/batch_find
+external/fr-short-frequent/batch_is_match
+external/it-long-frequent/find
+external/it-long-large/batch_find_any
+external/it-long-large/batch_is_match
+external/it-short-frequent/batch_is_match
+external/it-short-midrank/batch_is_match
+external/nl-long-frequent/batch_find
+external/nl-long-large/batch_is_match
+external/nl-short-midrank/batch_is_match

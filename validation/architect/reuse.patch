@@ -1,0 +1,35 @@
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -326,6 +326,32 @@
+                 );
+                 continue;
+             }
++            // A folded index can settle the prefix before classifying the
++            // whole input. On a miss keep only possible crossing starts.
++            if group.ascii_folded
++                && group.pipeline == Transform::NORMALIZE
++                && (4 * PREFIX_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
++                && !text.is_ascii()
++            {
++                let cut = text.floor_char_boundary(PREFIX_BYTES);
++                let (prefix, rest) = text.split_at(cut);
++                if crate::views::only_ascii_case_changes(prefix) {
++                    let width = group.index.max_pattern_len();
++                    if let Some(hit) = group.index.earliest_pattern(prefix)
++                        && (hit.start == 0 || hit.start + width <= cut)
++                    {
++                        consider(hit.pattern, hit.start..hit.end);
++                        continue;
++                    }
++                    if crate::views::only_ascii_case_changes(rest) {
++                        let from = text.ceil_char_boundary(cut.saturating_sub(width - 1));
++                        if let Some(hit) = group.index.earliest_pattern(&text[from..]) {
++                            consider(hit.pattern, from + hit.start..from + hit.end);
++                        }
++                        continue;
++                    }
++                }
++            }
+             let pipeline = group.search_pipeline(text);
+             // Only probe when a full projection remains. Streaming and
+             // shift scans already stop early. The longer-input path above

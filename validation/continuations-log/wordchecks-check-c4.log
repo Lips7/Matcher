@@ -1,0 +1,11 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+matrix/ascii-proof-edge-miss-64/is_match	-1.54%	2.24%	7/12	+1.72%	8/12	14.98	15.03	1.00
+matrix/romanize-miss/match_ids_into	+13.99%	1.60%	0/12	-12.25%	0/12	28986.28	32924.01	1.00
+matrix/romanize-miss/is_match	+14.70%	1.33%	1/12	-12.84%	1/12	29930.34	34132.81	1.00
+matrix/romanize-late/match_ids_into	+14.98%	3.68%	2/12	-12.99%	2/12	29389.89	34021.26	1.00
+matrix/normalize-unicode-expanded-late/match_ids_into	+1.11%	7.69%	5/12	-1.01%	5/12	5134.80	5512.13	1.00
+matrix/cjk-dict-10000/is_match	+1.79%	5.38%	5/12	-1.67%	5/12	61.96	62.27	1.00
+matrix/romanize-late/is_match	+24.75%	7.05%	0/12	-19.79%	0/12	51300.69	62351.29	1.00
+matrix/romanize-middle/is_match	-0.08%	0.73%	8/12	+0.07%	8/12	14631.04	14647.95	1.00
+matrix/raw-sparse-64/match_ids_into	+1.72%	3.57%	3/12	-1.73%	4/12	7701.17	7790.58	1.00
+matrix/raw-dense-64/is_match	+2.07%	2.72%	5/12	-2.03%	5/12	13.57	13.93	1.00

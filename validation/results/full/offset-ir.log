@@ -1,0 +1,8 @@
+horizon-offset varied 312
+horizon-offset corpus-dev 273
+horizon-offset holdout 273
+horizon-offset varheld 312
+horizon-offset matrix 664
+horizon-offset decisions 130
+horizon-offset mixed-rules 52
+horizon-offset batch 250

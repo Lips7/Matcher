@@ -1,0 +1,8 @@
+memory-horizon-offset first 2202 182144 182144
+memory-horizon-offset fresh 2488 342504 342504
+memory-horizon-offset fresh-reuse 0 0 0
+memory-horizon-offset reuse 0 0 0
+memory-horizon-start first 2202 182144 182144
+memory-horizon-start fresh 2495 345929 345929
+memory-horizon-start fresh-reuse 0 0 0
+memory-horizon-start reuse 0 0 0

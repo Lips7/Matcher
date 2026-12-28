@@ -1,0 +1,68 @@
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index bca553c..f57adb6 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -36,12 +36,17 @@ impl Count {
+ pub(super) struct Ids {
+     proved: Bitmap,
+     nominations: Vec<usize>,
++    // A rule without vetoes can finish on a fact that was not its
++    // nomination. Remember one last missing fact, keeping all nominees
++    // for the complete scan if another rule takes its place.
++    waiting: Option<(usize, usize)>,
+ }
+ 
+ impl Ids {
+     pub(super) fn clear(&mut self) {
+         self.proved.begin(0);
+         self.nominations.clear();
++        self.waiting = None;
+     }
+ 
+     #[inline]
+@@ -52,21 +57,38 @@ impl Ids {
+         witness: bool,
+     ) -> ControlFlow<usize> {
+         let facts = &compiled.facts;
+-        if !self.proved.mark_growing(fact) || !facts.nominates(fact) {
++        if !self.proved.mark_growing(fact) {
++            return ControlFlow::Continue(());
++        }
++        if witness
++            && let Some((missing, id)) = self.waiting
++            && missing == fact
++        {
++            return ControlFlow::Break(id);
++        }
++        if !facts.nominates(fact) {
+             return ControlFlow::Continue(());
+         }
+         if witness {
+             let rules = compiled.general_rules();
+             for id in facts.nominees(fact) {
+                 let rule = &rules[id];
+-                if !rule.has_negative
+-                    && (rule.positive == 1
+-                        || facts.conditions(rules, id)[1..]
+-                            .iter()
+-                            .all(|&f| self.proved.contains(f)))
+-                {
++                if rule.has_negative {
++                    continue;
++                }
++                if rule.positive == 1 {
+                     return ControlFlow::Break(id);
+                 }
++                let mut missing = facts.conditions(rules, id)[1..]
++                    .iter()
++                    .copied()
++                    .filter(|&f| !self.proved.contains(f));
++                let Some(need) = missing.next() else {
++                    return ControlFlow::Break(id);
++                };
++                if missing.next().is_none() {
++                    self.waiting = Some((need, id));
++                }
+             }
+         }
+         self.nominations.push(fact);

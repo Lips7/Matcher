@@ -1,0 +1,25 @@
+2266 matching rows including units and proofs
+batch all 154 770 -0.90% -0.01%
+batch batch 50 250 -0.08% -0.02%
+batch corpus-dev 21 105 -1.77% -0.76%
+batch decisions 10 50 -0.13% -0.00%
+batch holdout 21 105 -1.86% -0.69%
+batch mixed-rules 4 20 +2.57% +2.77%
+batch varheld 24 120 -1.62% -0.01%
+batch varied 24 120 -1.18% -0.00%
+build all 187 187 +0.07% +0.00%
+build corpus-dev 21 21 -0.08% +0.00%
+build decisions 10 10 -0.05% -0.02%
+build holdout 21 21 -0.08% +0.00%
+build matrix 83 83 -0.05% -0.02%
+build mixed-rules 4 4 -0.20% -0.14%
+build varheld 24 24 +0.41% +0.18%
+build varied 24 24 +0.53% +0.30%
+single all 187 1309 -0.25% -0.03%
+single corpus-dev 21 147 -1.75% -0.59%
+single decisions 10 70 -0.17% -0.00%
+single holdout 21 147 -1.82% -0.53%
+single matrix 83 581 +1.19% -0.04%
+single mixed-rules 4 28 +2.03% +2.19%
+single varheld 24 168 -1.71% -0.05%
+single varied 24 168 -1.40% -0.02%

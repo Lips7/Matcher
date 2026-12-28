@@ -1,0 +1,16 @@
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized] target(s) in 2m 20s
+     Running unittests src/lib.rs (/workspace/scratch/horizon/critical/target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 3 tests
+test compiler::input::tests::critical_joint_scopes ... 1280 scope checks
+ok
+test search::simd::tests::critical_guarded_last_page ... ok
+test search::window::tests::critical_complete_witnesses ... cpu rows 64 mul 254 ready {64: 13} cases 7800 fallbacks 107 32..67 bytes 963
+cpu rows 32 mul 1 ready {16: 3, 32: 4} cases 4200 fallbacks 199 32..67 bytes 520
+cpu rows 16 mul 1 ready {16: 3} cases 1800 fallbacks 55 32..67 bytes 232
+cpu rows 16 mul 253 ready {16: 3} cases 1800 fallbacks 50 32..67 bytes 232
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 228 filtered out; finished in 2.30s
+

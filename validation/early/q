@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+E=/workspace/scratch/horizon/early
+n=$1;shift
+for plan in "$@"; do
+if [ ! -s "$E/${TAG:-}aa-$plan.tsv" ]; then bash "$E/m" aa "$plan"; fi
+bash "$E/m" "$n" "$plan"
+done

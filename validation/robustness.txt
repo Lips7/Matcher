@@ -1,0 +1,15 @@
+Exclude complete blocks when any sample has wall > 1.15 CPU. Require >=2 blocks in each pair.
+Selection can change the workload. Compare the same cells with and without filtering.
+panel mode kept total all_CPU all_wall common_CPU common_wall filtered_CPU filtered_wall
+built-in batch 765 770 -1.03% -0.97% -1.01% -0.93% -1.04% -1.05%
+built-in single 711 728 -2.59% -2.55% -2.60% -2.57% -2.56% -2.58%
+six batch 698 720 -25.51% -26.20% -22.37% -22.76% -22.31% -22.37%
+six single 992 1008 -24.55% -24.92% -23.51% -23.69% -23.47% -23.53%
+three batch 349 360 -27.60% -28.47% -23.59% -24.09% -23.67% -23.74%
+three build 72 72 -15.48% -15.83% -15.48% -15.83% -15.42% -15.41%
+three single 496 504 -26.79% -27.43% -24.18% -24.58% -24.17% -24.24%
+four batch 24 24 -23.32% -23.41% -23.32% -23.41% -23.31% -23.33%
+four single 96 96 -18.41% -18.51% -18.41% -18.51% -18.54% -18.60%
+rules single 285 288 -34.45% -35.15% -34.51% -35.08% -34.51% -34.61%
+scripts single 120 120 -2.45% -2.08% -2.45% -2.08% -2.23% -2.25%
+matrix single 578 581 +1.96% +2.00% +1.78% +1.83% +1.75% +1.75%

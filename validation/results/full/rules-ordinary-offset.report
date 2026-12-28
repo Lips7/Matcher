@@ -1,0 +1,20 @@
+up rules-ordinary +32.18% +32.18% external/fr-long-choices/is_match
+up rules-ordinary +34.94% +35.01% external/nl-long-choices/is_match
+up rules-ordinary +34.33% +36.40% external/it-long-choices/is_match
+up rules-ordinary +28.00% +28.05% external/de-long-choices/is_match
+up rules-ordinary +15.57% +15.54% external/es-long-choices/is_match
+up rules-ordinary +13.23% +18.48% external/en-medium-choices/is_match
+
+rules-ordinary                   fix APIs      CPU     wall  low high
+single                            72  288  -34.02%  -34.24%  264    6
+single family choices             18   72  -24.96%  -24.99%   56    6
+single family exceptions          18   72  -34.34%  -34.41%   70    0
+single family localized           18   72  -38.38%  -38.81%   70    0
+single family topics              18   72  -37.56%  -37.87%   68    0
+single find                       72   72  -37.55%  -37.81%   69    0
+single find_all_into              72   72  -38.66%  -38.75%   69    0
+single is_match                   72   72  -29.93%  -30.00%   62    6
+single length long                24   96  -26.67%  -26.66%   79    5
+single length medium              24   96  -28.27%  -28.50%   89    1
+single length short               24   96  -45.38%  -45.76%   96    0
+single match_ids_into             72   72  -29.36%  -29.85%   64    0

@@ -1,0 +1,8 @@
+external/it-medium-frequent/batch_is_match
+external/it-short-logic/batch_is_match
+external/it-short-logic/batch_match_ids
+external/it-short-logic/match_ids_into
+external/nl-long-large/is_match
+external/nl-long-norm/batch_find
+external/nl-long-norm/find
+external/nl-medium-infrequent/batch_find

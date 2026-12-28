@@ -1,0 +1,56 @@
++ cd /workspace/scratch/horizon/row-recheck
++ for variant in "$@"
++ cd base
++ /workspace/scratch/batchlab/build horizon-rr-base-native horizon/row-recheck/target profile
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.4
+   Compiling serde_core v1.0.230
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/row-recheck/base/matcher_rs)
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling aho-corasick v1.1.5
+    Finished `bench` profile [optimized] target(s) in 1m 07s
++ for variant in "$@"
++ cd row
++ /workspace/scratch/batchlab/build horizon-rr-row-native horizon/row-recheck/target profile
+    Blocking waiting for file lock on package cache
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/row-recheck/row/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 25.26s
++ cd /workspace/scratch/horizon/row-recheck
++ for variant in "$@"
++ cd base
++ /workspace/scratch/batchlab/build horizon-rr-base-avx2 horizon/row-recheck/target profile
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/row-recheck/base/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 52.97s
++ for variant in "$@"
++ cd row
++ /workspace/scratch/batchlab/build horizon-rr-row-avx2 horizon/row-recheck/target profile
+    Finished `bench` profile [optimized] target(s) in 0.02s
++ cd /workspace/scratch/horizon/row-recheck
++ for variant in "$@"
++ touch row/matcher_rs/src/lib.rs row/matcher_rs/benches/profile.rs
++ cd row
++ /workspace/scratch/batchlab/build horizon-rr-row-rebuilt horizon/row-recheck/target profile
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/row-recheck/row/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 51.94s
++ cd /workspace/scratch/horizon/row-recheck
++ for variant in "$@"
++ touch row/matcher_rs/src/lib.rs row/matcher_rs/benches/profile.rs
++ cd row
++ /workspace/scratch/batchlab/build horizon-rr-row-compiled horizon/row-recheck/target profile
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/row-recheck/row/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 06s
++ cd /workspace/scratch/horizon/row-recheck
++ for variant in "$@"
++ touch pick/matcher_rs/src/lib.rs pick/matcher_rs/benches/profile.rs
++ cd pick
++ /workspace/scratch/batchlab/build horizon-rr-pick-native horizon/row-recheck/target profile
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/row-recheck/pick/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 20s
++ cd /workspace/scratch/horizon/row-recheck
++ for variant in "$@"
++ touch pick/matcher_rs/src/lib.rs pick/matcher_rs/benches/profile.rs
++ cd pick
++ /workspace/scratch/batchlab/build horizon-rr-pick-avx2 horizon/row-recheck/target profile
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/row-recheck/pick/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 16s

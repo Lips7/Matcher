@@ -1,0 +1,3 @@
+A/A p90 factors	CPU 1.0509	wall 1.1112
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	105	105	-26.20%	-27.21%	60	0	45

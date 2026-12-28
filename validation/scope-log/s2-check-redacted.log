@@ -1,0 +1,61 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/scope/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 15.47s
+     Running unittests src/lib.rs (/workspace/scratch/scan-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 25 tests
+test compiler::input::tests::ascii_can_rule_out_every_group ... ok
+test compiler::input::tests::ascii_views_preserve_companions_alternatives_and_ties ... ok
+test compiler::input::tests::counts_use_one_view_for_the_minimum_and_either_for_overflow ... ok
+test compiler::input::tests::deleted_expansions_preserve_folds_on_both_sides_of_a_witness_prefix ... ok
+test compiler::input::tests::deleted_expansions_supply_ordinary_proofs_and_late_vetoes ... ok
+test compiler::input::tests::deletion_cannot_discard_punctuation_or_word_boundaries ... ok
+test compiler::input::tests::deletion_with_other_folds_does_not_imply_normalization ... ok
+test compiler::input::tests::external_mixed_scope_oracle ... [text omitted]
+MISSING de-medium-mixed 70 [text omitted]
+MISSING de-long-mixed 8 [text omitted]
+MISSING de-long-mixed 9 [text omitted]
+MISSING de-long-mixed 9 [text omitted]
+33 joint fixtures, 2644 checked docs and 4 disagreements with separate raw and transformed matchers
+
+thread 'compiler::input::tests::external_mixed_scope_oracle' (395342) panicked at matcher_rs/src/compiler/../../tests/unit/compiler/input.rs:794:5:
+assertion `left == right` failed
+  left: 4
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test compiler::input::tests::filter_requires_a_witness_in_any_eligible_view ... ok
+test compiler::input::tests::identical_guarded_conditions_share_the_folded_scan_without_crossing_scopes ... 
+thread 'compiler::input::tests::identical_guarded_conditions_share_the_folded_scan_without_crossing_scopes' (395364) panicked at matcher_rs/src/compiler/../../tests/unit/compiler/input.rs:727:5:
+assertion failed: both.compiled.joint_fold().is_some()
+FAILED
+test compiler::input::tests::joint_fold_allows_either_term_order_but_waits_for_vetoes ... 
+thread 'compiler::input::tests::joint_fold_allows_either_term_order_but_waits_for_vetoes' (395365) panicked at matcher_rs/src/compiler/../../tests/unit/compiler/input.rs:701:9:
+assertion `left == right` failed
+  left: None
+ right: Some(21)
+FAILED
+test compiler::input::tests::joint_fold_excludes_token_spacing_and_companion_views ... ok
+test compiler::input::tests::joint_fold_keeps_raw_guards_counts_and_vetoes_on_the_source ... ok
+test compiler::input::tests::joint_fold_matches_independent_scalar_pipelines ... ok
+test compiler::input::tests::joint_fold_rejects_unstable_raw_alternatives_and_vetoes ... ok
+test compiler::input::tests::joint_fold_restarts_counts_and_defers_guards_at_witness_cuts ... ok
+test compiler::input::tests::keep_separate_groups_for_direct_and_high_fanout_terms ... ok
+test compiler::input::tests::later_stages_can_create_requirements_and_vetoes ... ok
+test compiler::input::tests::non_ascii_terms_keep_barriers_until_a_stage_really_removes_them ... ok
+test compiler::input::tests::raw_mask_proves_conjunctions_but_waits_for_generated_vetoes ... ok
+test compiler::input::tests::same_terms_in_different_scopes_keep_independent_ranges_and_vetoes ... ok
+test compiler::input::tests::shared_fact_with_private_anchors_retains_the_local_plan ... ok
+test compiler::input::tests::shared_normalization_check_preserves_prefixes_and_ties ... ok
+test compiler::input::tests::stable_raw_terms_only_prove_positive_witnesses ... ok
+test compiler::input::tests::unicode_views_keep_active_stages_and_fall_back_on_generated_changes ... ok
+
+failures:
+
+failures:
+    compiler::input::tests::external_mixed_scope_oracle
+    compiler::input::tests::identical_guarded_conditions_share_the_folded_scan_without_crossing_scopes
+    compiler::input::tests::joint_fold_allows_either_term_order_but_waits_for_vetoes
+
+test result: FAILED. 22 passed; 3 failed; 0 ignored; 0 measured; 201 filtered out; finished in 0.70s
+
+error: test failed, to rerun pass `-p matcher_rs --lib`

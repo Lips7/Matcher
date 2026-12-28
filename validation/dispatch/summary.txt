@@ -1,0 +1,113 @@
+Panel                       cells      CPU     wall  low high
+flags drift 8.96% 11.05%
+change flags batch/normalize-ascii-short-32/batch_find -13.35% -13.75% -1
+change flags decisions/shift-pair/match_ids_into -25.11% -25.21% -1
+change flags batch/short-miss-512/batch_find -9.22% -5.42% 0
+change flags decisions/stream-pair/batch_find -12.77% -12.91% -1
+change flags decisions/shift-pair/batch_match_ids -10.49% -6.59% 0
+change flags decisions/shift-pair/find -11.22% -11.32% -1
+change flags decisions/shift-pair/batch_find -11.29% -9.30% 0
+change flags batch/short-hit-512/batch_find -10.10% -10.20% 0
+change flags batch/normalize-ascii-short-512/batch_find -12.13% -11.56% 0
+change flags corpus-holdout/zh-short-normalize/batch_match_ids -10.82% -11.00% 0
+singles drift 3.78% 4.53%
+higher singles varied-holdout/mixed-fold-32/find +7.40% +7.40% 1
+change singles corpus-dev/bank-normalize/find -13.34% -13.38% 0
+higher singles varied/mixed-compound-2048/find +8.70% +6.85% 1
+higher singles varied/mixed-fold-2048/find +7.12% +7.39% 1
+change singles varied-holdout/mixed-compound-2048/find_all_into +15.19% +15.20% 0
+higher singles decisions/independent-delete/find +6.10% +5.79% 1
+change singles mixed-rules/1024-t0-miss/is_match -9.37% -9.37% -1
+batch drift 3.74% 4.22%
+higher batch varied-holdout/mixed-fold-32/batch_find +6.52% +6.58% 1
+change batch batch/short-miss-512/batch_find_all -10.41% -10.44% -1
+higher batch varied-holdout/mixed-compound-2048/batch_find +5.65% +6.91% 1
+change batch mixed-rules/32768-t100-sparse/batch_find_any -10.05% -9.89% 0
+higher batch varied/mixed-fold-2048/batch_find +6.68% +20.42% 1
+change batch batch/short-hit-32/batch_find -9.66% -10.21% -1
+higher batch varied-holdout/cyrillic-compound-2048/batch_find_all +6.99% +6.76% 1
+change batch varied/cyrillic-compound-2048/batch_find_all +10.38% +10.53% 0
+higher batch varied/cyrillic-fold-2048/batch_find +6.75% +6.92% 1
+fresh drift 7.30% 7.09%
+higher fresh external/en-long-mixed/batch_find +10.17% +10.19% 1
+confirm drift 3.63% 3.42%
+higher confirm external/nl-medium-frequent/find_all_into +4.06% +6.01% 1
+change confirm external/fr-long-frequent/batch_is_match -18.89% -18.59% -1
+change confirm external/it-medium-mixed-small/find -10.29% -10.24% 0
+higher confirm external/fr-long-norm/match_ids_into +5.12% +5.22% 1
+hold drift 7.47% 7.60%
+higher hold external/sv-short-large/batch_match_ids +10.72% +9.70% 1
+change hold external/sv-short-logic/find_all_into -15.64% -15.44% 0
+change hold external/pt-long-frequent/batch_is_match -13.78% -11.05% 0
+rules drift 4.40% 4.39%
+affected batch                        205   -1.04%   -0.91%   6   5
+affected batch batch_find              71   -0.70%   -0.52%   2   4
+affected batch batch_find_all          73   -0.27%   -0.41%   2   1
+affected batch batch_find_any          11   -3.63%   -3.86%   1   0
+affected batch batch_is_match          11   -2.10%   -0.67%   0   0
+affected batch batch_match_ids         39   -2.06%   -1.79%   1   0
+affected single                       163   -1.06%   -1.00%   6   4
+affected single find                   55   -0.13%   -0.25%   1   4
+affected single find_all                1   -5.00%   -5.09%   0   0
+affected single find_all_into          57   -0.49%   -0.15%   1   0
+affected single is_match                9   -2.57%   -2.79%   1   0
+affected single match_ids               4   -4.15%   -4.66%   0   0
+affected single match_ids_into         37   -2.47%   -2.44%   3   0
+affected suite batch                   38   -2.93%   -2.90%   3   0
+affected suite corpus-dev              37   -2.26%   -2.25%   1   0
+affected suite corpus-holdout          39   -1.68%   -1.77%   2   0
+affected suite decisions               57   -1.78%   -1.76%   2   1
+affected suite mixed-rules             37   -2.66%   -2.39%   2   0
+affected suite varied                  80   +0.05%   +0.34%   1   4
+affected suite varied-holdout          80   +0.93%   +0.97%   1   4
+batch                                 177   -0.19%   -0.14%   5   5
+confirm                                72   -0.65%   -0.65%   5   2
+external API batch_find                12   +2.48%   +1.99%   0   1
+external API batch_find_all            12   +0.23%   +0.24%   0   0
+external API batch_is_match            15   -2.50%   -2.16%   1   0
+external API batch_match_ids           15   -0.63%   -0.29%   0   1
+external API find                      39   -0.03%   -0.31%   2   0
+external API find_all_into             42   -0.86%   -0.56%   0   1
+external API is_match                 111   +0.07%   -0.07%   1   0
+external API match_ids_into            42   -0.48%   -1.09%   1   1
+external batch                         54   -0.28%   -0.20%   1   2
+external family choices                18   +1.28%   +1.78%   0   0
+external family exceptions             18   -0.32%   -1.07%   0   0
+external family frequent               36   -1.61%   -1.33%   2   1
+external family large                  36   -0.56%   -0.60%   1   1
+external family localized              18   +0.37%   +0.30%   0   0
+external family logic                  36   -1.85%   -1.83%   0   0
+external family mixed                  36   +1.14%   +1.04%   0   1
+external family mixed-small            36   +0.33%   -0.02%   1   0
+external family norm                   36   -0.10%   -0.53%   1   1
+external family topics                 18   +0.42%   +0.01%   0   0
+external lang de                       36   +0.12%   +0.02%   0   0
+external lang en                       36   -0.27%   -0.30%   0   1
+external lang es                       36   +0.17%   +0.35%   0   0
+external lang fr                       36   -0.92%   -0.93%   3   1
+external lang it                       36   +0.15%   +0.24%   1   0
+external lang nl                       36   -0.04%   -0.53%   1   1
+external lang pt                       24   -0.59%   -1.37%   0   0
+external lang ro                       24   -0.33%   -0.38%   0   0
+external lang sv                       24   -0.61%   -0.69%   0   1
+external length long                   96   +0.29%   +0.52%   1   2
+external length medium                 96   -0.25%   -0.54%   1   1
+external length short                  96   -0.72%   -1.02%   3   1
+external single                       234   -0.21%   -0.38%   4   2
+flags                                  74   -4.23%   -3.89%   4   0
+flags batch                            53   -4.33%   -3.98%   2   0
+flags batch active                     28   -6.28%   -5.67%   1   0
+flags batch other                      25   -2.10%   -2.05%   1   0
+flags single                           21   -3.99%   -3.66%   2   0
+flags single active                    14   -5.32%   -5.15%   2   0
+flags single other                      7   -1.27%   -0.59%   0   0
+fresh                                  72   -0.17%   -0.18%   0   1
+hold                                   72   -0.51%   -0.82%   0   1
+repeat batch                           38   -4.87%   -4.37%   2   0
+repeat batch active                    21   -7.00%   -6.18%   1   0
+repeat batch other                     17   -2.17%   -2.08%   1   0
+repeat single                          12   -4.33%   -3.81%   1   0
+repeat single active                    7   -6.62%   -6.39%   1   0
+repeat single other                     5   -1.03%   -0.09%   0   0
+rules                                  72   +0.43%   +0.25%   0   0
+singles                               149   -0.65%   -0.60%   4   4

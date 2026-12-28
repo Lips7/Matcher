@@ -1,0 +1,12 @@
+   Compiling memchr v2.8.4
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/counter-tree/matcher_rs)
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling aho-corasick v1.1.5
+    Finished `bench` profile [optimized] target(s) in 1m 18s
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/counter-tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 03s
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/counter-tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 57.64s

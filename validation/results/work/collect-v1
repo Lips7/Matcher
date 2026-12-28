@@ -1,0 +1,28 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch; F=$s/flow;H=$s/horizon; R=$H/results/work; B=$s/batchlab
+. $s/tool-env
+. $s/business-results/env
+export CARGO_TARGET_DIR=$s/horizon-meter-target CARGO_BUILD_JOBS=1 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_OPT_LEVEL=1
+name=$1
+mkdir -p "$R/$name"
+python3 "$R/instrument.py" >$R/$name/header
+cargo build --locked --profile dev --bench suite -p matcher_rs --message-format=json-render-diagnostics >$R/$name/build.json
+bin=$(python3 -c 'import sys,json;print(next(x["executable"] for l in sys.stdin if (x:=json.loads(l)).get("executable") and x["target"]["name"]=="suite"))' <$R/$name/build.json)
+cp "$bin" "$B/suite-meter-$name"
+for g in fresh confirm prefix scripts corpus-dev holdout varied varheld matrix decisions batch mixed-rules;do
+ (
+  opts=(); panel=$g
+  case $g in
+   fresh) panel=external; export MATCHER_BENCH_DATA=$F/data;;
+   confirm) panel=external; export MATCHER_BENCH_DATA=$F/confirm-log/work/data;;
+   prefix) panel=external; export MATCHER_BENCH_DATA=$H/results/prefix/data;;
+   scripts) panel=external;export MATCHER_BENCH_DATA=$F/dense-inputs;;
+   holdout) panel=corpus-dev;opts=(--holdout);;
+   varheld) panel=varied;opts=(--holdout);;
+  esac
+  cp "$R/$name/header" "$R/$name/$g.tsv"
+  "$bin" --fixed-work --focus "$panel" "${opts[@]}" >"$R/$name/$g.rows" 2>>"$R/$name/$g.tsv"
+  wc -l "$R/$name/$g.tsv"
+ )
+done

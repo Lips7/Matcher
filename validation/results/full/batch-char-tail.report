@@ -1,0 +1,48 @@
+up batch +13.58% +13.55% varied-holdout/han-compound-32/batch_find_any
+up batch +12.75% +12.96% batch/split-varied-512/batch_find_any
+up batch +8.58% +7.36% varied-holdout/cyrillic-literal-2048/batch_find
+up batch +8.07% +7.69% corpus-dev/en-long-literal-16384/batch_is_match
+up batch +14.12% +14.06% batch/split-varied-32/batch_is_match
+up batch +12.40% +5.79% batch/ascii-balanced-512/batch_is_match
+up batch +8.93% +8.95% corpus-holdout/zh-short-mixed/batch_find
+up batch +17.30% +17.23% batch/split-varied-32/batch_find_any
+up batch +12.52% +12.56% batch/split-early-32/batch_is_match
+up batch +21.97% +21.89% batch/split-early-512/batch_find_any
+up batch +5.33% +7.09% corpus-dev/zh-short-normalize/batch_is_match
+up batch +6.21% +10.34% corpus-dev/en-long-literal-32768/batch_is_match
+up batch +10.16% +10.61% decisions/shift-pair/batch_match_ids
+up batch +7.00% +7.05% mixed-rules/1024-t25-sparse/batch_is_match
+up batch +13.70% +13.78% batch/split-early-512/batch_is_match
+up batch +14.51% +13.39% varied/han-compound-32/batch_find_any
+up batch +6.27% +6.52% mixed-rules/8192-t25-dense/batch_find_any
+up batch +6.69% +6.65% batch/ascii-balanced-512/batch_find_all
+up batch +22.42% +22.29% varied-holdout/han-compound-32/batch_is_match
+up batch +5.60% +5.63% varied/cyrillic-compound-32/batch_find_any
+up batch +8.50% +10.72% batch/short-hit-32/batch_find_all
+up batch +6.57% +9.41% mixed-rules/1024-t25-sparse/batch_find_any
+up batch +6.86% +6.60% corpus-holdout/zh-short-mixed/batch_find_any
+up batch +16.21% +16.22% batch/split-varied-512/batch_is_match
+up batch +6.85% +6.87% batch/short-hit-32/batch_is_match
+up batch +5.23% +5.52% mixed-rules/32768-t100-sparse/batch_find_any
+up batch +8.49% +8.48% batch/short-miss-32/batch_find
+up batch +10.00% +44.88% varied/han-compound-32/batch_find_all
+up batch +5.59% +7.67% batch/raw-direct-short-miss-512/batch_find_any
+up batch +5.99% +6.01% decisions/shift-pair/batch_find_all
+up batch +30.67% +31.16% varied/han-compound-32/batch_is_match
+up batch +14.63% +14.39% batch/split-early-32/batch_find_any
+up batch +5.98% +5.92% batch/ascii-dense-32/batch_find
+
+batch                            fix APIs      CPU     wall  low high
+batch                            154  770   -1.03%   -0.97%   80   33
+batch batch_find                 154  154   -1.04%   -0.96%   16    4
+batch batch_find_all             154  154   -1.28%   -1.07%   15    4
+batch batch_find_any             154  154   -0.86%   -0.74%   16   12
+batch batch_is_match             154  154   -0.75%   -0.62%   18   12
+batch batch_match_ids            154  154   -1.21%   -1.46%   15    1
+batch suite batch                 50  250   +0.65%   +0.59%    8   15
+batch suite corpus-dev            21  105   -2.58%   -2.00%   21    3
+batch suite corpus-holdout        21  105   -3.43%   -3.15%   20    2
+batch suite decisions             10   50   +0.65%   +0.90%    0    2
+batch suite mixed-rules            4   20   +1.82%   +1.34%    0    4
+batch suite varied                24  120   -1.38%   -1.34%   14    4
+batch suite varied-holdout        24  120   -1.79%   -2.13%   17    3

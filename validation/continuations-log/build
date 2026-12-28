@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+name=$1; shift
+cargo fmt -p matcher_rs
+git diff -- matcher_rs/src > "$L/$name.patch"
+$B/build horizon-$name review-target profile > "$L/build-$name.log" 2>&1
+if [[ ${1:-} == ext ]]; then
+  git apply "$F"/kit/extended.patch
+  $B/build horizon-${name}ext review-target profile > "$L/build-${name}ext.log" 2>&1
+  git apply -R "$F"/kit/extended.patch
+fi

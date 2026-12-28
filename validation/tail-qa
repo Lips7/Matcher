@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/horizon
+rev=$(cat tail-rev)
+Q=$PWD/qa/$rev
+case "$1" in
+   native) bash "$Q/final" lint && bash "$Q/final" test;;
+   bindings)
+    test -z "$(git -C binding-check status --porcelain)"
+    git -C binding-check switch --detach "$rev"
+    bash "$Q/bindings/run.sh" >"$Q/bindings/summary.log"
+    cat "$Q/bindings/verified.log";;
+   work) "$PWD/meter" char-tail "$rev"
+    python3 results/work/read.py prior char-tail >results/work/char-tail.txt
+    python3 results/work/read.py key-ids char-tail >results/work/tail-delta.txt
+    for file in results/work/char-tail/*.tsv;do cmp "$file" "results/work/key-ids/$(basename "$file")";done;;
+esac

@@ -1,0 +1,226 @@
+Binding QA on 32181116b21cbbac82296ba3d358d7870b1743d4 with rustc 1.101.0 (4fe83d837 2026-12-22)
+CPU 3, nice 4, jobs=1
+v24.22.3
+1.5.0
+bun install v1.5.0 (9749a871a)
+
++ @emnapi/core@2.0.0-rc.1
++ @emnapi/runtime@2.0.0-rc.1
++ @napi-rs/cli@3.13.0
++ @napi-rs/wasm-runtime@1.3.1
++ emnapi@2.0.0-rc.1
+
+66 packages installed [126.00ms]
+$ bun run build:native && bun run build:wasm
+$ napi build --output-dir dist --platform --release -- --locked
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_rs)
+   Compiling matcher_node v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_node)
+    Finished `release` profile [optimized] target(s) in 1m 10s
+$ bun build-wasm.ts
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_rs)
+   Compiling matcher_node v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_node)
+    Finished `release` profile [optimized] target(s) in 51.48s
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_rs)
+   Compiling matcher_node v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_node)
+    Finished `release` profile [optimized] target(s) in 48.85s
+70b380d2fb255ef53095f591c399f8ff5ba98e2d81594203ea8eb3ff47889713  dist/matcher.linux-x64-gnu.node
+b15e3614deef39d5e33c1190daeca376deaf5bb857a6b8a9b7b53bdca05319ed  dist/matcher.scalar.wasm
+668e6d026ec8a09493108cdcb14dac07f8448d885d568f5c417c1db0c8c42394  dist/matcher.wasm32-wasip1.debug.wasm
+44f0c340cda2fddcc3067da7fb87298539303294ba368a84562b8dd838a03334  dist/matcher.wasm32-wasip1.wasm
+bun test v1.5.0 (9749a871a)
+
+test/contract.test.mjs:
+(pass) native API [3.14ms]
+(pass) native tie [0.72ms]
+(pass) native literal [0.12ms]
+(pass) native count [0.17ms]
+(pass) native overlap [0.89ms]
+(pass) native veto [0.13ms]
+(pass) native boundary [0.22ms]
+(pass) native cross-view [0.10ms]
+(pass) native transforms [0.20ms]
+(pass) native romanize [0.33ms]
+(pass) native confusable [0.19ms]
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+(pass) native first-valid [0.25ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+(pass) native crossing-upper-bounds [0.12ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+(pass) native grouped-upper-bound [0.43ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+(pass) native vetoed-alternative [0.13ms]
+(pass) native empty [0.07ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+(pass) native no-valid [0.14ms]
+(pass) native empty-table [0.02ms]
+(pass) native duplicate-field [0.01ms]
+(pass) native malformed-row [0.01ms]
+(pass) native range
+(pass) wasm32-wasip1 API [8.62ms]
+(pass) wasm32-wasip1 tie [9.33ms]
+(pass) wasm32-wasip1 literal [0.85ms]
+(pass) wasm32-wasip1 count [1.24ms]
+(pass) wasm32-wasip1 overlap [9.18ms]
+(pass) wasm32-wasip1 veto [0.87ms]
+(pass) wasm32-wasip1 boundary [3.36ms]
+(pass) wasm32-wasip1 cross-view [0.95ms]
+(pass) wasm32-wasip1 transforms [1.83ms]
+(pass) wasm32-wasip1 romanize [9.16ms]
+(pass) wasm32-wasip1 confusable [3.27ms]
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+(pass) wasm32-wasip1 first-valid [1.45ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+(pass) wasm32-wasip1 crossing-upper-bounds [0.46ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+(pass) wasm32-wasip1 grouped-upper-bound [8.98ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+(pass) wasm32-wasip1 vetoed-alternative [0.39ms]
+(pass) wasm32-wasip1 empty [0.25ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+(pass) wasm32-wasip1 no-valid [0.17ms]
+(pass) wasm32-wasip1 empty-table [0.03ms]
+(pass) wasm32-wasip1 duplicate-field [0.03ms]
+(pass) wasm32-wasip1 malformed-row [0.02ms]
+(pass) wasm32-wasip1 range [0.03ms]
+
+ 42 pass
+ 0 fail
+Ran 42 tests across 1 file. [152.00ms]
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+(node:563965) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ native API (3.314047ms)
+✔ native tie (0.967505ms)
+✔ native literal (1.84025ms)
+✔ native count (1.286979ms)
+✔ native overlap (0.333495ms)
+✔ native veto (0.229651ms)
+✔ native boundary (0.420103ms)
+✔ native cross-view (0.858324ms)
+✔ native transforms (0.596295ms)
+✔ native romanize (1.878718ms)
+✔ native confusable (0.27626ms)
+✔ native first-valid (1.65117ms)
+✔ native crossing-upper-bounds (1.042947ms)
+✔ native grouped-upper-bound (0.360965ms)
+✔ native vetoed-alternative (1.467387ms)
+✔ native empty (0.376218ms)
+✔ native no-valid (0.131695ms)
+✔ native empty-table (0.079048ms)
+✔ native duplicate-field (0.047851ms)
+✔ native malformed-row (0.134429ms)
+✔ native range (0.119397ms)
+✔ wasm32-wasip1 API (14.1683ms)
+✔ wasm32-wasip1 tie (7.218048ms)
+✔ wasm32-wasip1 literal (2.39286ms)
+✔ wasm32-wasip1 count (2.15713ms)
+✔ wasm32-wasip1 overlap (0.871743ms)
+✔ wasm32-wasip1 veto (2.107406ms)
+✔ wasm32-wasip1 boundary (3.710034ms)
+✔ wasm32-wasip1 cross-view (0.959643ms)
+✔ wasm32-wasip1 transforms (3.773438ms)
+✔ wasm32-wasip1 romanize (0.706058ms)
+✔ wasm32-wasip1 confusable (2.003622ms)
+✔ wasm32-wasip1 first-valid (5.443997ms)
+✔ wasm32-wasip1 crossing-upper-bounds (2.629601ms)
+✔ wasm32-wasip1 grouped-upper-bound (3.198905ms)
+✔ wasm32-wasip1 vetoed-alternative (2.286102ms)
+✔ wasm32-wasip1 empty (0.588012ms)
+✔ wasm32-wasip1 no-valid (0.693709ms)
+✔ wasm32-wasip1 empty-table (0.075512ms)
+✔ wasm32-wasip1 duplicate-field (0.108671ms)
+✔ wasm32-wasip1 malformed-row (0.065557ms)
+✔ wasm32-wasip1 range (0.080249ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 265.930439

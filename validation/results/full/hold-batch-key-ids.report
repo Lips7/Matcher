@@ -1,0 +1,22 @@
+up hold-batch +13.16% +13.25% external/sv-short-logic/batch_find_any
+up hold-batch +7.66% +7.64% external/sv-short-logic/batch_is_match
+up hold-batch +6.39% +6.42% external/pt-short-logic/batch_find_any
+
+hold-batch                       fix APIs      CPU     wall  low high
+batch                             72  360  -27.68%  -28.29%  211    3
+batch batch_find                  72   72  -21.48%  -21.97%   36    0
+batch batch_find_all              72   72  -21.31%  -21.68%   42    0
+batch batch_find_any              72   72  -37.04%  -38.11%   48    2
+batch batch_is_match              72   72  -37.67%  -38.38%   46    1
+batch batch_match_ids             72   72  -18.43%  -18.61%   39    0
+batch family frequent              9   45  -12.02%  -11.97%   19    0
+batch family infrequent            9   45  -32.28%  -32.68%   27    0
+batch family large                 9   45   -0.25%   -0.83%    0    0
+batch family logic                 9   45   -3.87%   -3.31%    8    3
+batch family midrank               9   45  -14.37%  -14.54%   24    0
+batch family mixed                 9   45  -54.69%  -55.98%   45    0
+batch family mixed-small           9   45  -51.13%  -52.38%   44    0
+batch family norm                  9   45  -30.97%  -31.27%   44    0
+batch length long                 24  120  -36.59%  -37.94%   90    0
+batch length medium               24  120  -24.62%  -24.80%   72    0
+batch length short                24  120  -20.89%  -20.97%   49    3

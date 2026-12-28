@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 5cb2380)
+HEAD is now at 5cb2380 Resume normalization at the first key the folded scanner cannot handle
+[2026-12-28T16:11:19Z] arm SHA=5cb23807817fb3ba8078e9910ded46e0efcd5763
+passed=435 failed=0 ignored=1
+[2026-12-28T16:20:53Z] wasm-simd SHA=5cb23807817fb3ba8078e9910ded46e0efcd5763 RUSTFLAGS=-C target-feature=+simd128
+passed=234 failed=0 ignored=1
+[2026-12-28T16:21:48Z] wasm-scalar SHA=5cb23807817fb3ba8078e9910ded46e0efcd5763 RUSTFLAGS=-C target-feature=-simd128
+passed=234 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 5cb23807817fb3ba8078e9910ded46e0efcd5763; logs: /workspace/scratch/research/meter/logs/5cb2380

@@ -1,0 +1,13 @@
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 8a5a5cd..4628e58 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -17,7 +17,7 @@ enum Width {
+ 
+ impl Backend {
+     pub(in crate::search) fn detect() -> Option<Self> {
+-        Self::supported().next()
++        Self::supported().find(|backend| matches!(backend.0, Width::Ssse3))
+     }
+ 
+     #[inline]

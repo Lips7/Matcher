@@ -1,0 +1,16 @@
+up scripts +5.89% +5.93% external/greek-88-short/find_any
+up scripts +10.31% +10.33% external/latin-24-short/find_any
+up scripts +11.94% +12.00% external/latin-88-short/find_any
+
+scripts                          fix APIs      CPU     wall  low high
+single                            24  120   -2.57%   -3.49%   17    3
+single family long                 8   40   -4.24%   -5.73%   10    0
+single family medium               8   40   -4.33%   -4.22%    7    0
+single family short                8   40   +0.96%   -0.45%    0    3
+single find                       24   24   -2.60%   -2.56%    3    0
+single find_all_into              24   24   -1.17%   -0.90%    4    0
+single find_any                   24   24   -4.03%   -4.75%    4    3
+single is_match                   24   24   -3.91%   -5.05%    4    0
+single length 24                  12   60   -2.81%   -3.78%    8    1
+single length 88                  12   60   -2.33%   -3.20%    9    2
+single match_ids_into             24   24   -1.08%   -4.13%    2    0

@@ -1,0 +1,71 @@
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 86556de..a82d1c3 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -48,7 +48,7 @@ impl Filter {
+     #[inline]
+     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
+         let index = &self.index;
+-        if text.len() < 64 {
++        if text.len() < 16 {
+             return index.plain_first(text);
+         }
+         let Some(dfa) = index.dfa() else {
+@@ -67,7 +67,7 @@ impl Filter {
+         text: &str,
+     ) -> Option<usize> {
+         if !PROBED {
+-            if text.len() < 64 {
++            if text.len() < 16 {
+                 return self.index.plain_first(text).map(|h| h.pattern);
+             }
+             if let Some(id) = self.index.probe_any(text) {
+@@ -132,7 +132,7 @@ impl Filter {
+         witness: bool,
+         mut hit: impl FnMut(Hit) -> ControlFlow<B>,
+     ) -> ControlFlow<B, (usize, u64)> {
+-        if text.len() < 64 {
++        if text.len() < 16 {
+             return ControlFlow::Continue((0, self.all));
+         }
+         let mut missing = self.all;
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index 6a07b2c..22319ac 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -151,6 +151,22 @@ fn scan<V: Block, P: Probe, B>(
+     mut visit: impl FnMut(usize, u8) -> ControlFlow<B>,
+ ) -> ControlFlow<B, usize> {
+     let size = V::LANES + P::EXTRA;
++    if bytes.len() < size && bytes.len() > P::EXTRA {
++        const MASK: [u8; 128] = {
++            let mut m = [0; 128];
++            let mut i = 0;
++            while i < 64 {
++                m[i] = 255;
++                i += 1;
++            }
++            m
++        };
++        let n = bytes.len() - P::EXTRA;
++        let mut padded = [0; 69];
++        padded[..bytes.len()].copy_from_slice(bytes);
++        probe.candidates::<V>(&padded[..size]).and(V::load(&MASK[64-n..])).visit(0,&mut visit)?;
++        return ControlFlow::Continue(n);
++    }
+     let mut pos = 0;
+     while pos + size <= bytes.len() {
+         probe
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 32a161d..17cb220 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -234,7 +234,7 @@ impl Windows {
+         let mut pos = 0;
+         let mut limit = usize::MAX;
+         if let Some(pairs) = &self.pairs
+-            && bytes.len() >= 64
++            && bytes.len() >= 16
+         {
+             use std::ops::ControlFlow;
+             const STEP: usize = 12;

@@ -1,0 +1,15 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/instrument-prior/matcher_rs)
+    Finished `dev` profile [optimized] target(s) in 43.96s
+865 /workspace/scratch/horizon/results/work/prior/fresh.tsv
+865 /workspace/scratch/horizon/results/work/prior/confirm.tsv
+865 /workspace/scratch/horizon/results/work/prior/ordinary.tsv
+433 /workspace/scratch/horizon/results/work/prior/prefix.tsv
+373 /workspace/scratch/horizon/results/work/prior/scripts.tsv
+253 /workspace/scratch/horizon/results/work/prior/corpus-dev.tsv
+253 /workspace/scratch/horizon/results/work/prior/holdout.tsv
+289 /workspace/scratch/horizon/results/work/prior/varied.tsv
+289 /workspace/scratch/horizon/results/work/prior/varheld.tsv
+582 /workspace/scratch/horizon/results/work/prior/matrix.tsv
+121 /workspace/scratch/horizon/results/work/prior/decisions.tsv
+251 /workspace/scratch/horizon/results/work/prior/batch.tsv
+49 /workspace/scratch/horizon/results/work/prior/mixed-rules.tsv

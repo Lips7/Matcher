@@ -1,0 +1,36 @@
+9 30
+               all n= 30 CPU  -36.2% median  -37.4% worst   +1.5% wins  28 loss   0 wall  -36.9%
+          original n=  2 CPU  -34.7% median  -30.4% worst   -6.5% wins   2 loss   0 wall  -34.9%
+            varied n=  2 CPU   -3.3% median   -3.1% worst   +1.5% wins   1 loss   0 wall   -3.2%
+          external n= 26 CPU  -38.4% median  -38.0% worst   +0.7% wins  25 loss   0 wall  -39.1%
+      long-midrank n=  6 CPU  -40.0% median  -39.6% worst  -34.5% wins   6 loss   0 wall  -40.9%
+   long-infrequent n=  6 CPU  -55.8% median  -55.8% worst  -37.5% wins   6 loss   0 wall  -56.9%
+     long-frequent n=  6 CPU  -28.8% median  -33.0% worst   +0.7% wins   5 loss   0 wall  -29.6%
+    medium-midrank n=  2 CPU  -15.2% median  -15.0% worst   -9.8% wins   2 loss   0 wall  -15.4%
+ medium-infrequent n=  2 CPU  -40.0% median  -40.0% worst  -39.1% wins   2 loss   0 wall  -40.0%
+            short- n=  4 CPU  -26.5% median  -23.6% worst  -20.0% wins   4 loss   0 wall  -26.5%
+          is_match n= 30 CPU  -36.2% median  -37.4% worst   +1.5% wins  28 loss   0 wall  -36.9%
+10 78
+               all n= 78 CPU  -25.0% median  -25.3% worst +211.7% wins  58 loss  12 wall  -26.0%
+          original n=  2 CPU  -38.9% median  -35.2% worst  -13.7% wins   2 loss   0 wall  -39.2%
+            varied n=  2 CPU  -21.3% median  -21.0% worst  -14.8% wins   2 loss   0 wall  -21.4%
+          external n= 26 CPU  -40.0% median  -38.7% worst   +2.9% wins  25 loss   0 wall  -42.1%
+      long-midrank n=  6 CPU  -44.6% median  -43.8% worst  -37.2% wins   6 loss   0 wall  -46.4%
+   long-infrequent n=  6 CPU  -59.3% median  -57.6% worst  -47.3% wins   6 loss   0 wall  -61.3%
+     long-frequent n=  6 CPU  -23.7% median  -29.6% worst   +2.9% wins   5 loss   0 wall  -26.8%
+    medium-midrank n=  2 CPU  -17.5% median  -17.3% worst  -11.5% wins   2 loss   0 wall  -17.3%
+ medium-infrequent n=  2 CPU  -47.1% median  -47.0% worst  -47.0% wins   2 loss   0 wall  -48.0%
+            short- n=  4 CPU  -23.7% median  -22.9% worst  -17.7% wins   4 loss   0 wall  -26.4%
+          is_match n= 78 CPU  -25.0% median  -25.3% worst +211.7% wins  58 loss  12 wall  -26.0%
+11 78
+               all n= 78 CPU  -18.2% median  -15.0% worst  +37.9% wins  59 loss   5 wall  -18.2%
+          original n=  2 CPU  -30.7% median  -28.0% worst   -8.7% wins   2 loss   0 wall  -30.5%
+            varied n=  2 CPU   -9.3% median   -9.2% worst   -6.5% wins   2 loss   0 wall   -9.2%
+          external n= 26 CPU  -30.0% median  -26.3% worst   +3.7% wins  24 loss   0 wall  -30.2%
+      long-midrank n=  6 CPU  -22.2% median  -24.5% worst   -2.9% wins   5 loss   0 wall  -22.1%
+   long-infrequent n=  6 CPU  -52.4% median  -51.6% worst  -37.5% wins   6 loss   0 wall  -52.6%
+     long-frequent n=  6 CPU  -12.4% median  -15.0% worst   +3.7% wins   5 loss   0 wall  -12.4%
+    medium-midrank n=  2 CPU  -16.1% median  -16.1% worst  -14.8% wins   2 loss   0 wall  -17.3%
+ medium-infrequent n=  2 CPU  -34.7% median  -34.5% worst  -29.8% wins   2 loss   0 wall  -34.9%
+            short- n=  4 CPU  -28.1% median  -28.6% worst  -20.1% wins   4 loss   0 wall  -28.2%
+          is_match n= 78 CPU  -18.2% median  -15.0% worst  +37.9% wins  59 loss   5 wall  -18.2%

@@ -1,0 +1,142 @@
++ H=/workspace/scratch/horizon
++ R=/workspace/scratch/horizon/row-recheck
++ cd /workspace/scratch/horizon/row-recheck
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ sleep 2
++ grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log
++ export CARGO_TARGET_DIR=/workspace/scratch/horizon/row-recheck/target CARGO_BUILD_JOBS=1
++ CARGO_TARGET_DIR=/workspace/scratch/horizon/row-recheck/target
++ CARGO_BUILD_JOBS=1
++ bash build pick-native
++ bash pair select native pick 2 fresh-reeval confirm-reeval rr-office rr-edge rr-size64
++ H=/workspace/scratch/horizon
++ cd /workspace/scratch/horizon/row-recheck
++ tag=select
++ width=native
++ variant=pick
++ ms=2
++ shift 4
++ base=horizon-rr-base-native
++ [[ native == native ]]
++ base=horizon-plain
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ fresh-reeval == rr-* ]]
++ /workspace/scratch/horizon/run 2 fresh-reeval rr-fresh-reeval-select-native horizon-plain horizon-rr-pick-native 2 4 2
+rr-fresh-reeval-select-native 135 done
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ confirm-reeval == rr-* ]]
++ /workspace/scratch/horizon/run 2 confirm-reeval rr-confirm-reeval-select-native horizon-plain horizon-rr-pick-native 2 4 2
+rr-confirm-reeval-select-native 135 done
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ rr-office == rr-* ]]
++ tool=/workspace/scratch/horizon/row-recheck/run
++ /workspace/scratch/horizon/row-recheck/run 2 rr-office rr-rr-office-select-native horizon-plain horizon-rr-pick-native 2 4 2
+rr-rr-office-select-native 180 done
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ rr-edge == rr-* ]]
++ tool=/workspace/scratch/horizon/row-recheck/run
++ /workspace/scratch/horizon/row-recheck/run 2 rr-edge rr-rr-edge-select-native horizon-plain horizon-rr-pick-native 2 4 2
+rr-rr-edge-select-native 170 done
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ rr-size64 == rr-* ]]
++ tool=/workspace/scratch/horizon/row-recheck/run
++ /workspace/scratch/horizon/row-recheck/run 2 rr-size64 rr-rr-size64-select-native horizon-plain horizon-rr-pick-native 2 4 2
+rr-rr-size64-select-native 180 done
++ cd pick
++ git apply ../force-avx2.patch
++ trap 'git apply -R ../force-avx2.patch' EXIT
++ bash ../build pick-avx2
+++ git apply -R ../force-avx2.patch
++ bash pair select avx2 pick 2 fresh-reeval confirm-reeval rr-office rr-edge rr-size64
++ H=/workspace/scratch/horizon
++ cd /workspace/scratch/horizon/row-recheck
++ tag=select
++ width=avx2
++ variant=pick
++ ms=2
++ shift 4
++ base=horizon-rr-base-avx2
++ [[ avx2 == native ]]
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ fresh-reeval == rr-* ]]
++ /workspace/scratch/horizon/run 2 fresh-reeval rr-fresh-reeval-select-avx2 horizon-rr-base-avx2 horizon-rr-pick-avx2 2 4 2
+rr-fresh-reeval-select-avx2 135 done
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ confirm-reeval == rr-* ]]
++ /workspace/scratch/horizon/run 2 confirm-reeval rr-confirm-reeval-select-avx2 horizon-rr-base-avx2 horizon-rr-pick-avx2 2 4 2
+rr-confirm-reeval-select-avx2 135 done
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ rr-office == rr-* ]]
++ tool=/workspace/scratch/horizon/row-recheck/run
++ /workspace/scratch/horizon/row-recheck/run 2 rr-office rr-rr-office-select-avx2 horizon-rr-base-avx2 horizon-rr-pick-avx2 2 4 2
+rr-rr-office-select-avx2 180 done
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ rr-edge == rr-* ]]
++ tool=/workspace/scratch/horizon/row-recheck/run
++ /workspace/scratch/horizon/row-recheck/run 2 rr-edge rr-rr-edge-select-avx2 horizon-rr-base-avx2 horizon-rr-pick-avx2 2 4 2
+rr-rr-edge-select-avx2 170 done
++ for plan in "$@"
++ tool=/workspace/scratch/horizon/run
++ [[ rr-size64 == rr-* ]]
++ tool=/workspace/scratch/horizon/row-recheck/run
++ /workspace/scratch/horizon/row-recheck/run 2 rr-size64 rr-rr-size64-select-avx2 horizon-rr-base-avx2 horizon-rr-pick-avx2 2 4 2
+rr-rr-size64-select-avx2 180 done
++ echo SELECTED
+SELECTED

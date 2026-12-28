@@ -1,0 +1,48 @@
+diff --git a/matcher_rs/src/search/window/pairs.rs b/matcher_rs/src/search/window/pairs.rs
+index 0b954f8..128fbf9 100644
+--- a/matcher_rs/src/search/window/pairs.rs
++++ b/matcher_rs/src/search/window/pairs.rs
+@@ -33,20 +33,36 @@ fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+     let mut masks = [[0u8; 64]; 5];
+     // Bit zero represents triples. Accept every fourth byte in that
+     // bucket without weakening either test for the longer words.
+-    masks[3..].fill([1; 64]);
++
++    let triples = entries.iter().any(|e| e.len == 3);
++    if triples {
++        masks[3..].fill([1; 64]);
++    }
++    let mut densities = [[0u32; 5]; 8];
+     for entry in entries {
+         let [a, b, c, d] = entry.bytes.to_le_bytes();
++        let hashes = [(a, b), (b, c), (c, a), (c, d), (d, b)].map(|(x,y)| {
++            usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1)
++        });
+         let bucket = if entry.len == 3 {
+             0
+         } else {
+-            1 + entry.pattern % 7
++            (usize::from(triples)..8).min_by_key(|&k| {
++                let mut old = 1u32;
++                let mut new = 1u32;
++                for i in 0..5 {
++                    let density = densities[k][i];
++                    old *= density;
++                    new *= density + u32::from(masks[i][hashes[i]] & (1 << k) == 0);
++                }
++                new - old
++            }).unwrap()
+         };
+         let bit = 1 << bucket;
+-        for (table, (x, y)) in masks
+-            .iter_mut()
+-            .zip([(a, b), (b, c), (c, a), (c, d), (d, b)])
+-        {
+-            table[usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1)] |= bit;
++        for i in 0..5 {
++            let cell = &mut masks[i][hashes[i]];
++            densities[bucket][i] += u32::from(*cell & bit == 0);
++            *cell |= bit;
+         }
+     }
+     // Under uniform independent lookups the product of the five column

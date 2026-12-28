@@ -1,0 +1,6 @@
+Binding QA on 843829b87fecfbca43d83e49409e335408cee6d9 with rustc 1.101.0 (4fe83d837 2026-12-22)
+CPU 3, nice 4, jobs=1
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_rs)
+   Compiling matcher_java v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_java)
+    Finished `release` profile [optimized] target(s) in 1m 00s
+e0da96afb303a96eece94e0818771ed0a867008945ce345a5d7c37a40838d388  /workspace/scratch/bind-java/release/libmatcher_java.so

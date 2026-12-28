@@ -1,0 +1,175 @@
+diff --git a/matcher_rs/benches/corpus/timing.rs b/matcher_rs/benches/corpus/timing.rs
+index a7a7189..9734b6b 100644
+--- a/matcher_rs/benches/corpus/timing.rs
++++ b/matcher_rs/benches/corpus/timing.rs
+@@ -2,7 +2,8 @@ use std::hint::black_box;
+ 
+ use matcher_rs::Matcher;
+ 
+-pub type Measure<'a> = dyn FnMut(&str, &mut dyn FnMut() -> usize) + 'a;
++pub type Query<'a> = dyn FnMut() -> usize + Send + 'a;
++pub type Measure<'a> = dyn FnMut(&str, &mut Query<'_>) + 'a;
+ 
+ pub fn serial(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
+     measure("is_match", &mut || {
+diff --git a/matcher_rs/benches/memory.rs b/matcher_rs/benches/memory.rs
+index 751c939..0563d75 100644
+--- a/matcher_rs/benches/memory.rs
++++ b/matcher_rs/benches/memory.rs
+@@ -58,10 +58,23 @@ fn measure<T>(phase: &str, run: impl FnOnce() -> T) -> T {
+     println!("{phase}\t{calls}\t{peak}\t{retained}");
+     result
+ }
+-impl runner::Profiler for Memory {
+-    fn query(&self, run: &mut dyn FnMut() -> usize) {
+-        measure("first", &mut *run);
+-        measure("reuse", run);
++struct Profile {
++    fresh: bool,
++}
++
++impl runner::Profiler for Profile {
++    fn query(&self, run: &mut runner::Query<'_>) {
++        // Validation has queried the matcher on the current thread. Move only
++        // the measured passes to isolate their scratch from that earlier use.
++        let mut passes = || {
++            let first = measure(if self.fresh { "fresh" } else { "first" }, &mut *run);
++            assert_eq!(first, measure("reuse", &mut *run));
++        };
++        if self.fresh {
++            std::thread::scope(|scope| scope.spawn(passes).join().unwrap());
++        } else {
++            passes();
++        }
+     }
+     fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher {
+         measure("build", build)
+@@ -71,12 +84,16 @@ fn main() {
+     let mut args = std::env::args().skip(1).filter(|arg| arg != "--bench");
+     let case = args.next().expect("expected [suite/]case");
+     let query = args.next().expect("expected query");
+-    assert!(args.next().is_none(), "usage: memory [suite/]case query");
++    let fresh = match args.next().as_deref() {
++        None => false,
++        Some("--fresh-thread") if query != "build" && args.next().is_none() => true,
++        _ => panic!("usage: memory [suite/]case query [--fresh-thread]"),
++    };
+     println!("phase\talloc_or_realloc\tpeak_extra_bytes\tnet_bytes");
+     runner::run(
+         runner::Tier::Full,
+         Some(case),
+-        Some((query, &ALLOCATOR)),
++        Some((query, &Profile { fresh })),
+         Default::default(),
+     );
+ }
+diff --git a/matcher_rs/benches/profile.rs b/matcher_rs/benches/profile.rs
+index 19ee7a2..b0936c2 100644
+--- a/matcher_rs/benches/profile.rs
++++ b/matcher_rs/benches/profile.rs
+@@ -10,7 +10,7 @@ use std::{
+ struct Cpu(Duration);
+ impl runner::Profiler for Cpu {
+     #[inline(never)]
+-    fn query(&self, run: &mut dyn FnMut() -> usize) {
++    fn query(&self, run: &mut runner::Query<'_>) {
+         black_box(run());
+         let start = Instant::now();
+         while start.elapsed() < self.0 {
+@@ -54,7 +54,7 @@ fn sample<T>(mut run: impl FnMut() -> T) {
+ }
+ 
+ impl runner::Profiler for Paired {
+-    fn query(&self, run: &mut dyn FnMut() -> usize) {
++    fn query(&self, run: &mut runner::Query<'_>) {
+         black_box(run());
+         sample(run);
+     }
+diff --git a/matcher_rs/benches/suite/runner.rs b/matcher_rs/benches/suite/runner.rs
+index 057eb09..fba5076 100644
+--- a/matcher_rs/benches/suite/runner.rs
++++ b/matcher_rs/benches/suite/runner.rs
+@@ -33,6 +33,7 @@ use std::{
+ 
+ use dictionary::Dictionary;
+ use matcher_rs::{Matcher, RuleKind};
++pub use timing::Query;
+ 
+ #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum Tier {
+@@ -96,7 +97,7 @@ fn trace_unit<T>(run: impl FnOnce() -> T) -> T {
+ 
+ pub trait Profiler {
+     fn verified(&self, _units: usize, _proof: u64) {}
+-    fn query(&self, run: &mut dyn FnMut() -> usize);
++    fn query(&self, run: &mut Query<'_>);
+     fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
+ }
+ 
+@@ -144,7 +145,7 @@ impl Runner<'_> {
+         query: &str,
+         proof: u64,
+         docs: usize,
+-        run: &mut dyn FnMut() -> usize,
++        run: &mut Query<'_>,
+     ) {
+         if !self.wants(query) {
+             return;
+@@ -202,14 +203,14 @@ impl Runner<'_> {
+     }
+ 
+     fn serial(&self, suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
+-        let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
++        let mut measure = |query: &str, run: &mut Query<'_>| {
+             self.bench_docs(suite, case, query, proof, docs.len(), run);
+         };
+         timing::serial(&mut measure, matcher, docs);
+     }
+ 
+     fn batch(&self, suite: &str, case: &str, matcher: &Matcher, docs: &[&str], proof: u64) {
+-        let mut measure = |query: &str, run: &mut dyn FnMut() -> usize| {
++        let mut measure = |query: &str, run: &mut Query<'_>| {
+             self.bench_docs(suite, case, query, proof, docs.len(), run);
+         };
+         if let Some((selector, _)) = &self.profile
+diff --git a/matcher_rs/benches/suite/stream.rs b/matcher_rs/benches/suite/stream.rs
+index 5b83a9f..b00e92f 100644
+--- a/matcher_rs/benches/suite/stream.rs
++++ b/matcher_rs/benches/suite/stream.rs
+@@ -14,8 +14,8 @@ impl Stream<'_> {
+     fn run<T>(
+         &self,
+         measure: &mut Measure<'_>,
+-        mut query: impl FnMut(&[&str]) -> Vec<T>,
+-        count: impl Fn(&T) -> usize,
++        mut query: impl FnMut(&[&str]) -> Vec<T> + Send,
++        count: impl Fn(&T) -> usize + Sync,
+     ) {
+         measure(self.selector, &mut || {
+             black_box(self.docs)
+@@ -31,9 +31,9 @@ impl Stream<'_> {
+     fn owned<T>(
+         &self,
+         measure: &mut Measure<'_>,
+-        single: impl Fn(&str) -> T,
+-        batch: impl Fn(&[&str]) -> Vec<T>,
+-        count: impl Fn(&T) -> usize,
++        single: impl Fn(&str) -> T + Sync,
++        batch: impl Fn(&[&str]) -> Vec<T> + Send,
++        count: impl Fn(&T) -> usize + Sync,
+     ) {
+         match self.mode {
+             "rows" => self.run(
+@@ -46,10 +46,10 @@ impl Stream<'_> {
+         }
+     }
+ 
+-    fn reuse<T: Eq + std::fmt::Debug>(
++    fn reuse<T: Eq + std::fmt::Debug + Send>(
+         &self,
+         measure: &mut Measure<'_>,
+-        batch: impl Fn(&[&str], &mut Vec<Vec<T>>),
++        batch: impl Fn(&[&str], &mut Vec<Vec<T>>) + Sync,
+         single: impl Fn(&str) -> Vec<T>,
+         key: impl Fn(&T) -> u32,
+     ) {

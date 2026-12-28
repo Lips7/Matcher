@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+for t in unseen-first unseen;do
+ "$H/run" 0 "$t" "$t-aa" horizon-delivery horizon-delivery 4
+ if [[ "$t" == unseen-first ]];then
+   for name in order exclude;do
+      "$H/run" 0 "$t" "$t-$name" horizon-delivery "horizon-$name" 4
+   done
+ else
+   "$H/run" 0 "$t" "$t-reusekey" horizon-delivery horizon-reusekey 4
+   "$H/run" 0 "$t" "$t-start-aa" horizon-start horizon-start 4
+   "$H/run" 0 "$t" "$t-delivery" horizon-start horizon-delivery 4
+ fi
+done

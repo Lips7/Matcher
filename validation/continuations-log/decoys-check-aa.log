@@ -1,0 +1,5 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/place-512-single/match_ids_into	+0.74%	3.29%	6/12	+0.30%	7/12	62.26	62.53	1.05
+external/place-512-single/find_all_into	+2.15%	1.76%	3/12	-2.20%	3/12	63.14	64.34	1.00
+external/place-512-early/match_ids_into	-0.58%	2.62%	7/12	+0.50%	7/12	65.45	65.31	1.00
+external/place-4096-even/match_ids_into	+0.00%	1.96%	6/12	+0.10%	6/12	2223.68	2212.58	1.00

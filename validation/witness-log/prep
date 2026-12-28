@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+mkdir -p "$l/data/external"
+for d in "$s"/flow/{data,confirm-log/work/data}/external;do
+ln -s "$d/"*.{rules,docs} "$l"/data/external
+done
+cat "$s"/flow/{data,confirm-log/work/data}/external/index.tsv >"$l"/data/external/index.tsv
+ln -s "$MATCHER_BENCH_DATA/"* "$l/data"
+for c in corpus-{dev,holdout}/en-long-literal-128 external/{it,de,nl,en,fr,es}-long-{midrank,infrequent,frequent} external/{it,en}-medium-{midrank,infrequent} external/{it,en}-short-{midrank,infrequent} varied{,-holdout}/ascii-literal-32;do echo "$c/is_match";done > $l/quick

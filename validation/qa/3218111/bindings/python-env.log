@@ -1,0 +1,13 @@
+Using CPython 3.12.14 interpreter at: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12
+Creating virtual environment at: .venv
+Resolved 16 packages in 9ms
+Installed 9 packages in 155ms
+ + iniconfig==2.3.0
+ + maturin==1.12.6
+ + packaging==26.0
+ + pip==26.0.1
+ + pluggy==1.6.0
+ + pygments==2.20.0
+ + pytest==9.0.2
+ + ruff==0.16.4
+ + ty==0.0.74

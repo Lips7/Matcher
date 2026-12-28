@@ -1,0 +1,22 @@
+A/A p90 factors	CPU 1.0452	wall 1.0495
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	72	288	-21.51%	-21.77%	228	38	22
+s2b-ordinary
+choices                72 CPU -12.07% Median -22.78% >5%/14 <-5%/53
+de                     48 CPU  -4.67% Median -14.01% >5%/11 <-5%/31
+en                     48 CPU -22.41% Median -27.21% >5%/6 <-5%/39
+es                     48 CPU -30.07% Median -33.04% >5%/5 <-5%/41
+exceptions             72 CPU -28.80% Median -30.50% >5%/4 <-5%/61
+find                   72 CPU -32.65% Median -32.24% >5%/0 <-5%/70
+find_all_into          72 CPU -34.31% Median -33.32% >5%/0 <-5%/69
+fr                     48 CPU -22.50% Median -26.64% >5%/6 <-5%/41
+is_match               72 CPU +13.65% Median  +4.11% >5%/36 <-5%/29
+it                     48 CPU -22.13% Median -30.28% >5%/5 <-5%/40
+localized              72 CPU -19.87% Median -28.19% >5%/10 <-5%/60
+long                   96 CPU  -1.97% Median -20.99% >5%/21 <-5%/67
+match_ids_into         72 CPU -23.69% Median -25.06% >5%/4 <-5%/63
+medium                 96 CPU -18.79% Median -25.15% >5%/19 <-5%/68
+nl                     48 CPU -23.85% Median -30.24% >5%/7 <-5%/39
+short                  96 CPU -38.76% Median -39.57% >5%/0 <-5%/96
+topics                 72 CPU -23.51% Median -29.66% >5%/12 <-5%/57
+total                 288 CPU -21.30% Median -28.19% >5%/40 <-5%/231

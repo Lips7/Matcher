@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon;top=$1;name=$2;cpu=$3;trial=$4
+for group in flags fresh-flags confirm-flags scripts-flags;do
+  panel=$group-$top
+  case $group in
+  flags) kinds='singles|batch|matrix-direct';;
+  *) kinds="${group%-flags}(-more)?";;
+  esac
+  awk -v k="$kinds" '$1=="up"&&$2~("^(" k ")$"){print $5}' "$H/results/full/$top.report"|sort -u >$H/plans/$panel.txt
+  if [[ -s $H/plans/$panel.txt ]];then
+    "$H/run" "$cpu" "$panel" "$panel-$name-aa" horizon-start horizon-start 9 4 3
+    "$H/run" "$cpu" "$panel" "$panel-$name" horizon-start "horizon-$trial" 9 4 3
+  fi
+done

@@ -1,0 +1,20 @@
+   Compiling memchr v2.8.4
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/meters/matcher_rs)
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling aho-corasick v1.1.5
+    Finished `dev` profile [optimized] target(s) in 2m 53s
+865 /workspace/scratch/horizon/results/work/base/fresh.tsv
+865 /workspace/scratch/horizon/results/work/base/confirm.tsv
+433 /workspace/scratch/horizon/results/work/base/prefix.tsv
+373 /workspace/scratch/horizon/results/work/base/scripts.tsv
+253 /workspace/scratch/horizon/results/work/base/corpus-dev.tsv
+253 /workspace/scratch/horizon/results/work/base/holdout.tsv
+289 /workspace/scratch/horizon/results/work/base/varied.tsv
+289 /workspace/scratch/horizon/results/work/base/varheld.tsv
+582 /workspace/scratch/horizon/results/work/base/matrix.tsv
+121 /workspace/scratch/horizon/results/work/base/decisions.tsv
+251 /workspace/scratch/horizon/results/work/base/batch.tsv
+49 /workspace/scratch/horizon/results/work/base/mixed-rules.tsv

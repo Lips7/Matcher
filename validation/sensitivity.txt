@@ -1,0 +1,208 @@
+singles batch (one API per result contract)
+batch batch                       50  200   +0.38%   +0.32%    7   10
+batch corpus-dev                  21   84   -2.67%   -2.10%   17    3
+batch corpus-holdout              21   84   -3.00%   -2.79%   15    1
+batch decisions                   10   40   +0.65%   +1.06%    0    2
+batch mixed-rules                  4   16   +0.95%   +0.16%    0    1
+batch real corpus                 42  168   -2.83%   -2.45%   32    4
+batch varied                      24   96   -1.39%   -1.31%   12    2
+batch varied-holdout              24   96   -1.68%   -2.08%   13    2
+single corpus-dev                 21   84   -3.51%   -3.40%    9    0
+single corpus-holdout             21   84   -4.09%   -4.23%   10    0
+single decisions                  10   40   +0.92%   +1.22%    0    0
+single mixed-rules                 4   16   +1.03%   +1.11%    0    1
+single real corpus                42  168   -3.80%   -3.82%   19    0
+single varied                     24   96   -2.43%   -2.78%    8    2
+single varied-holdout             24   96   -2.73%   -2.64%    9    0
+fresh confirm fresh-more confirm-more (one API per result contract)
+batch all                        144  576  -22.95%  -23.50%  309   17
+batch de                          24   96  -24.07%  -24.75%   49    3
+batch en                          24   96  -22.85%  -23.20%   48    3
+batch es                          24   96  -24.39%  -24.90%   53    3
+batch fr                          24   96  -31.45%  -32.57%   65    2
+batch it                          24   96  -19.75%  -20.40%   52    3
+batch long                        48  192  -27.82%  -28.71%  126    4
+batch medium                      48  192  -22.28%  -23.05%   99    1
+batch nl                          24   96  -14.09%  -13.99%   42    3
+batch plain only                  72  288  -13.90%  -14.31%  105   16
+batch short                       48  192  -18.45%  -18.41%   84   12
+batch without mixed              108  432  -14.36%  -14.78%  169   17
+single all                       144  576  -24.07%  -24.52%  394    1
+single de                         24   96  -23.85%  -24.69%   60    0
+single en                         24   96  -23.80%  -24.41%   63    0
+single es                         24   96  -24.88%  -25.37%   67    0
+single fr                         24   96  -28.84%  -29.22%   72    0
+single it                         24   96  -23.51%  -23.53%   69    1
+single long                       48  192  -28.59%  -29.17%  130    1
+single medium                     48  192  -20.52%  -20.90%  135    0
+single nl                         24   96  -19.24%  -19.58%   63    0
+single plain only                 72  288  -16.55%  -16.57%  188    1
+single short                      48  192  -22.88%  -23.26%  129    0
+single without mixed             108  432  -15.88%  -15.97%  253    1
+hold-single hold-batch (one API per result contract)
+batch all                         72  288  -25.23%  -26.02%  165    3
+batch long                        24   96  -30.22%  -31.08%   69    0
+batch medium                      24   96  -24.43%  -24.88%   57    0
+batch plain only                  36  144  -14.68%  -15.05%   54    3
+batch pt                          24   96  -24.73%  -25.34%   57    2
+batch ro                          24   96  -27.32%  -28.35%   59    0
+batch short                       24   96  -20.74%  -21.79%   39    3
+batch sv                          24   96  -23.61%  -24.31%   49    1
+batch without mixed               54  216  -15.58%  -16.09%   93    3
+single all                        72  288  -26.46%  -27.14%  196    0
+single long                       24   96  -29.97%  -31.21%   63    0
+single medium                     24   96  -21.76%  -22.06%   67    0
+single plain only                 36  144  -16.95%  -17.30%   85    0
+single pt                         24   96  -25.50%  -26.39%   66    0
+single ro                         24   96  -27.05%  -27.72%   68    0
+single short                      24   96  -27.41%  -27.86%   66    0
+single sv                         24   96  -26.82%  -27.30%   62    0
+single without mixed              54  216  -17.17%  -17.60%  125    0
+unseen (one API per result contract)
+batch all                         24   24  -23.32%  -23.41%   19    0
+batch cs                           6    6  -29.56%  -29.68%    6    0
+batch da                           6    6  -34.72%  -34.93%    6    0
+batch id                           6    6   -1.40%   -1.34%    1    0
+batch long                        12   12  -24.27%  -24.32%    9    0
+batch medium                      12   12  -22.36%  -22.50%   10    0
+batch plain only                  16   16  -21.02%  -21.14%   12    0
+batch tr                           6    6  -23.76%  -23.79%    6    0
+batch without mixed               24   24  -23.32%  -23.41%   19    0
+single all                        24   96  -18.41%  -18.51%   74    1
+single cs                          6   24  -21.44%  -21.54%   22    0
+single da                          6   24  -26.80%  -26.92%   22    0
+single id                          6   24   -7.86%   -7.90%   11    1
+single long                       12   48  -20.02%  -20.07%   39    1
+single medium                     12   48  -16.77%  -16.91%   35    0
+single plain only                 16   64  -18.58%  -18.72%   47    1
+single tr                          6   24  -16.38%  -16.48%   19    0
+single without mixed              24   96  -18.41%  -18.51%   74    1
+Retimed previously flagged cells only, selection is conditional
+singles-retest                     9   11   +6.21%   +7.43%    0    0
+repeat A/A p90: CPU, wall singles 3.35% 13.81%
+cpu-only singles mixed-rules/1024-t25-sparse/is_match initial +11.75%, repeat +11.83% CPU +9.25% wall, marginal medians 286.06 to 309.15 ns/unit
+cpu-only singles varied-holdout/han-compound-32/find_any initial +13.92%, repeat +12.33% CPU +50.74% wall, marginal medians 511.66 to 573.36 ns/unit
+cpu-only singles varied/han-compound-32/find_any initial +22.85%, repeat +14.30% CPU +15.56% wall, marginal medians 403.41 to 463.01 ns/unit
+cpu-only singles varied/han-compound-32/is_match initial +13.85%, repeat +16.13% CPU +28.76% wall, marginal medians 423.11 to 488.03 ns/unit
+batch-retest                      21   33   +6.48%   +6.46%    0   19
+repeat A/A p90: CPU, wall batch 2.52% 2.55%
+again batch batch/split-early-32/batch_find_any initial +14.63%, repeat +17.52% CPU +17.55% wall, marginal medians 21.45 to 25.93 ns/unit
+again batch batch/split-early-32/batch_is_match initial +12.52%, repeat +15.39% CPU +15.35% wall, marginal medians 34.79 to 40.42 ns/unit
+again batch batch/split-early-512/batch_find_any initial +21.97%, repeat +16.50% CPU +16.61% wall, marginal medians 20.46 to 24.66 ns/unit
+again batch batch/split-early-512/batch_is_match initial +13.70%, repeat +15.89% CPU +15.83% wall, marginal medians 19.81 to 23.23 ns/unit
+again batch batch/split-varied-32/batch_find_any initial +17.30%, repeat +18.11% CPU +20.15% wall, marginal medians 16.67 to 20.10 ns/unit
+again batch batch/split-varied-32/batch_is_match initial +14.12%, repeat +16.93% CPU +16.90% wall, marginal medians 15.78 to 18.57 ns/unit
+again batch batch/split-varied-512/batch_find_any initial +12.75%, repeat +13.96% CPU +14.29% wall, marginal medians 16.88 to 19.68 ns/unit
+again batch batch/split-varied-512/batch_is_match initial +16.21%, repeat +20.46% CPU +20.47% wall, marginal medians 15.75 to 18.44 ns/unit
+again batch corpus-dev/en-long-literal-16384/batch_is_match initial +8.07%, repeat +5.14% CPU +5.15% wall, marginal medians 15.93 to 16.68 ns/unit
+again batch corpus-dev/zh-short-normalize/batch_is_match initial +5.33%, repeat +3.11% CPU +3.16% wall, marginal medians 66.20 to 68.46 ns/unit
+again batch mixed-rules/1024-t25-sparse/batch_find_any initial +6.57%, repeat +10.13% CPU +10.32% wall, marginal medians 346.28 to 354.30 ns/unit
+again batch mixed-rules/1024-t25-sparse/batch_is_match initial +7.00%, repeat +8.25% CPU +8.24% wall, marginal medians 410.76 to 418.38 ns/unit
+again batch mixed-rules/32768-t100-sparse/batch_find_any initial +5.23%, repeat +7.37% CPU +7.44% wall, marginal medians 366.03 to 377.42 ns/unit
+again batch mixed-rules/8192-t25-dense/batch_find_any initial +6.27%, repeat +4.42% CPU +4.29% wall, marginal medians 164.83 to 175.66 ns/unit
+again batch varied-holdout/han-compound-32/batch_find_any initial +13.58%, repeat +12.95% CPU +12.79% wall, marginal medians 772.05 to 623.31 ns/unit
+again batch varied-holdout/han-compound-32/batch_is_match initial +22.42%, repeat +14.34% CPU +14.44% wall, marginal medians 720.04 to 616.18 ns/unit
+again batch varied/cyrillic-compound-32/batch_find_any initial +5.60%, repeat +6.90% CPU +6.95% wall, marginal medians 560.72 to 590.03 ns/unit
+again batch varied/han-compound-32/batch_find_any initial +14.51%, repeat +14.17% CPU +14.22% wall, marginal medians 444.32 to 503.47 ns/unit
+again batch varied/han-compound-32/batch_is_match initial +30.67%, repeat +13.77% CPU +13.99% wall, marginal medians 438.81 to 508.12 ns/unit
+fresh-retest                       8   11   +6.67%   +4.62%    0    0
+repeat A/A p90: CPU, wall fresh 3.28% 31.46%
+cpu-only fresh external/de-short-logic/batch_find_any initial +8.49%, repeat +8.18% CPU +39.17% wall, marginal medians 214.71 to 231.06 ns/unit
+cpu-only fresh external/de-short-logic/batch_is_match initial +7.66%, repeat +7.60% CPU +8.18% wall, marginal medians 169.44 to 167.92 ns/unit
+cpu-only fresh external/de-short-midrank/batch_is_match initial +8.63%, repeat +12.76% CPU -9.12% wall, marginal medians 37.33 to 42.16 ns/unit
+cpu-only fresh external/en-short-frequent/batch_find_any initial +10.91%, repeat +17.79% CPU +12.75% wall, marginal medians 40.68 to 46.80 ns/unit
+cpu-only fresh external/en-short-frequent/batch_is_match initial +17.74%, repeat +22.60% CPU +44.51% wall, marginal medians 28.15 to 44.02 ns/unit
+cpu-only fresh external/es-short-midrank/batch_is_match initial +10.69%, repeat +5.38% CPU +5.35% wall, marginal medians 43.64 to 66.31 ns/unit
+confirm-retest                    11   12   +2.32%   +5.46%    0    1
+repeat A/A p90: CPU, wall confirm 5.44% 7.84%
+cpu-only confirm external/fr-long-large/batch_find_any initial +5.17%, repeat +7.53% CPU +37.78% wall, marginal medians 16.82 to 19.03 ns/unit
+again confirm external/it-long-large/batch_find_any initial +13.98%, repeat +9.72% CPU +9.85% wall, marginal medians 16.75 to 18.02 ns/unit
+fresh-more-retest                  3    3   +5.64%   +5.67%    0    0
+repeat A/A p90: CPU, wall fresh-more 5.52% 3.96%
+hold-batch-retest                  3    3   +3.68%   +3.89%    0    0
+repeat A/A p90: CPU, wall hold-batch 2.50% 3.16%
+cpu-only hold-batch external/pt-short-infrequent/batch_is_match initial +12.52%, repeat +3.64% CPU +2.68% wall, marginal medians 67.11 to 67.83 ns/unit
+hold-build-retest                 12   12   +8.00%  +10.11%    0    0
+repeat A/A p90: CPU, wall hold-build 2.53% 12.95%
+cpu-only hold-build external/pt-long-frequent/build initial +11.15%, repeat +6.88% CPU +8.71% wall, marginal medians 6394.13 to 6925.54 ns/unit
+cpu-only hold-build external/pt-medium-frequent/build initial +9.35%, repeat +9.28% CPU +8.87% wall, marginal medians 6085.76 to 6600.77 ns/unit
+cpu-only hold-build external/pt-short-frequent/build initial +11.81%, repeat +9.22% CPU +9.34% wall, marginal medians 6029.58 to 6617.37 ns/unit
+cpu-only hold-build external/ro-long-frequent/build initial +8.83%, repeat +11.64% CPU +10.33% wall, marginal medians 5841.94 to 6456.98 ns/unit
+cpu-only hold-build external/ro-short-frequent/build initial +10.27%, repeat +10.97% CPU +10.92% wall, marginal medians 5955.91 to 6671.91 ns/unit
+cpu-only hold-build external/ro-short-norm/build initial +7.02%, repeat +7.80% CPU +13.50% wall, marginal medians 52398.58 to 55961.42 ns/unit
+cpu-only hold-build external/sv-long-frequent/build initial +6.96%, repeat +9.37% CPU +12.62% wall, marginal medians 9337.33 to 9960.47 ns/unit
+cpu-only hold-build external/sv-medium-frequent/build initial +11.73%, repeat +7.07% CPU +7.11% wall, marginal medians 14034.37 to 17431.93 ns/unit
+cpu-only hold-build external/sv-medium-norm/build initial +5.43%, repeat +4.76% CPU +2.87% wall, marginal medians 63808.47 to 67060.31 ns/unit
+cpu-only hold-build external/sv-short-frequent/build initial +10.82%, repeat +6.74% CPU +24.54% wall, marginal medians 9494.16 to 10145.00 ns/unit
+rules-ordinary-retest              5    6  +26.23%  +39.21%    0    3
+repeat A/A p90: CPU, wall rules-ordinary 7.49% 8.49%
+again rules-ordinary external/de-long-choices/is_match initial +29.82%, repeat +39.05% CPU +85.95% wall, marginal medians 752.27 to 1065.44 ns/unit
+cpu-only rules-ordinary external/de-long-choices/match_ids_into initial +13.91%, repeat +18.23% CPU +18.29% wall, marginal medians 22880.05 to 26852.12 ns/unit
+again rules-ordinary external/fr-long-choices/is_match initial +24.38%, repeat +35.57% CPU +53.20% wall, marginal medians 550.09 to 721.02 ns/unit
+cpu-only rules-ordinary external/it-long-choices/is_match initial +44.11%, repeat +40.88% CPU +37.81% wall, marginal medians 584.95 to 865.31 ns/unit
+again rules-ordinary external/nl-long-choices/is_match initial +28.97%, repeat +31.47% CPU +72.78% wall, marginal medians 520.00 to 684.46 ns/unit
+scripts-retest                     5    7   +2.99%   +5.14%    0    1
+repeat A/A p90: CPU, wall scripts 3.50% 1.66%
+cpu-only scripts external/latin-24-short/find_any initial +17.65%, repeat +9.23% CPU +9.15% wall, marginal medians 29.49 to 32.57 ns/unit
+again scripts external/latin-24-short/is_match initial +8.23%, repeat +12.45% CPU +40.73% wall, marginal medians 28.48 to 31.77 ns/unit
+matrix-direct-retest               8   14  +83.05%  +83.17%    0   11
+repeat A/A p90: CPU, wall matrix-direct 1.79% 1.90%
+again matrix-direct matrix/diacritic-hit/match_ids initial +18.07%, repeat +15.28% CPU +15.35% wall, marginal medians 80.03 to 92.14 ns/unit
+again matrix-direct matrix/raw-dense-64/find_any initial +224.08%, repeat +225.94% CPU +226.04% wall, marginal medians 14.01 to 45.35 ns/unit
+again matrix-direct matrix/raw-dense-64/is_match initial +234.46%, repeat +245.44% CPU +245.61% wall, marginal medians 13.12 to 45.72 ns/unit
+again matrix-direct matrix/raw-dense-65/find_any initial +252.86%, repeat +265.97% CPU +266.39% wall, marginal medians 15.44 to 53.20 ns/unit
+again matrix-direct matrix/raw-dense-65/is_match initial +245.07%, repeat +280.42% CPU +280.72% wall, marginal medians 13.63 to 52.42 ns/unit
+again matrix-direct matrix/raw-sparse-64/find_any initial +238.74%, repeat +228.48% CPU +228.58% wall, marginal medians 14.77 to 49.45 ns/unit
+again matrix-direct matrix/raw-sparse-64/is_match initial +299.75%, repeat +225.08% CPU +225.21% wall, marginal medians 14.51 to 48.13 ns/unit
+again matrix-direct matrix/raw-sparse-65/find_any initial +256.47%, repeat +228.72% CPU +229.21% wall, marginal medians 20.09 to 71.59 ns/unit
+again matrix-direct matrix/raw-sparse-65/is_match initial +254.01%, repeat +292.98% CPU +291.03% wall, marginal medians 13.18 to 50.40 ns/unit
+again matrix-direct matrix/state-dict-miss/find_any initial +13.15%, repeat +24.57% CPU +24.36% wall, marginal medians 18424.53 to 22970.74 ns/unit
+again matrix-direct matrix/state-dict-miss/is_match initial +29.46%, repeat +12.33% CPU +12.46% wall, marginal medians 9512.28 to 10352.00 ns/unit
+unseen-retest                      1    1   +0.74%   +0.65%    0    0
+repeat A/A p90: CPU, wall unseen 0.21% 0.33%
+delivery long normalized positions    3   12  +11.53%  +11.48%    0    8
+offset long normalized positions    3   12  -13.56%  -13.46%    9    0
+key-ids long normalized positions    3   12  -23.18%  -23.65%   11    0
+char-tail long normalized positions    3   12  -23.58%  -23.63%   12    0
+Ordinary tradeoffs, all languages in each indicated family
+frequent short batch_find          6    6   +2.50%   +3.36%    0    1
+frequent short batch_find_all      6    6   +0.88%   +1.04%    1    0
+frequent short batch_find_any      6    6   +0.72%   +0.69%    1    1
+frequent short batch_is_match      6    6   +7.95%  +12.52%    0    4
+frequent short batch_match_ids     6    6   +1.53%   +0.95%    0    0
+han-compound-32 batch_find         2    2   +4.53%   +5.36%    0    0
+han-compound-32 batch_find_all     2    2   +5.55%  +21.14%    0    1
+han-compound-32 batch_find_any     2    2  +14.05%  +13.47%    0    2
+han-compound-32 batch_is_match     2    2  +26.47%  +26.65%    0    2
+han-compound-32 batch_match_ids    2    2   -1.67%   -1.90%    0    0
+han-compound-32 find               2    2   +1.30%   +1.35%    0    0
+han-compound-32 find_all           2    2   +2.12%   +2.60%    0    0
+han-compound-32 find_all_into      2    2   +1.56%   +1.70%    0    0
+han-compound-32 find_any           2    2  +18.30%  +18.67%    0    2
+han-compound-32 is_match           2    2  +10.28%  +10.38%    0    1
+han-compound-32 match_ids          2    2   -0.30%   -1.04%    0    0
+han-compound-32 match_ids_into     2    2   +1.85%   +1.91%    0    0
+long choices find                  6    6  -23.63%  -23.57%    6    0
+long choices find_all_into         6    6  -24.74%  -25.44%    5    0
+long choices is_match              6    6  +23.30%  +23.80%    0    5
+long choices match_ids_into        6    6  -11.90%  -13.12%    4    1
+medium choices find                6    6  -33.95%  -33.58%    6    0
+medium choices find_all_into       6    6  -34.10%  -35.49%    6    0
+medium choices is_match            6    6   -8.44%   -8.68%    3    0
+medium choices match_ids_into      6    6   -7.03%   -6.89%    3    0
+short choices find                 6    6  -46.22%  -46.43%    6    0
+short choices find_all_into        6    6  -49.28%  -49.80%    6    0
+short choices is_match             6    6  -32.27%  -33.26%    6    0
+short choices match_ids_into       6    6  -33.56%  -35.80%    6    0
+zh-short-normalize batch_find      2    2   +2.80%   +2.74%    0    0
+zh-short-normalize batch_find_all    2    2   +3.05%   +3.01%    0    0
+zh-short-normalize batch_find_any    2    2   +3.96%   +4.06%    0    0
+zh-short-normalize batch_is_match    2    2   +3.91%   +4.76%    0    1
+zh-short-normalize batch_match_ids    2    2   +2.14%   +1.69%    0    0
+zh-short-normalize find            2    2   +2.23%   +1.92%    0    0
+zh-short-normalize find_all        2    2   +5.69%   +5.84%    0    0
+zh-short-normalize find_all_into    2    2   +1.52%   +1.27%    0    0
+zh-short-normalize find_any        2    2   +4.06%   +4.54%    0    0
+zh-short-normalize is_match        2    2   +7.00%   +7.67%    0    0
+zh-short-normalize match_ids       2    2   +6.35%  +12.31%    0    0
+zh-short-normalize match_ids_into    2    2   +1.84%   +2.60%    0    0

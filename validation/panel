@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;B=$s/batchlab;H=$s/horizon;plan=$1;cpu=$2;shift 2
+for t in "$@"; do
+ if [[ $plan == aa ]];then b=horizon-start;else b=horizon-$plan;fi
+ "$H/run" "$cpu" "$t" "$t-$plan" horizon-start "$b" 3 4 2
+done

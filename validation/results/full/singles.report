@@ -1,0 +1,36 @@
+up singles +12.99% +13.14% mixed-rules/1024-t25-sparse/find_all
+up singles +8.49% +8.47% varied/cyrillic-compound-32/find_any
+up singles +13.20% +12.29% varied-holdout/han-compound-32/find_any
+up singles +12.33% +12.32% mixed-rules/1024-t25-sparse/is_match
+up singles +7.83% +7.71% varied/han-compound-2048/is_match
+up singles +12.98% +13.32% varied/han-compound-32/is_match
+up singles +6.81% +21.25% varied-holdout/mixed-compound-32/find
+up singles +11.42% +11.52% varied/han-compound-2048/find_any
+up singles +12.57% +12.66% varied-holdout/han-compound-32/is_match
+up singles +13.86% +11.75% varied/han-compound-32/find_any
+up singles +16.66% +15.48% corpus-dev/mixed-short-literal-2048/match_ids
+up singles +13.42% +13.28% corpus-holdout/mixed-short-literal-2048/match_ids
+up singles +14.11% +14.27% corpus-holdout/mixed-short-literal-2048/find_all
+up singles +13.35% +13.28% corpus-holdout/mixed-short-literal-2048/find_all_into
+up singles +7.14% +7.20% varied-holdout/ascii-literal-2048/match_ids_into
+up singles +9.06% +9.08% corpus-holdout/mixed-long-literal-2048/find_all_into
+up singles +8.72% +8.76% varied-holdout/cyrillic-compound-32/find_any
+up singles +13.85% +14.90% varied/ascii-literal-2048/match_ids
+up singles +8.51% +8.97% mixed-rules/1024-t25-sparse/find
+up singles +8.71% +10.39% varied/cyrillic-compound-32/is_match
+
+singles                          fix APIs      CPU     wall  low high
+single                           104  728   -2.47%   -2.48%   74   20
+single find                      104  104   -0.91%   -1.23%    8    2
+single find_all                  104  104   -1.91%   -1.59%    6    2
+single find_all_into             104  104   -2.97%   -3.17%   11    2
+single find_any                  104  104   -2.57%   -2.68%   14    5
+single is_match                  104  104   -3.12%   -2.53%   14    5
+single match_ids                 104  104   -2.78%   -3.13%   13    3
+single match_ids_into            104  104   -3.01%   -3.01%    8    1
+single suite corpus-dev           21  147   -2.85%   -2.55%   16    1
+single suite corpus-holdout       21  147   -3.67%   -3.56%   20    4
+single suite decisions            10   70   -0.53%   -0.29%    2    0
+single suite mixed-rules           4   28   +3.44%   +3.06%    0    3
+single suite varied               24  168   -2.53%   -2.70%   17    7
+single suite varied-holdout       24  168   -2.77%   -3.05%   19    5

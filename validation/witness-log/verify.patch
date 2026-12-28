@@ -1,0 +1,210 @@
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index de31010..6a0ea1d 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -203,17 +203,21 @@ impl PackedRules {
+     // witness query has to translate a pattern number to a rule ID.
+     #[inline]
+     pub(crate) fn any_pattern<const PROBED: bool>(&self, text: &str) -> Option<usize> {
+-        if !PROBED
+-            && text.len() >= crate::search::MIN_BLOCK_BYTES
+-            && let PlainIndex::Search { index, .. } = &self.scan
+-            && self.vectorized()
+-            && let Some(id) = index.probe_any(text)
+-        {
+-            return Some(id);
+-        }
+-        let text = match self.window_first(text, WindowGoal::Any) {
+-            Ok(hit) => return hit.map(|h| h.pattern),
+-            Err(base) => &text[base..],
++        let text = if let Some(w) = self.windows(text, WindowGoal::Any) {
++            if !PROBED
++                && text.len() >= crate::search::MIN_BLOCK_BYTES
++                && let PlainIndex::Search { index, .. } = &self.scan
++                && w.initial_candidate(text)
++                && let Some(id) = index.probe_any(text)
++            {
++                return Some(id);
++            }
++            match w.any(self.patterns(), text) {
++                Ok(hit) => return hit,
++                Err(base) => &text[base..],
++            }
++        } else {
++            text
+         };
+         match &self.scan {
+             PlainIndex::Split(s) => s.any(self.patterns(), text),
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 32a161d..2348fb5 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -51,6 +51,28 @@ fn bit(x: u32) -> u32 {
+     1 << ((x >> 24) & 31)
+ }
+ 
++impl Entry {
++    #[inline(always)]
++    fn verify(&self, patterns: Patterns<'_>, bytes: &[u8], pos: usize, x: u32) -> Option<Hit> {
++        let id = self.pattern as usize;
++        let len = self.len as usize;
++        let start = pos.checked_sub(self.offset as usize)?;
++        if len == 3 {
++            if x & 0xff_ffff != self.bytes {
++                return None;
++            }
++        } else if x != self.bytes
++            || len > bytes.len() - start
++            || (len > 4 && edges(&bytes[start..start + len]) != self.edges)
++            || (len > 8
++                && !bytes[start..].starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
++        {
++            return None;
++        }
++        Some(Hit::new(start, start + len, id))
++    }
++}
++
+ impl Windows {
+     pub(crate) fn build(words: &[&str], index: Option<&Index>) -> Option<Self> {
+         // Split dictionaries can always use scalar windows. A selective
+@@ -209,25 +231,9 @@ impl Windows {
+                 return Err(text.ceil_char_boundary(pos.saturating_sub(self.max_offset)));
+             }
+             for e in bucket {
+-                let id = e.pattern as usize;
+-                let len = e.len as usize;
+-                let Some(start) = pos.checked_sub(e.offset as usize) else {
+-                    continue;
+-                };
+-                if len == 3 {
+-                    if x & 0xff_ffff != e.bytes {
+-                        continue;
+-                    }
+-                } else if x != e.bytes
+-                    || len > bytes.len() - start
+-                    || (len > 4 && edges(&bytes[start..start + len]) != e.edges)
+-                    || (len > 8
+-                        && !bytes[start..]
+-                            .starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
+-                {
+-                    continue;
++                if let Some(hit) = e.verify(patterns, bytes, pos, x) {
++                    *limit = emit(hit);
+                 }
+-                *limit = emit(Hit::new(start, start + len, id));
+             }
+             Ok(())
+         };
+@@ -297,6 +303,61 @@ impl Windows {
+         Ok(())
+     }
+ 
++    // On a long document settle a likely immediate witness before starting
++    // the vector loop. All other positions still reach the full search.
++    #[inline]
++    pub(crate) fn initial_candidate(&self, text: &str) -> bool {
++        self.candidate(load(text.as_bytes()))
++    }
++
++    // A witness may be returned as soon as its anchor is verified.
++    // Charge each candidate at least one check and each bucket entry
++    // one more if needed. On a burst, leave the unverified anchor and
++    // all possible starts that contain it for the fallback scanner.
++    #[inline(never)]
++    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Result<Option<usize>, usize> {
++        use std::ops::ControlFlow;
++        const STEP: usize = 12;
++        let bytes = text.as_bytes();
++        if let Some(pairs) = &self.pairs
++            && bytes.len() >= 64 + 3
++        {
++            let mut until = 0;
++            let scan = pairs.backend.scan(&pairs.tables, bytes, |pos, _| {
++                let x = load(&bytes[pos..]);
++                let bucket = self.bucket(x);
++                until = until.max(pos) + STEP * bucket.len().max(1);
++                if until > pos + 2 * STEP {
++                    return ControlFlow::Break(Err(
++                        text.ceil_char_boundary(pos.saturating_sub(self.max_offset))
++                    ));
++                }
++                for e in bucket {
++                    if let Some(hit) = e.verify(patterns, bytes, pos, x) {
++                        return ControlFlow::Break(Ok(Some(hit.pattern)));
++                    }
++                }
++                ControlFlow::Continue(())
++            });
++            match scan {
++                ControlFlow::Break(result) => return result,
++                ControlFlow::Continue(pos) => {
++                    // Full vectors cover every four-byte anchor, including
++                    // the last one. Only the final triple is outstanding.
++                    debug_assert_eq!(pos + 3, bytes.len());
++                    let x = load_three(&bytes[pos..]);
++                    return Ok(self
++                        .bucket(x)
++                        .iter()
++                        .find(|e| e.len == 3 && x == e.bytes)
++                        .map(|e| e.pattern as usize));
++                }
++            }
++        }
++        self.first(patterns, text, true)
++            .map(|hit| hit.map(|h| h.pattern))
++    }
++
+     // A competing anchor must be at or before best.start + max_offset.
+     // Thus a fallback still includes the current best in its suffix.
+     pub(crate) fn first(
+diff --git a/matcher_rs/tests/unit/search/window.rs b/matcher_rs/tests/unit/search/window.rs
+index 7c354ba..76719a5 100644
+--- a/matcher_rs/tests/unit/search/window.rs
++++ b/matcher_rs/tests/unit/search/window.rs
+@@ -200,3 +200,45 @@ fn avx2_falls_back_to_wider_tables_when_the_small_filter_saturates() {
+         assert_eq!(masks.map(|m| m.backend.rows()), rows, "size={size}");
+     }
+ }
++
++#[test]
++fn vector_witness_preserves_every_anchor_and_the_last_triple() {
++    use super::Windows;
++    use crate::search::Patterns;
++    if crate::search::simd::Backend::detect().is_none() {
++        return;
++    }
++    // Exercise rounds of bucket assignments with and without a reserved
++    // triple bit. Check every possible lane and the final scalar tail.
++    for triples in [false, true] {
++        let mut words: Vec<String> = (0..32u32)
++            .map(|i| format!("key{:08x}", i.wrapping_mul(0x9e37_79b9)))
++            .collect();
++        if triples {
++            words.push("界".into());
++        }
++        let mut text = String::new();
++        let ends: Vec<_> = words
++            .iter()
++            .map(|word| {
++                text.push_str(word);
++                text.len() as u32
++            })
++            .collect();
++        let patterns = Patterns {
++            text: &text,
++            ends: &ends,
++        };
++        let words: Vec<_> = words.iter().map(String::as_str).collect();
++        let w = Windows::build(&words, None).unwrap();
++        assert!(w.vectorized());
++        for (i, word) in words.iter().enumerate() {
++            for n in 0..64 {
++                let input = format!("{}{word}{}", "_".repeat(64 + n), "_".repeat(64 - n));
++                assert_eq!(w.any(patterns, &input), Ok(Some(i)));
++                let tail = format!("{}{word}", "_".repeat(64 + n));
++                assert_eq!(w.any(patterns, &tail), Ok(Some(i)));
++            }
++        }
++    }
++}

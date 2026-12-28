@@ -1,0 +1,6 @@
+external/pt-short-logic/batch_find_any
+external/ro-long-large/batch_find_any
+external/ro-short-logic/batch_find_any
+external/sv-short-frequent/batch_find
+external/sv-short-logic/batch_find_any
+external/sv-short-logic/batch_is_match

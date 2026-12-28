@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon; cd /workspace/Matcher;export PYTHONPATH=scripts/perf PYTHONDONTWRITEBYTECODE=1
+cpu=$1;shift
+for p in "$@";do
+ plan="$H/plans/$p.txt"; len=$(wc -l < "$plan")
+ until [[ -s "$H/runs/$p-delivery.log" ]] && [[ $(wc -l <"$H/runs/$p-delivery.log") -ge $((len+1)) ]];do sleep 5;done
+ python3 "$H/check.py" delivery "$p" >"$H/results/full/$p.report"
+ name="$p-outliers"
+ awk '$1=="up" {print $5}' "$H/results/full/$p.report" |sort -u >"$H/plans/$name.txt"
+ if [[ -s "$H/plans/$name.txt" ]];then
+    "$H/run" "$cpu" "$name" "$name-aa" horizon-start horizon-start 9 4 3
+    "$H/run" "$cpu" "$name" "$name-delivery" horizon-start horizon-delivery 9 4 3
+ fi
+done

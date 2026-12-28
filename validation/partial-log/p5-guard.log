@@ -1,0 +1,11 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/partial/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 17.65s
+     Running unittests src/lib.rs (/workspace/scratch/scan-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 3 tests
+test search::simd::tests::all_active_lanes_stop_at_the_last_complete_start ... ok
+test search::simd::tests::available_scanners_preserve_bucket_bits_order_and_tails ... ok
+test search::simd::tests::guarded_last_page ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 223 filtered out; finished in 0.18s
+

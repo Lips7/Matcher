@@ -1,0 +1,386 @@
+up singles +12.54% +13.06% mixed-rules/1024-t25-sparse/find_any
+up singles +10.66% +21.77% varied/cyrillic-compound-32/find_any
+up singles +13.92% +14.64% varied-holdout/han-compound-32/find_any
+up singles +11.75% +12.14% mixed-rules/1024-t25-sparse/is_match
+up singles +20.86% +21.86% corpus-holdout/mixed-long-literal-8192/find_all
+up singles +7.88% +7.80% mixed-rules/1024-t0-miss/find_all
+up singles +13.85% +13.94% varied/han-compound-32/is_match
+up singles +16.39% +16.71% varied/cyrillic-fold-2048/match_ids_into
+up singles +12.76% +12.59% decisions/covered/find_any
+up singles +22.85% +22.85% varied/han-compound-32/find_any
+up singles +17.08% +18.71% varied/han-fold-2048/find_any
+up batch +13.58% +13.55% varied-holdout/han-compound-32/batch_find_any
+up batch +12.75% +12.96% batch/split-varied-512/batch_find_any
+up batch +8.58% +7.36% varied-holdout/cyrillic-literal-2048/batch_find
+up batch +8.07% +7.69% corpus-dev/en-long-literal-16384/batch_is_match
+up batch +14.12% +14.06% batch/split-varied-32/batch_is_match
+up batch +12.40% +5.79% batch/ascii-balanced-512/batch_is_match
+up batch +8.93% +8.95% corpus-holdout/zh-short-mixed/batch_find
+up batch +17.30% +17.23% batch/split-varied-32/batch_find_any
+up batch +12.52% +12.56% batch/split-early-32/batch_is_match
+up batch +21.97% +21.89% batch/split-early-512/batch_find_any
+up batch +5.33% +7.09% corpus-dev/zh-short-normalize/batch_is_match
+up batch +6.21% +10.34% corpus-dev/en-long-literal-32768/batch_is_match
+up batch +10.16% +10.61% decisions/shift-pair/batch_match_ids
+up batch +7.00% +7.05% mixed-rules/1024-t25-sparse/batch_is_match
+up batch +13.70% +13.78% batch/split-early-512/batch_is_match
+up batch +14.51% +13.39% varied/han-compound-32/batch_find_any
+up batch +6.27% +6.52% mixed-rules/8192-t25-dense/batch_find_any
+up batch +6.69% +6.65% batch/ascii-balanced-512/batch_find_all
+up batch +22.42% +22.29% varied-holdout/han-compound-32/batch_is_match
+up batch +5.60% +5.63% varied/cyrillic-compound-32/batch_find_any
+up batch +8.50% +10.72% batch/short-hit-32/batch_find_all
+up batch +6.57% +9.41% mixed-rules/1024-t25-sparse/batch_find_any
+up batch +6.86% +6.60% corpus-holdout/zh-short-mixed/batch_find_any
+up batch +16.21% +16.22% batch/split-varied-512/batch_is_match
+up batch +6.85% +6.87% batch/short-hit-32/batch_is_match
+up batch +5.23% +5.52% mixed-rules/32768-t100-sparse/batch_find_any
+up batch +8.49% +8.48% batch/short-miss-32/batch_find
+up batch +10.00% +44.88% varied/han-compound-32/batch_find_all
+up batch +5.59% +7.67% batch/raw-direct-short-miss-512/batch_find_any
+up batch +5.99% +6.01% decisions/shift-pair/batch_find_all
+up batch +30.67% +31.16% varied/han-compound-32/batch_is_match
+up batch +14.63% +14.39% batch/split-early-32/batch_find_any
+up batch +5.98% +5.92% batch/ascii-dense-32/batch_find
+
+Built-in panels                  fix APIs      CPU     wall  low high
+batch                            154  770   -1.03%   -0.97%   80   33
+batch batch_find                 154  154   -1.04%   -0.96%   16    4
+batch batch_find_all             154  154   -1.28%   -1.07%   15    4
+batch batch_find_any             154  154   -0.86%   -0.74%   16   12
+batch batch_is_match             154  154   -0.75%   -0.62%   18   12
+batch batch_match_ids            154  154   -1.21%   -1.46%   15    1
+batch suite batch                 50  250   +0.65%   +0.59%    8   15
+batch suite corpus-dev            21  105   -2.58%   -2.00%   21    3
+batch suite corpus-holdout        21  105   -3.43%   -3.15%   20    2
+batch suite decisions             10   50   +0.65%   +0.90%    0    2
+batch suite mixed-rules            4   20   +1.82%   +1.34%    0    4
+batch suite varied                24  120   -1.38%   -1.34%   14    4
+batch suite varied-holdout        24  120   -1.79%   -2.13%   17    3
+single                           104  728   -2.59%   -2.55%   68   11
+single find                      104  104   -1.96%   -1.96%    8    0
+single find_all                  104  104   -1.96%   -1.68%    9    2
+single find_all_into             104  104   -2.66%   -2.91%   10    0
+single find_any                  104  104   -2.17%   -2.28%   14    6
+single is_match                  104  104   -2.84%   -2.82%   12    2
+single match_ids                 104  104   -3.60%   -3.33%    9    0
+single match_ids_into            104  104   -2.97%   -2.89%    6    1
+single suite corpus-dev           21  147   -3.07%   -3.02%   15    0
+single suite corpus-holdout       21  147   -4.00%   -3.91%   19    1
+single suite decisions            10   70   +0.95%   +1.23%    0    1
+single suite mixed-rules           4   28   +2.22%   +2.30%    0    3
+single suite varied               24  168   -2.76%   -2.96%   16    5
+single suite varied-holdout       24  168   -3.01%   -2.88%   18    1
+singles control p90 5.44% 6.92%
+batch control p90 4.02% 4.28%
+batch deduplicated API sensitivity, all rows and leaving one family out
+all                              154  770   -1.03%   -0.97%   80   33
+drop batch                       104  520   -1.82%   -1.71%   72   18
+drop corpus-dev                  133  665   -0.78%   -0.81%   59   30
+drop corpus-holdout              133  665   -0.64%   -0.62%   60   31
+drop decisions                   144  720   -1.14%   -1.10%   80   31
+drop mixed-rules                 150  750   -1.10%   -1.03%   80   29
+drop varied                      130  650   -0.96%   -0.90%   66   29
+drop varied-holdout              130  650   -0.89%   -0.75%   63   30
+single deduplicated API sensitivity, all rows and leaving one family out
+all                              104  416   -2.61%   -2.65%   36    3
+drop corpus-dev                   83  332   -2.38%   -2.45%   27    3
+drop corpus-holdout               83  332   -2.23%   -2.24%   26    3
+drop decisions                    94  376   -2.98%   -3.05%   36    3
+drop mixed-rules                 100  400   -2.75%   -2.79%   36    2
+drop varied                       80  320   -2.66%   -2.61%   28    1
+drop varied-holdout               80  320   -2.57%   -2.65%   27    3
+up fresh +17.74% +17.71% external/en-short-frequent/batch_is_match
+up fresh +7.66% +7.60% external/de-short-logic/batch_is_match
+up fresh +11.75% +11.72% external/de-short-infrequent/batch_is_match
+up fresh +9.49% +15.87% external/en-long-large/batch_find_all
+up fresh +13.06% +14.94% external/es-short-frequent/batch_is_match
+up fresh +7.58% +7.26% external/es-short-infrequent/batch_is_match
+up fresh +8.49% +8.39% external/de-short-logic/batch_find_any
+up fresh +10.91% +10.94% external/en-short-frequent/batch_find_any
+up fresh +10.69% +10.90% external/es-short-midrank/batch_is_match
+up fresh +14.74% +14.92% external/en-short-frequent/batch_find
+up fresh +8.63% +8.69% external/de-short-midrank/batch_is_match
+up fresh-more +6.64% +6.49% external/en-long-large/find_any
+up fresh-more +8.87% +8.85% external/de-short-logic/find_any
+up fresh-more +7.22% +7.53% external/es-medium-large/find_any
+up confirm +13.98% +13.98% external/it-long-large/batch_find_any
+up confirm +6.18% +7.50% external/fr-short-frequent/batch_is_match
+up confirm +9.04% +8.94% external/nl-short-midrank/batch_is_match
+up confirm +9.38% +9.39% external/fr-medium-frequent/batch_find
+up confirm +8.58% +7.75% external/it-short-frequent/batch_is_match
+up confirm +6.91% +7.09% external/it-long-frequent/find
+up confirm +5.72% +5.28% external/it-long-large/batch_is_match
+up confirm +7.68% +7.22% external/it-short-midrank/batch_is_match
+up confirm +8.20% +8.06% external/fr-long-frequent/batch_find_any
+up confirm +9.36% +8.64% external/nl-long-large/batch_is_match
+up confirm +5.17% +5.25% external/fr-long-large/batch_find_any
+up confirm +6.11% +6.23% external/nl-long-frequent/batch_find
+
+Six-language panels              fix APIs      CPU     wall  low high
+batch                            144  720  -25.51%  -26.20%  403   22
+batch batch_find                 144  144  -20.04%  -20.34%   71    3
+batch batch_find_all             144  144  -18.67%  -19.13%   72    1
+batch batch_find_any             144  144  -34.94%  -36.07%   94    5
+batch batch_is_match             144  144  -35.32%  -36.24%   91   13
+batch batch_match_ids            144  144  -16.19%  -16.64%   75    0
+batch family frequent             18   90   -4.07%   -4.09%   19    9
+batch family infrequent           18   90  -36.22%  -37.12%   69    2
+batch family large                18   90   +0.70%   +0.85%    1    5
+batch family logic                18   90   -6.95%   -7.23%   23    2
+batch family midrank              18   90  -12.78%  -13.00%   48    4
+batch family mixed                18   90  -53.48%  -54.80%   88    0
+batch family mixed-small          18   90  -45.10%  -45.93%   88    0
+batch family norm                 18   90  -25.77%  -26.66%   67    0
+batch length long                 48  240  -34.17%  -35.34%  162    7
+batch length medium               48  240  -22.77%  -23.52%  135    1
+batch length short                48  240  -18.69%  -18.73%  106   14
+single                           144 1008  -24.55%  -24.92%  684    4
+single family frequent            18  126   -8.21%   -8.04%   52    1
+single family infrequent          18  126  -29.66%  -30.23%  125    0
+single family large               18  126  -10.29%  -10.00%   29    2
+single family logic               18  126   -4.62%   -4.82%   22    1
+single family midrank             18  126  -18.96%  -19.14%  121    0
+single family mixed               18  126  -48.27%  -49.05%  124    0
+single family mixed-small         18  126  -41.80%  -42.62%  122    0
+single family norm                18  126  -22.11%  -22.33%   89    0
+single find                      144  144  -18.36%  -18.48%   84    1
+single find_all                  144  144  -18.87%  -19.03%   91    0
+single find_all_into             144  144  -19.40%  -19.73%   96    0
+single find_any                  144  144  -37.43%  -37.87%  106    3
+single is_match                  144  144  -38.27%  -39.23%  112    0
+single length long                48  336  -30.20%  -30.70%  222    2
+single length medium              48  336  -20.55%  -20.88%  235    1
+single length short               48  336  -22.55%  -22.82%  227    1
+single match_ids                 144  144  -17.53%  -17.67%   93    0
+single match_ids_into            144  144  -18.17%  -18.39%  102    0
+fresh control p90 5.07% 5.79%
+fresh-more control p90 3.55% 4.96%
+confirm control p90 3.58% 3.77%
+confirm-more control p90 6.49% 6.74%
+batch deduplicated API sensitivity, all rows and leaving one family out
+all                              144  720  -25.51%  -26.20%  403   22
+drop frequent                    126  630  -28.15%  -28.91%  384   13
+drop infrequent                  126  630  -23.84%  -24.49%  334   20
+drop large                       126  630  -28.65%  -29.42%  402   17
+drop logic                       126  630  -27.84%  -28.58%  380   20
+drop midrank                     126  630  -27.17%  -27.92%  355   18
+drop mixed                       108  540  -15.22%  -15.66%  227   22
+drop norm                        126  630  -25.47%  -26.14%  336   22
+single deduplicated API sensitivity, all rows and leaving one family out
+all                              144  576  -24.07%  -24.52%  394    1
+drop frequent                    126  504  -26.17%  -26.70%  362    0
+drop infrequent                  126  504  -23.35%  -23.77%  323    1
+drop large                       126  504  -25.91%  -26.48%  378    1
+drop logic                       126  504  -26.58%  -27.05%  382    1
+drop midrank                     126  504  -24.90%  -25.38%  325    1
+drop mixed                       108  432  -15.88%  -15.97%  253    1
+drop norm                        126  504  -24.10%  -24.58%  341    1
+up hold-batch +12.76% +14.02% external/sv-short-infrequent/batch_is_match
+up hold-batch +12.52% +12.73% external/pt-short-infrequent/batch_is_match
+up hold-batch +7.94% +9.06% external/pt-short-midrank/batch_is_match
+up hold-build +7.02% +7.27% external/ro-short-norm/build
+up hold-build +11.73% +17.51% external/sv-medium-frequent/build
+up hold-build +8.83% +7.88% external/ro-long-frequent/build
+up hold-build +10.82% +11.59% external/sv-short-frequent/build
+up hold-build +6.96% +7.27% external/sv-long-frequent/build
+up hold-build +11.15% +12.22% external/pt-long-frequent/build
+up hold-build +9.35% +9.36% external/pt-medium-frequent/build
+up hold-build +11.81% +12.01% external/pt-short-frequent/build
+up hold-build +10.27% +9.47% external/ro-short-frequent/build
+up hold-build +5.45% +5.73% external/pt-medium-norm/build
+up hold-build +12.01% +13.55% external/sv-short-norm/build
+up hold-build +5.43% +5.90% external/sv-medium-norm/build
+
+Held languages                   fix APIs      CPU     wall  low high
+batch                             72  360  -27.60%  -28.47%  212    3
+batch batch_find                  72   72  -22.30%  -22.93%   37    0
+batch batch_find_all              72   72  -21.53%  -21.73%   38    0
+batch batch_find_any              72   72  -36.33%  -37.48%   47    0
+batch batch_is_match              72   72  -36.64%  -38.24%   50    3
+batch batch_match_ids             72   72  -19.13%  -19.59%   40    0
+batch family frequent              9   45  -11.39%  -11.88%   18    0
+batch family infrequent            9   45  -32.21%  -33.15%   27    2
+batch family large                 9   45   -0.56%   -0.17%    2    0
+batch family logic                 9   45   -5.87%   -6.34%    9    0
+batch family midrank               9   45  -13.65%  -14.23%   22    1
+batch family mixed                 9   45  -54.57%  -55.90%   45    0
+batch family mixed-small           9   45  -51.70%  -53.00%   45    0
+batch family norm                  9   45  -29.12%  -30.00%   44    0
+batch length long                 24  120  -36.31%  -37.59%   89    0
+batch length medium               24  120  -24.52%  -24.83%   75    0
+batch length short                24  120  -21.05%  -21.99%   48    3
+build                             72   72  -15.48%  -15.83%   16   12
+build build                       72   72  -15.48%  -15.83%   16   12
+build family frequent              9    9   +9.51%  +10.47%    0    8
+build family infrequent            9    9   +2.04%   +1.99%    0    0
+build family large                 9    9   -1.33%   -2.31%    0    0
+build family logic                 9    9   +0.13%   +0.83%    0    0
+build family midrank               9    9   +2.97%   +3.00%    0    0
+build family mixed                 9    9  -62.67%  -63.67%    9    0
+build family mixed-small           9    9  -42.20%  -42.74%    7    0
+build family norm                  9    9   +6.13%   +5.90%    0    4
+build length long                 24   24  -15.59%  -16.15%    5    3
+build length medium               24   24  -16.12%  -16.00%    5    4
+build length short                24   24  -14.73%  -15.35%    6    5
+single                            72  504  -26.79%  -27.43%  350    0
+single family frequent             9   63  -11.54%  -12.12%   26    0
+single family infrequent           9   63  -29.93%  -30.47%   62    0
+single family large                9   63   -9.60%   -9.69%   13    0
+single family logic                9   63   -3.52%   -3.92%    8    0
+single family midrank              9   63  -17.67%  -17.45%   53    0
+single family mixed                9   63  -49.44%  -50.85%   62    0
+single family mixed-small          9   63  -49.28%  -50.30%   63    0
+single family norm                 9   63  -27.73%  -28.07%   63    0
+single find                       72   72  -21.76%  -22.05%   44    0
+single find_all                   72   72  -21.22%  -21.24%   49    0
+single find_all_into              72   72  -22.17%  -22.60%   50    0
+single find_any                   72   72  -38.49%  -40.05%   54    0
+single is_match                   72   72  -39.39%  -40.66%   55    0
+single length long                24  168  -31.67%  -33.03%  117    0
+single length medium              24  168  -21.48%  -21.68%  115    0
+single length short               24  168  -26.88%  -27.15%  118    0
+single match_ids                  72   72  -20.49%  -20.36%   51    0
+single match_ids_into             72   72  -20.75%  -21.28%   47    0
+hold-single control p90 5.70% 7.81%
+hold-batch control p90 5.55% 6.13%
+hold-build control p90 4.53% 4.31%
+batch deduplicated API sensitivity, all rows and leaving one family out
+all                               72  360  -27.60%  -28.47%  212    3
+drop frequent                     63  315  -29.66%  -30.57%  194    3
+drop infrequent                   63  315  -26.91%  -27.77%  185    1
+drop large                        63  315  -30.81%  -31.79%  210    3
+drop logic                        63  315  -30.26%  -31.17%  203    3
+drop midrank                      63  315  -29.40%  -30.30%  190    2
+drop mixed                        54  270  -16.29%  -16.84%  122    3
+drop norm                         63  315  -27.38%  -28.25%  168    3
+build deduplicated API sensitivity, all rows and leaving one family out
+all                               72   72  -15.48%  -15.83%   16   12
+drop frequent                     63   63  -18.55%  -19.04%   16    4
+drop infrequent                   63   63  -17.73%  -18.11%   16   12
+drop large                        63   63  -17.33%  -17.61%   16   12
+drop logic                        63   63  -17.50%  -17.98%   16   12
+drop midrank                      63   63  -17.83%  -18.23%   16   12
+drop mixed                        54   54   +3.18%   +3.23%    0   12
+drop norm                         63   63  -18.19%  -18.55%   16    8
+single deduplicated API sensitivity, all rows and leaving one family out
+all                               72  288  -26.46%  -27.14%  196    0
+drop frequent                     63  252  -28.43%  -29.10%  182    0
+drop infrequent                   63  252  -26.04%  -26.78%  160    0
+drop large                        63  252  -28.65%  -29.34%  190    0
+drop logic                        63  252  -29.27%  -29.93%  192    0
+drop midrank                      63  252  -27.77%  -28.52%  167    0
+drop mixed                        54  216  -17.17%  -17.60%  125    0
+drop norm                         63  252  -25.99%  -26.69%  160    0
+up rules-ordinary +13.91% +13.70% external/de-long-choices/match_ids_into
+up rules-ordinary +24.38% +24.69% external/fr-long-choices/is_match
+up rules-ordinary +10.03% +10.20% external/en-long-choices/is_match
+up rules-ordinary +28.97% +29.13% external/nl-long-choices/is_match
+up rules-ordinary +44.11% +46.84% external/it-long-choices/is_match
+up rules-ordinary +29.82% +29.53% external/de-long-choices/is_match
+
+Rule distribution                fix APIs      CPU     wall  low high
+single                            72  288  -34.45%  -35.15%  266    6
+single family choices             18   72  -25.68%  -26.29%   57    6
+single family exceptions          18   72  -34.56%  -35.11%   69    0
+single family localized           18   72  -38.93%  -39.50%   71    0
+single family topics              18   72  -37.84%  -38.87%   69    0
+single find                       72   72  -37.78%  -38.50%   69    0
+single find_all_into              72   72  -39.49%  -40.16%   71    0
+single is_match                   72   72  -30.18%  -30.99%   62    5
+single length long                24   96  -26.90%  -27.60%   81    6
+single length medium              24   96  -29.04%  -29.45%   89    0
+single length short               24   96  -45.70%  -46.59%   96    0
+single match_ids_into             72   72  -29.78%  -30.35%   64    1
+rules-ordinary control p90 4.68% 5.93%
+single deduplicated API sensitivity, all rows and leaving one family out
+all                               72  288  -34.45%  -35.15%  266    6
+drop choices                      54  216  -37.14%  -37.86%  209    0
+drop exceptions                   54  216  -34.42%  -35.16%  197    6
+drop localized                    54  216  -32.89%  -33.63%  195    6
+drop topics                       54  216  -33.28%  -33.85%  197    6
+up scripts +8.70% +8.63% external/hebrew-88-short/find_all_into
+up scripts +14.60% +15.75% external/arabic-88-short/match_ids_into
+up scripts +10.31% +10.34% external/latin-88-short/find
+up scripts +13.99% +14.93% external/greek-88-short/match_ids_into
+up scripts +8.23% +8.73% external/latin-24-short/is_match
+up scripts +17.65% +17.89% external/latin-24-short/find_any
+up scripts +15.77% +19.49% external/latin-88-short/find_any
+
+Dense scripts                    fix APIs      CPU     wall  low high
+single                            24  120   -2.45%   -2.08%   18    7
+single family long                 8   40   -5.17%   -4.96%   10    0
+single family medium               8   40   -3.26%   -3.07%    4    0
+single family short                8   40   +1.21%   +1.91%    4    7
+single find                       24   24   -1.10%   -1.18%    3    1
+single find_all_into              24   24   -3.01%   -3.17%    4    1
+single find_any                   24   24   -2.85%   -1.79%    4    2
+single is_match                   24   24   -3.52%   -3.07%    4    1
+single length 24                  12   60   -3.33%   -2.43%   11    2
+single length 88                  12   60   -1.55%   -1.73%    7    5
+single match_ids_into             24   24   -1.72%   -1.18%    3    2
+scripts control p90 4.64% 4.97%
+single deduplicated API sensitivity, all rows and leaving one family out
+all                               24   96   -2.34%   -2.15%   14    5
+drop long                         16   64   -1.34%   -1.18%    6    5
+drop medium                       16   64   -2.09%   -1.67%   12    5
+drop short                        16   64   -3.58%   -3.60%   10    0
+up matrix-direct +254.01% +267.01% matrix/raw-sparse-65/is_match
+up matrix-direct +245.07% +289.29% matrix/raw-dense-65/is_match
+up matrix-direct +29.46% +29.54% matrix/state-dict-miss/is_match
+up matrix-direct +256.47% +265.30% matrix/raw-sparse-65/find_any
+up matrix-direct +18.07% +18.11% matrix/diacritic-hit/match_ids
+up matrix-direct +252.86% +255.64% matrix/raw-dense-65/find_any
+up matrix-direct +34.58% +35.42% matrix/raw-sparse-65/match_ids_into
+up matrix-direct +13.15% +10.74% matrix/state-dict-miss/find_any
+up matrix-direct +8.58% +8.66% matrix/shared-anchor-dense/find_any
+up matrix-direct +238.74% +239.71% matrix/raw-sparse-64/find_any
+up matrix-direct +9.62% +9.61% matrix/mixed-rule-conjunction/is_match
+up matrix-direct +224.08% +224.59% matrix/raw-dense-64/find_any
+up matrix-direct +299.75% +300.74% matrix/raw-sparse-64/is_match
+up matrix-direct +234.46% +251.56% matrix/raw-dense-64/is_match
+
+Diagnostic matrix                fix APIs      CPU     wall  low high
+single                            83  581   +1.96%   +2.00%    4   14
+single find                       83   83   -0.95%   -0.97%    3    0
+single find_all                   83   83   +0.54%   +0.52%    1    0
+single find_all_into              83   83   -0.02%   -0.06%    0    0
+single find_any                   83   83   +6.35%   +6.50%    0    6
+single is_match                   83   83   +6.87%   +7.10%    0    6
+single match_ids                  83   83   +0.44%   +0.47%    0    1
+single match_ids_into             83   83   +0.77%   +0.76%    0    1
+single suite matrix               83  581   +1.96%   +2.00%    4   14
+matrix-direct control p90 5.03% 6.82%
+single deduplicated API sensitivity, all rows and leaving one family out
+all                               83  332   +1.62%   +1.66%    3    7
+up unseen +10.64% +10.64% external/id-long-infrequent/find
+
+Additional languages             fix APIs      CPU     wall  low high
+batch                             24   24  -23.32%  -23.41%   19    0
+batch batch_find                  24   24  -23.32%  -23.41%   19    0
+batch family infrequent            8    8  -19.60%  -19.65%    6    0
+batch family midrank               8    8  -22.41%  -22.60%    6    0
+batch family norm                  8    8  -27.73%  -27.77%    7    0
+batch length long                 12   12  -24.27%  -24.32%    9    0
+batch length medium               12   12  -22.36%  -22.50%   10    0
+single                            24   96  -18.41%  -18.51%   74    1
+single family infrequent           8   32  -18.17%  -18.30%   22    1
+single family midrank              8   32  -18.99%  -19.14%   25    0
+single family norm                 8   32  -18.08%  -18.07%   27    0
+single find                       24   24  -21.79%  -21.94%   18    1
+single find_all_into              24   24  -17.67%  -17.77%   20    0
+single is_match                   24   24   -9.53%   -9.69%   14    0
+single length long                12   48  -20.02%  -20.07%   39    1
+single length medium              12   48  -16.77%  -16.91%   35    0
+single match_ids_into             24   24  -23.94%  -23.91%   22    0
+unseen control p90 3.84% 5.47%
+batch deduplicated API sensitivity, all rows and leaving one family out
+all                               24   24  -23.32%  -23.41%   19    0
+drop infrequent                   16   16  -25.12%  -25.23%   13    0
+drop midrank                      16   16  -23.77%  -23.82%   13    0
+drop norm                         16   16  -21.02%  -21.14%   12    0
+single deduplicated API sensitivity, all rows and leaving one family out
+all                               24   96  -18.41%  -18.51%   74    1
+drop infrequent                   16   64  -18.54%  -18.61%   52    0
+drop midrank                      16   64  -18.12%  -18.19%   49    1
+drop norm                         16   64  -18.58%  -18.72%   47    1

@@ -1,0 +1,40 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 6cc3e95..6402356 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -157,8 +157,8 @@ impl Index {
+         mut fresh: impl FnMut(usize) -> bool,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        if text.len() >= MIN_BLOCK_BYTES
+-            && let Some(blocks) = self.plain_blocks(text)
++        if text.len() >= 128
++            && let Some(blocks) = self.blocks(text, false)
+         {
+             return blocks.visit_ends::<true, B>(fresh, |id, end| {
+                 hit(id, end - blocks.dfa.pattern_len(id)..end)
+@@ -237,6 +237,9 @@ impl Index {
+     }
+ 
+     pub(crate) fn plain_blocks<'a>(&'a self, text: &'a str) -> Option<PlainBlocks<'a>> {
++        if text.len() < MIN_BLOCK_BYTES {
++            return None;
++        }
+         self.blocks(text, false)
+     }
+ 
+@@ -250,10 +253,13 @@ impl Index {
+         else {
+             return None;
+         };
++        // Exhaustive literals can fill the small ordered buffer after
++        // eight accepting columns. Avoid replay when a block gives each
++        // lane two pattern widths and the overlap remains bounded.
+         let minimum = if group {
+             MIN_EVIDENCE_BYTES
+         } else {
+-            MIN_BLOCK_BYTES
++            (2 * LANES).saturating_mul(*max_len)
+         };
+         if text.len() < minimum
+             || *max_len == 0

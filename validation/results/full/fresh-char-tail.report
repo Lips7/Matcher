@@ -1,0 +1,46 @@
+up fresh +17.74% +17.71% external/en-short-frequent/batch_is_match
+up fresh +7.66% +7.60% external/de-short-logic/batch_is_match
+up fresh +11.75% +11.72% external/de-short-infrequent/batch_is_match
+up fresh +9.49% +15.87% external/en-long-large/batch_find_all
+up fresh +13.06% +14.94% external/es-short-frequent/batch_is_match
+up fresh +7.58% +7.26% external/es-short-infrequent/batch_is_match
+up fresh +8.49% +8.39% external/de-short-logic/batch_find_any
+up fresh +10.91% +10.94% external/en-short-frequent/batch_find_any
+up fresh +10.69% +10.90% external/es-short-midrank/batch_is_match
+up fresh +14.74% +14.92% external/en-short-frequent/batch_find
+up fresh +8.63% +8.69% external/de-short-midrank/batch_is_match
+
+fresh                            fix APIs      CPU     wall  low high
+batch                             72  360  -26.29%  -27.01%  193   11
+batch batch_find                  72   72  -20.69%  -20.81%   36    1
+batch batch_find_all              72   72  -19.90%  -20.50%   36    1
+batch batch_find_any              72   72  -35.53%  -36.96%   43    2
+batch batch_is_match              72   72  -36.11%  -36.84%   42    7
+batch batch_match_ids             72   72  -16.82%  -17.36%   36    0
+batch family frequent              9   45   -5.29%   -4.80%    8    4
+batch family infrequent            9   45  -40.64%  -41.88%   35    2
+batch family large                 9   45   +0.23%   +0.54%    1    1
+batch family logic                 9   45   -9.72%  -10.24%   13    2
+batch family midrank               9   45   -7.63%   -7.62%   19    2
+batch family mixed                 9   45  -53.89%  -55.39%   43    0
+batch family mixed-small           9   45  -48.15%  -49.50%   45    0
+batch family norm                  9   45  -22.39%  -22.51%   29    0
+batch length long                 24  120  -34.74%  -36.06%   76    1
+batch length medium               24  120  -25.17%  -25.97%   69    0
+batch length short                24  120  -17.98%  -17.86%   48   10
+single                            72  288  -24.18%  -24.83%  190    0
+single family frequent             9   36   -6.84%   -6.60%   13    0
+single family infrequent           9   36  -30.47%  -30.79%   35    0
+single family large                9   36   -9.45%   -9.00%    9    0
+single family logic                9   36   -5.64%   -6.25%    6    0
+single family midrank              9   36  -17.59%  -17.80%   34    0
+single family mixed                9   36  -47.00%  -48.58%   35    0
+single family mixed-small          9   36  -43.17%  -44.59%   34    0
+single family norm                 9   36  -20.49%  -21.03%   24    0
+single find                       72   72  -17.75%  -17.90%   43    0
+single find_all_into              72   72  -19.42%  -19.97%   46    0
+single is_match                   72   72  -39.31%  -40.79%   54    0
+single length long                24   96  -29.00%  -29.96%   62    0
+single length medium              24   96  -20.13%  -20.57%   65    0
+single length short               24   96  -23.13%  -23.64%   63    0
+single match_ids_into             72   72  -17.84%  -17.91%   47    0

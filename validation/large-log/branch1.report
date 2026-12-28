@@ -1,0 +1,39 @@
+fresh-large-ids 18 [17.1, 19.8]
+confirm-large-ids 18 [4.5, 7.4]
+core-large-ids 48 [7.9, 8.5]
+all                                   84  -2.25%  -2.70% 16 17
+builtin-ascii-literal-2048             4  -0.04%  -4.75%  0  0
+builtin-cyrillic-literal-2048          4  +0.63%  +0.70%  0  0
+builtin-en-long-literal-1024           4 +43.18% +43.85%  0  3
+builtin-en-long-literal-128            4  +1.01%  +1.03%  0  0
+builtin-en-long-literal-16384          4 +24.34% +23.76%  0  4
+builtin-en-long-literal-32768          4  +1.33%  +1.35%  0  0
+builtin-en-long-literal-4096           4 +45.69% +45.81%  0  4
+builtin-han-literal-2048               4  +0.37%  -0.15%  0  0
+builtin-mixed-literal-2048             4 -29.25% -29.31%  4  0
+builtin-mixed-long-literal-2048        4  +0.46%  +2.84%  0  0
+builtin-mixed-long-literal-8192        4 +17.22% +17.91%  0  3
+builtin-mixed-medium-literal-2048      4  -0.65%  -0.64%  0  0
+ud-de-long                             2  +5.35%  -0.11%  0  0
+ud-de-medium                           2 -38.03% -38.19%  2  0
+ud-de-short                            2  -1.12%  -1.11%  0  0
+ud-en-long                             2  +5.70%  +5.73%  0  0
+ud-en-medium                           2 -40.86% -40.52%  2  0
+ud-en-short                            2  +5.63%  +5.63%  0  0
+ud-es-long                             2  +9.21%  +2.58%  0  0
+ud-es-medium                           2 -42.97% -43.97%  2  0
+ud-es-short                            2  +6.92%  +6.91%  0  0
+ud-find_all_into                      18 -14.03% -15.29%  6  1
+ud-fr-long                             2 +10.00% +10.01%  0  1
+ud-fr-medium                           2 -43.19% -40.49%  2  0
+ud-fr-short                            2  +6.66% +10.29%  0  0
+ud-it-long                             2 +12.84% +13.68%  0  2
+ud-it-medium                           2 -44.06% -44.16%  2  0
+ud-it-short                            2  +1.25%  +1.08%  0  0
+ud-long                               12  +9.06%  +7.11%  0  3
+ud-match_ids_into                     18 -12.36% -12.54%  6  2
+ud-medium                             12 -41.67% -42.39% 12  0
+ud-nl-long                             2 +11.48% +11.46%  0  0
+ud-nl-medium                           2 -40.72% -46.61%  2  0
+ud-nl-short                            2  -2.05%  -2.09%  0  0
+ud-short                              12  +2.82%  +3.36%  0  0

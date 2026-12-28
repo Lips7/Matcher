@@ -1,0 +1,19 @@
+
+unseen                           fix APIs      CPU     wall  low high
+batch                             24   24  -19.82%  -19.87%   18    0
+batch batch_find                  24   24  -19.82%  -19.87%   18    0
+batch family infrequent            8    8  -17.26%  -17.46%    6    0
+batch family midrank               8    8  -20.78%  -20.75%    6    0
+batch family norm                  8    8  -21.36%  -21.33%    6    0
+batch length long                 12   12  -20.63%  -20.60%    9    0
+batch length medium               12   12  -19.01%  -19.13%    9    0
+single                            24   96  -18.20%  -18.47%   80    0
+single family infrequent           8   32  -17.29%  -17.61%   27    0
+single family midrank              8   32  -19.33%  -19.89%   27    0
+single family norm                 8   32  -17.96%  -17.90%   26    0
+single find                       24   24  -19.05%  -19.22%   16    0
+single find_all_into              24   24  -15.12%  -15.23%   20    0
+single is_match                   24   24  -18.24%  -18.63%   23    0
+single length long                12   48  -20.21%  -20.52%   42    0
+single length medium              12   48  -16.13%  -16.37%   38    0
+single match_ids_into             24   24  -20.28%  -20.71%   21    0

@@ -1,0 +1,38 @@
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7e3086..b2b9a20 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -394,7 +394,7 @@ impl Compiled {
+             let ids = (0..rules.len()).collect();
+             if let Ok((group, _)) =
+                 Group::build(pipeline, ids, &source, false, None, &mut layout, None)
+-                && plan::prefer_joint(&source, layout.max_fanout())
++                && plan::prefer_joint(&source, layout.max_fanout(), &group)
+             {
+                 groups.push(group);
+                 pipelines.clear();
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 1b3f26b..14ea934 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -68,11 +68,18 @@ fn needs_shared_evidence(terms: Parsed<'_>) -> bool {
+ 
+ // Repeated terms can make independent anchors or saturating delivery
+ // cheaper. A guard or alternatives prevent a complete local anchor plan.
+-pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize) -> bool {
++pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize, group: &Group) -> bool {
+     if fanout < AnchorPlan::MIN_FANOUT {
+         return true;
+     }
+-    if fanout >= super::SHARED_FACT_FANOUT {
++    // Identical conditions share a single fact within a scope.
++    // Only the surviving subscribers cost work per occurrence.
++    if fanout >= super::SHARED_FACT_FANOUT
++        && group
++            .targets
++            .iter()
++            .any(|row| row.len() >= super::SHARED_FACT_FANOUT)
++    {
+         return false;
+     }
+     let mut blocked = [false; 2];

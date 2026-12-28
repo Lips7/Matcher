@@ -1,0 +1,21 @@
+
+hold-single                      fix APIs      CPU     wall  low high
+single                            72  504  -26.79%  -27.43%  350    0
+single family frequent             9   63  -11.54%  -12.12%   26    0
+single family infrequent           9   63  -29.93%  -30.47%   62    0
+single family large                9   63   -9.60%   -9.69%   13    0
+single family logic                9   63   -3.52%   -3.92%    8    0
+single family midrank              9   63  -17.67%  -17.45%   53    0
+single family mixed                9   63  -49.44%  -50.85%   62    0
+single family mixed-small          9   63  -49.28%  -50.30%   63    0
+single family norm                 9   63  -27.73%  -28.07%   63    0
+single find                       72   72  -21.76%  -22.05%   44    0
+single find_all                   72   72  -21.22%  -21.24%   49    0
+single find_all_into              72   72  -22.17%  -22.60%   50    0
+single find_any                   72   72  -38.49%  -40.05%   54    0
+single is_match                   72   72  -39.39%  -40.66%   55    0
+single length long                24  168  -31.67%  -33.03%  117    0
+single length medium              24  168  -21.48%  -21.68%  115    0
+single length short               24  168  -26.88%  -27.15%  118    0
+single match_ids                  72   72  -20.49%  -20.36%   51    0
+single match_ids_into             72   72  -20.75%  -21.28%   47    0

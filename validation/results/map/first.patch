@@ -1,0 +1,13 @@
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 9d5108c..52b903e 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -179,7 +179,7 @@ fn untested(text: &str, _bits: u16) -> &str {
+         target_arch = "x86_64",
+         all(target_arch = "aarch64", target_feature = "neon")
+     ))]
+-    if text.len() >= 128 && _bits.is_power_of_two() {
++    if text.len() >= 65 && _bits.is_power_of_two() {
+         return prefix::untested(text, _bits);
+     }
+     text

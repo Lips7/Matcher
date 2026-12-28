@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/horizon/row-recheck
+python3 -B verify.py >manifest.tsv
+python3 -B summary.py >summary.tsv
+python3 -B tails.py | cmp - tails.tsv
+sha256sum ../runs/check-*-rr-tails-*.tsv > tails.sha256
+sha256sum -c --quiet assets.sha256

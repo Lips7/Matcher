@@ -1,0 +1,116 @@
+diff --git a/matcher_rs/src/compiler/anchors.rs b/matcher_rs/src/compiler/anchors.rs
+index eb99d63..1272d73 100644
+--- a/matcher_rs/src/compiler/anchors.rs
++++ b/matcher_rs/src/compiler/anchors.rs
+@@ -58,10 +58,12 @@ impl AnchorPlan {
+         let mut rule_offsets = Vec::with_capacity(rule_count + 1);
+         rule_offsets.push(0);
+         let mut anchor_offsets = vec![0usize; distinct + 1];
++        let mut early_witness = false;
+         for segments in segments.chunk_by(|a, b| a.local_rule == b.local_rule) {
+             let start = *rule_offsets.last()?;
+             rule_offsets.push(start + segments.len());
+             let positive = segments.iter().take_while(|s| !s.negative).count();
++            early_witness |= positive == segments.len();
+             // The first positive is already satisfied on nomination.
+             let anchor = (start..start + positive).min_by_key(|&i| frequency[terms[i]])?;
+             terms.swap(start, anchor);
+@@ -77,14 +79,12 @@ impl AnchorPlan {
+         let mut next = frequency;
+         next.copy_from_slice(&anchor_offsets[..distinct]);
+         let mut anchor_rules = vec![LocalRuleIndex(0); rule_count];
+-        let mut early_witness = false;
+         for (id, offsets) in rule_offsets.windows(2).enumerate() {
+             let term = terms[offsets[0]];
+             anchor_rules[next[term]] = LocalRuleIndex(id);
+             // Only a single positive with no pending veto is final on
+             // nomination. Put such a witness first for constant-time checks.
+             if offsets[1] - offsets[0] == 1 {
+-                early_witness = true;
+                 anchor_rules.swap(anchor_offsets[term], next[term]);
+             }
+             next[term] += 1;
+diff --git a/matcher_rs/src/query/anchors.rs b/matcher_rs/src/query/anchors.rs
+index 844bc49..a717609 100644
+--- a/matcher_rs/src/query/anchors.rs
++++ b/matcher_rs/src/query/anchors.rs
+@@ -18,7 +18,7 @@ impl Compiled {
+         mut output: Option<&mut Vec<RuleId>>,
+     ) -> ControlFlow<usize> {
+         let epoch = scratch.begin_terms(plan.thresholds.len());
+-        let witness = output.is_none();
++        let witness = output.is_none() && plan.early_witness;
+         let scan = |term: usize| {
+             // All subscribers of a term require the same count.
+             if scratch.segments[term].increment_until(epoch, plan.thresholds[term]) {
+@@ -26,17 +26,26 @@ impl Compiled {
+                 if nominated.is_empty() {
+                     return ControlFlow::Continue(());
+                 }
+-                // A lone positive term has no pending veto or other condition.
+-                if witness && plan.rule_terms(nominated[0]).len() == 1 {
+-                    return ControlFlow::Break(group.rule_index(nominated[0]).0);
++                // The anchor can arrive after every other required term.
++                if witness {
++                    for &local in nominated {
++                        let id = group.rule_index(local).0;
++                        let terms = plan.rule_terms(local);
++                        if terms.len() == 1
++                            || (!self.general_rules()[id].has_negative
++                                && terms[1..].iter().all(|&t| {
++                                    scratch.segments[t].reached(epoch, plan.thresholds[t])
++                                }))
++                        {
++                            return ControlFlow::Break(id);
++                        }
++                    }
+                 }
+                 scratch.anchors.extend_from_slice(nominated);
+             }
+             ControlFlow::Continue(())
+         };
+-        let found = group
+-            .index
+-            .group_ids(view, witness && plan.early_witness, scan);
++        let found = group.index.group_ids(view, witness, scan);
+         found?;
+         let seen = &scratch.segments;
+         let rules = self.general_rules();
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 9d5108c..39cd15c 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -186,9 +186,30 @@ fn untested(text: &str, _bits: u16) -> &str {
+ }
+ 
+ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+-    untested(text, bits)
+-        .chars()
+-        .any(|ch| scalar_mask(ch) & bits != 0)
++    let text = untested(text, bits);
++    let mut rest = text;
++    if bits & ASCII_STAGES.bits() == 0 {
++        // For transforms that leave all ASCII untouched, only 11xxxxxx
++        // bytes can begin a key. Decode across word boundaries in the
++        // original string, then skip any already visited continuation.
++        let mut offset = 0;
++        for bytes in text.as_bytes().as_chunks::<8>().0 {
++            let word = u64::from_le_bytes(*bytes);
++            let leads = word & (word << 1) & 0x8080_8080_8080_8080;
++            if leads != 0 {
++                if !leads.is_power_of_two() {
++                    break;
++                }
++                let i = offset + leads.trailing_zeros() as usize / 8;
++                if scalar_mask(text[i..].chars().next().unwrap()) & bits != 0 {
++                    return true;
++                }
++            }
++            offset += 8;
++        }
++        rest = &text[text.ceil_char_boundary(offset)..];
++    }
++    rest.chars().any(|ch| scalar_mask(ch) & bits != 0)
+ }
+ 
+ // Scalar folds and projected edits consume the same ordered mappings.

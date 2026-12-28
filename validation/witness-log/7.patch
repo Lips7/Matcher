@@ -1,0 +1,289 @@
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index de31010..b4f784e 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -203,16 +203,8 @@ impl PackedRules {
+     // witness query has to translate a pattern number to a rule ID.
+     #[inline]
+     pub(crate) fn any_pattern<const PROBED: bool>(&self, text: &str) -> Option<usize> {
+-        if !PROBED
+-            && text.len() >= crate::search::MIN_BLOCK_BYTES
+-            && let PlainIndex::Search { index, .. } = &self.scan
+-            && self.vectorized()
+-            && let Some(id) = index.probe_any(text)
+-        {
+-            return Some(id);
+-        }
+-        let text = match self.window_first(text, WindowGoal::Any) {
+-            Ok(hit) => return hit.map(|h| h.pattern),
++        let text = match self.windows(text,WindowGoal::Any).ok_or(0).and_then(|w| w.any(self.patterns(),text)) {
++            Ok(hit) => return hit,
+             Err(base) => &text[base..],
+         };
+         match &self.scan {
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index 6a07b2c..d278208 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -23,7 +23,7 @@ const BITS: [u8; 16] = [1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128
+ 
+ pub(super) type Nibbles = [[[u8; 16]; 2]; 3];
+ type Table = [u8; 64];
+-pub(super) type Pairs = [Table; 5];
++pub(super) type Pairs = [Table; 6];
+ pub(super) type Prefix = [Table; 2];
+ 
+ #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+@@ -95,6 +95,7 @@ pub(super) const MULTIPLIER: u8 = if cfg!(target_arch = "aarch64") {
+ 
+ pub(super) trait Block: Copy {
+     const LANES: usize;
++    const EXTRA_PAIR: bool = false;
+     fn load(bytes: &[u8]) -> Self;
+     fn and(self, other: Self) -> Self;
+     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
+@@ -130,7 +131,12 @@ impl Probe for Pairs {
+         let [a, b, c, d] = std::array::from_fn(|i| V::load(&bytes[i..]));
+         let left = a.pair(b, &self[0]).and(b.pair(c, &self[1]));
+         let right = c.pair(a, &self[2]).and(c.pair(d, &self[3]));
+-        left.and(right).and(d.pair(b, &self[4]))
++        let candidates = left.and(right).and(d.pair(b, &self[4]));
++        if V::EXTRA_PAIR {
++            candidates.and(d.pair(a, &self[5]))
++        } else {
++            candidates
++        }
+     }
+ }
+ 
+diff --git a/matcher_rs/src/search/simd/scalar.rs b/matcher_rs/src/search/simd/scalar.rs
+index a885fed..8789387 100644
+--- a/matcher_rs/src/search/simd/scalar.rs
++++ b/matcher_rs/src/search/simd/scalar.rs
+@@ -7,6 +7,7 @@ pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
+ 
+ impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
+     const LANES: usize = 1;
++    const EXTRA_PAIR: bool = MUL == (-2i8) as u8;
+ 
+     fn load(bytes: &[u8]) -> Self {
+         Self(bytes[0])
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 8a5a5cd..ebb0390 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -45,6 +45,7 @@ impl Backend {
+     pub(in crate::search) fn multiplier(self) -> u8 {
+         match self.0 {
+             Width::Avx2 | Width::Avx2Slim => 1,
++            Width::Vbmi => (-2i8) as u8,
+             _ => super::MULTIPLIER,
+         }
+     }
+@@ -91,6 +92,7 @@ macro_rules! kernel {
+             struct Bytes<const SLIM: bool>($v);
+             impl<const SLIM: bool> Block for Bytes<SLIM> {
+                 const LANES: usize = $lanes;
++                const EXTRA_PAIR: bool = $lanes == 64;
+                 #[inline(always)]
+                 fn load(bytes: &[u8]) -> Self {
+                     // SAFETY: the checked slice holds the entire unaligned vector.
+@@ -211,7 +213,7 @@ kernel!(
+     __m512i,
+     64,
+     _mm512_set1_epi8,
+-    |x, y| _mm512_sub_epi8(_mm512_sub_epi8(x, y), _mm512_add_epi8(y, y)),
++    |x, y| _mm512_sub_epi8(x, _mm512_add_epi8(y, y)),
+     _mm512_and_si512,
+     _mm512_srli_epi16,
+     _mm512_shuffle_epi8,
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 32a161d..25eff2e 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -51,6 +51,31 @@ fn bit(x: u32) -> u32 {
+     1 << ((x >> 24) & 31)
+ }
+ 
++impl Entry {
++    #[inline(always)]
++    fn verify(&self, patterns: Patterns<'_>, bytes: &[u8], pos: usize, x: u32) -> Option<Hit> {
++                let id = self.pattern as usize;
++                let len = self.len as usize;
++                let Some(start) = pos.checked_sub(self.offset as usize) else {
++                    return None;
++                };
++                if len == 3 {
++                    if x & 0xff_ffff != self.bytes {
++                        return None;
++                    }
++                } else if x != self.bytes
++                    || len > bytes.len() - start
++                    || (len > 4 && edges(&bytes[start..start + len]) != self.edges)
++                    || (len > 8
++                        && !bytes[start..]
++                            .starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
++                {
++                    return None;
++                }
++                Some(Hit::new(start, start + len, id))
++    }
++}
++
+ impl Windows {
+     pub(crate) fn build(words: &[&str], index: Option<&Index>) -> Option<Self> {
+         // Split dictionaries can always use scalar windows. A selective
+@@ -209,25 +234,9 @@ impl Windows {
+                 return Err(text.ceil_char_boundary(pos.saturating_sub(self.max_offset)));
+             }
+             for e in bucket {
+-                let id = e.pattern as usize;
+-                let len = e.len as usize;
+-                let Some(start) = pos.checked_sub(e.offset as usize) else {
+-                    continue;
+-                };
+-                if len == 3 {
+-                    if x & 0xff_ffff != e.bytes {
+-                        continue;
+-                    }
+-                } else if x != e.bytes
+-                    || len > bytes.len() - start
+-                    || (len > 4 && edges(&bytes[start..start + len]) != e.edges)
+-                    || (len > 8
+-                        && !bytes[start..]
+-                            .starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
+-                {
+-                    continue;
++                if let Some(hit) = e.verify(patterns, bytes, pos, x) {
++                    *limit = emit(hit);
+                 }
+-                *limit = emit(Hit::new(start, start + len, id));
+             }
+             Ok(())
+         };
+@@ -297,6 +306,43 @@ impl Windows {
+         Ok(())
+     }
+ 
++
++    #[inline(never)]
++    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Result<Option<usize>, usize> {
++        use std::ops::ControlFlow;
++        let bytes = text.as_bytes();
++        if let Some(pairs) = &self.pairs && bytes.len() >= 67 {
++            let mut until = 0;
++            let scan = pairs.backend.scan(&pairs.tables,bytes, |pos, _| {
++                let x = load(&bytes[pos..]);
++                let bucket = self.bucket(x);
++                until = until.max(pos) + 12 * bucket.len().max(1);
++                if until > pos + 24 {
++                    return ControlFlow::Break(Err(text.ceil_char_boundary(pos.saturating_sub(self.max_offset))));
++                }
++                for e in bucket {
++                    if let Some(hit) = e.verify(patterns, bytes, pos, x) {
++                        return ControlFlow::Break(Ok(Some(hit.pattern)));
++                    }
++                }
++                ControlFlow::Continue(())
++            });
++            match scan {
++                ControlFlow::Break(result) => return result,
++                ControlFlow::Continue(pos) => {
++                    if pos+3 == bytes.len() {
++                        let x = load_three(&bytes[pos..]);
++                        for e in self.bucket(x) {
++                            if e.len == 3 && x == e.bytes {return Ok(Some(e.pattern as usize));}
++                        }
++                    }
++                    return Ok(None);
++                }
++            }
++        }
++        self.first(patterns, text, true).map(|hit|hit.map(|h|h.pattern))
++    }
++
+     // A competing anchor must be at or before best.start + max_offset.
+     // Thus a fallback still includes the current best in its suffix.
+     pub(crate) fn first(
+diff --git a/matcher_rs/src/search/window/pairs.rs b/matcher_rs/src/search/window/pairs.rs
+index 0b954f8..57b8ef6 100644
+--- a/matcher_rs/src/search/window/pairs.rs
++++ b/matcher_rs/src/search/window/pairs.rs
+@@ -30,23 +30,48 @@ pub(super) fn build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Mas
+ fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+     let rows = backend.rows();
+     let multiplier = backend.multiplier();
+-    let mut masks = [[0u8; 64]; 5];
++    let mut masks = [[0u8; 64]; 6];
++    let extended = multiplier == (-2i8) as u8;
+     // Bit zero represents triples. Accept every fourth byte in that
+     // bucket without weakening either test for the longer words.
+-    masks[3..].fill([1; 64]);
++
++    let triples = !extended || entries.iter().any(|e| e.len == 3);
++    if triples {
++        masks[3..].fill([1; 64]);
++    }
++
++    let mut free = 0u8;
+     for entry in entries {
+         let [a, b, c, d] = entry.bytes.to_le_bytes();
+-        let bucket = if entry.len == 3 {
+-            0
++        let hashes = [(a,b),(b,c),(c,a),(c,d),(d,b),(d,a)].map(|(x,y)| {
++            usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1)
++        });
++        let bit = if entry.len == 3 {
++            1
++        } else if !extended {
++            1 << (1 + entry.pattern % 7)
+         } else {
+-            1 + entry.pattern % 7
++            if free == 0 {
++                free = !u8::from(triples);
++            }
++            let mut once = 0;
++            let mut twice = 0;
++            for (table, i) in masks.iter().zip(hashes) {
++                twice |= once & table[i];
++                once |= table[i];
++            }
++            let mut best = free;
++            for available in [once, twice] {
++                if available & free != 0 {
++                    best = available & free;
++                }
++            }
++            let selected = best & best.wrapping_neg();
++            free ^= selected;
++            selected
+         };
+-        let bit = 1 << bucket;
+-        for (table, (x, y)) in masks
+-            .iter_mut()
+-            .zip([(a, b), (b, c), (c, a), (c, d), (d, b)])
+-        {
+-            table[usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1)] |= bit;
++        for (table, i) in masks.iter_mut().zip(hashes) {
++            table[i] |= bit;
+         }
+     }
+     // Under uniform independent lookups the product of the five column
+@@ -54,7 +79,7 @@ fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+     // verification per vector. Runtime accounting handles skewed inputs.
+     let mut cost = 0u64;
+     for bit in 0..8 {
+-        cost += masks
++        cost += masks[..if extended { 6 } else { 5 }]
+             .iter()
+             .map(|table| {
+                 table[..rows]
+@@ -64,7 +89,7 @@ fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+             })
+             .product::<u64>();
+     }
+-    (cost < (rows as u64).pow(5) / 48).then(|| {
++    (cost < (rows as u64).pow(if extended { 6 } else { 5 }) / 48).then(|| {
+         Box::new(Masks {
+             backend,
+             tables: masks,

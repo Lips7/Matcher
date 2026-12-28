@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+from pathlib import Path
+from collections import defaultdict
+import sys,math
+root=Path(__file__).resolve().parent
+sys.path.insert(0,str(root.parent/'large-tree'/'scripts'/'perf'))
+import native_report as n
+by=defaultdict(list)
+for plan in sys.argv[2:]:
+ path=root if plan in ('reflow','density') else root.parent/'runs'
+ layout={}
+ aa,bb=(n.read(path/f'{plan}-{k}.tsv',plan=layout) for k in ('aa',sys.argv[1]))
+ drift=n.drift(aa)
+ print(plan,len(aa),[round(100*math.expm1(x),1) for x in drift])
+ for cell,pairs in bb.items():
+  suite,case,query=cell.split('/')
+  keys=['all']
+  if plan in ('reflow','density'):
+   lang,count,size=case.split('-')
+   keys+=['ref-'+lang+'-'+count,'ref-all-'+size,'ref-all-'+lang]
+  elif suite=='external':
+   lang,size,family=case.split('-',2)
+   keys+=['ud-'+size,'ud-'+lang+'-'+size,'ud-'+query]
+  else:keys+=['builtin-'+case]
+  for k in keys:by[k].append((cell,pairs,drift))
+for k,rows in sorted(by.items()):
+ ratios=[tuple(map(n.statistics.median,zip(*p))) for c,p,d in rows]
+ avg=[math.expm1(n.statistics.mean(a)) for a in zip(*ratios)]
+ low=sum(n.direction(p,d)<0 for c,p,d in rows);high=sum(n.direction(p,d)>0 for c,p,d in rows)
+ print(f'{k:36} {len(rows):3} {avg[0]:+7.2%} {avg[1]:+7.2%} {low:2} {high:2}')

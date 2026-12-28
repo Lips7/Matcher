@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+for q in hold fresh confirm;do
+ p="$q-reusekey"
+ if [[ $q == hold ]];then files=("$H/plans/hold-single.txt" "$H/plans/hold-batch.txt");else files=("$H/plans/$q.txt" "$H/plans/$q-more.txt");fi
+ grep -Eh -- '-(norm|mixed|mixed-small)/(is_match|find|find_all_into|match_ids_into|batch_find_all)$' "${files[@]}" |sort -u > "$H/plans/$p.txt"
+ "$H/run" 3 "$p" "$p-aa" horizon-delivery horizon-delivery 3
+ "$H/run" 3 "$p" "$p-trial" horizon-delivery horizon-reusekey 3
+done

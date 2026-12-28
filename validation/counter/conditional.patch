@@ -1,0 +1,99 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 04c1f9a..77e9b3f 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -232,10 +232,11 @@ impl Compiled {
+             // Recheck completed conjunctions here. A later veto could still
+             // invalidate any rule with a negative condition.
+             let rules = self.general_rules();
+-            if let Some(id) = scratch
+-                .ids
+-                .matching_indices(self)
+-                .find(|&id| !rules[id].has_negative)
++            if scratch.ids.revisit
++                && let Some(id) = scratch
++                    .ids
++                    .matching_indices(self)
++                    .find(|&id| !rules[id].has_negative)
+             {
+                 return ControlFlow::Break(id);
+             }
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index bca553c..dadfb37 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -36,12 +36,22 @@ impl Count {
+ pub(super) struct Ids {
+     proved: Bitmap,
+     nominations: Vec<usize>,
++    // One positive-only proof per missing fact is enough for a witness.
++    // A collision only delays early termination, since the final pass
++    // still visits all nominees.
++    waiting: [(usize, usize); 32],
++    live: u32,
++    // Prefix proofs only need another pass if a complete rule might
++    // escape both its initial nomination and its last-fact check.
++    pub(super) revisit: bool,
+ }
+ 
+ impl Ids {
+     pub(super) fn clear(&mut self) {
+         self.proved.begin(0);
+         self.nominations.clear();
++        self.live = 0;
++        self.revisit = false;
+     }
+ 
+     #[inline]
+@@ -52,21 +62,44 @@ impl Ids {
+         witness: bool,
+     ) -> ControlFlow<usize> {
+         let facts = &compiled.facts;
+-        if !self.proved.mark_growing(fact) || !facts.nominates(fact) {
++        if !self.proved.mark_growing(fact) {
++            return ControlFlow::Continue(());
++        }
++        let slot = fact % self.waiting.len();
++        if witness && self.live & (1 << slot) != 0 {
++            let (missing, id) = self.waiting[slot];
++            if missing == fact {
++                return ControlFlow::Break(id);
++            }
++        }
++        if !facts.nominates(fact) {
+             return ControlFlow::Continue(());
+         }
+         if witness {
+             let rules = compiled.general_rules();
+             for id in facts.nominees(fact) {
+                 let rule = &rules[id];
+-                if !rule.has_negative
+-                    && (rule.positive == 1
+-                        || facts.conditions(rules, id)[1..]
+-                            .iter()
+-                            .all(|&f| self.proved.contains(f)))
+-                {
++                if rule.has_negative {
++                    continue;
++                }
++                if rule.positive == 1 {
+                     return ControlFlow::Break(id);
+                 }
++                let mut missing = facts.conditions(rules, id)[1..]
++                    .iter()
++                    .copied()
++                    .filter(|&f| !self.proved.contains(f));
++                let Some(need) = missing.next() else {
++                    return ControlFlow::Break(id);
++                };
++                if missing.next().is_none() {
++                    let slot = need % self.waiting.len();
++                    self.revisit |= self.live & (1 << slot) != 0;
++                    self.waiting[slot] = (need, id);
++                    self.live |= 1 << slot;
++                } else {
++                    self.revisit = true;
++                }
+             }
+         }
+         self.nominations.push(fact);

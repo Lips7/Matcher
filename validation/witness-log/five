@@ -1,0 +1,2 @@
+git restore matcher_rs/src/search/simd/mod.rs
+sed -i 's/64\]; 6\]/64]; 5]/;s/,(d,a)\]/]/;s/\.pow(6)/.pow(5)/; s/let triples = entries.iter()/let triples = rows < 64 || entries.iter()/;s/            1$/            1\n        } else if rows < 64 {\n            1 << (1 + entry.pattern % 7)/' matcher_rs/src/search/window/pairs.rs

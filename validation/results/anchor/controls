@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+until [[ -s $H/runs/anchor-builtin-tiled.log ]] && [[ $(wc -l <$H/runs/anchor-builtin-tiled.log) -eq 146 ]]; do sleep 4;done
+for p in fresh-notify confirm-notify;do
+ "$H/run" 2 "$p" "$p-tiled-aa" horizon-core horizon-core 3
+ "$H/run" 2 "$p" "$p-tiled" horizon-core horizon-tiled 3
+done

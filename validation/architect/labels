@@ -1,0 +1,9 @@
+first horizon-stagesparse 4
+first horizon-first-clean 4
+core horizon-stagesparse 4
+core horizon-first-clean 4
+batch horizon-stagesparse 4
+batch horizon-first-clean 4
+first horizon-first-reuse 4
+core horizon-first-reuse 4
+batch horizon-first-reuse 4

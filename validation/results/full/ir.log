@@ -1,0 +1,8 @@
+horizon-start varied 312
+horizon-start corpus-dev 273
+horizon-start holdout 273
+horizon-start varheld 312
+horizon-start matrix 664
+horizon-start decisions 130
+horizon-start mixed-rules 52
+horizon-start batch 250

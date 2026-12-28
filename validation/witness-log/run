@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch
+b=$s/batchlab;w=$s/horizon/witness;l=$s/horizon/witness-log
+. "$s/tool-env"; . "$s/business-results/env"; export CARGO_BUILD_JOBS=1 MATCHER_BENCH_DATA="$l/data"
+cd $w
+label=$1
+a=$2
+c=$3
+cell=$4
+mapfile -t cells < "$l/$cell"
+echo "$@" >>"$l/cmd"
+python3 -u scripts/perf/native_pair.py "$b/profile-$a" "$b/profile-$c" "$l/$label.tsv" --cpu 2 --ms ${5:-3} --pairs ${6:-1} --blocks ${7:-4} "${cells[@]}" > "$l/$label.log"

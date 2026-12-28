@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+bash ../counter/b baseline
+git apply ../results/last/many.patch
+bash ../counter/b many
+git apply -R ../results/last/many.patch
+git show 102a6cc:matcher_rs/src/query/position.rs >matcher_rs/src/query/position.rs
+bash ../counter/b old
+git show HEAD:matcher_rs/src/query/position.rs >matcher_rs/src/query/position.rs

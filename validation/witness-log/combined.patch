@@ -1,0 +1,710 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index c766e7b..8f01c62 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -4,7 +4,7 @@ use super::PREFIX_BYTES;
+ use crate::query::stream::Goal;
+ use crate::{
+     Match,
+-    compiler::{Compiled, Group, PlainIndex, WindowGoal},
++    compiler::{Compiled, Group, PlainIndex},
+     search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
+     views::{Projected, Transform},
+ };
+@@ -227,20 +227,18 @@ impl Compiled {
+ 
+     pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
+         if let Some(rules) = self.plain_rules() {
+-            let hit = rules
+-                .window_first(text, WindowGoal::First)
+-                .unwrap_or_else(|base| {
+-                    let text = &text[base..];
+-                    let mut h = match &rules.scan {
+-                        PlainIndex::Split(s) => s.first(rules.patterns(), text),
+-                        PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
+-                        PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
+-                        PlainIndex::Search { index, .. } => index.plain_first(text),
+-                    }?;
+-                    h.start += base;
+-                    h.end += base;
+-                    Some(h)
+-                });
++            let hit = rules.window_first(text).unwrap_or_else(|base| {
++                let text = &text[base..];
++                let mut h = match &rules.scan {
++                    PlainIndex::Split(s) => s.first(rules.patterns(), text),
++                    PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
++                    PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
++                    PlainIndex::Search { index, .. } => index.plain_first(text),
++                }?;
++                h.start += base;
++                h.end += base;
++                Some(h)
++            });
+             return hit.map(|hit| Match {
+                 id: rules.id(hit.pattern),
+                 start: hit.start,
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index de31010..4b79b9a 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -187,33 +187,31 @@ fn derive_results<T: Copy>(
+ 
+ impl PackedRules {
+     #[inline(always)]
+-    pub(super) fn window_first(
+-        &self,
+-        text: &str,
+-        goal: WindowGoal,
+-    ) -> Result<Option<crate::search::Hit>, usize> {
+-        self.windows(text, goal).ok_or(0usize)?.first(
+-            self.patterns(),
+-            text,
+-            matches!(goal, WindowGoal::Any),
+-        )
++    pub(super) fn window_first(&self, text: &str) -> Result<Option<crate::search::Hit>, usize> {
++        self.windows(text, WindowGoal::First)
++            .ok_or(0usize)?
++            .first(self.patterns(), text, false)
+     }
+ 
+     // Existence and witness queries need the same proof. Only the
+     // witness query has to translate a pattern number to a rule ID.
+     #[inline]
+     pub(crate) fn any_pattern<const PROBED: bool>(&self, text: &str) -> Option<usize> {
+-        if !PROBED
+-            && text.len() >= crate::search::MIN_BLOCK_BYTES
+-            && let PlainIndex::Search { index, .. } = &self.scan
+-            && self.vectorized()
+-            && let Some(id) = index.probe_any(text)
+-        {
+-            return Some(id);
+-        }
+-        let text = match self.window_first(text, WindowGoal::Any) {
+-            Ok(hit) => return hit.map(|h| h.pattern),
+-            Err(base) => &text[base..],
++        let text = if let Some(w) = self.windows(text, WindowGoal::Any) {
++            if !PROBED
++                && text.len() >= crate::search::MIN_BLOCK_BYTES
++                && let PlainIndex::Search { index, .. } = &self.scan
++                && w.initial_candidate(text)
++                && let Some(id) = index.probe_any(text)
++            {
++                return Some(id);
++            }
++            match w.any(self.patterns(), text) {
++                Ok(hit) => return hit,
++                Err(base) => &text[base..],
++            }
++        } else {
++            text
+         };
+         match &self.scan {
+             PlainIndex::Split(s) => s.any(self.patterns(), text),
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 86556de..963e770 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -38,7 +38,7 @@ impl Filter {
+         }))
+     }
+ 
+-    // Only complete SIMD blocks are probed. A scalar tail may still match.
++    // A scalar tail may still match after the vector probes.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.backend
+             .scan(&self.tables, bytes, |_, _| ControlFlow::Break(()))
+@@ -123,8 +123,8 @@ impl Filter {
+         });
+     }
+ 
+-    // Process only complete vectors. Return the first untested start for
+-    // the DFA, including when repeated false positives make it cheaper.
++    // Return the first untested start for the DFA if the filter cannot
++    // cover an input or too many candidates require verification.
+     fn scan<B>(
+         &self,
+         patterns: Patterns<'_>,
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index 6a07b2c..e90cbaf 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -1,5 +1,5 @@
+ //! One scan per query, with CPU selection outside the block loop.
+-//! The scanner owns complete blocks only. Callers verify candidates
++//! Each vector covers complete starts. Callers verify candidates
+ //! and resume at the first unchecked start, including any short tail.
+ use std::ops::ControlFlow;
+ 
+@@ -23,7 +23,7 @@ const BITS: [u8; 16] = [1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128
+ 
+ pub(super) type Nibbles = [[[u8; 16]; 2]; 3];
+ type Table = [u8; 64];
+-pub(super) type Pairs = [Table; 5];
++pub(super) type Pairs = [Table; 6];
+ pub(super) type Prefix = [Table; 2];
+ 
+ #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+@@ -61,6 +61,10 @@ mod fixed {
+             (Bytes::LANES > 1).then_some(Self(()))
+         }
+ 
++        pub(in crate::search) fn masked_loads(self) -> bool {
++            false
++        }
++
+         pub(in crate::search) fn multiplier(self) -> u8 {
+             MULTIPLIER
+         }
+@@ -85,7 +89,11 @@ mod fixed {
+     }
+ }
+ 
+-// Default pair hash. NEON can multiply-add directly. SSSE3, VBMI and
++// VBMI uses x - 2*y. Doubling bytes directly avoids widening
++// multiplication and leaves room for a sixth independent pair.
++pub(super) const VBMI_MULTIPLIER: u8 = (-2i8) as u8;
++
++// Default pair hash. NEON can multiply-add directly. SSSE3 and
+ // Wasm use x - 3*y. AVX2 selects x + y for both table sizes.
+ pub(super) const MULTIPLIER: u8 = if cfg!(target_arch = "aarch64") {
+     13
+@@ -96,10 +104,15 @@ pub(super) const MULTIPLIER: u8 = if cfg!(target_arch = "aarch64") {
+ pub(super) trait Block: Copy {
+     const LANES: usize;
+     fn load(bytes: &[u8]) -> Self;
++    // A backend with masked loads can probe a single short vector.
++    fn partial<P: Probe>(_probe: &P, _bytes: &[u8]) -> Option<Self> {
++        None
++    }
+     fn and(self, other: Self) -> Self;
+     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
+     fn pair(self, other: Self, table: &Table) -> Self;
+     fn member(self, other: Self, table: &Table) -> Self;
++    const EXTRA_PAIR: bool = Self::LANES == 64;
+     fn visit<B>(
+         self,
+         start: usize,
+@@ -109,38 +122,46 @@ pub(super) trait Block: Copy {
+ 
+ pub(super) trait Probe {
+     const EXTRA: usize;
+-    fn candidates<V: Block>(&self, bytes: &[u8]) -> V;
++    // Every offset is at most EXTRA. The caller supplies the same
++    // number of valid starts in each load, even in a partial block.
++    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V;
+ }
+ 
+ impl Probe for Nibbles {
+     const EXTRA: usize = 2;
+     #[inline(always)]
+-    fn candidates<V: Block>(&self, bytes: &[u8]) -> V {
+-        V::load(bytes)
++    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V {
++        load(0)
+             .nibbles(&self[0])
+-            .and(V::load(&bytes[1..]).nibbles(&self[1]))
+-            .and(V::load(&bytes[2..]).nibbles(&self[2]))
++            .and(load(1).nibbles(&self[1]))
++            .and(load(2).nibbles(&self[2]))
+     }
+ }
+ 
+ impl Probe for Pairs {
+     const EXTRA: usize = 3;
+     #[inline(always)]
+-    fn candidates<V: Block>(&self, bytes: &[u8]) -> V {
+-        let [a, b, c, d] = std::array::from_fn(|i| V::load(&bytes[i..]));
++    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V {
++        // Keep all four loads in the backend's target-feature scope.
++        let [a, b, c, d] = [load(0), load(1), load(2), load(3)];
+         let left = a.pair(b, &self[0]).and(b.pair(c, &self[1]));
+         let right = c.pair(a, &self[2]).and(c.pair(d, &self[3]));
+-        left.and(right).and(d.pair(b, &self[4]))
++        let candidates = left.and(right).and(d.pair(b, &self[4]));
++        if V::EXTRA_PAIR {
++            candidates.and(d.pair(a, &self[5]))
++        } else {
++            candidates
++        }
+     }
+ }
+ 
+ impl Probe for Prefix {
+     const EXTRA: usize = 5;
+     #[inline(always)]
+-    fn candidates<V: Block>(&self, bytes: &[u8]) -> V {
+-        V::load(&bytes[1..])
+-            .member(V::load(&bytes[5..]), &self[0])
+-            .and(V::load(&bytes[2..]).member(V::load(&bytes[4..]), &self[1]))
++    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V {
++        load(1)
++            .member(load(5), &self[0])
++            .and(load(2).member(load(4), &self[1]))
+     }
+ }
+ 
+@@ -151,19 +172,26 @@ fn scan<V: Block, P: Probe, B>(
+     mut visit: impl FnMut(usize, u8) -> ControlFlow<B>,
+ ) -> ControlFlow<B, usize> {
+     let size = V::LANES + P::EXTRA;
++    if bytes.len() < size {
++        if let Some(v) = V::partial(probe, bytes) {
++            v.visit(0, &mut visit)?;
++            return ControlFlow::Continue(bytes.len() - P::EXTRA);
++        }
++        return ControlFlow::Continue(0);
++    }
+     let mut pos = 0;
+     while pos + size <= bytes.len() {
+         probe
+-            .candidates::<V>(&bytes[pos..pos + size])
++            .candidates::<V>(|i| V::load(&bytes[pos + i..pos + size]))
+             .visit(pos, &mut visit)?;
+         pos += V::LANES;
+     }
+     // Cover a partial final block from the right. Replayed starts have
+     // already reached the visitor and must not contribute a second time.
+-    if pos != 0 && pos + P::EXTRA < bytes.len() {
++    if pos + P::EXTRA < bytes.len() {
+         let base = bytes.len() - size;
+         probe
+-            .candidates::<V>(&bytes[base..])
++            .candidates::<V>(|i| V::load(&bytes[base + i..]))
+             .visit(base, &mut |i, flags| {
+                 if i >= pos {
+                     visit(i, flags)
+diff --git a/matcher_rs/src/search/simd/scalar.rs b/matcher_rs/src/search/simd/scalar.rs
+index a885fed..6450326 100644
+--- a/matcher_rs/src/search/simd/scalar.rs
++++ b/matcher_rs/src/search/simd/scalar.rs
+@@ -7,6 +7,7 @@ pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
+ 
+ impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
+     const LANES: usize = 1;
++    const EXTRA_PAIR: bool = MUL == super::VBMI_MULTIPLIER;
+ 
+     fn load(bytes: &[u8]) -> Self {
+         Self(bytes[0])
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 8a5a5cd..69e6fd1 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -42,9 +42,15 @@ impl Backend {
+         matches!(self.0, Width::Avx2).then_some(Self(Width::Avx2Slim))
+     }
+ 
++    #[inline]
++    pub(in crate::search) fn masked_loads(self) -> bool {
++        matches!(self.0, Width::Vbmi)
++    }
++
+     pub(in crate::search) fn multiplier(self) -> u8 {
+         match self.0 {
+             Width::Avx2 | Width::Avx2Slim => 1,
++            Width::Vbmi => super::VBMI_MULTIPLIER,
+             _ => super::MULTIPLIER,
+         }
+     }
+@@ -80,7 +86,8 @@ impl Backend {
+ macro_rules! kernel {
+     ($name:ident, $feature:literal, $v:ty, $lanes:literal,
+      $splat:ident, $hash:expr, $and:ident, $shr:ident,
+-     $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr) => {
++     $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr
++     $(, $masked_load:ident, $masked_move:ident)?) => {
+         #[target_feature(enable = $feature)]
+         unsafe fn $name<const SLIM: bool, B>(
+             probe: &impl Probe,
+@@ -96,6 +103,25 @@ macro_rules! kernel {
+                     // SAFETY: the checked slice holds the entire unaligned vector.
+                     Self(unsafe { bytes[..$lanes].as_ptr().cast::<$v>().read_unaligned() })
+                 }
++                $(
++                #[inline(always)]
++                fn partial<P: Probe>(probe: &P, bytes: &[u8]) -> Option<Self> {
++                    let n = bytes.len().checked_sub(P::EXTRA)?;
++                    if !(1..64).contains(&n) {
++                        return None;
++                    }
++                    let active = (1u64 << n) - 1;
++                    let result = probe.candidates(|i| {
++                        let slice = &bytes[i..][..n];
++                        // SAFETY: only the first n lanes are enabled and
++                        // the checked slice contains exactly those bytes.
++                        Self(unsafe { $masked_load(active, slice.as_ptr().cast()) })
++                    });
++                    // SAFETY: this block is local to the detected ISA.
++                    // Padding cannot contribute candidates outside the slice.
++                    Some(Self(unsafe { $masked_move(active, result.0) }))
++                }
++                )?
+                 #[inline(always)]
+                 fn and(self, other: Self) -> Self {
+                     // SAFETY: this block is local to the detected ISA.
+@@ -211,12 +237,14 @@ kernel!(
+     __m512i,
+     64,
+     _mm512_set1_epi8,
+-    |x, y| _mm512_sub_epi8(_mm512_sub_epi8(x, y), _mm512_add_epi8(y, y)),
++    |x, y| _mm512_sub_epi8(x, _mm512_add_epi8(y, y)),
+     _mm512_and_si512,
+     _mm512_srli_epi16,
+     _mm512_shuffle_epi8,
+     |t: &[u8; 16]| _mm512_broadcast_i32x4(_mm_loadu_si128(t.as_ptr().cast())),
+     |t, x, _| _mm512_permutexvar_epi8(x, t),
+     |x, y| _mm512_movm_epi8(_mm512_cmpeq_epi8_mask(x, y)),
+-    |v| _mm512_cmpneq_epi8_mask(v, _mm512_setzero_si512())
++    |v| _mm512_cmpneq_epi8_mask(v, _mm512_setzero_si512()),
++    _mm512_maskz_loadu_epi8,
++    _mm512_maskz_mov_epi8
+ );
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 32a161d..4ee1c49 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -51,6 +51,28 @@ fn bit(x: u32) -> u32 {
+     1 << ((x >> 24) & 31)
+ }
+ 
++impl Entry {
++    #[inline(always)]
++    fn verify(&self, patterns: Patterns<'_>, bytes: &[u8], pos: usize, x: u32) -> Option<Hit> {
++        let id = self.pattern as usize;
++        let len = self.len as usize;
++        let start = pos.checked_sub(self.offset as usize)?;
++        if len == 3 {
++            if x & 0xff_ffff != self.bytes {
++                return None;
++            }
++        } else if x != self.bytes
++            || len > bytes.len() - start
++            || (len > 4 && edges(&bytes[start..start + len]) != self.edges)
++            || (len > 8
++                && !bytes[start..].starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
++        {
++            return None;
++        }
++        Some(Hit::new(start, start + len, id))
++    }
++}
++
+ impl Windows {
+     pub(crate) fn build(words: &[&str], index: Option<&Index>) -> Option<Self> {
+         // Split dictionaries can always use scalar windows. A selective
+@@ -155,7 +177,15 @@ impl Windows {
+         Some(index)
+     }
+ 
+-    // Only complete SIMD blocks are probed. A scalar tail may still match.
++    // Keep the scalar scan for small inputs with an immediate candidate.
++    // The first probe only chooses a scanner. Both start at byte zero.
++    #[inline]
++    fn use_vector(&self, backend: super::simd::Backend, bytes: &[u8]) -> bool {
++        bytes.len() >= 64
++            || (bytes.len() >= 32 && backend.masked_loads() && !self.candidate(load(bytes)))
++    }
++
++    // A scalar tail may still match after the vector probes.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.pairs.as_ref().is_some_and(|p| {
+             p.backend
+@@ -209,38 +239,22 @@ impl Windows {
+                 return Err(text.ceil_char_boundary(pos.saturating_sub(self.max_offset)));
+             }
+             for e in bucket {
+-                let id = e.pattern as usize;
+-                let len = e.len as usize;
+-                let Some(start) = pos.checked_sub(e.offset as usize) else {
+-                    continue;
+-                };
+-                if len == 3 {
+-                    if x & 0xff_ffff != e.bytes {
+-                        continue;
+-                    }
+-                } else if x != e.bytes
+-                    || len > bytes.len() - start
+-                    || (len > 4 && edges(&bytes[start..start + len]) != e.edges)
+-                    || (len > 8
+-                        && !bytes[start..]
+-                            .starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
+-                {
+-                    continue;
++                if let Some(hit) = e.verify(patterns, bytes, pos, x) {
++                    *limit = emit(hit);
+                 }
+-                *limit = emit(Hit::new(start, start + len, id));
+             }
+             Ok(())
+         };
+         let mut pos = 0;
+         let mut limit = usize::MAX;
+-        if let Some(pairs) = &self.pairs
+-            && bytes.len() >= 64
++        // Witnesses have already tried the vector path in any().
++        if !witness
++            && let Some(pairs) = &self.pairs
++            && self.use_vector(pairs.backend, bytes)
+         {
+             use std::ops::ControlFlow;
+             const STEP: usize = 12;
+-            // A witness can switch to parallel DFA lanes as soon as
+-            // candidates cluster. Ordered queries allow more slack.
+-            let slack = if witness { 2 } else { 8 } * STEP;
++            let slack = 8 * STEP;
+             let mut until = 0usize;
+             pos = match pairs.backend.scan(&pairs.tables, bytes, |at, _| {
+                 until = until.max(at) + STEP;
+@@ -297,6 +311,61 @@ impl Windows {
+         Ok(())
+     }
+ 
++    // On a long document settle a likely immediate witness before starting
++    // the vector loop. All other positions still reach the full search.
++    #[inline]
++    pub(crate) fn initial_candidate(&self, text: &str) -> bool {
++        self.candidate(load(text.as_bytes()))
++    }
++
++    // A witness may be returned as soon as its anchor is verified.
++    // Charge each bucket entry one check and each empty bucket one
++    // lookup. On a burst, leave the unverified anchor and all possible
++    // starts containing it for the fallback scanner.
++    #[inline(never)]
++    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Result<Option<usize>, usize> {
++        use std::ops::ControlFlow;
++        const STEP: usize = 12;
++        let bytes = text.as_bytes();
++        if let Some(pairs) = &self.pairs
++            && self.use_vector(pairs.backend, bytes)
++        {
++            let mut until = 0;
++            let scan = pairs.backend.scan(&pairs.tables, bytes, |pos, _| {
++                let x = load(&bytes[pos..]);
++                let bucket = self.bucket(x);
++                until = until.max(pos) + STEP * bucket.len().max(1);
++                if until > pos + 2 * STEP {
++                    return ControlFlow::Break(Err(
++                        text.ceil_char_boundary(pos.saturating_sub(self.max_offset))
++                    ));
++                }
++                for e in bucket {
++                    if let Some(hit) = e.verify(patterns, bytes, pos, x) {
++                        return ControlFlow::Break(Ok(Some(hit.pattern)));
++                    }
++                }
++                ControlFlow::Continue(())
++            });
++            match scan {
++                ControlFlow::Break(result) => return result,
++                ControlFlow::Continue(pos) => {
++                    // The vector scan covers every four-byte anchor.
++                    // Only the final triple is outstanding.
++                    debug_assert_eq!(pos + 3, bytes.len());
++                    let x = load_three(&bytes[pos..]);
++                    return Ok(self
++                        .bucket(x)
++                        .iter()
++                        .find(|e| e.len == 3 && x == e.bytes)
++                        .map(|e| e.pattern as usize));
++                }
++            }
++        }
++        self.first(patterns, text, true)
++            .map(|hit| hit.map(|h| h.pattern))
++    }
++
+     // A competing anchor must be at or before best.start + max_offset.
+     // Thus a fallback still includes the current best in its suffix.
+     pub(crate) fn first(
+diff --git a/matcher_rs/src/search/window/pairs.rs b/matcher_rs/src/search/window/pairs.rs
+index 0b954f8..a8ea410 100644
+--- a/matcher_rs/src/search/window/pairs.rs
++++ b/matcher_rs/src/search/window/pairs.rs
+@@ -7,7 +7,7 @@ pub(super) struct Masks {
+ }
+ 
+ pub(super) fn backend(len: usize) -> Option<simd::Backend> {
+-    // Each extra row buys the same occupancy budget for all five tables.
++    // Each extra row buys the same occupancy budget for every table.
+     // Avoid building a window index for obviously oversized dictionaries.
+     if !(17..=192).contains(&len) {
+         return None;
+@@ -30,31 +30,57 @@ pub(super) fn build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Mas
+ fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+     let rows = backend.rows();
+     let multiplier = backend.multiplier();
+-    let mut masks = [[0u8; 64]; 5];
+-    // Bit zero represents triples. Accept every fourth byte in that
+-    // bucket without weakening either test for the longer words.
+-    masks[3..].fill([1; 64]);
++    let mut masks = [[0u8; 64]; 6];
++    let extended = multiplier == simd::VBMI_MULTIPLIER;
++    let columns = if extended { 6 } else { 5 };
++    // Accept every fourth byte for triples. When using six tests,
++    // reclaim bit zero if all anchors need the fourth byte.
++    let reserved = !extended || entries.iter().any(|e| e.len == 3);
++    if reserved {
++        masks[3..].fill([1; 64]);
++    }
++
++    let mut free = 0u8;
+     for entry in entries {
+         let [a, b, c, d] = entry.bytes.to_le_bytes();
+-        let bucket = if entry.len == 3 {
+-            0
++        let hashes = [(a, b), (b, c), (c, a), (c, d), (d, b), (d, a)]
++            .map(|(x, y)| usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1));
++        let bit = if entry.len == 3 {
++            1
++        } else if !extended {
++            1 << (1 + entry.pattern % 7)
+         } else {
+-            1 + entry.pattern % 7
++            // Assign one word per bucket each round. Reusing cells
++            // keeps masks sparse without scoring each bucket separately.
++            if free == 0 {
++                free = !u8::from(reserved);
++            }
++            let mut once = 0;
++            let mut twice = 0;
++            for (table, i) in masks.iter().zip(hashes) {
++                twice |= once & table[i];
++                once |= table[i];
++            }
++            let mut best = free;
++            for available in [once, twice] {
++                if available & free != 0 {
++                    best = available & free;
++                }
++            }
++            let selected = best & best.wrapping_neg();
++            free ^= selected;
++            selected
+         };
+-        let bit = 1 << bucket;
+-        for (table, (x, y)) in masks
+-            .iter_mut()
+-            .zip([(a, b), (b, c), (c, a), (c, d), (d, b)])
+-        {
+-            table[usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1)] |= bit;
++        for (table, i) in masks.iter_mut().zip(hashes) {
++            table[i] |= bit;
+         }
+     }
+-    // Under uniform independent lookups the product of the five column
++    // Under uniform independent lookups the product of column
+     // densities estimates surviving buckets. Avoid spending a scalar
+     // verification per vector. Runtime accounting handles skewed inputs.
+     let mut cost = 0u64;
+     for bit in 0..8 {
+-        cost += masks
++        cost += masks[..columns]
+             .iter()
+             .map(|table| {
+                 table[..rows]
+@@ -64,7 +90,7 @@ fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+             })
+             .product::<u64>();
+     }
+-    (cost < (rows as u64).pow(5) / 48).then(|| {
++    (cost < (rows as u64).pow(columns as u32) / 48).then(|| {
+         Box::new(Masks {
+             backend,
+             tables: masks,
+diff --git a/matcher_rs/tests/unit/search/simd.rs b/matcher_rs/tests/unit/search/simd.rs
+index 04fc2da..1f16fa7 100644
+--- a/matcher_rs/tests/unit/search/simd.rs
++++ b/matcher_rs/tests/unit/search/simd.rs
+@@ -11,6 +11,9 @@ fn compare<P: Probe>(backend: Backend, probe: &P, bytes: &[u8]) {
+         .continue_value()
+         .unwrap();
+     assert!(tail <= bytes.len() && bytes.len() - tail < 64 + P::EXTRA);
++    if backend.masked_loads() {
++        assert_eq!(tail, bytes.len().saturating_sub(P::EXTRA));
++    }
+     if tail != 0 {
+         assert_eq!(tail + P::EXTRA, bytes.len());
+     }
+@@ -24,6 +27,9 @@ fn compare<P: Probe>(backend: Backend, probe: &P, bytes: &[u8]) {
+         (16, 1) => scan::<Scalar<16, 1>, _, _>(probe, covered, collect),
+         (16, _) => scan::<Scalar<16>, _, _>(probe, covered, collect),
+         (32, 1) => scan::<Scalar<32, 1>, _, _>(probe, covered, collect),
++        (64, super::VBMI_MULTIPLIER) => {
++            scan::<Scalar<64, { super::VBMI_MULTIPLIER }>, _, _>(probe, covered, collect)
++        }
+         (64, _) => scan::<Scalar<64>, _, _>(probe, covered, collect),
+         _ => unreachable!(),
+     };
+@@ -67,3 +73,21 @@ fn available_scanners_preserve_bucket_bits_order_and_tails() {
+         }
+     }
+ }
++
++#[test]
++fn all_active_lanes_stop_at_the_last_complete_start() {
++    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++    let backends = Backend::supported();
++    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++    let backends = Backend::detect().into_iter();
++    for backend in backends {
++        for len in 0..=133 {
++            // All valid starts pass and synthetic zeros would also pass
++            // the pair and nibble filters. Padding cannot reach the visitor.
++            let bytes = vec![0x80; len].into_boxed_slice();
++            compare(backend, &[[[255; 16]; 2]; 3], &bytes);
++            compare(backend, &[[255; 64]; 6], &bytes);
++            compare(backend, &[[255; 64]; 2], &bytes);
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/window.rs b/matcher_rs/tests/unit/search/window.rs
+index 7c354ba..76719a5 100644
+--- a/matcher_rs/tests/unit/search/window.rs
++++ b/matcher_rs/tests/unit/search/window.rs
+@@ -200,3 +200,45 @@ fn avx2_falls_back_to_wider_tables_when_the_small_filter_saturates() {
+         assert_eq!(masks.map(|m| m.backend.rows()), rows, "size={size}");
+     }
+ }
++
++#[test]
++fn vector_witness_preserves_every_anchor_and_the_last_triple() {
++    use super::Windows;
++    use crate::search::Patterns;
++    if crate::search::simd::Backend::detect().is_none() {
++        return;
++    }
++    // Exercise rounds of bucket assignments with and without a reserved
++    // triple bit. Check every possible lane and the final scalar tail.
++    for triples in [false, true] {
++        let mut words: Vec<String> = (0..32u32)
++            .map(|i| format!("key{:08x}", i.wrapping_mul(0x9e37_79b9)))
++            .collect();
++        if triples {
++            words.push("界".into());
++        }
++        let mut text = String::new();
++        let ends: Vec<_> = words
++            .iter()
++            .map(|word| {
++                text.push_str(word);
++                text.len() as u32
++            })
++            .collect();
++        let patterns = Patterns {
++            text: &text,
++            ends: &ends,
++        };
++        let words: Vec<_> = words.iter().map(String::as_str).collect();
++        let w = Windows::build(&words, None).unwrap();
++        assert!(w.vectorized());
++        for (i, word) in words.iter().enumerate() {
++            for n in 0..64 {
++                let input = format!("{}{word}{}", "_".repeat(64 + n), "_".repeat(64 - n));
++                assert_eq!(w.any(patterns, &input), Ok(Some(i)));
++                let tail = format!("{}{word}", "_".repeat(64 + n));
++                assert_eq!(w.any(patterns, &tail), Ok(Some(i)));
++            }
++        }
++    }
++}

@@ -1,0 +1,6 @@
+set -eu
+bash "$l/build" 9 quick
+bash "$l/run" final-aa fencedext fencedext final 4 2
+bash "$l/run" final-ab fencedext horizon-w9 final 4 2
+bash "$l/run" final-old original horizon-w9 targets 4 2
+python3 "$l/report.py" final-aa final-ab final-old >"$l/final-summary"

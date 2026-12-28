@@ -1,0 +1,10 @@
+set -euo pipefail
+E=/workspace/scratch/horizon/early
+p=matcher_rs/src/query/position.rs
+t=matcher_rs/tests/unit/compiler/input.rs
+cp "$p" "$E/trace-backup.rs"; cp "$t" "$E/test-backup.rs"
+trap 'mv "$E/trace-backup.rs" "$p"; mv "$E/test-backup.rs" "$t"' EXIT
+if [[ $1 = e0 ]];then cp "$E/position-base.rs" "$p";fi
+python3 "$E/trace.py"; cat "$E/trace.rs" >> "$t"
+cargo test --locked -p matcher_rs --lib trace_early -- --nocapture >"$E/$1-trace.log" 2>&1 || { tail -20 "$E/$1-trace.log"; exit 1; }
+tail -4 "$E/$1-trace.log"

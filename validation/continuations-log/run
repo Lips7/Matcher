@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+export PYTHONDONTWRITEBYTECODE=1
+panel=$1;label=$2;candidate=$3;ms=${4:-4};blocks=${5:-4};pairs=${6:-2};base=${7:-fenced}
+file=$L/$panel-$label
+ext=''
+case "$panel" in
+  bursts*) export MATCHER_BENCH_DATA=$F/burst-inputs;ext=ext;;
+  scripts*) export MATCHER_BENCH_DATA=$F/dense-inputs;ext=ext;;
+  decoys*) export MATCHER_BENCH_DATA=$F/decoys;ext=ext;;
+  family*|proof*) export MATCHER_BENCH_DATA=$L/fixtures;ext=ext;;
+esac
+mapfile -t cells <"$L/$panel.txt"
+echo "$*" >> $L/labels
+taskset -c 1 python3 scripts/perf/native_pair.py "$B/profile-$base$ext" "$B/profile-$candidate$ext" "$file.tsv" --cpu 1 --ms "$ms" --blocks "$blocks" --pairs "$pairs" "${cells[@]}" > "$file.log"
+if [[ $label != aa && -f $L/$panel-aa.tsv ]]; then
+  python3 scripts/perf/native_report.py --control "$L/$panel-aa.tsv" "$file.tsv" | tee "$file.report"
+fi

@@ -1,0 +1,5 @@
+    Checking matcher_rs v1.0.0 (/workspace/Matcher/matcher_rs)
+    Checking matcher_node v1.0.0 (/workspace/Matcher/matcher_node)
+    Checking matcher_py v1.0.0 (/workspace/Matcher/matcher_py)
+    Checking matcher_java v1.0.0 (/workspace/Matcher/matcher_java)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 37.90s

@@ -1,0 +1,2 @@
+sed -i 's/type Pairs = \[Table; 5\]/type Pairs = [Table; 6]/;s/left.and(right).and(d.pair(b, \&self\[4\]))/left.and(right).and(d.pair(b, \&self[4])).and(d.pair(a, \&self[5]))/' matcher_rs/src/search/simd/mod.rs
+sed -i 's/64\]; 5\]/64]; 6]/;s/0u32; 5/0u32; 6/g;s/(d, b)\]/(d, b), (d, a)]/;s/0\.\.5/0..6/g;s/old = 1u32/old = 1u64/;s/new = 1u32/new = 1u64/;s/density = densities\[k\]\[i\];/density = u64::from(densities[k][i]);/;s/density + u32/density + u64/;s/\.pow(5)/.pow(6)/' matcher_rs/src/search/window/pairs.rs

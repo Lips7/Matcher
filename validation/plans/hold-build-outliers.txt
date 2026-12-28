@@ -1,0 +1,8 @@
+external/pt-long-frequent/build
+external/pt-medium-frequent/build
+external/ro-long-frequent/build
+external/ro-medium-frequent/build
+external/sv-long-frequent/build
+external/sv-medium-frequent/build
+external/sv-medium-infrequent/build
+external/sv-short-frequent/build

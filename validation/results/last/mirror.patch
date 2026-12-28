@@ -1,0 +1,59 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 822849f..4cdb1fd 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
+ pub(crate) struct Facts {
+     terms: Vec<usize>,
+     heads: Vec<usize>,
++    pub(crate) secondary: Vec<usize>,
+     next: Vec<usize>,
+ }
+ 
+@@ -142,8 +143,20 @@ impl Layout {
+                 next[id] = tail;
+             }
+         }
++        let mut secondary = Vec::new();
++        for (id, r) in rules.iter().enumerate() {
++            if r.positive > 1 && !r.has_negative {
++                if secondary.is_empty() {
++                    secondary.resize(heads.len(), usize::MAX);
++                }
++                for &fact in &self.terms[r.term_start..][1..r.positive] {
++                    secondary[fact] = id;
++                }
++            }
++        }
+         Facts {
+             terms: self.terms,
++            secondary,
+             heads,
+             next,
+         }
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index bca553c..929cb19 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -52,7 +52,20 @@ impl Ids {
+         witness: bool,
+     ) -> ControlFlow<usize> {
+         let facts = &compiled.facts;
+-        if !self.proved.mark_growing(fact) || !facts.nominates(fact) {
++        if !self.proved.mark_growing(fact) {
++            return ControlFlow::Continue(());
++        }
++        if witness
++            && let Some(&id) = facts.secondary.get(fact)
++            && id != usize::MAX
++            && facts
++                .conditions(compiled.general_rules(), id)
++                .iter()
++                .all(|&f| self.proved.contains(f))
++        {
++            return ControlFlow::Break(id);
++        }
++        if !facts.nominates(fact) {
+             return ControlFlow::Continue(());
+         }
+         if witness {

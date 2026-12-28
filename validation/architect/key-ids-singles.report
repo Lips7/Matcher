@@ -1,0 +1,63 @@
+panel/shape                                 n CPU%  wall%  lower higher
+key-extra CPU, wall drift 5.34 5.51
+key-late CPU, wall drift 7.94 8.33
+key-regular CPU, wall drift 4.99 5.6
+cost external/nl-long-norm/find +10.49% +11.20% 1
+cost external/fr-short-norm/match_ids_into +15.81% +15.79% 1
+ASCII dictionary find                     21   -0.66   -0.13   0   1
+ASCII dictionary find long                 8   +3.56   +3.54   0   1
+ASCII dictionary find medium               8   -2.24   -1.99   0   0
+ASCII dictionary find short                5   -4.66   -2.83   0   0
+ASCII dictionary match_ids_into           21   -1.76   -2.30   2   0
+ASCII dictionary match_ids_into long       8   -4.79   -4.72   2   0
+ASCII dictionary match_ids_into medium     8   +0.62   -0.58   0   0
+ASCII dictionary match_ids_into short      5   -0.61   -1.10   0   0
+key-extra                                 48  -12.47  -12.30  30   0
+key-extra find                            24  -14.61  -14.78  15   0
+key-extra match_ids_into                  24  -10.28   -9.74  15   0
+key-late                                  18   -7.71   -7.75   7   0
+key-late find                              9  -11.06  -10.84   5   0
+key-late match_ids_into                    9   -4.23   -4.55   2   0
+key-regular                              108   -5.25   -5.16  24   2
+key-regular find                          54   -7.24   -6.95  13   1
+key-regular match_ids_into                54   -3.22   -3.33  11   1
+mixed dictionary find                     66  -12.43  -12.40  33   0
+mixed dictionary find long                25  -22.59  -22.43  18   0
+mixed dictionary find medium              25   -9.03   -9.16  14   0
+mixed dictionary find short               16   +0.04   +0.10   1   0
+mixed dictionary match_ids_into           66   -6.43   -6.20  26   1
+mixed dictionary match_ids_into long      25  -13.27  -13.13  19   0
+mixed dictionary match_ids_into medium    25   -4.34   -3.71   7   0
+mixed dictionary match_ids_into short     16   +1.80   +1.54   0   1
+native find                               87   -9.73   -9.58  33   1
+native find infrequent                    26   -8.25   -8.24   9   0
+native find long                          33  -16.93  -16.81  18   1
+native find long infrequent               10  -16.08  -16.07   6   0
+native find long midrank                  10  -18.45  -18.64   6   0
+native find long norm                     13  -16.40  -15.94   6   1
+native find medium                        33   -7.43   -7.47  14   0
+native find medium infrequent             10   -6.09   -6.13   3   0
+native find medium midrank                10   -6.92   -7.39   3   0
+native find medium norm                   13   -8.83   -8.56   8   0
+native find midrank                       26  -10.31  -10.51   9   0
+native find norm                          35  -10.38   -9.88  15   1
+native find short                         21   -1.10   -0.61   1   0
+native find short infrequent               6   +2.42   +2.50   0   0
+native find short midrank                  6   -1.16   -0.97   0   0
+native find short norm                     9   -3.34   -2.39   1   0
+native match_ids_into                     87   -5.32   -5.27  28   1
+native match_ids_into infrequent          26   -7.05   -6.62  11   0
+native match_ids_into long                33  -11.29  -11.16  21   0
+native match_ids_into long infrequent     10  -13.09  -12.84   8   0
+native match_ids_into long midrank        10  -12.03  -12.27   6   0
+native match_ids_into long norm           13   -9.29   -8.98   7   0
+native match_ids_into medium              33   -3.16   -2.96   7   0
+native match_ids_into medium infrequent   10   -4.95   -3.96   3   0
+native match_ids_into medium midrank      10   -1.63   -1.70   3   0
+native match_ids_into medium norm         13   -2.95   -3.16   1   0
+native match_ids_into midrank             26   -5.99   -6.35   9   0
+native match_ids_into norm                35   -3.51   -3.43   8   1
+native match_ids_into short               21   +1.22   +0.90   0   1
+native match_ids_into short infrequent     6   +0.14   -0.03   0   0
+native match_ids_into short midrank        6   -2.64   -3.70   0   0
+native match_ids_into short norm           9   +4.63   +4.74   0   1

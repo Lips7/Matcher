@@ -1,0 +1,22 @@
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling memchr v2.8.4
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/counter-tree/matcher_rs)
+   Compiling aho-corasick v1.1.5
+    Finished `test` profile [unoptimized] target(s) in 24.86s
+     Running unittests src/lib.rs (/workspace/scratch/counter-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 4 tests
+test compiler::input::tests::counter_forced_collision ... counter forced collision with known answers 2304
+ok
+test compiler::input::tests::counter_generated_carry ... counter carry with known answers 3240
+ok
+test compiler::input::tests::counter_generated_keys ... counter generated keys 77184
+ok
+test compiler::input::tests::counter_observed_scopes ... counter observed scopes 90 joint, 90 folded, 6610 documents
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 230 filtered out; finished in 5.61s
+

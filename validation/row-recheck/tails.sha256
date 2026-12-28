@@ -1,0 +1,6 @@
+f153c4052fd3e053605c30e99186ebf57006bbf2bdddb070493bd208d990824e  ../runs/check-confirm-rr-tails-avx2.tsv
+2cb601b112ccf3ed11c0cc7e163931b75e080f43e499289cfef8e98ef4891553  ../runs/check-confirm-rr-tails-native.tsv
+5e0d5e5dfc66daae585f4a9040b363b59cd828d6bbfd41f6cafa12204c7242b7  ../runs/check-fresh-rr-tails-avx2.tsv
+a6a5dc638095b2ca36a762c1142f1c4e0a269c7d835c6208f3eb39ecfc12f66e  ../runs/check-fresh-rr-tails-native.tsv
+b185f45741f044d515268d925b9923eff70fd6d57263b8da13127a74a0f993e8  ../runs/check-rr-rr-tails-avx2.tsv
+9c7317b07a24993da3b46edaef8240000dbd8cc9c3f3d8485b9f11db73062d35  ../runs/check-rr-rr-tails-native.tsv

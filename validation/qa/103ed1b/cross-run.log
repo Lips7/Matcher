@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 103ed1b)
+HEAD is now at 103ed1b Prefer per-row SIMD in literal batches with selective window prefixes
+[2026-12-28T15:35:31Z] arm SHA=103ed1b54c74812052d44e6aee6fee7b112389d9
+passed=431 failed=0 ignored=1
+[2026-12-28T15:41:11Z] wasm-simd SHA=103ed1b54c74812052d44e6aee6fee7b112389d9 RUSTFLAGS=-C target-feature=+simd128
+passed=230 failed=0 ignored=1
+[2026-12-28T15:41:45Z] wasm-scalar SHA=103ed1b54c74812052d44e6aee6fee7b112389d9 RUSTFLAGS=-C target-feature=-simd128
+passed=230 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 103ed1b54c74812052d44e6aee6fee7b112389d9; logs: /workspace/scratch/research/meter/logs/103ed1b

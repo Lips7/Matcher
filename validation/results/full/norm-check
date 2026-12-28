@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon;cpu=$1
+for q in hold fresh confirm; do
+  p="$q-normalize-check"
+  if [[ $q == hold ]];then files=("$H/plans/hold-single.txt");else files=("$H/plans/$q.txt" "$H/plans/$q-more.txt");fi
+  grep -Eh -- '-long-(norm|mixed-small)/(find|find_all_into|match_ids_into|is_match)$' "${files[@]}" |sort -u >"$H/plans/$p.txt"
+  for arm in aa stage folded delivery; do
+    b="horizon-$arm"; if [[ $arm == aa ]];then b=horizon-start;fi
+    "$H/run" "$cpu" "$p" "$p-$arm" horizon-start "$b" 5 4 2
+  done
+done

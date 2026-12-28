@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+H=/workspace/scratch/horizon; L=$H/large-log
+cd $H/large-tree
+. /workspace/scratch/tool-env; . /workspace/scratch/business-results/env; touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+export CARGO_BUILD_JOBS=1
+git diff -- matcher_rs/src > $L/$1.patch
+taskset -c 3 /workspace/scratch/batchlab/build horizon-large opt-target profile
+python3 -c 'import json
+assert any(x.get("target",{}).get("kind")==["lib"] and x["target"]["name"]=="matcher_rs" and x["fresh"]==False for x in map(json.loads, open("/workspace/scratch/batchlab/profile-horizon-large.json")))'
+cp /workspace/scratch/batchlab/profile-horizon-large $L/$1.bin

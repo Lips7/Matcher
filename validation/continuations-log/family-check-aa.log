@@ -1,0 +1,10 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/join-long-miss/is_match	+0.75%	2.13%	5/12	-0.74%	5/12	1758.41	1747.05	1.00
+external/join-long-cross/match_ids_into	-4.07%	5.95%	7/12	+4.31%	7/12	136.37	129.27	1.00
+external/join-long-immediate/is_match	-1.33%	2.51%	8/12	+1.76%	9/12	133.46	131.54	1.04
+external/join-rewind-short/match_ids_into	+1.30%	4.54%	4/12	-1.27%	4/12	47.49	48.65	1.00
+external/join-rewind-late/find	+2.01%	3.42%	5/12	-1.97%	5/12	167.50	169.06	1.00
+external/join-long-cross/is_match	-0.21%	1.96%	6/12	+0.30%	6/12	127.08	125.59	1.00
+external/join-long-immediate/find	+2.40%	3.09%	3/12	-2.40%	3/12	1799.45	1853.13	1.00
+external/join-triple-short/match_ids_into	-5.10%	3.15%	11/12	+8.34%	11/12	68.05	63.02	1.13
+external/join-long-immediate/match_ids_into	+0.21%	4.81%	5/12	-0.34%	5/12	151.76	163.49	1.00

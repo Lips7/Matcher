@@ -1,0 +1,54 @@
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 463b8e0..0b56435 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -361,7 +361,9 @@ impl Group {
+     #[inline]
+     pub(crate) fn pipeline_for(&self, text: &str, mask: Option<u16>) -> Transform {
+         if self.romanized_tokens().is_some()
+-            || (self.ascii_folded && text.is_ascii())
++            || (self.ascii_folded
++                && (text.is_ascii()
++                    || !crate::views::may_change(text, crate::views::NON_ASCII_NORMALIZE_KEY)))
+             || (self.emoji_inert && !crate::views::emoji_deletion(text))
+         {
+             Transform::NONE
+diff --git a/matcher_rs/src/search/plan.rs b/matcher_rs/src/search/plan.rs
+index 2bed5a1..beb9d7d 100644
+--- a/matcher_rs/src/search/plan.rs
++++ b/matcher_rs/src/search/plan.rs
+@@ -72,8 +72,7 @@ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {
+     let mut bytes = 0usize;
+     let mut starts = 0u128;
+     for literal in literals {
+-        if !literal.is_ascii()
+-            || !literal.bytes().any(|byte| byte.is_ascii_alphabetic())
++        if !literal.bytes().any(|byte| byte.is_ascii_alphabetic())
+             || literal.bytes().any(|byte| byte.is_ascii_uppercase())
+         {
+             return false;
+@@ -82,7 +81,10 @@ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {
+         if literals.len() <= 64 && bytes > 512 {
+             return false;
+         }
+-        starts |= 1u128 << literal.as_bytes()[0];
++        let first = literal.as_bytes()[0];
++        if first.is_ascii() {
++            starts |= 1u128 << first;
++        }
+     }
+     starts.count_ones() >= 4
+ }
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index c45e693..14a5eba 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -55,7 +55,7 @@ impl Transform {
+ 
+ mod ascii;
+ mod mapping;
+-pub(crate) use flags::NON_ASCII_FOLD;
++pub(crate) use flags::{NON_ASCII_FOLD, NON_ASCII_NORMALIZE_KEY};
+ pub(crate) use mapping::shift::Shift;
+ pub(crate) use mapping::{
+     ASCII_STAGES, NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens,

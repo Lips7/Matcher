@@ -1,0 +1,197 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 5b9f1e0..b9db1d0 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -205,10 +205,13 @@ A byte prefilter can lose its advantage when most characters start with
+ one of its candidate bytes. For a sufficiently long slice, the dense
+ DFA checks a short leading sample and three samples distributed across
+ the input. Both halves of each later sample must contain a candidate
+-before it switches to ordered lanes. Queries that need only the first
+-accepting state can finish in the first 16 bytes before sampling farther
+-away. Sampling only chooses a scanner. Both paths check the full range
+-needed by the result contract.
++before it switches to ordered lanes. When the leading sample contains a
++candidate, the scanner reports hits in the first 16 bytes before sampling
++farther away. A visitor may already have enough evidence to stop, even
++when it needs several hits to prove a conjunction. A continuing filter
++keeps the live DFA state. Ordered lanes restore up to one pattern width
++of overlap and suppress ends already reported in the prefix. Sampling
++only chooses how to continue the scan.
+ 
+ An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src/search/lanes.rs)
+ as soon as a lane accepts. Each end belongs to one lane, including hits
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2c..eb5647b 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -482,9 +482,8 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             })
+     }
+ 
+-    // FIRST callers always break at the first matching state.
+     #[inline]
+-    fn scan<const FIRST: bool, B>(
++    fn scan<B>(
+         &self,
+         bytes: &[u8],
+         start: usize,
+@@ -493,25 +492,35 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         // Short slices cannot amortize repeated candidate probes.
+         if self.filtered() && bytes.len() - start >= 16 {
+             let rest = &bytes[start..];
++            let mut cursor = self.cursor();
++            let mut pos = start;
+             if !GENERAL
+                 && rest.len() >= 128
+                 && self.max_pattern_len() <= rest.len() / 8
+                 && self.candidate(&rest[..8]).is_some()
+             {
+-                // Settle an early hit before touching distant cache lines.
+-                if FIRST && let Some((state, end)) = self.probe(&rest[..16]) {
+-                    return visit(state, start + end);
+-                }
++                // Let every visitor settle early, before sampling the rest.
++                // The filtered scan can continue with this exact state.
++                pos += 16;
++                self.scan_contiguous(&bytes[..pos], start, &mut cursor, &mut visit)?;
+                 if self.common_candidates(rest) {
+-                    return self.ordered(bytes, start, &mut visit);
++                    // Split lanes start at the root. Restore crossing prefixes
++                    // while excluding every end already delivered above.
++                    let from = pos.saturating_sub(self.max_pattern_len() - 1).max(start);
++                    return self.ordered(bytes, from, &mut |state, end| {
++                        if end > pos {
++                            visit(state, end)?;
++                        }
++                        ControlFlow::Continue(())
++                    });
+                 }
+             }
+             if GENERAL || self.rewind != 0 {
+-                return self.scan_candidates::<true, B>(bytes, start, visit);
++                return self.scan_candidates::<true, B>(bytes, pos, cursor, visit);
+             }
+-            return self.scan_candidates::<false, B>(bytes, start, visit);
++            return self.scan_candidates::<false, B>(bytes, pos, cursor, visit);
+         }
+-        self.scan_contiguous(bytes, start, visit)
++        self.scan_contiguous(bytes, start, &mut self.cursor(), &mut visit)
+     }
+ 
+     #[inline(never)]
+@@ -519,9 +528,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         &self,
+         bytes: &[u8],
+         start: usize,
+-        mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
++        cursor: &mut Cursor<'_, GENERAL>,
++        visit: &mut impl FnMut(State, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        let mut cursor = self.cursor();
+         let mut pos = start;
+         let (blocks, tail) = bytes[start..].as_chunks::<4>();
+         for block in blocks {
+@@ -567,9 +576,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         &self,
+         bytes: &[u8],
+         start: usize,
++        mut cursor: Cursor<'_, GENERAL>,
+         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        let mut cursor = self.cursor();
+         let mut pos = start;
+         let mut resume = start;
+         while pos < bytes.len() {
+@@ -654,7 +663,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     // end. Both exhaustive queries and earliest-start refinement need
+     // these states in end order.
+     #[inline]
+-    fn scan_ordered<const FIRST: bool, B>(
++    fn scan_ordered<B>(
+         &self,
+         bytes: &[u8],
+         start: usize,
+@@ -663,19 +672,19 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         if self.can_split(bytes.len() - start) {
+             self.ordered(bytes, start, &mut visit)
+         } else {
+-            self.scan::<FIRST, _>(bytes, start, visit)
++            self.scan(bytes, start, visit)
+         }
+     }
+ 
+     pub(super) fn earliest(&self, bytes: &[u8], start: usize) -> Option<Hit> {
+         let (s, end) = self
+-            .scan_ordered::<true, _>(bytes, start, |s, end| ControlFlow::Break((s, end)))
++            .scan_ordered(bytes, start, |s, end| ControlFlow::Break((s, end)))
+             .break_value()?;
+         Some(self.refine(bytes, s, end))
+     }
+ 
+     pub(super) fn find(&self, bytes: &[u8], start: usize) -> Option<Hit> {
+-        self.scan::<true, _>(bytes, start, |s, end| {
++        self.scan(bytes, start, |s, end| {
+             let id = self.longest(s);
+             ControlFlow::Break(Hit::new(
+                 end - self.pattern_len(id),
+@@ -693,7 +702,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         mut fresh: impl FnMut(usize) -> bool,
+         mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.scan_ordered::<false, _>(bytes, start, |s, end| {
++        self.scan_ordered(bytes, start, |s, end| {
+             for id in self.outputs(s) {
+                 if !fresh(id) {
+                     break;
+diff --git a/matcher_rs/tests/unit/search/dense.rs b/matcher_rs/tests/unit/search/dense.rs
+index ff15f35..8d2aff0 100644
+--- a/matcher_rs/tests/unit/search/dense.rs
++++ b/matcher_rs/tests/unit/search/dense.rs
+@@ -401,3 +401,47 @@ fn frequent_candidates_keep_order_and_crossing_matches() {
+         }
+     }
+ }
++
++#[test]
++fn filtered_prefix_can_finish_or_resume_at_any_hit() {
++    // Cover both continuations with the DFA partway through a literal.
++    // A long literal exercises overlap wider than the initial probe.
++    for (parts, filler) in [
++        (["a", "aa", "aaaaaaaaaaaaaaaaaaax"], "a"),
++        (["á", "áá", "áááááááááx"], "á"),
++    ] {
++        let dfa = Dfa::build(&parts, false).unwrap();
++        let reference = aho_corasick::AhoCorasick::new(parts).unwrap();
++        for dense in [false, true] {
++            let tail = if dense { filler } else { "." }.repeat(256);
++            for padding in 0..=5 {
++                let text = format!("...{}{}{}{}", ".".repeat(padding), parts[2], tail, parts[2]);
++                let start = 3;
++                let bytes = text.as_bytes();
++                assert!(dfa.candidate(&bytes[start..start + 8]).is_some());
++                assert_eq!(dfa.common_candidates(&bytes[start..]), dense);
++                let expected: Vec<_> = reference
++                    .find_overlapping_iter(&bytes[start..])
++                    .map(|m| (m.pattern().as_usize(), start + m.start()..start + m.end()))
++                    .collect();
++                for limit in [1, 3, 12, 28, expected.len(), usize::MAX] {
++                    let mut actual = Vec::new();
++                    let result = dfa.occurrences(
++                        bytes,
++                        start,
++                        |_| true,
++                        |id, span| {
++                            actual.push((id, span));
++                            if actual.len() == limit {
++                                return ControlFlow::Break(());
++                            }
++                            ControlFlow::Continue(())
++                        },
++                    );
++                    assert_eq!(result.is_break(), expected.len() >= limit);
++                    assert_eq!(actual, expected[..limit.min(expected.len())]);
++                }
++            }
++        }
++    }
++}

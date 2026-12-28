@@ -1,0 +1,11 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/tiles/matcher_rs)
+warning: unused variable: `early`
+   --> matcher_rs/src/search/lanes.rs:230:9
+    |
+230 |         early: bool,
+    |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_early`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `matcher_rs` (lib) generated 1 warning (run `cargo fix --lib -p matcher_rs` to apply 1 suggestion)
+    Finished `bench` profile [optimized] target(s) in 1m 15s

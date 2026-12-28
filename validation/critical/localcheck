@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/tool-env
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/workspace/scratch/horizon/critical/target
+cd /workspace/scratch/horizon/critical
+if [ ! -d work ]; then
+  git clone --quiet --shared --no-checkout /workspace/Matcher work
+  cd work
+  git checkout --detach --quiet 7f19905
+  git apply ../../results/full/joined.patch
+  cat ../cases.rs >> matcher_rs/tests/unit/search/window.rs
+  cat ../guards.rs >> matcher_rs/tests/unit/search/simd.rs
+  cat ../scopes.rs >> matcher_rs/tests/unit/compiler/input.rs
+else
+  cd work
+fi
+cargo test --frozen -p matcher_rs --lib -- 'critical_' --nocapture --test-threads=1

@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;B=$s/batchlab;H=$s/horizon;D=$H/dispatch;F=$s/flow
+. "$s/tool-env"; . "$s/business-results/env";export PYTHONDONTWRITEBYTECODE=1
+builtin=$MATCHER_BENCH_DATA
+cd /workspace/Matcher
+for p in "$@";do
+ case "$p" in
+ fresh) export MATCHER_BENCH_DATA=$F/data;;
+ confirm) export MATCHER_BENCH_DATA=$F/confirm-log/work/data;;
+ hold) export MATCHER_BENCH_DATA=$H/hold/data;;
+ rules) export MATCHER_BENCH_DATA=$H/scope-log/ordinary;;
+ *) export MATCHER_BENCH_DATA=$builtin;;
+ esac
+ mapfile -t cells <"$D/$p.txt"
+ for mode in aa trial;do
+  if [[ $mode == aa ]];then b=horizon-key-ids;else b=horizon-dispatch;fi
+  out=$D/$p-$mode
+  [[ ! -e $out.tsv ]] || exit 2
+  echo "$p $mode 3 horizon-key-ids $b ${MS:-3} ${BLOCKS:-4} ${PAIRS:-2}" >>"$D/labels"
+  python3 -B scripts/perf/native_pair.py "$B/profile-horizon-key-ids" "$B/profile-$b" "$out.tsv" --cpu 3 --pairs "${PAIRS:-2}" --ms "${MS:-3}" --blocks "${BLOCKS:-4}" "${cells[@]}" > "$out.log"
+  echo "$p $mode ${#cells[@]} done"
+ done
+done

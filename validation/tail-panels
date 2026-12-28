@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+cd "$H"
+case "$1" in
+0) ./panel char-tail 0 singles fresh confirm fresh-more confirm-more
+   ./run 0 unseen unseen-char-tail horizon-start horizon-char-tail 4;;
+2) until grep -q rules-tail-cross-dispatch results/tail/cross-2.log; do sleep 3;done
+   ./panel char-tail 2 hold-single hold-batch hold-build scripts rules-ordinary;;
+4) until grep -q batch-tail-cross-dispatch results/tail/cross-4.log;do sleep 3;done
+   ./panel char-tail 4 batch matrix-direct;;
+esac

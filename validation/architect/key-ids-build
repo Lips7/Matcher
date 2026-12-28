@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; H=$s/horizon; A=$H/architect; . "$s/tool-env"
+git -C /workspace/Matcher worktree add --detach "$H/key-ids" 5cb2380
+cd "$H/key-ids"
+python3 -B "$A/key-ids.py"
+cargo fmt -p matcher_rs
+git diff -- matcher_rs/src >"$A/key-ids.patch"
+git apply "$s/flow/kit/extended.patch"
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+"$s/batchlab/build" horizon-key-ids opt-target profile >"$A/key-ids-build.log" 2>&1 || { tail -36 "$A/key-ids-build.log"; exit 1; }
+tail -2 "$A/key-ids-build.log"

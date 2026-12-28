@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+settled(){
+ p=$1
+ until test -f "$H/plans/$p-reviewed.txt";do sleep 3;done
+ length=$(wc -l <"$H/plans/$p-reviewed.txt")
+ if [[ $length -gt 0 ]];then
+  until [[ -s "$H/runs/$p-reviewed-offset.log" ]] && [[ $(wc -l <"$H/runs/$p-reviewed-offset.log") -ge $((length+1)) ]];do sleep 3;done
+ fi
+}
+case $1 in
+0) settled unseen
+ "$H/panel" key-ids 0 singles fresh confirm fresh-more confirm-more
+ "$H/run" 0 unseen unseen-key-ids horizon-start horizon-key-ids 4;;
+2) until [[ -s $H/qa/5cb2380/bindings/verified.log ]];do sleep 5;done
+ "$H/panel" key-ids 2 hold-single hold-batch hold-build scripts rules-ordinary;;
+4) settled matrix-direct
+ "$H/panel" key-ids 4 batch matrix-direct;;
+esac

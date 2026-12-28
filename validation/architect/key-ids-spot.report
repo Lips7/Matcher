@@ -1,0 +1,54 @@
+panel/shape                                 n CPU%  wall%  lower higher
+spot-regular CPU, wall drift 0.93 3.15
+cost external/nl-long-norm/find +8.74% +8.67% 1
+cost external/nl-long-norm/batch_find +10.16% +9.54% 1
+spot-builtin CPU, wall drift 1.39 1.36
+cost corpus-holdout/zh-short-normalize/match_ids_into +3.25% +2.54% 1
+cost matrix/normalize-short-hit/match_ids_into +6.22% +6.24% 1
+ASCII dictionary batch_find                1  +10.16   +9.54   0   1
+ASCII dictionary batch_find long           1  +10.16   +9.54   0   1
+ASCII dictionary batch_match_ids           1   -0.38   -0.37   0   0
+ASCII dictionary batch_match_ids long      1   -0.38   -0.37   0   0
+ASCII dictionary find                      1   +8.74   +8.67   0   1
+ASCII dictionary find long                 1   +8.74   +8.67   0   1
+ASCII dictionary match_ids_into            1   +0.22   +0.20   0   0
+ASCII dictionary match_ids_into long       1   +0.22   +0.20   0   0
+mixed dictionary batch_find                1   +1.00   +0.98   0   0
+mixed dictionary batch_find short          1   +1.00   +0.98   0   0
+mixed dictionary batch_match_ids           1   +0.63   +0.23   0   0
+mixed dictionary batch_match_ids short     1   +0.63   +0.23   0   0
+mixed dictionary find                      1   +0.25   +0.41   0   0
+mixed dictionary find short                1   +0.25   +0.41   0   0
+mixed dictionary match_ids_into            1   +0.67   +1.12   0   0
+mixed dictionary match_ids_into short      1   +0.67   +1.12   0   0
+native batch_find                          2   +5.48   +5.18   0   1
+native batch_find long                     1  +10.16   +9.54   0   1
+native batch_find long norm                1  +10.16   +9.54   0   1
+native batch_find norm                     2   +5.48   +5.18   0   1
+native batch_find short                    1   +1.00   +0.98   0   0
+native batch_find short norm               1   +1.00   +0.98   0   0
+native batch_match_ids                     2   +0.13   -0.07   0   0
+native batch_match_ids long                1   -0.38   -0.37   0   0
+native batch_match_ids long norm           1   -0.38   -0.37   0   0
+native batch_match_ids norm                2   +0.13   -0.07   0   0
+native batch_match_ids short               1   +0.63   +0.23   0   0
+native batch_match_ids short norm          1   +0.63   +0.23   0   0
+native find                                2   +4.41   +4.46   0   1
+native find long                           1   +8.74   +8.67   0   1
+native find long norm                      1   +8.74   +8.67   0   1
+native find norm                           2   +4.41   +4.46   0   1
+native find short                          1   +0.25   +0.41   0   0
+native find short norm                     1   +0.25   +0.41   0   0
+native match_ids_into                      2   +0.44   +0.66   0   0
+native match_ids_into long                 1   +0.22   +0.20   0   0
+native match_ids_into long norm            1   +0.22   +0.20   0   0
+native match_ids_into norm                 2   +0.44   +0.66   0   0
+native match_ids_into short                1   +0.67   +1.12   0   0
+native match_ids_into short norm           1   +0.67   +1.12   0   0
+spot-builtin                               3   +3.42   +3.17   0   2
+spot-builtin match_ids_into                3   +3.42   +3.17   0   2
+spot-regular                               8   +2.59   +2.53   0   2
+spot-regular batch_find                    2   +5.48   +5.18   0   1
+spot-regular batch_match_ids               2   +0.13   -0.07   0   0
+spot-regular find                          2   +4.41   +4.46   0   1
+spot-regular match_ids_into                2   +0.44   +0.66   0   0

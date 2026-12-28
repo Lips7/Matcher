@@ -1,0 +1,5 @@
+external/de-short-logic/find_all
+external/de-short-logic/find_any
+external/en-short-logic/match_ids
+external/es-long-large/find_any
+external/es-long-midrank/find_all

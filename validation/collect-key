@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;H=$s/horizon;B=$s/batchlab;F=$s/flow
+cd "$H/key-ids"
+git diff --exit-code 1f3b42c -- matcher_rs/src
+touch matcher_rs/src/lib.rs matcher_rs/benches/{suite,memory}.rs
+"$B/build" horizon-key-ids opt-target suite memory >"$H/results/full/key-ids.log" 2>&1
+cd /workspace/Matcher
+rev=$(cat "$H/key-rev")
+"$H/meter" key-ids "$rev"
+python3 "$H/results/work/read.py" prior key-ids >"$H/results/work/key-ids.txt"
+python3 "$H/results/work/read.py" afterfold key-ids >"$H/results/work/afterfold-key-ids.txt"
+python3 "$F/dispatch-log/work.py" horizon-key-ids varied corpus-dev holdout varheld matrix decisions mixed-rules batch >"$H/results/full/key-ids-ir.log" 2>&1
+mkdir -p "$H/ir/horizon-key-ids";cd "$B/raw/horizon-key-ids"; cp --parents */ir.tsv "$H/ir/horizon-key-ids/";cd /workspace/Matcher
+python3 "$H/ir.py" horizon-key-ids > "$H/results/full/key-ids-ir.txt"
+python3 "$H/results/explain/attribute.py" "$B/raw/horizon-key-ids" >"$H/results/explain/key-ids.tsv" 2>"$H/results/explain/key-ids.log"
+python3 "$H/large-log/frames.py" "$B"/profile-horizon-{start,core,delivery,offset,key-ids} >"$H/results/full/frames.tsv"
+for t in single batch;do
+ python3 "$H/results/fresh/all.py" "$H/results/fresh/$t.txt" "$B"/memory-horizon-{start,key-ids} >"$H/results/fresh/key-ids-$t.tsv" 2>"$H/results/fresh/key-ids-$t.log"
+done
+grep ' all ' "$H/results/full/key-ids-ir.txt"

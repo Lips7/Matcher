@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+D=/workspace/scratch/horizon/scope-log
+for plan in "${@:2}"; do
+if [ ! -e $D/aa-$plan.tsv ]; then bash $D/m aa $plan 2 3; fi
+bash $D/m $1 $plan 2 3
+python3 $D/summary.py $1-$plan
+done

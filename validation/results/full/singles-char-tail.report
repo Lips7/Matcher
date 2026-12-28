@@ -1,0 +1,27 @@
+up singles +12.54% +13.06% mixed-rules/1024-t25-sparse/find_any
+up singles +10.66% +21.77% varied/cyrillic-compound-32/find_any
+up singles +13.92% +14.64% varied-holdout/han-compound-32/find_any
+up singles +11.75% +12.14% mixed-rules/1024-t25-sparse/is_match
+up singles +20.86% +21.86% corpus-holdout/mixed-long-literal-8192/find_all
+up singles +7.88% +7.80% mixed-rules/1024-t0-miss/find_all
+up singles +13.85% +13.94% varied/han-compound-32/is_match
+up singles +16.39% +16.71% varied/cyrillic-fold-2048/match_ids_into
+up singles +12.76% +12.59% decisions/covered/find_any
+up singles +22.85% +22.85% varied/han-compound-32/find_any
+up singles +17.08% +18.71% varied/han-fold-2048/find_any
+
+singles                          fix APIs      CPU     wall  low high
+single                           104  728   -2.59%   -2.55%   68   11
+single find                      104  104   -1.96%   -1.96%    8    0
+single find_all                  104  104   -1.96%   -1.68%    9    2
+single find_all_into             104  104   -2.66%   -2.91%   10    0
+single find_any                  104  104   -2.17%   -2.28%   14    6
+single is_match                  104  104   -2.84%   -2.82%   12    2
+single match_ids                 104  104   -3.60%   -3.33%    9    0
+single match_ids_into            104  104   -2.97%   -2.89%    6    1
+single suite corpus-dev           21  147   -3.07%   -3.02%   15    0
+single suite corpus-holdout       21  147   -4.00%   -3.91%   19    1
+single suite decisions            10   70   +0.95%   +1.23%    0    1
+single suite mixed-rules           4   28   +2.22%   +2.30%    0    3
+single suite varied               24  168   -2.76%   -2.96%   16    5
+single suite varied-holdout       24  168   -3.01%   -2.88%   18    1

@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+D=/workspace/scratch/horizon/scope-log
+p=matcher_rs/tests/unit/compiler/input.rs
+cp "$p" "$D/scope-test.tmp"
+trap 'mv "$D/scope-test.tmp" "$p"' EXIT
+cat "$D/check-external.rs" >>"$p"
+cargo test --locked -p matcher_rs --lib compiler::input -- --nocapture >$D/$1-check.log 2>&1 || { tail -42 $D/$1-check.log; exit 1; }
+tail -9 $D/$1-check.log

@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;H=$s/horizon;F=$s/flow;B=$s/batchlab
+git -C /workspace/Matcher worktree add --detach "$H/reusekey" e74570a
+cd "$H/reusekey"
+python3 "$H/results/full/key.py"
+cargo fmt -p matcher_rs;git diff -- matcher_rs/src > "$H/results/full/reusekey.patch"
+git apply "$F/kit/extended.patch";touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+taskset -c 3 "$B/build" horizon-reusekey join-target profile >"$H/results/full/reusekey.log" 2>&1 || { tail -20 "$H/results/full/reusekey.log";exit 1; }

@@ -1,0 +1,34 @@
+s1
+is_match
+short topics -14.3% / -14.4% (5L 0H) choices -7.4% / -7.4% (3L 0H) exceptions -16.4% / -16.3% (6L 0H) localized -17.7% / -19.8% (6L 0H)
+medium topics +31.8% / +32.7% (0L 6H) choices +64.8% / +67.0% (0L 6H) exceptions +23.1% / +23.8% (0L 6H) localized +23.9% / +24.1% (0L 6H)
+long topics +126.7% / +135.1% (0L 5H) choices +318.9% / +401.7% (0L 6H) exceptions -24.3% / -24.4% (5L 0H) localized +120.5% / +129.3% (0L 6H)
+find
+short topics -28.4% / -30.1% (6L 0H) choices -29.5% / -29.8% (6L 0H) exceptions -28.7% / -28.9% (6L 0H) localized -29.6% / -29.7% (6L 0H)
+medium topics -24.7% / -25.9% (6L 0H) choices -25.4% / -26.2% (6L 0H) exceptions -23.8% / -23.9% (6L 0H) localized -27.9% / -28.0% (6L 0H)
+long topics -20.7% / -20.1% (5L 0H) choices -17.7% / -17.7% (5L 0H) exceptions -21.1% / -21.5% (5L 0H) localized -23.2% / -23.8% (6L 0H)
+find_all_into
+short topics -32.4% / -33.7% (6L 0H) choices -31.3% / -32.2% (6L 0H) exceptions -32.7% / -32.8% (6L 0H) localized -34.0% / -35.5% (6L 0H)
+medium topics -26.9% / -27.8% (6L 0H) choices -27.2% / -27.3% (6L 0H) exceptions -24.8% / -24.8% (6L 0H) localized -28.5% / -29.5% (6L 0H)
+long topics -20.5% / -20.8% (5L 0H) choices -17.4% / -18.3% (5L 0H) exceptions -23.4% / -23.8% (5L 0H) localized -23.4% / -23.4% (6L 0H)
+match_ids_into
+short topics -16.6% / -16.9% (6L 0H) choices -9.4% / -8.9% (5L 0H) exceptions -15.9% / -16.5% (5L 0H) localized -18.5% / -18.1% (5L 0H)
+medium topics -16.5% / -16.3% (5L 0H) choices -0.7% / -0.3% (3L 2H) exceptions -16.5% / -17.0% (6L 0H) localized -21.7% / -21.2% (6L 0H)
+long topics -17.5% / -17.3% (5L 1H) choices -5.7% / -7.0% (3L 1H) exceptions -19.8% / -19.1% (5L 0H) localized -20.9% / -20.2% (5L 0H)
+s2b
+is_match
+short topics -37.1% / -37.2% (6L 0H) choices -27.2% / -26.9% (6L 0H) exceptions -37.1% / -37.3% (6L 0H) localized -28.3% / -29.0% (6L 0H)
+medium topics +10.4% / +10.7% (0L 4H) choices +35.2% / +34.3% (0L 6H) exceptions +5.8% / +6.1% (0L 3H) localized +16.2% / +16.2% (0L 4H)
+long topics +111.9% / +118.8% (0L 5H) choices +273.7% / +284.9% (0L 6H) exceptions -26.7% / -26.7% (5L 0H) localized +112.5% / +115.4% (0L 6H)
+find
+short topics -46.9% / -46.6% (6L 0H) choices -44.3% / -44.2% (6L 0H) exceptions -45.6% / -46.1% (6L 0H) localized -35.4% / -36.1% (6L 0H)
+medium topics -32.6% / -32.7% (6L 0H) choices -31.2% / -32.6% (6L 0H) exceptions -29.1% / -28.4% (6L 0H) localized -32.6% / -32.8% (6L 0H)
+long topics -21.8% / -22.5% (5L 0H) choices -20.2% / -20.2% (5L 0H) exceptions -23.0% / -23.3% (5L 0H) localized -27.2% / -28.3% (6L 0H)
+find_all_into
+short topics -49.9% / -49.8% (6L 0H) choices -45.7% / -46.0% (6L 0H) exceptions -47.1% / -47.5% (6L 0H) localized -40.5% / -40.9% (6L 0H)
+medium topics -32.9% / -33.8% (6L 0H) choices -29.1% / -29.2% (6L 0H) exceptions -31.5% / -31.6% (6L 0H) localized -34.2% / -34.8% (6L 0H)
+long topics -23.1% / -23.5% (5L 0H) choices -19.9% / -20.0% (5L 0H) exceptions -21.7% / -21.7% (5L 0H) localized -28.1% / -27.9% (6L 0H)
+match_ids_into
+short topics -36.4% / -36.4% (6L 0H) choices -30.6% / -32.9% (6L 0H) exceptions -37.2% / -39.6% (6L 0H) localized -26.9% / -26.9% (6L 0H)
+medium topics -25.3% / -25.8% (5L 0H) choices -9.9% / -11.1% (3L 1H) exceptions -19.9% / -20.4% (5L 0H) localized -25.7% / -26.2% (6L 0H)
+long topics -19.1% / -19.0% (5L 1H) choices -5.1% / -5.4% (2L 1H) exceptions -21.1% / -21.4% (5L 1H) localized -24.4% / -25.1% (6L 0H)

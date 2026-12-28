@@ -1,0 +1,5 @@
+set -eu
+bash "$l/run" positions-aa fencedext fencedext positions 4 2
+bash "$l/run" positions-ab fencedext horizon-w9 positions 4 2
+bash "$l/build" 10 near
+bash "$l/run" positions-direct fencedext horizon-w10 positions 4 2

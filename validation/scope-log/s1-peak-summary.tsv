@@ -1,0 +1,9 @@
+cell	baseline_cpu_ns	candidate_cpu_ns	baseline_wall_ns	candidate_wall_ns	cpu_delta	wall_delta	direction
+external/byte-private-raw-caps/is_match	1621.83	37861.86	1618.97	37868.10	+2154.31%	+2172.73%	higher
+external/byte-unconditional-raw-caps/is_match	1625.86	36067.74	1624.62	36092.84	+2086.36%	+2088.65%	higher
+external/byte-private-raw-caps/match_ids_into	2506.32	46703.63	2499.90	48730.96	+1692.86%	+1711.01%	higher
+external/byte-unconditional-raw-caps/match_ids_into	2304.45	40822.19	2291.32	40833.73	+1692.20%	+1700.71%	higher
+external/byte-unconditional-raw-caps/find	2373.86	42851.36	2369.79	43469.13	+1689.07%	+1727.42%	higher
+external/byte-private-raw-caps/find	2449.23	41297.59	2437.72	41411.05	+1582.04%	+1585.80%	higher
+external/byte-unconditional-raw-caps/build	48203.02	21561.34	48165.73	21529.20	-52.80%	-52.86%	lower
+external/byte-private-raw-caps/build	36192.12	16789.08	36161.71	16756.13	-53.26%	-52.38%	lower

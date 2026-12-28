@@ -1,0 +1,12 @@
+en                  1024 gate=  0.035 cands=  3.19% checked=  3.54% anchors=  2.45% hits=  0.30% fallback=  0.00%
+mixed-short         2048 gate=  0.024 cands=  3.03% checked=  3.33% anchors=  2.04% hits=  0.28% fallback=  0.00%
+mixed-long          2048 gate=  0.024 cands=  2.99% checked=  3.17% anchors=  2.25% hits=  0.20% fallback=  0.00%
+en                  4096 gate=  0.346 cands=  9.50% checked= 18.61% anchors=  8.04% hits=  1.09% fallback= 98.50%
+mixed-short         8192 gate=  0.239 cands= 10.27% checked= 19.12% anchors=  7.62% hits=  0.74% fallback= 29.02%
+mixed-long          8192 gate=  0.239 cands= 10.03% checked= 18.66% anchors=  6.71% hits=  0.76% fallback= 99.69%
+de-long-large       4096 gate=  0.741 cands= 21.28% checked= 56.55% anchors= 31.22% hits= 10.03% fallback= 99.55%
+es-long-large       4096 gate=  0.875 cands= 20.68% checked= 61.72% anchors= 30.06% hits=  8.88% fallback= 99.55%
+en-long-large       4096 gate=  0.708 cands= 16.79% checked= 45.95% anchors= 22.48% hits= 10.58% fallback= 99.30%
+nl-long-large       4096 gate=  0.886 cands= 21.80% checked= 65.15% anchors= 32.77% hits= 12.24% fallback= 99.59%
+it-long-large       4096 gate=  1.166 cands= 23.57% checked= 87.14% anchors= 39.31% hits= 11.07% fallback= 99.73%
+fr-long-large       4096 gate=  0.938 cands= 20.77% checked= 62.89% anchors= 30.50% hits= 10.43% fallback= 99.57%

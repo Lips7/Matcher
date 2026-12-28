@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; H="$s/horizon"; A="$H/architect"; B="$s/batchlab"
+. "$s/tool-env"
+. "$s/business-results/env"
+cd /workspace/Matcher
+name=${1:-key-ids}
+ms=${MS:-3}; pairs=${PAIRS:-2}; blocks=${BLOCKS:-4}
+shift || true
+panels=("$@")
+if (( ! ${#panels[@]} )); then panels=(key-extra key-late key-regular key-builtin keybatch-extra keybatch-late keybatch-regular);fi
+for p in "${panels[@]}"; do
+ case "$p" in
+  *-extra) export MATCHER_BENCH_DATA=$H/results/unseen/data ;;
+  *-regular) export MATCHER_BENCH_DATA=$A/data ;;
+  *-late) export MATCHER_BENCH_DATA=$H/hold/data ;;
+  *-builtin) export MATCHER_BENCH_DATA=$s/recover-panel/target/bench-data ;;
+ esac
+ for mode in aa trial;do
+  if [[ $mode == aa ]];then b=horizon-offset; else b=horizon-$name; fi
+  f=$A/$p-$name-$mode
+  if [[ -e "$f.tsv" ]];then echo "existing $f";exit 2;fi
+  mapfile -t cells < "$A/$p.txt"
+  echo "$p $name $mode 3 horizon-offset $b $ms $blocks $pairs" >> "$A/key-ids-labels"
+  python3 -B scripts/perf/native_pair.py "$B/profile-horizon-offset" "$B/profile-$b" "$f.tsv" --cpu 3 --pairs "$pairs" --ms "$ms" --blocks "$blocks" "${cells[@]}" > "$f.log"
+  echo "$p $mode ${#cells[@]} complete"
+ done
+done

@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+D=/workspace/scratch/horizon/scope-log
+B=/workspace/scratch/batchlab
+F=/workspace/scratch/flow
+name=$1
+plan=$2
+pairs=${3:-2}
+ms=${4:-4}
+blocks=${5:-4}
+tag=${TAG:-}$name-$plan${6:-}
+case "$plan" in
+ud1*|ud2*|ordinary*|probe*|hazard*|plain*) ext=ext; export MATCHER_BENCH_DATA=$F/data; if [[ $plan == ud2* ]]; then export MATCHER_BENCH_DATA=$F/confirm-log/work/data; fi; if [[ $plan == ordinary* ]]; then export MATCHER_BENCH_DATA=$D/ordinary; fi; if [[ $plan == hazard* ]]; then export MATCHER_BENCH_DATA=$D/data; fi; if [[ $plan == hazard2* ]]; then export MATCHER_BENCH_DATA=$D/data2; fi ;;
+*) ext= ;;
+esac
+base=${BASE:-fenced}
+candidate=horizon-$name
+if [[ $name == aa ]]; then candidate=$base; fi
+python3 scripts/perf/native_pair.py $B/profile-$base$ext $B/profile-$candidate$ext $D/$tag.tsv --pairs "$pairs" --blocks "$blocks" --ms "$ms" --cpu 4 $(cat $D/$plan.txt) >$D/$tag.log
+if [[ $name != aa && -f $D/aa-$plan.tsv && $pairs == 2 && $blocks == 4 ]]; then
+python3 scripts/perf/native_report.py $D/$tag.tsv --control $D/aa-$plan.tsv > $D/$tag.report
+cat $D/$tag.report
+fi

@@ -1,0 +1,12 @@
+hazards [5.77, 5.81]
+external/none-4096-256/find_all_into       +11.44% +11.41%  0
+external/none-256-512/find_all_into        +19.59% +19.63%  1
+external/none-256-256/find_all_into        +18.36% +18.39%  1
+external/prefix-64-256/find_all_into       +12.34% +12.33%  1
+external/miss-8-2048/find_all_into          -1.98%  -1.94%  0
+external/all-8-3800/find_all_into           +1.54%  +1.54%  0
+external/none-4096-2048/find_all_into      -57.24% -57.26% -1
+external/none-4096-3800/find_all_into      -59.08% -59.09% -1
+external/none-256-2048/find_all_into        -1.89%  -1.94%  0
+scripts-large-repeat [1.33, 1.31]
+external/arabic-24-short/match_ids_into     -1.53%  -1.57%  0

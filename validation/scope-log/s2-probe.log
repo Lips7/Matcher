@@ -1,0 +1,5 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/de-long-mixed-small/is_match	-56.95%	0.83%	8/8	+134.11%	8/8	17581.22	7530.06	1.00
+external/en-medium-mixed/find	-0.20%	5.45%	4/8	+0.14%	4/8	1497.24	1497.68	1.00
+external/en-short-mixed/match_ids_into	-2.95%	3.07%	5/8	+3.13%	6/8	278.11	271.54	1.00
+external/de-long-mixed-small/find_all_into	-19.58%	2.61%	8/8	+24.24%	8/8	17111.94	13936.92	1.00

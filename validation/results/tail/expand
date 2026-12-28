@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/horizon
+cpu=$1;shift
+for name in "$@"; do
+ p=$name-tail-cross;cp dispatch/$name.txt plans/$p.txt
+ for mode in aa char-tail dispatch;do
+   v=$mode
+   if [[ $mode = aa ]];then v=key-ids;fi
+   ./run "$cpu" "$p" "$p-$mode" horizon-key-ids "horizon-$v" 3 4 2
+ done
+done

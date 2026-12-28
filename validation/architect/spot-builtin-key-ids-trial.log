@@ -1,0 +1,4 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+corpus-dev/zh-short-normalize/match_ids_into	-0.32%	2.45%	11/18	+0.60%	11/18	101.51	100.47	1.00
+corpus-holdout/zh-short-normalize/match_ids_into	+3.60%	3.58%	2/18	-2.55%	4/18	98.46	118.26	1.02
+matrix/normalize-short-hit/match_ids_into	+6.14%	1.17%	0/18	-5.76%	0/18	35.48	38.00	1.00

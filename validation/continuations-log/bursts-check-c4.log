@@ -1,0 +1,3 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/bursts-48-partial/find	+1.94%	7.71%	5/12	-1.90%	5/12	7703.48	7483.52	1.04
+external/bursts-48-partial/match_ids_into	+12.07%	11.72%	1/12	-10.74%	1/12	9169.86	10331.62	1.00

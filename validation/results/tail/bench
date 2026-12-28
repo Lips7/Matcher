@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+cd $H
+cpu=$1;shift
+for p in "$@";do
+ for arm in aa char-tail boolean;do
+   binary=$arm
+   if [[ $arm = aa ]];then binary=key-ids;fi
+   "$H/run" "$cpu" "$p" "$p-tail-$arm" horizon-key-ids "horizon-$binary" 3 4 2
+ done
+done

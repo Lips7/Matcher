@@ -1,0 +1,15 @@
+dev {'base': 44, 'first': 44, 'last': 44, 'uni': 43, 'bi': 42, 'tri': 43, 'up': 44, 'bp': 42, 'tp': 43, 'joint': 42, 'btrim': 42, 'bround': 44, 'best': 38, 'rarer': 43}
+holdout {'base': 26, 'first': 26, 'last': 32, 'uni': 24, 'bi': 23, 'tri': 25, 'up': 24, 'bp': 24, 'tp': 25, 'joint': 24, 'btrim': 23, 'bround': 24, 'best': 22, 'rarer': 24}
+it-long-midrank {'base': 53, 'first': 53, 'last': 52, 'uni': 54, 'bi': 55, 'tri': 54, 'up': 54, 'bp': 54, 'tp': 53, 'joint': 54, 'btrim': 54, 'bround': 54, 'best': 48, 'rarer': 53}
+it-long-infrequent {'base': 341, 'first': 341, 'last': 428, 'uni': 334, 'bi': 403, 'tri': 349, 'up': 354, 'bp': 415, 'tp': 348, 'joint': 402, 'btrim': 390, 'bround': 354, 'best': 316, 'rarer': 373}
+de-long-midrank {'base': 61, 'first': 61, 'last': 65, 'uni': 60, 'bi': 58, 'tri': 59, 'up': 60, 'bp': 58, 'tp': 59, 'joint': 59, 'btrim': 60, 'bround': 60, 'best': 57, 'rarer': 59}
+de-long-infrequent {'base': 395, 'first': 395, 'last': 582, 'uni': 388, 'bi': 314, 'tri': 391, 'up': 396, 'bp': 318, 'tp': 391, 'joint': 359, 'btrim': 356, 'bround': 396, 'best': 291, 'rarer': 385}
+fr-long-midrank {'base': 58, 'first': 58, 'last': 54, 'uni': 56, 'bi': 52, 'tri': 54, 'up': 58, 'bp': 54, 'tp': 54, 'joint': 57, 'btrim': 55, 'bround': 58, 'best': 49, 'rarer': 59}
+fr-long-infrequent {'base': 186, 'first': 186, 'last': 260, 'uni': 218, 'bi': 245, 'tri': 187, 'up': 240, 'bp': 267, 'tp': 187, 'joint': 266, 'btrim': 245, 'bround': 253, 'best': 175, 'rarer': 220}
+en-long-midrank {'base': 61, 'first': 61, 'last': 55, 'uni': 61, 'bi': 48, 'tri': 57, 'up': 61, 'bp': 47, 'tp': 57, 'joint': 55, 'btrim': 55, 'bround': 61, 'best': 46, 'rarer': 53}
+en-long-infrequent {'base': 244, 'first': 244, 'last': 363, 'uni': 327, 'bi': 324, 'tri': 245, 'up': 330, 'bp': 326, 'tp': 245, 'joint': 339, 'btrim': 329, 'bround': 330, 'best': 180, 'rarer': 337}
+nl-long-midrank {'base': 48, 'first': 48, 'last': 39, 'uni': 47, 'bi': 47, 'tri': 42, 'up': 47, 'bp': 47, 'tp': 42, 'joint': 47, 'btrim': 47, 'bround': 47, 'best': 37, 'rarer': 48}
+nl-long-infrequent {'base': 255, 'first': 255, 'last': 316, 'uni': 227, 'bi': 278, 'tri': 250, 'up': 217, 'bp': 278, 'tp': 250, 'joint': 258, 'btrim': 225, 'bround': 217, 'best': 196, 'rarer': 290}
+es-long-midrank {'base': 79, 'first': 79, 'last': 74, 'uni': 71, 'bi': 73, 'tri': 79, 'up': 71, 'bp': 71, 'tp': 79, 'joint': 69, 'btrim': 70, 'bround': 71, 'best': 53, 'rarer': 71}
+es-long-infrequent {'base': 487, 'first': 487, 'last': 465, 'uni': 432, 'bi': 438, 'tri': 487, 'up': 432, 'bp': 438, 'tp': 487, 'joint': 438, 'btrim': 430, 'bround': 432, 'best': 411, 'rarer': 474}
+avg change {'base': 0.0, 'first': 0.0, 'last': 9.88, 'uni': -0.62, 'bi': -1.1, 'tri': -2.45, 'up': 0.79, 'bp': -0.05, 'tp': -2.6, 'joint': 1.75, 'btrim': -0.79, 'bround': 1.17, 'best': -17.95, 'rarer': 2.09}

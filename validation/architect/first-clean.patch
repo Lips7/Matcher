@@ -1,0 +1,34 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index 8f01c62..74a2275 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -326,18 +326,22 @@ impl Compiled {
+                 );
+                 continue;
+             }
+-            let pipeline = group.search_pipeline(text);
+-            // Only probe when a full projection remains. Streaming and
+-            // shift scans already stop early. The longer-input path above
+-            // has already tried this prefix.
+-            if pipeline == Transform::NORMALIZE
+-                && (MIN_BLOCK_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
++            // Streaming and shift scans already stop early. A folded DFA
++            // can settle a prefix before checking the rest of the input
++            // for normalization keys, even when it needs no projection.
++            let minimum = if group.ascii_folded {
++                4 * PREFIX_BYTES
++            } else {
++                MIN_BLOCK_BYTES
++            };
++            if group.pipeline == Transform::NORMALIZE
++                && (minimum..LONG_PREFIX_THRESHOLD).contains(&text.len())
+                 && !text.is_ascii()
+                 && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
+             {
+                 continue;
+             }
+-            with_projection(pipeline, text, |view| {
++            with_projection(group.search_pipeline(text), text, |view| {
+                 visit_first_literal(group, view, &mut best);
+             });
+         }

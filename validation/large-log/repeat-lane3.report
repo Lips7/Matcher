@@ -1,0 +1,14 @@
+fresh-large-repeat 6 [0.8, 0.6]
+confirm-large-repeat 6 [3.2, 3.1]
+core-large-repeat 4 [2.4, 2.5]
+all                                   16 -44.99% -45.04% 16  0
+builtin-mixed-literal-2048             4 -46.27% -46.43%  4  0
+ud-de-medium                           2 -34.96% -35.27%  2  0
+ud-en-medium                           2 -44.44% -44.10%  2  0
+ud-es-medium                           2 -48.86% -48.92%  2  0
+ud-find_all_into                       6 -43.98% -44.01%  6  0
+ud-fr-medium                           2 -48.34% -48.35%  2  0
+ud-it-medium                           2 -46.25% -46.25%  2  0
+ud-match_ids_into                      6 -45.12% -45.12%  6  0
+ud-medium                             12 -44.56% -44.56% 12  0
+ud-nl-medium                           2 -43.39% -43.42%  2  0

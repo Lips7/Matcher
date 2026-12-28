@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Package an additive validation tree, test restoration, then allow a separate push.
+set -euo pipefail
+cd /workspace/Matcher
+export PYTHONDONTWRITEBYTECODE=1
+H=/workspace/scratch/horizon
+A=$H/archive/validation
+prod=$(git rev-parse "$(cat "$H/tail-rev")^{commit}")
+tag=archive/matcher-horizon
+repo=$(git rev-parse --absolute-git-dir)
+bundle=/workspace/Matcher-horizon.bundle
+test "$(git rev-parse HEAD)" = "$prod"
+test "$(git branch --show-current)" = perf/matcher
+test -z "$(git status --porcelain)"
+test ! -e "$bundle"
+test ! -e "$H/restore"
+test -z "$(git tag --list "$tag")"
+test -s "$A/README.md"
+qa="$A/qa/$(cat "$H/tail-rev")"
+for result in 'workspace 440' 'oracle 1' 'core 430' 'minimal 430' 'cross/arm 435' 'cross/wasm-scalar 234' 'cross/wasm-simd 234';do
+    read -r name count <<<"$result"
+    awk -v n="$count" '/^test result:/{p+=$4;f+=$6} END{print FILENAME,p,f;exit !(p==n&&f==0)}' "$qa/$name.log"
+done
+grep -q 'Python 97 cases passed' "$qa/bindings/verified.log"
+grep -q 'Java 17 release verified, 26 cases passed' "$qa/bindings/verified.log"
+test "$(grep -c 'Bun and Node each passed' "$qa/bindings/verified.log")" = 3
+grep -q '^OK' "$qa/python.log"
+grep -q 'Finished' "$qa/clippy.log"
+test ! -s "$qa/fmt.log"
+test -z "$(find "$A" -type l -print -quit)"
+for f in release experiments ir robustness sensitivity audit;do test -s "$A/$f.txt";done
+(cd "$A";find . -type f ! -name ARCHIVE.sha256 -print0 | LC_ALL=C sort -z |xargs -0 sha256sum >ARCHIVE.sha256)
+export GIT_INDEX_FILE="$H/archive-index"
+git read-tree "$prod"
+(cd "$H/archive";git --git-dir="$repo" --work-tree="$H/archive" add -f -- validation)
+tree=$(git write-tree)
+unset GIT_INDEX_FILE
+c=$(git commit-tree "$tree" -p "$prod" -m "Archive Matcher cross-language workloads, rejected alternatives and recovery checks")
+echo "$c" >"$H/archive-commit"
+git diff --name-only "$prod" "$c" | awk '!/^validation\//{err=1} END{print NR,"archive files";exit (err || NR<1500)}'
+git tag -a "$tag" "$c" -m "Reproduce the performance study on perf/matcher at $prod"
+mapfile -t tags < <(git for-each-ref --format='%(refname)' refs/tags/archive)
+git -c pack.threads=2 bundle create "$bundle" refs/heads/perf/matcher "${tags[@]}"
+git bundle verify "$bundle"
+(cd /workspace;sha256sum Matcher-horizon.bundle >Matcher-horizon.bundle.sha256;sha256sum -c Matcher-horizon.bundle.sha256)
+git clone -q -b perf/matcher "$bundle" "$H/restore"
+(
+cd "$H/restore"
+test "$(git rev-parse HEAD)" = "$prod"
+git fetch -q "$bundle" 'refs/tags/archive/*:refs/tags/archive/*'
+git switch --detach "$tag"
+test "$(git rev-parse HEAD^)" = "$prod"
+(cd validation;sha256sum --quiet --check ARCHIVE.sha256)
+for f in audit release ir robustness sensitivity experiments;do
+    python3 "validation/$f.py" >"$H/restored-$f.txt"
+    cmp "validation/$f.txt" "$H/restored-$f.txt"
+    echo "$f verified"
+done
+python3 validation/results/work/read.py prior char-tail >"$H/restored-work.txt"
+cmp validation/results/work/char-tail.txt "$H/restored-work.txt"
+python3 -B validation/architect/key-ids-report.py |cmp - validation/architect/key-ids.report
+python3 -B validation/architect/key-ids-report.py key-ids spot-regular spot-builtin |cmp - validation/architect/key-ids-spot.report
+python3 -B validation/results/tail/report.py |cmp - validation/results/tail/report.txt
+python3 -B validation/results/tail/cross.py |cmp - validation/results/tail/cross.txt
+python3 -B validation/results/tail/attribution.py |cmp - validation/results/tail/attribution.txt
+python3 -B validation/dispatch/report.py |cmp - validation/dispatch/recomputed.txt
+python3 -B validation/dispatch/report.py spot |cmp - validation/dispatch/spot-report.txt
+python3 -B validation/sensitivity.py key-ids |cmp - validation/sensitivity-key-ids.txt
+test -z "$(git status --porcelain)"
+git switch -q perf/matcher
+test "$(git rev-parse HEAD)" = "$prod"
+echo 'Restored code, manifest, run schedules, controls, work and performance reports'
+)

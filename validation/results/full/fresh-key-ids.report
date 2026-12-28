@@ -1,0 +1,41 @@
+up fresh +25.12% +25.23% external/en-short-frequent/batch_is_match
+up fresh +11.55% +11.57% external/de-short-logic/batch_is_match
+up fresh +10.99% +10.92% external/en-medium-frequent/batch_find_any
+up fresh +11.89% +11.91% external/de-short-logic/is_match
+up fresh +17.18% +17.22% external/en-short-frequent/batch_find_any
+up fresh +8.88% +23.81% external/es-short-logic/match_ids_into
+
+fresh                            fix APIs      CPU     wall  low high
+batch                             72  360  -26.51%  -27.05%  192    4
+batch batch_find                  72   72  -19.97%  -20.31%   34    0
+batch batch_find_all              72   72  -19.49%  -19.61%   36    0
+batch batch_find_any              72   72  -36.39%  -37.56%   45    2
+batch batch_is_match              72   72  -37.34%  -38.30%   45    2
+batch batch_match_ids             72   72  -16.51%  -16.32%   32    0
+batch family frequent              9   45   -6.68%   -6.70%   10    3
+batch family infrequent            9   45  -41.03%  -41.28%   35    0
+batch family large                 9   45   +0.19%   +0.62%    0    0
+batch family logic                 9   45   -8.78%   -8.99%   10    1
+batch family midrank               9   45   -9.95%   -9.81%   22    0
+batch family mixed                 9   45  -53.72%  -55.10%   44    0
+batch family mixed-small           9   45  -47.94%  -49.43%   43    0
+batch family norm                  9   45  -22.00%  -21.98%   28    0
+batch length long                 24  120  -35.48%  -36.65%   74    0
+batch length medium               24  120  -24.76%  -25.02%   68    1
+batch length short                24  120  -18.23%  -18.29%   50    3
+single                            72  288  -23.97%  -24.29%  183    2
+single family frequent             9   36   -7.65%   -7.66%   14    0
+single family infrequent           9   36  -31.42%  -31.38%   36    0
+single family large                9   36   -8.05%   -8.50%    6    0
+single family logic                9   36   -3.99%   -3.85%    5    2
+single family midrank              9   36  -18.24%  -18.46%   33    0
+single family mixed                9   36  -46.30%  -47.19%   33    0
+single family mixed-small          9   36  -43.27%  -44.58%   36    0
+single family norm                 9   36  -19.79%  -18.89%   20    0
+single find                       72   72  -18.12%  -17.88%   45    0
+single find_all_into              72   72  -19.68%  -19.65%   45    0
+single is_match                   72   72  -38.28%  -39.42%   48    1
+single length long                24   96  -28.66%  -29.48%   60    0
+single length medium              24   96  -20.97%  -21.17%   65    0
+single length short               24   96  -22.03%  -21.95%   58    2
+single match_ids_into             72   72  -17.67%  -17.81%   45    1

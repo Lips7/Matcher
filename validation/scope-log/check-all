@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+D=/workspace/scratch/horizon/scope-log
+p=matcher_rs/tests/unit/compiler/input.rs
+cp "$p" "$D/scope-all.tmp"
+trap 'mv "$D/scope-all.tmp" "$p"' EXIT
+cat "$D/check-all.rs" >>"$p"
+cargo test --locked -p matcher_rs --lib -- --nocapture >$D/$1-all.log 2>&1 || { tail -35 $D/$1-all.log | cut -c1-180; exit 1; }
+grep -E 'generated differential|joint fixtures|test result' "$D/$1-all.log" | cut -c1-170

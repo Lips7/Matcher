@@ -1,0 +1,18 @@
+up confirm-more +14.37% +16.00% external/fr-long-large/find_all
+
+confirm-more                     fix APIs      CPU     wall  low high
+single                            72  216  -24.80%  -24.88%  149    1
+single family frequent             9   27  -10.55%  -10.57%   12    0
+single family infrequent           9   27  -28.63%  -29.02%   27    0
+single family large                9   27  -10.44%  -10.39%    6    1
+single family logic                9   27   -1.78%   -1.49%    5    0
+single family midrank              9   27  -21.79%  -21.84%   25    0
+single family mixed                9   27  -50.14%  -50.22%   27    0
+single family mixed-small          9   27  -40.39%  -40.53%   27    0
+single family norm                 9   27  -21.71%  -21.77%   20    0
+single find_all                   72   72  -18.38%  -18.41%   48    1
+single find_any                   72   72  -37.10%  -37.21%   55    0
+single length long                24   72  -31.05%  -31.02%   51    1
+single length medium              24   72  -21.16%  -21.27%   49    0
+single length short               24   72  -21.79%  -21.93%   49    0
+single match_ids                  72   72  -17.19%  -17.25%   46    0

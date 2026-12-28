@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon; cd /workspace/Matcher;export PYTHONPATH=scripts/perf PYTHONDONTWRITEBYTECODE=1
+cpu=$1;shift
+for p in "$@";do
+ plan="$H/plans/$p.txt"; len=$(wc -l < "$plan")
+ until [[ -s "$H/runs/$p-key-ids.log" ]] && [[ $(wc -l <"$H/runs/$p-key-ids.log") -ge $((len+1)) ]];do sleep 5;done
+ python3 "$H/check.py" key-ids "$p" >"$H/results/full/$p-key-ids.report"
+ name="$p-replicate"
+ awk '$1=="up" {print $5}' "$H/results/full/$p-key-ids.report" |sort -u >"$H/plans/$name.txt"
+ if [[ -s "$H/plans/$name.txt" ]];then
+    "$H/run" "$cpu" "$name" "$name-aa" horizon-start horizon-start 9 4 3
+    "$H/run" "$cpu" "$name" "$name-key-ids" horizon-start horizon-key-ids 9 4 3
+ fi
+done

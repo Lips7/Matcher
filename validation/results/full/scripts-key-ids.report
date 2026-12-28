@@ -1,0 +1,15 @@
+up scripts +13.54% +12.62% external/latin-24-short/find_any
+up scripts +9.15% +9.36% external/latin-88-short/is_match
+
+scripts                          fix APIs      CPU     wall  low high
+single                            24  120   -2.33%   -2.29%   13    2
+single family long                 8   40   -3.63%   -4.03%    8    0
+single family medium               8   40   -4.22%   -3.95%    5    0
+single family short                8   40   +0.95%   +1.19%    0    2
+single find                       24   24   -0.03%   -0.39%    3    0
+single find_all_into              24   24   -0.79%   -0.63%    1    0
+single find_any                   24   24   -4.38%   -4.39%    4    1
+single is_match                   24   24   -5.16%   -5.25%    3    1
+single length 24                  12   60   -2.42%   -2.27%    5    1
+single length 88                  12   60   -2.24%   -2.31%    8    1
+single match_ids_into             24   24   -1.16%   -0.69%    2    0

@@ -1,0 +1,95 @@
+diff --git a/matcher_rs/src/search/prefix.rs b/matcher_rs/src/search/prefix.rs
+index 4008f5f..68b7e63 100644
+--- a/matcher_rs/src/search/prefix.rs
++++ b/matcher_rs/src/search/prefix.rs
+@@ -33,8 +33,7 @@ const LONG_TAG: u8 = 0b10;
+ // After clearing low nibbles, every nonzero lane is at least 16, so a
+ // borrow from a preceding zero cannot turn it into a false positive.
+ #[inline]
+-fn triple_starts(bytes: &[u8]) -> u64 {
+-    let word = u64::from_le_bytes(bytes[..8].try_into().unwrap());
++fn triple_starts(word: u64) -> u64 {
+     let x = (word ^ 0xe0e0_e0e0_e0e0_e0e0) & 0xf0f0_f0f0_f0f0_f0f0;
+     x.wrapping_sub(0x0101_0101_0101_0101) & !x & 0x8080_8080_8080_8080
+ }
+@@ -237,10 +236,11 @@ impl PrefixIndex {
+         let mut pos = 0;
+         // Reserve a complete key at byte 7 and a wide load at byte 6.
+         while pos + (7 + WIDTH).max(6 + 8) <= bytes.len() {
+-            let mut mask = triple_starts(&bytes[pos..]);
+-            // Three adjacent scalars expose independent lookups. Byte 8
+-            // must be a continuation byte, so this path can consume nine.
+-            if mask == 0x0080_0000_8000_0080 {
++            let word = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
++            // In valid UTF-8, three-byte leads at 0, 3 and 6 force all
++            // other bytes through 8 to be continuations. Only sparse
++            // blocks need the full mask of candidate starts.
++            if word & 0x00f0_0000_f000_00f0 == 0x00e0_0000_e000_00e0 {
+                 let block = &bytes[pos..pos + 6 + WIDTH.max(8)];
+                 let keys = [0, 3, 6].map(|i| probe(&block[i..]));
+                 let tags = keys.map(|key| self.tags_at(key));
+@@ -255,6 +255,7 @@ impl PrefixIndex {
+                 continue;
+             }
+             // For sparse blocks only visit actual starts, in byte order.
++            let mut mask = triple_starts(word);
+             while mask != 0 {
+                 let start = pos + mask.trailing_zeros() as usize / 8;
+                 mask &= mask - 1;
+diff --git a/matcher_rs/tests/unit/search/prefix.rs b/matcher_rs/tests/unit/search/prefix.rs
+index c6ec2c1..52f5de6 100644
+--- a/matcher_rs/tests/unit/search/prefix.rs
++++ b/matcher_rs/tests/unit/search/prefix.rs
+@@ -199,7 +199,51 @@ fn triple_starts_handles_borrows_and_lane_order() {
+             let expected = bytes.iter().enumerate().fold(0u64, |bits, (i, b)| {
+                 bits | (u64::from(b >> 4 == 14) << (8 * i + 7))
+             });
+-            assert_eq!(super::triple_starts(&bytes), expected);
++            assert_eq!(super::triple_starts(u64::from_le_bytes(bytes)), expected);
++        }
++    }
++}
++
++#[test]
++fn dense_and_sparse_prefix_blocks_agree_at_every_alignment() {
++    let mut words: Vec<_> = (0x5000..0x5080)
++        .map(|n| format!("{}文", char::from_u32(n).unwrap()))
++        .collect();
++    words.extend(["中文", "文中", "中文中"].map(str::to_owned));
++    words.sort_unstable();
++    let text = words.concat();
++    let ends: Vec<_> = words
++        .iter()
++        .scan(0, |end, w| {
++            *end += w.len() as u32;
++            Some(*end)
++        })
++        .collect();
++    let patterns = super::Patterns {
++        text: &text,
++        ends: &ends,
++    };
++    let words: Vec<_> = words.iter().map(String::as_str).collect();
++    let index = PrefixIndex::build(&words).unwrap();
++    for pad in 0..9 {
++        for left in ["x", "á", "中", "😀"] {
++            for right in ["x", "á", "文", "😀"] {
++                let doc = format!("{}中文中{left}中文中{right}中文中", ".".repeat(pad));
++                let mut got = Vec::new();
++                let _ = index.visit(patterns, &doc, |id, r| {
++                    got.push((r.start, r.end, id));
++                    std::ops::ControlFlow::<()>::Continue(())
++                });
++                let mut expected = Vec::new();
++                for (start, _) in doc.char_indices() {
++                    for (id, word) in words.iter().enumerate() {
++                        if doc[start..].starts_with(word) {
++                            expected.push((start, start + word.len(), id));
++                        }
++                    }
++                }
++                assert_eq!(got, expected, "{doc}");
++            }
+         }
+     }
+ }

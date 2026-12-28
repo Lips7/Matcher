@@ -1,0 +1,88 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/witness/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 14.78s
+     Running unittests src/lib.rs (/workspace/scratch/gap-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 80 tests
+test search::batch::tests::draining_uneven_rows_preserves_every_end_across_replay ... ok
+test search::batch::tests::live_witnesses_keep_row_offsets_across_prefix_middle_and_tail ... ok
+test search::batch::tests::refill_preserves_each_document_overlaps_and_final_states ... ok
+test search::batch::tests::repeated_suffix_chains_stop_within_each_document_only ... ok
+test search::batch::tests::wide_witness_probe_skips_misses_and_keeps_a_shorter_crossing_hit ... ok
+test search::batch::tests::witness_tail_keeps_both_partial_states_and_row_offsets ... ok
+test search::batch::tests::witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries ... ok
+test search::dense::tests::compact_heads_include_inherited_matches_but_not_duplicate_patterns ... ok
+test search::dense::tests::differential_against_direct_suffix_checks ... ok
+test search::dense::tests::direct_budget_charges_actual_prefix_rows_and_folded_columns ... ok
+test search::dense::tests::earlier_start_can_win_after_more_than_u16_prefix_steps ... ok
+test search::dense::tests::earliest_refines_across_lane_boundary_and_replay ... ok
+test search::dense::tests::external_state_must_leave_room_for_every_column - should panic ... ok
+test search::dense::tests::frequent_candidates_keep_order_and_crossing_matches ... ok
+test search::dense::tests::inherited_heads_mark_original_ids_and_allow_conservative_collisions ... ok
+test search::dense::tests::inherited_outputs_and_late_failure_rows ... ok
+test search::dense::tests::interior_candidates_preserve_matches_across_scan_boundaries ... ok
+test search::dense::tests::paired_depth_intervals_bound_long_inherited_chains ... ok
+test search::dense::tests::removing_a_common_tail_can_reverse_prefix_order ... ok
+test search::dense::tests::trimmed_and_blocked_tables_preserve_suffix_ties_and_partial_candidates ... ok
+test search::dense::tests::unpadded_rows_decode_reverse_indices_up_to_the_state_limit ... ok
+test search::double_array::bytewise_tests::common_prefix_and_unicode_keep_the_byte_automaton ... ok
+test search::double_array::bytewise_tests::diverse_mixed_literals_switch_only_above_the_dfa_budget ... ok
+test search::double_array::bytewise_tests::large_diverse_dictionary_preserves_overlaps_and_offsets ... ok
+test search::double_array::bytewise_tests::sparse_first_hit_can_lose_to_a_later_end ... ok
+test search::double_array::charwise_tests::dense_first_hits_match_slice_reference ... ok
+test search::double_array::charwise_tests::overlaps_offsets_and_early_exit_match_the_byte_automaton ... ok
+test search::double_array::charwise_tests::pair_filter_preserves_collisions_overlaps_and_offsets ... ok
+test search::double_array::charwise_tests::required_suffix_preserves_overlaps_and_utf8_offsets ... ok
+test search::double_array::charwise_tests::shared_suffix_selects_charwise_with_byte_fallbacks ... ok
+test search::filter::tests::small_dictionary_matches_each_start_and_fallback_tail ... ok
+test search::first::tests::automaton_widths_and_earliest_hits_match_reference ... ok
+test search::first::tests::first_end_proof_includes_nested_and_tied_hits ... ok
+test search::first::tests::first_in_preserves_cross_block_winners ... ok
+test search::first::tests::leftmost_preserves_sorted_ordinals ... ok
+test search::first::tests::unsorted_patterns_keep_containers_for_first ... ok
+test search::lanes::tests::complete_literal_scans_cut_repeated_suffixes_without_losing_later_words ... ok
+test search::lanes::tests::group_ids_preserve_multiplicity_and_short_circuit_at_lane_seams ... ok
+test search::lanes::tests::group_prefilter_distinguishes_dense_tail_from_local_burst ... ok
+test search::lanes::tests::group_probe_keeps_partial_matches_across_windows ... ok
+test search::lanes::tests::ordered_blocks_match_reference_and_fallback ... ok
+test search::lanes::tests::wide_ids_and_last_byte_survive_lane_packing_and_replay ... ok
+test search::lanes::tests::witness_tail_covers_overlap_and_lane_boundaries ... ok
+test search::literal::tests::windows_preserve_boundaries_and_source_coordinates ... ok
+test search::plan::tests::cjk_requires_disjoint_bmp_literals ... ok
+test search::plan::tests::folded_letters_share_transition_columns ... ok
+test search::plan::tests::independent_cjk_words_can_share_the_same_leading_byte ... ok
+test search::plan::tests::mixed_dense_cjk_uses_full_character_scan ... ok
+test search::plan::tests::requested_kind_and_fallback_preserve_hits ... ok
+test search::plan::tests::selection_and_budget ... ok
+test search::plan::tests::small_dictionaries_still_respect_transition_cost ... ok
+test search::prefix::tests::clustered_initials_use_full_keys_and_preserve_tail_matches ... ok
+test search::prefix::tests::one_shared_scalar_keeps_overlaps_and_the_last_possible_start ... ok
+test search::prefix::tests::prefix_matches_literal_search ... ok
+test search::prefix::tests::prefix_routes_cover_bucket_collision_and_short_tail ... ok
+test search::prefix::tests::rejects_unselective_or_ineligible_dictionaries ... ok
+test search::prefix::tests::split_prefix_bounds_collision_chains ... ok
+test search::prefix::tests::triple_starts_handles_borrows_and_lane_order ... ok
+test search::prefix::tests::two_scalar_keys_ignore_following_bytes ... ok
+test search::simd::tests::all_active_lanes_stop_at_the_last_complete_start ... ok
+test search::simd::tests::available_scanners_preserve_bucket_bits_order_and_tails ... ok
+test search::split::tests::alphabet_changes_at_every_vector_offset ... ok
+test search::split::tests::batch_with_only_one_short_text_in_the_tail ... ok
+test search::split::tests::fragmented_runs_preserve_first_span_per_id_without_joint_table ... ok
+test search::split::tests::mixed_alphabet_word_rejects_split ... ok
+test search::split::tests::split_matches_literal_search_and_batches ... ok
+test search::start::tests::shared_prefix_ends_at_a_character_boundary ... ok
+test search::start::tests::shared_start_skips_long_input_and_keeps_short_input_offsets ... ok
+test search::tests::ascii_start_keeps_possible_matches_before_unicode ... ok
+test search::tests::large_unicode_dictionary_prefix_filter_preserves_presence ... ok
+test search::tests::non_ascii_start_skips_only_impossible_prefixes ... ok
+test search::tests::unicode_prefix_gate_preserves_character_boundaries_and_size_threshold ... ok
+test search::window::tests::avx2_falls_back_to_wider_tables_when_the_small_filter_saturates ... ok
+test search::window::tests::shared_prefix_sample_selects_a_scanner_without_discarding_late_matches ... ok
+test search::window::tests::vector_filter_keeps_triples_in_every_lane_with_any_following_byte ... ok
+test search::window::tests::vector_witness_preserves_every_anchor_and_the_last_triple ... ok
+test search::window::tests::window_offsets_tails_and_resume_match_literal_search ... ok
+test search::xor::tests::long_narrow_frontiers_preserve_branching_and_failure_outputs ... ok
+test search::xor::tests::scalar_and_byte_arrays_preserve_every_output ... ok
+test search::xor::tests::supplementary_symbols_fall_back_to_bytes ... ok
+
+test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 146 filtered out; finished in 4.42s
+

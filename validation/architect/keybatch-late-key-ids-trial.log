@@ -1,0 +1,13 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/sv-long-norm/batch_match_ids	-12.32%	3.94%	8/8	+14.21%	8/8	9170.06	8009.88	1.00
+external/sv-medium-norm/batch_find	-9.23%	2.83%	7/8	+10.16%	7/8	186.19	168.13	1.00
+external/ro-medium-norm/batch_match_ids	-1.30%	0.90%	7/8	+1.37%	7/8	920.05	894.39	1.00
+external/sv-long-norm/batch_find	-38.73%	1.98%	8/8	+63.36%	8/8	523.19	317.49	1.00
+external/pt-long-norm/batch_match_ids	-21.27%	5.52%	8/8	+27.09%	8/8	10334.64	8159.71	1.00
+external/ro-long-norm/batch_match_ids	-17.01%	4.96%	8/8	+20.57%	8/8	11311.19	9619.09	1.00
+external/sv-medium-norm/batch_match_ids	-1.31%	2.07%	6/8	+1.64%	6/8	962.12	938.45	1.00
+external/pt-medium-norm/batch_find	-9.46%	2.34%	8/8	+10.41%	8/8	202.78	185.75	1.00
+external/ro-medium-norm/batch_find	-10.82%	2.83%	8/8	+17.48%	8/8	325.21	277.44	1.00
+external/ro-long-norm/batch_find	-3.75%	7.33%	4/8	+27.23%	5/8	842.33	792.01	1.00
+external/pt-medium-norm/batch_match_ids	-1.01%	1.69%	5/8	+0.29%	4/8	717.08	712.79	1.00
+external/pt-long-norm/batch_find	-18.03%	3.86%	8/8	+22.95%	8/8	898.99	619.46	1.06

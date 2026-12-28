@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch; H=$s/horizon; L=$H/large-log; . "$s/tool-env"; . "$s/business-results/env";export PYTHONDONTWRITEBYTECODE=1 CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$s/opt-target"
+cd "$H/large-tree"
+rustfmt --edition 2024 matcher_rs/src/search/lanes.rs matcher_rs/tests/unit/search/lanes.rs
+git diff --check
+git diff -- matcher_rs/src matcher_rs/tests >$L/ready.patch
+python3 $L/frames.py /workspace/scratch/batchlab/profile-horizon-folded $L/{lane1,lane2,lane3}.bin >$L/frames.tsv
+touch matcher_rs/src/lib.rs
+cargo test -p matcher_rs --locked --lib -- --test-threads=1 >$L/test-unit.log 2>&1 || { tail -55 $L/test-unit.log; exit 1; }
+tail -5 $L/test-unit.log
+cargo clippy --locked -p matcher_rs --tests -- -D warnings >$L/clippy.log 2>&1 || { tail -60 $L/clippy.log;exit 1; }
+tail -5 $L/clippy.log

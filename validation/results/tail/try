@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; H=$s/horizon; F=$s/flow; B=$s/batchlab; . "$s/tool-env"
+v="$1";target=$2
+git -C /workspace/Matcher worktree add --detach "$H/$v" 1f3b42c
+cd "$H/$v"
+python3 - "$v" <<'PY'
+import sys
+from pathlib import Path
+p=Path('matcher_rs/src/views/mapping/mod.rs')
+s=p.read_text()
+k=s.index('    rest.char_indices()')
+e=s.index('\n}',k)
+s=s[:k]+'''    let mut chars = rest.chars();
+    loop {
+        let suffix = chars.as_str();
+        if scalar_mask(chars.next()?) & bits != 0 {
+            return Some(suffix);
+        }
+    }'''+s[e:]
+if sys.argv[1]=='boolean':
+    s=s.replace('pub(super) fn changed_suffix(', '#[inline(always)]\npub(super) fn changed_suffix(')
+p.write_text(s)
+PY
+cargo fmt -p matcher_rs;git diff -- matcher_rs/src >"$H/results/tail/$v.patch"
+git apply "$F/kit/extended.patch"
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+"$B/build" "horizon-$v" "$target" profile >"$H/results/tail/$v.log" 2>&1 || { tail -20 "$H/results/tail/$v.log";exit 1; }
+tail -2 "$H/results/tail/$v.log"

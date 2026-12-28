@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;H=$s/horizon;B=$s/batchlab;F=$s/flow;cd $H/char-tail
+touch matcher_rs/src/lib.rs matcher_rs/benches/{suite,memory}.rs
+"$B/build" horizon-char-tail join-target suite memory > "$H/results/tail/ir-build.log" 2>&1
+cd /workspace/Matcher
+python3 "$F/dispatch-log/work.py" horizon-char-tail varied corpus-dev holdout varheld matrix decisions mixed-rules batch >"$H/results/tail/ir.log" 2>&1
+mkdir -p "$H/ir/horizon-char-tail";cd "$B/raw/horizon-char-tail"; cp --parents */ir.tsv "$H/ir/horizon-char-tail/";cd /workspace/Matcher
+python3 "$H/ir.py" horizon-char-tail > "$H/results/tail/ir.txt"
+python3 "$H/results/explain/attribute.py" "$B/raw/horizon-char-tail" >"$H/results/explain/char-tail.tsv" 2>"$H/results/explain/char-tail.log"
+python3 "$H/large-log/frames.py" "$B"/profile-horizon-{start,key-ids,char-tail} >"$H/results/tail/frames.tsv"
+for t in single batch;do
+ python3 "$H/results/fresh/all.py" "$H/results/fresh/$t.txt" "$B"/memory-horizon-{start,char-tail} >"$H/results/fresh/char-tail-$t.tsv" 2>"$H/results/fresh/char-tail-$t.log"
+done
+grep ' all ' "$H/results/tail/ir.txt"

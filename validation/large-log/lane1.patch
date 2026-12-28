@@ -1,0 +1,33 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 6cc3e95..66ab0ef 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -157,8 +157,8 @@ impl Index {
+         mut fresh: impl FnMut(usize) -> bool,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        if text.len() >= MIN_BLOCK_BYTES
+-            && let Some(blocks) = self.plain_blocks(text)
++        if text.len() >= 128
++            && let Some(blocks) = self.literal_blocks(text)
+         {
+             return blocks.visit_ends::<true, B>(fresh, |id, end| {
+                 hit(id, end - blocks.dfa.pattern_len(id)..end)
+@@ -236,6 +236,17 @@ impl Index {
+         self.occurrences(text, hit)
+     }
+ 
++    #[inline]
++    fn literal_blocks<'a>(&'a self,text:&'a str)->Option<PlainBlocks<'a>> {
++        if text.len()>=MIN_BLOCK_BYTES {
++            return self.plain_blocks(text);
++        }
++        let (dfa, super::Start::Any) = self.unfiltered_dfa()? else {return None;};
++        let len=dfa.max_pattern_len();
++        if len>MAX_OVERLAP_PATTERN || len>text.len() / (2*LANES) {return None;}
++        Some(PlainBlocks {dfa,bytes:text.as_bytes(),overlap:len-1,offset:0})
++    }
++
+     pub(crate) fn plain_blocks<'a>(&'a self, text: &'a str) -> Option<PlainBlocks<'a>> {
+         self.blocks(text, false)
+     }

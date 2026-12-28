@@ -1,0 +1,16 @@
+Commit 5cb23807817fb3ba8078e9910ded46e0efcd5763
+Clean tracked files and no untracked source files
+matcher_java 1 fresh release builds
+Java 17 release verified, 26 cases passed
+4fc3c73e520678ff0b048796eb22f6ade896e15af614719d11203de26086b6e7 /workspace/scratch/bind-java/release/libmatcher_java.so
+matcher_node 3 fresh release builds
+Default Bun and Node each passed 21 native and 21 WASI cases
+0616de79ccaf29400470dc9cf0fef286cc1d4391a92736f92b424eab3045f924 /workspace/scratch/horizon/binding-check/matcher_node/dist/matcher.linux-x64-gnu.node
+b8a1b2c34dfb54fa3a515feb829dfbdb81bb932930e2fc18724ad372d2298abc /workspace/scratch/horizon/binding-check/matcher_node/dist/matcher.wasm32-wasip1.wasm
+matcher.wasm32-wasip1.wasm Bun and Node each passed 21 native and 21 WASI cases
+d9c09dd3e3b34c53d18505a46ce05ca0409baad42be811d3f4aafc0f1f075957 /workspace/scratch/horizon/binding-check/matcher_node/dist/matcher.scalar.wasm
+matcher.scalar.wasm Bun and Node each passed 21 native and 21 WASI cases
+matcher_py 1 fresh release builds
+b30912953c5b94d222312cb60983f318508fefb74db4a6b515063c5632b53b39 /workspace/scratch/architecture/bind-target/release/libmatcher_py.so
+b30912953c5b94d222312cb60983f318508fefb74db4a6b515063c5632b53b39 /workspace/scratch/horizon/binding-check/matcher_py/.venv/lib/python3.12/site-packages/matcher_py/matcher_py.cpython-312-x86_64-linux-gnu.so
+Python 97 cases passed

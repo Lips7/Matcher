@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 843829b)
+HEAD is now at 843829b Return the remaining UTF-8 slice directly when a transform first applies
+[2026-12-28T16:35:59Z] arm SHA=843829b87fecfbca43d83e49409e335408cee6d9
+passed=435 failed=0 ignored=1
+[2026-12-28T16:44:50Z] wasm-simd SHA=843829b87fecfbca43d83e49409e335408cee6d9 RUSTFLAGS=-C target-feature=+simd128
+passed=234 failed=0 ignored=1
+[2026-12-28T16:45:23Z] wasm-scalar SHA=843829b87fecfbca43d83e49409e335408cee6d9 RUSTFLAGS=-C target-feature=-simd128
+passed=234 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 843829b87fecfbca43d83e49409e335408cee6d9; logs: /workspace/scratch/research/meter/logs/843829b

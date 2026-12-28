@@ -1,0 +1,4 @@
+   Compiling serde_core v1.0.230
+   Compiling matcher_rs v1.0.0 (/workspace/Matcher/matcher_rs)
+    Checking serde_json v1.0.157
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 26.06s

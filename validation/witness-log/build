@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch;b=$s/batchlab;w=$s/horizon/witness;l=$s/horizon/witness-log
+. "$s/tool-env"; . "$s/business-results/env"; export CARGO_BUILD_JOBS=1
+cd $w
+git diff -- matcher_rs/src matcher_rs/tests >$l/$1.patch
+taskset -c 2 $b/build horizon-w$1 gap-target profile >$l/$1.build 2>&1 || { tail -50 $l/$1.build; exit 1; }
+bash $l/run $1 fencedext horizon-w$1 ${2:-quick}
+cat $l/$1.log

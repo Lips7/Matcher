@@ -1,0 +1,2 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+varied/cyrillic-compound-32/match_ids_into	+0.29%	0.93%	5/12	-0.25%	5/12	1480.58	1482.02	1.00

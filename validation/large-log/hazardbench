@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;B=$s/batchlab; H=$s/horizon; L=$H/large-log; . "$s/tool-env"; . "$s/business-results/env";export PYTHONDONTWRITEBYTECODE=1
+cd /workspace/scratch/horizon/large-tree
+export MATCHER_BENCH_DATA=$L/density
+a=$B/profile-horizon-folded
+mapfile -t plan <"$L/hazards.txt"
+for label in "$@";do
+ b=$L/$label.bin
+ if [[ $label == aa* ]];then b=$a;fi
+ taskset -c 3 python3 scripts/perf/native_pair.py "$a" "$b" "$L/hazards-$label.tsv" --cpu 3 --pairs 3 --ms 8 --blocks 6 "${plan[@]}" > "$L/hazards-$label.log"
+done

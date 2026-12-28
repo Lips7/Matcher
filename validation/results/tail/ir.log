@@ -1,0 +1,8 @@
+horizon-char-tail varied 312
+horizon-char-tail corpus-dev 273
+horizon-char-tail holdout 273
+horizon-char-tail varheld 312
+horizon-char-tail matrix 664
+horizon-char-tail decisions 130
+horizon-char-tail mixed-rules 52
+horizon-char-tail batch 250

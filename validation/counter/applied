@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+cd /workspace/scratch/horizon/counter-tree
+. /workspace/scratch/tool-env
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/workspace/scratch/counter-target
+D=/workspace/scratch/horizon/counter
+git restore --source=570479f -- matcher_rs/src/query/scratch.rs matcher_rs/tests/unit/query/scratch.rs
+trap 'git restore -- matcher_rs/src/query/{position,scratch}.rs matcher_rs/tests/unit/{query/scratch,compiler/input}.rs' EXIT
+git apply "$D/revisit.patch"
+cat "$D/tests.rs" >> matcher_rs/tests/unit/compiler/input.rs
+cargo test --offline --locked -p matcher_rs --lib -- --nocapture --test-threads=1 >"$D/applied.log" 2>&1

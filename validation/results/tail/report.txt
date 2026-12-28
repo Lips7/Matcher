@@ -1,0 +1,144 @@
+char-tail fixtures, cells, CPU, wall, lower, higher
+case han-compound-32               2   16   -0.42%   -0.25%    0    0
+case shift-pair                    1    8   -7.81%   -7.64%    4    0
+case zh-short-normalize            2   40   -5.29%   -5.27%    4    0
+ext mixed                         18   72   -0.76%   -0.76%    0    0
+ext mixed-small                   18   72   -0.87%   -0.49%    2    0
+ext norm                          18   72   -1.71%   -1.49%    9    4
+external find                     54   54   -2.18%   -2.25%    6    0
+external find_all_into            54   54   -1.75%   -1.91%    3    0
+external is_match                 54   54   +0.72%   +1.80%    0    4
+external match_ids_into           54   54   -1.22%   -1.25%    2    0
+external single                   54  216   -1.11%   -0.92%   11    4
+head-cost batch                   35  140   -1.57%   -1.54%   11    0
+head-cost batch_find              35   35   -3.40%   -3.58%    7    0
+head-cost batch_find_all          35   35   -0.93%   -0.94%    1    0
+head-cost batch_is_match          35   35   -0.76%   -0.81%    1    0
+head-cost batch_match_ids         35   35   -1.15%   -0.81%    2    0
+head-cost find                    41   41   -1.54%   -1.96%    3    1
+head-cost find_all_into           41   41   -1.50%   -1.68%    3    0
+head-cost is_match                41   41   -1.49%   -1.37%    0    0
+head-cost match_ids_into          41   41   -2.29%   -2.52%    3    0
+head-cost single                  41  164   -1.71%   -1.88%    9    1
+head-cost suite batch             16   64   -1.33%   -1.39%    5    0
+head-cost suite corpus-dev        18   92   -1.35%   -1.70%    3    1
+head-cost suite corpus-holdout    18   92   -0.87%   -0.92%    1    0
+head-cost suite decisions          2   16   -5.49%   -5.35%    6    0
+head-cost suite mixed-rules        1    8   -5.01%   -5.01%    2    0
+head-cost suite varied             2   16   -0.70%   -0.53%    1    0
+head-cost suite varied-holdout     2   16   -2.16%   -1.94%    2    0
+lang arabic                        3   12   -1.17%   -0.70%    2    2
+lang greek                         3   12   -3.09%   -3.03%    2    2
+lang hebrew                        3   12   +0.94%   +1.00%    1    2
+lang hi                            3   12   -2.48%   -2.01%    2    0
+lang ja                            3   12   -2.87%   -2.89%    3    0
+lang ko                            3   12   +0.09%   +1.12%    0    1
+lang latin                         3   12   -1.32%   -1.17%    1    0
+lang ta                            3   12   -3.47%   -3.58%    3    0
+lang-mapping find                 24   24   +1.80%   +1.80%    1    7
+lang-mapping find_all_into        24   24   -1.29%   -0.40%    1    0
+lang-mapping is_match             24   24   -2.57%   -2.62%    4    0
+lang-mapping match_ids_into       24   24   -4.55%   -4.36%    8    0
+lang-mapping single               24   96   -1.68%   -1.42%   14    7
+norms-fold batch                  31  155   -1.63%   -1.50%    4    0
+norms-fold batch_find             31   31   -3.39%   -3.19%    2    0
+norms-fold batch_find_all         31   31   -2.06%   -2.10%    2    0
+norms-fold batch_find_any         31   31   -0.64%   -0.60%    0    0
+norms-fold batch_is_match         31   31   +0.10%   +0.62%    0    0
+norms-fold batch_match_ids        31   31   -2.14%   -2.20%    0    0
+norms-fold find                   25   25   -2.18%   -2.09%    1    0
+norms-fold find_all               25   25   -1.83%   -1.84%    0    0
+norms-fold find_all_into          25   25   -2.25%   -1.86%    1    0
+norms-fold find_any               25   25   -0.40%   -0.14%    0    0
+norms-fold is_match               25   25   -0.33%   -0.21%    0    0
+norms-fold match_ids              25   25   -1.72%   -2.08%    1    0
+norms-fold match_ids_into         25   25   -3.77%   -4.41%    2    0
+norms-fold single                 25  175   -1.79%   -1.81%    5    0
+norms-fold suite batch             6   30   -2.69%   -2.49%    2    0
+norms-fold suite corpus-dev        4   48   -2.50%   -2.65%    1    0
+norms-fold suite corpus-holdout    4   48   -2.02%   -2.18%    2    0
+norms-fold suite decisions         1   12   -3.06%   -3.33%    0    0
+norms-fold suite varied            8   96   -1.43%   -1.21%    3    0
+norms-fold suite varied-holdout    8   96   -0.97%   -0.90%    1    0
+scripts find                      24   24   +0.26%   +0.77%    0    0
+scripts find_all_into             24   24   -0.15%   -0.13%    0    0
+scripts find_any                  24   24   -0.95%   -1.07%    1    0
+scripts is_match                  24   24   -1.05%   -1.69%    0    0
+scripts match_ids_into            24   24   -0.26%   -0.02%    1    0
+scripts single                    24  120   -0.43%   -0.43%    2    0
+tag ascii-fold                     4   48   -1.81%   -1.64%    1    0
+tag cyrillic-fold                  4   48   +0.33%   +0.56%    0    0
+tag han-fold                       4   48   -0.65%   -0.48%    0    0
+tag normalize-ascii-short          2   18   -4.47%   -4.85%    5    0
+boolean fixtures, cells, CPU, wall, lower, higher
+case han-compound-32               2   16   -0.13%   -0.64%    0    0
+case shift-pair                    1    8   -8.41%   -8.35%    5    0
+case zh-short-normalize            2   40   -3.99%   -5.31%    3    0
+ext mixed                         18   72   -0.69%   -0.58%    1    0
+ext mixed-small                   18   72   -0.56%   -0.57%    0    0
+ext norm                          18   72   -1.60%   -1.78%    3    0
+external find                     54   54   -2.41%   -2.61%    3    0
+external find_all_into            54   54   -0.42%   -0.55%    0    0
+external is_match                 54   54   +0.02%   -0.01%    0    0
+external match_ids_into           54   54   -0.97%   -0.74%    1    0
+external single                   54  216   -0.95%   -0.98%    4    0
+head-cost batch                   35  140   -2.03%   -2.57%   10    0
+head-cost batch_find              35   35   -2.63%   -4.31%    5    0
+head-cost batch_find_all          35   35   -2.51%   -2.52%    3    0
+head-cost batch_is_match          35   35   -1.04%   -1.08%    1    0
+head-cost batch_match_ids         35   35   -1.91%   -2.35%    1    0
+head-cost find                    41   41   -1.75%   -2.06%    4    0
+head-cost find_all_into           41   41   -1.29%   -2.33%    2    0
+head-cost is_match                41   41   -0.54%   -0.43%    3    0
+head-cost match_ids_into          41   41   -0.96%   -1.26%    2    0
+head-cost single                  41  164   -1.13%   -1.52%   11    0
+head-cost suite batch             16   64   -2.14%   -2.73%    5    0
+head-cost suite corpus-dev        18   92   -0.90%   -1.85%    3    0
+head-cost suite corpus-holdout    18   92   -1.25%   -1.08%    2    0
+head-cost suite decisions          2   16   -6.13%   -6.25%    7    0
+head-cost suite mixed-rules        1    8   -6.39%   -5.48%    4    0
+head-cost suite varied             2   16   +2.37%   +1.58%    0    0
+head-cost suite varied-holdout     2   16   +1.91%   +1.99%    0    0
+lang arabic                        3   12   -0.69%   -1.83%    2    1
+lang greek                         3   12   +2.92%   +2.97%    2    5
+lang hebrew                        3   12   +1.07%   +0.13%    2    1
+lang hi                            3   12   -1.24%   -1.51%    1    1
+lang ja                            3   12   -2.93%   -3.50%    0    0
+lang ko                            3   12   -1.56%   -2.49%    0    0
+lang latin                         3   12   -3.41%   -3.44%    2    0
+lang ta                            3   12   -2.45%   -2.46%    2    0
+lang-mapping find                 24   24   -3.15%   -3.25%    7    1
+lang-mapping find_all_into        24   24   +1.92%   +1.60%    1    3
+lang-mapping is_match             24   24   +0.30%   +0.29%    0    3
+lang-mapping match_ids_into       24   24   -3.20%   -4.66%    3    1
+lang-mapping single               24   96   -1.06%   -1.54%   11    8
+norms-fold batch                  31  155   -1.49%   -1.96%    3    1
+norms-fold batch_find             31   31   -2.45%   -2.61%    2    0
+norms-fold batch_find_all         31   31   -2.38%   -3.09%    0    0
+norms-fold batch_find_any         31   31   -0.69%   -0.59%    0    0
+norms-fold batch_is_match         31   31   -0.62%   -1.41%    1    1
+norms-fold batch_match_ids        31   31   -1.28%   -2.08%    0    0
+norms-fold find                   25   25   -0.42%   -0.79%    0    1
+norms-fold find_all               25   25   -2.36%   -2.26%    0    0
+norms-fold find_all_into          25   25   -1.12%   -0.74%    0    0
+norms-fold find_any               25   25   -0.33%   +0.29%    0    0
+norms-fold is_match               25   25   -0.25%   +0.23%    1    0
+norms-fold match_ids              25   25   -3.11%   -3.51%    1    0
+norms-fold match_ids_into         25   25   -1.47%   -1.13%    0    0
+norms-fold single                 25  175   -1.30%   -1.14%    2    1
+norms-fold suite batch             6   30   -3.87%   -4.06%    3    0
+norms-fold suite corpus-dev        4   48   -1.25%   -1.17%    0    1
+norms-fold suite corpus-holdout    4   48   -0.79%   -0.68%    0    0
+norms-fold suite decisions         1   12   -2.63%   -4.65%    0    0
+norms-fold suite varied            8   96   -1.56%   -1.98%    2    1
+norms-fold suite varied-holdout    8   96   -0.64%   -0.45%    0    0
+scripts find                      24   24   -0.27%   -0.48%    0    0
+scripts find_all_into             24   24   +0.33%   +0.35%    0    0
+scripts find_any                  24   24   -0.09%   -0.80%    0    0
+scripts is_match                  24   24   +0.79%   +0.40%    1    1
+scripts match_ids_into            24   24   +0.01%   -0.28%    0    0
+scripts single                    24  120   +0.16%   -0.16%    1    1
+tag ascii-fold                     4   48   -2.35%   -2.79%    1    0
+tag cyrillic-fold                  4   48   -0.15%   -0.21%    0    0
+tag han-fold                       4   48   -0.36%   -0.06%    1    0
+tag normalize-ascii-short          2   18   -7.17%   -9.02%    5    0

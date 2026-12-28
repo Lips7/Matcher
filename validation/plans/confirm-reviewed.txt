@@ -1,0 +1,10 @@
+external/fr-short-logic/is_match
+external/it-medium-frequent/batch_find_any
+external/it-short-frequent/batch_find_any
+external/it-short-large/batch_find_all
+external/it-short-logic/batch_find_any
+external/it-short-logic/is_match
+external/nl-long-large/batch_find_any
+external/nl-long-large/is_match
+external/nl-short-logic/batch_is_match
+external/nl-short-norm/batch_find

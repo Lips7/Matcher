@@ -1,0 +1,10 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/none-4096-256/find_all_into	+10.31%	6.38%	3/18	-9.31%	3/18	244.31	254.71	1.00
+external/none-256-512/find_all_into	+19.13%	4.77%	0/18	-16.41%	0/18	416.15	495.31	1.00
+external/none-256-256/find_all_into	+17.88%	4.25%	1/18	-15.33%	0/18	165.63	196.39	1.00
+external/prefix-64-256/find_all_into	+13.21%	3.72%	0/18	-11.66%	0/18	730.58	815.44	1.00
+external/miss-8-2048/find_all_into	-3.36%	3.08%	16/18	+3.51%	16/18	177.90	173.39	1.00
+external/all-8-3800/find_all_into	+1.99%	2.85%	6/18	-1.95%	6/18	166.29	167.50	1.00
+external/none-4096-2048/find_all_into	-57.44%	0.64%	18/18	+135.06%	18/18	3517.46	1504.16	1.00
+external/none-4096-3800/find_all_into	-59.47%	1.51%	18/18	+146.87%	18/18	6426.52	2585.97	1.00
+external/none-256-2048/find_all_into	-1.81%	2.03%	13/18	+1.74%	13/18	995.01	983.58	1.00

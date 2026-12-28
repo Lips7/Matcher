@@ -1,0 +1,26 @@
+char-tail
+flags                             36   74   -2.69%   -2.68%   15    1
+flags with iterator               19   42   -4.58%   -5.26%   13    0
+flags without iterator            20   32   -1.07%   -0.36%    2    1
+singles                           56  149   -1.87%   -2.04%    0    0
+singles with iterator             56  149   -1.87%   -2.04%    0    0
+batch                             69  177   -1.90%   -1.92%   10    0
+batch with iterator               69  177   -1.90%   -1.92%   10    0
+fresh                             54   72   -1.14%   -1.04%    5    3
+confirm                           54   72   -0.80%   -0.59%    0    0
+hold                              54   72   -1.80%   -2.45%    0    1
+rules                             72   72   -0.13%   -0.34%    0    0
+external                         162  216   -1.25%   -1.36%    5    4
+dispatch
+flags                             36   74   -3.88%   -3.82%   18    0
+flags with iterator               19   42   -5.15%   -4.96%   15    0
+flags without iterator            20   32   -2.75%   -2.81%    3    0
+singles                           56  149   -0.74%   -0.72%    0    0
+singles with iterator             56  149   -0.74%   -0.72%    0    0
+batch                             69  177   -0.88%   -0.91%    7    0
+batch with iterator               69  177   -0.88%   -0.91%    7    0
+fresh                             54   72   +0.36%   +0.36%    3    6
+confirm                           54   72   -0.02%   +0.17%    1    1
+hold                              54   72   +0.23%   +0.16%    1    1
+rules                             72   72   -0.11%   +0.22%    1    0
+external                         162  216   +0.19%   +0.23%    5    8

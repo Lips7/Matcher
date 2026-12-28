@@ -1,0 +1,17 @@
+external/fr-long-large/batch_find_all
+external/fr-long-large/batch_find_any
+external/fr-long-large/find
+external/fr-long-norm/batch_find_all
+external/fr-long-norm/find_all_into
+external/fr-short-large/find
+external/fr-short-logic/find
+external/it-long-large/batch_find
+external/it-long-mixed-small/batch_find
+external/it-long-mixed-small/batch_find_all
+external/it-long-mixed-small/find
+external/it-long-mixed-small/find_all_into
+external/it-long-mixed-small/match_ids_into
+external/it-long-norm/batch_find
+external/it-long-norm/find
+external/nl-long-large/find
+external/nl-long-logic/match_ids_into

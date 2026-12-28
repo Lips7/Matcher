@@ -1,0 +1,13 @@
+external/mixed-389-128/batch_is_match@batch,batch:32
+external/end-389-32/batch_match_ids@batch,batch:32
+external/dense-389-32/batch_match_ids@batch,batch:32
+external/prefix-389-32/batch_match_ids@batch,batch:32
+external/en-triples-24/batch_find_any@batch,batch:32
+external/en-512-80/batch_find@batch,batch:32
+external/en-40-48/batch_is_match@batch,batch:32
+external/en-128-80/batch_is_match@batch,batch:32
+external/en-128-24/batch_find_any@batch,batch:32
+external/en-short-terms-128/batch_find@batch,batch:32
+external/zh-only-48/batch_match_ids@batch,batch:32
+external/fr-medium-24/batch_is_match@batch,batch:8
+external/es-short-80/batch_find@batch,batch:32

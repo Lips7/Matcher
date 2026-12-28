@@ -1,0 +1,113 @@
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index 6a07b2c..adb147f 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -23,7 +23,7 @@ const BITS: [u8; 16] = [1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128
+ 
+ pub(super) type Nibbles = [[[u8; 16]; 2]; 3];
+ type Table = [u8; 64];
+-pub(super) type Pairs = [Table; 5];
++pub(super) type Pairs = [Table; 6];
+ pub(super) type Prefix = [Table; 2];
+ 
+ #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+@@ -130,7 +130,7 @@ impl Probe for Pairs {
+         let [a, b, c, d] = std::array::from_fn(|i| V::load(&bytes[i..]));
+         let left = a.pair(b, &self[0]).and(b.pair(c, &self[1]));
+         let right = c.pair(a, &self[2]).and(c.pair(d, &self[3]));
+-        left.and(right).and(d.pair(b, &self[4]))
++        left.and(right).and(d.pair(b, &self[4])).and(d.pair(a, &self[5]))
+     }
+ }
+ 
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 8a5a5cd..c1366f6 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -45,6 +45,7 @@ impl Backend {
+     pub(in crate::search) fn multiplier(self) -> u8 {
+         match self.0 {
+             Width::Avx2 | Width::Avx2Slim => 1,
++            Width::Vbmi => (-2i8) as u8,
+             _ => super::MULTIPLIER,
+         }
+     }
+@@ -211,7 +212,7 @@ kernel!(
+     __m512i,
+     64,
+     _mm512_set1_epi8,
+-    |x, y| _mm512_sub_epi8(_mm512_sub_epi8(x, y), _mm512_add_epi8(y, y)),
++    |x, y| _mm512_sub_epi8(x, _mm512_add_epi8(y, y)),
+     _mm512_and_si512,
+     _mm512_srli_epi16,
+     _mm512_shuffle_epi8,
+diff --git a/matcher_rs/src/search/window/pairs.rs b/matcher_rs/src/search/window/pairs.rs
+index 0b954f8..a096805 100644
+--- a/matcher_rs/src/search/window/pairs.rs
++++ b/matcher_rs/src/search/window/pairs.rs
+@@ -30,23 +30,45 @@ pub(super) fn build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Mas
+ fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+     let rows = backend.rows();
+     let multiplier = backend.multiplier();
+-    let mut masks = [[0u8; 64]; 5];
++    let mut masks = [[0u8; 64]; 6];
+     // Bit zero represents triples. Accept every fourth byte in that
+     // bucket without weakening either test for the longer words.
+-    masks[3..].fill([1; 64]);
++
++    let triples = entries.iter().any(|e| e.len == 3);
++    if triples {
++        masks[3..].fill([1; 64]);
++    }
++
++    let mut free = 0u8;
+     for entry in entries {
+         let [a, b, c, d] = entry.bytes.to_le_bytes();
+-        let bucket = if entry.len == 3 {
+-            0
++        let hashes = [(a,b),(b,c),(c,a),(c,d),(d,b),(d,a)].map(|(x,y)| {
++            usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1)
++        });
++        let bit = if entry.len == 3 {
++            1
+         } else {
+-            1 + entry.pattern % 7
++            if free == 0 {
++                free = !u8::from(triples);
++            }
++            let mut once = 0;
++            let mut twice = 0;
++            for (table, i) in masks.iter().zip(hashes) {
++                twice |= once & table[i];
++                once |= table[i];
++            }
++            let mut best = free;
++            for available in [once, twice] {
++                if available & free != 0 {
++                    best = available & free;
++                }
++            }
++            let selected = best & best.wrapping_neg();
++            free ^= selected;
++            selected
+         };
+-        let bit = 1 << bucket;
+-        for (table, (x, y)) in masks
+-            .iter_mut()
+-            .zip([(a, b), (b, c), (c, a), (c, d), (d, b)])
+-        {
+-            table[usize::from(x.wrapping_add(y.wrapping_mul(multiplier))) & (rows - 1)] |= bit;
++        for (table, i) in masks.iter_mut().zip(hashes) {
++            table[i] |= bit;
+         }
+     }
+     // Under uniform independent lookups the product of the five column
+@@ -64,7 +86,7 @@ fn try_build(entries: &[Entry], backend: simd::Backend) -> Option<Box<Masks>> {
+             })
+             .product::<u64>();
+     }
+-    (cost < (rows as u64).pow(5) / 48).then(|| {
++    (cost < (rows as u64).pow(6) / 48).then(|| {
+         Box::new(Masks {
+             backend,
+             tables: masks,

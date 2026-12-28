@@ -1,0 +1,3 @@
+external/pt-short-logic/batch_find_any
+external/sv-short-logic/batch_find_any
+external/sv-short-logic/batch_is_match

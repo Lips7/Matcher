@@ -1,0 +1,10 @@
+cell	cpu_delta	wall_delta	direction	cpu0_ns	cpu1_ns	wall0_ns	wall1_ns
+external/en-171-negative/is_match	+5.80%	+5.46%	0	265.72	281.94	265.21	280.81
+external/en-171-counted/is_match	+3.03%	+0.04%	0	268.86	274.83	268.57	276.62
+external/en-768-rare/find_any	+2.82%	+3.00%	0	611.35	632.51	612.64	635.44
+external/en-171-positive/is_match	+2.18%	+2.07%	0	277.35	287.59	277.25	287.57
+external/fr-256-raw/find_any	-0.53%	-0.91%	0	264.90	262.21	264.95	262.50
+external/de-3072-raw/find_any	-2.24%	-2.13%	0	407.79	428.58	447.11	428.39
+external/fr-1536-rare/is_match	-5.88%	-9.25%	0	1600.09	1484.20	1605.79	1483.48
+external/en-3072-negative/is_match	-11.22%	-11.24%	0	7288.62	6473.13	7284.81	6466.52
+external/de-768-negative/is_match	-29.12%	-30.41%	-1	3284.16	2324.14	3329.07	2319.96

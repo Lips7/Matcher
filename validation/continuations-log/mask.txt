@@ -1,0 +1,15 @@
+matrix/compound-dense/is_match
+matrix/compound-dense/find_any
+matrix/compound-dense/match_ids_into
+matrix/compound-dense/find
+matrix/compound-dense/find_all_into
+matrix/compound-dense-veto-absent/is_match
+matrix/compound-dense-veto-absent/find_any
+matrix/compound-dense-veto-absent/match_ids_into
+matrix/compound-dense-veto-absent/find
+matrix/compound-dense-veto-absent/find_all_into
+matrix/compound-dense-veto-late/is_match
+matrix/compound-dense-veto-late/find_any
+matrix/compound-dense-veto-late/match_ids_into
+matrix/compound-dense-veto-late/find
+matrix/compound-dense-veto-late/find_all_into

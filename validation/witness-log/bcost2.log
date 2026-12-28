@@ -1,0 +1,10 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/it-long-midrank/build	+10.07%	3.09%	1/8	-1.37%	4/8	38556.68	42738.34	2.32
+external/it-long-infrequent/build	+11.56%	3.72%	2/8	-26.00%	2/8	25329.34	28239.92	4.11
+external/it-long-frequent/build	+18.34%	2.90%	0/8	-22.91%	1/8	5976.45	6958.64	1.99
+external/de-long-midrank/build	+22.43%	2.04%	0/8	-23.03%	1/8	21986.11	26511.77	2.24
+external/de-long-infrequent/build	+10.37%	2.02%	2/8	-7.58%	2/8	40572.98	41730.84	2.12
+external/de-long-frequent/build	+15.91%	1.48%	0/8	+3.04%	4/8	5704.27	6622.25	1.87
+external/nl-long-midrank/build	+7.68%	1.30%	1/8	-6.33%	3/8	64022.95	67940.64	1.82
+external/nl-long-infrequent/build	+20.57%	7.50%	0/8	-30.43%	1/8	28616.00	35004.58	2.31
+external/nl-long-frequent/build	+18.85%	4.68%	2/8	-14.13%	3/8	8659.79	10010.01	2.22

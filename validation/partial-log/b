@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+D=/workspace/scratch/horizon/partial-log
+B=/workspace/scratch/batchlab
+F=/workspace/scratch/flow
+name=$1
+git diff -- matcher_rs/src matcher_rs/tests >"$D/$name.patch"
+if [ "${2:-}" = ext ]; then
+    git apply $F/kit/extended.patch
+    trap 'git apply -R $F/kit/extended.patch' EXIT
+    name=${name}ext
+fi
+$B/build horizon-$name scan-target profile >$D/$name.build 2>&1 || { cat $D/$name.build; exit 1; }

@@ -1,0 +1,16 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+matrix/compound-dense/is_match	+4.12%	18.35%	6/12	-3.72%	6/12	48.20	45.64	1.00
+matrix/compound-dense/find_any	-10.33%	7.79%	11/12	+11.56%	11/12	71.02	63.02	1.00
+matrix/compound-dense/match_ids_into	-0.52%	2.81%	7/12	+0.56%	7/12	53.51	53.56	1.00
+matrix/compound-dense/find	-14.61%	1.57%	12/12	+17.19%	12/12	162.99	139.19	1.03
+matrix/compound-dense/find_all_into	-10.66%	1.06%	12/12	+11.88%	12/12	158.89	141.82	1.00
+matrix/compound-dense-veto-absent/is_match	-9.10%	1.85%	12/12	+9.97%	12/12	183.17	166.18	1.00
+matrix/compound-dense-veto-absent/find_any	-12.94%	1.13%	12/12	+14.87%	12/12	189.25	164.36	1.03
+matrix/compound-dense-veto-absent/match_ids_into	-8.03%	3.31%	12/12	+8.79%	12/12	206.21	185.94	1.00
+matrix/compound-dense-veto-absent/find	-16.27%	4.72%	10/12	+19.31%	10/12	288.39	244.54	1.00
+matrix/compound-dense-veto-absent/find_all_into	-12.32%	4.14%	12/12	+14.03%	12/12	289.67	239.55	1.00
+matrix/compound-dense-veto-late/is_match	-6.10%	7.58%	8/12	+6.46%	8/12	197.28	184.38	1.04
+matrix/compound-dense-veto-late/find_any	-10.64%	1.53%	12/12	+11.96%	12/12	194.64	176.63	1.00
+matrix/compound-dense-veto-late/match_ids_into	-10.86%	2.28%	12/12	+12.15%	12/12	197.87	173.99	1.00
+matrix/compound-dense-veto-late/find	-13.84%	2.90%	12/12	+16.07%	12/12	245.24	211.37	1.00
+matrix/compound-dense-veto-late/find_all_into	-15.35%	2.50%	12/12	+18.10%	12/12	248.38	212.48	1.00

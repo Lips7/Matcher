@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+case $1 in
+0) until [[ -s $H/runs/unseen-delivery.log ]] && [[ $(wc -l < $H/runs/unseen-delivery.log) -ge 121 ]];do sleep 2;done
+ "$H/panel" offset 0 singles fresh confirm fresh-more confirm-more
+ "$H/run" 0 unseen unseen-offset horizon-start horizon-offset 4
+ ;;
+2) "$H/panel" offset 2 hold-single hold-batch hold-build
+ for p in scripts rules-ordinary;do
+  "$H/run" 2 "$p" "$p-offset-aa" horizon-start horizon-start 3 4 2
+  "$H/panel" offset 2 "$p"
+ done;;
+4) for p in batch matrix-direct;do
+   "$H/run" 4 "$p" "$p-offset-aa" horizon-start horizon-start 3 4 2
+   "$H/panel" offset 4 "$p"
+ done;;
+esac

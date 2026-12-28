@@ -1,0 +1,94 @@
+up batch +19.33% +19.41% varied-holdout/han-compound-32/batch_find_any
+up batch +6.28% +5.93% corpus-holdout/mixed-medium-literal-2048/batch_find_all
+up batch +9.02% +8.97% batch/short-miss-512/batch_find_all
+up batch +12.52% +12.48% batch/split-varied-512/batch_find_any
+up batch +4.87% +4.87% corpus-dev/mixed-short-literal-2048/batch_is_match
+up batch +7.83% +8.70% batch/raw-direct-mixed-512/batch_find_any
+up batch +4.96% +6.57% corpus-holdout/mixed-medium-literal-2048/batch_find_any
+up batch +7.22% +7.25% batch/normalize-mixed-512/batch_find_any
+up batch +9.47% +6.86% batch/raw-direct-mixed-32/batch_is_match
+up batch +5.19% +4.96% batch/raw-direct-mixed-512/batch_match_ids
+up batch +4.80% +6.94% batch/raw-direct-long-late-512/batch_find_all
+up batch +6.06% +6.15% batch/raw-direct-long-late-32/batch_find_all
+up batch +14.92% +14.94% decisions/reduced-views/batch_is_match
+up batch +9.26% +9.04% corpus-holdout/mixed-long-literal-2048/batch_find_any
+up batch +7.48% +7.71% batch/raw-direct-short-hit-512/batch_is_match
+up batch +8.94% +10.56% batch/ascii-long-miss-512/batch_find
+up batch +6.15% +6.29% batch/normalize-ascii-short-512/batch_find_all
+up batch +5.63% +5.63% batch/normalize-ascii-long-32/batch_find_any
+up batch +13.67% +10.36% batch/split-boundary-32/batch_find
+up batch +6.58% +6.58% batch/raw-direct-long-late-512/batch_find
+up batch +18.54% +18.73% batch/split-varied-32/batch_is_match
+up batch +22.60% +29.32% batch/raw-direct-long-miss-512/batch_find
+up batch +18.10% +18.33% varied/han-compound-2048/batch_find_any
+up batch +7.25% +7.33% batch/raw-direct-long-miss-512/batch_find_any
+up batch +12.30% +12.57% batch/split-varied-32/batch_find_any
+up batch +6.51% +6.44% corpus-holdout/zh-short-normalize/batch_find_all
+up batch +7.01% +7.07% decisions/covered-small/batch_find_all
+up batch +9.23% +9.30% batch/ascii-long-early-512/batch_find_all
+up batch +8.30% +8.53% corpus-holdout/zh-short-mixed/batch_is_match
+up batch +14.63% +17.25% batch/split-early-32/batch_is_match
+up batch +10.61% +10.61% decisions/shift-pair/batch_match_ids
+up batch +6.60% +6.59% varied/han-compound-2048/batch_is_match
+up batch +9.98% +10.03% mixed-rules/1024-t25-sparse/batch_is_match
+up batch +17.58% +17.62% decisions/reduced-views/batch_find_any
+up batch +10.93% +10.18% decisions/covered-small/batch_match_ids
+up batch +15.34% +15.34% varied/han-compound-32/batch_find_any
+up batch +5.56% +5.55% corpus-dev/en-long-normalize-1024/batch_find_any
+up batch +7.67% +8.22% mixed-rules/8192-t25-dense/batch_find_any
+up batch +14.51% +15.04% varied-holdout/han-compound-32/batch_is_match
+up batch +12.18% +12.21% mixed-rules/1024-t0-miss/batch_match_ids
+up batch +7.57% +7.35% corpus-holdout/zh-short-normalize/batch_match_ids
+up batch +10.63% +10.65% mixed-rules/1024-t25-sparse/batch_find_any
+up batch +4.47% +4.48% mixed-rules/1024-t0-miss/batch_find_all
+up batch +6.77% +6.81% batch/ascii-long-miss-32/batch_find
+up batch +6.99% +7.16% batch/raw-direct-long-miss-32/batch_match_ids
+up batch +5.81% +8.99% batch/normalize-ascii-short-512/batch_find
+up batch +7.06% +7.04% corpus-holdout/zh-short-mixed/batch_find_any
+up batch +6.09% +6.14% batch/short-miss-32/batch_find_all
+up batch +5.89% +5.80% corpus-holdout/en-long-literal-32768/batch_find_any
+up batch +10.20% +10.38% varied/mixed-literal-32/batch_find
+up batch +7.47% +8.50% corpus-holdout/zh-short-normalize/batch_is_match
+up batch +14.58% +14.60% batch/split-varied-512/batch_is_match
+up batch +6.71% +6.68% varied-holdout/cyrillic-compound-32/batch_is_match
+up batch +8.24% +8.38% corpus-dev/zh-short-normalize/batch_match_ids
+up batch +6.13% +6.32% batch/ascii-dense-512/batch_find
+up batch +5.34% +9.39% batch/raw-direct-mixed-32/batch_find
+up batch +7.41% +10.64% batch/normalize-mixed-512/batch_is_match
+up batch +5.70% +5.97% corpus-holdout/en-long-literal-16384/batch_is_match
+up batch +6.58% +6.60% corpus-holdout/mixed-short-literal-2048/batch_find_any
+up batch +6.51% +6.48% mixed-rules/1024-t25-sparse/batch_match_ids
+up batch +5.23% +5.33% batch/normalize-ascii-long-512/batch_find_all
+up batch +9.28% +10.34% mixed-rules/8192-t25-dense/batch_is_match
+up batch +7.13% +7.23% mixed-rules/32768-t100-sparse/batch_find_any
+up batch +11.12% +11.24% batch/short-miss-32/batch_find
+up batch +9.89% +9.00% mixed-rules/1024-t0-miss/batch_is_match
+up batch +10.32% +11.22% corpus-dev/mixed-medium-literal-2048/batch_is_match
+up batch +6.49% +6.89% batch/ascii-outlier-32/batch_find_all
+up batch +6.55% +6.62% varied-holdout/cyrillic-compound-32/batch_find_any
+up batch +8.70% +8.74% decisions/shift-pair/batch_find_all
+up batch +17.66% +17.73% varied/han-compound-32/batch_is_match
+up batch +5.74% +5.85% decisions/reduced-views/batch_match_ids
+up batch +19.79% +19.70% batch/split-early-32/batch_find_any
+up batch +7.55% +7.59% varied-holdout/han-compound-2048/batch_find_any
+up batch +5.96% +6.03% corpus-holdout/zh-short-mixed/batch_find_all
+up batch +7.45% +7.09% corpus-dev/mixed-medium-literal-2048/batch_find
+up batch +8.57% +8.53% batch/split-early-512/batch_find_all
+up batch +6.83% +6.98% corpus-dev/zh-short-normalize/batch_find_all
+up batch +12.75% +12.68% decisions/shift-pair/batch_find
+up batch +12.13% +13.78% batch/normalize-ascii-short-32/batch_find
+
+batch                            fix APIs      CPU     wall  low high
+batch                            154  770   -0.70%   -0.73%   95   79
+batch batch_find                 154  154   -0.17%   +0.31%   17   13
+batch batch_find_all             154  154   -0.34%   -0.37%   17   16
+batch batch_find_any             154  154   -0.91%   -0.97%   22   22
+batch batch_is_match             154  154   -0.95%   -0.88%   20   19
+batch batch_match_ids            154  154   -1.13%   -1.73%   19    9
+batch suite batch                 50  250   +0.73%   +0.77%   12   34
+batch suite corpus-dev            21  105   -2.06%   -1.79%   24    6
+batch suite corpus-holdout        21  105   -3.73%   -3.64%   28   12
+batch suite decisions             10   50   +1.04%   +1.12%    3    8
+batch suite mixed-rules            4   20   +5.28%   +5.15%    0    9
+batch suite varied                24  120   -0.86%   -0.97%   13    5
+batch suite varied-holdout        24  120   -1.29%   -1.78%   15    5

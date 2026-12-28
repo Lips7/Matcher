@@ -1,0 +1,54 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 04c1f9a..77e9b3f 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -232,10 +232,11 @@ impl Compiled {
+             // Recheck completed conjunctions here. A later veto could still
+             // invalidate any rule with a negative condition.
+             let rules = self.general_rules();
+-            if let Some(id) = scratch
+-                .ids
+-                .matching_indices(self)
+-                .find(|&id| !rules[id].has_negative)
++            if scratch.ids.revisit
++                && let Some(id) = scratch
++                    .ids
++                    .matching_indices(self)
++                    .find(|&id| !rules[id].has_negative)
+             {
+                 return ControlFlow::Break(id);
+             }
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index ed215b4..84a8961 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -41,6 +41,9 @@ pub(super) struct Ids {
+     // still visits all nominees.
+     waiting: [(usize, usize); u32::BITS as usize],
+     live: u32,
++    // Prefix proofs only need another pass if a complete rule might
++    // escape both its initial nomination and its last-fact check.
++    pub(super) revisit: bool,
+ }
+ 
+ impl Ids {
+@@ -48,6 +51,7 @@ impl Ids {
+         self.proved.begin(0);
+         self.nominations.clear();
+         self.live = 0;
++        self.revisit = false;
+     }
+ 
+     #[inline]
+@@ -90,8 +94,11 @@ impl Ids {
+                 };
+                 if missing.next().is_none() {
+                     let slot = need % self.waiting.len();
++                    self.revisit |= self.live & (1 << slot) != 0;
+                     self.waiting[slot] = (need, id);
+                     self.live |= 1 << slot;
++                } else {
++                    self.revisit = true;
+                 }
+             }
+         }

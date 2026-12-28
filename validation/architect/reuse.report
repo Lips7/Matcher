@@ -1,0 +1,215 @@
+first first-reuse 54 noise +5.83% +6.03%
+all                          54   -1.98%   -2.08%   8   9
+infrequent                   18   +5.52%   +5.57%   0   6
+long                         18   -3.29%   -3.46%   3   4
+long infrequent               6   +2.11%   +2.21%   0   2
+long midrank                  6   +0.05%   -0.14%   0   1
+long norm                     6  -11.46%  -11.84%   3   1
+medium                       18   -2.78%   -2.78%   5   5
+medium infrequent             6  +15.00%  +15.02%   0   4
+medium midrank                6   +1.23%   +0.98%   1   1
+medium norm                   6  -21.07%  -20.89%   4   0
+midrank                      18   +0.65%   +0.52%   1   2
+mixed                        26   -5.89%   -5.98%   8   7
+mixed long                   13   -6.60%   -6.81%   3   2
+mixed long infrequent         5   +2.71%   +2.80%   0   2
+mixed long midrank            4   -2.10%   -2.34%   0   0
+mixed long norm               4  -20.86%  -21.34%   3   0
+mixed medium                 13   -5.18%   -5.14%   5   5
+mixed medium infrequent       5  +16.91%  +16.94%   0   4
+mixed medium midrank          4   +0.25%   +0.09%   1   1
+mixed medium norm             4  -30.97%  -30.78%   4   0
+norm                         18  -11.31%  -11.53%   7   1
+short                        18   +0.18%   +0.04%   0   0
+short infrequent              6   +0.06%   +0.09%   0   0
+short midrank                 6   +0.67%   +0.73%   0   0
+short norm                    6   -0.19%   -0.71%   0   0
+case cpu wall direction base_ns trial_ns
+external/de-long-infrequent/find                          -1.26%   -1.18%  0 11724.2 11309.0
+external/de-long-midrank/find                             -5.28%   -4.83%  0  6654.9  7039.1
+external/de-long-norm/find                                -3.01%   -2.76%  0   833.4   815.4
+external/de-medium-infrequent/find                       +14.13%  +14.21%  1   948.8  1073.6
+external/de-medium-midrank/find                          -10.67%  -11.04% -1   559.7   506.8
+external/de-medium-norm/find                             -55.97%  -56.06% -1   845.0   368.5
+external/de-short-infrequent/find                         +1.42%   +1.44%  0   136.1   135.4
+external/de-short-midrank/find                            -2.17%   -1.45%  0   132.6   125.5
+external/de-short-norm/find                               +5.27%   +5.48%  0   137.7   149.7
+external/en-long-infrequent/find                          -0.83%   -0.70%  0  2910.2  2812.4
+external/en-long-midrank/find                             +9.97%   +9.55%  1   472.6   509.5
+external/en-long-norm/find                               +16.66%  +16.73%  1   242.0   278.7
+external/en-medium-infrequent/find                        +5.90%   +5.86%  0   261.4   274.5
+external/en-medium-midrank/find                           +3.99%   +4.07%  0   275.0   289.8
+external/en-medium-norm/find                              +2.40%   +2.69%  0   144.4   147.4
+external/en-short-infrequent/find                         +2.96%   +3.23%  0   125.3   129.2
+external/en-short-midrank/find                            +6.23%   +6.23%  0    82.4    85.2
+external/en-short-norm/find                               -0.05%   -2.95%  0    79.7    78.5
+external/es-long-infrequent/find                          -0.21%   -0.21%  0  2130.1  2107.9
+external/es-long-midrank/find                            -10.43%  -10.46%  0  1354.2  1229.6
+external/es-long-norm/find                               -25.19%  -25.20% -1   617.2   469.9
+external/es-medium-infrequent/find                        +5.51%   +5.46%  0   254.9   303.3
+external/es-medium-midrank/find                           +7.47%   +7.33%  1   248.5   255.3
+external/es-medium-norm/find                             -16.77%  -17.03% -1   143.9   120.0
+external/es-short-infrequent/find                         +4.38%   +4.35%  0    94.1    94.9
+external/es-short-midrank/find                            -0.98%   -1.37%  0   151.8   135.4
+external/es-short-norm/find                               -5.20%   -5.25%  0   106.9   102.5
+external/fr-long-infrequent/find                          +6.95%   +6.96%  1  4860.0  5177.0
+external/fr-long-midrank/find                             +4.92%   +3.44%  0  5558.2  5696.8
+external/fr-long-norm/find                               -37.58%  -37.66% -1   265.6   170.6
+external/fr-medium-infrequent/find                       +24.00%  +24.05%  1   439.6   551.1
+external/fr-medium-midrank/find                           +3.62%   +3.56%  0   256.0   265.7
+external/fr-medium-norm/find                             -18.43%  -17.05% -1   149.2   120.1
+external/fr-short-infrequent/find                         -4.41%   -4.42%  0   121.4   115.6
+external/fr-short-midrank/find                            -0.27%   -0.14%  0   114.2   115.5
+external/fr-short-norm/find                               -0.15%   -0.35%  0   166.1   164.9
+external/it-long-infrequent/find                          +2.15%   +2.15%  0  3782.9  3812.5
+external/it-long-midrank/find                             +3.20%   +3.22%  0  1818.0  1862.3
+external/it-long-norm/find                               -13.38%  -15.57% -1   789.8   633.6
+external/it-medium-infrequent/find                       +24.26%  +24.28%  1   311.4   397.3
+external/it-medium-midrank/find                           +1.53%   +1.49%  0   247.3   252.2
+external/it-medium-norm/find                             -24.03%  -24.10% -1   177.0   132.4
+external/it-short-infrequent/find                         +2.08%   +2.09%  0   100.3   102.2
+external/it-short-midrank/find                            +2.89%   +2.76%  0   150.4   154.0
+external/it-short-norm/find                               +0.06%   +0.07%  0    96.2    90.9
+external/nl-long-infrequent/find                          +6.18%   +6.57%  1  1877.5  1987.7
+external/nl-long-midrank/find                             -0.73%   -0.52%  0  1287.8  1240.0
+external/nl-long-norm/find                                +5.24%   +5.09%  0   257.0   262.1
+external/nl-medium-infrequent/find                       +17.71%  +17.77%  1   224.8   265.3
+external/nl-medium-midrank/find                           +2.44%   +1.54%  0   426.3   430.1
+external/nl-medium-norm/find                              +4.00%   +3.99%  0   146.1   151.1
+external/nl-short-infrequent/find                         -5.63%   -5.71%  0   110.9   100.8
+external/nl-short-midrank/find                            -1.44%   -1.41%  0   111.0   109.4
+external/nl-short-norm/find                               -0.80%   -0.92%  0    97.7    97.1
+batch first-reuse 36 noise +3.60% +3.38%
+all                          36   -1.87%   -1.88%   9  13
+infrequent                   12  +10.03%  +10.04%   0   7
+long                         18   -3.05%   -3.08%   4   3
+long infrequent               6   +2.00%   +1.98%   0   1
+long midrank                  6   +0.96%   +0.94%   1   1
+long norm                     6  -11.52%  -11.55%   3   1
+medium                       18   -0.68%   -0.67%   5  10
+medium infrequent             6  +18.69%  +18.75%   0   6
+medium midrank                6   +2.38%   +2.39%   1   2
+medium norm                   6  -19.38%  -19.39%   4   2
+midrank                      12   +1.67%   +1.66%   2   3
+mixed                        26   -4.84%   -4.85%   9   7
+mixed long                   13   -6.38%   -6.40%   4   1
+mixed long infrequent         5   +2.22%   +2.20%   0   1
+mixed long midrank            4   -0.72%   -0.75%   1   0
+mixed long norm               4  -20.90%  -20.93%   3   0
+mixed medium                 13   -3.28%   -3.27%   5   6
+mixed medium infrequent       5  +21.07%  +21.13%   0   5
+mixed medium midrank          4   +1.42%   +1.43%   1   1
+mixed medium norm             4  -30.34%  -30.36%   4   0
+norm                         12  -15.54%  -15.56%   7   3
+case cpu wall direction base_ns trial_ns
+external/de-long-infrequent/batch_find                    +1.15%   +1.18%  0 10653.4 10796.0
+external/de-long-midrank/batch_find                       -0.21%   -0.22%  0  5959.5  6045.9
+external/de-long-norm/batch_find                          -2.26%   -2.25%  0   823.5   805.3
+external/de-medium-infrequent/batch_find                 +15.91%  +15.85%  1   524.5   608.6
+external/de-medium-midrank/batch_find                     -8.95%   -8.94% -1   521.7   473.8
+external/de-medium-norm/batch_find                       -54.39%  -54.43% -1   489.8   220.0
+external/en-long-infrequent/batch_find                    +0.92%   +0.88%  0  2481.0  2502.7
+external/en-long-midrank/batch_find                       +8.71%   +8.77%  1   463.6   499.5
+external/en-long-norm/batch_find                         +21.22%  +21.10%  1   396.2   479.9
+external/en-medium-infrequent/batch_find                  +7.46%   +7.50%  1   244.2   262.4
+external/en-medium-midrank/batch_find                     +6.91%   +6.90%  1   195.9   209.3
+external/en-medium-norm/batch_find                       +11.67%  +11.66%  1   121.1   134.5
+external/es-long-infrequent/batch_find                    +0.54%   +0.55%  0  2093.3  2107.9
+external/es-long-midrank/batch_find                       -6.53%   -6.47% -1  1211.3  1137.6
+external/es-long-norm/batch_find                         -25.10%  -25.13% -1   733.3   513.5
+external/es-medium-infrequent/batch_find                 +18.99%  +19.53%  1   246.1   292.5
+external/es-medium-midrank/batch_find                     +8.57%   +8.56%  1   219.3   238.0
+external/es-medium-norm/batch_find                       -16.29%  -16.37% -1   139.4   116.3
+external/fr-long-infrequent/batch_find                    +2.99%   +3.00%  0  4124.9  4256.6
+external/fr-long-midrank/batch_find                       +1.32%   +1.33%  0  3017.3  3056.1
+external/fr-long-norm/batch_find                         -38.60%  -38.67% -1   245.8   150.8
+external/fr-medium-infrequent/batch_find                 +28.12%  +28.11%  1   265.5   340.4
+external/fr-medium-midrank/batch_find                     +2.42%   +2.42%  0   243.9   249.7
+external/fr-medium-norm/batch_find                       -18.51%  -18.52% -1   137.2   111.7
+external/it-long-infrequent/batch_find                    +1.09%   +0.93%  0  3733.2  3772.0
+external/it-long-midrank/batch_find                       +2.81%   +2.62%  0  1820.8  1865.9
+external/it-long-norm/batch_find                         -12.89%  -12.90% -1   655.4   571.1
+external/it-medium-infrequent/batch_find                 +27.17%  +26.96%  1   274.3   349.6
+external/it-medium-midrank/batch_find                     +4.50%   +4.56%  0   240.1   250.4
+external/it-medium-norm/batch_find                       -24.29%  -24.26% -1   167.4   127.4
+external/nl-long-infrequent/batch_find                    +5.42%   +5.43%  1  1861.2  1964.3
+external/nl-long-midrank/batch_find                       +0.24%   +0.23%  0  1037.3  1040.8
+external/nl-long-norm/batch_find                          +1.10%   +1.12%  0   348.5   409.2
+external/nl-medium-infrequent/batch_find                 +15.77%  +15.79%  1   219.6   254.5
+external/nl-medium-midrank/batch_find                     +1.83%   +1.81%  0   425.0   433.3
+external/nl-medium-norm/batch_find                        +4.44%   +4.45%  1   143.3   149.3
+core first-reuse 70 noise +3.71% +3.96%
+all                          70   +2.26%   +2.21%   3   9
+batch_find                   31   +1.87%   +1.85%   2   4
+find                         39   +2.57%   +2.50%   1   5
+case cpu wall direction base_ns trial_ns
+batch/normalize-ascii-long-32/batch_find                  +0.37%   -0.17%  0   450.5   450.7
+batch/normalize-ascii-long-512/batch_find                 +0.27%   +0.28%  0   425.5   433.6
+batch/normalize-ascii-short-32/batch_find                 +3.94%   +3.94%  0    34.7    35.7
+batch/normalize-ascii-short-512/batch_find                +0.45%   +0.43%  0    35.5    35.7
+batch/normalize-mixed-32/batch_find                       -2.33%   -2.40%  0   325.9   327.3
+batch/normalize-mixed-512/batch_find                      +0.31%   +0.22%  0   194.0   194.6
+corpus-dev/bank-normalize/batch_find                      -0.95%   -0.92%  0   129.7   129.4
+corpus-dev/bank-normalize/find                            +1.20%   +1.29%  0   132.3   134.0
+corpus-dev/en-long-normalize-1024/batch_find             +16.95%  +16.97%  1   668.9   783.1
+corpus-dev/en-long-normalize-1024/find                   +15.03%  +15.08%  1   665.0   765.0
+corpus-dev/en-long-normalize/batch_find                  +27.26%  +27.28%  1   342.7   435.5
+corpus-dev/en-long-normalize/find                        +31.05%  +31.31%  1   561.6   734.6
+corpus-dev/zh-short-normalize/batch_find                  +0.11%   +0.15%  0    75.5    75.1
+corpus-dev/zh-short-normalize/find                        +0.01%   +0.02%  0    77.6    76.7
+corpus-holdout/bank-normalize/batch_find                  +0.79%   +0.78%  0    95.2    94.1
+corpus-holdout/bank-normalize/find                        +6.95%   +7.31%  0    90.9   103.1
+corpus-holdout/en-long-normalize-1024/batch_find         +16.34%  +16.53%  1   695.9   772.5
+corpus-holdout/en-long-normalize-1024/find               +14.37%  +14.41%  1   715.5   820.8
+corpus-holdout/en-long-normalize/batch_find              +27.51%  +27.72%  1   342.8   442.4
+corpus-holdout/en-long-normalize/find                    +31.02%  +31.14%  1   356.3   483.9
+corpus-holdout/zh-short-normalize/batch_find              +3.11%   +3.03%  0    72.0    74.3
+corpus-holdout/zh-short-normalize/find                    +0.92%   +1.07%  0    76.4    76.4
+decisions/derived-normalize/batch_find                    -6.70%   -6.13%  0    59.3    67.3
+decisions/derived-normalize/find                          +1.19%   +1.26%  0    60.3    61.0
+matrix/normalize-ascii-prefix-unicode-hit/find            +0.71%   +0.70%  0  1230.1  1241.4
+matrix/normalize-cross-64-hit/find                       +11.74%  +11.52%  1    84.3    91.6
+matrix/normalize-group-expanded-early-900/find            +0.14%   -0.06%  0  5588.8  5596.6
+matrix/normalize-group-long-early/find                    +1.57%   +1.10%  0    84.5    85.4
+matrix/normalize-group-long-late/find                     +2.56%   +0.65%  0 14399.2 14707.9
+matrix/normalize-group-long-miss/find                     -0.98%   -0.74%  0 12911.6 12646.3
+matrix/normalize-long-ascii-lowercase-miss/find           +0.04%   -0.00%  0   570.6   572.4
+matrix/normalize-long-ascii-miss/find                     -3.84%   -3.85%  0   956.3   879.7
+matrix/normalize-long-uppercase-early/find                +1.24%   +1.12%  0    47.5    47.7
+matrix/normalize-long-uppercase-late/find                 +0.07%   +0.10%  0  5359.0  5349.5
+matrix/normalize-short-hit/find                           +0.23%   +0.26%  0    45.1    45.3
+matrix/normalize-short-miss/find                          -4.86%   -4.84%  0    38.9    36.7
+matrix/normalize-unicode-expanded-early/find              +2.36%   +2.33%  0  1361.6  1454.7
+matrix/normalize-unicode-expanded-late/find               +1.40%   +1.30%  0  5064.9  5162.9
+varied-holdout/ascii-fold-2048/batch_find                 +1.37%   +0.47%  0  1152.3  1159.5
+varied-holdout/ascii-fold-2048/find                       +1.13%   +1.10%  0  1178.5  1194.5
+varied-holdout/ascii-fold-32/batch_find                   -0.29%   -0.22%  0  1135.2  1131.3
+varied-holdout/ascii-fold-32/find                         -0.48%   -0.48%  0  1139.0  1127.7
+varied-holdout/cyrillic-fold-2048/batch_find              -0.46%   -0.47%  0  4012.3  4003.6
+varied-holdout/cyrillic-fold-2048/find                    +0.01%   -0.26%  0  4479.5  4378.1
+varied-holdout/cyrillic-fold-32/batch_find                +1.00%   +0.86%  0  2839.0  2869.1
+varied-holdout/cyrillic-fold-32/find                      +2.25%   +2.24%  0  2842.3  2870.6
+varied-holdout/han-fold-2048/batch_find                   +1.24%   +1.28%  0  2336.8  2352.8
+varied-holdout/han-fold-2048/find                         -2.22%   -2.22%  0  2384.9  2327.2
+varied-holdout/han-fold-32/batch_find                     +0.24%   +0.27%  0  1894.4  1896.4
+varied-holdout/han-fold-32/find                           -0.77%   -0.90%  0  1908.4  1891.3
+varied-holdout/mixed-fold-2048/batch_find                 -0.88%   -0.96%  0  2524.6  2502.5
+varied-holdout/mixed-fold-2048/find                       -5.92%   -5.90% -1  2651.3  2636.6
+varied-holdout/mixed-fold-32/batch_find                   +1.27%   +1.22%  0  2428.4  2484.7
+varied-holdout/mixed-fold-32/find                         +2.81%   +2.51%  0  2349.1  2387.1
+varied/ascii-fold-2048/batch_find                         +0.52%   +0.49%  0  1391.1  1403.0
+varied/ascii-fold-2048/find                               +0.08%   +0.07%  0  1339.2  1341.8
+varied/ascii-fold-32/batch_find                           +1.93%   +1.91%  0  1587.6  1589.0
+varied/ascii-fold-32/find                                 -0.68%   -0.56%  0  1588.0  1546.6
+varied/cyrillic-fold-2048/batch_find                      -8.37%   -8.36%  0  4674.0  4770.2
+varied/cyrillic-fold-2048/find                            -2.55%   -3.47%  0  7161.6  7107.0
+varied/cyrillic-fold-32/batch_find                        -9.32%   -9.35% -1  2602.1  2502.5
+varied/cyrillic-fold-32/find                              +1.97%   +2.12%  0  2384.9  2426.6
+varied/han-fold-2048/batch_find                           -0.60%   -0.50%  0  2117.1  2104.6
+varied/han-fold-2048/find                                 -0.66%   -0.52%  0  2314.8  2302.7
+varied/han-fold-32/batch_find                             +0.59%   +0.66%  0  1627.7  1667.5
+varied/han-fold-32/find                                   +0.28%   +0.30%  0  1531.1  1534.8
+varied/mixed-fold-2048/batch_find                         -9.03%   -9.03% -1  2528.9  2602.3
+varied/mixed-fold-2048/find                               +0.37%   +0.32%  0  2748.0  2682.1
+varied/mixed-fold-32/batch_find                           +1.37%   +1.32%  0  2642.1  2735.4
+varied/mixed-fold-32/find                                 +0.85%   +0.91%  0  2058.2  2091.7

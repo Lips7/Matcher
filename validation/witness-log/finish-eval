@@ -1,0 +1,4 @@
+set -eu
+python3 "$l/summarize.py" positions-ab positions-aa positions-direct positions-aa positions-safe positions-aa >"$l/comparison.report"
+python3 "$l/report.py" 9 10 11 >"$l/near-comparison.log"
+sha256sum "$l/"*.patch "$b/profile-fencedext" "$b/profile-original" "$b"/profile-horizon-w{9,10,11} >"$l/sha256"

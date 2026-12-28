@@ -1,0 +1,35 @@
+final-old
+group	n	CPU	wall	CPU_drift	wall_drift	faster	slower
+UD	108	-30.80%	-32.09%	4.04%	6.21%	87	1
+UD find_any	54	-31.49%	-32.60%	3.24%	6.21%	46	0
+UD frequent	36	-15.11%	-15.79%	4.43%	7.85%	20	0
+UD infrequent	36	-47.10%	-48.94%	3.18%	6.21%	36	0
+UD is_match	54	-30.10%	-31.58%	5.94%	6.48%	41	1
+UD long	36	-45.13%	-47.21%	4.04%	9.78%	31	0
+UD long-frequent	12	-22.68%	-22.72%	7.49%	10.32%	9	0
+UD long-infrequent	12	-66.45%	-69.50%	2.19%	9.78%	12	0
+UD long-midrank	12	-36.32%	-37.59%	3.24%	4.76%	10	1
+UD medium	36	-20.91%	-21.89%	3.61%	6.21%	27	0
+UD medium-frequent	12	-11.35%	-13.52%	4.43%	4.54%	6	0
+UD medium-infrequent	12	-33.47%	-34.34%	2.50%	6.21%	12	0
+UD medium-midrank	12	-16.10%	-16.07%	3.61%	4.61%	11	0
+UD midrank	36	-26.21%	-27.17%	4.04%	5.42%	32	1
+UD short	36	-23.64%	-24.06%	5.99%	6.12%	29	0
+UD short-frequent	12	-10.74%	-10.65%	3.76%	4.12%	6	1
+UD short-infrequent	12	-33.66%	-33.54%	5.99%	5.07%	12	0
+UD short-midrank	12	-24.80%	-26.25%	6.49%	6.48%	12	0
+corpus-dev	2	-3.62%	-2.67%	4.81%	1.92%	1	0
+corpus-holdout	2	-80.74%	-83.70%	1.51%	10.40%	2	0
+original	4	-56.91%	-60.17%	4.81%	10.40%	2	0
+varied	4	-13.61%	-14.02%	2.91%	4.30%	2	0
+Top CPU regressions
+external/en-short-frequent/is_match	+10.29%	+10.30%
+external/it-long-midrank/is_match	+9.45%	+8.74%
+external/de-long-frequent/is_match	+3.98%	-0.58%
+external/de-medium-frequent/is_match	+1.83%	-9.07%
+corpus-dev/en-long-literal-128/is_match	+1.81%	+3.68%
+external/fr-medium-frequent/is_match	-0.66%	-0.84%
+external/de-short-frequent/find_any	-0.75%	-0.69%
+external/it-long-midrank/find_any	-0.93%	+6.23%
+external/it-medium-midrank/find_any	-1.91%	-1.96%
+external/de-long-frequent/find_any	-2.01%	-1.86%

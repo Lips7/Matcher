@@ -1,0 +1,142 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 7ab4962..3a13e28 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -226,6 +226,15 @@ impl PackedRules {
+         Some(batch)
+     }
+ 
++    pub(crate) fn prefer_rows(&self, texts: &[&str]) -> bool {
++        // Sample one row from each half, away from the batch edges.
++        // This only selects a scanner. Every row still starts at byte zero.
++        self.windows.as_ref().is_some_and(|w| {
++            let quarter = texts.len() / 4;
++            w.prefer_row(texts[quarter]) && w.prefer_row(texts[texts.len() - 1 - quarter])
++        })
++    }
++
+     pub(crate) fn vectorized(&self) -> bool {
+         matches!(self.scan, PlainIndex::Small(_))
+             || self.windows.as_ref().is_some_and(|w| w.vectorized())
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 3d44696..41ea250 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -44,7 +44,7 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+         return None;
+     }
+     let rules = compiled.plain_rules()?;
+-    // Only exhaustive queries amortize the filter probe on early hits.
++    // Only exhaustive queries pay for the longer selectivity probe.
+     let batch = if SHORT_ROWS == 1 {
+         rules.exhaustive_batch_dfa(texts)?
+     } else {
+@@ -61,6 +61,9 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+     {
+         return None;
+     }
++    if rules.prefer_rows(texts) {
++        return None;
++    }
+     Some((rules, batch))
+ }
+ 
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 695eb5b..a6569aa 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -185,6 +185,16 @@ impl Windows {
+             || (bytes.len() >= 32 && backend.masked_loads() && !self.candidate(load(bytes)))
+     }
+ 
++    // Use the single-row scanner only when it would vectorize. A clear
++    // prefix of up to 32 starts favors it over interleaved DFA lanes.
++    pub(crate) fn prefer_row(&self, text: &str) -> bool {
++        let bytes = text.as_bytes();
++        self.pairs.as_ref().is_some_and(|pairs| {
++            self.use_vector(pairs.backend, bytes)
++                && self.clear_vector_blocks(&bytes[..bytes.len().min(32 + 3)])
++        })
++    }
++
+     // A scalar tail may still match after the vector probes.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.pairs.as_ref().is_some_and(|p| {
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index 61b02f6..29857c4 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -259,3 +259,73 @@ fn suffix_begins_inside_a_scalar_before_a_crossing_hit() {
+         expected.map(|v| v.then_some(0))
+     );
+ }
++
++#[test]
++fn pair_windows_choose_rows_only_for_vector_sized_sparse_samples() {
++    let words = [
++        "amber", "badge", "chair", "dream", "elmwood", "frost", "grape", "honey", "ivory", "jewel",
++        "kites", "lemon", "mouse", "night", "olive", "pearl", "queen", "river", "stone", "tulip",
++        "under", "violet", "wheat", "xenon", "yacht", "zebra", "light", "cedar", "raven", "flame",
++        "poppy", "maple",
++    ];
++    let m = words
++        .iter()
++        .enumerate()
++        .fold(Matcher::builder(), |b, (i, word)| {
++            b.add_literal(i as u32, Transform::NONE, *word)
++        })
++        .build()
++        .unwrap();
++    let rules = m.compiled.plain_rules().unwrap();
++    assert!(rules.batch_dfa().is_some());
++    let late = format!("{}zebra", ".".repeat(192));
++    let early = format!("amber{late}");
++    let boundary = format!("{}猫lemon", ".".repeat(31));
++    let mut docs: [&str; 8] = [
++        &early,
++        &late,
++        &late,
++        "",
++        &late,
++        &late,
++        &boundary,
++        "amberamber",
++    ];
++    let mut ids = vec![vec![999]; 12];
++    let mut hits = Vec::new();
++    for (probe, clear) in [
++        (late.as_str(), true),
++        (early.as_str(), false),
++        ("", false),
++        ("short", false),
++    ] {
++        for i in [2, 5] {
++            docs[2] = &late;
++            docs[5] = &late;
++            docs[i] = probe;
++            let compiled = &m.compiled;
++            let by_row = clear && rules.vectorized();
++            assert_eq!(super::eligible::<0>(&docs, compiled).is_none(), by_row);
++            assert_eq!(super::eligible::<1>(&docs, compiled).is_none(), by_row);
++            assert_eq!(super::eligible::<4>(&docs, compiled).is_none(), by_row);
++            assert_eq!(m.batch_is_match(&docs), docs.map(|d| m.is_match(d)));
++            assert_eq!(m.batch_find(&docs), docs.map(|d| m.find(d)));
++            let witnesses = m.batch_find_any(&docs);
++            m.batch_match_ids_into(&docs, &mut ids);
++            m.batch_find_all_into(&docs, &mut hits);
++            assert_eq!((ids.len(), hits.len()), (docs.len(), docs.len()));
++            for (j, d) in docs.iter().enumerate() {
++                let mut expected = m.find_all(d);
++                expected.sort_unstable_by_key(|hit| hit.id);
++                hits[j].sort_unstable_by_key(|hit| hit.id);
++                ids[j].sort_unstable();
++                assert_eq!(hits[j], expected);
++                assert!(ids[j].iter().copied().eq(expected.iter().map(|hit| hit.id)));
++                assert_eq!(witnesses[j].is_some(), !ids[j].is_empty());
++                if let Some(id) = witnesses[j] {
++                    assert!(ids[j].contains(&id));
++                }
++            }
++        }
++    }
++}

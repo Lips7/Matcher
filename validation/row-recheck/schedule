@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euxo pipefail
+H=/workspace/scratch/horizon
+R=$H/row-recheck
+cd "$R"
+until grep -q 'rr-rr-size64-broad-avx2 180 done' q3.log; do sleep 2;done
+export CARGO_TARGET_DIR=$PWD/target CARGO_BUILD_JOBS=1
+bash build pick-native >>build.log 2>&1
+bash pair select native pick 2 fresh-reeval confirm-reeval rr-office rr-edge rr-size64
+(
+   cd pick
+   git apply ../force-avx2.patch
+   trap 'git apply -R ../force-avx2.patch' EXIT
+   bash ../build pick-avx2 >>../build.log 2>&1
+)
+bash pair select avx2 pick 2 fresh-reeval confirm-reeval rr-office rr-edge rr-size64
+echo SELECTED

@@ -1,0 +1,104 @@
+A/A p90 factors	CPU 1.0253	wall 1.0281
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	18	18	-52.05%	-52.20%	15	0	3
+s1-ud1build
+build                  18 CPU -52.09% Median -57.45% >5%/0 <-5%/15
+de                      6 CPU -56.78% Median -56.82% >5%/0 <-5%/6
+en                      6 CPU -58.25% Median -58.20% >5%/0 <-5%/6
+es                      6 CPU -39.04% Median -38.81% >5%/0 <-5%/3
+long                    6 CPU -52.60% Median -57.65% >5%/0 <-5%/5
+medium                  6 CPU -51.89% Median -57.13% >5%/0 <-5%/5
+mixed                  18 CPU -52.09% Median -57.45% >5%/0 <-5%/15
+short                   6 CPU -51.76% Median -57.45% >5%/0 <-5%/5
+small                   9 CPU -41.28% Median -54.38% >5%/0 <-5%/6
+total                  18 CPU -52.09% Median -57.45% >5%/0 <-5%/15
+A/A p90 factors	CPU 1.0401	wall 1.0420
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	18	18	-45.60%	-45.72%	12	0	6
+s1-ud2build
+build                  18 CPU -45.74% Median -58.15% >5%/0 <-5%/12
+fr                      6 CPU -58.54% Median -58.16% >5%/0 <-5%/6
+it                      6 CPU -38.41% Median -37.79% >5%/0 <-5%/3
+long                    6 CPU -44.92% Median -58.15% >5%/0 <-5%/4
+medium                  6 CPU -47.26% Median -59.09% >5%/0 <-5%/4
+mixed                  18 CPU -45.74% Median -58.15% >5%/0 <-5%/12
+nl                      6 CPU -37.46% Median -36.46% >5%/0 <-5%/3
+short                   6 CPU -45.02% Median -57.06% >5%/0 <-5%/4
+small                   9 CPU -24.28% Median  -1.91% >5%/0 <-5%/3
+total                  18 CPU -45.74% Median -58.15% >5%/0 <-5%/12
+A/A p90 factors	CPU 1.0385	wall 1.0385
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	18	126	-23.41%	-23.46%	93	2	31
+s1-ud1
+de                     42 CPU -20.68% Median -15.66% >5%/2 <-5%/35
+en                     42 CPU -31.59% Median -23.87% >5%/0 <-5%/41
+es                     42 CPU -17.48% Median  -3.01% >5%/0 <-5%/19
+find                   18 CPU -21.31% Median -25.66% >5%/0 <-5%/15
+find_all               18 CPU -21.92% Median -22.15% >5%/0 <-5%/15
+find_all_into          18 CPU -22.34% Median -25.84% >5%/0 <-5%/15
+find_any               18 CPU -35.10% Median -16.52% >5%/1 <-5%/13
+is_match               18 CPU -35.15% Median -17.61% >5%/1 <-5%/12
+long                   42 CPU -33.77% Median -19.12% >5%/0 <-5%/31
+match_ids              18 CPU -11.93% Median -13.55% >5%/0 <-5%/12
+match_ids_into         18 CPU -13.26% Median -14.52% >5%/0 <-5%/13
+medium                 42 CPU -15.96% Median -19.79% >5%/2 <-5%/29
+mixed                 126 CPU -23.50% Median -17.91% >5%/2 <-5%/95
+short                  42 CPU -19.55% Median -17.07% >5%/0 <-5%/35
+small                  63 CPU -17.73% Median -11.87% >5%/2 <-5%/37
+total                 126 CPU -23.50% Median -17.91% >5%/2 <-5%/95
+A/A p90 factors	CPU 1.0237	wall 1.0242
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	18	126	-20.08%	-20.14%	81	5	40
+s1-ud2
+find                   18 CPU -18.50% Median -24.17% >5%/0 <-5%/12
+find_all               18 CPU -18.79% Median -21.37% >5%/0 <-5%/13
+find_all_into          18 CPU -17.94% Median -21.14% >5%/0 <-5%/12
+find_any               18 CPU -28.61% Median -11.53% >5%/1 <-5%/10
+fr                     42 CPU -28.07% Median -24.35% >5%/3 <-5%/38
+is_match               18 CPU -27.97% Median -11.45% >5%/2 <-5%/10
+it                     42 CPU -14.15% Median  -8.82% >5%/0 <-5%/22
+long                   42 CPU -30.38% Median -19.36% >5%/0 <-5%/28
+match_ids              18 CPU -13.54% Median -15.95% >5%/0 <-5%/12
+match_ids_into         18 CPU -14.58% Median -17.94% >5%/0 <-5%/12
+medium                 42 CPU -12.69% Median -13.59% >5%/3 <-5%/25
+mixed                 126 CPU -20.19% Median -18.21% >5%/3 <-5%/81
+nl                     42 CPU -17.67% Median  -9.40% >5%/0 <-5%/21
+short                  42 CPU -16.37% Median -18.29% >5%/0 <-5%/28
+small                  63 CPU -10.54% Median  -1.71% >5%/2 <-5%/20
+total                 126 CPU -20.19% Median -18.21% >5%/3 <-5%/81
+A/A p90 factors	CPU 1.0491	wall 1.0616
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	18	90	-26.03%	-26.16%	64	1	25
+s1-ud1batch
+batch_find             18 CPU -21.93% Median -26.09% >5%/0 <-5%/15
+batch_find_all         18 CPU -21.69% Median -26.50% >5%/1 <-5%/15
+batch_find_any         18 CPU -35.54% Median -17.01% >5%/1 <-5%/13
+batch_is_match         18 CPU -36.53% Median -17.04% >5%/0 <-5%/13
+batch_match_ids        18 CPU -11.83% Median -12.39% >5%/2 <-5%/13
+de                     30 CPU -23.68% Median -16.71% >5%/2 <-5%/26
+en                     30 CPU -35.32% Median -25.84% >5%/0 <-5%/30
+es                     30 CPU -18.21% Median  -1.14% >5%/2 <-5%/13
+long                   30 CPU -41.49% Median -25.63% >5%/1 <-5%/23
+medium                 30 CPU -14.70% Median -17.84% >5%/2 <-5%/21
+mixed                  90 CPU -26.09% Median -18.58% >5%/4 <-5%/69
+short                  30 CPU -19.10% Median -17.34% >5%/1 <-5%/25
+small                  45 CPU -18.22% Median -11.36% >5%/3 <-5%/27
+total                  90 CPU -26.09% Median -18.58% >5%/4 <-5%/69
+A/A p90 factors	CPU 1.0423	wall 1.0418
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	18	90	-22.31%	-22.49%	55	2	33
+s1-ud2batch
+batch_find             18 CPU -17.61% Median -20.97% >5%/0 <-5%/12
+batch_find_all         18 CPU -19.13% Median -23.46% >5%/0 <-5%/12
+batch_find_any         18 CPU -29.08% Median -15.24% >5%/1 <-5%/11
+batch_is_match         18 CPU -30.11% Median -13.42% >5%/1 <-5%/11
+batch_match_ids        18 CPU -13.98% Median -17.93% >5%/0 <-5%/12
+fr                     30 CPU -29.65% Median -24.91% >5%/2 <-5%/27
+it                     30 CPU -16.65% Median  -7.69% >5%/0 <-5%/16
+long                   30 CPU -36.52% Median -19.70% >5%/0 <-5%/20
+medium                 30 CPU -11.42% Median -12.00% >5%/2 <-5%/18
+mixed                  90 CPU -22.25% Median -18.30% >5%/2 <-5%/58
+nl                     30 CPU -19.86% Median  -9.55% >5%/0 <-5%/15
+short                  30 CPU -16.42% Median -19.04% >5%/0 <-5%/20
+small                  45 CPU -10.52% Median  -1.06% >5%/2 <-5%/14
+total                  90 CPU -22.25% Median -18.30% >5%/2 <-5%/58

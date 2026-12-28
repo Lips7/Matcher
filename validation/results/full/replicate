@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+H=/workspace/scratch/horizon
+for t in fresh confirm; do
+    grep -Eh -- '-large/(find|find_any)$|-short-frequent/batch_(is_match|find|find_any)$' "$H/plans/$t.txt" "$H/plans/$t-more.txt" |sort -u > "$H/plans/$t-spread.txt"
+    "$H/run" 3 "$t-spread" "$t-spread-aa" horizon-start horizon-start 9 6 3
+    "$H/run" 3 "$t-spread" "$t-spread-core" horizon-start horizon-core 9 6 3
+done

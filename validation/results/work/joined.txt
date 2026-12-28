@@ -1,0 +1,25 @@
+4611 queries with matching fixture, API, document count and result digest
+short any 36 blocks=3572->5072 emitted_starts=3226->2654 entries=2394->2442 fallback_span=3090->344 fallbacks=62->8 partial_blocks=0->1492 vector_scans=2240->3584 window_buckets=2338->5426 window_checks=81492->17904
+short first 18 blocks=1804->2550 emitted_starts=1640->1339 entries=1260->1240 partial_blocks=0->746 vector_scans=1120->1804 window_buckets=1220->1200 window_checks=43673->13907
+short exhaustive 36 blocks=4198->5690 emitted_starts=4036->3410 entries=3216->3176 partial_blocks=0->1492 vector_scans=2240->3608 window_buckets=3072->3032 window_checks=91838->23982
+short batch 90 
+medium any 36 blocks=9330->9884 emitted_starts=11254->6100 entries=4386->4906 fallback_span=52696->7824 fallbacks=206->30 vector_scans=2550->2532 window_buckets=4334->7176 window_checks=11954->2550
+medium first 18 emitted_starts=6168->3097 window_checks=12314->9243
+medium exhaustive 36 emitted_starts=22086->13740 window_checks=24636->16290
+medium batch 90 blocks=9194->9788 emitted_starts=11096->5966 entries=4194->4718 fallback_span=52696->7822 fallbacks=206->30 vector_scans=2462->2460 window_buckets=4146->6960 window_checks=11728->2392
+long any 36 blocks=7034->12688 dfa_probes=614->0 emitted_starts=8780->6606 entries=2586->4982 fallback_span=612014->34266 fallbacks=194->12 vector_scans=580->606 window_buckets=2576->6752 window_checks=8616->614
+long first 18 emitted_starts=8638->3419 window_checks=10761->5542
+long exhaustive 36 emitted_starts=56812->34982 entries=30354->30352 window_buckets=29176->29174 window_checks=57426->35596
+long batch 90 blocks=53880->59504 emitted_starts=74208->44965 entries=35321->37679 fallback_span=612014->34266 fallbacks=194->12 window_buckets=34123->38257 window_checks=76781->41718
+prefix any 72 lead_masks=10594->5372
+prefix first 36 lead_masks=5297->2686
+prefix exhaustive 72 lead_masks=131136->68508
+prefix batch 180 lead_masks=147027->76566
+corpus any 84 blocks=512->548 dfa_probes=32->0 emitted_starts=298->234 entries=5540->5596 fallback_span=16484->0 fallbacks=2->0 lead_masks=28432->11686 window_buckets=5180->5282 window_checks=178762->178498
+corpus first 42 emitted_starts=160->117 lead_masks=14216->5843 window_checks=96376->96333
+corpus exhaustive 84 emitted_starts=2508->1612 lead_masks=141160->77944 window_checks=701388->700492
+corpus batch 210 blocks=4914->4950 emitted_starts=2966->1963 entries=31667->31723 fallback_span=16484->0 fallbacks=2->0 lead_masks=183808->95473 window_buckets=29753->29855 window_checks=976526->975323
+all any 796 blocks=48906->56540 dfa_probes=1040->0 emitted_starts=24234->16074 entries=15766->18794 fallback_span=684284->42434 fallbacks=464->50 lead_masks=56002->29300 partial_blocks=0->1524 sampled=824->816 vector_scans=6236->7468 window_buckets=15284->25790 window_checks=298790->216946
+all first 398 blocks=27806->28585 emitted_starts=16957->8325 entries=9543->9523 lead_masks=28001->14650 partial_blocks=0->779 sampled=446->441 vector_scans=3162->3857 window_buckets=9239->9219 window_checks=173485->135117
+all exhaustive 796 blocks=96040->97582 emitted_starts=89580->57766 entries=73680->73638 lead_masks=308780->173274 partial_blocks=0->1542 sampled=1254->1247 vector_scans=6324->7714 window_buckets=70430->70388 window_checks=916090->816352
+all batch 1825 blocks=137791->146171 dfa_probes=386->0 emitted_starts=90963->56817 entries=81896->86006 fallback_span=681194->42088 fallbacks=402->42 lead_masks=347733->186509 partial_blocks=0->60 sampled=5190->4102 vector_scans=5609->5691 window_buckets=78736->87236 window_checks=20384798->20340372

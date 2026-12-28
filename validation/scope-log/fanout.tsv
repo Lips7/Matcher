@@ -1,0 +1,13 @@
+fixture	words	max_subscribers	max_targets	all_unconditional_buckets_8+	bytes
+de-short-mixed-small	38	8	3	0	206
+de-short-mixed	206	39	4	0	1261
+en-short-mixed-small	30	9	4	0	150
+en-short-mixed	211	42	4	2	1163
+es-short-mixed-small	59	3	2	0	349
+es-short-mixed	311	38	4	0	1946
+fr-short-mixed-small	47	10	4	0	272
+fr-short-mixed	242	50	4	0	1525
+it-short-mixed-small	49	6	3	0	274
+it-short-mixed	264	35	4	0	1718
+nl-short-mixed-small	39	6	4	0	199
+nl-short-mixed	220	35	4	0	1324

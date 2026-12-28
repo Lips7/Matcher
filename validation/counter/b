@@ -1,0 +1,7 @@
+#!/bin/bash
+set -eu
+. /workspace/scratch/tool-env
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/workspace/scratch/counter-target
+D=/workspace/scratch/horizon/counter
+taskset -c 4 cargo build --offline --locked --profile bench -p matcher_rs --bench profile --message-format=json-render-diagnostics >$D/$1.json
+cp "$(python3 -c 'import json,sys;print(next(r["executable"] for l in sys.stdin if (r:=json.loads(l)).get("executable") and r["target"]["name"]=="profile"))' <$D/$1.json)" "$D/prof-$1"

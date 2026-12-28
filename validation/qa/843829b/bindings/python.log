@@ -1,0 +1,29 @@
+Binding QA on 843829b87fecfbca43d83e49409e335408cee6d9 with rustc 1.101.0 (4fe83d837 2026-12-22)
+CPU 3, nice 4, jobs=1
+Resolved 16 packages in 4ms
+Checked 9 packages in 0.89ms
+🔗 Found pyo3 bindings
+🐍 Found CPython 3.12 at /workspace/scratch/horizon/binding-check/matcher_py/.venv/bin/python
+📡 Using build options bindings from pyproject.toml
+Resolved 9 packages in 22ms
+Checked 9 packages in 0.13ms
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_rs)
+   Compiling matcher_py v1.0.0 (/workspace/scratch/horizon/binding-check/matcher_py)
+    Finished `release` profile [optimized] target(s) in 52.36s
+📖 Found type stub file at matcher_py.pyi
+📦 Built wheel for CPython 3.12 to /tmp/.tmpPti2wD/matcher_py-1.0.0-cp312-cp312-linux_x86_64.whl
+✏️ Setting installed package as editable
+🛠 Installed matcher_py-1.0.0
+3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ] /workspace/scratch/horizon/binding-check/matcher_py/.venv/lib/python3.12/site-packages/matcher_py/__init__.py
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.0.2, pluggy-1.6.0
+rootdir: /workspace/scratch/horizon/binding-check/matcher_py
+configfile: pyproject.toml
+collected 97 items
+
+tests/test_contract.py ....................                              [ 20%]
+tests/test_matcher.py .................................................. [ 72%]
+...........................                                              [100%]
+
+============================== 97 passed in 0.08s ==============================
+7e3e2953ed5b8c9ac250fe8d06c3ce104c36cb76aa321f3e8663a996d06dd1c9  /workspace/scratch/architecture/bind-target/release/libmatcher_py.so

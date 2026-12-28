@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;H=$s/horizon;B=$s/batchlab;F=$s/flow
+cd /workspace/Matcher
+rev=$(cat "$H/final-rev")
+taskset -c 1 "$H/meter" offset "$rev"
+python3 "$H/results/work/read.py" prior offset >"$H/results/work/offset.txt"
+python3 "$H/results/work/read.py" afterfold offset >"$H/results/work/afterfold-offset.txt"
+python3 "$F/dispatch-log/work.py" horizon-offset varied corpus-dev holdout varheld matrix decisions mixed-rules batch >"$H/results/full/offset-ir.log" 2>&1
+mkdir -p "$H/ir/horizon-offset";cd "$B/raw/horizon-offset"; cp --parents */ir.tsv "$H/ir/horizon-offset/";cd /workspace/Matcher
+python3 "$H/ir.py" horizon-offset > "$H/results/full/offset-ir.txt"
+python3 "$H/results/explain/attribute.py" "$B/raw/horizon-offset" >"$H/results/explain/offset.tsv" 2>"$H/results/explain/offset.log"
+python3 "$H/large-log/frames.py" "$B"/profile-horizon-{start,core,delivery,offset} >"$H/results/full/frames.tsv"
+for t in single batch;do
+ python3 "$H/results/fresh/all.py" "$H/results/fresh/$t.txt" "$B"/memory-horizon-{start,offset} >"$H/results/fresh/offset-$t.tsv" 2>"$H/results/fresh/offset-$t.log"
+done
+grep ' all ' "$H/results/full/offset-ir.txt"

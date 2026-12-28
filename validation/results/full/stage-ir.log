@@ -1,0 +1,8 @@
+horizon-stagesparse varied 312
+horizon-stagesparse corpus-dev 273
+horizon-stagesparse holdout 273
+horizon-stagesparse varheld 312
+horizon-stagesparse matrix 664
+horizon-stagesparse decisions 130
+horizon-stagesparse mixed-rules 52
+horizon-stagesparse batch 250

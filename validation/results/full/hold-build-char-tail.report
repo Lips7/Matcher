@@ -1,0 +1,27 @@
+up hold-build +7.02% +7.27% external/ro-short-norm/build
+up hold-build +11.73% +17.51% external/sv-medium-frequent/build
+up hold-build +8.83% +7.88% external/ro-long-frequent/build
+up hold-build +10.82% +11.59% external/sv-short-frequent/build
+up hold-build +6.96% +7.27% external/sv-long-frequent/build
+up hold-build +11.15% +12.22% external/pt-long-frequent/build
+up hold-build +9.35% +9.36% external/pt-medium-frequent/build
+up hold-build +11.81% +12.01% external/pt-short-frequent/build
+up hold-build +10.27% +9.47% external/ro-short-frequent/build
+up hold-build +5.45% +5.73% external/pt-medium-norm/build
+up hold-build +12.01% +13.55% external/sv-short-norm/build
+up hold-build +5.43% +5.90% external/sv-medium-norm/build
+
+hold-build                       fix APIs      CPU     wall  low high
+build                             72   72  -15.48%  -15.83%   16   12
+build build                       72   72  -15.48%  -15.83%   16   12
+build family frequent              9    9   +9.51%  +10.47%    0    8
+build family infrequent            9    9   +2.04%   +1.99%    0    0
+build family large                 9    9   -1.33%   -2.31%    0    0
+build family logic                 9    9   +0.13%   +0.83%    0    0
+build family midrank               9    9   +2.97%   +3.00%    0    0
+build family mixed                 9    9  -62.67%  -63.67%    9    0
+build family mixed-small           9    9  -42.20%  -42.74%    7    0
+build family norm                  9    9   +6.13%   +5.90%    0    4
+build length long                 24   24  -15.59%  -16.15%    5    3
+build length medium               24   24  -16.12%  -16.00%    5    4
+build length short                24   24  -14.73%  -15.35%    6    5

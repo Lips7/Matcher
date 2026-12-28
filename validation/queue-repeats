@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+H=/workspace/scratch/horizon
+complete(){
+ until [[ -s $H/runs/$1-key-ids.log ]] && [[ $(wc -l <"$H/runs/$1-key-ids.log") -gt $(wc -l <"$H/plans/$1.txt") ]];do sleep 5;done
+}
+case $1 in
+ 0) complete unseen; "$H/repeat-key" 0 fresh-more confirm-more unseen;;
+ 2) complete rules-ordinary; "$H/repeat-key" 2 singles hold-single hold-batch hold-build rules-ordinary scripts fresh confirm;;
+ 4) complete matrix-direct; "$H/repeat-key" 4 batch matrix-direct;;
+esac

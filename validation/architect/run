@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+D=/workspace/scratch/horizon/architect
+cd /workspace/Matcher
+. /workspace/scratch/tool-env; . /workspace/scratch/business-results/env
+B=/workspace/scratch/batchlab
+P=$1
+if [[ $1 != core ]]; then export MATCHER_BENCH_DATA=$D/data; fi
+mapfile -t cells < "$D/$P.txt"
+name=$2
+ms=${3:-4}
+blocks=${4:-4}
+pairs=${5:-2}
+label=${6:-$1}
+arg=${7:-horizon-stagesparse}
+echo "$*" >> "$D/labels"
+python3 -B scripts/perf/native_pair.py "$B/profile-$arg" "$B/profile-$name" "$D/$label-$name.tsv" --cpu 4 --pairs "$pairs" --ms "$ms" --blocks "$blocks" "${cells[@]}" > "$D/$label-$name.log"
+echo "$label-$name ${#cells[@]} done"

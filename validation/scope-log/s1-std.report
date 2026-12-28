@@ -1,0 +1,8 @@
+A/A p90 factors	CPU 1.0616	wall 1.0620
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+corpus-dev	2	14	-0.66%	-0.99%	0	0	14
+corpus-holdout	2	14	+0.92%	+0.96%	0	0	14
+matrix	15	105	-0.71%	-1.01%	1	0	104
+mixed-rules	4	28	-1.13%	-1.10%	0	0	28
+varied	8	56	-0.74%	-0.72%	1	0	55
+varied-holdout	8	56	-0.18%	-0.17%	1	0	55

@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;H=$s/horizon;D=$H/dispatch;B=$s/batchlab
+git -C /workspace/Matcher worktree add --detach "$H/dispatch-work" 1f3b42c
+cd "$H/dispatch-work"
+sed -i '/^fn delete_inert(text:/i\// Keep the deletion scan out of the group iterator. Most queries\n// visit a single group and need no companion check.\n#[inline(never)]' matcher_rs/src/compiler/input.rs
+git diff --check
+git diff -- matcher_rs/src > "$D/dispatch.patch"
+git apply "$s/flow/kit/extended.patch"
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+"$B/build" horizon-dispatch review-target profile >"$D/build.log" 2>&1 || { tail -24 "$D/build.log";exit 1; }
+for l in start delivery offset key-ids dispatch;do echo "$l";nm -C -S --defined-only "$B/profile-horizon-$l" | grep -E 'active_groups|delete_inert|views::mapping::(may_change|changed_suffix)' || true;done > "$D/symbols.txt"
+tail -3 "$D/build.log";cat "$D/symbols.txt"

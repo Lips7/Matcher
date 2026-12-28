@@ -1,0 +1,14 @@
+#!/bin/bash
+set -eu
+cd /workspace/scratch/horizon/counter-tree
+D=/workspace/scratch/horizon/counter
+git apply ../results/last/many.patch
+trap 'git restore -- matcher_rs/src/query/{scratch,position}.rs matcher_rs/tests/unit/compiler/input.rs' EXIT
+python3 -B "$D/conditional.py"
+git diff matcher_rs/src/query > "$D/conditional.patch"
+bash "$D/b" conditional > "$D/cbuild.log" 2>&1
+bash "$D/run" baseline conditional
+cat "$D/tests.rs" >> matcher_rs/tests/unit/compiler/input.rs
+. /workspace/scratch/tool-env
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/workspace/scratch/counter-target
+cargo test --offline --locked -p matcher_rs --lib -- --nocapture --test-threads=1 >"$D/ctest.log" 2>&1

@@ -1,0 +1,28 @@
+diff --git a/matcher_rs/src/query/anchors.rs b/matcher_rs/src/query/anchors.rs
+index 844bc49..92a44b5 100644
+--- a/matcher_rs/src/query/anchors.rs
++++ b/matcher_rs/src/query/anchors.rs
+@@ -26,9 +26,20 @@ impl Compiled {
+                 if nominated.is_empty() {
+                     return ControlFlow::Continue(());
+                 }
+-                // A lone positive term has no pending veto or other condition.
+-                if witness && plan.rule_terms(nominated[0]).len() == 1 {
+-                    return ControlFlow::Break(group.rule_index(nominated[0]).0);
++                // The anchor can arrive after every other required term.
++                if witness {
++                    for &local in nominated {
++                        let id = group.rule_index(local).0;
++                        let terms = plan.rule_terms(local);
++                        if terms.len() == 1
++                            || (!self.general_rules()[id].has_negative
++                                && terms[1..].iter().all(|&t| {
++                                    scratch.segments[t].reached(epoch, plan.thresholds[t])
++                                }))
++                        {
++                            return ControlFlow::Break(id);
++                        }
++                    }
+                 }
+                 scratch.anchors.extend_from_slice(nominated);
+             }

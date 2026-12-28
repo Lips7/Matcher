@@ -1,0 +1,24 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 5b9f1e0..5949592 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -88,10 +88,15 @@ witness at the end of a partial view defers any unresolved boundary check.
+ A miss restarts on the complete input, including terms across the cut.
+ 
+ This plan excludes token spacing, companion views, direct-only groups and
+-long raw terms. It keeps independent plans when repeated terms would
+-benefit from local anchors or delivery limits. If a combined index cannot
+-be built, the compiler discards its partial evidence layout and builds
+-the original groups.
++long raw terms. For repeated terms, the compiler considers local anchors
++before deciding whether to keep the shared index. When both groups
++need shared evidence, several identical conditions can reduce to one
++fact per scope. The compiler counts the distinct facts that a hit must
++update. A long list of distinct updates still favors separate scans.
++Very frequent transformed hits that fail raw verification can cost
++more with a shared index. If a combined index cannot be built, the
++compiler discards its partial evidence layout and builds the original
++groups.
+ 
+ A self-contained expression group can use a [local anchor plan](matcher_rs/src/compiler/anchors.rs).
+ It nominates each rule from a low-frequency positive term, then checks its

@@ -1,0 +1,44 @@
+up matrix-direct +9.26% +10.95% matrix/tiny-hit/find
+up matrix-direct +16.51% +16.55% matrix/saturation-dict-dense/match_ids_into
+up matrix-direct +268.67% +277.18% matrix/raw-sparse-65/is_match
+up matrix-direct +265.92% +266.63% matrix/raw-dense-65/is_match
+up matrix-direct +13.01% +13.07% matrix/state-dict-miss/is_match
+up matrix-direct +6.20% +6.39% matrix/normalize-group-long-early/find_any
+up matrix-direct +29.98% +30.13% matrix/fanout-specialized-hit-256/match_ids_into
+up matrix-direct +6.36% +6.40% matrix/fanout-sparse-1000/match_ids
+up matrix-direct +16.48% +16.72% matrix/saturation-dict-dense/find_all
+up matrix-direct +310.70% +311.84% matrix/raw-sparse-65/find_any
+up matrix-direct +16.98% +16.98% matrix/digit-hit/find_any
+up matrix-direct +8.91% +8.82% matrix/ascii-dict-100000/find_all
+up matrix-direct +6.10% +6.17% matrix/ascii-proof-edge-hit-64/match_ids_into
+up matrix-direct +270.02% +270.61% matrix/raw-dense-65/find_any
+up matrix-direct +8.69% +8.58% matrix/fanout-dense-10000/match_ids
+up matrix-direct +12.62% +12.65% matrix/state-dict-miss/find_any
+up matrix-direct +7.47% +7.47% matrix/shared-anchor-dense/is_match
+up matrix-direct +20.10% +20.05% matrix/fanout-specialized-hit-256/match_ids
+up matrix-direct +10.68% +10.78% matrix/ascii-long-miss/match_ids_into
+up matrix-direct +12.54% +12.52% matrix/normalize-long-uppercase-late/find
+up matrix-direct +10.37% +10.42% matrix/mixed-rule-boundary/find_all_into
+up matrix-direct +17.53% +17.68% matrix/fanout-specialized-empty-256/is_match
+up matrix-direct +6.79% +6.86% matrix/normalize-long-ascii-miss/match_ids_into
+up matrix-direct +8.82% +8.51% matrix/cjk-sparse/match_ids
+up matrix-direct +11.50% +12.01% matrix/romanize-early/match_ids_into
+up matrix-direct +6.64% +6.48% matrix/shared-anchor-dense/find_any
+up matrix-direct +253.64% +254.30% matrix/raw-sparse-64/find_any
+up matrix-direct +20.15% +20.27% matrix/fanout-sparse-1000/match_ids_into
+up matrix-direct +17.20% +17.68% matrix/digit-hit/match_ids_into
+up matrix-direct +256.85% +259.40% matrix/raw-dense-64/find_any
+up matrix-direct +267.36% +269.45% matrix/raw-sparse-64/is_match
+up matrix-direct +246.37% +247.62% matrix/raw-dense-64/is_match
+up matrix-direct +13.41% +13.04% matrix/tiny-hit/find_all_into
+
+matrix-direct                    fix APIs      CPU     wall  low high
+single                            83  581   +1.12%   +1.12%   38   33
+single find                       83   83   -1.90%   -1.85%    4    2
+single find_all                   83   83   -0.04%   -0.02%    4    2
+single find_all_into              83   83   -0.83%   -0.85%    5    2
+single find_any                   83   83   +6.00%   +6.02%    6    8
+single is_match                   83   83   +4.87%   +4.97%   11    7
+single match_ids                  83   83   -0.77%   -0.83%    5    4
+single match_ids_into             83   83   +0.77%   +0.70%    3    8
+single suite matrix               83  581   +1.12%   +1.12%   38   33

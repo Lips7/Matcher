@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;H=$s/horizon;F=$s/flow;B=$s/batchlab;r=$H/results/anchor
+name=$1;cpu=$2
+git -C /workspace/Matcher worktree add --detach "$H/$name" 3218111
+cd "$H/$name"
+for patch in early tiles "$name";do python3 "$r/$patch.py";done
+cargo fmt -p matcher_rs;git diff -- matcher_rs/src >"$r/$name.patch"
+git apply "$F/kit/extended.patch"
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+taskset -c "$cpu" "$B/build" "horizon-$name" join-target profile >"$r/$name.log" 2>&1 || { tail -30 "$r/$name.log";exit 1; }
+for p in fresh-anchor confirm-anchor anchor-general anchor-extra anchor-builtin fresh-notify confirm-notify;do
+ for x in -aa '';do
+   b=horizon-$name
+   if [[ "$x" ]];then b=horizon-core;fi
+   "$H/run" "$cpu" "$p" "$p-$name$x" horizon-core "$b" 3
+ done
+done

@@ -1,0 +1,209 @@
+mask c4 A/A p90 +4.98 +5.34
+group	fixtures	cells	CPU	wall	lower	higher
+mask:overall	3	15	-27.20%	-29.04%	15	0
+api:is_match	3	3	-28.14%	-29.30%	3	0
+suite:matrix	3	15	-27.20%	-29.04%	15	0
+compound-dense	1	5	-40.11%	-43.16%	5	0
+api:find_any	3	3	-29.40%	-29.40%	3	0
+api:match_ids_into	3	3	-29.58%	-29.45%	3	0
+api:find	3	3	-24.45%	-28.92%	3	0
+api:find_all_into	3	3	-24.25%	-28.13%	3	0
+compound-dense-veto-absent	1	5	-18.69%	-20.30%	5	0
+compound-dense-veto-late	1	5	-20.78%	-21.14%	5	0
+guards c4 A/A p90 +5.17 +5.26
+group	fixtures	cells	CPU	wall	lower	higher
+guards:overall	18	54	+0.51%	+0.19%	1	0
+api:is_match	18	18	+0.22%	+0.06%	1	0
+suite:varied	8	24	+0.37%	-0.45%	0	0
+cyrillic	4	12	+1.56%	+0.68%	0	0
+api:match_ids_into	18	18	+1.36%	+1.83%	0	0
+api:find	18	18	-0.05%	-1.30%	0	0
+ascii	4	12	+1.24%	+0.89%	0	0
+mixed	2	6	-1.81%	-2.31%	0	0
+han	2	6	+0.22%	-0.92%	0	0
+suite:varied-holdout	4	12	+1.25%	+0.84%	0	0
+suite:corpus-dev	3	9	-0.02%	+0.98%	1	0
+bank	2	6	+0.97%	+1.05%	0	0
+en	2	6	-0.07%	-2.69%	0	0
+zh	2	6	-0.29%	+3.57%	1	0
+suite:corpus-holdout	3	9	+0.43%	+0.25%	0	0
+flag	varied/cyrillic-compound-32/match_ids_into	0	+12.09%	+6.38%
+family c4 A/A p90 +5.03 +6.86
+group	fixtures	cells	CPU	wall	lower	higher
+family:overall	54	162	-10.63%	-10.92%	45	6
+api:match_ids_into	54	54	-13.64%	-13.89%	20	2
+suite:external	54	162	-10.63%	-10.92%	45	6
+shape:miss	6	18	+0.51%	+0.43%	0	1
+kind:join-pair	9	27	-15.15%	-15.75%	8	0
+shape:cross	6	18	-8.70%	-9.83%	6	2
+kind:join-rewind	9	27	-10.05%	-10.20%	8	1
+api:is_match	54	54	-14.72%	-15.33%	19	3
+kind:join-overlap	9	27	-21.75%	-22.34%	12	0
+shape:short	6	18	+1.28%	+1.14%	1	0
+kind:join-extended	9	27	-2.99%	-2.73%	3	0
+shape:sparse	6	18	+0.67%	+0.70%	0	0
+shape:repeat	6	18	-33.93%	-34.14%	14	0
+shape:late	6	18	-6.54%	-6.63%	2	1
+api:find	54	54	-3.08%	-3.04%	6	1
+shape:front	6	18	-11.68%	-11.73%	10	0
+kind:join-triple	9	27	-12.73%	-13.14%	9	0
+shape:partial	6	18	-4.68%	-4.70%	2	0
+kind:join-long	9	27	+0.76%	+0.65%	5	5
+shape:immediate	6	18	-25.24%	-25.95%	10	2
+flag	external/join-long-miss/is_match	1	+27.17%	+25.58%
+flag	external/join-long-cross/match_ids_into	1	+9.78%	+9.83%
+flag	external/join-long-immediate/is_match	1	+8.97%	+8.90%
+flag	external/join-rewind-short/match_ids_into	0	+15.57%	+14.54%
+flag	external/join-rewind-late/find	1	+11.55%	+11.59%
+flag	external/join-long-cross/is_match	1	+11.59%	+11.72%
+flag	external/join-long-immediate/find	0	+22.25%	+22.58%
+flag	external/join-triple-short/match_ids_into	0	+13.42%	+13.45%
+flag	external/join-long-immediate/match_ids_into	1	+15.61%	+14.42%
+proof c4 A/A p90 +5.27 +6.86
+group	fixtures	cells	CPU	wall	lower	higher
+proof:overall	27	81	-4.61%	-4.67%	12	2
+api:is_match	27	27	-15.39%	-15.59%	12	0
+suite:external	27	81	-4.61%	-4.67%	12	2
+shape:sparse	3	9	+0.83%	+1.18%	0	0
+kind:multi-4	9	27	-3.82%	-3.88%	4	0
+shape:short	3	9	+0.72%	+0.62%	0	0
+api:match_ids_into	27	27	+1.42%	+1.39%	0	2
+shape:front	3	9	-7.88%	-7.87%	3	0
+kind:multi-16	9	27	-4.70%	-4.91%	4	1
+shape:late	3	9	+1.42%	+1.40%	0	0
+kind:multi-48	9	27	-5.31%	-5.21%	4	1
+shape:immediate	3	9	-14.08%	-14.08%	3	0
+api:find	27	27	+1.15%	+1.23%	0	0
+shape:cross	3	9	-5.02%	-5.69%	3	0
+shape:miss	3	9	+1.17%	+1.08%	0	0
+shape:repeat	3	9	-16.04%	-16.14%	3	2
+shape:partial	3	9	-0.58%	-0.45%	0	0
+flag	external/multi-4-late/match_ids_into	0	+16.95%	+17.20%
+flag	external/multi-48-repeat/match_ids_into	1	+10.56%	+10.54%
+flag	external/multi-16-repeat/match_ids_into	1	+8.62%	+8.58%
+bursts c4 A/A p90 +7.14 +7.15
+group	fixtures	cells	CPU	wall	lower	higher
+bursts:overall	10	50	+1.78%	+1.85%	1	2
+api:find_all_into	10	10	-1.72%	-1.83%	1	0
+suite:external	10	50	+1.78%	+1.85%	1	2
+shape:sparse	1	5	-0.89%	-2.18%	0	0
+kind:bursts-48	9	45	+2.09%	+2.11%	1	2
+api:find_any	10	10	+4.55%	+4.85%	0	0
+api:find	10	10	+3.82%	+2.57%	0	1
+api:is_match	10	10	+0.97%	+1.05%	0	0
+shape:burst	1	5	-0.94%	-0.41%	0	0
+kind:bursts-48-mid	1	5	-0.94%	-0.41%	0	0
+shape:early	1	5	+0.05%	-1.22%	0	0
+shape:middle	1	5	+0.16%	-0.40%	1	0
+shape:dense	1	5	-0.47%	+0.86%	0	0
+shape:front	1	5	+1.99%	+1.98%	0	0
+api:match_ids_into	10	10	+1.42%	+2.74%	0	1
+shape:rewind	1	5	+1.10%	+4.01%	0	0
+shape:steady	1	5	+3.13%	+3.16%	0	0
+shape:partial	1	5	+11.50%	+11.54%	0	2
+shape:edge	1	5	+2.77%	+1.84%	0	0
+flag	external/bursts-48-partial/find	1	+34.25%	+34.20%
+flag	external/bursts-48-partial/match_ids_into	1	+14.38%	+14.55%
+decoys c4 A/A p90 +8.31 +8.67
+group	fixtures	cells	CPU	wall	lower	higher
+decoys:overall	21	84	+0.86%	+0.92%	2	4
+api:find_all_into	21	21	+0.91%	+0.33%	1	1
+suite:external	21	84	+0.86%	+0.92%	2	4
+shape:early	3	12	+2.06%	+2.31%	0	1
+kind:place-512	7	28	+1.23%	+1.14%	1	3
+api:find	21	21	+0.42%	-0.50%	0	0
+kind:place-4096	7	28	+0.83%	+1.38%	1	1
+api:match_ids_into	21	21	+2.72%	+4.29%	0	3
+shape:single	3	12	+2.88%	+2.40%	0	2
+kind:place-65536	7	28	+0.53%	+0.25%	0	0
+shape:cluster	3	12	-0.58%	+0.44%	0	0
+shape:none	3	12	-0.19%	-1.03%	1	0
+shape:tail	3	12	+1.82%	+1.20%	0	0
+api:is_match	21	21	-0.58%	-0.35%	1	0
+shape:full	3	12	-1.54%	-1.82%	1	0
+shape:even	3	12	+1.66%	+3.04%	0	1
+flag	external/place-512-single/match_ids_into	1	+11.24%	+11.83%
+flag	external/place-512-single/find_all_into	1	+12.70%	+17.03%
+flag	external/place-512-early/match_ids_into	1	+14.22%	+14.55%
+flag	external/place-4096-even/match_ids_into	1	+20.60%	+44.35%
+scripts c4 A/A p90 +4.34 +5.77
+group	fixtures	cells	CPU	wall	lower	higher
+scripts:overall	24	120	+1.96%	+2.76%	0	12
+api:match_ids_into	24	24	+2.47%	+1.97%	0	2
+suite:external	24	120	+1.96%	+2.76%	0	12
+shape:medium	8	40	+1.98%	+3.64%	0	7
+kind:greek-24	3	15	+2.29%	+3.03%	0	1
+api:find_any	24	24	+2.02%	+3.23%	0	1
+shape:long	8	40	+0.18%	+0.88%	0	0
+kind:arabic-88	3	15	+3.11%	+4.75%	0	2
+shape:short	8	40	+3.76%	+3.80%	0	5
+kind:arabic-24	3	15	+1.77%	+4.64%	0	2
+api:find_all_into	24	24	+3.00%	+3.62%	0	5
+kind:latin-88	3	15	+1.59%	+2.55%	0	0
+api:find	24	24	+0.67%	+2.87%	0	1
+kind:greek-88	3	15	+0.47%	+0.77%	0	0
+kind:hebrew-88	3	15	+3.45%	+3.94%	0	3
+api:is_match	24	24	+1.67%	+2.13%	0	3
+kind:latin-24	3	15	-0.54%	-1.43%	0	0
+kind:hebrew-24	3	15	+3.65%	+4.01%	0	4
+flag	external/arabic-88-long/find_any	0	+12.96%	+10.83%
+flag	external/hebrew-88-short/find_any	0	+15.79%	+9.69%
+flag	external/arabic-24-medium/find_all_into	1	+9.79%	+21.53%
+flag	external/greek-24-medium/find_all_into	1	+12.80%	+23.42%
+flag	external/arabic-24-medium/match_ids_into	1	+8.54%	+8.65%
+flag	external/arabic-88-medium/find_all_into	1	+9.67%	+10.56%
+flag	external/hebrew-88-medium/find_all_into	1	+7.44%	+7.50%
+flag	external/greek-24-short/is_match	0	+12.95%	+11.25%
+flag	external/arabic-88-short/is_match	1	+12.34%	+12.30%
+flag	external/hebrew-24-short/is_match	1	+12.47%	+11.85%
+flag	external/hebrew-24-short/find_any	1	+10.77%	+10.34%
+flag	external/hebrew-24-short/find	1	+14.18%	+17.08%
+flag	external/hebrew-24-medium/find_all_into	1	+8.94%	+8.95%
+flag	external/hebrew-88-medium/match_ids_into	1	+15.68%	+16.39%
+flag	external/hebrew-88-short/is_match	1	+5.82%	+33.38%
+wordchecks c4 A/A p90 +5.91 +6.14
+group	fixtures	cells	CPU	wall	lower	higher
+wordchecks:overall	83	166	-0.50%	-0.62%	11	7
+api:is_match	83	83	+0.24%	+0.14%	5	4
+suite:matrix	83	166	-0.50%	-0.62%	11	7
+cjk	11	22	+1.13%	+1.08%	0	1
+api:match_ids_into	83	83	-1.24%	-1.38%	6	3
+ascii	11	22	+1.42%	+1.05%	0	0
+state	3	6	-3.35%	-2.53%	0	0
+fanout	4	8	-9.77%	-9.93%	2	0
+late	1	2	-4.84%	-4.51%	1	0
+romanize	5	10	+11.79%	+11.66%	0	5
+normalize	14	28	+0.41%	+0.24%	1	0
+tiny	2	4	+0.46%	+0.19%	0	0
+saturation	1	2	+2.37%	+2.75%	0	0
+compound	3	6	-31.29%	-31.62%	6	0
+raw	4	8	+7.05%	+6.01%	0	1
+confusable	1	2	-6.38%	-6.56%	1	0
+mixed	7	14	+1.68%	+1.67%	0	0
+emoji	3	6	-1.28%	-1.37%	0	0
+boundary	1	2	-2.42%	-2.49%	0	0
+delete	3	6	+0.74%	+0.87%	0	0
+views	2	4	+1.91%	+1.92%	0	0
+shared	4	8	+0.91%	+1.12%	0	0
+diacritic	1	2	-2.21%	-2.13%	0	0
+digit	1	2	+0.98%	+1.01%	0	0
+multi	1	2	+0.06%	+0.02%	0	0
+flag	matrix/ascii-proof-edge-miss-64/is_match	0	+30.14%	+30.27%
+flag	matrix/romanize-miss/match_ids_into	1	+18.25%	+18.27%
+flag	matrix/romanize-miss/is_match	1	+29.65%	+29.72%
+flag	matrix/romanize-late/match_ids_into	1	+19.73%	+19.34%
+flag	matrix/normalize-unicode-expanded-late/match_ids_into	0	+17.09%	+12.10%
+flag	matrix/cjk-dict-10000/is_match	1	+8.29%	+8.29%
+flag	matrix/romanize-late/is_match	1	+28.61%	+28.70%
+flag	matrix/romanize-middle/is_match	1	+16.40%	+16.38%
+flag	matrix/raw-sparse-64/match_ids_into	1	+29.64%	+29.75%
+flag	matrix/raw-dense-64/is_match	0	+36.77%	+25.66%
+corpora c4 A/A p90 +6.19 +7.48
+group	fixtures	cells	CPU	wall	lower	higher
+corpora:overall	42	126	+0.23%	+0.14%	0	0
+api:match_ids_into	42	42	-0.16%	-0.32%	0	0
+suite:corpus-dev	21	63	+0.46%	+0.13%	0	0
+suite:corpus-holdout	21	63	+0.01%	+0.14%	0	0
+api:is_match	42	42	+0.31%	+0.37%	0	0
+api:find	42	42	+0.55%	+0.36%	0	0
+flag	corpus-holdout/en-long-literal-4096/is_match	0	+22.64%	+22.69%
