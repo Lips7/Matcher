@@ -81,6 +81,7 @@ impl Filter {
     fn any_tail(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
         match self.scan(patterns, text, true, |hit| ControlFlow::Break(hit.pattern)) {
             ControlFlow::Break(pattern) => Some(pattern),
+            ControlFlow::Continue((_, 0)) => None,
             ControlFlow::Continue((start, _)) => self.index.plain_any(&text[start..]),
         }
     }
@@ -89,6 +90,7 @@ impl Filter {
     fn tail(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
         match self.scan(patterns, text, false, ControlFlow::Break) {
             ControlFlow::Break(hit) => Some(hit),
+            ControlFlow::Continue((_, 0)) => None,
             ControlFlow::Continue((base, _)) => self
                 .index
                 .plain_first(&text[base..])
@@ -169,6 +171,11 @@ impl Filter {
         });
         let pos = match result {
             ControlFlow::Break(Err(value)) => return ControlFlow::Break(value),
+            // The final vector covers every three-byte start. Only an
+            // early stop or a row too short for one vector needs the DFA.
+            ControlFlow::Continue(pos) if pos != 0 => {
+                return ControlFlow::Continue((bytes.len(), 0));
+            }
             ControlFlow::Break(Ok(pos)) | ControlFlow::Continue(pos) => pos,
         };
         ControlFlow::Continue((text.ceil_char_boundary(pos), missing))
