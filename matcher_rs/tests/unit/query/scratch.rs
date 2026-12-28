@@ -218,3 +218,16 @@ fn literal_tiles_keep_the_first_hit_across_empty_views_and_scalar_expansions() {
         assert_eq!(matcher.find(&doc).unwrap().id, 99);
     }
 }
+
+#[test]
+fn largest_occurrence_threshold_saturates_without_wrapping() {
+    let mut count = super::Count {
+        epoch: 1,
+        value: u32::MAX - 1,
+    };
+    assert!(count.increment_until(1, u32::MAX));
+    assert!(!count.increment_until(1, u32::MAX));
+    assert!(count.reached(1, u32::MAX));
+    assert!(!count.increment_until(2, u32::MAX));
+    assert!(!count.reached(2, u32::MAX));
+}

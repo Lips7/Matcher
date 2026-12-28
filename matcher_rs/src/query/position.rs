@@ -655,13 +655,13 @@ impl Bounds {
 #[derive(Default)]
 pub(super) struct SegmentPosition {
     pub(super) first: (usize, usize),
-    count: usize,
-    threshold: usize,
+    count: u32,
+    threshold: u32,
     end: usize,
 }
 
 impl SegmentPosition {
-    pub(super) fn record(&mut self, interval: (usize, usize), threshold: usize) -> bool {
+    pub(super) fn record(&mut self, interval: (usize, usize), threshold: u32) -> bool {
         self.threshold = threshold;
         if self.count == 0 || interval < self.first {
             self.first = interval;

@@ -6,7 +6,7 @@ pub(crate) struct AnchorPlan {
     pub(crate) early_witness: bool,
     terms: Vec<usize>,
     pub(crate) checks: Vec<(usize, Box<str>)>,
-    pub(crate) thresholds: Vec<usize>,
+    pub(crate) thresholds: Vec<u32>,
     rule_offsets: Vec<usize>,
     anchor_offsets: Vec<usize>,
     anchor_rules: Vec<LocalRuleIndex>,

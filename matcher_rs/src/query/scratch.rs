@@ -9,15 +9,15 @@ use crate::{
 #[derive(Default)]
 pub(super) struct Count {
     epoch: u32,
-    value: usize,
+    value: u32,
 }
 
 impl Count {
-    pub(super) fn reached(&self, epoch: u32, threshold: usize) -> bool {
+    pub(super) fn reached(&self, epoch: u32, threshold: u32) -> bool {
         self.epoch == epoch && self.value >= threshold
     }
 
-    pub(super) fn increment_until(&mut self, epoch: u32, threshold: usize) -> bool {
+    pub(super) fn increment_until(&mut self, epoch: u32, threshold: u32) -> bool {
         if self.epoch != epoch {
             self.epoch = epoch;
             self.value = 0;
@@ -198,7 +198,7 @@ impl Scratch {
     }
 
     #[inline]
-    pub(super) fn count(&mut self, fact: usize, threshold: usize) -> bool {
+    pub(super) fn count(&mut self, fact: usize, threshold: u32) -> bool {
         if self.segments.len() <= fact {
             self.segments.resize_with(fact + 1, Count::default);
         }

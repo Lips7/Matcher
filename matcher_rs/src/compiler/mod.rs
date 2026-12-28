@@ -100,13 +100,13 @@ pub(crate) struct Dictionary {
     posting_offsets: Box<[usize]>,
     subscribers: Vec<Subscriber>,
     pub route_slots: Vec<Option<NonZeroUsize>>,
-    pub limits: Vec<usize>,
+    pub limits: Vec<u32>,
     guarded_rules: Option<Vec<Guard>>,
 }
 
 pub(crate) struct Evidence {
     pub fact: usize,
-    pub threshold: usize,
+    pub threshold: u32,
     pub negative: bool,
     pub guard: Guard,
     first_direct: bool,
@@ -145,7 +145,7 @@ struct CompiledSegment {
     edge: usize,
     unique: bool,
     duplicate: bool,
-    threshold: usize,
+    threshold: u32,
     negative: bool,
 }
 

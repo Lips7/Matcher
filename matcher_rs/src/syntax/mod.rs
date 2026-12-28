@@ -126,7 +126,7 @@ pub(crate) type Parsed<'a> = &'a [Segment<'a>];
 
 pub(crate) struct Segment<'a> {
     pub alternatives: Items<Alternative<'a>>,
-    pub threshold: usize,
+    pub threshold: u32,
     pub negative: bool,
 }
 
@@ -191,7 +191,7 @@ impl<'a> Parser<'a> {
                 let veto = |alternatives| Segment {
                     negative: true,
                     alternatives,
-                    threshold: (max + 1) as usize,
+                    threshold: max + 1,
                 };
                 if min == 0 {
                     vetoes.push(veto(alternatives));
@@ -202,7 +202,7 @@ impl<'a> Parser<'a> {
             segments.push(Segment {
                 negative: false,
                 alternatives,
-                threshold: min as usize,
+                threshold: min,
             });
         }
         if segments.len() == start {
