@@ -132,17 +132,12 @@ impl<'a> Projected<'a> {
     // forces a projection, its position also proves that simple ASCII
     // lowercasing is sufficient for the entire preceding prefix.
     pub(crate) fn folded(text: &'a str, buffer: &mut ProjectionBuffer) -> Self {
-        if text.is_ascii() {
-            return Self::new(text);
-        }
-        let Some(suffix) =
-            super::mapping::changed_suffix(text, super::flags::NON_ASCII_NORMALIZE_KEY)
-        else {
+        let Some((prefix, suffix)) = super::folded_parts(text) else {
             return Self::new(text);
         };
-        let offset = text.len() - suffix.len();
+        let offset = prefix.len();
         let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
-        output.push_str(&text[..offset]);
+        output.push_str(prefix);
         output.make_ascii_lowercase();
         append_edits(
             Transform::NONE,

@@ -378,6 +378,7 @@ fn ascii_case_edits_in_utf8_preserve_offsets_until_a_unicode_edit() {
 #[test]
 fn folded_projection_resumes_at_the_first_non_ascii_key() {
     let mut buffer = ProjectionBuffer::default();
+    let mut ids = TextBuffer::default();
     for pad in [
         0, 1, 6, 7, 8, 14, 15, 30, 31, 60, 61, 62, 63, 64, 125, 126, 127, 128, 255, 4095,
     ] {
@@ -386,6 +387,13 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
             let text = format!("{}{}AbC🙂", "Q".repeat(pad), suffix);
             let expected = Transform::NORMALIZE.projected(&text);
             let actual = Projected::folded(&text, &mut buffer);
+            if let Some((prefix, suffix)) = super::super::folded_parts(&text) {
+                let flat = ids.folded(prefix, suffix);
+                assert_eq!(flat, expected.text);
+                ids.recycle(Cow::Owned(flat));
+            } else {
+                assert_eq!(text.to_ascii_lowercase(), expected.text);
+            }
             assert_eq!(actual.text.to_ascii_lowercase(), expected.text);
             if matches!(actual.text, Cow::Owned(_)) {
                 assert_eq!(actual.text, expected.text);

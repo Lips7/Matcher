@@ -78,7 +78,17 @@ pub(crate) const NORMALIZE_ASCII_FOLD_SAFE: bool =
 // a non-ASCII key can expand into nothing but ASCII (e.g. ß to ss).
 #[inline]
 pub(crate) fn only_ascii_case_changes(text: &str) -> bool {
-    text.is_ascii() || !may_change(text, flags::NON_ASCII_NORMALIZE_KEY)
+    folded_parts(text).is_none()
+}
+
+// Everything before the first non-ASCII key needs at most ASCII lowercase.
+#[inline]
+pub(crate) fn folded_parts(text: &str) -> Option<(&str, &str)> {
+    if text.is_ascii() {
+        return None;
+    }
+    let suffix = mapping::changed_suffix(text, flags::NON_ASCII_NORMALIZE_KEY)?;
+    Some((&text[..text.len() - suffix.len()], suffix))
 }
 
 pub(crate) use prefix::{SharedPrefixes, SharedViews};
@@ -93,6 +103,21 @@ pub(crate) struct TextBuffer {
 }
 
 impl TextBuffer {
+    // ID queries do not need the source map built by Projected::folded.
+    pub(crate) fn folded(&mut self, prefix: &str, suffix: &str) -> String {
+        let mut output = self.take(prefix.len() + suffix.len() + 7);
+        output.push_str(prefix);
+        output.make_ascii_lowercase();
+        let mut cursor = 0;
+        for (start, end, value) in mapping::projected_edits(suffix, &mapping::NORMALIZE) {
+            output.push_str(&suffix[cursor..start]);
+            value.append(&mut output);
+            cursor = end;
+        }
+        output.push_str(&suffix[cursor..]);
+        output
+    }
+
     pub(crate) fn take(&mut self, capacity: usize) -> String {
         if capacity > CACHE_BYTES {
             return String::with_capacity(capacity);

@@ -114,7 +114,9 @@ key requires a projected view even when its replacement is entirely ASCII.
 The key check returns the suffix beginning at the first such scalar. The
 projection lowercases the preceding bytes in place after copying them,
 then applies the ordinary edit iterator to the suffix. The copied prefix
-keeps its original offsets. For a first match in a long normalized view,
+keeps its original offsets. Literal ID queries use the same split and
+append the suffix directly to the text buffer without recording spans.
+For a first match in a long normalized view,
 the existing short prefix can settle the answer before that full check.
 Streaming scans already check ASCII when deciding whether to run.
 

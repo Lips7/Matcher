@@ -144,10 +144,22 @@ impl Group {
         mut visit: impl FnMut(LiteralHit<'_>) -> ControlFlow<()>,
     ) {
         let mut scan = |input: &str| {
-            self.search_pipeline(input)
-                .with_literal_view(input, |view| {
-                    self.scan_patterns(view, |pattern, _| visit(self.literal_hit(pattern)))
-                })
+            let mut search = |view: &str| {
+                self.scan_patterns(view, |pattern, _| visit(self.literal_hit(pattern)))
+            };
+            if !self.ascii_folded {
+                return self.search_pipeline(input).with_literal_view(input, search);
+            }
+            let Some((prefix, suffix)) = crate::views::folded_parts(input) else {
+                return search(input);
+            };
+            super::SCRATCH.with_borrow_mut(|scratch| {
+                let buffer = &mut scratch.projection.text;
+                let view = buffer.folded(prefix, suffix);
+                let result = search(&view);
+                buffer.recycle(std::borrow::Cow::Owned(view));
+                result
+            })
         };
         // Only a complete set of proofs can stop at the cut: a match may span it.
         if self.pipeline != Transform::NONE

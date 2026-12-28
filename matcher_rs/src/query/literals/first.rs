@@ -337,9 +337,17 @@ impl Compiled {
             {
                 continue;
             }
-            with_projection(group.search_pipeline(text), text, |view| {
-                visit_first_literal(group, view, &mut best);
-            });
+            if group.ascii_folded {
+                crate::query::SCRATCH.with_borrow_mut(|scratch| {
+                    let view = Projected::folded(text, &mut scratch.projection);
+                    visit_first_literal(group, &view, &mut best);
+                    view.recycle(&mut scratch.projection);
+                });
+            } else {
+                with_projection(group.search_pipeline(text), text, |view| {
+                    visit_first_literal(group, view, &mut best);
+                });
+            }
         }
         best.map(|(range, id)| Match {
             id: rules[id].id(),
