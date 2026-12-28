@@ -356,3 +356,65 @@ fn ascii_delete_all_masks_and_tails() {
         }
     }
 }
+
+#[test]
+fn prefix_filter_never_skips_a_mapped_scalar() {
+    // Check generated membership even if no vector backend is available.
+    const TABLES: &[u8; 256 * 16] =
+        include_bytes!(concat!(env!("OUT_DIR"), "/transform_prefix.bin"));
+    let mut source = String::with_capacity(256);
+    for (code, &mask) in SCALAR_MASK.iter().enumerate() {
+        let mut keys = u16::from_le_bytes(mask);
+        if keys == 0 {
+            continue;
+        }
+        let ch = char::from_u32(code as u32).unwrap();
+        source.clear();
+        let at = code % 128;
+        source.extend(std::iter::repeat_n('a', at));
+        source.push(ch);
+        source.extend(std::iter::repeat_n('a', 128 - at));
+        while keys != 0 {
+            let bit = 1 << keys.trailing_zeros();
+            let bytes = &source.as_bytes()[at..];
+            let mask = TABLES[256 * keys.trailing_zeros() as usize + usize::from(bytes[0])];
+            if ch.is_ascii() {
+                assert_eq!(mask, u8::MAX);
+            } else {
+                let class = (bytes[1] >> 3) & 7;
+                assert_ne!(mask & (1 << class), 0, "{ch:?}, {bit}");
+            }
+            let suffix = untested(&source, bit);
+            assert!(suffix.len() >= source.len() - at, "{ch:?}, {bit}, {at}");
+            keys &= keys - 1;
+        }
+    }
+}
+
+#[test]
+fn prefix_fallback_preserves_edits_and_offsets() {
+    for lead in 0..65 {
+        let text = format!(
+            "{}{}{}{}",
+            "a".repeat(lead),
+            "山вü".repeat(23),
+            "A-臺𝓐🍁".repeat(9),
+            "β".repeat(60)
+        );
+        for mapping in [
+            &NORMALIZE,
+            &DELETE,
+            &VARIANT,
+            &ROMANIZE_WITH_EMOJI,
+            &EMOJI,
+            &CONFUSABLE,
+        ] {
+            let expected = text.char_indices().filter_map(|(i, ch)| {
+                mapping
+                    .replacement(ch)
+                    .map(|value| (i, i + ch.len_utf8(), value))
+            });
+            assert!(edits(&text, mapping).eq(expected));
+        }
+    }
+}

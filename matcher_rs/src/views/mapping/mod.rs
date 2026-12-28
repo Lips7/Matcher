@@ -164,8 +164,31 @@ fn scalar_mask(ch: char) -> u16 {
     u16::from_le_bytes(SCALAR_MASK[ch as usize])
 }
 
+#[cfg(any(
+    target_arch = "x86",
+    target_arch = "x86_64",
+    all(target_arch = "aarch64", target_feature = "neon")
+))]
+mod prefix;
+
+// Keep all untested scalars, including those beyond a dense block.
+#[inline]
+fn untested(text: &str, _bits: u16) -> &str {
+    #[cfg(any(
+        target_arch = "x86",
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", target_feature = "neon")
+    ))]
+    if text.len() >= 128 && _bits.is_power_of_two() {
+        return &text[prefix::skip(text, _bits)..];
+    }
+    text
+}
+
 pub(crate) fn may_change(text: &str, bits: u16) -> bool {
-    text.chars().any(|ch| scalar_mask(ch) & bits != 0)
+    untested(text, bits)
+        .chars()
+        .any(|ch| scalar_mask(ch) & bits != 0)
 }
 
 // Scalar folds and projected edits consume the same ordered mappings.
@@ -478,15 +501,14 @@ pub(super) fn edits<'a>(
     } else {
         (0, text.len())
     };
-    // Each skipped block is ASCII, so both offsets are UTF-8 boundaries.
-    text[left..right]
-        .char_indices()
-        .filter_map(move |(start, ch)| {
-            let start = left + start;
-            stage
-                .replacement(ch)
-                .map(|value| (start, start + ch.len_utf8(), value))
-        })
+    let rest = untested(&text[left..right], stage.keys.bits());
+    let left = right - rest.len();
+    rest.char_indices().filter_map(move |(start, ch)| {
+        let start = left + start;
+        stage
+            .replacement(ch)
+            .map(|value| (start, start + ch.len_utf8(), value))
+    })
 }
 
 pub(super) fn transform_with(

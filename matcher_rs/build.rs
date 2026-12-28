@@ -164,6 +164,25 @@ fn main() {
         }
         fs::write(out.join(format!("{name}.values")), values).unwrap();
     }
+    // For each transform, classify the UTF-8 lead byte and the top three
+    // payload bits of its successor. ASCII keys ignore the following byte.
+    let mut prefixes = [[0u8; 256]; u16::BITS as usize];
+    for (code, &keys) in scalar_mask.iter().enumerate().filter(|&(_, m)| *m != 0) {
+        let ch = char::from_u32(code as u32).unwrap();
+        let mut bytes = [0; 4];
+        ch.encode_utf8(&mut bytes);
+        let class = if ch.is_ascii() {
+            u8::MAX
+        } else {
+            1 << ((bytes[1] & 63) >> 3)
+        };
+        for (bit, table) in prefixes.iter_mut().enumerate() {
+            if keys & (1 << bit) != 0 {
+                table[bytes[0] as usize] |= class;
+            }
+        }
+    }
+    fs::write(out.join("transform_prefix.bin"), prefixes.as_flattened()).unwrap();
     fs::write(
         out.join("transform_scalar_mask.bin"),
         scalar_mask

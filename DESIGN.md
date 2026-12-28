@@ -28,6 +28,13 @@ or materialize a projection that maps hits back to the original UTF-8 bytes.
 [ASCII dispatch](matcher_rs/src/views/ascii/mod.rs) selects a supported kernel.
 The transform map determines which bytes may be removed.
 
+For a single transform bit, the compiler generates a prefix table keyed by
+the UTF-8 lead byte and the upper three payload bits of its next byte. ASCII
+keys cover every successor. AVX-512 VBMI and NEON use this table to skip
+unchanged prefixes. Each candidate still gets an exact scalar lookup.
+A dense block or unsupported backend resumes the scalar walk at the first
+untested character.
+
 ## Compile once per dictionary
 
 ```mermaid
