@@ -424,3 +424,27 @@ Callgrind can expose a different instruction set to runtime dispatch. Check
 the selected backend before interpreting an instruction delta as a change
 to the native scan. For instance, hiding AVX-512 can affect filter eligibility
 as well as the width of a vector.
+
+### Comparing execution paths
+
+A batch revision can improve on the previous batch method and still cost
+more than collecting the same results row by row. To measure this gap,
+first run a separate pilot with one baseline executable on both sides.
+Use `@rows,batch:SIZE` and a matching `@rows,rows:SIZE` control with at
+least two fresh pairs. Freeze a reference path per cell before measuring
+a candidate.
+
+```sh
+python3 scripts/perf/native_report.py pilot.tsv --control pilot-aa.tsv --references plan
+python3 scripts/perf/native_pair.py "$BASE_PROFILE" "$BASE_PROFILE" drift.tsv \
+    --pairs 3 $(cat plan/control.txt)
+python3 scripts/perf/native_pair.py "$BASE_PROFILE" "$NEW_PROFILE" results.tsv \
+    --pairs 3 $(cat plan/samples.txt)
+python3 scripts/perf/native_report.py results.tsv --control drift.tsv
+```
+
+The reference uses rows only where all pilot pairs show lower costs on
+both clocks beyond control drift. Otherwise it uses the baseline batch
+method. The candidate always uses batch. Only the new samples contribute
+to the reported gap. The selection is specific to the pilot inputs. Keep
+the ordinary batch comparison and evaluate on separate text as well.

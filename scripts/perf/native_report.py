@@ -83,29 +83,66 @@ def drift(cells):
     return tuple(sorted(map(abs, column))[rank] for column in zip(*values))
 
 
+def direction(pairs, noise):
+    """Return -1 for a repeatable reduction, 1 for an increase and 0 otherwise."""
+    if all(c < -noise[0] and w < -noise[1] for c, w in pairs):
+        return -1
+    if all(c > noise[0] and w > noise[1] for c, w in pairs):
+        return 1
+    return 0
+
+
 def summarize(cells, noise):
     fixtures = defaultdict(list)
     faster = slower = 0
     for cell, pairs in cells.items():
         fixture = cell.rsplit("/", 1)[0]
         fixtures[fixture].append(tuple(map(statistics.median, zip(*pairs))))
-        faster += all(c < -noise[0] and w < -noise[1] for c, w in pairs)
-        slower += all(c > noise[0] and w > noise[1] for c, w in pairs)
+        change = direction(pairs, noise)
+        faster += change < 0
+        slower += change > 0
     means = [tuple(map(statistics.mean, zip(*values))) for values in fixtures.values()]
     cpu, wall = map(statistics.mean, zip(*means))
     return len(fixtures), len(cells), math.expm1(cpu), math.expm1(wall), faster, slower
+
+
+def references(control, pilot):
+    """Choose which base path a fresh batch run should try to beat."""
+    if set(control) != {cell.replace("@rows,batch:", "@rows,rows:") for cell in pilot}:
+        raise ValueError("expected a rows,rows control matching the rows,batch pilot")
+    noise = drift(control)
+    selected = []
+    for cell, pairs in pilot.items():
+        query, _, size = cell.partition("@rows,batch:")
+        if (not query.rsplit("/", 1)[-1].startswith("batch_")
+                or not size.isdecimal() or int(size) < 1 or len(pairs) < 2):
+            raise ValueError("use batch queries @rows,batch:SIZE and at least two pairs")
+        # Always retain the incumbent batch method when the pilot is inconclusive.
+        mode = "rows" if direction(pairs, noise) > 0 else "batch"
+        selected.append((f"{query}@{mode},{mode}:{size}", f"{query}@{mode},batch:{size}"))
+    return selected
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("samples", type=Path)
     parser.add_argument("--control", type=Path, required=True)
+    parser.add_argument("--references", type=Path, metavar="NEW_DIR",
+                        help="write control.txt and samples.txt for fresh measurements "
+                             "against the preferred baseline path per cell")
     args = parser.parse_args()
     plan = {}
-    noise = drift(read(args.control, plan=plan))
+    control = read(args.control, plan=plan)
+    samples = read(args.samples, plan=plan)
+    if args.references:
+        selected = references(control, samples)
+        args.references.mkdir()
+        for name, column in zip(("control", "samples"), zip(*selected)):
+            (args.references / f"{name}.txt").write_text("\n".join(column) + "\n")
+    noise = drift(control)
     print(f"A/A p90 factors\tCPU {math.exp(noise[0]):.4f}\twall {math.exp(noise[1]):.4f}")
     groups = defaultdict(dict)
-    for cell, pairs in read(args.samples, plan=plan).items():
+    for cell, pairs in samples.items():
         groups[cell.split("/", 1)[0]][cell] = pairs
     print("suite\tcases\tcells\tCPU cost\twall cost\tlower\thigher\tother")
     for suite, cells in sorted(groups.items()):

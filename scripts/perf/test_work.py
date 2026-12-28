@@ -123,6 +123,25 @@ class NativeWorkTests(unittest.TestCase):
 
 
 class NativeReportTests(unittest.TestCase):
+    def test_reference_requires_a_clear_pilot_win_for_rows(self):
+        pilot = {
+            "s/a/batch_find@rows,batch:8": [(0.2, 0.3), (0.3, 0.2)],
+            "s/b/batch_find@rows,batch:8": [(0.2, 0.3), (0.3, 0.09)],
+            "s/c/batch_find@rows,batch:8": [(-0.2, -0.3), (-0.3, -0.2)],
+        }
+        control = {key.replace("rows,batch", "rows,rows"): [(0.1, 0.1)] * 2 for key in pilot}
+        self.assertEqual(native_report.references(control, pilot), [
+            ("s/a/batch_find@rows,rows:8", "s/a/batch_find@rows,batch:8"),
+            ("s/b/batch_find@batch,batch:8", "s/b/batch_find@batch,batch:8"),
+            ("s/c/batch_find@batch,batch:8", "s/c/batch_find@batch,batch:8"),
+        ])
+        with self.assertRaises(ValueError):
+            native_report.references(pilot, pilot)
+        with self.assertRaises(ValueError):
+            native_report.references(control, control)
+        with self.assertRaises(ValueError):
+            native_report.references(control, {k: v[:1] for k, v in pilot.items()})
+
     def test_aliases_do_not_outweigh_another_fixture(self):
         cells = {"suite/a/one": [(-1, -1)], "suite/a/two": [(-1, -1)],
                  "suite/b/one": [(1, 1)]}
