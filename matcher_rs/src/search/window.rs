@@ -51,6 +51,28 @@ fn bit(x: u32) -> u32 {
     1 << ((x >> 24) & 31)
 }
 
+impl Entry {
+    #[inline(always)]
+    fn verify(&self, patterns: Patterns<'_>, bytes: &[u8], pos: usize, x: u32) -> Option<Hit> {
+        let id = self.pattern as usize;
+        let len = self.len as usize;
+        let start = pos.checked_sub(self.offset as usize)?;
+        if len == 3 {
+            if x & 0xff_ffff != self.bytes {
+                return None;
+            }
+        } else if x != self.bytes
+            || len > bytes.len() - start
+            || (len > 4 && edges(&bytes[start..start + len]) != self.edges)
+            || (len > 8
+                && !bytes[start..].starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
+        {
+            return None;
+        }
+        Some(Hit::new(start, start + len, id))
+    }
+}
+
 impl Windows {
     pub(crate) fn build(words: &[&str], index: Option<&Index>) -> Option<Self> {
         // Split dictionaries can always use scalar windows. A selective
@@ -155,7 +177,15 @@ impl Windows {
         Some(index)
     }
 
-    // Only complete SIMD blocks are probed. A scalar tail may still match.
+    // Keep the scalar scan for small inputs with an immediate candidate.
+    // The first probe only chooses a scanner. Both start at byte zero.
+    #[inline]
+    fn use_vector(&self, backend: super::simd::Backend, bytes: &[u8]) -> bool {
+        bytes.len() >= 64
+            || (bytes.len() >= 32 && backend.masked_loads() && !self.candidate(load(bytes)))
+    }
+
+    // A scalar tail may still match after the vector probes.
     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
         self.pairs.as_ref().is_some_and(|p| {
             p.backend
@@ -209,38 +239,22 @@ impl Windows {
                 return Err(text.ceil_char_boundary(pos.saturating_sub(self.max_offset)));
             }
             for e in bucket {
-                let id = e.pattern as usize;
-                let len = e.len as usize;
-                let Some(start) = pos.checked_sub(e.offset as usize) else {
-                    continue;
-                };
-                if len == 3 {
-                    if x & 0xff_ffff != e.bytes {
-                        continue;
-                    }
-                } else if x != e.bytes
-                    || len > bytes.len() - start
-                    || (len > 4 && edges(&bytes[start..start + len]) != e.edges)
-                    || (len > 8
-                        && !bytes[start..]
-                            .starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
-                {
-                    continue;
+                if let Some(hit) = e.verify(patterns, bytes, pos, x) {
+                    *limit = emit(hit);
                 }
-                *limit = emit(Hit::new(start, start + len, id));
             }
             Ok(())
         };
         let mut pos = 0;
         let mut limit = usize::MAX;
-        if let Some(pairs) = &self.pairs
-            && bytes.len() >= 64
+        // Witnesses have already tried the vector path in any().
+        if !witness
+            && let Some(pairs) = &self.pairs
+            && self.use_vector(pairs.backend, bytes)
         {
             use std::ops::ControlFlow;
             const STEP: usize = 12;
-            // A witness can switch to parallel DFA lanes as soon as
-            // candidates cluster. Ordered queries allow more slack.
-            let slack = if witness { 2 } else { 8 } * STEP;
+            let slack = 8 * STEP;
             let mut until = 0usize;
             pos = match pairs.backend.scan(&pairs.tables, bytes, |at, _| {
                 until = until.max(at) + STEP;
@@ -295,6 +309,65 @@ impl Windows {
             }
         }
         Ok(())
+    }
+
+    // A witness may be returned as soon as its anchor is verified.
+    // Charge each bucket entry one check and each empty bucket one
+    // lookup. On a burst, leave the unverified anchor and all possible
+    // starts containing it for the fallback scanner.
+    #[inline(never)]
+    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Result<Option<usize>, usize> {
+        use std::ops::ControlFlow;
+        const STEP: usize = 12;
+        let bytes = text.as_bytes();
+        if let Some(pairs) = &self.pairs
+            && self.use_vector(pairs.backend, bytes)
+        {
+            // Settle a probable immediate match without the vector setup.
+            if bytes.len() >= 64 {
+                let x = load(bytes);
+                if self.candidate(x) {
+                    for entry in self.bucket(x).iter().take(2) {
+                        if let Some(hit) = entry.verify(patterns, bytes, 0, x) {
+                            return Ok(Some(hit.pattern));
+                        }
+                    }
+                }
+            }
+            let mut until = 0;
+            let scan = pairs.backend.scan(&pairs.tables, bytes, |pos, _| {
+                let x = load(&bytes[pos..]);
+                let bucket = self.bucket(x);
+                until = until.max(pos) + STEP * bucket.len().max(1);
+                if until > pos + 2 * STEP {
+                    return ControlFlow::Break(Err(
+                        text.ceil_char_boundary(pos.saturating_sub(self.max_offset))
+                    ));
+                }
+                for e in bucket {
+                    if let Some(hit) = e.verify(patterns, bytes, pos, x) {
+                        return ControlFlow::Break(Ok(Some(hit.pattern)));
+                    }
+                }
+                ControlFlow::Continue(())
+            });
+            match scan {
+                ControlFlow::Break(result) => return result,
+                ControlFlow::Continue(pos) => {
+                    // The vector scan covers every four-byte anchor.
+                    // Only the final triple is outstanding.
+                    debug_assert_eq!(pos + 3, bytes.len());
+                    let x = load_three(&bytes[pos..]);
+                    return Ok(self
+                        .bucket(x)
+                        .iter()
+                        .find(|e| e.len == 3 && x == e.bytes)
+                        .map(|e| e.pattern as usize));
+                }
+            }
+        }
+        self.first(patterns, text, true)
+            .map(|hit| hit.map(|h| h.pattern))
     }
 
     // A competing anchor must be at or before best.start + max_offset.

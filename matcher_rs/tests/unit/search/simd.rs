@@ -11,6 +11,9 @@ fn compare<P: Probe>(backend: Backend, probe: &P, bytes: &[u8]) {
         .continue_value()
         .unwrap();
     assert!(tail <= bytes.len() && bytes.len() - tail < 64 + P::EXTRA);
+    if backend.masked_loads() {
+        assert_eq!(tail, bytes.len().saturating_sub(P::EXTRA));
+    }
     if tail != 0 {
         assert_eq!(tail + P::EXTRA, bytes.len());
     }
@@ -24,6 +27,9 @@ fn compare<P: Probe>(backend: Backend, probe: &P, bytes: &[u8]) {
         (16, 1) => scan::<Scalar<16, 1>, _, _>(probe, covered, collect),
         (16, _) => scan::<Scalar<16>, _, _>(probe, covered, collect),
         (32, 1) => scan::<Scalar<32, 1>, _, _>(probe, covered, collect),
+        (64, super::VBMI_MULTIPLIER) => {
+            scan::<Scalar<64, { super::VBMI_MULTIPLIER }>, _, _>(probe, covered, collect)
+        }
         (64, _) => scan::<Scalar<64>, _, _>(probe, covered, collect),
         _ => unreachable!(),
     };
@@ -64,6 +70,24 @@ fn available_scanners_preserve_bucket_bits_order_and_tails() {
                 compare(backend, &pairs, bytes);
                 compare(backend, &prefix, bytes);
             }
+        }
+    }
+}
+
+#[test]
+fn all_active_lanes_stop_at_the_last_complete_start() {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    let backends = Backend::supported();
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    let backends = Backend::detect().into_iter();
+    for backend in backends {
+        for len in 0..=133 {
+            // All valid starts pass and synthetic zeros would also pass
+            // the pair and nibble filters. Padding cannot reach the visitor.
+            let bytes = vec![0x80; len].into_boxed_slice();
+            compare(backend, &[[[255; 16]; 2]; 3], &bytes);
+            compare(backend, &[[255; 64]; 6], &bytes);
+            compare(backend, &[[255; 64]; 2], &bytes);
         }
     }
 }

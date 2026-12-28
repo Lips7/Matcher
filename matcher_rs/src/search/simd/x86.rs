@@ -42,9 +42,15 @@ impl Backend {
         matches!(self.0, Width::Avx2).then_some(Self(Width::Avx2Slim))
     }
 
+    #[inline]
+    pub(in crate::search) fn masked_loads(self) -> bool {
+        matches!(self.0, Width::Vbmi)
+    }
+
     pub(in crate::search) fn multiplier(self) -> u8 {
         match self.0 {
             Width::Avx2 | Width::Avx2Slim => 1,
+            Width::Vbmi => super::VBMI_MULTIPLIER,
             _ => super::MULTIPLIER,
         }
     }
@@ -80,7 +86,8 @@ impl Backend {
 macro_rules! kernel {
     ($name:ident, $feature:literal, $v:ty, $lanes:literal,
      $splat:ident, $hash:expr, $and:ident, $shr:ident,
-     $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr) => {
+     $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr
+     $(, $masked_load:ident, $masked_move:ident)?) => {
         #[target_feature(enable = $feature)]
         unsafe fn $name<const SLIM: bool, B>(
             probe: &impl Probe,
@@ -96,6 +103,25 @@ macro_rules! kernel {
                     // SAFETY: the checked slice holds the entire unaligned vector.
                     Self(unsafe { bytes[..$lanes].as_ptr().cast::<$v>().read_unaligned() })
                 }
+                $(
+                #[inline(always)]
+                fn partial<P: Probe>(probe: &P, bytes: &[u8]) -> Option<Self> {
+                    let n = bytes.len().checked_sub(P::EXTRA)?;
+                    if !(1..64).contains(&n) {
+                        return None;
+                    }
+                    let active = (1u64 << n) - 1;
+                    let result = probe.candidates(|i| {
+                        let slice = &bytes[i..][..n];
+                        // SAFETY: only the first n lanes are enabled and
+                        // the checked slice contains exactly those bytes.
+                        Self(unsafe { $masked_load(active, slice.as_ptr().cast()) })
+                    });
+                    // SAFETY: this block is local to the detected ISA.
+                    // Padding cannot contribute candidates outside the slice.
+                    Some(Self(unsafe { $masked_move(active, result.0) }))
+                }
+                )?
                 #[inline(always)]
                 fn and(self, other: Self) -> Self {
                     // SAFETY: this block is local to the detected ISA.
@@ -211,12 +237,14 @@ kernel!(
     __m512i,
     64,
     _mm512_set1_epi8,
-    |x, y| _mm512_sub_epi8(_mm512_sub_epi8(x, y), _mm512_add_epi8(y, y)),
+    |x, y| _mm512_sub_epi8(x, _mm512_add_epi8(y, y)),
     _mm512_and_si512,
     _mm512_srli_epi16,
     _mm512_shuffle_epi8,
     |t: &[u8; 16]| _mm512_broadcast_i32x4(_mm_loadu_si128(t.as_ptr().cast())),
     |t, x, _| _mm512_permutexvar_epi8(x, t),
     |x, y| _mm512_movm_epi8(_mm512_cmpeq_epi8_mask(x, y)),
-    |v| _mm512_cmpneq_epi8_mask(v, _mm512_setzero_si512())
+    |v| _mm512_cmpneq_epi8_mask(v, _mm512_setzero_si512()),
+    _mm512_maskz_loadu_epi8,
+    _mm512_maskz_mov_epi8
 );

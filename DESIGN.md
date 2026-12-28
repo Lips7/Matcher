@@ -176,9 +176,13 @@ per literal by trigram frequency and bucket size. For anchor `abcd`, the
 [byte-pair filter](matcher_rs/src/search/window/pairs.rs) intersects bucket
 masks for `ab`, `bc`, `ca`, `cd` and `db`. A match must keep its bucket bit
 in every mask. Triples reserve a bit that accepts any fourth byte.
-NEON indexes by `x + 13y`, AVX2 by `x + y`, and the remaining backends
-by `x - 3y`, modulo the row count. Collisions only add candidates.
-The compiler sums the products of the five mask densities per bucket.
+NEON indexes by `x + 13y`, AVX2 by `x + y`, VBMI by `x - 2y` and
+SSSE3 and Wasm by `x - 3y`, modulo the row count. VBMI also tests `da`.
+It assigns one anchor per available bucket each round, preferring
+buckets where some of the required bits are already set. All eight
+buckets are available when the dictionary has no triples. Collisions
+only add candidates. The compiler sums the products of the mask
+densities per bucket.
 It requires an estimate below 1/48 and checks actual probe density
 during the scan. The compiler counts entries as it chooses anchors, then
 places them in contiguous buckets in a single pass. Scalar windows check
@@ -192,8 +196,16 @@ two shuffles and a blend per pair. Both loops test for an empty intersection
 before extracting candidate positions. The CPU and table layout are fixed
 before scanning.
 
-Exact verification preserves the first span per ID. Earliest-match queries
-also account for the largest anchor offset.
+For a short block, VBMI masks every load to the number of complete
+starts and suppresses padding before visiting candidates. A pair filter
+can use this path from 32 bytes when the first anchor is unlikely to
+match. Other backends keep their full-block paths.
+
+Boolean and arbitrary-ID queries can return on the first verified
+anchor. The vector loop limits verification work in dense runs and
+leaves only a possible final triple after a complete miss. An
+earliest-match query also accounts for the largest anchor offset.
+Exhaustive queries preserve the first span per ID.
 Each entry caches the first and last four bytes, enough to verify literals
 up to eight bytes without fetching the dictionary text. A dictionary sample
 estimates verification cost. If local candidate density exceeds the budget,

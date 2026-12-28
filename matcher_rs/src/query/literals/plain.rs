@@ -187,33 +187,23 @@ fn derive_results<T: Copy>(
 
 impl PackedRules {
     #[inline(always)]
-    pub(super) fn window_first(
-        &self,
-        text: &str,
-        goal: WindowGoal,
-    ) -> Result<Option<crate::search::Hit>, usize> {
-        self.windows(text, goal).ok_or(0usize)?.first(
-            self.patterns(),
-            text,
-            matches!(goal, WindowGoal::Any),
-        )
+    pub(super) fn window_first(&self, text: &str) -> Result<Option<crate::search::Hit>, usize> {
+        self.windows(text, WindowGoal::First)
+            .ok_or(0usize)?
+            .first(self.patterns(), text, false)
     }
 
     // Existence and witness queries need the same proof. Only the
     // witness query has to translate a pattern number to a rule ID.
     #[inline]
     pub(crate) fn any_pattern<const PROBED: bool>(&self, text: &str) -> Option<usize> {
-        if !PROBED
-            && text.len() >= crate::search::MIN_BLOCK_BYTES
-            && let PlainIndex::Search { index, .. } = &self.scan
-            && self.vectorized()
-            && let Some(id) = index.probe_any(text)
-        {
-            return Some(id);
-        }
-        let text = match self.window_first(text, WindowGoal::Any) {
-            Ok(hit) => return hit.map(|h| h.pattern),
-            Err(base) => &text[base..],
+        let text = if let Some(w) = self.windows(text, WindowGoal::Any) {
+            match w.any(self.patterns(), text) {
+                Ok(hit) => return hit,
+                Err(base) => &text[base..],
+            }
+        } else {
+            text
         };
         match &self.scan {
             PlainIndex::Split(s) => s.any(self.patterns(), text),

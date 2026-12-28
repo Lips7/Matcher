@@ -38,7 +38,7 @@ impl Filter {
         }))
     }
 
-    // Only complete SIMD blocks are probed. A scalar tail may still match.
+    // A scalar tail may still match after the vector probes.
     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
         self.backend
             .scan(&self.tables, bytes, |_, _| ControlFlow::Break(()))
@@ -123,8 +123,8 @@ impl Filter {
         });
     }
 
-    // Process only complete vectors. Return the first untested start for
-    // the DFA, including when repeated false positives make it cheaper.
+    // Return the first untested start for the DFA if the filter cannot
+    // cover an input or too many candidates require verification.
     fn scan<B>(
         &self,
         patterns: Patterns<'_>,

@@ -4,7 +4,7 @@ use super::PREFIX_BYTES;
 use crate::query::stream::Goal;
 use crate::{
     Match,
-    compiler::{Compiled, Group, PlainIndex, WindowGoal},
+    compiler::{Compiled, Group, PlainIndex},
     search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
     views::{Projected, Transform},
 };
@@ -227,20 +227,18 @@ impl Compiled {
 
     pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
         if let Some(rules) = self.plain_rules() {
-            let hit = rules
-                .window_first(text, WindowGoal::First)
-                .unwrap_or_else(|base| {
-                    let text = &text[base..];
-                    let mut h = match &rules.scan {
-                        PlainIndex::Split(s) => s.first(rules.patterns(), text),
-                        PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
-                        PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
-                        PlainIndex::Search { index, .. } => index.plain_first(text),
-                    }?;
-                    h.start += base;
-                    h.end += base;
-                    Some(h)
-                });
+            let hit = rules.window_first(text).unwrap_or_else(|base| {
+                let text = &text[base..];
+                let mut h = match &rules.scan {
+                    PlainIndex::Split(s) => s.first(rules.patterns(), text),
+                    PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
+                    PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
+                    PlainIndex::Search { index, .. } => index.plain_first(text),
+                }?;
+                h.start += base;
+                h.end += base;
+                Some(h)
+            });
             return hit.map(|hit| Match {
                 id: rules.id(hit.pattern),
                 start: hit.start,
