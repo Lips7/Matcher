@@ -131,7 +131,12 @@ the original scanner resumes at the first UTF-8 boundary at or after the
 unchecked anchor minus the largest offset. The ID bitmap suppresses duplicates
 in the overlap.
 
-When one DFA covers a long input, [six lanes](matcher_rs/src/search/lanes.rs)
+An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src/search/lanes.rs)
+as soon as a lane accepts. Each end belongs to one lane, including hits
+spanning a split. When the caller needs ordered ranges, it drains hits in
+source order instead.
+
+When one DFA covers a long input, six lanes
 scan equal-width slices. Overlap covers at least the longest pattern minus
 one byte and absorbs the division remainder. A witness can come from any
 lane. Exhaustive queries assign each end to the first lane covering it.
@@ -148,8 +153,9 @@ can resume with the split scanners.
 
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
 transition bytes to select a finder, DFA or double array. The DFA builder
-counts distinct prefixes and rounds the compressed alphabet to a power of
-two before allocating rows. Packed dictionaries of 2–16 literals without a
+counts distinct prefixes and budgets for a power-of-two alphabet. The actual
+transition rows use the exact class count, rounded only to the block boundary
+when sharing blocks. Packed dictionaries of 2–16 literals without a
 selective byte filter can use a [three-byte nibble filter](matcher_rs/src/search/filter.rs).
 It verifies candidates and resumes DFA scanning at the first untested start
 if too many survive. For words beginning with two three-byte UTF-8 scalars,
@@ -190,7 +196,21 @@ flowchart TD
 For [packed literals](matcher_rs/src/query/literals/plain.rs), `is_match` and
 `find_any` share a witness search. Only `find_any` translates the pattern to a
 rule ID. Exhaustive queries share a scan because each literal has fixed width
-and its first end gives its first start. Counted rules still need every hit.
+and its first end gives its first start. When the scan owns a complete suffix
+chain, it can stop at the first previously delivered pattern. Counted rules
+still need every hit.
+
+A [self-contained mask](matcher_rs/src/compiler/masked.rs) can settle a small
+group without preparing shared evidence. When every term survives the
+transform, a raw hit may already prove a rule without vetoes. A potential
+veto still needs the transformed view unless the input was unchanged.
+
+A [shared scan](matcher_rs/src/query/position.rs) can serve normalized and
+deletion-tolerant rules together. A hit across a deletion proves only the
+latter. For presence queries, a view with no relevant cuts needs only pattern
+IDs. An ordinary scan still runs when a deleted scalar can contribute evidence,
+as when ™ normalizes to tm. A split witness prefix retains enough source
+information to replay the last partial word without splitting an expansion.
 
 [Query execution](matcher_rs/src/query/mod.rs) nominates rules from shared
 facts, then checks their remaining counts and vetoes before accepting a proof.
