@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 
-def read(path):
+def read(path, *, plan=None):
     blocks = defaultdict(list)
     proofs = {}
     with path.open() as f:
@@ -26,6 +26,7 @@ def read(path):
             blocks[block].append(r)
 
     pairs = defaultdict(list)
+    schedules = defaultdict(list)
     for (cell, pair, block), rows in blocks.items():
         order = "".join(r["side"] for r in rows)
         if (
@@ -35,6 +36,7 @@ def read(path):
             or int(rows[0]["passes"]) < 1
         ):
             raise ValueError(f"invalid paired block {block} in {cell}")
+        schedules[cell].append((pair, block, order))
         costs = []
         for key in ("cpu_ns", "wall_ns"):
             totals = [0, 0]
@@ -46,6 +48,25 @@ def read(path):
         pairs[cell, pair].append(costs)
     if not pairs:
         raise ValueError("no samples")
+
+    layouts = {tuple(schedule) for schedule in schedules.values()}
+    cpus = {signature[0] for signature in proofs.values()}
+    if len(layouts) != 1 or len(cpus) != 1:
+        raise ValueError("mixed CPUs or incomplete sampling plan")
+    layout = layouts.pop()
+    if [entry[1] for entry in layout] != list(range(len(layout))):
+        raise ValueError("missing or duplicated blocks")
+    if plan is not None:
+        # Chunk modes can differ (e.g. batch,batch versus batch,reuse),
+        # but the query contract, size, fixture and proof must agree.
+        signatures = []
+        for cell, signature in proofs.items():
+            api, _, modes = cell.partition("@")
+            size = modes.rpartition(":")[2]
+            signatures.append((api, size, signature))
+        current = layout, sorted(signatures)
+        if plan.setdefault("schedule", current) != current:
+            raise ValueError("control and sample differ in CPU, schedule or workload")
 
     # The process pair is the unit of replication. Keep the direction of
     # each pair to avoid claiming repeatability from a single fast process.
@@ -80,10 +101,11 @@ def main():
     parser.add_argument("samples", type=Path)
     parser.add_argument("--control", type=Path, required=True)
     args = parser.parse_args()
-    noise = drift(read(args.control))
+    plan = {}
+    noise = drift(read(args.control, plan=plan))
     print(f"A/A p90 factors\tCPU {math.exp(noise[0]):.4f}\twall {math.exp(noise[1]):.4f}")
     groups = defaultdict(dict)
-    for cell, pairs in read(args.samples).items():
+    for cell, pairs in read(args.samples, plan=plan).items():
         groups[cell.split("/", 1)[0]][cell] = pairs
     print("suite\tcases\tcells\tCPU cost\twall cost\tlower\thigher\tother")
     for suite, cells in sorted(groups.items()):

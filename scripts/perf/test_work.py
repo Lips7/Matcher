@@ -147,3 +147,28 @@ class NativeReportTests(unittest.TestCase):
                 path.write_text(invalid.replace(" ", "\t"))
                 with self.assertRaises(ValueError):
                     native_report.read(path)
+
+    def test_control_checks_cpu_work_contract_and_block_plan(self):
+        header = "cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair\n"
+        rows = [
+            f"s/c/batch_find@batch,batch:4 2 4 17 9abc 0 {i} {side} 100 120 0\n"
+            for i, side in enumerate([0, 1, 1, 0])
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "samples.tsv"
+            control = (header + "".join(rows)).replace(" ", "\t")
+            path.write_text(control)
+            plan = {}
+            native_report.read(path, plan=plan)
+            path.write_text(control.replace("batch,batch", "rows,batch"))
+            native_report.read(path, plan=plan)
+            for changed in [
+                control.replace(":4", ":8"),
+                control.replace("9abc", "beef"),
+                control.replace("batch_find", "batch_is_match"),
+                control.replace("\t2\t4", "\t3\t4"),
+                control.replace("9abc\t0", "9abc\t1"),
+            ]:
+                path.write_text(changed)
+                with self.assertRaises(ValueError):
+                    native_report.read(path, plan=plan)
