@@ -39,16 +39,34 @@ fn differential_against_direct_suffix_checks() {
         }
         expected.sort_by_key(|h| (h.end, h.start, h.pattern));
         let mut got = Vec::new();
-        let _: ControlFlow<()> = dfa.occurrences(&bytes[..end], start, |id, r| {
-            got.push(Hit::new(r.start, r.end, id));
-            ControlFlow::Continue(())
-        });
+        let _: ControlFlow<()> = dfa.occurrences(
+            &bytes[..end],
+            start,
+            |_| true,
+            |id, r| {
+                got.push(Hit::new(r.start, r.end, id));
+                ControlFlow::Continue(())
+            },
+        );
         assert_eq!(got, expected, "trial {trial}");
+        if let Some(first) = got.first()
+            && dfa.first_starts_earliest(first.pattern)
+        {
+            assert_eq!(
+                Some(first),
+                expected.iter().min_by_key(|h| (h.start, h.end, h.pattern))
+            );
+        }
         got.clear();
-        let _: ControlFlow<()> = compact.occurrences(&bytes[..end], start, |id, r| {
-            got.push(Hit::new(r.start, r.end, id));
-            ControlFlow::Continue(())
-        });
+        let _: ControlFlow<()> = compact.occurrences(
+            &bytes[..end],
+            start,
+            |_| true,
+            |id, r| {
+                got.push(Hit::new(r.start, r.end, id));
+                ControlFlow::Continue(())
+            },
+        );
         assert_eq!(got, expected, "compact trial {trial}");
         assert_eq!(
             dfa.earliest(&bytes[..end], start),
@@ -74,10 +92,15 @@ fn inherited_outputs_and_late_failure_rows() {
                 .map(|m| (m.pattern().as_usize(), m.range()))
                 .collect();
             let mut got = Vec::new();
-            let _: ControlFlow<()> = dfa.occurrences(text.as_bytes(), 0, |id, r| {
-                got.push((id, r));
-                ControlFlow::Continue(())
-            });
+            let _: ControlFlow<()> = dfa.occurrences(
+                text.as_bytes(),
+                0,
+                |_| true,
+                |id, r| {
+                    got.push((id, r));
+                    ControlFlow::Continue(())
+                },
+            );
             assert_eq!(got, expected);
         }
     }
@@ -109,10 +132,15 @@ fn trimmed_and_blocked_tables_preserve_suffix_ties_and_partial_candidates() {
                     .map(|m| Hit::new(m.start() + start, m.end() + start, m.pattern().as_usize()))
                     .collect();
                 let mut got = vec![];
-                let _: ControlFlow<()> = index.occurrences(text.as_bytes(), start, |id, r| {
-                    got.push(Hit::new(r.start, r.end, id));
-                    ControlFlow::Continue(())
-                });
+                let _: ControlFlow<()> = index.occurrences(
+                    text.as_bytes(),
+                    start,
+                    |_| true,
+                    |id, r| {
+                        got.push(Hit::new(r.start, r.end, id));
+                        ControlFlow::Continue(())
+                    },
+                );
                 assert_eq!(got, expected);
                 assert_eq!(
                     index.find(text.as_bytes(), start),
@@ -148,10 +176,15 @@ fn removing_a_common_tail_can_reverse_prefix_order() {
     let index = General::build(&words, false).unwrap();
     assert_eq!(&*index.tail, b"x");
     let mut got = Vec::new();
-    let _: ControlFlow<()> = index.occurrences(b"aax bax bx", 0, |id, range| {
-        got.push((id, range));
-        ControlFlow::Continue(())
-    });
+    let _: ControlFlow<()> = index.occurrences(
+        b"aax bax bx",
+        0,
+        |_| true,
+        |id, range| {
+            got.push((id, range));
+            ControlFlow::Continue(())
+        },
+    );
     assert_eq!(
         got,
         [(0, 0..3), (1, 1..3), (2, 4..7), (1, 5..7), (3, 8..10)]
@@ -174,11 +207,133 @@ fn interior_candidates_preserve_matches_across_scan_boundaries() {
                 .map(|m| (m.pattern().as_usize(), start + m.start()..start + m.end()))
                 .collect();
             let mut got = Vec::new();
-            let _: ControlFlow<()> = dfa.occurrences(text.as_bytes(), start, |id, range| {
-                got.push((id, range));
-                ControlFlow::Continue(())
-            });
+            let _: ControlFlow<()> = dfa.occurrences(
+                text.as_bytes(),
+                start,
+                |_| true,
+                |id, range| {
+                    got.push((id, range));
+                    ControlFlow::Continue(())
+                },
+            );
             assert_eq!(got, expected, "start {start}");
         }
     }
+}
+
+#[test]
+fn compact_heads_include_inherited_matches_but_not_duplicate_patterns() {
+    let equal = Dfa::build(&["cat", "dog", "cat"], false).unwrap();
+    assert!(equal.deeper.is_empty());
+    assert_eq!(equal.heads.len(), 2);
+    let (state, _) = equal.probe(b"cat").unwrap();
+    assert_eq!(equal.outputs(state).collect::<Vec<_>>(), [0, 2]);
+
+    // Each prefix ending in 'a' inherits both copies of the one-byte word.
+    let table = Dfa::build(&["a", "xbaaaaz", "a"], false).unwrap();
+    assert_eq!(table.heads.len(), 6);
+    let mut state = 0;
+    for (i, b) in b"xbaaaaz".iter().copied().enumerate() {
+        state = table.next_state(state, b);
+        let depth = i + 1;
+        for (j, rows) in table.deeper.iter().enumerate() {
+            assert_eq!(rows.contains(&state), depth > table.min_prefix + 2 * j);
+        }
+        if b == b'a' {
+            assert_eq!(table.outputs(state).collect::<Vec<_>>(), [0, 2]);
+        }
+    }
+    assert_eq!(table.longest(state), 1);
+}
+
+#[test]
+fn earlier_start_can_win_after_more_than_u16_prefix_steps() {
+    // The first accepting state inherits bc! and c!. Refinement must
+    // traverse the nonmatching middle even when the shared tail is trimmed.
+    let long = format!("abc!{}!", "d".repeat(1 << 16));
+    let words = ["bc!", &long, "c!", "bc!", &long];
+    let direct = Dfa::build(&words, false).unwrap();
+    let blocked = General::with_budget(&words, false, 0).unwrap();
+    assert_eq!(&*blocked.tail, b"!");
+    assert_eq!(blocked.min_pattern_len(), 2);
+    assert_eq!(blocked.max_pattern_len(), long.len());
+    let text = format!("~{long}~");
+    for bytes in [text.as_bytes(), &text.as_bytes()[..text.len() - 2]] {
+        let expected = if bytes.len() == text.len() {
+            Hit::new(1, 1 + long.len(), 1)
+        } else {
+            Hit::new(2, 5, 0)
+        };
+        assert_eq!(direct.earliest(bytes, 0), Some(expected));
+        assert_eq!(blocked.earliest(bytes, 0), Some(expected));
+    }
+}
+
+#[test]
+fn paired_depth_intervals_bound_long_inherited_chains() {
+    for n in [1024, 1025] {
+        let word = "a".repeat(n);
+        let table = Dfa::build(&["a", &word], false).unwrap();
+        assert_eq!(table.heads.len(), n);
+        assert_eq!(table.deeper.len(), n / 2);
+        assert_eq!(table.max_pattern_len(), n);
+        assert_eq!(table.earliest(word.as_bytes(), 0), Some(Hit::new(0, 1, 0)));
+    }
+}
+
+#[test]
+fn unpadded_rows_decode_reverse_indices_up_to_the_state_limit() {
+    let words = ["a", "ab", "b"];
+    let table = Dfa::build(&words, false).unwrap();
+    assert_eq!(table.rows.len(), 4 * 3);
+    let ab = table.next_state(table.next_state(0, b'a'), b'b');
+    assert_eq!(table.outputs(ab).collect::<Vec<_>>(), [1, 2]);
+
+    // Exercise the end of the address space without allocating a large table.
+    for width in 1..=256 {
+        let scale = u32::MAX / width;
+        let count = scale as usize;
+        let width = width as usize;
+        let size = count * width;
+        for k in [1, 2, 3, count / 2, count - 1, count] {
+            assert_eq!(head_index(size, size - k * width, scale), k - 1);
+        }
+    }
+}
+
+#[test]
+#[should_panic]
+fn external_state_must_leave_room_for_every_column() {
+    let dfa = Dfa::build(&["a", "b"], false).unwrap();
+    dfa.next_state(dfa.last_row + 1, b'a');
+}
+
+#[test]
+fn inherited_heads_mark_original_ids_and_allow_conservative_collisions() {
+    // A nonterminal abc reports bc before its suffix c. The prefix zabc
+    // inherits the same chain through the nonterminal failure row abc.
+    let words = ["c", "abcd", "bc", "zabcq", "x"];
+    let dfa = Dfa::build(&words, false).unwrap();
+    for prefix in ["abc", "zabc"] {
+        let state = prefix.bytes().fold(0, |state, b| dfa.next_state(state, b));
+        assert_eq!(dfa.outputs(state).collect::<Vec<_>>(), [2, 0]);
+    }
+    assert!(!dfa.first_starts_earliest(2));
+    assert!(dfa.first_starts_earliest(0));
+    assert!(dfa.first_starts_earliest(1));
+
+    // A terminal abc, by contrast, leads its own output chain.
+    let dfa = Dfa::build(&["c", "abc", "bc"], false).unwrap();
+    let (state, _) = dfa.probe(b"abc").unwrap();
+    assert_eq!(dfa.outputs(state).collect::<Vec<_>>(), [1, 2, 0]);
+    assert!(dfa.first_starts_earliest(1));
+    assert!(dfa.first_starts_earliest(2));
+
+    let extra: Vec<_> = (0..64).map(|i| format!("q{i:02}")).collect();
+    let mut words = vec!["bc", "abcd"];
+    words.extend(extra.iter().map(String::as_str));
+    let dfa = Dfa::build(&words, false).unwrap();
+    assert!(!dfa.first_starts_earliest(0));
+    assert!(!dfa.first_starts_earliest(64));
+    assert!(dfa.first_starts_earliest(65));
 }

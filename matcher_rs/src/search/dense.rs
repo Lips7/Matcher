@@ -19,26 +19,69 @@ const FLAT_BYTES: usize = 128 << 20;
 // Put the byte map at offset zero for direct indexed loads.
 #[repr(C)]
 pub(crate) struct Table<const GENERAL: bool> {
-    classes: [u8; 256],
+    // Byte offsets into the root row, or class IDs for blocked rows.
+    classes: [u16; 256],
     rows: Vec<u32>,
-    first_match: u32,
-    shift: u32,
+    pub(super) first_match: u32,
+    last_row: State,
+    head_scale: u32,
     blocks: Vec<[u32; BLOCK]>,
-    heads: Vec<Output>,
+    heads: Box<[Head]>,
     patterns: Vec<Pattern>,
-    min: usize,
-    max: usize,
+    min_prefix: usize,
+    max_prefix: usize,
+    deeper: Box<[Range<State>]>,
     needles: Vec<u8>,
     rewind: usize,
     tail: Box<[u8]>,
     folded: bool,
+    inherited_heads: u64,
 }
 
+// The cursor binds a row to its table. It starts at the root or at
+// a checked row, and only a stored destination can replace that row.
 #[derive(Clone, Copy)]
-struct Output {
+pub(super) struct Cursor<'a, const GENERAL: bool> {
+    table: &'a Table<GENERAL>,
+    state: State,
+}
+
+impl<const GENERAL: bool> Cursor<'_, GENERAL> {
+    #[inline]
+    pub(super) fn advance(&mut self, b: u8) -> State {
+        let table = self.table;
+        let class = table.classes[b as usize] as usize;
+        let state = self.state as usize;
+        self.state = if !GENERAL || table.blocks.is_empty() {
+            debug_assert!(self.state <= table.last_row);
+            let column = table.rows.as_ptr().wrapping_byte_add(class);
+            // SAFETY: Each byte offset selects a u32 in the first row.
+            // A cursor starts at zero or a checked offset. The builder
+            // stores only row starts, so every subsequent state leaves
+            // room for a complete row in this same immutable allocation.
+            unsafe { *column.add(state) }
+        } else {
+            let edge = table.rows[state + class / BLOCK];
+            table.blocks[edge as usize][class % BLOCK]
+        };
+        self.state
+    }
+}
+
+// Rows are byte-class tables of width w. Starting k rows from the end
+// means size - row = k*w < 2^32. With scale = floor((2^32-1)/w),
+// k*w*scale falls strictly between (k-1)*2^32 and k*2^32, so its
+// high word is the zero-based head index, even for unpadded rows.
+#[inline]
+fn head_index(size: usize, row: usize, scale: u32) -> usize {
+    (((size - row) as u64 * u64::from(scale)) >> 32) as usize
+}
+
+struct Head {
     id: u32,
-    len: u32,
-    depth: u32,
+    // Nonzero only if the trie prefix itself matches, rather than a
+    // proper suffix inherited from its failure state.
+    terminal_len: u32,
 }
 
 struct Pattern {
@@ -134,6 +177,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
         let mut classes = [0; 256];
         let mut width = 1usize;
         let mut count = 1usize;
+        let (mut min_prefix, mut max_prefix) = (usize::MAX, 0);
         let mut prev: &[u8] = &[];
         let mut starts = Vec::new();
         for literal in words {
@@ -141,6 +185,8 @@ impl<const GENERAL: bool> Table<GENERAL> {
             if word.is_empty() || (folded && word.iter().any(u8::is_ascii_uppercase)) {
                 return None;
             }
+            min_prefix = min_prefix.min(word.len());
+            max_prefix = max_prefix.max(word.len());
             let common = prev.iter().zip(word).take_while(|(a, b)| a == b).count();
             count = count.checked_add(word.len() - common)?;
             if common == 0 && starts.len() <= 3 {
@@ -181,16 +227,18 @@ impl<const GENERAL: bool> Table<GENERAL> {
             rewind = ch.len_utf8() - 1;
             *lead = words[0].as_bytes()[rewind];
         }
-        let stride = width.next_power_of_two();
-        let block = if count <= budget / size_of::<u32>() / stride {
+        // Keep the planner's alphabet size classes independent of the row
+        // layout. Only the physical table uses the exact column count.
+        let budget_width = width.next_power_of_two();
+        let block = if count <= budget / size_of::<u32>() / budget_width {
             1
         } else if GENERAL {
             BLOCK
         } else {
             return None;
         };
-        let width = stride.div_ceil(block);
-        let shift = width.trailing_zeros();
+        let width = width.div_ceil(block);
+        let head_scale = u32::MAX / width as u32;
         let size = count.checked_mul(width)?;
         u32::try_from(size).ok()?;
         // Each non-root row will be fully overwritten by its failure row.
@@ -203,14 +251,12 @@ impl<const GENERAL: bool> Table<GENERAL> {
             blocks.try_reserve_exact(count).ok()?;
             blocks.push([0u32; BLOCK]);
         }
-        let mut heads = vec![
-            Output {
-                id: NONE,
-                len: 0,
-                depth: 0
-            };
-            count
-        ];
+        // Matching rows grow backwards, including inherited matches.
+        // Long chains can inherit an output on every row even when
+        // the dictionary has only two words.
+        let mut heads: Vec<Head> = Vec::with_capacity(words.len().max(max_prefix).min(count - 1));
+        let mut inherited_heads = 0u64;
+        let mut deeper = Vec::with_capacity((max_prefix - min_prefix).div_ceil(2));
         let mut patterns: Vec<_> = original
             .iter()
             .map(|s| Pattern {
@@ -262,7 +308,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
                         &mut blocks[*slot as usize][class % BLOCK]
                     };
                     let fallback = *target as usize;
-                    let mut output = heads[fallback >> shift].id;
+                    // Number rows from the end. Nonmatching failures
+                    // fall outside the heads built so far.
+                    let mut output = heads
+                        .get(head_index(size, fallback, head_scale))
+                        .map_or(NONE, |head| head.id);
                     let mut start = a;
                     while start < i && words[start].len() == depth + 1 {
                         start += 1;
@@ -283,16 +333,16 @@ impl<const GENERAL: bool> Table<GENERAL> {
                         lo - width
                     } else {
                         hi -= width;
+                        // Without a terminal here, the first output is the
+                        // longest suffix inherited from the failure row.
+                        if a == start {
+                            inherited_heads |= 1u64 << (output % 64);
+                        }
+                        heads.push(Head {
+                            id: output,
+                            terminal_len: if a < start { (depth + 1) as u32 } else { 0 },
+                        });
                         hi
-                    };
-                    heads[child >> shift] = Output {
-                        id: output,
-                        len: if output == NONE {
-                            0
-                        } else {
-                            patterns[output as usize].len
-                        },
-                        depth: (depth + 1) as u32,
                     };
                     *target = child as u32;
                     next.push((start, i, child, fallback));
@@ -301,24 +351,38 @@ impl<const GENERAL: bool> Table<GENERAL> {
             level.clear();
             std::mem::swap(&mut level, &mut next);
             depth += 1;
+            // All rows through this depth have been allocated from the
+            // two ends. Exactly the deeper prefixes occupy the gap. A
+            // first hit needs this test only between the two length bounds.
+            if depth >= min_prefix && depth < max_prefix && (depth - min_prefix).is_multiple_of(2) {
+                deeper.push(lo as State..hi as State);
+            }
         }
         // Every allocated child is queued exactly once, including leaves.
         // Meeting cursors and an empty queue prove all rows were filled.
         assert_eq!(lo, hi);
         // SAFETY: each of the size reserved slots now holds a u32.
         unsafe { storage.set_len(size) };
+        let classes = if block == 1 {
+            classes.map(|c| u16::from(c) * size_of::<u32>() as u16)
+        } else {
+            classes.map(u16::from)
+        };
         Some(Self {
             classes,
+            last_row: (size - width) as State,
             blocks,
             rows: storage,
-            shift,
+            head_scale,
             first_match: hi as u32,
-            heads,
+            heads: heads.into_boxed_slice(),
             patterns,
             tail: tail.into(),
             folded,
-            min: original.iter().map(|s| s.len()).min()?,
-            max: original.iter().map(|s| s.len()).max()?,
+            inherited_heads,
+            min_prefix,
+            max_prefix,
+            deeper: deeper.into_boxed_slice(),
             needles: starts,
             rewind,
         })
@@ -326,12 +390,15 @@ impl<const GENERAL: bool> Table<GENERAL> {
 
     #[inline]
     pub(crate) fn next_state(&self, state: State, b: u8) -> State {
-        let class = self.classes[b as usize] as usize;
-        if !GENERAL || self.blocks.is_empty() {
-            self.rows[state as usize + class]
-        } else {
-            let edge = self.rows[state as usize + class / BLOCK];
-            self.blocks[edge as usize][class % BLOCK]
+        assert!(state <= self.last_row);
+        Cursor { table: self, state }.advance(b)
+    }
+
+    #[inline]
+    pub(super) fn cursor(&self) -> Cursor<'_, GENERAL> {
+        Cursor {
+            table: self,
+            state: 0,
         }
     }
 
@@ -345,11 +412,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
     }
 
     pub(crate) fn max_pattern_len(&self) -> usize {
-        self.max
+        self.max_prefix + self.tail.len()
     }
 
     pub(super) fn min_pattern_len(&self) -> usize {
-        self.min
+        self.min_prefix + self.tail.len()
     }
 
     pub(super) fn patterns_len(&self) -> usize {
@@ -371,7 +438,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
 
     #[inline]
     pub(crate) fn outputs(&self, state: State) -> impl Iterator<Item = usize> + '_ {
-        let mut id = self.heads[(state >> self.shift) as usize].id;
+        let mut id = self.heads[self.state_index(state)].id;
         std::iter::from_fn(move || {
             if id == NONE {
                 return None;
@@ -382,8 +449,20 @@ impl<const GENERAL: bool> Table<GENERAL> {
         })
     }
 
+    pub(super) fn state_index(&self, state: State) -> usize {
+        head_index(self.rows.len(), state as usize, self.head_scale)
+    }
+
+    // Only for the first output of an end-ordered scan. A terminal
+    // spans the entire active prefix, so no later output starts earlier.
+    // Bit collisions only defer the decision to the complete scan.
+    pub(crate) fn first_starts_earliest(&self, pattern: usize) -> bool {
+        self.inherited_heads & (1u64 << (pattern % 64)) == 0
+    }
+
     pub(super) fn longest(&self, state: State) -> usize {
-        self.heads[(state >> self.shift) as usize].id as usize
+        debug_assert!(self.is_match(state));
+        self.heads[self.state_index(state)].id as usize
     }
 
     #[inline]
@@ -405,11 +484,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
         start: usize,
         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        let mut state = 0;
+        let mut cursor = self.cursor();
         // A sub-vector search cannot amortize repeated candidate probes.
         if !self.filtered() || bytes.len() - start < 16 {
             for (offset, &b) in bytes[start..].iter().enumerate() {
-                state = self.next_state(state, b);
+                let state = cursor.advance(b);
                 if self.is_match(state) && self.accepts(bytes, start + offset + 1) {
                     visit(state, start + offset + 1)?;
                 }
@@ -430,11 +509,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
         start: usize,
         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        let mut state = 0;
+        let mut cursor = self.cursor();
         let mut pos = start;
         let mut resume = start;
         while pos < bytes.len() {
-            if state == 0 && (!REWIND || pos >= resume) {
+            if cursor.state == 0 && (!REWIND || pos >= resume) {
                 let Some(skip) = self.candidate(&bytes[pos..]) else {
                     break;
                 };
@@ -447,7 +526,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
                     skip
                 };
             }
-            state = self.next_state(state, bytes[pos]);
+            let state = cursor.advance(bytes[pos]);
             pos += 1;
             if self.is_match(state) && self.accepts(bytes, pos) {
                 visit(state, pos)?;
@@ -458,15 +537,31 @@ impl<const GENERAL: bool> Table<GENERAL> {
 
     #[inline]
     pub(super) fn refine(&self, bytes: &[u8], mut state: State, mut end: usize) -> Hit {
+        // A terminal spans the entire live prefix. No extension can
+        // start earlier and an equal start would end later.
+        let head = &self.heads[self.state_index(state)];
+        if head.terminal_len != 0 {
+            return Hit::new(
+                end - head.terminal_len as usize,
+                end + self.tail.len(),
+                head.id as usize,
+            );
+        }
         let hit = |state, end| {
-            let h = self.heads[(state >> self.shift) as usize];
-            Hit::new(end - h.len as usize, end, h.id as usize)
+            let id = self.longest(state);
+            Hit::new(end - self.pattern_len(id), end, id)
         };
         let mut best = hit(state, end);
         // The current trie prefix is the longest suffix that can still
         // extend. Ties at the same start lose to the shorter, earlier hit.
+        // One interval covers two depths. Rounding down cannot exclude a
+        // longer prefix. A tie may cost one extra byte, then the next
+        // interval tests the exact depth and the tie still cannot win.
         while end < bytes.len()
-            && (self.heads[(state >> self.shift) as usize].depth as usize) > end - best.start
+            && self
+                .deeper
+                .get((end - best.start - self.min_prefix) / 2)
+                .is_some_and(|rows| rows.contains(&state))
         {
             state = self.next_state(state, bytes[end]);
             end += 1;
@@ -485,9 +580,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
 
     #[inline]
     pub(super) fn probe(&self, bytes: &[u8]) -> Option<(State, usize)> {
-        let mut state = 0;
+        let mut cursor = self.cursor();
         for (i, &byte) in bytes.iter().enumerate() {
-            state = self.next_state(state, byte);
+            let state = cursor.advance(byte);
             if self.is_match(state) {
                 return Some((state, i + 1));
             }
@@ -518,10 +613,14 @@ impl<const GENERAL: bool> Table<GENERAL> {
         &self,
         bytes: &[u8],
         start: usize,
+        mut fresh: impl FnMut(usize) -> bool,
         mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         self.scan(bytes, start, |s, end| {
             for id in self.outputs(s) {
+                if !fresh(id) {
+                    break;
+                }
                 visit(id, end - self.pattern_len(id)..end + self.tail.len())?;
             }
             ControlFlow::Continue(())

@@ -168,7 +168,19 @@ impl Index {
         text: &str,
         hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        if text.len() >= MIN_BLOCK_BYTES
+        self.evidence(text, false, hit)
+    }
+
+    // Position collectors need every occurrence in end order. A witness
+    // may retire after its first hit, before a whole block has been read.
+    pub(crate) fn evidence<B>(
+        &self,
+        text: &str,
+        early: bool,
+        hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        if !early
+            && text.len() >= MIN_BLOCK_BYTES
             && let Some(blocks) = self.blocks(text, true)
         {
             return blocks.visit(hit);
@@ -276,12 +288,17 @@ impl PlainBlocks<'_> {
                 // A tiny tail or a counted rule needs ordinary ordered replay.
                 let from = begin.saturating_sub(self.overlap);
                 let base = self.offset + from;
-                self.dfa.occurrences(&self.bytes[from..], 0, |id, span| {
-                    if from + span.end > begin {
-                        on_hit(id, base + span.end)?;
-                    }
-                    ControlFlow::Continue(())
-                })?;
+                self.dfa.occurrences(
+                    &self.bytes[from..],
+                    0,
+                    |_| true,
+                    |id, span| {
+                        if from + span.end > begin {
+                            on_hit(id, base + span.end)?;
+                        }
+                        ControlFlow::Continue(())
+                    },
+                )?;
                 break;
             }
         }
