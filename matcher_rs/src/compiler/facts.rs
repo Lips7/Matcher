@@ -85,6 +85,9 @@ impl Layout {
         // A common alternative can activate many otherwise distinct
         // conditions. Start with the smallest maximum posting list.
         for r in rules {
+            if r.positive == 1 {
+                continue;
+            }
             let positive = &mut self.terms[r.term_start..][..r.positive];
             let least = (0..positive.len())
                 .min_by_key(|&i| heads[positive[i]])
@@ -92,10 +95,18 @@ impl Layout {
             positive.swap(0, least);
         }
         heads.fill(usize::MAX);
-        let mut next = vec![usize::MAX; rules.len()];
+        // Only shared nominations need links. Walk backwards so the
+        // first collision determines the entire required prefix.
+        let mut next = Vec::new();
         for (id, r) in rules.iter().enumerate().rev() {
             let first = self.terms[r.term_start];
-            next[id] = std::mem::replace(&mut heads[first], id);
+            let tail = std::mem::replace(&mut heads[first], id);
+            if tail != usize::MAX {
+                if next.is_empty() {
+                    next.resize(id + 1, usize::MAX);
+                }
+                next[id] = tail;
+            }
         }
         Facts {
             terms: self.terms,

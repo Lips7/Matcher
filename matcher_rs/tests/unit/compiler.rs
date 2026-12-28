@@ -258,3 +258,29 @@ fn canonical_guard_and_threshold_merging() {
     }
     assert!(matcher.is_match("xa a ax b"));
 }
+
+#[test]
+fn shared_nominations_preserve_links_before_a_unique_suffix() {
+    let mut builder = crate::Matcher::builder();
+    for id in 0..100 {
+        let term = match id {
+            0 | 2 | 5 => "common".to_owned(),
+            1 | 4 => "second".to_owned(),
+            _ => format!("tag{id:02}"),
+        };
+        builder = builder.add_expression(id, Transform::NONE, format!("{term}{{2,}}"));
+    }
+    let matcher = builder.build().unwrap();
+    let text = "tag03 common second tag99 ".repeat(2);
+    let expected = [0, 1, 2, 3, 4, 5, 99];
+    let mut ids = matcher.match_ids(&text);
+    ids.sort_unstable();
+    assert_eq!(ids, expected);
+    let mut hits: Vec<_> = matcher
+        .find_all(&text)
+        .into_iter()
+        .map(|hit| hit.id)
+        .collect();
+    hits.sort_unstable();
+    assert_eq!(hits, expected);
+}
