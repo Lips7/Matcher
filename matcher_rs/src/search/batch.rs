@@ -113,7 +113,7 @@ impl BatchDfa<'_> {
         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
     ) {
         let dfa = self.dfa;
-        let initial = dfa.cursor();
+
         let mut pending = texts
             .iter()
             .enumerate()
@@ -126,7 +126,7 @@ impl BatchDfa<'_> {
                 };
                 Some((id, text.as_bytes()))
             });
-        let mut cursors = [initial; 4];
+        let mut cursors = [dfa.cursor(); 4];
         let mut ids = [0; 4];
         let mut bytes: [&[u8]; 4] = [&[]; 4];
         loop {
@@ -135,7 +135,7 @@ impl BatchDfa<'_> {
                     continue;
                 }
                 if let Some((id, text)) = pending.next() {
-                    cursors[lane] = initial;
+                    cursors[lane].reset();
                     ids[lane] = id;
                     bytes[lane] = text;
                 } else {

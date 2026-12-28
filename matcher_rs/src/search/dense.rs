@@ -47,6 +47,10 @@ pub(super) struct Cursor<'a, const GENERAL: bool> {
 }
 
 impl<const GENERAL: bool> Cursor<'_, GENERAL> {
+    pub(super) fn reset(&mut self) {
+        self.state = 0;
+    }
+
     #[inline]
     pub(super) fn advance(&mut self, b: u8) -> State {
         let table = self.table;
