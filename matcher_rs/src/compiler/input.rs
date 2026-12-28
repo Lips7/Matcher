@@ -364,23 +364,25 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
 }
 
 impl Compiled {
-    // A witness can be conclusive in a prefix. Only use compact evidence
-    // when coverage can be checked during the transform itself.
+    // A pure normalization pair can check coverage as it compacts.
+    // Extra folds need an input check, which rarely pays for short witnesses.
     pub(crate) fn witness_index(&self, text: &str) -> Option<&Group> {
-        let group = match &self.input {
-            InputPlan::DeleteCovers(0)
-                if self.groups[1].pipeline == crate::views::ASCII_STAGES
-                    && self.groups[1].presence_only =>
-            {
-                &self.groups[1]
+        match &self.input {
+            InputPlan::DeleteCovers(0) => {
+                let group = &self.groups[1];
+                (group.presence_only
+                    && (group.pipeline == crate::views::ASCII_STAGES
+                        || text.len() > MAX_IDENTITY_BYTES
+                            && group.pipeline.compact_normalized(text)))
+                .then_some(group)
             }
-            InputPlan::Identity(views) if views.join_check == Some(0) => &views.merged,
-            _ => return None,
-        };
-        if text.len() <= MAX_IDENTITY_BYTES && Transform::unchanged_by_delete(text) {
-            return None;
+            // On ASCII, the ordinary view can settle a witness cheaply
+            // before a mixed dictionary needs a map of deletion cuts.
+            InputPlan::Identity(views) if views.join_check == Some(0) && !text.is_ascii() => {
+                Some(&views.merged)
+            }
+            _ => None,
         }
-        Some(group)
     }
 
     #[inline]
@@ -389,9 +391,7 @@ impl Compiled {
             return None;
         };
         let check = views.join_check?;
-        if text.len() <= MAX_IDENTITY_BYTES && Transform::unchanged_by_delete(text)
-            || check != 0 && crate::views::may_change(text, check)
-        {
+        if check != 0 && crate::views::may_change(text, check) {
             return None;
         }
         Some(&views.merged)

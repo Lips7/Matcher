@@ -279,6 +279,11 @@ fn deletion_coverage_checks_removed_scalars_and_later_edits() {
     assert!(!may_change("A-Ａ", check));
     assert!(!ASCII_STAGES.compact_normalized("A--B"));
     assert!(ASCII_STAGES.compact_normalized("Ａ--B"));
+    let pair = ASCII_STAGES | Transform::VARIANT;
+    assert!(pair.compact_normalized("Ａ--B"));
+    assert!(!pair.compact_normalized("⾒"));
+    assert!(!pair.compact_normalized("見"));
+    assert!(!(Transform::VARIANT | Transform::DELETE).compact_normalized("Ａ--B"));
     let mut covers = true;
     let mut buffer = TextBuffer::default();
     assert_eq!(

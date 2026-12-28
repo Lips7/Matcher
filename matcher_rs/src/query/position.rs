@@ -159,17 +159,17 @@ impl Compiled {
                 input
             };
             let pipeline = crate::views::ASCII_STAGES;
-            let compact = if let Some((flat, offsets)) =
+            let compact = if WITNESS && !head && group.pipeline.contains(Transform::DELETE) {
+                // All rules have a compact view. No subscriber needs cuts.
+                PositionView::Deferred(if source.is_ascii() {
+                    pipeline.apply_with(source, &mut scratch.projection.text)
+                } else {
+                    Transform::compact_text(source, &mut scratch.projection.text, &mut covers)
+                })
+            } else if let Some((flat, offsets)) =
                 scratch.projection.compact_offsets(pipeline, source)
             {
                 PositionView::Packed(flat, offsets)
-            } else if !pipeline.compact_normalized(source) {
-                // A non-ASCII prefix may leave an ASCII suffix on targets
-                // without an offset projector. Restart with separate views.
-                if split && !head {
-                    scratch.start();
-                }
-                return ControlFlow::Continue(false);
             } else if positions || head {
                 PositionView::Full(Projected::compact_normalized(
                     source,
@@ -226,6 +226,11 @@ impl Compiled {
         goal: Goal,
     ) -> ControlFlow<usize> {
         let positions = matches!(goal, Goal::First | Goal::Positions);
+        if let PositionView::Deferred(flat) = view
+            && scratch.gaps.is_empty()
+        {
+            return self.presence_ids(group, flat, scratch, WITNESS);
+        }
         let mut first = matches!(goal, Goal::First);
         let mut projected_gaps = match view {
             PositionView::Full(p) => Some(p.gap_test()),

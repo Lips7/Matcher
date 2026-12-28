@@ -203,6 +203,24 @@ impl Compiled {
         ControlFlow::Continue(())
     }
 
+    pub(super) fn presence_ids(
+        &self,
+        group: &Group,
+        view: &str,
+        scratch: &mut Scratch,
+        witness: bool,
+    ) -> ControlFlow<usize> {
+        let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
+        group.index.group_ids(view, witness, |pattern| {
+            if seen.insert(pattern) {
+                for entry in &*group.targets[pattern] {
+                    scratch.ids.notify(self, entry.fact, witness)?;
+                }
+            }
+            ControlFlow::Continue(())
+        })
+    }
+
     fn expression_ids(
         &self,
         group: &Group,
@@ -212,20 +230,12 @@ impl Compiled {
         witness: bool,
         defer_veto: bool,
     ) -> ControlFlow<usize> {
-        let routes = scratch.begin_group(group, source.len());
         // Presence ignores order and multiplicity. Only counts and guards
         // require an ordered scan with endpoint information.
         if group.presence_only && !defer_veto {
-            let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
-            return group.index.group_ids(view, witness, |pattern| {
-                if seen.insert(pattern) {
-                    for entry in &*group.targets[pattern] {
-                        scratch.ids.notify(self, entry.fact, witness)?;
-                    }
-                }
-                ControlFlow::Continue(())
-            });
+            return self.presence_ids(group, view, scratch, witness);
         }
+        let routes = scratch.begin_group(group, source.len());
         let mut remaining = group.distinct_conditions - usize::from(defer_veto);
         group
             .index

@@ -103,6 +103,10 @@ impl Ids {
 pub(super) struct Gaps(Vec<u64>);
 
 impl Gaps {
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub(super) fn insert(&mut self, cut: usize) {
         let word = cut / 64;
         if self.0.len() <= word {

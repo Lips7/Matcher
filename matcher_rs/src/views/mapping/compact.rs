@@ -38,7 +38,12 @@ impl Transform {
     }
 
     pub(crate) fn compact_normalized(self, text: &str) -> bool {
-        self == ASCII_STAGES && !text.is_ascii()
+        // A DELETE pair can use the same fused transform if no extra
+        // stage changes the input or a generated normalization result.
+        !text.is_ascii()
+            && (self == ASCII_STAGES
+                || (self.contains(ASCII_STAGES)
+                    && !super::may_change(text, self.non_ascii_changes())))
     }
 
     pub(crate) fn compact_text<'a>(

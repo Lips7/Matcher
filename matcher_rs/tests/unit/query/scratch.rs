@@ -136,7 +136,8 @@ fn joined_prefix_scans_keep_both_scopes_and_resolve_late_vetoes() {
             .unwrap()
     });
     assert!(matcher.compiled.joined_index("a-b").is_some());
-    assert!(matcher.compiled.witness_index("a-b").is_some());
+    assert!(matcher.compiled.witness_index("a-b").is_none());
+    assert!(matcher.compiled.witness_index("Ａ-b").is_some());
     for n in [0, 64, 124, 125, 126, 127, 128, 129, 384, 4096] {
         for sample in [
             "a-b ab",
