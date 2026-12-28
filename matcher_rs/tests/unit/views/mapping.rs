@@ -422,3 +422,34 @@ fn prefix_fallback_preserves_edits_and_offsets() {
         }
     }
 }
+
+#[test]
+fn transform_masks_match_scalar_checks_at_word_and_vector_boundaries() {
+    use crate::views::flags::NON_ASCII_NORMALIZE_KEY;
+    let masks = [
+        NON_ASCII_NORMALIZE_KEY,
+        Transform::VARIANT.bits(),
+        Transform::ROMANIZE.bits(),
+        Transform::NORMALIZE.bits(),
+        Transform::DELETE.bits(),
+        Transform::VARIANT.bits() | NON_ASCII_NORMALIZE_KEY,
+    ];
+    for pad in [0, 8, 24, 56, 120, 128, 248] {
+        for lane in 0..8 {
+            for key in ["ß", "ﬃ", "𝕒", "字", "💡", "ααaß", "中💡xＡ", "éß", "A-"]
+            {
+                for tail in [0, 1, 8, 72] {
+                    let input = format!("{}{key}{}", "a".repeat(pad + lane), "b".repeat(tail));
+                    for bits in masks {
+                        let expected = input.chars().any(|c| scalar_mask(c) & bits != 0);
+                        assert_eq!(
+                            may_change(&input, bits),
+                            expected,
+                            "{bits} {pad} {lane} {key} {tail}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

@@ -32,8 +32,12 @@ For a single transform bit, the compiler generates a prefix table keyed by
 the UTF-8 lead byte and the upper three payload bits of its next byte. ASCII
 keys cover every successor. AVX-512 VBMI, AVX2 and NEON use this table to skip
 unchanged prefixes. Each candidate still gets an exact scalar lookup.
-A dense block or unsupported backend resumes the scalar walk at the first
-untested character.
+A dense block or unsupported backend resumes at the first untested character.
+
+For masks with no ASCII keys, the remaining scan can skip eight bytes at
+a time. Only a byte starting with two high bits set can begin a non-ASCII
+scalar. A word with several such starts returns to ordinary UTF-8 iteration.
+A lone start is decoded in the original text, even if it crosses the word.
 
 For normalization, separate mask bits identify non-ASCII input keys and
 non-ASCII output. For example, a fullwidth letter can map to an ASCII
@@ -378,7 +382,7 @@ whichever is greater. If no hit occurs, a six-lane scan can nominate a
 suffix containing a witness. Ordered queries resume at most one pattern
 width before the cut and ignore ends they have already delivered.
 
-Only exhaustive queries sample SIMD candidate density. The selector checks
+Exhaustive queries can also sample longer runs. The selector checks
 up to two medium rows from the interior of each half of the batch. A clear
 sample in both halves favors the per-document filter. Both plans run on the
 complete inputs. Each new row starts with its first ID in the lane's inline
