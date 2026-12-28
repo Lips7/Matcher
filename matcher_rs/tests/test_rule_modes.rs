@@ -843,3 +843,28 @@ fn high_fanout_gate_preserves_earliest_proof_with_late_veto_and_counts() {
         assert_eq!(combined.find(text), first);
     }
 }
+
+#[test]
+fn a_single_veto_can_end_at_or_after_the_last_unchecked_hit() {
+    let m = Matcher::builder()
+        .add_expression(7, T::NONE, "针~终针")
+        .build()
+        .unwrap();
+    let padding = "空".repeat(1400);
+    for (prefix, tail, matches) in [
+        ("针", "终针", false),
+        ("针", "针终针", false),
+        ("终针", "针", false),
+        ("针", "针终", true),
+        ("针", "文针", true),
+        ("针", "a针", true),
+    ] {
+        let doc = format!("{prefix}{padding}{tail}");
+        let first = m.find(&doc);
+        assert_eq!(first.is_some(), matches, "{prefix} ... {tail}");
+        assert_eq!(m.find_all(&doc), first.into_iter().collect::<Vec<_>>());
+        if let Some(hit) = first {
+            assert_eq!(hit.range(), 0.."针".len());
+        }
+    }
+}

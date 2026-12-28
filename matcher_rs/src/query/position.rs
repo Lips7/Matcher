@@ -558,7 +558,7 @@ impl Compiled {
         let mut stop_at = usize::MAX;
         let scan = group.index.evidence(view.text(), direct, |pattern, span| {
             if span.end >= stop_at {
-                return ControlFlow::Break(());
+                return ControlFlow::Break(Some(span.end));
             }
             // A fixed term's later occurrences cannot start earlier.
             // Other alternatives can still improve an already met bound.
@@ -574,7 +574,7 @@ impl Compiled {
             let mut source = None;
             group.dispatch(view.text(), pattern, &span, |segment| {
                 if veto.is_some() && segment.negative {
-                    return ControlFlow::Break(());
+                    return ControlFlow::Break(None);
                 }
                 let source =
                     source.get_or_insert_with(|| view.original(span.clone(), &mut resolve));
@@ -601,8 +601,19 @@ impl Compiled {
             })
         });
         view.recycle(scratch);
-        if scan.is_break() && veto.is_some_and(|needle| super::contains_veto(text, needle)) {
-            return ControlFlow::Break(());
+        if let ControlFlow::Break(pending) = scan
+            && let Some(needle) = veto
+        {
+            // Only a single raw, unguarded veto can be deferred. A negative
+            // hit settles it. At the positive horizon every earlier end has
+            // been checked, but a veto may still end at this same byte.
+            let Some(end) = pending else {
+                return ControlFlow::Break(());
+            };
+            let start = text.floor_char_boundary(end.saturating_sub(needle.len()));
+            if super::contains_veto(&text[start..], needle) {
+                return ControlFlow::Break(());
+            }
         }
         for (fact, proof) in scratch.positions.drain() {
             let Some(end) = proof.required_end() else {
