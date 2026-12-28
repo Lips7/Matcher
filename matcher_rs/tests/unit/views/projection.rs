@@ -279,6 +279,18 @@ fn deletion_coverage_checks_removed_scalars_and_later_edits() {
     assert!(!delete_covers("x-y", Transform::NORMALIZE, marks));
     assert!(delete_covers("x-y", Transform::NORMALIZE, 0));
     assert!(!delete_covers("x™y", Transform::NORMALIZE, 0));
+    let ascii: String = (0..=127).map(char::from).collect();
+    assert!(delete_covers(
+        &ascii,
+        Transform::NORMALIZE | Transform::VARIANT,
+        0
+    ));
+    assert!(!delete_covers(&ascii, Transform::NORMALIZE, marks));
+    assert!(!delete_covers(
+        &format!("{ascii}™"),
+        Transform::NORMALIZE,
+        0
+    ));
     let check = (Transform::VARIANT | ASCII_STAGES).non_ascii_changes();
     assert!(may_change("⾒", check));
     assert!(may_change("見", check));

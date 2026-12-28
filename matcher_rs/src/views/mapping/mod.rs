@@ -141,7 +141,10 @@ pub(crate) const ASCII_STAGES: Transform = {
     let mut bits = 0;
     let mut i = 0;
     while i < 128 {
-        bits |= u16::from_le_bytes(SCALAR_MASK[i]);
+        let edits = u16::from_le_bytes(SCALAR_MASK[i]);
+        // No deleted ASCII byte also has an ordinary replacement.
+        assert!(edits.count_ones() <= 1);
+        bits |= edits;
         i += 1;
     }
     assert!(bits == Transform::DELETE.union(Transform::NORMALIZE).bits());

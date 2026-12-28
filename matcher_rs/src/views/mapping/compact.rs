@@ -20,6 +20,11 @@ pub(crate) fn deleted_marks(word: &str) -> u64 {
 // The caller has ruled out guards and spacing. Each removed scalar must be
 // unable to contribute even a single byte to any ordinary occurrence.
 pub(crate) fn delete_covers(text: &str, ordinary: Transform, marks: u64) -> bool {
+    // ASCII_STAGES proves that an ordinary fold leaves every deleted
+    // byte alone. Without a mark, none can occur in an indexed word.
+    if marks == 0 && text.is_ascii() {
+        return true;
+    }
     text.chars().all(|ch| {
         let mask = scalar_mask(ch);
         mask & Transform::DELETE.bits() == 0
