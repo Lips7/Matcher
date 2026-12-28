@@ -63,7 +63,11 @@ A self-contained expression group can use a [local anchor plan](matcher_rs/src/c
 It nominates each rule from a low-frequency positive term, then checks its
 remaining conditions. This plan is only available when the group has no
 companion evidence and its postings are unguarded, single-owner conditions.
-Otherwise the general fact evaluator handles it.
+The compiler selects this plan before allocating shared evidence. Direct-hit
+shortcuts and merged views still retain targets when they can bypass the
+local plan. Position queries enumerate completed anchors in the sparse set of
+active terms. The first occurrence and the occurrence reaching the threshold
+already give both endpoints, so no second candidate list is needed.
 
 For eligible dictionaries, the [input plan](matcher_rs/src/compiler/input.rs)
 merges all groups when a short input survives every transform unchanged.
@@ -130,7 +134,10 @@ NEON indexes by `x + 13y`, AVX2 by `x + y`, and the remaining backends
 by `x - 3y`, modulo the row count. Collisions only add candidates.
 The compiler sums the products of the five mask densities per bucket.
 It requires an estimate below 1/48 and checks actual probe density
-during the scan. Scalar windows probe eight overlapping starts at once.
+during the scan. The compiler counts entries as it chooses anchors, then
+places them in contiguous buckets in a single pass. Scalar windows check
+eight starts per block in source order, reusing each loaded key for exact
+verification.
 
 AVX2 tries 16 rows first for up to 48 literals. Replicating the table
 in both 128-bit halves gives one shuffle per pair. If the estimate is
@@ -247,7 +254,8 @@ interleaves independent scans. For eligible literal batches with at least
 four nonempty short rows, `batch_find` follows the first matching state only
 while a later match could start earlier. When the four lanes can no longer
 refill, boolean and arbitrary ID searches can advance two long rows together
-until one reaches a match or ends. Each row keeps its own DFA state.
+until one reaches a match or ends. Refilling a lane resets its state while
+retaining the same transition table.
 
 [Stream selection](matcher_rs/src/query/stream.rs) chooses among the scans
 allowed by the compiled plan. ID queries can skip source mapping. Position
@@ -266,6 +274,8 @@ python3 scripts/perf/panel_ir.py "$PANEL" panel-dev
 python3 scripts/perf/panel_ir.py "$SUITE" corpus-dev --focus corpus-dev
 python3 scripts/perf/panel_ir.py "$SUITE" corpus-held --focus corpus-dev --holdout
 python3 scripts/perf/panel_ir.py "$SUITE" mixed --focus mixed-rules
+python3 scripts/perf/panel_ir.py "$SUITE" generated --focus varied
+python3 scripts/perf/panel_ir.py "$SUITE" generated-held --focus varied --holdout
 ```
 
 The panel reports three passes over each cell. The suite reports one build
@@ -274,3 +284,36 @@ validation, warmup and timers. It also supports `matrix`, `decisions` and
 `batch`. Compare matching keys, proofs and unit counts in `ir.tsv`. Divide
 suite `Ir` by `units` for cost per build or document. Instruction counts
 describe work under Valgrind. Use native benchmarks separately for latency.
+
+The opt-in [varied suite](matcher_rs/benches/suite/varied.rs) crosses four
+alphabets (ASCII, Cyrillic, Han and mixed Unicode), three rule families
+(literal, folded and compound) and two dictionary sizes (32 and 2,048).
+Each case interleaves three lengths with no injection, early, late and dense
+injections. Accidental matches are allowed. Each set of 24 documents must
+contain both misses and late hits. The held seed changes the dictionaries
+and the documents. Both sets share the generator, so also check the pinned
+corpora and structural stress cases.
+
+Run the same harness against both engines, then compare the two outputs.
+
+```sh
+python3 scripts/perf/work.py before/ir.tsv after/ir.tsv
+python3 scripts/perf/work.py before/ir.tsv after/ir.tsv --detail
+python3 scripts/perf/work.py before/ir.tsv after/ir.tsv --profile mixed-fold-2048/find_all_into
+```
+
+The report pairs cells by name, checks metadata and proofs, and separates
+construction, serial and batch results. The primary columns show the geometric
+mean and median of candidate-to-baseline instruction ratios as percentage
+changes. Each case has one vote per result contract (existence, earliest
+proof, all IDs, all proofs). Serial collections use reusable outputs. The
+tail counts and worst row include every API, including arbitrary witnesses
+and allocating variants. A negative value means less work. There is no
+assumed traffic mix. For held panel comparisons, pass `--held-panel` to
+separate the repeated meal and hotel controls.
+
+`--profile` uses the original adjacent `events.N` files and reports self
+instructions per unit. It excludes inclusive call edges and checks the sum
+against the recorded total. Inlining can move work between symbols, so check
+the total alongside individual changes. Shared library work remains in the
+total, including allocations made by APIs returning owned collections.
