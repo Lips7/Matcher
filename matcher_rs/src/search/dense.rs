@@ -482,21 +482,48 @@ impl<const GENERAL: bool> Table<GENERAL> {
         &self,
         bytes: &[u8],
         start: usize,
+        visit: impl FnMut(State, usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        // Short slices cannot amortize repeated candidate probes.
+        if self.filtered() && bytes.len() - start >= 16 {
+            if GENERAL || self.rewind != 0 {
+                return self.scan_candidates::<true, B>(bytes, start, visit);
+            }
+            return self.scan_candidates::<false, B>(bytes, start, visit);
+        }
+        self.scan_contiguous(bytes, start, visit)
+    }
+
+    #[inline(never)]
+    fn scan_contiguous<B>(
+        &self,
+        bytes: &[u8],
+        start: usize,
         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let mut cursor = self.cursor();
-        // A sub-vector search cannot amortize repeated candidate probes.
-        if !self.filtered() || bytes.len() - start < 16 {
-            for (offset, &b) in bytes[start..].iter().enumerate() {
-                let state = cursor.advance(b);
-                if self.is_match(state) && self.accepts(bytes, start + offset + 1) {
-                    visit(state, start + offset + 1)?;
+        let mut pos = start;
+        let (blocks, tail) = bytes[start..].as_chunks::<4>();
+        for block in blocks {
+            // Keep all intermediate states. A block with a match must
+            // deliver even overlapping hits in the original end order.
+            let states = block.map(|b| cursor.advance(b));
+            if states.into_iter().any(|s| self.is_match(s)) {
+                for (n, state) in states.into_iter().enumerate() {
+                    let end = pos + n + 1;
+                    if self.is_match(state) && self.accepts(bytes, end) {
+                        visit(state, end)?;
+                    }
                 }
             }
-        } else if GENERAL || self.rewind != 0 {
-            return self.scan_candidates::<true, B>(bytes, start, visit);
-        } else {
-            return self.scan_candidates::<false, B>(bytes, start, visit);
+            pos += 4;
+        }
+        for &b in tail {
+            let state = cursor.advance(b);
+            pos += 1;
+            if self.is_match(state) && self.accepts(bytes, pos) {
+                visit(state, pos)?;
+            }
         }
         ControlFlow::Continue(())
     }
