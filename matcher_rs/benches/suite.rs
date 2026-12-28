@@ -12,14 +12,14 @@ fn main() {
         match arg.as_str() {
             "--bench" => (),
             "--focus" => {
-                focus.suite = Some(
-                    args.next()
-                        .expect("expected decisions, matrix, corpus-dev, batch or scaling"),
-                )
+                focus.suite = Some(args.next().expect(
+                    "expected decisions, matrix, corpus-dev, mixed-rules, batch or scaling",
+                ))
             }
             "--holdout" if focus.suite.as_deref() == Some("corpus-dev") => {
                 focus.suite = Some("corpus-holdout".into())
             }
+            "--fixed-work" => focus.fixed_work = true,
             "--verify-only" => focus.verify = true,
             "--large" => focus.large = true,
             "--allow-custom-data" => focus.custom = true,
@@ -36,7 +36,7 @@ fn main() {
             }
             "--help" => {
                 println!(
-                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|batch|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data]"
+                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|mixed-rules|batch|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data --fixed-work]"
                 );
                 std::process::exit(0);
             }
@@ -47,6 +47,12 @@ fn main() {
         focus.suite.is_none() || case.is_none(),
         "choose --case or --focus"
     );
+    if focus.fixed_work {
+        assert!(
+            !focus.verify && focus.suite.as_deref().is_some_and(|s| s != "scaling"),
+            "--fixed-work requires --focus on a workload suite without --verify-only"
+        );
+    }
     if focus.custom || focus.verify || focus.large {
         assert!(
             matches!(
@@ -62,7 +68,9 @@ fn main() {
     assert!(
         matches!(
             focus.suite.as_deref(),
-            None | Some("decisions" | "matrix" | "corpus-dev" | "corpus-holdout" | "batch")
+            None | Some(
+                "mixed-rules" | "decisions" | "matrix" | "corpus-dev" | "corpus-holdout" | "batch"
+            )
         ),
         "unsupported focus"
     );

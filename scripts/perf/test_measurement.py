@@ -11,10 +11,35 @@ from unittest.mock import patch
 
 import bench
 import bench_pair
+import panel_ir
 import profile_run
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_fixed_work_requires_one_complete_dump_per_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            header = "suite\tcase\tquery\tunits\tproof\n"
+            row = "matrix\ttiny-hit\tfind\t1\t11af\n"
+            trace = (
+                "desc: Trigger: --dump-after=suite::runner::trace_unit::<usize>\n"
+                "events: Ir\nsummary: 4096\ntotals: 4096\n"
+            )
+            (out / "rows.tsv").write_text(header + row)
+            (out / "events.1").write_text(trace)
+            panel_ir.summarize(out, suite=True)
+            self.assertIn(row.rstrip() + "\t4096", (out / "ir.tsv").read_text())
+            (out / "events.1").write_text(trace.replace("totals: 4096", "totals: 3"))
+            with self.assertRaises(ValueError):
+                panel_ir.summarize(out, suite=True)
+            (out / "events.1").write_text(trace)
+            (out / "events.2").write_text(trace)
+            with self.assertRaises(ValueError):
+                panel_ir.summarize(out, suite=True)
+            (out / "rows.tsv").write_text(header + row + row)
+            with self.assertRaises(ValueError):
+                panel_ir.summarize(out, suite=True)
+
     def test_workload_tracks_query_and_sample_overrides(self):
         with (
             patch.object(bench, "files", return_value=[Path("fixture")]),
