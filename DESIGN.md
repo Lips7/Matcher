@@ -276,9 +276,10 @@ Only exhaustive queries sample SIMD candidate density. The selector checks
 up to two medium rows from the interior of each half of the batch. A clear
 sample in both halves favors the per-document filter. Both plans run on the
 complete inputs. Each new row starts with its first ID in the lane's inline
-set. A fifth distinct ID activates a bitmap for that row. Lanes retain the
-bitmap storage and use a fresh generation at each promotion. Caller-owned
-output buffers are independent of this per-call scratch.
+set. A fifth distinct ID activates a bitmap for that row. Each thread
+retains its bitmaps across calls and shares the first lane's bitmap
+with single-document queries. Each promotion starts a fresh generation.
+Caller-owned output buffers are independent of this scratch.
 
 [Stream selection](matcher_rs/src/query/stream.rs) chooses among the scans
 allowed by the compiled plan. ID queries can skip source mapping. Position

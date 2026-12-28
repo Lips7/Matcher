@@ -245,7 +245,7 @@ impl PackedRules {
                 |hit| (hit.id, hit.start..hit.end),
             );
         }
-        visit_plain(self, text, &mut bits.rules, &mut |id, span| {
+        visit_plain(self, text, &mut bits.rules[0], &mut |id, span| {
             output.push(crate::Match {
                 id,
                 start: span.start,
@@ -258,6 +258,6 @@ impl PackedRules {
         if !self.derived.is_empty() {
             return derive_results(self, text, bits, output, |id, _| id, |id| (id, 0..0));
         }
-        visit_plain(self, text, &mut bits.rules, &mut |id, _| output.push(id))
+        visit_plain(self, text, &mut bits.rules[0], &mut |id, _| output.push(id))
     }
 }

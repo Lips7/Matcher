@@ -56,7 +56,7 @@ impl Compiled {
         }
         let rules = self.general_rules();
         let rule_count = rules.len();
-        let mut seen = Seen::new(rule_count, &mut bits.rules);
+        let mut seen = Seen::new(rule_count, &mut bits.rules[0]);
         let mut delivered = 0usize;
         let mut groups = self.query_groups(text, None, false).peekable();
         while let Some(group) = groups.next() {

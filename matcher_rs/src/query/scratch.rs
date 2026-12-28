@@ -227,7 +227,7 @@ impl Scratch {
 pub(crate) struct LiteralBits {
     pub(super) rows: Vec<u32>,
     pub(super) nominees: Vec<u32>,
-    pub(super) rules: Bitmap,
+    pub(super) rules: [Bitmap; 4],
     pub(super) facts: Bitmap,
 }
 

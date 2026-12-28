@@ -1,7 +1,7 @@
 use crate::{
     Match, RuleId,
     compiler::Compiled,
-    query::{Bitmap, Seen},
+    query::{LITERAL_BITS, Seen},
     search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES},
 };
 
@@ -128,21 +128,27 @@ pub(crate) fn collect<'t, T>(
             slot.clear();
         }
     }
-    let mut bits: [Bitmap; 4] = Default::default();
-    let mut seen = bits.each_mut().map(|bits| Seen::new(rules.len(), bits));
-    batch.visit(texts, |lane, id, pattern, start, end| {
-        let row = &mut output[id];
-        if row.is_empty() {
-            seen[lane].restart(pattern);
-        } else if !seen[lane].insert(pattern) {
-            return BatchAction::SkipSuffixes;
-        }
-        row.push(result(rules.id(pattern), start, end));
-        if row.len() == rules.len() {
-            BatchAction::Retire
-        } else {
-            BatchAction::Continue
-        }
+    // The single-row fallback can borrow this scratch too. Finish it
+    // before reusing the thread's bitmaps for the interleaved rows.
+    LITERAL_BITS.with_borrow_mut(|bits| {
+        let mut seen = bits
+            .rules
+            .each_mut()
+            .map(|bits| Seen::new(rules.len(), bits));
+        batch.visit(texts, |lane, id, pattern, start, end| {
+            let row = &mut output[id];
+            if row.is_empty() {
+                seen[lane].restart(pattern);
+            } else if !seen[lane].insert(pattern) {
+                return BatchAction::SkipSuffixes;
+            }
+            row.push(result(rules.id(pattern), start, end));
+            if row.len() == rules.len() {
+                BatchAction::Retire
+            } else {
+                BatchAction::Continue
+            }
+        });
     });
 }
 

@@ -165,6 +165,28 @@ fn verify_rows(m: &Matcher, docs: &[&str]) {
 }
 
 #[test]
+fn batch_scratch_survives_different_dictionaries_and_single_row_fallbacks() {
+    let dense = "a0 b1 c2 d3 e4 f5 g6 h7 i8 j9";
+    let long = format!("{}{dense}", ".".repeat(4096));
+    let mut docs = [dense; 11];
+    docs[4] = &long;
+    docs[8] = "a0";
+    docs[9] = "none";
+    for n in [128, 1024, 64, 256] {
+        let matcher = (0..n)
+            .fold(Matcher::builder(), |b, i| {
+                let first = char::from(b'a' + (i % 26) as u8);
+                b.add_literal(n - i, Pt::NONE, format!("{first}{i}"))
+            })
+            .build()
+            .unwrap();
+        verify_rows(&matcher, &docs);
+        assert_eq!(matcher.match_ids(dense).len(), 10);
+        verify_rows(&matcher, &docs);
+    }
+}
+
+#[test]
 fn single_rule_collects_once_across_overlaps_and_views() {
     let docs = [
         "",
