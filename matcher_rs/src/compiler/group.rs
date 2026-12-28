@@ -98,7 +98,8 @@ impl Group {
         };
         // A local anchor plan settles counts, vetoes and positions itself.
         // Direct-hit shortcuts and joined views still read shared targets.
-        let direct_majority = !literal_exists && direct_count > rules.len() / 2;
+        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
+        let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
         let build_targets = !literal_exists
             && reuse.is_none()
             && (anchors.is_none() || direct_majority || merge.is_some());
@@ -132,9 +133,11 @@ impl Group {
                         negative: segment.negative,
                         guard: sub.guard(),
                         first_direct,
-                        allows_gap: rule_meta[rules[segment.local_rule.0]]
-                            .transform
-                            .contains(Transform::DELETE),
+                        scope: match rule_meta[rules[segment.local_rule.0]].transform {
+                            Transform::NONE => super::Scope::Raw,
+                            p if p.contains(Transform::DELETE) => super::Scope::Compact,
+                            _ => super::Scope::Transformed,
+                        },
                     })
                 });
                 let first = iter.next().expect("every pattern has a fact owner");
@@ -143,9 +146,8 @@ impl Group {
                 } else {
                     Items::One(first)
                 };
-                const SHARED_FACT_FANOUT: usize = 8;
                 let entries = &*targets;
-                if chunk.len() >= SHARED_FACT_FANOUT
+                if chunk.len() >= super::SHARED_FACT_FANOUT
                     && entries.iter().all(|e| e.guard == UNCONDITIONAL)
                 {
                     limits.push(entries.iter().map(|e| e.threshold).max().unwrap());
@@ -169,7 +171,8 @@ impl Group {
         }
         let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
         const GUARDED_FANOUT: usize = 8;
-        let guarded_rules = (build_targets
+        let guarded_rules = (!joint
+            && build_targets
             && literals.len() == 1
             && segments.len() == rules.len()
             && posting_count >= GUARDED_FANOUT

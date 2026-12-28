@@ -441,3 +441,239 @@ fn shared_normalization_check_preserves_prefixes_and_ties() {
     Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
     assert_eq!(actual, cases.map(|s| snapshot(&m, s)));
 }
+
+#[test]
+fn joint_fold_keeps_raw_guards_counts_and_vetoes_on_the_source() {
+    // Same spelling and different scopes. Fullwidth letters and ligatures
+    // generate extra hits. The trademark sign also changes adjacent guards.
+    let rules = [
+        r"\bab\b",
+        r"\bffi\b|fi",
+        "ff|f{2,3}~v",
+        "ab&ff~bad",
+        "aa{2,}",
+        "aa|aaa{2,4}",
+        "s{2}",
+        "ab~v",
+        "秋&星~雨",
+        "秋|星{2,}",
+        "x~a",
+    ];
+    let matcher = |scopes: &[P]| {
+        let mut b = Matcher::builder();
+        for &scope in scopes {
+            for (id, &expr) in rules.iter().enumerate() {
+                b = b.add_expression(
+                    2 * id as u32 + u32::from(scope == P::NORMALIZE),
+                    scope,
+                    expr,
+                );
+            }
+        }
+        b.build().unwrap()
+    };
+    let combined = matcher(&[P::NONE, P::NORMALIZE]);
+    assert!(combined.compiled.joint_fold().is_some());
+    let raw = matcher(&[P::NONE]);
+    let folded = matcher(&[P::NORMALIZE]);
+    let mut docs = vec![String::new()];
+    for pad in [0, 123, 125, 126, 127, 128, 129, 255, 4096] {
+        for term in [
+            "abz",
+            "ＡＢz",
+            "™ab",
+            "ab™",
+            "abﬃ",
+            "ﬃ ffi",
+            "ﬀff",
+            "ffＶ",
+            "fﬀf",
+            "ß",
+            "aＡaa",
+            "aaa",
+            "ＡＢ ff BAD",
+            "ab ff ＢＡＤ",
+            "秋星雨",
+            "星 秋",
+            "a\u{301}b",
+            "ßss",
+            "xＡ",
+            "ab",
+            "AB",
+            "abＶ",
+        ] {
+            docs.push(format!("{}{term}{}", " ".repeat(pad), " ".repeat(260)));
+        }
+    }
+    let docs: Vec<_> = docs.iter().map(String::as_str).collect();
+    let existence = combined.batch_is_match(&docs);
+    let witnesses = combined.batch_find_any(&docs);
+    let first = combined.batch_find(&docs);
+    let mut ids = combined.batch_match_ids(&docs);
+    let mut ranges = combined.batch_find_all(&docs);
+    let (mut id_rows, mut range_rows) = (vec![], vec![]);
+    combined.batch_match_ids_into(&docs, &mut id_rows);
+    combined.batch_find_all_into(&docs, &mut range_rows);
+    assert_eq!(ids, id_rows);
+    assert_eq!(ranges, range_rows);
+    for (i, &text) in docs.iter().enumerate() {
+        let mut expected = raw.find_all(text);
+        expected.extend(folded.find_all(text));
+        expected.sort_by_key(|hit| hit.id);
+        assert_eq!(checked_positions(&combined, text), expected, "{text:?}");
+        assert_eq!(existence[i], !expected.is_empty());
+        assert_eq!(first[i], combined.find(text));
+        ranges[i].sort_by_key(|hit| hit.id);
+        ids[i].sort_unstable();
+        assert_eq!(ranges[i], expected);
+        assert!(ids[i].iter().copied().eq(expected.iter().map(|hit| hit.id)));
+        assert_eq!(witnesses[i].is_some(), existence[i]);
+        assert!(witnesses[i].is_none_or(|id| ids[i].contains(&id)));
+    }
+}
+
+#[test]
+fn joint_fold_rejects_unstable_raw_alternatives_and_vetoes() {
+    for term in [r"\bab\b|ＡＢ", r"\bab\b~ＢＡＤ", "a|B{2,}"] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, term)
+            .add_expression(2, P::NORMALIZE, r"\bffi\b")
+            .build()
+            .unwrap();
+        assert!(m.compiled.joint_fold().is_none());
+    }
+}
+
+#[test]
+fn joint_fold_restarts_counts_and_defers_guards_at_witness_cuts() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, r"\bab\b")
+        .add_expression(2, P::NORMALIZE, r"\bcd\b")
+        .add_expression(3, P::NORMALIZE, r"ef{2,}")
+        .add_expression(4, P::NONE, "gh~z")
+        .build()
+        .unwrap();
+    assert!(m.compiled.joint_fold().is_some());
+    for (term, expected) in [
+        ("abz", None),
+        ("CDz", None),
+        ("EF", None),
+        ("gh", None),
+        ("CD!", Some(2)),
+        ("ab!", Some(1)),
+        ("EFef", Some(3)),
+    ] {
+        let text = format!("{}{term}{}z", " ".repeat(126), " ".repeat(256));
+        assert_eq!(m.find_any(&text), expected);
+        assert_eq!(m.batch_is_match(&[&text]), [expected.is_some()]);
+        assert_eq!(m.find(&text).map(|hit| hit.id), expected);
+    }
+}
+
+#[test]
+fn joint_fold_matches_independent_scalar_pipelines() {
+    for (pipeline, key, generated) in [
+        (P::DIACRITIC, "cafe", "cafe\u{301}"),
+        (P::CONFUSABLE, "cat", "cаt"),
+        (P::DIGIT, "12", "⑴②"),
+        (P::VARIANT, "国", "國"),
+        (P::NORMALIZE, "ss", "ß"),
+        (P::NORMALIZE | P::DIACRITIC, "cafe", "ＣＡＦÉ"),
+        (P::NORMALIZE | P::VARIANT | P::DIGIT, "见1", "⾒⑴"),
+        (P::ROMANIZE_COMPACT, "xian", "西安"),
+    ] {
+        let transformed = pipeline.apply(generated);
+        assert_eq!(transformed, key);
+        assert_eq!(pipeline.apply(&transformed), key);
+        let build = |scopes: &[P]| {
+            let mut b = Matcher::builder();
+            for &scope in scopes {
+                let i = u32::from(scope == pipeline);
+                b = b
+                    .add_expression(i, scope, format!(r"\b{key}\b"))
+                    .add_expression(i + 2, scope, format!("{key}{{2,}}~stop"));
+                if scope == pipeline {
+                    b = b.add_expression(i + 4, scope, format!(r"\b{generated}\b&ok"));
+                }
+            }
+            b.build().unwrap()
+        };
+        // The generated spelling changes under the pipeline, so omit that
+        // alternative on the raw side to keep it eligible for the joint index.
+        let combined = build(&[P::NONE, pipeline]);
+        assert!(combined.compiled.joint_fold().is_some(), "{pipeline:?}");
+        let raw = build(&[P::NONE]);
+        let folded = build(&[pipeline]);
+        for text in [
+            format!("{generated} {generated} ok"),
+            format!("{key} {generated}"),
+            format!("{key} {key} stop"),
+            format!("{key}\u{301}a {key}\u{301}{key}"),
+            format!("{} {generated} ok {key}", " ".repeat(126)),
+        ] {
+            let mut expected = raw.find_all(&text);
+            expected.extend(folded.find_all(&text));
+            expected.sort_by_key(|hit| hit.id);
+            assert_eq!(
+                checked_positions(&combined, &text),
+                expected,
+                "{pipeline:?}: {text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn joint_fold_excludes_token_spacing_and_companion_views() {
+    for flags in [P::ROMANIZE, P::EMOJI, P::NORMALIZE | P::DELETE] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, r"\bword\b")
+            .add_expression(2, flags, r"\bword\b&ok")
+            .build()
+            .unwrap();
+        assert!(m.compiled.joint_fold().is_none());
+    }
+}
+
+#[test]
+fn keep_separate_groups_for_direct_and_high_fanout_terms() {
+    let direct = Matcher::builder()
+        .add_expression(0, P::NONE, "foo|bar")
+        .add_expression(1, P::NORMALIZE, r"\bfoo\b")
+        .build()
+        .unwrap();
+    assert!(direct.compiled.joint_fold().is_none());
+
+    for (many, other) in [(P::NONE, P::NORMALIZE), (P::NORMALIZE, P::NONE)] {
+        let mut b = Matcher::builder().add_expression(0, other, r"\btest\b");
+        for i in 1..=32 {
+            b = b.add_expression(i, many, format!("a|word{i}~v"));
+        }
+        let m = b.build().unwrap();
+        assert!(m.compiled.joint_fold().is_none());
+        assert_eq!(m.match_ids(&"a".repeat(256)).len(), 32);
+        assert_eq!(
+            m.match_ids("Ａ").len(),
+            if many == P::NONE { 0 } else { 32 }
+        );
+        assert_eq!(m.match_ids("a v test"), [0]);
+        assert_eq!(m.find_all("a").len(), 32);
+    }
+}
+
+#[test]
+fn shared_fact_with_private_anchors_retains_the_local_plan() {
+    let mut b = Matcher::builder().add_expression(0, P::NORMALIZE, r"\btest\b");
+    for i in 1..=4 {
+        b = b.add_expression(i, P::NONE, format!("word{i}&z"));
+    }
+    let m = b.build().unwrap();
+    assert!(m.compiled.joint_fold().is_none());
+    assert!(
+        m.compiled
+            .groups
+            .iter()
+            .any(|group| group.local_anchors().is_some())
+    );
+    assert_eq!(m.match_ids("word1 word1 z"), [1]);
+}

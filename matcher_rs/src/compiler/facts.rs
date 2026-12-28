@@ -28,6 +28,17 @@ impl Layout {
         }
     }
 
+    // Size before identical facts are interned. Independent plans can
+    // shortcut repeated terms even when they share one counter.
+    pub(super) fn max_fanout(&self) -> usize {
+        self.fanout.iter().copied().max().unwrap_or(0)
+    }
+
+    pub(super) fn restart(&mut self) {
+        self.terms.clear();
+        self.fanout.clear();
+    }
+
     // Local anchors never read this table. Mixed dictionaries still need
     // slots for literal rules whose proofs can arrive in multiple views.
     pub(super) fn prepare(&mut self) {

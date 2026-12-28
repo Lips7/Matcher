@@ -8,7 +8,7 @@ use std::{
 use super::{Scratch, stream::Goal};
 use crate::{
     Match,
-    compiler::{Compiled, Group},
+    compiler::{Compiled, Evidence, Group, Scope},
     views::{Projected, Transform},
 };
 
@@ -122,6 +122,9 @@ impl Compiled {
         scratch: &mut Scratch,
         goal: Goal,
     ) -> ControlFlow<usize, bool> {
+        if let Some(group) = self.joint_fold() {
+            return self.scan_folded(group, text, scratch, goal);
+        }
         if matches!(goal, Goal::Witness) {
             if text.len() < crate::search::MIN_BLOCK_BYTES
                 && let Some(group) = self.witness_index(text)
@@ -132,6 +135,80 @@ impl Compiled {
             return self.joined_views::<false>(group, text, scratch, goal);
         }
         ControlFlow::Continue(false)
+    }
+
+    // Scalar folds concatenate replacements. Every raw hit therefore
+    // survives in the transformed input. Verify its bytes and any boundaries
+    // in the source to reject extra hits created by folds and deletions.
+    #[inline(never)]
+    fn scan_folded(
+        &self,
+        group: &Group,
+        text: &str,
+        scratch: &mut Scratch,
+        goal: Goal,
+    ) -> ControlFlow<usize, bool> {
+        use crate::syntax::{UNCONDITIONAL, boundary};
+        let positions = matches!(goal, Goal::First | Goal::Positions);
+        let witness = matches!(goal, Goal::Witness);
+        // A prefix may settle a positive witness. Unresolved counts and
+        // vetoes restart from scratch to include terms crossing the cut.
+        const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
+        let mut prefix = witness && text.len() >= 2 * PREFIX;
+        loop {
+            let input = if prefix {
+                &text[..text.floor_char_boundary(PREFIX)]
+            } else {
+                text
+            };
+            let transform =
+                if !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits()) {
+                    Transform::NONE
+                } else {
+                    group.pipeline
+                };
+            let view = transform.projected_with(input, &mut scratch.projection);
+            scratch.positions.clear();
+            scratch.begin_terms(0);
+            let found = group.index.evidence(&view.text, witness, |pattern, span| {
+                let source = view.original(span.clone());
+                for target in &*group.targets[pattern] {
+                    let (haystack, range) = if target.scope == Scope::Raw {
+                        if matches!(view.text, Cow::Owned(_))
+                            && text[source.clone()] != view.text[span.clone()]
+                        {
+                            continue;
+                        }
+                        (text, &source)
+                    } else {
+                        (&*view.text, &span)
+                    };
+                    // A right boundary at the cut is not conclusive.
+                    if target.guard != UNCONDITIONAL
+                        && ((prefix && range.end == haystack.len())
+                            || target.guard & boundary::class(haystack, range) == 0)
+                    {
+                        continue;
+                    }
+                    if positions {
+                        scratch.record_position(target, &source);
+                    } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                    {
+                        scratch.ids.notify(self, target.fact, witness)?;
+                    }
+                }
+                ControlFlow::Continue(())
+            });
+            view.recycle(&mut scratch.projection);
+            found?;
+            if !prefix {
+                break;
+            }
+            scratch.ids.clear();
+            prefix = false;
+        }
+        scratch.finish_positions();
+        ControlFlow::Continue(true)
     }
 
     #[inline(never)]
@@ -257,7 +334,7 @@ impl Compiled {
             }
             let targets = group.targets[pattern]
                 .iter()
-                .filter(|t| !gap || t.allows_gap);
+                .filter(|t| !gap || t.scope == Scope::Compact);
             if !positions {
                 for target in targets {
                     scratch.ids.notify(self, target.fact, WITNESS)?;
@@ -579,19 +656,7 @@ impl Compiled {
                 }
                 let source =
                     source.get_or_insert_with(|| view.original(span.clone(), &mut resolve));
-                // At threshold one each occurrence is a complete
-                // interval. Counts above one cannot span views.
-                let crossed = if segment.threshold == 1 {
-                    let bound = scratch.ranges.entry_or_default(segment.fact);
-                    let first = bound.end == usize::MAX;
-                    bound.add((source.start, source.end), source.end);
-                    first
-                } else {
-                    scratch
-                        .positions
-                        .entry_or_default(segment.fact)
-                        .record((source.start, source.end), segment.threshold)
-                };
+                let crossed = scratch.record_position(segment, source);
                 if direct && crossed {
                     remaining -= 1;
                     if remaining == 0 {
@@ -616,14 +681,35 @@ impl Compiled {
                 return ControlFlow::Break(());
             }
         }
-        for (fact, proof) in scratch.positions.drain() {
+        scratch.finish_positions();
+        ControlFlow::Continue(())
+    }
+}
+
+impl Scratch {
+    fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+        // At threshold one each occurrence is a complete
+        // interval. Counts above one cannot span views.
+        if segment.threshold == 1 {
+            let bound = self.ranges.entry_or_default(segment.fact);
+            let first = bound.end == usize::MAX;
+            bound.add((source.start, source.end), source.end);
+            first
+        } else {
+            self.positions
+                .entry_or_default(segment.fact)
+                .record((source.start, source.end), segment.threshold)
+        }
+    }
+
+    fn finish_positions(&mut self) {
+        for (fact, proof) in self.positions.drain() {
             let Some(end) = proof.required_end() else {
                 continue;
             };
             let anchor = (proof.first.0, proof.first.1.max(end));
-            scratch.ranges.entry_or_default(fact).add(anchor, end);
+            self.ranges.entry_or_default(fact).add(anchor, end);
         }
-        ControlFlow::Continue(())
     }
 }
 

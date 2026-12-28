@@ -13,6 +13,7 @@ pub(crate) struct AnchorPlan {
 }
 
 impl AnchorPlan {
+    pub(super) const MIN_FANOUT: usize = 4;
     pub(crate) const MAX_CHECKS: usize = 8;
 
     pub(crate) fn rule_terms(&self, rule: LocalRuleIndex) -> &[usize] {
@@ -31,7 +32,7 @@ impl AnchorPlan {
         distinct: usize,
         max_fanout: usize,
     ) -> Option<Self> {
-        let anchor_limit = max_fanout / 4;
+        let anchor_limit = max_fanout / Self::MIN_FANOUT;
         // Every segment owns at least one posting. Anchors need exactly one.
         if anchor_limit == 0 || postings.len() != segments.len() {
             return None;

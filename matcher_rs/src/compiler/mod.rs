@@ -107,13 +107,22 @@ pub(crate) struct Dictionary {
     guarded_rules: Option<Vec<Guard>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Scope {
+    Raw,
+    Compact,
+    Transformed,
+}
+
+const SHARED_FACT_FANOUT: usize = 8;
+
 pub(crate) struct Evidence {
     pub fact: usize,
     pub threshold: u32,
     pub negative: bool,
     pub guard: Guard,
     first_direct: bool,
-    pub allows_gap: bool,
+    pub scope: Scope,
 }
 
 #[derive(Clone)]
@@ -370,15 +379,35 @@ impl Compiled {
                 &terms[rule.term_start..end]
             })
             .collect();
-        let evaluation_plan =
+        let mut evaluation_plan =
             EvaluationPlan::build(pipelines.len(), &rules, &parsed, literal_exists, has_vetoes);
+        let mut layout = facts::Layout::new(scopes, if literal_exists { 0 } else { terms.len() });
+        let mut groups = Vec::with_capacity(pipelines.len());
+        // Keep separate groups available until the combined index fits.
+        // They can stop delivering repeated terms to long subscriber lists.
+        if let EvaluationPlan::JointFold(pipeline) = evaluation_plan {
+            let source = RuleInput {
+                rules: &rules,
+                parsed: &parsed,
+                plan: &evaluation_plan,
+            };
+            let ids = (0..rules.len()).collect();
+            if let Ok((group, _)) =
+                Group::build(pipeline, ids, &source, false, None, &mut layout, None)
+                && plan::prefer_joint(&source, layout.max_fanout())
+            {
+                groups.push(group);
+                pipelines.clear();
+            } else {
+                evaluation_plan = EvaluationPlan::General;
+                layout.restart();
+            }
+        }
         let source = RuleInput {
             rules: &rules,
             parsed: &parsed,
             plan: &evaluation_plan,
         };
-        let mut layout = facts::Layout::new(scopes, if literal_exists { 0 } else { terms.len() });
-        let mut groups = Vec::with_capacity(pipelines.len());
         while let Some((pipeline, (ids, shared))) = pipelines.pop_first() {
             // DELETE is the first stage. Only pair exact companion sets.
             let other = pipeline | Transform::DELETE;

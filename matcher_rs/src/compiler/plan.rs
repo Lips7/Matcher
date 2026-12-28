@@ -20,6 +20,7 @@ pub(super) enum EvaluationPlan {
     IndependentLiterals,
     Direct,
     SingleVeto(Box<str>),
+    JointFold(Transform),
     General,
 }
 
@@ -59,6 +60,63 @@ impl ExistencePlan {
     }
 }
 
+fn needs_shared_evidence(terms: Parsed<'_>) -> bool {
+    terms.iter().any(|segment| {
+        segment.alternatives.len() > 1 || segment.alternatives[0].guard != UNCONDITIONAL
+    })
+}
+
+// Repeated terms can make independent anchors or saturating delivery
+// cheaper. A guard or alternatives prevent a complete local anchor plan.
+pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize) -> bool {
+    if fanout < AnchorPlan::MIN_FANOUT {
+        return true;
+    }
+    if fanout >= super::SHARED_FACT_FANOUT {
+        return false;
+    }
+    let mut blocked = [false; 2];
+    for (rule, &terms) in source.rules.iter().zip(source.parsed) {
+        blocked[usize::from(rule.transform.is_empty())] |= needs_shared_evidence(terms);
+    }
+    blocked == [true, true]
+}
+
+fn joint_fold(rules: &[CompiledRule], parsed: &[Parsed<'_>]) -> Option<Transform> {
+    let pipeline = rules.iter().find(|r| !r.transform.is_empty())?.transform;
+    if pipeline.spaced()
+        || pipeline.contains(Transform::DELETE)
+        || !parsed.iter().copied().any(needs_shared_evidence)
+    {
+        return None;
+    }
+
+    // Only raw rules need a stability proof. The parser already transformed
+    // the others, and Group::build indexes those bytes without another fold.
+    // Bound the cost of raw verification even on long overlapping runs.
+    let (mut raw, mut transformed) = (false, false);
+    for (rule, terms) in rules.iter().zip(parsed) {
+        if rule.transform == pipeline {
+            transformed |= !crate::syntax::is_direct(terms);
+            continue;
+        }
+        if rule.transform != Transform::NONE
+            || terms
+                .iter()
+                .flat_map(|s| s.alternatives.iter())
+                .any(|term| {
+                    term.literal.len() > crate::search::MAX_OVERLAP_PATTERN
+                        || crate::views::may_change(&term.literal, pipeline.bits())
+                })
+        {
+            return None;
+        }
+        raw |= !crate::syntax::is_direct(terms);
+    }
+    // A direct group can answer independently, often on its first hit.
+    (raw && transformed).then_some(pipeline)
+}
+
 impl EvaluationPlan {
     pub(super) fn build(
         group_count: usize,
@@ -69,6 +127,10 @@ impl EvaluationPlan {
     ) -> Self {
         if literal_exists {
             EvaluationPlan::Literals
+        } else if group_count == 2
+            && let Some(pipeline) = joint_fold(rules, parsed)
+        {
+            EvaluationPlan::JointFold(pipeline)
         } else if group_count == 1 && !has_vetoes {
             EvaluationPlan::Direct
         } else if let [rule] = rules
@@ -161,6 +223,11 @@ impl Group {
 }
 
 impl Compiled {
+    #[inline]
+    pub(crate) fn joint_fold(&self) -> Option<&Group> {
+        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
+    }
+
     #[inline]
     pub(crate) fn deferred_veto(&self, text: &str) -> Option<&str> {
         match &self.evaluation_plan {

@@ -59,6 +59,20 @@ need no link array. Shared facts let separate groups and merged views contribute
 without counting the same condition twice. The compiler selects
 [existence and evaluation plans](matcher_rs/src/compiler/plan.rs) separately.
 
+Raw expressions and one scalar transform can share an index when the
+transform preserves every raw term. Each original occurrence then survives
+in the projection. The scanner verifies its source bytes before delivering
+raw evidence, so a fold cannot invent a raw match. Guards use the neighbors
+in the corresponding text. The two scopes retain separate counters. A
+witness at the end of a partial view defers any unresolved boundary check.
+A miss restarts on the complete input, including terms across the cut.
+
+This plan excludes token spacing, companion views, direct-only groups and
+long raw terms. It keeps independent plans when repeated terms would
+benefit from local anchors or delivery limits. If a combined index cannot
+be built, the compiler discards its partial evidence layout and builds
+the original groups.
+
 A self-contained expression group can use a [local anchor plan](matcher_rs/src/compiler/anchors.rs).
 It nominates each rule from a low-frequency positive term, then checks its
 remaining conditions. This plan is only available when the group has no
