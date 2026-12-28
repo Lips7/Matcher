@@ -227,3 +227,63 @@ fn mixed_lengths_and_lane_refills() {
         verify_rows(&m, &docs[..n]);
     }
 }
+
+#[test]
+fn reusable_batches_replace_results_and_keep_retained_capacity() {
+    let packed = (0..128)
+        .fold(Matcher::builder(), |b, i| {
+            b.add_literal(i, Pt::NONE, format!("term{i:03}"))
+        })
+        .build()
+        .unwrap();
+    let single = Matcher::builder()
+        .add_literal(u32::MAX, Pt::NORMALIZE, "bar")
+        .build()
+        .unwrap();
+    let long = format!("{}term101 bar", "猫".repeat(2000));
+    let docs = [
+        "term009 term108",
+        "term102",
+        "term007",
+        "term127",
+        "BAR",
+        "foo bar",
+        "foo bar veto",
+        &long,
+        "",
+        "term007",
+        "term007",
+    ];
+    let mut ids = vec![Vec::with_capacity(16)];
+    let mut hits = vec![Vec::with_capacity(16)];
+    for m in [&packed, &matcher(), &single] {
+        for chunk in [
+            &docs[..],
+            &docs[3..],
+            &docs[..1],
+            &docs[..7],
+            &docs[..],
+            &[""; 11],
+            &docs[..0],
+        ] {
+            let old_ids = ids.first().map_or(0, Vec::capacity);
+            let old_hits = hits.first().map_or(0, Vec::capacity);
+            m.batch_match_ids_into(chunk, &mut ids);
+            m.batch_find_all_into(chunk, &mut hits);
+            assert_eq!(ids.len(), chunk.len());
+            assert_eq!(hits.len(), chunk.len());
+            if !chunk.is_empty() {
+                assert!(ids[0].capacity() >= old_ids);
+                assert!(hits[0].capacity() >= old_hits);
+            }
+            for (i, doc) in chunk.iter().enumerate() {
+                let mut expected = m.find_all(doc);
+                expected.sort_unstable_by_key(|v| v.id);
+                hits[i].sort_unstable_by_key(|v| v.id);
+                ids[i].sort_unstable();
+                assert_eq!(hits[i], expected);
+                assert!(ids[i].iter().copied().eq(expected.iter().map(|v| v.id)));
+            }
+        }
+    }
+}

@@ -55,15 +55,24 @@ impl Matcher {
     /// assert_eq!(rows, [vec![1, 2], vec![], vec![2]]);
     /// ```
     pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
-        run(texts, |docs, out| {
-            batch::collect(
-                docs,
-                &self.compiled,
-                out,
-                |text| self.match_ids(text),
-                |id, _, _| id,
-            );
-        })
+        let mut rows = Vec::with_capacity(texts.len());
+        self.batch_match_ids_into(texts, &mut rows);
+        rows
+    }
+
+    /// Writes [`batch_match_ids`](Self::batch_match_ids) into caller-owned rows.
+    ///
+    /// Replaces all previous results, including misses. The outer vector is
+    /// resized to `texts.len()`. Retained rows reuse their buffers. Shorter
+    /// batches drop excess rows and their allocations.
+    pub fn batch_match_ids_into(&self, texts: &[&str], rows: &mut Vec<Vec<RuleId>>) {
+        batch::collect(
+            texts,
+            &self.compiled,
+            rows,
+            |text, slot| self.match_ids_into(text, slot),
+            |id, _, _| id,
+        );
     }
 
     /// Returns one matching ID or `None` for each document in input order.
@@ -145,14 +154,23 @@ impl Matcher {
     /// assert!(rows[1].is_empty());
     /// ```
     pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
-        run(texts, |docs, out| {
-            batch::collect(
-                docs,
-                &self.compiled,
-                out,
-                |text| self.find_all(text),
-                |id, start, end| Match { id, start, end },
-            );
-        })
+        let mut rows = Vec::with_capacity(texts.len());
+        self.batch_find_all_into(texts, &mut rows);
+        rows
+    }
+
+    /// Writes [`batch_find_all`](Self::batch_find_all) into caller-owned rows.
+    ///
+    /// Replaces all previous results, including misses. The outer vector is
+    /// resized to `texts.len()`. Retained rows reuse their buffers. Shorter
+    /// batches drop excess rows and their allocations.
+    pub fn batch_find_all_into(&self, texts: &[&str], rows: &mut Vec<Vec<Match>>) {
+        batch::collect(
+            texts,
+            &self.compiled,
+            rows,
+            |text, slot| self.find_all_into(text, slot),
+            |id, start, end| Match { id, start, end },
+        );
     }
 }

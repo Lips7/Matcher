@@ -284,8 +284,10 @@ use matcher_rs::{Matcher, Transform};
 
 fn main() -> Result<(), matcher_rs::MatcherError> {
     let matcher = Matcher::builder().add_expression(7, Transform::NONE, "猫").build()?;
-    let rows = matcher.batch_match_ids(&["猫", "", "小猫"]);
+    let mut rows = matcher.batch_match_ids(&["猫", "", "小猫"]);
     assert_eq!(rows, [vec![7], vec![], vec![7]]);
+    matcher.batch_match_ids_into(&["", "猫"], &mut rows);
+    assert_eq!(rows, [vec![], vec![7]]);
 
     let mut ids = Vec::new();
     matcher.match_ids_into("猫", &mut ids);
@@ -300,7 +302,9 @@ For single documents, `match_ids_into` and `find_all_into` clear the output
 vector before writing results, including on empty input.
 
 Batch queries return one row per document in input order. Rule order within
-a row is unspecified.
+a row is unspecified. For repeated batches, `batch_match_ids_into` and
+`batch_find_all_into` replace all rows and reuse retained row buffers.
+Shrinking a batch drops the extra rows, including their allocations.
 
 All five `batch_*` methods run on the calling thread. To use multiple cores,
 share the matcher across your own workers. Give each worker a slice of

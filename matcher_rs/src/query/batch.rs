@@ -105,16 +105,22 @@ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
 pub(crate) fn collect<'t, T>(
     texts: &[&'t str],
     compiled: &Compiled,
-    output: &mut [Vec<T>],
-    fallback: impl Fn(&'t str) -> Vec<T>,
+    output: &mut Vec<Vec<T>>,
+    fallback: impl Fn(&'t str, &mut Vec<T>),
     result: impl Fn(RuleId, usize, usize) -> T,
 ) {
+    output.resize_with(texts.len(), Vec::new);
     let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
-        return map(texts, output, fallback);
+        for (slot, &doc) in output.iter_mut().zip(texts) {
+            fallback(doc, slot);
+        }
+        return;
     };
     for (slot, &doc) in output.iter_mut().zip(texts) {
         if doc.len() >= MIN_BLOCK_BYTES {
-            *slot = fallback(doc);
+            fallback(doc, slot);
+        } else {
+            slot.clear();
         }
     }
     let mut bits: [Bitmap; 4] = Default::default();

@@ -57,7 +57,9 @@
 //! document order and keep counts and vetoes local to each document.
 //!
 //! Use [`Matcher::match_ids_into`] or [`Matcher::find_all_into`] to reuse an
-//! output vector across single-document queries.
+//! output vector across single-document queries. For repeated batches,
+//! [`Matcher::batch_match_ids_into`] and [`Matcher::batch_find_all_into`] also
+//! reuse the individual row buffers.
 //!
 //! # Building a Dictionary
 //!

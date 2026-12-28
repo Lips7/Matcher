@@ -380,3 +380,11 @@ Use `batch,batch` for a revision comparison. Size must fit the case.
 initial sampling order on alternate pairs. Each consecutive set of
 `--blocks` blocks comes from one pair. Compare repeated process pairs as
 well as individual blocks, since blocks share process state.
+
+For either exhaustive API, `batch,reuse` compares fresh output with a
+caller-owned vector of row buffers. To count allocations independently,
+run the memory executable with a single mode, for example
+`corpus-dev/bank-normalize batch_find_all@reuse:32`. The first measured pass
+starts with an empty output vector. Fixture validation has already warmed
+the matcher. The next pass retains the output buffers. A short final chunk
+can discard some buffers, just as it does in an application.

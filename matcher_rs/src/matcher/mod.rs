@@ -325,7 +325,9 @@ impl<'a> MatcherBuilder<'a> {
 ///
 /// ID-only queries avoid computing source ranges. For repeated searches,
 /// [`match_ids_into`](Self::match_ids_into) and [`find_all_into`](Self::find_all_into)
-/// reuse caller-owned buffers.
+/// reuse caller-owned buffers. Their batch counterparts are
+/// [`batch_match_ids_into`](Self::batch_match_ids_into) and
+/// [`batch_find_all_into`](Self::batch_find_all_into).
 ///
 /// # Thread Safety
 ///
