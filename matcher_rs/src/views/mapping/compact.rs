@@ -13,7 +13,7 @@ fn mark(ch: char) -> u64 {
 
 pub(crate) fn deleted_marks(word: &str) -> u64 {
     word.chars()
-        .filter(|&ch| DELETE.replacement(ch).is_some())
+        .filter(|&ch| scalar_mask(ch) & Transform::DELETE.bits() != 0)
         .fold(0, |bits, ch| bits | mark(ch))
 }
 
@@ -24,7 +24,6 @@ pub(crate) fn delete_covers(text: &str, ordinary: Transform, marks: u64) -> bool
         let mask = scalar_mask(ch);
         mask & Transform::DELETE.bits() == 0
             || (mask & ordinary.bits() == 0 && marks & mark(ch) == 0)
-            || DELETE.replacement(ch).is_none()
     })
 }
 
@@ -106,48 +105,38 @@ pub(in crate::views) fn compact_edits<'a>(
     let pipeline = pipeline & (ASCII_STAGES | Transform::FOLDS);
     let mut chars = text.chars();
     std::iter::from_fn(move || {
-        loop {
-            let ch = chars.find(|&ch| scalar_mask(ch) & pipeline.bits() != 0)?;
-            let end = text.len() - chars.as_str().len();
-            let mask = scalar_mask(ch) & pipeline.bits();
-            let choice = if mask & Transform::DELETE.bits() != 0 && DELETE.replacement(ch).is_some()
+        let ch = chars.find(|&ch| scalar_mask(ch) & pipeline.bits() != 0)?;
+        let end = text.len() - chars.as_str().len();
+        let mask = scalar_mask(ch) & pipeline.bits();
+        let choice = if mask & Transform::DELETE.bits() != 0 {
+            // A deletion may hide an ordinary match such as ™ → tm.
+            let extra = pipeline.without(ASCII_STAGES).bits();
+            if *covers
+                && (mask & extra != 0
+                    || NORMALIZE.replacement(ch).is_some_and(|raw| {
+                        raw.chars().any(|c| {
+                            scalar_mask(c) & (Transform::DELETE.bits() | extra)
+                                != Transform::DELETE.bits()
+                        })
+                    }))
             {
-                // A deleted scalar such as ™ → tm can supply extra evidence
-                // in the ordinary view. Check subsequent folds conservatively.
-                let extra = pipeline.without(ASCII_STAGES).bits();
-                if *covers
-                    && (mask & extra != 0
-                        || NORMALIZE.replacement(ch).is_some_and(|raw| {
-                            raw.chars().any(|c| {
-                                DELETE.replacement(c).is_none() || scalar_mask(c) & extra != 0
-                            })
-                        }))
-                {
-                    *covers = false;
-                }
-                Replacement {
-                    value: "",
-                    stage: &DELETE,
-                }
-            } else if let Some(edit) = [&NORMALIZE, &VARIANT, &DIACRITIC, &CONFUSABLE]
+                *covers = false;
+            }
+            Replacement {
+                value: "",
+                stage: &DELETE,
+            }
+        } else {
+            let stage = [&NORMALIZE, &VARIANT, &DIACRITIC, &CONFUSABLE]
                 .into_iter()
-                .find_map(|stage| {
-                    if stage.flag.bits() & mask == 0 {
-                        return None;
-                    }
-                    Some(Replacement {
-                        value: stage.lookup(ch)?,
-                        stage,
-                    })
-                })
-            {
-                edit
-            } else {
-                // The mask is conservative for astral scalars.
-                continue;
-            };
-            return Some((end - ch.len_utf8(), end, choice));
-        }
+                .find(|stage| stage.flag.bits() & mask != 0)
+                .expect("active fold in normalized pipeline");
+            Replacement {
+                value: stage.lookup(ch).expect("exact scalar mask"),
+                stage,
+            }
+        };
+        Some((end - ch.len_utf8(), end, choice))
     })
 }
 
