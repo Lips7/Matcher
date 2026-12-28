@@ -79,6 +79,13 @@ need no link array. Shared facts let separate groups and merged views contribute
 without counting the same condition twice. The compiler selects
 [existence and evaluation plans](matcher_rs/src/compiler/plan.rs) separately.
 
+For `is_match` and `find_any`, a rule with no veto can finish as soon as
+its last fact arrives. A nomination with just one missing fact records
+that fact and the rule in a small direct-mapped table. The query verifies
+the full fact ID before returning. Collisions can delay a proof, so every
+nomination still participates in the final check. One word tracks live
+entries and clears them together when the query restarts.
+
 Raw expressions and one scalar transform can share an index when the
 transform preserves every raw term. Each original occurrence then survives
 in the projection. The scanner verifies its source bytes before delivering

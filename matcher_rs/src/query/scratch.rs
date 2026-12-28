@@ -36,12 +36,18 @@ impl Count {
 pub(super) struct Ids {
     proved: Bitmap,
     nominations: Vec<usize>,
+    // One positive-only proof per missing fact is enough for a witness.
+    // A collision only delays early termination, since the final pass
+    // still visits all nominees.
+    waiting: [(usize, usize); u32::BITS as usize],
+    live: u32,
 }
 
 impl Ids {
     pub(super) fn clear(&mut self) {
         self.proved.begin(0);
         self.nominations.clear();
+        self.live = 0;
     }
 
     #[inline]
@@ -52,20 +58,40 @@ impl Ids {
         witness: bool,
     ) -> ControlFlow<usize> {
         let facts = &compiled.facts;
-        if !self.proved.mark_growing(fact) || !facts.nominates(fact) {
+        if !self.proved.mark_growing(fact) {
+            return ControlFlow::Continue(());
+        }
+        let slot = fact % self.waiting.len();
+        if witness && self.live & (1 << slot) != 0 {
+            let (missing, id) = self.waiting[slot];
+            if missing == fact {
+                return ControlFlow::Break(id);
+            }
+        }
+        if !facts.nominates(fact) {
             return ControlFlow::Continue(());
         }
         if witness {
             let rules = compiled.general_rules();
             for id in facts.nominees(fact) {
                 let rule = &rules[id];
-                if !rule.has_negative
-                    && (rule.positive == 1
-                        || facts.conditions(rules, id)[1..]
-                            .iter()
-                            .all(|&f| self.proved.contains(f)))
-                {
+                if rule.has_negative {
+                    continue;
+                }
+                if rule.positive == 1 {
                     return ControlFlow::Break(id);
+                }
+                let mut missing = facts.conditions(rules, id)[1..]
+                    .iter()
+                    .copied()
+                    .filter(|&f| !self.proved.contains(f));
+                let Some(need) = missing.next() else {
+                    return ControlFlow::Break(id);
+                };
+                if missing.next().is_none() {
+                    let slot = need % self.waiting.len();
+                    self.waiting[slot] = (need, id);
+                    self.live |= 1 << slot;
                 }
             }
         }

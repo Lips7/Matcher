@@ -231,3 +231,71 @@ fn largest_occurrence_threshold_saturates_without_wrapping() {
     assert!(!count.increment_until(2, u32::MAX));
     assert!(!count.reached(2, u32::MAX));
 }
+
+#[test]
+fn last_fact_can_finish_a_witness_but_never_bypass_a_veto() {
+    use crate::{Matcher, Transform as T};
+    use std::ops::ControlFlow::{Break, Continue};
+
+    let m = Matcher::builder()
+        .add_expression(1, T::NONE, "sun&lake")
+        .add_expression(2, T::NORMALIZE, "sun&lake~rain")
+        .add_expression(3, T::NORMALIZE, "red&blue&green")
+        .build()
+        .unwrap();
+    let c = &m.compiled;
+    let facts = |id| c.facts.conditions(c.general_rules(), id);
+    let mut ids = super::Ids::default();
+    let &[a, b] = facts(0) else { panic!() };
+    for (first, last) in [(a, b), (b, a)] {
+        ids.clear();
+        assert_eq!(ids.notify(c, first, true), Continue(()));
+        assert_eq!(ids.notify(c, first, true), Continue(()));
+        assert_eq!(ids.notify(c, last, true), Break(0));
+    }
+    ids.clear();
+    assert_eq!(ids.notify(c, a, true), Continue(()));
+    ids.clear();
+    assert_eq!(ids.notify(c, b, true), Continue(()));
+    assert!(ids.matching_indices(c).next().is_none());
+
+    ids.clear();
+    for &fact in facts(1) {
+        assert_eq!(ids.notify(c, fact, true), Continue(()));
+    }
+    assert!(ids.matching_indices(c).next().is_none());
+
+    let &[a, b, d] = facts(2) else { panic!() };
+    ids.clear();
+    assert_eq!(ids.notify(c, d, true), Continue(()));
+    assert_eq!(ids.notify(c, a, true), Continue(()));
+    assert_eq!(ids.notify(c, b, true), Break(2));
+}
+
+#[test]
+fn a_displaced_witness_survives_in_the_final_nominations() {
+    use crate::{Matcher, Transform as T};
+    let mut ids = super::Ids::default();
+    let n = ids.waiting.len();
+    let m = (0..=n)
+        .fold(Matcher::builder(), |builder, i| {
+            builder.add_expression(i as _, T::NONE, format!("left{i}&right{i}"))
+        })
+        .build()
+        .unwrap();
+    let c = &m.compiled;
+    let facts = |id| c.facts.conditions(c.general_rules(), id);
+    let (i, j) = (0..n)
+        .find_map(|i| {
+            (i + 1..=n)
+                .find(|&j| facts(i)[1] % n == facts(j)[1] % n)
+                .map(|j| (i, j))
+        })
+        .unwrap();
+    ids.clear();
+    for fact in [facts(i)[0], facts(j)[0], facts(i)[1]] {
+        assert!(ids.notify(c, fact, true).is_continue());
+    }
+    assert_eq!(ids.matching_indices(c).collect::<Vec<_>>(), [i]);
+    assert_eq!(ids.notify(c, facts(j)[1], true).break_value(), Some(j));
+}
