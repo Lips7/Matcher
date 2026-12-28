@@ -346,4 +346,11 @@ deviation of the paired ratios, and the change in wall-clock throughput.
 Lower CPU cost and higher throughput are favorable. Check both block counts.
 Run the same executable on both sides to estimate local noise, especially
 on shared hosts. Repeat inconsistent cases over longer windows before making
-a performance decision. The raw TSV preserves pass counts and sample order.
+a performance decision.
+
+The final columns show each worker's median CPU nanoseconds per unit and the 90th percentile
+of elapsed time divided by CPU time across individual samples. Large ratios
+can indicate scheduling delays. The two clocks cover slightly different
+intervals, so this ratio can fall below one. The absolute medians show scale.
+Use the paired ratios for comparisons because they preserve block order.
+The raw TSV preserves pass counts and sample order.

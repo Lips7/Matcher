@@ -85,6 +85,17 @@ def ratios(rows, column):
         yield pair[1] / pair[0]
 
 
+def sample_scale(rows, work):
+    # Separate absolute costs from the within-block ratios. An elevated
+    # elapsed/CPU tail can reveal scheduling gaps on a shared machine.
+    costs = [
+        statistics.median(r[3] for r in rows if r[2] == side) / work
+        for side in (0, 1)
+    ]
+    delays = sorted(r[4] / r[3] for r in rows)
+    return costs[0], costs[1], delays[(9 * len(delays) - 1) // 10]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base", type=Path)
@@ -98,7 +109,10 @@ def main():
     if args.ms < 1 or args.blocks < 2 or len(set(args.cells)) != len(args.cells):
         parser.error("use distinct cells, at least two blocks and a positive duration")
     os.sched_setaffinity(0, {args.cpu})
-    print("cell\tCPU/unit\tCPU_MAD\tCPU_lower_blocks\twall_units/s\twall_higher_blocks")
+    print(
+        "cell\tCPU/unit\tCPU_MAD\tCPU_lower_blocks\twall_units/s\twall_higher_blocks"
+        "\tbase_CPU_ns/unit\tcandidate_CPU_ns/unit\twall/CPU_p90"
+    )
     with args.out.open("x") as out:
         writer = csv.writer(out, delimiter="\t", lineterminator="\n")
         writer.writerow(
@@ -134,6 +148,7 @@ def main():
                 f"{statistics.median(rates) - 1:+.2%}",
                 f"{sum(x > 1 for x in rates)}/{len(rates)}",
                 sep="\t",
+                *(f"{x:.2f}" for x in sample_scale(rows, passes * units)),
                 flush=True,
             )
 

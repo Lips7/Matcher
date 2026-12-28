@@ -96,6 +96,15 @@ class NativeWorkTests(unittest.TestCase):
         ]
         self.assertEqual(list(native_pair.ratios(rows, 3)), [0.5, 0.5])
         self.assertEqual(list(native_pair.ratios(rows, 4)), [0.25, 0.25])
+        self.assertEqual(native_pair.sample_scale(rows, 5), (20, 10, 0.8))
+
+    def test_cpu_scale_preserves_units_and_wall_stalls(self):
+        rows = [
+            (0, i, i % 2, 100, 300 if i >= 8 else 100) for i in range(10)
+        ]
+        self.assertEqual(native_pair.sample_scale(rows, 4), (25, 25, 3))
+        rows[-1] = (0, 9, 1, 100, 100)
+        self.assertEqual(native_pair.sample_scale(rows, 4), (25, 25, 1))
 
     def test_calibrate_uses_fastest_side(self):
         workers = [(lambda n: (4 * n, 7 * n), None), (lambda n: (2 * n, 6 * n), None)]
