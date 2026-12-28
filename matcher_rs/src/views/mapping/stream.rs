@@ -83,7 +83,9 @@ impl Transform {
             };
             if ch.is_ascii() {
                 consume((ch as u8).to_ascii_lowercase())?;
-            } else if let Some(value) = NORMALIZE.replacement(ch) {
+            } else if super::scalar_mask(ch) & Self::NORMALIZE.bits() != 0
+                && let Some(value) = NORMALIZE.lookup(ch)
+            {
                 for byte in value.bytes() {
                     consume(byte)?;
                 }
@@ -147,7 +149,9 @@ impl Transform {
             if mask & Self::DELETE.bits() == 0 {
                 d = root_d;
             }
-            if let Some(value) = NORMALIZE.replacement(ch) {
+            if mask & Self::NORMALIZE.bits() != 0
+                && let Some(value) = NORMALIZE.lookup(ch)
+            {
                 for (i, byte) in value.bytes().enumerate() {
                     n = normalize.next_state(n, byte);
                     if normalize.is_match(n) {
