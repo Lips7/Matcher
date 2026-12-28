@@ -186,6 +186,10 @@ fn untested(text: &str, _bits: u16) -> &str {
 }
 
 pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+    changed_suffix(text, bits).is_some()
+}
+
+pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
     let text = untested(text, bits);
     let mut rest = text;
     if bits & ASCII_STAGES.bits() == 0 {
@@ -202,14 +206,16 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
                 }
                 let i = offset + leads.trailing_zeros() as usize / 8;
                 if scalar_mask(text[i..].chars().next().unwrap()) & bits != 0 {
-                    return true;
+                    return Some(&text[i..]);
                 }
             }
             offset += 8;
         }
         rest = &text[text.ceil_char_boundary(offset)..];
     }
-    rest.chars().any(|ch| scalar_mask(ch) & bits != 0)
+    rest.char_indices()
+        .find(|&(_, ch)| scalar_mask(ch) & bits != 0)
+        .map(|(i, _)| &rest[i..])
 }
 
 // Scalar folds and projected edits consume the same ordered mappings.

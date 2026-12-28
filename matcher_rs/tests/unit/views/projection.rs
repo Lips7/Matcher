@@ -374,3 +374,27 @@ fn ascii_case_edits_in_utf8_preserve_offsets_until_a_unicode_edit() {
         }
     }
 }
+
+#[test]
+fn folded_projection_resumes_at_the_first_non_ascii_key() {
+    let mut buffer = ProjectionBuffer::default();
+    for pad in [
+        0, 1, 6, 7, 8, 14, 15, 30, 31, 60, 61, 62, 63, 64, 125, 126, 127, 128, 255, 4095,
+    ] {
+        for suffix in ["", "🙂", "ß", "ßAＳ", "ﬃÉ", "Ａxyß", "𝕒B", "é中ßAC", "KFＡ"]
+        {
+            let text = format!("{}{}AbC🙂", "Q".repeat(pad), suffix);
+            let expected = Transform::NORMALIZE.projected(&text);
+            let actual = Projected::folded(&text, &mut buffer);
+            assert_eq!(actual.text.to_ascii_lowercase(), expected.text);
+            if matches!(actual.text, Cow::Owned(_)) {
+                assert_eq!(actual.text, expected.text);
+            }
+            for (start, ch) in expected.text.char_indices() {
+                let range = start..start + ch.len_utf8();
+                assert_eq!(actual.original(range.clone()), expected.original(range));
+            }
+            actual.recycle(&mut buffer);
+        }
+    }
+}

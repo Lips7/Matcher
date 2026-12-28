@@ -168,17 +168,18 @@ impl Compiled {
             };
             // The folded DFA maps ASCII case in its byte classes. This
             // preserves all boundaries and offsets when no other edit is needed.
-            let borrow = if group.ascii_folded {
-                crate::views::only_ascii_case_changes(input)
+            let view = if group.ascii_folded {
+                Projected::folded(input, &mut scratch.projection)
             } else {
-                !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits())
+                let pipeline = if !input.is_ascii()
+                    && !crate::views::may_change(input, group.pipeline.bits())
+                {
+                    Transform::NONE
+                } else {
+                    group.pipeline
+                };
+                pipeline.projected_with(input, &mut scratch.projection)
             };
-            let transform = if borrow {
-                Transform::NONE
-            } else {
-                group.pipeline
-            };
-            let view = transform.projected_with(input, &mut scratch.projection);
             let found = group.index.evidence(&view.text, witness, |pattern, span| {
                 let source = view.original(span.clone());
                 // Defer the last source scalar of each window until the
@@ -563,7 +564,14 @@ impl Compiled {
             {
                 continue;
             }
-            let pipeline = group.pipeline_for(text, mask);
+            // Shared stages and tiled inputs already own their projection.
+            let folded =
+                group.ascii_folded && text.len() <= crate::views::CACHE_BYTES && stage.is_none();
+            let pipeline = if folded {
+                group.pipeline
+            } else {
+                group.pipeline_for(text, mask)
+            };
             let pipeline = mask.map_or(pipeline, |m| pipeline.active_suffix(m));
             if ALL
                 && group.literal_only()
@@ -579,7 +587,9 @@ impl Compiled {
                 continue;
             }
             let expression = group.local_anchors().is_none() && !group.literal_only();
-            let view = if expression
+            let view = if folded {
+                PositionView::Full(Projected::folded(text, &mut scratch.projection))
+            } else if expression
                 && text.len() <= 64
                 && matches!(pipeline, Transform::ROMANIZE_COMPACT | Transform::DELETE)
             {

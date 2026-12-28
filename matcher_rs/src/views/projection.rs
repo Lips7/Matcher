@@ -128,6 +128,36 @@ impl<'a> Projected<'a> {
         }
     }
 
+    // The index handles ASCII case on borrowed text. If a non-ASCII key
+    // forces a projection, its position also proves that simple ASCII
+    // lowercasing is sufficient for the entire preceding prefix.
+    pub(crate) fn folded(text: &'a str, buffer: &mut ProjectionBuffer) -> Self {
+        if text.is_ascii() {
+            return Self::new(text);
+        }
+        let Some(suffix) =
+            super::mapping::changed_suffix(text, super::flags::NON_ASCII_NORMALIZE_KEY)
+        else {
+            return Self::new(text);
+        };
+        let offset = text.len() - suffix.len();
+        let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
+        output.push_str(&text[..offset]);
+        output.make_ascii_lowercase();
+        append_edits(
+            Transform::NONE,
+            &mut spans,
+            &mut output,
+            suffix,
+            offset,
+            projected_edits(suffix, &NORMALIZE),
+        );
+        Self {
+            text: Cow::Owned(output),
+            spans,
+        }
+    }
+
     pub(crate) fn compact_normalized(
         pipeline: Transform,
         text: &'a str,

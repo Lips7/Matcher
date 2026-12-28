@@ -240,6 +240,9 @@ impl Group {
         }
         let anchors = anchors.map(Arc::new);
         let bind = |pipeline, dictionary: Arc<Dictionary>| {
+            debug_assert!(
+                !ascii_folded || (pipeline == Transform::NORMALIZE && NORMALIZE_ASCII_FOLD_SAFE)
+            );
             let plan = if literal_exists && literals.len() == 1 {
                 let token = if pipeline == Transform::ROMANIZE {
                     crate::views::RomanizedToken::build(literals[0])

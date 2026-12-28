@@ -326,18 +326,18 @@ impl Compiled {
                 );
                 continue;
             }
-            let pipeline = group.search_pipeline(text);
-            // Only probe when a full projection remains. Streaming and
-            // shift scans already stop early. The longer-input path above
-            // has already tried this prefix.
-            if pipeline == Transform::NORMALIZE
+            // Prove the earliest match before checking the entire input
+            // for normalization keys. A stream index reaching this point
+            // already proved ASCII. Longer inputs already tried the prefix.
+            if group.pipeline == Transform::NORMALIZE
                 && (MIN_BLOCK_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
+                && group.stream_index().is_none()
                 && !text.is_ascii()
                 && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
             {
                 continue;
             }
-            with_projection(pipeline, text, |view| {
+            with_projection(group.search_pipeline(text), text, |view| {
                 visit_first_literal(group, view, &mut best);
             });
         }

@@ -804,3 +804,43 @@ fn joint_witness_windows_count_crossing_hits_once_and_keep_guards() {
         }
     }
 }
+
+#[test]
+fn normalized_first_prefix_respects_crossings_and_original_offsets() {
+    let matcher = [
+        "moon",
+        "moonlight",
+        "river",
+        "dass",
+        "éclair",
+        "green",
+        "trail",
+        "straße",
+    ]
+    .into_iter()
+    .enumerate()
+    .fold(Matcher::builder(), |b, (i, s)| {
+        b.add_literal(i as u32, P::NORMALIZE, s)
+    })
+    .build()
+    .unwrap();
+    assert!(matcher.compiled.groups[0].ascii_folded);
+    for length in [4095, 4096, 4097, 16383, 16384] {
+        for pad in [0, 52, 57, 60, 61, 62, 63, 64, 65, 127, 382] {
+            for s in [
+                "moonlight",
+                "daß",
+                "ＲＩＶＥＲ",
+                "éclair",
+                "🙂Straße",
+                "absent",
+            ] {
+                let mut text = format!("{}{s} {}", ".".repeat(pad), "x".repeat(length));
+                text.truncate(length - 8);
+                text.push_str(" ＡZzzz");
+                let hits = checked_positions(&matcher, &text);
+                assert_eq!(hits.is_empty(), s == "absent");
+            }
+        }
+    }
+}

@@ -441,7 +441,9 @@ fn transform_masks_match_scalar_checks_at_word_and_vector_boundaries() {
                 for tail in [0, 1, 8, 72] {
                     let input = format!("{}{key}{}", "a".repeat(pad + lane), "b".repeat(tail));
                     for bits in masks {
-                        let expected = input.chars().any(|c| scalar_mask(c) & bits != 0);
+                        let first = input.find(|c| scalar_mask(c) & bits != 0);
+                        assert_eq!(changed_suffix(&input, bits), first.map(|i| &input[i..]));
+                        let expected = first.is_some();
                         assert_eq!(
                             may_change(&input, bits),
                             expected,
