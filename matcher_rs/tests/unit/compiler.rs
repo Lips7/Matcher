@@ -126,13 +126,15 @@ fn identity_group_preserves_original_view_proofs() {
         assert_eq!(groups.len(), 4);
         assert!(groups.iter().all(|g| !g.pipeline.contains(P::VARIANT)));
     }
-    for changed in ["⾒", "𠀀"] {
+    // Supplementary scalars only force a split for relevant mappings.
+    assert_eq!(compiled.input_groups("𠀀alpha", None, false).len(), 1);
+    for changed in ["⾒", "𠁔", "𐐀"] {
         assert_eq!(
             compiled.input_groups(changed, None, false).len(),
             compiled.groups.len()
         );
     }
-    for text in ["中国", "ＡＬＰＨＡ", "a-lpha", "𠀀"] {
+    for text in ["中国", "ＡＬＰＨＡ", "a-lpha", "𠀀", "𠁔", "𐐀"] {
         let mask = compiled.shared_prefixes.source_mask(text).unwrap();
         assert!(std::ptr::eq(
             compiled.input_groups(text, Some(mask), false),
@@ -177,6 +179,8 @@ fn identity_group_preserves_original_view_proofs() {
         "臺灣",
         "ﬃ",
         "🙂ＡＬＰＨＡ",
+        "𠀀alpha",
+        "𠁔中国",
         "ß",
     ];
     let expected = inputs.map(|t| snapshot(&matcher, t));
