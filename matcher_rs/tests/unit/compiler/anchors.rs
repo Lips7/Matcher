@@ -266,6 +266,13 @@ fn multiple_anchor_groups_match_regular_evidence() {
         builder.build().unwrap()
     };
     let anchored = build(false);
+    assert!(
+        anchored
+            .compiled
+            .groups
+            .iter()
+            .all(|g| g.targets.is_empty())
+    );
     let regular = build(true);
     assert_eq!(
         anchored
@@ -403,4 +410,40 @@ fn anchor_fanout_three_rejects_and_four_admits_distributed_anchors() {
         assert_eq!(matcher.find_all("gate key02").len(), 1);
         assert!(matcher.find_all("gate key02 stop").is_empty());
     }
+}
+
+#[test]
+fn anchored_groups_keep_targets_for_direct_and_joined_queries() {
+    let norm = Transform::NORMALIZE;
+    let base = (0..8).fold(Matcher::builder(), |b, i| {
+        b.add_expression(i, norm, format!("gate&key{i}~stop"))
+    });
+    let direct = (8..18)
+        .fold(base, |b, i| b.add_literal(i, norm, format!("tag{i}")))
+        .build()
+        .unwrap();
+    let group = direct.compiled.direct_majority().unwrap();
+    assert!(group.local_anchors().is_some());
+    assert!(!group.targets.is_empty());
+    assert_eq!(direct.find("tag8 gate key1").unwrap().id, 8);
+    assert_eq!(direct.find_any("tag8"), Some(8));
+
+    let joined = (0..8)
+        .fold(Matcher::builder(), |b, i| {
+            let view = if i % 2 == 0 {
+                norm
+            } else {
+                norm | Transform::DELETE
+            };
+            b.add_expression(i, view, format!("gate&key{i}~stop"))
+        })
+        .build()
+        .unwrap();
+    let text = "gate key-1 key-2";
+    let merged = joined.compiled.joined_index(text).unwrap();
+    assert!(merged.local_anchors().is_some());
+    assert!(!merged.targets.is_empty());
+    assert_eq!(joined.match_ids(text), [1]);
+    assert_eq!(joined.find(text).unwrap().range(), 0..10);
+    assert!(joined.find_all("gate key-1 st-op").is_empty());
 }

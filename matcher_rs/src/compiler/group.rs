@@ -19,7 +19,7 @@ impl Group {
         has_companion: bool,
         companion: Option<Transform>,
         layout: &mut super::facts::Layout,
-        reuse: Option<&Self>,
+        merge: Option<&[Self]>,
     ) -> Result<(Self, Option<Self>), MatcherError> {
         let (parsed, rule_meta) = (source.parsed, source.rules);
         let literal_exists = rules.iter().all(|&id| crate::syntax::is_direct(parsed[id]));
@@ -63,22 +63,51 @@ impl Group {
         }
         // Stable sorting preserves segment order within each literal.
         by_literal.sort_by_key(|&(literal, _)| literal);
-        // An identity view reusing a dictionary needs its own local
-        // plan, but it already has this exact set of facts and targets.
-        let build_targets = !literal_exists && reuse.is_none();
+        // The merged view contains every rule once. An existing dictionary
+        // with the same subscribers may already own its index and targets.
+        let reuse = merge.and_then(|groups| {
+            groups
+                .iter()
+                .find(|g| g.rules.len() == rules.len() && !g.targets.is_empty() && !g.ascii_folded)
+        });
         // A private alternative rules out an equal condition anywhere
         // else in this group, even if another alternative is very common.
         let mut distinct = 0;
+        let mut max_fanout = 0;
         for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
-            if build_targets && chunk.len() == 1 {
+            max_fanout = max_fanout.max(chunk.len());
+            if !literal_exists && reuse.is_none() && chunk.len() == 1 {
                 segments[chunk[0].1.target()].unique = true;
             }
             distinct += 1;
         }
+        // Only self-contained groups may settle their rules locally.
+        let local = !has_companion && !literal_exists;
+        let direct = matches!(source.plan, EvaluationPlan::Direct);
+        let general = matches!(source.plan, EvaluationPlan::General);
+        let masks = if local && (direct || general) {
+            RuleMasks::build(&rules, rule_meta, &segments, &by_literal, distinct, direct)
+                .map(Arc::new)
+        } else {
+            None
+        };
+        let mut anchors = if local && general {
+            AnchorPlan::build(rules.len(), &segments, &by_literal, distinct, max_fanout)
+        } else {
+            None
+        };
+        // A local anchor plan settles counts, vetoes and positions itself.
+        // Direct-hit shortcuts and joined views still read shared targets.
+        let direct_majority = !literal_exists && direct_count > rules.len() / 2;
+        let build_targets = !literal_exists
+            && reuse.is_none()
+            && (anchors.is_none() || direct_majority || merge.is_some());
+        if build_targets || literal_exists {
+            layout.prepare();
+        }
         let mut literals = Vec::with_capacity(distinct);
         // Only literal groups retain postings. Expression plans borrow the
         // sorted buckets directly, including duplicate subscriptions.
-        let mut max_fanout = 0;
         let posting_count = by_literal.len();
         let mut subscribers = Vec::with_capacity(if literal_exists { posting_count } else { 0 });
         let mut posting_offsets = Vec::new();
@@ -90,7 +119,6 @@ impl Group {
         let mut route_slots = Vec::new();
         let mut evidence = Vec::with_capacity(if build_targets { distinct } else { 0 });
         for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
-            max_fanout = max_fanout.max(chunk.len());
             if build_targets {
                 layout.merge(chunk, &mut segments, &rules, rule_meta, parsed);
                 // A condition's first alternative sorts before its others.
@@ -139,21 +167,6 @@ impl Group {
                 posting_offsets.push(subscribers.len());
             }
         }
-        // Only self-contained groups may settle their rules locally.
-        let local = !has_companion && !literal_exists;
-        let direct = matches!(source.plan, EvaluationPlan::Direct);
-        let general = matches!(source.plan, EvaluationPlan::General);
-        let masks = if local && (direct || general) {
-            RuleMasks::build(&rules, rule_meta, &segments, &by_literal, distinct, direct)
-                .map(Arc::new)
-        } else {
-            None
-        };
-        let mut anchors = if local && general {
-            AnchorPlan::build(rules.len(), &segments, &by_literal, distinct, max_fanout)
-        } else {
-            None
-        };
         let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
         const GUARDED_FANOUT: usize = 8;
         let guarded_rules = (build_targets
@@ -218,7 +231,6 @@ impl Group {
         }
         let anchors = anchors.map(Arc::new);
         let bind = |pipeline, dictionary: Arc<Dictionary>| {
-            let direct_majority = !literal_exists && direct_count > dictionary.rules.len() / 2;
             let plan = if literal_exists && literals.len() == 1 {
                 let token = if pipeline == Transform::ROMANIZE {
                     crate::views::RomanizedToken::build(literals[0])

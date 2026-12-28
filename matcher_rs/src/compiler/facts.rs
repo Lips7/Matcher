@@ -13,6 +13,7 @@ pub(crate) struct Facts {
 
 pub(super) struct Layout {
     scopes: Vec<(Transform, Option<Transform>)>,
+    count: usize,
     pub(super) terms: Vec<usize>,
     fanout: Vec<usize>,
 }
@@ -21,9 +22,16 @@ impl Layout {
     pub(super) fn new(scopes: Vec<(Transform, Option<Transform>)>, count: usize) -> Self {
         Self {
             scopes,
-            terms: vec![usize::MAX; count],
+            count,
+            terms: Vec::new(),
             fanout: Vec::new(),
         }
+    }
+
+    // Local anchors never read this table. Mixed dictionaries still need
+    // slots for literal rules whose proofs can arrive in multiple views.
+    pub(super) fn prepare(&mut self) {
+        self.terms.resize(self.count, usize::MAX);
     }
 
     // An edge can be visited again while building a companion, a merged

@@ -279,9 +279,7 @@ impl InputPlan {
             false,
             None,
             layout,
-            groups
-                .iter()
-                .find(|g| g.rules.len() == rules.len() && !g.literal_only() && !g.ascii_folded),
+            Some(groups),
         ) else {
             return Self::Separate;
         };
