@@ -33,8 +33,7 @@ const LONG_TAG: u8 = 0b10;
 // After clearing low nibbles, every nonzero lane is at least 16, so a
 // borrow from a preceding zero cannot turn it into a false positive.
 #[inline]
-fn triple_starts(bytes: &[u8]) -> u64 {
-    let word = u64::from_le_bytes(bytes[..8].try_into().unwrap());
+fn triple_starts(word: u64) -> u64 {
     let x = (word ^ 0xe0e0_e0e0_e0e0_e0e0) & 0xf0f0_f0f0_f0f0_f0f0;
     x.wrapping_sub(0x0101_0101_0101_0101) & !x & 0x8080_8080_8080_8080
 }
@@ -237,10 +236,11 @@ impl PrefixIndex {
         let mut pos = 0;
         // Reserve a complete key at byte 7 and a wide load at byte 6.
         while pos + (7 + WIDTH).max(6 + 8) <= bytes.len() {
-            let mut mask = triple_starts(&bytes[pos..]);
-            // Three adjacent scalars expose independent lookups. Byte 8
-            // must be a continuation byte, so this path can consume nine.
-            if mask == 0x0080_0000_8000_0080 {
+            let word = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+            // In valid UTF-8, three-byte leads at 0, 3 and 6 force all
+            // other bytes through 8 to be continuations. Only sparse
+            // blocks need the full mask of candidate starts.
+            if word & 0x00f0_0000_f000_00f0 == 0x00e0_0000_e000_00e0 {
                 let block = &bytes[pos..pos + 6 + WIDTH.max(8)];
                 let keys = [0, 3, 6].map(|i| probe(&block[i..]));
                 let tags = keys.map(|key| self.tags_at(key));
@@ -255,6 +255,7 @@ impl PrefixIndex {
                 continue;
             }
             // For sparse blocks only visit actual starts, in byte order.
+            let mut mask = triple_starts(word);
             while mask != 0 {
                 let start = pos + mask.trailing_zeros() as usize / 8;
                 mask &= mask - 1;

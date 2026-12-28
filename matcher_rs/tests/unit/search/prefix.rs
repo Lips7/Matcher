@@ -199,7 +199,51 @@ fn triple_starts_handles_borrows_and_lane_order() {
             let expected = bytes.iter().enumerate().fold(0u64, |bits, (i, b)| {
                 bits | (u64::from(b >> 4 == 14) << (8 * i + 7))
             });
-            assert_eq!(super::triple_starts(&bytes), expected);
+            assert_eq!(super::triple_starts(u64::from_le_bytes(bytes)), expected);
+        }
+    }
+}
+
+#[test]
+fn dense_and_sparse_prefix_blocks_agree_at_every_alignment() {
+    let mut words: Vec<_> = (0x5000..0x5080)
+        .map(|n| format!("{}文", char::from_u32(n).unwrap()))
+        .collect();
+    words.extend(["中文", "文中", "中文中"].map(str::to_owned));
+    words.sort_unstable();
+    let text = words.concat();
+    let ends: Vec<_> = words
+        .iter()
+        .scan(0, |end, w| {
+            *end += w.len() as u32;
+            Some(*end)
+        })
+        .collect();
+    let patterns = super::Patterns {
+        text: &text,
+        ends: &ends,
+    };
+    let words: Vec<_> = words.iter().map(String::as_str).collect();
+    let index = PrefixIndex::build(&words).unwrap();
+    for pad in 0..9 {
+        for left in ["x", "á", "中", "😀"] {
+            for right in ["x", "á", "文", "😀"] {
+                let doc = format!("{}中文中{left}中文中{right}中文中", ".".repeat(pad));
+                let mut got = Vec::new();
+                let _ = index.visit(patterns, &doc, |id, r| {
+                    got.push((r.start, r.end, id));
+                    std::ops::ControlFlow::<()>::Continue(())
+                });
+                let mut expected = Vec::new();
+                for (start, _) in doc.char_indices() {
+                    for (id, word) in words.iter().enumerate() {
+                        if doc[start..].starts_with(word) {
+                            expected.push((start, start + word.len(), id));
+                        }
+                    }
+                }
+                assert_eq!(got, expected, "{doc}");
+            }
         }
     }
 }
