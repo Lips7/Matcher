@@ -412,6 +412,13 @@ impl<'a> Projected<'a> {
         }
         let mut changes = projected_edits(&self.text, stage);
         let first = changes.next()?;
+        // Lowercasing ASCII preserves source offsets even in mixed UTF-8.
+        if stage.only_ascii_edits(&self.text, first.0, first.1) {
+            return Some(Self {
+                text: Cow::Owned(buffer.text.lowercase(&self.text)),
+                spans: Vec::new(),
+            });
+        }
         let (mut output, mut spans) = buffer.take(self.text.len(), stage);
         append_edits(
             Transform::NONE,

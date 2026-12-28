@@ -342,3 +342,35 @@ fn fused_edits_preserve_every_mapped_scalar_and_source_range() {
         }
     }
 }
+
+#[test]
+fn ascii_case_edits_in_utf8_preserve_offsets_until_a_unicode_edit() {
+    let mut buffer = ProjectionBuffer::default();
+    for len in [127, 128, 129, 191, 192, 193, 4096] {
+        let prefix = format!("界A{}", "x".repeat(len));
+        for tail in ["", "ß", "Ａ", "ﬃ", "e\u{301}", "🙂", "É"] {
+            let text = format!("{prefix}{tail}END");
+            let mut expected = String::new();
+            let mut origins = Vec::new();
+            for (start, ch) in text.char_indices() {
+                let old = expected.len();
+                if let Some(replacement) = NORMALIZE.replacement(ch) {
+                    expected.push_str(replacement);
+                } else {
+                    expected.push(ch);
+                }
+                for (offset, scalar) in expected[old..].char_indices() {
+                    let idx = old + offset;
+                    origins.push((idx..idx + scalar.len_utf8(), start..start + ch.len_utf8()));
+                }
+            }
+            let view = Transform::NORMALIZE.projected_with(&text, &mut buffer);
+            assert_eq!(view.text, expected);
+            assert_eq!(Transform::NORMALIZE.apply(&text), expected);
+            for (range, original) in origins {
+                assert_eq!(view.original(range), original);
+            }
+            view.recycle(&mut buffer);
+        }
+    }
+}

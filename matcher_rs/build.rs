@@ -101,6 +101,9 @@ fn main() {
         for (&ch, value) in &pairs {
             let mask = &mut scalar_mask[ch as usize];
             *mask |= flags.bits();
+            if flags == T::NORMALIZE && !ch.is_ascii() {
+                *mask |= flags::NON_ASCII_NORMALIZE_KEY;
+            }
             if flags == T::NORMALIZE && !value.is_ascii() {
                 *mask |= flags::NON_ASCII_FOLD;
             }

@@ -511,6 +511,18 @@ pub(super) fn edits<'a>(
     })
 }
 
+impl Mapping {
+    // The caller has found the first edit. If it lowercases an ASCII
+    // letter, only a later non-ASCII key can require the full mapping.
+    pub(super) fn only_ascii_edits(&self, text: &str, start: usize, end: usize) -> bool {
+        std::ptr::eq(self, &NORMALIZE)
+            && NORMALIZE_ASCII_LOWERCASE_ONLY
+            && end - start == 1
+            && text.len() - end >= 128
+            && !may_change(&text[end..], super::flags::NON_ASCII_NORMALIZE_KEY)
+    }
+}
+
 pub(super) fn transform_with(
     text: &str,
     stage: &'static Mapping,
@@ -532,6 +544,9 @@ pub(super) fn transform_with(
     }
     let mut changes = contextual_edits(text, stage);
     let mut edit = changes.next()?;
+    if stage.only_ascii_edits(text, edit.0, edit.1) {
+        return Some(buffer.lowercase(text));
+    }
     // Romanization often expands text. Reserve extra space within the cache
     // limit.
     let expanding = stage

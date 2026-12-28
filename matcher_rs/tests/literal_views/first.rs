@@ -161,3 +161,31 @@ fn first_across_streams_waits_for_deletion_gaps_and_scalar_ties() {
         assert_eq!((hit.id, hit.start..hit.end), (id, span));
     }
 }
+
+#[test]
+fn first_normalized_literal_keeps_crossing_starts_and_expansion_ties() {
+    let matcher = Matcher::builder()
+        .add_literal(1, Pt::NORMALIZE, "bc")
+        .add_literal(7, Pt::NORMALIZE, "abcffiz")
+        .add_literal(5, Pt::NORMALIZE, "abcffiz")
+        .add_literal(9, Pt::NORMALIZE, "界面")
+        .build()
+        .unwrap();
+    for len in [4095, 4096, 8192, 16383, 16384] {
+        for start in [0, 59, 60, 61, 62, 63, 64, 65, 200] {
+            let input = "ABCﬃZ";
+            let text = format!(
+                "{}{input}{}",
+                "x".repeat(start),
+                "x".repeat(len - start - input.len())
+            );
+            let hit = matcher.find(&text).unwrap();
+            assert_eq!(
+                (hit.id, hit.start, hit.end),
+                (5, start, start + input.len())
+            );
+            assert_eq!(matcher.batch_find(&[&text]), [Some(hit)]);
+        }
+        assert_eq!(matcher.find(&format!("界{}", "x".repeat(len))), None);
+    }
+}

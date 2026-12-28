@@ -5,9 +5,11 @@ use crate::query::stream::Goal;
 use crate::{
     Match,
     compiler::{Compiled, Group, PlainIndex, WindowGoal},
-    search::{Hit, Index, NormalizeScan},
+    search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
     views::{Projected, Transform},
 };
+
+const LONG_PREFIX_THRESHOLD: usize = 16 * 1024;
 
 fn with_projection<R>(
     pipeline: Transform,
@@ -282,7 +284,7 @@ impl Compiled {
                 group.competing_prefix(text, prior.start, prior.end)
             });
             if group.pipeline != Transform::NONE
-                && text.len() >= 16 * 1024
+                && text.len() >= LONG_PREFIX_THRESHOLD
                 && (!group.single_literal_proof()
                     || (group.pipeline.spaced() && group.romanized_token().is_none())
                     || best.as_ref().is_some_and(|(prior, _)| prior.end <= 1024))
@@ -326,7 +328,18 @@ impl Compiled {
                 );
                 continue;
             }
-            with_projection(group.search_pipeline(text), text, |view| {
+            let pipeline = group.search_pipeline(text);
+            // Only probe when a full projection remains. Streaming and
+            // shift scans already stop early. The longer-input path above
+            // has already tried this prefix.
+            if pipeline == Transform::NORMALIZE
+                && (MIN_BLOCK_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
+                && !text.is_ascii()
+                && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
+            {
+                continue;
+            }
+            with_projection(pipeline, text, |view| {
                 visit_first_literal(group, view, &mut best);
             });
         }

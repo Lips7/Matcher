@@ -273,6 +273,10 @@ fn generated_mask_matches_every_mapping() {
             let mask = scalar_mask(ch);
             if flag == Transform::NORMALIZE {
                 assert_eq!(
+                    mask & crate::views::flags::NON_ASCII_NORMALIZE_KEY != 0,
+                    !ch.is_ascii() && expected.is_some()
+                );
+                assert_eq!(
                     mask & crate::views::NON_ASCII_FOLD != 0,
                     expected.is_some_and(|value| !value.is_ascii())
                 );

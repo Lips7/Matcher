@@ -35,6 +35,19 @@ unchanged prefixes. Each candidate still gets an exact scalar lookup.
 A dense block or unsupported backend resumes the scalar walk at the first
 untested character.
 
+For normalization, separate mask bits identify non-ASCII input keys and
+non-ASCII output. For example, a fullwidth letter can map to an ASCII
+letter. Once the first edit lowercases an ASCII letter, the absence of
+non-ASCII keys in the remaining text proves that bulk ASCII lowercasing
+preserves every source offset. This works even for mixed UTF-8 input.
+
+For the first literal hit, streaming and shift scans can already stop
+early. When normalization still requires a projection of a non-ASCII
+document of 4–16 KiB, the scanner tries to settle the answer on the
+first 64 bytes. The longest possible remaining match must lose on start
+or end, including ties after expansion. Otherwise the full scan runs.
+Longer inputs use the existing two-step prefix search.
+
 ## Compile once per dictionary
 
 ```mermaid
