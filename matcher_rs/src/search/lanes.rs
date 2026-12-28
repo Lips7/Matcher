@@ -21,6 +21,17 @@ const MIN_EVIDENCE_BYTES: usize = LANES * MAX_OVERLAP_PATTERN;
 const CAPACITY: usize = 2048 / LANES;
 const MIN_LANE_BYTES: usize = 64;
 
+// Choose how soon to deliver evidence, without changing which ends are owned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum IdScan {
+    // A single term may suffice.
+    Immediate,
+    // A conjunction may settle after the first small block.
+    Progressive,
+    // No early proof is possible.
+    Buffered,
+}
+
 // Defer output-chain traversal until the block is known to fit. One
 // accepting state may produce several IDs, all with the same end.
 struct LaneHits {
@@ -160,7 +171,7 @@ impl Index {
         if text.len() >= 2 * MIN_LANE_BYTES
             && let Some(blocks) = self.blocks(text, false)
         {
-            return blocks.visit_ends::<true, B>(fresh, |id, end| {
+            return blocks.visit_ends::<true, B>(false, fresh, |id, end| {
                 hit(id, end - blocks.dfa.pattern_len(id)..end)
             });
         }
@@ -184,10 +195,25 @@ impl Index {
         &self,
         text: &str,
         early: bool,
+        hit: impl FnMut(usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let delivery = if early {
+            IdScan::Immediate
+        } else {
+            IdScan::Buffered
+        };
+        self.scan_ids(text, delivery, hit)
+    }
+    pub(crate) fn scan_ids<B>(
+        &self,
+        text: &str,
+        delivery: IdScan,
         mut hit: impl FnMut(usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        if !early && let Some(blocks) = self.blocks(text, true) {
-            return blocks.visit_ids(hit);
+        if delivery != IdScan::Immediate
+            && let Some(blocks) = self.blocks(text, true)
+        {
+            return blocks.visit_ids(delivery == IdScan::Progressive, hit);
         }
         if let Some((dfa, start)) = self.dense_index() {
             let Some(start) = start.offset(text) else {
@@ -308,6 +334,7 @@ impl PlainBlocks<'_> {
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         self.visit_ends::<false, B>(
+            false,
             |_| true,
             |id, end| on_hit(id, end - self.dfa.pattern_len(id)..end),
         )
@@ -316,9 +343,10 @@ impl PlainBlocks<'_> {
     // Rule groups counting occurrences need no ranges for ID queries.
     pub(crate) fn visit_ids<B>(
         &self,
+        early: bool,
         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_ends::<false, B>(|_| true, |id, _| on_hit(id))
+        self.visit_ends::<false, B>(early, |_| true, |id, _| on_hit(id))
     }
 
     // Packed literals need the first end per ID. Duplicates between
@@ -327,12 +355,21 @@ impl PlainBlocks<'_> {
     #[inline(never)]
     fn visit_ends<const LITERALS: bool, B>(
         &self,
+        early: bool,
         mut fresh: impl FnMut(usize) -> bool,
         mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let mut hits = LaneHits::empty();
-        for begin in (0..self.bytes.len()).step_by(BLOCK) {
-            let end = begin.saturating_add(BLOCK).min(self.bytes.len());
+        // Flush a small prefix once for possible conjunctions. After a miss
+        // amortize overlap across full blocks, just as for exhaustive queries.
+        let mut block = if early && self.bytes.len() >= 2 * MIN_EVIDENCE_BYTES {
+            MIN_EVIDENCE_BYTES
+        } else {
+            BLOCK
+        };
+        let mut begin: usize = 0;
+        while begin < self.bytes.len() {
+            let end = begin.saturating_add(block).min(self.bytes.len());
             if self.scan_block(begin, end, &mut hits) {
                 let mut previous = 0;
                 for (state, offset) in hits.iter() {
@@ -375,6 +412,8 @@ impl PlainBlocks<'_> {
                 )?;
                 break;
             }
+            begin = end;
+            block = BLOCK;
         }
         ControlFlow::Continue(())
     }

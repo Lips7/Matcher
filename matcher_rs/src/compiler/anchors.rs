@@ -1,9 +1,9 @@
 use super::{CompiledSegment, LocalRuleIndex, Subscriber};
-use crate::syntax::UNCONDITIONAL;
+use crate::{search::IdScan, syntax::UNCONDITIONAL};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct AnchorPlan {
-    pub(crate) early_witness: bool,
+    pub(crate) witness: IdScan,
     terms: Vec<usize>,
     pub(crate) checks: Vec<(usize, Box<str>)>,
     pub(crate) thresholds: Vec<u32>,
@@ -58,10 +58,14 @@ impl AnchorPlan {
         let mut rule_offsets = Vec::with_capacity(rule_count + 1);
         rule_offsets.push(0);
         let mut anchor_offsets = vec![0usize; distinct + 1];
+        let mut witness = IdScan::Buffered;
         for segments in segments.chunk_by(|a, b| a.local_rule == b.local_rule) {
             let start = *rule_offsets.last()?;
             rule_offsets.push(start + segments.len());
             let positive = segments.iter().take_while(|s| !s.negative).count();
+            if positive == segments.len() {
+                witness = IdScan::Progressive;
+            }
             // The first positive is already satisfied on nomination.
             let anchor = (start..start + positive).min_by_key(|&i| frequency[terms[i]])?;
             terms.swap(start, anchor);
@@ -77,21 +81,20 @@ impl AnchorPlan {
         let mut next = frequency;
         next.copy_from_slice(&anchor_offsets[..distinct]);
         let mut anchor_rules = vec![LocalRuleIndex(0); rule_count];
-        let mut early_witness = false;
         for (id, offsets) in rule_offsets.windows(2).enumerate() {
             let term = terms[offsets[0]];
             anchor_rules[next[term]] = LocalRuleIndex(id);
             // Only a single positive with no pending veto is final on
             // nomination. Put such a witness first for constant-time checks.
             if offsets[1] - offsets[0] == 1 {
-                early_witness = true;
+                witness = IdScan::Immediate;
                 anchor_rules.swap(anchor_offsets[term], next[term]);
             }
             next[term] += 1;
         }
         Some(AnchorPlan {
             checks: Vec::new(),
-            early_witness,
+            witness,
             terms,
             thresholds,
             rule_offsets,

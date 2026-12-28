@@ -313,7 +313,8 @@ fn group_ids_preserve_multiplicity_and_short_circuit_at_lane_seams() {
             .unwrap();
         assert_eq!(dfa.can_split(64), matches!(words[0], "a" | "é"));
         for len in [
-            63, 64, 65, 66, 67, 127, 128, 129, 383, 384, 385, 4095, 4096, 4097, 8191, 8192, 8193,
+            63, 64, 65, 66, 67, 127, 128, 129, 383, 384, 385, 767, 768, 769, 4095, 4096, 4097,
+            8191, 8192, 8193, 8575, 8576, 8577,
         ] {
             let mut seam = vec![b'.'; len];
             let stride = (len - (longest.len() - 1)) / 4;
@@ -338,11 +339,16 @@ fn group_ids_preserve_multiplicity_and_short_circuit_at_lane_seams() {
                 for (id, _) in &expected {
                     counts[*id] += 1;
                 }
-                for early in [false, true] {
+                for delivery in [
+                    super::IdScan::Immediate,
+                    super::IdScan::Progressive,
+                    super::IdScan::Buffered,
+                ] {
+                    let early = delivery == super::IdScan::Immediate;
                     for limit in [1, 3, usize::MAX] {
                         let mut got = vec![0; words.len()];
                         let mut n = 0;
-                        let result = index.group_ids(&doc, early, |id| {
+                        let result = index.scan_ids(&doc, delivery, |id| {
                             got[id] += 1;
                             n += 1;
                             if n == limit {

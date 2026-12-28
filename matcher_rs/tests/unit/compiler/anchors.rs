@@ -1,4 +1,4 @@
-use crate::{Matcher, Transform};
+use crate::{Matcher, Transform, search::IdScan};
 
 #[test]
 fn merged_identity_preserves_local_plans() {
@@ -182,24 +182,49 @@ fn verify_candidates_after_all_evidence_including_late_vetoes() {
 #[test]
 fn a_proven_witness_can_finish_before_late_vetoes() {
     let gated = dictionary("common&other~tag001");
-    assert!(
-        !gated.compiled.groups[0]
-            .local_anchors()
-            .unwrap()
-            .early_witness
-    );
     let direct = dictionary("tag001");
-    assert!(
-        direct.compiled.groups[0]
-            .local_anchors()
-            .unwrap()
-            .early_witness
+    assert_eq!(
+        gated.compiled.groups[0].local_anchors().unwrap().witness,
+        IdScan::Buffered
+    );
+    assert_eq!(
+        direct.compiled.groups[0].local_anchors().unwrap().witness,
+        IdScan::Immediate
     );
     let text = format!("common tag001{}blocked", " common tag002".repeat(1000));
     assert_eq!(direct.find_any(&text), Some(3));
     assert_eq!(direct.match_ids(&text), [3]);
     assert!(!gated.is_match(&text));
     assert!(gated.find_all(&text).is_empty());
+}
+
+#[test]
+fn anchored_conjunction_needs_every_count_and_no_pending_veto() {
+    let matcher = dictionary("common&other{2,}");
+    assert_eq!(
+        matcher.compiled.groups[0].local_anchors().unwrap().witness,
+        IdScan::Progressive
+    );
+    // Both the first 384-byte flush and the next 8192-byte block can
+    // split the final term. Force replay with a dense, vetoed suffix.
+    let tail = format!("{}blocked", " tag001".repeat(1400));
+    for length in
+        std::iter::once(0).chain([384, 8576].into_iter().flat_map(|cut| cut - 18..=cut + 1))
+    {
+        let gap = ".".repeat(length);
+        for (doc, hit) in [
+            (format!("COMMON other{gap}other{tail}"), true),
+            (format!("otherother{gap}common{tail}"), true),
+            (format!("common{gap}other{tail}"), false),
+            (format!("other{gap}other{tail}"), false),
+        ] {
+            let expected = hit.then_some(3);
+            assert_eq!(matcher.find_any(&doc), expected);
+            assert_eq!(matcher.is_match(&doc), hit);
+            assert_eq!(matcher.match_ids(&doc), expected.as_slice());
+            assert_eq!(matcher.find(&doc).map(|m| m.id), expected);
+        }
+    }
 }
 
 #[test]

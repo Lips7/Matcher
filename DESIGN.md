@@ -133,6 +133,15 @@ local plan. Position queries enumerate completed anchors in the sparse set of
 active terms. The first occurrence and the occurrence reaching the threshold
 already give both endpoints, so no second candidate list is needed.
 
+For a witness query, the compiler selects when to deliver term counts.
+A single positive condition can settle a rule immediately. A conjunction
+without a veto can settle on nomination if the other counts are complete.
+For those groups the buffered scanner delivers one small block early on
+long inputs, then resumes full blocks with the same overlap ownership.
+Pending nominations remain available for the final check, including rules
+whose anchor appeared first. Groups with a veto on every rule and queries
+that need all IDs keep the ordinary full blocks.
+
 For eligible dictionaries, the [input plan](matcher_rs/src/compiler/input.rs)
 merges all groups when a short input survives every transform unchanged.
 On ASCII input, only deletion and case folding can act. The compiler checks

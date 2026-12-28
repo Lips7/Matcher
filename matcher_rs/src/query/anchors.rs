@@ -4,6 +4,7 @@ use super::Scratch;
 use crate::{
     Match, RuleId,
     compiler::{AnchorPlan, Compiled, Group},
+    search::IdScan,
     views::Projected,
 };
 use std::ops::ControlFlow;
@@ -18,7 +19,11 @@ impl Compiled {
         mut output: Option<&mut Vec<RuleId>>,
     ) -> ControlFlow<usize> {
         let epoch = scratch.begin_terms(plan.thresholds.len());
-        let witness = output.is_none();
+        let delivery = if output.is_none() {
+            plan.witness
+        } else {
+            IdScan::Buffered
+        };
         let scan = |term: usize| {
             // All subscribers of a term require the same count.
             if scratch.segments[term].increment_until(epoch, plan.thresholds[term]) {
@@ -26,17 +31,26 @@ impl Compiled {
                 if nominated.is_empty() {
                     return ControlFlow::Continue(());
                 }
-                // A lone positive term has no pending veto or other condition.
-                if witness && plan.rule_terms(nominated[0]).len() == 1 {
-                    return ControlFlow::Break(group.rule_index(nominated[0]).0);
+                // The anchor can arrive after every other required term.
+                if delivery != IdScan::Buffered {
+                    for &local in nominated {
+                        let id = group.rule_index(local).0;
+                        let terms = plan.rule_terms(local);
+                        if terms.len() == 1
+                            || (!self.general_rules()[id].has_negative
+                                && terms[1..].iter().all(|&t| {
+                                    scratch.segments[t].reached(epoch, plan.thresholds[t])
+                                }))
+                        {
+                            return ControlFlow::Break(id);
+                        }
+                    }
                 }
                 scratch.anchors.extend_from_slice(nominated);
             }
             ControlFlow::Continue(())
         };
-        let found = group
-            .index
-            .group_ids(view, witness && plan.early_witness, scan);
+        let found = group.index.scan_ids(view, delivery, scan);
         found?;
         let seen = &scratch.segments;
         let rules = self.general_rules();
