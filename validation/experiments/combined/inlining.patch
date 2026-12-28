@@ -1,0 +1,13 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 9ae744e..4397608 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -122,7 +122,7 @@ impl BatchDfa<'_> {
+     // Refill a lane when its document ends or its visitor retires it. A short
+     // final group drains independently, preserving the state already consumed.
+     // Isolate the four transition chains from the caller's live registers.
+-    #[inline(never)]
++    #[inline(always)]
+     fn scan<const ORDERED: bool>(
+         &self,
+         texts: &[&str],

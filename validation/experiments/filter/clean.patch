@@ -1,0 +1,18 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 7f78374..f4219fd 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -91,6 +91,13 @@ impl PackedRules {
+         } else {
+             None
+         };
++        if std::env::var_os("SHOW_SCAN").is_some() {
++            eprintln!("words={} scan={} vector={} windows={} unfiltered={}", literals.len(), match &scan {
++                PlainIndex::Search{..} => "Search", PlainIndex::Split(_) => "Split", PlainIndex::Small(_) => "Small", PlainIndex::Prefix(_) => "Prefix"
++            }, windows.as_ref().is_some_and(|w| w.vectorized()), windows.is_some(), match &scan {
++                PlainIndex::Search {index, ..} => index.batch_dfa().is_some(), PlainIndex::Small(f) => f.index.batch_dfa().is_some(), _=>false
++            });
++        }
+         // A split dictionary needs only one scanner spanning both alphabets.
+         if windows.is_none()
+             && let PlainIndex::Split(split) = &mut scan

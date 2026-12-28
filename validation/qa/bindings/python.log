@@ -1,0 +1,44 @@
+$ taskset -c 0 env CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/workspace/scratch/architecture/bind-target .venv/bin/maturin develop --release --locked && taskset -c 0 .venv/bin/python -I -m pytest
+🔗 Found pyo3 bindings
+🐍 Found CPython 3.12 at /workspace/scratch/batchlab/bind-check/matcher_py/.venv/bin/python
+📡 Using build options bindings from pyproject.toml
+Resolved 9 packages in 453ms
+Checked 9 packages in 0.40ms
+   Compiling syn v3.0.10
+   Compiling target-lexicon v0.13.6
+   Compiling pyo3-build-config v0.30.1
+   Compiling libc v0.2.192
+   Compiling pyo3-ffi v0.30.1
+   Compiling serde_derive v1.0.230
+   Compiling pyo3-macros-backend v0.30.1
+   Compiling serde v1.0.230
+   Compiling pyo3 v0.30.1
+   Compiling once_cell v1.21.4
+   Compiling heck v0.5.0
+   Compiling getrandom v0.4.4
+   Compiling thiserror-impl v2.0.21
+   Compiling ref-cast-impl v1.0.27
+   Compiling faststr v0.2.34
+   Compiling ref-cast v1.0.27
+   Compiling thiserror v2.0.21
+   Compiling ahash v0.8.17
+   Compiling pyo3-macros v0.30.1
+   Compiling matcher_py v1.0.0 (/workspace/scratch/batchlab/bind-check/matcher_py)
+   Compiling sonic-rs v0.5.12
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/batchlab/bind-check/matcher_rs)
+    Finished `release` profile [optimized] target(s) in 3m 20s
+📖 Found type stub file at matcher_py.pyi
+📦 Built wheel for CPython 3.12 to /tmp/.tmplk5Gn4/matcher_py-1.0.0-cp312-cp312-linux_x86_64.whl
+✏️ Setting installed package as editable
+🛠 Installed matcher_py-1.0.0
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.0.2, pluggy-1.6.0
+rootdir: /workspace/scratch/batchlab/bind-check/matcher_py
+configfile: pyproject.toml
+collected 97 items
+
+tests/test_contract.py ....................                              [ 20%]
+tests/test_matcher.py .................................................. [ 72%]
+...........................                                              [100%]
+
+============================== 97 passed in 0.44s ==============================

@@ -1,0 +1,16 @@
+experiment	group	cells	lower_CPU	above_5pct	geo_pct	median_pct	worst_pct	worst
+race	batch-other	10	7	0	-1.48	-1.73	3.27	batch/ascii-outlier-32/batch_is_match
+race	boundary/miss	10	9	0	-2.26	-1.87	1.38	batch/ascii-long-miss-32/batch_is_match
+race	corpus-dev	12	9	0	-14.14	-1.42	1.98	corpus-dev/en-long-literal-16384/batch_is_match
+race	corpus-holdout	12	8	0	-5.16	-2.1	2.43	corpus-holdout/en-long-literal-16384/batch_find_any
+race	dense/early	4	3	1	-19.86	-19.14	6.55	batch/ascii-dense-512/batch_is_match
+race2	batch-other	10	7	0	-1.96	-1.89	2.32	batch/ascii-outlier-512/batch_is_match
+race2	boundary/miss	10	6	1	-1.35	-1.81	8.98	batch/split-boundary-512/batch_find_any
+race2	corpus-dev	12	8	1	-13.0	-3.3	6.53	corpus-dev/mixed-long-literal-2048/batch_is_match
+race2	corpus-holdout	12	6	0	-4.73	-0.07	2.87	corpus-holdout/en-long-literal-16384/batch_is_match
+race2	dense/early	4	3	0	-13.7	-2.4	3.51	batch/ascii-long-early-512/batch_find_any
+race3	batch-other	10	6	0	-1.28	-0.49	1.92	batch/ascii-varied-512/batch_is_match
+race3	boundary/miss	10	7	0	-0.99	-1.25	3.99	batch/split-boundary-512/batch_find_any
+race3	corpus-dev	12	8	0	-12.87	-1.31	1.48	corpus-dev/en-long-literal-16384/batch_is_match
+race3	corpus-holdout	12	11	0	-5.81	-1.73	2.06	corpus-holdout/mixed-long-literal-2048/batch_find_any
+race3	dense/early	4	3	0	-20.25	-18.14	0.53	batch/ascii-long-early-512/batch_is_match

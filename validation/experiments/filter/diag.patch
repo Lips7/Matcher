@@ -1,0 +1,95 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 7f78374..c89f368 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -91,6 +91,13 @@ impl PackedRules {
+         } else {
+             None
+         };
++        if std::env::var_os("SHOW_SCAN").is_some() {
++            eprintln!("words={} scan={} vector={} windows={} unfiltered={}", literals.len(), match &scan {
++                PlainIndex::Search{..} => "Search", PlainIndex::Split(_) => "Split", PlainIndex::Small(_) => "Small", PlainIndex::Prefix(_) => "Prefix"
++            }, windows.as_ref().is_some_and(|w| w.vectorized()), windows.is_some(), match &scan {
++                PlainIndex::Search {index, ..} => index.batch_dfa().is_some(), PlainIndex::Small(f) => f.index.batch_dfa().is_some(), _=>false
++            });
++        }
+         // A split dictionary needs only one scanner spanning both alphabets.
+         if windows.is_none()
+             && let PlainIndex::Split(split) = &mut scan
+@@ -186,6 +193,26 @@ impl PackedRules {
+         Some(windows)
+     }
+ 
++    // A clear vector is useful only when enough input remains to repay
++    // dispatch and the scalar tail. Sample a bounded number of rows. This
++    // never supplies evidence: whichever scanner wins starts from scratch.
++    #[inline(never)]
++    pub(crate) fn prefer_filtered_rows(&self, texts: &[&str]) -> bool {
++        let mut sample = texts
++            .iter()
++            .take(8)
++            .filter(|s| (256..crate::search::MIN_BLOCK_BYTES).contains(&s.len()))
++            .take(2)
++            .map(|s| &s.as_bytes()[..128]);
++        match &self.scan {
++            PlainIndex::Small(filter) => sample.any(|b| filter.no_candidates(b)),
++            _ => self
++                .windows
++                .as_ref()
++                .is_some_and(|w| w.vectorized() && sample.any(|b| w.no_candidates(b))),
++        }
++    }
++
+     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
+         if self.remainder.is_some() || !self.derived.is_empty() {
+             return None;
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..06f9a4f 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -45,6 +45,9 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+     }
+     let rules = compiled.plain_rules()?;
+     let batch = rules.batch_dfa()?;
++    if rules.prefer_filtered_rows(texts) {
++        return None;
++    }
+     // Position queries need a full group. Exhaustive scans can collect individual rows.
+     if SHORT_ROWS > 0 {
+         texts
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 82b6674..13bd8f4 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -38,6 +38,12 @@ impl Filter {
+         }))
+     }
+ 
++    pub(crate) fn no_candidates(&self, bytes: &[u8]) -> bool {
++        self.backend
++            .scan(&self.tables, bytes, |_, _| ControlFlow::Break(()))
++            .is_continue()
++    }
++
+     #[inline]
+     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
+         let index = &self.index;
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 5dc2447..ee041a9 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -155,6 +155,14 @@ impl Windows {
+         Some(index)
+     }
+ 
++    pub(crate) fn no_candidates(&self, bytes: &[u8]) -> bool {
++        self.pairs.as_ref().is_some_and(|p| {
++            p.backend
++                .scan(&p.tables, bytes, |_, _| std::ops::ControlFlow::Break(()))
++                .is_continue()
++        })
++    }
++
+     pub(crate) fn vectorized(&self) -> bool {
+         self.pairs.is_some()
+     }

@@ -1,0 +1,100 @@
+varied/ascii-literal-32
+words=32 scan=Search vector=true windows=true unfiltered=true
+ready
+24 a6507f062a0dcf34
+varied/ascii-literal-2048
+words=2048 scan=Search vector=false windows=true unfiltered=true
+ready
+24 ec5342949a46a603
+varied/mixed-literal-32
+words=32 scan=Search vector=false windows=false unfiltered=true
+ready
+24 6c4c9413d557ea64
+varied/mixed-literal-2048
+words=2048 scan=Search vector=false windows=false unfiltered=true
+ready
+24 4ed8cfcc7f81bd70
+varied/han-literal-32
+words=32 scan=Search vector=false windows=false unfiltered=true
+ready
+24 800f70a2982d33eb
+varied/han-literal-2048
+words=2048 scan=Prefix vector=false windows=false unfiltered=false
+ready
+24 229a887351b58c81
+varied/cyrillic-literal-32
+words=32 scan=Search vector=false windows=false unfiltered=false
+ready
+24 e364d2b1da455510
+varied/cyrillic-literal-2048
+words=2048 scan=Search vector=false windows=false unfiltered=false
+ready
+24 4798eba68c4da880
+varied-holdout/ascii-literal-32
+words=32 scan=Search vector=true windows=true unfiltered=true
+ready
+24 a2cb2142e3a61840
+varied-holdout/ascii-literal-2048
+words=2048 scan=Search vector=false windows=true unfiltered=true
+ready
+24 9170b95a8dc6e417
+varied-holdout/mixed-literal-32
+words=32 scan=Search vector=false windows=false unfiltered=true
+ready
+24 f93de9bd014d07d1
+varied-holdout/mixed-literal-2048
+words=2048 scan=Search vector=false windows=false unfiltered=true
+ready
+24 cbfcd74e3cdf3dc9
+varied-holdout/han-literal-32
+words=32 scan=Search vector=false windows=false unfiltered=true
+ready
+24 e55e57383b63d44d
+varied-holdout/han-literal-2048
+words=2048 scan=Prefix vector=false windows=false unfiltered=false
+ready
+24 a0bc2033ab530eb9
+varied-holdout/cyrillic-literal-32
+words=32 scan=Search vector=false windows=false unfiltered=false
+ready
+24 508bf1bf2574a67f
+varied-holdout/cyrillic-literal-2048
+words=2048 scan=Search vector=false windows=false unfiltered=false
+ready
+24 528144c89b5d3e8e
+filter/bank-32-0-natural
+words=32 scan=Search vector=true windows=true unfiltered=true
+ready
+64 67f7cda1c0f3f216
+filter/english-12-256-natural
+words=12 scan=Small vector=false windows=false unfiltered=true
+ready
+64 ffe71ce628a8dcb5
+filter/english-32-256-natural
+words=32 scan=Search vector=true windows=true unfiltered=true
+ready
+64 b2c9e10952bdb1be
+filter/random-12-384-early
+words=12 scan=Small vector=false windows=false unfiltered=true
+ready
+64 2f855bd74b127ffc
+filter/random-32-384-early
+words=32 scan=Search vector=true windows=true unfiltered=true
+ready
+64 41075e0c973b1f74
+filter/random-96-384-early
+words=96 scan=Search vector=true windows=true unfiltered=true
+ready
+64 721dbf990020ab24
+filter/mixed-96-384-early
+words=96 scan=Search vector=true windows=true unfiltered=true
+ready
+64 e6ba0af3709f4fb0
+corpus-dev/mixed-short-literal-2048
+words=2048 scan=Split vector=false windows=true unfiltered=false
+ready
+256 f1c0ef06354e3049
+corpus-dev/en-long-literal-128
+words=128 scan=Search vector=true windows=true unfiltered=true
+ready
+8 b6e86eba78d7f386

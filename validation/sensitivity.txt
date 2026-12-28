@@ -1,0 +1,112 @@
+Panel  comparison  cells  CPU_median  CPU_trimmed  wall_median  wall_trimmed
+full AA 770 -0.06% -0.14% -0.16% -0.31%
+full AB 770 -1.11% -1.62% -1.12% -1.69%
+external AA 90 -0.21% -0.33% -0.23% -0.33%
+external AB 90 -0.07% -0.60% -0.47% -1.40%
+single AA 413 -0.11% -0.18% -0.26% -0.30%
+single AB 413 -0.40% -0.47% -0.43% -0.29%
+mixedtails AA 160 -0.04% +0.04% -0.09% +0.04%
+mixedtails AB 160 -38.55% -39.92% -43.24% -41.56%
+external-short AA 90 -0.24% -0.11% -0.13% -0.09%
+external-short AB 90 +1.03% +1.12% +0.84% +1.25%
+Alternative against candidate  cells  CPU  wall
+external-short-inline all 90 -2.67% -2.68%
+external-short-inline is_match 45 -3.77% -3.82%
+external-short-inline find_any 45 -1.55% -1.52%
+external-inline all 90 +1.19% +1.13%
+external-inline is_match 18 -0.06% -0.18%
+external-inline find_any 18 -0.03% -0.20%
+external-inline find 18 +4.38% +4.31%
+external-inline match_ids 18 +3.69% +3.71%
+external-inline find_all 18 -1.91% -1.87%
+inline-coverage all 230 -0.25% +0.07%
+inline-coverage is_match 52 +0.17% +0.75%
+inline-coverage find_any 52 -5.07% -4.97%
+inline-coverage find 42 +3.73% +3.81%
+inline-coverage match_ids 42 +4.70% +4.61%
+inline-coverage find_all 42 -0.11% -0.03%
+external-short-boolean all 90 -0.09% -0.22%
+external-short-boolean is_match 45 -0.13% -0.30%
+external-short-boolean find_any 45 -0.06% -0.13%
+external-boolean all 90 +0.17% +0.24%
+external-boolean is_match 18 +0.17% +0.11%
+external-boolean find_any 18 -1.37% -1.24%
+external-boolean find 18 +1.86% +1.90%
+external-boolean match_ids 18 +0.60% +0.57%
+external-boolean find_all 18 -0.38% -0.12%
+boolean-risks all 70 -0.92% -0.92%
+boolean-risks is_match 20 -2.18% -2.17%
+boolean-risks find_any 20 -0.72% -0.78%
+boolean-risks find 10 -2.52% -2.26%
+boolean-risks match_ids 10 +0.09% +0.01%
+boolean-risks find_all 10 +0.21% +0.15%
+external-short-dispatch all 90 -0.50% -0.51%
+external-short-dispatch is_match 45 -1.36% -1.39%
+external-short-dispatch find_any 45 +0.37% +0.38%
+external-dispatch all 90 +0.08% +0.08%
+external-dispatch is_match 18 +1.15% +1.12%
+external-dispatch find_any 18 -0.03% +0.04%
+external-dispatch find 18 -0.63% -0.62%
+external-dispatch match_ids 18 +0.27% +0.26%
+external-dispatch find_all 18 -0.34% -0.38%
+dispatch-coverage all 230 -0.56% -0.57%
+dispatch-coverage is_match 52 -0.67% -0.67%
+dispatch-coverage find_any 52 +0.55% +0.59%
+dispatch-coverage find 42 -1.97% -1.97%
+dispatch-coverage match_ids 42 -0.46% -0.48%
+dispatch-coverage find_all 42 +0.43% +0.39%
+external-short-adaptive all 90 +0.46% +1.61%
+external-short-adaptive is_match 45 -0.00% +0.03%
+external-short-adaptive find_any 45 +0.91% +3.22%
+external-adaptive all 90 -0.41% -0.46%
+external-adaptive is_match 18 +0.16% -0.02%
+external-adaptive find_any 18 -0.50% -2.23%
+external-adaptive find 18 +0.32% +1.42%
+external-adaptive match_ids 18 -1.08% +0.34%
+external-adaptive find_all 18 -0.94% -1.76%
+adaptive-coverage all 230 +0.20% -1.71%
+adaptive-coverage is_match 52 +0.29% -1.27%
+adaptive-coverage find_any 52 +0.35% -1.34%
+adaptive-coverage find 42 -0.23% +0.47%
+adaptive-coverage match_ids 42 -0.60% -0.77%
+adaptive-coverage find_all 42 +0.76% -2.21%
+Width diagnostic against base  cells  CPU  wall  lower  higher
+ab all all 48 -22.00% -22.07% 24 16
+ab all 1 16 -44.34% -44.37% 8 0
+ab all 2 16 +5.81% +5.72% 8 8
+ab all 3 16 -19.42% -19.51% 8 8
+ab short all 24 -57.07% -57.12% 24 0
+ab short 1 8 -68.90% -68.91% 8 0
+ab short 2 8 -42.12% -42.25% 8 0
+ab short 3 8 -56.06% -56.07% 8 0
+ab wide all 24 +41.74% +41.63% 0 16
+ab wide 1 8 -0.39% -0.47% 0 0
+ab wide 2 8 +93.46% +93.53% 0 8
+ab wide 3 8 +47.76% +47.49% 0 8
+new all all 48 -50.21% -57.65% 44 1
+new all 1 16 -63.56% -72.54% 16 0
+new all 2 16 -34.02% -41.18% 14 1
+new all 3 16 -48.67% -52.97% 14 0
+new short all 24 -51.88% -57.51% 22 0
+new short 1 8 -65.54% -73.13% 8 0
+new short 2 8 -36.11% -42.89% 8 0
+new short 3 8 -49.38% -50.03% 6 0
+new wide all 24 -48.49% -57.79% 22 1
+new wide 1 8 -61.46% -71.95% 8 0
+new wide 2 8 -31.87% -39.41% 6 1
+new wide 3 8 -47.96% -55.74% 8 0
+bounded all all 48 -49.74% -53.70% 44 0
+bounded all 1 16 -63.17% -68.23% 16 0
+bounded all 2 16 -34.10% -36.09% 12 0
+bounded all 3 16 -47.67% -51.10% 16 0
+bounded short all 24 -50.28% -53.12% 22 0
+bounded short 1 8 -64.21% -66.71% 8 0
+bounded short 2 8 -34.57% -38.18% 6 0
+bounded short 3 8 -47.51% -49.93% 8 0
+bounded wide all 24 -49.19% -54.27% 22 0
+bounded wide 1 8 -62.10% -69.69% 8 0
+bounded wide 2 8 -33.62% -33.92% 6 0
+bounded wide 3 8 -47.84% -52.25% 8 0
+Panel  omission  cells  CPU  wall
+full both_varied_suites 530 -2.31% -2.29%
+external batch_match_ids 72 -0.33% -1.18%

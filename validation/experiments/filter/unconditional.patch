@@ -1,0 +1,30 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 7f78374..bbd28c6 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -186,6 +186,11 @@ impl PackedRules {
+         Some(windows)
+     }
+ 
++    pub(crate) fn vectorized(&self) -> bool {
++        matches!(self.scan, PlainIndex::Small(_))
++            || self.windows.as_ref().is_some_and(|w| w.vectorized())
++    }
++
+     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
+         if self.remainder.is_some() || !self.derived.is_empty() {
+             return None;
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..7fd4a86 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -45,6 +45,9 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+     }
+     let rules = compiled.plain_rules()?;
+     let batch = rules.batch_dfa()?;
++    if rules.vectorized() && texts.iter().any(|text| text.len() >= 64) {
++        return None;
++    }
+     // Position queries need a full group. Exhaustive scans can collect individual rows.
+     if SHORT_ROWS > 0 {
+         texts

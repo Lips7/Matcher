@@ -1,0 +1,25 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..e663f79 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -143,6 +143,20 @@ impl BatchDfa<'_> {
+                         skip_unmatched_pair(dfa, &mut cursors, &mut bytes);
+                     }
+                     for (j, mut cursor) in cursors.into_iter().enumerate() {
++                        if SHORT_ONLY && dfa.can_split(bytes[j].len()) {
++                            use std::ops::ControlFlow;
++                            let text = texts[ids[j]].as_bytes();
++                            let done = text.len() - bytes[j].len();
++                            let from = done.saturating_sub(dfa.max_pattern_len() - 1);
++                            let _ = dfa.ordered(text, from, &mut |state, end| {
++                                if end > done && hit(j, ids[j], dfa, state, end) {
++                                    ControlFlow::Break(())
++                                } else {
++                                    ControlFlow::Continue(())
++                                }
++                            });
++                            continue;
++                        }
+                         for (i, &byte) in bytes[j].iter().enumerate() {
+                             let state = cursor.advance(byte);
+                             if dfa.is_match(state)

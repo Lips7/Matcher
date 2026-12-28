@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -eu
+label=$1
+rustc --edition 2024 -C opt-level=3 -C lto=thin -C codegen-units=1 matcher_rs/examples/bitmap_probe.rs --extern matcher_rs="$out/lib$label.rlib" $(find "$CARGO_TARGET_DIR/release/build" -name '*.rlib' | sed -e 's|/[^/]*$||' -e 's|^|-Ldependency=|') -o "$out/bitmap-$label"
+echo 0 | "$out/bitmap-$label" 8 batch_match_ids --paired

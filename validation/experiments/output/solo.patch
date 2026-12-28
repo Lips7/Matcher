@@ -1,0 +1,86 @@
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 36fa142..49135e6 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -9,6 +9,15 @@ fn run<'a, T: Default>(texts: &[&'a str], fill: impl FnOnce(&[&'a str], &mut [T]
+     output
+ }
+ 
++// A single rule can contribute at most one result per document. Allocate
++// exactly that slot for a hit and keep misses allocation-free.
++fn single_rule<T>(texts: &[&str], find: impl Fn(&str) -> Option<T>) -> Vec<Vec<T>> {
++    texts
++        .iter()
++        .map(|text| find(text).map_or_else(Vec::new, |hit| vec![hit]))
++        .collect()
++}
++
+ impl Matcher {
+     /// Checks each document independently and returns one boolean per input.
+     ///
+@@ -55,6 +64,9 @@ impl Matcher {
+     /// assert_eq!(rows, [vec![1, 2], vec![], vec![2]]);
+     /// ```
+     pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
++        if self.compiled.rule_count() == 1 {
++            return single_rule(texts, |text| self.compiled.find_any(text));
++        }
+         run(texts, |docs, out| {
+             batch::collect(
+                 docs,
+@@ -145,6 +157,9 @@ impl Matcher {
+     /// assert!(rows[1].is_empty());
+     /// ```
+     pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
++        if self.compiled.rule_count() == 1 {
++            return single_rule(texts, |text| self.compiled.find(text));
++        }
+         run(texts, |docs, out| {
+             batch::collect(
+                 docs,
+diff --git a/matcher_rs/tests/test_batch.rs b/matcher_rs/tests/test_batch.rs
+index a4a680b..61a2191 100644
+--- a/matcher_rs/tests/test_batch.rs
++++ b/matcher_rs/tests/test_batch.rs
+@@ -164,6 +164,41 @@ fn verify_rows(m: &Matcher, docs: &[&str]) {
+     }
+ }
+ 
++#[test]
++fn single_rule_collects_once_across_overlaps_and_views() {
++    let docs = [
++        "",
++        "aaa",
++        "aa",
++        "Ａ-ＡＡ",
++        "ＡＡ aaa",
++        "aaa veto",
++        "miss",
++        "ＡＡ",
++        "猫aaa",
++    ];
++    for (flags, rule) in [
++        (Pt::NONE, "aa"),
++        (Pt::NORMALIZE | Pt::DELETE, "aa|aaa"),
++        (Pt::NORMALIZE | Pt::DELETE, "aa{2,}~veto"),
++    ] {
++        let matcher = Matcher::builder()
++            .add_expression(u32::MAX, flags, rule)
++            .build()
++            .unwrap();
++        for n in [0, 1, 7, docs.len()] {
++            let rows = &docs[..n];
++            verify_rows(&matcher, rows);
++            assert_eq!(
++                matcher.batch_match_ids(rows),
++                rows.iter()
++                    .map(|doc| matcher.match_ids(doc))
++                    .collect::<Vec<_>>()
++            );
++        }
++    }
++}
++
+ #[test]
+ fn row_isolation() {
+     let m = Matcher::builder()

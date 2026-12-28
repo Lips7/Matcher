@@ -1,0 +1,13 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/rust-short-rare-64/batch_is_match	+0.13%	0.88%	8/18	+0.02%	9/18	28.36	28.62	1.00
+external/tr-short-common-8/batch_find	+0.76%	2.73%	8/18	-0.49%	8/18	31.90	32.00	1.00
+external/tr-short-rare-64/batch_is_match	-1.19%	1.24%	14/18	+1.13%	13/18	35.22	34.54	1.00
+external/ja-short-rare-64/batch_is_match	+1.40%	4.17%	8/18	-1.38%	8/18	41.41	41.97	1.00
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/rust-short-rare-64/batch_is_match	+22.76%	1.96%	1/18	-19.21%	1/18	28.69	35.71	1.00
+external/tr-short-common-8/batch_find	+5.39%	3.99%	4/18	-7.72%	6/18	33.54	34.97	2.36
+external/tr-short-rare-64/batch_is_match	+4.37%	7.95%	6/18	-1.30%	9/18	55.25	54.68	1.02
+external/ja-short-rare-64/batch_is_match	-0.69%	1.60%	10/18	+1.21%	12/18	69.71	69.47	1.02
+A/A p90 factors	CPU 1.0168	wall 1.0196
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	4	4	+7.37%	+10.86%	0	2	2

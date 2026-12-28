@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -eu
+label="$1"
+git diff >"$out/$label.patch"
+cargo build --locked --profile bench -p matcher_rs --lib --message-format=json >"$out/$label.json" 2>"$out/$label.log"
+tail -n 1 "$out/$label.log"
+cp "$(python3 -c 'import json,sys;print(next(r["filenames"][0] for l in sys.stdin if (r:=json.loads(l)).get("target",{}).get("name")=="matcher_rs"))' <"$out/$label.json")" "$out/lib$label.rlib"

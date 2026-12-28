@@ -1,0 +1,27 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..f3ca4c0 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -164,6 +164,22 @@ impl BatchDfa<'_> {
+             let [a, b, c, d] = bytes;
+             let len = a.len().min(b.len()).min(c.len()).min(d.len());
+             let mut pos = 0;
++            if !SHORT_ONLY {
++                while pos + 1 < len {
++                    let mut next = cursors;
++                    let first = advance(dfa, &mut next, [a[pos], b[pos], c[pos], d[pos]]);
++                    let second = advance(
++                        dfa,
++                        &mut next,
++                        [a[pos + 1], b[pos + 1], c[pos + 1], d[pos + 1]],
++                    );
++                    if first.is_some() | second.is_some() {
++                        break;
++                    }
++                    cursors = next;
++                    pos += 2;
++                }
++            }
+             while pos < len {
+                 let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
+                 pos += 1;

@@ -1,0 +1,41 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..878e1cc 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -66,6 +66,22 @@ fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &
+     bytes[y] = &b[pos..];
+ }
+ 
++// If the batch drains unevenly, recover parallelism inside the last rows.
++// Replaying one pattern width restores the DFA state for each new end.
++#[inline(never)]
++fn finish_row(dfa: &Dfa, text: &[u8], remaining: usize, mut hit: impl FnMut(State, usize) -> bool) {
++    use std::ops::ControlFlow;
++    let done = text.len() - remaining;
++    let start = done.saturating_sub(dfa.max_pattern_len() - 1);
++    let _ = dfa.ordered(text, start, &mut |state, end| {
++        if end > done && hit(state, end) {
++            ControlFlow::Break(())
++        } else {
++            ControlFlow::Continue(())
++        }
++    });
++}
++
+ impl BatchDfa<'_> {
+     // The first matching state gives the earliest end. Continue that state
+     // only while a longer literal could still beat the best start. Packed
+@@ -143,6 +159,13 @@ impl BatchDfa<'_> {
+                         skip_unmatched_pair(dfa, &mut cursors, &mut bytes);
+                     }
+                     for (j, mut cursor) in cursors.into_iter().enumerate() {
++                        if bytes[j].len() < MIN_BLOCK_BYTES && dfa.can_split(bytes[j].len()) {
++                            let row = ids[j];
++                            finish_row(dfa, texts[row].as_bytes(), bytes[j].len(), |state, end| {
++                                hit(j, row, dfa, state, end)
++                            });
++                            continue;
++                        }
+                         for (i, &byte) in bytes[j].iter().enumerate() {
+                             let state = cursor.advance(byte);
+                             if dfa.is_match(state)

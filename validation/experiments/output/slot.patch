@@ -1,0 +1,48 @@
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 36fa142..04b4152 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -60,7 +60,7 @@ impl Matcher {
+                 docs,
+                 &self.compiled,
+                 out,
+-                |text| self.match_ids(text),
++                |text, row| self.compiled.append_match_ids(text, row),
+                 |id, _, _| id,
+             );
+         })
+@@ -150,7 +150,7 @@ impl Matcher {
+                 docs,
+                 &self.compiled,
+                 out,
+-                |text| self.find_all(text),
++                |text, row| self.compiled.append_find_all(text, row),
+                 |id, start, end| Match { id, start, end },
+             );
+         })
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..0904d29 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -106,15 +106,18 @@ pub(crate) fn collect<'t, T>(
+     texts: &[&'t str],
+     compiled: &Compiled,
+     output: &mut [Vec<T>],
+-    fallback: impl Fn(&'t str) -> Vec<T>,
++    fallback: impl Fn(&'t str, &mut Vec<T>),
+     result: impl Fn(RuleId, usize, usize) -> T,
+ ) {
+     let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
+-        return map(texts, output, fallback);
++        for (slot, &doc) in output.iter_mut().zip(texts) {
++            fallback(doc, slot);
++        }
++        return;
+     };
+     for (slot, &doc) in output.iter_mut().zip(texts) {
+         if doc.len() >= MIN_BLOCK_BYTES {
+-            *slot = fallback(doc);
++            fallback(doc, slot);
+         }
+     }
+     let mut bits: [Bitmap; 4] = Default::default();

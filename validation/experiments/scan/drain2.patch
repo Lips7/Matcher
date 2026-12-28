@@ -1,0 +1,108 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..47609b7 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -68,7 +68,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    batch.exists(texts, output);
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..9c67e0c 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -66,6 +66,36 @@ fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &
+     bytes[y] = &b[pos..];
+ }
+ 
++#[inline(never)]
++fn drain<const SHORT_ONLY: bool>(
++    dfa: &Dfa,
++    texts: &[&str],
++    mut cursors: [Cursor<'_, false>; 4],
++    ids: [usize; 4],
++    mut bytes: [&[u8]; 4],
++    mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
++) {
++    if !SHORT_ONLY {
++        skip_unmatched_pair(dfa, &mut cursors, &mut bytes);
++    }
++    for (j, mut cursor) in cursors.into_iter().enumerate() {
++        for (i, &byte) in bytes[j].iter().enumerate() {
++            let state = cursor.advance(byte);
++            if dfa.is_match(state)
++                && hit(
++                    j,
++                    ids[j],
++                    dfa,
++                    state,
++                    texts[ids[j]].len() - bytes[j].len() + i + 1,
++                )
++            {
++                break;
++            }
++        }
++    }
++}
++
+ impl BatchDfa<'_> {
+     // The first matching state gives the earliest end. Continue that state
+     // only while a longer literal could still beat the best start. Packed
+@@ -77,6 +107,13 @@ impl BatchDfa<'_> {
+         });
+     }
+ 
++    pub(crate) fn exists(&self, texts: &[&str], output: &mut [bool]) {
++        self.scan::<false>(texts, |_, id, _, _, _| {
++            output[id] = true;
++            true
++        });
++    }
++
+     pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+         self.scan::<false>(texts, |_, id, dfa, state, _| {
+             output[id] = result(dfa.longest(state));
+@@ -139,24 +176,8 @@ impl BatchDfa<'_> {
+                     ids[lane] = id;
+                     bytes[lane] = text;
+                 } else {
+-                    if !SHORT_ONLY {
+-                        skip_unmatched_pair(dfa, &mut cursors, &mut bytes);
+-                    }
+-                    for (j, mut cursor) in cursors.into_iter().enumerate() {
+-                        for (i, &byte) in bytes[j].iter().enumerate() {
+-                            let state = cursor.advance(byte);
+-                            if dfa.is_match(state)
+-                                && hit(
+-                                    j,
+-                                    ids[j],
+-                                    dfa,
+-                                    state,
+-                                    texts[ids[j]].len() - bytes[j].len() + i + 1,
+-                                )
+-                            {
+-                                break;
+-                            }
+-                        }
++                    if bytes.iter().any(|row| !row.is_empty()) {
++                        drain::<SHORT_ONLY>(dfa, texts, cursors, ids, bytes, hit);
+                     }
+                     return;
+                 }
+@@ -164,9 +185,9 @@ impl BatchDfa<'_> {
+             let [a, b, c, d] = bytes;
+             let len = a.len().min(b.len()).min(c.len()).min(d.len());
+             let mut pos = 0;
+-            while pos < len {
+-                let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
+-                pos += 1;
++            for i in 0..len {
++                let matched = advance(dfa, &mut cursors, [a[i], b[i], c[i], d[i]]);
++                pos = i + 1;
+                 if let Some(states) = matched {
+                     let mut retired = false;
+                     for lane in 0..4 {

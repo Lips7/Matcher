@@ -1,0 +1,105 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..47609b7 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -68,7 +68,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    batch.exists(texts, output);
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..367e964 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -44,10 +44,15 @@ impl Index {
+ // Advance two long witnesses together until either could match. Leave
+ // the matching byte for the normal drain so it can report both hits.
+ #[inline(never)]
+-fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
++fn finish_witnesses(
++    dfa: &Dfa,
++    mut cursors: [Cursor<'_, false>; 4],
++    mut bytes: [&[u8]; 4],
++    drain: impl FnOnce([Cursor<'_, false>; 4], [&[u8]; 4]),
++) {
+     let mut long = (0..4).filter(|&i| bytes[i].len() >= MIN_BLOCK_BYTES);
+     let (Some(x), Some(y)) = (long.next(), long.next()) else {
+-        return;
++        return drain(cursors, bytes);
+     };
+     let (a, b) = (bytes[x], bytes[y]);
+     let (mut left, mut right) = (cursors[x], cursors[y]);
+@@ -64,6 +69,7 @@ fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &
+     cursors[y] = right;
+     bytes[x] = &a[pos..];
+     bytes[y] = &b[pos..];
++    drain(cursors, bytes);
+ }
+ 
+ impl BatchDfa<'_> {
+@@ -77,6 +83,13 @@ impl BatchDfa<'_> {
+         });
+     }
+ 
++    pub(crate) fn exists(&self, texts: &[&str], output: &mut [bool]) {
++        self.scan::<false>(texts, |_, id, _, _, _| {
++            output[id] = true;
++            true
++        });
++    }
++
+     pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+         self.scan::<false>(texts, |_, id, dfa, state, _| {
+             output[id] = result(dfa.longest(state));
+@@ -139,26 +152,29 @@ impl BatchDfa<'_> {
+                     ids[lane] = id;
+                     bytes[lane] = text;
+                 } else {
+-                    if !SHORT_ONLY {
+-                        skip_unmatched_pair(dfa, &mut cursors, &mut bytes);
+-                    }
+-                    for (j, mut cursor) in cursors.into_iter().enumerate() {
+-                        for (i, &byte) in bytes[j].iter().enumerate() {
+-                            let state = cursor.advance(byte);
+-                            if dfa.is_match(state)
+-                                && hit(
+-                                    j,
+-                                    ids[j],
+-                                    dfa,
+-                                    state,
+-                                    texts[ids[j]].len() - bytes[j].len() + i + 1,
+-                                )
+-                            {
+-                                break;
++                    let mut drain = |cursors: [Cursor<'_, false>; 4], bytes: [&[u8]; 4]| {
++                        for (j, mut cursor) in cursors.into_iter().enumerate() {
++                            for (i, &byte) in bytes[j].iter().enumerate() {
++                                let state = cursor.advance(byte);
++                                if dfa.is_match(state)
++                                    && hit(
++                                        j,
++                                        ids[j],
++                                        dfa,
++                                        state,
++                                        texts[ids[j]].len() - bytes[j].len() + i + 1,
++                                    )
++                                {
++                                    break;
++                                }
+                             }
+                         }
+-                    }
+-                    return;
++                    };
++                    return if SHORT_ONLY {
++                        drain(cursors, bytes)
++                    } else {
++                        finish_witnesses(dfa, cursors, bytes, drain)
++                    };
+                 }
+             }
+             let [a, b, c, d] = bytes;

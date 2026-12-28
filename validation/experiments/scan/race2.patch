@@ -1,0 +1,49 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..b697fd7 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -59,6 +59,19 @@ fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &
+         }
+         (left, right) = (next_left, next_right);
+         pos += 1;
++        if pos == super::MAX_OVERLAP_PATTERN && dfa.max_pattern_len() <= pos {
++            // After one pattern width, all live prefixes start within
++            // the current slice. Run independent lanes per remaining row.
++            let mut race = |i: usize| {
++                cursors[i].reset();
++                bytes[i] = dfa
++                    .witness_start(bytes[i])
++                    .map_or(&[], |from| &bytes[i][from..]);
++            };
++            race(x);
++            race(y);
++            return;
++        }
+     }
+     cursors[x] = left;
+     cursors[y] = right;
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 2f12013..79f6612 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -432,6 +432,20 @@ impl PlainBlocks<'_> {
+     }
+ }
+ 
++impl Dfa {
++    // Choose a small suffix to replay in the ordinary batch drain. Any
++    // matching lane gives a witness, including during its overlap.
++    pub(super) fn witness_start(&self, bytes: &[u8]) -> Option<usize> {
++        let overlap = self.max_pattern_len() - 1;
++        let (stride, _) = layout::<LANES>(bytes.len(), overlap);
++        scan_lanes::<LANES, _, _>(self, bytes, overlap, |states, step| {
++            let lane = states.iter().position(|&s| self.is_match(s)).unwrap();
++            ControlFlow::Break((lane * stride + step).saturating_sub(overlap))
++        })
++        .break_value()
++    }
++}
++
+ // Round the overlap up so equal-width lanes cover the entire slice.
+ // Warm-up transitions run in parallel and the last lane ends at len.
+ #[inline]

@@ -1,0 +1,65 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..c5c1e33 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -120,14 +120,14 @@ pub(crate) fn collect<'t, T>(
+     let mut bits: [Bitmap; 4] = Default::default();
+     let mut seen = bits.each_mut().map(|bits| Seen::new(rules.len(), bits));
+     batch.visit(texts, |lane, id, pattern, start, end| {
+-        if output[id].is_empty() {
+-            seen[lane].reset();
+-        }
+-        if !seen[lane].insert(pattern) {
++        let row = &mut output[id];
++        if row.is_empty() {
++            seen[lane].restart(pattern);
++        } else if !seen[lane].insert(pattern) {
+             return BatchAction::SkipSuffixes;
+         }
+-        output[id].push(result(rules.id(pattern), start, end));
+-        if output[id].len() == rules.len() {
++        row.push(result(rules.id(pattern), start, end));
++        if row.len() == rules.len() {
+             BatchAction::Retire
+         } else {
+             BatchAction::Continue
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index 6334879..edd1aa7 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -251,9 +251,9 @@ impl<'a> Seen<'a> {
+     }
+ 
+     // The next promotion advances the generation before consulting the bitmap.
+-    pub(crate) fn reset(&mut self) {
+-        self.inline.fill(usize::MAX);
+-        self.used = 0;
++    pub(crate) fn restart(&mut self, first: usize) {
++        self.inline = [first, usize::MAX, usize::MAX, usize::MAX];
++        self.used = 1;
+     }
+ 
+     // Keep promotion and bitmap updates out of each monomorphized scan loop.
+diff --git a/matcher_rs/tests/unit/query/seen.rs b/matcher_rs/tests/unit/query/seen.rs
+index 1d0afb0..bf4471e 100644
+--- a/matcher_rs/tests/unit/query/seen.rs
++++ b/matcher_rs/tests/unit/query/seen.rs
+@@ -5,7 +5,9 @@ fn promotion_and_lane_reuse_preserve_distinct_ids() {
+     let mut bitmap = Bitmap::default();
+     let mut seen = Seen::new(100_000, &mut bitmap);
+     for generation in 0..3 {
+-        for id in [0, 31, 32, 63] {
++        seen.restart(0);
++        assert!(!seen.insert(0));
++        for id in [31, 32, 63] {
+             assert!(seen.insert(id));
+             assert!(!seen.insert(id));
+         }
+@@ -15,7 +17,6 @@ fn promotion_and_lane_reuse_preserve_distinct_ids() {
+             assert!(!seen.insert(id));
+         }
+         assert!(seen.insert(33));
+-        seen.reset();
+     }
+ }
+ 

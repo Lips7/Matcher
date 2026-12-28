@@ -1,0 +1,140 @@
+$ taskset -c 0 bun install --frozen-lockfile && taskset -c 0 bun run build && taskset -c 0 bun test
+bun install v1.5.0 (9749a871a)
+
+Checked 68 installs across 115 packages (no changes) [2.00ms]
+$ bun run build:native && bun run build:wasm
+$ napi build --output-dir dist --platform --release -- --locked
+   Compiling syn v3.0.10
+   Compiling futures-macro v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling libc v0.2.192
+   Compiling zmij v1.0.23
+   Compiling futures-executor v0.3.34
+   Compiling serde_derive v1.0.230
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/batchlab/bind-check/matcher_rs)
+   Compiling napi-derive-backend v9.0.0
+   Compiling serde v1.0.230
+   Compiling futures v0.3.34
+   Compiling matcher_node v1.0.0 (/workspace/scratch/batchlab/bind-check/matcher_node)
+   Compiling serde_json v1.0.157
+   Compiling napi v3.18.0
+   Compiling napi-derive v3.9.0
+    Finished `release` profile [optimized] target(s) in 1m 05s
+$ bun build-wasm.ts
+   Compiling futures-util v0.3.34
+   Compiling zmij v1.0.23
+   Compiling futures-executor v0.3.34
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/batchlab/bind-check/matcher_rs)
+   Compiling serde v1.0.230
+   Compiling futures v0.3.34
+   Compiling napi v3.18.0
+   Compiling serde_json v1.0.157
+   Compiling matcher_node v1.0.0 (/workspace/scratch/batchlab/bind-check/matcher_node)
+    Finished `release` profile [optimized] target(s) in 51.00s
+   Compiling futures-util v0.3.34
+   Compiling zmij v1.0.23
+   Compiling futures-executor v0.3.34
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/batchlab/bind-check/matcher_rs)
+   Compiling serde v1.0.230
+   Compiling futures v0.3.34
+   Compiling napi v3.18.0
+   Compiling serde_json v1.0.157
+   Compiling matcher_node v1.0.0 (/workspace/scratch/batchlab/bind-check/matcher_node)
+    Finished `release` profile [optimized] target(s) in 44.68s
+bun test v1.5.0 (9749a871a)
+
+test/contract.test.mjs:
+(pass) native API [3.31ms]
+(pass) native tie [1.57ms]
+(pass) native literal [0.38ms]
+(pass) native count [0.16ms]
+(pass) native overlap [0.09ms]
+(pass) native veto [0.15ms]
+(pass) native boundary [0.29ms]
+(pass) native cross-view [0.15ms]
+(pass) native transforms [0.41ms]
+(pass) native romanize [0.34ms]
+(pass) native confusable [0.30ms]
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+(pass) native first-valid [0.46ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+(pass) native crossing-upper-bounds [0.30ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+(pass) native grouped-upper-bound [0.48ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+(pass) native vetoed-alternative [0.27ms]
+(pass) native empty [0.10ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+(pass) native no-valid [0.26ms]
+(pass) native empty-table [0.03ms]
+(pass) native duplicate-field [0.02ms]
+(pass) native malformed-row [0.01ms]
+(pass) native range [0.05ms]
+(pass) wasm32-wasip1 API [5.07ms]
+(pass) wasm32-wasip1 tie [9.38ms]
+(pass) wasm32-wasip1 literal [0.89ms]
+(pass) wasm32-wasip1 count [1.15ms]
+(pass) wasm32-wasip1 overlap [10.04ms]
+(pass) wasm32-wasip1 veto [0.76ms]
+(pass) wasm32-wasip1 boundary [0.65ms]
+(pass) wasm32-wasip1 cross-view [0.80ms]
+(pass) wasm32-wasip1 transforms [9.62ms]
+(pass) wasm32-wasip1 romanize [0.80ms]
+(pass) wasm32-wasip1 confusable [0.55ms]
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+(pass) wasm32-wasip1 first-valid [9.17ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+(pass) wasm32-wasip1 crossing-upper-bounds [0.57ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+(pass) wasm32-wasip1 grouped-upper-bound [0.42ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+(pass) wasm32-wasip1 vetoed-alternative [0.41ms]
+(pass) wasm32-wasip1 empty [0.20ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+(pass) wasm32-wasip1 no-valid [0.15ms]
+(pass) wasm32-wasip1 empty-table [0.03ms]
+(pass) wasm32-wasip1 duplicate-field [0.03ms]
+(pass) wasm32-wasip1 malformed-row [0.02ms]
+(pass) wasm32-wasip1 range [0.04ms]
+
+ 42 pass
+ 0 fail
+Ran 42 tests across 1 file. [151.00ms]

@@ -1,0 +1,30 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..4f681e4 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -114,10 +114,11 @@ impl BatchDfa<'_> {
+     ) {
+         let dfa = self.dfa;
+ 
++        let min = dfa.min_pattern_len();
+         let mut pending = texts
+             .iter()
+             .enumerate()
+-            .filter(|(_, s)| !s.is_empty() && (!SHORT_ONLY || s.len() < MIN_BLOCK_BYTES))
++            .filter(|(_, s)| s.len() >= min && (!SHORT_ONLY || s.len() < MIN_BLOCK_BYTES))
+             .filter_map(|(id, text)| {
+                 let text = if self.skip_ascii {
+                     super::start::ascii_prefix(text)?.1
+@@ -164,9 +165,9 @@ impl BatchDfa<'_> {
+             let [a, b, c, d] = bytes;
+             let len = a.len().min(b.len()).min(c.len()).min(d.len());
+             let mut pos = 0;
+-            while pos < len {
+-                let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
+-                pos += 1;
++            for i in 0..len {
++                let matched = advance(dfa, &mut cursors, [a[i], b[i], c[i], d[i]]);
++                pos = i + 1;
+                 if let Some(states) = matched {
+                     let mut retired = false;
+                     for lane in 0..4 {

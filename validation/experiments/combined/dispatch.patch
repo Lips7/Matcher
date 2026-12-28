@@ -1,0 +1,47 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 4f47c0e..d611178 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -73,7 +73,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    batch.exists(texts, output);
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 9ae744e..d6ebb0f 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -92,6 +92,13 @@ impl BatchDfa<'_> {
+         });
+     }
+ 
++    pub(crate) fn exists(&self, texts: &[&str], output: &mut [bool]) {
++        self.run::<false>(texts, |_, id, _, _, _| {
++            output[id] = true;
++            true
++        });
++    }
++
+     pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+         self.scan::<false>(texts, |_, id, dfa, state, _| {
+             output[id] = result(dfa.longest(state));
+@@ -124,6 +131,15 @@ impl BatchDfa<'_> {
+     // Isolate the four transition chains from the caller's live registers.
+     #[inline(never)]
+     fn scan<const ORDERED: bool>(
++        &self,
++        texts: &[&str],
++        hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
++    ) {
++        self.run::<ORDERED>(texts, hit);
++    }
++
++    #[inline(always)]
++    fn run<const ORDERED: bool>(
+         &self,
+         texts: &[&str],
+         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,

@@ -1,0 +1,205 @@
+diff --git a/matcher_rs/benches/suite/stream.rs b/matcher_rs/benches/suite/stream.rs
+index 0c236f8..c31341b 100644
+--- a/matcher_rs/benches/suite/stream.rs
++++ b/matcher_rs/benches/suite/stream.rs
+@@ -41,6 +41,77 @@ pub(super) fn profile(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str
+             }
+         }};
+     }
++
++    macro_rules! repeat {
++        ($batch:ident,$reused:ident,$flat:ident,$key:expr) => {{
++            let (mut offsets, mut values, mut rows) = (Vec::new(), Vec::new(), Vec::new());
++            let mut verify = |chunk: &[&str]| {
++                matcher.$reused(chunk, &mut rows);
++                matcher.$flat(chunk, &mut offsets, &mut values);
++                let expected = matcher.$batch(chunk);
++                assert_eq!(rows.len(), chunk.len());
++                assert_eq!(offsets.len(), chunk.len() + 1);
++                for i in 0..chunk.len() {
++                    assert_eq!(rows[i], expected[i]);
++                    let mut a = rows[i].clone();
++                    let mut b = values[offsets[i]..offsets[i + 1]].to_vec();
++                    a.sort_unstable_by_key($key);
++                    b.sort_unstable_by_key($key);
++                    assert_eq!(a, b);
++                }
++            };
++            for c in docs.chunks(size) {
++                verify(c);
++            }
++            let (mut offsets, mut values, mut rows) = (Vec::new(), Vec::new(), Vec::new());
++            match mode {
++                "reuse" => measure(selector, &mut || {
++                    black_box(docs)
++                        .chunks(size)
++                        .map(|chunk| {
++                            matcher.$reused(chunk, &mut rows);
++                            black_box(&rows).iter().map(Vec::len).sum::<usize>()
++                        })
++                        .sum()
++                }),
++                "flat" => measure(selector, &mut || {
++                    black_box(docs)
++                        .chunks(size)
++                        .map(|chunk| {
++                            matcher.$flat(chunk, &mut offsets, &mut values);
++                            black_box(&offsets);
++                            black_box(&values).len()
++                        })
++                        .sum()
++                }),
++                "packed" => measure(selector, &mut || {
++                    black_box(docs)
++                        .chunks(size)
++                        .map(|chunk| {
++                            let (mut offsets, mut values) = (Vec::new(), Vec::new());
++                            matcher.$flat(chunk, &mut offsets, &mut values);
++                            black_box(&offsets);
++                            black_box(&values).len()
++                        })
++                        .sum()
++                }),
++                _ => unreachable!(),
++            }
++        }};
++    }
++    if matches!(mode, "reuse" | "flat" | "packed") {
++        return match api {
++            "batch_match_ids" => {
++                repeat!(batch_match_ids, batch_match_ids_into, flat_match_ids, |v| {
++                    *v
++                })
++            }
++            "batch_find_all" => {
++                repeat!(batch_find_all, batch_find_all_into, flat_find_all, |v| v.id)
++            }
++            _ => unreachable!(),
++        };
++    }
+     match api {
+         "batch_is_match" => compare!(is_match, batch_is_match, |&yes: &bool| usize::from(yes)),
+         "batch_find_any" => compare!(find_any, batch_find_any, |v: &Option<_>| usize::from(
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 36fa142..cd130a1 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -55,15 +55,37 @@ impl Matcher {
+     /// assert_eq!(rows, [vec![1, 2], vec![], vec![2]]);
+     /// ```
+     pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
+-        run(texts, |docs, out| {
+-            batch::collect(
+-                docs,
+-                &self.compiled,
+-                out,
+-                |text| self.match_ids(text),
+-                |id, _, _| id,
+-            );
+-        })
++        let mut rows = Vec::new();
++        self.batch_match_ids_into(texts, &mut rows);
++        rows
++    }
++
++    /// Reuses the row buffers of [`Self::batch_match_ids`].
++    pub fn batch_match_ids_into(&self, texts: &[&str], rows: &mut Vec<Vec<RuleId>>) {
++        batch::collect(
++            texts,
++            &self.compiled,
++            rows,
++            |text, slot| self.match_ids_into(text, slot),
++            |id, _, _| id,
++        );
++    }
++
++    /// Prototype flat.
++    pub fn flat_match_ids(
++        &self,
++        texts: &[&str],
++        offsets: &mut Vec<usize>,
++        values: &mut Vec<RuleId>,
++    ) {
++        offsets.clear();
++        offsets.reserve(texts.len() + 1);
++        values.clear();
++        offsets.push(0);
++        for text in texts {
++            self.compiled.append_match_ids(text, values);
++            offsets.push(values.len());
++        }
+     }
+ 
+     /// Returns one matching ID or `None` for each document in input order.
+@@ -145,14 +167,31 @@ impl Matcher {
+     /// assert!(rows[1].is_empty());
+     /// ```
+     pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
+-        run(texts, |docs, out| {
+-            batch::collect(
+-                docs,
+-                &self.compiled,
+-                out,
+-                |text| self.find_all(text),
+-                |id, start, end| Match { id, start, end },
+-            );
+-        })
++        let mut rows = Vec::new();
++        self.batch_find_all_into(texts, &mut rows);
++        rows
++    }
++
++    /// Reuses the row buffers of [`Self::batch_find_all`].
++    pub fn batch_find_all_into(&self, texts: &[&str], rows: &mut Vec<Vec<Match>>) {
++        batch::collect(
++            texts,
++            &self.compiled,
++            rows,
++            |text, slot| self.find_all_into(text, slot),
++            |id, start, end| Match { id, start, end },
++        );
++    }
++
++    /// Prototype flat.
++    pub fn flat_find_all(&self, texts: &[&str], offsets: &mut Vec<usize>, values: &mut Vec<Match>) {
++        offsets.clear();
++        offsets.reserve(texts.len() + 1);
++        values.clear();
++        offsets.push(0);
++        for text in texts {
++            self.compiled.append_find_all(text, values);
++            offsets.push(values.len());
++        }
+     }
+ }
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..c76a384 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -105,16 +105,22 @@ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+ pub(crate) fn collect<'t, T>(
+     texts: &[&'t str],
+     compiled: &Compiled,
+-    output: &mut [Vec<T>],
+-    fallback: impl Fn(&'t str) -> Vec<T>,
++    output: &mut Vec<Vec<T>>,
++    fallback: impl Fn(&'t str, &mut Vec<T>),
+     result: impl Fn(RuleId, usize, usize) -> T,
+ ) {
++    output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
+-        return map(texts, output, fallback);
++        for (slot, &doc) in output.iter_mut().zip(texts) {
++            fallback(doc, slot);
++        }
++        return;
+     };
+     for (slot, &doc) in output.iter_mut().zip(texts) {
+         if doc.len() >= MIN_BLOCK_BYTES {
+-            *slot = fallback(doc);
++            fallback(doc, slot);
++        } else {
++            slot.clear();
+         }
+     }
+     let mut bits: [Bitmap; 4] = Default::default();

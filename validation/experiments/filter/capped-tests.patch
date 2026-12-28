@@ -1,0 +1,41 @@
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index 945af60..e4291d2 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -123,3 +123,36 @@ fn batch_find_resolves_earlier_starts_and_shorter_ties_across_refills() {
+         assert_eq!(matcher.batch_find(&docs[..n]), expected);
+     }
+ }
++
++#[test]
++fn a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan() {
++    let matcher = [
++        "abcd", "efgh", "ijkl", "mnop", "qrst", "uvwx", "yzab", "cdef",
++    ]
++    .iter()
++    .enumerate()
++    .fold(Matcher::builder(), |b, (i, word)| {
++        b.add_literal(i as u32, Transform::NONE, *word)
++    })
++    .build()
++    .unwrap();
++    let rules = matcher.compiled.plain_rules().unwrap();
++    let sparse = format!("{}abcd", ".".repeat(320));
++    let dense = "abcd".repeat(81);
++    let late = [sparse.as_str(); 16];
++    assert!(rules.batch_dfa_for(&late[..8]).is_some());
++    // The small nibble filter rejects every complete vector of dots.
++    assert_eq!(
++        rules.batch_dfa_for(&late).is_none(),
++        matches!(rules.scan, crate::compiler::PlainIndex::Small(_))
++    );
++    for (start, end) in [(0, 8), (8, 16)] {
++        let mut docs = late;
++        docs[start..end].fill(dense.as_str());
++        assert!(rules.batch_dfa_for(&docs).is_some());
++        assert_eq!(matcher.batch_find(&docs), docs.map(|s| matcher.find(s)));
++    }
++    assert_eq!(matcher.batch_find(&late), late.map(|s| matcher.find(s)));
++    let short = ["abcd"; 16];
++    assert!(rules.batch_dfa_for(&short).is_some());
++}

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+base=$1
+candidate=$2
+output=$3
+shift 3
+taskset -c 0 python3 scripts/perf/native_pair.py --cpu 0 --blocks "${BLOCKS:-6}" --ms "${MS:-12}" --pairs "${PAIRS:-1}" "$out/bitmap-$base" "$out/bitmap-$candidate" "$out/bitmap-$output.tsv" "$@" | tee "$out/bitmap-$output.txt"

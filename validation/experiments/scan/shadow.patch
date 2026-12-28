@@ -1,0 +1,57 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..47609b7 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -68,7 +68,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    batch.exists(texts, output);
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..b9ec5b0 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -77,6 +77,13 @@ impl BatchDfa<'_> {
+         });
+     }
+ 
++    pub(crate) fn exists(&self, texts: &[&str], output: &mut [bool]) {
++        self.scan::<false>(texts, |_, id, _, _, _| {
++            output[id] = true;
++            true
++        });
++    }
++
+     pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+         self.scan::<false>(texts, |_, id, dfa, state, _| {
+             output[id] = result(dfa.longest(state));
+@@ -139,11 +146,13 @@ impl BatchDfa<'_> {
+                     ids[lane] = id;
+                     bytes[lane] = text;
+                 } else {
++                    // Only the tail escapes the refill loop by mutable reference.
++                    let (mut tail, mut rest) = (cursors, bytes);
+                     if !SHORT_ONLY {
+-                        skip_unmatched_pair(dfa, &mut cursors, &mut bytes);
++                        skip_unmatched_pair(dfa, &mut tail, &mut rest);
+                     }
+-                    for (j, mut cursor) in cursors.into_iter().enumerate() {
+-                        for (i, &byte) in bytes[j].iter().enumerate() {
++                    for (j, mut cursor) in tail.into_iter().enumerate() {
++                        for (i, &byte) in rest[j].iter().enumerate() {
+                             let state = cursor.advance(byte);
+                             if dfa.is_match(state)
+                                 && hit(
+@@ -151,7 +160,7 @@ impl BatchDfa<'_> {
+                                     ids[j],
+                                     dfa,
+                                     state,
+-                                    texts[ids[j]].len() - bytes[j].len() + i + 1,
++                                    texts[ids[j]].len() - rest[j].len() + i + 1,
+                                 )
+                             {
+                                 break;

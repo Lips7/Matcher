@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -eu
+rlib=$(find "$CARGO_TARGET_DIR/release/build/matcher_rs" -name '*.rlib' | head -n 1)
+rustc --edition 2024 -C opt-level=3 -C lto=thin -C codegen-units=1 "$out/contract.rs" --extern matcher_rs="$rlib" $(find "$CARGO_TARGET_DIR/release/build" -name '*.rlib' | sed -e 's|/[^/]*$||' -e 's|^|-Ldependency=|') -o "$out/contract_full"
+ln -f "$out/contract_full" "$out/contract_any"
+ln -f "$out/contract_full" "$out/contract_bool"
+for mode in any bool; do
+ taskset -c 1 python3 scripts/perf/native_pair.py --cpu 1 --blocks 6 --ms 12 "$out/contract_full" "$out/contract_$mode" "$out/contract_$mode.tsv" {literal,fold,compact,threshold,exact,guards,veto,either,joined,unicode}/{short,long} | tee "$out/contract_$mode.txt"
+done

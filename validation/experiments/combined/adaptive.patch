@@ -1,0 +1,32 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 9ae744e..42f7f68 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -45,15 +45,12 @@ impl Index {
+ // prefix starts in this slice, so the parallel scan can restart here.
+ #[inline(never)]
+ fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
+-    use super::MAX_OVERLAP_PATTERN as WIDTH;
+-    if dfa.max_pattern_len() > WIDTH {
+-        return;
+-    }
++    let probe = dfa.max_pattern_len().max(super::MAX_OVERLAP_PATTERN);
+     'row: for (cursor, rest) in cursors.iter_mut().zip(bytes) {
+-        if rest.len() < 2 * WIDTH {
++        if probe > rest.len() / 2 {
+             continue;
+         }
+-        for (i, &b) in rest[..WIDTH].iter().enumerate() {
++        for (i, &b) in rest[..probe].iter().enumerate() {
+             let mut next = *cursor;
+             if dfa.is_match(next.advance(b)) {
+                 *rest = &rest[i..];
+@@ -62,7 +59,7 @@ fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mu
+             *cursor = next;
+         }
+         cursor.reset();
+-        *rest = dfa.witness_suffix(rest, WIDTH);
++        *rest = dfa.witness_suffix(rest, probe);
+     }
+ }
+ 

@@ -1,0 +1,83 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..bdb35fa 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -45,6 +45,7 @@ impl Index {
+ // the matching byte for the normal drain so it can report both hits.
+ #[inline(never)]
+ fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
++    const PREFIX: usize = super::MAX_OVERLAP_PATTERN;
+     let mut long = (0..4).filter(|&i| bytes[i].len() >= MIN_BLOCK_BYTES);
+     let (Some(x), Some(y)) = (long.next(), long.next()) else {
+         return;
+@@ -59,6 +60,18 @@ fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &
+         }
+         (left, right) = (next_left, next_right);
+         pos += 1;
++        if pos == PREFIX && dfa.max_pattern_len() <= PREFIX {
++            // Surviving prefixes now start in this slice. Race overlapping
++            // lanes and resume at a proven occurrence for the normal drain.
++            for i in [x, y] {
++                cursors[i].reset();
++                bytes[i] = match dfa.witness(bytes[i], pos, dfa.max_pattern_len() - 1) {
++                    Some(hit) => &bytes[i][hit.start..],
++                    None => &[],
++                };
++            }
++            return;
++        }
+     }
+     cursors[x] = left;
+     cursors[y] = right;
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 2f12013..8ee1f44 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -91,14 +91,8 @@ impl Index {
+         else {
+             unreachable!("independent lanes require a DFA")
+         };
+-        let overlap = max_len - 1;
+-        let rest = &bytes[checked.saturating_sub(overlap)..];
+-        // A witness can come from any lane, including its overlap.
+-        scan_lanes::<LANES, _, _>(dfa, rest, overlap, |states, _| {
+-            let state = states.iter().copied().find(|&s| dfa.is_match(s)).unwrap();
+-            ControlFlow::Break(dfa.longest(state))
+-        })
+-        .break_value()
++        dfa.witness(bytes, checked, max_len - 1)
++            .map(|hit| hit.pattern)
+     }
+ 
+     // Split only at changes of alphabet. No pattern can cross the cut.
+@@ -432,6 +426,30 @@ impl PlainBlocks<'_> {
+     }
+ }
+ 
++impl Dfa {
++    pub(super) fn witness(
++        &self,
++        bytes: &[u8],
++        checked: usize,
++        overlap: usize,
++    ) -> Option<super::Hit> {
++        let start = checked.saturating_sub(overlap);
++        let rest = &bytes[start..];
++        let (stride, _) = layout::<LANES>(rest.len(), overlap);
++        scan_lanes::<LANES, _, _>(self, rest, overlap, |states, step| {
++            let lane = states.iter().position(|&s| self.is_match(s)).unwrap();
++            let pattern = self.longest(states[lane]);
++            let end = start + lane * stride + step + 1;
++            ControlFlow::Break(super::Hit::new(
++                end - self.pattern_len(pattern),
++                end,
++                pattern,
++            ))
++        })
++        .break_value()
++    }
++}
++
+ // Round the overlap up so equal-width lanes cover the entire slice.
+ // Warm-up transitions run in parallel and the last lane ends at len.
+ #[inline]

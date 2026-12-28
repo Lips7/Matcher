@@ -1,0 +1,42 @@
+$ taskset -c 0 /workspace/scratch/bind-java/m2/wrapper/dists/apache-maven-3.9.16-bin/4200fbc6/apache-maven-3.9.16/bin/mvn -o -Dmaven.repo.local=/workspace/scratch/bind-java/m2/repository -Dmatcher.native.dir=/workspace/scratch/architecture/bind-target/release test
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< io.github.lips7:matcher >-----------------------
+[INFO] Building Matcher 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ matcher ---
+[INFO] Copying 2 resources from .. to target/classes/META-INF
+[INFO] 
+[INFO] --- compiler:3.8.0:compile (default-compile) @ matcher ---
+[INFO] Changes detected - recompiling the module!
+[INFO] Compiling 9 source files to /workspace/scratch/batchlab/bind-check/matcher_java/target/classes
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ matcher ---
+[INFO] skip non existing resourceDirectory /workspace/scratch/batchlab/bind-check/matcher_java/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.8.0:testCompile (default-testCompile) @ matcher ---
+[INFO] Changes detected - recompiling the module!
+[INFO] Compiling 2 source files to /workspace/scratch/batchlab/bind-check/matcher_java/target/test-classes
+[INFO] 
+[INFO] --- surefire:2.22.1:test (default-test) @ matcher ---
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.matcherjava.TestContract
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.214 s - in com.matcherjava.TestContract
+[INFO] Running com.matcherjava.TestMatcher
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.214 s - in com.matcherjava.TestMatcher
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  4.842 s
+[INFO] Finished at: 2026-12-28T12:26:25Z
+[INFO] ------------------------------------------------------------------------

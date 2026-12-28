@@ -1,0 +1,38 @@
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 36fa142..9b3f2ce 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -55,6 +55,16 @@ impl Matcher {
+     /// assert_eq!(rows, [vec![1, 2], vec![], vec![2]]);
+     /// ```
+     pub fn batch_match_ids(&self, texts: &[&str]) -> Vec<Vec<RuleId>> {
++        if self.compiled.rule_count() == 1 {
++            return texts
++                .iter()
++                .map(|text| {
++                    self.compiled
++                        .find_any(text)
++                        .map_or_else(Vec::new, |value| vec![value])
++                })
++                .collect();
++        }
+         run(texts, |docs, out| {
+             batch::collect(
+                 docs,
+@@ -145,6 +155,16 @@ impl Matcher {
+     /// assert!(rows[1].is_empty());
+     /// ```
+     pub fn batch_find_all(&self, texts: &[&str]) -> Vec<Vec<Match>> {
++        if self.compiled.rule_count() == 1 {
++            return texts
++                .iter()
++                .map(|text| {
++                    self.compiled
++                        .find(text)
++                        .map_or_else(Vec::new, |value| vec![value])
++                })
++                .collect();
++        }
+         run(texts, |docs, out| {
+             batch::collect(
+                 docs,

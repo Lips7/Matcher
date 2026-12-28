@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -e
+git diff >"$out/$1.patch"
+cargo build --locked --profile bench -p matcher_rs --bench profile --message-format=json >"$out/$1.json" 2>"$out/$1.log" || { tail -n 20 "$out/$1.json"; tail -n 30 "$out/$1.log"; exit 1; }
+cp "$(python3 -c 'import json,sys;print(next(r["executable"] for l in sys.stdin if (r:=json.loads(l)).get("executable") and r["target"]["name"]=="profile"))' <"$out/$1.json")" "$out/$1"
+tail "$out/$1.log"

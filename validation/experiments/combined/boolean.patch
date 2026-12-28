@@ -1,0 +1,31 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 5095c1a..47609b7 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -68,7 +68,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    batch.exists(texts, output);
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 297b30a..fb82fc3 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -77,6 +77,13 @@ impl BatchDfa<'_> {
+         });
+     }
+ 
++    pub(crate) fn exists(&self, texts: &[&str], output: &mut [bool]) {
++        self.scan::<false>(texts, |_, id, _, _, _| {
++            output[id] = true;
++            true
++        });
++    }
++
+     pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+         self.scan::<false>(texts, |_, id, dfa, state, _| {
+             output[id] = result(dfa.longest(state));

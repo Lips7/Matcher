@@ -1,0 +1,13 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+batch/raw-direct-short-hit-32/batch_match_ids	-2.47%	0.95%	4/5	+2.56%	4/5	31.95	30.77	1.00
+batch/raw-direct-short-hit-32/batch_find_all	-10.73%	3.96%	5/5	+11.78%	5/5	32.62	29.82	1.00
+batch/raw-direct-short-hit-512/batch_match_ids	-8.54%	0.46%	5/5	+9.33%	5/5	49.55	45.19	1.00
+batch/raw-direct-short-hit-512/batch_find_all	-6.49%	2.06%	5/5	+6.87%	5/5	47.03	43.80	1.00
+batch/raw-direct-short-miss-32/batch_match_ids	-2.61%	0.60%	4/5	+2.65%	4/5	19.02	18.48	1.00
+batch/raw-direct-short-miss-32/batch_find_all	-11.14%	1.89%	5/5	+12.51%	5/5	18.75	16.54	1.00
+batch/raw-direct-short-miss-512/batch_match_ids	-9.57%	1.76%	4/5	+10.49%	4/5	18.45	16.48	1.00
+batch/raw-direct-short-miss-512/batch_find_all	-7.43%	0.82%	5/5	+8.00%	5/5	16.47	15.31	1.00
+batch/normalize-ascii-short-32/batch_match_ids	-10.08%	1.25%	5/5	+11.12%	5/5	49.56	43.74	1.00
+batch/normalize-ascii-short-32/batch_find_all	-11.57%	2.31%	4/5	+13.12%	4/5	62.12	54.42	1.00
+batch/normalize-ascii-short-512/batch_match_ids	-7.68%	3.39%	5/5	+9.31%	5/5	64.19	60.72	1.00
+batch/normalize-ascii-short-512/batch_find_all	-13.10%	1.37%	5/5	+15.02%	5/5	70.95	62.91	1.00

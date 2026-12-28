@@ -1,0 +1,106 @@
+diff --git a/matcher_rs/examples/bitmap_probe.rs b/matcher_rs/examples/bitmap_probe.rs
+new file mode 100644
+index 0000000..390a8a3
+--- /dev/null
++++ b/matcher_rs/examples/bitmap_probe.rs
+@@ -0,0 +1,100 @@
++//! Diagnostic worker for native_pair.py. Check every hit and source range before timing.
++use matcher_rs::{Match, Matcher, Transform};
++use std::{hint::black_box, time::Instant};
++
++const ROWS: usize = 256;
++
++fn main() {
++    let args: Vec<_> = std::env::args().collect();
++    let case = args[1].as_str();
++    let api = args[2].as_str();
++    let terms: Vec<String> = (0..1024)
++        .map(|i| {
++            format!(
++                "{}{:04}",
++                (b'a' + (i % 26) as u8) as char,
++                (i * 1009) % 10000
++            )
++        })
++        .collect();
++    let matcher = terms
++        .iter()
++        .enumerate()
++        .fold(Matcher::builder(), |b, (i, w)| {
++            b.add_literal(i as u32, Transform::NONE, w)
++        })
++        .build()
++        .unwrap();
++    let mut docs = Vec::new();
++    let mut expected = Vec::new();
++    let mut proof = 0u64;
++    for row in 0..ROWS {
++        let (n, repeats) = match case {
++            "sparse-after-dense" => (if row < 4 { 32 } else { 1 }, 1),
++            "alternating" => (if row % 2 == 0 { 16 } else { 1 }, 1),
++            "alternating-groups" => (if row / 4 % 2 == 0 { 16 } else { 1 }, 1),
++            "sparse-repeated" => (if row < 4 { 32 } else { 1 }, 32),
++            "four-after-dense" => (if row < 4 { 32 } else { 4 }, 1),
++            "four-repeated" => (if row < 4 { 32 } else { 4 }, 32),
++            "five-repeated" => (5, 32),
++            count => (count.parse::<usize>().unwrap(), 1),
++        };
++        let mut doc = String::new();
++        let mut hits = Vec::new();
++        for j in 0..n.max(repeats) {
++            let idx = (row * 113 + (j % n) * 71) % terms.len();
++            let start = doc.len();
++            doc.push_str(&terms[idx]);
++            if j < n {
++                hits.push(Match {
++                    id: idx as u32,
++                    start,
++                    end: doc.len(),
++                });
++                proof = proof.rotate_left(9).wrapping_add((idx * 257 + row) as u64);
++            }
++            doc.push('.');
++        }
++        assert!(doc.len() < 256);
++        docs.push(doc);
++        expected.push(hits);
++    }
++    let refs: Vec<_> = docs.iter().map(String::as_str).collect();
++    let ids = matcher.batch_match_ids(&refs);
++    let all = matcher.batch_find_all(&refs);
++    for i in 0..ROWS {
++        assert_eq!(all[i], expected[i]);
++        assert!(ids[i].iter().copied().eq(expected[i].iter().map(|m| m.id)));
++    }
++    let mut rows = vec![];
++    let mut ranges = vec![];
++    println!("ready");
++    for line in std::io::stdin().lines() {
++        let passes: usize = line.unwrap().parse().unwrap();
++        if passes == 0 {
++            break;
++        }
++        let start = Instant::now();
++        for _ in 0..passes {
++            match api {
++                "batch_match_ids" => {
++                    black_box(matcher.batch_match_ids(black_box(&refs)));
++                }
++                "batch_find_all" => {
++                    black_box(matcher.batch_find_all(black_box(&refs)));
++                }
++                "batch_match_ids_into" => {
++                    matcher.batch_match_ids_into(black_box(&refs), &mut rows);
++                    black_box(&rows);
++                }
++                "batch_find_all_into" => {
++                    matcher.batch_find_all_into(black_box(&refs), &mut ranges);
++                    black_box(&ranges);
++                }
++                _ => unreachable!(),
++            }
++        }
++        println!("{}", start.elapsed().as_nanos());
++    }
++    println!("{ROWS} {proof:016x}");
++}
