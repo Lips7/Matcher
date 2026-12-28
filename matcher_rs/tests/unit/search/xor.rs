@@ -56,3 +56,23 @@ fn supplementary_symbols_fall_back_to_bytes() {
         .collect();
     compare::<false>(&words, text, &expected);
 }
+
+#[test]
+fn long_narrow_frontiers_preserve_branching_and_failure_outputs() {
+    // A long shared path, then a wide fanout. Its failure chain refers
+    // to short rows that left the placement queue thousands of steps ago.
+    let prefix = "中a".repeat(1024);
+    let mut owned: Vec<_> = (0..128)
+        .map(|i| format!("{prefix}{}xy", char::from_u32(0x5000 + i).unwrap()))
+        .collect();
+    owned.extend(["xy", "y", "xy", "xya"].map(str::to_owned));
+    let words: Vec<_> = owned.iter().map(String::as_str).collect();
+    let text = format!("{}a{}{}", words[127], words[1], words[73]);
+    let expected: Vec<_> = aho_corasick::AhoCorasick::new(&words)
+        .unwrap()
+        .find_overlapping_iter(&text)
+        .map(|m| Hit::new(m.start(), m.end(), m.pattern().as_usize()))
+        .collect();
+    compare::<true>(&words, &text, &expected);
+    compare::<false>(&words, &text, &expected);
+}

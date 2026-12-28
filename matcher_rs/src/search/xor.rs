@@ -1,4 +1,5 @@
 //! A sparse trie built directly into XOR-addressed sibling groups.
+use std::collections::VecDeque;
 use std::ops::{ControlFlow, Range};
 
 use super::Hit;
@@ -146,12 +147,11 @@ impl<const SCALAR: bool> Trie<SCALAR> {
                 .collect(),
         };
         trie.nodes[0].parent = 0;
-        let mut queue = vec![(0, words.len(), 0, 0u32)];
+        // Breadth-first placement needs only the live prefix intervals.
+        // Failure links refer to shallower rows already stored in the trie.
+        let mut queue = VecDeque::from([(0, words.len(), 0, 0u32)]);
         let mut edges = Vec::new();
-        let mut qi = 0;
-        while qi < queue.len() {
-            let (mut i, end, depth, parent) = queue[qi];
-            qi += 1;
+        while let Some((mut i, end, depth, parent)) = queue.pop_front() {
             edges.clear();
             while i < end {
                 let first = i;
@@ -198,7 +198,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
                 };
                 trie.depths[id as usize] = edge.depth as u32;
                 if first < edge.end {
-                    queue.push((first, edge.end, edge.depth, id));
+                    queue.push_back((first, edge.end, edge.depth, id));
                 }
             }
         }
