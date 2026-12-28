@@ -1,0 +1,7 @@
+suite	group	rows	median_pct	down_gt5	up_gt5	max_pct
+corpus-dev+matrix+mixed-rules+decisions+batch	build	118	-2.77	38	1	+7.73
+corpus-dev+matrix+mixed-rules+decisions+batch	query	1251	-0.18	177	11	+8.52
+corpus-dev	build	21	-0.39	5	0	+2.05
+corpus-dev	query	252	-2.64	87	0	+2.09
+holdout	build	21	-0.39	5	0	+2.03
+holdout	query	252	-1.24	81	0	+2.10

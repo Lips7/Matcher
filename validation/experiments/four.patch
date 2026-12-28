@@ -1,0 +1,44 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 7978f2d..8a890dd 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -503,27 +503,23 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     ) -> ControlFlow<B> {
+         let mut cursor = self.cursor();
+         let mut pos = start;
+-        let (blocks, tail) = bytes[start..].as_chunks::<4>();
+-        for block in blocks {
+-            // Keep all intermediate states. A block with a match must
+-            // deliver even overlapping hits in the original end order.
+-            let states = block.map(|b| cursor.advance(b));
+-            if states.into_iter().any(|s| self.is_match(s)) {
+-                for (n, state) in states.into_iter().enumerate() {
+-                    let end = pos + n + 1;
+-                    if self.is_match(state) && self.accepts(bytes, end) {
+-                        visit(state, end)?;
+-                    }
+-                }
+-            }
+-            pos += 4;
+-        }
+-        for &b in tail {
++        let mut step = |b| {
+             let state = cursor.advance(b);
+             pos += 1;
+             if self.is_match(state) && self.accepts(bytes, pos) {
+                 visit(state, pos)?;
+             }
++            ControlFlow::Continue(())
++        };
++        let (groups, tail) = bytes[start..].as_chunks::<4>();
++        for &[a, b, c, d] in groups {
++            step(a)?;
++            step(b)?;
++            step(c)?;
++            step(d)?;
++        }
++        for &b in tail {
++            step(b)?;
+         }
+         ControlFlow::Continue(())
+     }

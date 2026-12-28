@@ -1,0 +1,102 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 7978f2d..f6a2a11 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -643,7 +643,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         mut fresh: impl FnMut(usize) -> bool,
+         mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        let mut emit = |s, end| {
++        self.scan(bytes, start, |s, end| {
+             for id in self.outputs(s) {
+                 if !fresh(id) {
+                     break;
+@@ -651,12 +651,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                 visit(id, end - self.pattern_len(id)..end + self.tail.len())?;
+             }
+             ControlFlow::Continue(())
+-        };
+-        if self.can_split(bytes.len() - start) {
+-            self.ordered(bytes, start, &mut emit)
+-        } else {
+-            self.scan(bytes, start, emit)
+-        }
++        })
+     }
+ }
+ 
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 2f12013..232f638 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -472,70 +472,6 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     pub(super) fn can_split(&self, len: usize) -> bool {
+         !GENERAL && len >= 64 && self.max_pattern_len() <= len / SHORT_LANES && !self.filtered()
+     }
+-
+-    // Deliver the first lane immediately. Buffer only steps with a match
+-    // in a later lane and drain them in end order. Dense output switches
+-    // to serial scanning with bounded replay and no per-query allocation.
+-    #[inline(never)]
+-    pub(super) fn ordered<B>(
+-        &self,
+-        bytes: &[u8],
+-        start: usize,
+-        visit: &mut dyn FnMut(State, usize) -> ControlFlow<B>,
+-    ) -> ControlFlow<B> {
+-        const N: usize = SHORT_LANES;
+-        debug_assert!(!GENERAL);
+-        let bytes = &bytes[start..];
+-        let overlap = self.max_pattern_len() - 1;
+-        let (stride, width) = layout::<N>(bytes.len(), overlap);
+-        let mut columns = [([0; N], 0); 8];
+-        let mut count = 0;
+-        enum Stop<B> {
+-            Done(B),
+-            Replay(usize),
+-        }
+-        let result = scan_lanes::<N, _, _>(self, bytes, overlap, |states, step| {
+-            if self.is_match(states[0]) {
+-                visit(states[0], start + step + 1).map_break(Stop::Done)?;
+-            }
+-            if step >= width - stride && states[1..].iter().any(|&s| self.is_match(s)) {
+-                let Some(slot) = columns.get_mut(count) else {
+-                    return ControlFlow::Break(Stop::Replay(step + 1));
+-                };
+-                *slot = (*states, step);
+-                count += 1;
+-            }
+-            ControlFlow::Continue(())
+-        });
+-        match result {
+-            ControlFlow::Break(Stop::Done(value)) => return ControlFlow::Break(value),
+-            ControlFlow::Break(Stop::Replay(done)) => {
+-                // Only the first lane has delivered hits, through byte done.
+-                // Restore the live prefix, then visit each remaining end once.
+-                let mut cursor = self.cursor();
+-                for &b in &bytes[done.saturating_sub(overlap)..done] {
+-                    cursor.advance(b);
+-                }
+-                for (i, &b) in bytes[done..].iter().enumerate() {
+-                    let state = cursor.advance(b);
+-                    if self.is_match(state) {
+-                        visit(state, start + done + i + 1)?;
+-                    }
+-                }
+-            }
+-            ControlFlow::Continue(()) => {
+-                for lane in 1..N {
+-                    let base = start + lane * stride;
+-                    for &(states, step) in &columns[..count] {
+-                        if self.is_match(states[lane]) {
+-                            visit(states[lane], base + step + 1)?;
+-                        }
+-                    }
+-                }
+-            }
+-        }
+-        ControlFlow::Continue(())
+-    }
+ }
+ 
+ #[cfg(test)]

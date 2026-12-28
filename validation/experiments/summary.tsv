@@ -1,0 +1,7 @@
+candidate	median_pct	down_gt5	up_gt5	best_pct	worst_pct
+skip	+0.00	0	0	-2.15	+0.00
+dyn	+0.00	0	10	-4.37	+6.05
+serial	+0.00	11	0	-58.32	+4.24
+four	+0.00	1	7	-5.43	+27.80
+maximum	+0.00	0	83	-0.77	+9.91
+predict	+0.00	0	0	-3.75	+3.98

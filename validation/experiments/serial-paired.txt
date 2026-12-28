@@ -1,0 +1,40 @@
+block both hotel is_match 0 334.43 338.6 296.6 322.16
+block both hotel is_match 1 303.06 396.93 283.51 408.88
+block both hotel is_match 2 347.39 329.54 293.49 315.0
+block both hotel is_match 3 328.14 366.22 289.9 335.02
+block both hotel is_match 4 409.07 527.72 440.08 538.87
+block both hotel is_match 5 307.58 367.11 289.27 441.91
+block both hotel is_match 6 327.83 329.39 292.4 314.1
+summary both hotel is_match cpu/wall mean medians 11.61 15.57 CPU losses 6
+block both hotel find 0 367.02 426.4 391.62 403.1
+block both hotel find 1 359.39 421.85 341.49 400.78
+block both hotel find 2 362.42 465.48 344.62 434.54
+block both hotel find 3 371.3 413.76 347.85 395.19
+block both hotel find 4 373.69 411.96 347.57 393.64
+block both hotel find 5 360.97 410.35 342.66 393.42
+block both hotel find 6 359.92 414.81 343.3 397.0
+summary both hotel find cpu/wall mean medians 15.25 14.81 CPU losses 7
+block both paragraph is_match 0 623.6 733.68 551.75 665.64
+block both paragraph is_match 1 623.55 742.31 550.07 675.42
+block both paragraph is_match 2 744.81 756.65 669.29 692.32
+block both paragraph is_match 3 681.74 814.48 596.61 702.63
+block both paragraph is_match 4 663.05 792.25 591.17 710.7
+block both paragraph is_match 5 667.4 751.1 593.2 677.8
+block both paragraph is_match 6 666.41 740.37 600.08 673.97
+summary both paragraph is_match cpu/wall mean medians 17.65 17.77 CPU losses 7
+block route-t15 hotel is_match 0 297.64 322.87 281.38 307.61
+block route-t15 hotel is_match 1 298.81 310.06 280.44 295.19
+block route-t15 hotel is_match 2 296.4 318.47 279.91 305.6
+block route-t15 hotel is_match 3 300.26 315.4 282.67 298.15
+block route-t15 hotel is_match 4 312.39 362.54 281.67 340.99
+block route-t15 hotel is_match 5 287.27 410.74 272.76 393.94
+block route-t15 hotel is_match 6 284.2 299.08 270.17 284.38
+summary route-t15 hotel is_match cpu/wall mean medians 7.45 9.18 CPU losses 7
+block alarm hotel find_all_into 0 320.62 387.22 305.12 373.44
+block alarm hotel find_all_into 1 325.87 389.64 311.11 377.45
+block alarm hotel find_all_into 2 339.02 409.85 401.66 392.76
+block alarm hotel find_all_into 3 330.71 404.02 399.69 396.91
+block alarm hotel find_all_into 4 519.08 480.68 437.65 446.98
+block alarm hotel find_all_into 5 320.49 387.55 306.8 372.94
+block alarm hotel find_all_into 6 322.58 393.83 308.4 379.14
+summary alarm hotel find_all_into cpu/wall mean medians 20.89 21.33 CPU losses 6

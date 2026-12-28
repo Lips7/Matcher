@@ -1,0 +1,16 @@
+suite	group	n	median_pct	sum_pct	down_gt5	up_gt5	min_pct	max_pct
+corpus-dev	build	21	-0.39	-0.64	5	0	-24.45	+2.05
+corpus-dev	serial	147	-2.65	-3.14	53	0	-22.18	+2.09
+corpus-dev	batch	105	-2.63	-3.37	34	0	-20.15	+2.04
+holdout	build	21	-0.39	-0.63	5	0	-24.09	+2.03
+holdout	serial	147	-2.21	-3.09	49	0	-22.00	+2.10
+holdout	batch	105	-0.89	-3.35	32	0	-20.08	+2.06
+matrix	build	83	-2.84	-14.95	23	1	-48.71	+7.73
+matrix	serial	581	-0.16	-1.68	48	2	-29.62	+5.59
+mixed-rules	build	4	-26.57	-26.30	4	0	-28.96	-25.66
+mixed-rules	serial	28	-2.42	-1.26	3	0	-8.57	+2.42
+mixed-rules	batch	20	-2.23	-1.40	2	0	-8.61	+1.90
+decisions	build	10	-10.72	-18.23	6	0	-31.39	+2.15
+decisions	serial	70	-0.22	-6.47	16	3	-26.94	+6.72
+decisions	batch	50	-0.21	-7.11	11	2	-26.93	+6.57
+batch	batch	250	-0.01	-0.05	10	4	-10.60	+8.52

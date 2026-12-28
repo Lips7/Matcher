@@ -1,0 +1,18 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 2f12013..634e889 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -454,12 +454,10 @@ fn scan_lanes<const N: usize, const GENERAL: bool, B>(
+     #[expect(clippy::needless_range_loop)]
+     for step in 0..width {
+         let mut states = [0; N];
+-        let mut matched = false;
+         for i in 0..N {
+             states[i] = cursors[i].advance(lanes[i][step]);
+-            matched |= dfa.is_match(states[i]);
+         }
+-        if matched {
++        if dfa.is_match(states.into_iter().max().unwrap()) {
+             hit(&states, step)?;
+         }
+     }

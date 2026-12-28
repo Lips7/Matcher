@@ -1,0 +1,22 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 2f12013..1ed70ed 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -454,12 +454,14 @@ fn scan_lanes<const N: usize, const GENERAL: bool, B>(
+     #[expect(clippy::needless_range_loop)]
+     for step in 0..width {
+         let mut states = [0; N];
+-        let mut matched = false;
++        let mut union = 0;
+         for i in 0..N {
+             states[i] = cursors[i].advance(lanes[i][step]);
+-            matched |= dfa.is_match(states[i]);
++            union |= states[i];
+         }
+-        if matched {
++        // The union bounds every unsigned state from above. Only a
++        // possible hit needs exact comparisons against the first match.
++        if dfa.is_match(union) && states.iter().any(|&s| dfa.is_match(s)) {
+             hit(&states, step)?;
+         }
+     }
