@@ -51,7 +51,6 @@ pub(crate) enum Index {
 
 pub(crate) struct DoubleArray<T, F = ()> {
     index: T,
-    equal_width: bool,
     max_len: usize,
     start: F,
 }
@@ -60,14 +59,9 @@ impl<T, F> DoubleArray<T, F> {
     fn new(index: T, literals: &[&str], start: F) -> Self {
         Self {
             index,
-            equal_width: literals.iter().all(|s| s.len() == literals[0].len()),
             max_len: literals.iter().map(|s| s.len()).max().unwrap_or(0),
             start,
         }
-    }
-
-    fn equal_width(&self) -> bool {
-        self.equal_width
     }
 
     fn max_pattern_len(&self) -> usize {
@@ -190,15 +184,6 @@ impl Index {
             }
             Self::Charwise(index) => index.first_pattern(text),
             Self::Bytewise(index) => index.first_pattern(text),
-        }
-    }
-
-    pub(crate) fn equal_width_automaton(&self) -> bool {
-        match self {
-            Self::Automaton { equal_width, .. } => *equal_width,
-            Self::Charwise(index) => index.equal_width(),
-            Self::Bytewise(index) => index.equal_width(),
-            Self::Literal { .. } => false,
         }
     }
 

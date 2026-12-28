@@ -46,6 +46,29 @@ fn first_literal_preserves_end_and_rule_ties() {
 }
 
 #[test]
+fn first_folded_literal_keeps_earlier_starts_shorter_ends_and_shared_ids() {
+    let fold = Pt::VARIANT | Pt::NORMALIZE;
+    let matcher = Matcher::builder()
+        .add_literal(1, fold, "bc")
+        .add_literal(2, fold, "国abcdef")
+        .add_literal(9, fold, "国abcde")
+        .add_literal(4, fold, "国abcde")
+        .build()
+        .unwrap();
+    for prefix in ["", "界", &"x".repeat(4096)] {
+        for (source, width) in [("國ABCDEF", 8), ("國ＡBCDEF", 10)] {
+            let text = format!("{prefix}{source}");
+            let hit = matcher.find(&text).unwrap();
+            assert_eq!(
+                (hit.id, hit.start, hit.end),
+                (4, prefix.len(), prefix.len() + width)
+            );
+            assert_eq!(matcher.batch_find(&[&text]), [Some(hit)]);
+        }
+    }
+}
+
+#[test]
 fn first_literal_compares_projected_expansion_ranges() {
     let matcher = Matcher::builder()
         .add_expression(2, Pt::NORMALIZE, "ffi")

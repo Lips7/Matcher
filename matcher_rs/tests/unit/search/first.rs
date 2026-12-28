@@ -176,8 +176,9 @@ fn automaton_widths_and_earliest_hits_match_reference() {
     ];
     for &(words, equal_width) in cases {
         let index = Index::build(words, false).unwrap();
-        assert!(matches!(index, Index::Automaton { .. }));
-        assert_eq!(index.equal_width_automaton(), equal_width);
+        assert!(
+            matches!(index, Index::Automaton { equal_width: actual, .. } if actual == equal_width)
+        );
         assert_eq!(
             index.max_pattern_len(),
             words.iter().map(|s| s.len()).max().unwrap()

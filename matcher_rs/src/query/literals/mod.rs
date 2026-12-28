@@ -146,7 +146,7 @@ impl Group {
         let mut scan = |input: &str| {
             self.search_pipeline(input)
                 .with_literal_view(input, |view| {
-                    self.visit_literal_hits::<true, _>(view, |hit, _| visit(hit))
+                    self.scan_patterns(view, |pattern, _| visit(self.literal_hit(pattern)))
                 })
         };
         // Only a complete set of proofs can stop at the cut: a match may span it.
@@ -160,26 +160,13 @@ impl Group {
         let _ = scan(text);
     }
 
-    // Enumerate exact hits without applying guards. The compiler must
-    // prove that all subscribers have one unconditional positive segment.
-    #[inline]
-    pub(super) fn visit_literal_hits<const ALL: bool, B>(
-        &self,
-        text: &str,
-        mut on_hit: impl FnMut(LiteralHit<'_>, Range<usize>) -> ControlFlow<B>,
-    ) -> ControlFlow<B> {
-        self.scan_patterns::<ALL, _>(text, |pattern, span| {
-            on_hit(self.literal_hit(pattern), span)
-        })
-    }
-
     pub(super) fn distinct_literals<B>(
         &self,
         text: &str,
         seen: &mut Seen<'_>,
         mut record: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.scan_patterns::<true, _>(text, |pattern, span| {
+        self.scan_patterns(text, |pattern, span| {
             if seen.insert(pattern) {
                 record(pattern, span)
             } else {
@@ -188,8 +175,10 @@ impl Group {
         })
     }
 
+    // Enumerate exact hits without applying guards. The compiler must
+    // prove that all subscribers have one unconditional positive segment.
     #[inline]
-    fn scan_patterns<const ALL: bool, B>(
+    fn scan_patterns<B>(
         &self,
         text: &str,
         mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
@@ -213,10 +202,8 @@ impl Group {
             self.index.group_hits(&text[from..], |id, r| {
                 visit(id, from + r.start..from + r.end)
             })
-        } else if ALL {
-            self.index.group_hits(text, visit)
         } else {
-            self.index.occurrences(text, visit)
+            self.index.group_hits(text, visit)
         }
     }
 }
