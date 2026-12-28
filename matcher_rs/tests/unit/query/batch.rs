@@ -175,3 +175,87 @@ fn a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan() {
     let short = ["abcd"; 16];
     assert!(rules.exhaustive_batch_dfa(&short).is_some());
 }
+
+#[test]
+fn interleaved_prefix_and_vector_suffix_share_every_crossing_start() {
+    for count in [8, 32] {
+        let mut words = vec![
+            "x猫yz".to_owned(),
+            "xyz".to_owned(),
+            "a".repeat(16),
+            "b".repeat(17),
+            "q".repeat(64),
+        ];
+        words.extend((words.len()..count).map(|i| format!("{}mark{i}", (b'A' + i as u8) as char)));
+        let m = words
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (i, w)| {
+                b.add_literal(i as u32, Transform::NONE, w.as_str())
+            })
+            .build()
+            .unwrap();
+        let rules = m.compiled.plain_rules().unwrap();
+        assert!(rules.batch_dfa().is_some());
+        for n in [17, 55, 127, 128, 129, 192, 257, 4096] {
+            let fill = "#".repeat(n);
+            for word in &words[..5] {
+                for offset in (0..=17).chain(n - 8..=n) {
+                    let hit = format!("{}{}{}", &fill[..offset], word, &fill[offset..]);
+                    let docs = [
+                        hit.as_str(),
+                        "!",
+                        "x猫yz",
+                        "",
+                        &fill,
+                        &hit,
+                        &fill,
+                        &hit,
+                        &hit,
+                        "x猫",
+                        &fill,
+                    ];
+                    let expected =
+                        docs.map(|d| words.iter().position(|w| d.contains(w)).map(|i| i as u32));
+                    assert_eq!(m.batch_is_match(&docs), expected.map(|id| id.is_some()));
+                    assert_eq!(m.batch_find_any(&docs), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn suffix_begins_inside_a_scalar_before_a_crossing_hit() {
+    let words = [
+        "x猫yz", "tiger", "uvwx", "apple", "dove", "pink", "happy", "space",
+    ];
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, w)| {
+            b.add_literal(id as u32, Transform::NONE, *w)
+        })
+        .build()
+        .unwrap();
+    let rules = matcher.compiled.plain_rules().unwrap();
+    assert!(rules.batch_dfa().is_some());
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    if std::is_x86_feature_detected!("ssse3") {
+        assert!(rules.vectorized());
+    }
+
+    // The longest literal is six bytes. Byte 11 lies inside the first
+    // scalar, so the suffix must start at byte 13. Byte 16 lies inside
+    // the second scalar in the matching rows.
+    let padding = "#".repeat(224);
+    let yes = format!("##########猫x猫yz{padding}");
+    let no = format!("##########猫x猫yy{padding}");
+    let docs = [yes.as_str(), &no, &no, &yes, "x猫yz", &yes, &no, &no, &yes];
+    let expected = docs.map(|s| s.contains(words[0]));
+    assert_eq!(matcher.batch_is_match(&docs), expected);
+    assert_eq!(
+        matcher.batch_find_any(&docs),
+        expected.map(|v| v.then_some(0))
+    );
+}

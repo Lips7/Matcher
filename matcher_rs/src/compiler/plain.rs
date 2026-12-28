@@ -172,14 +172,17 @@ impl PackedRules {
     #[inline(always)]
     pub(crate) fn windows(&self, text: &str, goal: WindowGoal) -> Option<&crate::search::Windows> {
         let windows = self.windows.as_deref()?;
-        // Any witness can race six lanes. Ordered and exhaustive queries
-        // benefit from selective anchors even when the text is long.
+        // Vector anchors can reject long runs even for a witness. A
+        // scalar probe competes with independent DFA lanes instead.
         if let PlainIndex::Search { index, .. } = &self.scan {
             let long = text.len() >= crate::search::MIN_BLOCK_BYTES;
             if long && matches!(goal, WindowGoal::All) && !windows.vectorized() {
                 return None;
             }
-            if !index.prefer_windows(text, long && matches!(goal, WindowGoal::Any)) {
+            if !index.prefer_windows(
+                text,
+                long && matches!(goal, WindowGoal::Any) && !windows.vectorized(),
+            ) {
                 return None;
             }
         }
@@ -197,10 +200,7 @@ impl PackedRules {
     ) -> Option<crate::search::BatchDfa<'_>> {
         let batch = self.batch_dfa()?;
         const SAMPLE: usize = 8;
-        if texts.len() >= 2 * SAMPLE
-            && (matches!(self.scan, PlainIndex::Small(_))
-                || self.windows.as_ref().is_some_and(|w| w.vectorized()))
-        {
+        if texts.len() >= 2 * SAMPLE && self.vectorized() {
             let selective = |half: &[&str]| {
                 let start = (half.len() - SAMPLE) / 2;
                 half[start..start + SAMPLE]
@@ -224,6 +224,11 @@ impl PackedRules {
             }
         }
         Some(batch)
+    }
+
+    pub(crate) fn vectorized(&self) -> bool {
+        matches!(self.scan, PlainIndex::Small(_))
+            || self.windows.as_ref().is_some_and(|w| w.vectorized())
     }
 
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {

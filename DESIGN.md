@@ -30,7 +30,7 @@ The transform map determines which bytes may be removed.
 
 For a single transform bit, the compiler generates a prefix table keyed by
 the UTF-8 lead byte and the upper three payload bits of its next byte. ASCII
-keys cover every successor. AVX-512 VBMI and NEON use this table to skip
+keys cover every successor. AVX-512 VBMI, AVX2 and NEON use this table to skip
 unchanged prefixes. Each candidate still gets an exact scalar lookup.
 A dense block or unsupported backend resumes the scalar walk at the first
 untested character.
@@ -284,8 +284,23 @@ document. [Search](matcher_rs/src/search/batch.rs) owns DFA state and
 interleaves independent scans. For eligible literal batches with at least
 four nonempty short rows, `batch_find` follows the first matching state only
 while a later match could start earlier. Refilling a lane resets its state
-and retains the same transition table. Once the batch runs out of new rows,
-one to three rows can remain. Each can use independent scans within that
+and retains the same transition table.
+
+Boolean and arbitrary ID queries can stop anywhere. With a vector filter,
+the four cursors scan short rows completely and probe the first 16 bytes
+of rows at least 128 bytes long. The result slots identify unresolved rows.
+Their suffixes retain every possible crossing start and resume at a UTF-8
+boundary. A final vector aligned to the right edge covers partial blocks.
+Only previously untested candidates reach the verifier. Clustered false
+positives make the verifier return control to the DFA.
+
+Without a vector filter, a group that runs for 256 bytes without a refill
+can finish long rows independently. The scanner checks the final 64 bytes
+and then the interior with overlapping windows. It budgets the repeated
+work against the row length and the progress already made. Wider patterns
+keep the interleaved scan.
+
+Once the batch runs out of new rows, one to three rows can remain. Each can use independent scans within that
 document. Boolean and arbitrary ID queries split a tail only if the
 ordinary split policy allows enough work after the probe. The probe
 advances the current state by one maximum pattern width or 64 bytes,

@@ -158,6 +158,21 @@ fn scan<V: Block, P: Probe, B>(
             .visit(pos, &mut visit)?;
         pos += V::LANES;
     }
+    // Cover a partial final block from the right. Replayed starts have
+    // already reached the visitor and must not contribute a second time.
+    if pos != 0 && pos + P::EXTRA < bytes.len() {
+        let base = bytes.len() - size;
+        probe
+            .candidates::<V>(&bytes[base..])
+            .visit(base, &mut |i, flags| {
+                if i >= pos {
+                    visit(i, flags)
+                } else {
+                    ControlFlow::Continue(())
+                }
+            })?;
+        pos = bytes.len() - P::EXTRA;
+    }
     ControlFlow::Continue(pos)
 }
 

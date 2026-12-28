@@ -80,7 +80,10 @@ fn window_offsets_tails_and_resume_match_literal_search() {
     }
     let long = format!("{}{}abc", "🦀".repeat(2048), "AAAA_".repeat(100));
     assert!(rules.windows(&long, WindowGoal::First).is_some());
-    assert!(rules.windows(&long, WindowGoal::Any).is_none());
+    assert_eq!(
+        rules.windows(&long, WindowGoal::Any).is_some(),
+        window.vectorized()
+    );
     texts.push(long);
     for n in [4095, 4096, 4097, 8191, 8192, 8193, 65536] {
         texts.push(format!("{}abc", "_".repeat(n - 3)));

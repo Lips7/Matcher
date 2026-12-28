@@ -60,9 +60,34 @@ impl Filter {
         self.tail(patterns, text)
     }
 
+    #[inline]
+    pub(crate) fn any<const PROBED: bool>(
+        &self,
+        patterns: Patterns<'_>,
+        text: &str,
+    ) -> Option<usize> {
+        if !PROBED {
+            if text.len() < 64 {
+                return self.index.plain_first(text).map(|h| h.pattern);
+            }
+            if let Some(id) = self.index.probe_any(text) {
+                return Some(id);
+            }
+        }
+        self.any_tail(patterns, text)
+    }
+
+    #[inline(never)]
+    fn any_tail(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
+        match self.scan(patterns, text, true, |hit| ControlFlow::Break(hit.pattern)) {
+            ControlFlow::Break(pattern) => Some(pattern),
+            ControlFlow::Continue((start, _)) => self.index.plain_any(&text[start..]),
+        }
+    }
+
     #[inline(never)]
     fn tail(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
-        match self.scan(patterns, text, ControlFlow::Break) {
+        match self.scan(patterns, text, false, ControlFlow::Break) {
             ControlFlow::Break(hit) => Some(hit),
             ControlFlow::Continue((base, _)) => self
                 .index
@@ -73,10 +98,12 @@ impl Filter {
 
     #[inline(never)]
     pub(crate) fn visit(&self, patterns: Patterns<'_>, text: &str, mut emit: impl FnMut(Hit)) {
-        let ControlFlow::Continue((base, mut missing)) = self.scan::<()>(patterns, text, |h| {
-            emit(h);
-            ControlFlow::Continue(())
-        }) else {
+        let ControlFlow::Continue((base, mut missing)) =
+            self.scan::<()>(patterns, text, false, |h| {
+                emit(h);
+                ControlFlow::Continue(())
+            })
+        else {
             return;
         };
         if missing == 0 {
@@ -100,6 +127,7 @@ impl Filter {
         &self,
         patterns: Patterns<'_>,
         text: &str,
+        witness: bool,
         mut hit: impl FnMut(Hit) -> ControlFlow<B>,
     ) -> ControlFlow<B, (usize, u64)> {
         if text.len() < 64 {
@@ -125,10 +153,16 @@ impl Filter {
                         return ControlFlow::Break(Ok(bytes.len()));
                     }
                 }
-                attempts += 1;
+                attempts = if witness {
+                    attempts.max(start) + 12
+                } else {
+                    attempts + 1
+                };
             }
-            // Budget two verifications per 16 bytes, plus eight at startup.
-            if attempts > 8 + start / 8 {
+            // For witnesses, charge twelve bytes to each false candidate
+            // and fall back after two outstanding checks. The ordered
+            // fallback costs more and earns credit across the full scan.
+            if attempts > (if witness { start + 24 } else { 8 + start / 8 }) {
                 return ControlFlow::Break(Ok(start + 1));
             }
             ControlFlow::Continue(())

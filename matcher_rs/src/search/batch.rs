@@ -19,6 +19,12 @@ fn advance(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: [u8; 4]) -> O
     .then_some(states)
 }
 
+// Allow two full 64-byte blocks before paying for a second pass. Short
+// rows always finish in the interleaved loop, even in a mixed batch.
+const MIN_VECTOR_ROW: usize = 128;
+const PREFIX: usize = 16;
+const FULL: usize = 0;
+
 pub(crate) enum BatchAction {
     Continue,
     SkipSuffixes,
@@ -83,17 +89,51 @@ impl BatchDfa<'_> {
     // only while a longer literal could still beat the best start. Packed
     // literals are unique, so equal ranges cannot have competing IDs.
     pub(crate) fn earliest(&self, texts: &[&str], mut emit: impl FnMut(usize, Hit)) {
-        self.scan::<true>(texts, |_, row, dfa, state, end| {
+        self.scan::<true, FULL>(texts, |_, row, dfa, state, end| {
             emit(row, dfa.refine(texts[row].as_bytes(), state, end));
             true
         });
     }
 
-    pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
-        self.scan::<false>(texts, |_, id, dfa, state, _| {
-            output[id] = result(dfa.longest(state));
+    pub(crate) fn exists(&self, texts: &[&str], output: &mut [bool]) {
+        self.scan::<false, FULL>(texts, |_, id, _, _, _| {
+            output[id] = true;
             true
         });
+    }
+
+    // A vector index can finish each unresolved long row independently.
+    // The caller initializes the output to false or None, so a witness
+    // (including rule zero) always changes the default. Do not allocate a
+    // second list of live rows.
+    pub(crate) fn first<T: Default + PartialEq>(
+        &self,
+        texts: &[&str],
+        output: &mut [T],
+        result: impl Fn(usize) -> T,
+        finish: Option<impl Fn(&str) -> Option<usize>>,
+    ) {
+        let emit = |_: usize, id: usize, dfa: &Dfa, state: State, _: usize| {
+            output[id] = result(dfa.longest(state));
+            true
+        };
+        if let Some(finish) = finish {
+            self.scan::<false, PREFIX>(texts, emit);
+            // Keep every possible crossing start. The DFA prefix is byte
+            // based and can end inside a scalar. Only a UTF-8 boundary
+            // can begin a packed literal.
+            let start = PREFIX.saturating_sub(self.dfa.max_pattern_len() - 1);
+            for (text, value) in texts.iter().zip(output) {
+                if text.len() >= MIN_VECTOR_ROW
+                    && *value == T::default()
+                    && let Some(pattern) = finish(&text[text.ceil_char_boundary(start)..])
+                {
+                    *value = result(pattern);
+                }
+            }
+        } else {
+            self.scan::<false, FULL>(texts, emit);
+        }
     }
 
     // Retire a document when the visitor has collected all its patterns.
@@ -102,7 +142,7 @@ impl BatchDfa<'_> {
         texts: &[&str],
         mut emit: impl FnMut(usize, usize, usize, usize, usize) -> BatchAction,
     ) {
-        self.scan::<true>(texts, |lane, id, dfa, state, end| {
+        self.scan::<true, FULL>(texts, |lane, id, dfa, state, end| {
             for pattern in dfa.outputs(state) {
                 match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
                     BatchAction::Continue => {}
@@ -120,18 +160,28 @@ impl BatchDfa<'_> {
     // final group drains independently, preserving the state already consumed.
     // Isolate the four transition chains from the caller's live registers.
     #[inline(never)]
-    fn scan<const ORDERED: bool>(
+    fn scan<const ORDERED: bool, const CAP: usize>(
         &self,
         texts: &[&str],
         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
     ) {
         let dfa = self.dfa;
+        let end = |row: usize| {
+            if CAP == FULL || texts[row].len() < MIN_VECTOR_ROW {
+                texts[row].len()
+            } else {
+                CAP
+            }
+        };
 
         let mut pending = texts
             .iter()
             .enumerate()
             .filter(|(_, s)| !s.is_empty() && (!ORDERED || s.len() < MIN_BLOCK_BYTES))
             .filter_map(|(id, text)| {
+                if CAP != FULL {
+                    return Some((id, &text.as_bytes()[..end(id)]));
+                }
                 let text = if self.skip_ascii {
                     super::start::ascii_prefix(text)?.1
                 } else {
@@ -152,7 +202,7 @@ impl BatchDfa<'_> {
                     ids[lane] = id;
                     bytes[lane] = text;
                 } else {
-                    if !ORDERED {
+                    if !ORDERED && CAP == FULL {
                         prepare_witnesses(dfa, &mut cursors, &mut bytes);
                     }
                     for (j, mut cursor) in cursors.into_iter().enumerate() {
@@ -170,13 +220,7 @@ impl BatchDfa<'_> {
                         for (i, &byte) in bytes[j].iter().enumerate() {
                             let state = cursor.advance(byte);
                             if dfa.is_match(state)
-                                && hit(
-                                    j,
-                                    ids[j],
-                                    dfa,
-                                    state,
-                                    texts[ids[j]].len() - bytes[j].len() + i + 1,
-                                )
+                                && hit(j, ids[j], dfa, state, end(ids[j]) - bytes[j].len() + i + 1)
                             {
                                 break;
                             }
@@ -187,6 +231,13 @@ impl BatchDfa<'_> {
             }
             let [a, b, c, d] = bytes;
             let len = a.len().min(b.len()).min(c.len()).min(d.len());
+            // Give each lane a short prefix to finish early.
+            const PROBE: usize = 4 * super::MAX_OVERLAP_PATTERN;
+            let len = if ORDERED || CAP != FULL {
+                len
+            } else {
+                len.min(PROBE)
+            };
             let mut pos = 0;
             while pos < len {
                 let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
@@ -200,7 +251,7 @@ impl BatchDfa<'_> {
                                 ids[lane],
                                 dfa,
                                 states[lane],
-                                texts[ids[lane]].len() - bytes[lane].len() + pos,
+                                end(ids[lane]) - bytes[lane].len() + pos,
                             )
                         {
                             bytes[lane] = &[];
@@ -209,6 +260,30 @@ impl BatchDfa<'_> {
                     }
                     if retired {
                         break;
+                    }
+                }
+            }
+            // If a full probe ran between refills, finish longer rows
+            // independently. The overlap for any live prefix lies within
+            // this probe. Smaller rows retain their current cursor.
+            // Budget the overlap of both sets of four windows against the
+            // probe and 1/8 of a row before stride rounding.
+            const WINDOWS: usize = 2 * 4;
+            if !ORDERED && CAP == FULL && pos == PROBE && dfa.max_pattern_len() <= PROBE / WINDOWS {
+                let minimum = (2 * PROBE).max(8 * WINDOWS * dfa.max_pattern_len());
+                for lane in 0..4 {
+                    if bytes[lane].len() >= minimum {
+                        let row = ids[lane];
+                        if let Some((state, end)) = dfa.witness_middle(bytes[lane], pos) {
+                            hit(
+                                lane,
+                                row,
+                                dfa,
+                                state,
+                                texts[row].len() - bytes[lane].len() + end,
+                            );
+                        }
+                        bytes[lane] = &[];
                     }
                 }
             }

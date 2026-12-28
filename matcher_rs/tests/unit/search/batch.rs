@@ -15,7 +15,7 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
         dfa: &dfa,
         skip_ascii: false,
     };
-    batch.scan::<true>(&docs, |_, id, dfa, state, _| {
+    batch.scan::<true, 0>(&docs, |_, id, dfa, state, _| {
         for pattern in dfa.outputs(state) {
             hits[id].push(pattern);
         }
@@ -30,7 +30,7 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
         assert_eq!(hits[id], expected);
     }
     let mut found = vec![false; docs.len()];
-    batch.scan::<false>(&docs, |_, id, _, _, _| {
+    batch.scan::<false, 0>(&docs, |_, id, _, _, _| {
         found[id] = true;
         true
     });
@@ -65,7 +65,7 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
         ] {
             let docs = ["....", a.as_str(), "....", b.as_str()];
             let mut found = [None; 4];
-            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+            batch.scan::<false, 0>(&docs, |_, row, dfa, state, end| {
                 assert!(found[row].replace((dfa.longest(state), end)).is_none());
                 true
             });
@@ -97,7 +97,7 @@ fn witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries() {
             let text = format!("{}{word}{}", &miss[..start], &miss[start + len..]);
             let docs = ["....", &text, "....", &miss];
             let mut found = [None; 4];
-            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+            batch.scan::<false, 0>(&docs, |_, row, dfa, state, end| {
                 assert!(found[row].replace((dfa.longest(state), end)).is_none());
                 true
             });
@@ -198,7 +198,7 @@ fn draining_uneven_rows_preserves_every_end_across_replay() {
             let mut docs = [short.as_str(); 4];
             docs[..n].fill(&dense);
             let mut hits = [const { Vec::new() }; 4];
-            batch.scan::<true>(&docs, |_, row, dfa, state, end| {
+            batch.scan::<true, 0>(&docs, |_, row, dfa, state, end| {
                 hits[row].extend(dfa.outputs(state).map(|id| (end, id)));
                 false
             });
@@ -209,6 +209,62 @@ fn draining_uneven_rows_preserves_every_end_across_replay() {
                     .map(|hit| (hit.end(), hit.pattern().as_usize()))
                     .collect();
                 assert_eq!(hits[row], expected, "row {row} at cut {cut}");
+            }
+        }
+    }
+}
+
+#[test]
+fn live_witnesses_keep_row_offsets_across_prefix_middle_and_tail() {
+    for width in [3, 16, 32, 33, 64, 65] {
+        let word = format!("a{}b", "x".repeat(width - 2));
+        let dfa = Dfa::build(&[word.as_str(), "j", "k", "m", "n"], false).unwrap();
+        assert!(!dfa.filtered());
+        let batch = BatchDfa {
+            dfa: &dfa,
+            skip_ascii: false,
+        };
+        for len in [511, 512, 513, 4096, 8193] {
+            let miss = ".".repeat(len);
+            let tail = len - 64;
+            for start in [
+                256 - width,
+                257 - width,
+                256,
+                257,
+                len / 2,
+                tail - 1,
+                tail,
+                tail + 1,
+                len - width,
+            ] {
+                if start + width > len {
+                    continue;
+                }
+                let text = format!("{}{word}{}", &miss[..start], &miss[start + width..]);
+                let docs = [
+                    text.as_str(),
+                    &miss,
+                    &miss,
+                    &text,
+                    &miss,
+                    &text,
+                    &miss,
+                    &text,
+                    &text,
+                    &miss,
+                    &text,
+                ];
+                let mut found = [None; 11];
+                batch.scan::<false, 0>(&docs, |_, row, dfa, state, end| {
+                    assert!(found[row].replace((dfa.longest(state), end)).is_none());
+                    true
+                });
+                assert_eq!(
+                    found,
+                    docs.map(|doc| (doc == text).then_some((0, start + width))),
+                    "width={width} len={len} start={start}",
+                );
             }
         }
     }

@@ -186,6 +186,16 @@ impl Windows {
         &self,
         patterns: Patterns<'_>,
         text: &str,
+        emit: impl FnMut(Hit) -> usize,
+    ) -> Result<(), usize> {
+        self.bounded(patterns, text, false, emit)
+    }
+
+    fn bounded(
+        &self,
+        patterns: Patterns<'_>,
+        text: &str,
+        witness: bool,
         mut emit: impl FnMut(Hit) -> usize,
     ) -> Result<(), usize> {
         let bytes = text.as_bytes();
@@ -228,11 +238,13 @@ impl Windows {
         {
             use std::ops::ControlFlow;
             const STEP: usize = 12;
+            // A witness can switch to parallel DFA lanes as soon as
+            // candidates cluster. Ordered queries allow more slack.
+            let slack = if witness { 2 } else { 8 } * STEP;
             let mut until = 0usize;
             pos = match pairs.backend.scan(&pairs.tables, bytes, |at, _| {
-                // Eight probes of slack, then one per twelve input bytes.
                 until = until.max(at) + STEP;
-                if until > at + 8 * STEP {
+                if until > at + slack {
                     return ControlFlow::Break(Err(
                         text.ceil_char_boundary(at.saturating_sub(self.max_offset))
                     ));
@@ -295,7 +307,7 @@ impl Windows {
     ) -> Result<Option<Hit>, usize> {
         let mut best: Option<Hit> = None;
         let key = |h: Hit| (h.start, h.end, h.pattern);
-        self.scan(patterns, text, |hit| {
+        self.bounded(patterns, text, any, |hit| {
             let current = best.get_or_insert(hit);
             if key(hit) < key(*current) {
                 *current = hit;

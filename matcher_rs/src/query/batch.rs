@@ -65,7 +65,7 @@ fn eligible<'a, const SHORT_ROWS: usize>(
 }
 
 pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
-    let Some((_, batch)) = eligible::<0>(texts, compiled) else {
+    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(
             texts,
             output,
@@ -73,14 +73,29 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
             |id| id.is_some(),
         );
     };
-    batch.first(texts, output, |_| true);
+    if !rules.vectorized() {
+        return batch.exists(texts, output);
+    }
+    batch.first(
+        texts,
+        output,
+        |_| true,
+        Some(|s: &str| rules.any_pattern::<true>(s)),
+    );
 }
 
 pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
     let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
     };
-    batch.first(texts, output, |pattern| Some(rules.id(pattern)));
+    batch.first(
+        texts,
+        output,
+        |pattern| Some(rules.id(pattern)),
+        rules
+            .vectorized()
+            .then_some(|s: &str| rules.any_pattern::<true>(s)),
+    );
 }
 
 pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {

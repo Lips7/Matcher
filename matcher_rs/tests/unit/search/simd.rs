@@ -11,6 +11,9 @@ fn compare<P: Probe>(backend: Backend, probe: &P, bytes: &[u8]) {
         .continue_value()
         .unwrap();
     assert!(tail <= bytes.len() && bytes.len() - tail < 64 + P::EXTRA);
+    if tail != 0 {
+        assert_eq!(tail + P::EXTRA, bytes.len());
+    }
     let mut expected = Vec::new();
     let collect = |i, flags| {
         expected.push((i, flags));
