@@ -64,7 +64,7 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Transform(pub(crate) u16);
 
-// Internal BMP table metadata, never a public transform.
+// Internal scalar mask metadata, never a public transform.
 pub(crate) const NON_ASCII_FOLD: u16 = 1 << 15;
 const _: () = assert!(Transform::MASK & NON_ASCII_FOLD == 0);
 

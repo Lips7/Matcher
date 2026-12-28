@@ -43,11 +43,19 @@ flowchart TD
     G -->|No shortcut applies| H[General evaluation]
 ```
 
+The parser appends accepted segments to one buffer and reuses its condition
+and veto lists across expressions. A single alternative fits in the segment.
+General rules share one string of original rule text, with an end offset per
+rule. Keeping that text separate from transformed literals preserves the
+spelling returned by `rule(id)`.
+
 The [compiler](matcher_rs/src/compiler/mod.rs) interns equivalent segment
 conditions as shared facts within compatible transform scopes. Each rule is
 nominated from its least-frequent positive fact. The query then checks that
 rule's remaining positive and veto conditions, including their thresholds.
-Shared facts let separate groups and merged views contribute to the same proof
+Occurrence counters saturate at their requested 32-bit threshold. Rules
+sharing a nomination form a linked list. Dictionaries with unique nominations
+need no link array. Shared facts let separate groups and merged views contribute to the same proof
 without counting the same condition twice. The compiler selects
 [existence and evaluation plans](matcher_rs/src/compiler/plan.rs) separately.
 
@@ -68,6 +76,15 @@ letters and compact alphanumeric runs on NEON, x86 and Wasm SIMD128. The
 compaction kernel uses an eight-byte shuffle table and can report retained
 runs with source offsets. Other mappings and short tails use the scalar
 predicate.
+
+The generated table stores a 16-bit mask for every Unicode code point.
+It occupies 2.125 MiB of read-only data. A scalar lookup establishes exactly
+which maps contain the character, including supplementary characters.
+For compatible normalization pipelines, one walk applies deletion and the
+first active fold at each edit. Only replacement text can require further
+folding. Projection records the final output against the original input
+scalar, even if a later fold expands or removes it. Context-sensitive stages
+such as emoji naming still use the staged pipeline.
 
 For Unicode input, reduced views keep romanization and digit pipelines
 intact while collapsing compatible ASCII stages. The compiler retains a
@@ -130,6 +147,11 @@ estimates verification cost. If local candidate density exceeds the budget,
 the original scanner resumes at the first UTF-8 boundary at or after the
 unchecked anchor minus the largest offset. The ID bitmap suppresses duplicates
 in the overlap.
+
+A contiguous [dense scan](matcher_rs/src/search/dense.rs) advances one
+state chain four bytes at a time. It keeps all four states so that an
+accepting block can report overlapping hits in end order. Candidate filters
+can still skip unrelated runs when the cursor is at the root.
 
 An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src/search/lanes.rs)
 as soon as a lane accepts. Each end belongs to one lane, including hits
@@ -231,3 +253,24 @@ until one reaches a match or ends. Each row keeps its own DFA state.
 allowed by the compiled plan. ID queries can skip source mapping. Position
 queries map hits back to the input. Sampling can select a scan or reject
 impossible views, but only a complete proof can stop a query early.
+
+## Measure a fixed amount of work
+
+Prepare the pinned data with `python3 scripts/perf/prepare_bench.py`.
+Build the `panel` and `suite` benches with the same profile and toolchain for
+each revision. Pass the unstripped executables to the Callgrind runner with
+a fresh output directory for each run.
+
+```sh
+python3 scripts/perf/panel_ir.py "$PANEL" panel-dev
+python3 scripts/perf/panel_ir.py "$SUITE" corpus-dev --focus corpus-dev
+python3 scripts/perf/panel_ir.py "$SUITE" corpus-held --focus corpus-dev --holdout
+python3 scripts/perf/panel_ir.py "$SUITE" mixed --focus mixed-rules
+```
+
+The panel reports three passes over each cell. The suite reports one build
+or one pass over a document set with warmed buffers, excluding fixture setup,
+validation, warmup and timers. It also supports `matrix`, `decisions` and
+`batch`. Compare matching keys, proofs and unit counts in `ir.tsv`. Divide
+suite `Ir` by `units` for cost per build or document. Instruction counts
+describe work under Valgrind. Use native benchmarks separately for latency.
