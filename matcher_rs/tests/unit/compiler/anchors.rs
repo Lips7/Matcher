@@ -206,7 +206,7 @@ fn anchored_conjunction_needs_every_count_and_no_pending_veto() {
         IdScan::Progressive
     );
     // Both the first 384-byte flush and the next 8192-byte block can
-    // split the final term. Force replay with a dense, vetoed suffix.
+    // split the final term. The suffix vetoes every other nomination.
     let tail = format!("{}blocked", " tag001".repeat(1400));
     for length in
         std::iter::once(0).chain([384, 8576].into_iter().flat_map(|cut| cut - 18..=cut + 1))
@@ -225,6 +225,14 @@ fn anchored_conjunction_needs_every_count_and_no_pending_veto() {
             assert_eq!(matcher.find(&doc).map(|m| m.id), expected);
         }
     }
+    // A full lane forces replay after the initial flush. A late positive
+    // must still complete the pending nomination exactly once.
+    let dense = dictionary("common&x{2,}");
+    let run = "x".repeat(10_000);
+    assert_eq!(dense.find_any(&run), None);
+    let late = format!("{run} common");
+    assert_eq!(dense.find_any(&late), Some(3));
+    assert_eq!(dense.match_ids(&late), [3]);
 }
 
 #[test]
