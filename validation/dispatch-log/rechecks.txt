@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;B=$s/batchlab;F=$s/flow
+while [[ ! -f $F/runs/batch-fenced.log ]] || [[ $(wc -l <$F/runs/batch-fenced.log) -lt 771 ]];do sleep 1;done
+sleep 2
+for plan in singles confirm fresh batch corpus-direct confirm-direct corpus-batch-direct confirm-batch-direct;do
+ case "$plan" in
+    corpus*direct) before=flowcurrent; after=fenced;;
+    confirm*direct) before=flowhold2; after=fencedext;;
+    singles|batch) before=checked; after=fenced;;
+    *) before=original; after=fencedext;;
+ esac
+ $F/run 0 "$plan-recheck" "$plan-recheck-fenced-aa" "$before" "$before" 9 4 3
+ $F/run 0 "$plan-recheck" "$plan-recheck-fenced" "$before" "$after" 9 4 3
+done

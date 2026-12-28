@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;L=$s/flow/other-log
+export CARGO_TARGET_DIR=$s/flow/other-target CARGO_BUILD_JOBS=1
+cargo fmt --check -p matcher_rs >$L/$1-fmt.log 2>&1
+cargo test --locked -p matcher_rs --lib >$L/$1-tests.log 2>&1 || { tail -25 $L/$1-tests.log;exit 1; }
+cargo clippy --locked -p matcher_rs --lib --tests -- -D warnings >$L/$1-clippy.log 2>&1 || { tail -25 $L/$1-clippy.log;exit 1; }
+tail -4 $L/$1-tests.log; tail -4 $L/$1-clippy.log

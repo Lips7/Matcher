@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+for suite in random wide; do
+ case $suite in
+  random) export MATCHER_BENCH_DATA=$L/random ;;
+  wide) export MATCHER_BENCH_DATA=$B/wideinputs ;;
+ esac
+ mapfile -t cells <$L/$suite.cells
+ for v in 0 7; do
+ python3 scripts/perf/native_pair.py $B/profile-floww0ext $B/profile-floww${v}ext $L/clean$v$suite.tsv --cpu 1 --pairs 2 --blocks 4 --ms 4 "${cells[@]}" >$L/clean$v$suite.log
+ done
+ python3 scripts/perf/native_report.py $L/clean7$suite.tsv --control $L/clean0$suite.tsv >$L/clean7$suite.report
+done

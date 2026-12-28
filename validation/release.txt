@@ -1,0 +1,427 @@
+Callgrind cells and unweighted geometric mean Ir change
+batch 770 -12.36%
+build 187 -4.08%
+single 1309 -6.38%
+Candidate 5036736
+Changes relative to 0b44ee5. One vote per fixture within a panel.
+panel	cases	cells	CPU	wall	lower	higher	other	median CPU	p90 CPU
+A/A singles 3.92% 4.65%
+singles	104	728	-11.73%	-12.52%	192	10	526	-1.42%	+3.35%
+singles find	104	104	-12.85%	-13.42%	31	1	72	-2.01%	+2.51%
+singles find_all	104	104	-11.06%	-12.50%	23	0	81	-1.59%	+3.14%
+singles find_all_into	104	104	-11.86%	-12.45%	25	1	78	-1.75%	+3.03%
+singles find_any	104	104	-12.63%	-14.46%	28	2	74	-0.94%	+4.08%
+singles is_match	104	104	-12.62%	-12.80%	26	3	75	-0.86%	+3.01%
+singles match_ids	104	104	-10.23%	-10.67%	30	1	73	-1.26%	+3.87%
+singles match_ids_into	104	104	-10.84%	-11.26%	29	2	73	-1.36%	+4.13%
+singles corpus short	12	84	-1.72%	-2.42%	9	2	73	-1.30%	+3.35%
+singles corpus medium	2	14	+0.07%	+0.67%	0	0	14	-0.00%	+4.15%
+singles corpus long	24	168	-0.61%	-0.18%	5	5	158	+0.05%	+5.38%
+singles corpus	42	294	-0.80%	-0.71%	14	7	273	-0.42%	+4.15%
+singles varied	48	336	-22.78%	-24.19%	172	0	164	-9.42%	+2.13%
+singles decisions	10	70	-2.77%	-3.82%	6	1	63	-0.22%	+3.14%
+singles mixed-rules	4	28	+1.10%	+1.86%	0	2	26	+1.42%	+7.56%
+singles five contracts -12.02% -12.83%
+singles trim 10% per tail CPU -5.86%
+singles excluding varied	56	392	-1.02%	-1.09%	20	10	362	-0.19%	+4.20%
+A/A fresh singles 5.85% 9.24%
+fresh singles	72	504	-9.50%	-10.02%	109	2	393	-2.53%	+2.48%
+fresh singles find	72	72	-13.08%	-13.67%	14	0	58	-1.89%	+2.12%
+fresh singles find_all	72	72	-9.40%	-9.90%	18	0	54	-4.78%	+1.21%
+fresh singles find_all_into	72	72	-8.63%	-10.12%	19	0	53	-3.06%	+3.12%
+fresh singles find_any	72	72	-8.87%	-9.93%	14	1	57	-2.09%	+2.01%
+fresh singles is_match	72	72	-8.51%	-8.18%	12	1	59	-2.01%	+2.84%
+fresh singles match_ids	72	72	-8.99%	-10.17%	17	0	55	-3.79%	+2.56%
+fresh singles match_ids_into	72	72	-8.91%	-8.05%	15	0	57	-3.37%	+2.10%
+fresh singles long	24	168	-12.40%	-13.31%	29	0	139	-2.27%	+3.82%
+fresh singles medium	24	168	-11.90%	-12.68%	63	2	103	-4.25%	+1.58%
+fresh singles short	24	168	-3.95%	-3.75%	17	0	151	-2.47%	+2.27%
+fresh singles frequent	9	63	-3.59%	-2.66%	8	0	55	-2.06%	+1.39%
+fresh singles infrequent	9	63	-8.68%	-8.80%	23	2	38	-6.91%	+0.77%
+fresh singles large	9	63	-0.94%	-0.57%	0	0	63	-0.80%	+4.25%
+fresh singles logic	9	63	-0.72%	-0.79%	1	0	62	-0.92%	+2.56%
+fresh singles midrank	9	63	-5.54%	-7.22%	17	0	46	-4.74%	+2.69%
+fresh singles mixed	9	63	-9.85%	-9.19%	14	0	49	-3.76%	+2.28%
+fresh singles mixed-small	9	63	-22.39%	-23.52%	24	0	39	-6.02%	+1.36%
+fresh singles norm	9	63	-21.35%	-23.85%	22	0	41	-1.61%	+3.82%
+fresh singles five contracts -9.70% -10.20%
+fresh singles trim 10% per tail CPU -4.87%
+fresh singles de	24	168	-5.60%	-6.03%	31	0	137	-1.38%	+3.17%
+fresh singles without de	48	336	-11.38%	-11.95%	78	2	256	-3.53%	+2.27%
+fresh singles en	24	168	-2.63%	-2.80%	14	1	153	-1.41%	+2.86%
+fresh singles without en	48	336	-12.75%	-13.43%	95	1	240	-3.51%	+2.12%
+fresh singles es	24	168	-19.35%	-20.24%	64	1	103	-6.18%	+0.77%
+fresh singles without es	48	336	-4.13%	-4.43%	45	1	290	-1.40%	+3.12%
+fresh singles no hits	1	7	-5.34%	-3.18%	0	0	7	-6.91%	+1.68%
+fresh singles under half hit	16	112	-7.65%	-8.35%	33	2	77	-5.30%	+2.27%
+fresh singles half or more hit	25	175	-7.01%	-7.38%	36	0	139	-1.56%	+2.01%
+fresh singles all hit	30	210	-12.60%	-13.23%	40	0	170	-2.02%	+3.25%
+fresh singles excluding norm and mixed	45	315	-3.94%	-4.07%	49	2	264	-2.22%	+2.20%
+A/A confirm singles 5.14% 7.87%
+confirm singles	72	504	-14.01%	-14.57%	171	9	324	-4.64%	+2.62%
+confirm singles find	72	72	-15.74%	-16.23%	20	1	51	-2.81%	+1.82%
+confirm singles find_all	72	72	-11.79%	-11.81%	23	0	49	-5.42%	+1.05%
+confirm singles find_all_into	72	72	-13.02%	-13.37%	27	0	45	-6.67%	+0.11%
+confirm singles find_any	72	72	-16.04%	-16.45%	21	4	47	-2.96%	+8.15%
+confirm singles is_match	72	72	-16.39%	-17.82%	24	4	44	-3.53%	+6.36%
+confirm singles match_ids	72	72	-12.65%	-13.54%	29	0	43	-7.17%	-0.22%
+confirm singles match_ids_into	72	72	-12.27%	-12.56%	27	0	45	-6.55%	+1.96%
+confirm singles long	24	168	-20.20%	-21.70%	65	5	98	-3.83%	+4.00%
+confirm singles medium	24	168	-16.02%	-16.24%	79	3	86	-9.71%	+1.01%
+confirm singles short	24	168	-5.11%	-4.93%	27	1	140	-2.76%	+3.23%
+confirm singles frequent	9	63	-3.87%	-4.36%	12	1	50	-3.63%	+6.29%
+confirm singles infrequent	9	63	-9.46%	-10.40%	23	1	39	-8.35%	+0.11%
+confirm singles large	9	63	-0.56%	-0.95%	0	0	63	-0.71%	+4.45%
+confirm singles logic	9	63	-0.86%	-0.81%	0	1	62	-1.56%	+4.51%
+confirm singles midrank	9	63	-1.10%	-1.21%	11	6	46	-3.38%	+8.15%
+confirm singles mixed	9	63	-16.11%	-14.98%	35	0	28	-18.38%	-1.47%
+confirm singles mixed-small	9	63	-36.22%	-38.24%	52	0	11	-33.03%	-3.88%
+confirm singles norm	9	63	-34.15%	-35.02%	38	0	25	-24.95%	+1.47%
+confirm singles five contracts -14.63% -15.25%
+confirm singles trim 10% per tail CPU -9.43%
+confirm singles fr	24	168	-13.34%	-13.48%	61	2	105	-4.49%	+5.36%
+confirm singles without fr	48	336	-14.34%	-15.11%	110	7	219	-4.71%	+1.96%
+confirm singles it	24	168	-13.00%	-13.28%	55	7	106	-4.34%	+3.14%
+confirm singles without it	48	336	-14.51%	-15.20%	116	2	218	-4.75%	+2.35%
+confirm singles nl	24	168	-15.66%	-16.90%	55	0	113	-5.42%	+0.84%
+confirm singles without nl	48	336	-13.17%	-13.38%	116	9	211	-4.39%	+3.51%
+confirm singles no hits	2	14	-7.68%	-7.24%	6	0	8	-8.31%	+1.95%
+confirm singles under half hit	13	91	-10.71%	-11.36%	31	1	59	-8.20%	+0.84%
+confirm singles half or more hit	24	168	-9.22%	-9.06%	45	3	120	-3.01%	+3.51%
+confirm singles all hit	33	231	-18.90%	-19.94%	89	5	137	-3.90%	+2.66%
+confirm singles excluding norm and mixed	45	315	-3.23%	-3.62%	46	9	260	-2.75%	+5.24%
+A/A batch 3.75% 9.39%
+batch	154	770	-13.61%	-14.62%	154	6	610	-1.00%	+3.76%
+batch batch_find	154	154	-8.62%	-9.63%	25	0	129	-0.43%	+3.69%
+batch batch_find_all	154	154	-8.16%	-8.60%	23	2	129	-1.16%	+3.70%
+batch batch_find_any	154	154	-21.10%	-23.07%	41	2	111	-1.16%	+3.57%
+batch batch_is_match	154	154	-21.92%	-23.42%	43	2	109	-2.05%	+3.35%
+batch batch_match_ids	154	154	-6.90%	-6.76%	22	0	132	-0.45%	+4.22%
+batch corpus short	12	60	-0.82%	+1.33%	0	0	60	-1.23%	+3.57%
+batch corpus medium	2	10	-0.09%	-0.01%	0	0	10	+1.15%	+3.21%
+batch corpus long	24	120	-3.48%	-3.88%	4	0	116	-0.20%	+3.69%
+batch corpus	42	210	-2.26%	-1.79%	4	0	206	-0.46%	+3.57%
+batch varied	48	240	-24.51%	-26.17%	123	1	116	-12.82%	+2.13%
+batch decisions	10	50	-3.84%	-5.76%	3	0	47	-0.17%	+3.76%
+batch mixed-rules	4	20	+1.25%	-1.40%	0	0	20	+2.43%	+3.91%
+batch batch/	50	250	-14.32%	-15.42%	24	5	221	-0.05%	+4.53%
+batch five contracts -13.61% -14.62%
+batch trim 10% per tail CPU -6.72%
+batch excluding varied	106	530	-8.16%	-8.82%	31	5	494	-0.18%	+4.18%
+A/A fresh batch 4.39% 7.85%
+fresh batch	72	360	-10.89%	-11.59%	85	12	263	-2.64%	+5.34%
+fresh batch batch_find	72	72	-12.39%	-13.09%	11	0	61	-0.31%	+2.92%
+fresh batch batch_find_all	72	72	-4.91%	-5.16%	10	8	54	+0.09%	+10.37%
+fresh batch batch_find_any	72	72	-13.98%	-14.69%	28	2	42	-5.85%	+7.70%
+fresh batch batch_is_match	72	72	-14.84%	-16.10%	24	1	47	-5.49%	+2.74%
+fresh batch batch_match_ids	72	72	-7.92%	-8.42%	12	1	59	-3.20%	+1.90%
+fresh batch long	24	120	-16.17%	-16.34%	32	2	86	-3.28%	+2.88%
+fresh batch medium	24	120	-13.79%	-15.35%	47	7	66	-4.32%	+6.58%
+fresh batch short	24	120	-2.07%	-2.42%	6	3	111	-0.88%	+6.68%
+fresh batch frequent	9	45	-1.70%	-0.74%	4	3	38	+0.57%	+8.33%
+fresh batch infrequent	9	45	-12.44%	-14.71%	12	5	28	-2.27%	+12.39%
+fresh batch large	9	45	-4.01%	-3.16%	7	1	37	-3.83%	+1.30%
+fresh batch logic	9	45	-1.79%	-2.75%	1	0	44	-1.74%	+2.88%
+fresh batch midrank	9	45	-7.16%	-6.73%	12	3	30	-1.40%	+9.14%
+fresh batch mixed	9	45	-10.56%	-10.60%	12	0	33	-2.97%	+1.68%
+fresh batch mixed-small	9	45	-22.22%	-24.56%	20	0	25	-6.43%	+1.96%
+fresh batch norm	9	45	-24.12%	-25.56%	17	0	28	-3.35%	+5.37%
+fresh batch five contracts -10.89% -11.59%
+fresh batch trim 10% per tail CPU -6.38%
+fresh batch de	24	120	-7.44%	-7.82%	26	3	91	-1.10%	+5.37%
+fresh batch without de	48	240	-12.56%	-13.41%	59	9	172	-3.23%	+4.36%
+fresh batch en	24	120	-4.01%	-4.22%	12	5	103	-1.78%	+4.12%
+fresh batch without en	48	240	-14.14%	-15.05%	73	7	160	-3.30%	+5.34%
+fresh batch es	24	120	-20.36%	-21.72%	47	4	69	-4.46%	+4.36%
+fresh batch without es	48	240	-5.74%	-6.04%	38	8	194	-1.71%	+5.37%
+fresh batch no hits	1	5	+2.47%	-1.21%	0	0	5	+3.97%	+7.72%
+fresh batch under half hit	16	80	-9.28%	-10.26%	17	6	57	-2.02%	+9.14%
+fresh batch half or more hit	25	125	-6.89%	-8.20%	25	3	97	-2.63%	+5.34%
+fresh batch all hit	30	150	-15.29%	-15.31%	43	3	104	-3.59%	+2.30%
+fresh batch excluding norm and mixed	45	225	-5.51%	-5.75%	36	12	177	-1.95%	+7.23%
+A/A confirm batch 5.01% 7.87%
+confirm batch	72	360	-15.69%	-17.17%	126	10	224	-3.91%	+5.13%
+confirm batch batch_find	72	72	-15.03%	-17.05%	17	0	55	-1.42%	+2.19%
+confirm batch batch_find_all	72	72	-8.31%	-8.29%	18	2	52	-1.21%	+6.88%
+confirm batch batch_find_any	72	72	-21.01%	-22.91%	33	5	34	-9.95%	+7.87%
+confirm batch batch_is_match	72	72	-22.52%	-24.88%	38	3	31	-10.05%	+3.16%
+confirm batch batch_match_ids	72	72	-10.69%	-11.52%	20	0	52	-4.10%	+1.20%
+confirm batch long	24	120	-25.42%	-27.53%	57	2	61	-10.19%	+1.03%
+confirm batch medium	24	120	-16.71%	-18.17%	52	6	62	-7.13%	+6.92%
+confirm batch short	24	120	-3.54%	-4.19%	17	2	101	-1.81%	+5.22%
+confirm batch frequent	9	45	+0.22%	+0.26%	3	5	37	-0.05%	+13.13%
+confirm batch infrequent	9	45	-14.09%	-14.95%	14	2	29	-2.90%	+8.24%
+confirm batch large	9	45	-4.46%	-6.86%	7	0	38	-4.29%	+1.60%
+confirm batch logic	9	45	-1.85%	-0.85%	1	0	44	-1.61%	+4.74%
+confirm batch midrank	9	45	-2.78%	-4.25%	8	3	34	+0.31%	+10.00%
+confirm batch mixed	9	45	-15.52%	-17.04%	26	0	19	-15.40%	+0.01%
+confirm batch mixed-small	9	45	-36.59%	-38.91%	40	0	5	-30.73%	-2.09%
+confirm batch norm	9	45	-39.31%	-42.03%	27	0	18	-25.05%	+2.99%
+confirm batch five contracts -15.69% -17.17%
+confirm batch trim 10% per tail CPU -10.63%
+confirm batch fr	24	120	-16.34%	-17.03%	43	2	75	-3.96%	+5.22%
+confirm batch without fr	48	240	-15.37%	-17.24%	83	8	149	-3.79%	+5.03%
+confirm batch it	24	120	-13.74%	-15.14%	41	5	74	-3.14%	+5.66%
+confirm batch without it	48	240	-16.66%	-18.17%	85	5	150	-4.28%	+4.87%
+confirm batch nl	24	120	-16.97%	-19.29%	42	3	75	-4.89%	+3.55%
+confirm batch without nl	48	240	-15.05%	-16.09%	84	7	149	-3.37%	+5.66%
+confirm batch no hits	2	10	+1.71%	+0.38%	0	1	9	+0.43%	+8.59%
+confirm batch under half hit	13	65	-13.95%	-14.62%	24	2	39	-2.90%	+4.87%
+confirm batch half or more hit	24	120	-8.96%	-9.91%	33	0	87	-3.14%	+4.11%
+confirm batch all hit	33	165	-21.81%	-23.90%	69	7	89	-6.33%	+4.74%
+confirm batch excluding norm and mixed	45	225	-4.73%	-5.49%	33	10	182	-1.73%	+6.92%
+Relative to the old branch tip b53a2d8
+A/A confirm-direct 5.73% 10.66%
+confirm-direct	72	504	-11.94%	-12.97%	114	0	390	-2.16%	+2.44%
+confirm-direct find	72	72	-15.74%	-17.34%	15	0	57	-2.35%	+2.22%
+confirm-direct find_all	72	72	-9.39%	-10.10%	15	0	57	-2.47%	+2.39%
+confirm-direct find_all_into	72	72	-10.65%	-11.39%	17	0	55	-2.34%	+1.87%
+confirm-direct find_any	72	72	-14.61%	-15.52%	17	0	55	-1.46%	+2.70%
+confirm-direct is_match	72	72	-14.79%	-16.03%	17	0	55	-1.31%	+2.18%
+confirm-direct match_ids	72	72	-9.03%	-9.50%	16	0	56	-2.25%	+2.79%
+confirm-direct match_ids_into	72	72	-9.06%	-10.51%	17	0	55	-2.60%	+3.38%
+confirm-direct long	24	168	-20.20%	-22.10%	61	0	107	-2.97%	+2.27%
+confirm-direct medium	24	168	-13.11%	-14.06%	53	0	115	-2.46%	+2.47%
+confirm-direct short	24	168	-1.52%	-1.53%	0	0	168	-1.58%	+2.70%
+confirm-direct frequent	9	63	-0.78%	-0.78%	0	0	63	-1.10%	+2.83%
+confirm-direct infrequent	9	63	-0.56%	-1.39%	0	0	63	-0.23%	+2.54%
+confirm-direct large	9	63	-1.06%	-1.02%	0	0	63	-0.60%	+2.79%
+confirm-direct logic	9	63	-1.12%	-0.44%	0	0	63	-1.89%	+3.61%
+confirm-direct midrank	9	63	-0.48%	-0.81%	0	0	63	-0.36%	+3.19%
+confirm-direct mixed	9	63	-16.72%	-17.41%	36	0	27	-20.21%	-0.60%
+confirm-direct mixed-small	9	63	-27.81%	-30.22%	41	0	22	-26.42%	+0.63%
+confirm-direct norm	9	63	-37.39%	-40.27%	37	0	26	-30.36%	+1.25%
+confirm-direct five contracts -12.88% -13.98%
+confirm-direct trim 10% per tail CPU -6.52%
+confirm-direct fr	24	168	-13.08%	-14.11%	41	0	127	-2.52%	+2.10%
+confirm-direct without fr	48	336	-11.37%	-12.39%	73	0	263	-1.99%	+2.52%
+confirm-direct it	24	168	-11.87%	-12.79%	41	0	127	-2.16%	+2.93%
+confirm-direct without it	48	336	-11.97%	-13.06%	73	0	263	-2.16%	+2.19%
+confirm-direct nl	24	168	-10.86%	-11.99%	32	0	136	-1.82%	+2.23%
+confirm-direct without nl	48	336	-12.47%	-13.45%	82	0	254	-2.33%	+2.54%
+confirm-direct no hits	2	14	-1.67%	-2.16%	0	0	14	-2.16%	+2.68%
+confirm-direct under half hit	13	91	-0.84%	-1.23%	0	0	91	-0.14%	+3.38%
+confirm-direct half or more hit	24	168	-7.48%	-7.88%	33	0	135	-2.43%	+2.23%
+confirm-direct all hit	33	231	-19.47%	-21.11%	81	0	150	-2.95%	+2.19%
+confirm-direct excluding norm and mixed	45	315	-0.80%	-0.89%	0	0	315	-0.91%	+2.95%
+A/A corpus-direct 5.44% 8.30%
+corpus-direct	42	294	-0.74%	-0.62%	1	1	292	-0.65%	+3.85%
+corpus-direct find	42	42	-0.66%	-0.98%	1	0	41	-0.45%	+3.85%
+corpus-direct find_all	42	42	-2.18%	-2.21%	0	0	42	-2.78%	+1.88%
+corpus-direct find_all_into	42	42	-1.53%	-1.41%	0	0	42	-0.80%	+2.58%
+corpus-direct find_any	42	42	-0.43%	+0.39%	0	1	41	-1.01%	+3.68%
+corpus-direct is_match	42	42	+0.57%	+0.91%	0	0	42	+0.59%	+4.28%
+corpus-direct match_ids	42	42	-0.71%	-0.41%	0	0	42	-0.98%	+2.55%
+corpus-direct match_ids_into	42	42	-0.23%	-0.57%	0	0	42	-0.40%	+4.18%
+corpus-direct corpus short	12	84	-1.56%	-1.47%	0	0	84	-1.37%	+3.45%
+corpus-direct corpus medium	2	14	-1.90%	-0.48%	0	0	14	-2.47%	-0.25%
+corpus-direct corpus long	24	168	-0.17%	+0.13%	0	1	167	-0.29%	+4.18%
+corpus-direct corpus	42	294	-0.74%	-0.62%	1	1	292	-0.65%	+3.85%
+corpus-direct five contracts -0.57% -0.40%
+corpus-direct trim 10% per tail CPU -0.76%
+corpus-direct excluding varied	42	294	-0.74%	-0.62%	1	1	292	-0.65%	+3.85%
+A/A confirm-batch-direct 4.91% 7.20%
+confirm-batch-direct	72	360	-12.69%	-13.84%	86	0	274	-1.50%	+2.55%
+confirm-batch-direct batch_find	72	72	-15.49%	-16.81%	15	0	57	-1.32%	+2.88%
+confirm-batch-direct batch_find_all	72	72	-9.59%	-11.79%	19	0	53	-1.47%	+2.48%
+confirm-batch-direct batch_find_any	72	72	-14.95%	-16.05%	18	0	54	-1.68%	+2.13%
+confirm-batch-direct batch_is_match	72	72	-14.61%	-15.62%	17	0	55	-1.48%	+3.21%
+confirm-batch-direct batch_match_ids	72	72	-8.56%	-8.65%	17	0	55	-1.08%	+2.21%
+confirm-batch-direct long	24	120	-21.62%	-23.16%	43	0	77	-2.92%	+2.18%
+confirm-batch-direct medium	24	120	-14.22%	-15.36%	41	0	79	-2.81%	+2.07%
+confirm-batch-direct short	24	120	-1.01%	-1.65%	2	0	118	-0.88%	+2.88%
+confirm-batch-direct frequent	9	45	-0.65%	-0.69%	0	0	45	-0.22%	+3.97%
+confirm-batch-direct infrequent	9	45	+0.18%	+0.47%	0	0	45	-0.10%	+2.19%
+confirm-batch-direct large	9	45	-1.14%	-2.92%	0	0	45	-0.20%	+3.13%
+confirm-batch-direct logic	9	45	-1.91%	-1.57%	1	0	44	-1.22%	+2.07%
+confirm-batch-direct midrank	9	45	+0.00%	-0.12%	0	0	45	-0.93%	+3.64%
+confirm-batch-direct mixed	9	45	-17.46%	-18.19%	27	0	18	-18.54%	+0.22%
+confirm-batch-direct mixed-small	9	45	-27.28%	-29.46%	29	0	16	-22.62%	-1.13%
+confirm-batch-direct norm	9	45	-41.71%	-44.73%	29	0	16	-30.51%	+3.21%
+confirm-batch-direct five contracts -12.69% -13.84%
+confirm-batch-direct trim 10% per tail CPU -6.52%
+confirm-batch-direct fr	24	120	-13.52%	-14.75%	30	0	90	-0.99%	+2.97%
+confirm-batch-direct without fr	48	240	-12.27%	-13.38%	56	0	184	-1.68%	+2.21%
+confirm-batch-direct it	24	120	-13.05%	-14.21%	32	0	88	-1.94%	+2.07%
+confirm-batch-direct without it	48	240	-12.51%	-13.66%	54	0	186	-1.38%	+2.88%
+confirm-batch-direct nl	24	120	-11.49%	-12.55%	24	0	96	-1.66%	+2.66%
+confirm-batch-direct without nl	48	240	-13.28%	-14.48%	62	0	178	-1.47%	+2.46%
+confirm-batch-direct no hits	2	10	-0.19%	-0.09%	0	0	10	-0.28%	+1.55%
+confirm-batch-direct under half hit	13	65	-0.65%	-0.83%	0	0	65	-0.28%	+2.48%
+confirm-batch-direct half or more hit	24	120	-7.18%	-8.11%	27	0	93	-1.56%	+2.61%
+confirm-batch-direct all hit	33	165	-21.28%	-22.90%	59	0	106	-3.50%	+2.21%
+confirm-batch-direct excluding norm and mixed	45	225	-0.71%	-0.97%	1	0	224	-0.47%	+2.97%
+A/A corpus-batch-direct 4.63% 8.89%
+corpus-batch-direct	42	210	-0.31%	-0.29%	2	2	206	-0.39%	+3.70%
+corpus-batch-direct batch_find	42	42	+0.03%	-0.55%	0	1	41	-0.18%	+4.23%
+corpus-batch-direct batch_find_all	42	42	-1.13%	-2.08%	1	0	41	-1.01%	+3.08%
+corpus-batch-direct batch_find_any	42	42	+0.44%	+1.36%	0	1	41	+0.32%	+3.70%
+corpus-batch-direct batch_is_match	42	42	-0.33%	-0.16%	0	0	42	-0.26%	+2.69%
+corpus-batch-direct batch_match_ids	42	42	-0.55%	+0.03%	1	0	41	-0.67%	+4.94%
+corpus-batch-direct corpus short	12	60	-0.42%	-0.69%	1	0	59	-0.72%	+3.49%
+corpus-batch-direct corpus medium	2	10	+1.26%	+2.71%	0	1	9	-0.10%	+6.75%
+corpus-batch-direct corpus long	24	120	-0.50%	-0.65%	1	1	118	-0.24%	+3.55%
+corpus-batch-direct corpus	42	210	-0.31%	-0.29%	2	2	206	-0.39%	+3.70%
+corpus-batch-direct five contracts -0.31% -0.29%
+corpus-batch-direct trim 10% per tail CPU -0.28%
+corpus-batch-direct excluding varied	42	210	-0.31%	-0.29%	2	2	206	-0.39%	+3.70%
+Literal document counts by earliest match end, summed over four literal dictionaries
+panel	length	rows	by16	17-64	65-256	later	miss
+fresh	short	1524	349	260	41	0	874
+fresh	medium	900	243	172	180	35	270
+fresh	long	284	66	62	68	43	45
+confirm	short	1524	405	275	38	0	806
+confirm	medium	900	225	192	187	32	264
+confirm	long	156	46	30	23	31	26
+Allocation calls baseline first 2350
+Allocation calls baseline reuse 148
+Allocation calls candidate first 2202
+Allocation calls candidate reuse 0
+Synthetic single-document matrix vs b53a2d8. Reported independently.
+A/A matrix-direct 5.13% 6.33%
+matrix-direct	83	581	-1.05%	-1.03%	40	35	506	-0.17%	+5.82%
+matrix-direct find	83	83	-2.35%	-2.65%	9	5	69	-0.20%	+5.36%
+matrix-direct find_all	83	83	-1.27%	-0.85%	4	3	76	-0.32%	+3.75%
+matrix-direct find_all_into	83	83	-0.72%	-0.63%	4	2	77	-0.25%	+4.40%
+matrix-direct find_any	83	83	-1.17%	-1.13%	8	7	68	+0.30%	+8.41%
+matrix-direct is_match	83	83	-1.06%	-0.89%	7	7	69	-0.07%	+6.81%
+matrix-direct match_ids	83	83	-0.51%	-0.68%	4	5	74	-0.34%	+5.35%
+matrix-direct match_ids_into	83	83	-0.25%	-0.37%	4	6	73	-0.07%	+5.91%
+matrix-direct five contracts -1.19% -1.19%
+matrix-direct trim 10% per tail CPU -0.43%
+matrix-direct excluding varied	83	581	-1.05%	-1.03%	40	35	506	-0.17%	+5.82%
+Large matrix changes, or any increase beyond both drift thresholds
+  matrix CPU matrix/mixed-expanded-miss/find_any +10.13%
+  matrix CPU matrix/normalize-ascii-prefix-unicode-hit/find_all -29.03%
+  matrix CPU matrix/compound-dense-veto-late/find_all_into +16.57%
+  matrix CPU matrix/ascii-dict-1000/find +10.80%
+  matrix CPU matrix/delete-miss/find_all +8.06%
+  matrix CPU matrix/ascii-long-late/find_any +8.40%
+  matrix CPU matrix/compound-dense/is_match +67.36%
+  matrix CPU matrix/raw-sparse-65/is_match +12.60%
+  matrix CPU matrix/compound-dense/find_any +71.23%
+  matrix CPU matrix/normalize-group-expanded-early-900/is_match +20.49%
+  matrix CPU matrix/normalize-group-long-early/find_any +10.68%
+  matrix CPU matrix/compound-dense/find_all_into +21.77%
+  matrix CPU matrix/normalize-group-long-late/find_any -42.98%
+  matrix CPU matrix/mixed-expanded-miss/match_ids_into +8.35%
+  matrix CPU matrix/compound-dense-veto-absent/is_match +8.55%
+  matrix CPU matrix/normalize-ascii-prefix-unicode-hit/match_ids_into -34.65%
+  matrix CPU matrix/multi-view-early-raw-dense-tail/match_ids +9.35%
+  matrix CPU matrix/mixed-expanded/is_match +8.99%
+  matrix CPU matrix/normalize-ascii-prefix-unicode-hit/match_ids -30.84%
+  matrix CPU matrix/normalize-unicode-expanded-early/find_all +35.32%
+  matrix CPU matrix/emoji-cross-window/is_match +10.82%
+  matrix CPU matrix/normalize-group-long-late/is_match -43.62%
+  matrix CPU matrix/compound-dense-veto-absent/find_all +6.85%
+  matrix CPU matrix/compound-dense/match_ids_into +70.40%
+  matrix CPU matrix/normalize-group-long-late/find -38.69%
+  matrix CPU matrix/emoji-cross-window/find_any +9.14%
+  matrix CPU matrix/emoji-cross-window/match_ids_into +9.86%
+  matrix CPU matrix/normalize-ascii-prefix-unicode-hit/is_match -33.84%
+  matrix CPU matrix/normalize-ascii-prefix-unicode-hit/find -29.53%
+  matrix CPU matrix/compound-dense/match_ids +61.44%
+  matrix CPU matrix/normalize-group-long-miss/is_match -48.67%
+  matrix CPU matrix/normalize-group-long-miss/find_any -47.91%
+  matrix CPU matrix/mixed-expanded/find_any +10.07%
+  matrix CPU matrix/compound-dense-veto-late/match_ids +14.33%
+  matrix CPU matrix/normalize-group-long-miss/find -41.25%
+  matrix CPU matrix/compound-dense-veto-absent/match_ids_into +10.63%
+  matrix CPU matrix/normalize-ascii-prefix-unicode-hit/find_any -30.11%
+  matrix CPU matrix/compound-dense-veto-absent/find_any +8.41%
+  matrix CPU matrix/normalize-ascii-prefix-unicode-hit/find_all_into -30.74%
+  matrix CPU matrix/compound-dense-veto-absent/find +13.87%
+  matrix CPU matrix/normalize-cross-64-hit/is_match +9.04%
+  matrix CPU matrix/multi-view-early-raw-dense-tail/match_ids_into +9.63%
+  matrix CPU matrix/compound-dense/find +21.24%
+  matrix CPU matrix/mixed-expanded-miss/match_ids +9.20%
+  matrix CPU matrix/fanout-specialized-hit-256/find +15.26%
+  matrix CPU matrix/compound-dense-veto-late/find +9.85%
+  matrix CPU matrix/compound-dense-veto-late/match_ids_into +6.79%
+  matrix CPU matrix/compound-dense/find_all +14.52%
+  matrix CPU matrix/compound-dense-veto-absent/match_ids +11.70%
+Earlier losses remeasured on 5036736. Separate from all primary means.
+singles-recheck	14	16	+1.27%	+0.46%	0	0	16	+1.66%	+20.60%
+  repeat CPU corpus-dev/en-long-literal-128/is_match +20.60%
+  repeat CPU corpus-dev/en-long-literal-128/find_any +30.13%
+confirm-recheck	17	32	+12.58%	+17.43%	0	13	19	+14.43%	+34.18%
+  repeat CPU external/it-long-midrank/batch_is_match +36.35%
+  repeat CPU external/it-medium-midrank/find_any +14.27%
+  repeat CPU external/fr-medium-infrequent/batch_find_all +10.27%
+  repeat CPU external/it-medium-midrank/is_match +17.31%
+  repeat CPU external/it-long-midrank/find_any +73.87%
+  repeat CPU external/fr-medium-frequent/batch_find_any +23.26%
+  repeat CPU external/it-long-midrank/is_match +77.80%
+  repeat CPU external/fr-long-midrank/is_match +34.18%
+  repeat CPU external/it-medium-frequent/batch_is_match +16.11%
+  repeat CPU external/it-medium-infrequent/find_any +16.72%
+  repeat CPU external/fr-medium-frequent/batch_is_match +22.27%
+  repeat CPU external/it-long-midrank/batch_find_any +29.02%
+  repeat CPU external/fr-long-midrank/find_any +29.49%
+  repeat CPU external/nl-medium-infrequent/batch_find_all +14.01%
+  repeat CPU external/it-medium-midrank/batch_is_match +16.06%
+fresh-recheck	15	20	+6.73%	+4.76%	0	0	20	+4.51%	+14.73%
+  repeat CPU external/en-long-frequent/batch_find_any +27.83%
+  repeat CPU external/en-long-frequent/batch_is_match +20.52%
+batch-recheck	14	18	+6.23%	+6.00%	0	4	14	+3.00%	+37.40%
+  repeat CPU batch/long-early-hit-32/batch_is_match +29.79%
+  repeat CPU batch/long-early-hit-32/batch_find_any +39.14%
+  repeat CPU batch/long-early-hit-512/batch_is_match +31.02%
+  repeat CPU batch/long-early-hit-512/batch_find_any +37.40%
+  repeat CPU batch/ascii-balanced-32/batch_find_all +14.91%
+corpus-direct-recheck	5	5	+0.17%	+0.17%	0	1	4	-0.47%	+7.54%
+  repeat CPU corpus-holdout/zh-short-normalize/is_match +7.54%
+confirm-direct-recheck	5	5	-0.90%	-0.71%	0	0	5	-0.12%	+0.87%
+corpus-batch-direct-recheck	12	14	-0.80%	-3.76%	0	0	14	-0.70%	+4.57%
+confirm-batch-direct-recheck	8	8	+0.23%	-2.80%	0	0	8	+1.29%	+4.68%
+Isolating the stack buffer. Each alternative is compared with f2e4851.
+A/A separate 8.05% 8.46%
+separate	42	252	-3.47%	-3.53%	25	1	226	-2.25%	+1.83%
+separate short	12	72	-7.86%	-7.38%	22	0	50	-7.27%	-1.31%
+separate long	24	144	-1.38%	-1.74%	2	1	141	-0.89%	+2.18%
+separate match_ids	42	126	-4.01%	-3.96%	17	1	108	-2.46%	+1.94%
+separate find_all	42	126	-2.92%	-3.10%	8	0	118	-2.17%	+1.77%
+separate /batch_	42	84	-3.19%	-3.57%	9	0	75	-1.48%	+2.00%
+separate single	42	168	-3.60%	-3.51%	16	1	151	-2.50%	+1.04%
+separate single short	12	48	-7.67%	-7.02%	15	0	33	-7.39%	-0.61%
+separate batch	42	84	-3.19%	-3.57%	9	0	75	-1.48%	+2.00%
+separate batch short	12	24	-8.25%	-8.08%	7	0	17	-6.98%	-1.31%
+A/A fenced 6.45% 8.95%
+fenced	42	252	-3.36%	-3.65%	21	0	231	-3.29%	+2.37%
+fenced short	12	72	-6.81%	-7.12%	18	0	54	-6.86%	-2.31%
+fenced long	24	144	-1.26%	-1.59%	3	0	141	-0.93%	+4.74%
+fenced match_ids	42	126	-3.83%	-3.67%	11	0	115	-4.10%	+1.33%
+fenced find_all	42	126	-2.89%	-3.63%	10	0	116	-2.65%	+2.47%
+fenced /batch_	42	84	-3.50%	-3.56%	9	0	75	-3.25%	+2.27%
+fenced single	42	168	-3.29%	-3.70%	12	0	156	-3.32%	+2.37%
+fenced single short	12	48	-6.77%	-7.22%	11	0	37	-6.62%	-1.58%
+fenced batch	42	84	-3.50%	-3.56%	9	0	75	-3.25%	+2.27%
+fenced batch short	12	24	-6.88%	-6.91%	7	0	17	-7.66%	-2.31%
+Eight-byte sampling experiment vs 5036736
+wordchecks candidate words	83	166	+0.11%	+0.26%	6	7	153	-0.00%	+5.86%
+matrix is_match	83	83	+0.16%	+0.49%	2	2	79	+0.08%	+3.48%
+matrix match_ids_into	83	83	+0.06%	+0.04%	4	5	74	-0.23%	+5.86%
+matrix compound-dense	1	2	-15.93%	-16.47%	2	0	0	-15.93%	-15.92%
+scripts candidate words	24	120	-0.54%	-0.93%	1	1	118	-0.50%	+2.26%
+bursts candidate words	10	50	-0.55%	-0.25%	1	2	47	-0.65%	+3.11%
+decoys candidate words	21	84	-3.58%	-3.60%	9	0	75	-2.85%	+0.05%
+separate Ir vs f2e4851 batch 210 -0.53%
+separate Ir vs f2e4851 build 42 +0.00%
+separate Ir vs f2e4851 single 294 -0.78%
+separate Ir vs b53a2d8 batch 210 +0.10%
+separate Ir vs b53a2d8 build 42 +0.00%
+separate Ir vs b53a2d8 single 294 +0.07%
+separate corpus-dev zh-short-literal-128 match_ids 256 docs. Ir at b53a2d8, f2e4851, trial 128704 138432 125120
+separate corpus-dev zh-short-literal-128 find_all 256 docs. Ir at b53a2d8, f2e4851, trial 128701 134333 127165
+separate corpus-dev zh-short-literal-128 batch_match_ids 256 docs. Ir at b53a2d8, f2e4851, trial 129863 139590 126279
+separate corpus-dev zh-short-literal-128 batch_find_all 256 docs. Ir at b53a2d8, f2e4851, trial 129608 135241 128072
+fenced Ir vs f2e4851 batch 770 -0.36%
+fenced Ir vs f2e4851 build 187 -0.03%
+fenced Ir vs f2e4851 single 1309 -0.71%
+fenced Ir vs b53a2d8 batch 770 -1.51%
+fenced Ir vs b53a2d8 build 187 -0.03%
+fenced Ir vs b53a2d8 single 1309 -1.18%
+fenced corpus-dev zh-short-literal-128 match_ids 256 docs. Ir at b53a2d8, f2e4851, trial 128704 138432 126656
+fenced corpus-dev zh-short-literal-128 find_all 256 docs. Ir at b53a2d8, f2e4851, trial 128701 134333 126653
+fenced corpus-dev zh-short-literal-128 batch_match_ids 256 docs. Ir at b53a2d8, f2e4851, trial 129863 139590 127815
+fenced corpus-dev zh-short-literal-128 batch_find_all 256 docs. Ir at b53a2d8, f2e4851, trial 129608 135241 127560

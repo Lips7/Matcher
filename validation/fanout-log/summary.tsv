@@ -1,0 +1,11 @@
+suite	fixtures	rules	screened	keep	discard	maxfan	postings	saved-distinct	saved-bytes
+batch	6	3079	0	0	0	0	0	0	0
+corpus-dev	23	406919	0	0	0	0	0	0	0
+decisions	10	2985	1	0	0	0	0	0	0
+diagnostic	12	1144	12	4	8	512	2276	1131	7485
+literal-shape	27	104952	0	0	0	0	0	0	0
+matrix	83	276780	0	0	0	0	0	0	0
+mixed-rules	27	377856	0	0	0	0	0	0	0
+panel	5	244	0	0	0	0	0	0	0
+total	205	1197775	9	8	0	1	12480	0	0
+varied	24	24960	8	8	0	1	12480	0	0

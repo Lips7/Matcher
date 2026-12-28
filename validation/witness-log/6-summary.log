@@ -1,0 +1,118 @@
+6random  miss-768                                 10   -7.9%  -16.8%   -0.2% 10 lower CPU cells
+6random  miss-768 widths 65–128                    4   -9.3%  -16.8%   -4.8%  4 lower CPU cells
+6random  miss-768 widths 8–64                      6   -7.0%  -10.1%   -0.2%  6 lower CPU cells
+6random  miss-768/128                              2  -12.1%  -16.8%   -7.2%  2 lower CPU cells
+6random  miss-768/32                               2   -8.4%   -8.8%   -8.0%  2 lower CPU cells
+6random  miss-768/64                               2   -7.3%   -9.9%   -4.7%  2 lower CPU cells
+6random  miss-768/65                               2   -6.3%   -7.9%   -4.8%  2 lower CPU cells
+6random  miss-768/8                                2   -5.3%  -10.1%   -0.2%  2 lower CPU cells
+6random  miss-8192                                10  -11.4%  -18.1%   -4.3% 10 lower CPU cells
+6random  miss-8192 widths 65–128                   4   -4.4%   -4.6%   -4.3%  4 lower CPU cells
+6random  miss-8192 widths 8–64                     6  -15.8%  -18.1%  -14.0%  6 lower CPU cells
+6random  miss-8192/128                             2   -4.4%   -4.5%   -4.3%  2 lower CPU cells
+6random  miss-8192/32                              2  -16.1%  -18.1%  -14.0%  2 lower CPU cells
+6random  miss-8192/64                              2  -14.5%  -14.7%  -14.3%  2 lower CPU cells
+6random  miss-8192/65                              2   -4.4%   -4.6%   -4.3%  2 lower CPU cells
+6random  miss-8192/8                               2  -16.9%  -17.1%  -16.7%  2 lower CPU cells
+6random  multi-768                                10   -2.6%   -5.4%   +1.4%  9 lower CPU cells
+6random  multi-768 widths 65–128                   4   -1.4%   -3.8%   +1.4%  3 lower CPU cells
+6random  multi-768 widths 8–64                     6   -3.3%   -5.4%   -1.3%  6 lower CPU cells
+6random  multi-768/128                             2   -0.8%   -2.9%   +1.4%  1 lower CPU cells
+6random  multi-768/32                              2   -2.6%   -3.9%   -1.3%  2 lower CPU cells
+6random  multi-768/64                              2   -2.6%   -2.8%   -2.5%  2 lower CPU cells
+6random  multi-768/65                              2   -2.0%   -3.8%   -0.1%  2 lower CPU cells
+6random  multi-768/8                               2   -4.7%   -5.4%   -3.9%  2 lower CPU cells
+6random  multi-8192                               10   -1.2%  -27.7%  +25.2%  8 lower CPU cells
+6random  multi-8192 widths 65–128                  4   -2.5%   -3.4%   -1.9%  4 lower CPU cells
+6random  multi-8192 widths 8–64                    6   -0.4%  -27.7%  +25.2%  4 lower CPU cells
+6random  multi-8192/128                            2   -2.7%   -3.4%   -1.9%  2 lower CPU cells
+6random  multi-8192/32                             2   -4.0%   -4.3%   -3.7%  2 lower CPU cells
+6random  multi-8192/64                             2  +24.8%  +24.3%  +25.2%  0 lower CPU cells
+6random  multi-8192/65                             2   -2.3%   -2.6%   -1.9%  2 lower CPU cells
+6random  multi-8192/8                              2  -17.6%  -27.7%   -6.0%  2 lower CPU cells
+6random  uniform-768                              10   -3.6%   -6.4%   +3.5%  9 lower CPU cells
+6random  uniform-768 widths 65–128                 4   -2.6%   -6.4%   +3.5%  3 lower CPU cells
+6random  uniform-768 widths 8–64                   6   -4.2%   -5.6%   -1.6%  6 lower CPU cells
+6random  uniform-768/128                           2   -1.6%   -6.4%   +3.5%  1 lower CPU cells
+6random  uniform-768/32                            2   -3.1%   -4.6%   -1.6%  2 lower CPU cells
+6random  uniform-768/64                            2   -4.1%   -5.4%   -2.9%  2 lower CPU cells
+6random  uniform-768/65                            2   -3.6%   -3.8%   -3.5%  2 lower CPU cells
+6random  uniform-768/8                             2   -5.4%   -5.6%   -5.1%  2 lower CPU cells
+6random  uniform-8192                             10  -10.4%  -23.8%   +1.7%  9 lower CPU cells
+6random  uniform-8192 widths 65–128                4   -3.0%   -5.2%   +1.7%  3 lower CPU cells
+6random  uniform-8192 widths 8–64                  6  -15.0%  -23.8%   -7.4%  6 lower CPU cells
+6random  uniform-8192/128                          2   -1.8%   -5.2%   +1.7%  1 lower CPU cells
+6random  uniform-8192/32                           2  -13.1%  -13.9%  -12.3%  2 lower CPU cells
+6random  uniform-8192/64                           2   -7.4%   -7.4%   -7.4%  2 lower CPU cells
+6random  uniform-8192/65                           2   -4.2%   -4.3%   -4.0%  2 lower CPU cells
+6random  uniform-8192/8                            2  -23.6%  -23.8%  -23.4%  2 lower CPU cells
+6random  width 128                                12   -4.0%  -16.8%   +3.5%  9 lower CPU cells
+6random  width 32                                 12   -8.0%  -18.1%   -1.3% 12 lower CPU cells
+6random  width 64                                 12   -2.6%  -14.7%  +25.2% 10 lower CPU cells
+6random  width 65                                 12   -3.8%   -7.9%   -0.1% 12 lower CPU cells
+6random  width 8                                  12  -12.6%  -27.7%   -0.2% 12 lower CPU cells
+6wide    legacy width 128                         12   +2.7%   -1.8%   +6.8%  2 lower CPU cells
+6wide    legacy width 32                          12   +2.1%   -2.1%   +5.0%  1 lower CPU cells
+6wide    legacy width 64                          12   +1.5%   -1.7%   +3.9%  1 lower CPU cells
+6wide    legacy width 65                          12   +2.5%   -0.3%   +4.4%  1 lower CPU cells
+6wide    width-32-1                                8   +2.4%   -0.3%   +6.8%  1 lower CPU cells
+6wide    width-32-2                                8   +2.6%   +1.1%   +3.6%  0 lower CPU cells
+6wide    width-32-3                                8   +2.6%   +0.8%   +5.0%  0 lower CPU cells
+6wide    width-512-1                               8   +2.2%   +0.7%   +4.4%  0 lower CPU cells
+6wide    width-512-2                               8   +2.0%   -1.1%   +4.0%  1 lower CPU cells
+6wide    width-512-3                               8   +1.4%   -2.1%   +4.2%  3 lower CPU cells
+6        batch                                    44  -59.5%  -94.5%   +4.2% 39 lower CPU cells
+6        batch/ascii-balanced-32                   2  -68.5%  -68.5%  -68.5%  2 lower CPU cells
+6        batch/ascii-balanced-512                  2  -68.2%  -68.7%  -67.7%  2 lower CPU cells
+6        batch/ascii-boundary-32                   2  -92.0%  -92.1%  -91.8%  2 lower CPU cells
+6        batch/ascii-boundary-512                  2  -92.1%  -92.2%  -92.0%  2 lower CPU cells
+6        batch/ascii-dense-32                      2   -6.4%   -8.0%   -4.8%  2 lower CPU cells
+6        batch/ascii-dense-512                     2  -22.2%  -36.3%   -5.0%  2 lower CPU cells
+6        batch/ascii-grouped-32                    2  -94.4%  -94.5%  -94.3%  2 lower CPU cells
+6        batch/ascii-grouped-512                   2  -94.5%  -94.5%  -94.5%  2 lower CPU cells
+6        batch/ascii-long-early-32                 2  -11.0%  -12.7%   -9.4%  2 lower CPU cells
+6        batch/ascii-long-early-512                2   -8.9%  -14.3%   -3.2%  2 lower CPU cells
+6        batch/ascii-long-miss-32                  2  -19.3%  -20.5%  -18.0%  2 lower CPU cells
+6        batch/ascii-long-miss-512                 2  -20.1%  -20.7%  -19.6%  2 lower CPU cells
+6        batch/ascii-outlier-32                    2  -93.5%  -93.6%  -93.3%  2 lower CPU cells
+6        batch/ascii-outlier-512                   2  -93.4%  -93.6%  -93.2%  2 lower CPU cells
+6        batch/ascii-varied-32                     2  -10.6%  -17.9%   -2.7%  2 lower CPU cells
+6        batch/ascii-varied-512                    2  -12.0%  -17.5%   -6.1%  2 lower CPU cells
+6        batch/split-boundary-32                   2   -1.7%   -4.7%   +1.5%  1 lower CPU cells
+6        batch/split-boundary-512                  2   -4.6%   -8.0%   -1.0%  2 lower CPU cells
+6        batch/split-early-32                      2   -1.6%   -3.2%   +0.0%  1 lower CPU cells
+6        batch/split-early-512                     2   +2.0%   -0.3%   +4.2%  1 lower CPU cells
+6        batch/split-varied-32                     2   +0.4%   -0.0%   +0.8%  1 lower CPU cells
+6        batch/split-varied-512                    2   +0.7%   -1.2%   +2.6%  1 lower CPU cells
+6        corpus-dev                               16   -9.5%  -49.7%   +2.6% 13 lower CPU cells
+6        corpus-dev/en-long-literal-1024           2   +1.2%   -0.1%   +2.6%  1 lower CPU cells
+6        corpus-dev/en-long-literal-128            2  -49.0%  -49.7%  -48.4%  2 lower CPU cells
+6        corpus-dev/en-long-literal-16384          2   -3.1%   -5.2%   -0.9%  2 lower CPU cells
+6        corpus-dev/en-long-literal-32768          2   -5.1%   -5.3%   -4.8%  2 lower CPU cells
+6        corpus-dev/en-long-literal-4096           2   -4.0%   -4.3%   -3.6%  2 lower CPU cells
+6        corpus-dev/zh-short-literal-128           2   -0.5%   -0.9%   -0.2%  2 lower CPU cells
+6        corpus-dev/zh-short-literal-32768         2   -0.4%   -1.0%   +0.2%  1 lower CPU cells
+6        corpus-dev/zh-short-literal-4096          2   -0.4%   -0.9%   +0.1%  1 lower CPU cells
+6        corpus-holdout                           16   -4.3%  -18.2%   +2.0% 11 lower CPU cells
+6        corpus-holdout/en-long-literal-1024       2   -1.7%   -2.4%   -1.0%  2 lower CPU cells
+6        corpus-holdout/en-long-literal-128        2  -17.9%  -18.2%  -17.6%  2 lower CPU cells
+6        corpus-holdout/en-long-literal-16384      2   -6.5%   -6.8%   -6.3%  2 lower CPU cells
+6        corpus-holdout/en-long-literal-32768      2   -2.3%   -2.4%   -2.1%  2 lower CPU cells
+6        corpus-holdout/en-long-literal-4096       2   -5.7%   -5.7%   -5.6%  2 lower CPU cells
+6        corpus-holdout/zh-short-literal-128       2   +0.5%   +0.3%   +0.7%  0 lower CPU cells
+6        corpus-holdout/zh-short-literal-32768     2   +1.1%   +0.2%   +2.0%  0 lower CPU cells
+6        corpus-holdout/zh-short-literal-4096      2   -0.1%   -0.7%   +0.5%  1 lower CPU cells
+6        varied                                   12   +0.9%   -1.9%   +6.0%  5 lower CPU cells
+6        varied-holdout                           12   +0.9%   -1.4%   +2.7%  4 lower CPU cells
+6        varied-holdout/ascii-literal-2048         2   -0.5%   -0.8%   -0.2%  2 lower CPU cells
+6        varied-holdout/ascii-literal-32           2   +1.6%   +1.0%   +2.2%  0 lower CPU cells
+6        varied-holdout/han-literal-2048           2   +0.2%   -1.4%   +1.8%  1 lower CPU cells
+6        varied-holdout/han-literal-32             2   +2.4%   +2.2%   +2.7%  0 lower CPU cells
+6        varied-holdout/mixed-literal-2048         2   -0.2%   -0.7%   +0.4%  1 lower CPU cells
+6        varied-holdout/mixed-literal-32           2   +1.7%   +1.3%   +2.1%  0 lower CPU cells
+6        varied/ascii-literal-2048                 2   -1.1%   -1.9%   -0.4%  2 lower CPU cells
+6        varied/ascii-literal-32                   2   +0.3%   -0.6%   +1.2%  1 lower CPU cells
+6        varied/han-literal-2048                   2   +0.3%   +0.2%   +0.3%  0 lower CPU cells
+6        varied/han-literal-32                     2   +1.6%   -0.3%   +3.5%  1 lower CPU cells
+6        varied/mixed-literal-2048                 2   +1.4%   +0.2%   +2.5%  0 lower CPU cells
+6        varied/mixed-literal-32                   2   +2.9%   -0.2%   +6.0%  1 lower CPU cells

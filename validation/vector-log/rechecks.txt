@@ -1,0 +1,6 @@
+corpus-dev/en-long-literal-16384/batch_is_match@batch,batch:8
+corpus-holdout/en-long-literal-16384/batch_find_any@batch,batch:8
+filter-held/english-32-448-dense-8/batch_find_any
+filter-held/random-8-448-dense-8/batch_find_any
+varied-holdout/ascii-literal-2048/batch_find_any@batch,batch:8
+varied/mixed-literal-32/batch_is_match@batch,batch:8

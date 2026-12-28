@@ -1,0 +1,20 @@
+batch
+A/A p90 +3.88% +5.50%
+group fixtures cells CPU wall lower higher
+                                 all  15  60  -3.57%  -3.35% 16 0
+                               batch  15  60  -3.57%  -3.35% 16 0
+                              varied   8  32  -7.41%  -7.27% 16 0
+                          corpus-dev   5  20  +0.51%  +0.94% 0 0
+                      ascii-compound   1   4  -0.20%  +0.88% 0 0
+                          ascii-fold   1   4  +0.32%  +0.47% 0 0
+                      bank-normalize   1   4  -0.24%  -1.66% 0 0
+                   cyrillic-compound   1   4 -12.30% -12.40% 4 0
+                       cyrillic-fold   1   4 -11.34% -10.63% 4 0
+                   en-long-normalize   1   4  -1.52%  +0.05% 0 0
+              en-long-normalize-1024   1   4  +0.55%  +1.09% 0 0
+                        han-compound   1   4 -21.97% -22.01% 4 0
+                            han-fold   1   4  -9.17%  -8.33% 3 0
+                      mixed-compound   1   4  +0.81%  +0.84% 0 0
+                          mixed-fold   1   4  -2.89%  -4.47% 1 0
+                      zh-short-mixed   1   4  +3.32%  +3.18% 0 0
+                  zh-short-normalize   1   4  +0.52%  +2.13% 0 0

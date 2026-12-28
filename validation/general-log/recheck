@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; l=$s/flow/general-log; b=$s/batchlab
+python3 scripts/perf/native_pair.py --cpu 3 --ms 16 --blocks 5 --pairs 3 "$b/profile-checked" "$b/profile-flowg5" "$l/flowg5-recheck.tsv" \
+ varied-holdout/mixed-compound-32/{is_match,batch_is_match,match_ids_into,batch_match_ids} \
+ corpus-{dev,holdout}/{bank-compound,zh-short-mixed}/{find,find_all_into,batch_find,batch_find_all} \
+ mixed-rules/{1024-t25-sparse,8192-t25-dense}/{is_match,find,build} | tee "$l/flowg5-recheck.report"

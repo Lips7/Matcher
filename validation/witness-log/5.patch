@@ -1,0 +1,156 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index cb2418c..e4a8473 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -187,6 +187,9 @@ impl BatchDfa<'_> {
+             }
+             let [a, b, c, d] = bytes;
+             let len = a.len().min(b.len()).min(c.len()).min(d.len());
++            // Keep early witnesses in the interleaved loop.
++            const PROBE: usize = 4 * super::MAX_OVERLAP_PATTERN;
++            let len = if ORDERED { len } else { len.min(PROBE) };
+             let mut pos = 0;
+             while pos < len {
+                 let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
+@@ -212,6 +215,25 @@ impl BatchDfa<'_> {
+                     }
+                 }
+             }
++            // With four lanes still live after a full prefix, search the
++            // ends of long rows before racing windows over their middles.
++            if !ORDERED && pos == PROBE && dfa.max_pattern_len() <= super::MAX_OVERLAP_PATTERN {
++                for lane in 0..4 {
++                    if bytes[lane].len() >= 2 * PROBE {
++                        let row = ids[lane];
++                        if let Some((state, end)) = dfa.witness_middle(bytes[lane], pos) {
++                            hit(
++                                lane,
++                                row,
++                                dfa,
++                                state,
++                                texts[row].len() - bytes[lane].len() + end,
++                            );
++                        }
++                        bytes[lane] = &[];
++                    }
++                }
++            }
+             for bytes in &mut bytes {
+                 if !bytes.is_empty() {
+                     *bytes = &bytes[pos..];
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index eea92e1..652cce4 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -433,19 +433,38 @@ impl PlainBlocks<'_> {
+ }
+ 
+ impl Dfa {
+-    // Select a suffix containing a witness for the batch drain. Replaying
+-    // at most one pattern width restores both the hit and its row offset.
+-    pub(super) fn witness_suffix<'a>(&self, bytes: &'a [u8], checked: usize) -> &'a [u8] {
++    fn race<const N: usize>(&self, bytes: &[u8], checked: usize) -> Option<(State, usize)> {
+         let overlap = self.max_pattern_len() - 1;
+-        let rest = &bytes[checked.saturating_sub(overlap)..];
+-        let (stride, _) = layout::<LANES>(rest.len(), overlap);
+-        scan_lanes::<LANES, _, _>(self, rest, overlap, |states, step| {
++        let offset = checked.saturating_sub(overlap);
++        let rest = &bytes[offset..];
++        let (stride, _) = layout::<N>(rest.len(), overlap);
++        scan_lanes::<N, _, _>(self, rest, overlap, |states, step| {
+             let lane = states.iter().position(|&s| self.is_match(s)).unwrap();
+-            let start = (lane * stride + step).saturating_sub(overlap);
+-            ControlFlow::Break(&rest[start..])
++            ControlFlow::Break((states[lane], offset + lane * stride + step + 1))
+         })
+         .break_value()
+-        .unwrap_or_default()
++    }
++
++    // Search the final cache line first. Keep the overlap on both
++    // sides so every crossing literal fits in one of the two scans.
++    #[inline(never)]
++    pub(super) fn witness_middle(&self, bytes: &[u8], checked: usize) -> Option<(State, usize)> {
++        let end = bytes.len() - (MAX_OVERLAP_PATTERN - (self.max_pattern_len() - 1));
++        self.race::<SHORT_LANES>(bytes, end)
++            .or_else(|| self.race::<SHORT_LANES>(&bytes[..end], checked))
++    }
++
++    // Select a suffix containing a witness for the batch drain. Replaying
++    // at most one pattern width restores both the hit and its row offset.
++    pub(super) fn witness_suffix<'a>(&self, bytes: &'a [u8], checked: usize) -> &'a [u8] {
++        if self.max_pattern_len() <= MAX_OVERLAP_PATTERN && bytes.len() >= 8 * MAX_OVERLAP_PATTERN {
++            self.witness_middle(bytes, checked)
++        } else {
++            self.race::<LANES>(bytes, checked)
++        }
++        .map_or(&[], |(_, end)| {
++            &bytes[end.saturating_sub(self.max_pattern_len())..]
++        })
+     }
+ }
+ 
+diff --git a/matcher_rs/tests/unit/search/batch.rs b/matcher_rs/tests/unit/search/batch.rs
+index 574609f..c3498cd 100644
+--- a/matcher_rs/tests/unit/search/batch.rs
++++ b/matcher_rs/tests/unit/search/batch.rs
+@@ -213,3 +213,59 @@ fn draining_uneven_rows_preserves_every_end_across_replay() {
+         }
+     }
+ }
++
++#[test]
++fn live_witnesses_keep_row_offsets_across_prefix_middle_and_tail() {
++    for width in [3, 16, 64, 65] {
++        let word = format!("a{}b", "x".repeat(width - 2));
++        let dfa = Dfa::build(&[word.as_str(), "j", "k", "m", "n"], false).unwrap();
++        assert!(!dfa.filtered());
++        let batch = BatchDfa {
++            dfa: &dfa,
++            skip_ascii: false,
++        };
++        for len in [511, 512, 513, 4096, 8193] {
++            let miss = ".".repeat(len);
++            let tail = len - 64;
++            for start in [
++                256 - width,
++                257 - width,
++                256,
++                257,
++                len / 2,
++                tail - 1,
++                tail,
++                tail + 1,
++                len - width,
++            ] {
++                if start + width > len {
++                    continue;
++                }
++                let text = format!("{}{word}{}", &miss[..start], &miss[start + width..]);
++                let docs = [
++                    text.as_str(),
++                    &miss,
++                    &miss,
++                    &text,
++                    &miss,
++                    &text,
++                    &miss,
++                    &text,
++                    &text,
++                    &miss,
++                    &text,
++                ];
++                let mut found = [None; 11];
++                batch.scan::<false>(&docs, |_, row, dfa, state, end| {
++                    assert!(found[row].replace((dfa.longest(state), end)).is_none());
++                    true
++                });
++                assert_eq!(
++                    found,
++                    docs.map(|doc| (doc == text).then_some((0, start + width))),
++                    "width={width} len={len} start={start}",
++                );
++            }
++        }
++    }
++}

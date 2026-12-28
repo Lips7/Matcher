@@ -1,0 +1,118 @@
+diff --git a/matcher_rs/benches/suite/varied.rs b/matcher_rs/benches/suite/varied.rs
+index cf34c82..697d4b6 100644
+--- a/matcher_rs/benches/suite/varied.rs
++++ b/matcher_rs/benches/suite/varied.rs
+@@ -36,6 +36,21 @@ pub(super) fn run(runner: &Runner, suite: &str) {
+         for family in ["literal", "fold", "compound"] {
+             for size in [32, 2048] {
+                 let case = format!("{script}-{family}-{size}");
++                if family == "compound" && size == 32 {
++                    for shape in [
++                        "short-inert",
++                        "short-head",
++                        "short-tail",
++                        "long-inert",
++                        "long-head",
++                        "long-tail",
++                    ] {
++                        let probe = format!("{case}-probe-{shape}");
++                        if runner.selected(suite, &probe) {
++                            measure(runner, suite, &probe, &alphabet, family, size);
++                        }
++                    }
++                }
+                 if runner.selected(suite, &case) {
+                     measure(runner, suite, &case, &alphabet, family, size);
+                 }
+@@ -48,7 +63,8 @@ fn measure(runner: &Runner, suite: &str, case: &str, alphabet: &[char], family:
+     // Name-based seeds keep filters and execution order from changing the inputs.
+     let mut seed = 0xcbf29ce484222325;
+     proof::hash(&mut seed, suite.as_bytes());
+-    proof::hash(&mut seed, case.as_bytes());
++    let (original, probe) = case.split_once("-probe-").unwrap_or((case, ""));
++    proof::hash(&mut seed, original.as_bytes());
+     let (mut dict, mut text) = (Stream(seed), Stream(!seed));
+     let mut rules = Vec::with_capacity(size);
+     let mut examples = Vec::with_capacity(size);
+@@ -99,7 +115,13 @@ fn measure(runner: &Runner, suite: &str, case: &str, alphabet: &[char], family:
+ 
+     let mut documents = Vec::new();
+     for row in 0..24 {
+-        let len = [3, 20, 180][row % 3] + text.pick(3);
++        let len = if probe.is_empty() {
++            [3, 20, 180][row % 3]
++        } else if probe.starts_with("short") {
++            4
++        } else {
++            180
++        } + text.pick(3);
+         let mut words = Vec::new();
+         for i in 0..len {
+             let inject = match row % 4 {
+@@ -114,21 +136,42 @@ fn measure(runner: &Runner, suite: &str, case: &str, alphabet: &[char], family:
+                 text.word(alphabet, 1)
+             });
+         }
+-        documents.push(words.join(" "));
++        let mut doc = words.join(" ");
++        if !probe.is_empty() {
++            doc.make_ascii_lowercase();
++            doc = doc.to_lowercase();
++            if probe.starts_with("short") {
++                doc.truncate(doc.floor_char_boundary(96));
++            }
++            let marker = if case.starts_with("ascii-") {
++                "Q"
++            } else {
++                "Ａ"
++            };
++            if probe.ends_with("head") {
++                doc.insert_str(0, marker);
++            }
++            if probe.ends_with("tail") {
++                doc.push_str(marker);
++            }
++        }
++        documents.push(doc);
+     }
+     let docs: Vec<_> = documents.iter().map(String::as_str).collect();
+     assert_eq!(docs.iter().collect::<HashSet<_>>().len(), docs.len());
+     // Chance substrings are valid. Check the mix as well as all query proofs.
+     let stats = proof::validate(&matcher, &docs);
+-    assert!(
+-        stats.matching_docs < docs.len() && stats.hits > docs.len(),
+-        "{case}"
+-    );
+-    assert!(
+-        docs.iter()
+-            .any(|doc| matcher.find(doc).is_some_and(|m| m.start > doc.len() / 2)),
+-        "{case}"
+-    );
++    if probe.is_empty() {
++        assert!(
++            stats.matching_docs < docs.len() && stats.hits > docs.len(),
++            "{case}"
++        );
++        assert!(
++            docs.iter()
++                .any(|doc| matcher.find(doc).is_some_and(|m| m.start > doc.len() / 2)),
++            "{case}"
++        );
++    }
+     let fingerprint = stats.comparison(digest);
+     runner.build_row(suite, case, ns, fingerprint);
+     runner.serial(suite, case, &matcher, &docs, fingerprint);
+diff --git a/matcher_rs/src/views/mapping/prefix.rs b/matcher_rs/src/views/mapping/prefix.rs
+index ed6ebed..5cedc5f 100644
+--- a/matcher_rs/src/views/mapping/prefix.rs
++++ b/matcher_rs/src/views/mapping/prefix.rs
+@@ -11,7 +11,8 @@ pub(super) fn skip(text: &str, bit: u16) -> usize {
+     debug_assert!(bit.is_power_of_two());
+     let table = &PREFIX[bit.trailing_zeros() as usize];
+     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+-    if std::is_x86_feature_detected!("avx512vbmi")
++    if false
++        && std::is_x86_feature_detected!("avx512vbmi")
+         && std::is_x86_feature_detected!("avx512bw")
+         && std::is_x86_feature_detected!("avx512f")
+     {

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -eu
+cd /workspace/scratch/flow/jreview
+log=../jreview-log
+python3 - <<'PY'
+from pathlib import Path
+src = Path('matcher_rs/examples')
+combined=(src/'review.rs').read_text().split('fn main()')[0]
+combined += 'fn anchors()'+(src/'janchors.rs').read_text().split("fn main()",1)[1]
+combined += r'''
+fn variant_simplification() {
+   let docs=["word001音".repeat(1024)+"z","word001音".repeat(1024)];
+   let raw=vec![r"\btest\b".to_owned()];
+   let mut terms=vec!["foo|bar~v".to_owned()];
+   terms.extend((0..4).map(|i| format!("word{i:03}音&z")));
+   println!("Variant simplification case");
+   compare(&raw,P::VARIANT,&terms,&docs,true);
+   compare(&raw,P::VARIANT,&terms,&docs,false);
+   let terms=vec!["foo~bar".to_owned(),"word001音".to_owned()];
+   println!("Direct simplification case");
+   compare(&raw,P::VARIANT,&terms,&docs,true);
+   compare(&raw,P::VARIANT,&terms,&docs,false);
+}
+fn main() {
+   perf_one(); perf_two(); differential();
+   println!("Anchors");
+   anchors();
+   variant_simplification();
+}
+'''
+(src/'all_probes.rs').write_text(combined)
+PY
+cp matcher_rs/examples/all_probes.rs "$log/"
+cargo run --release -p matcher_rs --example all_probes > "$log/$1_all.log" 2>&1
+tail -10 "$log/$1_all.log"

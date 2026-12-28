@@ -1,0 +1,4 @@
+A/A p90 factors	CPU 1.0295	wall 1.1489
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+edited	7	14	-44.57%	-53.06%	4	0	10
+raw	7	14	-35.50%	-44.91%	4	0	10

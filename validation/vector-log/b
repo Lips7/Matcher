@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch; B=$s/batchlab; v=$s/flow/vector-log
+git diff -- matcher_rs/src >$v/v$1.patch
+$B/build flowv$1 review-target profile >$v/build$1.log 2>&1 || { cat $v/build$1.log; exit 1; }

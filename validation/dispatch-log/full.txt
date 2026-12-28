@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; B=$s/batchlab;F=$s/flow
+cpu=$1
+shift
+for plan in "$@";do
+ case "$plan" in
+   fresh*|confirm*) before=original; after=fencedext; if [[ $plan == *-direct ]];then before=flowhold2;fi;;
+   corpus*direct) before=flowcurrent; after=fenced;;
+   *) before=checked; after=fenced;;
+ esac
+ for i in $(seq 1 160);do if [[ -x $B/profile-$after ]] && ! pgrep -f "^python3 scripts/perf/native_pair.py .* --cpu $cpu " > /dev/null;then break;fi;sleep 2;done
+ sleep 2
+ $F/run "$cpu" "$plan" "$plan-fenced" "$before" "$after" 5 4 2
+done

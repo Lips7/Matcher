@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;B=$s/batchlab; F=$s/flow; . "$s/tool-env"; . "$s/business-results/env";export PYTHONDONTWRITEBYTECODE=1
+cd /workspace/Matcher
+cpu=$1;panel=$2;name=$3;a=$4;b=$5;size=${6:-5};blocks=${7:-4};pairs=${8:-2}
+f=$F/runs/$name
+if [[ $panel == fresh* ]]; then export MATCHER_BENCH_DATA=$F/data;fi
+if [[ $panel == confirm* ]]; then export MATCHER_BENCH_DATA=$F/confirm-log/work/data;fi
+if [[ $panel == diverse* ]]; then export MATCHER_BENCH_DATA=$F/diverse;fi
+if [[ $panel == nonascii* ]]; then export MATCHER_BENCH_DATA=$F/nonascii;fi
+if [[ $panel == bursts* ]]; then export MATCHER_BENCH_DATA=$F/burst-inputs;fi
+if [[ $panel == decoys* ]]; then export MATCHER_BENCH_DATA=$F/decoys;fi
+if [[ $panel == scripts* ]]; then export MATCHER_BENCH_DATA=$F/dense-inputs;fi
+if [[ $panel == outside* ]]; then export MATCHER_BENCH_DATA=$B/outside/data;fi
+if [[ $panel == width* ]]; then export MATCHER_BENCH_DATA=$B/wideinputs;fi
+mapfile -t cells <"$F/plans/$panel.txt"
+echo "$*" >>$F/labels
+python3 scripts/perf/native_pair.py "$B/profile-$a" "$B/profile-$b" "$f.tsv" --cpu "$cpu" --pairs "$pairs" --ms "$size" --blocks "$blocks" "${cells[@]}" > "$f.log"
+echo "$name ${#cells[@]} done"

@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+out=$(dirname "$0")
+measure() {
+ local name=$1 exe=$2 ms=$3
+ shift 3
+ python3 scripts/perf/native_pair.py --cpu 1 --ms "$ms" --blocks 4 --pairs 2 "$out/$exe-base" "$out/$exe-new" "$out/$name.tsv" "$@" | tee "$out/$name.report"
+}
+while [ ! -x "$out/trial-new" ]; do sleep 1; done
+measure ordered trial 1 {raw,edited}/{raw1,raw2,fold1,fold2,veto,miss,empty}/{find_any,is_match}
+while [ ! -x "$out/profile-new" ]; do sleep 1; done
+measure general profile 3 varied/{han,ascii,cyrillic,mixed}-compound-{32,2048}/{is_match,batch_is_match,match_ids_into} corpus-dev/{zh-short-mixed,bank-compound}/{is_match,batch_is_match,match_ids_into}

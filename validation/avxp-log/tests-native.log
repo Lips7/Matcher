@@ -1,0 +1,29 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/flow/avxp/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 12.18s
+     Running unittests src/lib.rs (/workspace/scratch/flow/other-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 21 tests
+test views::mapping::prefix::tests::avx2_stops_on_every_mapped_key ... ok
+test views::mapping::required::tests::all_stage_subsets_preserve_matches_for_generated_inputs ... ok
+test views::mapping::required::tests::compact_romanization_can_match_across_syllables ... ok
+test views::mapping::required::tests::composition_matches_substrings_and_is_associative ... ok
+test views::mapping::required::tests::conservative_astral_and_unsupported_keys ... ok
+test views::mapping::required::tests::real_mapping_examples_and_cross_scalar_matches ... ok
+test views::mapping::tests::ascii_compaction_matches_scalar_for_every_keep_mask_and_tail ... ok
+test views::mapping::tests::ascii_delete_all_masks_and_tails ... ok
+test views::mapping::tests::ascii_delete_matches_scalar_and_preserves_offsets ... ok
+test views::mapping::tests::ascii_delete_reuses_buffer_at_boundaries ... ok
+test views::mapping::tests::contextual_mapping_keys_cover_modifier_and_deletion_overrides ... ok
+test views::mapping::tests::diacritic_only_strips_latin_letters_and_basic_combining_marks ... ok
+test views::mapping::tests::edits_match_scalar_reference_at_block_edges ... ok
+test views::mapping::tests::generated_mask_matches_every_mapping ... ok
+test views::mapping::tests::non_ascii_delete_matches_scalar ... ok
+test views::mapping::tests::prefix_fallback_preserves_edits_and_offsets ... ok
+test views::mapping::tests::prefix_filter_never_skips_a_mapped_scalar ... ok
+test views::mapping::tests::romanize_values_have_space_boundaries ... ok
+test views::mapping::tests::romanize_variants_share_values_with_distinct_spacing ... ok
+test views::mapping::tests::romanized_token_sets_match_only_mapped_words ... ok
+test views::mapping::tests::single_romanized_token_finds_the_first_mapped_span ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 197 filtered out; finished in 2.86s
+

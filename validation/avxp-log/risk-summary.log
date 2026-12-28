@@ -1,0 +1,18 @@
+risk
+A/A p90 +2.21% +4.26%
+group fixtures cells CPU wall lower higher
+                                 all   5  19  +2.35%  +2.13% 0 1
+                      corpus-holdout   2  16  +2.64%  +2.02% 0 1
+                              serial   4  10  +1.85%  +0.49% 0 0
+                               batch   3   9  +3.21%  +4.29% 0 1
+                      zh-short-mixed   1   8  +2.44%  +2.26% 0 0
+                  zh-short-normalize   1   8  +2.85%  +1.79% 0 1
+                      ascii-compound   2   2  +1.39%  +1.43% 0 0
+                              varied   2   2  +1.39%  +1.43% 0 0
+            ascii-compound-long-head   1   1  -0.34%  -0.27% 0 0
+          ascii-compound-short-inert   1   1  +3.15%  +3.16% 0 0
+                                long   1   1  -0.34%  -0.27% 0 0
+                           long-head   1   1  -0.34%  -0.27% 0 0
+                               short   1   1  +3.15%  +3.16% 0 0
+                         short-inert   1   1  +3.15%  +3.16% 0 0
+higher corpus-holdout/zh-short-normalize/batch_find +4.97% +5.06%

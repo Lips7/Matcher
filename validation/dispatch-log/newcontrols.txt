@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; B=$s/batchlab; F=$s/flow
+cpu=$1
+case $cpu in
+ 1) last=corpus-batch-direct; plans=(dispatch confirm corpus-batch-direct);;
+ 2) last=confirm-batch-direct; plans=(fresh-more fresh confirm-batch-direct);;
+ 3) last=confirm-direct; plans=(corpus-direct confirm-direct);;
+esac
+expected=$(wc -l <$F/plans/$last.txt)
+while [[ ! -f $F/runs/$last-fenced.log ]] || [[ $(wc -l <$F/runs/$last-fenced.log) -le $expected ]];do sleep 2;done
+sleep 2
+for plan in "${plans[@]}";do
+ ms=5
+ case "$plan" in
+   dispatch) before=selected; ms=4;;
+   fresh*|confirm*) before=original; if [[ $plan == *-direct ]];then before=flowhold2;fi;;
+   corpus*direct) before=flowcurrent;;
+ esac
+ $F/run "$cpu" "$plan" "$plan-fenced-aa" "$before" "$before" "$ms" 4 2
+done

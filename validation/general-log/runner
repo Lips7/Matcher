@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; l=$s/flow/general-log; b=$s/batchlab
+label=$1; shift
+git diff > "$l/$label.patch"
+"$b"/build "$label" panel-target profile >"$l/$label.build" 2>&1
+python3 scripts/perf/native_pair.py --cpu 3 --ms 9 --blocks 4 "$b"/profile-checked "$b/profile-$label" "$l/$label.tsv" "$@" | tee "$l/$label.report"

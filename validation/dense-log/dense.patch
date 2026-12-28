@@ -1,0 +1,34 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 0ae52c2..8d8c839 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -543,11 +543,29 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let mut cursor = self.cursor();
+         let mut pos = start;
+         let mut resume = start;
++        let mut until = start;
+         while pos < bytes.len() {
+             if cursor.state == 0 && (!REWIND || pos >= resume) {
+                 let Some(skip) = self.candidate(&bytes[pos..]) else {
+                     break;
+                 };
++                // A frequent candidate byte makes repeated prefilter probes
++                // more expensive than independent DFA lanes. At the root
++                // no live prefix crosses pos, even for rewinding filters.
++                if !GENERAL {
++                    let next = pos + skip;
++                    until = until.max(next) + 8;
++                    if until > next + 64
++                        && bytes.len() - pos >= 128
++                        && self.max_pattern_len() <= (bytes.len() - pos) / 8
++                    {
++                        let mid = pos + (bytes.len() - pos) / 2;
++                        if self.candidate(&bytes[mid..mid + 64]).is_some() {
++                            return self.ordered(bytes, pos, &mut visit);
++                        }
++                        until = next;
++                    }
++                }
+                 // Search each byte at most once, even when the chosen
+                 // byte is deep inside a pattern and we must rewind.
+                 resume = pos + skip + 1;

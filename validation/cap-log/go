@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eo pipefail
+s=/workspace/scratch; F=$s/flow;B=$s/batchlab;cd "$F/capped"
+n=$1
+taskset -pc 4 $$ >/dev/null
+. "$s/tool-env"
+python3 "$F/cap-log/patch.py" "$n"
+cargo fmt -p matcher_rs
+git diff >"$F/cap-log/$n.patch"
+"$B/build" "cap$n" review-target profile
+"$F/run" 4 focus "cap$n" shared "cap$n" 4 4 2
+"$F/run" 4 serial "cap$n-serial" checked "cap$n" 5 4 2

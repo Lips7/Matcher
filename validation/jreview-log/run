@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Invoke from an unused detached worktree of 82ca1c2. The example gate
+# deliberately changes build-time behavior in this throwaway tree only.
+if [ "$(git rev-parse HEAD)" != "82ca1c298a3db5f8642e1a8bf6bf3ae60d55d0ad" ] || [ -n "$(git status --porcelain)" ]; then
+    echo "Use a clean worktree at 82ca1c2" >&2
+    exit 1
+fi
+path="$(cd "$(dirname "$0")" && pwd)"
+case "$1" in
+  g5) patch="$path/../logs/shared.patch" ;;
+  *) patch="$path/../general-log/$1.patch" ;;
+esac
+git apply "$patch"
+mkdir -p matcher_rs/examples
+cp "$path/review.rs" "$path/janchors.rs" matcher_rs/examples/
+sed -i '/^fn joint_fold(rules:/a\    if std::env::var_os("JOINT_DISABLE").is_some() { return None; }' matcher_rs/src/compiler/plan.rs
+grep -q JOINT_DISABLE matcher_rs/src/compiler/plan.rs
+export CARGO_BUILD_JOBS=1
+if [ "$1" = g7 ]; then
+    cp "$path/all_probes.rs" matcher_rs/examples/
+    cargo run --release -p matcher_rs --example all_probes
+else
+    cargo run --release -p matcher_rs --example review
+    cargo run --release -p matcher_rs --example janchors
+fi
+if [ "${2:-}" = inject ]; then
+    cp "$path/jrandom.rs" matcher_rs/examples/
+    python3 "$path/force-capacity.py"
+    cargo run -p matcher_rs --example jrandom
+fi

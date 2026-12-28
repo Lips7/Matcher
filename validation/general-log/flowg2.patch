@@ -1,0 +1,163 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 9a3cd86..a417202 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -132,9 +132,11 @@ impl Group {
+                         negative: segment.negative,
+                         guard: sub.guard(),
+                         first_direct,
+-                        allows_gap: rule_meta[rules[segment.local_rule.0]]
+-                            .transform
+-                            .contains(Transform::DELETE),
++                        scope: match rule_meta[rules[segment.local_rule.0]].transform {
++                            Transform::NONE => super::Scope::Raw,
++                            p if p.contains(Transform::DELETE) => super::Scope::Compact,
++                            _ => super::Scope::Transformed,
++                        },
+                     })
+                 });
+                 let first = iter.next().expect("every pattern has a fact owner");
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 463b8e0..38eb8c5 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -96,6 +96,7 @@ pub(super) struct InputViews {
+     reduced: Option<ReducedViews>,
+     // Changes that would invalidate the shared compact scan.
+     join_check: Option<u16>,
++    joint_fold: bool,
+ }
+ 
+ // A guarded match can disappear even when deletion leaves its literal
+@@ -317,6 +318,13 @@ impl InputPlan {
+         let reduced =
+             reduced_groups(false, groups, prior, source, layout).or_else(|| shared_barrier(groups));
+         Self::Identity(Box::new(InputViews {
++            joint_fold: bits == Transform::NORMALIZE.bits()
++                && !merged.literal_only()
++                && rules.iter().zip(parsed).all(|(r, terms)| {
++                    r.transform == Transform::NORMALIZE ||
++                    (r.transform == Transform::NONE && terms.iter().flat_map(|s|s.alternatives.iter())
++                        .all(|t| !crate::views::may_change(&t.literal, Transform::NORMALIZE.bits())))
++                }),
+             join_check: joined_check(&merged, source),
+             bits,
+             merged,
+@@ -409,6 +417,12 @@ impl Compiled {
+         }
+     }
+ 
++    #[inline]
++    pub(crate) fn joint_fold(&self) -> Option<&Group> {
++        let InputPlan::Identity(views) = &self.input else {return None;};
++        views.joint_fold.then_some(&views.merged)
++    }
++
+     #[inline]
+     pub(crate) fn joined_index(&self, text: &str) -> Option<&Group> {
+         let InputPlan::Identity(views) = &self.input else {
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 0b21f63..ff05b1e 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -107,13 +107,16 @@ pub(crate) struct Dictionary {
+     guarded_rules: Option<Vec<Guard>>,
+ }
+ 
++#[derive(Clone,Copy,PartialEq,Eq)]
++pub(crate) enum Scope { Raw, Compact, Transformed }
++
+ pub(crate) struct Evidence {
+     pub fact: usize,
+     pub threshold: u32,
+     pub negative: bool,
+     pub guard: Guard,
+     first_direct: bool,
+-    pub allows_gap: bool,
++    pub scope: Scope,
+ }
+ 
+ #[derive(Clone)]
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6b8be..5c6bf75 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -8,7 +8,7 @@ use std::{
+ use super::{Scratch, stream::Goal};
+ use crate::{
+     Match,
+-    compiler::{Compiled, Group},
++    compiler::{Compiled, Group, Scope},
+     views::{Projected, Transform},
+ };
+ 
+@@ -122,6 +122,9 @@ impl Compiled {
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
++        if let Some(group) = self.joint_fold() {
++            return self.scan_folded(group,text,scratch,goal);
++        }
+         if matches!(goal, Goal::Witness) {
+             if text.len() < crate::search::MIN_BLOCK_BYTES
+                 && let Some(group) = self.witness_index(text)
+@@ -134,6 +137,50 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // A raw subscriber's terms contain no scalar changed by normalization.
++    // Every raw hit is therefore present in the transformed index. Verify its
++    // bytes and any boundaries in the source before accepting it there.
++    #[inline(never)]
++    fn scan_folded(&self, group: &Group, text: &str, scratch: &mut Scratch, goal: Goal) -> ControlFlow<usize,bool> {
++        use crate::syntax::{boundary, UNCONDITIONAL};
++        let view = Transform::NORMALIZE.projected_with(text, &mut scratch.projection);
++        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let witness = matches!(goal, Goal::Witness);
++        scratch.positions.clear();
++        scratch.begin_terms(0);
++        let found = group.index.evidence(&view.text, witness, |pattern, span| {
++            let source = view.original(span.clone());
++            for target in &*group.targets[pattern] {
++                let (haystack, range) = if target.scope == Scope::Raw {
++                    if text[source.clone()] != view.text[span.clone()] { continue; }
++                    (text,&source)
++                } else {
++                    (&*view.text,&span)
++                };
++                if target.guard != UNCONDITIONAL && target.guard & boundary::class(haystack, range) == 0 { continue; }
++                if positions {
++                    if target.threshold == 1 {
++                        scratch.ranges.entry_or_default(target.fact).add((source.start,source.end),source.end);
++                    } else {
++                        scratch.positions.entry_or_default(target.fact).record((source.start,source.end),target.threshold);
++                    }
++                } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
++                    scratch.ids.notify(self,target.fact,witness)?;
++                }
++            }
++            ControlFlow::Continue(())
++        });
++        view.recycle(&mut scratch.projection);
++        found?;
++        for (fact, proof) in scratch.positions.drain() {
++            if let Some(end) = proof.required_end() {
++                let anchor = (proof.first.0, proof.first.1.max(end));
++                scratch.ranges.entry_or_default(fact).add(anchor,end);
++            }
++        }
++        ControlFlow::Continue(true)
++    }
++
+     #[inline(never)]
+     fn joined_views<const WITNESS: bool>(
+         &self,
+@@ -257,7 +304,7 @@ impl Compiled {
+             }
+             let targets = group.targets[pattern]
+                 .iter()
+-                .filter(|t| !gap || t.allows_gap);
++                .filter(|t| !gap || t.scope == Scope::Compact);
+             if !positions {
+                 for target in targets {
+                     scratch.ids.notify(self, target.fact, WITNESS)?;

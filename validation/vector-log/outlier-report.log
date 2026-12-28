@@ -1,0 +1,5 @@
+A/A p90 factors	CPU 1.0315	wall 1.0310
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+batch	1	1	+1.94%	+1.95%	0	0	1
+corpus-dev	1	1	+5.96%	+6.00%	0	0	1
+filter-held	4	4	+6.59%	+6.64%	0	3	1

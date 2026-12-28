@@ -1,0 +1,18 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index 3921c64..d34e15a 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -281,6 +281,13 @@ impl Compiled {
+             let text = best.as_ref().map_or(text, |(prior, _)| {
+                 group.competing_prefix(text, prior.start, prior.end)
+             });
++            if (4 * PREFIX_BYTES..16 * 1024).contains(&text.len())
++                && group.pipeline == Transform::NORMALIZE
++                && !group.single_literal_proof()
++                && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
++            {
++                continue;
++            }
+             if group.pipeline != Transform::NONE
+                 && text.len() >= 16 * 1024
+                 && (!group.single_literal_proof()

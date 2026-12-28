@@ -1,0 +1,14 @@
+from pathlib import Path
+import sys,statistics as st, math
+L=Path(__file__).resolve().parent
+def read(n):
+ return {s[0]:float(s[1][:-1])/100+1 for l in (L/f'{n}.log').read_text().splitlines()[1:] if len(s:=l.split('\t'))>=8}
+runs=list(map(read,sys.argv[1:]))
+gm=lambda x: math.exp(st.mean(map(math.log,x)))
+fmt=lambda x: f'{(x-1)*100:+5.1f}'
+keys=sorted(set().union(*runs))
+print('group',*sys.argv[1:])
+for k in keys:
+ print(k,*[fmt(r[k]) if k in r else ' - ' for r in runs])
+for prefix in ['corpus-dev','corpus-holdout','varied/','varied-holdout','batch/ascii','batch/split','']:
+ print(prefix,*[fmt(gm([v for k,v in r.items() if k.startswith(prefix)])) if any(k.startswith(prefix) for k in r) else '-' for r in runs])

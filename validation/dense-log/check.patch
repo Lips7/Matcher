@@ -1,0 +1,54 @@
+diff --git a/matcher_rs/tests/unit/search/dense.rs b/matcher_rs/tests/unit/search/dense.rs
+index ece0299..ff15f35 100644
+--- a/matcher_rs/tests/unit/search/dense.rs
++++ b/matcher_rs/tests/unit/search/dense.rs
+@@ -355,3 +355,49 @@ fn inherited_heads_mark_original_ids_and_allow_conservative_collisions() {
+     assert!(!dfa.first_starts_earliest(64));
+     assert!(dfa.first_starts_earliest(65));
+ }
++
++#[test]
++fn frequent_candidates_keep_order_and_crossing_matches() {
++    for (words, noise, rewind) in [
++        (["ax", "aax", "aa", "aaxa"], "a_", 0),
++        (["áx", "ááx", "áá", "ááxá"], "á_", 1),
++    ] {
++        let dfa = Dfa::build(&words, false).unwrap();
++        assert!(dfa.filtered());
++        assert_eq!(dfa.rewind, rewind);
++        let reference = aho_corasick::AhoCorasick::new(words).unwrap();
++        // Slide the first real hit through the probes and lane cuts.
++        // The dense tail forces ordered replay with overlapping suffixes.
++        let start = 7;
++        for before in 0..=192 {
++            let mut text = ".".repeat(start);
++            text.push_str(&noise.repeat(before));
++            text.push_str(words[3]);
++            text.push_str(&noise.repeat(192 - before));
++            text.push_str(&words[1].repeat(24));
++            let bytes = text.as_bytes();
++            let expected: Vec<_> = reference
++                .find_overlapping_iter(&bytes[start..])
++                .map(|m| Hit::new(start + m.start(), start + m.end(), m.pattern().as_usize()))
++                .collect();
++            let mut hits = Vec::new();
++            let _: ControlFlow<()> = dfa.occurrences(
++                bytes,
++                start,
++                |_| true,
++                |id, span| {
++                    hits.push(Hit::new(span.start, span.end, id));
++                    ControlFlow::Continue(())
++                },
++            );
++            assert_eq!(hits, expected);
++            assert_eq!(dfa.find(bytes, start), expected.first().copied());
++            assert_eq!(
++                dfa.earliest(bytes, start),
++                expected
++                    .into_iter()
++                    .min_by_key(|h| (h.start, h.end, h.pattern))
++            );
++        }
++    }
++}

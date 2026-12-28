@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; l=$s/flow/general-log; b=$s/batchlab
+export CARGO_TARGET_DIR=$l/debug
+unit=matcher_rs/tests/unit/compiler/input.rs
+cp "$unit" "$l/tests-original"
+trap 'cp "$l/tests-original" "$unit"' EXIT
+cat "$l/random5.rs" >> "$unit"
+cargo test --locked -p matcher_rs --lib > "$l/unit-g5.log" 2>&1
+cp "$l/tests-original" "$unit"
+cargo clippy --locked -p matcher_rs --lib --tests -- -D warnings > "$l/clippy-g5.log" 2>&1

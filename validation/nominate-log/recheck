@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+out=$(dirname "$0")
+measure() {
+ local name=$1 exe=$2 ms=$3
+ shift 3
+ for side in new base; do
+    python3 scripts/perf/native_pair.py --cpu 1 --ms "$ms" --blocks 4 --pairs 2 "$out/$exe-base" "$out/$exe-$side" "$out/$name-$side.tsv" "$@" > "$out/$name-$side.report"
+ done
+ python3 scripts/perf/native_report.py --control "$out/$name-base.tsv" "$out/$name-new.tsv" | tee "$out/$name-summary"
+}
+measure control trial 3 {raw,edited}/{raw1,raw2,fold1,fold2,veto,miss,empty}/{find_any,is_match}
+measure variety profile 4 varied/{han,ascii,cyrillic,mixed}-compound-{32,2048}/{is_match,batch_is_match,match_ids_into} corpus-dev/{zh-short-mixed,bank-compound}/{is_match,batch_is_match,match_ids_into}

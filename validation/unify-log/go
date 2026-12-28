@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eo pipefail
+s=/workspace/scratch; F=$s/flow;B=$s/batchlab;cd "$F/unify"
+n=$1
+taskset -pc 0 $$ >/dev/null
+. "$s/tool-env"
+python3 "$F/unify-log/build.py" "$n"
+cargo fmt -p matcher_rs
+git diff >"$F/unify-log/$n.patch"
+"$B/build" "unify$n" control-target profile
+"$F/run" 0 focus "unify$n" shared "unify$n" 4 4 2
+"$F/run" 0 slower "u$n-slower" checked "unify$n" 6 4 2

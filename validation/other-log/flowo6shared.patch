@@ -1,0 +1,1366 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index 33b4ddb..2d2651d 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -164,6 +164,25 @@ fn main() {
+         }
+         fs::write(out.join(format!("{name}.values")), values).unwrap();
+     }
++    // For each transform, classify the UTF-8 lead byte and the top three
++    // payload bits of its successor. ASCII keys ignore the following byte.
++    let mut prefixes = [[0u8; 256]; u16::BITS as usize];
++    for (code, &keys) in scalar_mask.iter().enumerate().filter(|&(_, m)| *m != 0) {
++        let ch = char::from_u32(code as u32).unwrap();
++        let mut bytes = [0; 4];
++        ch.encode_utf8(&mut bytes);
++        let class = if ch.is_ascii() {
++            u8::MAX
++        } else {
++            1 << ((bytes[1] & 63) >> 3)
++        };
++        for (bit, table) in prefixes.iter_mut().enumerate() {
++            if keys & (1 << bit) != 0 {
++                table[bytes[0] as usize] |= class;
++            }
++        }
++    }
++    fs::write(out.join("transform_prefix.bin"), prefixes.as_flattened()).unwrap();
+     fs::write(
+         out.join("transform_scalar_mask.bin"),
+         scalar_mask
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 9a3cd86..53b2b21 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -98,7 +98,8 @@ impl Group {
+         };
+         // A local anchor plan settles counts, vetoes and positions itself.
+         // Direct-hit shortcuts and joined views still read shared targets.
+-        let direct_majority = !literal_exists && direct_count > rules.len() / 2;
++        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
++        let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
+         let build_targets = !literal_exists
+             && reuse.is_none()
+             && (anchors.is_none() || direct_majority || merge.is_some());
+@@ -132,9 +133,11 @@ impl Group {
+                         negative: segment.negative,
+                         guard: sub.guard(),
+                         first_direct,
+-                        allows_gap: rule_meta[rules[segment.local_rule.0]]
+-                            .transform
+-                            .contains(Transform::DELETE),
++                        scope: match rule_meta[rules[segment.local_rule.0]].transform {
++                            Transform::NONE => super::Scope::Raw,
++                            p if p.contains(Transform::DELETE) => super::Scope::Compact,
++                            _ => super::Scope::Transformed,
++                        },
+                     })
+                 });
+                 let first = iter.next().expect("every pattern has a fact owner");
+@@ -169,7 +172,8 @@ impl Group {
+         }
+         let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
+         const GUARDED_FANOUT: usize = 8;
+-        let guarded_rules = (build_targets
++        let guarded_rules = (!joint
++            && build_targets
+             && literals.len() == 1
+             && segments.len() == rules.len()
+             && posting_count >= GUARDED_FANOUT
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 0b21f63..0687ba8 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -107,13 +107,20 @@ pub(crate) struct Dictionary {
+     guarded_rules: Option<Vec<Guard>>,
+ }
+ 
++#[derive(Clone, Copy, PartialEq, Eq)]
++pub(crate) enum Scope {
++    Raw,
++    Compact,
++    Transformed,
++}
++
+ pub(crate) struct Evidence {
+     pub fact: usize,
+     pub threshold: u32,
+     pub negative: bool,
+     pub guard: Guard,
+     first_direct: bool,
+-    pub allows_gap: bool,
++    pub scope: Scope,
+ }
+ 
+ #[derive(Clone)]
+@@ -372,6 +379,11 @@ impl Compiled {
+             .collect();
+         let evaluation_plan =
+             EvaluationPlan::build(pipelines.len(), &rules, &parsed, literal_exists, has_vetoes);
++        // Preserve the two fact namespaces, but build just one search index.
++        if let EvaluationPlan::JointFold(pipeline) = evaluation_plan {
++            pipelines.clear();
++            pipelines.insert(pipeline, ((0..rules.len()).collect(), false));
++        }
+         let source = RuleInput {
+             rules: &rules,
+             parsed: &parsed,
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 0fd9359..96f0710 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -226,6 +226,18 @@ impl PackedRules {
+         Some(batch)
+     }
+ 
++    pub(crate) fn batch_filter(&self) -> Option<crate::search::BatchFilter<'_>> {
++        use crate::search::BatchFilter;
++        match &self.scan {
++            PlainIndex::Small(f) => Some(BatchFilter::Small(f)),
++            _ => self
++                .windows
++                .as_deref()
++                .filter(|w| w.vectorized())
++                .map(BatchFilter::Pairs),
++        }
++    }
++
+     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
+         if self.remainder.is_some() || !self.derived.is_empty() {
+             return None;
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 697501e..db83bf8 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -20,6 +20,7 @@ pub(super) enum EvaluationPlan {
+     IndependentLiterals,
+     Direct,
+     SingleVeto(Box<str>),
++    JointFold(Transform),
+     General,
+ }
+ 
+@@ -59,6 +60,43 @@ impl ExistencePlan {
+     }
+ }
+ 
++// A guard or alternatives prevent a complete local anchor plan. Otherwise
++// retain the independent groups and their early exits on dense input.
++fn joint_fold(rules: &[CompiledRule], parsed: &[Parsed<'_>]) -> Option<Transform> {
++    let pipeline = rules.iter().find(|r| !r.transform.is_empty())?.transform;
++    if pipeline.spaced()
++        || pipeline.contains(Transform::DELETE)
++        || !parsed.iter().flat_map(|s| s.iter()).any(|segment| {
++            segment.alternatives.len() > 1 || segment.alternatives[0].guard != UNCONDITIONAL
++        })
++    {
++        return None;
++    }
++
++    // Only raw rules need a stability proof. The parser already transformed
++    // the others, and Group::build indexes those bytes without another fold.
++    // Bound the cost of raw verification even on long overlapping runs.
++    let mut raw = false;
++    for (rule, terms) in rules.iter().zip(parsed) {
++        if rule.transform == pipeline {
++            continue;
++        }
++        if rule.transform != Transform::NONE
++            || terms
++                .iter()
++                .flat_map(|s| s.alternatives.iter())
++                .any(|term| {
++                    term.literal.len() > crate::search::MAX_OVERLAP_PATTERN
++                        || crate::views::may_change(&term.literal, pipeline.bits())
++                })
++        {
++            return None;
++        }
++        raw = true;
++    }
++    raw.then_some(pipeline)
++}
++
+ impl EvaluationPlan {
+     pub(super) fn build(
+         group_count: usize,
+@@ -69,6 +107,10 @@ impl EvaluationPlan {
+     ) -> Self {
+         if literal_exists {
+             EvaluationPlan::Literals
++        } else if group_count == 2
++            && let Some(pipeline) = joint_fold(rules, parsed)
++        {
++            EvaluationPlan::JointFold(pipeline)
+         } else if group_count == 1 && !has_vetoes {
+             EvaluationPlan::Direct
+         } else if let [rule] = rules
+@@ -161,6 +203,11 @@ impl Group {
+ }
+ 
+ impl Compiled {
++    #[inline]
++    pub(crate) fn joint_fold(&self) -> Option<&Group> {
++        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
++    }
++
+     #[inline]
+     pub(crate) fn deferred_veto(&self, text: &str) -> Option<&str> {
+         match &self.evaluation_plan {
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index ce334e3..5cfc94a 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -65,7 +65,7 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+ }
+ 
+ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+-    let Some((_, batch)) = eligible::<0>(texts, compiled) else {
++    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(
+             texts,
+             output,
+@@ -73,14 +73,19 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    batch.exists(texts, output, || rules.batch_filter());
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+     let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
+     };
+-    batch.first(texts, output, |pattern| Some(rules.id(pattern)));
++    batch.first(
++        texts,
++        output,
++        || rules.batch_filter(),
++        |pattern| Some(rules.id(pattern)),
++    );
+ }
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6b8be..7f19855 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -8,7 +8,7 @@ use std::{
+ use super::{Scratch, stream::Goal};
+ use crate::{
+     Match,
+-    compiler::{Compiled, Group},
++    compiler::{Compiled, Evidence, Group, Scope},
+     views::{Projected, Transform},
+ };
+ 
+@@ -122,6 +122,9 @@ impl Compiled {
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
++        if let Some(group) = self.joint_fold() {
++            return self.scan_folded(group, text, scratch, goal);
++        }
+         if matches!(goal, Goal::Witness) {
+             if text.len() < crate::search::MIN_BLOCK_BYTES
+                 && let Some(group) = self.witness_index(text)
+@@ -134,6 +137,80 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // Scalar folds concatenate replacements. Every raw hit therefore
++    // survives in the transformed input. Verify its bytes and any boundaries
++    // in the source to reject extra hits created by folds and deletions.
++    #[inline(never)]
++    fn scan_folded(
++        &self,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++        goal: Goal,
++    ) -> ControlFlow<usize, bool> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let witness = matches!(goal, Goal::Witness);
++        // A prefix may settle a positive witness. Unresolved counts and
++        // vetoes restart from scratch to include terms crossing the cut.
++        const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
++        let mut prefix = witness && text.len() >= 2 * PREFIX;
++        loop {
++            let input = if prefix {
++                &text[..text.floor_char_boundary(PREFIX)]
++            } else {
++                text
++            };
++            let transform =
++                if !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits()) {
++                    Transform::NONE
++                } else {
++                    group.pipeline
++                };
++            let view = transform.projected_with(input, &mut scratch.projection);
++            scratch.positions.clear();
++            scratch.begin_terms(0);
++            let found = group.index.evidence(&view.text, witness, |pattern, span| {
++                let source = view.original(span.clone());
++                for target in &*group.targets[pattern] {
++                    let (haystack, range) = if target.scope == Scope::Raw {
++                        if matches!(view.text, Cow::Owned(_))
++                            && text[source.clone()] != view.text[span.clone()]
++                        {
++                            continue;
++                        }
++                        (text, &source)
++                    } else {
++                        (&*view.text, &span)
++                    };
++                    // A right boundary at the cut is not conclusive.
++                    if target.guard != UNCONDITIONAL
++                        && ((prefix && range.end == haystack.len())
++                            || target.guard & boundary::class(haystack, range) == 0)
++                    {
++                        continue;
++                    }
++                    if positions {
++                        scratch.record_position(target, &source);
++                    } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
++                    {
++                        scratch.ids.notify(self, target.fact, witness)?;
++                    }
++                }
++                ControlFlow::Continue(())
++            });
++            view.recycle(&mut scratch.projection);
++            found?;
++            if !prefix {
++                break;
++            }
++            scratch.ids.clear();
++            prefix = false;
++        }
++        scratch.finish_positions();
++        ControlFlow::Continue(true)
++    }
++
+     #[inline(never)]
+     fn joined_views<const WITNESS: bool>(
+         &self,
+@@ -257,7 +334,7 @@ impl Compiled {
+             }
+             let targets = group.targets[pattern]
+                 .iter()
+-                .filter(|t| !gap || t.allows_gap);
++                .filter(|t| !gap || t.scope == Scope::Compact);
+             if !positions {
+                 for target in targets {
+                     scratch.ids.notify(self, target.fact, WITNESS)?;
+@@ -579,19 +656,7 @@ impl Compiled {
+                 }
+                 let source =
+                     source.get_or_insert_with(|| view.original(span.clone(), &mut resolve));
+-                // At threshold one each occurrence is a complete
+-                // interval. Counts above one cannot span views.
+-                let crossed = if segment.threshold == 1 {
+-                    let bound = scratch.ranges.entry_or_default(segment.fact);
+-                    let first = bound.end == usize::MAX;
+-                    bound.add((source.start, source.end), source.end);
+-                    first
+-                } else {
+-                    scratch
+-                        .positions
+-                        .entry_or_default(segment.fact)
+-                        .record((source.start, source.end), segment.threshold)
+-                };
++                let crossed = scratch.record_position(segment, source);
+                 if direct && crossed {
+                     remaining -= 1;
+                     if remaining == 0 {
+@@ -616,14 +681,35 @@ impl Compiled {
+                 return ControlFlow::Break(());
+             }
+         }
+-        for (fact, proof) in scratch.positions.drain() {
++        scratch.finish_positions();
++        ControlFlow::Continue(())
++    }
++}
++
++impl Scratch {
++    fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
++        // At threshold one each occurrence is a complete
++        // interval. Counts above one cannot span views.
++        if segment.threshold == 1 {
++            let bound = self.ranges.entry_or_default(segment.fact);
++            let first = bound.end == usize::MAX;
++            bound.add((source.start, source.end), source.end);
++            first
++        } else {
++            self.positions
++                .entry_or_default(segment.fact)
++                .record((source.start, source.end), segment.threshold)
++        }
++    }
++
++    fn finish_positions(&mut self) {
++        for (fact, proof) in self.positions.drain() {
+             let Some(end) = proof.required_end() else {
+                 continue;
+             };
+             let anchor = (proof.first.0, proof.first.1.max(end));
+-            scratch.ranges.entry_or_default(fact).add(anchor, end);
++            self.ranges.entry_or_default(fact).add(anchor, end);
+         }
+-        ControlFlow::Continue(())
+     }
+ }
+ 
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index cb2418c..e146458 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -25,6 +25,20 @@ pub(crate) enum BatchAction {
+     Retire,
+ }
+ 
++pub(crate) enum BatchFilter<'a> {
++    Small(&'a super::Filter),
++    Pairs(&'a super::Windows),
++}
++
++impl BatchFilter<'_> {
++    fn skip(&self, bytes: &[u8]) -> usize {
++        match self {
++            Self::Small(f) => f.skip(bytes),
++            Self::Pairs(w) => w.skip(bytes),
++        }
++    }
++}
++
+ pub(crate) struct BatchDfa<'a> {
+     dfa: &'a Dfa,
+     skip_ascii: bool,
+@@ -44,12 +58,32 @@ impl Index {
+ // a row among independent lanes. After a full pattern width any live
+ // prefix starts in this slice, so the parallel scan can restart here.
+ #[inline(never)]
+-fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
+-    let probe = dfa.max_pattern_len().max(super::MAX_OVERLAP_PATTERN);
++fn prepare_witnesses<'a>(
++    dfa: &Dfa,
++    select: impl Fn() -> Option<BatchFilter<'a>>,
++    cursors: &mut [Cursor<'_, false>; 4],
++    bytes: &mut [&[u8]; 4],
++) {
++    // Only the drain needs this information. Keep the four-row loop
++    // independent of the filter, including batches of early hits.
++    let filter = std::cell::OnceCell::new();
++    let minimum = dfa.max_pattern_len().max(super::MAX_OVERLAP_PATTERN);
+     'row: for (cursor, rest) in cursors.iter_mut().zip(bytes) {
+-        if !dfa.can_split(rest.len().saturating_sub(probe)) {
++        if !dfa.can_split(rest.len().saturating_sub(minimum)) {
+             continue;
+         }
++        // Long suffixes can race independent windows. When using a
++        // vector filter, keep the short probe used for single witnesses.
++        let use_filter = if rest.len() < MIN_BLOCK_BYTES {
++            filter.get_or_init(&select).as_ref()
++        } else {
++            None
++        };
++        let probe = if use_filter.is_some() {
++            dfa.max_pattern_len().max(16)
++        } else {
++            minimum
++        };
+         for (i, &b) in rest[..probe].iter().enumerate() {
+             let mut next = *cursor;
+             if dfa.is_match(next.advance(b)) {
+@@ -59,7 +93,16 @@ fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mu
+             *cursor = next;
+         }
+         cursor.reset();
+-        *rest = dfa.witness_suffix(rest, probe);
++        // Preserve every possible crossing start. The filter only
++        // skips starts already ruled out, leaving any partial SIMD
++        // block and the first candidate to the DFA.
++        let tail = &rest[probe - (dfa.max_pattern_len() - 1)..];
++        let tail = &tail[use_filter.map_or(0, |filter| filter.skip(tail))..];
++        *rest = if dfa.can_split(tail.len()) {
++            dfa.witness_suffix(tail, 0)
++        } else {
++            tail
++        };
+     }
+ }
+ 
+@@ -83,14 +126,36 @@ impl BatchDfa<'_> {
+     // only while a longer literal could still beat the best start. Packed
+     // literals are unique, so equal ranges cannot have competing IDs.
+     pub(crate) fn earliest(&self, texts: &[&str], mut emit: impl FnMut(usize, Hit)) {
+-        self.scan::<true>(texts, |_, row, dfa, state, end| {
+-            emit(row, dfa.refine(texts[row].as_bytes(), state, end));
++        self.scan::<true>(
++            texts,
++            || None,
++            |_, row, dfa, state, end| {
++                emit(row, dfa.refine(texts[row].as_bytes(), state, end));
++                true
++            },
++        );
++    }
++
++    pub(crate) fn exists<'a>(
++        &self,
++        texts: &[&str],
++        output: &mut [bool],
++        filter: impl Fn() -> Option<BatchFilter<'a>>,
++    ) {
++        self.scan::<false>(texts, filter, |_, id, _, _, _| {
++            output[id] = true;
+             true
+         });
+     }
+ 
+-    pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+-        self.scan::<false>(texts, |_, id, dfa, state, _| {
++    pub(crate) fn first<'a, T>(
++        &self,
++        texts: &[&str],
++        output: &mut [T],
++        filter: impl Fn() -> Option<BatchFilter<'a>>,
++        result: impl Fn(usize) -> T,
++    ) {
++        self.scan::<false>(texts, filter, |_, id, dfa, state, _| {
+             output[id] = result(dfa.longest(state));
+             true
+         });
+@@ -102,27 +167,32 @@ impl BatchDfa<'_> {
+         texts: &[&str],
+         mut emit: impl FnMut(usize, usize, usize, usize, usize) -> BatchAction,
+     ) {
+-        self.scan::<true>(texts, |lane, id, dfa, state, end| {
+-            for pattern in dfa.outputs(state) {
+-                match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
+-                    BatchAction::Continue => {}
+-                    // A pattern's suffix chain is fixed. Its first delivery
+-                    // in this document already covered every shorter suffix.
+-                    BatchAction::SkipSuffixes => break,
+-                    BatchAction::Retire => return true,
++        self.scan::<true>(
++            texts,
++            || None,
++            |lane, id, dfa, state, end| {
++                for pattern in dfa.outputs(state) {
++                    match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
++                        BatchAction::Continue => {}
++                        // A pattern's suffix chain is fixed. Its first delivery
++                        // in this document already covered every shorter suffix.
++                        BatchAction::SkipSuffixes => break,
++                        BatchAction::Retire => return true,
++                    }
+                 }
+-            }
+-            false
+-        });
++                false
++            },
++        );
+     }
+ 
+     // Refill a lane when its document ends or its visitor retires it. A short
+     // final group drains independently, preserving the state already consumed.
+     // Isolate the four transition chains from the caller's live registers.
+     #[inline(never)]
+-    fn scan<const ORDERED: bool>(
++    fn scan<'a, const ORDERED: bool>(
+         &self,
+         texts: &[&str],
++        filter: impl Fn() -> Option<BatchFilter<'a>>,
+         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
+     ) {
+         let dfa = self.dfa;
+@@ -153,7 +223,7 @@ impl BatchDfa<'_> {
+                     bytes[lane] = text;
+                 } else {
+                     if !ORDERED {
+-                        prepare_witnesses(dfa, &mut cursors, &mut bytes);
++                        prepare_witnesses(dfa, filter, &mut cursors, &mut bytes);
+                     }
+                     for (j, mut cursor) in cursors.into_iter().enumerate() {
+                         if ORDERED && dfa.can_split(bytes[j].len()) {
+@@ -187,6 +257,9 @@ impl BatchDfa<'_> {
+             }
+             let [a, b, c, d] = bytes;
+             let len = a.len().min(b.len()).min(c.len()).min(d.len());
++            // Give each lane a short prefix to finish early.
++            const PROBE: usize = 4 * super::MAX_OVERLAP_PATTERN;
++            let len = if ORDERED { len } else { len.min(PROBE) };
+             let mut pos = 0;
+             while pos < len {
+                 let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
+@@ -212,6 +285,30 @@ impl BatchDfa<'_> {
+                     }
+                 }
+             }
++            // If a full probe ran between refills, finish longer rows
++            // independently. The overlap for any live prefix lies within
++            // this probe. Smaller rows retain their current cursor.
++            // Warming both groups of four windows must cost no more
++            // than the probe already scanned, and at most 1/8 of a row.
++            const WINDOWS: usize = 2 * 4;
++            if !ORDERED && pos == PROBE && dfa.max_pattern_len() <= PROBE / WINDOWS {
++                let minimum = (2 * PROBE).max(8 * WINDOWS * dfa.max_pattern_len());
++                for lane in 0..4 {
++                    if bytes[lane].len() >= minimum {
++                        let row = ids[lane];
++                        if let Some((state, end)) = dfa.witness_middle(bytes[lane], pos) {
++                            hit(
++                                lane,
++                                row,
++                                dfa,
++                                state,
++                                texts[row].len() - bytes[lane].len() + end,
++                            );
++                        }
++                        bytes[lane] = &[];
++                    }
++                }
++            }
+             for bytes in &mut bytes {
+                 if !bytes.is_empty() {
+                     *bytes = &bytes[pos..];
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 86395a1..109e6a9 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -38,6 +38,15 @@ impl Filter {
+         }))
+     }
+ 
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        match self
++            .backend
++            .scan(&self.tables, bytes, |at, _| ControlFlow::Break(at))
++        {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => pos,
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.backend
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index eea92e1..ad0e2aa 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -433,19 +433,34 @@ impl PlainBlocks<'_> {
+ }
+ 
+ impl Dfa {
+-    // Select a suffix containing a witness for the batch drain. Replaying
+-    // at most one pattern width restores both the hit and its row offset.
+-    pub(super) fn witness_suffix<'a>(&self, bytes: &'a [u8], checked: usize) -> &'a [u8] {
++    fn race<const N: usize>(&self, bytes: &[u8], checked: usize) -> Option<(State, usize)> {
+         let overlap = self.max_pattern_len() - 1;
+-        let rest = &bytes[checked.saturating_sub(overlap)..];
+-        let (stride, _) = layout::<LANES>(rest.len(), overlap);
+-        scan_lanes::<LANES, _, _>(self, rest, overlap, |states, step| {
++        let offset = checked.saturating_sub(overlap);
++        let rest = &bytes[offset..];
++        let (stride, _) = layout::<N>(rest.len(), overlap);
++        scan_lanes::<N, _, _>(self, rest, overlap, |states, step| {
+             let lane = states.iter().position(|&s| self.is_match(s)).unwrap();
+-            let start = (lane * stride + step).saturating_sub(overlap);
+-            ControlFlow::Break(&rest[start..])
++            ControlFlow::Break((states[lane], offset + lane * stride + step + 1))
+         })
+         .break_value()
+-        .unwrap_or_default()
++    }
++
++    // Search the final cache line first. Keep the overlap on both
++    // sides so every crossing literal fits in one of the two scans.
++    #[inline(never)]
++    pub(super) fn witness_middle(&self, bytes: &[u8], checked: usize) -> Option<(State, usize)> {
++        let tail = bytes.len() - MAX_OVERLAP_PATTERN;
++        let end = tail + (self.max_pattern_len() - 1);
++        self.race::<SHORT_LANES>(bytes, end)
++            .or_else(|| self.race::<SHORT_LANES>(&bytes[..end], checked))
++    }
++
++    // Select a suffix containing a witness for the batch drain. Replaying
++    // at most one pattern width restores both the hit and its row offset.
++    pub(super) fn witness_suffix<'a>(&self, bytes: &'a [u8], checked: usize) -> &'a [u8] {
++        self.race::<LANES>(bytes, checked).map_or(&[], |(_, end)| {
++            &bytes[end.saturating_sub(self.max_pattern_len())..]
++        })
+     }
+ }
+ 
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 976e99d..0a252fd 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -21,7 +21,7 @@ mod start;
+ mod window;
+ mod xor;
+ use backend::Backend;
+-pub(crate) use batch::{BatchAction, BatchDfa};
++pub(crate) use batch::{BatchAction, BatchDfa, BatchFilter};
+ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 830d022..de8c1d1 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -155,6 +155,21 @@ impl Windows {
+         Some(index)
+     }
+ 
++    // A later anchor may belong to a literal starting up to max_offset
++    // bytes earlier. Leave that prefix to the DFA.
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        use std::ops::ControlFlow;
++        let Some(p) = &self.pairs else { return 0 };
++        match p
++            .backend
++            .scan(&p.tables, bytes, |at, _| ControlFlow::Break(at))
++        {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => {
++                pos.saturating_sub(self.max_offset)
++            }
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.pairs.as_ref().is_some_and(|p| {
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 375321b..b859ee2 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -164,8 +164,23 @@ fn scalar_mask(ch: char) -> u16 {
+     u16::from_le_bytes(SCALAR_MASK[ch as usize])
+ }
+ 
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++mod prefix;
++
++// Keep all untested scalars, including those beyond a dense block.
++#[inline]
++fn untested(text: &str, _bits: u16) -> &str {
++    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++    if text.len() >= 128 && _bits.is_power_of_two() {
++        return &text[prefix::skip(text, _bits)..];
++    }
++    text
++}
++
+ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+-    text.chars().any(|ch| scalar_mask(ch) & bits != 0)
++    untested(text, bits)
++        .chars()
++        .any(|ch| scalar_mask(ch) & bits != 0)
+ }
+ 
+ // Scalar folds and projected edits consume the same ordered mappings.
+@@ -478,15 +493,14 @@ pub(super) fn edits<'a>(
+     } else {
+         (0, text.len())
+     };
+-    // Each skipped block is ASCII, so both offsets are UTF-8 boundaries.
+-    text[left..right]
+-        .char_indices()
+-        .filter_map(move |(start, ch)| {
+-            let start = left + start;
+-            stage
+-                .replacement(ch)
+-                .map(|value| (start, start + ch.len_utf8(), value))
+-        })
++    let rest = untested(&text[left..right], stage.keys.bits());
++    let left = right - rest.len();
++    rest.char_indices().filter_map(move |(start, ch)| {
++        let start = left + start;
++        stage
++            .replacement(ch)
++            .map(|value| (start, start + ch.len_utf8(), value))
++    })
+ }
+ 
+ pub(super) fn transform_with(
+diff --git a/matcher_rs/src/views/mapping/prefix.rs b/matcher_rs/src/views/mapping/prefix.rs
+new file mode 100644
+index 0000000..d7d9482
+--- /dev/null
++++ b/matcher_rs/src/views/mapping/prefix.rs
+@@ -0,0 +1,79 @@
++//! Skip a prefix with no mapped scalars before entering the ordinary walk.
++#[cfg(target_arch = "x86")]
++use std::arch::x86::*;
++#[cfg(target_arch = "x86_64")]
++use std::arch::x86_64::*;
++
++pub(super) fn skip(text: &str, bit: u16) -> usize {
++    debug_assert!(bit.is_power_of_two());
++    if std::is_x86_feature_detected!("avx512vbmi")
++        && std::is_x86_feature_detected!("avx512bw")
++        && std::is_x86_feature_detected!("avx512f")
++    {
++        // SAFETY: the CPU supports this scanner.
++        return unsafe { scan(text, bit) };
++    }
++    0
++}
++
++#[target_feature(enable = "avx512vbmi,avx512bw,avx512f")]
++unsafe fn scan(text: &str, bit: u16) -> usize {
++    const PREFIX: &[[u8; 256]] = include_bytes!(concat!(env!("OUT_DIR"), "/transform_prefix.bin"))
++        .as_chunks::<256>()
++        .0;
++    const CLASS: [u8; 64] = {
++        let mut row = [0; 64];
++        let mut i = 0;
++        while i < 64 {
++            row[i] = 1 << (i / 8);
++            i += 1;
++        }
++        row
++    };
++    let table = &PREFIX[bit.trailing_zeros() as usize];
++    // SAFETY: each vector lies fully within the indicated table.
++    let (lo, hi, lead, classes) = unsafe {
++        let p = table.as_ptr();
++        (
++            _mm512_loadu_si512(p.cast()),
++            _mm512_loadu_si512(p.add(64).cast()),
++            _mm512_loadu_si512(p.add(192).cast()),
++            _mm512_loadu_si512(CLASS.as_ptr().cast()),
++        )
++    };
++    let mut base = 0;
++    while let Some(block) = text.as_bytes()[base..].first_chunk::<65>() {
++        // SAFETY: the 65-byte block includes both unaligned loads.
++        let (a, b) = unsafe {
++            let p = block.as_ptr();
++            (
++                _mm512_loadu_si512(p.cast()),
++                _mm512_loadu_si512(p.add(1).cast()),
++            )
++        };
++        let ascii = _mm512_permutex2var_epi8(lo, a, hi);
++        let non_ascii = _mm512_permutexvar_epi8(a, lead);
++        let class = _mm512_permutexvar_epi8(b, classes);
++        // The continuation byte range 0x80..0xbf cannot start a scalar.
++        let first = _mm512_mask_mov_epi8(
++            ascii,
++            _mm512_movepi8_mask(a),
++            _mm512_maskz_mov_epi8(_mm512_cmpge_epu8_mask(a, _mm512_set1_epi8(-64)), non_ascii),
++        );
++        let mut pending = _mm512_test_epi8_mask(first, class);
++        if pending.count_ones() > 8 {
++            break;
++        }
++        while pending != 0 {
++            let start = base + pending.trailing_zeros() as usize;
++            let ch = text[start..].chars().next().unwrap();
++            if super::scalar_mask(ch) & bit != 0 {
++                return start;
++            }
++            pending &= pending - 1;
++        }
++        base += 64;
++    }
++    // Every lead before base was checked, including a straddling scalar.
++    text.ceil_char_boundary(base)
++}
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 2977f1a..6955a78 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -441,3 +441,196 @@ fn shared_normalization_check_preserves_prefixes_and_ties() {
+     Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+     assert_eq!(actual, cases.map(|s| snapshot(&m, s)));
+ }
++
++#[test]
++fn joint_fold_keeps_raw_guards_counts_and_vetoes_on_the_source() {
++    // Same spelling and different scopes. Fullwidth letters and ligatures
++    // generate extra hits. The trademark sign also changes adjacent guards.
++    let rules = [
++        r"\bab\b",
++        r"\bffi\b|fi",
++        "ff|f{2,3}~v",
++        "ab&ff~bad",
++        "aa{2,}",
++        "aa|aaa{2,4}",
++        "s{2}",
++        "ab~v",
++        "秋&星~雨",
++        "秋|星{2,}",
++        "x~a",
++    ];
++    let matcher = |scopes: &[P]| {
++        let mut b = Matcher::builder();
++        for &scope in scopes {
++            for (id, &expr) in rules.iter().enumerate() {
++                b = b.add_expression(
++                    2 * id as u32 + u32::from(scope == P::NORMALIZE),
++                    scope,
++                    expr,
++                );
++            }
++        }
++        b.build().unwrap()
++    };
++    let combined = matcher(&[P::NONE, P::NORMALIZE]);
++    assert!(combined.compiled.joint_fold().is_some());
++    let raw = matcher(&[P::NONE]);
++    let folded = matcher(&[P::NORMALIZE]);
++    let mut docs = vec![String::new()];
++    for pad in [0, 123, 125, 126, 127, 128, 129, 255, 4096] {
++        for term in [
++            "abz",
++            "ＡＢz",
++            "™ab",
++            "ab™",
++            "abﬃ",
++            "ﬃ ffi",
++            "ﬀff",
++            "ffＶ",
++            "fﬀf",
++            "ß",
++            "aＡaa",
++            "aaa",
++            "ＡＢ ff BAD",
++            "ab ff ＢＡＤ",
++            "秋星雨",
++            "星 秋",
++            "a\u{301}b",
++            "ßss",
++            "xＡ",
++            "ab",
++            "AB",
++            "abＶ",
++        ] {
++            docs.push(format!("{}{term}{}", " ".repeat(pad), " ".repeat(260)));
++        }
++    }
++    let docs: Vec<_> = docs.iter().map(String::as_str).collect();
++    let existence = combined.batch_is_match(&docs);
++    let witnesses = combined.batch_find_any(&docs);
++    let first = combined.batch_find(&docs);
++    let mut ids = combined.batch_match_ids(&docs);
++    let mut ranges = combined.batch_find_all(&docs);
++    let (mut id_rows, mut range_rows) = (vec![], vec![]);
++    combined.batch_match_ids_into(&docs, &mut id_rows);
++    combined.batch_find_all_into(&docs, &mut range_rows);
++    assert_eq!(ids, id_rows);
++    assert_eq!(ranges, range_rows);
++    for (i, &text) in docs.iter().enumerate() {
++        let mut expected = raw.find_all(text);
++        expected.extend(folded.find_all(text));
++        expected.sort_by_key(|hit| hit.id);
++        assert_eq!(checked_positions(&combined, text), expected, "{text:?}");
++        assert_eq!(existence[i], !expected.is_empty());
++        assert_eq!(first[i], combined.find(text));
++        ranges[i].sort_by_key(|hit| hit.id);
++        ids[i].sort_unstable();
++        assert_eq!(ranges[i], expected);
++        assert!(ids[i].iter().copied().eq(expected.iter().map(|hit| hit.id)));
++        assert_eq!(witnesses[i].is_some(), existence[i]);
++        assert!(witnesses[i].is_none_or(|id| ids[i].contains(&id)));
++    }
++}
++
++#[test]
++fn joint_fold_rejects_unstable_raw_alternatives_and_vetoes() {
++    for term in [r"\bab\b|ＡＢ", r"\bab\b~ＢＡＤ", "a|B{2,}"] {
++        let m = Matcher::builder()
++            .add_expression(1, P::NONE, term)
++            .add_expression(2, P::NORMALIZE, r"\bffi\b")
++            .build()
++            .unwrap();
++        assert!(m.compiled.joint_fold().is_none());
++    }
++}
++
++#[test]
++fn joint_fold_restarts_counts_and_defers_guards_at_witness_cuts() {
++    let m = Matcher::builder()
++        .add_expression(1, P::NONE, r"\bab\b")
++        .add_expression(2, P::NORMALIZE, r"\bcd\b")
++        .add_expression(3, P::NORMALIZE, r"ef{2,}")
++        .add_expression(4, P::NONE, "gh~z")
++        .build()
++        .unwrap();
++    assert!(m.compiled.joint_fold().is_some());
++    for (term, expected) in [
++        ("abz", None),
++        ("CDz", None),
++        ("EF", None),
++        ("gh", None),
++        ("CD!", Some(2)),
++        ("ab!", Some(1)),
++        ("EFef", Some(3)),
++    ] {
++        let text = format!("{}{term}{}z", " ".repeat(126), " ".repeat(256));
++        assert_eq!(m.find_any(&text), expected);
++        assert_eq!(m.batch_is_match(&[&text]), [expected.is_some()]);
++        assert_eq!(m.find(&text).map(|hit| hit.id), expected);
++    }
++}
++
++#[test]
++fn joint_fold_matches_independent_scalar_pipelines() {
++    for (pipeline, key, generated) in [
++        (P::DIACRITIC, "cafe", "cafe\u{301}"),
++        (P::CONFUSABLE, "cat", "cаt"),
++        (P::DIGIT, "12", "⑴②"),
++        (P::VARIANT, "国", "國"),
++        (P::NORMALIZE, "ss", "ß"),
++        (P::NORMALIZE | P::DIACRITIC, "cafe", "ＣＡＦÉ"),
++        (P::NORMALIZE | P::VARIANT | P::DIGIT, "见1", "⾒⑴"),
++        (P::ROMANIZE_COMPACT, "xian", "西安"),
++    ] {
++        let transformed = pipeline.apply(generated);
++        assert_eq!(transformed, key);
++        assert_eq!(pipeline.apply(&transformed), key);
++        let build = |scopes: &[P]| {
++            let mut b = Matcher::builder();
++            for &scope in scopes {
++                let i = u32::from(scope == pipeline);
++                b = b
++                    .add_expression(i, scope, format!(r"\b{key}\b"))
++                    .add_expression(i + 2, scope, format!("{key}{{2,}}~stop"));
++                if scope == pipeline {
++                    b = b.add_expression(i + 4, scope, format!(r"\b{generated}\b&ok"));
++                }
++            }
++            b.build().unwrap()
++        };
++        // The generated spelling changes under the pipeline, so omit that
++        // alternative on the raw side to keep it eligible for the joint index.
++        let combined = build(&[P::NONE, pipeline]);
++        assert!(combined.compiled.joint_fold().is_some(), "{pipeline:?}");
++        let raw = build(&[P::NONE]);
++        let folded = build(&[pipeline]);
++        for text in [
++            format!("{generated} {generated} ok"),
++            format!("{key} {generated}"),
++            format!("{key} {key} stop"),
++            format!("{key}\u{301}a {key}\u{301}{key}"),
++            format!("{} {generated} ok {key}", " ".repeat(126)),
++        ] {
++            let mut expected = raw.find_all(&text);
++            expected.extend(folded.find_all(&text));
++            expected.sort_by_key(|hit| hit.id);
++            assert_eq!(
++                checked_positions(&combined, &text),
++                expected,
++                "{pipeline:?}: {text}"
++            );
++        }
++    }
++}
++
++#[test]
++fn joint_fold_excludes_token_spacing_and_companion_views() {
++    for flags in [P::ROMANIZE, P::EMOJI, P::NORMALIZE | P::DELETE] {
++        let m = Matcher::builder()
++            .add_expression(1, P::NONE, r"\bword\b")
++            .add_expression(2, flags, r"\bword\b&ok")
++            .build()
++            .unwrap();
++        assert!(m.compiled.joint_fold().is_none());
++    }
++}
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index e473985..76971fa 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -175,3 +175,48 @@ fn a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan() {
+     let short = ["abcd"; 16];
+     assert!(rules.exhaustive_batch_dfa(&short).is_some());
+ }
++
++#[test]
++fn filtered_witness_drain_preserves_crossing_matches_and_short_tails() {
++    for n in [8, 24] {
++        let mut words: Vec<String> = [
++            "abcd猫",
++            "abcd猫虎",
++            "xλ💕",
++            "xyz",
++            "abcdefghijls",
++            "abcdefghiory",
++        ]
++        .into_iter()
++        .map(str::to_owned)
++        .collect();
++        words.extend((words.len()..n).map(|i| format!("{}mark{i}", (b'a' + i as u8) as char)));
++        let matcher = words
++            .iter()
++            .enumerate()
++            .fold(Matcher::builder(), |b, (i, w)| {
++                b.add_literal(i as u32, Transform::NONE, w.as_str())
++            })
++            .build()
++            .unwrap();
++        let rules = matcher.compiled.plain_rules().unwrap();
++        assert!(rules.batch_dfa().is_some());
++        for len in [128, 192, 385, 513, 4096] {
++            let padding = "#".repeat(len);
++            for needle in ["abcd猫虎", "xλ💕", "xyz", "abcdefghiory", "abcdefghi#ry"] {
++                for at in (0..=100).chain(len - 20..=len) {
++                    let text = format!("{}{needle}{}", &padding[..at], &padding[at..]);
++                    let docs = [&text[..], "!", "", "!", "!", "!", "!", "!"];
++                    let expected = matcher.match_ids(&text);
++                    let bits = matcher.batch_is_match(&docs);
++                    let ids = matcher.batch_find_any(&docs);
++                    assert_eq!(bits[0], !expected.is_empty());
++                    assert_eq!(ids[0].is_some(), bits[0]);
++                    assert!(ids[0].is_none_or(|id| expected.contains(&id)));
++                    assert!(!bits[1..].iter().any(|&b| b));
++                    assert!(ids[1..].iter().all(Option::is_none));
++                }
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/batch.rs b/matcher_rs/tests/unit/search/batch.rs
+index 574609f..90ad793 100644
+--- a/matcher_rs/tests/unit/search/batch.rs
++++ b/matcher_rs/tests/unit/search/batch.rs
+@@ -15,12 +15,16 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
+         dfa: &dfa,
+         skip_ascii: false,
+     };
+-    batch.scan::<true>(&docs, |_, id, dfa, state, _| {
+-        for pattern in dfa.outputs(state) {
+-            hits[id].push(pattern);
+-        }
+-        false
+-    });
++    batch.scan::<true>(
++        &docs,
++        || None,
++        |_, id, dfa, state, _| {
++            for pattern in dfa.outputs(state) {
++                hits[id].push(pattern);
++            }
++            false
++        },
++    );
+     for (id, doc) in docs.iter().enumerate() {
+         let expected: Vec<_> = reference
+             .try_find_overlapping_iter(Input::new(doc))
+@@ -30,10 +34,14 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
+         assert_eq!(hits[id], expected);
+     }
+     let mut found = vec![false; docs.len()];
+-    batch.scan::<false>(&docs, |_, id, _, _, _| {
+-        found[id] = true;
+-        true
+-    });
++    batch.scan::<false>(
++        &docs,
++        || None,
++        |_, id, _, _, _| {
++            found[id] = true;
++            true
++        },
++    );
+     assert_eq!(
+         found,
+         docs.map(|doc| reference.try_find(&Input::new(doc)).unwrap().is_some())
+@@ -65,10 +73,14 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
+         ] {
+             let docs = ["....", a.as_str(), "....", b.as_str()];
+             let mut found = [None; 4];
+-            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+-                assert!(found[row].replace((dfa.longest(state), end)).is_none());
+-                true
+-            });
++            batch.scan::<false>(
++                &docs,
++                || None,
++                |_, row, dfa, state, end| {
++                    assert!(found[row].replace((dfa.longest(state), end)).is_none());
++                    true
++                },
++            );
+             assert_eq!(
+                 found,
+                 docs.map(|doc| reference
+@@ -97,10 +109,14 @@ fn witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries() {
+             let text = format!("{}{word}{}", &miss[..start], &miss[start + len..]);
+             let docs = ["....", &text, "....", &miss];
+             let mut found = [None; 4];
+-            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+-                assert!(found[row].replace((dfa.longest(state), end)).is_none());
+-                true
+-            });
++            batch.scan::<false>(
++                &docs,
++                || None,
++                |_, row, dfa, state, end| {
++                    assert!(found[row].replace((dfa.longest(state), end)).is_none());
++                    true
++                },
++            );
+             assert_eq!(found, [None, Some((0, start + len)), None, None]);
+         }
+     }
+@@ -117,7 +133,7 @@ fn wide_witness_probe_skips_misses_and_keeps_a_shorter_crossing_hit() {
+         let hit = format!("{}猫{}", &miss[..width - 1], &miss[width + 2..]);
+         let mut rest = [&miss.as_bytes()[1..], miss.as_bytes(), hit.as_bytes(), &[]];
+         let mut cursors = [dfa.cursor(); 4];
+-        super::prepare_witnesses(&dfa, &mut cursors, &mut rest);
++        super::prepare_witnesses(&dfa, || None, &mut cursors, &mut rest);
+         // Just below the split threshold the ordinary drain still owns the row.
+         assert_eq!(rest[0].len(), miss.len() - 1);
+         assert!(rest[1].is_empty());
+@@ -198,10 +214,14 @@ fn draining_uneven_rows_preserves_every_end_across_replay() {
+             let mut docs = [short.as_str(); 4];
+             docs[..n].fill(&dense);
+             let mut hits = [const { Vec::new() }; 4];
+-            batch.scan::<true>(&docs, |_, row, dfa, state, end| {
+-                hits[row].extend(dfa.outputs(state).map(|id| (end, id)));
+-                false
+-            });
++            batch.scan::<true>(
++                &docs,
++                || None,
++                |_, row, dfa, state, end| {
++                    hits[row].extend(dfa.outputs(state).map(|id| (end, id)));
++                    false
++                },
++            );
+             for (row, text) in docs.iter().enumerate() {
+                 let expected: Vec<_> = reference
+                     .try_find_overlapping_iter(Input::new(text))
+@@ -213,3 +233,63 @@ fn draining_uneven_rows_preserves_every_end_across_replay() {
+         }
+     }
+ }
++
++#[test]
++fn live_witnesses_keep_row_offsets_across_prefix_middle_and_tail() {
++    for width in [3, 16, 32, 33, 64, 65] {
++        let word = format!("a{}b", "x".repeat(width - 2));
++        let dfa = Dfa::build(&[word.as_str(), "j", "k", "m", "n"], false).unwrap();
++        assert!(!dfa.filtered());
++        let batch = BatchDfa {
++            dfa: &dfa,
++            skip_ascii: false,
++        };
++        for len in [511, 512, 513, 4096, 8193] {
++            let miss = ".".repeat(len);
++            let tail = len - 64;
++            for start in [
++                256 - width,
++                257 - width,
++                256,
++                257,
++                len / 2,
++                tail - 1,
++                tail,
++                tail + 1,
++                len - width,
++            ] {
++                if start + width > len {
++                    continue;
++                }
++                let text = format!("{}{word}{}", &miss[..start], &miss[start + width..]);
++                let docs = [
++                    text.as_str(),
++                    &miss,
++                    &miss,
++                    &text,
++                    &miss,
++                    &text,
++                    &miss,
++                    &text,
++                    &text,
++                    &miss,
++                    &text,
++                ];
++                let mut found = [None; 11];
++                batch.scan::<false>(
++                    &docs,
++                    || None,
++                    |_, row, dfa, state, end| {
++                        assert!(found[row].replace((dfa.longest(state), end)).is_none());
++                        true
++                    },
++                );
++                assert_eq!(
++                    found,
++                    docs.map(|doc| (doc == text).then_some((0, start + width))),
++                    "width={width} len={len} start={start}",
++                );
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/views/mapping.rs b/matcher_rs/tests/unit/views/mapping.rs
+index b208f3d..6e524a9 100644
+--- a/matcher_rs/tests/unit/views/mapping.rs
++++ b/matcher_rs/tests/unit/views/mapping.rs
+@@ -356,3 +356,54 @@ fn ascii_delete_all_masks_and_tails() {
+         }
+     }
+ }
++
++#[test]
++fn prefix_filter_never_skips_a_mapped_scalar() {
++    let mut source = String::with_capacity(256);
++    for (code, &mask) in SCALAR_MASK.iter().enumerate() {
++        let mut keys = u16::from_le_bytes(mask);
++        if keys == 0 {
++            continue;
++        }
++        let ch = char::from_u32(code as u32).unwrap();
++        source.clear();
++        let at = code % 128;
++        source.extend(std::iter::repeat_n('a', at));
++        source.push(ch);
++        source.extend(std::iter::repeat_n('a', 128 - at));
++        while keys != 0 {
++            let bit = 1 << keys.trailing_zeros();
++            let suffix = untested(&source, bit);
++            assert!(suffix.len() >= source.len() - at, "{ch:?}, {bit}, {at}");
++            keys &= keys - 1;
++        }
++    }
++}
++
++#[test]
++fn prefix_fallback_preserves_edits_and_offsets() {
++    for lead in 0..65 {
++        let text = format!(
++            "{}{}{}{}",
++            "a".repeat(lead),
++            "山вü".repeat(23),
++            "A-臺𝓐🍁".repeat(9),
++            "β".repeat(60)
++        );
++        for mapping in [
++            &NORMALIZE,
++            &DELETE,
++            &VARIANT,
++            &ROMANIZE_WITH_EMOJI,
++            &EMOJI,
++            &CONFUSABLE,
++        ] {
++            let expected = text.char_indices().filter_map(|(i, ch)| {
++                mapping
++                    .replacement(ch)
++                    .map(|value| (i, i + ch.len_utf8(), value))
++            });
++            assert!(edits(&text, mapping).eq(expected));
++        }
++    }
++}

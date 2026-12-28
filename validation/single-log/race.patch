@@ -1,0 +1,91 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 0ae52c2..91c9d01 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -36,6 +36,7 @@ pub(crate) struct Table<const GENERAL: bool> {
+     tail: Box<[u8]>,
+     folded: bool,
+     inherited_heads: u64,
++    duo: Option<Box<Duo>>,
+ }
+ 
+ // The cursor binds a row to its table. It starts at the root or at
+@@ -372,7 +373,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         } else {
+             classes.map(u16::from)
+         };
++        let duo = if !GENERAL && starts.is_empty() && storage.len() <= (4 << 20) / width {
++            Some(Box::new(Duo::build(&storage, hi, width, &classes)))
++        } else {None};
+         Some(Self {
++            duo,
+             classes,
+             last_row: (size - width) as State,
+             blocks,
+@@ -679,3 +684,54 @@ impl<const GENERAL: bool> Table<GENERAL> {
+ #[cfg(test)]
+ #[path = "../../tests/unit/search/dense.rs"]
+ mod tests;
++
++struct Duo {
++    map: Vec<u16>,
++    table: Vec<u32>,
++    width: u32,
++    end: u32,
++}
++
++impl Duo {
++    fn build(rows:&[u32], end:usize, w:usize, classes:&[u16;256])->Self {
++        let map=(0..65536).map(|p|{
++            let [a,b]=(p as u16).to_ne_bytes();
++            ((classes[a as usize] as usize/4)*w+classes[b as usize] as usize/4) as u16
++        }).collect();
++        let mut table=Vec::with_capacity(rows.len()*w);
++        for &s in rows {
++            if s as usize >= end {table.extend(std::iter::repeat_n(s*w as u32,w));}
++            else {table.extend(rows[s as usize..][..w].iter().map(|x|x*w as u32));}
++        }
++        Self {map, table,width:w as u32,end:(end*w) as u32}
++    }
++}
++
++impl Dfa {
++    #[inline(never)]
++    pub(super) fn pair_id(&self, input:&[u8]) -> Option<Option<usize>> {
++        let duo=self.duo.as_ref()?;
++        const N:usize=6;
++        let stride=input.len().saturating_sub(self.max_pattern_len()-1)/N;
++        let len=input.len()-(N-1)*stride;
++        let lanes:[&[[u8;2]];N]=std::array::from_fn(|i|input[i*stride..][..len].as_chunks::<2>().0);
++        let mut states=[0;N];
++        for k in 0..len/2 {
++            let mut matched=false;
++            for lane in 0..N {
++                let c=duo.map[u16::from_ne_bytes(lanes[lane][k]) as usize];
++                let state=duo.table[states[lane] as usize+c as usize];
++                states[lane]=state;
++                matched|=state>=duo.end;
++            }
++            if matched {return Some(Some(self.longest(states.into_iter().find(|s|*s>=duo.end).unwrap()/duo.width)));}
++        }
++        if len%2==1 {
++            for lane in 0..N {
++                let s=self.next_state(states[lane]/duo.width,input[lane*stride+len-1]);
++                if self.is_match(s){return Some(Some(self.longest(s)));}
++            }
++        }
++        Some(None)
++    }
++}
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index c777643..42be4e6 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -40,6 +40,7 @@ impl Index {
+         if end == bytes.len() {
+             return None;
+         }
++        if let Some(r)=dfa.pair_id(bytes){return r;}
+         self.witness_tail(bytes, 0)
+     }
+ 

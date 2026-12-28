@@ -1,0 +1,38 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2c..8c05a85 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -493,18 +493,22 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         // Short slices cannot amortize repeated candidate probes.
+         if self.filtered() && bytes.len() - start >= 16 {
+             let rest = &bytes[start..];
+-            if !GENERAL
+-                && rest.len() >= 128
+-                && self.max_pattern_len() <= rest.len() / 8
+-                && self.candidate(&rest[..8]).is_some()
+-            {
+-                // Settle an early hit before touching distant cache lines.
+-                if FIRST && let Some((state, end)) = self.probe(&rest[..16]) {
+-                    return visit(state, start + end);
+-                }
+-                if self.common_candidates(rest) {
+-                    return self.ordered(bytes, start, &mut visit);
++            let mut start = start;
++            if !GENERAL && rest.len() >= 128 && self.max_pattern_len() <= rest.len() / 8 {
++                let Some(first) = self.candidate(rest) else {
++                    return ControlFlow::Continue(());
++                };
++                if first < 8 {
++                    if FIRST && let Some((state, end)) = self.probe(&rest[..16]) {
++                        return visit(state, start + end);
++                    }
++                    if self.common_candidates(rest) {
++                        return self.ordered(bytes, start, &mut visit);
++                    }
+                 }
++                // The first candidate can only belong to a pattern that
++                // starts within the rewind distance.
++                start += first.saturating_sub(self.rewind);
+             }
+             if GENERAL || self.rewind != 0 {
+                 return self.scan_candidates::<true, B>(bytes, start, visit);

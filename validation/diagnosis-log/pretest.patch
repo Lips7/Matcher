@@ -1,0 +1,33 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 0ae52c2..a4b4448 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -490,6 +490,15 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     ) -> ControlFlow<B> {
+         // Short slices cannot amortize repeated candidate probes.
+         if self.filtered() && bytes.len() - start >= 16 {
++            let rest = &bytes[start..];
++            if !GENERAL
++                && rest.len() >= 128
++                && self.max_pattern_len() <= rest.len() / 8
++                && self.common_candidates(rest)
++            {
++                let mut visit = visit;
++                return self.ordered(bytes, start, &mut visit);
++            }
+             if GENERAL || self.rewind != 0 {
+                 return self.scan_candidates::<true, B>(bytes, start, visit);
+             }
+@@ -532,6 +541,12 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         ControlFlow::Continue(())
+     }
+ 
++    #[inline(never)]
++    fn common_candidates(&self, text: &[u8]) -> bool {
++        let width = text.len() / 4;
++        (0..4).all(|i| self.candidate(&text[i * width..i * width + 16]).is_some())
++    }
++
+     // First-byte filters never rewind. Keep resume checks out of their hot loop.
+     #[inline(always)]
+     fn scan_candidates<const REWIND: bool, B>(

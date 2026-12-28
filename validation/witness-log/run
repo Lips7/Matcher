@@ -1,0 +1,7 @@
+#!/bin/bash
+set -eux
+v=$1
+git diff >$L/$v.patch
+$B/build floww$v gap-target profile 2>$L/$v.build
+mapfile -t cells <"$L/${2:-fast}.cells"
+python3 scripts/perf/native_pair.py "$B/profile-checked" "$B/profile-floww$v" $L/$v.tsv --cpu 1 --pairs ${3:-2} --blocks 4 --ms ${4:-3} "${cells[@]}" >$L/$v.log

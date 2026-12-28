@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch; B=$s/batchlab; v=$s/flow/vector-log
+x=$1; f=$2; ms=${3:-3}; a=${4:-flowv0}; c=${5:-flowv$x}; pairs=${6:-1}; blocks=${7:-4}; of=${8:-v$x-$f}
+python3 scripts/perf/native_pair.py $B/profile-$a $B/profile-$c $v/$of.tsv --cpu 2 --pairs $pairs --blocks $blocks --ms $ms $(cat $v/$f.txt) >$v/$of.log || exit

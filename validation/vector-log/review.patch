@@ -1,0 +1,447 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 0fd9359..96f0710 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -226,6 +226,18 @@ impl PackedRules {
+         Some(batch)
+     }
+ 
++    pub(crate) fn batch_filter(&self) -> Option<crate::search::BatchFilter<'_>> {
++        use crate::search::BatchFilter;
++        match &self.scan {
++            PlainIndex::Small(f) => Some(BatchFilter::Small(f)),
++            _ => self
++                .windows
++                .as_deref()
++                .filter(|w| w.vectorized())
++                .map(BatchFilter::Pairs),
++        }
++    }
++
+     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
+         if self.remainder.is_some() || !self.derived.is_empty() {
+             return None;
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 4f47c0e..f87dfef 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -65,7 +65,7 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+ }
+ 
+ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+-    let Some((_, batch)) = eligible::<0>(texts, compiled) else {
++    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(
+             texts,
+             output,
+@@ -73,14 +73,19 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    batch.exists(texts, output, || rules.batch_filter());
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+     let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
+     };
+-    batch.first(texts, output, |pattern| Some(rules.id(pattern)));
++    batch.first(
++        texts,
++        output,
++        || rules.batch_filter(),
++        |pattern| Some(rules.id(pattern)),
++    );
+ }
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index cb2418c..ee04714 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -25,6 +25,20 @@ pub(crate) enum BatchAction {
+     Retire,
+ }
+ 
++pub(crate) enum BatchFilter<'a> {
++    Small(&'a super::Filter),
++    Pairs(&'a super::Windows),
++}
++
++impl BatchFilter<'_> {
++    fn skip(&self, bytes: &[u8]) -> usize {
++        match self {
++            Self::Small(f) => f.skip(bytes),
++            Self::Pairs(w) => w.skip(bytes),
++        }
++    }
++}
++
+ pub(crate) struct BatchDfa<'a> {
+     dfa: &'a Dfa,
+     skip_ascii: bool,
+@@ -44,9 +58,24 @@ impl Index {
+ // a row among independent lanes. After a full pattern width any live
+ // prefix starts in this slice, so the parallel scan can restart here.
+ #[inline(never)]
+-fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
+-    let probe = dfa.max_pattern_len().max(super::MAX_OVERLAP_PATTERN);
++fn prepare_witnesses<'a>(
++    dfa: &Dfa,
++    filter: impl Fn() -> Option<BatchFilter<'a>>,
++    cursors: &mut [Cursor<'_, false>; 4],
++    bytes: &mut [&[u8]; 4],
++) {
++    // Only the drain needs this information. Keep the four-row loop
++    // independent of the filter, including batches of early hits.
++    let filter = filter();
+     'row: for (cursor, rest) in cursors.iter_mut().zip(bytes) {
++        // Long suffixes can race independent windows. When using a
++        // vector filter, keep the short probe used for single witnesses.
++        let use_filter = filter.as_ref().filter(|_| rest.len() < MIN_BLOCK_BYTES);
++        let probe = dfa.max_pattern_len().max(if use_filter.is_some() {
++            16
++        } else {
++            super::MAX_OVERLAP_PATTERN
++        });
+         if !dfa.can_split(rest.len().saturating_sub(probe)) {
+             continue;
+         }
+@@ -59,7 +88,16 @@ fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mu
+             *cursor = next;
+         }
+         cursor.reset();
+-        *rest = dfa.witness_suffix(rest, probe);
++        // Preserve every possible crossing start. The filter only
++        // skips starts already ruled out, leaving any partial SIMD
++        // block and the first candidate to the DFA.
++        let tail = &rest[probe - (dfa.max_pattern_len() - 1)..];
++        let tail = &tail[use_filter.map_or(0, |filter| filter.skip(tail))..];
++        *rest = if dfa.can_split(tail.len()) {
++            dfa.witness_suffix(tail, 0)
++        } else {
++            tail
++        };
+     }
+ }
+ 
+@@ -83,14 +121,36 @@ impl BatchDfa<'_> {
+     // only while a longer literal could still beat the best start. Packed
+     // literals are unique, so equal ranges cannot have competing IDs.
+     pub(crate) fn earliest(&self, texts: &[&str], mut emit: impl FnMut(usize, Hit)) {
+-        self.scan::<true>(texts, |_, row, dfa, state, end| {
+-            emit(row, dfa.refine(texts[row].as_bytes(), state, end));
++        self.scan::<true>(
++            texts,
++            || None,
++            |_, row, dfa, state, end| {
++                emit(row, dfa.refine(texts[row].as_bytes(), state, end));
++                true
++            },
++        );
++    }
++
++    pub(crate) fn exists<'a>(
++        &self,
++        texts: &[&str],
++        output: &mut [bool],
++        filter: impl Fn() -> Option<BatchFilter<'a>>,
++    ) {
++        self.scan::<false>(texts, filter, |_, id, _, _, _| {
++            output[id] = true;
+             true
+         });
+     }
+ 
+-    pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+-        self.scan::<false>(texts, |_, id, dfa, state, _| {
++    pub(crate) fn first<'a, T>(
++        &self,
++        texts: &[&str],
++        output: &mut [T],
++        filter: impl Fn() -> Option<BatchFilter<'a>>,
++        result: impl Fn(usize) -> T,
++    ) {
++        self.scan::<false>(texts, filter, |_, id, dfa, state, _| {
+             output[id] = result(dfa.longest(state));
+             true
+         });
+@@ -102,27 +162,32 @@ impl BatchDfa<'_> {
+         texts: &[&str],
+         mut emit: impl FnMut(usize, usize, usize, usize, usize) -> BatchAction,
+     ) {
+-        self.scan::<true>(texts, |lane, id, dfa, state, end| {
+-            for pattern in dfa.outputs(state) {
+-                match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
+-                    BatchAction::Continue => {}
+-                    // A pattern's suffix chain is fixed. Its first delivery
+-                    // in this document already covered every shorter suffix.
+-                    BatchAction::SkipSuffixes => break,
+-                    BatchAction::Retire => return true,
++        self.scan::<true>(
++            texts,
++            || None,
++            |lane, id, dfa, state, end| {
++                for pattern in dfa.outputs(state) {
++                    match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
++                        BatchAction::Continue => {}
++                        // A pattern's suffix chain is fixed. Its first delivery
++                        // in this document already covered every shorter suffix.
++                        BatchAction::SkipSuffixes => break,
++                        BatchAction::Retire => return true,
++                    }
+                 }
+-            }
+-            false
+-        });
++                false
++            },
++        );
+     }
+ 
+     // Refill a lane when its document ends or its visitor retires it. A short
+     // final group drains independently, preserving the state already consumed.
+     // Isolate the four transition chains from the caller's live registers.
+     #[inline(never)]
+-    fn scan<const ORDERED: bool>(
++    fn scan<'a, const ORDERED: bool>(
+         &self,
+         texts: &[&str],
++        filter: impl Fn() -> Option<BatchFilter<'a>>,
+         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
+     ) {
+         let dfa = self.dfa;
+@@ -153,7 +218,7 @@ impl BatchDfa<'_> {
+                     bytes[lane] = text;
+                 } else {
+                     if !ORDERED {
+-                        prepare_witnesses(dfa, &mut cursors, &mut bytes);
++                        prepare_witnesses(dfa, filter, &mut cursors, &mut bytes);
+                     }
+                     for (j, mut cursor) in cursors.into_iter().enumerate() {
+                         if ORDERED && dfa.can_split(bytes[j].len()) {
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 86395a1..109e6a9 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -38,6 +38,15 @@ impl Filter {
+         }))
+     }
+ 
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        match self
++            .backend
++            .scan(&self.tables, bytes, |at, _| ControlFlow::Break(at))
++        {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => pos,
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.backend
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 976e99d..0a252fd 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -21,7 +21,7 @@ mod start;
+ mod window;
+ mod xor;
+ use backend::Backend;
+-pub(crate) use batch::{BatchAction, BatchDfa};
++pub(crate) use batch::{BatchAction, BatchDfa, BatchFilter};
+ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 830d022..de8c1d1 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -155,6 +155,21 @@ impl Windows {
+         Some(index)
+     }
+ 
++    // A later anchor may belong to a literal starting up to max_offset
++    // bytes earlier. Leave that prefix to the DFA.
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        use std::ops::ControlFlow;
++        let Some(p) = &self.pairs else { return 0 };
++        match p
++            .backend
++            .scan(&p.tables, bytes, |at, _| ControlFlow::Break(at))
++        {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => {
++                pos.saturating_sub(self.max_offset)
++            }
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.pairs.as_ref().is_some_and(|p| {
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index e473985..76971fa 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -175,3 +175,48 @@ fn a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan() {
+     let short = ["abcd"; 16];
+     assert!(rules.exhaustive_batch_dfa(&short).is_some());
+ }
++
++#[test]
++fn filtered_witness_drain_preserves_crossing_matches_and_short_tails() {
++    for n in [8, 24] {
++        let mut words: Vec<String> = [
++            "abcd猫",
++            "abcd猫虎",
++            "xλ💕",
++            "xyz",
++            "abcdefghijls",
++            "abcdefghiory",
++        ]
++        .into_iter()
++        .map(str::to_owned)
++        .collect();
++        words.extend((words.len()..n).map(|i| format!("{}mark{i}", (b'a' + i as u8) as char)));
++        let matcher = words
++            .iter()
++            .enumerate()
++            .fold(Matcher::builder(), |b, (i, w)| {
++                b.add_literal(i as u32, Transform::NONE, w.as_str())
++            })
++            .build()
++            .unwrap();
++        let rules = matcher.compiled.plain_rules().unwrap();
++        assert!(rules.batch_dfa().is_some());
++        for len in [128, 192, 385, 513, 4096] {
++            let padding = "#".repeat(len);
++            for needle in ["abcd猫虎", "xλ💕", "xyz", "abcdefghiory", "abcdefghi#ry"] {
++                for at in (0..=100).chain(len - 20..=len) {
++                    let text = format!("{}{needle}{}", &padding[..at], &padding[at..]);
++                    let docs = [&text[..], "!", "", "!", "!", "!", "!", "!"];
++                    let expected = matcher.match_ids(&text);
++                    let bits = matcher.batch_is_match(&docs);
++                    let ids = matcher.batch_find_any(&docs);
++                    assert_eq!(bits[0], !expected.is_empty());
++                    assert_eq!(ids[0].is_some(), bits[0]);
++                    assert!(ids[0].is_none_or(|id| expected.contains(&id)));
++                    assert!(!bits[1..].iter().any(|&b| b));
++                    assert!(ids[1..].iter().all(Option::is_none));
++                }
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/batch.rs b/matcher_rs/tests/unit/search/batch.rs
+index 574609f..e28e1ac 100644
+--- a/matcher_rs/tests/unit/search/batch.rs
++++ b/matcher_rs/tests/unit/search/batch.rs
+@@ -15,12 +15,16 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
+         dfa: &dfa,
+         skip_ascii: false,
+     };
+-    batch.scan::<true>(&docs, |_, id, dfa, state, _| {
+-        for pattern in dfa.outputs(state) {
+-            hits[id].push(pattern);
+-        }
+-        false
+-    });
++    batch.scan::<true>(
++        &docs,
++        || None,
++        |_, id, dfa, state, _| {
++            for pattern in dfa.outputs(state) {
++                hits[id].push(pattern);
++            }
++            false
++        },
++    );
+     for (id, doc) in docs.iter().enumerate() {
+         let expected: Vec<_> = reference
+             .try_find_overlapping_iter(Input::new(doc))
+@@ -30,10 +34,14 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
+         assert_eq!(hits[id], expected);
+     }
+     let mut found = vec![false; docs.len()];
+-    batch.scan::<false>(&docs, |_, id, _, _, _| {
+-        found[id] = true;
+-        true
+-    });
++    batch.scan::<false>(
++        &docs,
++        || None,
++        |_, id, _, _, _| {
++            found[id] = true;
++            true
++        },
++    );
+     assert_eq!(
+         found,
+         docs.map(|doc| reference.try_find(&Input::new(doc)).unwrap().is_some())
+@@ -65,10 +73,14 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
+         ] {
+             let docs = ["....", a.as_str(), "....", b.as_str()];
+             let mut found = [None; 4];
+-            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+-                assert!(found[row].replace((dfa.longest(state), end)).is_none());
+-                true
+-            });
++            batch.scan::<false>(
++                &docs,
++                || None,
++                |_, row, dfa, state, end| {
++                    assert!(found[row].replace((dfa.longest(state), end)).is_none());
++                    true
++                },
++            );
+             assert_eq!(
+                 found,
+                 docs.map(|doc| reference
+@@ -97,10 +109,14 @@ fn witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries() {
+             let text = format!("{}{word}{}", &miss[..start], &miss[start + len..]);
+             let docs = ["....", &text, "....", &miss];
+             let mut found = [None; 4];
+-            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+-                assert!(found[row].replace((dfa.longest(state), end)).is_none());
+-                true
+-            });
++            batch.scan::<false>(
++                &docs,
++                || None,
++                |_, row, dfa, state, end| {
++                    assert!(found[row].replace((dfa.longest(state), end)).is_none());
++                    true
++                },
++            );
+             assert_eq!(found, [None, Some((0, start + len)), None, None]);
+         }
+     }
+@@ -117,7 +133,7 @@ fn wide_witness_probe_skips_misses_and_keeps_a_shorter_crossing_hit() {
+         let hit = format!("{}猫{}", &miss[..width - 1], &miss[width + 2..]);
+         let mut rest = [&miss.as_bytes()[1..], miss.as_bytes(), hit.as_bytes(), &[]];
+         let mut cursors = [dfa.cursor(); 4];
+-        super::prepare_witnesses(&dfa, &mut cursors, &mut rest);
++        super::prepare_witnesses(&dfa, || None, &mut cursors, &mut rest);
+         // Just below the split threshold the ordinary drain still owns the row.
+         assert_eq!(rest[0].len(), miss.len() - 1);
+         assert!(rest[1].is_empty());
+@@ -198,10 +214,14 @@ fn draining_uneven_rows_preserves_every_end_across_replay() {
+             let mut docs = [short.as_str(); 4];
+             docs[..n].fill(&dense);
+             let mut hits = [const { Vec::new() }; 4];
+-            batch.scan::<true>(&docs, |_, row, dfa, state, end| {
+-                hits[row].extend(dfa.outputs(state).map(|id| (end, id)));
+-                false
+-            });
++            batch.scan::<true>(
++                &docs,
++                || None,
++                |_, row, dfa, state, end| {
++                    hits[row].extend(dfa.outputs(state).map(|id| (end, id)));
++                    false
++                },
++            );
+             for (row, text) in docs.iter().enumerate() {
+                 let expected: Vec<_> = reference
+                     .try_find_overlapping_iter(Input::new(text))

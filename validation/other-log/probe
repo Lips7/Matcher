@@ -1,0 +1,32 @@
+
+#[test]
+fn prefix_filter_never_skips_a_mapped_scalar() {
+    let mut source = String::with_capacity(256);
+    for (code, &mask) in SCALAR_MASK.iter().enumerate() {
+        let mut keys=u16::from_le_bytes(mask);
+        if keys==0 {continue;}
+        let ch=char::from_u32(code as u32).unwrap();
+        source.clear();
+        let at=code%128;
+        source.extend(std::iter::repeat_n('a',at));
+        source.push(ch);
+        source.extend(std::iter::repeat_n('a',128-at));
+        while keys!=0 {
+            let bit=1<<keys.trailing_zeros();
+            let suffix=untested(&source,bit);
+            assert!(suffix.len()>=source.len()-at,"{ch:?}, {bit}, {at}");
+            keys &= keys-1;
+        }
+    }
+}
+
+#[test]
+fn prefix_fallback_preserves_edits_and_offsets() {
+    for lead in 0..65 {
+        let text = format!("{}{}{}{}", "a".repeat(lead), "山вü".repeat(23), "A-臺𝓐🍁".repeat(9), "β".repeat(60));
+        for mapping in [&NORMALIZE,&DELETE,&VARIANT,&ROMANIZE_WITH_EMOJI,&EMOJI,&CONFUSABLE] {
+            let expected=text.char_indices().filter_map(|(i,ch)|mapping.replacement(ch).map(|value|(i,i+ch.len_utf8(),value)));
+            assert!(edits(&text,mapping).eq(expected));
+        }
+    }
+}

@@ -1,0 +1,48 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 0ae52c2..b6d4b2d 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -543,11 +543,43 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let mut cursor = self.cursor();
+         let mut pos = start;
+         let mut resume = start;
++        let mut until = start;
+         while pos < bytes.len() {
+             if cursor.state == 0 && (!REWIND || pos >= resume) {
+                 let Some(skip) = self.candidate(&bytes[pos..]) else {
+                     break;
+                 };
++                // A frequent candidate byte makes repeated prefilter probes
++                // more expensive than independent DFA lanes. At the root
++                // no live prefix crosses pos, even for rewinding filters.
++                if !GENERAL {
++                    let next = pos + skip;
++                    until = until.max(next) + 8;
++                    if until > next + 64 {
++                        until = next;
++                        let remaining = bytes.len() - pos;
++                        let len = remaining.min(super::MIN_BLOCK_BYTES);
++                        if len >= 128
++                            && self.max_pattern_len() <= len / 8
++                            && self
++                                .candidate(&bytes[pos + len / 2..pos + len / 2 + 64])
++                                .is_some()
++                        {
++                            let end = pos + len;
++                            self.ordered(&bytes[..end], pos, &mut visit)?;
++                            if end == bytes.len() {
++                                break;
++                            }
++                            // Recover every crossing start without redelivering hits.
++                            for &b in &bytes[end - (self.max_pattern_len() - 1)..end] {
++                                cursor.advance(b);
++                            }
++                            pos = end;
++                            resume = end;
++                            continue;
++                        }
++                    }
++                }
+                 // Search each byte at most once, even when the chosen
+                 // byte is deep inside a pattern and we must rewind.
+                 resume = pos + skip + 1;

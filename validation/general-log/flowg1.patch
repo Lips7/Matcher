@@ -1,0 +1,13 @@
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 463b8e0..a385361 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -443,7 +443,7 @@ impl Compiled {
+                     mask.filter(|&m| m != u16::MAX)
+                         .map_or_else(|| !crate::views::may_change(text, bits), |m| m & bits == 0)
+                 };
+-                if text.len() <= MAX_IDENTITY_BYTES && unchanged(views.bits) {
++                if (text.len() <= MAX_IDENTITY_BYTES || views.bits == Transform::NORMALIZE.bits()) && unchanged(views.bits) {
+                     std::slice::from_ref(&views.merged)
+                 } else if let Some(ascii) = &views.ascii
+                     && text.is_ascii()

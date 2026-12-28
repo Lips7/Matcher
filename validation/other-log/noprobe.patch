@@ -1,0 +1,19 @@
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -161,13 +161,9 @@
+             } else {
+                 text
+             };
+-            let transform =
+-                if !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits()) {
+-                    Transform::NONE
+-                } else {
+-                    group.pipeline
+-                };
+-            let view = transform.projected_with(input, &mut scratch.projection);
++            let view = group
++                .pipeline
++                .projected_with(input, &mut scratch.projection);
+             scratch.positions.clear();
+             scratch.begin_terms(0);
+             let found = group.index.evidence(&view.text, witness, |pattern, span| {

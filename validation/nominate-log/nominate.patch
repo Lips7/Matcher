@@ -1,0 +1,116 @@
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index b661010..d3d6d36 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -69,7 +69,11 @@ impl Compiled {
+         if let ControlFlow::Break(witness) = self.search(text, scratch, None) {
+             return Some(rules[witness].id());
+         }
+-        scratch.ids.matches(self).next().map(|rule| rule.id())
++        scratch
++            .ids
++            .matching_indices(self)
++            .next()
++            .map(|id| rules[id].id())
+     }
+ 
+     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
+@@ -107,7 +111,7 @@ impl Compiled {
+             return;
+         }
+         let _ = self.search(text, scratch, Some(output));
+-        output.extend(scratch.ids.matches(self).map(|rule| rule.id()));
++        output.extend(scratch.ids.matching_indices(self).map(|id| rules[id].id()));
+     }
+ 
+     // A missing output buffer requests one conclusive witness. Masks and
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 7f19855..a257597 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -204,6 +204,17 @@ impl Compiled {
+             if !prefix {
+                 break;
+             }
++            // A rule's nominating fact may arrive before its other terms.
++            // Recheck completed conjunctions here. A later veto could still
++            // invalidate any rule with a negative condition.
++            let rules = self.general_rules();
++            if let Some(id) = scratch
++                .ids
++                .matching_indices(self)
++                .find(|&id| !rules[id].has_negative)
++            {
++                return ControlFlow::Break(id);
++            }
+             scratch.ids.clear();
+             prefix = false;
+         }
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index 2c292ce..2d9c947 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -2,7 +2,7 @@ use std::ops::{ControlFlow, Range};
+ 
+ use super::position::{Bounds, SegmentPosition};
+ use crate::{
+-    compiler::{Compiled, CompiledRule, Group, LocalRuleIndex},
++    compiler::{Compiled, Group, LocalRuleIndex},
+     views::{CACHE_BYTES, ProjectionBuffer},
+ };
+ 
+@@ -73,10 +73,10 @@ impl Ids {
+         ControlFlow::Continue(())
+     }
+ 
+-    pub(super) fn matches<'a>(
++    pub(super) fn matching_indices<'a>(
+         &'a self,
+         compiled: &'a Compiled,
+-    ) -> impl Iterator<Item = &'a CompiledRule> {
++    ) -> impl Iterator<Item = usize> + 'a {
+         let rules = compiled.general_rules();
+         let facts = &compiled.facts;
+         self.nominations
+@@ -92,7 +92,7 @@ impl Ids {
+                         return None;
+                     }
+                 }
+-                Some(rule)
++                Some(id)
+             })
+     }
+ }
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index e3695d8..1a40d2b 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -677,3 +677,28 @@ fn shared_fact_with_private_anchors_retains_the_local_plan() {
+     );
+     assert_eq!(m.match_ids("word1 word1 z"), [1]);
+ }
++
++#[test]
++fn joint_fold_allows_either_term_order_but_waits_for_vetoes() {
++    let m = Matcher::builder()
++        .add_expression(9, P::NONE, r"\bfoo\b&bar")
++        .add_expression(21, P::NORMALIZE, r"\bbaz\b&qux")
++        .add_expression(42, P::NORMALIZE, "one&two~stop")
++        .build()
++        .unwrap();
++    assert!(m.compiled.joint_fold().is_some());
++    for (prefix, expected) in [
++        ("foo bar", Some(9)),
++        ("bar foo", Some(9)),
++        ("ＢＡＺ QUX", Some(21)),
++        ("QUX ＢＡＺ", Some(21)),
++        ("one two", None),
++        ("two one", None),
++        ("one two foo bar", Some(9)),
++        ("one two ＢＡＺ QUX", Some(21)),
++    ] {
++        let text = format!("{prefix} {} STOP", " ".repeat(1024));
++        assert_eq!(m.find_any(&text), expected);
++        assert_eq!(m.is_match(&text), expected.is_some());
++    }
++}

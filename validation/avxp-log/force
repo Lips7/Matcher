@@ -1,0 +1,3 @@
+#!/bin/bash
+set -eu
+sed -i 's/if std::is_x86_feature_detected!("avx512vbmi")/if false \&\& std::is_x86_feature_detected!("avx512vbmi")/' matcher_rs/src/views/mapping/prefix.rs

@@ -1,0 +1,14 @@
+corpus-dev/zh-short-normalize/batch_is_match
+corpus-holdout/zh-short-literal-128/batch_match_ids
+corpus-dev/zh-short-mixed/batch_match_ids
+corpus-dev/zh-short-mixed/batch_find_any
+corpus-holdout/mixed-long-literal-8192/batch_match_ids
+corpus-holdout/mixed-short-literal-2048/batch_match_ids
+corpus-dev/bank-compound/batch_match_ids
+corpus-dev/en-long-normalize-1024/batch_find_all
+corpus-holdout/zh-short-literal-4096/batch_match_ids
+corpus-dev/zh-short-literal-128/batch_match_ids
+corpus-dev/zh-short-literal-128/batch_find_all
+corpus-dev/zh-short-literal-4096/batch_match_ids
+corpus-holdout/zh-short-mixed/batch_find_any
+corpus-holdout/en-long-normalize/batch_find_any

@@ -1,0 +1,8 @@
+fenced corpus-dev 273
+fenced holdout 273
+fenced varied 312
+fenced varheld 312
+fenced batch 250
+fenced decisions 130
+fenced mixed-rules 52
+fenced matrix 664

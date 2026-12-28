@@ -1,0 +1,5 @@
+   text	   data	    bss	    dec	    hex	filename
+5098660	  42248	   2448	5143356	 4e7b3c	profile-flowcurrent
+5131416	  42520	   2208	5176144	 4efb50	profile-selected
+5130452	  42504	   3200	5176156	 4efb5c	profile-separate
+5145072	  42504	   4960	5192536	 4f3b58	profile-fenced

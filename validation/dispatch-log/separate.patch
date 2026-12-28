@@ -1,0 +1,72 @@
+diff --git a/matcher_rs/src/query/literals/mod.rs b/matcher_rs/src/query/literals/mod.rs
+index e4105fa..721a6bb 100644
+--- a/matcher_rs/src/query/literals/mod.rs
++++ b/matcher_rs/src/query/literals/mod.rs
+@@ -35,15 +35,13 @@ impl Transform {
+ }
+ 
+ impl Compiled {
+-    pub(crate) fn all_literals(
++    #[inline(never)]
++    pub(super) fn all_literals(
+         &self,
+         text: &str,
+         bits: &mut LiteralBits,
+         output: &mut Vec<RuleId>,
+     ) {
+-        if let Some(rules) = self.plain_rules() {
+-            return rules.all_ids(text, bits, output);
+-        }
+         if let [group] = self.groups.as_slice()
+             && group.single_literal_proof()
+         {
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index de31010..4462808 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -131,6 +131,7 @@ fn scan_plain(
+ 
+ // The output itself holds the current row's evidence. Stale offsets
+ // from earlier queries are harmless because the ID must also match.
++#[inline(never)]
+ fn derive_results<T: Copy>(
+     rules: &PackedRules,
+     text: &str,
+@@ -262,7 +263,7 @@ impl PackedRules {
+         });
+     }
+ 
+-    pub(super) fn all_ids(&self, text: &str, bits: &mut LiteralBits, output: &mut Vec<RuleId>) {
++    pub(crate) fn all_ids(&self, text: &str, bits: &mut LiteralBits, output: &mut Vec<RuleId>) {
+         if !self.derived.is_empty() {
+             return derive_results(self, text, bits, output, |id, _| id, |id| (id, 0..0));
+         }
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 336e328..812d3cf 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -97,17 +97,17 @@ impl Compiled {
+         if text.is_empty() {
+             return;
+         }
+-        if self.literal_queries() {
++        if let Some(rules) = self.plain_rules() {
+             let start = output.len();
+-            LITERAL_BITS.with_borrow_mut(|bits| self.all_literals(text, bits, output));
+-            if let Some(rules) = self.plain_rules()
+-                && let Some(extra) = rules.remaining_after(output.len() > start)
+-            {
++            LITERAL_BITS.with_borrow_mut(|bits| rules.all_ids(text, bits, output));
++            if let Some(extra) = rules.remaining_after(output.len() > start) {
+                 extra.append_match_ids(text, output);
+             }
+-            return;
++        } else if self.literal_queries() {
++            LITERAL_BITS.with_borrow_mut(|bits| self.all_literals(text, bits, output));
++        } else {
++            SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
+         }
+-        SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
+     }
+ 
+     pub(crate) fn find(&self, text: &str) -> Option<Match> {

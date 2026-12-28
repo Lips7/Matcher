@@ -1,0 +1,3 @@
+   text	   data	    bss	    dec	    hex	filename
+5146324	  42808	   3408	5192540	 4f3b5c	profile-word8
+5156236	  42808	   1680	5200724	 4f5b54	profile-fencedext

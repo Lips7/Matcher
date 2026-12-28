@@ -1,0 +1,40 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2c..2e5790b 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -496,7 +496,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             if !GENERAL
+                 && rest.len() >= 128
+                 && self.max_pattern_len() <= rest.len() / 8
+-                && self.candidate(&rest[..8]).is_some()
++                && self.sample(&rest[..8])
+             {
+                 // Settle an early hit before touching distant cache lines.
+                 if FIRST && let Some((state, end)) = self.probe(&rest[..16]) {
+@@ -548,6 +548,15 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         ControlFlow::Continue(())
+     }
+ 
++    #[inline(always)]
++    fn sample(&self, bytes: &[u8]) -> bool {
++        let word = u64::from_ne_bytes(bytes.try_into().unwrap());
++        self.needles.iter().any(|&needle| {
++            let x = word ^ u64::from_ne_bytes([needle; 8]);
++            x.wrapping_sub(0x0101_0101_0101_0101) & !x & 0x8080_8080_8080_8080 != 0
++        })
++    }
++
+     // Probe once per input, outside the candidate loop. Require evidence
+     // in both halves of each sample so isolated bytes do not commit the
+     // whole input to a split scan. Neither path skips an unchecked start.
+@@ -556,8 +565,8 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let quarter = text.len() / 4;
+         (1..4).all(|i| {
+             let at = i * quarter;
+-            self.candidate(&text[at..at + 8]).is_some()
+-                && self.candidate(&text[at + 8..at + 16]).is_some()
++            self.sample(&text[at..at + 8])
++                && self.sample(&text[at + 8..at + 16])
+         })
+     }
+ 

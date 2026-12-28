@@ -1,0 +1,6 @@
+set -euo pipefail
+s=/workspace/scratch; B=$s/batchlab; F=$s/flow; cpu=$1; label=$2
+if [[ $label == separate ]];then $F/run "$cpu" dispatch dispatch-aa selected selected 4 4 2;fi
+for i in $(seq 1 240); do [[ -x $B/profile-$label ]] && break; sleep 1;done
+sleep 1
+$F/run "$cpu" dispatch "dispatch-$label" selected "$label" 4 4 2

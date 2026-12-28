@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+python3 $L/v6.py
+cat $L/addtests >> matcher_rs/tests/unit/search/batch.rs
+rustfmt --edition 2024 matcher_rs/src/search/{batch,lanes}.rs matcher_rs/tests/unit/search/batch.rs
+git diff -- matcher_rs/src matcher_rs/tests > $L/6.patch
+$B/build floww6ext gap-target profile 2>$L/6ext.build
+git apply -R $B/outside/external.patch
+cargo test --locked -p matcher_rs --lib search::batch >$L/6.tests 2>&1
+mapfile -t cells <$L/random.cells
+MATCHER_BENCH_DATA=$L/random python3 scripts/perf/native_pair.py $B/profile-floww0ext $B/profile-floww6ext $L/6random.tsv --cpu 1 --pairs 2 --blocks 4 --ms 4 "${cells[@]}" >$L/6random.log
+mapfile -t cells <$L/wide.cells
+MATCHER_BENCH_DATA=$B/wideinputs python3 scripts/perf/native_pair.py $B/profile-floww0ext $B/profile-floww6ext $L/6wide.tsv --cpu 1 --pairs 2 --blocks 4 --ms 4 "${cells[@]}" >$L/6wide.log
+mapfile -t cells <$L/full.cells
+python3 scripts/perf/native_pair.py $B/profile-checked $B/profile-floww6ext $L/6.tsv --cpu 1 --pairs 3 --blocks 4 --ms 4 "${cells[@]}" >$L/6.log

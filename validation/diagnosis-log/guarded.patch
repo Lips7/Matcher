@@ -1,0 +1,113 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index 2d2651d..dabeb36 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -101,6 +101,9 @@ fn main() {
+         for (&ch, value) in &pairs {
+             let mask = &mut scalar_mask[ch as usize];
+             *mask |= flags.bits();
++            if flags == T::NORMALIZE && !ch.is_ascii() {
++                *mask |= flags::NON_ASCII_NORMALIZE_KEY;
++            }
+             if flags == T::NORMALIZE && !value.is_ascii() {
+                 *mask |= flags::NON_ASCII_FOLD;
+             }
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index 3921c64..3c5a232 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -5,7 +5,7 @@ use crate::query::stream::Goal;
+ use crate::{
+     Match,
+     compiler::{Compiled, Group, PlainIndex, WindowGoal},
+-    search::{Hit, Index, NormalizeScan},
++    search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
+     views::{Projected, Transform},
+ };
+ 
+@@ -326,7 +326,18 @@ impl Compiled {
+                 );
+                 continue;
+             }
+-            with_projection(group.search_pipeline(text), text, |view| {
++            let pipeline = group.search_pipeline(text);
++            // Only probe when a full projection remains. Streaming and
++            // shift scans already stop early. The longer-input path above
++            // has already tried this prefix.
++            if pipeline == Transform::NORMALIZE
++                && (MIN_BLOCK_BYTES..16 * 1024).contains(&text.len())
++                && !text.is_ascii()
++                && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
++            {
++                continue;
++            }
++            with_projection(pipeline, text, |view| {
+                 visit_first_literal(group, view, &mut best);
+             });
+         }
+diff --git a/matcher_rs/src/views/flags.rs b/matcher_rs/src/views/flags.rs
+index e670036..203c07f 100644
+--- a/matcher_rs/src/views/flags.rs
++++ b/matcher_rs/src/views/flags.rs
+@@ -66,7 +66,9 @@ pub struct Transform(pub(crate) u16);
+ 
+ // Internal scalar mask metadata, never a public transform.
+ pub(crate) const NON_ASCII_FOLD: u16 = 1 << 15;
+-const _: () = assert!(Transform::MASK & NON_ASCII_FOLD == 0);
++// Track the input independently. A non-ASCII key can expand into ASCII.
++pub(crate) const NON_ASCII_NORMALIZE_KEY: u16 = 1 << 14;
++const _: () = assert!(Transform::MASK & (NON_ASCII_FOLD | NON_ASCII_NORMALIZE_KEY) == 0);
+ 
+ // Declaration order defines execution. Explicit bit numbers are the wire format.
+ // An optional mapping after => replaces the ordinary one when EMOJI is enabled.
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index a82b461..9d5108c 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -511,6 +511,18 @@ pub(super) fn edits<'a>(
+     })
+ }
+ 
++impl Mapping {
++    // The caller has found the first edit. If it lowercases an ASCII
++    // letter, only a later non-ASCII key can require the full mapping.
++    pub(super) fn only_ascii_edits(&self, text: &str, start: usize, end: usize) -> bool {
++        std::ptr::eq(self, &NORMALIZE)
++            && NORMALIZE_ASCII_LOWERCASE_ONLY
++            && end - start == 1
++            && text.len() - end >= 128
++            && !may_change(&text[end..], super::flags::NON_ASCII_NORMALIZE_KEY)
++    }
++}
++
+ pub(super) fn transform_with(
+     text: &str,
+     stage: &'static Mapping,
+@@ -532,6 +544,9 @@ pub(super) fn transform_with(
+     }
+     let mut changes = contextual_edits(text, stage);
+     let mut edit = changes.next()?;
++    if stage.only_ascii_edits(text, edit.0, edit.1) {
++        return Some(buffer.lowercase(text));
++    }
+     // Romanization often expands text. Reserve extra space within the cache
+     // limit.
+     let expanding = stage
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 404c712..58be601 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -412,6 +412,13 @@ impl<'a> Projected<'a> {
+         }
+         let mut changes = projected_edits(&self.text, stage);
+         let first = changes.next()?;
++        // Lowercasing ASCII preserves source offsets even in mixed UTF-8.
++        if stage.only_ascii_edits(&self.text, first.0, first.1) {
++            return Some(Self {
++                text: Cow::Owned(buffer.text.lowercase(&self.text)),
++                spans: Vec::new(),
++            });
++        }
+         let (mut output, mut spans) = buffer.take(self.text.len(), stage);
+         append_edits(
+             Transform::NONE,

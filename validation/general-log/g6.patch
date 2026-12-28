@@ -1,0 +1,617 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 65f28ef..f6e025d 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -28,6 +28,11 @@ impl Layout {
+         }
+     }
+ 
++    pub(super) fn restart(&mut self) {
++        self.terms.clear();
++        self.fanout.clear();
++    }
++
+     // Local anchors never read this table. Mixed dictionaries still need
+     // slots for literal rules whose proofs can arrive in multiple views.
+     pub(super) fn prepare(&mut self) {
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 9a3cd86..8ee2bdc 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -98,7 +98,8 @@ impl Group {
+         };
+         // A local anchor plan settles counts, vetoes and positions itself.
+         // Direct-hit shortcuts and joined views still read shared targets.
+-        let direct_majority = !literal_exists && direct_count > rules.len() / 2;
++        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
++        let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
+         let build_targets = !literal_exists
+             && reuse.is_none()
+             && (anchors.is_none() || direct_majority || merge.is_some());
+@@ -132,9 +133,11 @@ impl Group {
+                         negative: segment.negative,
+                         guard: sub.guard(),
+                         first_direct,
+-                        allows_gap: rule_meta[rules[segment.local_rule.0]]
+-                            .transform
+-                            .contains(Transform::DELETE),
++                        scope: match rule_meta[rules[segment.local_rule.0]].transform {
++                            Transform::NONE => super::Scope::Raw,
++                            p if p.contains(Transform::DELETE) => super::Scope::Compact,
++                            _ => super::Scope::Transformed,
++                        },
+                     })
+                 });
+                 let first = iter.next().expect("every pattern has a fact owner");
+@@ -143,9 +146,8 @@ impl Group {
+                 } else {
+                     Items::One(first)
+                 };
+-                const SHARED_FACT_FANOUT: usize = 8;
+                 let entries = &*targets;
+-                if chunk.len() >= SHARED_FACT_FANOUT
++                if chunk.len() >= super::SHARED_FACT_FANOUT
+                     && entries.iter().all(|e| e.guard == UNCONDITIONAL)
+                 {
+                     limits.push(entries.iter().map(|e| e.threshold).max().unwrap());
+@@ -169,7 +171,8 @@ impl Group {
+         }
+         let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
+         const GUARDED_FANOUT: usize = 8;
+-        let guarded_rules = (build_targets
++        let guarded_rules = (!joint
++            && build_targets
+             && literals.len() == 1
+             && segments.len() == rules.len()
+             && posting_count >= GUARDED_FANOUT
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 0b21f63..d21659c 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -107,13 +107,22 @@ pub(crate) struct Dictionary {
+     guarded_rules: Option<Vec<Guard>>,
+ }
+ 
++#[derive(Clone, Copy, PartialEq, Eq)]
++pub(crate) enum Scope {
++    Raw,
++    Compact,
++    Transformed,
++}
++
++const SHARED_FACT_FANOUT: usize = 8;
++
+ pub(crate) struct Evidence {
+     pub fact: usize,
+     pub threshold: u32,
+     pub negative: bool,
+     pub guard: Guard,
+     first_direct: bool,
+-    pub allows_gap: bool,
++    pub scope: Scope,
+ }
+ 
+ #[derive(Clone)]
+@@ -370,15 +379,38 @@ impl Compiled {
+                 &terms[rule.term_start..end]
+             })
+             .collect();
+-        let evaluation_plan =
++        let mut evaluation_plan =
+             EvaluationPlan::build(pipelines.len(), &rules, &parsed, literal_exists, has_vetoes);
++        let mut layout = facts::Layout::new(scopes, if literal_exists { 0 } else { terms.len() });
++        let mut groups = Vec::with_capacity(pipelines.len());
++        // Keep separate groups available until the combined index fits.
++        // They can stop delivering repeated terms to long subscriber lists.
++        if let EvaluationPlan::JointFold(pipeline) = evaluation_plan {
++            let source = RuleInput {
++                rules: &rules,
++                parsed: &parsed,
++                plan: &evaluation_plan,
++            };
++            let ids = (0..rules.len()).collect();
++            if let Ok((group, _)) =
++                Group::build(pipeline, ids, &source, false, None, &mut layout, None)
++                && group
++                    .targets
++                    .iter()
++                    .all(|list| list.len() < SHARED_FACT_FANOUT)
++            {
++                groups.push(group);
++                pipelines.clear();
++            } else {
++                evaluation_plan = EvaluationPlan::General;
++                layout.restart();
++            }
++        }
+         let source = RuleInput {
+             rules: &rules,
+             parsed: &parsed,
+             plan: &evaluation_plan,
+         };
+-        let mut layout = facts::Layout::new(scopes, if literal_exists { 0 } else { terms.len() });
+-        let mut groups = Vec::with_capacity(pipelines.len());
+         while let Some((pipeline, (ids, shared))) = pipelines.pop_first() {
+             // DELETE is the first stage. Only pair exact companion sets.
+             let other = pipeline | Transform::DELETE;
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 697501e..7fa5930 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -20,6 +20,7 @@ pub(super) enum EvaluationPlan {
+     IndependentLiterals,
+     Direct,
+     SingleVeto(Box<str>),
++    JointFold(Transform),
+     General,
+ }
+ 
+@@ -59,6 +60,45 @@ impl ExistencePlan {
+     }
+ }
+ 
++// A guard or alternatives prevent a complete local anchor plan. Otherwise
++// retain the independent groups and their early exits on dense input.
++fn joint_fold(rules: &[CompiledRule], parsed: &[Parsed<'_>]) -> Option<Transform> {
++    let pipeline = rules.iter().find(|r| !r.transform.is_empty())?.transform;
++    if pipeline.spaced()
++        || pipeline.contains(Transform::DELETE)
++        || !parsed.iter().flat_map(|s| s.iter()).any(|segment| {
++            segment.alternatives.len() > 1 || segment.alternatives[0].guard != UNCONDITIONAL
++        })
++    {
++        return None;
++    }
++
++    // Only raw rules need a stability proof. The parser already transformed
++    // the others, and Group::build indexes those bytes without another fold.
++    // Bound the cost of raw verification even on long overlapping runs.
++    let (mut raw, mut transformed) = (false, false);
++    for (rule, terms) in rules.iter().zip(parsed) {
++        if rule.transform == pipeline {
++            transformed |= !crate::syntax::is_direct(terms);
++            continue;
++        }
++        if rule.transform != Transform::NONE
++            || terms
++                .iter()
++                .flat_map(|s| s.alternatives.iter())
++                .any(|term| {
++                    term.literal.len() > crate::search::MAX_OVERLAP_PATTERN
++                        || crate::views::may_change(&term.literal, pipeline.bits())
++                })
++        {
++            return None;
++        }
++        raw |= !crate::syntax::is_direct(terms);
++    }
++    // A direct group can answer independently, often on its first hit.
++    (raw && transformed).then_some(pipeline)
++}
++
+ impl EvaluationPlan {
+     pub(super) fn build(
+         group_count: usize,
+@@ -69,6 +109,10 @@ impl EvaluationPlan {
+     ) -> Self {
+         if literal_exists {
+             EvaluationPlan::Literals
++        } else if group_count == 2
++            && let Some(pipeline) = joint_fold(rules, parsed)
++        {
++            EvaluationPlan::JointFold(pipeline)
+         } else if group_count == 1 && !has_vetoes {
+             EvaluationPlan::Direct
+         } else if let [rule] = rules
+@@ -161,6 +205,11 @@ impl Group {
+ }
+ 
+ impl Compiled {
++    #[inline]
++    pub(crate) fn joint_fold(&self) -> Option<&Group> {
++        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
++    }
++
+     #[inline]
+     pub(crate) fn deferred_veto(&self, text: &str) -> Option<&str> {
+         match &self.evaluation_plan {
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6b8be..7f19855 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -8,7 +8,7 @@ use std::{
+ use super::{Scratch, stream::Goal};
+ use crate::{
+     Match,
+-    compiler::{Compiled, Group},
++    compiler::{Compiled, Evidence, Group, Scope},
+     views::{Projected, Transform},
+ };
+ 
+@@ -122,6 +122,9 @@ impl Compiled {
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
++        if let Some(group) = self.joint_fold() {
++            return self.scan_folded(group, text, scratch, goal);
++        }
+         if matches!(goal, Goal::Witness) {
+             if text.len() < crate::search::MIN_BLOCK_BYTES
+                 && let Some(group) = self.witness_index(text)
+@@ -134,6 +137,80 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // Scalar folds concatenate replacements. Every raw hit therefore
++    // survives in the transformed input. Verify its bytes and any boundaries
++    // in the source to reject extra hits created by folds and deletions.
++    #[inline(never)]
++    fn scan_folded(
++        &self,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++        goal: Goal,
++    ) -> ControlFlow<usize, bool> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let witness = matches!(goal, Goal::Witness);
++        // A prefix may settle a positive witness. Unresolved counts and
++        // vetoes restart from scratch to include terms crossing the cut.
++        const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
++        let mut prefix = witness && text.len() >= 2 * PREFIX;
++        loop {
++            let input = if prefix {
++                &text[..text.floor_char_boundary(PREFIX)]
++            } else {
++                text
++            };
++            let transform =
++                if !input.is_ascii() && !crate::views::may_change(input, group.pipeline.bits()) {
++                    Transform::NONE
++                } else {
++                    group.pipeline
++                };
++            let view = transform.projected_with(input, &mut scratch.projection);
++            scratch.positions.clear();
++            scratch.begin_terms(0);
++            let found = group.index.evidence(&view.text, witness, |pattern, span| {
++                let source = view.original(span.clone());
++                for target in &*group.targets[pattern] {
++                    let (haystack, range) = if target.scope == Scope::Raw {
++                        if matches!(view.text, Cow::Owned(_))
++                            && text[source.clone()] != view.text[span.clone()]
++                        {
++                            continue;
++                        }
++                        (text, &source)
++                    } else {
++                        (&*view.text, &span)
++                    };
++                    // A right boundary at the cut is not conclusive.
++                    if target.guard != UNCONDITIONAL
++                        && ((prefix && range.end == haystack.len())
++                            || target.guard & boundary::class(haystack, range) == 0)
++                    {
++                        continue;
++                    }
++                    if positions {
++                        scratch.record_position(target, &source);
++                    } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
++                    {
++                        scratch.ids.notify(self, target.fact, witness)?;
++                    }
++                }
++                ControlFlow::Continue(())
++            });
++            view.recycle(&mut scratch.projection);
++            found?;
++            if !prefix {
++                break;
++            }
++            scratch.ids.clear();
++            prefix = false;
++        }
++        scratch.finish_positions();
++        ControlFlow::Continue(true)
++    }
++
+     #[inline(never)]
+     fn joined_views<const WITNESS: bool>(
+         &self,
+@@ -257,7 +334,7 @@ impl Compiled {
+             }
+             let targets = group.targets[pattern]
+                 .iter()
+-                .filter(|t| !gap || t.allows_gap);
++                .filter(|t| !gap || t.scope == Scope::Compact);
+             if !positions {
+                 for target in targets {
+                     scratch.ids.notify(self, target.fact, WITNESS)?;
+@@ -579,19 +656,7 @@ impl Compiled {
+                 }
+                 let source =
+                     source.get_or_insert_with(|| view.original(span.clone(), &mut resolve));
+-                // At threshold one each occurrence is a complete
+-                // interval. Counts above one cannot span views.
+-                let crossed = if segment.threshold == 1 {
+-                    let bound = scratch.ranges.entry_or_default(segment.fact);
+-                    let first = bound.end == usize::MAX;
+-                    bound.add((source.start, source.end), source.end);
+-                    first
+-                } else {
+-                    scratch
+-                        .positions
+-                        .entry_or_default(segment.fact)
+-                        .record((source.start, source.end), segment.threshold)
+-                };
++                let crossed = scratch.record_position(segment, source);
+                 if direct && crossed {
+                     remaining -= 1;
+                     if remaining == 0 {
+@@ -616,14 +681,35 @@ impl Compiled {
+                 return ControlFlow::Break(());
+             }
+         }
+-        for (fact, proof) in scratch.positions.drain() {
++        scratch.finish_positions();
++        ControlFlow::Continue(())
++    }
++}
++
++impl Scratch {
++    fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
++        // At threshold one each occurrence is a complete
++        // interval. Counts above one cannot span views.
++        if segment.threshold == 1 {
++            let bound = self.ranges.entry_or_default(segment.fact);
++            let first = bound.end == usize::MAX;
++            bound.add((source.start, source.end), source.end);
++            first
++        } else {
++            self.positions
++                .entry_or_default(segment.fact)
++                .record((source.start, source.end), segment.threshold)
++        }
++    }
++
++    fn finish_positions(&mut self) {
++        for (fact, proof) in self.positions.drain() {
+             let Some(end) = proof.required_end() else {
+                 continue;
+             };
+             let anchor = (proof.first.0, proof.first.1.max(end));
+-            scratch.ranges.entry_or_default(fact).add(anchor, end);
++            self.ranges.entry_or_default(fact).add(anchor, end);
+         }
+-        ControlFlow::Continue(())
+     }
+ }
+ 
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 2977f1a..ee3983a 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -441,3 +441,222 @@ fn shared_normalization_check_preserves_prefixes_and_ties() {
+     Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+     assert_eq!(actual, cases.map(|s| snapshot(&m, s)));
+ }
++
++#[test]
++fn joint_fold_keeps_raw_guards_counts_and_vetoes_on_the_source() {
++    // Same spelling and different scopes. Fullwidth letters and ligatures
++    // generate extra hits. The trademark sign also changes adjacent guards.
++    let rules = [
++        r"\bab\b",
++        r"\bffi\b|fi",
++        "ff|f{2,3}~v",
++        "ab&ff~bad",
++        "aa{2,}",
++        "aa|aaa{2,4}",
++        "s{2}",
++        "ab~v",
++        "秋&星~雨",
++        "秋|星{2,}",
++        "x~a",
++    ];
++    let matcher = |scopes: &[P]| {
++        let mut b = Matcher::builder();
++        for &scope in scopes {
++            for (id, &expr) in rules.iter().enumerate() {
++                b = b.add_expression(
++                    2 * id as u32 + u32::from(scope == P::NORMALIZE),
++                    scope,
++                    expr,
++                );
++            }
++        }
++        b.build().unwrap()
++    };
++    let combined = matcher(&[P::NONE, P::NORMALIZE]);
++    assert!(combined.compiled.joint_fold().is_some());
++    let raw = matcher(&[P::NONE]);
++    let folded = matcher(&[P::NORMALIZE]);
++    let mut docs = vec![String::new()];
++    for pad in [0, 123, 125, 126, 127, 128, 129, 255, 4096] {
++        for term in [
++            "abz",
++            "ＡＢz",
++            "™ab",
++            "ab™",
++            "abﬃ",
++            "ﬃ ffi",
++            "ﬀff",
++            "ffＶ",
++            "fﬀf",
++            "ß",
++            "aＡaa",
++            "aaa",
++            "ＡＢ ff BAD",
++            "ab ff ＢＡＤ",
++            "秋星雨",
++            "星 秋",
++            "a\u{301}b",
++            "ßss",
++            "xＡ",
++            "ab",
++            "AB",
++            "abＶ",
++        ] {
++            docs.push(format!("{}{term}{}", " ".repeat(pad), " ".repeat(260)));
++        }
++    }
++    let docs: Vec<_> = docs.iter().map(String::as_str).collect();
++    let existence = combined.batch_is_match(&docs);
++    let witnesses = combined.batch_find_any(&docs);
++    let first = combined.batch_find(&docs);
++    let mut ids = combined.batch_match_ids(&docs);
++    let mut ranges = combined.batch_find_all(&docs);
++    let (mut id_rows, mut range_rows) = (vec![], vec![]);
++    combined.batch_match_ids_into(&docs, &mut id_rows);
++    combined.batch_find_all_into(&docs, &mut range_rows);
++    assert_eq!(ids, id_rows);
++    assert_eq!(ranges, range_rows);
++    for (i, &text) in docs.iter().enumerate() {
++        let mut expected = raw.find_all(text);
++        expected.extend(folded.find_all(text));
++        expected.sort_by_key(|hit| hit.id);
++        assert_eq!(checked_positions(&combined, text), expected, "{text:?}");
++        assert_eq!(existence[i], !expected.is_empty());
++        assert_eq!(first[i], combined.find(text));
++        ranges[i].sort_by_key(|hit| hit.id);
++        ids[i].sort_unstable();
++        assert_eq!(ranges[i], expected);
++        assert!(ids[i].iter().copied().eq(expected.iter().map(|hit| hit.id)));
++        assert_eq!(witnesses[i].is_some(), existence[i]);
++        assert!(witnesses[i].is_none_or(|id| ids[i].contains(&id)));
++    }
++}
++
++#[test]
++fn joint_fold_rejects_unstable_raw_alternatives_and_vetoes() {
++    for term in [r"\bab\b|ＡＢ", r"\bab\b~ＢＡＤ", "a|B{2,}"] {
++        let m = Matcher::builder()
++            .add_expression(1, P::NONE, term)
++            .add_expression(2, P::NORMALIZE, r"\bffi\b")
++            .build()
++            .unwrap();
++        assert!(m.compiled.joint_fold().is_none());
++    }
++}
++
++#[test]
++fn joint_fold_restarts_counts_and_defers_guards_at_witness_cuts() {
++    let m = Matcher::builder()
++        .add_expression(1, P::NONE, r"\bab\b")
++        .add_expression(2, P::NORMALIZE, r"\bcd\b")
++        .add_expression(3, P::NORMALIZE, r"ef{2,}")
++        .add_expression(4, P::NONE, "gh~z")
++        .build()
++        .unwrap();
++    assert!(m.compiled.joint_fold().is_some());
++    for (term, expected) in [
++        ("abz", None),
++        ("CDz", None),
++        ("EF", None),
++        ("gh", None),
++        ("CD!", Some(2)),
++        ("ab!", Some(1)),
++        ("EFef", Some(3)),
++    ] {
++        let text = format!("{}{term}{}z", " ".repeat(126), " ".repeat(256));
++        assert_eq!(m.find_any(&text), expected);
++        assert_eq!(m.batch_is_match(&[&text]), [expected.is_some()]);
++        assert_eq!(m.find(&text).map(|hit| hit.id), expected);
++    }
++}
++
++#[test]
++fn joint_fold_matches_independent_scalar_pipelines() {
++    for (pipeline, key, generated) in [
++        (P::DIACRITIC, "cafe", "cafe\u{301}"),
++        (P::CONFUSABLE, "cat", "cаt"),
++        (P::DIGIT, "12", "⑴②"),
++        (P::VARIANT, "国", "國"),
++        (P::NORMALIZE, "ss", "ß"),
++        (P::NORMALIZE | P::DIACRITIC, "cafe", "ＣＡＦÉ"),
++        (P::NORMALIZE | P::VARIANT | P::DIGIT, "见1", "⾒⑴"),
++        (P::ROMANIZE_COMPACT, "xian", "西安"),
++    ] {
++        let transformed = pipeline.apply(generated);
++        assert_eq!(transformed, key);
++        assert_eq!(pipeline.apply(&transformed), key);
++        let build = |scopes: &[P]| {
++            let mut b = Matcher::builder();
++            for &scope in scopes {
++                let i = u32::from(scope == pipeline);
++                b = b
++                    .add_expression(i, scope, format!(r"\b{key}\b"))
++                    .add_expression(i + 2, scope, format!("{key}{{2,}}~stop"));
++                if scope == pipeline {
++                    b = b.add_expression(i + 4, scope, format!(r"\b{generated}\b&ok"));
++                }
++            }
++            b.build().unwrap()
++        };
++        // The generated spelling changes under the pipeline, so omit that
++        // alternative on the raw side to keep it eligible for the joint index.
++        let combined = build(&[P::NONE, pipeline]);
++        assert!(combined.compiled.joint_fold().is_some(), "{pipeline:?}");
++        let raw = build(&[P::NONE]);
++        let folded = build(&[pipeline]);
++        for text in [
++            format!("{generated} {generated} ok"),
++            format!("{key} {generated}"),
++            format!("{key} {key} stop"),
++            format!("{key}\u{301}a {key}\u{301}{key}"),
++            format!("{} {generated} ok {key}", " ".repeat(126)),
++        ] {
++            let mut expected = raw.find_all(&text);
++            expected.extend(folded.find_all(&text));
++            expected.sort_by_key(|hit| hit.id);
++            assert_eq!(
++                checked_positions(&combined, &text),
++                expected,
++                "{pipeline:?}: {text}"
++            );
++        }
++    }
++}
++
++#[test]
++fn joint_fold_excludes_token_spacing_and_companion_views() {
++    for flags in [P::ROMANIZE, P::EMOJI, P::NORMALIZE | P::DELETE] {
++        let m = Matcher::builder()
++            .add_expression(1, P::NONE, r"\bword\b")
++            .add_expression(2, flags, r"\bword\b&ok")
++            .build()
++            .unwrap();
++        assert!(m.compiled.joint_fold().is_none());
++    }
++}
++
++#[test]
++fn keep_separate_groups_for_direct_and_high_fanout_terms() {
++    let direct = Matcher::builder()
++        .add_expression(0, P::NONE, "foo|bar")
++        .add_expression(1, P::NORMALIZE, r"\bfoo\b")
++        .build()
++        .unwrap();
++    assert!(direct.compiled.joint_fold().is_none());
++
++    for (many, other) in [(P::NONE, P::NORMALIZE), (P::NORMALIZE, P::NONE)] {
++        let mut b = Matcher::builder().add_expression(0, other, r"\btest\b");
++        for i in 1..=32 {
++            b = b.add_expression(i, many, format!("a|word{i}~v"));
++        }
++        let m = b.build().unwrap();
++        assert!(m.compiled.joint_fold().is_none());
++        assert_eq!(m.match_ids(&"a".repeat(256)).len(), 32);
++        assert_eq!(
++            m.match_ids("Ａ").len(),
++            if many == P::NONE { 0 } else { 32 }
++        );
++        assert_eq!(m.match_ids("a v test"), [0]);
++        assert_eq!(m.find_all("a").len(), 32);
++    }
++}

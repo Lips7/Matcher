@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; l=$s/flow/general-log; b=$s/batchlab
+label=$1
+"$b/build" "$label" panel-target memory > "$l/$label-memory.build" 2>&1
+for side in checked "$label"; do
+{
+echo -e "case\tquery\tphase\talloc_or_realloc\tpeak_extra_bytes\tnet_bytes"
+for case in varied/{han,ascii,cyrillic,mixed}-compound-{32,2048} corpus-dev/{bank-compound,zh-short-mixed} mixed-rules/{1024-t25-sparse,8192-t25-dense}; do
+for q in build is_match find match_ids_into find_all_into; do
+"$b/memory-$side" "$case" "$q" | tail -n+2 | sed -E "s|^|$case\t$q\t|"
+done
+done
+} > "$l/$label-memory-$side.tsv"
+done

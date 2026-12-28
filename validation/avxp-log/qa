@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; F=$s/flow; L=$F/avxp-log
+export CARGO_TARGET_DIR="$F/other-target" CARGO_BUILD_JOBS=1
+while [ ! -f "$L"/flowavx1-batch.report ] || [ "$(wc -l < "$L"/flowavx1-batch.report)" -lt 61 ]; do sleep 2; done
+cargo test --locked -p matcher_rs --lib >"$L"/tests-forced.log 2>&1 || { tail -55 "$L"/tests-forced.log;exit 1; }
+tail -4 "$L"/tests-forced.log
+cp "$L"/prefix.clean matcher_rs/src/views/mapping/prefix.rs
+git apply -R "$L"/extra.patch
+git diff | cmp - "$L"/v1.patch
+cargo fmt --check -p matcher_rs >"$L"/fmt.log 2>&1
+cargo test --locked -p matcher_rs --lib views::mapping >"$L"/tests-native.log 2>&1 || { tail -45 "$L"/tests-native.log;exit 1; }
+cargo clippy --locked -p matcher_rs --lib --tests -- -D warnings >"$L"/clippy.log 2>&1 || { tail -25 "$L"/clippy.log;exit 1; }
+tail -8 "$L"/tests-native.log; tail -5 "$L"/clippy.log

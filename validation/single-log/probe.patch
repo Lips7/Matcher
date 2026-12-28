@@ -1,0 +1,21 @@
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index c777643..9d494ec 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -33,14 +33,14 @@ impl Index {
+         let bytes = text.as_bytes();
+         // A witness can come from any lane. Keep this serial probe short
+         // even when earliest-start queries profit from a longer prefix.
+-        let end = bytes.len().min(16);
++        let end = if dfa.can_split(bytes.len()) { 16 } else { bytes.len() };
+         if let Some((s, _)) = dfa.probe(&bytes[..end]) {
+             return Some(dfa.longest(s));
+         }
+         if end == bytes.len() {
+             return None;
+         }
+-        self.witness_tail(bytes, 0)
++        self.witness_tail(bytes, end)
+     }
+ 
+     #[inline]

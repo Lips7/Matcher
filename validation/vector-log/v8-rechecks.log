@@ -1,0 +1,7 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+corpus-dev/en-long-literal-16384/batch_is_match@batch,batch:8	+3.18%	2.27%	2/12	-3.01%	2/12	26.33	26.85	1.00
+corpus-holdout/en-long-literal-16384/batch_find_any@batch,batch:8	-3.29%	2.55%	11/12	+4.68%	11/12	25.34	24.41	1.00
+filter-held/english-32-448-dense-8/batch_find_any	+4.19%	0.72%	2/12	-4.09%	2/12	14.66	15.17	1.00
+filter-held/random-8-448-dense-8/batch_find_any	+5.60%	2.17%	2/12	-5.31%	2/12	14.44	15.27	1.05
+varied-holdout/ascii-literal-2048/batch_find_any@batch,batch:8	+1.38%	1.11%	3/12	-1.38%	3/12	142.71	144.29	1.00
+varied/mixed-literal-32/batch_is_match@batch,batch:8	+0.35%	1.04%	5/12	-0.31%	5/12	186.16	187.77	1.00

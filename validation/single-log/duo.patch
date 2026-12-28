@@ -1,0 +1,81 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 0ae52c2..81c6a5c 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -36,6 +36,7 @@ pub(crate) struct Table<const GENERAL: bool> {
+     tail: Box<[u8]>,
+     folded: bool,
+     inherited_heads: u64,
++    duo: Option<Box<Duo>>,
+ }
+ 
+ // The cursor binds a row to its table. It starts at the root or at
+@@ -372,7 +373,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         } else {
+             classes.map(u16::from)
+         };
++        let duo = if !GENERAL && starts.is_empty() && storage.len() <= (4 << 20) / width {
++            Some(Box::new(Duo::build(&storage, hi, width, &classes)))
++        } else {None};
+         Some(Self {
++            duo,
+             classes,
+             last_row: (size - width) as State,
+             blocks,
+@@ -679,3 +684,44 @@ impl<const GENERAL: bool> Table<GENERAL> {
+ #[cfg(test)]
+ #[path = "../../tests/unit/search/dense.rs"]
+ mod tests;
++
++struct Duo {
++    map: Vec<u16>,
++    table: Vec<u32>,
++    width: u32,
++    end: u32,
++}
++
++impl Duo {
++    fn build(rows:&[u32], end:usize, w:usize, classes:&[u16;256])->Self {
++        let map=(0..65536).map(|p|{
++            let [a,b]=(p as u16).to_ne_bytes();
++            ((classes[a as usize] as usize/4)*w+classes[b as usize] as usize/4) as u16
++        }).collect();
++        let mut table=Vec::with_capacity(rows.len()*w);
++        for &s in rows {
++            if s as usize >= end {table.extend(std::iter::repeat_n(s*w as u32,w));}
++            else {table.extend(rows[s as usize..][..w].iter().map(|x|x*w as u32));}
++        }
++        Self {map, table,width:w as u32,end:(end*w) as u32}
++    }
++}
++
++impl Dfa {
++    #[inline(never)]
++    pub(super) fn pair_id(&self, input:&[u8]) -> Option<Option<usize>> {
++        let duo=self.duo.as_ref()?;
++        let (chunks,rest)=input.as_chunks::<2>();
++        let mut state=0;
++        for chunk in chunks {
++            let c=duo.map[u16::from_ne_bytes(*chunk) as usize];
++            state=duo.table[state as usize+c as usize];
++            if state>=duo.end {return Some(Some(self.longest(state/duo.width)));}
++        }
++        if let [b]=rest {
++            let s=self.next_state(state/duo.width,*b);
++            if self.is_match(s){return Some(Some(self.longest(s)));}
++        }
++        Some(None)
++    }
++}
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index c777643..42be4e6 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -40,6 +40,7 @@ impl Index {
+         if end == bytes.len() {
+             return None;
+         }
++        if let Some(r)=dfa.pair_id(bytes){return r;}
+         self.witness_tail(bytes, 0)
+     }
+ 

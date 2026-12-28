@@ -1,0 +1,118 @@
+bun install v1.5.0 (9749a871a)
+
++ @emnapi/core@2.0.0-rc.1
++ @emnapi/runtime@2.0.0-rc.1
++ @napi-rs/cli@3.13.0
++ @napi-rs/wasm-runtime@1.3.1
++ emnapi@2.0.0-rc.1
+
+66 packages installed [368.00ms]
+$ bun run build:native && bun run build:wasm
+$ napi build --output-dir dist --platform --release -- --locked
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/flow/binding-release/matcher_rs)
+   Compiling matcher_node v1.0.0 (/workspace/scratch/flow/binding-release/matcher_node)
+    Finished `release` profile [optimized] target(s) in 2m 22s
+$ bun build-wasm.ts
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/flow/binding-release/matcher_rs)
+   Compiling matcher_node v1.0.0 (/workspace/scratch/flow/binding-release/matcher_node)
+    Finished `release` profile [optimized] target(s) in 1m 24s
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/flow/binding-release/matcher_rs)
+   Compiling matcher_node v1.0.0 (/workspace/scratch/flow/binding-release/matcher_node)
+    Finished `release` profile [optimized] target(s) in 55.10s
+bun test v1.5.0 (9749a871a)
+
+test/contract.test.mjs:
+(pass) native API [25.10ms]
+(pass) native tie [2.76ms]
+(pass) native literal [0.48ms]
+(pass) native count [0.31ms]
+(pass) native overlap [0.14ms]
+(pass) native veto [0.22ms]
+(pass) native boundary [0.24ms]
+(pass) native cross-view [0.18ms]
+(pass) native transforms [0.58ms]
+(pass) native romanize [0.26ms]
+(pass) native confusable [0.49ms]
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+(pass) native first-valid [0.23ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+(pass) native crossing-upper-bounds [0.13ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+(pass) native grouped-upper-bound [0.16ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+(pass) native vetoed-alternative [0.13ms]
+(pass) native empty [0.08ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+(pass) native no-valid [0.07ms]
+(pass) native empty-table [0.02ms]
+(pass) native duplicate-field [0.02ms]
+(pass) native malformed-row [0.01ms]
+(pass) native range [4.19ms]
+(pass) wasm32-wasip1 API [10.39ms]
+(pass) wasm32-wasip1 tie [16.56ms]
+(pass) wasm32-wasip1 literal [10.12ms]
+(pass) wasm32-wasip1 count [16.05ms]
+(pass) wasm32-wasip1 overlap [6.78ms]
+(pass) wasm32-wasip1 veto [4.82ms]
+(pass) wasm32-wasip1 boundary [0.90ms]
+(pass) wasm32-wasip1 cross-view [7.16ms]
+(pass) wasm32-wasip1 transforms [2.07ms]
+(pass) wasm32-wasip1 romanize [9.64ms]
+(pass) wasm32-wasip1 confusable [1.01ms]
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+WARN matcher: skipped 4 rules (showing 4)
+  rule 14: conflicting occurrence limits
+  rule 14: invalid Transform bits: 0xc0
+  rule 14: invalid Transform bits: 0x200
+  rule 14: duplicate rule ID
+(pass) wasm32-wasip1 first-valid [2.08ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 18: conflicting occurrence limits
+(pass) wasm32-wasip1 crossing-upper-bounds [13.76ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 16: conflicting occurrence limits
+(pass) wasm32-wasip1 grouped-upper-bound [0.80ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 17: conflicting occurrence limits
+(pass) wasm32-wasip1 vetoed-alternative [0.84ms]
+(pass) wasm32-wasip1 empty [0.37ms]
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+(pass) wasm32-wasip1 no-valid [0.15ms]
+(pass) wasm32-wasip1 empty-table [0.03ms]
+(pass) wasm32-wasip1 duplicate-field [0.04ms]
+(pass) wasm32-wasip1 malformed-row [12.34ms]
+(pass) wasm32-wasip1 range [0.07ms]
+
+ 42 pass
+ 0 fail
+Ran 42 tests across 1 file. [408.00ms]

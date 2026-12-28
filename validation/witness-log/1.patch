@@ -1,0 +1,56 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index cb2418c..cc689c2 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -187,6 +187,10 @@ impl BatchDfa<'_> {
+             }
+             let [a, b, c, d] = bytes;
+             let len = a.len().min(b.len()).min(c.len()).min(d.len());
++
++            let probe = dfa.max_pattern_len().max(super::MAX_OVERLAP_PATTERN);
++            let split = !ORDERED && len >= MIN_BLOCK_BYTES && dfa.can_split(len.saturating_sub(probe));
++            let len = if split {probe} else {len};
+             let mut pos = 0;
+             while pos < len {
+                 let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
+@@ -212,6 +216,17 @@ impl BatchDfa<'_> {
+                     }
+                 }
+             }
++            if split && pos == len {
++                for lane in 0..4 {
++                    if !bytes[lane].is_empty() {
++                        let row = ids[lane];
++                        if let Some((state, end)) = dfa.witness_state(bytes[lane], pos) {
++                            hit(lane, row, dfa, state, texts[row].len() - bytes[lane].len() + end);
++                        }
++                        bytes[lane] = &[];
++                    }
++                }
++            }
+             for bytes in &mut bytes {
+                 if !bytes.is_empty() {
+                     *bytes = &bytes[pos..];
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index eea92e1..c048843 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -433,6 +433,18 @@ impl PlainBlocks<'_> {
+ }
+ 
+ impl Dfa {
++    pub(super) fn witness_state(&self, bytes: &[u8], checked: usize) -> Option<(State,usize)> {
++        let overlap = self.max_pattern_len() - 1;
++        let offset = checked.saturating_sub(overlap);
++        let rest = &bytes[offset..];
++        let (stride, _) = layout::<LANES>(rest.len(), overlap);
++        scan_lanes::<LANES, _, _>(self, rest, overlap, |states, step| {
++            let lane = states.iter().position(|&s| self.is_match(s)).unwrap();
++            ControlFlow::Break((states[lane], offset + lane * stride + step + 1))
++        })
++        .break_value()
++    }
++
+     // Select a suffix containing a witness for the batch drain. Replaying
+     // at most one pattern width restores both the hit and its row offset.
+     pub(super) fn witness_suffix<'a>(&self, bytes: &'a [u8], checked: usize) -> &'a [u8] {

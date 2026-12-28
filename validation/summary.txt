@@ -1,0 +1,80 @@
+Callgrind cells and unweighted geometric mean Ir change
+batch 770 -11.01%
+build 187 -4.06%
+single 1309 -5.27%
+Native cost changes with equal weight per fixture
+panel	cases	cells	CPU	wall	lower	higher	other	median CPU	p90 CPU
+batch	154	770	-11.63%	-12.23%	139	5	626	-0.83%	+3.29%
+batch batch_find	154	154	-5.77%	-5.97%	21	1	132	+0.08%	+3.84%
+batch batch_find_all	154	154	-5.95%	-6.02%	19	2	133	-0.39%	+4.02%
+batch batch_find_any	154	154	-19.30%	-20.34%	38	1	115	-1.39%	+2.37%
+batch batch_is_match	154	154	-20.19%	-20.94%	41	1	112	-1.34%	+2.31%
+batch batch_match_ids	154	154	-5.61%	-6.41%	20	0	134	-1.07%	+2.66%
+batch excluding batch/ synthetic	104	520	-9.95%	-10.33%	114	2	404	-1.26%	+3.29%
+batch varied	48	240	-19.23%	-19.95%	108	2	130	-7.20%	+1.52%
+batch corpus	42	210	-1.66%	-1.70%	5	0	205	+0.27%	+3.61%
+singles	104	728	-8.82%	-8.90%	177	9	542	-0.79%	+2.27%
+singles find	104	104	-9.73%	-9.79%	30	0	74	-0.99%	+2.24%
+singles find_all	104	104	-8.92%	-9.23%	28	0	76	-0.98%	+2.59%
+singles find_all_into	104	104	-9.54%	-9.43%	25	1	78	-0.84%	+1.80%
+singles find_any	104	104	-9.25%	-9.24%	25	4	75	-0.18%	+3.46%
+singles is_match	104	104	-9.13%	-9.17%	25	3	76	-0.59%	+2.71%
+singles match_ids	104	104	-7.47%	-7.72%	21	1	82	-0.92%	+2.07%
+singles match_ids_into	104	104	-7.67%	-7.71%	23	0	81	-1.02%	+1.35%
+singles varied	48	336	-17.69%	-17.77%	168	4	164	-6.95%	+1.14%
+singles corpus	42	294	-0.54%	-0.66%	6	4	284	-0.00%	+2.64%
+shapes	13	285	-5.34%	-5.65%	32	9	244	-0.46%	+3.22%
+shapes batch_find	13	57	-0.20%	-0.30%	2	2	53	+0.05%	+3.09%
+shapes batch_find_all	13	57	+0.64%	+0.82%	2	3	52	+0.17%	+4.15%
+shapes batch_find_any	13	57	-12.26%	-13.47%	11	1	45	-0.94%	+2.35%
+shapes batch_is_match	13	57	-12.51%	-12.83%	11	2	44	-0.86%	+4.13%
+shapes batch_match_ids	13	57	-1.40%	-1.37%	6	1	50	-0.79%	+2.57%
+fresh	72	648	-2.96%	-3.32%	125	58	465	-0.77%	+6.72%
+fresh batch_find	72	72	+0.80%	+1.30%	4	10	58	+0.19%	+10.80%
+fresh batch_find_all	72	72	+2.30%	+2.39%	2	20	50	+1.35%	+10.34%
+fresh batch_find_any	72	72	-7.08%	-8.46%	23	7	42	-1.44%	+8.80%
+fresh batch_is_match	72	72	-8.81%	-9.67%	32	3	37	-3.26%	+4.59%
+fresh batch_match_ids	72	72	-2.28%	-2.26%	11	1	60	-1.81%	+3.08%
+fresh find	72	72	-0.98%	-1.55%	8	6	58	-0.60%	+6.72%
+fresh find_all_into	72	72	-2.48%	-2.70%	14	6	52	-1.05%	+6.50%
+fresh is_match	72	72	-3.82%	-4.52%	14	3	55	-0.91%	+4.02%
+fresh match_ids_into	72	72	-3.76%	-3.74%	17	2	53	-1.01%	+1.82%
+fresh single	72	288	-2.76%	-3.13%	53	17	218	-0.90%	+5.06%
+fresh batch	72	360	-3.11%	-3.47%	72	41	247	-0.62%	+7.45%
+fresh long	24	216	-3.62%	-4.09%	36	15	165	-0.80%	+5.83%
+fresh medium	24	216	-3.34%	-3.58%	53	25	138	-0.64%	+7.37%
+fresh short	24	216	-1.90%	-2.27%	36	18	162	-0.77%	+6.14%
+fresh frequent	9	81	-1.00%	-2.19%	17	11	53	-0.97%	+8.80%
+fresh infrequent	9	81	-11.21%	-11.41%	38	8	35	-5.07%	+7.17%
+fresh large	9	81	-2.92%	-2.89%	15	0	66	-2.03%	+1.12%
+fresh logic	9	81	-0.25%	-0.77%	1	0	80	-0.20%	+3.08%
+fresh midrank	9	81	-6.09%	-6.21%	26	6	49	-3.10%	+6.72%
+fresh mixed	9	81	+1.47%	+2.27%	1	7	73	+0.78%	+5.83%
+fresh mixed-small	9	81	-5.29%	-6.66%	24	8	49	-1.76%	+6.53%
+fresh norm	9	81	+2.39%	+2.13%	3	18	60	+1.29%	+12.50%
+paths-old	90	180	+3.68%	+3.52%	1	13	166	+0.16%	+4.20%
+paths-old reference=batch	83	162	-0.03%	-0.23%	1	0	161	+0.00%	+1.92%
+paths-old reference=rows	11	18	+37.11%	+37.56%	0	13	5	+15.51%	+287.22%
+paths-old type=batch_find_any	90	90	+3.57%	+3.52%	1	8	81	+0.22%	+4.20%
+paths-old type=batch_is_match	90	90	+3.79%	+3.52%	0	5	85	+0.15%	+3.09%
+paths-final	90	180	-10.01%	-10.61%	50	10	120	-1.00%	+3.36%
+paths-final reference=batch	83	162	-11.49%	-12.02%	48	3	111	-1.28%	+2.01%
+paths-final reference=rows	11	18	+7.02%	+5.78%	2	7	9	+5.84%	+23.22%
+paths-final type=batch_find_any	90	90	-9.98%	-9.82%	24	5	61	-1.00%	+2.96%
+paths-final type=batch_is_match	90	90	-10.03%	-11.39%	26	5	59	-0.93%	+3.36%
+extended	240	480	-30.07%	-30.18%	232	103	145	-3.69%	+11.21%
+extended extra	72	144	-36.55%	-36.69%	83	25	36	-37.93%	+17.09%
+extended postcards	96	192	-11.13%	-11.18%	58	52	82	+0.83%	+8.77%
+extended danger	72	144	-44.01%	-44.13%	91	26	27	-27.06%	+15.31%
+fresh-repeat	29	110	+7.27%	+7.24%	6	39	65	+3.00%	+13.96%
+fresh-repeat normalized positions	9	36	+6.18%	+6.19%	2	18	16	+5.76%	+16.38%
+outside	63	180	-1.01%	-1.04%	37	23	120	-0.42%	+7.46%
+outside corpus	18	90	-0.27%	-0.30%	11	6	73	-0.16%	+5.16%
+outside probes	45	90	-1.30%	-1.33%	26	17	47	-1.53%	+9.80%
+ordinary-repeat	17	22	+4.78%	+4.76%	1	10	11	+1.61%	+24.16%
+extended-repeat	44	64	+14.80%	+14.45%	0	53	11	+15.04%	+29.91%
+unprefix	27	108	-0.13%	-0.12%	3	0	105	-0.39%	+2.67%
+unbits	36	72	+0.09%	+0.18%	0	1	71	-0.35%	+4.72%
+guarded	27	108	-21.28%	-21.67%	41	1	66	-2.00%	+2.47%
+guarded normalized positions	9	36	-33.98%	-34.88%	16	0	20	-2.18%	+2.47%
+guarded single	27	54	-21.62%	-22.13%	21	1	32	-2.00%	+2.77%

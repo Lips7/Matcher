@@ -1,0 +1,61 @@
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index a82b461..375321b 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -164,31 +164,8 @@ fn scalar_mask(ch: char) -> u16 {
+     u16::from_le_bytes(SCALAR_MASK[ch as usize])
+ }
+ 
+-#[cfg(any(
+-    target_arch = "x86",
+-    target_arch = "x86_64",
+-    all(target_arch = "aarch64", target_feature = "neon")
+-))]
+-mod prefix;
+-
+-// Keep all untested scalars, including those beyond a dense block.
+-#[inline(always)]
+-fn untested(text: &str, _bits: u16) -> &str {
+-    #[cfg(any(
+-        target_arch = "x86",
+-        target_arch = "x86_64",
+-        all(target_arch = "aarch64", target_feature = "neon")
+-    ))]
+-    if text.len() >= 128 && _bits.is_power_of_two() {
+-        return prefix::untested(text, _bits);
+-    }
+-    text
+-}
+-
+ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+-    untested(text, bits)
+-        .chars()
+-        .any(|ch| scalar_mask(ch) & bits != 0)
++    text.chars().any(|ch| scalar_mask(ch) & bits != 0)
+ }
+ 
+ // Scalar folds and projected edits consume the same ordered mappings.
+@@ -501,14 +478,15 @@ pub(super) fn edits<'a>(
+     } else {
+         (0, text.len())
+     };
+-    let rest = untested(&text[left..right], stage.keys.bits());
+-    let left = right - rest.len();
+-    rest.char_indices().filter_map(move |(start, ch)| {
+-        let start = left + start;
+-        stage
+-            .replacement(ch)
+-            .map(|value| (start, start + ch.len_utf8(), value))
+-    })
++    // Each skipped block is ASCII, so both offsets are UTF-8 boundaries.
++    text[left..right]
++        .char_indices()
++        .filter_map(move |(start, ch)| {
++            let start = left + start;
++            stage
++                .replacement(ch)
++                .map(|value| (start, start + ch.len_utf8(), value))
++        })
+ }
+ 
+ pub(super) fn transform_with(

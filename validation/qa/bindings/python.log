@@ -1,0 +1,11 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.0.2, pluggy-1.6.0
+rootdir: /workspace/scratch/flow/binding/matcher_py
+configfile: pyproject.toml
+collected 97 items
+
+tests/test_contract.py ....................                              [ 20%]
+tests/test_matcher.py .................................................. [ 72%]
+...........................                                              [100%]
+
+============================== 97 passed in 0.15s ==============================

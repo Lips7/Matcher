@@ -1,0 +1,95 @@
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index e473985..a5b40d2 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -175,3 +175,32 @@ fn a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan() {
+     let short = ["abcd"; 16];
+     assert!(rules.exhaustive_batch_dfa(&short).is_some());
+ }
++
++#[test]
++fn filtered_witness_drain_preserves_crossing_matches_and_short_tails() {
++    for n in [8, 24] {
++        let mut words: Vec<String> = ["abcd猫", "abcd猫虎", "xλ💕", "xyz", "abcdefghijls", "abcdefghiory"]
++            .into_iter().map(str::to_owned).collect();
++        words.extend((words.len()..n).map(|i| format!("{}mark{i}", (b'a' + i as u8) as char)));
++        let matcher = words.iter().enumerate().fold(Matcher::builder(), |b, (i,w)| b.add_literal(i as u32, Transform::NONE, w.as_str())).build().unwrap();
++        let rules = matcher.compiled.plain_rules().unwrap();
++        assert!(rules.batch_dfa().is_some());
++        for len in [128, 192, 385, 513, 4096] {
++            let padding="#".repeat(len);
++            for needle in ["abcd猫虎", "xλ💕", "xyz", "abcdefghiory", "abcdefghi#ry"] {
++                for at in (0..=100).chain(len-20..=len) {
++                    let text=format!("{}{needle}{}", &padding[..at], &padding[at..]);
++                    let docs=[&text[..],"!", "", "!", "!", "!", "!", "!"];
++                    let expected=matcher.match_ids(&text);
++                    let bits=matcher.batch_is_match(&docs);
++                    let ids=matcher.batch_find_any(&docs);
++                    assert_eq!(bits[0],!expected.is_empty());
++                    assert_eq!(ids[0].is_some(),bits[0]);
++                    assert!(ids[0].is_none_or(|id| expected.contains(&id)));
++                    assert!(!bits[1..].iter().any(|&b| b));
++                    assert!(ids[1..].iter().all(Option::is_none));
++                }
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/batch.rs b/matcher_rs/tests/unit/search/batch.rs
+index 574609f..4a9cdb8 100644
+--- a/matcher_rs/tests/unit/search/batch.rs
++++ b/matcher_rs/tests/unit/search/batch.rs
+@@ -15,7 +15,7 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
+         dfa: &dfa,
+         skip_ascii: false,
+     };
+-    batch.scan::<true>(&docs, |_, id, dfa, state, _| {
++    batch.scan::<true>(&docs, || None, |_, id, dfa, state, _| {
+         for pattern in dfa.outputs(state) {
+             hits[id].push(pattern);
+         }
+@@ -30,7 +30,7 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
+         assert_eq!(hits[id], expected);
+     }
+     let mut found = vec![false; docs.len()];
+-    batch.scan::<false>(&docs, |_, id, _, _, _| {
++    batch.scan::<false>(&docs, || None, |_, id, _, _, _| {
+         found[id] = true;
+         true
+     });
+@@ -65,7 +65,7 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
+         ] {
+             let docs = ["....", a.as_str(), "....", b.as_str()];
+             let mut found = [None; 4];
+-            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
++            batch.scan::<false>(&docs, || None, |_, row, dfa, state, end| {
+                 assert!(found[row].replace((dfa.longest(state), end)).is_none());
+                 true
+             });
+@@ -97,7 +97,7 @@ fn witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries() {
+             let text = format!("{}{word}{}", &miss[..start], &miss[start + len..]);
+             let docs = ["....", &text, "....", &miss];
+             let mut found = [None; 4];
+-            batch.scan::<false>(&docs, |_, row, dfa, state, end| {
++            batch.scan::<false>(&docs, || None, |_, row, dfa, state, end| {
+                 assert!(found[row].replace((dfa.longest(state), end)).is_none());
+                 true
+             });
+@@ -117,7 +117,7 @@ fn wide_witness_probe_skips_misses_and_keeps_a_shorter_crossing_hit() {
+         let hit = format!("{}猫{}", &miss[..width - 1], &miss[width + 2..]);
+         let mut rest = [&miss.as_bytes()[1..], miss.as_bytes(), hit.as_bytes(), &[]];
+         let mut cursors = [dfa.cursor(); 4];
+-        super::prepare_witnesses(&dfa, &mut cursors, &mut rest);
++        super::prepare_witnesses(&dfa, || None, &mut cursors, &mut rest);
+         // Just below the split threshold the ordinary drain still owns the row.
+         assert_eq!(rest[0].len(), miss.len() - 1);
+         assert!(rest[1].is_empty());
+@@ -198,7 +198,7 @@ fn draining_uneven_rows_preserves_every_end_across_replay() {
+             let mut docs = [short.as_str(); 4];
+             docs[..n].fill(&dense);
+             let mut hits = [const { Vec::new() }; 4];
+-            batch.scan::<true>(&docs, |_, row, dfa, state, end| {
++            batch.scan::<true>(&docs, || None, |_, row, dfa, state, end| {
+                 hits[row].extend(dfa.outputs(state).map(|id| (end, id)));
+                 false
+             });

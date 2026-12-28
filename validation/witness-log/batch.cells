@@ -1,0 +1,11 @@
+batch/ascii-varied-32/batch_is_match@batch,batch:32
+batch/ascii-dense-32/batch_is_match@batch,batch:32
+batch/ascii-long-early-32/batch_is_match@batch,batch:32
+batch/split-early-32/batch_is_match@batch,batch:32
+batch/ascii-balanced-32/batch_is_match@batch,batch:32
+batch/ascii-outlier-32/batch_is_match@batch,batch:32
+batch/ascii-grouped-32/batch_is_match@batch,batch:32
+batch/ascii-long-miss-32/batch_is_match@batch,batch:32
+batch/ascii-boundary-32/batch_is_match@batch,batch:32
+batch/split-varied-32/batch_is_match@batch,batch:32
+batch/split-boundary-32/batch_is_match@batch,batch:32

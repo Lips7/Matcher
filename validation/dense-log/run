@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; . $s/tool-env; . $s/business-results/env; export CARGO_BUILD_JOBS=1 PYTHONDONTWRITEBYTECODE=1
+F=$s/flow; D=$F/dense-log; B=$s/batchlab; cd "$F/dense"
+taskset -pc 3 $$
+panel=$1; ref=${2:-flowcurrent}; label=${3:-dense1}
+if [[ $panel == bursts ]]; then export MATCHER_BENCH_DATA=$F/burst-inputs; fi
+if [[ $panel == scripts || $panel == probes ]]; then export MATCHER_BENCH_DATA=$F/dense-inputs; fi
+mapfile -t cells <"$D/$panel.txt"
+for pair in "$ref" "$label";do
+ if [[ $pair == "$ref" && -s $D/$panel-$ref.tsv ]]; then continue; fi
+ python3 -B scripts/perf/native_pair.py "$B/profile-$ref" "$B/profile-$pair" "$D/$panel-$pair.tsv" --cpu 3 --blocks 4 --ms "${MS:-4}" --pairs "${PAIRS:-2}" "${cells[@]}" >"$D/$panel-$pair.log"
+done
+PYTHONPATH=$PWD/scripts/perf python3 -B "$F/summary.py" "$D/$panel-$label.tsv" "$D/$panel-$ref.tsv" |tee "$D/$panel-summary.log"

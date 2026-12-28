@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; F=$s/flow; L=$F/avxp-log
+while [ ! -f "$L/batch-summary.log" ];do sleep 2;done
+python3 "$L/risks.py"
+for variant in flowavx0 flowavx1;do "$L"/measure "$variant" risk 10 3 6;done
+python3 "$L"/report.py risk | tee "$L"/risk-summary.log

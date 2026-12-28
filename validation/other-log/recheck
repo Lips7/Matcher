@@ -1,0 +1,6 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;L=$s/flow/other-log
+while [ ! -f "$L"/flowo7ax-ablate-ext.report ] || [ "$(wc -l < "$L"/flowo7ax-ablate-ext.report)" -lt 81 ]; do sleep 1; done
+$L/measure shared extensions 5 2 4 shared
+python3 $L/normalize-report.py flowo7shared | tee "$L/extension-summary.log"

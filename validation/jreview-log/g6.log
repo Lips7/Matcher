@@ -1,0 +1,50 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/flow/jreview/matcher_rs)
+    Finished `release` profile [optimized] target(s) in 43.30s
+     Running `/workspace/scratch/review-check-target/release/examples/review`
+n=1 token=Some('a')  ids 30395->30204 ns (0.99x)  all 29213->29374 ns (1.01x)  any 61->60 ns (0.98x)  first 311->310 ns (1.00x)  
+n=1 token=Some('Ａ')  ids 28202->28011 ns (0.99x)  all 55483->55603 ns (1.00x)  any 28152->28151 ns (1.00x)  first 55252->55212 ns (1.00x)  
+n=1 token=Some('X')  ids 451->431 ns (0.96x)  all 481->471 ns (0.98x)  any 411->431 ns (1.05x)  first 471->461 ns (0.98x)  
+n=1 token=Some('b')  ids 330->340 ns (1.03x)  all 371->361 ns (0.97x)  any 320->291 ns (0.91x)  first 351->350 ns (1.00x)  
+n=16 token=Some('a')  ids 30686->30475 ns (0.99x)  all 29884->29594 ns (0.99x)  any 70->60 ns (0.86x)  first 320->300 ns (0.94x)  
+n=16 token=Some('Ａ')  ids 28012->28001 ns (1.00x)  all 55482->55482 ns (1.00x)  any 28151->28122 ns (1.00x)  first 55292->55232 ns (1.00x)  
+n=16 token=Some('X')  ids 460->431 ns (0.94x)  all 470->471 ns (1.00x)  any 410->420 ns (1.02x)  first 471->461 ns (0.98x)  
+n=16 token=Some('b')  ids 350->330 ns (0.94x)  all 361->360 ns (1.00x)  any 291->290 ns (1.00x)  first 361->340 ns (0.94x)  
+n=128 token=Some('a')  ids 32308->32248 ns (1.00x)  all 30816->30385 ns (0.99x)  any 70->61 ns (0.87x)  first 321->320 ns (1.00x)  
+n=128 token=Some('Ａ')  ids 28152->28082 ns (1.00x)  all 55563->55453 ns (1.00x)  any 27992->27921 ns (1.00x)  first 55392->55212 ns (1.00x)  
+n=128 token=Some('X')  ids 451->431 ns (0.96x)  all 471->471 ns (1.00x)  any 411->400 ns (0.97x)  first 451->451 ns (1.00x)  
+n=128 token=Some('b')  ids 331->321 ns (0.97x)  all 361->361 ns (1.00x)  any 291->290 ns (1.00x)  first 360->340 ns (0.94x)  
+n=512 token=Some('a')  ids 37476->37155 ns (0.99x)  all 34621->34371 ns (0.99x)  any 70->60 ns (0.86x)  first 321->320 ns (1.00x)  
+n=512 token=Some('Ａ')  ids 28262->28202 ns (1.00x)  all 55732->55773 ns (1.00x)  any 28011->27971 ns (1.00x)  first 55402->55282 ns (1.00x)  
+n=512 token=Some('X')  ids 451->420 ns (0.93x)  all 471->480 ns (1.02x)  any 411->410 ns (1.00x)  first 471->461 ns (0.98x)  
+n=512 token=Some('b')  ids 320->300 ns (0.94x)  all 351->350 ns (1.00x)  any 280->280 ns (1.00x)  first 331->320 ns (0.97x)  
+Variant 0
+n=17 token=Some('a')  ids 38067->39068 ns (1.03x)  all 39729->39339 ns (0.99x)  any 24527->24406 ns (1.00x)  first 40009->39178 ns (0.98x)  
+n=17 token=Some('Ａ')  ids 28202->28162 ns (1.00x)  all 56404->55843 ns (0.99x)  any 28122->28062 ns (1.00x)  first 55633->55492 ns (1.00x)  
+n=513 token=Some('a')  ids 45187->45367 ns (1.00x)  all 47771->48002 ns (1.00x)  any 31106->30876 ns (0.99x)  first 46690->46779 ns (1.00x)  
+n=513 token=Some('Ａ')  ids 33780->33770 ns (1.00x)  all 61571->61491 ns (1.00x)  any 33119->33360 ns (1.01x)  first 61301->61241 ns (1.00x)  
+Variant 1
+n=17 token=Some('a')  ids 37546->65837 ns (1.75x)  all 39188->66249 ns (1.69x)  any 25177->54801 ns (2.18x)  first 39979->66288 ns (1.66x)  
+n=17 token=Some('Ａ')  ids 28212->228859 ns (8.11x)  all 56164->225465 ns (4.01x)  any 28252->217643 ns (7.70x)  first 55342->228859 ns (4.14x)  
+n=513 token=Some('a')  ids 37756->68001 ns (1.80x)  all 38907->68472 ns (1.76x)  any 25207->56063 ns (2.22x)  first 39018->67870 ns (1.74x)  
+n=513 token=Some('Ａ')  ids 28121->227046 ns (8.07x)  all 55823->226847 ns (4.06x)  any 28202->217182 ns (7.70x)  first 55342->227167 ns (4.10x)  
+Variant 2
+n=17 token=Some('a')  ids 38066->37546 ns (0.99x)  all 39829->39839 ns (1.00x)  any 80->70 ns (0.88x)  first 39588->39369 ns (0.99x)  
+n=17 token=Some('Ａ')  ids 28172->28092 ns (1.00x)  all 55883->55753 ns (1.00x)  any 28062->28061 ns (1.00x)  first 55582->55522 ns (1.00x)  
+n=513 token=Some('a')  ids 44476->43625 ns (0.98x)  all 44045->43605 ns (0.99x)  any 80->80 ns (1.00x)  first 43104->43235 ns (1.00x)  
+n=513 token=Some('Ａ')  ids 28222->28202 ns (1.00x)  all 55953->55743 ns (1.00x)  any 28232->28242 ns (1.00x)  first 55462->55443 ns (1.00x)  
+Variant 3
+n=1 token=Some('a')  ids 38076->38177 ns (1.00x)  all 42363->42433 ns (1.00x)  any 28762->28241 ns (0.98x)  first 42333->42313 ns (1.00x)  
+n=1 token=Some('Ａ')  ids 65937->66538 ns (1.01x)  all 98255->97795 ns (1.00x)  any 56794->55523 ns (0.98x)  first 98015->97575 ns (1.00x)  
+n=1 token=Some('a')  ids 45077->45017 ns (1.00x)  all 48162->47791 ns (0.99x)  any 31347->30715 ns (0.98x)  first 46790->46789 ns (1.00x)  
+n=1 token=Some('Ａ')  ids 72909->73098 ns (1.00x)  all 103634->104014 ns (1.00x)  any 58957->59188 ns (1.00x)  first 102271->101922 ns (1.00x)  
+Variant 4
+n=1 token=Some('a')  ids 37145->62583 ns (1.68x)  all 39028->65257 ns (1.67x)  any 25588->54211 ns (2.12x)  first 39298->64816 ns (1.65x)  
+n=1 token=Some('Ａ')  ids 65217->232385 ns (3.56x)  all 95351->231593 ns (2.43x)  any 53139->223061 ns (4.20x)  first 94320->232345 ns (2.46x)  
+n=1 token=Some('a')  ids 37145->65117 ns (1.75x)  all 39258->66729 ns (1.70x)  any 25068->55522 ns (2.21x)  first 39699->67049 ns (1.69x)  
+n=1 token=Some('Ａ')  ids 65067->233506 ns (3.59x)  all 94901->229260 ns (2.42x)  any 52848->218064 ns (4.13x)  first 95101->235279 ns (2.47x)  
+Variant 5
+n=1 token=Some('a')  ids 37816->37756 ns (1.00x)  all 42203->39819 ns (0.94x)  any 301->280 ns (0.93x)  first 39719->39228 ns (0.99x)  
+n=1 token=Some('Ａ')  ids 65327->65427 ns (1.00x)  all 97515->95081 ns (0.98x)  any 28172->28102 ns (1.00x)  first 94530->94430 ns (1.00x)  
+n=1 token=Some('a')  ids 43946->44025 ns (1.00x)  all 43605->46018 ns (1.06x)  any 291->280 ns (0.96x)  first 43004->43194 ns (1.00x)  
+n=1 token=Some('Ａ')  ids 72147->71776 ns (0.99x)  all 98956->101531 ns (1.03x)  any 28152->28162 ns (1.00x)  first 98486->98846 ns (1.00x)  
+ok 630 dictionary pairs, 15,750 document pairs

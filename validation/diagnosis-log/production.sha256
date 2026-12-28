@@ -1,0 +1,29 @@
+Archived binary SHA-256
+2ec7ab14a1253ef8cacf647e51d0ef33de863a3848389a13fc44ede54d450b29  /workspace/scratch/batchlab/profile-flowhold0
+8cebbe1181de1e9df029bb6edb3bb3f114b09ddc23b955c3d143b377de27431a  /workspace/scratch/batchlab/profile-flowhold2
+249d492d0b525f1d9bdcfb84985f6de2bb8c5a0cac23a7809a501f7026bfbc1c  /workspace/scratch/batchlab/profile-flowcurrent
+341099197a329de426285486c49a57fd090e4a0468d03c333923a81adeb96d15  /workspace/scratch/batchlab/profile-checked
+efbeb7a24b784bf515f31220cb24bb779542134e55c1a4b93257c06d1ceea99a  /workspace/scratch/batchlab/profile-flowv0
+e41edc42103743e4fdd32e464242192dd569478be94a0bbdc20f59b0e1c24b56  /workspace/scratch/batchlab/profile-flowextra
+d132dd313a2025b1752cfd4fac2eb4e91e5cbe803ab6890abd3c48deef621f38  /workspace/scratch/batchlab/profile-bounded
+281c093d05c86d50fa77c061570de13e114e2588c9f05043be0bd50b7228d2d0  /workspace/scratch/batchlab/suite-checked
+a254fac882751b865cf435cca381dd77a4a8ccb85a269f9b9080259419ead3a5  /workspace/scratch/batchlab/suite-flowfinal
+05ee0cf5dcbc6c39b38ba9daa2c4327742212187e8548f1fbd374866e1a95cf7  /workspace/scratch/batchlab/memory-checked
+757b0008e31e005234f4b4b816c6ff6bc9c4ad685bd9046112edcfcaaee6e66c  /workspace/scratch/batchlab/memory-flowfinal
+
+Provenance
+profile-flowhold0.json: source /workspace/scratch/flow/held-base, profile artifact fresh=false, matcher_rs lib fresh=true, Cargo target /workspace/scratch/scan-target; JSON and binary mtimes 2026-12-28 13:08:06.
+profile-flowhold2.json: source /workspace/scratch/flow/held-final, profile and matcher_rs artifacts fresh=false, Cargo target /workspace/scratch/gap-target; JSON and binary mtimes 2026-12-28 13:39:15.
+profile-flowcurrent.json: source /workspace/Matcher, profile fresh=false, Cargo target /workspace/scratch/panel-target; output artifact hash matches archived binary.
+suite-checked and memory-checked: /workspace/Matcher, panel-target; suite-flowfinal and memory-flowfinal: /workspace/Matcher, control-target; fresh=false target records for all four.
+Other profiles: flowv0 from flow/vector on review-target; flowextra from flow/extension on gap-target; bounded from batchlab/bounded on review-target. Their target profile records are fresh=false.
+
+Git source comparison
+held-base HEAD 0b44ee566990f307e30d34e0817eeaa7176e308b; diff to 0b44ee5 clean.
+held-final HEAD 4cef3e9e7051b76edcd98ee0a459c472d7b35a1f; diff to b53a2d8 is five added lines in matcher_rs/benches/suite/runner.rs.
+
+Concern
+flowhold0 reused a matcher_rs artifact (Cargo fresh=true) from scan-target, unlike the profile artifact which was compiled fresh. Target is separate from gap/panel/control targets, and source manifest is held-base; Cargo fingerprints indicate a valid reuse. However current scan-target matcher rlib mtime is 13:30, after the 13:08 profile build, so the precise contents used at 13:08 cannot be independently re-hashed from the current target file. This leaves provenance weaker than flowhold2/fresh-library builds; not evidence of stale code.
+
+Resolved
+Rebuilt the 0b44ee5 library and profile executable in held-base after touching the build script and the profile entry. The binary matched flowhold0 byte for byte (SHA-256 2ec7ab14a1253ef8cacf647e51d0ef33de863a3848389a13fc44ede54d450b29).

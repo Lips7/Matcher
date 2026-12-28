@@ -1,0 +1,98 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 0ae52c2..c58694c 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -481,15 +481,30 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                 }
+             })
+     }
++    // FIRST callers always break at the first matching state.
+     #[inline]
+-    fn scan<B>(
++    fn scan<const FIRST: bool, B>(
+         &self,
+         bytes: &[u8],
+         start: usize,
+-        visit: impl FnMut(State, usize) -> ControlFlow<B>,
++        mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         // Short slices cannot amortize repeated candidate probes.
+         if self.filtered() && bytes.len() - start >= 16 {
++            let rest = &bytes[start..];
++            if !GENERAL
++                && rest.len() >= 128
++                && self.max_pattern_len() <= rest.len() / 8
++                && self.candidate(&rest[..8]).is_some()
++            {
++                // Settle an early hit before touching distant cache lines.
++                if FIRST && let Some((state, end)) = self.probe(&rest[..16]) {
++                    return visit(state, start + end);
++                }
++                if self.common_candidates(rest) {
++                    return self.ordered(bytes, start, &mut visit);
++                }
++            }
+             if GENERAL || self.rewind != 0 {
+                 return self.scan_candidates::<true, B>(bytes, start, visit);
+             }
+@@ -532,6 +547,19 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         ControlFlow::Continue(())
+     }
+ 
++    // Probe once per input, outside the candidate loop. Require evidence
++    // in both halves of each sample so isolated bytes do not commit the
++    // whole input to a split scan. Neither path skips an unchecked start.
++    #[inline(never)]
++    fn common_candidates(&self, text: &[u8]) -> bool {
++        let quarter = text.len() / 4;
++        (1..4).all(|i| {
++            let at = i * quarter;
++            self.candidate(&text[at..at + 8]).is_some()
++                && self.candidate(&text[at + 8..at + 16]).is_some()
++        })
++    }
++
+     // First-byte filters never rewind. Keep resume checks out of their hot loop.
+     #[inline(always)]
+     fn scan_candidates<const REWIND: bool, B>(
+@@ -625,7 +653,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     // end. Both exhaustive queries and earliest-start refinement need
+     // these states in end order.
+     #[inline]
+-    fn scan_ordered<B>(
++    fn scan_ordered<const FIRST: bool, B>(
+         &self,
+         bytes: &[u8],
+         start: usize,
+@@ -634,19 +662,19 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         if self.can_split(bytes.len() - start) {
+             self.ordered(bytes, start, &mut visit)
+         } else {
+-            self.scan(bytes, start, visit)
++            self.scan::<FIRST, _>(bytes, start, visit)
+         }
+     }
+ 
+     pub(super) fn earliest(&self, bytes: &[u8], start: usize) -> Option<Hit> {
+         let (s, end) = self
+-            .scan_ordered(bytes, start, |s, end| ControlFlow::Break((s, end)))
++            .scan_ordered::<true, _>(bytes, start, |s, end| ControlFlow::Break((s, end)))
+             .break_value()?;
+         Some(self.refine(bytes, s, end))
+     }
+ 
+     pub(super) fn find(&self, bytes: &[u8], start: usize) -> Option<Hit> {
+-        self.scan(bytes, start, |s, end| {
++        self.scan::<true, _>(bytes, start, |s, end| {
+             let id = self.longest(s);
+             ControlFlow::Break(Hit::new(
+                 end - self.pattern_len(id),
+@@ -664,7 +692,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         mut fresh: impl FnMut(usize) -> bool,
+         mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.scan_ordered(bytes, start, |s, end| {
++        self.scan_ordered::<false, _>(bytes, start, |s, end| {
+             for id in self.outputs(s) {
+                 if !fresh(id) {
+                     break;

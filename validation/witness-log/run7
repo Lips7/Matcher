@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+python3 - <<'PY'
+from pathlib import Path
+p=Path('matcher_rs/src/search/batch.rs')
+src=p.read_text().replace('''            // Give each lane four pattern widths to finish early.''','''            // Give each lane a short prefix to finish early.''')
+src=src.replace('''            if !ORDERED && pos == PROBE && dfa.max_pattern_len() <= super::MAX_OVERLAP_PATTERN {
+                // Two groups of four windows add at most eight pattern
+                // widths of warm-up. Keep that below one eighth of a row.
+                let minimum = (2 * PROBE).max(64 * dfa.max_pattern_len());''','''            // Warming both groups of four windows must cost no more
+            // than the probe already scanned, and at most 1/8 of a row.
+            const WINDOWS: usize = 2 * 4;
+            if !ORDERED && pos == PROBE && dfa.max_pattern_len() <= PROBE / WINDOWS {
+                let minimum = (2 * PROBE).max(8 * WINDOWS * dfa.max_pattern_len());''')
+p.write_text(src)
+p=Path('matcher_rs/tests/unit/search/batch.rs')
+p.write_text(p.read_text().replace('for width in [3, 16, 64, 65]','for width in [3, 16, 32, 33, 64, 65]'))
+PY
+rustfmt --edition 2024 matcher_rs/src/search/{batch,lanes}.rs matcher_rs/tests/unit/search/batch.rs
+git diff -- matcher_rs/src matcher_rs/tests > $L/7.patch
+git apply $B/outside/external.patch
+$B/build floww7ext gap-target profile 2>$L/7ext.build
+git apply -R $B/outside/external.patch
+cargo test --locked -p matcher_rs --lib search::batch >$L/7.tests 2>&1
+mapfile -t cells <$L/random.cells
+MATCHER_BENCH_DATA=$L/random python3 scripts/perf/native_pair.py $B/profile-floww0ext $B/profile-floww7ext $L/7random.tsv --cpu 1 --pairs 2 --blocks 4 --ms 4 "${cells[@]}" >$L/7random.log
+mapfile -t cells <$L/wide.cells
+MATCHER_BENCH_DATA=$B/wideinputs python3 scripts/perf/native_pair.py $B/profile-floww0ext $B/profile-floww7ext $L/7wide.tsv --cpu 1 --pairs 2 --blocks 4 --ms 4 "${cells[@]}" >$L/7wide.log
+mapfile -t cells <$L/full.cells
+python3 scripts/perf/native_pair.py $B/profile-checked $B/profile-floww7ext $L/7.tsv --cpu 1 --pairs 3 --blocks 4 --ms 4 "${cells[@]}" >$L/7.log

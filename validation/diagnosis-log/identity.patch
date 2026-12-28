@@ -1,0 +1,52 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index 2d2651d..dabeb36 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -101,6 +101,9 @@ fn main() {
+         for (&ch, value) in &pairs {
+             let mask = &mut scalar_mask[ch as usize];
+             *mask |= flags.bits();
++            if flags == T::NORMALIZE && !ch.is_ascii() {
++                *mask |= flags::NON_ASCII_NORMALIZE_KEY;
++            }
+             if flags == T::NORMALIZE && !value.is_ascii() {
+                 *mask |= flags::NON_ASCII_FOLD;
+             }
+diff --git a/matcher_rs/src/views/flags.rs b/matcher_rs/src/views/flags.rs
+index e670036..75d62c8 100644
+--- a/matcher_rs/src/views/flags.rs
++++ b/matcher_rs/src/views/flags.rs
+@@ -66,7 +66,8 @@ pub struct Transform(pub(crate) u16);
+ 
+ // Internal scalar mask metadata, never a public transform.
+ pub(crate) const NON_ASCII_FOLD: u16 = 1 << 15;
+-const _: () = assert!(Transform::MASK & NON_ASCII_FOLD == 0);
++pub(crate) const NON_ASCII_NORMALIZE_KEY: u16 = 1 << 14;
++const _: () = assert!(Transform::MASK & (NON_ASCII_FOLD | NON_ASCII_NORMALIZE_KEY) == 0);
+ 
+ // Declaration order defines execution. Explicit bit numbers are the wire format.
+ // An optional mapping after => replaces the ordinary one when EMOJI is enabled.
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 404c712..67140c3 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -412,6 +412,19 @@ impl<'a> Projected<'a> {
+         }
+         let mut changes = projected_edits(&self.text, stage);
+         let first = changes.next()?;
++        // The first edit proves the copy is needed. If only ASCII letters
++        // can change, lowercasing also preserves every source offset.
++        if std::ptr::eq(stage, &NORMALIZE)
++            && NORMALIZE_ASCII_LOWERCASE_ONLY
++            && first.1 - first.0 == 1
++            && self.text.len() - first.1 >= 128
++            && !super::mapping::may_change(&self.text[first.1..], super::flags::NON_ASCII_NORMALIZE_KEY)
++        {
++            return Some(Self {
++                text: Cow::Owned(buffer.text.lowercase(&self.text)),
++                spans: Vec::new(),
++            });
++        }
+         let (mut output, mut spans) = buffer.take(self.text.len(), stage);
+         append_edits(
+             Transform::NONE,

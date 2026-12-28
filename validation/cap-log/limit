@@ -1,0 +1,19 @@
+from pathlib import Path
+p=Path('matcher_rs/src/search/window.rs')
+s=p.read_text().replace('if until > at + 8 * STEP {','if until > at + 2 * STEP {')
+p.write_text(s)
+p=Path('matcher_rs/src/search/filter.rs')
+s=p.read_text().replace('if attempts > 8 + start / 8 {','if attempts > 2 + start / 8 {')
+s=s.replace('    #[inline(never)]\n    fn tail','''    #[inline]
+    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
+        match self.scan(patterns, text, |hit| ControlFlow::Break(hit.pattern)) {
+            ControlFlow::Break(pattern) => Some(pattern),
+            ControlFlow::Continue((start, _)) => self.index.plain_any(&text[start..]),
+        }
+    }
+
+    #[inline(never)]
+    fn tail''')
+p.write_text(s)
+p=Path('matcher_rs/src/query/literals/plain.rs')
+p.write_text(p.read_text().replace('filter.first(self.patterns(), text).map(|h| h.pattern)','filter.any(self.patterns(), text)'))

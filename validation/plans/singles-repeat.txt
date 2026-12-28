@@ -1,0 +1,7 @@
+corpus-dev/en-long-literal-128/is_match
+decisions/derived-normalize/find_all_into
+varied-holdout/cyrillic-literal-32/is_match
+corpus-holdout/en-long-literal-1024/is_match
+corpus-dev/en-long-literal-128/find_any
+corpus-holdout/bank-normalize/find_all
+varied/cyrillic-literal-32/is_match

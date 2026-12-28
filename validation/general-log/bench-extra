@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; l=$s/flow/general-log; b=$s/batchlab
+label=$1;shift
+python3 scripts/perf/native_pair.py --cpu 3 --ms 10 --blocks 4 --pairs 2 "$b"/profile-checked "$b/profile-$label" "$l/$label-extra.tsv" \
+ varied-holdout/{han,ascii,cyrillic,mixed}-compound-{32,2048}/{is_match,find,match_ids_into,find_all_into,batch_is_match,batch_find,batch_match_ids,batch_find_all} \
+ corpus-{dev,holdout}/{bank-compound,zh-short-mixed}/{is_match,find,match_ids_into,find_all_into,batch_is_match,batch_find,batch_match_ids,batch_find_all} \
+ mixed-rules/{1024-t25-sparse,8192-t25-dense}/{is_match,find,match_ids_into,find_all_into} | tee "$l/$label-extra.report"

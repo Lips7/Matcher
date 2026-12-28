@@ -1,0 +1,4 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/flow/jreview/matcher_rs)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.30s
+     Running `/workspace/scratch/review-check-target/debug/examples/jrandom`
+ok 630 dictionary pairs, 15,750 document pairs

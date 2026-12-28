@@ -1,0 +1,9 @@
+group	control	comparison	control_plan	comparison_plan	pairs
+extended	runs/extended-aa.tsv	runs/extended-ab.tsv	plans/extended.txt	plans/extended.txt	2
+fresh-repeat	runs/fresh-repeat-aa.tsv	runs/fresh-repeat-ab.tsv	plans/fresh-repeat.txt	plans/fresh-repeat.txt	3
+outside	runs/outside-aa.tsv	runs/outside-ab.tsv	plans/outside.txt	plans/outside.txt	2
+ordinary-repeat	runs/ordinary-repeat-aa.tsv	runs/ordinary-repeat-ab.tsv	plans/ordinary-repeat.txt	plans/ordinary-repeat.txt	3
+extended-repeat	runs/extended-repeat-aa.tsv	runs/extended-repeat-ab.tsv	plans/extended-repeat.txt	plans/extended-repeat.txt	3
+unprefix	runs/fresh-edits-aa.tsv	runs/fresh-edits-ab.tsv	plans/fresh-edits.txt	plans/fresh-edits.txt	2
+unbits	runs/fresh-bits-aa.tsv	runs/fresh-bits2-ab.tsv	plans/fresh-bits.txt	plans/fresh-bits.txt	2
+guarded	runs/fresh-edits-aa.tsv	runs/fresh-guarded.tsv	plans/fresh-edits.txt	plans/fresh-edits.txt	2

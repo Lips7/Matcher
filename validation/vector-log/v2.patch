@@ -1,0 +1,149 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 0fd9359..3b361a6 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -230,12 +230,14 @@ impl PackedRules {
+         if self.remainder.is_some() || !self.derived.is_empty() {
+             return None;
+         }
+-        match &self.scan {
++        let mut batch = match &self.scan {
+             PlainIndex::Prefix(_) => None,
+             PlainIndex::Small(f) => f.index.batch_dfa(),
+             PlainIndex::Split(s) => s.joined.as_ref()?.batch_dfa(),
+             PlainIndex::Search { index, .. } => index.batch_dfa(),
+-        }
++        }?;
++        batch.rules = Some(self);
++        Some(batch)
+     }
+ 
+     pub(crate) fn patterns(&self) -> Patterns<'_> {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index cb2418c..9155d2e 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -26,6 +26,7 @@ pub(crate) enum BatchAction {
+ }
+ 
+ pub(crate) struct BatchDfa<'a> {
++    pub(crate) rules: Option<&'a crate::compiler::PackedRules>,
+     dfa: &'a Dfa,
+     skip_ascii: bool,
+ }
+@@ -34,6 +35,7 @@ impl Index {
+     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
+         let (dfa, start) = self.unfiltered_dfa()?;
+         Some(BatchDfa {
++            rules: None,
+             dfa,
+             skip_ascii: matches!(start, Start::NonAscii),
+         })
+@@ -79,6 +81,23 @@ fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State
+ }
+ 
+ impl BatchDfa<'_> {
++    #[inline(never)]
++    fn try_skip(&self, text: &str, left: &mut &[u8], cursor: &mut Cursor<'_, false>) {
++        use crate::compiler::{PlainIndex, WindowGoal};
++        let Some(rules) = self.rules else { return };
++        let base = text.len().saturating_sub(left.len() + self.dfa.max_pattern_len() - 1);
++        let bytes = &text.as_bytes()[base..];
++        let scanned = bytes.len() - left.len();
++        let skipped = match &rules.scan {
++            PlainIndex::Small(f) => f.skip(bytes),
++            _ => rules.windows(text, WindowGoal::First).map_or(0, |w| w.skip(bytes)),
++        };
++        if skipped > scanned {
++            *left = &left[skipped - scanned..];
++            cursor.reset();
++        }
++    }
++
+     // The first matching state gives the earliest end. Continue that state
+     // only while a longer literal could still beat the best start. Packed
+     // literals are unique, so equal ranges cannot have competing IDs.
+@@ -142,6 +161,7 @@ impl BatchDfa<'_> {
+         let mut cursors = [dfa.cursor(); 4];
+         let mut ids = [0; 4];
+         let mut bytes: [&[u8]; 4] = [&[]; 4];
++        let mut ceiling = if ORDERED { usize::MAX } else { 32 };
+         loop {
+             for lane in 0..4 {
+                 if !bytes[lane].is_empty() {
+@@ -153,6 +173,11 @@ impl BatchDfa<'_> {
+                     bytes[lane] = text;
+                 } else {
+                     if !ORDERED {
++                        for i in 0..4 {
++                            if bytes[i].len() >= 128 {
++                                self.try_skip(texts[ids[i]], &mut bytes[i], &mut cursors[i]);
++                            }
++                        }
+                         prepare_witnesses(dfa, &mut cursors, &mut bytes);
+                     }
+                     for (j, mut cursor) in cursors.into_iter().enumerate() {
+@@ -187,6 +212,7 @@ impl BatchDfa<'_> {
+             }
+             let [a, b, c, d] = bytes;
+             let len = a.len().min(b.len()).min(c.len()).min(d.len());
++            let len = len.min(ceiling);
+             let mut pos = 0;
+             while pos < len {
+                 let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
+@@ -217,6 +243,19 @@ impl BatchDfa<'_> {
+                     *bytes = &bytes[pos..];
+                 }
+             }
++            if !ORDERED && pos == ceiling {
++                let mut skipped = 0;
++                for i in 0..4 {
++                    let pre = bytes[i].len();
++                    if pre >= 96 {
++                        self.try_skip(texts[ids[i]], &mut bytes[i], &mut cursors[i]);
++                        skipped += pre - bytes[i].len();
++                    }
++                }
++                if skipped < 128 {
++                    ceiling = usize::MAX;
++                }
++            }
+         }
+     }
+ }
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 86395a1..4917472 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -38,6 +38,12 @@ impl Filter {
+         }))
+     }
+ 
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        match self.backend.scan(&self.tables, bytes, |at, _| ControlFlow::Break(at)) {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => pos,
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.backend
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 830d022..9cd45a6 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -155,6 +155,14 @@ impl Windows {
+         Some(index)
+     }
+ 
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        use std::ops::ControlFlow;
++        let Some(p) = &self.pairs else { return 0 };
++        match p.backend.scan(&p.tables, bytes, |at, _| ControlFlow::Break(at)) {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => pos.saturating_sub(self.max_offset),
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.pairs.as_ref().is_some_and(|p| {

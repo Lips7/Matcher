@@ -1,0 +1,52 @@
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index d6b9356..a82b461 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -172,7 +172,7 @@ fn scalar_mask(ch: char) -> u16 {
+ mod prefix;
+ 
+ // Keep all untested scalars, including those beyond a dense block.
+-#[inline]
++#[inline(always)]
+ fn untested(text: &str, _bits: u16) -> &str {
+     #[cfg(any(
+         target_arch = "x86",
+@@ -180,7 +180,7 @@ fn untested(text: &str, _bits: u16) -> &str {
+         all(target_arch = "aarch64", target_feature = "neon")
+     ))]
+     if text.len() >= 128 && _bits.is_power_of_two() {
+-        return &text[prefix::skip(text, _bits)..];
++        return prefix::untested(text, _bits);
+     }
+     text
+ }
+diff --git a/matcher_rs/src/views/mapping/prefix.rs b/matcher_rs/src/views/mapping/prefix.rs
+index ed6ebed..3ae11bc 100644
+--- a/matcher_rs/src/views/mapping/prefix.rs
++++ b/matcher_rs/src/views/mapping/prefix.rs
+@@ -4,7 +4,13 @@
+ 
+ type Table = [u8; 256];
+ 
+-pub(super) fn skip(text: &str, bit: u16) -> usize {
++#[inline(never)]
++pub(super) fn untested(text: &str, bit: u16) -> &str {
++    &text[skip(text, bit)..]
++}
++
++#[inline(always)]
++fn skip(text: &str, bit: u16) -> usize {
+     const PREFIX: &[Table] = include_bytes!(concat!(env!("OUT_DIR"), "/transform_prefix.bin"))
+         .as_chunks::<256>()
+         .0;
+@@ -35,6 +41,10 @@ fn scan<const N: usize>(text: &str, bit: u16, candidates: impl Fn(&[u8; N]) -> u
+     let mut base = 0;
+     while let Some(block) = text.as_bytes()[base..].first_chunk::<N>() {
+         let mut pending = candidates(block);
++        if pending == 0 {
++            base += N - 1;
++            continue;
++        }
+         if pending.count_ones() as usize > (N - 1) / 8 {
+             break;
+         }

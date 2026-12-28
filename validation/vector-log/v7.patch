@@ -1,0 +1,202 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 0fd9359..7254f7e 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -226,6 +226,14 @@ impl PackedRules {
+         Some(batch)
+     }
+ 
++    pub(crate) fn batch_filter(&self) -> Option<crate::search::BatchFilter<'_>> {
++        use crate::search::BatchFilter;
++        match &self.scan {
++            PlainIndex::Small(f) => Some(BatchFilter::Small(f)),
++            _ => self.windows.as_deref().filter(|w| w.vectorized()).map(BatchFilter::Pairs),
++        }
++    }
++
+     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
+         if self.remainder.is_some() || !self.derived.is_empty() {
+             return None;
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 4f47c0e..d2b6b82 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -65,7 +65,7 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+ }
+ 
+ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+-    let Some((_, batch)) = eligible::<0>(texts, compiled) else {
++    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(
+             texts,
+             output,
+@@ -73,14 +73,14 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    batch.first(texts, output, |_| true);
++    batch.exists(texts, output, || rules.batch_filter());
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+     let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
+     };
+-    batch.first(texts, output, |pattern| Some(rules.id(pattern)));
++    batch.first(texts, output, || rules.batch_filter(), |pattern| Some(rules.id(pattern)));
+ }
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index cb2418c..38ee7e1 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -25,6 +25,19 @@ pub(crate) enum BatchAction {
+     Retire,
+ }
+ 
++pub(crate) enum BatchFilter<'a> {
++    Small(&'a super::Filter),
++    Pairs(&'a super::Windows),
++}
++impl BatchFilter<'_> {
++    fn skip(&self, bytes: &[u8]) -> usize {
++        match self {
++            Self::Small(f) => f.skip(bytes),
++            Self::Pairs(w) => w.skip(bytes),
++        }
++    }
++}
++
+ pub(crate) struct BatchDfa<'a> {
+     dfa: &'a Dfa,
+     skip_ascii: bool,
+@@ -44,9 +57,11 @@ impl Index {
+ // a row among independent lanes. After a full pattern width any live
+ // prefix starts in this slice, so the parallel scan can restart here.
+ #[inline(never)]
+-fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
+-    let probe = dfa.max_pattern_len().max(super::MAX_OVERLAP_PATTERN);
++fn prepare_witnesses<'a>(dfa: &Dfa, filter: impl Fn()->Option<BatchFilter<'a>>, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
++    let filter=filter();
+     'row: for (cursor, rest) in cursors.iter_mut().zip(bytes) {
++        let use_filter = filter.as_ref().filter(|_| rest.len()<MIN_BLOCK_BYTES);
++        let probe = dfa.max_pattern_len().max(if use_filter.is_some() {16} else {super::MAX_OVERLAP_PATTERN});
+         if !dfa.can_split(rest.len().saturating_sub(probe)) {
+             continue;
+         }
+@@ -59,7 +74,9 @@ fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mu
+             *cursor = next;
+         }
+         cursor.reset();
+-        *rest = dfa.witness_suffix(rest, probe);
++        let tail = &rest[probe - (dfa.max_pattern_len() - 1)..];
++        let tail = &tail[use_filter.map_or(0, |filter| filter.skip(tail))..];
++        *rest = if dfa.can_split(tail.len()) { dfa.witness_suffix(tail, 0) } else { tail };
+     }
+ }
+ 
+@@ -83,14 +100,21 @@ impl BatchDfa<'_> {
+     // only while a longer literal could still beat the best start. Packed
+     // literals are unique, so equal ranges cannot have competing IDs.
+     pub(crate) fn earliest(&self, texts: &[&str], mut emit: impl FnMut(usize, Hit)) {
+-        self.scan::<true>(texts, |_, row, dfa, state, end| {
++        self.scan::<true>(texts, || None, |_, row, dfa, state, end| {
+             emit(row, dfa.refine(texts[row].as_bytes(), state, end));
+             true
+         });
+     }
+ 
+-    pub(crate) fn first<T>(&self, texts: &[&str], output: &mut [T], result: impl Fn(usize) -> T) {
+-        self.scan::<false>(texts, |_, id, dfa, state, _| {
++    pub(crate) fn exists<'a>(&self, texts: &[&str], output: &mut [bool], skip: impl Fn()->Option<BatchFilter<'a>>) {
++        self.scan::<false>(texts, skip, |_, id, _, _, _| {
++            output[id] = true;
++            true
++        });
++    }
++
++    pub(crate) fn first<'a, T>(&self, texts: &[&str], output: &mut [T], skip: impl Fn()->Option<BatchFilter<'a>>, result: impl Fn(usize) -> T) {
++        self.scan::<false>(texts, skip, |_, id, dfa, state, _| {
+             output[id] = result(dfa.longest(state));
+             true
+         });
+@@ -102,7 +126,7 @@ impl BatchDfa<'_> {
+         texts: &[&str],
+         mut emit: impl FnMut(usize, usize, usize, usize, usize) -> BatchAction,
+     ) {
+-        self.scan::<true>(texts, |lane, id, dfa, state, end| {
++        self.scan::<true>(texts, || None, |lane, id, dfa, state, end| {
+             for pattern in dfa.outputs(state) {
+                 match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
+                     BatchAction::Continue => {}
+@@ -120,9 +144,10 @@ impl BatchDfa<'_> {
+     // final group drains independently, preserving the state already consumed.
+     // Isolate the four transition chains from the caller's live registers.
+     #[inline(never)]
+-    fn scan<const ORDERED: bool>(
++    fn scan<'a, const ORDERED: bool>(
+         &self,
+         texts: &[&str],
++        skip: impl Fn()->Option<BatchFilter<'a>>,
+         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
+     ) {
+         let dfa = self.dfa;
+@@ -153,7 +178,7 @@ impl BatchDfa<'_> {
+                     bytes[lane] = text;
+                 } else {
+                     if !ORDERED {
+-                        prepare_witnesses(dfa, &mut cursors, &mut bytes);
++                        prepare_witnesses(dfa, skip, &mut cursors, &mut bytes);
+                     }
+                     for (j, mut cursor) in cursors.into_iter().enumerate() {
+                         if ORDERED && dfa.can_split(bytes[j].len()) {
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 86395a1..4917472 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -38,6 +38,12 @@ impl Filter {
+         }))
+     }
+ 
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        match self.backend.scan(&self.tables, bytes, |at, _| ControlFlow::Break(at)) {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => pos,
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.backend
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 976e99d..0a252fd 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -21,7 +21,7 @@ mod start;
+ mod window;
+ mod xor;
+ use backend::Backend;
+-pub(crate) use batch::{BatchAction, BatchDfa};
++pub(crate) use batch::{BatchAction, BatchDfa, BatchFilter};
+ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 830d022..9cd45a6 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -155,6 +155,14 @@ impl Windows {
+         Some(index)
+     }
+ 
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        use std::ops::ControlFlow;
++        let Some(p) = &self.pairs else { return 0 };
++        match p.backend.scan(&p.tables, bytes, |at, _| ControlFlow::Break(at)) {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => pos.saturating_sub(self.max_offset),
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.pairs.as_ref().is_some_and(|p| {

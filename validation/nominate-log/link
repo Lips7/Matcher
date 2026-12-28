@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+out=$(dirname "$0")
+export CARGO_MANIFEST_DIR=$PWD/matcher_rs
+deps=$(dirname "$CARGO_TARGET_DIR"/release/build/memchr/*/out/*.rlib)
+for x in base new; do
+    for name in trial profile; do
+        src="$out/trial.rs"
+        if [ "$name" = profile ]; then src=matcher_rs/benches/profile.rs; fi
+        rustc -C opt-level=3 --edition=2024 --extern matcher_rs="$out/lib$x.rlib" -L dependency="$deps" "$src" -o "$out/$name-$x"
+    done
+done

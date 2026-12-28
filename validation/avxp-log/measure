@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; F=$s/flow; L=$F/avxp-log; B=$s/batchlab
+name=$1; panel=$2; sample=${3:-4}; pairs=${4:-2}; blocks=${5:-4}; ref=${6:-flowavx0}
+mapfile -t cells <"$L/$panel.txt"
+echo "$*" >> "$L/log"
+python3 scripts/perf/native_pair.py --cpu 3 --ms "$sample" --pairs "$pairs" --blocks "$blocks" "$B"/profile-"$ref" "$B"/profile-"$name" "$L/$name-$panel.tsv" "${cells[@]}" > "$L/$name-$panel.report"

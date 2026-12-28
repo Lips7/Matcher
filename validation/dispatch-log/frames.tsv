@@ -1,0 +1,13 @@
+executable	function	stack_sub_bytes	page_steps	code_bytes
+profile-flowcurrent	append_find_all	312	0	2773
+profile-flowcurrent	append_match_ids	680	0	14182
+profile-flowcurrent	visit_plain	16984	4	25254
+profile-selected	find_all_into	17064	4	8634
+profile-selected	match_ids_into	17096	4	20184
+profile-selected	visit_plain	17064	4	33011
+profile-separate	append_find_all	120	0	980
+profile-separate	append_match_ids	440	0	7431
+profile-separate	visit_plain	17064	4	33011
+profile-fenced	append_find_all	312	0	2773
+profile-fenced	append_match_ids	664	0	14202
+profile-fenced	visit_plain	408	0	20480

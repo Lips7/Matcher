@@ -1,0 +1,3 @@
+corpus-dev/zh-short-mixed/batch_is_match@batch,batch:64
+varied-holdout/ascii-literal-2048/batch_is_match@batch,batch:11
+varied-holdout/ascii-literal-32/batch_find_all@batch,batch:11

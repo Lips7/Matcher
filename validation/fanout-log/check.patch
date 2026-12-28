@@ -1,0 +1,17 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 8ee2bdc..8432c86 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -169,6 +169,12 @@ impl Group {
+                 posting_offsets.push(subscribers.len());
+             }
+         }
++        if joint {
++            assert_eq!(layout.max_fanout(), max_fanout);
++            let action = if super::plan::prefer_joint(source,max_fanout) { "keep" } else { "discard" };
++            let bytes: usize = literals.iter().map(|t| t.len()).sum();
++            print!("\t{action}\t{max_fanout}\t{posting_count}\t{distinct}\t{bytes}");
++        }
+         let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
+         const GUARDED_FANOUT: usize = 8;
+         let guarded_rules = (!joint

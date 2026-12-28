@@ -1,0 +1,48 @@
+
+#[test]
+fn live_witnesses_keep_row_offsets_across_prefix_middle_and_tail() {
+    for width in [3, 16, 64, 65] {
+        let word = format!("a{}b", "x".repeat(width - 2));
+        let dfa = Dfa::build(&[word.as_str(), "j", "k", "m", "n"], false).unwrap();
+        assert!(!dfa.filtered());
+        let batch = BatchDfa {
+            dfa: &dfa,
+            skip_ascii: false,
+        };
+        for len in [511, 512, 513, 4096, 8193] {
+            let miss = ".".repeat(len);
+            let tail = len - 64;
+            for start in [
+                256 - width,
+                257 - width,
+                256,
+                257,
+                len / 2,
+                tail - 1,
+                tail,
+                tail + 1,
+                len - width,
+            ] {
+                if start + width > len {
+                    continue;
+                }
+                let text = format!("{}{word}{}", &miss[..start], &miss[start + width..]);
+                let docs = [
+                    text.as_str(), &miss, &miss, &text,
+                    &miss, &text, &miss, &text,
+                    &text, &miss, &text,
+                ];
+                let mut found = [None; 11];
+                batch.scan::<false>(&docs, |_, row, dfa, state, end| {
+                    assert!(found[row].replace((dfa.longest(state), end)).is_none());
+                    true
+                });
+                assert_eq!(
+                    found,
+                    docs.map(|doc| (doc == text).then_some((0, start + width))),
+                    "width={width} len={len} start={start}",
+                );
+            }
+        }
+    }
+}

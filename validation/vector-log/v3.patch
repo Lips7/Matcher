@@ -1,0 +1,140 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 0fd9359..51af06c 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -230,12 +230,18 @@ impl PackedRules {
+         if self.remainder.is_some() || !self.derived.is_empty() {
+             return None;
+         }
+-        match &self.scan {
++        let mut batch = match &self.scan {
+             PlainIndex::Prefix(_) => None,
+             PlainIndex::Small(f) => f.index.batch_dfa(),
+             PlainIndex::Split(s) => s.joined.as_ref()?.batch_dfa(),
+             PlainIndex::Search { index, .. } => index.batch_dfa(),
+-        }
++        }?;
++        use crate::search::BatchFilter;
++        batch.filter = match &self.scan {
++            PlainIndex::Small(f) => Some(BatchFilter::Small(f)),
++            _ => self.windows.as_deref().filter(|w| w.vectorized()).map(BatchFilter::Pairs),
++        };
++        Some(batch)
+     }
+ 
+     pub(crate) fn patterns(&self) -> Patterns<'_> {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index cb2418c..979c9f6 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -25,7 +25,21 @@ pub(crate) enum BatchAction {
+     Retire,
+ }
+ 
++pub(crate) enum BatchFilter<'a> {
++    Small(&'a super::Filter),
++    Pairs(&'a super::Windows),
++}
++impl BatchFilter<'_> {
++    fn skip(&self, bytes: &[u8]) -> usize {
++        match self {
++            Self::Small(f) => f.skip(bytes),
++            Self::Pairs(w) => w.skip(bytes),
++        }
++    }
++}
++
+ pub(crate) struct BatchDfa<'a> {
++    pub(crate) filter: Option<BatchFilter<'a>>,
+     dfa: &'a Dfa,
+     skip_ascii: bool,
+ }
+@@ -34,6 +48,7 @@ impl Index {
+     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
+         let (dfa, start) = self.unfiltered_dfa()?;
+         Some(BatchDfa {
++            filter: None,
+             dfa,
+             skip_ascii: matches!(start, Start::NonAscii),
+         })
+@@ -44,8 +59,8 @@ impl Index {
+ // a row among independent lanes. After a full pattern width any live
+ // prefix starts in this slice, so the parallel scan can restart here.
+ #[inline(never)]
+-fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
+-    let probe = dfa.max_pattern_len().max(super::MAX_OVERLAP_PATTERN);
++fn prepare_witnesses(dfa: &Dfa, filter: Option<&BatchFilter<'_>>, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
++    let probe = dfa.max_pattern_len().max(if filter.is_some() {16} else {super::MAX_OVERLAP_PATTERN});
+     'row: for (cursor, rest) in cursors.iter_mut().zip(bytes) {
+         if !dfa.can_split(rest.len().saturating_sub(probe)) {
+             continue;
+@@ -59,7 +74,10 @@ fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mu
+             *cursor = next;
+         }
+         cursor.reset();
+-        *rest = dfa.witness_suffix(rest, probe);
++        let tail = &rest[probe - (dfa.max_pattern_len() - 1)..];
++        let skipped = filter.map_or(0, |filter| filter.skip(tail));
++        let tail = &tail[skipped..];
++        *rest = if dfa.can_split(tail.len()) { dfa.witness_suffix(tail, 0) } else { tail };
+     }
+ }
+ 
+@@ -153,7 +171,7 @@ impl BatchDfa<'_> {
+                     bytes[lane] = text;
+                 } else {
+                     if !ORDERED {
+-                        prepare_witnesses(dfa, &mut cursors, &mut bytes);
++                        prepare_witnesses(dfa, self.filter.as_ref(), &mut cursors, &mut bytes);
+                     }
+                     for (j, mut cursor) in cursors.into_iter().enumerate() {
+                         if ORDERED && dfa.can_split(bytes[j].len()) {
+diff --git a/matcher_rs/src/search/filter.rs b/matcher_rs/src/search/filter.rs
+index 86395a1..4917472 100644
+--- a/matcher_rs/src/search/filter.rs
++++ b/matcher_rs/src/search/filter.rs
+@@ -38,6 +38,12 @@ impl Filter {
+         }))
+     }
+ 
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        match self.backend.scan(&self.tables, bytes, |at, _| ControlFlow::Break(at)) {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => pos,
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.backend
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 976e99d..0a252fd 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -21,7 +21,7 @@ mod start;
+ mod window;
+ mod xor;
+ use backend::Backend;
+-pub(crate) use batch::{BatchAction, BatchDfa};
++pub(crate) use batch::{BatchAction, BatchDfa, BatchFilter};
+ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index 830d022..9cd45a6 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -155,6 +155,14 @@ impl Windows {
+         Some(index)
+     }
+ 
++    pub(super) fn skip(&self, bytes: &[u8]) -> usize {
++        use std::ops::ControlFlow;
++        let Some(p) = &self.pairs else { return 0 };
++        match p.backend.scan(&p.tables, bytes, |at, _| ControlFlow::Break(at)) {
++            ControlFlow::Continue(pos) | ControlFlow::Break(pos) => pos.saturating_sub(self.max_offset),
++        }
++    }
++
+     // Only complete SIMD blocks are probed. A scalar tail may still match.
+     pub(crate) fn clear_vector_blocks(&self, bytes: &[u8]) -> bool {
+         self.pairs.as_ref().is_some_and(|p| {
