@@ -213,9 +213,13 @@ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
         }
         rest = &text[text.ceil_char_boundary(offset)..];
     }
-    rest.char_indices()
-        .find(|&(_, ch)| scalar_mask(ch) & bits != 0)
-        .map(|(i, _)| &rest[i..])
+    let mut chars = rest.chars();
+    loop {
+        let suffix = chars.as_str();
+        if scalar_mask(chars.next()?) & bits != 0 {
+            return Some(suffix);
+        }
+    }
 }
 
 // Scalar folds and projected edits consume the same ordered mappings.
