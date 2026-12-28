@@ -1,0 +1,74 @@
+"""Check comparison units, result contracts, pairing and self Ir attribution."""
+
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+import work
+
+
+class FixedWorkTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.a, self.b = (Path(folder.name) / name for name in ("a", "b"))
+        self.header = "suite\tcase\tquery\tunits\tproof\tIr\n"
+        self.rows = [
+            f"batch\tcase\t{q}\t16\tcafe\t160\n"
+            for q in sorted(work.BATCH | {"batch_find_any"})
+        ]
+        self.a.write_text(self.header + "".join(self.rows))
+
+    def test_alias_is_audited_once_outside_primary_contracts(self):
+        self.b.write_text(
+            self.header
+            + "".join(reversed(self.rows)).replace(
+                "find_any\t16\tcafe\t160", "find_any\t16\tcafe\t320"
+            )
+        )
+        paired = work.compare(self.a, self.b)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            work.report(paired, False)
+        self.assertIn(
+            "batch\tbatch\t4\t+0.00%\t+0.00%\t5\t0\t1\t+100.00%\tcase/batch_find_any\t+10.00",
+            output.getvalue(),
+        )
+
+    def test_missing_duplicate_or_unpaired_observations(self):
+        full = self.a.read_text()
+        for invalid in (
+            full.replace("cafe", "beef"),
+            full.replace("\t16\t", "\t17\t"),
+            full.replace("\t160\n", "\t0\n"),
+            full + self.rows[0],
+            self.header + "".join(self.rows[1:]),
+        ):
+            self.b.write_text(invalid)
+            with self.assertRaises(ValueError):
+                work.compare(self.a, self.b)
+        with self.assertRaises(ValueError):
+            work.compare(self.b, self.b)
+
+    def test_held_panel_and_repeat_count(self):
+        data = "group\tsource\tapi\tdocs\trepeat\tsignature\tIr\n" + "".join(
+            f"both\t{source}\t{api}\t8\t3\tab\t240\n"
+            for source in ["meal", "request"]
+            for api in work.SERIAL | {"find_any"}
+        )
+        self.a.write_text(data)
+        paired = work.compare(self.a, self.a, held_panel=True)
+        for suite in ["panel-held", "panel-control"]:
+            self.assertEqual([r.units for r in paired[suite, "serial"]], [24] * 5)
+        self.b.write_text(data.replace("\t8\t3", "\t12\t2"))
+        with self.assertRaises(ValueError):
+            work.compare(self.a, self.b)
+
+    def test_exclude_called_work_and_resolve_compressed_symbols(self):
+        self.a.write_text(
+            "fn=(1) root\n0 8\ncfn=(2) leaf\ncalls=2 0\n* 90\n+2 2\nfn=(2)\n1 90\n"
+        )
+        self.assertEqual(work.self_costs(self.a, 100), {"root": 10, "leaf": 90})
+        with self.assertRaises(ValueError):
+            work.self_costs(self.a, 190)
