@@ -161,10 +161,9 @@ impl Group {
     }
 
     fn first_normalized_rule(&self, dfa: &Dfa, text: &str) -> Option<usize> {
-        Transform::scan_normalize_ids(dfa, text, |pattern| {
-            ControlFlow::Break(self.first_subscriber(pattern).0)
-        })
-        .break_value()
+        Transform::scan_normalize_ids(dfa, text, ControlFlow::Break)
+            .break_value()
+            .map(|pattern| self.first_subscriber(pattern).0)
     }
 
     #[inline]
