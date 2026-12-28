@@ -1,0 +1,108 @@
+diff --git a/matcher_rs/tests/unit/query/scratch.rs b/matcher_rs/tests/unit/query/scratch.rs
+index ad6a8d7..c7f0341 100644
+--- a/matcher_rs/tests/unit/query/scratch.rs
++++ b/matcher_rs/tests/unit/query/scratch.rs
+@@ -347,3 +347,51 @@ fn deletion_cuts_exclude_both_endpoints_and_follow_ordered_ends() {
+     gaps.clear();
+     assert_eq!(gaps.0.capacity(), 0);
+ }
++
++#[test]
++fn first_joined_proof_preserves_vetoes_expansions_and_ties() {
++    use crate::{Matcher, Transform as T};
++    let raw = T::NORMALIZE;
++    let both = raw | T::DELETE;
++    let matcher = Matcher::builder()
++        .add_expression(1, raw, "ffi")
++        .add_expression(2, both, "f")
++        .add_expression(3, raw, "bc")
++        .add_expression(4, both, "abcd")
++        .add_expression(5, raw, "m")
++        .add_expression(6, both, "tail")
++        .add_expression(7, both, "tail&more")
++        .add_expression(8, raw, "bc~late")
++        .add_expression(9, both, "bc")
++        .add_expression(10, both, "pq&q")
++        .add_expression(11, raw, "pq")
++        .build()
++        .unwrap();
++    let mut scratch = Scratch::new();
++    for n in [0, 64, 384, 4096] {
++        for (text, id, word) in [
++            ("雪，tail more bc late", 6, "tail"),
++            ("bc tail more late", 3, "bc"),
++            ("pq", 10, "pq"),
++            ("abcD tail more", 4, "abcD"),
++            ("ab-cD tail", 4, "ab-cD"),
++            ("b-c bc", 9, "b-c"),
++            ("™ bc", 5, "™"),
++            ("ﬃ bc", 1, "ﬃ"),
++        ] {
++            let doc = format!("{}{}{}", "x".repeat(n), text, "x".repeat(n));
++            let hit = matcher.compiled.first(&doc, &mut scratch).unwrap();
++            assert_eq!((hit.id, &doc[hit.range()]), (id, word));
++            if text.starts_with('雪') {
++                assert_eq!(scratch.ranges.iter().count(), 1);
++            }
++            assert_eq!(
++                Some(hit),
++                matcher
++                    .find_all(&doc)
++                    .into_iter()
++                    .min_by_key(|m| (m.start, m.end, m.id))
++            );
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/dense.rs b/matcher_rs/tests/unit/search/dense.rs
+--- a/matcher_rs/tests/unit/search/dense.rs
++++ b/matcher_rs/tests/unit/search/dense.rs
+@@ -49,6 +49,14 @@ fn differential_against_direct_suffix_checks() {
+             },
+         );
+         assert_eq!(got, expected, "trial {trial}");
++        if let Some(first) = got.first()
++            && dfa.first_starts_earliest(first.pattern)
++        {
++            assert_eq!(
++                Some(first),
++                expected.iter().min_by_key(|h| (h.start, h.end, h.pattern))
++            );
++        }
+         got.clear();
+         let _: ControlFlow<()> = compact.occurrences(
+             &bytes[..end],
+@@ -401,3 +409,33 @@ fn external_state_must_leave_room_for_every_column() {
+     let dfa = Dfa::build(&["a", "b"], false).unwrap();
+     dfa.next_state(dfa.last_row + 1, b'a');
+ }
++
++#[test]
++fn inherited_heads_mark_original_ids_and_allow_conservative_collisions() {
++    // A nonterminal abc reports bc before its suffix c. The prefix zabc
++    // inherits the same chain through the nonterminal failure row abc.
++    let words = ["c", "abcd", "bc", "zabcq", "x"];
++    let dfa = Dfa::build(&words, false).unwrap();
++    for prefix in ["abc", "zabc"] {
++        let state = prefix.bytes().fold(0, |state, b| dfa.next_state(state, b));
++        assert_eq!(dfa.outputs(state).collect::<Vec<_>>(), [2, 0]);
++    }
++    assert!(!dfa.first_starts_earliest(2));
++    assert!(dfa.first_starts_earliest(0));
++    assert!(dfa.first_starts_earliest(1));
++
++    // A terminal abc, by contrast, leads its own output chain.
++    let dfa = Dfa::build(&["c", "abc", "bc"], false).unwrap();
++    let (state, _) = dfa.probe(b"abc").unwrap();
++    assert_eq!(dfa.outputs(state).collect::<Vec<_>>(), [1, 2, 0]);
++    assert!(dfa.first_starts_earliest(1));
++    assert!(dfa.first_starts_earliest(2));
++
++    let extra: Vec<_> = (0..64).map(|i| format!("q{i:02}")).collect();
++    let mut words = vec!["bc", "abcd"];
++    words.extend(extra.iter().map(String::as_str));
++    let dfa = Dfa::build(&words, false).unwrap();
++    assert!(!dfa.first_starts_earliest(0));
++    assert!(!dfa.first_starts_earliest(64));
++    assert!(dfa.first_starts_earliest(65));
++}

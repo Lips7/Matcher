@@ -1,0 +1,161 @@
+//! General rule evaluation for witnesses and IDs.
+use super::{Scratch, Seen, stream::Goal};
+use crate::{
+    RuleId,
+    compiler::{Compiled, Group},
+    syntax::boundary::BOTH_EDGES,
+};
+use std::ops::ControlFlow;
+
+fn mask_rules(group: &Group, mut proved: u64) -> impl Iterator<Item = usize> + '_ {
+    std::iter::from_fn(move || {
+        if proved == 0 {
+            return None;
+        }
+        let global = group.rules[proved.trailing_zeros() as usize];
+        proved &= proved - 1;
+        Some(global.0)
+    })
+}
+
+impl Compiled {
+    // A single self-contained mask needs no shared views, fact lists
+    // or reset of the general evaluator.
+    #[inline]
+    fn mask_ids(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        witness: bool,
+    ) -> Option<impl Iterator<Item = RuleId> + '_> {
+        let [group] = self.groups.as_slice() else {
+            return None;
+        };
+        let masks = group.local_masks()?;
+        let buffer = &mut scratch.projection.text;
+        let view = group.search_pipeline(text).apply_with(text, buffer);
+        let proved = masks.prove(&group.index, &view, witness);
+        buffer.recycle(view);
+        let rules = self.general_rules();
+        Some(mask_rules(group, proved).map(move |id| rules[id].id()))
+    }
+
+    pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
+        let rules = self.general_rules();
+        if let Some(group) = self.direct_majority() {
+            // A direct raw hit survives scalar transforms if the dictionary
+            // is stable. Only a complete identity scan may prove absence.
+            let hit = if group.stable_terms {
+                let end = text.floor_char_boundary(2 * crate::search::MAX_OVERLAP_PATTERN);
+                group.index.first_pattern(&text[..end])
+            } else if group.search_pipeline(text) == crate::views::Transform::NONE {
+                Some(group.index.first_pattern(text)?)
+            } else {
+                None
+            };
+            if let Some(id) = hit.and_then(|pattern| group.direct_hit(&self.facts, pattern)) {
+                return Some(rules[id.0].id());
+            }
+        }
+        if let Some(mut ids) = self.mask_ids(text, scratch, true) {
+            return ids.next();
+        }
+        if let ControlFlow::Break(witness) = self.search(text, scratch, None) {
+            return Some(rules[witness].id());
+        }
+        scratch.ids.matches(self).next().map(|rule| rule.id())
+    }
+
+    pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
+        if let Some(ids) = self.mask_ids(text, scratch, false) {
+            output.extend(ids);
+            return;
+        }
+        let rules = self.general_rules();
+        if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+            if let Some(hit) = hit {
+                output.push(hit.id);
+            }
+            return;
+        }
+        if let [group] = self.groups.as_slice()
+            && let Some(guards) = group.guarded_single_literal()
+        {
+            let view = group.pipeline.apply(text);
+            let classes = group.observed_guard_classes(&view);
+            if classes & BOTH_EDGES != 0 {
+                output.extend(group.rules.iter().map(|&rule| rules[rule.0].id()));
+                return;
+            }
+            if classes == 0 {
+                return;
+            }
+            output.extend(
+                group
+                    .rules
+                    .iter()
+                    .zip(guards)
+                    .filter(|(_, guard)| *guard & classes != 0)
+                    .map(|(&rule, _)| rules[rule.0].id()),
+            );
+            return;
+        }
+        let _ = self.search(text, scratch, Some(output));
+        output.extend(scratch.ids.matches(self).map(|rule| rule.id()));
+    }
+
+    // A missing output buffer requests one conclusive witness. Masks and
+    // anchors resolve their own vetoes and never share rules with other views.
+    fn search(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        mut output: Option<&mut Vec<RuleId>>,
+    ) -> ControlFlow<usize> {
+        scratch.start();
+        let witness = output.is_none();
+        let goal = if witness { Goal::Witness } else { Goal::Ids };
+        if self.joined_proofs(text, scratch, goal)? {
+            return ControlFlow::Continue(());
+        }
+        let veto = self.deferred_veto(text);
+        let rules = self.general_rules();
+
+        let mut shared = (!self.shared_prefixes.is_empty())
+            .then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
+        let mask = shared.as_ref().map(crate::views::SharedViews::mask);
+        let groups = self.remaining_groups(text, mask, witness, |group, covers| {
+            let view =
+                crate::views::Transform::compact_text(text, &mut scratch.projection.text, covers);
+            if !view.is_empty() {
+                let result = self.expression_ids(group, text, &view, scratch, false, false);
+                debug_assert!(result.is_continue());
+            }
+            scratch.projection.text.recycle(view);
+        });
+        for group in Self::active_groups(groups, text, mask) {
+            let pipeline = group.pipeline_for(text, mask);
+            let view = match &mut shared {
+                Some(shared) => shared.apply(pipeline, &mut scratch.projection.text),
+                None => pipeline.apply_with(text, &mut scratch.projection.text),
+            };
+            if view.is_empty() {
+                scratch.projection.text.recycle(view);
+                continue;
+            }
+            if let Some(masks) = group.local_masks() {
+                let proved = masks.prove(&group.index, &view, witness);
+                scratch.projection.text.recycle(view);
+                for global in mask_rules(group, proved) {
+                    let Some(output) = &mut output else {
+                        return ControlFlow::Break(global);
+                    };
+                    output.push(rules[global].id());
+                }
+                continue;
+            }
+            if let Some(plan) = group.local_anchors() {
+                let result =
+                    self.search_anchors(&view, scratch, group, plan, output.as_deref_mut());
+                scratch.projection.text.recycle(view);
+                result?;

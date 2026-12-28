@@ -1,0 +1,237 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 22c824c..539358f 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -22,7 +22,7 @@ pub(crate) struct Table<const GENERAL: bool> {
+     classes: [u8; 256],
+     rows: Vec<u32>,
+     pub(super) first_match: u32,
+-    shift: u32,
++    head_scale: u32,
+     blocks: Vec<[u32; BLOCK]>,
+     heads: Box<[Head]>,
+     patterns: Vec<Pattern>,
+@@ -35,6 +35,15 @@ pub(crate) struct Table<const GENERAL: bool> {
+     folded: bool,
+ }
+ 
++// Rows are byte-class tables of width w. Starting k rows from the end
++// means size - row = k*w < 2^32. With scale = floor((2^32-1)/w),
++// k*w*scale falls strictly between (k-1)*2^32 and k*2^32, so its
++// high word is the zero-based head index, even for unpadded rows.
++#[inline]
++fn head_index(size: usize, row: usize, scale: u32) -> usize {
++    (((size - row) as u64 * u64::from(scale)) >> 32) as usize
++}
++
+ struct Head {
+     id: u32,
+     // Nonzero only if the trie prefix itself matches, rather than a
+@@ -185,16 +194,18 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             rewind = ch.len_utf8() - 1;
+             *lead = words[0].as_bytes()[rewind];
+         }
+-        let stride = width.next_power_of_two();
+-        let block = if count <= budget / size_of::<u32>() / stride {
++        // Keep the planner's alphabet size classes independent of the row
++        // layout. Only the physical table uses the exact column count.
++        let budget_width = width.next_power_of_two();
++        let block = if count <= budget / size_of::<u32>() / budget_width {
+             1
+         } else if GENERAL {
+             BLOCK
+         } else {
+             return None;
+         };
+-        let width = stride.div_ceil(block);
+-        let shift = width.trailing_zeros();
++        let width = width.div_ceil(block);
++        let head_scale = u32::MAX / width as u32;
+         let size = count.checked_mul(width)?;
+         u32::try_from(size).ok()?;
+         // Each non-root row will be fully overwritten by its failure row.
+@@ -266,7 +277,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                     // Number rows from the end. Nonmatching failures
+                     // fall outside the heads built so far.
+                     let mut output = heads
+-                        .get((size - 1 - fallback) >> shift)
++                        .get(head_index(size, fallback, head_scale))
+                         .map_or(NONE, |head| head.id);
+                     let mut start = a;
+                     while start < i && words[start].len() == depth + 1 {
+@@ -317,7 +328,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             classes,
+             blocks,
+             rows: storage,
+-            shift,
++            head_scale,
+             first_match: hi as u32,
+             heads: heads.into_boxed_slice(),
+             patterns,
+@@ -390,7 +401,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     }
+ 
+     pub(super) fn state_index(&self, state: State) -> usize {
+-        (self.rows.len() - 1 - state as usize) >> self.shift
++        head_index(self.rows.len(), state as usize, self.head_scale)
+     }
+ 
+     pub(super) fn longest(&self, state: State) -> usize {
+@@ -546,10 +557,14 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         &self,
+         bytes: &[u8],
+         start: usize,
++        mut fresh: impl FnMut(usize) -> bool,
+         mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         self.scan(bytes, start, |s, end| {
+             for id in self.outputs(s) {
++                if !fresh(id) {
++                    break;
++                }
+                 visit(id, end - self.pattern_len(id)..end + self.tail.len())?;
+             }
+             ControlFlow::Continue(())
+diff --git a/matcher_rs/tests/unit/search/dense.rs b/matcher_rs/tests/unit/search/dense.rs
+index cb47eb0..9a866fb 100644
+--- a/matcher_rs/tests/unit/search/dense.rs
++++ b/matcher_rs/tests/unit/search/dense.rs
+@@ -39,16 +39,26 @@ fn differential_against_direct_suffix_checks() {
+         }
+         expected.sort_by_key(|h| (h.end, h.start, h.pattern));
+         let mut got = Vec::new();
+-        let _: ControlFlow<()> = dfa.occurrences(&bytes[..end], start, |id, r| {
+-            got.push(Hit::new(r.start, r.end, id));
+-            ControlFlow::Continue(())
+-        });
++        let _: ControlFlow<()> = dfa.occurrences(
++            &bytes[..end],
++            start,
++            |_| true,
++            |id, r| {
++                got.push(Hit::new(r.start, r.end, id));
++                ControlFlow::Continue(())
++            },
++        );
+         assert_eq!(got, expected, "trial {trial}");
+         got.clear();
+-        let _: ControlFlow<()> = compact.occurrences(&bytes[..end], start, |id, r| {
+-            got.push(Hit::new(r.start, r.end, id));
+-            ControlFlow::Continue(())
+-        });
++        let _: ControlFlow<()> = compact.occurrences(
++            &bytes[..end],
++            start,
++            |_| true,
++            |id, r| {
++                got.push(Hit::new(r.start, r.end, id));
++                ControlFlow::Continue(())
++            },
++        );
+         assert_eq!(got, expected, "compact trial {trial}");
+         assert_eq!(
+             dfa.earliest(&bytes[..end], start),
+@@ -74,10 +84,15 @@ fn inherited_outputs_and_late_failure_rows() {
+                 .map(|m| (m.pattern().as_usize(), m.range()))
+                 .collect();
+             let mut got = Vec::new();
+-            let _: ControlFlow<()> = dfa.occurrences(text.as_bytes(), 0, |id, r| {
+-                got.push((id, r));
+-                ControlFlow::Continue(())
+-            });
++            let _: ControlFlow<()> = dfa.occurrences(
++                text.as_bytes(),
++                0,
++                |_| true,
++                |id, r| {
++                    got.push((id, r));
++                    ControlFlow::Continue(())
++                },
++            );
+             assert_eq!(got, expected);
+         }
+     }
+@@ -109,10 +124,15 @@ fn trimmed_and_blocked_tables_preserve_suffix_ties_and_partial_candidates() {
+                     .map(|m| Hit::new(m.start() + start, m.end() + start, m.pattern().as_usize()))
+                     .collect();
+                 let mut got = vec![];
+-                let _: ControlFlow<()> = index.occurrences(text.as_bytes(), start, |id, r| {
+-                    got.push(Hit::new(r.start, r.end, id));
+-                    ControlFlow::Continue(())
+-                });
++                let _: ControlFlow<()> = index.occurrences(
++                    text.as_bytes(),
++                    start,
++                    |_| true,
++                    |id, r| {
++                        got.push(Hit::new(r.start, r.end, id));
++                        ControlFlow::Continue(())
++                    },
++                );
+                 assert_eq!(got, expected);
+                 assert_eq!(
+                     index.find(text.as_bytes(), start),
+@@ -148,10 +168,15 @@ fn removing_a_common_tail_can_reverse_prefix_order() {
+     let index = General::build(&words, false).unwrap();
+     assert_eq!(&*index.tail, b"x");
+     let mut got = Vec::new();
+-    let _: ControlFlow<()> = index.occurrences(b"aax bax bx", 0, |id, range| {
+-        got.push((id, range));
+-        ControlFlow::Continue(())
+-    });
++    let _: ControlFlow<()> = index.occurrences(
++        b"aax bax bx",
++        0,
++        |_| true,
++        |id, range| {
++            got.push((id, range));
++            ControlFlow::Continue(())
++        },
++    );
+     assert_eq!(
+         got,
+         [(0, 0..3), (1, 1..3), (2, 4..7), (1, 5..7), (3, 8..10)]
+@@ -174,10 +199,15 @@ fn interior_candidates_preserve_matches_across_scan_boundaries() {
+                 .map(|m| (m.pattern().as_usize(), start + m.start()..start + m.end()))
+                 .collect();
+             let mut got = Vec::new();
+-            let _: ControlFlow<()> = dfa.occurrences(text.as_bytes(), start, |id, range| {
+-                got.push((id, range));
+-                ControlFlow::Continue(())
+-            });
++            let _: ControlFlow<()> = dfa.occurrences(
++                text.as_bytes(),
++                start,
++                |_| true,
++                |id, range| {
++                    got.push((id, range));
++                    ControlFlow::Continue(())
++                },
++            );
+             assert_eq!(got, expected, "start {start}");
+         }
+     }
+@@ -242,3 +272,23 @@ fn paired_depth_intervals_bound_long_inherited_chains() {
+         assert_eq!(table.earliest(word.as_bytes(), 0), Some(Hit::new(0, 1, 0)));
+     }
+ }
++
++#[test]
++fn unpadded_rows_decode_reverse_indices_up_to_the_state_limit() {
++    let words = ["a", "ab", "b"];
++    let table = Dfa::build(&words, false).unwrap();
++    assert_eq!(table.rows.len(), 4 * 3);
++    let ab = table.next_state(table.next_state(0, b'a'), b'b');
++    assert_eq!(table.outputs(ab).collect::<Vec<_>>(), [1, 2]);
++
++    // Exercise the end of the address space without allocating a large table.
++    for width in 1..=256 {
++        let scale = u32::MAX / width;
++        let count = scale as usize;
++        let width = width as usize;
++        let size = count * width;
++        for k in [1, 2, 3, count / 2, count - 1, count] {
++            assert_eq!(head_index(size, size - k * width, scale), k - 1);
++        }
++    }
++}

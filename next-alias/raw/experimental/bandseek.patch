@@ -1,0 +1,397 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 22c824c..f992dc7 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -1,6 +1,6 @@
+ use std::ops::{ControlFlow, Range};
+ 
+-use super::Hit;
++use super::{Hit, simd};
+ 
+ pub(crate) type State = u32;
+ 
+@@ -33,6 +33,7 @@ pub(crate) struct Table<const GENERAL: bool> {
+     rewind: usize,
+     tail: Box<[u8]>,
+     folded: bool,
++    band: Option<(simd::Backend, u8, u8)>,
+ }
+ 
+ struct Head {
+@@ -133,6 +134,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             &sorted
+         };
+         let mut classes = [0; 256];
++        let (mut low, mut high) = (u8::MAX, 0);
+         let mut width = 1usize;
+         let mut count = 1usize;
+         let (mut min_prefix, mut max_prefix) = (usize::MAX, 0);
+@@ -155,6 +157,8 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             }
+             for &b in &word[common..] {
+                 if classes[b as usize] == 0 {
++                    low = low.min(if folded { b.to_ascii_uppercase() } else { b });
++                    high = high.max(b);
+                     classes[b as usize] = u8::try_from(width).ok()?;
+                     if folded {
+                         classes[b.to_ascii_uppercase() as usize] = width as u8;
+@@ -326,6 +330,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             min_prefix,
+             max_prefix,
+             deeper: deeper.into_boxed_slice(),
++            band: if !GENERAL && starts.is_empty() && min_prefix >= 3 {
++                simd::Backend::detect().map(|backend| (backend, low, high))
++            } else {
++                None
++            },
+             needles: starts,
+             rewind,
+         })
+@@ -523,6 +532,38 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         None
+     }
+ 
++    // A root state with no earlier hit rules out the whole consumed
++    // prefix, including matches crossing that point. Outside the first
++    // and last probes, charge at most one transition per eight skipped bytes.
++    pub(super) fn skip_impossible(&self, bytes: &[u8]) -> usize {
++        let Some((backend, low, high)) = self.band else {
++            return 0;
++        };
++        const LIMIT: usize = 64;
++        let mut pos = 0;
++        'seek: loop {
++            let gap = backend.first_run(&bytes[pos..], low, high);
++            let at = pos + gap;
++            let rest = &bytes[at..];
++            if rest.len() <= LIMIT {
++                return self.probe(rest).map_or(bytes.len(), |_| at);
++            }
++            let budget = if pos == 0 { LIMIT } else { LIMIT.min(gap / 8) };
++            let mut state = 0;
++            for (i, &b) in rest[..budget].iter().enumerate() {
++                state = self.next_state(state, b);
++                if state == 0 {
++                    pos = at + i + 1;
++                    continue 'seek;
++                }
++                if self.is_match(state) {
++                    break;
++                }
++            }
++            return at;
++        }
++    }
++
+     pub(super) fn earliest(&self, bytes: &[u8], start: usize) -> Option<Hit> {
+         let (s, end) = self
+             .scan(bytes, start, |s, end| ControlFlow::Break((s, end)))
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index c777643..3ecfaf4 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -40,7 +40,12 @@ impl Index {
+         if end == bytes.len() {
+             return None;
+         }
+-        self.witness_tail(bytes, 0)
++        let start = if bytes.len() >= BLOCK {
++            dfa.skip_impossible(bytes)
++        } else {
++            0
++        };
++        self.witness_tail(&bytes[start..], 0)
+     }
+ 
+     #[inline]
+@@ -58,6 +63,9 @@ impl Index {
+         }
+         let overlap = dfa.max_pattern_len() - 1;
+         let mut pos = end.saturating_sub(overlap);
++        if bytes.len() - pos >= BLOCK {
++            pos += dfa.skip_impossible(&bytes[pos..]);
++        }
+         if overlap < BLOCK / 4 {
+             pos = self.skip_empty_blocks(bytes, pos, overlap);
+         }
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 803654b..469a1c4 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -314,6 +314,10 @@ impl PlainBlocks<'_> {
+     ) -> bool {
+         let dfa = self.dfa;
+         let bytes = &self.bytes[start..][..states.len()];
++        // The overlap is part of the proof for matches crossing this block.
++        if bytes.len() >= BLOCK && dfa.skip_impossible(bytes) == bytes.len() {
++            return false;
++        }
+         let mut columns = [([0; LANES], 0); 8];
+         let mut count = 0;
+         let _ = scan_lanes(dfa, bytes, self.overlap, |slots, step| {
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index dd734fc..d5c814a 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -74,13 +74,8 @@ mod fixed {
+         }
+ 
+         #[inline(always)]
+-        pub(in crate::search) fn scan<B>(
+-            self,
+-            probe: &impl Probe,
+-            bytes: &[u8],
+-            visit: impl FnMut(usize, u8) -> ControlFlow<B>,
+-        ) -> ControlFlow<B, usize> {
+-            scan::<Bytes, _, _>(probe, bytes, visit)
++        pub(super) fn run<K: Kernel>(self, kernel: K, bytes: &[u8]) -> K::Output {
++            kernel.run::<Bytes>(bytes)
+         }
+     }
+ }
+@@ -95,6 +90,8 @@ pub(super) const MULTIPLIER: u8 = if cfg!(target_arch = "aarch64") {
+ 
+ pub(super) trait Block: Copy {
+     const LANES: usize;
++    const BITS_PER_BYTE: usize = 1;
++    fn band(self, low: u8, width: u8) -> u64;
+     fn load(bytes: &[u8]) -> Self;
+     fn and(self, other: Self) -> Self;
+     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
+@@ -144,6 +141,75 @@ impl Probe for Prefix {
+     }
+ }
+ 
++// Dispatch once per slice. Both kernels keep vector values local to
++// the target-feature entry point and read only complete vectors.
++trait Kernel {
++    type Output;
++    fn run<V: Block>(self, bytes: &[u8]) -> Self::Output;
++}
++
++impl Backend {
++    #[inline]
++    pub(super) fn scan<B>(
++        self,
++        probe: &impl Probe,
++        bytes: &[u8],
++        visit: impl FnMut(usize, u8) -> ControlFlow<B>,
++    ) -> ControlFlow<B, usize> {
++        self.run((probe, visit), bytes)
++    }
++
++    #[inline]
++    pub(super) fn first_run(self, bytes: &[u8], low: u8, high: u8) -> usize {
++        self.run(
++            Band {
++                low,
++                width: high - low,
++            },
++            bytes,
++        )
++    }
++}
++
++impl<P: Probe, B, F: FnMut(usize, u8) -> ControlFlow<B>> Kernel for (&P, F) {
++    type Output = ControlFlow<B, usize>;
++
++    #[inline(always)]
++    fn run<V: Block>(self, bytes: &[u8]) -> Self::Output {
++        scan::<V, _, _>(self.0, bytes, self.1)
++    }
++}
++
++struct Band {
++    low: u8,
++    width: u8,
++}
++
++impl Kernel for Band {
++    type Output = usize;
++
++    // Every match needs three adjacent bytes in the alphabet's range.
++    // Two bytes of overlap cover every start, including at the final
++    // vector which is anchored to the end of the slice.
++    #[inline(always)]
++    fn run<V: Block>(self, bytes: &[u8]) -> usize {
++        if V::LANES < 3 || bytes.len() < V::LANES {
++            return 0;
++        }
++        let last = bytes.len() - V::LANES;
++        let step = V::LANES.saturating_sub(2);
++        let n = V::BITS_PER_BYTE;
++        for at in (0..last).step_by(step).chain([last]) {
++            let mask = V::load(&bytes[at..]).band(self.low, self.width);
++            let starts = mask & (mask >> n) & (mask >> (2 * n));
++            if starts != 0 {
++                return at + starts.trailing_zeros() as usize / n;
++            }
++        }
++        bytes.len()
++    }
++}
++
+ #[inline(always)]
+ fn scan<V: Block, P: Probe, B>(
+     probe: &P,
+diff --git a/matcher_rs/src/search/simd/neon.rs b/matcher_rs/src/search/simd/neon.rs
+index e8f4f61..458cddd 100644
+--- a/matcher_rs/src/search/simd/neon.rs
++++ b/matcher_rs/src/search/simd/neon.rs
+@@ -11,6 +11,19 @@ fn lookup(table: &Table, row: Bytes) -> Bytes {
+ 
+ impl Block for Bytes {
+     const LANES: usize = 16;
++    const BITS_PER_BYTE: usize = 4;
++
++    #[inline(always)]
++    fn band(self, low: u8, width: u8) -> u64 {
++        // SAFETY: this module requires little-endian NEON. Narrow each
++        // adjacent pair of 00/ff bytes to its middle two nibbles.
++        unsafe {
++            let d = vsubq_u8(self, vdupq_n_u8(low));
++            let valid = vcleq_u8(d, vdupq_n_u8(width));
++            let bits = vshrn_n_u16::<4>(vreinterpretq_u16_u8(valid));
++            vget_lane_u64::<0>(vreinterpret_u64_u8(bits))
++        }
++    }
+ 
+     #[inline(always)]
+     fn load(bytes: &[u8]) -> Self {
+diff --git a/matcher_rs/src/search/simd/scalar.rs b/matcher_rs/src/search/simd/scalar.rs
+index a885fed..c7740c5 100644
+--- a/matcher_rs/src/search/simd/scalar.rs
++++ b/matcher_rs/src/search/simd/scalar.rs
+@@ -8,6 +8,10 @@ pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
+ impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
+     const LANES: usize = 1;
+ 
++    fn band(self, low: u8, width: u8) -> u64 {
++        u64::from(self.0.wrapping_sub(low) <= width)
++    }
++
+     fn load(bytes: &[u8]) -> Self {
+         Self(bytes[0])
+     }
+diff --git a/matcher_rs/src/search/simd/wasm.rs b/matcher_rs/src/search/simd/wasm.rs
+index 3225172..5d0582f 100644
+--- a/matcher_rs/src/search/simd/wasm.rs
++++ b/matcher_rs/src/search/simd/wasm.rs
+@@ -11,6 +11,12 @@ fn lookup(table: &[u8], index: Bytes) -> Bytes {
+ impl Block for Bytes {
+     const LANES: usize = 16;
+ 
++    #[inline(always)]
++    fn band(self, low: u8, width: u8) -> u64 {
++        let d = u8x16_sub(self, u8x16_splat(low));
++        u64::from(u8x16_bitmask(u8x16_le(d, u8x16_splat(width))))
++    }
++
+     #[inline(always)]
+     fn load(bytes: &[u8]) -> Self {
+         // SAFETY: the checked slice holds a complete unaligned vector.
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 8a5a5cd..93ff284 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -1,4 +1,4 @@
+-use super::{BITS, Block, ControlFlow, Probe, Table};
++use super::{BITS, Block, ControlFlow, Kernel, Table};
+ #[cfg(target_arch = "x86")]
+ use std::arch::x86::*;
+ #[cfg(target_arch = "x86_64")]
+@@ -57,19 +57,14 @@ impl Backend {
+         }
+     }
+ 
+-    pub(in crate::search) fn scan<B>(
+-        self,
+-        probe: &impl Probe,
+-        bytes: &[u8],
+-        visit: impl FnMut(usize, u8) -> ControlFlow<B>,
+-    ) -> ControlFlow<B, usize> {
++    pub(super) fn run<K: Kernel>(self, kernel: K, bytes: &[u8]) -> K::Output {
+         // SAFETY: supported checked the ISA before constructing this token.
+         unsafe {
+             match self.0 {
+-                Width::Ssse3 => ssse3::<false, _>(probe, bytes, visit),
+-                Width::Avx2 => avx2::<false, _>(probe, bytes, visit),
+-                Width::Avx2Slim => avx2::<true, _>(probe, bytes, visit),
+-                Width::Vbmi => vbmi::<false, _>(probe, bytes, visit),
++                Width::Ssse3 => ssse3::<false, _>(kernel, bytes),
++                Width::Avx2 => avx2::<false, _>(kernel, bytes),
++                Width::Avx2Slim => avx2::<true, _>(kernel, bytes),
++                Width::Vbmi => vbmi::<false, _>(kernel, bytes),
+             }
+         }
+     }
+@@ -79,14 +74,10 @@ impl Backend {
+ // The broadcast shuffle always uses one 16-byte table per 128-bit lane.
+ macro_rules! kernel {
+     ($name:ident, $feature:literal, $v:ty, $lanes:literal,
+-     $splat:ident, $hash:expr, $and:ident, $shr:ident,
++     $splat:ident, $band:expr, $hash:expr, $and:ident, $shr:ident,
+      $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr) => {
+         #[target_feature(enable = $feature)]
+-        unsafe fn $name<const SLIM: bool, B>(
+-            probe: &impl Probe,
+-            bytes: &[u8],
+-            visit: impl FnMut(usize, u8) -> ControlFlow<B>,
+-        ) -> ControlFlow<B, usize> {
++        unsafe fn $name<const SLIM: bool, K: Kernel>(kernel: K, bytes: &[u8]) -> K::Output {
+             #[derive(Clone, Copy)]
+             struct Bytes<const SLIM: bool>($v);
+             impl<const SLIM: bool> Block for Bytes<SLIM> {
+@@ -97,6 +88,11 @@ macro_rules! kernel {
+                     Self(unsafe { bytes[..$lanes].as_ptr().cast::<$v>().read_unaligned() })
+                 }
+                 #[inline(always)]
++                fn band(self, low: u8, width: u8) -> u64 {
++                    // SAFETY: this block is local to the detected ISA.
++                    unsafe { ($band)(self.0, $splat(low as i8), $splat(width as i8)) }
++                }
++                #[inline(always)]
+                 fn and(self, other: Self) -> Self {
+                     // SAFETY: this block is local to the detected ISA.
+                     Self(unsafe { $and(self.0, other.0) })
+@@ -148,7 +144,7 @@ macro_rules! kernel {
+                     ControlFlow::Continue(())
+                 }
+             }
+-            super::scan::<Bytes<SLIM>, _, _>(probe, bytes, visit)
++            kernel.run::<Bytes<SLIM>>(bytes)
+         }
+     };
+ }
+@@ -159,6 +155,11 @@ kernel!(
+     __m128i,
+     16,
+     _mm_set1_epi8,
++    |v, low, width| {
++        let d = _mm_sub_epi8(v, low);
++        let inside = _mm_cmpeq_epi8(_mm_min_epu8(d, width), d);
++        u64::from(_mm_movemask_epi8(inside) as u16)
++    },
+     |x, y| _mm_sub_epi8(_mm_sub_epi8(x, y), _mm_add_epi8(y, y)),
+     _mm_and_si128,
+     _mm_srli_epi16,
+@@ -175,6 +176,11 @@ kernel!(
+     __m256i,
+     32,
+     _mm256_set1_epi8,
++    |v, low, width| {
++        let d = _mm256_sub_epi8(v, low);
++        let inside = _mm256_cmpeq_epi8(_mm256_min_epu8(d, width), d);
++        u64::from(_mm256_movemask_epi8(inside) as u32)
++    },
+     _mm256_add_epi8,
+     _mm256_and_si256,
+     _mm256_srli_epi16,
+@@ -211,6 +217,7 @@ kernel!(
+     __m512i,
+     64,
+     _mm512_set1_epi8,
++    |v, low, width| _mm512_cmple_epu8_mask(_mm512_sub_epi8(v, low), width),
+     |x, y| _mm512_sub_epi8(_mm512_sub_epi8(x, y), _mm512_add_epi8(y, y)),
+     _mm512_and_si512,
+     _mm512_srli_epi16,

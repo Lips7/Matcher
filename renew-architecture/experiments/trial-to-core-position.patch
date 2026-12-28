@@ -1,0 +1,163 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 376f097..6f5c93f 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -85,6 +85,17 @@ impl PositionView<'_, '_> {
+         }
+     }
+ 
++    // Resume at the source scalar supplying the last M-1 retained bytes.
++    // Include an entire expansion if the cut falls inside it.
++    fn overlap_start(&self, width: usize, source_len: usize) -> usize {
++        let flat = self.text();
++        if flat.is_empty() || width == 1 {
++            return source_len;
++        }
++        let at = flat.floor_char_boundary(flat.len().saturating_sub(width - 1));
++        self.original(at..flat.len(), &mut |_| unreachable!()).start
++    }
++
+     fn projected(&self) -> &Projected<'_> {
+         match self {
+             Self::Shared(view) => view,
+@@ -111,43 +122,43 @@ impl Compiled {
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
+-        let group = match goal {
+-            Goal::Witness if text.len() >= crate::search::MIN_BLOCK_BYTES => None,
+-            Goal::Witness => self.witness_index(text),
+-            _ => self.joined_index(text),
+-        };
+-        let Some(group) = group else {
+-            return ControlFlow::Continue(false);
+-        };
+-        self.joined_views(group, text, scratch, goal)
++        if matches!(goal, Goal::Witness) {
++            if text.len() < crate::search::MIN_BLOCK_BYTES
++                && let Some(group) = self.witness_index(text)
++            {
++                return self.joined_views::<true>(group, text, scratch, false);
++            }
++        } else if let Some(group) = self.joined_index(text) {
++            return self.joined_views::<false>(
++                group,
++                text,
++                scratch,
++                matches!(goal, Goal::Positions),
++            );
++        }
++        ControlFlow::Continue(false)
+     }
+ 
+     #[inline(never)]
+-    fn joined_views(
++    fn joined_views<const WITNESS: bool>(
+         &self,
+         group: &Group,
+         text: &str,
+         scratch: &mut Scratch,
+-        goal: Goal,
++        positions: bool,
+     ) -> ControlFlow<usize, bool> {
+-        // Project a bounded prefix only for witnesses. Resume at the
+-        // original scalar supplying the last M-1 surviving bytes. A word
+-        // crossing the cut has length at most M even across many deletions.
+-        // Repeated evidence is idempotent for these presence-only groups.
+-        const HEAD: usize = 128;
++        // A short prefix gives witnesses a chance to finish before
++        // projecting the entire input. Overlap is safe for presence-only
++        // facts, including vetoes. Long queries keep their block plans.
++        const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
+         let width = group.index.max_pattern_len();
+-        let split = matches!(goal, Goal::Witness)
+-            && text.len() > HEAD
+-            && width <= crate::search::MAX_OVERLAP_PATTERN;
+-        let positions = matches!(goal, Goal::Positions);
++        let split = WITNESS && text.len() > PREFIX && width <= crate::search::MAX_OVERLAP_PATTERN;
+         let mut covers = true;
+         let mut input = text;
+-        for head in [true, false] {
+-            if head && !split {
+-                continue;
+-            }
++        let mut head = split;
++        loop {
+             let source = if head {
+-                &text[..text.floor_char_boundary(HEAD)]
++                &input[..input.floor_char_boundary(PREFIX)]
+             } else {
+                 input
+             };
+@@ -177,22 +188,15 @@ impl Compiled {
+                     |gap| scratch.gaps.insert(gap),
+                 ))
+             };
+-            let result = self.scan_joined(group, &compact, scratch, goal);
+-            if head && result.is_continue() {
+-                let flat = compact.text();
+-                let skip = if flat.is_empty() || width == 1 {
+-                    source.len()
+-                } else {
+-                    let at = flat.floor_char_boundary(flat.len().saturating_sub(width - 1));
+-                    compact
+-                        .original(at..flat.len(), &mut |_| unreachable!())
+-                        .start
+-                };
+-                input = &text[skip..];
+-            }
++            let result = self.scan_joined::<WITNESS>(group, &compact, scratch, positions);
++            let next =
++                (head && result.is_continue()).then(|| compact.overlap_start(width, source.len()));
+             compact.recycle(scratch);
+             scratch.gaps.clear();
+             result?;
++            let Some(skip) = next else { break };
++            input = &text[skip..];
++            head = false;
+         }
+         // A deletion such as ™ → tm can supply earlier or unique evidence
+         // in the ordinary view. Retain the compact facts and add only the
+@@ -207,29 +211,27 @@ impl Compiled {
+                     Transform::NORMALIZE.apply_with(text, &mut scratch.projection.text),
+                 )
+             };
+-            let result = self.scan_joined(group, &raw, scratch, goal);
++            let result = self.scan_joined::<WITNESS>(group, &raw, scratch, positions);
+             raw.recycle(scratch);
+             result?;
+         }
+         ControlFlow::Continue(true)
+     }
+ 
+-    fn scan_joined(
++    fn scan_joined<const WITNESS: bool>(
+         &self,
+         group: &Group,
+         view: &PositionView<'_, '_>,
+         scratch: &mut Scratch,
+-        goal: Goal,
++        positions: bool,
+     ) -> ControlFlow<usize> {
+-        let positions = matches!(goal, Goal::Positions);
+-        let witness = matches!(goal, Goal::Witness);
+         let mut projected_gaps = match view {
+             PositionView::Full(p) => Some(p.gap_test()),
+             _ => None,
+         };
+         let mut id_gaps = scratch.gaps.gap_test();
+         scratch.patterns.begin(0);
+-        group.index.evidence(view.text(), witness, |pattern, span| {
++        group.index.evidence(view.text(), WITNESS, |pattern, span| {
+             // A contiguous hit settles both scopes. Until then the
+             // first gapped hit settles just the DELETE subscribers.
+             let key = 2 * pattern;
+@@ -257,7 +259,7 @@ impl Compiled {
+                         .entry_or_default(target.fact)
+                         .add((source.start, source.end), source.end);
+                 } else {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    scratch.ids.notify(self, target.fact, WITNESS)?;
+                 }
+             }
+             ControlFlow::Continue(())

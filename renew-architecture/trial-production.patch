@@ -1,0 +1,480 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 7ffd554..67a3499 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -171,11 +171,18 @@ impl Group {
+             }
+             guards
+         });
+-        let presence_only = !literal_exists
+-            && segments.iter().all(|s| s.threshold == 1)
+-            && by_literal
+-                .iter()
+-                .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
++        let unguarded = by_literal
++            .iter()
++            .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
++        let presence_only =
++            !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
++        let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
++            && crate::views::NORMALIZE_NONEMPTY
++            && unguarded
++            && literals.iter().all(|word| {
++                !word.bytes().any(|b| b.is_ascii())
++                    && !crate::views::may_change(word, Transform::NORMALIZE.bits())
++            });
+         drop(by_literal);
+         drop(segments);
+         // The identity plan may have the same expression dictionary as
+@@ -244,11 +251,8 @@ impl Group {
+                 pipeline,
+                 has_companion,
+                 ascii_folded,
+-                emoji_inert: crate::views::emoji_inert(pipeline, &literals)
+-                    && dictionary
+-                        .targets
+-                        .iter()
+-                        .all(|row| row.iter().all(|s| s.guard == UNCONDITIONAL)),
++                normalization_barriers,
++                emoji_inert: unguarded && crate::views::emoji_inert(pipeline, &literals),
+                 plan,
+                 dictionary,
+             }
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index c8a33cf..c5d6de9 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -321,6 +321,13 @@ impl Group {
+             || (self.emoji_inert && !crate::views::emoji_deletion(text))
+         {
+             Transform::NONE
++        } else if self.normalization_barriers
++            && (text.is_ascii()
++                || !crate::views::may_change(text, self.pipeline.non_ascii_changes()))
++        {
++            // No term contains an edited scalar or its nonempty ASCII
++            // replacement. Deletion can still join the surrounding runs.
++            self.pipeline & Transform::DELETE
+         } else {
+             self.pipeline
+         }
+@@ -335,6 +342,25 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
+ }
+ 
+ impl Compiled {
++    // A witness can be conclusive in a prefix. Only use compact evidence
++    // when coverage can be checked during the transform itself.
++    pub(crate) fn witness_index(&self, text: &str) -> Option<&Group> {
++        let group = match &self.input {
++            InputPlan::DeleteCovers(0)
++                if self.groups[1].pipeline == crate::views::ASCII_STAGES
++                    && self.groups[1].presence_only =>
++            {
++                &self.groups[1]
++            }
++            InputPlan::Identity(views) if views.join_check == Some(0) => &views.merged,
++            _ => return None,
++        };
++        if text.len() <= MAX_IDENTITY_BYTES && Transform::unchanged_by_delete(text) {
++            return None;
++        }
++        Some(group)
++    }
++
+     #[inline]
+     pub(crate) fn joined_index(&self, text: &str) -> Option<&Group> {
+         let InputPlan::Identity(views) = &self.input else {
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 362e761..bfe09da 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -70,6 +70,7 @@ pub(crate) struct Group {
+     has_companion: bool,
+     ascii_folded: bool,
+     emoji_inert: bool,
++    normalization_barriers: bool,
+     plan: GroupPlan,
+     dictionary: Arc<Dictionary>,
+ }
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 2a4e40f..d55d88e 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -1,5 +1,5 @@
+ //! General rule evaluation for witnesses and IDs.
+-use super::{Scratch, Seen};
++use super::{Scratch, Seen, stream::Goal};
+ use crate::{
+     RuleId,
+     compiler::{Compiled, Group},
+@@ -7,8 +7,43 @@ use crate::{
+ };
+ use std::ops::ControlFlow;
+ 
++fn mask_rules(group: &Group, mut proved: u64) -> impl Iterator<Item = usize> {
++    std::iter::from_fn(move || {
++        if proved == 0 {
++            return None;
++        }
++        let global = group.rules[proved.trailing_zeros() as usize];
++        proved &= proved - 1;
++        Some(global.0)
++    })
++}
++
+ impl Compiled {
++    // A single self-contained mask resolves the entire document. It needs
++    // neither an initial probe nor shared views or cross-group evidence.
++    #[inline]
++    fn mask_ids(
++        &self,
++        text: &str,
++        scratch: &mut Scratch,
++        witness: bool,
++    ) -> Option<impl Iterator<Item = RuleId> + '_> {
++        let [group] = self.groups.as_slice() else {
++            return None;
++        };
++        let masks = group.local_masks()?;
++        let buffer = &mut scratch.projection.text;
++        let view = group.search_pipeline(text).apply_with(text, buffer);
++        let proved = masks.prove(&group.index, &view, witness);
++        buffer.recycle(view);
++        let rules = self.general_rules();
++        Some(mask_rules(group, proved).map(move |id| rules[id].id()))
++    }
++
+     pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
++        if let Some(mut ids) = self.mask_ids(text, scratch, true) {
++            return ids.next();
++        }
+         let rules = self.general_rules();
+         if let Some(group) = self.direct_majority_identity(text) {
+             let pattern = group.index.first_pattern(text)?;
+@@ -23,6 +58,10 @@ impl Compiled {
+     }
+ 
+     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
++        if let Some(ids) = self.mask_ids(text, scratch, false) {
++            output.extend(ids);
++            return;
++        }
+         let rules = self.general_rules();
+         if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+             if let Some(hit) = hit {
+@@ -66,7 +105,8 @@ impl Compiled {
+     ) -> ControlFlow<usize> {
+         scratch.start();
+         let witness = output.is_none();
+-        if !witness && self.joined_proofs(text, scratch, false) {
++        let goal = if witness { Goal::Witness } else { Goal::Ids };
++        if self.joined_proofs(text, scratch, goal)? {
+             return ControlFlow::Continue(());
+         }
+         let veto = self.deferred_veto(text);
+@@ -95,15 +135,13 @@ impl Compiled {
+                 continue;
+             }
+             if let Some(masks) = group.local_masks() {
+-                let mut proved = masks.prove(&group.index, &view, witness);
++                let proved = masks.prove(&group.index, &view, witness);
+                 scratch.projection.text.recycle(view);
+-                while proved != 0 {
+-                    let global = group.rules[proved.trailing_zeros() as usize];
++                for global in mask_rules(group, proved) {
+                     let Some(output) = &mut output else {
+-                        return ControlFlow::Break(global.0);
++                        return ControlFlow::Break(global);
+                     };
+-                    output.push(rules[global.0].id());
+-                    proved &= proved - 1;
++                    output.push(rules[global].id());
+                 }
+                 continue;
+             }
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index f1643b4..376f097 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -104,12 +104,22 @@ impl PositionView<'_, '_> {
+ }
+ 
+ impl Compiled {
+-    // Only exhaustive contracts need to compare every view. Share the
+-    // scan, but resolve original endpoints only for position queries.
+     #[inline(always)]
+-    pub(super) fn joined_proofs(&self, text: &str, scratch: &mut Scratch, positions: bool) -> bool {
+-        self.joined_index(text)
+-            .is_some_and(|group| self.joined_views(group, text, scratch, positions))
++    pub(super) fn joined_proofs(
++        &self,
++        text: &str,
++        scratch: &mut Scratch,
++        goal: Goal,
++    ) -> ControlFlow<usize, bool> {
++        let group = match goal {
++            Goal::Witness if text.len() >= crate::search::MIN_BLOCK_BYTES => None,
++            Goal::Witness => self.witness_index(text),
++            _ => self.joined_index(text),
++        };
++        let Some(group) = group else {
++            return ControlFlow::Continue(false);
++        };
++        self.joined_views(group, text, scratch, goal)
+     }
+ 
+     #[inline(never)]
+@@ -118,32 +128,72 @@ impl Compiled {
+         group: &Group,
+         text: &str,
+         scratch: &mut Scratch,
+-        positions: bool,
+-    ) -> bool {
+-        let pipeline = crate::views::ASCII_STAGES;
++        goal: Goal,
++    ) -> ControlFlow<usize, bool> {
++        // Project a bounded prefix only for witnesses. Resume at the
++        // original scalar supplying the last M-1 surviving bytes. A word
++        // crossing the cut has length at most M even across many deletions.
++        // Repeated evidence is idempotent for these presence-only groups.
++        const HEAD: usize = 128;
++        let width = group.index.max_pattern_len();
++        let split = matches!(goal, Goal::Witness)
++            && text.len() > HEAD
++            && width <= crate::search::MAX_OVERLAP_PATTERN;
++        let positions = matches!(goal, Goal::Positions);
+         let mut covers = true;
+-        let compact =
+-            if let Some((flat, offsets)) = scratch.projection.compact_offsets(pipeline, text) {
++        let mut input = text;
++        for head in [true, false] {
++            if head && !split {
++                continue;
++            }
++            let source = if head {
++                &text[..text.floor_char_boundary(HEAD)]
++            } else {
++                input
++            };
++            let pipeline = crate::views::ASCII_STAGES;
++            let compact = if let Some((flat, offsets)) =
++                scratch.projection.compact_offsets(pipeline, source)
++            {
+                 PositionView::Packed(flat, offsets)
+-            } else if !positions && pipeline.compact_normalized(text) {
+-                PositionView::Deferred(Transform::compact_with_gaps(
+-                    text,
+-                    &mut scratch.projection.text,
+-                    &mut covers,
+-                    |gap| scratch.gaps.insert(gap),
+-                ))
+-            } else if pipeline.compact_normalized(text) {
++            } else if !pipeline.compact_normalized(source) {
++                // A non-ASCII prefix may leave an ASCII suffix on targets
++                // without an offset projector. Restart with separate views.
++                if split && !head {
++                    scratch.start();
++                }
++                return ControlFlow::Continue(false);
++            } else if positions || head {
+                 PositionView::Full(Projected::compact_normalized(
+-                    text,
++                    source,
+                     &mut scratch.projection,
+                     &mut covers,
+                 ))
+             } else {
+-                return false;
++                PositionView::Deferred(Transform::compact_with_gaps(
++                    source,
++                    &mut scratch.projection.text,
++                    &mut covers,
++                    |gap| scratch.gaps.insert(gap),
++                ))
+             };
+-        self.scan_joined(group, &compact, scratch, positions);
+-        compact.recycle(scratch);
+-        scratch.gaps.clear();
++            let result = self.scan_joined(group, &compact, scratch, goal);
++            if head && result.is_continue() {
++                let flat = compact.text();
++                let skip = if flat.is_empty() || width == 1 {
++                    source.len()
++                } else {
++                    let at = flat.floor_char_boundary(flat.len().saturating_sub(width - 1));
++                    compact
++                        .original(at..flat.len(), &mut |_| unreachable!())
++                        .start
++                };
++                input = &text[skip..];
++            }
++            compact.recycle(scratch);
++            scratch.gaps.clear();
++            result?;
++        }
+         // A deletion such as ™ → tm can supply earlier or unique evidence
+         // in the ordinary view. Retain the compact facts and add only the
+         // missing view, including any vetoes.
+@@ -157,10 +207,11 @@ impl Compiled {
+                     Transform::NORMALIZE.apply_with(text, &mut scratch.projection.text),
+                 )
+             };
+-            self.scan_joined(group, &raw, scratch, positions);
++            let result = self.scan_joined(group, &raw, scratch, goal);
+             raw.recycle(scratch);
++            result?;
+         }
+-        true
++        ControlFlow::Continue(true)
+     }
+ 
+     fn scan_joined(
+@@ -168,15 +219,17 @@ impl Compiled {
+         group: &Group,
+         view: &PositionView<'_, '_>,
+         scratch: &mut Scratch,
+-        positions: bool,
+-    ) {
++        goal: Goal,
++    ) -> ControlFlow<usize> {
++        let positions = matches!(goal, Goal::Positions);
++        let witness = matches!(goal, Goal::Witness);
+         let mut projected_gaps = match view {
+             PositionView::Full(p) => Some(p.gap_test()),
+             _ => None,
+         };
+         let mut id_gaps = scratch.gaps.gap_test();
+         scratch.patterns.begin(0);
+-        let _: ControlFlow<()> = group.index.evidence(view.text(), false, |pattern, span| {
++        group.index.evidence(view.text(), witness, |pattern, span| {
+             // A contiguous hit settles both scopes. Until then the
+             // first gapped hit settles just the DELETE subscribers.
+             let key = 2 * pattern;
+@@ -204,11 +257,11 @@ impl Compiled {
+                         .entry_or_default(target.fact)
+                         .add((source.start, source.end), source.end);
+                 } else {
+-                    let _ = scratch.ids.notify(self, target.fact, false);
++                    scratch.ids.notify(self, target.fact, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+-        });
++        })
+     }
+ 
+     pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
+@@ -290,7 +343,10 @@ impl Compiled {
+         let mask = self.shared_prefixes.source_mask(text);
+         // Even the first proof competes with every other view. Select
+         // the same covering views as for all positions.
+-        let rest = if self.joined_proofs(text, scratch, true) {
++        let rest = if matches!(
++            self.joined_proofs(text, scratch, Goal::Positions),
++            ControlFlow::Continue(true)
++        ) {
+             &[][..]
+         } else {
+             self.remaining_groups(text, mask, false, |group, covers| {
+diff --git a/matcher_rs/src/query/stream.rs b/matcher_rs/src/query/stream.rs
+index 79a9301..de9179d 100644
+--- a/matcher_rs/src/query/stream.rs
++++ b/matcher_rs/src/query/stream.rs
+@@ -13,6 +13,7 @@ const SAMPLE: usize = 128;
+ 
+ #[derive(Clone, Copy)]
+ pub(crate) enum Goal {
++    Witness,
+     Ids,
+     First,
+     Positions,
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 31f22c3..1b6869d 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -610,10 +610,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             }
+             ControlFlow::Continue(())
+         };
+-        let len = bytes.len() - start;
+-        // Only flat, unfiltered scans can use independent byte lanes.
+-        // Bound warm-up to one pattern width per quarter of the input.
+-        if !GENERAL && len >= 64 && self.max_prefix <= len / 4 && !self.filtered() {
++        if self.can_split(bytes.len() - start) {
+             self.ordered(bytes, start, &mut emit)
+         } else {
+             self.scan(bytes, start, emit)
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index ccfda20..d984b83 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -16,6 +16,7 @@ const BLOCK: usize = MIN_BLOCK_BYTES;
+ // Long blocks can sustain more independent loads than a batch with
+ // frequent refills.
+ const LANES: usize = 6;
++const SHORT_LANES: usize = 4;
+ // A full expression scan can use a partial block once the view
+ // provides one maximum pattern width per lane.
+ const MIN_EVIDENCE_BYTES: usize = LANES * MAX_OVERLAP_PATTERN;
+@@ -127,8 +128,8 @@ impl Index {
+         self.occurrences(text, hit)
+     }
+ 
+-    // Avoid buffering a whole block when the rule plan can prove a
+-    // witness during the scan. Ordered lanes still allow early exit.
++    // Group IDs need each occurrence once, in any order.
++    // Deliver accepting lanes immediately, including for counted anchors.
+     pub(crate) fn group_ids<B>(
+         &self,
+         text: &str,
+@@ -138,6 +139,28 @@ impl Index {
+         if !early && let Some(blocks) = self.blocks(text, true) {
+             return blocks.visit_ids(hit);
+         }
++        if let Some((dfa, start)) = self.dense_index() {
++            let Some(start) = start.offset(text) else {
++                return ControlFlow::Continue(());
++            };
++            let bytes = &text.as_bytes()[start..];
++            if dfa.can_split(bytes.len()) {
++                let overlap = dfa.max_pattern_len() - 1;
++                let (stride, width) = layout::<SHORT_LANES>(bytes.len(), overlap);
++                return scan_lanes::<SHORT_LANES, _, _>(dfa, bytes, overlap, |states, step| {
++                    // A preceding lane owns every end in the warm-up overlap.
++                    for (lane, &state) in states.iter().enumerate() {
++                        if dfa.is_match(state) && (lane == 0 || step >= width - stride) {
++                            for id in dfa.outputs(state) {
++                                hit(id)?;
++                            }
++                        }
++                    }
++                    ControlFlow::Continue(())
++                });
++            }
++            return dfa.occurrences(bytes, 0, |_| true, |id, _| hit(id));
++        }
+         self.occurrences(text, |id, _| hit(id))
+     }
+ 
+@@ -405,6 +428,12 @@ impl<const N: usize> Columns<N> {
+ }
+ 
+ impl<const GENERAL: bool> Table<GENERAL> {
++    // Bound warm-up to one pattern width per lane.
++    #[inline]
++    pub(super) fn can_split(&self, len: usize) -> bool {
++        !GENERAL && len >= 64 && self.max_pattern_len() <= len / SHORT_LANES && !self.filtered()
++    }
++
+     // Share the lane loop across visitors. Only accepting states need
+     // an indirect call, and a witness in the first lane can stop at once.
+     #[inline(never)]
+@@ -414,7 +443,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         start: usize,
+         visit: &mut dyn FnMut(State, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        const N: usize = 4;
++        const N: usize = SHORT_LANES;
+         debug_assert!(!GENERAL);
+         let bytes = &bytes[start..];
+         let overlap = self.max_pattern_len() - 1;

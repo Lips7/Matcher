@@ -1,0 +1,193 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 6f5c93f..4fe892d 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -126,15 +126,10 @@ impl Compiled {
+             if text.len() < crate::search::MIN_BLOCK_BYTES
+                 && let Some(group) = self.witness_index(text)
+             {
+-                return self.joined_views::<true>(group, text, scratch, false);
++                return self.joined_views::<true>(group, text, scratch, goal);
+             }
+         } else if let Some(group) = self.joined_index(text) {
+-            return self.joined_views::<false>(
+-                group,
+-                text,
+-                scratch,
+-                matches!(goal, Goal::Positions),
+-            );
++            return self.joined_views::<false>(group, text, scratch, goal);
+         }
+         ControlFlow::Continue(false)
+     }
+@@ -145,8 +140,9 @@ impl Compiled {
+         group: &Group,
+         text: &str,
+         scratch: &mut Scratch,
+-        positions: bool,
++        mut goal: Goal,
+     ) -> ControlFlow<usize, bool> {
++        let positions = matches!(goal, Goal::First | Goal::Positions);
+         // A short prefix gives witnesses a chance to finish before
+         // projecting the entire input. Overlap is safe for presence-only
+         // facts, including vetoes. Long queries keep their block plans.
+@@ -188,7 +184,11 @@ impl Compiled {
+                     |gap| scratch.gaps.insert(gap),
+                 ))
+             };
+-            let result = self.scan_joined::<WITNESS>(group, &compact, scratch, positions);
++            // A remaining ordinary scan may supply an earlier proof.
++            if positions && !covers {
++                goal = Goal::Positions;
++            }
++            let result = self.scan_joined::<WITNESS>(group, &compact, scratch, goal);
+             let next =
+                 (head && result.is_continue()).then(|| compact.overlap_start(width, source.len()));
+             compact.recycle(scratch);
+@@ -211,7 +211,7 @@ impl Compiled {
+                     Transform::NORMALIZE.apply_with(text, &mut scratch.projection.text),
+                 )
+             };
+-            let result = self.scan_joined::<WITNESS>(group, &raw, scratch, positions);
++            let result = self.scan_joined::<WITNESS>(group, &raw, scratch, goal);
+             raw.recycle(scratch);
+             result?;
+         }
+@@ -223,8 +223,10 @@ impl Compiled {
+         group: &Group,
+         view: &PositionView<'_, '_>,
+         scratch: &mut Scratch,
+-        positions: bool,
++        goal: Goal,
+     ) -> ControlFlow<usize> {
++        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let mut first = matches!(goal, Goal::First);
+         let mut projected_gaps = match view {
+             PositionView::Full(p) => Some(p.gap_test()),
+             _ => None,
+@@ -232,6 +234,7 @@ impl Compiled {
+         let mut id_gaps = scratch.gaps.gap_test();
+         scratch.patterns.begin(0);
+         group.index.evidence(view.text(), WITNESS, |pattern, span| {
++            let first_hit = std::mem::take(&mut first);
+             // A contiguous hit settles both scopes. Until then the
+             // first gapped hit settles just the DELETE subscribers.
+             let key = 2 * pattern;
+@@ -248,6 +251,20 @@ impl Compiled {
+             if !scratch.patterns.mark_growing(key + usize::from(gap)) {
+                 return ControlFlow::Continue(());
+             }
++            // A single copied run preserves strict source order. The
++            // first subscriber wins any tie on both endpoints.
++            let winner = if first_hit
++                && !gap
++                && group
++                    .index
++                    .dfa()
++                    .is_some_and(|dfa| dfa.first_starts_earliest(pattern))
++                && (matches!(view, PositionView::Packed(..)) || view.projected().copied(&span))
++            {
++                group.direct_hit(&self.facts, pattern)
++            } else {
++                None
++            };
+             let source = positions.then(|| view.original(span, &mut |_| unreachable!()));
+             for target in &*group.targets[pattern] {
+                 if gap && !target.allows_gap {
+@@ -258,6 +275,9 @@ impl Compiled {
+                         .ranges
+                         .entry_or_default(target.fact)
+                         .add((source.start, source.end), source.end);
++                    if let Some(id) = winner {
++                        return ControlFlow::Break(id.0);
++                    }
+                 } else {
+                     scratch.ids.notify(self, target.fact, WITNESS)?;
+                 }
+@@ -345,9 +365,10 @@ impl Compiled {
+         let mask = self.shared_prefixes.source_mask(text);
+         // Even the first proof competes with every other view. Select
+         // the same covering views as for all positions.
+-        let rest = if matches!(
+-            self.joined_proofs(text, scratch, Goal::Positions),
+-            ControlFlow::Continue(true)
++        let goal = if ALL { Goal::Positions } else { Goal::First };
++        let rest = if !matches!(
++            self.joined_proofs(text, scratch, goal),
++            ControlFlow::Continue(false)
+         ) {
+             &[][..]
+         } else {
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index 1b6869d..bca6c77 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -35,6 +35,7 @@ pub(crate) struct Table<const GENERAL: bool> {
+     rewind: usize,
+     tail: Box<[u8]>,
+     folded: bool,
++    inherited_heads: u64,
+ }
+ 
+ // The cursor binds a row to its table. It starts at the root or at
+@@ -254,6 +255,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         // Long chains can inherit an output on every row even when
+         // the dictionary has only two words.
+         let mut heads: Vec<Head> = Vec::with_capacity(words.len().max(max_prefix).min(count - 1));
++        let mut inherited_heads = 0u64;
+         let mut deeper = Vec::with_capacity((max_prefix - min_prefix).div_ceil(2));
+         let mut patterns: Vec<_> = original
+             .iter()
+@@ -331,6 +333,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                         lo - width
+                     } else {
+                         hi -= width;
++                        // Without a terminal here, the first output is the
++                        // longest suffix inherited from the failure row.
++                        if a == start {
++                            inherited_heads |= 1u64 << (output % 64);
++                        }
+                         heads.push(Head {
+                             id: output,
+                             terminal_len: if a < start { (depth + 1) as u32 } else { 0 },
+@@ -372,6 +379,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             patterns,
+             tail: tail.into(),
+             folded,
++            inherited_heads,
+             min_prefix,
+             max_prefix,
+             deeper: deeper.into_boxed_slice(),
+@@ -445,6 +453,13 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         head_index(self.rows.len(), state as usize, self.head_scale)
+     }
+ 
++    // Only for the first output of an end-ordered scan. A terminal
++    // spans the entire active prefix, so no later output starts earlier.
++    // Bit collisions only defer the decision to the complete scan.
++    pub(crate) fn first_starts_earliest(&self, pattern: usize) -> bool {
++        self.inherited_heads & (1u64 << (pattern % 64)) == 0
++    }
++
+     pub(super) fn longest(&self, state: State) -> usize {
+         debug_assert!(self.is_match(state));
+         self.heads[self.state_index(state)].id as usize
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 3155468..ccae5cd 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -354,6 +354,14 @@ impl<'a> Projected<'a> {
+         }
+     }
+ 
++    pub(crate) fn copied(&self, range: &Range<usize>) -> bool {
++        if self.spans.is_empty() {
++            return true;
++        }
++        let i = self.spans.partition_point(|s| s.view_end <= range.start);
++        self.spans[i].copied && range.end <= self.spans[i].view_end
++    }
++
+     pub(crate) fn original(&self, range: Range<usize>) -> Range<usize> {
+         if self.spans.is_empty() {
+             return range;

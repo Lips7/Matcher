@@ -1,0 +1,214 @@
+        pipeline: Transform,
+        rules: Vec<usize>,
+        source: &RuleInput<'_>,
+        has_companion: bool,
+        companion: Option<Transform>,
+        layout: &mut super::facts::Layout,
+        reuse: Option<&Self>,
+    ) -> Result<(Self, Option<Self>), MatcherError> {
+        let (parsed, rule_meta) = (source.parsed, source.rules);
+        let literal_exists = rules
+            .iter()
+            .all(|&id| crate::syntax::is_direct(&parsed[id]));
+        let mut direct_count = 0;
+        let mut segments = Vec::new();
+        let mut by_literal = Vec::new();
+        for (local_rule, &global) in rules.iter().enumerate() {
+            let direct = literal_exists || crate::syntax::is_direct(&parsed[global]);
+            direct_count += usize::from(direct);
+            for (canonical_offset, segment) in parsed[global].iter().enumerate() {
+                // Literal plans have exactly one positive segment per rule.
+                // Their postings address the local rule directly.
+                let index = if literal_exists {
+                    local_rule
+                } else {
+                    segments.len()
+                };
+                if !literal_exists {
+                    segments.push(CompiledSegment {
+                        local_rule: super::LocalRuleIndex(local_rule),
+                        edge: rule_meta[global].term_start + canonical_offset,
+                        unique: false,
+                        duplicate: false,
+                        threshold: segment.threshold,
+                        negative: segment.negative,
+                    });
+                }
+                for alternative in segment.alternatives.iter() {
+                    by_literal.push((
+                        alternative.literal.as_ref(),
+                        Subscriber::new(index, alternative.guard, direct),
+                    ));
+                }
+            }
+        }
+        // Stable sorting preserves segment order within each literal.
+        by_literal.sort_by_key(|&(literal, _)| literal);
+        // A private alternative rules out an equal condition anywhere
+        // else in this group, even if another alternative is very common.
+        let mut distinct = 0;
+        for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
+            if !literal_exists && chunk.len() == 1 {
+                segments[chunk[0].1.target()].unique = true;
+            }
+            distinct += 1;
+        }
+        let mut literals = Vec::with_capacity(distinct);
+        // Only literal groups retain postings. Expression plans borrow the
+        // sorted buckets directly, including duplicate subscriptions.
+        let mut max_fanout = 0;
+        let posting_count = by_literal.len();
+        let mut subscribers = Vec::with_capacity(if literal_exists { posting_count } else { 0 });
+        let mut posting_offsets = Vec::new();
+        if literal_exists && distinct != posting_count {
+            posting_offsets.reserve_exact(distinct + 1);
+            posting_offsets.push(0);
+        }
+        let mut limits = Vec::new();
+        let mut route_slots = Vec::new();
+        let mut evidence = Vec::new();
+        if !literal_exists {
+            evidence.reserve_exact(distinct);
+        }
+        for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
+            max_fanout = max_fanout.max(chunk.len());
+            if !literal_exists {
+                layout.merge(chunk, &mut segments, &rules, rule_meta, parsed);
+                // A condition's first alternative sorts before its others.
+                // Its owner and fact are therefore known for every posting.
+                let first_direct = chunk[0].1.direct();
+                let mut iter = chunk.iter().filter_map(|&(_, sub)| {
+                    let segment = &segments[sub.target()];
+                    (!segment.duplicate).then(|| Evidence {
+                        fact: layout.terms[segment.edge],
+                        threshold: segment.threshold,
+                        negative: segment.negative,
+                        guard: sub.guard(),
+                        first_direct,
+                        allows_gap: rule_meta[rules[segment.local_rule.0]]
+                            .transform
+                            .contains(Transform::DELETE),
+                    })
+                });
+                let first = iter.next().expect("every pattern has a fact owner");
+                let targets = if let Some(second) = iter.next() {
+                    Items::Many([first, second].into_iter().chain(iter).collect())
+                } else {
+                    Items::One(first)
+                };
+                const SHARED_FACT_FANOUT: usize = 8;
+                let entries = &*targets;
+                if chunk.len() >= SHARED_FACT_FANOUT
+                    && entries.iter().all(|e| e.guard == UNCONDITIONAL)
+                {
+                    limits.push(entries.iter().map(|e| e.threshold).max().unwrap());
+                    route_slots.resize(literals.len(), None);
+                    route_slots.push(NonZeroUsize::new(limits.len()));
+                }
+                evidence.push(targets);
+            }
+            literals.push(chunk[0].0);
+            if literal_exists {
+                subscribers.extend(chunk.iter().map(|&(_, subscriber)| subscriber));
+            }
+            if !posting_offsets.is_empty() {
+                posting_offsets.push(subscribers.len());
+            }
+        }
+        // Only self-contained groups may settle their rules locally.
+        let local = !has_companion && !literal_exists;
+        let direct = matches!(source.plan, EvaluationPlan::Direct);
+        let general = matches!(source.plan, EvaluationPlan::General);
+        let masks = if local && (direct || general) {
+            RuleMasks::build(&rules, rule_meta, &segments, &by_literal, distinct, direct)
+                .map(Arc::new)
+        } else {
+            None
+        };
+        let mut anchors = if local && general {
+            AnchorPlan::build(rules.len(), &segments, &by_literal, distinct, max_fanout)
+        } else {
+            None
+        };
+        let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
+        const GUARDED_FANOUT: usize = 8;
+        let guarded_rules = (literals.len() == 1
+            && segments.len() == rules.len()
+            && posting_count >= GUARDED_FANOUT
+            && by_literal
+                .iter()
+                .any(|(_, subscriber)| subscriber.guard() != UNCONDITIONAL)
+            && segments
+                .iter()
+                .all(|segment| segment.threshold == 1 && !segment.negative))
+        .then(|| {
+            let mut guards = vec![0; rules.len()];
+            for &(_, subscriber) in &by_literal {
+                guards[segments[subscriber.target()].local_rule.0] |= subscriber.guard();
+            }
+            guards
+        });
+        let unguarded = by_literal
+            .iter()
+            .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
+        let presence_only =
+            !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
+        let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
+            && crate::views::NORMALIZE_NONEMPTY
+            && unguarded
+            && literals.iter().all(|word| {
+                !word.bytes().any(|b| b.is_ascii())
+                    && !crate::views::may_change(word, Transform::NORMALIZE.bits())
+            });
+        drop(by_literal);
+        drop(segments);
+        // The identity plan may have the same expression dictionary as
+        // the ordinary view. Keep its local masks and anchors independent.
+        let (dictionary, ascii_folded) = if let Some(group) = reuse {
+            debug_assert!(pipeline == Transform::NONE && !group.ascii_folded && !literal_exists);
+            debug_assert!(group.rules.iter().map(|r| r.0).eq(rules.iter().copied()));
+            (Arc::clone(&group.dictionary), false)
+        } else {
+            let (index, ascii_folded) =
+                build_index(pipeline, &literals, &rules, rule_meta, literal_exists)?;
+            let dictionary = Arc::new(Dictionary {
+                rules: rules.into_iter().map(super::RuleIndex).collect(),
+                targets: evidence,
+                distinct_conditions,
+                presence_only,
+                literal_count: literals.len(),
+                posting_count,
+                index,
+                posting_offsets: posting_offsets.into_boxed_slice(),
+                subscribers,
+                route_slots,
+                limits,
+                guarded_rules,
+            });
+            (dictionary, ascii_folded)
+        };
+        // Folded scanners may match without the exact literal bytes.
+        if !ascii_folded && let Some(plan) = &mut anchors {
+            plan.build_checks(&literals);
+        }
+        let anchors = anchors.map(Arc::new);
+        let bind = |pipeline, dictionary: Arc<Dictionary>| {
+            let direct_majority = !literal_exists && direct_count > dictionary.rules.len() / 2;
+            let plan = if literal_exists && literals.len() == 1 {
+                let token = if pipeline == Transform::ROMANIZE {
+                    crate::views::RomanizedToken::build(literals[0])
+                } else {
+                    None
+                };
+                GroupPlan::SingleLiteral(token)
+            } else if literal_exists
+                && let Some(plan) = crate::views::Shift::build(pipeline, &literals)
+            {
+                GroupPlan::Shift(plan)
+            } else if literal_exists
+                && (pipeline == Transform::DELETE
+                    || (pipeline == Transform::NORMALIZE && NORMALIZE_ASCII_FOLD_SAFE))
+                && dictionary.index.dfa().is_some()
+                && literals.iter().all(|word| word.is_ascii())
+            {
+                GroupPlan::Stream
