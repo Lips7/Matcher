@@ -201,6 +201,15 @@ state chain four bytes at a time. It keeps all four states so that an
 accepting block can report overlapping hits in end order. Candidate filters
 can still skip unrelated runs when the cursor is at the root.
 
+A byte prefilter can lose its advantage when most characters start with
+one of its candidate bytes. For a sufficiently long slice, the dense
+DFA checks a short leading sample and three samples distributed across
+the input. Both halves of each later sample must contain a candidate
+before it switches to ordered lanes. Queries that need only the first
+accepting state can finish in the first 16 bytes before sampling farther
+away. Sampling only chooses a scanner. Both paths check the full range
+needed by the result contract.
+
 An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src/search/lanes.rs)
 as soon as a lane accepts. Each end belongs to one lane, including hits
 spanning a split. When the caller needs ordered ranges, it drains hits in
