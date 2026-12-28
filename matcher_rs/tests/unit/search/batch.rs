@@ -42,7 +42,7 @@ fn refill_preserves_each_document_overlaps_and_final_states() {
 
 #[test]
 fn witness_tail_keeps_both_partial_states_and_row_offsets() {
-    let words = ["abcdef", "猫犬"];
+    let words = ["abcdef", "猫犬", "j", "k", "m", "n"];
     let reference = DFA::builder().prefilter(false).build(words).unwrap();
     let dfa = Dfa::build(&words, false).unwrap();
     let batch = BatchDfa {
@@ -82,9 +82,10 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
 
 #[test]
 fn witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries() {
-    for len in [64, 66] {
+    for len in [64, 65, 66, 128] {
         let word = format!("a{}b", "x".repeat(len - 2));
-        let dfa = Dfa::build(&[word.as_str()], false).unwrap();
+        let dfa = Dfa::build(&[word.as_str(), "j", "k", "m", "n"], false).unwrap();
+        assert!(!dfa.filtered());
         let batch = BatchDfa {
             dfa: &dfa,
             skip_ascii: false,
@@ -92,7 +93,7 @@ fn witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries() {
         // Three bytes of padding put the first byte of a long pattern in
         // the original four-lane scan. Later starts exercise lane overlap.
         let miss = ".".repeat(8200);
-        for start in [3, 4, 5, 680, 1352, 1360, 1368, 2700, 4095, 8120] {
+        for start in [3, 4, 5, 680, 1352, 1360, 1368, 2700, 4095, miss.len() - len] {
             let text = format!("{}{word}{}", &miss[..start], &miss[start + len..]);
             let docs = ["....", &text, "....", &miss];
             let mut found = [None; 4];
@@ -102,6 +103,29 @@ fn witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries() {
             });
             assert_eq!(found, [None, Some((0, start + len)), None, None]);
         }
+    }
+}
+
+#[test]
+fn wide_witness_probe_skips_misses_and_keeps_a_shorter_crossing_hit() {
+    for width in [65, 128, 257] {
+        let word = "x".repeat(width);
+        let dfa = Dfa::build(&[word.as_str(), "猫", "j", "k", "m", "n"], false).unwrap();
+        assert!(!dfa.filtered());
+        let miss = ".".repeat(5 * width);
+        // The first byte of the short literal is the last byte of the probe.
+        let hit = format!("{}猫{}", &miss[..width - 1], &miss[width + 2..]);
+        let mut rest = [&miss.as_bytes()[1..], miss.as_bytes(), hit.as_bytes(), &[]];
+        let mut cursors = [dfa.cursor(); 4];
+        super::prepare_witnesses(&dfa, &mut cursors, &mut rest);
+        // Just below the split threshold the ordinary drain still owns the row.
+        assert_eq!(rest[0].len(), miss.len() - 1);
+        assert!(rest[1].is_empty());
+        let start = hit.len() - rest[2].len();
+        let found = rest[2]
+            .iter()
+            .position(|&b| dfa.is_match(cursors[2].advance(b)));
+        assert_eq!(found.map(|i| start + i + 1), Some(width + 2));
     }
 }
 

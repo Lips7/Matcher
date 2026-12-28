@@ -265,19 +265,20 @@ four nonempty short rows, `batch_find` follows the first matching state only
 while a later match could start earlier. Refilling a lane resets its state
 and retains the same transition table. Once the batch runs out of new rows,
 one to three rows can remain. Each can use independent scans within that
-document. Boolean and arbitrary ID queries first probe up to 64 bytes with
-the current state. If no hit occurs and every pattern fits that width, a
-six-lane scan can nominate a suffix containing a witness. Ordered queries
-resume at most one pattern width before the cut and ignore ends they have
-already delivered.
+document. Boolean and arbitrary ID queries split a tail only if the
+ordinary split policy allows enough work after the probe. The probe
+advances the current state by one maximum pattern width or 64 bytes,
+whichever is greater. If no hit occurs, a six-lane scan can nominate a
+suffix containing a witness. Ordered queries resume at most one pattern
+width before the cut and ignore ends they have already delivered.
 
 Only exhaustive queries sample SIMD candidate density. The selector checks
 up to two medium rows from the interior of each half of the batch. A clear
 sample in both halves favors the per-document filter. Both plans run on the
-complete inputs. Each new row starts with its first ID in the lane's inline set. A fifth
-distinct ID activates a bitmap for that row. Lanes retain the bitmap storage
-and use a fresh generation at each promotion. Caller-owned output buffers
-are independent of this per-call scratch.
+complete inputs. Each new row starts with its first ID in the lane's inline
+set. A fifth distinct ID activates a bitmap for that row. Lanes retain the
+bitmap storage and use a fresh generation at each promotion. Caller-owned
+output buffers are independent of this per-call scratch.
 
 [Stream selection](matcher_rs/src/query/stream.rs) chooses among the scans
 allowed by the compiled plan. ID queries can skip source mapping. Position

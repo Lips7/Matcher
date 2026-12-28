@@ -45,15 +45,12 @@ impl Index {
 // prefix starts in this slice, so the parallel scan can restart here.
 #[inline(never)]
 fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
-    use super::MAX_OVERLAP_PATTERN as WIDTH;
-    if dfa.max_pattern_len() > WIDTH {
-        return;
-    }
+    let probe = dfa.max_pattern_len().max(super::MAX_OVERLAP_PATTERN);
     'row: for (cursor, rest) in cursors.iter_mut().zip(bytes) {
-        if rest.len() < 2 * WIDTH {
+        if !dfa.can_split(rest.len().saturating_sub(probe)) {
             continue;
         }
-        for (i, &b) in rest[..WIDTH].iter().enumerate() {
+        for (i, &b) in rest[..probe].iter().enumerate() {
             let mut next = *cursor;
             if dfa.is_match(next.advance(b)) {
                 *rest = &rest[i..];
@@ -62,7 +59,7 @@ fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mu
             *cursor = next;
         }
         cursor.reset();
-        *rest = dfa.witness_suffix(rest, WIDTH);
+        *rest = dfa.witness_suffix(rest, probe);
     }
 }
 
