@@ -68,11 +68,18 @@ fn needs_shared_evidence(terms: Parsed<'_>) -> bool {
 
 // Repeated terms can make independent anchors or saturating delivery
 // cheaper. A guard or alternatives prevent a complete local anchor plan.
-pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize) -> bool {
+pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize, group: &Group) -> bool {
     if fanout < AnchorPlan::MIN_FANOUT {
         return true;
     }
-    if fanout >= super::SHARED_FACT_FANOUT {
+    // Identical conditions share a single fact within a scope.
+    // Only the surviving subscribers cost work per occurrence.
+    if fanout >= super::SHARED_FACT_FANOUT
+        && group
+            .targets
+            .iter()
+            .any(|row| row.len() >= super::SHARED_FACT_FANOUT)
+    {
         return false;
     }
     let mut blocked = [false; 2];

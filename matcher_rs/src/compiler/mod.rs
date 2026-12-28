@@ -394,7 +394,7 @@ impl Compiled {
             let ids = (0..rules.len()).collect();
             if let Ok((group, _)) =
                 Group::build(pipeline, ids, &source, false, None, &mut layout, None)
-                && plan::prefer_joint(&source, layout.max_fanout())
+                && plan::prefer_joint(&source, layout.max_fanout(), &group)
             {
                 groups.push(group);
                 pipelines.clear();
