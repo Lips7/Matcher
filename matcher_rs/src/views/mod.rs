@@ -59,7 +59,8 @@ pub(crate) use flags::NON_ASCII_FOLD;
 pub(crate) use mapping::shift::Shift;
 pub(crate) use mapping::{
     ASCII_STAGES, NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens,
-    VARIANT_PRESERVES_ASCII_RUNS, emoji_deletion, emoji_inert, romanization_preserves,
+    VARIANT_PRESERVES_ASCII_RUNS, delete_covers, deleted_marks, emoji_deletion, emoji_inert,
+    romanization_preserves,
 };
 pub(crate) use mapping::{may_change, required::Required};
 mod pipeline;

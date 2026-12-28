@@ -22,9 +22,48 @@ pub(crate) struct ProjectionBuffer {
     pub(crate) text: TextBuffer,
     spans: Vec<Span>,
     spare: Vec<Span>,
+    offsets: Vec<u16>,
 }
 
 impl ProjectionBuffer {
+    // One u16 per retained ASCII byte gives constant-time source endpoints.
+    // Larger inputs and width-changing edits still use the general span map.
+    pub(crate) fn compact_offsets(
+        &mut self,
+        pipeline: Transform,
+        text: &str,
+    ) -> Option<(String, Vec<u16>)> {
+        use super::mapping::{ASCII_STAGES, DELETE, ascii_delete_with};
+        if !matches!(pipeline, Transform::DELETE | ASCII_STAGES)
+            || text.len() > usize::from(u16::MAX) + 1
+            || !text.is_ascii()
+        {
+            return None;
+        }
+        let (mut flat, offsets) = ascii_delete_with::<true, _>(
+            text,
+            &DELETE,
+            || {
+                let mut offsets = std::mem::take(&mut self.offsets);
+                offsets.reserve(text.len());
+                (self.text.take(text.len()), offsets)
+            },
+            |offsets, start, end| offsets.extend((start..end).map(|at| at as u16)),
+        )?;
+        if pipeline.contains(Transform::NORMALIZE) {
+            flat.make_ascii_lowercase();
+        }
+        Some((flat, offsets))
+    }
+
+    pub(crate) fn recycle_offsets(&mut self, flat: String, mut offsets: Vec<u16>) {
+        self.text.recycle(Cow::Owned(flat));
+        if offsets.capacity() <= CACHE_BYTES / size_of::<u16>() {
+            offsets.clear();
+            self.offsets = offsets;
+        }
+    }
+
     fn take(&mut self, capacity: usize, stage: &Mapping) -> (String, Vec<Span>) {
         let mut spans = if capacity <= CACHE_BYTES {
             std::mem::take(if self.spans.capacity() != 0 {
@@ -84,6 +123,29 @@ impl<'a> Projected<'a> {
         Self {
             text: Cow::Borrowed(text),
             spans: Vec::new(),
+        }
+    }
+
+    pub(crate) fn compact_normalized(
+        text: &'a str,
+        buffer: &mut ProjectionBuffer,
+        covers: &mut bool,
+    ) -> Self {
+        let mut changes = super::mapping::compact_edits(text, covers);
+        let Some(first) = changes.next() else {
+            return Self::new(text);
+        };
+        let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
+        append_edits(
+            &mut spans,
+            &mut output,
+            text,
+            0,
+            std::iter::once(first).chain(changes),
+        );
+        Self {
+            text: Cow::Owned(output),
+            spans,
         }
     }
 
@@ -205,6 +267,29 @@ impl<'a> Projected<'a> {
 
     pub(crate) fn has_identity_offsets(&self) -> bool {
         self.spans.is_empty()
+    }
+
+    // Hits arrive in end order, including suffixes with the same end.
+    // Only the last cut strictly before the end can separate this hit.
+    pub(crate) fn gap_test(&self) -> impl FnMut(&Range<usize>) -> bool + '_ {
+        let mut cuts = self.spans.windows(2).peekable();
+        let mut last = 0;
+        move |range| {
+            while let Some(pair) = cuts.next_if(|pair| pair[0].view_end < range.end) {
+                if pair[0].origin_start + pair[0].width < pair[1].origin_start {
+                    last = pair[0].view_end;
+                }
+            }
+            range.start < last
+        }
+    }
+
+    pub(crate) fn copied(&self, range: &Range<usize>) -> bool {
+        if self.spans.is_empty() {
+            return true;
+        }
+        let i = self.spans.partition_point(|s| s.view_end <= range.start);
+        self.spans[i].copied && range.end <= self.spans[i].view_end
     }
 
     pub(crate) fn original(&self, range: Range<usize>) -> Range<usize> {

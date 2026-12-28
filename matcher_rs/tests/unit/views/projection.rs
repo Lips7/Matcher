@@ -190,3 +190,100 @@ fn cached_projections_preserve_ranges_and_bound_storage() {
     let _ = buffer.take(CACHE_BYTES + 1, &ROMANIZE);
     assert_eq!(capacities(&buffer), retained);
 }
+
+#[test]
+fn compact_projection_preserves_ranges_cuts_and_ordinary_coverage() {
+    use crate::views::ASCII_STAGES;
+    let mut buffer = ProjectionBuffer::default();
+    for (text, expected_coverage) in [
+        ("雪Ａß--ﬃﬃb", true),
+        ("雪，tail more bc late", true),
+        ("-A!b..C™Ｄ", false),
+        ("™", false),
+        ("aß・ｂ", true),
+        ("ΣﬃΣ-ß-Σ", true),
+        ("a---", true),
+        ("", true),
+    ] {
+        let mut covers = true;
+        let view = Projected::compact_normalized(text, &mut buffer, &mut covers);
+        let full = ASCII_STAGES.projected(text);
+        assert_eq!(view.text, full.text);
+        assert_eq!(covers, expected_coverage, "{text}");
+        covers = true;
+        let mut cuts = Vec::new();
+        let flat = Transform::compact_with_gaps(text, &mut buffer.text, &mut covers, |at| {
+            cuts.push(at);
+        });
+        assert_eq!(flat, full.text);
+        assert_eq!(covers, expected_coverage);
+        {
+            let mut gap = view.gap_test();
+            let mut boundaries = vec![0];
+            for (at, ch) in flat.char_indices() {
+                let end = at + ch.len_utf8();
+                for &start in &boundaries {
+                    let range = start..end;
+                    assert_eq!(view.original(range.clone()), full.original(range.clone()));
+                    let expected = cuts.iter().any(|&cut| start < cut && cut < end);
+                    assert_eq!(gap(&range), expected, "{text} {range:?}");
+                    if view.copied(&range) {
+                        assert!(!expected);
+                        assert_eq!(view.original(range.clone()).len(), range.len());
+                    }
+                }
+                boundaries.push(end);
+            }
+        }
+        buffer.text.recycle(flat);
+        view.recycle(&mut buffer);
+    }
+}
+
+#[test]
+fn packed_endpoints_cover_last_u16_byte_and_recycle_only_small_buffers() {
+    use crate::views::ASCII_STAGES;
+    let mut buffer = ProjectionBuffer::default();
+    for len in [1, 7, 64, 127, 128, 129, 1024, 65535, 65536, 64] {
+        let text = format!("-{}", "z.X7".repeat(len / 4 + 1));
+        let text = &text[..len];
+        for pipeline in [Transform::DELETE, ASCII_STAGES] {
+            let (flat, positions) = buffer.compact_offsets(pipeline, text).unwrap();
+            assert_eq!(flat, pipeline.apply(text));
+            let expected = text
+                .bytes()
+                .enumerate()
+                .filter(|(_, b)| b.is_ascii_alphanumeric())
+                .map(|(i, _)| i);
+            assert!(expected.eq(positions.iter().copied().map(usize::from)));
+            buffer.recycle_offsets(flat, positions);
+            assert!(buffer.offsets.capacity() * size_of::<u16>() <= CACHE_BYTES);
+        }
+    }
+    for text in ["a-ß", &"A!".repeat(32769)] {
+        assert!(buffer.compact_offsets(ASCII_STAGES, text).is_none());
+    }
+}
+
+#[test]
+fn deletion_coverage_checks_removed_scalars_and_later_edits() {
+    use crate::views::{ASCII_STAGES, delete_covers, deleted_marks, may_change};
+    let marks = deleted_marks("xy-z");
+    assert_eq!(deleted_marks("xyz"), 0);
+    assert!(!delete_covers("x-y", Transform::NORMALIZE, marks));
+    assert!(delete_covers("x-y", Transform::NORMALIZE, 0));
+    assert!(!delete_covers("x™y", Transform::NORMALIZE, 0));
+    let check = (Transform::VARIANT | ASCII_STAGES).non_ascii_changes();
+    assert!(may_change("⾒", check));
+    assert!(may_change("見", check));
+    assert!(!may_change("A-Ａ", check));
+    assert!(!ASCII_STAGES.compact_normalized("A--B"));
+    assert!(ASCII_STAGES.compact_normalized("Ａ--B"));
+    let mut covers = true;
+    let mut buffer = TextBuffer::default();
+    assert_eq!(
+        Transform::compact_text("Ａ™B", &mut buffer, &mut covers),
+        "ab"
+    );
+    assert!(!covers);
+}

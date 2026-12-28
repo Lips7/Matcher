@@ -1,3 +1,6 @@
+mod compact;
+pub(super) use compact::compact_edits;
+pub(crate) use compact::{delete_covers, deleted_marks};
 mod romanize;
 pub(crate) use romanize::{RomanizedToken, RomanizedTokens, romanization_preserves};
 pub(crate) mod required;
