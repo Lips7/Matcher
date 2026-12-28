@@ -2,12 +2,12 @@
 use crate::query::stream::Goal;
 use std::ops::ControlFlow;
 
+use crate::search::Dfa;
 use crate::{
     RuleId,
     compiler::{Compiled, ExistencePlan, Group},
     views::Transform,
 };
-use aho_corasick::dfa::DFA;
 
 impl Compiled {
     pub(crate) fn any_literal(&self, text: &str) -> Option<RuleId> {
@@ -29,7 +29,7 @@ impl Compiled {
 
     fn any_literal_group<const SHARE: bool>(&self, text: &str) -> Option<usize> {
         let mut shared = None;
-        self.query_groups(text).find_map(|group| {
+        self.query_groups(text, None, true).find_map(|group| {
             if group.single_literal_proof() {
                 return group.literal_exists(text).then(|| group.rules[0].0);
             }
@@ -57,15 +57,6 @@ impl Compiled {
     }
 
     #[inline]
-    fn any_view_rule(&self, text: &str) -> Option<usize> {
-        match self.existence_plan {
-            ExistencePlan::SharedViews => self.any_literal_group::<true>(text),
-            _ if self.use_stream_pair(text) => self.paired_literal_rule(text),
-            _ => self.any_literal_group::<false>(text),
-        }
-    }
-
-    #[inline]
     pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
         match self.existence_plan {
             ExistencePlan::General => None,
@@ -77,18 +68,19 @@ impl Compiled {
                 Some(self.any_view_rule(text).is_some())
             }
             ExistencePlan::Views => Some(
-                self.query_groups(text)
+                self.query_groups(text, None, true)
                     .any(|group| group.literal_exists(text)),
             ),
         }
     }
 
-    fn paired_literal_rule(&self, text: &str) -> Option<usize> {
-        let groups = self.input_groups(text, None);
-        let [delete, normalize] = groups else {
-            return None;
+    fn any_view_rule(&self, text: &str) -> Option<usize> {
+        if matches!(self.existence_plan, ExistencePlan::SharedViews) {
+            return self.any_literal_group::<true>(text);
+        }
+        let Some((delete, normalize, d, n)) = self.stream_pair(text) else {
+            return self.any_literal_group::<false>(text);
         };
-        let (d, n) = delete.paired_dfas(normalize)?;
         let scan = |input: &str| {
             Transform::scan_pair::<false, _>(d, n, input, |stage, pattern, _, _, _| {
                 let group = if stage == Transform::DELETE {
@@ -113,7 +105,7 @@ impl Compiled {
         if !rest.is_ascii() {
             return scan(text);
         }
-        groups.iter().find_map(|g| {
+        [delete, normalize].into_iter().find_map(|g| {
             g.search_pipeline(text)
                 .with_literal_view(text, |view| g.any_literal_rule(view))
         })
@@ -168,11 +160,10 @@ impl Group {
         }
     }
 
-    fn first_normalized_rule(&self, dfa: &DFA, text: &str) -> Option<usize> {
-        Transform::scan_normalize_ids(dfa, text, |pattern| {
-            ControlFlow::Break(self.first_subscriber(pattern).0)
-        })
-        .break_value()
+    fn first_normalized_rule(&self, dfa: &Dfa, text: &str) -> Option<usize> {
+        Transform::scan_normalize_ids(dfa, text, ControlFlow::Break)
+            .break_value()
+            .map(|pattern| self.first_subscriber(pattern).0)
     }
 
     #[inline]

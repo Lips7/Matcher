@@ -1,57 +1,23 @@
-use super::position::{CrossPosition, SegmentPosition, ViewRank};
+use std::ops::{ControlFlow, Range};
+
+use super::position::{Bounds, SegmentPosition};
 use crate::{
-    compiler::{CompiledSegment, Group, LocalRuleIndex, RuleIndex, SegmentIndex},
-    views::ProjectionBuffer,
+    compiler::{Compiled, CompiledRule, Group, LocalRuleIndex},
+    views::{CACHE_BYTES, ProjectionBuffer},
 };
 
 #[derive(Default)]
-pub(super) struct ResultSlot {
-    epoch: u32,
-    proved: bool,
-    pub(super) vetoed: bool,
-    pub(super) range: Option<(usize, usize)>,
-}
-
-impl ResultSlot {
-    // Grow only for a proof or veto. A query with neither needs no slots.
-    #[inline]
-    pub(super) fn touch(slots: &mut Vec<Self>, index: usize, epoch: u32) -> &mut Self {
-        if index >= slots.len() {
-            slots.resize_with(index + 1, Self::default);
-        }
-        let slot = &mut slots[index];
-        if slot.epoch != epoch {
-            *slot = Self {
-                epoch,
-                ..Self::default()
-            };
-        }
-        slot
-    }
-}
-
-#[derive(Default)]
 pub(super) struct Count {
-    pub(super) epoch: u32,
-    value: usize,
+    epoch: u32,
+    value: u32,
 }
 
 impl Count {
-    pub(super) fn reached(&self, epoch: u32, threshold: usize) -> bool {
+    pub(super) fn reached(&self, epoch: u32, threshold: u32) -> bool {
         self.epoch == epoch && self.value >= threshold
     }
 
-    // The occurrence that reaches the limit must still reach subscribers.
-    #[inline]
-    pub(super) fn already_saturated(&mut self, epoch: u32, limit: usize) -> bool {
-        if self.epoch == epoch && self.value >= limit {
-            return true;
-        }
-        self.increment_until(epoch, limit);
-        false
-    }
-
-    pub(super) fn increment_until(&mut self, epoch: u32, threshold: usize) -> bool {
+    pub(super) fn increment_until(&mut self, epoch: u32, threshold: u32) -> bool {
         if self.epoch != epoch {
             self.epoch = epoch;
             self.value = 0;
@@ -64,147 +30,196 @@ impl Count {
     }
 }
 
-fn ensure_len<T: Default>(slots: &mut Vec<T>, len: usize) {
-    if slots.len() < len {
-        slots.resize_with(len, T::default);
+// A fact is true for the document if its count succeeded in any one view.
+// Each rule subscribes at one positive fact, so it is settled at most once.
+#[derive(Default)]
+pub(super) struct Ids {
+    proved: Bitmap,
+    nominations: Vec<usize>,
+}
+
+impl Ids {
+    pub(super) fn clear(&mut self) {
+        self.proved.begin(0);
+        self.nominations.clear();
+    }
+
+    #[inline]
+    pub(super) fn notify(
+        &mut self,
+        compiled: &Compiled,
+        fact: usize,
+        witness: bool,
+    ) -> ControlFlow<usize> {
+        let facts = &compiled.facts;
+        if !self.proved.mark_growing(fact) || !facts.nominates(fact) {
+            return ControlFlow::Continue(());
+        }
+        if witness {
+            let rules = compiled.general_rules();
+            for id in facts.nominees(fact) {
+                let rule = &rules[id];
+                if !rule.has_negative
+                    && (rule.positive == 1
+                        || facts.conditions(rules, id)[1..]
+                            .iter()
+                            .all(|&f| self.proved.contains(f)))
+                {
+                    return ControlFlow::Break(id);
+                }
+            }
+        }
+        self.nominations.push(fact);
+        ControlFlow::Continue(())
+    }
+
+    pub(super) fn matches<'a>(
+        &'a self,
+        compiled: &'a Compiled,
+    ) -> impl Iterator<Item = &'a CompiledRule> {
+        let rules = compiled.general_rules();
+        let facts = &compiled.facts;
+        self.nominations
+            .iter()
+            .flat_map(move |&fact| facts.nominees(fact))
+            .filter_map(move |id| {
+                let rule = &rules[id];
+                if rule.positive > 1 || rule.has_negative {
+                    let (required, veto) = facts.conditions(rules, id).split_at(rule.positive);
+                    if !required[1..].iter().all(|&f| self.proved.contains(f))
+                        || veto.iter().any(|&f| self.proved.contains(f))
+                    {
+                        return None;
+                    }
+                }
+                Some(rule)
+            })
     }
 }
 
+// Store only the cuts, one bit per compact byte through the last deletion.
+// End-ordered scans need the most recent cut strictly inside a hit.
+#[derive(Default)]
+pub(super) struct Gaps(Vec<u64>);
+
+impl Gaps {
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(super) fn insert(&mut self, cut: usize) {
+        let word = cut / 64;
+        if self.0.len() <= word {
+            self.0.resize(word + 1, 0);
+        }
+        self.0[word] |= 1 << (cut % 64);
+    }
+
+    pub(super) fn clear(&mut self) {
+        if self.0.capacity() > CACHE_BYTES / size_of::<u64>() {
+            self.0 = Vec::new();
+        } else {
+            self.0.clear();
+        }
+    }
+
+    pub(super) fn gap_test(&self) -> impl FnMut(&Range<usize>) -> bool + '_ {
+        let mut word = 0;
+        let mut last = 0;
+        move |span| {
+            while let Some(&bits) = self.0.get(word) {
+                let end = span.end - word * 64;
+                let before = if end < 64 {
+                    bits & ((1 << end) - 1)
+                } else {
+                    bits
+                };
+                if before != 0 {
+                    last = word * 64 + before.ilog2() as usize;
+                }
+                if end < 64 {
+                    break;
+                }
+                word += 1;
+            }
+            span.start < last
+        }
+    }
+}
+
+#[derive(Default)]
 pub(crate) struct Scratch {
     pub(super) projection: ProjectionBuffer,
-    pub(super) query_epoch: u32,
+    pub(super) ids: Ids,
+    pub(super) gaps: Gaps,
     pub(super) view_epoch: u32,
-    pub(super) results: Vec<ResultSlot>,
-    pub(super) candidates: Vec<RuleIndex>,
     pub(super) anchors: Vec<LocalRuleIndex>,
     pub(super) segments: Vec<Count>,
-    pub(super) positive: Vec<Count>,
-    canonical: Vec<u32>,
-    aggregate_rules: Slots<usize>,
     pub(super) patterns: Bitmap,
-    pub(super) facts: Vec<Count>,
-    fact_epoch: u32,
     pub(super) positions: Slots<SegmentPosition>,
-    pub(super) position_ranks: Slots<ViewRank>,
-    pub(super) cross_positions: Slots<Option<CrossPosition>>,
+    pub(super) ranges: Slots<Bounds>,
+    routes: Vec<Count>,
 }
 
 impl Scratch {
     pub(crate) fn new() -> Self {
-        Self {
-            projection: ProjectionBuffer::default(),
-            query_epoch: 0,
-            view_epoch: 0,
-            results: Vec::new(),
-            candidates: Vec::new(),
-            anchors: Vec::new(),
-            segments: Vec::new(),
-            positive: Vec::new(),
-            canonical: Vec::new(),
-            aggregate_rules: Slots::default(),
-            patterns: Bitmap::default(),
-            facts: Vec::new(),
-            fact_epoch: 0,
-            positions: Slots::default(),
-            position_ranks: Slots::default(),
-            cross_positions: Slots::default(),
-        }
+        Self::default()
     }
 
     pub(super) fn start(&mut self) {
-        self.query_epoch = self.query_epoch.wrapping_add(1);
-        if self.query_epoch == 0 {
-            self.results.clear();
-            self.canonical.clear();
-            self.query_epoch = 1;
-        }
-        self.aggregate_rules.clear();
-        self.cross_positions.clear();
-        self.candidates.clear();
+        self.ids.clear();
+        self.ranges.clear();
         self.anchors.clear();
     }
 
-    // Fact counters are split off while scanning so the subscriber callback
-    // can independently borrow the rest of the scratch state.
-    pub(super) fn begin_facts(&mut self, facts: &mut Vec<Count>, count: usize) -> u32 {
-        self.fact_epoch = self.fact_epoch.wrapping_add(1);
-        if self.fact_epoch == 0 {
-            facts.clear();
-            self.fact_epoch = 1;
-        }
-        ensure_len(facts, count);
-        self.fact_epoch
-    }
-
-    pub(super) fn begin_terms(&mut self, count: usize) {
+    pub(super) fn begin_terms(&mut self, count: usize) -> u32 {
         self.view_epoch = self.view_epoch.wrapping_add(1);
         if self.view_epoch == 0 {
             self.segments.clear();
-            self.positive.clear();
+            self.routes.clear();
             self.view_epoch = 1;
         }
-        ensure_len(&mut self.segments, count);
-    }
-
-    pub(super) fn view(&mut self, group: &Group) {
-        self.begin_terms(group.segments.len());
-        ensure_len(&mut self.positive, group.rules.len());
-    }
-
-    #[inline]
-    pub(super) fn result(&mut self, index: usize) -> &mut ResultSlot {
-        ResultSlot::touch(&mut self.results, index, self.query_epoch)
-    }
-
-    #[inline]
-    pub(super) fn is_vetoed(&self, index: usize) -> bool {
-        self.results
-            .get(index)
-            .is_some_and(|state| state.epoch == self.query_epoch && state.vetoed)
-    }
-
-    #[inline]
-    pub(super) fn record_veto(
-        &mut self,
-        segment: SegmentIndex,
-        threshold: usize,
-        rule: RuleIndex,
-    ) -> bool {
-        let vetoed = self.segments[segment.0].increment_until(self.view_epoch, threshold);
-        if vetoed {
-            self.result(rule.0).vetoed = true;
+        self.anchors.clear();
+        if self.segments.len() < count {
+            self.segments.resize_with(count, Count::default);
         }
-        vetoed
+        self.view_epoch
     }
 
-    pub(super) fn proof(&mut self, index: RuleIndex) {
-        let result = self.result(index.0);
-        if !result.proved {
-            result.proved = true;
-            self.candidates.push(index);
+    pub(super) fn begin_group(&mut self, group: &Group, len: usize) -> u32 {
+        let epoch = self.begin_terms(0);
+        if len < 64 || group.limits.is_empty() {
+            return 0;
         }
+        if self.routes.len() < group.limits.len() {
+            self.routes.resize_with(group.limits.len(), Count::default);
+        }
+        epoch
     }
 
     #[inline]
-    pub(super) fn positive_proof(
-        &mut self,
-        segment: &CompiledSegment,
-        global: RuleIndex,
-        threshold: usize,
-    ) -> bool {
-        if let Some(id) = segment.canonical_id {
-            let index = id.index();
-            ensure_len(&mut self.canonical, index + 1);
-            if self.canonical[index] == self.query_epoch {
-                return false;
-            }
-            self.canonical[index] = self.query_epoch;
-            let count = self.aggregate_rules.entry_or_default(global.0);
-            *count = (*count + 1).min(threshold);
-            *count == threshold
-        } else {
-            self.positive[segment.local_rule.0].increment_until(self.view_epoch, threshold)
+    pub(super) fn count(&mut self, fact: usize, threshold: u32) -> bool {
+        if self.segments.len() <= fact {
+            self.segments.resize_with(fact + 1, Count::default);
         }
+        self.segments[fact].increment_until(self.view_epoch, threshold)
+    }
+
+    // Every unguarded subscriber has received enough occurrences of this
+    // pattern once the largest threshold in its posting list is reached.
+    #[inline]
+    pub(super) fn saturated(&mut self, group: &Group, pattern: usize) -> bool {
+        let Some(&Some(route)) = group.route_slots.get(pattern) else {
+            return false;
+        };
+        let i = route.get() - 1;
+        let count = &mut self.routes[i];
+        let limit = group.limits[i];
+        if count.reached(self.view_epoch, limit) {
+            return true;
+        }
+        count.increment_until(self.view_epoch, limit);
+        false
     }
 }
 
@@ -281,7 +296,7 @@ pub(crate) struct Bitmap {
 }
 
 impl Bitmap {
-    fn begin(&mut self, len: usize) {
+    pub(crate) fn begin(&mut self, len: usize) {
         self.generation = self.generation.wrapping_add(1);
         if self.generation == 0 {
             self.words.fill((0, 0));
@@ -291,6 +306,21 @@ impl Bitmap {
         if self.words.len() < words {
             self.words.resize(words, (0, 0));
         }
+    }
+
+    #[inline]
+    pub(crate) fn contains(&self, id: usize) -> bool {
+        self.words
+            .get(id / 32)
+            .is_some_and(|&(epoch, bits)| epoch == self.generation && bits & (1 << (id % 32)) != 0)
+    }
+
+    #[inline]
+    pub(crate) fn mark_growing(&mut self, id: usize) -> bool {
+        if id / 32 >= self.words.len() {
+            self.words.resize(id / 32 + 1, (0, 0));
+        }
+        self.mark(id)
     }
 
     #[inline]
@@ -316,6 +346,7 @@ impl<T: Default> Slots<T> {
         self.entries.clear();
     }
 
+    #[cfg(test)]
     pub(super) fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }

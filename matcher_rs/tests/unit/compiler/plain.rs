@@ -445,7 +445,7 @@ fn derived_and_normalized_rules_share_a_packed_dictionary() {
 }
 
 #[test]
-fn derived_terms_follow_the_dfa_seed_swap() {
+fn derived_terms_keep_sorted_dfa_ordinals() {
     let longest = "a-very-long-unique-pattern";
     let matcher = (0..1021)
         .fold(
@@ -462,7 +462,7 @@ fn derived_terms_follow_the_dfa_seed_swap() {
         .unwrap();
     let packed = matcher.compiled.plain_rules().unwrap();
     assert!(matches!(packed.scan, PlainIndex::Search { .. }));
-    assert_eq!(packed.id(0), 2);
+    assert_eq!(packed.id(0), 1);
     assert_eq!(packed.derived.len(), 3);
     assert!(packed.remainder.is_none());
     let text = format!("xx {longest} b0001");
@@ -503,5 +503,26 @@ fn derived_terms_follow_the_dfa_seed_swap() {
             .build()
             .unwrap();
         assert_eq!(small.compiled.plain_rules().is_some(), packed_expected);
+    }
+}
+
+#[test]
+fn packed_rule_order_handles_offset_and_sparse_ids() {
+    for ids in [[7, 8, 9], [0, 42, u32::MAX]] {
+        let matcher = Matcher::builder()
+            .add_literal(ids[2], Transform::NONE, "beta")
+            .add_literal(ids[0], Transform::NONE, "gamma")
+            .add_literal(ids[1], Transform::NONE, "alpha")
+            .build()
+            .unwrap();
+        assert!(matcher.compiled.plain_rules().is_some());
+        assert_eq!(
+            matcher.compiled.rules().map(|r| r.id).collect::<Vec<_>>(),
+            ids
+        );
+        for (id, word) in ids.into_iter().zip(["gamma", "alpha", "beta"]) {
+            assert_eq!(matcher.rule(id).unwrap().text, word);
+            assert_eq!(matcher.match_ids(word).as_slice(), &[id]);
+        }
     }
 }

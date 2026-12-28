@@ -1,4 +1,4 @@
-"""Run a Matcher benchmark tier and compare it with its last successful run."""
+"""Run a Matcher benchmark tier and compare it with a compatible reference."""
 
 import argparse
 import csv
@@ -139,13 +139,19 @@ def previous(directory, inputs=None):
         and (p / "metadata.json").is_file()
         and (p / "results.tsv").is_file()
     )
-    if not runs:
-        return None, None, None
+    fallback = None
     for last in reversed(runs):
         metadata = json.loads((last / "metadata.json").read_text())
         if inputs is None or metadata.get("workload") == inputs:
-            return last, metadata, parse((last / "results.tsv").read_text())
-    return None, None, None
+            if metadata.get("calibrated"):
+                fallback = last, metadata
+                break
+            if fallback is None:
+                fallback = last, metadata
+    if fallback is None:
+        return None, None, None
+    last, metadata = fallback
+    return last, metadata, parse((last / "results.tsv").read_text())
 
 
 def compare(rows, prior, compatible):
@@ -163,6 +169,20 @@ def compare(rows, prior, compatible):
         for key, (value, _, _) in rows.items()
         if prior[key][0] != 0
     }
+
+
+def calibrate(runs):
+    """Keep one median per process so MAD measures run-to-run drift."""
+    if len(runs) != 5:
+        raise ValueError("Calibration requires five suite runs")
+    first = runs[0]
+    for rows in runs[1:]:
+        compare(rows, first, True)
+    result = {}
+    for key, (_, proof, _) in first.items():
+        samples = [rows[key][0] for rows in runs]
+        result[key] = statistics.median(samples), proof, samples
+    return result
 
 
 def unit(query):
@@ -183,9 +203,13 @@ def noise(row):
 def signal(key, rows, prior, deltas):
     if key not in deltas:
         return ""
-    if abs(deltas[key]) <= max(noise(rows[key]), noise(prior[key])):
-        return "uncertain"
-    return "slower" if deltas[key] > 0 else "faster"
+    # Screen only disjoint observed ranges. These are not confidence intervals.
+    current, reference = rows[key][2], prior[key][2]
+    if min(current) > max(reference):
+        return "check slower"
+    if max(current) < min(reference):
+        return "check faster"
+    return "uncertain"
 
 
 def write_report(out, rows, deltas, metadata, prior=None):
@@ -202,6 +226,7 @@ def write_report(out, rows, deltas, metadata, prior=None):
                 "value",
                 "previous",
                 "proof",
+                "delta_ns",
                 "delta_pct",
                 "mad_pct",
                 "signal",
@@ -216,6 +241,7 @@ def write_report(out, rows, deltas, metadata, prior=None):
                     value,
                     prior[key][0] if prior else "",
                     proof,
+                    f"{value - prior[key][0]:+.4f}" if prior else "",
                     f"{deltas[key]:+.4f}" if key in deltas else "",
                     f"{mad:.4f}",
                     signal(key, rows, prior, deltas),
@@ -226,7 +252,11 @@ def write_report(out, rows, deltas, metadata, prior=None):
         "",
         metadata["comparison"],
         "",
-        "Positive deltas mean more time than the previous run.",
+        "Positive deltas mean more time. Confirm flagged changes with `just bench-pair`.",
+        "",
+        "Pinned reference. MAD across five process medians."
+        if metadata.get("calibrated")
+        else "MAD within one process.",
         "",
         "## Median delta by suite and query",
         "",
@@ -246,14 +276,15 @@ def write_report(out, rows, deltas, metadata, prior=None):
         "",
         "## Scenarios",
         "",
-        "| Suite | Case | Query | Unit | Value | Previous | Delta | Signal |",
-        "|---|---|---|---|---:|---:|---:|---|",
+        "| Suite | Case | Query | Unit | Value | Reference | Δ ns | Delta | Signal |",
+        "|---|---|---|---|---:|---:|---:|---:|---|",
     ]
     for key, (value, _, samples) in sorted(rows.items()):
         delta = f"{deltas[key]:+.2f}%" if key in deltas else "—"
         old = f"{prior[key][0]:,.2f}" if prior else "—"
+        change = f"{value - prior[key][0]:+.3f}" if prior else "—"
         lines.append(
-            f"| {' | '.join(key)} | {unit(key[2])} | {value:,.2f} | {old} | {delta} | {signal(key, rows, prior, deltas)} |"
+            f"| {' | '.join(key)} | {unit(key[2])} | {value:,.2f} | {old} | {change} | {delta} | {signal(key, rows, prior, deltas)} |"
         )
     (out / "report.md").write_text("\n".join(lines) + "\n")
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
@@ -263,6 +294,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--tier", choices=("quick", "standard", "full"), default="standard"
+    )
+    parser.add_argument(
+        "--calibrate",
+        action="store_true",
+        help="Pin a reference from five independent suite processes",
     )
     parser.add_argument("--runner", default="cargo")
     parser.add_argument("--target-dir", type=Path, default=ROOT / "target")
@@ -289,22 +325,29 @@ def main():
         CARGO_TARGET_DIR=str(args.target_dir.resolve()),
         MATCHER_BENCH_DATA=str(ROOT / "target/bench-data"),
     )
-    stdout = run(
-        args.runner,
-        "bench",
-        "--locked",
-        "-p",
-        "matcher_rs",
-        "--bench",
-        "suite",
-        "--",
-        "--tier",
-        args.tier,
-        env=env,
-        stdout=subprocess.PIPE,
-        text=True,
-    ).stdout
-    rows = parse(stdout)
+    outputs = []
+    for _ in range(5 if args.calibrate else 1):
+        result = run(
+            args.runner,
+            "bench",
+            "--locked",
+            "-p",
+            "matcher_rs",
+            "--bench",
+            "suite",
+            "--",
+            "--tier",
+            args.tier,
+            env=env,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        outputs.append(result.stdout)
+    rows = (
+        calibrate([parse(output) for output in outputs])
+        if args.calibrate
+        else parse(outputs[0])
+    )
     if source != source_hash() or inputs != workload(args.runner):
         raise ValueError(
             "Sources or workload changed during the run; baseline not updated"
@@ -326,6 +369,7 @@ def main():
     metadata = {
         "tier": args.tier,
         "timestamp_utc": stamp,
+        "calibrated": args.calibrate,
         "revision": capture("git", "rev-parse", "HEAD"),
         "dirty": bool(capture("git", "status", "--porcelain")),
         "source_sha256": source,
@@ -336,6 +380,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix=".pending-", dir=directory) as tmp:
         staging = Path(tmp)
         write_report(staging, rows, deltas, metadata, old_rows)
+        if args.calibrate:
+            for i, output in enumerate(outputs, 1):
+                (staging / f"run-{i}.tsv").write_text(output)
         staging.rename(out)
     print(f"{label} Report: {out / 'report.md'}")
 

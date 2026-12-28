@@ -1,23 +1,24 @@
 use aho_corasick::{AhoCorasick, AhoCorasickKind};
 
 use super::super::{Backend, Index};
+use super::{BLOCK, LANES};
 use crate::{Matcher, Transform};
 
 #[test]
 fn witness_tail_covers_overlap_and_lane_boundaries() {
     let long = format!("{}Q", "X".repeat(64));
     let words = ["needle", "bridge", "中🙂", "abc", "bc", &long];
-    let index = Index::direct_dfa(&words, false).unwrap();
+    let index = Index::build(&words, false).unwrap();
     let max_len = words.iter().map(|w| w.len()).max().unwrap();
     let checked = 128usize;
-    for extra in 0..8 {
+    for extra in 0..LANES {
         let len = 4096 + extra;
         let rest_start = checked.saturating_sub(max_len - 1);
-        let stride = (len - rest_start - (max_len - 1)) / 4;
+        let stride = (len - rest_start - (max_len - 1)) / LANES;
         let mut boundaries = vec![checked, len];
-        boundaries.extend((1..4).map(|lane| rest_start + lane * stride));
-        let width = len - rest_start - 3 * stride;
-        boundaries.extend((0..3).map(|lane| rest_start + lane * stride + width));
+        boundaries.extend((1..LANES).map(|lane| rest_start + lane * stride));
+        let width = len - rest_start - (LANES - 1) * stride;
+        boundaries.extend((0..LANES - 1).map(|lane| rest_start + lane * stride + width));
         let miss = vec![b'~'; len];
         assert_eq!(index.witness_tail(&miss, checked), None);
         for boundary in boundaries {
@@ -62,7 +63,7 @@ fn witness_tail_covers_overlap_and_lane_boundaries() {
 fn group_prefilter_distinguishes_dense_tail_from_local_burst() {
     let words: Vec<_> = (0..128).map(|i| format!("word{i:03}!")).collect();
     let literals: Vec<_> = words.iter().map(String::as_str).collect();
-    let index = Index::direct_dfa(&literals, false).unwrap();
+    let index = Index::build(&literals, false).unwrap();
     let prefix = ".".repeat(4096);
     let burst = format!("{prefix}{}{}", words[0].repeat(32), ".".repeat(3840));
     let dense = format!("{prefix}{}", words[0].repeat(512));
@@ -119,6 +120,22 @@ fn ordered_blocks_match_reference_and_fallback() {
     assert!(index.plain_blocks(&"x".repeat(4095)).is_none());
     assert!(index.plain_blocks(&"x".repeat(4096)).is_some());
 
+    // With just one pattern length left, all lanes start at zero.
+    let head = "Z".repeat(4096);
+    let mut hits = super::LaneHits::empty();
+    assert!(
+        index
+            .plain_blocks(&head)
+            .unwrap()
+            .scan_block(0, 64, &mut hits)
+    );
+    let dfa = index.dfa().unwrap();
+    let outputs: Vec<_> = hits
+        .iter()
+        .flat_map(|(state, end)| dfa.outputs(state).map(move |id| (id, end)))
+        .collect();
+    assert_eq!(outputs, [(words.len() - 1, 64)]);
+
     let mut docs = vec![
         "x".repeat(8192),
         // A 64-byte pattern leaves 63 bytes of overlap. The next
@@ -145,15 +162,41 @@ fn ordered_blocks_match_reference_and_fallback() {
             "~".repeat(32)
         ),
     ];
-    for extra in 0..=3 {
-        let len = 2 * 8192 + extra;
+    // Repeated visits to one accepting state emit both suffixes each
+    // time for counted groups, but only the first span per literal.
+    docs.push("abc_________".repeat(512));
+    // Exercise every remainder and both sides of each lane's ownership
+    // boundary. A crossing word must be emitted once, in end order.
+    for extra in 0..LANES {
+        let len = BLOCK - LANES + extra;
+        let stride = (len - 63) / LANES;
+        let width = len - (LANES - 1) * stride;
         let mut bytes = vec![b'x'; len];
-        for boundary in [2048, 4096, 6144, 8192, 10240, 12288, 14336] {
-            bytes[boundary - 2..boundary + 4].copy_from_slice("中abc".as_bytes());
+        bytes[0] = b'a'; // Keep the prefix filter at offset zero.
+        for lane in 0..LANES - 1 {
+            let boundary = width + lane * stride;
+            if (lane + extra) % 2 == 0 {
+                bytes[boundary - 2..boundary + 4].copy_from_slice("中abc".as_bytes());
+            } else {
+                // The first end owned by the next lane needs all 63 warm-up bytes.
+                bytes[boundary - 63..=boundary].fill(b'Z');
+            }
         }
-        bytes[8192 - 32..8192 + 32].fill(b'Z');
-        // For tails of 1, 2 and 3 bytes this hit crosses the final
-        // boundary.
+        bytes[len - 4..].copy_from_slice(b"P119");
+        docs.push(String::from_utf8(bytes).unwrap());
+        // Cross a block boundary before a short final block.
+        docs.push(format!(
+            "a{}{}{}P119",
+            "x".repeat(BLOCK - 33),
+            "Z".repeat(64),
+            "a".repeat(28 + extra)
+        ));
+    }
+    for extra in 0..=3 {
+        let len = 2 * BLOCK + extra;
+        let mut bytes = vec![b'x'; len];
+        bytes[0] = b'a';
+        bytes[BLOCK - 32..BLOCK + 32].fill(b'Z');
         bytes[len - 4..].copy_from_slice(b"P119");
         docs.push(String::from_utf8(bytes).unwrap());
     }
@@ -169,6 +212,15 @@ fn ordered_blocks_match_reference_and_fallback() {
     assert!(blocks.scan_block(0, 8192, &mut hits));
     assert!(!blocks.scan_block(8192, dense.len(), &mut hits));
     docs.push(dense);
+    // Overflow after the first block. The long word starts before replay,
+    // then successive states share a suffix chain. Keep late IDs as well.
+    docs.push(format!(
+        "{}{}{}{}P119",
+        ".".repeat(super::BLOCK - 32),
+        "Z".repeat(64),
+        "a".repeat(super::BLOCK),
+        "中abcabc".repeat(2000)
+    ));
     for text in &docs {
         let expected: Vec<_> = reference
             .find_overlapping_iter(text)
@@ -193,6 +245,20 @@ fn ordered_blocks_match_reference_and_fallback() {
         let mut output = vec![u32::MAX];
         matcher.match_ids_into(text, &mut output);
         assert_eq!(output, matcher.match_ids(text));
+        let mut earliest = std::collections::BTreeMap::new();
+        for (id, span) in expected {
+            earliest.entry(id as u32).or_insert(span);
+        }
+        output.sort_unstable();
+        assert!(output.iter().copied().eq(earliest.keys().copied()));
+        let mut spans = matcher.find_all(text);
+        spans.sort_unstable_by_key(|m| m.id);
+        assert!(
+            spans
+                .into_iter()
+                .map(|m| (m.id, m.start..m.end))
+                .eq(earliest)
+        );
     }
     let long_word = "Z".repeat(65);
     let mut long_words = refs.clone();
@@ -200,4 +266,177 @@ fn ordered_blocks_match_reference_and_fallback() {
     let long = Index::build(&long_words, false).unwrap();
     assert!(matches!(&long, Index::Automaton { max_len: 65, .. }));
     assert!(long.plain_blocks(&"x".repeat(8192)).is_none());
+}
+
+#[test]
+fn wide_ids_and_last_byte_survive_lane_packing_and_replay() {
+    let mut words = vec!["a", "b", "c", "d"];
+    let rest: Vec<_> = (0..65536).map(|i| format!("x{i:04x}")).collect();
+    words.extend(rest.iter().map(String::as_str));
+    let index = Index::build(&words, false).unwrap();
+    for fill in ['.', 'a'] {
+        let mut text = ".".repeat(super::BLOCK - 5);
+        text.push_str("xffff");
+        text.extend(std::iter::repeat_n(fill, super::BLOCK - 5));
+        text.push_str("xffff");
+        let mut got = Vec::new();
+        let _: std::ops::ControlFlow<()> = index.plain_blocks(&text).unwrap().visit(|id, span| {
+            got.push((id, span));
+            std::ops::ControlFlow::Continue(())
+        });
+        let mut expected = vec![(words.len() - 1, super::BLOCK - 5..super::BLOCK)];
+        if fill == 'a' {
+            expected.extend((super::BLOCK..text.len() - 5).map(|i| (0, i..i + 1)));
+        }
+        expected.push((words.len() - 1, text.len() - 5..text.len()));
+        assert_eq!(got, expected);
+    }
+}
+
+#[test]
+fn group_ids_preserve_multiplicity_and_short_circuit_at_lane_seams() {
+    use std::ops::ControlFlow;
+
+    for words in [
+        &["a", "b", "c", "d", "aa", "baa", "abcbaa"][..],
+        &["b", "ba", "baa", "bba", "bbbaa"],
+        &["prefix", "prefixa", "prefixab", "prefixabc"],
+        &["é", "中", "あ", "🦀", "中é", "あ中é", "中中"],
+    ] {
+        let index = Index::build(words, false).unwrap();
+        let dfa = index.dfa().unwrap();
+        let longest = words.iter().max_by_key(|w| w.len()).unwrap();
+        let reference = AhoCorasick::builder()
+            .kind(Some(AhoCorasickKind::DFA))
+            .prefilter(false)
+            .build(words)
+            .unwrap();
+        assert_eq!(dfa.can_split(64), matches!(words[0], "a" | "é"));
+        for len in [
+            63, 64, 65, 66, 67, 127, 128, 129, 383, 384, 385, 4095, 4096, 4097, 8191, 8192, 8193,
+        ] {
+            let mut seam = vec![b'.'; len];
+            let stride = (len - (longest.len() - 1)) / 4;
+            for lane in 1..4 {
+                // The longest pattern needs all its warm-up bytes when
+                // it ends at the first byte owned by the next lane.
+                let end = len - (4 - lane) * stride + 1;
+                seam[end - longest.len()..end].copy_from_slice(longest.as_bytes());
+            }
+            let dense = longest.repeat(len / longest.len());
+            let tail = format!("{}{longest}", ".".repeat(len - longest.len()));
+            for doc in [
+                String::from_utf8(seam).unwrap(),
+                format!("{}{dense}", ".".repeat(len - dense.len())),
+                tail,
+            ] {
+                let expected: Vec<_> = reference
+                    .find_overlapping_iter(&doc)
+                    .map(|m| (m.pattern().as_usize(), m.range()))
+                    .collect();
+                let mut counts = vec![0; words.len()];
+                for (id, _) in &expected {
+                    counts[*id] += 1;
+                }
+                for early in [false, true] {
+                    for limit in [1, 3, usize::MAX] {
+                        let mut got = vec![0; words.len()];
+                        let mut n = 0;
+                        let result = index.group_ids(&doc, early, |id| {
+                            got[id] += 1;
+                            n += 1;
+                            if n == limit {
+                                ControlFlow::Break(n)
+                            } else {
+                                ControlFlow::Continue(())
+                            }
+                        });
+                        assert_eq!(n, expected.len().min(limit));
+                        assert_eq!(result.break_value(), (n == limit).then_some(limit));
+                        assert!(got.iter().zip(&counts).all(|(n, total)| n <= total));
+                        if n == expected.len() {
+                            assert_eq!(got, counts);
+                        }
+
+                        let mut ordered = Vec::new();
+                        let stop = index.evidence(&doc, early, |id, range| {
+                            ordered.push((id, range));
+                            if ordered.len() == limit {
+                                ControlFlow::Break(limit)
+                            } else {
+                                ControlFlow::Continue(())
+                            }
+                        });
+                        assert_eq!(stop, result);
+                        assert_eq!(ordered, &expected[..n]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn complete_literal_scans_cut_repeated_suffixes_without_losing_later_words() {
+    use std::ops::ControlFlow;
+
+    for depth in [32, 128] {
+        let mut words: Vec<_> = (1..=depth).map(|n| "a".repeat(n)).collect();
+        words.extend(["ab", "b", "c", "d", "cba", "last"].map(str::to_owned));
+        let refs: Vec<_> = words.iter().map(String::as_str).collect();
+        let index = Index::build(&refs, false).unwrap();
+        let matcher = refs
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, w)| {
+                b.add_literal(id as u32, Transform::NONE, *w)
+            })
+            .build()
+            .unwrap();
+        for text in [
+            "a".repeat(256),
+            format!("{}abcba{}last", ".".repeat(BLOCK - 3), "a".repeat(BLOCK)),
+            format!(
+                "{}abcba{}last",
+                "a...b...".repeat(BLOCK / 8),
+                "a".repeat(18)
+            ),
+        ] {
+            let expected: Vec<_> = words
+                .iter()
+                .map(|word| text.find(word).map(|at| at..at + word.len()))
+                .collect();
+            let mut seen = vec![false; words.len()];
+            let mut got = vec![None; words.len()];
+            let mut probes = 0;
+            let _: ControlFlow<()> = index.distinct(
+                &text,
+                |id| {
+                    probes += 1;
+                    !std::mem::replace(&mut seen[id], true)
+                },
+                |id, span| {
+                    assert!(got[id].replace(span).is_none());
+                    ControlFlow::Continue(())
+                },
+            );
+            // At most one old output per matching end, plus all fresh IDs.
+            assert!(probes <= text.len() + words.len());
+            assert_eq!(got, expected);
+
+            let mut spans = vec![None; words.len()];
+            for hit in matcher.find_all(&text) {
+                assert!(spans[hit.id as usize].replace(hit.range()).is_none());
+            }
+            assert_eq!(spans, expected);
+            let mut ids = matcher.match_ids(&text);
+            ids.sort_unstable();
+            assert!(
+                ids.into_iter().eq(expected
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(id, span)| span.as_ref().map(|_| id as u32)))
+            );
+        }
+    }
 }

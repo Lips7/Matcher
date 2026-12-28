@@ -4,15 +4,10 @@ use super::PREFIX_BYTES;
 use crate::query::stream::Goal;
 use crate::{
     Match,
-    compiler::{Compiled, Group, PlainIndex},
+    compiler::{Compiled, Group, PlainIndex, WindowGoal},
     search::{Hit, Index, NormalizeScan},
     views::{Projected, Transform},
 };
-
-#[inline(never)]
-fn first_plain(index: &Index, text: &str) -> Option<Hit> {
-    index.earliest_pattern(text)
-}
 
 fn with_projection<R>(
     pipeline: Transform,
@@ -126,46 +121,28 @@ pub(in crate::query) fn visit_first_literal(
     view: &Projected<'_>,
     best: &mut Option<(Range<usize>, usize)>,
 ) {
-    if group.pipeline == Transform::NONE || group.romanized_tokens().is_some() {
+    // A width-preserving fold can change the bytes without moving any
+    // endpoint. The index can then settle start and end ties directly.
+    if view.has_identity_offsets() {
         if let Some(hit) = group.earliest_source_literal(&view.text) {
             let id = group.first_subscriber(hit.pattern).0;
             consider_first(best, hit.start..hit.end, id);
         }
         return;
     }
-    let identity = view.has_identity_offsets();
-    let stop_at_first = identity && group.index.equal_width_automaton();
     let max_len = group.index.max_pattern_len();
-    let _: ControlFlow<()> = group.visit_literal_hits::<false, _>(&view.text, |hit, span| {
-        // Subscribers are compiled in ascending rule ID order.
-        let id = hit
-            .rules()
-            .next()
-            .expect("an indexed literal serves a rule")
-            .0;
-        let at_start = span.start == 0;
+    let _: ControlFlow<()> = group.index.occurrences(&view.text, |pattern, span| {
         let end = span.end;
-        let range = view.original(span);
-        consider_first(best, range, id);
-        // The strict bound preserves ties with a proof from an earlier group.
-        let past_best = if identity {
-            at_start
-                || best
-                    .as_ref()
-                    .is_some_and(|(prior, _)| end > prior.start.saturating_add(max_len))
-        } else if end >= max_len {
-            // Project the earliest possible start of any later hit. Equal
-            // starts may still improve the end or canonical rule.
+        consider_first(best, view.original(span), group.first_subscriber(pattern).0);
+        // Project the earliest possible start of any later hit. Equal
+        // starts may still improve the end or canonical rule.
+        if end >= max_len {
             let lower = view.original(end - max_len..end).start;
-            best.as_ref().is_some_and(|(prior, _)| lower > prior.start)
-        } else {
-            false
-        };
-        if stop_at_first || past_best {
-            ControlFlow::Break(())
-        } else {
-            ControlFlow::Continue(())
+            if best.as_ref().is_some_and(|(prior, _)| lower > prior.start) {
+                return ControlFlow::Break(());
+            }
         }
+        ControlFlow::Continue(())
     });
 }
 
@@ -248,17 +225,21 @@ impl Compiled {
 
     pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
         if let Some(rules) = self.plain_rules() {
-            return match &rules.scan {
-                PlainIndex::Split(s) => s.first(rules.patterns(), text),
-                PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
-                PlainIndex::Search {
-                    index,
-                    early: Some(early),
-                    ..
-                } => early.first_in(index, text),
-                PlainIndex::Search { index, .. } => first_plain(index, text),
-            }
-            .map(|hit| Match {
+            let hit = rules
+                .window_first(text, WindowGoal::First)
+                .unwrap_or_else(|base| {
+                    let text = &text[base..];
+                    let mut h = match &rules.scan {
+                        PlainIndex::Split(s) => s.first(rules.patterns(), text),
+                        PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
+                        PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
+                        PlainIndex::Search { index, .. } => index.plain_first(text),
+                    }?;
+                    h.start += base;
+                    h.end += base;
+                    Some(h)
+                });
+            return hit.map(|hit| Match {
                 id: rules.id(hit.pattern),
                 start: hit.start,
                 end: hit.end,
@@ -277,9 +258,7 @@ impl Compiled {
         }
         let mut best: Option<(Range<usize>, usize)> = None;
         if crate::views::NORMALIZE_NONEMPTY
-            && self.use_stream_pair(text)
-            && let [delete, normalize] = self.groups.as_slice()
-            && let Some((d, n)) = delete.paired_dfas(normalize)
+            && let Some((delete, normalize, d, n)) = self.stream_pair(text)
         {
             let _: ControlFlow<()> =
                 Transform::scan_pair::<true, _>(d, n, text, |stage, pattern, prefix, skip, len| {
@@ -298,7 +277,7 @@ impl Compiled {
                 end: range.end,
             });
         }
-        for group in self.query_groups(text) {
+        for group in self.query_groups(text, None, true) {
             let text = best.as_ref().map_or(text, |(prior, _)| {
                 group.competing_prefix(text, prior.start, prior.end)
             });

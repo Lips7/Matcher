@@ -3,7 +3,7 @@ use std::ops::ControlFlow;
 use super::{LiteralBits, Seen};
 use crate::{
     RuleId,
-    compiler::{PackedRules, PlainIndex},
+    compiler::{PackedRules, PlainIndex, WindowGoal},
     query::Bitmap,
 };
 
@@ -14,38 +14,101 @@ fn visit_plain(
     bitmap: &mut Bitmap,
     emit: &mut dyn FnMut(RuleId, std::ops::Range<usize>),
 ) {
+    if let PlainIndex::Small(filter) = &rules.scan {
+        return filter.visit(rules.patterns(), text, |h| {
+            emit(rules.id(h.pattern), h.start..h.end)
+        });
+    }
     // Pattern indices are dense. Each has one fixed literal, so its first
     // end is also its first start and both output shapes share deduplication.
     if rules.len() <= 64
         && let PlainIndex::Search { index, .. } = &rules.scan
     {
-        let mut missing = u64::MAX >> (64 - rules.len());
-        let _: ControlFlow<()> = index.exhaustive(text, |id, span| {
+        let missing = std::cell::Cell::new(u64::MAX >> (64 - rules.len()));
+        let fresh = |id: usize| {
             let bit = 1u64 << id;
-            if missing & bit != 0 {
-                missing &= !bit;
-                emit(rules.id(id), span);
-                if missing == 0 {
-                    return ControlFlow::Break(());
-                }
+            if missing.get() & bit == 0 {
+                return false;
+            }
+            missing.set(missing.get() & !bit);
+            true
+        };
+        let mut deliver = |id, span| {
+            emit(rules.id(id), span);
+            if missing.get() == 0 {
+                return ControlFlow::Break(());
             }
             ControlFlow::Continue(())
-        });
+        };
+        let Some(windows) = rules.windows(text, WindowGoal::All) else {
+            let _ = index.distinct(text, fresh, deliver);
+            return;
+        };
+        let mut hit = |id, span| {
+            if fresh(id) {
+                deliver(id, span)?;
+            }
+            ControlFlow::Continue(())
+        };
+        if let Some(base) = scan_windows(windows, rules, text, &mut hit) {
+            let _: ControlFlow<()> = index.exhaustive(&text[base..], |id, span| {
+                hit(id, base + span.start..base + span.end)
+            });
+        }
         return;
     }
     let mut seen = Seen::new(rules.len(), bitmap);
     let mut delivered = 0;
-    let hit = |id, span| {
-        if seen.insert(id) {
-            delivered += 1;
-            emit(rules.id(id), span);
-            if delivered == rules.len() {
-                return ControlFlow::Break(());
-            }
+    let mut deliver = |id, span| {
+        delivered += 1;
+        emit(rules.id(id), span);
+        if delivered == rules.len() {
+            return ControlFlow::Break(());
         }
         ControlFlow::Continue(())
     };
-    scan_plain(rules, text, hit);
+    let windows = rules.windows(text, WindowGoal::All);
+    if windows.is_none()
+        && let PlainIndex::Search { index, ascii, .. } = &rules.scan
+        && (ascii.is_none() || text.len() < crate::search::MIN_BLOCK_BYTES)
+    {
+        let _ = index.distinct(text, |id| seen.insert(id), deliver);
+        return;
+    }
+    let mut hit = |id, span| {
+        if seen.insert(id) {
+            deliver(id, span)?;
+        }
+        ControlFlow::Continue(())
+    };
+    let base = match windows {
+        Some(w) => match scan_windows(w, rules, text, &mut hit) {
+            Some(offset) => offset,
+            None => return,
+        },
+        None => 0,
+    };
+    scan_plain(rules, &text[base..], |id, span| {
+        hit(id, base + span.start..base + span.end)
+    });
+}
+
+// A window may supply a word without its shorter suffixes. Share the
+// caller's deduplication state, but never prune those suffixes on replay.
+fn scan_windows(
+    w: &crate::search::Windows,
+    rules: &PackedRules,
+    text: &str,
+    hit: &mut dyn FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()>,
+) -> Option<usize> {
+    w.scan(rules.patterns(), text, |h| {
+        if hit(h.pattern, h.start..h.end).is_break() {
+            0
+        } else {
+            usize::MAX
+        }
+    })
+    .err()
 }
 
 fn scan_plain(
@@ -54,6 +117,7 @@ fn scan_plain(
     hit: impl FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()>,
 ) {
     let _ = match &rules.scan {
+        PlainIndex::Small(f) => f.index.exhaustive(text, hit),
         PlainIndex::Split(s) => s.visit(rules.patterns(), text, hit),
         PlainIndex::Prefix(prefix) => prefix.visit(rules.patterns(), text, hit),
         PlainIndex::Search {
@@ -122,14 +186,43 @@ fn derive_results<T: Copy>(
 }
 
 impl PackedRules {
-    pub(crate) fn is_match(&self, text: &str) -> bool {
+    #[inline(always)]
+    pub(super) fn window_first(
+        &self,
+        text: &str,
+        goal: WindowGoal,
+    ) -> Result<Option<crate::search::Hit>, usize> {
+        self.windows(text, goal).ok_or(0usize)?.first(
+            self.patterns(),
+            text,
+            matches!(goal, WindowGoal::Any),
+        )
+    }
+
+    // Existence and witness queries need the same proof. Only the
+    // witness query has to translate a pattern number to a rule ID.
+    #[inline]
+    fn any_pattern(&self, text: &str) -> Option<usize> {
+        let text = match self.window_first(text, WindowGoal::Any) {
+            Ok(hit) => return hit.map(|h| h.pattern),
+            Err(base) => &text[base..],
+        };
         match &self.scan {
-            PlainIndex::Split(s) => s.is_match(self.patterns(), text),
-            PlainIndex::Prefix(prefix) => prefix.first(self.patterns(), text).is_some(),
-            PlainIndex::Search { index, early, .. } => early
-                .as_ref()
-                .map_or_else(|| index.is_match(text), |i| i.any(index, text).is_some()),
+            PlainIndex::Split(s) => s.any(self.patterns(), text),
+            PlainIndex::Prefix(prefix) => {
+                prefix.first(self.patterns(), text).map(|hit| hit.pattern)
+            }
+            PlainIndex::Small(filter) => filter.first(self.patterns(), text).map(|h| h.pattern),
+            PlainIndex::Search { index, .. } => index.plain_any(text),
         }
+    }
+
+    pub(crate) fn is_match(&self, text: &str) -> bool {
+        self.any_pattern(text).is_some()
+    }
+
+    pub(super) fn any_id(&self, text: &str) -> Option<RuleId> {
+        self.any_pattern(text).map(|id| self.id(id))
     }
 
     pub(crate) fn plain_positions(
@@ -161,41 +254,9 @@ impl PackedRules {
         });
     }
 
-    pub(super) fn any_id(&self, text: &str) -> Option<RuleId> {
-        match &self.scan {
-            PlainIndex::Split(s) => s.any(self.patterns(), text),
-            PlainIndex::Prefix(prefix) => {
-                prefix.first(self.patterns(), text).map(|hit| hit.pattern)
-            }
-            PlainIndex::Search { index, early, .. } => early
-                .as_ref()
-                .map_or_else(|| index.any_pattern(text), |i| i.any(index, text)),
-        }
-        .map(|id| self.id(id))
-    }
-
     pub(super) fn all_ids(&self, text: &str, bits: &mut LiteralBits, output: &mut Vec<RuleId>) {
         if !self.derived.is_empty() {
             return derive_results(self, text, bits, output, |id, _| id, |id| (id, 0..0));
-        }
-        if text.len() >= crate::search::MIN_BLOCK_BYTES
-            && self.len() > 64
-            && let PlainIndex::Search { index, .. } = &self.scan
-            && let Some(blocks) = index.plain_blocks(text)
-        {
-            let mut seen = Seen::new(self.len(), &mut bits.rules);
-            let mut remaining = self.len();
-            let _ = blocks.visit_ids(|id| {
-                if seen.insert(id) {
-                    output.push(self.id(id));
-                    remaining -= 1;
-                    if remaining == 0 {
-                        return ControlFlow::Break(());
-                    }
-                }
-                ControlFlow::Continue(())
-            });
-            return;
         }
         visit_plain(self, text, &mut bits.rules, &mut |id, _| output.push(id))
     }

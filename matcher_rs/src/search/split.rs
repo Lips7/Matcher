@@ -1,11 +1,10 @@
-use super::{EarlyIndex, Hit, Index, Patterns, PrefixIndex};
+use super::{Hit, Index, MIN_BLOCK_BYTES, Patterns, PrefixIndex};
 use std::ops::{ControlFlow, Range};
 
 // All words are entirely ASCII or entirely non-ASCII. This proof lets
 // each alphabet have its own scanner and makes every cut a UTF-8 boundary.
 pub(crate) struct SplitIndex {
     pub(crate) joined: Option<Box<Index>>,
-    early: Option<Box<EarlyIndex>>,
     ascii: Index,
     other: Box<PrefixIndex>,
 }
@@ -28,59 +27,17 @@ impl SplitIndex {
     pub(crate) fn build(words: &[&str], split: usize) -> Option<Box<Self>> {
         let (ascii, other) = words.split_at(split);
         let other = PrefixIndex::build_at(other, split)?;
-        let mut ascii = Index::build(ascii, false).ok()?;
-        ascii.prepare_first(&words[..split]);
-        let joined = Index::lane_dfa(words);
-        let early = if joined.is_none() {
-            EarlyIndex::build(&ascii, &words[..split], 0)
-        } else {
-            None
-        };
+        let ascii = Index::build(ascii, false).ok()?;
         Some(Box::new(Self {
-            early,
             ascii,
             other,
-            joined,
+            joined: None,
         }))
     }
 
-    pub(crate) fn is_match(&self, patterns: Patterns<'_>, text: &str) -> bool {
-        self.witness(
-            text,
-            |run| {
-                self.early
-                    .as_ref()
-                    .map_or_else(
-                        || self.ascii.is_match(run),
-                        |i| i.any(&self.ascii, run).is_some(),
-                    )
-                    .then_some(())
-            },
-            |run| self.other.first(patterns, run).map(|_| ()),
-        )
-        .is_some()
-    }
-
-    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
-        self.witness(
-            text,
-            |run| {
-                self.early.as_ref().map_or_else(
-                    || self.ascii.first_pattern(run),
-                    |i| i.any(&self.ascii, run),
-                )
-            },
-            |run| self.other.first(patterns, run).map(|hit| hit.pattern),
-        )
-    }
-
     // An early ASCII witness need not wait for the end of a long run.
-    fn witness<T>(
-        &self,
-        mut text: &str,
-        ascii: impl Fn(&str) -> Option<T>,
-        other: impl Fn(&str) -> Option<T>,
-    ) -> Option<T> {
+    pub(crate) fn any(&self, patterns: Patterns<'_>, mut text: &str) -> Option<usize> {
+        let ascii = |s: &str| self.ascii.plain_any(s);
         if let Some(probe) = ascii_probe(text) {
             if let Some(hit) = ascii(probe) {
                 return Some(hit);
@@ -92,16 +49,13 @@ impl SplitIndex {
             if run.as_bytes()[0].is_ascii() {
                 ascii(run)
             } else {
-                other(run)
+                self.other.first(patterns, run).map(|hit| hit.pattern)
             }
         })
     }
 
     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
-        let first = |s: &str| match &self.early {
-            Some(index) => index.first_in(&self.ascii, s),
-            None => self.ascii.earliest_pattern(s),
-        };
+        let first = |s: &str| self.ascii.plain_first(s);
         // A longer word spanning the cut could start before the current
         // winner. Only publish a result when the maximum width rules it out.
         if let Some(probe) = ascii_probe(text)
@@ -129,7 +83,7 @@ impl SplitIndex {
         // Frequent alphabet changes can cost more than full DFA transitions.
         // Probe only when the joint index is already available for batches.
         if let Some(joint) = &self.joined
-            && text.len() >= crate::search::MIN_BLOCK_BYTES
+            && text.len() >= MIN_BLOCK_BYTES
             && text.as_bytes()[..256]
                 .as_chunks::<64>()
                 .0
@@ -137,6 +91,18 @@ impl SplitIndex {
                 .all(|w| !w.is_ascii() && w.iter().any(u8::is_ascii))
         {
             return joint.exhaustive(text, hit);
+        }
+        // Short alternating runs prevent the ASCII scanner from using
+        // independent lanes. Both dictionaries are alphabet-disjoint, so
+        // each ID still receives its hits in order across two full passes.
+        if text.len() >= MIN_BLOCK_BYTES
+            && self.ascii.unfiltered_dfa().is_some()
+            && runs(&text[..text.ceil_char_boundary(MIN_BLOCK_BYTES)])
+                .nth(2)
+                .is_some()
+        {
+            self.ascii.exhaustive(text, &mut hit)?;
+            return self.other.visit(patterns, text, hit);
         }
         runs(text).try_for_each(|(offset, s)| {
             let emit = |id, r: Range<usize>| hit(id, offset + r.start..offset + r.end);
@@ -155,7 +121,7 @@ fn ascii_probe(text: &str) -> Option<&str> {
 }
 
 fn runs(text: &str) -> impl Iterator<Item = (usize, &str)> {
-    const HIGH: u128 = u128::from_ne_bytes([0x80; 16]);
+    const HIGH: u64 = u64::from_ne_bytes([0x80; 8]);
     let bytes = text.as_bytes();
     let mut pos = 0;
     std::iter::from_fn(move || {
@@ -166,13 +132,25 @@ fn runs(text: &str) -> impl Iterator<Item = (usize, &str)> {
                 pos += 64;
             }
         } else {
-            // A vector step can stop inside a scalar. The byte loop below
-            // consumes all remaining continuation bytes before slicing.
+            const HIGH_16: u128 = u128::from_ne_bytes([0x80; 16]);
             while pos + 16 <= bytes.len()
-                && u128::from_ne_bytes(bytes[pos..pos + 16].try_into().unwrap()) & HIGH == HIGH
+                && u128::from_ne_bytes(bytes[pos..pos + 16].try_into().unwrap()) & HIGH_16
+                    == HIGH_16
             {
                 pos += 16;
             }
+        }
+        // In valid UTF-8, any change of the high bit crosses a scalar
+        // boundary. Find the first such byte without decoding the run.
+        let expected = if ascii { 0 } else { HIGH };
+        while pos + 8 <= bytes.len() {
+            let word = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+            let changed = (word & HIGH) ^ expected;
+            if changed != 0 {
+                pos += changed.trailing_zeros() as usize / 8;
+                return Some((start, &text[start..pos]));
+            }
+            pos += 8;
         }
         while pos < bytes.len() && bytes[pos].is_ascii() == ascii {
             pos += 1;

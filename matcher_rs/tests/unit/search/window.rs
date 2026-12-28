@@ -1,0 +1,199 @@
+use crate::{Matcher, Transform, compiler::WindowGoal};
+
+#[test]
+fn window_offsets_tails_and_resume_match_literal_search() {
+    let mut words = [
+        "AAAAA",
+        "WXYZ1WXYZ",
+        "abc",
+        "abc\0",
+        "abcd",
+        "bcd",
+        "xyz\0",
+        "界",
+        "中文",
+        "a中b",
+        "💡",
+        "abcdefghijklmnop",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let mut seed = 103u32;
+    let mut next = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (seed >> 16) as usize
+    };
+    for _ in 0..128 {
+        words.push(
+            (0..4 + next() % 13)
+                .map(|_| (b'a' + (next() % 26) as u8) as char)
+                .collect(),
+        );
+    }
+    let m = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, w)| {
+            b.add_literal(i as u32, Transform::NONE, w.as_str())
+        })
+        .build()
+        .unwrap();
+    let rules = m.compiled.plain_rules().unwrap();
+    let window = rules.windows("abc", WindowGoal::Any).unwrap();
+    assert!(window.max_offset > 0);
+    // Every AAAA anchor survives the mask, but every fifth byte fails.
+    // The suffix must include a later hit and retain its absolute span.
+    let burst = format!("{}{}", "🦀".repeat(192), "AAAA_".repeat(80));
+    let base = window.first(rules.patterns(), &burst, false).unwrap_err();
+    assert!(base >= 768 - window.max_offset && burst.is_char_boundary(base));
+    let dense = format!("abc{}{}中文", "_".repeat(512), "abc".repeat(100));
+    let base = window
+        .scan(rules.patterns(), &dense, |_| usize::MAX)
+        .unwrap_err();
+    assert!(base >= 512 - window.max_offset);
+    let unicode = format!("{}{}abcd", "🦀".repeat(128), "界".repeat(80));
+    let base = window
+        .scan(rules.patterns(), &unicode, |_| usize::MAX)
+        .unwrap_err();
+    assert!(base >= 512 - window.max_offset && unicode.is_char_boundary(base));
+    let mut texts = vec![
+        unicode,
+        String::new(),
+        dense,
+        format!("{burst}中文"),
+        format!("{burst}AAAAA"),
+        burst,
+        "WXYZ2WXYZ".into(),
+        "WXYZ1WXYZ".into(),
+        "abc\0xyz".into(),
+        "abcdefghijklmnop".into(),
+    ];
+    for n in 0..24 {
+        texts.push(format!("{}中文💡a中babcxyz", "_".repeat(n)));
+    }
+    for _ in 0..128 {
+        let mut s = String::new();
+        for _ in 0..next() % 18 {
+            s.push_str(&words[next() % words.len()]);
+        }
+        texts.push(s);
+    }
+    let long = format!("{}{}abc", "🦀".repeat(2048), "AAAA_".repeat(100));
+    assert!(rules.windows(&long, WindowGoal::First).is_some());
+    assert!(rules.windows(&long, WindowGoal::Any).is_none());
+    texts.push(long);
+    for n in [4095, 4096, 4097, 8191, 8192, 8193, 65536] {
+        texts.push(format!("{}abc", "_".repeat(n - 3)));
+    }
+    let docs: Vec<_> = texts.iter().map(String::as_str).collect();
+    let batch = m.batch_find(&docs);
+    for (text, first) in texts.iter().zip(batch) {
+        let mut expected: Vec<_> = words
+            .iter()
+            .enumerate()
+            .filter_map(|(id, w)| {
+                let start = text.find(w)?;
+                Some((start, start + w.len(), id as u32))
+            })
+            .collect();
+        let mut ids = m.match_ids(text);
+        ids.sort_unstable();
+        assert!(ids.iter().copied().eq(expected.iter().map(|hit| hit.2)));
+        assert_eq!(m.is_match(text), !ids.is_empty());
+        match m.find_any(text) {
+            Some(id) => assert!(ids.contains(&id)),
+            None => assert!(ids.is_empty()),
+        }
+        expected.sort_unstable();
+        let mut got: Vec<_> = m
+            .find_all(text)
+            .into_iter()
+            .map(|h| (h.start, h.end, h.id))
+            .collect();
+        got.sort_unstable();
+        assert_eq!(got, expected);
+        assert_eq!(first, m.find(text));
+        assert_eq!(
+            first.map(|h| (h.start, h.end, h.id)),
+            expected.first().copied()
+        );
+    }
+}
+
+#[test]
+fn vector_filter_keeps_triples_in_every_lane_with_any_following_byte() {
+    use super::Windows;
+    use std::ops::ControlFlow;
+    if crate::search::simd::Backend::detect().is_none() {
+        return;
+    }
+    let words = [
+        "abc", "abcdef", "bcdx", "efgh", "ijkl", "mnop", "qrst", "uvwx", "yzab", "0123", "4567",
+        "8901", "2345", "6789", "abcd", "abcdé", "💡",
+    ];
+    let window = Windows::build(&words, None).unwrap();
+    let masks = window.pairs.unwrap();
+    for lane in 0..64 {
+        let mut block = [0; 67];
+        block[lane..lane + 3].copy_from_slice(b"abc");
+        for byte in 0..=255 {
+            block[lane + 3] = byte;
+            let found = masks.backend.scan(&masks.tables, &block, |i, mask| {
+                if i == lane {
+                    ControlFlow::Break(mask)
+                } else {
+                    ControlFlow::Continue(())
+                }
+            });
+            assert_ne!(found.break_value().unwrap() & 1, 0);
+        }
+    }
+}
+
+#[test]
+fn shared_prefix_sample_selects_a_scanner_without_discarding_late_matches() {
+    if crate::search::simd::Backend::detect().is_none() {
+        return;
+    }
+    let word = |id: u32| format!("customer-{:08x}", id.wrapping_mul(0x9e37_79b9));
+    let matcher = (0..32)
+        .fold(Matcher::builder(), |builder, id| {
+            builder.add_literal(id, Transform::NONE, word(id))
+        })
+        .build()
+        .unwrap();
+    let rules = matcher.compiled.plain_rules().unwrap();
+    for (unit, vector) in [("account updated ", false), ("customer-other ", true)] {
+        let prefix = unit.repeat(512);
+        let text = format!("{prefix}{}", word(31));
+        for goal in [WindowGoal::All, WindowGoal::Any, WindowGoal::First] {
+            assert_eq!(rules.windows(&text, goal).is_some(), vector);
+        }
+        assert_eq!(matcher.find(&text).unwrap().start, prefix.len());
+        assert_eq!(matcher.find_any(&text), Some(31));
+        assert_eq!(matcher.match_ids(&text), [31]);
+    }
+}
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[test]
+fn avx2_falls_back_to_wider_tables_when_the_small_filter_saturates() {
+    use super::{Entry, pairs};
+    use crate::search::simd::Backend;
+    let Some(cpu) = Backend::supported().find(|b| b.rows() == 32) else {
+        return;
+    };
+    let entries: Vec<_> = (0..96)
+        .map(|id| Entry {
+            edges: [0; 2],
+            bytes: u32::from_le_bytes([id as u8; 4]),
+            pattern: id,
+            offset: 0,
+            len: 4,
+        })
+        .collect();
+    for (size, rows) in [(32, Some(16)), (48, Some(32)), (64, Some(32)), (96, None)] {
+        let masks = pairs::build(&entries[..size], cpu);
+        assert_eq!(masks.map(|m| m.backend.rows()), rows, "size={size}");
+    }
+}

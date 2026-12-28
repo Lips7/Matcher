@@ -654,3 +654,90 @@ fn raw_literal_winner_precedes_an_independent_veto_group() {
         );
     }
 }
+
+// Compile identical positive and negative conditions in distinct scopes.
+// The oracle enumerates transformed occurrences independently of the
+// compiler's fact ownership, nomination and early-exit decisions.
+fn check_shared_scopes(documents: usize) {
+    const COMMON: &[&[Segment]] = &[
+        &[seg(&[t("ab")], 1, false)],
+        &[seg(&[t("a")], 1, false)],
+        &[seg(&[t("b"), t("国")], 1, false)],
+        &[seg(&[t("国")], 1, false)],
+        &[seg(&[t("ab")], 1, false), seg(&[t("国")], 1, true)],
+        &[seg(&[t("a")], 1, false), seg(&[t("b"), t("国")], 1, false)],
+        &[seg(&[t("b")], 1, false), seg(&[t("ab")], 1, true)],
+        &[seg(&[t("ab")], 1, false)],
+    ];
+    const COUNTED: &[&[Segment]] = &[
+        &[seg(&[t("a")], 2, false), seg(&[t("国")], 1, false)],
+        &[seg(&[t("a")], 2, false), seg(&[t("b")], 1, true)],
+        &[seg(&[t("国")], 1, false), seg(&[t("a")], 2, true)],
+        &[seg(&[lb("ab"), rb("国")], 1, false)],
+    ];
+    let n = Pt::NORMALIZE;
+    let d = Pt::DELETE;
+    let v = Pt::VARIANT;
+    let scopes = [
+        (n, n),
+        (n | d, n | d),
+        (v | n, v | n),
+        (n, n | d),
+        (n | d, n),
+        (n | d, v | n),
+        (v | n | d, v | n),
+        (n, v | n | d),
+        (Pt::NONE, n),
+        (d, n | d),
+        (Pt::NONE, Pt::NONE),
+        (v | n | d, v | n | d),
+        (v, d),
+    ];
+    let alphabet = [
+        'a', 'b', '国', '國', 'Ａ', '!', '-', ' ', '中', '🔥', 'a', 'b',
+    ];
+    let mut seed = 0x7cd9_e28b_8453_d274_u64;
+    let docs: Vec<String> = (0..documents)
+        .map(|n| {
+            (0..n % 14)
+                .map(|_| {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    alphabet[seed as usize % alphabet.len()]
+                })
+                .collect()
+        })
+        .collect();
+    for (even, odd) in scopes {
+        for extra in [&[][..], COUNTED] {
+            let mut builder = Matcher::builder();
+            let mut rules = Vec::new();
+            for (i, &segments) in COMMON.iter().chain(extra).enumerate() {
+                let transform = if i % 2 == 0 { even } else { odd };
+                let id = 1000 - i as u32 * 13;
+                builder = builder.add_expression(id, transform, expression(segments));
+                rules.push(Rule {
+                    transform,
+                    id,
+                    segments,
+                });
+            }
+            let matcher = builder.build().unwrap();
+            for doc in &docs {
+                check_text(&matcher, &rules, doc);
+            }
+        }
+    }
+}
+
+#[test]
+fn shared_conditions_use_their_own_scope_and_polarity() {
+    check_shared_scopes(48);
+}
+
+#[test]
+#[ignore = "extended differential run: 205738 cases across five query contracts"]
+fn shared_conditions_extended() {
+    check_shared_scopes(7913);
+}

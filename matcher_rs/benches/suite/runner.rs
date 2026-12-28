@@ -4,6 +4,8 @@ mod batch_fixtures;
 mod build;
 #[path = "../corpus/fixtures.rs"]
 pub(crate) mod corpus;
+#[path = "decisions.rs"]
+mod decisions;
 #[path = "../common/dictionary.rs"]
 pub(crate) mod dictionary;
 #[path = "../matrix/fixtures.rs"]
@@ -16,6 +18,8 @@ pub(crate) mod proof;
 mod shapes;
 #[path = "../corpus/timing.rs"]
 mod timing;
+#[path = "varied.rs"]
+mod varied;
 #[path = "workloads.rs"]
 mod workloads;
 
@@ -73,9 +77,23 @@ pub struct Focus {
     pub large: bool,
     pub custom: bool,
     pub verify: bool,
+    pub fixed_work: bool,
+}
+
+// Callgrind toggles collection around the inner function and dumps after
+// the outer one. One dump per printed row, with no calibration or clock.
+#[inline(never)]
+fn count_unit<T>(run: impl FnOnce() -> T) -> T {
+    black_box(run())
+}
+
+#[inline(never)]
+fn trace_unit<T>(run: impl FnOnce() -> T) -> T {
+    black_box(count_unit(run))
 }
 
 pub trait Profiler {
+    fn verified(&self, _units: usize, _proof: u64) {}
     fn query(&self, run: &mut dyn FnMut() -> usize);
     fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
 }
@@ -114,6 +132,9 @@ impl Runner<'_> {
         println!("{suite}\t{case}\t{query}\t{median:.4}\t{proof:016x}\t{samples:?}");
         self.ran.set(true);
     }
+    fn wants(&self, query: &str) -> bool {
+        self.query.as_deref().is_none_or(|wanted| wanted == query)
+    }
     fn bench_docs(
         &self,
         suite: &str,
@@ -123,14 +144,22 @@ impl Runner<'_> {
         docs: usize,
         run: &mut dyn FnMut() -> usize,
     ) {
-        if self.query.as_deref().is_some_and(|wanted| wanted != query) {
+        if !self.wants(query) {
             return;
         }
         if let Some((wanted, profiler)) = &self.profile {
             if wanted == query {
                 profiler.query(run);
+                profiler.verified(docs, proof);
                 self.ran.set(true);
             }
+            return;
+        }
+        if self.focus.fixed_work {
+            let expected = black_box(run());
+            assert_eq!(trace_unit(run), expected);
+            println!("{suite}\t{case}\t{query}\t{docs}\t{proof:016x}");
+            self.ran.set(true);
             return;
         }
         let samples = measure(self.tier, self.sample_ms, docs, run);
@@ -139,20 +168,30 @@ impl Runner<'_> {
 
     fn build_timed(&self, dict: Dictionary<'_>) -> (Matcher, [u128; 5], u64) {
         let (matcher, times) = match &self.profile {
-            _ if self.focus.verify || self.query.is_some() => (dict.build(), [0; 5]),
+            _ if self.focus.verify || !self.wants("build") => (dict.build(), [0; 5]),
             Some((query, profiler)) if query == "build" => {
                 self.ran.set(true);
                 (profiler.build(&|| dict.build()), [0; 5])
             }
             Some(_) => (dict.build(), [0; 5]),
+            None if self.focus.fixed_work => (trace_unit(|| dict.build()), [0; 5]),
             None => build::measure(|| dict.build()),
         };
         let digest = dict.verify(&matcher);
         (matcher, times, digest)
     }
     fn build_row(&self, suite: &str, case: &str, ns: [u128; 5], proof: u64) {
-        if self.profile.is_none() && self.query.is_none() {
-            self.row(suite, case, "build", proof, ns.map(|x| x as f64));
+        if let Some((query, profiler)) = &self.profile {
+            if query == "build" {
+                profiler.verified(1, proof);
+            }
+        } else if self.wants("build") {
+            if self.focus.fixed_work {
+                println!("{suite}\t{case}\tbuild\t1\t{proof:016x}");
+                self.ran.set(true);
+            } else {
+                self.row(suite, case, "build", proof, ns.map(|x| x as f64));
+            }
         }
     }
     fn validate(matcher: &Matcher, docs: &[&str], digest: u64) -> u64 {
@@ -182,14 +221,15 @@ impl Runner<'_> {
         }
     }
 
+    fn group(&self) -> Option<&str> {
+        self.focus.suite.as_deref().or_else(|| {
+            let (suite, _) = self.case.as_deref()?.split_once('/')?;
+            Some(suite)
+        })
+    }
+
     fn includes(&self, suite: &str) -> bool {
-        if let Some(group) = &self.focus.suite {
-            return group == suite;
-        }
-        self.case
-            .as_deref()
-            .and_then(|name| name.split_once('/'))
-            .is_none_or(|(group, _)| group == suite)
+        self.group().is_none_or(|group| group == suite)
     }
 
     fn matrix_cases(&self) {
@@ -327,6 +367,7 @@ impl Runner<'_> {
             let sizes: &[usize] = match self.coverage() {
                 Tier::Quick => &[32],
                 Tier::Standard => &[32, 512],
+                Tier::Full if name.ends_with("-varied") => &[7, 8, 9, 32, 128, 512, 2048],
                 Tier::Full => &batch_fixtures::SIZES,
             };
             for &size in sizes {
@@ -434,6 +475,8 @@ pub fn run(
 ) {
     if focus.verify {
         println!("split\tcase\tdocs\tbytes\tmatching_docs\thits\tproof\tdictionary");
+    } else if focus.fixed_work {
+        println!("suite\tcase\tquery\tunits\tproof");
     } else if profile.is_none() {
         println!("suite\tcase\tquery\tns\tproof\tsamples");
     }
@@ -475,6 +518,10 @@ pub fn run(
         profile,
         ran: Cell::new(false),
     };
+    // Generated workloads require an explicit focus or qualified case at every tier.
+    if let Some(suite @ ("varied" | "varied-holdout")) = runner.group() {
+        varied::run(&runner, suite);
+    }
     if runner.includes("matrix") {
         runner.matrix_cases();
     }
@@ -484,6 +531,9 @@ pub fn run(
     }
     if runner.includes("batch") {
         runner.batch_cases();
+    }
+    if runner.includes("decisions") {
+        decisions::run(&runner);
     }
     if runner.includes("literal-shape") {
         shapes::run(&runner);

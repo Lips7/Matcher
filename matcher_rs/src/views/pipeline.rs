@@ -172,9 +172,9 @@ impl Transform {
 
     // A generated token at either end requires a word edge. Typed spaces
     // stay in the literal and are never trimmed.
-    pub(crate) fn rule_literal(self, input: &str) -> (String, bool, bool) {
+    pub(crate) fn rule_literal(self, input: &str) -> (Cow<'_, str>, bool, bool) {
         if !self.spaced() {
-            return (self.apply(input).into_owned(), false, false);
+            return (self.apply(input), false, false);
         }
         let (mut left, mut right) = (false, false);
         let text = self.apply_stages(input, &mut TextBuffer::default(), |stage, text| {
@@ -187,7 +187,7 @@ impl Transform {
                 right |= visible.next_back().flatten().is_some();
             }
         });
-        (text.into_owned(), left, right)
+        (text, left, right)
     }
 
     pub(crate) fn unchanged_by_delete(text: &str) -> bool {
@@ -280,9 +280,24 @@ impl Transform {
         self.apply_with(input, &mut TextBuffer::default())
     }
 
+    #[inline(always)]
     pub(crate) fn apply_with<'a>(self, input: &'a str, buffer: &mut TextBuffer) -> Cow<'a, str> {
-        if self == Self::NONE || self.unchanged(input) {
+        if self == Self::NONE {
+            Cow::Borrowed(input)
+        } else {
+            self.transform_with(input, buffer)
+        }
+    }
+
+    fn transform_with<'a>(self, input: &'a str, buffer: &mut TextBuffer) -> Cow<'a, str> {
+        if self.unchanged(input) {
             return Cow::Borrowed(input);
+        }
+        if self.fused() {
+            if input.is_ascii() {
+                return (self & super::ASCII_STAGES).apply_stages(input, buffer, |_, _| {});
+            }
+            return self.compact_text(input, buffer, &mut false);
         }
         if self.bits().count_ones() >= 3
             && (Self::NORMALIZE | Self::DIACRITIC | Self::CONFUSABLE | Self::DIGIT).contains(self)
@@ -325,7 +340,15 @@ impl Transform {
         if self == Self::NONE || self.unchanged(input) {
             return view;
         }
-        for stage in self.stages() {
+        let pipeline = if self.fused() {
+            if !input.is_ascii() {
+                return Projected::compact_normalized(self, input, buffer, &mut false);
+            }
+            self & super::ASCII_STAGES
+        } else {
+            self
+        };
+        for stage in pipeline.stages() {
             if let Some(next) = view.transform_with(stage, buffer) {
                 if matches!(view.text, Cow::Owned(_)) {
                     view.recycle(buffer);

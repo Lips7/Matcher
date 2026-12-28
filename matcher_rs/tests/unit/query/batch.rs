@@ -35,6 +35,7 @@ fn non_ascii_starts_skip_only_the_prefix_of_each_document() {
         matcher.batch_find_any(&docs),
         docs.map(|s| matcher.find_any(s))
     );
+    assert_eq!(matcher.batch_find(&docs), docs.map(|s| matcher.find(s)));
     assert_eq!(
         matcher.batch_find_all(&docs),
         docs.map(|s| matcher.find_all(s))
@@ -43,41 +44,6 @@ fn non_ascii_starts_skip_only_the_prefix_of_each_document() {
         matcher.batch_match_ids(&docs),
         docs.map(|s| matcher.match_ids(s))
     );
-
-    let many: Vec<_> = (0..150).map(|i| docs[i % docs.len()]).collect();
-    let mut ids = vec![u32::MAX];
-    let mut id_offsets = vec![usize::MAX];
-    matcher.batch_match_ids_into(&many, &mut ids, &mut id_offsets);
-    assert_eq!(id_offsets.len(), many.len() + 1);
-    assert_eq!(id_offsets[0], 0);
-    assert_eq!(id_offsets[many.len()], ids.len());
-    for (i, doc) in many.iter().enumerate() {
-        let mut actual = ids[id_offsets[i]..id_offsets[i + 1]].to_vec();
-        let mut expected = matcher.match_ids(doc);
-        actual.sort_unstable();
-        expected.sort_unstable();
-        assert_eq!(actual, expected, "row {i}");
-    }
-    let mut results = matcher.find_all("中文");
-    let mut offsets = vec![usize::MAX; 200];
-    for inputs in [&many[..], &many[..9], &[]] {
-        matcher.batch_find_all_into(inputs, &mut results, &mut offsets);
-        assert_eq!(offsets.len(), inputs.len() + 1);
-        assert_eq!(offsets[0], 0);
-        assert_eq!(offsets[inputs.len()], results.len());
-        for (i, doc) in inputs.iter().enumerate() {
-            let positions = |hits: &[crate::Match]| {
-                let mut hits: Vec<_> = hits.iter().map(|h| (h.id, h.start, h.end)).collect();
-                hits.sort_unstable();
-                hits
-            };
-            assert_eq!(
-                positions(&results[offsets[i]..offsets[i + 1]]),
-                positions(&matcher.find_all(doc)),
-                "row {i}"
-            );
-        }
-    }
 }
 
 #[test]
@@ -116,4 +82,44 @@ fn find_preserves_native_first_match_and_fallback() {
         .unwrap();
     let expected: Vec<_> = docs.iter().map(|doc| general.find_any(doc)).collect();
     assert_eq!(general.batch_find_any(&docs), expected);
+}
+
+#[test]
+fn batch_find_resolves_earlier_starts_and_shorter_ties_across_refills() {
+    let words = [
+        "b", "abcd", "pbcdef", "cd", "xy", "xyz", "yz", "猫犬", "犬", "q", "r", "s", "t", "u", "v",
+    ];
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, word)| {
+            b.add_literal(100 - i as u32, Transform::NONE, *word)
+        })
+        .build()
+        .unwrap();
+    assert!(
+        matcher
+            .compiled
+            .plain_rules()
+            .unwrap()
+            .batch_dfa()
+            .is_some()
+    );
+    let late = format!("{}abcd", ".".repeat(4092));
+    let mut sparse = ["abcd", "", &late, "xyz", &late, &late, "猫犬", &late];
+    for (replacement, full) in [("", false), ("b", true)] {
+        sparse[1] = replacement;
+        assert_eq!(
+            super::eligible::<4>(&sparse, &matcher.compiled).is_some(),
+            full
+        );
+        assert_eq!(matcher.batch_find(&sparse), sparse.map(|s| matcher.find(s)));
+    }
+    let docs = [
+        "abcd", "xyz", "", "犬", "猫犬", "...abcd", "abc", "pbcdef", &late, "..xyz", "abcd", "猫犬",
+    ];
+    for n in [7, 8, 9, docs.len()] {
+        let expected: Vec<_> = docs[..n].iter().map(|doc| matcher.find(doc)).collect();
+        assert_eq!(matcher.batch_find(&docs[..n]), expected);
+    }
 }

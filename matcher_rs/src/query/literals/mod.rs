@@ -58,11 +58,11 @@ impl Compiled {
         let rule_count = rules.len();
         let mut seen = Seen::new(rule_count, &mut bits.rules);
         let mut delivered = 0usize;
-        let mut groups = self.query_groups(text).peekable();
+        let mut groups = self.query_groups(text, None, false).peekable();
         while let Some(group) = groups.next() {
             let stream = group.exhaustive_stream(text, Goal::Ids, &mut groups);
             let (extra_rules, extra_facts) = match stream {
-                Stream::Pair(next, ..) => (next.rules.len(), next.fact_limits.len()),
+                Stream::Pair(next, ..) => (next.rules.len(), next.limits.len()),
                 _ => (0, 0),
             };
             // Another view may already have proved some of these rules.
@@ -95,7 +95,7 @@ impl Compiled {
                 },
             ) {
                 // Fact slots are local to a group, even for a fused scan.
-                let base = group.fact_limits.len();
+                let base = group.limits.len();
                 let mut facts = Seen::new(base + extra_facts, &mut bits.facts);
                 let mut visit = |hit: LiteralHit<'_>, offset: usize| {
                     if hit.fact.is_none_or(|id| facts.insert(offset + id)) {
@@ -146,7 +146,7 @@ impl Group {
         let mut scan = |input: &str| {
             self.search_pipeline(input)
                 .with_literal_view(input, |view| {
-                    self.visit_literal_hits::<true, _>(view, |hit, _| visit(hit))
+                    self.scan_patterns(view, |pattern, _| visit(self.literal_hit(pattern)))
                 })
         };
         // Only a complete set of proofs can stop at the cut: a match may span it.
@@ -160,15 +160,29 @@ impl Group {
         let _ = scan(text);
     }
 
+    pub(super) fn distinct_literals<B>(
+        &self,
+        text: &str,
+        seen: &mut Seen<'_>,
+        mut record: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        self.scan_patterns(text, |pattern, span| {
+            if seen.insert(pattern) {
+                record(pattern, span)
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+    }
+
     // Enumerate exact hits without applying guards. The compiler must
     // prove that all subscribers have one unconditional positive segment.
     #[inline]
-    pub(super) fn visit_literal_hits<const ALL: bool, B>(
+    fn scan_patterns<B>(
         &self,
         text: &str,
-        mut on_hit: impl FnMut(LiteralHit<'_>, Range<usize>) -> ControlFlow<B>,
+        mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        let mut visit = |pattern: usize, span| on_hit(self.literal_hit(pattern), span);
         if let Some(tokens) = self.romanized_tokens() {
             // A mapped scalar separates ASCII runs. Merge in source order
             // so the first proof of a shared posting remains authoritative.
@@ -188,10 +202,8 @@ impl Group {
             self.index.group_hits(&text[from..], |id, r| {
                 visit(id, from + r.start..from + r.end)
             })
-        } else if ALL {
-            self.index.group_hits(text, visit)
         } else {
-            self.index.occurrences(text, visit)
+            self.index.group_hits(text, visit)
         }
     }
 }

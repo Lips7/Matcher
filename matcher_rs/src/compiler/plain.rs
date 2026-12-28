@@ -2,40 +2,42 @@ use super::{Compiled, EvaluationPlan, ExistencePlan, RuleSpec, RuleStore};
 use crate::search::{Patterns, PrefixIndex, SplitIndex, alphabet_boundary};
 use crate::{MatcherError, RuleId, RuleKind, search::Index, views::Transform};
 
+#[derive(Clone, Copy)]
+pub(crate) enum WindowGoal {
+    Any,
+    First,
+    All,
+}
+
 pub(crate) enum PlainIndex {
     Split(Box<SplitIndex>),
     Prefix(Box<PrefixIndex>),
+    Small(Box<crate::search::Filter>),
     Search {
         index: Box<Index>,
         ascii: Option<Box<Index>>,
-        early: Option<Box<crate::search::EarlyIndex>>,
     },
 }
 
 impl PlainIndex {
-    fn build(words: &mut [&str]) -> Result<(Self, usize), MatcherError> {
+    fn build(words: &[&str]) -> Result<Self, MatcherError> {
         if let Some(prefix) = PrefixIndex::build(words) {
-            return Ok((Self::Prefix(prefix), 0));
+            return Ok(Self::Prefix(prefix));
         }
         // A split index and an auxiliary ASCII scanner need the same proof.
-        // Check the sorted dictionary once, before any prefilter seed swap.
         let boundary = alphabet_boundary(words);
         if let Some(at) = boundary
             && let Some(split) = SplitIndex::build(words, at)
         {
-            return Ok((Self::Split(split), 0));
+            return Ok(Self::Split(split));
         }
-        let (index, seed) = Index::build_plain(words)?;
+        let index = Index::build(words, false)?;
+        let index = match crate::search::Filter::build(words, Box::new(index)) {
+            Ok(filter) => return Ok(Self::Small(filter)),
+            Err(index) => index,
+        };
         let ascii = boundary.and_then(|at| index.ascii_lanes(&words[..at]));
-        let early = crate::search::EarlyIndex::build(&index, words, seed);
-        Ok((
-            Self::Search {
-                index: Box::new(index),
-                ascii,
-                early,
-            },
-            seed,
-        ))
+        Ok(Self::Search { index, ascii })
     }
 }
 
@@ -46,6 +48,7 @@ pub(crate) struct Derived {
 }
 
 pub(crate) struct PackedRules {
+    windows: Option<Box<crate::search::Windows>>,
     pub(crate) derived: Vec<Derived>,
     pub(crate) heads: Vec<u32>,
     pub(crate) scan: PlainIndex,
@@ -54,7 +57,7 @@ pub(crate) struct PackedRules {
     pub(super) covered: bool,
     text: String,
     ids: Vec<RuleId>,
-    pub(super) by_id: Box<[u32]>,
+    by_id: Box<[u32]>,
     literals: Vec<u64>,
     ends: Vec<u32>,
 }
@@ -74,18 +77,25 @@ impl PackedRules {
         mut derived: Vec<Derived>,
     ) -> Result<Self, MatcherError> {
         let patterns = specs.len() - derived.len();
-        let mut literals: Vec<_> = specs[..patterns].iter().map(|s| s.text.as_ref()).collect();
-        let (scan, seed) = PlainIndex::build(&mut literals)?;
-        // Match the scanner's pattern order in both storage and derived rules.
-        if seed != 0 {
-            specs.swap(0, seed);
-            for term in derived.iter_mut().flat_map(|d| &mut d.terms) {
-                if *term == 0 {
-                    *term = seed as u32;
-                } else if *term == seed as u32 {
-                    *term = 0;
+        let literals: Vec<_> = specs[..patterns].iter().map(|s| s.text.as_ref()).collect();
+        let mut scan = PlainIndex::build(&literals)?;
+        let windows = if derived.is_empty() {
+            match &scan {
+                PlainIndex::Search { index, .. } if index.dfa().is_some() => {
+                    crate::search::Windows::build(&literals, Some(index))
                 }
+                PlainIndex::Split(_) => crate::search::Windows::build(&literals, None),
+                _ => None,
             }
+            .map(Box::new)
+        } else {
+            None
+        };
+        // A split dictionary needs only one scanner spanning both alphabets.
+        if windows.is_none()
+            && let PlainIndex::Split(split) = &mut scan
+        {
+            split.joined = Index::lane_dfa(&literals);
         }
         // Nominate each rule from its least shared positive term. Reuse
         // the frequency table as one-based posting heads.
@@ -111,13 +121,12 @@ impl PackedRules {
         let mut text = String::with_capacity(bytes as usize);
         let mut ids =
             Vec::with_capacity(specs.len() + remainder.as_ref().map_or(0, |m| m.rule_count()));
-        let mut literals = Vec::new();
+        let mut literals = vec![0u64; specs.len().div_ceil(64)];
         let mut ends = Vec::with_capacity(specs.len());
         for spec in specs {
             text.push_str(&spec.text);
             if spec.kind == RuleKind::Literal {
                 let word = ids.len() / 64;
-                literals.resize(word + 1, 0);
                 literals[word] |= 1 << (ids.len() % 64);
             }
             ids.push(spec.id);
@@ -128,20 +137,18 @@ impl PackedRules {
         if let Some(extra) = &remainder {
             ids.extend(extra.general_rules().iter().map(super::CompiledRule::id));
         }
-        // Packed pattern order differs from the public ID order.
-        let mut by_id: Vec<_> = (0..ids.len()).map(|i| i as u32).collect();
-        by_id.sort_unstable_by_key(|&i| ids[i as usize]);
         Ok(Self {
             scan,
             heads,
             derived,
             remainder,
             covered,
-            by_id: by_id.into_boxed_slice(),
+            by_id: id_order(&ids),
             text,
             ids,
             literals,
             ends,
+            windows,
         })
     }
 
@@ -162,12 +169,30 @@ impl PackedRules {
         }
     }
 
+    #[inline(always)]
+    pub(crate) fn windows(&self, text: &str, goal: WindowGoal) -> Option<&crate::search::Windows> {
+        let windows = self.windows.as_deref()?;
+        // Any witness can race six lanes. Ordered and exhaustive queries
+        // benefit from selective anchors even when the text is long.
+        if let PlainIndex::Search { index, .. } = &self.scan {
+            let long = text.len() >= crate::search::MIN_BLOCK_BYTES;
+            if long && matches!(goal, WindowGoal::All) && !windows.vectorized() {
+                return None;
+            }
+            if !index.prefer_windows(text, long && matches!(goal, WindowGoal::Any)) {
+                return None;
+            }
+        }
+        Some(windows)
+    }
+
     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
         if self.remainder.is_some() || !self.derived.is_empty() {
             return None;
         }
         match &self.scan {
             PlainIndex::Prefix(_) => None,
+            PlainIndex::Small(f) => f.index.batch_dfa(),
             PlainIndex::Split(s) => s.joined.as_ref()?.batch_dfa(),
             PlainIndex::Search { index, .. } => index.batch_dfa(),
         }
@@ -189,7 +214,19 @@ impl PackedRules {
         self.ids[index]
     }
 
+    pub(super) fn rule_count(&self) -> usize {
+        self.ids.len()
+    }
+
+    #[cfg(any(feature = "serde", test))]
+    pub(super) fn ordered_index(&self, i: usize) -> usize {
+        self.by_id.get(i).map_or(i, |&n| n as usize)
+    }
+
     pub(super) fn index_of(&self, id: RuleId) -> Option<usize> {
+        if self.by_id.is_empty() {
+            return self.ids.binary_search(&id).ok();
+        }
         let at = self
             .by_id
             .binary_search_by_key(&id, |&i| self.id(i as usize))
@@ -237,7 +274,12 @@ enum Exception {
 // the proof. Derivation also needs exact, single-occurrence terms and
 // every veto in the main index. Check both conditions in one traversal.
 fn classify(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Exception {
-    let Ok(segments) = crate::syntax::parse(spec.kind, &spec.text, Transform::NONE) else {
+    let mut segments = Vec::new();
+    let mut parser = crate::syntax::Parser::default();
+    if parser
+        .parse(spec.kind, &spec.text, Transform::NONE, &mut segments)
+        .is_err()
+    {
         return Exception::Uncovered;
     };
     let mut terms = Vec::with_capacity(segments.len());
@@ -245,7 +287,7 @@ fn classify(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Exception {
     let mut derivable = true;
     for segment in segments {
         derivable &= segment.threshold == 1 && segment.alternatives.len() == 1;
-        for term in segment.alternatives {
+        for term in &*segment.alternatives {
             let index = main.binary_search_by(|p| p.text.as_ref().cmp(&term.literal));
             if !segment.negative {
                 if !index.is_ok_and(|i| main[i].id < spec.id) {
@@ -270,6 +312,41 @@ fn classify(spec: &RuleSpec<'_>, main: &[RuleSpec<'_>]) -> Exception {
         terms: terms.into_boxed_slice(),
         positive,
     })
+}
+
+// Packed IDs are unique but follow scanner order. Invert a contiguous
+// range directly, including ranges that start at a nonzero ID.
+fn id_order(ids: &[u32]) -> Box<[u32]> {
+    if ids.is_sorted() {
+        return Box::default();
+    }
+    let mut order: Box<[_]> = (0..ids.len() as u32).collect();
+    let lo = *ids.iter().min().unwrap();
+    let hi = *ids.iter().max().unwrap();
+    if (hi - lo) as usize == ids.len() - 1 {
+        for (i, &id) in ids.iter().enumerate() {
+            order[(id - lo) as usize] = i as u32;
+        }
+    } else {
+        order.sort_unstable_by_key(|&i| ids[i as usize]);
+    }
+    order
+}
+
+// Keep the lowest ID for each pattern and move duplicates to the suffix.
+fn unique_patterns(specs: &mut [RuleSpec<'_>]) -> usize {
+    if specs.is_sorted_by(|a, b| a.text < b.text) {
+        return specs.len();
+    }
+    specs.sort_unstable_by(|a, b| a.text.cmp(&b.text).then_with(|| a.id.cmp(&b.id)));
+    let mut unique = 1;
+    for i in 1..specs.len() {
+        if specs[unique - 1].text != specs[i].text {
+            specs.swap(unique, i);
+            unique += 1;
+        }
+    }
+    unique
 }
 
 pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled>, MatcherError> {
@@ -298,14 +375,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
         n -= 1;
         specs.swap(i, n);
     }
-    specs[..n].sort_unstable_by(|a, b| a.text.cmp(&b.text).then_with(|| a.id.cmp(&b.id)));
-    let mut unique = 1;
-    for i in 1..n {
-        if specs[unique - 1].text != specs[i].text {
-            specs.swap(unique, i);
-            unique += 1;
-        }
-    }
+    let unique = unique_patterns(&mut specs[..n]);
     let scan_budget = specs.len() / 512;
     let (main, extra) = specs.split_at_mut(unique);
     if extra.len() > budget {
@@ -361,9 +431,9 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
     Ok(Some(Compiled {
         rules: RuleStore::Plain(packed),
         input: super::InputPlan::Separate,
+        facts: Default::default(),
         groups: Vec::new(),
         existence_plan: ExistencePlan::OriginalLiteral,
-        has_shared_facts: false,
         evaluation_plan: EvaluationPlan::Literals,
         shared_prefixes: Default::default(),
     }))

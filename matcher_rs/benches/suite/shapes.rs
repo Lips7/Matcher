@@ -40,19 +40,51 @@ pub(super) fn run(runner: &Runner) {
         } else {
             format!("{filler} {target}")
         };
-        let (matcher, ns, digest) = runner.build_timed(Dictionary {
-            kind: RuleKind::Literal,
-            rules: &rules,
-        });
-        let hits = matcher.match_ids(&input);
-        match position {
-            "early" => assert_eq!(hits.clone(), [0]),
-            "late" => assert_eq!(hits.clone(), [(size - 1) as u32]),
-            _ => assert!(hits.is_empty()),
-        }
-        let docs = [input.as_str()];
-        let proof = Runner::validate(&matcher, &docs, digest);
-        runner.build_row("literal-shape", &case, ns, proof);
-        runner.serial("literal-shape", &case, &matcher, &docs, proof);
+        let expected = match position {
+            "early" => Some(0),
+            "late" => Some((size - 1) as u32),
+            _ => None,
+        };
+        measure(runner, &case, &rules, &input, expected);
     }
+
+    if matches!(runner.coverage(), Tier::Full) {
+        // Distinguish a rare shared prefix from a frequent prefix with
+        // few full matches. The same dictionary must handle both.
+        for (case, prefix, filler) in [
+            ("scattered-32", "", "reading a message "),
+            ("shared-32", "customer-", "account updated "),
+            ("shared-32-near", "customer-", "customer-other "),
+        ] {
+            if !runner.selected("literal-shape", case) {
+                continue;
+            }
+            let rules: Vec<_> = (0..32u32)
+                .map(|id| {
+                    let key = id.wrapping_mul(0x9e37_79b9);
+                    (Transform::NONE, id, format!("{prefix}{key:08x}"))
+                })
+                .collect();
+            let input = format!("{}{}", filler.repeat(512), rules[31].2);
+            measure(runner, case, &rules, &input, Some(31));
+        }
+    }
+}
+
+fn measure(
+    runner: &Runner,
+    case: &str,
+    rules: &[(Transform, u32, String)],
+    input: &str,
+    expected: Option<u32>,
+) {
+    let (matcher, ns, digest) = runner.build_timed(Dictionary {
+        kind: RuleKind::Literal,
+        rules,
+    });
+    assert_eq!(matcher.match_ids(input), expected.as_slice());
+    let docs = [input];
+    let proof = Runner::validate(&matcher, &docs, digest);
+    runner.build_row("literal-shape", case, ns, proof);
+    runner.serial("literal-shape", case, &matcher, &docs, proof);
 }

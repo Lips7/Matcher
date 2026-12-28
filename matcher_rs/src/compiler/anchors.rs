@@ -1,4 +1,4 @@
-use super::{Group, LocalRuleIndex};
+use super::{CompiledSegment, LocalRuleIndex, Subscriber};
 use crate::syntax::UNCONDITIONAL;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -6,7 +6,7 @@ pub(crate) struct AnchorPlan {
     pub(crate) early_witness: bool,
     terms: Vec<usize>,
     pub(crate) checks: Vec<(usize, Box<str>)>,
-    pub(crate) thresholds: Vec<usize>,
+    pub(crate) thresholds: Vec<u32>,
     rule_offsets: Vec<usize>,
     anchor_offsets: Vec<usize>,
     anchor_rules: Vec<LocalRuleIndex>,
@@ -23,22 +23,27 @@ impl AnchorPlan {
     }
 }
 
-impl Group {
-    pub(super) fn anchor_plan(&self, parsed: &[Vec<crate::syntax::Segment>]) -> Option<AnchorPlan> {
-        let max_fanout = self.dispatch.iter().map(|range| range.len()).max()?;
+impl AnchorPlan {
+    pub(super) fn build(
+        rule_count: usize,
+        segments: &[CompiledSegment],
+        postings: &[(&str, Subscriber)],
+        distinct: usize,
+        max_fanout: usize,
+    ) -> Option<Self> {
+        let anchor_limit = max_fanout / 4;
         // Every segment owns at least one posting. Anchors need exactly one.
-        if max_fanout < 8 || self.subscribers.len() != self.segments.len() {
+        if anchor_limit == 0 || postings.len() != segments.len() {
             return None;
         }
-        let mut terms = vec![usize::MAX; self.segments.len()];
-        let mut thresholds = Vec::with_capacity(self.dispatch.len());
-        let mut frequency = vec![0usize; self.dispatch.len()];
-        for (term, range) in self.dispatch.iter().enumerate() {
-            let threshold = self.segments[self.subscribers[range.start].target].threshold;
+        let mut terms = vec![usize::MAX; segments.len()];
+        let mut thresholds = Vec::with_capacity(distinct);
+        let mut frequency = vec![0usize; distinct];
+        for (term, row) in postings.chunk_by(|a, b| a.0 == b.0).enumerate() {
+            let threshold = segments[row[0].1.target].threshold;
             thresholds.push(threshold);
-            for posting in &self.subscribers[range.clone()] {
-                let segment = &self.segments[posting.target];
-                debug_assert!(segment.canonical_id.is_none());
+            for &(_, posting) in row {
+                let segment = &segments[posting.target];
                 if posting.guard != UNCONDITIONAL || segment.threshold != threshold {
                     return None;
                 }
@@ -49,10 +54,10 @@ impl Group {
             }
         }
         // Segments are constructed in local-rule order, positive before veto.
-        let mut rule_offsets = Vec::with_capacity(self.rules.len() + 1);
+        let mut rule_offsets = Vec::with_capacity(rule_count + 1);
         rule_offsets.push(0);
-        let mut anchor_offsets = vec![0usize; self.dispatch.len() + 1];
-        for segments in self.segments.chunk_by(|a, b| a.local_rule == b.local_rule) {
+        let mut anchor_offsets = vec![0usize; distinct + 1];
+        for segments in segments.chunk_by(|a, b| a.local_rule == b.local_rule) {
             let start = *rule_offsets.last()?;
             rule_offsets.push(start + segments.len());
             let positive = segments.iter().take_while(|s| !s.negative).count();
@@ -61,7 +66,7 @@ impl Group {
             terms.swap(start, anchor);
             let term = terms[start];
             anchor_offsets[term + 1] += 1;
-            if anchor_offsets[term + 1] > max_fanout / 4 {
+            if anchor_offsets[term + 1] > anchor_limit {
                 return None;
             }
         }
@@ -69,8 +74,8 @@ impl Group {
             anchor_offsets[i] += anchor_offsets[i - 1];
         }
         let mut next = frequency;
-        next.copy_from_slice(&anchor_offsets[..self.dispatch.len()]);
-        let mut anchor_rules = vec![LocalRuleIndex(0); self.rules.len()];
+        next.copy_from_slice(&anchor_offsets[..distinct]);
+        let mut anchor_rules = vec![LocalRuleIndex(0); rule_count];
         let mut early_witness = false;
         for (id, offsets) in rule_offsets.windows(2).enumerate() {
             let term = terms[offsets[0]];
@@ -83,30 +88,8 @@ impl Group {
             }
             next[term] += 1;
         }
-        // Retain only a small shared vocabulary of secondary conditions.
-        // On a folded scanner the view may not contain the literal bytes.
-        let mut checks = Vec::new();
-        if !self.ascii_folded {
-            'rules: for offsets in rule_offsets.windows(2) {
-                for &term in &terms[offsets[0] + 1..offsets[1]] {
-                    if checks.iter().any(|&(id, _)| id == term) {
-                        continue;
-                    }
-                    if checks.len() == AnchorPlan::MAX_CHECKS || thresholds[term] != 1 {
-                        checks.clear();
-                        break 'rules;
-                    }
-                    let segment = self.subscribers[self.dispatch[term].start].target;
-                    let local = self.segments[segment].local_rule;
-                    let word = &parsed[self.rule_index(local).0][segment - rule_offsets[local.0]]
-                        .alternatives[0]
-                        .literal;
-                    checks.push((term, Box::from(word.as_str())));
-                }
-            }
-        }
         Some(AnchorPlan {
-            checks,
+            checks: Vec::new(),
             early_witness,
             terms,
             thresholds,
@@ -114,6 +97,21 @@ impl Group {
             anchor_offsets,
             anchor_rules,
         })
+    }
+    // Prefix verification is useful only with a small shared vocabulary.
+    pub(super) fn build_checks(&mut self, literals: &[&str]) {
+        for offsets in self.rule_offsets.windows(2) {
+            for &term in &self.terms[offsets[0] + 1..offsets[1]] {
+                if self.checks.iter().any(|&(id, _)| id == term) {
+                    continue;
+                }
+                if self.checks.len() == Self::MAX_CHECKS || self.thresholds[term] != 1 {
+                    self.checks.clear();
+                    return;
+                }
+                self.checks.push((term, Box::from(literals[term])));
+            }
+        }
     }
 }
 

@@ -1,68 +1,86 @@
 //! General rule evaluation for witnesses and IDs.
-use super::{Scratch, contains_veto, raw_threshold, raw_threshold_range, scratch::Count};
-use crate::{RuleId, compiler::Compiled, syntax::boundary::BOTH_EDGES};
+use super::{Scratch, Seen, stream::Goal};
+use crate::{
+    RuleId,
+    compiler::{Compiled, Group},
+    syntax::boundary::BOTH_EDGES,
+};
 use std::ops::ControlFlow;
 
-// Query intent is independent of whether views and term counts are shared.
-pub(super) trait QueryMode {
-    const WITNESS: bool = false;
-    const DIRECT: bool = false;
-}
-
-struct Witness;
-struct Collect;
-struct Direct;
-
-impl QueryMode for Witness {
-    const WITNESS: bool = true;
-}
-
-impl QueryMode for Collect {}
-
-impl QueryMode for Direct {
-    const DIRECT: bool = true;
+fn mask_rules(group: &Group, mut proved: u64) -> impl Iterator<Item = usize> + '_ {
+    std::iter::from_fn(move || {
+        if proved == 0 {
+            return None;
+        }
+        let global = group.rules[proved.trailing_zeros() as usize];
+        proved &= proved - 1;
+        Some(global.0)
+    })
 }
 
 impl Compiled {
-    fn matches<'a, 's>(&'a self, scratch: &'s Scratch) -> impl Iterator<Item = RuleId> + 's
-    where
-        'a: 's,
-    {
+    // A single self-contained mask needs no shared views, fact lists
+    // or reset of the general evaluator.
+    #[inline]
+    fn mask_ids(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        witness: bool,
+    ) -> Option<impl Iterator<Item = RuleId> + '_> {
+        let [group] = self.groups.as_slice() else {
+            return None;
+        };
+        let masks = group.local_masks()?;
+        let buffer = &mut scratch.projection.text;
+        let view = group.search_pipeline(text).apply_with(text, buffer);
+        let proved = masks.prove(&group.index, &view, witness);
+        buffer.recycle(view);
         let rules = self.general_rules();
-        scratch
-            .candidates
-            .iter()
-            .copied()
-            .filter(|&idx| self.final_candidates() || !scratch.is_vetoed(idx.0))
-            .map(|idx| rules[idx.0].id())
+        Some(mask_rules(group, proved).map(move |id| rules[id].id()))
     }
 
     pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
         let rules = self.general_rules();
-        if let Some(group) = self.direct_majority_identity(text) {
-            let pattern = group.index.first_pattern(text)?;
-            if let Some(id) = group.direct_hit(pattern) {
+        if let Some(group) = self.direct_majority() {
+            // A direct raw hit survives scalar transforms if the dictionary
+            // is stable. Only a complete identity scan may prove absence.
+            let hit = if group.stable_terms {
+                let end = text.floor_char_boundary(2 * crate::search::MAX_OVERLAP_PATTERN);
+                if end == text.len()
+                    && let Some(masks) = group.local_masks()
+                {
+                    let bits = masks.stable_witness(group, text, &mut scratch.projection.text);
+                    return mask_rules(group, bits).next().map(|id| rules[id].id());
+                }
+                group.index.first_pattern(&text[..end])
+            } else if group.search_pipeline(text) == crate::views::Transform::NONE {
+                Some(group.index.first_pattern(text)?)
+            } else {
+                None
+            };
+            if let Some(id) = hit.and_then(|pattern| group.direct_hit(&self.facts, pattern)) {
                 return Some(rules[id.0].id());
             }
         }
-        if let ControlFlow::Break(witness) = self.search::<Witness>(text, scratch) {
+        if let Some(mut ids) = self.mask_ids(text, scratch, true) {
+            return ids.next();
+        }
+        if let ControlFlow::Break(witness) = self.search(text, scratch, None) {
             return Some(rules[witness].id());
         }
-        scratch
-            .candidates
-            .iter()
-            .copied()
-            .find(|&idx| !scratch.is_vetoed(idx.0))
-            .map(|idx| rules[idx.0].id())
+        scratch.ids.matches(self).next().map(|rule| rule.id())
     }
 
     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
+        if let Some(ids) = self.mask_ids(text, scratch, false) {
+            output.extend(ids);
+            return;
+        }
         let rules = self.general_rules();
-        if let [group] = self.groups.as_slice()
-            && let Some(threshold) = raw_threshold(group)
-        {
-            if raw_threshold_range(group, text, threshold).is_some() {
-                output.push(rules[group.rules[0].0].id());
+        if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+            if let Some(hit) = hit {
+                output.push(hit.id);
             }
             return;
         }
@@ -88,118 +106,42 @@ impl Compiled {
             );
             return;
         }
-        // Block scans report unordered pattern IDs. Keep tentative results
-        // private until every hit is direct. A fallback starts a fresh epoch.
-        if text.len() >= crate::search::MIN_BLOCK_BYTES
-            && let Some(group) = self.direct_majority_identity(text)
-            && let Some(blocks) = group.index.plain_blocks(text)
-        {
-            scratch.start();
-            if group.visit_direct_ids(blocks, |id| scratch.proof(id)) {
-                output.extend(self.matches(scratch));
-                return;
-            }
-        }
-        let _ = self.search::<Collect>(text, scratch);
-        output.extend(self.matches(scratch));
+        let _ = self.search(text, scratch, Some(output));
+        output.extend(scratch.ids.matches(self).map(|rule| rule.id()));
     }
 
-    fn search<Q: QueryMode>(&self, text: &str, scratch: &mut Scratch) -> ControlFlow<usize> {
-        if let Some(plan) = self.rule_masks() {
-            // The masks already resolve every veto. No result slots or
-            // per-view counters are needed, even for exhaustive queries.
-            scratch.candidates.clear();
-            return self.search_masked::<Q>(text, scratch, &self.groups[0], plan);
-        }
-        if let Some(plan) = self.anchor_plan() {
-            // Every nomination is fully verified before it becomes a result.
-            scratch.candidates.clear();
-            scratch.anchors.clear();
-            for (group, plan) in self.groups.iter().zip(plan) {
-                self.search_anchors::<Q>(text, scratch, group, plan)?;
-            }
+    // A missing output buffer requests one conclusive witness. Masks and
+    // anchors resolve their own vetoes and never share rules with other views.
+    fn search(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        mut output: Option<&mut Vec<RuleId>>,
+    ) -> ControlFlow<usize> {
+        scratch.start();
+        let witness = output.is_none();
+        let goal = if witness { Goal::Witness } else { Goal::Ids };
+        if self.joined_proofs(text, scratch, goal)? {
             return ControlFlow::Continue(());
         }
-        scratch.start();
-        if let Some(veto) = self.deferred_veto(text) {
-            // The direct evaluator stops on the sole positive proof. Check
-            // the whole document before allowing that candidate to escape.
-            let proof = self.search_views::<Direct, false, false>(text, scratch, &mut Vec::new());
-            if proof.is_break() && contains_veto(text, veto) {
-                scratch.candidates.clear();
-                return ControlFlow::Continue(());
-            }
-            return proof;
-        }
-        const MIN_FACT_INPUT: usize = 64;
-        if !self.has_shared_facts || text.len() < MIN_FACT_INPUT {
-            return self.search_inner::<Q, false>(text, scratch, &mut Vec::new());
-        }
-        let mut facts = std::mem::take(&mut scratch.facts);
-        let result = self.search_inner::<Q, true>(text, scratch, &mut facts);
-        scratch.facts = facts;
-        result
-    }
-
-    fn search_masked<Q: QueryMode>(
-        &self,
-        text: &str,
-        scratch: &mut Scratch,
-        group: &crate::compiler::Group,
-        plan: &crate::compiler::RuleMasks,
-    ) -> ControlFlow<usize> {
-        let view = group
-            .search_pipeline(text)
-            .apply_with(text, &mut scratch.projection.text);
-        let mut proved = plan.prove(&group.index, &view, Q::WITNESS);
-        scratch.projection.text.recycle(view);
-        if Q::WITNESS && proved != 0 {
-            return ControlFlow::Break(group.rules[proved.trailing_zeros() as usize].0);
-        }
-        while proved != 0 {
-            scratch
-                .candidates
-                .push(group.rules[proved.trailing_zeros() as usize]);
-            proved &= proved - 1;
-        }
-        ControlFlow::Continue(())
-    }
-
-    fn search_inner<Q: QueryMode, const FACTS: bool>(
-        &self,
-        text: &str,
-        scratch: &mut Scratch,
-        facts: &mut Vec<Count>,
-    ) -> ControlFlow<usize> {
-        if !Q::WITNESS && self.direct_proofs() {
-            // One view and no vetoes: each completed rule can be recorded once.
-            self.search_views::<Direct, FACTS, false>(text, scratch, facts)
-        } else if self.shared_prefixes.is_empty() {
-            self.search_views::<Q, FACTS, false>(text, scratch, facts)
-        } else {
-            self.search_views::<Q, FACTS, true>(text, scratch, facts)
-        }
-    }
-
-    fn search_views<Q: QueryMode, const FACTS: bool, const SHARED: bool>(
-        &self,
-        text: &str,
-        scratch: &mut Scratch,
-        facts: &mut Vec<Count>,
-    ) -> ControlFlow<usize> {
+        let veto = self.deferred_veto(text);
         let rules = self.general_rules();
-        let mut shared = SHARED.then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
+
+        let mut shared = (!self.shared_prefixes.is_empty())
+            .then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
-        for group in self.query_groups_with_mask(text, mask) {
-            if let Some(masks) = group.local_masks() {
-                self.search_masked::<Q>(text, scratch, group, masks)?;
-                continue;
+        let groups = self.remaining_groups(text, mask, witness, |group, covers| {
+            let view = group
+                .pipeline
+                .compact_text(text, &mut scratch.projection.text, covers);
+            if !view.is_empty() {
+                let result = self.expression_ids(group, text, &view, scratch, false, false);
+                debug_assert!(result.is_continue());
             }
-            if let Some(plan) = group.local_anchors() {
-                self.search_anchors::<Q>(text, scratch, group, plan)?;
-                continue;
-            }
-            let pipeline = group.search_pipeline(text);
+            scratch.projection.text.recycle(view);
+        });
+        for group in Self::active_groups(groups, text, mask) {
+            let pipeline = group.pipeline_for(text, mask);
             let view = match &mut shared {
                 Some(shared) => shared.apply(pipeline, &mut scratch.projection.text),
                 None => pipeline.apply_with(text, &mut scratch.projection.text),
@@ -208,75 +150,115 @@ impl Compiled {
                 scratch.projection.text.recycle(view);
                 continue;
             }
-            let epoch = if !FACTS || group.fact_limits.is_empty() {
-                None
-            } else {
-                Some(scratch.begin_facts(facts, group.fact_limits.len()))
-            };
-            if !Q::DIRECT && group.literal_only() {
-                let result = if Q::WITNESS {
-                    group
-                        .any_literal_rule(&view)
-                        .map_or(ControlFlow::Continue(()), ControlFlow::Break)
-                } else {
-                    group.visit_literal_hits::<true, _>(&view, |hit, _| {
-                        if let (Some(epoch), Some(id)) = (epoch, hit.fact)
-                            && !facts[id].increment_until(epoch, 1)
-                        {
-                            return ControlFlow::Continue(());
-                        }
-                        for id in hit.rules() {
-                            scratch.proof(id);
-                        }
-                        ControlFlow::Continue(())
-                    })
-                };
+            if let Some(masks) = group.local_masks() {
+                let proved = masks.prove(&group.index, &view, witness);
+                scratch.projection.text.recycle(view);
+                for global in mask_rules(group, proved) {
+                    let Some(output) = &mut output else {
+                        return ControlFlow::Break(global);
+                    };
+                    output.push(rules[global].id());
+                }
+                continue;
+            }
+            if let Some(plan) = group.local_anchors() {
+                let result =
+                    self.search_anchors(&view, scratch, group, plan, output.as_deref_mut());
                 scratch.projection.text.recycle(view);
                 result?;
                 continue;
             }
-            scratch.view(group);
-            let update = |segment_id: crate::compiler::SegmentIndex, _: &std::ops::Range<usize>| {
-                let segment = group.segment(segment_id);
-                let global = group.rule_index(segment.local_rule);
-                if segment.negative {
-                    scratch.record_veto(segment_id, segment.threshold, global);
-                    return ControlFlow::Continue(());
-                }
-                if !scratch.segments[segment_id.0]
-                    .increment_until(scratch.view_epoch, segment.threshold)
-                {
-                    return ControlFlow::Continue(());
-                }
-                let proved = scratch.positive_proof(segment, global, rules[global.0].positive);
-                if !proved {
-                    return ControlFlow::Continue(());
-                }
-                if Q::WITNESS && !rules[global.0].has_negative {
-                    return ControlFlow::Break(global.0);
-                }
-                if Q::DIRECT {
-                    scratch.candidates.push(global);
-                    if scratch.candidates.len() == rules.len() {
-                        return ControlFlow::Break(global.0);
-                    }
+            let result = if group.literal_only() {
+                if witness {
+                    group
+                        .any_literal_rule(&view)
+                        .map_or(ControlFlow::Continue(()), ControlFlow::Break)
                 } else {
-                    scratch.proof(global);
+                    let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
+                    group.distinct_literals(&view, &mut seen, |pattern, _| {
+                        for id in group.pattern_rules(pattern) {
+                            scratch
+                                .ids
+                                .notify(self, self.facts.literal(rules, id.0), false)?;
+                        }
+                        ControlFlow::Continue(())
+                    })
                 }
-                ControlFlow::Continue(())
-            };
-            let result = if let Some(epoch) = epoch {
-                group.visit_facts(
-                    &view,
-                    |idx, limit| facts[idx].already_saturated(epoch, limit),
-                    update,
-                )
             } else {
-                group.visit(&view, update)
+                self.expression_ids(group, text, &view, scratch, witness, veto.is_some())
             };
             scratch.projection.text.recycle(view);
+            if result.is_break()
+                && let Some(needle) = veto
+            {
+                if super::contains_veto(text, needle) {
+                    scratch.ids.clear();
+                    return ControlFlow::Continue(());
+                }
+                if !witness {
+                    return ControlFlow::Continue(());
+                }
+            }
             result?;
         }
         ControlFlow::Continue(())
+    }
+
+    pub(super) fn presence_ids(
+        &self,
+        group: &Group,
+        view: &str,
+        scratch: &mut Scratch,
+        witness: bool,
+    ) -> ControlFlow<usize> {
+        let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
+        group.index.group_ids(view, witness, |pattern| {
+            if seen.insert(pattern) {
+                for entry in &*group.targets[pattern] {
+                    scratch.ids.notify(self, entry.fact, witness)?;
+                }
+            }
+            ControlFlow::Continue(())
+        })
+    }
+
+    fn expression_ids(
+        &self,
+        group: &Group,
+        source: &str,
+        view: &str,
+        scratch: &mut Scratch,
+        witness: bool,
+        defer_veto: bool,
+    ) -> ControlFlow<usize> {
+        // Presence ignores order and multiplicity. Only counts and guards
+        // require an ordered scan with endpoint information.
+        if group.presence_only && !defer_veto {
+            return self.presence_ids(group, view, scratch, witness);
+        }
+        let routes = scratch.begin_group(group, source.len());
+        let mut remaining = group.distinct_conditions - usize::from(defer_veto);
+        group
+            .index
+            .evidence(view, witness || defer_veto, |pattern, span| {
+                if routes != 0 && scratch.saturated(group, pattern) {
+                    return ControlFlow::Continue(());
+                }
+                group.dispatch(view, pattern, &span, |target| {
+                    if defer_veto && target.negative {
+                        return ControlFlow::Break(0);
+                    }
+                    if scratch.count(target.fact, target.threshold) {
+                        scratch.ids.notify(self, target.fact, witness)?;
+                        if defer_veto {
+                            remaining -= 1;
+                            if remaining == 0 {
+                                return ControlFlow::Break(0);
+                            }
+                        }
+                    }
+                    ControlFlow::Continue(())
+                })
+            })
     }
 }

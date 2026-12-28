@@ -209,9 +209,7 @@ fn long_block_hits_and_late_conditions_preserve_all_batch_rows() {
         let veto = format!("{mixed} veto");
         let rejected = format!("{prefix} xguard twice");
         let docs = [veto.as_str(), &mixed, &prefix, &rejected, ""];
-        let mut ids = vec![42];
-        let mut offsets = vec![99];
-        m.batch_match_ids_into(&docs, &mut ids, &mut offsets);
+        let mut ids = m.batch_match_ids(&docs);
         for (i, expected) in [
             vec![1, 2, 1100, 1102, 1103],
             vec![1, 2, 1100, 1101, 1102, 1103],
@@ -222,7 +220,7 @@ fn long_block_hits_and_late_conditions_preserve_all_batch_rows() {
         .iter()
         .enumerate()
         {
-            let row = &mut ids[offsets[i]..offsets[i + 1]];
+            let row = &mut ids[i];
             row.sort_unstable();
             assert_eq!(row, expected);
         }
@@ -242,17 +240,13 @@ fn shared_literals_preserve_sparse_ids_and_byte_ranges() {
         .build()
         .unwrap();
     let docs = ["🙂猫猫", "猫", "none", "é猫", ""];
-    let mut flat = Vec::new();
-    let mut offsets = Vec::new();
-    m.batch_match_ids_into(&docs, &mut flat, &mut offsets);
-    for (i, text) in docs.iter().enumerate() {
+    for (mut row, text) in m.batch_match_ids(&docs).into_iter().zip(docs) {
         let mut expected_ids = if text.contains("猫") {
             ids.to_vec()
         } else {
             vec![]
         };
         expected_ids.sort_unstable();
-        let mut row = flat[offsets[i]..offsets[i + 1]].to_vec();
         row.sort_unstable();
         assert_eq!(row, expected_ids);
         let mut hits = m.find_all(text);
@@ -847,5 +841,30 @@ fn high_fanout_gate_preserves_earliest_proof_with_late_veto_and_counts() {
         actual.sort_by_key(|h| h.id);
         assert_eq!(actual, expected);
         assert_eq!(combined.find(text), first);
+    }
+}
+
+#[test]
+fn a_single_veto_can_end_at_or_after_the_last_unchecked_hit() {
+    let m = Matcher::builder()
+        .add_expression(7, T::NONE, "针~终针")
+        .build()
+        .unwrap();
+    let padding = "空".repeat(1400);
+    for (prefix, tail, matches) in [
+        ("针", "终针", false),
+        ("针", "针终针", false),
+        ("终针", "针", false),
+        ("针", "针终", true),
+        ("针", "文针", true),
+        ("针", "a针", true),
+    ] {
+        let doc = format!("{prefix}{padding}{tail}");
+        let first = m.find(&doc);
+        assert_eq!(first.is_some(), matches, "{prefix} ... {tail}");
+        assert_eq!(m.find_all(&doc), first.into_iter().collect::<Vec<_>>());
+        if let Some(hit) = first {
+            assert_eq!(hit.range(), 0.."针".len());
+        }
     }
 }

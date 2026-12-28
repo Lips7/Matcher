@@ -41,15 +41,6 @@ pub(super) fn hash(state: &mut u64, bytes: &[u8]) {
     }
 }
 
-fn check_rows<T: std::fmt::Debug + Eq>(values: &[T], offsets: &[usize], rows: &[Vec<T>]) {
-    assert_eq!(offsets.len(), rows.len() + 1);
-    assert_eq!(offsets[0], 0);
-    assert_eq!(offsets[rows.len()], values.len());
-    for (i, row) in rows.iter().enumerate() {
-        assert_eq!(&values[offsets[i]..offsets[i + 1]], row, "flat row {i}");
-    }
-}
-
 fn sort_hits(hits: &mut [Match]) {
     hits.sort_unstable_by_key(|hit| hit.id);
 }
@@ -76,21 +67,8 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
         sort_hits(row);
     }
 
-    let mut flat_ids = Vec::new();
-    let mut flat_hits = Vec::new();
-    let mut offsets = Vec::new();
-    for len in [docs.len(), docs.len() / 2] {
-        matcher.batch_match_ids_into(&docs[..len], &mut flat_ids, &mut offsets);
-        for range in offsets.windows(2) {
-            flat_ids[range[0]..range[1]].sort_unstable();
-        }
-        check_rows(&flat_ids, &offsets, &ids[..len]);
-        matcher.batch_find_all_into(&docs[..len], &mut flat_hits, &mut offsets);
-        for range in offsets.windows(2) {
-            sort_hits(&mut flat_hits[range[0]..range[1]]);
-        }
-        check_rows(&flat_hits, &offsets, &positions[..len]);
-    }
+    let mut reused_ids = Vec::new();
+    let mut reused_hits = Vec::new();
 
     let mut stats = Stats {
         bytes: 0,
@@ -112,17 +90,17 @@ pub fn validate(matcher: &Matcher, docs: &[&str]) -> Stats {
         check_any(matcher.find_any(doc));
         check_any(any[i]);
 
-        matcher.match_ids_into(doc, &mut flat_ids);
-        flat_ids.sort_unstable();
-        assert_eq!(flat_ids, all, "match_ids_into at {i}");
+        matcher.match_ids_into(doc, &mut reused_ids);
+        reused_ids.sort_unstable();
+        assert_eq!(reused_ids, all, "match_ids_into at {i}");
 
         let mut hits = matcher.find_all(doc);
         sort_hits(&mut hits);
         assert_eq!(hits, positions[i], "batch_find_all at {i}");
 
-        matcher.find_all_into(doc, &mut flat_hits);
-        sort_hits(&mut flat_hits);
-        assert_eq!(flat_hits, hits, "find_all_into at {i}");
+        matcher.find_all_into(doc, &mut reused_hits);
+        sort_hits(&mut reused_hits);
+        assert_eq!(reused_hits, hits, "find_all_into at {i}");
         assert!(hits.iter().map(|hit| hit.id).eq(all.iter().copied()));
         let winner = hits.iter().min_by_key(|m| (m.start, m.end, m.id)).copied();
         assert_eq!(matcher.find(doc), winner, "find at {i}");

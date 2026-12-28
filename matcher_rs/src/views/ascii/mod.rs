@@ -1,7 +1,12 @@
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+#[path = "wasm.rs"]
+mod arch;
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
-mod neon;
+#[path = "neon.rs"]
+mod arch;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-mod x86;
+#[path = "x86/mod.rs"]
+mod arch;
 
 #[inline]
 pub(crate) fn ascii_uppercase(text: &str) -> Option<bool> {
@@ -10,14 +15,14 @@ pub(crate) fn ascii_uppercase(text: &str) -> Option<bool> {
 
 #[inline]
 fn ascii_has_uppercase(text: &str) -> bool {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(any(
+        all(target_arch = "aarch64", target_feature = "neon"),
+        target_arch = "x86",
+        target_arch = "x86_64",
+        all(target_arch = "wasm32", target_feature = "simd128")
+    ))]
     if text.len() >= 64 {
-        return x86::has_uppercase(text.as_bytes());
-    }
-    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
-    if text.len() >= 64 {
-        // SAFETY: this code is compiled only when the target enables NEON.
-        return unsafe { neon::has_uppercase(text.as_bytes()) };
+        return arch::has_uppercase(text.as_bytes());
     }
     ascii_has_uppercase_swar(text)
 }
@@ -38,6 +43,47 @@ pub(super) fn ascii_has_uppercase_swar(text: &str) -> bool {
         }
     }
     remainder.iter().any(u8::is_ascii_uppercase)
+}
+
+#[cfg(any(
+    all(target_arch = "aarch64", target_feature = "neon"),
+    target_arch = "x86",
+    target_arch = "x86_64",
+    all(target_arch = "wasm32", target_feature = "simd128")
+))]
+const DELETE_SHUFFLES: [[u8; 8]; 256] = {
+    let mut table = [[255; 8]; 256];
+    let mut mask = 0;
+    while mask < 256 {
+        let mut lane = 0;
+        let mut kept = 0;
+        while lane < 8 {
+            if mask & (1 << lane) != 0 {
+                table[mask][kept] = lane as u8;
+                kept += 1;
+            }
+            lane += 1;
+        }
+        mask += 1;
+    }
+    table
+};
+
+#[cfg(any(
+    all(target_arch = "aarch64", target_feature = "neon"),
+    target_arch = "x86",
+    target_arch = "x86_64",
+    all(target_arch = "wasm32", target_feature = "simd128")
+))]
+#[inline]
+fn report_runs(offset: usize, mask: u8, keep: &mut impl FnMut(usize, usize)) {
+    let mut remaining = u16::from(mask);
+    while remaining != 0 {
+        let start = remaining.trailing_zeros() as usize;
+        let width = (remaining >> start).trailing_ones() as usize;
+        keep(offset + start, offset + start + width);
+        remaining &= !(((1u16 << width) - 1) << start);
+    }
 }
 
 // The mapping decides which bytes survive. The kernel owns compaction,
@@ -63,13 +109,18 @@ pub(super) fn compact<const RUNS: bool, T>(
     let mut written = first;
     let rest = &text.as_bytes()[first + 1..];
     let offset = first + 1;
-    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
-    let (rest, offset) = if _alnum && text.len() >= 128 {
+    #[cfg(any(
+        all(target_arch = "aarch64", target_feature = "neon"),
+        target_arch = "x86",
+        target_arch = "x86_64",
+        all(target_arch = "wasm32", target_feature = "simd128")
+    ))]
+    let (rest, offset) = if _alnum && text.len() >= 128 && arch::can_compact() {
         let (blocks, tail) = rest.as_chunks::<8>();
-        // SAFETY: the allocation covers the input length, and the helper
-        // writes at most eight bytes per input block.
+        // SAFETY: the ISA is available and the output has space for
+        // the entire input. Each block writes at most eight bytes.
         written += unsafe {
-            neon::compact_alnum::<RUNS>(blocks, bytes.as_mut_ptr().add(written), |start, end| {
+            arch::compact_alnum::<RUNS>(blocks, bytes.as_mut_ptr().add(written), |start, end| {
                 keep_run(&mut state, offset + start, offset + end);
             })
         };

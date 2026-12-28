@@ -1,80 +1,44 @@
 use std::ops::{ControlFlow, Range};
 
-use aho_corasick::{
-    AhoCorasick, Input, Match,
-    automaton::{Automaton, OverlappingState},
-    dfa::DFA,
-};
+use super::{Dfa, Hit, dense::General};
 
 pub(crate) enum Backend {
-    Ac(AhoCorasick),
-    Dfa(Box<DFA>),
+    General(Box<General>),
+    Dfa(Box<Dfa>),
 }
 
 impl Backend {
     pub(super) fn min_pattern_len(&self) -> usize {
         match self {
-            Self::Ac(a) => a.min_pattern_len(),
+            Self::General(a) => a.min_pattern_len(),
             Self::Dfa(a) => a.min_pattern_len(),
         }
     }
 
     pub(super) fn max_pattern_len(&self) -> usize {
         match self {
-            Self::Ac(a) => a.max_pattern_len(),
+            Self::General(a) => a.max_pattern_len(),
             Self::Dfa(a) => a.max_pattern_len(),
         }
     }
 
-    pub(super) fn is_match(&self, text: &str) -> bool {
+    pub(super) fn find(&self, bytes: &[u8], start: usize) -> Option<Hit> {
         match self {
-            Self::Ac(a) => a.is_match(text),
-            Self::Dfa(a) => a
-                .try_find(&Input::new(text).earliest(true))
-                .expect("standard DFA")
-                .is_some(),
-        }
-    }
-
-    pub(super) fn find(&self, input: Input<'_>) -> Option<Match> {
-        match self {
-            Self::Ac(a) => a.find(input),
-            Self::Dfa(a) => a.try_find(&input).expect("standard DFA"),
-        }
-    }
-
-    pub(super) fn find_overlapping(&self, input: Input<'_>, state: &mut OverlappingState) {
-        match self {
-            Self::Ac(a) => a.find_overlapping(input, state),
-            Self::Dfa(a) => a.try_find_overlapping(&input, state).expect("standard DFA"),
+            Self::General(a) => a.find(bytes, start),
+            Self::Dfa(a) => a.find(bytes, start),
         }
     }
 
     pub(super) fn occurrences<B>(
         &self,
-        input: Input<'_>,
-        mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+        bytes: &[u8],
+        start: usize,
+        fresh: impl FnMut(usize) -> bool,
+        visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         match self {
-            Self::Ac(a) => {
-                for hit in a.find_overlapping_iter(input) {
-                    visit(hit.pattern().as_usize(), hit.range())?;
-                }
-            }
-            Self::Dfa(a) => {
-                for hit in a.try_find_overlapping_iter(input).expect("standard DFA") {
-                    visit(hit.pattern().as_usize(), hit.range())?;
-                }
-            }
-        }
-        ControlFlow::Continue(())
-    }
-
-    #[cfg(test)]
-    pub(super) fn kind(&self) -> aho_corasick::AhoCorasickKind {
-        match self {
-            Self::Ac(a) => a.kind(),
-            Self::Dfa(_) => aho_corasick::AhoCorasickKind::DFA,
+            Self::General(a) => a.occurrences(bytes, start, fresh, visit),
+            Self::Dfa(a) => a.occurrences(bytes, start, fresh, visit),
         }
     }
 }

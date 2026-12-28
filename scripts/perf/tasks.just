@@ -3,7 +3,12 @@ import '../common.just'
 suite := compile + " bench --locked -p matcher_rs --bench suite -- --focus"
 profiler := script + " scripts/perf/profile_run.py --runner " + quote(runner) + " --target-dir " + quote(target_dir)
 
-# Compare the standard suite with the latest compatible run.
+# Pin the median of five suite processes until the next calibration.
+[group('benchmarks')]
+bench-baseline tier='standard':
+    {{script}} scripts/perf/bench.py --calibrate --tier {{quote(tier)}} --runner {{quote(runner)}} --target-dir {{quote(target_dir)}}
+
+# Compare the standard suite with its calibrated or latest compatible run.
 [group('benchmarks')]
 bench: (_bench "standard")
 

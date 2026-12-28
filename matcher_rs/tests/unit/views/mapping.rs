@@ -70,6 +70,25 @@ fn romanized_token_sets_match_only_mapped_words() {
 }
 
 #[test]
+fn single_romanized_token_finds_the_first_mapped_span() {
+    for needle in ["zhong", "hong", "guo", "zzzzqzx"] {
+        let single = RomanizedToken::build(needle).unwrap();
+        let tokens = RomanizedTokens::build(&[needle]).unwrap();
+        for padding in [0, 15, 16, 31, 32, 63, 64, 65, 256] {
+            let text = format!("{}😀中国中{}", "x".repeat(padding), "y".repeat(padding));
+            let expected = text.char_indices().find_map(|(offset, ch)| {
+                ROMANIZE
+                    .replacement(ch)
+                    .is_some_and(|s| s.contains(needle))
+                    .then(|| offset..offset + ch.len_utf8())
+            });
+            assert_eq!(single.find(&text), expected);
+            assert_eq!(tokens.hits(&text).next().map(|(span, _)| span), expected);
+        }
+    }
+}
+
+#[test]
 fn ascii_delete_matches_scalar_and_preserves_offsets() {
     use std::borrow::Cow;
 
@@ -97,6 +116,48 @@ fn ascii_delete_matches_scalar_and_preserves_offsets() {
     assert_eq!(projected.text.len(), origins.len());
     for (offset, origin) in origins.into_iter().enumerate() {
         assert_eq!(projected.original(offset..offset + 1), origin..origin + 1);
+    }
+}
+
+#[test]
+fn ascii_compaction_matches_scalar_for_every_keep_mask_and_tail() {
+    for len in [63, 64, 65, 127, 128, 129, 255, 256, 257, 319, 320, 321, 513] {
+        for mask in 0u8..=255 {
+            // First deletion starts the kernel at byte one. Every complete
+            // block after it has exactly the requested alphanumeric mask.
+            let mut text = String::from("!");
+            for i in 0..len - 1 {
+                let set = if mask & (1 << (i % 8)) != 0 {
+                    b"azAZ09"
+                } else {
+                    b"@[/:`{"
+                };
+                text.push(set[i % set.len()] as char);
+            }
+            let keep = |b: u8| b.is_ascii_alphanumeric();
+            let expected: String = text.bytes().filter(|&b| keep(b)).map(char::from).collect();
+            for runs in [false, true] {
+                let collect = |indices: &mut Vec<usize>, start, end| indices.extend(start..end);
+                let take = || (String::new(), Vec::new());
+                let (out, positions) = if runs {
+                    super::super::ascii::compact::<true, _>(&text, keep, true, take, collect)
+                } else {
+                    super::super::ascii::compact::<false, _>(&text, keep, true, take, collect)
+                }
+                .unwrap();
+                assert_eq!(out, expected, "len={len}, mask={mask}");
+                if runs {
+                    assert!(
+                        positions.into_iter().eq(text
+                            .bytes()
+                            .enumerate()
+                            .filter_map(|(i, b)| keep(b).then_some(i)))
+                    );
+                } else {
+                    assert!(positions.is_empty());
+                }
+            }
+        }
     }
 }
 
@@ -209,18 +270,44 @@ fn generated_mask_matches_every_mapping() {
                 continue;
             };
             let expected = lookup_safe(stage, code);
-            if let Some(mask) = BMP_MASK.get(code) {
+            let mask = scalar_mask(ch);
+            if flag == Transform::NORMALIZE {
                 assert_eq!(
-                    u16::from_le_bytes(*mask) & stage.flag.bits() != 0,
-                    expected.is_some()
+                    mask & crate::views::NON_ASCII_FOLD != 0,
+                    expected.is_some_and(|value| !value.is_ascii())
                 );
             }
+            assert_eq!(mask & stage.flag.bits() != 0, expected.is_some());
             assert_eq!(stage.replacement(ch), expected);
             if expected.is_some() {
                 mapped.push(ch);
             }
         }
         assert_eq!(transform(&mapped, stage), scalar_transform(&mapped, stage));
+    }
+}
+
+#[test]
+fn contextual_mapping_keys_cover_modifier_and_deletion_overrides() {
+    for ch in char::MIN..=char::MAX {
+        let code = ch as usize;
+        let emoji = lookup_safe(&EMOJI, code);
+        let romanized = if emoji == Some("") {
+            Some("")
+        } else {
+            lookup_safe(&ROMANIZE, code)
+        };
+        assert_eq!(ROMANIZE_WITH_EMOJI.replacement(ch), romanized);
+        assert_eq!(
+            COMBINING_MARKS.replacement(ch),
+            lookup_safe(&DIACRITIC, code).filter(|s| s.is_empty())
+        );
+        for stage in [&NORMALIZE_KEEP_EMOJI, &DELETE_KEEP_EMOJI] {
+            assert_eq!(
+                stage.replacement(ch),
+                lookup_safe(stage, code).filter(|_| emoji.is_none())
+            );
+        }
     }
 }
 

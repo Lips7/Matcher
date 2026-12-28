@@ -3,13 +3,11 @@ use aho_corasick::AhoCorasick;
 use super::*;
 use crate::search::Index;
 
-#[cfg(all(
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_endian = "little"
-))]
 #[test]
 fn pair_filter_preserves_collisions_overlaps_and_offsets() {
+    if crate::search::simd::Backend::detect().is_none() {
+        return;
+    }
     // These first two pairs map to the same slot with different tags.
     let literals = [
         "一一",
@@ -121,9 +119,14 @@ fn required_suffix_preserves_overlaps_and_utf8_offsets() {
     let Index::Charwise(ref charwise) = index else {
         panic!("expected suffix-aware charwise index")
     };
-    assert!(matches!(charwise.start, super::CharStart::Suffix('站')));
+    assert!(
+        matches!(&charwise.start, super::CharStart::Suffix(f) if f.needle() == "务站".as_bytes())
+    );
     let reference = AhoCorasick::new(&literals).unwrap();
     for text in [
+        // The first suffix can be a complete hit, or just a false lead.
+        format!("服务站{}", "x".repeat(4096)),
+        format!("站{}{}", "x".repeat(4096), words[100]),
         format!("{}😀站{}服务站", "界".repeat(1_400), words[0]),
         format!("{}{}服务站", "x".repeat(4_097), words[100]),
         format!("{}😀", "界".repeat(1_400)),
@@ -162,10 +165,10 @@ fn dense_first_hits_match_slice_reference() {
     words.sort_unstable();
     let literals: Vec<_> = words.iter().map(String::as_str).collect();
     let index = Index::build(&literals, false).unwrap();
-    let Index::Charwise(ref charwise) = index else {
+    let Index::Charwise(_) = index else {
         panic!("expected charwise")
     };
-    assert!(charwise.stream_dense);
+    assert!(super::super::plan::dense_initials(&literals));
     let reference = AhoCorasick::new(&literals).unwrap();
     let continuation = "一词语一词语一a";
     assert!(!continuation.is_char_boundary(continuation.len() / 2));

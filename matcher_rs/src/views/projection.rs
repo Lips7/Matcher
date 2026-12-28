@@ -22,9 +22,50 @@ pub(crate) struct ProjectionBuffer {
     pub(crate) text: TextBuffer,
     spans: Vec<Span>,
     spare: Vec<Span>,
+    offsets: Vec<u16>,
 }
 
 impl ProjectionBuffer {
+    // One u16 per retained ASCII byte gives constant-time source endpoints.
+    // Larger inputs and width-changing edits still use the general span map.
+    pub(crate) fn compact_offsets(
+        &mut self,
+        pipeline: Transform,
+        text: &str,
+    ) -> Option<(String, Vec<u16>)> {
+        use super::mapping::{DELETE, ascii_delete_with};
+        // ASCII_STAGES proves that all other stages are inert on this
+        // input and on any retained, lowercased bytes.
+        if !pipeline.contains(Transform::DELETE)
+            || text.len() > usize::from(u16::MAX) + 1
+            || !text.is_ascii()
+        {
+            return None;
+        }
+        let (mut flat, offsets) = ascii_delete_with::<true, _>(
+            text,
+            &DELETE,
+            || {
+                let mut offsets = std::mem::take(&mut self.offsets);
+                offsets.reserve(text.len());
+                (self.text.take(text.len()), offsets)
+            },
+            |offsets, start, end| offsets.extend((start..end).map(|at| at as u16)),
+        )?;
+        if pipeline.contains(Transform::NORMALIZE) {
+            flat.make_ascii_lowercase();
+        }
+        Some((flat, offsets))
+    }
+
+    pub(crate) fn recycle_offsets(&mut self, flat: String, mut offsets: Vec<u16>) {
+        self.text.recycle(Cow::Owned(flat));
+        if offsets.capacity() <= CACHE_BYTES / size_of::<u16>() {
+            offsets.clear();
+            self.offsets = offsets;
+        }
+    }
+
     fn take(&mut self, capacity: usize, stage: &Mapping) -> (String, Vec<Span>) {
         let mut spans = if capacity <= CACHE_BYTES {
             std::mem::take(if self.spans.capacity() != 0 {
@@ -87,6 +128,31 @@ impl<'a> Projected<'a> {
         }
     }
 
+    pub(crate) fn compact_normalized(
+        pipeline: Transform,
+        text: &'a str,
+        buffer: &mut ProjectionBuffer,
+        covers: &mut bool,
+    ) -> Self {
+        let mut changes = super::mapping::compact_edits(pipeline, text, covers);
+        let Some(first) = changes.next() else {
+            return Self::new(text);
+        };
+        let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
+        append_edits(
+            pipeline,
+            &mut spans,
+            &mut output,
+            text,
+            0,
+            std::iter::once(first).chain(changes),
+        );
+        Self {
+            text: Cow::Owned(output),
+            spans,
+        }
+    }
+
     pub(crate) fn resume_one_stage(
         &mut self,
         pipeline: Transform,
@@ -126,6 +192,7 @@ impl<'a> Projected<'a> {
         let output = self.text.to_mut();
         output.reserve(suffix.len());
         append_edits(
+            Transform::NONE,
             &mut self.spans,
             output,
             suffix,
@@ -205,6 +272,29 @@ impl<'a> Projected<'a> {
 
     pub(crate) fn has_identity_offsets(&self) -> bool {
         self.spans.is_empty()
+    }
+
+    // Hits arrive in end order, including suffixes with the same end.
+    // Only the last cut strictly before the end can separate this hit.
+    pub(crate) fn gap_test(&self) -> impl FnMut(&Range<usize>) -> bool + '_ {
+        let mut cuts = self.spans.windows(2).peekable();
+        let mut last = 0;
+        move |range| {
+            while let Some(pair) = cuts.next_if(|pair| pair[0].view_end < range.end) {
+                if pair[0].origin_start + pair[0].width < pair[1].origin_start {
+                    last = pair[0].view_end;
+                }
+            }
+            range.start < last
+        }
+    }
+
+    pub(crate) fn copied(&self, range: &Range<usize>) -> bool {
+        if self.spans.is_empty() {
+            return true;
+        }
+        let i = self.spans.partition_point(|s| s.view_end <= range.start);
+        self.spans[i].copied && range.end <= self.spans[i].view_end
     }
 
     pub(crate) fn original(&self, range: Range<usize>) -> Range<usize> {
@@ -324,6 +414,7 @@ impl<'a> Projected<'a> {
         let first = changes.next()?;
         let (mut output, mut spans) = buffer.take(self.text.len(), stage);
         append_edits(
+            Transform::NONE,
             &mut spans,
             &mut output,
             &self.text,
@@ -371,6 +462,7 @@ impl<'a> Projected<'a> {
 // identity prefix can absorb replacements of one scalar with one scalar of
 // the same byte width until the first change in coordinate mapping.
 fn append_edits(
+    pipeline: Transform,
     spans: &mut Vec<Span>,
     output: &mut String,
     source: &str,
@@ -382,39 +474,38 @@ fn append_edits(
     let mut cursor = 0;
     for (start, end, value) in changes {
         let width = end - start;
-        // For a multibyte UTF-8 scalar, leading ones in the first byte give its
-        // width.
-        if identity
-            && value.as_str().len() == width
-            && (width == 1 || value.as_str().as_bytes()[0].leading_ones() as usize == width)
-        {
+        if identity {
             output.push_str(&source[cursor..start]);
-            output.push_str(value.as_str());
         } else {
-            if identity {
-                output.push_str(&source[cursor..start]);
-                if !output.is_empty() {
-                    let width = output.len();
-                    spans.push(Span {
-                        view_end: width,
-                        origin_start: 0,
-                        width,
-                        copied: true,
-                    });
-                }
-                identity = false;
-            } else {
-                append_source_span(spans, output, source, cursor..start, source_offset);
-            }
-            if !value.as_str().is_empty() {
-                value.append(output);
+            append_source_span(spans, output, source, cursor..start, source_offset);
+        }
+        let before = output.len();
+        if !value.as_str().is_empty() {
+            value.append_folded(output, pipeline);
+        }
+        // Inspect the final replacement. A later stage may change the
+        // length or remove a scalar generated by normalization.
+        if identity
+            && (output.len() != before + width
+                || width > 1 && output.as_bytes()[before].leading_ones() as usize != width)
+        {
+            if before != 0 {
                 spans.push(Span {
-                    view_end: output.len(),
-                    origin_start: source_offset + start,
-                    width,
-                    copied: false,
+                    view_end: before,
+                    origin_start: 0,
+                    width: before,
+                    copied: true,
                 });
             }
+            identity = false;
+        }
+        if !identity && output.len() > before {
+            spans.push(Span {
+                view_end: output.len(),
+                origin_start: source_offset + start,
+                width,
+                copied: false,
+            });
         }
         cursor = end;
     }

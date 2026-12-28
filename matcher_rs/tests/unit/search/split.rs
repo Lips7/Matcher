@@ -32,17 +32,25 @@ fn matcher(words: &[String]) -> Matcher {
 fn split_matches_literal_search_and_batches() {
     let words = words();
     let matcher = matcher(&words);
-    assert!(matches!(
-        matcher.compiled.plain_rules().unwrap().scan,
-        PlainIndex::Split(_)
-    ));
+    let rules = matcher.compiled.plain_rules().unwrap();
+    let PlainIndex::Split(split) = &rules.scan else {
+        panic!("expected split dictionary");
+    };
     let crossing = format!("{}qrstabcdefghijklmn", "x".repeat(504));
     let unicode = format!("🙂{}!abc中{} abc", words[3], words[80]);
     let overlap = format!("{}qrstabcdefghijklmn", "x".repeat(510));
     let frequent = format!("abc{}🙂", words[12]).repeat(1024);
+    assert!(
+        rules
+            .windows(&frequent, crate::compiler::WindowGoal::Any)
+            .is_some()
+    );
+    assert!(split.joined.is_none());
+    let late = format!("{}{}{}", "ab中".repeat(4096), words[20], words[0]);
+    let burst = format!("{}{}{}", "_".repeat(8192), "abc".repeat(512), words[17]);
     let docs = [
-        &overlap, &frequent, "", &crossing, &unicode, "abc", "🙂", &words[40], "efg", &crossing,
-        &unicode,
+        &late, &burst, &overlap, &frequent, "", &crossing, &unicode, "abc", "🙂", &words[40],
+        "efg", &crossing, &unicode,
     ];
     let expected = |doc: &str| {
         let mut hits: Vec<_> = words
@@ -61,12 +69,14 @@ fn split_matches_literal_search_and_batches() {
         hits.sort_unstable();
         hits
     };
+    let first = matcher.batch_find(&docs);
     let batch = matcher.batch_find_all(&docs);
     let batch_ids = matcher.batch_match_ids(&docs);
     let batch_any = matcher.batch_find_any(&docs);
     let batch_exists = matcher.batch_is_match(&docs);
     for (i, doc) in docs.iter().enumerate() {
         let hits = expected(doc);
+        assert_eq!(first[i], matcher.find(doc));
         let ids: Vec<_> = hits.iter().map(|h| h.0).collect();
         let mut actual_ids = matcher.match_ids(doc);
         actual_ids.sort_unstable();
@@ -117,7 +127,7 @@ fn mixed_alphabet_word_rejects_split() {
 }
 
 #[test]
-fn flat_batch_with_only_one_short_text_in_the_tail() {
+fn batch_with_only_one_short_text_in_the_tail() {
     let mut terms = words();
     terms.extend(('a'..='z').map(|ch| format!("{ch}xyz")));
     let matcher = matcher(&terms);
@@ -129,16 +139,72 @@ fn flat_batch_with_only_one_short_text_in_the_tail() {
     let mut docs = [long.as_str(); 72];
     let short = format!("{}efg", "x".repeat(long.len() - 4));
     docs[64] = &short;
-    let uses_lanes = |texts: &[&str]| crate::query::batch::uses_lanes(texts, &matcher.compiled);
-    assert!(!uses_lanes(&docs[..64]));
-    assert!(!uses_lanes(&docs[64..71]));
-    assert!(uses_lanes(&docs[64..]));
-
     for n in [64, 71, 72] {
-        let mut ids = Vec::new();
-        let mut offsets = Vec::new();
-        matcher.batch_match_ids_into(&docs[..n], &mut ids, &mut offsets);
-        assert_eq!(ids, matcher.batch_match_ids(&docs[..n]).concat());
-        assert_eq!(offsets, (0..=n).collect::<Vec<_>>());
+        let expected: Vec<_> = docs[..n].iter().map(|doc| matcher.match_ids(doc)).collect();
+        assert_eq!(matcher.batch_match_ids(&docs[..n]), expected);
+    }
+}
+
+#[test]
+fn fragmented_runs_preserve_first_span_per_id_without_joint_table() {
+    let mut words = words();
+    words.extend(["alpha", "beta", "gamma", "delta"].map(str::to_owned));
+    words.sort_unstable();
+    let refs = words.iter().map(String::as_str).collect::<Vec<_>>();
+    let split = super::SplitIndex::build(&refs, alphabet_boundary(&refs).unwrap()).unwrap();
+    assert!(!split.ascii.dfa().unwrap().filtered());
+    let mut packed = String::new();
+    let ends: Vec<_> = words
+        .iter()
+        .map(|word| {
+            packed.push_str(word);
+            packed.len() as u32
+        })
+        .collect();
+    let patterns = super::Patterns {
+        text: &packed,
+        ends: &ends,
+    };
+    for gap in [1, 256, 4096] {
+        let text = format!(
+            "{}alpha{}beta😀delta{}",
+            words[19],
+            words[30],
+            ".".repeat(gap)
+        )
+        .repeat(220);
+        let mut got = vec![None; words.len()];
+        let _ = split.visit(patterns, &text, |id, span| {
+            got[id].get_or_insert(span);
+            std::ops::ControlFlow::Continue(())
+        });
+        for (i, word) in words.iter().enumerate() {
+            assert_eq!(got[i], text.find(word).map(|pos| pos..pos + word.len()));
+        }
+    }
+}
+
+#[test]
+fn alphabet_changes_at_every_vector_offset() {
+    for start in 0..80 {
+        for n in 1..25 {
+            let text = format!(
+                "{}{}é😀a中{}",
+                "x".repeat(start),
+                "字".repeat(n),
+                "z".repeat(67)
+            );
+            let mut pos = 0;
+            let mut previous = None;
+            for (offset, run) in super::runs(&text) {
+                assert_eq!(offset, pos);
+                let ascii = run.as_bytes()[0].is_ascii();
+                assert_ne!(previous, Some(ascii));
+                assert!(run.bytes().all(|b| b.is_ascii() == ascii));
+                pos += run.len();
+                previous = Some(ascii);
+            }
+            assert_eq!(pos, text.len());
+        }
     }
 }

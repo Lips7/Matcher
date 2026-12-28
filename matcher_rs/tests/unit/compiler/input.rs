@@ -13,7 +13,7 @@ fn filter_requires_a_witness_in_any_eligible_view() {
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
-    assert!(matcher.compiled.input_groups("xyz", None).is_empty());
+    assert!(matcher.compiled.input_groups("xyz", None, false).is_empty());
     let texts = [
         "xyz",
         "天气",
@@ -40,4 +40,404 @@ fn filter_requires_a_witness_in_any_eligible_view() {
     let actual = texts.map(|s| snapshot(&matcher, s));
     Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
     assert_eq!(actual, texts.map(|s| snapshot(&matcher, s)));
+}
+
+#[test]
+fn ascii_views_preserve_companions_alternatives_and_ties() {
+    let mut matcher = Matcher::builder()
+        .add_expression(20, P::NONE, "ab")
+        .add_expression(4, P::VARIANT, "ab")
+        .add_expression(5, P::VARIANT, "國&ab")
+        .add_expression(6, P::NORMALIZE | P::DIACRITIC, "國|ab~bad")
+        .add_expression(7, P::NORMALIZE | P::DELETE, "a-b&ab~stop")
+        .add_expression(8, P::DELETE | P::VARIANT, r"\bab\b{2,}")
+        .add_expression(9, P::DIGIT, "壹")
+        .add_expression(10, P::NORMALIZE | P::EMOJI, "ABC")
+        .build()
+        .unwrap();
+    let ascii = matcher.compiled.input_groups("a-b AB", None, false);
+    assert!(ascii.len() < matcher.compiled.groups.len());
+    assert!(
+        ascii
+            .iter()
+            .all(|g| g.pipeline.without(crate::views::ASCII_STAGES).is_empty())
+    );
+    assert_eq!(matcher.find("ab!").unwrap().id, 4);
+    let snapshot = |m: &Matcher, s: &str| {
+        let mut hits = m.find_all(s);
+        hits.sort_by_key(|h| h.id);
+        let mut ids = m.match_ids(s);
+        ids.sort_unstable();
+        assert!(ids.iter().copied().eq(hits.iter().map(|h| h.id)));
+        assert_eq!(m.is_match(s), !ids.is_empty());
+        assert_eq!(
+            m.find(s),
+            hits.iter().min_by_key(|h| (h.start, h.end, h.id)).copied()
+        );
+        match m.find_any(s) {
+            Some(id) => assert!(ids.contains(&id)),
+            None => assert!(ids.is_empty()),
+        }
+        hits
+    };
+    let inputs = [
+        "ab!",
+        "A-B ab",
+        "a-b AB stop",
+        "ab ab",
+        "a-b",
+        "ab BAD",
+        "1 ABC",
+        "國ab",
+        "ＡＢ",
+        "💡a-b",
+        &"a-b AB ".repeat(600),
+    ];
+    let hits = inputs.map(|s| snapshot(&matcher, s));
+    Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(hits, inputs.map(|s| snapshot(&matcher, s)));
+}
+
+#[test]
+fn ascii_can_rule_out_every_group() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NORMALIZE, "猫")
+        .add_literal(2, P::VARIANT, "國")
+        .build()
+        .unwrap();
+    assert!(m.compiled.input_groups("ABC", None, false).is_empty());
+    assert!(!m.is_match("ABC"));
+    assert!(m.find("ABC").is_none());
+    assert!(m.match_ids("ABC").is_empty());
+    assert!(m.find_all("ABC").is_empty());
+    assert_eq!(m.match_ids("ABC猫"), [1]);
+}
+
+#[test]
+fn unicode_views_keep_active_stages_and_fall_back_on_generated_changes() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NONE, "中国")
+        .add_literal(2, P::NORMALIZE, "a")
+        .add_literal(3, P::VARIANT | P::NORMALIZE, "见")
+        .add_literal(4, P::ROMANIZE_COMPACT, "zhongguo")
+        .add_literal(5, P::DIGIT, "1")
+        .build()
+        .unwrap();
+    let groups = |text| m.compiled.input_groups(text, None, false).len();
+    let text = "中国A一";
+    assert!(groups(text) < m.compiled.groups.len());
+    let long = text.repeat(512);
+    let original = m.compiled.groups.len();
+    assert_eq!(m.compiled.input_groups(&long, None, true).len(), original);
+    assert!(groups(&long) < original);
+    assert_eq!(m.find(&long), m.find(text));
+    let mut ids = m.match_ids(text);
+    ids.sort_unstable();
+    assert_eq!(ids, [1, 2, 4, 5]);
+    // Fullwidth punctuation and letters fold entirely to ASCII.
+    let folded = "中国，Ａ！";
+    assert!(groups(folded) < original);
+    assert_eq!(
+        m.find_all(folded)
+            .into_iter()
+            .find(|h| h.id == 2)
+            .map(|h| &folded[h.start..h.end]),
+        Some("Ａ")
+    );
+    for text in ["見", "⾒"] {
+        assert_eq!(groups(text), m.compiled.groups.len());
+        assert_eq!(m.match_ids(text), [3]);
+    }
+}
+
+fn checked_positions(m: &Matcher, s: &str) -> Vec<crate::Match> {
+    let mut hits = m.find_all(s);
+    hits.sort_by_key(|h| h.id);
+    let mut ids = m.match_ids(s);
+    ids.sort_unstable();
+    assert!(ids.iter().copied().eq(hits.iter().map(|h| h.id)));
+    assert_eq!(m.is_match(s), !ids.is_empty());
+    assert_eq!(
+        m.find(s),
+        hits.iter().min_by_key(|h| (h.start, h.end, h.id)).copied()
+    );
+    match m.find_any(s) {
+        Some(id) => assert!(ids.contains(&id)),
+        None => assert!(ids.is_empty()),
+    }
+    hits
+}
+
+#[test]
+fn stable_raw_terms_only_prove_positive_witnesses() {
+    let p = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(1, p, "见")
+        .add_expression(2, p, "速度")
+        .add_expression(3, p, "服务~慢")
+        .build()
+        .unwrap();
+    assert!(m.compiled.direct_majority().unwrap().stable_terms);
+    for (doc, ids) in [
+        ("服务慢".to_owned(), vec![]),
+        ("服务慢⾒".to_owned(), vec![1]),
+        ("速度⾒".to_owned(), vec![1, 2]),
+        ("⾒速度".to_owned(), vec![1, 2]),
+        (format!("{}速度", "ξ".repeat(63)), vec![2]),
+        (format!("{}⾒", "ξ".repeat(80)), vec![1]),
+    ] {
+        let hits = checked_positions(&m, &doc);
+        assert_eq!(hits.iter().map(|h| h.id).collect::<Vec<_>>(), ids);
+    }
+}
+
+#[test]
+fn raw_mask_proves_conjunctions_but_waits_for_generated_vetoes() {
+    let p = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(1, p, "甲&乙")
+        .add_expression(2, p, "丙~见")
+        .add_expression(3, p, "甲甲")
+        .add_expression(4, p, "丁")
+        .add_expression(5, p, "戊")
+        .build()
+        .unwrap();
+    let g = m.compiled.direct_majority().unwrap();
+    assert!(g.stable_terms && g.local_masks().is_some());
+    for (s, ids) in [
+        ("甲ß乙", vec![1]),
+        ("丙", vec![2]),
+        ("丙⾒", vec![]),
+        ("丙甲⾒乙", vec![1]),
+        ("⾒", vec![]),
+        ("丙甲乙", vec![1, 2]),
+    ] {
+        let hits = checked_positions(&m, s);
+        assert_eq!(hits.iter().map(|h| h.id).collect::<Vec<_>>(), ids);
+    }
+    let crossing = format!("丙{}⾒", "ξ".repeat(64));
+    assert!(checked_positions(&m, &crossing).is_empty());
+}
+
+// Each expected proof names its first literal spelling in the source. This
+// checks original byte offsets independently of the transformed projections.
+fn check_proofs(m: &Matcher, text: &str, expected: &[(crate::RuleId, &str)]) {
+    let expected = expected
+        .iter()
+        .map(|&(id, source)| {
+            let start = text.find(source).unwrap();
+            crate::Match {
+                id,
+                start,
+                end: start + source.len(),
+            }
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(checked_positions(m, text), expected, "{text:?}");
+}
+
+#[test]
+fn non_ascii_terms_keep_barriers_until_a_stage_really_removes_them() {
+    let raw = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(0, raw, "停车~见")
+        .add_expression(u32::MAX, raw | P::DELETE, "停车~见")
+        .build()
+        .unwrap();
+    for text in ["停Ａ车", "停ﬃ车", "停⾞ ⾒", "停-车 見"] {
+        check_proofs(&m, text, &[]);
+    }
+    check_proofs(&m, "停-车", &[(u32::MAX, "停-车")]);
+    check_proofs(&m, "停-車", &[(u32::MAX, "停-車")]);
+    // The radical folds to 車 but is itself a symbol removed by DELETE.
+    check_proofs(&m, "停-⾞", &[]);
+    check_proofs(&m, "停⾞", &[(0, "停⾞"), (u32::MAX, "停⾞")]);
+}
+
+#[test]
+fn later_stages_can_create_requirements_and_vetoes() {
+    for (stage, source, term) in [
+        (P::VARIANT, "⾒", "见"),
+        (P::DIGIT, "⼀", "1"),
+        (P::DIGIT | P::VARIANT, "⑴參", "13"),
+        (P::DIACRITIC, "É", "e"),
+        (P::CONFUSABLE, "а", "a"), // Cyrillic small a
+        (P::ROMANIZE_COMPACT, "西安", "xian"),
+        (P::EMOJI | P::DIACRITIC, "🪅", "pinata"),
+    ] {
+        let flags = P::NORMALIZE | P::DELETE | stage;
+        let m = Matcher::builder()
+            .add_expression(17, flags, format!("jk&{term}"))
+            .add_expression(91, flags, format!("jk~{term}"))
+            .build()
+            .unwrap();
+        check_proofs(&m, "Ｊ-k", &[(91, "Ｊ-k")]);
+        let text = format!("{source} Ｊ-k");
+        check_proofs(&m, &text, &[(17, &text)]);
+    }
+}
+
+#[test]
+fn deletion_with_other_folds_does_not_imply_normalization() {
+    let m = Matcher::builder()
+        .add_expression(3, P::DELETE | P::DIACRITIC, "ab~e")
+        .build()
+        .unwrap();
+    check_proofs(&m, "猫a-b", &[(3, "a-b")]);
+    for text in ["A-b", "猫A-b", "猫a-bé"] {
+        check_proofs(&m, text, &[]);
+    }
+}
+
+#[test]
+fn deleted_expansions_supply_ordinary_proofs_and_late_vetoes() {
+    for extra in [P::NONE, P::DIACRITIC, P::DIGIT | P::VARIANT] {
+        let flags = P::NORMALIZE | P::DELETE | extra;
+        let m = Matcher::builder()
+            .add_expression(0, flags, "ab~tm")
+            .add_expression(87, flags, "tm&ab")
+            .add_expression(u32::MAX, flags, "tm")
+            .build()
+            .unwrap();
+        check_proofs(&m, "Ａ-b", &[(0, "Ａ-b")]);
+        check_proofs(&m, "Ａ™b", &[(87, "Ａ™b"), (u32::MAX, "™")]);
+        let text = format!("Ａ-b{}™", "x".repeat(128));
+        check_proofs(&m, &text, &[(87, &text), (u32::MAX, "™")]);
+    }
+}
+
+#[test]
+fn counts_use_one_view_for_the_minimum_and_either_for_overflow() {
+    let flags = P::NORMALIZE | P::DELETE | P::DIACRITIC;
+    let m = Matcher::builder()
+        .add_expression(9, flags, "x&ab|tm{2,3}&z{0,1}")
+        .build()
+        .unwrap();
+    // A™B contributes one tm before deletion and one ab after it.
+    for text in [
+        "x A™B",
+        "x A™B A™B ™ ™",
+        "x A™B A™B A-B A-B",
+        "x A™B A-B zz",
+    ] {
+        check_proofs(&m, text, &[]);
+    }
+    // The ordinary view reaches two hits before the second B.
+    check_proofs(&m, "x A™B A™B AB z", &[(9, "x A™B A™")]);
+    for proof in ["x A™B ™", "x A™B A-B"] {
+        check_proofs(&m, &format!("{proof} AB z"), &[(9, proof)]);
+    }
+}
+
+#[test]
+fn deletion_cannot_discard_punctuation_or_word_boundaries() {
+    let flags = P::NORMALIZE | P::DELETE;
+    for (term, source) in [("a-b", "Ａ-b"), (r"\bab\b", "Ａb")] {
+        let m = Matcher::builder()
+            .add_expression(1, flags, format!("zz&{term}"))
+            .add_expression(2, flags, format!("zz~{term}"))
+            .build()
+            .unwrap();
+        let text = format!("z-z {source}");
+        check_proofs(&m, &text, &[(1, &text)]);
+        check_proofs(&m, "z-z xab", &[(2, "z-z")]);
+    }
+}
+
+#[test]
+fn same_terms_in_different_scopes_keep_independent_ranges_and_vetoes() {
+    let raw = P::NORMALIZE;
+    let both = raw | P::DELETE;
+    let m = Matcher::builder()
+        .add_expression(u32::MAX, raw, "ab~cd")
+        .add_expression(0, both, "ab~cd")
+        .add_expression(65_537, raw, "ab&cd")
+        .add_expression(1, both, "ab&cd")
+        .build()
+        .unwrap();
+    for n in [0, 62, 63, 64, 126, 127, 128, 65_536] {
+        let pad = "x".repeat(n);
+        check_proofs(
+            &m,
+            &format!("{pad}A-B--AB"),
+            &[(0, "A-B"), (u32::MAX, "AB")],
+        );
+        check_proofs(
+            &m,
+            &format!("{pad}A-B--AB--C-D"),
+            &[(1, "A-B--AB--C-D"), (u32::MAX, "AB")],
+        );
+        check_proofs(&m, &format!("{pad}ABCD"), &[(1, "ABCD"), (65_537, "ABCD")]);
+    }
+}
+
+#[test]
+fn deleted_expansions_preserve_folds_on_both_sides_of_a_witness_prefix() {
+    let flags = P::NORMALIZE | P::DELETE | P::VARIANT | P::DIACRITIC;
+    let m = Matcher::builder()
+        .add_expression(11, flags, "tm见e&ab")
+        .add_expression(12, flags, "ab~tm见e")
+        .build()
+        .unwrap();
+    for n in [0, 117, 121, 124, 128, 257] {
+        let text = format!("a-b{}™見É", "x".repeat(n));
+        check_proofs(&m, &text, &[(11, &text)]);
+        let text = format!("{}™見Éa-b", "x".repeat(n));
+        check_proofs(&m, &text, &[(11, "™見Éa-b")]);
+    }
+}
+
+#[test]
+fn shared_normalization_check_preserves_prefixes_and_ties() {
+    let mut m = Matcher::builder()
+        .add_literal(4, P::NORMALIZE, "見")
+        .add_literal(3, P::NORMALIZE, "天气")
+        .add_literal(2, P::NORMALIZE | P::DELETE, "天地")
+        .add_literal(1, P::NORMALIZE, "天地")
+        .build()
+        .unwrap();
+    let plain = "天-地 天气";
+    let edited = "天-地 天气 ⾒";
+    let long = "天-地 ⾒".repeat(600);
+    assert_eq!(m.find("⾒").unwrap().id, 4);
+    let groups = |s| m.compiled.input_groups(s, None, false);
+    assert!(
+        groups(plain)
+            .iter()
+            .all(|g| g.normalization_check == Some(0))
+    );
+    assert!(
+        groups(edited)
+            .iter()
+            .all(|g| g.normalization_check.is_none())
+    );
+    // Both witnesses and complete ID sets can settle on the prefix.
+    for early in [false, true] {
+        assert!(std::ptr::eq(
+            m.compiled.input_groups(&long, None, early),
+            m.compiled.groups.as_ref()
+        ));
+    }
+
+    let tie = format!("天地{}⾒", "天".repeat(400));
+    let cases = [
+        plain,
+        edited,
+        &long,
+        &tie,
+        "天地Ａ",
+        "天⾒地",
+        "天 气",
+        "天",
+    ];
+    let snapshot = |m: &Matcher, s: &str| {
+        let mut hits = m.find_all(s);
+        hits.sort_by_key(|h| h.id);
+        let mut ids = m.match_ids(s);
+        ids.sort_unstable();
+        (m.is_match(s), m.find(s), ids, hits)
+    };
+    let actual = cases.map(|s| snapshot(&m, s));
+    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(actual, cases.map(|s| snapshot(&m, s)));
 }

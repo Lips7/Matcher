@@ -1,0 +1,111 @@
+"""Check comparison units, result contracts, pairing and self Ir attribution."""
+
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+import native_pair
+import work
+
+
+class FixedWorkTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.a, self.b = (Path(folder.name) / name for name in ("a", "b"))
+        self.header = "suite\tcase\tquery\tunits\tproof\tIr\n"
+        self.rows = [
+            f"batch\tcase\t{q}\t16\tcafe\t160\n"
+            for q in sorted(work.BATCH | {"batch_find_any"})
+        ]
+        self.a.write_text(self.header + "".join(self.rows))
+
+    def test_alias_is_audited_once_outside_primary_contracts(self):
+        self.b.write_text(
+            self.header
+            + "".join(reversed(self.rows)).replace(
+                "find_any\t16\tcafe\t160", "find_any\t16\tcafe\t320"
+            )
+        )
+        paired = work.compare(self.a, self.b)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            work.report(paired, False)
+        self.assertIn(
+            "batch\tbatch\t4\t+0.00%\t+0.00%\t5\t0\t1\t+100.00%\tcase/batch_find_any\t+10.00",
+            output.getvalue(),
+        )
+
+    def test_missing_duplicate_or_unpaired_observations(self):
+        full = self.a.read_text()
+        for invalid in (
+            full.replace("cafe", "beef"),
+            full.replace("\t16\t", "\t17\t"),
+            full.replace("\t160\n", "\t0\n"),
+            full + self.rows[0],
+            self.header + "".join(self.rows[1:]),
+        ):
+            self.b.write_text(invalid)
+            with self.assertRaises(ValueError):
+                work.compare(self.a, self.b)
+        with self.assertRaises(ValueError):
+            work.compare(self.b, self.b)
+
+    def test_held_panel_and_repeat_count(self):
+        data = "group\tsource\tapi\tdocs\trepeat\tsignature\tIr\n" + "".join(
+            f"both\t{source}\t{api}\t8\t3\tab\t240\n"
+            for source in ["meal", "request"]
+            for api in work.SERIAL | {"find_any"}
+        )
+        self.a.write_text(data)
+        paired = work.compare(self.a, self.a, held_panel=True)
+        for suite in ["panel-held", "panel-control"]:
+            self.assertEqual([r.units for r in paired[suite, "serial"]], [24] * 5)
+        self.b.write_text(data.replace("\t8\t3", "\t12\t2"))
+        with self.assertRaises(ValueError):
+            work.compare(self.a, self.b)
+
+    def test_exclude_called_work_and_resolve_compressed_symbols(self):
+        self.a.write_text(
+            "fn=(1) root\n0 8\ncfn=(2) leaf\ncalls=2 0\n* 90\n+2 2\nfn=(2)\n1 90\n"
+        )
+        self.assertEqual(work.self_costs(self.a, 100), {"root": 10, "leaf": 90})
+        with self.assertRaises(ValueError):
+            work.self_costs(self.a, 190)
+
+    def test_separate_unsymbolized_library_and_program_costs(self):
+        self.a.write_text(
+            "ob=(1) suite\nfn=(1) 0x123\n0 2\ncob=(4) /lib/libc.so.6\n"
+            "cfn=(5) 0xabcdef\ncalls=1 0\n0 7\n0 1\nob=(4)\nfn=(5)\n0 7\n"
+        )
+        self.assertEqual(work.self_costs(self.a, 10), {"???": 3, "??? (libc.so.6)": 7})
+
+    def test_matching_build_only_files_are_incomplete(self):
+        self.a.write_text(self.header + "matrix\tcase\tbuild\t1\tcafe\t160\n")
+        with self.assertRaises(ValueError):
+            work.compare(self.a, self.a)
+
+
+class NativeWorkTests(unittest.TestCase):
+    def test_both_orders_compare_equal_passes_per_side(self):
+        rows = [
+            (block, slot, side, 50 if side else 100, 20 if side else 80)
+            for block, order in enumerate(((0, 1, 1, 0), (1, 0, 0, 1)))
+            for slot, side in enumerate(order)
+        ]
+        self.assertEqual(list(native_pair.ratios(rows, 3)), [0.5, 0.5])
+        self.assertEqual(list(native_pair.ratios(rows, 4)), [0.25, 0.25])
+        self.assertEqual(native_pair.sample_scale(rows, 5), (20, 10, 0.8))
+
+    def test_cpu_scale_preserves_units_and_wall_stalls(self):
+        rows = [
+            (0, i, i % 2, 100, 300 if i >= 8 else 100) for i in range(10)
+        ]
+        self.assertEqual(native_pair.sample_scale(rows, 4), (25, 25, 3))
+        rows[-1] = (0, 9, 1, 100, 100)
+        self.assertEqual(native_pair.sample_scale(rows, 4), (25, 25, 1))
+
+    def test_calibrate_uses_fastest_side(self):
+        workers = [(lambda n: (4 * n, 7 * n), None), (lambda n: (2 * n, 6 * n), None)]
+        self.assertEqual(native_pair.calibrate(workers, 1000), 500)

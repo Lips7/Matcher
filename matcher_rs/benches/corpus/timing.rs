@@ -89,15 +89,4 @@ pub fn batch(measure: &mut Measure<'_>, matcher: &Matcher, docs: &[&str]) {
             .map(|hits| hits.len())
             .sum()
     });
-    let mut ids = Vec::new();
-    let mut hits = Vec::new();
-    let mut offsets = Vec::new();
-    measure("batch_match_ids_into", &mut || {
-        matcher.batch_match_ids_into(black_box(docs), &mut ids, &mut offsets);
-        black_box((&ids, &offsets)).0.len()
-    });
-    measure("batch_find_all_into", &mut || {
-        matcher.batch_find_all_into(black_box(docs), &mut hits, &mut offsets);
-        black_box((&hits, &offsets)).0.len()
-    });
 }

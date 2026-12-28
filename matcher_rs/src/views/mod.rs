@@ -55,10 +55,12 @@ impl Transform {
 
 mod ascii;
 mod mapping;
+pub(crate) use flags::NON_ASCII_FOLD;
 pub(crate) use mapping::shift::Shift;
 pub(crate) use mapping::{
-    NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens, VARIANT_PRESERVES_ASCII_RUNS,
-    emoji_deletion, emoji_inert, romanization_preserves,
+    ASCII_STAGES, NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens,
+    VARIANT_PRESERVES_ASCII_RUNS, delete_covers, deleted_marks, emoji_deletion, emoji_inert,
+    romanization_preserves,
 };
 pub(crate) use mapping::{may_change, required::Required};
 mod pipeline;
@@ -75,7 +77,7 @@ pub(crate) const NORMALIZE_ASCII_FOLD_SAFE: bool =
 pub(crate) use prefix::{SharedPrefixes, SharedViews};
 pub(crate) use projection::{Projected, ProjectionBuffer};
 
-const CACHE_BYTES: usize = 32 * 1024;
+pub(crate) const CACHE_BYTES: usize = 32 * 1024;
 
 #[derive(Default)]
 pub(crate) struct TextBuffer {
@@ -108,6 +110,7 @@ impl TextBuffer {
         output
     }
 
+    #[inline(always)]
     pub(crate) fn recycle(&mut self, text: std::borrow::Cow<'_, str>) {
         let dest = if self.primary.capacity() != 0 {
             &mut self.spare

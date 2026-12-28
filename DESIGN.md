@@ -43,19 +43,183 @@ flowchart TD
     G -->|No shortcut applies| H[General evaluation]
 ```
 
-The [compiler](matcher_rs/src/compiler/mod.rs) records which rules subscribe to
-each term. It selects [existence and evaluation plans](matcher_rs/src/compiler/plan.rs)
-separately. A global [anchor plan](matcher_rs/src/query/anchors.rs) always visits
-the original groups, so the compiler skips the merged identity index.
+The parser appends accepted segments to one buffer and reuses its condition
+and veto lists across expressions. A single alternative fits in the segment.
+General rules share one string of original rule text, with an end offset per
+rule. Keeping that text separate from transformed literals preserves the
+spelling returned by `rule(id)`.
+
+The [compiler](matcher_rs/src/compiler/mod.rs) interns equivalent segment
+conditions as shared facts within compatible transform scopes. Each rule is
+nominated from its least-frequent positive fact. The query then checks that
+rule's remaining positive and veto conditions, including their thresholds.
+Occurrence counters saturate at their requested 32-bit threshold. Rules
+sharing a nomination form a linked list. Dictionaries with unique nominations
+need no link array. Shared facts let separate groups and merged views contribute to the same proof
+without counting the same condition twice. The compiler selects
+[existence and evaluation plans](matcher_rs/src/compiler/plan.rs) separately.
+
+A self-contained expression group can use a [local anchor plan](matcher_rs/src/compiler/anchors.rs).
+It nominates each rule from a low-frequency positive term, then checks its
+remaining conditions. This plan is only available when the group has no
+companion evidence and its postings are unguarded, single-owner conditions.
+The compiler selects this plan before allocating shared evidence. Direct-hit
+shortcuts and merged views still retain targets when they can bypass the
+local plan. Position queries enumerate completed anchors in the sparse set of
+active terms. The first occurrence and the occurrence reaching the threshold
+already give both endpoints, so no second candidate list is needed.
+
+For eligible dictionaries, the [input plan](matcher_rs/src/compiler/input.rs)
+merges all groups when a short input survives every transform unchanged.
+On ASCII input, only deletion and case folding can act. The compiler checks
+this against the generated maps and groups rules by those two flags. It keeps
+the transformed terms and skips a rule if any required segment has no ASCII
+alternative. Deletion and its companion still contribute separate evidence.
+The [ASCII kernels](matcher_rs/src/views/ascii/mod.rs) detect uppercase
+letters and compact alphanumeric runs on NEON, x86 and Wasm SIMD128. The
+compaction kernel uses an eight-byte shuffle table and can report retained
+runs with source offsets. Other mappings and short tails use the scalar
+predicate.
+
+The generated table stores a 16-bit mask for every Unicode code point.
+It occupies 2.125 MiB of read-only data. A scalar lookup establishes exactly
+which maps contain the character, including supplementary characters.
+For compatible normalization pipelines, one walk applies deletion and the
+first active fold at each edit. Only replacement text can require further
+folding. Projection records the final output against the original input
+scalar, even if a later fold expands or removes it. Context-sensitive stages
+such as emoji naming still use the staged pipeline.
+
+For Unicode input, reduced views keep romanization and digit pipelines
+intact while collapsing compatible ASCII stages. The compiler retains a
+reduced plan only when it removes a scan. Before using it, the query checks
+that omitted stages cannot change the input. Normalization checks also account
+for non-ASCII replacements. A fullwidth comma folds to ASCII and is safe. A
+radical such as ⾒ folds to 見 and may need a subsequent variant fold. Early
+queries defer the whole-input check on inputs of 4 KiB or more so a prefix
+witness can still finish first.
+
+When every group needs the same non-ASCII normalization check, one source
+probe can select the pipelines for all groups. The compiler shares the
+dictionaries and prepares both outcomes. An unchanged input can skip
+normalization even on shorter prefixes. A potential edit retains the full
+pipelines. At 4 KiB or more, keep the original groups for this check.
+Even a query for every ID may finish within the first 64 bytes.
 
 The [packed compiler](matcher_rs/src/compiler/plain.rs) derives simple rules
 from main-index hits. A covered remainder needs evaluation only after a main
 hit and only for exhaustive results. Other rules can compete independently.
-The [prefix](matcher_rs/src/search/prefix.rs) and [split](matcher_rs/src/search/split.rs)
-scanners borrow packed text and offsets. Queries map pattern numbers to rule IDs.
+
+## Choose a scanner
+
+Packed scanners borrow literal bytes and offsets. Queries map pattern numbers
+to rule IDs. A selective [prefix index](matcher_rs/src/search/prefix.rs) probes
+six or nine bytes at UTF-8 starts and verifies candidates against the literals.
+The [split index](matcher_rs/src/search/split.rs) requires every literal to be
+entirely ASCII or entirely non-ASCII. Exhaustive queries can scan runs, use a
+joint DFA or make two passes when runs are fragmented. Each ID belongs to one
+scanner, so two passes preserve its earliest occurrence.
+
+Three filters share a [block scanner](matcher_rs/src/search/simd/mod.rs).
+It visits candidates in order and hands the caller the first unchecked
+start. x86 selects a supported backend at construction. Other builds use
+the target features. Without SIMD the planner skips the optional filters.
+
+| Backend | Starts per block | Byte-pair table rows | Literal count considered |
+| --- | ---: | ---: | ---: |
+| SSSE3 or Wasm SIMD128 | 16 | 16 | 17–48 |
+| AVX2 | 32 | 16 or 32 | 17–48 or 17–96 |
+| Little-endian AArch64 NEON | 16 | 64 | 17–192 |
+| AVX-512 VBMI and BW | 64 | 64 | 17–192 |
+
+[Independent windows](matcher_rs/src/search/window.rs) choose one anchor
+per literal by trigram frequency and bucket size. For anchor `abcd`, the
+[byte-pair filter](matcher_rs/src/search/window/pairs.rs) intersects bucket
+masks for `ab`, `bc`, `ca`, `cd` and `db`. A match must keep its bucket bit
+in every mask. Triples reserve a bit that accepts any fourth byte.
+NEON indexes by `x + 13y`, AVX2 by `x + y`, and the remaining backends
+by `x - 3y`, modulo the row count. Collisions only add candidates.
+The compiler sums the products of the five mask densities per bucket.
+It requires an estimate below 1/48 and checks actual probe density
+during the scan. The compiler counts entries as it chooses anchors, then
+places them in contiguous buckets in a single pass. Scalar windows check
+eight starts per block in source order, reusing each loaded key for exact
+verification.
+
+AVX2 tries 16 rows first for up to 48 literals. Replicating the table
+in both 128-bit halves gives one shuffle per pair. If the estimate is
+too high or the dictionary is larger, the compiler tries 32 rows with
+two shuffles and a blend per pair. Both loops test for an empty intersection
+before extracting candidate positions. The CPU and table layout are fixed
+before scanning.
+
+Exact verification preserves the first span per ID. Earliest-match queries
+also account for the largest anchor offset.
+Each entry caches the first and last four bytes, enough to verify literals
+up to eight bytes without fetching the dictionary text. A dictionary sample
+estimates verification cost. If local candidate density exceeds the budget,
+the original scanner resumes at the first UTF-8 boundary at or after the
+unchecked anchor minus the largest offset. The ID bitmap suppresses duplicates
+in the overlap.
+
+A contiguous [dense scan](matcher_rs/src/search/dense.rs) advances one
+state chain four bytes at a time. It keeps all four states so that an
+accepting block can report overlapping hits in end order. Candidate filters
+can still skip unrelated runs when the cursor is at the root.
+
+An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src/search/lanes.rs)
+as soon as a lane accepts. Each end belongs to one lane, including hits
+spanning a split. When the caller needs ordered ranges, it drains hits in
+source order instead. Earliest-start queries use the same ordered scan.
+At the first accepting end, the lane still holds every live prefix needed
+to refine the result. This keeps independent state chains in flight until
+a hit, even when the query only needs one range.
+
+When one DFA covers a long input, six lanes
+scan equal-width slices. Overlap covers at least the longest pattern minus
+one byte and absorbs the division remainder. A witness can come from any
+lane. Exhaustive queries assign each end to the first lane covering it.
+The lanes buffer accepting states and end offsets within a shared 16 KiB
+budget. Draining them in order defers suffix traversal until the block
+fits. Consecutive identical states need one expansion for literal IDs
+and first spans. Counted groups expand every visit. A full lane triggers
+ordered replay before any result from that block has been delivered.
+Earliest-start queries prefer available windows to avoid rescanning
+positive blocks. Selective vector windows also handle long exhaustive
+queries. A split dictionary builds a joint batch DFA only when it has
+no window index. Otherwise all batch rows share the window index and
+can resume with the split scanners.
+
 [Search planning](matcher_rs/src/search/plan.rs) uses dictionary shape and
-table size to select a finder, DFA or double array. [Index construction](matcher_rs/src/search/mod.rs)
-falls back to Aho-Corasick for the main scan and omits unsuitable auxiliary indexes.
+transition bytes to select a finder, DFA or double array. The DFA builder
+counts distinct prefixes and budgets for a power-of-two alphabet. The actual
+transition rows use the exact class count, rounded only to the block boundary
+when sharing blocks. Packed dictionaries of 2–16 literals without a
+selective byte filter can use a [three-byte nibble filter](matcher_rs/src/search/filter.rs).
+It verifies candidates and resumes DFA scanning at the first untested start
+if too many survive. For words beginning with two three-byte UTF-8 scalars,
+the [prefix filter](matcher_rs/src/search/pair.rs) tests continuation-byte
+pairs before checking the prefix tag. It considers up to 16 words per table row.
+
+Small DFAs with many distinct initials can search for up to three interior
+bytes if every literal contains one. The maximum selected offset bounds how
+far to rewind. A shared non-ASCII initial also permits checking its last
+UTF-8 byte. First-byte filters skip the rewind logic, and scans shorter than
+16 bytes use direct transitions. First-match probes respect the same start
+constraints as exhaustive scans, including skipping all-ASCII prefixes.
+If a shared ASCII prefix is absent at the start of the text, a single-byte
+search can reject a miss before the full prefix search. When a filtered DFA
+also has vector windows, a nearby prefix or byte candidate favors the
+windows. This sample only selects a scanner and never rules out a match.
+
+The [DFA](matcher_rs/src/search/dense.rs)
+copies completed failure rows and patches trie edges. Large fallback tables share
+blocks of eight transitions. The [double array](matcher_rs/src/search/xor.rs)
+places sibling edges by XOR and checks the parent on lookup. Its root children
+are numbered by their byte or Unicode label. Both builders visit sorted prefix
+ranges breadth first and link suffix outputs as each state is created.
+[First-match queries](matcher_rs/src/search/first.rs) use the live prefix depth
+to stop once no earlier start can still win.
 
 ## Execute for the requested result
 
@@ -68,13 +232,132 @@ flowchart TD
     Q -->|find_all| A[Keep the earliest proof per rule]
 ```
 
-[Query execution](matcher_rs/src/query/mod.rs) checks counts and vetoes before
-accepting a rule. Positions use half-open source byte ranges. Ties in `find`
-are resolved by start, end, then rule ID. [Batch queries](matcher_rs/src/query/batch.rs)
-deduplicate hits per document. [Search](matcher_rs/src/search/batch.rs) owns DFA
-state and interleaves independent scans.
+For [packed literals](matcher_rs/src/query/literals/plain.rs), `is_match` and
+`find_any` share a witness search. Only `find_any` translates the pattern to a
+rule ID. Exhaustive queries share a scan because each literal has fixed width
+and its first end gives its first start. When the scan owns a complete suffix
+chain, it can stop at the first previously delivered pattern. Counted rules
+still need every hit.
+
+A [self-contained mask](matcher_rs/src/compiler/masked.rs) can settle a small
+group without preparing shared evidence. When every term survives the
+transform, a raw hit may already prove a rule without vetoes. A potential
+veto still needs the transformed view unless the input was unchanged.
+
+A [shared scan](matcher_rs/src/query/position.rs) can serve normalized and
+deletion-tolerant rules together. A hit across a deletion proves only the
+latter. For presence queries, a view with no relevant cuts needs only pattern
+IDs. An ordinary scan still runs when a deleted scalar can contribute evidence,
+as when ™ normalizes to tm. A split witness prefix retains enough source
+information to replay the last partial word without splitting an expansion.
+
+[Query execution](matcher_rs/src/query/mod.rs) nominates rules from shared
+facts, then checks their remaining counts and vetoes before accepting a proof.
+Position queries retain the earliest source span for each fact and combine the
+spans needed by each rule. Positions use half-open source byte ranges. Ties in
+`find` are resolved by start, end, then rule ID. Long transformed literal
+queries can project scalar-local pipelines in overlapping tiles. One bitmap
+covers the whole input so a literal is reported only at its earliest source
+range. [Batch queries](matcher_rs/src/query/batch.rs) deduplicate hits per
+document. [Search](matcher_rs/src/search/batch.rs) owns DFA state and
+interleaves independent scans. For eligible literal batches with at least
+four nonempty short rows, `batch_find` follows the first matching state only
+while a later match could start earlier. When the four lanes can no longer
+refill, boolean and arbitrary ID searches can advance two long rows together
+until one reaches a match or ends. Refilling a lane resets its state while
+retaining the same transition table.
 
 [Stream selection](matcher_rs/src/query/stream.rs) chooses among the scans
 allowed by the compiled plan. ID queries can skip source mapping. Position
-queries map hits back to the input. Sampling may change the scan, but only a
-complete proof can stop it early.
+queries map hits back to the input. Sampling can select a scan or reject
+impossible views, but only a complete proof can stop a query early.
+
+## Measure a fixed amount of work
+
+Prepare the pinned data with `python3 scripts/perf/prepare_bench.py`.
+Build the `panel` and `suite` benches with the same profile and toolchain for
+each revision. Pass the unstripped executables to the Callgrind runner with
+a fresh output directory for each run.
+
+```sh
+python3 scripts/perf/panel_ir.py "$PANEL" panel-dev
+python3 scripts/perf/panel_ir.py "$SUITE" corpus-dev --focus corpus-dev
+python3 scripts/perf/panel_ir.py "$SUITE" corpus-held --focus corpus-dev --holdout
+python3 scripts/perf/panel_ir.py "$SUITE" mixed --focus mixed-rules
+python3 scripts/perf/panel_ir.py "$SUITE" generated --focus varied
+python3 scripts/perf/panel_ir.py "$SUITE" generated-held --focus varied --holdout
+```
+
+The panel reports three passes over each cell. The suite reports one build
+or one pass over a document set with warmed buffers, excluding fixture setup,
+validation, warmup and timers. It also supports `matrix`, `decisions` and
+`batch`. Compare matching keys, proofs and unit counts in `ir.tsv`. Divide
+suite `Ir` by `units` for cost per build or document. Instruction counts
+describe work under Valgrind. Use native benchmarks separately for latency.
+
+The opt-in [varied suite](matcher_rs/benches/suite/varied.rs) crosses four
+alphabets (ASCII, Cyrillic, Han and mixed Unicode), three rule families
+(literal, folded and compound) and two dictionary sizes (32 and 2,048).
+Each case interleaves three lengths with no injection, early, late and dense
+injections. Accidental matches are allowed. Each set of 24 documents must
+contain both misses and late hits. The held seed changes the dictionaries
+and the documents. Both sets share the generator, so also check the pinned
+corpora and structural stress cases.
+
+Run the same harness against both engines, then compare the two outputs.
+
+```sh
+python3 scripts/perf/work.py before/ir.tsv after/ir.tsv
+python3 scripts/perf/work.py before/ir.tsv after/ir.tsv --detail
+python3 scripts/perf/work.py before/ir.tsv after/ir.tsv --profile mixed-fold-2048/find_all_into
+```
+
+The report pairs cells by name, checks metadata and proofs, and separates
+construction, serial and batch results. The primary columns show the geometric
+mean and median of candidate-to-baseline instruction ratios as percentage
+changes. Each case has one vote per result contract (existence, earliest
+proof, all IDs, all proofs). Serial collections use reusable outputs. The
+tail counts and worst row include every API, including arbitrary witnesses
+and allocating variants. A negative value means less work. There is no
+assumed traffic mix. For held panel comparisons, pass `--held-panel` to
+separate the repeated meal and hotel controls.
+
+`--profile` uses the original adjacent `events.N` files and reports self
+instructions per unit. It excludes inclusive call edges and checks the sum
+against the recorded total. Inlining can move work between symbols, so check
+the total alongside individual changes. Shared library work remains in the
+total, including allocations made by APIs returning owned collections.
+
+## Check time and throughput
+
+Instruction counts cannot predict the cost of dependency chains, branch
+misses or memory stalls. Cross-check material changes using the same
+`--bench profile` driver built against each engine. For example, on Linux
+with the pinned inputs installed, run
+
+```sh
+python3 scripts/perf/native_pair.py "$BASE_PROFILE" "$NEW_PROFILE" samples.tsv \
+  corpus-dev/bank-normalize/find varied/mixed-fold-2048/find_all_into \
+  batch/ascii-balanced-512/batch_find --blocks 8 --ms 20
+```
+
+The two workers share a CPU and keep fixtures and buffers alive. The faster
+worker sets the common pass count during calibration. Blocks alternate ABBA
+and BAAB. Each row records both the worker's process CPU time, including
+pipe handling, and elapsed time inside the Rust loop. Queries count documents,
+including every row of a batch. A native build sample includes destruction.
+The script verifies units and proofs before writing any samples for the case.
+
+The console reports the median change in CPU cost per unit, median absolute
+deviation of the paired ratios, and the change in wall-clock throughput.
+Lower CPU cost and higher throughput are favorable. Check both block counts.
+Run the same executable on both sides to estimate local noise, especially
+on shared hosts. Repeat inconsistent cases over longer windows before making
+a performance decision.
+
+The final columns show each worker's median CPU nanoseconds per unit and the 90th percentile
+of elapsed time divided by CPU time across individual samples. Large ratios
+can indicate scheduling delays. The two clocks cover slightly different
+intervals, so this ratio can fall below one. The absolute medians show scale.
+Use the paired ratios for comparisons because they preserve block order.
+The raw TSV preserves pass counts and sample order.

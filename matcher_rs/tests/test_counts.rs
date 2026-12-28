@@ -308,3 +308,28 @@ fn sparse_limits_only_constrain_their_own_literals() {
         .unwrap();
     assert_eq!(m.rule(1).unwrap().text, "fallback");
 }
+
+#[test]
+fn rejected_rules_leave_no_terms_or_limits_for_the_next_rule() {
+    let matcher = Matcher::builder()
+        .add_expression(1, T::NONE, "a{2,3}~blocked")
+        .add_expression(2, T::NORMALIZE, "stale&")
+        .add_expression(2, T::NORMALIZE, "A~a")
+        .add_expression(2, T::NONE, "b{0,1}~stale")
+        .add_expression(2, T::NORMALIZE, "b|B{2}&c~d")
+        .add_literal(3, T::NONE, "猫")
+        .build()
+        .unwrap();
+    assert_eq!(matcher.rule(2).unwrap().text, "b|B{2}&c~d");
+    for (text, expected) in [
+        ("aa", &[1][..]),
+        ("aa blocked", &[]),
+        ("BbC", &[2]),
+        ("BbC stale", &[2]),
+        ("BbCd", &[]),
+        ("bbbc", &[]),
+        ("猫", &[3]),
+    ] {
+        assert_eq!(matcher.match_ids(text), expected, "{text}");
+    }
+}

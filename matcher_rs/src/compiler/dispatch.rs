@@ -14,38 +14,31 @@ impl LiteralHit<'_> {
 
 impl Group {
     pub(crate) fn literal_count(&self) -> usize {
-        self.dispatch.len()
+        self.literal_count
+    }
+
+    fn postings(&self, pattern: usize) -> &[super::Subscriber] {
+        if self.posting_offsets.is_empty() {
+            std::slice::from_ref(&self.subscribers[pattern])
+        } else {
+            &self.subscribers[self.posting_offsets[pattern]..self.posting_offsets[pattern + 1]]
+        }
     }
 
     pub(crate) fn pattern_rules(&self, pattern: usize) -> impl Iterator<Item = RuleIndex> + '_ {
-        self.subscribers[self.dispatch[pattern].clone()]
-            .iter()
-            .map(|s| self.rules[s.target])
+        self.postings(pattern).iter().map(|s| self.rules[s.target])
     }
 
     #[inline]
-    pub(crate) fn direct_hit(&self, pattern: usize) -> Option<RuleIndex> {
-        let first = self.subscribers[self.dispatch[pattern].start];
-        first.direct.then(|| self.subscriber_rule(first))
-    }
-
-    #[inline]
-    pub(crate) fn visit_direct_ids(
+    pub(crate) fn direct_hit(
         &self,
-        blocks: crate::search::PlainBlocks<'_>,
-        mut emit: impl FnMut(RuleIndex),
-    ) -> bool {
-        blocks
-            .visit_ids(|pattern| {
-                for posting in &self.subscribers[self.dispatch[pattern].clone()] {
-                    if !posting.direct {
-                        return ControlFlow::Break(());
-                    }
-                    emit(self.subscriber_rule(*posting));
-                }
-                ControlFlow::Continue(())
-            })
-            .is_continue()
+        facts: &super::facts::Facts,
+        pattern: usize,
+    ) -> Option<RuleIndex> {
+        let first = &self.targets[pattern][0];
+        first
+            .first_direct
+            .then(|| RuleIndex(facts.nominees(first.fact).next().unwrap()))
     }
 
     pub(crate) fn guarded_single_literal(&self) -> Option<&[Guard]> {
@@ -67,77 +60,52 @@ impl Group {
 
     #[inline]
     pub(crate) fn literal_hit(&self, pattern: usize) -> LiteralHit<'_> {
-        let fact = self
-            .fact_slots
-            .get(pattern)
-            .copied()
-            .flatten()
-            .map(|id| id.get() - 1);
         LiteralHit {
             group: self,
-            subscribers: &self.subscribers[self.dispatch[pattern].clone()],
-            fact,
+            subscribers: self.postings(pattern),
+            fact: self
+                .route_slots
+                .get(pattern)
+                .copied()
+                .flatten()
+                .map(|i| i.get() - 1),
         }
     }
 
-    #[inline]
-    fn subscriber_rule(&self, posting: super::Subscriber) -> RuleIndex {
-        let local = if self.literal_only() {
-            super::LocalRuleIndex(posting.target)
-        } else {
-            self.segments[posting.target].local_rule
-        };
-        self.rule_index(local)
-    }
-
     pub(crate) fn first_subscriber(&self, pattern: usize) -> RuleIndex {
-        self.subscriber_rule(self.subscribers[self.dispatch[pattern].start])
+        self.rules[self.postings(pattern)[0].target]
+    }
+
+    pub(crate) fn first_hit_suffices(&self, pattern: usize) -> bool {
+        matches!(&self.targets[pattern], super::Items::One(e) if e.threshold == 1 && e.guard == UNCONDITIONAL)
     }
 
     #[inline]
+    pub(crate) fn dispatch<B>(
+        &self,
+        text: &str,
+        pattern: usize,
+        span: &Range<usize>,
+        mut record: impl FnMut(&super::Evidence) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let mut class = None;
+        for target in &*self.targets[pattern] {
+            if target.guard == UNCONDITIONAL
+                || target.guard & *class.get_or_insert_with(|| boundary::class(text, span)) != 0
+            {
+                record(target)?;
+            }
+        }
+        ControlFlow::Continue(())
+    }
+
     pub(crate) fn visit<B>(
         &self,
         text: &str,
-        on_occurrence: impl FnMut(super::SegmentIndex, &Range<usize>) -> ControlFlow<B>,
+        mut record: impl FnMut(&super::Evidence, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.visit_inner::<false, B>(text, |_, _| false, on_occurrence)
-    }
-
-    #[inline]
-    pub(crate) fn visit_facts<B>(
-        &self,
-        text: &str,
-        skip: impl FnMut(usize, usize) -> bool,
-        on_occurrence: impl FnMut(super::SegmentIndex, &Range<usize>) -> ControlFlow<B>,
-    ) -> ControlFlow<B> {
-        self.visit_inner::<true, B>(text, skip, on_occurrence)
-    }
-
-    #[inline]
-    fn visit_inner<const FACTS: bool, B>(
-        &self,
-        text: &str,
-        mut skip: impl FnMut(usize, usize) -> bool,
-        mut on_occurrence: impl FnMut(super::SegmentIndex, &Range<usize>) -> ControlFlow<B>,
-    ) -> ControlFlow<B> {
-        let visit = |pattern: usize, span: Range<usize>| {
-            if FACTS
-                && let Some(Some(slot)) = self.fact_slots.get(pattern)
-                && skip(slot.get() - 1, self.fact_limits[slot.get() - 1])
-            {
-                return ControlFlow::Continue(());
-            }
-            let mut boundary = None;
-            for target in &self.subscribers[self.dispatch[pattern].clone()] {
-                if target.guard == UNCONDITIONAL
-                    || target.guard & *boundary.get_or_insert_with(|| boundary::class(text, &span))
-                        != 0
-                {
-                    on_occurrence(super::SegmentIndex(target.target), &span)?;
-                }
-            }
-            ControlFlow::Continue(())
-        };
-        self.index.occurrences(text, visit)
+        self.index.occurrences(text, |pattern, span| {
+            self.dispatch(text, pattern, &span, |target| record(target, &span))
+        })
     }
 }

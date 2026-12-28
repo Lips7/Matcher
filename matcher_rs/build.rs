@@ -14,7 +14,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/views/flags.rs");
 
     // Both romanization modes share a dictionary and differ only in spacing.
-    let mut bmp_mask = vec![0u16; 0x10000];
+    let mut scalar_mask = vec![0u16; UNICODE_PAGES * PAGE];
     let mut covered = 0;
     for (name, source, flags) in [
         ("variant", "VARIANT.txt", T::VARIANT),
@@ -98,9 +98,11 @@ fn main() {
             .unwrap();
         }
 
-        for &ch in pairs.keys() {
-            if let Some(mask) = bmp_mask.get_mut(ch as usize) {
-                *mask |= flags.bits();
+        for (&ch, value) in &pairs {
+            let mask = &mut scalar_mask[ch as usize];
+            *mask |= flags.bits();
+            if flags == T::NORMALIZE && !value.is_ascii() {
+                *mask |= flags::NON_ASCII_FOLD;
             }
         }
         let ascii_keys = pairs.keys().any(|ch| ch.is_ascii());
@@ -163,8 +165,8 @@ fn main() {
         fs::write(out.join(format!("{name}.values")), values).unwrap();
     }
     fs::write(
-        out.join("transform_bmp_mask.bin"),
-        bmp_mask
+        out.join("transform_scalar_mask.bin"),
+        scalar_mask
             .into_iter()
             .flat_map(u16::to_le_bytes)
             .collect::<Vec<_>>(),

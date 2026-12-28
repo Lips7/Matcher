@@ -1,8 +1,8 @@
 use crate::{
-    RuleId,
+    Match, RuleId,
     compiler::Compiled,
     query::{Bitmap, Seen},
-    search::{BatchDfa, MIN_BLOCK_BYTES},
+    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES},
 };
 
 fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
@@ -36,7 +36,7 @@ impl Compiled {
 
 const MIN_BATCH: usize = 8;
 
-fn eligible<'a, const ALL: bool>(
+fn eligible<'a, const SHORT_ROWS: usize>(
     texts: &[&str],
     compiled: &'a Compiled,
 ) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
@@ -45,9 +45,13 @@ fn eligible<'a, const ALL: bool>(
     }
     let rules = compiled.plain_rules()?;
     let batch = rules.batch_dfa()?;
-    // Exhaustive lanes skip long texts. Split indexes also prefer single-text
-    // scans for all-long witness queries so they can skip irrelevant runs.
-    if (ALL || matches!(rules.scan, crate::compiler::PlainIndex::Split(_)))
+    // Position queries need a full group. Exhaustive scans can collect individual rows.
+    if SHORT_ROWS > 0 {
+        texts
+            .iter()
+            .filter(|text| (1..MIN_BLOCK_BYTES).contains(&text.len()))
+            .nth(SHORT_ROWS - 1)?;
+    } else if matches!(rules.scan, crate::compiler::PlainIndex::Split(_))
         && texts.iter().all(|text| text.len() >= MIN_BLOCK_BYTES)
     {
         return None;
@@ -56,7 +60,7 @@ fn eligible<'a, const ALL: bool>(
 }
 
 pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
-    let Some((_, batch)) = eligible::<false>(texts, compiled) else {
+    let Some((_, batch)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(
             texts,
             output,
@@ -68,14 +72,34 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
 }
 
 pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
-    let Some((rules, batch)) = eligible::<false>(texts, compiled) else {
+    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
     };
     batch.first(texts, output, |pattern| Some(rules.id(pattern)));
 }
 
-pub(crate) fn uses_lanes(texts: &[&str], compiled: &Compiled) -> bool {
-    eligible::<true>(texts, compiled).is_some()
+pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+    let Some((rules, batch)) = eligible::<4>(texts, compiled) else {
+        return texts.iter().map(|text| compiled.find(text)).collect();
+    };
+    let mut output: Vec<_> = texts
+        .iter()
+        .map(|text| {
+            if text.len() >= MIN_BLOCK_BYTES {
+                compiled.find(text)
+            } else {
+                None
+            }
+        })
+        .collect();
+    batch.earliest(texts, |row, hit| {
+        output[row] = Some(Match {
+            id: rules.id(hit.pattern),
+            start: hit.start,
+            end: hit.end,
+        });
+    });
+    output
 }
 
 pub(crate) fn collect<'t, T>(
@@ -85,7 +109,7 @@ pub(crate) fn collect<'t, T>(
     fallback: impl Fn(&'t str) -> Vec<T>,
     result: impl Fn(RuleId, usize, usize) -> T,
 ) {
-    let Some((rules, batch)) = eligible::<true>(texts, compiled) else {
+    let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
         return map(texts, output, fallback);
     };
     for (slot, &doc) in output.iter_mut().zip(texts) {
@@ -99,10 +123,15 @@ pub(crate) fn collect<'t, T>(
         if output[id].is_empty() {
             seen[lane].reset();
         }
-        if seen[lane].insert(pattern) {
-            output[id].push(result(rules.id(pattern), start, end));
+        if !seen[lane].insert(pattern) {
+            return BatchAction::SkipSuffixes;
         }
-        output[id].len() == rules.len()
+        output[id].push(result(rules.id(pattern), start, end));
+        if output[id].len() == rules.len() {
+            BatchAction::Retire
+        } else {
+            BatchAction::Continue
+        }
     });
 }
 

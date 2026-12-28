@@ -30,13 +30,15 @@ fn evaluation_plan_selection() {
         plan(&[(raw, "alpha~beta")]),
         EvaluationPlan::SingleVeto("beta".into())
     );
-    for rule in [
-        "alpha&beta{0,1}",
-        "alpha~beta|gamma",
-        r"alpha~\bbeta",
-        "alpha~beta~gamma",
-    ] {
+    for rule in ["alpha&beta{0,1}", r"alpha~\bbeta"] {
         assert_eq!(plan(&[(raw, rule)]), EvaluationPlan::General);
+    }
+    for rule in ["alpha~beta|gamma", "alpha~beta~gamma"] {
+        let matcher = crate::Matcher::builder()
+            .add_expression(1, raw, rule)
+            .build()
+            .unwrap();
+        assert!(matcher.compiled.groups[0].local_masks().is_some());
     }
     assert_eq!(
         plan(&[(raw, "alpha&beta"), (Transform::NORMALIZE, "gamma&delta")]),
@@ -94,7 +96,7 @@ fn single_normalized_literal_uses_literal_queries() {
     .unwrap();
     assert!(compiled.literal_queries());
     assert!(compiled.groups[0].single_literal_proof());
-    assert!(compiled.groups[0].segments.is_empty());
+    assert!(compiled.groups[0].targets.is_empty());
 }
 
 #[test]
@@ -118,22 +120,29 @@ fn identity_group_preserves_original_view_proofs() {
         .unwrap();
     let compiled = &matcher.compiled;
     assert!(matches!(compiled.input, InputPlan::Identity(_)));
-    assert_eq!(compiled.input_groups("中国", None).len(), 1);
-    for changed in ["ＡＬＰＨＡ", "a-lpha", "𠀀", &"x".repeat(65)] {
+    assert_eq!(compiled.input_groups("中国", None, false).len(), 1);
+    for input in ["a-lpha", "ＡＬＰＨＡ", &"x".repeat(65), &"中".repeat(22)] {
+        let groups = compiled.input_groups(input, None, false);
+        assert_eq!(groups.len(), 4);
+        assert!(groups.iter().all(|g| !g.pipeline.contains(P::VARIANT)));
+    }
+    // Supplementary scalars only force a split for relevant mappings.
+    assert_eq!(compiled.input_groups("𠀀alpha", None, false).len(), 1);
+    for changed in ["⾒", "𠁔", "𐐀"] {
         assert_eq!(
-            compiled.input_groups(changed, None).len(),
+            compiled.input_groups(changed, None, false).len(),
             compiled.groups.len()
         );
     }
-    for text in ["中国", "ＡＬＰＨＡ", "a-lpha", "𠀀"] {
+    for text in ["中国", "ＡＬＰＨＡ", "a-lpha", "𠀀", "𠁔", "𐐀"] {
         let mask = compiled.shared_prefixes.source_mask(text).unwrap();
         assert!(std::ptr::eq(
-            compiled.input_groups(text, Some(mask)),
-            compiled.input_groups(text, None),
+            compiled.input_groups(text, Some(mask), false),
+            compiled.input_groups(text, None, false),
         ));
         let groups = |mask| {
             compiled
-                .query_groups_with_mask(text, mask)
+                .query_groups(text, mask, false)
                 .map(|g| g.pipeline)
                 .collect::<Vec<_>>()
         };
@@ -170,6 +179,8 @@ fn identity_group_preserves_original_view_proofs() {
         "臺灣",
         "ﬃ",
         "🙂ＡＬＰＨＡ",
+        "𠀀alpha",
+        "𠁔中国",
         "ß",
     ];
     let expected = inputs.map(|t| snapshot(&matcher, t));
@@ -190,7 +201,7 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
         .build()
         .unwrap();
     assert!(matches!(matcher.compiled.input, InputPlan::Identity(_)));
-    assert_eq!(matcher.compiled.input_groups("ababa", None).len(), 1);
+    assert_eq!(matcher.compiled.input_groups("ababa", None, false).len(), 1);
     let snapshot = |m: &crate::Matcher, text: &str| {
         let mut words = m
             .match_ids(text)
@@ -246,4 +257,30 @@ fn canonical_guard_and_threshold_merging() {
         assert!(!matcher.is_match(text), "{text}");
     }
     assert!(matcher.is_match("xa a ax b"));
+}
+
+#[test]
+fn shared_nominations_preserve_links_before_a_unique_suffix() {
+    let mut builder = crate::Matcher::builder();
+    for id in 0..100 {
+        let term = match id {
+            0 | 2 | 5 => "common".to_owned(),
+            1 | 4 => "second".to_owned(),
+            _ => format!("tag{id:02}"),
+        };
+        builder = builder.add_expression(id, Transform::NONE, format!("{term}{{2,}}"));
+    }
+    let matcher = builder.build().unwrap();
+    let text = "tag03 common second tag99 ".repeat(2);
+    let expected = [0, 1, 2, 3, 4, 5, 99];
+    let mut ids = matcher.match_ids(&text);
+    ids.sort_unstable();
+    assert_eq!(ids, expected);
+    let mut hits: Vec<_> = matcher
+        .find_all(&text)
+        .into_iter()
+        .map(|hit| hit.id)
+        .collect();
+    hits.sort_unstable();
+    assert_eq!(hits, expected);
 }

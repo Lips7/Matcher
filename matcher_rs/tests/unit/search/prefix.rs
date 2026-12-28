@@ -139,3 +139,145 @@ fn rejects_unselective_or_ineligible_dictionaries() {
         assert!(PrefixIndex::build(&words).is_none());
     }
 }
+
+#[test]
+fn one_shared_scalar_keeps_overlaps_and_the_last_possible_start() {
+    let mut words: Vec<_> = (0..512)
+        .map(|i| format!("字{}尾{}", char::from_u32(0x5100 + i).unwrap(), i % 7))
+        .collect();
+    words.extend([
+        "字字字".to_owned(),
+        "字字字字".to_owned(),
+        "字字尾".to_owned(),
+    ]);
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, w)| {
+            b.add_literal(id as u32, Transform::NONE, w.as_str())
+        })
+        .build()
+        .unwrap();
+    let crate::compiler::PlainIndex::Prefix(index) = &matcher.compiled.plain_rules().unwrap().scan
+    else {
+        panic!("expected a prefix index")
+    };
+    assert!(index.shared.is_some());
+    for pad in ["", "字", "🙂字", "字字", "abc", &"x".repeat(8192)] {
+        for tail in ["", "字", "字字", "字字字字尾", "字字尾", &words[25]] {
+            let text = format!("{pad}{tail}");
+            let mut expected: Vec<_> = words
+                .iter()
+                .enumerate()
+                .filter_map(|(id, w)| {
+                    text.find(w)
+                        .map(|start| (start, start + w.len(), id as u32))
+                })
+                .collect();
+            expected.sort_unstable();
+            let mut actual: Vec<_> = matcher
+                .find_all(&text)
+                .into_iter()
+                .map(|m| (m.start, m.end, m.id))
+                .collect();
+            actual.sort_unstable();
+            assert_eq!(actual, expected);
+            assert_eq!(
+                matcher.find(&text).map(|m| (m.start, m.end, m.id)),
+                expected.first().copied()
+            );
+        }
+    }
+}
+
+#[test]
+fn triple_starts_handles_borrows_and_lane_order() {
+    for mask in 0..=255u8 {
+        for byte in 0..=255u8 {
+            let bytes: [u8; 8] =
+                std::array::from_fn(|i| if mask & (1 << i) == 0 { byte } else { 0xef });
+            let expected = bytes.iter().enumerate().fold(0u64, |bits, (i, b)| {
+                bits | (u64::from(b >> 4 == 14) << (8 * i + 7))
+            });
+            assert_eq!(super::triple_starts(&bytes), expected);
+        }
+    }
+}
+
+#[test]
+fn two_scalar_keys_ignore_following_bytes() {
+    let mut input = *b"12345600";
+    let expected = super::short_key(&input[..6]);
+    for tail in 0..=u16::MAX {
+        input[6..].copy_from_slice(&tail.to_le_bytes());
+        assert_eq!(super::short_key(&input[..7]), expected);
+        assert_eq!(super::short_key(&input), expected);
+    }
+}
+
+#[test]
+fn prefix_routes_cover_bucket_collision_and_short_tail() {
+    let mut words: Vec<_> = (0..123)
+        .map(|i| {
+            format!(
+                "{}{}",
+                char::from_u32(0x5000 + i).unwrap(),
+                char::from_u32(0x7000 + i).unwrap()
+            )
+        })
+        .collect();
+    words.extend(["一怀", "一怀奓", "中文", "中文词", "乙安终"].map(str::to_owned));
+    words.sort_unstable();
+    let refs: Vec<_> = words.iter().map(String::as_str).collect();
+    let index = PrefixIndex::build(&refs).unwrap();
+    assert!(!index.long_filter);
+    let bucket = |s: &str, l: &str| {
+        (
+            index.hash(super::short_key(s.as_bytes())) >> 1,
+            index.hash(super::long_key(l.as_bytes())) >> 1,
+        )
+    };
+    let mut packed = String::new();
+    let ends: Vec<_> = words
+        .iter()
+        .map(|word| {
+            packed.push_str(word);
+            packed.len() as u32
+        })
+        .collect();
+    let patterns = super::Patterns {
+        text: &packed,
+        ends: &ends,
+    };
+    let id = |word: &str| words.binary_search_by(|w| w.as_str().cmp(word)).unwrap();
+    for (short, long, collide) in [("一怀", "一怀奓", true), ("中文", "中文词", false)] {
+        let (short_bucket, long_bucket) = bucket(short, long);
+        assert_eq!(short_bucket == long_bucket, collide);
+        let mut got = Vec::new();
+        let _ = index.visit(patterns, long, |id, span| {
+            got.push((id, span));
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        assert_eq!(
+            got,
+            vec![(id(short), 0..short.len()), (id(long), 0..long.len())]
+        );
+        assert_eq!(
+            index.first(patterns, long).map(|hit| hit.pattern),
+            Some(id(short))
+        );
+    }
+    assert!(index.first(patterns, "乙安").is_none());
+}
+
+#[test]
+fn split_prefix_bounds_collision_chains() {
+    let mut words: Vec<_> = (0x5000..0x5100)
+        .map(|n| format!("{}文", char::from_u32(n).unwrap()))
+        .chain((0..65).map(|i| format!("测试词{i:02}")))
+        .collect();
+    words.sort_unstable();
+    let words: Vec<_> = words.iter().map(String::as_str).collect();
+    assert!(PrefixIndex::build_at(&words[..words.len() - 1], 137).is_some());
+    assert!(PrefixIndex::build_at(&words, 137).is_none());
+}

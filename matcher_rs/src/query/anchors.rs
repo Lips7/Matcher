@@ -1,26 +1,24 @@
 //! Anchor nominations share a plan. ID queries count terms, while position
 //! queries keep the endpoints needed to reconstruct the original range.
-use super::{Scratch, evaluate::QueryMode};
+use super::Scratch;
 use crate::{
-    Match,
-    compiler::{AnchorPlan, Compiled, Group, RuleIndex},
+    Match, RuleId,
+    compiler::{AnchorPlan, Compiled, Group},
     views::Projected,
 };
-use std::ops::{ControlFlow, Range};
+use std::ops::ControlFlow;
 
 impl Compiled {
-    pub(super) fn search_anchors<Q: QueryMode>(
+    pub(super) fn search_anchors(
         &self,
-        text: &str,
+        view: &str,
         scratch: &mut Scratch,
         group: &Group,
         plan: &AnchorPlan,
+        mut output: Option<&mut Vec<RuleId>>,
     ) -> ControlFlow<usize> {
-        scratch.begin_terms(plan.thresholds.len());
-        let epoch = scratch.view_epoch;
-        let view = group
-            .search_pipeline(text)
-            .apply_with(text, &mut scratch.projection.text);
+        let epoch = scratch.begin_terms(plan.thresholds.len());
+        let witness = output.is_none();
         let scan = |term: usize| {
             // All subscribers of a term require the same count.
             if scratch.segments[term].increment_until(epoch, plan.thresholds[term]) {
@@ -29,7 +27,7 @@ impl Compiled {
                     return ControlFlow::Continue(());
                 }
                 // A lone positive term has no pending veto or other condition.
-                if Q::WITNESS && plan.rule_terms(nominated[0]).len() == 1 {
+                if witness && plan.rule_terms(nominated[0]).len() == 1 {
                     return ControlFlow::Break(group.rule_index(nominated[0]).0);
                 }
                 scratch.anchors.extend_from_slice(nominated);
@@ -38,8 +36,7 @@ impl Compiled {
         };
         let found = group
             .index
-            .group_ids(&view, Q::WITNESS && plan.early_witness, scan);
-        scratch.projection.text.recycle(view);
+            .group_ids(view, witness && plan.early_witness, scan);
         found?;
         let seen = &scratch.segments;
         let rules = self.general_rules();
@@ -53,10 +50,10 @@ impl Compiled {
             if veto.iter().any(satisfied) {
                 continue;
             }
-            if Q::WITNESS {
+            let Some(out) = output.as_deref_mut() else {
                 return ControlFlow::Break(global.0);
-            }
-            scratch.candidates.push(global);
+            };
+            out.push(rules[global.0].id());
         }
         ControlFlow::Continue(())
     }
@@ -137,85 +134,67 @@ impl Compiled {
         best.filter(|m| m.start + width <= prefix.len())
     }
 
-    pub(super) fn anchor_proofs<const FIRST: bool>(
-        &self,
-        text: &str,
-        scratch: &mut Scratch,
-        plans: &[AnchorPlan],
-        mut emit: impl FnMut(Match),
-    ) {
-        let rules = self.general_rules();
-        for (group, plan) in self.groups.iter().zip(plans) {
-            let view = group
-                .search_pipeline(text)
-                .projected_with(text, &mut scratch.projection);
-            if FIRST
-                && view.text.len() >= crate::search::MIN_BLOCK_BYTES
-                && view.has_identity_offsets()
-                && let Some(hit) = self.first_anchor(group, plan, &view.text)
-            {
-                emit(hit);
-                view.recycle(&mut scratch.projection);
-                continue;
-            }
-            self.scan_anchor_positions(group, plan, &view, scratch, |_, global, range| {
-                emit(Match {
-                    id: rules[global.0].id(),
-                    start: range.start,
-                    end: range.end,
-                });
-            });
-            view.recycle(&mut scratch.projection);
-        }
-    }
-    pub(super) fn scan_anchor_positions(
+    pub(super) fn scan_anchor_positions<const ALL: bool>(
         &self,
         group: &Group,
         plan: &AnchorPlan,
         view: &Projected<'_>,
         scratch: &mut Scratch,
-        mut emit: impl FnMut(&mut Scratch, RuleIndex, Range<usize>),
+        mut emit: impl FnMut(Match),
     ) {
         let rules = self.general_rules();
-        scratch.anchors.clear();
+        if !ALL
+            && view.text.len() >= crate::search::MIN_BLOCK_BYTES
+            && view.has_identity_offsets()
+            && let Some(hit) = self.first_anchor(group, plan, &view.text)
+        {
+            emit(hit);
+            return;
+        }
         scratch.positions.clear();
         let _: ControlFlow<()> = group.index.group_hits(&view.text, |term, span| {
             let hit = scratch.positions.entry_or_default(term);
-            let threshold = plan.thresholds[term];
-            // Projection is monotone. Translate the combined endpoints only
-            // for accepted rules, after counts and vetoes are final.
-            if hit.required_end(threshold).is_none()
-                && hit.record((span.start, span.end), threshold)
-            {
-                scratch.anchors.extend_from_slice(plan.anchored(term));
+            // A term is a fixed-width pattern. Once its count is met,
+            // later hits cannot improve either endpoint.
+            if hit.required_end().is_none() {
+                hit.record((span.start, span.end), plan.thresholds[term]);
             }
             ControlFlow::Continue(())
         });
 
-        'candidate: for i in 0..scratch.anchors.len() {
-            let local = scratch.anchors[i];
-            let proof = |term: usize| {
-                let pos = scratch.positions.get(term)?;
-                Some((pos.first?.0, pos.required_end(plan.thresholds[term])?))
-            };
-
-            let global = group.rule_index(local);
-            let rule = &rules[global.0];
-            let (positive, veto) = plan.rule_terms(local).split_at(rule.positive);
-            if veto.iter().any(|&term| proof(term).is_some()) {
+        // The active positions already enumerate candidate anchors. Reuse
+        // their endpoints and project only after all other conditions pass.
+        for (term, anchor) in scratch.positions.iter() {
+            let Some(completion) = anchor.required_end() else {
                 continue;
-            }
-            let mut start = usize::MAX;
-            let mut end = 0;
-            for &term in positive {
-                let Some((a, b)) = proof(term) else {
-                    continue 'candidate;
+            };
+            'candidate: for &local in plan.anchored(term) {
+                let global = group.rule_index(local);
+                let rule = &rules[global.0];
+                let (positive, veto) = plan.rule_terms(local).split_at(rule.positive);
+                let proof = |term: usize| {
+                    let pos = scratch.positions.get(term)?;
+                    Some((pos.first.0, pos.required_end()?))
                 };
-                start = start.min(a);
-                end = end.max(b);
+                if veto.iter().any(|&term| proof(term).is_some()) {
+                    continue;
+                }
+                let mut start = anchor.first.0;
+                let mut end = completion;
+                for &term in &positive[1..] {
+                    let Some((a, b)) = proof(term) else {
+                        continue 'candidate;
+                    };
+                    start = start.min(a);
+                    end = end.max(b);
+                }
+                let range = view.original(start..end);
+                emit(Match {
+                    id: rule.id(),
+                    start: range.start,
+                    end: range.end,
+                });
             }
-            let range = view.original(start..end);
-            emit(scratch, global, range);
         }
     }
 }

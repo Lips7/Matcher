@@ -1,3 +1,6 @@
+mod compact;
+pub(super) use compact::compact_edits;
+pub(crate) use compact::{delete_covers, deleted_marks};
 mod romanize;
 pub(crate) use romanize::{RomanizedToken, RomanizedTokens, romanization_preserves};
 pub(crate) mod required;
@@ -19,6 +22,8 @@ pub(super) struct Mapping {
     policy: MappingPolicy,
     deletes: bool,
     pub(super) flag: Transform,
+    // Contextual mappings may also consume keys from a second stage.
+    keys: Transform,
     top: &'static [[u8; 2]],
     pages: &'static [[u8; 2]],
     offsets: &'static [[u8; 4]],
@@ -94,6 +99,7 @@ pub(crate) fn emoji_deletion(text: &str) -> bool {
 
 pub(super) static ROMANIZE_COMPACT: Mapping = Mapping {
     flag: Transform::ROMANIZE_COMPACT,
+    keys: Transform::ROMANIZE_COMPACT,
     policy: MappingPolicy::Compact,
     ..ROMANIZE
 };
@@ -112,6 +118,7 @@ pub(super) static DIGIT: Mapping = mapping!("digit", Transform::DIGIT);
 // names are still rendered by the final stage.
 pub(super) static ROMANIZE_WITH_EMOJI: Mapping = Mapping {
     policy: MappingPolicy::StripEmojiModifiers,
+    keys: Transform::ROMANIZE.union(Transform::EMOJI),
     deletes: true,
     ..ROMANIZE
 };
@@ -125,29 +132,36 @@ pub(super) static NORMALIZE_KEEP_EMOJI: Mapping = Mapping {
 };
 
 include!(concat!(env!("OUT_DIR"), "/normalize_ascii_lowercase.rs"));
-static BMP_MASK: &[[u8; 2]] = include_bytes!(concat!(env!("OUT_DIR"), "/transform_bmp_mask.bin"))
-    .as_chunks::<2>()
-    .0;
+// One direct membership test for every Rust char, including supplementary
+// characters. Empty planes occupy read-only space and need no initialization.
+static SCALAR_MASK: &[[u8; 2]] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/transform_scalar_mask.bin"))
+        .as_chunks::<2>()
+        .0;
+
+// On ASCII input only deletion and case folding can act, and both
+// preserve ASCII. Recheck this proof whenever the generated maps change.
+pub(crate) const ASCII_STAGES: Transform = {
+    let mut bits = 0;
+    let mut i = 0;
+    while i < 128 {
+        let edits = u16::from_le_bytes(SCALAR_MASK[i]);
+        // No deleted ASCII byte also has an ordinary replacement.
+        assert!(edits.count_ones() <= 1);
+        bits |= edits;
+        i += 1;
+    }
+    assert!(bits == Transform::DELETE.union(Transform::NORMALIZE).bits());
+    assert!(DELETE.values.is_empty() && NORMALIZE_ASCII_LOWERCASE_ONLY);
+    Transform(bits)
+};
 
 pub(super) fn change_mask(text: &str) -> u16 {
-    let mut mask = 0;
-    for ch in text.chars() {
-        let code = ch as usize;
-        if code >= BMP_MASK.len() {
-            return u16::MAX;
-        }
-        mask |= u16::from_le_bytes(BMP_MASK[code]);
-    }
-    mask
+    text.chars().fold(0, |bits, ch| bits | scalar_mask(ch))
 }
 
-// An astral scalar conservatively requires the full transform pipeline.
 fn scalar_mask(ch: char) -> u16 {
-    BMP_MASK
-        .get(ch as usize)
-        .copied()
-        .map(u16::from_le_bytes)
-        .unwrap_or(u16::MAX)
+    u16::from_le_bytes(SCALAR_MASK[ch as usize])
 }
 
 pub(crate) fn may_change(text: &str, bits: u16) -> bool {
@@ -180,7 +194,7 @@ pub(super) fn fold_into(
 
 pub(super) fn may_change_ascii(text: &str, bits: u16) -> bool {
     text.bytes()
-        .any(|byte| u16::from_le_bytes(BMP_MASK[byte as usize]) & bits != 0)
+        .any(|byte| u16::from_le_bytes(SCALAR_MASK[byte as usize]) & bits != 0)
 }
 
 impl Mapping {
@@ -220,6 +234,7 @@ impl Mapping {
         assert!(values.is_empty() || previous + 7 <= values.len());
         Self {
             flag,
+            keys: flag,
             ascii_keys,
             policy: MappingPolicy::Ordinary,
             deletes,
@@ -230,24 +245,32 @@ impl Mapping {
         }
     }
 
-    #[inline]
+    // Preserve the membership test in the scalar walk. Only a mapped
+    // scalar needs the policy and variable-length replacement tables.
+    #[inline(always)]
     pub(super) fn replacement(&self, ch: char) -> Option<&'static str> {
+        if scalar_mask(ch) & self.keys.bits() == 0 {
+            return None;
+        }
+        self.mapped(ch)
+    }
+
+    fn mapped(&self, ch: char) -> Option<&'static str> {
         match self.policy {
             MappingPolicy::DeletionsOnly => return self.lookup(ch).filter(|v| v.is_empty()),
             MappingPolicy::PreserveEmoji if EMOJI.lookup(ch).is_some() => return None,
-            MappingPolicy::StripEmojiModifiers if EMOJI.lookup(ch) == Some("") => return Some(""),
+            MappingPolicy::StripEmojiModifiers => {
+                if EMOJI.lookup(ch) == Some("") {
+                    return Some("");
+                }
+                if scalar_mask(ch) & self.flag.bits() == 0 {
+                    return None;
+                }
+            }
             _ => {}
         }
-        let code = ch as usize;
-        if code < BMP_MASK.len() {
-            if u16::from_le_bytes(BMP_MASK[code]) & self.flag.bits() == 0 {
-                return None;
-            }
-            // A set BMP bit proves a mapping exists. If its interned values
-            // are empty, every mapping in this stage deletes the scalar.
-            if self.values.is_empty() {
-                return Some("");
-            }
+        if self.values.is_empty() {
+            return Some("");
         }
         self.lookup(ch)
     }
@@ -478,7 +501,7 @@ pub(super) fn transform_with(
         return uppercase.then(|| buffer.lowercase(text));
     }
     // A stage with no replacement bytes only deletes scalars. For ASCII,
-    // each scalar is one byte and the BMP mask gives the same membership.
+    // each scalar is one byte and the scalar mask gives the same membership.
     if stage.values.is_empty() && text.is_ascii() {
         return ascii_delete(text, stage, buffer);
     }
@@ -529,7 +552,8 @@ pub(super) fn ascii_delete_with<const RUNS: bool, T>(
     keep_run: impl FnMut(&mut T, usize, usize),
 ) -> Option<(String, T)> {
     assert!(stage.values.is_empty());
-    let keep = |byte: u8| u16::from_le_bytes(BMP_MASK[usize::from(byte)]) & stage.flag.bits() == 0;
+    let keep =
+        |byte: u8| u16::from_le_bytes(SCALAR_MASK[usize::from(byte)]) & stage.flag.bits() == 0;
     let alnum = DELETE_KEEPS_ASCII_ALNUM && stage.flag == Transform::DELETE;
     super::ascii::compact::<RUNS, _>(text, keep, alnum, take, keep_run)
 }
@@ -541,7 +565,7 @@ const DELETE_KEEPS_ASCII_ALNUM: bool = {
     let mut i = 0;
     while i < 128 {
         let alnum = (i as u8).is_ascii_alphanumeric();
-        let deleted = u16::from_le_bytes(BMP_MASK[i]) & Transform::DELETE.bits() != 0;
+        let deleted = u16::from_le_bytes(SCALAR_MASK[i]) & Transform::DELETE.bits() != 0;
         valid = valid && deleted != alnum;
         i += 1;
     }

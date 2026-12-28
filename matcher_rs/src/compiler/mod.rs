@@ -1,24 +1,25 @@
 mod anchors;
 mod dispatch;
+mod facts;
 mod group;
 mod input;
 mod masked;
 mod plain;
 mod plan;
 
-use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Range};
+use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
 
 pub(crate) use anchors::AnchorPlan;
 use input::InputPlan;
 pub(crate) use masked::RuleMasks;
-pub(crate) use plain::{PackedRules, PlainIndex};
+pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
 use plan::EvaluationPlan;
 pub(crate) use plan::ExistencePlan;
 
 use crate::{
     MatcherError, RuleId,
     search::Index,
-    syntax::{self, Guard},
+    syntax::{self, Guard, Items},
     views::Transform,
 };
 
@@ -32,15 +33,18 @@ pub(crate) struct RuleSpec<'a> {
 pub(crate) struct Compiled {
     rules: RuleStore,
     input: InputPlan,
+    pub(crate) facts: facts::Facts,
     pub groups: Vec<Group>,
     pub(crate) existence_plan: ExistencePlan,
-    pub has_shared_facts: bool,
     evaluation_plan: EvaluationPlan,
     pub shared_prefixes: crate::views::SharedPrefixes,
 }
 
 enum RuleStore {
-    General(Vec<CompiledRule>),
+    General {
+        rules: Vec<CompiledRule>,
+        text: String,
+    },
     Plain(plain::PackedRules),
 }
 
@@ -48,10 +52,10 @@ pub(crate) struct CompiledRule {
     transform: Transform,
     id: RuleId,
     kind: crate::RuleKind,
-    text: Box<str>,
+    text_end: usize,
     pub positive: usize,
     pub has_negative: bool,
-    pub cross_view_base: Option<NonZeroUsize>,
+    term_start: usize,
 }
 
 impl CompiledRule {
@@ -61,33 +65,68 @@ impl CompiledRule {
     }
 }
 
+struct RuleInput<'a> {
+    rules: &'a [CompiledRule],
+    parsed: &'a [syntax::Parsed<'a>],
+    plan: &'a EvaluationPlan,
+}
+
+// A pipeline owns its local decisions. Companion and reduced views can
+// borrow the same scanner and posting lists without duplicating the table.
+#[derive(Clone)]
 pub(crate) struct Group {
     pub pipeline: Transform,
     has_companion: bool,
     ascii_folded: bool,
     emoji_inert: bool,
-    pub rules: Vec<RuleIndex>,
-    pub segments: Vec<CompiledSegment>,
-    pub index: Index,
+    pub(crate) stable_terms: bool,
+    normalization_check: Option<u16>,
     plan: GroupPlan,
-    dispatch: Vec<Range<usize>>,
+    dictionary: Arc<Dictionary>,
+}
+
+impl Deref for Group {
+    type Target = Dictionary;
+    fn deref(&self) -> &Dictionary {
+        &self.dictionary
+    }
+}
+
+pub(crate) struct Dictionary {
+    pub rules: Vec<RuleIndex>,
+    pub index: Index,
+    pub targets: Vec<Items<Evidence>>,
+    pub distinct_conditions: usize,
+    pub presence_only: bool,
+    literal_count: usize,
+    posting_count: usize,
+    posting_offsets: Box<[usize]>,
     subscribers: Vec<Subscriber>,
-    fact_slots: Vec<Option<NonZeroUsize>>,
-    pub fact_limits: Vec<usize>,
+    pub route_slots: Vec<Option<NonZeroUsize>>,
+    pub limits: Vec<u32>,
     guarded_rules: Option<Vec<Guard>>,
 }
 
+pub(crate) struct Evidence {
+    pub fact: usize,
+    pub threshold: u32,
+    pub negative: bool,
+    pub guard: Guard,
+    first_direct: bool,
+    pub allows_gap: bool,
+}
+
+#[derive(Clone)]
 enum GroupPlan {
     Stream,
     Shift(Box<crate::views::Shift>),
     Literals(Option<crate::views::RomanizedTokens>),
     SingleLiteral(Option<crate::views::RomanizedToken>),
-    Local {
-        masks: Option<Box<RuleMasks>>,
-        anchors: Option<Box<AnchorPlan>>,
+    Expressions {
+        direct_majority: bool,
+        masks: Option<Arc<RuleMasks>>,
+        anchors: Option<Arc<AnchorPlan>>,
     },
-    Segments,
-    DirectMajority,
 }
 
 // Only the group translates local rule slots into dictionary slots.
@@ -98,33 +137,19 @@ pub(crate) struct RuleIndex(pub usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LocalRuleIndex(pub usize);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct SegmentIndex(pub usize);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct CrossViewId(NonZeroUsize);
-
-impl CrossViewId {
-    pub(crate) fn index(self) -> usize {
-        self.0.get() - 1
-    }
-}
-
 impl Group {
     pub(crate) fn rule_index(&self, local: LocalRuleIndex) -> RuleIndex {
         self.rules[local.0]
     }
-
-    pub(crate) fn segment(&self, index: SegmentIndex) -> &CompiledSegment {
-        &self.segments[index.0]
-    }
 }
 
-pub(crate) struct CompiledSegment {
-    pub local_rule: LocalRuleIndex,
-    pub canonical_id: Option<CrossViewId>,
-    pub threshold: usize,
-    pub negative: bool,
+struct CompiledSegment {
+    local_rule: LocalRuleIndex,
+    edge: usize,
+    unique: bool,
+    duplicate: bool,
+    threshold: u32,
+    negative: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -134,6 +159,25 @@ struct Subscriber {
     guard: Guard,
     // An unconditional hit proves the entire rule, including OR alternatives.
     direct: bool,
+}
+
+impl Subscriber {
+    fn new(target: usize, guard: Guard, direct: bool) -> Self {
+        Self {
+            target,
+            guard,
+            direct,
+        }
+    }
+    fn target(self) -> usize {
+        self.target
+    }
+    fn guard(self) -> Guard {
+        self.guard
+    }
+    fn direct(self) -> bool {
+        self.direct
+    }
 }
 
 pub(crate) struct LiteralHit<'a> {
@@ -187,7 +231,9 @@ impl Compiled {
     pub(crate) fn rule(&self, id: RuleId) -> Option<crate::Rule<'_>> {
         let index = match &self.rules {
             RuleStore::Plain(p) => p.index_of(id)?,
-            RuleStore::General(rules) => rules.binary_search_by_key(&id, CompiledRule::id).ok()?,
+            RuleStore::General { rules, .. } => {
+                rules.binary_search_by_key(&id, CompiledRule::id).ok()?
+            }
         };
         Some(self.rule_at(index))
     }
@@ -196,8 +242,8 @@ impl Compiled {
     pub(crate) fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
         (0..self.rule_count()).map(|i| {
             let index = match &self.rules {
-                RuleStore::Plain(p) => p.by_id[i] as usize,
-                RuleStore::General(_) => i,
+                RuleStore::Plain(p) => p.ordered_index(i),
+                RuleStore::General { .. } => i,
             };
             self.rule_at(index)
         })
@@ -206,13 +252,18 @@ impl Compiled {
     fn rule_at(&self, index: usize) -> crate::Rule<'_> {
         match &self.rules {
             RuleStore::Plain(p) => p.rule(index),
-            RuleStore::General(rules) => {
+            RuleStore::General { rules, text } => {
                 let rule = &rules[index];
+                let start = if index == 0 {
+                    0
+                } else {
+                    rules[index - 1].text_end
+                };
                 crate::Rule {
                     id: rule.id,
                     transform: rule.transform,
                     kind: rule.kind,
-                    text: &rule.text,
+                    text: &text[start..rule.text_end],
                 }
             }
         }
@@ -231,14 +282,20 @@ impl Compiled {
 
     fn build_general(specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         let mut rules = Vec::with_capacity(specs.len());
-        let mut parsed = Vec::with_capacity(specs.len());
+        let mut parser = syntax::Parser::default();
+        let mut terms = Vec::with_capacity(specs.len());
         let mut pipelines = BTreeMap::<Transform, (Vec<usize>, bool)>::new();
         let mut has_vetoes = false;
-        let mut cross_view_segment_id = 1usize;
+        let mut scopes = Vec::with_capacity(specs.len());
+        let mut literal_exists = true;
         let mut skipped = SkippedRules::default();
         // Bound the number of replacement-pool scans across the dictionary.
         let mut romanize_budget = 64;
-        for spec in specs {
+        // Keep the backing strings in place until all borrowed terms have
+        // been interned. Invalid rules can leave holes in the input order.
+        let mut accepted = Vec::with_capacity(specs.len());
+        let mut bytes = 0;
+        for (slot, spec) in specs.iter().enumerate() {
             let id = spec.id;
             if rules.last().is_some_and(|r: &CompiledRule| r.id == id) {
                 skipped.record(id, "duplicate rule ID");
@@ -251,14 +308,17 @@ impl Compiled {
                     continue;
                 }
             };
-            let segments = match syntax::parse(spec.kind, &spec.text, transform.literal_pipeline())
-            {
-                Ok(segments) => segments,
-                Err(reason) => {
-                    skipped.reject(id, MatcherError::InvalidRule { id, reason });
-                    continue;
-                }
-            };
+            let term_start = terms.len();
+            if let Err(reason) = parser.parse(
+                spec.kind,
+                &spec.text,
+                transform.literal_pipeline(),
+                &mut terms,
+            ) {
+                skipped.reject(id, MatcherError::InvalidRule { id, reason });
+                continue;
+            }
+            let segments = &terms[term_start..];
             let index = rules.len();
             let positive = segments
                 .iter()
@@ -266,22 +326,20 @@ impl Compiled {
                 .count();
             let has_negative = positive < segments.len();
             has_vetoes |= has_negative;
-            let pipeline = input::simplify(transform, &segments, &mut romanize_budget);
-            let (primary, companion) = input::rule_views(pipeline, &segments);
-            let cross_view_segments = companion.is_some() && positive > 1;
-            let cross_view_base =
-                cross_view_segments.then(|| NonZeroUsize::new(cross_view_segment_id).unwrap());
-            if cross_view_segments {
-                cross_view_segment_id += positive;
-            }
+            let pipeline = input::simplify(transform, segments, &mut romanize_budget);
+            let (primary, companion) = input::rule_views(pipeline, segments);
+            scopes.push((primary, companion));
+            literal_exists &= syntax::is_direct(segments);
+            accepted.push(slot);
+            bytes += spec.text.len();
             rules.push(CompiledRule {
                 transform,
                 id: spec.id,
                 kind: spec.kind,
-                text: spec.text.into(),
+                text_end: bytes,
                 positive,
                 has_negative,
-                cross_view_base,
+                term_start,
             });
             let (members, shared) = pipelines.entry(primary).or_default();
             members.push(index);
@@ -291,40 +349,76 @@ impl Compiled {
                 members.push(index);
                 *shared = true;
             }
-            parsed.push(segments);
         }
+        drop(parser);
         skipped.report();
         if rules.is_empty() {
             return Err(skipped.first_error.unwrap_or(MatcherError::EmptyPatterns));
         }
+        let terms = terms.into_boxed_slice();
+        let parsed: Vec<_> = rules
+            .iter()
+            .enumerate()
+            .map(|(i, rule)| {
+                let end = rules.get(i + 1).map_or(terms.len(), |r| r.term_start);
+                &terms[rule.term_start..end]
+            })
+            .collect();
+        let evaluation_plan =
+            EvaluationPlan::build(pipelines.len(), &rules, &parsed, literal_exists, has_vetoes);
+        let source = RuleInput {
+            rules: &rules,
+            parsed: &parsed,
+            plan: &evaluation_plan,
+        };
+        let mut layout = facts::Layout::new(scopes, if literal_exists { 0 } else { terms.len() });
         let mut groups = Vec::with_capacity(pipelines.len());
-        for (pipeline, (group_rules, shared)) in pipelines {
-            groups.push(Group::build(
-                pipeline,
-                group_rules,
-                &parsed,
-                &rules,
-                shared,
-            )?);
+        while let Some((pipeline, (ids, shared))) = pipelines.pop_first() {
+            // DELETE is the first stage. Only pair exact companion sets.
+            let other = pipeline | Transform::DELETE;
+            let companion = (shared
+                && other != pipeline
+                && pipelines
+                    .get(&other)
+                    .is_some_and(|(members, shared)| *shared && *members == ids))
+            .then_some(other);
+            let (group, paired) =
+                Group::build(pipeline, ids, &source, shared, companion, &mut layout, None)?;
+            groups.push(group);
+            if let Some(paired) = paired {
+                pipelines.remove(&other);
+                groups.push(paired);
+            }
         }
-        let literal_exists = groups.iter().all(Group::literal_only);
-        let has_shared_facts = groups.iter().any(|group| !group.fact_limits.is_empty());
+        groups.sort_unstable_by_key(|g| g.pipeline);
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let existence_plan = ExistencePlan::build(&groups, literal_exists, &shared_prefixes);
-        let evaluation_plan =
-            EvaluationPlan::build(&mut groups, &rules, &parsed, literal_exists, has_vetoes);
-        // Global anchor queries visit their original groups directly.
-        let input = match evaluation_plan {
-            EvaluationPlan::Anchored(_) => InputPlan::Separate,
-            _ => InputPlan::build(&groups, &parsed, &rules),
+        let input = if groups.iter().all(|g| g.local_anchors().is_some()) {
+            InputPlan::Separate
+        } else {
+            InputPlan::build(&groups, &source, &mut layout)
         };
+        let facts = layout.finish(&rules);
+        let evaluation_plan = if literal_exists
+            && groups.iter().all(Group::single_literal_proof)
+            && groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
+        {
+            EvaluationPlan::IndependentLiterals
+        } else {
+            evaluation_plan
+        };
+        drop(terms);
+        let mut text = String::with_capacity(bytes);
+        for slot in accepted {
+            text.push_str(&specs[slot].text);
+        }
         Ok(Self {
-            rules: RuleStore::General(rules),
+            rules: RuleStore::General { rules, text },
             input,
+            facts,
             evaluation_plan,
             groups,
             existence_plan,
-            has_shared_facts,
             shared_prefixes,
         })
     }
@@ -332,15 +426,15 @@ impl Compiled {
     #[inline]
     pub(crate) fn rule_count(&self) -> usize {
         match &self.rules {
-            RuleStore::General(rules) => rules.len(),
-            RuleStore::Plain(rules) => rules.by_id.len(),
+            RuleStore::General { rules, .. } => rules.len(),
+            RuleStore::Plain(rules) => rules.rule_count(),
         }
     }
 
     #[inline]
     pub(crate) fn general_rules(&self) -> &[CompiledRule] {
         match &self.rules {
-            RuleStore::General(rules) => rules,
+            RuleStore::General { rules, .. } => rules,
             RuleStore::Plain(_) => unreachable!("general query requires general rules"),
         }
     }
@@ -349,7 +443,7 @@ impl Compiled {
     pub(crate) fn plain_rules(&self) -> Option<&plain::PackedRules> {
         match &self.rules {
             RuleStore::Plain(rules) => Some(rules),
-            RuleStore::General(_) => None,
+            RuleStore::General { .. } => None,
         }
     }
 }
