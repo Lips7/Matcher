@@ -2,7 +2,7 @@ use crate::{
     Match, RuleId,
     compiler::Compiled,
     query::{Bitmap, Seen},
-    search::{BatchDfa, MIN_BLOCK_BYTES},
+    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES},
 };
 
 fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
@@ -123,10 +123,15 @@ pub(crate) fn collect<'t, T>(
         if output[id].is_empty() {
             seen[lane].reset();
         }
-        if seen[lane].insert(pattern) {
-            output[id].push(result(rules.id(pattern), start, end));
+        if !seen[lane].insert(pattern) {
+            return BatchAction::SkipSuffixes;
         }
-        output[id].len() == rules.len()
+        output[id].push(result(rules.id(pattern), start, end));
+        if output[id].len() == rules.len() {
+            BatchAction::Retire
+        } else {
+            BatchAction::Continue
+        }
     });
 }
 

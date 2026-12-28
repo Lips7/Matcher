@@ -77,3 +77,53 @@ fn witness_tail_keeps_both_partial_states_and_row_offsets() {
         }
     }
 }
+
+#[test]
+fn repeated_suffix_chains_stop_within_each_document_only() {
+    use super::BatchAction;
+
+    let words = ["a", "aa", "aaa", "baaa", "b", "d", "c", "aaax"];
+    let dfa = Dfa::build(&words, false).unwrap();
+    let reference = DFA::builder().prefilter(false).build(words).unwrap();
+    let batch = BatchDfa {
+        dfa: &dfa,
+        skip_ascii: false,
+    };
+    let docs = [
+        "aaaaaaaaaa",
+        "",
+        "baaa",
+        "aaaaaaabaaa",
+        "aaaxbaaabaaa",
+        "baaa",
+        "aaax",
+        "baaa",
+        "baaa",
+        "baaa",
+        "baaa",
+        "baaa",
+    ];
+    let mut visits = vec![0; docs.len()];
+    let mut first = vec![vec![None; words.len()]; docs.len()];
+    batch.visit(&docs, |_, row, id, start, end| {
+        visits[row] += 1;
+        if first[row][id].is_some() {
+            return BatchAction::SkipSuffixes;
+        }
+        first[row][id] = Some(start..end);
+        BatchAction::Continue
+    });
+    // The first "a" is new. Only the next two ends introduce new
+    // patterns, each followed by one already delivered suffix.
+    assert_eq!(visits[0], docs[0].len() + 2);
+    for (row, text) in docs.iter().enumerate() {
+        let mut expected = vec![None; words.len()];
+        for hit in reference
+            .try_find_overlapping_iter(Input::new(text))
+            .unwrap()
+        {
+            expected[hit.pattern().as_usize()].get_or_insert(hit.range());
+        }
+        assert_eq!(first[row], expected);
+    }
+}

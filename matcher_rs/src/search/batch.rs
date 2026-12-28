@@ -1,18 +1,28 @@
-use super::{Dfa, Hit, Index, MIN_BLOCK_BYTES, Start, dense::State};
+use super::{
+    Dfa, Hit, Index, MIN_BLOCK_BYTES, Start,
+    dense::{Cursor, State},
+};
 
 // Group independent loads and avoid short-circuiting the four match checks.
 #[inline(always)]
-fn advance(dfa: &Dfa, states: &mut [State; 4], bytes: [u8; 4]) -> bool {
-    *states = [
-        dfa.next_state(states[0], bytes[0]),
-        dfa.next_state(states[1], bytes[1]),
-        dfa.next_state(states[2], bytes[2]),
-        dfa.next_state(states[3], bytes[3]),
+fn advance(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: [u8; 4]) -> Option<[State; 4]> {
+    let states = [
+        cursors[0].advance(bytes[0]),
+        cursors[1].advance(bytes[1]),
+        cursors[2].advance(bytes[2]),
+        cursors[3].advance(bytes[3]),
     ];
-    dfa.is_match(states[0])
+    (dfa.is_match(states[0])
         | dfa.is_match(states[1])
         | dfa.is_match(states[2])
-        | dfa.is_match(states[3])
+        | dfa.is_match(states[3]))
+    .then_some(states)
+}
+
+pub(crate) enum BatchAction {
+    Continue,
+    SkipSuffixes,
+    Retire,
 }
 
 pub(crate) struct BatchDfa<'a> {
@@ -34,25 +44,24 @@ impl Index {
 // Advance two long witnesses together until either could match. Leave
 // the matching byte for the normal drain so it can report both hits.
 #[inline(never)]
-fn skip_unmatched_pair(dfa: &Dfa, states: &mut [State; 4], bytes: &mut [&[u8]; 4]) {
+fn skip_unmatched_pair(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mut [&[u8]; 4]) {
     let mut long = (0..4).filter(|&i| bytes[i].len() >= MIN_BLOCK_BYTES);
     let (Some(x), Some(y)) = (long.next(), long.next()) else {
         return;
     };
     let (a, b) = (bytes[x], bytes[y]);
-    let (mut left, mut right) = (states[x], states[y]);
+    let (mut left, mut right) = (cursors[x], cursors[y]);
     let mut pos = 0;
     for (&u, &v) in a.iter().zip(b) {
-        let next_left = dfa.next_state(left, u);
-        let next_right = dfa.next_state(right, v);
-        if dfa.is_match(next_left) | dfa.is_match(next_right) {
+        let (mut next_left, mut next_right) = (left, right);
+        if dfa.is_match(next_left.advance(u)) | dfa.is_match(next_right.advance(v)) {
             break;
         }
         (left, right) = (next_left, next_right);
         pos += 1;
     }
-    states[x] = left;
-    states[y] = right;
+    cursors[x] = left;
+    cursors[y] = right;
     bytes[x] = &a[pos..];
     bytes[y] = &b[pos..];
 }
@@ -79,12 +88,16 @@ impl BatchDfa<'_> {
     pub(crate) fn visit(
         &self,
         texts: &[&str],
-        mut emit: impl FnMut(usize, usize, usize, usize, usize) -> bool,
+        mut emit: impl FnMut(usize, usize, usize, usize, usize) -> BatchAction,
     ) {
         self.scan::<true>(texts, |lane, id, dfa, state, end| {
             for pattern in dfa.outputs(state) {
-                if emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
-                    return true;
+                match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
+                    BatchAction::Continue => {}
+                    // A pattern's suffix chain is fixed. Its first delivery
+                    // in this document already covered every shorter suffix.
+                    BatchAction::SkipSuffixes => break,
+                    BatchAction::Retire => return true,
                 }
             }
             false
@@ -100,7 +113,7 @@ impl BatchDfa<'_> {
         mut hit: impl FnMut(usize, usize, &Dfa, State, usize) -> bool,
     ) {
         let dfa = self.dfa;
-        let initial = 0;
+        let initial = dfa.cursor();
         let mut pending = texts
             .iter()
             .enumerate()
@@ -113,7 +126,7 @@ impl BatchDfa<'_> {
                 };
                 Some((id, text.as_bytes()))
             });
-        let mut states = [initial; 4];
+        let mut cursors = [initial; 4];
         let mut ids = [0; 4];
         let mut bytes: [&[u8]; 4] = [&[]; 4];
         loop {
@@ -122,16 +135,16 @@ impl BatchDfa<'_> {
                     continue;
                 }
                 if let Some((id, text)) = pending.next() {
-                    states[lane] = initial;
+                    cursors[lane] = initial;
                     ids[lane] = id;
                     bytes[lane] = text;
                 } else {
                     if !SHORT_ONLY {
-                        skip_unmatched_pair(dfa, &mut states, &mut bytes);
+                        skip_unmatched_pair(dfa, &mut cursors, &mut bytes);
                     }
-                    for (j, mut state) in states.into_iter().enumerate() {
+                    for (j, mut cursor) in cursors.into_iter().enumerate() {
                         for (i, &byte) in bytes[j].iter().enumerate() {
-                            state = dfa.next_state(state, byte);
+                            let state = cursor.advance(byte);
                             if dfa.is_match(state)
                                 && hit(
                                     j,
@@ -152,9 +165,9 @@ impl BatchDfa<'_> {
             let len = a.len().min(b.len()).min(c.len()).min(d.len());
             let mut pos = 0;
             while pos < len {
-                let matched = advance(dfa, &mut states, [a[pos], b[pos], c[pos], d[pos]]);
+                let matched = advance(dfa, &mut cursors, [a[pos], b[pos], c[pos], d[pos]]);
                 pos += 1;
-                if matched {
+                if let Some(states) = matched {
                     let mut retired = false;
                     for lane in 0..4 {
                         if dfa.is_match(states[lane])

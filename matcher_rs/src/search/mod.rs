@@ -21,7 +21,7 @@ mod start;
 mod window;
 mod xor;
 use backend::Backend;
-pub(crate) use batch::BatchDfa;
+pub(crate) use batch::{BatchAction, BatchDfa};
 pub(crate) use dense::Dfa;
 use double_array::{Bytewise, Charwise};
 pub(crate) use filter::Filter;
