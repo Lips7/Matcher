@@ -34,7 +34,10 @@ fn evaluation_plan_selection() {
         assert_eq!(plan(&[(raw, rule)]), EvaluationPlan::General);
     }
     for rule in ["alpha~beta|gamma", "alpha~beta~gamma"] {
-        let matcher = crate::Matcher::builder().add_expression(1, raw, rule).build().unwrap();
+        let matcher = crate::Matcher::builder()
+            .add_expression(1, raw, rule)
+            .build()
+            .unwrap();
         assert!(matcher.compiled.groups[0].local_masks().is_some());
     }
     assert_eq!(

@@ -149,3 +149,72 @@ fn unicode_views_keep_active_stages_and_fall_back_on_generated_changes() {
         assert_eq!(m.match_ids(text), [3]);
     }
 }
+
+fn checked_positions(m: &Matcher, s: &str) -> Vec<crate::Match> {
+    let mut hits = m.find_all(s);
+    hits.sort_by_key(|h| h.id);
+    let mut ids = m.match_ids(s);
+    ids.sort_unstable();
+    assert!(ids.iter().copied().eq(hits.iter().map(|h| h.id)));
+    assert_eq!(m.is_match(s), !ids.is_empty());
+    assert_eq!(
+        m.find(s),
+        hits.iter().min_by_key(|h| (h.start, h.end, h.id)).copied()
+    );
+    match m.find_any(s) {
+        Some(id) => assert!(ids.contains(&id)),
+        None => assert!(ids.is_empty()),
+    }
+    hits
+}
+
+#[test]
+fn stable_raw_terms_only_prove_positive_witnesses() {
+    let p = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(1, p, "见")
+        .add_expression(2, p, "速度")
+        .add_expression(3, p, "服务~慢")
+        .build()
+        .unwrap();
+    assert!(m.compiled.direct_majority().unwrap().stable_terms);
+    for (doc, ids) in [
+        ("服务慢".to_owned(), vec![]),
+        ("服务慢⾒".to_owned(), vec![1]),
+        ("速度⾒".to_owned(), vec![1, 2]),
+        ("⾒速度".to_owned(), vec![1, 2]),
+        (format!("{}速度", "ξ".repeat(63)), vec![2]),
+        (format!("{}⾒", "ξ".repeat(80)), vec![1]),
+    ] {
+        let hits = checked_positions(&m, &doc);
+        assert_eq!(hits.iter().map(|h| h.id).collect::<Vec<_>>(), ids);
+    }
+}
+
+#[test]
+fn raw_mask_proves_conjunctions_but_waits_for_generated_vetoes() {
+    let p = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(1, p, "甲&乙")
+        .add_expression(2, p, "丙~见")
+        .add_expression(3, p, "甲甲")
+        .add_expression(4, p, "丁")
+        .add_expression(5, p, "戊")
+        .build()
+        .unwrap();
+    let g = m.compiled.direct_majority().unwrap();
+    assert!(g.stable_terms && g.local_masks().is_some());
+    for (s, ids) in [
+        ("甲ß乙", vec![1]),
+        ("丙", vec![2]),
+        ("丙⾒", vec![]),
+        ("丙甲⾒乙", vec![1]),
+        ("⾒", vec![]),
+        ("丙甲乙", vec![1, 2]),
+    ] {
+        let hits = checked_positions(&m, s);
+        assert_eq!(hits.iter().map(|h| h.id).collect::<Vec<_>>(), ids);
+    }
+    let crossing = format!("丙{}⾒", "ξ".repeat(64));
+    assert!(checked_positions(&m, &crossing).is_empty());
+}

@@ -182,9 +182,19 @@ fn verify_candidates_after_all_evidence_including_late_vetoes() {
 #[test]
 fn a_proven_witness_can_finish_before_late_vetoes() {
     let gated = dictionary("common&other~tag001");
-    assert!(!gated.compiled.groups[0].local_anchors().unwrap().early_witness);
+    assert!(
+        !gated.compiled.groups[0]
+            .local_anchors()
+            .unwrap()
+            .early_witness
+    );
     let direct = dictionary("tag001");
-    assert!(direct.compiled.groups[0].local_anchors().unwrap().early_witness);
+    assert!(
+        direct.compiled.groups[0]
+            .local_anchors()
+            .unwrap()
+            .early_witness
+    );
     let text = format!("common tag001{}blocked", " common tag002".repeat(1000));
     assert_eq!(direct.find_any(&text), Some(3));
     assert_eq!(direct.match_ids(&text), [3]);
@@ -226,7 +236,11 @@ fn positional_anchors_project_and_rank_surviving_rules() {
 #[test]
 fn guards_alternatives_and_conflicting_thresholds_use_regular_evidence() {
     for expression in ["common&other|else", "common{2,}&other", r"common&\bother"] {
-        assert!(dictionary(expression).compiled.groups[0].local_anchors().is_none());
+        assert!(
+            dictionary(expression).compiled.groups[0]
+                .local_anchors()
+                .is_none()
+        );
     }
 }
 
@@ -253,12 +267,26 @@ fn multiple_anchor_groups_match_regular_evidence() {
     };
     let anchored = build(false);
     let regular = build(true);
-    assert_eq!(anchored.compiled.groups.iter().filter(|g|g.local_anchors().is_some()).count(), 2);
+    assert_eq!(
+        anchored
+            .compiled
+            .groups
+            .iter()
+            .filter(|g| g.local_anchors().is_some())
+            .count(),
+        2
+    );
     assert!(matches!(
         anchored.compiled.input,
         crate::compiler::InputPlan::Separate
     ));
-    assert!(regular.compiled.groups.iter().any(|g|g.local_anchors().is_none()));
+    assert!(
+        regular
+            .compiled
+            .groups
+            .iter()
+            .any(|g| g.local_anchors().is_none())
+    );
 
     // Dense hits exercise the lane scanner. The first threshold spans
     // expanded input and the final veto may appear in another block.
@@ -366,7 +394,10 @@ fn anchor_fanout_three_rejects_and_four_admits_distributed_anchors() {
             })
             .build()
             .unwrap();
-        assert_eq!(matcher.compiled.groups[0].local_anchors().is_some(), count == 4);
+        assert_eq!(
+            matcher.compiled.groups[0].local_anchors().is_some(),
+            count == 4
+        );
         let hit = matcher.find("gate key02").unwrap();
         assert_eq!((hit.id, hit.start, hit.end), (2, 0, 10));
         assert_eq!(matcher.find_all("gate key02").len(), 1);

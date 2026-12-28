@@ -44,7 +44,10 @@ fn masked_limits_and_priorities() {
     let mut invalid = words(4);
     for expr in ["a&b&c&d~x", "a{2,}~x", r"\ba\b&b~x"] {
         invalid[0] = expr.to_owned();
-        assert!(compile(&invalid).groups[0].local_masks().is_none(), "{expr}");
+        assert!(
+            compile(&invalid).groups[0].local_masks().is_none(),
+            "{expr}"
+        );
     }
 }
 
@@ -177,7 +180,11 @@ fn masked_veto_saturation_at_rule_count_boundaries() {
 #[test]
 fn masked_saturation_preserves_other_rules_and_groups() {
     let rules = ["p00&q00~v00", "p01&q01~v01", "p02&q02~v02", "p03&q03"];
-    assert!(compile(&rules.map(str::to_owned)).groups[0].local_masks().is_some());
+    assert!(
+        compile(&rules.map(str::to_owned)).groups[0]
+            .local_masks()
+            .is_some()
+    );
     let builder = || {
         rules
             .iter()

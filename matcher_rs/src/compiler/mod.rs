@@ -386,7 +386,7 @@ impl Compiled {
         groups.sort_unstable_by_key(|g| g.pipeline);
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let existence_plan = ExistencePlan::build(&groups, literal_exists, &shared_prefixes);
-        let input = if groups.iter().all(|g|g.local_anchors().is_some()) {
+        let input = if groups.iter().all(|g| g.local_anchors().is_some()) {
             InputPlan::Separate
         } else {
             InputPlan::build(&groups, &source, &mut layout)
