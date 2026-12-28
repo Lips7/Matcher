@@ -146,6 +146,7 @@ def main():
                 "side",
                 "cpu_ns",
                 "wall_ns",
+                "pair",
             ]
         )
         for cell in args.cells:
@@ -166,7 +167,7 @@ def main():
                     cpu, wall = sample[-2:]
                     work = passes * units
                     scales.append((*row[:3], cpu / work, wall / work))
-                    writer.writerow([cell, args.cpu, passes, units, proof, *row])
+                    writer.writerow([cell, args.cpu, passes, units, proof, *row, pair])
             out.flush()
             costs = list(ratios(rows, 3))
             rates = [1 / ratio for ratio in ratios(rows, 4)]

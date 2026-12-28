@@ -388,3 +388,26 @@ run the memory executable with a single mode, for example
 starts with an empty output vector. Fixture validation has already warmed
 the matcher. The next pass retains the output buffers. A short final chunk
 can discard some buffers, just as it does in an application.
+
+For a summary, run the same selectors and options against an unchanged
+binary, with identical modes on each side, and keep that run as a noise
+control. Use a matching CPU and sampling plan for both files.
+
+```sh
+python3 scripts/perf/native_report.py samples.tsv --control unchanged.tsv
+```
+
+Each block compares equal work. The report takes the median log cost ratio
+over blocks within a process pair, then the median across pairs. Within a
+suite each fixture has equal weight in the geometric mean, even when some
+fixtures have more queries or chunk sizes. Both columns report cost, so
+negative values are favorable. A cell counts as lower or higher only when
+all fresh pairs agree on both clocks beyond that clock's 90th percentile
+absolute log drift in the control. This is a repeatability check. Related
+rows, modes and dictionaries are correlated, and a new corpus can change
+the conclusion. Review individual cells and scheduling delays as well.
+
+Callgrind can expose a different instruction set to runtime dispatch. Check
+the selected backend before interpreting an instruction delta as a change
+to the native scan. For instance, hiding AVX-512 can affect filter eligibility
+as well as the width of a vector.

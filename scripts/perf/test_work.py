@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import native_pair
+import native_report
 import work
 
 
@@ -119,3 +120,30 @@ class NativeWorkTests(unittest.TestCase):
         for selector in ("find@rows,batch:8", "batch_find@rows,batch:0", "batch_find@rows:8"):
             with self.assertRaises(ValueError):
                 native_pair.queries(selector)
+
+
+class NativeReportTests(unittest.TestCase):
+    def test_aliases_do_not_outweigh_another_fixture(self):
+        cells = {"suite/a/one": [(-1, -1)], "suite/a/two": [(-1, -1)],
+                 "suite/b/one": [(1, 1)]}
+        self.assertEqual(native_report.summarize(cells, (0, 0)), (2, 3, 0, 0, 2, 1))
+        self.assertEqual(native_report.drift(cells), (1, 1))
+
+    def test_both_clocks_and_all_pairs_have_to_agree(self):
+        cells = {"suite/a/query": [(-1, -1), (-1, 0.3)], "suite/b/query": [(1, 0.1)]}
+        self.assertEqual(native_report.summarize(cells, (0.2, 0.2))[-2:], (0, 0))
+
+    def test_incomplete_or_unbalanced_blocks_fail(self):
+        header = "cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair\n"
+        rows = [f"s/c/q 2 4 17 9abc 0 {i} {side} 100 120 0\n"
+                for i, side in enumerate([0, 1, 1, 0])]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "native.tsv"
+            full = header + "".join(rows)
+            path.write_text(full.replace(" ", "\t"))
+            self.assertEqual(native_report.read(path)["s/c/q"], [(0, 0)])
+            for invalid in [full[:-len(rows[-1])], full.replace("2 4 17", "2 3 17", 1),
+                            full.replace("9abc", "abc", 1)]:
+                path.write_text(invalid.replace(" ", "\t"))
+                with self.assertRaises(ValueError):
+                    native_report.read(path)
