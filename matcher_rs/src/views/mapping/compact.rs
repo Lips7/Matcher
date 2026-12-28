@@ -103,22 +103,29 @@ pub(in crate::views) fn compact_edits<'a>(
 ) -> impl Iterator<Item = (usize, usize, Replacement)> + 'a {
     debug_assert!(pipeline.fused() || !super::may_change(text, pipeline.non_ascii_changes()));
     let pipeline = pipeline & (ASCII_STAGES | Transform::FOLDS);
-    let mut chars = text.chars();
+    let mut rest = text;
     std::iter::from_fn(move || {
-        let ch = chars.find(|&ch| scalar_mask(ch) & pipeline.bits() != 0)?;
-        let end = text.len() - chars.as_str().len();
-        let mask = scalar_mask(ch) & pipeline.bits();
+        // Commit the cursor once per edit, including the final unchanged run.
+        let mut chars = rest.chars();
+        let next = chars.find_map(|ch| {
+            let mask = scalar_mask(ch) & pipeline.bits();
+            (mask != 0).then_some((ch, mask))
+        });
+        rest = chars.as_str();
+        let (ch, mask) = next?;
+        let end = text.len() - rest.len();
         let choice = if mask & Transform::DELETE.bits() != 0 {
             // A deletion may hide an ordinary match such as ™ → tm.
             let extra = pipeline.without(ASCII_STAGES).bits();
             if *covers
                 && (mask & extra != 0
-                    || NORMALIZE.replacement(ch).is_some_and(|raw| {
-                        raw.chars().any(|c| {
-                            scalar_mask(c) & (Transform::DELETE.bits() | extra)
-                                != Transform::DELETE.bits()
-                        })
-                    }))
+                    || mask & Transform::NORMALIZE.bits() != 0
+                        && NORMALIZE.lookup(ch).is_some_and(|raw| {
+                            raw.chars().any(|c| {
+                                scalar_mask(c) & (Transform::DELETE.bits() | extra)
+                                    != Transform::DELETE.bits()
+                            })
+                        }))
             {
                 *covers = false;
             }
