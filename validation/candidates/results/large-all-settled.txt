@@ -1,0 +1,14 @@
+
+large-all                        fix APIs      CPU     wall  low high
+single                           140  140   -2.31%   -2.25%    2    0
+single family case128             22   22   -2.49%   -2.12%    0    0
+single family case512             22   22   -4.78%   -5.93%    1    0
+single family head128             16   16   -1.62%   -1.57%    0    0
+single family head2048            16   16   -5.02%   -5.22%    1    0
+single family head512             16   16   -1.33%   -1.76%    0    0
+single family tail128             16   16   -0.95%   +1.15%    0    0
+single family tail2048            16   16   -1.40%   -1.18%    0    0
+single family tail512             16   16   +0.24%   +0.17%    0    0
+single find_all_into             140  140   -2.31%   -2.25%    2    0
+single length long                70   70   -2.34%   -2.02%    0    0
+single length medium              70   70   -2.28%   -2.48%    2    0

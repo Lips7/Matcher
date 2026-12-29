@@ -1,0 +1,14 @@
+up unseen +11.27% +11.28% external/ta-short-rank512n1024/find
+up unseen +9.82% +9.83% external/ta-long-rank0n192/find
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   -6.60%   -6.63%   31    2
+single family rank0n192           24   96   -6.12%   -6.16%   19    1
+single family rank512n1024        21   84   -7.15%   -7.16%   12    1
+single find                       45   45   +1.10%   +1.00%    0    2
+single find_all_into              45   45  -13.40%  -13.44%   15    0
+single is_match                   45   45   +0.97%   +1.05%    1    0
+single length long                15   60  -14.17%  -14.21%   16    1
+single length medium              15   60   -6.05%   -6.02%   13    0
+single length short               15   60   +1.04%   +0.96%    2    1
+single match_ids_into             45   45  -13.92%  -13.96%   15    0

@@ -1,0 +1,85 @@
+builds bounded
+panel                         all   up  down  flip other
+confirm-eval                  90     1     6     0    83
+fresh-eval                    90     2     4     0    84
+hold-eval                     90     1     1     0    88
+language-b                    72     2    57     0    13
+language-s                    72     1    57     0    14
+natural-cjk                  216     4   107     0   105
+natural-cjk-batch            216     3    98     0   115
+natural-other                360     5   241     0   114
+natural-other-batch          360    16   251     0    93
+novel-b                      144     0    87     0    57
+novel-hold-b                 252     0   101     0   151
+novel-hold-s                 252     0    31     0   221
+novel-s                      144     0    65     0    79
+rules-eval                   288     5    25     0   258
+unseen                       180     4    49     0   127
+unseen-batch                 180    17    63     0   100
+All positive flags by cell. CPU,wall in percent for each build
+confirm-eval external/nl-long-mixed-small/find_all_into +14.6,+13.8
+fresh-eval external/es-long-mixed-small/batch_find +10.2,+10.2
+fresh-eval external/es-long-mixed-small/batch_match_ids +8.2,+7.7
+hold-eval external/sv-short-mixed-small/is_match +7.9,+10.9
+language-b external/hy-long-rank512n1024/batch_is_match +14.9,+14.1
+language-b external/hy-medium-rank0n192/batch_find +9.4,+10.5
+language-s external/bg-long-rank512n1024/is_match +12.3,+50.3
+natural-cjk external/ko-long-tail512/find +9.7,+9.7
+natural-cjk external/ko-long-tail512/find_all_into +15.5,+14.9
+natural-cjk external/zh-medium-head512/is_match +9.8,+9.4
+natural-cjk external/zh-medium-tail2048/find +9.1,+9.5
+natural-cjk-batch external/ko-long-tail512/batch_find +18.1,+18.2
+natural-cjk-batch external/ko-long-tail512/batch_find_all +15.7,+15.9
+natural-cjk-batch external/ko-long-tail512/batch_match_ids +16.2,+16.4
+natural-other external/ar-short-head2048/find +11.4,+11.8
+natural-other external/ar-short-head2048/is_match +8.9,+9.0
+natural-other external/el-medium-head2048/is_match +10.5,+10.5
+natural-other external/hi-long-head2048/match_ids_into +11.4,+14.0
+natural-other external/ru-long-head2048/is_match +20.8,+21.2
+natural-other-batch external/ar-short-head2048/batch_find_all +7.6,+8.4
+natural-other-batch external/ar-short-tail2048/batch_find +11.0,+11.2
+natural-other-batch external/el-long-head2048/batch_is_match +15.0,+15.1
+natural-other-batch external/el-long-head512/batch_is_match +6.9,+6.7
+natural-other-batch external/el-medium-head2048/batch_is_match +9.9,+14.5
+natural-other-batch external/he-long-head2048/batch_is_match +11.9,+12.1
+natural-other-batch external/he-long-tail2048/batch_is_match +10.8,+10.9
+natural-other-batch external/he-short-head2048/batch_find_all +6.2,+6.4
+natural-other-batch external/he-short-head2048/batch_is_match +11.0,+11.1
+natural-other-batch external/hi-long-tail2048/batch_is_match +15.6,+23.5
+natural-other-batch external/hi-short-head2048/batch_find +11.9,+13.0
+natural-other-batch external/hi-short-head2048/batch_find_all +12.2,+12.4
+natural-other-batch external/hi-short-tail2048/batch_is_match +7.4,+7.3
+natural-other-batch external/ru-long-head2048/batch_is_match +17.8,+17.9
+natural-other-batch external/ru-long-tail2048/batch_is_match +24.8,+24.9
+natural-other-batch external/ru-medium-head2048/batch_is_match +7.4,+7.4
+rules-eval external/de-long-exceptions/find +25.9,+25.5
+rules-eval external/en-long-topics/find_all_into +6.2,+6.4
+rules-eval external/fr-long-topics/find +8.1,+10.2
+rules-eval external/nl-long-localized/is_match +6.2,+6.5
+rules-eval external/nl-long-topics/find +7.1,+7.1
+unseen external/bg-medium-rank512n1024/find +11.6,+11.1
+unseen external/bg-short-rank512n1024/match_ids_into +17.5,+18.2
+unseen external/hy-short-rank512n1024/match_ids_into +15.8,+15.8
+unseen external/uk-short-rank512n1024/match_ids_into +14.3,+14.5
+unseen-batch external/bg-medium-rank512n1024/batch_find_all +16.5,+16.6
+unseen-batch external/bg-short-rank0n192/batch_match_ids +6.5,+8.5
+unseen-batch external/bg-short-rank512n1024/batch_find_all +12.0,+11.9
+unseen-batch external/bg-short-rank512n1024/batch_match_ids +15.8,+15.6
+unseen-batch external/fa-long-rank0n192/batch_match_ids +7.9,+7.6
+unseen-batch external/hy-medium-rank512n1024/batch_find +14.7,+14.9
+unseen-batch external/hy-short-rank512n1024/batch_find +10.6,+10.1
+unseen-batch external/hy-short-rank512n1024/batch_match_ids +17.7,+17.9
+unseen-batch external/ka-long-rank512n1024/batch_find +41.1,+42.0
+unseen-batch external/ka-short-rank0n192/batch_find_all +10.2,+9.4
+unseen-batch external/ka-short-rank0n192/batch_match_ids +22.9,+23.0
+unseen-batch external/ta-long-rank512n1024/batch_find_all +7.8,+6.3
+unseen-batch external/uk-long-rank512n1024/batch_find +17.7,+17.7
+unseen-batch external/uk-medium-rank512n1024/batch_is_match +11.0,+12.8
+unseen-batch external/uk-short-rank512n1024/batch_find_all +12.8,+26.2
+unseen-batch external/uk-short-rank512n1024/batch_match_ids +14.7,+15.1
+unseen-batch external/ur-short-rank512n1024/batch_find_all +10.1,+10.1
+Same fixtures in each build
+bounded expr single              387 1548  -17.11%  -17.82%  536   17
+bounded expr batch               279 1098  -24.49%  -25.45%  595   23
+bounded words single              45  180   -5.49%   -5.95%   49    4
+bounded words batch               45  180   -4.61%   -4.63%   63   17

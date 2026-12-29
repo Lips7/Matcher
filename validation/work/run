@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; . "$s/tool-env";. "$s/business-results/env"; cd "$s/ongoing/sixth/work"
+base=$MATCHER_BENCH_DATA
+for g in "$@";do
+  case $g in
+    *-head*|*-tail*) export MATCHER_BENCH_DATA=$s/rethink/mine/compounds;;
+    external/hehtb-*|external/hihdtb-*) export MATCHER_BENCH_DATA=$s/ongoing/sixth/shift/data;;
+    *) export MATCHER_BENCH_DATA=$s/continuum/main/unseen/data;;
+  esac
+  for side in on-bounded on-stack6;do
+    for reps in 10 30;do
+      f=${g//\//-}-$side-$reps
+      if test -f "$f.log" && grep -q "^totals:" "$f.log";then continue;fi
+      printf '%d\n0\n' "$reps" | valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$f.data" "$s/batchlab/profile-$side" "${g%/*}" "${g##*/}" --paired >"$f.out" 2>"$f.log" || { tail -20 "$f.log";exit 1; }
+      grep '^totals:' "$f.data" >> "$f.log"
+    done
+    echo "$g $side done"
+  done
+done

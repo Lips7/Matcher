@@ -1,0 +1,12 @@
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   -8.04%   -8.47%   67    0
+batch batch_find                  45   45   -9.99%  -10.37%   21    0
+batch batch_find_all              45   45   -6.09%   -6.87%   16    0
+batch batch_is_match              45   45   -9.21%   -9.75%   16    0
+batch batch_match_ids             45   45   -6.83%   -6.84%   14    0
+batch family rank0n192            24   96   -4.03%   -4.34%   17    0
+batch family rank512n1024         21   84  -12.43%  -12.97%   50    0
+batch length long                 15   60   -6.57%   -7.34%   17    0
+batch length medium               15   60   -7.53%   -7.82%   22    0
+batch length short                15   60  -10.00%  -10.23%   28    0

@@ -1,0 +1,52 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index f9110f02..7de2eb55 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -573,7 +573,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let bytes = &bytes[start..];
+         let overlap = self.max_pattern_len() - 1;
+         let (stride, width) = layout::<N>(bytes.len(), overlap);
+-        let mut columns = [([0; N], 0); 8];
++        // Reuse the per-lane report budget. Sparse scans and first hits
++        // leave the unused part of the buffer untouched.
++        let mut columns = [MaybeUninit::<([State; N], usize)>::uninit(); CAPACITY];
+         let mut count = 0;
+         enum Stop<B> {
+             Done(B),
+@@ -587,7 +589,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                 let Some(slot) = columns.get_mut(count) else {
+                     return ControlFlow::Break(Stop::Replay(step + 1));
+                 };
+-                *slot = (*states, step);
++                slot.write((*states, step));
+                 count += 1;
+             }
+             ControlFlow::Continue(())
+@@ -611,7 +613,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             ControlFlow::Continue(()) => {
+                 for lane in 1..N {
+                     let base = start + lane * stride;
+-                    for &(states, step) in &columns[..count] {
++                    for entry in &columns[..count] {
++                        // SAFETY: count includes only columns written before the increment.
++                        let (states, step) = unsafe { entry.assume_init() };
+                         if self.is_match(states[lane]) {
+                             visit(states[lane], base + step + 1)?;
+                         }
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 13ae54b2..1401429b 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -154,6 +154,12 @@ impl Rows {
+             if ALIAS && label == PROJECT {
+                 return visit(None, at);
+             }
++            // Column zero is the root in every row. Reset directly
++            // to break the chain of dependent loads at alphabet gaps.
++            if label == 0 {
++                state = 0;
++                continue;
++            }
+             state = self.cells[(state + label as u32) as usize];
+             if (state as i32) < 0 {
+                 let report = &self.reports[!state as usize];

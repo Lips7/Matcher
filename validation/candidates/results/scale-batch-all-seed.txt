@@ -1,0 +1,12 @@
+up scale-batch-all +6.90% +5.51% external/ka-480-small/batch_find_all
+up scale-batch-all +9.40% +9.25% external/hy-1536-small/batch_find_all
+
+scale-batch-all                  fix APIs      CPU     wall  low high
+batch                             64   64   +0.78%   +0.91%    0    2
+batch batch_find_all              64   64   +0.78%   +0.91%    0    2
+batch family distributed          16   16   -0.37%   -0.30%    0    0
+batch family moderate             16   16   +0.99%   +1.40%    0    0
+batch family popular              16   16   -0.08%   +0.29%    0    0
+batch family small                16   16   +2.61%   +2.26%    0    2
+batch length 1536                 32   32   +0.40%   +0.70%    0    1
+batch length 480                  32   32   +1.16%   +1.12%    0    1

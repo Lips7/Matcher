@@ -1,0 +1,85 @@
+natural-cjk routes measured directly for singles, inferred only for batch
+set cells cpu wall unit_cpu lower higher prefix_calls sparse sparse_alias dense_steps zero alias_steps alias_zero
+all                 216  +3.53%  +4.78%  +3.57%   3   7 15168 0 1414 0 0 40614 15022
+ja                   72  +6.29%  +6.98%  +5.40%   0   5 6064 0 0 0 0 0 0
+ja-head              36  +3.56%  +4.70%  +3.06%   0   1 2930 0 0 0 0 0 0
+ja-head128           12  +4.11%  +6.11%  +8.06%   0   1 975 0 0 0 0 0 0
+ja-head2048          12  +2.69%  +0.91%  +1.54%   0   0 975 0 0 0 0 0 0
+ja-head512           12  +3.87%  +7.18%  +2.22%   0   0 980 0 0 0 0 0 0
+ja-tail              36  +9.10%  +9.31% +10.91%   0   4 3134 0 0 0 0 0 0
+ja-tail128           12 +12.53% +13.11% +19.19%   0   2 1061 0 0 0 0 0 0
+ja-tail2048          12  +5.66%  +5.87%  +6.27%   0   0 1027 0 0 0 0 0 0
+ja-tail512           12  +9.22%  +9.06% +14.11%   0   2 1046 0 0 0 0 0 0
+ko                   72  +1.75%  +2.49%  +2.58%   3   1 3076 0 1414 0 0 40614 15022
+ko-head              36  +5.70%  +7.00%  +5.61%   0   0 1949 0 707 0 0 0 0
+ko-head128           12  +7.36%  +7.54%  +9.55%   0   0 995 0 0 0 0 0 0
+ko-head2048          12  +6.10%  +7.36%  +4.91%   0   0 0 0 707 0 0 0 0
+ko-head512           12  +3.67%  +6.11%  +5.17%   0   0 954 0 0 0 0 0 0
+ko-tail              36  -2.05%  -1.84%  -3.44%   3   1 1127 0 707 0 0 40614 15022
+ko-tail128           12  +0.57%  -2.38%  +0.14%   0   0 1127 0 0 0 0 0 0
+ko-tail2048          12  +4.21%  +6.83%  -1.86%   0   1 0 0 707 0 0 0 0
+ko-tail512           12 -10.34%  -9.29%  -6.39%   3   0 0 0 0 0 0 40614 15022
+mode=alias            8 -11.60%  -9.43% -13.29%   2   0 0 0 0 0 0 40614 15022
+mode=other           12  -1.84%  -1.69%  +1.36%   1   0 0 0 0 0 0 0 0
+mode=prefix         180  +4.32%  +5.49%  +4.36%   0   6 15168 0 0 0 0 0 0
+mode=sparse-alias    16  +7.14%  +9.63%  +3.36%   0   1 0 0 1414 0 0 0 0
+zh                   72  +2.62%  +4.93%  +2.02%   0   1 6028 0 0 0 0 0 0
+zh-head              36  +1.60%  +2.79%  +2.99%   0   0 2935 0 0 0 0 0 0
+zh-head128           12  +0.99%  +2.04%  +0.17%   0   0 988 0 0 0 0 0 0
+zh-head2048          12  +2.45%  +2.37%  +5.08%   0   0 972 0 0 0 0 0 0
+zh-head512           12  +1.36%  +3.96%  +0.93%   0   0 975 0 0 0 0 0 0
+zh-tail              36  +3.65%  +7.12%  -0.28%   0   1 3093 0 0 0 0 0 0
+zh-tail128           12  +3.86% +10.93%  +0.84%   0   0 1037 0 0 0 0 0 0
+zh-tail2048          12  +3.42%  +4.62%  -1.45%   0   0 1025 0 0 0 0 0 0
+zh-tail512           12  +3.65%  +5.92%  +2.18%   0   1 1031 0 0 0 0 0 0
+Flagged increases
+external/ja-long-head128/find prefix +20.94% +17.84% 5725.6 ns/document
+external/ja-long-tail128/find prefix +23.19% +23.70% 4322.2 ns/document
+external/ja-long-tail512/find_all_into prefix +16.44% +13.92% 5926.9 ns/document
+external/ja-medium-tail128/match_ids_into prefix +23.05% +24.62% 429.1 ns/document
+external/ja-medium-tail512/match_ids_into prefix +16.96% +18.52% 569.5 ns/document
+external/ko-medium-tail2048/is_match sparse-alias +15.45% +13.11% 614.4 ns/document
+external/zh-short-tail512/match_ids_into prefix +10.88% +11.10% 184.4 ns/document
+natural-cjk-batch routes measured directly for singles, inferred only for batch
+set cells cpu wall unit_cpu lower higher prefix_calls sparse sparse_alias dense_steps zero alias_steps alias_zero
+all                 216  +3.73%  +4.44%  +3.13%   3   8 15168 0 1414 0 0 40614 15022
+ja                   72  +6.72%  +8.65%  +5.38%   0   6 6064 0 0 0 0 0 0
+ja-head              36  +4.55%  +7.00%  +4.45%   0   1 2930 0 0 0 0 0 0
+ja-head128           12  +6.33% +14.96% +10.20%   0   1 975 0 0 0 0 0 0
+ja-head2048          12  +2.50%  +0.48%  +1.95%   0   0 975 0 0 0 0 0 0
+ja-head512           12  +4.86%  +6.06%  +5.44%   0   0 980 0 0 0 0 0 0
+ja-tail              36  +8.94% +10.33%  +7.68%   0   5 3134 0 0 0 0 0 0
+ja-tail128           12 +10.88% +10.29% +13.44%   0   1 1061 0 0 0 0 0 0
+ja-tail2048          12  +5.83%  +7.74%  +3.87%   0   1 1027 0 0 0 0 0 0
+ja-tail512           12 +10.19% +13.02% +12.43%   0   3 1046 0 0 0 0 0 0
+ko                   72  +2.22%  +1.26%  +1.99%   3   1 3076 0 1414 0 0 40614 15022
+ko-head              36  +4.83%  +4.10%  +3.97%   1   1 1949 0 707 0 0 0 0
+ko-head128           12  +6.54% +10.67%  +5.33%   0   0 995 0 0 0 0 0 0
+ko-head2048          12  +3.89%  -0.90%  +3.94%   1   1 0 0 707 0 0 0 0
+ko-head512           12  +4.06%  +2.85%  +3.42%   0   0 954 0 0 0 0 0 0
+ko-tail              36  -0.32%  -1.49%  -1.64%   2   0 1127 0 707 0 0 40614 15022
+ko-tail128           12  +2.50%  +4.36%  +2.28%   0   0 1127 0 0 0 0 0 0
+ko-tail2048          12  +6.01%  +5.93%  +0.40%   0   0 0 0 707 0 0 0 0
+ko-tail512           12  -8.86% -13.52%  -5.72%   2   0 0 0 0 0 0 40614 15022
+mode=alias            8  -8.92% -16.42%  -5.97%   1   0 0 0 0 0 0 40614 15022
+mode=other           12  -3.24% -10.16%  +1.05%   2   0 0 0 0 0 0 0 0
+mode=prefix         180  +4.46%  +6.03%  +3.80%   0   7 15168 0 0 0 0 0 0
+mode=sparse-alias    16  +7.71% +10.24%  +6.24%   0   1 0 0 1414 0 0 0 0
+zh                   72  +2.31%  +3.53%  +0.92%   0   1 6028 0 0 0 0 0 0
+zh-head              36  +0.37%  +0.47%  -0.86%   0   0 2935 0 0 0 0 0 0
+zh-head128           12  +1.88%  +4.40%  +0.13%   0   0 988 0 0 0 0 0 0
+zh-head2048          12  +0.52%  -1.80%  -1.00%   0   0 972 0 0 0 0 0 0
+zh-head512           12  -1.28%  -1.07%  -1.16%   0   0 975 0 0 0 0 0 0
+zh-tail              36  +4.29%  +6.69%  +5.18%   0   1 3093 0 0 0 0 0 0
+zh-tail128           12  +4.24% +12.23%  +2.33%   0   1 1037 0 0 0 0 0 0
+zh-tail2048          12  +2.83%  +1.26%  +1.14%   0   0 1025 0 0 0 0 0 0
+zh-tail512           12  +5.81%  +6.87% +12.68%   0   0 1031 0 0 0 0 0 0
+Flagged increases
+external/ja-long-head128/batch_find prefix +14.34% +23.72% 3599.5 ns/document
+external/ja-medium-tail512/batch_find prefix +13.57% +11.65% 617.2 ns/document
+external/ja-medium-tail512/batch_match_ids prefix +18.14% +5.47% 379.3 ns/document
+external/ja-short-tail128/batch_find prefix +11.77% +8.62% 171.8 ns/document
+external/ja-short-tail2048/batch_find prefix +10.66% +6.10% 268.6 ns/document
+external/ja-short-tail512/batch_match_ids prefix +11.68% +10.84% 183.1 ns/document
+external/ko-short-head2048/batch_is_match sparse-alias +8.71% +12.62% 212.8 ns/document
+external/zh-short-tail128/batch_find_all prefix +11.66% +13.04% 156.8 ns/document

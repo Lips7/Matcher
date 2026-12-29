@@ -1,0 +1,104 @@
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -67,8 +67,8 @@
+     let prefix = ".".repeat(4096);
+     let burst = format!("{prefix}{}{}", words[0].repeat(32), ".".repeat(3840));
+     let dense = format!("{prefix}{}", words[0].repeat(512));
+-    assert!(index.blocks(&burst, true).is_none());
+-    assert!(index.blocks(&dense, true).is_some());
++    assert!(index.blocks(&burst, super::BlockScan::Evidence).is_none());
++    assert!(index.blocks(&dense, super::BlockScan::Evidence).is_some());
+     assert!(index.plain_blocks(&dense).is_none());
+ }
+ 
+@@ -467,7 +467,7 @@
+     for len in [minimum - 1, minimum, limit - 1, limit] {
+         let text = ".".repeat(len);
+         assert_eq!(
+-            index.blocks(&text, false).is_some(),
++            index.blocks(&text, super::BlockScan::Literals).is_some(),
+             (minimum..limit).contains(&len)
+         );
+         assert!(index.plain_blocks(&text).is_none());
+@@ -499,7 +499,79 @@
+         check(&text);
+     }
+     let dense = format!("{}中abcP999", "a".repeat(3000));
+-    let blocks = index.blocks(&dense, false).unwrap();
++    let blocks = index.blocks(&dense, super::BlockScan::Literals).unwrap();
+     assert!(!blocks.scan_block(0, dense.len(), &mut super::LaneHits::empty()));
+     check(&dense);
+ }
++
++#[test]
++fn filtered_literal_blocks_keep_the_start_and_replay_crossing_suffixes() {
++    use super::BlockScan;
++    use std::ops::ControlFlow;
++
++    // Every initial has the same UTF-8 lead. Even δ passes the candidate
++    // check, but only whole spellings may produce a result.
++    let mut words = ["α", "αα", "βα", "ββα", "γ", "ζ"]
++        .map(str::to_owned)
++        .to_vec();
++    words.extend((0..59).map(|i| format!("γ{i:02}")));
++    let refs: Vec<_> = words.iter().map(String::as_str).collect();
++    let index = Index::build(&refs, false).unwrap();
++    assert!(index.dfa().unwrap().filtered());
++    let prefix = ".".repeat(128);
++    let check = |index: &Index, text: &str| {
++        let count = index.dfa().unwrap().patterns_len();
++        let mut seen = vec![false; count];
++        let mut got = vec![None; count];
++        let _: ControlFlow<()> = index.distinct(
++            text,
++            |id| !std::mem::replace(&mut seen[id], true),
++            |id, span| {
++                assert!(got[id].replace(span).is_none());
++                ControlFlow::Continue(())
++            },
++        );
++        for (&word, span) in refs[..count].iter().zip(got) {
++            assert_eq!(span, text.find(word).map(|i| i..i + word.len()));
++        }
++    };
++
++    let miss = format!("{prefix}{}", "δ".repeat(128));
++    let blocks = index.blocks(&miss, BlockScan::Literals).unwrap();
++    assert_eq!(blocks.offset, prefix.len());
++    assert!(index.blocks(&miss, BlockScan::Evidence).is_none());
++    check(&index, &miss);
++
++    // A short suffix, an absent initial near the start, and a single
++    // local burst must retain the ordinary scanner, including a late hit.
++    for tail in [
++        "α".repeat(63),
++        format!("中中中{}ζ", "δ".repeat(128)),
++        format!("δ{}βα", ".".repeat(256)),
++    ] {
++        let text = format!("{prefix}{tail}");
++        assert!(index.blocks(&text, BlockScan::Literals).is_none());
++        check(&index, &text);
++    }
++
++    // ββα crosses the cut. Its first end also supplies βα and α. Block
++    // two overflows, and replay must keep both the old γ and the late ζ.
++    let text = format!(
++        "{prefix}γ{}ββα{}γζ",
++        "δ".repeat(BLOCK / 2 - 2),
++        "α".repeat(BLOCK / 2)
++    );
++    let blocks = index.blocks(&text, BlockScan::Literals).unwrap();
++    assert_eq!(blocks.offset, prefix.len());
++    assert!(index.plain_blocks(&text).is_none());
++    let mut hits = super::LaneHits::empty();
++    assert!(blocks.scan_block(0, BLOCK, &mut hits));
++    assert!(!blocks.scan_block(BLOCK, 2 * BLOCK, &mut hits));
++    check(&index, &text);
++
++    // With one bitmap word of IDs, preserve the ordinary ordered path.
++    // Its crossing suffixes must have the same original source offsets.
++    let small = Index::build(&refs[..64], false).unwrap();
++    assert!(small.blocks(&text, BlockScan::Literals).is_none());
++    check(&small, &text);
++}

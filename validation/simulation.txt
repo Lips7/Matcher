@@ -1,0 +1,11 @@
+cell baseline_CPU_ns_per_doc gCPU gWall flag Ir Dr Dw Bc Bcm D1mr D1mw I1mr
+external/bg-short-rank512n1024/find 80.4 -16.80% -15.99% -1 +0.12% -2.13% +0.00% +9.60% +0.71% -14.52% +30.30% n/a
+external/uk-medium-rank512n1024/match_ids_into 1380.4 -22.64% -35.17% -1 -10.15% -7.88% -1.59% -10.30% -1.51% -2.34% +32.86% n/a
+external/hy-long-rank0n192/find_all_into 11840.9 -37.11% -36.67% -1 -9.15% +3.53% +19.20% -8.51% +60.21% +21.56% +98.16% n/a
+external/fa-long-rank0n192/batch_match_ids 14442.4 -29.32% -33.71% -1 -6.44% +5.54% +18.58% -5.09% +56.06% +33.09% +227.81% n/a
+external/hihdtb-short-rank768n256/is_match 106.2 -12.32% -13.80% -1 +1.20% -3.37% +0.00% +7.27% +8.13% -42.57% n/a n/a
+external/hehtb-medium-rank0n1024/find_all_into 2158.3 -36.98% -29.55% -1 -10.11% -4.34% +7.35% -8.56% +23.54% +1.30% -6.82% n/a
+external/ja-medium-tail128/find 295.3 +7.28% +5.27% 0 +0.00% +0.00% +0.00% +0.00% +3.49% +1.54% +0.72% n/a
+external/ja-long-tail128/find_all_into 2322.8 +17.94% +3.89% 0 -0.00% -0.00% +0.00% -0.00% +0.83% +0.36% +0.00% n/a
+external/ko-long-tail512/find 7084.1 -1.01% -9.21% 0 -0.01% +0.00% -0.31% +0.00% +1.11% +0.13% +6.95% -11.55%
+external/ar-medium-head512/is_match 487.4 -5.74% -5.30% 0 +1.92% -0.55% +0.00% +2.90% +8.67% -7.01% +6.98% n/a

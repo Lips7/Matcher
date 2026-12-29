@@ -1,0 +1,32 @@
+up natural-other-batch +15.02% +15.11% external/el-long-head2048/batch_is_match
+up natural-other-batch +24.83% +24.90% external/ru-long-tail2048/batch_is_match
+up natural-other-batch +9.88% +14.47% external/el-medium-head2048/batch_is_match
+up natural-other-batch +6.16% +6.37% external/he-short-head2048/batch_find_all
+up natural-other-batch +7.45% +7.34% external/hi-short-tail2048/batch_is_match
+up natural-other-batch +17.78% +17.87% external/ru-long-head2048/batch_is_match
+up natural-other-batch +10.82% +10.93% external/he-long-tail2048/batch_is_match
+up natural-other-batch +6.86% +6.72% external/el-long-head512/batch_is_match
+up natural-other-batch +11.89% +12.05% external/he-long-head2048/batch_is_match
+up natural-other-batch +11.04% +11.16% external/ar-short-tail2048/batch_find
+up natural-other-batch +7.62% +8.39% external/ar-short-head2048/batch_find_all
+up natural-other-batch +10.99% +11.07% external/he-short-head2048/batch_is_match
+up natural-other-batch +7.42% +7.44% external/ru-medium-head2048/batch_is_match
+up natural-other-batch +11.89% +13.03% external/hi-short-head2048/batch_find
+up natural-other-batch +15.64% +23.49% external/hi-long-tail2048/batch_is_match
+up natural-other-batch +12.16% +12.38% external/hi-short-head2048/batch_find_all
+
+natural-other-batch              fix APIs      CPU     wall  low high
+batch                             90  360  -30.65%  -31.90%  251   16
+batch batch_find                  90   90  -49.70%  -51.61%   67    2
+batch batch_find_all              90   90  -22.60%  -23.15%   64    3
+batch batch_is_match              90   90  -18.48%  -19.23%   47   11
+batch batch_match_ids             90   90  -27.11%  -28.39%   73    0
+batch family head128              15   60  -34.95%  -36.43%   52    0
+batch family head2048             15   60  -16.23%  -17.02%   17   10
+batch family head512              15   60  -25.42%  -26.79%   35    1
+batch family tail128              15   60  -40.57%  -41.80%   58    0
+batch family tail2048             15   60  -23.65%  -24.52%   36    5
+batch family tail512              15   60  -39.67%  -41.21%   53    0
+batch length long                 30  120  -46.58%  -48.30%   92    7
+batch length medium               30  120  -24.68%  -25.32%   90    2
+batch length short                30  120  -17.12%  -18.21%   69    7

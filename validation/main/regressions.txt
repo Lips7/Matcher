@@ -1,0 +1,30 @@
+builds guard6 stack6
+panel                         all   up  down  flip other
+confirm-eval                  90     0     0     0    90
+fresh-eval                    90     0     0     0    90
+hold-eval                     90     0     0     0    90
+language-b                    72     0     0     0    72
+language-s                    72     0     0     0    72
+natural-cjk                  216     2     0     0   214
+natural-cjk-batch            216     0     1     0   215
+natural-other                360     0     3     1   356
+natural-other-batch          360     0     6     1   353
+novel-b                      144     0     0     0   144
+novel-hold-b                 252     0     0     0   252
+novel-hold-s                 252     0     0     0   252
+novel-s                      144     0     0     0   144
+rules-eval                   288     0     0     0   288
+unseen                       180     0    26     0   154
+unseen-batch                 180     0    24     0   156
+All positive flags by cell. CPU,wall in percent for each build
+natural-cjk external/ja-long-tail128/find +18.6,+18.6 +23.4,+26.4
+natural-cjk external/ja-medium-tail512/match_ids_into +12.5,+23.5 +17.7,+18.1
+Same fixtures in each build
+guard6 expr single               387 1548   -1.31%   -1.50%   29   11
+guard6 expr batch                279 1098   -1.72%   -1.93%   26   10
+guard6 words single               45  180   -9.91%  -11.18%   32    4
+guard6 words batch                45  180   -9.90%  -11.45%   34    2
+stack6 expr single               387 1548   -1.73%   -1.74%   37   12
+stack6 expr batch                279 1098   -2.30%   -2.74%   37   13
+stack6 words single               45  180  -14.39%  -16.24%   60    0
+stack6 words batch                45  180  -14.83%  -16.80%   52    0

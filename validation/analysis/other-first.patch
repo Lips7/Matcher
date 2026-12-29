@@ -1,0 +1,85 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -558,6 +558,60 @@
+         !GENERAL && len >= 64 && self.max_pattern_len() <= len / SHORT_LANES && !self.filtered()
+     }
+ 
++    // FIRST always accepts the first owned end. Keep its exact state so
++    // the caller can still refine a leftmost match through a live prefix.
++    // Visitors that can reject an end need the ordinary ordered stream.
++    #[inline]
++    pub(super) fn ordered_reports<const FIRST: bool, B>(
++        &self,
++        bytes: &[u8],
++        start: usize,
++        visit: &mut dyn FnMut(State, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if !FIRST {
++            return self.ordered(bytes, start, visit);
++        }
++        match self.first_end(&bytes[start..]) {
++            Some((state, end)) => visit(state, start + end),
++            None => ControlFlow::Continue(()),
++        }
++    }
++
++    #[inline(never)]
++    fn first_end(&self, bytes: &[u8]) -> Option<(State, usize)> {
++        const N: usize = SHORT_LANES;
++        let overlap = self.max_pattern_len() - 1;
++        let (stride, width) = layout::<N>(bytes.len(), overlap);
++        let (mut states, done, mut earlier) =
++            scan_lanes::<N, _, _>(self, bytes, overlap, |states, step| {
++                if step < width - stride && !self.is_match(states[0]) {
++                    return ControlFlow::Continue(());
++                }
++                let lane = states.iter().position(|&s| self.is_match(s)).unwrap();
++                ControlFlow::Break((*states, step + 1, lane))
++            })
++            .break_value()?;
++        let mut winner = (states[earlier], earlier * stride + done);
++
++        // A later owner can only report larger ends. Once a nonzero
++        // lane wins, all earlier lanes have completed their warm-up.
++        for step in done..width {
++            if earlier == 0 {
++                break;
++            }
++            for (lane, state) in states[..earlier].iter_mut().enumerate() {
++                let pos = lane * stride + step;
++                *state = self.next_state(*state, bytes[pos]);
++                if self.is_match(*state) {
++                    winner = (*state, pos + 1);
++                    earlier = lane;
++                    break;
++                }
++            }
++        }
++        Some(winner)
++    }
++
+     // Deliver the first lane immediately. Buffer only steps with a match
+     // in a later lane and drain them in end order. Dense output switches
+     // to serial scanning with bounded replay and no per-query allocation.
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -503,7 +503,7 @@
+                     return visit(state, start + end);
+                 }
+                 if self.common_candidates(rest) {
+-                    return self.ordered(bytes, start, &mut visit);
++                    return self.ordered_reports::<FIRST, _>(bytes, start, &mut visit);
+                 }
+             }
+             if GENERAL || self.rewind != 0 {
+@@ -661,7 +661,7 @@
+         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if self.can_split(bytes.len() - start) {
+-            self.ordered(bytes, start, &mut visit)
++            self.ordered_reports::<FIRST, _>(bytes, start, &mut visit)
+         } else {
+             self.scan::<FIRST, _>(bytes, start, visit)
+         }

@@ -1,0 +1,17 @@
+up shift-short +5.63% +9.09% external/itisdt-short-rank0n256/is_match
+up shift-short +5.63% +6.42% external/esancora-short-rank768n1024/find
+up shift-short +7.91% +49.05% external/rorrt-short-rank768n256/find_all_into
+up shift-short +10.16% +10.16% external/degsd-short-rank768n256/is_match
+up shift-short +6.71% +6.62% external/degsd-short-rank768n256/find_all_into
+
+shift-short                      fix APIs      CPU     wall  low high
+single                            68  272   -2.48%   -2.84%   40    5
+single family rank0n1024          17   68   -2.26%   -3.44%    8    0
+single family rank0n256           17   68   -1.47%   -2.20%    9    1
+single family rank768n1024        17   68   -3.84%   -3.72%   11    1
+single family rank768n256         17   68   -2.36%   -1.97%   12    3
+single find                       68   68   -2.46%   -3.07%   10    1
+single find_all_into              68   68   -2.95%   -3.16%   12    2
+single is_match                   68   68   -1.39%   -1.35%    5    2
+single length short               68  272   -2.48%   -2.84%   40    5
+single match_ids_into             68   68   -3.13%   -3.74%   13    0

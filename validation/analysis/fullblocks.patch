@@ -1,0 +1,97 @@
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index 747dea6f..ff4a704b 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -72,23 +72,21 @@ fn visit_plain(
+         && let PlainIndex::Search { index, ascii, full } = &rules.scan
+         && (ascii.is_none() || text.len() < crate::search::MIN_BLOCK_BYTES)
+     {
+-        // Give four byte lanes at least one overlap width each. Keep
+-        // the scalar lead filter so a miss can skip unrelated scripts.
+-        let (scan, base) = if text.len() >= 4 * crate::search::MAX_OVERLAP_PATTERN
++        // Keep the scalar lead filter so a miss can skip unrelated scripts.
++        if text.len() >= 4 * crate::search::MAX_OVERLAP_PATTERN
+             && let Some(full) = full
+         {
+             let Some(base) = index.scalar_start(text) else {
+                 return;
+             };
+-            (full, base)
++            let _ = full.auxiliary_distinct(
++                &text[base..],
++                |id| seen.insert(id),
++                |id, span| deliver(id, base + span.start..base + span.end),
++            );
+         } else {
+-            (index, 0)
+-        };
+-        let _ = scan.distinct(
+-            &text[base..],
+-            |id| seen.insert(id),
+-            |id, span| deliver(id, base + span.start..base + span.end),
+-        );
++            let _ = index.distinct(text, |id| seen.insert(id), deliver);
++        }
+         return;
+     }
+     let mut hit = |id, span| {
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..647e5483 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -552,7 +552,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     // in both halves of each sample so isolated bytes do not commit the
+     // whole input to a split scan. Neither path skips an unchecked start.
+     #[inline(never)]
+-    fn common_candidates(&self, text: &[u8]) -> bool {
++    pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+         let quarter = text.len() / 4;
+         (1..4).all(|i| {
+             let at = i * quarter;
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index f9110f02..97415cd6 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -158,6 +158,42 @@ impl Index {
+         self.distinct(text, |_| true, hit)
+     }
+ 
++    // An auxiliary byte table is used for complete literal queries only.
++    // Dense scans can fill the ordered scanner's small buffer and replay
++    // most of the document serially. Keep its candidate filter for sparse
++    // input, but buffer complete blocks once every lane has room for two
++    // pattern widths.
++    pub(crate) fn auxiliary_distinct<B>(
++        &self,
++        text: &str,
++        fresh: impl FnMut(usize) -> bool,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if let Some((dfa, start)) = self.dense_index()
++            && let Some(offset) = start.offset(text)
++        {
++            let bytes = &text.as_bytes()[offset..];
++            let width = dfa.max_pattern_len();
++            if bytes.len() >= 2 * MIN_LANE_BYTES
++                && width <= MAX_OVERLAP_PATTERN
++                && width <= bytes.len() / (2 * LANES)
++                && (!dfa.filtered()
++                    || (dfa.candidate(&bytes[..8]).is_some() && dfa.common_candidates(bytes)))
++            {
++                let blocks = PlainBlocks {
++                    dfa,
++                    bytes,
++                    overlap: width - 1,
++                    offset,
++                };
++                return blocks.visit_ends::<true, B>(false, fresh, |id, end| {
++                    hit(id, end - dfa.pattern_len(id)..end)
++                });
++            }
++        }
++        self.distinct(text, fresh, hit)
++    }
++
+     // Only for whole literal scans. Seeing a pattern again proves that
+     // its entire fixed suffix chain has already been delivered. A partial
+     // scan elsewhere (e.g. an anchor filter) cannot supply that proof.

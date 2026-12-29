@@ -1,0 +1,81 @@
+natural-cjk routes measured directly for singles, inferred only for batch
+set cells cpu wall unit_cpu lower higher prefix_calls sparse sparse_alias dense_steps zero alias_steps alias_zero
+all                 216  +2.53%  +4.14%  +0.58%   3   6 15168 0 1414 0 0 40614 15022
+ja                   72  +7.19%  +9.80%  +6.26%   0   6 6064 0 0 0 0 0 0
+ja-head              36  +4.88%  +4.91%  +3.72%   0   0 2930 0 0 0 0 0 0
+ja-head128           12  +5.30%  +4.46%  +7.77%   0   0 975 0 0 0 0 0 0
+ja-head2048          12  +2.80%  +4.26%  +0.29%   0   0 975 0 0 0 0 0 0
+ja-head512           12  +6.57%  +6.00%  +6.41%   0   0 980 0 0 0 0 0 0
+ja-tail              36  +9.56% +14.93% +12.00%   0   6 3134 0 0 0 0 0 0
+ja-tail128           12 +11.50% +12.55% +16.71%   0   3 1061 0 0 0 0 0 0
+ja-tail2048          12  +7.17% +12.73%  +8.76%   0   1 1027 0 0 0 0 0 0
+ja-tail512           12 +10.06% +19.65% +14.34%   0   2 1046 0 0 0 0 0 0
+ko                   72  -2.02%  -1.02%  -3.04%   3   0 3076 0 1414 0 0 40614 15022
+ko-head              36  -0.28%  +1.88%  -3.87%   0   0 1949 0 707 0 0 0 0
+ko-head128           12  +1.01%  +2.78%  +2.28%   0   0 995 0 0 0 0 0 0
+ko-head2048          12  -2.02%  +1.02%  -7.32%   0   0 0 0 707 0 0 0 0
+ko-head512           12  +0.18%  +1.83%  +2.18%   0   0 954 0 0 0 0 0 0
+ko-tail              36  -3.73%  -3.83%  -1.37%   3   0 1127 0 707 0 0 40614 15022
+ko-tail128           12  +2.39%  +2.01%  +0.55%   0   0 1127 0 0 0 0 0 0
+ko-tail2048          12  -1.45%  -1.93%  -1.41%   0   0 0 0 707 0 0 0 0
+ko-tail512           12 -11.59% -11.08%  -1.79%   3   0 0 0 0 0 0 40614 15022
+mode=alias            8 -16.94% -16.16% -16.60%   3   0 0 0 0 0 0 40614 15022
+mode=other           12  -2.39%  -2.31%  -5.17%   0   0 0 0 0 0 0 0 0
+mode=prefix         180  +4.14%  +5.88%  +2.65%   0   6 15168 0 0 0 0 0 0
+mode=sparse-alias    16  -0.76%  +1.06%  -0.00%   0   0 0 0 1414 0 0 0 0
+zh                   72  +2.64%  +3.92%  -2.79%   0   0 6028 0 0 0 0 0 0
+zh-head              36  +1.41%  +4.42%  -4.44%   0   0 2935 0 0 0 0 0 0
+zh-head128           12  +2.66%  +7.26%  +0.11%   0   0 988 0 0 0 0 0 0
+zh-head2048          12  -0.48%  +1.72%  -8.52%   0   0 972 0 0 0 0 0 0
+zh-head512           12  +2.09%  +4.35%  -0.22%   0   0 975 0 0 0 0 0 0
+zh-tail              36  +3.88%  +3.43%  +1.14%   0   0 3093 0 0 0 0 0 0
+zh-tail128           12  +5.35%  +4.30%  +2.78%   0   0 1037 0 0 0 0 0 0
+zh-tail2048          12  +2.45%  +2.84%  -0.05%   0   0 1025 0 0 0 0 0 0
+zh-tail512           12  +3.86%  +3.15%  +2.91%   0   0 1031 0 0 0 0 0 0
+Flagged increases
+external/ja-long-tail128/find prefix +19.71% +17.42% 2272.8 ns/document
+external/ja-long-tail128/find_all_into prefix +13.39% +15.80% 3377.5 ns/document
+external/ja-long-tail512/is_match prefix +20.50% +16.65% 4763.7 ns/document
+external/ja-medium-tail128/find prefix +16.62% +15.46% 481.2 ns/document
+external/ja-medium-tail2048/is_match prefix +15.98% +17.86% 644.8 ns/document
+external/ja-medium-tail512/match_ids_into prefix +16.53% +8.56% 343.7 ns/document
+natural-cjk-batch routes measured directly for singles, inferred only for batch
+set cells cpu wall unit_cpu lower higher prefix_calls sparse sparse_alias dense_steps zero alias_steps alias_zero
+all                 216  +2.52%  +3.26%  +2.36%   6   5 15168 0 1414 0 0 40614 15022
+ja                   72  +6.65%  +7.83%  +6.44%   0   4 6064 0 0 0 0 0 0
+ja-head              36  +3.82%  +3.06%  +3.78%   0   0 2930 0 0 0 0 0 0
+ja-head128           12  +5.81%  +4.28%  +7.08%   0   0 975 0 0 0 0 0 0
+ja-head2048          12  +2.01%  +1.06%  +1.74%   0   0 975 0 0 0 0 0 0
+ja-head512           12  +3.67%  +3.86%  +5.11%   0   0 980 0 0 0 0 0 0
+ja-tail              36  +9.56% +12.82% +12.77%   0   4 3134 0 0 0 0 0 0
+ja-tail128           12 +11.36% +14.61% +18.69%   0   3 1061 0 0 0 0 0 0
+ja-tail2048          12  +7.09% +13.93%  +9.04%   0   1 1027 0 0 0 0 0 0
+ja-tail512           12 +10.27%  +9.98% +13.98%   0   0 1046 0 0 0 0 0 0
+ko                   72  -1.79%  -1.84%  +0.09%   6   0 3076 0 1414 0 0 40614 15022
+ko-head              36  +0.73%  +0.43%  +1.02%   0   0 1949 0 707 0 0 0 0
+ko-head128           12  +1.01%  +0.68%  -0.66%   0   0 995 0 0 0 0 0 0
+ko-head2048          12  -0.67%  -3.43%  +0.72%   0   0 0 0 707 0 0 0 0
+ko-head512           12  +1.85%  +4.18%  +2.59%   0   0 954 0 0 0 0 0 0
+ko-tail              36  -4.24%  -4.06%  -1.50%   6   0 1127 0 707 0 0 40614 15022
+ko-tail128           12  +2.87%  +4.68%  +1.22%   0   0 1127 0 0 0 0 0 0
+ko-tail2048          12  -0.72%  +0.65%  -2.37%   0   0 0 0 707 0 0 0 0
+ko-tail512           12 -14.01% -16.19%  -0.75%   6   0 0 0 0 0 0 40614 15022
+mode=alias            8 -21.11% -24.71% -17.87%   6   0 0 0 0 0 0 40614 15022
+mode=other           12  +0.53%  +3.12%  +0.05%   0   0 0 0 0 0 0 0 0
+mode=prefix         180  +4.17%  +5.36%  +3.41%   0   5 15168 0 0 0 0 0 0
+mode=sparse-alias    16  -0.90%  -3.43%  -0.85%   0   0 0 0 1414 0 0 0 0
+zh                   72  +2.87%  +4.03%  -0.07%   0   1 6028 0 0 0 0 0 0
+zh-head              36  +2.24%  +3.87%  -1.56%   0   0 2935 0 0 0 0 0 0
+zh-head128           12  +2.20%  +1.97%  +0.74%   0   0 988 0 0 0 0 0 0
+zh-head2048          12  +0.83%  +3.46%  -3.28%   0   0 972 0 0 0 0 0 0
+zh-head512           12  +3.71%  +6.24%  +0.94%   0   0 975 0 0 0 0 0 0
+zh-tail              36  +3.52%  +4.18%  +3.79%   0   1 3093 0 0 0 0 0 0
+zh-tail128           12  +2.54%  -0.57%  +1.50%   0   0 1037 0 0 0 0 0 0
+zh-tail2048          12  +2.90%  +3.31%  +5.01%   0   0 1025 0 0 0 0 0 0
+zh-tail512           12  +5.12% +10.09%  +2.39%   0   1 1031 0 0 0 0 0 0
+Flagged increases
+external/ja-long-tail128/batch_find prefix +22.31% +21.91% 4215.9 ns/document
+external/ja-long-tail128/batch_find_all prefix +20.34% +17.33% 2331.1 ns/document
+external/ja-long-tail128/batch_match_ids prefix +23.37% +20.17% 3525.3 ns/document
+external/ja-long-tail2048/batch_match_ids prefix +18.61% +5.01% 10430.0 ns/document
+external/zh-short-tail512/batch_is_match prefix +31.70% +16.73% 160.6 ns/document

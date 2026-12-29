@@ -1,0 +1,47 @@
+diff --git a/matcher_rs/tests/unit/query/slots.rs b/matcher_rs/tests/unit/query/slots.rs
+index 2a319eb7..18b1bc14 100644
+--- a/matcher_rs/tests/unit/query/slots.rs
++++ b/matcher_rs/tests/unit/query/slots.rs
+@@ -21,3 +21,42 @@ fn transitions_reset_only_touched_values() {
+     slots.clear();
+     assert!(slots.is_empty());
+ }
++
++#[test]
++fn a_partial_drain_retires_even_the_unread_slots() {
++    let mut slots = Slots::<usize>::default();
++    for id in [2, 4, 6] {
++        *slots.entry_or_default(id) = id;
++    }
++    assert_eq!(slots.drain().next(), Some((2, 2)));
++    // Reuse every row without an intervening clear.
++    for id in [1, 3, 5] {
++        *slots.entry_or_default(id) = id;
++    }
++    for id in [2, 4, 6] {
++        assert_eq!(slots.get(id), None);
++    }
++    assert_eq!(slots.drain().collect::<Vec<_>>(), [(1, 1), (3, 3), (5, 5)]);
++}
++
++#[test]
++fn slot_reset_expires_old_offsets_and_preserves_independent_minima() {
++    let mut ranges = super::Scratch::new().ranges;
++    assert!(ranges.record(9, (0, 1), 1));
++    ranges.clear();
++    // Leave fact 9's stale offset at zero. Insert across the signed
++    // limit so the next clear must reset the window.
++    ranges.base = isize::MAX as usize - 1;
++    for id in [2, 3, 4] {
++        assert!(ranges.record(id, (5, 7), 7));
++    }
++    assert!(!ranges.record(4, (1, 10), 10));
++    let proof = ranges.get(4).unwrap();
++    assert_eq!((proof.anchor, proof.end), ((1, 10), 7));
++    assert!(ranges.get(8).is_none());
++    ranges.clear();
++    assert_eq!(ranges.base, 0);
++    assert!(ranges.record(1, (6, 8), 8));
++    assert!(ranges.get(9).is_none());
++    assert!(ranges.record(9, (3, 4), 4));
++}

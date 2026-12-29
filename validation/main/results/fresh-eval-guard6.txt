@@ -1,0 +1,20 @@
+up fresh-eval +13.61% +18.11% external/en-short-mixed-small/find_all_into
+
+fresh-eval                       fix APIs      CPU     wall  low high
+batch                              6   18   -0.05%   +2.08%    0    0
+batch batch_find                   6    6   +1.09%   +3.79%    0    0
+batch batch_find_all               6    6   -2.65%   -3.10%    0    0
+batch batch_match_ids              6    6   +1.45%   +5.77%    0    0
+batch family mixed                 3    9   -0.40%   +2.17%    0    0
+batch family mixed-small           3    9   +0.29%   +2.00%    0    0
+batch length long                  6   18   -0.05%   +2.08%    0    0
+single                            18   72   -0.84%   -0.40%    0    1
+single family mixed                9   36   -1.30%   -0.76%    0    0
+single family mixed-small          9   36   -0.37%   -0.04%    0    1
+single find                       18   18   -0.65%   +0.47%    0    0
+single find_all_into              18   18   -0.07%   +1.79%    0    1
+single is_match                   18   18   -0.58%   -2.07%    0    0
+single length long                 6   24   -1.61%   -1.58%    0    0
+single length medium               6   24   -0.89%   +1.41%    0    0
+single length short                6   24   -0.00%   -1.01%    0    1
+single match_ids_into             18   18   -2.04%   -1.75%    0    0

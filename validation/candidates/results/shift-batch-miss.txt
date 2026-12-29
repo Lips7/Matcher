@@ -1,0 +1,16 @@
+up shift-batch +6.91% +6.79% external/elgdt-short-rank768n1024/batch_find
+up shift-batch +11.98% +12.30% external/ptbosque-short-rank768n1024/batch_match_ids
+up shift-batch +40.42% +40.60% external/kogsd-medium-rank768n1024/batch_is_match
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   -1.73%   -1.81%   51    3
+batch batch_find                 136  136   -2.08%   -2.13%   15    1
+batch batch_find_all             136  136   -1.47%   -1.53%   10    0
+batch batch_is_match             136  136   -2.19%   -2.44%   14    1
+batch batch_match_ids            136  136   -1.18%   -1.13%   12    1
+batch family rank0n1024           34  136   -1.12%   -1.26%    5    0
+batch family rank0n256            34  136   -1.39%   -1.61%   10    0
+batch family rank768n1024         34  136   -2.21%   -2.26%   18    3
+batch family rank768n256          34  136   -2.18%   -2.09%   18    0
+batch length medium               68  272   -1.34%   -1.45%   18    1
+batch length short                68  272   -2.12%   -2.17%   33    2

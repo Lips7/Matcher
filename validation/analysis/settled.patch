@@ -1,0 +1,184 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60d46e3c..cc83e3eb 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -233,8 +233,7 @@ impl Compiled {
+                 if positions {
+                     scratch
+                         .ranges
+-                        .entry_or_default(target.fact)
+-                        .add((span.start, span.end), span.end);
++                        .record(target.fact, (span.start, span.end), span.end);
+                 } else {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+@@ -656,8 +655,7 @@ impl Compiled {
+             for target in targets {
+                 scratch
+                     .ranges
+-                    .entry_or_default(target.fact)
+-                    .add((source.start, source.end), source.end);
++                    .record(target.fact, (source.start, source.end), source.end);
+                 if let Some(id) = winner {
+                     return ControlFlow::Break(id.0);
+                 }
+@@ -845,10 +843,11 @@ impl Compiled {
+                             end: span.end,
+                         });
+                     } else {
+-                        scratch
+-                            .ranges
+-                            .entry_or_default(self.facts.literal(rules, id.0))
+-                            .add((span.start, span.end), span.end);
++                        scratch.ranges.record(
++                            self.facts.literal(rules, id.0),
++                            (span.start, span.end),
++                            span.end,
++                        );
+                     }
+                 }
+             };
+@@ -1053,10 +1052,8 @@ impl Scratch {
+         // At threshold one each occurrence is a complete
+         // interval. Counts above one cannot span views.
+         if segment.threshold == 1 {
+-            let bound = self.ranges.entry_or_default(segment.fact);
+-            let first = bound.end == usize::MAX;
+-            bound.add((source.start, source.end), source.end);
+-            first
++            self.ranges
++                .record(segment.fact, (source.start, source.end), source.end)
+         } else {
+             self.positions
+                 .entry_or_default(segment.fact)
+@@ -1070,7 +1067,7 @@ impl Scratch {
+                 continue;
+             };
+             let anchor = (proof.first.0, proof.first.1.max(end));
+-            self.ranges.entry_or_default(fact).add(anchor, end);
++            self.ranges.record(fact, anchor, end);
+         }
+     }
+ }
+@@ -1078,8 +1075,8 @@ impl Scratch {
+ // The earliest complete interval and earliest completion can belong to
+ // different views. Only the former may supply a conjunction's start.
+ pub(super) struct Bounds {
+-    anchor: (usize, usize),
+-    end: usize,
++    pub(super) anchor: (usize, usize),
++    pub(super) end: usize,
+ }
+ 
+ impl Default for Bounds {
+@@ -1092,7 +1089,7 @@ impl Default for Bounds {
+ }
+ 
+ impl Bounds {
+-    fn add(&mut self, anchor: (usize, usize), end: usize) {
++    pub(super) fn add(&mut self, anchor: (usize, usize), end: usize) {
+         self.anchor = self.anchor.min(anchor);
+         self.end = self.end.min(end);
+     }
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..1133c214 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -420,16 +420,29 @@ impl Bitmap {
+     }
+ }
+ 
+-// A sparse set. Only the active entries own values. Clearing the entries
+-// invalidates every old index because lookup also checks the stored ID.
++// Address a dense list in a monotonically advancing window. One index
++// read establishes membership even when a stale slot was reused. Only
++// the active entries own values.
+ #[derive(Default)]
+ pub(super) struct Slots<T> {
++    base: usize,
+     index: Vec<usize>,
+     entries: Vec<(usize, T)>,
+ }
+ 
+ impl<T: Default> Slots<T> {
++    fn retire(&mut self) {
++        // Each entry holds at least a usize, so even an allocation at
++        // Rust's size limit cannot overflow a base below isize::MAX.
++        self.base += self.entries.len();
++        if self.base >= isize::MAX as usize {
++            self.index.fill(usize::MAX);
++            self.base = 0;
++        }
++    }
++
+     pub(super) fn clear(&mut self) {
++        self.retire();
+         self.entries.clear();
+     }
+ 
+@@ -439,28 +452,34 @@ impl<T: Default> Slots<T> {
+     }
+ 
+     fn slot(&self, id: usize) -> Option<usize> {
+-        let at = *self.index.get(id)?;
+-        (self.entries.get(at)?.0 == id).then_some(at)
++        let at = self.index.get(id)?.wrapping_sub(self.base);
++        (at < self.entries.len()).then_some(at)
+     }
+ 
+     pub(super) fn get(&self, id: usize) -> Option<&T> {
+         self.slot(id).map(|at| &self.entries[at].1)
+     }
+ 
++    #[inline]
++    fn insert(&mut self, id: usize, value: T) -> usize {
++        if id >= self.index.len() {
++            self.index.resize(id + 1, usize::MAX);
++        }
++        let at = self.entries.len();
++        self.entries.push((id, value));
++        self.index[id] = self.base + at;
++        at
++    }
++
+     pub(super) fn entry_or_default(&mut self, id: usize) -> &mut T {
+-        let at = self.slot(id).unwrap_or_else(|| {
+-            if id >= self.index.len() {
+-                self.index.resize(id + 1, usize::MAX);
+-            }
+-            let at = self.entries.len();
+-            self.index[id] = at;
+-            self.entries.push((id, T::default()));
+-            at
+-        });
++        let at = self
++            .slot(id)
++            .unwrap_or_else(|| self.insert(id, T::default()));
+         &mut self.entries[at].1
+     }
+ 
+     pub(super) fn drain(&mut self) -> impl Iterator<Item = (usize, T)> + '_ {
++        self.retire();
+         self.entries.drain(..)
+     }
+ 
+@@ -469,6 +488,19 @@ impl<T: Default> Slots<T> {
+     }
+ }
+ 
++impl Slots<Bounds> {
++    #[inline]
++    pub(super) fn record(&mut self, fact: usize, anchor: (usize, usize), end: usize) -> bool {
++        if let Some(at) = self.slot(fact) {
++            self.entries[at].1.add(anchor, end);
++            false
++        } else {
++            self.insert(fact, Bounds { anchor, end });
++            true
++        }
++    }
++}
++
+ #[cfg(test)]
+ #[path = "../../tests/unit/query/scratch.rs"]
+ mod tests;

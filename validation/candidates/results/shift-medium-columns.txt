@@ -1,0 +1,13 @@
+up shift-medium +12.72% +12.58% external/hihdtb-medium-rank768n256/match_ids_into
+
+shift-medium                     fix APIs      CPU     wall  low high
+single                            68  272   -2.49%   -2.62%   19    1
+single family rank0n1024          17   68   -3.37%   -3.15%    7    0
+single family rank0n256           17   68   -4.20%   -4.90%    6    0
+single family rank768n1024        17   68   -2.86%   -3.09%    4    0
+single family rank768n256         17   68   +0.54%   +0.75%    2    1
+single find                       68   68   +0.58%   +0.41%    0    0
+single find_all_into              68   68   -5.52%   -5.39%   10    0
+single is_match                   68   68   +0.50%   +0.56%    0    0
+single length medium              68  272   -2.49%   -2.62%   19    1
+single match_ids_into             68   68   -5.34%   -5.87%    9    1

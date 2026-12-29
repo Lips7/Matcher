@@ -1,0 +1,19 @@
+up natural-other-batch +21.87% +29.13% external/hi-long-head128/batch_find
+up natural-other-batch +10.10% +42.86% external/ar-long-tail512/batch_match_ids
+up natural-other-batch +12.95% +56.64% external/hi-long-tail128/batch_is_match
+
+natural-other-batch              fix APIs      CPU     wall  low high
+batch                             90  360   -5.53%   -6.24%   27    3
+batch batch_find                  90   90   -6.11%   -6.15%    9    1
+batch batch_find_all              90   90   -5.02%   -6.28%    5    0
+batch batch_is_match              90   90   -6.07%   -7.04%    8    1
+batch batch_match_ids             90   90   -4.91%   -5.49%    5    1
+batch family head128              15   60   -0.75%   +1.48%    0    1
+batch family head2048             15   60   -3.13%   -3.81%    0    0
+batch family head512              15   60   -3.59%   -2.88%    1    0
+batch family tail128              15   60   -6.11%   -8.47%    8    1
+batch family tail2048             15   60   -9.17%  -12.23%    7    0
+batch family tail512              15   60  -10.09%  -10.80%   11    1
+batch length long                 30  120   -1.31%   +0.06%    5    3
+batch length medium               30  120   -8.20%   -9.70%   12    0
+batch length short                30  120   -6.94%   -8.78%   10    0

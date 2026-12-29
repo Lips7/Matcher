@@ -1,0 +1,7 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/sixth/check-stack/matcher_rs)
+   Compiling pyo3-ffi v0.30.1
+   Compiling pyo3 v0.30.1
+   Compiling matcher_node v1.0.0 (/workspace/scratch/ongoing/sixth/check-stack/matcher_node)
+   Compiling matcher_py v1.0.0 (/workspace/scratch/ongoing/sixth/check-stack/matcher_py)
+    Checking matcher_java v1.0.0 (/workspace/scratch/ongoing/sixth/check-stack/matcher_java)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 39s

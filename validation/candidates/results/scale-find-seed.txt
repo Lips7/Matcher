@@ -1,0 +1,12 @@
+up scale-find +16.77% +13.12% external/ta-1536-distributed/find
+up scale-find +5.00% +4.98% external/hy-480-distributed/find
+
+scale-find                       fix APIs      CPU     wall  low high
+single                            64   64   +1.13%   +1.09%    0    2
+single family distributed         16   16   +2.03%   +1.81%    0    2
+single family moderate            16   16   +0.10%   +0.11%    0    0
+single family popular             16   16   +1.98%   +2.09%    0    0
+single family small               16   16   +0.42%   +0.37%    0    0
+single find                       64   64   +1.13%   +1.09%    0    2
+single length 1536                32   32   +0.71%   +0.59%    0    1
+single length 480                 32   32   +1.55%   +1.59%    0    1

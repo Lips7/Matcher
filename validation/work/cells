@@ -1,0 +1,10 @@
+external/bg-short-rank512n1024/find
+external/uk-medium-rank512n1024/match_ids_into
+external/hy-long-rank0n192/find_all_into
+external/fa-long-rank0n192/batch_match_ids
+external/hihdtb-short-rank768n256/is_match
+external/hehtb-medium-rank0n1024/find_all_into
+external/ja-medium-tail128/find
+external/ja-long-tail128/find_all_into
+external/ko-long-tail512/find
+external/ar-medium-head512/is_match

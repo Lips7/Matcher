@@ -1,0 +1,117 @@
+Dictionary plans Counter({'ascii-start': 49, 'dense': 13, 'prefix': 6})
+Dense dictionary, allocation bytes, auxiliary byte table
+arpadt-rank0n1024 271520 True
+arpadt-rank0n256 64080 True
+arpadt-rank768n1024 321984 True
+arpadt-rank768n256 94392 True
+elgdt-rank0n256 132000 True
+hehtb-rank0n1024 159712 True
+hehtb-rank0n256 40992 True
+hehtb-rank768n1024 208880 True
+hehtb-rank768n256 68096 True
+hihdtb-rank0n1024 435892 False
+hihdtb-rank0n256 91600 False
+hihdtb-rank768n1024 595200 False
+hihdtb-rank768n256 151200 False
+Walk model, treating is_match/find and ids/positions once each
+first *       steps  21765 walks 1560 skipped   0 clean 731 zero 16.52% ascii/zero 95.41% spaces/zero 85.06%
+first arpadt  steps   6343 walks  480 skipped   0 clean 238 zero 15.10% ascii/zero 98.43% spaces/zero 82.05%
+first elgdt   steps    983 walks  120 skipped   0 clean  60 zero 12.41% ascii/zero 89.34% spaces/zero 72.95%
+first hehtb   steps   6139 walks  480 skipped   0 clean 226 zero 15.08% ascii/zero 100.00% spaces/zero 85.21%
+first hihdtb  steps   8300 walks  480 skipped   0 clean 207 zero 19.14% ascii/zero 91.38% spaces/zero 87.73%
+all   *       steps  71856 walks 1200 skipped   0 clean   0 zero 21.48% ascii/zero 94.53% spaces/zero 83.98%
+all   arpadt  steps  12816 walks  320 skipped   0 clean   0 zero 18.95% ascii/zero 98.31% spaces/zero 78.39%
+all   elgdt   steps   3552 walks   80 skipped   0 clean   0 zero 17.60% ascii/zero 96.32% spaces/zero 74.40%
+all   hehtb   steps  14308 walks  320 skipped   0 clean   0 zero 20.27% ascii/zero 100.00% spaces/zero 76.14%
+all   hihdtb  steps  41180 walks  480 skipped   0 clean   0 zero 23.02% ascii/zero 91.77% spaces/zero 88.44%
+shift-short A/A p90 CPU wall 4.02% 4.47%
+shift-medium A/A p90 CPU wall 4.80% 5.67%
+Group, cells, fixtureCPU, cellCPU, fixtureWall, unitCPU, replayCPU, down, up, baselineShare
+panel                       544  -3.92%  -3.92%  -3.96%  -7.66%  -7.47% 104   7 100.00%
+ascii-start                 392  -1.39%  -1.39%  -1.42%  -2.02%  -2.84%  34   5 71.21%
+inactive                    458  -4.14%  -2.73%  -4.25% -12.04% -11.08%  50   6 90.46%
+dense                        86  -9.57% -10.03%  -9.42%  -5.92%  -7.45%  54   1  9.54%
+first                        52  -8.31%  -8.31%  -8.29% -10.91% -10.45%  26   0  1.42%
+is_match                     26  -7.83%  -7.83%  -7.65% -11.05% -10.65%  11   0  0.64%
+hihdtb                       32  -9.93%  -9.93%  -9.77%  -3.04%  -4.01%  19   1  6.66%
+short                        52 -11.02% -11.02% -11.00% -11.92% -11.92%  38   0  3.43%
+rank0n256                    26  -5.15%  -5.58%  -4.77%  -7.79%  -7.98%  11   0  2.46%
+find                         26  -8.79%  -8.79%  -8.93% -10.80% -10.29%  15   0  0.78%
+hehtb                        24  -9.99% -10.60%  -9.91% -11.63% -11.97%  16   0  1.38%
+rank0n1024                   20  -2.53%  -3.13%  -2.26%  +8.19%  +3.89%   6   1  3.12%
+arpadt                       24 -10.14% -10.60% -10.25% -13.15% -12.90%  16   0  1.13%
+prefix                       48  +0.51%  +0.51%  +0.66%  +0.89%  +1.32%   0   1  3.31%
+all                          34 -12.61% -12.61% -12.35%  -4.85%  -6.78%  28   1  8.13%
+match_ids_into               17 -11.68% -11.68% -11.44%  +3.50%  -0.44%  13   1  3.95%
+find_all_into                17 -13.52% -13.52% -13.25% -12.76% -12.65%  15   0  4.17%
+rank768n1024                 20 -15.12% -16.29% -15.15% -16.79% -16.99%  19   0  2.30%
+rank768n256                  20 -16.11% -15.66% -16.19% -13.65% -13.72%  18   0  1.65%
+elgdt                         6  -3.97%  -5.98%  -2.54%  -7.60%  -9.44%   3   0  0.37%
+medium                       34  -8.09%  -8.50%  -7.82%  -2.78%  -2.78%  16   1  6.12%
+aux                          18 -33.81% -33.81% -34.72% -35.76% -35.76%  16   0 15.94%
+Slower beyond A/A, route, CPU, baseline ns/document, CPU delta ns/document
+external/degsd-medium-rank0n1024/find inactive +10.97% 18.5 +2.0
+external/elgdt-short-rank0n1024/find_all_into inactive +6.72% 362.2 +24.3
+external/hihdtb-medium-rank0n1024/match_ids_into active +29.36% 2837.1 +832.9
+external/kogsd-short-rank768n256/find inactive +11.03% 48.9 +5.4
+external/ptbosque-short-rank768n256/match_ids_into inactive +12.92% 115.8 +15.0
+external/rorrt-medium-rank0n256/is_match inactive +30.19% 41.0 +12.4
+external/rugsd-short-rank0n1024/find inactive +11.91% 66.9 +8.0
+Exposed dictionary changes by rank and size
+arpadt rank0n1024         -4.94%
+arpadt rank0n256          -6.05%
+arpadt rank768n1024      -12.72%
+arpadt rank768n256       -18.04%
+elgdt rank0n256           -5.98%
+hehtb rank0n1024          -5.52%
+hehtb rank0n256           -5.99%
+hehtb rank768n1024       -15.81%
+hehtb rank768n256        -14.58%
+hihdtb rank0n1024         +0.10%
+hihdtb rank0n256          -4.62%
+hihdtb rank768n1024      -19.22%
+hihdtb rank768n256       -14.65%
+shift-batch A/A p90 CPU wall 4.58% 5.49%
+Group, cells, fixtureCPU, cellCPU, fixtureWall, unitCPU, replayCPU, down, up, baselineShare
+panel                       544  -3.08%  -3.08%  -3.28%  -7.43%  -6.65%  62   5 100.00%
+ascii-start                 392  -0.27%  -0.27%  -0.38%  -0.50%  -0.45%   1   3 69.24%
+inactive                    458  -3.08%  -1.69%  -3.21% -11.72% -10.34%  17   4 91.12%
+dense                        86  -9.69% -10.19%  -9.80% -10.24% -10.51%  45   1  8.88%
+first                        52  -8.97%  -8.97%  -8.69% -10.69% -10.91%  23   1  1.43%
+is_match                     26  -7.23%  -7.23%  -5.98%  -9.04%  -9.80%  10   1  0.68%
+hehtb                        24  -9.51% -10.46%  -8.16% -11.23% -11.61%  13   1  1.52%
+short                        52 -11.21% -11.21% -12.10% -11.15% -11.15%  33   0  3.92%
+rank768n256                  20 -14.15% -14.22% -15.53% -13.33% -13.72%  14   0  1.73%
+arpadt                       24  -9.76% -10.30% -10.44% -11.71% -11.92%  13   0  1.29%
+rank768n1024                 20 -14.46% -15.35% -15.09% -13.75% -14.68%  16   0  2.01%
+prefix                       48  +0.84%  +0.84%  +0.04%  +1.38%  +1.07%   0   1  4.22%
+rank0n256                    26  -6.51%  -6.85%  -4.80%  -8.38%  -8.70%   9   0  2.48%
+aux                          18 -32.63% -32.63% -32.36% -35.28% -35.28%  16   0 17.65%
+all                          34 -12.02% -12.02% -13.44% -10.21% -10.48%  22   0  7.45%
+find_all                     17 -12.80% -12.80% -13.31% -10.07% -10.48%   9   0  4.03%
+hihdtb                       32  -9.75%  -9.75% -10.91%  -9.47%  -9.36%  14   0  5.76%
+medium                       34  -8.15%  -8.59%  -7.43%  -9.59%  -9.59%  12   1  4.96%
+match_ids                    17 -11.22% -11.22% -13.58% -10.38% -10.48%  13   0  3.42%
+rank0n1024                   20  -4.24%  -4.85%  -4.77%  -7.12%  -6.90%   6   1  2.67%
+find                         26 -10.67% -10.67% -11.32% -12.19% -11.88%  13   0  0.75%
+elgdt                         6  -9.91% -10.92%  -9.23% -11.87% -12.28%   5   0  0.31%
+Slower beyond A/A, route, CPU, baseline ns/document, CPU delta ns/document
+external/frgsd-short-rank0n1024/batch_find_all inactive +8.05% 370.9 +29.8
+external/hehtb-medium-rank0n1024/batch_is_match active +8.24% 33.2 +2.7
+external/rorrt-short-rank768n256/batch_is_match inactive +18.24% 79.9 +14.6
+external/svtalbanken-short-rank0n1024/batch_find_all inactive +8.64% 389.0 +33.6
+external/zhgsdsimp-short-rank0n256/batch_match_ids inactive +6.01% 101.8 +6.1
+Exposed dictionary changes by rank and size
+arpadt rank0n1024         -5.41%
+arpadt rank0n256          -5.73%
+arpadt rank768n1024      -12.71%
+arpadt rank768n256       -16.83%
+elgdt rank0n256          -10.92%
+hehtb rank0n1024          -4.90%
+hehtb rank0n256           -4.41%
+hehtb rank768n1024       -17.66%
+hehtb rank768n256        -14.11%
+hihdtb rank0n1024         -4.38%
+hihdtb rank0n256          -6.35%
+hihdtb rank768n1024      -15.55%
+hihdtb rank768n256       -12.29%

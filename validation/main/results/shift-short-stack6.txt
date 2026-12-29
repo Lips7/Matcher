@@ -1,0 +1,14 @@
+up shift-short +39.16% +67.20% external/kogsd-short-rank768n1024/match_ids_into
+up shift-short +9.22% +68.90% external/degsd-short-rank0n1024/match_ids_into
+
+shift-short                      fix APIs      CPU     wall  low high
+single                            68  272   -3.27%   -3.45%   44    2
+single family rank0n1024          17   68   -4.08%   +0.28%   12    1
+single family rank0n256           17   68   -3.52%   -5.84%   16    0
+single family rank768n1024        17   68   -3.20%   -5.37%   10    1
+single family rank768n256         17   68   -2.29%   -2.75%    6    0
+single find                       68   68   -1.98%   -3.59%    5    0
+single find_all_into              68   68   -5.30%   -2.98%   16    0
+single is_match                   68   68   -1.33%   -1.29%    7    0
+single length short               68  272   -3.27%   -3.45%   44    2
+single match_ids_into             68   68   -4.42%   -5.89%   16    2

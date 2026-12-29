@@ -1,0 +1,18 @@
+checked6
+Tue Dec 29 18:24:59 UTC 2026
+rustc 1.101.0 (4fe83d837 2026-12-22)
+0a7969239f28169292242fce3dd592959915a21e18cc8dd57c6d6ea4ef19c11e  /workspace/scratch/checked6-target/release/libmatcher_rs.rlib
+e19ef735de9cdff8ca1a291a9fedd451e6b17b6b50b02c95e56af043267c6219  /workspace/scratch/batchlab/profile-on-checked6.json
+dc135caedf93d687e1528cd95e7b9d175f1b21b73ee8eb8ad579a2c194ca2d5b  scalars.rs
+d36e8a47787a389b3874b8f21ac1b4480ef955b9c350ac98f43766bc3501a8bd  run-checked6
+seed 0xed29666134861877 families 8 modes 8
+raw triples 1 cumulative sets 64 documents 28672 rules 2656 expected proofs 83432
+raw triples 2 cumulative sets 128 documents 57344 rules 5376 expected proofs 168437
+raw triples 3 cumulative sets 192 documents 86016 rules 8160 expected proofs 253101
+raw triples 4 cumulative sets 256 documents 114688 rules 11008 expected proofs 340126
+raw triples 5 cumulative sets 320 documents 143360 rules 13920 expected proofs 427631
+raw triples 6 cumulative sets 384 documents 172032 rules 16896 expected proofs 516386
+raw triples 7 cumulative sets 448 documents 200704 rules 19936 expected proofs 606607
+examples at most 128 bytes 180992, below 384 bytes 189952
+PASS 448 dictionaries 200704 document-fixture pairs 2007040 core checks 802816 buffer checks 3136 explicit source and guard checks
+Tue Dec 29 18:31:20 UTC 2026

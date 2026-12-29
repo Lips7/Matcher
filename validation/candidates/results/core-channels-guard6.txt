@@ -1,0 +1,9 @@
+
+core-channels                    fix APIs      CPU     wall  low high
+single                            56  112   -1.94%   -2.46%    2    0
+single find_all_into              56   56   -2.10%   -2.20%    1    0
+single match_ids_into             56   56   -1.77%   -2.71%    1    0
+single suite corpus-dev           20   40   -0.60%   +0.23%    0    0
+single suite corpus-holdout       20   40   -1.21%   -2.70%    0    0
+single suite varied                8   16   -5.77%   -3.65%    1    0
+single suite varied-holdout        8   16   -3.12%   -7.17%    1    0

@@ -1,0 +1,144 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..647e5483 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -552,7 +552,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     // in both halves of each sample so isolated bytes do not commit the
+     // whole input to a split scan. Neither path skips an unchecked start.
+     #[inline(never)]
+-    fn common_candidates(&self, text: &[u8]) -> bool {
++    pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+         let quarter = text.len() / 4;
+         (1..4).all(|i| {
+             let at = i * quarter;
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index f9110f02..02a93520 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -70,6 +70,13 @@ impl LaneHits {
+     }
+ }
+ 
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum BlockScan {
++    Witness,
++    Literals,
++    Evidence,
++}
++
+ pub(crate) struct PlainBlocks<'a> {
+     dfa: &'a Dfa,
+     bytes: &'a [u8],
+@@ -169,7 +176,7 @@ impl Index {
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if text.len() >= 2 * MIN_LANE_BYTES
+-            && let Some(blocks) = self.blocks(text, false)
++            && let Some(blocks) = self.blocks(text, BlockScan::Literals)
+         {
+             return blocks.visit_ends::<true, B>(false, fresh, |id, end| {
+                 hit(id, end - blocks.dfa.pattern_len(id)..end)
+@@ -211,7 +218,7 @@ impl Index {
+         mut hit: impl FnMut(usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if delivery != IdScan::Immediate
+-            && let Some(blocks) = self.blocks(text, true)
++            && let Some(blocks) = self.blocks(text, BlockScan::Evidence)
+         {
+             return blocks.visit_ids(delivery == IdScan::Progressive, hit);
+         }
+@@ -257,7 +264,7 @@ impl Index {
+         early: bool,
+         hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        if !early && let Some(blocks) = self.blocks(text, true) {
++        if !early && let Some(blocks) = self.blocks(text, BlockScan::Evidence) {
+             return blocks.visit(hit);
+         }
+         self.occurrences(text, hit)
+@@ -267,10 +274,10 @@ impl Index {
+         if text.len() < MIN_BLOCK_BYTES {
+             return None;
+         }
+-        self.blocks(text, false)
++        self.blocks(text, BlockScan::Witness)
+     }
+ 
+-    fn blocks<'a>(&'a self, text: &'a str, group: bool) -> Option<PlainBlocks<'a>> {
++    fn blocks<'a>(&'a self, text: &'a str, query: BlockScan) -> Option<PlainBlocks<'a>> {
+         let Self::Automaton {
+             index: Backend::Dfa(dfa),
+             start,
+@@ -280,10 +287,18 @@ impl Index {
+         else {
+             return None;
+         };
+-        if *max_len == 0 || *max_len > MAX_OVERLAP_PATTERN || (!group && dfa.filtered()) {
++        if *max_len == 0 || *max_len > MAX_OVERLAP_PATTERN {
++            return None;
++        }
++        // A witness or a complete one-word ID mask can retire early.
++        // Keep their selective scanner and its immediate first lane.
++        if dfa.filtered()
++            && (query == BlockScan::Witness
++                || (query == BlockScan::Literals && dfa.patterns_len() <= u64::BITS as usize))
++        {
+             return None;
+         }
+-        if group {
++        if query == BlockScan::Evidence {
+             // A shorter full scan can still amortize the overlap when
+             // each lane has room for two actual pattern widths.
+             if text.len() < MIN_EVIDENCE_BYTES
+@@ -293,20 +308,27 @@ impl Index {
+             }
+         } else if text.len() < MIN_BLOCK_BYTES
+             && (*max_len > text.len() / (2 * LANES)
+-                || dfa.patterns_len() <= text.len() / SHORT_LANES)
++                || (!dfa.filtered() && dfa.patterns_len() <= text.len() / SHORT_LANES))
+         {
+-            // The ordered scanner can retire in its first lane. Buffer
+-            // shorter inputs only when the dictionary exceeds that lane's
+-            // byte count and each block lane has two pattern widths.
++            // Without a density probe keep the first lane responsive
++            // when its byte count could already cover the dictionary.
+             return None;
+         }
+         let bytes = match start.offset(text) {
+             Some(start) => &text.as_bytes()[start..],
+             None => &[],
+         };
+-        // Sample prefilter candidates, including unsuccessful partial matches.
+-        // Avoid filling lane buffers for early-exiting plain dictionaries.
+-        if dfa.filtered() {
++        if dfa.filtered() && query == BlockScan::Literals {
++            // Dense candidates would make the ordered scanner collect
++            // later ends in a small buffer and potentially replay serially.
++            if bytes.len() < 2 * MIN_LANE_BYTES
++                || *max_len > bytes.len() / (2 * LANES)
++                || dfa.candidate(&bytes[..8]).is_none()
++                || !dfa.common_candidates(bytes)
++            {
++                return None;
++            }
++        } else if dfa.filtered() {
+             if bytes.len() < MIN_BLOCK_BYTES {
+                 return None;
+             }
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 13ae54b2..1401429b 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -154,6 +154,12 @@ impl Rows {
+             if ALIAS && label == PROJECT {
+                 return visit(None, at);
+             }
++            // Column zero is the root in every row. Reset directly
++            // to break the chain of dependent loads at alphabet gaps.
++            if label == 0 {
++                state = 0;
++                continue;
++            }
+             state = self.cells[(state + label as u32) as usize];
+             if (state as i32) < 0 {
+                 let report = &self.reports[!state as usize];

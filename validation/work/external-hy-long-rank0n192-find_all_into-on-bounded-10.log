@@ -1,0 +1,33 @@
+==2090640== Callgrind, a call-graph generating cache profiler
+==2090640== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2090640== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==2090640== Command: /workspace/scratch/batchlab/profile-on-bounded external/hy-long-rank0n192 find_all_into --paired
+==2090640== 
+--2090640-- warning: L3 cache found, using its data for the LL simulation.
+--2090640-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--2090640-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==2090640== For interactive control, run 'callgrind_control -h'.
+==2090640== 
+==2090640== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2090640== Collected : 21505761 7241658 1622285 4481 136504 15201 3393 3731 6023 3062803 129295 159722 683
+==2090640== 
+==2090640== I   refs:      21,505,761
+==2090640== I1  misses:         4,481
+==2090640== LLi misses:         3,393
+==2090640== I1  miss rate:       0.02%
+==2090640== LLi miss rate:       0.02%
+==2090640== 
+==2090640== D   refs:       8,863,943  (7,241,658 rd + 1,622,285 wr)
+==2090640== D1  misses:       151,705  (  136,504 rd +    15,201 wr)
+==2090640== LLd misses:         9,754  (    3,731 rd +     6,023 wr)
+==2090640== D1  miss rate:        1.7% (      1.9%   +       0.9%  )
+==2090640== LLd miss rate:        0.1% (      0.1%   +       0.4%  )
+==2090640== 
+==2090640== LL refs:          156,186  (  140,985 rd +    15,201 wr)
+==2090640== LL misses:         13,147  (    7,124 rd +     6,023 wr)
+==2090640== LL miss rate:         0.0% (      0.0%   +       0.4%  )
+==2090640== 
+==2090640== Branches:       3,222,525  (3,062,803 cond +   159,722 ind)
+==2090640== Mispredicts:      129,978  (  129,295 cond +       683 ind)
+==2090640== Mispred rate:         4.0% (      4.2%     +       0.4%   )
+totals: 21505761 7241658 1622285 4481 136504 15201 3393 3731 6023 3062803 129295 159722 683

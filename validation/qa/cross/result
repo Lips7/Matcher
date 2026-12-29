@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 9b9fdadf)
+HEAD is now at 9b9fdadf Reset scalar gaps directly and keep dense ordered scans in parallel
+[2026-12-29T18:03:21Z] arm SHA=9b9fdadfb4ffe0fc2af8cc83fe38361fd10827b2
+passed=189 failed=0 ignored=0
+[2026-12-29T18:15:59Z] wasm-simd SHA=9b9fdadfb4ffe0fc2af8cc83fe38361fd10827b2 RUSTFLAGS=-C target-feature=+simd128
+passed=292 failed=0 ignored=1
+[2026-12-29T18:18:17Z] wasm-scalar SHA=9b9fdadfb4ffe0fc2af8cc83fe38361fd10827b2 RUSTFLAGS=-C target-feature=-simd128
+passed=292 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 9b9fdadfb4ffe0fc2af8cc83fe38361fd10827b2; logs: /workspace/scratch/research/meter/logs/9b9fdadf

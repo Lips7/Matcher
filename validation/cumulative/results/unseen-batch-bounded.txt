@@ -1,0 +1,29 @@
+up unseen-batch +17.71% +17.92% external/hy-short-rank512n1024/batch_match_ids
+up unseen-batch +6.48% +8.54% external/bg-short-rank0n192/batch_match_ids
+up unseen-batch +10.09% +10.09% external/ur-short-rank512n1024/batch_find_all
+up unseen-batch +14.74% +14.95% external/hy-medium-rank512n1024/batch_find
+up unseen-batch +7.78% +6.33% external/ta-long-rank512n1024/batch_find_all
+up unseen-batch +7.92% +7.62% external/fa-long-rank0n192/batch_match_ids
+up unseen-batch +10.58% +10.09% external/hy-short-rank512n1024/batch_find
+up unseen-batch +12.79% +26.16% external/uk-short-rank512n1024/batch_find_all
+up unseen-batch +10.17% +9.45% external/ka-short-rank0n192/batch_find_all
+up unseen-batch +15.75% +15.62% external/bg-short-rank512n1024/batch_match_ids
+up unseen-batch +11.98% +11.92% external/bg-short-rank512n1024/batch_find_all
+up unseen-batch +17.68% +17.73% external/uk-long-rank512n1024/batch_find
+up unseen-batch +22.94% +23.01% external/ka-short-rank0n192/batch_match_ids
+up unseen-batch +16.54% +16.58% external/bg-medium-rank512n1024/batch_find_all
+up unseen-batch +14.66% +15.14% external/uk-short-rank512n1024/batch_match_ids
+up unseen-batch +41.08% +41.97% external/ka-long-rank512n1024/batch_find
+up unseen-batch +10.99% +12.84% external/uk-medium-rank512n1024/batch_is_match
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   -4.61%   -4.63%   63   17
+batch batch_find                  45   45   -4.72%   -4.68%   19    4
+batch batch_find_all              45   45   -1.26%   -0.89%    6    6
+batch batch_is_match              45   45   -9.97%  -10.60%   30    1
+batch batch_match_ids             45   45   -2.26%   -2.07%    8    6
+batch family rank0n192            24   96   -5.88%   -6.16%   39    4
+batch family rank512n1024         21   84   -3.15%   -2.87%   24   13
+batch length long                 15   60   -6.80%   -7.02%   27    4
+batch length medium               15   60   -3.33%   -3.31%   15    3
+batch length short                15   60   -3.67%   -3.53%   21   10

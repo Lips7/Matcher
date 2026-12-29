@@ -1,0 +1,24 @@
+up shift-batch +30.21% +32.28% external/hehtb-short-rank768n256/batch_is_match
+up shift-batch +15.57% +13.21% external/arpadt-medium-rank0n256/batch_is_match
+up shift-batch +21.11% +21.27% external/arpadt-short-rank0n256/batch_is_match
+up shift-batch +11.26% +10.73% external/elgdt-medium-rank0n256/batch_is_match
+up shift-batch +9.19% +9.06% external/arpadt-short-rank768n256/batch_is_match
+up shift-batch +15.05% +15.58% external/hehtb-short-rank768n256/batch_find
+up shift-batch +22.31% +22.26% external/hehtb-medium-rank768n256/batch_is_match
+up shift-batch +21.45% +21.40% external/hehtb-medium-rank768n256/batch_find
+up shift-batch +18.34% +17.91% external/arpadt-medium-rank0n1024/batch_is_match
+up shift-batch +20.32% +21.18% external/hehtb-medium-rank0n256/batch_is_match
+up shift-batch +13.98% +14.24% external/hehtb-medium-rank0n1024/batch_is_match
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   -1.83%   -2.13%   40   11
+batch batch_find                 136  136   -0.42%   -1.08%    6    2
+batch batch_find_all             136  136   -3.80%   -3.50%   15    0
+batch batch_is_match             136  136   +0.62%   +0.90%    3    9
+batch batch_match_ids            136  136   -3.64%   -4.73%   16    0
+batch family rank0n1024           34  136   -1.84%   -1.96%    8    2
+batch family rank0n256            34  136   -1.75%   -2.33%    7    4
+batch family rank768n1024         34  136   -3.24%   -3.38%   17    0
+batch family rank768n256          34  136   -0.47%   -0.81%    8    5
+batch length medium               68  272   -2.84%   -2.81%   25    7
+batch length short                68  272   -0.81%   -1.44%   15    4

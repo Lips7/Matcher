@@ -1,0 +1,28 @@
+dictionary length api docs scalar steps zero root accepts lines pages
+rank0n192 long all 145 11 14992 0.146 0.408 0.062 0.173 0.019
+rank0n192 long seek 145 121 945 0.134 0.38 0.128 0.782 0.349
+rank0n192 medium all 567 87 15585 0.142 0.404 0.064 0.404 0.108
+rank0n192 medium seek 567 487 4316 0.139 0.374 0.113 0.747 0.372
+rank0n192 short all 616 596 24958 0.221 0.278 0.166 0.666 0.159
+rank0n192 short seek 616 596 3712 0.155 0.363 0.156 0.86 0.409
+rank512n1024 long all 144 34 46852 0.14 0.181 0.043 0.366 0.089
+rank512n1024 long seek 144 144 3284 0.147 0.213 0.044 0.797 0.451
+rank512n1024 medium all 556 156 28929 0.135 0.202 0.041 0.622 0.267
+rank512n1024 medium seek 556 556 11758 0.156 0.238 0.047 0.809 0.456
+rank512n1024 short all 579 579 24656 0.212 0.239 0.057 0.772 0.389
+rank512n1024 short seek 579 579 10069 0.179 0.248 0.045 0.842 0.478
+language dictionary index KiB stride
+bg rank0n192 dense.leads 59 42
+bg rank512n1024 dense.leads 650 55
+fa rank0n192 dense.nonascii 36 32
+fa rank512n1024 dense.nonascii 291 40
+hy rank0n192 dense.leads 72 46
+hy rank512n1024 dense.leads 903 69
+ka rank512n1024 dense.leads 606 39
+mr rank0n192 dense.leads 57 48
+ta rank0n192 dense.leads 105 40
+ta rank512n1024 dense.leads 787 45
+uk rank0n192 dense.leads 49 46
+uk rank512n1024 dense.leads 642 61
+ur rank0n192 dense.nonascii 39 37
+ur rank512n1024 dense.nonascii 322 45

@@ -1,0 +1,38 @@
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -5,6 +5,34 @@
+ use crate::{Matcher, Transform};
+ 
+ #[test]
++fn first_owned_end_can_require_refinement_in_any_lane() {
++    let words = ["bc", "abcxyz", "q!", "r?", "s~"];
++    let index = Index::build(&words, false).unwrap();
++    let dfa = index.dfa().unwrap();
++    let offset = 12;
++    for len in 136..136 + super::SHORT_LANES {
++        assert!(dfa.can_split(len));
++        let (stride, width) = super::layout::<{ super::SHORT_LANES }>(len, 5);
++        let mut text = format!("{}{}", "bc".repeat(offset / 2), ".".repeat(len));
++        assert!(dfa.earliest(text.as_bytes(), offset).is_none());
++        // The rightmost lane accepts at its first owned byte. Each
++        // earlier lane then replaces that provisional result in turn.
++        for lane in (0..super::SHORT_LANES).rev() {
++            let delay = 3 * (super::SHORT_LANES - 1 - lane);
++            let at = offset + lane * stride + width - stride - 2 + delay;
++            text.replace_range(at..at + 6, "abcxyz");
++            let (state, end) = dfa.first_end(&text.as_bytes()[offset..]).unwrap();
++            assert_eq!(dfa.longest(state), 0);
++            assert_eq!(offset + end, at + 3);
++            assert_eq!(
++                dfa.earliest(text.as_bytes(), offset),
++                Some(crate::search::Hit::new(at, at + 6, 1))
++            );
++        }
++    }
++}
++
++#[test]
+ fn witness_tail_covers_overlap_and_lane_boundaries() {
+     let long = format!("{}Q", "X".repeat(64));
+     let words = ["needle", "bridge", "中🙂", "abc", "bc", &long];

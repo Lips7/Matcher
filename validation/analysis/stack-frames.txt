@@ -1,0 +1,375 @@
+
+ profile-on-bounded cef525bc3dc470321a161b1d43fad0c3502b19835b5beb178a7a34f00ac7ec9e
+Matcher::match_ids_into RBP variable alignment CFA 1440..1456, use upper value in chains
+CFA bytes including return address / explicit page probe stores (ordered, blocks and batch frames)
+<search::backend::Backend>::find   208/0 (n=1) 
+Compiled::append_find_all          560/0 (n=1) 
+Compiled::expression_ids           528/0 (n=1) 
+Compiled::expression_positions     576/0 (n=1) 
+Compiled::find                     448/0 (n=1) 
+Compiled::first_proof              496/0 (n=1) 
+Compiled::is_match                 96/0 (n=1) 
+Compiled::scan_folded              864/0 (n=1) 880/0 (n=3) 
+Compiled::scan_joined              624/0 (n=1) 640/0 (n=1) 
+Compiled::search                   976/0 (n=1) 
+Compiled::visit_proofs             960/0 (n=1) 
+Compiled::visit_views              1424/0 (n=1) 
+Index::earliest_pattern            272/0 (n=1) 
+Index::first_pattern               128/0 (n=1) 
+Matcher::batch_find                176/0 (n=1) 
+Matcher::batch_find_all_into       384/0 (n=1) 
+Matcher::batch_find_any            128/0 (n=1) 
+Matcher::batch_is_match            112/0 (n=1) 
+Matcher::batch_match_ids_into      384/0 (n=1) 
+Table::earliest                    144/0 (n=1) 
+batch earliest                     608/0 (n=1) 
+batch evidence                     640/0 (n=3) 
+batch exists                       416/0 (n=1) 
+batch first                        368/0 (n=1) 384/0 (n=2) 
+batch visit                        496/0 (n=1) 640/0 (n=1) 
+blocks false                       16752/4 (n=1) 16768/4 (n=18) 16784/4 (n=4) 16800/4 (n=1) 16816/4 (n=10) 
+blocks true                        16816/4 (n=4) 16832/4 (n=7) 16864/4 (n=5) 
+finish_ordered                     48/0 (n=1) 
+ordered::<()>                      400/0 (n=1) 
+ordered::<(u32, usize)>            416/0 (n=1) 
+ordered::<Hit>                     432/0 (n=1) 
+ordered::<Match>                   432/0 (n=1) 
+ordered::<Option<usize>>           416/0 (n=1) 
+ordered::<bool>                    432/0 (n=1) 
+ordered::<usize>                   400/0 (n=1) 
+proofs all                         14352/3 (n=1) 
+proofs find                        14384/3 (n=1) 
+proofs ids                         14288/3 (n=1) 
+scan4                              176/0 (n=2) 192/0 (n=2) 208/0 (n=1) 240/0 (n=1) 
+scan6                              160/0 (n=1) 
+visit_plain                        432/0 (n=1) 
+Direct callers of ordered and blocks (at actual call or adjusted for tail jmp, -1 unresolved CFA)
+blocks false <compiler::Group>::scan_patterns=480 <compiler::Group>::scan_patterns=496 <compiler::Group>::scan_patterns=528 <compiler::Group>::scan_patterns=560 <compiler::Group>::scan_patterns=592 <search::quads::Quads>::visit=416 Compiled::check_starts=864 Compiled::expression_ids=528 Compiled::expression_positions=576 Compiled::scan_folded=864 Compiled::scan_folded=880 Compiled::scan_joined=640 Compiled::search=976 Compiled::uncounted_folded=512 Compiled::visit_proofs=960 Compiled::visit_views=1392 Index::scan_ids=288 Index::scan_ids=352
+blocks true <search::filter::Filter>::visit=352 <search::split::SplitIndex>::visit=-1 Compiled::append_find_all=560 Index::exhaustive=304 Index::exhaustive=368 Index::visit_mixed=608 Index::visit_mixed=640 Index::visit_mixed=672 Matcher::match_ids_into=1456 closure=-1 visit_plain=432
+ordered::<()> <compiler::Group>::scan_patterns=480 <compiler::Group>::scan_patterns=496 <compiler::Group>::scan_patterns=560 <compiler::Group>::scan_patterns=592 <search::filter::Filter>::visit=352 <search::quads::Quads>::visit=416 <search::split::SplitIndex>::visit=-1 Compiled::append_find_all=560 Compiled::check_starts=864 Compiled::visit_proofs=960 Compiled::visit_views=1392 Index::exhaustive=304 Index::exhaustive=368 Index::visit_mixed=608 Index::visit_mixed=640 Index::visit_mixed=672 Matcher::match_ids_into=1456 blocks false=16768 blocks false=16800 blocks false=16816 blocks true=16816 blocks true=16832 blocks true=16864 closure=-1 finish_ordered=48 query::literals::first::visit_first_literal=368 visit_plain=432
+ordered::<(u32, usize)> Table::earliest=144
+ordered::<Hit> <search::backend::Backend>::find=208
+ordered::<Match> <compiler::Group>::visit=416 Compiled::first_proof=496
+ordered::<Option<usize>> <search::quads::Quads>::visit=416 Compiled::expression_positions=576 blocks false=16768 blocks false=16784
+ordered::<bool> Compiled::visit_proofs=960
+ordered::<usize> <compiler::Group>::scan_patterns=528 <search::quads::Quads>::visit=416 Compiled::expression_ids=528 Compiled::folded_presence=480 Compiled::scan_folded=864 Compiled::scan_folded=880 Compiled::scan_joined=624 Compiled::scan_joined=640 Compiled::search=976 Compiled::uncounted_folded=512 Index::scan_ids=288 Index::scan_ids=352 blocks false=16752 blocks false=16768 blocks false=16784
+Selected linked chains; min/max total in bytes; components and PCs for largest chain
+ordered::<()> > scan4 576..576 400+176 0x3c7bc0,0x4422e0
+ordered::<(u32, usize)> > scan4 624..624 416+208 0x3c6aa0,0x441a60
+ordered::<Hit> > scan4 672..672 432+240 0x3c6420,0x441780
+ordered::<Match> > scan4 672..672 432+240 0x3c5ef0,0x441780
+ordered::<Option<usize>> > scan4 608..608 416+192 0x3c59f0,0x4414b0
+ordered::<bool> > scan4 624..624 432+192 0x3c6fd0,0x441d50
+ordered::<usize> > scan4 576..576 400+176 0x3c7700,0x442020
+blocks true > scan6 16976..17024 16864+160 0x3c0730,0x444660
+blocks false > scan6 16912..16976 16816+160 0x3b5440,0x444660
+Index::earliest_pattern > Table::earliest > ordered::<(u32, usize)> 560..560 0+144+416 0x4fa340,0x4f9a50,0x3c6aa0
+Compiled::find > Index::earliest_pattern > Table::earliest > ordered::<(u32, usize)> 1008..1008 448+0+144+416 0x4ab250,0x4fa340,0x4f9a50,0x3c6aa0
+Table::earliest > ordered::<(u32, usize)> 560..560 144+416 0x4f9a50,0x3c6aa0
+Index::first_pattern > <search::backend::Backend>::find > ordered::<Hit> 768..768 128+208+432 0x4c6cd0,0x4b5360,0x3c6420
+Compiled::is_match > Index::first_pattern > <search::backend::Backend>::find > ordered::<Hit> 864..864 96+128+208+432 0x4ad910,0x4c6cd0,0x4b5360,0x3c6420
+Compiled::find > Compiled::first_proof > ordered::<Match> 1376..1376 448+496+432 0x4ab250,0x4ca1e0,0x3c5ef0
+Compiled::find > Compiled::first_proof > Compiled::visit_proofs > ordered::<bool> 2336..2336 448+496+960+432 0x4ab250,0x4ca1e0,0x393ba0,0x3c6fd0
+visit_plain > ordered::<()> 832..832 432+400 0x50c020,0x3c7bc0
+visit_plain > blocks true 17264..17296 432+16864 0x50c020,0x3c0730
+visit_plain > blocks true > ordered::<()> 17664..17696 432+16864+400 0x50c020,0x3c0730,0x3c7bc0
+Matcher::match_ids_into > visit_plain > ordered::<()> 2288..2288 1456+432+400 0x4d5b50,0x50c020,0x3c7bc0
+Matcher::match_ids_into > visit_plain > ordered::<()> > scan4 2464..2464 1456+432+400+176 0x4d5b50,0x50c020,0x3c7bc0,0x4422e0
+Matcher::match_ids_into > visit_plain > blocks true 18720..18752 1456+432+16864 0x4d5b50,0x50c020,0x3c0730
+Matcher::match_ids_into > visit_plain > blocks true > scan6 18880..18912 1456+432+16864+160 0x4d5b50,0x50c020,0x3c0730,0x444660
+Matcher::match_ids_into > visit_plain > blocks true > ordered::<()> 19120..19152 1456+432+16864+400 0x4d5b50,0x50c020,0x3c0730,0x3c7bc0
+Matcher::match_ids_into > visit_plain > blocks true > ordered::<()> > scan4 19296..19328 1456+432+16864+400+176 0x4d5b50,0x50c020,0x3c0730,0x3c7bc0,0x4422e0
+Compiled::append_find_all > visit_plain > ordered::<()> 1392..1392 560+432+400 0x4a9160,0x50c020,0x3c7bc0
+Compiled::append_find_all > visit_plain > ordered::<()> > scan4 1568..1568 560+432+400+176 0x4a9160,0x50c020,0x3c7bc0,0x4422e0
+Compiled::append_find_all > visit_plain > blocks true 17824..17856 560+432+16864 0x4a9160,0x50c020,0x3c0730
+Compiled::append_find_all > visit_plain > blocks true > scan6 17984..18016 560+432+16864+160 0x4a9160,0x50c020,0x3c0730,0x444660
+Compiled::append_find_all > visit_plain > blocks true > ordered::<()> 18224..18256 560+432+16864+400 0x4a9160,0x50c020,0x3c0730,0x3c7bc0
+Compiled::append_find_all > visit_plain > blocks true > ordered::<()> > scan4 18400..18432 560+432+16864+400+176 0x4a9160,0x50c020,0x3c0730,0x3c7bc0,0x4422e0
+Matcher::batch_match_ids_into > proofs ids > batch evidence > finish_ordered > ordered::<()> 15760..15760 384+14288+640+48+400 0x4b7a40,0x3cd120,0x3a1150,0x505db0,0x3c7bc0
+Matcher::batch_match_ids_into > batch visit > finish_ordered > ordered::<()> 1312..1312 368+496+48+400 0x4b7a40,0x39d750,0x505db0,0x3c7bc0
+Matcher::batch_match_ids_into > proofs ids > Matcher::match_ids_into > Compiled::search > blocks false > ordered::<usize> 34272..34272 384+14288+1456+976+16768+400 0x4b7a40,0x3cd120,0x4d5b50,0x4afa80,0x3ab080,0x3c7700
+Matcher::batch_match_ids_into > proofs ids > Matcher::match_ids_into > Compiled::scan_folded > blocks false > ordered::<usize> 34160..34192 384+14288+1456+880+16784+400 0x4b7a40,0x3cd120,0x4d5b50,0x387670,0x3aa680,0x3c7700
+Matcher::batch_find > proofs find > batch evidence > finish_ordered > ordered::<()> 15648..15648 176+14384+640+48+400 0x4b66e0,0x3ce480,0x39f590,0x505db0,0x3c7bc0
+Matcher::batch_find > batch earliest > finish_ordered > ordered::<()> 1232..1232 176+608+48+400 0x4b66e0,0x39e6e0,0x505db0,0x3c7bc0
+Matcher::batch_find > proofs find > Compiled::find > Compiled::first_proof > Compiled::visit_proofs > blocks false > ordered::<()> 33680..33680 176+14384+448+496+960+16816+400 0x4b66e0,0x3ce480,0x4ab250,0x4ca1e0,0x393ba0,0x3ac5a0,0x3c7bc0
+Matcher::batch_find_all_into > proofs all > batch evidence > finish_ordered > ordered::<()> 15824..15824 384+14352+640+48+400 0x4b7280,0x3cf9e0,0x3a0370,0x505db0,0x3c7bc0
+Matcher::batch_find_all_into > batch visit > finish_ordered > ordered::<()> 1456..1456 368+640+48+400 0x4b7280,0x39c9a0,0x505db0,0x3c7bc0
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::expression_positions > blocks false > ordered::<Option<usize>> 33072..33072 384+14352+560+576+16784+416 0x4b7280,0x3cf9e0,0x4a9160,0x4cf1c0,0x3a1f30,0x3c59f0
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::visit_views > blocks false > ordered::<()> 33904..33904 384+14352+560+1392+16816+400 0x4b7280,0x3cf9e0,0x4a9160,0x38dfc0,0x3ad100,0x3c7bc0
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::scan_folded > blocks false > ordered::<usize> 33328..33360 384+14352+560+880+16784+400 0x4b7280,0x3cf9e0,0x4a9160,0x387670,0x3aa680,0x3c7700
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::expression_positions > blocks false > ordered::<Option<usize>> > scan4 33264..33264 384+14352+560+576+16784+416+192 0x4b7280,0x3cf9e0,0x4a9160,0x4cf1c0,0x3a1f30,0x3c59f0,0x4414b0
+Chains here are static call edges only; check the source for mutual exclusion.
+Direct visit_plain (>64-ID distinct path uses fresh predicate #6) closure frames
+0x3c0730 closure 6 CFA 16864
+0x3c11d0 closure 1 CFA 16832
+Other edges relevant to reachability
+Compiled::append_find_all Compiled::expression_positions=560 Compiled::find=560 Compiled::scan_folded=560 Compiled::visit_views=560 visit_plain=560
+Compiled::find Compiled::first_proof=448 Index::earliest_pattern=448
+Compiled::first_proof Compiled::visit_proofs=496
+Compiled::is_match Index::first_pattern=96
+Compiled::search Compiled::expression_ids=976 Compiled::scan_folded=976
+Compiled::visit_proofs Compiled::expression_positions=960 Compiled::scan_folded=960
+Compiled::visit_views Compiled::expression_positions=1424
+Index::earliest_pattern <search::backend::Backend>::find=0 Table::earliest=0
+Index::first_pattern <search::backend::Backend>::find=128
+Matcher::batch_find Compiled::find=176 batch earliest=176 proofs find=176
+Matcher::batch_find_all_into Compiled::append_find_all=368 Compiled::find=368 batch visit=368 proofs all=384
+Matcher::batch_find_any batch first=128
+Matcher::batch_is_match Compiled::is_match=112 batch exists=112 batch first=112
+Matcher::batch_match_ids_into Compiled::is_match=368 batch visit=368 proofs ids=384
+batch earliest finish_ordered=608
+batch evidence finish_ordered=640
+batch visit finish_ordered=496 finish_ordered=640
+proofs all Compiled::append_find_all=14352 batch evidence=14352
+proofs find Compiled::find=14384 batch evidence=14384
+proofs ids batch evidence=14288
+
+ profile-on-union6 e5efdaf6dd0f37a8090f0a0902f2e8d0ace928a6c2c6d4243a24cab4156480d7
+Matcher::match_ids_into RBP variable alignment CFA 1440..1456, use upper value in chains
+CFA bytes including return address / explicit page probe stores (ordered, blocks and batch frames)
+<search::backend::Backend>::find   208/0 (n=1) 
+Compiled::append_find_all          560/0 (n=1) 
+Compiled::expression_ids           528/0 (n=1) 
+Compiled::expression_positions     576/0 (n=1) 
+Compiled::find                     448/0 (n=1) 
+Compiled::first_proof              496/0 (n=1) 
+Compiled::is_match                 96/0 (n=1) 
+Compiled::scan_folded              864/0 (n=1) 880/0 (n=3) 
+Compiled::scan_joined              624/0 (n=1) 640/0 (n=1) 
+Compiled::search                   976/0 (n=1) 
+Compiled::visit_proofs             960/0 (n=1) 
+Compiled::visit_views              1424/0 (n=1) 
+Index::earliest_pattern            272/0 (n=1) 
+Index::first_pattern               128/0 (n=1) 
+Matcher::batch_find                176/0 (n=1) 
+Matcher::batch_find_all_into       384/0 (n=1) 
+Matcher::batch_find_any            128/0 (n=1) 
+Matcher::batch_is_match            112/0 (n=1) 
+Matcher::batch_match_ids_into      384/0 (n=1) 
+Table::earliest                    144/0 (n=1) 
+batch earliest                     608/0 (n=1) 
+batch evidence                     640/0 (n=3) 
+batch exists                       416/0 (n=1) 
+batch first                        368/0 (n=1) 384/0 (n=2) 
+batch visit                        496/0 (n=1) 640/0 (n=1) 
+blocks false                       16752/4 (n=1) 16768/4 (n=18) 16784/4 (n=4) 16800/4 (n=1) 16816/4 (n=10) 
+blocks true                        16816/4 (n=4) 16832/4 (n=7) 16864/4 (n=5) 
+finish_ordered                     48/0 (n=1) 
+ordered::<()>                      8384/2 (n=1) 
+ordered::<(u32, usize)>            8400/2 (n=1) 
+ordered::<Hit>                     8416/2 (n=1) 
+ordered::<Match>                   8416/2 (n=1) 
+ordered::<Option<usize>>           8400/2 (n=1) 
+ordered::<bool>                    8416/2 (n=1) 
+ordered::<usize>                   8384/2 (n=1) 
+proofs all                         14352/3 (n=1) 
+proofs find                        14384/3 (n=1) 
+proofs ids                         14288/3 (n=1) 
+scan4                              176/0 (n=2) 192/0 (n=2) 208/0 (n=1) 240/0 (n=1) 
+scan6                              160/0 (n=1) 
+visit_plain                        432/0 (n=1) 
+Direct callers of ordered and blocks (at actual call or adjusted for tail jmp, -1 unresolved CFA)
+blocks false <compiler::Group>::scan_patterns=480 <compiler::Group>::scan_patterns=496 <compiler::Group>::scan_patterns=528 <compiler::Group>::scan_patterns=560 <compiler::Group>::scan_patterns=592 <search::quads::Quads>::visit=416 Compiled::check_starts=864 Compiled::expression_ids=528 Compiled::expression_positions=576 Compiled::scan_folded=864 Compiled::scan_folded=880 Compiled::scan_joined=640 Compiled::search=976 Compiled::uncounted_folded=512 Compiled::visit_proofs=960 Compiled::visit_views=1392 Index::scan_ids=288 Index::scan_ids=352
+blocks true <search::filter::Filter>::visit=352 <search::split::SplitIndex>::visit=-1 Compiled::append_find_all=560 Index::exhaustive=304 Index::exhaustive=368 Index::visit_mixed=608 Index::visit_mixed=640 Index::visit_mixed=672 Matcher::match_ids_into=1456 closure=-1 visit_plain=432
+ordered::<()> <compiler::Group>::scan_patterns=480 <compiler::Group>::scan_patterns=496 <compiler::Group>::scan_patterns=560 <compiler::Group>::scan_patterns=592 <search::filter::Filter>::visit=352 <search::quads::Quads>::visit=416 <search::split::SplitIndex>::visit=-1 Compiled::append_find_all=560 Compiled::check_starts=864 Compiled::visit_proofs=960 Compiled::visit_views=1392 Index::exhaustive=304 Index::exhaustive=368 Index::visit_mixed=608 Index::visit_mixed=640 Index::visit_mixed=672 Matcher::match_ids_into=1456 blocks false=16768 blocks false=16800 blocks false=16816 blocks true=16816 blocks true=16832 blocks true=16864 closure=-1 finish_ordered=48 query::literals::first::visit_first_literal=368 visit_plain=432
+ordered::<(u32, usize)> Table::earliest=144
+ordered::<Hit> <search::backend::Backend>::find=208
+ordered::<Match> <compiler::Group>::visit=416 Compiled::first_proof=496
+ordered::<Option<usize>> <search::quads::Quads>::visit=416 Compiled::expression_positions=576 blocks false=16768 blocks false=16784
+ordered::<bool> Compiled::visit_proofs=960
+ordered::<usize> <compiler::Group>::scan_patterns=528 <search::quads::Quads>::visit=416 Compiled::expression_ids=528 Compiled::folded_presence=480 Compiled::scan_folded=864 Compiled::scan_folded=880 Compiled::scan_joined=624 Compiled::scan_joined=640 Compiled::search=976 Compiled::uncounted_folded=512 Index::scan_ids=288 Index::scan_ids=352 blocks false=16752 blocks false=16768 blocks false=16784
+Selected linked chains; min/max total in bytes; components and PCs for largest chain
+ordered::<()> > scan4 8560..8560 8384+176 0x3c68b0,0x440fb0
+ordered::<(u32, usize)> > scan4 8608..8608 8400+208 0x3c5930,0x440720
+ordered::<Hit> > scan4 8656..8656 8416+240 0x3c53f0,0x440440
+ordered::<Match> > scan4 8656..8656 8416+240 0x3c4ef0,0x440440
+ordered::<Option<usize>> > scan4 8592..8592 8400+192 0x3c4a50,0x440160
+ordered::<bool> > scan4 8608..8608 8416+192 0x3c5d30,0x440a10
+ordered::<usize> > scan4 8560..8560 8384+176 0x3c6430,0x440cf0
+blocks true > scan6 16976..17024 16864+160 0x3bf790,0x443340
+blocks false > scan6 16912..16976 16816+160 0x3b44a0,0x443340
+Index::earliest_pattern > Table::earliest > ordered::<(u32, usize)> 8544..8544 0+144+8400 0x4f9020,0x4f8730,0x3c5930
+Compiled::find > Index::earliest_pattern > Table::earliest > ordered::<(u32, usize)> 8992..8992 448+0+144+8400 0x4a9f30,0x4f9020,0x4f8730,0x3c5930
+Table::earliest > ordered::<(u32, usize)> 8544..8544 144+8400 0x4f8730,0x3c5930
+Index::first_pattern > <search::backend::Backend>::find > ordered::<Hit> 8752..8752 128+208+8416 0x4c59b0,0x4b4040,0x3c53f0
+Compiled::is_match > Index::first_pattern > <search::backend::Backend>::find > ordered::<Hit> 8848..8848 96+128+208+8416 0x4ac5f0,0x4c59b0,0x4b4040,0x3c53f0
+Compiled::find > Compiled::first_proof > ordered::<Match> 9360..9360 448+496+8416 0x4a9f30,0x4c8ec0,0x3c4ef0
+Compiled::find > Compiled::first_proof > Compiled::visit_proofs > ordered::<bool> 10320..10320 448+496+960+8416 0x4a9f30,0x4c8ec0,0x392c00,0x3c5d30
+visit_plain > ordered::<()> 8816..8816 432+8384 0x50ad00,0x3c68b0
+visit_plain > blocks true 17264..17296 432+16864 0x50ad00,0x3bf790
+visit_plain > blocks true > ordered::<()> 25648..25680 432+16864+8384 0x50ad00,0x3bf790,0x3c68b0
+Matcher::match_ids_into > visit_plain > ordered::<()> 10272..10272 1456+432+8384 0x4d4830,0x50ad00,0x3c68b0
+Matcher::match_ids_into > visit_plain > ordered::<()> > scan4 10448..10448 1456+432+8384+176 0x4d4830,0x50ad00,0x3c68b0,0x440fb0
+Matcher::match_ids_into > visit_plain > blocks true 18720..18752 1456+432+16864 0x4d4830,0x50ad00,0x3bf790
+Matcher::match_ids_into > visit_plain > blocks true > scan6 18880..18912 1456+432+16864+160 0x4d4830,0x50ad00,0x3bf790,0x443340
+Matcher::match_ids_into > visit_plain > blocks true > ordered::<()> 27104..27136 1456+432+16864+8384 0x4d4830,0x50ad00,0x3bf790,0x3c68b0
+Matcher::match_ids_into > visit_plain > blocks true > ordered::<()> > scan4 27280..27312 1456+432+16864+8384+176 0x4d4830,0x50ad00,0x3bf790,0x3c68b0,0x440fb0
+Compiled::append_find_all > visit_plain > ordered::<()> 9376..9376 560+432+8384 0x4a7e40,0x50ad00,0x3c68b0
+Compiled::append_find_all > visit_plain > ordered::<()> > scan4 9552..9552 560+432+8384+176 0x4a7e40,0x50ad00,0x3c68b0,0x440fb0
+Compiled::append_find_all > visit_plain > blocks true 17824..17856 560+432+16864 0x4a7e40,0x50ad00,0x3bf790
+Compiled::append_find_all > visit_plain > blocks true > scan6 17984..18016 560+432+16864+160 0x4a7e40,0x50ad00,0x3bf790,0x443340
+Compiled::append_find_all > visit_plain > blocks true > ordered::<()> 26208..26240 560+432+16864+8384 0x4a7e40,0x50ad00,0x3bf790,0x3c68b0
+Compiled::append_find_all > visit_plain > blocks true > ordered::<()> > scan4 26384..26416 560+432+16864+8384+176 0x4a7e40,0x50ad00,0x3bf790,0x3c68b0,0x440fb0
+Matcher::batch_match_ids_into > proofs ids > batch evidence > finish_ordered > ordered::<()> 23744..23744 384+14288+640+48+8384 0x4b6720,0x3cbdd0,0x3a01b0,0x504a90,0x3c68b0
+Matcher::batch_match_ids_into > batch visit > finish_ordered > ordered::<()> 9296..9296 368+496+48+8384 0x4b6720,0x39c7b0,0x504a90,0x3c68b0
+Matcher::batch_match_ids_into > proofs ids > Matcher::match_ids_into > Compiled::search > blocks false > ordered::<usize> 42256..42256 384+14288+1456+976+16768+8384 0x4b6720,0x3cbdd0,0x4d4830,0x4ae760,0x3aa0e0,0x3c6430
+Matcher::batch_match_ids_into > proofs ids > Matcher::match_ids_into > Compiled::scan_folded > blocks false > ordered::<usize> 42144..42176 384+14288+1456+880+16784+8384 0x4b6720,0x3cbdd0,0x4d4830,0x3866d0,0x3a96e0,0x3c6430
+Matcher::batch_find > proofs find > batch evidence > finish_ordered > ordered::<()> 23632..23632 176+14384+640+48+8384 0x4b53c0,0x3cd130,0x39e5f0,0x504a90,0x3c68b0
+Matcher::batch_find > batch earliest > finish_ordered > ordered::<()> 9216..9216 176+608+48+8384 0x4b53c0,0x39d740,0x504a90,0x3c68b0
+Matcher::batch_find > proofs find > Compiled::find > Compiled::first_proof > Compiled::visit_proofs > blocks false > ordered::<()> 41664..41664 176+14384+448+496+960+16816+8384 0x4b53c0,0x3cd130,0x4a9f30,0x4c8ec0,0x392c00,0x3ab600,0x3c68b0
+Matcher::batch_find_all_into > proofs all > batch evidence > finish_ordered > ordered::<()> 23808..23808 384+14352+640+48+8384 0x4b5f60,0x3ce690,0x39f3d0,0x504a90,0x3c68b0
+Matcher::batch_find_all_into > batch visit > finish_ordered > ordered::<()> 9440..9440 368+640+48+8384 0x4b5f60,0x39ba00,0x504a90,0x3c68b0
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::expression_positions > blocks false > ordered::<Option<usize>> 41056..41056 384+14352+560+576+16784+8400 0x4b5f60,0x3ce690,0x4a7e40,0x4cdea0,0x3a0f90,0x3c4a50
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::visit_views > blocks false > ordered::<()> 41888..41888 384+14352+560+1392+16816+8384 0x4b5f60,0x3ce690,0x4a7e40,0x38d020,0x3ac160,0x3c68b0
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::scan_folded > blocks false > ordered::<usize> 41312..41344 384+14352+560+880+16784+8384 0x4b5f60,0x3ce690,0x4a7e40,0x3866d0,0x3a96e0,0x3c6430
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::expression_positions > blocks false > ordered::<Option<usize>> > scan4 41248..41248 384+14352+560+576+16784+8400+192 0x4b5f60,0x3ce690,0x4a7e40,0x4cdea0,0x3a0f90,0x3c4a50,0x440160
+Chains here are static call edges only; check the source for mutual exclusion.
+Direct visit_plain (>64-ID distinct path uses fresh predicate #6) closure frames
+0x3bf790 closure 6 CFA 16864
+0x3c0230 closure 1 CFA 16832
+Other edges relevant to reachability
+Compiled::append_find_all Compiled::expression_positions=560 Compiled::find=560 Compiled::scan_folded=560 Compiled::visit_views=560 visit_plain=560
+Compiled::find Compiled::first_proof=448 Index::earliest_pattern=448
+Compiled::first_proof Compiled::visit_proofs=496
+Compiled::is_match Index::first_pattern=96
+Compiled::search Compiled::expression_ids=976 Compiled::scan_folded=976
+Compiled::visit_proofs Compiled::expression_positions=960 Compiled::scan_folded=960
+Compiled::visit_views Compiled::expression_positions=1424
+Index::earliest_pattern <search::backend::Backend>::find=0 Table::earliest=0
+Index::first_pattern <search::backend::Backend>::find=128
+Matcher::batch_find Compiled::find=176 batch earliest=176 proofs find=176
+Matcher::batch_find_all_into Compiled::append_find_all=368 Compiled::find=368 batch visit=368 proofs all=384
+Matcher::batch_find_any batch first=128
+Matcher::batch_is_match Compiled::is_match=112 batch exists=112 batch first=112
+Matcher::batch_match_ids_into Compiled::is_match=368 batch visit=368 proofs ids=384
+batch earliest finish_ordered=608
+batch evidence finish_ordered=640
+batch visit finish_ordered=496 finish_ordered=640
+proofs all Compiled::append_find_all=14352 batch evidence=14352
+proofs find Compiled::find=14384 batch evidence=14384
+proofs ids batch evidence=14288
+
+ profile-on-guard6 54c44a1907e1043423b74c17088b9ff8c665560280b9186a7ddc52a0b8239dfe
+Matcher::match_ids_into RBP variable alignment CFA 1440..1456, use upper value in chains
+CFA bytes including return address / explicit page probe stores (ordered, blocks and batch frames)
+<search::backend::Backend>::find   208/0 (n=1) 
+Compiled::append_find_all          560/0 (n=1) 
+Compiled::expression_ids           528/0 (n=1) 
+Compiled::expression_positions     576/0 (n=1) 
+Compiled::find                     448/0 (n=1) 
+Compiled::first_proof              496/0 (n=1) 
+Compiled::is_match                 96/0 (n=1) 
+Compiled::scan_folded              864/0 (n=1) 880/0 (n=3) 
+Compiled::scan_joined              624/0 (n=1) 640/0 (n=1) 
+Compiled::search                   976/0 (n=1) 
+Compiled::visit_proofs             960/0 (n=1) 
+Compiled::visit_views              1424/0 (n=1) 
+Index::earliest_pattern            272/0 (n=1) 
+Index::first_pattern               128/0 (n=1) 
+Matcher::batch_find                176/0 (n=1) 
+Matcher::batch_find_all_into       384/0 (n=1) 
+Matcher::batch_find_any            128/0 (n=1) 
+Matcher::batch_is_match            112/0 (n=1) 
+Matcher::batch_match_ids_into      384/0 (n=1) 
+Table::earliest                    144/0 (n=1) 
+batch earliest                     608/0 (n=1) 
+batch evidence                     640/0 (n=3) 
+batch exists                       416/0 (n=1) 
+batch first                        368/0 (n=1) 384/0 (n=2) 
+batch visit                        496/0 (n=1) 640/0 (n=1) 
+blocks false                       16752/4 (n=1) 16768/4 (n=18) 16784/4 (n=4) 16800/4 (n=1) 16816/4 (n=10) 
+blocks true                        16816/4 (n=4) 16832/4 (n=7) 16864/4 (n=5) 
+finish_ordered                     48/0 (n=1) 
+ordered::<()>                      400/0 (n=1) 
+ordered::<(u32, usize)>            416/0 (n=1) 
+ordered::<Hit>                     432/0 (n=1) 
+ordered::<Match>                   432/0 (n=1) 
+ordered::<Option<usize>>           416/0 (n=1) 
+ordered::<bool>                    432/0 (n=1) 
+ordered::<usize>                   400/0 (n=1) 
+proofs all                         14352/3 (n=1) 
+proofs find                        14384/3 (n=1) 
+proofs ids                         14288/3 (n=1) 
+scan4                              176/0 (n=2) 192/0 (n=2) 208/0 (n=1) 240/0 (n=1) 
+scan6                              160/0 (n=1) 
+visit_plain                        432/0 (n=1) 
+Direct callers of ordered and blocks (at actual call or adjusted for tail jmp, -1 unresolved CFA)
+blocks false <compiler::Group>::scan_patterns=480 <compiler::Group>::scan_patterns=496 <compiler::Group>::scan_patterns=528 <compiler::Group>::scan_patterns=560 <compiler::Group>::scan_patterns=592 <search::quads::Quads>::visit=416 Compiled::check_starts=864 Compiled::expression_ids=528 Compiled::expression_positions=576 Compiled::scan_folded=864 Compiled::scan_folded=880 Compiled::scan_joined=640 Compiled::search=976 Compiled::uncounted_folded=512 Compiled::visit_proofs=960 Compiled::visit_views=1392 Index::scan_ids=288 Index::scan_ids=352
+blocks true <search::filter::Filter>::visit=352 <search::split::SplitIndex>::visit=-1 Compiled::append_find_all=560 Index::exhaustive=304 Index::exhaustive=368 Index::visit_mixed=608 Index::visit_mixed=640 Index::visit_mixed=672 Matcher::match_ids_into=1456 closure=-1 visit_plain=432
+ordered::<()> <compiler::Group>::scan_patterns=480 <compiler::Group>::scan_patterns=496 <compiler::Group>::scan_patterns=560 <compiler::Group>::scan_patterns=592 <search::filter::Filter>::visit=352 <search::quads::Quads>::visit=416 <search::split::SplitIndex>::visit=-1 Compiled::append_find_all=560 Compiled::check_starts=864 Compiled::visit_proofs=960 Compiled::visit_views=1392 Index::exhaustive=304 Index::exhaustive=368 Index::visit_mixed=608 Index::visit_mixed=640 Index::visit_mixed=672 Matcher::match_ids_into=1456 blocks false=16768 blocks false=16800 blocks false=16816 blocks true=16816 blocks true=16832 blocks true=16864 closure=-1 finish_ordered=48 query::literals::first::visit_first_literal=368 visit_plain=432
+ordered::<(u32, usize)> Table::earliest=144
+ordered::<Hit> <search::backend::Backend>::find=208
+ordered::<Match> <compiler::Group>::visit=416 Compiled::first_proof=496
+ordered::<Option<usize>> <search::quads::Quads>::visit=416 Compiled::expression_positions=576 blocks false=16768 blocks false=16784
+ordered::<bool> Compiled::visit_proofs=960
+ordered::<usize> <compiler::Group>::scan_patterns=528 <search::quads::Quads>::visit=416 Compiled::expression_ids=528 Compiled::folded_presence=480 Compiled::scan_folded=864 Compiled::scan_folded=880 Compiled::scan_joined=624 Compiled::scan_joined=640 Compiled::search=976 Compiled::uncounted_folded=512 Index::scan_ids=288 Index::scan_ids=352 blocks false=16752 blocks false=16768 blocks false=16784
+Selected linked chains; min/max total in bytes; components and PCs for largest chain
+ordered::<()> > scan4 576..576 400+176 0x3c6c00,0x441320
+ordered::<(u32, usize)> > scan4 624..624 416+208 0x3c5ae0,0x440aa0
+ordered::<Hit> > scan4 672..672 432+240 0x3c5460,0x4407c0
+ordered::<Match> > scan4 672..672 432+240 0x3c4f30,0x4407c0
+ordered::<Option<usize>> > scan4 608..608 416+192 0x3c4a30,0x4404f0
+ordered::<bool> > scan4 624..624 432+192 0x3c6010,0x440d90
+ordered::<usize> > scan4 576..576 400+176 0x3c6740,0x441060
+blocks true > scan6 16976..17024 16864+160 0x3bf770,0x4436a0
+blocks false > scan6 16912..16976 16816+160 0x3b4480,0x4436a0
+Index::earliest_pattern > Table::earliest > ordered::<(u32, usize)> 560..560 0+144+416 0x4f9420,0x4f8ab0,0x3c5ae0
+Compiled::find > Index::earliest_pattern > Table::earliest > ordered::<(u32, usize)> 1008..1008 448+0+144+416 0x4aa2a0,0x4f9420,0x4f8ab0,0x3c5ae0
+Table::earliest > ordered::<(u32, usize)> 560..560 144+416 0x4f8ab0,0x3c5ae0
+Index::first_pattern > <search::backend::Backend>::find > ordered::<Hit> 768..768 128+208+432 0x4c5d20,0x4b43b0,0x3c5460
+Compiled::is_match > Index::first_pattern > <search::backend::Backend>::find > ordered::<Hit> 864..864 96+128+208+432 0x4ac960,0x4c5d20,0x4b43b0,0x3c5460
+Compiled::find > Compiled::first_proof > ordered::<Match> 1376..1376 448+496+432 0x4aa2a0,0x4c9230,0x3c4f30
+Compiled::find > Compiled::first_proof > Compiled::visit_proofs > ordered::<bool> 2336..2336 448+496+960+432 0x4aa2a0,0x4c9230,0x392be0,0x3c6010
+visit_plain > ordered::<()> 832..832 432+400 0x50b1c0,0x3c6c00
+visit_plain > blocks true 17264..17296 432+16864 0x50b1c0,0x3bf770
+visit_plain > blocks true > ordered::<()> 17664..17696 432+16864+400 0x50b1c0,0x3bf770,0x3c6c00
+Matcher::match_ids_into > visit_plain > ordered::<()> 2288..2288 1456+432+400 0x4d4ba0,0x50b1c0,0x3c6c00
+Matcher::match_ids_into > visit_plain > ordered::<()> > scan4 2464..2464 1456+432+400+176 0x4d4ba0,0x50b1c0,0x3c6c00,0x441320
+Matcher::match_ids_into > visit_plain > blocks true 18720..18752 1456+432+16864 0x4d4ba0,0x50b1c0,0x3bf770
+Matcher::match_ids_into > visit_plain > blocks true > scan6 18880..18912 1456+432+16864+160 0x4d4ba0,0x50b1c0,0x3bf770,0x4436a0
+Matcher::match_ids_into > visit_plain > blocks true > ordered::<()> 19120..19152 1456+432+16864+400 0x4d4ba0,0x50b1c0,0x3bf770,0x3c6c00
+Matcher::match_ids_into > visit_plain > blocks true > ordered::<()> > scan4 19296..19328 1456+432+16864+400+176 0x4d4ba0,0x50b1c0,0x3bf770,0x3c6c00,0x441320
+Compiled::append_find_all > visit_plain > ordered::<()> 1392..1392 560+432+400 0x4a81b0,0x50b1c0,0x3c6c00
+Compiled::append_find_all > visit_plain > ordered::<()> > scan4 1568..1568 560+432+400+176 0x4a81b0,0x50b1c0,0x3c6c00,0x441320
+Compiled::append_find_all > visit_plain > blocks true 17824..17856 560+432+16864 0x4a81b0,0x50b1c0,0x3bf770
+Compiled::append_find_all > visit_plain > blocks true > scan6 17984..18016 560+432+16864+160 0x4a81b0,0x50b1c0,0x3bf770,0x4436a0
+Compiled::append_find_all > visit_plain > blocks true > ordered::<()> 18224..18256 560+432+16864+400 0x4a81b0,0x50b1c0,0x3bf770,0x3c6c00
+Compiled::append_find_all > visit_plain > blocks true > ordered::<()> > scan4 18400..18432 560+432+16864+400+176 0x4a81b0,0x50b1c0,0x3bf770,0x3c6c00,0x441320
+Matcher::batch_match_ids_into > proofs ids > batch evidence > finish_ordered > ordered::<()> 15760..15760 384+14288+640+48+400 0x4b6a90,0x3cc160,0x3a0190,0x504f50,0x3c6c00
+Matcher::batch_match_ids_into > batch visit > finish_ordered > ordered::<()> 1312..1312 368+496+48+400 0x4b6a90,0x39c790,0x504f50,0x3c6c00
+Matcher::batch_match_ids_into > proofs ids > Matcher::match_ids_into > Compiled::search > blocks false > ordered::<usize> 34272..34272 384+14288+1456+976+16768+400 0x4b6a90,0x3cc160,0x4d4ba0,0x4aead0,0x3aa0c0,0x3c6740
+Matcher::batch_match_ids_into > proofs ids > Matcher::match_ids_into > Compiled::scan_folded > blocks false > ordered::<usize> 34160..34192 384+14288+1456+880+16784+400 0x4b6a90,0x3cc160,0x4d4ba0,0x3866b0,0x3a96c0,0x3c6740
+Matcher::batch_find > proofs find > batch evidence > finish_ordered > ordered::<()> 15648..15648 176+14384+640+48+400 0x4b5730,0x3cd4c0,0x39e5d0,0x504f50,0x3c6c00
+Matcher::batch_find > batch earliest > finish_ordered > ordered::<()> 1232..1232 176+608+48+400 0x4b5730,0x39d720,0x504f50,0x3c6c00
+Matcher::batch_find > proofs find > Compiled::find > Compiled::first_proof > Compiled::visit_proofs > blocks false > ordered::<()> 33680..33680 176+14384+448+496+960+16816+400 0x4b5730,0x3cd4c0,0x4aa2a0,0x4c9230,0x392be0,0x3ab5e0,0x3c6c00
+Matcher::batch_find_all_into > proofs all > batch evidence > finish_ordered > ordered::<()> 15824..15824 384+14352+640+48+400 0x4b62d0,0x3cea20,0x39f3b0,0x504f50,0x3c6c00
+Matcher::batch_find_all_into > batch visit > finish_ordered > ordered::<()> 1456..1456 368+640+48+400 0x4b62d0,0x39b9e0,0x504f50,0x3c6c00
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::expression_positions > blocks false > ordered::<Option<usize>> 33072..33072 384+14352+560+576+16784+416 0x4b62d0,0x3cea20,0x4a81b0,0x4ce210,0x3a0f70,0x3c4a30
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::visit_views > blocks false > ordered::<()> 33904..33904 384+14352+560+1392+16816+400 0x4b62d0,0x3cea20,0x4a81b0,0x38d000,0x3ac140,0x3c6c00
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::scan_folded > blocks false > ordered::<usize> 33328..33360 384+14352+560+880+16784+400 0x4b62d0,0x3cea20,0x4a81b0,0x3866b0,0x3a96c0,0x3c6740
+Matcher::batch_find_all_into > proofs all > Compiled::append_find_all > Compiled::expression_positions > blocks false > ordered::<Option<usize>> > scan4 33264..33264 384+14352+560+576+16784+416+192 0x4b62d0,0x3cea20,0x4a81b0,0x4ce210,0x3a0f70,0x3c4a30,0x4404f0
+Chains here are static call edges only; check the source for mutual exclusion.
+Direct visit_plain (>64-ID distinct path uses fresh predicate #6) closure frames
+0x3bf770 closure 6 CFA 16864
+0x3c0210 closure 1 CFA 16832
+Other edges relevant to reachability
+Compiled::append_find_all Compiled::expression_positions=560 Compiled::find=560 Compiled::scan_folded=560 Compiled::visit_views=560 visit_plain=560
+Compiled::find Compiled::first_proof=448 Index::earliest_pattern=448
+Compiled::first_proof Compiled::visit_proofs=496
+Compiled::is_match Index::first_pattern=96
+Compiled::search Compiled::expression_ids=976 Compiled::scan_folded=976
+Compiled::visit_proofs Compiled::expression_positions=960 Compiled::scan_folded=960
+Compiled::visit_views Compiled::expression_positions=1424
+Index::earliest_pattern <search::backend::Backend>::find=0 Table::earliest=0
+Index::first_pattern <search::backend::Backend>::find=128
+Matcher::batch_find Compiled::find=176 batch earliest=176 proofs find=176
+Matcher::batch_find_all_into Compiled::append_find_all=368 Compiled::find=368 batch visit=368 proofs all=384
+Matcher::batch_find_any batch first=128
+Matcher::batch_is_match Compiled::is_match=112 batch exists=112 batch first=112
+Matcher::batch_match_ids_into Compiled::is_match=368 batch visit=368 proofs ids=384
+batch earliest finish_ordered=608
+batch evidence finish_ordered=640
+batch visit finish_ordered=496 finish_ordered=640
+proofs all Compiled::append_find_all=14352 batch evidence=14352
+proofs find Compiled::find=14384 batch evidence=14384
+proofs ids batch evidence=14288

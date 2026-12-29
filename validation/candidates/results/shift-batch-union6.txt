@@ -1,0 +1,18 @@
+up shift-batch +18.24% +18.32% external/rorrt-short-rank768n256/batch_is_match
+up shift-batch +8.64% +8.76% external/svtalbanken-short-rank0n1024/batch_find_all
+up shift-batch +8.05% +8.02% external/frgsd-short-rank0n1024/batch_find_all
+up shift-batch +6.01% +12.43% external/zhgsdsimp-short-rank0n256/batch_match_ids
+up shift-batch +8.24% +8.24% external/hehtb-medium-rank0n1024/batch_is_match
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   -3.08%   -3.28%   62    5
+batch batch_find                 136  136   -1.90%   -2.29%   13    0
+batch batch_find_all             136  136   -4.43%   -4.98%   17    2
+batch batch_is_match             136  136   -1.69%   -1.11%   10    2
+batch batch_match_ids            136  136   -4.27%   -4.68%   22    1
+batch family rank0n1024           34  136   -2.51%   -2.60%   10    3
+batch family rank0n256            34  136   -3.49%   -3.49%   15    1
+batch family rank768n1024         34  136   -4.34%   -4.54%   21    0
+batch family rank768n256          34  136   -1.96%   -2.47%   16    1
+batch length medium               68  272   -3.82%   -3.98%   29    1
+batch length short                68  272   -2.34%   -2.57%   33    4

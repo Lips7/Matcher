@@ -1,0 +1,21 @@
+up natural-cjk-batch +21.76% +20.87% external/ja-long-tail128/batch_match_ids
+up natural-cjk-batch +22.11% +20.86% external/ja-long-tail128/batch_find
+up natural-cjk-batch +11.61% +41.51% external/ja-long-tail2048/batch_match_ids
+up natural-cjk-batch +23.99% +49.40% external/zh-short-tail512/batch_is_match
+up natural-cjk-batch +18.83% +36.44% external/ja-long-tail128/batch_find_all
+
+natural-cjk-batch                fix APIs      CPU     wall  low high
+batch                             54  216   +2.52%   +3.26%    6    5
+batch batch_find                  54   54   +2.47%   +3.80%    1    1
+batch batch_find_all              54   54   +1.84%   +2.93%    2    1
+batch batch_is_match              54   54   +3.53%   +4.39%    2    1
+batch batch_match_ids             54   54   +2.25%   +1.94%    1    2
+batch family head128               9   36   +2.99%   +2.30%    0    0
+batch family head2048              9   36   +0.72%   +0.32%    0    0
+batch family head512               9   36   +3.07%   +4.75%    0    0
+batch family tail128               9   36   +5.51%   +6.06%    0    3
+batch family tail2048              9   36   +3.04%   +5.81%    0    1
+batch family tail512               9   36   -0.11%   +0.49%    6    1
+batch length long                 18   72   +3.98%   +4.91%    0    4
+batch length medium               18   72   +0.88%   +1.67%    2    0
+batch length short                18   72   +2.72%   +3.24%    4    1

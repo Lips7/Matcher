@@ -1,0 +1,18 @@
+up shift-medium +16.39% +16.45% external/hehtb-medium-rank0n256/is_match
+up shift-medium +24.99% +25.07% external/hehtb-medium-rank768n256/is_match
+up shift-medium +13.91% +13.77% external/arpadt-medium-rank0n1024/is_match
+up shift-medium +13.07% +12.94% external/hehtb-medium-rank768n256/find
+up shift-medium +12.71% +45.12% external/esancora-medium-rank0n256/find_all_into
+up shift-medium +19.55% +40.90% external/arpadt-medium-rank0n256/is_match
+
+shift-medium                     fix APIs      CPU     wall  low high
+single                            68  272   -3.05%   -2.87%   26    6
+single family rank0n1024          17   68   -3.21%   -3.50%    6    1
+single family rank0n256           17   68   -4.34%   -3.80%    8    3
+single family rank768n1024        17   68   -3.91%   -4.52%    7    0
+single family rank768n256         17   68   -0.71%   +0.40%    5    2
+single find                       68   68   -1.01%   -0.98%    1    1
+single find_all_into              68   68   -5.76%   -5.84%   11    1
+single is_match                   68   68   +1.19%   +2.25%    2    4
+single length medium              68  272   -3.05%   -2.87%   26    6
+single match_ids_into             68   68   -6.41%   -6.66%   12    0

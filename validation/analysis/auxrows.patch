@@ -1,0 +1,206 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 48d42350..8f432403 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -246,6 +246,25 @@ impl PackedRules {
+             || self.windows.as_ref().is_some_and(|w| w.vectorized())
+     }
+ 
++    pub(crate) const AUXILIARY_MIN: usize = 4 * crate::search::MAX_OVERLAP_PATTERN;
++
++    // Only complete packed literal sets can collect directly into final
++    // rows. The primary scalar index still owns the start filter.
++    pub(crate) fn auxiliary_batch(&self) -> Option<(&Index, crate::search::BatchDfa<'_>)> {
++        if self.remainder.is_some() || !self.derived.is_empty() {
++            return None;
++        }
++        let PlainIndex::Search {
++            index,
++            full: Some(full),
++            ..
++        } = &self.scan
++        else {
++            return None;
++        };
++        Some((index, full.auxiliary_dfa()?))
++    }
++
+     pub(crate) fn batch_dfa(&self) -> Option<crate::search::BatchDfa<'_>> {
+         if self.remainder.is_some() || !self.derived.is_empty() {
+             return None;
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index fe647a9d..0935b202 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -1,8 +1,8 @@
+ use crate::{
+     Match, RuleId,
+-    compiler::{Compiled, Group, Scope},
++    compiler::{Compiled, Group, PackedRules, Scope},
+     query::{LITERAL_BITS, Seen},
+-    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES, RowEvidence},
++    search::{BatchAction, BatchDfa, Index, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES, RowEvidence},
+ };
+ 
+ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
+@@ -289,6 +289,17 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
++        if texts.len() >= MIN_BATCH
++            && let Some(rules) = compiled.plain_rules()
++            && let Some((primary, batch)) = rules.auxiliary_batch()
++            && texts
++                .iter()
++                .filter(|s| auxiliary_length(s))
++                .nth(3)
++                .is_some()
++        {
++            return collect_auxiliary(rules, primary, &batch, texts, output, fallback, result);
++        }
+         // Small masks can settle IDs on an early prefix. Shared
+         // counted or guarded IDs still need the ordinary route checks.
+         if let Some(plan) = compiled.proof_rows(texts)
+@@ -319,6 +330,70 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+             slot.clear();
+         }
+     }
++    collect_rows(rules, &batch, texts, output, |_, id, start, end| {
++        result(id, start, end)
++    });
++}
++
++fn auxiliary_length(text: &str) -> bool {
++    (PackedRules::AUXILIARY_MIN..MIN_BLOCK_BYTES).contains(&text.len())
++}
++
++#[inline(never)]
++fn collect_auxiliary<'t, T>(
++    rules: &PackedRules,
++    primary: &Index,
++    batch: &BatchDfa<'_>,
++    texts: &[&'t str],
++    output: &mut [Vec<T>],
++    fallback: impl Fn(&'t str, &mut Vec<T>),
++    result: impl Fn(RuleId, usize, usize) -> T,
++) {
++    // Keep offsets relative to the whole document. Rows handled
++    // by the usual scanner leave an empty slot in the batch.
++    const TILE: usize = 64;
++    for (docs, rows) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
++        let mut active = [""; TILE];
++        let mut any = false;
++        for (i, &doc) in docs.iter().enumerate() {
++            if !auxiliary_length(doc) {
++                fallback(doc, &mut rows[i]);
++                continue;
++            }
++            rows[i].clear();
++            let Some(base) = primary.scalar_start(doc) else {
++                continue;
++            };
++            let suffix = &doc[base..];
++            if !batch.auxiliary_row(suffix) {
++                fallback(doc, &mut rows[i]);
++                continue;
++            }
++            active[i] = suffix;
++            any = true;
++        }
++        if any {
++            collect_rows(
++                rules,
++                batch,
++                &active[..docs.len()],
++                rows,
++                |i, id, start, end| {
++                    let base = docs[i].len() - active[i].len();
++                    result(id, base + start, base + end)
++                },
++            );
++        }
++    }
++}
++
++fn collect_rows<T>(
++    rules: &PackedRules,
++    batch: &BatchDfa<'_>,
++    texts: &[&str],
++    output: &mut [Vec<T>],
++    result: impl Fn(usize, RuleId, usize, usize) -> T,
++) {
+     // The single-row fallback can borrow this scratch too. Finish it
+     // before reusing the thread's bitmaps for the interleaved rows.
+     LITERAL_BITS.with_borrow_mut(|bits| {
+@@ -333,7 +408,7 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+             } else if !seen[lane].insert(pattern) {
+                 return BatchAction::SkipSuffixes;
+             }
+-            row.push(result(rules.id(pattern), start, end));
++            row.push(result(id, rules.id(pattern), start, end));
+             if row.len() == rules.len() {
+                 BatchAction::Retire
+             } else {
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index 747dea6f..565ab92f 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -74,7 +74,7 @@ fn visit_plain(
+     {
+         // Give four byte lanes at least one overlap width each. Keep
+         // the scalar lead filter so a miss can skip unrelated scripts.
+-        let (scan, base) = if text.len() >= 4 * crate::search::MAX_OVERLAP_PATTERN
++        let (scan, base) = if text.len() >= PackedRules::AUXILIARY_MIN
+             && let Some(full) = full
+         {
+             let Some(base) = index.scalar_start(text) else {
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index c65f0c2b..82a974fa 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -80,6 +80,15 @@ impl RowEvidence<'_> {
+ }
+ 
+ impl Index {
++    // The caller applies the primary scalar index's start filter and
++    // keeps sparse rows on their ordinary candidate scanner.
++    pub(crate) fn auxiliary_dfa(&self) -> Option<BatchDfa<'_>> {
++        Some(BatchDfa {
++            dfa: self.dfa()?,
++            skip_ascii: false,
++        })
++    }
++
+     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
+         let (dfa, start) = self.unfiltered_dfa()?;
+         Some(BatchDfa {
+@@ -128,6 +137,16 @@ fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State
+ }
+ 
+ impl BatchDfa<'_> {
++    // Use the same dense-candidate proof as the filtered input walk.
++    pub(crate) fn auxiliary_row(&self, text: &str) -> bool {
++        let bytes = text.as_bytes();
++        !self.dfa.filtered()
++            || (bytes.len() >= 128
++                && self.dfa.max_pattern_len() <= bytes.len() / 8
++                && self.dfa.candidate(&bytes[..8]).is_some()
++                && self.dfa.common_candidates(bytes))
++    }
++
+     // A capped scan gives up the all-ASCII rejection in the full DFA.
+     // Keep that rejection when no row can profit from a vector suffix.
+     pub(crate) fn vector_rows(&self, texts: &[&str]) -> bool {
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..647e5483 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -552,7 +552,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     // in both halves of each sample so isolated bytes do not commit the
+     // whole input to a split scan. Neither path skips an unchecked start.
+     #[inline(never)]
+-    fn common_candidates(&self, text: &[u8]) -> bool {
++    pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+         let quarter = text.len() / 4;
+         (1..4).all(|i| {
+             let at = i * quarter;

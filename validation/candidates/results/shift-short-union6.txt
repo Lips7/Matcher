@@ -1,0 +1,16 @@
+up shift-short +11.03% +11.06% external/kogsd-short-rank768n256/find
+up shift-short +11.91% +27.40% external/rugsd-short-rank0n1024/find
+up shift-short +6.72% +6.79% external/elgdt-short-rank0n1024/find_all_into
+up shift-short +12.92% +12.90% external/ptbosque-short-rank768n256/match_ids_into
+
+shift-short                      fix APIs      CPU     wall  low high
+single                            68  272   -3.71%   -3.72%   67    4
+single family rank0n1024          17   68   -3.51%   -3.64%   18    2
+single family rank0n256           17   68   -4.37%   -4.34%   24    0
+single family rank768n1024        17   68   -3.76%   -3.79%   12    0
+single family rank768n256         17   68   -3.22%   -3.11%   13    2
+single find                       68   68   -1.32%   -1.07%    8    2
+single find_all_into              68   68   -6.42%   -6.45%   26    1
+single is_match                   68   68   -1.67%   -1.76%    6    0
+single length short               68  272   -3.71%   -3.72%   67    4
+single match_ids_into             68   68   -5.35%   -5.50%   27    1

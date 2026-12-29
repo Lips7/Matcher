@@ -1,0 +1,132 @@
+Static widths and measured release-01 routes. First-call columns refer to is_match only.
+case alphabet bytes rows table aux witnessSteps/doc modelMiss% shortAllModelMiss% docsW12%
+bg-rank0n192 41 [2] dense.leads 365 61320 162800 5.6 0.0% 0.4% 100.00%
+bg-rank512n1024 54 [2] dense.leads 3027 665940 1631340 20.8 18.0% 27.3% 100.00%
+fa-rank0n192 31 [2] dense.nonascii 293 37504 109344 5.7 0.0% 0.0% 98.54%
+fa-rank512n1024 39 [2] dense.nonascii 1865 298400 837144 9.5 1.5% 17.0% 98.54%
+hy-rank0n192 45 [2] dense.leads 406 74704 172516 8.6 0.0% 0.4% 99.98%
+hy-rank512n1024 68 [2] dense.leads 3351 924876 1616576 21.1 14.5% 26.2% 99.98%
+ka-rank0n192 31 [3] general 0 306136 0 0.0 0.0% 0.0% 13.87%
+ka-rank512n1024 38 [2, 3] dense.leads 3981 621036 0 20.8 15.7% 5.6% 13.87%
+mr-rank0n192 47 [3] dense.leads 306 58752 0 5.4 0.0% 0.0% 21.12%
+ta-rank0n192 39 [3] dense.leads 677 108320 0 22.1 0.3% 0.0% 13.50%
+ta-rank512n1024 44 [3] dense.leads 4482 806760 0 22.8 10.6% 0.0% 13.50%
+uk-rank0n192 45 [2] dense.leads 274 50416 139288 7.0 0.0% 0.4% 99.76%
+uk-rank512n1024 60 [2] dense.leads 2695 657580 1544888 29.1 20.4% 26.7% 99.76%
+ur-rank0n192 36 [2] dense.nonascii 272 40256 106080 5.0 0.0% 0.0% 100.00%
+ur-rank512n1024 44 [2] dense.nonascii 1835 330300 817540 15.7 3.9% 17.2% 100.00%
+unseen c85ef090 -> 2467f682, per-cell CPU cost shares before change
+route subset fixtures cells geometric unit replay faster slower unitShare replayShare
+scalar all 30 80 -6.17% -4.44% -3.63% 33 5 2.3% 7.5%
+scalar 192 15 40 -9.29% -7.71% -6.90% 23 0 1.0% 3.6%
+scalar 1024 15 40 -2.94% -2.12% -1.00% 10 5 1.2% 4.0%
+scalar is_match 30 30 -10.75% -9.85% -9.76% 21 1 0.5% 1.2%
+scalar find 30 30 -2.63% -0.25% +1.82% 8 2 0.5% 1.2%
+scalar find_all 10 10 -1.38% -2.99% -3.26% 2 2 0.6% 2.5%
+scalar match_ids 10 10 -4.37% -4.73% -4.52% 2 0 0.6% 2.6%
+byte all 20 40 +1.10% +1.17% +1.03% 0 0 67.4% 66.8%
+byte 192 10 20 +0.96% +0.91% +0.69% 0 0 36.1% 36.8%
+byte 1024 10 20 +1.24% +1.47% +1.46% 0 0 31.3% 30.0%
+byte find_all 20 20 +1.22% +1.07% +0.98% 0 0 34.8% 34.2%
+byte match_ids 20 20 +0.98% +1.28% +1.10% 0 0 32.6% 32.5%
+other all 15 60 -13.45% -13.37% -14.46% 38 0 30.3% 25.7%
+other 192 9 36 -9.19% -2.94% -3.92% 17 0 17.3% 14.3%
+other 1024 6 24 -19.46% -27.28% -27.69% 21 0 13.0% 11.4%
+other is_match 15 15 -16.03% -17.65% -13.35% 9 0 0.4% 0.4%
+other find 15 15 -12.66% -13.46% -10.50% 11 0 0.4% 0.5%
+other find_all 15 15 -12.10% -13.05% -15.73% 9 0 13.3% 11.4%
+other match_ids 15 15 -12.94% -13.53% -13.55% 9 0 16.3% 13.3%
+all all 45 180 -6.98% -3.36% -3.32% 71 5 100.0% 100.0%
+all 192 24 96 -7.01% -0.46% -0.99% 40 0 54.5% 54.6%
+all 1024 21 84 -6.95% -6.83% -6.12% 31 5 45.5% 45.4%
+all is_match 45 45 -12.55% -13.20% -10.69% 30 1 0.9% 1.6%
+all find 45 45 -6.09% -6.18% -1.73% 19 2 0.9% 1.7%
+all find_all 45 45 -3.99% -2.83% -3.21% 11 2 48.7% 48.2%
+all match_ids 45 45 -5.05% -3.66% -3.23% 11 0 49.5% 48.4%
+positive flags, CPU vs c85ef090 in release terminal reports polish, * marks both clocks up
+external/bg-medium-rank512n1024/is_match scalar 80 rows 80 walks 0 full +18.1%* -6.0% -12.0% +10.0%*
+external/uk-long-rank512n1024/find scalar 24 rows 24 walks 0 full +3.1% -0.3% -5.7% +11.1%*
+external/uk-medium-rank512n1024/find scalar 80 rows 80 walks 0 full -6.7% -10.5% +5.0% +28.2%*
+external/uk-short-rank512n1024/find_all_into scalar 120 rows 120 walks 0 full -13.8% -15.6% +0.2% +18.8%*
+external/ur-short-rank512n1024/find_all_into scalar 100 rows 100 walks 0 full -14.7% +5.9% -4.1% +10.2%*
+unseen-batch c85ef090 -> 2467f682, per-cell CPU cost shares before change
+route subset fixtures cells geometric unit replay faster slower unitShare replayShare
+scalar all 30 80 -7.89% -5.85% -4.73% 51 9 2.3% 7.6%
+scalar 192 15 40 -10.77% -7.42% -6.64% 31 0 1.1% 3.8%
+scalar 1024 15 40 -4.92% -4.66% -2.98% 20 9 1.2% 3.8%
+scalar is_match 30 30 -11.43% -10.95% -9.32% 26 2 0.4% 1.0%
+scalar find 30 30 -5.81% -5.29% -4.56% 18 3 0.5% 1.1%
+scalar find_all 10 10 -5.10% -5.67% -5.99% 5 1 0.7% 2.7%
+scalar match_ids 10 10 +1.80% -0.17% -0.62% 2 3 0.7% 2.7%
+byte all 20 40 +0.13% -0.27% -0.21% 1 0 70.1% 68.7%
+byte 192 10 20 +0.03% +0.46% +0.22% 1 0 36.5% 37.1%
+byte 1024 10 20 +0.23% -1.06% -0.72% 0 0 33.6% 31.7%
+byte find_all 20 20 +0.39% -0.64% -0.41% 0 0 37.3% 36.1%
+byte match_ids 20 20 -0.12% +0.16% +0.00% 1 0 32.8% 32.6%
+other all 15 60 -11.51% -12.88% -13.23% 32 0 27.6% 23.7%
+other 192 9 36 -8.47% -4.54% -4.12% 15 0 17.0% 14.1%
+other 1024 6 24 -15.89% -26.36% -26.60% 17 0 10.5% 9.6%
+other is_match 15 15 -13.31% -14.35% -9.83% 9 0 0.3% 0.3%
+other find 15 15 -11.92% -13.44% -10.73% 9 0 0.3% 0.4%
+other find_all 15 15 -10.64% -11.23% -12.16% 7 0 12.9% 11.3%
+other match_ids 15 15 -10.15% -14.34% -14.45% 7 0 14.1% 11.6%
+all all 45 180 -7.00% -3.86% -3.60% 84 9 100.0% 100.0%
+all 192 24 96 -7.43% -1.24% -1.34% 47 0 54.6% 55.0%
+all 1024 21 84 -6.52% -7.01% -6.37% 37 9 45.4% 45.0%
+all is_match 45 45 -12.06% -12.41% -9.45% 35 2 0.8% 1.3%
+all find 45 45 -7.89% -8.62% -6.16% 27 3 0.8% 1.5%
+all find_all 45 45 -4.63% -3.39% -3.36% 12 1 50.8% 50.2%
+all match_ids 45 45 -3.18% -4.14% -3.62% 10 3 47.6% 47.0%
+positive flags, CPU vs c85ef090 in release terminal reports polish, * marks both clocks up
+external/bg-medium-rank512n1024/batch_is_match scalar 80 rows 80 walks 0 full +3.9% -9.2% +5.8%* +12.0%*
+external/fa-short-rank512n1024/batch_match_ids scalar 120 rows 120 walks 0 full -8.3% -10.2% -12.2% +12.1%*
+external/hy-medium-rank512n1024/batch_find scalar 80 rows 80 walks 0 full +15.2% +19.8%* -3.0% +16.7%*
+external/hy-short-rank512n1024/batch_find scalar 97 rows 97 walks 0 full +24.9%* +12.5%* +8.8%* +10.4%*
+external/hy-short-rank512n1024/batch_is_match scalar 97 rows 97 walks 0 full +7.7% +0.6% +4.3%* +6.7%*
+external/hy-short-rank512n1024/batch_match_ids scalar 97 rows 97 walks 0 full -6.7% -2.4% -3.5% +19.5%*
+external/uk-long-rank512n1024/batch_find scalar 24 rows 24 walks 0 full +14.9%* +1.1% +1.5% +7.2%*
+external/ur-short-rank512n1024/batch_find_all scalar 100 rows 100 walks 0 full -2.1% -1.2% -6.2% +10.9%*
+external/ur-short-rank512n1024/batch_match_ids scalar 100 rows 100 walks 0 full +5.5% -8.8% -0.1% +15.5%*
+Auxiliary one-document scan. Asserted per-document trace and independently matched literal spans.
+route rows bytes transitions matchEnds occurrences distinct replayRows serialTransitions overlap replayDelta earlierUpdates admitted changed replaysAvoided serialAvoided estimatedTransitions
+all 1020 1169924 1360837 72978 76977 30890 477 744462 95400 95550 7021 882 516 439 732986 1304847
+four 652 846361 1000186 54327 57117 19457 477 744462 58275 95550 4844 516 516 439 732986 944196
+six 366 322767 359892 18616 19824 11410 0 0 37125 0 2177 366 0 0 0 359892
+serial 2 796 759 35 36 23 0 0 0 0 0 0 0 0 0 759
+filtered 604 670932 816379 36764 38241 15125 427 569948 55668 89816 3008 466 466 389 558472 764085
+unfiltered 416 498992 544458 36214 38736 15765 50 174514 39732 5734 4013 416 50 50 174514 540762
+medium 800 369630 499447 22829 24029 15144 305 131478 76380 53474 2284 662 344 267 120002 475413
+long 220 800294 861390 50149 52948 15746 172 612984 19020 42076 4737 220 172 172 612984 829434
+rank0n192 510 584962 673756 53893 56978 18955 350 497360 41278 47536 5291 491 333 333 492434 647112
+rank512n1024 510 584962 687081 19085 19999 11935 127 247102 54122 48014 1730 391 183 106 240552 657735
+case ordered4 six serial replayRows serialTransitions transitions fourNoReplayTransitions proposedTransitions
+bg-long-rank0n192 24 0 0 24 85499 91699 88444 90006
+bg-long-rank512n1024 24 0 0 24 83079 99919 89164 91116
+bg-medium-rank0n192 80 0 0 80 30112 49408 39628 45278
+bg-medium-rank512n1024 80 0 0 21 8090 47878 42016 46963
+fa-long-rank0n192 24 0 0 24 86668 91424 88664 89622
+fa-long-rank512n1024 0 24 0 0 0 89862 89862 89862
+fa-medium-rank0n192 0 80 0 0 0 43806 43806 43806
+fa-medium-rank512n1024 0 80 0 0 0 44706 44706 44706
+hy-long-rank0n192 14 0 0 14 50085 53981 51884 52776
+hy-long-rank512n1024 14 0 0 14 49219 57027 52220 53256
+hy-medium-rank0n192 80 0 0 79 34584 57164 45164 50728
+hy-medium-rank512n1024 80 0 0 31 14972 56536 47084 51947
+uk-long-rank0n192 24 0 0 24 87548 93676 90208 91386
+uk-long-rank512n1024 24 0 0 24 84698 102994 90784 92316
+uk-medium-rank0n192 79 0 1 79 35018 55236 44034 48042
+uk-medium-rank512n1024 79 0 1 13 7044 50861 45933 50271
+ur-long-rank0n192 24 0 0 24 86188 91036 88312 89322
+ur-long-rank512n1024 0 24 0 0 0 89772 89772 89772
+ur-medium-rank0n192 2 78 0 2 1658 46326 46076 46146
+ur-medium-rank512n1024 0 80 0 0 0 47526 47526 47526
+Baseline CPU shares by route among all 180 single vocabulary cells (complete calls only)
+medium filtered 4.77% 13.71%
+medium unfiltered 1.84% 5.28%
+medium both 6.61% 18.98%
+long filtered 40.48% 30.25%
+long unfiltered 20.34% 17.52%
+long both 60.82% 47.78%
+both filtered 45.26% 43.96%
+both unfiltered 22.18% 22.80%
+both both 67.43% 66.76%
