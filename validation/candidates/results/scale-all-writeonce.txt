@@ -1,0 +1,11 @@
+up scale-all +7.92% +7.66% external/ta-1536-distributed/find_all_into
+
+scale-all                        fix APIs      CPU     wall  low high
+single                            64   64   +1.13%   +1.38%    0    1
+single family distributed         16   16   +2.60%   +3.11%    0    1
+single family moderate            16   16   +0.30%   +1.02%    0    0
+single family popular             16   16   -0.00%   -0.40%    0    0
+single family small               16   16   +1.65%   +1.81%    0    0
+single find_all_into              64   64   +1.13%   +1.38%    0    1
+single length 1536                32   32   +1.93%   +2.49%    0    1
+single length 480                 32   32   +0.34%   +0.27%    0    0

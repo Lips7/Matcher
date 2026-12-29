@@ -1,0 +1,347 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 822849f6..850d45db 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -9,6 +9,62 @@ pub(crate) struct Facts {
+     terms: Vec<usize>,
+     heads: Vec<usize>,
+     next: Vec<usize>,
++    pub(crate) masks: Option<Box<RuleBlocks>>,
++}
++
++// Pack sixteen rules per word. In each four-bit field the low three
++// bits are required facts, and the high bit represents any veto.
++// Missing requirements start satisfied. Unused fields stay zero.
++pub(crate) struct RuleBlocks {
++    pub(crate) initial: Vec<u64>,
++    pub(crate) hits: Vec<BlockHit>,
++    // Heads by word for uses read at result time. Empty on narrow plans.
++    pub(crate) deferred: Vec<usize>,
++}
++
++#[derive(Copy, Clone)]
++pub(crate) struct BlockHit {
++    // Forward chains point to words, deferred chains point back to facts.
++    pub(crate) target: usize,
++    pub(crate) bits: u64,
++    pub(crate) next: usize,
++}
++
++impl RuleBlocks {
++    // Each rule's first required fact is its nominator, in the low bit.
++    pub(crate) const FIRST: u64 = 0x1111_1111_1111_1111;
++
++    // Keep a bounded prefix so every deferred fact is still recorded in
++    // the shared proof bitmap. Keep all nominating words too. No match
++    // can depend on resolving a word that the scan never touched.
++    fn defer_wide(&mut self, facts: usize) {
++        const LIMIT: usize = super::SHARED_FACT_FANOUT;
++        const _: () = assert!(LIMIT >= 2);
++        if self.initial.len() <= LIMIT || self.hits.len() - facts < LIMIT {
++            return;
++        }
++        for fact in 0..facts {
++            let mut prev = fact;
++            let mut kept = 1;
++            while self.hits[prev].next != usize::MAX {
++                let index = self.hits[prev].next;
++                let hit = self.hits[index];
++                if kept < LIMIT || hit.bits & Self::FIRST != 0 {
++                    kept += 1;
++                    prev = index;
++                    continue;
++                }
++                // Splice this link out and reuse it in the word's list.
++                if self.deferred.is_empty() {
++                    self.deferred.resize(self.initial.len(), usize::MAX);
++                }
++                self.hits[prev].next = hit.next;
++                self.hits[index].target = fact;
++                self.hits[index].next = self.deferred[hit.target];
++                self.deferred[hit.target] = index;
++            }
++        }
++    }
+ }
+ 
+ pub(super) struct Layout {
+@@ -146,11 +202,52 @@ impl Layout {
+             terms: self.terms,
+             heads,
+             next,
++            masks: None,
+         }
+     }
+ }
+ 
+ impl Facts {
++    pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
++        if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
++            return;
++        }
++        let mut initial = vec![0; rules.len().div_ceil(16)];
++        // Group all uses of a fact within a word. In rule order only
++        // the head can refer to the current word. Moving an older head
++        // to the tail keeps the common single-word case at hits[fact].
++        let empty = BlockHit {
++            target: usize::MAX,
++            bits: 0,
++            next: usize::MAX,
++        };
++        let mut hits = vec![empty; self.heads.len()];
++        for (id, rule) in rules.iter().enumerate() {
++            let word = id / 16;
++            let base = (id % 16) * 4;
++            for lane in rule.positive..3 {
++                initial[word] |= 1u64 << (base + lane);
++            }
++            for (pos, &fact) in self.conditions(rules, id).iter().enumerate() {
++                let lane = if pos >= rule.positive { 3 } else { pos };
++                if hits[fact].bits != 0 && hits[fact].target != word {
++                    let next = hits.len();
++                    hits.push(hits[fact]);
++                    hits[fact] = BlockHit { next, ..empty };
++                }
++                hits[fact].target = word;
++                hits[fact].bits |= 1u64 << (base + lane);
++            }
++        }
++        let mut masks = RuleBlocks {
++            initial,
++            hits,
++            deferred: Vec::new(),
++        };
++        masks.defer_wide(self.heads.len());
++        self.masks = Some(Box::new(masks));
++    }
++
+     pub(crate) fn conditions(&self, rules: &[CompiledRule], id: usize) -> &[usize] {
+         let end = rules
+             .get(id + 1)
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 9f85b821..fc2092ba 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -11,6 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
++pub(crate) use facts::RuleBlocks;
+ pub(crate) use frontier::{Check, Owner, Start, Starts};
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+@@ -453,7 +454,12 @@ impl Compiled {
+             InputPlan::build(&groups, &source, &mut layout)
+         };
+         let starts = Starts::compile(&source, &layout, &groups, &input);
+-        let facts = layout.finish(&rules);
++        let mut facts = layout.finish(&rules);
++        if matches!(input, InputPlan::Combined(_))
++            || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
++        {
++            facts.prepare_masks(&rules);
++        }
+         let evaluation_plan = if literal_exists
+             && groups.iter().all(Group::single_literal_proof)
+             && groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 9d586ef3..cc5695bf 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -82,6 +82,13 @@ impl Compiled {
+             return;
+         }
+         let rules = self.general_rules();
++        if let Some(masks) = &self.facts.masks {
++            scratch.ids.begin_masks(masks.initial.len());
++            let result = self.joined_proofs(text, scratch, Goal::MaskedIds);
++            debug_assert!(matches!(result, ControlFlow::Continue(true)));
++            output.extend(scratch.ids.masked_indices(masks).map(|id| rules[id].id()));
++            return;
++        }
+         if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+             if let Some(hit) = hit {
+                 output.push(hit.id);
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..60d46e3c 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -236,7 +236,7 @@ impl Compiled {
+                         .entry_or_default(target.fact)
+                         .add((span.start, span.end), span.end);
+                 } else {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -308,7 +308,7 @@ impl Compiled {
+                 if positions {
+                     scratch.record_position(target, &span);
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -389,6 +389,23 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
++            // In an exact borrowed view, an unguarded occurrence already
++            // proves every subscriber. No source coordinates are needed.
++            if !REMAPPED
++                && matches!(goal, Goal::MaskedIds)
++                && group.independent_starts(input).is_none()
++                && !group.ascii_folded
++                && group.presence_only
++                && matches!(view.text, Cow::Borrowed(_))
++            {
++                group.index.group_ids(input, false, |pattern| {
++                    for target in &*group.targets[pattern] {
++                        scratch.ids.mask_fact(self, target.fact);
++                    }
++                    ControlFlow::Continue(())
++                })?;
++                return ControlFlow::Continue(true);
++            }
+             let record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+@@ -441,7 +458,7 @@ impl Compiled {
+                         );
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+-                        scratch.ids.notify(self, target.fact, witness)?;
++                        scratch.ids.joined(self, target.fact, goal, witness)?;
+                     }
+                 }
+                 if complete {
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index 287d4dd0..ba4a7859 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -2,7 +2,7 @@ use std::ops::{ControlFlow, Range};
+ 
+ use super::position::{Bounds, SegmentPosition};
+ use crate::{
+-    compiler::{Compiled, Group, LocalRuleIndex},
++    compiler::{Compiled, Group, LocalRuleIndex, RuleBlocks},
+     views::{CACHE_BYTES, ProjectionBuffer},
+ };
+ 
+@@ -36,6 +36,9 @@ impl Count {
+ pub(super) struct Ids {
+     proved: Bitmap,
+     nominations: Vec<usize>,
++    // Complete joined scans only visit and reset words with evidence.
++    words: Vec<u64>,
++    touched: Vec<usize>,
+     // One positive-only proof per missing fact is enough for a witness.
+     // A collision only delays early termination, since the final pass
+     // still visits all nominees.
+@@ -50,6 +53,90 @@ impl Ids {
+         self.live = 0;
+     }
+ 
++    pub(super) fn begin_masks(&mut self, count: usize) {
++        self.clear();
++        for index in self.touched.drain(..) {
++            self.words[index] = 0;
++        }
++        if self.words.len() < count {
++            self.words.resize(count, 0);
++        }
++    }
++
++    #[inline(always)]
++    pub(super) fn joined(
++        &mut self,
++        compiled: &Compiled,
++        fact: usize,
++        goal: super::stream::Goal,
++        witness: bool,
++    ) -> ControlFlow<usize> {
++        if matches!(goal, super::stream::Goal::MaskedIds) {
++            self.mask_fact(compiled, fact);
++            ControlFlow::Continue(())
++        } else {
++            self.notify(compiled, fact, witness)
++        }
++    }
++
++    #[inline]
++    pub(super) fn mask_fact(&mut self, compiled: &Compiled, fact: usize) {
++        let hits = &compiled.facts.masks.as_ref().unwrap().hits;
++        let mut hit = hits[fact];
++        // One word is an idempotent OR. Follow a shared chain at most
++        // once, even when a frequent term has many subscribers.
++        if hit.next != usize::MAX && !self.proved.mark_growing(fact) {
++            return;
++        }
++        loop {
++            let word = &mut self.words[hit.target];
++            if *word == 0 {
++                self.touched.push(hit.target);
++            }
++            *word |= hit.bits;
++            if hit.next == usize::MAX {
++                break;
++            }
++            hit = hits[hit.next];
++        }
++    }
++
++    pub(super) fn masked_indices<'a>(
++        &'a mut self,
++        masks: &'a RuleBlocks,
++    ) -> impl Iterator<Item = usize> + 'a {
++        if !masks.deferred.is_empty() {
++            for &block in &self.touched {
++                let word = &mut self.words[block];
++                if *word & RuleBlocks::FIRST == 0 {
++                    continue;
++                }
++                let mut index = masks.deferred[block];
++                while index != usize::MAX {
++                    let hit = masks.hits[index];
++                    if self.proved.contains(hit.target) {
++                        *word |= hit.bits;
++                    }
++                    index = hit.next;
++                }
++            }
++        }
++        let words = &self.words;
++        self.touched.iter().flat_map(move |&block| {
++            let word = words[block] | masks.initial[block];
++            // Retain the low bit of a field exactly when it contains 0111.
++            let mut ready = word & (word >> 1) & (word >> 2) & !(word >> 3) & RuleBlocks::FIRST;
++            std::iter::from_fn(move || {
++                if ready == 0 {
++                    return None;
++                }
++                let id = block * 16 + ready.trailing_zeros() as usize / 4;
++                ready &= ready - 1;
++                Some(id)
++            })
++        })
++    }
++
+     #[inline]
+     pub(super) fn notify(
+         &mut self,
+diff --git a/matcher_rs/src/query/stream.rs b/matcher_rs/src/query/stream.rs
+index b64dc911..26b44679 100644
+--- a/matcher_rs/src/query/stream.rs
++++ b/matcher_rs/src/query/stream.rs
+@@ -19,6 +19,9 @@ pub(super) enum Stream<'a> {
+ pub(crate) enum Goal {
+     Witness,
+     Ids,
++    // Distinct from Ids. A witness with pending vetoes also needs a
++    // complete scan, but still reads the ordinary nomination list.
++    MaskedIds,
+     First,
+     Positions,
+ }

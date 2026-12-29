@@ -1,0 +1,16 @@
+up scale-find +12.28% +37.39% external/ta-1536-moderate/find
+up scale-find +13.82% +12.57% external/ta-480-small/find
+up scale-find +8.33% +10.12% external/ka-480-small/find
+up scale-find +8.08% +22.79% external/mr-480-small/find
+up scale-find +13.52% +13.49% external/ta-1536-small/find
+up scale-find +23.23% +35.29% external/mr-1536-small/find
+
+scale-find                       fix APIs      CPU     wall  low high
+single                            64   64   +2.51%   +2.19%    0    6
+single family distributed         16   16   +3.11%   +4.70%    0    0
+single family moderate            16   16   +2.88%   +0.69%    0    1
+single family popular             16   16   -0.19%   -0.46%    0    0
+single family small               16   16   +4.27%   +3.90%    0    5
+single find                       64   64   +2.51%   +2.19%    0    6
+single length 1536                32   32   +2.28%   +2.00%    0    3
+single length 480                 32   32   +2.74%   +2.37%    0    3

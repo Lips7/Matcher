@@ -1,0 +1,29 @@
+up blend-is_match +5.30% +5.33% external/he-short-head512/is_match
+up blend-is_match +3.96% +5.80% external/he-short-head128/is_match
+up blend-is_match +6.86% +4.83% external/ko-short-tail128/is_match
+up blend-is_match +8.31% +8.41% external/ko-short-head128/is_match
+up blend-is_match +6.60% +6.65% external/hi-short-head512/is_match
+up blend-is_match +9.11% +8.92% external/ar-short-head128/is_match
+up blend-is_match +10.41% +10.06% external/hi-short-tail128/is_match
+up blend-is_match +6.53% +6.33% external/hi-short-head128/is_match
+up blend-is_match +9.41% +9.29% external/hi-short-tail2048/is_match
+
+blend-is_match                   fix APIs      CPU     wall  low high
+single                           123  123   +1.24%   +1.16%    0    9
+single family case128             11   11   +1.79%   +1.68%    0    0
+single family case24              11   11   +1.69%   +2.19%    0    0
+single family case512             11   11   +1.33%   +1.08%    0    0
+single family choices              6    6   -1.71%   -1.92%    0    0
+single family exceptions           6    6   -0.49%   -0.27%    0    0
+single family head128              8    8   +4.17%   +4.01%    0    4
+single family head2048             8    8   +3.41%   +3.61%    0    0
+single family head512              8    8   +3.49%   +2.82%    0    2
+single family localized            6    6   -0.18%   -1.49%    0    0
+single family mixed                9    9   -0.20%   -0.00%    0    0
+single family mixed-small          9    9   +0.21%   +0.55%    0    0
+single family tail128              8    8   +1.69%   +1.38%    0    2
+single family tail2048             8    8   +1.25%   +1.60%    0    1
+single family tail512              8    8   +1.11%   +1.06%    0    0
+single family topics               6    6   -1.02%   -1.55%    0    0
+single is_match                  123  123   +1.24%   +1.16%    0    9
+single length short              123  123   +1.24%   +1.16%    0    9

@@ -1,0 +1,5 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/main/admit/matcher_rs)
+   Compiling matcher_node v1.0.0 (/workspace/scratch/ongoing/main/admit/matcher_node)
+   Compiling matcher_py v1.0.0 (/workspace/scratch/ongoing/main/admit/matcher_py)
+    Checking matcher_java v1.0.0 (/workspace/scratch/ongoing/main/admit/matcher_java)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 32s

@@ -1,0 +1,11 @@
+up scale-all +17.06% +62.20% external/fa-480-distributed/find_all_into
+
+scale-all                        fix APIs      CPU     wall  low high
+single                            64   64   +0.40%   +0.06%    0    1
+single family distributed         16   16   +0.87%   -4.87%    0    1
+single family moderate            16   16   +0.29%   +0.73%    0    0
+single family popular             16   16   +0.08%   -1.08%    0    0
+single family small               16   16   +0.38%   +5.75%    0    0
+single find_all_into              64   64   +0.40%   +0.06%    0    1
+single length 1536                32   32   +0.42%   -0.92%    0    0
+single length 480                 32   32   +0.39%   +1.05%    0    1

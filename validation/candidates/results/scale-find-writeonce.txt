@@ -1,0 +1,11 @@
+up scale-find +7.15% +6.37% external/hy-1536-moderate/find
+
+scale-find                       fix APIs      CPU     wall  low high
+single                            64   64   +0.38%   +0.57%    0    1
+single family distributed         16   16   -0.11%   -0.21%    0    0
+single family moderate            16   16   -0.09%   -0.10%    0    1
+single family popular             16   16   +0.42%   +0.83%    0    0
+single family small               16   16   +1.31%   +1.79%    0    0
+single find                       64   64   +0.38%   +0.57%    0    1
+single length 1536                32   32   +0.81%   +0.71%    0    1
+single length 480                 32   32   -0.04%   +0.43%    0    0

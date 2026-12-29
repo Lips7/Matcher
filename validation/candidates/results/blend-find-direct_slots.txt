@@ -1,0 +1,31 @@
+up blend-find +6.94% +6.91% external/ko-short-head128/find
+up blend-find +6.07% +17.58% external/pt-short-case24/find
+up blend-find +9.60% +23.80% external/ru-short-tail2048/find
+up blend-find +8.05% +9.82% external/nl-short-case128/find
+up blend-find +7.88% +8.56% external/zh-short-tail2048/find
+up blend-find +12.98% +10.91% external/ko-short-head2048/find
+up blend-find +7.80% +34.74% external/ru-short-head2048/find
+up blend-find +12.23% +26.45% external/ja-short-tail2048/find
+up blend-find +10.93% +9.88% external/hi-short-tail128/find
+up blend-find +14.79% +33.03% external/ja-short-tail128/find
+up blend-find +7.45% +8.18% external/zh-short-head512/find
+
+blend-find                       fix APIs      CPU     wall  low high
+single                           123  123   +1.10%   +1.40%    3   11
+single family case128             11   11   +3.14%   +9.34%    0    1
+single family case24              11   11   +0.41%   +0.13%    0    1
+single family case512             11   11   +1.25%   +4.75%    0    0
+single family choices              6    6   -5.86%   -9.52%    1    0
+single family exceptions           6    6   -3.65%   -9.45%    0    0
+single family head128              8    8   +6.14%   +3.43%    0    1
+single family head2048             8    8   +3.18%   +8.39%    0    2
+single family head512              8    8   +4.14%   +3.42%    0    1
+single family localized            6    6   -2.11%   -2.85%    0    0
+single family mixed                9    9   -4.67%   -8.16%    2    0
+single family mixed-small          9    9   -1.60%   +3.15%    0    0
+single family tail128              8    8   +5.03%   +7.81%    0    2
+single family tail2048             8    8   +4.91%   +8.20%    0    3
+single family tail512              8    8   +5.24%   -2.60%    0    0
+single family topics               6    6   -2.02%   -2.31%    0    0
+single find                      123  123   +1.10%   +1.40%    3   11
+single length short              123  123   +1.10%   +1.40%    3   11

@@ -1,0 +1,15 @@
+up large-all +10.03% +10.26% external/fr-long-case128/find_all_into
+
+large-all                        fix APIs      CPU     wall  low high
+single                           140  140   -1.19%   -1.02%    1    1
+single family case128             22   22   -0.45%   +0.01%    0    1
+single family case512             22   22   -0.23%   -0.02%    0    0
+single family head128             16   16   -0.85%   -3.08%    0    0
+single family head2048            16   16   -2.15%   -1.26%    0    0
+single family head512             16   16   -2.58%   -2.26%    1    0
+single family tail128             16   16   -0.96%   -0.73%    0    0
+single family tail2048            16   16   -2.11%   -1.09%    0    0
+single family tail512             16   16   -0.82%   -0.47%    0    0
+single find_all_into             140  140   -1.19%   -1.02%    1    1
+single length long                70   70   -0.68%   -0.76%    0    1
+single length medium              70   70   -1.71%   -1.29%    1    0

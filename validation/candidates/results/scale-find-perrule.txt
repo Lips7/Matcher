@@ -1,0 +1,11 @@
+up scale-find +15.49% +30.87% external/fa-480-distributed/find
+
+scale-find                       fix APIs      CPU     wall  low high
+single                            64   64   -0.03%   +0.88%    0    1
+single family distributed         16   16   +1.84%   +4.59%    0    1
+single family moderate            16   16   -0.86%   -0.73%    0    0
+single family popular             16   16   -0.59%   -1.89%    0    0
+single family small               16   16   -0.47%   +1.67%    0    0
+single find                       64   64   -0.03%   +0.88%    0    1
+single length 1536                32   32   -0.35%   -0.39%    0    0
+single length 480                 32   32   +0.29%   +2.16%    0    1

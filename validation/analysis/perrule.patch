@@ -1,0 +1,214 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 062fde80..312b61cf 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -10,6 +10,7 @@ pub(crate) struct Facts {
+     heads: Vec<usize>,
+     next: Vec<usize>,
+     pub(crate) masks: Option<Box<RuleBlocks>>,
++    pub(crate) range_owners: Box<[usize]>,
+ }
+ 
+ // Pack sixteen rules per word. In each four-bit field the low three
+@@ -163,11 +164,35 @@ impl Layout {
+             heads,
+             next,
+             masks: None,
++            range_owners: Box::default(),
+         }
+     }
+ }
+ 
+ impl Facts {
++    // For a complete joined scan, a fact with one use can update its
++    // rule directly. Accept up to two conditions. Alternatives of one
++    // condition all share the same lane, even across different patterns.
++    pub(super) fn prepare_range_owners(&mut self, rules: &[CompiledRule]) {
++        if self.terms.is_empty() || self.terms.len() != self.heads.len() {
++            return;
++        }
++        let mut owners = vec![usize::MAX; self.heads.len()];
++        for id in 0..rules.len() {
++            let terms = self.conditions(rules, id);
++            if terms.len() > 2 {
++                return;
++            }
++            for (lane, &fact) in terms.iter().enumerate() {
++                if owners[fact] != usize::MAX {
++                    return;
++                }
++                owners[fact] = 2 * id + lane;
++            }
++        }
++        self.range_owners = owners.into_boxed_slice();
++    }
++
+     pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
+         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
+             return;
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..fc164cb6 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -458,6 +458,7 @@ impl Compiled {
+             || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
+         {
+             facts.prepare_masks(&rules);
++            facts.prepare_range_owners(&rules);
+         }
+         let evaluation_plan = if literal_exists
+             && groups.iter().all(Group::single_literal_proof)
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60d46e3c..19b23899 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -231,10 +231,7 @@ impl Compiled {
+                     continue;
+                 }
+                 if positions {
+-                    scratch
+-                        .ranges
+-                        .entry_or_default(target.fact)
+-                        .add((span.start, span.end), span.end);
++                    scratch.joined_position(&self.facts.range_owners, target, &span);
+                 } else {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+@@ -306,7 +303,7 @@ impl Compiled {
+                     continue;
+                 }
+                 if positions {
+-                    scratch.record_position(target, &span);
++                    scratch.joined_position(&self.facts.range_owners, target, &span);
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+@@ -452,7 +449,8 @@ impl Compiled {
+                     }
+                     complete &= target.threshold == 1;
+                     if positions {
+-                        scratch.record_position(
++                        scratch.joined_position(
++                            &self.facts.range_owners,
+                             target,
+                             &(source.start + source_base..source.end + source_base),
+                         );
+@@ -744,12 +742,36 @@ impl Compiled {
+     ) {
+         // Joined and raw scans have no competing views. Keep the shared
+         // projection setup and its buffers in the multi-view path.
+-        scratch.ranges.clear();
++        let per_rule = !self.facts.range_owners.is_empty();
++        if per_rule {
++            scratch.rule_ranges.clear();
++        } else {
++            scratch.ranges.clear();
++        }
+         let goal = if ALL { Goal::Positions } else { Goal::First };
+-        if matches!(
+-            self.joined_proofs(text, scratch, goal),
+-            ControlFlow::Continue(false)
+-        ) {
++        let joined = self.joined_proofs(text, scratch, goal);
++        if per_rule {
++            debug_assert!(matches!(joined, ControlFlow::Continue(true)));
++            let rules = self.general_rules();
++            for (id, proof) in scratch.rule_ranges.iter() {
++                let rule = &rules[id];
++                // The second lane is either required or a veto. An unused
++                // lane stays absent, just like a veto that never fired.
++                let end = match (rule.positive, proof.ends) {
++                    (_, [usize::MAX, _]) => continue,
++                    (1, [a, usize::MAX]) => a,
++                    (2, [a, b]) if b != usize::MAX => a.max(b),
++                    _ => continue,
++                };
++                emit(Match {
++                    id: rule.id(),
++                    start: proof.first.0,
++                    end: end.max(proof.first.1),
++                });
++            }
++            return;
++        }
++        if matches!(joined, ControlFlow::Continue(false)) {
+             if let Some(group) = self.raw_expression() {
+                 let view = PositionView::Deferred(Cow::Borrowed(text));
+                 if self
+@@ -1049,6 +1071,30 @@ impl Scratch {
+         }
+     }
+ 
++    #[inline]
++    fn joined_position(&mut self, owners: &[usize], segment: &Evidence, source: &Range<usize>) {
++        if owners.is_empty() {
++            self.record_position(segment, source);
++            return;
++        }
++        let route = owners[segment.fact];
++        let lane = route % 2;
++        let proof = self.rule_ranges.entry_or_default(route / 2);
++        // A later alternative may start earlier, even after the count
++        // was reached. Only positives can supply the rule's start.
++        if !segment.negative {
++            proof.first = proof.first.min((source.start, source.end));
++        }
++        if segment.threshold == 1 {
++            proof.ends[lane] = proof.ends[lane].min(source.end);
++        } else if proof.counts[lane] < segment.threshold {
++            proof.counts[lane] += 1;
++            if proof.counts[lane] == segment.threshold {
++                proof.ends[lane] = source.end;
++            }
++        }
++    }
++
+     pub(super) fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+         // At threshold one each occurrence is a complete
+         // interval. Counts above one cannot span views.
+@@ -1075,6 +1121,25 @@ impl Scratch {
+     }
+ }
+ 
++// With one view per fact, the final end covers all required completions.
++// Take the earliest positive interval across both lanes, then extend it
++// once at emission, even when the minimum starts tie inside an expansion.
++pub(super) struct RuleRange {
++    first: (usize, usize),
++    ends: [usize; 2],
++    counts: [u32; 2],
++}
++
++impl Default for RuleRange {
++    fn default() -> Self {
++        Self {
++            first: (usize::MAX, usize::MAX),
++            ends: [usize::MAX; 2],
++            counts: [0; 2],
++        }
++    }
++}
++
+ // The earliest complete interval and earliest completion can belong to
+ // different views. Only the former may supply a conjunction's start.
+ pub(super) struct Bounds {
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..ce039108 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -1,6 +1,6 @@
+ use std::ops::{ControlFlow, Range};
+ 
+-use super::position::{Bounds, SegmentPosition};
++use super::position::{Bounds, RuleRange, SegmentPosition};
+ use crate::{
+     compiler::{Compiled, Group, LocalRuleIndex},
+     views::{CACHE_BYTES, ProjectionBuffer},
+@@ -251,6 +251,7 @@ pub(crate) struct Scratch {
+     pub(super) patterns: Bitmap,
+     pub(super) positions: Slots<SegmentPosition>,
+     pub(super) ranges: Slots<Bounds>,
++    pub(super) rule_ranges: Slots<RuleRange>,
+     routes: Vec<Count>,
+ }
+ 

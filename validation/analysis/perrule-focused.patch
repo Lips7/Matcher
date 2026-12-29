@@ -1,0 +1,60 @@
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index a943207b..66933dae 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -179,3 +179,55 @@ fn stable_spelling_can_finish_a_counted_veto_in_the_raw_scope() {
+         assert_eq!(c.search(&text, &mut scratch, None), result);
+     }
+ }
++
++fn perrule_positions(compiled: &mut Compiled, text: &str, fallback: bool) -> Vec<crate::Match> {
++    let owners = fallback.then(|| std::mem::take(&mut compiled.facts.range_owners));
++    let mut hits = Vec::new();
++    compiled.append_find_all(text, &mut hits);
++    if let Some(owners) = owners {
++        compiled.facts.range_owners = owners;
++    }
++    hits.sort_unstable_by_key(|hit| hit.id);
++    hits
++}
++
++#[test]
++fn perrule_positions_match_fallback_for_alternatives_guards_counts_and_ties() {
++    for with_required_a in [false, true] {
++        let raw = if with_required_a {
++            r"b|abbcdef{2,}&a"
++        } else {
++            r"b|abbcdef{2,}"
++        };
++        let mut compiled = Compiled::build(vec![
++            rule(11, Transform::NONE, raw),
++            rule(22, Transform::NORMALIZE, "s{2,2}"),
++        ])
++        .unwrap();
++        assert!(!compiled.facts.range_owners.is_empty());
++        for text in ["abbcdefß", "abbcdefßs", "abbcdefß!", "abbcdef ss", "bss"] {
++            let optimized = perrule_positions(&mut compiled, text, false);
++            let fallback = perrule_positions(&mut compiled, text, true);
++            assert_eq!(optimized, fallback, "required_a={with_required_a}, {text:?}");
++        }
++        let hits = perrule_positions(&mut compiled, "abbcdefß", false);
++        if with_required_a {
++            assert_eq!(hits, [crate::Match { id: 11, start: 0, end: 3 }, crate::Match { id: 22, start: 7, end: 9 }]);
++        } else {
++            assert_eq!(hits, [crate::Match { id: 11, start: 0, end: 7 }, crate::Match { id: 22, start: 7, end: 9 }]);
++        }
++    }
++
++    let mut guarded = Compiled::build(vec![
++        rule(9, Transform::NONE, r"\bß\b"),
++        rule(3, Transform::NORMALIZE, r"\bss\b"),
++    ])
++    .unwrap();
++    assert!(!guarded.facts.range_owners.is_empty());
++    for text in ["ß", "xß", "ßx", "ßß", "ss", "xss"] {
++        let optimized = perrule_positions(&mut guarded, text, false);
++        let fallback = perrule_positions(&mut guarded, text, true);
++        assert_eq!(optimized, fallback, "guarded/remapped {text:?}");
++    }
++    assert_eq!(guarded.find("ß"), Some(crate::Match { id: 3, start: 0, end: 2 }));
++}

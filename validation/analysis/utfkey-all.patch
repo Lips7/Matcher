@@ -1,0 +1,121 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index a102d069..c066921c 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -204,10 +204,32 @@ fn main() {
+     // For each transform, classify the UTF-8 lead byte and the top three
+     // payload bits of its successor. ASCII keys ignore the following byte.
+     let mut prefixes = [[0u8; 256]; u16::BITS as usize];
++    let mut pairs = [0u8; 4096];
++    let mut triples = Vec::<u64>::new();
+     for (code, &keys) in scalar_mask.iter().enumerate().filter(|&(_, m)| *m != 0) {
+         let ch = char::from_u32(code as u32).unwrap();
+         let mut bytes = [0; 4];
+         ch.encode_utf8(&mut bytes);
++        if keys & flags::NON_ASCII_NORMALIZE_KEY != 0 {
++            // UTF-8 leaders use the range 0xc0..=0xff, so six bits
++            // distinguish all leaders, including their encoded lengths.
++            // Reserve 0 for absent, 1 for exact and 2 for scalar lookup.
++            let [a, b, c, _] = bytes.map(|b| usize::from(b & 63));
++            let row = &mut pairs[(a << 6) | b];
++            if *row == 0 {
++                *row = match ch.len_utf8() {
++                    2 => 1,
++                    3 => u8::try_from(triples.len() + 3).map_or(2, |id| {
++                        triples.push(0);
++                        id
++                    }),
++                    _ => 2,
++                };
++            }
++            if *row >= 3 {
++                triples[usize::from(*row - 3)] |= 1 << c;
++            }
++        }
+         let class = if ch.is_ascii() {
+             u8::MAX
+         } else {
+@@ -219,6 +241,8 @@ fn main() {
+             }
+         }
+     }
++    fs::write(out.join("normalize_pairs.bin"), pairs).unwrap();
++    fs::write(out.join("normalize_triples.rs"), format!("&{triples:?}")).unwrap();
+     fs::write(out.join("transform_prefix.bin"), prefixes.as_flattened()).unwrap();
+     fs::write(
+         out.join("transform_scalar_mask.bin"),
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 4ef1b3a7..7ceb87b7 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -195,23 +195,37 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+ 
+ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+     let text = untested(text, bits);
++    if bits == super::flags::NON_ASCII_NORMALIZE_KEY {
++        changed_after_prefix::<true>(text, bits)
++    } else {
++        changed_after_prefix::<false>(text, bits)
++    }
++}
++
++fn changed_after_prefix<const NORMALIZE_ONLY: bool>(text: &str, bits: u16) -> Option<&str> {
+     let mut rest = text;
+-    if bits & ASCII_STAGES.bits() == 0 {
++    if NORMALIZE_ONLY || bits & ASCII_STAGES.bits() == 0 {
+         // For transforms that leave all ASCII untouched, only 11xxxxxx
+         // bytes can begin a key. Decode across word boundaries in the
+         // original string, then skip any already visited continuation.
+         let mut offset = 0;
+         for bytes in text.as_bytes().as_chunks::<8>().0 {
+             let word = u64::from_le_bytes(*bytes);
+-            let leads = word & (word << 1) & 0x8080_8080_8080_8080;
+-            if leads != 0 {
+-                if !leads.is_power_of_two() {
+-                    break;
+-                }
++            let mut leads = word & (word << 1) & 0x8080_8080_8080_8080;
++            if !NORMALIZE_ONLY && leads != 0 && !leads.is_power_of_two() {
++                break;
++            }
++            while leads != 0 {
+                 let i = offset + leads.trailing_zeros() as usize / 8;
+-                if scalar_mask(text[i..].chars().next().unwrap()) & bits != 0 {
++                let found = if NORMALIZE_ONLY {
++                    non_ascii_normalization_key(text, i)
++                } else {
++                    scalar_mask(text[i..].chars().next().unwrap()) & bits != 0
++                };
++                if found {
+                     return Some(&text[i..]);
+                 }
++                leads &= leads - 1;
+             }
+             offset += 8;
+         }
+@@ -226,6 +240,25 @@ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+     }
+ }
+ 
++// The caller located a non-ASCII leader in valid UTF-8. Its second byte
++// always exists, even when it belongs to the next word. Only three-byte
++// prefixes can select a bitmap. Longer keys need an exact scalar check.
++fn non_ascii_normalization_key(text: &str, i: usize) -> bool {
++    const PAIRS: &[u8; 4096] = include_bytes!(concat!(env!("OUT_DIR"), "/normalize_pairs.bin"));
++    const TRIPLES: &[u64] = include!(concat!(env!("OUT_DIR"), "/normalize_triples.rs"));
++    let bytes = text.as_bytes();
++    let pair = (usize::from(bytes[i] & 63) << 6) | usize::from(bytes[i + 1] & 63);
++    match PAIRS[pair] {
++        0 => false,
++        1 => true,
++        2 => {
++            scalar_mask(text[i..].chars().next().unwrap()) & super::flags::NON_ASCII_NORMALIZE_KEY
++                != 0
++        }
++        row => TRIPLES[usize::from(row - 3)] & (1 << (bytes[i + 2] & 63)) != 0,
++    }
++}
++
+ // Scalar folds and projected edits consume the same ordered mappings.
+ pub(super) fn fold_into(
+     text: &str,

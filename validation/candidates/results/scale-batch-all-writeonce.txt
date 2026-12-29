@@ -1,0 +1,10 @@
+
+scale-batch-all                  fix APIs      CPU     wall  low high
+batch                             64   64   +0.42%   +0.32%    0    0
+batch batch_find_all              64   64   +0.42%   +0.32%    0    0
+batch family distributed          16   16   +0.41%   +0.32%    0    0
+batch family moderate             16   16   +0.52%   -0.30%    0    0
+batch family popular              16   16   -0.17%   +0.03%    0    0
+batch family small                16   16   +0.95%   +1.22%    0    0
+batch length 1536                 32   32   +0.73%   +0.49%    0    0
+batch length 480                  32   32   +0.12%   +0.14%    0    0

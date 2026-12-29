@@ -1,0 +1,32 @@
+up blind-all +8.50% +10.49% external/en-medium-blind-counted16/find_all_into
+up blind-all +9.40% +9.53% external/en-medium-blind-guarded128/find_all_into
+up blind-all +5.87% +14.83% external/de-medium-blind-guarded56/find_all_into
+up blind-all +9.51% +9.54% external/de-short-blind-plain56/find_all_into
+up blind-all +7.10% +8.05% external/en-short-blind-plain128/find_all_into
+up blind-all +7.35% +19.60% external/en-short-blind-guarded128/find_all_into
+up blind-all +6.83% +6.66% external/es-medium-blind-plain16/find_all_into
+up blind-all +7.59% +26.02% external/en-medium-blind-counted56/find_all_into
+up blind-all +7.81% +8.03% external/es-medium-blind-plain128/find_all_into
+up blind-all +9.28% +9.58% external/en-medium-blind-guarded56/find_all_into
+up blind-all +7.97% +7.97% external/en-short-blind-counted56/find_all_into
+up blind-all +16.31% +14.76% external/en-medium-blind-plain16/find_all_into
+up blind-all +9.56% +12.59% external/en-medium-blind-plain56/find_all_into
+up blind-all +5.23% +9.04% external/de-short-blind-counted128/find_all_into
+
+blind-all                        fix APIs      CPU     wall  low high
+single                            72   72   +4.40%   +2.06%    0   14
+single family blind-counted128     6    6   +4.12%   +6.08%    0    1
+single family blind-counted16      6    6   +2.23%   -4.13%    0    1
+single family blind-counted56      6    6   +6.38%   +8.49%    0    2
+single family blind-folded128      6    6   +2.29%   -5.58%    0    0
+single family blind-folded16       6    6   +2.10%   -1.70%    0    0
+single family blind-folded56       6    6   +3.63%   -0.44%    0    0
+single family blind-guarded128     6    6   +4.87%   +5.50%    0    2
+single family blind-guarded16      6    6   +4.54%   -1.32%    0    0
+single family blind-guarded56      6    6   +3.84%   +5.87%    0    2
+single family blind-plain128       6    6   +7.38%   +5.12%    0    2
+single family blind-plain16        6    6   +4.83%   +1.86%    0    2
+single family blind-plain56        6    6   +6.79%   +6.20%    0    2
+single find_all_into              72   72   +4.40%   +2.06%    0   14
+single length medium              36   36   +5.31%   +1.69%    0    9
+single length short               36   36   +3.50%   +2.44%    0    5

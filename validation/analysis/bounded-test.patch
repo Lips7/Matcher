@@ -1,0 +1,67 @@
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index a943207b..0f1d6a18 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -179,3 +179,62 @@ fn stable_spelling_can_finish_a_counted_veto_in_the_raw_scope() {
+         assert_eq!(c.search(&text, &mut scratch, None), result);
+     }
+ }
++
++fn build_alternating(n: usize, id_base: u32, expression: impl Fn(usize) -> String) -> Compiled {
++    let expressions = (0..n).map(expression).collect::<Vec<_>>();
++    let rules = expressions
++        .iter()
++        .enumerate()
++        .map(|(i, text)| {
++            let transform = if i % 2 == 0 { Transform::NONE } else { Transform::NORMALIZE };
++            rule(id_base + i as u32, transform, text)
++        })
++        .collect();
++    Compiled::build(rules).unwrap()
++}
++
++// Keep the fact-mask plan when a shared fact spans at most the configured
++// number of 16-rule mask blocks, then fall back when it crosses that boundary.
++#[test]
++fn shared_fact_block_cutoff_preserves_veto_and_required_semantics() {
++    const RULES_PER_BLOCK: usize = 16;
++    const MAX_SHARED_BLOCKS: usize = 8;
++    let at_cutoff = RULES_PER_BLOCK * MAX_SHARED_BLOCKS;
++    let just_over = at_cutoff + 1;
++
++    for (n, enabled) in [(at_cutoff, true), (just_over, false)] {
++        let veto = build_alternating(n, 10_000, |i| format!(r"key{i:03}~\bstop\b"));
++        assert!(veto.joint_fold().is_some(), "shared veto, {n} rules");
++        assert_eq!(veto.facts.masks.is_some(), enabled, "shared veto, {n} rules");
++        check_ids(&veto, "key000", &[10_000]);
++        check_ids(&veto, "key000 stop", &[]);
++        check_ids(&veto, "key000 unstoppable", &[10_000]);
++
++        let required = build_alternating(n, 20_000, |i| format!(r"\bcommon\b&key{i:03}"));
++        assert!(required.joint_fold().is_some(), "common required term, {n} rules");
++        assert_eq!(
++            required.facts.masks.is_some(),
++            enabled,
++            "common required term, {n} rules"
++        );
++        check_ids(&required, "common", &[]);
++        check_ids(&required, "common key000", &[20_000]);
++        check_ids(&required, "key000", &[]);
++    }
++}
++
++#[test]
++fn unique_keys_keep_fact_masks_enabled_past_the_shared_fanout_cutoff() {
++    const RULES_PER_BLOCK: usize = 16;
++    const MAX_SHARED_BLOCKS: usize = 8;
++    let n = RULES_PER_BLOCK * MAX_SHARED_BLOCKS * 4;
++    let compiled = build_alternating(n, 30_000, |i| {
++        format!(r"\bleft{i:03}\b&right{i:03}")
++    });
++    assert!(
++        compiled.joint_fold().is_some() || compiled.combined_index().is_some(),
++        "unique-key rule plan"
++    );
++    assert!(compiled.facts.masks.is_some(), "all keys are unique");
++    check_ids(&compiled, r"left511 right511", &[30_511]);
++}

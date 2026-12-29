@@ -1,0 +1,17 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/bounded-check/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 1m 32s
+     Running unittests src/lib.rs (/workspace/scratch/qa-extra-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test query::evaluate::tests::shared_fact_block_cutoff_preserves_veto_and_required_semantics ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 294 filtered out; finished in 0.08s
+
+    Finished `test` profile [unoptimized] target(s) in 0.77s
+     Running unittests src/lib.rs (/workspace/scratch/qa-extra-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test query::evaluate::tests::unique_keys_keep_fact_masks_enabled_past_the_shared_fanout_cutoff ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 294 filtered out; finished in 0.11s
+

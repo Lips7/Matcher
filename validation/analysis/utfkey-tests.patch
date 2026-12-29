@@ -1,0 +1,49 @@
+diff --git a/matcher_rs/tests/unit/views/mapping.rs b/matcher_rs/tests/unit/views/mapping.rs
+index 0c1327e2..9f618267 100644
+--- a/matcher_rs/tests/unit/views/mapping.rs
++++ b/matcher_rs/tests/unit/views/mapping.rs
+@@ -455,3 +455,44 @@ fn transform_masks_match_scalar_checks_at_word_and_vector_boundaries() {
+         }
+     }
+ }
++
++#[test]
++fn first_non_ascii_normalization_key_crosses_a_dense_word() {
++    use crate::views::flags::NON_ASCII_NORMALIZE_KEY;
++
++    // The fourth leader starts at byte seven, so all its continuation
++    // bytes are outside the word that selected it.
++    let mut input = String::from("πππA");
++    let split = input.len();
++    for ch in '\0'..=char::MAX {
++        input.push(ch);
++        let key = !ch.is_ascii() && lookup_safe(&NORMALIZE, ch as usize).is_some();
++        assert_eq!(
++            changed_suffix(&input, NON_ASCII_NORMALIZE_KEY),
++            key.then_some(&input[split..]),
++            "{ch:?}"
++        );
++        input.truncate(split);
++    }
++}
++
++#[test]
++fn dense_unmapped_prefix_keeps_the_earliest_normalization_key() {
++    use crate::views::flags::NON_ASCII_NORMALIZE_KEY;
++
++    // The first two scalars share UTF-8 prefixes with ﬃ and 𝕒.
++    for words in [1, 2, 8, 16, 32] {
++        let prefix = "\u{fb07}\u{1d545}A".repeat(words);
++        for pad in 0..8 {
++            for tail in ["", "ß𝕒", "ﬃß", "𝕒ﬃ"] {
++                let input = format!("{prefix}{}{tail}", "A".repeat(pad));
++                let start = input
++                    .find(|c: char| !c.is_ascii() && lookup_safe(&NORMALIZE, c as usize).is_some());
++                assert_eq!(
++                    changed_suffix(&input, NON_ASCII_NORMALIZE_KEY),
++                    start.map(|i| &input[i..])
++                );
++            }
++        }
++    }
++}

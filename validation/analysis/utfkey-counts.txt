@@ -1,0 +1,9 @@
+non_ascii_keys leaders 3_byte_rows 4_byte_rows
+6406 28 101 8
+panel length docs ascii leaders coarse pair key_docs
+ordinary short 762 420 628 51 33 29
+ordinary medium 450 135 1872 83 46 45
+novel short 1338 449 2142 679 262 252
+novel medium 825 135 5643 1220 235 232
+natural short 922 0 17757 5714 1934 284
+natural medium 600 0 61444 16476 4816 224

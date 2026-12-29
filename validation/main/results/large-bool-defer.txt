@@ -1,0 +1,21 @@
+up large-bool +8.96% +9.05% external/ko-medium-head512/is_match
+up large-bool +7.32% +7.33% external/hi-medium-tail2048/is_match
+up large-bool +9.64% +9.62% external/hi-medium-tail512/is_match
+up large-bool +8.75% +8.72% external/he-medium-head128/is_match
+up large-bool +10.43% +10.64% external/ko-medium-head128/is_match
+up large-bool +10.91% +10.91% external/hi-long-tail128/is_match
+up large-bool +8.73% +8.50% external/he-medium-head512/is_match
+
+large-bool                       fix APIs      CPU     wall  low high
+single                           140  140   +1.66%   +1.49%    2    7
+single family case128             22   22   +0.78%   +0.35%    0    0
+single family case512             22   22   -0.01%   -0.01%    0    0
+single family head128             16   16   +4.11%   +3.60%    0    2
+single family head2048            16   16   +2.22%   +2.54%    0    0
+single family head512             16   16   +3.67%   +3.67%    0    2
+single family tail128             16   16   +1.28%   +1.07%    0    1
+single family tail2048            16   16   +1.14%   +0.96%    1    1
+single family tail512             16   16   +1.13%   +0.83%    1    1
+single is_match                  140  140   +1.66%   +1.49%    2    7
+single length long                70   70   +1.79%   +1.57%    0    1
+single length medium              70   70   +1.53%   +1.41%    2    6

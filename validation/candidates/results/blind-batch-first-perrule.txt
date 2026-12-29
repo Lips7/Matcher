@@ -1,0 +1,27 @@
+up blind-batch-first +12.08% +12.33% external/en-medium-blind-counted16/batch_find
+up blind-batch-first +7.97% +7.38% external/es-short-blind-plain128/batch_find
+up blind-batch-first +12.70% +18.89% external/de-medium-blind-counted16/batch_find
+up blind-batch-first +6.47% +5.93% external/es-medium-blind-guarded56/batch_find
+up blind-batch-first +13.56% +13.20% external/en-medium-blind-plain128/batch_find
+up blind-batch-first +12.98% +23.58% external/en-medium-blind-guarded56/batch_find
+up blind-batch-first +14.88% +15.77% external/en-medium-blind-plain16/batch_find
+up blind-batch-first +11.51% +11.54% external/en-medium-blind-plain56/batch_find
+up blind-batch-first +7.59% +9.74% external/es-medium-blind-guarded128/batch_find
+
+blind-batch-first                fix APIs      CPU     wall  low high
+batch                             72   72   +3.94%   +5.37%    0    9
+batch batch_find                  72   72   +3.94%   +5.37%    0    9
+batch family blind-counted128      6    6   +4.33%   +9.40%    0    0
+batch family blind-counted16       6    6   +6.19%   +9.81%    0    2
+batch family blind-counted56       6    6   +1.83%   +6.57%    0    0
+batch family blind-folded128       6    6   -2.23%   -3.42%    0    0
+batch family blind-folded16        6    6   +1.43%   +0.56%    0    0
+batch family blind-folded56        6    6   +0.91%   +1.15%    0    0
+batch family blind-guarded128      6    6   +7.99%   +7.71%    0    1
+batch family blind-guarded16       6    6   +4.30%   +8.53%    0    0
+batch family blind-guarded56       6    6   +5.25%   +6.08%    0    2
+batch family blind-plain128        6    6   +8.30%   +2.07%    0    2
+batch family blind-plain16         6    6   +4.67%   +6.01%    0    1
+batch family blind-plain56         6    6   +4.85%  +11.00%    0    1
+batch length medium               36   36   +5.47%   +7.32%    0    8
+batch length short                36   36   +2.44%   +3.45%    0    1

@@ -1,0 +1,11 @@
+up scale-ids +4.24% +4.61% external/hy-480-small/match_ids_into
+
+scale-ids                        fix APIs      CPU     wall  low high
+single                            64   64   -6.24%   -5.74%   15    1
+single family distributed         16   16   -5.60%   -5.13%    4    0
+single family moderate            16   16  -13.51%  -13.25%    6    0
+single family popular             16   16   +1.45%   +1.62%    0    0
+single family small               16   16   -6.71%   -5.60%    5    1
+single length 1536                32   32   -5.54%   -4.87%    5    0
+single length 480                 32   32   -6.94%   -6.60%   10    1
+single match_ids_into             64   64   -6.24%   -5.74%   15    1

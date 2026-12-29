@@ -1,0 +1,21 @@
+up blend-keys-all +8.83% +10.43% external/he-short-tail128/find_all_into
+
+blend-keys-all                   fix APIs      CPU     wall  low high
+single                           123  123   -0.51%   -0.42%    0    1
+single family case128             11   11   -1.26%   -2.11%    0    0
+single family case24              11   11   +0.25%   +0.40%    0    0
+single family case512             11   11   -1.07%   -1.09%    0    0
+single family choices              6    6   -0.93%   -0.57%    0    0
+single family exceptions           6    6   -0.57%   +0.05%    0    0
+single family head128              8    8   +0.11%   +0.51%    0    0
+single family head2048             8    8   -0.75%   -1.10%    0    0
+single family head512              8    8   -3.96%   -3.95%    0    0
+single family localized            6    6   +0.97%   -0.59%    0    0
+single family mixed                9    9   -0.43%   -0.45%    0    0
+single family mixed-small          9    9   -0.29%   -0.23%    0    0
+single family tail128              8    8   +2.52%   +2.86%    0    1
+single family tail2048             8    8   -1.05%   +1.64%    0    0
+single family tail512              8    8   +0.00%   +0.41%    0    0
+single family topics               6    6   -0.77%   -1.67%    0    0
+single find_all_into             123  123   -0.51%   -0.42%    0    1
+single length short              123  123   -0.51%   -0.42%    0    1

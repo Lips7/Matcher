@@ -1,0 +1,4 @@
+panel length cases full retained rows no_trigger no_term extra_negative multiple_checks
+natural-head medium 24 21175 21168 - - - - -
+western medium 18 2700 1840 1350 43 19 24 1089
+western short 18 2700 1840 2286 945 777 168 534

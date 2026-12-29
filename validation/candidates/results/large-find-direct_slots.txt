@@ -1,0 +1,25 @@
+up large-find +10.85% +10.90% external/hi-long-tail512/find
+up large-find +9.59% +10.51% external/ja-medium-head128/find
+up large-find +18.48% +18.48% external/ja-long-tail128/find
+up large-find +10.99% +16.62% external/ja-long-head128/find
+up large-find +12.69% +12.66% external/hi-medium-head128/find
+up large-find +25.56% +25.64% external/hi-long-head128/find
+up large-find +9.00% +9.17% external/hi-long-tail2048/find
+up large-find +10.01% +19.13% external/ja-medium-tail512/find
+up large-find +15.96% +21.72% external/ja-long-tail512/find
+up large-find +14.64% +13.14% external/hi-long-head2048/find
+up large-find +12.94% +13.08% external/ja-long-head512/find
+
+large-find                       fix APIs      CPU     wall  low high
+single                           140  140   +1.36%   +1.55%    1   11
+single family case128             22   22   -1.03%   +0.19%    1    0
+single family case512             22   22   -0.57%   -0.59%    0    0
+single family head128             16   16   +3.63%   +3.36%    0    4
+single family head2048            16   16   +1.03%   -0.90%    0    1
+single family head512             16   16   +1.33%   +1.50%    0    1
+single family tail128             16   16   +3.50%   +5.42%    0    1
+single family tail2048            16   16   +2.23%   +2.23%    0    1
+single family tail512             16   16   +2.52%   +2.67%    0    3
+single find                      140  140   +1.36%   +1.55%    1   11
+single length long                70   70   +2.13%   +2.41%    0    8
+single length medium              70   70   +0.60%   +0.70%    1    3

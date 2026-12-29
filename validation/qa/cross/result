@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 4c093421)
+HEAD is now at 4c093421 Bound first-hit work for shared conditions by counting distinct rule blocks
+[2026-12-29T17:30:13Z] arm SHA=4c093421d039a4579ff6eacf12de196e2c031ffe
+passed=187 failed=0 ignored=0
+[2026-12-29T17:37:07Z] wasm-simd SHA=4c093421d039a4579ff6eacf12de196e2c031ffe RUSTFLAGS=-C target-feature=+simd128
+passed=290 failed=0 ignored=1
+[2026-12-29T17:37:43Z] wasm-scalar SHA=4c093421d039a4579ff6eacf12de196e2c031ffe RUSTFLAGS=-C target-feature=-simd128
+passed=290 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 4c093421d039a4579ff6eacf12de196e2c031ffe; logs: /workspace/scratch/research/meter/logs/4c093421

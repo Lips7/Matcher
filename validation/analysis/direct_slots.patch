@@ -1,0 +1,98 @@
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..beb29319 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -420,52 +420,69 @@ impl Bitmap {
+     }
+ }
+ 
+-// A sparse set. Only the active entries own values. Clearing the entries
+-// invalidates every old index because lookup also checks the stored ID.
++// Branch once per proof on whether it belongs to this document.
++// Direct addressing removes the sparse-to-dense dependency for conjunctions.
+ #[derive(Default)]
+ pub(super) struct Slots<T> {
+-    index: Vec<usize>,
+-    entries: Vec<(usize, T)>,
++    values: Vec<(usize, T)>,
++    touched: Vec<usize>,
++    generation: usize,
+ }
+ 
+ impl<T: Default> Slots<T> {
++    fn retire(&mut self) {
++        self.generation = self.generation.wrapping_add(1);
++        if self.generation == 0 {
++            self.values.clear();
++        }
++    }
++
+     pub(super) fn clear(&mut self) {
+-        self.entries.clear();
++        self.retire();
++        self.touched.clear();
+     }
+ 
+     #[cfg(test)]
+     pub(super) fn is_empty(&self) -> bool {
+-        self.entries.is_empty()
+-    }
+-
+-    fn slot(&self, id: usize) -> Option<usize> {
+-        let at = *self.index.get(id)?;
+-        (self.entries.get(at)?.0 == id).then_some(at)
++        self.touched.is_empty()
+     }
+ 
+     pub(super) fn get(&self, id: usize) -> Option<&T> {
+-        self.slot(id).map(|at| &self.entries[at].1)
++        let (epoch, item) = self.values.get(id)?;
++        (*epoch == self.generation).then_some(item)
+     }
+ 
++    #[inline]
+     pub(super) fn entry_or_default(&mut self, id: usize) -> &mut T {
+-        let at = self.slot(id).unwrap_or_else(|| {
+-            if id >= self.index.len() {
+-                self.index.resize(id + 1, usize::MAX);
+-            }
+-            let at = self.entries.len();
+-            self.index[id] = at;
+-            self.entries.push((id, T::default()));
+-            at
+-        });
+-        &mut self.entries[at].1
++        if id >= self.values.len() {
++            self.values
++                .resize_with(id + 1, || (self.generation.wrapping_sub(1), T::default()));
++        }
++        let e = &mut self.values[id];
++        if e.0 != self.generation {
++            e.0 = self.generation;
++            self.touched.push(id);
++            e.1 = T::default();
++        }
++        &mut e.1
+     }
+ 
+     pub(super) fn drain(&mut self) -> impl Iterator<Item = (usize, T)> + '_ {
+-        self.entries.drain(..)
++        // Retire ahead of the next query, even if iteration is cut short.
++        let generation = self.generation;
++        self.generation = generation.wrapping_add(1);
++        if self.generation == 0 {
++            for e in &mut self.values {
++                e.0 = generation;
++            }
++        }
++        self.touched
++            .drain(..)
++            .map(|id| (id, std::mem::take(&mut self.values[id].1)))
+     }
+ 
+     pub(super) fn iter(&self) -> impl Iterator<Item = (usize, &T)> + '_ {
+-        self.entries.iter().map(|(id, value)| (*id, value))
++        self.touched.iter().map(|&id| (id, &self.values[id].1))
+     }
+ }
+ 

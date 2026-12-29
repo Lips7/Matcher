@@ -1,0 +1,43 @@
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 4ef1b3a7..723964d1 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -195,23 +195,32 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+ 
+ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+     let text = untested(text, bits);
++    if bits == super::flags::NON_ASCII_NORMALIZE_KEY {
++        changed_after_prefix::<true>(text, bits)
++    } else {
++        changed_after_prefix::<false>(text, bits)
++    }
++}
++
++fn changed_after_prefix<const NORMALIZE_ONLY: bool>(text: &str, bits: u16) -> Option<&str> {
+     let mut rest = text;
+-    if bits & ASCII_STAGES.bits() == 0 {
++    if NORMALIZE_ONLY || bits & ASCII_STAGES.bits() == 0 {
+         // For transforms that leave all ASCII untouched, only 11xxxxxx
+         // bytes can begin a key. Decode across word boundaries in the
+         // original string, then skip any already visited continuation.
+         let mut offset = 0;
+         for bytes in text.as_bytes().as_chunks::<8>().0 {
+             let word = u64::from_le_bytes(*bytes);
+-            let leads = word & (word << 1) & 0x8080_8080_8080_8080;
+-            if leads != 0 {
+-                if !leads.is_power_of_two() {
+-                    break;
+-                }
++            let mut leads = word & (word << 1) & 0x8080_8080_8080_8080;
++            if !NORMALIZE_ONLY && leads != 0 && !leads.is_power_of_two() {
++                break;
++            }
++            while leads != 0 {
+                 let i = offset + leads.trailing_zeros() as usize / 8;
+                 if scalar_mask(text[i..].chars().next().unwrap()) & bits != 0 {
+                     return Some(&text[i..]);
+                 }
++                leads &= leads - 1;
+             }
+             offset += 8;
+         }

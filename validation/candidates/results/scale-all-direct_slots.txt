@@ -1,0 +1,16 @@
+up scale-all +8.04% +20.50% external/ta-480-moderate/find_all_into
+up scale-all +9.97% +56.77% external/ta-1536-moderate/find_all_into
+up scale-all +14.93% +16.18% external/ta-1536-distributed/find_all_into
+up scale-all +14.54% +60.16% external/ta-1536-small/find_all_into
+up scale-all +6.60% +39.11% external/ur-1536-moderate/find_all_into
+up scale-all +12.37% +29.82% external/mr-480-small/find_all_into
+
+scale-all                        fix APIs      CPU     wall  low high
+single                            64   64   +1.90%   +7.19%    0    6
+single family distributed         16   16   +1.50%   +5.60%    0    1
+single family moderate            16   16   +3.27%  +11.31%    0    3
+single family popular             16   16   -0.02%   +1.38%    0    0
+single family small               16   16   +2.89%  +10.77%    0    2
+single find_all_into              64   64   +1.90%   +7.19%    0    6
+single length 1536                32   32   +2.72%   +7.37%    0    4
+single length 480                 32   32   +1.09%   +7.01%    0    2

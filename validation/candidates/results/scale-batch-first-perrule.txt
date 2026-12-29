@@ -1,0 +1,11 @@
+up scale-batch-first +7.63% +10.52% external/ka-1536-moderate/batch_find
+
+scale-batch-first                fix APIs      CPU     wall  low high
+batch                             64   64   +0.57%   +1.32%    0    1
+batch batch_find                  64   64   +0.57%   +1.32%    0    1
+batch family distributed          16   16   -0.59%   +2.55%    0    0
+batch family moderate             16   16   +2.06%   -0.54%    0    1
+batch family popular              16   16   +1.47%   +2.51%    0    0
+batch family small                16   16   -0.64%   +0.79%    0    0
+batch length 1536                 32   32   +1.38%   +2.16%    0    1
+batch length 480                  32   32   -0.24%   +0.48%    0    0

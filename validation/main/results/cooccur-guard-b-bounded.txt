@@ -1,0 +1,10 @@
+
+cooccur-guard-b                  fix APIs      CPU     wall  low high
+batch                             23   69   -1.13%   -0.90%    1    0
+batch batch_find_all              23   23   -0.65%   -0.22%    0    0
+batch batch_is_match              23   23   +0.54%   +1.06%    0    0
+batch batch_match_ids             23   23   -3.25%   -3.48%    1    0
+batch family blended              23   69   -1.13%   -0.90%    1    0
+batch length 1536                  8   24   -0.84%   -1.11%    1    0
+batch length 480                   8   24   -1.78%   -1.06%    0    0
+batch length 5120                  7   21   -0.73%   -0.48%    0    0

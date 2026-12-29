@@ -1,0 +1,18 @@
+up scale-batch-first +19.35% +52.17% external/mr-1536-moderate/batch_find
+up scale-batch-first +10.67% +23.66% external/ta-480-small/batch_find
+up scale-batch-first +7.20% +7.15% external/ta-480-moderate/batch_find
+up scale-batch-first +11.45% +11.57% external/ta-480-distributed/batch_find
+up scale-batch-first +10.24% +10.10% external/mr-1536-distributed/batch_find
+up scale-batch-first +9.31% +22.67% external/ta-1536-distributed/batch_find
+up scale-batch-first +21.52% +20.59% external/mr-1536-small/batch_find
+up scale-batch-first +9.61% +21.53% external/mr-480-distributed/batch_find
+
+scale-batch-first                fix APIs      CPU     wall  low high
+batch                             64   64   +1.68%   +2.74%    3    8
+batch batch_find                  64   64   +1.68%   +2.74%    3    8
+batch family distributed          16   16   +2.17%   +8.10%    1    4
+batch family moderate             16   16   +3.55%   +1.11%    0    2
+batch family popular              16   16   -1.24%   -1.70%    1    0
+batch family small                16   16   +2.30%   +3.71%    1    2
+batch length 1536                 32   32   +1.65%   +3.04%    2    4
+batch length 480                  32   32   +1.70%   +2.44%    1    4

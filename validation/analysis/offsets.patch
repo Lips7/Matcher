@@ -1,0 +1,64 @@
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..58ef3955 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -420,16 +420,29 @@ impl Bitmap {
+     }
+ }
+ 
+-// A sparse set. Only the active entries own values. Clearing the entries
+-// invalidates every old index because lookup also checks the stored ID.
++// Address a dense list in a monotonically advancing window. One index
++// read establishes membership even when a stale slot was reused. Only
++// the active entries own values.
+ #[derive(Default)]
+ pub(super) struct Slots<T> {
++    base: usize,
+     index: Vec<usize>,
+     entries: Vec<(usize, T)>,
+ }
+ 
+ impl<T: Default> Slots<T> {
++    fn retire(&mut self) {
++        // Each entry holds at least a usize, so even an allocation at
++        // Rust's size limit cannot overflow a base below isize::MAX.
++        self.base += self.entries.len();
++        if self.base >= isize::MAX as usize {
++            self.index.fill(usize::MAX);
++            self.base = 0;
++        }
++    }
++
+     pub(super) fn clear(&mut self) {
++        self.retire();
+         self.entries.clear();
+     }
+ 
+@@ -439,8 +452,8 @@ impl<T: Default> Slots<T> {
+     }
+ 
+     fn slot(&self, id: usize) -> Option<usize> {
+-        let at = *self.index.get(id)?;
+-        (self.entries.get(at)?.0 == id).then_some(at)
++        let at = self.index.get(id)?.wrapping_sub(self.base);
++        (at < self.entries.len()).then_some(at)
+     }
+ 
+     pub(super) fn get(&self, id: usize) -> Option<&T> {
+@@ -453,7 +466,7 @@ impl<T: Default> Slots<T> {
+                 self.index.resize(id + 1, usize::MAX);
+             }
+             let at = self.entries.len();
+-            self.index[id] = at;
++            self.index[id] = self.base + at;
+             self.entries.push((id, T::default()));
+             at
+         });
+@@ -461,6 +474,7 @@ impl<T: Default> Slots<T> {
+     }
+ 
+     pub(super) fn drain(&mut self) -> impl Iterator<Item = (usize, T)> + '_ {
++        self.retire();
+         self.entries.drain(..)
+     }
+ 

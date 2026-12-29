@@ -1,0 +1,55 @@
+label               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+bounded
+blind               single  72   72  -9.09%  -9.35%  -9.23%  -9.48%  -9.11%  -9.35%  45   0 12.8% external/de-medium-blind-guarded128
+blind               batch   72   72  -8.66%  -8.34%  -8.52%  -8.20%  -8.50%  -8.11%  41   0  5.4% external/de-medium-blind-plain128
+blind small         single  48   48  -8.50%  -8.65%  -8.10%  -8.26%  -8.07%  -8.21%  28   0  6.7% external/de-medium-blind-guarded56
+blind small         batch   48   48  -8.35%  -7.78%  -7.53%  -7.32%  -7.64%  -7.18%  24   0  7.3% external/de-medium-blind-counted56
+blind large         single  24   24 -10.24% -10.73% -10.27% -10.63% -10.11% -10.45%  17   0 24.6% external/de-medium-blind-guarded128
+blind large         batch   24   24  -9.26%  -9.43%  -9.63%  -9.19%  -9.48%  -9.16%  17   0 11.4% external/de-medium-blind-plain128
+scale               single  64   64  -6.14%  -6.21%  -4.05%  -4.22%  -3.79%  -3.91%  20   0  4.8% external/uk-1536-popular
+scale               batch   64   64  -5.80%  -6.47%  -4.18%  -4.96%  -3.90%  -3.83%  12   0  5.5% external/bg-1536-popular
+scale small         single  32   32 -10.24% -10.02%  -8.30%  -8.39%  -8.05%  -7.81%  14   0  7.8% external/hy-1536-moderate
+scale small         batch   32   32  -9.42% -10.54%  -8.61%  -9.49%  -7.97%  -8.96%  10   0  8.3% external/bg-1536-moderate
+scale large         single  32   32  -1.86%  -2.23%  -0.17%  -0.36%  +0.14%  -0.29%   6   0  9.2% external/uk-1536-popular
+scale large         batch   32   32  -2.04%  -2.20%  -0.12%  -1.07%  -0.15%  +0.76%   2   0 10.5% external/bg-1536-popular
+ID union            single 136  136  -7.71%  -7.88%  -4.82%  -5.00%  -5.97%  -6.14%  65   0  4.1% external/uk-1536-popular
+ID union            batch  136  136  -7.33%  -7.46%  -4.77%  -5.38%  -5.71%  -5.47%  53   0  4.7% external/bg-1536-popular
+share               single   9    9  -5.24%  -6.00%  -3.23%  -2.92%  -3.23%  -2.92%   4   0 25.8% external/de-short-share-512
+share               batch    9    9  -6.94%  -8.09%  -4.16%  -5.42%  -4.16%  -5.42%   5   0 22.4% external/de-short-share-512
+All ID              single 145  145  -7.56%  -7.77%  -4.81%  -4.98%  -5.89%  -6.04%  69   0  4.1% external/uk-1536-popular
+All ID              batch  145  145  -7.30%  -7.50%  -4.77%  -5.38%  -5.66%  -5.47%  58   0  4.7% external/bg-1536-popular
+other               single  72  144  +0.58%  +0.11%  +0.56%  +0.13%  +0.56%  +0.17%   0   0  5.6% external/de-medium-blind-counted128
+cooccur-guard       single  23   23  -4.00%  -3.93%  -3.27%  -3.31%  -3.30%  -3.21%   0   0 12.3% external/bg-5120-blended
+cooccur-guard-b     batch   23   23  -3.25%  -3.48%  -2.87%  -2.56%  -3.12%  -2.78%   1   0 13.4% external/fa-5120-blended
+large-ids           single 140  140  -4.93%  -5.04%  -4.46%  -4.96%  -4.94%  -5.52%  14   0  4.0% external/ar-long-head2048
+large-ids           batch  140  140  -4.69%  -4.53%  -5.18%  -5.11%  -5.08%  -4.98%  11   0  4.1% external/ru-long-head2048
+large-bool          single 140  140  +0.65%  +0.73%  +1.02%  +0.78%  +0.92%  +0.98%   2   1  6.6% external/el-long-tail512
+blend-match_ids_into single 123  123  -5.86%  -5.85%  -5.40%  -5.80%  -5.34%  -5.77%  33   0  2.6% external/nl-short-case512
+blend-is_match      single 123  123  +0.44%  +0.45%  +0.52%  +0.48%  +0.54%  +0.49%   1   0  3.3% external/nl-short-case512
+defer
+blind               single  72   72  -8.56%  -9.25%  -7.91%  -8.72%  -7.98%  -8.80%  41   0  5.9% external/de-medium-blind-counted128
+blind               batch   72   72  -7.52%  -7.51%  -7.11%  -7.09%  -7.14%  -7.12%  39   0  5.5% external/de-medium-blind-guarded128
+blind small         single  48   48  -7.79%  -8.22%  -7.19%  -7.00%  -7.18%  -7.10%  25   0  6.4% external/de-medium-blind-guarded56
+blind small         batch   48   48  -7.26%  -7.20%  -6.39%  -6.33%  -6.49%  -6.43%  25   0  7.3% external/de-medium-blind-plain56
+blind large         single  24   24 -10.08% -11.29%  -8.91% -11.10%  -9.10% -11.14%  16   0 14.1% external/de-medium-blind-counted128
+blind large         batch   24   24  -8.05%  -8.12%  -7.95%  -7.98%  -7.90%  -7.94%  14   0 11.9% external/de-medium-blind-guarded128
+scale               single  64   64  -6.24%  -5.74%  -3.92%  -3.24%  -3.87%  -3.16%  15   1  4.9% external/hy-1536-moderate
+scale               batch   64   64  -4.86%  -5.07%  -2.44%  -2.35%  -2.22%  -1.87%  13   1  5.5% external/bg-1536-popular
+scale small         single  32   32 -10.18%  -9.50%  -7.72%  -7.14%  -7.69%  -7.01%  11   1 10.2% external/hy-1536-moderate
+scale small         batch   32   32  -8.14%  -8.45%  -6.18%  -6.12%  -6.04%  -5.56%   9   0  6.6% external/hy-1536-moderate
+scale large         single  32   32  -2.14%  -1.82%  -0.37%  +0.31%  -0.35%  +0.35%   4   0  8.6% external/uk-1536-popular
+scale large         batch   32   32  -1.47%  -1.56%  +0.63%  +0.72%  +1.05%  +1.25%   4   1 10.0% external/bg-1536-popular
+ID union            single 136  136  -7.48%  -7.62%  -4.43%  -3.94%  -5.42%  -5.28%  56   1  4.3% external/hy-1536-moderate
+ID union            batch  136  136  -6.28%  -6.37%  -3.08%  -3.00%  -4.16%  -3.93%  52   1  4.8% external/bg-1536-popular
+share               single   9    9  -5.75%  -5.77%  -4.61%  -4.64%  -4.61%  -4.64%   2   0 18.9% external/es-short-share-512
+share               batch    9    9  -5.44%  -3.55%  -3.71%  -2.61%  -3.71%  -2.61%   4   0 22.3% external/es-short-share-512
+All ID              single 145  145  -7.37%  -7.50%  -4.43%  -3.94%  -5.40%  -5.26%  58   1  4.3% external/hy-1536-moderate
+All ID              batch  145  145  -6.23%  -6.20%  -3.08%  -2.99%  -4.15%  -3.90%  56   1  4.7% external/bg-1536-popular
+other               single  72  144  +0.70%  +0.80%  +1.84%  +1.88%  +1.66%  +1.72%   0   0  6.0% external/de-medium-blind-counted128
+cooccur-guard       single  23   23  -2.81%  -2.82%  -1.27%  -1.59%  -1.77%  -2.22%   1   1 12.8% external/fa-5120-blended
+cooccur-guard-b     batch   23   23  -2.08%  -0.98%  -1.77%  -1.16%  -2.72%  -1.88%   0   0 13.6% external/hy-5120-blended
+large-ids           single 140  140  -3.79%  -3.59%  -2.88%  -2.63%  -3.51%  -3.36%  19   2  4.1% external/de-long-case512
+large-ids           batch  140  140  -3.16%  -3.30%  -2.89%  -3.27%  -3.26%  -3.51%   4   0  3.9% external/de-long-case512
+large-bool          single 140  140  +1.66%  +1.49%  +2.06%  +1.72%  +1.86%  +1.65%   2   7  6.2% external/el-long-tail512
+blend-match_ids_into single 123  123  -5.05%  -4.91%  -4.39%  -4.33%  -4.37%  -4.33%  23   0  2.9% external/fr-short-case512
+blend-is_match      single 123  123  +1.24%  +1.16%  +1.83%  +1.74%  +1.82%  +1.72%   0   9  2.3% external/he-short-head2048
