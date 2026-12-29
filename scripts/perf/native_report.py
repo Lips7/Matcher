@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 
-def read(path, *, plan=None, baselines=None):
+def read(path, *, plan=None, baselines=None, clocks=None):
     blocks = defaultdict(list)
     proofs = {}
     with path.open() as f:
@@ -28,6 +28,7 @@ def read(path, *, plan=None, baselines=None):
     pairs = defaultdict(list)
     schedules = defaultdict(list)
     times = defaultdict(list)
+    ratios = defaultdict(list)
     for (cell, pair, block), rows in blocks.items():
         order = "".join(r["side"] for r in rows)
         if (
@@ -40,15 +41,22 @@ def read(path, *, plan=None, baselines=None):
         schedules[cell].append((pair, block, order))
         costs = []
         reference = []
+        readings = []
         for key in ("cpu_ns", "wall_ns"):
             totals = [0, 0]
             for r in rows:
                 if int(r[key]) <= 0:
                     raise ValueError(f"nonpositive clock in {cell}")
                 totals[int(r["side"])] += int(r[key])
+            if clocks is not None:
+                readings.append(totals)
             costs.append(math.log(totals[1] / totals[0]))
             if baselines is not None:
                 reference.append(totals[0] / (2 * int(rows[0]["passes"])))
+        if clocks is not None:
+            # Use both visits to a side, even in a reversed block.
+            a, b = (math.log(w / c) for c, w in zip(*readings))
+            ratios[cell, pair].append((a, b, b - a))
         if baselines is not None:
             times[cell, pair].append(reference)
         pairs[cell, pair].append(costs)
@@ -79,6 +87,9 @@ def read(path, *, plan=None, baselines=None):
     cells = defaultdict(list)
     for (cell, _), values in pairs.items():
         cells[cell].append(tuple(map(statistics.median, zip(*values))))
+    if clocks is not None:
+        for (cell, _), values in ratios.items():
+            clocks.setdefault(cell, []).append(tuple(map(statistics.median, zip(*values))))
     if baselines is not None:
         by_cell = defaultdict(list)
         for (cell, _), values in times.items():
@@ -86,6 +97,18 @@ def read(path, *, plan=None, baselines=None):
         for cell, values in by_cell.items():
             baselines[cell] = int(proofs[cell][1]), tuple(map(statistics.median, zip(*values)))
     return cells
+
+
+def clock_summary(clocks):
+    """Per-cell wall/CPU factors, independent of pass count and absolute cost."""
+    values = [tuple(map(statistics.median, zip(*pairs))) for pairs in clocks.values()]
+    a, b, gap = zip(*values)
+    rank = math.ceil(0.9 * len(values)) - 1
+    return (
+        math.exp(statistics.median(a)), math.exp(sorted(a)[rank]),
+        math.exp(statistics.median(b)), math.exp(sorted(b)[rank]),
+        math.exp(sorted(map(abs, gap))[rank]),
+    )
 
 
 def drift(cells):
@@ -175,11 +198,14 @@ def main():
                              "against the preferred baseline path per cell")
     parser.add_argument("--costs", action="store_true",
                         help="also estimate total cost changes for equal units and full passes")
+    parser.add_argument("--clocks", action="store_true",
+                        help="show wall/CPU ratios and paired clock disagreement")
     args = parser.parse_args()
     plan = {}
-    control = read(args.control, plan=plan)
+    aa, ab = ({}, {}) if args.clocks else (None, None)
+    control = read(args.control, plan=plan, clocks=aa)
     baselines = {} if args.costs else None
-    samples = read(args.samples, plan=plan, baselines=baselines)
+    samples = read(args.samples, plan=plan, baselines=baselines, clocks=ab)
     if args.references:
         selected = references(control, samples)
         args.references.mkdir()
@@ -197,6 +223,10 @@ def main():
               count - low - high, sep="\t")
     if args.costs:
         report_costs(samples, baselines)
+    if args.clocks:
+        print("wall/CPU\tleft p50\tleft p90\tright p50\tright p90\tdisagreement p90")
+        for label, clocks in (("A/A", aa), ("A/B", ab)):
+            print(label, *(f"{x:.4f}" for x in clock_summary(clocks)), sep="\t")
 
 
 if __name__ == "__main__":

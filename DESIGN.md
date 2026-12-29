@@ -763,6 +763,16 @@ absolute log drift in the control. This is a repeatability check. Related
 rows, modes and dictionaries are correlated, and a new corpus can change
 the conclusion. Review individual cells and scheduling delays as well.
 
+Add `--clocks` to inspect the two clocks separately. Within each
+four-slot block, sum the two visits to each side and divide elapsed time
+by process CPU time. The report shows the median and 90th percentile of
+these factors over cells after taking log medians over blocks and pairs.
+The disagreement column compares the two factors within the same block,
+then summarizes the absolute log difference as a multiplicative factor.
+A value near one means that both clocks recorded similar relative changes.
+Scheduling and differences in clock scope can move these ratios. The
+diagnostic retains every block and leaves the cost estimates unchanged.
+
 Add `--costs` to estimate how much total time changes when fixtures
 differ in cost or size. The report separates single, batch and build
 operations. It estimates the baseline time per pass from side zero,

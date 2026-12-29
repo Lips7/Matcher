@@ -124,6 +124,30 @@ class NativeWorkTests(unittest.TestCase):
 
 
 class NativeReportTests(unittest.TestCase):
+    def test_clock_factors_keep_block_sides_and_original_costs(self):
+        rows = ["cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair"]
+        for block, order in enumerate(("0110", "1001")):
+            for i, side in enumerate(order):
+                clocks = "100 150" if side == "0" else "50 150"
+                rows.append(f"s/c/q 2 4 17 9abc {block} {i} {side} {clocks} 0")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "paired.tsv"
+            path.write_text("\n".join(rows).replace(" ", "\t") + "\n")
+            clocks = {}
+            samples = native_report.read(path, clocks=clocks)
+            self.assertEqual(samples, native_report.read(path))
+            self.assertEqual(samples["s/c/q"], [(math.log(0.5), 0)])
+            for got, want in zip(native_report.clock_summary(clocks), (1.5, 1.5, 3, 3, 2)):
+                self.assertAlmostEqual(got, want)
+
+    def test_clock_disagreement_is_symmetric_and_resists_one_slow_pair(self):
+        slow = math.log(4)
+        clocks = {"a": [(0, 0, 0), (slow, 0, -slow), (0, 0, 0)]}
+        self.assertEqual(native_report.clock_summary(clocks), (1, 1, 1, 1, 1))
+        clocks["b"] = [(slow, 0, -slow)]
+        self.assertEqual(native_report.clock_summary(clocks), (2, 4, 1, 1, 4))
+
+
     def test_reference_requires_a_clear_pilot_win_for_rows(self):
         pilot = {
             "s/a/batch_find@rows,batch:8": [(0.2, 0.3), (0.3, 0.2)],
