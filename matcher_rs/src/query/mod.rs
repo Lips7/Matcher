@@ -23,6 +23,18 @@ fn contains_veto(text: &str, needle: &str) -> bool {
 }
 
 impl Compiled {
+    // No projection, local anchor or alternative view competes with the
+    // expression scan. The ID path has already checked local rule masks.
+    fn raw_expression(&self) -> Option<&crate::compiler::Group> {
+        let [group] = self.groups.as_slice() else {
+            return None;
+        };
+        (group.pipeline == Transform::NONE
+            && !group.literal_only()
+            && group.local_anchors().is_none())
+        .then_some(group)
+    }
+
     // A single fixed-width pattern arrives in source order. Its first
     // occurrence and the one reaching the threshold delimit the proof.
     fn raw_threshold(&self, text: &str) -> ControlFlow<Option<Match>> {

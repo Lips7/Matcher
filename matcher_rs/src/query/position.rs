@@ -562,38 +562,87 @@ impl Compiled {
         scratch: &mut Scratch,
         mut emit: impl FnMut(Match),
     ) {
+        // Joined and raw scans have no competing views. Keep the shared
+        // projection setup and its buffers in the multi-view path.
+        scratch.ranges.clear();
+        let goal = if ALL { Goal::Positions } else { Goal::First };
+        if matches!(
+            self.joined_proofs(text, scratch, goal),
+            ControlFlow::Continue(false)
+        ) {
+            if let Some(group) = self.raw_expression() {
+                let view = PositionView::Deferred(Cow::Borrowed(text));
+                if self
+                    .expression_positions(
+                        group,
+                        text,
+                        Transform::NONE,
+                        view,
+                        scratch,
+                        self.deferred_veto(text),
+                    )
+                    .is_break()
+                {
+                    return;
+                }
+            } else {
+                self.visit_views::<ALL>(text, scratch, &mut emit);
+            }
+        }
         let rules = self.general_rules();
-        scratch.start();
-        let veto = self.deferred_veto(text);
+        for (fact, initial) in scratch.ranges.iter() {
+            'candidate: for id in self.facts.nominees(fact) {
+                let rule = &rules[id];
+                let mut anchor = initial.anchor;
+                let mut end = initial.end;
+                if rule.positive > 1 || rule.has_negative {
+                    let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
+                    for &term in &positive[1..] {
+                        let Some(proof) = scratch.ranges.get(term) else {
+                            continue 'candidate;
+                        };
+                        anchor = anchor.min(proof.anchor);
+                        end = end.max(proof.end);
+                    }
+                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
+                        continue;
+                    }
+                }
+                emit(Match {
+                    id: rule.id(),
+                    start: anchor.0,
+                    end: anchor.1.max(end),
+                });
+            }
+        }
+    }
+
+    fn visit_views<const ALL: bool>(
+        &self,
+        text: &str,
+        scratch: &mut Scratch,
+        mut emit: impl FnMut(Match),
+    ) {
+        let rules = self.general_rules();
         let mut literal = None;
         let stage = self.shared_prefixes.projection_stage(text);
         let mut prefix = None;
         let mask = self.shared_prefixes.source_mask(text);
-        // Even the first proof competes with every other view. Select
-        // the same covering views as for all positions.
-        let goal = if ALL { Goal::Positions } else { Goal::First };
-        let rest = if !matches!(
-            self.joined_proofs(text, scratch, goal),
-            ControlFlow::Continue(false)
-        ) {
-            &[][..]
-        } else {
-            self.remaining_groups(text, mask, false, |group, covers| {
-                let view = PositionView::Full(Projected::compact_normalized(
-                    group.pipeline,
-                    text,
-                    &mut scratch.projection,
-                    covers,
-                ));
-                if view.text().is_empty() {
-                    view.recycle(scratch);
-                } else {
-                    let result =
-                        self.expression_positions(group, text, group.pipeline, view, scratch, None);
-                    debug_assert!(result.is_continue());
-                }
-            })
-        };
+        let rest = self.remaining_groups(text, mask, false, |group, covers| {
+            let view = PositionView::Full(Projected::compact_normalized(
+                group.pipeline,
+                text,
+                &mut scratch.projection,
+                covers,
+            ));
+            if view.text().is_empty() {
+                view.recycle(scratch);
+            } else {
+                let result =
+                    self.expression_positions(group, text, group.pipeline, view, scratch, None);
+                debug_assert!(result.is_continue());
+            }
+        });
         let mut groups = Self::active_groups(rest, text, mask).peekable();
         let mut first_group = true;
         while let Some(group) = groups.next() {
@@ -709,37 +758,8 @@ impl Compiled {
                 view.recycle(scratch);
                 continue;
             }
-            if self
-                .expression_positions(group, text, pipeline, view, scratch, veto)
-                .is_break()
-            {
-                return;
-            }
-        }
-        for (fact, initial) in scratch.ranges.iter() {
-            'candidate: for id in self.facts.nominees(fact) {
-                let rule = &rules[id];
-                let mut anchor = initial.anchor;
-                let mut end = initial.end;
-                if rule.positive > 1 || rule.has_negative {
-                    let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
-                    for &term in &positive[1..] {
-                        let Some(proof) = scratch.ranges.get(term) else {
-                            continue 'candidate;
-                        };
-                        anchor = anchor.min(proof.anchor);
-                        end = end.max(proof.end);
-                    }
-                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
-                        continue;
-                    }
-                }
-                emit(Match {
-                    id: rule.id(),
-                    start: anchor.0,
-                    end: anchor.1.max(end),
-                });
-            }
+            let result = self.expression_positions(group, text, pipeline, view, scratch, None);
+            debug_assert!(result.is_continue());
         }
         if let Some((range, id)) = literal {
             emit(Match {

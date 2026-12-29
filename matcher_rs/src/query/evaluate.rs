@@ -122,15 +122,29 @@ impl Compiled {
         scratch: &mut Scratch,
         mut output: Option<&mut Vec<RuleId>>,
     ) -> ControlFlow<usize> {
-        scratch.start();
+        scratch.ids.clear();
         let witness = output.is_none();
         let goal = if witness { Goal::Witness } else { Goal::Ids };
         if self.joined_proofs(text, scratch, goal)? {
             return ControlFlow::Continue(());
         }
-        let veto = self.deferred_veto(text);
+        if let Some(group) = self.raw_expression() {
+            let veto = self.deferred_veto(text);
+            let result = self.expression_ids(group, text, text, scratch, witness, veto.is_some());
+            if result.is_break()
+                && let Some(needle) = veto
+            {
+                if super::contains_veto(text, needle) {
+                    scratch.ids.clear();
+                    return ControlFlow::Continue(());
+                }
+                if !witness {
+                    return ControlFlow::Continue(());
+                }
+            }
+            return result;
+        }
         let rules = self.general_rules();
-
         let mut shared = (!self.shared_prefixes.is_empty())
             .then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
@@ -189,20 +203,9 @@ impl Compiled {
                     })
                 }
             } else {
-                self.expression_ids(group, text, &view, scratch, witness, veto.is_some())
+                self.expression_ids(group, text, &view, scratch, witness, false)
             };
             scratch.projection.text.recycle(view);
-            if result.is_break()
-                && let Some(needle) = veto
-            {
-                if super::contains_veto(text, needle) {
-                    scratch.ids.clear();
-                    return ControlFlow::Continue(());
-                }
-                if !witness {
-                    return ControlFlow::Continue(());
-                }
-            }
             result?;
         }
         ControlFlow::Continue(())

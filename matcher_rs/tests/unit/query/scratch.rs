@@ -299,3 +299,60 @@ fn a_displaced_witness_survives_in_the_final_nominations() {
     assert_eq!(ids.matching_indices(c).collect::<Vec<_>>(), [i]);
     assert_eq!(ids.notify(c, facts(j)[1], true).break_value(), Some(j));
 }
+
+#[test]
+fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
+    use crate::{Matcher, Transform as T};
+    let matcher = Matcher::builder()
+        .add_expression(7, T::NONE, r"\bcat\b&dog~late")
+        .add_expression(3, T::NONE, "dog{2,}")
+        .add_expression(9, T::NONE, "dog|canine&cat")
+        .build()
+        .unwrap();
+    assert!(matcher.compiled.raw_expression().is_some());
+    for _ in 0..2 {
+        for (text, expected) in [
+            ("cat dog dog", vec![(3, 4, 11), (7, 0, 7), (9, 0, 7)]),
+            ("cat", vec![]),
+            ("catalog canine", vec![(9, 0, 14)]),
+            ("cat dog late", vec![(9, 0, 7)]),
+            ("dog dog", vec![(3, 0, 7)]),
+        ] {
+            let mut actual = matcher
+                .find_all(text)
+                .into_iter()
+                .map(|h| (h.id, h.start, h.end))
+                .collect::<Vec<_>>();
+            actual.sort_unstable();
+            assert_eq!(actual, expected, "{text}");
+            assert_eq!(matcher.is_match(text), !expected.is_empty());
+            assert_eq!(
+                matcher.find(text).map(|h| (h.start, h.end, h.id)),
+                expected
+                    .iter()
+                    .map(|&(id, start, end)| (start, end, id))
+                    .min()
+            );
+            let mut ids = matcher.match_ids(text);
+            ids.sort_unstable();
+            assert!(
+                ids.into_iter()
+                    .eq(expected.into_iter().map(|(id, _, _)| id))
+            );
+        }
+    }
+
+    let rule = Matcher::builder()
+        .add_expression(5, T::NONE, r"\bcat\b&dog~late")
+        .build()
+        .unwrap();
+    let clear = format!("cat dog {}", "x".repeat(4096));
+    let blocked = format!("{clear}late");
+    assert_eq!(rule.compiled.deferred_veto(&clear), Some("late"));
+    for text in [&blocked, &clear, &blocked] {
+        let allowed = !text.ends_with("late");
+        assert_eq!(rule.find_any(text), allowed.then_some(5));
+        assert_eq!(rule.find(text).map(|h| h.range()), allowed.then_some(0..7));
+        assert_eq!(rule.match_ids(text).len(), usize::from(allowed));
+    }
+}

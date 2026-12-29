@@ -83,6 +83,13 @@ need no link array. Shared facts let separate groups and merged views contribute
 without counting the same condition twice. The compiler selects
 [existence and evaluation plans](matcher_rs/src/compiler/plan.rs) separately.
 
+A single expression group on the original text can send hits directly
+to the evaluator. The query checks local masks and anchor eligibility
+before taking this path. Position queries reset their ranges, while
+witness and ID queries reset their proof bits and nominations. Each
+view still starts its own counts. Joined scans also settle their view
+selection before the general projection loop.
+
 For `is_match` and `find_any`, a rule with no veto can finish as soon as
 its last fact arrives. A nomination with just one missing fact records
 that fact and the rule in a small direct-mapped table. The query verifies

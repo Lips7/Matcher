@@ -189,12 +189,6 @@ impl Scratch {
         Self::default()
     }
 
-    pub(super) fn start(&mut self) {
-        self.ids.clear();
-        self.ranges.clear();
-        self.anchors.clear();
-    }
-
     pub(super) fn begin_terms(&mut self, count: usize) -> u32 {
         self.view_epoch = self.view_epoch.wrapping_add(1);
         if self.view_epoch == 0 {
