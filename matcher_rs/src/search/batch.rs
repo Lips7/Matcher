@@ -145,6 +145,46 @@ impl BatchDfa<'_> {
         }
     }
 
+    // Keep accepting states in end order. A whole suffix chain takes one
+    // slot. A row that overflows or requires another scanner is returned
+    // for a fresh scan before any of its evidence has been published.
+    pub(crate) fn evidence(
+        &self,
+        texts: &[&str],
+        eligible: impl Fn(&str) -> bool,
+        mut deliver: impl FnMut(usize, &Dfa, Option<&[(State, u16)]>),
+    ) {
+        const TILE: usize = 64;
+        const LIMIT: usize = 24;
+        const _: () = assert!(MIN_BLOCK_BYTES <= u16::MAX as usize);
+        let mut hits = [[(0, 0); LIMIT]; TILE];
+        for (tile, rows) in texts.chunks(TILE).enumerate() {
+            let mut active = [""; TILE];
+            let mut counts = [0usize; TILE];
+            for (i, &text) in rows.iter().enumerate() {
+                if text.len() < MIN_BLOCK_BYTES && eligible(text) {
+                    active[i] = text;
+                } else {
+                    counts[i] = LIMIT + 1;
+                }
+            }
+            self.scan::<true, FULL>(&active[..rows.len()], |_, i, _, state, end| {
+                let j = counts[i];
+                counts[i] += 1;
+                if j == LIMIT {
+                    return true;
+                }
+                hits[i][j] = (state, end as u16);
+                false
+            });
+            for (i, &count) in counts[..rows.len()].iter().enumerate() {
+                if count != 0 {
+                    deliver(tile * TILE + i, self.dfa, hits[i].get(..count));
+                }
+            }
+        }
+    }
+
     // Retire a document when the visitor has collected all its patterns.
     pub(crate) fn visit(
         &self,

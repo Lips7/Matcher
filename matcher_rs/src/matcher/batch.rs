@@ -88,7 +88,7 @@ impl Matcher {
                 self.compiled.is_match(text).then_some(id)
             });
         }
-        batch::collect(
+        batch::collect::<_, false>(
             texts,
             &self.compiled,
             rows,
@@ -190,7 +190,7 @@ impl Matcher {
         if self.compiled.rule_count() == 1 {
             return single_rule(texts, rows, |text| self.compiled.find(text));
         }
-        batch::collect(
+        batch::collect::<_, true>(
             texts,
             &self.compiled,
             rows,

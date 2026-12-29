@@ -737,6 +737,10 @@ impl Compiled {
                 self.visit_views::<ALL>(text, scratch, &mut emit);
             }
         }
+        self.emit_positions(scratch, emit);
+    }
+
+    pub(super) fn emit_positions(&self, scratch: &Scratch, mut emit: impl FnMut(Match)) {
         let rules = self.general_rules();
         for (fact, initial) in scratch.ranges.iter() {
             'candidate: for id in self.facts.nominees(fact) {
@@ -989,7 +993,7 @@ impl Compiled {
 }
 
 impl Scratch {
-    fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+    pub(super) fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
         // At threshold one each occurrence is a complete
         // interval. Counts above one cannot span views.
         if segment.threshold == 1 {
@@ -1004,7 +1008,7 @@ impl Scratch {
         }
     }
 
-    fn finish_positions(&mut self) {
+    pub(super) fn finish_positions(&mut self) {
         for (fact, proof) in self.positions.drain() {
             let Some(end) = proof.required_end() else {
                 continue;

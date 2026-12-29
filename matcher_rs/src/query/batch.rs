@@ -1,8 +1,8 @@
 use crate::{
     Match, RuleId,
-    compiler::Compiled,
+    compiler::{Compiled, Group, Scope},
     query::{LITERAL_BITS, Seen},
-    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES},
+    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES},
 };
 
 fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
@@ -68,6 +68,108 @@ fn eligible<'a, const SHORT_ROWS: usize>(
     Some((rules, batch, vector))
 }
 
+impl Compiled {
+    // Only one self-contained expression dictionary can settle every rule.
+    // Preserve the early exit when a direct hit can settle the first proof.
+    fn proof_rows(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
+        if texts.len() < MIN_BATCH || self.literal_queries() || self.direct_majority().is_some() {
+            return None;
+        }
+        let group = self.joint_fold().or_else(|| self.remapped()).or_else(|| {
+            let [group] = self.groups.as_slice() else {
+                return None;
+            };
+            (!group.literal_only() && group.local_anchors().is_none()).then_some(group)
+        })?;
+        if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+            || group.quads.is_some()
+        {
+            return None;
+        }
+        let batch = group.index.batch_dfa()?;
+        texts
+            .iter()
+            .filter(|text| (1..MIN_EVIDENCE_BYTES).contains(&text.len()))
+            .nth(MIN_BATCH - 1)?;
+        Some((group, batch))
+    }
+
+    // Interleave independent rows only when DFA end offsets are source
+    // offsets. ASCII case changes also preserve both word boundaries.
+    // Finish one document at a time so counters and vetoes stay local.
+    #[inline(never)]
+    fn batch_proofs<'a, const POS: bool, T>(
+        &self,
+        texts: &[&'a str],
+        plan: (&Group, BatchDfa<'_>),
+        output: &mut [T],
+        fallback: impl Fn(&'a str, &mut T),
+        mut emit: impl FnMut(&mut T, RuleId, usize, usize),
+    ) {
+        let (group, batch) = plan;
+        let eligible = |text: &str| {
+            text.len() < MIN_EVIDENCE_BYTES
+                && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
+        };
+        batch.evidence(texts, eligible, |i, dfa, ends| {
+            let text = texts[i];
+            let slot = &mut output[i];
+            let Some(ends) = ends else {
+                return fallback(text, slot);
+            };
+            super::SCRATCH.with_borrow_mut(|scratch| {
+                scratch.begin_terms(0);
+                if POS {
+                    scratch.ranges.clear();
+                    scratch.positions.clear();
+                } else {
+                    scratch.ids.clear();
+                }
+                for &(state, end) in ends {
+                    let end = usize::from(end);
+                    for pattern in dfa.outputs(state) {
+                        let span = end - dfa.pattern_len(pattern)..end;
+                        let mut raw = None;
+                        let _ = group.dispatch(text, pattern, &span, |target| {
+                            if group.ascii_folded
+                                && target.scope == Scope::Raw
+                                && !*raw.get_or_insert_with(|| {
+                                    if let Some(Some(word)) = group.raw_words.get(pattern) {
+                                        text[span.clone()] == **word
+                                    } else {
+                                        !text.as_bytes()[span.clone()]
+                                            .iter()
+                                            .any(u8::is_ascii_uppercase)
+                                    }
+                                })
+                            {
+                                return std::ops::ControlFlow::Continue(());
+                            }
+                            if POS {
+                                scratch.record_position(target, &span);
+                            } else if target.threshold == 1
+                                || scratch.count(target.fact, target.threshold)
+                            {
+                                scratch.ids.notify(self, target.fact, false)?;
+                            }
+                            std::ops::ControlFlow::Continue(())
+                        });
+                    }
+                }
+                if POS {
+                    scratch.finish_positions();
+                    self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
+                } else {
+                    let rules = self.general_rules();
+                    for j in scratch.ids.matching_indices(self) {
+                        emit(slot, rules[j].id(), 0, 0);
+                    }
+                }
+            });
+        });
+    }
+}
+
 pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
     let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(
@@ -102,7 +204,25 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
 
 pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
     let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
-        return texts.iter().map(|text| compiled.find(text)).collect();
+        let Some(plan) = compiled.proof_rows(texts) else {
+            return texts.iter().map(|text| compiled.find(text)).collect();
+        };
+        let mut output = vec![None; texts.len()];
+        compiled.batch_proofs::<true, _>(
+            texts,
+            plan,
+            &mut output,
+            |text, out| *out = compiled.find(text),
+            |out, id, start, end| {
+                if out
+                    .as_ref()
+                    .is_none_or(|old| (start, end, id) < (old.start, old.end, old.id))
+                {
+                    *out = Some(Match { id, start, end });
+                }
+            },
+        );
+        return output;
     };
     let mut output: Vec<_> = texts
         .iter()
@@ -124,7 +244,7 @@ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
     output
 }
 
-pub(crate) fn collect<'t, T>(
+pub(crate) fn collect<'t, T, const POS: bool>(
     texts: &[&'t str],
     compiled: &Compiled,
     output: &mut Vec<Vec<T>>,
@@ -133,6 +253,18 @@ pub(crate) fn collect<'t, T>(
 ) {
     output.resize_with(texts.len(), Vec::new);
     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+        if let Some(plan) = compiled.proof_rows(texts) {
+            for row in &mut *output {
+                row.clear();
+            }
+            return compiled.batch_proofs::<POS, _>(
+                texts,
+                plan,
+                output,
+                fallback,
+                |row, id, start, end| row.push(result(id, start, end)),
+            );
+        }
         for (slot, &doc) in output.iter_mut().zip(texts) {
             fallback(doc, slot);
         }
