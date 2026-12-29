@@ -1,0 +1,50 @@
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 9d586ef3..ea37ce4e 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -250,7 +250,7 @@ impl Compiled {
+         }
+     }
+ 
+-    fn expression_ids(
++    pub(super) fn expression_ids(
+         &self,
+         group: &Group,
+         source: &str,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..5c0481af 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -178,6 +178,13 @@ impl Compiled {
+                 && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
+                 && crate::views::only_ascii_case_changes(text)
+             {
++                if matches!(goal, Goal::Ids)
++                    && group.independent_starts(text).is_none()
++                    && crate::views::ascii_uppercase(text) == Some(false)
++                {
++                    self.expression_ids(group, text, text, scratch, false, false)?;
++                    return ControlFlow::Continue(true);
++                }
+                 return self.uncounted_folded(group, text, scratch, goal);
+             }
+             return self.scan_folded::<false, false>(group, text, scratch, goal);
+@@ -389,6 +396,18 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
++            // A complete exact view proves both scopes. The ordinary ID
++            // scanner can discard ranges and repeated hits for presence;
++            // counts and guards still see the same bytes in both scopes.
++            if !REMAPPED
++                && matches!(goal, Goal::Ids)
++                && matches!(view.text, Cow::Borrowed(_))
++                && group.independent_starts(input).is_none()
++                && (!group.ascii_folded || crate::views::ascii_uppercase(input) == Some(false))
++            {
++                self.expression_ids(group, input, input, scratch, false, false)?;
++                return ControlFlow::Continue(true);
++            }
+             let record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());

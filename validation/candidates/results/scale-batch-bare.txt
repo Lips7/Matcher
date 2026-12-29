@@ -1,0 +1,12 @@
+up scale-batch +5.75% +5.80% external/ka-1536-small/batch_match_ids
+up scale-batch +9.52% +9.61% external/ta-1536-small/batch_match_ids
+
+scale-batch                      fix APIs      CPU     wall  low high
+batch                             64   64   -3.40%   -3.41%   11    2
+batch batch_match_ids             64   64   -3.40%   -3.41%   11    2
+batch family distributed          16   16   -0.53%   -0.58%    1    0
+batch family moderate             16   16   -8.41%   -8.44%    6    0
+batch family popular              16   16   -1.20%   -1.18%    1    0
+batch family small                16   16   -3.27%   -3.25%    3    2
+batch length 1536                 32   32   -3.19%   -3.19%    6    2
+batch length 480                  32   32   -3.61%   -3.63%    5    0

@@ -1,0 +1,18 @@
+
+blind-batch                      fix APIs      CPU     wall  low high
+batch                             72   72   -1.58%   -1.62%    0    0
+batch batch_match_ids             72   72   -1.58%   -1.62%    0    0
+batch family blind-counted128      6    6   -1.00%   -1.08%    0    0
+batch family blind-counted16       6    6   +1.13%   +2.01%    0    0
+batch family blind-counted56       6    6   +0.39%   +0.61%    0    0
+batch family blind-folded128       6    6   +1.75%   +1.82%    0    0
+batch family blind-folded16        6    6   -0.64%   -0.68%    0    0
+batch family blind-folded56        6    6   -1.25%   -1.09%    0    0
+batch family blind-guarded128      6    6   -0.33%   -0.56%    0    0
+batch family blind-guarded16       6    6   -3.32%   -3.38%    0    0
+batch family blind-guarded56       6    6   -2.48%   -2.46%    0    0
+batch family blind-plain128        6    6   -4.66%   -6.52%    0    0
+batch family blind-plain16         6    6   -4.98%   -4.46%    0    0
+batch family blind-plain56         6    6   -3.29%   -3.34%    0    0
+batch length medium               36   36   -2.70%   -2.82%    0    0
+batch length short                36   36   -0.44%   -0.42%    0    0

@@ -1,0 +1,74 @@
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -168,17 +168,22 @@
+         }
+     }
+ 
+-    pub(crate) fn nominates(&self, fact: usize) -> bool {
+-        self.heads[fact] != usize::MAX
++    pub(crate) fn first_nominee(&self, fact: usize) -> Option<usize> {
++        let first = self.heads[fact];
++        (first != usize::MAX).then_some(first)
+     }
+ 
+     pub(crate) fn nominees(&self, fact: usize) -> impl Iterator<Item = usize> + '_ {
+         let first = if self.heads.is_empty() {
+-            fact
++            Some(fact)
+         } else {
+-            self.heads[fact]
++            self.first_nominee(fact)
+         };
+-        std::iter::successors((first != usize::MAX).then_some(first), |&r| {
++        self.nominees_from(first)
++    }
++
++    pub(crate) fn nominees_from(&self, first: Option<usize>) -> impl Iterator<Item = usize> + '_ {
++        std::iter::successors(first, |&r| {
+             self.next.get(r).copied().filter(|&n| n != usize::MAX)
+         })
+     }
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -35,6 +35,7 @@
+ #[derive(Default)]
+ pub(super) struct Ids {
+     proved: Bitmap,
++    // Keep the first rule in each nomination chain. Its fact is already proved.
+     nominations: Vec<usize>,
+     // One positive-only proof per missing fact is enough for a witness.
+     // A collision only delays early termination, since the final pass
+@@ -68,12 +69,12 @@
+                 return ControlFlow::Break(id);
+             }
+         }
+-        if !facts.nominates(fact) {
++        let Some(first) = facts.first_nominee(fact) else {
+             return ControlFlow::Continue(());
+-        }
++        };
+         if witness {
+             let rules = compiled.general_rules();
+-            for id in facts.nominees(fact) {
++            for id in facts.nominees_from(Some(first)) {
+                 let rule = &rules[id];
+                 if rule.has_negative {
+                     continue;
+@@ -95,7 +96,7 @@
+                 }
+             }
+         }
+-        self.nominations.push(fact);
++        self.nominations.push(first);
+         ControlFlow::Continue(())
+     }
+ 
+@@ -107,7 +108,7 @@
+         let facts = &compiled.facts;
+         self.nominations
+             .iter()
+-            .flat_map(move |&fact| facts.nominees(fact))
++            .flat_map(move |&first| facts.nominees_from(Some(first)))
+             .filter(move |&id| {
+                 let rule = &rules[id];
+                 if rule.positive == 1 && !rule.has_negative {

@@ -1,0 +1,18 @@
+
+blind-all                        fix APIs      CPU     wall  low high
+single                            72   72   +0.82%   +3.40%    0    0
+single family blind-counted128     6    6   +1.27%   +1.81%    0    0
+single family blind-counted16      6    6   +0.03%  -18.50%    0    0
+single family blind-counted56      6    6   +0.93%   -1.43%    0    0
+single family blind-folded128      6    6   +0.15%   +6.51%    0    0
+single family blind-folded16       6    6   +0.27%   -1.23%    0    0
+single family blind-folded56       6    6   -1.46%  +16.09%    0    0
+single family blind-guarded128     6    6   +0.41%   -5.51%    0    0
+single family blind-guarded16      6    6   +0.73%  -12.30%    0    0
+single family blind-guarded56      6    6   +2.01%  +18.34%    0    0
+single family blind-plain128       6    6   +3.54%  +31.12%    0    0
+single family blind-plain16        6    6   +1.37%  +11.39%    0    0
+single family blind-plain56        6    6   +0.73%   +4.41%    0    0
+single find_all_into              72   72   +0.82%   +3.40%    0    0
+single length medium              36   36   +1.83%   +3.95%    0    0
+single length short               36   36   -0.18%   +2.85%    0    0

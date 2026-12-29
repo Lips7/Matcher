@@ -1,0 +1,29 @@
+up fan +15.83% +18.49% external/veto-pick-128/match_ids_into
+up fan +43.23% +43.42% external/veto-single-128/match_ids_into
+up fan +682.50% +908.23% external/veto-single-2048/match_ids_into
+up fan +43.88% +44.64% external/required-single-128/match_ids_into
+up fan +162.00% +161.33% external/required-single-512/match_ids_into
+up fan +2564.60% +3213.51% external/required-single-8192/match_ids_into
+up fan +1953.29% +2293.05% external/required-pick-8192/match_ids_into
+up fan +189.24% +188.82% external/veto-single-512/match_ids_into
+up fan +2811.57% +3417.11% external/veto-single-8192/match_ids_into
+up fan +741.57% +868.20% external/required-single-2048/match_ids_into
+up fan +110.18% +115.86% external/required-pick-512/match_ids_into
+up fan +548.69% +760.58% external/veto-pick-2048/match_ids_into
+up fan +18.29% +19.00% external/required-pick-128/match_ids_into
+up fan +120.55% +153.01% external/veto-pick-512/match_ids_into
+up fan +14.62% +19.40% external/veto-none-2048/match_ids_into
+up fan +2052.01% +2223.77% external/veto-pick-8192/match_ids_into
+up fan +499.35% +620.90% external/required-pick-2048/match_ids_into
+
+fan                              fix APIs      CPU     wall  low high
+single                            30   30 +130.75% +144.20%    0   17
+single family 128                  6    6  +17.19%  +17.88%    0    4
+single family 2048                 6    6 +277.09% +339.15%    0    5
+single family 32                   6    6   -0.77%   -0.82%    0    0
+single family 512                  6    6  +79.10%  +84.33%    0    4
+single family 8192                 6    6 +732.88% +817.51%    0    4
+single length none                10   10   -1.70%   -1.52%    0    1
+single length pick                10   10 +217.43% +247.68%    0    8
+single length single              10   10 +293.72% +325.31%    0    8
+single match_ids_into             30   30 +130.75% +144.20%    0   17

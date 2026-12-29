@@ -1,0 +1,11 @@
+up scale-find +19.42% +19.55% external/ka-480-popular/find
+
+scale-find                       fix APIs      CPU     wall  low high
+single                            64   64   +0.83%   +0.76%    0    1
+single family distributed         16   16   +0.50%   +0.49%    0    0
+single family moderate            16   16   +0.98%   +0.75%    0    0
+single family popular             16   16   +1.58%   +1.59%    0    1
+single family small               16   16   +0.26%   +0.20%    0    0
+single find                       64   64   +0.83%   +0.76%    0    1
+single length 1536                32   32   +1.27%   +1.20%    0    0
+single length 480                 32   32   +0.39%   +0.32%    0    1

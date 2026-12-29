@@ -1,0 +1,25 @@
+up blend-is_match +9.46% +9.42% external/hi-short-head2048/is_match
+up blend-is_match +9.15% +9.23% external/ko-short-tail2048/is_match
+up blend-is_match +11.61% +11.83% external/ko-short-head2048/is_match
+up blend-is_match +7.99% +9.78% external/hi-short-tail128/is_match
+up blend-is_match +6.74% +6.65% external/hi-short-head128/is_match
+
+blend-is_match                   fix APIs      CPU     wall  low high
+single                           123  123   +0.97%   +0.95%    1    5
+single family case128             11   11   +0.88%   +0.84%    0    0
+single family case24              11   11   +0.82%   +0.80%    0    0
+single family case512             11   11   +0.60%   +0.59%    0    0
+single family choices              6    6   -0.92%   -0.96%    0    0
+single family exceptions           6    6   -0.59%   -0.65%    0    0
+single family head128              8    8   +2.55%   +2.53%    0    1
+single family head2048             8    8   +3.31%   +3.34%    0    2
+single family head512              8    8   +1.74%   +1.82%    0    0
+single family localized            6    6   +0.44%   +0.66%    0    0
+single family mixed                9    9   +0.56%   +0.44%    0    0
+single family mixed-small          9    9   -0.70%   -0.70%    0    0
+single family tail128              8    8   +0.33%   +0.53%    1    1
+single family tail2048             8    8   +2.09%   +1.97%    0    1
+single family tail512              8    8   +3.22%   +2.92%    0    0
+single family topics               6    6   -0.47%   -0.51%    0    0
+single is_match                  123  123   +0.97%   +0.95%    1    5
+single length short              123  123   +0.97%   +0.95%    1    5

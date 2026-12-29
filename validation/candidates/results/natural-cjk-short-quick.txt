@@ -1,0 +1,18 @@
+up natural-cjk-short +10.19% +69.98% external/ja-short-head128/match_ids_into
+up natural-cjk-short +12.45% +10.83% external/zh-short-tail128/find
+up natural-cjk-short +13.76% +13.83% external/zh-short-tail128/match_ids_into
+up natural-cjk-short +10.08% +21.31% external/zh-short-tail512/match_ids_into
+up natural-cjk-short +12.51% +58.50% external/zh-short-tail512/find
+
+natural-cjk-short                fix APIs      CPU     wall  low high
+single                            18   54   +5.04%   +9.05%    0    5
+single family head128              3    9   +6.35%  +12.46%    0    1
+single family head2048             3    9   +2.43%   +2.99%    0    0
+single family head512              3    9   +3.48%   +8.70%    0    0
+single family tail128              3    9  +10.83%   +6.87%    0    2
+single family tail2048             3    9   +3.39%  +20.33%    0    0
+single family tail512              3    9   +4.01%   +3.87%    0    2
+single find                       18   18   +4.64%  +12.26%    0    2
+single find_all_into              18   18   +3.65%   +1.97%    0    0
+single length short               18   54   +5.04%   +9.05%    0    5
+single match_ids_into             18   18   +6.87%  +13.29%    0    3

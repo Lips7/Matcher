@@ -1,0 +1,29 @@
+#!/bin/bash
+# Given the Cargo --message-format=json-render-diagnostics log from a bench build,
+# link its current matcher_rs rlib and compare mixed rules against single scopes.
+set -euo pipefail
+D=$(cd -- "$(dirname -- "$0")" && pwd)
+S=${SCRATCH:-/workspace/scratch}
+. "$S/tool-env"
+log=${1:?supply a Cargo JSON build log}
+shift
+if [[ $# -eq 0 ]]; then
+  set -- "$S/rethink/mine/compounds" "$S/continuum/unstable/novel" "$S/continuum/unstable/language"
+fi
+rlib=$(python3 -B - "$log" <<'PY'
+from pathlib import Path
+import json,sys
+p=Path(sys.argv[1])
+lib=next(Path(f) for line in p.read_text().splitlines() if (r:=json.loads(line)).get('target',{}).get('name')=='matcher_rs' for f in r.get('filenames',[]) if f.endswith('.rlib'))
+if lib.stat().st_mtime > p.stat().st_mtime+1:raise SystemExit(f'{lib} was rebuilt after {p}')
+print(lib.resolve())
+PY
+)
+release=$(python3 -B -c 'import sys,pathlib; print(next(p for p in pathlib.Path(sys.argv[1]).parents if p.name=="release"))' "$rlib")
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/mixed-oracle"; rmdir "$tmp"' EXIT
+dirs=()
+while IFS= read -r d; do dirs+=(-L "dependency=$d"); done < <(find "$release" -name '*.rlib' -printf '%h\n' | sort -u)
+sha256sum "$rlib"
+rustc --edition 2024 -O --extern "matcher_rs=$rlib" "${dirs[@]}" "$D/oracle.rs" -o "$tmp/mixed-oracle"
+"$tmp/mixed-oracle" "$@"

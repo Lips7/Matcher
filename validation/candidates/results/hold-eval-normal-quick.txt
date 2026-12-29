@@ -1,0 +1,9 @@
+
+hold-eval-normal                 fix APIs      CPU     wall  low high
+single                             6   18   -1.31%   -1.51%    0    0
+single family mixed                3    9   -0.63%   +3.23%    0    0
+single family mixed-small          3    9   -1.98%   -6.02%    0    0
+single find                        6    6   -1.63%   -5.06%    0    0
+single find_all_into               6    6   +0.48%   +5.85%    0    0
+single length medium               6   18   -1.31%   -1.51%    0    0
+single match_ids_into              6    6   -2.75%   -4.92%    0    0

@@ -1,0 +1,9 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/quads-check/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 19.32s
+     Running unittests src/lib.rs (/workspace/scratch/ongoing/fourth/quads-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test query::position::short_quads::private_quads_repeated_single_batch_and_fallback_match_position_bypass ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 291 filtered out; finished in 0.02s
+

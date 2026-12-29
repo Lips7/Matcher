@@ -1,0 +1,16 @@
+up fan +22.01% +21.12% external/veto-pick-128/match_ids_into
+up fan +39.95% +41.79% external/veto-single-128/match_ids_into
+up fan +42.45% +42.16% external/required-single-128/match_ids_into
+up fan +19.61% +19.38% external/required-pick-128/match_ids_into
+
+fan                              fix APIs      CPU     wall  low high
+single                            30   30   +4.28%   +4.20%    0    4
+single family 128                  6    6  +18.23%  +18.24%    0    4
+single family 2048                 6    6   +0.99%   +0.73%    0    0
+single family 32                   6    6   +0.15%   -0.02%    0    0
+single family 512                  6    6   +1.02%   +1.56%    0    0
+single family 8192                 6    6   +2.06%   +1.55%    0    0
+single length none                10   10   -0.48%   -0.38%    0    0
+single length pick                10   10   +3.98%   +3.87%    0    2
+single length single              10   10   +9.58%   +9.33%    0    2
+single match_ids_into             30   30   +4.28%   +4.20%    0    4

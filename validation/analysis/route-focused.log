@@ -1,0 +1,721 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/route-try/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 14.63s
+     Running tests/test_counts.rs (/workspace/scratch/guard-check-target/debug/build/matcher_rs/32bb8d3398969f0a/out/test_counts-32bb8d3398969f0a)
+
+running 13 tests
+test boundaries_and_contained_count_limits_are_normalized ... WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+ok
+test counts_apply_per_view_and_normalized_duplicates_are_idempotent ... ok
+test equivalent_conditions_intersect_after_normalization ... WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+ok
+test explicit_counts_and_overlaps ... ok
+test independent_upper_bounds_respect_guards_and_normalized_alternatives ... WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+ok
+test intersecting_caps_agree_with_independent_counts ... WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+ok
+test invalid_bounds_and_forbidden_alternatives_do_not_claim_ids ... WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+ok
+test invalid_bounds_fail_and_literal_braces_round_trip ... WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: invalid occurrence count
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: rule requires at least one positive segment
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: rule requires at least one positive segment
+WARN matcher: skipped 1 rules (showing 1)
+  rule 1: rule requires at least one positive segment
+ok
+test large_groups_keep_shared_caps_and_uncovered_alternatives ... WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+ok
+test nonword_edges_do_not_cancel_the_opposite_guard ... ok
+test rejected_rules_leave_no_terms_or_limits_for_the_next_rule ... WARN matcher: skipped 3 rules (showing 3)
+  rule 2: empty rule alternative
+  rule 2: conflicting occurrence limits
+  rule 2: rule requires at least one positive segment
+ok
+test sparse_limits_only_constrain_their_own_literals ... WARN matcher: skipped 1 rules (showing 1)
+  rule 1: conflicting occurrence limits
+ok
+test upper_bounds_observe_late_vetoes_in_mixed_plans ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/test_guarded_fanout.rs (/workspace/scratch/guard-check-target/debug/build/matcher_rs/052054ccae67556f/out/test_guarded_fanout-052054ccae67556f)
+
+running 4 tests
+test all_guarded_fanout_does_not_prove_existence_without_a_boundary_hit ... ok
+test guarded_fanout_unions_boundary_classes_across_repeated_hits ... ok
+test guarded_subscribers_choose_first_accepted_rule ... ok
+test raw_thresholds_and_guards ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

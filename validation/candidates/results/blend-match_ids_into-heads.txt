@@ -1,0 +1,21 @@
+up blend-match_ids_into +11.01% +10.47% external/hi-short-tail2048/match_ids_into
+
+blend-match_ids_into             fix APIs      CPU     wall  low high
+single                           123  123   -1.36%   -1.49%    4    1
+single family case128             11   11   -1.16%   -1.98%    0    0
+single family case24              11   11   +1.21%   +1.48%    0    0
+single family case512             11   11   -0.68%   -1.53%    0    0
+single family choices              6    6   -1.51%   -1.31%    0    0
+single family exceptions           6    6   -4.76%   -4.76%    2    0
+single family head128              8    8   +0.35%   +0.50%    0    0
+single family head2048             8    8   -0.67%   -0.65%    0    0
+single family head512              8    8   +0.83%   +2.19%    0    0
+single family localized            6    6   -3.77%   -3.68%    0    0
+single family mixed                9    9   -2.88%   -3.56%    1    0
+single family mixed-small          9    9   -1.46%   -0.85%    0    0
+single family tail128              8    8   -4.30%   -4.91%    0    0
+single family tail2048             8    8   -0.72%   -1.39%    0    1
+single family tail512              8    8   -1.23%   -1.76%    0    0
+single family topics               6    6   -2.17%   -1.91%    1    0
+single length short              123  123   -1.36%   -1.49%    4    1
+single match_ids_into            123  123   -1.36%   -1.49%    4    1

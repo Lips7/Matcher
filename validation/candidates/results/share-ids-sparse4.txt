@@ -1,0 +1,8 @@
+
+share-ids                        fix APIs      CPU     wall  low high
+single                             9    9   -6.09%   -6.10%    5    0
+single family share-128            3    3   -7.93%   -8.08%    3    0
+single family share-32             3    3   -7.50%   -7.48%    2    0
+single family share-512            3    3   -2.74%   -2.64%    0    0
+single length short                9    9   -6.09%   -6.10%    5    0
+single match_ids_into              9    9   -6.09%   -6.10%    5    0

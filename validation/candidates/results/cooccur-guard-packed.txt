@@ -1,0 +1,13 @@
+up cooccur-guard +21.95% +23.45% external/ur-480-blended/is_match
+up cooccur-guard +8.88% +8.99% external/mr-1536-blended/is_match
+up cooccur-guard +7.22% +7.83% external/ta-1536-blended/is_match
+
+cooccur-guard                    fix APIs      CPU     wall  low high
+single                            23   69   +0.14%   -0.15%    3    3
+single family blended             23   69   +0.14%   -0.15%    3    3
+single find_all_into              23   23   +0.62%   -0.07%    0    0
+single is_match                   23   23   +3.14%   +2.58%    0    3
+single length 1536                 8   24   -0.70%   -1.45%    1    2
+single length 480                  8   24   +1.13%   +1.29%    1    1
+single length 5120                 7   21   -0.01%   -0.29%    1    0
+single match_ids_into             23   23   -3.23%   -2.88%    3    0

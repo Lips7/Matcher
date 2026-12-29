@@ -1,0 +1,23 @@
+up blend-find_all_into +5.91% +6.09% external/nl-short-mixed-small/find_all_into
+up blend-find_all_into +7.68% +7.34% external/it-short-mixed-small/find_all_into
+up blend-find_all_into +6.18% +6.38% external/hi-short-head128/find_all_into
+
+blend-find_all_into              fix APIs      CPU     wall  low high
+single                           123  123   +0.70%   +0.59%    3    3
+single family case128             11   11   -1.95%   -1.71%    0    0
+single family case24              11   11   +0.77%   +0.64%    0    0
+single family case512             11   11   +0.28%   +0.25%    0    0
+single family choices              6    6   +1.67%   +1.44%    0    0
+single family exceptions           6    6   +1.41%   +1.43%    0    0
+single family head128              8    8   +2.35%   +2.08%    0    1
+single family head2048             8    8   +1.12%   +1.35%    0    0
+single family head512              8    8   +2.18%   +2.07%    0    0
+single family localized            6    6   +0.44%   +0.47%    0    0
+single family mixed                9    9   +0.91%   +0.89%    0    0
+single family mixed-small          9    9   +2.75%   +2.86%    0    2
+single family tail128              8    8   -0.94%   -0.64%    0    0
+single family tail2048             8    8   -0.20%   -0.23%    1    0
+single family tail512              8    8   -2.51%   -3.87%    2    0
+single family topics               6    6   +4.70%   +3.91%    0    0
+single find_all_into             123  123   +0.70%   +0.59%    3    3
+single length short              123  123   +0.70%   +0.59%    3    3

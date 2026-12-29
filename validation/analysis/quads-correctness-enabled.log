@@ -1,0 +1,13 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/quads-check/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 20.13s
+     Running unittests src/lib.rs (/workspace/scratch/ongoing/fourth/quads-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 5 tests
+test query::position::short_quads::private_quads_repeated_single_batch_and_fallback_match_position_bypass ... ok
+test query::position::short_quads::retain_counted_queries_and_remapped_spellings_on_the_ordinary_path ... ok
+test query::position::short_quads::short_scans_defer_scratch_and_keep_exact_guards_overlaps_and_vetoes ... ok
+test search::quads::tests::continuation_candidates_cover_every_backend_and_byte_alignment ... ok
+test search::quads::tests::expression_starts_verify_exact_bytes_and_preserve_overlap ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 287 filtered out; finished in 1.07s
+

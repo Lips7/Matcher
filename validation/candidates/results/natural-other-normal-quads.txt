@@ -1,0 +1,15 @@
+up natural-other-normal +44.12% +48.76% external/el-medium-tail512/match_ids_into
+up natural-other-normal +42.19% +52.89% external/he-medium-head2048/find
+
+natural-other-normal             fix APIs      CPU     wall  low high
+single                            30   90   +2.60%   +2.68%    0    2
+single family head128              5   15   +0.68%   -0.31%    0    0
+single family head2048             5   15   +4.99%   +4.70%    0    1
+single family head512              5   15   +3.43%   +4.53%    0    0
+single family tail128              5   15   +1.44%   +3.89%    0    0
+single family tail2048             5   15   +0.96%   +0.65%    0    0
+single family tail512              5   15   +4.17%   +2.71%    0    1
+single find                       30   30   +2.85%   +3.32%    0    1
+single find_all_into              30   30   +2.45%   +2.01%    0    0
+single length medium              30   90   +2.60%   +2.68%    0    2
+single match_ids_into             30   30   +2.49%   +2.70%    0    1

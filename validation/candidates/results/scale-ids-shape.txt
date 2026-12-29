@@ -1,0 +1,11 @@
+up scale-ids +30.02% +31.70% external/ka-1536-distributed/match_ids_into
+
+scale-ids                        fix APIs      CPU     wall  low high
+single                            64   64  -10.52%  -10.78%   26    1
+single family distributed         16   16   -4.59%   -5.21%    8    1
+single family moderate            16   16  -22.77%  -22.89%   10    0
+single family popular             16   16   +1.49%   +1.46%    0    0
+single family small               16   16  -14.27%  -14.57%    8    0
+single length 1536                32   32  -10.42%  -10.84%   14    1
+single length 480                 32   32  -10.62%  -10.72%   12    0
+single match_ids_into             64   64  -10.52%  -10.78%   26    1

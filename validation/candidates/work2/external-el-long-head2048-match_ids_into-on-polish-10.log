@@ -1,0 +1,33 @@
+==1846448== Callgrind, a call-graph generating cache profiler
+==1846448== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1846448== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1846448== Command: /workspace/scratch/batchlab/profile-on-polish external/el-long-head2048 match_ids_into --paired
+==1846448== 
+--1846448-- warning: L3 cache found, using its data for the LL simulation.
+--1846448-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1846448-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1846448== For interactive control, run 'callgrind_control -h'.
+==1846448== 
+==1846448== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1846448== Collected : 167464346 46678804 18679645 22448 1985379 185063 4482 38558 58110 31222244 1655528 414055 894
+==1846448== 
+==1846448== I   refs:      167,464,346
+==1846448== I1  misses:         22,448
+==1846448== LLi misses:          4,482
+==1846448== I1  miss rate:        0.01%
+==1846448== LLi miss rate:        0.00%
+==1846448== 
+==1846448== D   refs:       65,358,449  (46,678,804 rd + 18,679,645 wr)
+==1846448== D1  misses:      2,170,442  ( 1,985,379 rd +    185,063 wr)
+==1846448== LLd misses:         96,668  (    38,558 rd +     58,110 wr)
+==1846448== D1  miss rate:         3.3% (       4.3%   +        1.0%  )
+==1846448== LLd miss rate:         0.1% (       0.1%   +        0.3%  )
+==1846448== 
+==1846448== LL refs:         2,192,890  ( 2,007,827 rd +    185,063 wr)
+==1846448== LL misses:         101,150  (    43,040 rd +     58,110 wr)
+==1846448== LL miss rate:          0.0% (       0.0%   +        0.3%  )
+==1846448== 
+==1846448== Branches:       31,636,299  (31,222,244 cond +    414,055 ind)
+==1846448== Mispredicts:     1,656,422  ( 1,655,528 cond +        894 ind)
+==1846448== Mispred rate:          5.2% (       5.3%     +        0.2%   )
+totals: 167464346 46678804 18679645 22448 1985379 185063 4482 38558 58110 31222244 1655528 414055 894

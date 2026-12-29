@@ -1,0 +1,17 @@
+up cooccur-guard +8.14% +12.31% external/hy-1536-blended/match_ids_into
+up cooccur-guard +8.49% +8.39% external/fa-1536-blended/match_ids_into
+up cooccur-guard +10.84% +10.75% external/mr-1536-blended/match_ids_into
+up cooccur-guard +9.37% +9.38% external/mr-480-blended/is_match
+up cooccur-guard +7.22% +7.22% external/mr-480-blended/match_ids_into
+up cooccur-guard +14.39% +14.59% external/ka-5120-blended/match_ids_into
+up cooccur-guard +9.00% +8.00% external/ka-5120-blended/is_match
+
+cooccur-guard                    fix APIs      CPU     wall  low high
+single                            23   69   +2.04%   +1.80%    0    7
+single family blended             23   69   +2.04%   +1.80%    0    7
+single find_all_into              23   23   +1.61%   +0.24%    0    0
+single is_match                   23   23   +1.65%   +1.82%    0    2
+single length 1536                 8   24   +2.07%   +0.69%    0    3
+single length 480                  8   24   +2.39%   +2.69%    0    2
+single length 5120                 7   21   +1.61%   +2.05%    0    2
+single match_ids_into             23   23   +2.86%   +3.35%    0    5

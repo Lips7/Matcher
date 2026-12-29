@@ -1,0 +1,14 @@
+up natural-cjk-normal +14.96% +33.14% external/ja-medium-tail512/match_ids_into
+
+natural-cjk-normal               fix APIs      CPU     wall  low high
+single                            18   54   +0.53%   +0.73%    0    1
+single family head128              3    9   +0.39%   +0.14%    0    0
+single family head2048             3    9   +0.45%   +0.16%    0    0
+single family head512              3    9   -0.31%   -0.17%    0    0
+single family tail128              3    9   +0.22%   +0.16%    0    0
+single family tail2048             3    9   +0.78%   +0.88%    0    0
+single family tail512              3    9   +1.68%   +3.23%    0    1
+single find                       18   18   +0.04%   -0.11%    0    0
+single find_all_into              18   18   +0.68%   +0.60%    0    0
+single length medium              18   54   +0.53%   +0.73%    0    1
+single match_ids_into             18   18   +0.87%   +1.70%    0    1

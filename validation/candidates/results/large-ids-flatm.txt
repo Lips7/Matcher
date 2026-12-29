@@ -1,0 +1,17 @@
+up large-ids +8.27% +8.22% external/el-long-tail512/match_ids_into
+up large-ids +13.31% +19.13% external/hi-medium-head2048/match_ids_into
+up large-ids +11.25% +11.27% external/he-medium-head512/match_ids_into
+
+large-ids                        fix APIs      CPU     wall  low high
+single                           140  140   -0.37%   -0.08%    6    3
+single family case128             22   22   -1.71%   -1.70%    1    0
+single family case512             22   22   -1.01%   -0.49%    1    0
+single family head128             16   16   -0.46%   +0.22%    0    0
+single family head2048            16   16   +2.46%   +3.57%    0    1
+single family head512             16   16   -0.24%   -0.28%    1    1
+single family tail128             16   16   -0.84%   -0.91%    2    0
+single family tail2048            16   16   -1.17%   -1.18%    1    0
+single family tail512             16   16   +0.79%   +0.95%    0    1
+single length long                70   70   -1.08%   -0.82%    3    1
+single length medium              70   70   +0.34%   +0.66%    3    2
+single match_ids_into            140  140   -0.37%   -0.08%    6    3

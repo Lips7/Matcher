@@ -1,0 +1,13 @@
+
+natural-other-normal             fix APIs      CPU     wall  low high
+single                            30   90   +0.12%   +0.36%    0    0
+single family head128              5   15   +1.08%   +1.83%    0    0
+single family head2048             5   15   +0.09%   +4.25%    0    0
+single family head512              5   15   -0.28%   -0.39%    0    0
+single family tail128              5   15   +0.41%   -1.44%    0    0
+single family tail2048             5   15   -1.08%   -0.87%    0    0
+single family tail512              5   15   +0.52%   -1.09%    0    0
+single find                       30   30   -0.61%   -2.14%    0    0
+single find_all_into              30   30   +0.84%   +1.77%    0    0
+single length medium              30   90   +0.12%   +0.36%    0    0
+single match_ids_into             30   30   +0.14%   +1.50%    0    0

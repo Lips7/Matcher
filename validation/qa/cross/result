@@ -1,0 +1,10 @@
+Preparing worktree (detached HEAD dce04715)
+Updating files:  68% (227/329)Updating files:  69% (228/329)Updating files:  70% (231/329)Updating files:  71% (234/329)Updating files:  72% (237/329)Updating files:  73% (241/329)Updating files:  74% (244/329)Updating files:  75% (247/329)Updating files:  76% (251/329)Updating files:  77% (254/329)Updating files:  78% (257/329)Updating files:  79% (260/329)Updating files:  80% (264/329)Updating files:  81% (267/329)Updating files:  82% (270/329)Updating files:  83% (274/329)Updating files:  84% (277/329)Updating files:  85% (280/329)Updating files:  86% (283/329)Updating files:  87% (287/329)Updating files:  88% (290/329)Updating files:  89% (293/329)Updating files:  90% (297/329)Updating files:  91% (300/329)Updating files:  92% (303/329)Updating files:  93% (306/329)Updating files:  94% (310/329)Updating files:  95% (313/329)Updating files:  96% (316/329)Updating files:  97% (320/329)Updating files:  98% (323/329)Updating files:  99% (326/329)Updating files: 100% (329/329)Updating files: 100% (329/329), done.
+HEAD is now at dce04715 Compile joined ID evidence into sparse four-bit rule blocks
+[2026-12-29T17:13:40Z] arm SHA=dce047156f897423da87fc367ed34c05877c2bbb
+passed=186 failed=0 ignored=0
+[2026-12-29T17:19:12Z] wasm-simd SHA=dce047156f897423da87fc367ed34c05877c2bbb RUSTFLAGS=-C target-feature=+simd128
+passed=289 failed=0 ignored=1
+[2026-12-29T17:20:49Z] wasm-scalar SHA=dce047156f897423da87fc367ed34c05877c2bbb RUSTFLAGS=-C target-feature=-simd128
+passed=289 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for dce047156f897423da87fc367ed34c05877c2bbb; logs: /workspace/scratch/research/meter/logs/dce04715

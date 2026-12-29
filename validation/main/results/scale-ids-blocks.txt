@@ -1,0 +1,12 @@
+up scale-ids +6.31% +6.41% external/uk-480-popular/match_ids_into
+up scale-ids +7.65% +10.68% external/bg-480-popular/match_ids_into
+
+scale-ids                        fix APIs      CPU     wall  low high
+single                            64   64   -6.18%   -6.56%   20    2
+single family distributed         16   16   -6.85%   -7.04%    4    0
+single family moderate            16   16  -12.94%  -13.94%    9    0
+single family popular             16   16   +2.79%   +2.72%    0    2
+single family small               16   16   -7.06%   -7.23%    7    0
+single length 1536                32   32   -6.27%   -6.65%   10    0
+single length 480                 32   32   -6.09%   -6.47%   10    2
+single match_ids_into             64   64   -6.18%   -6.56%   20    2

@@ -1,0 +1,13 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/delivery-try/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 20.08s
+     Running unittests src/lib.rs (/workspace/scratch/guard-check-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 5 tests
+test query::evaluate::tests::companion_view_can_still_supply_the_veto ... ok
+test query::evaluate::tests::completed_raw_group_can_settle_a_veto_before_normalization ... ok
+test query::evaluate::tests::fourth_required_fact_keeps_the_ordinary_joined_scan ... ok
+test query::evaluate::tests::joined_masks_keep_aliases_counts_and_opposite_uses_separate ... ok
+test query::evaluate::tests::shared_vetoes_still_reach_other_rule_blocks ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 287 filtered out; finished in 0.02s
+

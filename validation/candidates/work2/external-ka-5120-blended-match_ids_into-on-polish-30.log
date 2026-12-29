@@ -1,0 +1,33 @@
+==1845203== Callgrind, a call-graph generating cache profiler
+==1845203== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1845203== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1845203== Command: /workspace/scratch/batchlab/profile-on-polish external/ka-5120-blended match_ids_into --paired
+==1845203== 
+--1845203-- warning: L3 cache found, using its data for the LL simulation.
+--1845203-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1845203-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1845203== For interactive control, run 'callgrind_control -h'.
+==1845203== 
+==1845203== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1845203== Collected : 162358166 42793152 8504472 23683 2227713 115432 4057 4066 35153 29596619 764198 52096 765
+==1845203== 
+==1845203== I   refs:      162,358,166
+==1845203== I1  misses:         23,683
+==1845203== LLi misses:          4,057
+==1845203== I1  miss rate:        0.01%
+==1845203== LLi miss rate:        0.00%
+==1845203== 
+==1845203== D   refs:       51,297,624  (42,793,152 rd + 8,504,472 wr)
+==1845203== D1  misses:      2,343,145  ( 2,227,713 rd +   115,432 wr)
+==1845203== LLd misses:         39,219  (     4,066 rd +    35,153 wr)
+==1845203== D1  miss rate:         4.6% (       5.2%   +       1.4%  )
+==1845203== LLd miss rate:         0.1% (       0.0%   +       0.4%  )
+==1845203== 
+==1845203== LL refs:         2,366,828  ( 2,251,396 rd +   115,432 wr)
+==1845203== LL misses:          43,276  (     8,123 rd +    35,153 wr)
+==1845203== LL miss rate:          0.0% (       0.0%   +       0.4%  )
+==1845203== 
+==1845203== Branches:       29,648,715  (29,596,619 cond +    52,096 ind)
+==1845203== Mispredicts:       764,963  (   764,198 cond +       765 ind)
+==1845203== Mispred rate:          2.6% (       2.6%     +       1.5%   )
+totals: 162358166 42793152 8504472 23683 2227713 115432 4057 4066 35153 29596619 764198 52096 765

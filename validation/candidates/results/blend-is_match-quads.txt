@@ -1,0 +1,31 @@
+up blend-is_match +9.23% +9.25% external/ru-short-head128/is_match
+up blend-is_match +14.71% +14.70% external/zh-short-tail2048/is_match
+up blend-is_match +7.58% +7.69% external/el-short-head128/is_match
+up blend-is_match +10.59% +11.12% external/ru-short-tail128/is_match
+up blend-is_match +11.19% +10.64% external/zh-short-tail512/is_match
+up blend-is_match +14.02% +13.58% external/el-short-case24/is_match
+up blend-is_match +9.66% +10.36% external/ko-short-tail128/is_match
+up blend-is_match +10.92% +11.00% external/zh-short-tail128/is_match
+up blend-is_match +8.19% +8.24% external/hi-short-tail512/is_match
+up blend-is_match +9.03% +9.06% external/zh-short-head128/is_match
+up blend-is_match +6.00% +6.35% external/ar-short-tail512/is_match
+
+blend-is_match                   fix APIs      CPU     wall  low high
+single                           123  123   +1.27%   +1.22%    2   11
+single family case128             11   11   -0.43%   -0.53%    0    0
+single family case24              11   11   +1.71%   +1.70%    0    1
+single family case512             11   11   -2.32%   -2.45%    1    0
+single family choices              6    6   +0.41%   +0.35%    0    0
+single family exceptions           6    6   -2.01%   -2.01%    1    0
+single family head128              8    8   +5.60%   +5.69%    0    3
+single family head2048             8    8   +2.01%   +1.99%    0    0
+single family head512              8    8   +3.60%   +4.00%    0    0
+single family localized            6    6   -1.49%   -1.68%    0    0
+single family mixed                9    9   -0.71%   -0.79%    0    0
+single family mixed-small          9    9   +0.27%   +0.12%    0    0
+single family tail128              8    8   +6.79%   +6.92%    0    3
+single family tail2048             8    8   +3.11%   +2.90%    0    1
+single family tail512              8    8   +4.99%   +4.83%    0    3
+single family topics               6    6   -2.34%   -2.55%    0    0
+single is_match                  123  123   +1.27%   +1.22%    2   11
+single length short              123  123   +1.27%   +1.22%    2   11

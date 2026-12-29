@@ -1,0 +1,33 @@
+==1846919== Callgrind, a call-graph generating cache profiler
+==1846919== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1846919== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1846919== Command: /workspace/scratch/batchlab/profile-on-seam external/el-long-head2048 match_ids_into --paired
+==1846919== 
+--1846919-- warning: L3 cache found, using its data for the LL simulation.
+--1846919-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1846919-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1846919== For interactive control, run 'callgrind_control -h'.
+==1846919== 
+==1846919== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1846919== Collected : 161366429 45413088 16782017 24395 1986871 181152 4631 38582 58129 30815518 1617195 414344 2017
+==1846919== 
+==1846919== I   refs:      161,366,429
+==1846919== I1  misses:         24,395
+==1846919== LLi misses:          4,631
+==1846919== I1  miss rate:        0.02%
+==1846919== LLi miss rate:        0.00%
+==1846919== 
+==1846919== D   refs:       62,195,105  (45,413,088 rd + 16,782,017 wr)
+==1846919== D1  misses:      2,168,023  ( 1,986,871 rd +    181,152 wr)
+==1846919== LLd misses:         96,711  (    38,582 rd +     58,129 wr)
+==1846919== D1  miss rate:         3.5% (       4.4%   +        1.1%  )
+==1846919== LLd miss rate:         0.2% (       0.1%   +        0.3%  )
+==1846919== 
+==1846919== LL refs:         2,192,418  ( 2,011,266 rd +    181,152 wr)
+==1846919== LL misses:         101,342  (    43,213 rd +     58,129 wr)
+==1846919== LL miss rate:          0.0% (       0.0%   +        0.3%  )
+==1846919== 
+==1846919== Branches:       31,229,862  (30,815,518 cond +    414,344 ind)
+==1846919== Mispredicts:     1,619,212  ( 1,617,195 cond +      2,017 ind)
+==1846919== Mispred rate:          5.2% (       5.2%     +        0.5%   )
+totals: 161366429 45413088 16782017 24395 1986871 181152 4631 38582 58129 30815518 1617195 414344 2017

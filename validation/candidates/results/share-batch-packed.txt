@@ -1,0 +1,12 @@
+up share-batch +15.59% +15.60% external/es-short-share-128/batch_match_ids
+up share-batch +13.83% +22.36% external/de-short-share-512/batch_match_ids
+up share-batch +48.73% +49.01% external/es-short-share-512/batch_match_ids
+up share-batch +16.82% +16.96% external/en-short-share-512/batch_match_ids
+
+share-batch                      fix APIs      CPU     wall  low high
+batch                              9    9   +7.48%   +9.45%    0    4
+batch batch_match_ids              9    9   +7.48%   +9.45%    0    4
+batch family share-128             3    3   +6.41%   +7.38%    0    1
+batch family share-32              3    3   -7.05%   -5.16%    0    0
+batch family share-512             3    3  +25.52%  +28.72%    0    3
+batch length short                 9    9   +7.48%   +9.45%    0    4

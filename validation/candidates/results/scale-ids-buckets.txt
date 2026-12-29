@@ -1,0 +1,10 @@
+
+scale-ids                        fix APIs      CPU     wall  low high
+single                            64   64  -10.76%  -10.69%   29    0
+single family distributed         16   16   -0.40%   +0.02%    0    0
+single family moderate            16   16  -25.50%  -25.60%   15    0
+single family popular             16   16   +1.26%   +1.25%    0    0
+single family small               16   16  -15.60%  -15.55%   14    0
+single length 1536                32   32  -10.47%  -10.43%   13    0
+single length 480                 32   32  -11.05%  -10.94%   16    0
+single match_ids_into             64   64  -10.76%  -10.69%   29    0

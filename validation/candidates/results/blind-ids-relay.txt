@@ -1,0 +1,18 @@
+
+blind-ids                        fix APIs      CPU     wall  low high
+single                            72   72   -9.30%   -9.39%   58    0
+single family blind-counted128     6    6   -7.33%   -7.72%    5    0
+single family blind-counted16      6    6   -5.58%   -5.60%    2    0
+single family blind-counted56      6    6   -7.58%   -7.60%    5    0
+single family blind-folded128      6    6   -9.54%   -9.54%    6    0
+single family blind-folded16       6    6   -4.53%   -4.63%    2    0
+single family blind-folded56       6    6   -6.26%   -6.25%    4    0
+single family blind-guarded128     6    6  -13.69%  -14.07%    6    0
+single family blind-guarded16      6    6   -9.66%   -9.70%    6    0
+single family blind-guarded56      6    6  -10.90%  -10.89%    6    0
+single family blind-plain128       6    6  -12.75%  -12.76%    5    0
+single family blind-plain16        6    6  -11.74%  -11.89%    5    0
+single family blind-plain56        6    6  -11.43%  -11.44%    6    0
+single length medium              36   36   -9.59%   -9.69%   30    0
+single length short               36   36   -9.00%   -9.08%   28    0
+single match_ids_into             72   72   -9.30%   -9.39%   58    0

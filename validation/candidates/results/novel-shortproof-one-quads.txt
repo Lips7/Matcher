@@ -1,0 +1,12 @@
+up novel-shortproof-one +13.56% +13.65% external/el-short-case24/find_all_into
+up novel-shortproof-one +9.96% +15.82% external/ru-short-case128/find_all_into
+
+novel-shortproof-one             fix APIs      CPU     wall  low high
+single                            33   99   +0.04%   +0.03%    0    2
+single family case128             11   33   +0.39%   +0.21%    0    1
+single family case24              11   33   +0.80%   +1.03%    0    1
+single family case512             11   33   -1.08%   -1.13%    0    0
+single find                       33   33   +0.49%   +0.08%    0    0
+single find_all_into              33   33   -0.29%   +0.04%    0    2
+single length short               33   99   +0.04%   +0.03%    0    2
+single match_ids_into             33   33   -0.09%   -0.03%    0    0

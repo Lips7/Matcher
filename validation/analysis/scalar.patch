@@ -1,0 +1,405 @@
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 9f85b821..65e98b69 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -35,6 +35,7 @@ pub(crate) struct RuleSpec<'a> {
+ pub(crate) struct Compiled {
+     rules: RuleStore,
+     input: InputPlan,
++    rows: plan::RowPlan,
+     pub(crate) starts: Option<Box<Starts>>,
+     pub(crate) facts: facts::Facts,
+     pub groups: Vec<Group>,
+@@ -452,6 +453,7 @@ impl Compiled {
+         } else {
+             InputPlan::build(&groups, &source, &mut layout)
+         };
++        let rows = plan::RowPlan::build(&groups, &input);
+         let starts = Starts::compile(&source, &layout, &groups, &input);
+         let facts = layout.finish(&rules);
+         let evaluation_plan = if literal_exists
+@@ -470,6 +472,7 @@ impl Compiled {
+         Ok(Self {
+             rules: RuleStore::General { rules, text },
+             input,
++            rows,
+             starts,
+             facts,
+             evaluation_plan,
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 48d42350..2f2ac3ce 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -491,6 +491,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
+     Ok(Some(Compiled {
+         rules: RuleStore::Plain(packed),
+         starts: None,
++        rows: super::plan::RowPlan::None,
+         input: super::InputPlan::Separate,
+         facts: Default::default(),
+         groups: Vec::new(),
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 5faccaf9..7aa1a5a4 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -24,6 +24,52 @@ pub(super) enum EvaluationPlan {
+     General,
+ }
+ 
++// Source-aligned evidence needs a complete expression dictionary.
++// Early direct proofs and local anchors keep their existing scans.
++pub(super) enum RowPlan {
++    None,
++    Positions,
++    PositionsAndIds,
++}
++
++impl RowPlan {
++    pub(super) fn build(groups: &[Group], input: &super::InputPlan) -> Self {
++        let group = match (input, groups) {
++            (super::InputPlan::Combined(group), _) => group.as_ref(),
++            (_, [group]) => group,
++            _ => return Self::None,
++        };
++        if !matches!(group.plan, GroupPlan::Expressions { direct_majority: false, anchors: None, .. })
++            || (!group.ascii_folded && group.pipeline != Transform::NONE)
++            || group.quads.is_some()
++            // A folded spelling can fail a raw check and stay live.
++            || (group.ascii_folded && !group.limits.is_empty())
++            || group.index.batch_dfa().is_none()
++        {
++            return Self::None;
++        }
++        // Keep local masks and saturation of counted or guarded IDs.
++        if group.local_masks().is_some() || (!group.limits.is_empty() && !group.presence_only) {
++            Self::Positions
++        } else {
++            Self::PositionsAndIds
++        }
++    }
++}
++
++impl Compiled {
++    #[inline]
++    pub(crate) fn row_index<const POS: bool>(
++        &self,
++    ) -> Option<(&Group, crate::search::BatchDfa<'_>)> {
++        if matches!(self.rows, RowPlan::None) || (!POS && matches!(self.rows, RowPlan::Positions)) {
++            return None;
++        }
++        let group = self.combined_index().unwrap_or_else(|| &self.groups[0]);
++        Some((group, group.index.batch_dfa()?))
++    }
++}
++
+ impl ExistencePlan {
+     pub(super) fn build(
+         groups: &[Group],
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index fe647a9d..3d684b32 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -69,30 +69,35 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+ }
+ 
+ impl Compiled {
+-    // Only one self-contained expression dictionary can settle every rule.
+-    // Preserve the early exit when a direct hit can settle the first proof.
+-    fn proof_rows(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
+-        if texts.len() < MIN_BATCH || self.literal_queries() || self.direct_majority().is_some() {
+-            return None;
++    // Before the first possible split, probe a single DFA and let its
++    // accepting state drive the same consumer as an interleaved row.
++    #[inline]
++    pub(super) fn short_proofs<const POS: bool>(
++        &self,
++        text: &str,
++        emit: impl FnMut(RuleId, usize, usize),
++    ) -> bool {
++        if text.len() >= 64 {
++            return false;
+         }
+-        let group = self
+-            .joint_fold()
+-            .or_else(|| self.combined_index())
+-            .or_else(|| {
+-                let [group] = self.groups.as_slice() else {
+-                    return None;
+-                };
+-                (!group.literal_only() && group.local_anchors().is_none()).then_some(group)
+-            })?;
+-        if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+-            || group.quads.is_some()
+-            // A folded hit can fail a raw spelling check. It cannot
+-            // retire all subscribers of the folded key at once.
+-            || (group.ascii_folded && !group.limits.is_empty())
+-        {
++        let Some((group, batch)) = self.row_index::<POS>() else {
++            return false;
++        };
++        if group.requires_non_ascii && text.is_ascii() {
++            return true;
++        }
++        if group.ascii_folded && !crate::views::only_ascii_case_changes(text) {
++            return false;
++        }
++        batch.single(text, |row| self.row_proofs::<POS>(group, text, row, emit));
++        true
++    }
++
++    fn proof_rows<const POS: bool>(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
++        if texts.len() < MIN_BATCH {
+             return None;
+         }
+-        let batch = group.index.batch_dfa()?;
++        let (group, batch) = self.row_index::<POS>()?;
+         texts
+             .iter()
+             .filter(|text| (1..MIN_EVIDENCE_BYTES).contains(&text.len()))
+@@ -124,57 +129,69 @@ impl Compiled {
+             let Some(row) = row else {
+                 return fallback(text, slot);
+             };
+-            super::SCRATCH.with_borrow_mut(|scratch| {
++            self.row_proofs::<POS>(group, text, row, |id, start, end| {
++                emit(slot, id, start, end)
++            });
++        });
++    }
++
++    fn row_proofs<const POS: bool>(
++        &self,
++        group: &Group,
++        text: &str,
++        row: RowEvidence<'_>,
++        mut emit: impl FnMut(RuleId, usize, usize),
++    ) {
++        super::SCRATCH.with_borrow_mut(|scratch| {
++            if POS {
++                scratch.ranges.clear();
++            } else {
++                scratch.ids.clear();
++            }
++            if !group.limits.is_empty() {
++                self.shared_proofs::<POS>(group, text, row, scratch);
++            } else {
++                scratch.begin_terms(0);
+                 if POS {
+-                    scratch.ranges.clear();
+-                } else {
+-                    scratch.ids.clear();
++                    scratch.positions.clear();
+                 }
+-                if !group.limits.is_empty() {
+-                    self.shared_proofs::<POS>(group, text, row, scratch);
+-                } else {
+-                    scratch.begin_terms(0);
+-                    if POS {
+-                        scratch.positions.clear();
+-                    }
+-                    let _ = row.visit(|pattern, span| {
+-                        let mut raw = None;
+-                        group.dispatch(text, pattern, &span, |target| {
+-                            if group.ascii_folded
+-                                && target.scope == Scope::Raw
+-                                && !*raw.get_or_insert_with(|| {
+-                                    if let Some(Some(word)) = group.raw_words.get(pattern) {
+-                                        text[span.clone()] == **word
+-                                    } else {
+-                                        !text.as_bytes()[span.clone()]
+-                                            .iter()
+-                                            .any(u8::is_ascii_uppercase)
+-                                    }
+-                                })
+-                            {
+-                                return std::ops::ControlFlow::Continue(());
+-                            }
+-                            if POS {
+-                                scratch.record_position(target, &span);
+-                            } else if target.threshold == 1
+-                                || scratch.count(target.fact, target.threshold)
+-                            {
+-                                scratch.ids.notify(self, target.fact, false)?;
+-                            }
+-                            std::ops::ControlFlow::Continue(())
+-                        })
+-                    });
+-                }
+-                if POS {
+-                    scratch.finish_positions();
+-                    self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
+-                } else {
+-                    let rules = self.general_rules();
+-                    for j in scratch.ids.matching_indices(self) {
+-                        emit(slot, rules[j].id(), 0, 0);
+-                    }
++                let _ = row.visit(|pattern, span| {
++                    let mut raw = None;
++                    group.dispatch(text, pattern, &span, |target| {
++                        if group.ascii_folded
++                            && target.scope == Scope::Raw
++                            && !*raw.get_or_insert_with(|| {
++                                if let Some(Some(word)) = group.raw_words.get(pattern) {
++                                    text[span.clone()] == **word
++                                } else {
++                                    !text.as_bytes()[span.clone()]
++                                        .iter()
++                                        .any(u8::is_ascii_uppercase)
++                                }
++                            })
++                        {
++                            return std::ops::ControlFlow::Continue(());
++                        }
++                        if POS {
++                            scratch.record_position(target, &span);
++                        } else if target.threshold == 1
++                            || scratch.count(target.fact, target.threshold)
++                        {
++                            scratch.ids.notify(self, target.fact, false)?;
++                        }
++                        std::ops::ControlFlow::Continue(())
++                    })
++                });
++            }
++            if POS {
++                scratch.finish_positions();
++                self.emit_positions(scratch, |h| emit(h.id, h.start, h.end));
++            } else {
++                let rules = self.general_rules();
++                for j in scratch.ids.matching_indices(self) {
++                    emit(rules[j].id(), 0, 0);
+                 }
+-            });
++            }
+         });
+     }
+ 
+@@ -240,7 +257,7 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+     let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
+-        let Some(plan) = compiled.proof_rows(texts) else {
++        let Some(plan) = compiled.proof_rows::<true>(texts) else {
+             return texts.iter().map(|text| compiled.find(text)).collect();
+         };
+         let mut output = vec![None; texts.len()];
+@@ -289,13 +306,7 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+-        // Small masks can settle IDs on an early prefix. Shared
+-        // counted or guarded IDs still need the ordinary route checks.
+-        if let Some(plan) = compiled.proof_rows(texts)
+-            && (POS
+-                || (plan.0.local_masks().is_none()
+-                    && (plan.0.limits.is_empty() || plan.0.presence_only)))
+-        {
++        if let Some(plan) = compiled.proof_rows::<POS>(texts) {
+             for row in &mut *output {
+                 row.clear();
+             }
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 35163619..cf7b91fd 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -120,7 +120,9 @@ impl Compiled {
+             }
+             return;
+         }
+-        SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
++        if !self.short_proofs::<false>(text, |id, _, _| output.push(id)) {
++            SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
++        }
+     }
+ 
+     pub(crate) fn find(&self, text: &str) -> Option<Match> {
+@@ -146,6 +148,14 @@ impl Compiled {
+                 .chain(extra.find(text))
+                 .min_by_key(|m| (m.start, m.end, m.id));
+         }
++        let mut first: Option<Match> = None;
++        if self.short_proofs::<true>(text, |id, start, end| {
++            if first.is_none_or(|m| (start, end, id) < (m.start, m.end, m.id)) {
++                first = Some(Match { id, start, end });
++            }
++        }) {
++            return first;
++        }
+         SCRATCH.with_borrow_mut(|scratch| self.first(text, scratch))
+     }
+ 
+@@ -167,7 +177,9 @@ impl Compiled {
+             }
+         } else if self.independent_literals() {
+             self.independent_positions(text, output);
+-        } else {
++        } else if !self
++            .short_proofs::<true>(text, |id, start, end| output.push(Match { id, start, end }))
++        {
+             SCRATCH.with_borrow_mut(|scratch| self.all_positions(text, scratch, output));
+         }
+     }
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index c65f0c2b..55825e5e 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -44,7 +44,7 @@ const PROOF_ENDS: usize = 24;
+ // state. Only rows needing the ordinary scanner have no such record.
+ pub(crate) struct RowEvidence<'a> {
+     dfa: &'a Dfa,
+-    text: &'a str,
++    resume: Option<&'a str>,
+     ends: &'a [(State, u16)],
+ }
+ 
+@@ -62,13 +62,12 @@ impl RowEvidence<'_> {
+         for &(state, end) in self.ends {
+             record(state, usize::from(end))?;
+         }
+-        // A full buffer retired its lane immediately after the last
+-        // saved state. Preserve crossing matches without rereading
+-        // the prefix or delivering any suffix chain twice.
+-        if self.ends.len() == PROOF_ENDS {
+-            let (mut state, at) = self.ends[PROOF_ENDS - 1];
++        // A short probe or a full batch buffer stopped exactly at the
++        // last saved end. Its suffixes were already delivered above.
++        if let Some(text) = self.resume {
++            let &(mut state, at) = self.ends.last().unwrap();
+             let at = usize::from(at);
+-            for (i, &byte) in self.text.as_bytes()[at..].iter().enumerate() {
++            for (i, &byte) in text.as_bytes()[at..].iter().enumerate() {
+                 state = self.dfa.next_state(state, byte);
+                 if self.dfa.is_match(state) {
+                     record(state, at + i + 1)?;
+@@ -128,6 +127,22 @@ fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State
+ }
+ 
+ impl BatchDfa<'_> {
++    // A miss needs no per-document scratch. Keep the accepting state,
++    // including all its suffixes, for the ordinary row consumer.
++    #[inline]
++    pub(crate) fn single(&self, text: &str, consume: impl FnOnce(RowEvidence<'_>)) {
++        if self.skip_ascii && text.is_ascii() {
++            return;
++        }
++        if let Some((state, end)) = self.dfa.probe(text.as_bytes()) {
++            consume(RowEvidence {
++                dfa: self.dfa,
++                ends: &[(state, u16::try_from(end).unwrap())],
++                resume: Some(text),
++            });
++        }
++    }
++
+     // A capped scan gives up the all-ASCII rejection in the full DFA.
+     // Keep that rejection when no row can profit from a vector suffix.
+     pub(crate) fn vector_rows(&self, texts: &[&str]) -> bool {
+@@ -219,7 +234,7 @@ impl BatchDfa<'_> {
+                 if count != 0 {
+                     let row = hits[i].get(..count).map(|ends| RowEvidence {
+                         dfa: self.dfa,
+-                        text: rows[i],
++                        resume: (count == PROOF_ENDS).then_some(rows[i]),
+                         ends,
+                     });
+                     deliver(tile * TILE + i, row);

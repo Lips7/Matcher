@@ -1,0 +1,11 @@
+
+challenge-real-rows              fix APIs      CPU     wall  low high
+batch                             12   36   -1.71%   -3.33%    0    0
+batch batch_find                  12   12   -2.52%   -4.57%    0    0
+batch batch_find_all              12   12   -0.31%   +0.28%    0    0
+batch batch_match_ids             12   12   -2.30%   -5.59%    0    0
+batch family broad                 3    9   -1.06%   -0.39%    0    0
+batch family modest                3    9   -2.53%  -12.59%    0    0
+batch family overlap               3    9   -2.00%   +0.51%    0    0
+batch family spread                3    9   -1.25%   -0.20%    0    0
+batch length short                12   36   -1.71%   -3.33%    0    0

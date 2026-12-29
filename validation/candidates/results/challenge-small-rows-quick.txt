@@ -1,0 +1,18 @@
+
+challenge-small-rows             fix APIs      CPU     wall  low high
+batch                             19   57   -0.22%   -0.24%    0    0
+batch batch_find                  19   19   +0.10%   +0.08%    0    0
+batch batch_find_all              19   19   +0.07%   +0.11%    0    0
+batch batch_match_ids             19   19   -0.84%   -0.91%    0    0
+batch family n16b346               3    9   +0.07%   +0.07%    0    0
+batch family n4                    2    6   +0.15%   +0.25%    0    0
+batch family n4b32                 3    9   -0.94%   -1.00%    0    0
+batch family n4b346                3    9   +0.53%   +0.55%    0    0
+batch family n8                    2    6   -0.11%   -0.10%    0    0
+batch family n8b32                 3    9   -0.07%   +0.06%    0    0
+batch family n8b346                3    9   -1.02%   -1.27%    0    0
+batch length early                 2    6   -1.11%   -1.11%    0    0
+batch length none                  5   15   +0.04%   -0.11%    0    0
+batch length prefix                5   15   -0.44%   -0.47%    0    0
+batch length tail                  5   15   -0.46%   -0.38%    0    0
+batch length varied                2    6   +1.17%   +1.28%    0    0

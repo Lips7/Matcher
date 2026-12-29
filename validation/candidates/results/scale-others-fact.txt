@@ -1,0 +1,20 @@
+up scale-others +42.94% +43.53% external/uk-1536-distributed/is_match
+up scale-others +8.22% +8.60% external/fa-1536-distributed/is_match
+up scale-others +17.61% +17.58% external/bg-1536-distributed/is_match
+up scale-others +11.58% +11.29% external/ka-480-small/find_all_into
+up scale-others +8.49% +8.66% external/hy-1536-small/is_match
+up scale-others +8.28% +8.24% external/bg-480-small/is_match
+up scale-others +7.48% +7.38% external/ur-1536-distributed/is_match
+up scale-others +11.08% +10.87% external/fa-480-distributed/is_match
+
+scale-others                     fix APIs      CPU     wall  low high
+single                            64  192   +0.12%   +0.13%   14    8
+single family distributed         16   48   +1.42%   +1.56%    1    5
+single family moderate            16   48   -2.27%   -2.31%    9    0
+single family popular             16   48   +0.74%   +0.70%    0    0
+single family small               16   48   +0.62%   +0.60%    4    3
+single find_all_into              64   64   +0.58%   +0.63%    1    1
+single is_match                   64   64   +2.40%   +2.42%    1    7
+single length 1536                32   96   +0.22%   +0.21%    5    5
+single length 480                 32   96   +0.02%   +0.04%    9    3
+single match_ids_into             64   64   -2.56%   -2.61%   12    0

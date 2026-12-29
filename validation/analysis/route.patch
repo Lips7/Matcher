@@ -1,0 +1,151 @@
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 9d586ef3..edaa2d26 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -82,34 +82,6 @@ impl Compiled {
+             return;
+         }
+         let rules = self.general_rules();
+-        if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+-            if let Some(hit) = hit {
+-                output.push(hit.id);
+-            }
+-            return;
+-        }
+-        if let [group] = self.groups.as_slice()
+-            && let Some(guards) = group.guarded_single_literal()
+-        {
+-            let view = group.pipeline.apply(text);
+-            let classes = group.observed_guard_classes(&view);
+-            if classes & BOTH_EDGES != 0 {
+-                output.extend(group.rules.iter().map(|&rule| rules[rule.0].id()));
+-                return;
+-            }
+-            if classes == 0 {
+-                return;
+-            }
+-            output.extend(
+-                group
+-                    .rules
+-                    .iter()
+-                    .zip(guards)
+-                    .filter(|(_, guard)| *guard & classes != 0)
+-                    .map(|(&rule, _)| rules[rule.0].id()),
+-            );
+-            return;
+-        }
+         let _ = self.search(text, scratch, Some(output));
+         output.extend(scratch.ids.matching_indices(self).map(|id| rules[id].id()));
+     }
+@@ -128,6 +100,39 @@ impl Compiled {
+         if self.joined_proofs(text, scratch, goal)? {
+             return ControlFlow::Continue(());
+         }
++        // One joined scan settles both scopes before we need to test
++        // shortcuts specific to a single group.
++        let rules = self.general_rules();
++        if let Some(output) = output.as_deref_mut() {
++            if let ControlFlow::Break(hit) = self.raw_threshold(text) {
++                if let Some(hit) = hit {
++                    output.push(hit.id);
++                }
++                return ControlFlow::Continue(());
++            }
++            if let [group] = self.groups.as_slice()
++                && let Some(guards) = group.guarded_single_literal()
++            {
++                let view = group.pipeline.apply(text);
++                let classes = group.observed_guard_classes(&view);
++                if classes & BOTH_EDGES != 0 {
++                    output.extend(group.rules.iter().map(|&rule| rules[rule.0].id()));
++                    return ControlFlow::Continue(());
++                }
++                if classes == 0 {
++                    return ControlFlow::Continue(());
++                }
++                output.extend(
++                    group
++                        .rules
++                        .iter()
++                        .zip(guards)
++                        .filter(|(_, guard)| *guard & classes != 0)
++                        .map(|(&rule, _)| rules[rule.0].id()),
++                );
++                return ControlFlow::Continue(());
++            }
++        }
+         if let Some(group) = self.raw_expression() {
+             let veto = self.deferred_veto(text);
+             let result = self.expression_ids(group, text, text, scratch, witness, veto.is_some());
+@@ -144,7 +149,6 @@ impl Compiled {
+             }
+             return result;
+         }
+-        let rules = self.general_rules();
+         let mut shared = (!self.shared_prefixes.is_empty())
+             .then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
+         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..633cb1d2 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -684,27 +684,6 @@ impl Compiled {
+     }
+ 
+     fn first_proof(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
+-        let rules = self.general_rules();
+-        if let [group] = self.groups.as_slice()
+-            && group.pipeline == Transform::NONE
+-            && group.guarded_single_literal().is_some()
+-        {
+-            return group
+-                .visit(text, |segment, span| {
+-                    // Every rule here has this sole positive fact. Nominees
+-                    // are linked in rule ID order, including duplicate uses.
+-                    let id = self.facts.nominees(segment.fact).next().unwrap();
+-                    ControlFlow::Break(Match {
+-                        id: rules[id].id(),
+-                        start: span.start,
+-                        end: span.end,
+-                    })
+-                })
+-                .break_value();
+-        }
+-        if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+-            return hit;
+-        }
+         let mut first = None;
+         self.visit_proofs::<false>(text, scratch, |hit| {
+             let key = |m: &Match| (m.start, m.end, m.id);
+@@ -733,6 +712,31 @@ impl Compiled {
+             self.joined_proofs(text, scratch, goal),
+             ControlFlow::Continue(false)
+         ) {
++            if !ALL {
++                if let [group] = self.groups.as_slice()
++                    && group.pipeline == Transform::NONE
++                    && group.guarded_single_literal().is_some()
++                {
++                    let _ = group.visit(text, |segment, span| {
++                        // Every rule here has this sole positive fact. Nominees
++                        // are linked in rule ID order, including duplicate uses.
++                        let id = self.facts.nominees(segment.fact).next().unwrap();
++                        emit(Match {
++                            id: self.general_rules()[id].id(),
++                            start: span.start,
++                            end: span.end,
++                        });
++                        ControlFlow::Break(())
++                    });
++                    return;
++                }
++                if let ControlFlow::Break(hit) = self.raw_threshold(text) {
++                    if let Some(hit) = hit {
++                        emit(hit);
++                    }
++                    return;
++                }
++            }
+             if let Some(group) = self.raw_expression() {
+                 let view = PositionView::Deferred(Cow::Borrowed(text));
+                 if self

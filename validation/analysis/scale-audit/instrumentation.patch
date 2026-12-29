@@ -1,0 +1,368 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 3d41ce1b..ce9cc2ea 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -30,6 +30,8 @@ impl Group {
+         mut deliver: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if let Some(plan) = self.independent_starts(text) {
++#[cfg(test)] crate::compiler::scale_audit::event(10,1);
++
+             return plan.visit(&self.index, text, early, &mut deliver);
+         }
+         self.index.evidence(text, early, deliver)
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 16077947..2e53faec 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -293,6 +293,7 @@ impl InputPlan {
+         // Keep the small independent groups for early witnesses. Spend
+         // the merged index budget on one normalized full scan instead.
+         if let [raw, normalized] = groups
++            && !super::scale_audit::SEPARATE.load(std::sync::atomic::Ordering::Relaxed)
+             && raw.pipeline == Transform::NONE
+             && normalized.pipeline == Transform::NORMALIZE
+             && crate::views::NORMALIZE_NONEMPTY
+diff --git a/matcher_rs/src/compiler/masked.rs b/matcher_rs/src/compiler/masked.rs
+index d4c1ad83..ffaf0513 100644
+--- a/matcher_rs/src/compiler/masked.rs
++++ b/matcher_rs/src/compiler/masked.rs
+@@ -14,21 +14,30 @@ impl RuleMasks {
+     #[inline]
+     pub(crate) fn prove(&self, index: &Index, view: &str, witness: bool) -> u64 {
+         let mut masks = self.initial;
++#[cfg(test)] crate::compiler::scale_audit::event(0,1);
++
+         // A witness needs one final rule. To finish a full query early,
+         // every rule must be final, which is possible here without vetoes.
+         let early = self.no_veto != 0 && (witness || self.no_veto == !masks[3]);
++crate::compiler::scale_audit::event(1,early as usize);
+         let found = index.group_ids(view, early, |term| {
+             let hit = self.patterns[term];
++#[cfg(test)] crate::compiler::scale_audit::event(2,1);
++
+             masks[0] |= hit[0];
+             masks[1] |= hit[1];
+             masks[2] |= hit[2];
+             masks[3] |= hit[3];
+             if masks[3] == u64::MAX {
++#[cfg(test)] crate::compiler::scale_audit::event(3,1);
++
+                 return ControlFlow::Break(0);
+             }
+             if early {
+                 let proved = masks[0] & masks[1] & masks[2] & self.no_veto;
+                 if proved != 0 && (witness || proved == self.no_veto) {
++#[cfg(test)] crate::compiler::scale_audit::event(4,1);
++
+                     return ControlFlow::Break(proved);
+                 }
+             }
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 9f85b821..5966bc3d 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -507,3 +507,5 @@ impl Compiled {
+ #[cfg(test)]
+ #[path = "../../tests/unit/compiler.rs"]
+ mod tests;
++
++#[cfg(test)] pub(crate) mod scale_audit;
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..c5965de0 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -126,6 +126,8 @@ impl Compiled {
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
+         if let Some(group) = self.joint_fold().or_else(|| self.combined_index()) {
++#[cfg(test)] crate::compiler::scale_audit::event(11,1);
++
+             // Neither scope can satisfy a mandatory non-ASCII segment.
+             if group.requires_non_ascii && text.is_ascii() {
+                 return ControlFlow::Continue(true);
+@@ -140,6 +142,8 @@ impl Compiled {
+                 return ControlFlow::Continue(false);
+             }
+             if !group.raw_words.is_empty() {
++#[cfg(test)] crate::compiler::scale_audit::event(22,1);
++
+                 // With scalar labels we can search both sets of keys
+                 // immediately. Bound any projection after an unaligned
+                 // edit to the same budget as a whole-input case check.
+@@ -178,7 +182,7 @@ impl Compiled {
+                 && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
+                 && crate::views::only_ascii_case_changes(text)
+             {
+-                return self.uncounted_folded(group, text, scratch, goal);
++                crate::compiler::scale_audit::event(12,1);return self.uncounted_folded(group, text, scratch, goal);
+             }
+             return self.scan_folded::<false, false>(group, text, scratch, goal);
+         }
+@@ -346,6 +350,8 @@ impl Compiled {
+                 || group.index.dfa().is_none())
+         {
+             let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
++#[cfg(test)] crate::compiler::scale_audit::event(13,1);
++
+                 scratch.finish_positions();
+                 return ControlFlow::Continue(true);
+             };
+@@ -390,6 +396,8 @@ impl Compiled {
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
+             let record = |pattern: usize, span: Range<usize>| {
++#[cfg(test)] crate::compiler::scale_audit::event(14,1);
++
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+                 }
+@@ -407,7 +415,7 @@ impl Compiled {
+                     let (haystack, range) = if target.scope == Scope::Raw {
+                         // A matching raw spelling normalizes to the entire
+                         // key. A partial expansion would produce more bytes.
+-                        let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
++                        crate::compiler::scale_audit::event(20,1);let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
+                             input[source.clone()] != **raw
+                         } else if matches!(view.text, Cow::Owned(_)) {
+                             input[source.clone()] != view.text[span.clone()]
+@@ -419,6 +427,8 @@ impl Compiled {
+                         };
+                         if changed {
+                             complete = false;
++#[cfg(test)] crate::compiler::scale_audit::event(16,1);
++
+                             continue;
+                         }
+                         (input, &source)
+@@ -434,6 +444,8 @@ impl Compiled {
+                         continue;
+                     }
+                     complete &= target.threshold == 1;
++#[cfg(test)] crate::compiler::scale_audit::event(15,1);
++
+                     if positions {
+                         scratch.record_position(
+                             target,
+@@ -451,6 +463,9 @@ impl Compiled {
+             };
+             let found = group.independent_evidence(&view.text, witness, record);
+             let identity = view.has_identity_offsets();
++crate::compiler::scale_audit::event(28,usize::from(!identity));
++
++crate::compiler::scale_audit::event(21, usize::from(matches!(view.text,Cow::Owned(_))));
+             view.recycle(&mut scratch.projection);
+             found?;
+             if !prefix {
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index 287d4dd0..47bd33a0 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -57,11 +57,13 @@ impl Ids {
+         fact: usize,
+         witness: bool,
+     ) -> ControlFlow<usize> {
+-        let facts = &compiled.facts;
++        crate::compiler::scale_audit::event(17,1);let facts = &compiled.facts;
+         if !self.proved.mark_growing(fact) {
+             return ControlFlow::Continue(());
+         }
+         let slot = fact % self.waiting.len();
++#[cfg(test)] crate::compiler::scale_audit::event(18,1);
++
+         if witness && self.live & (1 << slot) != 0 {
+             let (missing, id) = self.waiting[slot];
+             if missing == fact {
+@@ -96,6 +98,8 @@ impl Ids {
+             }
+         }
+         self.nominations.push(fact);
++#[cfg(test)] crate::compiler::scale_audit::event(19,1);
++
+         ControlFlow::Continue(())
+     }
+ 
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..5ceb468a 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -503,6 +503,8 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                     return visit(state, start + end);
+                 }
+                 if self.common_candidates(rest) {
++crate::compiler::scale_audit::event(23,1);
++
+                     return self.ordered(bytes, start, &mut visit);
+                 }
+             }
+@@ -572,8 +574,14 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let mut cursor = self.cursor();
+         let mut pos = start;
+         let mut resume = start;
++crate::compiler::scale_audit::event(26,1);
++
+         while pos < bytes.len() {
++crate::compiler::scale_audit::event(24,1);
++
+             if cursor.state == 0 && (!REWIND || pos >= resume) {
++crate::compiler::scale_audit::event(25,1);
++
+                 let Some(skip) = self.candidate(&bytes[pos..]) else {
+                     break;
+                 };
+@@ -708,3 +716,5 @@ impl<const GENERAL: bool> Table<GENERAL> {
+ #[cfg(test)]
+ #[path = "../../tests/unit/search/dense.rs"]
+ mod tests;
++
++#[cfg(test)] impl<const G:bool> Table<G> { pub(super) fn audit_bytes(&self)->String {format!("{}\t{:x?}\t{}",self.rows.len()*4 + self.blocks.len()*32,self.needles,self.rewind)} }
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index f9110f02..88c800be 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -213,7 +213,7 @@ impl Index {
+         if delivery != IdScan::Immediate
+             && let Some(blocks) = self.blocks(text, true)
+         {
+-            return blocks.visit_ids(delivery == IdScan::Progressive, hit);
++            crate::compiler::scale_audit::event(5,1);return blocks.visit_ids(delivery == IdScan::Progressive, hit);
+         }
+         if let Some((dfa, start)) = self.dense_index() {
+             let Some(start) = start.offset(text) else {
+@@ -222,6 +222,8 @@ impl Index {
+             let bytes = &text.as_bytes()[start..];
+             if dfa.can_split(bytes.len()) {
+                 let overlap = dfa.max_pattern_len() - 1;
++#[cfg(test)] crate::compiler::scale_audit::event(6,1);
++
+                 let (stride, width) = layout::<SHORT_LANES>(bytes.len(), overlap);
+                 return scan_lanes::<SHORT_LANES, _, _>(dfa, bytes, overlap, |states, step| {
+                     // A preceding lane owns every end in the warm-up overlap.
+@@ -235,7 +237,7 @@ impl Index {
+                     ControlFlow::Continue(())
+                 });
+             }
+-            return dfa.occurrences(bytes, 0, |_| true, |id, _| hit(id));
++            crate::compiler::scale_audit::event(7,1);return dfa.occurrences(bytes, 0, |_| true, |id, _| hit(id));
+         }
+         self.occurrences(text, |id, _| hit(id))
+     }
+@@ -258,9 +260,11 @@ impl Index {
+         hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if !early && let Some(blocks) = self.blocks(text, true) {
++#[cfg(test)] crate::compiler::scale_audit::event(8,1);
++
+             return blocks.visit(hit);
+         }
+-        self.occurrences(text, hit)
++        crate::compiler::scale_audit::event(9,1);self.occurrences(text, hit)
+     }
+ 
+     pub(crate) fn plain_blocks<'a>(&'a self, text: &'a str) -> Option<PlainBlocks<'a>> {
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 0ea3dd06..46c816f2 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -334,3 +334,16 @@ impl Index {
+ #[cfg(test)]
+ #[path = "../../tests/unit/search.rs"]
+ mod tests;
++
++#[cfg(test)] impl Index {
++pub(crate) fn audit_scale(&self)->String{
++ match self{
++ Self::Automaton{index,start,..}=>{
++ let (k,f,b)=match index { Backend::Dfa(d)=>("dfa",d.filtered(),d.audit_bytes()),Backend::General(d)=>("general",d.filtered(),d.audit_bytes())};
++ let s=match start{Start::NonAscii=>"nonascii",Start::Shared(_)=>"shared",Start::Any=>"any"};
++ format!("{k}\t{s}\t{}\t{b}",f as u8)
++ },
++ _=>format!("{}\t-\t0\t0\t-\t0",match self{Self::Literal{..}=>"lit",Self::Prefix(_)=>"prefix",Self::Charwise(_)=>"char",Self::Bytewise(_)=>"byte",_=>unreachable!()})
++ }
++}
++}
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index d1e57668..15718d40 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -358,6 +358,8 @@ impl<'a> Projected<'a> {
+             .spans
+             .partition_point(|span| span.view_end <= range.start);
+         let last = self.spans.partition_point(|span| span.view_end < range.end);
++crate::compiler::scale_audit::event(27,1);
++
+         self.spans[first].start(range.start)..self.spans[last].end(range.end)
+     }
+ 
+diff --git a/matcher_rs/src/compiler/scale_audit.rs b/matcher_rs/src/compiler/scale_audit.rs
+new file mode 100644
+index 00000000..9aa10eaf
+--- /dev/null
++++ b/matcher_rs/src/compiler/scale_audit.rs
+@@ -0,0 +1,66 @@
++// Untimed test-only inspection. Parent module is compiler.
++use super::{Compiled,Group,InputPlan,RuleSpec,Scope};
++use crate::{RuleKind,Transform};
++use std::{cell::Cell,fs,io::Write,path::Path};
++pub(crate) static SEPARATE: std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
++thread_local! { static OBS: Cell<[usize;29]> = const {Cell::new([0;29])}; }
++pub(crate) fn event(k:usize,x:usize) {OBS.with(|o|{let mut z=o.get();z[k]+=x;o.set(z)});}
++fn take()->[usize;29]{ OBS.with(|o|o.replace([0;29])) }
++fn build(words:&str,old:bool)->Compiled{
++ SEPARATE.store(old,std::sync::atomic::Ordering::Relaxed);
++ let specs=words.lines().enumerate().map(|(i,w)|RuleSpec{id:i as u32,kind:RuleKind::Expression,transform:if i%2==0 {Transform::NONE}else{Transform::NORMALIZE},text:w.into()}).collect();
++ Compiled::build(specs).unwrap()
++}
++fn describe(g:&Group)->String {
++ let raw_targets=g.targets.iter().flat_map(|xs|xs.iter()).filter(|x| x.scope==Scope::Raw).count();
++ let uses=g.targets.iter().map(|xs|xs.len()).sum::<usize>();
++ let q=match g.quads.as_deref(){None=>"none",Some(q) if q.sparse()=>"sparse",_=>"dense"};
++ format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
++ if g.pipeline.is_empty(){"none"}else{"normalize"},g.rules.len(),g.literal_count(),g.index.max_pattern_len(),
++ g.index.audit_scale(),g.local_masks().is_some() as u8,g.local_anchors().is_some() as u8,g.presence_only as u8,
++ g.uncounted as u8,g.early_witness as u8,q,g.ascii_folded as u8,g.requires_non_ascii as u8,g.normalization_check.unwrap_or(0),
++ g.raw_words.len(),g.raw_words.iter().flatten().count(),g.normalized.is_some() as u8,raw_targets,uses,format!("{}\t{}",g.limits.len(),g.raw_words.iter().flatten().filter(|s|Transform::NORMALIZE.apply(s).as_ref()!=s.as_ref()).count()))
++}
++#[test]
++fn inspect_all(){
++ let base=Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scale/data/external");
++ let dst=Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scale-audit");
++ let mut plans=fs::File::create(dst.join("plans.tsv")).unwrap();
++ let mut docs=fs::File::create(dst.join("docs.tsv")).unwrap();
++ writeln!(plans,"case\tmode\tinput\tgroup\tpipeline\trules\tkeys\tmaxlen\tindex\tstart\tfiltered\tbytes\tneedles\trewind\tmasks\tanchors\tpresence\tuncounted\tearly_witness\tquads\tfold\trequires_high\tbarrier\tremap_rows\traw_words\talias\traw_targets\tuses\tlimits\tchanged_raw_keys").unwrap();
++ writeln!(docs,"case\tmode\tdoc\tbytes\tchars\tchanged\twidthedit\tkeyedit\tascii\tids\tmasks\tmask_early\tmask_hit\tmask_vetoexit\tmask_yesexit\tids_blocks\tids_short\tids_scalar\tevidence_blocks\tevidence_scalar\tquads\tjoined\tfolded\taliased\tjoined_hit\taccepted\tchanged_raw\tnotify\tunique\tnominees\traw_check\tcombined_view\tremapped_index\tordered\tprobe_steps\tprobes\tprobe_scans\tmapped_hit\tnonidentity_offsets").unwrap();
++ let mut rows=0;let mut cases=0;
++ for line in fs::read_to_string(base.join("index.tsv")).unwrap().lines(){
++  let spec:Vec<_>=line.split_whitespace().collect();let key=spec[0];
++  let words=fs::read_to_string(base.join(format!("{key}.rules"))).unwrap();
++  let data=fs::read_to_string(base.join(format!("{key}.docs"))).unwrap();
++  assert_eq!(words.lines().count(),spec[3].parse::<usize>().unwrap());
++  assert_eq!(data.lines().count(),spec[2].parse::<usize>().unwrap());
++  let old=build(&words,true);let new=build(&words,false);
++  assert!(old.joint_fold().is_none() && old.combined_index().is_none());
++  for (label,c) in [("old",&old),("new",&new)]{
++   let plan=match &c.input{InputPlan::Identity(_)=>"identity",InputPlan::Separate=>"separate",InputPlan::Combined(_)=>"combined",_=>"other"};
++   for (i,g) in c.groups.iter().enumerate(){writeln!(plans,"{key}\t{label}\t{plan}\t{i}\t{}",describe(g)).unwrap();}
++   if let Some(g)=c.combined_index(){writeln!(plans,"{key}\t{label}\t{plan}\tC\t{}",describe(g)).unwrap();}
++  }
++  for (i,text) in data.lines().enumerate(){
++   let norm=Transform::NORMALIZE.apply(text);
++   let changed=norm!=text;let width=norm.len()!=text.len();
++   let edits=!crate::views::only_ascii_case_changes(text);
++   let mut reference=Vec::new();
++   for (label,c) in [("old",&old),("new",&new)]{
++    let mut ids=vec![];take();
++    c.append_match_ids(text,&mut ids);
++    let obs=take();ids.sort_unstable();
++    write!(docs,"{key}\t{label}\t{i}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",text.len(),text.chars().count(),changed as u8,width as u8,edits as u8,text.is_ascii() as u8,ids.len()).unwrap();
++    for val in obs {write!(docs,"\t{val}").unwrap();}
++    writeln!(docs).unwrap();
++    if label=="old" {reference=ids} else {assert_eq!(reference,ids,"{key} {i}");}
++   }
++   rows+=1;
++  }
++  cases+=1;
++ }
++ assert_eq!(cases,64);
++ println!("Matched {rows} document ID sets on {cases} fixtures");
++}

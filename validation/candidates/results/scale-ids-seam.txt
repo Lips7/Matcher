@@ -1,0 +1,11 @@
+up scale-ids +7.21% +11.27% external/hy-1536-popular/match_ids_into
+
+scale-ids                        fix APIs      CPU     wall  low high
+single                            64   64   -6.31%   -6.35%   16    1
+single family distributed         16   16   -5.02%   -4.50%    4    0
+single family moderate            16   16  -12.57%  -12.61%    6    0
+single family popular             16   16   +1.73%   +1.66%    0    1
+single family small               16   16   -8.77%   -9.35%    6    0
+single length 1536                32   32   -6.12%   -6.44%    7    1
+single length 480                 32   32   -6.49%   -6.27%    9    0
+single match_ids_into             64   64   -6.31%   -6.35%   16    1

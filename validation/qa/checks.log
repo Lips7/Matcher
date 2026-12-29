@@ -1,0 +1,9 @@
+899b18234b7f3ebb63f7ab1c72894772e4b15b1f28476dc5ecc9e0d76ca9e247  /workspace/scratch/ongoing/fourth/blocks-all.patch
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+rustc 1.101.0 (4fe83d837 2026-12-22)
+binary: rustc
+commit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25
+commit-date: 2026-12-22
+host: x86_64-unknown-linux-gnu
+release: 1.101.0
+LLVM version: 23.1.8

@@ -1,0 +1,305 @@
+case	mode	input	group	pipeline	rules	keys	maxlen	index	start	filtered	bytes	needles	rewind	masks	anchors	presence	uncounted	early_witness	quads	fold	requires_high	barrier	remap_rows	raw_words	alias	raw_targets	uses	limits	changed_raw_keys
+bg-480-small	old	identity	0	none	4	8	8	dfa	nonascii	1	1820	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+bg-480-small	old	identity	1	normalize	4	8	18	dfa	nonascii	1	4012	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+bg-480-small	new	combined	0	none	4	8	8	dfa	nonascii	1	1820	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+bg-480-small	new	combined	1	normalize	4	8	18	dfa	nonascii	1	4012	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+bg-480-small	new	combined	C	normalize	8	16	18	dfa	nonascii	1	6460	[d0, d1]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+bg-480-moderate	old	identity	0	none	24	48	24	dfa	nonascii	1	51984	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+bg-480-moderate	old	identity	1	normalize	24	47	26	dfa	nonascii	1	33696	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+bg-480-moderate	new	combined	0	none	24	48	24	dfa	nonascii	1	51984	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+bg-480-moderate	new	combined	1	normalize	24	47	26	dfa	nonascii	1	33696	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+bg-480-moderate	new	combined	C	normalize	48	94	26	dfa	nonascii	1	75268	[d0, d1]	0	0	0	1	1	1	none	0	1	0	94	48	1	48	95	0	9
+bg-480-popular	old	identity	0	none	64	65	24	dfa	nonascii	1	77404	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+bg-480-popular	old	identity	1	normalize	64	65	26	dfa	nonascii	1	62520	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+bg-480-popular	new	identity	0	none	64	65	24	dfa	nonascii	1	77404	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+bg-480-popular	new	identity	1	normalize	64	65	26	dfa	nonascii	1	62520	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+bg-480-distributed	old	identity	0	none	64	128	32	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+bg-480-distributed	old	identity	1	normalize	64	127	26	general	nonascii	1	163584	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	127	0	0
+bg-480-distributed	new	combined	0	none	64	128	32	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+bg-480-distributed	new	combined	1	normalize	64	127	26	general	nonascii	1	163584	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	127	0	0
+bg-480-distributed	new	combined	C	normalize	128	254	32	dfa	nonascii	1	312960	[d0, d1]	0	0	0	1	1	1	none	0	1	0	254	128	1	128	255	0	24
+bg-1536-small	old	identity	0	none	4	8	8	dfa	nonascii	1	1820	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+bg-1536-small	old	identity	1	normalize	4	8	18	dfa	nonascii	1	4012	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+bg-1536-small	new	combined	0	none	4	8	8	dfa	nonascii	1	1820	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+bg-1536-small	new	combined	1	normalize	4	8	18	dfa	nonascii	1	4012	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+bg-1536-small	new	combined	C	normalize	8	16	18	dfa	nonascii	1	6460	[d0, d1]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+bg-1536-moderate	old	identity	0	none	24	48	24	dfa	nonascii	1	51984	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+bg-1536-moderate	old	identity	1	normalize	24	47	26	dfa	nonascii	1	33696	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+bg-1536-moderate	new	combined	0	none	24	48	24	dfa	nonascii	1	51984	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+bg-1536-moderate	new	combined	1	normalize	24	47	26	dfa	nonascii	1	33696	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+bg-1536-moderate	new	combined	C	normalize	48	94	26	dfa	nonascii	1	75268	[d0, d1]	0	0	0	1	1	1	none	0	1	0	94	48	1	48	95	0	9
+bg-1536-popular	old	identity	0	none	64	65	24	dfa	nonascii	1	77404	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+bg-1536-popular	old	identity	1	normalize	64	65	26	dfa	nonascii	1	62520	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+bg-1536-popular	new	identity	0	none	64	65	24	dfa	nonascii	1	77404	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+bg-1536-popular	new	identity	1	normalize	64	65	26	dfa	nonascii	1	62520	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+bg-1536-distributed	old	identity	0	none	64	128	32	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+bg-1536-distributed	old	identity	1	normalize	64	127	26	general	nonascii	1	163584	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	127	0	0
+bg-1536-distributed	new	combined	0	none	64	128	32	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+bg-1536-distributed	new	combined	1	normalize	64	127	26	general	nonascii	1	163584	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	127	0	0
+bg-1536-distributed	new	combined	C	normalize	128	254	32	dfa	nonascii	1	312960	[d0, d1]	0	0	0	1	1	1	none	0	1	0	254	128	1	128	255	0	24
+fa-480-small	old	identity	0	none	4	8	12	dfa	nonascii	1	3724	[d8, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+fa-480-small	old	identity	1	normalize	4	8	10	dfa	nonascii	1	2652	[d8, db]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+fa-480-small	new	combined	0	none	4	8	12	dfa	nonascii	1	3724	[d8, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+fa-480-small	new	combined	1	normalize	4	8	10	dfa	nonascii	1	2652	[d8, db]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+fa-480-small	new	combined	C	normalize	8	16	12	dfa	nonascii	1	7128	[d8, da, db]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+fa-480-moderate	old	identity	0	none	24	48	16	dfa	nonascii	1	34684	[d8, d9, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+fa-480-moderate	old	identity	1	normalize	24	48	12	dfa	nonascii	0	28440	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+fa-480-moderate	new	combined	0	none	24	48	16	dfa	nonascii	1	34684	[d8, d9, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+fa-480-moderate	new	combined	1	normalize	24	48	12	dfa	nonascii	0	28440	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+fa-480-moderate	new	combined	C	normalize	48	96	16	dfa	nonascii	0	62592	[]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+fa-480-popular	old	identity	0	none	64	65	18	dfa	nonascii	0	55308	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+fa-480-popular	old	identity	1	normalize	64	65	14	dfa	nonascii	1	48180	[d8, d9, da]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+fa-480-popular	new	identity	0	none	64	65	18	dfa	nonascii	0	55308	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+fa-480-popular	new	identity	1	normalize	64	65	14	dfa	nonascii	1	48180	[d8, d9, da]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+fa-480-distributed	old	identity	0	none	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+fa-480-distributed	old	identity	1	normalize	64	128	16	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+fa-480-distributed	new	combined	0	none	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+fa-480-distributed	new	combined	1	normalize	64	128	16	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+fa-480-distributed	new	combined	C	normalize	128	256	18	char	-	0	0	-	0	0	0	1	1	1	none	0	1	32768	0	0	0	128	256	0	0
+fa-1536-small	old	identity	0	none	4	8	12	dfa	nonascii	1	3724	[d8, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+fa-1536-small	old	identity	1	normalize	4	8	10	dfa	nonascii	1	2652	[d8, db]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+fa-1536-small	new	combined	0	none	4	8	12	dfa	nonascii	1	3724	[d8, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+fa-1536-small	new	combined	1	normalize	4	8	10	dfa	nonascii	1	2652	[d8, db]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+fa-1536-small	new	combined	C	normalize	8	16	12	dfa	nonascii	1	7128	[d8, da, db]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+fa-1536-moderate	old	identity	0	none	24	48	16	dfa	nonascii	1	34684	[d8, d9, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+fa-1536-moderate	old	identity	1	normalize	24	48	12	dfa	nonascii	0	28440	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+fa-1536-moderate	new	combined	0	none	24	48	16	dfa	nonascii	1	34684	[d8, d9, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+fa-1536-moderate	new	combined	1	normalize	24	48	12	dfa	nonascii	0	28440	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+fa-1536-moderate	new	combined	C	normalize	48	96	16	dfa	nonascii	0	62592	[]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+fa-1536-popular	old	identity	0	none	64	65	18	dfa	nonascii	0	55308	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+fa-1536-popular	old	identity	1	normalize	64	65	14	dfa	nonascii	1	48180	[d8, d9, da]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+fa-1536-popular	new	identity	0	none	64	65	18	dfa	nonascii	0	55308	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+fa-1536-popular	new	identity	1	normalize	64	65	14	dfa	nonascii	1	48180	[d8, d9, da]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+fa-1536-distributed	old	identity	0	none	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+fa-1536-distributed	old	identity	1	normalize	64	128	16	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+fa-1536-distributed	new	combined	0	none	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+fa-1536-distributed	new	combined	1	normalize	64	128	16	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+fa-1536-distributed	new	combined	C	normalize	128	256	18	char	-	0	0	-	0	0	0	1	1	1	none	0	1	32768	0	0	0	128	256	0	0
+hy-480-small	old	identity	0	none	4	8	28	dfa	nonascii	1	8832	[d5]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+hy-480-small	old	identity	1	normalize	4	8	10	dfa	nonascii	1	1848	[d5]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+hy-480-small	new	combined	0	none	4	8	28	dfa	nonascii	1	8832	[d5]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+hy-480-small	new	combined	1	normalize	4	8	10	dfa	nonascii	1	1848	[d5]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+hy-480-small	new	combined	C	normalize	8	16	28	dfa	nonascii	1	10752	[d5]	0	0	0	1	1	1	none	0	1	0	16	8	1	8	16	0	5
+hy-480-moderate	old	identity	0	none	24	48	28	dfa	nonascii	1	78604	[d4, d5, d6]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+hy-480-moderate	old	identity	1	normalize	24	47	26	dfa	nonascii	1	52836	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+hy-480-moderate	new	combined	0	none	24	48	28	dfa	nonascii	1	78604	[d4, d5, d6]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+hy-480-moderate	new	combined	1	normalize	24	47	26	dfa	nonascii	1	52836	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+hy-480-moderate	new	combined	C	normalize	48	95	28	dfa	nonascii	1	107952	[d5, d6]	0	0	0	1	1	1	none	0	1	0	95	48	1	48	95	0	15
+hy-480-popular	old	identity	0	none	64	65	28	dfa	nonascii	1	120060	[d4, d5, d6]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+hy-480-popular	old	identity	1	normalize	64	65	24	dfa	nonascii	1	98592	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+hy-480-popular	new	identity	0	none	64	65	28	dfa	nonascii	1	120060	[d4, d5, d6]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+hy-480-popular	new	identity	1	normalize	64	65	24	dfa	nonascii	1	98592	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+hy-480-distributed	old	identity	0	none	64	128	32	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+hy-480-distributed	old	identity	1	normalize	64	128	32	general	nonascii	1	246560	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+hy-480-distributed	new	combined	0	none	64	128	32	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+hy-480-distributed	new	combined	1	normalize	64	128	32	general	nonascii	1	246560	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+hy-480-distributed	new	combined	C	normalize	128	256	32	dfa	nonascii	1	461660	[d5, d6]	0	0	0	1	1	1	none	0	1	0	256	128	1	128	256	0	23
+hy-1536-small	old	identity	0	none	4	8	28	dfa	nonascii	1	8832	[d5]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+hy-1536-small	old	identity	1	normalize	4	8	10	dfa	nonascii	1	1848	[d5]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+hy-1536-small	new	combined	0	none	4	8	28	dfa	nonascii	1	8832	[d5]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+hy-1536-small	new	combined	1	normalize	4	8	10	dfa	nonascii	1	1848	[d5]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+hy-1536-small	new	combined	C	normalize	8	16	28	dfa	nonascii	1	10752	[d5]	0	0	0	1	1	1	none	0	1	0	16	8	1	8	16	0	5
+hy-1536-moderate	old	identity	0	none	24	48	28	dfa	nonascii	1	78604	[d4, d5, d6]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+hy-1536-moderate	old	identity	1	normalize	24	47	26	dfa	nonascii	1	52836	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+hy-1536-moderate	new	combined	0	none	24	48	28	dfa	nonascii	1	78604	[d4, d5, d6]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+hy-1536-moderate	new	combined	1	normalize	24	47	26	dfa	nonascii	1	52836	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+hy-1536-moderate	new	combined	C	normalize	48	95	28	dfa	nonascii	1	107952	[d5, d6]	0	0	0	1	1	1	none	0	1	0	95	48	1	48	95	0	15
+hy-1536-popular	old	identity	0	none	64	65	28	dfa	nonascii	1	120060	[d4, d5, d6]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+hy-1536-popular	old	identity	1	normalize	64	65	24	dfa	nonascii	1	98592	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+hy-1536-popular	new	identity	0	none	64	65	28	dfa	nonascii	1	120060	[d4, d5, d6]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+hy-1536-popular	new	identity	1	normalize	64	65	24	dfa	nonascii	1	98592	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+hy-1536-distributed	old	identity	0	none	64	128	32	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+hy-1536-distributed	old	identity	1	normalize	64	128	32	general	nonascii	1	246560	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+hy-1536-distributed	new	combined	0	none	64	128	32	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+hy-1536-distributed	new	combined	1	normalize	64	128	32	general	nonascii	1	246560	[d5, d6]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+hy-1536-distributed	new	combined	C	normalize	128	256	32	dfa	nonascii	1	461660	[d5, d6]	0	0	0	1	1	1	none	0	1	0	256	128	1	128	256	0	23
+ka-480-small	old	identity	0	none	4	8	30	dfa	nonascii	1	7280	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ka-480-small	old	identity	1	normalize	4	8	30	dfa	nonascii	1	6336	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ka-480-small	new	combined	0	none	4	8	30	dfa	nonascii	1	7280	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ka-480-small	new	combined	1	normalize	4	8	30	dfa	nonascii	1	6336	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ka-480-small	new	combined	C	normalize	8	16	30	dfa	nonascii	1	13816	[e1]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+ka-480-moderate	old	identity	0	none	24	48	36	dfa	nonascii	1	91008	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ka-480-moderate	old	identity	1	normalize	24	48	42	dfa	nonascii	1	109296	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ka-480-moderate	new	combined	0	none	24	48	36	dfa	nonascii	1	91008	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ka-480-moderate	new	combined	1	normalize	24	48	42	dfa	nonascii	1	109296	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ka-480-moderate	new	combined	C	normalize	48	96	42	dfa	nonascii	1	197200	[e1]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+ka-480-popular	old	identity	0	none	64	65	36	dfa	nonascii	1	114700	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ka-480-popular	old	identity	1	normalize	64	65	48	dfa	nonascii	1	157896	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ka-480-popular	new	identity	0	none	64	65	36	dfa	nonascii	1	114700	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ka-480-popular	new	identity	1	normalize	64	65	48	dfa	nonascii	1	157896	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ka-480-distributed	old	identity	0	none	64	128	45	dfa	any	1	470400	[6d, ce, e1]	0	1	0	1	1	1	sparse	0	0	0	0	0	0	128	128	0	0
+ka-480-distributed	old	identity	1	normalize	64	128	42	general	nonascii	1	331432	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ka-480-distributed	new	combined	0	none	64	128	45	dfa	any	1	470400	[6d, ce, e1]	0	1	0	1	1	1	sparse	0	0	0	0	0	0	128	128	0	0
+ka-480-distributed	new	combined	1	normalize	64	128	42	general	nonascii	1	331432	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ka-480-distributed	new	combined	C	normalize	128	256	45	dfa	any	1	872788	[6d, ce, e1]	0	0	0	1	1	1	none	0	1	0	256	128	1	128	256	0	1
+ka-1536-small	old	identity	0	none	4	8	30	dfa	nonascii	1	7280	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ka-1536-small	old	identity	1	normalize	4	8	30	dfa	nonascii	1	6336	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ka-1536-small	new	combined	0	none	4	8	30	dfa	nonascii	1	7280	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ka-1536-small	new	combined	1	normalize	4	8	30	dfa	nonascii	1	6336	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ka-1536-small	new	combined	C	normalize	8	16	30	dfa	nonascii	1	13816	[e1]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+ka-1536-moderate	old	identity	0	none	24	48	36	dfa	nonascii	1	91008	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ka-1536-moderate	old	identity	1	normalize	24	48	42	dfa	nonascii	1	109296	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ka-1536-moderate	new	combined	0	none	24	48	36	dfa	nonascii	1	91008	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ka-1536-moderate	new	combined	1	normalize	24	48	42	dfa	nonascii	1	109296	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ka-1536-moderate	new	combined	C	normalize	48	96	42	dfa	nonascii	1	197200	[e1]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+ka-1536-popular	old	identity	0	none	64	65	36	dfa	nonascii	1	114700	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ka-1536-popular	old	identity	1	normalize	64	65	48	dfa	nonascii	1	157896	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ka-1536-popular	new	identity	0	none	64	65	36	dfa	nonascii	1	114700	[e1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ka-1536-popular	new	identity	1	normalize	64	65	48	dfa	nonascii	1	157896	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ka-1536-distributed	old	identity	0	none	64	128	45	dfa	any	1	470400	[6d, ce, e1]	0	1	0	1	1	1	sparse	0	0	0	0	0	0	128	128	0	0
+ka-1536-distributed	old	identity	1	normalize	64	128	42	general	nonascii	1	331432	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ka-1536-distributed	new	combined	0	none	64	128	45	dfa	any	1	470400	[6d, ce, e1]	0	1	0	1	1	1	sparse	0	0	0	0	0	0	128	128	0	0
+ka-1536-distributed	new	combined	1	normalize	64	128	42	general	nonascii	1	331432	[e1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ka-1536-distributed	new	combined	C	normalize	128	256	45	dfa	any	1	872788	[6d, ce, e1]	0	0	0	1	1	1	none	0	1	0	256	128	1	128	256	0	1
+mr-480-small	old	identity	0	none	4	8	21	dfa	nonascii	1	2640	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+mr-480-small	old	identity	1	normalize	4	8	12	dfa	nonascii	1	3392	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+mr-480-small	new	combined	0	none	4	8	21	dfa	nonascii	1	2640	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+mr-480-small	new	combined	1	normalize	4	8	12	dfa	nonascii	1	3392	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+mr-480-small	new	combined	C	normalize	8	16	21	dfa	nonascii	1	6800	[e0]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+mr-480-moderate	old	identity	0	none	24	48	33	dfa	nonascii	1	61152	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+mr-480-moderate	old	identity	1	normalize	24	48	27	dfa	nonascii	1	69372	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+mr-480-moderate	new	combined	0	none	24	48	33	dfa	nonascii	1	61152	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+mr-480-moderate	new	combined	1	normalize	24	48	27	dfa	nonascii	1	69372	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+mr-480-moderate	new	combined	C	normalize	48	96	33	dfa	nonascii	1	134044	[e0]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+mr-480-popular	old	identity	0	none	64	65	33	dfa	nonascii	1	105984	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+mr-480-popular	old	identity	1	normalize	64	65	33	dfa	nonascii	1	121320	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+mr-480-popular	new	identity	0	none	64	65	33	dfa	nonascii	1	105984	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+mr-480-popular	new	identity	1	normalize	64	65	33	dfa	nonascii	1	121320	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+mr-480-distributed	old	identity	0	none	64	128	39	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+mr-480-distributed	old	identity	1	normalize	64	128	42	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+mr-480-distributed	new	combined	0	none	64	128	39	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+mr-480-distributed	new	combined	1	normalize	64	128	42	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+mr-480-distributed	new	combined	C	normalize	128	256	42	char	-	0	0	-	0	0	0	1	1	1	none	0	1	32768	0	0	0	128	256	0	0
+mr-1536-small	old	identity	0	none	4	8	21	dfa	nonascii	1	2640	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+mr-1536-small	old	identity	1	normalize	4	8	12	dfa	nonascii	1	3392	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+mr-1536-small	new	combined	0	none	4	8	21	dfa	nonascii	1	2640	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+mr-1536-small	new	combined	1	normalize	4	8	12	dfa	nonascii	1	3392	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+mr-1536-small	new	combined	C	normalize	8	16	21	dfa	nonascii	1	6800	[e0]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+mr-1536-moderate	old	identity	0	none	24	48	33	dfa	nonascii	1	61152	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+mr-1536-moderate	old	identity	1	normalize	24	48	27	dfa	nonascii	1	69372	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+mr-1536-moderate	new	combined	0	none	24	48	33	dfa	nonascii	1	61152	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+mr-1536-moderate	new	combined	1	normalize	24	48	27	dfa	nonascii	1	69372	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+mr-1536-moderate	new	combined	C	normalize	48	96	33	dfa	nonascii	1	134044	[e0]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+mr-1536-popular	old	identity	0	none	64	65	33	dfa	nonascii	1	105984	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+mr-1536-popular	old	identity	1	normalize	64	65	33	dfa	nonascii	1	121320	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+mr-1536-popular	new	identity	0	none	64	65	33	dfa	nonascii	1	105984	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+mr-1536-popular	new	identity	1	normalize	64	65	33	dfa	nonascii	1	121320	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+mr-1536-distributed	old	identity	0	none	64	128	39	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+mr-1536-distributed	old	identity	1	normalize	64	128	42	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+mr-1536-distributed	new	combined	0	none	64	128	39	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+mr-1536-distributed	new	combined	1	normalize	64	128	42	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+mr-1536-distributed	new	combined	C	normalize	128	256	42	char	-	0	0	-	0	0	0	1	1	1	none	0	1	32768	0	0	0	128	256	0	0
+ta-480-small	old	identity	0	none	4	8	36	dfa	nonascii	1	13440	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ta-480-small	old	identity	1	normalize	4	8	33	dfa	nonascii	1	13112	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ta-480-small	new	combined	0	none	4	8	36	dfa	nonascii	1	13440	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ta-480-small	new	combined	1	normalize	4	8	33	dfa	nonascii	1	13112	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ta-480-small	new	combined	C	normalize	8	16	36	dfa	nonascii	1	31752	[e0]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+ta-480-moderate	old	identity	0	none	24	48	36	dfa	nonascii	1	93248	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ta-480-moderate	old	identity	1	normalize	24	48	39	dfa	nonascii	1	111160	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ta-480-moderate	new	combined	0	none	24	48	36	dfa	nonascii	1	93248	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ta-480-moderate	new	combined	1	normalize	24	48	39	dfa	nonascii	1	111160	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ta-480-moderate	new	combined	C	normalize	48	96	39	dfa	nonascii	1	204336	[e0]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+ta-480-popular	old	identity	0	none	64	65	39	dfa	nonascii	1	137808	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ta-480-popular	old	identity	1	normalize	64	65	39	dfa	nonascii	1	153072	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ta-480-popular	new	identity	0	none	64	65	39	dfa	nonascii	1	137808	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ta-480-popular	new	identity	1	normalize	64	65	39	dfa	nonascii	1	153072	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ta-480-distributed	old	identity	0	none	64	128	48	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+ta-480-distributed	old	identity	1	normalize	64	128	48	general	nonascii	1	359200	[ae]	1	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ta-480-distributed	new	combined	0	none	64	128	48	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+ta-480-distributed	new	combined	1	normalize	64	128	48	general	nonascii	1	359200	[ae]	1	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ta-480-distributed	new	combined	C	normalize	128	256	48	char	-	0	0	-	0	0	0	1	1	1	none	0	1	32768	0	0	0	128	256	0	0
+ta-1536-small	old	identity	0	none	4	8	36	dfa	nonascii	1	13440	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ta-1536-small	old	identity	1	normalize	4	8	33	dfa	nonascii	1	13112	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ta-1536-small	new	combined	0	none	4	8	36	dfa	nonascii	1	13440	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ta-1536-small	new	combined	1	normalize	4	8	33	dfa	nonascii	1	13112	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ta-1536-small	new	combined	C	normalize	8	16	36	dfa	nonascii	1	31752	[e0]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+ta-1536-moderate	old	identity	0	none	24	48	36	dfa	nonascii	1	93248	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ta-1536-moderate	old	identity	1	normalize	24	48	39	dfa	nonascii	1	111160	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ta-1536-moderate	new	combined	0	none	24	48	36	dfa	nonascii	1	93248	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ta-1536-moderate	new	combined	1	normalize	24	48	39	dfa	nonascii	1	111160	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ta-1536-moderate	new	combined	C	normalize	48	96	39	dfa	nonascii	1	204336	[e0]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+ta-1536-popular	old	identity	0	none	64	65	39	dfa	nonascii	1	137808	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ta-1536-popular	old	identity	1	normalize	64	65	39	dfa	nonascii	1	153072	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ta-1536-popular	new	identity	0	none	64	65	39	dfa	nonascii	1	137808	[e0]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ta-1536-popular	new	identity	1	normalize	64	65	39	dfa	nonascii	1	153072	[e0]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ta-1536-distributed	old	identity	0	none	64	128	48	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+ta-1536-distributed	old	identity	1	normalize	64	128	48	general	nonascii	1	359200	[ae]	1	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ta-1536-distributed	new	combined	0	none	64	128	48	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+ta-1536-distributed	new	combined	1	normalize	64	128	48	general	nonascii	1	359200	[ae]	1	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ta-1536-distributed	new	combined	C	normalize	128	256	48	char	-	0	0	-	0	0	0	1	1	1	none	0	1	32768	0	0	0	128	256	0	0
+uk-480-small	old	identity	0	none	4	8	8	dfa	nonascii	1	2112	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+uk-480-small	old	identity	1	normalize	4	8	22	dfa	nonascii	1	5612	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+uk-480-small	new	combined	0	none	4	8	8	dfa	nonascii	1	2112	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+uk-480-small	new	combined	1	normalize	4	8	22	dfa	nonascii	1	5612	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+uk-480-small	new	combined	C	normalize	8	16	22	dfa	nonascii	1	9520	[d0, d1]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+uk-480-moderate	old	identity	0	none	24	48	22	dfa	nonascii	1	55380	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+uk-480-moderate	old	identity	1	normalize	24	47	24	dfa	nonascii	1	56440	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+uk-480-moderate	new	combined	0	none	24	48	22	dfa	nonascii	1	55380	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+uk-480-moderate	new	combined	1	normalize	24	47	24	dfa	nonascii	1	56440	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+uk-480-moderate	new	combined	C	normalize	48	95	24	dfa	nonascii	1	95200	[d0, d1]	0	0	0	1	1	1	none	0	1	0	95	48	1	48	95	0	6
+uk-480-popular	old	identity	0	none	64	65	26	dfa	nonascii	1	78776	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+uk-480-popular	old	identity	1	normalize	64	65	26	dfa	nonascii	1	71944	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+uk-480-popular	new	identity	0	none	64	65	26	dfa	nonascii	1	78776	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+uk-480-popular	new	identity	1	normalize	64	65	26	dfa	nonascii	1	71944	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+uk-480-distributed	old	identity	0	none	64	128	28	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+uk-480-distributed	old	identity	1	normalize	64	128	32	general	nonascii	1	181720	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+uk-480-distributed	new	combined	0	none	64	128	28	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+uk-480-distributed	new	combined	1	normalize	64	128	32	general	nonascii	1	181720	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+uk-480-distributed	new	combined	C	normalize	128	256	32	dfa	nonascii	1	325780	[d0, d1]	0	0	0	1	1	1	none	0	1	0	256	128	1	128	256	0	21
+uk-1536-small	old	identity	0	none	4	8	8	dfa	nonascii	1	2112	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+uk-1536-small	old	identity	1	normalize	4	8	22	dfa	nonascii	1	5612	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+uk-1536-small	new	combined	0	none	4	8	8	dfa	nonascii	1	2112	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+uk-1536-small	new	combined	1	normalize	4	8	22	dfa	nonascii	1	5612	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+uk-1536-small	new	combined	C	normalize	8	16	22	dfa	nonascii	1	9520	[d0, d1]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+uk-1536-moderate	old	identity	0	none	24	48	22	dfa	nonascii	1	55380	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+uk-1536-moderate	old	identity	1	normalize	24	47	24	dfa	nonascii	1	56440	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+uk-1536-moderate	new	combined	0	none	24	48	22	dfa	nonascii	1	55380	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+uk-1536-moderate	new	combined	1	normalize	24	47	24	dfa	nonascii	1	56440	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	47	0	0
+uk-1536-moderate	new	combined	C	normalize	48	95	24	dfa	nonascii	1	95200	[d0, d1]	0	0	0	1	1	1	none	0	1	0	95	48	1	48	95	0	6
+uk-1536-popular	old	identity	0	none	64	65	26	dfa	nonascii	1	78776	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+uk-1536-popular	old	identity	1	normalize	64	65	26	dfa	nonascii	1	71944	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+uk-1536-popular	new	identity	0	none	64	65	26	dfa	nonascii	1	78776	[d0, d1]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+uk-1536-popular	new	identity	1	normalize	64	65	26	dfa	nonascii	1	71944	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+uk-1536-distributed	old	identity	0	none	64	128	28	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+uk-1536-distributed	old	identity	1	normalize	64	128	32	general	nonascii	1	181720	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+uk-1536-distributed	new	combined	0	none	64	128	28	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+uk-1536-distributed	new	combined	1	normalize	64	128	32	general	nonascii	1	181720	[d0, d1]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+uk-1536-distributed	new	combined	C	normalize	128	256	32	dfa	nonascii	1	325780	[d0, d1]	0	0	0	1	1	1	none	0	1	0	256	128	1	128	256	0	21
+ur-480-small	old	identity	0	none	4	8	10	dfa	nonascii	1	2448	[d8, d9, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ur-480-small	old	identity	1	normalize	4	8	8	dfa	nonascii	0	2952	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ur-480-small	new	combined	0	none	4	8	10	dfa	nonascii	1	2448	[d8, d9, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ur-480-small	new	combined	1	normalize	4	8	8	dfa	nonascii	0	2952	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ur-480-small	new	combined	C	normalize	8	16	10	dfa	nonascii	0	6072	[]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+ur-480-moderate	old	identity	0	none	24	48	16	dfa	nonascii	0	30360	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ur-480-moderate	old	identity	1	normalize	24	48	14	dfa	nonascii	0	28420	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ur-480-moderate	new	combined	0	none	24	48	16	dfa	nonascii	0	30360	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ur-480-moderate	new	combined	1	normalize	24	48	14	dfa	nonascii	0	28420	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ur-480-moderate	new	combined	C	normalize	48	96	16	dfa	nonascii	0	57344	[]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+ur-480-popular	old	identity	0	none	64	65	16	dfa	nonascii	0	47256	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ur-480-popular	old	identity	1	normalize	64	65	16	dfa	nonascii	0	49640	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ur-480-popular	new	identity	0	none	64	65	16	dfa	nonascii	0	47256	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ur-480-popular	new	identity	1	normalize	64	65	16	dfa	nonascii	0	49640	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ur-480-distributed	old	identity	0	none	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+ur-480-distributed	old	identity	1	normalize	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ur-480-distributed	new	combined	0	none	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+ur-480-distributed	new	combined	1	normalize	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ur-480-distributed	new	combined	C	normalize	128	256	18	char	-	0	0	-	0	0	0	1	1	1	none	0	1	32768	0	0	0	128	256	0	0
+ur-1536-small	old	identity	0	none	4	8	10	dfa	nonascii	1	2448	[d8, d9, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ur-1536-small	old	identity	1	normalize	4	8	8	dfa	nonascii	0	2952	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ur-1536-small	new	combined	0	none	4	8	10	dfa	nonascii	1	2448	[d8, d9, da]	0	1	0	1	1	1	none	0	0	0	0	0	0	8	8	0	0
+ur-1536-small	new	combined	1	normalize	4	8	8	dfa	nonascii	0	2952	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	8	0	0
+ur-1536-small	new	combined	C	normalize	8	16	10	dfa	nonascii	0	6072	[]	0	0	0	1	1	1	none	0	1	32768	0	0	0	8	16	0	0
+ur-1536-moderate	old	identity	0	none	24	48	16	dfa	nonascii	0	30360	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ur-1536-moderate	old	identity	1	normalize	24	48	14	dfa	nonascii	0	28420	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ur-1536-moderate	new	combined	0	none	24	48	16	dfa	nonascii	0	30360	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	48	48	0	0
+ur-1536-moderate	new	combined	1	normalize	24	48	14	dfa	nonascii	0	28420	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	48	0	0
+ur-1536-moderate	new	combined	C	normalize	48	96	16	dfa	nonascii	0	57344	[]	0	0	0	1	1	1	none	0	1	32768	0	0	0	48	96	0	0
+ur-1536-popular	old	identity	0	none	64	65	16	dfa	nonascii	0	47256	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ur-1536-popular	old	identity	1	normalize	64	65	16	dfa	nonascii	0	49640	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ur-1536-popular	new	identity	0	none	64	65	16	dfa	nonascii	0	47256	[]	0	1	0	1	1	1	none	0	0	0	0	0	0	65	65	1	0
+ur-1536-popular	new	identity	1	normalize	64	65	16	dfa	nonascii	0	49640	[]	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	65	1	0
+ur-1536-distributed	old	identity	0	none	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+ur-1536-distributed	old	identity	1	normalize	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ur-1536-distributed	new	combined	0	none	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	0	0	0	0	128	128	0	0
+ur-1536-distributed	new	combined	1	normalize	64	128	18	char	-	0	0	-	0	1	0	1	1	1	none	0	0	32768	0	0	0	0	128	0	0
+ur-1536-distributed	new	combined	C	normalize	128	256	18	char	-	0	0	-	0	0	0	1	1	1	none	0	1	32768	0	0	0	128	256	0	0

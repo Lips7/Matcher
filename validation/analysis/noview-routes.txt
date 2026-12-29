@@ -1,0 +1,18 @@
+panel      kind      n fixtures joined docs altered rows eligible rows eligible via group_ids original_hits orig_mapped old_raw group_ids_hits distinct_ids guarded_hits remain_hits remain_mapped
+scale      all           64 48 1552 672 624 624 29007 4230 14120 14563 5887 0 14444 4230
+scale      small         16 16 388 168 226 226 8716 1409 4178 4231 1259 0 4485 1409
+scale      moderate      16 16 388 168 226 226 16614 2128 8056 8708 3478 0 7906 2128
+scale      distributed   16 16 388 168 172 172 3677 693 1886 1624 1150 0 2053 693
+scale      popular       16 0 388 168 0 0 0 0 0 0 0 0 0 0
+cooccur    all           92 92 1976 924 1112 566 374978 25890 84028 116960 40030 64053 193965 25890
+cooccur    pairs         23 23 494 231 283 283 113549 5045 17055 58480 20015 0 55069 5045
+cooccur    except        23 23 494 231 283 283 113549 5045 17055 58480 20015 0 55069 5045
+cooccur    counts        23 23 494 231 283 0 63966 9623 35240 0 0 30561 33405 9623
+cooccur    blended       23 23 494 231 263 0 83914 6177 14678 0 0 33492 50422 6177
+blind      all           72 72 7272 7020 0 0 29330 4653 18190 0 0 0 29330 4653
+blind      plain         18 18 1818 1755 0 0 6650 1070 1215 0 0 0 6650 1070
+blind      guarded       18 18 1818 1755 0 0 6650 1070 1215 0 0 0 6650 1070
+blind      counted       18 18 1818 1755 0 0 6650 1070 8524 0 0 0 6650 1070
+blind      folded        18 18 1818 1755 0 0 9380 1443 7236 0 0 0 9380 1443
+extra      all           27 18 288 280 0 0 11651 0 5783 0 0 144 11651 0
+fresh      all           18 18 1354 1312 0 0 18733 3493 7229 0 0 0 18733 3493

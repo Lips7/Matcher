@@ -1,0 +1,11 @@
+up cooccur-guard-b +17.35% +17.35% external/ka-5120-blended/batch_find_all
+
+cooccur-guard-b                  fix APIs      CPU     wall  low high
+batch                             23   69   +2.25%   +2.27%    0    1
+batch batch_find_all              23   23   +2.67%   +2.71%    0    1
+batch batch_is_match              23   23   +1.75%   +1.76%    0    0
+batch batch_match_ids             23   23   +2.34%   +2.34%    0    0
+batch family blended              23   69   +2.25%   +2.27%    0    1
+batch length 1536                  8   24   +2.66%   +2.72%    0    0
+batch length 480                   8   24   +2.01%   +2.01%    0    0
+batch length 5120                  7   21   +2.06%   +2.06%    0    1

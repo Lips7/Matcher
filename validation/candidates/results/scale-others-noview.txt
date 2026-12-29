@@ -1,0 +1,14 @@
+up scale-others +9.03% +9.10% external/hy-1536-small/is_match
+up scale-others +8.46% +8.36% external/ur-1536-distributed/is_match
+
+scale-others                     fix APIs      CPU     wall  low high
+single                            64  192   -1.56%   -1.73%   14    2
+single family distributed         16   48   -0.83%   -1.11%    1    1
+single family moderate            16   48   -4.38%   -4.52%    8    0
+single family popular             16   48   +0.43%   +0.28%    0    0
+single family small               16   48   -1.39%   -1.50%    5    1
+single find_all_into              64   64   -0.88%   -1.01%    0    0
+single is_match                   64   64   +0.78%   +0.72%    1    2
+single length 1536                32   96   -1.81%   -2.10%    6    2
+single length 480                 32   96   -1.31%   -1.36%    8    0
+single match_ids_into             64   64   -4.50%   -4.81%   13    0

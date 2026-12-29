@@ -1,0 +1,61 @@
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index c4408071..7496f97a 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -57,3 +57,56 @@ fn companion_view_can_still_supply_the_veto() {
+     assert_eq!(c.find_any(&format!("Foo{pad}stop")), Some(17));
+     assert_eq!(c.find_any(&format!("Foo{pad}S.T.O.P")), None);
+ }
++
++#[test]
++fn complete_borrowed_id_scans_agree_with_positions() {
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    for words in [
++        vec![(raw, "ab&cd"), (norm, "ab~cd")],
++        vec![
++            (raw, r"\bab\b&cd"),
++            (norm, r"\bab\b~cd"),
++            (raw, "aa{2,}"),
++            (norm, "f{2,}"),
++        ],
++        vec![(raw, "אב&גד"), (norm, "אב~גד"), (raw, "הו~גד")],
++        vec![(raw, "אב{2,}"), (norm, "גד{2,}"), (raw, r"\bאב\b~גד")],
++    ] {
++        let c = Compiled::build(
++            words
++                .iter()
++                .enumerate()
++                .map(|(i, &(t, w))| rule(i as u32, t, w))
++                .collect(),
++        )
++        .unwrap();
++        assert!(c.joint_fold().or_else(|| c.combined_index()).is_some());
++        for repeat in [1, 75, 1024] {
++            for (prefix, suffix) in [
++                ("ab ", "cd"),
++                ("ab ", "CD"),
++                ("AB ", "cd"),
++                ("abc ", ""),
++                ("aa", "a"),
++                ("אב ", "גד"),
++                ("גד", "אב"),
++                ("הו ", ""),
++                ("ab ﬃ ", ""),
++                ("", "miss"),
++            ] {
++                let mut text = prefix.repeat(repeat);
++                text.push_str(suffix);
++                let mut ids = vec![];
++                c.append_match_ids(&text, &mut ids);
++                let mut hits = vec![];
++                c.append_find_all(&text, &mut hits);
++                let mut expected: Vec<_> = hits.iter().map(|m| m.id).collect();
++                ids.sort_unstable();
++                expected.sort_unstable();
++                assert_eq!(ids, expected, "{prefix} {repeat} {suffix}");
++                assert_eq!(c.is_match(&text), !ids.is_empty());
++            }
++        }
++    }
++}

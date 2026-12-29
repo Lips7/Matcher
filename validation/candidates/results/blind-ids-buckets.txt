@@ -1,0 +1,32 @@
+up blind-ids +58.93% +58.35% external/en-short-blind-plain16/match_ids_into
+up blind-ids +6.24% +6.53% external/es-medium-blind-folded16/match_ids_into
+up blind-ids +26.10% +26.93% external/de-medium-blind-plain16/match_ids_into
+up blind-ids +40.57% +40.10% external/de-short-blind-plain16/match_ids_into
+up blind-ids +30.36% +31.25% external/es-short-blind-plain56/match_ids_into
+up blind-ids +22.00% +22.09% external/de-short-blind-plain56/match_ids_into
+up blind-ids +41.42% +41.55% external/es-medium-blind-plain16/match_ids_into
+up blind-ids +17.32% +17.61% external/de-medium-blind-folded16/match_ids_into
+up blind-ids +16.71% +16.68% external/es-medium-blind-plain56/match_ids_into
+up blind-ids +33.21% +33.15% external/es-short-blind-plain16/match_ids_into
+up blind-ids +24.17% +24.29% external/en-short-blind-plain56/match_ids_into
+up blind-ids +7.56% +7.16% external/de-short-blind-plain128/match_ids_into
+up blind-ids +15.69% +15.60% external/de-short-blind-folded16/match_ids_into
+up blind-ids +8.33% +8.40% external/en-short-blind-folded16/match_ids_into
+
+blind-ids                        fix APIs      CPU     wall  low high
+single                            72   72   +3.53%   +3.54%    4   14
+single family blind-counted128     6    6   +2.07%   +1.89%    0    0
+single family blind-counted16      6    6   +0.43%   +0.59%    0    0
+single family blind-counted56      6    6   -0.64%   -0.71%    0    0
+single family blind-folded128      6    6   -1.94%   -1.87%    0    0
+single family blind-folded16       6    6   +6.11%   +6.32%    1    4
+single family blind-folded56       6    6   -6.50%   -6.85%    2    0
+single family blind-guarded128     6    6   -0.89%   -0.80%    0    0
+single family blind-guarded16      6    6   +0.14%   +0.25%    0    0
+single family blind-guarded56      6    6   +1.09%   +1.02%    0    0
+single family blind-plain128       6    6   +2.50%   +2.49%    0    1
+single family blind-plain16        6    6  +31.56%  +31.51%    0    5
+single family blind-plain56        6    6  +13.12%  +13.34%    1    4
+single length medium              36   36   +1.93%   +1.89%    3    5
+single length short               36   36   +5.16%   +5.22%    1    9
+single match_ids_into             72   72   +3.53%   +3.54%    4   14

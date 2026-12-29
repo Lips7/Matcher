@@ -1,0 +1,26 @@
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -389,6 +389,23 @@
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
++            // In an exact borrowed view, an unguarded occurrence already
++            // proves every subscriber. No source coordinates are needed.
++            if !REMAPPED
++                && !RETIRE
++                && matches!(goal, Goal::MaskedIds)
++                && !group.ascii_folded
++                && group.presence_only
++                && matches!(view.text, Cow::Borrowed(_))
++            {
++                group.index.group_ids(input, false, |pattern| {
++                    for target in &*group.targets[pattern] {
++                        scratch.accept_fact(self, target.fact, Goal::MaskedIds, false)?;
++                    }
++                    ControlFlow::Continue(())
++                })?;
++                return ControlFlow::Continue(true);
++            }
+             let record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());

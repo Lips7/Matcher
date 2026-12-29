@@ -1,0 +1,14 @@
+
+large-ids                        fix APIs      CPU     wall  low high
+single                           140  140   -4.68%   -4.38%   15    0
+single family case128             22   22   -6.43%   -7.17%    3    0
+single family case512             22   22   -6.39%   -6.00%    4    0
+single family head128             16   16   -5.89%   -3.16%    3    0
+single family head2048            16   16   -3.38%   -4.20%    2    0
+single family head512             16   16   -6.48%   -5.53%    2    0
+single family tail128             16   16   -2.37%   -2.40%    0    0
+single family tail2048            16   16   -2.38%   -1.66%    1    0
+single family tail512             16   16   -2.67%   -3.09%    0    0
+single length long                70   70   -3.39%   -2.64%    5    0
+single length medium              70   70   -5.96%   -6.08%   10    0
+single match_ids_into            140  140   -4.68%   -4.38%   15    0

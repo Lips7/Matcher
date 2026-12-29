@@ -1,0 +1,15 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/pages-test/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 1m 00s
+     Running unittests src/lib.rs (/workspace/scratch/guard-check-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test compiler::input::tests::pages_differential_and_thread_local_reuse ... admitted by family=[19, 19, 19, 19, 19, 19, 19, 19, 19, 0], joint=95, remapped=38, scalar=19, potential borrowed=39, counted=38
+inactive,active dictionary counts=[19, 171], potential exact=[0, 39]
+inactive,active [rows,exact path entered,exact with output]=[[2812, 0, 0], [25312, 2532, 750]]
+all API invocations exact=3418 shared skipped=27612 page walks=1011536
+dense 1024 subscribers, 1000 repetitions, zero winners: shared skipped=1998 page walks=128
+dictionaries=190 rows=28124 active_nonempty=25141 batches=380 max_ids=513
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 289 filtered out; finished in 13.92s
+

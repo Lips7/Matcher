@@ -1,0 +1,11 @@
+
+challenge-real-one               fix APIs      CPU     wall  low high
+single                            12   36   +2.44%   +3.77%    0    0
+single family broad                3    9   +6.23%  +10.90%    0    0
+single family modest               3    9   +0.55%   +0.46%    0    0
+single family overlap              3    9   +3.01%   +3.80%    0    0
+single family spread               3    9   +0.06%   +0.29%    0    0
+single find                       12   12   +4.22%   +7.52%    0    0
+single find_all_into              12   12   +2.85%   +3.90%    0    0
+single length short               12   36   +2.44%   +3.77%    0    0
+single match_ids_into             12   12   +0.27%   +0.04%    0    0

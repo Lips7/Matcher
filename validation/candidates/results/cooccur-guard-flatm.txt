@@ -1,0 +1,10 @@
+
+cooccur-guard                    fix APIs      CPU     wall  low high
+single                            23   69   -0.20%   -0.56%    0    0
+single family blended             23   69   -0.20%   -0.56%    0    0
+single find_all_into              23   23   -1.56%   -2.01%    0    0
+single is_match                   23   23   +1.23%   +0.98%    0    0
+single length 1536                 8   24   -0.36%   -0.83%    0    0
+single length 480                  8   24   -0.26%   -0.49%    0    0
+single length 5120                 7   21   +0.04%   -0.34%    0    0
+single match_ids_into             23   23   -0.26%   -0.63%    0    0

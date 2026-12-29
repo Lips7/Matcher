@@ -1,0 +1,10 @@
+
+cooccur-bool                     fix APIs      CPU     wall  low high
+single                            69   69   +1.03%   +1.03%    0    0
+single family counts              23   23   +0.29%   +0.70%    0    0
+single family except              23   23   +1.79%   +1.15%    0    0
+single family pairs               23   23   +1.02%   +1.25%    0    0
+single is_match                   69   69   +1.03%   +1.03%    0    0
+single length 1536                24   24   +0.68%   +1.03%    0    0
+single length 480                 24   24   +0.79%   +0.62%    0    0
+single length 5120                21   21   +1.72%   +1.52%    0    0

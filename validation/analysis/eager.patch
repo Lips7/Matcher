@@ -1,0 +1,177 @@
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 9f85b821..13ac621e 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -35,6 +35,7 @@ pub(crate) struct RuleSpec<'a> {
+ pub(crate) struct Compiled {
+     rules: RuleStore,
+     input: InputPlan,
++    short_quads: bool,
+     pub(crate) starts: Option<Box<Starts>>,
+     pub(crate) facts: facts::Facts,
+     pub groups: Vec<Group>,
+@@ -452,6 +453,7 @@ impl Compiled {
+         } else {
+             InputPlan::build(&groups, &source, &mut layout)
+         };
++        let short_quads = plan::short_quads(&groups, &input);
+         let starts = Starts::compile(&source, &layout, &groups, &input);
+         let facts = layout.finish(&rules);
+         let evaluation_plan = if literal_exists
+@@ -470,6 +472,7 @@ impl Compiled {
+         Ok(Self {
+             rules: RuleStore::General { rules, text },
+             input,
++            short_quads,
+             starts,
+             facts,
+             evaluation_plan,
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 48d42350..80a2f881 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -491,6 +491,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
+     Ok(Some(Compiled {
+         rules: RuleStore::Plain(packed),
+         starts: None,
++        short_quads: false,
+         input: super::InputPlan::Separate,
+         facts: Default::default(),
+         groups: Vec::new(),
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 5faccaf9..cec4662c 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -24,6 +24,39 @@ pub(super) enum EvaluationPlan {
+     General,
+ }
+ 
++// A single dictionary covers every rule and delivers complete intervals
++// directly. Keep local anchors, early direct proofs and raw route limits.
++pub(super) fn short_quads(groups: &[Group], input: &super::InputPlan) -> bool {
++    let group = match (input, groups) {
++        (super::InputPlan::Combined(group), _) => group.as_ref(),
++        (_, [group]) => group,
++        _ => return false,
++    };
++    group.quads.is_some()
++        && group.uncounted
++        && group.raw_words.is_empty()
++        && group.ascii_folded
++        && matches!(
++            group.plan,
++            GroupPlan::Expressions {
++                direct_majority: false,
++                anchors: None,
++                ..
++            }
++        )
++}
++
++impl Compiled {
++    #[inline]
++    pub(crate) fn quad_group<const POS: bool>(&self) -> Option<&Group> {
++        if !self.short_quads {
++            return None;
++        }
++        let group = self.combined_index().unwrap_or_else(|| &self.groups[0]);
++        (POS || group.local_masks().is_none()).then_some(group)
++    }
++}
++
+ impl ExistencePlan {
+     pub(super) fn build(
+         groups: &[Group],
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 35163619..f22acaec 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -120,7 +120,9 @@ impl Compiled {
+             }
+             return;
+         }
+-        SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
++        if !self.quad_proofs::<false>(text, |id, _, _| output.push(id)) {
++            SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
++        }
+     }
+ 
+     pub(crate) fn find(&self, text: &str) -> Option<Match> {
+@@ -146,6 +148,14 @@ impl Compiled {
+                 .chain(extra.find(text))
+                 .min_by_key(|m| (m.start, m.end, m.id));
+         }
++        let mut first: Option<Match> = None;
++        if self.quad_proofs::<true>(text, |id, start, end| {
++            if first.is_none_or(|m| (start, end, id) < (m.start, m.end, m.id)) {
++                first = Some(Match { id, start, end });
++            }
++        }) {
++            return first;
++        }
+         SCRATCH.with_borrow_mut(|scratch| self.first(text, scratch))
+     }
+ 
+@@ -167,7 +177,9 @@ impl Compiled {
+             }
+         } else if self.independent_literals() {
+             self.independent_positions(text, output);
+-        } else {
++        } else if !self
++            .quad_proofs::<true>(text, |id, start, end| output.push(Match { id, start, end }))
++        {
+             SCRATCH.with_borrow_mut(|scratch| self.all_positions(text, scratch, output));
+         }
+     }
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..9e6a8a8d 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -244,6 +244,47 @@ impl Compiled {
+         ControlFlow::Continue(true)
+     }
+ 
++    // On a short aligned row, a verified posting can be delivered in
++    // source coordinates. Prepare the result state once.
++    #[inline]
++    pub(super) fn quad_proofs<const POS: bool>(
++        &self,
++        text: &str,
++        mut emit: impl FnMut(crate::RuleId, usize, usize),
++    ) -> bool {
++        if text.len() >= 2 * crate::search::MAX_OVERLAP_PATTERN {
++            return false;
++        }
++        let Some(group) = self.quad_group::<POS>() else {
++            return false;
++        };
++        if group.requires_non_ascii && text.is_ascii() {
++            return true;
++        }
++        if group.ascii_folded && !crate::views::only_ascii_case_changes(text) {
++            return false;
++        }
++        super::SCRATCH.with_borrow_mut(|scratch| {
++            let goal = if POS {
++                scratch.ranges.clear();
++                Goal::Positions
++            } else {
++                scratch.ids.clear();
++                Goal::Ids
++            };
++            let _ = self.uncounted_folded(group, text, scratch, goal);
++            if POS {
++                self.emit_positions(scratch, |h| emit(h.id, h.start, h.end));
++            } else {
++                let rules = self.general_rules();
++                for id in scratch.ids.matching_indices(self) {
++                    emit(rules[id].id(), 0, 0);
++                }
++            }
++        });
++        true
++    }
++
+     // Before a non-ASCII normalization key the folded DFA sees all
+     // matches. Unguarded presence has no counts or source offsets to
+     // preserve, so an overlap can repeat a fact without changing its proof.

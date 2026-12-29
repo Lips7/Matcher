@@ -1,0 +1,299 @@
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 9f85b821..13ac621e 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -35,6 +35,7 @@ pub(crate) struct RuleSpec<'a> {
+ pub(crate) struct Compiled {
+     rules: RuleStore,
+     input: InputPlan,
++    short_quads: bool,
+     pub(crate) starts: Option<Box<Starts>>,
+     pub(crate) facts: facts::Facts,
+     pub groups: Vec<Group>,
+@@ -452,6 +453,7 @@ impl Compiled {
+         } else {
+             InputPlan::build(&groups, &source, &mut layout)
+         };
++        let short_quads = plan::short_quads(&groups, &input);
+         let starts = Starts::compile(&source, &layout, &groups, &input);
+         let facts = layout.finish(&rules);
+         let evaluation_plan = if literal_exists
+@@ -470,6 +472,7 @@ impl Compiled {
+         Ok(Self {
+             rules: RuleStore::General { rules, text },
+             input,
++            short_quads,
+             starts,
+             facts,
+             evaluation_plan,
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 48d42350..80a2f881 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -491,6 +491,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
+     Ok(Some(Compiled {
+         rules: RuleStore::Plain(packed),
+         starts: None,
++        short_quads: false,
+         input: super::InputPlan::Separate,
+         facts: Default::default(),
+         groups: Vec::new(),
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 5faccaf9..01e7cbe4 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -24,6 +24,38 @@ pub(super) enum EvaluationPlan {
+     General,
+ }
+ 
++// A single dictionary covers every rule and delivers complete intervals
++// directly. Keep local anchors, early direct proofs and raw route limits.
++pub(super) fn short_quads(groups: &[Group], input: &super::InputPlan) -> bool {
++    let group = match (input, groups) {
++        (super::InputPlan::Combined(group), _) => group.as_ref(),
++        (_, [group]) => group,
++        _ => return false,
++    };
++    group.uncounted
++        && group.raw_words.is_empty()
++        && group.ascii_folded
++        && matches!(
++            group.plan,
++            GroupPlan::Expressions {
++                direct_majority: false,
++                anchors: None,
++                ..
++            }
++        )
++}
++
++impl Compiled {
++    #[inline]
++    pub(crate) fn quad_group<const POS: bool>(&self) -> Option<&Group> {
++        if !self.short_quads {
++            return None;
++        }
++        let group = self.combined_index().unwrap_or_else(|| &self.groups[0]);
++        (POS || group.local_masks().is_none()).then_some(group)
++    }
++}
++
+ impl ExistencePlan {
+     pub(super) fn build(
+         groups: &[Group],
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 35163619..f22acaec 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -120,7 +120,9 @@ impl Compiled {
+             }
+             return;
+         }
+-        SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
++        if !self.quad_proofs::<false>(text, |id, _, _| output.push(id)) {
++            SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
++        }
+     }
+ 
+     pub(crate) fn find(&self, text: &str) -> Option<Match> {
+@@ -146,6 +148,14 @@ impl Compiled {
+                 .chain(extra.find(text))
+                 .min_by_key(|m| (m.start, m.end, m.id));
+         }
++        let mut first: Option<Match> = None;
++        if self.quad_proofs::<true>(text, |id, start, end| {
++            if first.is_none_or(|m| (start, end, id) < (m.start, m.end, m.id)) {
++                first = Some(Match { id, start, end });
++            }
++        }) {
++            return first;
++        }
+         SCRATCH.with_borrow_mut(|scratch| self.first(text, scratch))
+     }
+ 
+@@ -167,7 +177,9 @@ impl Compiled {
+             }
+         } else if self.independent_literals() {
+             self.independent_positions(text, output);
+-        } else {
++        } else if !self
++            .quad_proofs::<true>(text, |id, start, end| output.push(Match { id, start, end }))
++        {
+             SCRATCH.with_borrow_mut(|scratch| self.all_positions(text, scratch, output));
+         }
+     }
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..b12e482b 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -194,12 +194,39 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
+-    // ASCII case folding changes neither offsets nor word boundaries.
+-    // The folded index and the input key check prove that every other
+-    // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
+-    // rules out all raw subscribers at once. Both scopes can share the
+-    // interval and boundary class. Each accepted hit reaches its own
+-    // threshold, including veto facts checked at the end of the scan.
++    // ASCII case folding preserves offsets and boundary classes. Stable
++    // raw subscribers still require the exact source spelling.
++    #[inline]
++    fn uncounted_targets(
++        group: &Group,
++        text: &str,
++        pattern: usize,
++        span: Range<usize>,
++        mut record: impl FnMut(usize, &Range<usize>) -> ControlFlow<usize>,
++    ) -> ControlFlow<usize> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        let mut capitals = None;
++        let mut class = None;
++        for target in &*group.targets[pattern] {
++            if target.scope == Scope::Raw
++                && *capitals.get_or_insert_with(|| {
++                    text.as_bytes()[span.clone()]
++                        .iter()
++                        .any(u8::is_ascii_uppercase)
++                })
++            {
++                continue;
++            }
++            if target.guard != UNCONDITIONAL
++                && target.guard & *class.get_or_insert_with(|| boundary::class(text, &span)) == 0
++            {
++                continue;
++            }
++            record(target.fact, &span)?;
++        }
++        ControlFlow::Continue(())
++    }
++
+     #[inline(never)]
+     fn uncounted_folded(
+         &self,
+@@ -208,42 +235,93 @@ impl Compiled {
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
+-        use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+         group.independent_evidence(text, witness, |pattern, span| {
+-            let mut capitals = None;
+-            let mut class = None;
+-            for target in &*group.targets[pattern] {
+-                if target.scope == Scope::Raw
+-                    && *capitals.get_or_insert_with(|| {
+-                        text.as_bytes()[span.clone()]
+-                            .iter()
+-                            .any(u8::is_ascii_uppercase)
+-                    })
+-                {
+-                    continue;
+-                }
+-                if target.guard != UNCONDITIONAL
+-                    && target.guard & *class.get_or_insert_with(|| boundary::class(text, &span))
+-                        == 0
+-                {
+-                    continue;
+-                }
++            Self::uncounted_targets(group, text, pattern, span, |fact, span| {
+                 if positions {
+                     scratch
+                         .ranges
+-                        .entry_or_default(target.fact)
++                        .entry_or_default(fact)
+                         .add((span.start, span.end), span.end);
++                    ControlFlow::Continue(())
+                 } else {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    scratch.ids.notify(self, fact, witness)
+                 }
+-            }
+-            ControlFlow::Continue(())
++            })
+         })?;
+         ControlFlow::Continue(true)
+     }
+ 
++    // On a short aligned row, a verified posting can be delivered in
++    // source coordinates. Borrow and clear only the required result state,
++    // and only after the first posting passes its spelling and guards.
++    #[inline]
++    pub(super) fn quad_proofs<const POS: bool>(
++        &self,
++        text: &str,
++        emit: impl FnMut(crate::RuleId, usize, usize),
++    ) -> bool {
++        if text.len() >= super::frontier::MIN_INPUT {
++            return false;
++        }
++        let Some(group) = self.quad_group::<POS>() else {
++            return false;
++        };
++        self.aligned_proofs::<POS>(group, text, emit)
++    }
++
++    #[inline(never)]
++    fn aligned_proofs<const POS: bool>(
++        &self,
++        group: &Group,
++        text: &str,
++        mut emit: impl FnMut(crate::RuleId, usize, usize),
++    ) -> bool {
++        if group.requires_non_ascii && text.is_ascii() {
++            return true;
++        }
++        if !crate::views::only_ascii_case_changes(text) {
++            return false;
++        }
++        super::SCRATCH.with(|cell| {
++            let mut active = None;
++            let _ = group.independent_evidence(text, false, |pattern, span| {
++                Self::uncounted_targets(group, text, pattern, span, |fact, span| {
++                    let scratch = active.get_or_insert_with(|| {
++                        let mut scratch = cell.borrow_mut();
++                        if POS {
++                            scratch.ranges.clear();
++                        } else {
++                            scratch.ids.clear();
++                        }
++                        scratch
++                    });
++                    if POS {
++                        scratch
++                            .ranges
++                            .entry_or_default(fact)
++                            .add((span.start, span.end), span.end);
++                        ControlFlow::Continue(())
++                    } else {
++                        scratch.ids.notify(self, fact, false)
++                    }
++                })
++            });
++            if let Some(scratch) = active {
++                if POS {
++                    self.emit_positions(&scratch, |h| emit(h.id, h.start, h.end));
++                } else {
++                    let rules = self.general_rules();
++                    for id in scratch.ids.matching_indices(self) {
++                        emit(rules[id].id(), 0, 0);
++                    }
++                }
++            }
++        });
++        true
++    }
++
+     // Before a non-ASCII normalization key the folded DFA sees all
+     // matches. Unguarded presence has no counts or source offsets to
+     // preserve, so an overlap can repeat a fact without changing its proof.
+@@ -1112,3 +1190,7 @@ impl SegmentPosition {
+         (self.count != 0 && self.count == self.threshold).then_some(self.end)
+     }
+ }
++
++#[cfg(test)]
++#[path = "../../tests/unit/query/short_quads.rs"]
++mod short_quads;

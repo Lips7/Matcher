@@ -1,0 +1,680 @@
+use crate::{Matcher, Transform};
+
+#[test]
+fn non_ascii_starts_skip_only_the_prefix_of_each_document() {
+    let words = [
+        "中文", "国", "天气", "音乐", "播放", "查询", "提醒", "日历", "一", "地", "花", "电", "问",
+        "火", "金", "水",
+    ];
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, w)| {
+            b.add_expression(i as u32, Transform::NONE, *w)
+        })
+        .build()
+        .unwrap();
+    assert!(
+        matcher
+            .compiled
+            .plain_rules()
+            .unwrap()
+            .batch_dfa()
+            .is_some()
+    );
+    let late = format!("{}中文", "x".repeat(8192));
+    let mixed = format!("{}播放音乐", "x".repeat(129));
+    let docs = [
+        "", "abc", "中", "文", "天气", &mixed, "音乐", &late, "abc火", "电", "x",
+    ];
+    assert_eq!(
+        matcher.batch_is_match(&docs),
+        docs.map(|s| matcher.is_match(s))
+    );
+    assert_eq!(
+        matcher.batch_find_any(&docs),
+        docs.map(|s| matcher.find_any(s))
+    );
+    assert_eq!(matcher.batch_find(&docs), docs.map(|s| matcher.find(s)));
+    assert_eq!(
+        matcher.batch_find_all(&docs),
+        docs.map(|s| matcher.find_all(s))
+    );
+    assert_eq!(
+        matcher.batch_match_ids(&docs),
+        docs.map(|s| matcher.match_ids(s))
+    );
+}
+
+#[test]
+fn find_preserves_native_first_match_and_fallback() {
+    let mut words: Vec<String> = ["a", "ab", "b", "abc", "bc", "中abc", "中"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    words.extend((0..128).map(|i| format!("word{i:03}")));
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, word)| {
+            b.add_expression(10 + (i as u32) * 7, Transform::NONE, word)
+        })
+        .build()
+        .unwrap();
+    assert!(
+        matcher
+            .compiled
+            .plain_rules()
+            .unwrap()
+            .batch_dfa()
+            .is_some()
+    );
+    let docs = [
+        "abc", "中abc", "", "word127", "no match", "babc", "ab", "abcabc", "中", "word000",
+    ];
+    for n in [0, 1, 7, 8, docs.len()] {
+        let expected: Vec<_> = docs[..n].iter().map(|doc| matcher.find_any(doc)).collect();
+        assert_eq!(matcher.batch_find_any(&docs[..n]), expected);
+    }
+    let general = Matcher::builder()
+        .add_expression(123, Transform::NORMALIZE, "abc")
+        .build()
+        .unwrap();
+    let expected: Vec<_> = docs.iter().map(|doc| general.find_any(doc)).collect();
+    assert_eq!(general.batch_find_any(&docs), expected);
+}
+
+#[test]
+fn batch_find_resolves_earlier_starts_and_shorter_ties_across_refills() {
+    let words = [
+        "b", "abcd", "pbcdef", "cd", "xy", "xyz", "yz", "猫犬", "犬", "q", "r", "s", "t", "u", "v",
+    ];
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, word)| {
+            b.add_literal(100 - i as u32, Transform::NONE, *word)
+        })
+        .build()
+        .unwrap();
+    assert!(
+        matcher
+            .compiled
+            .plain_rules()
+            .unwrap()
+            .batch_dfa()
+            .is_some()
+    );
+    let late = format!("{}abcd", ".".repeat(4092));
+    let mut sparse = ["abcd", "", &late, "xyz", &late, &late, "猫犬", &late];
+    for (replacement, full) in [("", false), ("b", true)] {
+        sparse[1] = replacement;
+        assert_eq!(
+            super::eligible::<4>(&sparse, &matcher.compiled).is_some(),
+            full
+        );
+        assert_eq!(matcher.batch_find(&sparse), sparse.map(|s| matcher.find(s)));
+    }
+    let docs = [
+        "abcd", "xyz", "", "犬", "猫犬", "...abcd", "abc", "pbcdef", &late, "..xyz", "abcd", "猫犬",
+    ];
+    for n in [7, 8, 9, docs.len()] {
+        let expected: Vec<_> = docs[..n].iter().map(|doc| matcher.find(doc)).collect();
+        assert_eq!(matcher.batch_find(&docs[..n]), expected);
+    }
+}
+
+#[test]
+fn a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan() {
+    let matcher = [
+        "abcd", "efgh", "ijkl", "mnop", "qrst", "uvwx", "yzab", "cdef",
+    ]
+    .iter()
+    .enumerate()
+    .fold(Matcher::builder(), |b, (i, word)| {
+        b.add_literal(i as u32, Transform::NONE, *word)
+    })
+    .build()
+    .unwrap();
+    let rules = matcher.compiled.plain_rules().unwrap();
+    let sparse = format!("{}abcd", ".".repeat(320));
+    let dense = "abcd".repeat(81);
+    let check = |docs: &[&str]| {
+        let mut ids = matcher.batch_match_ids(docs);
+        let mut hits = matcher.batch_find_all(docs);
+        for (i, doc) in docs.iter().enumerate() {
+            let mut expected = matcher.find_all(doc);
+            expected.sort_unstable_by_key(|v| v.id);
+            hits[i].sort_unstable_by_key(|v| v.id);
+            ids[i].sort_unstable();
+            assert_eq!(hits[i], expected);
+            assert!(ids[i].iter().copied().eq(expected.iter().map(|v| v.id)));
+        }
+    };
+    let late = [sparse.as_str(); 16];
+    assert!(rules.exhaustive_batch_dfa(&late[..8]).is_some());
+    // The small nibble filter rejects every complete vector of dots.
+    assert_eq!(
+        rules.exhaustive_batch_dfa(&late).is_none(),
+        matches!(rules.scan, crate::compiler::PlainIndex::Small(_))
+    );
+    for (start, end) in [(0, 8), (8, 16)] {
+        let mut docs = late;
+        docs[start..end].fill(dense.as_str());
+        assert!(rules.exhaustive_batch_dfa(&docs).is_some());
+        check(&docs);
+    }
+    check(&late);
+    // Clear prefixes and sparse rows at the edges can mask dense regions.
+    let false_alarms = format!("{}{}", ".".repeat(192), "abc#".repeat(144));
+    let mut masked = [false_alarms.as_str(); 64];
+    masked[..2].fill(sparse.as_str());
+    masked[62..].fill(sparse.as_str());
+    assert!(rules.exhaustive_batch_dfa(&masked).is_some());
+    check(&masked);
+    let short = ["abcd"; 16];
+    assert!(rules.exhaustive_batch_dfa(&short).is_some());
+}
+
+#[test]
+fn interleaved_prefix_and_vector_suffix_share_every_crossing_start() {
+    for count in [8, 32] {
+        let mut words = vec![
+            "x猫yz".to_owned(),
+            "xyz".to_owned(),
+            "a".repeat(16),
+            "b".repeat(17),
+            "q".repeat(64),
+        ];
+        words.extend((words.len()..count).map(|i| format!("{}mark{i}", (b'A' + i as u8) as char)));
+        let m = words
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (i, w)| {
+                b.add_literal(i as u32, Transform::NONE, w.as_str())
+            })
+            .build()
+            .unwrap();
+        let rules = m.compiled.plain_rules().unwrap();
+        assert!(rules.batch_dfa().is_some());
+        for n in [17, 55, 127, 128, 129, 192, 257, 4096] {
+            let fill = "#".repeat(n);
+            for word in &words[..5] {
+                for offset in (0..=17).chain(n - 8..=n) {
+                    let hit = format!("{}{}{}", &fill[..offset], word, &fill[offset..]);
+                    let docs = [
+                        hit.as_str(),
+                        "!",
+                        "x猫yz",
+                        "",
+                        &fill,
+                        &hit,
+                        &fill,
+                        &hit,
+                        &hit,
+                        "x猫",
+                        &fill,
+                    ];
+                    let expected =
+                        docs.map(|d| words.iter().position(|w| d.contains(w)).map(|i| i as u32));
+                    assert_eq!(m.batch_is_match(&docs), expected.map(|id| id.is_some()));
+                    assert_eq!(m.batch_find_any(&docs), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn suffix_begins_inside_a_scalar_before_a_crossing_hit() {
+    let words = [
+        "x猫yz", "tiger", "uvwx", "apple", "dove", "pink", "happy", "space",
+    ];
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, w)| {
+            b.add_literal(id as u32, Transform::NONE, *w)
+        })
+        .build()
+        .unwrap();
+    let rules = matcher.compiled.plain_rules().unwrap();
+    assert!(rules.batch_dfa().is_some());
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    if std::is_x86_feature_detected!("ssse3") {
+        assert!(rules.vectorized());
+    }
+
+    // The longest literal is six bytes. Byte 11 lies inside the first
+    // scalar, so the suffix must start at byte 13. Byte 16 lies inside
+    // the second scalar in the matching rows.
+    let padding = "#".repeat(224);
+    let yes = format!("##########猫x猫yz{padding}");
+    let no = format!("##########猫x猫yy{padding}");
+    let docs = [yes.as_str(), &no, &no, &yes, "x猫yz", &yes, &no, &no, &yes];
+    let expected = docs.map(|s| s.contains(words[0]));
+    assert_eq!(matcher.batch_is_match(&docs), expected);
+    assert_eq!(
+        matcher.batch_find_any(&docs),
+        expected.map(|v| v.then_some(0))
+    );
+}
+
+#[test]
+fn pair_windows_choose_rows_only_for_vector_sized_sparse_samples() {
+    let words = [
+        "amber", "badge", "chair", "dream", "elmwood", "frost", "grape", "honey", "ivory", "jewel",
+        "kites", "lemon", "mouse", "night", "olive", "pearl", "queen", "river", "stone", "tulip",
+        "under", "violet", "wheat", "xenon", "yacht", "zebra", "light", "cedar", "raven", "flame",
+        "poppy", "maple",
+    ];
+    let m = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, word)| {
+            b.add_literal(i as u32, Transform::NONE, *word)
+        })
+        .build()
+        .unwrap();
+    let rules = m.compiled.plain_rules().unwrap();
+    assert!(rules.batch_dfa().is_some());
+    let late = format!("{}zebra", ".".repeat(192));
+    let early = format!("amber{late}");
+    let boundary = format!("{}猫lemon", ".".repeat(31));
+    let mut docs: [&str; 8] = [
+        &early,
+        &late,
+        &late,
+        "",
+        &late,
+        &late,
+        &boundary,
+        "amberamber",
+    ];
+    let mut ids = vec![vec![999]; 12];
+    let mut hits = Vec::new();
+    for (probe, clear) in [
+        (late.as_str(), true),
+        (early.as_str(), false),
+        ("", false),
+        ("short", false),
+    ] {
+        for i in [2, 5] {
+            docs[2] = &late;
+            docs[5] = &late;
+            docs[i] = probe;
+            let compiled = &m.compiled;
+            let by_row = clear && rules.vectorized();
+            assert_eq!(super::eligible::<0>(&docs, compiled).is_none(), by_row);
+            assert_eq!(super::eligible::<1>(&docs, compiled).is_none(), by_row);
+            assert_eq!(super::eligible::<4>(&docs, compiled).is_none(), by_row);
+            assert_eq!(m.batch_is_match(&docs), docs.map(|d| m.is_match(d)));
+            assert_eq!(m.batch_find(&docs), docs.map(|d| m.find(d)));
+            let witnesses = m.batch_find_any(&docs);
+            m.batch_match_ids_into(&docs, &mut ids);
+            m.batch_find_all_into(&docs, &mut hits);
+            assert_eq!((ids.len(), hits.len()), (docs.len(), docs.len()));
+            for (j, d) in docs.iter().enumerate() {
+                let mut expected = m.find_all(d);
+                expected.sort_unstable_by_key(|hit| hit.id);
+                hits[j].sort_unstable_by_key(|hit| hit.id);
+                ids[j].sort_unstable();
+                assert_eq!(hits[j], expected);
+                assert!(ids[j].iter().copied().eq(expected.iter().map(|hit| hit.id)));
+                assert_eq!(witnesses[j].is_some(), !ids[j].is_empty());
+                if let Some(id) = witnesses[j] {
+                    assert!(ids[j].contains(&id));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn batch_proofs_respect_document_local_counts_guards_and_vetoes() {
+    let dense = format!("{} stop", "a".repeat(64));
+    let long = format!("{} cat", "x".repeat(crate::search::MIN_EVIDENCE_BYTES));
+    let sample = [
+        "",
+        "cat",
+        "ca",
+        "t",
+        "a",
+        "a",
+        "AaA",
+        "cat cat",
+        "cAt CAT",
+        "bob dog",
+        "bob dog stop",
+        "egg",
+        "SS",
+        "ß",
+        "dog",
+        "SS cat x",
+        "猫cat",
+        "CAT㍿",
+        &dense,
+        &long,
+    ];
+    let docs: Vec<_> = sample.into_iter().cycle().take(131).collect();
+    for (raw, folded, word) in [
+        (Transform::NONE, Transform::NONE, "cat"),
+        (Transform::NORMALIZE, Transform::NORMALIZE, "cat"),
+        (Transform::NONE, Transform::NORMALIZE, "cat"),
+        (Transform::NONE, Transform::NORMALIZE, "CAT"),
+    ] {
+        let matcher = Matcher::builder()
+            .add_expression(31, raw, word)
+            .add_expression(12, raw, r"\bcat\b")
+            .add_expression(9, folded, "at|cat{2,3}")
+            .add_expression(10, raw, "bob&dog~stop")
+            .add_expression(5, folded, r"\bcat\b~x")
+            .add_expression(16, raw, "a{2,}~stop")
+            .add_expression(1, folded, "ss|egg")
+            .add_expression(17, folded, "dog{1,2}")
+            .build()
+            .unwrap();
+        assert!(matcher.compiled.proof_rows::<true>(&docs).is_some());
+        let mut hits = matcher.batch_find_all(&docs);
+        let mut ids = matcher.batch_match_ids(&docs);
+        for rows in [&docs[..], &docs[..8], &docs[..65], &docs[..7]] {
+            matcher.batch_find_all_into(rows, &mut hits);
+            matcher.batch_match_ids_into(rows, &mut ids);
+            assert_eq!(hits.len(), rows.len());
+            assert_eq!(ids.len(), rows.len());
+            let first = matcher.batch_find(rows);
+            for (i, &text) in rows.iter().enumerate() {
+                let mut expected = matcher.find_all(text);
+                expected.sort_unstable_by_key(|h| h.id);
+                hits[i].sort_unstable_by_key(|h| h.id);
+                ids[i].sort_unstable();
+                assert_eq!(hits[i], expected, "{text:?}");
+                assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
+                assert_eq!(first[i], matcher.find(text));
+            }
+        }
+    }
+}
+
+#[test]
+fn batch_proofs_preserve_early_direct_hits() {
+    let m = ["abc", "x", "y", "z", "q", "r", "abc{2,}"]
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, expr)| {
+            b.add_expression(i as u32, Transform::NONE, *expr)
+        })
+        .build()
+        .unwrap();
+    let docs = ["abc"; 16];
+    assert!(m.compiled.direct_majority().is_some());
+    assert!(m.compiled.proof_rows::<true>(&docs).is_none());
+    assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
+}
+
+#[test]
+fn saved_batch_state_preserves_crossing_terms_and_counts() {
+    let m = [
+        "x{24}", "xx{23}", "xyz&yz", "yz~stop", "a&b", "c&d", "q&v", "j|s",
+    ]
+    .into_iter()
+    .enumerate()
+    .fold(Matcher::builder(), |b, (i, expr)| {
+        b.add_expression(i as u32, Transform::NONE, expr)
+    })
+    .build()
+    .unwrap();
+    // The 24th accepting state also has a suffix. The next match
+    // needs its trailing x. An extra x must veto both exact counts.
+    let samples: Vec<_> = [23, 24, 25, 127]
+        .into_iter()
+        .flat_map(|n| ["", "yz", "yz stop", "yz 🦊"].map(|s| format!("{}{s}", "x".repeat(n))))
+        .collect();
+    let docs: Vec<_> = samples
+        .iter()
+        .map(String::as_str)
+        .cycle()
+        .take(131)
+        .collect();
+    assert!(m.compiled.proof_rows::<true>(&docs).is_some());
+    let all = m.batch_find_all(&docs);
+    let ids = m.batch_match_ids(&docs);
+    let first = m.batch_find(&docs);
+    for (i, text) in docs.iter().enumerate() {
+        let mut actual = all[i].clone();
+        let mut expected = m.find_all(text);
+        actual.sort_unstable_by_key(|h| h.id);
+        expected.sort_unstable_by_key(|h| h.id);
+        assert_eq!(actual, expected, "{text}");
+        let mut row = ids[i].clone();
+        row.sort_unstable();
+        assert!(row.iter().copied().eq(expected.iter().map(|h| h.id)));
+        assert_eq!(first[i], m.find(text));
+    }
+}
+
+#[test]
+fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
+    let m = Matcher::builder()
+        .add_expression(4, Transform::NONE, "a|b&猫e")
+        .add_expression(2, Transform::NORMALIZE, "c|d&犬f")
+        .build()
+        .unwrap();
+    let docs = [
+        "a", "b", "cc", "abc", "cd", "d犬F", "a猫e", "A猫e", "C犬f", "x",
+    ];
+    let (group, _) = m.compiled.proof_rows::<true>(&docs).unwrap();
+    assert!(group.requires_non_ascii);
+    assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
+    assert_eq!(m.batch_find_all(&docs), docs.map(|doc| m.find_all(doc)));
+    assert_eq!(m.batch_match_ids(&docs), docs.map(|doc| m.match_ids(doc)));
+}
+
+fn check_batch_proofs(matcher: &Matcher, rows: &[&str]) {
+    let first = matcher.batch_find(rows);
+    let mut all = matcher.batch_find_all(rows);
+    let mut ids = matcher.batch_match_ids(rows);
+    for (i, &doc) in rows.iter().enumerate() {
+        let mut expected = matcher.find_all(doc);
+        expected.sort_by_key(|h| h.id);
+        all[i].sort_by_key(|h| h.id);
+        ids[i].sort_unstable();
+        assert_eq!(all[i], expected, "{doc}");
+        assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
+        assert_eq!(first[i], matcher.find(doc));
+    }
+}
+
+#[test]
+fn batch_shared_counts_use_the_largest_threshold() {
+    let dense = format!("{}a b007 c007", "A a ".repeat(30));
+    let other = format!("{}a b007 c007", "A ".repeat(70));
+    let spellings = [
+        "a a a c007",
+        "a b007 c007",
+        "A a A b007 c007",
+        "A A A c007",
+        "A a a c007",
+        "A a a c007 stop",
+        "A A A c007 a",
+        "a a",
+        "",
+        &dense,
+        &other,
+    ];
+    let rows: Vec<_> = spellings.into_iter().cycle().take(137).collect();
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let mut builder = Matcher::builder();
+        for n in 0..128 {
+            let expr = if n % 2 == 0 {
+                format!("a|d{n:03}&e{n:03}")
+            } else {
+                format!("a|b{n:03}{{2,}}&c{n:03}~stop")
+            };
+            builder = builder.add_expression(n, transform, expr);
+        }
+        let m = builder.build().unwrap();
+        let group = &m.compiled.groups[0];
+        assert!(group.limits.contains(&2));
+        assert_eq!(
+            m.compiled.proof_rows::<true>(&rows).is_some(),
+            transform == Transform::NONE
+        );
+        check_batch_proofs(&m, &rows);
+    }
+}
+
+#[test]
+fn batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes() {
+    for veto in [false, true] {
+        let mut b = Matcher::builder();
+        for n in 0..128 {
+            let mut term = if n % 2 == 0 {
+                format!("a|b{n:03}&k|c{n:03}")
+            } else {
+                format!("a|d{n:03}&k|e{n:03}")
+            };
+            if veto {
+                term.push_str("~z");
+            }
+            b = b.add_expression(n, Transform::NONE, term);
+        }
+        let m = b
+            .add_expression(1000, Transform::NONE, "a|123456789kat")
+            .build()
+            .unwrap();
+        let dense = format!("123456789kat{}z", "a ".repeat(120));
+        let sparse = format!("{}{}", "x".repeat(220), "123456789kat");
+        let cases = [
+            &dense[..],
+            &sparse,
+            "123456789kat",
+            "d001 a e001",
+            "d001 a e001 z",
+            "a",
+            "a a a a a",
+            "",
+        ];
+        let rows: Vec<_> = cases.into_iter().cycle().take(69).collect();
+        let (group, _) = m.compiled.proof_rows::<true>(&rows).unwrap();
+        assert!(!group.limits.is_empty() && group.presence_only);
+        assert_eq!(m.compiled.direct_proofs(), !veto);
+        let hits = m.batch_find_all(&rows);
+        assert_eq!(hits[0].len(), if veto { 1 } else { 129 });
+        let first = m.batch_find(&rows)[0].unwrap();
+        assert_eq!((first.id, first.start, first.end), (1000, 0, 12));
+        assert!(hits[0].contains(&first));
+        check_batch_proofs(&m, &rows);
+    }
+}
+
+#[test]
+fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
+    let mut b = Matcher::builder();
+    for n in 0..128 {
+        b = b.add_expression(n, Transform::NONE, format!("a|b{n:03}&k|c{n:03}"));
+    }
+    let m = b
+        .add_expression(1000, Transform::NONE, r"\bcat\b")
+        .build()
+        .unwrap();
+    // 'cat' first occurs inside a word. Only the second occurrence,
+    // beyond the saved states, has both required boundaries.
+    let miss = format!("bobcat {}k", "a ".repeat(48));
+    let hit = format!("{miss} cat");
+    let rows: Vec<_> = [miss.as_str(), hit.as_str()]
+        .into_iter()
+        .cycle()
+        .take(68)
+        .collect();
+    let (group, _) = m.compiled.proof_rows::<true>(&rows).unwrap();
+    assert!(!group.limits.is_empty() && !group.presence_only);
+    let found = m.batch_find_all(&rows);
+    for (i, hits) in found.iter().enumerate() {
+        assert_eq!(hits.len(), 128 + i % 2);
+        let span = hits.iter().find(|h| h.id == 1000).map(|h| h.start..h.end);
+        assert_eq!(span, (i % 2 == 1).then_some(hit.len() - 3..hit.len()));
+    }
+    check_batch_proofs(&m, &rows);
+}
+
+#[test]
+fn single_row_agrees_with_the_ordinary_evaluator_on_counts_aliases_and_guards() {
+    let mut scratch = crate::query::Scratch::new();
+    let mut hits = Vec::new();
+    let mut ids = Vec::new();
+    for (raw, folded, spelling) in [
+        (Transform::NONE, Transform::NONE, "cat"),
+        (Transform::NORMALIZE, Transform::NORMALIZE, "cat"),
+        (Transform::NONE, Transform::NORMALIZE, "cat"),
+        (Transform::NONE, Transform::NORMALIZE, "CAT"),
+    ] {
+        let m = Matcher::builder()
+            .add_expression(21, raw, format!(r"\b{spelling}\b~stop"))
+            .add_expression(18, raw, "cat{1,2}")
+            .add_expression(0, folded, "at|cat{2,3}")
+            .add_expression(1, folded, "cat&dog")
+            .add_expression(8, folded, "aa{2}")
+            .add_expression(13, raw, "dog~x")
+            .add_expression(6, folded, "ss|egg")
+            .build()
+            .unwrap();
+        let c = &m.compiled;
+        assert!(c.row_index::<false>().is_some());
+        assert!(c.row_index::<true>().is_some());
+        // With no accepting states, none of these contracts needs scratch.
+        crate::query::SCRATCH.with_borrow_mut(|_| {
+            assert_eq!(m.find("?"), None);
+            assert!(m.find_all("?").is_empty());
+            assert!(m.match_ids("?").is_empty());
+        });
+        for head in [
+            "?",
+            "cat",
+            "CAT",
+            "bobcat",
+            "猫cat",
+            "aaa",
+            "aaaa",
+            "ß",
+            "ＣＡＴ",
+        ] {
+            for tail in [
+                "",
+                " dog",
+                " cat",
+                " CAT cat",
+                " dog stop",
+                " dog STOP",
+                " x",
+                " aaaa",
+            ] {
+                for len in [0usize, 62, 63, 64, 65] {
+                    let text = format!(
+                        "{}{}{}",
+                        head,
+                        ".".repeat(len.saturating_sub(head.len() + tail.len())),
+                        tail
+                    );
+                    let mut expected = Vec::new();
+                    c.all_positions(&text, &mut scratch, &mut expected);
+                    expected.sort_by_key(|h| h.id);
+                    let first = expected
+                        .iter()
+                        .min_by_key(|h| (h.start, h.end, h.id))
+                        .copied();
+                    assert_eq!(m.find(&text), first, "{text}");
+                    m.find_all_into(&text, &mut hits);
+                    hits.sort_by_key(|h| h.id);
+                    assert_eq!(hits, expected, "{text}");
+                    m.match_ids_into(&text, &mut ids);
+                    ids.sort_unstable();
+                    assert!(
+                        ids.iter().copied().eq(expected.iter().map(|h| h.id)),
+                        "{text}"
+                    );
+                }
+            }
+        }
+    }
+}

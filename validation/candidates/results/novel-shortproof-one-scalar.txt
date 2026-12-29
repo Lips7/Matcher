@@ -1,0 +1,10 @@
+
+novel-shortproof-one             fix APIs      CPU     wall  low high
+single                            33   99   -4.67%   -4.32%   15    0
+single family case128             11   33   -4.87%   -4.79%    6    0
+single family case24              11   33   -5.02%   -5.02%    8    0
+single family case512             11   33   -4.11%   -3.13%    1    0
+single find                       33   33   -5.76%   -4.37%    6    0
+single find_all_into              33   33   -3.14%   -4.36%    3    0
+single length short               33   99   -4.67%   -4.32%   15    0
+single match_ids_into             33   33   -5.07%   -4.23%    6    0

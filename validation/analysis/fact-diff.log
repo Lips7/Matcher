@@ -1,0 +1,10 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/fact-try/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 21.79s
+     Running unittests src/lib.rs (/workspace/scratch/fact-check-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 2 tests
+test query::evaluate::tests::joined_fact_masks_include_rule_64_and_fall_back_at_capacity ... ok
+test query::evaluate::tests::joined_fact_masks_preserve_counts_guards_and_shared_vetoes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 289 filtered out; finished in 0.01s
+

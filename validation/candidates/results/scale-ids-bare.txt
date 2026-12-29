@@ -1,0 +1,14 @@
+up scale-ids +7.14% +6.76% external/ka-480-popular/match_ids_into
+up scale-ids +15.93% +15.76% external/ta-480-moderate/match_ids_into
+up scale-ids +11.97% +11.97% external/ta-1536-distributed/match_ids_into
+up scale-ids +11.22% +11.32% external/ta-1536-small/match_ids_into
+
+scale-ids                        fix APIs      CPU     wall  low high
+single                            64   64   -3.65%   -3.73%    9    4
+single family distributed         16   16   -0.65%   -0.61%    1    1
+single family moderate            16   16   -9.21%   -9.39%    5    1
+single family popular             16   16   -1.12%   -1.37%    0    1
+single family small               16   16   -3.36%   -3.28%    3    1
+single length 1536                32   32   -4.41%   -4.60%    4    2
+single length 480                 32   32   -2.88%   -2.84%    5    2
+single match_ids_into             64   64   -3.65%   -3.73%    9    4

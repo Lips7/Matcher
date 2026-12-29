@@ -1,0 +1,9 @@
+
+confirm-eval-short               fix APIs      CPU     wall  low high
+single                             6   18   -6.96%  -11.09%    5    0
+single family mixed                3    9   -3.45%   -6.81%    1    0
+single family mixed-small          3    9  -10.35%  -15.16%    4    0
+single find                        6    6  -11.70%  -21.55%    4    0
+single find_all_into               6    6   -2.13%   +5.21%    0    0
+single length short                6   18   -6.96%  -11.09%    5    0
+single match_ids_into              6    6   -6.81%  -14.83%    1    0

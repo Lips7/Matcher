@@ -1,0 +1,5 @@
+comparison left-p50 left-p90 right-p50 right-p90 disagreement-p90
+fan-aa 0.9994 1.0012 0.9993 1.0018 1.0063
+fan-blocks 0.9989 0.9995 0.9995 1.2435 1.2357
+fan-bounded 0.9985 0.9994 0.9985 0.9995 1.0021
+fan-defer 0.9988 0.9995 0.9990 1.0004 1.0025

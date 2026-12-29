@@ -1,0 +1,8 @@
+
+share-batch                      fix APIs      CPU     wall  low high
+batch                              9    9   -4.63%   -4.94%    3    0
+batch batch_match_ids              9    9   -4.63%   -4.94%    3    0
+batch family share-128             3    3   +2.11%   +2.53%    0    0
+batch family share-32              3    3  -16.83%  -17.89%    3    0
+batch family share-512             3    3   +2.15%   +2.05%    0    0
+batch length short                 9    9   -4.63%   -4.94%    3    0

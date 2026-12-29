@@ -1,0 +1,18 @@
+
+challenge-small-one              fix APIs      CPU     wall  low high
+single                            19   57   -0.05%   +2.68%    0    0
+single family n16b346              3    9   -1.13%   -0.81%    0    0
+single family n4                   2    6   -0.17%   +8.59%    0    0
+single family n4b32                3    9   -1.75%   -0.07%    0    0
+single family n4b346               3    9   +0.53%   +5.88%    0    0
+single family n8                   2    6   -0.48%   +1.56%    0    0
+single family n8b32                3    9   +0.73%   +2.57%    0    0
+single family n8b346               3    9   +1.76%   +2.90%    0    0
+single find                       19   19   -0.60%   -1.06%    0    0
+single find_all_into              19   19   +1.31%   +4.21%    0    0
+single length early                2    6   -0.51%   +6.08%    0    0
+single length none                 5   15   +1.30%   +3.40%    0    0
+single length prefix               5   15   -1.92%   -0.25%    0    0
+single length tail                 5   15   +0.70%   +3.09%    0    0
+single length varied               2    6   -0.14%   +3.96%    0    0
+single match_ids_into             19   19   -0.86%   +5.01%    0    0

@@ -1,0 +1,7 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker blocks
+fan                 single  30   30 +130.75% +144.20% +495.71% +600.50% +495.71% +600.50%   0  17  6.1% external/veto-none-2048
+Worker bounded
+fan                 single  30   30  +4.28%  +4.20%  +5.06%  +5.00%  +5.06%  +5.00%   0   4  5.2% external/veto-pick-2048
+Worker defer
+fan                 single  30   30 +14.42% +14.68% +19.29% +19.00% +19.29% +19.00%   0  14  6.1% external/veto-single-8192

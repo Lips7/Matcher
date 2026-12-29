@@ -1,0 +1,21 @@
+up blend-is_match +7.81% +7.79% external/ar-short-head2048/is_match
+
+blend-is_match                   fix APIs      CPU     wall  low high
+single                           123  123   -0.57%   -0.17%    5    1
+single family case128             11   11   +0.16%   +0.32%    1    0
+single family case24              11   11   -0.78%   -1.28%    0    0
+single family case512             11   11   -1.52%   -1.34%    0    0
+single family choices              6    6   +0.12%   +1.30%    0    0
+single family exceptions           6    6   +1.18%   +1.27%    0    0
+single family head128              8    8   +0.04%   +0.04%    0    0
+single family head2048             8    8   +4.35%   +4.73%    0    1
+single family head512              8    8   +1.24%   +1.18%    0    0
+single family localized            6    6   -6.04%   -0.80%    0    0
+single family mixed                9    9   -0.98%   -1.24%    1    0
+single family mixed-small          9    9   +0.84%   +1.52%    0    0
+single family tail128              8    8   +0.12%   -0.08%    1    0
+single family tail2048             8    8   -4.45%   -3.79%    1    0
+single family tail512              8    8   -2.24%   -1.94%    1    0
+single family topics               6    6   -1.10%   -1.21%    0    0
+single is_match                  123  123   -0.57%   -0.17%    5    1
+single length short              123  123   -0.57%   -0.17%    5    1

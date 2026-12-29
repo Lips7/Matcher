@@ -1,0 +1,11 @@
+up cooccur-guard +14.22% +14.18% external/hy-480-blended/find_all_into
+
+cooccur-guard                    fix APIs      CPU     wall  low high
+single                            23   69   -0.81%   -0.79%    3    1
+single family blended             23   69   -0.81%   -0.79%    3    1
+single find_all_into              23   23   -0.52%   -0.54%    0    1
+single is_match                   23   23   +2.66%   +2.75%    0    0
+single length 1536                 8   24   -2.06%   -1.93%    1    0
+single length 480                  8   24   +0.27%   +0.30%    2    1
+single length 5120                 7   21   -0.61%   -0.70%    0    0
+single match_ids_into             23   23   -4.45%   -4.43%    3    0

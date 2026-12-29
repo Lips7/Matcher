@@ -1,0 +1,13 @@
+up scale-batch +8.08% +8.15% external/hy-480-popular/batch_match_ids
+up scale-batch +7.39% +7.41% external/uk-480-popular/batch_match_ids
+up scale-batch +7.53% +7.54% external/hy-1536-small/batch_match_ids
+
+scale-batch                      fix APIs      CPU     wall  low high
+batch                             64   64   -5.34%   -5.29%   19    3
+batch batch_match_ids             64   64   -5.34%   -5.29%   19    3
+batch family distributed          16   16   -4.96%   -4.88%    4    0
+batch family moderate             16   16  -12.05%  -12.09%    8    0
+batch family popular              16   16   +1.48%   +1.48%    0    2
+batch family small                16   16   -5.33%   -5.17%    7    1
+batch length 1536                 32   32   -5.50%   -5.45%    9    1
+batch length 480                  32   32   -5.17%   -5.12%   10    2

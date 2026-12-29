@@ -1,0 +1,762 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 822849f6..c7f0862d 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -9,6 +9,21 @@ pub(crate) struct Facts {
+     terms: Vec<usize>,
+     heads: Vec<usize>,
+     next: Vec<usize>,
++    pub(crate) masks: Option<Box<FactMasks>>,
++}
++
++// Joined ID scans deliver facts after checking their scope, guard and count.
++// Each rule needs up to three positive lanes and a single shared veto lane.
++pub(crate) struct FactMasks {
++    pub(crate) initial: Vec<u64>,
++    pub(crate) hits: Vec<Page>,
++}
++
++#[derive(Copy, Clone)]
++pub(crate) struct Page {
++    pub(crate) word: usize,
++    pub(crate) bits: u64,
++    pub(crate) next: usize,
+ }
+ 
+ pub(super) struct Layout {
+@@ -146,11 +161,44 @@ impl Layout {
+             terms: self.terms,
+             heads,
+             next,
++            masks: None,
+         }
+     }
+ }
+ 
+ impl Facts {
++    pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
++        if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
++            return;
++        }
++        let mut initial = vec![0; rules.len().div_ceil(16)];
++        // Every occurrence activates at most one word per block of
++        // sixteen rules. Store the first destination at the fact's slot.
++        let empty = Page {
++            word: usize::MAX,
++            bits: 0,
++            next: usize::MAX,
++        };
++        let mut hits = vec![empty; self.heads.len()];
++        for (id, rule) in rules.iter().enumerate() {
++            let base = (id % 16) * 4;
++            for lane in rule.positive..3 {
++                initial[id / 16] |= 1u64 << (base + lane);
++            }
++            for (pos, &fact) in self.conditions(rules, id).iter().enumerate() {
++                let lane = if pos >= rule.positive { 3 } else { pos };
++                if hits[fact].bits != 0 && hits[fact].word != id / 16 {
++                    let next = hits.len();
++                    hits.push(hits[fact]);
++                    hits[fact] = Page { next, ..empty };
++                }
++                hits[fact].word = id / 16;
++                hits[fact].bits |= 1u64 << (base + lane);
++            }
++        }
++        self.masks = Some(Box::new(FactMasks { initial, hits }));
++    }
++
+     pub(crate) fn conditions(&self, rules: &[CompiledRule], id: usize) -> &[usize] {
+         let end = rules
+             .get(id + 1)
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 9f85b821..a7325f0c 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -453,7 +453,12 @@ impl Compiled {
+             InputPlan::build(&groups, &source, &mut layout)
+         };
+         let starts = Starts::compile(&source, &layout, &groups, &input);
+-        let facts = layout.finish(&rules);
++        let mut facts = layout.finish(&rules);
++        if matches!(input, InputPlan::Combined(_))
++            || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
++        {
++            facts.prepare_masks(&rules);
++        }
+         let evaluation_plan = if literal_exists
+             && groups.iter().all(Group::single_literal_proof)
+             && groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 9d586ef3..ea9deccc 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -82,6 +82,29 @@ impl Compiled {
+             return;
+         }
+         let rules = self.general_rules();
++        if !super::proof_audit::BYPASS.load(super::proof_audit::Relaxed)
++            && let Some(masks) = &self.facts.masks
++        {
++            scratch.ids.clear();
++            for index in scratch.touched.drain(..) {
++                scratch.lanes[index] = 0;
++            }
++            if scratch.lanes.len() < masks.initial.len() {
++                scratch.lanes.resize(masks.initial.len(), 0);
++            }
++            let result = self.joined_proofs::<true>(text, scratch, Goal::Ids);
++            debug_assert!(matches!(result, ControlFlow::Continue(true)));
++            for &block in &scratch.touched {
++                let word = scratch.lanes[block] | masks.initial[block];
++                let mut proved =
++                    word & (word >> 1) & (word >> 2) & !(word >> 3) & 0x1111_1111_1111_1111;
++                while proved != 0 {
++                    output.push(rules[block * 16 + (proved.trailing_zeros() as usize / 4)].id());
++                    proved &= proved - 1;
++                }
++            }
++            return;
++        }
+         if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+             if let Some(hit) = hit {
+                 output.push(hit.id);
+@@ -125,7 +148,7 @@ impl Compiled {
+         scratch.ids.clear();
+         let witness = output.is_none();
+         let goal = if witness { Goal::Witness } else { Goal::Ids };
+-        if self.joined_proofs(text, scratch, goal)? {
++        if self.joined_proofs::<false>(text, scratch, goal)? {
+             return ControlFlow::Continue(());
+         }
+         if let Some(group) = self.raw_expression() {
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 35163619..d68f7c5c 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -172,3 +172,13 @@ impl Compiled {
+         }
+     }
+ }
++
++// Test-only counters for the seam proof differential.
++pub(crate) mod proof_audit {
++    use std::sync::atomic::{AtomicBool, AtomicUsize};
++    pub static BYPASS: AtomicBool = AtomicBool::new(false);
++    pub static EXACT: AtomicUsize = AtomicUsize::new(0);
++    pub static WALKS: AtomicUsize = AtomicUsize::new(0);
++    pub static SKIPS: AtomicUsize = AtomicUsize::new(0);
++    pub use std::sync::atomic::Ordering::Relaxed;
++}
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..0ea3a9d5 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -119,12 +119,13 @@ const WITNESS_PROBE: usize = 4 * WITNESS_PREFIX;
+ 
+ impl Compiled {
+     #[inline(always)]
+-    pub(super) fn joined_proofs(
++    pub(super) fn joined_proofs<const MASKED: bool>(
+         &self,
+         text: &str,
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
++        let goal = if MASKED { Goal::Ids } else { goal };
+         if let Some(group) = self.joint_fold().or_else(|| self.combined_index()) {
+             // Neither scope can satisfy a mandatory non-ASCII segment.
+             if group.requires_non_ascii && text.is_ascii() {
+@@ -150,9 +151,9 @@ impl Compiled {
+                     return ControlFlow::Continue(false);
+                 }
+                 if text.len() >= crate::search::MIN_BLOCK_BYTES {
+-                    return self.scan_folded::<true, true>(group, text, scratch, goal);
++                    return self.scan_folded::<true, true, MASKED>(group, text, scratch, goal);
+                 }
+-                return self.scan_folded::<false, true>(group, text, scratch, goal);
++                return self.scan_folded::<false, true, MASKED>(group, text, scratch, goal);
+             }
+             // With a veto on every rule we need all the evidence, even
+             // when the caller needs only one matching ID.
+@@ -169,7 +170,7 @@ impl Compiled {
+                 return self.folded_presence(group, text, scratch);
+             }
+             if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
+-                return self.scan_folded::<true, false>(group, text, scratch, goal);
++                return self.scan_folded::<true, false, MASKED>(group, text, scratch, goal);
+             }
+             // Limit whole-input probes before a possible early witness.
+             // Longer witnesses keep the progressively growing windows.
+@@ -178,9 +179,9 @@ impl Compiled {
+                 && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
+                 && crate::views::only_ascii_case_changes(text)
+             {
+-                return self.uncounted_folded(group, text, scratch, goal);
++                return self.uncounted_folded::<MASKED>(group, text, scratch, goal);
+             }
+-            return self.scan_folded::<false, false>(group, text, scratch, goal);
++            return self.scan_folded::<false, false, MASKED>(group, text, scratch, goal);
+         }
+         if matches!(goal, Goal::Witness) {
+             if text.len() < crate::search::MIN_BLOCK_BYTES
+@@ -201,13 +202,14 @@ impl Compiled {
+     // interval and boundary class. Each accepted hit reaches its own
+     // threshold, including veto facts checked at the end of the scan.
+     #[inline(never)]
+-    fn uncounted_folded(
++    fn uncounted_folded<const MASKED: bool>(
+         &self,
+         group: &Group,
+         text: &str,
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
++        let goal = if MASKED { Goal::Ids } else { goal };
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+@@ -236,7 +238,7 @@ impl Compiled {
+                         .entry_or_default(target.fact)
+                         .add((span.start, span.end), span.end);
+                 } else {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    scratch.accept_fact::<MASKED>(self, target.fact, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -276,11 +278,11 @@ impl Compiled {
+         }
+         let overlap = group.index.max_pattern_len() - 1;
+         let resume = clear.floor_char_boundary(clear.len().saturating_sub(overlap));
+-        self.scan_folded::<false, false>(group, &text[resume..], scratch, Goal::Witness)
++        self.scan_folded::<false, false, false>(group, &text[resume..], scratch, Goal::Witness)
+     }
+ 
+     #[inline(never)]
+-    fn scan_normalized(
++    fn scan_normalized<const MASKED: bool>(
+         &self,
+         index: &crate::search::Normalized,
+         group: &Group,
+@@ -288,6 +290,7 @@ impl Compiled {
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, Option<usize>> {
++        let goal = if MASKED { Goal::Ids } else { goal };
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+@@ -308,7 +311,7 @@ impl Compiled {
+                 if positions {
+                     scratch.record_position(target, &span);
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    scratch.accept_fact::<MASKED>(self, target.fact, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -319,13 +322,14 @@ impl Compiled {
+     // survives in the transformed input. Verify its bytes and any boundaries
+     // in the source to reject extra hits created by folds and deletions.
+     #[inline(never)]
+-    fn scan_folded<const RETIRE: bool, const REMAPPED: bool>(
++    fn scan_folded<const RETIRE: bool, const REMAPPED: bool, const MASKED: bool>(
+         &self,
+         group: &Group,
+         text: &str,
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
++        let goal = if MASKED { Goal::Ids } else { goal };
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = !RETIRE && matches!(goal, Goal::Witness);
+@@ -345,7 +349,8 @@ impl Compiled {
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
+                 || group.index.dfa().is_none())
+         {
+-            let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
++            let Some(cut) = self.scan_normalized::<MASKED>(index, group, text, scratch, goal)?
++            else {
+                 scratch.finish_positions();
+                 return ControlFlow::Continue(true);
+             };
+@@ -389,6 +394,25 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
++            // In an exact borrowed view, an unguarded occurrence already
++            // proves every subscriber. No source coordinates are needed.
++            if !super::proof_audit::BYPASS.load(super::proof_audit::Relaxed)
++                && !REMAPPED
++                && MASKED
++                && group.independent_starts(input).is_none()
++                && !group.ascii_folded
++                && group.presence_only
++                && matches!(view.text, Cow::Borrowed(_))
++            {
++                super::proof_audit::EXACT.fetch_add(1, super::proof_audit::Relaxed);
++                group.index.group_ids(input, false, |pattern| {
++                    for target in &*group.targets[pattern] {
++                        scratch.accept_fact::<true>(self, target.fact, false)?;
++                    }
++                    ControlFlow::Continue(())
++                })?;
++                return ControlFlow::Continue(true);
++            }
+             let record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+@@ -441,7 +465,7 @@ impl Compiled {
+                         );
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+-                        scratch.ids.notify(self, target.fact, witness)?;
++                        scratch.accept_fact::<MASKED>(self, target.fact, witness)?;
+                     }
+                 }
+                 if complete {
+@@ -730,7 +754,7 @@ impl Compiled {
+         scratch.ranges.clear();
+         let goal = if ALL { Goal::Positions } else { Goal::First };
+         if matches!(
+-            self.joined_proofs(text, scratch, goal),
++            self.joined_proofs::<false>(text, scratch, goal),
+             ControlFlow::Continue(false)
+         ) {
+             if let Some(group) = self.raw_expression() {
+@@ -983,6 +1007,37 @@ impl Compiled {
+ }
+ 
+ impl Scratch {
++    #[inline]
++    fn accept_fact<const MASKED: bool>(
++        &mut self,
++        compiled: &Compiled,
++        fact: usize,
++        witness: bool,
++    ) -> ControlFlow<usize> {
++        if MASKED {
++            let hits = &compiled.facts.masks.as_ref().unwrap().hits;
++            let mut page = hits[fact];
++            if page.next != usize::MAX && !self.ids.proved.mark_growing(fact) {
++                super::proof_audit::SKIPS.fetch_add(1, super::proof_audit::Relaxed);
++                return ControlFlow::Continue(());
++            }
++            loop {
++                super::proof_audit::WALKS.fetch_add(1, super::proof_audit::Relaxed);
++                let word = &mut self.lanes[page.word];
++                if *word == 0 {
++                    self.touched.push(page.word);
++                }
++                *word |= page.bits;
++                if page.next == usize::MAX {
++                    break;
++                }
++                page = hits[page.next];
++            }
++            return ControlFlow::Continue(());
++        }
++        self.ids.notify(compiled, fact, witness)
++    }
++
+     // Shared by a single view and a source-aligned raw batch row. A hit
+     // may count toward a route limit only if all its spellings are exact.
+     pub(super) fn position_hits<'a>(
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index 287d4dd0..b2e7d206 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -34,7 +34,7 @@ impl Count {
+ // Each rule subscribes at one positive fact, so it is settled at most once.
+ #[derive(Default)]
+ pub(super) struct Ids {
+-    proved: Bitmap,
++    pub(super) proved: Bitmap,
+     nominations: Vec<usize>,
+     // One positive-only proof per missing fact is enough for a witness.
+     // A collision only delays early termination, since the final pass
+@@ -174,6 +174,8 @@ impl Gaps {
+ pub(crate) struct Scratch {
+     pub(super) projection: ProjectionBuffer,
+     pub(super) ids: Ids,
++    pub(super) lanes: Vec<u64>,
++    pub(super) touched: Vec<usize>,
+     pub(super) gaps: Gaps,
+     pub(super) view_epoch: u32,
+     pub(super) anchors: Vec<LocalRuleIndex>,
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 290916f6..8afa14dc 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1654,3 +1654,369 @@ fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
+         }
+     }
+ }
++
++// Append to matcher_rs/tests/unit/compiler/input.rs on pages.patch with test-only counters.
++// This uses the existing matcher compiler, syntax, and transforms. Enabling and
++// disabling facts.masks on the same compiled dictionary isolates ID reduction.
++#[test]
++fn seam_differential_and_thread_local_reuse() {
++    use crate::query::proof_audit::*;
++    let mut exact = [[0usize; 3]; 2];
++    let mut eligible_borrowed = [0usize; 2];
++    let mut case_count = [0usize; 2];
++
++    fn make(n: usize, family: usize) -> Matcher {
++        let mut b = Matcher::builder();
++        for i in (0..n).rev() {
++            let norm = i % 2 == 1;
++            let transform = if !norm {
++                P::NONE
++            } else if family == 8 {
++                P::VARIANT
++            } else {
++                P::NORMALIZE
++            };
++            let k = i / 2;
++            let x = format!("t{i:04}");
++            let y = format!("p{i:04}");
++            let z = format!("q{i:04}");
++            let v = format!("v{i:04}");
++            let rule = match family {
++                // Presence only, independent terms, one to three requirements and multiple vetoes.
++                0 => match k % 4 {
++                    0 => format!("{x}~{v}"),
++                    1 => format!("{x}&{y}~{v}"),
++                    2 => format!("{x}&{y}&{z}~{v}~bad{i:04}"),
++                    _ => format!("{x}&{z}"),
++                },
++                // Large shared facts, including one used both positively and negatively.
++                1 => match k % 4 {
++                    0 => format!(r"\bhot\b&{x}~\bstop\b"),
++                    1 => format!(r"{x}~\bhot\b"),
++                    2 => format!(r"\bhot\b|heat&{x}&{y}~\bstop\b"),
++                    _ => format!(r"\bstop\b&{x}~halt"),
++                },
++                // Counts, overlap, exact caps and a positive threshold sharing a veto threshold.
++                2 => match k % 5 {
++                    0 => format!(r"\bhot\b&{x}&aa{{2,}}"),
++                    1 => format!(r"\bhot\b&{x}&aa{{0,1}}"),
++                    2 => format!(r"\bhot\b&{x}&s{{2}}"),
++                    3 => format!(r"\bhot\b&{x}&a|ab{{2,3}}"),
++                    _ => format!(r"\bhot\b&{x}&\bcat\b{{1,2}}"),
++                },
++                // Remapped alias spellings and normalization expansions.
++                3 => match i % 10 {
++                    0 => format!(r"ß|ss&{x}~END"),
++                    1 => format!(r"s{{2,}}&{x}~end"),
++                    2 => format!(r"\bCat\b&{x}~STOP"),
++                    3 => format!(r"\bcat\b&{x}~stop"),
++                    4 => format!(r"ＣＡＴ&{x}~Stop"),
++                    5 => format!(r"cat|kit&{x}~stop"),
++                    6 => format!(r"ﬃ&{x}~end"),
++                    7 => format!(r"ffi&{x}~end"),
++                    8 => format!(r"Ｓ&{x}~END"),
++                    _ => format!(r"s&{x}~end"),
++                },
++                // Non-ASCII presence-only stable keys and mandatory non-ASCII rejection.
++                4 => {
++                    if k % 2 == 0 {
++                        format!("猫{i:04}~狗{i:04}")
++                    } else {
++                        format!("猫{i:04}&鱼{i:04}")
++                    }
++                }
++                // Repeated identical expressions nominate many rule IDs even with no unique terms.
++                5 => match k % 4 {
++                    0 => r"\bhot\b~\bstop\b".to_owned(),
++                    1 => r"\bstop\b~\bhot\b".to_owned(),
++                    2 => r"\bhot\b&\bstop\b~halt".to_owned(),
++                    _ => r"\bhot\b&warm|heat~\bstop\b".to_owned(),
++                },
++                // No-veto expressions and positive lanes in all combinations.
++                6 => match k % 3 {
++                    0 => format!(r"\bhot\b&{x}"),
++                    1 => format!(r"\bhot\b&{x}&{y}"),
++                    _ => format!(r"\bhot\b|heat&{x}"),
++                },
++                // Scalar label remaps on both sides of a width change.
++                7 => {
++                    if norm {
++                        format!(r"\bж\b&猫{i:04}~я")
++                    } else {
++                        format!(r"\bЖ\b&猫{i:04}~Я")
++                    }
++                }
++                // Joined transforms other than ASCII case folding.
++                8 => {
++                    if norm {
++                        format!(r"台湾|台&{x}~香港")
++                    } else {
++                        format!(r"台湾|台&{x}~香港")
++                    }
++                }
++                // Outside the positive-lane cap.
++                _ => format!(r"\bhot\b&{x}&{y}&{z}~{v}"),
++            };
++            b = b.add_expression(41 + 13 * i as u32, transform, rule);
++        }
++        let m = b.build().unwrap();
++        assert_eq!(m.compiled.rule_count(), n, "family={family}");
++        m
++    }
++    fn docs(n: usize, family: usize) -> Vec<String> {
++        let mut all = String::from("hot cat aaa ss ß ＣＡＴ ﬃ Ж 台 台湾 ");
++        let mut tail = String::new();
++        let mut veto = String::new();
++        for i in 0..n {
++            all.push_str(&format!("t{i:04} p{i:04} q{i:04} 猫{i:04} 鱼{i:04} "));
++            veto.push_str(&format!(" v{i:04} 狗{i:04}"));
++            if i == n - 1 || [0, 1, 14, 15, 16, 17, 62, 63, 64, 65, 254, 255, 256, 257].contains(&i)
++            {
++                tail.push_str(&format!(" t{i:04} p{i:04} q{i:04} 猫{i:04} 鱼{i:04}"));
++            }
++        }
++        let mut out = vec![
++            all.clone(),
++            String::new(),
++            "nothing".into(),
++            format!("{all}{veto} stop END STOP halt Я 香港"),
++            "hot warm".into(),
++            "HOT heat".into(),
++            "hot stop".into(),
++            "xhotx stop".into(),
++            format!("hot Ж cat ß ﬃ 台{tail}"),
++            format!("CAT ss Ｓ Ж 台湾{tail} STOP"),
++            format!("hot aaa{tail}"),
++            format!("hot aa{tail}"),
++            format!("hot ss{tail}"),
++            format!("{}hot cat ß Ж 台{tail}", ".".repeat(4091)),
++            format!(
++                "hot cat ＣＡＴ ﬃ Ž Ж ㍿ 台{tail}{} stop END halt Я 香港",
++                ".".repeat(16521)
++            ),
++        ];
++        for size in [
++            15usize, 16, 17, 63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512, 513, 1023, 1024,
++            1025, 4095, 4096, 4097,
++        ] {
++            let head = "hot ss Ж";
++            out.push(format!(
++                "{}{} ß t0000 p0000 cat ㍿ Ж 猫0000 {} stop",
++                head,
++                ".".repeat(size - head.len()),
++                "hot ".repeat(3)
++            ));
++        }
++        let mut seed = 17 + n * 911 + family * 13;
++        let mut draw = |range: usize| {
++            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
++            (seed >> 8) % range
++        };
++        let common = [
++            "hot",
++            "HOT",
++            "Hot",
++            "xhot",
++            "hotx",
++            "heat",
++            "warm",
++            "halt",
++            "stop",
++            "STOP",
++            "END",
++            "end",
++            "aa",
++            "aaa",
++            "ab",
++            "s",
++            "ß",
++            "SS",
++            "Ｓ",
++            "ẞ",
++            "ﬃ",
++            "ffi",
++            "cat",
++            "Cat",
++            "CAT",
++            "ＣＡＴ",
++            "kit",
++            "㍿",
++            "Ж",
++            "ж",
++            "Я",
++            "я",
++            "台",
++            "臺灣",
++            "台湾",
++            "香港",
++            "🙂",
++        ];
++        for row in 0..112 {
++            let mut text = String::new();
++            let i = draw(n);
++            let count = 1 + draw(25);
++            for j in 0..count {
++                if j == row % count {
++                    text.push_str(&format!(" t{i:04} p{i:04} q{i:04} 猫{i:04} 鱼{i:04} "));
++                }
++                if draw(6) == 0 {
++                    let k = draw(n);
++                    text.push_str(&format!(" t{k:04} v{i:04} 狗{i:04} "));
++                } else {
++                    text.push_str(common[draw(common.len())]);
++                    text.push_str([" ", " ", "!", "_", "", "猫"][draw(6)]);
++                }
++            }
++            out.push(text);
++        }
++        if n == 257 && (family == 5 || family == 1) {
++            out.push(format!("{}{}", "hot ".repeat(1023), tail));
++            out.push(format!("{}{} stop", "hot ".repeat(1025), tail));
++        }
++        out
++    }
++    let mut cases = Vec::new();
++    let mut admitted_by_family = [0usize; 10];
++    let mut remapped = 0;
++    let mut scalar = 0;
++    let mut borrowed = 0;
++    let mut counts = 0;
++    let mut joined = 0;
++    for family in 0..10 {
++        for n in [
++            257usize, 15, 64, 16, 256, 63, 17, 65, 255, 31, 32, 33, 127, 128, 129, 2, 511, 512, 513,
++        ] {
++            let m = make(n, family);
++            let c = &m.compiled;
++            let active = c.facts.masks.is_some();
++            case_count[active as usize]+=1;
++            if let Some(g) = c.combined_index().or_else(||c.joint_fold()) {
++                eligible_borrowed[active as usize]+=usize::from(g.presence_only && g.raw_words.is_empty() && !g.ascii_folded);
++            }
++            if active {
++                admitted_by_family[family] += 1;
++                joined += usize::from(c.joint_fold().is_some());
++                let g = c.combined_index().or_else(|| c.joint_fold()).unwrap();
++                remapped += usize::from(!g.raw_words.is_empty());
++                scalar += usize::from(g.normalized.is_some());
++                borrowed +=
++                    usize::from(g.presence_only && g.raw_words.is_empty() && !g.ascii_folded);
++                counts += usize::from(!g.uncounted);
++            }
++            assert_eq!(active, family < 9, "family={family} n={n}");
++            if family == 9 {
++                assert!(!active);
++            }
++            if n > 2 && n <= 64 && family < 7 {
++                assert!(active, "n={n} family={family}");
++            }
++            cases.push((n, family, m, docs(n, family)));
++        }
++    }
++    eprintln!(
++        "admitted by family={admitted_by_family:?}, joint={joined}, remapped={remapped}, scalar={scalar}, potential borrowed={borrowed}, counted={counts}"
++    );
++    let mut actual = vec![u32::MAX];
++    let mut queries = 0usize;
++    let mut active_queries = 0usize;
++    let mut batches = 0;
++    let mut max_ids = 0;
++    // Change dictionary, scope and size between calls. Reuse the same thread's
++    // scratch through scalar calls, ordinary witness work and batch fallbacks.
++    for round in 0..151 {
++        for (n, family, m, rows) in &mut cases {
++            let Some(text) = rows.get(round) else {
++                continue;
++            };
++            queries += 1;
++            let c = &m.compiled;
++            let active = c.facts.masks.is_some();
++            active_queries += usize::from(active && !text.is_empty());
++            actual.push(u32::MAX);
++            let before = EXACT.load(Relaxed);
++            m.match_ids_into(text, &mut actual);
++            let after = EXACT.load(Relaxed);
++            assert!(after == before || after == before+1);
++            exact[active as usize][0]+=1;
++            exact[active as usize][1]+=after-before;
++            if !actual.is_empty() { exact[active as usize][2]+=after-before; }
++            actual.sort_unstable();
++            let masks = Arc::get_mut(&mut m.compiled).unwrap().facts.masks.take();
++            BYPASS.store(true, Relaxed);
++            let mut ordinary = m.match_ids(text);
++            BYPASS.store(false, Relaxed);
++            assert_eq!(after, EXACT.load(Relaxed));
++            Arc::get_mut(&mut m.compiled).unwrap().facts.masks = masks;
++            ordinary.sort_unstable();
++            assert_eq!(
++                actual, ordinary,
++                "ordinary n={n} family={family} row={round}"
++            );
++            let hits = m.find_all(text);
++            let mut located = hits.iter().map(|hit| hit.id).collect::<Vec<_>>();
++            located.sort_unstable();
++            assert_eq!(
++                actual, located,
++                "positions n={n} family={family} row={round}"
++            );
++            max_ids = max_ids.max(actual.len());
++            if round < 15 || round % 11 == 0 {
++                let first = hits
++                    .iter()
++                    .min_by_key(|hit| (hit.start, hit.end, hit.id))
++                    .copied();
++                assert_eq!(
++                    m.find(text),
++                    first,
++                    "first n={n} family={family} row={round}"
++                );
++                assert_eq!(m.is_match(text), !actual.is_empty());
++                if let Some(id) = m.find_any(text) {
++                    assert!(actual.contains(&id));
++                } else {
++                    assert!(actual.is_empty());
++                }
++            }
++            if round == 0 || round == 35 {
++                let texts = rows[round..round + 12]
++                    .iter()
++                    .map(String::as_str)
++                    .collect::<Vec<_>>();
++                let mut batch = m.batch_match_ids(&texts);
++                assert_eq!(batch.len(), texts.len());
++                for (ids, &source) in batch.iter_mut().zip(&texts) {
++                    ids.sort_unstable();
++                    let mut ids2 = m.match_ids(source);
++                    ids2.sort_unstable();
++                    assert_eq!(*ids, ids2, "batch n={n} family={family}");
++                }
++                batches += 1;
++            }
++        }
++    }
++    assert!(max_ids >= 511);
++    eprintln!("inactive,active dictionary counts={case_count:?}, potential exact={eligible_borrowed:?}");
++    eprintln!("inactive,active [rows,exact path entered,exact with output]={exact:?}");
++    assert!(exact[1][1]>0 && exact[1][2]>0);
++    eprintln!("all API invocations exact={} shared skipped={} page walks={}",EXACT.load(Relaxed),SKIPS.load(Relaxed),WALKS.load(Relaxed));
++    assert_eq!(exact[0][1],0);
++    let mut b=Matcher::builder();
++    for i in 0u32..1024 {
++        b=b.add_expression(i, if i%2==0 {P::NONE} else {P::NORMALIZE}, format!(r"\bhot\b&tag{i:04}"));
++    }
++    let dense=b.build().unwrap();
++    assert!(dense.compiled.facts.masks.is_some());
++    WALKS.store(0,Relaxed);
++    SKIPS.store(0,Relaxed);
++    assert!(dense.match_ids(&"hot ".repeat(1000)).is_empty());
++    eprintln!("dense 1024 subscribers, 1000 repetitions, zero winners: shared skipped={} page walks={}",SKIPS.load(Relaxed),WALKS.load(Relaxed));
++    assert_eq!(SKIPS.load(Relaxed),1998);
++    assert_eq!(WALKS.load(Relaxed),128);
++    assert_eq!(dense.match_ids("hot tag1023"),[1023]);
++    assert!(dense.match_ids("HOT tag1022").is_empty());
++
++    eprintln!(
++        "dictionaries={} rows={queries} active_nonempty={active_queries} batches={batches} max_ids={max_ids}",
++        cases.len()
++    );
++}

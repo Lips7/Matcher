@@ -1,0 +1,12 @@
+
+scale-others                     fix APIs      CPU     wall  low high
+single                            64  192   -3.21%   -3.12%   20    0
+single family distributed         16   48   -0.21%   -0.05%    0    0
+single family moderate            16   48   -7.39%   -7.04%   13    0
+single family popular             16   48   -0.13%   -0.50%    0    0
+single family small               16   48   -4.91%   -4.72%    7    0
+single find_all_into              64   64   -0.38%   -0.55%    0    0
+single is_match                   64   64   -0.13%   -0.15%    0    0
+single length 1536                32   96   -3.02%   -3.13%    9    0
+single length 480                 32   96   -3.40%   -3.11%   11    0
+single match_ids_into             64   64   -8.87%   -8.43%   20    0

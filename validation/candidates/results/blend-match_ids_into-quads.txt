@@ -1,0 +1,31 @@
+up blend-match_ids_into +9.26% +9.41% external/ja-short-tail512/match_ids_into
+up blend-match_ids_into +9.66% +14.10% external/he-short-tail512/match_ids_into
+up blend-match_ids_into +8.88% +10.97% external/el-short-tail512/match_ids_into
+up blend-match_ids_into +7.21% +7.25% external/zh-short-head2048/match_ids_into
+up blend-match_ids_into +11.69% +11.71% external/ru-short-tail128/match_ids_into
+up blend-match_ids_into +9.90% +9.97% external/ru-short-case128/match_ids_into
+up blend-match_ids_into +7.01% +7.10% external/hi-short-tail2048/match_ids_into
+up blend-match_ids_into +17.58% +17.29% external/el-short-case24/match_ids_into
+up blend-match_ids_into +8.53% +8.56% external/ja-short-head512/match_ids_into
+up blend-match_ids_into +11.54% +11.47% external/hi-short-tail512/match_ids_into
+up blend-match_ids_into +11.58% +11.96% external/zh-short-tail512/match_ids_into
+
+blend-match_ids_into             fix APIs      CPU     wall  low high
+single                           123  123   -1.59%   -1.47%   33   11
+single family case128             11   11   +2.49%   +2.12%    0    1
+single family case24              11   11   +0.84%   +0.63%    0    1
+single family case512             11   11   +0.81%   +0.88%    0    0
+single family choices              6    6   -7.47%   -7.78%    5    0
+single family exceptions           6    6   -9.76%   -8.95%    5    0
+single family head128              8    8   +2.08%   +3.68%    0    0
+single family head2048             8    8   +0.16%   +0.21%    0    1
+single family head512              8    8   +5.07%   +5.20%    0    1
+single family localized            6    6  -10.17%  -10.25%    5    0
+single family mixed                9    9   -7.45%   -7.70%    6    0
+single family mixed-small          9    9  -13.10%  -12.93%    7    0
+single family tail128              8    8   +6.08%   +7.61%    0    1
+single family tail2048             8    8   +3.04%   +2.34%    0    1
+single family tail512              8    8   +8.83%   +8.39%    0    5
+single family topics               6    6  -11.02%  -10.81%    5    0
+single length short              123  123   -1.59%   -1.47%   33   11
+single match_ids_into            123  123   -1.59%   -1.47%   33   11

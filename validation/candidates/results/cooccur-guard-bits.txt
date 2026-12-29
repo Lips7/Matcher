@@ -1,0 +1,12 @@
+up cooccur-guard +8.07% +7.93% external/bg-480-blended/match_ids_into
+up cooccur-guard +24.40% +98.22% external/fa-1536-blended/find_all_into
+
+cooccur-guard                    fix APIs      CPU     wall  low high
+single                            23   69   -0.35%   -1.72%    0    2
+single family blended             23   69   -0.35%   -1.72%    0    2
+single find_all_into              23   23   -0.22%   -0.46%    0    1
+single is_match                   23   23   -0.47%   -1.57%    0    0
+single length 1536                 8   24   +0.50%   -1.24%    0    1
+single length 480                  8   24   -0.86%   -2.23%    0    1
+single length 5120                 7   21   -0.72%   -1.67%    0    0
+single match_ids_into             23   23   -0.35%   -3.10%    0    1

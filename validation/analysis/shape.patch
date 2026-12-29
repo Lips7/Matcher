@@ -1,0 +1,241 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 822849f6..f8fc0e88 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -9,6 +9,15 @@ pub(crate) struct Facts {
+     terms: Vec<usize>,
+     heads: Vec<usize>,
+     next: Vec<usize>,
++    pub(crate) masks: Option<Box<FactMasks>>,
++}
++
++// Joined ID scans deliver facts after checking their scope, guard and count.
++// Each rule needs up to three positive lanes and a single shared veto lane.
++pub(crate) struct FactMasks {
++    pub(crate) initial: [u64; 4],
++    pub(crate) hits: Vec<[u64; 4]>,
++    pub(crate) exact: Vec<[u64; 4]>,
+ }
+ 
+ pub(super) struct Layout {
+@@ -146,11 +155,55 @@ impl Layout {
+             terms: self.terms,
+             heads,
+             next,
++            masks: None,
+         }
+     }
+ }
+ 
+ impl Facts {
++    pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule], group: &super::Group) {
++        if self.terms.is_empty()
++            || rules.len() > u64::BITS as usize
++            || rules.iter().any(|r| r.positive > 3)
++        {
++            return;
++        }
++        let mut initial = [0; 4];
++        let mut hits = vec![[0; 4]; self.heads.len()];
++        for (id, rule) in rules.iter().enumerate() {
++            let bit = 1u64 << id;
++            let (required, vetoes) = self.conditions(rules, id).split_at(rule.positive);
++            for lane in &mut initial[required.len()..3] {
++                *lane |= bit;
++            }
++            for (lane, &fact) in required.iter().enumerate() {
++                hits[fact][lane] |= bit;
++            }
++            for &fact in vetoes {
++                hits[fact][3] |= bit;
++            }
++        }
++        // An unchanged spelling satisfies all its subscribers at once.
++        let mut exact = Vec::new();
++        if group.presence_only && !group.ascii_folded && group.raw_words.is_empty() {
++            exact.reserve(group.targets.len());
++            for row in &group.targets {
++                let mut merged = [0; 4];
++                for target in row.iter() {
++                    for (mask, value) in merged.iter_mut().zip(hits[target.fact]) {
++                        *mask |= value;
++                    }
++                }
++                exact.push(merged);
++            }
++        }
++        self.masks = Some(Box::new(FactMasks {
++            initial,
++            hits,
++            exact,
++        }));
++    }
++
+     pub(crate) fn conditions(&self, rules: &[CompiledRule], id: usize) -> &[usize] {
+         let end = rules
+             .get(id + 1)
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 9f85b821..3d27aa11 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -1,6 +1,7 @@
+ mod anchors;
+ mod dispatch;
+ mod facts;
++pub(crate) use facts::FactMasks;
+ mod frontier;
+ mod group;
+ mod input;
+@@ -453,7 +454,14 @@ impl Compiled {
+             InputPlan::build(&groups, &source, &mut layout)
+         };
+         let starts = Starts::compile(&source, &layout, &groups, &input);
+-        let facts = layout.finish(&rules);
++        let mut facts = layout.finish(&rules);
++        match &input {
++            InputPlan::Combined(group) => facts.prepare_masks(&rules, group),
++            _ if matches!(evaluation_plan, EvaluationPlan::JointFold(_)) => {
++                facts.prepare_masks(&rules, &groups[0])
++            }
++            _ => {}
++        }
+         let evaluation_plan = if literal_exists
+             && groups.iter().all(Group::single_literal_proof)
+             && groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 9d586ef3..5a309504 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -82,6 +82,18 @@ impl Compiled {
+             return;
+         }
+         let rules = self.general_rules();
++        if let Some(masks) = &self.facts.masks {
++            scratch.lanes = masks.initial;
++            let result = self.joined_proofs(text, scratch, Goal::MaskedIds(masks));
++            debug_assert!(matches!(result, ControlFlow::Continue(true)));
++            let [a, b, c, veto] = scratch.lanes;
++            let mut proved = a & b & c & !veto;
++            while proved != 0 {
++                output.push(rules[proved.trailing_zeros() as usize].id());
++                proved &= proved - 1;
++            }
++            return;
++        }
+         if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+             if let Some(hit) = hit {
+                 output.push(hit.id);
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..c20d2b51 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -236,7 +236,7 @@ impl Compiled {
+                         .entry_or_default(target.fact)
+                         .add((span.start, span.end), span.end);
+                 } else {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    scratch.accept_fact(self, target.fact, goal, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -308,7 +308,7 @@ impl Compiled {
+                 if positions {
+                     scratch.record_position(target, &span);
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    scratch.accept_fact(self, target.fact, goal, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -389,6 +389,25 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
++            // Both scopes see the original bytes. Presence can consume
++            // pattern IDs directly, without materializing any intervals.
++            if !REMAPPED
++                && matches!(goal, Goal::Ids | Goal::MaskedIds(_))
++                && group.presence_only
++                && !group.ascii_folded
++                && matches!(view.text, Cow::Borrowed(_))
++                && group.independent_starts(input).is_none()
++            {
++                if let Goal::MaskedIds(masks) = goal {
++                    group.index.group_ids(input, false, |pattern| {
++                        scratch.add_lanes(masks.exact[pattern]);
++                        ControlFlow::Continue(())
++                    })?;
++                } else {
++                    self.presence_ids(group, input, scratch, false)?;
++                }
++                return ControlFlow::Continue(true);
++            }
+             let record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+@@ -441,7 +460,7 @@ impl Compiled {
+                         );
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+-                        scratch.ids.notify(self, target.fact, witness)?;
++                        scratch.accept_fact(self, target.fact, goal, witness)?;
+                     }
+                 }
+                 if complete {
+@@ -983,6 +1002,28 @@ impl Compiled {
+ }
+ 
+ impl Scratch {
++    #[inline]
++    fn add_lanes(&mut self, hit: [u64; 4]) {
++        for (lane, mask) in self.lanes.iter_mut().zip(hit) {
++            *lane |= mask;
++        }
++    }
++
++    #[inline]
++    fn accept_fact(
++        &mut self,
++        compiled: &Compiled,
++        fact: usize,
++        goal: Goal,
++        witness: bool,
++    ) -> ControlFlow<usize> {
++        if let Goal::MaskedIds(masks) = goal {
++            self.add_lanes(masks.hits[fact]);
++            return ControlFlow::Continue(());
++        }
++        self.ids.notify(compiled, fact, witness)
++    }
++
+     // Shared by a single view and a source-aligned raw batch row. A hit
+     // may count toward a route limit only if all its spellings are exact.
+     pub(super) fn position_hits<'a>(
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index 287d4dd0..bfecd181 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -174,6 +174,7 @@ impl Gaps {
+ pub(crate) struct Scratch {
+     pub(super) projection: ProjectionBuffer,
+     pub(super) ids: Ids,
++    pub(super) lanes: [u64; 4],
+     pub(super) gaps: Gaps,
+     pub(super) view_epoch: u32,
+     pub(super) anchors: Vec<LocalRuleIndex>,
+diff --git a/matcher_rs/src/query/stream.rs b/matcher_rs/src/query/stream.rs
+index b64dc911..86ddfff5 100644
+--- a/matcher_rs/src/query/stream.rs
++++ b/matcher_rs/src/query/stream.rs
+@@ -16,9 +16,10 @@ pub(super) enum Stream<'a> {
+ }
+ 
+ #[derive(Clone, Copy)]
+-pub(crate) enum Goal {
++pub(crate) enum Goal<'a> {
+     Witness,
+     Ids,
++    MaskedIds(&'a crate::compiler::FactMasks),
+     First,
+     Positions,
+ }

@@ -1,0 +1,12 @@
+up share-ids +11.59% +11.57% external/es-short-share-128/match_ids_into
+up share-ids +27.86% +30.75% external/en-short-share-512/match_ids_into
+up share-ids +19.57% +19.58% external/de-short-share-512/match_ids_into
+up share-ids +47.36% +53.45% external/es-short-share-512/match_ids_into
+
+share-ids                        fix APIs      CPU     wall  low high
+single                             9    9  +10.17%  +10.65%    0    4
+single family share-128            3    3   +5.35%   +4.90%    0    1
+single family share-32             3    3   -3.18%   -3.53%    0    0
+single family share-512            3    3  +31.09%  +33.87%    0    3
+single length short                9    9  +10.17%  +10.65%    0    4
+single match_ids_into              9    9  +10.17%  +10.65%    0    4

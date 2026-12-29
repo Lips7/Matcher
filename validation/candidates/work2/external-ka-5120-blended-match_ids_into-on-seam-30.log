@@ -1,0 +1,33 @@
+==1845602== Callgrind, a call-graph generating cache profiler
+==1845602== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1845602== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1845602== Command: /workspace/scratch/batchlab/profile-on-seam external/ka-5120-blended match_ids_into --paired
+==1845602== 
+--1845602-- warning: L3 cache found, using its data for the LL simulation.
+--1845602-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1845602-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1845602== For interactive control, run 'callgrind_control -h'.
+==1845602== 
+==1845602== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1845602== Collected : 158730956 41798432 7794255 20222 2204394 107704 4183 4088 35168 29062302 747154 52278 689
+==1845602== 
+==1845602== I   refs:      158,730,956
+==1845602== I1  misses:         20,222
+==1845602== LLi misses:          4,183
+==1845602== I1  miss rate:        0.01%
+==1845602== LLi miss rate:        0.00%
+==1845602== 
+==1845602== D   refs:       49,592,687  (41,798,432 rd + 7,794,255 wr)
+==1845602== D1  misses:      2,312,098  ( 2,204,394 rd +   107,704 wr)
+==1845602== LLd misses:         39,256  (     4,088 rd +    35,168 wr)
+==1845602== D1  miss rate:         4.7% (       5.3%   +       1.4%  )
+==1845602== LLd miss rate:         0.1% (       0.0%   +       0.5%  )
+==1845602== 
+==1845602== LL refs:         2,332,320  ( 2,224,616 rd +   107,704 wr)
+==1845602== LL misses:          43,439  (     8,271 rd +    35,168 wr)
+==1845602== LL miss rate:          0.0% (       0.0%   +       0.5%  )
+==1845602== 
+==1845602== Branches:       29,114,580  (29,062,302 cond +    52,278 ind)
+==1845602== Mispredicts:       747,843  (   747,154 cond +       689 ind)
+==1845602== Mispred rate:          2.6% (       2.6%     +       1.3%   )
+totals: 158730956 41798432 7794255 20222 2204394 107704 4183 4088 35168 29062302 747154 52278 689

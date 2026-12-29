@@ -1,0 +1,74 @@
+scale-ids AA 2.67 3.59
+scale-others AA 5.33 44.8
+
+fixture CPU prior masks routes bytes(kB) remapped_keys alias changes(%) mask-hit combined-hit accepted unique results per doc
+bg-1536-small           -40.5 -44.9 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 0 0 100  59.3  60.4  59.3  9.2  2.4
+bg-480-small            -29.0 -29.3 2.0 dfa*+dfa*/dfa*  0.6/ 0.6 0 0 100  20.5  21.0  20.5  7.0  1.4
+fa-1536-small           -36.7 -37.2 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 0 0   0  52.7  52.7  52.7  8.7  2.2
+fa-480-small             -3.6  -6.8 2.0 dfa*+dfa*/dfa*  0.6/ 0.6 0 0   0  19.5  19.5  19.5  7.1  1.6
+hy-1536-small           +11.8  +9.6 2.0 dfa*+dfa*/dfa*  1.6/ 1.6 5 1 100  47.8  47.9  47.8  5.3  1.3
+hy-480-small             -4.4  -3.3 2.0 dfa*+dfa*/dfa*  0.6/ 0.6 5 1 100  17.8  17.8  17.8  3.9  0.9
+ka-1536-small           -13.9 -11.0 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 0 0   0  18.2  18.2  18.2  5.9  1.9
+ka-480-small            -22.9 -21.6 2.0 dfa*+dfa*/dfa*  0.7/ 0.7 0 0   0   7.3   7.3   7.3  3.7  0.8
+mr-1536-small           -29.6 -27.7 2.0 dfa*+dfa*/dfa*  1.6/ 1.6 0 0   0  32.5  32.5  32.5 12.5  3.0
+mr-480-small             -0.0  -1.0 2.0 dfa*+dfa*/dfa*  0.5/ 0.5 0 0   0  10.2  10.2  10.2  6.6  1.5
+ta-1536-small           -28.8 -30.8 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 0 0  11   2.9   2.9   2.9  1.4  0.4
+ta-480-small            -36.1 -30.9 2.0 dfa*+dfa*/dfa*  0.7/ 0.7 0 0   6   1.0   1.0   1.0  0.6  0.2
+uk-1536-small           -40.1 -42.3 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 0 0 100  35.6  36.4  35.6  8.2  3.8
+uk-480-small            -25.9 -21.9 2.0 dfa*+dfa*/dfa*  0.6/ 0.6 0 0 100  13.1  13.4  13.1  5.5  2.7
+ur-1536-small           -39.6 -32.7 2.0 dfa*+dfa/dfa  1.7/ 1.7 0 0   6  55.3  55.3  55.3 10.8  2.4
+ur-480-small            -38.5 -26.6 2.0 dfa*+dfa/dfa  0.6/ 0.6 0 0   3  21.1  21.1  21.1  8.1  1.4
+
+fixture CPU prior masks routes bytes(kB) remapped_keys alias changes(%) mask-hit combined-hit accepted unique results per doc
+bg-1536-moderate        -23.8 -24.8 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 9 1 100 118.8 120.4 118.8 29.3  7.9
+bg-480-moderate         -26.2 -26.7 2.0 dfa*+dfa*/dfa*  0.6/ 0.6 9 1 100  40.3  41.0  40.3 18.2  4.5
+fa-1536-moderate        -12.6 -28.0 2.0 dfa*+dfa/dfa  1.7/ 1.7 0 0   0  98.1  98.1  98.1 29.2  7.3
+fa-480-moderate         -20.0 -31.5 2.0 dfa*+dfa/dfa  0.6/ 0.6 0 0   0  35.7  35.7  35.7 17.4  4.2
+hy-1536-moderate         +9.9 +12.9 2.0 dfa*+dfa*/dfa*  1.6/ 1.6 15 1 100  71.6  72.4  71.6 15.4  3.4
+hy-480-moderate          +4.8  +7.2 2.0 dfa*+dfa*/dfa*  0.6/ 0.6 15 1 100  25.9  26.3  25.9  9.1  2.2
+ka-1536-moderate        -13.3 -12.4 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 0 0   0  33.3  33.3  33.3 12.4  3.6
+ka-480-moderate          -8.5  -8.0 2.0 dfa*+dfa*/dfa*  0.7/ 0.7 0 0   0  13.4  13.4  13.4  7.2  1.8
+mr-1536-moderate        -28.0 -20.2 2.0 dfa*+dfa*/dfa*  1.6/ 1.6 0 0   0  59.5  59.5  59.5 23.0  5.5
+mr-480-moderate          +7.2  +9.7 2.0 dfa*+dfa*/dfa*  0.5/ 0.5 0 0   0  18.8  18.8  18.8 12.2  2.8
+ta-1536-moderate         -2.4  -6.2 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 0 0  11  11.8  11.8  11.8  6.7  1.1
+ta-480-moderate         -36.6 -29.3 2.0 dfa*+dfa*/dfa*  0.7/ 0.7 0 0   6   4.5   4.5   4.5  3.5  0.6
+uk-1536-moderate        -34.0 -35.5 2.0 dfa*+dfa*/dfa*  1.7/ 1.7 6 1 100  58.7  64.3  58.7 19.3  6.8
+uk-480-moderate         -18.5 -18.2 2.0 dfa*+dfa*/dfa*  0.6/ 0.6 6 1 100  21.7  23.7  21.7 11.4  4.4
+ur-1536-moderate        +26.4 +31.9 2.0 dfa+dfa/dfa  1.7/ 1.7 0 0   6 125.1 125.1 125.1 35.2  8.3
+ur-480-moderate         +28.7 +32.0 2.0 dfa+dfa/dfa  0.6/ 0.6 0 0   3  46.7  46.7  46.7 22.8  5.2
+
+fixture CPU prior masks routes bytes(kB) remapped_keys alias changes(%) mask-hit combined-hit accepted unique results per doc
+bg-1536-distributed     -54.6 -51.4 2.0 char+general*/dfa*  1.7/ 1.7 24 1 100  18.2  19.2  18.2 12.2  3.4
+bg-480-distributed      -66.0 -70.9 2.0 char+general*/dfa*  0.6/ 0.6 24 1 100   5.9   6.3   5.9  5.0  1.4
+fa-1536-distributed     -38.8 -36.4 2.0 char+char/char  1.7/ 1.7 0 0   0  20.1  20.1  20.1 13.2  2.8
+fa-480-distributed      -38.9 -35.2 2.0 char+char/char  0.6/ 0.6 0 0   0   7.3   7.3   7.3  6.0  1.1
+hy-1536-distributed     -28.8 -28.0 2.0 char+general*/dfa*  1.6/ 1.6 23 1 100  11.1  24.7  11.1  7.1  2.6
+hy-480-distributed      -49.9 -54.6 2.0 char+general*/dfa*  0.6/ 0.6 23 1 100   3.8   8.6   3.8  3.1  1.3
+ka-1536-distributed     -49.1 -49.7 2.0 dfa*+general*/dfa*  1.7/ 1.7 1 1   0   6.5   6.5   6.5  4.9  0.9
+ka-480-distributed      -50.0 -50.7 2.0 dfa*+general*/dfa*  0.7/ 0.7 1 1   0   2.3   2.3   2.3  2.1  0.3
+mr-1536-distributed     -23.8 -30.3 2.0 char+char/char  1.6/ 1.6 0 0   0  24.5  24.5  24.5 16.5  5.0
+mr-480-distributed      -27.8 -24.0 2.0 char+char/char  0.5/ 0.5 0 0   0   8.0   8.0   8.0  6.4  1.8
+ta-1536-distributed     -66.0 -67.9 2.0 char+general*/char  1.7/ 1.7 0 0  11   5.3   5.3   5.3  3.9  0.8
+ta-480-distributed      -64.7 -70.4 2.0 char+general*/char  0.7/ 0.7 0 0   6   2.0   2.0   2.0  1.8  0.3
+uk-1536-distributed     -60.6 -59.8 2.0 char+general*/dfa*  1.7/ 1.7 21 1 100  15.6  16.8  15.6  7.1  2.3
+uk-480-distributed      -67.0 -69.5 2.0 char+general*/dfa*  0.6/ 0.6 21 1 100   5.7   6.2   5.7  3.7  1.3
+ur-1536-distributed     -39.2 -41.5 2.0 char+char/char  1.7/ 1.7 0 0   6  24.1  24.1  24.1 13.6  4.1
+ur-480-distributed      -27.9 -38.5 2.0 char+char/char  0.6/ 0.6 0 0   3   8.0   8.0   8.0  6.5  1.7
+
+fixture CPU prior masks routes bytes(kB) remapped_keys alias changes(%) mask-hit combined-hit accepted unique results per doc
+bg-1536-popular          +0.8  -3.2 2.0 dfa*+dfa*/-  1.7/ 1.7 0 0 100 106.0   0.0   0.0  0.0 58.8
+bg-480-popular           +0.4  -0.4 2.0 dfa*+dfa*/-  0.6/ 0.6 0 0 100  35.8   0.0   0.0  0.0 45.9
+fa-1536-popular          -0.3  -0.7 2.0 dfa+dfa*/-  1.7/ 1.7 0 0   0  92.7   0.0   0.0  0.0 72.0
+fa-480-popular           +1.6  -2.5 2.0 dfa+dfa*/-  0.6/ 0.6 0 0   0  34.7   0.0   0.0  0.0 59.0
+hy-1536-popular          +0.3  +4.5 2.0 dfa*+dfa*/-  1.6/ 1.6 0 0 100  63.8   0.0   0.0  0.0 20.2
+hy-480-popular           -0.2  -1.8 2.0 dfa*+dfa*/-  0.6/ 0.6 0 0 100  22.5   0.0   0.0  0.0 10.1
+ka-1536-popular          +0.0  +7.0 2.0 dfa*+dfa*/-  1.7/ 1.7 0 0   0  21.4   0.0   0.0  0.0 38.1
+ka-480-popular           +8.0  +1.0 2.0 dfa*+dfa*/-  0.7/ 0.7 0 0   0   8.6   0.0   0.0  0.0 33.2
+mr-1536-popular          +1.0  -5.0 2.0 dfa*+dfa*/-  1.6/ 1.6 0 0   0  58.0   0.0   0.0  0.0 32.0
+mr-480-popular           +0.6  -0.8 2.0 dfa*+dfa*/-  0.5/ 0.5 0 0   0  19.9   0.0   0.0  0.0 32.0
+ta-1536-popular          +9.2  -2.3 2.0 dfa*+dfa*/-  1.7/ 1.7 0 0  11  12.2   0.0   0.0  0.0  0.0
+ta-480-popular           +2.5  -1.2 2.0 dfa*+dfa*/-  0.7/ 0.7 0 0   6   4.7   0.0   0.0  0.0  0.0
+uk-1536-popular          -0.4  +3.2 2.0 dfa*+dfa*/-  1.7/ 1.7 0 0 100  51.7   0.0   0.0  0.0 53.7
+uk-480-popular           -0.1  -2.4 2.0 dfa*+dfa*/-  0.6/ 0.6 0 0 100  19.6   0.0   0.0  0.0 27.7
+ur-1536-popular          -1.4  +1.9 2.0 dfa+dfa/-  1.7/ 1.7 0 0   6  87.2   0.0   0.0  0.0 45.7
+ur-480-popular           -1.2  +5.1 2.0 dfa+dfa/-  0.6/ 0.6 0 0   3  32.8   0.0   0.0  0.0 38.2

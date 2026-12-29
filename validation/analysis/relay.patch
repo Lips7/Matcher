@@ -1,0 +1,261 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 822849f6..c7f0862d 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -9,6 +9,21 @@ pub(crate) struct Facts {
+     terms: Vec<usize>,
+     heads: Vec<usize>,
+     next: Vec<usize>,
++    pub(crate) masks: Option<Box<FactMasks>>,
++}
++
++// Joined ID scans deliver facts after checking their scope, guard and count.
++// Each rule needs up to three positive lanes and a single shared veto lane.
++pub(crate) struct FactMasks {
++    pub(crate) initial: Vec<u64>,
++    pub(crate) hits: Vec<Page>,
++}
++
++#[derive(Copy, Clone)]
++pub(crate) struct Page {
++    pub(crate) word: usize,
++    pub(crate) bits: u64,
++    pub(crate) next: usize,
+ }
+ 
+ pub(super) struct Layout {
+@@ -146,11 +161,44 @@ impl Layout {
+             terms: self.terms,
+             heads,
+             next,
++            masks: None,
+         }
+     }
+ }
+ 
+ impl Facts {
++    pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
++        if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
++            return;
++        }
++        let mut initial = vec![0; rules.len().div_ceil(16)];
++        // Every occurrence activates at most one word per block of
++        // sixteen rules. Store the first destination at the fact's slot.
++        let empty = Page {
++            word: usize::MAX,
++            bits: 0,
++            next: usize::MAX,
++        };
++        let mut hits = vec![empty; self.heads.len()];
++        for (id, rule) in rules.iter().enumerate() {
++            let base = (id % 16) * 4;
++            for lane in rule.positive..3 {
++                initial[id / 16] |= 1u64 << (base + lane);
++            }
++            for (pos, &fact) in self.conditions(rules, id).iter().enumerate() {
++                let lane = if pos >= rule.positive { 3 } else { pos };
++                if hits[fact].bits != 0 && hits[fact].word != id / 16 {
++                    let next = hits.len();
++                    hits.push(hits[fact]);
++                    hits[fact] = Page { next, ..empty };
++                }
++                hits[fact].word = id / 16;
++                hits[fact].bits |= 1u64 << (base + lane);
++            }
++        }
++        self.masks = Some(Box::new(FactMasks { initial, hits }));
++    }
++
+     pub(crate) fn conditions(&self, rules: &[CompiledRule], id: usize) -> &[usize] {
+         let end = rules
+             .get(id + 1)
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 9f85b821..a7325f0c 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -453,7 +453,12 @@ impl Compiled {
+             InputPlan::build(&groups, &source, &mut layout)
+         };
+         let starts = Starts::compile(&source, &layout, &groups, &input);
+-        let facts = layout.finish(&rules);
++        let mut facts = layout.finish(&rules);
++        if matches!(input, InputPlan::Combined(_))
++            || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
++        {
++            facts.prepare_masks(&rules);
++        }
+         let evaluation_plan = if literal_exists
+             && groups.iter().all(Group::single_literal_proof)
+             && groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 9d586ef3..4e501f1f 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -82,6 +82,27 @@ impl Compiled {
+             return;
+         }
+         let rules = self.general_rules();
++        if let Some(masks) = &self.facts.masks {
++            scratch.ids.clear();
++            for index in scratch.touched.drain(..) {
++                scratch.lanes[index] = 0;
++            }
++            if scratch.lanes.len() < masks.initial.len() {
++                scratch.lanes.resize(masks.initial.len(), 0);
++            }
++            let result = self.joined_proofs(text, scratch, Goal::MaskedIds);
++            debug_assert!(matches!(result, ControlFlow::Continue(true)));
++            for &block in &scratch.touched {
++                let word = scratch.lanes[block] | masks.initial[block];
++                let mut proved =
++                    word & (word >> 1) & (word >> 2) & !(word >> 3) & 0x1111_1111_1111_1111;
++                while proved != 0 {
++                    output.push(rules[block * 16 + (proved.trailing_zeros() as usize / 4)].id());
++                    proved &= proved - 1;
++                }
++            }
++            return;
++        }
+         if let ControlFlow::Break(hit) = self.raw_threshold(text) {
+             if let Some(hit) = hit {
+                 output.push(hit.id);
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index bd6c00e6..c20fb674 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -236,7 +236,11 @@ impl Compiled {
+                         .entry_or_default(target.fact)
+                         .add((span.start, span.end), span.end);
+                 } else {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    if matches!(goal, Goal::MaskedIds) {
++                        scratch.mask_fact(self, target.fact);
++                    } else {
++                        scratch.ids.notify(self, target.fact, witness)?;
++                    }
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -308,7 +312,11 @@ impl Compiled {
+                 if positions {
+                     scratch.record_position(target, &span);
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+-                    scratch.ids.notify(self, target.fact, witness)?;
++                    if matches!(goal, Goal::MaskedIds) {
++                        scratch.mask_fact(self, target.fact);
++                    } else {
++                        scratch.ids.notify(self, target.fact, witness)?;
++                    }
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -389,6 +397,23 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
++            // In an exact borrowed view, an unguarded occurrence already
++            // proves every subscriber. No source coordinates are needed.
++            if !REMAPPED
++                && matches!(goal, Goal::MaskedIds)
++                && group.independent_starts(input).is_none()
++                && !group.ascii_folded
++                && group.presence_only
++                && matches!(view.text, Cow::Borrowed(_))
++            {
++                group.index.group_ids(input, false, |pattern| {
++                    for target in &*group.targets[pattern] {
++                        scratch.mask_fact(self, target.fact);
++                    }
++                    ControlFlow::Continue(())
++                })?;
++                return ControlFlow::Continue(true);
++            }
+             let record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+@@ -441,7 +466,11 @@ impl Compiled {
+                         );
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+-                        scratch.ids.notify(self, target.fact, witness)?;
++                        if matches!(goal, Goal::MaskedIds) {
++                            scratch.mask_fact(self, target.fact);
++                        } else {
++                            scratch.ids.notify(self, target.fact, witness)?;
++                        }
+                     }
+                 }
+                 if complete {
+@@ -983,6 +1012,26 @@ impl Compiled {
+ }
+ 
+ impl Scratch {
++    #[inline]
++    fn mask_fact(&mut self, compiled: &Compiled, fact: usize) {
++        let hits = &compiled.facts.masks.as_ref().unwrap().hits;
++        let mut page = hits[fact];
++        if page.next != usize::MAX && !self.ids.mark(fact) {
++            return;
++        }
++        loop {
++            let word = &mut self.lanes[page.word];
++            if *word == 0 {
++                self.touched.push(page.word);
++            }
++            *word |= page.bits;
++            if page.next == usize::MAX {
++                break;
++            }
++            page = hits[page.next];
++        }
++    }
++
+     // Shared by a single view and a source-aligned raw batch row. A hit
+     // may count toward a route limit only if all its spellings are exact.
+     pub(super) fn position_hits<'a>(
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index 287d4dd0..8d9c630f 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -50,6 +50,11 @@ impl Ids {
+         self.live = 0;
+     }
+ 
++    #[inline]
++    pub(super) fn mark(&mut self, fact: usize) -> bool {
++        self.proved.mark_growing(fact)
++    }
++
+     #[inline]
+     pub(super) fn notify(
+         &mut self,
+@@ -58,7 +63,7 @@ impl Ids {
+         witness: bool,
+     ) -> ControlFlow<usize> {
+         let facts = &compiled.facts;
+-        if !self.proved.mark_growing(fact) {
++        if !self.mark(fact) {
+             return ControlFlow::Continue(());
+         }
+         let slot = fact % self.waiting.len();
+@@ -174,6 +179,8 @@ impl Gaps {
+ pub(crate) struct Scratch {
+     pub(super) projection: ProjectionBuffer,
+     pub(super) ids: Ids,
++    pub(super) lanes: Vec<u64>,
++    pub(super) touched: Vec<usize>,
+     pub(super) gaps: Gaps,
+     pub(super) view_epoch: u32,
+     pub(super) anchors: Vec<LocalRuleIndex>,
+diff --git a/matcher_rs/src/query/stream.rs b/matcher_rs/src/query/stream.rs
+index b64dc911..068cbd39 100644
+--- a/matcher_rs/src/query/stream.rs
++++ b/matcher_rs/src/query/stream.rs
+@@ -19,6 +19,7 @@ pub(super) enum Stream<'a> {
+ pub(crate) enum Goal {
+     Witness,
+     Ids,
++    MaskedIds,
+     First,
+     Positions,
+ }

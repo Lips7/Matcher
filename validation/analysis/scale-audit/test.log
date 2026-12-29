@@ -1,0 +1,10 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/third/scale-inspect/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 1m 19s
+     Running unittests src/lib.rs (/workspace/scratch/opt-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test compiler::scale_audit::inspect_all ... Matched 1552 document ID sets on 64 fixtures
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 289 filtered out; finished in 2.30s
+

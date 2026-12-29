@@ -1,0 +1,187 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index bce2fdda..5c2402c2 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -85,12 +85,14 @@ impl Group {
+         let local = !has_companion && !literal_exists;
+         let direct = matches!(source.plan, EvaluationPlan::Direct);
+         let general = matches!(source.plan, EvaluationPlan::General);
+-        let masks = if local && (direct || general) {
+-            RuleMasks::build(&rules, rule_meta, &segments, &by_literal, distinct, direct)
+-                .map(Arc::new)
+-        } else {
+-            None
+-        };
++        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
++        let mut masks =
++            if local && (direct || general || (joint && pipeline == Transform::NORMALIZE)) {
++                RuleMasks::build(&rules, rule_meta, &segments, &by_literal, distinct, direct)
++                    .map(Arc::new)
++            } else {
++                None
++            };
+         let mut anchors = if local && general {
+             AnchorPlan::build(rules.len(), &segments, &by_literal, distinct, max_fanout)
+         } else {
+@@ -98,7 +100,6 @@ impl Group {
+         };
+         // A local anchor plan settles counts, vetoes and positions itself.
+         // Direct-hit shortcuts and joined views still read shared targets.
+-        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
+         let remap = joint && merge.is_some();
+         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
+         let build_targets = !literal_exists
+@@ -251,9 +252,14 @@ impl Group {
+                             reason: "transformed keys are not stable".into(),
+                         });
+                     }
+-                    rows.push((key, raw, targets));
++                    rows.push((key, raw, targets, rows.len()));
+                 }
+                 rows.sort_by(|a, b| a.0.cmp(&b.0));
++                if let Some(masks) = &mut masks {
++                    Arc::get_mut(masks)
++                        .unwrap()
++                        .reorder(rows.iter().map(|r| r.3));
++                }
+                 // Normalization can merge otherwise independent spellings.
+                 // Bound the number of source checks per terminal as well.
+                 if rows
+@@ -279,7 +285,7 @@ impl Group {
+                 }
+                 raw_words = rows
+                     .into_iter()
+-                    .map(|(key, raw, targets)| {
++                    .map(|(key, raw, targets, _)| {
+                         // Direct input labels do not leave a normalized
+                         // substring to compare with a stable raw spelling.
+                         let raw = raw.or_else(|| {
+diff --git a/matcher_rs/src/compiler/masked.rs b/matcher_rs/src/compiler/masked.rs
+index d4c1ad83..d638c46a 100644
+--- a/matcher_rs/src/compiler/masked.rs
++++ b/matcher_rs/src/compiler/masked.rs
+@@ -8,9 +8,45 @@ pub(crate) struct RuleMasks {
+     patterns: Vec<[u64; 4]>,
+     initial: [u64; 4],
+     no_veto: u64,
++    raw: u64,
+ }
+ 
+ impl RuleMasks {
++    pub(super) fn reorder(&mut self, order: impl Iterator<Item = usize>) {
++        self.patterns = order.map(|i| self.patterns[i]).collect();
++    }
++
++    pub(crate) fn scoped(
++        &self,
++        group: &super::Group,
++        text: &str,
++        view: &crate::views::Projected<'_>,
++    ) -> u64 {
++        if group.raw_words.is_empty() && matches!(view.text, std::borrow::Cow::Borrowed(_)) {
++            return self.prove(&group.index, &view.text, false);
++        }
++        let mut masks = self.initial;
++        let _ = group.independent_evidence(&view.text, false, |pattern, span| {
++            let source = view.original(span.clone());
++            let key = group
++                .raw_words
++                .get(pattern)
++                .and_then(|w| w.as_deref())
++                .unwrap_or(&view.text[span]);
++            let eligible = if &text[source] == key {
++                u64::MAX
++            } else {
++                !self.raw
++            };
++            let hit = self.patterns[pattern];
++            for i in 0..4 {
++                masks[i] |= hit[i] & eligible;
++            }
++            ControlFlow::<()>::Continue(())
++        });
++        masks[0] & masks[1] & masks[2] & !masks[3]
++    }
++
+     #[inline]
+     pub(crate) fn prove(&self, index: &Index, view: &str, witness: bool) -> u64 {
+         let mut masks = self.initial;
+@@ -77,9 +113,13 @@ impl RuleMasks {
+         }
+         let mut initial = [0u64; 3];
+         let mut veto = 0u64;
++        let mut raw = 0;
+         for (local, &global) in rules.iter().enumerate() {
+             let rule = &metadata[global];
+             let bit = 1u64 << local;
++            if rule.transform.is_empty() {
++                raw |= bit;
++            }
+             if rule.has_negative {
+                 veto |= bit;
+             }
+@@ -112,6 +152,7 @@ impl RuleMasks {
+         }
+         let valid = u64::MAX >> (64 - n);
+         Some(RuleMasks {
++            raw,
+             patterns,
+             // Unused bits are already vetoed, so a full lane proves that
+             // every valid rule has been vetoed, including at n < 64.
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 9d586ef3..07e11de8 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -28,14 +28,27 @@ impl Compiled {
+         scratch: &mut Scratch,
+         witness: bool,
+     ) -> Option<impl Iterator<Item = RuleId> + '_> {
+-        let [group] = self.groups.as_slice() else {
+-            return None;
+-        };
+-        let masks = group.local_masks()?;
+-        let buffer = &mut scratch.projection.text;
+-        let view = group.search_pipeline(text).apply_with(text, buffer);
+-        let proved = masks.prove(&group.index, &view, witness);
+-        buffer.recycle(view);
++        let (group, proved) =
++            if let Some(group) = self.combined_index().or_else(|| self.joint_fold()) {
++                if witness {
++                    return None;
++                }
++                let masks = group.local_masks()?;
++                let view = group.exact_view(text, &mut scratch.projection);
++                let proved = masks.scoped(group, text, &view);
++                view.recycle(&mut scratch.projection);
++                (group, proved)
++            } else {
++                let [group] = self.groups.as_slice() else {
++                    return None;
++                };
++                let masks = group.local_masks()?;
++                let buffer = &mut scratch.projection.text;
++                let view = group.search_pipeline(text).apply_with(text, buffer);
++                let proved = masks.prove(&group.index, &view, witness);
++                buffer.recycle(view);
++                (group, proved)
++            };
+         let rules = self.general_rules();
+         Some(mask_rules(group, proved).map(move |id| rules[id].id()))
+     }
+diff --git a/matcher_rs/src/query/frontier.rs b/matcher_rs/src/query/frontier.rs
+index 2e457fec..b3492e6b 100644
+--- a/matcher_rs/src/query/frontier.rs
++++ b/matcher_rs/src/query/frontier.rs
+@@ -61,7 +61,11 @@ impl Candidate<'_> {
+ }
+ 
+ impl Group {
+-    fn exact_view<'a>(&self, text: &'a str, buffer: &mut ProjectionBuffer) -> Projected<'a> {
++    pub(super) fn exact_view<'a>(
++        &self,
++        text: &'a str,
++        buffer: &mut ProjectionBuffer,
++    ) -> Projected<'a> {
+         // The folded scanner accepts either ASCII case. A secondary
+         // literal lookup needs the exact spelling in the same scope.
+         if self.pipeline == Transform::NONE

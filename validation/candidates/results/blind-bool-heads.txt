@@ -1,0 +1,20 @@
+up blind-bool +14.25% +14.32% external/de-short-blind-guarded16/is_match
+up blind-bool +13.16% +13.18% external/de-medium-blind-plain128/is_match
+
+blind-bool                       fix APIs      CPU     wall  low high
+single                            72   72   -1.31%   -1.14%    2    2
+single family blind-counted128     6    6   -1.08%   -1.22%    0    0
+single family blind-counted16      6    6   -3.48%   -2.00%    1    0
+single family blind-counted56      6    6   -1.89%   -1.77%    0    0
+single family blind-folded128      6    6   -6.02%   -5.84%    0    0
+single family blind-folded16       6    6   +2.74%   +2.05%    0    0
+single family blind-folded56       6    6   -0.72%   -0.50%    0    0
+single family blind-guarded128     6    6   -1.93%   -1.95%    1    0
+single family blind-guarded16      6    6   -2.95%   -2.53%    0    1
+single family blind-guarded56      6    6   -1.35%   -1.51%    0    0
+single family blind-plain128       6    6   +1.05%   +1.56%    0    1
+single family blind-plain16        6    6   +0.40%   +0.37%    0    0
+single family blind-plain56        6    6   -0.24%   -0.13%    0    0
+single is_match                   72   72   -1.31%   -1.14%    2    2
+single length medium              36   36   -0.33%   -0.29%    1    1
+single length short               36   36   -2.29%   -1.99%    1    1

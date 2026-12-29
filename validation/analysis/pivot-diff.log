@@ -1,0 +1,14 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/pivot-test/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 44.87s
+     Running unittests src/lib.rs (/workspace/scratch/guard-check-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test compiler::input::tests::pivot_differential_and_thread_local_reuse ... admitted by family=[9, 9, 9, 9, 9, 9, 9, 9, 9, 0], joint=45, remapped=18, scalar=9, potential borrowed=19, counted=18
+inactive,active dictionary counts=[109, 81], potential exact=[20, 19]
+inactive,active [rows,exact path entered,exact with output]=[[16136, 1343, 389], [11988, 1189, 361]]
+all API invocations exact=4302 shared skipped=0 page walks=0
+dictionaries=190 rows=28124 active_nonempty=11907 batches=380 max_ids=513
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 289 filtered out; finished in 10.88s
+

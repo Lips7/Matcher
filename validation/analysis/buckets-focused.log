@@ -1,0 +1,16 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fourth/buckets-check/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 43.41s
+     Running unittests src/lib.rs (/workspace/scratch/ongoing/fourth/quads-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 8 tests
+test compiler::masked::tests::masked_high_bit_and_veto ... ok
+test compiler::masked::tests::masked_limits_and_priorities ... ok
+test compiler::masked::tests::masked_matches_oracle ... ok
+test compiler::masked::tests::masked_saturation_preserves_other_rules_and_groups ... ok
+test compiler::masked::tests::masked_veto_saturation_at_rule_count_boundaries ... ok
+test compiler::masked::tests::scoped_masks_high_bit_and_fallback ... ok
+test compiler::masked::tests::scoped_masks_keep_raw_vetoes_and_aliases_separate ... ok
+test compiler::masked::tests::small_rule_masks_preserve_vetoes_and_transformed_groups ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 283 filtered out; finished in 0.16s
+

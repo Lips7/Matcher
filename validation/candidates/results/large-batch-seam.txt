@@ -1,0 +1,14 @@
+
+large-batch                      fix APIs      CPU     wall  low high
+batch                            140  140   -4.98%   -4.96%    2    0
+batch batch_match_ids            140  140   -4.98%   -4.96%    2    0
+batch family case128              22   22   -6.69%   -6.74%    0    0
+batch family case512              22   22   -5.08%   -4.98%    1    0
+batch family head128              16   16   -7.52%   -7.50%    0    0
+batch family head2048             16   16   -5.45%   -5.44%    0    0
+batch family head512              16   16   -6.96%   -6.94%    0    0
+batch family tail128              16   16   -1.97%   -1.97%    1    0
+batch family tail2048             16   16   -2.59%   -2.59%    0    0
+batch family tail512              16   16   -2.69%   -2.67%    0    0
+batch length long                 70   70   -4.03%   -4.06%    1    0
+batch length medium               70   70   -5.91%   -5.85%    1    0

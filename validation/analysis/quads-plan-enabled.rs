@@ -1,0 +1,298 @@
+use super::{AnchorPlan, Compiled, CompiledRule, Group, GroupPlan, RuleMasks};
+use crate::search::Dfa;
+use crate::{
+    syntax::{Parsed, UNCONDITIONAL},
+    views::{SharedPrefixes, Transform},
+};
+
+#[derive(Clone, Copy)]
+pub(crate) enum ExistencePlan {
+    General,
+    OriginalLiteral,
+    Views,
+    SharedViews,
+    StreamPair,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum EvaluationPlan {
+    Literals,
+    IndependentLiterals,
+    Direct,
+    SingleVeto(Box<str>),
+    JointFold(Transform),
+    General,
+}
+
+// A single dictionary covers every rule and delivers complete intervals
+// directly. Keep local anchors, early direct proofs and raw route limits.
+pub(super) fn short_quads(groups: &[Group], input: &super::InputPlan) -> bool {
+    let group = match (input, groups) {
+        (super::InputPlan::Combined(group), _) => group.as_ref(),
+        (_, [group]) => group,
+        _ => return false,
+    };
+    group.quads.is_some()
+        && group.uncounted
+        && group.raw_words.is_empty()
+        && (group.ascii_folded || group.pipeline == Transform::NONE)
+        && (group.ascii_folded || group.limits.is_empty())
+        && matches!(
+            group.plan,
+            GroupPlan::Expressions {
+                direct_majority: false,
+                anchors: None,
+                ..
+            }
+        )
+}
+
+impl Compiled {
+    #[inline]
+    pub(crate) fn quad_group<const POS: bool>(&self) -> Option<&Group> {
+        if !self.short_quads {
+            return None;
+        }
+        let group = self.combined_index().unwrap_or_else(|| &self.groups[0]);
+        (POS || group.local_masks().is_none()).then_some(group)
+    }
+}
+
+impl ExistencePlan {
+    pub(super) fn build(
+        groups: &[Group],
+        literal_exists: bool,
+        shared_prefixes: &SharedPrefixes,
+    ) -> Self {
+        let original_literal_exists = groups.len() == 1
+            && groups[0].pipeline == Transform::NONE
+            && groups[0].literal_count() == 1
+            && (literal_exists
+                || groups[0]
+                    .guarded_rules
+                    .as_ref()
+                    .is_some_and(|guards| guards.contains(&UNCONDITIONAL)));
+        if original_literal_exists {
+            ExistencePlan::OriginalLiteral
+        } else if !literal_exists {
+            ExistencePlan::General
+        } else if let [delete, normalize] = groups
+            && delete.paired_dfas(normalize).is_some()
+        {
+            ExistencePlan::StreamPair
+        } else if groups.len() > 1
+            && !shared_prefixes.is_empty()
+            && let Some(first) = groups[0].pipeline.shareable_first_stage()
+            && groups
+                .iter()
+                .all(|group| group.pipeline.shareable_first_stage() == Some(first))
+        {
+            ExistencePlan::SharedViews
+        } else {
+            ExistencePlan::Views
+        }
+    }
+}
+
+fn needs_shared_evidence(terms: Parsed<'_>) -> bool {
+    terms.iter().any(|segment| {
+        segment.alternatives.len() > 1 || segment.alternatives[0].guard != UNCONDITIONAL
+    })
+}
+
+// Repeated terms can make independent anchors or saturating delivery
+// cheaper. A guard or alternatives prevent a complete local anchor plan.
+pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize, group: &Group) -> bool {
+    if fanout < AnchorPlan::MIN_FANOUT {
+        return true;
+    }
+    // Identical conditions share a single fact within a scope.
+    // Only the surviving subscribers cost work per occurrence.
+    if fanout >= super::SHARED_FACT_FANOUT
+        && group
+            .targets
+            .iter()
+            .any(|row| row.len() >= super::SHARED_FACT_FANOUT)
+    {
+        return false;
+    }
+    let mut blocked = [false; 2];
+    for (rule, &terms) in source.rules.iter().zip(source.parsed) {
+        blocked[usize::from(rule.transform.is_empty())] |= needs_shared_evidence(terms);
+    }
+    blocked == [true, true]
+}
+
+pub(super) fn joint_fold(
+    rules: &[CompiledRule],
+    parsed: &[Parsed<'_>],
+) -> Option<(Transform, bool)> {
+    let pipeline = rules.iter().find(|r| !r.transform.is_empty())?.transform;
+    if pipeline.spaced() || pipeline.contains(Transform::DELETE) {
+        return None;
+    }
+
+    // A single joint group requires stable raw spellings. A remapped
+    // full scan can verify changed spellings against the original text.
+    // Bound the cost of raw verification even on long overlapping runs.
+    let (mut raw, mut transformed) = (false, false);
+    let mut unstable = false;
+    for (rule, terms) in rules.iter().zip(parsed) {
+        if rule.transform == pipeline {
+            transformed |= !crate::syntax::is_direct(terms);
+            continue;
+        }
+        if rule.transform != Transform::NONE {
+            return None;
+        }
+        for term in terms.iter().flat_map(|s| s.alternatives.iter()) {
+            if term.literal.len() > crate::search::MAX_OVERLAP_PATTERN {
+                return None;
+            }
+            if !unstable && crate::views::may_change(&term.literal, pipeline.bits()) {
+                unstable = true;
+            }
+        }
+        raw |= !crate::syntax::is_direct(terms);
+    }
+    // A direct group can answer independently, often on its first hit.
+    (raw && transformed).then_some((pipeline, unstable))
+}
+
+impl EvaluationPlan {
+    pub(super) fn build(
+        group_count: usize,
+        rules: &[CompiledRule],
+        parsed: &[Parsed<'_>],
+        literal_exists: bool,
+        has_vetoes: bool,
+    ) -> Self {
+        if literal_exists {
+            EvaluationPlan::Literals
+        } else if group_count == 2
+            && parsed.iter().copied().any(needs_shared_evidence)
+            && let Some((pipeline, false)) = joint_fold(rules, parsed)
+        {
+            EvaluationPlan::JointFold(pipeline)
+        } else if group_count == 1 && !has_vetoes {
+            EvaluationPlan::Direct
+        } else if let [rule] = rules
+            && rule.transform == Transform::NONE
+            && let [veto] = &parsed[0][rule.positive..]
+            && veto.threshold == 1
+            && let [term] = &*veto.alternatives
+            && term.guard == UNCONDITIONAL
+        {
+            EvaluationPlan::SingleVeto(term.literal.as_ref().into())
+        } else {
+            Self::General
+        }
+    }
+}
+
+impl Group {
+    pub(crate) fn local_masks(&self) -> Option<&RuleMasks> {
+        match &self.plan {
+            GroupPlan::Expressions { masks, .. } => masks.as_deref(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn local_anchors(&self) -> Option<&AnchorPlan> {
+        match &self.plan {
+            GroupPlan::Expressions { anchors, .. } => anchors.as_deref(),
+            _ => None,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn literal_only(&self) -> bool {
+        matches!(
+            self.plan,
+            GroupPlan::Literals(_)
+                | GroupPlan::SingleLiteral(_)
+                | GroupPlan::Shift(_)
+                | GroupPlan::Stream
+        )
+    }
+
+    #[inline]
+    // A stream plan has one unconditional segment per rule. Equal posting
+    // and rule counts therefore exclude rules with multiple alternatives.
+    pub(crate) fn single_posting_literals(&self) -> bool {
+        matches!(self.plan, GroupPlan::Stream) && self.subscribers.len() == self.rules.len()
+    }
+
+    #[inline]
+    pub(crate) fn single_literal_proof(&self) -> bool {
+        matches!(self.plan, GroupPlan::SingleLiteral(_))
+    }
+
+    pub(crate) fn romanized_token(&self) -> Option<&crate::views::RomanizedToken> {
+        match &self.plan {
+            GroupPlan::SingleLiteral(token) => token.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn romanized_tokens(&self) -> Option<&crate::views::RomanizedTokens> {
+        match &self.plan {
+            GroupPlan::Literals(tokens) => tokens.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn paired_dfas<'a>(&'a self, next: &'a Group) -> Option<(&'a Dfa, &'a Dfa)> {
+        if self.pipeline != Transform::DELETE || next.pipeline != Transform::NORMALIZE {
+            return None;
+        }
+        Some((self.stream_index()?, next.stream_index()?))
+    }
+
+    pub(crate) fn stream_index(&self) -> Option<&Dfa> {
+        if matches!(self.plan, GroupPlan::Stream) {
+            self.index.dfa()
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn shift_plan(&self) -> Option<&crate::views::Shift> {
+        match &self.plan {
+            GroupPlan::Shift(plan) => Some(plan),
+            _ => None,
+        }
+    }
+}
+
+impl Compiled {
+    #[inline]
+    pub(crate) fn joint_fold(&self) -> Option<&Group> {
+        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
+    }
+
+    #[inline]
+    pub(crate) fn deferred_veto(&self, text: &str) -> Option<&str> {
+        match &self.evaluation_plan {
+            EvaluationPlan::SingleVeto(needle) if text.len() >= 4096 => Some(needle),
+            _ => None,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn literal_queries(&self) -> bool {
+        matches!(
+            self.evaluation_plan,
+            EvaluationPlan::Literals | EvaluationPlan::IndependentLiterals
+        )
+    }
+
+    pub(crate) fn independent_literals(&self) -> bool {
+        matches!(self.evaluation_plan, EvaluationPlan::IndependentLiterals)
+    }
+
+    #[inline]
+    pub(crate) fn direct_proofs(&self) -> bool {
+        matches!(self.evaluation_plan, EvaluationPlan::Direct)
+    }
+}

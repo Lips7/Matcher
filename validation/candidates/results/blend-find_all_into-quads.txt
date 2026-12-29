@@ -1,0 +1,34 @@
+up blend-find_all_into +9.28% +9.49% external/el-short-tail128/find_all_into
+up blend-find_all_into +5.51% +5.52% external/hi-short-tail128/find_all_into
+up blend-find_all_into +9.88% +9.89% external/ko-short-tail128/find_all_into
+up blend-find_all_into +11.59% +11.65% external/ja-short-tail128/find_all_into
+up blend-find_all_into +6.61% +6.69% external/el-short-case24/find_all_into
+up blend-find_all_into +16.15% +16.72% external/de-short-case24/find_all_into
+up blend-find_all_into +11.99% +11.43% external/ru-short-tail128/find_all_into
+up blend-find_all_into +10.91% +11.28% external/el-short-head128/find_all_into
+up blend-find_all_into +7.96% +7.98% external/ar-short-tail512/find_all_into
+up blend-find_all_into +9.66% +9.66% external/ja-short-tail512/find_all_into
+up blend-find_all_into +10.58% +10.78% external/zh-short-head512/find_all_into
+up blend-find_all_into +6.37% +6.42% external/hi-short-tail512/find_all_into
+up blend-find_all_into +10.36% +10.47% external/zh-short-tail512/find_all_into
+up blend-find_all_into +16.80% +16.80% external/hi-short-head128/find_all_into
+
+blend-find_all_into              fix APIs      CPU     wall  low high
+single                           123  123   +0.40%   +0.43%   10   14
+single family case128             11   11   +0.59%   +0.56%    0    0
+single family case24              11   11   +0.53%   +0.53%    1    2
+single family case512             11   11   -0.54%   -0.48%    1    0
+single family choices              6    6   -1.75%   -1.62%    0    0
+single family exceptions           6    6   -4.06%   -4.15%    1    0
+single family head128              8    8   +6.02%   +6.56%    0    2
+single family head2048             8    8   +0.58%   +0.46%    0    0
+single family head512              8    8   +4.20%   +4.52%    0    1
+single family localized            6    6   -5.99%   -5.74%    2    0
+single family mixed                9    9   -2.71%   -3.37%    1    0
+single family mixed-small          9    9   -4.96%   -4.87%    2    0
+single family tail128              8    8   +8.59%   +9.06%    0    5
+single family tail2048             8    8   +0.93%   +0.77%    1    0
+single family tail512              8    8   +5.36%   +5.14%    0    4
+single family topics               6    6   -2.28%   -2.07%    1    0
+single find_all_into             123  123   +0.40%   +0.43%   10   14
+single length short              123  123   +0.40%   +0.43%   10   14

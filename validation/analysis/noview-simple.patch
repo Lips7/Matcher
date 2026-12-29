@@ -1,0 +1,21 @@
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -389,6 +389,18 @@
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
++            // In a borrowed, exact view an unguarded spelling proves
++            // both scopes. Neither its location nor later hits matter.
++            if !REMAPPED
++                && matches!(goal, Goal::Ids)
++                && group.presence_only
++                && !group.ascii_folded
++                && matches!(view.text, Cow::Borrowed(_))
++                && group.independent_starts(input).is_none()
++            {
++                self.presence_ids(group, input, scratch, false)?;
++                return ControlFlow::Continue(true);
++            }
+             let record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());

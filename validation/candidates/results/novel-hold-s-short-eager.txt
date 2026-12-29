@@ -1,0 +1,13 @@
+up novel-hold-s-short +11.42% +11.48% external/es-short-case128/match_ids_into
+up novel-hold-s-short +5.73% +6.40% external/es-short-case24/find
+up novel-hold-s-short +9.36% +9.63% external/ro-short-case24/find_all_into
+
+novel-hold-s-short               fix APIs      CPU     wall  low high
+single                            21   63   -1.04%   -0.90%    3    3
+single family case128              7   21   -1.49%   -2.18%    1    1
+single family case24               7   21   +0.64%   +1.53%    0    2
+single family case512              7   21   -2.24%   -2.00%    2    0
+single find                       21   21   -2.08%   -2.27%    2    1
+single find_all_into              21   21   -0.12%   +0.54%    0    1
+single length short               21   63   -1.04%   -0.90%    3    3
+single match_ids_into             21   21   -0.91%   -0.95%    1    1
