@@ -138,6 +138,14 @@ scan overlaps at most one pattern width, rounded to a scalar boundary.
 A repeated fact is harmless here because no subscriber counts occurrences.
 The scanner still needs both sides of a cut when any boundary is guarded.
 
+When a folded dictionary has only threshold-one conditions and the input
+needs at most ASCII case folding, a complete scan can share each hit's
+interval and boundary class across both scopes. It checks for uppercase
+bytes at most once per hit to reject inexact raw spellings. Each accepted
+hit goes directly to its fact or range, including possible vetoes. This
+path keeps the existing long exhaustive scan and limits the extra input
+probe before a witness to 512 bytes.
+
 For bounded patterns and nondeleting normalization, the scanner
 retains the evidence as it advances through successively larger windows.
 It overlaps the source by a crossing pattern and its left neighbor. Each

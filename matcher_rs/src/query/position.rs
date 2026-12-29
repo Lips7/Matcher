@@ -123,6 +123,17 @@ impl Compiled {
         goal: Goal,
     ) -> ControlFlow<usize, bool> {
         if let Some(group) = self.joint_fold() {
+            // Stable non-ASCII spellings and a three-byte prefix both
+            // exclude ASCII-only hits. Reject the input before folding
+            // or building the first projection window.
+            if crate::views::NORMALIZE_ASCII_FOLD_SAFE
+                && group.pipeline == Transform::NORMALIZE
+                && (group.normalization_check.is_some()
+                    || matches!(group.index, crate::search::Index::Prefix(_)))
+                && text.is_ascii()
+            {
+                return ControlFlow::Continue(true);
+            }
             // With a veto on every rule we need all the evidence, even
             // when the caller needs only one matching ID.
             let goal = match goal {
@@ -140,6 +151,16 @@ impl Compiled {
             if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
                 return self.scan_folded::<true>(group, text, scratch, goal);
             }
+            // Limit whole-input probes before a possible early witness.
+            // Longer witnesses keep the progressively growing windows.
+            if group.ascii_folded
+                && group.uncounted
+                && (!matches!(goal, Goal::Witness)
+                    || text.len() <= 8 * crate::search::MAX_OVERLAP_PATTERN)
+                && crate::views::only_ascii_case_changes(text)
+            {
+                return self.uncounted_folded(group, text, scratch, goal);
+            }
             return self.scan_folded::<false>(group, text, scratch, goal);
         }
         if matches!(goal, Goal::Witness) {
@@ -152,6 +173,56 @@ impl Compiled {
             return self.joined_views::<false>(group, text, scratch, goal);
         }
         ControlFlow::Continue(false)
+    }
+
+    // ASCII case folding changes neither offsets nor word boundaries.
+    // The folded index and the input key check prove that every other
+    // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
+    // rules out all raw subscribers at once. Both scopes can share the
+    // interval and boundary class. Each accepted hit reaches its own
+    // threshold, including veto facts checked at the end of the scan.
+    #[inline(never)]
+    fn uncounted_folded(
+        &self,
+        group: &Group,
+        text: &str,
+        scratch: &mut Scratch,
+        goal: Goal,
+    ) -> ControlFlow<usize, bool> {
+        use crate::syntax::{UNCONDITIONAL, boundary};
+        let positions = matches!(goal, Goal::First | Goal::Positions);
+        let witness = matches!(goal, Goal::Witness);
+        group.index.evidence(text, witness, |pattern, span| {
+            let mut capitals = None;
+            let mut class = None;
+            for target in &*group.targets[pattern] {
+                if target.scope == Scope::Raw
+                    && *capitals.get_or_insert_with(|| {
+                        text.as_bytes()[span.clone()]
+                            .iter()
+                            .any(u8::is_ascii_uppercase)
+                    })
+                {
+                    continue;
+                }
+                if target.guard != UNCONDITIONAL
+                    && target.guard & *class.get_or_insert_with(|| boundary::class(text, &span))
+                        == 0
+                {
+                    continue;
+                }
+                if positions {
+                    scratch
+                        .ranges
+                        .entry_or_default(target.fact)
+                        .add((span.start, span.end), span.end);
+                } else {
+                    scratch.ids.notify(self, target.fact, witness)?;
+                }
+            }
+            ControlFlow::Continue(())
+        })?;
+        ControlFlow::Continue(true)
     }
 
     // Before a non-ASCII normalization key the folded DFA sees all

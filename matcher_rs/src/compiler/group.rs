@@ -192,8 +192,8 @@ impl Group {
         let unguarded = by_literal
             .iter()
             .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
-        let presence_only =
-            !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
+        let uncounted = !literal_exists && segments.iter().all(|s| s.threshold == 1);
+        let presence_only = unguarded && uncounted;
         // Only a transformed guard can observe a changed neighbor.
         // A joint scan checks raw guards against the original source.
         let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
@@ -246,6 +246,7 @@ impl Group {
                 targets: evidence,
                 distinct_conditions,
                 presence_only,
+                uncounted,
                 literal_count: literals.len(),
                 posting_count,
                 index,

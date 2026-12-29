@@ -98,6 +98,7 @@ pub(crate) struct Dictionary {
     pub targets: Vec<Items<Evidence>>,
     pub distinct_conditions: usize,
     pub presence_only: bool,
+    pub uncounted: bool,
     // A complete rule can settle early only when no veto can invalidate it.
     pub early_witness: bool,
     literal_count: usize,

@@ -1094,6 +1094,16 @@ fn joint_prefix_probes_keep_independent_occurrences_and_counted_order() {
         Index::Prefix(_)
     ));
 
+    for n in [1, 63, 64, 65, 127, 128, 129, 255, 256, 4096] {
+        let ascii = "A".repeat(n);
+        assert!(checked_positions(&independent, &ascii).is_empty());
+        let text = format!("{ascii} ⾒学 ⾒学");
+        let hits = checked_positions(&independent, &text);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].id, 2);
+        assert_eq!(hits[0].range(), n + 1..text.len());
+    }
+
     // The second 京大 ends before 東京大学 even though its start is later.
     // Counting in start order would produce the wrong second endpoint.
     let sample = checked_positions(&alternatives, "京大 東京大学");
@@ -1144,6 +1154,70 @@ fn raw_witness_waits_for_vetoes_even_after_count_and_boundary_hits() {
         for (&input, expected) in inputs.iter().zip([None, Some(7), Some(9)]) {
             assert_eq!(matcher.find_any(input), expected);
             assert_eq!(matcher.is_match(input), expected.is_some());
+        }
+    }
+}
+
+#[test]
+fn folded_unit_thresholds_share_guard_classes_but_keep_raw_spelling() {
+    let rules = [
+        (P::NONE, r"\bcat\b~deny"),
+        (P::NORMALIZE, r"\bcat\b~deny"),
+        (P::NONE, r"blue&\bpear\b"),
+        (P::NORMALIZE, r"blue&\bpear\b"),
+        (P::NONE, "kiwi|cat&road"),
+        (P::NORMALIZE, "kiwi|cat&road"),
+    ];
+    let build = || {
+        rules
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, &(scope, rule))| {
+                b.add_expression(id as u32, scope, rule)
+            })
+    };
+    let joint = build().build().unwrap();
+    let group = joint.compiled.joint_fold().unwrap();
+    assert!(group.ascii_folded && group.uncounted && !group.presence_only);
+    let counted = build()
+        .add_expression(6, P::NORMALIZE, "lime{2,}")
+        .build()
+        .unwrap();
+    assert!(!counted.compiled.joint_fold().unwrap().uncounted);
+    assert!(counted.find("LIME").is_none());
+    assert_eq!(counted.find("LIME lime").unwrap().id, 6);
+
+    let separate: Vec<_> = rules
+        .iter()
+        .enumerate()
+        .map(|(id, &(scope, rule))| {
+            Matcher::builder()
+                .add_expression(id as u32, scope, rule)
+                .build()
+                .unwrap()
+        })
+        .collect();
+    for width in [0usize, 63, 127, 128, 255, 256, 511, 512, 513, 4095, 4096] {
+        for sample in [
+            "cat DENY",
+            "CAT cat deny",
+            "CAT road",
+            "kiwi ROAD",
+            "BLUE pear",
+            "blue PEARs",
+            "blue pear",
+            "écat road",
+            "cat_ cat",
+            "cat™",
+            "ＣＡＴ",
+        ] {
+            let text = format!("{}{sample}", " ".repeat(width.saturating_sub(sample.len())));
+            let expected: Vec<_> = separate.iter().filter_map(|m| m.find(&text)).collect();
+            assert_eq!(
+                checked_positions(&joint, &text),
+                expected,
+                "{sample} {width}"
+            );
         }
     }
 }
