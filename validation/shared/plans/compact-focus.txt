@@ -1,0 +1,6 @@
+external/compact-3-len56/batch_find
+external/compact-3-len56/batch_find_all
+external/compact-3-len56/batch_match_ids
+external/compact-24-len96/batch_find_all
+external/compact-24-len96/batch_find
+external/compact-24-len96/batch_match_ids

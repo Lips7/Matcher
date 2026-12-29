@@ -1,0 +1,9 @@
+
+hold-eval                        fix APIs      CPU     wall  low high
+single                             6    6   -1.80%   -3.07%    0    0
+single family mixed                3    3   +0.21%   -2.30%    0    0
+single family mixed-small          3    3   -3.77%   -3.82%    0    0
+single find                        6    6   -1.80%   -3.07%    0    0
+single length long                 6    6   -1.80%   -3.07%    0    0
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             single   6    6  -1.80%  -3.07%  -1.08%  -2.70%  -1.08%  -2.72%   0   0 24.5% external/ro-long-mixed

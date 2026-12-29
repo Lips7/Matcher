@@ -1,0 +1,116 @@
+compact docs matched active settled bytes covered
+ALL                  2699 2645 1831 1227  11263428   5184888
+confirm-eval           78   78    0    0    324454         0
+core                  108   84    0    0    419686         0
+fresh-eval            142  142   24    9    594642     38109
+hold-eval             142  142   24    7    591774     29310
+language-s            124  124    8    5    451370     21362
+natural-cjk           294  287  294  139   1225794    579524
+natural-cjk head      147  147  147  116    612897    483438
+natural-cjk tail      147  140  147   23    612897     96086
+natural-other         684  667  684  438   2940330   1884712
+natural-other head    342  342  342  308   1470165   1323494
+natural-other tail    342  325  342  130   1470165    561218
+novel-hold-s          402  402  402  356   1679028   1486048
+novel-s               285  285  285  253   1198158   1062150
+rules-eval            440  434  110   20   1838192     83673
+Retained table, pool and metadata, excluding the option field and allocator overhead
+bytes case slots slot_width word_bytes
+71474 hi-long-tail2048 3072 12 34578
+70534 el-long-tail2048 3067 12 33698
+68327 hi-long-head2048 3072 12 31431
+67545 ru-long-tail2048 3066 12 30721
+65230 el-long-head2048 3034 12 28790
+62484 ru-long-head2048 3034 12 26044
+59706 ar-long-tail2048 3072 12 22810
+58060 ar-long-head2048 3072 12 21164
+57638 he-long-tail2048 3072 12 20742
+56016 ko-long-tail2048 3072 12 19120
+55428 he-long-head2048 3072 12 18532
+53838 ko-long-head2048 3072 12 16942
+52322 ja-long-tail2048 3072 12 15426
+51182 ja-long-head2048 3072 12 14286
+49667 zh-long-tail2048 3072 12 12771
+49412 zh-long-head2048 3072 12 12516
+27346 hy-long-rank512n1024 1463 12 9758
+26984 bg-long-rank512n1024 1465 12 9372
+26056 uk-long-rank512n1024 1463 12 8468
+17474 hi-long-tail512 768 12 8226
+17422 el-long-tail512 768 12 8174
+16740 ru-long-tail512 767 12 7504
+16274 hi-long-head512 768 12 7026
+15232 el-long-head512 758 12 6104
+15034 ar-long-tail512 768 12 5786
+14695 el-long-case512 768 12 5447
+14576 ru-long-head512 755 12 5484
+14338 he-long-tail512 768 12 5090
+14216 ar-long-head512 768 12 4968
+14120 ru-long-case512 768 12 4872
+14083 ko-long-tail512 768 12 4835
+13372 he-long-head512 768 12 4124
+13121 ko-long-head512 768 12 3873
+13094 ja-long-tail512 768 12 3846
+12620 ja-long-head512 768 12 3372
+12401 zh-long-tail512 768 12 3153
+12353 zh-long-head512 768 12 3105
+11860 ro-long-case512 768 12 2612
+11809 it-long-case512 768 12 2561
+11790 es-long-case512 768 12 2542
+11770 sv-long-case512 768 12 2522
+11770 pt-long-case512 768 12 2522
+11768 fr-long-case512 768 12 2520
+11728 de-long-case512 768 12 2480
+11652 nl-long-case512 768 12 2404
+11410 en-long-case512 768 12 2162
+6040 ru-medium-spread256 353 12 1772
+6040 ru-medium-miss256 353 12 1772
+4462 hy-long-rank0n192 273 12 1154
+4368 bg-long-rank0n192 271 12 1084
+4343 hi-long-tail128 192 12 2007
+4332 el-long-tail128 192 12 1996
+4230 uk-long-rank0n192 273 12 922
+4138 ru-long-tail128 192 12 1802
+3812 ar-long-tail128 192 12 1476
+3803 hi-long-head128 192 12 1467
+3646 he-long-tail128 192 12 1310
+3548 ko-long-tail128 192 12 1212
+3518 el-long-head128 191 12 1194
+3466 el-long-case128 192 12 1130
+3440 ar-long-head128 192 12 1104
+3418 ru-long-head128 188 12 1130
+3295 ru-long-case128 192 12 959
+3266 ja-long-tail128 192 12 930
+3236 ko-long-head128 192 12 900
+3202 he-long-head128 192 12 866
+3152 ja-long-head128 192 12 816
+3128 zh-long-tail128 192 12 792
+3116 zh-long-head128 192 12 780
+2892 es-long-exceptions 224 12 172
+2882 fr-long-case128 192 12 546
+2870 it-long-exceptions 224 12 150
+2868 de-long-exceptions 224 12 148
+2865 ro-long-case128 192 12 529
+2865 es-long-case128 192 12 529
+2860 nl-long-exceptions 224 12 140
+2856 fr-long-exceptions 224 12 136
+2856 en-long-exceptions 224 12 136
+2852 it-long-case128 192 12 516
+2852 de-long-case128 192 12 516
+2840 pt-long-case128 192 12 504
+2831 nl-long-case128 192 12 495
+2823 sv-long-case128 192 12 487
+2763 en-long-case128 192 12 427
+1013 es-long-mixed-small 62 12 237
+961 pt-long-mixed-small 60 12 209
+798 ru-medium-miss32 45 12 226
+616 ru-long-case24 36 12 152
+598 el-long-case24 36 12 134
+543 es-long-case24 36 12 79
+536 sv-long-case24 36 12 72
+535 de-long-case24 36 12 71
+533 pt-long-case24 36 12 69
+532 ro-long-case24 36 12 68
+529 it-long-case24 36 12 65
+524 fr-long-case24 36 12 60
+523 nl-long-case24 36 12 59
+520 en-long-case24 36 12 56

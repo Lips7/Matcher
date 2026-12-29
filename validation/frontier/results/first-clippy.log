@@ -1,0 +1,8 @@
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+    Checking memchr v2.8.4
+   Compiling serde_json v1.0.157
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/frontier/tree/matcher_rs)
+    Checking itoa v1.0.19
+    Checking aho-corasick v1.1.5
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 35.13s

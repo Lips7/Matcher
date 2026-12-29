@@ -1,0 +1,16 @@
+up rules-eval-build +5.97% +6.10% external/it-long-topics/build
+up rules-eval-build +9.83% +9.33% external/nl-long-topics/build
+up rules-eval-build +7.96% +8.04% external/en-long-choices/build
+up rules-eval-build +5.06% +4.87% external/fr-long-choices/build
+up rules-eval-build +4.64% +4.63% external/it-long-exceptions/build
+
+rules-eval-build                 fix APIs      CPU     wall  low high
+build                             24   24   +3.35%   +3.57%    0    5
+build build                       24   24   +3.35%   +3.57%    0    5
+build family choices               6    6   +4.26%   +7.07%    0    2
+build family exceptions            6    6   +2.02%   +1.82%    0    1
+build family localized             6    6   +3.44%   +4.44%    0    0
+build family topics                6    6   +3.69%   +1.05%    0    2
+build length long                 24   24   +3.35%   +3.57%    0    5
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             build   24   24  +3.35%  +3.57%  +3.58%  +5.06%  +3.58%  +5.06%   0   5 10.7% external/de-long-choices

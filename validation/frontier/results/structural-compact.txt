@@ -1,0 +1,49 @@
+up structural +107.99% +109.40% external/narrow-32768-repeat64/find
+up structural +53.87% +51.82% external/wide-4096-blocked64/find
+up structural +47.79% +48.37% external/narrow-32768-missing512/find
+up structural +54.34% +55.46% external/narrow-32768-blocked512/find
+up structural +38.08% +38.66% external/wide-32768-blocked64/find
+up structural +71.34% +71.53% external/narrow-4096-blocked512/find
+up structural +202.83% +203.79% external/narrow-4096-missing64/find
+up structural +78.20% +78.26% external/narrow-4096-compete64/find
+up structural +75.04% +79.63% external/narrow-4096-veto64/find
+up structural +16.92% +17.01% external/narrow-4096-late64/find
+up structural +33.07% +33.24% external/wide-4096-blocked512/find
+up structural +119.25% +131.89% external/narrow-32768-veto64/find
+up structural +12.67% +12.72% external/wide-4096-miss64/find
+up structural +194.52% +195.08% external/narrow-4096-blocked64/find
+up structural +27.75% +27.89% external/wide-32768-missing512/find
+up structural +72.33% +73.39% external/narrow-4096-repeat64/find
+up structural +37.53% +37.56% external/wide-32768-blocked512/find
+up structural +269.76% +335.24% external/narrow-32768-blocked64/find
+up structural +98.20% +98.69% external/narrow-32768-compete64/find
+up structural +40.25% +40.32% external/narrow-4096-missing512/find
+up structural +19.54% +19.24% external/narrow-4096-miss64/find
+up structural +25.76% +25.89% external/wide-4096-missing512/find
+up structural +42.47% +42.43% external/wide-32768-missing64/find
+up structural +174.71% +175.59% external/narrow-32768-missing64/find
+up structural +35.41% +35.25% external/wide-4096-missing64/find
+
+structural                       fix APIs      CPU     wall  low high
+single                            64   64  -39.51%  -41.58%   26   25
+single family blocked512           4    4  +48.32%  +48.69%    0    4
+single family blocked64            4    4 +119.32% +128.03%    0    4
+single family compete512           4    4  -70.56%  -72.30%    4    0
+single family compete64            4    4  -20.01%  -20.15%    2    2
+single family guard512             4    4  -97.65%  -98.14%    4    0
+single family guard64              4    4  -93.95%  -94.90%    4    0
+single family late512              4    4   +3.36%   +3.40%    0    0
+single family late64               4    4   +6.11%   +6.45%    0    1
+single family miss512              4    4   +4.02%   +3.05%    0    0
+single family miss64               4    4  +11.02%  +12.66%    0    2
+single family missing512           4    4  +35.09%  +35.31%    0    4
+single family missing64            4    4 +100.15% +100.40%    0    4
+single family repeat512            4    4  -69.01%  -71.19%    4    0
+single family repeat64             4    4  -17.82%  -23.80%    2    2
+single family veto512              4    4  -64.69%  -65.37%    4    0
+single family veto64               4    4   -4.42%   -1.75%    2    2
+single find                       64   64  -39.51%  -41.58%   26   25
+single length 32768               32   32  -48.96%  -50.89%   13   11
+single length 4096                32   32  -28.31%  -30.49%   13   14
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             single  64   64 -39.51% -41.58% -25.09% -29.15% -25.09% -29.15%  26  25  5.4% external/wide-32768-repeat512

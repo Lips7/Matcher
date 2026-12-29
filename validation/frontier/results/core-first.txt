@@ -1,0 +1,17 @@
+up core +8.52% +8.61% external/ru-medium-miss256/find
+
+core                             fix APIs      CPU     wall  low high
+single                            28   28   -0.87%   -1.52%    0    1
+single family clean                3    3   -3.00%   -2.76%    0    0
+single family frequent             3    3   -0.51%   -7.75%    0    0
+single family late                 3    3   -1.69%   -1.74%    0    0
+single family miss256              1    1   +8.52%   +8.61%    0    1
+single family miss32               1    1   -2.24%   -1.69%    0    0
+single family spread256            1    1   -3.58%   -3.63%    0    0
+single find                       28   28   -0.87%   -1.52%    0    1
+single length long                 9    9   -1.74%   -4.12%    0    0
+single length medium               3    3   +0.76%   +0.96%    0    1
+single suite varied                8    8   -1.50%   -1.41%    0    0
+single suite varied-holdout        8    8   +0.15%   +0.44%    0    0
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+first               single  28   28  -0.87%  -1.52%  -0.97%  -3.53%  -0.96%  -2.97%   0   1 17.3% external/mixed-long-frequent

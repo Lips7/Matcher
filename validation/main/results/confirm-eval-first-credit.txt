@@ -1,0 +1,11 @@
+up confirm-eval-first +5.58% +5.90% external/fr-long-mixed-small/find
+up confirm-eval-first +5.11% +5.03% external/nl-short-mixed/find
+
+confirm-eval-first               fix APIs      CPU     wall  low high
+single                            18   18   +0.73%   +0.85%    1    2
+single family mixed                9    9   +0.95%   +1.08%    0    1
+single family mixed-small          9    9   +0.51%   +0.61%    1    1
+single find                       18   18   +0.73%   +0.85%    1    2
+single length long                 6    6   +2.04%   +2.14%    0    1
+single length medium               6    6   -1.18%   -1.00%    1    0
+single length short                6    6   +1.36%   +1.42%    0    1

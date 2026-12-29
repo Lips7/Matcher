@@ -1,0 +1,11 @@
+
+real                             fix APIs      CPU     wall  low high
+batch                             12   36  -17.73%  -18.04%   21    0
+batch batch_find                  12   12  -19.52%  -19.92%    7    0
+batch batch_find_all              12   12  -18.93%  -18.71%    7    0
+batch batch_match_ids             12   12  -14.66%  -15.41%    7    0
+batch family broad                 3    9  -12.33%  -13.20%    1    0
+batch family modest                3    9  -17.36%  -17.47%    6    0
+batch family overlap               3    9  -12.55%  -12.83%    5    0
+batch family spread                3    9  -27.71%  -27.72%    9    0
+batch length short                12   36  -17.73%  -18.04%   21    0

@@ -1,0 +1,31 @@
+up rules-eval +24.92% +24.19% external/fr-long-localized/find
+up rules-eval +12.64% +12.73% external/fr-long-exceptions/find
+up rules-eval +31.86% +31.35% external/it-long-localized/find
+up rules-eval +65.15% +65.43% external/de-long-topics/find
+up rules-eval +24.21% +24.37% external/en-long-localized/find
+up rules-eval +19.64% +19.76% external/de-long-exceptions/find
+up rules-eval +25.95% +27.12% external/nl-long-choices/find
+up rules-eval +51.29% +44.89% external/de-long-choices/find
+up rules-eval +30.65% +38.40% external/fr-long-topics/find
+up rules-eval +22.93% +23.11% external/it-long-choices/find
+up rules-eval +32.87% +32.76% external/es-long-topics/find
+up rules-eval +33.72% +33.84% external/it-long-topics/find
+up rules-eval +31.88% +32.64% external/nl-long-topics/find
+up rules-eval +27.44% +27.72% external/en-long-choices/find
+up rules-eval +40.05% +87.07% external/en-long-topics/find
+up rules-eval +29.92% +29.18% external/es-long-localized/find
+up rules-eval +21.72% +21.79% external/es-long-choices/find
+up rules-eval +74.93% +75.07% external/de-long-localized/find
+up rules-eval +20.28% +26.94% external/fr-long-choices/find
+up rules-eval +32.53% +32.62% external/nl-long-localized/find
+
+rules-eval                       fix APIs      CPU     wall  low high
+single                            24   24  +24.48%  +25.73%    3   20
+single family choices              6    6  +27.87%  +28.38%    0    6
+single family exceptions           6    6   +0.08%   -2.00%    3    2
+single family localized            6    6  +35.40%  +35.12%    0    6
+single family topics               6    6  +38.57%  +47.01%    0    6
+single find                       24   24  +24.48%  +25.73%    3   20
+single length long                24   24  +24.48%  +25.73%    3   20
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+first               single  24   24 +24.48% +25.73% +32.46% +32.54% +34.42% +34.60%   3  20 13.1% external/de-long-choices

@@ -1,0 +1,18 @@
+
+unseen-witness                   fix APIs      CPU     wall  low high
+batch                             45   90   -3.10%   -3.21%    6    0
+batch batch_find                  45   45   -3.49%   -3.23%    4    0
+batch batch_is_match              45   45   -2.72%   -3.19%    2    0
+batch family rank0n192            24   48   -4.00%   -3.89%    5    0
+batch family rank512n1024         21   42   -2.07%   -2.43%    1    0
+batch length long                 15   30   -3.19%   -3.17%    0    0
+batch length medium               15   30   -3.72%   -4.02%    4    0
+batch length short                15   30   -2.40%   -2.44%    2    0
+single                            45   90   -2.42%   -2.58%    2    0
+single family rank0n192           24   48   -3.24%   -3.51%    2    0
+single family rank512n1024        21   42   -1.47%   -1.49%    0    0
+single find                       45   45   -2.46%   -2.69%    1    0
+single is_match                   45   45   -2.37%   -2.46%    1    0
+single length long                15   30   -2.37%   -2.28%    0    0
+single length medium              15   30   -2.85%   -2.96%    0    0
+single length short               15   30   -2.03%   -2.49%    2    0

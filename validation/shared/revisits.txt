@@ -1,0 +1,7 @@
+panel cell original_cpu original_wall repeat_cpu repeat_wall repeat_direction
+compact external/compact-3-len56/batch_find +14.57% +14.59% -4.38% +2.06% 0
+compact external/compact-24-len96/batch_match_ids +11.95% +11.61% +4.52% +5.20% 1
+gaps-current external/sv-128-case512/batch_match_ids +8.35% +8.31% +1.38% +0.15% 0
+raw-short-all-current external/es-short-case24/batch_find_all +7.05% +6.67% +0.51% +0.55% 0
+raw-short-all-current external/pt-short-case512/batch_find +21.26% +21.20% +2.46% +2.43% 0
+support external/pay-volume-fan4/batch_find_all +71.69% +61.04% -2.15% -2.08% 0

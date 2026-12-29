@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD df9e0c06)
+HEAD is now at df9e0c06 Share saturated batch evidence and return the first scalar report directly
+[2026-12-29T16:05:48Z] arm SHA=df9e0c06198a6a27167c21f813e0149226904a20
+passed=171 failed=0 ignored=0
+[2026-12-29T16:08:29Z] wasm-simd SHA=df9e0c06198a6a27167c21f813e0149226904a20 RUSTFLAGS=-C target-feature=+simd128
+passed=274 failed=0 ignored=1
+[2026-12-29T16:09:17Z] wasm-scalar SHA=df9e0c06198a6a27167c21f813e0149226904a20 RUSTFLAGS=-C target-feature=-simd128
+passed=274 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for df9e0c06198a6a27167c21f813e0149226904a20; logs: /workspace/scratch/research/meter/logs/df9e0c06

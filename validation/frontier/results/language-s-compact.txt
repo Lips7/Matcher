@@ -1,0 +1,9 @@
+
+language-s                       fix APIs      CPU     wall  low high
+single                             6    6   -3.15%   -2.45%    0    0
+single family rank0n192            3    3   -3.85%   -2.45%    0    0
+single family rank512n1024         3    3   -2.44%   -2.46%    0    0
+single find                        6    6   -3.15%   -2.45%    0    0
+single length long                 6    6   -3.15%   -2.45%    0    0
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             single   6    6  -3.15%  -2.45%  -2.90%  -1.88%  -3.07%  -2.45%   0   0 24.4% external/hy-long-rank0n192

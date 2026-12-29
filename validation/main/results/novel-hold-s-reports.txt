@@ -1,0 +1,14 @@
+up novel-hold-s +9.73% +9.55% external/pt-long-case24/match_ids_into
+
+novel-hold-s                     fix APIs      CPU     wall  low high
+single                            63  252   -0.50%   -0.47%    0    1
+single family case128             21   84   -0.60%   -0.44%    0    0
+single family case24              21   84   -0.17%   -0.19%    0    1
+single family case512             21   84   -0.73%   -0.79%    0    0
+single find                       63   63   -0.10%   -0.03%    0    0
+single find_all_into              63   63   -1.40%   -1.49%    0    0
+single is_match                   63   63   -0.57%   -0.36%    0    0
+single length long                21   84   +0.41%   +0.36%    0    1
+single length medium              21   84   -0.46%   -0.27%    0    0
+single length short               21   84   -1.45%   -1.50%    0    0
+single match_ids_into             63   63   +0.06%   -0.01%    0    1

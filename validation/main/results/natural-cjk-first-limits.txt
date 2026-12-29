@@ -1,0 +1,26 @@
+up natural-cjk-first +36.38% +36.59% external/ko-medium-tail512/find
+up natural-cjk-first +58.86% +58.99% external/ko-medium-tail128/find
+up natural-cjk-first +12.55% +12.56% external/ko-medium-head128/find
+up natural-cjk-first +8.46% +8.53% external/zh-long-tail128/find
+up natural-cjk-first +48.49% +48.78% external/ja-medium-tail128/find
+up natural-cjk-first +17.48% +17.42% external/ja-short-tail128/find
+up natural-cjk-first +21.01% +21.01% external/zh-medium-head128/find
+up natural-cjk-first +57.30% +57.46% external/zh-medium-tail512/find
+up natural-cjk-first +24.20% +24.56% external/ko-medium-tail2048/find
+up natural-cjk-first +21.63% +22.28% external/ja-medium-tail2048/find
+up natural-cjk-first +53.72% +53.84% external/zh-medium-tail128/find
+up natural-cjk-first +35.64% +35.85% external/zh-medium-tail2048/find
+up natural-cjk-first +31.08% +31.10% external/ja-medium-tail512/find
+
+natural-cjk-first                fix APIs      CPU     wall  low high
+single                            54   54  -15.56%  -15.72%   17   13
+single family head128              9    9  -17.17%  -17.27%    4    2
+single family head2048             9    9  -48.08%  -48.16%    6    0
+single family head512              9    9  -37.21%  -37.33%    5    0
+single family tail128              9    9  +15.88%  +14.89%    0    5
+single family tail2048             9    9   +3.47%   +3.59%    2    3
+single family tail512              9    9  +12.01%  +12.06%    0    3
+single find                       54   54  -15.56%  -15.72%   17   13
+single length long                18   18  -43.65%  -43.73%   11    1
+single length medium              18   18   +6.92%   +7.01%    6   11
+single length short               18   18   -0.06%   -0.57%    0    1

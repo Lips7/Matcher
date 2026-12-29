@@ -1,0 +1,13 @@
+up hold-eval-first +12.06% +12.19% external/sv-long-mixed-small/find
+up hold-eval-first +8.81% +8.67% external/ro-long-mixed-small/find
+up hold-eval-first +14.64% +14.68% external/pt-long-mixed-small/find
+up hold-eval-first +9.08% +9.13% external/ro-long-mixed/find
+
+hold-eval-first                  fix APIs      CPU     wall  low high
+single                            18   18   +3.63%   +3.56%    0    4
+single family mixed                9    9   +1.26%   +1.17%    0    1
+single family mixed-small          9    9   +6.05%   +6.01%    0    3
+single find                       18   18   +3.63%   +3.56%    0    4
+single length long                 6    6   +8.09%   +8.05%    0    4
+single length medium               6    6   +1.69%   +1.61%    0    0
+single length short                6    6   +1.24%   +1.16%    0    0

@@ -1,0 +1,15 @@
+up natural-cjk +14.13% +14.61% external/zh-long-tail128/find
+up natural-cjk +17.02% +16.34% external/ja-long-tail512/find
+
+natural-cjk                      fix APIs      CPU     wall  low high
+single                            18   18  -43.15%  -43.36%   10    2
+single family head128              3    3  -52.81%  -52.84%    3    0
+single family head2048             3    3  -78.81%  -78.98%    3    0
+single family head512              3    3  -68.69%  -69.00%    3    0
+single family tail128              3    3  +10.38%  +10.57%    0    1
+single family tail2048             3    3  -10.11%  -10.42%    1    0
+single family tail512              3    3   +8.71%   +8.51%    0    1
+single find                       18   18  -43.15%  -43.36%   10    2
+single length long                18   18  -43.15%  -43.36%   10    2
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             single  18   18 -43.15% -43.36% -55.10% -55.32% -55.83% -56.04%  10   2 19.3% external/ko-long-head2048

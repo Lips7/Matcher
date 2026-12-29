@@ -1,0 +1,27 @@
+up unseen-witness +22.20% +25.49% external/ta-long-rank512n1024/is_match
+up unseen-witness +10.51% +10.57% external/hy-short-rank512n1024/is_match
+up unseen-witness +20.04% +26.82% external/ta-short-rank512n1024/is_match
+up unseen-witness +16.56% +16.64% external/ta-long-rank0n192/is_match
+up unseen-witness +20.16% +20.15% external/ta-medium-rank0n192/batch_is_match
+up unseen-witness +8.78% +8.65% external/mr-short-rank0n192/batch_is_match
+up unseen-witness +28.01% +28.33% external/ta-short-rank512n1024/batch_is_match
+up unseen-witness +9.01% +9.05% external/ta-short-rank0n192/batch_is_match
+up unseen-witness +26.98% +27.51% external/ta-long-rank0n192/batch_is_match
+
+unseen-witness                   fix APIs      CPU     wall  low high
+batch                             45   90   -4.31%   -4.37%   27    5
+batch batch_find                  45   45  -10.86%  -11.19%   27    0
+batch batch_is_match              45   45   +2.72%   +2.97%    0    5
+batch family rank0n192            24   48   -4.02%   -4.10%   18    4
+batch family rank512n1024         21   42   -4.65%   -4.68%    9    1
+batch length long                 15   30   -4.88%   -5.30%   11    1
+batch length medium               15   30   -4.26%   -4.44%    9    1
+batch length short                15   30   -3.79%   -3.36%    7    3
+single                            45   90   -3.90%   -3.87%   25    4
+single family rank0n192           24   48   -5.18%   -5.06%   19    1
+single family rank512n1024        21   42   -2.41%   -2.50%    6    3
+single find                       45   45   -9.53%   -9.38%   25    0
+single is_match                   45   45   +2.09%   +1.96%    0    4
+single length long                15   30   -2.59%   -3.13%    6    2
+single length medium              15   30   -4.78%   -5.01%   10    0
+single length short               15   30   -4.30%   -3.46%    9    2

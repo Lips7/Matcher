@@ -1,0 +1,15 @@
+up natural-other +17.05% +17.83% external/el-long-tail512/find
+up natural-other +32.83% +32.60% external/el-long-tail128/find
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            30   30  -64.66%  -64.69%   25    2
+single family head128              5    5  -81.66%  -81.76%    5    0
+single family head2048             5    5  -83.70%  -83.77%    5    0
+single family head512              5    5  -81.10%  -81.22%    5    0
+single family tail128              5    5   +1.03%   +1.18%    2    1
+single family tail2048             5    5  -59.01%  -59.16%    5    0
+single family tail512              5    5  -16.77%  -15.66%    3    1
+single find                       30   30  -64.66%  -64.69%   25    2
+single length long                30   30  -64.66%  -64.69%   25    2
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+defer               single  30   30 -64.66% -64.69% -67.25% -67.30% -66.50% -66.54%  25   2 11.1% external/ar-long-head2048

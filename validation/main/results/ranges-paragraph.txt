@@ -1,0 +1,62 @@
+up ranges +111.04% +104.26% external/ru-320-tail128/find
+up ranges +39.34% +39.65% external/ko-1280-tail128/find
+up ranges +80.44% +81.36% external/he-320-tail128/find
+up ranges +18.27% +18.30% external/ru-1280-tail128/find
+up ranges +18.34% +18.31% external/zh-2560-tail128/find
+up ranges +159.32% +159.77% external/el-320-tail128/find
+up ranges +23.01% +22.94% external/ja-640-tail128/find
+up ranges +40.92% +41.00% external/he-640-tail128/find
+up ranges +15.44% +15.62% external/el-640-tail2048/find
+up ranges +31.11% +30.78% external/el-2560-tail128/find
+up ranges +24.02% +24.12% external/he-2560-tail128/find
+up ranges +14.12% +14.35% external/hi-640-tail128/find
+up ranges +38.55% +38.93% external/hi-320-tail128/find
+up ranges +42.50% +42.80% external/zh-320-tail2048/find
+up ranges +27.57% +27.52% external/el-4096-tail128/find
+up ranges +64.65% +65.14% external/el-320-tail2048/find
+up ranges +21.54% +21.56% external/ja-1280-tail128/find
+up ranges +23.73% +24.09% external/zh-640-tail2048/find
+up ranges +21.37% +21.93% external/ja-320-head128/find
+up ranges +31.78% +30.81% external/ja-320-tail2048/find
+up ranges +18.46% +18.52% external/zh-320-head128/find
+up ranges +32.01% +32.33% external/ru-320-tail2048/find
+up ranges +19.47% +19.76% external/ru-640-tail2048/find
+up ranges +24.29% +24.51% external/ko-320-head128/find
+up ranges +19.53% +19.48% external/he-1280-tail128/find
+up ranges +9.82% +9.23% external/zh-4096-tail128/find
+up ranges +14.13% +13.98% external/ar-4096-tail128/find
+up ranges +37.15% +37.36% external/el-1280-tail128/find
+up ranges +47.11% +47.38% external/zh-640-tail128/find
+up ranges +39.03% +39.13% external/ar-320-tail128/find
+up ranges +62.41% +62.32% external/ja-320-tail128/find
+up ranges +35.64% +35.44% external/ru-640-tail128/find
+up ranges +63.95% +64.09% external/ko-320-tail128/find
+up ranges +19.43% +19.72% external/zh-1280-tail2048/find
+up ranges +54.77% +54.39% external/zh-320-tail128/find
+up ranges +9.49% +9.52% external/ko-4096-tail128/find
+up ranges +16.23% +17.15% external/ar-2560-tail128/find
+up ranges +29.14% +29.31% external/ko-640-tail128/find
+up ranges +67.71% +81.44% external/ko-320-tail2048/find
+up ranges +10.53% +11.73% external/hi-2560-tail128/find
+up ranges +10.79% +10.47% external/de-4096-choices/find
+up ranges +44.28% +44.17% external/el-640-tail128/find
+up ranges +50.56% +55.71% external/zh-1280-tail128/find
+up ranges +17.98% +18.00% external/ko-2560-tail128/find
+up ranges +46.42% +46.26% external/ar-640-tail128/find
+
+ranges                           fix APIs      CPU     wall  low high
+single                           330  330  -50.89%  -51.89%  208   45
+single family case24              55   55  -70.76%  -71.73%   54    0
+single family case512             55   55  -79.61%  -80.55%   55    0
+single family choices             30   30   +0.49%   +0.46%    0    1
+single family head128             40   40  -59.07%  -60.12%   33    3
+single family head2048            40   40  -66.14%  -67.01%   39    0
+single family tail128             40   40  +29.19%  +29.08%    1   32
+single family tail2048            40   40  -23.44%  -23.83%   26    9
+single family topics              30   30   -0.70%   -0.84%    0    0
+single find                      330  330  -50.89%  -51.89%  208   45
+single length 1280                66   66  -53.49%  -54.57%   43    7
+single length 2560                66   66  -64.42%  -65.56%   45    6
+single length 320                 66   66  -15.56%  -15.70%   33   16
+single length 4096                66   66  -66.77%  -68.00%   47    5
+single length 640                 66   66  -38.47%  -38.92%   40   11

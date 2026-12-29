@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+     Running unittests src/lib.rs (/workspace/scratch/opt-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test query::frontier::tests::long_start_oracle ... Dictionaries 256 admitted 255 remapped 128 barrier 64 raw guards 960
+Rows 16384 matches 14727 attempted 16320 early 5408
+Injected [1486, 1236, 2161, 1550, 2735, 1683, 1537, 1322, 1356, 806, 512, 0] resolved [548, 183, 1006, 291, 1247, 974, 573, 304, 282, 0, 0, 0]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 283 filtered out; finished in 6.53s
+

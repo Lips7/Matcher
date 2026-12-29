@@ -1,0 +1,379 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index b323b7da..828062de 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -1,6 +1,6 @@
+ use crate::{
+     Match, RuleId,
+-    compiler::{Compiled, Group, Scope},
++    compiler::{Compiled, Group},
+     query::{LITERAL_BITS, Seen},
+     search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES},
+ };
+@@ -83,8 +83,6 @@ impl Compiled {
+         })?;
+         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+             || group.quads.is_some()
+-            // Keep saturation of shared high-fanout spellings.
+-            || !group.limits.is_empty()
+         {
+             return None;
+         }
+@@ -111,6 +109,7 @@ impl Compiled {
+         let (group, batch) = plan;
+         let eligible = |text: &str| {
+             text.len() < MIN_EVIDENCE_BYTES
++                && !(group.requires_non_ascii && text.is_ascii())
+                 && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
+         };
+         batch.evidence(texts, eligible, |i, row| {
+@@ -120,44 +119,21 @@ impl Compiled {
+                 return fallback(text, slot);
+             };
+             super::SCRATCH.with_borrow_mut(|scratch| {
+-                scratch.begin_terms(0);
++                let dispatch =
++                    super::dispatch::Dispatch::<true>::new(group, text, text.len(), scratch);
+                 if POS {
+                     scratch.ranges.clear();
+-                    scratch.positions.clear();
+-                } else {
+-                    scratch.ids.clear();
+-                }
+-                row.visit(|pattern, span| {
+-                    let mut raw = None;
+-                    let _ = group.dispatch(text, pattern, &span, |target| {
+-                        if group.ascii_folded
+-                            && target.scope == Scope::Raw
+-                            && !*raw.get_or_insert_with(|| {
+-                                if let Some(Some(word)) = group.raw_words.get(pattern) {
+-                                    text[span.clone()] == **word
+-                                } else {
+-                                    !text.as_bytes()[span.clone()]
+-                                        .iter()
+-                                        .any(u8::is_ascii_uppercase)
+-                                }
+-                            })
+-                        {
+-                            return std::ops::ControlFlow::Continue(());
+-                        }
+-                        if POS {
+-                            scratch.record_position(target, &span);
+-                        } else if target.threshold == 1
+-                            || scratch.count(target.fact, target.threshold)
+-                        {
+-                            scratch.ids.notify(self, target.fact, false)?;
+-                        }
+-                        std::ops::ControlFlow::Continue(())
+-                    });
+-                });
+-                if POS {
++                    let _ = row.visit(dispatch.positions(
++                        scratch,
++                        self.direct_proofs(),
++                        false,
++                        std::convert::identity,
++                    ));
+                     scratch.finish_positions();
+                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
+                 } else {
++                    scratch.ids.clear();
++                    let _ = row.visit(dispatch.ids(self, scratch, false, false));
+                     let rules = self.general_rules();
+                     for j in scratch.ids.matching_indices(self) {
+                         emit(slot, rules[j].id(), 0, 0);
+diff --git a/matcher_rs/src/query/dispatch.rs b/matcher_rs/src/query/dispatch.rs
+new file mode 100644
+index 00000000..51f50e12
+--- /dev/null
++++ b/matcher_rs/src/query/dispatch.rs
+@@ -0,0 +1,138 @@
++//! Document-local expression evidence. A single scan reports offsets
++//! in a projected view. Batch evidence is already aligned with source.
++use super::Scratch;
++use crate::compiler::{Compiled, Evidence, Group, Scope};
++use std::ops::{ControlFlow, Range};
++
++pub(super) struct Dispatch<'a, const BATCH: bool> {
++    group: &'a Group,
++    text: &'a str,
++    routes: bool,
++}
++
++impl<'a, const BATCH: bool> Dispatch<'a, BATCH> {
++    pub(super) fn new(
++        group: &'a Group,
++        text: &'a str,
++        source_len: usize,
++        scratch: &mut Scratch,
++    ) -> Self {
++        let routes = scratch.begin_group(group, source_len) != 0;
++        Self {
++            group,
++            text,
++            routes,
++        }
++    }
++
++    // The folded byte DFA can accept a different original spelling.
++    // Such a hit may settle transformed facts, but cannot retire raw ones.
++    #[inline]
++    fn raw(&self, pattern: usize, span: &Range<usize>) -> bool {
++        if let Some(Some(word)) = self.group.raw_words.get(pattern) {
++            self.text[span.clone()] == **word
++        } else {
++            !self.text.as_bytes()[span.clone()]
++                .iter()
++                .any(u8::is_ascii_uppercase)
++        }
++    }
++
++    #[inline]
++    fn deliver<T>(
++        &self,
++        scratch: &mut Scratch,
++        pattern: usize,
++        span: &Range<usize>,
++        mut record: impl FnMut(&mut Scratch, &Evidence) -> ControlFlow<T>,
++    ) -> ControlFlow<T> {
++        let mut raw = None;
++        let folded = BATCH && self.group.ascii_folded;
++        if self.routes
++            && (!folded || *raw.get_or_insert_with(|| self.raw(pattern, span)))
++            && scratch.saturated(self.group, pattern)
++        {
++            return ControlFlow::Continue(());
++        }
++        self.group.dispatch(self.text, pattern, span, |target| {
++            if folded
++                && target.scope == Scope::Raw
++                && !*raw.get_or_insert_with(|| self.raw(pattern, span))
++            {
++                return ControlFlow::Continue(());
++            }
++            record(scratch, target)
++        })
++    }
++
++    #[inline]
++    pub(super) fn positions(
++        self,
++        scratch: &'a mut Scratch,
++        direct: bool,
++        veto: bool,
++        mut original: impl FnMut(Range<usize>) -> Range<usize> + 'a,
++    ) -> impl FnMut(usize, Range<usize>) -> ControlFlow<Option<usize>> + 'a {
++        scratch.positions.clear();
++        scratch.patterns.begin(0);
++        let mut stop_at = usize::MAX;
++        let mut remaining = self.group.distinct_conditions - usize::from(veto);
++        move |pattern, span| {
++            if span.end >= stop_at {
++                return ControlFlow::Break(Some(span.end));
++            }
++            // Only a fixed accepted spelling loses the ability to improve
++            // its interval. Folded raw spellings need source checks first.
++            if !(BATCH && self.group.ascii_folded)
++                && self.group.first_hit_suffices(pattern)
++                && !scratch.patterns.mark_growing(pattern)
++            {
++                return ControlFlow::Continue(());
++            }
++            let mut source = None;
++            self.deliver(scratch, pattern, &span, |scratch, segment| {
++                if veto && segment.negative {
++                    return ControlFlow::Break(None);
++                }
++                let source = source.get_or_insert_with(|| original(span.clone()));
++                let crossed = scratch.record_position(segment, source);
++                if direct && crossed {
++                    remaining -= 1;
++                    if remaining == 0 {
++                        stop_at = span.end.saturating_add(self.group.index.max_pattern_len());
++                    }
++                }
++                ControlFlow::Continue(())
++            })
++        }
++    }
++
++    #[inline]
++    pub(super) fn ids(
++        self,
++        compiled: &'a Compiled,
++        scratch: &'a mut Scratch,
++        witness: bool,
++        defer_veto: bool,
++    ) -> impl FnMut(usize, Range<usize>) -> ControlFlow<usize> + 'a {
++        let mut remaining = self.group.distinct_conditions - usize::from(defer_veto);
++        move |pattern, span| {
++            self.deliver(scratch, pattern, &span, |scratch, target| {
++                if defer_veto && target.negative {
++                    return ControlFlow::Break(0);
++                }
++                if (BATCH && target.threshold == 1) || scratch.count(target.fact, target.threshold)
++                {
++                    scratch.ids.notify(compiled, target.fact, witness)?;
++                    if defer_veto {
++                        remaining -= 1;
++                        if remaining == 0 {
++                            return ControlFlow::Break(0);
++                        }
++                    }
++                }
++                ControlFlow::Continue(())
++            })
++        }
++    }
++}
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index c72d50b2..f8d4ad70 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -246,27 +246,11 @@ impl Compiled {
+         if group.presence_only && !defer_veto {
+             return self.presence_ids(group, view, scratch, witness);
+         }
+-        let routes = scratch.begin_group(group, source.len());
+-        let mut remaining = group.distinct_conditions - usize::from(defer_veto);
+-        group.independent_evidence(view, witness || defer_veto, |pattern, span| {
+-            if routes != 0 && scratch.saturated(group, pattern) {
+-                return ControlFlow::Continue(());
+-            }
+-            group.dispatch(view, pattern, &span, |target| {
+-                if defer_veto && target.negative {
+-                    return ControlFlow::Break(0);
+-                }
+-                if scratch.count(target.fact, target.threshold) {
+-                    scratch.ids.notify(self, target.fact, witness)?;
+-                    if defer_veto {
+-                        remaining -= 1;
+-                        if remaining == 0 {
+-                            return ControlFlow::Break(0);
+-                        }
+-                    }
+-                }
+-                ControlFlow::Continue(())
+-            })
+-        })
++        let dispatch = super::dispatch::Dispatch::<false>::new(group, view, source.len(), scratch);
++        group.independent_evidence(
++            view,
++            witness || defer_veto,
++            dispatch.ids(self, scratch, witness, defer_veto),
++        )
+     }
+ }
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 750560ec..7004eee1 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -1,6 +1,7 @@
+ //! Dispatch a query against the compiled dictionary and any remaining rules.
+ mod anchors;
+ pub(crate) mod batch;
++mod dispatch;
+ mod evaluate;
+ mod literals;
+ mod position;
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 78a95493..4296d44a 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -931,47 +931,19 @@ impl Compiled {
+         scratch: &mut Scratch,
+         veto: Option<&str>,
+     ) -> ControlFlow<()> {
+-        let facts = scratch.begin_group(group, text.len());
+-        scratch.positions.clear();
+         // The proof horizon is valid for end-ordered hits only.
+         let direct = (self.direct_proofs() && group.independent_starts(view.text()).is_none())
+             || veto.is_some();
+-        let mut remaining = group.distinct_conditions - usize::from(veto.is_some());
+         let mut resolve = pipeline.source_ranges(text);
+-        scratch.patterns.begin(0);
+-        let mut stop_at = usize::MAX;
+-        let scan = group.independent_evidence(view.text(), direct, |pattern, span| {
+-            if span.end >= stop_at {
+-                return ControlFlow::Break(Some(span.end));
+-            }
+-            // A fixed term's later occurrences cannot start earlier.
+-            // Other alternatives can still improve an already met bound.
+-            if facts != 0 && scratch.saturated(group, pattern) {
+-                return ControlFlow::Continue(());
+-            }
+-            // A single unguarded target with threshold one needs no
+-            // further source ranges from this pattern in this view.
+-            if group.first_hit_suffices(pattern) && !scratch.patterns.mark_growing(pattern) {
+-                return ControlFlow::Continue(());
+-            }
+-            // All accepted conditions for this hit have the same source span.
+-            let mut source = None;
+-            group.dispatch(view.text(), pattern, &span, |segment| {
+-                if veto.is_some() && segment.negative {
+-                    return ControlFlow::Break(None);
+-                }
+-                let source =
+-                    source.get_or_insert_with(|| view.original(span.clone(), &mut resolve));
+-                let crossed = scratch.record_position(segment, source);
+-                if direct && crossed {
+-                    remaining -= 1;
+-                    if remaining == 0 {
+-                        stop_at = span.end.saturating_add(group.index.max_pattern_len());
+-                    }
+-                }
+-                ControlFlow::Continue(())
+-            })
+-        });
++        let dispatch =
++            super::dispatch::Dispatch::<false>::new(group, view.text(), text.len(), scratch);
++        let scan = group.independent_evidence(
++            view.text(),
++            direct,
++            dispatch.positions(scratch, direct, veto.is_some(), |span| {
++                view.original(span, &mut resolve)
++            }),
++        );
+         view.recycle(scratch);
+         if let ControlFlow::Break(pending) = scan
+             && let Some(needle) = veto
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index fe94970e..55e05bea 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -47,14 +47,19 @@ pub(crate) struct RowEvidence<'a> {
+ }
+ 
+ impl RowEvidence<'_> {
+-    pub(crate) fn visit(self, mut hit: impl FnMut(usize, std::ops::Range<usize>)) {
++    pub(crate) fn visit<B>(
++        self,
++        mut hit: impl FnMut(usize, std::ops::Range<usize>) -> std::ops::ControlFlow<B>,
++    ) -> std::ops::ControlFlow<B> {
++        use std::ops::ControlFlow;
+         let mut record = |state, end: usize| {
+             for pattern in self.dfa.outputs(state) {
+-                hit(pattern, end - self.dfa.pattern_len(pattern)..end);
++                hit(pattern, end - self.dfa.pattern_len(pattern)..end)?;
+             }
++            ControlFlow::Continue(())
+         };
+         for &(state, end) in self.ends {
+-            record(state, usize::from(end));
++            record(state, usize::from(end))?;
+         }
+         // A full buffer retired its lane immediately after the last
+         // saved state. Preserve crossing matches without rereading
+@@ -65,10 +70,11 @@ impl RowEvidence<'_> {
+             for (i, &byte) in self.text.as_bytes()[at..].iter().enumerate() {
+                 state = self.dfa.next_state(state, byte);
+                 if self.dfa.is_match(state) {
+-                    record(state, at + i + 1);
++                    record(state, at + i + 1)?;
+                 }
+             }
+         }
++        ControlFlow::Continue(())
+     }
+ }
+ 

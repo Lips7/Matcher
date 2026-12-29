@@ -1,0 +1,15 @@
+up natural-cjk-small +20.93% +20.55% external/ko-short-head2048/find
+
+natural-cjk-small                fix APIs      CPU     wall  low high
+single                            36   36   -0.19%   -0.32%    1    1
+single family head128              6    6   -0.94%   -1.26%    0    0
+single family head2048             6    6   -0.76%   -0.85%    0    1
+single family head512              6    6   -0.26%   -0.38%    0    0
+single family tail128              6    6   +1.44%   +1.63%    0    0
+single family tail2048             6    6   +1.14%   +0.74%    1    0
+single family tail512              6    6   -1.73%   -1.75%    0    0
+single find                       36   36   -0.19%   -0.32%    1    1
+single length medium              18   18   -0.63%   -0.80%    0    0
+single length short               18   18   +0.25%   +0.16%    1    1
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+first               single  36   36  -0.19%  -0.32%  -0.36%  -0.55%  +0.17%  -0.01%   1   1 15.3% external/ja-medium-head2048

@@ -1,0 +1,10 @@
+
+novel-s                          fix APIs      CPU     wall  low high
+single                            12   12  -76.06%  -77.70%   12    0
+single family case128              4    4  -77.04%  -78.49%    4    0
+single family case24               4    4  -60.42%  -61.44%    4    0
+single family case512              4    4  -84.90%  -86.64%    4    0
+single find                       12   12  -76.06%  -77.70%   12    0
+single length long                12   12  -76.06%  -77.70%   12    0
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+bound               single  12   12 -76.06% -77.70% -74.27% -76.32% -74.37% -76.45%  12   0 16.2% external/de-long-case512

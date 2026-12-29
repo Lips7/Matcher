@@ -1,0 +1,13 @@
+up rules-eval +30.85% +29.77% external/de-long-exceptions/find
+up rules-eval +9.33% +9.82% external/fr-long-topics/find
+
+rules-eval                       fix APIs      CPU     wall  low high
+single                            24   24   -0.87%   -1.05%    2    2
+single family choices              6    6   -3.58%   -3.72%    0    0
+single family exceptions           6    6   +1.10%   -0.21%    2    1
+single family localized            6    6   +0.03%   -0.01%    0    0
+single family topics               6    6   -0.97%   -0.23%    0    1
+single find                       24   24   -0.87%   -1.05%    2    2
+single length long                24   24   -0.87%   -1.05%    2    2
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             single  24   24  -0.87%  -1.05%  +0.72%  +0.24%  +0.86%  +0.26%   2   2 12.5% external/de-long-choices

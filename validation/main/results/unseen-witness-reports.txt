@@ -1,0 +1,20 @@
+up unseen-witness +11.24% +11.16% external/ta-long-rank0n192/is_match
+up unseen-witness +10.33% +10.36% external/ka-short-rank512n1024/batch_is_match
+
+unseen-witness                   fix APIs      CPU     wall  low high
+batch                             45   90   -3.54%   -3.52%   24    1
+batch batch_find                  45   45   -8.34%   -8.42%   24    0
+batch batch_is_match              45   45   +1.53%   +1.64%    0    1
+batch family rank0n192            24   48   -4.38%   -4.33%   16    0
+batch family rank512n1024         21   42   -2.56%   -2.59%    8    1
+batch length long                 15   30   -2.92%   -2.96%    7    0
+batch length medium               15   30   -4.44%   -4.36%   10    0
+batch length short                15   30   -3.24%   -3.23%    7    1
+single                            45   90   -3.42%   -3.30%   24    1
+single family rank0n192           24   48   -4.27%   -4.38%   18    1
+single family rank512n1024        21   42   -2.44%   -2.06%    6    0
+single find                       45   45   -8.18%   -7.91%   24    0
+single is_match                   45   45   +1.59%   +1.54%    0    1
+single length long                15   30   -3.26%   -3.33%    9    1
+single length medium              15   30   -3.39%   -3.46%    8    0
+single length short               15   30   -3.60%   -3.11%    7    0

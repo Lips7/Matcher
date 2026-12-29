@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+# Run from a private worktree with exactly one of guarded.patch or capped.patch applied.
+packet=$(cd "$(dirname "$0")" && pwd)
+export MATCHER_BENCH_DATA=$(realpath "$1")
+export CARGO_BUILD_JOBS=1
+file=matcher_rs/tests/unit/query/batch.rs
+test -f "$file"
+backup=$(mktemp)
+cp "$file" "$backup"
+trap 'cat "$backup" > "$file"; rm -f "$backup"' EXIT
+cat "$packet/route.rs" >> "$file"
+cargo test --locked -p matcher_rs --lib 'query::batch::tests::' -- --nocapture --test-threads 1

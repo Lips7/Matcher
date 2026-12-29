@@ -1,0 +1,12 @@
+external/ru-long-case512/build
+external/de-long-case128/build
+external/el-long-case24/build
+external/ru-long-case24/build
+external/en-long-case512/build
+external/ru-long-case128/build
+external/de-long-case24/build
+external/en-long-case24/build
+external/el-long-case128/build
+external/el-long-case512/build
+external/de-long-case512/build
+external/en-long-case128/build

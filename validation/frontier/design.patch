@@ -1,0 +1,28 @@
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -189,6 +189,25 @@
+ passes every subscriber's spelling and boundary checks at threshold one.
+ Each alternative remains independent. Counts still see every occurrence.
+ 
++For an earliest range on long joined normalization queries, the compiler
++can also index every positive use of a fact. The first positive hit of
++a rule can be a non-nominating term or the first occurrence of a count.
++At least three quarters of the positive uses must have a unique owner
++with a supported completion. The table stores one secondary spelling
++per referenced fact.
++
++A 128-byte source prefix supplies up to four candidate rules. The query
++checks raw spellings and guards in their own views. A crossing hit can
++start no earlier than one maximum spelling width before the projected
++cut. Mapping that offset back to the source gives an exclusive bound,
++including ties inside expansions. An unresolved or omitted candidate
++lowers the bound to its source start. All contenders before this bound
++can be checked in start order. A remaining literal, veto or overlapping
++second occurrence uses a direct search. Only a transformed check needs
++the normalized suffix. An isolated conjunction must complete inside the
++prefix, and multiple candidates that all need veto checks keep the usual
++scan. If no proof wins outright, the regular evaluator starts fresh.
++
+ A witness query can settle a positive rule before projecting the whole
+ document. The compiler records whether any rule in each expression
+ group can succeed early. When every rule in a group has a veto, the

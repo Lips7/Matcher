@@ -1,0 +1,471 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 0096cf5e..d3e11e6d 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -2,7 +2,7 @@ use crate::{
+     Match, RuleId,
+     compiler::{Compiled, Group, Scope},
+     query::{LITERAL_BITS, Seen},
+-    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES},
++    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES, RowEvidence},
+ };
+ 
+ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
+@@ -83,8 +83,9 @@ impl Compiled {
+         })?;
+         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+             || group.quads.is_some()
+-            // Keep saturation of shared high-fanout spellings.
+-            || !group.limits.is_empty()
++            // A folded hit can fail a raw spelling check. It cannot
++            // retire all subscribers of the folded key at once.
++            || (group.ascii_folded && !group.limits.is_empty())
+         {
+             return None;
+         }
+@@ -121,40 +122,46 @@ impl Compiled {
+                 return fallback(text, slot);
+             };
+             super::SCRATCH.with_borrow_mut(|scratch| {
+-                scratch.begin_terms(0);
+                 if POS {
+                     scratch.ranges.clear();
+-                    scratch.positions.clear();
+                 } else {
+                     scratch.ids.clear();
+                 }
+-                row.visit(|pattern, span| {
+-                    let mut raw = None;
+-                    let _ = group.dispatch(text, pattern, &span, |target| {
+-                        if group.ascii_folded
+-                            && target.scope == Scope::Raw
+-                            && !*raw.get_or_insert_with(|| {
+-                                if let Some(Some(word)) = group.raw_words.get(pattern) {
+-                                    text[span.clone()] == **word
+-                                } else {
+-                                    !text.as_bytes()[span.clone()]
+-                                        .iter()
+-                                        .any(u8::is_ascii_uppercase)
+-                                }
+-                            })
+-                        {
+-                            return std::ops::ControlFlow::Continue(());
+-                        }
+-                        if POS {
+-                            scratch.record_position(target, &span);
+-                        } else if target.threshold == 1
+-                            || scratch.count(target.fact, target.threshold)
+-                        {
+-                            scratch.ids.notify(self, target.fact, false)?;
+-                        }
+-                        std::ops::ControlFlow::Continue(())
++                if !group.limits.is_empty() {
++                    self.shared_proofs::<POS>(group, text, row, scratch);
++                } else {
++                    scratch.begin_terms(0);
++                    if POS {
++                        scratch.positions.clear();
++                    }
++                    let _ = row.visit(|pattern, span| {
++                        let mut raw = None;
++                        group.dispatch(text, pattern, &span, |target| {
++                            if group.ascii_folded
++                                && target.scope == Scope::Raw
++                                && !*raw.get_or_insert_with(|| {
++                                    if let Some(Some(word)) = group.raw_words.get(pattern) {
++                                        text[span.clone()] == **word
++                                    } else {
++                                        !text.as_bytes()[span.clone()]
++                                            .iter()
++                                            .any(u8::is_ascii_uppercase)
++                                    }
++                                })
++                            {
++                                return std::ops::ControlFlow::Continue(());
++                            }
++                            if POS {
++                                scratch.record_position(target, &span);
++                            } else if target.threshold == 1
++                                || scratch.count(target.fact, target.threshold)
++                            {
++                                scratch.ids.notify(self, target.fact, false)?;
++                            }
++                            std::ops::ControlFlow::Continue(())
++                        })
+                     });
+-                });
++                }
+                 if POS {
+                     scratch.finish_positions();
+                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
+@@ -167,6 +174,33 @@ impl Compiled {
+             });
+         });
+     }
++
++    // A raw dictionary with shared spellings can reuse the exact
++    // single-view consumers, including the positional proof horizon.
++    #[inline(never)]
++    fn shared_proofs<const POS: bool>(
++        &self,
++        group: &Group,
++        text: &str,
++        row: RowEvidence<'_>,
++        scratch: &mut super::Scratch,
++    ) {
++        debug_assert!(!group.ascii_folded);
++        if POS {
++            let _ = row.visit(scratch.position_hits(
++                group,
++                text,
++                text.len(),
++                self.direct_proofs(),
++                false,
++                std::convert::identity,
++            ));
++        } else {
++            debug_assert!(group.presence_only);
++            let mut present = self.presence_hits(group, scratch, false);
++            let _ = row.visit(|pattern, _| present(pattern));
++        }
++    }
+ }
+ 
+ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+@@ -252,9 +286,12 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+-        // Small rule masks can settle all IDs on an early prefix.
++        // Small masks can settle IDs on an early prefix. Shared
++        // counted or guarded IDs still need the ordinary route checks.
+         if let Some(plan) = compiled.proof_rows(texts)
+-            && (POS || plan.0.local_masks().is_none())
++            && (POS
++                || (plan.0.local_masks().is_none()
++                    && (plan.0.limits.is_empty() || plan.0.presence_only)))
+         {
+             for row in &mut *output {
+                 row.clear();
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index c72d50b2..ea70a51e 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -218,15 +218,27 @@ impl Compiled {
+         scratch: &mut Scratch,
+         witness: bool,
+     ) -> ControlFlow<usize> {
++        group
++            .index
++            .group_ids(view, witness, self.presence_hits(group, scratch, witness))
++    }
++
++    pub(super) fn presence_hits<'a>(
++        &'a self,
++        group: &'a Group,
++        scratch: &'a mut Scratch,
++        witness: bool,
++    ) -> impl FnMut(usize) -> ControlFlow<usize> + 'a {
++        let ids = &mut scratch.ids;
+         let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
+-        group.index.group_ids(view, witness, |pattern| {
++        move |pattern| {
+             if seen.insert(pattern) {
+                 for entry in &*group.targets[pattern] {
+-                    scratch.ids.notify(self, entry.fact, witness)?;
++                    ids.notify(self, entry.fact, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+-        })
++        }
+     }
+ 
+     fn expression_ids(
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 78a95493..d6db29d3 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -931,38 +931,81 @@ impl Compiled {
+         scratch: &mut Scratch,
+         veto: Option<&str>,
+     ) -> ControlFlow<()> {
+-        let facts = scratch.begin_group(group, text.len());
+-        scratch.positions.clear();
+         // The proof horizon is valid for end-ordered hits only.
+         let direct = (self.direct_proofs() && group.independent_starts(view.text()).is_none())
+             || veto.is_some();
+-        let mut remaining = group.distinct_conditions - usize::from(veto.is_some());
+         let mut resolve = pipeline.source_ranges(text);
+-        scratch.patterns.begin(0);
++        let scan = group.independent_evidence(
++            view.text(),
++            direct,
++            scratch.position_hits(
++                group,
++                view.text(),
++                text.len(),
++                direct,
++                veto.is_some(),
++                |span| view.original(span, &mut resolve),
++            ),
++        );
++        view.recycle(scratch);
++        if let ControlFlow::Break(pending) = scan
++            && let Some(needle) = veto
++        {
++            // Only a single raw, unguarded veto can be deferred. A negative
++            // hit settles it. At the positive horizon every earlier end has
++            // been checked, but a veto may still end at this same byte.
++            let Some(end) = pending else {
++                return ControlFlow::Break(());
++            };
++            let start = text.floor_char_boundary(end.saturating_sub(needle.len()));
++            if super::contains_veto(&text[start..], needle) {
++                return ControlFlow::Break(());
++            }
++        }
++        scratch.finish_positions();
++        ControlFlow::Continue(())
++    }
++}
++
++impl Scratch {
++    // Shared by a single view and a source-aligned raw batch row. A hit
++    // may count toward a route limit only if all its spellings are exact.
++    pub(super) fn position_hits<'a>(
++        &'a mut self,
++        group: &'a Group,
++        view: &'a str,
++        source_len: usize,
++        direct: bool,
++        veto: bool,
++        mut original: impl FnMut(Range<usize>) -> Range<usize> + 'a,
++    ) -> impl FnMut(usize, Range<usize>) -> ControlFlow<Option<usize>> + 'a {
++        let facts = self.begin_group(group, source_len);
++        self.positions.clear();
++        let mut remaining = group.distinct_conditions - usize::from(veto);
++        self.patterns.begin(0);
+         let mut stop_at = usize::MAX;
+-        let scan = group.independent_evidence(view.text(), direct, |pattern, span| {
++        move |pattern, span| {
+             if span.end >= stop_at {
+                 return ControlFlow::Break(Some(span.end));
+             }
+             // A fixed term's later occurrences cannot start earlier.
+             // Other alternatives can still improve an already met bound.
+-            if facts != 0 && scratch.saturated(group, pattern) {
++            if facts != 0 && self.saturated(group, pattern) {
+                 return ControlFlow::Continue(());
+             }
+             // A single unguarded target with threshold one needs no
+             // further source ranges from this pattern in this view.
+-            if group.first_hit_suffices(pattern) && !scratch.patterns.mark_growing(pattern) {
++            if group.first_hit_suffices(pattern) && !self.patterns.mark_growing(pattern) {
+                 return ControlFlow::Continue(());
+             }
+             // All accepted conditions for this hit have the same source span.
+             let mut source = None;
+-            group.dispatch(view.text(), pattern, &span, |segment| {
+-                if veto.is_some() && segment.negative {
++            group.dispatch(view, pattern, &span, |segment| {
++                if veto && segment.negative {
+                     return ControlFlow::Break(None);
+                 }
+-                let source =
+-                    source.get_or_insert_with(|| view.original(span.clone(), &mut resolve));
+-                let crossed = scratch.record_position(segment, source);
++                let source = source.get_or_insert_with(|| original(span.clone()));
++                let crossed = self.record_position(segment, source);
+                 if direct && crossed {
+                     remaining -= 1;
+                     if remaining == 0 {
+@@ -971,28 +1014,9 @@ impl Compiled {
+                 }
+                 ControlFlow::Continue(())
+             })
+-        });
+-        view.recycle(scratch);
+-        if let ControlFlow::Break(pending) = scan
+-            && let Some(needle) = veto
+-        {
+-            // Only a single raw, unguarded veto can be deferred. A negative
+-            // hit settles it. At the positive horizon every earlier end has
+-            // been checked, but a veto may still end at this same byte.
+-            let Some(end) = pending else {
+-                return ControlFlow::Break(());
+-            };
+-            let start = text.floor_char_boundary(end.saturating_sub(needle.len()));
+-            if super::contains_veto(&text[start..], needle) {
+-                return ControlFlow::Break(());
+-            }
+         }
+-        scratch.finish_positions();
+-        ControlFlow::Continue(())
+     }
+-}
+ 
+-impl Scratch {
+     pub(super) fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+         // At threshold one each occurrence is a complete
+         // interval. Counts above one cannot span views.
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index fe94970e..c65f0c2b 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -1,3 +1,5 @@
++use std::ops::{ControlFlow, Range};
++
+ use super::{
+     Dfa, Hit, Index, MIN_BLOCK_BYTES, Start,
+     dense::{Cursor, State},
+@@ -47,14 +49,18 @@ pub(crate) struct RowEvidence<'a> {
+ }
+ 
+ impl RowEvidence<'_> {
+-    pub(crate) fn visit(self, mut hit: impl FnMut(usize, std::ops::Range<usize>)) {
++    pub(crate) fn visit<B>(
++        self,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
+         let mut record = |state, end: usize| {
+             for pattern in self.dfa.outputs(state) {
+-                hit(pattern, end - self.dfa.pattern_len(pattern)..end);
++                hit(pattern, end - self.dfa.pattern_len(pattern)..end)?;
+             }
++            ControlFlow::Continue(())
+         };
+         for &(state, end) in self.ends {
+-            record(state, usize::from(end));
++            record(state, usize::from(end))?;
+         }
+         // A full buffer retired its lane immediately after the last
+         // saved state. Preserve crossing matches without rereading
+@@ -65,10 +71,11 @@ impl RowEvidence<'_> {
+             for (i, &byte) in self.text.as_bytes()[at..].iter().enumerate() {
+                 state = self.dfa.next_state(state, byte);
+                 if self.dfa.is_match(state) {
+-                    record(state, at + i + 1);
++                    record(state, at + i + 1)?;
+                 }
+             }
+         }
++        ControlFlow::Continue(())
+     }
+ }
+ 
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 8688b016..0ea3dd06 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -22,7 +22,7 @@ mod start;
+ mod window;
+ mod xor;
+ use backend::Backend;
+-pub(crate) use batch::{BatchAction, BatchDfa};
++pub(crate) use batch::{BatchAction, BatchDfa, RowEvidence};
+ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index 1d73ae75..3813a95c 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -469,3 +469,97 @@ fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
+     assert_eq!(m.batch_find_all(&docs), docs.map(|doc| m.find_all(doc)));
+     assert_eq!(m.batch_match_ids(&docs), docs.map(|doc| m.match_ids(doc)));
+ }
++
++fn check_batch_proofs(matcher: &Matcher, rows: &[&str]) {
++    let first = matcher.batch_find(rows);
++    let mut all = matcher.batch_find_all(rows);
++    let mut ids = matcher.batch_match_ids(rows);
++    for (i, &doc) in rows.iter().enumerate() {
++        let mut expected = matcher.find_all(doc);
++        expected.sort_by_key(|h| h.id);
++        all[i].sort_by_key(|h| h.id);
++        ids[i].sort_unstable();
++        assert_eq!(all[i], expected, "{doc}");
++        assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
++        assert_eq!(first[i], matcher.find(doc));
++    }
++}
++
++#[test]
++fn batch_shared_counts_use_the_largest_threshold() {
++    let dense = format!("{}a b007 c007", "A a ".repeat(30));
++    let other = format!("{}a b007 c007", "A ".repeat(70));
++    let spellings = [
++        "a a a c007",
++        "a b007 c007",
++        "A a A b007 c007",
++        "A A A c007",
++        "A a a c007",
++        "A a a c007 stop",
++        "A A A c007 a",
++        "a a",
++        "",
++        &dense,
++        &other,
++    ];
++    let rows: Vec<_> = spellings.into_iter().cycle().take(137).collect();
++    for transform in [Transform::NONE, Transform::NORMALIZE] {
++        let mut builder = Matcher::builder();
++        for n in 0..128 {
++            let expr = if n % 2 == 0 {
++                format!("a|d{n:03}&e{n:03}")
++            } else {
++                format!("a|b{n:03}{{2,}}&c{n:03}~stop")
++            };
++            builder = builder.add_expression(n, transform, expr);
++        }
++        let m = builder.build().unwrap();
++        let group = &m.compiled.groups[0];
++        assert!(group.limits.contains(&2));
++        assert_eq!(
++            m.compiled.proof_rows(&rows).is_some(),
++            transform == Transform::NONE
++        );
++        check_batch_proofs(&m, &rows);
++    }
++}
++
++#[test]
++fn batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes() {
++    for veto in [false, true] {
++        let mut b = Matcher::builder();
++        for n in 0..128 {
++            let mut term = if n % 2 == 0 {
++                format!("a|b{n:03}&k|c{n:03}")
++            } else {
++                format!("a|d{n:03}&k|e{n:03}")
++            };
++            if veto {
++                term.push_str("~z");
++            }
++            b = b.add_expression(n, Transform::NONE, term);
++        }
++        let m = b
++            .add_expression(1000, Transform::NONE, "a|123456789kat")
++            .build()
++            .unwrap();
++        let dense = format!("123456789kat{}z", "a ".repeat(120));
++        let sparse = format!("{}{}", "x".repeat(220), "123456789kat");
++        let cases = [
++            &dense[..],
++            &sparse,
++            "123456789kat",
++            "d001 a e001",
++            "d001 a e001 z",
++            "a",
++            "a a a a a",
++            "",
++        ];
++        let rows: Vec<_> = cases.into_iter().cycle().take(69).collect();
++        let (group, _) = m.compiled.proof_rows(&rows).unwrap();
++        assert!(!group.limits.is_empty() && group.presence_only);
++        assert_eq!(m.compiled.direct_proofs(), !veto);
++        assert_eq!(m.batch_find(&rows)[0].as_ref().unwrap().start, 0);
++        check_batch_proofs(&m, &rows);
++    }
++}

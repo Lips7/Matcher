@@ -1,0 +1,15 @@
+up natural-other-build +8.85% +8.62% external/he-long-head512/build
+up natural-other-build +9.09% +9.06% external/he-long-tail512/build
+
+natural-other-build              fix APIs      CPU     wall  low high
+build                             30   30   -3.67%   -5.37%    4    2
+build build                       30   30   -3.67%   -5.37%    4    2
+build family head128               5    5   -0.12%   +0.10%    0    0
+build family head2048              5    5   -3.11%   -3.87%    1    0
+build family head512               5    5   +1.95%   -6.37%    0    1
+build family tail128               5    5   -4.74%   -5.07%    1    0
+build family tail2048              5    5  -10.86%  -11.82%    1    0
+build family tail512               5    5   -4.61%   -4.80%    1    1
+build length long                 30   30   -3.67%   -5.37%    4    2
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             build   30   30  -3.67%  -5.37% -10.22% -11.50% -10.22% -11.50%   4   2 17.5% external/el-long-tail2048

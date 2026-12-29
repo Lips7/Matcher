@@ -1,0 +1,25 @@
+up support +71.69% +61.04% external/pay-volume-fan4/batch_find_all
+
+support                          fix APIs      CPU     wall  low high
+batch                             14   42  -11.76%  -12.95%   21    1
+batch batch_find                  14   14  -14.46%  -17.41%    7    0
+batch batch_find_all              14   14  -10.01%  -10.93%    6    1
+batch batch_match_ids             14   14  -10.74%  -10.32%    8    0
+batch family count                 1    3   -4.23%   -4.27%    1    0
+batch family fan128                1    3   -9.66%   -9.66%    1    0
+batch family fan256                1    3   -7.68%   -7.71%    1    0
+batch family fan32                 1    3  -13.08%  -13.01%    2    0
+batch family fan4                  1    3  +19.03%  +16.49%    0    1
+batch family fan8                  1    3   -1.33%   -1.35%    0    0
+batch family guard                 1    3   +5.94%   +7.91%    0    0
+batch family mixed                 1    3   -0.08%   -0.20%    0    0
+batch family overlap               1    3  -23.87%  -36.72%    1    0
+batch family roots16               1    3  -23.82%  -23.62%    3    0
+batch family roots2                1    3  -13.96%  -14.05%    3    0
+batch family roots32               1    3  -26.07%  -26.28%    3    0
+batch family roots8                1    3  -21.78%  -21.71%    3    0
+batch family same                  1    3  -30.30%  -30.35%    3    0
+batch length policy                4   12   -8.32%   -7.95%    4    0
+batch length share                 4   12  -21.54%  -21.54%   12    0
+batch length sharing               1    3  -23.87%  -36.72%    1    0
+batch length volume                5   15   -3.17%   -3.58%    4    1

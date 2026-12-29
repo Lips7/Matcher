@@ -1,0 +1,6 @@
+external/sv-long-mixed-small/find
+external/ro-long-mixed-small/find
+external/pt-long-mixed/find
+external/sv-long-mixed/find
+external/pt-long-mixed-small/find
+external/ro-long-mixed/find

@@ -1,0 +1,43 @@
+--- a/matcher_rs/src/query/frontier.rs
++++ b/matcher_rs/src/query/frontier.rs
+@@ -156,6 +156,29 @@
+             }
+             ControlFlow::<()>::Continue(())
+         });
++        // A lone incomplete conjunction would pay for a second full
++        // search before returning to the main scanner. Its other term
++        // can still be confirmed locally. No competing start gets lost.
++        if count == 1
++            && let Some(c) = items[0]
++            && matches!(c.owner.check, Check::Required)
++        {
++            return if c.start < limit {
++                c.resolve(plan, &text[..head_len], view)
++            } else {
++                None
++            };
++        }
++        // A sequence of unrelated vetoes can each demand a full pass.
++        // Keep the single scan when no other kind of proof competes.
++        if count > 1
++            && items[..count]
++                .iter()
++                .flatten()
++                .all(|c| matches!(c.owner.check, Check::Veto))
++        {
++            return None;
++        }
+         let mut extended = false;
+         let mut best: Option<Match> = None;
+         items[..count].sort_unstable_by_key(|p| p.unwrap().start);
+@@ -176,7 +199,9 @@
+                     } else {
+                         *view = Transform::NONE.projected_with(text, buffer);
+                     }
+-                } else if let Some(aligned) = Projected::aligned(text, None, buffer) {
++                } else if !text.is_ascii()
++                    && let Some(aligned) = Projected::aligned(text, None, buffer)
++                {
+                     std::mem::replace(view, aligned).recycle(buffer);
+                 } else {
+                     view.resume_one_stage(Transform::NORMALIZE, text, head_len);

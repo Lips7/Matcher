@@ -1,0 +1,202 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 2075dbd9..b323b7da 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -83,6 +83,8 @@ impl Compiled {
+         })?;
+         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+             || group.quads.is_some()
++            // Keep saturation of shared high-fanout spellings.
++            || !group.limits.is_empty()
+         {
+             return None;
+         }
+@@ -111,10 +113,10 @@ impl Compiled {
+             text.len() < MIN_EVIDENCE_BYTES
+                 && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
+         };
+-        batch.evidence(texts, eligible, |i, dfa, ends| {
++        batch.evidence(texts, eligible, |i, row| {
+             let text = texts[i];
+             let slot = &mut output[i];
+-            let Some(ends) = ends else {
++            let Some(row) = row else {
+                 return fallback(text, slot);
+             };
+             super::SCRATCH.with_borrow_mut(|scratch| {
+@@ -125,37 +127,33 @@ impl Compiled {
+                 } else {
+                     scratch.ids.clear();
+                 }
+-                for &(state, end) in ends {
+-                    let end = usize::from(end);
+-                    for pattern in dfa.outputs(state) {
+-                        let span = end - dfa.pattern_len(pattern)..end;
+-                        let mut raw = None;
+-                        let _ = group.dispatch(text, pattern, &span, |target| {
+-                            if group.ascii_folded
+-                                && target.scope == Scope::Raw
+-                                && !*raw.get_or_insert_with(|| {
+-                                    if let Some(Some(word)) = group.raw_words.get(pattern) {
+-                                        text[span.clone()] == **word
+-                                    } else {
+-                                        !text.as_bytes()[span.clone()]
+-                                            .iter()
+-                                            .any(u8::is_ascii_uppercase)
+-                                    }
+-                                })
+-                            {
+-                                return std::ops::ControlFlow::Continue(());
+-                            }
+-                            if POS {
+-                                scratch.record_position(target, &span);
+-                            } else if target.threshold == 1
+-                                || scratch.count(target.fact, target.threshold)
+-                            {
+-                                scratch.ids.notify(self, target.fact, false)?;
+-                            }
+-                            std::ops::ControlFlow::Continue(())
+-                        });
+-                    }
+-                }
++                row.visit(|pattern, span| {
++                    let mut raw = None;
++                    let _ = group.dispatch(text, pattern, &span, |target| {
++                        if group.ascii_folded
++                            && target.scope == Scope::Raw
++                            && !*raw.get_or_insert_with(|| {
++                                if let Some(Some(word)) = group.raw_words.get(pattern) {
++                                    text[span.clone()] == **word
++                                } else {
++                                    !text.as_bytes()[span.clone()]
++                                        .iter()
++                                        .any(u8::is_ascii_uppercase)
++                                }
++                            })
++                        {
++                            return std::ops::ControlFlow::Continue(());
++                        }
++                        if POS {
++                            scratch.record_position(target, &span);
++                        } else if target.threshold == 1
++                            || scratch.count(target.fact, target.threshold)
++                        {
++                            scratch.ids.notify(self, target.fact, false)?;
++                        }
++                        std::ops::ControlFlow::Continue(())
++                    });
++                });
+                 if POS {
+                     scratch.finish_positions();
+                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
+@@ -253,7 +251,10 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+-        if let Some(plan) = compiled.proof_rows(texts) {
++        // Small rule masks can settle all IDs on an early prefix.
++        if let Some(plan) = compiled.proof_rows(texts)
++            && (POS || plan.0.local_masks().is_none())
++        {
+             for row in &mut *output {
+                 row.clear();
+             }
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 33caa186..fe94970e 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -36,6 +36,42 @@ pub(crate) struct BatchDfa<'a> {
+     skip_ascii: bool,
+ }
+ 
++const PROOF_ENDS: usize = 24;
++
++// One complete document or an end-ordered prefix ending in a live
++// state. Only rows needing the ordinary scanner have no such record.
++pub(crate) struct RowEvidence<'a> {
++    dfa: &'a Dfa,
++    text: &'a str,
++    ends: &'a [(State, u16)],
++}
++
++impl RowEvidence<'_> {
++    pub(crate) fn visit(self, mut hit: impl FnMut(usize, std::ops::Range<usize>)) {
++        let mut record = |state, end: usize| {
++            for pattern in self.dfa.outputs(state) {
++                hit(pattern, end - self.dfa.pattern_len(pattern)..end);
++            }
++        };
++        for &(state, end) in self.ends {
++            record(state, usize::from(end));
++        }
++        // A full buffer retired its lane immediately after the last
++        // saved state. Preserve crossing matches without rereading
++        // the prefix or delivering any suffix chain twice.
++        if self.ends.len() == PROOF_ENDS {
++            let (mut state, at) = self.ends[PROOF_ENDS - 1];
++            let at = usize::from(at);
++            for (i, &byte) in self.text.as_bytes()[at..].iter().enumerate() {
++                state = self.dfa.next_state(state, byte);
++                if self.dfa.is_match(state) {
++                    record(state, at + i + 1);
++                }
++            }
++        }
++    }
++}
++
+ impl Index {
+     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
+         let (dfa, start) = self.unfiltered_dfa()?;
+@@ -146,18 +182,16 @@ impl BatchDfa<'_> {
+     }
+ 
+     // Keep accepting states in end order. A whole suffix chain takes one
+-    // slot. A row that overflows or requires another scanner is returned
+-    // for a fresh scan before any of its evidence has been published.
++    // slot. Only rows ineligible from the start return to the ordinary plan.
+     pub(crate) fn evidence(
+         &self,
+         texts: &[&str],
+         eligible: impl Fn(&str) -> bool,
+-        mut deliver: impl FnMut(usize, &Dfa, Option<&[(State, u16)]>),
++        mut deliver: impl FnMut(usize, Option<RowEvidence<'_>>),
+     ) {
+         const TILE: usize = 64;
+-        const LIMIT: usize = 24;
+         const _: () = assert!(MIN_BLOCK_BYTES <= u16::MAX as usize);
+-        let mut hits = [[(0, 0); LIMIT]; TILE];
++        let mut hits = [[(0, 0); PROOF_ENDS]; TILE];
+         for (tile, rows) in texts.chunks(TILE).enumerate() {
+             let mut active = [""; TILE];
+             let mut counts = [0usize; TILE];
+@@ -165,21 +199,23 @@ impl BatchDfa<'_> {
+                 if text.len() < MIN_BLOCK_BYTES && eligible(text) {
+                     active[i] = text;
+                 } else {
+-                    counts[i] = LIMIT + 1;
++                    counts[i] = PROOF_ENDS + 1;
+                 }
+             }
+             self.scan::<true, FULL>(&active[..rows.len()], |_, i, _, state, end| {
+                 let j = counts[i];
+                 counts[i] += 1;
+-                if j == LIMIT {
+-                    return true;
+-                }
+                 hits[i][j] = (state, end as u16);
+-                false
++                j + 1 == PROOF_ENDS
+             });
+             for (i, &count) in counts[..rows.len()].iter().enumerate() {
+                 if count != 0 {
+-                    deliver(tile * TILE + i, self.dfa, hits[i].get(..count));
++                    let row = hits[i].get(..count).map(|ends| RowEvidence {
++                        dfa: self.dfa,
++                        text: rows[i],
++                        ends,
++                    });
++                    deliver(tile * TILE + i, row);
+                 }
+             }
+         }

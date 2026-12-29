@@ -1,0 +1,320 @@
+diff --git a/matcher_rs/src/compiler/frontier.rs b/matcher_rs/src/compiler/frontier.rs
+new file mode 100644
+index 00000000..29404c68
+--- /dev/null
++++ b/matcher_rs/src/compiler/frontier.rs
+@@ -0,0 +1,70 @@
++//! Reverse positive uses for proving a first range from its earliest term.
++use super::{RuleInput, facts::Layout};
++use crate::{RuleId, syntax::UNCONDITIONAL};
++
++#[derive(Clone, Copy)]
++pub(crate) enum Check {
++    Complete,
++    Repeat,
++    Required,
++    Veto,
++}
++
++pub(crate) struct Owner {
++    pub id: RuleId,
++    pub check: Check,
++    pub word: Box<str>,
++}
++
++pub(crate) enum Start {
++    Negative,
++    Unresolved,
++    Unique(Owner),
++}
++
++impl Start {
++    pub(super) fn build(source: &RuleInput<'_>, layout: &Layout) -> Box<[Self]> {
++        let mut uses: Vec<_> = (0..layout.terms.len()).map(|_| Self::Negative).collect();
++        for (rule, &terms) in source.rules.iter().zip(source.parsed) {
++            for (i, s) in terms[..rule.positive].iter().enumerate() {
++                let slot = &mut uses[layout.terms[rule.term_start + i]];
++                if !matches!(slot, Self::Negative) {
++                    *slot = Self::Unresolved;
++                    continue;
++                }
++                let (check, word) = if terms.len() == 1 && s.threshold == 1 {
++                    (Check::Complete, "")
++                } else if terms.len() == 1
++                    && s.threshold == 2
++                    && let [a] = &*s.alternatives
++                    && a.guard == UNCONDITIONAL
++                {
++                    (Check::Repeat, a.literal.as_ref())
++                } else if terms.len() == 2
++                    && s.threshold == 1
++                    && terms[1 - i].threshold == 1
++                    && let [other] = &*terms[1 - i].alternatives
++                    && other.guard == UNCONDITIONAL
++                {
++                    (
++                        if terms[1 - i].negative {
++                            Check::Veto
++                        } else {
++                            Check::Required
++                        },
++                        other.literal.as_ref(),
++                    )
++                } else {
++                    *slot = Self::Unresolved;
++                    continue;
++                };
++                *slot = Self::Unique(Owner {
++                    id: rule.id(),
++                    check,
++                    word: word.into(),
++                });
++            }
++        }
++        uses.into_boxed_slice()
++    }
++}
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index bce2fdda..505771f8 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -308,6 +308,16 @@ impl Group {
+                 )?
+             };
+             let dictionary = Arc::new(Dictionary {
++                starts: if joint
++                    && pipeline == Transform::NORMALIZE
++                    && crate::views::NORMALIZE_NONEMPTY
++                    && build_targets
++                    && index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN
++                {
++                    super::Start::build(source, layout)
++                } else {
++                    Box::default()
++                },
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index d66b1779..72ae417d 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -1,6 +1,7 @@
+ mod anchors;
+ mod dispatch;
+ mod facts;
++mod frontier;
+ mod group;
+ mod input;
+ mod masked;
+@@ -10,6 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
++pub(crate) use frontier::{Check, Owner, Start};
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+ pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
+@@ -109,6 +111,7 @@ pub(crate) struct Dictionary {
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
++    pub starts: Box<[Start]>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
+     pub uncounted: bool,
+diff --git a/matcher_rs/src/query/frontier.rs b/matcher_rs/src/query/frontier.rs
+new file mode 100644
+index 00000000..baa85335
+--- /dev/null
++++ b/matcher_rs/src/query/frontier.rs
+@@ -0,0 +1,158 @@
++//! Every satisfying rule starts at a verified positive occurrence. A
++//! complete search for one remaining condition can settle such a rule.
++use super::Scratch;
++use crate::{
++    Match,
++    compiler::{Check, Group, Owner, Scope, Start},
++    syntax::{UNCONDITIONAL, boundary},
++    views::{Projected, Transform},
++};
++use std::ops::ControlFlow;
++
++#[derive(Clone, Copy)]
++struct Candidate<'a> {
++    owner: &'a Owner,
++    start: usize,
++    end: usize,
++    offset: usize,
++    raw: bool,
++}
++
++impl Candidate<'_> {
++    fn key(&self) -> (usize, usize, usize) {
++        (self.start, self.end, self.offset)
++    }
++
++    fn resolve(self, text: &str, view: &Projected<'_>) -> Option<Match> {
++        let mut end = self.end;
++        let check = self.owner.check;
++        if !matches!(check, Check::Complete) {
++            let hay = if self.raw { text } else { &view.text };
++            let needle = self.owner.word.as_bytes();
++            let from = if matches!(check, Check::Repeat) {
++                self.offset + 1
++            } else {
++                0
++            };
++            let found = memchr::memmem::find(&hay.as_bytes()[from..], needle);
++            if matches!(check, Check::Veto) {
++                if found.is_some() {
++                    return None;
++                }
++            } else {
++                let at = from + found?;
++                let span = at..at + needle.len();
++                end = end.max(if self.raw {
++                    span.end
++                } else {
++                    view.original(span).end
++                });
++            }
++        }
++        Some(Match {
++            id: self.owner.id,
++            start: self.start,
++            end,
++        })
++    }
++}
++
++impl Group {
++    #[inline(never)]
++    pub(super) fn check_starts(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
++        // Unlike the ASCII-folded scanner, secondary searches require an
++        // exact view, including lowercasing on an otherwise unchanged input.
++        let buffer = &mut scratch.projection;
++        let view = Projected::aligned(text, None, buffer)
++            .unwrap_or_else(|| Transform::NORMALIZE.projected_with(text, buffer));
++        let hit = self.resolve_starts(text, &view);
++        view.recycle(buffer);
++        hit
++    }
++
++    fn resolve_starts(&self, text: &str, view: &Projected<'_>) -> Option<Match> {
++        let flat = &*view.text;
++        let prefix = &flat[..flat.floor_char_boundary(256)];
++        let cutoff = prefix.len().checked_sub(self.index.max_pattern_len())?;
++        // A hit beyond the prefix can still map to an earlier source
++        // boundary inside an expansion. Reject ties at this lower bound.
++        let mut limit = view.original(cutoff..prefix.len()).start;
++        let mut items = [None::<Candidate<'_>>; 4];
++        let mut count = 0;
++        let _ = self.independent_evidence(prefix, false, |pattern, span| {
++            let source = view.original(span.clone());
++            if source.start < limit {
++                for target in &*self.targets[pattern] {
++                    let action = &self.starts[target.fact];
++                    if matches!(action, Start::Negative) {
++                        continue;
++                    }
++                    let raw = target.scope == Scope::Raw;
++                    let (hay, range) = if raw {
++                        let word = self
++                            .raw_words
++                            .get(pattern)
++                            .and_then(|w| w.as_deref())
++                            .unwrap_or(&flat[span.clone()]);
++                        if &text[source.clone()] != word {
++                            continue;
++                        }
++                        (text, &source)
++                    } else {
++                        (flat, &span)
++                    };
++                    if target.guard != UNCONDITIONAL
++                        && target.guard & boundary::class(hay, range) == 0
++                    {
++                        continue;
++                    }
++                    let Start::Unique(owner) = action else {
++                        limit = source.start;
++                        break;
++                    };
++                    let candidate = Candidate {
++                        owner,
++                        start: source.start,
++                        end: source.end,
++                        offset: range.start,
++                        raw,
++                    };
++                    if let Some(previous) = items[..count]
++                        .iter_mut()
++                        .flatten()
++                        .find(|p| p.owner.id == owner.id)
++                    {
++                        if candidate.key() < previous.key() {
++                            *previous = candidate;
++                        }
++                    } else if count < items.len() {
++                        items[count] = Some(candidate);
++                        count += 1;
++                    } else {
++                        let last = items.iter_mut().flatten().max_by_key(|p| p.start).unwrap();
++                        if candidate.start < last.start {
++                            limit = limit.min(last.start);
++                            *last = candidate;
++                        } else {
++                            limit = candidate.start;
++                        }
++                    }
++                }
++            }
++            ControlFlow::<()>::Continue(())
++        });
++        let mut best: Option<Match> = None;
++        items[..count].sort_unstable_by_key(|p| p.unwrap().start);
++        for c in items[..count].iter().flatten() {
++            if c.start >= limit || best.is_some_and(|m| c.start > m.start) {
++                break;
++            }
++            if let Some(hit) = c.resolve(text, view)
++                && best.is_none_or(|m| (hit.end, hit.id) < (m.end, m.id))
++            {
++                best = Some(hit);
++            }
++        }
++        best
++    }
++}
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 750560ec..35163619 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -2,6 +2,7 @@
+ mod anchors;
+ pub(crate) mod batch;
+ mod evaluate;
++mod frontier;
+ mod literals;
+ mod position;
+ mod scratch;
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 78a95493..85e59b71 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -642,6 +642,14 @@ impl Compiled {
+ 
+     pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
+         let rules = self.general_rules();
++        if text.len() >= crate::search::MIN_BLOCK_BYTES
++            && let Some(group) = self.joint_fold().or_else(|| self.remapped())
++            && !group.starts.is_empty()
++            && !(group.requires_non_ascii && text.is_ascii())
++            && let Some(hit) = group.check_starts(text, scratch)
++        {
++            return Some(hit);
++        }
+         // Every proof spans at least one occurrence. The earliest occurrence
+         // already wins if its first subscriber is unconditional. Equal spans
+         // share one pattern and subscribers follow ascending rule ID order.

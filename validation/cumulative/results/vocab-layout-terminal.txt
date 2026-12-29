@@ -1,0 +1,14 @@
+up vocab-layout +13.91% +13.85% external/ru-short-head2048/find_all_into
+up vocab-layout +15.23% +15.13% external/el-short-head2048/find_all_into
+
+vocab-layout                     fix APIs      CPU     wall  low high
+single                            60  120  -10.33%  -10.33%   58    2
+single family head2048            15   30   -5.35%   -5.28%    9    2
+single family head256             15   30  -12.17%  -12.11%   18    0
+single family tail2048            15   30   -8.62%   -8.64%   13    0
+single family tail256             15   30  -14.91%  -14.99%   18    0
+single find_all_into              60   60   -8.36%   -8.30%   18    2
+single is_match                   60   60  -12.27%  -12.31%   40    0
+single length long                20   40  -12.03%  -12.06%   22    0
+single length medium              20   40  -10.16%  -10.02%   17    0
+single length short               20   40   -8.79%   -8.87%   19    2

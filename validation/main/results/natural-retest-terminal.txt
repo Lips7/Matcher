@@ -1,0 +1,25 @@
+up natural-retest +7.75% +7.72% external/ar-medium-head128/match_ids_into
+up natural-retest +12.61% +12.88% external/ar-medium-tail128/match_ids_into
+up natural-retest +5.42% +5.34% external/ar-long-head128/find
+up natural-retest +13.89% +13.16% external/he-medium-tail128/find
+up natural-retest +25.43% +25.39% external/he-long-tail128/find_all_into
+up natural-retest +8.48% +6.09% external/ar-long-head128/find_all_into
+up natural-retest +8.63% +8.68% external/ar-long-tail128/is_match
+up natural-retest +4.58% +4.71% external/hi-long-head128/find_all_into
+up natural-retest +18.40% +18.15% external/ar-long-tail128/find_all_into
+up natural-retest +24.64% +23.53% external/he-long-tail128/match_ids_into
+up natural-retest +7.39% +7.03% external/ar-long-head128/match_ids_into
+up natural-retest +13.27% +13.37% external/ar-long-tail128/match_ids_into
+up natural-retest +18.68% +18.69% external/ar-long-tail128/find
+up natural-retest +8.36% +8.43% external/he-long-head128/match_ids_into
+
+natural-retest                   fix APIs      CPU     wall  low high
+single                            32  128   +1.77%   +1.81%    0   14
+single family head128             16   64   +0.81%   +0.68%    0    6
+single family tail128             16   64   +2.74%   +2.96%    0    8
+single find                       32   32   +1.28%   +1.44%    0    3
+single find_all_into              32   32   +2.35%   +2.29%    0    4
+single is_match                   32   32   +0.90%   +0.83%    0    1
+single length long                16   64   +2.18%   +2.28%    0   11
+single length medium              16   64   +1.36%   +1.35%    0    3
+single match_ids_into             32   32   +2.56%   +2.70%    0    6

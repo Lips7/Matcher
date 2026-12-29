@@ -1,0 +1,12 @@
+up raw-short-all-current +7.05% +6.67% external/es-short-case24/batch_find_all
+up raw-short-all-current +21.26% +21.20% external/pt-short-case512/batch_find
+
+raw-short-all-current            fix APIs      CPU     wall  low high
+batch                             33   99   +1.10%   +1.06%    1    2
+batch batch_find                  33   33   +1.06%   +1.00%    1    1
+batch batch_find_all              33   33   +0.83%   +0.79%    0    1
+batch batch_match_ids             33   33   +1.41%   +1.40%    0    0
+batch family case128              11   33   +0.47%   +0.40%    0    0
+batch family case24               11   33   +1.63%   +1.65%    1    1
+batch family case512              11   33   +1.19%   +1.14%    0    1
+batch length short                33   99   +1.10%   +1.06%    1    2

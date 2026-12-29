@@ -1,0 +1,8 @@
+
+gaps-focus-current               fix APIs      CPU     wall  low high
+batch                              1    3   +0.08%   -0.38%    0    0
+batch batch_find                   1    1   -1.49%   -1.57%    0    0
+batch batch_find_all               1    1   +0.37%   +0.29%    0    0
+batch batch_match_ids              1    1   +1.38%   +0.15%    0    0
+batch family case512               1    3   +0.08%   -0.38%    0    0
+batch length 128                   1    3   +0.08%   -0.38%    0    0

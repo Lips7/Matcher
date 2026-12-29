@@ -1,0 +1,34 @@
+up natural-retest +8.48% +8.50% external/he-long-head128/is_match
+up natural-retest +13.72% +14.59% external/ar-medium-head128/match_ids_into
+up natural-retest +25.59% +25.35% external/ar-medium-tail128/match_ids_into
+up natural-retest +35.14% +35.39% external/he-medium-tail128/find
+up natural-retest +34.85% +35.16% external/he-long-tail128/find_all_into
+up natural-retest +29.97% +30.16% external/ar-medium-tail128/find_all_into
+up natural-retest +29.76% +32.31% external/he-long-tail128/find
+up natural-retest +45.07% +44.97% external/he-medium-tail128/find_all_into
+up natural-retest +33.38% +60.63% external/ar-long-tail128/is_match
+up natural-retest +15.32% +16.80% external/he-long-head128/find_all_into
+up natural-retest +33.43% +33.97% external/ar-long-tail128/find_all_into
+up natural-retest +28.66% +28.26% external/he-long-tail128/match_ids_into
+up natural-retest +28.19% +28.10% external/he-medium-tail128/match_ids_into
+up natural-retest +8.13% +8.16% external/ar-medium-head128/is_match
+up natural-retest +26.21% +26.31% external/ar-medium-tail128/is_match
+up natural-retest +7.92% +7.02% external/he-medium-head128/find
+up natural-retest +26.95% +23.83% external/ar-long-tail128/match_ids_into
+up natural-retest +22.89% +22.85% external/he-long-tail128/is_match
+up natural-retest +25.33% +25.34% external/ar-long-tail128/find
+up natural-retest +13.81% +14.05% external/ar-medium-head128/find
+up natural-retest +6.72% +6.78% external/he-medium-head128/match_ids_into
+up natural-retest +12.97% +12.92% external/he-long-head128/match_ids_into
+up natural-retest +8.82% +8.86% external/he-long-head128/find
+
+natural-retest                   fix APIs      CPU     wall  low high
+single                            32  128   +3.22%   +3.20%    2   23
+single family head128             16   64   +1.54%   +1.68%    0    9
+single family tail128             16   64   +4.94%   +4.75%    2   14
+single find                       32   32   +3.67%   +3.63%    0    6
+single find_all_into              32   32   +3.80%   +3.88%    0    5
+single is_match                   32   32   +1.52%   +2.43%    2    5
+single length long                16   64   +4.06%   +3.76%    2   12
+single length medium              16   64   +2.40%   +2.65%    0   11
+single match_ids_into             32   32   +3.93%   +2.88%    0    7

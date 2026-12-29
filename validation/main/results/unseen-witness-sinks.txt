@@ -1,0 +1,19 @@
+up unseen-witness +7.66% +12.05% external/hy-medium-rank0n192/batch_is_match
+
+unseen-witness                   fix APIs      CPU     wall  low high
+batch                             45   90   -5.04%   -5.30%   27    1
+batch batch_find                  45   45  -11.17%  -11.41%   26    0
+batch batch_is_match              45   45   +1.52%   +1.23%    1    1
+batch family rank0n192            24   48   -4.92%   -5.00%   16    1
+batch family rank512n1024         21   42   -5.18%   -5.65%   11    0
+batch length long                 15   30   -4.22%   -4.54%    9    0
+batch length medium               15   30   -4.55%   -4.41%    8    1
+batch length short                15   30   -6.33%   -6.94%   10    0
+single                            45   90   -5.38%   -5.08%   27    0
+single family rank0n192           24   48   -5.92%   -5.40%   17    0
+single family rank512n1024        21   42   -4.75%   -4.71%   10    0
+single find                       45   45  -10.77%  -10.71%   26    0
+single is_match                   45   45   +0.33%   +0.91%    1    0
+single length long                15   30   -5.24%   -5.57%   10    0
+single length medium              15   30   -5.48%   -5.28%    9    0
+single length short               15   30   -5.41%   -4.37%    8    0

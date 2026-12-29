@@ -1,0 +1,12 @@
+external/ru-long-case512/find
+external/de-long-case128/find
+external/el-long-case24/find
+external/ru-long-case24/find
+external/en-long-case512/find
+external/ru-long-case128/find
+external/de-long-case24/find
+external/en-long-case24/find
+external/el-long-case128/find
+external/el-long-case512/find
+external/de-long-case512/find
+external/en-long-case128/find

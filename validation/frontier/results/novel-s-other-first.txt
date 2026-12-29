@@ -1,0 +1,15 @@
+up novel-s-other +7.37% +8.49% external/en-long-case24/find_all_into
+up novel-s-other +8.46% +8.64% external/el-long-case24/find_all_into
+up novel-s-other +12.64% +13.69% external/ru-long-case24/match_ids_into
+
+novel-s-other                    fix APIs      CPU     wall  low high
+single                            12   36   +1.83%   +1.52%    0    3
+single family case128              4   12   +1.41%   +1.29%    0    0
+single family case24               4   12   +3.96%   +3.27%    0    3
+single family case512              4   12   +0.15%   +0.02%    0    0
+single find_all_into              12   12   +2.71%   +2.35%    0    2
+single is_match                   12   12   +0.62%   +0.07%    0    0
+single length long                12   36   +1.83%   +1.52%    0    3
+single match_ids_into             12   12   +2.17%   +2.14%    0    1
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+first               single  12   36  +1.83%  +1.52%  +1.73%  +1.59%  +1.74%  +1.59%   0   3 20.5% external/de-long-case512

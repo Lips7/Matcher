@@ -1,0 +1,804 @@
+diff --git a/matcher_rs/src/compiler/frontier.rs b/matcher_rs/src/compiler/frontier.rs
+new file mode 100644
+index 00000000..671d0a61
+--- /dev/null
++++ b/matcher_rs/src/compiler/frontier.rs
+@@ -0,0 +1,111 @@
++//! Reverse positive uses for proving a first range from its earliest term.
++use super::{RuleInput, facts::Layout};
++use crate::{RuleId, syntax::UNCONDITIONAL};
++
++#[derive(Clone, Copy)]
++pub(crate) enum Check {
++    Complete,
++    Repeat,
++    Required,
++    Veto,
++}
++
++pub(crate) struct Owner {
++    pub id: RuleId,
++    pub check: Check,
++    offset: u32,
++    length: u8,
++}
++
++pub(crate) enum Start {
++    Negative,
++    Unresolved,
++    Unique(Owner),
++}
++
++pub(crate) struct Starts {
++    pub actions: Box<[Start]>,
++    words: Box<[u8]>,
++}
++
++impl Starts {
++    pub fn word(&self, owner: &Owner) -> &[u8] {
++        let at = owner.offset as usize;
++        &self.words[at..at + usize::from(owner.length)]
++    }
++
++    pub(super) fn build(source: &RuleInput<'_>, layout: &Layout) -> Option<Box<Self>> {
++        // Intern secondary spellings by fact. Each scope keeps its exact bytes.
++        let facts = layout.terms.iter().copied().max()?.checked_add(1)?;
++        let mut offsets = vec![None; facts];
++        let mut words = Vec::new();
++        let mut uses: Vec<_> = (0..facts).map(|_| Start::Negative).collect();
++        for (rule, &terms) in source.rules.iter().zip(source.parsed) {
++            for (i, s) in terms[..rule.positive].iter().enumerate() {
++                let slot = &mut uses[layout.terms[rule.term_start + i]];
++                if !matches!(slot, Start::Negative) {
++                    *slot = Start::Unresolved;
++                    continue;
++                }
++                let (check, word) = if terms.len() == 1 && s.threshold == 1 {
++                    (Check::Complete, "")
++                } else if terms.len() == 1
++                    && s.threshold == 2
++                    && let [a] = &*s.alternatives
++                    && a.guard == UNCONDITIONAL
++                {
++                    (Check::Repeat, a.literal.as_ref())
++                } else if terms.len() == 2
++                    && s.threshold == 1
++                    && terms[1 - i].threshold == 1
++                    && let [other] = &*terms[1 - i].alternatives
++                    && other.guard == UNCONDITIONAL
++                {
++                    (
++                        if terms[1 - i].negative {
++                            Check::Veto
++                        } else {
++                            Check::Required
++                        },
++                        other.literal.as_ref(),
++                    )
++                } else {
++                    *slot = Start::Unresolved;
++                    continue;
++                };
++                let offset = if word.is_empty() {
++                    0
++                } else {
++                    let other = if terms.len() == 1 { 0 } else { 1 - i };
++                    let fact = layout.terms[rule.term_start + other];
++                    let next = u32::try_from(words.len()).ok()?;
++                    *offsets[fact].get_or_insert_with(|| {
++                        words.extend_from_slice(word.as_bytes());
++                        next
++                    })
++                };
++                *slot = Start::Unique(Owner {
++                    id: rule.id(),
++                    check,
++                    offset,
++                    length: u8::try_from(word.len()).ok()?,
++                });
++            }
++        }
++        // A shared or unresolved start blocks all later candidates.
++        // Prefer the general scan when more than one in four positive
++        // uses would prevent this four-rule shortcut.
++        let unique = uses
++            .iter()
++            .filter(|x| matches!(x, Start::Unique(_)))
++            .count();
++        let positives = source.rules.iter().map(|r| r.positive).sum::<usize>();
++        if positives - unique > positives / 4 {
++            return None;
++        }
++        Some(Box::new(Self {
++            actions: uses.into_boxed_slice(),
++            words: words.into_boxed_slice(),
++        }))
++    }
++}
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index bce2fdda..d2d82f73 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -308,6 +308,16 @@ impl Group {
+                 )?
+             };
+             let dictionary = Arc::new(Dictionary {
++                starts: if joint
++                    && pipeline == Transform::NORMALIZE
++                    && crate::views::NORMALIZE_NONEMPTY
++                    && build_targets
++                    && index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN
++                {
++                    super::Starts::build(source, layout)
++                } else {
++                    None
++                },
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index d66b1779..cc39b4c7 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -1,6 +1,7 @@
+ mod anchors;
+ mod dispatch;
+ mod facts;
++mod frontier;
+ mod group;
+ mod input;
+ mod masked;
+@@ -10,6 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
++pub(crate) use frontier::{Check, Owner, Start, Starts};
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+ pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
+@@ -109,6 +111,7 @@ pub(crate) struct Dictionary {
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
++    pub starts: Option<Box<Starts>>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
+     pub uncounted: bool,
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 0096cf5e..d3e11e6d 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -2,7 +2,7 @@ use crate::{
+     Match, RuleId,
+     compiler::{Compiled, Group, Scope},
+     query::{LITERAL_BITS, Seen},
+-    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES},
++    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES, RowEvidence},
+ };
+ 
+ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
+@@ -83,8 +83,9 @@ impl Compiled {
+         })?;
+         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+             || group.quads.is_some()
+-            // Keep saturation of shared high-fanout spellings.
+-            || !group.limits.is_empty()
++            // A folded hit can fail a raw spelling check. It cannot
++            // retire all subscribers of the folded key at once.
++            || (group.ascii_folded && !group.limits.is_empty())
+         {
+             return None;
+         }
+@@ -121,40 +122,46 @@ impl Compiled {
+                 return fallback(text, slot);
+             };
+             super::SCRATCH.with_borrow_mut(|scratch| {
+-                scratch.begin_terms(0);
+                 if POS {
+                     scratch.ranges.clear();
+-                    scratch.positions.clear();
+                 } else {
+                     scratch.ids.clear();
+                 }
+-                row.visit(|pattern, span| {
+-                    let mut raw = None;
+-                    let _ = group.dispatch(text, pattern, &span, |target| {
+-                        if group.ascii_folded
+-                            && target.scope == Scope::Raw
+-                            && !*raw.get_or_insert_with(|| {
+-                                if let Some(Some(word)) = group.raw_words.get(pattern) {
+-                                    text[span.clone()] == **word
+-                                } else {
+-                                    !text.as_bytes()[span.clone()]
+-                                        .iter()
+-                                        .any(u8::is_ascii_uppercase)
+-                                }
+-                            })
+-                        {
+-                            return std::ops::ControlFlow::Continue(());
+-                        }
+-                        if POS {
+-                            scratch.record_position(target, &span);
+-                        } else if target.threshold == 1
+-                            || scratch.count(target.fact, target.threshold)
+-                        {
+-                            scratch.ids.notify(self, target.fact, false)?;
+-                        }
+-                        std::ops::ControlFlow::Continue(())
++                if !group.limits.is_empty() {
++                    self.shared_proofs::<POS>(group, text, row, scratch);
++                } else {
++                    scratch.begin_terms(0);
++                    if POS {
++                        scratch.positions.clear();
++                    }
++                    let _ = row.visit(|pattern, span| {
++                        let mut raw = None;
++                        group.dispatch(text, pattern, &span, |target| {
++                            if group.ascii_folded
++                                && target.scope == Scope::Raw
++                                && !*raw.get_or_insert_with(|| {
++                                    if let Some(Some(word)) = group.raw_words.get(pattern) {
++                                        text[span.clone()] == **word
++                                    } else {
++                                        !text.as_bytes()[span.clone()]
++                                            .iter()
++                                            .any(u8::is_ascii_uppercase)
++                                    }
++                                })
++                            {
++                                return std::ops::ControlFlow::Continue(());
++                            }
++                            if POS {
++                                scratch.record_position(target, &span);
++                            } else if target.threshold == 1
++                                || scratch.count(target.fact, target.threshold)
++                            {
++                                scratch.ids.notify(self, target.fact, false)?;
++                            }
++                            std::ops::ControlFlow::Continue(())
++                        })
+                     });
+-                });
++                }
+                 if POS {
+                     scratch.finish_positions();
+                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
+@@ -167,6 +174,33 @@ impl Compiled {
+             });
+         });
+     }
++
++    // A raw dictionary with shared spellings can reuse the exact
++    // single-view consumers, including the positional proof horizon.
++    #[inline(never)]
++    fn shared_proofs<const POS: bool>(
++        &self,
++        group: &Group,
++        text: &str,
++        row: RowEvidence<'_>,
++        scratch: &mut super::Scratch,
++    ) {
++        debug_assert!(!group.ascii_folded);
++        if POS {
++            let _ = row.visit(scratch.position_hits(
++                group,
++                text,
++                text.len(),
++                self.direct_proofs(),
++                false,
++                std::convert::identity,
++            ));
++        } else {
++            debug_assert!(group.presence_only);
++            let mut present = self.presence_hits(group, scratch, false);
++            let _ = row.visit(|pattern, _| present(pattern));
++        }
++    }
+ }
+ 
+ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+@@ -252,9 +286,12 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+-        // Small rule masks can settle all IDs on an early prefix.
++        // Small masks can settle IDs on an early prefix. Shared
++        // counted or guarded IDs still need the ordinary route checks.
+         if let Some(plan) = compiled.proof_rows(texts)
+-            && (POS || plan.0.local_masks().is_none())
++            && (POS
++                || (plan.0.local_masks().is_none()
++                    && (plan.0.limits.is_empty() || plan.0.presence_only)))
+         {
+             for row in &mut *output {
+                 row.clear();
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index c72d50b2..ea70a51e 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -218,15 +218,27 @@ impl Compiled {
+         scratch: &mut Scratch,
+         witness: bool,
+     ) -> ControlFlow<usize> {
++        group
++            .index
++            .group_ids(view, witness, self.presence_hits(group, scratch, witness))
++    }
++
++    pub(super) fn presence_hits<'a>(
++        &'a self,
++        group: &'a Group,
++        scratch: &'a mut Scratch,
++        witness: bool,
++    ) -> impl FnMut(usize) -> ControlFlow<usize> + 'a {
++        let ids = &mut scratch.ids;
+         let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
+-        group.index.group_ids(view, witness, |pattern| {
++        move |pattern| {
+             if seen.insert(pattern) {
+                 for entry in &*group.targets[pattern] {
+-                    scratch.ids.notify(self, entry.fact, witness)?;
++                    ids.notify(self, entry.fact, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+-        })
++        }
+     }
+ 
+     fn expression_ids(
+diff --git a/matcher_rs/src/query/frontier.rs b/matcher_rs/src/query/frontier.rs
+new file mode 100644
+index 00000000..7c08e5f7
+--- /dev/null
++++ b/matcher_rs/src/query/frontier.rs
+@@ -0,0 +1,223 @@
++//! Every satisfying rule starts at a verified positive occurrence. A
++//! complete search for one remaining condition can settle such a rule.
++use super::Scratch;
++use crate::{
++    Match,
++    compiler::{Check, Group, Owner, Scope, Start, Starts},
++    syntax::{UNCONDITIONAL, boundary},
++    views::{Projected, ProjectionBuffer, Transform},
++};
++use std::ops::ControlFlow;
++
++#[derive(Clone, Copy)]
++struct Candidate<'a> {
++    owner: &'a Owner,
++    start: usize,
++    end: usize,
++    offset: usize,
++    raw: bool,
++}
++
++impl Candidate<'_> {
++    fn key(&self) -> (usize, usize, usize) {
++        (self.start, self.end, self.offset)
++    }
++
++    fn resolve(self, plan: &Starts, text: &str, view: &Projected<'_>) -> Option<Match> {
++        let mut end = self.end;
++        let check = self.owner.check;
++        if !matches!(check, Check::Complete) {
++            let hay = if self.raw { text } else { &view.text };
++            let needle = plan.word(self.owner);
++            let from = if matches!(check, Check::Repeat) {
++                self.offset + 1
++            } else {
++                0
++            };
++            let found = memchr::memmem::find(&hay.as_bytes()[from..], needle);
++            if matches!(check, Check::Veto) {
++                if found.is_some() {
++                    return None;
++                }
++            } else {
++                let at = from + found?;
++                let span = at..at + needle.len();
++                end = end.max(if self.raw {
++                    span.end
++                } else {
++                    view.original(span).end
++                });
++            }
++        }
++        Some(Match {
++            id: self.owner.id,
++            start: self.start,
++            end,
++        })
++    }
++}
++
++impl Group {
++    #[inline(never)]
++    pub(super) fn check_starts(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
++        // Unlike the ASCII-folded scanner, secondary searches require an
++        // exact view, including lowercasing on an otherwise unchanged input.
++        let buffer = &mut scratch.projection;
++        let head = &text[..text.floor_char_boundary(128)];
++        let borrowed = self
++            .normalization_check
++            .filter(|&bits| !crate::views::may_change(head, bits));
++        let mut view = if borrowed.is_some() {
++            Transform::NONE.projected_with(head, buffer)
++        } else {
++            Projected::aligned(head, None, buffer)
++                .unwrap_or_else(|| Transform::NORMALIZE.projected_with(head, buffer))
++        };
++        let hit = self.resolve_starts(text, head.len(), borrowed, &mut view, buffer);
++        view.recycle(buffer);
++        hit
++    }
++
++    fn resolve_starts<'a>(
++        &self,
++        text: &'a str,
++        head_len: usize,
++        borrowed: Option<u16>,
++        view: &mut Projected<'a>,
++        buffer: &mut ProjectionBuffer,
++    ) -> Option<Match> {
++        let plan = self.starts.as_deref()?;
++        let prefix = &*view.text;
++        let cutoff = prefix.len().checked_sub(self.index.max_pattern_len())?;
++        // A hit beyond the prefix can still map to an earlier source
++        // boundary inside an expansion. Reject ties at this lower bound.
++        let mut limit = view.original(cutoff..prefix.len()).start;
++        let mut items = [None::<Candidate<'_>>; 4];
++        let mut count = 0;
++        let _ = self.independent_evidence(prefix, false, |pattern, span| {
++            let source = view.original(span.clone());
++            if source.start < limit {
++                for target in &*self.targets[pattern] {
++                    let action = &plan.actions[target.fact];
++                    if matches!(action, Start::Negative) {
++                        continue;
++                    }
++                    let raw = target.scope == Scope::Raw;
++                    let (hay, range) = if raw {
++                        let word = self
++                            .raw_words
++                            .get(pattern)
++                            .and_then(|w| w.as_deref())
++                            .unwrap_or(&prefix[span.clone()]);
++                        if &text[source.clone()] != word {
++                            continue;
++                        }
++                        (text, &source)
++                    } else {
++                        (prefix, &span)
++                    };
++                    if target.guard != UNCONDITIONAL
++                        && target.guard & boundary::class(hay, range) == 0
++                    {
++                        continue;
++                    }
++                    let Start::Unique(owner) = action else {
++                        limit = source.start;
++                        break;
++                    };
++                    let candidate = Candidate {
++                        owner,
++                        start: source.start,
++                        end: source.end,
++                        offset: range.start,
++                        raw,
++                    };
++                    if let Some(previous) = items[..count]
++                        .iter_mut()
++                        .flatten()
++                        .find(|p| p.owner.id == owner.id)
++                    {
++                        if candidate.key() < previous.key() {
++                            *previous = candidate;
++                        }
++                    } else if count < items.len() {
++                        items[count] = Some(candidate);
++                        count += 1;
++                    } else {
++                        let last = items.iter_mut().flatten().max_by_key(|p| p.start).unwrap();
++                        if candidate.start < last.start {
++                            limit = limit.min(last.start);
++                            *last = candidate;
++                        } else {
++                            limit = candidate.start;
++                        }
++                    }
++                }
++            }
++            ControlFlow::<()>::Continue(())
++        });
++        // A lone incomplete conjunction would pay for a second full
++        // search before returning to the main scanner. Its other term
++        // can still be confirmed locally. No competing start gets lost.
++        if count == 1
++            && let Some(c) = items[0]
++            && matches!(c.owner.check, Check::Required)
++        {
++            return if c.start < limit {
++                c.resolve(plan, &text[..head_len], view)
++            } else {
++                None
++            };
++        }
++        // A sequence of unrelated vetoes can each demand a full pass.
++        // Keep the single scan when no other kind of proof competes.
++        if count > 1
++            && items[..count]
++                .iter()
++                .flatten()
++                .all(|c| matches!(c.owner.check, Check::Veto))
++        {
++            return None;
++        }
++        let mut extended = false;
++        let mut best: Option<Match> = None;
++        items[..count].sort_unstable_by_key(|p| p.unwrap().start);
++        for c in items[..count].iter().flatten() {
++            if c.start >= limit || best.is_some_and(|m| c.start > m.start) {
++                break;
++            }
++            // A raw probe needs only the source. Normalize the suffix
++            // once if a transformed condition is still missing.
++            if !extended && !c.raw && !matches!(c.owner.check, Check::Complete) {
++                // If ASCII-only replacements cannot contribute or change
++                // any transformed guard, the borrowed prefix and suffix
++                // keep the original byte coordinates. Otherwise preserve
++                // the prefix coordinates by resuming only on the suffix.
++                if let Some(bits) = borrowed {
++                    if crate::views::may_change(&text[head_len..], bits) {
++                        view.resume_one_stage(Transform::NORMALIZE, text, head_len);
++                    } else {
++                        *view = Transform::NONE.projected_with(text, buffer);
++                    }
++                } else if !text.is_ascii()
++                    && let Some(aligned) = Projected::aligned(text, None, buffer)
++                {
++                    std::mem::replace(view, aligned).recycle(buffer);
++                } else {
++                    view.resume_one_stage(Transform::NORMALIZE, text, head_len);
++                }
++                extended = true;
++            }
++            if let Some(hit) = c.resolve(plan, text, view)
++                && best.is_none_or(|m| (hit.end, hit.id) < (m.end, m.id))
++            {
++                best = Some(hit);
++            }
++        }
++        best
++    }
++}
++
++#[cfg(test)]
++#[path = "../../tests/unit/query/frontier.rs"]
++mod tests;
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 750560ec..35163619 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -2,6 +2,7 @@
+ mod anchors;
+ pub(crate) mod batch;
+ mod evaluate;
++mod frontier;
+ mod literals;
+ mod position;
+ mod scratch;
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 78a95493..461d5c6b 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -642,6 +642,14 @@ impl Compiled {
+ 
+     pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
+         let rules = self.general_rules();
++        if text.len() >= 4 * crate::search::MAX_OVERLAP_PATTERN
++            && let Some(group) = self.joint_fold().or_else(|| self.remapped())
++            && group.starts.is_some()
++            && !(group.requires_non_ascii && text.is_ascii())
++            && let Some(hit) = group.check_starts(text, scratch)
++        {
++            return Some(hit);
++        }
+         // Every proof spans at least one occurrence. The earliest occurrence
+         // already wins if its first subscriber is unconditional. Equal spans
+         // share one pattern and subscribers follow ascending rule ID order.
+@@ -931,38 +939,81 @@ impl Compiled {
+         scratch: &mut Scratch,
+         veto: Option<&str>,
+     ) -> ControlFlow<()> {
+-        let facts = scratch.begin_group(group, text.len());
+-        scratch.positions.clear();
+         // The proof horizon is valid for end-ordered hits only.
+         let direct = (self.direct_proofs() && group.independent_starts(view.text()).is_none())
+             || veto.is_some();
+-        let mut remaining = group.distinct_conditions - usize::from(veto.is_some());
+         let mut resolve = pipeline.source_ranges(text);
+-        scratch.patterns.begin(0);
++        let scan = group.independent_evidence(
++            view.text(),
++            direct,
++            scratch.position_hits(
++                group,
++                view.text(),
++                text.len(),
++                direct,
++                veto.is_some(),
++                |span| view.original(span, &mut resolve),
++            ),
++        );
++        view.recycle(scratch);
++        if let ControlFlow::Break(pending) = scan
++            && let Some(needle) = veto
++        {
++            // Only a single raw, unguarded veto can be deferred. A negative
++            // hit settles it. At the positive horizon every earlier end has
++            // been checked, but a veto may still end at this same byte.
++            let Some(end) = pending else {
++                return ControlFlow::Break(());
++            };
++            let start = text.floor_char_boundary(end.saturating_sub(needle.len()));
++            if super::contains_veto(&text[start..], needle) {
++                return ControlFlow::Break(());
++            }
++        }
++        scratch.finish_positions();
++        ControlFlow::Continue(())
++    }
++}
++
++impl Scratch {
++    // Shared by a single view and a source-aligned raw batch row. A hit
++    // may count toward a route limit only if all its spellings are exact.
++    pub(super) fn position_hits<'a>(
++        &'a mut self,
++        group: &'a Group,
++        view: &'a str,
++        source_len: usize,
++        direct: bool,
++        veto: bool,
++        mut original: impl FnMut(Range<usize>) -> Range<usize> + 'a,
++    ) -> impl FnMut(usize, Range<usize>) -> ControlFlow<Option<usize>> + 'a {
++        let facts = self.begin_group(group, source_len);
++        self.positions.clear();
++        let mut remaining = group.distinct_conditions - usize::from(veto);
++        self.patterns.begin(0);
+         let mut stop_at = usize::MAX;
+-        let scan = group.independent_evidence(view.text(), direct, |pattern, span| {
++        move |pattern, span| {
+             if span.end >= stop_at {
+                 return ControlFlow::Break(Some(span.end));
+             }
+             // A fixed term's later occurrences cannot start earlier.
+             // Other alternatives can still improve an already met bound.
+-            if facts != 0 && scratch.saturated(group, pattern) {
++            if facts != 0 && self.saturated(group, pattern) {
+                 return ControlFlow::Continue(());
+             }
+             // A single unguarded target with threshold one needs no
+             // further source ranges from this pattern in this view.
+-            if group.first_hit_suffices(pattern) && !scratch.patterns.mark_growing(pattern) {
++            if group.first_hit_suffices(pattern) && !self.patterns.mark_growing(pattern) {
+                 return ControlFlow::Continue(());
+             }
+             // All accepted conditions for this hit have the same source span.
+             let mut source = None;
+-            group.dispatch(view.text(), pattern, &span, |segment| {
+-                if veto.is_some() && segment.negative {
++            group.dispatch(view, pattern, &span, |segment| {
++                if veto && segment.negative {
+                     return ControlFlow::Break(None);
+                 }
+-                let source =
+-                    source.get_or_insert_with(|| view.original(span.clone(), &mut resolve));
+-                let crossed = scratch.record_position(segment, source);
++                let source = source.get_or_insert_with(|| original(span.clone()));
++                let crossed = self.record_position(segment, source);
+                 if direct && crossed {
+                     remaining -= 1;
+                     if remaining == 0 {
+@@ -971,28 +1022,9 @@ impl Compiled {
+                 }
+                 ControlFlow::Continue(())
+             })
+-        });
+-        view.recycle(scratch);
+-        if let ControlFlow::Break(pending) = scan
+-            && let Some(needle) = veto
+-        {
+-            // Only a single raw, unguarded veto can be deferred. A negative
+-            // hit settles it. At the positive horizon every earlier end has
+-            // been checked, but a veto may still end at this same byte.
+-            let Some(end) = pending else {
+-                return ControlFlow::Break(());
+-            };
+-            let start = text.floor_char_boundary(end.saturating_sub(needle.len()));
+-            if super::contains_veto(&text[start..], needle) {
+-                return ControlFlow::Break(());
+-            }
+         }
+-        scratch.finish_positions();
+-        ControlFlow::Continue(())
+     }
+-}
+ 
+-impl Scratch {
+     pub(super) fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+         // At threshold one each occurrence is a complete
+         // interval. Counts above one cannot span views.
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index fe94970e..c65f0c2b 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -1,3 +1,5 @@
++use std::ops::{ControlFlow, Range};
++
+ use super::{
+     Dfa, Hit, Index, MIN_BLOCK_BYTES, Start,
+     dense::{Cursor, State},
+@@ -47,14 +49,18 @@ pub(crate) struct RowEvidence<'a> {
+ }
+ 
+ impl RowEvidence<'_> {
+-    pub(crate) fn visit(self, mut hit: impl FnMut(usize, std::ops::Range<usize>)) {
++    pub(crate) fn visit<B>(
++        self,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
+         let mut record = |state, end: usize| {
+             for pattern in self.dfa.outputs(state) {
+-                hit(pattern, end - self.dfa.pattern_len(pattern)..end);
++                hit(pattern, end - self.dfa.pattern_len(pattern)..end)?;
+             }
++            ControlFlow::Continue(())
+         };
+         for &(state, end) in self.ends {
+-            record(state, usize::from(end));
++            record(state, usize::from(end))?;
+         }
+         // A full buffer retired its lane immediately after the last
+         // saved state. Preserve crossing matches without rereading
+@@ -65,10 +71,11 @@ impl RowEvidence<'_> {
+             for (i, &byte) in self.text.as_bytes()[at..].iter().enumerate() {
+                 state = self.dfa.next_state(state, byte);
+                 if self.dfa.is_match(state) {
+-                    record(state, at + i + 1);
++                    record(state, at + i + 1)?;
+                 }
+             }
+         }
++        ControlFlow::Continue(())
+     }
+ }
+ 
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 8688b016..0ea3dd06 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -22,7 +22,7 @@ mod start;
+ mod window;
+ mod xor;
+ use backend::Backend;
+-pub(crate) use batch::{BatchAction, BatchDfa};
++pub(crate) use batch::{BatchAction, BatchDfa, RowEvidence};
+ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 37a24c9e..1dd8cdbc 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -135,7 +135,7 @@ impl Rows {
+         Some(Box::new(Self { cells, reports }))
+     }
+ 
+-    #[inline]
++    #[inline(never)]
+     fn walk<const S: bool, const ALIAS: bool, B>(
+         &self,
+         trie: &Trie<S>,

@@ -1,0 +1,14 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/next/probe/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 28.02s
+     Running unittests src/lib.rs (/workspace/scratch/opt-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 6 tests
+test query::frontier::tests::competing_starts_preserve_ties_and_unknown_owners ... ok
+test query::frontier::tests::earliest_positive_may_need_a_late_check_or_an_overlap ... ok
+test query::frontier::tests::expansion_ties_keep_both_views_and_the_first_alternative_end ... ok
+test query::frontier::tests::ignored_ascii_edits_keep_repeated_term_offsets_at_a_changed_tail ... ok
+test query::frontier::tests::late_longer_matches_and_projection_cuts_do_not_escape ... ok
+test query::frontier::tests::long_start_oracle ... ignored
+
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 278 filtered out; finished in 0.01s
+

@@ -1,0 +1,13 @@
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            30   30  -69.69%  -71.51%   25    0
+single family head128              5    5  -85.74%  -87.20%    5    0
+single family head2048             5    5  -86.27%  -87.60%    5    0
+single family head512              5    5  -83.62%  -85.25%    5    0
+single family tail128              5    5   -2.86%   -3.35%    1    0
+single family tail2048             5    5  -65.46%  -67.10%    5    0
+single family tail512              5    5  -28.01%  -28.17%    4    0
+single find                       30   30  -69.69%  -71.51%   25    0
+single length long                30   30  -69.69%  -71.51%   25    0
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+bound               single  30   30 -69.69% -71.51% -69.55% -72.28% -68.87% -71.53%  25   0  9.1% external/ar-long-head2048

@@ -1,0 +1,95 @@
+diff --git a/matcher_rs/benches/suite/external.rs b/matcher_rs/benches/suite/external.rs
+new file mode 100644
+index 0000000..97c3026
+--- /dev/null
++++ b/matcher_rs/benches/suite/external.rs
+@@ -0,0 +1,66 @@
++//! Opt-in validation on external/<case>. Files come from prepare.py outside this tree.
++
++use std::{env, fs, path::PathBuf};
++
++use matcher_rs::Transform;
++
++use super::{Dictionary, RuleKind, Runner, pinned, proof};
++
++pub(super) fn run(runner: &Runner, suite: &str) {
++    let root = PathBuf::from(env::var_os("MATCHER_BENCH_DATA").expect("set MATCHER_BENCH_DATA"))
++        .join(suite);
++    let read = |name: &str| {
++        let path = root.join(name);
++        fs::read_to_string(&path)
++            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()))
++    };
++    for line in read("index.tsv").lines() {
++        let fields: Vec<_> = line.split('\t').collect();
++        let [case, family, rows, size] = fields[..] else {
++            panic!("invalid external case: {line}");
++        };
++        if !runner.selected(suite, case) {
++            continue;
++        }
++        assert!(case.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
++        let (kind, transform) = match family {
++            "literal" => (RuleKind::Literal, Transform::NONE),
++            "normalize" => (RuleKind::Literal, Transform::NORMALIZE),
++            "expression" | "mixed" => (RuleKind::Expression, Transform::NONE),
++            _ => panic!("invalid rule family: {family}"),
++        };
++        let rules: Vec<_> = read(&format!("{case}.rules"))
++            .lines()
++            .enumerate()
++            .map(|(i, word)| {
++                let t = if family == "mixed" && i % 2 == 1 {
++                    Transform::NORMALIZE
++                } else {
++                    transform
++                };
++                (t, i as u32, word.to_owned())
++            })
++            .collect();
++        let text = read(&format!("{case}.docs"));
++        let docs: Vec<_> = text.lines().collect();
++        assert_eq!(rules.len(), size.parse::<usize>().unwrap());
++        assert_eq!(docs.len(), rows.parse::<usize>().unwrap());
++        assert!(!docs.is_empty() && !docs.contains(&""));
++
++        let (matcher, ns, digest) = runner.build_timed(Dictionary {
++            kind,
++            rules: &rules,
++        });
++        let stats = proof::validate(&matcher, &docs);
++        if env::var_os("MATCHER_EXTERNAL_REPORT").is_some() {
++            eprintln!(
++                "{}",
++                pinned::record(suite, case, docs.len(), &stats, digest)
++            );
++        }
++        let fingerprint = stats.comparison(digest);
++        runner.build_row(suite, case, ns, fingerprint);
++        runner.serial(suite, case, &matcher, &docs, fingerprint);
++        runner.batch(suite, case, &matcher, &docs, fingerprint);
++    }
++}
+diff --git a/matcher_rs/benches/suite/runner.rs b/matcher_rs/benches/suite/runner.rs
+index 057eb09..6a56f4b 100644
+--- a/matcher_rs/benches/suite/runner.rs
++++ b/matcher_rs/benches/suite/runner.rs
+@@ -8,6 +8,8 @@ pub(crate) mod corpus;
+ mod decisions;
+ #[path = "../common/dictionary.rs"]
+ pub(crate) mod dictionary;
++#[path = "external.rs"]
++mod external;
+ #[path = "../matrix/fixtures.rs"]
+ mod matrix;
+ #[path = "../corpus/pinned.rs"]
+@@ -529,6 +531,9 @@ pub fn run(
+     if let Some(suite @ ("varied" | "varied-holdout")) = runner.group() {
+         varied::run(&runner, suite);
+     }
++    if let Some(suite @ "external") = runner.group() {
++        external::run(&runner, suite);
++    }
+     if runner.includes("matrix") {
+         runner.matrix_cases();
+     }

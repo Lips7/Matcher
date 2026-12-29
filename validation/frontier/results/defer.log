@@ -1,0 +1,4 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/frontier/tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 10s
+1d36b15fb09cf2dc61ada7e90ecbdf45fd75781c4eaa685aa72930c1504365d7  /workspace/scratch/ongoing/frontier/profile-defer
+bf17ab4f4f8ddc96769d016192bde6221e9fc73087a279e2558e37635a9fd5f1  /workspace/scratch/batchlab/profile-on-release

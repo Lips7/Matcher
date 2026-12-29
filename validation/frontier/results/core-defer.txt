@@ -1,0 +1,16 @@
+
+core                             fix APIs      CPU     wall  low high
+single                            28   28   -0.36%   -0.39%    0    0
+single family clean                3    3   -3.15%   -3.29%    0    0
+single family frequent             3    3   +0.98%   +0.85%    0    0
+single family late                 3    3   -0.53%   -0.57%    0    0
+single family miss256              1    1   +1.25%   +1.24%    0    0
+single family miss32               1    1   +0.78%   +0.36%    0    0
+single family spread256            1    1   +1.67%   +1.40%    0    0
+single find                       28   28   -0.36%   -0.39%    0    0
+single length long                 9    9   -0.92%   -1.02%    0    0
+single length medium               3    3   +1.23%   +1.00%    0    0
+single suite varied                8    8   +0.24%   +0.24%    0    0
+single suite varied-holdout        8    8   -0.93%   -0.81%    0    0
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+defer               single  28   28  -0.36%  -0.39%  +0.02%  -0.04%  +0.08%  +0.04%   0   0 22.0% external/mixed-long-clean

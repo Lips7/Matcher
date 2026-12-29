@@ -1,0 +1,16 @@
+
+unseen-earliest                  fix APIs      CPU     wall  low high
+batch                             45   45   -9.79%   -9.76%   37    0
+batch batch_find                  45   45   -9.79%   -9.76%   37    0
+batch family rank0n192            24   24  -11.81%  -11.94%   21    0
+batch family rank512n1024         21   21   -7.42%   -7.21%   16    0
+batch length long                 15   15  -10.28%  -10.33%   14    0
+batch length medium               15   15  -10.31%  -10.16%   12    0
+batch length short                15   15   -8.77%   -8.80%   11    0
+single                            45   45   -9.44%   -9.52%   36    0
+single family rank0n192           24   24  -11.00%  -11.07%   19    0
+single family rank512n1024        21   21   -7.62%   -7.70%   17    0
+single find                       45   45   -9.44%   -9.52%   36    0
+single length long                15   15   -9.13%   -9.26%   12    0
+single length medium              15   15   -9.75%   -9.86%   12    0
+single length short               15   15   -9.43%   -9.43%   12    0

@@ -1,0 +1,116 @@
+panel mode fixtures cells geometric_CPU geometric_wall unit_CPU unit_wall replay_CPU replay_wall lower higher largest_share largest_fixture
+
+ first
+novel-s             single  12   12 -73.59% -73.86% -71.43% -71.73% -71.56% -71.85%  12   0 15.9% external/de-long-case512
+natural-other       single  30   30 -63.32% -63.45% -65.36% -65.51% -64.67% -64.82%  23   4 10.8% external/ar-long-head2048
+natural-cjk         single  18   18 -20.48% -20.59% -41.75% -40.51% -45.99% -45.05%   9   7 18.5% external/ja-long-head2048
+language-s          single   6    6  -1.53%  -1.03%  -1.72%  -1.01%  -1.28%  -0.74%   0   0 29.4% external/hy-long-rank0n192
+fresh-eval          single   6    6 +14.17% +15.37% +24.27% +25.18% +24.02% +24.94%   2   3 36.1% external/de-long-mixed
+rules-eval          single  24   24 +24.48% +25.73% +32.46% +32.54% +34.42% +34.60%   3  20 13.1% external/de-long-choices
+core                single  28   28  -0.87%  -1.52%  -0.97%  -3.53%  -0.96%  -2.97%   0   1 17.3% external/mixed-long-frequent
+novel-s-small       single  24   24  -0.11%  -2.79%  -0.88%  -5.64%  -0.85%  -5.37%   0   0 13.7% external/de-medium-case512
+natural-cjk-small   single  36   36  -0.19%  -0.32%  -0.36%  -0.55%  +0.17%  -0.01%   1   1 15.3% external/ja-medium-head2048
+novel-s-other       single  12   36  +1.83%  +1.52%  +1.73%  +1.59%  +1.74%  +1.59%   0   3 20.5% external/de-long-case512
+six shared panels   single  96   96 -36.92% -36.87% -38.45% -38.32% -40.43% -40.42%  49  34  4.2% external/ar-long-head2048
+natural-other head                15   15  -80.22%  -80.30%   15    0
+natural-other tail                15   15  -31.96%  -32.19%    8    4
+natural-cjk head                   9    9  -60.36%  -60.54%    7    1
+natural-cjk tail                   9    9  +59.51%  +59.80%    2    6
+
+ defer
+novel-s             single  12   12 -76.16% -76.40% -76.17% -76.54% -76.28% -76.64%  12   0 18.1% external/de-long-case512
+natural-other       single  30   30 -64.66% -64.69% -67.25% -67.30% -66.50% -66.54%  25   2 11.1% external/ar-long-head2048
+natural-cjk         single  18   18 -34.10% -34.19% -51.11% -51.21% -52.20% -52.29%  10   4 20.8% external/ja-long-head2048
+fresh-eval          single   6    6  +3.27%  +3.40%  +2.00%  +2.24%  +2.02%  +2.26%   0   1 37.2% external/de-long-mixed
+rules-eval          single  24   24  -0.31%  -0.56%  +0.53%  -0.42%  +0.70%  -0.38%   1   1 13.6% external/de-long-exceptions
+core                single  28   28  -0.36%  -0.39%  +0.02%  -0.04%  +0.08%  +0.04%   0   0 22.0% external/mixed-long-clean
+language-s          single   6    6  +2.08%  +1.99%  +3.54%  +3.54%  +4.28%  +4.35%   0   0 24.1% external/hy-long-rank0n192
+hold-eval           single   6    6  +0.45%  +0.82%  +0.08%  +0.46%  +0.11%  +0.49%   0   0 20.8% external/pt-long-mixed
+confirm-eval        single   6    6  +0.03%  +0.11%  -0.10%  -0.11%  -0.04%  -0.03%   0   0 29.9% external/fr-long-mixed
+novel-s-small       single  24   24  +0.80%  +0.93%  +0.95%  +1.04%  +0.92%  +1.01%   0   0 17.0% external/en-medium-case512
+natural-cjk-small   single  36   36  -0.03%  -0.01%  -0.69%  -0.67%  -0.61%  -0.60%   0   0 14.1% external/ko-medium-head2048
+novel-s-other       single  12   36  +1.05%  +0.94%  +1.32%  +1.31%  +1.34%  +1.33%   0   0 17.7% external/de-long-case512
+six shared panels   single  96   96 -44.01% -44.14% -43.86% -44.05% -45.22% -45.42%  48   8  4.3% external/ar-long-head2048
+natural-other head                15   15  -82.19%  -82.29%   15    0
+natural-other tail                15   15  -29.89%  -29.63%   10    2
+natural-cjk head                   9    9  -57.72%  -57.81%    8    1
+natural-cjk tail                   9    9   +2.72%   +2.66%    2    3
+
+ compact
+novel-s             single  12   12 -75.36% -76.07% -73.83% -74.72% -73.96% -74.86%  12   0 25.2% external/de-long-case512
+natural-cjk         single  18   18 -43.15% -43.36% -55.10% -55.32% -55.83% -56.04%  10   2 19.3% external/ko-long-head2048
+natural-other       single  30   30 -68.69% -68.98% -66.54% -66.88% -65.73% -66.07%  24   4  8.4% external/ar-long-head2048
+fresh-eval          single   6    6  -0.30%  +0.45%  +0.14%  +1.00%  +0.21%  +1.09%   1   1 38.2% external/de-long-mixed
+rules-eval          single  24   24  -0.87%  -1.05%  +0.72%  +0.24%  +0.86%  +0.26%   2   2 12.5% external/de-long-choices
+language-s          single   6    6  -3.15%  -2.45%  -2.90%  -1.88%  -3.07%  -2.45%   0   0 24.4% external/hy-long-rank0n192
+core                single  28   28  -0.10%  +0.46%  -1.33%  -1.24%  -0.93%  -0.76%   0   0 19.3% external/mixed-long-late
+hold-eval           single   6    6  -1.80%  -3.07%  -1.08%  -2.70%  -1.08%  -2.72%   0   0 24.5% external/ro-long-mixed
+confirm-eval        single   6    6  -1.52%  -1.26%  -1.46%  -0.98%  -1.45%  -1.02%   1   0 26.6% external/nl-long-mixed
+novel-hold-s        single  21   21 -85.48% -87.44% -85.65% -87.80% -85.27% -87.49%  21   0  9.5% external/ro-long-case512
+novel-s-small       single  24   24  -1.25%  -1.67%  -0.76%  -0.79%  -0.82%  -0.84%   0   0 15.6% external/en-medium-case512
+natural-cjk-small   single  36   36  +3.13%  +3.25%  +1.44%  +1.40%  +1.71%  +1.69%   0   4 11.2% external/ko-medium-head2048
+novel-s-other       single  12   36  -0.80%  -1.34%  -0.63%  -0.96%  -0.65%  -0.97%   1   0 17.4% external/de-long-case512
+novel-batch         batch   33   33 -82.39% -84.24% -80.76% -82.94% -80.11% -82.31%  33   0  6.4% external/de-long-case512
+structural          single  64   64 -39.51% -41.58% -25.09% -29.15% -25.09% -29.15%  26  25  5.4% external/wide-32768-repeat512
+natural-other-build build   30   30  -3.67%  -5.37% -10.22% -11.50% -10.22% -11.50%   4   2 17.5% external/el-long-tail2048
+novel-s-build       build   12   12  +3.56%  +3.77%  +5.44%  +6.05%  +5.44%  +6.05%   2   2 31.0% external/el-long-case512
+rules-eval-build    build   24   24  +3.35%  +3.57%  +3.58%  +5.06%  +3.58%  +5.06%   0   5 10.7% external/de-long-choices
+structural-other    single  64   64 -33.39% -35.14% -35.28% -38.83% -35.28% -38.83%  36  28  5.4% external/wide-32768-overlap512
+six shared panels   single  96   96 -47.71% -48.06% -47.47% -47.91% -48.93% -49.43%  49   9  5.1% external/de-long-case512
+nine long panels    single 129  129 -54.98% -56.27% -53.84% -55.94% -54.44% -56.48%  71   9  3.7% external/de-long-case512
+structural blocked                 8    8  +80.36%  +84.13%    0    8
+structural compete                 8    8  -51.48%  -52.97%    6    2
+structural guard                   8    8  -96.23%  -96.92%    8    0
+structural late                    8    8   +4.73%   +4.91%    0    1
+structural miss                    8    8   +7.46%   +7.75%    0    2
+structural missing                 8    8  +64.43%  +64.67%    0    8
+structural repeat                  8    8  -49.53%  -53.14%    6    2
+structural veto                    8    8  -41.91%  -41.67%    6    2
+structural-other local             8    8  -56.96%  -58.08%    6    2
+structural-other localing          8    8  -55.47%  -59.32%    6    2
+structural-other overlap           8    8  +82.30%  +83.51%    0    8
+structural-other overlaping        8    8  +81.61%  +83.67%    0    8
+structural-other permitted         8    8  -51.06%  -53.71%    6    2
+structural-other permitteding      8    8  -49.02%  -49.77%    6    2
+structural-other sole              8    8  -50.85%  -52.48%    6    2
+structural-other soleing           8    8  -50.19%  -50.68%    6    2
+natural-other head                15   15  -85.76%  -85.95%   15    0
+natural-other tail                15   15  -31.16%  -31.51%    9    4
+natural-cjk head                   9    9  -68.48%  -68.68%    9    0
+natural-cjk tail                   9    9   +2.55%   +2.43%    1    2
+
+ bound
+structural          single  64   64 -54.32% -55.48% -36.93% -40.29% -36.93% -40.29%  32   6  5.5% external/wide-32768-blocked512
+novel-s             single  12   12 -76.06% -77.70% -74.27% -76.32% -74.37% -76.45%  12   0 16.2% external/de-long-case512
+natural-cjk         single  18   18 -44.21% -45.75% -54.31% -56.93% -54.33% -57.31%  10   0 17.2% external/ko-long-head2048
+natural-other       single  30   30 -69.69% -71.51% -69.55% -72.28% -68.87% -71.53%  25   0  9.1% external/ar-long-head2048
+rules-eval          single  24   24  +0.26%  +0.35%  +0.57%  +1.11%  +0.61%  +1.46%   0   2 12.3% external/de-long-exceptions
+fresh-eval          single   6    6  +1.69%  +2.63%  +1.28%  +1.86%  +1.30%  +1.87%   0   0 33.1% external/de-long-mixed
+core                single  28   28  +0.32%  +0.96%  +0.50%  +1.72%  +0.44%  +1.38%   0   1 18.3% external/mixed-long-late
+novel-hold-s        single  21   21 -84.56% -86.40% -84.01% -85.99% -83.53% -85.55%  21   0  8.6% external/sv-long-case512
+hold-eval           single   6    6  -5.27%  -3.39%  -4.99%  -2.70%  -5.06%  -2.73%   1   0 25.0% external/sv-long-mixed
+confirm-eval        single   6    6  -1.44%  -7.00%  -1.56% -10.37%  -1.42%  -9.80%   1   0 26.8% external/fr-long-mixed
+language-s          single   6    6  -1.99%  -1.71%  -1.72%  -1.33%  -1.92%  -1.65%   0   0 23.7% external/bg-long-rank0n192
+structural-other    single  64   64 -44.16% -45.03% -10.96% -11.58% -10.96% -11.58%  16  28  7.6% external/wide-32768-soleing64
+six shared panels   single  96   96 -48.35% -50.01% -49.36% -52.25% -50.80% -53.66%  47   2  3.6% external/ar-long-head2048
+nine long panels    single 129  129 -55.02% -57.07% -56.69% -59.85% -57.21% -60.29%  70   2  2.5% external/ar-long-head2048
+structural blocked                 8    8   +6.31%   +6.58%    0    1
+structural compete                 8    8  -69.42%  -70.83%    8    0
+structural guard                   8    8  -96.01%  -96.26%    8    0
+structural late                    8    8   +4.53%   +5.11%    0    1
+structural miss                    8    8   +4.11%   +3.81%    0    2
+structural missing                 8    8   +8.85%   +8.41%    0    2
+structural repeat                  8    8  -67.74%  -69.61%    8    0
+structural veto                    8    8  -61.69%  -63.14%    8    0
+structural-other local             8    8  -95.20%  -95.47%    8    0
+structural-other localing          8    8  -94.92%  -95.26%    8    0
+structural-other overlap           8    8  +58.88%  +59.83%    0    8
+structural-other overlaping        8    8  +55.75%  +59.40%    0    8
+structural-other permitted         8    8  +11.43%   +8.58%    0    3
+structural-other permitteding      8    8  +10.21%  +10.31%    0    2
+structural-other sole              8    8  +14.98%  +13.99%    0    4
+structural-other soleing           8    8  +10.99%  +11.58%    0    3
+natural-other head                15   15  -85.25%  -86.72%   15    0
+natural-other tail                15   15  -37.72%  -38.88%   10    0
+natural-cjk head                   9    9  -68.22%  -69.91%    9    0
+natural-cjk tail                   9    9   -2.06%   -2.19%    1    0

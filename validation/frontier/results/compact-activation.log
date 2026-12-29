@@ -1,0 +1,252 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/frontier/tree/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 32.92s
+     Running unittests src/lib.rs (/workspace/scratch/control-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 2 tests
+test query::frontier::tests::count_exposed_starts ... MEM	novel-s	ru-long-case512	768	12	4872	32
+ACT	novel-s	ru-long-case512	24	24	24	22	101198	92286
+MEM	novel-s	de-long-case128	192	12	516	32
+ACT	novel-s	de-long-case128	23	23	23	22	96194	92075
+MEM	novel-s	el-long-case24	36	12	134	32
+ACT	novel-s	el-long-case24	24	24	24	21	102429	89623
+MEM	novel-s	ru-long-case24	36	12	152	32
+ACT	novel-s	ru-long-case24	24	24	24	19	101198	79991
+MEM	novel-s	en-long-case512	768	12	2162	32
+ACT	novel-s	en-long-case512	24	24	24	24	99565	99565
+MEM	novel-s	ru-long-case128	192	12	959	32
+ACT	novel-s	ru-long-case128	24	24	24	21	101198	87921
+MEM	novel-s	de-long-case24	36	12	71	32
+ACT	novel-s	de-long-case24	23	23	23	22	96194	91891
+MEM	novel-s	en-long-case24	36	12	56	32
+ACT	novel-s	en-long-case24	24	24	24	17	99565	70588
+MEM	novel-s	el-long-case128	192	12	1130	32
+ACT	novel-s	el-long-case128	24	24	24	20	102429	85637
+MEM	novel-s	el-long-case512	768	12	5447	32
+ACT	novel-s	el-long-case512	24	24	24	21	102429	89614
+MEM	novel-s	de-long-case512	768	12	2480	32
+ACT	novel-s	de-long-case512	23	23	23	21	96194	87634
+MEM	novel-s	en-long-case128	192	12	427	32
+ACT	novel-s	en-long-case128	24	24	24	23	99565	95325
+MEM	novel-hold-s	es-long-case512	768	12	2542	32
+ACT	novel-hold-s	es-long-case512	24	24	24	20	101562	84309
+MEM	novel-hold-s	es-long-case24	36	12	79	32
+ACT	novel-hold-s	es-long-case24	24	24	24	24	101562	101562
+MEM	novel-hold-s	sv-long-case512	768	12	2522	32
+ACT	novel-hold-s	sv-long-case512	24	24	24	20	99801	83244
+MEM	novel-hold-s	sv-long-case128	192	12	487	32
+ACT	novel-hold-s	sv-long-case128	24	24	24	23	99801	95626
+MEM	novel-hold-s	fr-long-case128	192	12	546	32
+ACT	novel-hold-s	fr-long-case128	12	12	12	10	49832	41457
+MEM	novel-hold-s	ro-long-case128	192	12	529	32
+ACT	novel-hold-s	ro-long-case128	23	23	23	20	95979	83339
+MEM	novel-hold-s	nl-long-case24	36	12	59	32
+ACT	novel-hold-s	nl-long-case24	15	15	15	14	62460	58245
+MEM	novel-hold-s	pt-long-case24	36	12	69	32
+ACT	novel-hold-s	pt-long-case24	24	24	24	20	100107	83364
+MEM	novel-hold-s	fr-long-case512	768	12	2520	32
+ACT	novel-hold-s	fr-long-case512	12	12	12	11	49832	45567
+MEM	novel-hold-s	es-long-case128	192	12	529	32
+ACT	novel-hold-s	es-long-case128	24	24	24	22	101562	93142
+MEM	novel-hold-s	pt-long-case512	768	12	2522	32
+ACT	novel-hold-s	pt-long-case512	24	24	24	22	100107	91693
+MEM	novel-hold-s	fr-long-case24	36	12	60	32
+ACT	novel-hold-s	fr-long-case24	12	12	12	10	49832	41444
+MEM	novel-hold-s	ro-long-case24	36	12	68	32
+ACT	novel-hold-s	ro-long-case24	23	23	23	16	95979	66406
+MEM	novel-hold-s	sv-long-case24	36	12	72	32
+ACT	novel-hold-s	sv-long-case24	24	24	24	21	99801	87379
+MEM	novel-hold-s	it-long-case128	192	12	516	32
+ACT	novel-hold-s	it-long-case128	12	12	12	11	49935	45819
+MEM	novel-hold-s	nl-long-case512	768	12	2404	32
+ACT	novel-hold-s	nl-long-case512	15	15	15	14	62460	58363
+MEM	novel-hold-s	pt-long-case128	192	12	504	32
+ACT	novel-hold-s	pt-long-case128	24	24	24	19	100107	79117
+MEM	novel-hold-s	it-long-case24	36	12	65	32
+ACT	novel-hold-s	it-long-case24	12	12	12	12	49935	49935
+MEM	novel-hold-s	ro-long-case512	768	12	2612	32
+ACT	novel-hold-s	ro-long-case512	23	23	23	21	95979	87739
+MEM	novel-hold-s	nl-long-case128	192	12	495	32
+ACT	novel-hold-s	nl-long-case128	15	15	15	14	62460	58363
+MEM	novel-hold-s	it-long-case512	768	12	2561	32
+ACT	novel-hold-s	it-long-case512	12	12	12	12	49935	49935
+MEM	natural-cjk	ja-long-head128	192	12	816	32
+ACT	natural-cjk	ja-long-head128	15	15	15	12	62682	50279
+MEM	natural-cjk	ja-long-head512	768	12	3372	32
+ACT	natural-cjk	ja-long-head512	15	15	15	12	62682	50129
+MEM	natural-cjk	ko-long-head2048	3072	12	16942	32
+ACT	natural-cjk	ko-long-head2048	21	21	21	19	87668	79155
+MEM	natural-cjk	zh-long-tail2048	3072	12	12771	32
+ACT	natural-cjk	zh-long-tail2048	13	13	13	1	53949	4126
+MEM	natural-cjk	zh-long-head128	192	12	780	32
+ACT	natural-cjk	zh-long-head128	13	13	13	10	53949	41610
+MEM	natural-cjk	ko-long-head128	192	12	900	32
+ACT	natural-cjk	ko-long-head128	21	21	21	12	87668	50043
+MEM	natural-cjk	zh-long-tail128	192	12	792	32
+ACT	natural-cjk	zh-long-tail128	13	8	13	0	53949	0
+MEM	natural-cjk	zh-long-head512	768	12	3105	32
+ACT	natural-cjk	zh-long-head512	13	13	13	10	53949	41401
+MEM	natural-cjk	ko-long-tail128	192	12	1212	32
+ACT	natural-cjk	ko-long-tail128	21	21	21	1	87668	4139
+MEM	natural-cjk	ko-long-tail2048	3072	12	19120	32
+ACT	natural-cjk	ko-long-tail2048	21	21	21	6	87668	24970
+MEM	natural-cjk	zh-long-head2048	3072	12	12516	32
+ACT	natural-cjk	zh-long-head2048	13	13	13	11	53949	45662
+MEM	natural-cjk	ja-long-tail2048	3072	12	15426	32
+ACT	natural-cjk	ja-long-tail2048	15	15	15	7	62682	29102
+MEM	natural-cjk	ko-long-tail512	768	12	4835	32
+ACT	natural-cjk	ko-long-tail512	21	21	21	3	87668	12517
+MEM	natural-cjk	ja-long-head2048	3072	12	14286	32
+ACT	natural-cjk	ja-long-head2048	15	15	15	12	62682	50199
+MEM	natural-cjk	ja-long-tail128	192	12	930	32
+ACT	natural-cjk	ja-long-tail128	15	13	15	2	62682	8620
+MEM	natural-cjk	ko-long-head512	768	12	3873	32
+ACT	natural-cjk	ko-long-head512	21	21	21	18	87668	74960
+MEM	natural-cjk	zh-long-tail512	768	12	3153	32
+ACT	natural-cjk	zh-long-tail512	13	13	13	0	53949	0
+MEM	natural-cjk	ja-long-tail512	768	12	3846	32
+ACT	natural-cjk	ja-long-tail512	15	15	15	3	62682	12612
+MEM	natural-other	el-long-tail512	768	12	8174	32
+ACT	natural-other	el-long-tail512	24	24	24	9	102429	38076
+MEM	natural-other	hi-long-tail512	768	12	8226	32
+ACT	natural-other	hi-long-tail512	24	24	24	7	102635	30270
+MEM	natural-other	hi-long-head128	192	12	1467	32
+ACT	natural-other	hi-long-head128	24	24	24	23	102635	97905
+MEM	natural-other	ar-long-head512	768	12	4968	32
+ACT	natural-other	ar-long-head512	24	24	24	23	108135	103142
+MEM	natural-other	ar-long-head128	192	12	1104	32
+ACT	natural-other	ar-long-head128	24	24	24	24	108135	108135
+MEM	natural-other	he-long-head2048	3072	12	18532	32
+ACT	natural-other	he-long-head2048	18	18	18	17	75658	71527
+MEM	natural-other	el-long-head2048	3034	12	28790	32
+ACT	natural-other	el-long-head2048	24	24	24	20	102429	85548
+MEM	natural-other	he-long-head128	192	12	866	32
+ACT	natural-other	he-long-head128	18	18	18	18	75658	75658
+MEM	natural-other	el-long-tail128	192	12	1996	32
+ACT	natural-other	el-long-tail128	24	17	24	2	102429	8540
+MEM	natural-other	he-long-tail128	192	12	1310	32
+ACT	natural-other	he-long-tail128	18	14	18	1	75658	4195
+MEM	natural-other	he-long-tail2048	3072	12	20742	32
+ACT	natural-other	he-long-tail2048	18	18	18	16	75658	67439
+MEM	natural-other	hi-long-tail128	192	12	2007	32
+ACT	natural-other	hi-long-tail128	24	20	24	0	102635	0
+MEM	natural-other	hi-long-head2048	3072	12	31431	32
+ACT	natural-other	hi-long-head2048	24	24	24	24	102635	102635
+MEM	natural-other	ar-long-tail2048	3072	12	22810	32
+ACT	natural-other	ar-long-tail2048	24	24	24	18	108135	80414
+MEM	natural-other	ru-long-head512	755	12	5484	32
+ACT	natural-other	ru-long-head512	24	24	24	17	101198	71329
+MEM	natural-other	ru-long-head128	188	12	1130	32
+ACT	natural-other	ru-long-head128	24	24	24	19	101198	79670
+MEM	natural-other	hi-long-tail2048	3072	12	34578	32
+ACT	natural-other	hi-long-tail2048	24	24	24	16	102635	68403
+MEM	natural-other	el-long-head128	191	12	1194	32
+ACT	natural-other	el-long-head128	24	24	24	23	102429	98318
+MEM	natural-other	ar-long-tail512	768	12	5786	32
+ACT	natural-other	ar-long-tail512	24	24	24	10	108135	45696
+MEM	natural-other	ar-long-head2048	3072	12	21164	32
+ACT	natural-other	ar-long-head2048	24	24	24	22	108135	98646
+MEM	natural-other	el-long-tail2048	3067	12	33698	32
+ACT	natural-other	el-long-tail2048	24	24	24	14	102429	59628
+MEM	natural-other	ru-long-tail2048	3066	12	30721	32
+ACT	natural-other	ru-long-tail2048	24	24	24	14	101198	59273
+MEM	natural-other	ru-long-tail512	767	12	7504	32
+ACT	natural-other	ru-long-tail512	24	24	24	5	101198	20809
+MEM	natural-other	ar-long-tail128	192	12	1476	32
+ACT	natural-other	ar-long-tail128	24	24	24	6	108135	28248
+MEM	natural-other	hi-long-head512	768	12	7026	32
+ACT	natural-other	hi-long-head512	24	24	24	24	102635	102635
+MEM	natural-other	ru-long-tail128	192	12	1802	32
+ACT	natural-other	ru-long-tail128	24	22	24	3	101198	12478
+MEM	natural-other	el-long-head512	758	12	6104	32
+ACT	natural-other	el-long-head512	24	24	24	21	102429	89834
+MEM	natural-other	he-long-head512	768	12	4124	32
+ACT	natural-other	he-long-head512	18	18	18	16	75658	67204
+MEM	natural-other	ru-long-head2048	3034	12	26044	32
+ACT	natural-other	ru-long-head2048	24	24	24	17	101198	71308
+MEM	natural-other	he-long-tail512	768	12	5090	32
+ACT	natural-other	he-long-tail512	18	18	18	9	75658	37749
+MEM	language-s	bg-long-rank0n192	271	12	1084	32
+ACT	language-s	bg-long-rank0n192	24	24	0	0	86410	0
+MEM	language-s	uk-long-rank0n192	273	12	922	32
+ACT	language-s	uk-long-rank0n192	24	24	3	2	88584	8581
+MEM	language-s	hy-long-rank512n1024	1463	12	9758	32
+ACT	language-s	hy-long-rank512n1024	14	14	1	0	50691	0
+MEM	language-s	bg-long-rank512n1024	1465	12	9372	32
+ACT	language-s	bg-long-rank512n1024	24	24	0	0	86410	0
+MEM	language-s	hy-long-rank0n192	273	12	1154	32
+ACT	language-s	hy-long-rank0n192	14	14	1	1	50691	4135
+MEM	language-s	uk-long-rank512n1024	1463	12	8468	32
+ACT	language-s	uk-long-rank512n1024	24	24	3	2	88584	8646
+ACT	fresh-eval	de-long-mixed-small	23	23	0	0	96194	0
+ACT	fresh-eval	en-long-mixed	24	24	0	0	99565	0
+ACT	fresh-eval	de-long-mixed	23	23	0	0	96194	0
+ACT	fresh-eval	es-long-mixed	24	24	0	0	101562	0
+MEM	fresh-eval	es-long-mixed-small	62	12	237	32
+ACT	fresh-eval	es-long-mixed-small	24	24	24	9	101562	38109
+ACT	fresh-eval	en-long-mixed-small	24	24	0	0	99565	0
+ACT	confirm-eval	fr-long-mixed-small	12	12	0	0	49832	0
+ACT	confirm-eval	fr-long-mixed	12	12	0	0	49832	0
+ACT	confirm-eval	nl-long-mixed-small	15	15	0	0	62460	0
+ACT	confirm-eval	nl-long-mixed	15	15	0	0	62460	0
+ACT	confirm-eval	it-long-mixed	12	12	0	0	49935	0
+ACT	confirm-eval	it-long-mixed-small	12	12	0	0	49935	0
+ACT	hold-eval	sv-long-mixed-small	24	24	0	0	99801	0
+ACT	hold-eval	ro-long-mixed-small	23	23	0	0	95979	0
+ACT	hold-eval	pt-long-mixed	24	24	0	0	100107	0
+ACT	hold-eval	sv-long-mixed	24	24	0	0	99801	0
+MEM	hold-eval	pt-long-mixed-small	60	12	209	32
+ACT	hold-eval	pt-long-mixed-small	24	24	24	7	100107	29310
+ACT	hold-eval	ro-long-mixed	23	23	0	0	95979	0
+ACT	rules-eval	fr-long-localized	12	12	0	0	49832	0
+MEM	rules-eval	fr-long-exceptions	224	12	136	32
+ACT	rules-eval	fr-long-exceptions	12	12	12	1	49832	4176
+ACT	rules-eval	it-long-localized	12	12	0	0	49935	0
+ACT	rules-eval	de-long-topics	23	23	0	0	96194	0
+ACT	rules-eval	en-long-localized	24	24	0	0	99565	0
+MEM	rules-eval	de-long-exceptions	224	12	148	32
+ACT	rules-eval	de-long-exceptions	23	20	23	2	96194	8307
+ACT	rules-eval	nl-long-choices	15	15	0	0	62460	0
+ACT	rules-eval	de-long-choices	23	23	0	0	96194	0
+ACT	rules-eval	fr-long-topics	12	12	0	0	49832	0
+ACT	rules-eval	it-long-choices	12	12	0	0	49935	0
+ACT	rules-eval	es-long-topics	24	24	0	0	101562	0
+ACT	rules-eval	it-long-topics	12	12	0	0	49935	0
+ACT	rules-eval	nl-long-topics	15	15	0	0	62460	0
+ACT	rules-eval	en-long-choices	24	24	0	0	99565	0
+ACT	rules-eval	en-long-topics	24	24	0	0	99565	0
+MEM	rules-eval	nl-long-exceptions	224	12	140	32
+ACT	rules-eval	nl-long-exceptions	15	13	15	3	62460	12602
+ACT	rules-eval	es-long-localized	24	24	0	0	101562	0
+ACT	rules-eval	es-long-choices	24	24	0	0	101562	0
+ACT	rules-eval	de-long-localized	23	23	0	0	96194	0
+MEM	rules-eval	en-long-exceptions	224	12	136	32
+ACT	rules-eval	en-long-exceptions	24	23	24	6	99565	24747
+ACT	rules-eval	fr-long-choices	12	12	0	0	49832	0
+MEM	rules-eval	es-long-exceptions	224	12	172	32
+ACT	rules-eval	es-long-exceptions	24	24	24	7	101562	29741
+ACT	rules-eval	nl-long-localized	15	15	0	0	62460	0
+MEM	rules-eval	it-long-exceptions	224	12	150	32
+ACT	rules-eval	it-long-exceptions	12	12	12	1	49935	4100
+ACT	core	mixed-long-late	8	8	0	0	49640	0
+ACT	core	outside-long-frequent	8	8	0	0	22288	0
+ACT	core	han-long-frequent	8	8	0	0	51516	0
+ACT	core	mixed-long-frequent	8	8	0	0	48660	0
+ACT	core	outside-long-clean	8	8	0	0	20204	0
+ACT	core	mixed-long-clean	8	8	0	0	49616	0
+ACT	core	han-long-clean	8	8	0	0	52792	0
+ACT	core	outside-long-late	8	8	0	0	20228	0
+ACT	core	han-long-late	8	8	0	0	52816	0
+MEM	core	ru-medium-miss256	353	12	1772	32
+ACT	core	ru-medium-miss256	12	0	0	0	17306	0
+MEM	core	ru-medium-spread256	353	12	1772	32
+ACT	core	ru-medium-spread256	12	12	0	0	17336	0
+MEM	core	ru-medium-miss32	45	12	226	32
+ACT	core	ru-medium-miss32	12	0	0	0	17284	0
+ok
+test query::frontier::tests::long_start_oracle ... Dictionaries 256 admitted 255 remapped 128 barrier 64 raw guards 960
+Rows 16384 matches 14727 attempted 16320 early 6540
+Injected [1486, 1236, 2161, 1550, 2735, 1683, 1537, 1322, 1356, 806, 512, 0] resolved [615, 370, 1051, 505, 1286, 1302, 586, 320, 505, 0, 0, 0]
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 279 filtered out; finished in 34.58s
+

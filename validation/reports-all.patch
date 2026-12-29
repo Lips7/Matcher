@@ -1,0 +1,2129 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index dabeb362..a102d069 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -75,6 +75,40 @@ fn main() {
+         }
+ 
+         if name == "normalize" {
++            // BTreeMap iteration assigns bits in scalar order, independent
++            // of the order of rows in the input file.
++            // Exact pairs need one private bit per admitted lead. An
++            // additional lead stays on the general projection. For
++            // supplementary keys the middle pair is a rejection filter
++            // only, so its bits may be shared without missing an edit.
++            let mut folds = [[0u8; 64]; 4];
++            let mut used = 0usize;
++            let mut supplement = 0usize;
++            for (&ch, value) in &pairs {
++                let mut bytes = [0; 4];
++                ch.encode_utf8(&mut bytes);
++                let [a, b, c, _] = bytes.map(|b| usize::from(b & 63));
++                if ch.len_utf8() == 2
++                    && value.len() == 2
++                    && value.chars().count() == 1
++                    && value.chars().next().unwrap() as u32 == ch as u32 + 32
++                {
++                    if folds[0][a] == 0 && used < 8 {
++                        folds[0][a] = 1 << used;
++                        used += 1;
++                    }
++                    folds[1][b] |= folds[0][a];
++                }
++                if ch.len_utf8() == 4 {
++                    if folds[2][b] == 0 {
++                        folds[2][b] = 1 << (supplement % 8);
++                        supplement += 1;
++                    }
++                    folds[3][c] |= folds[2][b];
++                }
++            }
++            fs::write(out.join("normalize_aligned.bin"), folds.as_flattened()).unwrap();
++
+             let ascii_lowercase_only =
+                 pairs
+                     .iter()
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 34ae2086..96e56d6b 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -88,7 +88,7 @@ impl Matcher {
+                 self.compiled.is_match(text).then_some(id)
+             });
+         }
+-        batch::collect(
++        batch::collect::<_, false>(
+             texts,
+             &self.compiled,
+             rows,
+@@ -190,7 +190,7 @@ impl Matcher {
+         if self.compiled.rule_count() == 1 {
+             return single_rule(texts, rows, |text| self.compiled.find(text));
+         }
+-        batch::collect(
++        batch::collect::<_, true>(
+             texts,
+             &self.compiled,
+             rows,
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index bef92e7f..d3e11e6d 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -1,8 +1,8 @@
+ use crate::{
+     Match, RuleId,
+-    compiler::Compiled,
++    compiler::{Compiled, Group, Scope},
+     query::{LITERAL_BITS, Seen},
+-    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES},
++    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES, RowEvidence},
+ };
+ 
+ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
+@@ -68,6 +68,141 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+     Some((rules, batch, vector))
+ }
+ 
++impl Compiled {
++    // Only one self-contained expression dictionary can settle every rule.
++    // Preserve the early exit when a direct hit can settle the first proof.
++    fn proof_rows(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
++        if texts.len() < MIN_BATCH || self.literal_queries() || self.direct_majority().is_some() {
++            return None;
++        }
++        let group = self.joint_fold().or_else(|| self.remapped()).or_else(|| {
++            let [group] = self.groups.as_slice() else {
++                return None;
++            };
++            (!group.literal_only() && group.local_anchors().is_none()).then_some(group)
++        })?;
++        if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
++            || group.quads.is_some()
++            // A folded hit can fail a raw spelling check. It cannot
++            // retire all subscribers of the folded key at once.
++            || (group.ascii_folded && !group.limits.is_empty())
++        {
++            return None;
++        }
++        let batch = group.index.batch_dfa()?;
++        texts
++            .iter()
++            .filter(|text| (1..MIN_EVIDENCE_BYTES).contains(&text.len()))
++            .nth(MIN_BATCH - 1)?;
++        Some((group, batch))
++    }
++
++    // Interleave independent rows only when DFA end offsets are source
++    // offsets. ASCII case changes also preserve both word boundaries.
++    // Finish one document at a time so counters and vetoes stay local.
++    #[inline(never)]
++    fn batch_proofs<'a, const POS: bool, T>(
++        &self,
++        texts: &[&'a str],
++        plan: (&Group, BatchDfa<'_>),
++        output: &mut [T],
++        fallback: impl Fn(&'a str, &mut T),
++        mut emit: impl FnMut(&mut T, RuleId, usize, usize),
++    ) {
++        let (group, batch) = plan;
++        let eligible = |text: &str| {
++            text.len() < MIN_EVIDENCE_BYTES
++                && !(group.requires_non_ascii && text.is_ascii())
++                && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
++        };
++        batch.evidence(texts, eligible, |i, row| {
++            let text = texts[i];
++            let slot = &mut output[i];
++            let Some(row) = row else {
++                return fallback(text, slot);
++            };
++            super::SCRATCH.with_borrow_mut(|scratch| {
++                if POS {
++                    scratch.ranges.clear();
++                } else {
++                    scratch.ids.clear();
++                }
++                if !group.limits.is_empty() {
++                    self.shared_proofs::<POS>(group, text, row, scratch);
++                } else {
++                    scratch.begin_terms(0);
++                    if POS {
++                        scratch.positions.clear();
++                    }
++                    let _ = row.visit(|pattern, span| {
++                        let mut raw = None;
++                        group.dispatch(text, pattern, &span, |target| {
++                            if group.ascii_folded
++                                && target.scope == Scope::Raw
++                                && !*raw.get_or_insert_with(|| {
++                                    if let Some(Some(word)) = group.raw_words.get(pattern) {
++                                        text[span.clone()] == **word
++                                    } else {
++                                        !text.as_bytes()[span.clone()]
++                                            .iter()
++                                            .any(u8::is_ascii_uppercase)
++                                    }
++                                })
++                            {
++                                return std::ops::ControlFlow::Continue(());
++                            }
++                            if POS {
++                                scratch.record_position(target, &span);
++                            } else if target.threshold == 1
++                                || scratch.count(target.fact, target.threshold)
++                            {
++                                scratch.ids.notify(self, target.fact, false)?;
++                            }
++                            std::ops::ControlFlow::Continue(())
++                        })
++                    });
++                }
++                if POS {
++                    scratch.finish_positions();
++                    self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
++                } else {
++                    let rules = self.general_rules();
++                    for j in scratch.ids.matching_indices(self) {
++                        emit(slot, rules[j].id(), 0, 0);
++                    }
++                }
++            });
++        });
++    }
++
++    // A raw dictionary with shared spellings can reuse the exact
++    // single-view consumers, including the positional proof horizon.
++    #[inline(never)]
++    fn shared_proofs<const POS: bool>(
++        &self,
++        group: &Group,
++        text: &str,
++        row: RowEvidence<'_>,
++        scratch: &mut super::Scratch,
++    ) {
++        debug_assert!(!group.ascii_folded);
++        if POS {
++            let _ = row.visit(scratch.position_hits(
++                group,
++                text,
++                text.len(),
++                self.direct_proofs(),
++                false,
++                std::convert::identity,
++            ));
++        } else {
++            debug_assert!(group.presence_only);
++            let mut present = self.presence_hits(group, scratch, false);
++            let _ = row.visit(|pattern, _| present(pattern));
++        }
++    }
++}
++
+ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+     let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(
+@@ -102,7 +237,25 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+     let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
+-        return texts.iter().map(|text| compiled.find(text)).collect();
++        let Some(plan) = compiled.proof_rows(texts) else {
++            return texts.iter().map(|text| compiled.find(text)).collect();
++        };
++        let mut output = vec![None; texts.len()];
++        compiled.batch_proofs::<true, _>(
++            texts,
++            plan,
++            &mut output,
++            |text, out| *out = compiled.find(text),
++            |out, id, start, end| {
++                if out
++                    .as_ref()
++                    .is_none_or(|old| (start, end, id) < (old.start, old.end, old.id))
++                {
++                    *out = Some(Match { id, start, end });
++                }
++            },
++        );
++        return output;
+     };
+     let mut output: Vec<_> = texts
+         .iter()
+@@ -124,7 +277,7 @@ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+     output
+ }
+ 
+-pub(crate) fn collect<'t, T>(
++pub(crate) fn collect<'t, T, const POS: bool>(
+     texts: &[&'t str],
+     compiled: &Compiled,
+     output: &mut Vec<Vec<T>>,
+@@ -133,6 +286,24 @@ pub(crate) fn collect<'t, T>(
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
++        // Small masks can settle IDs on an early prefix. Shared
++        // counted or guarded IDs still need the ordinary route checks.
++        if let Some(plan) = compiled.proof_rows(texts)
++            && (POS
++                || (plan.0.local_masks().is_none()
++                    && (plan.0.limits.is_empty() || plan.0.presence_only)))
++        {
++            for row in &mut *output {
++                row.clear();
++            }
++            return compiled.batch_proofs::<POS, _>(
++                texts,
++                plan,
++                output,
++                fallback,
++                |row, id, start, end| row.push(result(id, start, end)),
++            );
++        }
+         for (slot, &doc) in output.iter_mut().zip(texts) {
+             fallback(doc, slot);
+         }
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index c72d50b2..ea70a51e 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -218,15 +218,27 @@ impl Compiled {
+         scratch: &mut Scratch,
+         witness: bool,
+     ) -> ControlFlow<usize> {
++        group
++            .index
++            .group_ids(view, witness, self.presence_hits(group, scratch, witness))
++    }
++
++    pub(super) fn presence_hits<'a>(
++        &'a self,
++        group: &'a Group,
++        scratch: &'a mut Scratch,
++        witness: bool,
++    ) -> impl FnMut(usize) -> ControlFlow<usize> + 'a {
++        let ids = &mut scratch.ids;
+         let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
+-        group.index.group_ids(view, witness, |pattern| {
++        move |pattern| {
+             if seen.insert(pattern) {
+                 for entry in &*group.targets[pattern] {
+-                    scratch.ids.notify(self, entry.fact, witness)?;
++                    ids.notify(self, entry.fact, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+-        })
++        }
+     }
+ 
+     fn expression_ids(
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60f2e7b1..d6db29d3 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -115,6 +115,7 @@ impl PositionView<'_, '_> {
+ }
+ 
+ const WITNESS_PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
++const WITNESS_PROBE: usize = 4 * WITNESS_PREFIX;
+ 
+ impl Compiled {
+     #[inline(always)]
+@@ -130,9 +131,13 @@ impl Compiled {
+                 return ControlFlow::Continue(true);
+             }
+             if !group.raw_words.is_empty() {
+-                // Verify remapped hits against the source. For witnesses
+-                // outside the first window keep independent early exits.
+-                if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
++                // With scalar labels we can search both sets of keys
++                // immediately. Bound any projection after an unaligned
++                // edit to the same budget as a whole-input case check.
++                if matches!(goal, Goal::Witness)
++                    && text.len() > WITNESS_PREFIX
++                    && (group.normalized.is_none() || text.len() > WITNESS_PROBE)
++                {
+                     return ControlFlow::Continue(false);
+                 }
+                 if text.len() >= crate::search::MIN_BLOCK_BYTES {
+@@ -161,8 +166,7 @@ impl Compiled {
+             // Longer witnesses keep the progressively growing windows.
+             if group.ascii_folded
+                 && group.uncounted
+-                && (!matches!(goal, Goal::Witness)
+-                    || text.len() <= 8 * crate::search::MAX_OVERLAP_PATTERN)
++                && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
+                 && crate::views::only_ascii_case_changes(text)
+             {
+                 return self.uncounted_folded(group, text, scratch, goal);
+@@ -318,7 +322,7 @@ impl Compiled {
+         let witness = !RETIRE && matches!(goal, Goal::Witness);
+         // Grow witness windows until a positive rule settles. A possible
+         // veto still requires evidence from the entire document.
+-        let mut prefix = witness && text.len() >= 2 * WITNESS_PREFIX;
++        let mut prefix = !REMAPPED && witness && text.len() >= 2 * WITNESS_PREFIX;
+         let mut size = WITNESS_PREFIX;
+         let mut tail = text;
+         let mut consumed = 0;
+@@ -328,15 +332,14 @@ impl Compiled {
+         // Keep the interleaved byte DFA for complete blocks.
+         if REMAPPED
+             && let Some(index) = &group.normalized
+-            && (text.len() < crate::search::MIN_EVIDENCE_BYTES || group.index.dfa().is_none())
++            && (witness
++                || text.len() < crate::search::MIN_EVIDENCE_BYTES
++                || group.index.dfa().is_none())
+         {
+             let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
+                 scratch.finish_positions();
+                 return ControlFlow::Continue(true);
+             };
+-            // Remapped witnesses fit in the first window. Their
+-            // overlapping suffix never enters the growing-window loop.
+-            debug_assert!(!prefix);
+             // Every participating symbol before the cut preserves its
+             // width. Keep one spelling and its left neighbor to recover
+             // the state. Suppress hits wholly owned by the prefix.
+@@ -358,6 +361,13 @@ impl Compiled {
+             // preserves all boundaries and offsets when no other edit is needed.
+             let view = if group.ascii_folded {
+                 Projected::folded(input, &mut scratch.projection)
++            } else if group.pipeline == Transform::NORMALIZE
++                && input.len() >= 128
++                && !input.is_ascii()
++                && let Some(view) =
++                    Projected::aligned(input, group.normalization_check, &mut scratch.projection)
++            {
++                view
+             } else {
+                 let pipeline = if !input.is_ascii()
+                     && !crate::views::may_change(
+@@ -727,6 +737,10 @@ impl Compiled {
+                 self.visit_views::<ALL>(text, scratch, &mut emit);
+             }
+         }
++        self.emit_positions(scratch, emit);
++    }
++
++    pub(super) fn emit_positions(&self, scratch: &Scratch, mut emit: impl FnMut(Match)) {
+         let rules = self.general_rules();
+         for (fact, initial) in scratch.ranges.iter() {
+             'candidate: for id in self.facts.nominees(fact) {
+@@ -917,38 +931,81 @@ impl Compiled {
+         scratch: &mut Scratch,
+         veto: Option<&str>,
+     ) -> ControlFlow<()> {
+-        let facts = scratch.begin_group(group, text.len());
+-        scratch.positions.clear();
+         // The proof horizon is valid for end-ordered hits only.
+         let direct = (self.direct_proofs() && group.independent_starts(view.text()).is_none())
+             || veto.is_some();
+-        let mut remaining = group.distinct_conditions - usize::from(veto.is_some());
+         let mut resolve = pipeline.source_ranges(text);
+-        scratch.patterns.begin(0);
++        let scan = group.independent_evidence(
++            view.text(),
++            direct,
++            scratch.position_hits(
++                group,
++                view.text(),
++                text.len(),
++                direct,
++                veto.is_some(),
++                |span| view.original(span, &mut resolve),
++            ),
++        );
++        view.recycle(scratch);
++        if let ControlFlow::Break(pending) = scan
++            && let Some(needle) = veto
++        {
++            // Only a single raw, unguarded veto can be deferred. A negative
++            // hit settles it. At the positive horizon every earlier end has
++            // been checked, but a veto may still end at this same byte.
++            let Some(end) = pending else {
++                return ControlFlow::Break(());
++            };
++            let start = text.floor_char_boundary(end.saturating_sub(needle.len()));
++            if super::contains_veto(&text[start..], needle) {
++                return ControlFlow::Break(());
++            }
++        }
++        scratch.finish_positions();
++        ControlFlow::Continue(())
++    }
++}
++
++impl Scratch {
++    // Shared by a single view and a source-aligned raw batch row. A hit
++    // may count toward a route limit only if all its spellings are exact.
++    pub(super) fn position_hits<'a>(
++        &'a mut self,
++        group: &'a Group,
++        view: &'a str,
++        source_len: usize,
++        direct: bool,
++        veto: bool,
++        mut original: impl FnMut(Range<usize>) -> Range<usize> + 'a,
++    ) -> impl FnMut(usize, Range<usize>) -> ControlFlow<Option<usize>> + 'a {
++        let facts = self.begin_group(group, source_len);
++        self.positions.clear();
++        let mut remaining = group.distinct_conditions - usize::from(veto);
++        self.patterns.begin(0);
+         let mut stop_at = usize::MAX;
+-        let scan = group.independent_evidence(view.text(), direct, |pattern, span| {
++        move |pattern, span| {
+             if span.end >= stop_at {
+                 return ControlFlow::Break(Some(span.end));
+             }
+             // A fixed term's later occurrences cannot start earlier.
+             // Other alternatives can still improve an already met bound.
+-            if facts != 0 && scratch.saturated(group, pattern) {
++            if facts != 0 && self.saturated(group, pattern) {
+                 return ControlFlow::Continue(());
+             }
+             // A single unguarded target with threshold one needs no
+             // further source ranges from this pattern in this view.
+-            if group.first_hit_suffices(pattern) && !scratch.patterns.mark_growing(pattern) {
++            if group.first_hit_suffices(pattern) && !self.patterns.mark_growing(pattern) {
+                 return ControlFlow::Continue(());
+             }
+             // All accepted conditions for this hit have the same source span.
+             let mut source = None;
+-            group.dispatch(view.text(), pattern, &span, |segment| {
+-                if veto.is_some() && segment.negative {
++            group.dispatch(view, pattern, &span, |segment| {
++                if veto && segment.negative {
+                     return ControlFlow::Break(None);
+                 }
+-                let source =
+-                    source.get_or_insert_with(|| view.original(span.clone(), &mut resolve));
+-                let crossed = scratch.record_position(segment, source);
++                let source = source.get_or_insert_with(|| original(span.clone()));
++                let crossed = self.record_position(segment, source);
+                 if direct && crossed {
+                     remaining -= 1;
+                     if remaining == 0 {
+@@ -957,29 +1014,10 @@ impl Compiled {
+                 }
+                 ControlFlow::Continue(())
+             })
+-        });
+-        view.recycle(scratch);
+-        if let ControlFlow::Break(pending) = scan
+-            && let Some(needle) = veto
+-        {
+-            // Only a single raw, unguarded veto can be deferred. A negative
+-            // hit settles it. At the positive horizon every earlier end has
+-            // been checked, but a veto may still end at this same byte.
+-            let Some(end) = pending else {
+-                return ControlFlow::Break(());
+-            };
+-            let start = text.floor_char_boundary(end.saturating_sub(needle.len()));
+-            if super::contains_veto(&text[start..], needle) {
+-                return ControlFlow::Break(());
+-            }
+         }
+-        scratch.finish_positions();
+-        ControlFlow::Continue(())
+     }
+-}
+ 
+-impl Scratch {
+-    fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
++    pub(super) fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+         // At threshold one each occurrence is a complete
+         // interval. Counts above one cannot span views.
+         if segment.threshold == 1 {
+@@ -994,7 +1032,7 @@ impl Scratch {
+         }
+     }
+ 
+-    fn finish_positions(&mut self) {
++    pub(super) fn finish_positions(&mut self) {
+         for (fact, proof) in self.positions.drain() {
+             let Some(end) = proof.required_end() else {
+                 continue;
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index e947f34d..c65f0c2b 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -1,3 +1,5 @@
++use std::ops::{ControlFlow, Range};
++
+ use super::{
+     Dfa, Hit, Index, MIN_BLOCK_BYTES, Start,
+     dense::{Cursor, State},
+@@ -36,6 +38,47 @@ pub(crate) struct BatchDfa<'a> {
+     skip_ascii: bool,
+ }
+ 
++const PROOF_ENDS: usize = 24;
++
++// One complete document or an end-ordered prefix ending in a live
++// state. Only rows needing the ordinary scanner have no such record.
++pub(crate) struct RowEvidence<'a> {
++    dfa: &'a Dfa,
++    text: &'a str,
++    ends: &'a [(State, u16)],
++}
++
++impl RowEvidence<'_> {
++    pub(crate) fn visit<B>(
++        self,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let mut record = |state, end: usize| {
++            for pattern in self.dfa.outputs(state) {
++                hit(pattern, end - self.dfa.pattern_len(pattern)..end)?;
++            }
++            ControlFlow::Continue(())
++        };
++        for &(state, end) in self.ends {
++            record(state, usize::from(end))?;
++        }
++        // A full buffer retired its lane immediately after the last
++        // saved state. Preserve crossing matches without rereading
++        // the prefix or delivering any suffix chain twice.
++        if self.ends.len() == PROOF_ENDS {
++            let (mut state, at) = self.ends[PROOF_ENDS - 1];
++            let at = usize::from(at);
++            for (i, &byte) in self.text.as_bytes()[at..].iter().enumerate() {
++                state = self.dfa.next_state(state, byte);
++                if self.dfa.is_match(state) {
++                    record(state, at + i + 1)?;
++                }
++            }
++        }
++        ControlFlow::Continue(())
++    }
++}
++
+ impl Index {
+     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
+         let (dfa, start) = self.unfiltered_dfa()?;
+@@ -145,6 +188,46 @@ impl BatchDfa<'_> {
+         }
+     }
+ 
++    // Keep accepting states in end order. A whole suffix chain takes one
++    // slot. Only rows ineligible from the start return to the ordinary plan.
++    pub(crate) fn evidence(
++        &self,
++        texts: &[&str],
++        eligible: impl Fn(&str) -> bool,
++        mut deliver: impl FnMut(usize, Option<RowEvidence<'_>>),
++    ) {
++        const TILE: usize = 64;
++        const _: () = assert!(MIN_BLOCK_BYTES <= u16::MAX as usize);
++        let mut hits = [[(0, 0); PROOF_ENDS]; TILE];
++        for (tile, rows) in texts.chunks(TILE).enumerate() {
++            let mut active = [""; TILE];
++            let mut counts = [0usize; TILE];
++            for (i, &text) in rows.iter().enumerate() {
++                if text.len() < MIN_BLOCK_BYTES && eligible(text) {
++                    active[i] = text;
++                } else {
++                    counts[i] = PROOF_ENDS + 1;
++                }
++            }
++            self.scan::<true, FULL>(&active[..rows.len()], |_, i, _, state, end| {
++                let j = counts[i];
++                counts[i] += 1;
++                hits[i][j] = (state, end as u16);
++                j + 1 == PROOF_ENDS
++            });
++            for (i, &count) in counts[..rows.len()].iter().enumerate() {
++                if count != 0 {
++                    let row = hits[i].get(..count).map(|ends| RowEvidence {
++                        dfa: self.dfa,
++                        text: rows[i],
++                        ends,
++                    });
++                    deliver(tile * TILE + i, row);
++                }
++            }
++        }
++    }
++
+     // Retire a document when the visitor has collected all its patterns.
+     pub(crate) fn visit(
+         &self,
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index a4f873b5..0ea3dd06 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -22,7 +22,7 @@ mod start;
+ mod window;
+ mod xor;
+ use backend::Backend;
+-pub(crate) use batch::{BatchAction, BatchDfa};
++pub(crate) use batch::{BatchAction, BatchDfa, RowEvidence};
+ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+@@ -154,8 +154,12 @@ impl Index {
+             })
+             .collect();
+         Some(Self::Prefix(Box::new(InStartOrder {
++            skip: if index.filters_starts() {
++                None
++            } else {
++                pair::PairFilter::build(words).filter(|filter| filter.selective())
++            },
+             index,
+-            skip: pair::PairFilter::build(words).filter(|filter| filter.selective()),
+             text,
+             ends,
+             max_len,
+diff --git a/matcher_rs/src/search/prefix.rs b/matcher_rs/src/search/prefix.rs
+index 68b7e63d..422f5a2d 100644
+--- a/matcher_rs/src/search/prefix.rs
++++ b/matcher_rs/src/search/prefix.rs
+@@ -2,7 +2,7 @@
+ // has a fixed width, so visiting in start order preserves its earliest span.
+ use std::ops::{ControlFlow, Range};
+ 
+-use super::Hit;
++use super::{Hit, quads::Continuations};
+ 
+ // Borrow the packed dictionary in scanner order without copying its bytes.
+ #[derive(Clone, Copy)]
+@@ -20,6 +20,7 @@ impl Patterns<'_> {
+ 
+ pub(crate) struct PrefixIndex {
+     long_filter: bool,
++    continuations: Option<Box<Continuations>>,
+     shared: Option<Box<memchr::memmem::Finder<'static>>>,
+     tags: Box<[u8]>,
+     heads: Box<[u32]>,
+@@ -95,6 +96,11 @@ impl PrefixIndex {
+         }
+         let mut result = Self {
+             long_filter,
++            continuations: if long_filter {
++                None
++            } else {
++                Continuations::build(words)
++            },
+             shared: (initials == 1).then(|| {
+                 Box::new(memchr::memmem::Finder::new(&words[0].as_bytes()[..3]).into_owned())
+             }),
+@@ -147,10 +153,19 @@ impl PrefixIndex {
+         self.tags[hash]
+     }
+ 
++    pub(super) fn filters_starts(&self) -> bool {
++        self.continuations.is_some()
++    }
++
+     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
+-        self.visit(patterns, text, |id, r| {
+-            ControlFlow::Break(Hit::new(r.start, r.end, id))
+-        })
++        // A common literal can settle in the first few bytes. Keep
++        // the immediate lookup before paying for a full SIMD block.
++        let hit = |id, r: Range<usize>| ControlFlow::Break(Hit::new(r.start, r.end, id));
++        if self.long_filter {
++            self.scan::<9, true, _>(patterns, text, hit)
++        } else {
++            self.scan::<6, true, _>(patterns, text, hit)
++        }
+         .break_value()
+     }
+ 
+@@ -161,13 +176,13 @@ impl PrefixIndex {
+         hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if self.long_filter {
+-            self.scan::<9, B>(patterns, text, hit)
++            self.scan::<9, false, B>(patterns, text, hit)
+         } else {
+-            self.scan::<6, B>(patterns, text, hit)
++            self.scan::<6, false, B>(patterns, text, hit)
+         }
+     }
+ 
+-    fn scan<const WIDTH: usize, B>(
++    fn scan<const WIDTH: usize, const FIRST: bool, B>(
+         &self,
+         patterns: Patterns<'_>,
+         text: &str,
+@@ -234,6 +249,19 @@ impl PrefixIndex {
+             return ControlFlow::Continue(());
+         }
+         let mut pos = 0;
++        if WIDTH == 6
++            && !FIRST
++            && let Some(filter) = &self.continuations
++        {
++            pos = filter.scan(bytes, |at| {
++                let key = probe(&bytes[at..]);
++                let tags = self.tags_at(key);
++                if tags != 0 {
++                    verify(at, key, tags)?;
++                }
++                ControlFlow::Continue(())
++            })?;
++        }
+         // Reserve a complete key at byte 7 and a wide load at byte 6.
+         while pos + (7 + WIDTH).max(6 + 8) <= bytes.len() {
+             let word = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 3ad4a7e3..90c5a1f2 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -1,4 +1,4 @@
+-//! Independent four-byte probes for expression evidence.
++//! Independent prefix probes for expressions and packed literals.
+ use std::ops::{ControlFlow, Range};
+ 
+ use super::{
+@@ -7,17 +7,54 @@ use super::{
+ };
+ 
+ // A bit identifies a subset of spellings. Each of the twelve ordered
+-// pairs of prefix bytes must admit that bit. Clear bit five before
+-// hashing so ASCII case variants survive. This can conflate unrelated
+-// punctuation and UTF-8 bytes. Exact verification resolves every alias.
+-struct FoldedPairs([[u8; 64]; 12]);
++// pairs of selected bytes must admit that bit. The caller still checks
++// every matching prefix against its complete spelling.
++struct PairTables([[u8; 64]; 12]);
++
++impl PairTables {
++    fn build(backend: simd::Backend, symbols: impl Iterator<Item = [u8; 4]>) -> Self {
++        let rows = backend.rows();
++        let mul = backend.multiplier();
++        let mut tables = [[0u8; 64]; 12];
++        let mut loads = [0i32; 8];
++        for [a, b, c, d] in symbols {
++            let indices = [
++                (a, b),
++                (b, c),
++                (c, a),
++                (c, d),
++                (d, b),
++                (d, a),
++                (b, a),
++                (c, b),
++                (a, c),
++                (d, c),
++                (b, d),
++                (a, d),
++            ]
++            .map(|(x, y)| usize::from(x.wrapping_add(y.wrapping_mul(mul))) & (rows - 1));
++            // Reuse occupied rows when possible. Balance the eight
++            // buckets by charging one matching pair for six extra words.
++            let best = (0..8)
++                .max_by_key(|&i| {
++                    let matches = tables
++                        .iter()
++                        .zip(indices)
++                        .filter(|(t, k)| t[*k] & (1 << i) != 0)
++                        .count() as i32;
++                    matches * 6 - loads[i]
++                })
++                .unwrap();
++            loads[best] += 1;
++            for (t, k) in tables.iter_mut().zip(indices) {
++                t[k] |= 1 << best;
++            }
++        }
++        Self(tables)
++    }
+ 
+-impl Probe for FoldedPairs {
+-    const EXTRA: usize = 3;
+     #[inline(always)]
+-    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
+-        let clear = V::load(&[!32; 64]);
+-        let [a, b, c, d] = [load(0), load(1), load(2), load(3)].map(|v| v.and(clear));
++    fn candidates<V: simd::Block>(&self, [a, b, c, d]: [V; 4]) -> V {
+         let t = &self.0;
+         let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
+         let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
+@@ -30,6 +67,74 @@ impl Probe for FoldedPairs {
+     }
+ }
+ 
++// Clear bit five before hashing so ASCII case variants survive. This
++// can conflate unrelated punctuation and UTF-8 bytes.
++struct FoldedPairs(PairTables);
++
++impl Probe for FoldedPairs {
++    const EXTRA: usize = 3;
++    #[inline(always)]
++    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
++        let clear = V::load(&[!32; 64]);
++        self.0
++            .candidates([load(0), load(1), load(2), load(3)].map(|v| v.and(clear)))
++    }
++}
++
++// Two three-byte UTF-8 scalars have four continuation bytes. These
++// carry six payload bits each, while their lead bytes share a nibble.
++pub(super) struct Continuations {
++    backend: simd::Backend,
++    tables: PairTables,
++}
++
++impl Probe for Continuations {
++    const EXTRA: usize = 5;
++    #[inline(always)]
++    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
++        self.tables.candidates([load(1), load(2), load(4), load(5)])
++    }
++}
++
++impl Continuations {
++    pub(super) fn build(words: &[&str]) -> Option<Box<Self>> {
++        let backend = simd::Backend::detect()?;
++        // Narrow tables cannot distinguish all 64 continuation values.
++        if backend.rows() != 64 || words.len() > 8 * backend.rows() {
++            return None;
++        }
++        let tables = PairTables::build(
++            backend,
++            words.iter().map(|word| {
++                let b = word.as_bytes();
++                [b[1], b[2], b[4], b[5]]
++            }),
++        );
++        Some(Box::new(Self { backend, tables }))
++    }
++
++    // Return the first unchecked start for scalar completion. The
++    // ordinary prefix scan accepts byte offsets, even inside a scalar.
++    #[inline]
++    pub(super) fn scan<B>(
++        &self,
++        bytes: &[u8],
++        mut hit: impl FnMut(usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B, usize> {
++        let mut work = 0;
++        match self.backend.scan(self, bytes, |at, _| {
++            if work > 6 + at / 12 {
++                return ControlFlow::Break(Err(at));
++            }
++            work += 1;
++            hit(at).map_break(Ok)
++        }) {
++            ControlFlow::Continue(end) | ControlFlow::Break(Err(end)) => ControlFlow::Continue(end),
++            ControlFlow::Break(Ok(value)) => ControlFlow::Break(value),
++        }
++    }
++}
++
+ const SLOTS: usize = 1 << 12;
+ pub(crate) struct Quads {
+     backend: simd::Backend,
+@@ -57,7 +162,6 @@ impl Quads {
+ 
+     fn with_backend(words: &[&str], folded: bool, backend: simd::Backend) -> Option<Box<Self>> {
+         let rows = backend.rows();
+-        let mul = backend.multiplier();
+         // Narrow tables have less room per bucket. In particular the
+         // AVX2 sum is symmetric, yielding only six different tests.
+         let capacity = if rows == 64 { 8 * rows } else { 3 * rows };
+@@ -70,46 +174,12 @@ impl Quads {
+         let mut occupancy = [0u8; SLOTS];
+         let mut heads = Box::new([0u16; SLOTS]);
+         let mut entries = Vec::with_capacity(words.len());
+-        let mut tables = [[0u8; 64]; 12];
+-        let mut loads = [0i32; 8];
+         for (id, &word) in words.iter().enumerate() {
+             let slot = hash(word.as_bytes());
+             if occupancy[slot] >= 16 {
+                 return None;
+             }
+             occupancy[slot] += 1;
+-            let [a, b, c, d] = word.as_bytes().first_chunk().unwrap().map(|x| x & !32);
+-            let indices = [
+-                (a, b),
+-                (b, c),
+-                (c, a),
+-                (c, d),
+-                (d, b),
+-                (d, a),
+-                (b, a),
+-                (c, b),
+-                (a, c),
+-                (d, c),
+-                (b, d),
+-                (a, d),
+-            ]
+-            .map(|(x, y)| usize::from(x.wrapping_add(y.wrapping_mul(mul))) & (rows - 1));
+-            // Reuse occupied rows when possible. Balance the eight
+-            // buckets by charging one matching pair for six extra words.
+-            let best = (0..8)
+-                .max_by_key(|&i| {
+-                    let matches = tables
+-                        .iter()
+-                        .zip(indices)
+-                        .filter(|(t, k)| t[*k] & (1 << i) != 0)
+-                        .count() as i32;
+-                    matches * 6 - loads[i]
+-                })
+-                .unwrap();
+-            loads[best] += 1;
+-            for (t, k) in tables.iter_mut().zip(indices) {
+-                t[k] |= 1 << best;
+-            }
+             entries.push(Entry {
+                 next: std::mem::replace(&mut heads[slot], (id + 1) as u16),
+                 word: word.as_bytes().into(),
+@@ -117,7 +187,12 @@ impl Quads {
+         }
+         Some(Box::new(Self {
+             backend,
+-            filter: FoldedPairs(tables),
++            filter: FoldedPairs(PairTables::build(
++                backend,
++                words
++                    .iter()
++                    .map(|word| word.as_bytes().first_chunk().unwrap().map(|x| x & !32)),
++            )),
+             heads,
+             entries,
+             folded,
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index dbf5b707..13ae54b2 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -29,11 +29,152 @@ struct Pattern {
+ pub(crate) struct Trie<const SCALAR: bool> {
+     labels: Vec<u16>,
+     initials: u32,
++    dense: Option<Box<Rows>>,
+     nodes: Vec<Node>,
+     depths: Vec<u32>,
+     patterns: Vec<Pattern>,
+ }
+ 
++// Non-accepting transitions carry the next row offset directly. An
++// accepting transition carries a complemented index into the reports.
++// Only an inherited output may still have an earlier start in flight.
++struct Rows {
++    cells: Vec<u32>,
++    reports: Vec<Report>,
++}
++
++#[derive(Clone, Copy)]
++enum Prefix {
++    // The output starts at the earliest live prefix. Store its byte length.
++    Terminal(u32),
++    // More input can still improve this match. Retain the trie state.
++    Live(u32),
++    Project,
++}
++
++struct Report {
++    prefix: Prefix,
++    output: u32,
++    row: u32,
++}
++
++impl Rows {
++    fn build<const S: bool>(trie: &Trie<S>, stride: usize) -> Option<Box<Self>> {
++        // Reserve the same space as the auxiliary byte DFA. Check the
++        // actual number of rows before allocating the construction map.
++        let nodes = &trie.nodes;
++        let size = nodes
++            .iter()
++            .filter(|n| n.base != NONE)
++            .count()
++            .checked_mul(stride)?;
++        if size > super::plan::AUX_DFA_TRANSITION_BYTES / size_of::<u32>() {
++            return None;
++        }
++        let mut live: Vec<_> = nodes
++            .iter()
++            .enumerate()
++            .filter_map(|(i, n)| (n.parent != NONE).then_some(i))
++            .collect();
++        live.sort_unstable_by_key(|&i| trie.depths[i]);
++        let mut offsets = vec![0; nodes.len()];
++        let mut cells = vec![0; size];
++        let mut reports = Vec::new();
++        let mut next = 0;
++
++        // Both parents and failure links are strictly shallower. Leaves
++        // have no edges of their own and can reuse the entire failure row.
++        for &i in &live {
++            let node = nodes[i];
++            let row = if node.base == NONE {
++                offsets[node.fail as usize]
++            } else {
++                let row = next;
++                next += stride as u32;
++                row
++            };
++            offsets[i] = row;
++            if i == 0 {
++                continue;
++            }
++            let parent = node.parent as usize;
++            let label = nodes[parent].base ^ i as u32;
++            cells[(offsets[parent] + label) as usize] = if node.output == NONE {
++                // A non-accepting child must be a non-root internal node.
++                // Zero therefore remains available for missing edges.
++                row
++            } else {
++                let index = reports.len() as u32;
++                let len = trie.patterns[node.output as usize].len;
++                reports.push(Report {
++                    prefix: if trie.depths[i] == len {
++                        Prefix::Terminal(len)
++                    } else {
++                        Prefix::Live(i as u32)
++                    },
++                    output: node.output,
++                    row,
++                });
++                !index
++            };
++        }
++        // The root already has zeros at missing edges. Complete every
++        // deeper row from its completed fallback, preserving direct edges.
++        for &i in live.iter().skip(1) {
++            let node = nodes[i];
++            if node.base != NONE {
++                let base = offsets[i] as usize;
++                let fail = offsets[node.fail as usize] as usize;
++                for k in 1..stride {
++                    if cells[base + k] == 0 {
++                        cells[base + k] = cells[fail + k];
++                    }
++                }
++            }
++        }
++        Some(Box::new(Self { cells, reports }))
++    }
++
++    #[inline(never)]
++    fn walk<'r, const S: bool, const ALIAS: bool, B>(
++        &'r self,
++        trie: &Trie<S>,
++        text: &str,
++        mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let mut state = 0;
++        for (at, ch) in text.char_indices() {
++            let label = if let Some(&v) = trie.labels.get(ch as usize) {
++                v
++            } else if ALIAS && crate::views::normalized_scalar(ch).is_some() {
++                PROJECT
++            } else {
++                0
++            };
++            if ALIAS && label == PROJECT {
++                return visit(None, at);
++            }
++            state = self.cells[(state + label as u32) as usize];
++            if (state as i32) < 0 {
++                let report = &self.reports[!state as usize];
++                visit(Some(report), at + ch.len_utf8())?;
++                state = report.row;
++            }
++        }
++        ControlFlow::Continue(())
++    }
++
++    // One accepting report supplies both a witness and the first
++    // candidate for a leftmost search. Neither needs suffix delivery.
++    #[inline]
++    fn first<const S: bool>(&self, trie: &Trie<S>, text: &str) -> Option<(&Report, usize)> {
++        self.walk::<S, false, _>(trie, text, |report, end| {
++            ControlFlow::Break((report.expect("ordinary input never projects"), end))
++        })
++        .break_value()
++    }
++}
++
+ struct Edge {
+     label: u32,
+     first: usize,
+@@ -136,6 +277,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+         let mut trie = Self {
+             labels,
+             initials,
++            dense: None,
+             nodes: vec![VACANT; width],
+             depths: vec![0; width],
+             patterns: words
+@@ -202,6 +344,9 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+                 }
+             }
+         }
++        if SCALAR {
++            trie.dense = Rows::build(&trie, alphabet as usize + 1);
++        }
+         Some(trie)
+     }
+ 
+@@ -227,21 +372,33 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+     fn walk<const ALIAS: bool, B>(
+         &self,
+         text: &str,
+-        mut visit: impl FnMut(u32, u32, usize) -> ControlFlow<B>,
++        mut visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
++        if SCALAR && let Some(rows) = &self.dense {
++            return rows.walk::<SCALAR, ALIAS, B>(self, text, |report, end| match report {
++                Some(r) => visit(r.prefix, r.output, end),
++                None => visit(Prefix::Project, NONE, end),
++            });
++        }
+         let mut state = 0;
+         let mut node = self.nodes[0];
+         // Keep the current row across symbols. Only reload it on a real
+         // transition or when a non-root failure needs another probe.
++        // Match the dense scanner's callback contract. Only real
++        // outputs and projection barriers reach the visitor.
++        let mut report = |prefix, output, end| {
++            if output == NONE && !matches!(prefix, Prefix::Project) {
++                return ControlFlow::Continue(());
++            }
++            visit(prefix, output, end)
++        };
+         let mut advance = |label: u32, end| {
+             if ALIAS && label == u32::from(PROJECT) {
+-                // NONE is never a live state. The normalized visitor
+-                // stops here before this sentinel can reach the trie.
+-                return visit(NONE, NONE, text.floor_char_boundary(end - 1));
++                return report(Prefix::Project, NONE, text.floor_char_boundary(end - 1));
+             }
+             if label == 0 {
+                 state = 0;
+-                return visit(0, NONE, end);
++                return ControlFlow::Continue(());
+             }
+             let target = if label <= self.initials { label } else { 0 };
+             while state != 0 {
+@@ -251,7 +408,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+                     if next.parent == state {
+                         state = child;
+                         node = next;
+-                        return visit(state, node.output, end);
++                        return report(Prefix::Live(state), node.output, end);
+                     }
+                 }
+                 state = node.fail;
+@@ -262,7 +419,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             }
+             state = target;
+             node = self.nodes[state as usize];
+-            visit(state, node.output, end)
++            report(Prefix::Live(state), node.output, end)
+         };
+         let bytes = text.as_bytes();
+         if SCALAR {
+@@ -305,26 +462,26 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+ 
+     #[inline]
+     pub(super) fn first(&self, text: &str) -> Option<usize> {
+-        self.walk::<false, _>(text, |_, out, _| {
+-            if out == NONE {
+-                ControlFlow::Continue(())
+-            } else {
+-                ControlFlow::Break(out as usize)
+-            }
+-        })
+-        .break_value()
++        if SCALAR && let Some(rows) = &self.dense {
++            return rows.first(self, text).map(|(r, _)| r.output as usize);
++        }
++        self.walk::<false, _>(text, |_, out, _| ControlFlow::Break(out as usize))
++            .break_value()
+     }
+ 
+     pub(super) fn earliest(&self, text: &str) -> Option<Hit> {
+-        let (mut state, out, mut end) = self
+-            .walk::<false, _>(text, |s, out, end| {
+-                if out == NONE {
+-                    ControlFlow::Continue(())
+-                } else {
+-                    ControlFlow::Break((s, out, end))
+-                }
+-            })
+-            .break_value()?;
++        let (prefix, out, mut end) = if SCALAR && let Some(rows) = &self.dense {
++            let (r, end) = rows.first(self, text)?;
++            (r.prefix, r.output, end)
++        } else {
++            self.walk::<false, _>(text, |s, out, end| ControlFlow::Break((s, out, end)))
++                .break_value()?
++        };
++        let mut state = match prefix {
++            Prefix::Terminal(len) => return Some(Hit::new(end - len as usize, end, out as usize)),
++            Prefix::Live(state) => state,
++            Prefix::Project => unreachable!("only normalized scans can require projection"),
++        };
+         let hit = |id: u32, end| {
+             Hit::new(
+                 end - self.patterns[id as usize].len as usize,
+@@ -407,7 +564,7 @@ impl Normalized {
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
+     ) -> ControlFlow<usize, Option<usize>> {
+         let result = self.0.walk::<true, _>(text, |state, mut out, end| {
+-            if state == NONE {
++            if matches!(state, Prefix::Project) {
+                 return ControlFlow::Break(Err(end));
+             }
+             while out != NONE {
+diff --git a/matcher_rs/src/views/mapping/aligned.rs b/matcher_rs/src/views/mapping/aligned.rs
+new file mode 100644
+index 00000000..2751dabf
+--- /dev/null
++++ b/matcher_rs/src/views/mapping/aligned.rs
+@@ -0,0 +1,138 @@
++//! Fold one- and two-byte case pairs in parallel without changing source
++//! coordinates. Only the generated table decides which pairs qualify.
++//! Other width-preserving scalar edits write their own complete bytes.
++//! Expansions and width changes use the ordinary source map.
++
++use super::{NORMALIZE, TextBuffer, Transform};
++
++#[target_feature(enable = "avx512f,avx512bw,avx512vbmi")]
++pub(in crate::views) unsafe fn normalize<'a>(
++    text: &'a str,
++    buffer: &mut TextBuffer,
++) -> Option<std::borrow::Cow<'a, str>> {
++    #[cfg(target_arch = "x86")]
++    use std::arch::x86::*;
++    #[cfg(target_arch = "x86_64")]
++    use std::arch::x86_64::*;
++    use std::borrow::Cow;
++    const PREFIX: &[[u8; 256]] = include_bytes!(concat!(env!("OUT_DIR"), "/transform_prefix.bin"))
++        .as_chunks()
++        .0;
++    const MAPS: &[[u8; 64]] = include_bytes!(concat!(env!("OUT_DIR"), "/normalize_aligned.bin"))
++        .as_chunks()
++        .0;
++    const CLASSES: [u8; 64] = {
++        let mut bytes = [0u8; 64];
++        let mut i = 0;
++        while i < 64 {
++            bytes[i] = 1 << (i >> 3);
++            i += 1;
++        }
++        bytes
++    };
++    let table = &PREFIX[Transform::NORMALIZE.bits().trailing_zeros() as usize];
++    // SAFETY: every table row contains exactly one vector.
++    let load = |row: &[u8; 64]| unsafe { _mm512_loadu_si512(row.as_ptr().cast()) };
++    let (first, classes) = (load(table[192..].try_into().unwrap()), load(&CLASSES));
++    let lead = load(&MAPS[0]);
++    let tail = load(&MAPS[1]);
++    let second = load(&MAPS[2]);
++    let third = load(&MAPS[3]);
++    fn copy(text: &str, buffer: &mut TextBuffer) -> Vec<u8> {
++        let mut tmp = buffer.take(text.len());
++        tmp.push_str(text);
++        tmp.into_bytes()
++    }
++    let mut result: Option<Vec<u8>> = None;
++    let mut carry = 0;
++    let mut offset = 0;
++    while offset < text.len() {
++        let rest = &text.as_bytes()[offset..];
++        let mut pad = [0u8; 66];
++        let block = if let Some(bytes) = rest.first_chunk::<66>() {
++            bytes
++        } else {
++            pad[..rest.len()].copy_from_slice(rest);
++            &pad
++        };
++        // SAFETY: these three overlapping vectors fit in 66 initialized bytes.
++        let (a, b, c) = unsafe {
++            let ptr = block.as_ptr();
++            (
++                _mm512_loadu_si512(ptr.cast()),
++                _mm512_loadu_si512(ptr.add(1).cast()),
++                _mm512_loadu_si512(ptr.add(2).cast()),
++            )
++        };
++        // The normal prefix test covers the lead and three bits of
++        // its successor. For four-byte scalars also check the middle
++        // pair to separate common supplementary characters from keys.
++        let short = _mm512_test_epi8_mask(
++            _mm512_permutexvar_epi8(a, first),
++            _mm512_permutexvar_epi8(b, classes),
++        );
++        let long = _mm512_test_epi8_mask(
++            _mm512_permutexvar_epi8(b, second),
++            _mm512_permutexvar_epi8(c, third),
++        );
++        let start = _mm512_cmpge_epu8_mask(a, _mm512_set1_epi8(-64));
++        let four = _mm512_cmpge_epu8_mask(a, _mm512_set1_epi8(-16));
++        let upper = _mm512_cmple_epu8_mask(
++            _mm512_sub_epi8(a, _mm512_set1_epi8(65)),
++            _mm512_set1_epi8(25),
++        );
++        // Select only UTF-8 leads. The table gives each admitted
++        // two-byte lead a distinct bit. Low six bits identify the
++        // entire continuation payload on validated UTF-8.
++        let aligned = start
++            & _mm512_test_epi8_mask(
++                _mm512_permutexvar_epi8(a, lead),
++                _mm512_permutexvar_epi8(b, tail),
++            );
++        let mut pending = start & short & (!four | long) & !aligned;
++        while pending != 0 {
++            let pos = offset + pending.trailing_zeros() as usize;
++            let ch = text[pos..].chars().next().unwrap();
++            if let Some(value) = NORMALIZE.replacement(ch) {
++                if value.len() != ch.len_utf8() || value.chars().count() != 1 {
++                    if let Some(mut bytes) = result {
++                        bytes.clear();
++                        buffer.recycle(Cow::Owned(String::from_utf8(bytes).unwrap()));
++                    }
++                    return None;
++                }
++                // Even across blocks, no masked store below can touch
++                // this scalar. Its lead is outside aligned and its
++                // continuations cannot belong to a different lead.
++                let output = result.get_or_insert_with(|| copy(text, buffer));
++                output[pos..pos + value.len()].copy_from_slice(value.as_bytes());
++            }
++            pending &= pending - 1;
++        }
++        // Adding 32 flips payload bit five. For two-byte pairs this
++        // may also increment the lead byte. A pair starting at lane
++        // 63 leaves its continuation for lane zero of the next block.
++        let plus = aligned & _mm512_cmpge_epu8_mask(b, _mm512_set1_epi8(-96));
++        let flip = upper | (aligned << 1) | carry;
++        carry = aligned >> 63;
++        if plus | flip != 0 {
++            let output = result.get_or_insert_with(|| copy(text, buffer));
++            let add = _mm512_mask_add_epi8(a, plus, a, _mm512_set1_epi8(1));
++            let row = _mm512_xor_si512(add, _mm512_maskz_set1_epi8(flip, 32));
++            // SAFETY: the copy covers the whole source. Zero padding
++            // cannot match an ASCII capital or a lead. Continuations,
++            // including any carry, exist in the original valid string.
++            unsafe {
++                _mm512_mask_storeu_epi8(output.as_mut_ptr().add(offset).cast(), plus | flip, row);
++            }
++        }
++        offset += 64;
++    }
++    Some(match result {
++        None => Cow::Borrowed(text),
++        // SAFETY: the only edits are ASCII lowercasing, complete
++        // two-byte replacements confirmed by the generated tables,
++        // and complete same-width scalar replacements.
++        Some(bytes) => Cow::Owned(unsafe { String::from_utf8_unchecked(bytes) }),
++    })
++}
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index fc4a4cd8..4ef1b3a7 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -1,3 +1,7 @@
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++mod aligned;
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++pub(super) use aligned::normalize;
+ mod compact;
+ pub(super) use compact::compact_edits;
+ pub(crate) use compact::{delete_covers, deleted_marks};
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 2d65acbf..d1e57668 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -153,6 +153,34 @@ impl<'a> Projected<'a> {
+         }
+     }
+ 
++    pub(crate) fn aligned(
++        text: &'a str,
++        barrier: Option<u16>,
++        buffer: &mut ProjectionBuffer,
++    ) -> Option<Self> {
++        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++        if NORMALIZE_ASCII_LOWERCASE_ONLY
++            && std::is_x86_feature_detected!("avx512vbmi")
++            && std::is_x86_feature_detected!("avx512bw")
++            && std::is_x86_feature_detected!("avx512f")
++        {
++            // When ASCII never contributes to a match, the cheaper
++            // existing non-ASCII check can avoid all projection work.
++            if barrier.is_some_and(|bits| !super::may_change(text, bits)) {
++                return Some(Self::new(text));
++            }
++            // SAFETY: all three vector features were checked above.
++            let text = unsafe { super::mapping::normalize(text, &mut buffer.text) }?;
++            return Some(Self {
++                text,
++                spans: Vec::new(),
++            });
++        }
++        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++        let _ = (text, barrier, buffer);
++        None
++    }
++
+     pub(crate) fn compact_normalized(
+         pipeline: Transform,
+         text: &'a str,
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 740bb3f9..7c744efb 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1543,3 +1543,108 @@ fn normalized_input_labels_preserve_source_guards_and_counts_across_edits() {
+         }
+     }
+ }
++
++#[test]
++fn remapped_witness_preserves_counts_and_guards_on_both_sides_of_the_probe_limit() {
++    let m = Matcher::builder()
++        .add_expression(1, P::NONE, "Ж~Ё")
++        .add_expression(2, P::NORMALIZE, "ж{2}")
++        .add_expression(3, P::NORMALIZE, r"\b社\b&栽")
++        .add_expression(4, P::NORMALIZE, "会|社{2}")
++        .build()
++        .unwrap();
++    let group = m.compiled.remapped().unwrap();
++    assert!(group.normalized.is_some());
++    assert!(group.index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN);
++    for prefix in [0, 82, 126, 128, 380] {
++        for gap in [122, 123, 124, 125, 126, 127, 128, 129, 247, 510] {
++            let pre = " ".repeat(prefix);
++            let mid = " ".repeat(gap);
++            let last = " ".repeat(132);
++            for (begin, end, expected) in [
++                ("Ж ㍿", "Ё", &[4][..]),
++                ("Ж ㍿", "Ё ж", &[2, 4]),
++                ("Ж ㍿", "Ё жж ㍿", &[]),
++                ("ж ㍿", "社 栽 ж", &[2, 3]),
++                ("ж ㍿", "a社 栽 ж", &[2]),
++                ("Ж ㍿", "㍿", &[1]),
++            ] {
++                let s = format!("{pre}{begin}{mid}{end}{last}");
++                let hits = checked_positions(&m, &s);
++                assert!(
++                    hits.iter().map(|h| h.id).eq(expected.iter().copied()),
++                    "{s:?} {hits:?}"
++                );
++            }
++        }
++    }
++}
++
++#[test]
++fn alias_witness_counts_the_first_projected_scalar_once() {
++    // With no unrelated positive rule, the only possible witness is
++    // the exact overlapping count. A late veto must still win.
++    let m = Matcher::builder()
++        .add_expression(1, P::NONE, "Жжж|Ж~Ё")
++        .add_expression(2, P::NORMALIZE, "αα{2}~ω|ψ")
++        .build()
++        .unwrap();
++    assert!(m.compiled.remapped().unwrap().normalized.is_some());
++    for size in [127usize, 128, 129, 255, 256, 257, 383, 384, 511, 512, 513] {
++        for (s, expected) in [
++            ("αα𝛂", true),
++            ("α𝛂", false),
++            ("αα𝛂α", false),
++            ("αα𝛂ω", false),
++        ] {
++            let text = format!("{}{}", " ".repeat(size - s.len()), s);
++            assert_eq!(m.is_match(&text), expected, "{size}: {s}");
++            assert_eq!(m.find_any(&text), expected.then_some(2));
++        }
++    }
++}
++
++#[test]
++fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
++    // The radical is a non-word scalar, but its same-width replacement
++    // 一 is a word scalar. A raw guard and a normalized guard must differ.
++    for remap in [false, true] {
++        let mut builder = Matcher::builder()
++            .add_expression(1, P::NONE, r"\bё\b")
++            .add_expression(2, P::NORMALIZE, r"\bё\b")
++            .add_expression(3, P::NONE, r"\b𐐨\b")
++            .add_expression(4, P::NORMALIZE, r"\b𐐨\b");
++        if remap {
++            builder = builder.add_expression(5, P::NONE, r"\bЁ\b");
++        }
++        let matcher = builder.build().unwrap();
++        let group = if remap {
++            matcher.compiled.remapped().unwrap()
++        } else {
++            matcher.compiled.joint_fold().unwrap()
++        };
++        assert!(!group.ascii_folded);
++        for pad in 128..192 {
++            for (sample, expected) in [
++                ("ё⼀", &[1][..]),
++                ("⼀ё", &[1]),
++                ("ё", &[1, 2]),
++                ("Ё", if remap { &[2, 5][..] } else { &[2] }),
++                ("𐐀", &[4]),
++                ("𐐨", &[3, 4]),
++                ("𐐀⼀", &[]),
++                ("⼀𐐨", &[3]),
++            ] {
++                let source = format!("{}{sample} ЯZ", " ".repeat(pad));
++                let hits = checked_positions(&matcher, &source);
++                let ids: Vec<_> = hits.iter().map(|hit| hit.id).collect();
++                assert_eq!(ids, expected, "{source:?}");
++                for hit in hits {
++                    let word = &source[hit.range()];
++                    assert_eq!(word.chars().count(), 1);
++                    assert!(sample.contains(word));
++                }
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index 29857c48..9320b3f6 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -329,3 +329,271 @@ fn pair_windows_choose_rows_only_for_vector_sized_sparse_samples() {
+         }
+     }
+ }
++
++#[test]
++fn batch_proofs_respect_document_local_counts_guards_and_vetoes() {
++    let dense = format!("{} stop", "a".repeat(64));
++    let long = format!("{} cat", "x".repeat(crate::search::MIN_EVIDENCE_BYTES));
++    let sample = [
++        "",
++        "cat",
++        "ca",
++        "t",
++        "a",
++        "a",
++        "AaA",
++        "cat cat",
++        "cAt CAT",
++        "bob dog",
++        "bob dog stop",
++        "egg",
++        "SS",
++        "ß",
++        "dog",
++        "SS cat x",
++        "猫cat",
++        "CAT㍿",
++        &dense,
++        &long,
++    ];
++    let docs: Vec<_> = sample.into_iter().cycle().take(131).collect();
++    for (raw, folded, word) in [
++        (Transform::NONE, Transform::NONE, "cat"),
++        (Transform::NORMALIZE, Transform::NORMALIZE, "cat"),
++        (Transform::NONE, Transform::NORMALIZE, "cat"),
++        (Transform::NONE, Transform::NORMALIZE, "CAT"),
++    ] {
++        let matcher = Matcher::builder()
++            .add_expression(31, raw, word)
++            .add_expression(12, raw, r"\bcat\b")
++            .add_expression(9, folded, "at|cat{2,3}")
++            .add_expression(10, raw, "bob&dog~stop")
++            .add_expression(5, folded, r"\bcat\b~x")
++            .add_expression(16, raw, "a{2,}~stop")
++            .add_expression(1, folded, "ss|egg")
++            .add_expression(17, folded, "dog{1,2}")
++            .build()
++            .unwrap();
++        assert!(matcher.compiled.proof_rows(&docs).is_some());
++        let mut hits = matcher.batch_find_all(&docs);
++        let mut ids = matcher.batch_match_ids(&docs);
++        for rows in [&docs[..], &docs[..8], &docs[..65], &docs[..7]] {
++            matcher.batch_find_all_into(rows, &mut hits);
++            matcher.batch_match_ids_into(rows, &mut ids);
++            assert_eq!(hits.len(), rows.len());
++            assert_eq!(ids.len(), rows.len());
++            let first = matcher.batch_find(rows);
++            for (i, &text) in rows.iter().enumerate() {
++                let mut expected = matcher.find_all(text);
++                expected.sort_unstable_by_key(|h| h.id);
++                hits[i].sort_unstable_by_key(|h| h.id);
++                ids[i].sort_unstable();
++                assert_eq!(hits[i], expected, "{text:?}");
++                assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
++                assert_eq!(first[i], matcher.find(text));
++            }
++        }
++    }
++}
++
++#[test]
++fn batch_proofs_preserve_early_direct_hits() {
++    let m = ["abc", "x", "y", "z", "q", "r", "abc{2,}"]
++        .iter()
++        .enumerate()
++        .fold(Matcher::builder(), |b, (i, expr)| {
++            b.add_expression(i as u32, Transform::NONE, *expr)
++        })
++        .build()
++        .unwrap();
++    let docs = ["abc"; 16];
++    assert!(m.compiled.direct_majority().is_some());
++    assert!(m.compiled.proof_rows(&docs).is_none());
++    assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
++}
++
++#[test]
++fn saved_batch_state_preserves_crossing_terms_and_counts() {
++    let m = [
++        "x{24}", "xx{23}", "xyz&yz", "yz~stop", "a&b", "c&d", "q&v", "j|s",
++    ]
++    .into_iter()
++    .enumerate()
++    .fold(Matcher::builder(), |b, (i, expr)| {
++        b.add_expression(i as u32, Transform::NONE, expr)
++    })
++    .build()
++    .unwrap();
++    // The 24th accepting state also has a suffix. The next match
++    // needs its trailing x. An extra x must veto both exact counts.
++    let samples: Vec<_> = [23, 24, 25, 127]
++        .into_iter()
++        .flat_map(|n| ["", "yz", "yz stop", "yz 🦊"].map(|s| format!("{}{s}", "x".repeat(n))))
++        .collect();
++    let docs: Vec<_> = samples
++        .iter()
++        .map(String::as_str)
++        .cycle()
++        .take(131)
++        .collect();
++    assert!(m.compiled.proof_rows(&docs).is_some());
++    let all = m.batch_find_all(&docs);
++    let ids = m.batch_match_ids(&docs);
++    let first = m.batch_find(&docs);
++    for (i, text) in docs.iter().enumerate() {
++        let mut actual = all[i].clone();
++        let mut expected = m.find_all(text);
++        actual.sort_unstable_by_key(|h| h.id);
++        expected.sort_unstable_by_key(|h| h.id);
++        assert_eq!(actual, expected, "{text}");
++        let mut row = ids[i].clone();
++        row.sort_unstable();
++        assert!(row.iter().copied().eq(expected.iter().map(|h| h.id)));
++        assert_eq!(first[i], m.find(text));
++    }
++}
++
++#[test]
++fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
++    let m = Matcher::builder()
++        .add_expression(4, Transform::NONE, "a|b&猫e")
++        .add_expression(2, Transform::NORMALIZE, "c|d&犬f")
++        .build()
++        .unwrap();
++    let docs = [
++        "a", "b", "cc", "abc", "cd", "d犬F", "a猫e", "A猫e", "C犬f", "x",
++    ];
++    let (group, _) = m.compiled.proof_rows(&docs).unwrap();
++    assert!(group.requires_non_ascii);
++    assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
++    assert_eq!(m.batch_find_all(&docs), docs.map(|doc| m.find_all(doc)));
++    assert_eq!(m.batch_match_ids(&docs), docs.map(|doc| m.match_ids(doc)));
++}
++
++fn check_batch_proofs(matcher: &Matcher, rows: &[&str]) {
++    let first = matcher.batch_find(rows);
++    let mut all = matcher.batch_find_all(rows);
++    let mut ids = matcher.batch_match_ids(rows);
++    for (i, &doc) in rows.iter().enumerate() {
++        let mut expected = matcher.find_all(doc);
++        expected.sort_by_key(|h| h.id);
++        all[i].sort_by_key(|h| h.id);
++        ids[i].sort_unstable();
++        assert_eq!(all[i], expected, "{doc}");
++        assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
++        assert_eq!(first[i], matcher.find(doc));
++    }
++}
++
++#[test]
++fn batch_shared_counts_use_the_largest_threshold() {
++    let dense = format!("{}a b007 c007", "A a ".repeat(30));
++    let other = format!("{}a b007 c007", "A ".repeat(70));
++    let spellings = [
++        "a a a c007",
++        "a b007 c007",
++        "A a A b007 c007",
++        "A A A c007",
++        "A a a c007",
++        "A a a c007 stop",
++        "A A A c007 a",
++        "a a",
++        "",
++        &dense,
++        &other,
++    ];
++    let rows: Vec<_> = spellings.into_iter().cycle().take(137).collect();
++    for transform in [Transform::NONE, Transform::NORMALIZE] {
++        let mut builder = Matcher::builder();
++        for n in 0..128 {
++            let expr = if n % 2 == 0 {
++                format!("a|d{n:03}&e{n:03}")
++            } else {
++                format!("a|b{n:03}{{2,}}&c{n:03}~stop")
++            };
++            builder = builder.add_expression(n, transform, expr);
++        }
++        let m = builder.build().unwrap();
++        let group = &m.compiled.groups[0];
++        assert!(group.limits.contains(&2));
++        assert_eq!(
++            m.compiled.proof_rows(&rows).is_some(),
++            transform == Transform::NONE
++        );
++        check_batch_proofs(&m, &rows);
++    }
++}
++
++#[test]
++fn batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes() {
++    for veto in [false, true] {
++        let mut b = Matcher::builder();
++        for n in 0..128 {
++            let mut term = if n % 2 == 0 {
++                format!("a|b{n:03}&k|c{n:03}")
++            } else {
++                format!("a|d{n:03}&k|e{n:03}")
++            };
++            if veto {
++                term.push_str("~z");
++            }
++            b = b.add_expression(n, Transform::NONE, term);
++        }
++        let m = b
++            .add_expression(1000, Transform::NONE, "a|123456789kat")
++            .build()
++            .unwrap();
++        let dense = format!("123456789kat{}z", "a ".repeat(120));
++        let sparse = format!("{}{}", "x".repeat(220), "123456789kat");
++        let cases = [
++            &dense[..],
++            &sparse,
++            "123456789kat",
++            "d001 a e001",
++            "d001 a e001 z",
++            "a",
++            "a a a a a",
++            "",
++        ];
++        let rows: Vec<_> = cases.into_iter().cycle().take(69).collect();
++        let (group, _) = m.compiled.proof_rows(&rows).unwrap();
++        assert!(!group.limits.is_empty() && group.presence_only);
++        assert_eq!(m.compiled.direct_proofs(), !veto);
++        let hits = m.batch_find_all(&rows);
++        assert_eq!(hits[0].len(), if veto { 1 } else { 129 });
++        let first = m.batch_find(&rows)[0].unwrap();
++        assert_eq!((first.id, first.start, first.end), (1000, 0, 12));
++        assert!(hits[0].contains(&first));
++        check_batch_proofs(&m, &rows);
++    }
++}
++
++#[test]
++fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
++    let mut b = Matcher::builder();
++    for n in 0..128 {
++        b = b.add_expression(n, Transform::NONE, format!("a|b{n:03}&k|c{n:03}"));
++    }
++    let m = b
++        .add_expression(1000, Transform::NONE, r"\bcat\b")
++        .build()
++        .unwrap();
++    // 'cat' first occurs inside a word. Only the second occurrence,
++    // beyond the saved states, has both required boundaries.
++    let miss = format!("bobcat {}k", "a ".repeat(48));
++    let hit = format!("{miss} cat");
++    let rows: Vec<_> = [miss.as_str(), hit.as_str()]
++        .into_iter()
++        .cycle()
++        .take(68)
++        .collect();
++    let (group, _) = m.compiled.proof_rows(&rows).unwrap();
++    assert!(!group.limits.is_empty() && !group.presence_only);
++    let found = m.batch_find_all(&rows);
++    for (i, hits) in found.iter().enumerate() {
++        assert_eq!(hits.len(), 128 + i % 2);
++        let span = hits.iter().find(|h| h.id == 1000).map(|h| h.start..h.end);
++        assert_eq!(span, (i % 2 == 1).then_some(hit.len() - 3..hit.len()));
++    }
++    check_batch_proofs(&m, &rows);
++}
+diff --git a/matcher_rs/tests/unit/search/prefix.rs b/matcher_rs/tests/unit/search/prefix.rs
+index 52f5de6f..6d5b5df6 100644
+--- a/matcher_rs/tests/unit/search/prefix.rs
++++ b/matcher_rs/tests/unit/search/prefix.rs
+@@ -325,3 +325,72 @@ fn split_prefix_bounds_collision_chains() {
+     assert!(PrefixIndex::build_at(&words[..words.len() - 1], 137).is_some());
+     assert!(PrefixIndex::build_at(&words, 137).is_none());
+ }
++
++#[test]
++fn continuation_probe_preserves_spans_through_dense_and_partial_blocks() {
++    use std::ops::ControlFlow;
++
++    // U+1861 encodes as E1 A1 A1. All three bytes have equal low
++    // six bits, so the eighth candidate lies inside a scalar.
++    let dense = "\u{1861}\u{1861}";
++    let mut words: Vec<_> = (0..124)
++        .map(|i| format!("{}文", char::from_u32(0x5000 + i).unwrap()))
++        .collect();
++    words.extend([dense, "中文", "中文x", "文中"].map(str::to_owned));
++    words.sort_unstable();
++    let refs: Vec<_> = words.iter().map(String::as_str).collect();
++    let index = PrefixIndex::build(&refs).unwrap();
++    assert!(!index.long_filter);
++    assert_eq!(
++        index.filters_starts(),
++        crate::search::simd::Backend::detect().is_some_and(|b| b.rows() == 64),
++    );
++    let text = words.concat();
++    let ends: Vec<_> = words
++        .iter()
++        .scan(0u32, |end, word| {
++            *end += word.len() as u32;
++            Some(*end)
++        })
++        .collect();
++    let patterns = super::Patterns {
++        text: &text,
++        ends: &ends,
++    };
++    let repeated = dense.repeat(36);
++    if let Some(filter) = &index.continuations {
++        let end = filter.scan::<()>(repeated.as_bytes(), |_| ControlFlow::Continue(()));
++        assert_eq!(end, ControlFlow::Continue(7));
++        assert!(!repeated.is_char_boundary(7));
++    }
++    let check = |sample: &str| {
++        let mut expected = Vec::new();
++        for (start, _) in sample.char_indices() {
++            for (id, &word) in refs.iter().enumerate() {
++                if sample[start..].starts_with(word) {
++                    expected.push((start, start + word.len(), id));
++                }
++            }
++        }
++        let mut actual = Vec::new();
++        let result = index.visit::<()>(patterns, sample, |id, r| {
++            actual.push((r.start, r.end, id));
++            ControlFlow::Continue(())
++        });
++        assert!(result.is_continue());
++        assert_eq!(actual, expected);
++        let stopped = index.visit(patterns, sample, |id, r| {
++            ControlFlow::Break((r.start, r.end, id))
++        });
++        assert_eq!(stopped.break_value(), expected.first().copied());
++    };
++    check(&text);
++    check(&repeated);
++    for pad in 0..=130 {
++        let left = ".".repeat(pad);
++        // 席 and 中 differ in the leading byte, which is not probed.
++        check(&format!("{left}席文"));
++        check(&format!("{left}中文"));
++        check(&format!("{left}🍒中文中文x文中"));
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/quads.rs b/matcher_rs/tests/unit/search/quads.rs
+index fecf1958..4b7710f8 100644
+--- a/matcher_rs/tests/unit/search/quads.rs
++++ b/matcher_rs/tests/unit/search/quads.rs
+@@ -90,3 +90,38 @@ fn expression_starts_verify_exact_bytes_and_preserve_overlap() {
+         }
+     }
+ }
++
++#[test]
++fn continuation_candidates_cover_every_backend_and_byte_alignment() {
++    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++    let backends = simd::Backend::supported();
++    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++    let backends = simd::Backend::detect().into_iter();
++
++    for backend in backends {
++        // Also exercise the narrow ISA encodings independently of the
++        // cost gate, which leaves narrow machines on prefix hashes.
++        let word = "中文";
++        let b = word.as_bytes();
++        let filter = Continuations {
++            backend,
++            tables: PairTables::build(backend, std::iter::once([b[1], b[2], b[4], b[5]])),
++        };
++        for pad in 0..=130 {
++            let text = format!("{}中文🙂中文", "x".repeat(pad));
++            let mut starts = Vec::new();
++            let boundary = filter
++                .scan::<()>(text.as_bytes(), |i| {
++                    assert!(i + 6 <= text.len());
++                    starts.push(i);
++                    ControlFlow::Continue(())
++                })
++                .continue_value()
++                .unwrap();
++            assert!(starts.windows(2).all(|s| s[0] < s[1]));
++            for at in [pad, text.len() - word.len()] {
++                assert!(at >= boundary || starts.contains(&at));
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/xor.rs b/matcher_rs/tests/unit/search/xor.rs
+index 3d155e20..a335f348 100644
+--- a/matcher_rs/tests/unit/search/xor.rs
++++ b/matcher_rs/tests/unit/search/xor.rs
+@@ -1,7 +1,14 @@
+ use super::*;
+ 
+ fn compare<const SCALAR: bool>(words: &[&str], text: &str, expected: &[Hit]) {
+-    let trie = Trie::<SCALAR>::build(words).unwrap();
++    let mut trie = Trie::<SCALAR>::build(words).unwrap();
++    verify(&trie, text, expected);
++    if trie.dense.take().is_some() {
++        verify(&trie, text, expected);
++    }
++}
++
++fn verify<const SCALAR: bool>(trie: &Trie<SCALAR>, text: &str, expected: &[Hit]) {
+     let mut got = Vec::new();
+     let _: ControlFlow<()> = trie.occurrences(text, |id, r| {
+         got.push(Hit::new(r.start, r.end, id));
+@@ -76,3 +83,60 @@ fn long_narrow_frontiers_preserve_branching_and_failure_outputs() {
+     compare::<true>(&words, &text, &expected);
+     compare::<false>(&words, &text, &expected);
+ }
++
++#[test]
++fn scalar_rows_preserve_fallback_chains_and_suffix_outputs() {
++    // The leaf abc inherits the outgoing edges of bc. Its suffixes bc
++    // and c are also terminals in this dictionary. The longer live
++    // prefix starting at a may still win after the early hit on b.
++    let words = [
++        "abc", "bc", "b", "c", "bcde", "cd", "bc", "π猫", "猫", "猫é",
++    ];
++    let trie = Trie::<true>::build(&words).unwrap();
++    assert!(trie.dense.is_some());
++    assert!(Trie::<false>::build(&words).unwrap().dense.is_none());
++    let ac = aho_corasick::AhoCorasick::new(words).unwrap();
++    for text in ["abcdeπ猫é", "abcabcde", "🐕π猫猫éabc", "abbbcd", "bπ猫🐕é"] {
++        let expected: Vec<_> = ac
++            .find_overlapping_iter(text)
++            .map(|m| Hit::new(m.start(), m.end(), m.pattern().as_usize()))
++            .collect();
++        compare::<true>(&words, text, &expected);
++    }
++}
++
++#[test]
++fn scalar_rows_budget_counts_distinct_internal_prefixes() {
++    let keys: Vec<_> = (0..1024)
++        .map(|i| char::from_u32(0x4e00 + i).unwrap().to_string())
++        .collect();
++    let singles: Vec<_> = keys.iter().map(String::as_str).collect();
++    let trie = Trie::<true>::build(&singles).unwrap();
++    // All leaves can point back to row zero.
++    assert_eq!(trie.dense.unwrap().cells.len(), 1 + keys.len());
++    let longer: Vec<_> = keys.iter().map(|s| format!("{s}{s}")).collect();
++    let pairs: Vec<_> = longer.iter().map(String::as_str).collect();
++    let trie = Trie::<true>::build(&pairs).unwrap();
++    assert!(trie.dense.is_none());
++    assert_eq!(trie.first(&longer[735]), Some(735));
++}
++
++#[test]
++fn only_a_direct_scalar_output_settles_the_leftmost_start() {
++    let trie = Trie::<true>::build(&["猫", "é猫x", "猫犬", "é猫xy"]).unwrap();
++    let first = |text: &str| {
++        trie.walk::<false, _>(text, |prefix, output, _| {
++            assert_eq!(output, 0);
++            ControlFlow::Break(prefix)
++        })
++        .break_value()
++        .unwrap()
++    };
++    // Same first output. Its longest live prefix differs by two bytes.
++    assert!(matches!(first("猫犬"), Prefix::Terminal(3)));
++    assert!(matches!(first("é猫x"), Prefix::Live(_)));
++    assert_eq!(trie.earliest("猫犬"), Some(Hit::new(0, 3, 0)));
++    assert_eq!(trie.earliest("é猫xy"), Some(Hit::new(0, 6, 1)));
++    assert_eq!(trie.earliest("é猫犬"), Some(Hit::new(2, 5, 0)));
++    assert_eq!(trie.earliest("🐕é猫x"), Some(Hit::new(4, 10, 1)));
++}
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 00c6942d..9237d188 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -406,3 +406,65 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
+         }
+     }
+ }
++
++#[test]
++fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
++    let mut buffer = ProjectionBuffer::default();
++    if Projected::aligned("A", None, &mut buffer).is_none() {
++        return;
++    }
++    // The normalization table is generated. Exercise all scalar values,
++    // including every supplementary lead and possible continuation byte.
++    let mut unchanged = String::new();
++    let check = |s: &str, buffer: &mut ProjectionBuffer| {
++        let view = Projected::aligned(s, None, buffer).unwrap();
++        assert!(matches!(view.text, Cow::Borrowed(_)));
++        assert_eq!(view.text, s);
++    };
++    for ch in (0..=0x10ffff).filter_map(char::from_u32) {
++        let Some(value) = NORMALIZE.replacement(ch) else {
++            unchanged.push(ch);
++            if unchanged.len() >= 4096 {
++                check(&unchanged, &mut buffer);
++                unchanged.clear();
++            }
++            continue;
++        };
++        for pad in [0, 62, 63, 64, 127, 128] {
++            let text = format!("{}{ch}", "A".repeat(pad));
++            let direct = Projected::aligned(&text, None, &mut buffer);
++            assert_eq!(
++                direct.is_some(),
++                value.len() == ch.len_utf8() && value.chars().count() == 1
++            );
++            if let Some(view) = direct {
++                assert!(view.has_identity_offsets());
++                assert_eq!(view.text, format!("{}{value}", "a".repeat(pad)));
++                view.recycle(&mut buffer);
++            } else {
++                assert!(!ch.is_ascii());
++            }
++        }
++    }
++    check(&unchanged, &mut buffer);
++    // The continuation of a two-byte mapping can be in the next block.
++    // An exceptional edit must still be recognized after a partial fold.
++    for pad in 0..128 {
++        for (input, expected) in [
++            ("ЖΑАЯÜ", "жαаяü"),
++            ("ЁЖZ𐐀ЯႠА", "ёжz𐐨яⴀа"),
++            ("Ж🚲А", "ж🚲а"),
++            ("Я🌎深圳Z", "я🌎深圳z"),
++        ] {
++            let prefix = "x".repeat(pad);
++            let text = format!("{prefix}{input}");
++            let view = Projected::aligned(&text, None, &mut buffer).unwrap();
++            assert_eq!(view.text, format!("{prefix}{expected}"));
++            view.recycle(&mut buffer);
++            for extra in ["㍿", "K", "𝛂"] {
++                let text = format!("{text}{extra}");
++                assert!(Projected::aligned(&text, None, &mut buffer).is_none());
++            }
++        }
++    }
++}

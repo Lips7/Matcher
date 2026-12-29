@@ -1,0 +1,48 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker reports
+unseen              single  45  180  -7.13%  -7.20%  -4.58%  -4.32%  -3.82%  -1.42%  71   4  9.8% external/hy-long-rank512n1024
+  find              single  45   45  -6.30%  -7.54%  -6.67%  -8.32%  -2.46%  -3.39%  21   1  5.6% external/ta-long-rank512n1024
+  is_match          single  45   45 -12.76% -14.63% -13.96% -18.58%  -9.71% -11.84%  33   0  6.0% external/ta-short-rank512n1024
+  match_ids         single  45   45  -4.75%  -3.50%  -5.66%  -5.67%  -4.54%  -2.02%  11   2 13.2% external/uk-long-rank0n192
+  find_all          single  45   45  -4.46%  -2.65%  -3.08%  -2.15%  -2.84%  -0.26%   6   1 11.2% external/hy-long-rank512n1024
+unseen-batch        batch   45  180  -6.35%  -6.45%  -3.45%  -3.58%  -3.40%  -3.55%  82  12 10.7% external/bg-long-rank512n1024
+  find              batch   45   45  -5.00%  -5.02%  -4.33%  -4.36%  -2.32%  -2.33%  23   6  5.7% external/uk-medium-rank512n1024
+  is_match          batch   45   45 -12.29% -12.37% -12.78% -12.82%  -9.85%  -9.87%  34   4  5.4% external/hy-long-rank512n1024
+  match_ids         batch   45   45  -3.86%  -3.96%  -3.01%  -3.26%  -3.02%  -3.25%  11   1 10.3% external/bg-long-rank512n1024
+  find_all          batch   45   45  -4.00%  -4.18%  -3.72%  -3.75%  -3.62%  -3.71%  14   1 11.2% external/bg-long-rank512n1024
+unseen-earliest     single  45   45  -4.88%  -5.01%  -3.10%  -3.10%  -0.15%  -0.28%  20   3  8.6% external/uk-long-rank512n1024
+unseen-earliest     batch   45   45  -8.22%  -8.47%  -9.16%  -9.31%  -5.49%  -5.76%  25   2  4.4% external/hy-long-rank512n1024
+  find              single  45   45  -4.88%  -5.01%  -3.10%  -3.10%  -0.15%  -0.28%  20   3  8.6% external/uk-long-rank512n1024
+  find              batch   45   45  -8.22%  -8.47%  -9.16%  -9.31%  -5.49%  -5.76%  25   2  4.4% external/hy-long-rank512n1024
+words find          single  45   45  -6.30%  -7.54%  -6.67%  -8.32%  -2.46%  -3.39%  21   1  5.6% external/ta-long-rank512n1024
+words find          batch   45   45  -5.00%  -5.02%  -4.33%  -4.36%  -2.32%  -2.33%  23   6  5.7% external/uk-medium-rank512n1024
+words is_match      single  45   45 -12.76% -14.63% -13.96% -18.58%  -9.71% -11.84%  33   0  6.0% external/ta-short-rank512n1024
+words is_match      batch   45   45 -12.29% -12.37% -12.78% -12.82%  -9.85%  -9.87%  34   4  5.4% external/hy-long-rank512n1024
+words match_ids     single  45   45  -4.75%  -3.50%  -5.66%  -5.67%  -4.54%  -2.02%  11   2 13.2% external/uk-long-rank0n192
+words match_ids     batch   45   45  -3.86%  -3.96%  -3.01%  -3.26%  -3.02%  -3.25%  11   1 10.3% external/bg-long-rank512n1024
+words find_all      single  45   45  -4.46%  -2.65%  -3.08%  -2.15%  -2.84%  -0.26%   6   1 11.2% external/hy-long-rank512n1024
+words find_all      batch   45   45  -4.00%  -4.18%  -3.72%  -3.75%  -3.62%  -3.71%  14   1 11.2% external/bg-long-rank512n1024
+Worker terminal
+unseen              single  45  180  -9.93%  -9.91%  -5.10%  -5.02%  -4.51%  -4.46% 100   2  8.9% external/hy-long-rank512n1024
+  find              single  45   45  -8.51%  -8.40%  -8.87%  -8.60%  -4.69%  -4.58%  26   0  7.0% external/hy-long-rank512n1024
+  is_match          single  45   45 -13.00% -13.04% -14.01% -14.08% -12.03% -12.08%  36   0  9.6% external/ta-short-rank512n1024
+  match_ids         single  45   45  -9.11%  -9.11%  -6.30%  -6.22%  -5.33%  -5.32%  19   2 10.6% external/hy-long-rank512n1024
+  find_all          single  45   45  -9.02%  -9.01%  -3.65%  -3.56%  -3.44%  -3.36%  19   0  9.0% external/bg-long-rank512n1024
+unseen-batch        batch   45  180  -7.57%  -7.57%  -4.15%  -4.11%  -3.59%  -3.53%  92   5  9.5% external/bg-long-rank512n1024
+  find              batch   45   45  -7.86%  -7.86%  -7.41%  -7.39%  -4.66%  -4.59%  26   4  5.7% external/uk-long-rank512n1024
+  is_match          batch   45   45 -11.43% -11.45% -11.45% -11.47%  -9.13%  -9.08%  36   1  6.9% external/ta-short-rank512n1024
+  match_ids         batch   45   45  -6.26%  -6.25%  -4.94%  -4.91%  -4.22%  -4.21%  16   0  9.0% external/bg-long-rank512n1024
+  find_all          batch   45   45  -4.60%  -4.58%  -3.26%  -3.21%  -2.81%  -2.71%  14   0 10.2% external/bg-long-rank512n1024
+unseen-earliest     single  45   45  -8.04%  -8.09%  -7.46%  -7.51%  -3.74%  -3.81%  25   1  4.7% external/ta-short-rank512n1024
+unseen-earliest     batch   45   45  -7.00%  -6.87%  -6.45%  -6.29%  -2.32%  -1.97%  19   2  6.0% external/ka-long-rank0n192
+  find              single  45   45  -8.04%  -8.09%  -7.46%  -7.51%  -3.74%  -3.81%  25   1  4.7% external/ta-short-rank512n1024
+  find              batch   45   45  -7.00%  -6.87%  -6.45%  -6.29%  -2.32%  -1.97%  19   2  6.0% external/ka-long-rank0n192
+vocab-layout        single  60  120 -10.33% -10.33% -10.04% -10.01% -10.15% -10.10%  58   2  8.3% external/he-long-head2048
+words find          single  45   45  -8.51%  -8.40%  -8.87%  -8.60%  -4.69%  -4.58%  26   0  7.0% external/hy-long-rank512n1024
+words find          batch   45   45  -7.86%  -7.86%  -7.41%  -7.39%  -4.66%  -4.59%  26   4  5.7% external/uk-long-rank512n1024
+words is_match      single  45   45 -13.00% -13.04% -14.01% -14.08% -12.03% -12.08%  36   0  9.6% external/ta-short-rank512n1024
+words is_match      batch   45   45 -11.43% -11.45% -11.45% -11.47%  -9.13%  -9.08%  36   1  6.9% external/ta-short-rank512n1024
+words match_ids     single  45   45  -9.11%  -9.11%  -6.30%  -6.22%  -5.33%  -5.32%  19   2 10.6% external/hy-long-rank512n1024
+words match_ids     batch   45   45  -6.26%  -6.25%  -4.94%  -4.91%  -4.22%  -4.21%  16   0  9.0% external/bg-long-rank512n1024
+words find_all      single  45   45  -9.02%  -9.01%  -3.65%  -3.56%  -3.44%  -3.36%  19   0  9.0% external/bg-long-rank512n1024
+words find_all      batch   45   45  -4.60%  -4.58%  -3.26%  -3.21%  -2.81%  -2.71%  14   0 10.2% external/bg-long-rank512n1024

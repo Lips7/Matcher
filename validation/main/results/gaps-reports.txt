@@ -1,0 +1,16 @@
+up gaps +20.28% +20.17% external/sv-320-case512/batch_find
+
+gaps                             fix APIs      CPU     wall  low high
+batch                             42  126   -0.23%   -0.18%    1    1
+batch batch_find                  42   42   +0.80%   +0.86%    0    1
+batch batch_find_all              42   42   -0.94%   -0.66%    0    0
+batch batch_match_ids             42   42   -0.55%   -0.74%    1    0
+batch family case24               21   63   +0.57%   +0.81%    0    0
+batch family case512              21   63   -1.03%   -1.16%    1    1
+batch length 128                   6   18   +0.83%   +0.71%    0    0
+batch length 160                   6   18   -0.66%   -0.17%    0    0
+batch length 192                   6   18   +0.53%   +0.85%    0    0
+batch length 224                   6   18   -2.31%   -2.37%    0    0
+batch length 256                   6   18   -1.05%   -1.12%    0    0
+batch length 320                   6   18   +1.42%   +0.80%    0    1
+batch length 96                    6   18   -0.33%   +0.09%    1    0

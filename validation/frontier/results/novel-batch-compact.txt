@@ -1,0 +1,10 @@
+
+novel-batch                      fix APIs      CPU     wall  low high
+batch                             33   33  -82.39%  -84.24%   33    0
+batch batch_find                  33   33  -82.39%  -84.24%   33    0
+batch family case128              11   11  -83.28%  -85.52%   11    0
+batch family case24               11   11  -74.19%  -75.72%   11    0
+batch family case512              11   11  -87.35%  -88.87%   11    0
+batch length long                 33   33  -82.39%  -84.24%   33    0
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             batch   33   33 -82.39% -84.24% -80.76% -82.94% -80.11% -82.31%  33   0  6.4% external/de-long-case512

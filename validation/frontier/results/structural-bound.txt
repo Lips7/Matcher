@@ -1,0 +1,30 @@
+up structural +29.36% +32.09% external/narrow-4096-missing64/find
+up structural +16.54% +16.46% external/narrow-4096-late64/find
+up structural +14.04% +14.07% external/wide-4096-miss64/find
+up structural +26.70% +28.09% external/narrow-4096-blocked64/find
+up structural +14.14% +14.33% external/narrow-4096-miss64/find
+up structural +10.55% +10.31% external/wide-4096-missing64/find
+
+structural                       fix APIs      CPU     wall  low high
+single                            64   64  -54.32%  -55.48%   32    6
+single family blocked512           4    4   +2.18%   +4.02%    0    0
+single family blocked64            4    4  +10.60%   +9.20%    0    1
+single family compete512           4    4  -80.43%  -82.12%    4    0
+single family compete64            4    4  -52.23%  -52.40%    4    0
+single family guard512             4    4  -97.61%  -97.75%    4    0
+single family guard64              4    4  -93.35%  -93.77%    4    0
+single family late512              4    4   +3.14%   +4.80%    0    0
+single family late64               4    4   +5.94%   +5.42%    0    1
+single family miss512              4    4   -0.07%   +0.05%    0    0
+single family miss64               4    4   +8.46%   +7.72%    0    2
+single family missing512           4    4   +7.45%   +6.44%    0    0
+single family missing64            4    4  +10.26%  +10.42%    0    2
+single family repeat512            4    4  -79.43%  -81.71%    4    0
+single family repeat64             4    4  -49.41%  -49.50%    4    0
+single family veto512              4    4  -73.63%  -75.31%    4    0
+single family veto64               4    4  -44.33%  -44.95%    4    0
+single find                       64   64  -54.32%  -55.48%   32    6
+single length 32768               32   32  -62.82%  -64.54%   16    0
+single length 4096                32   32  -43.87%  -44.11%   16    6
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+bound               single  64   64 -54.32% -55.48% -36.93% -40.29% -36.93% -40.29%  32   6  5.5% external/wide-32768-blocked512

@@ -1,0 +1,16 @@
+up gaps-current +8.35% +8.31% external/sv-128-case512/batch_match_ids
+
+gaps-current                     fix APIs      CPU     wall  low high
+batch                             42  126   -0.78%   -0.81%    4    1
+batch batch_find                  42   42   -1.14%   -1.27%    1    0
+batch batch_find_all              42   42   -0.80%   -0.81%    2    0
+batch batch_match_ids             42   42   -0.40%   -0.34%    1    1
+batch family case24               21   63   -0.34%   -0.35%    0    0
+batch family case512              21   63   -1.21%   -1.27%    4    1
+batch length 128                   6   18   +1.13%   +1.18%    0    1
+batch length 160                   6   18   -0.32%   -0.23%    0    0
+batch length 192                   6   18   -1.10%   -1.43%    1    0
+batch length 224                   6   18   -1.63%   -1.52%    1    0
+batch length 256                   6   18   -2.17%   -2.20%    1    0
+batch length 320                   6   18   -0.94%   -1.05%    1    0
+batch length 96                    6   18   -0.37%   -0.37%    0    0

@@ -1,0 +1,12 @@
+up novel-s-build +26.79% +29.00% external/ru-long-case512/build
+up novel-s-build +33.43% +36.04% external/en-long-case512/build
+
+novel-s-build                    fix APIs      CPU     wall  low high
+build                             12   12   +3.56%   +3.77%    2    2
+build build                       12   12   +3.56%   +3.77%    2    2
+build family case128               4    4   +3.06%   +3.39%    0    0
+build family case24                4    4   +1.90%   +1.82%    1    0
+build family case512               4    4   +5.76%   +6.14%    1    2
+build length long                 12   12   +3.56%   +3.77%    2    2
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+compact             build   12   12  +3.56%  +3.77%  +5.44%  +6.05%  +5.44%  +6.05%   2   2 31.0% external/el-long-case512

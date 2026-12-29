@@ -1,0 +1,25 @@
+
+support-single-current           fix APIs      CPU     wall  low high
+single                            14   56   -0.60%   -0.64%    0    0
+single family count                1    4   +0.56%   +0.74%    0    0
+single family fan128               1    4   -0.70%   -0.72%    0    0
+single family fan256               1    4   -0.22%   -0.26%    0    0
+single family fan32                1    4   +0.31%   +2.45%    0    0
+single family fan4                 1    4   -0.52%   -0.50%    0    0
+single family fan8                 1    4   -0.05%   -0.02%    0    0
+single family guard                1    4   +1.16%   +1.33%    0    0
+single family mixed                1    4   -2.63%   -2.67%    0    0
+single family overlap              1    4   -1.30%   -4.67%    0    0
+single family roots16              1    4   -0.44%   -0.43%    0    0
+single family roots2               1    4   -0.30%   -0.30%    0    0
+single family roots32              1    4   -4.73%   -4.76%    0    0
+single family roots8               1    4   +1.40%   +1.87%    0    0
+single family same                 1    4   -0.74%   -0.71%    0    0
+single find                       14   14   +0.27%   -0.11%    0    0
+single find_all_into              14   14   -1.82%   -1.70%    0    0
+single is_match                   14   14   +0.08%   +0.15%    0    0
+single length policy               4   16   -0.42%   -0.34%    0    0
+single length share                4   16   -1.04%   -0.93%    0    0
+single length sharing              1    4   -1.30%   -4.67%    0    0
+single length volume               5   20   -0.24%   +0.18%    0    0
+single match_ids_into             14   14   -0.89%   -0.89%    0    0

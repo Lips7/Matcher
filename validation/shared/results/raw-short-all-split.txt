@@ -1,0 +1,62 @@
+up raw-short-all +11.58% +9.51% external/es-short-case512/batch_find_all
+up raw-short-all +7.94% +10.76% external/de-short-case128/batch_match_ids
+up raw-short-all +10.22% +10.52% external/de-short-case128/batch_find
+up raw-short-all +10.01% +10.17% external/en-short-case24/batch_match_ids
+up raw-short-all +13.71% +13.70% external/nl-short-case512/batch_match_ids
+up raw-short-all +10.74% +10.59% external/es-short-case24/batch_find_all
+up raw-short-all +10.51% +11.35% external/de-short-case512/batch_find_all
+up raw-short-all +12.82% +11.87% external/es-short-case128/batch_match_ids
+up raw-short-all +9.84% +8.48% external/sv-short-case512/batch_find_all
+up raw-short-all +11.63% +12.03% external/ro-short-case128/batch_find
+up raw-short-all +7.83% +7.91% external/el-short-case512/batch_find
+up raw-short-all +10.96% +17.34% external/es-short-case24/batch_find
+up raw-short-all +11.24% +12.94% external/es-short-case128/batch_find_all
+up raw-short-all +8.84% +11.16% external/sv-short-case24/batch_find_all
+up raw-short-all +14.36% +18.44% external/it-short-case512/batch_find_all
+up raw-short-all +7.65% +7.67% external/ru-short-case512/batch_find
+up raw-short-all +8.30% +8.04% external/ru-short-case512/batch_find_all
+up raw-short-all +13.32% +13.49% external/pt-short-case128/batch_match_ids
+up raw-short-all +9.60% +9.55% external/en-short-case512/batch_match_ids
+up raw-short-all +11.11% +12.13% external/nl-short-case24/batch_match_ids
+up raw-short-all +8.37% +8.60% external/nl-short-case128/batch_find_all
+up raw-short-all +9.21% +8.78% external/fr-short-case512/batch_find_all
+up raw-short-all +11.35% +11.54% external/pt-short-case512/batch_find
+up raw-short-all +10.47% +10.57% external/nl-short-case512/batch_find
+up raw-short-all +13.10% +13.15% external/ro-short-case24/batch_find
+up raw-short-all +10.57% +10.60% external/it-short-case512/batch_match_ids
+up raw-short-all +13.49% +13.51% external/en-short-case128/batch_find
+up raw-short-all +14.20% +14.45% external/pt-short-case24/batch_find
+up raw-short-all +9.90% +9.67% external/it-short-case128/batch_find_all
+up raw-short-all +11.63% +11.79% external/en-short-case128/batch_match_ids
+up raw-short-all +9.74% +9.64% external/en-short-case512/batch_find_all
+up raw-short-all +13.51% +13.66% external/fr-short-case128/batch_find_all
+up raw-short-all +13.06% +13.18% external/ro-short-case24/batch_match_ids
+up raw-short-all +13.32% +14.91% external/en-short-case128/batch_find_all
+up raw-short-all +10.60% +13.99% external/fr-short-case512/batch_find
+up raw-short-all +9.74% +9.79% external/pt-short-case128/batch_find
+up raw-short-all +9.64% +9.48% external/de-short-case512/batch_find
+up raw-short-all +8.24% +8.31% external/pt-short-case512/batch_match_ids
+up raw-short-all +10.31% +10.15% external/de-short-case128/batch_find_all
+up raw-short-all +9.43% +9.55% external/en-short-case24/batch_find_all
+up raw-short-all +15.00% +14.89% external/de-short-case512/batch_match_ids
+up raw-short-all +10.92% +14.70% external/sv-short-case128/batch_find_all
+up raw-short-all +20.73% +117.27% external/en-short-case24/batch_find
+up raw-short-all +9.27% +14.69% external/ro-short-case24/batch_find_all
+up raw-short-all +12.50% +11.88% external/fr-short-case128/batch_match_ids
+up raw-short-all +10.83% +11.05% external/de-short-case24/batch_find_all
+up raw-short-all +14.54% +13.44% external/pt-short-case512/batch_find_all
+up raw-short-all +9.71% +9.83% external/sv-short-case24/batch_match_ids
+up raw-short-all +12.03% +12.16% external/sv-short-case512/batch_find
+up raw-short-all +11.39% +11.72% external/sv-short-case128/batch_match_ids
+up raw-short-all +9.39% +9.34% external/es-short-case24/batch_match_ids
+up raw-short-all +11.66% +11.81% external/it-short-case512/batch_find
+
+raw-short-all                    fix APIs      CPU     wall  low high
+batch                             33   99   +7.29%   +8.51%    2   52
+batch batch_find                  33   33   +6.78%  +10.12%    1   16
+batch batch_find_all              33   33   +8.09%   +8.71%    1   20
+batch batch_match_ids             33   33   +7.00%   +6.74%    0   16
+batch family case128              11   33   +7.51%   +8.48%    0   17
+batch family case24               11   33   +6.24%   +8.86%    2   14
+batch family case512              11   33   +8.11%   +8.20%    0   21
+batch length short                33   99   +7.29%   +8.51%    2   52

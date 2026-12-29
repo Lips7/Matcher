@@ -1,0 +1,12 @@
+up fresh-eval +56.04% +56.29% external/de-long-mixed-small/find
+up fresh-eval +26.90% +27.04% external/de-long-mixed/find
+up fresh-eval +45.00% +55.09% external/en-long-mixed-small/find
+
+fresh-eval                       fix APIs      CPU     wall  low high
+single                             6    6  +14.17%  +15.37%    2    3
+single family mixed                3    3   +6.45%   +6.38%    1    1
+single family mixed-small          3    3  +22.45%  +25.11%    1    2
+single find                        6    6  +14.17%  +15.37%    2    3
+single length long                 6    6  +14.17%  +15.37%    2    3
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+first               single   6    6 +14.17% +15.37% +24.27% +25.18% +24.02% +24.94%   2   3 36.1% external/de-long-mixed

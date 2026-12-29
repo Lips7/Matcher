@@ -1,0 +1,75 @@
+--- a/matcher_rs/src/query/frontier.rs
++++ b/matcher_rs/src/query/frontier.rs
+@@ -156,6 +156,29 @@
+             }
+             ControlFlow::<()>::Continue(())
+         });
++        // A lone incomplete conjunction would pay for a second full
++        // search before returning to the main scanner. Its other term
++        // can still be confirmed locally. No competing start gets lost.
++        if count == 1
++            && let Some(c) = items[0]
++            && matches!(c.owner.check, Check::Required)
++        {
++            return if c.start < limit {
++                c.resolve(plan, &text[..head_len], view)
++            } else {
++                None
++            };
++        }
++        // A sequence of unrelated vetoes can each demand a full pass.
++        // Keep the single scan when no other kind of proof competes.
++        if count > 1
++            && items[..count]
++                .iter()
++                .flatten()
++                .all(|c| matches!(c.owner.check, Check::Veto))
++        {
++            return None;
++        }
+         let mut extended = false;
+         let mut best: Option<Match> = None;
+         items[..count].sort_unstable_by_key(|p| p.unwrap().start);
+@@ -176,7 +199,9 @@
+                     } else {
+                         *view = Transform::NONE.projected_with(text, buffer);
+                     }
+-                } else if let Some(aligned) = Projected::aligned(text, None, buffer) {
++                } else if !text.is_ascii()
++                    && let Some(aligned) = Projected::aligned(text, None, buffer)
++                {
+                     std::mem::replace(view, aligned).recycle(buffer);
+                 } else {
+                     view.resume_one_stage(Transform::NORMALIZE, text, head_len);
+--- a/matcher_rs/tests/unit/query/frontier.rs
++++ b/matcher_rs/tests/unit/query/frontier.rs
+@@ -60,7 +60,7 @@
+         ("second cat", "Tail", 2, 0, 4110),
+         ("x guard", "other", 5, 2, 7),
+         ("veto cat", "ok", 6, 0, 4106),
+-        ("reddish cat", "", 7, 0, 3),
++        ("reddish", "", 7, 0, 3),
+     ] {
+         let text = format!("{head}{pad}{tail}");
+         assert_eq!(check(&c, &text, true), Some(Match { id, start, end }));
+@@ -189,3 +189,20 @@
+     ]);
+     assert!(rejected.joint_fold().unwrap().starts.is_none());
+ }
++
++#[test]
++fn sparse_conjunctions_and_several_vetoes_defer_to_one_complete_scan() {
++    let c = compile(&[
++        (Transform::NONE, r"\bcat\b~end"),
++        (Transform::NORMALIZE, "alpha&beta"),
++        (Transform::NONE, "red|long~never"),
++        (Transform::NORMALIZE, r"\bextra\b"),
++    ]);
++    let pad = ".".repeat(4096);
++    let text = format!("alpha{pad}BETA");
++    assert_eq!(check(&c, &text, false).unwrap().end, text.len());
++    let text = format!("ALPHA beta{pad}");
++    assert_eq!(check(&c, &text, true).unwrap().end, 10);
++    let text = format!("reddish cat{pad}");
++    assert_eq!(check(&c, &text, false).unwrap().id, 2);
++}

@@ -1,0 +1,52 @@
+up novel-short-all +16.27% +37.09% external/es-short-case512/batch_find_all
+up novel-short-all +14.36% +14.26% external/en-short-case24/batch_match_ids
+up novel-short-all +19.55% +19.72% external/nl-short-case512/batch_match_ids
+up novel-short-all +10.65% +11.18% external/nl-short-case128/batch_find
+up novel-short-all +9.39% +9.51% external/de-short-case512/batch_find_all
+up novel-short-all +15.66% +16.04% external/nl-short-case128/batch_match_ids
+up novel-short-all +9.49% +9.55% external/sv-short-case24/batch_find_all
+up novel-short-all +7.51% +6.93% external/it-short-case512/batch_find_all
+up novel-short-all +9.50% +11.33% external/pt-short-case128/batch_match_ids
+up novel-short-all +6.90% +6.74% external/ro-short-case512/batch_match_ids
+up novel-short-all +9.01% +9.08% external/pt-short-case24/batch_match_ids
+up novel-short-all +18.00% +18.02% external/nl-short-case24/batch_match_ids
+up novel-short-all +9.78% +9.94% external/sv-short-case24/batch_find
+up novel-short-all +8.91% +10.16% external/it-short-case24/batch_find_all
+up novel-short-all +11.29% +12.07% external/nl-short-case128/batch_find_all
+up novel-short-all +13.11% +13.48% external/fr-short-case512/batch_find_all
+up novel-short-all +7.14% +7.25% external/fr-short-case24/batch_find_all
+up novel-short-all +18.76% +21.76% external/nl-short-case512/batch_find
+up novel-short-all +19.12% +20.59% external/en-short-case512/batch_find
+up novel-short-all +18.31% +16.94% external/it-short-case512/batch_match_ids
+up novel-short-all +13.08% +13.13% external/sv-short-case512/batch_match_ids
+up novel-short-all +12.63% +13.38% external/en-short-case128/batch_find
+up novel-short-all +16.58% +16.75% external/it-short-case128/batch_match_ids
+up novel-short-all +25.72% +25.95% external/en-short-case128/batch_match_ids
+up novel-short-all +8.53% +8.63% external/en-short-case512/batch_find_all
+up novel-short-all +9.63% +9.71% external/nl-short-case24/batch_find
+up novel-short-all +10.27% +10.18% external/fr-short-case128/batch_find_all
+up novel-short-all +13.59% +15.96% external/nl-short-case24/batch_find_all
+up novel-short-all +16.85% +16.99% external/it-short-case128/batch_find
+up novel-short-all +16.36% +16.38% external/sv-short-case128/batch_find
+up novel-short-all +8.77% +13.87% external/pt-short-case128/batch_find
+up novel-short-all +25.16% +26.11% external/pt-short-case512/batch_match_ids
+up novel-short-all +8.78% +8.94% external/de-short-case128/batch_find_all
+up novel-short-all +14.99% +15.09% external/fr-short-case24/batch_match_ids
+up novel-short-all +12.80% +13.39% external/en-short-case24/batch_find_all
+up novel-short-all +6.26% +6.25% external/pt-short-case24/batch_find_all
+up novel-short-all +15.46% +15.47% external/en-short-case24/batch_find
+up novel-short-all +13.50% +15.46% external/it-short-case24/batch_match_ids
+up novel-short-all +12.96% +14.72% external/fr-short-case128/batch_match_ids
+up novel-short-all +11.62% +14.07% external/sv-short-case24/batch_match_ids
+up novel-short-all +11.38% +11.17% external/sv-short-case128/batch_match_ids
+up novel-short-all +14.18% +15.96% external/es-short-case24/batch_match_ids
+
+novel-short-all                  fix APIs      CPU     wall  low high
+batch                             33   99   +7.17%   +7.01%    0   42
+batch batch_find                  33   33   +6.21%   +6.07%    0   10
+batch batch_find_all              33   33   +5.72%   +5.43%    0   14
+batch batch_match_ids             33   33   +9.62%   +9.56%    0   18
+batch family case128              11   33   +7.42%   +6.39%    0   14
+batch family case24               11   33   +6.95%   +7.19%    0   16
+batch family case512              11   33   +7.14%   +7.45%    0   12
+batch length short                33   99   +7.17%   +7.01%    0   42

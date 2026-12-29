@@ -1,0 +1,12 @@
+
+real-single-current              fix APIs      CPU     wall  low high
+single                            12   48   -0.97%   -1.28%    4    0
+single family broad                3   12   -0.94%   -0.99%    1    0
+single family modest               3   12   -1.81%   -2.49%    1    0
+single family overlap              3   12   -0.86%   -1.24%    1    0
+single family spread               3   12   -0.25%   -0.38%    1    0
+single find                       12   12   -3.56%   -4.00%    4    0
+single find_all_into              12   12   -0.67%   -1.32%    0    0
+single is_match                   12   12   -0.70%   -0.78%    0    0
+single length short               12   48   -0.97%   -1.28%    4    0
+single match_ids_into             12   12   +1.12%   +1.05%    0    0
