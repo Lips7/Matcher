@@ -1,0 +1,13 @@
+up solo-id-q +8.65% +8.66% external/es-long-localized/is_match
+
+solo-id-q                        fix APIs      CPU     wall  low high
+single                            36   72   -6.70%   -6.85%   26    1
+single family choices              9   18   -4.01%   -4.21%    6    0
+single family exceptions           9   18  -15.23%  -15.33%    8    0
+single family localized            9   18   -3.46%   -3.38%    6    1
+single family topics               9   18   -3.54%   -3.91%    6    0
+single is_match                   36   36  -10.25%  -10.36%   16    1
+single length long                12   24   -7.99%   -8.03%    4    1
+single length medium              12   24   -4.42%   -4.69%    7    0
+single length short               12   24   -7.64%   -7.79%   15    0
+single match_ids_into             36   36   -3.00%   -3.19%   10    0

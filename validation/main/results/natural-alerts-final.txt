@@ -1,0 +1,22 @@
+up natural-alerts +12.39% +12.45% external/ko-short-head2048/is_match
+up natural-alerts +10.62% +10.40% external/ko-short-tail2048/batch_is_match
+up natural-alerts +9.28% +9.20% external/ko-short-tail2048/is_match
+up natural-alerts +16.59% +15.25% external/ko-short-tail512/batch_is_match
+up natural-alerts +14.24% +14.03% external/ko-short-tail512/is_match
+
+natural-alerts                   fix APIs      CPU     wall  low high
+batch                              2    2  +13.56%  +12.80%    0    2
+batch batch_is_match               2    2  +13.56%  +12.80%    0    2
+batch family tail2048              1    1  +10.62%  +10.40%    0    1
+batch family tail512               1    1  +16.59%  +15.25%    0    1
+batch length short                 2    2  +13.56%  +12.80%    0    2
+single                             7    8  -18.05%  -17.97%    5    3
+single family head2048             1    1  +12.39%  +12.45%    0    1
+single family head512              1    1  -29.65%  -30.17%    1    0
+single family tail128              2    3  -31.69%  -31.19%    3    0
+single family tail2048             2    2  -23.25%  -23.23%    1    1
+single family tail512              1    1  +14.24%  +14.03%    0    1
+single find                        1    1  -40.43%  -40.62%    1    0
+single is_match                    6    6  -15.59%  -15.37%    3    3
+single length short                7    8  -18.05%  -17.97%    5    3
+single match_ids_into              1    1  -29.65%  -30.17%    1    0

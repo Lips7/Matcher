@@ -1,0 +1,3 @@
+taskset -c 4 cargo clippy --locked -p matcher_rs --lib --tests --all-features -- -D warnings
+    Checking matcher_rs v1.0.0 (/workspace/scratch/continuum/plan/tree/matcher_rs)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.11s

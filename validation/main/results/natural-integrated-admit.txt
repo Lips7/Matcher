@@ -1,0 +1,24 @@
+
+natural-integrated               fix APIs      CPU     wall  low high
+batch                             60   60  -26.26%  -26.43%   51    0
+batch batch_is_match              60   60  -26.26%  -26.43%   51    0
+batch family head128              10   10  -17.55%  -17.76%    8    0
+batch family head2048             10   10  -21.06%  -20.71%    8    0
+batch family head512              10   10  -21.96%  -21.41%   10    0
+batch family tail128              10   10  -28.41%  -28.65%    9    0
+batch family tail2048             10   10  -34.53%  -36.03%    8    0
+batch family tail512              10   10  -32.47%  -32.23%    8    0
+batch length long                  6    6  -15.58%  -15.08%    3    0
+batch length medium                6    6  -10.97%  -11.28%    3    0
+batch length short                48   48  -29.18%  -29.41%   45    0
+single                            60   60  -25.22%  -25.93%   50    0
+single family head128             10   10  -17.79%  -18.32%    8    0
+single family head2048            10   10  -19.58%  -20.11%    7    0
+single family head512             10   10  -20.59%  -20.75%   10    0
+single family tail128             10   10  -28.88%  -29.72%    9    0
+single family tail2048            10   10  -31.59%  -32.70%    8    0
+single family tail512             10   10  -31.53%  -32.49%    8    0
+single is_match                   60   60  -25.22%  -25.93%   50    0
+single length long                 6    6  -14.42%  -15.01%    3    0
+single length medium               6    6  -10.84%  -12.09%    3    0
+single length short               48   48  -28.07%  -28.74%   44    0

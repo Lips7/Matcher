@@ -1,0 +1,12 @@
+
+solo-id-s                        fix APIs      CPU     wall  low high
+single                            36   72   -7.10%   -7.21%   23    0
+single family choices              9   18   -4.00%   -4.17%    4    0
+single family exceptions           9   18  -16.72%  -17.00%   10    0
+single family localized            9   18   -2.99%   -3.25%    4    0
+single family topics               9   18   -3.94%   -3.68%    5    0
+single is_match                   36   36  -10.49%  -10.72%   15    0
+single length long                12   24   -9.37%   -9.46%    3    0
+single length medium              12   24   -4.24%   -4.37%    4    0
+single length short               12   24   -7.61%   -7.74%   16    0
+single match_ids_into             36   36   -3.57%   -3.57%    8    0

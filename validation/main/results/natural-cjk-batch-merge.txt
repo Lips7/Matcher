@@ -1,0 +1,17 @@
+up natural-cjk-batch +7.34% +7.49% external/ko-medium-head2048/batch_find_all
+
+natural-cjk-batch                fix APIs      CPU     wall  low high
+batch                             54  216  -33.25%  -34.06%  165    1
+batch batch_find                  54   54  -33.38%  -33.77%   41    0
+batch batch_find_all              54   54  -35.37%  -36.42%   42    1
+batch batch_is_match              54   54  -31.16%  -31.91%   41    0
+batch batch_match_ids             54   54  -33.01%  -34.04%   41    0
+batch family head128               9   36  -33.81%  -34.47%   30    0
+batch family head2048              9   36  -19.35%  -20.06%   20    1
+batch family head512               9   36  -30.46%  -31.50%   34    0
+batch family tail128               9   36  -42.79%  -43.88%   32    0
+batch family tail2048              9   36  -34.88%  -35.80%   25    0
+batch family tail512               9   36  -36.02%  -36.39%   24    0
+batch length long                 18   72  -43.56%  -44.84%   59    0
+batch length medium               18   72  -32.87%  -33.48%   60    1
+batch length short                18   72  -21.49%  -21.84%   46    0

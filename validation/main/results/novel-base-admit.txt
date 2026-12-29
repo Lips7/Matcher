@@ -1,0 +1,17 @@
+up novel-base +7.28% +7.13% external/de-short-case24/batch_is_match
+up novel-base +11.52% +11.88% external/nl-short-case128/batch_is_match
+up novel-base +20.99% +20.88% external/nl-short-case128/is_match
+
+novel-base                       fix APIs      CPU     wall  low high
+batch                             33   33   -6.01%   -6.03%   15    2
+batch batch_is_match              33   33   -6.01%   -6.03%   15    2
+batch family case128              11   11  -10.36%  -10.22%    8    1
+batch family case24               11   11   +1.68%   +1.58%    1    1
+batch family case512              11   11   -8.90%   -9.03%    6    0
+batch length short                33   33   -6.01%   -6.03%   15    2
+single                            33   33   -6.18%   -6.50%   12    1
+single family case128             11   11   -9.02%   -9.27%    7    1
+single family case24              11   11   -0.25%   -0.29%    1    0
+single family case512             11   11   -8.99%   -9.64%    4    0
+single is_match                   33   33   -6.18%   -6.50%   12    1
+single length short               33   33   -6.18%   -6.50%   12    1

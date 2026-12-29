@@ -1,0 +1,13 @@
+
+vocab-alerts                     fix APIs      CPU     wall  low high
+batch                              2    2   +1.45%   +2.52%    0    0
+batch batch_find                   1    1   +0.08%   +1.47%    0    0
+batch batch_match_ids              1    1   +2.84%   +3.59%    0    0
+batch family head2048              1    1   +2.84%   +3.59%    0    0
+batch family tail256               1    1   +0.08%   +1.47%    0    0
+batch length long                  1    1   +0.08%   +1.47%    0    0
+batch length medium                1    1   +2.84%   +3.59%    0    0
+single                             1    1   +0.00%   -0.16%    0    0
+single family tail256              1    1   +0.00%   -0.16%    0    0
+single find                        1    1   +0.00%   -0.16%    0    0
+single length medium               1    1   +0.00%   -0.16%    0    0

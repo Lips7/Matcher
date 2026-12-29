@@ -1,0 +1,33 @@
+up natural-messages +24.05% +24.07% external/el-short-head2048/batch_is_match
+up natural-messages +21.43% +21.53% external/el-short-head2048/is_match
+up natural-messages +49.37% +49.48% external/el-short-head512/batch_is_match
+up natural-messages +51.95% +52.04% external/el-short-head512/is_match
+up natural-messages +6.29% +6.33% external/hi-short-tail512/batch_is_match
+up natural-messages +13.59% +13.36% external/ru-short-head2048/batch_is_match
+up natural-messages +16.86% +16.82% external/ru-short-head2048/is_match
+up natural-messages +30.75% +30.84% external/ru-short-head512/batch_is_match
+up natural-messages +33.14% +33.21% external/ru-short-head512/is_match
+
+natural-messages                 fix APIs      CPU     wall  low high
+batch                             60   60   -6.56%   -6.25%   16    5
+batch batch_is_match              60   60   -6.56%   -6.25%   16    5
+batch family head128              10   10   -4.07%   -3.79%    4    0
+batch family head2048             10   10   -0.73%   +0.90%    1    2
+batch family head512              10   10   +4.98%   +4.86%    1    2
+batch family tail128              10   10   -9.12%   -8.92%    3    0
+batch family tail2048             10   10  -13.67%  -13.80%    4    0
+batch family tail512              10   10  -15.16%  -15.04%    3    1
+batch length long                  6    6   -3.41%   -3.53%    1    0
+batch length medium                6    6   -3.67%   -3.70%    2    0
+batch length short                48   48   -7.30%   -6.89%   13    5
+single                            60   60   -5.92%   -5.86%   17    4
+single family head128             10   10   -3.79%   -3.93%    5    0
+single family head2048            10   10   -0.84%   +0.08%    1    2
+single family head512             10   10   +4.64%   +4.27%    2    2
+single family tail128             10   10   -7.64%   -7.75%    2    0
+single family tail2048            10   10  -11.65%  -11.47%    4    0
+single family tail512             10   10  -14.88%  -14.97%    3    0
+single is_match                   60   60   -5.92%   -5.86%   17    4
+single length long                 6    6   -2.99%   -3.00%    1    0
+single length medium               6    6   -3.45%   -3.62%    2    0
+single length short               48   48   -6.59%   -6.49%   14    4

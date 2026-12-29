@@ -1,0 +1,15 @@
+up ascii-control-alerts +3372.03% +3639.45% external/ko-long-head2048/find
+up ascii-control-alerts +5795.45% +6308.08% external/ko-long-head2048/is_match
+up ascii-control-alerts +779.12% +1056.63% external/ko-medium-head2048/find
+up ascii-control-alerts +1933.02% +2447.62% external/ko-medium-head2048/is_match
+up ascii-control-alerts +502.26% +630.43% external/ko-short-head2048/find
+up ascii-control-alerts +894.96% +1093.46% external/ko-short-head2048/is_match
+
+ascii-control-alerts             fix APIs      CPU     wall  low high
+single                             3    6 +1572.94% +1887.05%    0    6
+single family head2048             3    6 +1572.94% +1887.05%    0    6
+single find                        3    3 +1125.01% +1367.32%    0    3
+single is_match                    3    3 +2184.66% +2590.85%    0    3
+single length long                 1    2 +4424.29% +4795.17%    0    2
+single length medium               1    2 +1236.89% +1616.58%    0    2
+single length short                1    2 +674.09% +833.67%    0    2

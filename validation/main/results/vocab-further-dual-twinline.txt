@@ -1,0 +1,21 @@
+up vocab-further-dual +61.51% +61.68% external/el-medium-head2048/match_ids_into
+up vocab-further-dual +51.83% +52.13% external/ru-medium-head2048/match_ids_into
+up vocab-further-dual +28.51% +29.57% external/ru-long-head2048/match_ids_into
+up vocab-further-dual +18.34% +18.37% external/ar-long-head2048/match_ids_into
+up vocab-further-dual +17.71% +17.83% external/ar-medium-head2048/match_ids_into
+up vocab-further-dual +27.85% +30.54% external/he-medium-head2048/match_ids_into
+up vocab-further-dual +15.48% +15.65% external/ru-long-tail2048/match_ids_into
+up vocab-further-dual +22.25% +22.57% external/he-medium-head256/match_ids_into
+up vocab-further-dual +28.18% +28.37% external/el-long-head2048/match_ids_into
+
+vocab-further-dual               fix APIs      CPU     wall  low high
+single                            96  192   -3.02%   -2.94%   13    9
+single family head2048            24   48   +3.75%   +3.25%    0    7
+single family head256             24   48   -3.97%   -3.83%    5    1
+single family tail2048            24   48   -0.19%   +0.07%    2    1
+single family tail256             24   48  -11.05%  -10.67%    6    0
+single find                       96   96   -0.71%   -0.51%    1    0
+single length long                32   64   -6.97%   -6.67%    8    4
+single length medium              32   64   -1.71%   -2.08%    4    5
+single length short               32   64   -0.25%   +0.05%    1    0
+single match_ids_into             96   96   -5.28%   -5.30%   12    9

@@ -1,0 +1,12 @@
+
+vocab-bg-verify                  fix APIs      CPU     wall  low high
+batch                             96  192  -26.43%  -27.21%  107    0
+batch batch_find_all              96   96  -25.47%  -25.52%   54    0
+batch batch_is_match              96   96  -27.39%  -28.86%   53    0
+batch family head2048             24   48  -30.00%  -30.46%   31    0
+batch family head256              24   48  -23.48%  -23.70%   29    0
+batch family tail2048             24   48  -27.87%  -28.85%   24    0
+batch family tail256              24   48  -24.21%  -25.63%   23    0
+batch length long                 32   64  -25.67%  -25.79%   35    0
+batch length medium               32   64  -28.49%  -30.17%   36    0
+batch length short                32   64  -25.10%  -25.56%   36    0

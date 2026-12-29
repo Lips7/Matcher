@@ -1,0 +1,23 @@
+up diverse-away +24.45% +24.56% external/hi-short-away256/find
+up diverse-away +23.84% +26.92% external/hi-short-away256/match_ids_into
+up diverse-away +16.57% +17.01% external/hi-short-away256/find_all_into
+up diverse-away +55.42% +55.54% external/hi-medium-away256/is_match
+up diverse-away +53.98% +56.95% external/hi-medium-away256/find
+up diverse-away +49.08% +49.50% external/hi-medium-away256/match_ids_into
+up diverse-away +50.12% +50.37% external/hi-medium-away256/find_all_into
+up diverse-away +201.54% +204.34% external/hi-long-away256/is_match
+up diverse-away +195.77% +219.79% external/hi-long-away256/find
+up diverse-away +217.99% +269.94% external/hi-long-away256/match_ids_into
+up diverse-away +222.68% +223.84% external/hi-long-away256/find_all_into
+
+diverse-away                     fix APIs      CPU     wall  low high
+single                            48  192   -5.02%   -5.06%   82   11
+single family away2048            24   96   -9.33%   -9.23%   44    0
+single family away256             24   96   -0.52%   -0.69%   38   11
+single find                       48   48   -4.81%   -4.91%   20    3
+single find_all_into              48   48   -4.07%   -4.08%   18    3
+single is_match                   48   48   -7.84%   -7.61%   21    2
+single length long                16   64   +2.83%   +2.61%   14    4
+single length medium              16   64   -7.67%   -7.71%   35    4
+single length short               16   64   -9.76%   -9.63%   33    3
+single match_ids_into             48   48   -3.31%   -3.58%   23    3

@@ -1,0 +1,21 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 18ec5d8..d9b40d8 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -351,12 +351,14 @@ impl Compiled {
+                         complete = false;
+                         continue;
+                     }
+-                    complete &= target.threshold == 1;
+                     if positions {
+-                        scratch.record_position(target, &source);
++                        let crossed = scratch.record_position(target, &source);
++                        complete &= target.threshold == 1 || crossed;
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+                         scratch.ids.notify(self, target.fact, witness)?;
++                    } else {
++                        complete = false;
+                     }
+                 }
+                 if complete {

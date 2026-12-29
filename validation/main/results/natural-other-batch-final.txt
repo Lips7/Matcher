@@ -1,0 +1,16 @@
+
+natural-other-batch              fix APIs      CPU     wall  low high
+batch                             90  360  -31.58%  -32.07%  324    0
+batch batch_find                  90   90  -33.39%  -34.00%   84    0
+batch batch_find_all              90   90  -34.56%  -35.46%   84    0
+batch batch_is_match              90   90  -26.45%  -26.45%   71    0
+batch batch_match_ids             90   90  -31.62%  -32.02%   85    0
+batch family head128              15   60  -20.84%  -21.03%   50    0
+batch family head2048             15   60  -34.69%  -35.29%   60    0
+batch family head512              15   60  -29.54%  -30.25%   55    0
+batch family tail128              15   60  -29.24%  -29.23%   52    0
+batch family tail2048             15   60  -38.97%  -39.74%   57    0
+batch family tail512              15   60  -34.76%  -35.34%   50    0
+batch length long                 30  120  -27.41%  -27.89%   97    0
+batch length medium               30  120  -32.53%  -32.92%  114    0
+batch length short                30  120  -34.59%  -35.18%  113    0

@@ -1,0 +1,18 @@
+up natural-cjk +12.23% +12.42% external/ko-short-head2048/is_match
+up natural-cjk +12.44% +15.29% external/ko-short-tail512/is_match
+
+natural-cjk                      fix APIs      CPU     wall  low high
+single                            54  216  -37.11%  -37.97%  181    2
+single family head128              9   36  -32.98%  -33.76%   28    0
+single family head2048             9   36  -25.08%  -26.02%   28    1
+single family head512              9   36  -29.93%  -30.58%   29    0
+single family tail128              9   36  -42.98%  -44.42%   30    0
+single family tail2048             9   36  -44.75%  -45.35%   33    0
+single family tail512              9   36  -44.17%  -44.89%   33    1
+single find                       54   54  -38.66%  -39.32%   49    0
+single find_all_into              54   54  -40.29%  -40.96%   50    0
+single is_match                   54   54  -30.19%  -31.01%   35    2
+single length long                18   72  -46.31%  -47.20%   68    0
+single length medium              18   72  -36.74%  -38.03%   64    0
+single length short               18   72  -26.74%  -27.08%   49    2
+single match_ids_into             54   54  -38.81%  -40.11%   47    0

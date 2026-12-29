@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/continuum/unstable
+until test -s qa/oracle-port.log && grep -q '1278 documents' qa/oracle-port.log; do sleep 2; done
+for group in natural novel; do
+    grep -h '^up ' results/$group-*-third.txt | awk '$2 ~ /-s$/{print $NF}' | sort -u >"plans/$group-retest.txt"
+    if test -s "plans/$group-retest.txt"; then
+        MS=6 PAIRS=3 BLOCKS=6 ./lean_extra third "$group-retest"
+    fi
+done

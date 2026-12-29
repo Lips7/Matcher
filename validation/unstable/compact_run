@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/continuum/unstable
+python3 -B compact.py
+./build compact
+./qa_run compact fmt lib
+./run_oracle compact >qa/oracle-compact.log 2>&1
+taskset -c 1 ./oracle-compact "$PWD/language" >> qa/oracle-compact.log 2>&1
+./lean_extra compact natural-s novel-s language-s natural-ko-s natural-build novel-build language-build natural-ko-build

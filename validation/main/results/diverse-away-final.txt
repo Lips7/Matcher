@@ -1,0 +1,12 @@
+
+diverse-away                     fix APIs      CPU     wall  low high
+single                            48  192   -9.40%   -9.30%   96    0
+single family away2048            24   96   -8.85%   -8.73%   46    0
+single family away256             24   96   -9.94%   -9.86%   50    0
+single find                       48   48   -8.35%   -8.38%   25    0
+single find_all_into              48   48   -9.29%   -9.25%   24    0
+single is_match                   48   48  -10.10%  -10.60%   23    0
+single length long                16   64   -4.62%   -4.51%   21    0
+single length medium              16   64  -11.57%  -11.61%   37    0
+single length short               16   64  -11.82%  -11.59%   38    0
+single match_ids_into             48   48   -9.84%   -8.94%   24    0

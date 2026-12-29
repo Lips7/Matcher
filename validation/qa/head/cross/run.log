@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 17cd04b)
+HEAD is now at 17cd04b Reject impossible joined queries by required terms and share the first witness window
+[2026-12-29T10:53:44Z] arm SHA=17cd04b85bdef1cd449c55d2c0e28cf964d7bb54
+passed=117 failed=0 ignored=0
+[2026-12-29T10:55:48Z] wasm-simd SHA=17cd04b85bdef1cd449c55d2c0e28cf964d7bb54 RUSTFLAGS=-C target-feature=+simd128
+passed=254 failed=0 ignored=1
+[2026-12-29T10:56:38Z] wasm-scalar SHA=17cd04b85bdef1cd449c55d2c0e28cf964d7bb54 RUSTFLAGS=-C target-feature=-simd128
+passed=254 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 17cd04b85bdef1cd449c55d2c0e28cf964d7bb54; logs: /workspace/scratch/research/meter/logs/17cd04b

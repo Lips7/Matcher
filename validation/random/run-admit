@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname -- "$0")"
+if [[ ${1:-} != pinned ]]; then
+    exec taskset -c 3 nice -n 12 bash ./run pinned
+fi
+. /workspace/scratch/tool-env
+log=/workspace/scratch/batchlab/profile-cont-admit.json
+lib=$(python3 -B - "$log" <<'PY'
+import json,sys
+from pathlib import Path
+p=Path(sys.argv[1])
+lib=next(Path(f) for line in p.read_text().splitlines() if (r:=json.loads(line)).get('target',{}).get('name')=='matcher_rs' for f in r.get('filenames',[]) if f.endswith('.rlib'))
+if lib.stat().st_mtime > p.stat().st_mtime+1:raise SystemExit('Library changed after final profiling build')
+print(lib.resolve())
+PY
+)
+release=$(python3 -B -c 'import sys,pathlib;print(next(p for p in pathlib.Path(sys.argv[1]).parents if p.name=="release"))' "$lib")
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/mixed"; rmdir "$tmp"' EXIT
+dirs=()
+while IFS= read -r d;do dirs+=(-L "dependency=$d"); done < <(find "$release" -name '*.rlib' -printf '%h\n' | sort -u)
+echo "admit CPU 3 nice 12"
+date -u
+rustc --version
+sha256sum "$lib" "$log" adversarial.rs run-admit
+rustc --edition 2024 -O --extern "matcher_rs=$lib" "${dirs[@]}" adversarial.rs -o "$tmp/mixed"
+"$tmp/mixed"
+date -u

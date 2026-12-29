@@ -1,0 +1,26 @@
+up diverse-dual +14.56% +14.30% external/he-short-cross2048/find
+up diverse-dual +5.41% +5.37% external/he-long-cross256/is_match
+up diverse-dual +11.48% +11.40% external/el-medium-cross2048/match_ids_into
+up diverse-dual +11.01% +10.97% external/el-medium-cross2048/find_all_into
+up diverse-dual +18.81% +18.63% external/el-long-cross2048/match_ids_into
+up diverse-dual +18.75% +18.90% external/el-long-cross2048/find_all_into
+up diverse-dual +6.00% +6.22% external/ar-medium-cross256/is_match
+up diverse-dual +15.68% +15.68% external/ar-medium-cross2048/match_ids_into
+up diverse-dual +14.17% +14.34% external/ar-medium-cross2048/find_all_into
+up diverse-dual +7.37% +7.39% external/ar-long-cross2048/find_all_into
+up diverse-dual +15.59% +15.68% external/ru-medium-cross2048/match_ids_into
+up diverse-dual +15.78% +15.94% external/ru-medium-cross2048/find_all_into
+up diverse-dual +13.99% +14.04% external/ru-long-cross2048/match_ids_into
+up diverse-dual +20.97% +20.95% external/ru-long-cross2048/find_all_into
+
+diverse-dual                     fix APIs      CPU     wall  low high
+single                            48  192   -1.88%   -1.89%   36   14
+single family cross2048           24   96   +1.23%   +1.15%    8   12
+single family cross256            24   96   -4.88%   -4.84%   28    2
+single find                       48   48   -1.79%   -1.80%    8    1
+single find_all_into              48   48   -2.67%   -2.75%   10    6
+single is_match                   48   48   -0.84%   -0.91%    9    2
+single length long                16   64   -3.20%   -3.29%   14    6
+single length medium              16   64   -1.86%   -1.81%   14    7
+single length short               16   64   -0.55%   -0.53%    8    1
+single match_ids_into             48   48   -2.20%   -2.08%    9    5

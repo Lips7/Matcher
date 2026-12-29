@@ -1,0 +1,11 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/it-medium-localized/find_all_into	+3.32%	3.51%	2/8	-4.93%	1/8	1029.63	1045.29	1.14
+external/nl-long-topics/find	+1.14%	4.38%	3/8	+8.91%	5/8	12152.44	11812.75	1.01
+external/es-short-topics/find_all_into	+2.92%	3.48%	2/8	-2.78%	2/8	176.18	180.28	1.00
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/it-medium-localized/find_all_into	-9.32%	2.55%	7/8	+10.47%	7/8	939.79	853.24	1.00
+external/nl-long-topics/find	-3.43%	2.26%	7/8	+3.72%	7/8	13191.82	12800.87	1.00
+external/es-short-topics/find_all_into	-23.72%	3.32%	8/8	+31.40%	8/8	175.67	144.33	1.00
+A/A p90 factors	CPU 1.0575	wall 1.0984
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	3	3	-12.37%	-12.51%	1	0	2

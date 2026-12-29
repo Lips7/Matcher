@@ -1,0 +1,17 @@
+up ascii-control +3322.02% +3620.65% external/ko-long-head2048/find
+up ascii-control +6183.88% +6219.83% external/ko-long-head2048/is_match
+up ascii-control +491.68% +493.79% external/ko-short-head2048/find
+up ascii-control +852.79% +856.68% external/ko-medium-head2048/find
+up ascii-control +721.56% +728.66% external/ko-short-head2048/is_match
+up ascii-control +1852.59% +1872.75% external/ko-medium-head2048/is_match
+
+ascii-control                    fix APIs      CPU     wall  low high
+single                            27   54  -71.00%  -71.48%   48    6
+single family head128              9   18  -82.16%  -82.43%   18    0
+single family head2048             9   18  -20.19%  -21.51%   12    6
+single family head512              9   18  -82.87%  -83.18%   18    0
+single find                       27   27  -65.46%  -65.63%   24    3
+single is_match                   27   27  -75.66%  -76.33%   24    3
+single length long                 9   18  -75.30%  -75.71%   16    2
+single length medium               9   18  -73.40%  -74.21%   16    2
+single length short                9   18  -62.89%  -62.97%   16    2

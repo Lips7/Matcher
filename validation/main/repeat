@@ -1,0 +1,35 @@
+#!/bin/bash
+# Re-measure the union of two screens in an independent, longer A/A + A/B.
+set -euo pipefail
+cd "$(dirname "$0")"
+cpu=$1;shift
+for name in "$@";do
+  case $name in
+    natural) panels="natural-other natural-cjk natural-cjk-batch";;
+    natrest) panels="natural-other-batch natural-xb";;
+    vocab) panels="vocab-pilot vocab-further vocab-bg vocab-bf";;
+    diverse) panels="diverse diverse-away";;
+    core) panels="core-eval core-eval-batch";;
+    real) panels="real-eval-real real-eval-real-batch";;
+    unseen) panels="unseen unseen-batch";;
+    solo) panels="solo-s solo-id-s solo-q solo-id-q";;
+    veto) panels="veto-check veto-id veto-batch";;
+    ascii-control|tier) panels=$name;;
+    *) panels="$name-eval";;
+  esac
+  out=$name-alerts
+  if [[ $name == natrest ]];then out=natural-batch-alerts;fi
+  if [[ $name == ascii-control ]];then out=ascii-control-alerts;fi
+  for p in $panels;do until [[ -e results/$p-final.txt ]];do sleep 2;done;done
+  {
+    for p in $panels;do
+      for v in final peak;do
+        f=results/$p-$v.txt;if [[ -e $f ]];then awk '$1=="up"{print $NF}' "$f";fi
+      done
+    done
+    if [[ $name == natural ]];then cat plans/natural-original-alerts.txt;fi
+  }|LC_ALL=C sort -u >plans/$out.txt
+  if [[ -s plans/$out.txt ]];then
+    MS=6 BLOCKS=6 PAIRS=3 taskset -c "$cpu" ./measure "$cpu" final "$out"
+  fi
+done

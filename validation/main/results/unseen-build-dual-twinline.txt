@@ -1,0 +1,17 @@
+up unseen-build-dual +61.66% +62.22% external/hy-short-rank512n1024/build
+up unseen-build-dual +50.11% +50.15% external/ur-short-rank0n192/build
+up unseen-build-dual +57.22% +57.32% external/hy-short-rank0n192/build
+up unseen-build-dual +55.50% +55.43% external/fa-short-rank0n192/build
+up unseen-build-dual +52.42% +52.22% external/bg-short-rank512n1024/build
+up unseen-build-dual +54.53% +54.58% external/uk-short-rank0n192/build
+up unseen-build-dual +59.01% +59.03% external/ur-short-rank512n1024/build
+up unseen-build-dual +37.44% +57.35% external/uk-short-rank512n1024/build
+up unseen-build-dual +50.23% +52.08% external/bg-short-rank0n192/build
+up unseen-build-dual +60.90% +63.49% external/fa-short-rank512n1024/build
+
+unseen-build-dual                fix APIs      CPU     wall  low high
+build                             15   15  +33.07%  +34.16%    0   10
+build build                       15   15  +33.07%  +34.16%    0   10
+build family rank0n192             8    8  +30.22%  +29.99%    0    5
+build family rank512n1024          7    7  +36.40%  +39.09%    0    5
+build length short                15   15  +33.07%  +34.16%    0   10

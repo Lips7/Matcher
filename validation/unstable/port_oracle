@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/continuum/unstable/baseenv
+until test -f "$D/runs/natural-control-s-third.done"; do sleep 2; done
+cd "$D/port"
+cargo fmt -p matcher_rs --check
+git diff -- DESIGN.md matcher_rs/src matcher_rs/tests | cmp - "$D/port.patch"
+touch matcher_rs/src/lib.rs
+taskset -c 1 cargo build --locked --profile bench -p matcher_rs --lib --message-format=json-render-diagnostics > "$D/port.json"
+cd "$D"
+./run_oracle port >qa/oracle-port.log 2>&1
+taskset -c 1 ./oracle-port "$D/language" >>qa/oracle-port.log 2>&1

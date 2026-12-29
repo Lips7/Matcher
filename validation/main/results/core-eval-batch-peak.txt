@@ -1,0 +1,20 @@
+up core-eval-batch +14.35% +14.33% corpus-holdout/zh-short-literal-128/batch_find_all
+up core-eval-batch +16.23% +16.47% corpus-dev/en-long-literal-32768/batch_find_all
+up core-eval-batch +8.54% +8.44% decisions/reduced-views/batch_find
+up core-eval-batch +6.35% +6.29% corpus-holdout/en-long-literal-4096/batch_find_all
+up core-eval-batch +8.45% +8.48% batch/split-boundary-32/batch_find_all
+up core-eval-batch +9.90% +9.87% varied/cyrillic-fold-32/batch_find
+
+core-eval-batch                  fix APIs      CPU     wall  low high
+batch                            154  616   -3.40%   -3.37%   55    6
+batch batch_find                 154  154   -3.22%   -3.25%   17    2
+batch batch_find_all             154  154   -4.67%   -4.56%   18    4
+batch batch_is_match             154  154   -3.00%   -2.93%   10    0
+batch batch_match_ids            154  154   -2.68%   -2.74%   10    0
+batch suite batch                 50  200   -2.13%   -2.12%   19    1
+batch suite corpus-dev            21   84   -0.53%   -0.46%    1    1
+batch suite corpus-holdout        21   84   +0.77%   +0.78%    0    2
+batch suite decisions             10   40   -0.95%   -0.83%    2    1
+batch suite mixed-rules            4   16   -0.30%   -0.45%    0    0
+batch suite varied                24   96   -8.69%   -8.59%   17    1
+batch suite varied-holdout        24   96   -8.02%   -8.06%   16    0

@@ -1,0 +1,14 @@
+up diverse-away +8.12% +8.00% external/ja-medium-away256/find
+up diverse-away +7.42% +7.46% external/ja-long-away256/is_match
+
+diverse-away                     fix APIs      CPU     wall  low high
+single                            48  192   -8.43%   -8.68%  102    2
+single family away2048            24   96   -8.18%   -8.21%   49    0
+single family away256             24   96   -8.69%   -9.14%   53    2
+single find                       48   48   -7.35%   -7.37%   24    1
+single find_all_into              48   48   -8.13%   -8.58%   24    0
+single is_match                   48   48   -9.78%   -9.73%   27    1
+single length long                16   64   -4.66%   -4.26%   26    1
+single length medium              16   64   -9.43%   -9.78%   38    1
+single length short               16   64  -11.09%  -11.83%   38    0
+single match_ids_into             48   48   -8.46%   -9.02%   27    0

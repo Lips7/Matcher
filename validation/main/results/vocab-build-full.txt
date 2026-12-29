@@ -1,0 +1,9 @@
+
+vocab-build                      fix APIs      CPU     wall  low high
+build                             32   32   -3.64%   -3.55%    9    0
+build build                       32   32   -3.64%   -3.55%    9    0
+build family head2048              8    8   -1.80%   -1.68%    0    0
+build family head256               8    8   -5.28%   -5.32%    3    0
+build family tail2048              8    8   -3.03%   -3.04%    2    0
+build family tail256               8    8   -4.43%   -4.13%    4    0
+build length short                32   32   -3.64%   -3.55%    9    0

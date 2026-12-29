@@ -1,0 +1,122 @@
+up diverse +176.84% +176.74% external/hi-short-cross2048/is_match
+up diverse +165.86% +166.42% external/hi-short-cross2048/find
+up diverse +68.56% +68.66% external/hi-short-cross2048/match_ids_into
+up diverse +69.04% +69.82% external/hi-short-cross2048/find_all_into
+up diverse +694.24% +844.57% external/hi-medium-cross2048/is_match
+up diverse +653.66% +747.92% external/hi-medium-cross2048/find
+up diverse +41.57% +42.80% external/hi-medium-cross2048/match_ids_into
+up diverse +97.61% +99.16% external/hi-medium-cross2048/find_all_into
+up diverse +126.45% +166.27% external/hi-long-cross256/is_match
+up diverse +114.66% +117.40% external/hi-long-cross256/find
+up diverse +3428.30% +3887.17% external/hi-long-cross2048/is_match
+up diverse +3502.04% +3940.61% external/hi-long-cross2048/find
+up diverse +98.72% +99.82% external/hi-long-cross2048/match_ids_into
+up diverse +84.95% +85.64% external/hi-long-cross2048/find_all_into
+up diverse +254.03% +272.56% external/he-short-cross256/is_match
+up diverse +216.09% +222.69% external/he-short-cross256/find
+up diverse +202.95% +220.04% external/he-short-cross256/match_ids_into
+up diverse +202.93% +206.45% external/he-short-cross256/find_all_into
+up diverse +229.24% +290.19% external/he-short-cross2048/is_match
+up diverse +230.98% +232.60% external/he-short-cross2048/find
+up diverse +110.41% +116.16% external/he-short-cross2048/match_ids_into
+up diverse +101.61% +101.41% external/he-short-cross2048/find_all_into
+up diverse +676.63% +884.26% external/he-medium-cross256/is_match
+up diverse +758.02% +957.82% external/he-medium-cross256/find
+up diverse +232.86% +245.92% external/he-medium-cross256/match_ids_into
+up diverse +270.12% +346.39% external/he-medium-cross256/find_all_into
+up diverse +788.25% +1100.83% external/he-medium-cross2048/is_match
+up diverse +752.47% +557.00% external/he-medium-cross2048/find
+up diverse +111.62% +126.48% external/he-medium-cross2048/match_ids_into
+up diverse +105.23% +146.35% external/he-medium-cross2048/find_all_into
+up diverse +3521.77% +4359.20% external/he-long-cross256/is_match
+up diverse +3054.55% +3880.27% external/he-long-cross256/find
+up diverse +254.60% +252.50% external/he-long-cross256/match_ids_into
+up diverse +242.51% +367.09% external/he-long-cross256/find_all_into
+up diverse +3376.13% +4294.27% external/he-long-cross2048/is_match
+up diverse +3475.12% +4194.75% external/he-long-cross2048/find
+up diverse +149.95% +225.41% external/he-long-cross2048/match_ids_into
+up diverse +96.22% +96.60% external/he-long-cross2048/find_all_into
+up diverse +240.74% +236.21% external/el-short-cross256/is_match
+up diverse +216.28% +224.90% external/el-short-cross256/find
+up diverse +204.88% +209.62% external/el-short-cross256/match_ids_into
+up diverse +188.34% +213.95% external/el-short-cross256/find_all_into
+up diverse +201.27% +262.78% external/el-short-cross2048/is_match
+up diverse +173.73% +174.85% external/el-short-cross2048/find
+up diverse +122.98% +124.78% external/el-short-cross2048/match_ids_into
+up diverse +120.88% +121.77% external/el-short-cross2048/find_all_into
+up diverse +631.40% +749.23% external/el-medium-cross256/is_match
+up diverse +687.10% +956.93% external/el-medium-cross256/find
+up diverse +173.56% +217.80% external/el-medium-cross256/match_ids_into
+up diverse +183.26% +184.99% external/el-medium-cross256/find_all_into
+up diverse +653.76% +848.40% external/el-medium-cross2048/is_match
+up diverse +506.70% +577.34% external/el-medium-cross2048/find
+up diverse +83.35% +118.21% external/el-medium-cross2048/match_ids_into
+up diverse +71.56% +77.61% external/el-medium-cross2048/find_all_into
+up diverse +3302.62% +3971.51% external/el-long-cross256/is_match
+up diverse +3199.59% +4004.86% external/el-long-cross256/find
+up diverse +211.75% +213.48% external/el-long-cross256/match_ids_into
+up diverse +189.12% +190.22% external/el-long-cross256/find_all_into
+up diverse +2969.72% +3653.14% external/el-long-cross2048/is_match
+up diverse +3100.53% +4014.64% external/el-long-cross2048/find
+up diverse +101.74% +102.42% external/el-long-cross2048/match_ids_into
+up diverse +72.50% +72.69% external/el-long-cross2048/find_all_into
+up diverse +211.90% +211.89% external/ar-short-cross256/is_match
+up diverse +196.03% +197.34% external/ar-short-cross256/find
+up diverse +208.63% +268.19% external/ar-short-cross256/match_ids_into
+up diverse +170.33% +168.77% external/ar-short-cross256/find_all_into
+up diverse +258.11% +243.83% external/ar-short-cross2048/is_match
+up diverse +264.66% +340.32% external/ar-short-cross2048/find
+up diverse +172.92% +210.93% external/ar-short-cross2048/match_ids_into
+up diverse +158.20% +159.15% external/ar-short-cross2048/find_all_into
+up diverse +636.65% +665.12% external/ar-medium-cross256/is_match
+up diverse +660.19% +856.64% external/ar-medium-cross256/find
+up diverse +215.91% +221.74% external/ar-medium-cross256/match_ids_into
+up diverse +192.62% +204.06% external/ar-medium-cross256/find_all_into
+up diverse +672.33% +822.05% external/ar-medium-cross2048/is_match
+up diverse +690.46% +693.38% external/ar-medium-cross2048/find
+up diverse +89.48% +100.21% external/ar-medium-cross2048/match_ids_into
+up diverse +110.18% +110.56% external/ar-medium-cross2048/find_all_into
+up diverse +2945.15% +3744.54% external/ar-long-cross256/is_match
+up diverse +2517.46% +3189.34% external/ar-long-cross256/find
+up diverse +274.92% +276.33% external/ar-long-cross256/match_ids_into
+up diverse +216.49% +250.70% external/ar-long-cross256/find_all_into
+up diverse +3055.99% +3686.25% external/ar-long-cross2048/is_match
+up diverse +2978.46% +3847.46% external/ar-long-cross2048/find
+up diverse +99.44% +99.52% external/ar-long-cross2048/match_ids_into
+up diverse +95.56% +102.53% external/ar-long-cross2048/find_all_into
+up diverse +189.04% +189.80% external/ru-short-cross256/is_match
+up diverse +184.66% +220.70% external/ru-short-cross256/find
+up diverse +185.26% +199.03% external/ru-short-cross256/match_ids_into
+up diverse +176.37% +184.39% external/ru-short-cross256/find_all_into
+up diverse +172.26% +216.21% external/ru-short-cross2048/is_match
+up diverse +193.51% +194.56% external/ru-short-cross2048/find
+up diverse +121.07% +170.52% external/ru-short-cross2048/match_ids_into
+up diverse +103.47% +103.92% external/ru-short-cross2048/find_all_into
+up diverse +681.82% +880.80% external/ru-medium-cross256/is_match
+up diverse +703.01% +651.66% external/ru-medium-cross256/find
+up diverse +189.74% +197.88% external/ru-medium-cross256/match_ids_into
+up diverse +193.65% +195.35% external/ru-medium-cross256/find_all_into
+up diverse +562.59% +564.72% external/ru-medium-cross2048/is_match
+up diverse +823.64% +829.01% external/ru-medium-cross2048/find
+up diverse +101.77% +102.29% external/ru-medium-cross2048/match_ids_into
+up diverse +113.01% +113.51% external/ru-medium-cross2048/find_all_into
+up diverse +3464.19% +3720.30% external/ru-long-cross256/is_match
+up diverse +3121.67% +3849.61% external/ru-long-cross256/find
+up diverse +236.33% +237.79% external/ru-long-cross256/match_ids_into
+up diverse +194.98% +195.81% external/ru-long-cross256/find_all_into
+up diverse +3376.36% +4311.36% external/ru-long-cross2048/is_match
+up diverse +3178.13% +4101.58% external/ru-long-cross2048/find
+up diverse +107.00% +115.73% external/ru-long-cross2048/match_ids_into
+up diverse +93.19% +91.11% external/ru-long-cross2048/find_all_into
+
+diverse                          fix APIs      CPU     wall  low high
+single                            48  192 +140.57% +152.47%    3  110
+single family cross2048           24   96 +148.42% +160.74%    0   60
+single family cross256            24   96 +132.97% +144.46%    3   50
+single find                       48   48 +252.06% +274.48%    0   28
+single find_all_into              48   48  +61.65%  +64.52%    2   27
+single is_match                   48   48 +256.95% +288.24%    0   28
+single length long                16   64 +251.63% +277.47%    2   38
+single length medium              16   64 +125.48% +136.93%    1   36
+single length short               16   64  +75.60%  +79.94%    0   36
+single match_ids_into             48   48  +64.88%  +69.85%    1   27

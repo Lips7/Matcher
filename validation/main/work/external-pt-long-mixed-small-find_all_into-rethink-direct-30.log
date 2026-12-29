@@ -1,0 +1,33 @@
+==1081174== Callgrind, a call-graph generating cache profiler
+==1081174== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1081174== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1081174== Command: /workspace/scratch/batchlab/profile-rethink-direct external/pt-long-mixed-small find_all_into --paired
+==1081174== 
+--1081174-- warning: L3 cache found, using its data for the LL simulation.
+--1081174-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1081174-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1081174== For interactive control, run 'callgrind_control -h'.
+==1081174== 
+==1081174== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1081174== Collected : 105253518 34459748 9057337 23206 235783 56326 3708 3729 2508 15718169 434717 131820 688
+==1081174== 
+==1081174== I   refs:      105,253,518
+==1081174== I1  misses:         23,206
+==1081174== LLi misses:          3,708
+==1081174== I1  miss rate:        0.02%
+==1081174== LLi miss rate:        0.00%
+==1081174== 
+==1081174== D   refs:       43,517,085  (34,459,748 rd + 9,057,337 wr)
+==1081174== D1  misses:        292,109  (   235,783 rd +    56,326 wr)
+==1081174== LLd misses:          6,237  (     3,729 rd +     2,508 wr)
+==1081174== D1  miss rate:         0.7% (       0.7%   +       0.6%  )
+==1081174== LLd miss rate:         0.0% (       0.0%   +       0.0%  )
+==1081174== 
+==1081174== LL refs:           315,315  (   258,989 rd +    56,326 wr)
+==1081174== LL misses:           9,945  (     7,437 rd +     2,508 wr)
+==1081174== LL miss rate:          0.0% (       0.0%   +       0.0%  )
+==1081174== 
+==1081174== Branches:       15,849,989  (15,718,169 cond +   131,820 ind)
+==1081174== Mispredicts:       435,405  (   434,717 cond +       688 ind)
+==1081174== Mispred rate:          2.7% (       2.8%     +       0.5%   )
+totals: 105253518 34459748 9057337 23206 235783 56326 3708 3729 2508 15718169 434717 131820 688

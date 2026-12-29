@@ -1,0 +1,14 @@
+up diverse-away +10.06% +38.44% external/ko-short-away256/find_all_into
+up diverse-away +7.11% +41.85% external/ko-short-away2048/is_match
+
+diverse-away                     fix APIs      CPU     wall  low high
+single                            48  192   -9.96%  -12.00%   96    2
+single family away2048            24   96   -9.43%  -11.25%   49    1
+single family away256             24   96  -10.49%  -12.75%   47    1
+single find                       48   48   -7.66%   -8.05%   18    0
+single find_all_into              48   48  -11.08%  -14.01%   28    1
+single is_match                   48   48   -9.52%  -11.89%   23    1
+single length long                16   64   -5.62%   -5.72%   22    0
+single length medium              16   64  -12.36%  -16.38%   37    0
+single length short               16   64  -11.75%  -13.57%   37    2
+single match_ids_into             48   48  -11.54%  -13.92%   27    0

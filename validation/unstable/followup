@@ -1,0 +1,6 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/continuum/unstable
+until test -f results/memory-lean.txt && test "$(wc -l <results/memory-lean.txt)" = 33; do sleep 2;done
+./port_run >qa/port.log 2>&1 || echo "check qa logs"
+./lean_extra third novel-hold-s novel-hold-build natural-control-s

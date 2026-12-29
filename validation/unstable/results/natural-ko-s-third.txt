@@ -1,0 +1,15 @@
+up natural-ko-s +14.31% +13.28% external/ko-short-tail512/is_match
+up natural-ko-s +11.31% +11.30% external/ko-short-tail2048/is_match
+
+natural-ko-s                     fix APIs      CPU     wall  low high
+single                             9   36  -30.34%  -30.39%   27    2
+single family head2048             3   12  -23.64%  -23.64%    9    0
+single family tail2048             3   12  -33.87%  -33.82%    9    1
+single family tail512              3   12  -33.08%  -33.24%    9    1
+single find                        9    9  -38.90%  -38.97%    9    0
+single find_all_into               9    9  -40.24%  -40.53%    9    0
+single is_match                    9    9   +3.46%   +3.81%    0    2
+single length long                 3   12  -25.59%  -25.70%    9    0
+single length medium               3   12  -33.59%  -33.53%    9    0
+single length short                3   12  -31.62%  -31.69%    9    2
+single match_ids_into              9    9  -37.68%  -37.67%    9    0

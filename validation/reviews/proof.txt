@@ -1,0 +1,98 @@
+Independent review of perf/matcher since e5f9782, including the pending
+threshold-one folded path, lean and the experimental hybrid index.
+
+Scope and recommendation
+
+I reviewed source and saved measurement summaries and performed a small
+independent event census. I did not build or execute the Rust tests. I
+found no correctness blocker in the reviewed changes. Prefer lean as the
+general scalar plan. The optional second table has measurable potential
+for long exhaustive queries, but imposes construction and memory costs
+even on applications using only witnesses.
+
+Proofs, bounds and private scratch
+
+The raw expression shortcut requires one original-text group and excludes
+local anchors. ID entry points have checked local masks. A deferred veto
+belongs to one original-text rule. Early success still requires checking
+that veto independently. Raw and transformed guarded facts cannot coalesce
+unless their scope, alternatives including guards and threshold agree.
+The consumer resets the ID facts or position ranges it reads. The anchor
+entry points call begin_terms before reading nominations, and counted
+position collectors clear their own slots. The threshold-one folded path
+uses none of those counters. ASCII case changes preserve source byte
+coordinates and alphanumeric classes. The whole-input probe excludes every
+other normalization key. Stable raw spellings additionally require exact
+case. A transformed guard observing a normalized neighbor disqualifies the
+non-ASCII barrier shortcut, as required for an edit such as ™ to tm.
+
+Prefix admission is safe for a singleton counted condition and for
+threshold-one alternatives. Sorted start order preserves each spelling's
+end order, including projected ends. Separate spellings can improve the
+earliest interval and earliest completion independently. An upper limit
+is itself a counted veto and must stay in the compiler check. A future
+use of the prefix index in gap_test or a deferred veto that uses global
+end order would need a separate proof. The shared string has the same
+ordinal order as targets. PrefixIndex admission caps the packed text at
+2^20 times 64 bytes. The optional pair filter admits collisions and
+restricts skips to a UTF-8 lead. The new scalar lead filter similarly
+cannot stop inside a continuation byte. Trie outputs preserve original
+ordinals, including suffixes. Supplementary input clears the BMP trie.
+
+A useful cross-check adds normalized 株式会社|㍿{2}, normalized 株式&会社
+and raw `\b株式会社\b` to 128 unrelated stable prefix-eligible fillers.
+Use padding before ㍿ 株式会社 near the 128-byte witness cut and at 4096.
+The first source scalar supplies both halves of the conjunction over
+three original bytes. The two alternatives normalize to one spelling,
+so exactly two occurrences complete through the final literal. The raw
+guard matches only that literal. A third ㍿ at the end vetoes exact-two.
+Check every result contract, including scratch reuse in both directions.
+
+Performance and measurements
+
+The hybrid can allocate up to another 10 MiB of transitions plus metadata.
+For a packed dictionary with derived conditions, derive_results calls
+scan_plain, bypassing the full table unconditionally. Witness and earliest
+queries also use the primary scanner. Avoid allocating an unreachable
+index. Long exhaustive hits in two-byte scripts are a meaningful case,
+but the cost of a second eager index deserves explicit measurement.
+
+I modeled both candidates using the same side-zero CPU baseline weights
+from lean, applying each candidate's own paired median ratios against
+e5f9782. This indirect comparison estimates hybrid relative to lean at
+about −22% per unit and −20% per pass on unseen, −6% and −3.5% on the
+combined vocab panels. The modeled extra build costs would take about
+95 and 415 single queries to amortize respectively with equal query and
+length weights. Away-script drift flags are numerous, but the absolute
+modeled difference on the four two-byte script groups averaged only
+about four ns per unit. These are sensitivity estimates. A direct fresh
+comparison would be needed to select hybrid confidently. Keep results
+for repeated queries, construction, batch, and single calls separate.
+The new cost_mix calculation averages method and chunk cells within each
+fixture as documented. Uniform weights over selected cells need not give
+each method equal weight if chunk coverage differs. Geometric means,
+weighted costs and repeatability screens address different questions.
+Repeated documents across APIs, ranks and dictionary sizes are correlated.
+
+One remaining experiment
+
+In scan_folded with retirement enabled, a counted subscriber that crosses
+its threshold on this exact accepted occurrence can permit retirement.
+For positions use the return of record_position and require threshold
+one or crossed. For IDs allow the existing successful threshold-one or
+count check, clearing complete on failure. Preserve all raw and boundary
+checks for every target, including negative thresholds. This conservative
+form needs no new slot lookup. Different thresholds may cross on different
+hits, leaving the spelling active. Later matches of this fixed spelling
+cannot improve either source endpoint. Other spellings remain live, even
+when another alternative already supplied the threshold.
+
+A small independent model of the long natural expression fixtures with
+stable raw spellings counted overlapping projected matches, scope and
+edge checks, deduplicated singleton subscriptions and current retirement.
+It estimated about 11% fewer still-active events and 13% fewer subscriber
+visits if counted spellings retire at threshold. This is a workload
+estimate, not a timing result. The generated rule rotation ties counts
+to transformed scope and uses a single threshold of two. More varied
+rules and threshold-one controls matter. If those comparisons are flat
+or slower, I see no compelling further dispatch split for these paths.

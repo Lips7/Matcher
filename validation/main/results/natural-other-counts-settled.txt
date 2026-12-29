@@ -1,0 +1,15 @@
+up natural-other-counts +16.21% +16.28% external/he-long-head128/find_all_into
+
+natural-other-counts             fix APIs      CPU     wall  low high
+single                            30  120   -1.04%   -1.43%    2    1
+single family head128              5   20   +0.14%   -1.25%    0    1
+single family head2048             5   20   -2.43%   -3.97%    0    0
+single family head512              5   20   -2.95%   -3.67%    1    0
+single family tail128              5   20   +0.91%   +2.75%    0    0
+single family tail2048             5   20   -0.53%   -0.19%    1    0
+single family tail512              5   20   -1.31%   -2.08%    0    0
+single find                       30   30   +0.17%   -1.96%    0    0
+single find_all_into              30   30   -0.30%   -0.09%    0    1
+single is_match                   30   30   -2.38%   -2.81%    2    0
+single length long                30  120   -1.04%   -1.43%    2    1
+single match_ids_into             30   30   -1.62%   -0.83%    0    0

@@ -1,0 +1,63 @@
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index ed215b4..4c00b71 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -356,16 +356,28 @@ impl Bitmap {
+     }
+ }
+ 
+-// A sparse set. Only the active entries own values. Clearing the entries
+-// invalidates every old index because lookup also checks the stored ID.
++// A sparse set. Only the active entries own values. The index stores positions in
++// a continuous sequence. Advancing the base invalidates old positions
++// without following a stale pointer into the new entries.
+ #[derive(Default)]
+ pub(super) struct Slots<T> {
++    base: usize,
+     index: Vec<usize>,
+     entries: Vec<(usize, T)>,
+ }
+ 
+ impl<T: Default> Slots<T> {
++    fn advance(&mut self) {
++        // The byte-size limit on Vec keeps the number of entries below
++        // isize::MAX, so the next generation of indexes always fits.
++        self.base += self.entries.len();
++        if self.base >= isize::MAX as usize {
++            self.base = 0;
++            self.index.fill(usize::MAX);
++        }
++    }
+     pub(super) fn clear(&mut self) {
++        self.advance();
+         self.entries.clear();
+     }
+ 
+@@ -375,8 +387,8 @@ impl<T: Default> Slots<T> {
+     }
+ 
+     fn slot(&self, id: usize) -> Option<usize> {
+-        let at = *self.index.get(id)?;
+-        (self.entries.get(at)?.0 == id).then_some(at)
++        let at = self.index.get(id)?.wrapping_sub(self.base);
++        (at < self.entries.len()).then_some(at)
+     }
+ 
+     pub(super) fn get(&self, id: usize) -> Option<&T> {
+@@ -389,7 +401,7 @@ impl<T: Default> Slots<T> {
+                 self.index.resize(id + 1, usize::MAX);
+             }
+             let at = self.entries.len();
+-            self.index[id] = at;
++            self.index[id] = self.base + at;
+             self.entries.push((id, T::default()));
+             at
+         });
+@@ -397,6 +409,7 @@ impl<T: Default> Slots<T> {
+     }
+ 
+     pub(super) fn drain(&mut self) -> impl Iterator<Item = (usize, T)> + '_ {
++        self.advance();
+         self.entries.drain(..)
+     }
+ 

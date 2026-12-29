@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/continuum/unstable/baseenv
+cd "$D"
+version=$1
+rlib=$(python3 -B -c 'import json,sys;print(next(x["filenames"][0] for row in open(sys.argv[1]) if (x:=json.loads(row)).get("target",{}).get("name")=="matcher_rs" and x["target"]["kind"]==["lib"]))' "$version.json")
+dirs=()
+while read -r d; do dirs+=(-L "dependency=$d"); done < <(find target/release -name '*.rlib' -printf '%h\n' | sort -u)
+taskset -c 1 rustc --edition 2024 -O --extern "matcher_rs=$rlib" "${dirs[@]}" oracle.rs -o "oracle-$version"
+taskset -c 1 "./oracle-$version" "$M/compounds" "$D/novel"

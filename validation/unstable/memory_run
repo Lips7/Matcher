@@ -1,0 +1,33 @@
+#!/bin/bash
+# Measure requested heap bytes in untimed builds, using the repository memory allocator.
+set -euo pipefail
+. /workspace/scratch/continuum/unstable/baseenv
+cd "$D"
+until test -f runs/natural-ko-b-third.done; do sleep 2; done
+export CARGO_PROFILE_DEV_DEBUG=0
+mkdir -p memory-tree
+git -C tree archive HEAD | tar x -C memory-tree
+cd memory-tree
+git apply ../third.patch "$s/flow/kit/extended.patch"
+for v in third lean; do
+ if [[ $v == lean ]]; then
+   git apply --reverse ../third.patch
+   git apply "$D/../main/lean.patch"
+ fi
+ touch matcher_rs/src/lib.rs matcher_rs/benches/memory.rs
+ taskset -c 1 cargo build --profile dev --locked -p matcher_rs --bench memory --message-format=json-render-diagnostics > "$D/memory-$v.json"
+ exe=$(python3 -c 'import json,sys;print(next(r["executable"] for l in sys.stdin if (r:=json.loads(l)).get("executable") and r["target"]["name"]=="memory" and not r["fresh"]))' <"$D/memory-$v.json")
+ sha256sum "$exe"
+ for p in natural natural-ko novel language;do
+  case $p in
+   natural*)export MATCHER_BENCH_DATA=$M/compounds;;
+   novel*)export MATCHER_BENCH_DATA=$D/novel;;
+   language*)export MATCHER_BENCH_DATA=$D/language;;
+  esac
+  while read -r case; do
+    cell=${case%/build}
+    out=$(taskset -c 1 "$exe" "$cell" build | grep '^build[[:space:]]')
+    printf '%s\t%s\t%s\n' "$p" "$cell" "$out"
+  done < "$D/plans/$p-build.txt"
+ done > "$D/results/memory-$v.txt"
+done

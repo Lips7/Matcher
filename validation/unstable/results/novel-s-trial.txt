@@ -1,0 +1,33 @@
+up novel-s +42.59% +45.13% external/el-medium-case24/is_match
+up novel-s +41.10% +41.17% external/el-long-case512/is_match
+up novel-s +10.75% +9.39% external/en-medium-case128/match_ids_into
+up novel-s +56.24% +58.60% external/de-medium-case512/is_match
+up novel-s +9.86% +10.05% external/en-short-case128/match_ids_into
+up novel-s +101.87% +111.72% external/el-long-case24/is_match
+up novel-s +26.51% +26.61% external/de-short-case128/is_match
+up novel-s +12.94% +13.00% external/ru-medium-case128/is_match
+up novel-s +25.74% +25.88% external/el-medium-case512/is_match
+up novel-s +79.13% +79.43% external/de-long-case128/is_match
+up novel-s +22.70% +22.56% external/en-medium-case512/is_match
+up novel-s +34.70% +34.74% external/en-medium-case128/is_match
+up novel-s +11.53% +10.50% external/de-short-case128/match_ids_into
+up novel-s +10.98% +10.98% external/en-long-case512/is_match
+up novel-s +10.37% +13.70% external/de-short-case512/match_ids_into
+up novel-s +67.29% +67.58% external/de-medium-case128/is_match
+up novel-s +41.57% +41.53% external/ru-long-case128/is_match
+up novel-s +22.04% +22.03% external/el-medium-case128/is_match
+up novel-s +78.50% +78.75% external/de-long-case512/is_match
+up novel-s +91.68% +96.89% external/el-long-case128/is_match
+
+novel-s                          fix APIs      CPU     wall  low high
+single                            36  144   -6.77%   -7.12%   61   20
+single family case128             12   48  -11.50%  -12.23%   28   11
+single family case24              12   48   -3.15%   -3.17%   10    2
+single family case512             12   48   -5.46%   -5.71%   23    7
+single find                       36   36  -15.24%  -15.46%   21    0
+single find_all_into              36   36  -15.78%  -16.13%   20    0
+single is_match                   36   36  +16.45%  +15.41%    5   16
+single length long                12   48   -3.53%   -3.59%   19    7
+single length medium              12   48   -4.44%   -4.44%   17    9
+single length short               12   48  -12.11%  -13.02%   25    4
+single match_ids_into             36   36   -9.11%   -9.05%   15    4

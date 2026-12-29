@@ -1,0 +1,6 @@
+natural-s trial 144 done
+single                            36  144  -15.96%  -16.32%   95   35
+natural-b trial 144 done
+batch                             36  144  -16.66%  -16.73%   96   34
+natural-build trial 12 done
+build                             12   12  -46.58%  -47.63%   12    0

@@ -1,0 +1,13 @@
+primary=/workspace/scratch/continuum/smoke1/diverse-away/plans/diverse.txt away=/workspace/scratch/continuum/smoke1/diverse-away/plans/diverse-away.txt each=192 cells docs=96 rules=96
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/zh-short-away256/is_match	+0.48%	15.54%	4/8	-0.22%	4/8	59.18	86.64	1.80
+external/zh-short-away256/find	+1.07%	2.59%	4/8	-28.56%	3/8	96.02	96.43	2.81
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/zh-short-away256/is_match	-0.22%	4.73%	4/8	-27.31%	0/8	96.91	95.54	4.42
+external/zh-short-away256/find	+3.08%	0.91%	1/8	-2.90%	3/8	52.68	55.52	3.67
+A/A p90 factors	CPU 1.0678	wall 1.7049
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	1	2	+1.36%	+22.61%	0	0	2
+suite	kind	weight	CPU cost	wall cost	largest CPU share	fixture
+external	single	unit	+1.17%	+21.86%	100.00%	external/zh-short-away256
+external	single	pass	+1.17%	+21.86%	100.00%	external/zh-short-away256

@@ -1,0 +1,12 @@
+up novel-hold-build +13.89% +14.35% external/ro-short-case512/build
+up novel-hold-build +15.12% +16.32% external/pt-short-case128/build
+up novel-hold-build +23.74% +23.61% external/nl-short-case512/build
+up novel-hold-build +16.71% +14.13% external/pt-short-case512/build
+
+novel-hold-build                 fix APIs      CPU     wall  low high
+build                             21   21   -2.92%   -2.96%    8    4
+build build                       21   21   -2.92%   -2.96%    8    4
+build family case128               7    7   -8.03%   -8.86%    4    1
+build family case24                7    7   +1.51%   +2.63%    0    0
+build family case512               7    7   -1.99%   -2.30%    4    3
+build length short                21   21   -2.92%   -2.96%    8    4

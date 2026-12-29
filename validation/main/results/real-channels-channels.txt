@@ -1,0 +1,15 @@
+up real-channels +112.01% +115.58% external/zh-rare-long/match_ids_into
+up real-channels +13.37% +13.36% external/ar-common-short/find_all_into
+up real-channels +13.67% +13.57% external/ru-common-medium/find_all_into
+up real-channels +13.82% +14.90% external/he-common-short/find_all_into
+
+real-channels                    fix APIs      CPU     wall  low high
+single                            72  144   -0.10%   -0.02%    8    4
+single family long                24   48   +1.49%   +1.55%    1    1
+single family medium              24   48   +0.20%   +0.20%    0    1
+single family short               24   48   -1.98%   -1.78%    7    2
+single find_all_into              72   72   -0.29%   -0.09%    3    3
+single length common              24   48   +1.16%   +1.45%    0    3
+single length mid                 24   48   -1.33%   -1.50%    3    0
+single length rare                24   48   -0.13%   +0.02%    5    1
+single match_ids_into             72   72   +0.08%   +0.05%    5    1

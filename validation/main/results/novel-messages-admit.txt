@@ -1,0 +1,15 @@
+up novel-messages +9.80% +9.82% external/nl-short-case128/is_match
+
+novel-messages                   fix APIs      CPU     wall  low high
+batch                             33   33   -3.23%   -3.54%    7    0
+batch batch_is_match              33   33   -3.23%   -3.54%    7    0
+batch family case128              11   11   -4.68%   -4.56%    3    0
+batch family case24               11   11   +0.38%   +0.20%    1    0
+batch family case512              11   11   -5.30%   -6.16%    3    0
+batch length short                33   33   -3.23%   -3.54%    7    0
+single                            33   33   -5.81%   -5.98%    8    1
+single family case128             11   11   -6.73%   -6.69%    3    1
+single family case24              11   11   -1.68%   -1.05%    1    0
+single family case512             11   11   -8.87%   -9.97%    4    0
+single is_match                   33   33   -5.81%   -5.98%    8    1
+single length short               33   33   -5.81%   -5.98%    8    1

@@ -1,0 +1,14 @@
+up unseen-batch +14.35% +14.36% external/fa-long-rank0n192/batch_match_ids
+up unseen-batch +15.16% +15.49% external/ur-long-rank0n192/batch_find_all
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180  -36.44%  -37.68%  166    2
+batch batch_find                  45   45  -36.03%  -36.76%   42    0
+batch batch_find_all              45   45  -35.12%  -35.49%   40    1
+batch batch_is_match              45   45  -38.92%  -41.12%   42    0
+batch batch_match_ids             45   45  -35.63%  -37.21%   42    1
+batch family rank0n192            24   96  -27.17%  -28.19%   82    2
+batch family rank512n1024         21   84  -45.60%  -47.00%   84    0
+batch length long                 15   60  -35.95%  -37.37%   53    2
+batch length medium               15   60  -39.84%  -41.11%   58    0
+batch length short                15   60  -33.37%  -34.38%   55    0

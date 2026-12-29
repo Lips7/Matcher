@@ -1,0 +1,10 @@
+
+tier                             fix APIs      CPU     wall  low high
+single                            54  108  -33.65%  -34.30%  105    0
+single family dev1536             18   36  -33.36%  -34.01%   36    0
+single family dev3072             18   36  -35.70%  -35.46%   34    0
+single family dev768              18   36  -31.84%  -33.41%   35    0
+single find_all_into              54   54  -33.93%  -34.75%   52    0
+single length long                27   54  -32.63%  -33.54%   54    0
+single length medium              27   54  -34.66%  -35.05%   51    0
+single match_ids_into             54   54  -33.38%  -33.85%   53    0

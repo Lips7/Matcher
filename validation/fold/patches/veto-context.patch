@@ -1,0 +1,175 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 7a18319..3ce3e36 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -126,10 +126,11 @@ passes every subscriber's spelling and boundary checks at threshold one.
+ Each alternative remains independent. Counts still see every occurrence.
+ 
+ A witness query can settle a positive rule before projecting the whole
+-document. If every rule in a shared scan has a negative condition, the
+-compiler rules out early success. Boolean queries then use the same full
+-scan as ID queries, skipping partial projections and repeated checks of
+-pending rules.
++document. The compiler records whether any rule in each expression
++group can succeed early. When every rule in a group has a veto, the
++witness scan can buffer hits and evaluate nominations after the scan.
++Shared folds also skip partial projections in that case. A dedicated
++single-veto plan can still check the veto separately.
+ 
+ For unguarded presence tests with ASCII folding, the scanner can consume
+ an unchanged prefix directly. It checks raw spelling on demand. The next
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index f2c6091..c173589 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -98,7 +98,7 @@ impl Group {
+         };
+         // A local anchor plan settles counts, vetoes and positions itself.
+         // Direct-hit shortcuts and joined views still read shared targets.
+-        let joint = matches!(source.plan, EvaluationPlan::JointFold { .. });
++        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
+         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
+         let build_targets = !literal_exists
+             && reuse.is_none()
+@@ -241,6 +241,7 @@ impl Group {
+                     )?
+                 };
+             let dictionary = Arc::new(Dictionary {
++                early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+                 distinct_conditions,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 70aac3b..f353106 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -98,6 +98,8 @@ pub(crate) struct Dictionary {
+     pub targets: Vec<Items<Evidence>>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
++    // A complete rule can settle early only when no veto can invalidate it.
++    pub early_witness: bool,
+     literal_count: usize,
+     posting_count: usize,
+     posting_offsets: Box<[usize]>,
+@@ -385,7 +387,7 @@ impl Compiled {
+         let mut groups = Vec::with_capacity(pipelines.len());
+         // Keep separate groups available until the combined index fits.
+         // They can stop delivering repeated terms to long subscriber lists.
+-        if let EvaluationPlan::JointFold { pipeline, .. } = evaluation_plan {
++        if let EvaluationPlan::JointFold(pipeline) = evaluation_plan {
+             let source = RuleInput {
+                 rules: &rules,
+                 parsed: &parsed,
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 4f4e015..14ea934 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -20,7 +20,7 @@ pub(super) enum EvaluationPlan {
+     IndependentLiterals,
+     Direct,
+     SingleVeto(Box<str>),
+-    JointFold { pipeline: Transform, early: bool },
++    JointFold(Transform),
+     General,
+ }
+ 
+@@ -137,10 +137,7 @@ impl EvaluationPlan {
+         } else if group_count == 2
+             && let Some(pipeline) = joint_fold(rules, parsed)
+         {
+-            EvaluationPlan::JointFold {
+-                pipeline,
+-                early: rules.iter().any(|r| !r.has_negative),
+-            }
++            EvaluationPlan::JointFold(pipeline)
+         } else if group_count == 1 && !has_vetoes {
+             EvaluationPlan::Direct
+         } else if let [rule] = rules
+@@ -235,15 +232,7 @@ impl Group {
+ impl Compiled {
+     #[inline]
+     pub(crate) fn joint_fold(&self) -> Option<&Group> {
+-        matches!(self.evaluation_plan, EvaluationPlan::JointFold { .. }).then(|| &self.groups[0])
+-    }
+-
+-    #[inline]
+-    pub(crate) fn joint_early(&self) -> bool {
+-        matches!(
+-            self.evaluation_plan,
+-            EvaluationPlan::JointFold { early: true, .. }
+-        )
++        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
+     }
+ 
+     #[inline]
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 3043536..3189dd4 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -238,6 +238,9 @@ impl Compiled {
+         witness: bool,
+         defer_veto: bool,
+     ) -> ControlFlow<usize> {
++        // If every rule has a veto, a witness cannot settle early.
++        // Buffer the evidence and check nominations at the end.
++        let witness = witness && group.early_witness;
+         // Presence ignores order and multiplicity. Only counts and guards
+         // require an ordered scan with endpoint information.
+         if group.presence_only && !defer_veto {
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 01c2440..3f13a6f 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -126,7 +126,7 @@ impl Compiled {
+             // With a veto on every rule we need all the evidence, even
+             // when the caller needs only one matching ID.
+             let goal = match goal {
+-                Goal::Witness if !self.joint_early() => Goal::Ids,
++                Goal::Witness if !group.early_witness => Goal::Ids,
+                 other => other,
+             };
+             if matches!(goal, Goal::Witness)
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index e40d45c..174ff5b 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -783,9 +783,8 @@ fn joint_witness_requires_a_complete_scan_when_every_rule_has_a_veto() {
+     };
+     let veto = build(false);
+     let mixed = build(true);
+-    assert!(veto.compiled.joint_fold().is_some());
+-    assert!(!veto.compiled.joint_early());
+-    assert!(mixed.compiled.joint_early());
++    assert!(!veto.compiled.joint_fold().unwrap().early_witness);
++    assert!(mixed.compiled.joint_fold().unwrap().early_witness);
+     for len in [0, 128, 384, 4096, 8192] {
+         let prefix = format!("permit permit daß ok done {}", " ".repeat(len));
+         let docs = ["deny ＳＴＯＰ", "deny", "STOP"].map(|tail| format!("{prefix}{tail}"));
+@@ -1125,3 +1124,26 @@ fn joint_prefix_probes_keep_independent_occurrences_and_counted_order() {
+         }
+     }
+ }
++
++#[test]
++fn raw_witness_waits_for_vetoes_even_after_count_and_boundary_hits() {
++    let matcher = Matcher::builder()
++        .add_expression(7, P::NONE, r"\bpermit\b{2,}~deny")
++        .add_expression(9, P::NONE, "dawn|sun~stop")
++        .build()
++        .unwrap();
++    let [group] = matcher.compiled.groups.as_slice() else {
++        panic!()
++    };
++    assert!(!group.early_witness);
++    for width in [128, 384, 4096, 8192] {
++        let start = format!("permit sun {}permit ", " ".repeat(width));
++        let docs = ["deny stop", "stop", "deny"].map(|s| format!("{start}{s}"));
++        let inputs = docs.each_ref().map(String::as_str);
++        assert_eq!(matcher.batch_find_any(&inputs), [None, Some(7), Some(9)]);
++        for (&input, expected) in inputs.iter().zip([None, Some(7), Some(9)]) {
++            assert_eq!(matcher.find_any(input), expected);
++            assert_eq!(matcher.is_match(input), expected.is_some());
++        }
++    }
++}

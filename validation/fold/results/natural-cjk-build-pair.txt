@@ -1,0 +1,11 @@
+
+natural-cjk-build                fix APIs      CPU     wall  low high
+build                             18   18  -18.78%  -18.89%   15    0
+build build                       18   18  -18.78%  -18.89%   15    0
+build family head128               3    3  -23.07%  -22.73%    3    0
+build family head2048              3    3  -11.71%  -12.09%    2    0
+build family head512               3    3  -21.99%  -22.56%    3    0
+build family tail128               3    3  -24.43%  -24.47%    3    0
+build family tail2048              3    3  -11.90%  -11.97%    2    0
+build family tail512               3    3  -18.59%  -18.62%    2    0
+build length short                18   18  -18.78%  -18.89%   15    0

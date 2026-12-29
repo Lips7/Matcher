@@ -1,0 +1,15 @@
+up real-eval-real +17.55% +17.52% external/zh-rare-short/is_match
+up real-eval-real +13.39% +13.27% external/zh-rare-short/match_ids_into
+
+real-eval-real                   fix APIs      CPU     wall  low high
+single                            72  288   -0.82%   -0.88%    5    2
+single family long                24   96   -0.07%   +0.03%    0    0
+single family medium              24   96   -0.71%   -0.85%    0    0
+single family short               24   96   -1.68%   -1.81%    5    2
+single find                       72   72   -1.35%   -1.39%    3    0
+single find_all_into              72   72   -1.29%   -1.20%    0    0
+single is_match                   72   72   -0.41%   -0.67%    1    1
+single length common              24   96   -0.86%   -0.87%    2    0
+single length mid                 24   96   -1.14%   -1.24%    3    0
+single length rare                24   96   -0.48%   -0.54%    0    2
+single match_ids_into             72   72   -0.24%   -0.26%    1    1

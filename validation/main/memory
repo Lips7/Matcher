@@ -1,0 +1,20 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch;D=$s/continuum/main;B=$s/batchlab;. "$s/tool-env";cd "$D"
+for v in "$@";do
+  cd "$D/$v"
+  touch matcher_rs/src/lib.rs matcher_rs/benches/memory.rs
+  "$B/build" "cont-$v" panel-target memory >"$D/memory-$v.log" 2>&1 || { tail -12 "$D/memory-$v.log";exit 1; }
+  cd "$D"
+  echo "$v built"
+  for g in vocab unseen;do
+   if test "$g" = vocab;then export MATCHER_BENCH_DATA=$D/vocab;else export MATCHER_BENCH_DATA=$D/unseen/data;fi
+   out=results/$g-memory-$v.tsv
+   printf "fixture\talloc_or_realloc\tpeak_extra_bytes\tnet_bytes\n" >"$out"
+   while read cell;do
+     name=${cell%/*}
+     "$B/memory-cont-$v" "$name" build |awk -v c="$name" '/^build\t/{print c"\t"$2"\t"$3"\t"$4}' >> "$out"
+   done < plans/$g-build.txt
+   wc -l "$out"
+  done
+done

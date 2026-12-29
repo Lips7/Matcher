@@ -1,0 +1,19 @@
+#!/bin/bash
+set -eu
+. /workspace/scratch/continuum/plan/baseenv
+cd "$D/work"
+for g in "$@";do
+ case "$g" in
+ pt*) export MATCHER_BENCH_DATA=$s/horizon/hold/data;;
+ *) export MATCHER_BENCH_DATA=$D/solo;;
+ esac
+ for side in base dispatch;do
+   if [[ $side == base ]];then worker=$B/profile-rethink-direct;else worker=$D/dispatch.bin;fi
+   for n in 10 30;do
+     f=${g//\//-}-$side-$n
+     printf '%s\n0\n' "$n" | taskset -c 4 valgrind --tool=callgrind --callgrind-out-file="$f.data" "$worker" "external/${g%/*}" "${g##*/}" --paired >"$f.out" 2>"$f.log"
+     grep '^totals:' "$f.data" >>"$f.log"
+   done
+   echo "$side $g ready"
+ done
+done

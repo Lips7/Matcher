@@ -1,0 +1,35 @@
+up ascii-control +20.60% +22.36% external/zh-long-head2048/is_match
+up ascii-control +59.35% +51.22% external/ja-medium-head2048/is_match
+up ascii-control +14.63% +22.96% external/zh-short-head128/find
+up ascii-control +17.99% +28.09% external/ko-short-head512/find
+up ascii-control +40.82% +41.10% external/zh-medium-head512/is_match
+up ascii-control +11.83% +23.00% external/zh-short-head128/is_match
+up ascii-control +15.99% +15.81% external/ja-long-head128/is_match
+up ascii-control +30.34% +30.31% external/ja-long-head128/find
+up ascii-control +16.01% +16.29% external/ko-long-head128/is_match
+up ascii-control +14.71% +14.72% external/ko-long-head512/is_match
+up ascii-control +17.62% +15.60% external/zh-short-head512/is_match
+up ascii-control +17.95% +17.99% external/ja-medium-head128/find
+up ascii-control +29.75% +29.84% external/zh-long-head128/find
+up ascii-control +15.72% +15.70% external/zh-short-head512/find
+up ascii-control +19.25% +19.67% external/zh-long-head512/is_match
+up ascii-control +15.93% +15.91% external/zh-medium-head128/find
+up ascii-control +18.68% +15.29% external/ja-short-head512/find
+up ascii-control +19.66% +19.75% external/ko-short-head512/is_match
+up ascii-control +17.14% +17.06% external/zh-short-head2048/is_match
+up ascii-control +42.11% +43.70% external/ja-medium-head512/is_match
+up ascii-control +21.41% +21.51% external/ko-long-head128/find
+up ascii-control +20.77% +20.79% external/zh-long-head128/is_match
+up ascii-control +42.85% +42.61% external/zh-medium-head2048/is_match
+up ascii-control +36.75% +36.81% external/ko-medium-head512/is_match
+
+ascii-control                    fix APIs      CPU     wall  low high
+single                            27   54  +12.23%  +13.24%    0   24
+single family head128              9   18  +14.34%  +15.93%    0   10
+single family head2048             9   18   +7.53%   +7.61%    0    4
+single family head512              9   18  +14.95%  +16.39%    0   10
+single find                       27   27   +7.11%   +9.03%    0    9
+single is_match                   27   27  +17.58%  +17.60%    0   15
+single length long                 9   18  +11.24%  +12.23%    0    9
+single length medium               9   18  +14.84%  +15.81%    0    7
+single length short                9   18  +10.65%  +11.71%    0    8

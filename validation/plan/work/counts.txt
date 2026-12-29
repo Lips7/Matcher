@@ -1,0 +1,2 @@
+en-short-topics-find_all_into 127 rows, proof 89ab3168fffe58e2, Ir/pass 247217.35 to 193363.95, -21.78%, Ir/document 1946.59 to 1522.55
+pt-long-mixed-small-find_all_into 24 rows, proof 5457b6d23ecd9aa3, Ir/pass 2540381.35 to 2536244.95, -0.16%, Ir/document 105849.22 to 105676.87

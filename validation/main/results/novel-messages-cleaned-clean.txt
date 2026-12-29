@@ -1,0 +1,18 @@
+up novel-messages-cleaned +4.14% +4.23% external/es-short-case24/is_match
+up novel-messages-cleaned +15.16% +15.14% external/fr-short-case128/batch_is_match
+up novel-messages-cleaned +7.92% +8.71% external/nl-short-case128/is_match
+up novel-messages-cleaned +11.61% +11.74% external/nl-short-case512/is_match
+
+novel-messages-cleaned           fix APIs      CPU     wall  low high
+batch                             33   33   -2.12%   -2.18%    8    1
+batch batch_is_match              33   33   -2.12%   -2.18%    8    1
+batch family case128              11   11   -1.13%   -1.15%    2    1
+batch family case24               11   11   +0.82%   +0.68%    1    0
+batch family case512              11   11   -5.93%   -5.94%    5    0
+batch length short                33   33   -2.12%   -2.18%    8    1
+single                            33   33   -0.97%   -1.00%    6    3
+single family case128             11   11   -1.25%   -1.31%    2    1
+single family case24              11   11   +1.80%   +1.84%    0    1
+single family case512             11   11   -3.41%   -3.46%    4    1
+single is_match                   33   33   -0.97%   -1.00%    6    3
+single length short               33   33   -0.97%   -1.00%    6    3

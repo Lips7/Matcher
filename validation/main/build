@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;D=$s/continuum/main;B=$s/batchlab; . "$s/tool-env";export CARGO_BUILD_JOBS=1
+v=$1;cd "$D/$v"
+cargo fmt -p matcher_rs
+git diff -- matcher_rs/src >"$D/$v.patch"
+git apply "$s/flow/kit/extended.patch"
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+"$B/build" "cont-$v" "$2" profile >"$D/$v.log" 2>&1 || { tail -14 "$D/$v.log";exit 1; }
+tail -2 "$D/$v.log"

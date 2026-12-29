@@ -1,0 +1,13 @@
+up vocab-further +26.17% +34.64% external/ja-medium-head256/find
+
+vocab-further                    fix APIs      CPU     wall  low high
+single                            96  192  -23.69%  -24.28%  105    1
+single family head2048            24   48  -23.88%  -24.33%   29    0
+single family head256             24   48  -21.19%  -21.49%   29    1
+single family tail2048            24   48  -25.38%  -25.87%   24    0
+single family tail256             24   48  -24.25%  -25.37%   23    0
+single find                       96   96  -23.88%  -24.44%   53    1
+single length long                32   64  -22.92%  -23.08%   35    0
+single length medium              32   64  -24.69%  -25.17%   34    1
+single length short               32   64  -23.45%  -24.58%   36    0
+single match_ids_into             96   96  -23.49%  -24.13%   52    0

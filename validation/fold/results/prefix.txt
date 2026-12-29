@@ -1,0 +1,69 @@
+natural-cjk-prefix   p90 CPU 5.14% wall 7.04%
+                fix APIs      CPU     wall  low high   volume
+single           54  216   -6.81%   -6.74%   76   18  -13.93%
+head             27  108   -6.40%   -6.42%   33    1  -12.19%
+tail             27  108   -7.21%   -7.05%   43   17  -17.74%
+128              18   72   -5.47%   -5.68%   21   17  -22.35%
+2048             18   72   -6.45%   -5.92%   25    0   -7.66%
+512              18   72   -8.49%   -8.58%   30    1  -15.32%
+ja               18   72   -8.00%   -7.79%   31    5  -12.90%
+ko               18   72   -5.19%   -5.31%   11    3  -12.93%
+long             18   72  -16.39%  -16.48%   44    1  -15.09%
+medium           18   72   -3.48%   -3.47%   24    7   -4.96%
+short            18   72   +0.28%   +0.62%    8   10   +0.76%
+zh               18   72   -7.22%   -7.09%   34   10  -15.86%
+find             54   54   -6.91%   -7.10%   21    4  -14.44%
+find_all_into    54   54   -8.56%   -8.22%   20    4  -12.72%
+is_match         54   54   -2.63%   -2.94%   10    5   -8.25%
+match_ids_into   54   54   -9.01%   -8.58%   25    5  -16.48%
+head128           9   36   -9.31%   -9.94%   12    0  -22.93%
+head2048          9   36   -2.57%   -1.97%    7    0   -3.83%
+head512           9   36   -7.21%   -7.18%   14    1  -14.73%
+tail128           9   36   -1.47%   -1.21%    9   17  -21.22%
+tail2048          9   36  -10.17%   -9.70%   18    0  -16.04%
+tail512           9   36   -9.75%   -9.97%   16    0  -16.75%
+ja-long           6   24  -16.45%  -16.58%   18    0  -13.54%
+ja-medium         6   24   -4.59%   -4.64%   10    3   -7.04%
+ja-short          6   24   -2.32%   -1.43%    3    2   -2.56%
+ko-long           6   24  -16.95%  -17.05%    9    0  -14.59%
+ko-medium         6   24   -0.68%   -0.93%    2    0   -0.94%
+ko-short          6   24   +3.33%   +3.30%    0    3   +3.73%
+zh-long           6   24  -15.76%  -15.81%   17    1  -16.99%
+zh-medium         6   24   -5.12%   -4.78%   12    4   -7.55%
+zh-short          6   24   -0.09%   +0.06%    5    5   -0.93%
+ja-head128        3   12  -10.53%  -12.33%    5    0  -23.52%
+ja-head2048       3   12   -1.92%   +0.13%    3    0   +2.38%
+ja-head512        3   12   -7.85%   -7.70%    3    0  -13.69%
+ja-tail128        3   12   +5.39%   +5.84%    3    5  -10.59%
+ja-tail2048       3   12  -15.24%  -14.28%    8    0  -24.39%
+ja-tail512        3   12  -16.05%  -16.35%    9    0  -26.26%
+ko-head128        3   12   -9.62%   -9.85%    3    0  -25.89%
+ko-head2048       3   12   +1.50%   +1.44%    0    0   -4.33%
+ko-head512        3   12   -3.79%   -3.86%    3    0  -10.73%
+ko-tail128        3   12  -19.11%  -19.18%    5    3  -49.05%
+ko-tail2048       3   12   +2.29%   +2.28%    0    0   +0.80%
+ko-tail512        3   12   -0.52%   -0.85%    0    0   +0.04%
+zh-head128        3   12   -7.75%   -7.59%    4    0  -18.25%
+zh-head2048       3   12   -7.10%   -7.26%    4    0   -9.57%
+zh-head512        3   12   -9.89%   -9.87%    8    1  -18.31%
+zh-tail128        3   12  +12.20%  +12.72%    1    9   -1.16%
+zh-tail2048       3   12  -16.40%  -16.03%   10    0  -24.07%
+zh-tail512        3   12  -11.97%  -12.00%    7    0  -22.47%
+up external/zh-medium-tail128/find_all_into +26.21% +27.70%
+up external/ko-short-tail128/find_all_into +11.34% +11.33%
+up external/ko-short-tail128/find +7.23% +7.22%
+up external/ja-short-tail128/is_match +22.24% +22.24%
+up external/zh-short-tail128/match_ids_into +15.23% +15.20%
+up external/ja-medium-tail128/match_ids_into +24.91% +25.11%
+up external/zh-short-tail128/find +13.20% +17.72%
+up external/zh-short-tail128/find_all_into +18.45% +17.88%
+up external/zh-medium-tail128/match_ids_into +19.61% +19.86%
+up external/zh-short-head512/find +17.09% +16.37%
+up external/zh-medium-tail128/is_match +22.17% +22.16%
+up external/zh-medium-tail128/find +24.71% +24.72%
+up external/ko-short-tail128/match_ids_into +13.91% +13.91%
+up external/zh-short-tail128/is_match +13.70% +14.17%
+up external/ja-short-tail128/match_ids_into +10.51% +10.53%
+up external/ja-medium-tail128/find_all_into +22.45% +23.49%
+up external/ja-medium-tail128/is_match +23.93% +35.12%
+up external/zh-long-tail128/is_match +9.48% +9.49%

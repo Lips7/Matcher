@@ -1,0 +1,13 @@
+up unseen +17.28% +17.13% external/ka-short-rank0n192/find
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180  -37.91%  -38.98%  162    1
+single family rank0n192           24   96  -28.82%  -29.46%   78    1
+single family rank512n1024        21   84  -46.89%  -48.30%   84    0
+single find                       45   45  -37.63%  -38.84%   42    1
+single find_all_into              45   45  -37.45%  -38.67%   39    0
+single is_match                   45   45  -39.34%  -40.21%   42    0
+single length long                15   60  -38.49%  -39.93%   52    0
+single length medium              15   60  -41.82%  -42.71%   56    0
+single length short               15   60  -33.11%  -33.98%   54    1
+single match_ids_into             45   45  -37.19%  -38.18%   39    0

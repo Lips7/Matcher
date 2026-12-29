@@ -1,0 +1,12 @@
+external/el-short-head128/build
+external/el-short-head2048/build
+external/el-short-head512/build
+external/el-short-tail128/build
+external/el-short-tail2048/build
+external/el-short-tail512/build
+external/ru-short-head128/build
+external/ru-short-head2048/build
+external/ru-short-head512/build
+external/ru-short-tail128/build
+external/ru-short-tail2048/build
+external/ru-short-tail512/build

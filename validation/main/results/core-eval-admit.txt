@@ -1,0 +1,16 @@
+up core-eval +10.83% +13.54% corpus-holdout/mixed-medium-literal-2048/find
+up core-eval +11.48% +11.50% corpus-holdout/mixed-long-literal-2048/find
+up core-eval +20.09% +19.96% varied-holdout/ascii-compound-32/is_match
+
+core-eval                        fix APIs      CPU     wall  low high
+single                           104  416   -3.97%   -4.18%   42    3
+single find                      104  104   -3.68%   -4.31%   10    2
+single find_all_into             104  104   -4.05%   -4.15%   10    0
+single is_match                  104  104   -3.61%   -3.71%   10    1
+single match_ids_into            104  104   -4.55%   -4.55%   12    0
+single suite corpus-dev           21   84   +0.10%   -0.03%    0    0
+single suite corpus-holdout       21   84   +0.34%   +0.23%    0    2
+single suite decisions            10   40   -1.85%   -1.57%    3    0
+single suite mixed-rules           4   16   -1.19%   -1.04%    0    0
+single suite varied               24   96   -8.52%   -8.85%   18    0
+single suite varied-holdout       24   96   -7.75%   -8.22%   21    1

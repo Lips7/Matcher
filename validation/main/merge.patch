@@ -1,0 +1,366 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index f2c6091..5d5b5bd 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -98,7 +98,7 @@ impl Group {
+         };
+         // A local anchor plan settles counts, vetoes and positions itself.
+         // Direct-hit shortcuts and joined views still read shared targets.
+-        let joint = matches!(source.plan, EvaluationPlan::JointFold { .. });
++        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
+         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
+         let build_targets = !literal_exists
+             && reuse.is_none()
+@@ -192,8 +192,8 @@ impl Group {
+         let unguarded = by_literal
+             .iter()
+             .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
+-        let presence_only =
+-            !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
++        let uncounted = !literal_exists && segments.iter().all(|s| s.threshold == 1);
++        let presence_only = unguarded && uncounted;
+         // Only a transformed guard can observe a changed neighbor.
+         // A joint scan checks raw guards against the original source.
+         let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
+@@ -241,10 +241,12 @@ impl Group {
+                     )?
+                 };
+             let dictionary = Arc::new(Dictionary {
++                early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+                 distinct_conditions,
+                 presence_only,
++                uncounted,
+                 literal_count: literals.len(),
+                 posting_count,
+                 index,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 70aac3b..1d277ef 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -98,6 +98,9 @@ pub(crate) struct Dictionary {
+     pub targets: Vec<Items<Evidence>>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
++    pub uncounted: bool,
++    // A complete rule can settle early only when no veto can invalidate it.
++    pub early_witness: bool,
+     literal_count: usize,
+     posting_count: usize,
+     posting_offsets: Box<[usize]>,
+@@ -385,7 +388,7 @@ impl Compiled {
+         let mut groups = Vec::with_capacity(pipelines.len());
+         // Keep separate groups available until the combined index fits.
+         // They can stop delivering repeated terms to long subscriber lists.
+-        if let EvaluationPlan::JointFold { pipeline, .. } = evaluation_plan {
++        if let EvaluationPlan::JointFold(pipeline) = evaluation_plan {
+             let source = RuleInput {
+                 rules: &rules,
+                 parsed: &parsed,
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 4f4e015..14ea934 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -20,7 +20,7 @@ pub(super) enum EvaluationPlan {
+     IndependentLiterals,
+     Direct,
+     SingleVeto(Box<str>),
+-    JointFold { pipeline: Transform, early: bool },
++    JointFold(Transform),
+     General,
+ }
+ 
+@@ -137,10 +137,7 @@ impl EvaluationPlan {
+         } else if group_count == 2
+             && let Some(pipeline) = joint_fold(rules, parsed)
+         {
+-            EvaluationPlan::JointFold {
+-                pipeline,
+-                early: rules.iter().any(|r| !r.has_negative),
+-            }
++            EvaluationPlan::JointFold(pipeline)
+         } else if group_count == 1 && !has_vetoes {
+             EvaluationPlan::Direct
+         } else if let [rule] = rules
+@@ -235,15 +232,7 @@ impl Group {
+ impl Compiled {
+     #[inline]
+     pub(crate) fn joint_fold(&self) -> Option<&Group> {
+-        matches!(self.evaluation_plan, EvaluationPlan::JointFold { .. }).then(|| &self.groups[0])
+-    }
+-
+-    #[inline]
+-    pub(crate) fn joint_early(&self) -> bool {
+-        matches!(
+-            self.evaluation_plan,
+-            EvaluationPlan::JointFold { early: true, .. }
+-        )
++        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
+     }
+ 
+     #[inline]
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 3043536..3189dd4 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -238,6 +238,9 @@ impl Compiled {
+         witness: bool,
+         defer_veto: bool,
+     ) -> ControlFlow<usize> {
++        // If every rule has a veto, a witness cannot settle early.
++        // Buffer the evidence and check nominations at the end.
++        let witness = witness && group.early_witness;
+         // Presence ignores order and multiplicity. Only counts and guards
+         // require an ordered scan with endpoint information.
+         if group.presence_only && !defer_veto {
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 01c2440..18ec5d8 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -123,10 +123,21 @@ impl Compiled {
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
+         if let Some(group) = self.joint_fold() {
++            // Stable non-ASCII spellings and a three-byte prefix both
++            // exclude ASCII-only hits. Reject the input before folding
++            // or building the first projection window.
++            if crate::views::NORMALIZE_ASCII_FOLD_SAFE
++                && group.pipeline == Transform::NORMALIZE
++                && (group.normalization_check.is_some()
++                    || matches!(group.index, crate::search::Index::Prefix(_)))
++                && text.is_ascii()
++            {
++                return ControlFlow::Continue(true);
++            }
+             // With a veto on every rule we need all the evidence, even
+             // when the caller needs only one matching ID.
+             let goal = match goal {
+-                Goal::Witness if !self.joint_early() => Goal::Ids,
++                Goal::Witness if !group.early_witness => Goal::Ids,
+                 other => other,
+             };
+             if matches!(goal, Goal::Witness)
+@@ -140,6 +151,16 @@ impl Compiled {
+             if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
+                 return self.scan_folded::<true>(group, text, scratch, goal);
+             }
++            // Limit whole-input probes before a possible early witness.
++            // Longer witnesses keep the progressively growing windows.
++            if group.ascii_folded
++                && group.uncounted
++                && (!matches!(goal, Goal::Witness)
++                    || text.len() <= 8 * crate::search::MAX_OVERLAP_PATTERN)
++                && crate::views::only_ascii_case_changes(text)
++            {
++                return self.uncounted_folded(group, text, scratch, goal);
++            }
+             return self.scan_folded::<false>(group, text, scratch, goal);
+         }
+         if matches!(goal, Goal::Witness) {
+@@ -154,6 +175,56 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // ASCII case folding changes neither offsets nor word boundaries.
++    // The folded index and the input key check prove that every other
++    // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
++    // rules out all raw subscribers at once. Both scopes can share the
++    // interval and boundary class. Each accepted hit reaches its own
++    // threshold, including veto facts checked at the end of the scan.
++    #[inline(never)]
++    fn uncounted_folded(
++        &self,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++        goal: Goal,
++    ) -> ControlFlow<usize, bool> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let witness = matches!(goal, Goal::Witness);
++        group.index.evidence(text, witness, |pattern, span| {
++            let mut capitals = None;
++            let mut class = None;
++            for target in &*group.targets[pattern] {
++                if target.scope == Scope::Raw
++                    && *capitals.get_or_insert_with(|| {
++                        text.as_bytes()[span.clone()]
++                            .iter()
++                            .any(u8::is_ascii_uppercase)
++                    })
++                {
++                    continue;
++                }
++                if target.guard != UNCONDITIONAL
++                    && target.guard & *class.get_or_insert_with(|| boundary::class(text, &span))
++                        == 0
++                {
++                    continue;
++                }
++                if positions {
++                    scratch
++                        .ranges
++                        .entry_or_default(target.fact)
++                        .add((span.start, span.end), span.end);
++                } else {
++                    scratch.ids.notify(self, target.fact, witness)?;
++                }
++            }
++            ControlFlow::Continue(())
++        })?;
++        ControlFlow::Continue(true)
++    }
++
+     // Before a non-ASCII normalization key the folded DFA sees all
+     // matches. Unguarded presence has no counts or source offsets to
+     // preserve, so an overlap can repeat a fact without changing its proof.
+diff --git a/matcher_rs/src/search/double_array.rs b/matcher_rs/src/search/double_array.rs
+index ebe5a8a..7ccdf36 100644
+--- a/matcher_rs/src/search/double_array.rs
++++ b/matcher_rs/src/search/double_array.rs
+@@ -8,12 +8,28 @@ pub(super) type Bytewise = super::DoubleArray<Trie<false>>;
+ pub(crate) enum CharStart {
+     Any,
+     NonAscii,
++    Leads([u8; 3]),
+     Suffix(Box<memchr::memmem::Finder<'static>>),
+     Pair(Box<PairFilter>),
+ }
+ 
+ pub(super) const MIN_STREAM_DENSE_INITIALS: usize = 1_024;
+ 
++impl CharStart {
++    // A dictionary with a small set of UTF-8 lead bytes can skip whole
++    // runs in other scripts as well as ASCII. Repeat the last byte to
++    // fill unused slots.
++    fn leads(literals: &[&str]) -> Option<Self> {
++        let mut found = literals
++            .chunk_by(|x, y| x.as_bytes()[0] == y.as_bytes()[0])
++            .map(|chunk| chunk[0].as_bytes()[0]);
++        let a = found.next()?;
++        let b = found.next().unwrap_or(a);
++        let c = found.next().unwrap_or(b);
++        found.next().is_none().then_some(Self::Leads([a, b, c]))
++    }
++}
++
+ impl Charwise {
+     pub(super) fn build(literals: &[&str], required_final: Option<char>) -> Option<Self> {
+         let index = Trie::build(literals)?;
+@@ -28,6 +44,8 @@ impl Charwise {
+                 tail
+             };
+             CharStart::Suffix(Box::new(memchr::memmem::Finder::new(needle).into_owned()))
++        } else if let Some(leads) = CharStart::leads(literals) {
++            leads
+         } else if let Some(filter) = PairFilter::build(literals) {
+             CharStart::Pair(filter)
+         } else {
+@@ -45,6 +63,20 @@ impl Charwise {
+         if self.ascii_start() {
+             return (!text.is_empty()).then_some((0, text));
+         }
++        if let CharStart::Leads([a, b, c]) = self.start {
++            let bytes = text.as_bytes();
++            let first = *bytes.first()?;
++            let at = if first == a || first == b || first == c {
++                0
++            } else if a == b {
++                memchr::memchr(a, bytes)?
++            } else if b == c {
++                memchr::memchr2(a, b, bytes)?
++            } else {
++                memchr::memchr3(a, b, c, bytes)?
++            };
++            return Some((at, &text[at..]));
++        }
+         let mut start = 0;
+         if text.len() >= 4_096
+             && let CharStart::Suffix(finder) = &self.start
+diff --git a/matcher_rs/src/search/plan.rs b/matcher_rs/src/search/plan.rs
+index 96c0443..53b4d6c 100644
+--- a/matcher_rs/src/search/plan.rs
++++ b/matcher_rs/src/search/plan.rs
+@@ -30,7 +30,7 @@ pub(super) fn select(literals: &[&str]) -> Plan {
+             return dfa;
+         }
+         // Sorted UTF-8 puts non-ASCII starts last. A mixed dictionary
+-        // outside the DFA budget benefits from one transition per CJK scalar.
++        // outside the DFA budget benefits from one transition per scalar.
+         return if literals
+             .last()
+             .is_some_and(|s| s.as_bytes().first().is_some_and(|b| !b.is_ascii()))
+@@ -39,7 +39,7 @@ pub(super) fn select(literals: &[&str]) -> Plan {
+             let split = literals.partition_point(|s| s.as_bytes()[0].is_ascii());
+             let tail = &literals[split..];
+             if dense_initials(tail)
+-                && cjk_eligible(tail)
++                && scalar_eligible(tail)
+                 && literals[..split].iter().all(|s| s.is_ascii())
+             {
+                 Plan::Charwise(None)
+@@ -50,8 +50,8 @@ pub(super) fn select(literals: &[&str]) -> Plan {
+             Plan::Auto
+         };
+     }
+-    if literals.len() >= 128 && literals.len() <= u32::MAX as usize && cjk_eligible(literals) {
+-        if has_disjoint_literals(literals) || disjoint_characters(literals) {
++    if literals.len() >= 128 && literals.len() <= u32::MAX as usize && scalar_eligible(literals) {
++        if disjoint_characters(literals) || has_disjoint_literals(literals) {
+             return Plan::Charwise(None);
+         }
+         if dense_initials(literals)
+@@ -103,7 +103,7 @@ pub(super) fn dense_initials(literals: &[&str]) -> bool {
+         .is_some()
+ }
+ 
+-fn cjk_eligible(literals: &[&str]) -> bool {
++fn scalar_eligible(literals: &[&str]) -> bool {
+     for literal in literals {
+         if literal.len() > u32::MAX as usize {
+             return false;
+@@ -111,26 +111,26 @@ fn cjk_eligible(literals: &[&str]) -> bool {
+         let Some(first) = literal.chars().next() else {
+             return false;
+         };
+-        if !is_cjk(first) {
++        if first.is_ascii() {
+             return false;
+         }
+         let mut chars = 0usize;
+-        let mut cjk = 0usize;
++        let mut wide = 0usize;
+         for ch in literal.chars() {
+             if ch as u32 > 0xffff {
+                 return false;
+             }
+             chars += 1;
+-            cjk += usize::from(is_cjk(ch));
++            wide += usize::from(!ch.is_ascii());
+         }
+-        if cjk < chars.div_ceil(2) {
++        if wide < chars.div_ceil(2) {
+             return false;
+         }
+     }
+     true
+ }
+ 
+-// Unrelated CJK characters often share a leading UTF-8 byte. Look for
++// Unrelated Unicode characters often share a leading UTF-8 byte. Look for
+ // four literals with no shared scalar before relying on byte filtering.
+ fn disjoint_characters(literals: &[&str]) -> bool {
+     let mut used = std::collections::HashSet::new();
+@@ -181,11 +181,6 @@ fn four_disjoint<'a>(literals: impl Iterator<Item = &'a str>) -> bool {
+     false
+ }
+ 
+-fn is_cjk(ch: char) -> bool {
+-    matches!(ch, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}'
+-        | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}')
+-}
+-
+ #[cfg(test)]
+ #[path = "../../tests/unit/search/plan.rs"]
+ mod tests;

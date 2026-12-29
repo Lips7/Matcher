@@ -1,0 +1,15 @@
+up diverse-away-dual +6.51% +5.76% external/hi-long-away2048/find_all_into
+up diverse-away-dual +6.13% +6.32% external/el-short-away256/find_all_into
+up diverse-away-dual +4.68% +4.75% external/ar-short-away2048/match_ids_into
+
+diverse-away-dual                fix APIs      CPU     wall  low high
+single                            48  192   -3.06%   -3.37%   47    3
+single family away2048            24   96   -2.68%   -2.75%   22    2
+single family away256             24   96   -3.45%   -3.98%   25    1
+single find                       48   48   -1.62%   -2.27%    6    0
+single find_all_into              48   48   -4.05%   -3.81%   17    2
+single is_match                   48   48   -2.25%   -2.76%    4    0
+single length long                16   64   -3.42%   -4.21%   17    1
+single length medium              16   64   -3.96%   -4.29%   21    0
+single length short               16   64   -1.80%   -1.58%    9    2
+single match_ids_into             48   48   -4.30%   -4.60%   20    1

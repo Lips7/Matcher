@@ -1,0 +1,16 @@
+
+core-han                         fix APIs      CPU     wall  low high
+batch                              4   16  -18.36%  -17.73%    8    0
+batch batch_find                   4    4  -16.50%  -15.68%    2    0
+batch batch_find_all               4    4  -18.87%  -18.98%    2    0
+batch batch_is_match               4    4  -20.13%  -20.09%    2    0
+batch batch_match_ids              4    4  -17.89%  -16.08%    2    0
+batch suite varied                 2    8  -20.20%  -20.20%    4    0
+batch suite varied-holdout         2    8  -16.48%  -15.18%    4    0
+single                             4   16  -17.76%  -17.89%    8    0
+single find                        4    4  -17.33%  -17.50%    2    0
+single find_all_into               4    4  -17.42%  -17.87%    2    0
+single is_match                    4    4  -19.69%  -19.75%    2    0
+single match_ids_into              4    4  -16.55%  -16.40%    2    0
+single suite varied                2    8  -17.13%  -17.50%    4    0
+single suite varied-holdout        2    8  -18.38%  -18.28%    4    0

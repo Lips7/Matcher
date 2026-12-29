@@ -1,0 +1,12 @@
+==996888== Callgrind, a call-graph generating cache profiler
+==996888== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==996888== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==996888== Command: /workspace/scratch/continuum/plan/dispatch.bin external/en-short-topics find_all_into --paired
+==996888== 
+==996888== For interactive control, run 'callgrind_control -h'.
+==996888== 
+==996888== Events    : Ir
+==996888== Collected : 5508007
+==996888== 
+==996888== I   refs:      5,508,007
+totals: 5508007

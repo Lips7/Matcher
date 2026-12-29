@@ -1,0 +1,11 @@
+up natural-ko-build +67.62% +67.24% external/ko-short-head2048/build
+up natural-ko-build +10.14% +10.56% external/ko-short-tail512/build
+up natural-ko-build +13.62% +13.11% external/ko-short-tail2048/build
+
+natural-ko-build                 fix APIs      CPU     wall  low high
+build                              3    3  +28.01%  +27.88%    0    3
+build build                        3    3  +28.01%  +27.88%    0    3
+build family head2048              1    1  +67.62%  +67.24%    0    1
+build family tail2048              1    1  +13.62%  +13.11%    0    1
+build family tail512               1    1  +10.14%  +10.56%    0    1
+build length short                 3    3  +28.01%  +27.88%    0    3

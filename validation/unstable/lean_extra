@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/continuum/unstable/baseenv
+if [[ $1 == merged && -f $D/qa/oracle-merged.log ]]; then until [[ -s $D/qa/oracle-merged.log ]] && ! pgrep -x oracle-merged >/dev/null;do sleep 1;done; fi
+variant=$1;shift
+base=$B/profile-cont-lean
+for panel in "$@";do
+ case $panel in
+ natural*)export MATCHER_BENCH_DATA=$M/compounds;;
+ novel*)export MATCHER_BENCH_DATA=$D/novel;;
+ language*)export MATCHER_BENCH_DATA=$D/language;;
+ *) echo "unexpected $panel" >&2; exit 1;;
+ esac
+ mapfile -t cells <"$D/plans/$panel.txt"
+ for mode in lean-aa "$variant";do
+   if [[ $mode == lean-aa && -f "$D/runs/$panel-lean-aa.done" ]];then continue;fi
+   worker=$D/$mode.bin
+   if [[ $mode == lean-aa ]];then worker=$base;fi
+   f=$D/runs/$panel-$mode
+   test -x "$worker";test -x "$base"
+   echo "1 $panel $mode cont-lean $worker ${MS:-3} ${BLOCKS:-4} ${PAIRS:-2}" >> "$D/results/labels"
+   taskset -c 1 python3 -B scripts/perf/native_pair.py "$base" "$worker" "$f.tsv" --cpu 1 --pairs "${PAIRS:-2}" --blocks "${BLOCKS:-4}" --ms "${MS:-3}" "${cells[@]}" > "$f.log"
+   echo "$panel $mode ${#cells[@]} done";touch "$f.done"
+ done
+ if [[ $variant == lean-aa ]]; then continue; fi
+ python3 -B "$D/check.py" "$variant" "$panel" > "$D/results/$panel-$variant.txt"
+ grep -E '^(single |batch |build ) *[0-9]' "$D/results/$panel-$variant.txt"
+done

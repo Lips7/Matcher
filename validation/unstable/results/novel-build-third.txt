@@ -1,0 +1,11 @@
+up novel-build +25.17% +25.24% external/el-short-case128/build
+up novel-build +55.98% +59.32% external/ru-short-case512/build
+up novel-build +49.76% +50.36% external/el-short-case512/build
+
+novel-build                      fix APIs      CPU     wall  low high
+build                             12   12  +10.02%  +10.35%    2    3
+build build                       12   12  +10.02%  +10.35%    2    3
+build family case128               4    4   +6.30%   +6.30%    1    1
+build family case24                4    4   +4.27%   +4.38%    0    0
+build family case512               4    4  +20.15%  +21.11%    1    2
+build length short                12   12  +10.02%  +10.35%    2    3

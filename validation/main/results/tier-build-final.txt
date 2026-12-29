@@ -1,0 +1,31 @@
+up tier-build +107.95% +108.24% external/ar-medium-dev768/build
+up tier-build +84.26% +84.80% external/ar-medium-dev1536/build
+up tier-build +39.05% +39.47% external/ar-medium-dev3072/build
+up tier-build +105.01% +105.20% external/bg-medium-dev768/build
+up tier-build +32.06% +35.34% external/bg-medium-dev1536/build
+up tier-build +102.64% +103.23% external/el-medium-dev768/build
+up tier-build +32.42% +32.18% external/el-medium-dev1536/build
+up tier-build +92.41% +92.74% external/fa-medium-dev768/build
+up tier-build +91.80% +98.13% external/fa-medium-dev1536/build
+up tier-build +40.68% +40.84% external/fa-medium-dev3072/build
+up tier-build +113.11% +120.24% external/he-medium-dev768/build
+up tier-build +104.89% +124.75% external/he-medium-dev1536/build
+up tier-build +86.62% +90.72% external/he-medium-dev3072/build
+up tier-build +113.26% +118.89% external/hy-medium-dev768/build
+up tier-build +32.18% +32.31% external/hy-medium-dev1536/build
+up tier-build +23.64% +23.50% external/hy-medium-dev3072/build
+up tier-build +91.57% +97.84% external/ru-medium-dev768/build
+up tier-build +28.46% +33.37% external/ru-medium-dev1536/build
+up tier-build +91.48% +92.03% external/uk-medium-dev768/build
+up tier-build +35.92% +35.95% external/uk-medium-dev1536/build
+up tier-build +92.37% +92.95% external/ur-medium-dev768/build
+up tier-build +91.60% +91.43% external/ur-medium-dev1536/build
+up tier-build +36.59% +36.75% external/ur-medium-dev3072/build
+
+tier-build                       fix APIs      CPU     wall  low high
+build                             27   27  +59.42%  +61.84%    0   23
+build build                       27   27  +59.42%  +61.84%    0   23
+build family dev1536               9    9  +56.40%  +59.71%    0    9
+build family dev3072               9    9  +28.95%  +30.60%    0    5
+build family dev768                9    9 +100.90% +103.23%    0    9
+build length medium               27   27  +59.42%  +61.84%    0   23

@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eo pipefail
+cd /workspace/scratch/continuum/unstable
+until test -e runs/novel-build-merged.done ; do sleep 4; done
+taskset -c 1 ./oracle-merged "$PWD/language" >qa/oracle-language.log 2>&1
+./lean_extra merged language-s language-build

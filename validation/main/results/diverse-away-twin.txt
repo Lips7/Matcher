@@ -1,0 +1,13 @@
+up diverse-away +12.92% +22.52% external/zh-short-away256/find
+
+diverse-away                     fix APIs      CPU     wall  low high
+single                            48  192  -10.21%  -12.37%   93    1
+single family away2048            24   96   -9.98%  -12.75%   48    0
+single family away256             24   96  -10.44%  -12.00%   45    1
+single find                       48   48   -7.67%   -8.54%   19    1
+single find_all_into              48   48  -11.25%  -12.95%   25    0
+single is_match                   48   48  -10.36%  -11.35%   22    0
+single length long                16   64   -5.80%   -5.18%   19    0
+single length medium              16   64  -13.08%  -16.38%   36    0
+single length short               16   64  -11.59%  -15.14%   38    1
+single match_ids_into             48   48  -11.52%  -16.46%   27    0

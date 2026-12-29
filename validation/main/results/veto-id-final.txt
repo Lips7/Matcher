@@ -1,0 +1,12 @@
+
+veto-id                          fix APIs      CPU     wall  low high
+single                            36   72  -21.60%  -21.96%   55    0
+single family choice               9   18   -9.30%  -10.07%   15    0
+single family guards               9   18  -26.19%  -26.12%   13    0
+single family repeat               9   18  -22.85%  -23.13%   14    0
+single family tail                 9   18  -26.85%  -27.38%   13    0
+single find_any                   36   36  -21.77%  -22.30%   30    0
+single is_match                   36   36  -21.43%  -21.62%   25    0
+single length long                12   24  -42.52%  -43.06%   23    0
+single length medium              12   24  -10.51%  -11.14%   18    0
+single length short               12   24   -6.32%   -6.06%   14    0

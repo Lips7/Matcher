@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/continuum/plan/baseenv
+v=$1
+taskset -c 4 cargo fmt -p matcher_rs
+git diff -- matcher_rs/src matcher_rs/tests DESIGN.md >"$D/$v.patch"
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+(
+   taskset -c 4 cargo build --locked --profile bench -p matcher_rs --bench profile --message-format=json-render-diagnostics >"$D/$v.json"
+   f=$(python3 -c 'import json,sys;print(next(r["executable"] for l in sys.stdin if (r:=json.loads(l)).get("executable") and r["target"]["name"]=="profile"))' <"$D/$v.json")
+   cp "$f" "$D/$v.bin"
+   sha256sum "$D/$v.bin"
+) >"$D/$v.log" 2>&1 || { tail -30 "$D/$v.log";exit 1; }
+tail -8 "$D/$v.log"

@@ -1,0 +1,11 @@
+
+ascii-control                    fix APIs      CPU     wall  low high
+single                            27   54  -78.37%  -80.66%   52    0
+single family head128              9   18  -81.75%  -84.18%   18    0
+single family head2048             9   18  -69.61%  -71.57%   16    0
+single family head512              9   18  -81.75%  -83.92%   18    0
+single find                       27   27  -73.39%  -75.59%   25    0
+single is_match                   27   27  -82.41%  -84.68%   27    0
+single length long                 9   18  -84.13%  -86.18%   17    0
+single length medium               9   18  -79.05%  -81.74%   18    0
+single length short                9   18  -69.55%  -71.34%   17    0

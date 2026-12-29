@@ -1,0 +1,18 @@
+dictionary language eligible-of-six
+zh 6
+ja 6
+ko 3
+hi 6
+language length docs edits nonascii-output
+zh short 127 97 0
+zh medium 75 75 0
+zh long 13 13 0
+ja short 127 8 0
+ja medium 75 15 0
+ja long 15 14 0
+ko short 127 2 0
+ko medium 75 22 0
+ko long 21 19 0
+hi short 127 0 0
+hi medium 75 0 0
+hi long 24 0 0

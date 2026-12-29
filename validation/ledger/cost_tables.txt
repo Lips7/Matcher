@@ -1,0 +1,168 @@
+## builtins
+sources: core-eval, core-eval-batch
+run | plan rows | side=1 TSV rows | covered cells | distinct proof ids
+core-eval | 416 | 6656 | 416 | 104
+core-eval-batch | 616 | 9856 | 616 | 154
+proof-id coverage: 154 unique proof ids across 1032 cells; ids are retained on the top-cell evidence rows below
+isolated synthetic density stress: 8 cells; equal-call mean=290,330.7 ns/unit; replay total=9.3 ms
+  mixed-rules/8192-t25-dense/batch_find | 27828.9 ns/unit | units_per_pass=4 | proof=b4ece41c948c8185
+  mixed-rules/8192-t25-dense/batch_find_all | 610954.2 ns/unit | units_per_pass=4 | proof=b4ece41c948c8185
+  mixed-rules/8192-t25-dense/batch_is_match | 174.8 ns/unit | units_per_pass=4 | proof=b4ece41c948c8185
+  mixed-rules/8192-t25-dense/batch_match_ids | 557192.0 ns/unit | units_per_pass=4 | proof=b4ece41c948c8185
+  mixed-rules/8192-t25-dense/find | 29371.1 ns/unit | units_per_pass=4 | proof=b4ece41c948c8185
+  mixed-rules/8192-t25-dense/find_all_into | 541646.4 ns/unit | units_per_pass=4 | proof=b4ece41c948c8185
+  mixed-rules/8192-t25-dense/is_match | 177.3 ns/unit | units_per_pass=4 | proof=b4ece41c948c8185
+  mixed-rules/8192-t25-dense/match_ids_into | 555300.5 ns/unit | units_per_pass=4 | proof=b4ece41c948c8185
+covered fixture-operation cells=1024; equal-call mean=2,879.2 ns/call; all-rows replay total=78.9 ms
+by suite: key | equal-call ns/call | replay ms | calls
+  batch | 804.1 | 41.814 | 200
+  varied | 2,161.2 | 9.959 | 192
+  varied-holdout | 2,159.4 | 9.950 | 192
+  corpus-dev | 4,116.3 | 7.588 | 168
+  corpus-holdout | 3,859.3 | 7.500 | 168
+  decisions | 7,553.6 | 2.020 | 80
+  mixed-rules | 572.3 | 0.055 | 24
+by length: key | equal-call ns/call | replay ms | calls
+  unspecified | 2,486.5 | 44.181 | 616
+  long | 5,451.4 | 30.724 | 256
+  short | 99.4 | 3.498 | 136
+  medium | 470.9 | 0.482 | 16
+by op: key | equal-call ns/call | replay ms | calls
+  batch_find_all | 3,647.7 | 21.281 | 153
+  batch_match_ids | 3,465.8 | 18.364 | 153
+  batch_find | 1,563.6 | 12.496 | 153
+  find_all_into | 6,039.4 | 7.512 | 103
+  batch_is_match | 936.3 | 7.271 | 153
+  match_ids_into | 4,737.5 | 6.036 | 103
+  find | 2,248.7 | 3.723 | 103
+  is_match | 1,318.4 | 2.202 | 103
+by family: key | equal-call ns/call | replay ms | calls
+  ascii | 1,577.8 | 26.160 | 64
+  literal | 3,457.0 | 12.874 | 368
+  fold | 4,002.5 | 12.296 | 128
+  split | 1,355.1 | 8.353 | 24
+  other | 3,611.0 | 6.971 | 176
+  compound | 1,671.4 | 6.293 | 144
+  normalize | 1,539.4 | 4.311 | 96
+  mixed | 261.8 | 1.629 | 24
+largest individual cells (median ns/unit; proof ids retained):
+  52341.3 | decisions/independent-delete/find_all_into | n=16 | proof=135424f7bf6a48a6
+  51074.3 | decisions/stream-pair/find | n=16 | proof=8e94c64bda9a9409
+  44066.1 | decisions/independent-delete/batch_find | n=16 | proof=135424f7bf6a48a6
+  41817.0 | corpus-dev/en-long-literal-32768/find_all_into | n=16 | proof=830233e52970e190
+  39483.4 | corpus-dev/mixed-long-literal-8192/match_ids_into | n=16 | proof=e183890c7391c93d
+  37098.7 | corpus-dev/mixed-long-literal-8192/batch_match_ids | n=16 | proof=e183890c7391c93d
+  35791.9 | corpus-dev/mixed-long-literal-8192/find_all_into | n=16 | proof=e183890c7391c93d
+  33341.9 | decisions/local-evidence/batch_find_all | n=16 | proof=f2ccb8945150f06e
+
+## nine-language mixed
+sources: real-eval-mixed
+run | plan rows | side=1 TSV rows | covered cells | distinct proof ids
+real-eval-mixed | 180 | 2880 | 180 | 45
+proof-id coverage: 45 unique proof ids across 180 cells; ids are retained on the top-cell evidence rows below
+covered fixture-operation cells=180; equal-call mean=1,016.8 ns/call; all-rows replay total=5.7 ms
+by suite: key | equal-call ns/call | replay ms | calls
+  external | 1,016.8 | 5.673 | 180
+by length: key | equal-call ns/call | replay ms | calls
+  long | 2,691.9 | 3.500 | 60
+  medium | 272.9 | 1.410 | 60
+  short | 85.5 | 0.764 | 60
+by op: key | equal-call ns/call | replay ms | calls
+  find_all_into | 1,589.9 | 2.158 | 45
+  match_ids_into | 1,555.3 | 2.118 | 45
+  is_match | 523.8 | 0.754 | 45
+  find | 398.2 | 0.643 | 45
+by family: key | equal-call ns/call | replay ms | calls
+  mixed | 1,609.4 | 3.142 | 72
+  split | 576.4 | 1.229 | 36
+  dual | 1,144.9 | 1.114 | 36
+  other | 143.8 | 0.187 | 36
+largest individual cells (median ns/unit; proof ids retained):
+  16731.1 | external/rucommon-mixed-long/find_all_into | n=16 | proof=82d045da8f49b388
+  13489.2 | external/rucommon-mixed-long/match_ids_into | n=16 | proof=82d045da8f49b388
+  12771.7 | external/rurare-mixed-long/is_match | n=16 | proof=718007d9675c9215
+  10124.8 | external/ru-dual-long/find_all_into | n=16 | proof=504fe076d0bb20c5
+  8746.0 | external/ru-dual-long/match_ids_into | n=16 | proof=504fe076d0bb20c5
+  7392.8 | external/rurare-mixed-long/match_ids_into | n=16 | proof=718007d9675c9215
+  7242.3 | external/ja-dual-long/match_ids_into | n=16 | proof=e7f4368909e13e10
+  7209.9 | external/rurare-mixed-long/find | n=16 | proof=718007d9675c9215
+
+## eight-language Unicode literals
+sources: real-eval-real, real-eval-real-batch
+run | plan rows | side=1 TSV rows | covered cells | distinct proof ids
+real-eval-real | 288 | 4608 | 288 | 72
+real-eval-real-batch | 288 | 4608 | 288 | 72
+proof-id coverage: 72 unique proof ids across 576 cells; ids are retained on the top-cell evidence rows below
+covered fixture-operation cells=576; equal-call mean=1,014.7 ns/call; all-rows replay total=18.5 ms
+by suite: key | equal-call ns/call | replay ms | calls
+  external | 1,014.7 | 18.507 | 576
+by length: key | equal-call ns/call | replay ms | calls
+  long | 2,564.1 | 10.618 | 192
+  medium | 356.3 | 5.130 | 192
+  short | 123.7 | 2.759 | 192
+by op: key | equal-call ns/call | replay ms | calls
+  find_all_into | 1,705.4 | 3.578 | 72
+  batch_find_all | 1,569.1 | 3.406 | 72
+  match_ids_into | 1,596.2 | 3.404 | 72
+  batch_match_ids | 1,546.9 | 3.335 | 72
+  is_match | 492.1 | 1.329 | 72
+  batch_is_match | 406.8 | 1.176 | 72
+  find | 411.9 | 1.169 | 72
+  batch_find | 389.1 | 1.108 | 72
+by family: key | equal-call ns/call | replay ms | calls
+  common | 1,278.8 | 7.403 | 192
+  rare | 905.2 | 5.670 | 192
+  mid | 860.0 | 5.434 | 192
+largest individual cells (median ns/unit; proof ids retained):
+  17884.9 | external/he-common-long/find_all_into | n=16 | proof=2f0847287247bb26
+  10959.9 | external/el-common-long/match_ids_into | n=16 | proof=bad83490b4a376a6
+  10489.6 | external/el-common-long/find_all_into | n=16 | proof=bad83490b4a376a6
+  10264.9 | external/hi-common-long/find_all_into | n=16 | proof=f50f6a48913f4059
+  10184.1 | external/el-common-long/batch_find_all | n=16 | proof=bad83490b4a376a6
+  9899.2 | external/el-common-long/batch_match_ids | n=16 | proof=bad83490b4a376a6
+  9766.6 | external/hi-common-long/batch_find_all | n=16 | proof=f50f6a48913f4059
+  9574.1 | external/hi-common-long/match_ids_into | n=16 | proof=f50f6a48913f4059
+
+## expression challenge natural-*
+sources: natural-other, natural-other-batch, natural-cjk, natural-cjk-batch
+run | plan rows | side=1 TSV rows | covered cells | distinct proof ids
+natural-other | 360 | 5760 | 360 | 90
+natural-other-batch | 360 | 5760 | 360 | 90
+natural-cjk | 216 | 3456 | 216 | 54
+natural-cjk-batch | 216 | 3456 | 216 | 54
+proof-id coverage: 144 unique proof ids across 1152 cells; ids are retained on the top-cell evidence rows below
+covered fixture-operation cells=1152; equal-call mean=11,258.2 ns/call; all-rows replay total=370.5 ms
+by suite: key | equal-call ns/call | replay ms | calls
+  external | 11,258.2 | 370.508 | 1152
+by length: key | equal-call ns/call | replay ms | calls
+  long | 29,825.2 | 248.033 | 384
+  medium | 3,344.0 | 96.306 | 384
+  short | 605.6 | 26.169 | 384
+by op: key | equal-call ns/call | replay ms | calls
+  batch_find | 14,626.0 | 59.362 | 144
+  find_all_into | 14,762.1 | 59.258 | 144
+  find | 14,237.0 | 57.327 | 144
+  batch_find_all | 14,105.3 | 57.224 | 144
+  match_ids_into | 14,015.5 | 55.849 | 144
+  batch_match_ids | 13,444.8 | 54.505 | 144
+  is_match | 2,501.6 | 13.871 | 144
+  batch_is_match | 2,373.7 | 13.113 | 144
+by family: key | equal-call ns/call | replay ms | calls
+  natural-head | 14,078.9 | 229.652 | 576
+  natural-tail | 8,437.6 | 140.856 | 576
+largest individual cells (median ns/unit; proof ids retained):
+  183083.2 | external/ru-long-head2048/batch_find | n=16 | proof=410d0000682a544c
+  161905.7 | external/ru-long-head2048/match_ids_into | n=16 | proof=410d0000682a544c
+  142904.6 | external/ru-long-head2048/find | n=16 | proof=410d0000682a544c
+  136352.2 | external/el-long-head2048/find_all_into | n=16 | proof=9f7c99a1944ebf92
+  133110.7 | external/ru-long-tail2048/batch_find | n=16 | proof=cf299a69375a1e70
+  130131.9 | external/el-long-head2048/batch_find_all | n=16 | proof=9f7c99a1944ebf92
+  126148.1 | external/ar-long-head2048/find | n=16 | proof=cc4a13a5882d1e13
+  115396.2 | external/el-long-head2048/find | n=16 | proof=9f7c99a1944ebf92
+
+Interpretation / test panels:
+- Equal-call weighting averages one per-unit call for each covered fixture-operation cell. All-rows replay multiplies each cell per-unit median by units_per_pass and sums across cells, as if every planned unit is processed once. Batch and scalar APIs count as separate calls.
+- Exact panels: natural-other `external/ru-long-head2048` vs `external/ru-long-tail2048`, same `find`/`match_ids_into`/`batch_find` operations; eight-language literals `external/el-common-long` vs `external/he-common-long` for `find_all_into` and `match_ids_into`; nine-language mixed `external/rucommon-mixed-long` vs `external/jacommon-mixed-long` for `find_all_into` and `match_ids_into`; builtins `varied/ascii-fold-2048` vs `varied/ascii-literal-2048` for `find` and `find_all_into`. Keep pairs in matching API, size and length.
+- Broad candidates are the highest replay-ms buckets in the four tables; use top individual cells to select concrete fixtures for profiles.
+- Confounders: CPU ns is amortized by passes × units_per_pass and then medianed across side=1 rows; fixture repetitions are not independent. Batch API cells have different amortization and semantics. Language and family labels come from fixture names, not measured code paths. Numeric fixture tokens can describe dictionary sizes or challenge windows, so length tables use only explicit short/medium/long labels. Proof ids differ by row and are retained as a coverage trace.
+- `side=1` is the measured candidate side. Excluded every `*-check-*` and `*-repeat-*` file by selecting the listed primary direct runs only. Plans and TSVs are read-only inputs.

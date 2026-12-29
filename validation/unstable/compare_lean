@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/continuum/unstable
+until test -e runs/novel-build-trial.done; do sleep 3; done
+(
+ . /workspace/scratch/continuum/unstable/baseenv
+ taskset -c 1 cargo fmt -p matcher_rs
+ git diff -- matcher_rs/src matcher_rs/tests > ../trial-tested.patch
+ git apply ../../main/lean.patch
+)
+./build merged
+./qa_run merged fmt lib
+./lean_measure merged natural-s novel-s natural-ko-s natural-b natural-build natural-ko-build natural-ko-b novel-build

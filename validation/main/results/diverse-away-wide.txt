@@ -1,0 +1,131 @@
+up diverse-away +26.01% +26.90% external/hi-short-away256/find
+up diverse-away +17.14% +16.92% external/hi-short-away256/match_ids_into
+up diverse-away +23.45% +24.31% external/hi-short-away256/find_all_into
+up diverse-away +541.77% +794.07% external/hi-short-away2048/is_match
+up diverse-away +540.39% +599.69% external/hi-short-away2048/find
+up diverse-away +565.23% +583.75% external/hi-short-away2048/match_ids_into
+up diverse-away +456.43% +586.43% external/hi-short-away2048/find_all_into
+up diverse-away +55.84% +52.84% external/hi-medium-away256/is_match
+up diverse-away +73.08% +73.59% external/hi-medium-away256/find
+up diverse-away +65.92% +68.37% external/hi-medium-away256/match_ids_into
+up diverse-away +65.03% +65.69% external/hi-medium-away256/find_all_into
+up diverse-away +1407.80% +1750.44% external/hi-medium-away2048/is_match
+up diverse-away +1463.57% +1963.25% external/hi-medium-away2048/find
+up diverse-away +1713.36% +2048.65% external/hi-medium-away2048/match_ids_into
+up diverse-away +2118.06% +2622.87% external/hi-medium-away2048/find_all_into
+up diverse-away +212.53% +215.44% external/hi-long-away256/is_match
+up diverse-away +194.82% +198.72% external/hi-long-away256/find
+up diverse-away +207.91% +211.55% external/hi-long-away256/match_ids_into
+up diverse-away +216.86% +224.17% external/hi-long-away256/find_all_into
+up diverse-away +5833.00% +7395.89% external/hi-long-away2048/is_match
+up diverse-away +5771.36% +7188.63% external/hi-long-away2048/find
+up diverse-away +6449.24% +8192.94% external/hi-long-away2048/match_ids_into
+up diverse-away +7579.82% +9539.59% external/hi-long-away2048/find_all_into
+up diverse-away +482.08% +584.39% external/he-short-away256/is_match
+up diverse-away +429.70% +456.58% external/he-short-away256/find
+up diverse-away +540.72% +594.24% external/he-short-away256/match_ids_into
+up diverse-away +560.23% +707.84% external/he-short-away256/find_all_into
+up diverse-away +455.65% +573.54% external/he-short-away2048/is_match
+up diverse-away +469.44% +568.18% external/he-short-away2048/find
+up diverse-away +579.92% +729.16% external/he-short-away2048/match_ids_into
+up diverse-away +596.97% +601.27% external/he-short-away2048/find_all_into
+up diverse-away +1482.62% +1782.35% external/he-medium-away256/is_match
+up diverse-away +1542.08% +1948.18% external/he-medium-away256/find
+up diverse-away +1593.62% +1965.40% external/he-medium-away256/match_ids_into
+up diverse-away +1701.69% +2115.70% external/he-medium-away256/find_all_into
+up diverse-away +1667.81% +2085.49% external/he-medium-away2048/is_match
+up diverse-away +1525.13% +1897.58% external/he-medium-away2048/find
+up diverse-away +1731.40% +2141.78% external/he-medium-away2048/match_ids_into
+up diverse-away +1760.71% +2154.45% external/he-medium-away2048/find_all_into
+up diverse-away +5190.18% +6554.13% external/he-long-away256/is_match
+up diverse-away +5892.66% +7440.50% external/he-long-away256/find
+up diverse-away +5846.89% +7232.74% external/he-long-away256/match_ids_into
+up diverse-away +7486.13% +9359.24% external/he-long-away256/find_all_into
+up diverse-away +5333.67% +6823.04% external/he-long-away2048/is_match
+up diverse-away +5743.04% +7024.72% external/he-long-away2048/find
+up diverse-away +7442.95% +8821.25% external/he-long-away2048/match_ids_into
+up diverse-away +7260.81% +7960.91% external/he-long-away2048/find_all_into
+up diverse-away +433.33% +438.54% external/el-short-away256/is_match
+up diverse-away +325.76% +329.07% external/el-short-away256/find
+up diverse-away +559.40% +564.92% external/el-short-away256/match_ids_into
+up diverse-away +546.01% +547.80% external/el-short-away256/find_all_into
+up diverse-away +428.60% +431.12% external/el-short-away2048/is_match
+up diverse-away +458.25% +463.14% external/el-short-away2048/find
+up diverse-away +574.38% +579.33% external/el-short-away2048/match_ids_into
+up diverse-away +521.23% +524.04% external/el-short-away2048/find_all_into
+up diverse-away +1362.38% +1371.44% external/el-medium-away256/is_match
+up diverse-away +1955.10% +1972.16% external/el-medium-away256/find
+up diverse-away +1603.06% +1608.58% external/el-medium-away256/match_ids_into
+up diverse-away +1613.59% +1621.17% external/el-medium-away256/find_all_into
+up diverse-away +1273.11% +1289.85% external/el-medium-away2048/is_match
+up diverse-away +1541.39% +1556.51% external/el-medium-away2048/find
+up diverse-away +1602.33% +1616.07% external/el-medium-away2048/match_ids_into
+up diverse-away +1721.33% +1741.57% external/el-medium-away2048/find_all_into
+up diverse-away +4339.94% +4428.23% external/el-long-away256/is_match
+up diverse-away +5427.99% +5686.07% external/el-long-away256/find
+up diverse-away +5260.60% +5310.15% external/el-long-away256/match_ids_into
+up diverse-away +5300.52% +5775.81% external/el-long-away256/find_all_into
+up diverse-away +4517.64% +4573.64% external/el-long-away2048/is_match
+up diverse-away +4876.57% +5009.93% external/el-long-away2048/find
+up diverse-away +4940.42% +4970.08% external/el-long-away2048/match_ids_into
+up diverse-away +5900.72% +6981.56% external/el-long-away2048/find_all_into
+up diverse-away +411.61% +452.26% external/ar-short-away256/is_match
+up diverse-away +461.61% +534.16% external/ar-short-away256/find
+up diverse-away +600.33% +630.95% external/ar-short-away256/match_ids_into
+up diverse-away +582.71% +740.48% external/ar-short-away256/find_all_into
+up diverse-away +460.51% +454.51% external/ar-short-away2048/is_match
+up diverse-away +467.93% +572.46% external/ar-short-away2048/find
+up diverse-away +577.64% +717.26% external/ar-short-away2048/match_ids_into
+up diverse-away +548.45% +656.19% external/ar-short-away2048/find_all_into
+up diverse-away +1221.74% +1573.30% external/ar-medium-away256/is_match
+up diverse-away +1341.97% +1529.15% external/ar-medium-away256/find
+up diverse-away +1684.06% +2123.65% external/ar-medium-away256/match_ids_into
+up diverse-away +1575.50% +2018.03% external/ar-medium-away256/find_all_into
+up diverse-away +1329.06% +1492.20% external/ar-medium-away2048/is_match
+up diverse-away +1479.28% +1657.32% external/ar-medium-away2048/find
+up diverse-away +1563.63% +1630.48% external/ar-medium-away2048/match_ids_into
+up diverse-away +1729.86% +2137.40% external/ar-medium-away2048/find_all_into
+up diverse-away +4046.56% +5029.78% external/ar-long-away256/is_match
+up diverse-away +4852.87% +5688.44% external/ar-long-away256/find
+up diverse-away +5912.61% +7479.77% external/ar-long-away256/match_ids_into
+up diverse-away +5523.83% +6888.21% external/ar-long-away256/find_all_into
+up diverse-away +4544.37% +5687.76% external/ar-long-away2048/is_match
+up diverse-away +4848.20% +5995.70% external/ar-long-away2048/find
+up diverse-away +6010.70% +8158.16% external/ar-long-away2048/match_ids_into
+up diverse-away +6317.12% +7782.27% external/ar-long-away2048/find_all_into
+up diverse-away +477.62% +488.34% external/ru-short-away256/is_match
+up diverse-away +452.92% +464.53% external/ru-short-away256/find
+up diverse-away +607.28% +685.72% external/ru-short-away256/match_ids_into
+up diverse-away +550.99% +719.48% external/ru-short-away256/find_all_into
+up diverse-away +459.15% +542.62% external/ru-short-away2048/is_match
+up diverse-away +483.32% +582.10% external/ru-short-away2048/find
+up diverse-away +550.75% +553.49% external/ru-short-away2048/match_ids_into
+up diverse-away +557.23% +493.40% external/ru-short-away2048/find_all_into
+up diverse-away +1305.69% +1614.05% external/ru-medium-away256/is_match
+up diverse-away +1535.70% +1795.47% external/ru-medium-away256/find
+up diverse-away +1593.71% +1953.02% external/ru-medium-away256/match_ids_into
+up diverse-away +1579.47% +2023.44% external/ru-medium-away256/find_all_into
+up diverse-away +1327.10% +1630.30% external/ru-medium-away2048/is_match
+up diverse-away +1440.99% +1937.97% external/ru-medium-away2048/find
+up diverse-away +1539.79% +1982.63% external/ru-medium-away2048/match_ids_into
+up diverse-away +1633.95% +2126.55% external/ru-medium-away2048/find_all_into
+up diverse-away +4293.53% +4387.29% external/ru-long-away256/is_match
+up diverse-away +5016.29% +5107.34% external/ru-long-away256/find
+up diverse-away +5961.12% +6071.92% external/ru-long-away256/match_ids_into
+up diverse-away +5661.44% +5763.61% external/ru-long-away256/find_all_into
+up diverse-away +4800.85% +4876.79% external/ru-long-away2048/is_match
+up diverse-away +4526.67% +4518.69% external/ru-long-away2048/find
+up diverse-away +5851.85% +5904.44% external/ru-long-away2048/match_ids_into
+up diverse-away +5200.81% +5240.14% external/ru-long-away2048/find_all_into
+
+diverse-away                     fix APIs      CPU     wall  low high
+single                            48  192 +422.98% +463.10%    0  119
+single family away2048            24   96 +508.13% +562.71%    0   60
+single family away256             24   96 +349.75% +378.46%    0   59
+single find                       48   48 +408.44% +446.21%    0   30
+single find_all_into              48   48 +451.37% +497.97%    0   30
+single is_match                   48   48 +388.39% +426.07%    0   29
+single length long                16   64 +930.89% +1011.25%    0   40
+single length medium              16   64 +398.48% +444.37%    0   40
+single length short               16   64 +178.35% +195.15%    0   39
+single match_ids_into             48   48 +446.38% +485.13%    0   30

@@ -1,0 +1,40 @@
+up vocab-pilot +19.92% +19.98% external/ar-long-tail256/is_match
+up vocab-pilot +24.24% +24.30% external/hi-medium-head2048/is_match
+up vocab-pilot +50.43% +50.75% external/ru-long-tail2048/is_match
+up vocab-pilot +69.44% +69.61% external/he-long-tail2048/is_match
+up vocab-pilot +61.33% +61.46% external/ar-medium-head256/is_match
+up vocab-pilot +18.89% +19.13% external/el-medium-head2048/is_match
+up vocab-pilot +59.23% +59.44% external/hi-long-tail2048/is_match
+up vocab-pilot +47.46% +48.62% external/ru-medium-head256/is_match
+up vocab-pilot +39.37% +39.81% external/ru-medium-head2048/is_match
+up vocab-pilot +98.88% +100.50% external/ar-long-head256/is_match
+up vocab-pilot +34.42% +34.07% external/hi-long-head256/is_match
+up vocab-pilot +46.65% +46.03% external/ru-medium-tail2048/is_match
+up vocab-pilot +39.32% +39.57% external/he-long-head2048/is_match
+up vocab-pilot +32.35% +32.27% external/ru-long-head2048/is_match
+up vocab-pilot +65.66% +65.74% external/el-long-head256/is_match
+up vocab-pilot +38.18% +38.31% external/ru-long-head256/is_match
+up vocab-pilot +12.46% +12.44% external/ar-medium-head2048/is_match
+up vocab-pilot +25.70% +25.92% external/he-medium-head256/is_match
+up vocab-pilot +60.13% +60.28% external/ar-medium-tail2048/is_match
+up vocab-pilot +66.08% +66.27% external/he-medium-tail2048/is_match
+up vocab-pilot +22.20% +22.02% external/hi-medium-tail2048/is_match
+up vocab-pilot +8.91% +8.86% external/he-medium-head2048/is_match
+up vocab-pilot +26.68% +26.62% external/he-long-tail256/is_match
+up vocab-pilot +75.38% +74.98% external/ar-long-tail2048/is_match
+up vocab-pilot +47.90% +48.22% external/hi-medium-head256/is_match
+up vocab-pilot +28.31% +28.33% external/he-long-head256/is_match
+up vocab-pilot +48.96% +49.06% external/el-long-head2048/is_match
+up vocab-pilot +27.30% +27.30% external/ru-long-tail256/is_match
+
+vocab-pilot                      fix APIs      CPU     wall  low high
+single                            96  192   -8.47%   -8.68%   61   28
+single family head2048            24   48   -1.63%   -1.95%   12    8
+single family head256             24   48   -2.42%   -2.29%   13    9
+single family tail2048            24   48   -1.36%   -1.37%   11    8
+single family tail256             24   48  -25.88%  -26.38%   25    3
+single find_all_into              96   96  -21.94%  -22.27%   50    0
+single is_match                   96   96   +7.31%   +7.30%   11   28
+single length long                32   64   -6.38%   -6.37%   22   15
+single length medium              32   64  -12.61%  -12.99%   23   13
+single length short               32   64   -6.29%   -6.51%   16    0

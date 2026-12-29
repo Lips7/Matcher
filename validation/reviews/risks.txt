@@ -1,0 +1,43 @@
+Dispatch review of d23bf91 from saved runs
+
+The new bound rejects a normalized bucket with eight or more original
+spellings. It addresses the outstanding risk in the scope review. No
+correctness blocker remains from that review.
+
+One general witness crossover merits a pilot. Use the existing remapped
+scan for a witness contained in one 128-byte prefix and keep the original
+groups on longer texts. The compact pilot took that path on all short
+documents, whose lengths were at most 120 bytes. For is_match alone, the
+following geometric CPU changes use the lean baseline for each candidate.
+
+Short documents                  Compact   Separate witness   Cells
+Korean                            -37.1%         +9.6%           3
+Greek and Russian natural         -16.5%         -4.3%          12
+Novel                             -14.8%         -2.4%          12
+Randomized language                -7.3%         -5.8%           6
+
+The comparison is indirect. Compact gave 23 lower and three higher flags
+across the 33 cells. Check the head dictionaries with plentiful early hits,
+particularly Greek and Bulgarian. Extending the change to all lengths
+produced large regressions. Of 127 Korean short texts, 67 previously used
+the merged identity view at 64 bytes or less, and 125 were unchanged.
+The Greek and Russian natural short sets had zero eligible identity rows.
+The final alert repeat saw all three affected Korean witnesses increase
+9.3% to 14.2%, plus two batches at 10.6% and 16.6%.
+
+Keep the capped auxiliary table. Both Persian and Urdu have four UTF-8
+leads, with unfiltered tables under budget. All long texts have 3,512 to
+3,887 bytes. At 192 words the six-lane buffer is bypassed because the
+document has fewer than 4,096 bytes and at least four bytes per pattern.
+Every one of the 48 documents overflows the four-lane eight-column queue.
+The median serial replay begins after 46.5 and 48.5 bytes respectively.
+I counted 7,959 Persian accepting ends, exactly the extra indirect branches
+per pass in the twin find_all_into trace. The trace is a workload clue.
+The absolute timings belong to different runs and API contracts.
+
+At 1,024 words these same texts qualify for the six-lane buffer and final
+single ID CPU fell 56.9% and 58.4%. At 192 words the scalar-only merge
+cost 72.7% and 44.1% more, the final binary cost 12.9% and 0.6% more,
+and the alert repeat flagged none of the four single and batch ID cells.
+No direct pilot isolates wider six-lane eligibility on those dense texts.
+I see no case for reversing the table policy or adding a script selector.

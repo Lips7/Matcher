@@ -1,0 +1,16 @@
+diff --git a/matcher_rs/src/search/plan.rs b/matcher_rs/src/search/plan.rs
+index 96c0443..eca90a1 100644
+--- a/matcher_rs/src/search/plan.rs
++++ b/matcher_rs/src/search/plan.rs
+@@ -62,7 +62,10 @@ pub(super) fn select(literals: &[&str]) -> Plan {
+             return Plan::Charwise(Some(last));
+         }
+     }
+-    Plan::Auto
++    if !super::dense::common_tail(literals).is_empty() {
++        return Plan::Auto;
++    }
++    direct(literals, false, MAX_DFA_TRANSITION_BYTES).unwrap_or(Plan::Auto)
+ }
+ 
+ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {

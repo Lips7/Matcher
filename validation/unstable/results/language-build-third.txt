@@ -1,0 +1,13 @@
+up language-build +12.03% +12.14% external/bg-short-rank512n1024/build
+up language-build +5.84% +6.43% external/uk-short-rank512n1024/build
+up language-build +22.35% +22.53% external/uk-short-rank0n192/build
+up language-build +21.54% +21.40% external/bg-short-rank0n192/build
+up language-build +31.34% +31.79% external/hy-short-rank0n192/build
+up language-build +38.78% +39.21% external/hy-short-rank512n1024/build
+
+language-build                   fix APIs      CPU     wall  low high
+build                              6    6  +21.48%  +21.75%    0    6
+build build                        6    6  +21.48%  +21.75%    0    6
+build family rank0n192             3    3  +25.00%  +25.16%    0    3
+build family rank512n1024          3    3  +18.06%  +18.44%    0    3
+build length short                 6    6  +21.48%  +21.75%    0    6

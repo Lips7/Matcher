@@ -1,0 +1,18 @@
+panel cells cpu90 wall90 lower higher
+confirm-second-pass 1 1.2% 1.6% 0 0
+core-second-pass 48 2.1% 2.5% 0 4
+  batch/ascii-dense-512/batch_find  +24.01% CPU  +23.90% wall  16.9 baseline ns/unit  +4.1 delta ns/unit
+  corpus-holdout/mixed-medium-literal-2048/batch_is_match  +6.25% CPU  +3.72% wall  254.1 baseline ns/unit  +15.9 delta ns/unit
+  decisions/reduced-views/find  +5.16% CPU  +5.18% wall  423.6 baseline ns/unit  +21.9 delta ns/unit
+  mixed-rules/1024-t25-sparse/find  +7.30% CPU  +7.33% wall  696.7 baseline ns/unit  +50.8 delta ns/unit
+diverse-second-pass 1 0.2% 0.4% 0 0
+fresh-second-pass 1 0.2% 0.4% 1 0
+hold-second-pass 2 1.9% 1.2% 0 0
+natural-second-pass 12 2.7% 2.3% 10 0
+novel-second-pass 3 1.6% 1.1% 0 3
+  external/de-short-case24/batch_is_match  +4.57% CPU  +4.63% wall  200.6 baseline ns/unit  +9.2 delta ns/unit
+  external/nl-short-case128/batch_is_match  +6.62% CPU  +6.66% wall  238.8 baseline ns/unit  +15.8 delta ns/unit
+  external/nl-short-case128/is_match  +6.66% CPU  +6.81% wall  255.4 baseline ns/unit  +17.0 delta ns/unit
+rules-second-pass 2 6.7% 9.1% 0 0
+unseen-second-pass 6 7.1% 7.5% 0 0
+vocab-second-pass 5 1.5% 1.5% 0 0

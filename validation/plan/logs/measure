@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/continuum/plan/baseenv
+v=$1; shift; export PYTHONUNBUFFERED=1
+builtin=$MATCHER_BENCH_DATA
+for p in "$@";do
+ case $p in
+ natural*)export MATCHER_BENCH_DATA=$M/compounds;;
+ cross*)export MATCHER_BENCH_DATA=$s/rethink/lanes/crossdata;;
+ real*)export MATCHER_BENCH_DATA=$s/rethink/third/data;;
+ rules*)export MATCHER_BENCH_DATA=$s/horizon/scope-log/ordinary;;
+ fresh*)export MATCHER_BENCH_DATA=$s/flow/data;;
+ confirm*)export MATCHER_BENCH_DATA=$s/flow/confirm-log/work/data;;
+ hold*)export MATCHER_BENCH_DATA=$s/horizon/hold/data;;
+ solo*)export MATCHER_BENCH_DATA=$D/solo;;
+ veto*)export MATCHER_BENCH_DATA=$D/veto;;
+ alt*)export MATCHER_BENCH_DATA=$M/data;;
+ *)export MATCHER_BENCH_DATA=$builtin;;
+ esac
+ mapfile -t cells <"$D/plans/$p.txt"
+ for mode in aa "$v";do
+   if [[ $mode == aa && -f "$D/runs/$p-aa.done" ]];then continue;fi
+   base=$B/profile-rethink-direct
+   bb=$D/$mode.bin
+   if [[ $mode == aa ]];then bb=$base;fi
+   f=$D/runs/$p-$mode
+   if [[ ! -x $bb ]];then echo "$bb is not built";exit 1;fi
+   echo "4 $p $mode rethink-direct $bb ${MS:-3} ${BLOCKS:-4} ${PAIRS:-2}" >> "$D/results/labels"
+   taskset -c 4 python3 -B scripts/perf/native_pair.py "$base" "$bb" "$f.tsv" --cpu 4 --pairs "${PAIRS:-2}" --blocks "${BLOCKS:-4}" --ms "${MS:-3}" "${cells[@]}" > "$f.log"
+   echo "$p $mode ${#cells[@]} done";touch "$f.done"
+ done
+ if [[ $v == aa ]]; then continue; fi
+ python3 -B "$D/check.py" "$v" "$p" > "$D/results/$p-$v.txt"
+ grep -E '^(single |batch |build ) *[0-9]' "$D/results/$p-$v.txt"
+done

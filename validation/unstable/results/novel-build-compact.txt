@@ -1,0 +1,8 @@
+
+novel-build                      fix APIs      CPU     wall  low high
+build                             12   12  -28.38%  -29.07%    9    0
+build build                       12   12  -28.38%  -29.07%    9    0
+build family case128               4    4  -41.57%  -43.20%    4    0
+build family case24                4    4   -5.41%   -5.35%    1    0
+build family case512               4    4  -33.54%  -33.61%    4    0
+build length short                12   12  -28.38%  -29.07%    9    0

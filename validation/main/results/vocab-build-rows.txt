@@ -1,0 +1,27 @@
+up vocab-build +527.76% +529.89% external/ru-short-head256/build
+up vocab-build +338.19% +345.76% external/hi-short-tail256/build
+up vocab-build +367.80% +372.27% external/ru-short-head2048/build
+up vocab-build +384.08% +539.00% external/ar-short-tail2048/build
+up vocab-build +338.74% +381.76% external/he-short-tail2048/build
+up vocab-build +357.01% +463.56% external/ar-short-head2048/build
+up vocab-build +239.62% +242.84% external/hi-short-tail2048/build
+up vocab-build +254.70% +266.43% external/hi-short-head2048/build
+up vocab-build +341.26% +418.23% external/ar-short-head256/build
+up vocab-build +331.60% +338.55% external/hi-short-head256/build
+up vocab-build +334.30% +377.36% external/ru-short-tail2048/build
+up vocab-build +440.80% +567.05% external/ar-short-tail256/build
+up vocab-build +351.94% +353.25% external/he-short-tail256/build
+up vocab-build +609.05% +740.83% external/el-short-tail256/build
+up vocab-build +323.15% +389.20% external/he-short-head256/build
+up vocab-build +466.02% +672.65% external/el-short-head256/build
+up vocab-build +336.12% +339.42% external/el-short-head2048/build
+up vocab-build +292.43% +294.35% external/he-short-head2048/build
+
+vocab-build                      fix APIs      CPU     wall  low high
+build                             32   32 +136.68% +149.84%    0   18
+build build                       32   32 +136.68% +149.84%    0   18
+build family head2048              8    8 +145.35% +153.74%    0    5
+build family head256               8    8 +167.38% +189.54%    0    5
+build family tail2048              8    8 +104.24% +116.74%    0    4
+build family tail256               8    8 +134.19% +144.70%    0    4
+build length short                32   32 +136.68% +149.84%    0   18

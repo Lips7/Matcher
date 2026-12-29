@@ -1,0 +1,3 @@
+external/de-short-case24/batch_is_match
+external/nl-short-case128/batch_is_match
+external/nl-short-case128/is_match

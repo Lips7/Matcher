@@ -1,0 +1,27 @@
+up core-second-pass +24.01% +23.90% batch/ascii-dense-512/batch_find
+up core-second-pass +6.25% +3.72% corpus-holdout/mixed-medium-literal-2048/batch_is_match
+up core-second-pass +5.16% +5.18% decisions/reduced-views/find
+up core-second-pass +7.30% +7.33% mixed-rules/1024-t25-sparse/find
+
+core-second-pass                 fix APIs      CPU     wall  low high
+batch                             34   35   +1.22%   +1.10%    0    2
+batch batch_find                  14   14   +2.76%   +2.72%    0    1
+batch batch_find_all               9    9   -0.22%   -0.36%    0    0
+batch batch_is_match              10   10   +0.59%   +0.35%    0    1
+batch batch_match_ids              2    2   -0.22%   -0.16%    0    0
+batch suite batch                 12   13   +2.41%   +2.28%    0    1
+batch suite corpus-dev             6    6   +1.67%   +1.68%    0    0
+batch suite corpus-holdout         5    5   +0.56%   +0.09%    0    1
+batch suite decisions              1    1   +2.83%   +3.51%    0    0
+batch suite mixed-rules            1    1   +1.50%   +1.50%    0    0
+batch suite varied                 6    6   -0.50%   -0.66%    0    0
+batch suite varied-holdout         3    3   -0.47%   -0.46%    0    0
+single                            12   13   +2.00%   +2.03%    0    2
+single find                        7    7   +2.88%   +2.89%    0    2
+single is_match                    4    4   +0.28%   +0.30%    0    0
+single match_ids_into              2    2   +1.42%   +1.48%    0    0
+single suite corpus-dev            4    4   +0.56%   +0.50%    0    0
+single suite corpus-holdout        4    5   +1.79%   +1.82%    0    0
+single suite decisions             1    1   +5.16%   +5.18%    0    1
+single suite mixed-rules           1    1   +7.30%   +7.33%    0    1
+single suite varied-holdout        2    2   +1.23%   +1.39%    0    0

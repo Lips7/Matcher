@@ -1,0 +1,154 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 5cf7a73..40859bd 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -359,6 +359,13 @@ impl Group {
+                     && literals
+                         .iter()
+                         .all(|word| !crate::views::may_change(word, pipeline.bits())),
++                requires_non_ascii: joint
++                    && NORMALIZE_ASCII_FOLD_SAFE
++                    && pipeline == Transform::NORMALIZE
++                    && dictionary
++                        .rules
++                        .iter()
++                        .all(|id| source.requires_non_ascii(id.0)),
+                 normalization_check: normalization_barriers.then(|| pipeline.non_ascii_changes()),
+                 emoji_inert: unguarded && crate::views::emoji_inert(pipeline, &literals),
+                 plan,
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 8f12942..3124774 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -173,7 +173,6 @@ fn reduced_groups(
+     source: &super::RuleInput<'_>,
+     layout: &mut super::facts::Layout,
+ ) -> Option<ReducedViews> {
+-    let (parsed, rules) = (source.parsed, source.rules);
+     let mut check = 0;
+     let mut plans = BTreeMap::new();
+     let mut changed = false;
+@@ -194,12 +193,7 @@ fn reduced_groups(
+             check |= group.pipeline.non_ascii_changes();
+         }
+         for &super::RuleIndex(id) in &group.rules {
+-            // Every positive segment needs at least one possible alternative.
+-            if ascii
+-                && parsed[id][..rules[id].positive]
+-                    .iter()
+-                    .any(|s| s.alternatives.iter().all(|t| !t.literal.is_ascii()))
+-            {
++            if ascii && source.requires_non_ascii(id) {
+                 changed = true;
+                 continue;
+             }
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 4246fe1..b958afb 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -71,6 +71,15 @@ struct RuleInput<'a> {
+     plan: &'a EvaluationPlan,
+ }
+ 
++impl RuleInput<'_> {
++    // Every positive segment needs at least one possible alternative.
++    fn requires_non_ascii(&self, id: usize) -> bool {
++        self.parsed[id][..self.rules[id].positive]
++            .iter()
++            .any(|s| s.alternatives.iter().all(|t| !t.literal.is_ascii()))
++    }
++}
++
+ // A pipeline owns its local decisions. Companion and reduced views can
+ // borrow the same scanner and posting lists without duplicating the table.
+ #[derive(Clone)]
+@@ -80,6 +89,7 @@ pub(crate) struct Group {
+     pub(crate) ascii_folded: bool,
+     emoji_inert: bool,
+     pub(crate) stable_terms: bool,
++    pub(crate) requires_non_ascii: bool,
+     pub(crate) normalization_check: Option<u16>,
+     plan: GroupPlan,
+     dictionary: Arc<Dictionary>,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 7715a46..e0b2f7c 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -114,6 +114,8 @@ impl PositionView<'_, '_> {
+     }
+ }
+ 
++const WITNESS_PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
++
+ impl Compiled {
+     #[inline(always)]
+     pub(super) fn joined_proofs(
+@@ -122,18 +124,22 @@ impl Compiled {
+         scratch: &mut Scratch,
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
+-        if let Some(group) = self.joint_fold() {
+-            // Stable non-ASCII spellings and a three-byte prefix both
+-            // exclude ASCII-only hits. Reject the input before folding
+-            // or building the first projection window.
+-            if crate::views::NORMALIZE_ASCII_FOLD_SAFE
+-                && group.pipeline == Transform::NORMALIZE
+-                && (group.normalization_check.is_some()
+-                    || matches!(group.index, crate::search::Index::Prefix(_)))
+-                && text.is_ascii()
+-            {
++        if let Some(group) = self.joint_fold().or_else(|| self.remapped()) {
++            // Neither scope can satisfy a mandatory non-ASCII segment.
++            if group.requires_non_ascii && text.is_ascii() {
+                 return ControlFlow::Continue(true);
+             }
++            if !group.raw_words.is_empty() {
++                // Verify remapped hits against the source. For witnesses
++                // outside the first window keep independent early exits.
++                if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
++                    return ControlFlow::Continue(false);
++                }
++                if text.len() >= crate::search::MIN_BLOCK_BYTES {
++                    return self.scan_folded::<true>(group, text, scratch, goal);
++                }
++                return self.scan_folded::<false>(group, text, scratch, goal);
++            }
+             // With a veto on every rule we need all the evidence, even
+             // when the caller needs only one matching ID.
+             let goal = match goal {
+@@ -169,13 +175,6 @@ impl Compiled {
+             {
+                 return self.joined_views::<true>(group, text, scratch, goal);
+             }
+-        } else if let Some(group) = self.remapped() {
+-            // Only full scans use remapped spellings. Even unguarded
+-            // ASCII hits require exact source checks.
+-            if text.len() >= crate::search::MIN_BLOCK_BYTES {
+-                return self.scan_folded::<true>(group, text, scratch, goal);
+-            }
+-            return self.scan_folded::<false>(group, text, scratch, goal);
+         } else if let Some(group) = self.joined_index(text) {
+             return self.joined_views::<false>(group, text, scratch, goal);
+         }
+@@ -283,9 +282,8 @@ impl Compiled {
+         let witness = !RETIRE && matches!(goal, Goal::Witness);
+         // Grow witness windows until a positive rule settles. A possible
+         // veto still requires evidence from the entire document.
+-        const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
+-        let mut prefix = witness && text.len() >= 2 * PREFIX;
+-        let mut size = PREFIX;
++        let mut prefix = witness && text.len() >= 2 * WITNESS_PREFIX;
++        let mut size = WITNESS_PREFIX;
+         let mut tail = text;
+         let mut consumed = 0;
+         scratch.positions.clear();
+@@ -313,6 +311,9 @@ impl Compiled {
+                 } else {
+                     group.pipeline
+                 };
++                if witness && !group.raw_words.is_empty() && pipeline != Transform::NONE {
++                    return ControlFlow::Continue(false);
++                }
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
+             let found = group.index.evidence(&view.text, witness, |pattern, span| {

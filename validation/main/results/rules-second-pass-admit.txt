@@ -1,0 +1,7 @@
+
+rules-second-pass                fix APIs      CPU     wall  low high
+single                             2    2   -2.34%   -2.47%    0    0
+single family choices              2    2   -2.34%   -2.47%    0    0
+single find                        1    1   -8.80%   -9.07%    0    0
+single is_match                    1    1   +4.57%   +4.60%    0    0
+single length long                 2    2   -2.34%   -2.47%    0    0

@@ -1,0 +1,12 @@
+
+veto-batch                       fix APIs      CPU     wall  low high
+batch                             36   72  -22.75%  -23.85%   54    0
+batch batch_find_any              36   36  -22.38%  -23.86%   27    0
+batch batch_is_match              36   36  -23.12%  -23.83%   27    0
+batch family choice                9   18   -9.74%  -10.29%   15    0
+batch family guards                9   18  -26.80%  -27.62%   14    0
+batch family repeat                9   18  -24.32%  -25.07%   12    0
+batch family tail                  9   18  -28.78%  -30.87%   13    0
+batch length long                 12   24  -45.14%  -47.34%   24    0
+batch length medium               12   24   -9.86%   -9.44%   12    0
+batch length short                12   24   -6.78%   -7.39%   18    0

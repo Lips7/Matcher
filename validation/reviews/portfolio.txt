@@ -1,0 +1,168 @@
+Independent strategy and measurement review
+
+Scope and decision
+
+I reviewed e5f9782 through 14e0561, the earlier archive/matcher-rethink
+evidence and the saved continuation experiments. I checked the source
+trees, benchmark generators and recorded paired measurements. I made
+no product changes and ran no builds. The merge tree matched 14e0561
+in matcher_rs/src. The proposed additional table and remapped scans
+are evaluated separately below.
+
+Keep the integrated changes. Prefer the smaller auxiliary table budget
+and pursue remapping for complete scans with independent witnesses.
+Drop retirement of counted subscribers. After validating this combination,
+I would stop general tuning in this round. No additional split by language,
+dictionary size, hardware vendor or the last few slow cells is justified.
+
+Measurement
+
+All percentages here are changes in CPU time on this host. A negative
+change means less time. I used native_report.read with matched A/A plans
+and checked selector coverage. For cost estimates I used the side-zero
+median per-pass time from --costs, multiplied by each paired ratio change,
+then divided by units for the equal-document estimate. Replay uses all
+documents. I kept single queries, batch queries and build/drop separate.
+The selected API sets in these calculations are balanced within panels.
+The first report table without --costs pools kinds within a suite if
+given a mixed file. Chunk-size repeats also get separate votes inside a
+fixture. These are sensitivities to chosen weights. Neither production
+traffic shares nor cross-machine portability follow from the averages.
+A/A flags screen for agreement across pairs and both clocks. They cannot
+establish equivalence or statistical significance.
+
+The archived comparison reported nearly flat cost-weighted built-ins
+despite a lower geometric mean. The same distinction matters again.
+On merge versus e5f9782, the 576 natural-expression single cells fell
+27.7% geometrically, 23.2% per unit and 22.6% on replay. The 288 ordinary
+single cells fell 7.3%, 1.2% and 3.8% respectively. The nine-language
+mixed panel over 216 single cells fell 8.4%, 3.4% and 5.1%. Its 54 batch
+cells cover long documents only and rose 0.6%, 1.2% and 1.4%. The
+short-input improvements have little bearing on those long calls.
+The twin pilot's 416 built-in singles fell 3.9% geometrically, and 616
+batch cells fell 3.2%. Over the two built-in corpus splits the per-unit
+changes were +0.9% and -0.3% respectively. Much of the improvement was
+in varied/varied-holdout. An individual synthetic density stress takes
+a substantial share of equal-unit time. Excluding it gave -2.8% single
+and -2.9% batch over remaining built-ins, with replay -6.4% and -1.3%.
+
+The new vocabulary work covers larger dictionaries than the prior
+32/88/96-term study. Different sizes, ranks and methods reuse documents.
+The natural-expression generator ties operator to scope by i%4 and i%2.
+Those 576 single cells use 48 distinct rule sets. The new language
+panels derive vocabularies from training words and use separate test
+documents, with sizes and rank jointly varying in unseen. Tamil has two
+short documents and Marathi one long document. Some groups are useful
+for testing transfer and weak for estimating the size of an effect.
+
+Auxiliary table
+
+Merge alone gives misleading averages on unseen. Over the 24 Persian
+single cells, -19.0% geometric hides +34.8% per unit and +21.2% replay.
+Urdu gives -20.6%, +23.9% and +14.0%. Long exhaustive queries cost
+about 4.83 and 3.88 additional microseconds per document respectively.
+Direct comparison of twin to merge on unseen-dual instead yields -6.0%
+geometric, -21.3% unit and -20.8% replay. Removing both Persian and Urdu
+still yields -10.9% unit. The early methods have no expected benefit from
+the table. is_match cost about 1.8 ns more here.
+
+To evaluate the auxiliary budget, I counted unique byte prefixes with
+the empty root, multiplied by four bytes and the next power of two above
+or equal to the distinct byte count plus one. This reproduces the dense
+builder's conservative transition budget. The net heap difference above
+the eight-byte enum growth identifies added tables. I joined the two
+vocab-*-dual panels by fixture and retained medium and long exhaustive
+queries with actual new tables. Below 2 MiB, nine dictionaries and 36
+cells gave -32.6% per unit and -30.4% replay, 23 lower and five higher.
+Above it, five dictionaries and 20 cells gave +17.3% and +18.6%, one
+lower and eleven higher. The latter group added 13.55 MiB in total and
+379 microseconds to mean construction and destruction. All ten added
+unseen tables were below 2 MiB. Those 40 cells gave -28.2% per unit.
+A 1 MiB cutoff drops large wins there. This is a post-hoc engineering
+budget. The builder rounds its alphabet for admission, so memory in use
+can be lower.
+
+Against merge, a smaller admitted vocab table cost about 75 microseconds
+to build and saved about 1.21 microseconds per single query on the equal
+four-method, three-length mix, or 62 calls to amortize. For unseen the
+corresponding figures were 98 microseconds, 0.86 microseconds and 113
+calls. Early-only clients do not recoup the auxiliary table's cost.
+
+A different split now checks that direction. tier-vs/fulltier uses dev
+sentences and 768, 1536 and 3072 terms in nine languages. On the 52
+above-budget cells, twin cost 25.8% more per unit and 24.9% more on
+replay. Below budget, 56 cells saved 12.1% and 11.9%. Persian and Urdu
+supplied most of this split's savings. Removing both leaves the other
+40 below-budget cells near flat (-0.9% unit and +0.4% replay). Vocab and
+unseen show some transfer to other languages. This split uses related
+training vocabularies and isolates exhaustive queries. It offers no
+reason to add exceptions by script or to optimize the cutoff further.
+
+The actual capped binary against merge (tier-vs/capvs) also confirms
+the decision. Over all 108 cells CPU fell 9.3% geometrically, 7.5% per
+unit and 7.3% on replay. Seventeen cells were lower and none higher on
+the two-clock screen. Below budget, unit and replay fell 15.0% and 14.6%.
+Removing Persian and Urdu still gives 4.1% and 3.3% on this run. Above
+budget, both moved -0.5% and no cell cleared either direction on the
+joint screen. The corresponding unrestricted fulltier result over all
+108 cells was +6.8% per unit, +6.9% on replay. Both comparisons are
+directly against merge. They were not paired against each other.
+
+One remaining opportunity
+
+Use normalized keys with exact raw source checks on complete expression
+scans. Retain the original groups for witnesses. In the natural panel the
+15 affected dictionaries account for 180 of 576 single cells but about
+50% of the estimated merge CPU per unit and 53% on replay. I computed
+these shares with merge's baseline weights times its paired ratios. The
+other long-standing mixed and ordinary panels have stable raw spellings
+by construction. Their lack of exposure had obscured this opportunity.
+
+The unstable experiments use the scalar-only lean baseline. In compact,
+is_match rose 13.0% geometrically on natural-s, 6.9% on novel-s and 15.4%
+on language-s. Some individual cells more than doubled. With third the
+same groups changed by -1.6%, -0.1% and -2.7%. The three other single
+methods together saved 31.6%, 18.1% and 24.2% per unit respectively. The
+Korean subset saved 27.9% on those methods and its short witnesses still
+have two flagged increases. Batch non-witness results on natural-b and
+natural-ko-b saved 30.7% and 29.5% per unit. Novel separates operator
+from transform parity, language randomizes operator assignment, and
+their documents overlap earlier panels. These results support a mechanism
+based on avoiding a scan. Retain a separate exact-spelling check even
+on borrowed ASCII input, independent posting rows for equal normalized
+keys and distinct guards and counters. The port patch bypasses the
+uncounted uppercase-only shortcut on this route. A short witness may
+lose the old identity plan. Verify that case after integration.
+
+Mean extra build/drop CPU over lean was about 313, 60 and 240
+microseconds in natural, novel and language. On their equal mixes that
+would take roughly 72, 27 and 57 repeated queries respectively. For the
+three affected Korean dictionaries it was 1.15 ms, around 573 mixed
+queries or 5254 short queries. Payback is highly sensitive to API and
+length. These are estimates for the pilot. Do not add isolated speedups
+to predict the integrated build.
+
+Stopping criteria
+
+The conservative counted-retirement pilot does not earn an extra branch.
+For natural-*-counts I removed is_match and unstable raw sets (Greek,
+Russian and three Korean bands). Among the remaining 99 non-witness
+cells, no reduction cleared both drift screens and one increase did.
+The two lower flags on the original panels were witnesses. The estimated
+event reduction in the prior review did not predict elapsed savings.
+
+Reconsidering earlier rejections was warranted. Prefix and shared-view
+admission now rest on independent count order and on the caller's proof
+requirements. The same evidence does not rescue unfiltered scalar scans
+on unrelated input, unordered folded witnesses, or same-span projection
+shortcuts from archive/matcher-rethink. After the capped and remapped
+changes, check a single integrated worker against e5f9782 on the unchanged
+controls, count and identity cases, independent operator mixes, full and
+witness queries, and both direct and batch contracts. Recheck material
+losses with fresh processes and report them separately. In the twin pilot
+the larger flagged single deltas included independent-delete/find_all_into
+at roughly +7 microseconds and mixed-long-literal-2048/find_all_into at
+roughly +2.8 microseconds. Those observations alone do not justify new
+selectors. With correct outputs and no broad, reproducible regression on
+the final binary, I would close this round.
+

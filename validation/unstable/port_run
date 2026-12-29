@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eo pipefail
+. /workspace/scratch/continuum/unstable/baseenv
+cd "$D/port"
+taskset -c 1 cargo fmt -p matcher_rs
+git diff --check
+git diff -- DESIGN.md matcher_rs/src matcher_rs/tests > ../port.patch
+taskset -c 1 cargo fmt -p matcher_rs --check
+taskset -c 1 cargo test --locked -p matcher_rs --lib > ../qa/port-lib.log 2>&1
+taskset -c 1 cargo clippy --locked -p matcher_rs --all-features --lib --tests -- -D warnings > ../qa/port-clippy.log 2>&1

@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/continuum/plan/baseenv
+until [[ -f ../runs/hold-id-s-dispatch.done ]];do sleep 1;done
+../build veto
+CHECKS="fmt lib" ../qa veto
+../pairs veto-id veto-batch veto-check solo-id-q rules-id-q
+MS=2 ../measure veto solo-id-s solo-s rules-id-s
+CHECKS="full lint" ../qa veto

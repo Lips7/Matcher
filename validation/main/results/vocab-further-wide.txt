@@ -1,0 +1,12 @@
+
+vocab-further                    fix APIs      CPU     wall  low high
+single                            96  192  -21.83%  -22.77%  100    0
+single family head2048            24   48  -27.47%  -28.21%   30    0
+single family head256             24   48  -16.66%  -16.93%   24    0
+single family tail2048            24   48  -26.43%  -28.29%   24    0
+single family tail256             24   48  -16.02%  -16.84%   22    0
+single find                       96   96  -22.86%  -24.08%   52    0
+single length long                32   64  -19.03%  -19.77%   29    0
+single length medium              32   64  -23.70%  -25.26%   35    0
+single length short               32   64  -22.67%  -23.20%   36    0
+single match_ids_into             96   96  -20.78%  -21.45%   48    0

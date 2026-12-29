@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; B=$s/batchlab; . $s/tool-env
+label=$1;export CARGO_TARGET_DIR="$s/${2:-review-target}" CARGO_BUILD_JOBS=1
+shift 2
+for bench in "$@"; do
+cargo build --locked --profile bench -p matcher_rs --bench "$bench" --message-format=json-render-diagnostics >$B/$bench-$label.json
+cp "$(python3 -c 'import json,sys;print(next(r["executable"] for l in sys.stdin if (r:=json.loads(l)).get("executable") and r["target"]["name"]==sys.argv[1]))' "$bench" <$B/$bench-$label.json)" "$B/$bench-$label"
+done

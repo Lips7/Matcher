@@ -1,0 +1,21 @@
+up vocab-pilot-dual +39.56% +48.49% external/el-medium-head2048/find_all_into
+up vocab-pilot-dual +78.27% +79.98% external/ru-medium-head2048/find_all_into
+up vocab-pilot-dual +32.03% +32.33% external/ru-long-head2048/find_all_into
+up vocab-pilot-dual +28.05% +28.33% external/he-medium-head2048/find_all_into
+up vocab-pilot-dual +11.33% +11.52% external/he-short-tail256/is_match
+up vocab-pilot-dual +30.84% +30.64% external/ru-medium-head256/find_all_into
+up vocab-pilot-dual +11.79% +17.54% external/hi-long-tail256/find_all_into
+up vocab-pilot-dual +20.28% +20.43% external/he-medium-head256/find_all_into
+up vocab-pilot-dual +35.76% +35.90% external/el-long-head2048/find_all_into
+
+vocab-pilot-dual                 fix APIs      CPU     wall  low high
+single                            96  192   -1.24%   -1.22%   12    9
+single family head2048            24   48   +4.74%   +5.89%    0    5
+single family head256             24   48   -1.73%   -2.61%    5    2
+single family tail2048            24   48   +1.53%   +1.74%    1    0
+single family tail256             24   48   -8.95%   -9.26%    6    2
+single find_all_into              96   96   -4.44%   -3.97%   12    8
+single is_match                   96   96   +2.07%   +1.62%    0    1
+single length long                32   64   -5.01%   -5.41%    8    3
+single length medium              32   64   -0.13%   -0.19%    4    5
+single length short               32   64   +1.54%   +2.10%    0    1

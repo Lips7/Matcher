@@ -1,0 +1,25 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/unstable/tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 23s
+ff6409fe8855915012a927e570f9541ecb28a778292b4b51a763d7d9233520ed  /workspace/scratch/continuum/unstable/compact.bin
+compact fmt done
+taskset -c 1 cargo fmt --check -p matcher_rs
+compact lib done
+
+test result: ok. 246 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.48s
+
+natural-s compact 144 done
+single                            36  144  -23.54%  -23.61%  114   18
+novel-s compact 144 done
+single                            36  144  -12.03%  -12.16%   82   11
+language-s compact 72 done
+single                            18   72  -15.40%  -15.86%   57    9
+natural-ko-s compact 36 done
+single                             9   36  -33.50%  -33.58%   30    2
+natural-build compact 12 done
+build                             12   12  -42.53%  -44.40%   12    0
+novel-build compact 12 done
+build                             12   12  -28.38%  -29.07%    9    0
+language-build compact 6 done
+build                              6    6  -29.42%  -33.14%    6    0
+natural-ko-build compact 3 done
+build                              3    3  -60.77%  -61.56%    3    0

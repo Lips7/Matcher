@@ -1,0 +1,8 @@
+s=/workspace/scratch
+D=$s/continuum/unstable
+B=$s/batchlab
+M=$s/rethink/mine
+. $s/tool-env
+. $s/business-results/env
+export CARGO_TARGET_DIR=$D/target CARGO_BUILD_JOBS=1 PYTHONPATH=$D/tree/scripts/perf PYTHONDONTWRITEBYTECODE=1
+cd "$D/tree"

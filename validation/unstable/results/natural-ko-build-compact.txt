@@ -1,0 +1,8 @@
+
+natural-ko-build                 fix APIs      CPU     wall  low high
+build                              3    3  -60.77%  -61.56%    3    0
+build build                        3    3  -60.77%  -61.56%    3    0
+build family head2048              1    1  -44.86%  -45.00%    1    0
+build family tail2048              1    1  -65.41%  -65.99%    1    0
+build family tail512               1    1  -68.34%  -69.63%    1    0
+build length short                 3    3  -60.77%  -61.56%    3    0

@@ -1,0 +1,13 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/sv-medium-repeat/is_match	-0.22%	1.17%	4/8	+0.22%	5/8	1259.35	1251.29	1.00
+external/ro-long-guards/find_any	+3.14%	6.27%	3/8	-2.85%	3/8	17253.03	18265.93	1.00
+external/ro-short-repeat/find_any	+0.65%	1.89%	3/8	-0.64%	3/8	222.36	225.63	1.00
+external/sv-long-tail/find_any	-3.89%	2.14%	6/8	+5.73%	6/8	9203.32	9012.75	1.00
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/sv-medium-repeat/is_match	-11.05%	5.29%	7/8	+12.52%	7/8	1049.33	861.64	1.00
+external/ro-long-guards/find_any	-53.00%	4.61%	8/8	+113.95%	8/8	11969.36	5597.82	1.00
+external/ro-short-repeat/find_any	+2.26%	1.28%	2/8	-2.15%	2/8	217.99	222.00	1.00
+external/sv-long-tail/find_any	-54.06%	1.54%	8/8	+118.25%	8/8	13869.20	6379.04	1.00
+A/A p90 factors	CPU 1.0915	wall 1.0895
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	4	4	-33.77%	-33.88%	3	0	1

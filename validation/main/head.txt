@@ -1,0 +1,42 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+mixed expressions   single 144  576 -34.67% -35.15% -33.98% -34.49% -34.22% -34.64% 515   2  6.2% external/el-long-head2048
+mixed expressions   batch  144  576 -34.29% -34.88% -33.63% -34.23% -33.47% -34.18% 517   0  6.1% external/el-long-head2048
+mixed western       single  54  216  -7.95%  -7.77%  -2.81%  -2.47%  -5.00%  -4.78% 115   0 11.4% external/de-long-mixed
+mixed western       batch   18   54  +0.13%  -0.29%  -0.19%  -0.68%  -0.18%  -0.78%   1   0 13.4% external/de-long-mixed
+ordinary            single  72  288  -7.00%  -6.96%  -1.89%  -1.52%  -4.26%  -3.84% 141   0 10.0% external/de-long-exceptions
+literals            single  96  384 -25.93% -26.71% -29.51% -30.33% -30.88% -31.79% 217   2  6.5% external/el-long-head2048
+literals            batch   96  384 -25.86% -26.38% -30.22% -30.49% -31.21% -31.56% 215   1  5.9% external/ru-long-head2048
+literals            build   32   32 +28.56% +30.26% +23.45% +24.78% +23.45% +24.78%   0  16 16.6% external/el-short-tail2048
+other languages     single  45  180 -37.91% -38.98% -36.80% -38.24% -36.24% -37.59% 162   1  8.2% external/ka-long-rank512n1024
+other languages     batch   45  180 -36.44% -37.68% -33.74% -34.82% -33.37% -34.44% 166   2  8.7% external/ka-long-rank512n1024
+other languages     build   15   15 +53.97% +58.12% +57.94% +63.35% +57.94% +63.35%   0  11 15.7% external/hy-short-rank512n1024
+mixed scripts       single  48  192 -13.36% -13.83%  -9.21%  -8.96%  -9.80% -10.05%  96   0 10.8% external/ko-long-cross2048
+different script    single  48  192  -9.75% -10.88%  -1.73%  -1.73%  -2.93%  -2.84% 102   0 17.4% external/ko-long-away2048
+built-ins           single 104  416  -3.97%  -4.18%  -1.91%  -2.06%  -5.72%  -5.91%  42   3 38.4% mixed-rules/8192-t25-dense
+built-ins           batch  154  616  -3.10%  -3.05%  -2.06%  -2.00%  -1.70%  -1.63%  55  12 39.8% mixed-rules/8192-t25-dense
+ASCII no hits       single  27   54 -78.37% -80.66% -83.01% -85.39% -83.01% -85.39%  52   0  8.9% external/zh-long-head128
+case kept           single  33   33  -6.18%  -6.50%  -7.74%  -8.41%  -6.87%  -7.26%  12   1  6.1% external/el-short-case512
+case kept           batch   33   33  -6.01%  -6.03%  -7.64%  -7.65%  -6.46%  -6.46%  15   2  5.4% external/ru-short-case128
+new languages       single   6    6 -35.41% -38.77% -35.53% -39.67% -35.81% -40.21%   5   0 21.8% external/uk-short-rank512n1024
+new languages       batch    6    6 -35.93% -36.06% -35.23% -35.37% -35.23% -35.37%   5   0 19.8% external/hy-short-rank512n1024
+without dense       single 103  412  -4.01%  -4.22%  -4.23%  -4.47%  -7.13%  -7.34%  42   3  6.9% decisions/independent-delete
+without dense       batch  153  612  -3.13%  -3.07%  -4.00%  -3.89%  -1.87%  -1.80%  55  12  5.7% corpus-holdout/en-long-literal-32768
+
+Incremental, baseline d23bf91
+admit natural       single  60   60  -5.92%  -5.86%  -5.49%  -5.50%  -7.18%  -7.12%  17   4 12.1% external/ko-long-tail512
+admit natural       batch   60   60  -6.56%  -6.25%  -6.37%  -6.26%  -8.21%  -8.00%  16   5 12.1% external/ko-long-tail512
+admit novel         single  33   33  -5.81%  -5.98%  -7.28%  -7.18%  -6.64%  -6.56%   8   1  7.1% external/ru-short-case128
+admit novel         batch   33   33  -3.23%  -3.54%  -4.85%  -5.20%  -4.08%  -4.46%   7   0  7.6% external/ru-short-case512
+admit language      single   6    6  +0.58%  +0.30%  -0.85%  -1.21%  -0.69%  -1.02%   3   2 22.6% external/hy-short-rank0n192
+admit language      batch    6    6  +0.86%  +1.09%  -0.78%  -0.63%  -0.47%  -0.30%   3   2 22.2% external/uk-short-rank512n1024
+clean natural       single  60   60  -1.42%  -1.40%  -1.77%  -1.78%  -2.76%  -2.81%   6   9 13.3% external/ko-long-tail128
+clean natural       batch   60   60  -1.36%  -1.38%  -1.69%  -1.84%  -2.83%  -2.82%   5  11 13.8% external/ko-long-tail512
+clean novel         single  33   33  -0.97%  -1.00%  -0.51%  -0.55%  -0.70%  -0.71%   6   3  9.3% external/ru-short-case512
+clean novel         batch   33   33  -2.12%  -2.18%  -2.10%  -2.16%  -2.01%  -2.06%   8   1  9.6% external/ru-short-case128
+clean language      single   6    6  +1.83%  +1.76%  +1.53%  +1.45%  +1.46%  +1.38%   0   1 21.4% external/uk-short-rank512n1024
+clean language      batch    6    6  +1.79%  +1.79%  +1.47%  +1.47%  +1.37%  +1.37%   0   2 20.3% external/bg-short-rank0n192
+buffer unseen       single  30   60  -6.21%  -6.24%  -7.44%  -7.51%  -7.08%  -7.14%   4   0  9.3% external/ka-long-rank0n192
+buffer vocab        single  32   64  -0.72%  -1.00%  -1.23%  -1.71%  -1.25%  -1.68%   1   0  9.8% external/ru-long-head2048
+buffer tier         single  54  108  -2.64%  -2.39%  -3.47%  -3.22%  -3.51%  -3.00%   3   1  7.0% external/bg-long-dev3072
+buffer core         single  56  112  -0.26%  -0.33%  -0.99%  -1.20%  -0.78%  -0.86%   0   0 13.5% corpus-holdout/en-long-literal-32768
+buffer real         single  72  144  -0.10%  -0.02%  +1.19%  +1.37%  +0.39%  +0.55%   8   4  9.3% external/hi-common-long

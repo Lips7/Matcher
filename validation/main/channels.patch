@@ -1,0 +1,19 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 424c2e2..ecdd4f5 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -287,13 +287,7 @@ impl Index {
+             if text.len() < MIN_EVIDENCE_BYTES {
+                 return None;
+             }
+-        } else if text.len() < MIN_BLOCK_BYTES
+-            && (*max_len > text.len() / (2 * LANES)
+-                || dfa.patterns_len() <= text.len() / SHORT_LANES)
+-        {
+-            // The ordered scanner can retire in its first lane. Buffer
+-            // shorter inputs only when the dictionary exceeds that lane's
+-            // byte count and each block lane has two pattern widths.
++        } else if text.len() < MIN_BLOCK_BYTES && *max_len > text.len() / (2 * LANES) {
+             return None;
+         }
+         let bytes = match start.offset(text) {

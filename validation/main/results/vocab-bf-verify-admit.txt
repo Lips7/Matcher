@@ -1,0 +1,13 @@
+up vocab-bf-verify +9.86% +9.58% external/ru-short-tail256/batch_find
+
+vocab-bf-verify                  fix APIs      CPU     wall  low high
+batch                             96  192  -25.28%  -25.54%  108    1
+batch batch_find                  96   96  -25.36%  -25.87%   54    1
+batch batch_match_ids             96   96  -25.19%  -25.21%   54    0
+batch family head2048             24   48  -27.23%  -27.67%   30    0
+batch family head256              24   48  -21.99%  -21.96%   29    0
+batch family tail2048             24   48  -25.72%  -26.13%   24    0
+batch family tail256              24   48  -26.06%  -26.28%   25    1
+batch length long                 32   64  -25.31%  -25.79%   36    0
+batch length medium               32   64  -26.32%  -26.68%   35    0
+batch length short                32   64  -24.19%  -24.13%   37    1

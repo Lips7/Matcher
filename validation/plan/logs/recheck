@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/continuum/plan/baseenv
+while kill -0 985898 2>/dev/null; do sleep 2; done
+cd "$D/tree"
+for tag in dispatch veto; do
+ exe=$D/dispatch-extended
+ if [[ "$tag" == veto ]]; then
+   exe=$(sed -n 's,^ *Running tests/test_transformed_reference.rs (\(.*\))$,\1,p' "$D/qa-logs/veto-full.log")
+ fi
+ echo "$tag, $exe"
+ taskset -c 4 "$exe" --ignored shared_conditions_extended > "$D/qa-logs/$tag-extended.log" 2>&1
+ tail -4 "$D/qa-logs/$tag-extended.log"
+done
+while kill -0 1011572 2>/dev/null; do sleep 2; done
+for tag in dispatch veto; do
+ MS=5 PAIRS=3 ../measure "$tag" hold-repeat
+done

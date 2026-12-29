@@ -1,0 +1,44 @@
+up natural-messages-cleaned +11.22% +11.27% external/ar-short-head128/batch_is_match
+up natural-messages-cleaned +5.72% +4.95% external/el-short-head2048/batch_is_match
+up natural-messages-cleaned +4.47% +4.24% external/el-short-head2048/is_match
+up natural-messages-cleaned +5.53% +5.42% external/he-short-tail512/batch_is_match
+up natural-messages-cleaned +7.93% +7.92% external/hi-short-tail128/is_match
+up natural-messages-cleaned +5.62% +4.93% external/hi-short-tail512/is_match
+up natural-messages-cleaned +7.79% +7.61% external/ja-short-head128/is_match
+up natural-messages-cleaned +5.69% +5.71% external/ja-short-head2048/is_match
+up natural-messages-cleaned +5.29% +5.24% external/ja-short-head512/batch_is_match
+up natural-messages-cleaned +5.82% +5.66% external/ja-short-tail2048/batch_is_match
+up natural-messages-cleaned +11.75% +11.83% external/ja-short-tail2048/is_match
+up natural-messages-cleaned +11.66% +17.38% external/ja-short-tail512/batch_is_match
+up natural-messages-cleaned +5.03% +5.29% external/ko-medium-tail128/batch_is_match
+up natural-messages-cleaned +4.61% +4.63% external/ko-medium-tail128/is_match
+up natural-messages-cleaned +3.95% +3.84% external/zh-short-head128/batch_is_match
+up natural-messages-cleaned +6.43% +6.49% external/zh-short-head128/is_match
+up natural-messages-cleaned +5.54% +5.53% external/zh-short-head512/batch_is_match
+up natural-messages-cleaned +11.44% +11.31% external/zh-short-tail128/batch_is_match
+up natural-messages-cleaned +16.43% +16.62% external/zh-short-tail128/is_match
+up natural-messages-cleaned +16.04% +16.86% external/zh-short-tail512/batch_is_match
+
+natural-messages-cleaned         fix APIs      CPU     wall  low high
+batch                             60   60   -1.36%   -1.38%    5   11
+batch batch_is_match              60   60   -1.36%   -1.38%    5   11
+batch family head128              10   10   +2.43%   +2.31%    1    2
+batch family head2048             10   10   -2.60%   -2.79%    1    1
+batch family head512              10   10   +0.82%   +0.95%    0    2
+batch family tail128              10   10   +2.93%   +2.61%    0    2
+batch family tail2048             10   10   -7.50%   -6.39%    2    1
+batch family tail512              10   10   -3.81%   -4.58%    1    3
+batch length long                  6    6   -0.09%   -0.10%    1    0
+batch length medium                6    6   -0.24%   -0.22%    0    1
+batch length short                48   48   -1.66%   -1.68%    4   10
+single                            60   60   -1.42%   -1.40%    6    9
+single family head128             10   10   +1.39%   +1.39%    1    2
+single family head2048            10   10   -2.64%   -2.65%    1    2
+single family head512             10   10   +0.28%   -0.08%    1    0
+single family tail128             10   10   +2.18%   +2.20%    0    3
+single family tail2048            10   10   -5.32%   -4.70%    2    1
+single family tail512             10   10   -4.17%   -4.32%    1    1
+single is_match                   60   60   -1.42%   -1.40%    6    9
+single length long                 6    6   -1.38%   -1.29%    1    0
+single length medium               6    6   -0.75%   -1.05%    0    1
+single length short               48   48   -1.51%   -1.45%    5    8

@@ -1,0 +1,60 @@
+Independent scope review of e5f9782 through ed915d9
+
+I reviewed the source, tests and saved trials without running a build.
+I found no incorrect result or memory-safety blocker. I recommend keeping
+the changes with a bound on the number of original spellings per folded key.
+
+Correctness
+
+Admission requires exactly the raw and NORMALIZE groups and also checks
+original rule transforms. Neither scope can have a DELETE companion, and
+both own rules, so the merged dictionary cannot alias either input. A
+simplified third transform disqualifies the remap. Every fact is interned
+before remapping by scope, complete alternatives including guards, and
+threshold. Equal conditions can serve a positive and a veto, since each
+rule applies its own polarity at settlement. The failed merge revisits
+the same original edges in stable order, preserving existing owners and
+fact IDs. Additional fanout can change which required fact nominates
+a rule. Every positive remains required.
+
+The repository's 6,432 normalization keys have no empty output and no
+output containing another key. Projection maps an expansion back to its
+entire source scalar, including expansions with unchanged byte width.
+An exact raw substring must normalize to the whole search key, ruling out
+partial expansions. Raw guards inspect source neighbors, normalized guards
+inspect view neighbors, and borrowed ASCII folding preserves word classes.
+The barrier shortcut cannot apply when any raw spelling changes.
+
+The sorted rows keep postings and original spellings together. Both dense
+tables and XOR tries link all terminal IDs, including equal keys. These
+scans retain end order, and the prefix route stays disabled for remapping.
+Only a completely accepted row with every threshold equal to one can retire.
+Witnesses use the original groups. The separate-scope oracle is appropriate.
+
+Performance risk in ed915d9
+
+The existing fanout criterion measures original postings. Build guarded raw
+rules for all 4,096 case variants of abcdefghijkl plus a normalized guarded
+lowercase rule. Search 4,096 space-separated lowercase copies. A full scan
+can visit 16,777,216 terminal IDs even though there are only 4,096 exact
+raw hits. Rejected variants remain active. Declining a remap at eight
+distinct spellings per key bounds this new multiplier. I counted key
+collisions from the generated natural, language and novel rule sets using
+the repository map and harness parity. Among the 44 distinct dictionaries
+with changed raw spellings, maximum bucket sizes of one, two and three
+occurred in 7, 34 and 3 dictionaries respectively. This bound preserves
+the trial admissions.
+
+Decision
+
+The remap replaces the optional merged identity index and reuses the
+folded evaluator. Its marginal costs include sorting, a spare entry per
+original spelling and copies of changed words. Against lean the third
+pilot reduced geometric single-query CPU time by 26.7% in natural-s,
+20.3% in language-s and 8.5% in novel-hold-s. Short Korean witnesses and
+Greek short ID scans showed repeatable losses. Build/drop rose 28% on
+three Korean dictionaries. Results favor repeated full scans. The capped
+literal table saved 9.3% geometrically on tier-vs with no flagged increases,
+while the larger table had 27. Counted retirement yielded little evidence
+of savings. Given this evidence, I would check the collision fallback and
+integrated controls and close this round of general execution work.

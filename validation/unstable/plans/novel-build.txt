@@ -1,0 +1,12 @@
+external/ru-short-case24/build
+external/en-short-case24/build
+external/el-short-case128/build
+external/ru-short-case512/build
+external/ru-short-case128/build
+external/el-short-case512/build
+external/de-short-case128/build
+external/de-short-case512/build
+external/de-short-case24/build
+external/en-short-case512/build
+external/el-short-case24/build
+external/en-short-case128/build

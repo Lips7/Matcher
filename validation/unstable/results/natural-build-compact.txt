@@ -1,0 +1,11 @@
+
+natural-build                    fix APIs      CPU     wall  low high
+build                             12   12  -42.53%  -44.40%   12    0
+build build                       12   12  -42.53%  -44.40%   12    0
+build family head128               2    2  -36.25%  -36.38%    2    0
+build family head2048              2    2  -36.29%  -36.44%    2    0
+build family head512               2    2  -48.18%  -49.47%    2    0
+build family tail128               2    2  -51.54%  -54.93%    2    0
+build family tail2048              2    2  -47.37%  -52.08%    2    0
+build family tail512               2    2  -32.90%  -33.01%    2    0
+build length short                12   12  -42.53%  -44.40%   12    0

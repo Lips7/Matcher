@@ -1,0 +1,12 @@
+
+vocab-pilot                      fix APIs      CPU     wall  low high
+single                            96  192  -24.40%  -27.62%  107    0
+single family head2048            24   48  -27.52%  -31.15%   30    0
+single family head256             24   48  -20.19%  -22.18%   29    0
+single family tail2048            24   48  -24.82%  -28.82%   24    0
+single family tail256             24   48  -24.88%  -28.05%   24    0
+single find_all_into              96   96  -24.82%  -27.97%   54    0
+single is_match                   96   96  -23.98%  -27.28%   53    0
+single length long                32   64  -23.34%  -26.93%   36    0
+single length medium              32   64  -24.83%  -27.38%   35    0
+single length short               32   64  -25.02%  -28.56%   36    0

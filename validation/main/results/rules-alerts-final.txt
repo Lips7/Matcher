@@ -1,0 +1,7 @@
+
+rules-alerts                     fix APIs      CPU     wall  low high
+single                             2    2   +2.68%   +3.17%    0    0
+single family choices              2    2   +2.68%   +3.17%    0    0
+single find                        1    1   +6.84%   +8.36%    0    0
+single is_match                    1    1   -1.32%   -1.77%    0    0
+single length long                 2    2   +2.68%   +3.17%    0    0

@@ -1,0 +1,135 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 82b176c..20c0b0e 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -196,7 +196,14 @@ impl Group {
+             !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
+         let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
+             && crate::views::NORMALIZE_NONEMPTY
+-            && unguarded
++            && (unguarded
++                || (joint
++                    && pipeline == Transform::NORMALIZE
++                    && evidence.iter().all(|row| {
++                        row.iter().all(|target| {
++                            target.guard == UNCONDITIONAL || target.scope == super::Scope::Raw
++                        })
++                    })))
+             && literals.iter().all(|word| {
+                 !word.bytes().any(|b| b.is_ascii())
+                     && !crate::views::may_change(word, Transform::NORMALIZE.bits())
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 09e3732..70aac3b 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -80,7 +80,7 @@ pub(crate) struct Group {
+     pub(crate) ascii_folded: bool,
+     emoji_inert: bool,
+     pub(crate) stable_terms: bool,
+-    normalization_check: Option<u16>,
++    pub(crate) normalization_check: Option<u16>,
+     plan: GroupPlan,
+     dictionary: Arc<Dictionary>,
+ }
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ebed206..e9bdb83 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -227,8 +227,10 @@ impl Compiled {
+                 Projected::folded(input, &mut scratch.projection)
+             } else {
+                 let pipeline = if !input.is_ascii()
+-                    && !crate::views::may_change(input, group.pipeline.bits())
+-                {
++                    && !crate::views::may_change(
++                        input,
++                        group.normalization_check.unwrap_or(group.pipeline.bits()),
++                    ) {
+                     Transform::NONE
+                 } else {
+                     group.pipeline
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 079c1c2..63c8cf8 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1007,3 +1007,62 @@ fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
+         }
+     }
+ }
++
++#[test]
++fn joined_non_ascii_terms_ignore_ascii_replacements_only_with_raw_guards() {
++    let build = |scope| {
++        Matcher::builder()
++            .add_expression(1, P::NONE, r"\b見学\b~明日")
++            .add_expression(2, P::NORMALIZE, "見学{2,}")
++            .add_expression(3, scope, r"\b見学\b")
++            .build()
++            .unwrap()
++    };
++    let raw = build(P::NONE);
++    let both = build(P::NORMALIZE);
++    let group = raw.compiled.joint_fold().unwrap();
++    assert_eq!(group.search_pipeline("見学™Ａ，"), P::NONE);
++    assert_eq!(group.search_pipeline("⾒学"), P::NORMALIZE);
++    assert!(
++        both.compiled
++            .joint_fold()
++            .unwrap()
++            .normalization_check
++            .is_none()
++    );
++
++    // The trademark sign becomes two word characters. An original
++    // boundary before or after it need not survive normalization.
++    for n in [0, 121, 122, 123, 124, 126, 127, 128, 129, 4096] {
++        let pad = " ".repeat(n);
++        for (s, expected, guarded) in [
++            ("™見学", &[1, 3][..], &[1][..]),
++            ("見学™", &[1, 3], &[1]),
++            ("Ａ見学", &[], &[]),
++            ("見学，見学 明日", &[2, 3], &[2, 3]),
++            ("⾒学，⾒学", &[2], &[2, 3]),
++            ("見学，⾒学", &[1, 2, 3], &[1, 2, 3]),
++        ] {
++            let text = format!("{pad}{s}{pad}");
++            for (matcher, ids) in [(&raw, expected), (&both, guarded)] {
++                let hits = checked_positions(matcher, &text);
++                assert!(
++                    hits.iter().map(|h| h.id).eq(ids.iter().copied()),
++                    "{text:?}"
++                );
++                for hit in hits {
++                    assert_eq!(hit.start, n + if s.starts_with('™') { 3 } else { 0 });
++                    assert_eq!(
++                        hit.end,
++                        hit.start
++                            + if hit.id == 2 {
++                                "見学，見学".len()
++                            } else {
++                                "見学".len()
++                            }
++                    );
++                }
++            }
++        }
++    }
++}
+diff --git a/DESIGN.md b/DESIGN.md
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -99,6 +99,14 @@ in the corresponding text. The two scopes retain separate counters.
++When every spelling is stable under normalization and contains only
++non-ASCII characters, the compiler can ignore edits with nonempty ASCII
++output. Neither the edited scalar nor its replacement can participate in
++a spelling, and each separates the surrounding runs. The folded scanner
++can keep original offsets and check raw guards on the source. A guard in
++the transformed scope still needs the normalized neighbors, since even
++an ASCII replacement can change a word boundary.
++
+ On long, full scans, occurrences arrive in end order. For a fixed spelling
+ their starts advance in the same order, and projection preserves both orders.
+ A bitmap lets the scan skip projection and delivery after one occurrence
+ passes every subscriber's spelling and boundary checks at threshold one.
+ Each alternative remains independent. Counts still see every occurrence.
+ 

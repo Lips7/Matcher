@@ -1,0 +1,17 @@
+up natural-other +20.12% +34.18% external/ru-long-head128/find
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            90  360  -25.08%  -25.73%  258    1
+single family head128             15   60  -17.41%  -18.12%   32    1
+single family head2048            15   60  -30.77%  -30.70%   59    0
+single family head512             15   60  -26.47%  -27.57%   50    0
+single family tail128             15   60  -21.50%  -22.06%   30    0
+single family tail2048            15   60  -29.40%  -30.34%   48    0
+single family tail512             15   60  -24.12%  -24.75%   39    0
+single find                       90   90  -23.63%  -24.24%   62    1
+single find_all_into              90   90  -23.96%  -24.90%   64    0
+single is_match                   90   90  -29.21%  -29.99%   72    0
+single length long                30  120  -19.78%  -19.99%   66    1
+single length medium              30  120  -26.47%  -27.03%   92    0
+single length short               30  120  -28.71%  -29.82%  100    0
+single match_ids_into             90   90  -23.37%  -23.58%   60    0

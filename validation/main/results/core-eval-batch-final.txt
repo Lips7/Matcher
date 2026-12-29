@@ -1,0 +1,34 @@
+up core-eval-batch +8.18% +9.96% batch/raw-direct-long-late-32/batch_find_all
+up core-eval-batch +10.84% +10.86% batch/raw-direct-short-miss-512/batch_is_match
+up core-eval-batch +5.54% +5.60% varied/ascii-compound-2048/batch_find
+up core-eval-batch +9.52% +11.92% batch/ascii-outlier-32/batch_find
+up core-eval-batch +9.17% +8.98% varied/ascii-compound-32/batch_find
+up core-eval-batch +5.99% +6.02% corpus-dev/bank-compound/batch_find
+up core-eval-batch +10.45% +10.17% batch/ascii-boundary-512/batch_find
+up core-eval-batch +6.49% +6.29% batch/raw-direct-mixed-32/batch_find_all
+up core-eval-batch +15.77% +11.74% corpus-dev/zh-short-normalize/batch_is_match
+up core-eval-batch +11.07% +11.71% batch/ascii-grouped-512/batch_find
+up core-eval-batch +25.96% +36.22% varied-holdout/mixed-literal-32/batch_find_all
+up core-eval-batch +7.35% +7.48% mixed-rules/1024-t25-sparse/batch_find
+up core-eval-batch +6.20% +5.95% batch/normalize-ascii-short-32/batch_find_all
+up core-eval-batch +50.23% +64.35% varied-holdout/cyrillic-compound-32/batch_is_match
+up core-eval-batch +5.71% +5.95% corpus-holdout/mixed-short-literal-2048/batch_is_match
+up core-eval-batch +7.51% +8.16% batch/raw-direct-long-miss-32/batch_is_match
+up core-eval-batch +6.88% +7.03% corpus-dev/mixed-medium-literal-2048/batch_is_match
+up core-eval-batch +6.83% +6.81% corpus-dev/en-long-literal-128/batch_is_match
+up core-eval-batch +10.66% +10.74% batch/raw-direct-mixed-32/batch_match_ids
+up core-eval-batch +20.46% +20.60% batch/ascii-outlier-512/batch_find
+
+core-eval-batch                  fix APIs      CPU     wall  low high
+batch                            154  616   -2.96%   -2.90%   54   20
+batch batch_find                 154  154   -3.00%   -2.98%   15    8
+batch batch_find_all             154  154   -3.84%   -3.77%   18    4
+batch batch_is_match             154  154   -2.47%   -2.26%   12    7
+batch batch_match_ids            154  154   -2.53%   -2.59%    9    1
+batch suite batch                 50  200   -1.07%   -0.97%   14   10
+batch suite corpus-dev            21   84   +0.15%   +0.39%    1    4
+batch suite corpus-holdout        21   84   -0.34%   -0.28%    2    1
+batch suite decisions             10   40   -2.88%   -2.14%    3    0
+batch suite mixed-rules            4   16   +1.34%   +0.98%    0    1
+batch suite varied                24   96   -7.85%   -7.99%   17    2
+batch suite varied-holdout        24   96   -7.42%   -7.57%   17    2

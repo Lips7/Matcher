@@ -1,0 +1,1 @@
+taskset -c 4 cargo fmt --check -p matcher_rs

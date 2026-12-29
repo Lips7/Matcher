@@ -1,0 +1,16 @@
+up natural-xb +10.85% +10.88% external/ru-long-tail512/batch_is_match
+up natural-xb +9.84% +9.99% external/he-long-tail128/batch_find_all
+
+natural-xb                       fix APIs      CPU     wall  low high
+batch                             90  180  -25.31%  -26.15%  148    2
+batch batch_find_all              90   90  -24.55%  -25.53%   75    1
+batch batch_is_match              90   90  -26.06%  -26.77%   73    1
+batch family head128              15   30  -15.12%  -15.62%   18    0
+batch family head2048             15   30  -31.56%  -32.79%   30    0
+batch family head512              15   30  -26.03%  -26.91%   28    0
+batch family tail128              15   30  -19.35%  -20.32%   18    1
+batch family tail2048             15   30  -33.76%  -34.54%   29    0
+batch family tail512              15   30  -24.37%  -24.96%   25    1
+batch length long                 30   60  -22.34%  -23.13%   46    2
+batch length medium               30   60  -26.03%  -26.97%   50    0
+batch length short                30   60  -27.47%  -28.26%   52    0

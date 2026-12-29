@@ -1,0 +1,6 @@
+external/hi-long-tail512/find
+external/hi-long-head128/find
+external/hi-long-tail128/find
+external/hi-long-head2048/find
+external/hi-long-tail2048/find
+external/hi-long-head512/find

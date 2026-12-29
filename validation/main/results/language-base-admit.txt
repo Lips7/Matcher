@@ -1,0 +1,12 @@
+
+language-base                    fix APIs      CPU     wall  low high
+batch                              6    6  -35.93%  -36.06%    5    0
+batch batch_is_match               6    6  -35.93%  -36.06%    5    0
+batch family rank0n192             3    3  -14.59%  -14.59%    2    0
+batch family rank512n1024          3    3  -51.94%  -52.14%    3    0
+batch length short                 6    6  -35.93%  -36.06%    5    0
+single                             6    6  -35.41%  -38.77%    5    0
+single family rank0n192            3    3  -11.93%  -11.65%    2    0
+single family rank512n1024         3    3  -52.64%  -57.57%    3    0
+single is_match                    6    6  -35.41%  -38.77%    5    0
+single length short                6    6  -35.41%  -38.77%    5    0

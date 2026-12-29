@@ -1,0 +1,312 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 82b176c..e978528 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -196,7 +196,14 @@ impl Group {
+             !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
+         let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
+             && crate::views::NORMALIZE_NONEMPTY
+-            && unguarded
++            && (unguarded
++                || (joint
++                    && pipeline == Transform::NORMALIZE
++                    && evidence.iter().all(|row| {
++                        row.iter().all(|target| {
++                            target.guard == UNCONDITIONAL || target.scope == super::Scope::Raw
++                        })
++                    })))
+             && literals.iter().all(|word| {
+                 !word.bytes().any(|b| b.is_ascii())
+                     && !crate::views::may_change(word, Transform::NORMALIZE.bits())
+@@ -210,14 +217,27 @@ impl Group {
+             debug_assert!(group.rules.iter().map(|r| r.0).eq(rules.iter().copied()));
+             (Arc::clone(&group.dictionary), false)
+         } else {
+-            let (index, ascii_folded) = build_index(
+-                pipeline,
+-                &literals,
+-                &rules,
+-                rule_meta,
+-                literal_exists,
+-                joint,
+-            )?;
++            // Threshold-one alternatives take independent minima. For larger
++            // thresholds, end order must hold across all alternatives.
++            let independent = joint
++                && parsed.iter().all(|terms| {
++                    terms
++                        .iter()
++                        .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
++                });
++            let (index, ascii_folded) =
++                if independent && let Some(index) = Index::independent_prefix(&literals) {
++                    (index, false)
++                } else {
++                    build_index(
++                        pipeline,
++                        &literals,
++                        &rules,
++                        rule_meta,
++                        literal_exists,
++                        joint,
++                    )?
++                };
+             let dictionary = Arc::new(Dictionary {
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 09e3732..70aac3b 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -80,7 +80,7 @@ pub(crate) struct Group {
+     pub(crate) ascii_folded: bool,
+     emoji_inert: bool,
+     pub(crate) stable_terms: bool,
+-    normalization_check: Option<u16>,
++    pub(crate) normalization_check: Option<u16>,
+     plan: GroupPlan,
+     dictionary: Arc<Dictionary>,
+ }
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ebed206..e9bdb83 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -227,8 +227,10 @@ impl Compiled {
+                 Projected::folded(input, &mut scratch.projection)
+             } else {
+                 let pipeline = if !input.is_ascii()
+-                    && !crate::views::may_change(input, group.pipeline.bits())
+-                {
++                    && !crate::views::may_change(
++                        input,
++                        group.normalization_check.unwrap_or(group.pipeline.bits()),
++                    ) {
+                     Transform::NONE
+                 } else {
+                     group.pipeline
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index 1f2e961..c260664 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -117,6 +117,7 @@ impl Index {
+                     }
+                 }
+             }
++            Self::Prefix(p) => p.index.first(p.patterns(), text),
+             Self::Charwise(index) => index.earliest(text),
+             Self::Bytewise(index) => index.index.earliest(text),
+             Self::Literal { finder, .. } => finder
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index e1d8a04..98b1724 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -45,10 +45,27 @@ pub(crate) enum Index {
+         equal_width: bool,
+         max_len: usize,
+     },
++    Prefix(Box<InStartOrder>),
+     Charwise(Charwise),
+     Bytewise(Bytewise),
+ }
+ 
++pub(crate) struct InStartOrder {
++    index: Box<PrefixIndex>,
++    text: String,
++    ends: Vec<u32>,
++    max_len: usize,
++}
++
++impl InStartOrder {
++    fn patterns(&self) -> Patterns<'_> {
++        Patterns {
++            text: &self.text,
++            ends: &self.ends,
++        }
++    }
++}
++
+ pub(crate) struct DoubleArray<T, F = ()> {
+     index: T,
+     max_len: usize,
+@@ -97,6 +114,29 @@ impl Index {
+         Self::build_with(literals, probe, false, plan::select(literals))
+     }
+ 
++    // Prefix probes preserve end order for each individual spelling,
++    // which suffices when different spellings cannot share a counter.
++    pub(crate) fn independent_prefix(words: &[&str]) -> Option<Self> {
++        let index = PrefixIndex::build(words)?;
++        // PrefixIndex caps both cardinality and individual lengths.
++        let mut text = String::with_capacity(words.iter().map(|s| s.len()).sum());
++        let mut max_len = 0;
++        let ends = words
++            .iter()
++            .map(|word| {
++                text.push_str(word);
++                max_len = max_len.max(word.len());
++                text.len() as u32
++            })
++            .collect();
++        Some(Self::Prefix(Box::new(InStartOrder {
++            index,
++            text,
++            ends,
++            max_len,
++        })))
++    }
++
+     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
+         if !plan::ascii_fold_eligible(literals) {
+             return Ok(None);
+@@ -182,6 +222,7 @@ impl Index {
+                 let start = start.offset(text)?;
+                 index.find(text.as_bytes(), start).map(|hit| hit.pattern)
+             }
++            Self::Prefix(p) => p.index.first(p.patterns(), text).map(|hit| hit.pattern),
+             Self::Charwise(index) => index.first_pattern(text),
+             Self::Bytewise(index) => index.first_pattern(text),
+         }
+@@ -191,12 +232,14 @@ impl Index {
+         match self {
+             Self::Literal { finder, .. } => finder.needle().len(),
+             Self::Automaton { max_len, .. } => *max_len,
++            Self::Prefix(p) => p.max_len,
+             Self::Charwise(index) => index.max_pattern_len(),
+             Self::Bytewise(index) => index.max_pattern_len(),
+         }
+     }
+ 
+-    // Visits overlapping hits in nondecreasing end-byte order. Hits with
++    // Prefix probes only guarantee end order for each spelling.
++    // Other indexes visit overlapping hits in nondecreasing end-byte order. Hits with
+     // the same end may have different starts. Callers may stop the scan.
+     #[inline]
+     pub(crate) fn occurrences<B>(
+@@ -221,6 +264,7 @@ impl Index {
+                 };
+                 return index.occurrences(text.as_bytes(), start, |_| true, on_hit);
+             }
++            Self::Prefix(p) => return p.index.visit(p.patterns(), text, on_hit),
+             Self::Charwise(index) => return index.occurrences(text, on_hit),
+             Self::Bytewise(index) => return index.occurrences(text, on_hit),
+         }
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 079c1c2..3717d55 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1007,3 +1007,115 @@ fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
+         }
+     }
+ }
++
++#[test]
++fn joined_non_ascii_terms_ignore_ascii_replacements_only_with_raw_guards() {
++    let build = |scope| {
++        Matcher::builder()
++            .add_expression(1, P::NONE, r"\b見学\b~明日")
++            .add_expression(2, P::NORMALIZE, "見学{2,}")
++            .add_expression(3, scope, r"\b見学\b")
++            .build()
++            .unwrap()
++    };
++    let raw = build(P::NONE);
++    let both = build(P::NORMALIZE);
++    let group = raw.compiled.joint_fold().unwrap();
++    assert_eq!(group.search_pipeline("見学™Ａ，"), P::NONE);
++    assert_eq!(group.search_pipeline("⾒学"), P::NORMALIZE);
++    assert!(
++        both.compiled
++            .joint_fold()
++            .unwrap()
++            .normalization_check
++            .is_none()
++    );
++
++    // The trademark sign becomes two word characters. An original
++    // boundary before or after it need not survive normalization.
++    for n in [0, 121, 122, 123, 124, 126, 127, 128, 129, 4096] {
++        let pad = " ".repeat(n);
++        for (s, expected, guarded) in [
++            ("™見学", &[1, 3][..], &[1][..]),
++            ("見学™", &[1, 3], &[1]),
++            ("Ａ見学", &[], &[]),
++            ("見学，見学 明日", &[2, 3], &[2, 3]),
++            ("⾒学，⾒学", &[2], &[2, 3]),
++            ("見学，⾒学", &[1, 2, 3], &[1, 2, 3]),
++        ] {
++            let text = format!("{pad}{s}{pad}");
++            for (matcher, ids) in [(&raw, expected), (&both, guarded)] {
++                let hits = checked_positions(matcher, &text);
++                assert!(
++                    hits.iter().map(|h| h.id).eq(ids.iter().copied()),
++                    "{text:?}"
++                );
++                for hit in hits {
++                    assert_eq!(hit.start, n + if s.starts_with('™') { 3 } else { 0 });
++                    assert_eq!(
++                        hit.end,
++                        hit.start
++                            + if hit.id == 2 {
++                                "見学，見学".len()
++                            } else {
++                                "見学".len()
++                            }
++                    );
++                }
++            }
++        }
++    }
++}
++
++#[test]
++fn joint_prefix_probes_keep_independent_occurrences_and_counted_order() {
++    use crate::search::Index;
++
++    let build = |counted: &str| {
++        let mut builder = Matcher::builder()
++            .add_expression(1, P::NONE, r"\b見学\b~明日")
++            .add_expression(2, P::NORMALIZE, "見学{2,}")
++            .add_expression(3, P::NORMALIZE, "東京大学|京大&見学")
++            .add_expression(4, P::NONE, "東京大学|京大")
++            .add_expression(5, P::NORMALIZE, counted);
++        for i in 0..128 {
++            let ch = char::from_u32(0x4e00 + i).unwrap();
++            builder = builder.add_expression(100 + i, P::NONE, format!("{ch}山川"));
++        }
++        builder.build().unwrap()
++    };
++    let independent = build("東京大学{2,}");
++    let alternatives = build("東京大学|京大{2,}");
++    assert!(matches!(
++        independent.compiled.joint_fold().unwrap().index,
++        Index::Prefix(_)
++    ));
++    assert!(!matches!(
++        alternatives.compiled.joint_fold().unwrap().index,
++        Index::Prefix(_)
++    ));
++
++    for n in [0, 115, 119, 120, 121, 126, 127, 128, 129, 4096] {
++        let pad = " ".repeat(n);
++        let text = format!("{pad}東京大学 見学，⾒学 東京大学{pad}");
++        for m in [&independent, &alternatives] {
++            let hits = checked_positions(m, &text);
++            assert!(hits.iter().map(|h| h.id).eq([1, 2, 3, 4, 5]));
++            let terms = [
++                "東京大学 ".len().."東京大学 見学".len(),
++                "東京大学 ".len().."東京大学 見学，⾒学".len(),
++                0.."東京大学 見学".len(),
++                0.."東京大学".len(),
++                // 京大 ends before 東京大学 even though its start is later.
++                0..if std::ptr::eq(m, &independent) {
++                    "東京大学 見学，⾒学 東京大学".len()
++                } else {
++                    "東京大学".len()
++                },
++            ];
++            for (hit, expected) in hits.iter().zip(terms) {
++                assert_eq!(hit.range(), n + expected.start..n + expected.end);
++            }
++        }
++    }
++}

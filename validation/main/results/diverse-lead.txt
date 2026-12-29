@@ -1,0 +1,21 @@
+up diverse +11.74% +11.52% external/hi-medium-cross256/find
+up diverse +113.17% +114.10% external/hi-long-cross256/is_match
+up diverse +101.65% +104.26% external/hi-long-cross256/find
+up diverse +13.22% +13.29% external/he-medium-cross256/match_ids_into
+up diverse +21.36% +21.57% external/he-medium-cross256/find_all_into
+up diverse +37.45% +37.81% external/he-long-cross256/match_ids_into
+up diverse +20.22% +20.24% external/he-long-cross256/find_all_into
+up diverse +19.33% +19.35% external/ar-long-cross256/match_ids_into
+up diverse +8.67% +8.69% external/ru-long-cross256/match_ids_into
+
+diverse                          fix APIs      CPU     wall  low high
+single                            48  192  -11.18%  -11.53%   79    9
+single family cross2048           24   96  -16.21%  -16.48%   51    0
+single family cross256            24   96   -5.84%   -6.30%   28    9
+single find                       48   48  -13.06%  -14.46%   26    2
+single find_all_into              48   48   -8.52%   -8.94%   14    2
+single is_match                   48   48  -15.99%  -16.02%   26    1
+single length long                16   64   -6.93%   -7.19%   28    6
+single length medium              16   64  -13.41%  -13.77%   27    3
+single length short               16   64  -13.05%  -13.49%   24    0
+single match_ids_into             48   48   -6.85%   -6.36%   13    4

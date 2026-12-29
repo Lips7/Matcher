@@ -1,0 +1,8 @@
+varied/han-compound-2048/batch_is_match
+varied/cyrillic-compound-2048/batch_find_all
+varied/cyrillic-compound-2048/batch_find
+varied/han-compound-2048/batch_match_ids
+varied/han-compound-2048/batch_find_all
+varied/han-compound-2048/batch_find
+varied/cyrillic-compound-2048/batch_match_ids
+varied/cyrillic-compound-2048/batch_is_match

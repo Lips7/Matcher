@@ -1,0 +1,36 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2c..b55b804 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -494,14 +494,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         if self.filtered() && bytes.len() - start >= 16 {
+             let rest = &bytes[start..];
+             if !GENERAL
++                && !FIRST
+                 && rest.len() >= 128
+                 && self.max_pattern_len() <= rest.len() / 8
+                 && self.candidate(&rest[..8]).is_some()
+             {
+-                // Settle an early hit before touching distant cache lines.
+-                if FIRST && let Some((state, end)) = self.probe(&rest[..16]) {
+-                    return visit(state, start + end);
+-                }
+                 if self.common_candidates(rest) {
+                     return self.ordered(bytes, start, &mut visit);
+                 }
+diff --git a/matcher_rs/src/search/plan.rs b/matcher_rs/src/search/plan.rs
+index 96c0443..eca90a1 100644
+--- a/matcher_rs/src/search/plan.rs
++++ b/matcher_rs/src/search/plan.rs
+@@ -62,7 +62,10 @@ pub(super) fn select(literals: &[&str]) -> Plan {
+             return Plan::Charwise(Some(last));
+         }
+     }
+-    Plan::Auto
++    if !super::dense::common_tail(literals).is_empty() {
++        return Plan::Auto;
++    }
++    direct(literals, false, MAX_DFA_TRANSITION_BYTES).unwrap_or(Plan::Auto)
+ }
+ 
+ pub(super) fn ascii_fold_eligible(literals: &[&str]) -> bool {

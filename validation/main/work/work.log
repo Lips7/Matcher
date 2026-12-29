@@ -1,0 +1,14 @@
+external/zh-medium-head512/find_all_into rethink-direct done
+external/zh-medium-head512/find_all_into cont-twin done
+external/ar-short-head256/is_match rethink-direct done
+external/ar-short-head256/is_match cont-twin done
+external/fa-long-rank0n192/find_all_into rethink-direct done
+external/fa-long-rank0n192/find_all_into cont-twin done
+external/uk-medium-rank512n1024/match_ids_into rethink-direct done
+external/uk-medium-rank512n1024/match_ids_into cont-twin done
+external/de-short-topics/find_all_into rethink-direct done
+external/de-short-topics/find_all_into cont-twin done
+external/pt-long-mixed-small/find_all_into rethink-direct done
+external/pt-long-mixed-small/find_all_into cont-twin done
+external/en-short-choices/is_match rethink-direct done
+external/en-short-choices/is_match cont-twin done

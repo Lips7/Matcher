@@ -1,0 +1,146 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 82b176c..f7f37db 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -210,14 +210,27 @@ impl Group {
+             debug_assert!(group.rules.iter().map(|r| r.0).eq(rules.iter().copied()));
+             (Arc::clone(&group.dictionary), false)
+         } else {
+-            let (index, ascii_folded) = build_index(
+-                pipeline,
+-                &literals,
+-                &rules,
+-                rule_meta,
+-                literal_exists,
+-                joint,
+-            )?;
++            // Threshold-one alternatives take independent minima. For larger
++            // thresholds, end order must hold across all alternatives.
++            let independent = joint
++                && parsed.iter().all(|terms| {
++                    terms
++                        .iter()
++                        .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
++                });
++            let (index, ascii_folded) =
++                if independent && let Some(index) = Index::independent_prefix(&literals) {
++                    (index, false)
++                } else {
++                    build_index(
++                        pipeline,
++                        &literals,
++                        &rules,
++                        rule_meta,
++                        literal_exists,
++                        joint,
++                    )?
++                };
+             let dictionary = Arc::new(Dictionary {
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index 1f2e961..c260664 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -117,6 +117,7 @@ impl Index {
+                     }
+                 }
+             }
++            Self::Prefix(p) => p.index.first(p.patterns(), text),
+             Self::Charwise(index) => index.earliest(text),
+             Self::Bytewise(index) => index.index.earliest(text),
+             Self::Literal { finder, .. } => finder
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index e1d8a04..98b1724 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -45,10 +45,27 @@ pub(crate) enum Index {
+         equal_width: bool,
+         max_len: usize,
+     },
++    Prefix(Box<InStartOrder>),
+     Charwise(Charwise),
+     Bytewise(Bytewise),
+ }
+ 
++pub(crate) struct InStartOrder {
++    index: Box<PrefixIndex>,
++    text: String,
++    ends: Vec<u32>,
++    max_len: usize,
++}
++
++impl InStartOrder {
++    fn patterns(&self) -> Patterns<'_> {
++        Patterns {
++            text: &self.text,
++            ends: &self.ends,
++        }
++    }
++}
++
+ pub(crate) struct DoubleArray<T, F = ()> {
+     index: T,
+     max_len: usize,
+@@ -97,6 +114,29 @@ impl Index {
+         Self::build_with(literals, probe, false, plan::select(literals))
+     }
+ 
++    // Prefix probes preserve end order for each individual spelling,
++    // which suffices when different spellings cannot share a counter.
++    pub(crate) fn independent_prefix(words: &[&str]) -> Option<Self> {
++        let index = PrefixIndex::build(words)?;
++        // PrefixIndex caps both cardinality and individual lengths.
++        let mut text = String::with_capacity(words.iter().map(|s| s.len()).sum());
++        let mut max_len = 0;
++        let ends = words
++            .iter()
++            .map(|word| {
++                text.push_str(word);
++                max_len = max_len.max(word.len());
++                text.len() as u32
++            })
++            .collect();
++        Some(Self::Prefix(Box::new(InStartOrder {
++            index,
++            text,
++            ends,
++            max_len,
++        })))
++    }
++
+     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
+         if !plan::ascii_fold_eligible(literals) {
+             return Ok(None);
+@@ -182,6 +222,7 @@ impl Index {
+                 let start = start.offset(text)?;
+                 index.find(text.as_bytes(), start).map(|hit| hit.pattern)
+             }
++            Self::Prefix(p) => p.index.first(p.patterns(), text).map(|hit| hit.pattern),
+             Self::Charwise(index) => index.first_pattern(text),
+             Self::Bytewise(index) => index.first_pattern(text),
+         }
+@@ -191,12 +232,14 @@ impl Index {
+         match self {
+             Self::Literal { finder, .. } => finder.needle().len(),
+             Self::Automaton { max_len, .. } => *max_len,
++            Self::Prefix(p) => p.max_len,
+             Self::Charwise(index) => index.max_pattern_len(),
+             Self::Bytewise(index) => index.max_pattern_len(),
+         }
+     }
+ 
+-    // Visits overlapping hits in nondecreasing end-byte order. Hits with
++    // Prefix probes only guarantee end order for each spelling.
++    // Other indexes visit overlapping hits in nondecreasing end-byte order. Hits with
+     // the same end may have different starts. Callers may stop the scan.
+     #[inline]
+     pub(crate) fn occurrences<B>(
+@@ -221,6 +264,7 @@ impl Index {
+                 };
+                 return index.occurrences(text.as_bytes(), start, |_| true, on_hit);
+             }
++            Self::Prefix(p) => return p.index.visit(p.patterns(), text, on_hit),
+             Self::Charwise(index) => return index.occurrences(text, on_hit),
+             Self::Bytewise(index) => return index.occurrences(text, on_hit),
+         }

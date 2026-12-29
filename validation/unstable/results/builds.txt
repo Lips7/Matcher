@@ -1,0 +1,25 @@
+e5f97829404ed8042921be9eeb6d951ff307532a
+5913658e20596e569a3df2e7c0c21ef456be88fe716618a80f6e4c1032227151  profile-rethink-direct
+d4172ca716eb32eb1a69865d2afd0b5130a84080996af345c17d1d4d4411ac77  profile-cont-lean
+ef434e3b7ccb3a398cdf657344f8bd036117ac72a15eb99a7af19544770394ea  trial.bin
+1b25df4cdd197266a658e38f6c09b7b346b1ed7301930d45b8f2ffaa64d30ce2  merged.bin
+ff6409fe8855915012a927e570f9541ecb28a778292b4b51a763d7d9233520ed  compact.bin
+eadc5366dbb9ba4890e024e84ac0e68611b8ef21dea9cd1b1cbd0b082ff42709  third.bin
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.4
+   Compiling serde_core v1.0.230
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/unstable/tree/matcher_rs)
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling aho-corasick v1.1.5
+    Finished `bench` profile [optimized] target(s) in 1m 27s
+ef434e3b7ccb3a398cdf657344f8bd036117ac72a15eb99a7af19544770394ea  /workspace/scratch/continuum/unstable/trial.bin
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/unstable/tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 08s
+1b25df4cdd197266a658e38f6c09b7b346b1ed7301930d45b8f2ffaa64d30ce2  /workspace/scratch/continuum/unstable/merged.bin
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/unstable/tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 23s
+ff6409fe8855915012a927e570f9541ecb28a778292b4b51a763d7d9233520ed  /workspace/scratch/continuum/unstable/compact.bin
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/unstable/tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 11s
+eadc5366dbb9ba4890e024e84ac0e68611b8ef21dea9cd1b1cbd0b082ff42709  /workspace/scratch/continuum/unstable/third.bin

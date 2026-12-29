@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD d23bf91)
+HEAD is now at d23bf91 Bound verification fanout after merging spellings and preserve the separate plan
+[2026-12-29T10:42:55Z] arm SHA=d23bf910c837a6ff25b84d559850027f80c67f1f
+passed=116 failed=0 ignored=0
+[2026-12-29T10:44:44Z] wasm-simd SHA=d23bf910c837a6ff25b84d559850027f80c67f1f RUSTFLAGS=-C target-feature=+simd128
+passed=253 failed=0 ignored=1
+[2026-12-29T10:45:24Z] wasm-scalar SHA=d23bf910c837a6ff25b84d559850027f80c67f1f RUSTFLAGS=-C target-feature=-simd128
+passed=253 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for d23bf910c837a6ff25b84d559850027f80c67f1f; logs: /workspace/scratch/research/meter/logs/d23bf91

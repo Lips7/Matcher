@@ -1,0 +1,11 @@
+taskset -c 4 cargo clippy --locked -p matcher_rs --lib --tests --all-features -- -D warnings
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling serde_derive v1.0.230
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/plan/tree/matcher_rs)
+    Checking serde_json v1.0.157
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 36.99s

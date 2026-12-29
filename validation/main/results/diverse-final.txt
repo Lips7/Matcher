@@ -1,0 +1,13 @@
+up diverse +10.49% +10.51% external/el-short-cross256/find_all_into
+
+diverse                          fix APIs      CPU     wall  low high
+single                            48  192  -13.40%  -13.84%   99    1
+single family cross2048           24   96  -15.67%  -16.40%   54    0
+single family cross256            24   96  -11.08%  -11.19%   45    1
+single find                       48   48  -15.76%  -16.60%   30    0
+single find_all_into              48   48   -9.62%   -9.83%   18    1
+single is_match                   48   48  -17.52%  -17.54%   30    0
+single length long                16   64  -12.33%  -12.87%   34    0
+single length medium              16   64  -15.09%  -15.27%   34    0
+single length short               16   64  -12.77%  -13.36%   31    1
+single match_ids_into             48   48  -10.45%  -11.12%   21    0

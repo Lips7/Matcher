@@ -1,0 +1,18 @@
+up natural-control-s +9.35% +9.45% external/hi-short-tail128/is_match
+up natural-control-s +8.56% +8.16% external/hi-short-tail128/find
+up natural-control-s +6.26% +6.28% external/ar-short-tail128/is_match
+up natural-control-s +5.02% +5.28% external/hi-short-tail2048/is_match
+
+natural-control-s                fix APIs      CPU     wall  low high
+single                            33  132   +0.98%   +1.39%    1    4
+single family head128              6   24   +0.72%   +0.79%    0    0
+single family head2048             5   20   +0.53%   +0.55%    0    0
+single family head512              6   24   +0.65%   +1.04%    0    0
+single family tail128              6   24   +2.30%   +2.97%    0    3
+single family tail2048             5   20   +1.49%   +2.03%    0    1
+single family tail512              5   20   +0.05%   +0.82%    1    0
+single find                       33   33   +0.82%   +0.72%    0    1
+single find_all_into              33   33   -0.22%   +1.11%    1    0
+single is_match                   33   33   +1.54%   +1.92%    0    3
+single length short               33  132   +0.98%   +1.39%    1    4
+single match_ids_into             33   33   +1.78%   +1.80%    0    0

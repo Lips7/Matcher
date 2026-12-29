@@ -1,0 +1,35 @@
+up novel-s +18.03% +18.07% external/ru-long-case512/is_match
+up novel-s +53.83% +53.93% external/el-medium-case24/is_match
+up novel-s +36.60% +36.71% external/el-long-case512/is_match
+up novel-s +59.35% +65.75% external/de-medium-case512/is_match
+up novel-s +6.72% +6.91% external/de-medium-case24/is_match
+up novel-s +95.77% +96.01% external/el-long-case24/is_match
+up novel-s +6.92% +6.93% external/de-long-case512/match_ids_into
+up novel-s +20.27% +20.26% external/de-short-case128/is_match
+up novel-s +9.52% +9.55% external/ru-medium-case128/is_match
+up novel-s +18.70% +18.81% external/el-medium-case512/is_match
+up novel-s +85.45% +85.75% external/de-long-case128/is_match
+up novel-s +17.80% +17.92% external/en-medium-case512/is_match
+up novel-s +33.92% +35.18% external/en-medium-case128/is_match
+up novel-s +9.68% +8.19% external/de-short-case128/match_ids_into
+up novel-s +21.00% +22.57% external/de-short-case512/is_match
+up novel-s +55.25% +55.38% external/de-medium-case128/is_match
+up novel-s +18.62% +18.63% external/ru-long-case128/is_match
+up novel-s +7.92% +7.97% external/en-short-case128/is_match
+up novel-s +71.33% +71.62% external/de-long-case512/is_match
+up novel-s +7.23% +7.20% external/en-medium-case24/match_ids_into
+up novel-s +7.32% +7.19% external/de-medium-case128/match_ids_into
+up novel-s +47.48% +44.97% external/el-long-case128/is_match
+
+novel-s                          fix APIs      CPU     wall  low high
+single                            36  144  -10.34%  -10.37%   68   22
+single family case128             12   48  -17.93%  -17.93%   28   10
+single family case24              12   48   -4.71%   -4.73%   13    4
+single family case512             12   48   -7.85%   -7.91%   27    8
+single find                       36   36  -18.30%  -18.24%   21    0
+single find_all_into              36   36  -19.95%  -19.99%   24    0
+single is_match                   36   36  +13.23%  +13.28%    5   18
+single length long                12   48   -7.20%   -7.35%   22    8
+single length medium              12   48   -8.25%   -8.08%   19   10
+single length short               12   48  -15.36%  -15.46%   27    4
+single match_ids_into             36   36  -12.76%  -12.92%   18    4

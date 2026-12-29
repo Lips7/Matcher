@@ -1,0 +1,19 @@
+up unseen +68.21% +68.38% external/fa-long-rank0n192/match_ids_into
+up unseen +25.50% +25.54% external/fa-long-rank512n1024/match_ids_into
+up unseen +21.05% +23.46% external/ur-long-rank512n1024/find_all_into
+up unseen +23.89% +24.03% external/ur-long-rank512n1024/match_ids_into
+up unseen +45.25% +56.49% external/fa-long-rank0n192/find_all_into
+up unseen +26.50% +26.53% external/ur-long-rank0n192/find_all_into
+up unseen +26.98% +27.10% external/ur-long-rank0n192/match_ids_into
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180  -34.70%  -35.55%  153    7
+single family rank0n192           24   96  -25.30%  -25.82%   75    4
+single family rank512n1024        21   84  -44.00%  -45.12%   78    3
+single find                       45   45  -37.42%  -38.41%   42    0
+single find_all_into              45   45  -29.49%  -30.35%   32    3
+single is_match                   45   45  -40.66%  -41.46%   42    0
+single length long                15   60  -29.13%  -29.62%   44    7
+single length medium              15   60  -38.77%  -40.33%   54    0
+single length short               15   60  -35.84%  -36.25%   55    0
+single match_ids_into             45   45  -30.56%  -31.28%   37    4

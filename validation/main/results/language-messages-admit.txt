@@ -1,0 +1,16 @@
+up language-messages +39.38% +39.56% external/bg-short-rank0n192/batch_is_match
+up language-messages +46.35% +46.45% external/bg-short-rank0n192/is_match
+up language-messages +17.30% +18.86% external/uk-short-rank0n192/batch_is_match
+up language-messages +18.12% +18.17% external/uk-short-rank0n192/is_match
+
+language-messages                fix APIs      CPU     wall  low high
+batch                              6    6   +0.86%   +1.09%    3    2
+batch batch_is_match               6    6   +0.86%   +1.09%    3    2
+batch family rank0n192             3    3  +19.13%  +19.72%    0    2
+batch family rank512n1024          3    3  -14.61%  -14.65%    3    0
+batch length short                 6    6   +0.86%   +1.09%    3    2
+single                             6    6   +0.58%   +0.30%    3    2
+single family rank0n192            3    3  +20.24%  +19.90%    0    2
+single family rank512n1024         3    3  -15.87%  -16.10%    3    0
+single is_match                    6    6   +0.58%   +0.30%    3    2
+single length short                6    6   +0.58%   +0.30%    3    2

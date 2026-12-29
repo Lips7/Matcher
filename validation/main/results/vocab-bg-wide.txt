@@ -1,0 +1,13 @@
+up vocab-bg +13.75% +13.94% external/he-long-tail256/batch_find_all
+
+vocab-bg                         fix APIs      CPU     wall  low high
+batch                             96  192  -21.02%  -21.12%   99    1
+batch batch_find_all              96   96  -18.62%  -19.19%   48    1
+batch batch_is_match              96   96  -23.36%  -23.00%   51    0
+batch family head2048             24   48  -27.43%  -27.98%   30    0
+batch family head256              24   48  -17.67%  -17.43%   28    0
+batch family tail2048             24   48  -23.88%  -23.98%   22    0
+batch family tail256              24   48  -14.45%  -14.35%   19    1
+batch length long                 32   64  -17.80%  -18.58%   29    1
+batch length medium               32   64  -23.41%  -22.96%   36    0
+batch length short                32   64  -21.76%  -21.75%   34    0

@@ -1,0 +1,37 @@
+up tier-vs +34.91% +33.87% external/ru-medium-dev3072/find_all_into
+up tier-vs +37.95% +47.55% external/uk-medium-dev3072/match_ids_into
+up tier-vs +51.86% +46.93% external/el-medium-dev3072/match_ids_into
+up tier-vs +56.98% +111.36% external/uk-long-dev3072/match_ids_into
+up tier-vs +101.09% +221.54% external/el-long-dev3072/find_all_into
+up tier-vs +54.92% +52.97% external/el-medium-dev3072/find_all_into
+up tier-vs +18.98% +50.81% external/ru-long-dev1536/find_all_into
+up tier-vs +34.65% +45.21% external/ru-medium-dev768/match_ids_into
+up tier-vs +37.81% +66.98% external/bg-medium-dev1536/match_ids_into
+up tier-vs +46.89% +36.78% external/hy-long-dev3072/find_all_into
+up tier-vs +22.20% +63.49% external/uk-medium-dev1536/match_ids_into
+up tier-vs +46.26% +57.23% external/el-long-dev1536/match_ids_into
+up tier-vs +55.67% +84.14% external/bg-medium-dev3072/match_ids_into
+up tier-vs +48.13% +57.88% external/el-long-dev3072/match_ids_into
+up tier-vs +50.49% +103.27% external/hy-medium-dev3072/find_all_into
+up tier-vs +47.56% +52.75% external/bg-medium-dev768/find_all_into
+up tier-vs +32.89% +35.15% external/el-medium-dev1536/find_all_into
+up tier-vs +41.18% +56.43% external/bg-long-dev3072/find_all_into
+up tier-vs +31.17% +45.85% external/ru-long-dev3072/match_ids_into
+up tier-vs +49.02% +85.77% external/bg-medium-dev1536/find_all_into
+up tier-vs +31.36% +37.83% external/uk-medium-dev3072/find_all_into
+up tier-vs +25.86% +49.16% external/el-long-dev1536/find_all_into
+up tier-vs +70.31% +70.72% external/bg-medium-dev3072/find_all_into
+up tier-vs +24.44% +26.53% external/hy-medium-dev3072/match_ids_into
+up tier-vs +35.59% +79.30% external/el-medium-dev768/find_all_into
+up tier-vs +20.85% +29.45% external/he-long-dev3072/match_ids_into
+up tier-vs +98.22% +202.26% external/bg-long-dev3072/match_ids_into
+
+tier-vs                          fix APIs      CPU     wall  low high
+single                            54  108   +1.79%   +1.90%   17   27
+single family dev1536             18   36   +1.36%   +3.34%    6    7
+single family dev3072             18   36  +22.72%  +30.42%    3   17
+single family dev768              18   36  -15.23%  -21.49%    8    3
+single find_all_into              54   54   +1.91%   +2.58%   10   14
+single length long                27   54   -1.06%   -2.42%    9   11
+single length medium              27   54   +4.72%   +6.41%    8   16
+single match_ids_into             54   54   +1.66%   +1.22%    7   13

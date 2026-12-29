@@ -1,0 +1,24 @@
+normalization map 6432 keys, 0 deletions, 0 unstable replacements
+natural mixed fixtures 144 distinct rulesets 48 unstable 15
+  el changed 18 / 18 raw rule range 31 525 selected el-short-head128,el-short-tail128,el-short-head512,el-short-tail512,el-short-head2048,el-short-tail2048
+  ko changed 9 / 18 raw rule range 0 7 selected ko-short-tail512,ko-short-head2048,ko-short-tail2048
+  ru changed 18 / 18 raw rule range 7 270 selected ru-short-head128,ru-short-tail128,ru-short-head512,ru-short-tail512,ru-short-head2048,ru-short-tail2048
+alt mixed fixtures 81 distinct rulesets 27 unstable 0
+rules mixed fixtures 72 distinct rulesets 24 unstable 0
+hold mixed fixtures 18 distinct rulesets 6 unstable 0
+fresh mixed fixtures 18 distinct rulesets 6 unstable 0
+confirm mixed fixtures 18 distinct rulesets 6 unstable 0
+cross mixed fixtures 54 distinct rulesets 18 unstable 0
+variety mixed fixtures 84 distinct rulesets 12 unstable 0
+novel mixed fixtures 99 distinct rulesets 33 unstable 23
+  de changed 6 / 9 raw rule range 0 146 selected de-short-case128,de-short-case512
+  el changed 9 / 9 raw rule range 4 134 selected el-short-case24,el-short-case128,el-short-case512
+  en changed 6 / 9 raw rule range 0 41 selected en-short-case128,en-short-case512
+  es changed 6 / 9 raw rule range 0 35 selected es-short-case128,es-short-case512
+  fr changed 6 / 9 raw rule range 0 22 selected fr-short-case128,fr-short-case512
+  it changed 6 / 9 raw rule range 0 27 selected it-short-case128,it-short-case512
+  nl changed 6 / 9 raw rule range 0 41 selected nl-short-case128,nl-short-case512
+  pt changed 6 / 9 raw rule range 0 53 selected pt-short-case128,pt-short-case512
+  ro changed 6 / 9 raw rule range 0 26 selected ro-short-case128,ro-short-case512
+  ru changed 6 / 9 raw rule range 0 35 selected ru-short-case128,ru-short-case512
+  sv changed 6 / 9 raw rule range 0 13 selected sv-short-case128,sv-short-case512

@@ -1,0 +1,33 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/unstable/tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 08s
+1b25df4cdd197266a658e38f6c09b7b346b1ed7301930d45b8f2ffaa64d30ce2  /workspace/scratch/continuum/unstable/merged.bin
+merged fmt done
+taskset -c 1 cargo fmt --check -p matcher_rs
+merged lib done
+
+test result: ok. 246 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.21s
+
+natural-s lean-aa 144 done
+natural-s merged 144 done
+single                            36  144  -17.97%  -18.09%  102   35
+novel-s lean-aa 144 done
+novel-s merged 144 done
+single                            36  144  -10.34%  -10.37%   68   22
+natural-ko-s lean-aa 36 done
+natural-ko-s merged 36 done
+single                             9   36  -33.46%  -33.56%   33    1
+natural-b lean-aa 144 done
+natural-b merged 144 done
+batch                             36  144  -17.72%  -18.09%  104   33
+natural-build lean-aa 12 done
+natural-build merged 12 done
+build                             12   12  -39.55%  -40.78%   12    0
+natural-ko-build lean-aa 3 done
+natural-ko-build merged 3 done
+build                              3    3  -59.80%  -60.13%    3    0
+natural-ko-b lean-aa 36 done
+natural-ko-b merged 36 done
+batch                              9   36  -32.34%  -33.48%   33    1
+novel-build lean-aa 12 done
+novel-build merged 12 done
+build                             12   12  -29.09%  -29.56%    9    0

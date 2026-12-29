@@ -1,0 +1,6 @@
+
+solo-alerts                      fix APIs      CPU     wall  low high
+single                             1    1   -0.45%   -0.88%    0    0
+single family localized            1    1   -0.45%   -0.88%    0    0
+single is_match                    1    1   -0.45%   -0.88%    0    0
+single length long                 1    1   -0.45%   -0.88%    0    0

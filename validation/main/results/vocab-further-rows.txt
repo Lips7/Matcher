@@ -1,0 +1,13 @@
+up vocab-further +12.19% +12.33% external/he-short-head256/match_ids_into
+
+vocab-further                    fix APIs      CPU     wall  low high
+single                            96  192  -16.96%  -17.41%   99    1
+single family head2048            24   48  -19.29%  -20.53%   29    0
+single family head256             24   48  -15.11%  -14.71%   26    1
+single family tail2048            24   48  -17.91%  -18.44%   22    0
+single family tail256             24   48  -15.45%  -15.83%   22    0
+single find                       96   96  -20.45%  -21.16%   54    0
+single length long                32   64  -18.67%  -18.55%   35    0
+single length medium              32   64  -17.78%  -19.36%   33    0
+single length short               32   64  -14.36%  -14.23%   31    1
+single match_ids_into             96   96  -13.32%  -13.48%   45    1

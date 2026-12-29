@@ -1,0 +1,14 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling syn v3.0.10
+    Checking memchr v2.8.4
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.230
+   Compiling serde_derive v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/unstable/port/matcher_rs)
+    Checking itoa v1.0.19
+    Checking aho-corasick v1.1.5
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 38.20s

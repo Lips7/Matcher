@@ -1,0 +1,19 @@
+
+natural-second-pass              fix APIs      CPU     wall  low high
+batch                              2    2  -41.35%  -42.10%    2    0
+batch batch_is_match               2    2  -41.35%  -42.10%    2    0
+batch family tail2048              1    1  -41.06%  -39.83%    1    0
+batch family tail512               1    1  -41.64%  -44.27%    1    0
+batch length short                 2    2  -41.35%  -42.10%    2    0
+single                             8   10  -29.67%  -29.70%    8    0
+single family head2048             1    1  -12.93%  -13.28%    1    0
+single family head512              1    1  -27.24%  -27.01%    1    0
+single family tail128              3    5  -21.31%  -21.58%    3    0
+single family tail2048             2    2  -43.77%  -43.53%    2    0
+single family tail512              1    1  -38.64%  -38.73%    1    0
+single find                        1    1  -36.86%  -37.33%    1    0
+single find_all_into               1    1   +0.13%   -0.06%    0    0
+single is_match                    6    6  -34.29%  -34.46%    6    0
+single length long                 1    2   +1.08%   +0.98%    0    0
+single length short                7    8  -33.22%  -33.25%    8    0
+single match_ids_into              2    2  -13.84%  -13.71%    1    0

@@ -1,0 +1,46 @@
+panel vocab full dictionaries 32
+metric (bytes) | mean/median/max across dictionaries
+base            1254205    335711   5808421
+scalar           584970    242726   5808421
+admit            711344    358904   5808429
+base peak       1344161    358797   5992140
+scalar peak      656207    340646   5992140
+admit peak       787262    462192   5992140
+positive auxiliary heap deltas 9 449309 mean 312780 median 1086536 max
+vocab final build old/new/delta ns
+301284 374932 +73648
+Mean over query cells in ns and documents to amortize build delta
+all         3544.2    2501.1      70.6
+long        9491.6    6732.0      26.7
+medium       958.1     641.9     232.9
+short        182.8     129.5    1381.5
+vocab admit build old/new/delta ns
+336646 411422 +74777
+Mean over query cells in ns and documents to amortize build delta
+all         3811.1    2680.2      66.1
+long       10175.3    7204.6      25.2
+medium      1061.5     697.8     205.6
+short        196.6     138.2    1280.8
+panel unseen full dictionaries 15
+metric (bytes) | mean/median/max across dictionaries
+base             870718    359595   2500045
+scalar           225407    243938    342378
+admit            708779    334984   1965080
+base peak        923667    381235   2582723
+scalar peak      262159    312832    396288
+admit peak       756741    354188   2059400
+positive auxiliary heap deltas 10 725054 mean 506476 median 1649380 max
+unseen final build old/new/delta ns
+160536 250294 +89758
+Mean over query cells in ns and documents to amortize build delta
+all         3267.4    2129.2      78.9
+long        8563.1    5632.6      30.6
+medium      1024.4     615.4     219.5
+short        214.8     139.6    1194.2
+unseen admit build old/new/delta ns
+177422 303142 +125720
+Mean over query cells in ns and documents to amortize build delta
+all         3405.0    2161.5     101.1
+long        8862.6    5670.7      39.4
+medium      1123.8     659.0     270.5
+short        228.6     154.9    1706.6

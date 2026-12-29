@@ -1,0 +1,12 @@
+
+solo-s                           fix APIs      CPU     wall  low high
+single                            36   72   -8.18%   -8.11%   26    0
+single family choices              9   18   -7.22%   -7.25%    6    0
+single family exceptions           9   18   -8.53%   -8.31%    6    0
+single family localized            9   18   -8.81%   -9.10%    8    0
+single family topics               9   18   -8.16%   -7.77%    6    0
+single find                       36   36   -5.82%   -5.65%   12    0
+single find_all_into              36   36  -10.49%  -10.50%   14    0
+single length long                12   24   -1.13%   -1.32%    1    0
+single length medium              12   24   -5.61%   -5.57%    1    0
+single length short               12   24  -17.06%  -16.73%   24    0

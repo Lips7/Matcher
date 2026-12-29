@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+. /workspace/scratch/continuum/plan/baseenv
+v=$1
+mkdir -p ../qa-logs
+for check in ${CHECKS:-fmt lib full lint};do
+ case "$check" in
+    lib) args=(test --locked -p matcher_rs --lib);;
+    full) args=(test --locked -p matcher_rs --all-features);;
+    lint) args=(clippy --locked -p matcher_rs --lib --tests --all-features -- -D warnings);;
+    fmt) args=(fmt --check -p matcher_rs);;
+ esac
+ f=../qa-logs/$v-$check.log
+ echo "taskset -c 4 cargo ${args[*]}" > "$f"
+ taskset -c 4 cargo "${args[@]}" >>"$f" 2>&1 || { tail -35 "$f"; exit 1; }
+ echo "$v $check done"
+ tail -3 "$f"
+done

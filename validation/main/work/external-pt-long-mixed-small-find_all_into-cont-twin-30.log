@@ -1,0 +1,33 @@
+==1081579== Callgrind, a call-graph generating cache profiler
+==1081579== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1081579== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1081579== Command: /workspace/scratch/batchlab/profile-cont-twin external/pt-long-mixed-small find_all_into --paired
+==1081579== 
+--1081579-- warning: L3 cache found, using its data for the LL simulation.
+--1081579-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1081579-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1081579== For interactive control, run 'callgrind_control -h'.
+==1081579== 
+==1081579== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1081579== Collected : 105131987 34447830 9025437 13581 217910 48011 3715 3777 2573 15706994 435054 132089 655
+==1081579== 
+==1081579== I   refs:      105,131,987
+==1081579== I1  misses:         13,581
+==1081579== LLi misses:          3,715
+==1081579== I1  miss rate:        0.01%
+==1081579== LLi miss rate:        0.00%
+==1081579== 
+==1081579== D   refs:       43,473,267  (34,447,830 rd + 9,025,437 wr)
+==1081579== D1  misses:        265,921  (   217,910 rd +    48,011 wr)
+==1081579== LLd misses:          6,350  (     3,777 rd +     2,573 wr)
+==1081579== D1  miss rate:         0.6% (       0.6%   +       0.5%  )
+==1081579== LLd miss rate:         0.0% (       0.0%   +       0.0%  )
+==1081579== 
+==1081579== LL refs:           279,502  (   231,491 rd +    48,011 wr)
+==1081579== LL misses:          10,065  (     7,492 rd +     2,573 wr)
+==1081579== LL miss rate:          0.0% (       0.0%   +       0.0%  )
+==1081579== 
+==1081579== Branches:       15,839,083  (15,706,994 cond +   132,089 ind)
+==1081579== Mispredicts:       435,709  (   435,054 cond +       655 ind)
+==1081579== Mispred rate:          2.8% (       2.8%     +       0.5%   )
+totals: 105131987 34447830 9025437 13581 217910 48011 3715 3777 2573 15706994 435054 132089 655

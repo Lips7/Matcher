@@ -1,0 +1,25 @@
+#!/bin/bash
+set -eu
+. /workspace/scratch/continuum/plan/baseenv
+export PYTHONUNBUFFERED=1
+builtin=$MATCHER_BENCH_DATA
+for p in "$@";do
+ case $p in
+ veto*)export MATCHER_BENCH_DATA=$D/veto;;
+ solo*)export MATCHER_BENCH_DATA=$D/solo;;
+ rules*)export MATCHER_BENCH_DATA=$s/horizon/scope-log/ordinary;;
+ *)export MATCHER_BENCH_DATA=$builtin;;
+ esac
+ mapfile -t cells <"$D/plans/$p.txt"
+ for mode in vs-aliased-aa vs-veto;do
+   base=$D/dispatch.bin
+   bb=$D/veto.bin
+   if [[ $mode == vs-aliased-aa ]];then bb=$base;fi
+   f=$D/runs/$p-$mode
+   echo "4 $p $mode dispatch $bb ${MS:-3} ${BLOCKS:-4} ${PAIRS:-2}" >> "$D/results/labels"
+   taskset -c 4 python3 -B scripts/perf/native_pair.py "$base" "$bb" "$f.tsv" --cpu 4 --pairs "${PAIRS:-2}" --blocks "${BLOCKS:-4}" --ms "${MS:-3}" "${cells[@]}" > "$f.log"
+   echo "$p $mode ${#cells[@]} done"
+   touch "$f.done"
+ done
+ python3 -B scripts/perf/native_report.py "$D/runs/$p-vs-veto.tsv" --control "$D/runs/$p-vs-aliased-aa.tsv" >> "$D/results/pairs"
+done

@@ -1,0 +1,29 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/continuum/unstable/tree/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 1m 11s
+eadc5366dbb9ba4890e024e84ac0e68611b8ef21dea9cd1b1cbd0b082ff42709  /workspace/scratch/continuum/unstable/third.bin
+third fmt done
+taskset -c 1 cargo fmt --check -p matcher_rs
+third lib done
+
+test result: ok. 247 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.96s
+
+natural-s third 144 done
+single                            36  144  -26.70%  -27.02%  106    1
+novel-s third 144 done
+single                            36  144  -14.35%  -14.54%   70    3
+language-s third 72 done
+single                            18   72  -20.34%  -20.89%   54    0
+natural-ko-s third 36 done
+single                             9   36  -30.34%  -30.39%   27    2
+natural-build third 12 done
+build                             12   12   +6.57%   +6.51%    1    3
+novel-build third 12 done
+build                             12   12  +10.02%  +10.35%    2    3
+language-build third 6 done
+build                              6    6  +21.48%  +21.75%    0    6
+natural-ko-build third 3 done
+build                              3    3  +28.01%  +27.88%    0    3
+natural-b third 144 done
+batch                             36  144  -25.97%  -26.07%  107    0
+natural-ko-b third 36 done
+batch                              9   36  -28.63%  -28.75%   27    1

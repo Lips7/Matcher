@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+cpu=$1;shift
+for name in "$@";do
+  case $name in
+    natural) pp="natural-cjk natural-other natural-cjk-batch natural-other-batch";;
+    vocab) pp="vocab-pilot vocab-further vocab-bg-verify vocab-bf-verify";;
+    diverse) pp="diverse diverse-away";;
+    core) pp="core-eval core-eval-batch";;
+    unseen) pp="unseen unseen-batch";;
+    novel|language) pp=$name-base;;
+    rules) pp=rules-eval-verify;;
+    *) pp=$name-eval;;
+  esac
+  out=$name-second-pass
+  for p in $pp;do
+    until [[ -s "results/$p-admit.txt" ]] && grep -Eq '^(single |batch ) +[0-9]' "results/$p-admit.txt";do sleep 2;done
+  done
+  {
+    for p in $pp;do
+      for v in final peak admit;do
+        f=results/${p%-verify}-$v.txt
+        if [[ $v == admit ]];then f=results/$p-$v.txt;fi
+        if [[ -e $f ]];then awk '$1=="up"{print $NF}' "$f";fi
+      done
+    done
+    if [[ $name == natural ]];then cat plans/natural-original-alerts.txt;fi
+  }|LC_ALL=C sort -u >plans/$out.txt
+  if [[ -s plans/$out.txt ]];then
+    MS=6 BLOCKS=6 PAIRS=3 taskset -c "$cpu" ./measure "$cpu" admit "$out"
+  fi
+done

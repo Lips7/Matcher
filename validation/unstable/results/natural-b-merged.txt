@@ -1,0 +1,49 @@
+up natural-b +104.02% +104.19% external/el-long-head2048/batch_is_match
+up natural-b +52.32% +52.49% external/ru-long-tail2048/batch_is_match
+up natural-b +95.94% +96.30% external/el-medium-head2048/batch_is_match
+up natural-b +53.65% +54.81% external/ru-long-head512/batch_is_match
+up natural-b +105.32% +105.93% external/el-long-tail128/batch_match_ids
+up natural-b +21.30% +19.74% external/ru-long-head128/batch_find_all
+up natural-b +20.75% +24.82% external/el-medium-head128/batch_is_match
+up natural-b +48.38% +48.46% external/ru-long-head2048/batch_is_match
+up natural-b +51.38% +53.83% external/el-medium-tail128/batch_find_all
+up natural-b +50.57% +54.31% external/ru-long-tail128/batch_find_all
+up natural-b +112.35% +129.18% external/ru-long-tail128/batch_is_match
+up natural-b +57.81% +54.83% external/ru-medium-tail128/batch_is_match
+up natural-b +62.33% +62.55% external/el-medium-tail128/batch_match_ids
+up natural-b +86.33% +95.00% external/el-long-tail128/batch_find
+up natural-b +92.95% +100.93% external/el-medium-tail128/batch_is_match
+up natural-b +19.36% +19.33% external/el-long-head128/batch_is_match
+up natural-b +117.84% +118.24% external/el-long-head512/batch_is_match
+up natural-b +24.32% +22.24% external/ru-long-head128/batch_match_ids
+up natural-b +27.85% +28.10% external/ru-medium-tail128/batch_match_ids
+up natural-b +10.72% +10.86% external/el-long-head128/batch_find_all
+up natural-b +29.17% +29.17% external/ru-long-head128/batch_find
+up natural-b +12.88% +14.01% external/el-long-head128/batch_find
+up natural-b +48.91% +49.01% external/ru-medium-head2048/batch_is_match
+up natural-b +23.72% +23.92% external/ru-medium-tail128/batch_find_all
+up natural-b +46.86% +47.79% external/ru-medium-head512/batch_is_match
+up natural-b +102.10% +104.69% external/el-long-tail128/batch_find_all
+up natural-b +84.29% +89.25% external/ru-long-tail128/batch_match_ids
+up natural-b +18.24% +33.35% external/el-long-head128/batch_match_ids
+up natural-b +53.77% +59.27% external/ru-long-tail128/batch_find
+up natural-b +112.83% +116.93% external/el-long-tail128/batch_is_match
+up natural-b +75.42% +75.69% external/el-medium-head512/batch_is_match
+up natural-b +14.99% +15.24% external/el-short-head2048/batch_is_match
+up natural-b +60.66% +60.73% external/el-medium-tail128/batch_find
+
+natural-b                        fix APIs      CPU     wall  low high
+batch                             36  144  -17.72%  -18.09%  104   33
+batch batch_find                  36   36  -26.53%  -26.96%   30    5
+batch batch_find_all              36   36  -25.75%  -26.63%   30    6
+batch batch_is_match              36   36   +8.50%   +8.41%   14   16
+batch batch_match_ids             36   36  -22.55%  -22.51%   30    6
+batch family head128               6   24  -11.93%  -11.87%   14    8
+batch family head2048              6   24   -6.89%   -7.26%   18    5
+batch family head512               6   24  -11.30%  -11.11%   18    4
+batch family tail128               6   24  +23.23%  +24.79%    8   15
+batch family tail2048              6   24  -37.94%  -39.97%   22    1
+batch family tail512               6   24  -44.20%  -44.51%   24    0
+batch length long                 12   48   -3.14%   -2.77%   26   20
+batch length medium               12   48  -15.93%  -16.36%   34   12
+batch length short                12   48  -31.58%  -32.42%   44    1

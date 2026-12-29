@@ -1,0 +1,488 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 52c8bbb..4e09e4a 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -83,6 +83,13 @@ need no link array. Shared facts let separate groups and merged views contribute
+ without counting the same condition twice. The compiler selects
+ [existence and evaluation plans](matcher_rs/src/compiler/plan.rs) separately.
+ 
++A single expression group on the original text can send hits directly
++to the evaluator. The query checks local masks and anchor eligibility
++before taking this path. Position queries reset their ranges, while
++witness and ID queries reset their proof bits and nominations. Each
++view still starts its own counts. Joined scans also settle their view
++selection before the general projection loop.
++
+ For `is_match` and `find_any`, a rule with no veto can finish as soon as
+ its last fact arrives. A nomination with just one missing fact records
+ that fact and the rule in a small direct-mapped table. The query verifies
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 82b176c..dcb300a 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -98,7 +98,7 @@ impl Group {
+         };
+         // A local anchor plan settles counts, vetoes and positions itself.
+         // Direct-hit shortcuts and joined views still read shared targets.
+-        let joint = matches!(source.plan, EvaluationPlan::JointFold { .. });
++        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
+         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
+         let build_targets = !literal_exists
+             && reuse.is_none()
+@@ -219,6 +219,7 @@ impl Group {
+                 joint,
+             )?;
+             let dictionary = Arc::new(Dictionary {
++                early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+                 distinct_conditions,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 09e3732..152879e 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -98,6 +98,8 @@ pub(crate) struct Dictionary {
+     pub targets: Vec<Items<Evidence>>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
++    // A complete rule can settle early only when no veto can invalidate it.
++    pub early_witness: bool,
+     literal_count: usize,
+     posting_count: usize,
+     posting_offsets: Box<[usize]>,
+@@ -385,7 +387,7 @@ impl Compiled {
+         let mut groups = Vec::with_capacity(pipelines.len());
+         // Keep separate groups available until the combined index fits.
+         // They can stop delivering repeated terms to long subscriber lists.
+-        if let EvaluationPlan::JointFold { pipeline, .. } = evaluation_plan {
++        if let EvaluationPlan::JointFold(pipeline) = evaluation_plan {
+             let source = RuleInput {
+                 rules: &rules,
+                 parsed: &parsed,
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 4f4e015..14ea934 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -20,7 +20,7 @@ pub(super) enum EvaluationPlan {
+     IndependentLiterals,
+     Direct,
+     SingleVeto(Box<str>),
+-    JointFold { pipeline: Transform, early: bool },
++    JointFold(Transform),
+     General,
+ }
+ 
+@@ -137,10 +137,7 @@ impl EvaluationPlan {
+         } else if group_count == 2
+             && let Some(pipeline) = joint_fold(rules, parsed)
+         {
+-            EvaluationPlan::JointFold {
+-                pipeline,
+-                early: rules.iter().any(|r| !r.has_negative),
+-            }
++            EvaluationPlan::JointFold(pipeline)
+         } else if group_count == 1 && !has_vetoes {
+             EvaluationPlan::Direct
+         } else if let [rule] = rules
+@@ -235,15 +232,7 @@ impl Group {
+ impl Compiled {
+     #[inline]
+     pub(crate) fn joint_fold(&self) -> Option<&Group> {
+-        matches!(self.evaluation_plan, EvaluationPlan::JointFold { .. }).then(|| &self.groups[0])
+-    }
+-
+-    #[inline]
+-    pub(crate) fn joint_early(&self) -> bool {
+-        matches!(
+-            self.evaluation_plan,
+-            EvaluationPlan::JointFold { early: true, .. }
+-        )
++        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
+     }
+ 
+     #[inline]
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index d3d6d36..78f3249 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -122,15 +122,29 @@ impl Compiled {
+         scratch: &mut Scratch,
+         mut output: Option<&mut Vec<RuleId>>,
+     ) -> ControlFlow<usize> {
+-        scratch.start();
++        scratch.ids.clear();
+         let witness = output.is_none();
+         let goal = if witness { Goal::Witness } else { Goal::Ids };
+         if self.joined_proofs(text, scratch, goal)? {
+             return ControlFlow::Continue(());
+         }
+-        let veto = self.deferred_veto(text);
++        if let Some(group) = self.raw_expression() {
++            let veto = self.deferred_veto(text);
++            let result = self.expression_ids(group, text, text, scratch, witness, veto.is_some());
++            if result.is_break()
++                && let Some(needle) = veto
++            {
++                if super::contains_veto(text, needle) {
++                    scratch.ids.clear();
++                    return ControlFlow::Continue(());
++                }
++                if !witness {
++                    return ControlFlow::Continue(());
++                }
++            }
++            return result;
++        }
+         let rules = self.general_rules();
+-
+         let mut shared = (!self.shared_prefixes.is_empty())
+             .then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
+         let mask = shared.as_ref().map(crate::views::SharedViews::mask);
+@@ -189,20 +203,9 @@ impl Compiled {
+                     })
+                 }
+             } else {
+-                self.expression_ids(group, text, &view, scratch, witness, veto.is_some())
++                self.expression_ids(group, text, &view, scratch, witness, false)
+             };
+             scratch.projection.text.recycle(view);
+-            if result.is_break()
+-                && let Some(needle) = veto
+-            {
+-                if super::contains_veto(text, needle) {
+-                    scratch.ids.clear();
+-                    return ControlFlow::Continue(());
+-                }
+-                if !witness {
+-                    return ControlFlow::Continue(());
+-                }
+-            }
+             result?;
+         }
+         ControlFlow::Continue(())
+@@ -235,6 +238,9 @@ impl Compiled {
+         witness: bool,
+         defer_veto: bool,
+     ) -> ControlFlow<usize> {
++        // A later veto can invalidate any partial proof in this group.
++        // Use the buffered scan and check nominations at the end.
++        let witness = witness && group.early_witness;
+         // Presence ignores order and multiplicity. Only counts and guards
+         // require an ordered scan with endpoint information.
+         if group.presence_only && !defer_veto {
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 336e328..750560e 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -23,6 +23,18 @@ fn contains_veto(text: &str, needle: &str) -> bool {
+ }
+ 
+ impl Compiled {
++    // No projection, local anchor or alternative view competes with the
++    // expression scan. The ID path has already checked local rule masks.
++    fn raw_expression(&self) -> Option<&crate::compiler::Group> {
++        let [group] = self.groups.as_slice() else {
++            return None;
++        };
++        (group.pipeline == Transform::NONE
++            && !group.literal_only()
++            && group.local_anchors().is_none())
++        .then_some(group)
++    }
++
+     // A single fixed-width pattern arrives in source order. Its first
+     // occurrence and the one reaching the threshold delimit the proof.
+     fn raw_threshold(&self, text: &str) -> ControlFlow<Option<Match>> {
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ebed206..205e977 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -126,7 +126,7 @@ impl Compiled {
+             // With a veto on every rule we need all the evidence, even
+             // when the caller needs only one matching ID.
+             let goal = match goal {
+-                Goal::Witness if !self.joint_early() => Goal::Ids,
++                Goal::Witness if !group.early_witness => Goal::Ids,
+                 other => other,
+             };
+             if matches!(goal, Goal::Witness)
+@@ -560,38 +560,87 @@ impl Compiled {
+         scratch: &mut Scratch,
+         mut emit: impl FnMut(Match),
+     ) {
+-        let rules = self.general_rules();
+-        scratch.start();
+-        let veto = self.deferred_veto(text);
+-        let mut literal = None;
+-        let stage = self.shared_prefixes.projection_stage(text);
+-        let mut prefix = None;
+-        let mask = self.shared_prefixes.source_mask(text);
+-        // Even the first proof competes with every other view. Select
+-        // the same covering views as for all positions.
++        // Joined and raw scans have no competing views. Keep the shared
++        // projection setup and its buffers in the multi-view path.
++        scratch.ranges.clear();
+         let goal = if ALL { Goal::Positions } else { Goal::First };
+-        let rest = if !matches!(
++        if matches!(
+             self.joined_proofs(text, scratch, goal),
+             ControlFlow::Continue(false)
+         ) {
+-            &[][..]
+-        } else {
+-            self.remaining_groups(text, mask, false, |group, covers| {
+-                let view = PositionView::Full(Projected::compact_normalized(
+-                    group.pipeline,
+-                    text,
+-                    &mut scratch.projection,
+-                    covers,
+-                ));
+-                if view.text().is_empty() {
+-                    view.recycle(scratch);
+-                } else {
+-                    let result =
+-                        self.expression_positions(group, text, group.pipeline, view, scratch, None);
+-                    debug_assert!(result.is_continue());
++            if let Some(group) = self.raw_expression() {
++                let view = PositionView::Deferred(Cow::Borrowed(text));
++                if self
++                    .expression_positions(
++                        group,
++                        text,
++                        Transform::NONE,
++                        view,
++                        scratch,
++                        self.deferred_veto(text),
++                    )
++                    .is_break()
++                {
++                    return;
+                 }
+-            })
+-        };
++            } else {
++                self.visit_views::<ALL>(text, scratch, &mut emit);
++            }
++        }
++        let rules = self.general_rules();
++        for (fact, initial) in scratch.ranges.iter() {
++            'candidate: for id in self.facts.nominees(fact) {
++                let rule = &rules[id];
++                let mut anchor = initial.anchor;
++                let mut end = initial.end;
++                if rule.positive > 1 || rule.has_negative {
++                    let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
++                    for &term in &positive[1..] {
++                        let Some(proof) = scratch.ranges.get(term) else {
++                            continue 'candidate;
++                        };
++                        anchor = anchor.min(proof.anchor);
++                        end = end.max(proof.end);
++                    }
++                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
++                        continue;
++                    }
++                }
++                emit(Match {
++                    id: rule.id(),
++                    start: anchor.0,
++                    end: anchor.1.max(end),
++                });
++            }
++        }
++    }
++
++    fn visit_views<const ALL: bool>(
++        &self,
++        text: &str,
++        scratch: &mut Scratch,
++        mut emit: impl FnMut(Match),
++    ) {
++        let rules = self.general_rules();
++        let mut literal = None;
++        let stage = self.shared_prefixes.projection_stage(text);
++        let mut prefix = None;
++        let mask = self.shared_prefixes.source_mask(text);
++        let rest = self.remaining_groups(text, mask, false, |group, covers| {
++            let view = PositionView::Full(Projected::compact_normalized(
++                group.pipeline,
++                text,
++                &mut scratch.projection,
++                covers,
++            ));
++            if view.text().is_empty() {
++                view.recycle(scratch);
++            } else {
++                let result =
++                    self.expression_positions(group, text, group.pipeline, view, scratch, None);
++                debug_assert!(result.is_continue());
++            }
++        });
+         let mut groups = Self::active_groups(rest, text, mask).peekable();
+         let mut first_group = true;
+         while let Some(group) = groups.next() {
+@@ -707,37 +756,8 @@ impl Compiled {
+                 view.recycle(scratch);
+                 continue;
+             }
+-            if self
+-                .expression_positions(group, text, pipeline, view, scratch, veto)
+-                .is_break()
+-            {
+-                return;
+-            }
+-        }
+-        for (fact, initial) in scratch.ranges.iter() {
+-            'candidate: for id in self.facts.nominees(fact) {
+-                let rule = &rules[id];
+-                let mut anchor = initial.anchor;
+-                let mut end = initial.end;
+-                if rule.positive > 1 || rule.has_negative {
+-                    let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
+-                    for &term in &positive[1..] {
+-                        let Some(proof) = scratch.ranges.get(term) else {
+-                            continue 'candidate;
+-                        };
+-                        anchor = anchor.min(proof.anchor);
+-                        end = end.max(proof.end);
+-                    }
+-                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
+-                        continue;
+-                    }
+-                }
+-                emit(Match {
+-                    id: rule.id(),
+-                    start: anchor.0,
+-                    end: anchor.1.max(end),
+-                });
+-            }
++            let result = self.expression_positions(group, text, pipeline, view, scratch, None);
++            debug_assert!(result.is_continue());
+         }
+         if let Some((range, id)) = literal {
+             emit(Match {
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index ed215b4..287d4dd 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -189,12 +189,6 @@ impl Scratch {
+         Self::default()
+     }
+ 
+-    pub(super) fn start(&mut self) {
+-        self.ids.clear();
+-        self.ranges.clear();
+-        self.anchors.clear();
+-    }
+-
+     pub(super) fn begin_terms(&mut self, count: usize) -> u32 {
+         self.view_epoch = self.view_epoch.wrapping_add(1);
+         if self.view_epoch == 0 {
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 079c1c2..4006a84 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -783,9 +783,8 @@ fn joint_witness_requires_a_complete_scan_when_every_rule_has_a_veto() {
+     };
+     let veto = build(false);
+     let mixed = build(true);
+-    assert!(veto.compiled.joint_fold().is_some());
+-    assert!(!veto.compiled.joint_early());
+-    assert!(mixed.compiled.joint_early());
++    assert!(!veto.compiled.joint_fold().unwrap().early_witness);
++    assert!(mixed.compiled.joint_fold().unwrap().early_witness);
+     for len in [0, 128, 384, 4096, 8192] {
+         let prefix = format!("permit permit daß ok done {}", " ".repeat(len));
+         let docs = ["deny ＳＴＯＰ", "deny", "STOP"].map(|tail| format!("{prefix}{tail}"));
+@@ -1007,3 +1006,26 @@ fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
+         }
+     }
+ }
++
++#[test]
++fn raw_witness_waits_for_vetoes_even_after_count_and_boundary_hits() {
++    let matcher = Matcher::builder()
++        .add_expression(7, P::NONE, r"\bpermit\b{2,}~deny")
++        .add_expression(9, P::NONE, "dawn|sun~stop")
++        .build()
++        .unwrap();
++    let [group] = matcher.compiled.groups.as_slice() else {
++        panic!()
++    };
++    assert!(!group.early_witness);
++    for width in [128, 384, 4096, 8192] {
++        let start = format!("permit sun {}permit ", " ".repeat(width));
++        let docs = ["deny stop", "stop", "deny"].map(|s| format!("{start}{s}"));
++        let inputs = docs.each_ref().map(String::as_str);
++        assert_eq!(matcher.batch_find_any(&inputs), [None, Some(7), Some(9)]);
++        for (&input, expected) in inputs.iter().zip([None, Some(7), Some(9)]) {
++            assert_eq!(matcher.find_any(input), expected);
++            assert_eq!(matcher.is_match(input), expected.is_some());
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/query/scratch.rs b/matcher_rs/tests/unit/query/scratch.rs
+index 99b810e..855b2d1 100644
+--- a/matcher_rs/tests/unit/query/scratch.rs
++++ b/matcher_rs/tests/unit/query/scratch.rs
+@@ -299,3 +299,60 @@ fn a_displaced_witness_survives_in_the_final_nominations() {
+     assert_eq!(ids.matching_indices(c).collect::<Vec<_>>(), [i]);
+     assert_eq!(ids.notify(c, facts(j)[1], true).break_value(), Some(j));
+ }
++
++#[test]
++fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
++    use crate::{Matcher, Transform as T};
++    let matcher = Matcher::builder()
++        .add_expression(7, T::NONE, r"\bcat\b&dog~late")
++        .add_expression(3, T::NONE, "dog{2,}")
++        .add_expression(9, T::NONE, "dog|canine&cat")
++        .build()
++        .unwrap();
++    assert!(matcher.compiled.raw_expression().is_some());
++    for _ in 0..2 {
++        for (text, expected) in [
++            ("cat dog dog", vec![(3, 4, 11), (7, 0, 7), (9, 0, 7)]),
++            ("cat", vec![]),
++            ("catalog canine", vec![(9, 0, 14)]),
++            ("cat dog late", vec![(9, 0, 7)]),
++            ("dog dog", vec![(3, 0, 7)]),
++        ] {
++            let mut actual = matcher
++                .find_all(text)
++                .into_iter()
++                .map(|h| (h.id, h.start, h.end))
++                .collect::<Vec<_>>();
++            actual.sort_unstable();
++            assert_eq!(actual, expected, "{text}");
++            assert_eq!(matcher.is_match(text), !expected.is_empty());
++            assert_eq!(
++                matcher.find(text).map(|h| (h.start, h.end, h.id)),
++                expected
++                    .iter()
++                    .map(|&(id, start, end)| (start, end, id))
++                    .min()
++            );
++            let mut ids = matcher.match_ids(text);
++            ids.sort_unstable();
++            assert!(
++                ids.into_iter()
++                    .eq(expected.into_iter().map(|(id, _, _)| id))
++            );
++        }
++    }
++
++    let rule = Matcher::builder()
++        .add_expression(5, T::NONE, r"\bcat\b&dog~late")
++        .build()
++        .unwrap();
++    let clear = format!("cat dog {}", "x".repeat(4096));
++    let blocked = format!("{clear}late");
++    assert_eq!(rule.compiled.deferred_veto(&clear), Some("late"));
++    for text in [&blocked, &clear, &blocked] {
++        let allowed = !text.ends_with("late");
++        assert_eq!(rule.find_any(text), allowed.then_some(5));
++        assert_eq!(rule.find(text).map(|h| h.range()), allowed.then_some(0..7));
++        assert_eq!(rule.match_ids(text).len(), usize::from(allowed));
++    }
++}

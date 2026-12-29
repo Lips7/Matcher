@@ -1,0 +1,108 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 82b176c..d751593 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -192,8 +192,8 @@ impl Group {
+         let unguarded = by_literal
+             .iter()
+             .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
+-        let presence_only =
+-            !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
++        let uncounted = !literal_exists && segments.iter().all(|s| s.threshold == 1);
++        let presence_only = unguarded && uncounted;
+         let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
+             && crate::views::NORMALIZE_NONEMPTY
+             && unguarded
+@@ -223,6 +223,7 @@ impl Group {
+                 targets: evidence,
+                 distinct_conditions,
+                 presence_only,
++                uncounted,
+                 literal_count: literals.len(),
+                 posting_count,
+                 index,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 09e3732..fb0fca5 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -98,6 +98,7 @@ pub(crate) struct Dictionary {
+     pub targets: Vec<Items<Evidence>>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
++    pub uncounted: bool,
+     literal_count: usize,
+     posting_count: usize,
+     posting_offsets: Box<[usize]>,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ebed206..1afa050 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -140,6 +140,14 @@ impl Compiled {
+             if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
+                 return self.scan_folded::<true>(group, text, scratch, goal);
+             }
++            if group.ascii_folded
++                && group.uncounted
++                && (!matches!(goal, Goal::Witness)
++                    || text.len() <= 8 * crate::search::MAX_OVERLAP_PATTERN)
++                && crate::views::only_ascii_case_changes(text)
++            {
++                return self.uncounted_folded(group, text, scratch, goal);
++            }
+             return self.scan_folded::<false>(group, text, scratch, goal);
+         }
+         if matches!(goal, Goal::Witness) {
+@@ -154,6 +162,53 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // ASCII case folding changes neither offsets nor word boundaries.
++    // For a complete uncounted pass, we can use the same interval and
++    // boundary class for both scopes and update each proof immediately.
++    #[inline(never)]
++    fn uncounted_folded(
++        &self,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++        goal: Goal,
++    ) -> ControlFlow<usize, bool> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let witness = matches!(goal, Goal::Witness);
++        group.index.evidence(text, witness, |pattern, span| {
++            let mut capitals = None;
++            let mut class = None;
++            for target in &*group.targets[pattern] {
++                if target.scope == Scope::Raw
++                    && *capitals.get_or_insert_with(|| {
++                        text.as_bytes()[span.clone()]
++                            .iter()
++                            .any(u8::is_ascii_uppercase)
++                    })
++                {
++                    continue;
++                }
++                if target.guard != UNCONDITIONAL
++                    && target.guard & *class.get_or_insert_with(|| boundary::class(text, &span))
++                        == 0
++                {
++                    continue;
++                }
++                if positions {
++                    scratch
++                        .ranges
++                        .entry_or_default(target.fact)
++                        .add((span.start, span.end), span.end);
++                } else {
++                    scratch.ids.notify(self, target.fact, witness)?;
++                }
++            }
++            ControlFlow::Continue(())
++        })?;
++        ControlFlow::Continue(true)
++    }
++
+     // Before a non-ASCII normalization key the folded DFA sees all
+     // matches. Unguarded presence has no counts or source offsets to
+     // preserve, so an overlap can repeat a fact without changing its proof.

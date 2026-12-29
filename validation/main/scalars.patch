@@ -1,0 +1,18 @@
+diff --git a/matcher_rs/src/search/plan.rs b/matcher_rs/src/search/plan.rs
+index 96c0443..e4254cb 100644
+--- a/matcher_rs/src/search/plan.rs
++++ b/matcher_rs/src/search/plan.rs
+@@ -62,6 +62,13 @@ pub(super) fn select(literals: &[&str]) -> Plan {
+             return Plan::Charwise(Some(last));
+         }
+     }
++    if super::dense::common_tail(literals).is_empty()
++        && literals
++            .iter()
++            .all(|s| s.chars().all(|c| c as u32 <= 0xffff))
++    {
++        return Plan::Charwise(None);
++    }
+     Plan::Auto
+ }
+ 

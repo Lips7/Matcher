@@ -1,0 +1,13 @@
+up vocab-pilot +29.14% +77.37% external/ko-long-head256/find_all_into
+
+vocab-pilot                      fix APIs      CPU     wall  low high
+single                            96  192  -26.72%  -36.65%  108    1
+single family head2048            24   48  -30.89%  -42.12%   30    0
+single family head256             24   48  -23.69%  -32.40%   29    1
+single family tail2048            24   48  -27.05%  -37.98%   24    0
+single family tail256             24   48  -25.05%  -33.64%   25    0
+single find_all_into              96   96  -27.88%  -36.97%   54    1
+single is_match                   96   96  -25.55%  -36.34%   54    0
+single length long                32   64  -25.01%  -35.17%   38    1
+single length medium              32   64  -29.17%  -39.54%   37    0
+single length short               32   64  -25.92%  -35.15%   33    0

@@ -1,0 +1,449 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index c932515..2182be2 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -103,6 +103,13 @@ in the projection. The scanner verifies its source bytes before delivering
+ raw evidence, so a fold cannot invent a raw match. Guards use the neighbors
+ in the corresponding text. The two scopes retain separate counters.
+ 
++For raw spellings changed by nondeleting normalization, full scans can
++use the merged index budget for normalized keys. A hit must reproduce
++the raw spelling in its original source range. A partial expansion cannot
++pass because that exact source spelling produces only the matched bytes.
++Equal normalized keys retain separate postings and guards. Witnesses keep
++the independent groups. Only stable raw words use the uppercase shortcut.
++
+ When every spelling is stable under normalization and contains only
+ non-ASCII characters, the compiler can ignore edits with nonempty ASCII
+ output. Neither the edited scalar nor its replacement can participate in
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 5d5b5bd..47ba127 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -99,6 +99,7 @@ impl Group {
+         // A local anchor plan settles counts, vetoes and positions itself.
+         // Direct-hit shortcuts and joined views still read shared targets.
+         let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
++        let remap = joint && merge.is_some();
+         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
+         let build_targets = !literal_exists
+             && reuse.is_none()
+@@ -147,7 +148,8 @@ impl Group {
+                     Items::One(first)
+                 };
+                 let entries = &*targets;
+-                if chunk.len() >= super::SHARED_FACT_FANOUT
++                if !remap
++                    && chunk.len() >= super::SHARED_FACT_FANOUT
+                     && entries.iter().all(|e| e.guard == UNCONDITIONAL)
+                 {
+                     limits.push(entries.iter().map(|e| e.threshold).max().unwrap());
+@@ -222,28 +224,63 @@ impl Group {
+             // Threshold-one alternatives take independent minima. For larger
+             // thresholds, end order must hold across all alternatives.
+             let independent = joint
++                && !remap
+                 && parsed.iter().all(|terms| {
+                     terms
+                         .iter()
+                         .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
+                 });
+-            let (index, ascii_folded) =
+-                if independent && let Some(index) = Index::independent_prefix(&literals) {
+-                    (index, false)
++            let mut raw_words = Box::default();
++            let (index, ascii_folded) = if remap {
++                // Keep every posting row under its original fact. Two raw
++                // words with the same normalized key still need independent
++                // verification, counts and guards.
++                let mut rows = Vec::with_capacity(literals.len());
++                for (&word, targets) in literals.iter().zip(evidence.drain(..)) {
++                    let key = pipeline.apply(word);
++                    let raw = (key != word).then(|| Box::<str>::from(word));
++                    if raw.is_some() && targets.iter().any(|t| t.scope != super::Scope::Raw) {
++                        // Never fold the parser's output twice.
++                        return Err(MatcherError::AutomatonBuild {
++                            reason: "transformed keys are not stable".into(),
++                        });
++                    }
++                    rows.push((key, raw, targets));
++                }
++                rows.sort_by(|a, b| a.0.cmp(&b.0));
++                let keys: Vec<_> = rows.iter().map(|x| x.0.as_ref()).collect();
++                let (index, folded) = if !keys[0].as_bytes()[0].is_ascii()
++                    && let Some(dfa) = Index::small_dense(&keys)
++                {
++                    (dfa, false)
+                 } else {
+-                    build_index(
+-                        pipeline,
+-                        &literals,
+-                        &rules,
+-                        rule_meta,
+-                        literal_exists,
+-                        joint,
+-                    )?
++                    build_index(pipeline, &keys, &rules, rule_meta, literal_exists, joint)?
+                 };
++                raw_words = rows
++                    .into_iter()
++                    .map(|(_, raw, targets)| {
++                        evidence.push(targets);
++                        raw
++                    })
++                    .collect();
++                (index, folded)
++            } else if independent && let Some(index) = Index::independent_prefix(&literals) {
++                (index, false)
++            } else {
++                build_index(
++                    pipeline,
++                    &literals,
++                    &rules,
++                    rule_meta,
++                    literal_exists,
++                    joint,
++                )?
++            };
+             let dictionary = Arc::new(Dictionary {
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
++                raw_words,
+                 distinct_conditions,
+                 presence_only,
+                 uncounted,
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 8873802..8f12942 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -86,6 +86,7 @@ pub(super) enum InputPlan {
+     DeleteCovers(u64),
+     Separate,
+     Identity(Box<InputViews>),
++    Remapped(Box<Group>),
+     Filter(Box<Required>),
+ }
+ 
+@@ -295,6 +296,31 @@ impl InputPlan {
+         {
+             return Self::Separate;
+         }
++        // Keep the small independent groups for early witnesses. Spend
++        // the merged index budget on one normalized full scan instead.
++        if let [raw, normalized] = groups
++            && raw.pipeline == Transform::NONE
++            && normalized.pipeline == Transform::NORMALIZE
++            && crate::views::NORMALIZE_NONEMPTY
++            && super::plan::joint_fold::<true>(rules, parsed) == Some(Transform::NORMALIZE)
++        {
++            let remapped = super::RuleInput {
++                plan: &super::EvaluationPlan::JointFold(Transform::NORMALIZE),
++                ..*source
++            };
++            if let Ok((group, _)) = Group::build(
++                Transform::NORMALIZE,
++                (0..rules.len()).collect(),
++                &remapped,
++                false,
++                None,
++                layout,
++                Some(groups),
++            ) && super::plan::prefer_joint(&remapped, layout.max_fanout(), &group)
++            {
++                return Self::Remapped(Box::new(group));
++            }
++        }
+         let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
+         // The merged group indexes each rule once. It can serve an unchanged
+         // input or a compact view that preserves each subscriber's evidence.
+@@ -389,6 +415,13 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
+ }
+ 
+ impl Compiled {
++    pub(crate) fn remapped(&self) -> Option<&Group> {
++        match &self.input {
++            InputPlan::Remapped(group) => Some(group),
++            _ => None,
++        }
++    }
++
+     // A normalization pair can check ordinary coverage as it compacts.
+     // Extra scalar folds travel with the compact projection.
+     pub(crate) fn witness_index(&self, text: &str) -> Option<&Group> {
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 1d277ef..4246fe1 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -96,6 +96,7 @@ pub(crate) struct Dictionary {
+     pub rules: Vec<RuleIndex>,
+     pub index: Index,
+     pub targets: Vec<Items<Evidence>>,
++    pub raw_words: Box<[Option<Box<str>>]>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
+     pub uncounted: bool,
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 14ea934..d612ab9 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -89,7 +89,10 @@ pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize, group:
+     blocked == [true, true]
+ }
+ 
+-fn joint_fold(rules: &[CompiledRule], parsed: &[Parsed<'_>]) -> Option<Transform> {
++pub(super) fn joint_fold<const REMAP: bool>(
++    rules: &[CompiledRule],
++    parsed: &[Parsed<'_>],
++) -> Option<Transform> {
+     let pipeline = rules.iter().find(|r| !r.transform.is_empty())?.transform;
+     if pipeline.spaced()
+         || pipeline.contains(Transform::DELETE)
+@@ -98,30 +101,34 @@ fn joint_fold(rules: &[CompiledRule], parsed: &[Parsed<'_>]) -> Option<Transform
+         return None;
+     }
+ 
+-    // Only raw rules need a stability proof. The parser already transformed
+-    // the others, and Group::build indexes those bytes without another fold.
++    // A single joint group requires stable raw spellings. A remapped
++    // full scan can verify changed spellings against the original text.
+     // Bound the cost of raw verification even on long overlapping runs.
+     let (mut raw, mut transformed) = (false, false);
++    let mut unstable = false;
+     for (rule, terms) in rules.iter().zip(parsed) {
+         if rule.transform == pipeline {
+             transformed |= !crate::syntax::is_direct(terms);
+             continue;
+         }
+-        if rule.transform != Transform::NONE
+-            || terms
+-                .iter()
+-                .flat_map(|s| s.alternatives.iter())
+-                .any(|term| {
+-                    term.literal.len() > crate::search::MAX_OVERLAP_PATTERN
+-                        || crate::views::may_change(&term.literal, pipeline.bits())
+-                })
+-        {
++        if rule.transform != Transform::NONE {
+             return None;
+         }
++        for term in terms.iter().flat_map(|s| s.alternatives.iter()) {
++            if term.literal.len() > crate::search::MAX_OVERLAP_PATTERN {
++                return None;
++            }
++            if !unstable && crate::views::may_change(&term.literal, pipeline.bits()) {
++                if !REMAP {
++                    return None;
++                }
++                unstable = true;
++            }
++        }
+         raw |= !crate::syntax::is_direct(terms);
+     }
+     // A direct group can answer independently, often on its first hit.
+-    (raw && transformed).then_some(pipeline)
++    (raw && transformed && unstable == REMAP).then_some(pipeline)
+ }
+ 
+ impl EvaluationPlan {
+@@ -135,7 +142,7 @@ impl EvaluationPlan {
+         if literal_exists {
+             EvaluationPlan::Literals
+         } else if group_count == 2
+-            && let Some(pipeline) = joint_fold(rules, parsed)
++            && let Some(pipeline) = joint_fold::<false>(rules, parsed)
+         {
+             EvaluationPlan::JointFold(pipeline)
+         } else if group_count == 1 && !has_vetoes {
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 18ec5d8..7715a46 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -169,6 +169,13 @@ impl Compiled {
+             {
+                 return self.joined_views::<true>(group, text, scratch, goal);
+             }
++        } else if let Some(group) = self.remapped() {
++            // Only full scans use remapped spellings. Even unguarded
++            // ASCII hits require exact source checks.
++            if text.len() >= crate::search::MIN_BLOCK_BYTES {
++                return self.scan_folded::<true>(group, text, scratch, goal);
++            }
++            return self.scan_folded::<false>(group, text, scratch, goal);
+         } else if let Some(group) = self.joined_index(text) {
+             return self.joined_views::<false>(group, text, scratch, goal);
+         }
+@@ -324,10 +331,11 @@ impl Compiled {
+                 let mut complete = RETIRE;
+                 for target in &*group.targets[pattern] {
+                     let (haystack, range) = if target.scope == Scope::Raw {
+-                        // A folded index contains no uppercase ASCII.
+-                        // A borrowed raw hit is exact iff no source
+-                        // byte needed ASCII folding.
+-                        let changed = if matches!(view.text, Cow::Owned(_)) {
++                        // A matching raw spelling normalizes to the entire
++                        // key. A partial expansion would produce more bytes.
++                        let changed = if let Some(Some(raw)) = group.raw_words.get(pattern) {
++                            input[source.clone()] != **raw
++                        } else if matches!(view.text, Cow::Owned(_)) {
+                             input[source.clone()] != view.text[span.clone()]
+                         } else {
+                             group.ascii_folded
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 8a9bb3c..2035126 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -159,6 +159,13 @@ impl Index {
+         })))
+     }
+ 
++    // Keep lane scans available when two small expression dictionaries
++    // combine into a compact transition table. Bound the extra storage.
++    pub(crate) fn small_dense(words: &[&str]) -> Option<Self> {
++        let dfa = Dfa::with_budget(words, false, 1 << 20)?;
++        Some(Self::automaton(words, Backend::Dfa(Box::new(dfa))))
++    }
++
+     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
+         if !plan::ascii_fold_eligible(literals) {
+             return Ok(None);
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 2cf4a05..f5b6d47 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -544,6 +544,135 @@ fn joint_fold_rejects_unstable_raw_alternatives_and_vetoes() {
+     }
+ }
+ 
++#[test]
++fn remapped_keys_verify_raw_alternatives_and_vetoes() {
++    let raw = [
++        r"\bab\b|ＡＢ",
++        r"\bab\b~ＢＡＤ",
++        "a|B{2,}",
++        r"\bß\b",
++        "ß|ss{2,3}",
++        "A|a|Ａ{2,}",
++        "Ａ&ﬃ~ß",
++        "ＡＡ|Ａ{2,}",
++        r"\bЁлка\b",
++        "Σ|ς|σ{2,}",
++        "ﬃ|ffi~Ｂ",
++        "Ｆ|F{2,}",
++    ];
++    let normalized = [
++        r"\bffi\b",
++        r"\bss\b",
++        "ab~BAD",
++        "ёлка{2,}",
++        "σ|α{2,}",
++        "a~b",
++        "ss|s{2,3}",
++        "aa|a{2,}",
++    ];
++    let build = |a, b| {
++        let mut builder = Matcher::builder();
++        if a {
++            for (i, expr) in raw.into_iter().enumerate() {
++                builder = builder.add_expression(i as u32 * 2, P::NONE, expr);
++            }
++        }
++        if b {
++            for (i, expr) in normalized.into_iter().enumerate() {
++                builder = builder.add_expression(i as u32 * 2 + 1, P::NORMALIZE, expr);
++            }
++        }
++        builder.build().unwrap()
++    };
++    let both = build(true, true);
++    let exact = build(true, false);
++    let folded = build(false, true);
++    assert!(!both.compiled.remapped().unwrap().raw_words.is_empty());
++    for pad in [0, 63, 125, 127, 128, 255, 4096] {
++        for tail in [
++            "ＡＢ",
++            "ab ＢＡＤ",
++            "ab BAD",
++            "aB",
++            "ab",
++            "ＡＡＡ",
++            "ＡＡ A a",
++            "ﬃ ß",
++            "ffi ss",
++            "ßß",
++            "ßss",
++            "ssß",
++            "Ёлка ёлка",
++            "Σςσ",
++            "ﬃＢ",
++            "™ＡＢ",
++            "ＡＢ™",
++            "ＦFﬃ",
++            "Ａﬃ",
++            "👋Σﬃß",
++        ] {
++            let text = format!("{}{tail}{}", " ".repeat(pad), " ".repeat(300));
++            let mut expected = exact.find_all(&text);
++            expected.extend(folded.find_all(&text));
++            expected.sort_by_key(|h| h.id);
++            assert_eq!(checked_positions(&both, &text), expected, "{text:?}");
++            assert_eq!(both.batch_find(&[&text]), [both.find(&text)]);
++            let mut all = both.batch_find_all(&[&text]).pop().unwrap();
++            all.sort_by_key(|h| h.id);
++            assert_eq!(all, expected);
++        }
++    }
++}
++
++#[test]
++fn joint_fold_rejects_unstable_raw_terms_in_other_pipelines() {
++    for pipeline in [P::VARIANT, P::NORMALIZE | P::VARIANT] {
++        let m = Matcher::builder()
++            .add_expression(1, P::NONE, r"\b見\b")
++            .add_expression(2, pipeline, r"\b见\b")
++            .build()
++            .unwrap();
++        assert!(m.compiled.joint_fold().is_none());
++        assert!(m.compiled.remapped().is_none());
++    }
++}
++
++#[test]
++fn remapped_ascii_hits_need_exact_bytes_even_without_counts() {
++    for raw in ["Alpha|Ａlpha", r"\bAlpha\b|Ａlpha"] {
++        let m = Matcher::builder()
++            .add_expression(1, P::NONE, raw)
++            .add_expression(2, P::NORMALIZE, "ALPHA|Bravo")
++            .add_expression(3, P::NONE, "charlie~Delta")
++            .add_expression(4, P::NORMALIZE, "echo~foxtrot")
++            .build()
++            .unwrap();
++        let group = m.compiled.remapped().unwrap();
++        assert!(group.ascii_folded && group.uncounted);
++        assert_eq!(group.presence_only, raw == "Alpha|Ａlpha");
++        assert!(m.compiled.joint_fold().is_none());
++        for (text, ids) in [
++            ("alpha", &[2][..]),
++            ("ALPHA", &[2]),
++            ("Alpha", &[1, 2]),
++            ("Ａlpha", &[1, 2]),
++            ("charlie Delta", &[]),
++            ("charlie DELTA", &[3]),
++            ("charlie delta", &[3]),
++            ("Echo Foxtrot", &[]),
++        ] {
++            for padding in [0, 4096] {
++                let text = format!("{text}{}", " ".repeat(padding));
++                let hits = checked_positions(&m, &text);
++                assert!(
++                    hits.iter().map(|hit| hit.id).eq(ids.iter().copied()),
++                    "{text:?}"
++                );
++            }
++        }
++    }
++}
++
+ #[test]
+ fn joint_fold_preserves_counts_and_defers_guards_at_witness_cuts() {
+     let m = Matcher::builder()

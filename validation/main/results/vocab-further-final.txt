@@ -1,0 +1,13 @@
+up vocab-further +9.55% +9.56% external/ru-medium-tail256/find
+
+vocab-further                    fix APIs      CPU     wall  low high
+single                            96  192  -25.68%  -26.32%  107    1
+single family head2048            24   48  -27.47%  -27.68%   30    0
+single family head256             24   48  -22.71%  -23.06%   29    0
+single family tail2048            24   48  -25.20%  -25.92%   24    0
+single family tail256             24   48  -27.22%  -28.49%   24    1
+single find                       96   96  -25.41%  -25.85%   53    1
+single length long                32   64  -24.65%  -25.50%   35    0
+single length medium              32   64  -27.83%  -28.17%   36    1
+single length short               32   64  -24.51%  -25.25%   36    0
+single match_ids_into             96   96  -25.94%  -26.78%   54    0

@@ -1,0 +1,14 @@
+up natural-ko-b +11.89% +11.83% external/ko-short-tail512/batch_is_match
+
+natural-ko-b                     fix APIs      CPU     wall  low high
+batch                              9   36  -28.63%  -28.75%   27    1
+batch batch_find                   9    9  -37.77%  -38.04%    9    0
+batch batch_find_all               9    9  -36.99%  -37.11%    9    0
+batch batch_is_match               9    9   +3.43%   +3.36%    0    1
+batch batch_match_ids              9    9  -36.01%  -36.02%    9    0
+batch family head2048              3   12  -20.78%  -20.84%    9    0
+batch family tail2048              3   12  -32.07%  -32.32%    9    0
+batch family tail512               3   12  -32.44%  -32.49%    9    1
+batch length long                  3   12  -25.21%  -25.32%    9    0
+batch length medium                3   12  -31.33%  -31.49%    9    0
+batch length short                 3   12  -29.21%  -29.30%    9    1

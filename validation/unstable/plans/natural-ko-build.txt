@@ -1,0 +1,3 @@
+external/ko-short-head2048/build
+external/ko-short-tail512/build
+external/ko-short-tail2048/build

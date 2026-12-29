@@ -1,0 +1,67 @@
+up unseen +64.27% +64.36% external/bg-long-rank512n1024/is_match
+up unseen +17.38% +17.41% external/bg-long-rank0n192/is_match
+up unseen +27.96% +27.80% external/ta-medium-rank0n192/is_match
+up unseen +10.39% +10.40% external/ka-medium-rank512n1024/is_match
+up unseen +41.14% +40.25% external/hy-medium-rank512n1024/find
+up unseen +9.69% +10.57% external/ur-short-rank512n1024/find
+up unseen +50.90% +51.03% external/ka-medium-rank0n192/is_match
+up unseen +41.46% +41.19% external/hy-medium-rank0n192/is_match
+up unseen +22.07% +21.78% external/uk-medium-rank512n1024/find
+up unseen +15.90% +15.03% external/bg-medium-rank0n192/find
+up unseen +13.45% +17.26% external/fa-long-rank0n192/match_ids_into
+up unseen +63.23% +64.84% external/fa-medium-rank0n192/find
+up unseen +51.67% +56.79% external/ka-medium-rank0n192/find
+up unseen +39.49% +39.78% external/hy-medium-rank512n1024/is_match
+up unseen +15.97% +15.88% external/ta-medium-rank512n1024/find
+up unseen +35.45% +34.27% external/hy-long-rank512n1024/find
+up unseen +22.89% +23.08% external/fa-short-rank512n1024/find
+up unseen +50.99% +58.79% external/fa-short-rank0n192/find
+up unseen +63.27% +63.56% external/ka-long-rank0n192/find
+up unseen +40.27% +38.91% external/hy-long-rank512n1024/is_match
+up unseen +51.07% +59.14% external/hy-long-rank0n192/find
+up unseen +93.88% +94.07% external/ta-long-rank0n192/find
+up unseen +51.89% +52.03% external/bg-medium-rank512n1024/find
+up unseen +85.18% +85.42% external/ka-long-rank0n192/is_match
+up unseen +108.88% +109.31% external/ta-long-rank512n1024/is_match
+up unseen +42.98% +43.10% external/ka-long-rank512n1024/is_match
+up unseen +32.68% +32.79% external/mr-medium-rank0n192/find
+up unseen +16.54% +16.51% external/ta-medium-rank512n1024/is_match
+up unseen +50.45% +50.17% external/fa-medium-rank512n1024/find
+up unseen +23.58% +25.00% external/mr-medium-rank0n192/is_match
+up unseen +16.36% +16.63% external/uk-long-rank0n192/is_match
+up unseen +39.97% +39.99% external/ur-medium-rank512n1024/find
+up unseen +71.58% +71.64% external/ur-medium-rank0n192/find
+up unseen +19.78% +19.94% external/uk-medium-rank0n192/is_match
+up unseen +36.19% +36.68% external/uk-long-rank512n1024/is_match
+up unseen +73.32% +73.21% external/ur-long-rank0n192/find
+up unseen +76.71% +76.85% external/fa-long-rank512n1024/find
+up unseen +83.62% +83.61% external/fa-long-rank0n192/find
+up unseen +67.51% +67.63% external/bg-long-rank512n1024/find
+up unseen +87.92% +88.28% external/ta-long-rank512n1024/find
+up unseen +60.18% +61.20% external/ur-long-rank512n1024/find
+up unseen +54.75% +55.19% external/bg-medium-rank512n1024/is_match
+up unseen +22.10% +22.12% external/uk-medium-rank0n192/find
+up unseen +29.93% +29.62% external/uk-long-rank512n1024/find
+up unseen +36.90% +36.96% external/hy-long-rank0n192/is_match
+up unseen +53.61% +53.92% external/ur-short-rank0n192/find
+up unseen +20.02% +20.10% external/uk-long-rank0n192/find
+up unseen +37.12% +37.23% external/ka-long-rank512n1024/find
+up unseen +23.42% +23.64% external/uk-medium-rank512n1024/is_match
+up unseen +31.66% +31.73% external/ta-medium-rank0n192/find
+up unseen +54.75% +55.24% external/hy-medium-rank0n192/find
+up unseen +14.69% +14.72% external/ka-medium-rank512n1024/find
+up unseen +26.32% +26.53% external/bg-long-rank0n192/find
+up unseen +87.54% +87.21% external/ta-long-rank0n192/is_match
+up unseen +21.03% +23.63% external/ur-long-rank0n192/match_ids_into
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   -7.68%   -7.68%   82   55
+single family rank0n192           24   96   -4.28%   -4.16%   44   29
+single family rank512n1024        21   84  -11.42%  -11.55%   38   26
+single find                       45   45  +29.46%  +29.84%    2   33
+single find_all_into              45   45  -23.84%  -23.98%   31    0
+single is_match                   45   45   -2.88%   -2.94%   15   20
+single length long                15   60   -3.10%   -3.05%   28   26
+single length medium              15   60  -10.69%  -10.65%   32   25
+single length short               15   60   -9.08%   -9.17%   22    4
+single match_ids_into             45   45  -24.14%  -24.18%   34    2
