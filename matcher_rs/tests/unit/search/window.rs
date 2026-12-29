@@ -249,8 +249,7 @@ fn vector_witness_preserves_every_anchor_and_the_last_triple() {
     }
 }
 
-#[test]
-fn unicode_windows_resume_after_an_interior_anchor() {
+fn unicode_window_fixture() -> (Matcher, [&'static str; 17]) {
     let words = [
         "中国人民",
         "東京都市",
@@ -278,6 +277,42 @@ fn unicode_windows_resume_after_an_interior_anchor() {
         })
         .build()
         .unwrap();
+    (matcher, words)
+}
+
+#[test]
+fn unicode_batch_witnesses_cover_ascii_prefix_and_row_cutoffs() {
+    let (matcher, words) = unicode_window_fixture();
+    // Each positive row contains exactly one literal, so even arbitrary
+    // witnesses must agree with the ID selected by the row generator.
+    for len in [63, 64, 65, 127, 128, 129] {
+        let mut rows = vec!["a".repeat(len), String::new()];
+        let mut expected = vec![None, None];
+        for (id, word) in words.iter().enumerate() {
+            let last = len - word.len();
+            for start in [0, 15, 63, 64, last].map(|n| n.min(last)) {
+                rows.push(format!(
+                    "{}{word}{}",
+                    "a".repeat(start),
+                    "b".repeat(last - start)
+                ));
+                expected.push(Some(id as u32));
+            }
+        }
+        let texts: Vec<_> = rows.iter().map(String::as_str).collect();
+        assert_eq!(matcher.batch_find_any(&texts), expected);
+        assert!(
+            matcher
+                .batch_is_match(&texts)
+                .into_iter()
+                .eq(expected.iter().map(Option::is_some))
+        );
+    }
+}
+
+#[test]
+fn unicode_windows_resume_after_an_interior_anchor() {
+    let (matcher, words) = unicode_window_fixture();
     let rules = matcher.compiled.plain_rules().unwrap();
     let patterns = rules.patterns();
     let Some(windows) = rules.windows("中国人民", WindowGoal::Any) else {
