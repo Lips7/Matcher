@@ -1,0 +1,9 @@
+width methods cells ns VBMI/NEON AVX2 SSSE3/Wasm caseFamily
+short all 516 140166 20.52% 2.91% 1.94% 42.12%
+short complete 258 72740 19.00% 2.50% 1.65% 44.73%
+medium all 516 811248 15.79% 1.95% 1.43% 46.34%
+medium complete 258 479834 13.83% 1.61% 1.21% 49.11%
+long all 516 5749787 5.81% 3.28% 0.15% 36.81%
+long complete 258 4600382 4.73% 2.77% 0.12% 42.39%
+all all 1548 6701200 7.32% 3.11% 0.35% 38.07%
+all complete 774 5152956 5.78% 2.66% 0.24% 43.05%

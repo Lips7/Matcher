@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth
+sha256sum -c preregistered
+for grp in pilot ends;do
+  for p in held/plans/*.txt;do
+   f=$(basename "$p" .txt)
+   args=("$grp/runs/$f-aa.tsv")
+   if [[ $grp == pilot ]];then args+=("$grp/runs/$f-head10.tsv" "$grp/runs/$f-live10.tsv");else args+=("$grp/runs/$f-ends10.tsv");fi
+   for run in "${args[@]}";do until test -e "${run%.tsv}.done";do sleep 20;done;done
+   python3 -B held/verify.py --panel "$f" --pairs 3 --blocks 4 "${args[@]}"
+  done
+done

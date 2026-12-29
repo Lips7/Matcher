@@ -1,0 +1,87 @@
+panel	cell	event	joint9_per_pass	ends10_per_pass	delta
+natural-other	external/he-long-tail512/find_all_into	Ir	1472988.90	1473009.45	+20.55
+natural-other	external/he-long-tail512/find_all_into	Dr	248769.15	248772.50	+3.35
+natural-other	external/he-long-tail512/find_all_into	Dw	42232.00	42232.05	+0.05
+natural-other	external/he-long-tail512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	D1mr	10291.00	10283.05	-7.95
+natural-other	external/he-long-tail512/find_all_into	D1mw	338.00	335.85	-2.15
+natural-other	external/he-long-tail512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	DLmr	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	Bc	310769.60	310772.80	+3.20
+natural-other	external/he-long-tail512/find_all_into	Bcm	12952.40	12882.40	-70.00
+natural-other	external/he-long-tail512/find_all_into	Bi	19.00	19.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/is_match	Ir	857721.30	857719.15	-2.15
+natural-other	external/he-long-tail512/is_match	Dr	151010.85	151010.25	-0.60
+natural-other	external/he-long-tail512/is_match	Dw	33124.00	33124.00	+0.00
+natural-other	external/he-long-tail512/is_match	I1mr	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/is_match	D1mr	4842.05	4778.00	-64.05
+natural-other	external/he-long-tail512/is_match	D1mw	88.25	89.25	+1.00
+natural-other	external/he-long-tail512/is_match	ILmr	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/is_match	DLmr	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/is_match	DLmw	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/is_match	Bc	177081.70	177081.40	-0.30
+natural-other	external/he-long-tail512/is_match	Bcm	7406.20	7338.55	-67.65
+natural-other	external/he-long-tail512/is_match	Bi	172.00	172.00	+0.00
+natural-other	external/he-long-tail512/is_match	Bim	0.00	0.00	+0.00
+natural-other	external/ar-long-tail128/batch_find_all	Ir	1896543.05	1896535.40	-7.65
+natural-other	external/ar-long-tail128/batch_find_all	Dr	275614.50	275613.00	-1.50
+natural-other	external/ar-long-tail128/batch_find_all	Dw	23644.50	23644.50	+0.00
+natural-other	external/ar-long-tail128/batch_find_all	I1mr	29.30	69.45	+40.15
+natural-other	external/ar-long-tail128/batch_find_all	D1mr	4397.70	4243.80	-153.90
+natural-other	external/ar-long-tail128/batch_find_all	D1mw	120.35	107.95	-12.40
+natural-other	external/ar-long-tail128/batch_find_all	ILmr	0.00	0.00	+0.00
+natural-other	external/ar-long-tail128/batch_find_all	DLmr	0.05	0.05	+0.00
+natural-other	external/ar-long-tail128/batch_find_all	DLmw	1.25	1.25	+0.00
+natural-other	external/ar-long-tail128/batch_find_all	Bc	418205.85	418204.75	-1.10
+natural-other	external/ar-long-tail128/batch_find_all	Bcm	13738.70	13724.00	-14.70
+natural-other	external/ar-long-tail128/batch_find_all	Bi	128.70	128.70	+0.00
+natural-other	external/ar-long-tail128/batch_find_all	Bim	0.00	0.00	+0.00
+unseen	external/hy-short-rank512n1024/match_ids_into	Ir	153126.70	153112.15	-14.55
+unseen	external/hy-short-rank512n1024/match_ids_into	Dr	46845.05	46841.85	-3.20
+unseen	external/hy-short-rank512n1024/match_ids_into	Dw	11408.00	11408.00	+0.00
+unseen	external/hy-short-rank512n1024/match_ids_into	I1mr	0.00	0.00	+0.00
+unseen	external/hy-short-rank512n1024/match_ids_into	D1mr	1388.50	1390.25	+1.75
+unseen	external/hy-short-rank512n1024/match_ids_into	D1mw	5.85	7.25	+1.40
+unseen	external/hy-short-rank512n1024/match_ids_into	ILmr	0.00	0.00	+0.00
+unseen	external/hy-short-rank512n1024/match_ids_into	DLmr	-0.05	-0.05	+0.00
+unseen	external/hy-short-rank512n1024/match_ids_into	DLmw	0.00	0.00	+0.00
+unseen	external/hy-short-rank512n1024/match_ids_into	Bc	28306.50	28304.25	-2.25
+unseen	external/hy-short-rank512n1024/match_ids_into	Bcm	1243.40	1240.20	-3.20
+unseen	external/hy-short-rank512n1024/match_ids_into	Bi	544.00	544.00	+0.00
+unseen	external/hy-short-rank512n1024/match_ids_into	Bim	0.00	0.00	+0.00
+unseen	external/fa-long-rank512n1024/find_all_into	Ir	1439109.95	1439111.65	+1.70
+unseen	external/fa-long-rank512n1024/find_all_into	Dr	630803.70	630804.20	+0.50
+unseen	external/fa-long-rank512n1024/find_all_into	Dw	123767.00	123767.05	+0.05
+unseen	external/fa-long-rank512n1024/find_all_into	I1mr	0.00	0.00	+0.00
+unseen	external/fa-long-rank512n1024/find_all_into	D1mr	33062.20	33060.45	-1.75
+unseen	external/fa-long-rank512n1024/find_all_into	D1mw	1627.15	1619.65	-7.50
+unseen	external/fa-long-rank512n1024/find_all_into	ILmr	0.00	0.00	+0.00
+unseen	external/fa-long-rank512n1024/find_all_into	DLmr	-0.05	-0.05	+0.00
+unseen	external/fa-long-rank512n1024/find_all_into	DLmw	0.00	0.00	+0.00
+unseen	external/fa-long-rank512n1024/find_all_into	Bc	197308.80	197309.10	+0.30
+unseen	external/fa-long-rank512n1024/find_all_into	Bcm	9139.05	9141.40	+2.35
+unseen	external/fa-long-rank512n1024/find_all_into	Bi	6933.00	6933.00	+0.00
+unseen	external/fa-long-rank512n1024/find_all_into	Bim	0.00	0.00	+0.00
+proofs_equal=5 all_cells_reps=10,30
+proof	natural-other	external/ar-long-tail128/batch_find_all	on-ends10	10	24 5bf9f83f7b914e69
+proof	natural-other	external/ar-long-tail128/batch_find_all	on-ends10	30	24 5bf9f83f7b914e69
+proof	natural-other	external/ar-long-tail128/batch_find_all	on-joint9	10	24 5bf9f83f7b914e69
+proof	natural-other	external/ar-long-tail128/batch_find_all	on-joint9	30	24 5bf9f83f7b914e69
+proof	natural-other	external/he-long-tail512/find_all_into	on-ends10	10	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/find_all_into	on-ends10	30	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/find_all_into	on-joint9	10	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/find_all_into	on-joint9	30	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/is_match	on-ends10	10	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/is_match	on-ends10	30	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/is_match	on-joint9	10	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/is_match	on-joint9	30	18 e9d1a07b188f342b
+proof	unseen	external/fa-long-rank512n1024/find_all_into	on-ends10	10	24 21e77e215846b75f
+proof	unseen	external/fa-long-rank512n1024/find_all_into	on-ends10	30	24 21e77e215846b75f
+proof	unseen	external/fa-long-rank512n1024/find_all_into	on-joint9	10	24 21e77e215846b75f
+proof	unseen	external/fa-long-rank512n1024/find_all_into	on-joint9	30	24 21e77e215846b75f
+proof	unseen	external/hy-short-rank512n1024/match_ids_into	on-ends10	10	97 89b03d56efb89015
+proof	unseen	external/hy-short-rank512n1024/match_ids_into	on-ends10	30	97 89b03d56efb89015
+proof	unseen	external/hy-short-rank512n1024/match_ids_into	on-joint9	10	97 89b03d56efb89015
+proof	unseen	external/hy-short-rank512n1024/match_ids_into	on-joint9	30	97 89b03d56efb89015

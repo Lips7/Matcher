@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth/statebench
+export MS=3 PAIRS=2 BLOCKS=4
+id=$1
+case "$id" in
+0) groups='novel-hold-s language-s';;
+1) groups='novel-hold-b language-b';;
+2) groups='novel-s novel-b';;
+3) groups='natural-other natural-other-batch';;
+4) groups='natural-cjk natural-cjk-batch';;
+esac
+grep -q '307 passed; 0 failed' ../state-test.log
+./measure "$id" state10 $groups
+touch "state-$id.done"

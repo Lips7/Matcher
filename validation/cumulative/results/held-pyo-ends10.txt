@@ -1,0 +1,24 @@
+
+held-pyo                         fix APIs      CPU     wall  low high
+batch                              5   20  -37.28%  -44.79%    6    0
+batch batch_find                   5    5  -68.33%  -77.90%    4    0
+batch batch_find_all               5    5  -21.06%  -22.07%    0    0
+batch batch_is_match               5    5  -19.15%  -26.85%    0    0
+batch batch_match_ids              5    5  -23.44%  -26.24%    2    0
+batch family control64             1    4  -34.00%  -37.32%    1    0
+batch family mix128                1    4  -48.48%  -57.60%    2    0
+batch family mix16                 1    4  -34.71%  -45.94%    2    0
+batch family mix64                 1    4  -48.01%  -54.31%    1    0
+batch family raw64                 1    4  -15.90%  -21.87%    0    0
+batch length pyo                   5   20  -37.28%  -44.79%    6    0
+single                             5   20  -35.82%  -38.13%    5    0
+single family control64            1    4  -33.08%  -37.11%    1    0
+single family mix128               1    4  -47.62%  -52.27%    2    0
+single family mix16                1    4  -32.20%  -34.78%    1    0
+single family mix64                1    4  -43.90%  -44.07%    1    0
+single family raw64                1    4  -18.30%  -17.20%    0    0
+single find                        5    5  -68.06%  -72.72%    4    0
+single find_all_into               5    5  -18.54%  -16.62%    0    0
+single is_match                    5    5  -16.62%  -13.22%    0    0
+single length pyo                  5   20  -35.82%  -38.13%    5    0
+single match_ids_into              5    5  -21.77%  -25.79%    1    0

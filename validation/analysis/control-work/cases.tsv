@@ -1,0 +1,5 @@
+natural-other	external/he-long-tail512/find_all_into
+natural-other	external/he-long-tail512/is_match
+natural-other	external/ar-long-tail128/batch_find_all
+unseen	external/hy-short-rank512n1024/match_ids_into
+unseen	external/fa-long-rank512n1024/find_all_into

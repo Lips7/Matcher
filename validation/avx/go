@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth/avx
+export MS=3 PAIRS=2 BLOCKS=4
+id=$1
+case "$id" in
+0) groups='held-git fresh-eval vector-first';;
+1) groups='held-gtk confirm-eval vector-all';;
+2) groups='held-vim outside-first';;
+3) groups='held-pyo hold-eval';;
+4) groups='held-jni outside-all';;
+esac
+until test -e "../pilot/live-$id.done";do sleep 16;done
+./measure "$id" avxends10 $groups
+touch "avx-$id.done"

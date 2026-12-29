@@ -1,0 +1,172 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..29ffcbca 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -428,15 +428,12 @@ impl Compiled {
+                 })?;
+                 return ControlFlow::Continue(true);
+             }
+-            let record = |pattern: usize, span: Range<usize>| {
+-                if RETIRE && scratch.patterns.contains(pattern) {
+-                    return ControlFlow::Continue(());
+-                }
++            let record = |scratch: &mut Scratch, pattern: usize, span: Range<usize>| {
+                 let source = view.original(span.clone());
+                 // Defer the last source scalar of each window until the
+                 // right neighbor is available. Count every expansion once.
+                 if source.end <= consumed || (prefix && source.end == input.len()) {
+-                    return ControlFlow::Continue(());
++                    return ControlFlow::Continue(false);
+                 }
+                 // This fixed spelling cannot improve either endpoint on a later
+                 // visit. Other alternatives remain live. Every subscriber must
+@@ -488,12 +485,23 @@ impl Compiled {
+                         complete = false;
+                     }
+                 }
+-                if complete {
+-                    scratch.patterns.mark_growing(pattern);
+-                }
+-                ControlFlow::Continue(())
++                ControlFlow::Continue(complete)
++            };
++            let found = if RETIRE && let Some(plan) = group.independent_starts(&view.text) {
++                plan.retiring(&group.index, &view.text, &mut |id, span| {
++                    record(scratch, id, span)
++                })
++            } else {
++                group.independent_evidence(&view.text, witness, |id, span| {
++                    if RETIRE && scratch.patterns.contains(id) {
++                        return ControlFlow::Continue(());
++                    }
++                    if record(scratch, id, span)? {
++                        scratch.patterns.mark_growing(id);
++                    }
++                    ControlFlow::Continue(())
++                })
+             };
+-            let found = group.independent_evidence(&view.text, witness, record);
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index f1b71b9f..d9057848 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -219,13 +219,44 @@ impl Quads {
+         early: bool,
+         hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
++        self.walk::<false, _>(index, text, early, |id, range| {
++            hit(id, range).map_continue(|()| false)
++        })
++    }
++
++    // A true continuation proves this spelling cannot improve any
++    // subscriber. Other spellings with the same hash remain independent.
++    #[inline(never)]
++    pub(crate) fn retiring<B>(
++        &self,
++        index: &Index,
++        text: &str,
++        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B, bool>,
++    ) -> ControlFlow<B> {
++        self.walk::<true, _>(index, text, false, hit)
++    }
++
++    #[inline(always)]
++    fn walk<const RETIRE: bool, B>(
++        &self,
++        index: &Index,
++        text: &str,
++        early: bool,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B, bool>,
++    ) -> ControlFlow<B> {
++        // At most eight buckets times 64 rows per compiled table.
++        let mut seen = [0u64; 8];
+         let bytes = text.as_bytes();
+-        let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
++        let mut check = |at: usize| {
+             let rest = &bytes[at..];
+             let mut n = self.heads[hash(rest)];
+             while n != 0 {
+                 let id = usize::from(n - 1);
+                 let entry = &self.entries[id];
++                n = entry.next;
++                if RETIRE && seen[id / 64] & (1 << (id % 64)) != 0 {
++                    continue;
++                }
+                 let word = &*entry.word;
+                 // A valid UTF-8 spelling can never start on a continuation byte.
+                 if let Some(prefix) = rest.get(..word.len())
+@@ -235,9 +266,10 @@ impl Quads {
+                         prefix == word
+                     }
+                 {
+-                    hit(id, at..at + word.len())?;
++                    if hit(id, at..at + word.len())? && RETIRE {
++                        seen[id / 64] |= 1 << (id % 64);
++                    }
+                 }
+-                n = entry.next;
+             }
+             ControlFlow::Continue(())
+         };
+@@ -250,19 +282,25 @@ impl Quads {
+                 return ControlFlow::Break(Err(i));
+             }
+             work += 1;
+-            check(i, hit).map_break(Ok)
++            check(i).map_break(Ok)
+         });
+         match result {
+             ControlFlow::Break(Ok(value)) => return ControlFlow::Break(value),
+             ControlFlow::Break(Err(start)) => {
+                 let base = text.ceil_char_boundary(start);
+                 return index.evidence(&text[base..], early, |id, r| {
+-                    hit(id, base + r.start..base + r.end)
++                    if RETIRE && seen[id / 64] & (1 << (id % 64)) != 0 {
++                        return ControlFlow::Continue(());
++                    }
++                    if hit(id, base + r.start..base + r.end)? && RETIRE {
++                        seen[id / 64] |= 1 << (id % 64);
++                    }
++                    ControlFlow::Continue(())
+                 });
+             }
+             ControlFlow::Continue(start) => {
+                 for i in start..bytes.len().saturating_sub(3) {
+-                    check(i, hit)?;
++                    check(i)?;
+                 }
+             }
+         }
+diff --git a/matcher_rs/tests/unit/search/quads.rs b/matcher_rs/tests/unit/search/quads.rs
+index b06bfc50..81e124db 100644
+--- a/matcher_rs/tests/unit/search/quads.rs
++++ b/matcher_rs/tests/unit/search/quads.rs
+@@ -85,6 +85,24 @@ fn expression_starts_verify_exact_bytes_and_preserve_overlap() {
+                         "folded={folded}, pad={pad}, bytes={}",
+                         t.len()
+                     );
++
++                    // Siblings share their first four bytes but need
++                    // different counts. Cover both vector and DFA delivery.
++                    let mut counts = vec![0; words.len()];
++                    actual.clear();
++                    let status = plan.retiring::<()>(&index, t, &mut |id, span| {
++                        actual.push((id, span.start, span.end));
++                        counts[id] += 1;
++                        ControlFlow::Continue(counts[id] == 1 + id % 13)
++                    });
++                    assert!(status.is_continue());
++                    actual.sort_unstable();
++                    counts.fill(0);
++                    expected.retain(|&(id, _, _)| {
++                        counts[id] += 1;
++                        counts[id] <= 1 + id % 13
++                    });
++                    assert_eq!(actual, expected, "folded={folded}, pad={pad}");
+                 }
+             }
+         }

@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth/cumulative
+id=$1
+case $id in
+0) groups='natural-other novel-s novel-hold-s language-s';testgroup='natural-other novel-s novel-hold-s';;
+1) groups='natural-other-batch novel-b novel-hold-b language-b';testgroup='natural-other-batch novel-b novel-hold-b';;
+2) groups='unseen unseen-batch core-channels real-eval-real rules-eval';testgroup='rules-eval core-channels';;
+3) groups='context-first context-all natural-cjk shift-short shift-medium';testgroup='natural-cjk';;
+4) groups='natural-cjk-batch core-eval-probe confirm-eval fresh-eval hold-eval shift-batch';testgroup='natural-cjk-batch';;
+esac
+export MS=3 PAIRS=2 BLOCKS=4
+case "$id" in
+0) extra='held-git fresh-batch';;
+1) extra='held-gtk confirm-batch';;
+2) extra='held-vim';;
+3) extra='held-pyo hold-batch';;
+4) extra='held-jni';;
+esac
+until test -e "../broad/broad-$id.done" && test -e "../avx/avx-$id.done";do sleep 12;done
+./measure "$id" ends10 $extra $groups
+touch "cum-$id.done"

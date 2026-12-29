@@ -1,0 +1,25 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker avxends10
+confirm-eval        single  18   72  -6.88%  -7.05%  -7.45%  -7.77%  -4.56%  -4.86%  17   0 19.1% external/nl-long-mixed
+confirm-eval        batch    6   18 -11.84% -12.28%  -7.20%  -7.76%  -7.12%  -7.56%   8   0 26.7% external/it-long-mixed
+fresh-eval          single  18   72  -6.88%  -9.48%  -9.73% -14.12%  -8.80% -13.04%   3   0 31.5% external/de-long-mixed
+fresh-eval          batch    6   18  -8.67%  -8.42%  -6.09%  -5.53%  -6.03%  -5.28%   2   0 35.9% external/de-long-mixed
+held-git            single   5   20  -4.99%  -6.52%  -3.60%  -5.47%  -3.60%  -5.47%   0   0 29.5% external/held-git-control64
+held-git            batch    5   20  -6.00%  -6.88%  -6.46%  -8.23%  -6.46%  -8.23%   0   0 24.8% external/held-git-mix64
+held-gtk            single   5   20  -3.93%  -3.80%  -4.02%  -2.64%  -4.02%  -2.64%   0   0 23.2% external/held-gtk-mix64
+held-gtk            batch    5   20  -3.14%  -5.55%  -3.52%  -5.56%  -3.52%  -5.56%   0   0 23.6% external/held-gtk-mix64
+held-jni            single   5   20 -12.35% -18.38% -13.51% -27.85% -13.51% -27.85%   1   0 25.9% external/held-jni-mix128
+held-jni            batch    5   20 -12.49% -22.68% -13.68% -25.34% -13.68% -25.34%   2   0 23.9% external/held-jni-mix64
+held-pyo            single   5   20 -10.04% -13.74%  -9.70% -13.05%  -9.70% -13.05%   0   0 24.2% external/held-pyo-mix64
+held-pyo            batch    5   20  -9.49%  -9.08%  -9.62%  -5.44%  -9.62%  -5.44%   1   0 24.9% external/held-pyo-mix64
+held-vim            single   5   20  -8.31% -16.62%  -7.36% -15.10%  -7.36% -15.10%   2   0 27.1% external/held-vim-mix128
+held-vim            batch    5   20  -9.21% -14.09%  -7.38% -15.30%  -7.38% -15.30%   0   0 28.1% external/held-vim-mix128
+hold-eval           single  18   72  -5.91%  -9.38%  -7.34%  -9.46%  -6.58%  -9.42%   3   0 22.8% external/pt-long-mixed
+hold-eval           batch    6   18 -12.36% -14.92% -10.36% -16.97% -10.37% -16.97%   0   0 22.9% external/pt-long-mixed
+outside-all         single  54  108  -2.92%  -3.00%  -2.85%  -1.29%  -2.85%  -1.29%   2   0  7.1% external/en-long-short48
+outside-first       single  54  108  -3.63% -10.83%  -5.46% -13.53%  -5.46% -13.53%   1   0  7.5% external/de-long-mixed96
+vector-all          single  72  144  -3.28%  -4.69%  -3.08%  -3.91%  -3.15%  -4.46%   2   0  6.0% external/de-long-terms128
+vector-first        single  72  144  -2.85%  -3.80%  -2.00%  -2.40%  -2.41%  -3.42%   2   0  6.5% external/de-long-terms128
+find short          single  42   84  -2.28%  -5.98%  -2.31%  -7.68%  -1.83%  -1.85%   0   0  4.5% external/fr-short-terms128
+find medium         single  42   84  -3.83%  -8.13%  -3.62%  -6.28%  -3.37%  -5.79%   1   0  6.1% external/es-medium-terms128
+find long           single  42   84  -3.44%  -6.51%  -1.98%  -2.53%  -2.16%  -3.12%   2   0  7.5% external/de-long-terms128

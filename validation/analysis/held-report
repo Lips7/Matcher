@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+d=$1
+v=$2
+for panel in held/plans/*.txt;do
+ f=$(basename "$panel" .txt)
+ until test -e "$d/runs/$f-$v.done";do sleep 12;done
+ pairs=3;if [[ $d = avx ]];then pairs=2;fi
+ python3 held/verify.py --panel "$f" --pairs "$pairs" --blocks 4 "$d/runs/$f-aa.tsv" "$d/runs/$f-$v.tsv" >>"$d/check-held-$v.log"
+done
+cd "$d"
+python3 - "$v" <<'PY'
+from summary import report
+import sys
+v=sys.argv[1]
+panels='held-git held-gtk held-jni held-pyo held-vim'
+report('held',panels,v)
+for f in ['mix16','mix64','mix128','raw64','control64']:
+ report(f,panels,v,select=lambda k:f+'/' in k)
+for p in panels.split():
+ report(p,p,v)
+PY

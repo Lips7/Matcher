@@ -1,0 +1,30 @@
+ends10 expressions single 20 groups 1548 cells
+cpu   all -29.80% leave-out de -30.93% .. ru -28.08%
+wall  all -41.11% leave-out de -42.60% .. ru -38.55%
+unit  all -35.59% leave-out de -37.51% .. ru -33.68%
+uWall all -52.02% leave-out de -53.99% .. ru -49.41%
+ends10 expressions batch 20 groups 1098 cells
+cpu   all -35.57% leave-out zh -36.53% .. ru -33.93%
+wall  all -45.79% leave-out zh -46.98% .. ru -43.27%
+unit  all -37.47% leave-out de -38.51% .. ru -35.87%
+uWall all -51.93% leave-out ro -52.98% .. ru -49.30%
+ends10 words single 8 groups 180 cells
+cpu   all -20.28% leave-out ur -21.45% .. ta -18.87%
+wall  all -27.63% leave-out ur -29.45% .. ta -25.31%
+unit  all -32.97% leave-out ur -35.22% .. uk -30.39%
+uWall all -47.45% leave-out ka -50.85% .. uk -44.30%
+ends10 words batch 8 groups 180 cells
+cpu   all -17.92% leave-out fa -19.41% .. ta -16.45%
+wall  all -24.70% leave-out fa -26.83% .. ta -22.00%
+unit  all -28.50% leave-out ka -31.57% .. hy -25.71%
+uWall all -43.10% leave-out fa -45.96% .. uk -39.07%
+ends10 shift single 17 groups 544 cells
+cpu   all -5.39% leave-out jagsd -5.80% .. hehtb -4.19%
+wall  all -8.75% leave-out jagsd -9.52% .. arpadt -6.95%
+unit  all -8.18% leave-out itisdt -9.06% .. arpadt -5.07%
+uWall all -14.25% leave-out nlalpino -15.36% .. arpadt -8.97%
+ends10 shift batch 17 groups 544 cells
+cpu   all -4.93% leave-out esancora -5.29% .. hehtb -3.88%
+wall  all -6.45% leave-out ptbosque -7.12% .. hihdtb -5.00%
+unit  all -8.53% leave-out rorrt -9.17% .. arpadt -5.52%
+uWall all -14.92% leave-out frgsd -16.33% .. arpadt -10.20%

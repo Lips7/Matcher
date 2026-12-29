@@ -1,0 +1,24 @@
+
+held-git                         fix APIs      CPU     wall  low high
+batch                              5   20   -6.00%   -6.88%    0    0
+batch batch_find                   5    5   -3.71%   -8.26%    0    0
+batch batch_find_all               5    5   -4.52%  -12.99%    0    0
+batch batch_is_match               5    5   -8.26%   -5.72%    0    0
+batch batch_match_ids              5    5   -7.42%   -0.11%    0    0
+batch family control64             1    4   -3.72%   -0.40%    0    0
+batch family mix128                1    4   -1.78%   -6.76%    0    0
+batch family mix16                 1    4   -6.04%   -7.60%    0    0
+batch family mix64                 1    4  -15.57%  -17.50%    0    0
+batch family raw64                 1    4   -2.16%   -1.11%    0    0
+batch length git                   5   20   -6.00%   -6.88%    0    0
+single                             5   20   -4.99%   -6.52%    0    0
+single family control64            1    4   -1.27%   -3.57%    0    0
+single family mix128               1    4   +0.85%   +3.67%    0    0
+single family mix16                1    4   -7.22%   -8.56%    0    0
+single family mix64                1    4  -12.90%  -14.94%    0    0
+single family raw64                1    4   -3.79%   -8.20%    0    0
+single find                        5    5   -2.75%   +0.83%    0    0
+single find_all_into               5    5   -4.37%   -7.48%    0    0
+single is_match                    5    5   -7.79%   -4.08%    0    0
+single length git                  5   20   -4.99%   -6.52%    0    0
+single match_ids_into              5    5   -4.99%  -14.67%    0    0

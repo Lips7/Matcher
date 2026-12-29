@@ -1,0 +1,48 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+ends10
+all held            single  25  100 -11.88% -24.93% -15.24% -29.72% -14.32% -28.99%  13   0 16.4% external/held-jni-mix64
+all held            batch   25  100 -11.53% -24.11% -16.26% -36.49% -14.19% -29.87%   9   0 18.2% external/held-jni-mix64
+raw64               single   5   20 -10.75% -23.67% -12.79% -28.57% -12.75% -28.09%   3   0 66.2% external/held-jni-raw64
+raw64               batch    5   20 -10.11% -20.50% -15.63% -37.16% -12.07% -24.66%   1   0 66.4% external/held-jni-raw64
+mix16               single   5   20 -13.28% -27.04% -19.84% -47.56% -16.25% -36.06%   3   0 71.5% external/held-jni-mix16
+mix16               batch    5   20 -13.57% -34.54% -20.90% -45.10% -17.30% -42.36%   4   0 74.1% external/held-jni-mix16
+mix64               single   5   20 -17.33% -31.41% -25.66% -50.19% -20.87% -42.04%   3   0 72.2% external/held-jni-mix64
+mix64               batch    5   20 -16.81% -33.03% -27.87% -57.01% -21.23% -44.24%   3   0 74.5% external/held-jni-mix64
+mix128              single   5   20 -17.82% -34.78% -19.52% -31.49% -21.77% -37.77%   4   0 63.5% external/held-jni-mix128
+mix128              batch    5   20 -15.97% -28.71% -14.90% -22.72% -18.56% -29.21%   1   0 69.1% external/held-jni-mix128
+control64           single   5   20  +1.05%  -4.32%  -0.54%  -3.66%  +0.29%  -1.24%   0   0 65.7% external/held-jni-control64
+control64           batch    5   20  -0.21%  +1.33%  -0.06%  -1.13%  -0.44%  +0.85%   0   0 66.7% external/held-jni-control64
+find                single  25   25  -7.01% -17.35%  -9.72% -30.43%  -9.89% -21.94%   3   0 22.7% external/held-jni-mix64
+find                batch   25   25  -9.03% -18.17%  -9.92% -14.94% -11.42% -16.61%   0   0 19.7% external/held-jni-raw64
+is_match            single  25   25 -11.00% -23.78% -12.17% -29.19% -11.48% -23.62%   2   0  9.5% external/held-pyo-mix128
+is_match            batch   25   25 -10.41% -19.22%  -9.71%  -5.92% -12.24% -24.65%   1   0 11.9% external/held-pyo-control64
+match_ids           single  25   25 -13.90% -29.53% -15.53% -23.91% -15.75% -30.41%   3   0 17.5% external/held-jni-mix64
+match_ids           batch   25   25 -13.49% -28.06% -17.42% -44.46% -15.44% -34.73%   4   0 20.0% external/held-jni-mix128
+find_all            single  25   25 -15.37% -28.46% -17.93% -36.21% -16.90% -33.13%   5   0 18.8% external/held-jni-mix128
+find_all            batch   25   25 -13.12% -30.24% -18.32% -39.84% -15.51% -33.82%   4   0 21.3% external/held-jni-mix128
+ends10 held single 100 cells 5 groups
+cpu    -11.88% leave-out gtk -13.13% .. pyo -10.80%
+wall   -24.93% leave-out git -27.39% .. pyo -20.85%
+unit   -15.24% leave-out jni -17.46% .. pyo -14.08%
+uWall  -29.72% leave-out jni -40.64% .. pyo -24.73%
+ends10 held batch 100 cells 5 groups
+cpu    -11.53% leave-out gtk -12.63% .. vim -10.70%
+wall   -24.11% leave-out git -24.63% .. pyo -23.29%
+unit   -16.26% leave-out pyo -16.50% .. jni -15.24%
+uWall  -36.49% leave-out pyo -37.97% .. jni -31.81%
+western             single  54  216 -12.63% -29.54%  -6.18% -19.33%  -8.57% -22.64%  39   0 11.8% external/de-long-mixed
+small short         single   9   36  -9.71% -21.19%  -9.60% -21.42%  -9.60% -21.42%   1   0 16.6% external/ro-short-mixed-small
+small medium        single   9   36 -13.70% -34.41% -13.13% -31.63% -13.13% -31.63%  10   0 20.4% external/de-medium-mixed-small
+small long          single   9   36 -13.27% -33.55% -11.85% -32.32% -11.59% -32.15%   8   0 21.9% external/de-long-mixed-small
+ordinary short      single   9   36 -15.15% -31.70% -15.31% -30.89% -15.31% -30.89%   8   0 13.9% external/sv-short-mixed
+ordinary medium     single   9   36 -18.31% -38.49% -17.88% -35.86% -17.88% -35.86%   9   0 16.0% external/de-medium-mixed
+ordinary long       single   9   36  -5.03% -15.20%  -1.35%  -8.32%  -1.39%  -7.49%   3   0 20.1% external/de-long-mixed
+batch rows          batch   54  216 -12.11% -24.04%  -6.03%  -5.20%  -7.85% -10.15%  17   0 12.7% external/de-long-mixed
+small short         batch    9   36  -7.87% -21.85%  -7.97% -20.66%  -7.97% -20.66%   1   0 14.1% external/de-short-mixed-small
+small medium        batch    9   36 -13.25% -23.12% -12.58% -20.49% -12.58% -20.49%   2   0 23.0% external/de-medium-mixed-small
+small long          batch    9   36 -13.88% -31.58% -12.04% -19.55% -11.54% -16.56%   4   0 21.6% external/de-long-mixed-small
+ordinary short      batch    9   36 -14.40% -28.42% -14.42% -27.76% -14.42% -27.76%   6   0 13.2% external/it-short-mixed
+ordinary medium     batch    9   36 -17.30% -33.06% -16.60% -31.70% -16.60% -31.70%   3   0 14.6% external/de-medium-mixed
+ordinary long       batch    9   36  -5.41%  -2.47%  -1.43%  +7.03%  -1.20%  +6.24%   1   0 21.4% external/de-long-mixed
+outside             single  54  216  -3.93%  -6.54%  -4.63%  -8.71%  -4.63%  -8.71%   3   0  5.4% external/de-long-mixed96
+vector              single  72  288  -8.24% -20.75% -11.19% -28.29%  -9.84% -24.15%   9   0  6.2% external/en-long-terms128

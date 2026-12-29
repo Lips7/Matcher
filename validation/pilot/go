@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth/pilot
+export MS=4 BLOCKS=4 PAIRS=3
+id=$1
+case $id in
+0) group='fresh-eval fresh-batch';extra='vector-first';hold=held-git;;
+1) group='confirm-eval confirm-batch';extra='vector-all';hold=held-gtk;;
+2) group='rules-eval';extra='unseen';hold=held-vim;;
+3) group='hold-eval hold-batch';extra='outside-first';hold=held-pyo;;
+4) group='novel-s';extra='outside-all';hold=held-jni;;
+esac
+until test -f "../../ninth/integration/all-$id.done";do sleep 15;done
+./measure "$id" head10 $group
+./measure "$id" head10 $extra
+until test -s "plans/$hold.txt";do sleep 10;done
+./measure "$id" head10 "$hold"
+touch "head-$id.done"
+until grep -q 'test result: ok' ../live-test.log;do
+ if grep -q '^error\|^test result: FAILED' ../live-test.log;then exit 2;fi
+ sleep 8
+done
+./measure "$id" live10 $group "$hold"
+touch "live-$id.done"

@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth
+for job in lint native cross oracles;do
+ ( if test -f "qa/packed/$job.done";then exit 0;fi
+ taskset -c 0-4 nice -n 7 bash verify-release "$job" >"$job.log" 2>&1 || { tail -14 "$job.log";exit 1; }
+ )&
+done
+wait
+for job in native lint cross oracles;do test -f qa/packed/$job.done;done
+echo 'All packed QA tasks verified'

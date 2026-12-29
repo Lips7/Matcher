@@ -1,0 +1,5 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/tenth/packed/matcher_rs)
+   Compiling memchr v2.8.4
+    Finished `bench` profile [optimized] target(s) in 6m 59s

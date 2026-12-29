@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+for d in equalized original reverse;do
+ (
+ cd "$d"
+ case "$d" in
+ reverse) export MS=5 PAIRS=4 BLOCKS=4;./measure 0 joint9 unseen unseen-batch shift-short;;
+ original) export MS=3 PAIRS=2 BLOCKS=4;./measure 3 ends10 rules-batch;;
+ equalized) export MS=3 PAIRS=2 BLOCKS=4;./measure 1 ends10 rules-batch;;
+ esac
+ for j in audits comparisons clocks;do python3 "$j.py" > "$j.txt";done
+ cd ..
+ bash recheck-all "$d"
+ ) >"verify-$d.log" 2>&1 &
+done
+wait
+for d in equalized original reverse;do test -f "checked-$d";done

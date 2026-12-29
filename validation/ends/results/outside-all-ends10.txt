@@ -1,0 +1,14 @@
+
+outside-all                      fix APIs      CPU     wall  low high
+single                            54  108   -4.09%  -10.98%    1    0
+single family and32                9   18   -2.67%  -11.71%    0    0
+single family mixed96              9   18  -16.22%  -31.43%    1    0
+single family raw16                9   18   +1.25%   +2.98%    0    0
+single family short48              9   18   -0.90%   +2.20%    0    0
+single family top97                9   18   +0.14%   -6.20%    0    0
+single family veto64               9   18   -5.03%  -16.70%    0    0
+single find_all_into              54   54   -4.65%  -15.19%    1    0
+single length long                18   36   -5.04%  -12.78%    0    0
+single length medium              18   36   -4.92%  -18.11%    1    0
+single length short               18   36   -2.30%   -1.21%    0    0
+single match_ids_into             54   54   -3.53%   -6.55%    0    0

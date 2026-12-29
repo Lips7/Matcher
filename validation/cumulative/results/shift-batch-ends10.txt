@@ -1,0 +1,14 @@
+up shift-batch +68.41% +190.66% external/degsd-medium-rank0n1024/batch_is_match
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   -4.93%   -6.45%   57    1
+batch batch_find                 136  136   -3.59%   -2.38%    9    0
+batch batch_find_all             136  136   -5.91%   -9.61%   17    0
+batch batch_is_match             136  136   -3.49%   -3.94%   11    1
+batch batch_match_ids            136  136   -6.70%   -9.65%   20    0
+batch family rank0n1024           34  136   -1.77%   -1.09%    5    1
+batch family rank0n256            34  136   -6.02%   -7.77%   14    0
+batch family rank768n1024         34  136   -4.62%   -4.81%   13    0
+batch family rank768n256          34  136   -7.24%  -11.79%   25    0
+batch length medium               68  272   -6.34%   -8.50%   37    1
+batch length short                68  272   -3.50%   -4.36%   20    0

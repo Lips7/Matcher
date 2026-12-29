@@ -1,0 +1,35 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker ends10
+confirm-batch       batch   18   72 -13.61% -24.23%  -8.86% -10.68% -11.98% -17.16%   5   0 22.0% external/fr-long-mixed
+confirm-eval        single  18   72 -13.24% -29.62%  -7.22% -24.52% -11.18% -28.18%  12   0 20.4% external/fr-long-mixed
+confirm-eval        batch    6   18  -9.75% -25.77%  -5.92% -22.28%  -5.90% -22.36%   3   0 22.6% external/nl-long-mixed
+fresh-batch         batch   18   72 -11.78% -24.99%  -4.02%  -1.63%  -5.84%  -6.21%   6   0 34.1% external/de-long-mixed
+fresh-eval          single  18   72 -12.90% -30.28%  -5.63% -11.03%  -7.77% -16.55%  13   0 32.8% external/de-long-mixed
+fresh-eval          batch    6   18  -6.67% -16.12%  -2.34%  -3.81%  -2.31%  -3.84%   2   0 34.8% external/de-long-mixed
+held-git            single   5   20  -7.45% -14.25%  -7.73% -16.17%  -7.73% -16.17%   1   0 27.6% external/held-git-mix128
+held-git            batch    5   20  -7.84% -21.98%  -8.93% -22.30%  -8.93% -22.30%   0   0 28.1% external/held-git-mix128
+held-gtk            single   5   20  -6.70% -16.39%  -6.32% -13.06%  -6.32% -13.06%   0   0 22.8% external/held-gtk-mix64
+held-gtk            batch    5   20  -7.00% -22.64%  -7.26% -22.13%  -7.26% -22.13%   1   0 26.5% external/held-gtk-mix128
+held-jni            single   5   20 -13.81% -31.43% -14.17% -24.89% -14.17% -24.89%   2   0 24.4% external/held-jni-mix64
+held-jni            batch    5   20 -13.47% -26.33% -16.69% -38.41% -16.69% -38.41%   5   0 25.9% external/held-jni-mix64
+held-pyo            single   5   20 -16.05% -39.27% -18.03% -41.91% -18.03% -41.91%   8   0 26.9% external/held-pyo-mix128
+held-pyo            batch    5   20 -14.24% -27.29% -15.59% -32.54% -15.59% -32.54%   3   0 26.9% external/held-pyo-mix128
+held-vim            single   5   20 -14.94% -20.16% -14.82% -20.51% -14.82% -20.51%   2   0 26.9% external/held-vim-mix128
+held-vim            batch    5   20 -14.78% -22.14% -14.48% -20.02% -14.48% -20.02%   0   0 28.5% external/held-vim-mix128
+hold-batch          batch   18   72 -10.92% -22.89%  -6.16%  -4.73%  -7.74% -10.30%   6   0 20.9% external/sv-long-mixed
+hold-eval           single  18   72 -11.73% -28.71%  -5.99% -23.36%  -7.96% -25.23%  14   0 21.1% external/ro-long-mixed
+hold-eval           batch    6   18  -6.36% -12.69%  -3.98%  -5.19%  -3.96%  -5.22%   0   0 24.1% external/pt-long-mixed
+novel-s             single  36  144  -0.23%  +1.00%  -1.03%  -2.68%  -0.81%  -1.37%   0   0 15.5% external/de-long-case512
+outside-all         single  54  108  -4.09% -10.98%  -3.66% -10.26%  -3.66% -10.26%   1   0  6.6% external/es-long-short48
+outside-first       single  54  108  -3.77%  -1.88%  -6.24%  -6.13%  -6.24%  -6.13%   2   0  7.4% external/de-long-mixed96
+rules-eval          single  72  288 -15.63% -33.12%  -5.17% -17.44%  -9.35% -25.75%  89   0 10.2% external/de-long-choices
+unseen              single  45  180  +1.83%  +3.06%  +0.47%  +2.69%  +0.76%  +2.65%   0   0 14.1% external/ka-long-rank0n192
+  find              single  45   45  +2.09%  -4.17%  +2.28%  -2.96%  +2.39%  -0.92%   0   0  5.1% external/uk-long-rank512n1024
+  is_match          single  45   45  +2.07%  +8.26%  +2.07%  +7.74%  +2.01%  +8.78%   0   0  5.7% external/ta-short-rank512n1024
+  match_ids         single  45   45  +0.81%  +0.24%  -1.00%  -2.89%  -0.61%  -4.70%   0   0 15.6% external/ka-long-rank0n192
+  find_all          single  45   45  +2.34%  +8.48%  +1.83%  +9.43%  +1.95% +10.92%   0   0 13.1% external/ka-long-rank0n192
+vector-all          single  72  144  -8.42% -22.76% -11.70% -31.07% -10.31% -27.46%   9   0  6.7% external/en-long-terms128
+vector-first        single  72  144  -8.05% -18.68% -10.42% -24.01%  -9.24% -19.82%   0   0  5.5% external/en-long-terms128
+find short          single  42   84  -4.21% -11.87%  -4.91% -13.67%  -5.40% -18.27%   0   0  3.9% external/nl-short-terms128
+find medium         single  42   84  -6.76%  -9.24%  -8.63% -10.78%  -8.96% -11.05%   1   0  6.4% external/it-medium-terms128
+find long           single  42   84  -7.71% -14.41% -10.76% -25.84% -10.61% -26.02%   1   0  6.4% external/en-long-terms128

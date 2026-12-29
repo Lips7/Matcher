@@ -1,0 +1,87 @@
+panel	cell	event	joint9_per_pass	ends10_per_pass	delta
+held-git	external/held-git-mix16/find_all_into	Ir	440799.95	416539.70	-24260.25
+held-git	external/held-git-mix16/find_all_into	Dr	113311.35	111356.60	-1954.75
+held-git	external/held-git-mix16/find_all_into	Dw	66356.00	67426.00	+1070.00
+held-git	external/held-git-mix16/find_all_into	I1mr	0.00	2.00	+2.00
+held-git	external/held-git-mix16/find_all_into	D1mr	265.95	272.95	+7.00
+held-git	external/held-git-mix16/find_all_into	D1mw	5.00	8.00	+3.00
+held-git	external/held-git-mix16/find_all_into	ILmr	0.00	0.00	+0.00
+held-git	external/held-git-mix16/find_all_into	DLmr	-0.05	-0.05	+0.00
+held-git	external/held-git-mix16/find_all_into	DLmw	0.00	0.00	+0.00
+held-git	external/held-git-mix16/find_all_into	Bc	58347.30	55341.80	-3005.50
+held-git	external/held-git-mix16/find_all_into	Bcm	4813.30	4760.50	-52.80
+held-git	external/held-git-mix16/find_all_into	Bi	691.00	691.00	+0.00
+held-git	external/held-git-mix16/find_all_into	Bim	50.00	48.00	-2.00
+held-gtk	external/held-gtk-mix64/is_match	Ir	357937.95	335540.55	-22397.40
+held-gtk	external/held-gtk-mix64/is_match	Dr	96493.65	94947.50	-1546.15
+held-gtk	external/held-gtk-mix64/is_match	Dw	63373.00	63923.00	+550.00
+held-gtk	external/held-gtk-mix64/is_match	I1mr	91.00	0.00	-91.00
+held-gtk	external/held-gtk-mix64/is_match	D1mr	268.00	240.95	-27.05
+held-gtk	external/held-gtk-mix64/is_match	D1mw	11.00	10.00	-1.00
+held-gtk	external/held-gtk-mix64/is_match	ILmr	0.00	0.00	+0.00
+held-gtk	external/held-gtk-mix64/is_match	DLmr	0.00	0.00	+0.00
+held-gtk	external/held-gtk-mix64/is_match	DLmw	0.00	0.00	+0.00
+held-gtk	external/held-gtk-mix64/is_match	Bc	45826.45	43123.40	-2703.05
+held-gtk	external/held-gtk-mix64/is_match	Bcm	3055.25	3161.35	+106.10
+held-gtk	external/held-gtk-mix64/is_match	Bi	744.00	744.00	+0.00
+held-gtk	external/held-gtk-mix64/is_match	Bim	12.00	10.00	-2.00
+held-vim	external/held-vim-raw64/match_ids_into	Ir	1227709.35	1108761.45	-118947.90
+held-vim	external/held-vim-raw64/match_ids_into	Dr	397452.85	350516.65	-46936.20
+held-vim	external/held-vim-raw64/match_ids_into	Dw	158142.00	158075.05	-66.95
+held-vim	external/held-vim-raw64/match_ids_into	I1mr	0.00	0.00	+0.00
+held-vim	external/held-vim-raw64/match_ids_into	D1mr	1767.00	1676.00	-91.00
+held-vim	external/held-vim-raw64/match_ids_into	D1mw	90.00	89.00	-1.00
+held-vim	external/held-vim-raw64/match_ids_into	ILmr	0.00	0.00	+0.00
+held-vim	external/held-vim-raw64/match_ids_into	DLmr	0.00	0.00	+0.00
+held-vim	external/held-vim-raw64/match_ids_into	DLmw	0.00	0.00	+0.00
+held-vim	external/held-vim-raw64/match_ids_into	Bc	161342.90	142466.80	-18876.10
+held-vim	external/held-vim-raw64/match_ids_into	Bcm	13910.70	14552.55	+641.85
+held-vim	external/held-vim-raw64/match_ids_into	Bi	7025.00	2579.00	-4446.00
+held-vim	external/held-vim-raw64/match_ids_into	Bim	0.00	0.00	+0.00
+held-pyo	external/held-pyo-mix64/batch_find_all	Ir	2153774.40	1669591.80	-484182.60
+held-pyo	external/held-pyo-mix64/batch_find_all	Dr	557022.10	508928.40	-48093.70
+held-pyo	external/held-pyo-mix64/batch_find_all	Dw	164749.05	178469.05	+13720.00
+held-pyo	external/held-pyo-mix64/batch_find_all	I1mr	0.00	43.00	+43.00
+held-pyo	external/held-pyo-mix64/batch_find_all	D1mr	6407.25	6166.45	-240.80
+held-pyo	external/held-pyo-mix64/batch_find_all	D1mw	660.85	597.50	-63.35
+held-pyo	external/held-pyo-mix64/batch_find_all	ILmr	0.00	0.00	+0.00
+held-pyo	external/held-pyo-mix64/batch_find_all	DLmr	0.10	0.00	-0.10
+held-pyo	external/held-pyo-mix64/batch_find_all	DLmw	0.00	0.00	+0.00
+held-pyo	external/held-pyo-mix64/batch_find_all	Bc	263708.10	204239.30	-59468.80
+held-pyo	external/held-pyo-mix64/batch_find_all	Bcm	18214.30	15272.60	-2941.70
+held-pyo	external/held-pyo-mix64/batch_find_all	Bi	5613.00	5611.00	-2.00
+held-pyo	external/held-pyo-mix64/batch_find_all	Bim	10.00	8.00	-2.00
+held-jni	external/held-jni-control64/find_all_into	Ir	1912698.00	1912696.05	-1.95
+held-jni	external/held-jni-control64/find_all_into	Dr	739635.70	739635.25	-0.45
+held-jni	external/held-jni-control64/find_all_into	Dw	181884.05	181884.05	+0.00
+held-jni	external/held-jni-control64/find_all_into	I1mr	5.00	15.00	+10.00
+held-jni	external/held-jni-control64/find_all_into	D1mr	6546.00	6558.05	+12.05
+held-jni	external/held-jni-control64/find_all_into	D1mw	1500.00	1504.00	+4.00
+held-jni	external/held-jni-control64/find_all_into	ILmr	0.00	0.00	+0.00
+held-jni	external/held-jni-control64/find_all_into	DLmr	0.00	0.05	+0.05
+held-jni	external/held-jni-control64/find_all_into	DLmw	0.00	0.00	+0.00
+held-jni	external/held-jni-control64/find_all_into	Bc	267576.50	267576.20	-0.30
+held-jni	external/held-jni-control64/find_all_into	Bcm	10677.75	10655.25	-22.50
+held-jni	external/held-jni-control64/find_all_into	Bi	1164.00	1164.00	+0.00
+held-jni	external/held-jni-control64/find_all_into	Bim	0.00	0.00	+0.00
+proofs_equal=5 all_cells_reps=10,30
+proof	held-git	external/held-git-mix16/find_all_into	on-ends10	10	256 93df6f6d21de3c02
+proof	held-git	external/held-git-mix16/find_all_into	on-ends10	30	256 93df6f6d21de3c02
+proof	held-git	external/held-git-mix16/find_all_into	on-joint9	10	256 93df6f6d21de3c02
+proof	held-git	external/held-git-mix16/find_all_into	on-joint9	30	256 93df6f6d21de3c02
+proof	held-gtk	external/held-gtk-mix64/is_match	on-ends10	10	256 d961fe7658771571
+proof	held-gtk	external/held-gtk-mix64/is_match	on-ends10	30	256 d961fe7658771571
+proof	held-gtk	external/held-gtk-mix64/is_match	on-joint9	10	256 d961fe7658771571
+proof	held-gtk	external/held-gtk-mix64/is_match	on-joint9	30	256 d961fe7658771571
+proof	held-jni	external/held-jni-control64/find_all_into	on-ends10	10	5 c17e4290403cdacd
+proof	held-jni	external/held-jni-control64/find_all_into	on-ends10	30	5 c17e4290403cdacd
+proof	held-jni	external/held-jni-control64/find_all_into	on-joint9	10	5 c17e4290403cdacd
+proof	held-jni	external/held-jni-control64/find_all_into	on-joint9	30	5 c17e4290403cdacd
+proof	held-pyo	external/held-pyo-mix64/batch_find_all	on-ends10	10	16 e3b8bf1ae46e9cc0
+proof	held-pyo	external/held-pyo-mix64/batch_find_all	on-ends10	30	16 e3b8bf1ae46e9cc0
+proof	held-pyo	external/held-pyo-mix64/batch_find_all	on-joint9	10	16 e3b8bf1ae46e9cc0
+proof	held-pyo	external/held-pyo-mix64/batch_find_all	on-joint9	30	16 e3b8bf1ae46e9cc0
+proof	held-vim	external/held-vim-raw64/match_ids_into	on-ends10	10	256 5f67e00b537f77c3
+proof	held-vim	external/held-vim-raw64/match_ids_into	on-ends10	30	256 5f67e00b537f77c3
+proof	held-vim	external/held-vim-raw64/match_ids_into	on-joint9	10	256 5f67e00b537f77c3
+proof	held-vim	external/held-vim-raw64/match_ids_into	on-joint9	30	256 5f67e00b537f77c3

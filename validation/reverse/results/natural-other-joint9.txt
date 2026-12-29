@@ -1,0 +1,15 @@
+up natural-other +14.83% +103.32% external/ru-long-tail512/match_ids_into
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            30  120   -4.18%   -7.69%    6    1
+single family head128              5   20   -2.24%   +5.26%    1    0
+single family head2048             5   20   -0.22%   +4.57%    0    0
+single family head512              5   20   -1.63%  -14.63%    0    0
+single family tail128              5   20  -10.16%  -15.83%    2    0
+single family tail2048             5   20   -4.56%   -1.33%    0    0
+single family tail512              5   20   -5.91%  -20.72%    3    1
+single find                       30   30   -4.80%   -8.65%    1    0
+single find_all_into              30   30   -2.84%   -4.90%    1    0
+single is_match                   30   30   -5.48%   -8.31%    1    0
+single length long                30  120   -4.18%   -7.69%    6    1
+single match_ids_into             30   30   -3.56%   -8.84%    3    1

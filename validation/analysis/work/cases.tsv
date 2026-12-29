@@ -1,0 +1,5 @@
+held-git	external/held-git-mix16/find_all_into
+held-gtk	external/held-gtk-mix64/is_match
+held-vim	external/held-vim-raw64/match_ids_into
+held-pyo	external/held-pyo-mix64/batch_find_all
+held-jni	external/held-jni-control64/find_all_into

@@ -1,0 +1,6574 @@
+# callgrind format
+version: 1
+creator: callgrind-3.24.0
+pid: 2739405
+cmd:  /workspace/scratch/batchlab/profile-on-ends10 external/fa-long-rank512n1024 find_all_into --paired
+part: 1
+
+
+desc: I1 cache: 32768 B, 64 B, 8-way associative
+desc: D1 cache: 32768 B, 64 B, 8-way associative
+desc: LL cache: 268435456 B, 64 B, direct-mapped
+
+desc: Timerange: Basic block 0 - 10414578
+desc: Trigger: Program termination
+
+positions: line
+events: Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+summary: 63377847 25708592 5550973 4841 1312388 90543 3392 6282 21366 9226030 415497 290471 679
+
+
+ob=(4) /workspace/scratch/business-results/valgrind/usr/libexec/valgrind/vgpreload_core-amd64-linux.so
+fl=(4) ???
+fn=(6094) 0x0000000000001050
+0 5 1 0 1 0 0 1 0 0 1 1
+
+fn=(3930) 0x0000000000001100
+0 12 1 0 2 0 0 2 0 0 1 1
+
+fn=(6084) 0x00000000000010c0
+0 9 3 2 1 2 0 1 0 0 2 1
+cob=(3) ???
+cfi=(3) ???
+cfn=(6090) 0x000000000483b030
+calls=1 0 
+0 72 19 12 1 0 0 0 0 0 14 5 1 1
+0 1 0 1
+cfn=(6094)
+calls=1 0 
+0 5 1 0 1 0 0 1 0 0 1 1
+0 3 2 1
+
+ob=(6) /workspace/scratch/batchlab/profile-on-ends10
+fl=(6) ???
+fn=(4958) profile::main
+0 10 1 7 1 0 0 1 0 0 0 0 1 1
+cfn=(4960) std::env::args_os
+calls=1 0 
+0 1083 217 127 7 2 4 7 0 4 171 27 13 4
+0 4 0 2
+cfn=(4966) <core::iter::adapters::skip::Skip<std::env::Args> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::find::check<alloc::string::String, &mut profile::main::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<alloc::string::String>>
+calls=1 0 
+0 363 83 39 11 1 0 11 0 0 90 21 3 3
+0 10 3 3 1 0 0 1 0 0 1
+cfn=(4966)
+calls=1 0 
+0 149 34 19 0 0 0 0 0 0 36 7 1
+0 9 3 2 1 0 0 1 0 0 1
+cfn=(4966)
+calls=1 0 
+0 124 29 19 0 0 0 0 0 0 26 6 1
+0 6 3 1
+cfn=(4966)
+calls=1 0 
+0 28 11 9 0 0 0 0 0 0 2 1
+0 32 5 14 4 0 0 4 0 0 5 2
+cfn=(4970) profile::runner::run
+calls=1 0 
+0 63035542 25629394 5516104 3167 1309614 89071 1792 4127 19971 9163396 410699 289559 355
+0 4 1 1 2 0 0 1 0 0 1 0 1 1
+cob=(2) /usr/lib/x86_64-linux-gnu/libc.so.6
+cfi=(2) ???
+cfn=(4838) free
+calls=1 0 
+0 109 30 16 0 0 1 0 0 0 20
+0 12 5 1 1 1 0 0 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12 1
+0 11 7 0 1 2 0 1
+
+fn=(4994) <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+0 80 8 16 2 0 1 2 0 0 4
+cfn=(4996) <alloc::raw_vec::RawVecInner>::finish_grow
+calls=4 0 
+0 1169 216 148 5 1 7 5 0 1 220 31 4 1
+0 546 68 74 4 0 1 2 0 0 26
+cfn=(4996)
+calls=22 0 
+0 27728 18653 17981 1 444 449 0 0 280 18399 187 34
+0 451 132 77 4 0 1 3 0 0 33 2
+cfn=(4996)
+calls=11 0 
+0 12493 9093 8824 23 10 207 22 0 198 8865 84 17 2
+0 249 67 46 4 0 0 2 0 0 17 2
+cfn=(4996)
+calls=6 0 
+0 1722 317 216 15 10 12 7 0 4 302 43 9 3
+0 60 36 12 0 0 0 0 0 0 6
+
+fn=(5002) std::fs::read_to_string::inner
+0 57 3 27 3 0 0 3 0 0 3 0 3 1
+cob=(2)
+cfi=(2)
+cfn=(4414) 0x0000000000162880
+calls=3 0 
+0 53 15 10 0 1 0 0 0 0 12 2
+0 290 32 6 4 0 0 4 0 0 45 18
+cfn=(5004) <std::sys::fs::unix::File>::open_c
+calls=3 0 
+0 327 105 54 15 5 5 11 0 0 42 17 3 1
+0 27 6 3 1 0 0 1 0 0 3
+cfn=(5008) std::sys::fs::unix::try_statx
+calls=3 0 
+0 370 90 133 11 3 4 11 0 0 18 4 3 3
+0 156 9 18 6 0 0 6 0 0 24 7
+cfn=(5014) alloc::io::read::default_read_to_end::small_probe_read::<std::fs::File>
+calls=3 0 
+0 225 69 48 4 0 0 4 0 0 18 6 3 1
+0 93 15 18 4 2 0 4 0 0 12 6 3 1
+cob=(2)
+cfi=(2)
+cfn=(5012) read
+calls=3 0 
+0 84 33 15 1 0 0 1 0 0 6 2
+0 96 21 6 4 0 0 4 0 0 9 4
+cfn=(4996)
+calls=3 0 
+0 840 162 107 22 7 4 4 0 3 140 44 3 1
+0 33 15 9 2 1 0 2 0 0 3 2 3 1
+cfn=(4968) core::str::converts::from_utf8
+calls=3 0 
+0 1056617 147354 18 4 1562 2 4 1560 0 347302 13622
+0 33 12 12 2 3 3 2 0 0 6 6 3 1
+cob=(2)
+cfi=(2)
+cfn=(5016) close
+calls=3 0 
+0 90 33 15 1 3 1 1 0 0 6 3
+0 27 21 0 0 1
+
+fn=(5046) <core::fmt::Formatter>::pad
+0 132 60 36 6 0 1 3 0 0 6 2 6 2
+cfn=(5048) <alloc::string::String as core::fmt::Write>::write_str
+calls=6 0 
+0 983 204 137 6 3 6 6 1 1 171 26 8 1
+
+fn=(5376) <matcher_rs::search::Index>::build_with
+0 29 6 13 5 1 5 5 1 3 1 1 1 1
+cfn=(5378) <matcher_rs::search::xor::Trie<true>>::build
+calls=1 0 
+0 2761287 651707 316116 312 27278 7945 250 2531 4820 662963 17712 4247 33
+0 22622 9847 8 16 1676 3 16 0 0 7179 25
+cfn=(5530) <matcher_rs::search::pair::PairFilter>::build
+calls=1 0 
+0 372 32 28 29 4 3 29 2 0 17 8 2 2
+0 4255 1073 42 15 179 10 15 0 0 1283 59
+
+fn=(5676) <matcher_rs::matcher::Matcher>::batch_is_match
+0 16 2 8 2 0 0 2 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4912) calloc
+calls=1 0 
+0 379 64 40 6 7 3 1 0 0 74 17
+0 9 0 1 1 0 0 1 0 0 1 1
+cfn=(5680) matcher_rs::query::batch::eligible::<0>
+calls=1 0 
+0 48 15 9 7 3 0 7 1 0 6 2 1 1
+0 14 4 1 1 2 0 1 0 0 3
+cfn=(5684) <matcher_rs::compiler::Compiled>::is_match
+calls=1 0 
+0 345 85 48 34 13 6 34 2 0 45 22 3 3
+0 92 46 23 0 6
+cfn=(5684)
+calls=23 0 
+0 10937 2367 1104 0 139 0 0 2 0 1767 86 69
+0 133 8 27 1 0 0 1 0 0 24 3
+
+fn=(5710) <matcher_rs::compiler::Compiled>::find_any
+0 528 48 192 2 24 0 1 0 0 96
+cfn=(5712) <matcher_rs::compiler::Compiled>::any_literal
+calls=48 0 
+0 22228 4952 2304 7 0 10 5 0 0 3624 153 96
+0 336 192 0 1 0 0 1 0 0 48
+
+fn=(5768) <matcher_rs::search::lanes::PlainBlocks>::visit_ends::<true, (), matcher_rs::query::literals::plain::visit_plain::{closure#6}, <matcher_rs::search::Index>::distinct<(), matcher_rs::query::literals::plain::visit_plain::{closure#6}, matcher_rs::query::literals::plain::visit_plain::{closure#7}>::{closure#0}>
+0 90576 10656 39072 10 0 2659 10 0 21 2664 2
+cfn=(5770) matcher_rs::search::lanes::scan_lanes::<6, false, (), <matcher_rs::search::lanes::PlainBlocks>::scan_block::{closure#0}>
+calls=888 0 
+0 34700043 15906226 539904 56 1025769 19497 23 0 93 5067150 225830
+0 7740326 2274131 1734005 9 130436 1896 8 0 0 1142338 18166 179302 1
+cfn=(5772) <matcher_rs::query::scratch::Seen>::insert
+calls=179302 0 
+0 4713185 1967691 1268022 35 4405 2594 12 0 0 562013 31399 2 1
+0 2288154 1234912 231546 2 44309 96 2 0 0 333666 62681 77182 50
+cfn=(5786) <matcher_rs::compiler::plain::PackedRules>::plain_positions::{closure#2}
+calls=70924 0 
+0 1658837 729249 652483 118 2796 27725 4 0 0 86776 818 651 1
+cfn=(5774) <matcher_rs::compiler::plain::PackedRules>::all_ids::{closure#2}
+calls=6258 0 
+0 190042 70033 45406 149 1020 659 3 0 45 21694 669 587 2
+0 1699669 1092240 0 9 2647 0 3 0 0 77182 12
+
+fn=(5850) <profile::runner::Runner>::serial
+0 30 3 16 3 0 0 3
+cfn=(5852) <profile::runner::Runner>::bench_docs
+calls=1 0 
+0 33 15 12 4 1 0 4 0 0 3 1
+0 21 2 8 1 0 0 1
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3 1
+0 19 2 8 1 0 0 1
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3 1
+0 19 2 8 2 0 0 2
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3
+0 19 3 8 1 0 0 1
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3
+0 24 3 12 2 0 0 2
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3
+0 24 3 12 2 0 0 2
+cfn=(5852)
+calls=1 0 
+0 44619464 19556483 3837937 188 1025133 50262 111 7 2 6117647 283673 215009 39
+0 5 3 1 0 0 1 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 8 1 0 0 0 26 3
+0 10 8 0 0 1 0 0 0 0 1 1
+
+fn=(5864) std::io::stdio::print_to_buffer_if_capture_used
+0 60 24 18 3 2 0 3 0 0 3 3
+
+fn=(5866) <std::sync::once_lock::OnceLock<std::sync::reentrant_lock::ReentrantLock<core::cell::RefCell<alloc::io::buffered::linewriter::LineWriter<std::io::stdio::StdoutRaw>>>>>::initialize::<<std::sync::once_lock::OnceLock<std::sync::reentrant_lock::ReentrantLock<core::cell::RefCell<alloc::io::buffered::linewriter::LineWriter<std::io::stdio::StdoutRaw>>>>>::get_or_init<std::io::stdio::stdout::{closure#0}>::{closure#0}, !>
+0 19 3 6 2 1 0 2 0 0 1 1 1 1
+cfn=(5868) <std::sys::sync::once::futex::Once>::call
+calls=1 0 
+0 114 32 30 7 10 3 7 0 0 14 4 2 1
+0 3 2
+
+fn=(5878) core::slice::memchr::memrchr_aligned
+0 766 110 45 6 1 0 5 1 0 163 43
+
+fn=(5886) <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<std::sync::poison::mutex::Mutex<alloc::io::buffered::bufreader::BufReader<std::io::stdio::StdinRaw>>>>::initialize<<std::sync::once_lock::OnceLock<std::sync::poison::mutex::Mutex<alloc::io::buffered::bufreader::BufReader<std::io::stdio::StdinRaw>>>>::get_or_init<std::io::stdio::stdin::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}
+0 11 3 5 2 0 0 2 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118) malloc
+calls=1 0 
+0 346 60 37 3 12 3 0 0 0 77 15
+0 13 3 6 0 0 1 0 0 1 1
+
+fn=(4078) main
+0 9 1 3 1 1 0 1 0 0 0 0 1 1
+cfn=(4080) std::rt::lang_start_internal
+calls=1 0 
+0 63131863 25650993 5528750 3629 1309727 89163 2241 4185 20039 9180088 411666 289957 413
+0 2 2 0 1
+
+fn=(4942) std::sys::pal::unix::stack_overflow::thread_info::set_current_info
+0 13 2 7 2 1 0 2 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4944) gettid
+calls=1 0 
+0 3 1 0 1 0 0 1
+0 17 4 2 2 1 0 2 0 0 3 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 184 35 16 0 0 0 0 0 0 30 12
+0 7 1 3 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4952) __errno_location
+calls=1 0 
+0 3 3 0 1 0 0 1
+0 32 5 10 4 0 1 4 0 1 4 2 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 179 33 16 0 0 1 0 0 1 28 3
+0 39 15 13 2 0 1 2 0 1 5
+
+fn=(4966)
+0 104 24 38 4 0 0 4 0 0 12 7 3 1
+cfn=(4968)
+calls=3 0 
+0 294 51 18 0 0 0 0 0 0 85 14
+0 27 7 2 2 1 0 2 0 0 8 2 1 1
+cfn=(4968)
+calls=1 0 
+0 118 22 6 4 0 0 4 0 0 35 11
+0 6 2 1 0 0 0 0 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 0 0 0 0 0 12 1
+0 50 32 10 1 0 0 1
+
+fn=(5298) <matcher_rs::matcher::MatcherBuilder>::build
+0 20520 8193 1040 8 226 5 8 0 0 5121 14
+cfn=(5318) matcher_rs::syntax::is_literal
+calls=1024 0 
+0 4096 1024 0 2 0 0 2 0 0 1024 3
+0 3093 9 1 2 3 0 2 0 0 1027 2 1 1
+cob=(2)
+cfi=(2)
+cfn=(5018) 0x0000000000162120
+calls=1 0 
+0 21 5 0 2 2 0 0 0 0 4 2
+0 31815 11342 6417 5 514 1 5 0 0 4094 339 278 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=278 0 
+0 5818 1296 0 0 342 0 0 0 0 1221 74
+0 15988 3085 1040 11 467 3 11 0 0 3360 15
+cfn=(5056) __rustc::__rust_alloc
+calls=1 0 
+0 182 32 16 1 12 3 0 0 1 28 5 1
+0 4118 1030 1026 3 468 257 3 0 255 515 11
+cfn=(5346) <matcher_rs::search::prefix::PrefixIndex>::build_at
+calls=1 0 
+0 35 10 6 2 1 1 2 0 0 3 2
+0 51 12 13 10 1 2 9 0 0 13 7 1 1
+cfn=(5320) core::slice::sort::unstable::ipnsort::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_unstable_by<matcher_rs::compiler::plain::unique_patterns::{closure#1}>::{closure#0}>
+calls=1 0 
+0 632450 177914 56141 69 3646 125 68 0 38 58204 3191 10596 22
+0 7 2 2 1 0 1 1
+cfn=(5348) matcher_rs::search::plan::select
+calls=1 0 
+0 175381 17902 272 77 1185 18 75 2 0 24151 1330 14 7
+0 7 2 1 1 1 0 1
+cfn=(5376)
+calls=1 0 
+0 2788565 662665 316207 377 29138 7966 315 2534 4823 671443 17805 4250 36
+0 12 6 2 1 1 1 1 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 29 10 8 0 1 4 0 0 0 5 2
+0 19 6 11 2 0 1 2 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(5538) posix_memalign
+calls=1 0 
+0 843 116 84 15 24 6 15 0 0 188 33
+0 11 2 3 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 64 16 13 0 1 4 0 0 0 9 1
+0 23 7 1 4 1 0 4 0 0 4 3
+cfn=(5056)
+calls=1 0 
+0 244 45 24 1 6 1 0 0 0 49 10 1
+0 26 1 7 3 0 1 3 0 0 4 2
+cfn=(5056)
+calls=1 0 
+0 339 57 34 0 4 1 0 0 0 72 4 1
+0 15 1 6 1 0 0 1 0 0 2
+cfn=(5640) __rustc::__rust_alloc_zeroed
+calls=1 0 
+0 104 19 19 5 3 2 1 0 0 16 3 2 1
+0 9 0 2 1 0 0 1 0 0 2 1
+cfn=(5056)
+calls=1 0 
+0 378 59 35 0 0 1 0 0 0 85 11 1
+0 21515 7170 3076 3 513 65 3 0 0 3073 5 1024 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1024 0 
+0 12566 3072 2048 1 711 151 0 0 0 3211 253
+0 44056 17415 6145 7 817 65 7 0 0 8195 14
+cfn=(5596) <matcher_rs::search::dense::Table<false>>::with_budget
+calls=1 0 
+0 989332 338486 158398 133 25168 16837 106 0 13106 220384 8855 6062 11
+0 6 2 1 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 100 28 25 0 1 12 0 0 0 12 1
+0 2 1 1 0 0 0 0 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 481 70 45 0 8 2 0 0 0 110 18
+0 7 1 1 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 100 28 25 0 0 10 0 0 0 12 4
+0 6 1 1 0 1
+cfn=(5632) <matcher_rs::search::Index>::automaton
+calls=1 0 
+0 8257 3094 16 6 896 2 6 0 0 3078 5
+0 5 1 2 1 1 1 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(5538)
+calls=1 0 
+0 342 66 49 2 13 7 0 0 0 54 15
+0 9 2 1 0 0 0 0 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 64 16 13 0 5 4 0 0 0 9 3
+0 72 20 4 9 4 0 9 1 0 4 2
+cfn=(5056)
+calls=1 0 
+0 357 58 34 0 12 5 0 0 0 80 7 1
+0 21332 3094 1291 12 53 66 12 1 0 3467 48 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 5 2 0 0 0 26
+0 5201 1051 44 10 516 7 10 0 1 2051 4 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 188 53 33 0 16 3 0 0 0 31 2
+0 11 4 3 2 1 1 2 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 64 16 13 0 7 6 0 0 0 9 4
+0 9 3 6 1 0 0 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 560 74 44 2 9 3 2 0 0 143 21
+0 7 1 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 76 20 17 0 0 6 0 0 0 10 4
+0 19 9 3 3 3 2 3 0 0 0 0 1 1
+cfn=(5300) core::slice::sort::stable::driftsort_main::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_by_key<u32, <matcher_rs::compiler::Compiled>::build::{closure#0}>::{closure#0}, alloc::vec::Vec<matcher_rs::compiler::RuleSpec>>
+calls=1 0 
+0 8801 1146 92 25 538 14 25 0 11 2135 32 2 2
+0 1
+
+fn=(5346)
+0 35 10 6 2 1 1 2 0 0 3 2
+
+fn=(5348)
+0 28 3 8 4 0 2 4 0 0 5 3
+cfn=(5350) matcher_rs::search::plan::scalar_eligible
+calls=1 0 
+0 136073 13839 2 8 902 0 8 0 0 21779 1195
+0 37143 3747 70 30 254 3 30 1 0 2135 102 3 1
+cfn=(5370) <hashbrown::raw::RawTable<(char, ())>>::reserve_rehash::<hashbrown::map::make_hasher<char, (), std::hash::random::RandomState>::{closure#0}>
+calls=3 0 
+0 1913 245 152 19 20 7 17 0 0 206 26 8 3
+0 25 9 2 5 2 1 5 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 0 0 0 0 0 12
+0 3 2 1 1 1 0 1 0 0 0 0 1 1
+cfn=(5352) std::sys::random::linux::hashmap_random_keys
+calls=1 0 
+0 127 38 24 10 6 5 10 1 0 12 4 1 1
+0 4 0 2
+
+fn=(5430) <matcher_rs::search::xor::Trie<true>>::symbol
+0 240408 37176 7648 32 2106 0 4 0 0 59048 49
+
+fn=(5446) <alloc::collections::vec_deque::VecDeque<(usize, usize, usize, u32)> as core::convert::From<[(usize, usize, usize, u32); 1]>>::from
+0 7 1 4 2 0 0 2 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 41 11 6 0 1 0 0 0 0 7 1
+0 14 5 6 0 0 0 0 0 0 1
+
+fn=(5458) <matcher_rs::search::xor::Placement>::place
+0 55750 6698 17839 7 58 690 7 0 683 8580 117 38
+cob=(2)
+cfi=(2)
+cfn=(4890) 0x0000000000163280
+calls=38 0 
+0 456 38 76 0 0 4 0 0 0 114 2
+0 35 15 5 1 0 0 1 0 0 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(4890)
+calls=5 0 
+0 60 5 10 0 0 0 0 0 0 15 7
+0 114908 23838 204 5 288 0 5 0 0 24366 2899
+cfn=(4996)
+calls=6 0 
+0 27215 25127 24961 3 322 462 0 0 436 24981 52 10
+0 95 35 17 1 0 1 1 0 0 12 3
+cfn=(4994)
+calls=5 0 
+0 2922 488 321 3 45 17 3 0 1 569 76 9
+0 16810 13070 0 1 2 0 1
+
+fn=(5536) core::core_arch::x86::xsave::_xgetbv
+0 5 1 0 1 0 0 1
+
+fn=(5598) <alloc::raw_vec::RawVec<u8>>::grow_one
+0 15 2 4 2 0 0 1
+cfn=(4996)
+calls=1 0 
+0 68 17 15 2 8 1 0 0 0 11 4 1
+0 10 6 2 0 0 0 0 0 0 1
+
+fn=(5680)
+0 40 2 16 2 0 0 2 0 0 4
+cfn=(5682) <matcher_rs::compiler::plain::PackedRules>::batch_dfa
+calls=2 0 
+0 30 14 0 4 3 0 4 1 0 6 4 2 1
+0 26 14 2 1 0 0 1 0 0 2
+
+fn=(5702) <matcher_rs::compiler::Compiled>::find
+0 1728 288 480 83 49 0 6 1 0 192 9 48 1
+cfn=(5704) <matcher_rs::search::Index>::plain_first
+calls=48 0 
+0 21514 4536 2224 108 498 4 17 2 0 3778 181 48 1
+0 1776 912 192 7 6 0 4 0 0 144 18
+
+fn=(5706) <matcher_rs::search::Index>::earliest_pattern
+0 1104 96 336 27 25 1 3 1 0 0 0 48 1
+cfn=(5692) <matcher_rs::search::DoubleArray<matcher_rs::search::xor::Trie<true>, matcher_rs::search::double_array::CharStart>>::scan_suffix
+calls=48 0 
+0 2784 672 720 0 48 2 0 0 0 336 7
+0 864 336 240 2 24 1 2 0 0 96
+cfn=(5696) <matcher_rs::search::xor::Rows>::walk::<false, (&matcher_rs::search::xor::Report, usize), <matcher_rs::search::xor::Rows>::first<true>::{closure#0}>
+calls=48 0 
+0 12868 2072 240 0 287 0 0 0 0 2856 104
+0 1328 400 192 36 57 0 4 0 0 224 35
+cfn=(5430)
+calls=16 0 
+0 408 72 16 28 0 0 0 0 0 104 8
+0 1342 552 192 12 33 0 5 1 0 114 22
+
+fn=(5708) <matcher_rs::matcher::Matcher>::batch_find_any
+0 16 2 8 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 172 35 21 1 1 2 0 0 0 32 6
+0 61 0 25 3 0 1 3 0 0 9 7
+cfn=(5680)
+calls=1 0 
+0 48 15 9 0 0 0 0 0 0 6 2 1
+0 13 4 1 1 0 0 1 0 0 3
+cfn=(5710)
+calls=1 0 
+0 356 91 52 7 0 1 7 0 0 48 5 2
+0 92 46 23
+cfn=(5710)
+calls=23 0 
+0 11190 2505 1196 0 0 0 0 0 0 1836 57 46
+0 133 8 51 1 0 0 1 0 0 24 3
+
+fn=(5720) <matcher_rs::matcher::Matcher>::match_ids_into
+0 5472 1224 1800 13 201 241 8 0 0 432 42
+cfn=(5760) matcher_rs::query::literals::plain::visit_plain
+calls=72 0 
+0 4363645 1897703 358953 305 100330 3654 86 0 100 606801 28750 21385 29
+0 75 1 1 1 0 1 1
+cfn=(5722) <std::sys::thread_local::native::lazy::Storage<core::cell::RefCell<matcher_rs::query::scratch::LiteralBits>, ()>>::get_or_init_slow::<matcher_rs::query::LITERAL_BITS::{K#0}::{closure#0}::{closure#0}>
+calls=1 0 
+0 277 70 71 28 15 5 27 0 0 42 14 4 3
+0 1658 1080 72 55 336 72 3 0 0 217 1
+
+fn=(5722)
+0 35 2 27 5 0 3 5 0 0 1 1 1 1
+cfn=(5724) std::sys::thread_local::destructors::linux_like::register
+calls=1 0 
+0 239 66 44 23 15 2 22 0 0 41 13 3 2
+0 3 2
+
+fn=(5774)
+0 94746 50356 31582 23 199 219 1 0 10 6258 279 292 1
+cfn=(5776) <alloc::raw_vec::RawVec<u32>>::grow_one
+calls=292 0 
+0 94712 19677 13824 126 821 440 2 0 35 15436 390 295 1
+0 584
+
+fn=(5800) core::slice::sort::shared::pivot::median3_rec::<matcher_rs::Match, <[matcher_rs::Match]>::sort_unstable_by_key<u32, profile::runner::proof::sort_hits::{closure#0}>::{closure#0}>
+0 1680 0 672 1 0 46 1 0 0 84 2
+cfn=(5801) core::slice::sort::shared::pivot::median3_rec::<matcher_rs::Match, <[matcher_rs::Match]>::sort_unstable_by_key<u32, profile::runner::proof::sort_hits::{closure#0}>::{closure#0}>'2
+calls=84 0 
+0 2856 840 588 4 37 8 2 0 0 84 16
+0 504 0 84
+cfn=(5801)
+calls=84 0 
+0 2856 840 588 0 69 0 0 0 0 84 7
+0 672 0 84
+cfn=(5801)
+calls=84 0 
+0 2856 840 588 0 69 0 0 0 0 84 6
+0 2100 840
+
+fn=(5801)
+0 8568 2520 1764 4 175 8 2 0 0 252 29
+
+fn=(5856) profile::runner::timing::serial::{closure#6}
+0 806 248 279 3 91 1 2 0 0 31 1
+cfn=(5784) <matcher_rs::compiler::Compiled>::append_find_all
+calls=31 0 
+0 1787348 779961 150267 47 38119 1855 0 0 1 246482 10849 8230
+0 6417 2852 2139 0 1426 713
+cfn=(5784)
+calls=713 0 
+0 42815836 18770748 3683699 0 985368 47648 0 0 0 5869788 272593 206677
+0 4774 1705 744 1 31 0 1 0 0 744 35
+
+fn=(5890) alloc::io::buf_read::default_read_until::<alloc::io::buffered::bufreader::BufReader<std::io::stdio::StdinRaw>>
+0 77 14 29 4 3 0 4 0 0 3 2 1 1
+cob=(2)
+cfi=(2)
+cfn=(5012)
+calls=1 0 
+0 28 11 5 1 0 0 0 0 0 2 1
+0 78 20 9 6 1 0 6 0 0 15 9 2 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=2 0 
+0 34 6 4 0 0 0 0 0 0 12 5
+0 42 10 8 1 0 0 1 0 0 2 2
+cfn=(4994)
+calls=2 0 
+0 238 54 46 7 8 1 1 0 0 28 9 2 1
+0 28 18 0 1 0 0 1
+
+fn=(5896) <std::sys::pal::unix::time::Timespec>::sub_timespec
+0 36 7 5 3 0 0 3 0 0 2 1
+
+fn=(5908) <profile::Paired as profile::runner::Profiler>::verified
+0 14 3 7 2 1 0 2 0 0 0 0 1 1
+cfn=(5862) std::io::stdio::_print
+calls=1 0 
+0 1220 274 212 8 2 0 8 1 0 163 63 25 4
+0 2 1
+
+fn=(5916) <alloc::rcs::arc::Arc<matcher_rs::compiler::Compiled>>::drop_slow
+0 6 0 4 1 0 0 1
+cfn=(5918) core::ptr::drop_glue::<matcher_rs::compiler::Compiled>
+calls=1 0 
+0 2852 859 509 32 43 2 27 1 0 475 59 23 23
+0 9 4 1 1 0 0 1 0 0 3 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12 1
+
+fn=(5918)
+0 29 8 8 6 1 0 6 1 0 5 4 1 1
+cfn=(5920) core::ptr::drop_glue::<matcher_rs::search::Index>
+calls=1 0 
+0 935 268 172 11 17 2 9 0 0 149 13 8 8
+0 2 1 1 0 0 0 0 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 2 0 0 0 0 12 2
+0 8 2 1 0 0 0 0 0 0 2 1
+cfn=(5920)
+calls=1 0 
+0 770 236 132 6 12 0 3 0 0 131 16 7 7
+0 2 1 1 1 0 0 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 0 0 0 0 0 12
+0 7 4 1 0 0 0 0 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 226 67 40 0 1 0 0 0 0 36 2
+0 4 3 1 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 2 0 0 0 0 26 3
+0 4 3 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 197 57 35 0 4 0 0 0 0 34 4
+0 4 3 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 2 0 0 0 0 12 1
+0 5 3 1 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 253 77 43 0 0 0 0 0 0 41 5
+0 3 2 1
+cfn=(5930) core::ptr::drop_glue::<matcher_rs::compiler::input::InputPlan>
+calls=1 0 
+0 13 6 5 1 0 0 1 0 0 1 1
+0 5 1 1 1 1 0 1 0 0 1 1
+cfn=(5932) core::ptr::drop_glue::<matcher_rs::compiler::facts::Facts>
+calls=1 0 
+0 13 6 1 2 1 0 2 0 0 4 3
+0 16 11 0 2 0 0 2 0 0 3 3
+
+fn=(5930)
+0 13 6 5 1 0 0 1 0 0 1 1
+
+fn=(5950) <profile::runner::Runner>::corpus_cases
+0 50 11 19 7 1 7 7 1 0 6 3 2 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=2 0 
+0 82 22 12 0 1 1 0 0 0 14 4
+0 34 4 22 2 0 1 2 0 0 2
+cfn=(5952) <core::str::iter::SplitInternal<char>>::next_back
+calls=2 0 
+0 534 110 38 5 1 1 5 0 0 118 22 4 2
+0 22 2 4 0 0 0 0 0 0 6 0 2 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=2 0 
+0 82 22 12 0 0 0 0 0 0 14 2
+0 14 2 2 1 0 0 1 0 0 2 0 2 2
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=2 0 
+0 20 6 4 0 0 0 0 0 0 4
+0 50 14 22 4 2 2 4 0 0 4 4 2 1
+cfn=(4972) <core::ffi::c_str::CStr>::from_bytes_with_nul
+calls=2 0 
+0 106 14 8 2 0 1 0 0 0 22 7
+0 10 4 2 1 0 0 1 0 0 2 2
+cfn=(4974) std::sys::env::unix::getenv::{closure#0}
+calls=2 0 
+0 1608 610 60 9 72 1 2 0 0 404 23 12 2
+0 98 20 32 6 1 3 6 0 0 4 2 2 1
+cfn=(5040) alloc::fmt::format::format_inner
+calls=2 0 
+0 643 160 114 12 5 2 0 2 0 84 16 16 7
+0 20 4 10 1 0 1 1 0 0 0 0 2 2
+cfn=(5040)
+calls=2 0 
+0 643 160 114 0 3 0 0 2 0 84 16 16
+0 62 24 8 4 0 0 4 0 0 14 11 2 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=2 0 
+0 130 38 22 0 1 0 0 0 0 24
+0 8 4 2 0 0 0 0 0 0 2 0 2 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=2 0 
+0 130 38 22 0 0 0 0 0 0 24 1
+0 8 4 2 1 0 0 1 0 0 2 0 2 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=2 0 
+0 130 38 22 0 0 0 0 0 0 24
+0 26 8 2 1 0 0 1 0 0 6 0 2 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=2 0 
+0 130 38 22 0 0 0 0 0 0 24
+0 10 2 2 0 0 0 0 0 0 2 0 2 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=2 0 
+0 130 38 22 0 0 0 0 0 0 24
+0 637 127 12 22 0 0 22 0 0 158 46
+
+fn=(5952)
+0 66 22 22 3 1 1 3 0 0 8 2 2 1
+cfn=(5878)
+calls=2 0 
+0 374 56 10 0 0 0 0 0 0 96 18
+0 38 8 2 1 0 0 1 0 0 6 0 2 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=2 0 
+0 18 6 0 0 0 0 0 0 0 6 2
+0 38 18 4 1 0 0 1 0 0 2
+
+fn=(4968)
+0 1057132 147442 54 12 1562 2 8 1560 0 347442 13655
+
+fn=(4970)
+0 169 32 26 18 2 3 16 1 0 36 17 1 1
+cfn=(4972)
+calls=1 0 
+0 53 7 4 5 0 2 5 0 0 11 5
+0 5 2 1 1 0 0 1 0 0 1
+cfn=(4974)
+calls=1 0 
+0 795 305 30 9 64 3 9 0 0 200 14 6 5
+0 12 4 1 1 0 0 1 0 0 2 0 1 1
+cfn=(4992) <std::path::Path>::_join
+calls=1 0 
+0 508 101 73 16 0 8 14 0 1 74 20 4 4
+0 4 1 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 0 0 0 0 0 12 1
+0 7 3 1 1 0 0 1 0 0 0 0 1 1
+cfn=(4992)
+calls=1 0 
+0 557 116 80 2 2 4 0 2 2 83 11 5
+0 7 3 2 1 0 0 1 0 0 0 0 1 1
+cfn=(5002)
+calls=1 0 
+0 1598 404 155 59 29 6 57 25 1 309 46 8 8
+0 13 5 5 1 0 0 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 0 0 0 0 0 12 1
+0 6795 1057 147 17 22 0 9 1 0 1464 167 45 2
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=45 0 
+0 405 135 0 4 0 0 3 0 0 135 19
+0 6763 1062 362 14 2 1 7 0 0 1529 156 45 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=45 0 
+0 1994 519 280 0 0 1 0 0 1 338 9
+0 9767 1830 1215 22 0 5 11 0 0 2220 210
+cfn=(5026) <profile::runner::Runner>::selected
+calls=45 0 
+0 12892 2515 637 42 5 0 21 0 0 2955 154 97 3
+0 651 73 4 5 2 0 5 1 0 106 18 2 2
+cfn=(5040)
+calls=1 0 
+0 738 159 115 22 3 1 22 1 1 96 23 9 7
+0 10 6 4 1 0 1 1 0 0 0 0 1 1
+cfn=(4992)
+calls=1 0 
+0 555 116 80 0 0 2 0 0 2 82 4 5 1
+0 6 3 1 1 0 0 1 0 0 0 0 1 1
+cfn=(5002)
+calls=1 0 
+0 116076 16307 156 2 168 1 2 168 1 37973 1208 8 1
+0 11 4 3 1 0 0 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 0 0 0 0 0 12
+0 21 1 14 2 0 0 2
+cfn=(5054) <core::str::iter::Lines as core::iter::traits::iterator::Iterator>::next
+calls=1 0 
+0 166 37 13 10 0 0 10 0 0 31 6 1 1
+0 19 5 3 2 0 0 2 0 0 4 2
+cfn=(5056)
+calls=1 0 
+0 193 36 16 1 0 1 0 0 1 31 2 1 1
+0 7 2 1 1 0 0 1 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 12 3 2 0 0 0 0 0 0 3 1
+0 11 3 3 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 187 34 16 0 0 1 0 0 1 30 3
+0 12303 2052 7176 3 0 504 3 0 503 1
+cfn=(5054)
+calls=1023 0 
+0 179228 39268 13294 0 131 0 0 0 0 35422 2361 1022
+0 2 0 1 1 0 0 1
+cfn=(5054)
+calls=1 0 
+0 129 32 13 0 0 0 0 0 0 21 8 1
+0 18416 6138 4092 2 0 0 2 0 0 4093 3 1023
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1023 0 
+0 187455 36208 17946 22 1 351 21 0 351 31539 614
+0 7161 2046 1023 0 0 0 0 0 0 1023 0 1023 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1023 0 
+0 12554 3069 2046 0 0 0 0 0 0 3208 249
+0 12331 3070 3078 2 0 0 2 0 0 2047 15
+cfn=(4994)
+calls=8 0 
+0 11693 8915 8702 25 7 198 24 0 198 8704 77 14 1
+0 18 9 1 1 0 0 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 1 4 0 1 0 0 26 4
+0 4 1 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 2 0 0 0 0 12 2
+0 10 1 4 1 1 0 1 0 0 0 0 1 1
+cfn=(5040)
+calls=1 0 
+0 1125 229 161 5 6 8 5 1 0 190 36 9 3
+0 8 6 2 1 1 0 1 0 0 0 0 1 1
+cfn=(4992)
+calls=1 0 
+0 767 142 99 1 5 4 0 0 0 144 14 5
+0 6 3 1 1 0 0 1 0 0 0 0 1 1
+cfn=(5002)
+calls=1 0 
+0 941744 131284 188 23 1391 12 3 1367 1 309367 12489 8 1
+0 11 4 3 1 1 1 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 9 0 0 0 0 12
+0 4 1 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 2 0 0 0 0 12
+0 14 1 10 2 0 0 2
+cfn=(5280) <alloc::vec::Vec<&str> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<&str, core::str::iter::Lines>>::from_iter
+calls=1 0 
+0 93469 6760 639 6 1383 18 6 0 0 12091 118 28 2
+0 261 40 9 9 6 3 9 0 0 71 12
+cfn=(5282) <profile::runner::Runner>::build_timed
+calls=1 0 
+0 5413905 1393796 625198 896 67894 26780 787 2538 18747 1096202 34685 24312 104
+0 19 8 8 3 0 2 2
+cfn=(5674) profile::runner::proof::validate
+calls=1 0 
+0 11227196 4377582 971337 1483 212056 10853 424 8 158 1468463 73893 45676 91
+0 9 2 4 2 2 1 1 1 0 0 0 1 1
+cfn=(4972)
+calls=1 0 
+0 78 12 4 5 0 2 0 0 0 21 8
+0 5 2 1 1 0 0 1 0 0 1 1
+cfn=(4974)
+calls=1 0 
+0 765 311 17 11 78 0 0 0 0 202 13 3
+0 52 5 2 5 2 0 5 0 0 2 2
+cfn=(5848) <profile::runner::Runner>::build_row
+calls=1 0 
+0 24 10 10 3 1 0 3 0 0 2 1
+0 12 3 4 1 0 0 1
+cfn=(5850)
+calls=1 0 
+0 44619994 19556645 3838112 204 1025143 50264 127 7 2 6117693 283680 215010 40
+0 12 3 4 1 2 1 1
+cfn=(5914) <profile::runner::Runner>::batch
+calls=1 0 
+0 373 128 119 13 2 2 13 0 0 44 12
+0 5 2 2 0 1 0 0 0 0 2
+cfn=(5916)
+calls=1 0 
+0 2932 882 525 34 44 2 29 1 0 490 60 24 24
+0 5 1 1 0 1 0 0 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 178 47 30 1 3 1 0 0 0 28 4
+0 4 2 1 1 1 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 230 70 42 0 3 1 0 0 0 38 5
+0 7173 2049 1024 1 512 0 0 0 0 2049 2 1024 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1024 0 
+0 111350 30654 16354 1 518 0 1 0 0 20431 13
+0 1028 2 1 0 2 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 3 2 0 0 0 26 1
+0 180 90 45 1 1 0 1 0 0 45 0 45 2
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=45 0 
+0 2925 855 495 0 2 0 0 0 0 540 3
+0 147 99 2 3 2 0 2 0 0 47 5 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 1 1 0 0 0 26 1
+0 4 3 1 1 0 0 0 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12 1
+0 203 31 1 16 0 0 14 0 0 53 15
+cfn=(5950)
+calls=1 0 
+0 5417 1524 613 78 87 20 57 5 0 1074 159 70 24
+0 308 47 1 23 0 0 23 0 0 86 21
+cfn=(5958) core::ptr::drop_glue::<profile::runner::Runner>
+calls=1 0 
+0 245 76 38 3 1 0 3 0 0 45 7 2 1
+0 106 22 0 7 2 0 7 0 0 27 5
+
+fn=(5506) <matcher_rs::search::xor::Rows>::build::<true>
+0 12040 2823 11 7 622 2 7 1 0 712 14 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 41 11 6 0 7 0 0 0 0 7 1
+0 36342 8339 15 2 705 1 2 0 0 8394 28
+cfn=(4994)
+calls=10 0 
+0 21329 17418 17096 1 287 317 0 0 258 17192 54 13
+0 19374 25 8292 2 2 335 2 0 89 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4912)
+calls=1 0 
+0 11633 65 11308 5 17 180 0 0 0 11343 25 1 1
+0 10 2 2 1 0 0 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4912)
+calls=1 0 
+0 420 86 51 6 7 2 0 0 1 74 15
+0 107440 42441 9728 7 2588 148 7 0 0 20953 1166 10 1
+cfn=(5526) <alloc::raw_vec::RawVec<matcher_rs::search::xor::Report>>::grow_one
+calls=10 0 
+0 4751 1047 777 3 131 128 2 0 67 760 53 12
+0 1034273 172048 79689 8 9326 2441 8 2520 2366 303731 5504 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 41 11 6 0 7 0 0 0 0 7 2
+0 13 5 4 1 0 0 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 188 53 33 2 11 3 0 0 0 31 5
+0 4 2 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 2 0 0 0 0 26 3
+0 16 11 1 2 3 0 2 0 0 1 1 1 1
+cfn=(5508) core::slice::sort::unstable::ipnsort::<usize, <[usize]>::sort_unstable_by_key<u32, <matcher_rs::search::xor::Rows>::build<true>::{closure#2}>::{closure#0}>
+calls=1 0 
+0 126274 41564 21331 89 667 21 89 0 11 16338 163 1 1
+0 1
+
+fn=(5686) <matcher_rs::compiler::plain::PackedRules>::any_pattern::<false>
+0 2208 384 672 4 25 1 3 1 0 96 22 96 1
+cfn=(5688) <matcher_rs::search::Index>::plain_any
+calls=96 0 
+0 38600 7792 3264 47 581 21 23 2 0 6864 349 96 1
+0 864 672 0 3 0 0 2
+
+fn=(5696)
+0 38604 6216 720 6 682 0 6 2 0 8568 347
+
+fn=(5712)
+0 528 48 336 3 0 0 2 0 0 48
+cfn=(5686)
+calls=48 0 
+0 20836 4424 1968 0 0 10 0 0 0 3480 153 96
+0 864 480 0 4 0 0 3 0 0 96
+
+fn=(5714) <matcher_rs::matcher::Matcher>::batch_match_ids_into
+0 158 9 69 7 0 8 7 0 0 17 10
+cfn=(5716) matcher_rs::query::batch::eligible::<1>
+calls=1 0 
+0 71 22 17 5 0 0 5 0 0 7 4 1
+0 8 1 1 1 0 0 1 0 0 1
+cfn=(5700) <matcher_rs::compiler::Compiled>::proof_rows
+calls=1 0 
+0 10 3 2 0 0 0 0 0 0 2 1
+0 18 6 1 2 1 0 2 0 0 2 1 1 1
+cfn=(5720)
+calls=1 0 
+0 59673 25585 4989 140 1300 74 125 0 34 8338 533 283 7
+0 115 46 23 0 23 0 0 0 0 0 0 23
+cfn=(5720)
+calls=23 0 
+0 1422237 613159 118962 5 32224 1134 0 0 49 198539 9304 6943 1
+0 104 7 0 1 2 0 1 0 0 24 1
+
+fn=(5716)
+0 40 2 16 2 0 1 2 0 0 4 1
+cfn=(5718) <matcher_rs::compiler::plain::PackedRules>::exhaustive_batch_dfa
+calls=2 0 
+0 76 28 16 2 2 1 2 0 0 8 5 2
+0 26 14 2 1 0 1 1 0 0 2
+
+fn=(5762) <matcher_rs::search::Index>::scalar_start
+0 7104 888 888 2 853 2 1 0 0 888
+cfn=(5692)
+calls=888 0 
+0 51504 12432 13320 0 995 154 0 0 0 6216 5
+0 5328 2664
+
+fn=(5764) <matcher_rs::search::Index>::blocks
+0 39960 13320 6216 18 3559 767 4 0 0 7104 22
+cfn=(5766) <matcher_rs::search::start::Start>::offset
+calls=888 0 
+0 33744 8880 7992 9 0 864 3 0 0 3552 688
+0 17760 1776 4440 11 0 861 3 0 0 2664 2
+
+fn=(5770)
+0 34700043 15906226 539904 56 1025769 19497 23 0 93 5067150 225830
+
+fn=(5870) <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<std::sync::reentrant_lock::ReentrantLock<core::cell::RefCell<alloc::io::buffered::linewriter::LineWriter<std::io::stdio::StdoutRaw>>>>>::initialize<<std::sync::once_lock::OnceLock<std::sync::reentrant_lock::ReentrantLock<core::cell::RefCell<alloc::io::buffered::linewriter::LineWriter<std::io::stdio::StdoutRaw>>>>>::get_or_init<std::io::stdio::stdout::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}
+0 11 3 5 2 1 0 2 0 0 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 41 11 6 0 7 0 0 0 0 7
+0 13 3 6 0 0 1 0 0 0 1
+
+fn=(5884) <std::sync::once_lock::OnceLock<std::sync::poison::mutex::Mutex<alloc::io::buffered::bufreader::BufReader<std::io::stdio::StdinRaw>>>>::initialize::<<std::sync::once_lock::OnceLock<std::sync::poison::mutex::Mutex<alloc::io::buffered::bufreader::BufReader<std::io::stdio::StdinRaw>>>>::get_or_init<std::io::stdio::stdin::{closure#0}>::{closure#0}, !>
+0 19 3 6 2 0 0 2 0 0 1 1 1 1
+cfn=(5868)
+calls=1 0 
+0 419 81 61 5 13 4 2 0 1 84 16 2 2
+0 3 2
+
+fn=(5888) <alloc::io::util::Lines<std::io::stdio::StdinLock> as core::iter::traits::iterator::Iterator>::next
+0 28 0 18 2 0 0 1
+cfn=(5890)
+calls=2 0 
+0 525 133 101 20 12 1 13 0 0 62 28 5 3
+0 16 6 2 0 2 0 0 0 0 0 0 2 1
+cfn=(4968)
+calls=2 0 
+0 103 15 12 4 0 0 0 0 0 20 8
+0 56 22 8 2 0 1 2 0 0 14 5
+
+fn=(4956) std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()>
+0 2 0 2 1 0 0 1 0 0 0 0 1 1
+cfn=(4958)
+calls=1 0 
+0 63037561 25629845 5516375 3196 1309621 89076 1819 4127 19975 9163763 410765 289580 365
+0 2 2 0 1
+
+fn=(5048)
+0 220 48 72 4 0 1 2 0 0 20 4 12 2
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=12 0 
+0 158 36 24 0 2 0 0 1 0 44 14
+0 128 72 16 1 0 0 1
+cfn=(4994)
+calls=4 0 
+0 1289 248 172 7 1 8 7 0 1 228 31 4 1
+0 12 4
+
+fn=(5282)
+0 19 4 7 3 2 0 3 0 0 4 2
+cfn=(5284) <profile::runner::dictionary::Dictionary>::build
+calls=1 0 
+0 4831180 1274991 572827 839 65874 26326 731 2538 18747 1027542 32233 22261 99
+0 15 0 8 3 0 1 2
+cfn=(5658) <profile::runner::dictionary::Dictionary>::verify
+calls=1 0 
+0 582665 118788 52344 50 2015 450 50 0 0 68656 2450 2051 5
+0 26 13 12 1 3 3 1
+
+fn=(5336) core::slice::sort::shared::smallsort::small_sort_general::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_unstable_by<matcher_rs::compiler::plain::unique_patterns::{closure#1}>::{closure#0}>
+0 1306 0 476 3 0 10 3 0 3 107 12
+cfn=(5338) core::slice::sort::shared::smallsort::sort4_stable::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_unstable_by<matcher_rs::compiler::plain::unique_patterns::{closure#1}>::{closure#0}>
+calls=46 0 
+0 12679 3580 1104 10 1 14 10 0 3 990 70 230 5
+0 138 0 46
+cfn=(5338)
+calls=46 0 
+0 12678 3554 1104 0 0 9 0 0 3 1024 71 230
+0 8712 3259 2924 4 0 12 4 0 4 332 65 279 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=279 0 
+0 5902 1335 0 0 0 0 0 0 0 1205 72
+0 9285 2679 1182 2 0 0 2 0 0 516 51 234 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=234 0 
+0 4919 1112 0 0 0 0 0 0 0 1004 49
+0 6849 3044 761 0 0 0 0 0 0 0 0 761
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=761 0 
+0 16036 3617 0 1 0 0 0 0 0 3275 163
+0 28551 7359 5166 5 0 31 5 0 14 2153 328 309 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=309 0 
+0 6539 1481 0 0 0 0 0 0 0 1328 97
+0 11090 3481 1873 2 0 0 2 0 0 570 55 259 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=259 0 
+0 5496 1273 0 0 0 0 0 0 0 1088 43
+0 7890 3156 789 0 0 0 0 0 0 0 0 789
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=789 0 
+0 16623 3799 0 0 0 0 0 0 0 3339 157
+0 21765 4224 1927 4 0 0 4 0 0 1879 284 53 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=53 0 
+0 1099 241 0 0 0 0 0 0 0 234 18
+0 5421 2085 1251 0 0 0 0 0 0 0 0 417
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=417 0 
+0 8790 1975 0 0 1 0 0 0 0 1798 124
+0 17860 4230 1880 1 0 0 1 0 0 0 0 470 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=470 0 
+0 9891 2220 0 0 0 0 0 0 0 2020 148
+0 14678 3417 1000 4 0 0 4 0 0 629 120
+
+fn=(5378)
+0 18 1 8 3 0 2 3 0 2 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 301 56 34 0 2 3 0 0 2 60 13
+0 2069 3 513 2 3 127 2 3 0 259 10
+cfn=(5382) <[&str]>::is_sorted
+calls=1 0 
+0 41314 7960 1094 7 765 0 7 0 0 5573 430 1023 1
+0 7 1 3 1 1 1 1 0 1 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4912)
+calls=1 0 
+0 442 92 54 22 21 7 11 1 5 77 23 1
+0 66559 12336 4911 5 1218 0 5 5 0 13095 1073
+cfn=(5430)
+calls=4870 0 
+0 151744 23326 4870 4 536 0 4 0 0 36912 23
+0 24386 9748 8 1 2 0 1 0 0 9747 10 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 3 0 0 0 0 12 1
+0 2 1 1 0 0 0 0 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 1 0 0 0 0 26 2
+0 22 8 1 2 1 0 2
+cfn=(5432) <u64 as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global>
+calls=1 0 
+0 321 55 37 2 15 5 2 0 0 66 7 2 2
+0 32 4 23 3 0 6 3 0 6 1 1
+cfn=(5436) <matcher_rs::search::xor::Node as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global>
+calls=1 0 
+0 179 17 77 3 4 15 3 1 0 25 11 1 1
+0 3 0 1 1 0 0 1
+cfn=(5438) <u32 as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global>
+calls=1 0 
+0 130 21 27 7 3 5 3 0 1 19 4 2 1
+0 4 1 1
+cfn=(5444) <alloc::vec::Vec<matcher_rs::search::xor::Pattern> as alloc::vec::spec_from_iter::SpecFromIter<matcher_rs::search::xor::Pattern, core::iter::adapters::map::Map<core::slice::iter::Iter<&str>, <matcher_rs::search::xor::Trie<true>>::build::{closure#1}>>>::from_iter
+calls=1 0 
+0 3956 1077 556 8 221 129 8 0 129 319 22 1 1
+0 30 10 17 3 0 1 3 0 1 1
+cfn=(5446)
+calls=1 0 
+0 62 17 16 2 1 0 2 0 0 8 1 1 1
+0 143521 42615 35156 7 2120 25 7 0 0 12017 6
+cfn=(5430)
+calls=2762 0 
+0 88256 13778 2762 0 1570 0 0 0 0 22032 18
+0 102156 26802 9635 2 1086 0 2 0 0 17301 654 3005 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=3005 0 
+0 60321 11425 0 1 2535 0 1 0 0 12892 1235
+0 41965 21446 901 2 32 0 2 0 0 10637 291 4 1
+cfn=(5448) <alloc::raw_vec::RawVec<[u64; 4]>>::grow_one
+calls=4 0 
+0 1290 270 184 22 20 9 8 0 0 217 15 5 2
+0 13067 3738 1865 1 0 0 1
+cfn=(5458)
+calls=1865 0 
+0 218251 69314 43433 21 715 1174 18 0 1120 58637 3156 62 1
+0 17258 5724 1951 1 3 2 1 0 0 3773 56 43 1
+cob=(2)
+cfi=(2)
+cfn=(4890)
+calls=43 0 
+0 1075 86 344 0 9 163 0 0 18 215 8
+0 389982 105269 49345 14 1578 2204 14 0 366 69828 3451 9 1
+cfn=(5460) <alloc::collections::vec_deque::VecDeque<(usize, usize, usize, u32)>>::grow
+calls=9 0 
+0 13536 9452 9143 22 311 370 8 0 356 8920 91 27 3
+0 63 18 6
+cfn=(4994)
+calls=6 0 
+0 4063 875 653 0 110 117 0 0 21 668 54 11
+0 28 13 7 1 0 0 1
+cfn=(5506)
+calls=1 0 
+0 1374351 285994 148381 136 14382 3578 121 2521 2792 379576 7035 44 10
+0 3 1 1 0 1
+cfn=(5528) core::ptr::drop_glue::<core::option::Option<alloc::boxed::Box<matcher_rs::search::xor::Rows>>>
+calls=1 0 
+0 5 2 1 1 0 0 1 0 0 1 1
+0 22 11 10 2 3 2 2 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 1 3 0 0 0 0 12 3
+0 4 3 1 1 1 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 193 54 33 0 1 0 0 0 0 32 5
+0 5 2 0 1 1 0 1 0 0 1
+
+fn=(5432)
+0 10 1 6 1 1 1 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 283 47 25 0 14 3 0 0 0 62 6
+0 7 1 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4890)
+calls=1 0 
+0 12 1 2 0 0 0 0 0 0 3 1
+0 9 5 3 1 0 1 1
+
+fn=(5526)
+0 150 20 30 2 0 3 2
+cfn=(4996)
+calls=10 0 
+0 4511 977 727 1 131 125 0 0 67 750 53 12
+0 90 50 20 0 0 0 0 0 0 10
+
+fn=(5698) <matcher_rs::matcher::Matcher>::batch_find
+0 22 2 8 2 0 0 2 0 0 2
+cfn=(5682)
+calls=1 0 
+0 15 7 0 0 0 0 0 0 0 3 2 1
+0 13 2 2 1 0 0 1 0 0 2 1
+cfn=(5700)
+calls=1 0 
+0 10 3 2 1 0 0 1 0 0 2
+0 11 2 1 1 0 0 1 0 0 3 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 545 64 39 0 8 2 0 0 0 133 22
+0 14 3 2 1 0 0 1 0 0 1
+cfn=(5702)
+calls=1 0 
+0 363 93 58 20 2 4 20 2 0 48 8 2 2
+0 92 46 23
+cfn=(5702)
+calls=23 0 
+0 12146 2775 1390 11 25 0 7 1 0 2009 102 46
+0 206 80 51 3 0 11 3 0 0 24 5
+
+fn=(5724)
+0 23 9 5 2 2 0 2 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(5726) __cxa_thread_atexit_impl
+calls=1 0 
+0 216 57 39 21 13 2 20 0 0 39 12 2 1
+
+fn=(5776)
+0 4380 584 876 4 0 0 2
+cfn=(4996)
+calls=292 0 
+0 87704 17633 12364 122 821 440 0 0 35 15144 390 295 1
+0 2628 1460 584 0 0 0 0 0 0 292
+
+fn=(5780) <matcher_rs::query::scratch::Bitmap>::mark
+0 14282 5402 3552 3 296 839 2 0 0 1776 41
+
+fn=(5798) core::slice::sort::unstable::quicksort::quicksort::<matcher_rs::Match, <[matcher_rs::Match]>::sort_unstable_by_key<u32, profile::runner::proof::sort_hits::{closure#0}>::{closure#0}>
+0 1512 432 432 1 0 0 1 0 0 72 15
+cfn=(5802) core::slice::sort::shared::smallsort::small_sort_general::<matcher_rs::Match, <[matcher_rs::Match]>::sort_unstable_by_key<u32, profile::runner::proof::sort_hits::{closure#0}>::{closure#0}>
+calls=72 0 
+0 101760 24765 16311 0 0 0 0 0 0 10497 1380
+0 3081 198 72 3 2 46 3 0 0 276 18
+cfn=(5800)
+calls=72 0 
+0 11592 2880 2232 5 175 46 3 0 0 288 27
+0 176526 49032 39534 29 578 2 6 0 0 9642 173
+cfn=(5799) core::slice::sort::unstable::quicksort::quicksort::<matcher_rs::Match, <[matcher_rs::Match]>::sort_unstable_by_key<u32, profile::runner::proof::sort_hits::{closure#0}>::{closure#0}>'2
+calls=138 0 
+0 401562 100266 69171 84 0 392 21 0 0 36450 4544
+0 618 0 0 1 0 0 1 0 0 204 69
+
+fn=(5799)
+0 4725 1350 1350 0 0 2 0 0 0 225 86
+cfn=(5802)
+calls=225 0 
+0 316044 77115 50352 84 0 382 21 0 0 31764 4257
+0 2643 225 12 0 0 0 0 0 0 234 37
+cfn=(5800)
+calls=12 0 
+0 1932 480 372 0 0 8 0 0 0 48 4
+0 75855 21096 17085 0 0 0 0 0 0 4077 134
+cfn=(5799)
+calls=87 0 
+0 147318 36273 24228 44 0 278 0 0 0 13932 1902
+0 363 0 0 0 0 0 0 0 0 102 26
+
+fn=(5862)
+0 33 0 18 1 0 0 1
+cfn=(5864)
+calls=3 0 
+0 60 24 18 3 2 0 3 0 0 3 3
+0 39 6 9 0 4 0 0 1 0 6 0 3 1
+cfn=(5872) <&std::io::stdio::Stdout as core::io::write::Write>::write_fmt
+calls=3 0 
+0 2162 496 371 62 28 5 49 5 0 292 113 44 17
+0 22 12 1 1 0 0 1 0 0 3
+cfn=(5866)
+calls=1 0 
+0 136 37 36 9 11 3 9 0 0 15 5 3 2
+0 1
+
+fn=(5868)
+0 89 13 32 6 3 2 4 0 0 7 3 2 2
+cfn=(5886)
+calls=1 0 
+0 370 66 48 5 12 4 2 0 1 79 15 1 1
+cfn=(5870)
+calls=1 0 
+0 65 17 17 2 8 1 2 0 0 9 1 1
+0 6 3 3 0 1 1 0 0 0 0 0 1 1
+cfn=(5960) <std::sync::once::Once>::call_once::<std::rt::cleanup::{closure#0}>::{closure#0}
+calls=1 0 
+0 149 44 38 6 4 0 6 0 0 26 8 1 1
+0 50 28 4 4 1 0 3 1 0 7 3 1 1
+
+fn=(5876) <std::io::stdio::StdoutLock as core::io::write::Write>::write_all
+0 112 21 63 2 2 1 2 0 0 7 0 7 1
+cfn=(5878)
+calls=7 0 
+0 392 54 35 6 1 0 5 1 0 67 25
+0 60 11 11 0 0 0 0 0 0 12 4 2 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=2 0 
+0 30 4 2 0 0 0 0 0 0 12 7
+0 8 0 4
+cfn=(5906) <alloc::io::buffered::bufwriter::BufWriter<std::io::stdio::StdoutRaw>>::flush_buf
+calls=2 0 
+0 204 54 34 6 4 0 6 0 0 30 7 4 2
+0 68 31 1 4 2 0 4 0 0 12 8 1 1
+cob=(2)
+cfi=(2)
+cfn=(5880) write
+calls=1 0 
+0 28 11 5 4 3 0 1 0 0 2 1
+0 58 20 7 2 1 0 2 0 0 7 0 7 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=7 0 
+0 90 14 7 1 0 1 0 0 0 32 14
+0 91 49 14
+
+fn=(5898) <u128 as core::fmt::Display>::fmt
+0 93 9 13 6 3 1 6 2 0 7 3 1 1
+cfn=(5900) <core::fmt::Formatter>::pad_integral
+calls=1 0 
+0 263 57 35 10 3 2 9 0 0 42 18 4 1
+0 8 7
+
+fn=(5900)
+0 105 12 21 4 0 0 4 0 0 9 4
+cfn=(5902) <core::fmt::Formatter>::pad_integral::write_prefix
+calls=3 0 
+0 63 18 15 2 0 0 2 0 0 6 5
+0 48 21 0 1 0 0 1 0 0 3 0 3 1
+cfn=(5874) <core::io::write::default_write_fmt::Adapter<std::io::stdio::StdoutLock> as core::fmt::Write>::write_str
+calls=3 0 
+0 457 104 69 3 3 2 2 0 0 73 32 9
+
+fn=(6040) 0x000000000044ebd0
+0 9 3 2 1 2 0 0 0 0 2 1
+cob=(2)
+cfi=(2)
+cfn=(6048) __cxa_finalize
+calls=1 0 
+0 71 18 12 8 3 1 7 1 1 14 6
+0 1 1 0 1 1 0 1 0 0 0 0 1 1
+0 1 0 1
+cfn=(6060) 0x000000000044eb60
+calls=1 0 
+0 5 1 0 2 0 0 0 0 0 1 1
+0 3 2 1 1
+
+fn=(6060)
+0 5 1 0 2 0 0 0 0 0 1 1
+
+fn=(4016) (below main)
+0 11 2 3 2 1 0 2 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4018) (below main)
+calls=1 0 
+0 63133985 25651602 5529155 3768 1309818 89179 2335 4192 20042 9180457 411782 289979 434
+
+fn=(4052) std::sys::args::unix::imp::ARGV_INIT_ARRAY::init_wrapper
+0 4 1 2 1 0 1 1 0 1
+
+fn=(4954) std::rt::lang_start::<()>::{closure#0}
+0 3 1 2 1 0 0 1
+cfn=(4956)
+calls=1 0 
+0 63037565 25629847 5516377 3198 1309621 89076 1820 4127 19975 9163763 410765 289581 366
+0 3 2 0 1
+
+fn=(4972)
+0 237 33 16 12 0 5 5 0 0 54 20
+
+fn=(4996)
+0 110 2 42 3 0 1 2 0 0 16 5 2 1
+cob=(2)
+cfi=(2)
+cfn=(4684) realloc
+calls=2 0 
+0 450 96 61 4 0 2 4 0 0 81 13
+0 28 6 6 0 1 0 0 0 0 8 4 6 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=6 0 
+0 1389 251 137 20 15 9 2 0 4 260 53
+0 18504 597 4547 22 15 24 5 0 0 2093 254 557 1
+cob=(2)
+cfi=(2)
+cfn=(4684)
+calls=557 0 
+0 252877 123843 111428 132 2765 2999 5 0 1290 120137 941 89 1
+0 3966 104 765 2 101 31 1 0 0 557 6 104 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=104 0 
+0 17924 3162 1734 78 1078 194 0 0 7 3627 222
+0 7377 4646 1461 4 4 1 4 0 0 165 25 19 2
+cob=(2)
+cfi=(2)
+cfn=(4684)
+calls=19 0 
+0 22977 17761 17246 23 21 356 20 0 328 17513 110 8
+0 120 1 21 1 0 0 1 0 0 19 2 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 41 11 6 0 3 0 0 0 0 7 1
+0 374 144 86 6 0 1 4 0 0 21 9 4 1
+cob=(2)
+cfi=(2)
+cfn=(4684)
+calls=4 0 
+0 1374 247 138 6 2 11 2 0 4 262 29 3 1
+0 12 2 2 2 0 0 0 0 0 4 1 2 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=2 0 
+0 76 22 12 0 8 0 0 0 0 14 4
+0 88 42 18 1 0 0 1 0 0 2
+
+fn=(5004)
+0 117 27 27 7 3 1 6 0 0 15 11 3 1
+cob=(2)
+cfi=(2)
+cfn=(5006) open
+calls=3 0 
+0 138 45 21 6 2 4 3 0 0 15 2
+0 72 33 6 2 0 0 2 0 0 12 4
+
+fn=(5008)
+0 111 9 69 3 3 4 3 0 0 6 2 3 3
+cob=(2)
+cfi=(2)
+cfn=(5010) statx
+calls=3 0 
+0 30 3 0 1 0 0 1 0 0 6
+0 229 78 64 7 0 0 7 0 0 6 2
+
+fn=(5014)
+0 63 6 30 2 0 0 2 0 0 0 0 3 1
+cob=(2)
+cfi=(2)
+cfn=(5012)
+calls=3 0 
+0 84 33 15 0 0 0 0 0 0 6 2
+0 78 30 3 2 0 0 2 0 0 12 4
+
+fn=(5056)
+0 54 6 0 3 1 0 0 0 0 6 0 6 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=6 0 
+0 1639 281 159 0 33 12 0 0 2 339 39
+
+fn=(5318)
+0 4096 1024 0 2 0 0 2 0 0 1024 3
+
+fn=(5350)
+0 136073 13839 2 8 902 0 8 0 0 21779 1195
+
+fn=(5352)
+0 9 0 3 1 0 0 1
+cfn=(5354) std::sys::random::linux::getrandom
+calls=1 0 
+0 113 34 21 9 6 5 9 1 0 12 4 1 1
+0 5 4
+
+fn=(5370)
+0 159 9 33 5 1 0 5 0 0 12 2 3 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=3 0 
+0 484 71 38 0 17 4 0 0 0 113 13
+0 51 3 6 1 0 0 1 0 0 3 0 3 1
+cob=(2)
+cfi=(2)
+cfn=(4890)
+calls=3 0 
+0 31 3 6 3 0 3 1 0 0 6 2
+0 1056 121 47 10 0 0 10 0 0 48 9 2 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=2 0 
+0 130 38 22 0 2 0 0 0 0 24
+0 2
+
+fn=(5510) core::slice::sort::unstable::quicksort::quicksort::<usize, <[usize]>::sort_unstable_by_key<u32, <matcher_rs::search::xor::Rows>::build<true>::{closure#2}>::{closure#0}>
+0 669 213 114 2 0 1 2 0 0 138 4
+cfn=(5514) core::slice::sort::shared::smallsort::insertion_sort_shift_left::<usize, <[usize]>::sort_unstable_by_key<u32, <matcher_rs::search::xor::Rows>::build<true>::{closure#2}>::{closure#0}>
+calls=1 0 
+0 10 4 3 0 0 0 0 0 0 2 1
+0 203 33 13 4 0 0 4 0 0 25 5
+cfn=(5512) core::slice::sort::shared::pivot::median3_rec::<usize, <[usize]>::sort_unstable_by_key<u32, <matcher_rs::search::xor::Rows>::build<true>::{closure#2}>::{closure#0}>
+calls=6 0 
+0 2853 882 417 4 35 4 4 0 2 204 8
+0 66639 22183 11075 7 559 0 7 0 0 8339 27
+cfn=(5511) core::slice::sort::unstable::quicksort::quicksort::<usize, <[usize]>::sort_unstable_by_key<u32, <matcher_rs::search::xor::Rows>::build<true>::{closure#2}>::{closure#0}>'2
+calls=5 0 
+0 48768 16045 8519 66 60 16 66 0 9 6472 103 1 1
+0 6280 2068 1187 0 0 0 0 0 0 901 10
+
+fn=(5511)
+0 1405 425 258 51 0 3 51 0 2 288 38
+cfn=(5514)
+calls=2 0 
+0 110 43 6 3 0 0 3 0 0 24 10
+0 678 188 32 4 1 2 4 0 2 81 7 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 29 10 8 0 1 0 0 0 0 5 2
+0 231 72 17 1 0 5 1 0 3 18 4
+cfn=(5512)
+calls=6 0 
+0 3366 1038 492 0 9 6 0 0 2 240 11
+0 18396 6119 3041 0 49 0 0 0 0 2307 16
+cfn=(5511)
+calls=3 0 
+0 14124 4562 2221 128 4 15 128 0 15 2041 137 2 2
+0 24553 8150 4665 7 0 0 7 0 0 3509 15
+
+fn=(5530)
+0 10 0 8 1 0 1 1
+cfn=(5532) <matcher_rs::search::simd::x86::Backend>::detect
+calls=1 0 
+0 339 24 20 26 3 2 26 1 0 15 7 1 1
+0 23 8 0 2 1 0 2 1 0 2 1 1 1
+
+fn=(5632)
+0 8257 3094 16 6 896 2 6 0 0 3078 5
+
+fn=(5640)
+0 16 3 3 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4912)
+calls=1 0 
+0 88 16 16 4 3 2 0 0 0 15 3 1
+
+fn=(5662) <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&u32>
+0 23552 0 10240 2 0 0 2
+cfn=(5664) <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+calls=1024 0 
+0 27648 4096 4096 6 0 0 6 0 0 5120 29
+0 69632 7168 0 4 0 0 4
+
+fn=(5664)
+0 27648 4096 4096 6 0 0 6 0 0 5120 29
+
+fn=(5668) <matcher_rs::compiler::Compiled>::rule_at
+0 164822 55975 21770 12 3452 20 5 0 0 37317 18
+
+fn=(5694) matcher_rs::search::start::ascii_prefix
+0 21120 5760 7680 2 225 0 2 0 0 3840 676
+
+fn=(5700)
+0 30 9 6 1 1 0 1 0 0 6 1
+
+fn=(5778) <matcher_rs::query::scratch::Seen>::promote
+0 15993 2667 5329 3 0 888 3 0 0 1777 3 1 1
+cob=(2)
+cfi=(2)
+cfn=(4890)
+calls=1 0 
+0 25 2 8 0 1 3 0 0 0 5 2
+0 53658 24345 15098 23 2236 864 4 0 0 7104 387
+cfn=(4994)
+calls=1 0 
+0 118 26 21 3 2 0 0 0 0 14 3 1
+0 2 1
+
+fn=(5782) <matcher_rs::matcher::Matcher>::batch_find_all_into
+0 157 8 69 7 1 8 7 0 0 17 6
+cfn=(5716)
+calls=1 0 
+0 71 22 17 0 2 3 0 0 0 7 2 1
+0 9 1 2 1 0 0 1 0 0 1
+cfn=(5700)
+calls=1 0 
+0 10 3 2 0 1 0 0 0 0 2
+0 17 4 2 1 1 0 1 0 0 2
+cfn=(5784)
+calls=1 0 
+0 59631 25596 5153 13 1257 93 12 0 28 8256 374 278 2
+0 138 46 46 0 23 9
+cfn=(5784)
+calls=23 0 
+0 1434310 616479 126441 1 32609 1738 0 0 7 198289 9194 6965
+0 105 7 0 1 2 0 1 0 0 24 5
+
+fn=(5788) <alloc::raw_vec::RawVec<matcher_rs::Match>>::grow_one
+0 4470 596 894 1 0 0 1
+cfn=(4996)
+calls=298 0 
+0 88675 17625 12379 59 1108 657 0 0 0 15554 530 353
+0 2682 1490 596 24 0 0 1 0 0 298 3
+
+fn=(5852)
+0 304 98 145 4 3 1 4 0 0 36 10 1 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1 0 
+0 18 3 0 1 2 0 0 1 0 4 1
+0 7 3 1 0 1 0 0 0 0 1 0 1 1
+cfn=(5854) <profile::Paired as profile::runner::Profiler>::query
+calls=1 0 
+0 44618159 19556179 3837702 175 1025122 50262 99 5 2 6117476 283608 214980 31
+0 5 3 1 0 2 0 0 0 0 0 0 1 1
+cfn=(5908)
+calls=1 0 
+0 1236 278 219 10 3 0 10 1 0 163 63 26 5
+0 98 84 1 2 2 0 2
+
+fn=(5854)
+0 11 1 7 2 1 0 2 0 0 0 0 1 1
+cfn=(5856)
+calls=1 0 
+0 1442001 631394 124178 46 33190 1676 3 0 1 197805 9242 6947
+0 5 1 2 0 1 1 0 0 0 0 0 1 1
+cfn=(5862)
+calls=1 0 
+0 435 118 103 40 25 3 34 2 0 48 19 10 9
+0 20 3 4 2 2 0 2 0 0 2 1
+cfn=(5888)
+calls=1 0 
+0 389 96 75 28 3 2 16 0 0 51 21 4 4
+0 3 0 1
+cfn=(5888)
+calls=1 0 
+0 339 80 66 0 11 0 0 0 0 45 20 3
+0 110 18 4 5 0 0 5 0 0 21 4 2 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=2 0 
+0 130 38 22 0 4 0 0 0 0 24
+0 7 1 1 0 0 0 0 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(5892) clock_gettime
+calls=1 0 
+0 10 3 0 1 2 0 1 0 0 2 1
+0 11 2 3 1 0 0 1 0 0 2 0 1 1
+cfn=(5856)
+calls=1 0 
+0 1439106 630804 123765 5 33076 1619 0 0 0 197308 9141 6932
+0 58 0 29 0 0 0 0 0 0 0 0 29
+cfn=(5856)
+calls=29 0 
+0 41734074 18293316 3589185 0 958769 46922 0 0 0 5721932 265095 201028
+0 92 1 31 1 1 30 1 0 0 30 3 1 1
+cfn=(5894) <std::time::Instant>::elapsed
+calls=1 0 
+0 79 21 13 6 3 0 6 0 0 6 3 1 1
+0 15 2 5 1 1 0 1 0 0 0 0 1 1
+cfn=(5862)
+calls=1 0 
+0 798 183 138 28 18 5 21 3 0 108 39 15 7
+0 21 11 2 2 2 0 2 0 0 4
+cfn=(5884)
+calls=1 0 
+0 441 86 67 7 13 4 4 0 1 85 17 3 3
+0 4 0 1 0 0 0 0 0 0 1 1
+
+fn=(5874)
+0 49 14 28 1 2 0 1 0 0 0 0 7 1
+cfn=(5876)
+calls=7 0 
+0 1141 269 183 25 13 2 20 1 0 181 66 21 6
+0 63 28 0 1 0 0 1 0 0 7 7
+
+fn=(5906)
+0 68 9 25 3 1 0 3 0 0 7 2 2 1
+cob=(2)
+cfi=(2)
+cfn=(5880)
+calls=2 0 
+0 56 22 10 0 3 0 0 0 0 4 2
+0 46 6 4 3 0 0 3 0 0 8 1 2 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=2 0 
+0 24 2 0 0 0 0 0 0 0 10 3
+0 33 23 2 0 0 0 0 0 0 2
+
+fn=(5910) <u64 as core::fmt::Display>::fmt
+0 37 3 4 4 0 0 4 0 0 4 3 1 1
+cfn=(5900)
+calls=1 0 
+0 204 48 35 0 0 0 0 0 0 27 11 4
+0 4 3
+
+fn=(4054) 0x000000000044ec10
+0 12 1 0 3 0 0 3 0 0 1 1
+
+fn=(5026)
+0 855 90 360 4 1 0 2 0 0 90 2 45 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=45 0 
+0 810 135 0 0 0 0 0 0 0 180 6
+0 9540 1800 270 28 3 0 14 0 0 2385 125 45 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=45 0 
+0 810 135 0 0 0 0 0 0 0 180 2
+0 350 7 7 0 0 0 0 0 0 90 10 7 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=7 0 
+0 146 33 0 8 1 0 4 0 0 30 9
+0 381 315 0 2 0 0 1
+
+fn=(5040)
+0 410 22 34 8 5 0 4 5 0 58 24 4 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=4 0 
+0 164 44 24 0 2 0 0 0 0 28
+0 28 2 8 1 0 0 1 0 0 4 2 2 2
+cfn=(5042) core::fmt::write
+calls=2 0 
+0 1681 364 254 21 7 9 21 0 1 266 49 16 8
+0 32 4 16 1 0 0 0 0 0 0 0 4 1
+cfn=(5042)
+calls=4 0 
+0 750 224 156 6 3 2 0 1 0 92 14 24 5
+0 84 48 12 2 0 0 1 0 0 6 2
+
+fn=(5054)
+0 220798 26868 12588 8 1501 2 8 0 0 39923 2465 1048 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1048 0 
+0 9432 3144 0 0 0 0 0 0 0 3144 5
+0 40910 15740 1052 2 0 0 2 0 0 4194 2
+
+fn=(5286) <alloc::raw_vec::RawVec<matcher_rs::compiler::RuleSpec>>::grow_one
+0 135 18 27 2 0 0 2
+cfn=(4996)
+calls=9 0 
+0 11406 8839 8628 5 15 149 3 0 130 8736 45 11 1
+0 81 45 18 0 0 0 0 0 0 9
+
+fn=(5508)
+0 852 136 3 6 13 0 6 0 0 257 5
+cfn=(5510)
+calls=1 0 
+0 125422 41428 21328 83 654 21 83 0 11 16081 158 1 1
+
+fn=(5532)
+0 14 6 2 3 3 0 3 1 0 3 2 1 1
+cfn=(5534) std_detect::detect::cache::detect_and_initialize
+calls=1 0 
+0 322 18 18 23 0 2 23 0 0 11 5
+0 3 0 0 0 0 0 0 0 0 1
+
+fn=(5658)
+0 61 6 11 5 2 1 5 0 0 1
+cfn=(5660) <hashbrown::raw::RawTableInner>::fallible_with_capacity::<alloc::alloc::Global>
+calls=1 0 
+0 2515 71 2113 7 4 38 7 0 0 2150 22 2 2
+0 30 10 12 2 2 1 2 0 0 1
+cfn=(5662)
+calls=1 0 
+0 118 11 14 12 0 0 12 0 0 5 3
+0 7161 3069 2046 0 511
+cfn=(5662)
+calls=1023 0 
+0 120714 11253 14322 0 0 0 0 0 0 5115 26
+0 60806 11354 10240 5 37 408 5 0 0 6204 42 1024 1
+cfn=(5666) <matcher_rs::matcher::Matcher>::rule
+calls=1024 0 
+0 208891 51197 11264 8 830 1 8 0 0 37886 1047
+0 41984 13312 12288 3 1 0 3 0 0 4096 2 1024 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1024 0 
+0 19056 3344 0 0 612 0 0 0 0 4500 190
+0 121132 25101 1 8 1 0 8 0 0 8667 1116 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 188 53 33 0 15 1 0 0 0 31 2
+0 9 7
+
+fn=(5674)
+0 13 1 7 1 1 0 1 0 0 0 0 1 1
+cfn=(5676)
+calls=1 0 
+0 11973 2591 1261 52 170 9 47 5 0 1921 131 74 5
+0 5 1 1 1 0 0 1 0 0 0 0 1 1
+cfn=(5698)
+calls=1 0 
+0 13437 3077 1576 40 35 17 36 3 0 2227 140 50 3
+0 6 1 2 0 0 0 0 0 0 0 0 1 1
+cfn=(5708)
+calls=1 0 
+0 12081 2706 1386 14 1 4 13 0 0 1959 80 50 1
+0 10 1 1 1 0 0 1 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 172 35 21 0 0 1 0 0 0 32 3
+0 10 2 4 1 0 0 1 0 0 1 1 1 1
+cfn=(5714)
+calls=1 0 
+0 1482394 638838 124064 161 33550 1216 141 0 83 206930 9854 7251 9
+0 9 4 3 1 0 2 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 430 59 35 0 2 3 0 0 0 105 7
+0 11 2 5 1 1 1 1 0 0 1 0 1 1
+cfn=(5782)
+calls=1 0 
+0 1494448 642166 131732 24 33896 1851 22 0 35 206598 9581 7244 2
+0 276 56 37 4 10 3 4 0 0 78 30
+cfn=(5790) core::slice::sort::unstable::ipnsort::<u32, <u32 as core::cmp::PartialOrd>::lt>
+calls=24 0 
+0 119283 19982 17262 44 152 8 43 0 0 8694 1177 65 1
+0 316 97 24 1 10 0 1 0 0 72 14
+cfn=(5796) core::slice::sort::unstable::ipnsort::<matcher_rs::Match, <[matcher_rs::Match]>::sort_unstable_by_key<u32, profile::runner::proof::sort_hits::{closure#0}>::{closure#0}>
+calls=24 0 
+0 232813 59273 42584 38 800 4 37 0 0 19235 2227
+0 666 225 283 9 50 4 7 0 0 25 1 24 1
+cfn=(5720)
+calls=24 0 
+0 1462004 634158 121036 191 34785 1652 0 0 17 202888 9636 7219 24
+0 14962 4364 96 14 75 24 3 0 0 4196 75 24 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=24 0 
+0 1700 586 0 6 144 0 5 0 0 323 27
+0 360 168 48 24 24 0 1 0 0 72 7
+cfn=(5684)
+calls=24 0 
+0 11282 2452 1152 31 479 14 0 0 0 1812 112 72
+0 264 168 48 10 0 0 1 0 0 48
+cfn=(5710)
+calls=24 0 
+0 11546 2596 1248 3 24 9 0 0 0 1884 91 48
+0 3822 622 24 30 96 0 4 0 0 550 48 24 1
+cfn=(5720)
+calls=24 0 
+0 1427213 627176 115910 66 32573 1113 0 0 0 197727 9334 6944
+0 240 144 24 1 48 0 1 0 0 48 1 24 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=24 0 
+0 1679 580 0 1 143 0 1 0 0 318 44
+0 240 72 96 1 24 0 1 0 0 24
+cfn=(5784)
+calls=24 0 
+0 1476856 638162 129153 146 32809 2266 0 0 23 203011 9479 7244 24
+0 25704 12804 96 3 876 48 3 0 0 8440 87
+cfn=(5784)
+calls=24 0 
+0 1440974 631129 123996 0 32885 1587 0 0 0 197648 9167 6945
+0 44886 19038 144 8 996 0 5 0 0 14770 81
+cfn=(5702)
+calls=24 0 
+0 12509 2868 1448 167 526 0 0 0 0 2057 98 48
+0 386590 127727 6306 76 1239 0 17 0 0 32148 428 2086 1
+cfn=(5666)
+calls=2086 0 
+0 425541 104298 22946 13 4956 19 0 0 0 77181 2142
+0 385838 34746 4196 34 24 24 11 0 0 16270 3613 24 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=24 0 
+0 4833 1440 807 70 377 8 0 0 0 712 12
+0 288 216 48 1 24 0 1 0 0 48 0 24 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=24 0 
+0 4337 1330 697 6 57 1 0 0 0 664 64
+0 456 144 24 5 24 0 5 0 0 120 12
+cfn=(5790)
+calls=24 0 
+0 119283 19982 17262 75 28 240 0 0 0 8694 1066 65
+0 168 72 48 1 0 0 1 0 0 24 9
+cfn=(5790)
+calls=24 0 
+0 119283 19982 17262 7 47 240 0 0 0 8694 860 65
+0 48 0 24
+cfn=(5796)
+calls=24 0 
+0 232813 59273 42584 88 0 241 0 0 0 19235 2172
+0 48 0 24
+cfn=(5796)
+calls=24 0 
+0 232813 59273 42584 0 1 241 0 0 0 19235 1942
+0 30 5 1 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 178 47 30 0 5 1 0 0 0 28 5
+0 175 50 24 1 9 0 1 0 0 49 1 24 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=24 0 
+0 4568 1274 786 3 26 0 0 0 0 756 6
+0 28 3 1 1 0 0 1 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 1 1 0 0 0 0 12 2
+0 174 50 24 1 9 0 1 0 0 49 3 24 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=24 0 
+0 4565 1305 758 0 35 1 0 0 0 766 15
+0 28 2 1 0 0 0 0 0 0 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12 1
+0 4 3 1 0 1 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12 1
+0 4 3 1 1 0 0 1 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12
+0 4 3 1 0 0 0 0 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12
+0 18 12 5 2 1 1 2 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 1 3 0 0 0 0 26 1
+0 1
+
+fn=(5682)
+0 75 35 0 4 5 0 4 1 0 15 10 5 1
+
+fn=(5704)
+0 816 336 288 3 24 0 3 0 0 48 5
+cfn=(5706)
+calls=48 0 
+0 20698 4200 1936 105 474 4 14 2 0 3730 176 48 1
+
+fn=(5718)
+0 22 0 16 2 0 1 2
+cfn=(5682)
+calls=2 0 
+0 30 14 0 0 2 0 0 0 0 6 4 2
+0 24 14 0 0 0 0 0 0 0 2 1
+
+fn=(5760)
+0 55056 12432 15984 12 901 238 9 0 0 7104 88
+cfn=(5762)
+calls=888 0 
+0 63936 15984 14208 2 1848 156 1 0 0 7104 5
+0 21312 888 4440 3 0 1 3 0 0 2664 1
+cfn=(5764)
+calls=888 0 
+0 91464 23976 18648 38 3559 2492 10 0 0 13320 712
+0 6216 1776 888 1 0 0 1 0 0 888
+cfn=(5768)
+calls=888 0 
+0 53080832 23285138 4510438 388 1211382 55126 65 0 159 7293483 339577 257724 55
+0 2664 0 0 2 0 0 1
+
+fn=(5848)
+0 24 10 10 3 1 0 3 0 0 2 1
+
+fn=(5894)
+0 8 1 3 2 0 0 2 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(5892)
+calls=1 0 
+0 10 3 0 0 2 0 0 0 0 2 1
+0 16 4 5 1 1 0 1 0 0 2 1
+cfn=(5896)
+calls=1 0 
+0 36 7 5 3 0 0 3 0 0 2 1
+0 9 6
+
+fn=(5914)
+0 112 33 23 6 1 1 6 0 0 29 6
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 1 1 0 0 0 3 3
+0 22 3 9 2 0 0 2
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3 2
+0 22 4 9 1 0 0 1
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3 1
+0 22 3 9 2 0 0 2
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3
+0 21 3 9 1 0 0 1
+cfn=(5852)
+calls=1 0 
+0 33 15 12 0 0 0 0 0 0 3
+0 9 7 0 1 0 0 1
+
+fn=(5920)
+0 34 7 7 3 3 0 3 0 0 3 1 3 3
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 71 19 12 3 3 0 3 0 0 10 2
+0 7 4 1 0 2 0 0 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 71 19 12 0 1 0 0 0 0 10 3
+0 4 3 1 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 2 1 0 0 0 26 1
+0 2 1 1 0 0 0 0 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 0 0 0 0 0 12 1
+0 4 3 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 194 56 37 2 2 0 0 0 0 30 4
+0 4 3 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 2 0 0 0 0 26 1
+0 4 3 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 161 43 30 0 3 1 0 0 0 26
+0 9 5 1 1 1 0 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 71 19 12 0 1 0 0 0 0 10 2
+0 6 4 1 1 0 0 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 229 68 38 3 2 0 0 0 0 40 4
+0 4 3 1 0 0 0 0 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 226 67 40 0 1 0 0 0 0 36 3
+0 4 3 1 1 1 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12 2
+0 4 3 1 0 0 0 0 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 1 0 0 0 0 12 1
+0 4 2 1 1 0 0 1 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 3 0 0 0 0 12
+0 10 7 0 1 0 0 1 0 0 1 1
+
+fn=(5932)
+0 13 6 1 2 1 0 2 0 0 4 3
+
+fn=(5958)
+0 20 8 6 3 0 0 3 0 0 5 4 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 107 30 16 0 0 0 0 0 0 19 2
+0 9 8 0 0 0 0 0 0 0 1 0 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 109 30 16 0 1 0 0 0 0 20 1
+
+fn=(5976) std::sys::thread_local::native::lazy::destroy::<core::cell::RefCell<matcher_rs::query::scratch::LiteralBits>>
+0 14 6 3 2 3 0 2 0 0 4 2 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 3 0 0 0 0 12
+0 10 6 0 1 1 0 1 0 0 4 1
+
+fn=(4080)
+0 42 4 21 5 3 4 5 1 0 3 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4082) poll
+calls=1 0 
+0 28 11 5 5 0 1 5 0 0 2 1
+0 12 2 1 2 1 0 2 1 0 2 0 2 2
+cob=(2)
+cfi=(2)
+cfn=(4096) signal
+calls=1 0 
+0 124 36 31 13 1 2 13 0 0 14 2
+0 5 1 2 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4102) sysconf
+calls=1 0 
+0 52 12 6 9 1 0 9 1 0 13 4 1 1
+0 8 2 6 1 0 0 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4106) pthread_self
+calls=1 0 
+0 2 2 0 1 0 0 1
+0 3 1 1 0 0 0 0 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4108) pthread_getattr_np
+calls=1 0 
+0 92529 20710 12039 335 76 72 335 54 61 16049 836 346 19
+0 11 1 3 1 0 0 1 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4928) pthread_attr_getstack
+calls=1 0 
+0 8 3 2 1 0 0 1
+0 6 2 2 1 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4930) pthread_attr_destroy
+calls=1 0 
+0 144 45 25 1 0 0 1 0 0 25 2 2
+0 60 5 12 5 2 1 5 0 0 10 4 1 1
+cob=(2)
+cfi=(2)
+cfn=(4098) sigaction
+calls=1 0 
+0 68 20 15 2 0 0 0 0 0 10 2
+0 8 2 2 0 0 0 0 0 0 2
+cfn=(4932) std::sys::pal::unix::stack_overflow::handler_signal::make_handler
+calls=1 0 
+0 236 46 17 13 8 0 13 0 0 59 11 5 5
+0 5 0 1 1 0 0 1 0 0 1 1
+cfn=(4942)
+calls=1 0 
+0 477 99 67 13 2 3 13 0 3 72 19 4 4
+0 8 1 3 0 0 0 0 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4098)
+calls=1 0 
+0 68 19 15 1 0 0 0 0 0 8 2
+0 4 1 1 1 0 0 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4098)
+calls=1 0 
+0 68 20 15 0 0 0 0 0 0 10 2
+0 12 3 3 1 0 0 1 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4098)
+calls=1 0 
+0 68 19 15 0 0 0 0 0 0 8 2
+0 9 5 5 1 1 0 1 0 0 0 0 1 1
+cfn=(4954)
+calls=1 0 
+0 63037571 25629850 5516379 3200 1309621 89076 1821 4127 19975 9163763 410765 289581 366
+0 5 2 1 1 2 0 0 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4952)
+calls=1 0 
+0 3 3 0 1 1
+0 22 8 4 2 2 3 2 0 0 1 0 1 1
+cfn=(5868)
+calls=1 0 
+0 196 58 51 11 6 1 8 1 0 30 10 3 3
+0 1 0 0 1 0 0 1
+
+fn=(4960)
+0 39 10 12 4 0 0 4 0 0 3 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 190 35 16 0 0 1 0 0 1 30 2
+0 79 16 29 2 1 1 2 0 1 10 2 4 1
+cob=(2)
+cfi=(2)
+cfn=(4440) 0x00000000001655c0
+calls=4 0 
+0 60 9 0 0 1 0 0 0 0 9 2
+0 20 4 4 0 0 0 0 0 0 4 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=4 0 
+0 605 116 54 0 0 2 0 0 2 97 10
+0 28 4 4 0 0 0 0 0 0 4 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=4 0 
+0 45 12 8 0 0 0 0 0 0 10 6
+0 17 11 0 1 0 0 1 0 0 4 4
+
+fn=(4974)
+0 68 12 28 6 4 1 2 0 0 8 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(4976) getenv
+calls=4 0 
+0 2746 1123 32 18 209 1 8 0 0 741 31 8 2
+0 17 3 3 0 0 0 0 0 0 4 1 3 2
+cob=(2)
+cfi=(2)
+cfn=(4440)
+calls=3 0 
+0 75 12 0 2 0 0 0 0 0 12 8
+0 15 3 3 0 0 0 0 0 0 3 0 3 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=3 0 
+0 123 33 18 0 1 0 0 0 0 21 4
+0 21 3 3 0 0 0 0 0 0 3 1 3 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=3 0 
+0 33 9 6 0 0 0 0 0 0 6 3
+0 70 28 14 3 0 2 1 0 0 8 2
+
+fn=(5280)
+0 11 0 7 1 0 1 1
+cfn=(5054)
+calls=1 0 
+0 3697 257 13 0 59 2 0 0 0 471 5 1
+0 7 1 2 1 1 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 317 48 25 0 8 1 0 0 0 72 4
+0 20 5 11 1 0 0 1 0 0 1
+cfn=(5054)
+calls=1 0 
+0 3762 259 13 0 56 0 0 0 0 475 4 1
+0 146 0 92 1 0 4 1 0 0 1
+cfn=(5054)
+calls=23 0 
+0 84158 5899 294 0 1255 0 0 0 0 10841 88 22
+0 179 23 3 1 0 0 1 0 0 46 6
+cfn=(4994)
+calls=3 0 
+0 1152 255 177 0 3 9 0 0 0 183 11 3 1
+0 20 13 2 1 1 1 1
+
+fn=(5284)
+0 21 5 11 3 1 1 3 0 0 2 1 1 1
+cfn=(5298)
+calls=1 0 
+0 4797970 1259913 553893 824 65345 25675 720 2538 18235 1016746 32170 22249 97
+0 21540 6153 10250 5 513 501 3 0 382 2049 17
+cfn=(5286)
+calls=9 0 
+0 11622 8902 8673 7 15 149 5 0 130 8745 45 11 1
+0 27 18
+
+fn=(5322) core::slice::sort::unstable::quicksort::quicksort::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_unstable_by<matcher_rs::compiler::plain::unique_patterns::{closure#1}>::{closure#0}>
+0 21 6 6 1 1 0 1 0 0 1 1
+cfn=(5336)
+calls=1 0 
+0 3289 865 318 0 0 0 0 0 0 305 26 55
+0 82 5 24 2 0 3 2 0 0 6 4 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1 0 
+0 21 5 0 0 0 0 0 0 0 4
+0 25 6 4 0 0 0 0 0 0 0 0 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1 0 
+0 21 5 0 0 0 0 0 0 0 4
+0 25 7 2 0 0 0 0 0 0 1 0 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1 0 
+0 20 3 0 0 0 0 0 0 0 6 1
+0 32 2 4 1 0 1 1
+cfn=(5324) core::slice::sort::shared::pivot::median3_rec::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_unstable_by<matcher_rs::compiler::plain::unique_patterns::{closure#1}>::{closure#0}>
+calls=4 0 
+0 3800 942 438 7 50 5 7 0 3 351 80 67 3
+0 70 25 9 0 0 0 0 0 0 5 1 4
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=4 0 
+0 82 16 0 0 1 0 0 0 0 20 3
+0 262 88 70 4 1 0 4 0 0 4 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=5 0 
+0 104 23 0 0 1 0 0 0 0 22
+0 12512 7820 1564 0 663 0 0 0 0 0 0 1564
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1564 0 
+0 32839 7518 0 0 751 0 0 0 0 6622 151
+0 48709 12577 6281 2 1 0 2 0 0 1569 15 5 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=5 0 
+0 112 25 0 0 1 0 0 0 0 23 3
+0 280 85 55 4 2 0 4 0 0 10
+cfn=(5323) core::slice::sort::unstable::quicksort::quicksort::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_unstable_by<matcher_rs::compiler::plain::unique_patterns::{closure#1}>::{closure#0}>'2
+calls=5 0 
+0 529935 147847 47352 41 2173 115 40 0 35 49223 2891 8890 15
+0 34 5 0 0 0 0 0 0 0 9 5
+
+fn=(5323)
+0 1113 318 318 0 0 2 0 0 0 53 32
+cfn=(5336)
+calls=53 0 
+0 230908 60256 21165 36 2 76 35 0 27 23186 1901 3976 11
+0 1112 144 308 0 0 7 0 0 0 76 22 29 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=29 0 
+0 605 137 0 0 1 0 0 0 0 124 15
+0 725 174 116 2 0 0 2 0 0 0 0 29 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=29 0 
+0 611 135 0 0 0 0 0 0 0 129 12
+0 615 159 36 1 0 0 1 0 0 29 13 18 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=18 0 
+0 378 90 0 0 0 0 0 0 0 72 2
+0 364 36 19 0 0 4
+cfn=(5324)
+calls=19 0 
+0 12534 3140 1479 0 71 26 0 0 8 1120 107 223
+0 670 263 91 1 0 0 1 0 0 48 6 43 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=43 0 
+0 923 213 0 0 1 0 0 0 0 183 6
+0 2575 854 672 0 8 0 0 0 0 43 0 48
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=48 0 
+0 1030 236 0 0 4 0 0 0 0 204 14
+0 35808 22380 4476 0 823 0 0 0 0 0 0 4476
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=4476 0 
+0 95046 21790 0 0 1234 0 0 0 0 19061 661
+0 140916 36432 18144 0 19 0 0 0 0 4524 57 48
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=48 0 
+0 1006 226 0 0 5 0 0 0 0 207 14
+0 2688 816 528 0 5 0 0 0 0 96
+cfn=(5323)
+calls=48 0 
+0 839988 228143 76262 197 665 300 193 0 125 80660 5872 14223 70
+0 308 48 0 1 0 0 1 0 0 68 29
+
+fn=(5382)
+0 74 10 24 6 6 1 3 0 0 4 2 2 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=2 0 
+0 42 10 0 3 3 0 0 0 0 8
+0 960 240 180 0 59 0 0 0 0 0 0 60
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=60 0 
+0 1256 276 0 0 36 0 0 0 0 256 20
+0 15376 5766 1922 0 406 0 0 0 0 0 0 1922
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1922 0 
+0 40086 8822 0 0 978 0 0 0 0 8374 668
+0 22420 260 2 6 4 0 3 0 0 2112 97 2
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=2 0 
+0 36 6 0 0 2 0 0 0 0 8 2
+0 480 240 60 0 14 0 0 0 0 0 0 60
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=60 0 
+0 1260 276 0 0 28 0 0 0 0 260 21
+0 638 14 0 1 1 0 1 0 0 124 10
+
+fn=(5514)
+0 120 47 9 3 0 0 3 0 0 26 11
+
+fn=(5528)
+0 5 2 1 1 0 0 1 0 0 1 1
+
+fn=(5596)
+0 23 0 12 3 0 4 3 0 0 1 1
+cfn=(5382)
+calls=1 0 
+0 41314 7960 1094 9 772 1 0 0 0 5573 390 1023
+0 67268 16451 2084 10 758 10 10 0 0 18606 1230 1 1
+cfn=(5598)
+calls=1 0 
+0 93 25 21 4 8 1 1 0 0 12 4 1
+0 32310 11050 96 9 1 1 9 0 0 11041 1254 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 321 93 53 7 8 0 0 0 0 52 6
+0 44 6 11 4 0 4 4 0 0 8 5 1 1
+cob=(2)
+cfi=(2)
+cfn=(4890)
+calls=1 0 
+0 25 2 8 0 1 2 0 0 2 5 1
+0 15 4 2 1 1 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 174 45 20 4 2 0 4 0 0 35 8
+0 30 3 7 2 0 0 2 0 0 3 2 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 247 48 25 0 3 1 0 0 0 44 5
+0 22 7 5 3 0 1 3 0 0 3 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 341 56 34 0 3 2 0 0 0 76 7
+0 3623 1028 520 4 210 127 4 0 0 261 12 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 41 11 6 0 2 0 0 0 0 7 1
+0 139963 59859 20083 7 2480 12 7 0 0 24932 31 4982 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=4982 0 
+0 144478 49820 39856 0 8910 12651 0 0 12644 24910 6
+0 445921 127358 33235 10 11046 2968 10 0 200 87015 5696 1 1
+cfn=(5624) <alloc::raw_vec::RawVec<matcher_rs::search::dense::Head>>::grow_one
+calls=1 0 
+0 8650 8272 8235 2 138 134 2 0 0 8255 8 2
+0 60634 21106 18441 2 11 153 2 0 0 4982 28 18 1
+cfn=(5448)
+calls=18 0 
+0 42141 34791 34215 9 774 735 1 0 259 34350 112 25
+0 453 194 117 13 3 4 13 0 0 43 17 1 1
+cob=(2)
+cfi=(2)
+cfn=(4684)
+calls=1 0 
+0 274 58 40 0 13 4 0 0 0 48 8
+0 9 0 1 1 0 1 1 0 0 1 1
+cfn=(5600) <alloc::raw_vec::RawVecInner>::grow_exact
+calls=1 0 
+0 464 95 64 2 19 9 2 0 1 76 14 1
+0 216 72 75 26 0 12 26 0 0 3 2 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 229 68 38 0 5 0 0 0 0 40 6
+0 9 4 0 1 0 0 1 0 0 1
+
+fn=(5660)
+0 54 1 8 5 0 1 5 0 0 8 2 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 349 59 36 0 4 5 0 0 0 72 10
+0 18 1 1 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4890)
+calls=1 0 
+0 2082 3 2064 0 0 32 0 0 0 2069 10
+0 12 7 4 1 0 0 1
+
+fn=(5666)
+0 52870 15550 12440 2 24 0 1 0 0 9330 50
+cfn=(5668)
+calls=3110 0 
+0 164822 55975 21770 12 3452 20 5 0 0 37317 18
+0 416740 83970 0 7 2310 0 2 0 0 68420 3121
+
+fn=(5688)
+0 2016 288 576 4 49 1 3 0 0 192 12
+cfn=(5690) <matcher_rs::search::Index>::first_pattern
+calls=96 0 
+0 35912 6928 2688 43 532 20 20 2 0 6672 337 96 1
+0 672 576
+
+fn=(5690)
+0 2208 192 672 25 25 2 2 0 0 0 0 96 1
+cfn=(5692)
+calls=96 0 
+0 5568 1344 1440 10 72 18 10 0 0 672 57
+0 1056 480 96 1 0 0 1 0 0 192 37
+cfn=(5696)
+calls=96 0 
+0 25736 4144 480 6 395 0 6 2 0 5712 243
+0 1344 768 0 1 40 0 1 0 0 96
+
+fn=(5692)
+0 27864 1032 8256 5 890 174 5 0 0 3096 60
+cfn=(5694)
+calls=1032 0 
+0 11352 3096 4128 2 225 0 2 0 0 2064 5
+0 20640 10320 3096 3 0 0 3 0 0 2064 4
+
+fn=(5772)
+0 4623779 1932584 1244014 3 1870 0 3 0 0 551337 30963
+cfn=(5778)
+calls=888 0 
+0 69796 27041 20456 29 2239 1755 7 0 0 8900 395 2 1
+0 5328 2664
+cfn=(5780)
+calls=888 0 
+0 14282 5402 3552 3 296 839 2 0 0 1776 41
+
+fn=(5792) core::slice::sort::unstable::quicksort::quicksort::<u32, <u32 as core::cmp::PartialOrd>::lt>
+0 36270 3975 3807 5 2 96 5 0 0 3612 521
+cfn=(5794) core::slice::sort::shared::pivot::median3_rec::<u32, <u32 as core::cmp::PartialOrd>::lt>
+calls=72 0 
+0 11664 2880 2232 29 66 93 3 0 0 288 15
+0 84684 19290 19422 5 60 2 5 0 0 5142 220
+cfn=(5793) core::slice::sort::unstable::quicksort::quicksort::<u32, <u32 as core::cmp::PartialOrd>::lt>'2
+calls=138 0 
+0 203865 30312 24876 82 73 264 26 0 0 15579 2080 147 1
+0 17871 2436 1242 2 0 33 1 0 0 930 156 48
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=48 0 
+0 1008 288 192 0 0 0 0 0 0 240 3
+0 801 519 15 0 0 0 0 0 0 15
+
+fn=(5793)
+0 106803 11610 11727 45 0 190 22 0 0 10212 1656
+cfn=(5794)
+calls=12 0 
+0 1944 480 372 0 0 17 0 0 0 48 7
+0 36555 8259 8325 0 0 29 0 0 0 2220 142
+cfn=(5793)
+calls=87 0 
+0 73758 10032 7941 30 46 168 0 0 0 5688 804 60
+0 52551 7431 3789 30 24 28 3 0 0 2289 263 147 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=147 0 
+0 3087 882 588 0 49 0 0 0 0 735 10
+0 2925 1650 75 7 0 0 1 0 0 75 2
+
+fn=(5794)
+0 1764 0 672 20 0 56 2 0 0 84
+cfn=(5795) core::slice::sort::shared::pivot::median3_rec::<u32, <u32 as core::cmp::PartialOrd>::lt>'2
+calls=84 0 
+0 2856 840 588 9 7 54 1 0 0 84 10
+0 504 0 84
+cfn=(5795)
+calls=84 0 
+0 2856 840 588 0 26 0 0 0 0 84 7
+0 672 0 84
+cfn=(5795)
+calls=84 0 
+0 2856 840 588 0 33 0 0 0 0 84 5
+0 2100 840
+
+fn=(5795)
+0 8568 2520 1764 9 66 54 1 0 0 252 22
+
+fn=(5960)
+0 39 8 13 5 2 0 5 0 0 8 2
+cfn=(5906)
+calls=1 0 
+0 23 8 7 0 0 0 0 0 0 1 1
+0 6 3 1 0 0 0 0 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 65 19 11 0 2 0 0 0 0 12 1
+0 16 6 6 1 0 0 1 0 0 3 3
+
+fn=(5042)
+0 378 51 87 4 6 3 2 2 0 53 16 9 4
+cfn=(5874)
+calls=3 0 
+0 630 161 112 6 4 0 6 0 0 95 32 15 3
+cfn=(5048)
+calls=6 0 
+0 824 204 147 6 0 3 4 0 0 121 23 8 2
+0 143 14 14 5 0 0 3 0 0 33 3 1 1
+cfn=(5912) <usize as core::fmt::LowerHex>::fmt
+calls=1 0 
+0 351 70 53 3 1 0 3 0 0 38 21 5 1
+0 48 24 24 2 0 0 1 0 0 0 0 8 5
+cfn=(5910)
+calls=1 0 
+0 245 54 39 4 0 0 4 0 0 31 14 5 1
+cfn=(5898)
+calls=1 0 
+0 364 73 48 16 6 3 15 2 0 49 21 5 2
+cfn=(5044) <&str as core::fmt::Display>::fmt
+calls=6 0 
+0 1145 282 173 14 7 7 10 1 1 177 28 20 5
+0 57 7 9 3 1 0 1 0 0 9 1 1 1
+cfn=(5874)
+calls=1 0 
+0 166 46 30 18 8 0 14 1 0 20 9 4 4
+0 80 56 0 2 0 0 1
+
+fn=(5300)
+0 34 1 8 3 1 2 3 0 2 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 254 43 26 0 13 5 0 0 4 45 11
+0 15 0 4 1 0 0 1 0 0 1
+cfn=(5302) core::slice::sort::stable::drift::sort::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_by_key<u32, <matcher_rs::compiler::Compiled>::build::{closure#0}>::{closure#0}>
+calls=1 0 
+0 8306 1041 22 15 507 5 15 0 5 2059 13
+0 4 1 1 0 1 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=1 0 
+0 180 53 31 5 14 2 5 0 0 27 7
+0 8 7 0 1 2 0 1
+
+fn=(5354)
+0 34 4 9 3 2 2 3 0 0 4 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(5356) getrandom
+calls=1 0 
+0 62 23 12 5 4 3 5 1 0 5 4
+0 17 7 0 1 0 0 1 0 0 3
+
+fn=(5436)
+0 9 1 4 2 0 0 2 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 41 11 6 0 3 0 0 0 0 7 1
+0 129 5 67 1 1 15 1 1 0 18 10
+
+fn=(5624)
+0 15 2 3 2 0 0 2
+cfn=(4996)
+calls=1 0 
+0 8626 8265 8230 0 138 134 0 0 0 8254 8 2
+0 9 5 2 0 0 0 0 0 0 1
+
+fn=(5684)
+0 1104 144 336 4 25 8 3 1 0 96 0 48 1
+cfn=(5686)
+calls=48 0 
+0 20836 4424 1968 54 606 12 28 3 0 3480 218 96 2
+0 624 336 0 7 0 0 3 0 0 48 2
+
+fn=(5784)
+0 39984 8976 12240 37 1631 12 4 0 0 4896 19
+cfn=(5760)
+calls=816 0 
+0 48957835 21442491 4205653 141 1117360 54359 4 0 59 6717762 311633 236339 26
+0 17136 10608 816 29 4056 816 4 0 0 816 4
+
+fn=(5790)
+0 1686 246 0 3 26 0 3 0 0 276 108
+cfn=(5792)
+calls=72 0 
+0 356163 59700 51786 123 201 488 40 0 0 25806 2995 195 1
+
+fn=(5796)
+0 1788 246 0 3 46 0 2 0 0 276 115
+cfn=(5798)
+calls=72 0 
+0 696651 177573 127752 123 755 486 35 0 0 57429 6226
+
+fn=(5802)
+0 417804 101880 66663 84 0 382 21 0 0 42261 5637
+
+fn=(5902)
+0 63 18 15 2 0 0 2 0 0 6 5
+
+fn=(5912)
+0 142 18 18 3 1 0 3 0 0 16 9 1 1
+cfn=(5900)
+calls=1 0 
+0 206 50 35 0 0 0 0 0 0 22 12 4
+0 3 2
+
+fn=(4932)
+0 17 2 7 3 1 0 3 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4934) sigaltstack
+calls=1 0 
+0 5 1 0 1 0 0 1 0 0 1
+0 4 2 1 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4936) getauxval
+calls=1 0 
+0 145 27 1 3 6 0 3 0 0 47 8
+0 11 2 1 1 1 0 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4938) mmap
+calls=1 0 
+0 22 3 2 2 0 0 2 0 0 4 2
+0 7 1 1 0 0 0 0 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4940) mprotect
+calls=1 0 
+0 5 1 0 1 0 0 1 0 0 1
+0 9 1 4 1 0 0 1 0 0 1 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4934)
+calls=1 0 
+0 5 1 0 0 0 0 0 0 0 1
+0 6 5
+
+fn=(4992)
+0 68 4 32 3 0 0 2 0 0 4 1 4 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=4 0 
+0 313 68 34 0 1 3 0 0 1 51 2
+0 28 4 4 0 0 0 0 0 0 4 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=4 0 
+0 44 12 8 0 2 1 0 0 0 8 1
+0 72 12 16 2 1 0 2 1 0 12 6
+cfn=(4994)
+calls=4 0 
+0 1694 311 206 12 2 11 8 0 4 286 34 7 2
+0 68 20 12 1 0 0 1 0 0 8 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=4 0 
+0 44 12 8 0 1 0 0 1 0 10 5
+0 56 32 12 1 0 3 1
+
+fn=(5044)
+0 30 18 0 2 4 0 1 0 0 0 0 6 2
+cfn=(5046)
+calls=6 0 
+0 1115 264 173 12 3 7 9 1 1 177 28 14 3
+
+fn=(5302)
+0 8306 1041 22 15 507 5 15 0 5 2059 13
+
+fn=(5320)
+0 20 5 7 2 0 1 2 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1 0 
+0 21 5 0 0 0 0 0 0 0 4 2
+0 30 5 4 1 0 0 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1 0 
+0 21 5 0 0 0 0 0 0 0 4 2
+0 11 3 3 0 0 0 0 0 0 0 0 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=1 0 
+0 21 5 0 0 1 0 0 0 0 4 2
+0 51 11 0 4 0 0 4 0 0 4 3
+cfn=(5322)
+calls=1 0 
+0 632275 177875 56127 62 3645 124 61 0 38 58185 3181 10593 20
+
+fn=(5324)
+0 483 0 161 2 0 9 2 0 1 23
+cfn=(5325) core::slice::sort::shared::pivot::median3_rec::<matcher_rs::compiler::RuleSpec, <[matcher_rs::compiler::RuleSpec]>::sort_unstable_by<matcher_rs::compiler::plain::unique_patterns::{closure#1}>::{closure#0}>'2
+calls=23 0 
+0 4126 1062 487 5 54 22 5 0 10 385 64 75 3
+0 138 0 23
+cfn=(5325)
+calls=23 0 
+0 4235 1106 490 0 39 0 0 0 0 380 44 78
+0 184 0 23
+cfn=(5325)
+calls=23 0 
+0 4178 1078 489 0 28 0 0 0 0 389 48 77
+0 345 115 138 0 0 0 0 0 0 0 0 23
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=23 0 
+0 493 107 0 0 0 0 0 0 0 106 11
+0 575 138 92 0 0 0 0 0 0 0 0 23
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=23 0 
+0 485 105 0 0 0 0 0 0 0 105 8
+0 411 102 14 0 0 0 0 0 0 23 9 14
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=14 0 
+0 292 66 0 0 0 0 0 0 0 60 3
+0 389 203
+
+fn=(5325)
+0 1098 0 528 0 0 12 0 0 5 87 30
+cfn=(5325)
+calls=6 0 
+0 780 202 98 5 18 3 5 0 3 73 26 14 3
+0 36 0 6
+cfn=(5325)
+calls=6 0 
+0 857 226 100 0 19 0 0 0 0 78 16 16
+0 48 0 6
+cfn=(5325)
+calls=6 0 
+0 898 236 101 0 22 0 0 0 0 84 16 17
+0 1146 405 492 1 28 10 1 0 5 0 0 81 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=81 0 
+0 1722 391 0 0 48 0 0 0 0 350 40
+0 78 30 30 0 0 0 0 0 0 0 0 6
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=6 0 
+0 125 28 0 0 0 0 0 0 0 26 9
+0 2175 522 348 2 17 0 2 0 0 0 0 87 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=87 0 
+0 1837 427 0 0 27 0 0 0 0 362 24
+0 1579 398 56 1 0 0 1 0 0 87 35 56 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=56 0 
+0 1184 268 0 0 1 0 0 0 0 242 18
+0 1511 777 0 1 0 0 1
+
+fn=(5338)
+0 1656 460 736 2 0 9 2 0 1 0 0 92 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=92 0 
+0 1949 432 0 0 0 0 0 0 0 411 38
+0 1840 552 92 1 0 0 1 0 0 0 0 92 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=92 0 
+0 1938 428 0 0 1 0 0 0 0 406 32
+0 3588 644 460 2 0 0 2 0 0 0 0 92 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=92 0 
+0 1928 436 0 0 0 0 0 0 0 392 24
+0 1840 736 92 1 0 0 1 0 0 0 0 92 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=92 0 
+0 1969 444 0 0 0 0 0 0 0 401 22
+0 3036 920 92 2 0 0 2 0 0 0 0 92 1
+cob=(2)
+cfi=(2)
+cfn=(5018)
+calls=92 0 
+0 1933 426 0 0 0 0 0 0 0 404 25
+0 3680 1656 736 2 0 14 2 0 5
+
+fn=(5438)
+0 19 1 4 2 0 0 2 0 0 2 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(4912)
+calls=1 0 
+0 98 16 20 4 3 4 0 0 0 16 3 1
+0 13 4 3 1 0 1 1 0 1 1
+
+fn=(5444)
+0 19 1 6 2 0 0 2 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=1 0 
+0 302 46 29 0 3 1 0 0 1 56 10
+0 3635 1030 521 6 218 128 6 0 128 261 12
+
+fn=(5448)
+0 465 62 93 2 1 0 2
+cfn=(4996)
+calls=31 0 
+0 55088 43925 43071 46 979 973 10 0 478 43355 195 43 2
+0 279 155 62 0 0 4 0 0 0 31
+
+fn=(5460)
+0 54 18 36 1 4 0 1 0 0 0 0 9 1
+cfn=(5448)
+calls=9 0 
+0 12401 9081 8827 17 186 233 3 0 219 8819 68 13
+0 129 25 1 1 1 0 1 0 0 14 6 1 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=1 0 
+0 746 244 241 0 120 120 0 0 120 66 8
+0 57 40 1 1 0 0 1 0 0 0 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(4414)
+calls=4 0 
+0 149 44 37 2 0 17 2 0 17 21 9
+
+fn=(5512)
+0 252 0 96 2 0 3 2 0 1 12
+cfn=(5513) core::slice::sort::shared::pivot::median3_rec::<usize, <[usize]>::sort_unstable_by_key<u32, <matcher_rs::search::xor::Rows>::build<true>::{closure#2}>::{closure#0}>'2
+calls=12 0 
+0 1773 568 259 2 22 7 2 0 3 132 13
+0 84 0 24
+cfn=(5513)
+calls=12 0 
+0 1773 568 259 0 13 0 0 0 0 132 3
+0 108 0 12
+cfn=(5513)
+calls=12 0 
+0 1773 568 259 0 9 0 0 0 0 132 2
+0 456 216 0 0 0 0 0 0 0 36 1
+
+fn=(5513)
+0 1377 0 714 0 0 7 0 0 3 99 18
+cfn=(5513)
+calls=21 0 
+0 1008 357 147 2 10 2 2 0 1 84 10
+0 147 0 42
+cfn=(5513)
+calls=21 0 
+0 1008 357 147 0 18 0 0 0 0 84 2
+0 189 0 21
+cfn=(5513)
+calls=21 0 
+0 1008 357 147 0 16 0 0 0 0 84
+0 3606 1704 0 2 44 0 2 0 0 297
+
+fn=(5534)
+0 202 4 15 14 0 2 14 0 0 7 2
+cfn=(5536)
+calls=1 0 
+0 5 1 0 1 0 0 1
+0 115 13 3 8 0 0 8 0 0 4 3
+
+fn=(5600)
+0 12 2 3 2 0 0 2
+cfn=(4996)
+calls=1 0 
+0 442 88 59 0 19 9 0 0 1 75 13 1
+0 10 5 2 0 0 0 0 0 0 1 1
+
+fn=(5766)
+0 14208 0 4440 7 0 864 1 0 0 1776 17
+cfn=(5694)
+calls=888 0 
+0 9768 2664 3552 0 0 0 0 0 0 1776 671
+0 9768 6216 0 2 0 0 2
+
+fn=(5786)
+0 1561818 709538 638614 34 1688 27068 2 0 0 70924 285 298 1
+cfn=(5788)
+calls=298 0 
+0 95827 19711 13869 84 1108 657 2 0 0 15852 533 353
+0 1192
+
+fn=(5872)
+0 99 15 36 4 5 0 4 0 0 9 4 3 1
+cfn=(5042)
+calls=3 0 
+0 2000 454 326 56 23 5 43 5 0 268 105 41 16
+0 63 27 9 2 0 0 2 0 0 15 4
+
+ob=(2)
+fl=(2)
+fn=(3272) 0x00000000000bb6a0
+0 29 10 9 4 2 2 4 0 2 3 1
+
+fn=(3292) memset
+0 44 8 0 4 0 0 4 0 0 14 6
+
+fn=(3312) rindex
+0 24 5 0 2 0 0 2 0 0 5 1
+
+fn=(3314) wcscmp
+0 24 5 0 2 0 0 2 0 0 5 1
+
+fn=(3318) wmemchr
+0 44 8 0 3 0 0 3 0 0 8 2
+
+fn=(3332) strchrnul
+0 24 5 0 1 0 0 1 0 0 5 1
+
+fn=(3340) strcasecmp_l
+0 20 4 0 3 0 0 3 0 0 5 2
+
+fn=(3352) stpcpy
+0 16 4 0 1 0 0 1 0 0 5 1
+
+fn=(3364) strncasecmp
+0 20 4 0 2 0 0 2 0 0 5 1
+
+fn=(3990) 0x0000000000029b00
+0 22 5 3 1 4 1 1 0 0 4 2
+
+fn=(4082)
+0 7 0 2 2 0 0 2
+cfn=(4084) 0x000000000008f3c0
+calls=1 0 
+0 19 10 3 3 0 1 3 0 0 2 1
+0 2 1
+
+fn=(4108)
+0 13 1 8 2 0 0 2
+cfn=(4110) pthread_attr_init
+calls=1 0 
+0 18 5 7 1 0 0 1 0 0 1
+0 43 15 6 4 1 1 4 0 0 5 1
+cfn=(4684)
+calls=1 0 
+0 214 42 22 0 0 0 0 0 0 33 7
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 7 0 1 0 0 0 0 0 0 1
+cfn=(4886) pthread_getaffinity_np
+calls=1 0 
+0 35 4 1 5 0 0 5 0 0 7 4 1 1
+0 10 0 2 1 0 0 1 0 0 2 1
+cfn=(4904) pthread_attr_setaffinity_np
+calls=1 0 
+0 525 101 61 18 0 4 18 0 4 83 17 4 1
+0 3 0 1 1 0 0 1
+cob=(3)
+cfi=(3)
+cfn=(4836) 0x00000000048b73d0
+calls=1 0 
+0 66 20 11 0 0 0 0 0 0 12 1 1
+0 10 3 2 1 0 0 1 0 0 3 2
+cfn=(4112) fopen
+calls=1 0 
+0 2215 285 416 108 33 52 108 25 51 391 84 16 4
+0 6 0 1 0 0 0 0 0 0 1
+cfn=(3824) getrlimit
+calls=1 0 
+0 9 1 0 0 0 0 0 0 0 1
+0 5 0 2 1 0 0 1 0 0 1 1
+cfn=(4840) fclose
+calls=1 0 
+0 404 119 77 28 0 0 28 0 0 63 20 4 2
+0 235 6 50 2 2 0 2 0 0 2 1
+cfn=(4426) __isoc23_sscanf
+calls=42 0 
+0 80067 17816 10356 82 18 9 82 13 0 13931 463 210 3
+0 669 209 42 2 0 0 2 0 0 167 1
+cfn=(4358) getline
+calls=42 0 
+0 7757 2013 958 70 22 6 70 16 6 1291 223 108 7
+0 128 42 2 0 0 0 0 0 0 42 7
+cob=(3)
+cfi=(3)
+cfn=(4836)
+calls=1 0 
+0 66 20 11 6 0 0 6 0 0 12 3 1 1
+0 23 7 2 3 0 0 3
+
+fn=(4160) 0x00000000000a1f90
+0 13 2 3 2 0 0 2 0 0 2
+cfn=(4166) 0x00000000000a0fe0
+calls=1 0 
+0 360 76 48 45 2 2 45 2 2 57 24
+0 99 4 83 1 0 9 1 0 9 83 8
+
+fn=(4384) _IO_setb
+0 1191 308 309 1 0 0 1 0 0 45 10
+cob=(3)
+cfi=(3)
+cfn=(4836)
+calls=1 0 
+0 66 20 11 0 0 0 0 0 0 12 2 1
+0 2 1
+
+fn=(4390) __read_nocancel
+0 25 5 0 1 0 0 1 0 0 5
+
+fn=(4686) 0x00000000000a20c0
+0 30384 6821 3606 15 186 34 4 0 0 5368 110
+cfn=(4166)
+calls=102 0 
+0 27778 3917 2425 59 487 295 1 0 27 5792 625
+0 1723 101 101 3 0 0 1 0 0 204 10
+cfn=(4414)
+calls=101 0 
+0 112702 108252 108016 20 1558 2397 6 0 1557 107237 134
+0 101 101 0 1 75 0 0 0 0 0 0 101 2
+0 13813 2070 1867 12 69 226 7 0 18 2891 84
+cfn=(5166) 0x000000000009eaf0
+calls=297 0 
+0 6825 2672 596 3 6 0 0 0 0 1483 47
+0 2328 299 283 1 0 1 1 0 0 1
+cfn=(5072) 0x00000000000a02e0
+calls=283 0 
+0 30158 8257 6249 8 162 165 3 0 12 4554 19
+0 4059 0 575 8 0 164 3 0 11 185 1
+cfn=(5072)
+calls=23 0 
+0 2850 822 559 14 47 5 13 0 0 458 40
+0 23
+
+fn=(4906) 0x00000000000909d0
+0 7 1 2 1 0 0 1 0 0 1 1
+cfn=(4912)
+calls=1 0 
+0 250 42 26 13 0 3 13 0 3 41 11 1
+0 1 1 0 1 0 0 1 0 0 0 0 1 1
+0 6 2 1 0 0 0 0 0 0 1
+
+fn=(4912)
+0 378 75 57 21 16 2 8 0 0 73 16
+cfn=(4166)
+calls=5 0 
+0 1442 262 166 19 35 17 9 1 7 255 55 1
+0 73 29 0 1 0 0 0 0 0 14 5
+cfn=(4890)
+calls=4 0 
+0 11375 9 11300 4 3 183 2 0 2 11293 17
+0 4 4 0 1 3 0 0 0 0 0 0 4 1
+0 102 16 3 14 3 0 6 0 0 16 6
+
+fn=(5012)
+0 49 0 14 2 0 0 1
+cfn=(4084)
+calls=7 0 
+0 133 70 21 0 0 0 0 0 0 14 5
+0 14 7
+
+fn=(5402) 0x0000000000110e00
+0 58 24 13 2 3 1 2 1 1 6 1
+cob=(1) /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+cfi=(1) ???
+cfn=(218) __tunable_get_val
+calls=1 0 
+0 22 4 1 2 2 0 0 0 0 3 1
+0 1 1 0 1 1 0 0 0 0 0 0 1
+0 5 1 1 1 0 0 1 0 0 1 1
+
+fn=(5538)
+0 42 2 8 2 2 0 2 0 0 6 2
+cfn=(5540) 0x00000000000a2be0
+calls=2 0 
+0 1123 172 123 15 35 13 13 0 0 234 46
+0 20 8 2 0 0 0 0 0 0 2
+
+fn=(5922) 0x000000000009e3b0
+0 87 18 6 2 1 0 2 0 0 12
+cfn=(5928) munmap
+calls=3 0 
+0 15 3 0 1 0 0 1 0 0 3
+
+fn=(3322) strcasecmp
+0 20 4 0 2 0 0 2 0 0 5 1
+
+fn=(3326) wcscpy
+0 15 4 0 2 0 0 2 0 0 4 1
+
+fn=(3344) strlen
+0 48 10 0 2 0 0 2 0 0 10 3
+
+fn=(3826) 0x0000000000095190
+0 8 1 3 1 0 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3 1
+0 1 1 0 1 1 0 1 0 0 0 0 1 1
+0 4 0 1 1 0 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 6 4 0 0 0 0 0 0 0 1
+
+fn=(3982) 0x0000000000029a90
+0 11 7 0 2 3 0 2 0 0 3 1
+
+fn=(4118)
+0 37106 11393 4093 3 692 29 3 1 2 7547 638
+cfn=(4160)
+calls=1 0 
+0 472 82 134 48 2 11 48 2 11 142 32
+0 2238 1118 1 5 54 0 2 0 0 1118 11
+cfn=(4120) 0x000000000009eea0
+calls=1 0 
+0 1112 69 159 9 24 35 9 16 34 167 20 12
+0 4466 0 1116 14 0 30 1 0 1 1 1
+cfn=(4166)
+calls=1116 0 
+0 167950 28426 15934 116 534 562 31 0 379 25913 542
+0 7810 1116 0 0 0 0 0 0 0 3347 18
+
+fn=(4338) 0x0000000000164a00
+0 20 3 0 2 1 0 2 1 0 3 1
+
+fn=(4358)
+0 126 0 0 1 0 0 1
+cfn=(4360) getdelim
+calls=42 0 
+0 7631 2013 958 69 22 6 69 16 6 1291 223 108 7
+
+fn=(4360)
+0 1672 560 379 3 0 0 3 0 0 297 22
+cfn=(4684)
+calls=1 0 
+0 347 67 36 15 0 3 15 0 3 61 18 1
+0 1 1 0 1 1 0 1 0 0 0 0 1 1
+0 12 3 3 0 0 0 0 0 0 1
+cfn=(4414)
+calls=1 0 
+0 21 6 4 0 0 0 0 0 0 5 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 180 0 45 1 0 0 1
+cfn=(4414)
+calls=45 0 
+0 855 255 182 5 1 1 5 0 1 180 27
+0 45 45 0 1 0 0 1 0 0 0 0 45 1
+0 146 0 50 0 0 0 0 0 0 46 13
+cfn=(4366) __underflow
+calls=4 0 
+0 472 160 92 0 0 0 0 0 0 84 24 8
+0 40 12 4 0 0 0 0 0 0 4
+cfn=(4394) 0x0000000000161e80
+calls=4 0 
+0 117 14 0 0 0 0 0 0 0 25 4
+0 4 4 0 0 0 0 0 0 0 0 0 4
+0 168 42 42 1 0 0 1
+cfn=(4394)
+calls=42 0 
+0 1728 236 0 10 15 0 10 15 0 364 54
+0 42 42 0 1 1 0 1 0 0 0 0 42 1
+0 964 295 2 3 0 0 3 0 0 130 26
+cob=(3)
+cfi=(3)
+cfn=(4116) 0x00000000048b73d8
+calls=1 0 
+0 191 36 16 2 0 1 2 0 1 30 10 1
+0 216 127 44 3 0 0 3 0 0 1 1
+cfn=(4366)
+calls=1 0 
+0 403 105 59 23 4 1 23 1 1 62 22 5 4
+0 6 2 0 0 0 0 0 0 0 1
+
+fn=(4386) _IO_switch_to_get_mode
+0 120 40 35 2 0 0 2 0 0 15 8
+
+fn=(4840)
+0 16 3 4 2 0 0 2 0 0 2 1 1 1
+cfn=(4882) _IO_file_finish
+calls=1 0 
+0 27 9 3 4 0 0 4 0 0 5 2
+0 15 5 1 1 0 0 1 0 0 4 1
+cob=(3)
+cfi=(3)
+cfn=(4836)
+calls=1 0 
+0 66 20 11 0 0 0 0 0 0 12 2 1
+0 6 4 1 1 0 0 1
+cfn=(4842) _IO_un_link
+calls=1 0 
+0 86 27 21 10 0 0 10 0 0 12 5
+0 18 4 3 2 0 0 2 0 0 5 1
+cfn=(4874) _IO_file_close_it
+calls=1 0 
+0 166 46 33 8 0 0 8 0 0 23 8 2 1
+0 4 1
+
+fn=(4874)
+0 15 2 4 1 0 0 1 0 0 2
+cfn=(4876) _IO_unsave_markers
+calls=1 0 
+0 8 4 1 2 0 0 2 0 0 2 2
+0 10 3 1 1 0 0 1 0 0 2 1 1 1
+cfn=(4878) _IO_file_close
+calls=1 0 
+0 7 2 0 2 0 0 2 0 0 1
+0 9 1 1 1 0 0 1 0 0 1 1
+cfn=(4384)
+calls=1 0 
+0 98 28 19 0 0 0 0 0 0 14 3 1
+0 6 0 4 1 0 0 1
+cfn=(4842)
+calls=1 0 
+0 3 2 0 0 0 0 0 0 0 1 1
+0 10 4 3
+
+fn=(4876)
+0 8 4 1 2 0 0 2 0 0 2 2
+
+fn=(4890)
+0 15156 150 13818 9 14 390 5 0 22 13731 53
+
+fn=(4928)
+0 8 3 2 1 0 0 1
+
+fn=(4944)
+0 3 1 0 1 0 0 1
+
+fn=(4976)
+0 68 16 28 2 4 1 1 0 0 8
+cfn=(4440)
+calls=4 0 
+0 52 8 0 1 0 0 0 0 0 8
+0 4 4 0 1 2 0 0 0 0 0 0 4
+0 2460 1045 4 2 197 0 1 0 0 697 17
+cfn=(4980) 0x00000000001666a0
+calls=4 0 
+0 105 14 0 8 3 0 4 0 0 20 13
+0 4 4 0 2 3 0 1 0 0 0 0 4 2
+0 53 32 0 2 0 0 1 0 0 8 1
+
+fn=(5540)
+0 98 20 10 7 10 0 7 0 0 20 10
+cfn=(5564) 0x00000000000a2520
+calls=2 0 
+0 1005 150 113 7 25 13 5 0 0 208 33
+0 20 2 0 1 0 0 1 0 0 6 3
+
+fn=(5728) pthread_mutex_lock
+0 78 22 10 14 3 0 7 0 0 18 3
+
+fn=(5892)
+0 20 6 0 1 4 0 1 0 0 4 2
+
+fn=(4028) 0x0000000000041980
+0 31 7 6 4 3 0 4 2 0 4 1
+
+fn=(4066) _setjmp
+0 2 0 0 1 0 0 1
+cfn=(4068) __sigsetjmp
+calls=1 0 
+0 26 6 10 2 0 0 2 0 0 1
+
+fn=(3284) strnlen
+0 48 10 0 3 1 0 3 0 0 10 1
+
+fn=(3290) wcsnlen
+0 18 4 0 3 0 0 3 0 0 5
+
+fn=(3342) wcscat
+0 17 4 0 1 0 0 1 0 0 3 2
+
+fn=(3358) strspn
+0 6 3 0 2 0 0 2
+
+fn=(4426)
+0 966 42 420 4 0 0 4 0 0 42 7
+cfn=(4298) 0x000000000008cdf0
+calls=42 0 
+0 1890 336 798 0 0 0 0 0 0 84 10
+0 294 0 84
+cfn=(4434) 0x000000000008e140
+calls=42 0 
+0 4491 870 798 11 2 0 11 1 0 357 46 42 1
+0 462 0 210 1 0 0 1
+cfn=(4460) 0x0000000000064ff0
+calls=42 0 
+0 71628 16316 8046 65 16 9 65 12 0 13406 400 168 2
+0 336 252 0 1 0 0 1 0 0 42
+
+fn=(4684)
+0 7636 598 3516 2 21 62 1 0 0 1172 16
+cfn=(4118)
+calls=2 0 
+0 380 70 32 0 0 1 0 0 1 60 6
+0 30959 7008 1168 9 189 26 5 0 0 6427 20
+cfn=(4686)
+calls=584 0 
+0 232744 133312 124277 144 2590 3287 39 0 1625 128173 1070 101 2
+0 7008 1168 0 25 1 0 1 0 0 2336 18
+
+fn=(5098) 0x000000000009ed80
+0 13428 3098 4359 9 121 150 3 0 11 1553 47
+cfn=(5166)
+calls=17 0 
+0 475 191 54 0 15 0 0 0 0 113 7
+0 616 201 92 4 4 4 1 0 0 25 11
+
+fn=(5564)
+0 38 0 14 2 0 2 2 0 0 2
+cfn=(4166)
+calls=2 0 
+0 762 97 67 3 24 8 1 0 0 177 27
+0 54 4 4 2 0 0 2 0 0 10 2
+cfn=(5098)
+calls=2 0 
+0 129 35 28 0 1 3 0 0 0 17 4
+0 22 14 0 0 0 0 0 0 0 2
+
+fn=(4576) __strtoul_internal
+0 22166 2630 924 14 5 1 14 4 0 5498 201
+
+fn=(3286) strpbrk
+0 6 3 0 1 1 0 1
+
+fn=(3300) memrchr
+0 24 5 0 2 0 0 2 0 0 5 1
+
+fn=(3302) wcsncpy
+0 17 4 0 1 0 0 1 0 0 3 1
+
+fn=(3310) __memset_chk
+0 22 4 0 3 0 0 3 0 0 7 2
+
+fn=(3362) mempcpy
+0 21 4 0 3 0 0 3 0 0 6 2
+
+fn=(3824)
+0 18 2 0 2 0 0 2 0 0 2
+
+fn=(4106)
+0 2 2 0 1 0 0 1
+
+fn=(4206) 0x00000000000a0530
+0 390 116 72 18 23 13 8 0 6 56 10
+cfn=(5390) 0x000000000009fad0
+calls=3 0 
+0 326 66 54 18 6 6 8 1 5 55 13 1
+0 97 13 19 12 0 1 6 0 1 13 5
+cfn=(4222) __default_morecore
+calls=4 0 
+0 174 47 26 21 10 3 7 1 0 38 6
+0 107 23 11 7 1 0 4 1 0 19 5
+cfn=(4222)
+calls=1 0 
+0 25 9 4 0 0 0 0 0 0 5 2
+0 21 5 2 3 0 0 3 0 0 2
+
+fn=(4300) 0x000000000008cd80
+0 991 129 475 1 1 2 1 1 2 43 6
+
+fn=(4328) _IO_file_open
+0 25 2 6 3 0 0 3 0 0 3 2
+cfn=(4312) _IO_link_in
+calls=1 0 
+0 17 8 4 0 0 0 0 0 0 2
+0 6 4 1
+cfn=(4330) __open_nocancel
+calls=1 0 
+0 23 4 2 2 0 0 2 0 0 4 1
+0 2
+
+fn=(4374) _IO_file_stat
+0 2 1 0 1 0 0 1
+cfn=(4376) fstat
+calls=1 0 
+0 5 1 0 1 0 0 1 0 0 1 1
+
+fn=(4376)
+0 5 1 0 1 0 0 1 0 0 1 1
+
+fn=(4388) _IO_file_read
+0 20 10 0 1 0 0 1 0 0 5 3
+cfn=(4390)
+calls=5 0 
+0 25 5 0 1 0 0 1 0 0 5
+
+fn=(4882)
+0 12 3 2 2 0 0 2 0 0 1
+cfn=(4884) _IO_default_finish
+calls=1 0 
+0 15 6 1 2 0 0 2 0 0 4 2
+
+fn=(5006)
+0 60 3 12 2 1 4 2 0 0 6
+cfn=(4084)
+calls=3 0 
+0 57 30 9 3 1 0 0 0 0 6 2
+0 21 12 0 1 0 0 1 0 0 3
+
+fn=(5166)
+0 11883 4708 1178 30 80 0 3 0 0 2697 160
+
+fn=(5390)
+0 51 0 12 3 0 1 2 0 1 3 3
+cfn=(4938)
+calls=3 0 
+0 66 9 6 3 0 1 0 0 0 12 4
+0 27 0 3 0 0 0 0 0 0 6
+cfn=(5402)
+calls=3 0 
+0 86 30 15 6 6 1 3 1 1 10 3 1
+0 96 27 18 6 0 3 3 0 3 24 3
+
+fn=(5928)
+0 15 3 0 1 0 0 1 0 0 3
+
+fn=(4020) __cxa_atexit
+0 17 0 6 2 0 1 2 0 0 2
+cfn=(4028)
+calls=1 0 
+0 31 7 6 4 3 0 4 2 0 4 1
+0 22 7 5 2 0 0 2 0 0 3
+
+fn=(3306) wcschr
+0 48 10 0 3 0 0 3 0 0 10 2
+
+fn=(3308) index
+0 18 4 0 2 0 0 2 0 0 5 1
+
+fn=(3324) strcspn
+0 6 3 0 2 0 0 2
+
+fn=(3328) strcat
+0 16 4 0 2 0 0 2 0 0 5 1
+
+fn=(3356) memchr
+0 22 4 0 2 0 0 2 0 0 4 1
+
+fn=(3822) __ctype_init
+0 16 10 3 2 6 0 2
+
+fn=(4084)
+0 54 18 36 2 0 3 1
+cfn=(4086) 0x000000000008f340
+calls=18 0 
+0 180 108 18 7 12 0 2 0 0 18 15
+0 108 54 0 0 0 0 0 0 0 18
+
+fn=(4102)
+0 43 9 6 7 1 0 7 1 0 11 3 1 1
+cfn=(4104) getpagesize
+calls=1 0 
+0 5 3 0 1 0 0 1 0 0 1
+0 4 0 0 1 0 0 1 0 0 1 1
+
+fn=(4104)
+0 10 6 0 1 0 0 1 0 0 2
+
+fn=(4110)
+0 8 0 6 1 0 0 1
+cfn=(4104)
+calls=1 0 
+0 5 3 0 0 0 0 0 0 0 1
+0 5 2 1
+
+fn=(4120)
+0 793 3 136 5 1 35 5 0 34 129 8
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 1 0 0 0 0 3 1
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 1 0 3 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1 1 0 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 1 0 3 1
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 1 0 3 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 1 0 3 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1 1 0 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 1 0 3 1
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 1 0 3 1
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1 1 0 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 1 0 0 1 0 3
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 9 6 0 1 1 0 1 1 0 2
+
+fn=(4224) sbrk
+0 181 53 39 7 13 3 2 1 0 43 13
+cfn=(4226) brk
+calls=6 0 
+0 48 12 6 4 0 0 0 0 0 6 1
+0 52 24 1 1 0 0 1 0 0 8 2
+cfn=(4226)
+calls=1 0 
+0 8 2 1 2 0 0 2 0 0 1
+0 8 1 0 2 0 0 0 0 0 1
+
+fn=(4272) 0x000000000009e390
+0 4480 2240 0 2 0 0 1 0 0 1120
+
+fn=(4314) 0x000000000008fa80
+0 552 184 138 2 1 0 1 0 0 46
+
+fn=(4368) _IO_file_underflow
+0 103 20 30 3 0 0 3 0 0 24 3
+cfn=(4386)
+calls=5 0 
+0 120 40 35 2 0 0 2 0 0 15 8
+0 80 20 35 2 0 0 2 0 0 5 0 5 1
+cfn=(4388)
+calls=5 0 
+0 45 15 0 2 0 0 2 0 0 10 3
+0 85 51 6 1 1 0 1 1 0 11 3
+cfn=(4370) _IO_doallocbuf
+calls=1 0 
+0 279 63 34 10 2 1 10 0 1 41 14 3 2
+0 4 1 0 0 0 0 0 0 0 1
+
+fn=(4370)
+0 17 4 4 2 1 0 2 0 0 3 2 1 1
+cfn=(4372) _IO_file_doallocate
+calls=1 0 
+0 256 55 30 7 1 1 7 0 1 37 11 2 1
+0 6 4 0 1 0 0 1 0 0 1 1
+
+fn=(4414)
+0 289290 166210 153417 29 11371 15385 13 2 14339 140049 783
+
+fn=(4930)
+0 7 2 2 1 0 0 1 0 0 1
+cob=(3)
+cfi=(3)
+cfn=(4836)
+calls=1 0 
+0 66 20 11 0 0 0 0 0 0 12 1 1
+0 2 1 1
+cob=(3)
+cfi=(3)
+cfn=(4836)
+calls=1 0 
+0 66 20 11 0 0 0 0 0 0 12 1 1
+0 3 2
+
+fn=(4934)
+0 10 2 0 1 0 0 1 0 0 2
+
+fn=(4938)
+0 88 12 8 5 0 1 2 0 0 16 6
+
+fn=(4952)
+0 6 6 0 2 1 0 1
+
+fn=(5016)
+0 27 0 6 1 0 0 1
+cfn=(4084)
+calls=3 0 
+0 57 30 9 0 3 1 0 0 0 6 3
+0 6 3
+
+fn=(5018)
+0 366925 81265 0 27 6906 0 14 1 0 77092 4340
+
+fn=(5356)
+0 38 11 9 4 2 2 4 1 0 3 3
+cfn=(4084)
+calls=1 0 
+0 19 10 3 0 2 1 0 0 0 2 1
+0 5 2 0 1 0 0 1
+
+fn=(5966) 0x0000000000042050
+0 62 11 16 6 3 2 6 1 0 14 5
+cfn=(6218) _Exit
+calls=1 0 
+0 5 1 0 1 0 0 1
+0 13 4 3 1 0 0 1 0 0 2 0 1 1
+cob=(1)
+cfi=(1)
+cfn=(5994) 0x0000000000005aa0
+calls=1 0 
+0 1201 336 213 67 50 10 29 1 2 211 79 12 12
+0 5 0 2 1 0 0 1 0 0 1 1
+cfn=(6166) 0x000000000008d710
+calls=1 0 
+0 364 125 76 25 15 0 22 3 0 75 22
+0 2 0 1 1 0 0 1
+cfn=(5974) __call_tls_dtors
+calls=1 0 
+0 225 74 36 7 12 2 5 0 0 43 5 3 2
+0 1
+
+fn=(6168) _IO_flush_all
+0 15 1 9 2 0 0 2
+cfn=(4314)
+calls=1 0 
+0 12 4 3 1 1 0 0 0 0 1
+0 117 44 15 7 13 0 7 3 0 31 7
+cfn=(4318) 0x000000000008fad0
+calls=1 0 
+0 9 5 1 2 0 0 0 0 0 1 1
+0 26 9 8 2 1 0 2 0 0 2 1
+
+fn=(4018)
+0 17 0 8 2 0 0 2 0 0 1
+cfn=(4020)
+calls=1 0 
+0 70 14 17 8 3 1 8 2 0 9 1
+0 12 5 2 0 0 0 0 0 0 2 1
+cob=(1)
+cfi=(1)
+cfn=(4062) _dl_audit_preinit
+calls=1 0 
+0 4 2 0 1 0 0 1 0 0 1
+0 1 1 0 1 1 0 1 0 0 0 0 1 1
+0 6 1 1 0 0 0 0 0 0 1
+cfn=(4064) 0x0000000000029c30
+calls=1 0 
+0 63133809 25651561 5529121 3748 1309810 89177 2315 4190 20041 9180436 411778 289975 430
+0 11 5 1 2 1 0 2 0 0 1 0 1 1
+cob=(3)
+cfi=(3)
+cfn=(4048) 0x000000000079cb68
+calls=1 0 
+0 6 2 0 1 0 0 1 0 0 1
+0 20 6 2 1 3 0 1 0 0 2 0 1 1
+cob=(6)
+cfi=(6)
+cfn=(4054)
+calls=1 0 
+0 12 1 0 3 0 0 3 0 0 1 1
+0 4 1 1 0 0 0 0 0 0 0 0 1 1
+cob=(6)
+cfi=(6)
+cfn=(4052)
+calls=1 0 
+0 4 1 2 1 0 1 1 0 1
+0 9 2 0 0 0 0 0 0 0 2 1
+
+fn=(3296) __mempcpy_chk
+0 21 4 0 4 0 0 4 0 0 6 2
+
+fn=(3838) 0x00000000000435a0
+0 17 7 2 2 1 0 2 0 0 3 2
+
+fn=(3966) 0x0000000000167470
+0 32 3 0 5 1 0 5 1 0 5 2
+
+fn=(4086)
+0 180 108 18 7 12 0 2 0 0 18 15
+
+fn=(4298)
+0 430 0 215 2 0 0 2
+cfn=(4300)
+calls=43 0 
+0 991 129 475 1 1 2 1 1 2 43 6
+0 523 215 136 1 0 2 1 0 2 43 4
+
+fn=(4310) 0x0000000000089ad0
+0 5 0 4 1 0 0 1
+cfn=(4312)
+calls=1 0 
+0 94 27 27 13 1 0 13 1 0 12 3
+0 3 2 1
+
+fn=(4330)
+0 23 4 2 2 0 0 2 0 0 4 1
+
+fn=(4366)
+0 141 50 11 2 1 0 2 0 0 30 8 5 1
+cfn=(4368)
+calls=5 0 
+0 716 210 140 20 3 1 20 1 1 107 31 8 3
+0 18 5 0 1 0 0 1 0 0 9 7
+
+fn=(4394)
+0 1845 250 0 10 15 0 10 15 0 389 58
+
+fn=(4440)
+0 1570 269 0 9 2 0 6 1 0 260 40
+
+fn=(4460)
+0 2100 714 924 6 3 7 6 1 0 126 7
+cfn=(4314)
+calls=42 0 
+0 504 168 126 0 0 0 0 0 0 42
+0 7098 1596 966 15 2 0 15 2 0 1302 66 84 1
+cfn=(4318)
+calls=42 0 
+0 378 210 42 0 0 0 0 0 0 42
+0 5082 1554 1176 8 2 0 8 1 0 504 4
+cfn=(4510) _IO_sputbackc
+calls=84 0 
+0 1848 588 336 2 0 0 2 0 0 252 2
+0 28448 7344 3132 15 4 1 15 4 0 4856 112 84 1
+cfn=(4510)
+calls=84 0 
+0 1848 588 336 0 0 0 0 0 0 252 2
+0 1064 336 84 4 0 0 4 0 0 196 4
+cfn=(4576)
+calls=84 0 
+0 22166 2630 924 14 5 1 14 4 0 5498 201
+0 1092 588 0 1 0 0 1 0 0 336 2
+
+fn=(4878)
+0 2 1 0 1 0 0 1
+cfn=(4880) __close_nocancel
+calls=1 0 
+0 5 1 0 1 0 0 1 0 0 1
+
+fn=(4880)
+0 5 1 0 1 0 0 1 0 0 1
+
+fn=(4904)
+0 16 4 4 2 0 0 2 0 0 2 1
+cfn=(4906)
+calls=1 0 
+0 264 46 29 15 0 3 15 0 3 43 12 2 1
+0 8 3 1 0 0 0 0 0 0 2
+cfn=(4684)
+calls=1 0 
+0 214 42 22 0 0 1 0 0 1 33 4
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 9 1 3 0 0 0 0 0 0 1
+cfn=(4414)
+calls=1 0 
+0 11 3 2 0 0 0 0 0 0 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 1 0 0 1 0 0 1
+
+fn=(5734) pthread_mutex_unlock
+0 72 14 8 10 0 0 5 0 0 18 11
+
+fn=(6048)
+0 132 18 24 5 2 0 4 0 0 24 9
+cfn=(6050) 0x00000000000f7e70
+calls=3 0 
+0 45 12 9 3 1 1 3 1 1 12 4
+0 36 24 3 0 0 0 0 0 0 6
+
+fn=(6050)
+0 45 12 9 3 1 1 3 1 1 12 4
+
+fn=(6166)
+0 11 1 7 1 0 0 1
+cfn=(6168)
+calls=1 0 
+0 179 63 36 14 15 0 11 3 0 35 9
+0 6 0 3 1 0 0 1
+cfn=(4314)
+calls=1 0 
+0 12 4 3 0 0 0 0 0 0 1
+0 122 43 18 7 0 0 7 0 0 36 12
+cfn=(4318)
+calls=1 0 
+0 9 5 1 0 0 0 0 0 0 1 1
+0 25 9 8 2 0 0 2 0 0 2
+
+fn=(6218)
+0 3 1 0 1 0 0 1
+
+fn=(3316) stpncpy
+0 18 4 0 2 0 0 2 0 0 4
+
+fn=(3334) bcmp
+0 69 15 0 2 1 0 2 0 0 18
+
+fn=(3336) wmemset
+0 36 8 0 2 0 0 2 0 0 8
+
+fn=(3338) strcpy
+0 16 4 0 2 0 0 2 0 0 5 2
+
+fn=(3820) __libc_early_init
+0 9 1 3 2 0 0 2
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1 1 0 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 1 0 0 1 0 3 2
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 4 0 1
+cob=(1)
+cfi=(1)
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3
+0 1 1 0 0 0 0 0 0 0 0 0 1
+0 16 6 4 2 1 1 2 1 1 2
+cfn=(3822)
+calls=1 0 
+0 16 10 3 2 6 0 2
+0 7 1 4 1 1 2 1 0 2
+cfn=(3824)
+calls=1 0 
+0 9 1 0 2 0 0 2 0 0 1
+0 30 5 4 2 2 1 2 0 1 1
+cfn=(3826)
+calls=1 0 
+0 90 20 8 3 7 0 3 6 0 10 4 3 1
+0 2 0 1
+cfn=(3838)
+calls=1 0 
+0 17 7 2 2 1 0 2 0 0 3 2
+0 6 3 0 0 0 0 0 0 0 1
+
+fn=(4096)
+0 23 2 5 3 1 1 3 0 0 3
+cfn=(4098)
+calls=1 0 
+0 92 30 26 9 0 1 9 0 0 9 1
+0 9 4 0 1 0 0 1 0 0 2 1
+
+fn=(4166)
+0 158376 27344 10420 103 987 279 33 0 5 29190 1020
+cfn=(5166)
+calls=105 0 
+0 3267 1326 404 22 55 0 3 0 0 809 88
+0 3737 425 805 17 0 112 6 0 3 527 105
+cfn=(5166)
+calls=3 0 
+0 96 39 12 0 0 0 0 0 0 24 2
+0 40 5 9 1 0 2 1 0 0 5 1
+cfn=(4272)
+calls=1 0 
+0 4 2 0 0 0 0 0 0 0 1
+0 10 0 4 1
+cfn=(4272)
+calls=2 0 
+0 8 4 0 0 0 0 0 0 0 2
+0 4468 0 2234 5 0 29 1 0 2
+cfn=(4272)
+calls=1117 0 
+0 4468 2234 0 2 0 0 1 0 0 1117
+0 22649 1120 4562 8 0 439 4 0 393 322 8
+cfn=(4206)
+calls=7 0 
+0 1140 279 188 79 40 23 36 3 12 188 41 1
+0 29 0 2 4 0 0 2 0 0 9 8
+
+fn=(4326) _IO_file_fopen
+0 72 17 8 5 2 0 5 2 0 13 4 2 2
+cfn=(4328)
+calls=1 0 
+0 73 18 13 5 0 0 5 0 0 9 3
+0 6 0 1 1 0 0 1 0 0 1 1
+cfn=(4332) 0x00000000000aaa10
+calls=1 0 
+0 54 15 8 6 2 0 6 2 0 6 2 1 1
+0 30 2 4 4 0 0 4 0 0 4 2
+
+fn=(4332)
+0 17 2 8 2 1 0 2 1 0 1
+cfn=(4338)
+calls=1 0 
+0 20 3 0 2 1 0 2 1 0 3 1
+0 1 1 0 1 0 0 1 0 0 0 0 1 1
+0 16 9 0 1 0 0 1 0 0 2 1
+
+fn=(4372)
+0 19 4 5 2 1 0 2 0 0 2 0 1 1
+cfn=(4374)
+calls=1 0 
+0 7 2 0 2 0 0 2 0 0 1 1
+0 12 2 1 1 0 0 1 0 0 3
+cob=(3)
+cfi=(3)
+cfn=(4116)
+calls=1 0 
+0 175 34 16 0 0 1 0 0 1 28 9 1
+0 7 0 1 0 0 0 0 0 0 1
+cfn=(4384)
+calls=1 0 
+0 27 7 7 1 0 0 1 0 0 1 1
+0 9 6 0 1 0 0 1 0 0 1
+
+fn=(4886)
+0 16 1 1 2 0 0 2 0 0 1 1
+cfn=(4890)
+calls=1 0 
+0 15 1 0 2 0 0 2 0 0 6 3
+0 1 1 0 1 0 0 1 0 0 0 0 1 1
+0 3 1
+
+fn=(5072)
+0 1027 369 125 6 44 0 2 0 0 123 2
+cfn=(4222)
+calls=2 0 
+0 50 18 8 0 3 0 0 0 0 10 4
+0 16 2 2 0 0 0 0 0 0 2
+cfn=(4222)
+calls=2 0 
+0 86 22 12 2 0 0 0 0 0 18 5
+0 4 0 2
+cfn=(4222)
+calls=2 0 
+0 50 18 8 0 0 0 0 0 0 10 1
+0 13907 3308 2505 58 237 0 8 0 0 3212 35
+cfn=(5166)
+calls=52 0 
+0 1220 480 112 5 4 0 0 0 0 268 16
+0 2544 0 424 0 0 13
+cfn=(5098)
+calls=424 0 
+0 14390 3455 4477 13 139 151 4 0 11 1674 61
+0 64189 18577 10296 10 580 25 8 0 1 10294 50
+
+fn=(4064)
+0 8 1 5 2 0 0 2
+cfn=(4066)
+calls=1 0 
+0 28 6 10 3 0 0 3 0 0 1
+0 14 7 4 1 2 0 1 0 0 1 0 1 1
+cob=(6)
+cfi=(6)
+cfn=(4078)
+calls=1 0 
+0 63131874 25650996 5528753 3631 1309728 89163 2242 4185 20039 9180088 411666 289958 414
+0 2 0 1 1
+cfn=(5964) exit
+calls=1 0 
+0 1883 551 348 110 80 14 67 5 2 346 112 16 15
+
+fn=(3294) wcslen
+0 18 4 0 3 0 0 3 0 0 5 1
+
+fn=(3298) __memcpy_chk
+0 21 4 0 4 0 0 4 0 0 6 2
+
+fn=(3320) strncmp
+0 20 4 0 2 0 0 2 0 0 5 1
+
+fn=(3330) strncasecmp_l
+0 20 4 0 2 0 0 2 0 0 5 1
+
+fn=(3346) strncpy
+0 18 4 0 2 0 0 2 0 0 4 1
+
+fn=(3348) wmemcmp
+0 23 5 0 2 0 0 2 0 0 6
+
+fn=(3350) __memmove_chk
+0 21 4 0 3 0 0 3 0 0 6 2
+
+fn=(3360) wcpncpy
+0 17 4 0 2 0 0 2 0 0 3 1
+
+fn=(3952) 0x0000000000029a20
+0 30 8 7 4 3 3 4 1 1 4
+cfn=(3966)
+calls=1 0 
+0 32 3 0 5 1 0 5 1 0 5 2
+0 1 1 0 1 1 0 1 0 0 0 0 1 1
+0 12 6 2 0 0 1
+
+fn=(4100) __libc_sigaction
+0 264 83 71 10 0 1 7 0 0 25 6
+
+fn=(4222)
+0 44 11 11 7 0 0 2 0 0 11 2
+cfn=(4224)
+calls=11 0 
+0 297 92 47 16 13 3 5 1 0 59 16
+0 44 11 0 0 0 0 0 0 0 11
+
+fn=(4510)
+0 3696 1176 672 2 0 0 2 0 0 504 4
+
+fn=(4838)
+0 58970 13507 7907 34 397 2 5 0 0 14795 133
+cfn=(5922)
+calls=3 0 
+0 102 21 6 3 1 0 3 0 0 15
+0 16923 8729 2387 2 0 11 1
+cfn=(5072)
+calls=1140 0 
+0 64475 17170 11163 72 798 19 6 0 0 10599 115
+0 1140 0 0 2 0 0 1
+
+fn=(4842)
+0 13 1 7 1 0 0 1
+cfn=(4314)
+calls=1 0 
+0 12 4 3 0 0 0 0 0 0 1
+0 38 10 8 7 0 0 7 0 0 8 3
+cfn=(4318)
+calls=1 0 
+0 9 5 1 0 0 0 0 0 0 1 1
+0 17 9 2 2 0 0 2 0 0 3 2
+
+fn=(4884)
+0 15 6 1 2 0 0 2 0 0 4 2
+
+fn=(4936)
+0 145 27 1 3 6 0 3 0 0 47 8
+
+fn=(5726)
+0 13 1 5 1 0 1 1
+cfn=(4912)
+calls=1 0 
+0 64 14 11 0 2 1 0 0 0 11 2
+0 1 1 0 1 1 0 0 0 0 0 0 1
+0 12 3 5 1 2 0 1 0 0 1
+cfn=(5728)
+calls=1 0 
+0 39 11 5 7 2 0 7 0 0 9 2
+0 5 1 2 0 1 0 0 0 0 2 1
+cfn=(5734)
+calls=1 0 
+0 36 7 4 5 0 0 5 0 0 9 6
+0 11 6 2 1 0 0 1
+cob=(1)
+cfi=(1)
+cfn=(5732) _dl_find_dso_for_object
+calls=1 0 
+0 29 11 4 3 4 0 3 0 0 6 1
+0 1 1 0 1 1 0 1 0 0 0 0 1 1
+0 5 1 1 1 0 0 1 0 0 1
+
+fn=(5880)
+0 21 0 6 1 0 0 1
+cfn=(4084)
+calls=3 0 
+0 57 30 9 3 6 0 0 0 0 6 3
+0 6 3
+
+fn=(4068)
+0 26 6 10 2 0 0 2 0 0 1
+
+fn=(3288) strcmp
+0 18 4 0 3 0 0 3 0 0 5 2
+
+fn=(3304) memcpy
+0 42 8 0 4 3 0 4 0 0 12 4
+
+fn=(3354) memmove
+0 42 8 0 4 0 0 4 0 0 12 4
+
+fn=(4098)
+0 100 25 15 2 0 0 2 0 0 20 3
+cfn=(4100)
+calls=5 0 
+0 264 83 71 10 0 1 7 0 0 25 6
+
+fn=(4112)
+0 10 0 6 2 0 0 2
+cob=(3)
+cfi=(3)
+cfn=(4116)
+calls=1 0 
+0 1780 189 311 64 27 47 64 19 46 341 68 13 1
+0 12 0 2 1 0 1 1 0 1 1
+cfn=(4298)
+calls=1 0 
+0 54 8 28 4 1 4 4 1 4 2
+0 4 0 2
+cfn=(4310)
+calls=1 0 
+0 102 29 32 14 1 0 14 1 0 12 3
+0 5 0 1
+cfn=(4326)
+calls=1 0 
+0 235 52 34 21 4 0 21 4 0 33 12 3 3
+0 13 7 0 2 0 0 2 0 0 2 1
+
+fn=(4226)
+0 56 14 7 6 0 0 2 0 0 7 1
+
+fn=(4312)
+0 43 16 12 3 0 0 3 0 0 4 1
+cfn=(4314)
+calls=1 0 
+0 12 4 3 1 0 0 1 0 0 1
+0 23 5 6 4 1 0 4 1 0 5 1
+cfn=(4318)
+calls=1 0 
+0 9 5 1 2 0 0 2 0 0 1 1
+0 24 5 9 3 0 0 3 0 0 3
+
+fn=(4318)
+0 414 230 46 4 0 0 2 0 0 46 4
+
+fn=(4434)
+0 714 0 294 1 0 0 1 0 0 42
+cfn=(4440)
+calls=42 0 
+0 1383 240 0 6 1 0 6 1 0 231 30
+0 42 42 0 1 1 0 1 0 0 0 0 42 1
+0 252 0 42 1 0 0 1
+cfn=(4384)
+calls=42 0 
+0 1134 294 294 0 0 0 0 0 0 42 8
+0 966 294 168 2 0 0 2 0 0 42 8
+
+fn=(4940)
+0 5 1 0 1 0 0 1 0 0 1
+
+fn=(4980)
+0 105 14 0 8 3 0 4 0 0 20 13
+
+fn=(5010)
+0 30 3 0 1 0 0 1 0 0 6
+
+fn=(5964)
+0 5 0 1 1 0 0 1
+cfn=(5966)
+calls=1 0 
+0 1878 551 347 109 80 14 66 5 2 346 112 16 15
+
+fn=(5974)
+0 15 6 4 2 3 1 1 0 0 1 0 1 1
+cob=(6)
+cfi=(6)
+cfn=(5976)
+calls=1 0 
+0 89 31 14 3 7 0 3 0 0 20 3 1 1
+0 4 2 2 0 1 0 0 0 0 1 1
+cob=(3)
+cfi=(3)
+cfn=(4836)
+calls=1 0 
+0 110 31 16 1 1 1 0 0 0 20 1 1
+0 7 4 0 1 0 0 1 0 0 1
+
+ob=(3)
+fl=(3)
+fn=(6132) 0x0000000004888f98
+0 3 1 0 1 0 0 1
+
+fn=(3998) 0x0000000004866000
+0 6 2 0 1 1 0 1 0 0 1 1
+
+fn=(6100) 0x000000000483b284
+0 3 1 0 1 0 0 1
+
+fn=(6122) 0x00000000048663b0
+0 1 1 0 1 0 0 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(6048)
+calls=1 0 
+0 71 18 12 0 0 0 0 0 0 14 2
+
+fn=(4048)
+0 6 2 0 1 0 0 1 0 0 1
+
+fn=(3918) 0x000000000483b000
+0 6 2 0 1 1 0 1 0 0 1 1
+
+fn=(4116)
+0 3 3 0 1 0 0 1 0 0 0 0 3 1
+cob=(2)
+cfi=(2)
+cfn=(4118)
+calls=3 0 
+0 2143 256 343 65 27 49 65 19 48 399 87 12
+
+fn=(6090)
+0 1 1 0 1 0 0 0 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(6048)
+calls=1 0 
+0 71 18 12 0 0 0 0 0 0 14 5
+
+fn=(4836)
+0 7 7 0 1 1 0 0 0 0 0 0 7 1
+cob=(2)
+cfi=(2)
+cfn=(4838)
+calls=7 0 
+0 499 144 82 6 0 1 6 0 0 92 11
+
+fn=(6072) 0x000000000079cb80
+0 3 1
+
+ob=(1)
+fl=(1)
+fn=(216) 0x0000000000011910
+0 5 0 1 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 22 4 1 2 1 0 2 1 0 3 2
+0 6 2 1
+
+fn=(658) 0x0000000000022710
+0 14 4 2 2 0 0 2 0 0 2 1
+
+fn=(1456) _dl_catch_exception
+0 102 12 42 3 1 4 3 1 4 12 3
+cfn=(1458) 0x00000000000232a0
+calls=6 0 
+0 114 30 48 2 0 2 2 0 2
+0 30 12 6 0 0 0 0 0 0 6 0 6 2
+cfn=(2008) 0x0000000000003640
+calls=5 0 
+0 11056 2197 1113 89 108 104 89 108 104 2015 448 35 8
+cfn=(1460) 0x000000000001d3c0
+calls=1 0 
+0 2634 601 300 99 33 35 99 33 35 421 145 8 1
+0 102 36 30 1 1 0 1 1 0 6
+
+fn=(2846) 0x0000000000012470
+0 121 17 8 5 3 0 5 0 0 17 9
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3 2
+0 17 3 1 1 0 0 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 0 0 0 0 0 3 2
+0 36 8 4 2 0 0 2 0 0 2 1
+
+fn=(3872) 0x0000000000018570
+0 24 9 0 4 1 0 1 0 0 3 2
+
+fn=(3878) 0x0000000000015260
+0 7 2 1 2 1 0 2 0 0 1 1
+cfn=(3882) 0x00000000000230b0
+calls=1 0 
+0 5 1 0 0 0 0 0 0 0 1
+0 4 1 2
+
+fn=(1388) _dl_debug_state
+0 2 2 0 2 0 0 1
+
+fn=(1454) 0x00000000000024a0
+0 11 0 4 1 0 0 1
+cfn=(1456)
+calls=1 0 
+0 2692 616 321 105 35 38 105 35 38 425 146 9 2
+0 11 7 3 1 0 0 1
+
+fn=(1460)
+0 11 3 2 1 0 1 1 0 1
+cfn=(1462) 0x00000000000093a0
+calls=1 0 
+0 2620 596 297 98 33 34 98 33 34 421 145 8 1
+0 3 2 1
+
+fn=(1534) 0x00000000000062f0
+0 133 7 63 2 0 2 2 0 2 7
+cfn=(1538) 0x0000000000022e60
+calls=7 0 
+0 124 7 11 3 0 1 3 0 1 21 4
+0 54 0 9 1 0 0 1 0 0 7 2
+cfn=(1552) 0x0000000000022f00
+calls=3 0 
+0 15 3 0 1 0 0 1 0 0 3
+0 191 82 4 5 2 0 5 2 0 36 5
+cfn=(2350) 0x0000000000022ed0
+calls=1 0 
+0 6 1 0 0 0 0 0 0 0 1
+0 13 1 0 2 0 0 2 0 0 2 2
+
+fn=(1916) 0x00000000000034a0
+0 24 8 0 2 1 0 1 0 0 8 4
+
+fn=(1980) 0x0000000000003680
+0 144 23 39 8 2 5 8 1 5 21 10 3 1
+cfn=(746) 0x000000000000bc70
+calls=3 0 
+0 72 18 18 0 0 0 0 0 0 9
+0 27 3 6 0 0 2 0 0 2 3 1
+cfn=(760) 0x0000000000023bc0
+calls=3 0 
+0 30 9 6 0 0 0 0 0 0 6 2
+0 15 0 3
+cfn=(760)
+calls=3 0 
+0 30 9 6 0 0 0 0 0 0 6 3
+0 123 30 43 5 0 1 5 0 1 11 8
+cfn=(1456)
+calls=5 0 
+0 11346 2272 1218 89 108 107 89 108 107 2035 450 40 9
+0 615 120 29 2 0 0 2 0 0 183 18
+cfn=(1240) 0x0000000000006e50
+calls=5 0 
+0 248 51 30 0 4 1 0 4 1 17 4
+0 290 11 5 7 0 0 7 0 0 88 11 1 1
+cfn=(746)
+calls=1 0 
+0 24 6 6 0 0 0 0 0 0 3
+0 98 20 15 5 0 2 5 0 2 14 6
+cfn=(2532) 0x0000000000011940
+calls=1 0 
+0 331 86 60 10 0 0 10 0 0 53 19
+0 99 37 7 6 0 0 6 0 0 26 12
+cfn=(2442) 0x0000000000022f40
+calls=3 0 
+0 57 15 9 2 0 0 2 0 0 6 4
+0 16 3 3 1 0 0 1 0 0 3
+cfn=(760)
+calls=1 0 
+0 18 5 4 0 0 0 0 0 0 4 2
+0 3 2
+
+fn=(5732)
+0 29 11 4 3 4 0 3 0 0 6 1
+
+fn=(6076) 0x0000000000018730
+0 20 10 0 1 0 0 1 0 0 5 2
+
+fn=(4062)
+0 4 2 0 1 0 0 1 0 0 1
+
+fn=(232) 0x0000000000017e70
+0 27 0 13 3 0 2 3 0 2 3
+cfn=(244) 0x0000000000015890
+calls=1 0 
+0 71 9 22 5 0 3 5 0 3 8 1
+0 28 0 13 2 0 0 2 0 0 3
+cfn=(270) 0x0000000000016260
+calls=1 0 
+0 212 41 38 19 1 1 19 1 1 26 13
+0 101 20 28 12 0 2 12 0 2 12 6
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 7 1 1
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 10 2 1 1 0 0 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 1 0 0 1 0 3 1
+0 12 1 3 1 0 0 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 13 1 4 1 0 0 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 12 3 4 1 0 0 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 14 4 5 1 0 0 1 0 0 1
+cfn=(578) 0x0000000000013760
+calls=1 0 
+0 44 7 4 6 0 0 6 0 0 8 4
+0 11 2 5 2 0 0 2 0 0 1
+cfn=(578)
+calls=1 0 
+0 44 7 4 0 0 0 0 0 0 8 4
+0 9 1 5 1 0 0 1
+cfn=(578)
+calls=1 0 
+0 44 7 4 0 0 0 0 0 0 8 3
+0 10 2 5 1 0 0 1
+cfn=(578)
+calls=1 0 
+0 44 7 4 0 0 0 0 0 0 8 3
+0 11 1 5 1 0 0 1
+cfn=(578)
+calls=1 0 
+0 44 7 4 0 0 0 0 0 0 8
+0 10 1 5 1 0 0 1
+cfn=(578)
+calls=1 0 
+0 44 7 4 0 0 0 0 0 0 8
+0 15 4 8 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 20 3 1 0 2 0 0 2 0 2 2
+0 4 0 1 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 1 0 0 1 0 3 2
+0 10 2 3 1 0 1 1 0 1 1 1
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3 2
+0 55 13 6 7 0 0 7 0 0 11 2
+cfn=(364) 0x0000000000016170
+calls=1 0 
+0 459 49 18 13 6 0 13 6 0 112 31
+0 3 0 1 1 0 0 1
+cfn=(364)
+calls=1 0 
+0 526 49 18 0 0 0 0 0 0 132 27
+0 5 0 3
+cfn=(364)
+calls=1 0 
+0 476 49 18 0 0 0 0 0 0 116 10
+0 3 0 2
+cfn=(364)
+calls=1 0 
+0 468 49 18 0 0 0 0 0 0 118 10
+0 4 0 3 1 0 0 1
+cfn=(364)
+calls=1 0 
+0 450 49 18 0 0 0 0 0 0 113 9
+0 3 0 2
+cfn=(364)
+calls=1 0 
+0 451 49 18 0 0 0 0 0 0 114 8
+0 3 0 2
+cfn=(364)
+calls=1 0 
+0 501 49 18 0 0 0 0 0 0 124 16
+0 3 0 2
+cfn=(364)
+calls=1 0 
+0 492 49 18 0 0 0 0 0 0 125 10
+0 3 0 2 1 0 0 1
+cfn=(364)
+calls=1 0 
+0 493 49 18 0 0 0 0 0 0 126 8
+0 3 0 2
+cfn=(364)
+calls=1 0 
+0 517 49 18 0 0 0 0 0 0 133 13
+0 3 0 2
+cfn=(364)
+calls=1 0 
+0 518 49 18 0 0 0 0 0 0 134 8
+0 3 0 2
+cfn=(364)
+calls=1 0 
+0 519 49 18 0 0 0 0 0 0 133 10
+0 7 1 3 1 0 0 1
+cfn=(472) 0x0000000000015a30
+calls=1 0 
+0 228 23 18 14 0 0 14 0 0 43 13
+0 39 11 5 6 1 0 6 1 0 6 2
+
+fn=(998) 0x00000000000076e0
+0 15 0 9 2 0 0 2
+cfn=(1000) 0x000000000001a9a0
+calls=1 0 
+0 1341 273 224 32 1 7 32 1 7 159 40 2 2
+0 3 1 2 0 0 0 0 0 0 0 0 1 1
+cfn=(746)
+calls=1 0 
+0 24 6 6 0 0 0 0 0 0 3
+0 13 2 2 1 0 0 1 0 0 1 0 1 1
+cfn=(746)
+calls=1 0 
+0 24 6 6 0 0 0 0 0 0 3
+0 42 7 15 3 0 1 3 0 1 2
+cfn=(1170) 0x0000000000023da0
+calls=4 0 
+0 52 4 8 3 0 1 3 0 1 8 8
+0 91 17 22 4 2 3 4 2 3 14 6
+cfn=(650) 0x0000000000025d60
+calls=1 0 
+0 16 2 0 0 0 0 0 0 0 2
+0 8 0 1 1 0 0 1
+cfn=(760)
+calls=1 0 
+0 10 3 2 0 0 0 0 0 0 2 2
+0 108 16 1 1 0 0 1 0 0 15 10 1 1
+cfn=(746)
+calls=1 0 
+0 24 6 6 0 0 0 0 0 0 3
+0 10 1 2 0 0 0 0 0 0 1
+cfn=(1210) 0x0000000000007190
+calls=1 0 
+0 570 152 65 17 1 2 17 1 2 119 31 3 3
+0 18 10 3 3 0 0 3 0 0 2 1
+
+fn=(1148) 0x0000000000023bb0
+0 268 63 44 2 3 9 2 0 9 52 32
+
+fn=(1170)
+0 608 11 282 4 0 68 4 0 68 89 35
+
+fn=(1458)
+0 114 30 48 2 0 2 2 0 2
+
+fn=(1960) 0x0000000000022c30
+0 8 1 1 1 0 0 1 0 0 1 1
+
+fn=(2090) 0x0000000000022d50
+0 40 3 2 1 0 0 1 0 0 3 3
+
+fn=(2138) 0x0000000000014f40
+0 39 9 6 2 0 0 2 0 0 7 1
+cfn=(2184) 0x00000000000148b0
+calls=2 0 
+0 2256 349 53 12 40 0 12 40 0 576 61
+0 14 2 2 0 0 0 0 0 0 4
+cfn=(650)
+calls=2 0 
+0 68 10 0 0 2 0 0 2 0 6 2
+0 16 0 2 1 0 0 1
+cfn=(760)
+calls=2 0 
+0 28 8 6 0 0 0 0 0 0 6 2
+0 4 0 2
+cfn=(1250) 0x0000000000025d00
+calls=2 0 
+0 178 36 26 0 0 3 0 0 3 20 5 2
+0 11 6 2 1 0 0 1
+cfn=(2144) 0x000000000000bec0
+calls=1 0 
+0 89 12 12 2 0 0 2 0 0 12 5
+0 31 7 2 4 1 0 4 1 0 7 2
+
+fn=(3102) 0x000000000000a0a0
+0 4712 836 898 2 105 2 2 92 1 480 15
+cfn=(888) 0x0000000000024740
+calls=98 0 
+0 5311 852 0 27 98 0 24 73 0 602 181 67 60
+0 3025 1255 155 2 72 0 2 26 0 572 6
+cfn=(888)
+calls=155 0 
+0 5371 1159 0 2 18 0 1 0 0 628 70 37 34
+0 1638 972 0 2 1 0 2 0 0 165 4
+
+fn=(3762) 0x000000000001b220
+0 85 6 10 4 0 0 4 0 0 6 5
+cfn=(3768) 0x000000000001b140
+calls=1 0 
+0 617 179 75 3 3 0 3 0 0 83 11 1 1
+0 5 0 1
+cfn=(3768)
+calls=1 0 
+0 558 174 75 0 3 0 0 0 0 77 5
+0 5 0 1
+cfn=(3768)
+calls=1 0 
+0 602 180 75 0 3 0 0 1 0 87 8
+0 5 0 1 1 0 0 1
+cfn=(3768)
+calls=1 0 
+0 578 177 75 0 2 0 0 0 0 80 4
+0 11 6 4
+
+fn=(3882)
+0 5 1 0 0 0 0 0 0 0 1
+
+fn=(742) 0x000000000000bda0
+0 249 60 61 4 0 1 4 0 1 30 3
+cfn=(1624) 0x0000000000022ff0
+calls=1 0 
+0 22 3 2 3 0 0 3 0 0 4 2
+0 7 0 1 0 0 0 0 0 0 1
+cfn=(1640) 0x00000000000230d0
+calls=1 0 
+0 45 10 6 3 2 1 3 2 1 5 4
+0 114 12 2 3 0 0 3 0 0 11 8 10 1
+
+fn=(760)
+0 237 70 53 6 1 6 3 1 6 49 23
+
+fn=(1374) 0x00000000000123f0
+0 5 3 0 2 0 0 2 0 0 1
+
+fn=(1592) 0x0000000000022c50
+0 20 4 0 1 0 0 1 0 0 4
+
+fn=(2442)
+0 57 15 9 2 0 0 2 0 0 6 4
+
+fn=(2546) 0x0000000000011840
+0 385 116 70 5 6 0 3 0 0 66 25
+
+fn=(6032) 0x0000000000001f70
+0 83 25 23 3 13 0 2 0 0 13 4 3 3
+cob=(5) /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+cfi=(5) ???
+cfn=(6102) 0x0000000000004560
+calls=1 0 
+0 39 11 9 3 1 0 2 0 0 6 1
+cob=(4)
+cfi=(4)
+cfn=(6084)
+calls=1 0 
+0 90 25 16 3 2 0 2 0 0 17 7 1 1
+cob=(6)
+cfi=(6)
+cfn=(6040)
+calls=1 0 
+0 90 25 16 13 6 1 8 1 1 17 8 1 1
+0 1 1 1 0 0 0 0 0 0 0 0 1 1
+cob=(5)
+cfi=(5)
+cfn=(6116) 0x00000000000056f0
+calls=1 0 
+0 90 25 16 4 2 0 1 0 0 17 2 1 1
+0 49 20 0 0 7 0 0 0 0 9 3 3 3
+cob=(3)
+cfi=(3)
+cfn=(6132)
+calls=1 0 
+0 3 1 0 1 0 0 1
+cob=(3)
+cfi=(3)
+cfn=(6100)
+calls=1 0 
+0 3 1 0 1 0 0 1
+cob=(3)
+cfi=(3)
+cfn=(6072)
+calls=1 0 
+0 3 1
+0 8 8
+
+fn=(0) 0x000000000001d2c0
+0 2 0 1 1 0 1 1 0 1
+cfn=(2) 0x000000000001de30
+calls=1 0 
+0 242964 56816 21701 1005 2533 1357 990 2087 1322 45395 3646 481 234
+0 10 2 1 1 1
+cfn=(3900) 0x0000000000005e20
+calls=1 0 
+0 872 170 112 64 35 6 64 3 1 178 69 9 9
+0 3 0 0 0 0 0 0 0 0 0 0 1 1
+cob=(6)
+cfi=(6)
+cfn=(4016)
+calls=1 0 
+0 63133996 25651604 5529158 3770 1309819 89179 2337 4192 20042 9180457 411782 289980 435
+
+fn=(120) 0x000000000001af80
+0 9 1 4 1 0 1 1 0 1
+
+fn=(670) 0x000000000001e600
+0 21 0 17 2 0 2 2 0 2
+cfn=(672) 0x0000000000013010
+calls=1 0 
+0 16 1 5 2 0 1 2 0 1
+0 14 2 3 1 0 1 1 0 1 1
+cfn=(678) 0x000000000001a800
+calls=1 0 
+0 110 38 1 2 0 0 2 0 0 36 8
+0 4 0 2
+cfn=(678)
+calls=2 0 
+0 475 162 1 0 0 0 0 0 0 158 16
+0 175 31 3 7 1 0 7 1 0 52 15 2 2
+cfn=(730) 0x000000000000c2a0
+calls=1 0 
+0 286 28 53 23 3 15 23 3 15 36 19 2 2
+0 12 3 4 1 0 0 1 0 0 1
+cfn=(798) 0x000000000000c200
+calls=1 0 
+0 34 9 8 2 1 0 2 1 0 1 1 2 2
+0 408 85 23 12 13 2 12 13 2 108 35 9 6
+cfn=(876) 0x0000000000004c10
+calls=1 0 
+0 34 6 2 1 2 0 1 2 0 5 2
+0 13 8 1 1 0 0 1 0 0 1
+cfn=(888)
+calls=1 0 
+0 42 6 0 7 2 0 7 2 0 5 4 1 1
+0 324 46 37 9 8 7 9 8 7 88 29
+cfn=(124) 0x0000000000011770
+calls=1 0 
+0 27 8 6 0 1 0 0 1 0 3
+0 10 6 2 2 0 0 2 0 0 2 1
+cfn=(998)
+calls=1 0 
+0 2369 506 374 67 4 14 67 4 14 334 98 8 8
+0 3 1 1
+cfn=(1318) 0x0000000000003510
+calls=1 0 
+0 20 5 4 3 1 0 3 1 0 5 2
+0 148 38 11 8 10 1 8 10 1 36 18
+cfn=(1374)
+calls=1 0 
+0 5 3 0 2 0 0 2 0 0 1
+0 8 1 3 1 0 0 1 0 0 1
+cfn=(1382) 0x00000000000034e0
+calls=1 0 
+0 9 2 1 2 0 0 2 0 0 2 2
+0 3 0 1
+cfn=(1392) 0x00000000000184e0
+calls=1 0 
+0 20 9 7 3 0 0 3 0 0 1 1
+0 12 4 1 1 0 0 1 0 0 3 1
+cfn=(1960)
+calls=1 0 
+0 8 1 1 1 0 0 1 0 0 1 1
+0 21 4 1 1 0 0 1 0 0 3 2
+cfn=(1980)
+calls=1 0 
+0 13586 2720 1507 135 114 118 135 113 118 2488 550 44 11
+0 106 18 13 6 0 0 6 0 0 19 9
+cfn=(2614) 0x0000000000002290
+calls=1 0 
+0 11872 3529 708 52 67 38 52 62 37 2490 244 40 23
+0 120 36 10 5 1 1 5 1 0 29 7
+cfn=(2954) 0x00000000000110a0
+calls=1 0 
+0 73044 17770 7822 199 475 231 197 436 225 12406 972 182 91
+0 95 31 11 2 12 1 2 1 0 8 3
+cfn=(2954)
+calls=5 0 
+0 90419 23537 8792 32 1484 757 30 1224 734 15940 623 159 72
+0 28 8 3 0 3 0 0 0 0 8 2
+cfn=(3422) 0x0000000000012d50
+calls=3 0 
+0 90 30 18 3 3 1 3 0 1 12 4
+0 12 0 2 1 0 1 1 0 0 3 3
+cfn=(3598) 0x0000000000012d00
+calls=1 0 
+0 42 10 1 1 1 1 1 0 1 11 4
+0 10 4 2 1 1 0 1 0 0 3
+cfn=(3616) _dl_allocate_tls_init
+calls=1 0 
+0 458 80 129 9 11 24 8 0 24 74 20 2 2
+0 6 3 1 1 1 0 1 0 0 2
+cfn=(3624) 0x0000000000005310
+calls=1 0 
+0 736 187 69 15 52 4 15 0 3 178 53 1 1
+0 11 3 1 0 0 0 0 0 0 1
+cfn=(2958) 0x000000000000e870
+calls=1 0 
+0 275 78 39 1 11 1 0 0 0 40 14 1 1
+0 6 0 2 1 0 0 1
+cfn=(3710) 0x000000000001b3f0
+calls=1 0 
+0 428 117 41 10 12 0 9 9 0 48 14 2 2
+0 2 0 1
+cfn=(3762)
+calls=1 0 
+0 2466 722 317 8 11 0 8 1 0 333 33 1 1
+0 2 0 1
+cfn=(3794) 0x0000000000003420
+calls=1 0 
+0 583 176 73 3 9 0 2 1 0 84 6
+0 2 1 1
+cfn=(3388) 0x000000000000e710
+calls=1 0 
+0 28 7 2 0 0 0 0 0 0 4 2
+0 3 1 1
+cfn=(3810) 0x0000000000001f00
+calls=1 0 
+0 578 135 58 19 36 4 19 20 4 59 19 10 3
+0 1 0 1
+cfn=(3864) 0x000000000001ccd0
+calls=1 0 
+0 1 1 0 1 0 0 1
+0 2 0 1
+cfn=(1916)
+calls=1 0 
+0 6 2 0 1 1 0 0 0 0 2 1
+0 3 0 1
+cfn=(1382)
+calls=1 0 
+0 9 2 1 2 0 0 0 0 0 2 1
+0 3 0 1
+cfn=(3872)
+calls=1 0 
+0 8 3 0 2 0 0 1 0 0 1 1
+0 1 0 1
+cfn=(3878)
+calls=1 0 
+0 16 4 3 2 1 0 2 0 0 2 1
+0 106 30 21 17 4 0 17 2 0 20 7
+cfn=(2830) 0x000000000001dd60
+calls=1 0 
+0 927 114 392 24 10 40 24 5 40 362 36 5 3
+0 41 3 4 6 0 0 6 0 0 4
+cfn=(1402) 0x000000000001e500
+calls=1 0 
+0 3228 859 375 120 37 44 120 37 44 469 160 9 2
+0 7 0 1
+
+fn=(1054) 0x0000000000024520
+0 550 75 0 7 4 0 7 4 0 42 6
+
+fn=(1318)
+0 20 5 4 3 1 0 3 1 0 5 2
+
+fn=(1408) 0x0000000000025b80
+0 407 207 20 6 2 4 6 2 4 34 11
+
+fn=(2184)
+0 365 42 39 3 18 0 3 18 0 34
+cfn=(2192) 0x00000000000147c0
+calls=21 0 
+0 1506 239 0 3 21 0 3 21 0 426 37
+0 121 6 6 1 0 0 1 0 0 50 14
+cfn=(2192)
+calls=2 0 
+0 168 26 0 0 1 0 0 1 0 48 4
+0 96 36 8 5 0 0 5 0 0 18 6
+
+fn=(3710)
+0 11 1 4 2 0 0 1
+cfn=(3712) 0x000000000000bad0
+calls=1 0 
+0 204 54 17 6 6 0 6 4 0 23 9 1 1
+0 17 3 2 1 0 0 1 0 0 3
+cfn=(3712)
+calls=1 0 
+0 183 52 17 0 6 0 0 5 0 19 5 1 1
+0 13 7 1 1 0 0 1 0 0 3
+
+fn=(3904) 0x0000000000005d00
+0 158 39 37 3 9 0 3 0 0 31 16 2 2
+cob=(3)
+cfi=(3)
+cfn=(3998)
+calls=1 0 
+0 6 2 0 1 1 0 1 0 0 1 1
+cob=(3)
+cfi=(3)
+cfn=(3918)
+calls=1 0 
+0 6 2 0 1 1 0 1 0 0 1 1
+0 60 19 3 0 6 0 0 0 0 7 1 3 3
+cob=(5)
+cfi=(5)
+cfn=(4004) 0x0000000000005730
+calls=1 0 
+0 12 1 0 3 0 0 3 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(3990)
+calls=1 0 
+0 22 5 3 1 4 1 1 0 0 4 2
+cob=(2)
+cfi=(2)
+cfn=(3982)
+calls=1 0 
+0 11 7 0 2 3 0 2 0 0 3 1
+0 12 3 3 1 1 0 1 0 0 0 0 3 3
+cob=(5)
+cfi=(5)
+cfn=(4002) __cpu_indicator_init
+calls=1 0 
+0 361 16 44 36 2 0 36 1 0 105 33
+cob=(2)
+cfi=(2)
+cfn=(3952)
+calls=1 0 
+0 75 18 9 10 5 4 10 2 1 9 2 1 1
+cob=(4)
+cfi=(4)
+cfn=(3930)
+calls=1 0 
+0 12 1 0 2 0 0 2 0 0 1 1
+0 56 36 0 0 0 0 0 0 0 7 4
+
+fn=(578)
+0 264 42 24 6 0 0 6 0 0 48 14
+
+fn=(650)
+0 568 95 0 6 3 0 6 3 0 53 15
+
+fn=(672)
+0 16 1 5 2 0 1 2 0 1
+
+fn=(1112) 0x00000000000238e0
+0 18 5 0 3 0 0 3 0 0 4 2
+
+fn=(1250)
+0 38 8 12 0 0 3 0 0 3 6 3
+cfn=(650)
+calls=2 0 
+0 68 10 0 0 0 0 0 0 0 6 2
+0 6 2 2 0 0 0 0 0 0 0 0 2
+cfn=(746)
+calls=2 0 
+0 48 12 12 0 0 0 0 0 0 6
+0 18 4 0 0 0 0 0 0 0 2
+
+fn=(1624)
+0 308 51 32 3 0 0 3 0 0 57 10
+
+fn=(2192)
+0 1674 265 0 3 22 0 3 22 0 474 41
+
+fn=(1210)
+0 20 2 13 2 0 0 2
+cfn=(1212) 0x000000000001b390
+calls=1 0 
+0 239 74 1 2 1 0 2 1 0 73 13
+0 3 2 1
+cfn=(1212)
+calls=1 0 
+0 7 3 0 0 0 0 0 0 0 2 1
+0 11 2 1 1 0 0 1 0 0 3 1
+cfn=(1238) 0x0000000000007090
+calls=1 0 
+0 125 27 23 3 0 1 3 0 1 12 2 1 1
+0 5 0 1 0 0 0 0 0 0 1
+cfn=(650)
+calls=1 0 
+0 16 2 0 0 0 0 0 0 0 2
+0 33 11 1 3 0 0 3 0 0 12 9 1 1
+cfn=(1300) 0x000000000000bde0
+calls=1 0 
+0 4 2 0 0 0 0 0 0 0 1
+0 9 3 1 1 0 0 1 0 0 1 1 1 1
+cfn=(746)
+calls=1 0 
+0 24 6 6 0 0 0 0 0 0 3
+0 10 1 3 1 0 0 1 0 0 1
+cfn=(1148)
+calls=1 0 
+0 12 3 2 0 0 1 0 0 1 2 2
+0 52 14 12 4 0 0 4 0 0 6 2
+
+fn=(2954)
+0 84 24 8 2 2 0 2 0 0 8 3
+cfn=(3394) 0x0000000000023090
+calls=4 0 
+0 20 4 0 1 0 0 1 0 0 4
+0 34 8 8 1 0 0 1 0 0 10 7
+cfn=(2958)
+calls=4 0 
+0 163313 41267 16598 226 1955 988 222 1660 959 28324 1585 341 163
+0 12 4 0 1 2 0 1
+
+fn=(3624)
+0 7 2 3 1 1 0 1 0 0 1 1
+cfn=(3640) 0x0000000000004dd0
+calls=1 0 
+0 110 32 6 5 4 0 5 0 0 30 12
+0 4 2 1 1 0 0 1 0 0 0 0 1 1
+cfn=(746)
+calls=1 0 
+0 24 6 6 0 1 1 0 0 0 3
+0 8 0 3 0 0 0 0 0 0 2
+cfn=(3640)
+calls=1 0 
+0 366 96 30 0 37 2 0 0 2 102 23
+0 9 4 1 2 0 0 2 0 0 1 1
+cfn=(3628) 0x0000000000004c80
+calls=1 0 
+0 64 17 5 2 9 1 2 0 1 20 8
+0 3 0 1
+cfn=(3678) 0x0000000000005250
+calls=1 0 
+0 134 25 12 3 0 0 3 0 0 19 8
+0 7 3 1 1 0 0 1
+
+fn=(3678)
+0 134 25 12 3 0 0 3 0 0 19 8
+
+fn=(3704) 0x0000000000017e50
+0 5 2 0 1 0 0 0 0 0 1
+
+fn=(124)
+0 135 40 30 3 5 0 3 5 0 15
+
+fn=(158) 0x0000000000013780
+0 30257 4495 33 8 72 4 8 72 4 7377 290
+
+fn=(2350)
+0 12 2 0 0 0 0 0 0 0 2
+
+fn=(2618) 0x000000000001db20
+0 6 2 2 1 0 0 1
+cfn=(2620) 0x0000000000014740
+calls=1 0 
+0 11842 3518 699 48 67 38 48 62 37 2487 243 39 22
+0 4 2 0 1 0 0 1 0 0 1 1
+
+fn=(2620)
+0 42 5 9 1 0 0 1 0 0 6
+cfn=(2628) 0x0000000000013e00
+calls=5 0 
+0 11773 3503 690 46 67 38 46 62 37 2476 239 39 22
+0 27 10 0 1 0 0 1 0 0 5 4
+
+fn=(678)
+0 585 200 2 2 0 0 2 0 0 194 24
+
+fn=(798)
+0 32 4 16 1 0 0 1 0 0 0 0 4 1
+cfn=(800) 0x0000000000013000
+calls=4 0 
+0 8 4
+0 135 37 19 1 1 0 1 1 0 13 7 4 1
+
+fn=(876)
+0 5 0 1 1 0 0 1
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3 2
+0 7 2 0 0 0 0 0 0 0 2
+
+fn=(888)
+0 15595 2910 0 71 147 0 67 102 0 1821 399 164 127
+
+fn=(1072) 0x000000000001ae80
+0 24 6 0 1 0 0 1 0 0 6 4
+
+fn=(1462)
+0 381 63 78 4 1 6 4 1 6 51 3
+cfn=(1474) 0x000000000000bf50
+calls=18 0 
+0 2082 422 78 17 2 0 17 2 0 271 83 20 7
+0 177 54 6 1 0 0 1 0 0 54 13
+cfn=(888)
+calls=6 0 
+0 246 37 0 2 0 0 2 0 0 29 18 5 1
+0 108 54 12 2 0 2 2 0 2 12 8
+cfn=(1054)
+calls=3 0 
+0 69 9 0 0 0 0 0 0 0 6 1
+0 11 0 1 1 0 0 1 0 0 4 2
+cfn=(1238)
+calls=1 0 
+0 250 56 29 9 0 3 9 0 3 18 5 1
+0 13 0 3 1 0 0 1 0 0 1
+cfn=(1534)
+calls=1 0 
+0 103 21 14 10 1 1 10 1 1 18 1
+0 20 7 5 1 0 0 1 0 0 1
+cfn=(1588) 0x0000000000007cb0
+calls=1 0 
+0 1857 426 219 67 31 27 67 31 27 330 115 5 1
+0 32 12 10
+cfn=(1588)
+calls=2 0 
+0 4204 850 627 12 61 87 12 61 87 815 203 10
+0 13 0 2 1 0 0 1
+cfn=(650)
+calls=2 0 
+0 32 4 0 0 0 0 0 0 0 4
+0 44 8 12 2 0 0 2 0 0 6 2
+cfn=(2056) 0x0000000000006660
+calls=2 0 
+0 740 201 127 19 1 8 19 1 8 97 39
+0 20 0 2 2 0 0 2 0 0 2 2
+cfn=(2028) 0x0000000000007670
+calls=2 0 
+0 16 4 0 0 0 0 0 0 0 2 2
+0 18 4 2 0 0 0 0 0 0 6
+cfn=(2138)
+calls=2 0 
+0 2734 439 113 22 43 3 22 43 3 638 78 2
+0 32 2 4 2 0 0 2 0 0 6
+cfn=(1534)
+calls=2 0 
+0 225 44 29 2 1 0 2 1 0 39 6
+0 30 6 8 2 0 0 2 0 0 4 2
+cfn=(2028)
+calls=2 0 
+0 16 4 0 0 0 0 0 0 0 2 2
+0 68 10 14 4 0 0 4 0 0 10 4
+cfn=(2028)
+calls=2 0 
+0 16 4 0 1 0 0 1 0 0 2 2
+0 34 12 0 2 0 0 2 0 0 8 2
+
+fn=(2906) 0x0000000000013070
+0 32 3 13 3 1 0 3
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 0 0 0 0 0 3 2
+0 21 8 4 2 0 0 2 0 0 1 1
+cfn=(1170)
+calls=1 0 
+0 12 1 2 0 0 1 0 0 1 2
+0 9 0 1 0 0 0 0 0 0 1 1
+
+fn=(2958)
+0 52288 10345 4607 27 1193 937 27 1130 928 12520 526
+cfn=(3052) 0x000000000000ae90
+calls=6 0 
+0 2936 834 294 5 14 0 5 4 0 456 39
+0 1057 302 604 1 0 0 1
+cfn=(3052)
+calls=151 0 
+0 91529 25753 10098 56 720 18 53 508 4 13035 807 102 92
+0 7845 2647 418 6 8 21 6 4 16 1370 87 227 65
+cfn=(3704)
+calls=1 0 
+0 5 2 0 1 0 0 0 0 0 1
+cob=(2)
+cfi=(2)
+cfn=(3364)
+calls=1 0 
+0 20 4 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3362)
+calls=1 0 
+0 21 4 0 3 0 0 3 0 0 6 2
+cob=(2)
+cfi=(2)
+cfn=(3360)
+calls=1 0 
+0 17 4 0 2 0 0 2 0 0 3 1
+cob=(2)
+cfi=(2)
+cfn=(3358)
+calls=1 0 
+0 6 3 0 2 0 0 2
+cob=(2)
+cfi=(2)
+cfn=(3356)
+calls=1 0 
+0 22 4 0 2 0 0 2 0 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(3354)
+calls=1 0 
+0 21 4 0 4 0 0 4 0 0 6 1
+cob=(2)
+cfi=(2)
+cfn=(3352)
+calls=1 0 
+0 16 4 0 1 0 0 1 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3350)
+calls=1 0 
+0 21 4 0 3 0 0 3 0 0 6 2
+cob=(2)
+cfi=(2)
+cfn=(3348)
+calls=1 0 
+0 23 5 0 2 0 0 2 0 0 6
+cob=(2)
+cfi=(2)
+cfn=(3346)
+calls=1 0 
+0 18 4 0 2 0 0 2 0 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(3344)
+calls=1 0 
+0 24 5 0 2 0 0 2 0 0 5 2
+cob=(2)
+cfi=(2)
+cfn=(3342)
+calls=1 0 
+0 17 4 0 1 0 0 1 0 0 3 2
+cob=(2)
+cfi=(2)
+cfn=(3340)
+calls=1 0 
+0 20 4 0 3 0 0 3 0 0 5 2
+cob=(2)
+cfi=(2)
+cfn=(3338)
+calls=1 0 
+0 16 4 0 2 0 0 2 0 0 5 2
+cob=(2)
+cfi=(2)
+cfn=(3336)
+calls=2 0 
+0 36 8 0 2 0 0 2 0 0 8
+cob=(2)
+cfi=(2)
+cfn=(3334)
+calls=1 0 
+0 23 5 0 2 0 0 2 0 0 6
+cob=(2)
+cfi=(2)
+cfn=(3332)
+calls=1 0 
+0 24 5 0 1 0 0 1 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3330)
+calls=1 0 
+0 20 4 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3328)
+calls=1 0 
+0 16 4 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3326)
+calls=1 0 
+0 15 4 0 2 0 0 2 0 0 4 1
+cob=(2)
+cfi=(2)
+cfn=(3324)
+calls=1 0 
+0 6 3 0 2 0 0 2
+cob=(2)
+cfi=(2)
+cfn=(3322)
+calls=1 0 
+0 20 4 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3320)
+calls=1 0 
+0 20 4 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3318)
+calls=2 0 
+0 44 8 0 3 0 0 3 0 0 8 2
+cob=(2)
+cfi=(2)
+cfn=(3316)
+calls=1 0 
+0 18 4 0 2 0 0 2 0 0 4
+cob=(2)
+cfi=(2)
+cfn=(3314)
+calls=1 0 
+0 24 5 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3312)
+calls=1 0 
+0 24 5 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3310)
+calls=1 0 
+0 22 4 0 3 0 0 3 0 0 7 2
+cob=(2)
+cfi=(2)
+cfn=(3308)
+calls=1 0 
+0 18 4 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3306)
+calls=2 0 
+0 48 10 0 3 0 0 3 0 0 10 2
+cob=(2)
+cfi=(2)
+cfn=(3304)
+calls=1 0 
+0 21 4 0 4 0 0 4 0 0 6 2
+cob=(2)
+cfi=(2)
+cfn=(3302)
+calls=1 0 
+0 17 4 0 1 0 0 1 0 0 3 1
+cob=(2)
+cfi=(2)
+cfn=(3300)
+calls=1 0 
+0 24 5 0 2 0 0 2 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3298)
+calls=1 0 
+0 21 4 0 4 0 0 4 0 0 6 2
+cob=(2)
+cfi=(2)
+cfn=(3296)
+calls=1 0 
+0 21 4 0 4 0 0 4 0 0 6 2
+cob=(2)
+cfi=(2)
+cfn=(3294)
+calls=1 0 
+0 18 4 0 3 0 0 3 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3292)
+calls=1 0 
+0 22 4 0 4 0 0 4 0 0 7 2
+cob=(2)
+cfi=(2)
+cfn=(3290)
+calls=1 0 
+0 18 4 0 3 0 0 3 0 0 5
+cob=(2)
+cfi=(2)
+cfn=(3288)
+calls=1 0 
+0 18 4 0 3 0 0 3 0 0 5 2
+cob=(2)
+cfi=(2)
+cfn=(3286)
+calls=1 0 
+0 6 3 0 1 1 0 1
+cob=(2)
+cfi=(2)
+cfn=(3284)
+calls=2 0 
+0 48 10 0 3 1 0 3 0 0 10 1
+cob=(2)
+cfi=(2)
+cfn=(3272)
+calls=1 0 
+0 29 10 9 4 2 2 4 0 2 3 1
+0 927 189 193 11 6 9 11 2 7 117 26 6 5
+cob=(2)
+cfi=(2)
+cfn=(3344)
+calls=1 0 
+0 24 5 0 0 0 0 0 0 0 5 1
+cob=(2)
+cfi=(2)
+cfn=(3334)
+calls=2 0 
+0 46 10 0 0 1 0 0 0 0 12
+cob=(2)
+cfi=(2)
+cfn=(3354)
+calls=1 0 
+0 21 4 0 0 0 0 0 0 0 6 3
+cob=(2)
+cfi=(2)
+cfn=(3292)
+calls=1 0 
+0 22 4 0 0 0 0 0 0 0 7 4
+cob=(2)
+cfi=(2)
+cfn=(3304)
+calls=1 0 
+0 21 4 0 0 3 0 0 0 0 6 2
+0 2595 113 74 11 6 0 11 5 0 104 12
+cfn=(3052)
+calls=6 0 
+0 3148 880 328 2 10 0 1 6 0 474 34 1 1
+0 221 55 12 6 1 2 6 1 2 40 10 6 1
+
+fn=(3422)
+0 90 30 18 3 3 1 3 0 1 12 4
+
+fn=(3598)
+0 42 10 1 1 1 1 1 0 1 11 4
+
+fn=(3810)
+0 12 0 3 1 0 0 1 0 0 1
+cfn=(3712)
+calls=1 0 
+0 222 51 17 0 9 0 0 4 0 23 7 1 1
+0 11 5 0 1 0 0 1 0 0 2 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(3820)
+calls=1 0 
+0 333 79 38 17 27 4 17 16 4 33 12 8 1
+
+fn=(3864)
+0 1 1 0 1 0 0 1
+
+fn=(3900)
+0 32 6 7 3 2 0 3 0 0 3 2
+cfn=(3904)
+calls=1 0 
+0 36 14 6 0 2 0 0 0 0 7 4
+0 28 8 4 0 1
+cfn=(3904)
+calls=4 0 
+0 677 111 85 53 24 5 53 3 1 152 55 7 7
+0 19 7 1 1 0 1 1 0 0 5 4
+cfn=(3904)
+calls=1 0 
+0 78 24 8 7 6 0 7 0 0 11 4 2 2
+0 2 0 1
+
+fn=(364)
+0 396 96 108 3 0 0 3 0 0 24 9
+cfn=(370) 0x0000000000015f00
+calls=12 0 
+0 4044 408 48 5 6 0 5 6 0 1188 88
+0 84 0 12 0 0 0 0 0 0 12
+cfn=(370)
+calls=12 0 
+0 1322 84 48 4 0 0 4 0 0 244 51
+0 24 0 0 1 0 0 1 0 0 12 12
+
+fn=(1240)
+0 56 0 42 1 0 1 1 0 1
+cfn=(1054)
+calls=7 0 
+0 274 39 0 5 4 0 5 4 0 18 5
+0 63 42 0 0 0 0 0 0 0 7
+
+fn=(1402)
+0 28 5 8 1 0 1 1 0 1 3 1
+cfn=(1452) 0x000000000001d8d0
+calls=1 0 
+0 2742 630 336 109 35 38 109 35 38 426 146 9 2
+0 6 1 1 1 0 0 1 0 0 1 1
+cfn=(1408)
+calls=1 0 
+0 407 207 20 6 2 4 6 2 4 34 11
+0 8 0 1 1 0 0 1 0 0 1
+cfn=(760)
+calls=1 0 
+0 26 9 8 2 0 1 2 0 1 4 1
+0 11 7 1
+
+fn=(1552)
+0 15 3 0 1 0 0 1 0 0 3
+
+fn=(2144)
+0 11 0 5 1 0 0 1
+cfn=(1538)
+calls=1 0 
+0 16 1 1 0 0 0 0 0 0 3 1
+0 13 5 1 1 0 0 1 0 0 1 1
+cfn=(1592)
+calls=1 0 
+0 5 1 0 0 0 0 0 0 0 1
+0 8 1 2 0 0 0 0 0 0 2 1
+cfn=(1872) 0x0000000000022d70
+calls=1 0 
+0 5 1 0 0 0 0 0 0 0 1
+0 7 0 1
+cfn=(1624)
+calls=1 0 
+0 22 3 2 0 0 0 0 0 0 4 2
+0 2
+
+fn=(2322) 0x0000000000012300
+0 18 6 4 1 0 0 1 0 0 2
+
+fn=(2388) 0x0000000000007ab0
+0 54 13 2 7 1 0 7 1 0 13 2
+
+fn=(1034) 0x000000000001ade0
+0 273 45 57 1 1 1 1 1 1 45 12
+cfn=(1054)
+calls=9 0 
+0 207 27 0 2 0 0 2 0 0 18
+0 126 45 12 1 0 0 1 0 0 9 3
+cfn=(650)
+calls=3 0 
+0 48 6 0 0 0 0 0 0 0 6
+0 6
+
+fn=(1588)
+0 93 24 39 4 0 2 4 0 2 9 3
+cfn=(730)
+calls=3 0 
+0 1214 262 178 7 5 26 7 5 26 168 67 9 1
+0 1322 227 147 12 18 16 12 18 16 242 41
+cfn=(1624)
+calls=3 0 
+0 72 12 6 0 0 0 0 0 0 15 4
+0 186 57 24 4 0 0 4 0 0 36 14
+cfn=(1170)
+calls=3 0 
+0 354 3 182 1 0 46 1 0 46 51 19
+0 207 75 18 3 0 0 3 0 0 24 4
+cfn=(1624)
+calls=9 0 
+0 153 27 18 0 0 0 0 0 0 27
+0 141 41 24 5 4 5 5 4 5 16 4
+cfn=(1592)
+calls=3 0 
+0 15 3 0 1 0 0 1 0 0 3
+0 148 61 5 3 2 1 3 2 1 36 14
+cfn=(2350)
+calls=1 0 
+0 6 1 0 0 0 0 0 0 0 1
+0 1198 195 111 15 26 18 15 26 18 326 88
+cfn=(2388)
+calls=1 0 
+0 54 13 2 7 1 0 7 1 0 13 2
+0 237 80 2 2 30 0 2 30 0 79 28
+cfn=(1624)
+calls=1 0 
+0 17 3 2 0 0 0 0 0 0 3
+0 11 5 3 2 0 0 2 0 0 1 1
+cfn=(1872)
+calls=3 0 
+0 15 3 0 1 0 0 1 0 0 3
+0 36 12 6 1 0 0 1 0 0 9 2
+cfn=(124)
+calls=3 0 
+0 81 24 18 0 3 0 0 3 0 9
+0 79 32 6 2 0 0 2 0 0 23 6
+cfn=(2322)
+calls=2 0 
+0 18 6 4 1 0 0 1 0 0 2
+0 9 3 3 1 0 0 1
+cfn=(798)
+calls=3 0 
+0 141 36 27 0 0 0 0 0 0 12 6 6
+0 18 9 3 0 0 0 0 0 0 3
+cfn=(1914) 0x0000000000006240
+calls=3 0 
+0 123 36 15 4 0 0 4 0 0 18 11
+0 32 11 2 1 0 0 1 0 0 5 3
+cfn=(888)
+calls=2 0 
+0 48 14 0 0 3 0 0 3 0 6
+0 33 1 1 2 0 0 2 0 0 5 1
+
+fn=(2008)
+0 70 30 10 1 0 1 1 0 1
+cfn=(1462)
+calls=5 0 
+0 10971 2157 1098 88 108 103 88 108 103 2015 448 35 8
+0 15 10 5
+
+fn=(3388)
+0 21 6 2 0 0 0 0 0 0 2 2
+cfn=(3394)
+calls=1 0 
+0 5 1 0 0 0 0 0 0 0 1
+0 2 0 0 0 0 0 0 0 0 1
+
+fn=(3628)
+0 300 81 25 2 46 3 2 0 3 92 22
+
+fn=(3640)
+0 224 64 16 5 4 0 5 0 0 60 21
+cfn=(3628)
+calls=4 0 
+0 236 64 20 0 37 2 0 0 2 72 14
+0 16
+
+fn=(136) 0x000000000001be40
+0 588 166 104 7 19 14 7 19 14 191 26
+
+fn=(244)
+0 71 9 22 5 0 3 5 0 3 8 1
+
+fn=(746)
+0 466 115 115 0 1 1 0 0 0 57 2
+cfn=(1624)
+calls=1 0 
+0 22 3 2 0 0 0 0 0 0 4 2
+0 7 0 1 0 0 0 0 0 0 1
+cfn=(1640)
+calls=1 0 
+0 4 2 0 0 0 0 0 0 0 1
+0 7 1 1 0 0 0 0 0 0 1
+
+fn=(1032) 0x000000000001af30
+0 66 0 22 2 0 0 2
+cfn=(1034)
+calls=11 0 
+0 469 89 49 4 1 1 4 1 1 56 14
+0 6 0 3
+cfn=(1034)
+calls=3 0 
+0 180 30 18 0 0 0 0 0 0 21
+0 106 27 15 0 0 0 0 0 0 23 7
+cfn=(1072)
+calls=6 0 
+0 24 6 0 1 0 0 1 0 0 6 4
+0 34 22 0 0 0 0 0 0 0 6
+
+fn=(270)
+0 212 41 38 19 1 1 19 1 1 26 13
+
+fn=(1392)
+0 20 9 7 3 0 0 3 0 0 1 1
+
+fn=(1640)
+0 18 3 4 2 0 1 2 0 1 2 1
+cfn=(218)
+calls=1 0 
+0 22 4 1 0 2 0 0 2 0 3 2
+0 9 5 1 1 0 0 1 0 0 1 1
+
+fn=(1914)
+0 30 0 15 1 0 0 1
+cfn=(1916)
+calls=3 0 
+0 18 6 0 1 0 0 1 0 0 6 3
+0 75 30 0 2 0 0 2 0 0 12 8
+
+fn=(2876) 0x0000000000012670
+0 9 4 4 2 0 0 2 0 0 1 0 1 1
+cfn=(746)
+calls=1 0 
+0 74 13 11 0 0 0 0 0 0 10 4
+0 318 1 299 2 0 38 2 0 38 297 10
+cfn=(2888) 0x0000000000011f40
+calls=1 0 
+0 53 12 11 1 0 1 1 0 1 5 1 2 1
+0 7 4 1 0 0 0 0 0 0 2
+
+fn=(2888)
+0 9 2 3 1 0 0 1 0 0 0 0 1 1
+cfn=(742)
+calls=1 0 
+0 34 7 6 0 0 0 0 0 0 4 1 1
+0 10 3 2 0 0 1 0 0 1 1
+
+fn=(3072) 0x000000000000a220
+0 47327 15308 6139 12 348 6 12 218 3 7475 400
+cfn=(3102)
+calls=160 0 
+0 20057 5074 1053 35 294 2 31 191 1 2447 276 104 94
+0 1708 824 0 1 1 0 1 0 0 194 3
+
+fn=(3712)
+0 127 26 27 2 4 0 2 2 0 11 3
+cfn=(3724) 0x000000000000ba00
+calls=3 0 
+0 440 110 24 3 17 0 3 11 0 49 13 3 3
+0 42 21 0 1 0 0 1 0 0 5 5
+
+fn=(3794)
+0 11 1 4 2 0 0 2
+cfn=(3052)
+calls=1 0 
+0 556 167 69 0 9 0 0 1 0 80 5
+0 16 8 0 1 0 0 0 0 0 4 1
+
+fn=(1136) 0x000000000001a900
+0 46 8 24 2 0 2 2 0 2
+cfn=(1148)
+calls=2 0 
+0 24 6 4 2 0 0 2 0 0 4 4
+0 22 4 10
+cfn=(1032)
+calls=2 0 
+0 135 27 16 0 0 0 0 0 0 17 4
+0 4 0 2
+cfn=(1032)
+calls=2 0 
+0 167 33 21 0 0 0 0 0 0 21 3
+0 20 10 0 0 0 0 0 0 0 4 1
+
+fn=(1212)
+0 246 77 1 2 1 0 2 1 0 75 14
+
+fn=(1474)
+0 273 39 117 1 0 0 1
+cfn=(888)
+calls=39 0 
+0 1326 257 0 6 0 0 6 0 0 165 38 16 10
+0 531 125 47 1 0 0 1 0 0 117 28
+cfn=(888)
+calls=47 0 
+0 1859 331 0 9 2 0 9 2 0 225 41 24 8
+0 289 117 0 0 0 0 0 0 0 47 8
+
+fn=(1872)
+0 20 4 0 1 0 0 1 0 0 4
+
+fn=(2532)
+0 216 34 40 8 1 0 4 0 0 32 9
+cfn=(2546)
+calls=10 0 
+0 385 116 70 5 6 0 3 0 0 66 25
+0 72 28 2 8 0 0 4 0 0 16 12
+cfn=(760)
+calls=2 0 
+0 36 10 8 3 0 0 0 0 0 8 4
+0 2
+
+fn=(2614)
+0 12 3 5 2 0 0 2 0 0 1 0 1 1
+cfn=(2618)
+calls=1 0 
+0 11852 3522 701 50 67 38 50 62 37 2488 244 39 22
+0 8 4 2 0 0 0 0 0 0 1
+
+fn=(1382)
+0 10 0 2 1 0 0 1 0 0 2 2
+cfn=(1388)
+calls=2 0 
+0 2 2 0 2 0 0 1
+0 6 2 0 1 0 0 0 0 0 2 1
+
+fn=(1452)
+0 17 1 8 2 0 0 2
+cfn=(1454)
+calls=1 0 
+0 2714 623 328 107 35 38 107 35 38 425 146 9 2
+0 11 6 0 0 0 0 0 0 0 1
+
+fn=(1538)
+0 140 8 12 3 0 1 3 0 1 24 5
+
+fn=(2628)
+0 295 70 74 4 5 0 4 3 0 39 8
+cfn=(1474)
+calls=21 0 
+0 2196 447 86 0 0 0 0 0 0 283 32 20 11
+0 4553 1754 166 6 39 0 6 37 0 1395 73
+cfn=(888)
+calls=26 0 
+0 1105 204 0 18 14 0 18 14 0 127 37 11 10
+0 819 251 19 5 7 0 5 7 0 130 27 4 1
+cfn=(742)
+calls=4 0 
+0 136 28 24 0 0 0 0 0 0 16 2 4
+0 2636 742 321 10 1 38 10 0 37 479 58
+cfn=(2794) 0x0000000000025f00
+calls=1 0 
+0 31 7 0 3 1 0 3 1 0 6 1
+0 2 0 0 0 0 0 0 0 0 1 1
+
+fn=(2836) 0x0000000000012270
+0 10 0 4 2 0 0 2
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 2 0 3 1
+0 5 1 1
+cfn=(218)
+calls=1 0 
+0 21 4 1 0 2 0 0 1 0 3 1
+0 21 5 2 1 0 0 1 0 0 1
+
+fn=(3394)
+0 25 5 0 1 0 0 1 0 0 5
+
+fn=(3724)
+0 84 27 21 2 3 0 2 3 0 9 3
+cfn=(888)
+calls=3 0 
+0 191 29 0 0 7 0 0 7 0 22 6 3 3
+0 39 15 3 1 4 0 1 0 0 6
+cfn=(888)
+calls=3 0 
+0 96 21 0 0 3 0 0 1 0 12 4
+0 30 18
+
+fn=(218)
+0 815 151 38 4 66 0 2 56 0 113 49
+
+fn=(800)
+0 12 6 0 1
+
+fn=(2056)
+0 84 18 34 4 0 4 4 0 4 4
+cfn=(1148)
+calls=2 0 
+0 24 6 4 0 0 1 0 0 1 4 4
+0 54 23 6 1 0 0 1 0 0 11 3
+cfn=(1148)
+calls=4 0 
+0 48 8 4 0 0 0 0 0 0 12 4
+0 16 8 4 1 0 0 1
+cfn=(1148)
+calls=4 0 
+0 48 12 8 0 0 0 0 0 0 8 8
+0 48 28 4 0 0 0 0 0 0 4
+cfn=(1534)
+calls=4 0 
+0 208 36 44 2 0 2 2 0 2 20 6
+0 143 58 13 8 0 1 8 0 1 27 10
+cfn=(2090)
+calls=3 0 
+0 40 3 2 1 0 0 1 0 0 3 3
+0 27 1 4 2 1 0 2 1 0 4 1
+
+fn=(5994)
+0 22 2 8 2 2 0 2 0 0 1 1 1 1
+cob=(2)
+cfi=(2)
+cfn=(5728)
+calls=1 0 
+0 39 11 5 7 1 0 0 0 0 9 1
+0 34 13 4 3 2 0 3 0 0 6 1
+cfn=(3872)
+calls=1 0 
+0 8 3 0 2 1 0 0 0 0 1
+0 89 12 19 2 6 9 2 0 1 19 10
+cfn=(2532)
+calls=1 0 
+0 380 102 60 14 7 0 1 0 0 69 31
+0 2 1 1 1 0 0 1 0 0 0 0 1 1
+cob=(2)
+cfi=(2)
+cfn=(5734)
+calls=1 0 
+0 36 7 4 5 0 0 0 0 0 9 5
+0 67 13 25 1 0 0 1 0 0 11 1
+cfn=(6032)
+calls=5 0 
+0 459 143 81 28 31 1 17 1 1 79 25 10 10
+0 10 0 5
+cfn=(6076)
+calls=5 0 
+0 20 10 0 1 0 0 1 0 0 5 2
+0 25 15 1 1 0 0 1 0 0 1 1
+cfn=(3872)
+calls=1 0 
+0 8 3 0 0 0 0 0 0 0 1 1
+0 2 1
+
+fn=(2)
+0 666 72 56 23 11 18 23 11 18 152 59
+cfn=(120)
+calls=1 0 
+0 9 1 4 1 0 1 1 0 1
+0 8 0 3 1 0 0 1
+cfn=(124)
+calls=1 0 
+0 27 8 6 3 1 0 3 1 0 3
+0 8 2 4 0 0 1 0 0 1
+cfn=(134) 0x000000000001cc10
+calls=1 0 
+0 242223 56725 21627 973 2520 1337 960 2075 1302 45238 3587 481 234
+0 23 8 1 4 1 0 2 0 0 2
+
+fn=(134)
+0 6 0 3 1 0 0 1
+cfn=(136)
+calls=1 0 
+0 588 166 104 7 19 14 7 19 14 191 26
+0 2 1 1
+cfn=(158)
+calls=1 0 
+0 30257 4495 33 8 72 4 8 72 4 7377 290
+0 1 0 1
+cfn=(216)
+calls=1 0 
+0 33 6 3 3 1 0 3 1 0 3 2
+0 2 0 1
+cfn=(224) 0x0000000000021f30
+calls=1 0 
+0 7 1 1 2 0 1 2 0 1 1
+0 1 0 1 1 0 0 1
+cfn=(232)
+calls=1 0 
+0 7276 808 473 105 24 9 105 24 9 1673 224
+0 4 1 1 0 0 0 0 0 0 1
+cfn=(650)
+calls=1 0 
+0 16 2 0 2 1 0 2 1 0 2
+0 3 0 2
+cfn=(658)
+calls=1 0 
+0 14 4 2 2 0 0 2 0 0 2 1
+0 11 4 1 1 0 0 1 0 0 2 0 1 1
+cfn=(670)
+calls=1 0 
+0 203998 51234 21000 840 2403 1309 828 1958 1274 35986 3044 480 233
+0 4 3 0 1
+
+fn=(224)
+0 7 1 1 2 0 1 2 0 1 1
+
+fn=(370)
+0 5366 492 96 9 6 0 9 6 0 1432 139
+
+fn=(1002) 0x000000000001ad20
+0 48 6 0 4 0 0 4 0 0 12 2
+
+fn=(1238)
+0 18 0 10 1 0 1 1 0 1
+cfn=(1240)
+calls=2 0 
+0 145 30 12 6 0 0 6 0 0 8 1
+0 64 20 16 1 0 3 1 0 3 8 3
+cfn=(650)
+calls=2 0 
+0 76 15 0 4 0 0 4 0 0 6 3
+0 6 2 2 0 0 0 0 0 0 0 0 2 1
+cfn=(746)
+calls=2 0 
+0 48 12 12 0 0 0 0 0 0 6
+0 18 4 0 0 0 0 0 0 0 2
+
+fn=(1300)
+0 4 2 0 0 0 0 0 0 0 1
+
+fn=(2794)
+0 31 7 0 3 1 0 3 1 0 6 1
+
+fn=(2830)
+0 13 3 4 2 0 0 2 0 0 1 0 1 1
+cfn=(742)
+calls=1 0 
+0 34 7 6 0 0 0 0 0 0 4 1 1
+0 5 0 4
+cfn=(2836)
+calls=1 0 
+0 78 14 9 3 4 0 3 3 0 7 2
+0 1 0 1
+cfn=(2846)
+calls=1 0 
+0 218 36 15 8 5 0 8 2 0 26 14
+0 1 0 1
+cfn=(2876)
+calls=1 0 
+0 461 34 326 5 0 39 5 0 39 315 15 3 2
+0 14 1 4 1 0 0 1 0 0 2
+cfn=(2906)
+calls=1 0 
+0 96 16 21 5 1 1 5 0 1 7 4
+0 6 3 1
+
+fn=(3052)
+0 23314 4232 3528 5 114 10 5 111 0 3069 221
+cfn=(3072)
+calls=168 0 
+0 69092 21206 7192 48 643 8 44 409 4 10116 679 104 94
+0 7954 2850 337 10 7 0 10 0 0 1167 12
+
+fn=(3616)
+0 15 2 10 2 2 0 2 0 0 1 0 1 1
+cfn=(800)
+calls=1 0 
+0 2 1 0 1
+0 136 40 13 4 6 1 4 0 1 23 2
+cfn=(1148)
+calls=3 0 
+0 52 11 8 0 3 3 0 0 3 12 7
+0 15 3 3
+cfn=(1170)
+calls=3 0 
+0 190 3 90 0 0 20 0 0 20 28 8
+0 35 10 4 1 0 0 1 0 0 10 3 1 1
+cfn=(800)
+calls=1 0 
+0 2 1
+0 11 9 1 1 0 0 1
+
+fn=(3768)
+0 60 4 28 1 0 0 1
+cfn=(3052)
+calls=4 0 
+0 2191 654 268 0 11 0 0 1 0 307 27 1 1
+0 104 52 4 2 0 0 2 0 0 20 1
+
+fn=(472)
+0 228 23 18 14 0 0 14 0 0 43 13
+
+fn=(730)
+0 69 6 39 2 0 3 2 0 3 4 1
+cfn=(650)
+calls=3 0 
+0 92 17 0 0 0 0 0 0 0 8 4
+0 27 3 9 0 0 0 0 0 0 0 0 3
+cfn=(742)
+calls=3 0 
+0 193 36 29 7 2 1 7 2 1 23 11 3
+0 3 1 2 1 0 1 1 0 1 0 0 1 1
+cfn=(742)
+calls=1 0 
+0 40 7 7 6 0 1 6 0 1 4 2 1 1
+0 56 12 20 1 0 8 1 0 8 4
+cfn=(760)
+calls=4 0 
+0 59 17 13 1 1 5 1 1 5 13 7
+0 314 31 59 5 5 14 5 5 14 45 23
+cfn=(650)
+calls=3 0 
+0 136 27 0 0 0 0 0 0 0 11 4
+0 30 3 6 0 0 0 0 0 0 3
+cfn=(1148)
+calls=3 0 
+0 60 17 14 0 0 4 0 0 4 10 3
+0 319 94 13 3 0 4 3 0 4 64 30 3 1
+cfn=(746)
+calls=3 0 
+0 72 18 18 0 0 0 0 0 0 9
+0 30 1 2 4 0 0 4 0 0 6 1
+
+fn=(1000)
+0 16 0 10 2 0 3 2 0 3
+cfn=(1002)
+calls=1 0 
+0 48 6 0 4 0 0 4 0 0 12 2
+0 10 0 6 1 0 0 1
+cfn=(1032)
+calls=1 0 
+0 21 6 4 3 0 0 3 0 0 2 2
+0 23 3 6 1 0 0 1 0 0 1
+cfn=(1032)
+calls=2 0 
+0 135 27 16 0 0 0 0 0 0 17 5
+0 2 0 1
+cfn=(1032)
+calls=1 0 
+0 146 27 17 4 1 1 4 1 1 19 3
+0 12 1 3 1 0 0 1 0 0 3 2 1 1
+cfn=(746)
+calls=1 0 
+0 24 6 6 0 0 0 0 0 0 3
+0 13 2 5 1 0 0 1 0 0 1
+cfn=(1034)
+calls=1 0 
+0 11 4 2 0 0 0 0 0 0 1 1
+0 33 7 12 1 0 0 1 0 0 1
+cfn=(1032)
+calls=2 0 
+0 135 27 16 0 0 0 0 0 0 17 5
+0 2 0 1 1 0 0 1
+cfn=(1032)
+calls=1 0 
+0 146 27 17 0 0 0 0 0 0 19 3
+0 38 6 7 2 0 0 2 0 0 5 2
+cfn=(1112)
+calls=1 0 
+0 18 5 0 3 0 0 3 0 0 4 2
+0 32 11 5 2 0 1 2 0 1 4 1 1 1
+cfn=(746)
+calls=1 0 
+0 24 6 6 0 0 0 0 0 0 3
+0 14 3 3 1 0 0 1 0 0 1
+cfn=(1136)
+calls=1 0 
+0 45 11 13 1 0 0 1 0 0 3 2
+0 5 1 1
+cfn=(1136)
+calls=1 0 
+0 373 77 64 3 0 2 3 0 2 43 10
+0 15 10 3 1 0 0 1
+
+fn=(2028)
+0 48 12 0 1 0 0 1 0 0 6 6
+
+ob=(5)
+fl=(5)
+fn=(4004)
+0 12 1 0 3 0 0 3 0 0 1 1
+
+fn=(6104) 0x0000000000004510
+0 30 10 6 1 1 0 1 0 0 6 1
+
+fn=(6116)
+0 9 3 2 2 2 0 0 0 0 2
+cob=(3)
+cfi=(3)
+cfn=(6122)
+calls=1 0 
+0 72 19 12 1 0 0 1 0 0 14 2 1 1
+0 1 0 1
+cfn=(6126) 0x0000000000005680
+calls=1 0 
+0 5 1 0 1 0 0 0 0 0 1
+0 3 2 1
+
+fn=(6102)
+0 4 0 1 1 0 0 1
+cfn=(6104)
+calls=1 0 
+0 15 5 3 1 1 0 1 0 0 3 1
+0 2 0 1
+cfn=(6104)
+calls=1 0 
+0 15 5 3 0 0 0 0 0 0 3
+0 3 1 1 1
+
+fn=(4002)
+0 361 16 44 36 2 0 36 1 0 105 33
+
+fn=(6126)
+0 5 1 0 1 0 0 0 0 0 1
+
+totals: 63377845 25708592 5550973 4841 1312388 90543 3392 6282 21366 9226030 415497 290471 679

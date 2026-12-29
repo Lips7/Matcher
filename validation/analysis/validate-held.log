@@ -1,0 +1,40 @@
+held/plans/held-git.txt: OK
+held/plans/held-gtk.txt: OK
+held/plans/held-jni.txt: OK
+held/plans/held-pyo.txt: OK
+held/plans/held-vim.txt: OK
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+pilot/runs/held-git-aa.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-git-head10.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-git-live10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+pilot/runs/held-gtk-aa.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-gtk-head10.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-gtk-live10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+pilot/runs/held-jni-aa.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-jni-head10.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-jni-live10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+pilot/runs/held-pyo-aa.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-pyo-head10.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-pyo-live10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+pilot/runs/held-vim-aa.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-vim-head10.tsv matches all 40 registered cells, proofs and block layouts
+pilot/runs/held-vim-live10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+ends/runs/held-git-aa.tsv matches all 40 registered cells, proofs and block layouts
+ends/runs/held-git-ends10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+ends/runs/held-gtk-aa.tsv matches all 40 registered cells, proofs and block layouts
+ends/runs/held-gtk-ends10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+ends/runs/held-jni-aa.tsv matches all 40 registered cells, proofs and block layouts
+ends/runs/held-jni-ends10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+ends/runs/held-pyo-aa.tsv matches all 40 registered cells, proofs and block layouts
+ends/runs/held-pyo-ends10.tsv matches all 40 registered cells, proofs and block layouts
+60 generated file hashes, 25 fixture references, 200 unique cells checked
+ends/runs/held-vim-aa.tsv matches all 40 registered cells, proofs and block layouts
+ends/runs/held-vim-ends10.tsv matches all 40 registered cells, proofs and block layouts

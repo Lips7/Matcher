@@ -1,0 +1,11 @@
+comparison left-p50 left-p90 right-p50 right-p90 disagreement-p90
+natural-other-aa 2.0812 3.1553 2.0251 3.1595 1.4991
+natural-other-batch-aa 2.0488 2.9005 2.1285 3.0028 1.6452
+natural-other-batch-joint9 2.9778 5.5156 2.8257 4.8213 1.7591
+natural-other-joint9 2.3239 3.5263 2.2140 3.3015 1.6120
+shift-short-aa 1.8105 3.3331 1.8118 3.4159 1.3520
+shift-short-joint9 2.1548 3.0928 2.1766 3.0869 1.3281
+unseen-aa 3.1018 4.5126 3.1509 4.6380 1.3591
+unseen-batch-aa 4.9363 7.7638 4.7984 7.5886 1.3413
+unseen-batch-joint9 1.0416 1.2902 1.0487 1.3031 1.1379
+unseen-joint9 3.0439 4.1100 2.9700 4.0575 1.3411

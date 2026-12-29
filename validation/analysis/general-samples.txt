@@ -1,0 +1,29 @@
+panel                          APIs    gCPU   gWall   -   +
+external/de-short-mixed-small/find CPU pairs -26.75% -6.35% -17.27%
+mixed long all                   18  -0.64%  -9.52%   0   0
+mixed long find                   9  -1.21% -13.79%   0   0
+mixed long witness                9 -16.59% -26.72%   3   0
+mixed long batchAll              18  +0.56%  -3.44%   0   0
+mixed long batchFirst             9  -0.21%  -0.48%   0   0
+mixed-small long all             18 -14.53% -37.94%   6   0
+mixed-small long find             9 -13.43% -29.37%   2   0
+mixed-small long witness          9 -10.54% -28.30%   0   0
+mixed-small long batchAll        18 -15.43% -34.50%   4   0
+mixed-small long batchFirst       9 -13.78% -25.79%   1   0
+novel-s                         144  -0.23%  +1.00%   0   0
+outside-first literals           54  +0.52%  +6.03%   0   0
+outside-all literals             54  +0.16%  -0.43%   0   0
+held-git pending
+held-gtk pending
+held-vim pending
+held-pyo single active           16 -19.79% -45.05%   8   0
+held-pyo single control           4  +0.71%  -9.39%   0   0
+held-pyo batch active            16 -17.58% -32.18%   3   0
+held-pyo batch control            4  +0.51%  -3.94%   0   0
+held-jni single active           16 -16.83% -35.55%   2   0
+held-jni single control           4  -0.63% -12.09%   0   0
+held-jni batch active            16 -16.59% -33.13%   5   0
+held-jni batch control            4  +0.24%  +8.56%   0   0
+held-pyo wall/CPU factors and disagreement p90 3.44 5.45 2.93 4.27 1.88
+held-jni wall/CPU factors and disagreement p90 3.55 5.36 3.16 4.6 1.7
+external/held-jni-raw64/batch_is_match -4.01% +54.24% CPU pairs +23.49% -24.80% -4.01%

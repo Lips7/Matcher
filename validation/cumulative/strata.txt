@@ -1,0 +1,48 @@
+legacy mix          single 387 1548 -29.80% -41.11% -35.59% -52.02% -33.55% -49.54% 720   5  2.0% external/de-long-case512
+legacy mix          batch  279 1098 -35.57% -45.79% -37.47% -51.93% -35.86% -50.14% 615   1  2.1% external/ar-long-head2048
+legacy mix short    single 129  516 -23.98% -35.80% -22.30% -36.72% -21.28% -35.04% 219   1  2.3% external/ro-short-case512
+legacy mix short    batch   87  348 -32.48% -43.26% -32.46% -44.99% -31.95% -44.04% 233   0  3.3% external/ro-short-case512
+legacy mix medium   single 129  516 -28.58% -39.88% -28.34% -41.95% -28.42% -42.06% 262   0  2.6% external/ar-medium-head2048
+legacy mix medium   batch   87  348 -31.83% -42.28% -30.06% -42.85% -30.14% -42.95% 173   0  3.5% external/ar-medium-head2048
+legacy mix long     single 129  516 -36.29% -47.07% -36.70% -53.39% -37.05% -53.84% 239   4  2.3% external/de-long-case512
+legacy mix long     batch  105  402 -40.86% -50.45% -38.43% -53.06% -38.62% -53.50% 209   1  2.4% external/ar-long-head2048
+legacy mix find     single 387  387 -42.94% -55.36% -62.97% -78.19% -53.92% -70.82% 198   1  2.6% external/de-long-case512
+legacy mix find     batch  279  279 -53.16% -63.44% -68.27% -79.85% -59.26% -72.95% 197   0  2.6% external/de-long-case512
+legacy mix is_match single 387  387 -21.23% -30.71% -26.56% -39.31% -28.44% -42.39% 159   3  5.2% external/de-long-exceptions
+legacy mix is_match batch  261  261 -23.05% -32.40% -32.12% -46.74% -32.55% -46.78% 106   1  5.2% external/ru-long-tail512
+legacy mix match_ids single 387  387 -28.67% -39.45% -24.75% -35.53% -26.24% -37.44% 201   1  2.2% external/he-long-head2048
+legacy mix match_ids batch  279  279 -33.05% -43.24% -26.35% -37.51% -28.15% -39.93% 166   0  2.1% external/el-long-head2048
+legacy mix find_all single 387  387 -24.27% -35.77% -19.79% -32.38% -21.21% -34.46% 162   0  2.1% external/de-long-case512
+legacy mix find_all batch  279  279 -29.39% -39.49% -21.76% -33.68% -23.40% -35.47% 146   0  2.7% external/ar-long-head2048
+expanded west       batch   54  216 -14.48% -15.70%  -6.44%  -9.61%  -8.99% -11.33%  91   0 14.6% external/de-long-mixed
+expanded west short batch   18   72 -14.93% -14.90% -15.84% -15.72% -15.84% -15.72%  31   0 11.5% external/sv-short-mixed
+expanded west medium batch   18   72 -18.02% -18.95% -18.13% -18.98% -18.13% -18.98%  40   0 10.3% external/ro-medium-mixed
+expanded west long  batch   18   72 -10.30% -13.15%  -5.07%  -8.63%  -4.86%  -8.31%  20   0 16.3% external/de-long-mixed
+expanded west find  batch   54   54 -13.87% -15.01%  -6.07% -10.15%  -8.49% -11.30%  20   0 15.2% external/de-long-mixed
+expanded west is_match batch   54   54 -16.47% -17.90% -16.53% -19.00% -17.02% -18.72%  29   0  5.5% external/pt-long-mixed-small
+expanded west match_ids batch   54   54 -14.87% -16.78%  -6.36%  -9.06%  -8.68% -10.65%  23   0 15.0% external/de-long-mixed
+expanded west find_all batch   54   54 -12.66% -13.04%  -5.35%  -8.20%  -7.73% -10.18%  19   0 15.2% external/de-long-mixed
+held                single  25  100 -21.40% -24.16% -30.35% -33.25% -24.67% -29.68%  18   0 19.0% external/held-jni-mix128
+held                batch   25  100 -23.42% -27.81% -30.22% -33.48% -26.04% -31.07%  30   0 20.0% external/held-jni-mix128
+held find           single  25   25 -36.84% -39.64% -56.58% -60.68% -38.24% -40.55%   8   0 21.1% external/held-jni-mix128
+held find           batch   25   25 -40.16% -47.54% -58.75% -64.99% -43.00% -52.97%  10   0 24.6% external/held-jni-mix128
+held is_match       single  25   25 -13.12% -14.59% -15.65% -16.36% -14.99% -19.40%   0   0 10.8% external/held-jni-mix64
+held is_match       batch   25   25 -13.04% -15.82% -13.86% -16.78% -14.72% -14.77%   3   0 14.1% external/held-jni-control64
+held match_ids      single  25   25 -19.64% -24.72% -16.72% -15.70% -20.98% -30.10%   7   0 19.5% external/held-jni-control64
+held match_ids      batch   25   25 -21.31% -26.24% -19.56% -18.64% -23.76% -25.65%  12   0 15.6% external/held-jni-control64
+held find_all       single  25   25 -13.45% -14.74% -14.55% -15.49% -14.65% -15.98%   3   0 19.6% external/held-jni-mix128
+held find_all       batch   25   25 -15.99% -16.63% -16.28% -17.58% -17.13% -21.13%   5   0 22.6% external/held-jni-mix128
+shift               single 136  544  -5.39%  -8.75%  -8.18% -14.25%  -7.69% -13.31%  42   1  3.1% external/arpadt-medium-rank0n1024
+shift               batch  136  544  -4.93%  -6.45%  -8.53% -14.92%  -7.71% -13.45%  57   1  3.4% external/arpadt-medium-rank0n1024
+shift short         single  68  272  -4.49%  -7.54%  -5.49%  -9.23%  -5.49%  -9.23%  12   0  3.0% external/rorrt-short-rank0n1024
+shift short         batch   68  272  -3.50%  -4.36%  -3.18%  -4.93%  -3.18%  -4.93%  20   0  3.2% external/frgsd-short-rank0n1024
+shift medium        single  68  272  -6.28%  -9.95%  -8.95% -15.75%  -8.95% -15.75%  30   1  4.0% external/arpadt-medium-rank0n1024
+shift medium        batch   68  272  -6.34%  -8.50%  -9.72% -17.01%  -9.72% -17.01%  37   1  4.1% external/arpadt-medium-rank0n1024
+shift find          single 136  136  -3.09%  -5.54%  -2.56%  -7.20%  -2.44%  -6.94%   4   0  4.9% external/rugsd-medium-rank768n256
+shift find          batch  136  136  -3.59%  -2.38%  -3.80%  -3.83%  -3.78%  -2.67%   9   0  4.7% external/elgdt-medium-rank768n256
+shift is_match      single 136  136  -3.05%  -6.48%  -3.77% -10.83%  -3.65% -10.58%   7   0  4.7% external/elgdt-medium-rank768n256
+shift is_match      batch  136  136  -3.49%  -3.94%  -5.67%  -9.44%  -5.48%  -9.15%  11   1  6.6% external/elgdt-medium-rank768n256
+shift match_ids     single 136  136  -7.92% -11.99%  -9.81% -17.23%  -9.17% -16.02%  17   1  3.5% external/arpadt-medium-rank0n1024
+shift match_ids     batch  136  136  -6.70%  -9.65%  -9.50% -17.08%  -8.69% -15.56%  20   0  4.3% external/arpadt-medium-rank0n1024
+shift find_all      single 136  136  -7.39% -10.83%  -7.72% -12.50%  -7.50% -11.89%  14   0  3.3% external/arpadt-medium-rank0n1024
+shift find_all      batch  136  136  -5.91%  -9.61%  -8.27% -14.22%  -7.42% -12.94%  17   0  3.3% external/arpadt-medium-rank768n1024

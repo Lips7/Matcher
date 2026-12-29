@@ -1,0 +1,12 @@
+up core-eval-probe +9.03% +31.55% varied/cyrillic-fold-32/is_match
+
+core-eval-probe                  fix APIs      CPU     wall  low high
+single                           104  208   -7.75%   -9.69%   24    1
+single find                      104  104  -12.36%  -14.77%   18    0
+single is_match                  104  104   -2.89%   -4.30%    6    1
+single suite corpus-dev           21   42   -0.30%   -1.35%    0    0
+single suite corpus-holdout       21   42   -1.37%   -3.80%    0    0
+single suite decisions            10   20   +1.19%   +1.44%    0    0
+single suite mixed-rules           4    8   +0.83%   +1.23%    0    0
+single suite varied               24   48  -15.09%  -15.95%   12    1
+single suite varied-holdout       24   48  -16.25%  -20.55%   12    0

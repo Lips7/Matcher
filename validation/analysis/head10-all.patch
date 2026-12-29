@@ -1,0 +1,154 @@
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index f1b71b9f..4a0aac3f 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -150,14 +150,50 @@ pub(crate) struct Quads {
+ }
+ 
+ struct Entry {
+-    word: Box<[u8]>,
++    tail: Box<[u8]>,
++    head: u32,
++    mask: u32,
+     next: u16,
+ }
+ 
++impl Entry {
++    fn new(head: [u8; 4], tail: &[u8], folded: bool, next: u16) -> Self {
++        // Only ASCII letters admit the alternate case bit. Hash collisions
++        // such as '[' and '{' still require an exact byte in this position.
++        let mask = u32::from_le_bytes(head.map(|b| {
++            if folded && b.is_ascii_alphabetic() {
++                !0x20
++            } else {
++                0xff
++            }
++        }));
++        Self {
++            tail: tail.into(),
++            head: u32::from_le_bytes(head) & mask,
++            mask,
++            next,
++        }
++    }
++
++    #[inline]
++    fn matches(&self, head: u32, rest: &[u8], folded: bool) -> bool {
++        if head & self.mask != self.head {
++            return false;
++        }
++        self.tail.is_empty()
++            || rest.get(..self.tail.len()).is_some_and(|prefix| {
++                if folded {
++                    prefix.eq_ignore_ascii_case(&self.tail)
++                } else {
++                    prefix == &*self.tail
++                }
++            })
++    }
++}
++
+ #[inline]
+-fn hash(bytes: &[u8]) -> usize {
+-    let key = u32::from_le_bytes(*bytes.first_chunk().unwrap()) | 0x2020_2020;
+-    (key.wrapping_mul(0x9e37_79b1) >> 20) as usize
++fn hash(head: u32) -> usize {
++    ((head | 0x2020_2020).wrapping_mul(0x9e37_79b1) >> 20) as usize
+ }
+ 
+ impl Quads {
+@@ -180,15 +216,14 @@ impl Quads {
+         let mut heads = Box::new([0u16; SLOTS]);
+         let mut entries = Vec::with_capacity(words.len());
+         for (id, &word) in words.iter().enumerate() {
+-            let slot = hash(word.as_bytes());
++            let (&head, tail) = word.as_bytes().split_first_chunk::<4>().unwrap();
++            let slot = hash(u32::from_le_bytes(head));
+             if occupancy[slot] >= 16 {
+                 return None;
+             }
+             occupancy[slot] += 1;
+-            entries.push(Entry {
+-                next: std::mem::replace(&mut heads[slot], (id + 1) as u16),
+-                word: word.as_bytes().into(),
+-            });
++            let next = std::mem::replace(&mut heads[slot], (id + 1) as u16);
++            entries.push(Entry::new(head, tail, folded, next));
+         }
+         Some(Box::new(Self {
+             backend,
+@@ -221,21 +256,15 @@ impl Quads {
+     ) -> ControlFlow<B> {
+         let bytes = text.as_bytes();
+         let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
+-            let rest = &bytes[at..];
+-            let mut n = self.heads[hash(rest)];
++            let (first, rest) = bytes[at..].split_first_chunk::<4>().unwrap();
++            let head = u32::from_le_bytes(*first);
++            let mut n = self.heads[hash(head)];
+             while n != 0 {
+                 let id = usize::from(n - 1);
+                 let entry = &self.entries[id];
+-                let word = &*entry.word;
+-                // A valid UTF-8 spelling can never start on a continuation byte.
+-                if let Some(prefix) = rest.get(..word.len())
+-                    && if self.folded {
+-                        prefix.eq_ignore_ascii_case(word)
+-                    } else {
+-                        prefix == word
+-                    }
+-                {
+-                    hit(id, at..at + word.len())?;
++                // The four bytes loaded for hashing are part of the proof.
++                if entry.matches(head, rest, self.folded) {
++                    hit(id, at..at + 4 + entry.tail.len())?;
+                 }
+                 n = entry.next;
+             }
+diff --git a/matcher_rs/tests/unit/search/quads.rs b/matcher_rs/tests/unit/search/quads.rs
+index b06bfc50..a5fc337c 100644
+--- a/matcher_rs/tests/unit/search/quads.rs
++++ b/matcher_rs/tests/unit/search/quads.rs
+@@ -193,3 +193,42 @@ fn vector_candidates_match_all_twelve_directed_bucket_masks() {
+         }
+     }
+ }
++
++#[test]
++fn packed_heads_only_ignore_ascii_letter_case() {
++    for folded in [false, true] {
++        for slot in 0..4 {
++            for b in 0..=u8::MAX {
++                let mut key = *b"Ab[9";
++                key[slot] = b;
++                let entry = Entry::new(key, &[], folded, 0);
++                for v in 0..=u8::MAX {
++                    let mut input = key;
++                    input[slot] = v;
++                    assert_eq!(
++                        entry.matches(u32::from_le_bytes(input), &[], folded),
++                        if folded {
++                            input.eq_ignore_ascii_case(&key)
++                        } else {
++                            input == key
++                        }
++                    );
++                }
++            }
++        }
++        let (key, tail) = "ab猫XYZ".as_bytes().split_first_chunk::<4>().unwrap();
++        let entry = Entry::new(*key, tail, folded, 0);
++        for x in ["ab猫XYZ", "ab猫xyz", "ab猫XY", "ab猫XYzz", "ab猬XYZ"] {
++            let (head, rest) = x.as_bytes().split_first_chunk::<4>().unwrap();
++            let expected = if folded {
++                x.to_ascii_lowercase().starts_with("ab猫xyz")
++            } else {
++                x.starts_with("ab猫XYZ")
++            };
++            assert_eq!(
++                entry.matches(u32::from_le_bytes(*head), rest, folded),
++                expected
++            );
++        }
++    }
++}

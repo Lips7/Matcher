@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth
+d=$1
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+(cd held;sha256sum --quiet -c manifest.sha256)
+sha256sum --quiet -c preregistered
+if [[ $d != head ]];then
+ until test -s "$d/clocks.txt" && test -s "$d/audits.txt";do sleep 25;done
+ (cd "$d"
+ for f in runs/*.tsv;do
+   test -f "${f%.tsv}.done";sha256sum -c --quiet "${f%.tsv}.digests"
+   if [[ $d = ends && $f == *-aa.tsv ]];then
+     cmp "$f" "../pilot/$f"
+     cmp "${f%.tsv}.digests" "../pilot/${f%.tsv}.digests"
+   fi
+ done
+ python3 audits.py|cmp - audits.txt
+ sha256sum runs/*.tsv plans/*.txt results/labels >checksums.sha256
+ case $d in pilot|ends|statebench) python3 strata.py >strata.txt;;esac
+ echo "All digest, proof and schedule checks passed for $d")
+fi
+for p in held/plans/*.txt;do
+ f=$(basename "$p" .txt)
+ case "$d" in
+  head) variant='aa head10';dir=pilot;pairs=3;;
+  pilot) variant='aa head10 live10';dir=$d;pairs=3;;
+  ends) variant='aa ends10';dir=$d;pairs=3;;
+  cumulative) variant="aa ends10";dir=$d;pairs=2;;
+  avx) variant='aa avxends10';dir=$d;pairs=2;;
+  *)break;;
+ esac
+ cmp "$p" "$dir/plans/$f.txt"
+ args=()
+ for v in $variant;do
+   stem="$dir/runs/$f-$v"
+   until test -e "$stem.done";do sleep 10;done
+   sha256sum --quiet -c "$stem.digests"
+   args+=("$stem.tsv")
+ done
+ python3 held/verify.py --panel "$f" --pairs "$pairs" --blocks 4 "${args[@]}"
+done
+echo "verified $d"
+touch "checked-$d"

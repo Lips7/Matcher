@@ -1,0 +1,10 @@
+0 unseen aa on-ends10 on-ends10 5 4 4
+2 natural-other aa on-ends10 on-ends10 4 4 3
+2 natural-other joint9 on-ends10 on-joint9 4 4 3
+0 unseen joint9 on-ends10 on-joint9 5 4 4
+2 natural-other-batch aa on-ends10 on-ends10 4 4 3
+2 natural-other-batch joint9 on-ends10 on-joint9 4 4 3
+0 unseen-batch aa on-ends10 on-ends10 5 4 4
+0 unseen-batch joint9 on-ends10 on-joint9 5 4 4
+0 shift-short aa on-ends10 on-ends10 5 4 4
+0 shift-short joint9 on-ends10 on-joint9 5 4 4

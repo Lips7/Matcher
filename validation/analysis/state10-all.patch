@@ -1,0 +1,307 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..3f8e6f49 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -428,15 +428,15 @@ impl Compiled {
+                 })?;
+                 return ControlFlow::Continue(true);
+             }
+-            let record = |pattern: usize, span: Range<usize>| {
++            let mut record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+-                    return ControlFlow::Continue(());
++                    return ControlFlow::Continue(true);
+                 }
+                 let source = view.original(span.clone());
+                 // Defer the last source scalar of each window until the
+                 // right neighbor is available. Count every expansion once.
+                 if source.end <= consumed || (prefix && source.end == input.len()) {
+-                    return ControlFlow::Continue(());
++                    return ControlFlow::Continue(false);
+                 }
+                 // This fixed spelling cannot improve either endpoint on a later
+                 // visit. Other alternatives remain live. Every subscriber must
+@@ -491,9 +491,20 @@ impl Compiled {
+                 if complete {
+                     scratch.patterns.mark_growing(pattern);
+                 }
+-                ControlFlow::Continue(())
++                ControlFlow::Continue(complete)
++            };
++            // Only the retiring, ordered scanner can use permanent completion
++            // of a whole output list. Keep start-order plans and small views.
++            let found = if RETIRE
++                && view.text.len() >= crate::search::MIN_BLOCK_BYTES
++                && group.independent_starts(&view.text).is_none()
++            {
++                group.index.retiring_evidence(&view.text, record)
++            } else {
++                group.independent_evidence(&view.text, witness, |id, span| {
++                    record(id, span).map_continue(|_| ())
++                })
+             };
+-            let found = group.independent_evidence(&view.text, witness, record);
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..d57c3864 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -442,7 +442,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+ 
+     #[inline]
+     pub(crate) fn outputs(&self, state: State) -> impl Iterator<Item = usize> + '_ {
+-        let mut id = self.heads[self.state_index(state)].id;
++        self.outputs_at(self.state_index(state))
++    }
++
++    pub(super) fn outputs_at(&self, index: usize) -> impl Iterator<Item = usize> + '_ {
++        let mut id = self.heads[index].id;
+         std::iter::from_fn(move || {
+             if id == NONE {
+                 return None;
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..81a9fdc9 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -263,6 +263,25 @@ impl Index {
+         self.occurrences(text, hit)
+     }
+ 
++    // A true result certifies that this spelling needs no more visits in
++    // the rest of this document. Other states may share the same spelling.
++    pub(crate) fn retiring_evidence<B>(
++        &self,
++        text: &str,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B, bool>,
++    ) -> ControlFlow<B> {
++        if let Some(blocks) = self.blocks(text, true) {
++            // Bound extra storage to 256 bytes, independent of the DFA size.
++            const WORDS: usize = 32;
++            return blocks.visit_cached::<false, WORDS, B>(
++                false,
++                |_| true,
++                |id, end| hit(id, end - blocks.dfa.pattern_len(id)..end),
++            );
++        }
++        self.occurrences(text, |id, span| hit(id, span).map_continue(|_| ()))
++    }
++
+     pub(crate) fn plain_blocks<'a>(&'a self, text: &'a str) -> Option<PlainBlocks<'a>> {
+         if text.len() < MIN_BLOCK_BYTES {
+             return None;
+@@ -357,13 +376,26 @@ impl PlainBlocks<'_> {
+     // Packed literals need the first end per ID. Duplicates between
+     // blocks are harmless, but groups with counts need every occurrence.
+     // Keep the lane buffer and its stack probes out of shorter scans.
+-    #[inline(never)]
++    #[inline]
+     fn visit_ends<const LITERALS: bool, B>(
+         &self,
+         early: bool,
+-        mut fresh: impl FnMut(usize) -> bool,
++        fresh: impl FnMut(usize) -> bool,
+         mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
++        self.visit_cached::<LITERALS, 0, B>(early, fresh, |id, end| {
++            on_hit(id, end).map_continue(|()| false)
++        })
++    }
++
++    #[inline(never)]
++    fn visit_cached<const LITERALS: bool, const WORDS: usize, B>(
++        &self,
++        early: bool,
++        mut fresh: impl FnMut(usize) -> bool,
++        mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B, bool>,
++    ) -> ControlFlow<B> {
++        let mut retired = [0u64; WORDS];
+         let mut hits = LaneHits::empty();
+         // Flush a small prefix once for possible conjunctions. After a miss
+         // amortize overlap across full blocks, just as for exhaustive queries.
+@@ -379,17 +411,34 @@ impl PlainBlocks<'_> {
+                 let mut previous = 0;
+                 for (state, offset) in hits.iter() {
+                     // Later visits to this state cannot improve a literal's
+-                    // first span. Counted groups still need every occurrence.
++                    // first span. Counted groups need proof of completion.
+                     if LITERALS && previous == state {
+                         continue;
+                     }
+                     previous = state;
++                    // Each accepting state has a fixed list of aliases and
++                    // suffixes. Cache only complete lists by exact head index.
++                    // Other states, including those beyond the bitmap, still
++                    // have the ordinary per-spelling retirement check.
++                    let index = self.dfa.state_index(state);
++                    let mask = 1u64 << (index % 64);
++                    let slot = retired.get_mut(index / 64);
++                    if slot.as_deref().is_some_and(|bits| bits & mask != 0) {
++                        continue;
++                    }
++                    let mut complete = slot.is_some();
+                     let end = self.offset + begin + offset as usize;
+-                    for id in self.dfa.outputs(state) {
++                    for id in self.dfa.outputs_at(index) {
+                         if !fresh(id) {
++                            complete = false;
+                             break;
+                         }
+-                        on_hit(id, end)?;
++                        // A live suffix must receive this hit even when an
++                        // earlier spelling in the list is still incomplete.
++                        complete &= on_hit(id, end)?;
++                    }
++                    if complete && let Some(bits) = slot {
++                        *bits |= mask;
+                     }
+                 }
+             } else {
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 8ddfffb0..4952a9e4 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1843,3 +1843,54 @@ fn stable_scalar_start_miss_still_checks_normalized_initials() {
+     let hits = checked_positions(&matcher, "𝛂α");
+     assert!(hits.iter().map(|h| (h.id, h.start, h.end)).eq([(2, 0, 6)]));
+ }
++
++#[test]
++fn retiring_output_lists_preserve_guards_aliases_and_late_vetoes() {
++    let build = |scopes: &[P]| {
++        let mut builder = Matcher::builder();
++        for (id, scope, rule) in [
++            (1, P::NONE, "ab{2,}&end~late"),
++            (2, P::NONE, "aB{2,}"),
++            (3, P::NONE, r"b\b{2}"),
++            (4, P::NONE, "cab{2,}"),
++            (5, P::NONE, "b|cab{2,}"),
++            (6, P::NONE, "xyZ{2,}"),
++            (7, P::NONE, "yz{2,}"),
++            (8, P::NORMALIZE, "ab{2,}"),
++            (9, P::NORMALIZE, r"b\b{3,}"),
++            (10, P::NORMALIZE, "cab{2}&end~stop"),
++            (11, P::NORMALIZE, "xyz{2,}&end"),
++            (12, P::NORMALIZE, "yz{3,}"),
++        ] {
++            if scopes.contains(&scope) {
++                builder = builder.add_expression(id, scope, rule);
++            }
++        }
++        builder.build().unwrap()
++    };
++    let both = build(&[P::NONE, P::NORMALIZE]);
++    let exact = build(&[P::NONE]);
++    let folded = build(&[P::NORMALIZE]);
++    let group = both.compiled.combined_index().unwrap();
++    assert!(!group.raw_words.is_empty() && !group.uncounted);
++    assert!(group.quads.is_none() && group.index.dfa().is_some());
++    // The first block satisfies only some subscribers. Later visits pass
++    // guards, distinguish source aliases and cross an exact-count limit.
++    let mut prefix = "cabx CABx abx aBx xyZ XYZ xyz yz ".to_owned();
++    prefix.push_str(&" ".repeat(8190 - prefix.len()));
++    for tail in [
++        "cab ab end",
++        "cab ab aB end",
++        "cab ab ab aB end late STOP",
++        "aB xyZ xyz xyz xyz xyz end",
++        "aB xyZ xyz end",
++    ] {
++        for padding in [" ".repeat(4096), "b".repeat(4096)] {
++            let text = format!("{prefix}{tail} {padding}");
++            let mut expected = exact.find_all(&text);
++            expected.extend(folded.find_all(&text));
++            expected.sort_by_key(|hit| hit.id);
++            assert_eq!(checked_positions(&both, &text), expected, "{tail}");
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index 5570ec8b..1ae14cd5 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -561,3 +561,83 @@ fn ordered_columns_preserve_every_end_and_early_stop() {
+         }
+     }
+ }
++
++#[test]
++fn retiring_states_wait_for_every_alias_and_suffix() {
++    use std::ops::ControlFlow;
++
++    // Two aliases of ab have different thresholds. The shorter suffix b
++    // also receives visits via cab, dab and the inherited state for xab.
++    let words = ["ab", "ab", "b", "cab", "dab", "xabz", "e", "f", "g"];
++    let index = Index::small_dense(&words).unwrap();
++    let required = [1, 3, 4, 1, 2, 1, 1, 1, 1];
++    let samples: &[(usize, &str, &[usize])] = &[
++        (2, "ab", &[0, 1, 2]),
++        (12, "ab", &[0, 1, 2]),
++        // A crossing match is owned by the second block exactly once.
++        (BLOCK + 1, "cab", &[3, 0, 1, 2]),
++        (BLOCK + 12, "cab", &[3, 0, 1, 2]),
++        (BLOCK + 22, "cab", &[]),
++        (BLOCK + 32, "ab", &[0, 1, 2]),
++        (BLOCK + 42, "ab", &[]),
++        (BLOCK + 52, "dab", &[4, 0, 1, 2]),
++        (BLOCK + 62, "dab", &[4, 0, 1, 2]),
++        (BLOCK + 72, "dab", &[]),
++        (BLOCK + 82, "b", &[2]),
++        (BLOCK + 92, "b", &[]),
++        (BLOCK + 102, "xab", &[0, 1, 2]),
++        // Skip the inherited report but still advance from xab to xabz.
++        (BLOCK + 112, "xabz", &[5]),
++    ];
++    let mut text = ".".repeat(BLOCK + 128);
++    for &(end, key, _) in samples {
++        text.replace_range(end - key.len()..end, key);
++    }
++    assert!(index.blocks(&text, true).is_some());
++    let mut counts = [0; 9];
++    let mut seen = Vec::new();
++    let result: ControlFlow<()> = index.retiring_evidence(&text, |id, span| {
++        assert_eq!(&text[span.clone()], words[id]);
++        seen.push((span.end, id));
++        counts[id] += 1;
++        ControlFlow::Continue(counts[id] >= required[id])
++    });
++    assert!(result.is_continue());
++    let expected: Vec<_> = samples
++        .iter()
++        .flat_map(|&(end, _, ids)| ids.iter().map(move |&id| (end, id)))
++        .collect();
++    assert_eq!(seen, expected);
++    // A new document must not inherit cached states. A break while
++    // processing an alias still stops delivery before its suffix.
++    let stop = index.retiring_evidence(&text, |id, span| {
++        if id == 1 {
++            ControlFlow::Break(span.end)
++        } else {
++            ControlFlow::Continue(true)
++        }
++    });
++    assert_eq!(stop, ControlFlow::Break(2));
++}
++
++#[test]
++fn retiring_states_never_alias_outside_the_bitmap() {
++    use std::ops::ControlFlow;
++
++    // Equal-width terminals in lexical order have consecutive head indices.
++    let words: Vec<_> = (0..=2048)
++        .map(|i| format!("{}{:03}", char::from(b'a' + (i / 256) as u8), i % 256))
++        .collect();
++    let refs: Vec<_> = words.iter().map(String::as_str).collect();
++    let index = Index::small_dense(&refs).unwrap();
++    let text = format!("a000 a000 i000 i000{}", ".".repeat(4096));
++    assert!(index.blocks(&text, true).is_some());
++    let mut seen = Vec::new();
++    let result: ControlFlow<()> = index.retiring_evidence(&text, |id, _| {
++        seen.push(id);
++        ControlFlow::Continue(true)
++    });
++    assert!(result.is_continue());
++    // The uncached state defers both hits to the spelling check.
++    assert_eq!(seen, [0, 2048, 2048]);
++}

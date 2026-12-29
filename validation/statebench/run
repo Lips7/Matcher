@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth/statebench
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+for i in 0 1 2 3 4;do nice -n 7 bash go "$i" >"go-$i.log" 2>&1 & done
+wait
+for i in 0 1 2 3 4;do test -e "state-$i.done"; done
+for j in audits comparisons clocks; do python3 "$j.py" >"$j.txt";done
+cat audits.txt

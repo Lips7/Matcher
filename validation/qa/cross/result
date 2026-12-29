@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 32351e04)
+HEAD is now at 32351e04 Verify packed candidate edges directly and pool the remaining bytes
+[2026-12-29T19:50:59Z] arm SHA=32351e04e4a66b791b19a533964e01e17bae47d6
+passed=196 failed=0 ignored=0
+[2026-12-29T20:04:37Z] wasm-simd SHA=32351e04e4a66b791b19a533964e01e17bae47d6 RUSTFLAGS=-C target-feature=+simd128
+passed=301 failed=0 ignored=1
+[2026-12-29T20:07:18Z] wasm-scalar SHA=32351e04e4a66b791b19a533964e01e17bae47d6 RUSTFLAGS=-C target-feature=-simd128
+passed=301 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 32351e04e4a66b791b19a533964e01e17bae47d6; logs: /workspace/scratch/research/meter/logs/32351e04

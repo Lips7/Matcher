@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth/ends
+export MS=4 BLOCKS=4 PAIRS=3
+id=$1
+case $id in
+0) group='fresh-eval fresh-batch';extra='vector-first';hold=held-git;;
+1) group='confirm-eval confirm-batch';extra='vector-all';hold=held-gtk;;
+2) group='rules-eval';extra='unseen';hold=held-vim;;
+3) group='hold-eval hold-batch';extra='outside-first';hold=held-pyo;;
+4) group='novel-s';extra='outside-all';hold=held-jni;;
+esac
+for p in $group $extra "$hold";do
+  until test -e "../pilot/runs/$p-head10.done";do sleep 15;done
+  if ! test -f "runs/$p-aa.done";then
+    cmp "plans/$p.txt" "../pilot/plans/$p.txt"
+    cp "../pilot/runs/$p-aa.tsv" "../pilot/runs/$p-aa.digests" runs/
+    row=$(grep "^$id $p aa " ../pilot/results/labels)
+    if ! grep -Fxqs "$row" results/labels;then echo "$row" >>results/labels;fi
+    touch "runs/$p-aa.done"
+  fi
+  ./measure "$id" ends10 "$p"
+done
+touch "ends-$id.done"

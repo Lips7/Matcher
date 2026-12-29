@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+d=$(cd "$(dirname "$0")" && pwd)
+s=/workspace/scratch
+. "$s/tool-env"
+. "$s/business-results/env"
+cd /workspace/Matcher
+export PYTHONPATH="$PWD/scripts/perf" PYTHONDONTWRITEBYTECODE=1
+test -s "$d/layout/layout.tsv"
+cp "$d/layout/layout.tsv" "$d/layout.tsv"
+for group in natural words;do
+  case $group in natural)export MATCHER_BENCH_DATA=$s/rethink/mine/compounds;; words)export MATCHER_BENCH_DATA=$s/continuum/main/unseen/data;;esac
+  mapfile -t cells < "$d/plans/$group.txt"
+  file(){ awk -v pos="$1" '$3==pos {print $1}' "$d/layout.tsv"; }
+  aa="$d/layout/$(file 32)"
+  for b in 32 0 16 48;do
+    bb="$d/layout/$(file "$b")"
+    f="$d/runs/$group-$b"
+    if test -s "$f.tsv";then continue;fi
+    python3 -B scripts/perf/native_pair.py "$aa" "$bb" "$f.tmp" --cpu 3 --pairs 2 --blocks 4 --ms 3 "${cells[@]}" >"$f.log"
+    mv "$f.tmp" "$f.tsv"
+  done
+done
+cd "$d"
+python3 report.py >report.txt

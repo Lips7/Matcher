@@ -1,0 +1,17 @@
+# Cache completion of fixed DFA output lists
+
+The prototype in state10-all.patch applies to 2fa419e0d8fd19ae1526e278315d85de14828ef0. state10.patch contains the production changes and state10-tests.patch the tests. The combined patch passed formatting and forward and reverse application checks. I ran no cargo build, test or benchmark.
+
+## Invariant and cost
+
+Only a retiring scan with at least 4,096 projected bytes and no active independent-start plan requests the new ordered path. Eligibility for blocks uses the same group flag and filters as before. Ineligible inputs keep ordinary ordered occurrences. The length check concerns the projected view, so a retired medium source that expands past the threshold can qualify and a long source that contracts can miss it. In the common no-edit case source and view lengths agree.
+
+A completed spelling stays complete for the rest of this ordered scan. The callback reports true on an existing pattern bit or after marking a new bit. Prefix replay and deferred hits report false unless the pattern had already retired. Guard failures, source mismatches and pending counts still leave a spelling live. Every pattern in a state's immutable output list must report true before setting its bit. Non-short-circuit AND visits every suffix even if the head remains live. An early break exits before installation. Different accepting states may share the same spelling. The existing pattern bitmap handles such sharing. Nothing skips a transition, reorders hits or enters the cache during scalar or independent-start scans.
+
+The first 2,048 accepting head indices have exact bits in a 256-byte local array for this scan. Larger indices always fall back to normal per-pattern checks. Each lookup reuses the head index for enumeration on a miss. The array persists across successfully buffered blocks. A tiny tail or an overflow abandons the state cache, resumes ordinary overlap-aware replay and retains spelling retirement. Literal and non-retiring callers instantiate a zero-word cache. The implementation adds no unsafe code, thread-local state or heap allocation. The extra 256 bytes sit beside the existing six-lane stack buffer. Inspect frame probes and linked code size when screening. The extra lookup, changed callback signatures and new generic instances can cost more than the saved work on sparse and inactive paths.
+
+## Checks to run
+
+The three tests under the retiring_ prefix cover exact callback counts across blocks, crossing matches, two aliases, shared suffixes, incomplete thresholds, inherited accepting prefixes with live outgoing transitions, early break, a fresh document, distinct accepting ordinals 0 and 2048, source case and guards, exact limits, late vetoes and dense replay. The compiler test compares IDs and positions with independent scopes and checks earliest and arbitrary witnesses.
+
+The offline model and integrated baseline are in ninth/joint-review.md and ninth/joint-states.py. On 252 long case-variety rows without changing non-ASCII scalars, 133,994 of 184,515 accepting events can avoid output expansion. Those skipped callbacks would mostly have returned immediately from the pattern bitmap. Compare long non-witness single APIs first, including separate 24, 128 and 512-rule results and the held sources. Control for short and medium cases, witnesses, ordinary low-frequency dictionaries, Quads and unrelated scalar scans. The model has no evidence about cycle savings or production traffic. A fresh link layout and matched control panels are essential when effects are small.

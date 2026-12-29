@@ -1,0 +1,30 @@
+ends10 expressions single 20 groups 1548 cells
+cpu   all -5.41% leave-out ar -5.77% .. it -4.84%
+wall  all -6.84% leave-out ko -7.30% .. it -5.93%
+unit  all -2.09% leave-out ar -2.47% .. fr -1.85%
+uWall all -3.47% leave-out ko -4.14% .. fr -2.93%
+ends10 expressions batch 20 groups 1098 cells
+cpu   all -1.10% leave-out ar -1.37% .. nl -0.97%
+wall  all -1.00% leave-out ar -1.45% .. el -0.67%
+unit  all -1.17% leave-out ar -1.60% .. fr -1.00%
+uWall all -1.38% leave-out he -2.02% .. el -0.64%
+ends10 words single 8 groups 180 cells
+cpu   all +1.88% leave-out ur +1.41% .. fa +2.24%
+wall  all +1.32% leave-out ur +0.14% .. fa +2.39%
+unit  all +1.07% leave-out bg +0.78% .. ur +1.61%
+uWall all -1.47% leave-out bg -3.12% .. mr -0.15%
+ends10 words batch 8 groups 180 cells
+cpu   all +1.20% leave-out bg +0.98% .. ta +1.37%
+wall  all +3.03% leave-out hy +2.61% .. uk +3.42%
+unit  all +0.18% leave-out ka -0.58% .. ur +0.45%
+uWall all +1.88% leave-out ur +1.22% .. bg +2.84%
+ends10 shift single 17 groups 544 cells
+cpu   all +0.64% leave-out arpadt +0.31% .. rorrt +0.76%
+wall  all +0.76% leave-out arpadt +0.28% .. rorrt +1.29%
+unit  all -0.52% leave-out arpadt -0.68% .. esancora -0.39%
+uWall all -1.74% leave-out ptbosque -2.25% .. degsd -1.38%
+ends10 shift batch 17 groups 544 cells
+cpu   all +0.98% leave-out hehtb +0.71% .. frgsd +1.13%
+wall  all +0.09% leave-out ptbosque -0.43% .. rorrt +0.60%
+unit  all -1.10% leave-out ptbosque -1.66% .. kogsd +0.91%
+uWall all +0.12% leave-out ptbosque -1.19% .. kogsd +1.55%

@@ -1,0 +1,6 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/tenth/reverse
+export MS=4 PAIRS=3 BLOCKS=4
+./measure 2 joint9 natural-other natural-other-batch
+touch long.done

@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;I=$O/tenth
+. "$s/tool-env"
+cd /workspace/Matcher
+old=$(cat "$I/base-rev")
+next=$(cat "$I/packed-rev")
+test "$(git rev-parse "$next^")" = "$old"
+git -C "$O/main/ends10" diff --exit-code "$next" -- matcher_rs/src matcher_rs/build.rs
+git -C "$O/main/joint9" diff --exit-code "$old" -- matcher_rs/src matcher_rs/build.rs
+git diff --check "$old" "$next"
+git diff "$old" "$next" -- matcher_rs/build.rs matcher_rs/src matcher_rs/tests|cmp - "$I/packed-all.patch"
+for d in pilot ends statebench avx broad;do
+  test -e "$I/checked-$d"
+  (cd "$I/$d";sha256sum --quiet -c checksums.sha256)
+  grep -q 'TSV files validated' "$I/$d/audits.txt"
+  test -s "$I/$d/clocks.txt"
+  test -s "$I/$d/comparisons.txt"
+done
+test "$(grep -c '^whole suite ' "$I/broad/costs.txt")" = 6
+grep -q 'ends10 expressions single' "$I/broad/strength.txt"
+test -s "$I/verify-review.md";test -s "$I/general-review.md"
+q=$I/qa/packed
+for v in lint native cross oracles;do test -f "$q/$v.done";done
+grep -q '305 passed; 0 failed' "$q/msrv.log"
+grep -q 'Finished' "$q/final-clippy.log"
+grep -q 'Ran 36 tests' "$q/final-metrics.log"
+grep -q '^all 507 0 1' "$q/native.out"
+grep -q '^nodefault 497 0 1' "$q/native.out"
+grep -q '^extended 1 0 0' "$q/native.out"
+for t in packed_ends_cover_short_words_and_middle_bytes expression_starts_verify_exact_bytes_and_preserve_overlap;do
+ grep -q "::$t ... ok" "$q/all.log"
+done
+grep -q 'passed=196 failed=0' "$q/cross/result"
+test "$(grep -c 'passed=301 failed=0' "$q/cross/result")" = 2
+grep -q '692160 interface checks' "$q/random.log"
+grep -q '2007040 core checks' "$q/scalars.log"
+grep -q '18564 documents' "$q/oracles.out"
+test "$(git branch --show-current)" = perf/matcher
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$old"
+test "$(git ls-remote origin refs/heads/perf/matcher|cut -f1)" = "$old"
+git merge --ff-only "$next"
+git push origin perf/matcher
+git ls-remote origin refs/heads/perf/matcher|tee "$I/remote"
+test "$(cut -f1 "$I/remote")" = "$next"
+echo 'Verified delivery'
