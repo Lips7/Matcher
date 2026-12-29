@@ -159,6 +159,13 @@ impl Index {
         })))
     }
 
+    // Keep lane scans available when two small expression dictionaries
+    // combine into a compact transition table. Bound the extra storage.
+    pub(crate) fn small_dense(words: &[&str]) -> Option<Self> {
+        let dfa = Dfa::with_budget(words, false, 1 << 20)?;
+        Some(Self::automaton(words, Backend::Dfa(Box::new(dfa))))
+    }
+
     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
         if !plan::ascii_fold_eligible(literals) {
             return Ok(None);

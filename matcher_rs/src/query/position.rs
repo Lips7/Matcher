@@ -169,6 +169,13 @@ impl Compiled {
             {
                 return self.joined_views::<true>(group, text, scratch, goal);
             }
+        } else if let Some(group) = self.remapped() {
+            // Only full scans use remapped spellings. Even unguarded
+            // ASCII hits require exact source checks.
+            if text.len() >= crate::search::MIN_BLOCK_BYTES {
+                return self.scan_folded::<true>(group, text, scratch, goal);
+            }
+            return self.scan_folded::<false>(group, text, scratch, goal);
         } else if let Some(group) = self.joined_index(text) {
             return self.joined_views::<false>(group, text, scratch, goal);
         }
@@ -324,10 +331,11 @@ impl Compiled {
                 let mut complete = RETIRE;
                 for target in &*group.targets[pattern] {
                     let (haystack, range) = if target.scope == Scope::Raw {
-                        // A folded index contains no uppercase ASCII.
-                        // A borrowed raw hit is exact iff no source
-                        // byte needed ASCII folding.
-                        let changed = if matches!(view.text, Cow::Owned(_)) {
+                        // A matching raw spelling normalizes to the entire
+                        // key. A partial expansion would produce more bytes.
+                        let changed = if let Some(Some(raw)) = group.raw_words.get(pattern) {
+                            input[source.clone()] != **raw
+                        } else if matches!(view.text, Cow::Owned(_)) {
                             input[source.clone()] != view.text[span.clone()]
                         } else {
                             group.ascii_folded

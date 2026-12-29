@@ -89,7 +89,10 @@ pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize, group: 
     blocked == [true, true]
 }
 
-fn joint_fold(rules: &[CompiledRule], parsed: &[Parsed<'_>]) -> Option<Transform> {
+pub(super) fn joint_fold<const REMAP: bool>(
+    rules: &[CompiledRule],
+    parsed: &[Parsed<'_>],
+) -> Option<Transform> {
     let pipeline = rules.iter().find(|r| !r.transform.is_empty())?.transform;
     if pipeline.spaced()
         || pipeline.contains(Transform::DELETE)
@@ -98,30 +101,34 @@ fn joint_fold(rules: &[CompiledRule], parsed: &[Parsed<'_>]) -> Option<Transform
         return None;
     }
 
-    // Only raw rules need a stability proof. The parser already transformed
-    // the others, and Group::build indexes those bytes without another fold.
+    // A single joint group requires stable raw spellings. A remapped
+    // full scan can verify changed spellings against the original text.
     // Bound the cost of raw verification even on long overlapping runs.
     let (mut raw, mut transformed) = (false, false);
+    let mut unstable = false;
     for (rule, terms) in rules.iter().zip(parsed) {
         if rule.transform == pipeline {
             transformed |= !crate::syntax::is_direct(terms);
             continue;
         }
-        if rule.transform != Transform::NONE
-            || terms
-                .iter()
-                .flat_map(|s| s.alternatives.iter())
-                .any(|term| {
-                    term.literal.len() > crate::search::MAX_OVERLAP_PATTERN
-                        || crate::views::may_change(&term.literal, pipeline.bits())
-                })
-        {
+        if rule.transform != Transform::NONE {
             return None;
+        }
+        for term in terms.iter().flat_map(|s| s.alternatives.iter()) {
+            if term.literal.len() > crate::search::MAX_OVERLAP_PATTERN {
+                return None;
+            }
+            if !unstable && crate::views::may_change(&term.literal, pipeline.bits()) {
+                if !REMAP {
+                    return None;
+                }
+                unstable = true;
+            }
         }
         raw |= !crate::syntax::is_direct(terms);
     }
     // A direct group can answer independently, often on its first hit.
-    (raw && transformed).then_some(pipeline)
+    (raw && transformed && unstable == REMAP).then_some(pipeline)
 }
 
 impl EvaluationPlan {
@@ -135,7 +142,7 @@ impl EvaluationPlan {
         if literal_exists {
             EvaluationPlan::Literals
         } else if group_count == 2
-            && let Some(pipeline) = joint_fold(rules, parsed)
+            && let Some(pipeline) = joint_fold::<false>(rules, parsed)
         {
             EvaluationPlan::JointFold(pipeline)
         } else if group_count == 1 && !has_vetoes {

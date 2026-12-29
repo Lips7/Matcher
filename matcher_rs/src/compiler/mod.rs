@@ -96,6 +96,7 @@ pub(crate) struct Dictionary {
     pub rules: Vec<RuleIndex>,
     pub index: Index,
     pub targets: Vec<Items<Evidence>>,
+    pub raw_words: Box<[Option<Box<str>>]>,
     pub distinct_conditions: usize,
     pub presence_only: bool,
     pub uncounted: bool,

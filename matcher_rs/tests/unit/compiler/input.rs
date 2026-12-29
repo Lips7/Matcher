@@ -545,6 +545,135 @@ fn joint_fold_rejects_unstable_raw_alternatives_and_vetoes() {
 }
 
 #[test]
+fn remapped_keys_verify_raw_alternatives_and_vetoes() {
+    let raw = [
+        r"\bab\b|ＡＢ",
+        r"\bab\b~ＢＡＤ",
+        "a|B{2,}",
+        r"\bß\b",
+        "ß|ss{2,3}",
+        "A|a|Ａ{2,}",
+        "Ａ&ﬃ~ß",
+        "ＡＡ|Ａ{2,}",
+        r"\bЁлка\b",
+        "Σ|ς|σ{2,}",
+        "ﬃ|ffi~Ｂ",
+        "Ｆ|F{2,}",
+    ];
+    let normalized = [
+        r"\bffi\b",
+        r"\bss\b",
+        "ab~BAD",
+        "ёлка{2,}",
+        "σ|α{2,}",
+        "a~b",
+        "ss|s{2,3}",
+        "aa|a{2,}",
+    ];
+    let build = |a, b| {
+        let mut builder = Matcher::builder();
+        if a {
+            for (i, expr) in raw.into_iter().enumerate() {
+                builder = builder.add_expression(i as u32 * 2, P::NONE, expr);
+            }
+        }
+        if b {
+            for (i, expr) in normalized.into_iter().enumerate() {
+                builder = builder.add_expression(i as u32 * 2 + 1, P::NORMALIZE, expr);
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = build(true, true);
+    let exact = build(true, false);
+    let folded = build(false, true);
+    assert!(!both.compiled.remapped().unwrap().raw_words.is_empty());
+    for pad in [0, 63, 125, 127, 128, 255, 4096] {
+        for tail in [
+            "ＡＢ",
+            "ab ＢＡＤ",
+            "ab BAD",
+            "aB",
+            "ab",
+            "ＡＡＡ",
+            "ＡＡ A a",
+            "ﬃ ß",
+            "ffi ss",
+            "ßß",
+            "ßss",
+            "ssß",
+            "Ёлка ёлка",
+            "Σςσ",
+            "ﬃＢ",
+            "™ＡＢ",
+            "ＡＢ™",
+            "ＦFﬃ",
+            "Ａﬃ",
+            "👋Σﬃß",
+        ] {
+            let text = format!("{}{tail}{}", " ".repeat(pad), " ".repeat(300));
+            let mut expected = exact.find_all(&text);
+            expected.extend(folded.find_all(&text));
+            expected.sort_by_key(|h| h.id);
+            assert_eq!(checked_positions(&both, &text), expected, "{text:?}");
+            assert_eq!(both.batch_find(&[&text]), [both.find(&text)]);
+            let mut all = both.batch_find_all(&[&text]).pop().unwrap();
+            all.sort_by_key(|h| h.id);
+            assert_eq!(all, expected);
+        }
+    }
+}
+
+#[test]
+fn joint_fold_rejects_unstable_raw_terms_in_other_pipelines() {
+    for pipeline in [P::VARIANT, P::NORMALIZE | P::VARIANT] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, r"\b見\b")
+            .add_expression(2, pipeline, r"\b见\b")
+            .build()
+            .unwrap();
+        assert!(m.compiled.joint_fold().is_none());
+        assert!(m.compiled.remapped().is_none());
+    }
+}
+
+#[test]
+fn remapped_ascii_hits_need_exact_bytes_even_without_counts() {
+    for raw in ["Alpha|Ａlpha", r"\bAlpha\b|Ａlpha"] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, raw)
+            .add_expression(2, P::NORMALIZE, "ALPHA|Bravo")
+            .add_expression(3, P::NONE, "charlie~Delta")
+            .add_expression(4, P::NORMALIZE, "echo~foxtrot")
+            .build()
+            .unwrap();
+        let group = m.compiled.remapped().unwrap();
+        assert!(group.ascii_folded && group.uncounted);
+        assert_eq!(group.presence_only, raw == "Alpha|Ａlpha");
+        assert!(m.compiled.joint_fold().is_none());
+        for (text, ids) in [
+            ("alpha", &[2][..]),
+            ("ALPHA", &[2]),
+            ("Alpha", &[1, 2]),
+            ("Ａlpha", &[1, 2]),
+            ("charlie Delta", &[]),
+            ("charlie DELTA", &[3]),
+            ("charlie delta", &[3]),
+            ("Echo Foxtrot", &[]),
+        ] {
+            for padding in [0, 4096] {
+                let text = format!("{text}{}", " ".repeat(padding));
+                let hits = checked_positions(&m, &text);
+                assert!(
+                    hits.iter().map(|hit| hit.id).eq(ids.iter().copied()),
+                    "{text:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn joint_fold_preserves_counts_and_defers_guards_at_witness_cuts() {
     let m = Matcher::builder()
         .add_expression(1, P::NONE, r"\bab\b")

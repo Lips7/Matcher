@@ -99,6 +99,7 @@ impl Group {
         // A local anchor plan settles counts, vetoes and positions itself.
         // Direct-hit shortcuts and joined views still read shared targets.
         let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
+        let remap = joint && merge.is_some();
         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
         let build_targets = !literal_exists
             && reuse.is_none()
@@ -147,7 +148,8 @@ impl Group {
                     Items::One(first)
                 };
                 let entries = &*targets;
-                if chunk.len() >= super::SHARED_FACT_FANOUT
+                if !remap
+                    && chunk.len() >= super::SHARED_FACT_FANOUT
                     && entries.iter().all(|e| e.guard == UNCONDITIONAL)
                 {
                     limits.push(entries.iter().map(|e| e.threshold).max().unwrap());
@@ -222,28 +224,63 @@ impl Group {
             // Threshold-one alternatives take independent minima. For larger
             // thresholds, end order must hold across all alternatives.
             let independent = joint
+                && !remap
                 && parsed.iter().all(|terms| {
                     terms
                         .iter()
                         .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
                 });
-            let (index, ascii_folded) =
-                if independent && let Some(index) = Index::independent_prefix(&literals) {
-                    (index, false)
+            let mut raw_words = Box::default();
+            let (index, ascii_folded) = if remap {
+                // Keep every posting row under its original fact. Two raw
+                // words with the same normalized key still need independent
+                // verification, counts and guards.
+                let mut rows = Vec::with_capacity(literals.len());
+                for (&word, targets) in literals.iter().zip(evidence.drain(..)) {
+                    let key = pipeline.apply(word);
+                    let raw = (key != word).then(|| Box::<str>::from(word));
+                    if raw.is_some() && targets.iter().any(|t| t.scope != super::Scope::Raw) {
+                        // Never fold the parser's output twice.
+                        return Err(MatcherError::AutomatonBuild {
+                            reason: "transformed keys are not stable".into(),
+                        });
+                    }
+                    rows.push((key, raw, targets));
+                }
+                rows.sort_by(|a, b| a.0.cmp(&b.0));
+                let keys: Vec<_> = rows.iter().map(|x| x.0.as_ref()).collect();
+                let (index, folded) = if !keys[0].as_bytes()[0].is_ascii()
+                    && let Some(dfa) = Index::small_dense(&keys)
+                {
+                    (dfa, false)
                 } else {
-                    build_index(
-                        pipeline,
-                        &literals,
-                        &rules,
-                        rule_meta,
-                        literal_exists,
-                        joint,
-                    )?
+                    build_index(pipeline, &keys, &rules, rule_meta, literal_exists, joint)?
                 };
+                raw_words = rows
+                    .into_iter()
+                    .map(|(_, raw, targets)| {
+                        evidence.push(targets);
+                        raw
+                    })
+                    .collect();
+                (index, folded)
+            } else if independent && let Some(index) = Index::independent_prefix(&literals) {
+                (index, false)
+            } else {
+                build_index(
+                    pipeline,
+                    &literals,
+                    &rules,
+                    rule_meta,
+                    literal_exists,
+                    joint,
+                )?
+            };
             let dictionary = Arc::new(Dictionary {
                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
                 rules: rules.into_iter().map(super::RuleIndex).collect(),
                 targets: evidence,
+                raw_words,
                 distinct_conditions,
                 presence_only,
                 uncounted,

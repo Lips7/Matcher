@@ -86,6 +86,7 @@ pub(super) enum InputPlan {
     DeleteCovers(u64),
     Separate,
     Identity(Box<InputViews>),
+    Remapped(Box<Group>),
     Filter(Box<Required>),
 }
 
@@ -295,6 +296,31 @@ impl InputPlan {
         {
             return Self::Separate;
         }
+        // Keep the small independent groups for early witnesses. Spend
+        // the merged index budget on one normalized full scan instead.
+        if let [raw, normalized] = groups
+            && raw.pipeline == Transform::NONE
+            && normalized.pipeline == Transform::NORMALIZE
+            && crate::views::NORMALIZE_NONEMPTY
+            && super::plan::joint_fold::<true>(rules, parsed) == Some(Transform::NORMALIZE)
+        {
+            let remapped = super::RuleInput {
+                plan: &super::EvaluationPlan::JointFold(Transform::NORMALIZE),
+                ..*source
+            };
+            if let Ok((group, _)) = Group::build(
+                Transform::NORMALIZE,
+                (0..rules.len()).collect(),
+                &remapped,
+                false,
+                None,
+                layout,
+                Some(groups),
+            ) && super::plan::prefer_joint(&remapped, layout.max_fanout(), &group)
+            {
+                return Self::Remapped(Box::new(group));
+            }
+        }
         let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
         // The merged group indexes each rule once. It can serve an unchanged
         // input or a compact view that preserves each subscriber's evidence.
@@ -389,6 +415,13 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
 }
 
 impl Compiled {
+    pub(crate) fn remapped(&self) -> Option<&Group> {
+        match &self.input {
+            InputPlan::Remapped(group) => Some(group),
+            _ => None,
+        }
+    }
+
     // A normalization pair can check ordinary coverage as it compacts.
     // Extra scalar folds travel with the compact projection.
     pub(crate) fn witness_index(&self, text: &str) -> Option<&Group> {

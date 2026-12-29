@@ -103,6 +103,13 @@ in the projection. The scanner verifies its source bytes before delivering
 raw evidence, so a fold cannot invent a raw match. Guards use the neighbors
 in the corresponding text. The two scopes retain separate counters.
 
+For raw spellings changed by nondeleting normalization, full scans can
+use the merged index budget for normalized keys. A hit must reproduce
+the raw spelling in its original source range. A partial expansion cannot
+pass because that exact source spelling produces only the matched bytes.
+Equal normalized keys retain separate postings and guards. Witnesses keep
+the independent groups. Only stable raw words use the uppercase shortcut.
+
 When every spelling is stable under normalization and contains only
 non-ASCII characters, the compiler can ignore edits with nonempty ASCII
 output. Neither the edited scalar nor its replacement can participate in
