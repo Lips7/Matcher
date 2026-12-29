@@ -20,7 +20,7 @@ pub(super) enum EvaluationPlan {
     IndependentLiterals,
     Direct,
     SingleVeto(Box<str>),
-    JointFold(Transform),
+    JointFold { pipeline: Transform, early: bool },
     General,
 }
 
@@ -137,7 +137,10 @@ impl EvaluationPlan {
         } else if group_count == 2
             && let Some(pipeline) = joint_fold(rules, parsed)
         {
-            EvaluationPlan::JointFold(pipeline)
+            EvaluationPlan::JointFold {
+                pipeline,
+                early: rules.iter().any(|r| !r.has_negative),
+            }
         } else if group_count == 1 && !has_vetoes {
             EvaluationPlan::Direct
         } else if let [rule] = rules
@@ -232,7 +235,15 @@ impl Group {
 impl Compiled {
     #[inline]
     pub(crate) fn joint_fold(&self) -> Option<&Group> {
-        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
+        matches!(self.evaluation_plan, EvaluationPlan::JointFold { .. }).then(|| &self.groups[0])
+    }
+
+    #[inline]
+    pub(crate) fn joint_early(&self) -> bool {
+        matches!(
+            self.evaluation_plan,
+            EvaluationPlan::JointFold { early: true, .. }
+        )
     }
 
     #[inline]

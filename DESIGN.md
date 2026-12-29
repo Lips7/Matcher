@@ -97,7 +97,10 @@ raw evidence, so a fold cannot invent a raw match. Guards use the neighbors
 in the corresponding text. The two scopes retain separate counters.
 
 A witness query can settle a positive rule before projecting the whole
-document. For bounded patterns and nondeleting normalization, the scanner
+document. If every rule in a shared scan has a negative condition, the
+compiler rules out early success. Boolean queries then use the same full
+scan as ID queries, skipping partial projections and repeated checks of
+pending rules. For bounded patterns and nondeleting normalization, the scanner
 retains the evidence as it advances through successively larger windows.
 It overlaps the source by a crossing pattern and its left neighbor. Each
 window defers hits on its final scalar until the right neighbor is known.

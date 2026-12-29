@@ -385,7 +385,7 @@ impl Compiled {
         let mut groups = Vec::with_capacity(pipelines.len());
         // Keep separate groups available until the combined index fits.
         // They can stop delivering repeated terms to long subscriber lists.
-        if let EvaluationPlan::JointFold(pipeline) = evaluation_plan {
+        if let EvaluationPlan::JointFold { pipeline, .. } = evaluation_plan {
             let source = RuleInput {
                 rules: &rules,
                 parsed: &parsed,

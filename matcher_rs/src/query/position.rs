@@ -150,7 +150,8 @@ impl Compiled {
     ) -> ControlFlow<usize, bool> {
         use crate::syntax::{UNCONDITIONAL, boundary};
         let positions = matches!(goal, Goal::First | Goal::Positions);
-        let witness = matches!(goal, Goal::Witness);
+        // If every rule has a veto, a prefix cannot settle a witness.
+        let witness = matches!(goal, Goal::Witness) && self.joint_early();
         // Grow witness windows until a positive rule settles. A possible
         // veto still requires evidence from the entire document.
         const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;

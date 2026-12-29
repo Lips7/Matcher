@@ -771,6 +771,40 @@ fn identical_guarded_conditions_share_the_folded_scan_without_crossing_scopes() 
 }
 
 #[test]
+fn joint_witness_requires_a_complete_scan_when_every_rule_has_a_veto() {
+    let build = |positive| {
+        let mut builder = Matcher::builder()
+            .add_expression(1, P::NONE, r"\bpermit\b{2,}~deny")
+            .add_expression(2, P::NORMALIZE, r"\bdass\b~stop");
+        if positive {
+            builder = builder.add_expression(3, P::NONE, "ok&done");
+        }
+        builder.build().unwrap()
+    };
+    let veto = build(false);
+    let mixed = build(true);
+    assert!(veto.compiled.joint_fold().is_some());
+    assert!(!veto.compiled.joint_early());
+    assert!(mixed.compiled.joint_early());
+    for len in [0, 128, 384, 4096, 8192] {
+        let prefix = format!("permit permit daß ok done {}", " ".repeat(len));
+        let docs = ["deny ＳＴＯＰ", "deny", "STOP"].map(|tail| format!("{prefix}{tail}"));
+        let inputs = docs.each_ref().map(String::as_str);
+        assert_eq!(veto.batch_find_any(&inputs), [None, Some(2), Some(1)]);
+        assert_eq!(veto.batch_is_match(&inputs), [false, true, true]);
+        for (text, expected) in inputs.into_iter().zip([None, Some(2), Some(1)]) {
+            assert_eq!(veto.find_any(text), expected);
+            assert_eq!(veto.is_match(text), expected.is_some());
+            assert_eq!(
+                veto.match_ids(text),
+                expected.into_iter().collect::<Vec<_>>()
+            );
+        }
+        assert_eq!(mixed.find_any(inputs[0]), Some(3));
+    }
+}
+
+#[test]
 fn joint_witness_windows_count_crossing_hits_once_and_keep_guards() {
     let m = Matcher::builder()
         .add_expression(1, P::NONE, r"\bword\b{2,}&tail")
