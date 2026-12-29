@@ -98,7 +98,7 @@ impl Group {
         };
         // A local anchor plan settles counts, vetoes and positions itself.
         // Direct-hit shortcuts and joined views still read shared targets.
-        let joint = matches!(source.plan, EvaluationPlan::JointFold { .. });
+        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
         let build_targets = !literal_exists
             && reuse.is_none()
@@ -241,6 +241,7 @@ impl Group {
                     )?
                 };
             let dictionary = Arc::new(Dictionary {
+                early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
                 rules: rules.into_iter().map(super::RuleIndex).collect(),
                 targets: evidence,
                 distinct_conditions,

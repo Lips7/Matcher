@@ -126,10 +126,11 @@ passes every subscriber's spelling and boundary checks at threshold one.
 Each alternative remains independent. Counts still see every occurrence.
 
 A witness query can settle a positive rule before projecting the whole
-document. If every rule in a shared scan has a negative condition, the
-compiler rules out early success. Boolean queries then use the same full
-scan as ID queries, skipping partial projections and repeated checks of
-pending rules.
+document. The compiler records whether any rule in each expression
+group can succeed early. When every rule in a group has a veto, the
+witness scan can buffer hits and evaluate nominations after the scan.
+Shared folds also skip partial projections in that case. A dedicated
+single-veto plan can still check the veto separately.
 
 For unguarded presence tests with ASCII folding, the scanner can consume
 an unchanged prefix directly. It checks raw spelling on demand. The next

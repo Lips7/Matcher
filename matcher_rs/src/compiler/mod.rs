@@ -98,6 +98,8 @@ pub(crate) struct Dictionary {
     pub targets: Vec<Items<Evidence>>,
     pub distinct_conditions: usize,
     pub presence_only: bool,
+    // A complete rule can settle early only when no veto can invalidate it.
+    pub early_witness: bool,
     literal_count: usize,
     posting_count: usize,
     posting_offsets: Box<[usize]>,
@@ -385,7 +387,7 @@ impl Compiled {
         let mut groups = Vec::with_capacity(pipelines.len());
         // Keep separate groups available until the combined index fits.
         // They can stop delivering repeated terms to long subscriber lists.
-        if let EvaluationPlan::JointFold { pipeline, .. } = evaluation_plan {
+        if let EvaluationPlan::JointFold(pipeline) = evaluation_plan {
             let source = RuleInput {
                 rules: &rules,
                 parsed: &parsed,

@@ -126,7 +126,7 @@ impl Compiled {
             // With a veto on every rule we need all the evidence, even
             // when the caller needs only one matching ID.
             let goal = match goal {
-                Goal::Witness if !self.joint_early() => Goal::Ids,
+                Goal::Witness if !group.early_witness => Goal::Ids,
                 other => other,
             };
             if matches!(goal, Goal::Witness)

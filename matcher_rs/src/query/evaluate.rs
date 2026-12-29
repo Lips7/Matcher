@@ -238,6 +238,9 @@ impl Compiled {
         witness: bool,
         defer_veto: bool,
     ) -> ControlFlow<usize> {
+        // If every rule has a veto, a witness cannot settle early.
+        // Buffer the evidence and check nominations at the end.
+        let witness = witness && group.early_witness;
         // Presence ignores order and multiplicity. Only counts and guards
         // require an ordered scan with endpoint information.
         if group.presence_only && !defer_veto {

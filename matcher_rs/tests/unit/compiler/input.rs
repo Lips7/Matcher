@@ -783,9 +783,8 @@ fn joint_witness_requires_a_complete_scan_when_every_rule_has_a_veto() {
     };
     let veto = build(false);
     let mixed = build(true);
-    assert!(veto.compiled.joint_fold().is_some());
-    assert!(!veto.compiled.joint_early());
-    assert!(mixed.compiled.joint_early());
+    assert!(!veto.compiled.joint_fold().unwrap().early_witness);
+    assert!(mixed.compiled.joint_fold().unwrap().early_witness);
     for len in [0, 128, 384, 4096, 8192] {
         let prefix = format!("permit permit daß ok done {}", " ".repeat(len));
         let docs = ["deny ＳＴＯＰ", "deny", "STOP"].map(|tail| format!("{prefix}{tail}"));
@@ -1122,6 +1121,29 @@ fn joint_prefix_probes_keep_independent_occurrences_and_counted_order() {
             for (hit, expected) in hits.iter().zip(terms) {
                 assert_eq!(hit.range(), n + expected.start..n + expected.end);
             }
+        }
+    }
+}
+
+#[test]
+fn raw_witness_waits_for_vetoes_even_after_count_and_boundary_hits() {
+    let matcher = Matcher::builder()
+        .add_expression(7, P::NONE, r"\bpermit\b{2,}~deny")
+        .add_expression(9, P::NONE, "dawn|sun~stop")
+        .build()
+        .unwrap();
+    let [group] = matcher.compiled.groups.as_slice() else {
+        panic!()
+    };
+    assert!(!group.early_witness);
+    for width in [128, 384, 4096, 8192] {
+        let start = format!("permit sun {}permit ", " ".repeat(width));
+        let docs = ["deny stop", "stop", "deny"].map(|s| format!("{start}{s}"));
+        let inputs = docs.each_ref().map(String::as_str);
+        assert_eq!(matcher.batch_find_any(&inputs), [None, Some(7), Some(9)]);
+        for (&input, expected) in inputs.iter().zip([None, Some(7), Some(9)]) {
+            assert_eq!(matcher.find_any(input), expected);
+            assert_eq!(matcher.is_match(input), expected.is_some());
         }
     }
 }
