@@ -366,6 +366,14 @@ if too many survive. For words beginning with two three-byte UTF-8 scalars,
 the [prefix filter](matcher_rs/src/search/pair.rs) tests continuation-byte
 pairs before checking the prefix tag. It considers up to 16 words per table row.
 
+For large dictionaries with non-ASCII initials, a scalar double array
+can advance once per Unicode scalar instead of once per byte. Admission
+depends on the share of non-ASCII characters, the BMP limit of the label
+table, and the diversity of the spellings. If the words start with at
+most three distinct UTF-8 lead bytes, a byte search skips unrelated
+scripts and ASCII runs before the first possible start. A lead can never
+match a continuation byte, so the returned offset is a scalar boundary.
+
 Small DFAs with many distinct initials can search for up to three interior
 bytes if every literal contains one. The maximum selected offset bounds how
 far to rewind. A shared non-ASCII initial also permits checking its last

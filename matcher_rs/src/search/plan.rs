@@ -30,7 +30,7 @@ pub(super) fn select(literals: &[&str]) -> Plan {
             return dfa;
         }
         // Sorted UTF-8 puts non-ASCII starts last. A mixed dictionary
-        // outside the DFA budget benefits from one transition per CJK scalar.
+        // outside the DFA budget benefits from one transition per scalar.
         return if literals
             .last()
             .is_some_and(|s| s.as_bytes().first().is_some_and(|b| !b.is_ascii()))
@@ -39,7 +39,7 @@ pub(super) fn select(literals: &[&str]) -> Plan {
             let split = literals.partition_point(|s| s.as_bytes()[0].is_ascii());
             let tail = &literals[split..];
             if dense_initials(tail)
-                && cjk_eligible(tail)
+                && scalar_eligible(tail)
                 && literals[..split].iter().all(|s| s.is_ascii())
             {
                 Plan::Charwise(None)
@@ -50,8 +50,8 @@ pub(super) fn select(literals: &[&str]) -> Plan {
             Plan::Auto
         };
     }
-    if literals.len() >= 128 && literals.len() <= u32::MAX as usize && cjk_eligible(literals) {
-        if has_disjoint_literals(literals) || disjoint_characters(literals) {
+    if literals.len() >= 128 && literals.len() <= u32::MAX as usize && scalar_eligible(literals) {
+        if disjoint_characters(literals) || has_disjoint_literals(literals) {
             return Plan::Charwise(None);
         }
         if dense_initials(literals)
@@ -103,7 +103,7 @@ pub(super) fn dense_initials(literals: &[&str]) -> bool {
         .is_some()
 }
 
-fn cjk_eligible(literals: &[&str]) -> bool {
+fn scalar_eligible(literals: &[&str]) -> bool {
     for literal in literals {
         if literal.len() > u32::MAX as usize {
             return false;
@@ -111,26 +111,26 @@ fn cjk_eligible(literals: &[&str]) -> bool {
         let Some(first) = literal.chars().next() else {
             return false;
         };
-        if !is_cjk(first) {
+        if first.is_ascii() {
             return false;
         }
         let mut chars = 0usize;
-        let mut cjk = 0usize;
+        let mut wide = 0usize;
         for ch in literal.chars() {
             if ch as u32 > 0xffff {
                 return false;
             }
             chars += 1;
-            cjk += usize::from(is_cjk(ch));
+            wide += usize::from(!ch.is_ascii());
         }
-        if cjk < chars.div_ceil(2) {
+        if wide < chars.div_ceil(2) {
             return false;
         }
     }
     true
 }
 
-// Unrelated CJK characters often share a leading UTF-8 byte. Look for
+// Unrelated Unicode characters often share a leading UTF-8 byte. Look for
 // four literals with no shared scalar before relying on byte filtering.
 fn disjoint_characters(literals: &[&str]) -> bool {
     let mut used = std::collections::HashSet::new();
@@ -179,11 +179,6 @@ fn four_disjoint<'a>(literals: impl Iterator<Item = &'a str>) -> bool {
         }
     }
     false
-}
-
-fn is_cjk(ch: char) -> bool {
-    matches!(ch, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}'
-        | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}')
 }
 
 #[cfg(test)]

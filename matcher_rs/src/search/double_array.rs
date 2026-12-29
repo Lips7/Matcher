@@ -8,11 +8,27 @@ pub(super) type Bytewise = super::DoubleArray<Trie<false>>;
 pub(crate) enum CharStart {
     Any,
     NonAscii,
+    Leads([u8; 3]),
     Suffix(Box<memchr::memmem::Finder<'static>>),
     Pair(Box<PairFilter>),
 }
 
 pub(super) const MIN_STREAM_DENSE_INITIALS: usize = 1_024;
+
+impl CharStart {
+    // A dictionary with a small set of UTF-8 lead bytes can skip whole
+    // runs in other scripts as well as ASCII. Repeat the last byte to
+    // fill unused slots.
+    fn leads(literals: &[&str]) -> Option<Self> {
+        let mut found = literals
+            .chunk_by(|x, y| x.as_bytes()[0] == y.as_bytes()[0])
+            .map(|chunk| chunk[0].as_bytes()[0]);
+        let a = found.next()?;
+        let b = found.next().unwrap_or(a);
+        let c = found.next().unwrap_or(b);
+        found.next().is_none().then_some(Self::Leads([a, b, c]))
+    }
+}
 
 impl Charwise {
     pub(super) fn build(literals: &[&str], required_final: Option<char>) -> Option<Self> {
@@ -28,6 +44,8 @@ impl Charwise {
                 tail
             };
             CharStart::Suffix(Box::new(memchr::memmem::Finder::new(needle).into_owned()))
+        } else if let Some(leads) = CharStart::leads(literals) {
+            leads
         } else if let Some(filter) = PairFilter::build(literals) {
             CharStart::Pair(filter)
         } else {
@@ -44,6 +62,20 @@ impl Charwise {
     fn scan_suffix<'a>(&self, text: &'a str) -> Option<(usize, &'a str)> {
         if self.ascii_start() {
             return (!text.is_empty()).then_some((0, text));
+        }
+        if let CharStart::Leads([a, b, c]) = self.start {
+            let bytes = text.as_bytes();
+            let first = *bytes.first()?;
+            let at = if first == a || first == b || first == c {
+                0
+            } else if a == b {
+                memchr::memchr(a, bytes)?
+            } else if b == c {
+                memchr::memchr2(a, b, bytes)?
+            } else {
+                memchr::memchr3(a, b, c, bytes)?
+            };
+            return Some((at, &text[at..]));
         }
         let mut start = 0;
         if text.len() >= 4_096

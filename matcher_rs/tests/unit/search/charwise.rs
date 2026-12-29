@@ -187,3 +187,48 @@ fn dense_first_hits_match_slice_reference() {
         assert_eq!(index.is_match(&text), expected.is_some(), "{text:?}");
     }
 }
+
+#[test]
+fn scalar_leads_skip_other_scripts_without_losing_suffixes() {
+    use crate::search::plan::{Plan, select};
+    for leads in 1..=4 {
+        let mut words = std::collections::BTreeSet::from(["אבב".to_owned(), "בב".to_owned()]);
+        for &word in &["ББ", "ΣΣ", "طط"][..leads - 1] {
+            words.insert(word.to_owned());
+        }
+        for i in 0.. {
+            let a = char::from_u32(0x5d0 + i % 22).unwrap();
+            let b = char::from_u32(0x5d0 + i / 22).unwrap();
+            words.insert(format!("{a}{b}{a}"));
+            if words.len() == 128 {
+                break;
+            }
+        }
+        let words: Vec<_> = words.iter().map(String::as_str).collect();
+        assert!(matches!(select(&words[..127]), Plan::Auto));
+        assert!(matches!(select(&words), Plan::Charwise(None)));
+        let index = Index::build(&words, false).unwrap();
+        let Index::Charwise(trie) = &index else {
+            panic!()
+        };
+        assert_eq!(matches!(trie.start, CharStart::Leads(_)), leads <= 3);
+        let reference = AhoCorasick::new(&words).unwrap();
+        for n in [0, 1, 31, 32, 63, 64, 255, 256, 4095, 4096] {
+            let prefix = format!("{}{}", "秋".repeat(n / 3), " ".repeat(n % 3));
+            assert!(!index.is_match(&prefix));
+            let text = format!("{prefix}אבב🙂א🙂בב ББ ΣΣ طط");
+            let expected = reference
+                .find_overlapping_iter(&text)
+                .map(|m| (m.pattern().as_usize(), m.range()))
+                .collect::<Vec<_>>();
+            let mut got = Vec::new();
+            let _: ControlFlow<()> = index.occurrences(&text, |id, range| {
+                got.push((id, range));
+                ControlFlow::Continue(())
+            });
+            assert_eq!(got, expected);
+            let first = index.earliest_pattern(&text).unwrap();
+            assert_eq!((first.start, first.end), (n, n + "אבב".len()));
+        }
+    }
+}
