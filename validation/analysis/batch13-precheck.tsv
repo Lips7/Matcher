@@ -1,0 +1,7 @@
+family	name	sets	docs	accepted	groups	bytes	rowStarts	tileStarts	rowBlocks	tileBlocks	rowChecks	tileChecks	rowHandoff	tileHandoff	rowSuffix	tileSuffix
+rules	de-short-topics	1	127	101	10	6197	5894	6167	145	102	208	213	0	0	0	0
+rules	de-medium-topics	1	75	32	6	10595	10499	10577	176	168	398	399	0	0	0	0
+rules	de-short-exceptions	1	127	101	10	6197	5894	6167	145	102	282	289	0	0	0	0
+rules	de-medium-exceptions	1	75	32	6	10595	10499	10577	176	168	528	529	0	0	0	0
+rules	de-short-choices	1	127	101	10	6197	5894	6167	145	92	453	416	0	1	0	645
+rules	de-medium-choices	1	75	32	6	10595	10499	10577	164	108	769	551	4	3	774	3790

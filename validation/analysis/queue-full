@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;P=$O/main;R=$O/thirteenth
+cd "$R"
+until grep -q 'test result: ok.' full13-test.log;do
+ if grep -q '^error\|FAILED' full13-test.log; then exit 1;fi
+ sleep 8
+done
+git -C full13 diff -- matcher_rs |cmp - full13-all.patch
+git -C /workspace/Matcher worktree add --detach "$P/full13" 0cdf6f4f
+git -C "$P/full13" apply "$R/full13-all.patch"
+nice -n7 bash "$P/build" full13 panel-target
+cmp "$P/full13.patch" full13.patch

@@ -1,0 +1,15 @@
+ja head128 Counter({'many': 110, 'single': 65, 'three': 55, 'potential': 43}) expand 347 81 prefix2 126 231
+ja head2048 Counter({'single': 413, 'three': 314, 'many': 199, 'potential': 120}) expand 13310 648 prefix2 1905 4416
+ja head512 Counter({'single': 193, 'many': 165, 'three': 151, 'potential': 78}) expand 1754 162 prefix2 499 1040
+ja tail128 Counter({'many': 142, 'single': 127, 'three': 107, 'potential': 39}) expand 1663 648 prefix2 127 335
+ja tail2048 Counter({'single': 454, 'three': 340, 'many': 194, 'potential': 135}) expand 33498 3888 prefix2 1910 5025
+ja tail512 Counter({'single': 258, 'three': 204, 'many': 180, 'potential': 91}) expand 7894 1458 prefix2 501 1300
+ko head128 Counter({'many': 15, 'single': 11, 'three': 11, 'potential': 2}) expand 170 4 prefix2 122 150
+ko head512 Counter({'many': 17, 'single': 13, 'three': 13, 'potential': 4}) expand 703 8 prefix2 436 535
+ko tail128 Counter({'many': 17, 'single': 12, 'three': 12, 'potential': 1}) expand 179 4 prefix2 127 148
+zh head128 Counter({'single': 69, 'three': 50, 'many': 47, 'potential': 34}) expand 269 15 prefix2 128 265
+zh head2048 Counter({'single': 322, 'three': 229, 'many': 109, 'potential': 49}) expand 3944 20 prefix2 2043 3891
+zh head512 Counter({'single': 169, 'three': 121, 'many': 56, 'potential': 36}) expand 1002 15 prefix2 512 994
+zh tail128 Counter({'many': 84, 'single': 80, 'three': 59, 'potential': 1}) expand 245 8 prefix2 128 244
+zh tail2048 Counter({'single': 359, 'three': 259, 'many': 106, 'potential': 74}) expand 4009 24 prefix2 2036 3827
+zh tail512 Counter({'single': 194, 'three': 142, 'many': 94, 'potential': 2}) expand 982 9 prefix2 511 970

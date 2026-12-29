@@ -1,0 +1,16 @@
+
+natural-cjk-batch                fix APIs      CPU     wall  low high
+batch                             54  216   -3.19%   -5.99%    3    0
+batch batch_find                  54   54   -3.24%   -4.08%    0    0
+batch batch_find_all              54   54   -2.71%   -3.01%    2    0
+batch batch_is_match              54   54   -3.99%   -9.72%    1    0
+batch batch_match_ids             54   54   -2.79%   -7.02%    0    0
+batch family head128               9   36   -3.11%   -7.08%    0    0
+batch family head2048              9   36   -1.37%   -7.30%    0    0
+batch family head512               9   36   -2.35%   +1.04%    0    0
+batch family tail128               9   36   -6.38%  -11.22%    0    0
+batch family tail2048              9   36   -2.34%   -2.18%    1    0
+batch family tail512               9   36   -3.48%   -8.68%    2    0
+batch length long                 18   72   -3.86%   -6.42%    1    0
+batch length medium               18   72   -2.46%   -6.07%    1    0
+batch length short                18   72   -3.24%   -5.48%    1    0

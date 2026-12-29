@@ -1,0 +1,207 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..921dd863 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -294,7 +294,10 @@ impl Group {
+                 (index, folded)
+             } else if joint
+                 && independent
+-                && let Some(index) = Index::independent_prefix(&literals)
++                && let Some(index) = Index::independent_prefix(
++                    &literals,
++                    normalization_barriers && pipeline == Transform::NORMALIZE,
++                )
+             {
+                 (index, false)
+             } else {
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..f5e10cc6 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -392,6 +392,14 @@ impl Compiled {
+             // preserves all boundaries and offsets when no other edit is needed.
+             let view = if group.ascii_folded {
+                 Projected::folded(input, &mut scratch.projection)
++            } else if !REMAPPED
++                && let crate::search::Index::Prefix(prefix) = &group.index
++                && let Some(impact) = &prefix.impact
++                && impact.clear(input)
++            {
++                // No edited scalar can supply part of a key, and only
++                // raw guards can observe changes outside a key.
++                Transform::NONE.projected_with(input, &mut scratch.projection)
+             } else if group.pipeline == Transform::NORMALIZE
+                 && input.len() >= 128
+                 && !input.is_ascii()
+diff --git a/matcher_rs/src/search/impact.rs b/matcher_rs/src/search/impact.rs
+new file mode 100644
+index 00000000..0ea9c835
+--- /dev/null
++++ b/matcher_rs/src/search/impact.rs
+@@ -0,0 +1,84 @@
++//! A negative three-byte probe certifies that normalization cannot
++//! contribute a character to this stable prefix dictionary.
++use super::simd;
++use std::ops::ControlFlow;
++
++pub(crate) struct Impact {
++    backend: simd::Backend,
++    tables: simd::Nibbles,
++    empty: bool,
++}
++
++impl Impact {
++    // The caller requires nonempty replacements, stable spellings and
++    // no transformed guards. A disjoint replacement resets all words.
++    pub(super) fn build(text: &str) -> Option<Box<Self>> {
++        // Keep the ordinary preflight on the narrower backends.
++        let backend = simd::Backend::detect().filter(|b| b.rows() >= 32)?;
++        let mut alphabet = vec![0u64; 1024];
++        for c in text.chars() {
++            *alphabet.get_mut(c as usize / 64)? |= 1 << (c as usize % 64);
++        }
++        let present = |c: char| {
++            alphabet
++                .get(c as usize / 64)
++                .is_some_and(|word| word & (1 << (c as usize % 64)) != 0)
++        };
++        let mut keys = Vec::new();
++        for (c, value) in crate::views::normalization_keys() {
++            if value.chars().any(present) {
++                // A four-byte source key may overmatch on its first three
++                // bytes. Shorter than three requires the ordinary preflight.
++                let mut buf = [0; 4];
++                keys.push(*c.encode_utf8(&mut buf).as_bytes().first_chunk::<3>()?);
++            }
++        }
++        // Reserve one bit per lead. Use spare bits on singleton pairs so
++        // that a rare key need not admit an entire 64-character region.
++        let leads = || keys.chunk_by(|a, b| a[0] == b[0]);
++        let mut next = leads().count();
++        let mut tables = [[[0; 16]; 2]; 3];
++        for (i, group) in leads().enumerate() {
++            let shared = 1u8.checked_shl(i as u32)?;
++            for pair in group.chunk_by(|a, b| a[1] == b[1]) {
++                let bit = if pair.len() == 1 && next < 8 {
++                    next += 1;
++                    1 << (next - 1)
++                } else {
++                    shared
++                };
++                for key in pair {
++                    for (row, &b) in tables.iter_mut().zip(key) {
++                        row[0][usize::from(b & 15)] |= bit;
++                        row[1][usize::from(b >> 4)] |= bit;
++                    }
++                }
++            }
++        }
++        Some(Box::new(Self {
++            backend,
++            tables,
++            empty: keys.is_empty(),
++        }))
++    }
++
++    pub(crate) fn clear(&self, text: &str) -> bool {
++        if self.empty {
++            return true;
++        }
++        if text.len() < 128 {
++            return false;
++        }
++        // The first possible key sends the entire source to projection.
++        // A partial scan cannot rule out a later key. Each admitted key
++        // has three bytes, so the final two starts cannot contribute.
++        let done = self
++            .backend
++            .scan(&self.tables, text.as_bytes(), |_, _| ControlFlow::Break(()));
++        matches!(done, ControlFlow::Continue(end) if end == text.len() - 2)
++    }
++}
++
++#[cfg(test)]
++#[path = "../../tests/unit/search/impact.rs"]
++mod tests;
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 0ea3dd06..cb6db848 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -10,6 +10,7 @@ mod dense;
+ mod double_array;
+ mod filter;
+ mod first;
++mod impact;
+ mod lanes;
+ mod literal;
+ mod pair;
+@@ -54,6 +55,7 @@ pub(crate) enum Index {
+ }
+ 
+ pub(crate) struct InStartOrder {
++    pub(crate) impact: Option<Box<impact::Impact>>,
+     index: Box<PrefixIndex>,
+     skip: Option<Box<pair::PairFilter>>,
+     text: String,
+@@ -140,7 +142,7 @@ impl Index {
+ 
+     // Prefix probes preserve end order for each individual spelling,
+     // which suffices when different spellings cannot share a counter.
+-    pub(crate) fn independent_prefix(words: &[&str]) -> Option<Self> {
++    pub(crate) fn independent_prefix(words: &[&str], stable_normalization: bool) -> Option<Self> {
+         let index = PrefixIndex::build(words)?;
+         // PrefixIndex caps both cardinality and individual lengths.
+         let mut text = String::with_capacity(words.iter().map(|s| s.len()).sum());
+@@ -153,7 +155,13 @@ impl Index {
+                 text.len() as u32
+             })
+             .collect();
++        let impact = if stable_normalization {
++            impact::Impact::build(&text)
++        } else {
++            None
++        };
+         Some(Self::Prefix(Box::new(InStartOrder {
++            impact,
+             skip: if index.filters_starts() {
+                 None
+             } else {
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 0a658a83..796983e3 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -193,6 +193,21 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+     changed_suffix(text, bits).is_some()
+ }
+ 
++// Iterate occupied normalization pages in scalar order. The membership
++// filter in the prefix index only needs to visit these keys at build time.
++pub(crate) fn normalization_keys() -> impl Iterator<Item = (char, &'static str)> {
++    NORMALIZE
++        .top
++        .iter()
++        .enumerate()
++        .filter(|&(_, page)| *page != [0; 2])
++        .flat_map(|(page, _)| page * 256..page * 256 + 256)
++        .filter_map(|code| {
++            let ch = char::from_u32(code as u32)?;
++            Some((ch, NORMALIZE.lookup(ch)?))
++        })
++}
++
+ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+     let text = untested(text, bits);
+     let mut rest = text;
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index 237c4c70..470bdd92 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -62,7 +62,7 @@ pub(crate) use mapping::{
+     VARIANT_PRESERVES_ASCII_RUNS, delete_covers, deleted_marks, emoji_deletion, emoji_inert,
+     romanization_preserves,
+ };
+-pub(crate) use mapping::{may_change, required::Required};
++pub(crate) use mapping::{may_change, normalization_keys, required::Required};
+ mod pipeline;
+ mod prefix;
+ mod projection;

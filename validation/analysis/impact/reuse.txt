@@ -1,0 +1,16 @@
+ja-medium-head128 {'rows': 217, 'short_positive': 0, 'scanned': 90, 'bytes': 89935, 'possible': 0, 'positive': 0}
+ja-medium-head2048 {'rows': 217, 'short_positive': 0, 'scanned': 90, 'bytes': 89935, 'possible': 0, 'positive': 0}
+ja-medium-head512 {'rows': 217, 'short_positive': 0, 'scanned': 90, 'bytes': 89935, 'possible': 0, 'positive': 0}
+ja-medium-tail128 {'rows': 217, 'short_positive': 0, 'scanned': 90, 'bytes': 89935, 'possible': 0, 'positive': 0}
+ja-medium-tail2048 {'rows': 217, 'short_positive': 0, 'scanned': 90, 'bytes': 89935, 'possible': 0, 'positive': 0}
+ja-medium-tail512 {'rows': 217, 'short_positive': 0, 'scanned': 90, 'bytes': 89935, 'possible': 0, 'positive': 0}
+ko-medium-head128 {'rows': 223, 'short_positive': 0, 'scanned': 96, 'bytes': 116650, 'possible': 0, 'positive': 0}
+ko-medium-head512 {'rows': 223, 'short_positive': 0, 'scanned': 96, 'bytes': 116650, 'possible': 0, 'positive': 0}
+ko-medium-tail128 {'rows': 223, 'short_positive': 0, 'scanned': 96, 'bytes': 116650, 'possible': 0, 'positive': 0}
+zh-medium-head128 {'rows': 215, 'short_positive': 0, 'scanned': 88, 'bytes': 80911, 'possible': 0, 'positive': 0}
+zh-medium-head2048 {'rows': 215, 'short_positive': 0, 'scanned': 88, 'bytes': 80911, 'possible': 0, 'positive': 0}
+zh-medium-head512 {'rows': 215, 'short_positive': 0, 'scanned': 88, 'bytes': 80911, 'possible': 0, 'positive': 0}
+zh-medium-tail128 {'rows': 215, 'short_positive': 0, 'scanned': 88, 'bytes': 80911, 'possible': 0, 'positive': 0}
+zh-medium-tail2048 {'rows': 215, 'short_positive': 0, 'scanned': 88, 'bytes': 80911, 'possible': 0, 'positive': 0}
+zh-medium-tail512 {'rows': 215, 'short_positive': 0, 'scanned': 88, 'bytes': 80911, 'possible': 0, 'positive': 0}
+total {'rows': 3261, 'short_positive': 0, 'scanned': 1356, 'bytes': 1375026, 'possible': 0, 'positive': 0}

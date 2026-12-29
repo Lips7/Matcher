@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+root=/workspace/scratch/ongoing
+cd "$root/thirteenth"
+dest=package/validation
+src=../fifteenth/costs
+mkdir -p "$dest/costs"
+cp "$src"/{weights.tsv,score.py,weights.py,impacts.txt,translation.txt} "$dest/costs"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+for d in packets recheck;do
+ until test -e "$d/all.done";do sleep 20;done
+ if [[ "$d" == packets ]];then
+    python3 packet-costs.py >packet-costs.txt
+    cp packet-costs.{py,txt} "$dest"
+    names="batch13 batchbudget13"
+ else names="reuse13";fi
+ python3 "$src/score.py" "$d" $names >"$src/$d.txt.new"
+ mv "$src/$d.txt.new" "$src/$d.txt"
+ cp "$src/$d.txt" "$dest/costs/"
+ echo "$d done"
+done
+cp after-plans "$dest/analysis/"
+bash make-archive
+cd "$dest"
+find . -type f ! -name ARCHIVE.sha256 -print0|LC_ALL=C sort -z|xargs -0 sha256sum >ARCHIVE.sha256
+python3 verify.py

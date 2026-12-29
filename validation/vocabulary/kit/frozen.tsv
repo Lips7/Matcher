@@ -1,0 +1,15 @@
+field	value
+panel_id	vocabulary-rare-v1
+source_panels	books-fr,books-de,books-es
+source_partition	reuse fixed first 35 percent unique cleaned paragraphs for terms; verify full sha against eleventh source-audit.tsv
+query_documents	reuse pinned eleventh short/medium/long 12-document windows byte-for-byte
+vocabulary_population	alphabetic source tokens with UTF-8 length at least 4 bytes
+term_frequency_selection	training-paragraph document frequency exactly 1; sort by token frequency ascending, UTF-8 byte length descending, stable SHA-256 tie break
+selection_independence	term ranking uses training paragraphs only; no rule/document hit or proof filter
+scope_assignment	even rule IDs raw; odd rule IDs normalized and stable under pinned NORMALIZE.txt
+rule_mix	per dictionary: half guarded, half unguarded, half positive &, half negative ~
+dictionary_sizes	24,128,512 rules per language and length
+lengths	short,medium,long fixed source windows from eleventh
+contracts	is_match,find,match_ids_into,find_all_into,batch_is_match,batch_find,batch_match_ids,batch_find_all
+batch_balance	72 selectors per language panel; same 12-document window set for all three dictionary sizes
+proof_policy	compute reference digests only after frozen selection; never change selector based on proof or hit rate

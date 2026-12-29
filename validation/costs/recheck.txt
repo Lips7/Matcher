@@ -1,0 +1,17 @@
+worker scope mode n cpu_fixed wall_fixed worst_drop best_drop worst_omitted largest_cell_share
+reuse13 all single 1548 -0.98% +7.52% +0.33% -1.42% natural-cjk 1.09%
+reuse13 short single 516 +1.75% +10.44% +1.94% +1.36% novel-s 1.07%
+reuse13 medium single 516 -0.66% +8.83% +0.46% -2.04% natural-cjk 1.16%
+reuse13 long single 516 -1.10% +7.25% +0.27% -1.60% natural-cjk 1.28%
+reuse13 short_medium single 1032 -0.31% +9.07% +0.64% -1.51% natural-cjk 0.99%
+reuse13 complete single 774 -0.72% +8.86% +0.44% -1.20% natural-cjk 1.41%
+reuse13 witness single 387 -4.12% -3.19% -0.25% -6.46% natural-cjk 3.80%
+reuse13 other_than_case single 1152 -1.95% +2.82% +0.10% -3.57% natural-cjk 1.74%
+reuse13 all batch 1548 -0.63% +6.26% +0.67% -1.24% natural-cjk 1.06%
+reuse13 short batch 516 +1.45% +14.63% +1.68% +0.81% novel-hold-b 0.92%
+reuse13 medium batch 516 -0.72% +6.16% +0.34% -1.51% natural-cjk 1.09%
+reuse13 long batch 516 -0.66% +6.08% +0.70% -1.31% natural-cjk 1.24%
+reuse13 short_medium batch 1032 -0.43% +7.30% +0.49% -1.19% natural-cjk 0.94%
+reuse13 complete batch 774 -0.34% +6.37% +0.84% -0.99% natural-cjk 1.36%
+reuse13 witness batch 387 -3.33% +4.04% +0.78% -5.01% natural-cjk 3.68%
+reuse13 other_than_case batch 1152 -1.72% +4.27% +0.22% -3.22% natural-cjk 1.65%

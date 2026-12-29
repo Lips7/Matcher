@@ -1,0 +1,17 @@
+Read-only kit verification
+
+- The three pinned book files and normalization map match source-pins.tsv.
+- The prepared index has exactly 27 headerless rows, without an external/ prefix; each resolves to one .rules and one .docs file.
+- There are 216 registered cells: 72 per books-fr/books-de/books-es plan; every case has 12 docs and exactly eight API contracts.
+- There are 108 document fragments (12 each per book/size). Their sanitized-stream byte intervals are pairwise disjoint within each book; the split table records first 35% training paragraphs and remaining document paragraphs with hashes.
+- All odd-index terms are stable under the pinned normalization map. Both scopes have guarded/unguarded rules and both & and ~ operators. The dictionary census agrees with the rules files, including short, non-ASCII and case-changing operand counts.
+- All 27 case-level result digests, rule digests and proofs match tenth/package/validation/held/source/reference.py check_case. Each proof is registered for all eight API cells with 12 units per pass.
+- A second complete generation to a separate output directory yielded byte-identical generated.sha256 and expected.tsv. No benchmark worker or timer was run.
+
+Command used for the independent reference comparison:
+
+PYTHONPATH=/workspace/scratch/ongoing/tenth/package/validation/held/source python3 <read-only verification script>
+
+Generator replay command:
+
+python3 /workspace/scratch/ongoing/eleventh/books/kit/generate.py --sources /workspace/scratch/ongoing/eleventh/books/texts --out /workspace/scratch/ongoing/eleventh/books/prepared --repo /workspace/Matcher

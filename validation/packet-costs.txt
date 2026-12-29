@@ -1,0 +1,46 @@
+batch13
+main 84 eligible dictionaries
+main all complete   batch   84  168  -0.16%  +1.77%  +3.05%  +7.24%  +2.36%  +5.92%   1   0  4.7% external/de-medium-mixed
+main all ids        batch   84   84  -1.18%  -0.38%  +1.81%  +0.14%  +1.12%  -0.50%   1   0  5.1% external/de-medium-mixed
+main all positions  batch   84   84  +0.87%  +3.96%  +4.35% +16.44%  +3.65% +14.19%   0   0  4.2% external/de-medium-mixed
+main all untouched  batch   84  168  -4.30% -12.35%  -0.97%  -7.29%  -1.80%  -8.89%   7   1  3.6% external/de-medium-mixed
+main all all        batch   84  336  -2.25%  -5.55%  +1.25%  +0.85%  +0.48%  -0.71%   8   1  4.2% external/de-medium-mixed
+main short complete batch   42   84  -4.68%  -7.42%  -3.11%  -4.82%  -3.11%  -4.82%   1   0  4.0% external/de-short-mixed
+main short ids      batch   42   42  -6.21%  -8.73%  -4.46%  -5.74%  -4.46%  -5.74%   1   0  4.1% external/de-short-mixed
+main short positions batch   42   42  -3.11%  -6.09%  -1.76%  -3.68%  -1.76%  -3.68%   0   0  3.9% external/nl-short-mixed
+main short untouched batch   42   84  -8.78% -20.57%  -7.39% -18.84%  -7.39% -18.84%   7   0  4.6% external/de-short-choices
+main short all      batch   42  168  -6.75% -14.25%  -5.20% -11.90%  -5.20% -11.90%   8   0  4.1% external/de-short-choices
+main medium complete batch   42   84  +4.57% +11.86%  +4.42%  +9.86%  +4.42%  +9.86%   0   0  5.7% external/de-medium-mixed
+main medium ids     batch   42   42  +4.12%  +8.74%  +3.18%  +1.38%  +3.18%  +1.38%   0   0  6.2% external/de-medium-mixed
+main medium positions batch   42   42  +5.02% +15.08%  +5.73% +20.92%  +5.73% +20.92%   0   0  5.2% external/de-medium-mixed
+main medium untouched batch   42   84  +0.40%  -3.27%  +0.78%  -3.82%  +0.78%  -3.82%   0   1  4.6% external/de-medium-mixed
+main medium all     batch   42  168  +2.46%  +4.03%  +2.83%  +4.06%  +2.83%  +4.06%   0   1  5.2% external/de-medium-mixed
+held 9 eligible dictionaries
+held all complete   batch    9   18  -1.52%  +4.78%  +8.62% +17.96%  +8.62% +17.96%   0   1 26.6% external/held-vim-mix128
+held all ids        batch    9    9  -2.94%  -4.50%  +7.73% +31.92%  +7.73% +31.92%   0   1 28.8% external/held-vim-mix128
+held all positions  batch    9    9  -0.09% +14.98%  +9.34%  +8.15%  +9.34%  +8.15%   0   0 28.6% external/held-vim-mix64
+held all untouched  batch    9   18  -7.02% -20.84%  -0.70% -17.46%  -0.70% -17.46%   2   0 25.4% external/held-vim-mix128
+held all all        batch    9   36  -4.31%  -8.92%  +4.25%  +2.46%  +4.25%  +2.46%   2   1 26.0% external/held-vim-mix128
+batchbudget13
+main 84 eligible dictionaries
+main all complete   batch   84  168  +0.59%  +2.81%  +4.04%  +7.04%  +3.19%  +5.48%   0   0  6.2% external/es-medium-choices
+main all ids        batch   84   84  +0.45%  +1.77%  +5.51%  +9.61%  +4.25%  +6.94%   0   0  5.0% external/de-medium-mixed
+main all positions  batch   84   84  +0.73%  +3.85%  +2.72%  +5.04%  +2.21%  +4.31%   0   0  9.5% external/es-medium-choices
+main all untouched  batch   84  168  -3.64% -10.14%  +0.17%  +1.08%  -0.96%  -3.16%   6   0  3.5% external/nl-medium-choices
+main all all        batch   84  336  -1.55%  -3.88%  +2.31%  +4.11%  +1.31%  +1.15%   6   0  4.6% external/es-medium-choices
+main short complete batch   42   84  -5.23%  -6.85%  -3.77%  -6.61%  -3.77%  -6.61%   0   0  4.3% external/sv-short-mixed
+main short ids      batch   42   42  -6.80% -10.12%  -5.24% -10.69%  -5.24% -10.69%   0   0  4.8% external/nl-short-mixed
+main short positions batch   42   42  -3.63%  -3.46%  -2.25%  -2.31%  -2.25%  -2.31%   0   0  4.8% external/de-short-mixed
+main short untouched batch   42   84  -9.18% -24.56%  -8.52% -26.78%  -8.52% -26.78%   5   0  4.2% external/de-short-exceptions
+main short all      batch   42  168  -7.23% -16.17%  -6.13% -18.18%  -6.13% -18.18%   5   0  4.0% external/sv-short-mixed
+main medium complete batch   42   84  +6.76% +13.46%  +5.74% +10.15%  +5.74% +10.15%   0   0  7.5% external/es-medium-choices
+main medium ids     batch   42   42  +8.26% +15.24%  +8.04% +15.25%  +8.04% +15.25%   0   0  6.2% external/de-medium-mixed
+main medium positions batch   42   42  +5.28% +11.71%  +3.71%  +6.45%  +3.71%  +6.45%   0   0 11.3% external/es-medium-choices
+main medium untouched batch   42   84  +2.24%  +7.04%  +2.56% +10.81%  +2.56% +10.81%   1   0  4.4% external/nl-medium-choices
+main medium all     batch   42  168  +4.47% +10.20%  +4.35% +10.46%  +4.35% +10.46%   1   0  5.7% external/es-medium-choices
+held 9 eligible dictionaries
+held all complete   batch    9   18  -1.99% +11.36% +10.39% +64.45% +10.39% +64.45%   0   1 33.5% external/held-vim-mix128
+held all ids        batch    9    9  -3.20%  -3.11% +11.77% +37.23% +11.77% +37.23%   0   0 29.2% external/held-vim-mix128
+held all positions  batch    9    9  -0.76% +27.98%  +9.28% +94.13%  +9.28% +94.13%   0   1 37.1% external/held-vim-mix128
+held all untouched  batch    9   18  -5.95% -13.16%  +2.22%  +8.39%  +2.22%  +8.39%   2   0 27.2% external/held-vim-mix128
+held all all        batch    9   36  -3.99%  -1.66%  +6.67% +36.78%  +6.67% +36.78%   2   1 30.6% external/held-vim-mix128

@@ -1,0 +1,20 @@
+all long {'rows': 396, 'bytes': 1718568, 'active': 396, 'active_bytes': 1718568, 'changed': 6, 'lead_skip': 24}
+all medium {'rows': 1350, 'bytes': 632844}
+all short {'rows': 2076, 'bytes': 163932}
+ar long {'rows': 144, 'bytes': 648810, 'active': 144, 'active_bytes': 648810, 'changed': 6, 'lead_skip': 24}
+ar medium {'rows': 450, 'bytes': 261702}
+ar short {'rows': 552, 'bytes': 37824}
+he long {'rows': 108, 'bytes': 453948, 'active': 108, 'active_bytes': 453948}
+he medium {'rows': 450, 'bytes': 174732}
+he short {'rows': 762, 'bytes': 58662}
+hi long {'rows': 144, 'bytes': 615810, 'active': 144, 'active_bytes': 615810}
+hi medium {'rows': 450, 'bytes': 196410}
+hi short {'rows': 762, 'bytes': 67446}
+Affected natural dictionaries 18
+all 36 of 774 unit share 16.11% byte weighted 16.11%
+all long 36 of 258 unit share 18.19% byte weighted 18.19%
+natural 36 of 288 unit share 41.42% byte weighted 41.42%
+natural long 36 of 96 unit share 45.45% byte weighted 45.45%
+natural other long 36 of 60 unit share 59.54% byte weighted 59.54%
+natural other long IDs 18 of 30 unit share 58.06% byte weighted 58.06%
+natural other long positions 18 of 30 unit share 60.93% byte weighted 60.93%

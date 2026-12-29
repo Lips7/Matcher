@@ -1,0 +1,20 @@
+up fresh-eval +13.10% +90.93% external/en-short-mixed-small/match_ids_into
+
+fresh-eval                       fix APIs      CPU     wall  low high
+batch                              6   18   -1.48%   +7.20%    0    0
+batch batch_find                   6    6   -2.40%   +2.16%    0    0
+batch batch_find_all               6    6   -0.37%  +12.82%    0    0
+batch batch_match_ids              6    6   -1.64%   +6.88%    0    0
+batch family mixed                 3    9   +0.88%  +23.03%    0    0
+batch family mixed-small           3    9   -3.78%   -6.59%    0    0
+batch length long                  6   18   -1.48%   +7.20%    0    0
+single                            18   72   +0.79%   +8.51%    0    1
+single family mixed                9   36   -0.72%   +5.28%    0    0
+single family mixed-small          9   36   +2.33%  +11.83%    0    1
+single find                       18   18   +0.34%   +9.22%    0    0
+single find_all_into              18   18   -0.36%   +8.12%    0    0
+single is_match                   18   18   +2.29%  +14.48%    0    0
+single length long                 6   24   +1.58%   +5.20%    0    0
+single length medium               6   24   -0.09%  +18.83%    0    0
+single length short                6   24   +0.90%   +2.20%    0    1
+single match_ids_into             18   18   +0.92%   +2.54%    0    1

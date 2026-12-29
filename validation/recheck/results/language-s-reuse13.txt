@@ -1,0 +1,13 @@
+up language-s +14.84% +94.17% external/bg-medium-rank512n1024/find
+
+language-s                       fix APIs      CPU     wall  low high
+single                            18   72   +1.81%   +3.54%    0    1
+single family rank0n192            9   36   +2.08%   +8.11%    0    0
+single family rank512n1024         9   36   +1.54%   -0.83%    0    1
+single find                       18   18   +1.44%   +5.12%    0    1
+single find_all_into              18   18   +3.23%   +6.08%    0    0
+single is_match                   18   18   +1.38%   -1.94%    0    0
+single length long                 6   24   +0.50%   -5.08%    0    0
+single length medium               6   24   +2.18%  +11.86%    0    1
+single length short                6   24   +2.75%   +4.54%    0    0
+single match_ids_into             18   18   +1.18%   +5.12%    0    0

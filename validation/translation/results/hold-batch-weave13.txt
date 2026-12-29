@@ -1,0 +1,15 @@
+up hold-batch +15.11% +77.85% external/pt-short-mixed/batch_match_ids
+up hold-batch +26.07% +63.02% external/pt-short-mixed-small/batch_match_ids
+up hold-batch +28.42% +145.60% external/ro-short-mixed-small/batch_is_match
+
+hold-batch                       fix APIs      CPU     wall  low high
+batch                             18   72   +5.64%  +14.15%    0    3
+batch batch_find                  18   18   +3.25%  +13.42%    0    0
+batch batch_find_all              18   18   +5.41%   +9.18%    0    0
+batch batch_is_match              18   18   +7.22%  +16.21%    0    1
+batch batch_match_ids             18   18   +6.71%  +17.97%    0    2
+batch family mixed                 9   36   +4.79%  +17.04%    0    1
+batch family mixed-small           9   36   +6.49%  +11.32%    0    2
+batch length long                  6   24   +2.63%  +11.11%    0    0
+batch length medium                6   24   -0.27%   +1.09%    0    0
+batch length short                 6   24  +15.18%  +32.41%    0    3

@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;P=$O/main;R=$O/thirteenth
+cd "$R";v=reuse13
+until grep -q 'test result: ok.' "$v-test.log";do
+ if grep -q '^error\|FAILED' "$v-test.log"; then exit 1;fi
+ sleep 15
+done
+git -C /workspace/Matcher worktree add -q --detach "$P/$v" 0cdf6f4f
+git -C "$P/$v" apply "$R/$v-all.patch"
+git -C "$P/$v" add -N matcher_rs
+git -C "$P/$v" diff -- matcher_rs |cmp - "$v-all.patch"
+nice -n7 bash "$P/build" "$v" gap-target
+git -C "$P/$v" diff -- matcher_rs/src matcher_rs/tests|cmp - "$v-all.patch"

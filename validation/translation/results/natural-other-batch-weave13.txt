@@ -1,0 +1,17 @@
+up natural-other-batch +50.77% +143.78% external/ar-medium-tail128/batch_is_match
+
+natural-other-batch              fix APIs      CPU     wall  low high
+batch                             90  360   -0.77%   -3.78%    2    1
+batch batch_find                  90   90   -1.36%   -6.23%    1    0
+batch batch_find_all              90   90   -1.52%   -7.88%    0    0
+batch batch_is_match              90   90   +1.76%   +1.71%    0    1
+batch batch_match_ids             90   90   -1.92%   -2.44%    1    0
+batch family head128              15   60   +0.53%   +3.83%    0    0
+batch family head2048             15   60   -0.11%   -1.92%    1    0
+batch family head512              15   60   -0.88%   -4.74%    0    0
+batch family tail128              15   60   -0.51%   -1.06%    0    1
+batch family tail2048             15   60   -1.42%   -8.84%    1    0
+batch family tail512              15   60   -2.19%   -9.30%    0    0
+batch length long                 30  120   +1.00%   -1.99%    0    0
+batch length medium               30  120   -1.46%   -6.39%    1    1
+batch length short                30  120   -1.82%   -2.91%    1    0

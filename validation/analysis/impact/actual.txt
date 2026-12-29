@@ -1,0 +1,17 @@
+normalized source pages 64 active page slots 16384
+ja long {'rows': 90, 'bytes': 376092, 'chars': 130920, 'blocks16': 23532, 'possible16': 0, 'laden16': 0, 'blocks32': 11790, 'possible32': 1036, 'laden32': 940, 'blocks64': 5910, 'possible64': 0, 'laden64': 0}
+ja medium {'rows': 450, 'bytes': 163518, 'chars': 56610, 'blocks16': 10368, 'possible16': 0, 'laden16': 0, 'blocks32': 5280, 'possible32': 451, 'laden32': 409, 'blocks64': 2724, 'possible64': 0, 'laden64': 0}
+ja total {'rows': 540, 'bytes': 539610, 'chars': 187530, 'blocks16': 33900, 'possible16': 0, 'laden16': 0, 'blocks32': 17070, 'possible32': 1487, 'laden32': 1349, 'blocks64': 8634, 'possible64': 0, 'laden64': 0}
+ko long {'rows': 63, 'bytes': 263004, 'chars': 109575, 'blocks16': 16458, 'possible16': 0, 'laden16': 0, 'blocks32': 8244, 'possible32': 0, 'laden32': 0, 'blocks64': 4143, 'possible64': 0, 'laden64': 0}
+ko medium {'rows': 225, 'bytes': 86946, 'chars': 36186, 'blocks16': 5505, 'possible16': 0, 'laden16': 0, 'blocks32': 2814, 'possible32': 0, 'laden32': 0, 'blocks64': 1452, 'possible64': 0, 'laden64': 0}
+ko total {'rows': 288, 'bytes': 349950, 'chars': 145761, 'blocks16': 21963, 'possible16': 0, 'laden16': 0, 'blocks32': 11058, 'possible32': 0, 'laden32': 0, 'blocks64': 5595, 'possible64': 0, 'laden64': 0}
+total long {'rows': 231, 'bytes': 962790, 'chars': 357009, 'blocks16': 60252, 'possible16': 0, 'laden16': 0, 'blocks32': 30180, 'possible32': 1042, 'laden32': 946, 'blocks64': 15141, 'possible64': 0, 'laden64': 0}
+total medium {'rows': 1125, 'bytes': 412236, 'chars': 151068, 'blocks16': 26121, 'possible16': 0, 'laden16': 0, 'blocks32': 13320, 'possible32': 454, 'laden32': 412, 'blocks64': 6906, 'possible64': 0, 'laden64': 0}
+total total {'rows': 1356, 'bytes': 1375026, 'chars': 508077, 'blocks16': 86373, 'possible16': 0, 'laden16': 0, 'blocks32': 43500, 'possible32': 1496, 'laden32': 1358, 'blocks64': 22047, 'possible64': 0, 'laden64': 0}
+zh long {'rows': 78, 'bytes': 323694, 'chars': 116514, 'blocks16': 20262, 'possible16': 0, 'laden16': 0, 'blocks32': 10146, 'possible32': 6, 'laden32': 6, 'blocks64': 5088, 'possible64': 0, 'laden64': 0}
+zh medium {'rows': 450, 'bytes': 161772, 'chars': 58272, 'blocks16': 10248, 'possible16': 0, 'laden16': 0, 'blocks32': 5226, 'possible32': 3, 'laden32': 3, 'blocks64': 2730, 'possible64': 0, 'laden64': 0}
+zh total {'rows': 528, 'bytes': 485466, 'chars': 174786, 'blocks16': 30510, 'possible16': 0, 'laden16': 0, 'blocks32': 15372, 'possible32': 9, 'laden32': 9, 'blocks64': 7818, 'possible64': 0, 'laden64': 0}
+natural-cjk full 60 of 108 cost % 70.12
+natural-cjk all 120 of 216 cost % 70.41
+natural-cjk-batch full 60 of 108 cost % 71.19
+natural-cjk-batch all 120 of 216 cost % 72.29

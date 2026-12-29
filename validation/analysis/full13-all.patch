@@ -1,0 +1,160 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..6ddda5f2 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -291,7 +291,7 @@ impl Compiled {
+     }
+ 
+     #[inline(never)]
+-    fn scan_normalized(
++    fn scan_normalized<const RETIRE: bool>(
+         &self,
+         index: &crate::search::Normalized,
+         group: &Group,
+@@ -303,6 +303,12 @@ impl Compiled {
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+         index.scan(&group.index, text, |pattern, span| {
++            if RETIRE && scratch.patterns.contains(pattern) {
++                return ControlFlow::Continue(());
++            }
++            // As in the projected tail, every subscriber must prove its
++            // own spelling, boundary and threshold on this occurrence.
++            let mut complete = RETIRE;
+             for target in &*group.targets[pattern] {
+                 if target.scope == Scope::Raw {
+                     // With stable labels every participating scalar is
+@@ -312,19 +318,27 @@ impl Compiled {
+                         || (target.guard != UNCONDITIONAL
+                             && target.guard & boundary::class(text, &span) == 0)
+                     {
++                        complete = false;
+                         continue;
+                     }
+                 } else if target.guard != UNCONDITIONAL
+                     && target.guard & boundary::normalized_class(text, &span) == 0
+                 {
++                    complete = false;
+                     continue;
+                 }
+                 if positions {
+-                    scratch.record_position(target, &span);
++                    let crossed = scratch.record_position(target, &span);
++                    complete &= target.threshold == 1 || crossed;
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
++                } else {
++                    complete = false;
+                 }
+             }
++            if complete {
++                scratch.patterns.mark_growing(pattern);
++            }
+             ControlFlow::Continue(())
+         })
+     }
+@@ -352,8 +366,12 @@ impl Compiled {
+         scratch.positions.clear();
+         scratch.begin_terms(0);
+         let mut source_base = 0;
++        if RETIRE {
++            // Stable labels and the projected tail share pattern ordinals.
++            scratch.patterns.begin(0);
++        }
+         // Keep the interleaved byte DFA for complete blocks.
+-        if (REMAPPED || (!prefix && !RETIRE))
++        if !prefix
+             && let Some(index) = &group.normalized
+             && (witness
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
+@@ -367,7 +385,12 @@ impl Compiled {
+                     return ControlFlow::Continue(true);
+                 }
+             }
+-            let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
++            let cut = if RETIRE && !REMAPPED {
++                self.scan_normalized::<true>(index, group, text, scratch, goal)?
++            } else {
++                self.scan_normalized::<false>(index, group, text, scratch, goal)?
++            };
++            let Some(cut) = cut else {
+                 scratch.finish_positions();
+                 return ControlFlow::Continue(true);
+             };
+@@ -379,9 +402,6 @@ impl Compiled {
+             tail = &text[source_base..];
+             consumed = cut - source_base;
+         }
+-        if RETIRE {
+-            scratch.patterns.begin(0);
+-        }
+         loop {
+             let input = if prefix {
+                 &tail[..tail.floor_char_boundary(size)]
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 35fdc83e..89349766 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1800,6 +1800,35 @@ fn stable_scalar_scan_preserves_both_scopes_across_projection() {
+             assert_eq!(checked_positions(&both, &text), expected, "{pad} {tail:?}");
+         }
+     }
++    // Complete scans retain proved spellings across a projection. A
++    // failed guard, pending count or later veto still needs evidence.
++    let block = crate::search::MIN_BLOCK_BYTES;
++    for width in [block - 1, block, block + 1, 2 * block] {
++        let texts: Vec<_> = [
++            "ж⼀ ж ж", // the normalized guard fails before succeeding
++            "жжж Я",   // pending veto wins in one scope
++            "жжжжж Ж", // overlapping counts and a retired doublet
++            "ж ж Ж",   // upper bound crossed only after projection
++            "社 ж㍿",  // shared count, projected suffix
++            "社 ж㊓",  // ж社 starts before the projected scalar
++            "α ж α𝛂",  // supplementary mapped alternative
++            "жжж",     // no projection
++            "",        // reset scratch after a dense row
++            "ж ж",     // previously retired patterns are live again
++        ]
++        .map(|sample| format!("{sample}{}", " ".repeat(width - sample.len())))
++        .into();
++        let inputs: Vec<_> = texts.iter().map(String::as_str).collect();
++        let batch = both.batch_find_all(&inputs);
++        for (text, mut row) in inputs.into_iter().zip(batch) {
++            let mut expected = exact.find_all(text);
++            expected.extend(folded.find_all(text));
++            expected.sort_by_key(|hit| hit.id);
++            row.sort_by_key(|hit| hit.id);
++            assert_eq!(row, expected, "{width}");
++            assert_eq!(checked_positions(&both, text), expected, "{width}");
++        }
++    }
+ }
+ 
+ #[test]
+@@ -1831,15 +1860,18 @@ fn stable_scalar_start_miss_still_checks_normalized_initials() {
+         ("ß", false, &[]),
+         ("𝛂𝛃", true, &[(2, 0, 8)]),
+     ] {
+-        assert_eq!(group.index.scalar_start(text), None);
+         assert_eq!(crate::views::may_change(text, check), changes);
+-        let hits = checked_positions(&matcher, text);
+-        assert!(
+-            hits.iter()
+-                .map(|h| (h.id, h.start, h.end))
+-                .eq(want.iter().copied()),
+-            "{text} {hits:?}"
+-        );
++        for pad in [0, crate::search::MIN_BLOCK_BYTES] {
++            let source = format!("{}{text}", " ".repeat(pad));
++            assert_eq!(group.index.scalar_start(&source), None);
++            let hits = checked_positions(&matcher, &source);
++            assert!(
++                hits.iter()
++                    .map(|h| (h.id, h.start, h.end))
++                    .eq(want.iter().map(|&(id, a, b)| (id, a + pad, b + pad))),
++                "{text} {hits:?}"
++            );
++        }
+     }
+     // A later original lead must not truncate an earlier mapped initial.
+     assert_eq!(group.index.scalar_start("𝛂α"), Some(4));

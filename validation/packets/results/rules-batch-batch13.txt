@@ -1,0 +1,15 @@
+up rules-batch +11.63% +127.45% external/de-medium-topics/batch_find
+
+rules-batch                      fix APIs      CPU     wall  low high
+batch                             72  288   -0.79%   -2.16%    4    1
+batch batch_find                  72   72   -4.12%  -12.78%    4    1
+batch batch_find_all              72   72   +0.69%   +1.09%    0    0
+batch batch_is_match              72   72   -0.14%   -1.41%    0    0
+batch batch_match_ids             72   72   +0.49%   +5.42%    0    0
+batch family choices              18   72   +0.38%   -2.01%    0    0
+batch family exceptions           18   72   -0.32%   +0.53%    3    0
+batch family localized            18   72   -2.01%   -6.44%    1    0
+batch family topics               18   72   -1.21%   -0.58%    0    1
+batch length long                 24   96   +0.10%   +4.31%    0    0
+batch length medium               24   96   +3.08%   +3.19%    0    1
+batch length short                24   96   -5.36%  -12.99%    4    0

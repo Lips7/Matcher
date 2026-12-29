@@ -1,0 +1,12 @@
+all all 60 774 6.47
+all ja 24 774 4.01
+all zh 24 774 1.81
+all ko 12 774 0.64
+natural all 60 288 16.63
+natural ja 24 288 10.31
+natural zh 24 288 4.67
+natural ko 12 288 1.65
+natural-cjk all 60 108 70.12
+natural-cjk ja 24 108 43.49
+natural-cjk zh 24 108 19.67
+natural-cjk ko 12 108 6.95

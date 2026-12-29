@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch
+. "$s/tool-env"
+cd "$(dirname "$0")"
+base=${1:-$s/ongoing/thirteenth/impact13}/matcher_rs
+export PINNED_NORMALIZE=$base/process_map/NORMALIZE.txt
+test -e "$PINNED_NORMALIZE"
+{
+ cat shim.rs
+ echo 'mod impact {'
+ sed '/^#\[cfg(test)\]/,$d' "$base/src/views/mapping/impact.rs"
+ echo 'mod tests {'
+ cat "$base/tests/unit/views/impact.rs"
+ echo '}}'
+} >kernel.rs
+sha256sum kernel.rs "$PINNED_NORMALIZE";rustc --version
+for t in x86 arm wasm-simd wasm-scalar;do
+  echo "$t"
+  case $t in
+  x86) args=();run=();;
+  arm) args=(--target aarch64-unknown-linux-musl -C linker=rust-lld);run=("$s/arm-tools/usr/bin/qemu-aarch64" -cpu max);;
+  wasm-*) feature=+simd128;if [[ "$t" == wasm-scalar ]];then feature=-simd128;fi
+  args=(--target wasm32-wasip1 -C target-feature="$feature");run=(node --no-warnings ./run-wasi-test.mjs);;
+  esac
+  rustc --edition 2024 -O --test kernel.rs "${args[@]}" -o "$t"
+  "${run[@]}" "./$t" --test-threads=1 >"$t.log"
+  grep -F '2 passed; 0 failed' "$t.log"
+done

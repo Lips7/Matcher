@@ -1,0 +1,50 @@
+maps 6432 outputs 4964 left 835 right 774 both 853 max 18
+language-band-size route raw transformed letters create destroy guards impact raw_unstable leads two_byte e3 coarse_pairs
+ar-medium-head128 leads 96 96 33 675 0 0 675 0 d9,ef,f0 15  6
+ar-medium-head2048 leads 1536 1536 39 714 0 0 714 0 d9,ef,f0 16  6
+ar-medium-head512 leads 384 384 39 712 0 0 712 0 d9,ef,f0 16  6
+ar-medium-tail128 leads 96 96 37 703 0 0 703 0 d9,ef,f0 15  6
+ar-medium-tail2048 leads 1536 1536 37 721 0 0 721 0 d9,ef,f0 15  6
+ar-medium-tail512 leads 384 384 37 718 0 0 718 0 d9,ef,f0 15  6
+el-medium-head128 dfa-unicode-1-95064 96 92 31 378 0 0 378 11 c2,cd,ce,cf,e1,e2,e3,f0 56 8f 18
+el-medium-head2048 leads 1536 1471 33 452 0 0 452 27 c2,cd,ce,cf,e1,e2,e3,f0 61 8e,8f 19
+el-medium-head512 dfa-unicode-1-443800 384 368 32 442 0 0 442 22 c2,cd,ce,cf,e1,e2,e3,f0 58 8f 19
+el-medium-tail128 dfa-unicode-1-219660 96 96 32 387 0 0 387 13 c2,cd,ce,cf,e1,e2,f0 56  17
+el-medium-tail2048 dfa-any-0-3221152 1536 1527 33 499 0 0 499 30 4c,c2,c4,c5,c7,cb,cd,ce,cf,e1,e2,e3,ef,f0 75 8b,8e,8f 27
+el-medium-tail512 leads 384 384 32 387 0 0 387 22 c2,cd,ce,cf,e1,e2,f0 56  17
+he-medium-head128 leads 96 96 25 37 0 0 37 0 e2,ef 3  2
+he-medium-head2048 leads 1536 1536 27 40 0 0 40 0 e2,ef 3  2
+he-medium-head512 leads 384 384 27 40 0 0 40 0 e2,ef 3  2
+he-medium-tail128 leads 96 96 26 40 0 0 40 0 e2,ef 3  2
+he-medium-tail2048 leads 1536 1536 27 40 0 0 40 0 e2,ef 3  2
+he-medium-tail512 leads 384 384 27 40 0 0 40 0 e2,ef 3  2
+hi-medium-head128 leads 96 96 44 4 0 0 4 0 e0 1  1
+hi-medium-head2048 leads 1536 1536 58 8 0 0 8 0 e0 1  1
+hi-medium-head512 leads 384 384 51 8 0 0 8 0 e0 1  1
+hi-medium-tail128 leads 96 96 48 6 0 0 6 0 e0 1  1
+hi-medium-tail2048 leads 1536 1536 59 8 0 0 8 0 e0 1  1
+hi-medium-tail512 leads 384 384 54 7 0 0 7 0 e0 1  1
+ja-medium-head128 prefix-1 96 96 118 93 0 0 93 0 e2,e3,ef,f0 19 86,89,8a,8b,8c,8d,8f 8
+ja-medium-head2048 prefix-0 1536 1536 944 490 0 0 490 0 e2,e3,ef,f0 25 80,83,86,89,8a,8b,8c,8d,8f 8
+ja-medium-head512 prefix-0 384 384 392 233 0 0 233 0 e2,e3,ef,f0 21 86,89,8a,8b,8c,8d,8f 8
+ja-medium-tail128 prefix-1 96 96 173 147 0 0 147 0 e2,e3,ef,f0 19 83,86,89,8a,8b,8c,8d 8
+ja-medium-tail2048 prefix-0 1536 1536 1061 548 0 0 548 0 e2,e3,ef,f0 25 83,86,89,8a,8b,8c,8d,8f 8
+ja-medium-tail512 prefix-0 384 384 476 303 0 0 303 0 e2,e3,ef,f0 22 83,86,89,8a,8b,8c,8d 8
+ko-medium-head128 prefix-1 96 96 112 12 0 0 12 0 e3 2 88,89 1
+ko-medium-head2048 dfa-any-0-2428384 1536 1536 534 188 0 0 188 2 45,49,4c,4d,cb,e1,e2,e3,ef,f0 23 88,89,8d,8e,8f 11
+ko-medium-head512 prefix-0 384 384 263 15 0 0 15 0 e3 2 88,89 1
+ko-medium-tail128 prefix-1 96 96 165 9 0 0 9 0 e3 1 89 1
+ko-medium-tail2048 dfa-any-0-3615216 1536 1536 609 431 0 0 431 10 41,43,44,47,48,4b,4c,50,52,53,c2,c3,c5,ca,cb,e1,e2,e3,ea,ef,f0 37 89,8d,8e,8f 24
+ko-medium-tail512 dfa-any-0-916368 384 384 352 100 0 0 100 2 4b,53,c3,c5,cb,e1,e2,e3,ea,ef,f0 19 89,8e 13
+ru-medium-head128 dfa-unicode-1-89216 96 92 30 82 0 0 82 6 d0,e1,ea,f0 34  8
+ru-medium-head2048 leads 1536 1463 33 91 0 0 91 26 d0,e1,ea,f0 37  8
+ru-medium-head512 dfa-unicode-1-379120 384 363 32 87 0 0 87 16 d0,e1,ea,f0 36  8
+ru-medium-tail128 dfa-unicode-1-189420 96 96 32 87 0 0 87 10 d0,e1,ea,f0 36  8
+ru-medium-tail2048 leads 1536 1526 36 130 0 0 130 29 45,c5,cd,d0,e1,e2,ea,ef,f0 51  14
+ru-medium-tail512 leads 384 382 33 91 0 0 91 18 d0,e1,ea,f0 37  8
+zh-medium-head128 prefix-1 96 96 151 90 0 0 90 0 e2,e3,ef,f0 16 86,89,8a,8d,8f 7
+zh-medium-head2048 prefix-0 1536 1536 1076 347 0 0 347 0 e2,e3,ef,f0 21 80,86,89,8a,8b,8d,8f 7
+zh-medium-head512 prefix-0 384 384 444 180 0 0 180 0 e2,e3,ef,f0 20 80,86,89,8a,8b,8d,8f 7
+zh-medium-tail128 prefix-1 96 96 176 69 0 0 69 0 e2,e3,ef,f0 15 86,89,8a,8d 7
+zh-medium-tail2048 prefix-0 1536 1536 1304 374 0 0 374 0 e2,e3,ef,f0 21 80,86,89,8a,8b,8d,8f 7
+zh-medium-tail512 prefix-0 384 384 544 161 0 0 161 0 e2,e3,ef,f0 17 86,89,8a,8d 7

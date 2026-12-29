@@ -1,0 +1,13 @@
+up unseen +11.24% +161.32% external/uk-short-rank512n1024/is_match
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   -1.26%   +0.55%    0    1
+single family rank0n192           24   96   -0.01%   +6.29%    0    0
+single family rank512n1024        21   84   -2.67%   -5.63%    0    1
+single find                       45   45   -1.54%   -2.45%    0    0
+single find_all_into              45   45   -0.49%  +13.33%    0    0
+single is_match                   45   45   -1.65%   -5.43%    0    1
+single length long                15   60   -0.89%   +0.32%    0    0
+single length medium              15   60   -0.89%   -3.50%    0    0
+single length short               15   60   -1.99%   +5.02%    0    1
+single match_ids_into             45   45   -1.35%   -2.23%    0    0

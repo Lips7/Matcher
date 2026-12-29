@@ -1,0 +1,42 @@
+full13
+activated           single  18   54 -18.36% -30.76% -14.89% -26.46% -15.52% -27.04%  10   0 13.8% external/ar-long-head2048
+activated           batch   18   54 -16.71% -32.52% -13.47% -31.97% -13.97% -33.04%  11   0 15.1% external/ar-long-head2048
+unchanged           single  90  306  -0.96%  -2.19%  -0.41%  -6.42%  -1.07%  -8.20%   1   0 13.2% external/ru-long-head2048
+unchanged           batch   90  306  -1.50%  -0.74%  -1.19%  -1.13%  -1.46%  -2.09%   0   0 10.3% external/ru-long-head2048
+long alternative    single  12   48  -0.41%  -1.55%  +0.77%  -3.90%  +0.77%  -3.90%   0   0 20.1% external/ru-long-head2048
+long alternative    batch   12   48  -0.68%  -1.02%  -0.16%  +2.14%  -0.16%  +2.14%   0   0 16.6% external/ru-long-head2048
+witness             single  18   18  -2.57%  -3.67%  -2.54%  -9.30%  -2.53%  -9.89%   0   0 19.4% external/hi-long-tail128
+witness             batch   18   18  -3.38%  -1.39%  -4.03%  -7.68%  -4.25%  -8.93%   0   0 21.4% external/hi-long-tail128
+stable S/M          single  36  144  -1.31%  -4.10%  -4.33% -18.64%  -4.01% -17.63%   1   0 18.1% external/ar-medium-head2048
+stable S/M          batch   36  144  -1.43%  +0.99%  -2.90%  -2.75%  -2.76%  -2.21%   0   0 17.2% external/ar-medium-head2048
+ar                  single   6   18 -10.81% -15.17% -10.28% -17.00% -10.28% -17.00%   0   0 36.3% external/ar-long-head2048
+ar                  batch    6   18  -7.68% -11.97%  -5.89%  -6.26%  -5.89%  -6.26%   0   0 40.7% external/ar-long-head2048
+he                  single   6   18 -11.10% -24.74%  -7.09% -18.76%  -7.09% -18.76%   0   0 32.2% external/he-long-head2048
+he                  batch    6   18  -9.02% -13.91%  -7.45% -16.88%  -7.45% -16.88%   0   0 40.5% external/he-long-head2048
+hi                  single   6   18 -31.38% -48.00% -27.66% -45.66% -27.66% -45.66%  10   0 34.3% external/hi-long-head2048
+hi                  batch    6   18 -31.22% -59.45% -27.60% -57.46% -27.60% -57.46%  11   0 30.0% external/hi-long-head2048
+tail                single   9   27 -23.30% -36.30% -22.10% -35.20% -22.62% -35.56%   7   0 19.6% external/ar-long-tail2048
+tail                batch    9   27 -21.91% -40.78% -21.90% -46.71% -22.65% -48.43%   8   0 15.6% external/ar-long-tail2048
+head                single   9   27 -13.11% -24.73% -10.92% -21.40% -11.55% -22.00%   3   0 21.4% external/ar-long-head2048
+head                batch    9   27 -11.17% -23.11%  -9.27% -22.14%  -9.56% -22.55%   3   0 22.6% external/ar-long-head2048
+weave13
+activated           single  18   54  +1.87%  +2.04%  +1.05%  +8.02%  +1.15%  +7.34%   0   0 14.6% external/he-long-head2048
+activated           batch   18   54  +1.57%  -1.59%  +0.82%  -4.23%  +0.95%  -4.59%   0   0 14.4% external/ar-long-head2048
+unchanged           single  90  306  +0.49%  +3.41%  +0.16%  +2.41%  -0.25%  +1.78%   0   3  9.9% external/ru-long-head2048
+unchanged           batch   90  306  -0.37%  -3.11%  +0.35%  +2.94%  -0.28%  -1.33%   2   1 12.7% external/el-long-head2048
+long alternative    single  12   48  -0.19%  +7.74%  +0.25%  +2.41%  +0.25%  +2.41%   0   1 16.2% external/ru-long-head2048
+long alternative    batch   12   48  -0.86%  -4.25%  +0.58%  +8.26%  +0.58%  +8.26%   0   0 19.6% external/el-long-head2048
+witness             single  18   18  +3.78% +15.60%  +1.32%  +6.03%  +1.11%  +6.85%   0   2 20.3% external/hi-long-tail512
+witness             batch   18   18  +4.34%  +3.04%  +2.03%  +1.63%  +2.05%  +1.54%   0   0 24.5% external/hi-long-tail128
+stable S/M          single  36  144  +0.01%  -0.12%  -0.93%  -0.93%  -0.87%  +0.05%   0   0 17.6% external/ar-medium-head2048
+stable S/M          batch   36  144  -1.54%  -3.54%  -0.93%  -4.96%  -1.08%  -5.57%   1   1 19.5% external/ar-medium-head2048
+ar                  single   6   18  +3.33%  +1.47%  +1.42%  +1.45%  +1.42%  +1.45%   0   0 41.6% external/ar-long-head2048
+ar                  batch    6   18  +4.38%  -4.95%  +1.69%  -7.00%  +1.69%  -7.00%   0   0 37.1% external/ar-long-head2048
+he                  single   6   18  -0.04%  +2.55%  -0.11% +14.05%  -0.11% +14.05%   0   0 43.8% external/he-long-head2048
+he                  batch    6   18  -0.70%  +0.70%  -0.90%  +2.52%  -0.90%  +2.52%   0   0 38.7% external/he-long-head2048
+hi                  single   6   18  +2.36%  +2.09%  +1.86%  +6.40%  +1.86%  +6.40%   0   0 32.1% external/hi-long-head2048
+hi                  batch    6   18  +1.08%  -0.44%  +1.20%  -4.41%  +1.20%  -4.41%   0   0 29.1% external/hi-long-head2048
+tail                single   9   27  +2.25%  +2.79%  +3.14%  +5.92%  +3.44%  +4.38%   0   0 16.2% external/he-long-tail2048
+tail                batch    9   27  +1.53%  -6.86%  +3.12% -12.85%  +3.29% -13.68%   0   0 22.6% external/ar-long-tail2048
+head                single   9   27  +1.51%  +1.30%  +0.02%  +9.09%  +0.02%  +8.86%   0   0 21.8% external/he-long-head2048
+head                batch    9   27  +1.60%  +3.96%  -0.53%  +3.18%  -0.45%  +3.28%   0   0 22.9% external/ar-long-head2048

@@ -1,0 +1,17 @@
+worker scope mode n cpu_fixed wall_fixed worst_drop best_drop worst_omitted largest_cell_share
+impact13 all single 1548 -1.69% +2.13% -0.54% -2.30% natural-cjk 1.09%
+impact13 short single 516 +0.54% +4.97% +0.89% +0.40% novel-hold-s 1.07%
+impact13 medium single 516 -0.51% +4.37% +0.59% -1.06% natural-cjk 1.16%
+impact13 long single 516 -1.92% +1.73% -0.74% -2.57% natural-cjk 1.28%
+impact13 short_medium single 1032 -0.35% +4.46% +0.57% -0.83% natural-cjk 0.99%
+impact13 complete single 774 -1.39% +2.50% -0.39% -1.98% natural-cjk 1.41%
+impact13 witness single 387 -6.42% -9.35% -3.09% -8.29% natural-cjk 3.80%
+impact13 other_than_case single 1152 -2.76% -0.96% -0.99% -3.82% natural-cjk 1.74%
+impact13 all batch 1548 -1.73% +1.63% -0.51% -2.31% natural-cjk 1.06%
+impact13 short batch 516 +0.66% +5.39% +0.80% +0.42% novel-b 0.92%
+impact13 medium batch 516 -0.31% +5.20% +0.77% -1.02% natural-cjk 1.09%
+impact13 long batch 516 -2.00% +1.00% -0.73% -2.56% natural-cjk 1.24%
+impact13 short_medium batch 1032 -0.18% +5.22% +0.76% -0.76% natural-cjk 0.94%
+impact13 complete batch 774 -1.45% +1.88% -0.45% -1.99% natural-cjk 1.36%
+impact13 witness batch 387 -6.00% +3.54% -2.43% -8.35% natural-cjk 3.68%
+impact13 other_than_case batch 1152 -2.80% +1.34% -0.96% -3.61% natural-cjk 1.65%

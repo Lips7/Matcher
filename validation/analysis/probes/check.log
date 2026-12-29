@@ -1,0 +1,11 @@
+f80271420dd0efc1f376242965a797ff26082edf0ed196aa12393af9e0a29dcc  kernel.rs
+213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3  /workspace/scratch/ongoing/thirteenth/impact13/matcher_rs/process_map/NORMALIZE.txt
+rustc 1.101.0 (4fe83d837 2026-12-22)
+x86
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+arm
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.08s
+wasm-simd
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+wasm-scalar
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s

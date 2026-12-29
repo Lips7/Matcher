@@ -1,0 +1,13 @@
+up unseen-batch +12.86% +113.71% external/ta-long-rank0n192/batch_find
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   +1.54%   +1.02%    0    1
+batch batch_find                  45   45   +2.51%   -1.92%    0    1
+batch batch_find_all              45   45   +0.24%   +1.67%    0    0
+batch batch_is_match              45   45   +4.46%   +5.41%    0    0
+batch batch_match_ids             45   45   -0.97%   -0.91%    0    0
+batch family rank0n192            24   96   +1.47%   +0.95%    0    1
+batch family rank512n1024         21   84   +1.62%   +1.10%    0    0
+batch length long                 15   60   +1.98%   +1.34%    0    1
+batch length medium               15   60   +2.77%   +5.92%    0    0
+batch length short                15   60   -0.11%   -3.94%    0    0
