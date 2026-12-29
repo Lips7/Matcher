@@ -146,18 +146,99 @@ pub(crate) struct Quads {
     filter: FoldedPairs,
     heads: Box<[u16; SLOTS]>,
     entries: Vec<Entry>,
+    middle: Box<[u8]>,
     folded: bool,
 }
 
+struct Part {
+    key: u32,
+    mask: u32,
+}
+
+impl Part {
+    fn new(bytes: [u8; 4], folded: bool) -> Self {
+        // The only alternative to an ASCII letter is its other case.
+        // All punctuation and non-ASCII bytes retain every bit.
+        let mask = u32::from_le_bytes(bytes.map(|b| {
+            if folded && b.is_ascii_alphabetic() {
+                !0x20
+            } else {
+                0xff
+            }
+        }));
+        Self {
+            key: u32::from_le_bytes(bytes) & mask,
+            mask,
+        }
+    }
+
+    #[inline]
+    fn matches(&self, input: u32) -> bool {
+        input & self.mask == self.key
+    }
+}
+
 struct Entry {
-    word: Box<[u8]>,
+    first: Part,
+    last: Part,
+    offset: u16,
     next: u16,
+    len: u8,
+}
+
+impl Entry {
+    fn new(word: &[u8], folded: bool, next: u16, middle: &mut Vec<u8>) -> Option<Self> {
+        // At most 512 entries of at most 64 bytes. Only bytes outside
+        // the first and last four require storage in the shared pool.
+        let offset = u16::try_from(middle.len()).ok()?;
+        if word.len() > 8 {
+            middle.extend_from_slice(&word[4..word.len() - 4]);
+        }
+        Some(Self {
+            first: Part::new(*word.first_chunk()?, folded),
+            last: Part::new(*word.last_chunk()?, folded),
+            offset,
+            next,
+            len: u8::try_from(word.len()).ok()?,
+        })
+    }
+
+    #[inline]
+    fn matches(&self, head: u32, input: &[u8], middle: &[u8], folded: bool) -> bool {
+        if !self.first.matches(head) {
+            return false;
+        }
+        let n = usize::from(self.len);
+        if n == 4 {
+            return true;
+        }
+        let Some(prefix) = input.get(..n) else {
+            return false;
+        };
+        // Overlap is intentional for lengths 5 through 7. These tests
+        // are byte comparisons, so neither edge needs a UTF-8 boundary.
+        if !self
+            .last
+            .matches(u32::from_le_bytes(*prefix.last_chunk().unwrap()))
+        {
+            return false;
+        }
+        if n <= 8 {
+            return true;
+        }
+        let inner = &prefix[4..n - 4];
+        let expected = &middle[usize::from(self.offset)..][..inner.len()];
+        if folded {
+            inner.eq_ignore_ascii_case(expected)
+        } else {
+            inner == expected
+        }
+    }
 }
 
 #[inline]
-fn hash(bytes: &[u8]) -> usize {
-    let key = u32::from_le_bytes(*bytes.first_chunk().unwrap()) | 0x2020_2020;
-    (key.wrapping_mul(0x9e37_79b1) >> 20) as usize
+fn hash(head: u32) -> usize {
+    ((head | 0x2020_2020).wrapping_mul(0x9e37_79b1) >> 20) as usize
 }
 
 impl Quads {
@@ -179,16 +260,15 @@ impl Quads {
         let mut occupancy = [0u8; SLOTS];
         let mut heads = Box::new([0u16; SLOTS]);
         let mut entries = Vec::with_capacity(words.len());
+        let mut middle = Vec::new();
         for (id, &word) in words.iter().enumerate() {
-            let slot = hash(word.as_bytes());
+            let slot = hash(u32::from_le_bytes(*word.as_bytes().first_chunk()?));
             if occupancy[slot] >= 16 {
                 return None;
             }
             occupancy[slot] += 1;
-            entries.push(Entry {
-                next: std::mem::replace(&mut heads[slot], (id + 1) as u16),
-                word: word.as_bytes().into(),
-            });
+            let next = std::mem::replace(&mut heads[slot], (id + 1) as u16);
+            entries.push(Entry::new(word.as_bytes(), folded, next, &mut middle)?);
         }
         Some(Box::new(Self {
             backend,
@@ -200,6 +280,7 @@ impl Quads {
             )),
             heads,
             entries,
+            middle: middle.into_boxed_slice(),
             folded,
         }))
     }
@@ -222,20 +303,13 @@ impl Quads {
         let bytes = text.as_bytes();
         let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
             let rest = &bytes[at..];
-            let mut n = self.heads[hash(rest)];
+            let head = u32::from_le_bytes(*rest.first_chunk().unwrap());
+            let mut n = self.heads[hash(head)];
             while n != 0 {
                 let id = usize::from(n - 1);
                 let entry = &self.entries[id];
-                let word = &*entry.word;
-                // A valid UTF-8 spelling can never start on a continuation byte.
-                if let Some(prefix) = rest.get(..word.len())
-                    && if self.folded {
-                        prefix.eq_ignore_ascii_case(word)
-                    } else {
-                        prefix == word
-                    }
-                {
-                    hit(id, at..at + word.len())?;
+                if entry.matches(head, rest, &self.middle, self.folded) {
+                    hit(id, at..at + usize::from(entry.len))?;
                 }
                 n = entry.next;
             }

@@ -8,6 +8,10 @@ fn expression_starts_verify_exact_bytes_and_preserve_overlap() {
         "aaaab",
         "abcd",
         "abcdtail",
+        "abcdxwxyz",
+        "abcdywxyz",
+        "abc猫犬xyz",
+        "abc狗犬xyz",
         "ab{d",
         "ab[d",
         "beta",
@@ -42,8 +46,12 @@ fn expression_starts_verify_exact_bytes_and_preserve_overlap() {
             } else {
                 Index::build(&words, false).unwrap()
             };
+            // The edges match but the middle may differ. Both cuts in
+            // abc猫犬xyz split a UTF-8 scalar. Check before and after the
+            // dense run that forces a return to the ordinary index.
+            let edges = "abcdzwxyz abcdXwxyz abc猫犬xyz abc猫犯xyz abc狗犬XYZ";
             let text = format!(
-                "aá {} BETA CAFÉ café aBCDtail FFI4 Ab{{d ab[D ab]d αBeTaCAT d猫 xyz {} {}",
+                "{edges} aá {} BETA CAFÉ café aBCDtail FFI4 Ab{{d ab[D ab]d αBeTaCAT d猫 xyz {} {edges} {}",
                 words.join("/"),
                 "a".repeat(500),
                 words.join(" ")
@@ -190,6 +198,49 @@ fn vector_candidates_match_all_twelve_directed_bucket_masks() {
                     (mask != 0).then_some((at, mask))
                 });
             assert!(hits.into_iter().eq(expected));
+        }
+    }
+}
+
+#[test]
+fn packed_ends_cover_short_words_and_middle_bytes() {
+    let alphabet = "aB[{9猫Z@".as_bytes();
+    for folded in [false, true] {
+        let mut storage = Vec::new();
+        let mut cases = Vec::new();
+        for n in 4..=64 {
+            let word = alphabet.iter().copied().cycle().take(n).collect::<Vec<_>>();
+            let entry = Entry::new(&word, folded, 0, &mut storage).unwrap();
+            cases.push((word, entry));
+        }
+        for (word, entry) in cases {
+            let check = |input: &[u8]| {
+                let head = u32::from_le_bytes(*input.first_chunk().unwrap());
+                let expected = input.get(..word.len()).is_some_and(|s| {
+                    if folded {
+                        s.eq_ignore_ascii_case(&word)
+                    } else {
+                        s == word
+                    }
+                });
+                assert_eq!(entry.matches(head, input, &storage, folded), expected);
+            };
+            check(&word);
+            check(&word.to_ascii_uppercase());
+            check(&word.to_ascii_lowercase());
+            if word.len() > 4 {
+                check(&word[..word.len() - 1]);
+            }
+            let mut input = word.clone();
+            input.push(0);
+            check(&input);
+            for i in 0..word.len() {
+                for flip in [1, 0x20, 0x80] {
+                    input[i] = word[i] ^ flip;
+                    check(&input);
+                }
+                input[i] = word[i];
+            }
         }
     }
 }
