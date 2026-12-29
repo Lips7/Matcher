@@ -110,9 +110,12 @@ pass because that exact source spelling produces only the matched bytes.
 Equal normalized keys retain separate postings and guards. A normalized
 key with too many distinct source spellings falls back to the independent
 groups, using the existing fanout limit. A witness query can share the
-remapped scan when the input fits in its first 128-byte window. Longer
-inputs keep independent early exits. Only stable raw words use the
-uppercase shortcut.
+remapped scan when the input fits in its first 128-byte window. A
+source-aligned scalar index can instead probe up to 512 bytes, the same
+whole-input budget as the ASCII case check. A contributing edit still
+projects only the unprocessed suffix and its overlap. Longer inputs
+keep independent early exits. Only stable raw words use the uppercase
+shortcut.
 
 When at least half the remapped keys start outside ASCII, we can fold
 normalization into the scalar trie's label table. A transition preserves
@@ -449,6 +452,16 @@ blocks of eight transitions. The [double array](matcher_rs/src/search/xor.rs)
 places sibling edges by XOR and checks the parent on lookup. Its root children
 are numbered by their byte or Unicode label. Both builders visit sorted prefix
 ranges breadth first and link suffix outputs as each state is created.
+For scalar alphabets the compiler can resolve every fallback in advance.
+Each internal node gets one row. A leaf shares its failure row, since it
+cannot extend a match. Ordinary transitions store the next row offset.
+An accepting transition selects a report with the original state, output
+chain and next row. This preserves prefix depth even when the next row
+belongs to a shorter suffix. The transition cells have a 2 MiB limit per
+scalar trie, plus a 12-byte record for each accepting state. Larger
+tables keep the sparse walk. Both representations use the same input
+labels, including the marker for a projection that changes offsets.
+
 [First-match queries](matcher_rs/src/search/first.rs) use the live prefix depth
 to stop once no earlier start can still win.
 

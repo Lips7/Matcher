@@ -1,7 +1,14 @@
 use super::*;
 
 fn compare<const SCALAR: bool>(words: &[&str], text: &str, expected: &[Hit]) {
-    let trie = Trie::<SCALAR>::build(words).unwrap();
+    let mut trie = Trie::<SCALAR>::build(words).unwrap();
+    verify(&trie, text, expected);
+    if trie.dense.take().is_some() {
+        verify(&trie, text, expected);
+    }
+}
+
+fn verify<const SCALAR: bool>(trie: &Trie<SCALAR>, text: &str, expected: &[Hit]) {
     let mut got = Vec::new();
     let _: ControlFlow<()> = trie.occurrences(text, |id, r| {
         got.push(Hit::new(r.start, r.end, id));
@@ -75,4 +82,41 @@ fn long_narrow_frontiers_preserve_branching_and_failure_outputs() {
         .collect();
     compare::<true>(&words, &text, &expected);
     compare::<false>(&words, &text, &expected);
+}
+
+#[test]
+fn scalar_rows_preserve_fallback_chains_and_suffix_outputs() {
+    // The leaf abc inherits the outgoing edges of bc. Its suffixes bc
+    // and c are also terminals in this dictionary. The longer live
+    // prefix starting at a may still win after the early hit on b.
+    let words = [
+        "abc", "bc", "b", "c", "bcde", "cd", "bc", "π猫", "猫", "猫é",
+    ];
+    let trie = Trie::<true>::build(&words).unwrap();
+    assert!(trie.dense.is_some());
+    assert!(Trie::<false>::build(&words).unwrap().dense.is_none());
+    let ac = aho_corasick::AhoCorasick::new(words).unwrap();
+    for text in ["abcdeπ猫é", "abcabcde", "🐕π猫猫éabc", "abbbcd", "bπ猫🐕é"] {
+        let expected: Vec<_> = ac
+            .find_overlapping_iter(text)
+            .map(|m| Hit::new(m.start(), m.end(), m.pattern().as_usize()))
+            .collect();
+        compare::<true>(&words, text, &expected);
+    }
+}
+
+#[test]
+fn scalar_rows_budget_counts_distinct_internal_prefixes() {
+    let keys: Vec<_> = (0..1024)
+        .map(|i| char::from_u32(0x4e00 + i).unwrap().to_string())
+        .collect();
+    let singles: Vec<_> = keys.iter().map(String::as_str).collect();
+    let trie = Trie::<true>::build(&singles).unwrap();
+    // All leaves can point back to row zero.
+    assert_eq!(trie.dense.unwrap().cells.len(), 1 + keys.len());
+    let longer: Vec<_> = keys.iter().map(|s| format!("{s}{s}")).collect();
+    let pairs: Vec<_> = longer.iter().map(String::as_str).collect();
+    let trie = Trie::<true>::build(&pairs).unwrap();
+    assert!(trie.dense.is_none());
+    assert_eq!(trie.first(&longer[735]), Some(735));
 }

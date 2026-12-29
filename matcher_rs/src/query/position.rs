@@ -115,6 +115,7 @@ impl PositionView<'_, '_> {
 }
 
 const WITNESS_PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
+const WITNESS_PROBE: usize = 4 * WITNESS_PREFIX;
 
 impl Compiled {
     #[inline(always)]
@@ -130,9 +131,13 @@ impl Compiled {
                 return ControlFlow::Continue(true);
             }
             if !group.raw_words.is_empty() {
-                // Verify remapped hits against the source. For witnesses
-                // outside the first window keep independent early exits.
-                if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
+                // With scalar labels we can search both sets of keys
+                // immediately. Bound any projection after an unaligned
+                // edit to the same budget as a whole-input case check.
+                if matches!(goal, Goal::Witness)
+                    && text.len() > WITNESS_PREFIX
+                    && (group.normalized.is_none() || text.len() > WITNESS_PROBE)
+                {
                     return ControlFlow::Continue(false);
                 }
                 if text.len() >= crate::search::MIN_BLOCK_BYTES {
@@ -161,8 +166,7 @@ impl Compiled {
             // Longer witnesses keep the progressively growing windows.
             if group.ascii_folded
                 && group.uncounted
-                && (!matches!(goal, Goal::Witness)
-                    || text.len() <= 8 * crate::search::MAX_OVERLAP_PATTERN)
+                && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
                 && crate::views::only_ascii_case_changes(text)
             {
                 return self.uncounted_folded(group, text, scratch, goal);
@@ -318,7 +322,7 @@ impl Compiled {
         let witness = !RETIRE && matches!(goal, Goal::Witness);
         // Grow witness windows until a positive rule settles. A possible
         // veto still requires evidence from the entire document.
-        let mut prefix = witness && text.len() >= 2 * WITNESS_PREFIX;
+        let mut prefix = !REMAPPED && witness && text.len() >= 2 * WITNESS_PREFIX;
         let mut size = WITNESS_PREFIX;
         let mut tail = text;
         let mut consumed = 0;
@@ -328,15 +332,14 @@ impl Compiled {
         // Keep the interleaved byte DFA for complete blocks.
         if REMAPPED
             && let Some(index) = &group.normalized
-            && (text.len() < crate::search::MIN_EVIDENCE_BYTES || group.index.dfa().is_none())
+            && (witness
+                || text.len() < crate::search::MIN_EVIDENCE_BYTES
+                || group.index.dfa().is_none())
         {
             let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
                 scratch.finish_positions();
                 return ControlFlow::Continue(true);
             };
-            // Remapped witnesses fit in the first window. Their
-            // overlapping suffix never enters the growing-window loop.
-            debug_assert!(!prefix);
             // Every participating symbol before the cut preserves its
             // width. Keep one spelling and its left neighbor to recover
             // the state. Suppress hits wholly owned by the prefix.

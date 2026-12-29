@@ -1543,3 +1543,63 @@ fn normalized_input_labels_preserve_source_guards_and_counts_across_edits() {
         }
     }
 }
+
+#[test]
+fn remapped_witness_preserves_counts_and_guards_on_both_sides_of_the_probe_limit() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, "Ж~Ё")
+        .add_expression(2, P::NORMALIZE, "ж{2}")
+        .add_expression(3, P::NORMALIZE, r"\b社\b&栽")
+        .add_expression(4, P::NORMALIZE, "会|社{2}")
+        .build()
+        .unwrap();
+    let group = m.compiled.remapped().unwrap();
+    assert!(group.normalized.is_some());
+    assert!(group.index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN);
+    for prefix in [0, 82, 126, 128, 380] {
+        for gap in [122, 123, 124, 125, 126, 127, 128, 129, 247, 510] {
+            let pre = " ".repeat(prefix);
+            let mid = " ".repeat(gap);
+            let last = " ".repeat(132);
+            for (begin, end, expected) in [
+                ("Ж ㍿", "Ё", &[4][..]),
+                ("Ж ㍿", "Ё ж", &[2, 4]),
+                ("Ж ㍿", "Ё жж ㍿", &[]),
+                ("ж ㍿", "社 栽 ж", &[2, 3]),
+                ("ж ㍿", "a社 栽 ж", &[2]),
+                ("Ж ㍿", "㍿", &[1]),
+            ] {
+                let s = format!("{pre}{begin}{mid}{end}{last}");
+                let hits = checked_positions(&m, &s);
+                assert!(
+                    hits.iter().map(|h| h.id).eq(expected.iter().copied()),
+                    "{s:?} {hits:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn alias_witness_counts_the_first_projected_scalar_once() {
+    // With no unrelated positive rule, the only possible witness is
+    // the exact overlapping count. A late veto must still win.
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, "Жжж|Ж~Ё")
+        .add_expression(2, P::NORMALIZE, "αα{2}~ω|ψ")
+        .build()
+        .unwrap();
+    assert!(m.compiled.remapped().unwrap().normalized.is_some());
+    for size in [127usize, 128, 129, 255, 256, 257, 383, 384, 511, 512, 513] {
+        for (s, expected) in [
+            ("αα𝛂", true),
+            ("α𝛂", false),
+            ("αα𝛂α", false),
+            ("αα𝛂ω", false),
+        ] {
+            let text = format!("{}{}", " ".repeat(size - s.len()), s);
+            assert_eq!(m.is_match(&text), expected, "{size}: {s}");
+            assert_eq!(m.find_any(&text), expected.then_some(2));
+        }
+    }
+}
