@@ -36,10 +36,12 @@ impl Index {
 
     #[inline]
     pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
-        let Some((dfa, Start::Any)) = self.unfiltered_dfa() else {
+        let Some((dfa, start @ (Start::Any | Start::NonAscii))) = self.unfiltered_dfa() else {
             return self.any_pattern(text);
         };
-        let bytes = text.as_bytes();
+        // A vector fallback may leave less than one long block. Preserve
+        // the independent scans after skipping any ASCII-only prefix.
+        let bytes = &text.as_bytes()[start.offset(text)?..];
         // A witness can come from any lane. Keep this serial probe short
         // even when earliest-start queries profit from a longer prefix.
         let end = bytes.len().min(16);

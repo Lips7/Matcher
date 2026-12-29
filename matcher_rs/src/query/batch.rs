@@ -39,7 +39,7 @@ const MIN_BATCH: usize = 8;
 fn eligible<'a, const SHORT_ROWS: usize>(
     texts: &[&str],
     compiled: &'a Compiled,
-) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
+) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>, bool)> {
     if texts.len() < MIN_BATCH {
         return None;
     }
@@ -61,14 +61,15 @@ fn eligible<'a, const SHORT_ROWS: usize>(
     {
         return None;
     }
-    if rules.prefer_rows(texts) {
+    let vector = rules.vectorized() && batch.vector_rows(texts);
+    if vector && rules.prefer_rows(texts) {
         return None;
     }
-    Some((rules, batch))
+    Some((rules, batch, vector))
 }
 
 pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
-    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+    let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(
             texts,
             output,
@@ -76,7 +77,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
             |id| id.is_some(),
         );
     };
-    if !rules.vectorized() {
+    if !vector {
         return batch.exists(texts, output);
     }
     batch.first(
@@ -88,21 +89,19 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
 }
 
 pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
-    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
+    let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
     };
     batch.first(
         texts,
         output,
         |pattern| Some(rules.id(pattern)),
-        rules
-            .vectorized()
-            .then_some(|s: &str| rules.any_pattern::<true>(s)),
+        vector.then_some(|s: &str| rules.any_pattern::<true>(s)),
     );
 }
 
 pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
-    let Some((rules, batch)) = eligible::<4>(texts, compiled) else {
+    let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
         return texts.iter().map(|text| compiled.find(text)).collect();
     };
     let mut output: Vec<_> = texts
@@ -133,7 +132,7 @@ pub(crate) fn collect<'t, T>(
     result: impl Fn(RuleId, usize, usize) -> T,
 ) {
     output.resize_with(texts.len(), Vec::new);
-    let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
+    let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
         for (slot, &doc) in output.iter_mut().zip(texts) {
             fallback(doc, slot);
         }

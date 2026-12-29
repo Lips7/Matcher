@@ -55,6 +55,18 @@ impl Start {
     }
 }
 
+// Use the same block size as ascii_prefix. A short ASCII label or
+// punctuation before the first non-ASCII word should not hide a useful
+// vector scan. On short rows leave the ASCII check to the DFA.
+#[inline]
+pub(super) fn non_ascii_near_start(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.first().is_some_and(|b| !b.is_ascii())
+        || bytes
+            .first_chunk::<64>()
+            .is_some_and(|block| !block.is_ascii())
+}
+
 // All patterns start with a non-ASCII scalar. Skipped ASCII blocks end on
 // UTF-8 boundaries, so the original byte offsets remain valid.
 #[inline]

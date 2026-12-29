@@ -85,6 +85,15 @@ fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State
 }
 
 impl BatchDfa<'_> {
+    // A capped scan gives up the all-ASCII rejection in the full DFA.
+    // Keep that rejection when no row can profit from a vector suffix.
+    pub(crate) fn vector_rows(&self, texts: &[&str]) -> bool {
+        !self.skip_ascii
+            || texts
+                .iter()
+                .any(|s| s.len() >= MIN_VECTOR_ROW && super::start::non_ascii_near_start(s))
+    }
+
     // The first matching state gives the earliest end. Continue that state
     // only while a longer literal could still beat the best start. Packed
     // literals are unique, so equal ranges cannot have competing IDs.

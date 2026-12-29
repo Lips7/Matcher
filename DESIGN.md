@@ -248,6 +248,14 @@ places them in contiguous buckets in a single pass. Scalar windows check
 eight starts per block in source order, reusing each loaded key for exact
 verification.
 
+Dictionaries with no ASCII words can use the same vector anchors. They
+still have to pass the mask and bucket density checks. If every literal
+shares a UTF-8 lead byte, a vector-only plan limits the dictionary to one
+word per table row on average. A long ASCII prefix still favors skipping
+whole blocks with the DFA. For batches whose patterns all begin outside
+ASCII, the capped witness scan is only useful when a long row has nearby
+non-ASCII input. Otherwise the full DFA can reject ASCII rows directly.
+
 AVX2 tries 16 rows first for up to 48 literals. Replicating the table
 in both 128-bit halves gives one shuffle per pair. If the estimate is
 too high or the dictionary is larger, the compiler tries 32 rows with

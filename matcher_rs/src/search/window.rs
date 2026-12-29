@@ -75,16 +75,28 @@ impl Entry {
 
 impl Windows {
     pub(crate) fn build(words: &[&str], index: Option<&Index>) -> Option<Self> {
-        // Split dictionaries can always use scalar windows. A selective
-        // byte search or single-word ID bitmap is only worth replacing
-        // when the vector filter can reject most positions.
-        let scalar = words.len() > 64
-            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))));
+        // Dictionaries without an ASCII word compete with a cheap start
+        // test. Require vector anchors for these, selective byte searches
+        // and single-word ID bitmaps. Keep the usual density checks.
         let vector = pairs::backend(words.len());
+        let scalar = words.len() > 64
+            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))))
+            && words.iter().any(|word| word.is_ascii());
         if (!scalar && vector.is_none())
             || words.len() > u16::MAX as usize
-            || !words.iter().any(|word| word.is_ascii())
             || !words.iter().all(|w| (3..=64).contains(&w.len()))
+        {
+            return None;
+        }
+        // A shared UTF-8 lead can consume half of a four-byte anchor.
+        // Limit the number of words per table row in that case.
+        if !scalar
+            && let Some(backend) = vector
+            && words.len() > backend.rows()
+            && !words[0].as_bytes()[0].is_ascii()
+            && words
+                .iter()
+                .all(|word| word.as_bytes()[0] == words[0].as_bytes()[0])
         {
             return None;
         }
@@ -420,6 +432,10 @@ impl Index {
         let Some((dfa, start)) = self.dense_index() else {
             return false;
         };
+        // Let the DFA skip long ASCII prefixes in whole blocks.
+        if matches!(start, Start::NonAscii) && !super::start::non_ascii_near_start(text) {
+            return false;
+        }
         if !dfa.filtered() {
             return !race_lanes;
         }

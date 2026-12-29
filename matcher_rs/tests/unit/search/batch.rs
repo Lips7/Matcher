@@ -269,3 +269,24 @@ fn live_witnesses_keep_row_offsets_across_prefix_middle_and_tail() {
         }
     }
 }
+
+#[test]
+fn unicode_batches_can_reject_ascii_rows_without_probes() {
+    let words = ["中国", "서울", "東京", "εδώ", "город", "בית", "فندق"];
+    let dfa = Dfa::build(&words, false).unwrap();
+    let batch = BatchDfa {
+        dfa: &dfa,
+        skip_ascii: true,
+    };
+    let ascii = "a".repeat(4096);
+    let late = format!("{ascii}中国");
+    let prefix = format!("中国{ascii}");
+    let docs = ["", "東京", &ascii, &late, "şehir", "中国", &ascii, ""];
+    assert!(!batch.vector_rows(&docs));
+    let mut found = [false; 8];
+    batch.exists(&docs, &mut found);
+    assert_eq!(found, [false, true, false, true, false, true, false, false]);
+    assert!(batch.vector_rows(&[&late, &prefix]));
+    let labelled = format!("2026-01-01 {prefix}");
+    assert!(batch.vector_rows(&[&ascii, &labelled]));
+}

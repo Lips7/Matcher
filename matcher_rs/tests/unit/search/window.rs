@@ -248,3 +248,66 @@ fn vector_witness_preserves_every_anchor_and_the_last_triple() {
         }
     }
 }
+
+#[test]
+fn unicode_windows_resume_after_an_interior_anchor() {
+    let words = [
+        "中国人民",
+        "東京都市",
+        "산업기술",
+        "животное",
+        "παιχνίδι",
+        "שעתיים",
+        "المدينة",
+        "खिड़की",
+        "💡🌱🍋🚲",
+        "écriture",
+        "čištění",
+        "αριστερά",
+        "высокий",
+        "浙江大学",
+        "청소년기",
+        "台北車站",
+        "北海道庁",
+    ];
+    let matcher = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (id, word)| {
+            b.add_literal(id as u32, Transform::NONE, *word)
+        })
+        .build()
+        .unwrap();
+    let rules = matcher.compiled.plain_rules().unwrap();
+    let patterns = rules.patterns();
+    let Some(windows) = rules.windows("中国人民", WindowGoal::Any) else {
+        assert!(crate::search::simd::Backend::detect().is_none());
+        return;
+    };
+    assert!(windows.vectorized());
+    // Repeat a four-byte anchor rounded out to whole scalars. No complete
+    // word appears, so the witness scan must reject its dense prefix.
+    let entry = windows
+        .entries
+        .iter()
+        .find(|e| rules.id(e.pattern as usize) == 0)
+        .unwrap();
+    let pos = usize::from(entry.offset);
+    let word = words[0];
+    let decoy = &word[word.floor_char_boundary(pos)..word.ceil_char_boundary(pos + 4)];
+    let prefix = format!("{}{}", "空".repeat(60), decoy.repeat(128));
+    let base = windows.any(patterns, &prefix).unwrap_err();
+    assert!(base > 0 && prefix.is_char_boundary(base));
+    assert!(!matcher.is_match(&prefix));
+    for (id, word) in words.iter().enumerate() {
+        for pad in [0, 31, 63, 4095, 4096] {
+            let input = format!("{prefix}{}{word}", " ".repeat(pad));
+            let hit = matcher.find(&input).unwrap();
+            assert_eq!(hit.id, id as u32);
+            assert_eq!(hit.start..hit.end, prefix.len() + pad..input.len());
+            assert_eq!(matcher.find_any(&input), Some(hit.id));
+            assert_eq!(matcher.match_ids(&input), [hit.id]);
+            assert_eq!(matcher.find_all(&input), [hit]);
+        }
+    }
+}
