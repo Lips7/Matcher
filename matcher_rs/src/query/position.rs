@@ -135,19 +135,6 @@ impl Compiled {
                 if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
                     return ControlFlow::Continue(false);
                 }
-                // Keep the interleaved byte DFA for complete blocks.
-                if let Some(index) = &group.normalized
-                    && (text.len() < crate::search::MIN_EVIDENCE_BYTES
-                        || group.index.dfa().is_none())
-                {
-                    if self.scan_normalized(index, group, text, scratch, goal)? {
-                        return ControlFlow::Continue(true);
-                    }
-                    // A contributing edit changed width. Replay once with
-                    // exact offsets, starting a fresh term epoch below.
-                    scratch.ids.clear();
-                    scratch.ranges.clear();
-                }
                 if text.len() >= crate::search::MIN_BLOCK_BYTES {
                     return self.scan_folded::<true>(group, text, scratch, goal);
                 }
@@ -287,13 +274,11 @@ impl Compiled {
         text: &str,
         scratch: &mut Scratch,
         goal: Goal,
-    ) -> ControlFlow<usize, bool> {
+    ) -> ControlFlow<usize, Option<usize>> {
         use crate::syntax::{UNCONDITIONAL, boundary};
         let positions = matches!(goal, Goal::First | Goal::Positions);
         let witness = matches!(goal, Goal::Witness);
-        scratch.positions.clear();
-        scratch.begin_terms(0);
-        let ok = index.scan(text, |pattern, span| {
+        index.scan(text, |pattern, span| {
             for target in &*group.targets[pattern] {
                 if target.scope == Scope::Raw {
                     if group.raw_words[pattern].as_deref() != Some(&text[span.clone()])
@@ -314,11 +299,7 @@ impl Compiled {
                 }
             }
             ControlFlow::Continue(())
-        })?;
-        if ok {
-            scratch.finish_positions();
-        }
-        ControlFlow::Continue(ok)
+        })
     }
 
     // Scalar folds concatenate replacements. Every raw hit therefore
@@ -343,6 +324,26 @@ impl Compiled {
         let mut consumed = 0;
         scratch.positions.clear();
         scratch.begin_terms(0);
+        let mut source_base = 0;
+        // Keep the interleaved byte DFA for complete blocks.
+        if let Some(index) = &group.normalized
+            && (text.len() < crate::search::MIN_EVIDENCE_BYTES || group.index.dfa().is_none())
+        {
+            let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
+                scratch.finish_positions();
+                return ControlFlow::Continue(true);
+            };
+            // Remapped witnesses fit in the first window. Their
+            // overlapping suffix never enters the growing-window loop.
+            debug_assert!(!prefix);
+            // Every participating symbol before the cut preserves its
+            // width. Keep one spelling and its left neighbor to recover
+            // the state. Suppress hits wholly owned by the prefix.
+            let keep = group.index.max_pattern_len().saturating_add(4);
+            source_base = text.floor_char_boundary(cut.saturating_sub(keep));
+            tail = &text[source_base..];
+            consumed = cut - source_base;
+        }
         if RETIRE {
             scratch.patterns.begin(0);
         }
@@ -414,7 +415,10 @@ impl Compiled {
                     }
                     complete &= target.threshold == 1;
                     if positions {
-                        scratch.record_position(target, &source);
+                        scratch.record_position(
+                            target,
+                            &(source.start + source_base..source.end + source_base),
+                        );
                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
                     {
                         scratch.ids.notify(self, target.fact, witness)?;
@@ -425,13 +429,7 @@ impl Compiled {
                 }
                 ControlFlow::Continue(())
             };
-            // Full blocks already interleave several DFA lanes. Leave their
-            // buffered callback independent of the optional prefix probe.
-            let found = if RETIRE {
-                group.index.evidence(&view.text, witness, record)
-            } else {
-                group.independent_evidence(&view.text, witness, record)
-            };
+            let found = group.independent_evidence(&view.text, witness, record);
             let identity = view.has_identity_offsets();
             view.recycle(&mut scratch.projection);
             found?;

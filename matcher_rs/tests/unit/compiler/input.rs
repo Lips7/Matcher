@@ -1450,9 +1450,32 @@ fn ascii_rejection_requires_a_mandatory_non_ascii_segment_in_every_rule() {
 }
 
 #[test]
-fn normalized_input_labels_preserve_source_guards_counts_and_replay() {
-    let raw = [r"\bЖ\b", "Ж~Ё", "ж|Ж{2,}", "㍿|会社", "жж{2,}", "Ж&Ж~Я"];
-    let folded = [r"\bж\b", "ж{2}", "株式会社{2}", "жж{2}", "ж~я", "ж&社"];
+fn normalized_input_labels_preserve_source_guards_and_counts_across_edits() {
+    let raw = [
+        r"\bЖ\b",
+        "Ж~Ё",
+        "ж|Ж{2,}",
+        "㍿|会社",
+        "жж{2,}",
+        "Ж&Ж~Я",
+        "𝛂|α",
+        "ABC~XYZ",
+        r"\bЖ㍿Ж\b",
+    ];
+    let folded = [
+        r"\bж\b",
+        "ж{2}",
+        "株式会社{2}",
+        "жж{2}",
+        "ж~я",
+        "ж&社",
+        "α{2}",
+        "жα",
+        r"\bж株",
+        "abc{2}",
+        r"\bж株式会社ж\b",
+        "会|社{2}",
+    ];
     let build = |a, b| {
         let mut builder = Matcher::builder();
         if a {
@@ -1474,7 +1497,7 @@ fn normalized_input_labels_preserve_source_guards_counts_and_replay() {
     // U+2103 and U+013F expand to neighbors with asymmetric word edges.
     // The corporation sign contributes several dictionary characters.
     // An unmapped supplementary scalar just interrupts the current word.
-    for pad in [0, 124, 127, 128, 379, 384, 4096] {
+    for pad in [0, 90, 124, 127, 128, 379, 384, 4096] {
         let prefix = " ".repeat(pad);
         let texts: Vec<_> = [
             "℃Ж",
@@ -1490,6 +1513,15 @@ fn normalized_input_labels_preserve_source_guards_counts_and_replay() {
             "Ж ж ㍿ Ё",
             "Ж 𝐀",
             "Ж 𐐀 ж",
+            "α Ж𝛂",
+            "АЖ㍿ Ж㍿",
+            "℃Ж㍿Ж",
+            "ĿЖ㍿Ж",
+            "㍿",
+            "Ж㍿",
+            "ABC 𝛂 α ABC XYZ",
+            "abc ABC",
+            "𝛂 α 𝛂",
             "Ж ㍿ ж ж",
             "Ж 🍒Жж㍿",
             "ЖжЖЖ",

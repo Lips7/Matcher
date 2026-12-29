@@ -114,7 +114,7 @@ remapped scan when the input fits in its first 128-byte window. Longer
 inputs keep independent early exits. Only stable raw words use the
 uppercase shortcut.
 
-When every remapped key starts outside ASCII, the compiler can fold
+When at least half the remapped keys start outside ASCII, we can fold
 normalization into the scalar trie's label table. A transition preserves
 the source byte width. A nonempty replacement containing no dictionary
 symbols resets the state, even when it expands. A complete match therefore
@@ -123,9 +123,11 @@ directly. Transformed guards inspect the adjacent replacements, including
 the last or first character of an expansion.
 
 An edit that could contribute a symbol while changing the alignment
-restarts the query with the projected view. Pending counts and ranges are
-discarded. A completed positive witness without a veto remains definitive.
-Large inputs keep the interleaved byte DFA when available.
+switches to the projected view at the first such scalar. Keep the prefix
+evidence and project only the suffix plus one maximum spelling width and
+a left neighbor. Suppress hits ending in the prefix, so counts survive
+the transition exactly once. Large inputs keep the interleaved byte DFA
+when available.
 
 The compiler checks each rule for a mandatory positive condition whose
 alternatives all contain non-ASCII text. If every rule has one and the
@@ -149,7 +151,7 @@ scanner that orders all ends. A selective SIMD pair filter can skip
 the initial part of the text before the first possible prefix.
 
 Eligible expression groups can also probe the first four bytes of each
-spelling in parallel on short views. The compiler assigns each prefix to
+spelling in parallel. The compiler assigns each prefix to
 one of eight buckets. Twelve tables cover the ordered pairs of distinct
 byte positions. A start survives only if one bucket admits all twelve
 pairs. Clearing the ASCII case bit during lookup preserves both cases.
@@ -161,7 +163,10 @@ Every start reaches the evaluator at most once per spelling. Counts shared
 by different spellings retain their end-ordered scanner. Position queries
 disable the end-based stopping rule while using the prefix filter. Dense
 candidate runs return to the regular index at the first unchecked start,
-rounded forward to a UTF-8 boundary. Full blocks keep the buffered scanner.
+rounded forward to a UTF-8 boundary. On full blocks only sparse tables
+with at most two spellings per table row retain this plan. Denser tables
+switch to buffered lanes. A partial block can also use all six lanes
+when it has at least 128 bytes and two pattern widths per lane.
 
 On long, full scans, projection preserves the order of each spelling's
 starts and ends.

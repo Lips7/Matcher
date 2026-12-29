@@ -316,18 +316,23 @@ fn group_ids_preserve_multiplicity_and_short_circuit_at_lane_seams() {
             63, 64, 65, 66, 67, 127, 128, 129, 383, 384, 385, 767, 768, 769, 4095, 4096, 4097,
             8191, 8192, 8193, 8575, 8576, 8577,
         ] {
-            let mut seam = vec![b'.'; len];
-            let stride = (len - (longest.len() - 1)) / 4;
-            for lane in 1..4 {
-                // The longest pattern needs all its warm-up bytes when
-                // it ends at the first byte owned by the next lane.
-                let end = len - (4 - lane) * stride + 1;
-                seam[end - longest.len()..end].copy_from_slice(longest.as_bytes());
-            }
+            let seam = |lanes| {
+                let mut bytes = vec![b'.'; len];
+                let stride = (len - (longest.len() - 1)) / lanes;
+                // An initial hit keeps a prefilter from moving the seams.
+                bytes[..longest.len()].copy_from_slice(longest.as_bytes());
+                for lane in 1..lanes {
+                    // End on the first byte owned by the next lane.
+                    let end = len - (lanes - lane) * stride + 1;
+                    bytes[end - longest.len()..end].copy_from_slice(longest.as_bytes());
+                }
+                String::from_utf8(bytes).unwrap()
+            };
             let dense = longest.repeat(len / longest.len());
             let tail = format!("{}{longest}", ".".repeat(len - longest.len()));
             for doc in [
-                String::from_utf8(seam).unwrap(),
+                seam(4),
+                seam(LANES),
                 format!("{}{dense}", ".".repeat(len - dense.len())),
                 tail,
             ] {

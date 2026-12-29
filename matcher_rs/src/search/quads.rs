@@ -124,6 +124,13 @@ impl Quads {
         }))
     }
 
+    // Full blocks can amortize the six-lane DFA. Keep probing when
+    // the number of prefixes is at most a quarter of the available
+    // bucket bits per table. Dense runs still resume on the DFA.
+    pub(crate) fn sparse(&self) -> bool {
+        self.entries.len() <= self.backend.rows() * 2
+    }
+
     #[inline(never)]
     pub(crate) fn visit<B>(
         &self,

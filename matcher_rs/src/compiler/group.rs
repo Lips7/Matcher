@@ -272,7 +272,9 @@ impl Group {
                 } else {
                     build_index(pipeline, &keys, &rules, rule_meta, literal_exists, joint)?
                 };
-                if !folded && !keys[0].as_bytes()[0].is_ascii() {
+                // Keys are sorted. Use the median initial so that adding
+                // a few ASCII spellings keeps the scalar plan available.
+                if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
                     normalized = crate::search::Normalized::build(&keys);
                 }
                 raw_words = rows

@@ -282,4 +282,29 @@ fn later_start_can_shorten_the_completion_of_a_direct_proof() {
         .unwrap();
     assert_eq!(matcher.find(&text), Some(hit));
     assert_eq!(matcher.find_all(&text), [hit]);
+    // Keep the same start-order proof across full blocks and dense
+    // fallback, including a batch where another row is empty.
+    let full = format!("{text}{}", "e".repeat(8192));
+    assert_eq!(matcher.find(&full), Some(hit));
+    assert_eq!(matcher.find_all(&full), [hit]);
+    assert_eq!(matcher.batch_find(&["", &full]), [None, Some(hit)]);
+}
+
+#[test]
+fn dense_prefix_fallback_preserves_exact_counts_across_a_full_block() {
+    let mut builder = Matcher::builder().add_expression(7, Transform::NONE, "aaaa{4100}");
+    let fillers: Vec<_> = (0..15).map(|i| format!("zz{i:02}")).collect();
+    for (i, filler) in fillers.iter().enumerate() {
+        builder = builder.add_expression(10 + i as u32, Transform::NONE, filler.as_str());
+    }
+    let matcher = builder.build().unwrap();
+    // The first seven overlapping starts are probed individually.
+    // The eighth starts a complete block on the dense fallback.
+    let text = "a".repeat(4103);
+    let hit = matcher.find(&text).unwrap();
+    assert_eq!((hit.id, hit.start, hit.end), (7, 0, 4103));
+    assert_eq!(matcher.find_all(&text), [hit]);
+    assert_eq!(matcher.match_ids(&text), [7]);
+    assert!(!matcher.is_match(&text[1..]));
+    assert!(!matcher.is_match(&format!("{text}a")));
 }

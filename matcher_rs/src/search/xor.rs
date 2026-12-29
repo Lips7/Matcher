@@ -237,7 +237,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
             if ALIAS && label == u32::from(PROJECT) {
                 // NONE is never a live state. The normalized visitor
                 // stops here before this sentinel can reach the trie.
-                return visit(NONE, NONE, end);
+                return visit(NONE, NONE, text.floor_char_boundary(end - 1));
             }
             if label == 0 {
                 state = 0;
@@ -399,28 +399,28 @@ impl Normalized {
         Some(Box::new(Self(trie)))
     }
 
-    // A witness can stop immediately. Otherwise report whether this
-    // traversal covered the complete input without a projection.
+    // A witness can stop immediately. Otherwise return the source
+    // offset of the first scalar requiring projection, if any.
     pub(crate) fn scan(
         &self,
         text: &str,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
-    ) -> ControlFlow<usize, bool> {
+    ) -> ControlFlow<usize, Option<usize>> {
         let result = self.0.walk::<true, _>(text, |state, mut out, end| {
             if state == NONE {
-                return ControlFlow::Break(None);
+                return ControlFlow::Break(Err(end));
             }
             while out != NONE {
                 let p = &self.0.patterns[out as usize];
-                hit(out as usize, end - p.len as usize..end).map_break(Some)?;
+                hit(out as usize, end - p.len as usize..end).map_break(Ok)?;
                 out = p.next;
             }
             ControlFlow::Continue(())
         });
         match result {
-            ControlFlow::Continue(()) => ControlFlow::Continue(true),
-            ControlFlow::Break(None) => ControlFlow::Continue(false),
-            ControlFlow::Break(Some(x)) => ControlFlow::Break(x),
+            ControlFlow::Continue(()) => ControlFlow::Continue(None),
+            ControlFlow::Break(Err(cut)) => ControlFlow::Continue(Some(cut)),
+            ControlFlow::Break(Ok(x)) => ControlFlow::Break(x),
         }
     }
 }

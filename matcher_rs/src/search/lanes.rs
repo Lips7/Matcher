@@ -284,7 +284,11 @@ impl Index {
             return None;
         }
         if group {
-            if text.len() < MIN_EVIDENCE_BYTES {
+            // A shorter full scan can still amortize the overlap when
+            // each lane has room for two actual pattern widths.
+            if text.len() < MIN_EVIDENCE_BYTES
+                && (text.len() < 2 * MIN_LANE_BYTES || *max_len > text.len() / (2 * LANES))
+            {
                 return None;
             }
         } else if text.len() < MIN_BLOCK_BYTES
