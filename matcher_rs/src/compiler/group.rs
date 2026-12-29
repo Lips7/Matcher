@@ -359,6 +359,13 @@ impl Group {
                     && literals
                         .iter()
                         .all(|word| !crate::views::may_change(word, pipeline.bits())),
+                requires_non_ascii: joint
+                    && NORMALIZE_ASCII_FOLD_SAFE
+                    && pipeline == Transform::NORMALIZE
+                    && dictionary
+                        .rules
+                        .iter()
+                        .all(|id| source.requires_non_ascii(id.0)),
                 normalization_check: normalization_barriers.then(|| pipeline.non_ascii_changes()),
                 emoji_inert: unguarded && crate::views::emoji_inert(pipeline, &literals),
                 plan,

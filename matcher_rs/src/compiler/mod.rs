@@ -71,6 +71,15 @@ struct RuleInput<'a> {
     plan: &'a EvaluationPlan,
 }
 
+impl RuleInput<'_> {
+    // Every positive segment needs at least one possible alternative.
+    fn requires_non_ascii(&self, id: usize) -> bool {
+        self.parsed[id][..self.rules[id].positive]
+            .iter()
+            .any(|s| s.alternatives.iter().all(|t| !t.literal.is_ascii()))
+    }
+}
+
 // A pipeline owns its local decisions. Companion and reduced views can
 // borrow the same scanner and posting lists without duplicating the table.
 #[derive(Clone)]
@@ -80,6 +89,7 @@ pub(crate) struct Group {
     pub(crate) ascii_folded: bool,
     emoji_inert: bool,
     pub(crate) stable_terms: bool,
+    pub(crate) requires_non_ascii: bool,
     pub(crate) normalization_check: Option<u16>,
     plan: GroupPlan,
     dictionary: Arc<Dictionary>,

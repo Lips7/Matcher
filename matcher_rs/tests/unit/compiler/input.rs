@@ -1410,3 +1410,41 @@ fn many_raw_spellings_sharing_one_key_keep_separate_scans() {
         }
     }
 }
+
+#[test]
+fn ascii_rejection_requires_a_mandatory_non_ascii_segment_in_every_rule() {
+    let build = |extra| {
+        Matcher::builder()
+            .add_expression(1, P::NONE, "㍿~veto")
+            .add_expression(2, P::NORMALIZE, "青|葉&green")
+            .add_expression(3, P::NONE, extra)
+            .build()
+            .unwrap()
+    };
+    let required = build("山|川&go");
+    assert!(required.compiled.remapped().unwrap().requires_non_ascii);
+    let choice = build("山|ok&go");
+    let veto = build("ok~山");
+    for m in [&choice, &veto] {
+        assert!(!m.compiled.remapped().unwrap().requires_non_ascii);
+    }
+    for len in [127usize, 128, 129, 4096] {
+        for (s, ids) in [
+            ("ok go", &[][..]),
+            ("㍿", &[1]),
+            ("株式会社", &[]),
+            ("㍿ veto", &[]),
+            ("青 GREEN", &[2]),
+            ("川 go", &[3]),
+        ] {
+            let text = format!("{s}{}", " ".repeat(len - s.len()));
+            let hits = checked_positions(&required, &text);
+            assert!(hits.iter().map(|hit| hit.id).eq(ids.iter().copied()));
+        }
+        let ascii = format!("ok go{}", " ".repeat(len - 5));
+        for m in [&choice, &veto] {
+            let hits = checked_positions(m, &ascii);
+            assert!(hits.iter().map(|hit| hit.id).eq([3]));
+        }
+    }
+}

@@ -107,8 +107,17 @@ For raw spellings changed by nondeleting normalization, full scans can
 use the merged index budget for normalized keys. A hit must reproduce
 the raw spelling in its original source range. A partial expansion cannot
 pass because that exact source spelling produces only the matched bytes.
-Equal normalized keys retain separate postings and guards. Witnesses keep
-the independent groups. Only stable raw words use the uppercase shortcut.
+Equal normalized keys retain separate postings and guards. A normalized
+key with too many distinct source spellings falls back to the independent
+groups, using the existing fanout limit. A witness query can share the
+remapped scan when the input fits in its first 128-byte window. Longer
+inputs keep independent early exits. Only stable raw words use the
+uppercase shortcut.
+
+The compiler checks each rule for a mandatory positive condition whose
+alternatives all contain non-ASCII text. If every rule has one and the
+pipeline preserves ASCII, both kinds of joined scan can dismiss an ASCII
+input before building a view. Vetoes cannot provide this proof.
 
 When every spelling is stable under normalization and contains only
 non-ASCII characters, the compiler can ignore edits with nonempty ASCII

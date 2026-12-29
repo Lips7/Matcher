@@ -173,7 +173,6 @@ fn reduced_groups(
     source: &super::RuleInput<'_>,
     layout: &mut super::facts::Layout,
 ) -> Option<ReducedViews> {
-    let (parsed, rules) = (source.parsed, source.rules);
     let mut check = 0;
     let mut plans = BTreeMap::new();
     let mut changed = false;
@@ -194,12 +193,7 @@ fn reduced_groups(
             check |= group.pipeline.non_ascii_changes();
         }
         for &super::RuleIndex(id) in &group.rules {
-            // Every positive segment needs at least one possible alternative.
-            if ascii
-                && parsed[id][..rules[id].positive]
-                    .iter()
-                    .any(|s| s.alternatives.iter().all(|t| !t.literal.is_ascii()))
-            {
+            if ascii && source.requires_non_ascii(id) {
                 changed = true;
                 continue;
             }

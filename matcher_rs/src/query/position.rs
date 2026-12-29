@@ -114,6 +114,8 @@ impl PositionView<'_, '_> {
     }
 }
 
+const WITNESS_PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
+
 impl Compiled {
     #[inline(always)]
     pub(super) fn joined_proofs(
@@ -122,17 +124,21 @@ impl Compiled {
         scratch: &mut Scratch,
         goal: Goal,
     ) -> ControlFlow<usize, bool> {
-        if let Some(group) = self.joint_fold() {
-            // Stable non-ASCII spellings and a three-byte prefix both
-            // exclude ASCII-only hits. Reject the input before folding
-            // or building the first projection window.
-            if crate::views::NORMALIZE_ASCII_FOLD_SAFE
-                && group.pipeline == Transform::NORMALIZE
-                && (group.normalization_check.is_some()
-                    || matches!(group.index, crate::search::Index::Prefix(_)))
-                && text.is_ascii()
-            {
+        if let Some(group) = self.joint_fold().or_else(|| self.remapped()) {
+            // Neither scope can satisfy a mandatory non-ASCII segment.
+            if group.requires_non_ascii && text.is_ascii() {
                 return ControlFlow::Continue(true);
+            }
+            if !group.raw_words.is_empty() {
+                // Verify remapped hits against the source. For witnesses
+                // outside the first window keep independent early exits.
+                if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
+                    return ControlFlow::Continue(false);
+                }
+                if text.len() >= crate::search::MIN_BLOCK_BYTES {
+                    return self.scan_folded::<true>(group, text, scratch, goal);
+                }
+                return self.scan_folded::<false>(group, text, scratch, goal);
             }
             // With a veto on every rule we need all the evidence, even
             // when the caller needs only one matching ID.
@@ -169,13 +175,6 @@ impl Compiled {
             {
                 return self.joined_views::<true>(group, text, scratch, goal);
             }
-        } else if let Some(group) = self.remapped() {
-            // Only full scans use remapped spellings. Even unguarded
-            // ASCII hits require exact source checks.
-            if text.len() >= crate::search::MIN_BLOCK_BYTES {
-                return self.scan_folded::<true>(group, text, scratch, goal);
-            }
-            return self.scan_folded::<false>(group, text, scratch, goal);
         } else if let Some(group) = self.joined_index(text) {
             return self.joined_views::<false>(group, text, scratch, goal);
         }
@@ -283,9 +282,8 @@ impl Compiled {
         let witness = !RETIRE && matches!(goal, Goal::Witness);
         // Grow witness windows until a positive rule settles. A possible
         // veto still requires evidence from the entire document.
-        const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
-        let mut prefix = witness && text.len() >= 2 * PREFIX;
-        let mut size = PREFIX;
+        let mut prefix = witness && text.len() >= 2 * WITNESS_PREFIX;
+        let mut size = WITNESS_PREFIX;
         let mut tail = text;
         let mut consumed = 0;
         scratch.positions.clear();
