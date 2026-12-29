@@ -782,6 +782,25 @@ estimate divides each time by the fixture's units per pass. The `pass`
 estimate replays each fixture once. Both average the selected APIs and
 chunk sizes within each fixture before summing times across fixtures.
 The largest baseline CPU share shows when one fixture drives a result.
+
+To compare several candidates against a common workload mix, pass the same
+frozen A/A files to each report. Keep the contemporaneous noise control
+for each comparison.
+
+```sh
+python3 scripts/perf/native_report.py samples.tsv --control unchanged.tsv \
+    --weights-from morning-aa.tsv --weights-from evening-aa.tsv
+```
+
+The reference runs must use the same fixture set, query contracts, chunk
+sizes, CPU, sampling schedule, units and result proofs. Use the same
+unchanged binary on both sides of every reference. The TSV format cannot
+verify binary identity. This option implies `--costs` and takes median CPU
+time per pass within each process, across processes in each file, and then
+across distinct files. Byte-identical copies count once. The same CPU
+weights apply to the CPU and wall cost ratios, so a preempted reference
+worker cannot give its fixture extra weight through wall time alone. The
+equal-fixture summary and the repeatability checks keep their usual meaning.
 These two estimates describe sensitivity to the chosen workload mix.
 
 Callgrind can expose a different instruction set to runtime dispatch. Check

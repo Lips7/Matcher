@@ -6,6 +6,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import native_pair
 import native_report
@@ -124,6 +125,97 @@ class NativeWorkTests(unittest.TestCase):
 
 
 class NativeReportTests(unittest.TestCase):
+    @staticmethod
+    def write_reference(path, a=8, b=12):
+        rows = ["cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair"]
+        for pair, order in enumerate(("0110", "1001")):
+            for i, side in enumerate(order):
+                cost = (a, b)[int(side)] * (1 + pair)
+                rows.append(f"s/c/batch_find@rows,rows:8 2 {pair+1} 23 abc {pair} {i} "
+                            f"{side} {cost} 10000 {pair}")
+        path.write_text("\n".join(rows).replace(" ", "\t") + "\n")
+
+    def test_chunk_contract_parses_only_the_api(self):
+        self.assertEqual(native_report.query_contract("s/id@2/find"), ("s/id@2/find", ""))
+        self.assertEqual(native_report.query_contract("s/id@2/batch_find@rows,batch:8"),
+                         ("s/id@2/batch_find", "8"))
+        for malformed in ("find@rows,rows:8", "batch_find@rows,rows:",
+                          "batch_find@rows,rows:0", "batch_find@,:8", "batch_find@rows:8",
+                          "batch_find@rows,rows@rows:8"):
+            with self.subTest(malformed=malformed), self.assertRaises(ValueError):
+                native_report.query_contract("s/c/" + malformed)
+
+    def test_fixed_weights_use_worker_medians_before_pooling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ref"
+            self.write_reference(path)
+            # Two visits for each worker. The worker medians are 5, 50,
+            # 5 and 50. Pooling all visits first would give 5.
+            rows = path.read_text().splitlines()
+            for i, row in enumerate(rows[1:]):
+                fields = row.split("\t")
+                fields[8] = str([5, 5, 95, 5, 5, 5, 5, 95][i] * int(fields[2]))
+                rows[i + 1] = "\t".join(fields)
+            path.write_text("\n".join(rows) + "\n")
+            plan = {}
+            samples = native_report.read(path, plan=plan)
+            weights = native_report.fixed_weights([path], samples, plan)
+            self.assertEqual(weights[next(iter(samples))], (23, (27.5, 27.5)))
+
+    def test_fixed_mix_is_symmetric_and_ignores_repeated_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b, copy = (Path(tmp) / n for n in ("a", "b", "copy"))
+            self.write_reference(a)
+            self.write_reference(b, 32, 24)
+            copy.write_bytes(a.read_bytes())
+            plan = {}
+            samples = native_report.read(a, plan=plan)
+            cell, = samples
+            self.assertEqual(native_report.fixed_weights([a], samples, plan),
+                             {cell: (23, (10, 10))})
+            self.assertEqual(native_report.fixed_weights([a, b, copy], samples, plan),
+                             {cell: (23, (19, 19))})
+            self.write_reference(copy, 12, 8)
+            self.assertEqual(native_report.fixed_weights([copy], samples, plan),
+                             {cell: (23, (10, 10))})
+
+    def test_invalid_weights_do_not_publish_a_partial_reference_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            aa, ab, weights, plan = (Path(tmp) / n for n in ("aa", "ab", "weights", "plan"))
+            self.write_reference(aa)
+            text = aa.read_text()
+            ab.write_text(text.replace("rows,rows", "rows,batch"))
+            weights.write_text(text.replace("abc", "bad"))
+            args = ["report", str(ab), "--control", str(aa), "--weights-from", str(weights),
+                    "--references", str(plan)]
+            output = io.StringIO()
+            with patch("sys.argv", args), contextlib.redirect_stdout(output):
+                with self.assertRaisesRegex(ValueError, "workload"):
+                    native_report.main()
+            self.assertFalse(plan.exists())
+            self.assertEqual(output.getvalue(), "")
+
+    def test_fixed_mix_checks_proofs_units_layout_and_chunk_size(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ref, trial = (Path(tmp) / n for n in ("ref", "trial"))
+            self.write_reference(ref)
+            trial.write_text(ref.read_text().replace("rows,rows", "rows,batch"))
+            plan = {}
+            samples = native_report.read(trial, plan=plan)
+            weights = native_report.fixed_weights([ref], samples, plan)
+            self.assertEqual(weights, {"s/c/batch_find@rows,batch:8": (23, (10, 10))})
+            with self.assertRaisesRegex(ValueError, "identical modes"):
+                native_report.fixed_weights([trial], samples, plan)
+            text = ref.read_text()
+            for previous, different in (("abc", "def"), ("23", "22"), (":8", ":7"),
+                                        ("\t2\t1\t", "\t4\t1\t")):
+                with self.subTest(field=previous), self.assertRaises(ValueError):
+                    ref.write_text(text.replace(previous, different))
+                    native_report.fixed_weights([ref], samples, plan)
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                native_report.fixed_weights([trial], list(samples) +
+                                            ["s/c/batch_find@batch,batch:8"], plan)
+
     def test_clock_factors_keep_block_sides_and_original_costs(self):
         rows = ["cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair"]
         for block, order in enumerate(("0110", "1001")):

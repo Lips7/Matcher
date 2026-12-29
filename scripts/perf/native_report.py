@@ -7,13 +7,29 @@ not a significance test. Use the same machine, sampling plan and case mix.
 
 import argparse
 import csv
+import hashlib
 import math
 import statistics
 from collections import defaultdict
 from pathlib import Path
 
 
-def read(path, *, plan=None, baselines=None, clocks=None):
+def query_contract(cell, *, reference=False):
+    """Identify a fixture, API and chunk size independently of the paired modes."""
+    api, sep, options = cell.rpartition("/")[2].partition("@")
+    if not sep:
+        return cell, ""
+    modes, _, size = options.partition(":")
+    pair = modes.split(",")
+    if (not api.startswith("batch_") or len(pair) != 2 or not all(pair) or "@" in modes
+            or not size.isdecimal() or int(size) < 1):
+        raise ValueError(f"invalid chunked selector {cell}")
+    if reference and pair[0] != pair[1]:
+        raise ValueError("reference requires identical modes on both sides")
+    return cell.rpartition("@")[0], size
+
+
+def read(path, *, plan=None, baselines=None, clocks=None, cpu_weights=None):
     blocks = defaultdict(list)
     proofs = {}
     with path.open() as f:
@@ -29,6 +45,7 @@ def read(path, *, plan=None, baselines=None, clocks=None):
     schedules = defaultdict(list)
     times = defaultdict(list)
     ratios = defaultdict(list)
+    per_worker = defaultdict(list)
     for (cell, pair, block), rows in blocks.items():
         order = "".join(r["side"] for r in rows)
         if (
@@ -39,6 +56,9 @@ def read(path, *, plan=None, baselines=None, clocks=None):
         ):
             raise ValueError(f"invalid paired block {block} in {cell}")
         schedules[cell].append((pair, block, order))
+        if cpu_weights is not None:
+            for r in rows:
+                per_worker[cell, pair, r["side"]].append(int(r["cpu_ns"]) / int(r["passes"]))
         costs = []
         reference = []
         readings = []
@@ -75,8 +95,7 @@ def read(path, *, plan=None, baselines=None, clocks=None):
         # but the query contract, size, fixture and proof must agree.
         signatures = []
         for cell, signature in proofs.items():
-            api, _, modes = cell.partition("@")
-            size = modes.rpartition(":")[2]
+            api, size = query_contract(cell)
             signatures.append((api, size, signature))
         current = layout, sorted(signatures)
         if plan.setdefault("schedule", current) != current:
@@ -96,7 +115,39 @@ def read(path, *, plan=None, baselines=None, clocks=None):
             by_cell[cell].append(tuple(map(statistics.median, zip(*values))))
         for cell, values in by_cell.items():
             baselines[cell] = int(proofs[cell][1]), tuple(map(statistics.median, zip(*values)))
+    if cpu_weights is not None:
+        medians = defaultdict(list)
+        for (cell, _, _), values in per_worker.items():
+            medians[cell].append(statistics.median(values))
+        for cell, values in medians.items():
+            cpu_weights[cell] = int(proofs[cell][1]), statistics.median(values)
     return cells
+
+
+def fixed_weights(paths, samples, plan):
+    """Use both workers in each reference and give each distinct file equal weight."""
+    targets = {query_contract(cell): cell for cell in samples}
+    if len(targets) != len(samples):
+        raise ValueError("ambiguous reference for the same API and chunk size")
+    seen = set()
+    values = defaultdict(list)
+    for path in paths:
+        digest = hashlib.sha256(path.read_bytes()).digest()
+        if digest in seen:
+            continue
+        seen.add(digest)
+        costs = {}
+        read(path, plan=plan, cpu_weights=costs)
+        for ref, (units, cost) in costs.items():
+            target = targets[query_contract(ref, reference=True)]
+            values[target].append((units, cost))
+    if not seen:
+        raise ValueError("no weight references")
+
+    # Apply the same CPU mix to both clocks. Off-CPU delays in a reference
+    # must not inflate the relative weight of a fixture.
+    return {cell: (rows[0][0], (statistics.median(c for _, c in rows),) * 2)
+            for cell, rows in values.items()}
 
 
 def clock_summary(clocks):
@@ -174,14 +225,14 @@ def report_costs(samples, baselines):
 
 def references(control, pilot):
     """Choose which base path a fresh batch run should try to beat."""
-    if set(control) != {cell.replace("@rows,batch:", "@rows,rows:") for cell in pilot}:
+    expected = {f"{query}@rows,rows:{size}" for query, size in map(query_contract, pilot)}
+    if set(control) != expected:
         raise ValueError("expected a rows,rows control matching the rows,batch pilot")
     noise = drift(control)
     selected = []
     for cell, pairs in pilot.items():
-        query, _, size = cell.partition("@rows,batch:")
-        if (not query.rsplit("/", 1)[-1].startswith("batch_")
-                or not size.isdecimal() or int(size) < 1 or len(pairs) < 2):
+        query, size = query_contract(cell)
+        if cell != f"{query}@rows,batch:{size}" or len(pairs) < 2:
             raise ValueError("use batch queries @rows,batch:SIZE and at least two pairs")
         # Always retain the incumbent batch method when the pilot is inconclusive.
         mode = "rows" if direction(pairs, noise) > 0 else "batch"
@@ -198,14 +249,19 @@ def main():
                              "against the preferred baseline path per cell")
     parser.add_argument("--costs", action="store_true",
                         help="also estimate total cost changes for equal units and full passes")
+    parser.add_argument("--weights-from", type=Path, action="append", metavar="AA_TSV",
+                        help="estimate costs with fixed CPU weights from matching A/A files "
+                             "(repeatable, implies --costs)")
     parser.add_argument("--clocks", action="store_true",
                         help="show wall/CPU ratios and paired clock disagreement")
     args = parser.parse_args()
     plan = {}
     aa, ab = ({}, {}) if args.clocks else (None, None)
     control = read(args.control, plan=plan, clocks=aa)
-    baselines = {} if args.costs else None
+    baselines = {} if args.costs and not args.weights_from else None
     samples = read(args.samples, plan=plan, baselines=baselines, clocks=ab)
+    if args.weights_from:
+        baselines = fixed_weights(args.weights_from, samples, plan)
     if args.references:
         selected = references(control, samples)
         args.references.mkdir()
@@ -221,7 +277,9 @@ def main():
         n, count, cpu, wall, low, high = summarize(cells, noise)
         print(suite, n, count, f"{cpu:+.2%}", f"{wall:+.2%}", low, high,
               count - low - high, sep="\t")
-    if args.costs:
+    if args.weights_from:
+        print("Fixed CPU weights for both clocks")
+    if baselines is not None:
         report_costs(samples, baselines)
     if args.clocks:
         print("wall/CPU\tleft p50\tleft p90\tright p50\tright p90\tdisagreement p90")
