@@ -1,0 +1,102 @@
+stratum             mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+bitmap7 natural-cjk natural-cjk-batch
+all                 single  54  216  -4.21%  -4.28%  -3.79%  -3.57%  -3.70%  -3.31%   6   0 15.0% external/ko-long-head2048
+all                 batch   54  216  -3.99%  -3.43%  -4.16%  -3.03%  -3.43%  -2.32%  12   0 13.5% external/ja-long-head2048
+ja                  single  18   72  -8.38%  -9.77%  -8.06% -10.65%  -7.35%  -8.69%   5   0 33.2% external/ja-long-head2048
+ja                  batch   18   72  -8.35%  -8.84%  -9.05%  -8.64%  -7.95%  -7.85%  12   0 35.8% external/ja-long-head2048
+zh                  single  18   72  -3.09%  -3.48%  -0.56%  +0.93%  -2.26%  -1.73%   1   0 33.6% external/zh-long-head2048
+zh                  batch   18   72  -2.76%  -1.44%  -1.84%  +1.99%  -2.16%  +2.00%   0   0 31.1% external/zh-long-head2048
+ko                  single  18   72  -0.99%  +0.69%  -1.34%  +1.14%  -1.28%  +0.59%   0   0 39.0% external/ko-long-head2048
+ko                  batch   18   72  -0.71%  +0.23%  -0.82%  -0.33%  -0.46%  +0.08%   0   0 34.0% external/ko-long-head2048
+short               single  18   72  -4.52%  -4.52%  -4.27%  -3.64%  -4.27%  -3.64%   1   0 11.5% external/ja-short-head2048
+short               batch   18   72  -4.00%  -5.79%  -3.62%  -5.12%  -3.62%  -5.12%   0   0  9.5% external/ja-short-head512
+medium              single  18   72  -3.63%  -3.10%  -3.71%  -3.57%  -3.71%  -3.57%   0   0 14.1% external/ko-medium-head2048
+medium              batch   18   72  -3.23%  -1.49%  -2.33%  +0.33%  -2.33%  +0.33%   3   0 13.0% external/ko-medium-head2048
+long                single  18   72  -4.46%  -5.22%  -3.78%  -3.57%  -3.55%  -3.05%   5   0 17.5% external/ko-long-head2048
+long                batch   18   72  -4.75%  -2.97%  -4.41%  -3.40%  -4.01%  -3.14%   9   0 15.7% external/ja-long-head2048
+bitmap7 natural-other
+all                 single  90  360  -2.04%  -1.92%  -1.77%  -1.47%  -1.77%  -1.86%   2   0  7.7% external/ar-long-head2048
+ar                  single  18   72  -1.36%  -1.22%  -0.48%  +0.55%  -0.39%  -0.26%   0   0 33.1% external/ar-long-head2048
+hi                  single  18   72  -6.57%  -7.11%  -7.24%  -7.58%  -6.66%  -6.62%   2   0 19.1% external/hi-long-head2048
+he                  single  54  216  -1.73%  -1.85%  -1.15%  -1.41%  -1.30%  -2.04%   1   0 10.8% external/ar-long-head2048
+el                  single  18   72  -0.65%  -0.80%  -1.58%  -1.37%  -1.63%  -1.92%   0   0 28.0% external/el-long-head2048
+ru                  single  18   72  -0.38%  +0.20%  +0.18%  -3.00%  -0.00%  -2.28%   0   0 32.1% external/ru-long-head2048
+bitmap7 novel-s
+all                 single  36  144  +0.31%  +1.30%  +0.40%  +2.82%  +0.38%  +2.68%   1   1 14.6% external/de-long-case512
+bitmap7 rules-eval
+all                 single  72  288  +1.50%  +2.48%  +3.04%  +4.71%  +2.45%  +3.79%   0   1 10.7% external/de-long-exceptions
+bitmap7 shift-medium
+all                 single  68  272  +0.12%  +0.81%  -0.08%  +0.23%  -0.08%  +0.23%   0   0  2.8% external/nlalpino-medium-rank0n1024
+bitmap7 real-channels
+all                 single  72  144  -0.34%  -2.31%  -0.47%  -2.05%  -0.40%  -1.73%   0   0  7.6% external/el-common-long
+triples7 natural-cjk natural-cjk-batch
+all                 single  54  216  -5.00%  -4.87%  -3.56%  -1.38%  -3.56%  -1.61%   8   0 12.4% external/ko-long-head2048
+all                 batch   54  216  -4.91%  -5.70%  -4.00%  -2.06%  -3.48%  -2.41%  27   0 14.6% external/ja-long-head2048
+ja                  single  18   72 -10.29% -12.06%  -8.43%  -7.50%  -8.04%  -7.87%   7   0 31.7% external/ja-long-head2048
+ja                  batch   18   72 -10.24% -11.17%  -8.94%  -7.72%  -7.59%  -6.97%  23   0 36.1% external/ja-long-head2048
+zh                  single  18   72  -3.94%  -3.00%  -0.63%  -1.30%  -2.34%  -1.80%   1   0 37.6% external/zh-long-head2048
+zh                  batch   18   72  -3.70%  -5.37%  -1.19%  -1.82%  -2.45%  -3.83%   4   0 27.4% external/zh-long-head2048
+ko                  single  18   72  -0.51%  +0.91%  -0.65%  +4.71%  -0.52%  +3.66%   0   0 32.7% external/ko-long-head2048
+ko                  batch   18   72  -0.52%  -0.24%  -0.36%  +3.79%  -0.30%  +2.40%   0   0 34.0% external/ko-long-head2048
+short               single  18   72  -4.95%  -4.74%  -4.64%  -4.56%  -4.64%  -4.56%   1   0  9.7% external/ja-short-head2048
+short               batch   18   72  -5.06%  -7.01%  -4.65%  -7.10%  -4.65%  -7.10%   7   0 10.4% external/ja-short-head2048
+medium              single  18   72  -4.09%  -4.18%  -3.69%  -2.82%  -3.69%  -2.82%   2   0 16.8% external/ko-medium-head2048
+medium              batch   18   72  -3.51%  -4.37%  -2.52%  -2.90%  -2.52%  -2.90%   7   0 15.7% external/ja-medium-head2048
+long                single  18   72  -5.95%  -5.69%  -3.51%  -1.10%  -3.23%  -0.24%   5   0 14.3% external/ko-long-head2048
+long                batch   18   72  -6.13%  -5.70%  -4.17%  -1.77%  -3.74%  -0.92%  13   0 16.9% external/ja-long-head2048
+triples7 natural-other
+all                 single  90  360  -2.14%  -2.53%  -0.98%  -1.49%  -1.38%  -2.13%   1   0  7.7% external/ar-long-head2048
+ar                  single  18   72  -1.47%  -2.20%  +1.03%  -1.44%  +0.45%  -1.84%   0   0 35.3% external/ar-long-head2048
+hi                  single  18   72  -6.26%  -8.83%  -5.11%  -7.90%  -5.86%  -8.40%   1   0 26.1% external/hi-long-head2048
+he                  single  54  216  -1.89%  -2.22%  -0.68%  -1.19%  -1.17%  -1.96%   0   0 10.6% external/ar-long-head2048
+el                  single  18   72  -0.72%  -0.57%  -0.16%  +0.24%  -0.68%  -0.88%   0   0 21.6% external/el-long-head2048
+ru                  single  18   72  -0.41%  +0.92%  -0.27%  +0.90%  -0.32%  +0.87%   0   0 30.8% external/ru-long-head2048
+triples7 novel-s
+all                 single  36  144  +0.42%  -0.14%  +0.87%  +0.77%  +0.86%  +0.74%   0   0 17.7% external/de-long-case512
+triples7 rules-eval
+all                 single  72  288  +1.33%  +1.67%  +3.23%  +4.04%  +2.66%  +3.51%   0   1 10.0% external/de-long-exceptions
+triples7 shift-medium
+all                 single  68  272  -0.06%  -0.19%  -0.19%  -0.35%  -0.19%  -0.35%   0   0  3.2% external/nlalpino-medium-rank0n1024
+triples7 real-channels
+all                 single  72  144  +0.21%  +0.43%  +0.14%  -0.73%  +0.18%  -0.73%   0   0  7.2% external/hi-common-long
+scope7 natural-other-recheck natural-other-batch
+all                 single  90  360  -9.91% -12.60%  -3.89%  -5.45%  -5.41%  -7.60%  69   0  8.0% external/ru-long-head2048
+all                 batch   90  360  -9.01% -11.28%  -2.75%  -3.33%  -4.55%  -5.80%  68   0  8.2% external/ar-long-head2048
+ar                  single  18   72 -11.50% -14.16%  -3.15%  -3.64%  -4.84%  -6.52%  16   0 33.7% external/ar-long-head2048
+ar                  batch   18   72 -11.18% -13.07%  -3.01%  +0.91%  -4.99%  -3.20%  16   0 35.6% external/ar-long-head2048
+he                  single  54  216 -10.68% -13.85%  -4.04%  -6.16%  -5.72%  -8.47%  43   0 11.2% external/ru-long-head2048
+he                  batch   54  216  -9.51% -11.65%  -3.05%  -3.72%  -5.03%  -6.46%  39   0 11.3% external/ar-long-head2048
+hi                  single  18   72 -21.20% -27.09%  -8.15% -13.38% -12.50% -18.69%  34   0 22.5% external/hi-long-head2048
+hi                  batch   18   72 -19.86% -23.39%  -6.06%  -7.05% -11.10% -13.00%  36   0 21.9% external/hi-long-head2048
+el                  single  18   72  -0.20%  +1.13%  -0.14%  +1.54%  -0.13%  +1.50%   0   0 22.1% external/el-long-head2048
+el                  batch   18   72  +0.05%  -0.56%  -0.48%  +0.46%  -0.55%  -1.07%   0   0 25.2% external/el-long-head2048
+ru                  single  18   72  -0.97%  -2.36%  -3.20%  -5.46%  -2.78%  -5.15%   0   0 35.8% external/ru-long-head2048
+ru                  batch   18   72  -0.09%  -1.43%  -0.80%  -7.52%  -0.35%  -5.47%   0   0 32.7% external/ru-long-head2048
+short               single  30  120 -18.16% -22.75% -18.84% -23.51% -19.83% -24.79%  54   0  7.1% external/ar-short-head2048
+short               batch   30  120 -17.23% -21.42% -16.79% -19.73% -17.59% -20.86%  52   0  8.7% external/ar-short-head2048
+medium              single  30  120  -7.68% -10.33%  -7.07% -10.37%  -7.07% -10.37%  15   0  9.9% external/ar-medium-head2048
+medium              batch   30  120  -7.04%  -9.26%  -7.49% -10.33%  -7.49% -10.33%  15   0 11.7% external/ar-medium-head2048
+long                single  30  120  -3.23%  -3.64%  -3.11%  -4.28%  -3.03%  -4.17%   0   0  9.3% external/ru-long-head2048
+long                batch   30  120  -2.11%  -2.07%  -1.72%  -1.88%  -1.67%  -1.80%   1   0  9.6% external/ar-long-head2048
+scope7 context-first
+all                 single  54  108 +10.04% +13.08%  -3.31%  -1.89%  -6.07%  -5.51%  18  16 11.5% external/ctx-he-head2048-local-he-medium
+local               single  18   36 -17.89% -19.56% -16.56% -17.94% -17.80% -19.65%  15   0 15.1% external/ctx-he-head2048-local-he-medium
+latin               single   9   18 +113.74% +145.33% +137.37% +180.49% +137.37% +180.49%   0   9 12.2% external/ctx-hi-tail128-latin-es-medium
+away                single   9   18 +46.30% +61.04% +27.76% +42.61% +27.76% +42.61%   1   7 18.1% external/ctx-he-head128-away-hi-medium
+ascii               single   9   18  -8.96% -10.99%  -9.17% -10.92%  -9.17% -10.92%   0   0 14.3% external/ctx-he-head512-ascii-en-short
+mapped              single   9   18  -7.50%  -8.08%  -6.40%  -6.71%  -6.40%  -6.71%   2   0 12.8% external/ctx-ar-tail512-mapped-ru-short
+scope7 context-all
+all                 single  54  108 +41.28% +51.78%  +1.68%  +5.57%  -1.66%  +1.53%  26  33 17.0% external/ctx-he-head2048-local-he-medium
+local               single  18   36 -19.67% -21.95% -19.29% -22.28% -19.75% -22.42%  22   0 20.5% external/ctx-he-head2048-local-he-medium
+latin               single   9   18 +375.92% +537.27% +379.90% +538.84% +379.90% +538.84%   0  18 13.5% external/ctx-ar-tail128-latin-es-medium
+away                single   9   18 +180.13% +243.31% +120.15% +168.32% +120.15% +168.32%   0  15 27.1% external/ctx-he-head2048-away-hi-medium
+ascii               single   9   18  -0.21%  +1.28%  -0.28%  +2.82%  -0.28%  +2.82%   0   0 13.7% external/ctx-ar-head2048-ascii-en-short
+mapped              single   9   18  -7.37%  -9.41%  -5.25%  -6.87%  -5.25%  -6.87%   4   0 16.4% external/ctx-ar-head128-mapped-ru-short
+scope7 novel-s-recheck
+all                 single  36  144  +0.23%  +0.19%  +1.62%  +0.97%  +1.09%  +0.64%   0   0 14.9% external/de-long-case512
+scope7 rules-eval-recheck
+all                 single  72  288  +0.68%  -0.08%  +2.19%  +1.90%  +1.29%  +0.46%   0   0 10.4% external/de-long-exceptions
+scope7 natural-cjk
+all                 single  54  216  -5.06%  -6.08%  -5.89%  -6.61%  -5.54%  -6.41%   2   0 14.2% external/ko-long-head2048
+scope7 shift-medium
+all                 single  68  272  +0.10%  +1.37%  +0.18%  +2.40%  +0.18%  +2.40%   0   0  3.3% external/nlalpino-medium-rank0n1024

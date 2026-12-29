@@ -1,0 +1,12 @@
+up core-eval-probe +14.76% +36.48% varied/ascii-literal-2048/find
+
+core-eval-probe                  fix APIs      CPU     wall  low high
+single                           104  208   -0.04%   +1.38%    0    1
+single find                      104  104   -0.25%   +0.87%    0    1
+single is_match                  104  104   +0.18%   +1.88%    0    0
+single suite corpus-dev           21   42   -0.04%   +2.74%    0    0
+single suite corpus-holdout       21   42   +0.50%   -1.22%    0    0
+single suite decisions            10   20   -0.11%   +2.02%    0    0
+single suite mixed-rules           4    8   -2.35%   -5.59%    0    0
+single suite varied               24   48   -0.08%   +2.55%    0    1
+single suite varied-holdout       24   48   -0.03%   +2.25%    0    0

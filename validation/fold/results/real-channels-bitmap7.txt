@@ -1,0 +1,11 @@
+
+real-channels                    fix APIs      CPU     wall  low high
+single                            72  144   -0.34%   -2.31%    0    0
+single family long                24   48   -0.29%   -3.40%    0    0
+single family medium              24   48   +0.04%   -1.26%    0    0
+single family short               24   48   -0.77%   -2.25%    0    0
+single find_all_into              72   72   -0.37%   -2.45%    0    0
+single length common              24   48   -0.99%   -2.47%    0    0
+single length mid                 24   48   +0.01%   +0.18%    0    0
+single length rare                24   48   -0.03%   -4.57%    0    0
+single match_ids_into             72   72   -0.30%   -2.16%    0    0

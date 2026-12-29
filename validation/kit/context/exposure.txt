@@ -1,0 +1,6 @@
+letters 127 BMP trigger keys 654 supplementary keys 2299
+set files documents any_mapping nonascii_mapping direct_cut
+shift 17 15328 10542 1275 0
+unseen 8 4074 2271 2224 0
+tier 9 5563 3001 2969 0
+total 34 24965 15814 6468 0

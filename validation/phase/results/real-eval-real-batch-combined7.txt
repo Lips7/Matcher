@@ -1,0 +1,15 @@
+up real-eval-real-batch +20.73% +24.67% external/ko-mid-long/batch_is_match
+up real-eval-real-batch +11.09% +21.38% external/ja-mid-short/batch_match_ids
+
+real-eval-real-batch             fix APIs      CPU     wall  low high
+batch                             72  288   -3.63%   -3.39%   24    2
+batch batch_find                  72   72   -3.02%   -1.69%    4    0
+batch batch_find_all              72   72   -1.00%   -1.14%    3    0
+batch batch_is_match              72   72   -8.17%   -9.08%   14    1
+batch batch_match_ids             72   72   -2.16%   -1.41%    3    1
+batch family long                 24   96   -4.21%   -3.92%    9    1
+batch family medium               24   96   -3.31%   -1.92%    6    0
+batch family short                24   96   -3.36%   -4.31%    9    1
+batch length common               24   96   -9.31%  -10.76%   19    0
+batch length mid                  24   96   -0.42%   +1.91%    4    2
+batch length rare                 24   96   -0.89%   -0.84%    1    0

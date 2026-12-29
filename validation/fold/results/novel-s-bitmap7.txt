@@ -1,0 +1,14 @@
+up novel-s +8.08% +55.51% external/en-medium-case128/find_all_into
+
+novel-s                          fix APIs      CPU     wall  low high
+single                            36  144   +0.31%   +1.30%    1    1
+single family case128             12   48   +0.03%   +1.14%    1    1
+single family case24              12   48   +0.98%   +1.09%    0    0
+single family case512             12   48   -0.09%   +1.67%    0    0
+single find                       36   36   +0.33%   +1.36%    0    0
+single find_all_into              36   36   +0.85%   +2.19%    0    1
+single is_match                   36   36   +0.28%   -0.35%    0    0
+single length long                12   48   +0.42%   +0.80%    0    0
+single length medium              12   48   +0.19%   +0.61%    1    1
+single length short               12   48   +0.31%   +2.50%    0    0
+single match_ids_into             36   36   -0.24%   +2.01%    1    0

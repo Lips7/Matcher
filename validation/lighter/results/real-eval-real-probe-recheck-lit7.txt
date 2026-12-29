@@ -1,0 +1,11 @@
+
+real-eval-real-probe-recheck     fix APIs      CPU     wall  low high
+single                            72  144   -5.79%   -6.67%   14    0
+single family long                24   48   -7.35%   -9.55%    6    0
+single family medium              24   48   -6.40%   -5.11%    5    0
+single family short               24   48   -3.59%   -5.28%    3    0
+single find                       72   72   -1.80%   -2.16%    4    0
+single is_match                   72   72   -9.62%  -10.97%   10    0
+single length common              24   48  -13.08%  -16.74%   11    0
+single length mid                 24   48   -2.13%   -1.46%    3    0
+single length rare                24   48   -1.72%   -0.91%    0    0

@@ -1,0 +1,12 @@
+comparison left-p50 left-p90 right-p50 right-p90 disagreement-p90
+outside-all-aa 0.9985 1.1551 0.9984 1.0772 1.1487
+outside-all-avxproof 0.9987 1.0013 0.9984 1.0015 1.1147
+outside-first-aa 0.9987 0.9998 0.9987 1.0000 1.0019
+outside-first-avxproof 0.9987 1.1979 0.9983 1.1998 1.2092
+vector-all-aa 1.2252 1.4831 1.2251 1.4913 1.2469
+vector-all-avxproof 0.9984 1.0028 0.9981 1.0010 1.0074
+vector-all-symavx 1.0001 1.2116 0.9987 1.1653 1.1821
+vector-first-aa 0.9988 1.0307 0.9988 1.0575 1.0589
+vector-first-recheck-aa 0.9984 1.2100 0.9985 1.2134 1.2122
+vector-first-recheck-avxproof 1.1202 1.2802 0.9984 1.2108 1.2188
+vector-first-symavx 0.9993 1.1893 0.9987 1.0663 1.2079

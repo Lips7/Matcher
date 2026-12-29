@@ -1,0 +1,37 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker late7
+core-channels       single  56  112  -0.23%  +2.36%  +0.17%  +5.13%  +0.18%  +4.80%   0   0 13.4% corpus-dev/en-long-literal-32768
+core-eval-probe     single 104  208  +0.57%  +0.89%  +0.40%  +0.17%  +0.11%  +0.42%   0   0 12.6% decisions/stream-pair
+natural-cjk         single  54  216  -0.68%  -1.57%  -0.72%  -1.24%  -0.96%  -1.22%   0   0 13.7% external/ja-long-head2048
+real-channels       single  72  144  -0.15%  -1.33%  +0.68%  +1.70%  +0.36%  +1.02%   0   0  6.0% external/hi-common-long
+real-eval-real-probe single  72  144  -0.41%  -0.78%  +1.86%  -1.74%  +0.27%  -2.17%   0   0 14.7% external/hi-rare-long
+unseen              single  45  180  +3.70%  +4.90%  +0.96%  -0.66%  +0.87%  -1.32%   0   3 11.7% external/ka-long-rank0n192
+  find              single  45   45  +6.16%  +5.17%  +6.90%  +6.53%  +7.89%  +9.04%   0   1  9.3% external/ka-long-rank0n192
+  is_match          single  45   45  +8.76% +12.39%  +8.20% +12.23% +11.02% +17.70%   0   2  4.5% external/ka-long-rank0n192
+  match_ids         single  45   45  +0.26%  +3.35%  +0.58%  +6.48%  +0.57%  +3.98%   0   0 11.0% external/ka-long-rank0n192
+  find_all          single  45   45  -0.11%  -0.89%  +1.06%  -7.78%  +0.53%  -7.30%   0   0 12.5% external/ka-long-rank0n192
+unseen-batch        batch   45  180  +4.00%  +6.49%  -0.19%  +1.37%  -0.40%  -0.22%   0   4 11.3% external/ka-long-rank0n192
+  find              batch   45   45  +5.71%  +7.57%  +5.65%  +6.88%  +7.30%  +7.35%   0   2  6.0% external/ta-long-rank0n192
+  is_match          batch   45   45 +11.10% +17.03% +10.63% +19.02% +13.66% +20.05%   0   2  5.0% external/uk-long-rank512n1024
+  match_ids         batch   45   45  -0.31%  +0.42%  -0.87%  -1.97%  -1.08%  -2.68%   0   0  9.8% external/ka-long-rank0n192
+  find_all          batch   45   45  -0.08%  +1.70%  +0.22%  +4.49%  -0.42%  +1.41%   0   0 13.3% external/ka-long-rank0n192
+words find          single  45   45  +6.16%  +5.17%  +6.90%  +6.53%  +7.89%  +9.04%   0   1  9.3% external/ka-long-rank0n192
+words find          batch   45   45  +5.71%  +7.57%  +5.65%  +6.88%  +7.30%  +7.35%   0   2  6.0% external/ta-long-rank0n192
+words is_match      single  45   45  +8.76% +12.39%  +8.20% +12.23% +11.02% +17.70%   0   2  4.5% external/ka-long-rank0n192
+words is_match      batch   45   45 +11.10% +17.03% +10.63% +19.02% +13.66% +20.05%   0   2  5.0% external/uk-long-rank512n1024
+words match_ids     single  45   45  +0.26%  +3.35%  +0.58%  +6.48%  +0.57%  +3.98%   0   0 11.0% external/ka-long-rank0n192
+words match_ids     batch   45   45  -0.31%  +0.42%  -0.87%  -1.97%  -1.08%  -2.68%   0   0  9.8% external/ka-long-rank0n192
+words find_all      single  45   45  -0.11%  -0.89%  +1.06%  -7.78%  +0.53%  -7.30%   0   0 12.5% external/ka-long-rank0n192
+words find_all      batch   45   45  -0.08%  +1.70%  +0.22%  +4.49%  -0.42%  +1.41%   0   0 13.3% external/ka-long-rank0n192
+Worker lit7
+confirm-eval        single  18   72  +1.23%  +1.98%  +2.84%  +3.77%  +1.67%  +3.08%   0   1 21.9% external/fr-long-mixed
+confirm-eval        batch    6   18  +3.66%  +3.50%  +2.87%  +2.19%  +2.61%  +2.08%   0   1 23.6% external/fr-long-mixed
+core-channels-recheck single  56  112  -0.09%  -1.79%  -1.07%  -2.24%  -0.71%  -2.06%   0   0 14.3% corpus-holdout/en-long-literal-32768
+core-eval-probe     single 104  208  +1.54%  +2.21%  +1.22%  +3.34%  +0.90%  +1.46%   0   5 19.9% decisions/local-evidence
+fresh-eval          single  18   72  +1.73%  +1.30%  +2.07%  +4.57%  +1.98%  +3.89%   0   0 35.5% external/de-long-mixed
+fresh-eval          batch    6   18  +4.11%  +1.72%  +4.82%  +4.00%  +4.83%  +3.98%   0   0 35.9% external/de-long-mixed
+hold-eval           single  18   72  +3.30%  +4.38%  +8.48%  +9.08%  +6.56%  +7.30%   0   0 22.1% external/ro-long-mixed
+hold-eval           batch    6   18 +10.35% +11.61% +10.05% +11.89% +10.04% +11.88%   0   0 28.1% external/pt-long-mixed
+real-channels-recheck single  72  144  -1.75%  -3.88%  -2.19%  -2.38%  -2.25%  -3.14%   5   0  8.2% external/ru-common-long
+real-eval-real-batch batch   72  288  -3.91%  -4.23%  -1.44%  -1.74%  -2.00%  -2.70%  20   0  5.8% external/ar-rare-long
+real-eval-real-probe-recheck single  72  144  -5.79%  -6.67%  -2.74%  -2.18%  -3.06%  -1.85%  14   0 12.7% external/hi-rare-long

@@ -1,0 +1,41 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker best7
+core-eval-probe     single 104  208  -0.13%  -0.83%  -0.38%  -9.17%  +0.14%  -2.81%   0   0 17.1% decisions/independent-delete
+real-eval-real-probe single  72  144  -2.29%  -4.02%  -3.85% -10.19%  -2.92%  -6.85%   2   0  9.7% external/hi-rare-long
+Worker keys7
+core-channels       single  56  112  -1.13%  -2.08%  -3.41%  -4.83%  -2.59%  -3.68%   0   0 13.7% corpus-dev/mixed-long-literal-2048
+natural-cjk         single  54  216  -1.27%  -2.41%  -1.49%  -5.62%  -1.38%  -4.58%   0   0 13.5% external/ko-long-head2048
+real-channels       single  72  144  -0.09%  -1.63%  -0.04%  -1.27%  -0.09%  -0.92%   0   0  8.7% external/hi-common-long
+Worker letters6
+natural-cjk         single  54  216  -0.84%  -0.58%  +0.15%  -1.11%  -0.18%  -0.74%   0   0 12.3% external/ko-long-head2048
+natural-other       single  90  360  -3.99%  -5.66%  -1.94%  -3.04%  -2.60%  -3.99%   2   1  7.8% external/el-long-head2048
+paired              single  40  160  +6.17%  +7.96%  +6.17%  +8.00%  +6.17%  +8.00%   0   3  3.2% external/ta-root-rare-rank512n1024
+unseen              single  45  180  -1.27%  -3.06%  -1.66%  -3.39%  -1.74%  -3.72%   3   2  9.7% external/bg-long-rank512n1024
+  find              single  45   45  -1.43%  -2.59%  -1.61%  -5.65%  -4.46%  -8.90%   1   1  6.9% external/ta-long-rank0n192
+  is_match          single  45   45  +1.90%  +0.45%  -0.11%  -0.59%  -1.48%  -1.83%   1   0  5.8% external/uk-long-rank512n1024
+  match_ids         single  45   45  -2.24%  -4.10%  -1.15%  -2.23%  -1.51%  -3.55%   0   1 10.2% external/uk-long-rank512n1024
+  find_all          single  45   45  -3.26%  -5.89%  -2.13%  -4.40%  -1.88%  -3.76%   1   0 12.0% external/hy-long-rank0n192
+Worker links7
+core-channels       single  56  112  -1.74%  -1.42%  -1.39%  -0.54%  -1.52%  -0.38%   0   0 10.1% corpus-holdout/en-long-literal-32768
+natural-cjk         single  54  216  -0.86%  -1.36%  +0.27%  -2.64%  +0.04%  -1.58%   0   0 14.2% external/ko-long-head2048
+real-channels       single  72  144  -0.26%  +0.52%  +0.15%  +1.79%  -0.06%  +1.77%   0   0 10.3% external/hi-common-long
+Worker race7
+core-eval-probe     single 104  208  -0.04%  +1.38%  -0.58%  +0.43%  -0.47%  +1.37%   0   1 12.5% decisions/local-evidence
+real-eval-real-probe single  72  144  -1.46%  -1.75%  -2.92%  +2.69%  -2.21%  +1.34%   0   0 15.9% external/el-rare-long
+Worker window7
+blend-find          single 123  123  -0.34%  -1.66%  -0.73%  -1.38%  -0.80%  -1.64%   2   0  2.8% external/ro-short-case512
+blend-find_all_into single 123  123  -0.11%  -0.39%  -0.17%  -1.03%  -0.16%  -0.92%   0   0  3.0% external/nl-short-case512
+blind-all           single  72   72  -0.49%  -0.15%  -0.82%  -0.53%  -0.73%  -0.60%   0   0  5.9% external/de-medium-blind-counted128
+blind-batch-all     batch   72   72  -0.62%  +1.08%  +0.15%  +0.34%  -0.01%  +0.30%   0   0  5.0% external/de-medium-blind-plain128
+blind-batch-first   batch   72   72  -1.85%  -2.44%  -1.38%  -2.40%  -1.44%  -2.42%   0   0  5.3% external/de-medium-blind-counted128
+blind-first         single  72   72  -0.51%  -2.13%  -0.86%  +0.38%  -0.79%  -0.14%   0   0  5.4% external/de-medium-blind-guarded128
+large-all           single 140  140  -1.86%  -2.25%  -1.80%  -2.90%  -2.30%  -3.08%   3   2  3.7% external/he-long-head2048
+large-find          single 140  140  -1.70%  -1.58%  -1.54%  -0.23%  -2.61%  -1.72%   0   0  3.3% external/ru-long-head2048
+scale-all           single  64   64  +0.64%  -2.01%  +0.85%  -2.64%  +0.94%  -1.38%   0   0  5.3% external/hy-1536-popular
+scale-batch-all     batch   64   64  +1.00%  +2.77%  +1.32%  +4.17%  +1.45%  +4.59%   0   0  6.3% external/bg-1536-popular
+scale-batch-first   batch   64   64  +0.70%  -3.82%  +1.88%  -2.21%  +1.66%  -2.62%   0   0  5.9% external/bg-1536-popular
+scale-find          single  64   64  +0.21%  -1.32%  +1.37%  -1.42%  +1.20%  +1.07%   0   0  6.8% external/uk-1536-popular
+find short          single  36   36  -0.03%  -3.28%  -0.29%  -4.13%  -0.29%  -4.13%   0   0  5.9% external/de-short-blind-folded128
+find short          batch   36   36  -2.05%  -2.49%  -1.99%  -2.60%  -1.99%  -2.60%   0   0  5.8% external/de-short-blind-guarded128
+find medium         single  36   36  -0.98%  -0.97%  -0.99%  +1.43%  -0.99%  +1.43%   0   0  6.6% external/de-medium-blind-guarded128
+find medium         batch   36   36  -1.64%  -2.39%  -1.27%  -2.36%  -1.27%  -2.36%   0   0  6.3% external/de-medium-blind-counted128

@@ -1,0 +1,28 @@
+builtin en-1024.txt 1024 3 18 18
+builtin en-128.txt 128 3 16 4
+builtin en-16384.txt 16384 3 21 233
+builtin en-32768.txt 32768 3 22 475
+builtin en-4096.txt 4096 3 21 54
+builtin zh-1024.txt 1024 6 36 0
+builtin zh-128.txt 128 6 36 0
+builtin zh-131072.txt 131072 6 48 0
+builtin zh-32768.txt 32768 6 48 0
+builtin zh-4096.txt 4096 6 36 0
+panel uniqueEligibleShape uniqueTriples totalTerms totalTriples triplesPerDictionary
+flow/burst-inputs 1 1 48 1 {1: 1}
+flow/data 9 0 864 0 {}
+flow/dense-inputs 15 0 784 0 {}
+flow/witness-log/random 3 0 384 0 {}
+flow/confirm-log/work/data 9 0 864 0 {}
+horizon/hold/data 9 0 864 0 {}
+horizon/large-log/density 3 0 224 0 {}
+horizon/partial-log/data 2 2 160 2 {1: 2}
+horizon/partial-log/data2 2 0 160 0 {}
+horizon/row-recheck/data 32 4 2144 95 {11: 1, 21: 1, 26: 1, 37: 1}
+horizon/witness-log/data 33 0 3288 0 {}
+horizon/results/prefix/data 4 0 512 0 {}
+rethink/kit-smoke/data 24 0 1728 0 {}
+rethink/third/data 33 0 2496 0 {}
+continuum/main/unseen/data 8 0 1536 0 {}
+ongoing/sixth/paired 2 0 384 0 {}
+union {'eligible': 138, 'triples': 7, 'terms': 11992, 'tri': 98}

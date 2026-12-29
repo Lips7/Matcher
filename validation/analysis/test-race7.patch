@@ -1,0 +1,338 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..a57d0a3e 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -503,7 +503,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                     return visit(state, start + end);
+                 }
+                 if self.common_candidates(rest) {
+-                    return self.ordered(bytes, start, &mut visit);
++                    return self.ordered_reports::<FIRST, _>(bytes, start, &mut visit);
+                 }
+             }
+             if GENERAL || self.rewind != 0 {
+@@ -661,7 +661,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if self.can_split(bytes.len() - start) {
+-            self.ordered(bytes, start, &mut visit)
++            self.ordered_reports::<FIRST, _>(bytes, start, &mut visit)
+         } else {
+             self.scan::<FIRST, _>(bytes, start, visit)
+         }
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index f9110f02..1d3f20e7 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -558,6 +558,60 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         !GENERAL && len >= 64 && self.max_pattern_len() <= len / SHORT_LANES && !self.filtered()
+     }
+ 
++    // FIRST always accepts the first owned end. Keep its exact state so
++    // the caller can still refine a leftmost match through a live prefix.
++    // Visitors that can reject an end need the ordinary ordered stream.
++    #[inline]
++    pub(super) fn ordered_reports<const FIRST: bool, B>(
++        &self,
++        bytes: &[u8],
++        start: usize,
++        visit: &mut dyn FnMut(State, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if !FIRST {
++            return self.ordered(bytes, start, visit);
++        }
++        match self.first_end(&bytes[start..]) {
++            Some((state, end)) => visit(state, start + end),
++            None => ControlFlow::Continue(()),
++        }
++    }
++
++    #[inline(never)]
++    fn first_end(&self, bytes: &[u8]) -> Option<(State, usize)> {
++        const N: usize = SHORT_LANES;
++        let overlap = self.max_pattern_len() - 1;
++        let (stride, width) = layout::<N>(bytes.len(), overlap);
++        let (mut states, done, mut earlier) =
++            scan_lanes::<N, _, _>(self, bytes, overlap, |states, step| {
++                if step < width - stride && !self.is_match(states[0]) {
++                    return ControlFlow::Continue(());
++                }
++                let lane = states.iter().position(|&s| self.is_match(s)).unwrap();
++                ControlFlow::Break((*states, step + 1, lane))
++            })
++            .break_value()?;
++        let mut winner = (states[earlier], earlier * stride + done);
++
++        // A later owner can only report larger ends. Once a nonzero
++        // lane wins, all earlier lanes have completed their warm-up.
++        for step in done..width {
++            if earlier == 0 {
++                break;
++            }
++            for (lane, state) in states[..earlier].iter_mut().enumerate() {
++                let pos = lane * stride + step;
++                *state = self.next_state(*state, bytes[pos]);
++                if self.is_match(*state) {
++                    winner = (*state, pos + 1);
++                    earlier = lane;
++                    break;
++                }
++            }
++        }
++        Some(winner)
++    }
++
+     // Deliver the first lane immediately. Buffer only steps with a match
+     // in a later lane and drain them in end order. Dense output switches
+     // to serial scanning with bounded replay and no per-query allocation.
+diff --git a/matcher_rs/src/search/prefix.rs b/matcher_rs/src/search/prefix.rs
+index 422f5a2d..f9991eb3 100644
+--- a/matcher_rs/src/search/prefix.rs
++++ b/matcher_rs/src/search/prefix.rs
+@@ -22,13 +22,13 @@ pub(crate) struct PrefixIndex {
+     long_filter: bool,
+     continuations: Option<Box<Continuations>>,
+     shared: Option<Box<memchr::memmem::Finder<'static>>>,
+-    tags: Box<[u8]>,
+-    heads: Box<[u32]>,
++    // Low two bits route prefix probes. High bits link exact spellings.
++    slots: Box<[u32]>,
+     next: Box<[u32]>,
+ }
+ 
+-const SHORT_TAG: u8 = 0b01;
+-const LONG_TAG: u8 = 0b10;
++const SHORT_TAG: u32 = 0b01;
++const LONG_TAG: u32 = 0b10;
+ 
+ // Each byte with high nibble 1110 starts a three-byte UTF-8 scalar.
+ // After clearing low nibbles, every nonzero lane is at least 16, so a
+@@ -91,7 +91,7 @@ impl PrefixIndex {
+             return None;
+         }
+         let size = words.len().checked_next_power_of_two()?;
+-        if size > 1 << 20 {
++        if size > 1 << 20 || base.checked_add(words.len())? > (u32::MAX >> 2) as usize {
+             return None;
+         }
+         let mut result = Self {
+@@ -104,8 +104,7 @@ impl PrefixIndex {
+             shared: (initials == 1).then(|| {
+                 Box::new(memchr::memmem::Finder::new(&words[0].as_bytes()[..3]).into_owned())
+             }),
+-            tags: vec![0; size * 32].into_boxed_slice(),
+-            heads: vec![0; size * 16].into_boxed_slice(),
++            slots: vec![0; size * 32].into_boxed_slice(),
+             // Global ordinals keep verification identical for split and pure indexes.
+             next: vec![0; base + words.len()].into_boxed_slice(),
+         };
+@@ -125,9 +124,8 @@ impl PrefixIndex {
+             // routes a hit there through the long-key verifier as well.
+             let tag = if b.len() >= 9 { LONG_TAG } else { SHORT_TAG };
+             let probe = if long_filter { key } else { short };
+-            result.tags[probe] |= tag;
+-            let bucket = key >> 1;
+-            let head = result.heads[bucket];
++            result.slots[probe] |= tag;
++            let head = result.slots[key] >> 2;
+             if head != 0 {
+                 let length = successors[(head - 1) as usize - base] + 1;
+                 if length == 64 {
+@@ -137,20 +135,19 @@ impl PrefixIndex {
+             }
+             let id = base + id;
+             result.next[id] = head;
+-            result.heads[bucket] = id as u32 + 1;
++            result.slots[key] = (result.slots[key] & 3) | ((id as u32 + 1) << 2);
+         }
+         Some(Box::new(result))
+     }
+ 
+     #[inline(always)]
+     fn hash(&self, key: u64) -> usize {
+-        // Two tag slots share a chain head. Both use the high hash bits.
+-        let bits = self.tags.len().trailing_zeros();
++        let bits = self.slots.len().trailing_zeros();
+         (key.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (64 - bits)) as usize
+     }
+ 
+-    fn tags_at(&self, hash: usize) -> u8 {
+-        self.tags[hash]
++    fn tags_at(&self, hash: usize) -> u32 {
++        self.slots[hash]
+     }
+ 
+     pub(super) fn filters_starts(&self) -> bool {
+@@ -199,18 +196,17 @@ impl PrefixIndex {
+         if bytes.len() >= 256 && bytes[0].is_ascii() && text.is_ascii() {
+             return ControlFlow::Continue(());
+         }
+-        let mut verify = |pos: usize, key: usize, tags: u8| {
++        let mut verify = |pos: usize, tags: u32| {
+             let tail = &bytes[pos..];
+-            let short_bucket = key >> 1;
++            let short_bucket = tags >> 2;
+             let short_enabled = WIDTH == 6 && tags & SHORT_TAG != 0;
+             let long_enabled = tags & LONG_TAG != 0 && (WIDTH == 9 || tail.len() >= 9);
+             let long_bucket = if WIDTH == 6 && long_enabled {
+-                self.hash(long_key(tail)) >> 1
++                self.slots[self.hash(long_key(tail))] >> 2
+             } else {
+                 short_bucket
+             };
+-            let mut scan_bucket = |bucket| -> ControlFlow<B> {
+-                let mut link = self.heads[bucket];
++            let mut scan_bucket = |mut link: u32| -> ControlFlow<B> {
+                 while link != 0 {
+                     let id = (link - 1) as usize;
+                     let pattern = &patterns.text.as_bytes()[patterns.range(id)];
+@@ -242,8 +238,8 @@ impl PrefixIndex {
+             for pos in shared.find_iter(&bytes[..bytes.len().saturating_sub(WIDTH - 3)]) {
+                 let key = probe(&bytes[pos..]);
+                 let tags = self.tags_at(key);
+-                if tags != 0 {
+-                    verify(pos, key, tags)?;
++                if tags & 3 != 0 {
++                    verify(pos, tags)?;
+                 }
+             }
+             return ControlFlow::Continue(());
+@@ -256,8 +252,8 @@ impl PrefixIndex {
+             pos = filter.scan(bytes, |at| {
+                 let key = probe(&bytes[at..]);
+                 let tags = self.tags_at(key);
+-                if tags != 0 {
+-                    verify(at, key, tags)?;
++                if tags & 3 != 0 {
++                    verify(at, tags)?;
+                 }
+                 ControlFlow::Continue(())
+             })?;
+@@ -272,10 +268,10 @@ impl PrefixIndex {
+                 let block = &bytes[pos..pos + 6 + WIDTH.max(8)];
+                 let keys = [0, 3, 6].map(|i| probe(&block[i..]));
+                 let tags = keys.map(|key| self.tags_at(key));
+-                if tags.into_iter().fold(0u8, |a, b| a | b) != 0 {
++                if tags.into_iter().fold(0u32, |a, b| a | b) & 3 != 0 {
+                     for i in 0..3 {
+-                        if tags[i] != 0 {
+-                            verify(pos + i * 3, keys[i], tags[i])?;
++                        if tags[i] & 3 != 0 {
++                            verify(pos + i * 3, tags[i])?;
+                         }
+                     }
+                 }
+@@ -289,8 +285,8 @@ impl PrefixIndex {
+                 mask &= mask - 1;
+                 let key = probe(&bytes[start..]);
+                 let tags = self.tags_at(key);
+-                if tags != 0 {
+-                    verify(start, key, tags)?;
++                if tags & 3 != 0 {
++                    verify(start, tags)?;
+                 }
+             }
+             pos += 8;
+@@ -299,8 +295,8 @@ impl PrefixIndex {
+             if bytes[pos] >> 4 == 14 {
+                 let key = probe(&bytes[pos..]);
+                 let tags = self.tags_at(key);
+-                if tags != 0 {
+-                    verify(pos, key, tags)?;
++                if tags & 3 != 0 {
++                    verify(pos, tags)?;
+                 }
+                 pos += 3;
+             } else {
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 90c5a1f2..8a42419f 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -58,6 +58,11 @@ impl PairTables {
+         let t = &self.0;
+         let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
+         let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
++        // A symmetric hash maps each reversed pair to exactly the
++        // same row and bit as its forward pair, including collisions.
++        if V::SYMMETRIC_PAIRS {
++            return x.and(y);
++        }
+         let z = b.pair(a, &t[6]).and(c.pair(b, &t[7])).and(a.pair(c, &t[8]));
+         let w = d
+             .pair(c, &t[9])
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index e90cbafb..09036a71 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -112,6 +112,7 @@ pub(super) trait Block: Copy {
+     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
+     fn pair(self, other: Self, table: &Table) -> Self;
+     fn member(self, other: Self, table: &Table) -> Self;
++    const SYMMETRIC_PAIRS: bool = false;
+     const EXTRA_PAIR: bool = Self::LANES == 64;
+     fn visit<B>(
+         self,
+diff --git a/matcher_rs/src/search/simd/scalar.rs b/matcher_rs/src/search/simd/scalar.rs
+index 6450326f..b2a9e2ff 100644
+--- a/matcher_rs/src/search/simd/scalar.rs
++++ b/matcher_rs/src/search/simd/scalar.rs
+@@ -7,6 +7,7 @@ pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
+ 
+ impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
+     const LANES: usize = 1;
++    const SYMMETRIC_PAIRS: bool = MUL == 1;
+     const EXTRA_PAIR: bool = MUL == super::VBMI_MULTIPLIER;
+ 
+     fn load(bytes: &[u8]) -> Self {
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 69e6fd19..186423d9 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -98,6 +98,8 @@ macro_rules! kernel {
+             struct Bytes<const SLIM: bool>($v);
+             impl<const SLIM: bool> Block for Bytes<SLIM> {
+                 const LANES: usize = $lanes;
++                // Both 32-byte AVX2 kernels use x + y.
++                const SYMMETRIC_PAIRS: bool = $lanes == 32;
+                 #[inline(always)]
+                 fn load(bytes: &[u8]) -> Self {
+                     // SAFETY: the checked slice holds the entire unaligned vector.
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index d0a1f481..4f1d4ae7 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -4,6 +4,34 @@ use super::super::{Backend, Index};
+ use super::{BLOCK, LANES};
+ use crate::{Matcher, Transform};
+ 
++#[test]
++fn first_owned_end_can_require_refinement_in_any_lane() {
++    let words = ["bc", "abcxyz", "q!", "r?", "s~"];
++    let index = Index::build(&words, false).unwrap();
++    let dfa = index.dfa().unwrap();
++    let offset = 12;
++    for len in 136..136 + super::SHORT_LANES {
++        assert!(dfa.can_split(len));
++        let (stride, width) = super::layout::<{ super::SHORT_LANES }>(len, 5);
++        let mut text = format!("{}{}", "bc".repeat(offset / 2), ".".repeat(len));
++        assert!(dfa.earliest(text.as_bytes(), offset).is_none());
++        // The rightmost lane accepts at its first owned byte. Each
++        // earlier lane then replaces that provisional result in turn.
++        for lane in (0..super::SHORT_LANES).rev() {
++            let delay = 3 * (super::SHORT_LANES - 1 - lane);
++            let at = offset + lane * stride + width - stride - 2 + delay;
++            text.replace_range(at..at + 6, "abcxyz");
++            let (state, end) = dfa.first_end(&text.as_bytes()[offset..]).unwrap();
++            assert_eq!(dfa.longest(state), 0);
++            assert_eq!(offset + end, at + 3);
++            assert_eq!(
++                dfa.earliest(text.as_bytes(), offset),
++                Some(crate::search::Hit::new(at, at + 6, 1))
++            );
++        }
++    }
++}
++
+ #[test]
+ fn witness_tail_covers_overlap_and_lane_boundaries() {
+     let long = format!("{}Q", "X".repeat(64));

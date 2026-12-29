@@ -1,0 +1,81 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..a57d0a3e 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -503,7 +503,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                     return visit(state, start + end);
+                 }
+                 if self.common_candidates(rest) {
+-                    return self.ordered(bytes, start, &mut visit);
++                    return self.ordered_reports::<FIRST, _>(bytes, start, &mut visit);
+                 }
+             }
+             if GENERAL || self.rewind != 0 {
+@@ -661,7 +661,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if self.can_split(bytes.len() - start) {
+-            self.ordered(bytes, start, &mut visit)
++            self.ordered_reports::<FIRST, _>(bytes, start, &mut visit)
+         } else {
+             self.scan::<FIRST, _>(bytes, start, visit)
+         }
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index f9110f02..f8240669 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -558,6 +558,54 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         !GENERAL && len >= 64 && self.max_pattern_len() <= len / SHORT_LANES && !self.filtered()
+     }
+ 
++    // FIRST always accepts the first owned end. Keep its exact state so
++    // the caller can still refine a leftmost match through a live prefix.
++    // Visitors that can reject an end need the ordinary ordered stream.
++    #[inline]
++    pub(super) fn ordered_reports<const FIRST: bool, B>(
++        &self,
++        bytes: &[u8],
++        start: usize,
++        visit: &mut dyn FnMut(State, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if !FIRST {
++            return self.ordered(bytes, start, visit);
++        }
++        match self.first_end(&bytes[start..]) {
++            Some((state, end)) => visit(state, start + end),
++            None => ControlFlow::Continue(()),
++        }
++    }
++
++    #[inline(never)]
++    fn first_end(&self, bytes: &[u8]) -> Option<(State, usize)> {
++        const N: usize = SHORT_LANES;
++        let overlap = self.max_pattern_len() - 1;
++        let (stride, width) = layout::<N>(bytes.len(), overlap);
++        let skip = width - stride;
++        let mut winner = None;
++        let mut before = N;
++        // Each lane advances in end order. Only its first acceptance
++        // can win, and all following lanes are then out of contention.
++        scan_lanes::<N, _, _>(self, bytes, overlap, |states, step| {
++            if self.is_match(states[0]) {
++                return ControlFlow::Break((states[0], step + 1));
++            }
++            if step >= skip {
++                for lane in 1..before {
++                    if self.is_match(states[lane]) {
++                        before = lane;
++                        winner = Some((states[lane], lane * stride + step + 1));
++                        break;
++                    }
++                }
++            }
++            ControlFlow::Continue(())
++        })
++        .break_value()
++        .or(winner)
++    }
++
+     // Deliver the first lane immediately. Buffer only steps with a match
+     // in a later lane and drain them in end order. Dense output switches
+     // to serial scanning with bounded replay and no per-query allocation.

@@ -1,0 +1,16 @@
+up large-all +9.20% +23.67% external/el-medium-tail512/find_all_into
+up large-all +11.16% +31.07% external/ru-long-tail512/find_all_into
+
+large-all                        fix APIs      CPU     wall  low high
+single                           140  140   -1.86%   -2.25%    3    2
+single family case128             22   22   -1.26%   -2.57%    1    0
+single family case512             22   22   -2.96%   -0.51%    0    0
+single family head128             16   16   -2.49%   -5.66%    0    0
+single family head2048            16   16   -5.33%   -6.70%    0    0
+single family head512             16   16   -2.50%   -5.62%    1    0
+single family tail128             16   16   -0.60%   +0.76%    1    0
+single family tail2048            16   16   -1.21%   -1.83%    0    0
+single family tail512             16   16   +1.81%   +4.05%    0    2
+single find_all_into             140  140   -1.86%   -2.25%    3    2
+single length long                70   70   -1.25%   -2.54%    0    1
+single length medium              70   70   -2.46%   -1.97%    3    1

@@ -1,0 +1,15 @@
+up rules-eval +10.24% +53.69% external/de-long-topics/find_all_into
+
+rules-eval                       fix APIs      CPU     wall  low high
+single                            72  288   +1.33%   +1.67%    0    1
+single family choices             18   72   +1.16%   +0.06%    0    0
+single family exceptions          18   72   +1.58%   +1.59%    0    0
+single family localized           18   72   +1.73%   +2.61%    0    0
+single family topics              18   72   +0.87%   +2.45%    0    1
+single find                       72   72   +1.32%   +1.76%    0    0
+single find_all_into              72   72   +1.38%   +2.20%    0    1
+single is_match                   72   72   +1.16%   +1.64%    0    0
+single length long                24   96   +2.42%   +2.18%    0    1
+single length medium              24   96   +1.00%   +1.51%    0    0
+single length short               24   96   +0.59%   +1.33%    0    0
+single match_ids_into             72   72   +1.48%   +1.09%    0    0

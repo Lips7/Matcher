@@ -1,0 +1,126 @@
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 90c5a1f2..f1b71b9f 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -6,8 +6,8 @@ use super::{
+     simd::{self, Probe},
+ };
+ 
+-// A bit identifies a subset of spellings. Each of the twelve ordered
+-// pairs of selected bytes must admit that bit. The caller still checks
++// A bit identifies a subset of spellings. Every pair of selected
++// bytes must admit that bit in both directions. The caller still checks
+ // every matching prefix against its complete spelling.
+ struct PairTables([[u8; 64]; 12]);
+ 
+@@ -58,6 +58,11 @@ impl PairTables {
+         let t = &self.0;
+         let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
+         let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
++        // A symmetric hash maps each reversed pair to exactly the
++        // same row and bit as its forward pair, including collisions.
++        if V::PAIR_MULTIPLIER == 1 {
++            return x.and(y);
++        }
+         let z = b.pair(a, &t[6]).and(c.pair(b, &t[7])).and(a.pair(c, &t[8]));
+         let w = d
+             .pair(c, &t[9])
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index e90cbafb..905ac256 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -112,7 +112,8 @@ pub(super) trait Block: Copy {
+     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
+     fn pair(self, other: Self, table: &Table) -> Self;
+     fn member(self, other: Self, table: &Table) -> Self;
+-    const EXTRA_PAIR: bool = Self::LANES == 64;
++    // Keep the probe shape in sync with the hash used to build its tables.
++    const PAIR_MULTIPLIER: u8 = MULTIPLIER;
+     fn visit<B>(
+         self,
+         start: usize,
+@@ -147,7 +148,7 @@ impl Probe for Pairs {
+         let left = a.pair(b, &self[0]).and(b.pair(c, &self[1]));
+         let right = c.pair(a, &self[2]).and(c.pair(d, &self[3]));
+         let candidates = left.and(right).and(d.pair(b, &self[4]));
+-        if V::EXTRA_PAIR {
++        if V::PAIR_MULTIPLIER == VBMI_MULTIPLIER {
+             candidates.and(d.pair(a, &self[5]))
+         } else {
+             candidates
+diff --git a/matcher_rs/src/search/simd/scalar.rs b/matcher_rs/src/search/simd/scalar.rs
+index 6450326f..d345535a 100644
+--- a/matcher_rs/src/search/simd/scalar.rs
++++ b/matcher_rs/src/search/simd/scalar.rs
+@@ -7,7 +7,7 @@ pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
+ 
+ impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
+     const LANES: usize = 1;
+-    const EXTRA_PAIR: bool = MUL == super::VBMI_MULTIPLIER;
++    const PAIR_MULTIPLIER: u8 = MUL;
+ 
+     fn load(bytes: &[u8]) -> Self {
+         Self(bytes[0])
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 69e6fd19..6cbdabb7 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -17,7 +17,7 @@ enum Width {
+ 
+ impl Backend {
+     pub(in crate::search) fn detect() -> Option<Self> {
+-        Self::supported().next()
++        Self::supported().find(|b| matches!(b.0, Width::Avx2))
+     }
+ 
+     #[inline]
+@@ -47,7 +47,7 @@ impl Backend {
+         matches!(self.0, Width::Vbmi)
+     }
+ 
+-    pub(in crate::search) fn multiplier(self) -> u8 {
++    pub(in crate::search) const fn multiplier(self) -> u8 {
+         match self.0 {
+             Width::Avx2 | Width::Avx2Slim => 1,
+             Width::Vbmi => super::VBMI_MULTIPLIER,
+@@ -84,7 +84,7 @@ impl Backend {
+ // Keep vector types private to the matching target_feature entry point.
+ // The broadcast shuffle always uses one 16-byte table per 128-bit lane.
+ macro_rules! kernel {
+-    ($name:ident, $feature:literal, $v:ty, $lanes:literal,
++    ($name:ident, $feature:literal, $v:ty, $lanes:literal, $width:ident,
+      $splat:ident, $hash:expr, $and:ident, $shr:ident,
+      $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr
+      $(, $masked_load:ident, $masked_move:ident)?) => {
+@@ -98,6 +98,7 @@ macro_rules! kernel {
+             struct Bytes<const SLIM: bool>($v);
+             impl<const SLIM: bool> Block for Bytes<SLIM> {
+                 const LANES: usize = $lanes;
++                const PAIR_MULTIPLIER: u8 = Backend(Width::$width).multiplier();
+                 #[inline(always)]
+                 fn load(bytes: &[u8]) -> Self {
+                     // SAFETY: the checked slice holds the entire unaligned vector.
+@@ -184,6 +185,7 @@ kernel!(
+     "ssse3",
+     __m128i,
+     16,
++    Ssse3,
+     _mm_set1_epi8,
+     |x, y| _mm_sub_epi8(_mm_sub_epi8(x, y), _mm_add_epi8(y, y)),
+     _mm_and_si128,
+@@ -200,6 +202,7 @@ kernel!(
+     "avx2",
+     __m256i,
+     32,
++    Avx2,
+     _mm256_set1_epi8,
+     _mm256_add_epi8,
+     _mm256_and_si256,
+@@ -236,6 +239,7 @@ kernel!(
+     "avx512vbmi,avx512bw",
+     __m512i,
+     64,
++    Vbmi,
+     _mm512_set1_epi8,
+     |x, y| _mm512_sub_epi8(x, _mm512_add_epi8(y, y)),
+     _mm512_and_si512,

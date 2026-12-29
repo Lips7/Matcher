@@ -1,0 +1,71 @@
+diff --git a/matcher_rs/src/search/prefix.rs b/matcher_rs/src/search/prefix.rs
+index 422f5a2d..be4c03e3 100644
+--- a/matcher_rs/src/search/prefix.rs
++++ b/matcher_rs/src/search/prefix.rs
+@@ -24,7 +24,14 @@ pub(crate) struct PrefixIndex {
+     shared: Option<Box<memchr::memmem::Finder<'static>>>,
+     tags: Box<[u8]>,
+     heads: Box<[u32]>,
+-    next: Box<[u32]>,
++    entries: Box<[Entry]>,
++}
++
++#[derive(Clone, Copy, Default)]
++struct Entry {
++    prefix: u64,
++    next: u32,
++    len: u32,
+ }
+ 
+ const SHORT_TAG: u8 = 0b01;
+@@ -107,7 +114,7 @@ impl PrefixIndex {
+             tags: vec![0; size * 32].into_boxed_slice(),
+             heads: vec![0; size * 16].into_boxed_slice(),
+             // Global ordinals keep verification identical for split and pure indexes.
+-            next: vec![0; base + words.len()].into_boxed_slice(),
++            entries: vec![Entry::default(); base + words.len()].into_boxed_slice(),
+         };
+         // Store the number of successors per word instead of a counter per sparse bucket.
+         let mut successors = vec![0u8; words.len()];
+@@ -136,7 +143,11 @@ impl PrefixIndex {
+                 successors[id] = length;
+             }
+             let id = base + id;
+-            result.next[id] = head;
++            result.entries[id] = Entry {
++                prefix: short_key(b),
++                next: head,
++                len: b.len() as u32,
++            };
+             result.heads[bucket] = id as u32 + 1;
+         }
+         Some(Box::new(result))
+@@ -213,18 +224,17 @@ impl PrefixIndex {
+                 let mut link = self.heads[bucket];
+                 while link != 0 {
+                     let id = (link - 1) as usize;
+-                    let pattern = &patterns.text.as_bytes()[patterns.range(id)];
+-                    // Every probe already has six bytes. Compare the full
+-                    // two-scalar key directly for the shortest dictionary entries.
+-                    let matches = if pattern.len() == 6 {
+-                        short_key(tail) == short_key(pattern)
+-                    } else {
+-                        tail.starts_with(pattern)
+-                    };
+-                    if matches {
+-                        hit(id, pos..pos + pattern.len())?;
++                    let entry = self.entries[id];
++                    // Probe bytes are already available: compare the exact two
++                    // scalars here before following the offset to a longer word.
++                    if short_key(tail) == entry.prefix
++                        && (entry.len == 6
++                            || tail[6..]
++                                .starts_with(&patterns.text.as_bytes()[patterns.range(id)][6..]))
++                    {
++                        hit(id, pos..pos + entry.len as usize)?;
+                     }
+-                    link = self.next[id];
++                    link = entry.next;
+                 }
+                 ControlFlow::Continue(())
+             };

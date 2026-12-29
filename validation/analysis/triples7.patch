@@ -1,0 +1,51 @@
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 4ef1b3a7..49546c74 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -206,6 +206,14 @@ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+             let leads = word & (word << 1) & 0x8080_8080_8080_8080;
+             if leads != 0 {
+                 if !leads.is_power_of_two() {
++                    // A dense word with a 1110xxxx lead can start a run
++                    // of three-byte scalars, even after a straddling key.
++                    if leads & (word << 2) & !(word << 3) != 0 {
++                        return scalar_suffix::<true>(
++                            &text[text.ceil_char_boundary(offset)..],
++                            bits,
++                        );
++                    }
+                     break;
+                 }
+                 let i = offset + leads.trailing_zeros() as usize / 8;
+@@ -217,9 +225,31 @@ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+         }
+         rest = &text[text.ceil_char_boundary(offset)..];
+     }
++    scalar_suffix::<false>(rest, bits)
++}
++
++fn scalar_suffix<const TRIPLES: bool>(rest: &str, bits: u16) -> Option<&str> {
+     let mut chars = rest.chars();
+     loop {
+         let suffix = chars.as_str();
++        if TRIPLES && let Some(bytes) = suffix.as_bytes().first_chunk::<9>() {
++            let word = u64::from_le_bytes(bytes[..8].try_into().unwrap());
++            // These three leads force three complete scalars in valid UTF-8.
++            // Check their masks independently and keep the first possible
++            // edit for the ordinary ordered walk below.
++            if word & 0x00f0_0000_f000_00f0 == 0x00e0_0000_e000_00e0 {
++                let mask = |i: usize| {
++                    let code = (usize::from(bytes[i] & 15) << 12)
++                        | (usize::from(bytes[i + 1] & 63) << 6)
++                        | usize::from(bytes[i + 2] & 63);
++                    u16::from_le_bytes(SCALAR_MASK[code])
++                };
++                if (mask(0) | mask(3) | mask(6)) & bits == 0 {
++                    chars = suffix[9..].chars();
++                    continue;
++                }
++            }
++        }
+         if scalar_mask(chars.next()?) & bits != 0 {
+             return Some(suffix);
+         }

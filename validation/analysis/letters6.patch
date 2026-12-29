@@ -1,0 +1,15 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 13ae54b2..5f5434cd 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -154,6 +154,10 @@ impl Rows {
+             if ALIAS && label == PROJECT {
+                 return visit(None, at);
+             }
++            if ch.is_ascii() && label == 0 {
++                state = 0;
++                continue;
++            }
+             state = self.cells[(state + label as u32) as usize];
+             if (state as i32) < 0 {
+                 let report = &self.reports[!state as usize];

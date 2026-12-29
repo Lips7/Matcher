@@ -1,0 +1,3 @@
+Keys 6432 literals 18 max literal bytes 12
+{'texts': 9264, 'projected': 3798, 'nonempty_prefix_cut': 3210, 'events': 233574}
+Boundaries compared as neighbor scalars. Both the direct and optional ASCII-prefix-skip models agree.

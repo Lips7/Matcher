@@ -1,0 +1,121 @@
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index e115d643..a86be489 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -14,6 +14,7 @@ pub(crate) struct Windows {
+     pairs: Option<Box<pairs::Masks>>,
+     entries: Box<[Entry]>,
+     max_offset: usize,
++    multiplier: u32,
+ }
+ 
+ #[derive(Clone, Copy, Default)]
+@@ -41,10 +42,11 @@ fn load(bytes: &[u8]) -> u32 {
+     u32::from_le_bytes(bytes[..4].try_into().unwrap())
+ }
+ 
+-// Shifting the multiplier by a byte drops the fourth byte of the window.
+-// The first three bytes select a row. The fourth selects a bit within it.
+-fn row(x: u32) -> usize {
+-    (x.wrapping_mul(0x9e37_79b9 << 8) >> (32 - ROWS.ilog2())) as usize
++const PRODUCT: u32 = 0x9e37_79b9;
++const TRIGRAM: u32 = PRODUCT << 8;
++
++fn row(x: u32, multiplier: u32) -> usize {
++    (x.wrapping_mul(multiplier) >> (32 - ROWS.ilog2())) as usize
+ }
+ 
+ fn bit(x: u32) -> u32 {
+@@ -100,11 +102,19 @@ impl Windows {
+         {
+             return None;
+         }
++        // A three-byte anchor must reach the same bucket for every
++        // following byte, including the zero padding at EOF. Otherwise
++        // all four bytes can distinguish entries in the same bucket.
++        let multiplier = if words.iter().any(|w| w.len() == 3) {
++            TRIGRAM
++        } else {
++            PRODUCT
++        };
+         let mut freq = vec![0u32; ROWS];
+         for word in words {
+             for x in word.as_bytes().windows(4).map(load) {
+-                freq[row(x)] += 1;
+-                freq[row(x >> 8)] += 1;
++                freq[row(x, TRIGRAM)] += 1;
++                freq[row(x >> 8, TRIGRAM)] += 1;
+             }
+         }
+         let mut rows: Box<[Row; ROWS]> = vec![Row::default(); ROWS]
+@@ -121,12 +131,15 @@ impl Windows {
+                 .map(load)
+                 .enumerate()
+                 .min_by_key(|&(_, x)| {
+-                    let k = row(x);
+-                    u64::from(freq[k] + freq[row(x >> 8)]) * (1 + u64::from(rows[k].len))
++                    let k = row(x, TRIGRAM);
++                    u64::from(freq[k] + freq[row(x >> 8, TRIGRAM)]) * (1 + u64::from(rows[k].start))
+                 })
+                 .unwrap_or_else(|| (0, load_three(bytes)));
+             max_offset = max_offset.max(offset);
+-            let k = row(x);
++            // Keep anchor selection independent of the verifier hash.
++            // Use the unassigned start fields for trigram counts.
++            rows[row(x, TRIGRAM)].start += 1;
++            let k = row(x, multiplier);
+             rows[k].mask |= if bytes.len() == 3 { u32::MAX } else { bit(x) };
+             rows[k].len += 1;
+             entries.push(Entry {
+@@ -141,12 +154,16 @@ impl Windows {
+                 len: bytes.len() as u8,
+             });
+         }
++        for entry in &entries {
++            rows[row(entry.bytes, TRIGRAM)].start = 0;
++        }
+         let pairs = vector.and_then(|backend| pairs::build(&entries, backend));
+         let mut index = Self {
+             pairs,
+             rows,
+             entries: entries.into_boxed_slice(),
+             max_offset,
++            multiplier,
+         };
+         if !scalar && !index.vectorized() {
+             return None;
+@@ -164,7 +181,7 @@ impl Windows {
+                 .chain((bytes.len() == 3).then(|| load_three(bytes)))
+             {
+                 if index.candidate(x) {
+-                    checks = checks.saturating_add(index.rows[row(x)].len as usize);
++                    checks = checks.saturating_add(index.rows[row(x, multiplier)].len as usize);
+                 }
+             }
+         }
+@@ -177,7 +194,7 @@ impl Windows {
+         let mut end = 0;
+         let mut ordered = vec![Entry::default(); words.len()];
+         for entry in &index.entries {
+-            let r = &mut index.rows[row(entry.bytes)];
++            let r = &mut index.rows[row(entry.bytes, multiplier)];
+             if r.start == 0 {
+                 end += r.len;
+                 r.start = end;
+@@ -222,14 +239,14 @@ impl Windows {
+ 
+     #[inline]
+     fn bucket(&self, x: u32) -> &[Entry] {
+-        let r = self.rows[row(x)];
++        let r = self.rows[row(x, self.multiplier)];
+         let start = usize::from(r.start);
+         &self.entries[start..start + usize::from(r.len)]
+     }
+ 
+     #[inline(always)]
+     fn candidate(&self, x: u32) -> bool {
+-        self.rows[row(x)].mask & bit(x) != 0
++        self.rows[row(x, self.multiplier)].mask & bit(x) != 0
+     }
+ 
+     // Err(base) requests a suffix scan. No unchecked anchor can start a

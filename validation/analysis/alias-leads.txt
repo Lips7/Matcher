@@ -1,0 +1,19 @@
+family original extra-crossing extra-start extra-outputs
+ar-short-head128 d8+d9 ef+f0 ef+f0 4
+ar-short-head2048 d8+d9 ef+f0 ef+f0 4
+ar-short-head512 d8+d9 ef+f0 ef+f0 4
+ar-short-tail128 d8+d9 ef+f0 ef+f0 4
+ar-short-tail2048 d8+d9 ef+f0 ef+f0 4
+ar-short-tail512 d8+d9 ef+f0 ef+f0 4
+he-short-head128 d7 e2+ef e2+ef 3
+he-short-head2048 d7 e2+ef e2+ef 3
+he-short-head512 d7 e2+ef e2+ef 3
+he-short-tail128 d7 e2+ef e2+ef 3
+he-short-tail2048 d7 e2+ef e2+ef 3
+he-short-tail512 d7 e2+ef e2+ef 3
+hi-short-head128 e0   1
+hi-short-head2048 e0   1
+hi-short-head512 e0   1
+hi-short-tail128 e0   1
+hi-short-tail2048 e0   1
+hi-short-tail512 e0   1

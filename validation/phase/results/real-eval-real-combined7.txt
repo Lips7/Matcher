@@ -1,0 +1,16 @@
+up real-eval-real +16.93% +16.75% external/el-common-medium/match_ids_into
+up real-eval-real +11.64% +12.35% external/el-common-long/match_ids_into
+up real-eval-real +16.99% +23.45% external/el-common-long/find_all_into
+
+real-eval-real                   fix APIs      CPU     wall  low high
+single                            72  288   -3.75%   -4.40%   31    3
+single family long                24   96   -3.58%   -3.78%   10    2
+single family medium              24   96   -3.77%   -4.56%   10    1
+single family short               24   96   -3.92%   -4.86%   11    0
+single find                       72   72   -1.36%   -1.33%    3    0
+single find_all_into              72   72   -2.19%   -2.51%    5    1
+single is_match                   72   72   -8.95%  -11.35%   19    0
+single length common              24   96   -9.54%  -11.38%   22    3
+single length mid                 24   96   -0.89%   -1.00%    7    0
+single length rare                24   96   -0.55%   -0.43%    2    0
+single match_ids_into             72   72   -2.32%   -2.06%    4    2

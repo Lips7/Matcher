@@ -1,0 +1,11 @@
+cases=54 outside-first=108 outside-all=108
+Verified outside-first 54
+stratum sets docs bytes ascii edits barrier cut lead term
+ascii-short 9 576 36234 576 477 0 0 0 0
+away-medium 9 360 131217 0 0 0 0 0 0
+latin-medium 9 360 112167 0 360 0 0 0 0
+local-medium 9 360 131217 0 0 0 0 360 318
+local-short 9 576 90972 0 0 0 0 576 483
+mapped-short 9 576 86589 0 576 567 0 0 0
+total 54 2808 588396 576 1413 567 0 936 801
+Verified context-first 54

@@ -1,0 +1,62 @@
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 90c5a1f2..8a42419f 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -58,6 +58,11 @@ impl PairTables {
+         let t = &self.0;
+         let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
+         let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
++        // A symmetric hash maps each reversed pair to exactly the
++        // same row and bit as its forward pair, including collisions.
++        if V::SYMMETRIC_PAIRS {
++            return x.and(y);
++        }
+         let z = b.pair(a, &t[6]).and(c.pair(b, &t[7])).and(a.pair(c, &t[8]));
+         let w = d
+             .pair(c, &t[9])
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index e90cbafb..09036a71 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -112,6 +112,7 @@ pub(super) trait Block: Copy {
+     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
+     fn pair(self, other: Self, table: &Table) -> Self;
+     fn member(self, other: Self, table: &Table) -> Self;
++    const SYMMETRIC_PAIRS: bool = false;
+     const EXTRA_PAIR: bool = Self::LANES == 64;
+     fn visit<B>(
+         self,
+diff --git a/matcher_rs/src/search/simd/scalar.rs b/matcher_rs/src/search/simd/scalar.rs
+index 6450326f..b2a9e2ff 100644
+--- a/matcher_rs/src/search/simd/scalar.rs
++++ b/matcher_rs/src/search/simd/scalar.rs
+@@ -7,6 +7,7 @@ pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
+ 
+ impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
+     const LANES: usize = 1;
++    const SYMMETRIC_PAIRS: bool = MUL == 1;
+     const EXTRA_PAIR: bool = MUL == super::VBMI_MULTIPLIER;
+ 
+     fn load(bytes: &[u8]) -> Self {
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 69e6fd19..b2e068a8 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -17,7 +17,7 @@ enum Width {
+ 
+ impl Backend {
+     pub(in crate::search) fn detect() -> Option<Self> {
+-        Self::supported().next()
++        Self::supported().find(|b| matches!(b.0, Width::Avx2))
+     }
+ 
+     #[inline]
+@@ -98,6 +98,8 @@ macro_rules! kernel {
+             struct Bytes<const SLIM: bool>($v);
+             impl<const SLIM: bool> Block for Bytes<SLIM> {
+                 const LANES: usize = $lanes;
++                // Both 32-byte AVX2 kernels use x + y.
++                const SYMMETRIC_PAIRS: bool = $lanes == 32;
+                 #[inline(always)]
+                 fn load(bytes: &[u8]) -> Self {
+                     // SAFETY: the checked slice holds the entire unaligned vector.

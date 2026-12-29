@@ -1,0 +1,34 @@
+--- a/matcher_rs/tests/unit/search/window.rs
++++ b/matcher_rs/tests/unit/search/window.rs
+@@ -346,3 +346,31 @@
+         }
+     }
+ }
++
++#[test]
++fn four_byte_anchors_can_share_the_first_three_bytes() {
++    use crate::search::Patterns;
++    // The scalar window path is available even without SIMD. Include NUL
++    // and bytes with the same low five bits as the anchor's fourth byte.
++    let words: Vec<_> = (0..=127u8)
++        .map(|i| format!("key{}", char::from(i)))
++        .collect();
++    let refs: Vec<_> = words.iter().map(String::as_str).collect();
++    let windows = super::Windows::build(&refs, None).unwrap();
++    let packed = words.concat();
++    let ends: Vec<u32> = (1..=128).map(|n| 4 * n).collect();
++    let patterns = Patterns {
++        text: &packed,
++        ends: &ends,
++    };
++    for pad in [0, 31, 64] {
++        let prefix = "_".repeat(pad);
++        assert_eq!(windows.any(patterns, &format!("{prefix}key")), Ok(None));
++        for (id, word) in words.iter().enumerate() {
++            let text = format!("{prefix}{word}");
++            assert_eq!(windows.any(patterns, &text), Ok(Some(id)));
++            let hit = windows.first(patterns, &text, false).unwrap().unwrap();
++            assert_eq!((hit.pattern, hit.start, hit.end), (id, pad, text.len()));
++        }
++    }
++}

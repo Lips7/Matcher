@@ -1,0 +1,15 @@
+up unseen +13.57% +58.71% external/bg-short-rank512n1024/find
+up unseen +25.54% +41.36% external/hy-long-rank512n1024/is_match
+up unseen +13.48% +37.69% external/hy-long-rank0n192/is_match
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   +3.70%   +4.90%    0    3
+single family rank0n192           24   96   +2.63%   +3.60%    0    1
+single family rank512n1024        21   84   +4.94%   +6.40%    0    2
+single find                       45   45   +6.16%   +5.17%    0    1
+single find_all_into              45   45   -0.11%   -0.89%    0    0
+single is_match                   45   45   +8.76%  +12.39%    0    2
+single length long                15   60   +4.33%   +4.97%    0    2
+single length medium              15   60   +3.52%   +5.63%    0    0
+single length short               15   60   +3.26%   +4.09%    0    1
+single match_ids_into             45   45   +0.26%   +3.35%    0    0

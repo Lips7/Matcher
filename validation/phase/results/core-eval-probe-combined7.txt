@@ -1,0 +1,16 @@
+up core-eval-probe +42.57% +38.68% varied/cyrillic-literal-2048/find
+up core-eval-probe +78.46% +79.39% decisions/covered/find
+up core-eval-probe +25.10% +29.69% varied-holdout/cyrillic-literal-2048/find
+up core-eval-probe +29.62% +30.11% varied/cyrillic-literal-2048/is_match
+up core-eval-probe +108.95% +167.32% decisions/covered/is_match
+
+core-eval-probe                  fix APIs      CPU     wall  low high
+single                           104  208   +1.60%   +1.77%    0    5
+single find                      104  104   +1.66%   +1.71%    0    3
+single is_match                  104  104   +1.54%   +1.82%    0    2
+single suite corpus-dev           21   42   +0.06%   -0.11%    0    0
+single suite corpus-holdout       21   42   -0.99%   -1.32%    0    0
+single suite decisions            10   20   +7.97%   +8.62%    0    2
+single suite mixed-rules           4    8   +0.20%   +2.59%    0    0
+single suite varied               24   48   +2.55%   +3.20%    0    2
+single suite varied-holdout       24   48   +1.97%   +1.84%    0    1

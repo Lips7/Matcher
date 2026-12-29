@@ -1,0 +1,34 @@
+stratum             mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+late7 unseen unseen-batch
+all                 single  45  180  +3.70%  +4.90%  +0.96%  -0.66%  +0.87%  -1.32%   0   3 11.7% external/ka-long-rank0n192
+all                 batch   45  180  +4.00%  +6.49%  -0.19%  +1.37%  -0.40%  -0.22%   0   4 11.3% external/ka-long-rank0n192
+late7 natural-cjk
+all                 single  54  216  -0.68%  -1.57%  -0.72%  -1.24%  -0.96%  -1.22%   0   0 13.7% external/ja-long-head2048
+late7 core-channels
+all                 single  56  112  -0.23%  +2.36%  +0.17%  +5.13%  +0.18%  +4.80%   0   0 13.4% corpus-dev/en-long-literal-32768
+late7 core-eval-probe
+all                 single 104  208  +0.57%  +0.89%  +0.40%  +0.17%  +0.11%  +0.42%   0   0 12.6% decisions/stream-pair
+late7 real-channels
+all                 single  72  144  -0.15%  -1.33%  +0.68%  +1.70%  +0.36%  +1.02%   0   0  6.0% external/hi-common-long
+late7 real-eval-real-probe
+all                 single  72  144  -0.41%  -0.78%  +1.86%  -1.74%  +0.27%  -2.17%   0   0 14.7% external/hi-rare-long
+lit7 real-channels-recheck real-eval-real-probe-recheck real-eval-real-batch
+all                 single  72  288  -3.79%  -5.28%  -2.34%  -2.33%  -2.50%  -2.75%  19   0  6.1% external/ru-common-long
+all                 batch   72  288  -3.91%  -4.23%  -1.44%  -1.74%  -2.00%  -2.70%  20   0  5.8% external/ar-rare-long
+common              single  24   96  -9.18% -11.87%  -5.12%  -3.77%  -5.62%  -6.07%  16   0 17.7% external/ru-common-long
+common              batch   24   96  -9.56% -10.50%  -3.17%  -3.45%  -4.41%  -5.40%  15   0 12.4% external/el-common-long
+rare                single  24   96  -0.64%  -1.87%  -0.38%  -2.21%  -0.52%  -1.66%   0   0 16.2% external/ar-rare-long
+rare                batch   24   96  -0.47%  -2.03%  -0.29%  -1.41%  -0.43%  -1.65%   2   0 16.7% external/ar-rare-long
+mid                 single  24   96  -1.31%  -1.74%  -1.44%  -0.77%  -1.32%  -0.36%   3   0 15.3% external/ar-mid-long
+mid                 batch   24   96  -1.43%  +0.19%  -0.85%  -0.27%  -1.15%  -0.98%   3   0 15.8% external/hi-mid-long
+short               single  24   96  -3.76%  -6.79%  -4.47%  -8.39%  -3.78%  -7.36%   7   0  8.4% external/hi-rare-short
+short               batch   24   96  -4.23%  -6.11%  -4.71%  -7.33%  -4.14%  -7.33%   7   0  9.5% external/hi-rare-short
+medium              single  24   96  -3.38%  -3.72%  -1.59%  +0.10%  -1.59%  +0.10%   6   0  7.9% external/ar-rare-medium
+medium              batch   24   96  -3.35%  -2.81%  -1.77%  -1.53%  -1.77%  -1.53%   7   0  7.7% external/hi-rare-medium
+long                single  24   96  -4.23%  -5.31%  -2.33%  -2.36%  -2.61%  -2.89%   6   0  7.5% external/ru-common-long
+long                batch   24   96  -4.15%  -3.73%  -1.15%  -1.37%  -1.33%  -1.60%   6   0  7.2% external/ar-rare-long
+lit7 core-channels-recheck core-eval-probe
+all                 single 104  320  +1.26%  +1.40%  -0.04%  +0.34%  +0.12%  -0.23%   0   5  9.5% decisions/local-evidence
+lit7 fresh-eval confirm-eval hold-eval
+all                 single  54  216  +2.08%  +2.55%  +4.95%  +6.25%  +3.95%  +5.21%   0   1 11.6% external/de-long-mixed
+all                 batch   18   54  +6.00%  +5.52%  +6.08%  +6.20%  +6.55%  +6.79%   0   1 12.5% external/de-long-mixed

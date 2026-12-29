@@ -1,0 +1,88 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index a102d069..e91b9441 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -201,6 +201,19 @@ fn main() {
+         }
+         fs::write(out.join(format!("{name}.values")), values).unwrap();
+     }
++    // A row represents the last six bits of a three-byte scalar.
++    for (name, flag) in [
++        ("fold", flags::NON_ASCII_FOLD),
++        ("normalize", flags::NON_ASCII_NORMALIZE_KEY),
++    ] {
++        let mut rows = [0u64; 1024];
++        for (i, mask) in scalar_mask.iter().enumerate().take(1 << 16) {
++            if mask & flag != 0 {
++                rows[i >> 6] |= 1 << (i & 63);
++            }
++        }
++        fs::write(out.join(format!("{name}_bmp.rs")), format!("&{rows:?}")).unwrap();
++    }
+     // For each transform, classify the UTF-8 lead byte and the top three
+     // payload bits of its successor. ASCII keys ignore the following byte.
+     let mut prefixes = [[0u8; 256]; u16::BITS as usize];
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 4ef1b3a7..9dcc38b1 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -193,6 +193,33 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+     changed_suffix(text, bits).is_some()
+ }
+ 
++// UTF-8 leaders and the first continuation address a complete row.
++// This keeps a dense run in a small read-only table after a prefix probe.
++#[inline(never)]
++fn bitmap_tail<'a>(text: &'a str, bits: u16, rows: &[u64; 1024]) -> Option<&'a str> {
++    let bytes = text.as_bytes();
++    let mut i = 0;
++    while i < bytes.len() {
++        let a = bytes[i];
++        if a >> 4 == 0xe {
++            let high = (usize::from(a & 15) << 6) | usize::from(bytes[i + 1] & 63);
++            if rows[high] & (1 << (bytes[i + 2] & 63)) != 0 {
++                return Some(&text[i..]);
++            }
++            i += 3;
++        } else if a.is_ascii() {
++            i += 1;
++        } else {
++            let ch = text[i..].chars().next().unwrap();
++            if scalar_mask(ch) & bits != 0 {
++                return Some(&text[i..]);
++            }
++            i += ch.len_utf8();
++        }
++    }
++    None
++}
++
+ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+     let text = untested(text, bits);
+     let mut rest = text;
+@@ -216,6 +243,25 @@ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+             offset += 8;
+         }
+         rest = &text[text.ceil_char_boundary(offset)..];
++        if rest.as_bytes().first().is_some_and(|a| a >> 4 == 0xe) {
++            match bits {
++                crate::views::flags::NON_ASCII_FOLD => {
++                    return bitmap_tail(
++                        rest,
++                        bits,
++                        include!(concat!(env!("OUT_DIR"), "/fold_bmp.rs")),
++                    );
++                }
++                crate::views::flags::NON_ASCII_NORMALIZE_KEY => {
++                    return bitmap_tail(
++                        rest,
++                        bits,
++                        include!(concat!(env!("OUT_DIR"), "/normalize_bmp.rs")),
++                    );
++                }
++                _ => {}
++            }
++        }
+     }
+     let mut chars = rest.chars();
+     loop {

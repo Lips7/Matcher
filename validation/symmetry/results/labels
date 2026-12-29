@@ -1,0 +1,11 @@
+3 vector-all aa on-oldavx on-oldavx 4 4 3
+2 vector-first aa on-oldavx on-oldavx 4 4 3
+3 vector-all symavx on-oldavx on-symavx 4 4 3
+2 vector-first symavx on-oldavx on-symavx 4 4 3
+3 vector-all avxproof on-oldavx on-avxproof 4 4 3
+3 outside-all aa on-oldavx on-oldavx 4 4 3
+4 vector-first-recheck avxproof on-oldavx on-avxproof 4 4 3
+3 outside-all avxproof on-oldavx on-avxproof 4 4 3
+4 vector-first-recheck aa on-oldavx on-oldavx 4 4 3
+4 outside-first aa on-oldavx on-oldavx 4 4 3
+4 outside-first avxproof on-oldavx on-avxproof 4 4 3

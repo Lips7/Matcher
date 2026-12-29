@@ -1,0 +1,22 @@
+up paired +20.90% +29.74% external/bg-live-half-rank512n1024/is_match
+up paired +12.26% +41.61% external/ta-live-known-rank0n192/match_ids_into
+up paired +18.04% +40.33% external/ta-live-rare-rank0n192/is_match
+
+paired                           fix APIs      CPU     wall  low high
+single                            40  160   +6.17%   +7.96%    0    3
+single family absent-rank0n192     4   16   +5.06%   +4.33%    0    0
+single family absent-rank512n1024    4   16   +5.60%   +7.94%    0    0
+single family cluster-rank0n192    4   16   +6.33%   +7.49%    0    0
+single family cluster-rank512n1024    4   16   +6.32%   +7.83%    0    0
+single family half-rank0n192       4   16   +5.95%   -0.31%    0    0
+single family half-rank512n1024    4   16   +5.95%  +12.27%    0    1
+single family known-rank0n192      4   16   +7.03%  +15.42%    0    1
+single family known-rank512n1024    4   16   +6.61%   +6.41%    0    0
+single family rare-rank0n192       4   16   +5.68%   +8.18%    0    1
+single family rare-rank512n1024    4   16   +7.21%  +10.82%    0    0
+single find                       40   40   +9.41%  +15.74%    0    0
+single find_all_into              40   40   +2.73%   +3.21%    0    0
+single is_match                   40   40   +8.50%   +8.79%    0    2
+single length live                20   80   +6.64%   +8.33%    0    3
+single length root                20   80   +5.70%   +7.59%    0    0
+single match_ids_into             40   40   +4.20%   +4.54%    0    1

@@ -1,0 +1,133 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index c65f0c2b..05cc26af 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -118,7 +118,7 @@ fn prepare_witnesses(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: &mu
+ fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State, usize) -> bool) {
+     use std::ops::ControlFlow::{Break, Continue};
+     let start = done.saturating_sub(dfa.max_pattern_len() - 1);
+-    let _ = dfa.ordered(text, start, &mut |state, end| {
++    let _ = dfa.ordered(text, start, true, &mut |state, end| {
+         if end > done && hit(state, end) {
+             Break(())
+         } else {
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..c6821517 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -503,7 +503,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                     return visit(state, start + end);
+                 }
+                 if self.common_candidates(rest) {
+-                    return self.ordered(bytes, start, &mut visit);
++                    return self.ordered(bytes, start, FIRST, &mut visit);
+                 }
+             }
+             if GENERAL || self.rewind != 0 {
+@@ -661,7 +661,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         mut visit: impl FnMut(State, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if self.can_split(bytes.len() - start) {
+-            self.ordered(bytes, start, &mut visit)
++            self.ordered(bytes, start, FIRST, &mut visit)
+         } else {
+             self.scan::<FIRST, _>(bytes, start, visit)
+         }
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..29b9c549 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -558,11 +558,28 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         !GENERAL && len >= 64 && self.max_pattern_len() <= len / SHORT_LANES && !self.filtered()
+     }
+ 
++    // A first result or a draining batch can exit at the first new end.
++    // Keep their stacks small. A full scan can amortize the larger buffer.
++    #[inline]
++    pub(super) fn ordered<B>(
++        &self,
++        bytes: &[u8],
++        start: usize,
++        immediate: bool,
++        visit: &mut dyn FnMut(State, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if immediate {
++            self.ordered_lanes::<8, _>(bytes, start, visit)
++        } else {
++            self.ordered_lanes::<CAPACITY, _>(bytes, start, visit)
++        }
++    }
++
+     // Deliver the first lane immediately. Buffer only steps with a match
+     // in a later lane and drain them in end order. Dense output switches
+     // to serial scanning with bounded replay and no per-query allocation.
+     #[inline(never)]
+-    pub(super) fn ordered<B>(
++    fn ordered_lanes<const LIMIT: usize, B>(
+         &self,
+         bytes: &[u8],
+         start: usize,
+@@ -575,7 +592,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let (stride, width) = layout::<N>(bytes.len(), overlap);
+         // Reuse the per-lane report budget. Sparse scans and first hits
+         // leave the unused part of the buffer untouched.
+-        let mut columns = [MaybeUninit::<([State; N], usize)>::uninit(); CAPACITY];
++        let mut columns = [MaybeUninit::<([State; N], usize)>::uninit(); LIMIT];
+         let mut count = 0;
+         enum Stop<B> {
+             Done(B),
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index 5570ec8b..34ba0d09 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -537,27 +537,29 @@ fn ordered_columns_preserve_every_end_and_early_stop() {
+             }
+         }
+         let replay = width - stride + CAPACITY + 1;
+-        for stop in [
+-            1,
+-            replay - 1,
+-            replay,
+-            replay + 1,
+-            width + 1,
+-            expected.len(),
+-            expected.len() + 1,
+-        ] {
+-            let mut seen = 0;
+-            let result = dfa.ordered(&bytes, start, &mut |state, end| {
+-                assert_eq!(expected.get(seen), Some(&(state, end)), "{columns} columns");
+-                seen += 1;
+-                if seen == stop {
+-                    ControlFlow::Break(end)
+-                } else {
+-                    ControlFlow::Continue(())
+-                }
+-            });
+-            assert_eq!(seen, stop.min(expected.len()));
+-            assert_eq!(result.break_value(), expected.get(stop - 1).map(|x| x.1));
++        for immediate in [false, true] {
++            for stop in [
++                1,
++                replay - 1,
++                replay,
++                replay + 1,
++                width + 1,
++                expected.len(),
++                expected.len() + 1,
++            ] {
++                let mut seen = 0;
++                let result = dfa.ordered(&bytes, start, immediate, &mut |state, end| {
++                    assert_eq!(expected.get(seen), Some(&(state, end)), "{columns} columns");
++                    seen += 1;
++                    if seen == stop {
++                        ControlFlow::Break(end)
++                    } else {
++                        ControlFlow::Continue(())
++                    }
++                });
++                assert_eq!(seen, stop.min(expected.len()));
++                assert_eq!(result.break_value(), expected.get(stop - 1).map(|x| x.1));
++            }
+         }
+     }
+ }

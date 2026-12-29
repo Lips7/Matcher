@@ -1,0 +1,317 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index bce2fdda..80388557 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -307,6 +307,16 @@ impl Group {
+                     joint,
+                 )?
+             };
++            // A stable raw key survives normalization unchanged. Only
++            // admit its exact source spelling during the direct scalar
++            // walk, projecting the tail at any relevant substitution.
++            if joint
++                && !remap
++                && pipeline == Transform::NORMALIZE
++                && crate::views::NORMALIZE_NONEMPTY
++            {
++                normalized = crate::search::Normalized::stable(&index);
++            }
+             let dictionary = Arc::new(Dictionary {
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60d46e3c..c30963e8 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -291,10 +291,13 @@ impl Compiled {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+-        index.scan(text, |pattern, span| {
++        index.scan(&group.index, text, |pattern, span| {
+             for target in &*group.targets[pattern] {
+                 if target.scope == Scope::Raw {
+-                    if group.raw_words[pattern].as_deref() != Some(&text[span.clone()])
++                    // With stable labels every participating scalar is
++                    // unchanged. Only remapped keys need a source check.
++                    if (!group.raw_words.is_empty()
++                        && group.raw_words[pattern].as_deref() != Some(&text[span.clone()]))
+                         || (target.guard != UNCONDITIONAL
+                             && target.guard & boundary::class(text, &span) == 0)
+                     {
+@@ -339,7 +342,7 @@ impl Compiled {
+         scratch.begin_terms(0);
+         let mut source_base = 0;
+         // Keep the interleaved byte DFA for complete blocks.
+-        if REMAPPED
++        if (REMAPPED || (!prefix && !RETIRE))
+             && let Some(index) = &group.normalized
+             && (witness
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 1401429b..7640d8b4 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -136,15 +136,15 @@ impl Rows {
+     }
+ 
+     #[inline(never)]
+-    fn walk<'r, const S: bool, const ALIAS: bool, B>(
++    fn walk<'r, const ALIAS: bool, B>(
+         &'r self,
+-        trie: &Trie<S>,
++        labels: &[u16],
+         text: &str,
+         mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut state = 0;
+         for (at, ch) in text.char_indices() {
+-            let label = if let Some(&v) = trie.labels.get(ch as usize) {
++            let label = if let Some(&v) = labels.get(ch as usize) {
+                 v
+             } else if ALIAS && crate::views::normalized_scalar(ch).is_some() {
+                 PROJECT
+@@ -174,7 +174,7 @@ impl Rows {
+     // candidate for a leftmost search. Neither needs suffix delivery.
+     #[inline]
+     fn first<const S: bool>(&self, trie: &Trie<S>, text: &str) -> Option<(&Report, usize)> {
+-        self.walk::<S, false, _>(trie, text, |report, end| {
++        self.walk::<false, _>(&trie.labels, text, |report, end| {
+             ControlFlow::Break((report.expect("ordinary input never projects"), end))
+         })
+         .break_value()
+@@ -378,10 +378,20 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+     fn walk<const ALIAS: bool, B>(
+         &self,
+         text: &str,
++        visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        self.walk_labels::<ALIAS, B>(&self.labels, text, visit)
++    }
++
++    #[inline(always)]
++    fn walk_labels<const ALIAS: bool, B>(
++        &self,
++        labels: &[u16],
++        text: &str,
+         mut visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if SCALAR && let Some(rows) = &self.dense {
+-            return rows.walk::<SCALAR, ALIAS, B>(self, text, |report, end| match report {
++            return rows.walk::<ALIAS, B>(labels, text, |report, end| match report {
+                 Some(r) => visit(r.prefix, r.output, end),
+                 None => visit(Prefix::Project, NONE, end),
+             });
+@@ -456,11 +466,11 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+                     advance(if mapped { u32::from(PROJECT) } else { 0 }, pos)?;
+                     continue;
+                 };
+-                advance(self.labels[k] as u32, pos)?;
++                advance(labels[k] as u32, pos)?;
+             }
+         } else {
+             for (i, &b) in bytes.iter().enumerate() {
+-                advance(self.labels[b as usize] as u32, i + 1)?;
++                advance(labels[b as usize] as u32, i + 1)?;
+             }
+         }
+         ControlFlow::Continue(())
+@@ -532,18 +542,36 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+ // from every spelling reset the automaton, even when their replacement
+ // contains several scalars. Each nonzero transition preserves the input
+ // width, so an entire matching run uses source offsets directly.
+-pub(crate) struct Normalized(Trie<true>);
++pub(crate) enum Normalized {
++    Remapped(Trie<true>),
++    // Stable keys already have an ordinary scalar trie. Share its
++    // transitions, suffix chains and pattern ordinals.
++    Stable(Box<[u16]>),
++}
+ 
+ const PROJECT: u16 = u16::MAX;
+ 
+ impl Normalized {
+     pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
+         let mut trie = Trie::<true>::build(words)?;
+-        if trie.labels.contains(&PROJECT) {
++        trie.labels = Self::labels(&trie.labels, true)?;
++        Some(Box::new(Self::Remapped(trie)))
++    }
++
++    pub(crate) fn stable(index: &super::Index) -> Option<Box<Self>> {
++        let super::Index::Charwise(scalar) = index else {
++            return None;
++        };
++        let labels = Self::labels(&scalar.index.labels, false)?;
++        Some(Box::new(Self::Stable(labels.into_boxed_slice())))
++    }
++
++    fn labels(labels: &[u16], remap: bool) -> Option<Vec<u16>> {
++        if labels.contains(&PROJECT) {
+             return None;
+         }
+-        let labels = trie.labels.clone();
+-        for (code, slot) in trie.labels.iter_mut().enumerate() {
++        let mut result = labels.to_vec();
++        for (code, slot) in result.iter_mut().enumerate() {
+             let Some(ch) = char::from_u32(code as u32) else {
+                 continue;
+             };
+@@ -553,28 +581,38 @@ impl Normalized {
+             let label = |c: char| labels.get(c as usize).copied().unwrap_or(0);
+             *slot = if !out.is_empty() && out.chars().all(|c| label(c) == 0) {
+                 0
+-            } else if out.len() == ch.len_utf8() && out.chars().count() == 1 {
++            } else if remap && out.len() == ch.len_utf8() && out.chars().count() == 1 {
+                 label(out.chars().next().unwrap())
+             } else {
+                 PROJECT
+             };
+         }
+-        Some(Box::new(Self(trie)))
++        Some(result)
+     }
+ 
+     // A witness can stop immediately. Otherwise return the source
+     // offset of the first scalar requiring projection, if any.
+     pub(crate) fn scan(
+         &self,
++        index: &super::Index,
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
+     ) -> ControlFlow<usize, Option<usize>> {
+-        let result = self.0.walk::<true, _>(text, |state, mut out, end| {
++        let (trie, labels) = match self {
++            Self::Remapped(trie) => (trie, trie.labels.as_slice()),
++            Self::Stable(labels) => {
++                let super::Index::Charwise(scalar) = index else {
++                    unreachable!("stable labels borrow their scalar trie")
++                };
++                (&scalar.index, labels.as_ref())
++            }
++        };
++        let result = trie.walk_labels::<true, _>(labels, text, |state, mut out, end| {
+             if matches!(state, Prefix::Project) {
+                 return ControlFlow::Break(Err(end));
+             }
+             while out != NONE {
+-                let p = &self.0.patterns[out as usize];
++                let p = &trie.patterns[out as usize];
+                 hit(out as usize, end - p.len as usize..end).map_break(Ok)?;
+                 out = p.next;
+             }
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 290916f6..e2f82afa 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1654,3 +1654,78 @@ fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
+         }
+     }
+ }
++
++#[test]
++fn stable_scalar_scan_preserves_both_scopes_across_projection() {
++    let build = |raw, normalized| {
++        let mut builder = Matcher::builder();
++        if raw {
++            for (id, term) in [r"\bж\b", "ж{2}", "жж{2,}~я", "α|社{2,}"]
++                .into_iter()
++                .enumerate()
++            {
++                builder = builder.add_expression(id as u32, P::NONE, term);
++            }
++            // Distinct BMP symbols select the scalar trie. Singletons
++            // exclude the independent start-order prefix plan.
++            for n in 0..128 {
++                builder = builder.add_expression(
++                    100 + n,
++                    P::NONE,
++                    char::from_u32(0x5000 + n).unwrap().to_string(),
++                );
++            }
++        }
++        if normalized {
++            for (id, term) in [r"\bж\b", "ж{2}", "жж{2,}~я", "α|社{2,}", "ж社", "社{2,}"]
++                .into_iter()
++                .enumerate()
++            {
++                builder = builder.add_expression(10 + id as u32, P::NORMALIZE, term);
++            }
++        }
++        builder.build().unwrap()
++    };
++    let both = build(true, true);
++    let exact = build(true, false);
++    let folded = build(false, true);
++    let group = both.compiled.joint_fold().unwrap();
++    assert!(group.raw_words.is_empty());
++    assert!(matches!(
++        group.normalized.as_deref(),
++        Some(crate::search::Normalized::Stable(_))
++    ));
++    for pad in [0, 97, 127, 254, 4031, 4096] {
++        for tail in [
++            // Raw and transformed neighbors differ even on a direct hit.
++            "⼀ж",
++            "ж⼀",
++            "Ŀж",
++            "жĿ",
++            "жßж",
++            "ж🙂ж",
++            // Aliases, expansions and mapped supplementary scalars.
++            "Ж",
++            "жЖ",
++            "жжЖ",
++            "жжЖЯ",
++            "ж㍿",
++            "社㍿",
++            "α𝛂",
++            "α㍿",
++            // Neither a repeated prefix nor its suffix can count twice.
++            "ж ㍿",
++            "жж ㍿",
++            "жжж㍿",
++            "жжж㍿я",
++            "жжж㍿Я",
++            "жжж㍿社",
++        ] {
++            let text = format!("{}{tail}", " ".repeat(pad));
++            let mut expected = exact.find_all(&text);
++            expected.extend(folded.find_all(&text));
++            expected.sort_by_key(|hit| hit.id);
++            assert_eq!(checked_positions(&both, &text), expected, "{pad} {tail:?}");
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/xor.rs b/matcher_rs/tests/unit/search/xor.rs
+index 7f82ed84..18b90d34 100644
+--- a/matcher_rs/tests/unit/search/xor.rs
++++ b/matcher_rs/tests/unit/search/xor.rs
+@@ -155,6 +155,7 @@ fn absent_scalars_reset_live_and_report_rows_before_projection() {
+     ];
+     compare::<true>(&words, &prefix.to_ascii_lowercase(), &expected);
+ 
++    let ordinary = super::super::Index::build(&words, false).unwrap();
+     let check = |index: &Normalized| {
+         let cut = ControlFlow::Continue(Some(prefix.len()));
+         for (tail, stop, count) in [
+@@ -166,7 +167,7 @@ fn absent_scalars_reset_live_and_report_rows_before_projection() {
+             ("Ａbc", ControlFlow::Break(7), 2),
+         ] {
+             let mut seen = Vec::new();
+-            let result = index.scan(&format!("{prefix}{tail}"), |id, r| {
++            let result = index.scan(&ordinary, &format!("{prefix}{tail}"), |id, r| {
+                 seen.push(Hit::new(r.start, r.end, id));
+                 if stop.is_break() && id == 0 {
+                     return ControlFlow::Break(r.end);
+@@ -179,6 +180,9 @@ fn absent_scalars_reset_live_and_report_rows_before_projection() {
+     };
+     let mut index = Normalized::build(&words).unwrap();
+     check(&index);
+-    assert!(index.0.dense.take().is_some());
++    let Normalized::Remapped(trie) = &mut *index else {
++        unreachable!()
++    };
++    assert!(trie.dense.take().is_some());
+     check(&index);
+ }

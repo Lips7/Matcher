@@ -1,0 +1,37 @@
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -598,16 +598,28 @@
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
+     ) -> ControlFlow<usize, Option<usize>> {
+-        let (trie, labels) = match self {
+-            Self::Remapped(trie) => (trie, trie.labels.as_slice()),
++        let (trie, labels, base) = match self {
++            Self::Remapped(trie) => (trie, trie.labels.as_slice(), 0),
+             Self::Stable(labels) => {
+                 let super::Index::Charwise(scalar) = index else {
+                     unreachable!("stable labels borrow their scalar trie")
+                 };
+-                (&scalar.index, labels.as_ref())
+-            }
+-        };
+-        let result = trie.walk_labels::<true, _>(labels, text, |state, mut out, end| {
++                // A raw lead filter could skip the first changed scalar
++                // that creates a match. Only discard an ASCII prefix
++                // when normalization preserves ASCII and no term starts there.
++                let base = if crate::views::NORMALIZE_ASCII_FOLD_SAFE && !scalar.ascii_start() {
++                    let Some((base, _)) = super::start::ascii_prefix(text) else {
++                        return ControlFlow::Continue(None);
++                    };
++                    base
++                } else {
++                    0
++                };
++                (&scalar.index, labels.as_ref(), base)
++            }
++        };
++        let result = trie.walk_labels::<true, _>(labels, &text[base..], |state, mut out, end| {
++            let end = base + end;
+             if matches!(state, Prefix::Project) {
+                 return ControlFlow::Break(Err(end));
+             }
