@@ -1854,10 +1854,19 @@ fn folded_alternative_ties_are_resolved_on_the_source() {
     for rule in ["ffix|i", "i|ffix", "ffix|f", "f|ffix", "ffix|fi", "fi|ffix"] {
         for raw in [false, true] {
             let mut builder = Matcher::builder().add_expression(1, P::NORMALIZE, rule);
+            // Ensure the folded DFA is eligible even for alternatives
+            // whose first bytes coincide. Exercise both single and joint plans.
+            builder = builder.add_expression(3, P::NORMALIZE, "able&baker~charlie");
             if raw {
-                builder = builder.add_expression(2, P::NONE, "Missing");
+                builder = builder.add_expression(2, P::NONE, "missing&other");
             }
             let matcher = builder.build().unwrap();
+            let group = if raw {
+                matcher.compiled.joint_fold().unwrap()
+            } else {
+                &matcher.compiled.groups[0]
+            };
+            assert!(group.ascii_folded && group.index.dfa().is_some());
             for pad in [0, 63, 128, 380, 384, 4096] {
                 let gap = " ".repeat(pad);
                 let text = format!("{gap}ﬃx{gap}");
