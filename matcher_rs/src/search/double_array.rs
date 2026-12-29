@@ -59,7 +59,7 @@ impl Charwise {
     }
 
     #[inline]
-    fn scan_suffix<'a>(&self, text: &'a str) -> Option<(usize, &'a str)> {
+    pub(super) fn scan_suffix<'a>(&self, text: &'a str) -> Option<(usize, &'a str)> {
         if self.ascii_start() {
             return (!text.is_empty()).then_some((0, text));
         }

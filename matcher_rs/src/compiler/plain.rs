@@ -16,11 +16,12 @@ pub(crate) enum PlainIndex {
     Search {
         index: Box<Index>,
         ascii: Option<Box<Index>>,
+        full: Option<Box<Index>>,
     },
 }
 
 impl PlainIndex {
-    fn build(words: &[&str]) -> Result<Self, MatcherError> {
+    fn build(words: &[&str], direct: bool) -> Result<Self, MatcherError> {
         if let Some(prefix) = PrefixIndex::build(words) {
             return Ok(Self::Prefix(prefix));
         }
@@ -37,7 +38,12 @@ impl PlainIndex {
             Err(index) => index,
         };
         let ascii = boundary.and_then(|at| index.ascii_lanes(&words[..at]));
-        Ok(Self::Search { index, ascii })
+        let full = if direct {
+            index.full_table(words)
+        } else {
+            None
+        };
+        Ok(Self::Search { index, ascii, full })
     }
 }
 
@@ -78,7 +84,7 @@ impl PackedRules {
     ) -> Result<Self, MatcherError> {
         let patterns = specs.len() - derived.len();
         let literals: Vec<_> = specs[..patterns].iter().map(|s| s.text.as_ref()).collect();
-        let mut scan = PlainIndex::build(&literals)?;
+        let mut scan = PlainIndex::build(&literals, derived.is_empty())?;
         let windows = if derived.is_empty() {
             match &scan {
                 PlainIndex::Search { index, .. } if index.dfa().is_some() => {

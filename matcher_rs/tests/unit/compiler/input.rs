@@ -1221,3 +1221,46 @@ fn folded_unit_thresholds_share_guard_classes_but_keep_raw_spelling() {
         }
     }
 }
+
+#[test]
+fn independent_prefixes_preserve_counts_and_ranges_across_expansions() {
+    let mut builder = Matcher::builder()
+        .add_expression(1, P::NONE, r"\b株式会社\b")
+        .add_expression(2, P::NORMALIZE, "株式会社|㍿{2}")
+        .add_expression(3, P::NORMALIZE, "株式&会社");
+    for i in 0..128 {
+        let ch = char::from_u32(0x4e00 + i).unwrap();
+        builder = builder.add_expression(100 + i, P::NONE, format!("{ch}山川"));
+    }
+    let matcher = builder.build().unwrap();
+    assert!(matches!(
+        matcher.compiled.joint_fold().unwrap().index,
+        crate::search::Index::Prefix(_)
+    ));
+    // Both halves of the expansion refer to the same original scalar.
+    // The normalized alternatives also share a spelling and count once.
+    for n in [0, 123, 125, 126, 127, 128, 4094, 4096] {
+        let pad = " ".repeat(n);
+        let one = format!("{pad}㍿");
+        let two = format!("{one} 株式会社");
+        let three = format!("{two} ㍿");
+        let docs = [&one[..], &two, &three];
+        for (i, text) in docs.iter().enumerate() {
+            let hits = checked_positions(&matcher, text);
+            let mut expected = vec![(3, n..one.len())];
+            if i > 0 {
+                expected.push((1, one.len() + 1..two.len()));
+            }
+            if i == 1 {
+                expected.push((2, n..two.len()));
+            }
+            expected.sort_by_key(|item| item.0);
+            assert!(hits.iter().map(|hit| (hit.id, hit.range())).eq(expected));
+        }
+        let mut rows = matcher.batch_match_ids(&docs);
+        for ids in &mut rows {
+            ids.sort_unstable();
+        }
+        assert_eq!(rows, [vec![3], vec![1, 2, 3], vec![1, 3]]);
+    }
+}

@@ -212,6 +212,29 @@ impl Index {
         Some(Box::new(index))
     }
 
+    // A compact two-byte alphabet has many active prefixes. A witness
+    // can stop in the scalar trie. For longer complete scans a bounded
+    // DFA can process several independent byte lanes instead.
+    pub(crate) fn full_table(&self, words: &[&str]) -> Option<Box<Self>> {
+        if !matches!(self, Self::Charwise(_))
+            || !words.iter().all(|w| w.as_bytes()[0] & 0xe0 == 0xc0)
+        {
+            return None;
+        }
+        let dense = Dfa::with_budget(words, false, plan::AUX_DFA_TRANSITION_BYTES)?;
+        Some(Box::new(Self::automaton(
+            words,
+            Backend::Dfa(Box::new(dense)),
+        )))
+    }
+
+    pub(crate) fn scalar_start(&self, text: &str) -> Option<usize> {
+        match self {
+            Self::Charwise(index) => index.scan_suffix(text).map(|(at, _)| at),
+            _ => Some(0),
+        }
+    }
+
     pub(crate) fn ascii_lanes(&self, ascii: &[&str]) -> Option<Box<Self>> {
         if !matches!(self, Self::Charwise(i) if i.ascii_start())
             || ascii.iter().any(|s| s.len() > MAX_OVERLAP_PATTERN)

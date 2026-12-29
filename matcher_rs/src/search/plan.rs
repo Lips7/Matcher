@@ -1,5 +1,8 @@
 pub(super) const SMALL_DICTIONARY: usize = 100;
 const ASCII_DFA_TRANSITION_BYTES: usize = 32 << 20;
+// This auxiliary table competes with an already compiled scalar trie.
+// Larger tables also lose locality when scanning independent lanes.
+pub(super) const AUX_DFA_TRANSITION_BYTES: usize = 2 << 20;
 const MAX_DFA_TRANSITION_BYTES: usize = 10 * 1_024 * 1_024;
 
 pub(super) enum Plan {

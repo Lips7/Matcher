@@ -374,6 +374,15 @@ most three distinct UTF-8 lead bytes, a byte search skips unrelated
 scripts and ASCII runs before the first possible start. A lead can never
 match a continuation byte, so the returned offset is a scalar boundary.
 
+When every initial occupies two bytes, a packed literal dictionary can
+also keep a DFA with a 2 MiB transition budget. A short
+query or one that can stop on the first hit still uses the scalar trie.
+For complete scans of at least 256 bytes, the lead filter skips the
+irrelevant prefix before the DFA scans the remaining bytes. Results
+retain original byte offsets. Derived rules use the shared occurrence
+stream and never allocate this extra table. The extra build cost is
+paid once per compiled dictionary.
+
 Small DFAs with many distinct initials can search for up to three interior
 bytes if every literal contains one. The maximum selected offset bounds how
 far to rewind. A shared non-ASCII initial also permits checking its last

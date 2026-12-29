@@ -69,10 +69,26 @@ fn visit_plain(
     };
     let windows = rules.windows(text, WindowGoal::All);
     if windows.is_none()
-        && let PlainIndex::Search { index, ascii, .. } = &rules.scan
+        && let PlainIndex::Search { index, ascii, full } = &rules.scan
         && (ascii.is_none() || text.len() < crate::search::MIN_BLOCK_BYTES)
     {
-        let _ = index.distinct(text, |id| seen.insert(id), deliver);
+        // Give four byte lanes at least one overlap width each. Keep
+        // the scalar lead filter so a miss can skip unrelated scripts.
+        let (scan, base) = if text.len() >= 4 * crate::search::MAX_OVERLAP_PATTERN
+            && let Some(full) = full
+        {
+            let Some(base) = index.scalar_start(text) else {
+                return;
+            };
+            (full, base)
+        } else {
+            (index, 0)
+        };
+        let _ = scan.distinct(
+            &text[base..],
+            |id| seen.insert(id),
+            |id, span| deliver(id, base + span.start..base + span.end),
+        );
         return;
     }
     let mut hit = |id, span| {

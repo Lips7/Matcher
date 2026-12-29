@@ -526,3 +526,70 @@ fn packed_rule_order_handles_offset_and_sparse_ids() {
         }
     }
 }
+
+#[test]
+fn complete_scalar_scans_preserve_offsets_and_skip_derived_tables() {
+    let mut words = vec![
+        "אבב".to_owned(),
+        "בב".to_owned(),
+        "ΣΣ".to_owned(),
+        "ББ".to_owned(),
+    ];
+    words.extend((0..132).map(|i| {
+        let a = char::from_u32(0x5d0 + i % 22).unwrap();
+        let b = char::from_u32(0x5d0 + i / 22).unwrap();
+        format!("{a}{b}{a}{b}")
+    }));
+    let direct = || {
+        words
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |builder, (i, word)| {
+                builder.add_literal(100 + i as u32, Transform::NONE, word.as_str())
+            })
+    };
+    let matcher = direct().build().unwrap();
+    let derived = direct()
+        .add_expression(900, Transform::NONE, "אבב&ΣΣ")
+        .build()
+        .unwrap();
+    let has_table = |m: &Matcher| {
+        let packed = m.compiled.plain_rules().unwrap();
+        let PlainIndex::Search { index, full, .. } = &packed.scan else {
+            panic!()
+        };
+        assert!(matches!(**index, Index::Charwise(_)));
+        full.is_some()
+    };
+    assert!(has_table(&matcher));
+    assert!(!has_table(&derived));
+    for len in [255, 256, 257, 4095, 4096, 4097] {
+        let tail = "אבב🙂ΣΣ ББ אבב";
+        let width = len - tail.len();
+        let text = format!("{}{}{tail}", "雨".repeat(width / 3), " ".repeat(width % 3));
+        assert_eq!(text.len(), len);
+        let expected = words
+            .iter()
+            .enumerate()
+            .filter_map(|(i, word)| {
+                text.find(word)
+                    .map(|at| (100 + i as u32, at..at + word.len()))
+            })
+            .collect::<Vec<_>>();
+        let mut hits = matcher
+            .find_all(&text)
+            .into_iter()
+            .map(|m| (m.id, m.range()))
+            .collect::<Vec<_>>();
+        hits.sort_unstable_by_key(|h| h.0);
+        assert_eq!(hits, expected);
+        let mut ids = matcher.match_ids(&text);
+        ids.sort_unstable();
+        assert!(ids.into_iter().eq(expected.into_iter().map(|h| h.0)));
+        assert_eq!(
+            matcher.find(&text).unwrap().range(),
+            width..width + "אבב".len()
+        );
+        assert!(derived.match_ids(&text).contains(&900));
+    }
+}
