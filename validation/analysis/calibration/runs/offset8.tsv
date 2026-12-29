@@ -1,0 +1,5 @@
+file	address	mod64	size	sha256	symbol
+profile-0	0x466240	0	368	16d224d07b600ec650ce5e798f72c5880f0032f0c42595c32e0d8f54abdcbc92	<matcher_rs::search::xor::Rows>::walk::<true, false, (&matcher_rs::search::xor::Report, usize), <matcher_rs::search::xor::Rows>::first<true>::{closure#0}>
+profile-16	0x466250	16	368	ff5fa900da0aaf0347297a6e363f6091162c4f8bac76a47f18188477adf5a3cf	<matcher_rs::search::xor::Rows>::walk::<true, false, (&matcher_rs::search::xor::Report, usize), <matcher_rs::search::xor::Rows>::first<true>::{closure#0}>
+profile-32	0x466260	32	368	b923770d6ee7d5c0b7dfa0c1bfdbe5bd22c40922e886ace97e2698183e2ef2b9	<matcher_rs::search::xor::Rows>::walk::<true, false, (&matcher_rs::search::xor::Report, usize), <matcher_rs::search::xor::Rows>::first<true>::{closure#0}>
+profile-48	0x466270	48	368	86fa82105c3c45f841730b96a352f015ca643f5523118e07e9f6177814874196	<matcher_rs::search::xor::Rows>::walk::<true, false, (&matcher_rs::search::xor::Report, usize), <matcher_rs::search::xor::Rows>::first<true>::{closure#0}>

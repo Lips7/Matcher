@@ -1,0 +1,25 @@
+ax-isolated bb41602d391a0b13d0abcb37e55baa349c3693fd6c98177f947258bf34ae98e5
+vbmi 0x433a40 2536 459 residue 0 matcher_rs::search::simd::x86::vbmi::<false, core::result::Result<usize, usize>, matcher_rs::search::quads::FoldedPairs, <matcher_rs::search::quads::Quads>::visit<usize>::{closure#1}>
+cb 0x452840 2012 454 residue 0 <matcher_rs::compiler::Compiled>::scan_folded::<true, false>::{closure#0}
+class 0x4c1b50 594 174 residue 16 matcher_rs::syntax::boundary::class
+quads 0x41ac80 5656 1313 residue 0 <matcher_rs::search::quads::Quads>::visit::<usize>
+fold 0x37e0a0 8611 1817 residue 32 <matcher_rs::compiler::Compiled>::scan_folded::<true, false>
+on-stack6 bd4c279fbd0ce00cf28813fe006f346a2fe9c4f31e03379c74a82880a6eb2de5
+vbmi 0x45a0c0 2536 459 residue 0 matcher_rs::search::simd::x86::vbmi::<false, core::result::Result<usize, usize>, matcher_rs::search::quads::FoldedPairs, <matcher_rs::search::quads::Quads>::visit<usize>::{closure#1}>
+cb 0x48a640 1965 443 residue 0 <matcher_rs::compiler::Compiled>::scan_folded::<true, false>::{closure#1}
+class 0x505d10 594 174 residue 16 matcher_rs::syntax::boundary::class
+quads 0x3c8430 5821 1324 residue 48 <matcher_rs::search::quads::Quads>::visit::<usize>
+fold 0x3866d0 15691 3326 residue 16 <matcher_rs::compiler::Compiled>::scan_folded::<true, false>
+on-proof8 121162484b9d8d9217f37b2445cb5e6dcf2a10895bfba11bcc8e41c5894f746d
+vbmi 0x5666a0 2536 459 residue 32 matcher_rs::search::simd::x86::vbmi::<false, core::result::Result<usize, usize>, matcher_rs::search::quads::FoldedPairs, <matcher_rs::search::quads::Quads>::visit<usize>::{closure#1}>
+cb 0x596f10 1965 443 residue 16 <matcher_rs::compiler::Compiled>::scan_folded::<true, false>::{closure#1}
+class 0x6123a0 318 101 residue 32 matcher_rs::syntax::boundary::class
+quads 0x4d83e0 5821 1324 residue 32 <matcher_rs::search::quads::Quads>::visit::<usize>
+fold 0x496680 15691 3326 residue 0 <matcher_rs::compiler::Compiled>::scan_folded::<true, false>
+vbmi ax-isolated vs proof8, same relative mnemonic locations True differing bytes 37
+vbmi on-stack6 vs proof8, same relative mnemonic locations True differing bytes 23
+cb on-stack6 vs proof8, same relative mnemonic locations True differing bytes 46
+quads on-stack6 vs proof8, same relative mnemonic locations True differing bytes 177
+fold on-stack6 vs proof8, same relative mnemonic locations True differing bytes 298
+VBMI window 0x316 0x420 10122d01e101ec18a815d1b5775c4c5cc7ea6da68100eb159bf8a34e330a1066
+VBMI window 0x6f0 0x72e a7d2bb58f3434d3b8d0f982b56b94753045d4eb4dbcd1a7b62180a2db5441495

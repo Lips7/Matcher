@@ -1,0 +1,12 @@
+
+vector-all                       fix APIs      CPU     wall  low high
+single                            72  144   -8.13%  -11.37%    1    0
+single family terms128            18   36   -9.99%  -12.66%    0    0
+single family terms24             18   36   -6.29%   -8.17%    0    0
+single family terms64             18   36   -7.60%  -10.83%    0    0
+single family terms96             18   36   -8.61%  -13.72%    1    0
+single find_all_into              72   72   -8.84%  -13.58%    1    0
+single length long                24   48  -10.49%  -16.67%    1    0
+single length medium              24   48   -8.36%  -10.96%    0    0
+single length short               24   48   -5.47%   -6.17%    0    0
+single match_ids_into             72   72   -7.41%   -9.10%    0    0

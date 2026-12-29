@@ -1,0 +1,5 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker proof8
+confirm-batch       batch   18   72  -1.64%  -5.44%  +1.29% +12.84%  -0.69%  +1.48%   0   0 23.0% external/it-long-mixed
+fresh-batch         batch   18   72  -0.38%  -0.67%  +2.78%  +5.62%  +1.92%  +4.06%   0   0 34.7% external/de-long-mixed
+hold-batch          batch   18   72  +0.21%  -6.74%  +4.40%  +6.16%  +2.99%  +1.39%   0   0 21.0% external/pt-long-mixed

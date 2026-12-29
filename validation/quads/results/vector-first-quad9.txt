@@ -1,0 +1,12 @@
+
+vector-first                     fix APIs      CPU     wall  low high
+single                            72  144   -4.41%   -5.75%    0    0
+single family terms128            18   36   -5.47%   -1.65%    0    0
+single family terms24             18   36   -2.75%  -11.72%    0    0
+single family terms64             18   36   -4.68%   -0.36%    0    0
+single family terms96             18   36   -4.73%   -8.78%    0    0
+single find                       72   72   -4.29%   -4.49%    0    0
+single is_match                   72   72   -4.54%   -6.99%    0    0
+single length long                24   48   -5.51%   -2.01%    0    0
+single length medium              24   48   -3.70%   -7.93%    0    0
+single length short               24   48   -4.02%   -7.19%    0    0

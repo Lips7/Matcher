@@ -1,0 +1,19 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker quad9
+confirm-batch       batch   18   72 -11.84% -19.83%  -7.98% -18.35%  -9.65% -21.30%   1   0 21.1% external/nl-long-mixed
+confirm-eval        single  18   72 -11.49% -24.61%  -9.60% -27.14% -10.21% -24.88%   4   0 20.8% external/fr-long-mixed
+confirm-eval        batch    6   18 -10.29% -24.77%  -7.74% -25.70%  -7.36% -24.65%   2   0 25.4% external/fr-long-mixed
+fresh-batch         batch   18   72  -9.55% -18.34%  -5.92% -11.33%  -6.86% -14.79%   5   0 33.9% external/de-long-mixed
+fresh-eval          single  18   72 -10.23% -13.04%  -5.73% -14.69%  -6.79% -15.61%   5   0 35.1% external/de-long-mixed
+fresh-eval          batch    6   18  -8.59% -13.75%  -6.77%  -1.62%  -6.73%  -1.77%   1   0 38.0% external/de-long-mixed
+hold-batch          batch   18   72  -9.16% -21.91%  -8.21% -18.73%  -8.42% -21.04%   1   0 21.9% external/pt-long-mixed
+hold-eval           single  18   72 -10.96% -17.79%  -9.09% -17.42%  -9.48% -18.12%   2   0 22.7% external/ro-long-mixed
+hold-eval           batch    6   18  -9.67% -20.07%  -7.58% -21.33%  -7.56% -21.36%   0   0 24.4% external/pt-long-mixed
+outside-all         single  54  108  -2.14%  -7.05%  -1.65%  -5.44%  -1.65%  -5.44%   1   1  8.7% external/es-long-short48
+outside-first       single  54  108  -2.67%  -3.56%  -4.29%  -6.17%  -4.29%  -6.17%   0   0  7.8% external/de-long-mixed96
+rules-eval          single  72  288 -12.17% -18.01%  -6.27% -10.83%  -8.22% -13.53%  13   0  9.9% external/de-long-choices
+vector-all          single  72  144  -3.43%  -7.56%  -3.86% -11.86%  -3.58% -11.36%   2   0  5.7% external/en-long-terms128
+vector-first        single  72  144  -4.41%  -5.75%  -6.12% -10.20%  -4.89%  -8.11%   0   0  6.3% external/de-long-terms128
+find short          single  42   84  -2.54%  +0.12%  -3.33%  -0.69%  -3.99%  -6.94%   0   0  4.3% external/es-short-terms128
+find medium         single  42   84  -3.62%  -6.17%  -3.92%  -8.01%  -3.78%  -8.26%   0   0  5.4% external/fr-medium-terms128
+find long           single  42   84  -4.84%  -8.21%  -6.58% -10.99%  -5.98%  -8.35%   0   0  7.4% external/de-long-terms128

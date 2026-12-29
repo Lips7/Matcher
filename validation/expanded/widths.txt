@@ -1,0 +1,12 @@
+proof8 all
+short               batch   18   72  -2.52%  -9.37%  -2.39% -12.04%  -2.39% -12.04%   0   0  8.4% external/sv-short-mixed
+medium              batch   18   72  -2.15%  -8.21%  -1.99%  -6.68%  -1.99%  -6.68%   0   0 13.2% external/de-medium-mixed
+long                batch   18   72  +2.94%  +5.30%  +3.62%  +9.67%  +3.77%  +8.61%   0   0 15.2% external/de-long-mixed
+proof8 small
+short               batch    9   36  -2.76%  -4.12%  -2.75%  -2.63%  -2.75%  -2.63%   0   0 16.8% external/ro-short-mixed-small
+medium              batch    9   36  -2.62%  -6.69%  -2.32%  -5.80%  -2.32%  -5.80%   0   0 17.4% external/de-medium-mixed-small
+long                batch    9   36  +4.93%  +5.97%  +6.47%  +8.16%  +6.80%  +9.59%   0   0 27.6% external/de-long-mixed-small
+proof8 ordinary
+short               batch    9   36  -2.28% -14.33%  -2.19% -16.67%  -2.19% -16.67%   0   0 13.0% external/sv-short-mixed
+medium              batch    9   36  -1.67%  -9.71%  -1.86%  -7.14%  -1.86%  -7.14%   0   0 18.7% external/de-medium-mixed
+long                batch    9   36  +0.99%  +4.62%  +2.28% +10.42%  +2.34%  +8.12%   0   0 22.4% external/de-long-mixed

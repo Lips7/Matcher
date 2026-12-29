@@ -1,0 +1,9 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/arpadt-medium-rank768n256/find	-3.69%	2.60%	10/12	+23.38%	11/12	160.12	123.89	1.99
+external/arpadt-medium-rank768n256/is_match	-1.37%	3.18%	7/12	+0.30%	6/12	162.38	159.66	2.02
+external/hehtb-medium-rank0n256/find	-6.66%	6.86%	8/12	+42.20%	8/12	33.33	31.80	2.13
+external/hehtb-medium-rank0n256/is_match	-5.37%	3.99%	10/12	+15.76%	8/12	27.70	27.15	2.29
+external/arpadt-medium-rank0n256/find	-6.15%	2.08%	8/12	+11.06%	8/12	29.88	28.74	1.99
+external/arpadt-medium-rank0n256/is_match	-7.20%	2.20%	11/12	+61.51%	9/12	26.38	24.63	2.31
+external/hehtb-medium-rank768n256/find	-11.76%	1.53%	11/12	+22.06%	10/12	129.85	113.62	1.87
+external/hehtb-medium-rank768n256/is_match	-13.09%	4.12%	10/12	+40.90%	9/12	121.87	104.51	2.19

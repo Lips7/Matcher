@@ -1,0 +1,30 @@
+blend9 expressions single 20 groups 1548 cells
+cpu   all -2.29% leave-out ja -2.72% .. ar -1.37%
+wall  all -2.88% leave-out ja -3.45% .. ar -1.67%
+unit  all -0.76% leave-out de -0.93% .. ar -0.40%
+uWall all -0.53% leave-out ja -0.72% .. ar -0.02%
+blend9 expressions batch 20 groups 1098 cells
+cpu   all -3.16% leave-out ja -3.77% .. ar -2.08%
+wall  all -4.64% leave-out ja -5.32% .. ar -3.02%
+unit  all -0.94% leave-out nl -1.09% .. ar -0.53%
+uWall all -2.18% leave-out nl -2.73% .. ar -1.50%
+blend9 words single 8 groups 180 cells
+cpu   all -5.24% leave-out ka -5.73% .. hy -4.76%
+wall  all -8.08% leave-out ka -8.88% .. ta -7.00%
+unit  all -0.56% leave-out ur -1.25% .. ta +0.36%
+uWall all -2.51% leave-out ka -4.07% .. ur -1.25%
+blend9 words batch 8 groups 180 cells
+cpu   all -5.61% leave-out ka -6.19% .. hy -4.82%
+wall  all -8.41% leave-out ka -9.36% .. hy -7.12%
+unit  all -2.25% leave-out bg -3.01% .. hy -1.75%
+uWall all -1.74% leave-out bg -4.23% .. hy +0.01%
+blend9 shift single 17 groups 544 cells
+cpu   all -1.70% leave-out ptbosque -1.90% .. arpadt -1.18%
+wall  all -2.50% leave-out rorrt -2.89% .. arpadt -1.85%
+unit  all -0.68% leave-out ptbosque -0.95% .. hihdtb -0.39%
+uWall all -1.26% leave-out itisdt -2.01% .. rugsd -0.51%
+blend9 shift batch 17 groups 544 cells
+cpu   all -1.23% leave-out svtalbanken -1.43% .. arpadt -0.73%
+wall  all -1.38% leave-out rugsd -1.64% .. arpadt -0.79%
+unit  all -1.46% leave-out rorrt -1.66% .. elgdt -0.76%
+uWall all -1.41% leave-out frgsd -1.91% .. arpadt -0.74%

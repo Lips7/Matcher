@@ -1,0 +1,75 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60d46e3c..7c94829d 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -296,12 +296,12 @@ impl Compiled {
+                 if target.scope == Scope::Raw {
+                     if group.raw_words[pattern].as_deref() != Some(&text[span.clone()])
+                         || (target.guard != UNCONDITIONAL
+-                            && target.guard & boundary::class(text, &span) == 0)
++                            && !boundary::passes::<false>(target.guard, text, &span))
+                     {
+                         continue;
+                     }
+                 } else if target.guard != UNCONDITIONAL
+-                    && target.guard & boundary::normalized_class(text, &span) == 0
++                    && !boundary::passes::<true>(target.guard, text, &span)
+                 {
+                     continue;
+                 }
+@@ -445,7 +445,7 @@ impl Compiled {
+                     // A right boundary at the cut is not conclusive.
+                     if target.guard != UNCONDITIONAL
+                         && ((prefix && range.end == haystack.len())
+-                            || target.guard & boundary::class(haystack, range) == 0)
++                            || !boundary::passes::<false>(target.guard, haystack, range))
+                     {
+                         complete = false;
+                         continue;
+diff --git a/matcher_rs/src/syntax/boundary.rs b/matcher_rs/src/syntax/boundary.rs
+index f5e4a672..775c9ce3 100644
+--- a/matcher_rs/src/syntax/boundary.rs
++++ b/matcher_rs/src/syntax/boundary.rs
+@@ -50,19 +50,33 @@ pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
+     1 << (u8::from(left) | (u8::from(right) << 1))
+ }
+ 
+-// With a nonempty replacement for every input scalar the immediate
+-// neighbors supply both edges, including the last/first of an expansion.
++// A fixed right edge selects two guard bits. If they agree, the left
++// neighbor cannot change the result. Direct normalized scans use the
++// first/last scalar of each nonempty replacement at the adjacent edges.
+ #[inline]
+-pub(crate) fn normalized_class(text: &str, span: &Range<usize>) -> Guard {
+-    let left = !text[..span.start]
+-        .chars()
+-        .next_back()
+-        .is_some_and(|c| EDGES[c as usize] & 2 != 0);
++pub(crate) fn passes<const NORMALIZED: bool>(
++    guard: Guard,
++    text: &str,
++    span: &Range<usize>,
++) -> bool {
++    let right_flag = if NORMALIZED { 4 } else { 1 };
+     let right = !text[span.end..]
+         .chars()
+         .next()
+-        .is_some_and(|c| EDGES[c as usize] & 4 != 0);
+-    1 << (u8::from(left) | (u8::from(right) << 1))
++        .is_some_and(|c| EDGES[c as usize] & right_flag != 0);
++    let pair = (guard >> (u8::from(right) << 1)) & 3;
++    match pair {
++        0 => false,
++        3 => true,
++        _ => {
++            let left_flag = if NORMALIZED { 2 } else { 1 };
++            let left = !text[..span.start]
++                .chars()
++                .next_back()
++                .is_some_and(|c| EDGES[c as usize] & left_flag != 0);
++            pair & (1 << u8::from(left)) != 0
++        }
++    }
+ }
+ 
+ #[cfg(test)]

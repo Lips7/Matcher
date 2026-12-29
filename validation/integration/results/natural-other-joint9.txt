@@ -1,0 +1,17 @@
+up natural-other +7.87% +33.86% external/ru-short-tail128/is_match
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            90  360  -12.22%  -17.84%   94    1
+single family head128             15   60  -13.13%  -22.74%   19    0
+single family head2048            15   60  -10.60%  -15.63%   11    0
+single family head512             15   60  -12.07%  -17.23%   14    0
+single family tail128             15   60  -13.99%  -19.48%   21    1
+single family tail2048            15   60  -10.78%  -12.35%   13    0
+single family tail512             15   60  -12.70%  -19.21%   16    0
+single find                       90   90  -12.21%  -16.21%   25    0
+single find_all_into              90   90  -13.34%  -18.70%   25    0
+single is_match                   90   90  -10.04%  -15.99%   21    1
+single length long                30  120   -4.59%   -7.06%    4    0
+single length medium              30  120  -11.95%  -17.13%   28    0
+single length short               30  120  -19.48%  -27.98%   62    1
+single match_ids_into             90   90  -13.25%  -20.36%   23    0

@@ -1,0 +1,6 @@
+2 fresh-batch aa ax-isolated ax-isolated 4 4 3
+2 fresh-batch proof8 ax-isolated on-proof8 4 4 3
+2 confirm-batch aa ax-isolated ax-isolated 4 4 3
+2 confirm-batch proof8 ax-isolated on-proof8 4 4 3
+2 hold-batch aa ax-isolated ax-isolated 4 4 3
+2 hold-batch proof8 ax-isolated on-proof8 4 4 3

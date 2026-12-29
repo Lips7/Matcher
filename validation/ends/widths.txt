@@ -1,0 +1,12 @@
+ends9 all
+short               batch   18   72 -10.91% -13.48% -11.63% -14.60% -11.63% -14.60%   1   0  9.7% external/nl-short-mixed
+medium              batch   18   72 -15.90% -19.66% -15.79% -21.61% -15.79% -21.61%   1   0 12.8% external/de-medium-mixed
+long                batch   18   72 -13.58% -16.88%  -8.94%  -9.00%  -9.12%  -9.21%   4   0 15.3% external/de-long-mixed
+ends9 small
+short               batch    9   36  -7.73% -10.96%  -7.85% -11.72%  -7.85% -11.72%   1   0 16.7% external/de-short-mixed-small
+medium              batch    9   36 -14.74% -15.81% -14.63% -16.19% -14.63% -16.19%   0   0 19.9% external/de-medium-mixed-small
+long                batch    9   36 -19.18% -23.75% -20.00% -25.37% -20.03% -25.63%   3   0 20.3% external/pt-long-mixed-small
+ends9 ordinary
+short               batch    9   36 -13.99% -15.93% -13.62% -16.21% -13.62% -16.21%   0   0 14.8% external/nl-short-mixed
+medium              batch    9   36 -17.03% -23.34% -16.29% -23.89% -16.29% -23.89%   1   0 18.4% external/de-medium-mixed
+long                batch    9   36  -7.60%  -9.38%  -3.80%  -0.11%  -3.97%  +0.02%   1   0 22.4% external/de-long-mixed

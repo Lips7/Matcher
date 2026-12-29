@@ -1,0 +1,10 @@
+up core-channels +87.45% +73.07% varied-holdout/cyrillic-literal-2048/find_all_into
+
+core-channels                    fix APIs      CPU     wall  low high
+single                            56  112   +0.14%   +0.09%    0    1
+single find_all_into              56   56   +1.54%   +2.03%    0    1
+single match_ids_into             56   56   -1.23%   -1.80%    0    0
+single suite corpus-dev           20   40   -0.22%   -0.06%    0    0
+single suite corpus-holdout       20   40   -1.07%   -0.88%    0    0
+single suite varied                8   16   -1.43%   -1.30%    0    0
+single suite varied-holdout        8   16   +5.84%   +4.41%    0    1

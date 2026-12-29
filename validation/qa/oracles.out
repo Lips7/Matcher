@@ -1,0 +1,6 @@
+5c6bc5b07d7e9884615bc8316c0c09b7762a743c99647603b4562e666935a759  /workspace/scratch/checked9joint-target/release/libmatcher_rs.rlib
+Passed 96 documents (279790 UTF-8 bytes) over 48 dictionaries; single and batch find/is_match/find_any/match_ids/find_all agree with str::find.
+5c6bc5b07d7e9884615bc8316c0c09b7762a743c99647603b4562e666935a759  /workspace/scratch/checked9joint-target/release/libmatcher_rs.rlib
+/workspace/scratch/rethink/mine/compounds: cumulative 144 fixtures, 10110 documents, 10 contracts
+/workspace/scratch/continuum/unstable/novel: cumulative 243 fixtures, 17286 documents, 10 contracts
+/workspace/scratch/continuum/unstable/language: cumulative 261 fixtures, 18564 documents, 10 contracts

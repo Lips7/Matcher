@@ -1,0 +1,13 @@
+up language-s +31.97% +112.70% external/hy-medium-rank0n192/find_all_into
+
+language-s                       fix APIs      CPU     wall  low high
+single                            18   72   -0.98%   -1.14%    0    1
+single family rank0n192            9   36   -0.21%   -0.27%    0    1
+single family rank512n1024         9   36   -1.74%   -2.00%    0    0
+single find                       18   18   -2.52%   -5.69%    0    0
+single find_all_into              18   18   +0.41%   +0.89%    0    1
+single is_match                   18   18   -1.59%   -2.11%    0    0
+single length long                 6   24   -1.74%   -1.01%    0    0
+single length medium               6   24   -0.86%   -1.60%    0    1
+single length short                6   24   -0.33%   -0.80%    0    0
+single match_ids_into             18   18   -0.18%   +2.57%    0    0

@@ -1,0 +1,53 @@
+cell	base	candidate	event	base_per_pass	candidate_per_pass	delta
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	Ir	100250.10	90924.30	-9325.80
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	Dr	17450.90	17450.45	-0.45
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	Dw	5421.05	5421.00	-0.05
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	I1mr	0.00	0.00	+0.00
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	D1mr	770.10	768.35	-1.75
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	D1mw	-0.25	0.45	+0.70
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	ILmr	0.00	0.00	+0.00
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	DLmr	0.00	0.00	+0.00
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	DLmw	0.00	0.00	+0.00
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	Bc	17871.50	17703.20	-168.30
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	Bcm	586.60	586.80	+0.20
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	Bi	374.00	374.00	+0.00
+external/bg-short-rank512n1024/is_match	on-proof8	on-offset8	Bim	0.00	0.00	+0.00
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	Ir	907989.05	834731.55	-73257.50
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	Dr	132058.05	131898.10	-159.95
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	Dw	24718.00	24473.00	-245.00
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	I1mr	0.00	0.00	+0.00
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	D1mr	1481.95	1483.00	+1.05
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	D1mw	8.00	8.00	+0.00
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	ILmr	0.00	0.00	+0.00
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	DLmr	-0.10	0.00	+0.10
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	DLmw	0.00	0.00	+0.00
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	Bc	176883.00	176563.20	-319.80
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	Bcm	6063.05	6014.15	-48.90
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	Bi	76.00	76.00	+0.00
+external/ar-medium-tail128/find_all_into	on-proof8	on-offset8	Bim	0.00	0.00	+0.00
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	Ir	916962.60	916958.80	-3.80
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	Dr	339112.15	339111.25	-0.90
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	Dw	80972.00	80972.00	+0.00
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	I1mr	0.00	0.00	+0.00
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	D1mr	10925.30	10924.90	-0.40
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	D1mw	602.05	602.00	-0.05
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	ILmr	0.00	0.00	+0.00
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	DLmr	0.05	0.00	-0.05
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	DLmw	0.00	0.00	+0.00
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	Bc	142483.10	142482.50	-0.60
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	Bcm	12498.15	12497.60	-0.55
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	Bi	1.00	1.00	+0.00
+external/en-medium-mixed/find_all_into	on-proof8	on-offset8	Bim	0.00	0.00	+0.00
+proofs_equal=3 all_cells_reps=10,30
+proof	external/ar-medium-tail128/find_all_into	on-offset8	10	75 eec0839136ead2d2
+proof	external/ar-medium-tail128/find_all_into	on-offset8	30	75 eec0839136ead2d2
+proof	external/ar-medium-tail128/find_all_into	on-proof8	10	75 eec0839136ead2d2
+proof	external/ar-medium-tail128/find_all_into	on-proof8	30	75 eec0839136ead2d2
+proof	external/bg-short-rank512n1024/is_match	on-offset8	10	120 d2cd7c499e8e64eb
+proof	external/bg-short-rank512n1024/is_match	on-offset8	30	120 d2cd7c499e8e64eb
+proof	external/bg-short-rank512n1024/is_match	on-proof8	10	120 d2cd7c499e8e64eb
+proof	external/bg-short-rank512n1024/is_match	on-proof8	30	120 d2cd7c499e8e64eb
+proof	external/en-medium-mixed/find_all_into	on-offset8	10	75 8cca55b9bb8ba4e6
+proof	external/en-medium-mixed/find_all_into	on-offset8	30	75 8cca55b9bb8ba4e6
+proof	external/en-medium-mixed/find_all_into	on-proof8	10	75 8cca55b9bb8ba4e6
+proof	external/en-medium-mixed/find_all_into	on-proof8	30	75 8cca55b9bb8ba4e6

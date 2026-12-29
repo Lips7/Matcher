@@ -1,0 +1,55 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+blend9
+expressions
+whole suite         single 387 1548  -2.29%  -2.88%  -0.76%  -0.53%  -1.50%  -1.48%  94   5  2.0% external/de-long-case512
+whole suite         batch  279 1098  -3.16%  -4.64%  -0.94%  -2.18%  -1.84%  -3.27%  98   3  2.4% external/de-long-case512
+short               single 129  516  -3.94%  -5.73%  -3.83%  -6.03%  -3.59%  -5.74%  61   2  2.2% external/ro-short-case512
+short               batch   87  348  -6.28%  -9.52%  -5.29%  -9.04%  -5.02%  -8.65%  63   1  2.5% external/hi-short-head2048
+medium              single 129  516  -2.75%  -3.37%  -3.01%  -3.26%  -2.97%  -3.16%  31   1  2.8% external/ro-medium-case512
+medium              batch   87  348  -3.98%  -5.45%  -3.81%  -5.76%  -3.81%  -5.74%  34   1  3.6% external/ar-medium-head2048
+long                single 129  516  -0.13%  +0.56%  -0.38%  -0.02%  -0.48%  -0.01%   2   2  2.3% external/de-long-case512
+long                batch  105  402  +0.19%  +0.30%  -0.46%  -1.55%  -0.51%  -1.44%   1   1  2.8% external/de-long-case512
+find                single 387  387  -1.99%  -2.17%  -0.98%  +1.25%  -1.87%  -1.06%  23   2  2.9% external/de-long-choices
+find                batch  279  279  -2.97%  -4.25%  -1.30%  -2.11%  -2.71%  -5.11%  24   2  2.5% external/hy-long-rank512n1024
+is_match            single 387  387  -1.77%  -1.54%  -1.38%  -1.29%  -2.00%  -2.42%  19   0  5.1% external/de-long-exceptions
+is_match            batch  261  261  -2.42%  -4.31%  -0.94%  -3.31%  -2.18%  -5.18%  20   0  4.8% external/ru-long-tail512
+find_all            single 387  387  -2.71%  -3.37%  -0.78%  +0.22%  -1.31%  -0.15%  26   2  2.2% external/fr-long-case512
+find_all            batch  279  279  -3.62%  -4.15%  -1.14%  -1.33%  -1.59%  -1.75%  24   0  2.6% external/ru-long-head2048
+match_ids           single 387  387  -2.66%  -4.41%  -0.53%  -2.18%  -1.35%  -3.03%  26   1  2.6% external/de-long-case512
+match_ids           batch  279  279  -3.77%  -6.12%  -0.59%  -3.21%  -1.64%  -3.82%  30   1  3.4% external/de-long-case512
+words
+whole suite         single  45  180  -5.24%  -8.08%  -0.56%  -2.51%  -0.70%  -2.88%   4   0 12.6% external/ur-long-rank0n192
+whole suite         batch   45  180  -5.61%  -8.41%  -2.25%  -1.74%  -1.89%  -1.75%   6   0 11.5% external/ka-long-rank0n192
+short               single  15   60  -6.86% -10.14%  -5.96% -10.52%  -6.67% -10.74%   2   0 11.4% external/ka-short-rank0n192
+short               batch   15   60  -6.36% -10.33%  -4.68%  -5.54%  -4.78%  -7.29%   4   0  8.9% external/ur-short-rank0n192
+medium              single  15   60  -4.34%  -7.62%  -1.87%  -3.61%  -1.72%  -3.11%   0   0 13.2% external/ka-medium-rank0n192
+medium              batch   15   60  -4.95%  -6.42%  -2.33%  -4.78%  -1.99%  -4.50%   1   0 12.5% external/ka-medium-rank0n192
+long                single  15   60  -4.51%  -6.45%  -0.18%  -2.06%  +0.63%  -1.67%   2   0 14.9% external/ur-long-rank0n192
+long                batch   15   60  -5.51%  -8.44%  -2.15%  -1.12%  -1.44%  +0.68%   1   0 13.6% external/ka-long-rank0n192
+find                single  45   45  -5.00%  -7.29%  -6.25% -11.52%  -6.38% -12.30%   2   0  5.7% external/hy-long-rank512n1024
+find                batch   45   45  -5.91%  -7.36%  -6.04%  -5.58%  -7.14%  -8.16%   3   0  5.5% external/ka-medium-rank0n192
+is_match            single  45   45  -9.18% -13.49%  -8.31% -12.68% -10.24% -13.69%   1   0  4.9% external/ta-short-rank512n1024
+is_match            batch   45   45  -9.79% -15.99%  -8.80% -15.11% -10.20% -17.02%   3   0  5.9% external/hy-long-rank512n1024
+find_all            single  45   45  -2.92%  -7.12%  +0.54%  -5.84%  +0.57%  -5.26%   0   0 19.4% external/ur-long-rank0n192
+find_all            batch   45   45  -3.44%  -3.46%  -3.06%  +0.15%  -2.35%  +0.38%   0   0 10.4% external/ka-long-rank0n192
+match_ids           single  45   45  -3.75%  -4.16%  -1.40%  +2.15%  -1.40%  +1.05%   1   0 14.4% external/ka-long-rank0n192
+match_ids           batch   45   45  -3.13%  -6.35%  -1.21%  -3.34%  -0.93%  -2.99%   0   0 13.0% external/ka-long-rank0n192
+rank0n192           single  24   96  -4.36%  -7.36%  +0.46%  -0.02%  +0.33%  -0.56%   2   0 19.8% external/ur-long-rank0n192
+rank0n192           batch   24   96  -4.56%  -7.35%  -0.97%  -1.49%  -0.51%  -1.24%   2   0 19.4% external/ka-long-rank0n192
+rank512n1024        single  21   84  -6.24%  -8.90%  -2.34%  -6.94%  -2.37%  -6.56%   2   0 16.0% external/fa-long-rank512n1024
+rank512n1024        batch   21   84  -6.79%  -9.60%  -4.10%  -2.10%  -3.80%  -2.46%   4   0 15.8% external/hy-long-rank512n1024
+crossed
+whole suite         single 136  544  -1.70%  -2.50%  -0.68%  -1.26%  -0.89%  -1.60%   7   0  2.6% external/rorrt-medium-rank0n1024
+whole suite         batch  136  544  -1.23%  -1.38%  -1.46%  -1.41%  -1.56%  -1.49%   6   0  3.1% external/elgdt-medium-rank0n256
+short               single  68  272  -2.40%  -3.19%  -1.85%  -3.12%  -1.85%  -3.12%   4   0  2.9% external/nlalpino-short-rank0n1024
+short               batch   68  272  -1.48%  -1.75%  -2.07%  -1.88%  -2.07%  -1.88%   3   0  5.2% external/frgsd-short-rank0n1024
+medium              single  68  272  -0.99%  -1.81%  -0.34%  -0.74%  -0.34%  -0.74%   3   0  3.4% external/rorrt-medium-rank0n1024
+medium              batch   68  272  -0.98%  -1.02%  -1.30%  -1.29%  -1.30%  -1.29%   3   0  3.9% external/elgdt-medium-rank0n256
+find                single 136  136  -1.03%  -1.17%  -0.50%  -0.23%  -0.57%  -0.23%   1   0  4.5% external/elgdt-medium-rank768n256
+find                batch  136  136  -0.97%  -0.16%  -1.50%  -1.05%  -1.51%  -1.56%   2   0  6.9% external/elgdt-medium-rank768n256
+is_match            single 136  136  -2.77%  -3.70%  -1.76%  -4.03%  -1.92%  -3.23%   4   0  6.6% external/elgdt-medium-rank768n256
+is_match            batch  136  136  -1.52%  -3.16%  -1.06%  -2.06%  -1.19%  -2.40%   2   0  8.8% external/elgdt-medium-rank768n256
+find_all            single 136  136  -1.45%  -2.82%  -0.57%  -1.18%  -0.83%  -1.62%   1   0  3.0% external/rorrt-medium-rank0n1024
+find_all            batch  136  136  -0.83%  -0.71%  -0.67%  -1.47%  -0.87%  -1.46%   0   0  3.3% external/arpadt-medium-rank0n1024
+match_ids           single 136  136  -1.53%  -2.31%  -0.70%  -1.19%  -0.88%  -1.59%   1   0  3.1% external/nlalpino-medium-rank0n1024
+match_ids           batch  136  136  -1.59%  -1.49%  -2.40%  -1.32%  -2.39%  -1.42%   2   0  5.2% external/elgdt-medium-rank0n256

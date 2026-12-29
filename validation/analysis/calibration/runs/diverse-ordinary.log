@@ -1,0 +1,9 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/ru-medium-cross256/find	+0.13%	5.26%	6/12	+5.64%	8/12	28.19	29.04	1.93
+external/ru-medium-cross256/is_match	+0.67%	3.11%	6/12	+0.33%	6/12	24.56	24.82	1.80
+external/hi-medium-away256/find	-4.17%	5.15%	10/12	+36.00%	9/12	30.26	29.75	3.96
+external/hi-medium-away256/is_match	-5.38%	9.53%	7/12	+25.61%	9/12	32.00	31.46	2.04
+external/ru-medium-away256/find	+3.73%	7.08%	5/12	-13.70%	4/12	33.61	34.51	2.16
+external/ru-medium-away256/is_match	-1.32%	4.70%	6/12	-0.54%	6/12	22.52	21.70	2.03
+external/hi-medium-cross256/find	-0.74%	3.15%	8/12	+0.95%	9/12	23.91	24.30	1.71
+external/hi-medium-cross256/is_match	-0.99%	6.05%	7/12	+7.39%	7/12	23.84	22.54	2.25

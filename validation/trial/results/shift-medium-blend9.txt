@@ -1,0 +1,12 @@
+
+shift-medium                     fix APIs      CPU     wall  low high
+single                            68  272   -0.99%   -1.81%    3    0
+single family rank0n1024          17   68   -0.59%   -1.95%    0    0
+single family rank0n256           17   68   -1.28%   -1.90%    1    0
+single family rank768n1024        17   68   -0.93%   -2.32%    1    0
+single family rank768n256         17   68   -1.14%   -1.05%    1    0
+single find                       68   68   -0.77%   -0.96%    1    0
+single find_all_into              68   68   -0.35%   -1.29%    0    0
+single is_match                   68   68   -2.02%   -3.90%    1    0
+single length medium              68  272   -0.99%   -1.81%    3    0
+single match_ids_into             68   68   -0.80%   -1.05%    1    0

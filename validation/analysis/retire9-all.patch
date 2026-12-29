@@ -1,0 +1,143 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60d46e3c..93ea9d23 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -139,6 +139,17 @@ impl Compiled {
+             {
+                 return ControlFlow::Continue(false);
+             }
++            // Counted byte-DFA scans can retire repeated spellings once
++            // the input reaches the full evidence block size. Keep all
++            // witness shortcuts and independent start scans unchanged.
++            let retire = |goal| {
++                !matches!(goal, Goal::Witness)
++                    && (text.len() >= crate::search::MIN_BLOCK_BYTES
++                        || (text.len() >= crate::search::MIN_EVIDENCE_BYTES
++                            && !group.uncounted
++                            && group.quads.is_none()
++                            && group.index.dfa().is_some()))
++            };
+             if !group.raw_words.is_empty() {
+                 // With scalar labels we can search both sets of keys
+                 // immediately. Bound any projection after an unaligned
+@@ -149,7 +160,7 @@ impl Compiled {
+                 {
+                     return ControlFlow::Continue(false);
+                 }
+-                if text.len() >= crate::search::MIN_BLOCK_BYTES {
++                if retire(goal) {
+                     return self.scan_folded::<true, true>(group, text, scratch, goal);
+                 }
+                 return self.scan_folded::<false, true>(group, text, scratch, goal);
+@@ -168,7 +179,7 @@ impl Compiled {
+             {
+                 return self.folded_presence(group, text, scratch);
+             }
+-            if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
++            if retire(goal) {
+                 return self.scan_folded::<true, false>(group, text, scratch, goal);
+             }
+             // Limit whole-input probes before a possible early witness.
+@@ -450,15 +461,20 @@ impl Compiled {
+                         complete = false;
+                         continue;
+                     }
+-                    complete &= target.threshold == 1;
++                    // For a counted condition, retire this spelling only
++                    // on the hit that records its required end. A different
++                    // alternative can still improve the first interval.
+                     if positions {
+-                        scratch.record_position(
++                        let crossed = scratch.record_position(
+                             target,
+                             &(source.start + source_base..source.end + source_base),
+                         );
++                        complete &= target.threshold == 1 || crossed;
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+                         scratch.ids.joined(self, target.fact, goal, witness)?;
++                    } else {
++                        complete = false;
+                     }
+                 }
+                 if complete {
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 290916f6..d81c91e5 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1007,6 +1007,75 @@ fn normalized_first_prefix_respects_crossings_and_original_offsets() {
+     }
+ }
+ 
++#[test]
++fn counted_spellings_retire_without_hiding_other_proofs() {
++    for remap in [false, true] {
++        let build = |scopes: &[P]| {
++            let mut builder = Matcher::builder();
++            for &scope in scopes {
++                for (id, rule) in [
++                    "aa{2,}&end~late",
++                    "pie|applepiepiex{2,}",
++                    "cat{2}",
++                    r"\bcat\b{3,}",
++                    "s{2,}",
++                    "s|ss{3}",
++                ]
++                .into_iter()
++                .enumerate()
++                {
++                    builder = builder.add_expression(
++                        2 * id as u32 + u32::from(scope == P::NORMALIZE),
++                        scope,
++                        rule,
++                    );
++                }
++                if remap && scope == P::NONE {
++                    builder = builder.add_expression(20, scope, "Cat{2,}");
++                }
++            }
++            builder.build().unwrap()
++        };
++        let both = build(&[P::NONE, P::NORMALIZE]);
++        let exact = build(&[P::NONE]);
++        let folded = build(&[P::NORMALIZE]);
++        let group = if remap {
++            both.compiled.combined_index().unwrap()
++        } else {
++            both.compiled.joint_fold().unwrap()
++        };
++        assert_eq!(!group.raw_words.is_empty(), remap);
++        assert!(!group.uncounted && group.quads.is_none() && group.index.dfa().is_some());
++        for len in [383, 384, 4095, 4096, 8193] {
++            for (head, tail) in [
++                // The third overlapping hit cannot erase a late veto.
++                ("aaaa", "end"),
++                ("aaaa", "end LATE"),
++                // Two short hits precede an alternative with an earlier start.
++                ("applepiepiex", "pie"),
++                // One expansion yields two equal source endpoints and a suffix.
++                ("ß", ""),
++                ("ß", "s"),
++                ("ss", "SS"),
++                // Shared thresholds, guard failures and raw aliases.
++                ("cat cat", ""),
++                ("scat scat", "cat CAT cat cat"),
++                ("CAT cat Cat", "Cat cat"),
++            ] {
++                let text = format!("{head}{}{tail}", " ".repeat(len - head.len() - tail.len()));
++                let mut expected = exact.find_all(&text);
++                expected.extend(folded.find_all(&text));
++                expected.sort_by_key(|hit| hit.id);
++                assert_eq!(
++                    checked_positions(&both, &text),
++                    expected,
++                    "{len} {head} {tail}"
++                );
++            }
++        }
++    }
++}
++
+ #[test]
+ fn folded_repetition_keeps_other_scopes_alternatives_and_counts_live() {
+     let build = |scopes: &[P]| {

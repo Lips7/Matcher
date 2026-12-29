@@ -1,0 +1,14 @@
+up real-eval-real-batch +28.68% +33.17% external/zh-rare-medium/batch_is_match
+
+real-eval-real-batch             fix APIs      CPU     wall  low high
+batch                             72  288   -3.33%   -4.03%   21    1
+batch batch_find                  72   72   -1.78%   -0.81%    3    0
+batch batch_find_all              72   72   -0.97%   -2.55%    2    0
+batch batch_is_match              72   72   -8.44%  -10.20%   13    1
+batch batch_match_ids             72   72   -1.93%   -2.27%    3    0
+batch family long                 24   96   -3.63%   -3.86%    6    0
+batch family medium               24   96   -3.53%   -4.26%    6    1
+batch family short                24   96   -2.82%   -3.97%    9    0
+batch length common               24   96   -8.23%   -9.06%   17    0
+batch length mid                  24   96   -1.35%   -1.99%    3    0
+batch length rare                 24   96   -0.20%   -0.82%    1    1

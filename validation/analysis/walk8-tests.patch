@@ -1,0 +1,33 @@
+diff --git a/matcher_rs/tests/unit/search/xor.rs b/matcher_rs/tests/unit/search/xor.rs
+--- a/matcher_rs/tests/unit/search/xor.rs
++++ b/matcher_rs/tests/unit/search/xor.rs
+@@ -182,3 +182,29 @@
+     assert!(index.0.dense.take().is_some());
+     check(&index);
+ }
++
++#[test]
++fn scalar_reports_end_after_the_hit_and_projection_starts_before_the_edit() {
++    let words = ["é猫", "猫", "s"];
++    let expected = [Hit::new(4, 9, 0), Hit::new(6, 9, 1), Hit::new(9, 10, 2)];
++    compare::<true>(&words, "🙂é猫s", &expected);
++
++    let check = |index: &Normalized| {
++        // É → é preserves width. Each form of s below requires projection.
++        for (prefix, hits) in [("", &expected[..0]), ("🙂É猫s", &expected[..])] {
++            for edit in ["ß", "ｓ", "𝕤"] {
++                let mut seen = Vec::new();
++                let result = index.scan(&format!("{prefix}{edit}é猫"), |id, span| {
++                    seen.push(Hit::new(span.start, span.end, id));
++                    ControlFlow::Continue(())
++                });
++                assert_eq!(result, ControlFlow::Continue(Some(prefix.len())));
++                assert_eq!(seen, hits);
++            }
++        }
++    };
++    let mut index = Normalized::build(&words).unwrap();
++    check(&index);
++    assert!(index.0.dense.take().is_some());
++    check(&index);
++}

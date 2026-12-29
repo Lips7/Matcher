@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 2fa419e0)
+HEAD is now at 2fa419e0 Retire a spelling when every counted proof reaches its threshold
+[2026-12-29T19:24:42Z] arm SHA=2fa419e0d8fd19ae1526e278315d85de14828ef0
+passed=195 failed=0 ignored=0
+[2026-12-29T19:44:28Z] wasm-simd SHA=2fa419e0d8fd19ae1526e278315d85de14828ef0 RUSTFLAGS=-C target-feature=+simd128
+passed=300 failed=0 ignored=1
+[2026-12-29T19:46:02Z] wasm-scalar SHA=2fa419e0d8fd19ae1526e278315d85de14828ef0 RUSTFLAGS=-C target-feature=-simd128
+passed=300 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 2fa419e0d8fd19ae1526e278315d85de14828ef0; logs: /workspace/scratch/research/meter/logs/2fa419e0

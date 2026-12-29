@@ -1,0 +1,34 @@
+unseen over budget 0 / 15
+shift jagsd-short-rank0n1024 2119836 prefix/split True byte DFA upper bound 3545600
+shift jagsd-short-rank768n1024 3063192 prefix/split True byte DFA upper bound 3683328
+shift kogsd-short-rank768n1024 2187660 prefix/split False byte DFA upper bound 4469760
+shift zhgsdsimp-short-rank768n1024 2693752 prefix/split True byte DFA upper bound 3198976
+shift over budget 4 / 68
+core zh 128 prefix True
+core zh 1024 prefix True
+mixed 2048 split True
+core zh 4096 prefix True
+mixed 8192 split True
+core zh 32768 prefix True
+normalized rows ko-short-head2048 3648832 budget 2097152
+  short below 384 127 <=512 127 of 127
+  medium below 384 43 <=512 70 of 75
+  long below 384 0 <=512 0 of 21
+normalized rows ko-short-tail2048 6327000 budget 2097152
+  short below 384 127 <=512 127 of 127
+  medium below 384 43 <=512 70 of 75
+  long below 384 0 <=512 0 of 21
+normalized rows ko-short-tail512 1313808 budget 2097152
+  short below 384 127 <=512 127 of 127
+  medium below 384 43 <=512 70 of 75
+  long below 384 0 <=512 0 of 21
+normalized rows el-short-tail2048 1297732 budget 2097152
+  short below 384 68 <=512 68 of 68
+  medium below 384 22 <=512 51 of 75
+  long below 384 0 <=512 0 of 24
+natural-cjk ['short'] 8 216 unit 1.79%
+natural-cjk ['short', 'medium'] 16 216 unit 7.77%
+natural-cjk ['short', 'medium', 'long'] 24 216 unit 21.45%
+natural-cjk-batch ['short'] 8 216 unit 1.63%
+natural-cjk-batch ['short', 'medium'] 16 216 unit 7.33%
+natural-cjk-batch ['short', 'medium', 'long'] 24 216 unit 26.88%

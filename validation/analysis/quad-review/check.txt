@@ -1,0 +1,1 @@
+131072 byte mask comparisons and 61 width partitions verified.

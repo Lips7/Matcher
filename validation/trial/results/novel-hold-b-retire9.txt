@@ -1,0 +1,14 @@
+up novel-hold-b +14.59% +42.50% external/sv-medium-case128/batch_find
+
+novel-hold-b                     fix APIs      CPU     wall  low high
+batch                             63  252   -2.94%   -3.79%    4    1
+batch batch_find                  63   63   -3.32%   -5.24%    1    1
+batch batch_find_all              63   63   -4.74%   -6.77%    3    0
+batch batch_is_match              63   63   +0.89%   +2.71%    0    0
+batch batch_match_ids             63   63   -4.47%   -5.59%    0    0
+batch family case128              21   84   -2.84%   -3.24%    2    1
+batch family case24               21   84   -4.07%   -4.22%    2    0
+batch family case512              21   84   -1.88%   -3.91%    0    0
+batch length long                 21   84   -5.67%   -7.36%    1    0
+batch length medium               21   84   -4.07%   -4.64%    3    1
+batch length short                21   84   +1.07%   +0.80%    0    0

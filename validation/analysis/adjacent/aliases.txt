@@ -1,0 +1,4 @@
+panel case projectedAliases rawSourceHits projectedHits
+language bg-short-rank512n1024 2 0 1
+language bg-medium-rank512n1024 2 0 2
+language bg-long-rank512n1024 2 0 5

@@ -1,0 +1,19 @@
+rustc 1.101.0 (4fe83d837 2026-12-22)
+binary: rustc
+commit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25
+commit-date: 2026-12-22
+host: x86_64-unknown-linux-gnu
+release: 1.101.0
+LLVM version: 23.1.8
+x86_64-unknown-linux-gnu
+WIDTHS:
+	.ascii	"\020\030  "
+	.size	WIDTHS, 4
+aarch64-unknown-linux-musl
+WIDTHS:
+	.ascii	"\020\030  "
+	.size	WIDTHS, 4
+wasm32-unknown-unknown
+WIDTHS:
+	.ascii	"\f\f\030\030"
+	.size	WIDTHS, 4

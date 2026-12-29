@@ -1,0 +1,87 @@
+panel	cell	event	proof8_per_pass	joint9_per_pass	delta
+natural-other	external/ar-medium-tail128/find_all_into	Ir	907994.05	758164.35	-149829.70
+natural-other	external/ar-medium-tail128/find_all_into	Dr	132059.00	150016.80	+17957.80
+natural-other	external/ar-medium-tail128/find_all_into	Dw	24718.00	16077.00	-8641.00
+natural-other	external/ar-medium-tail128/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/ar-medium-tail128/find_all_into	D1mr	1482.95	1437.95	-45.00
+natural-other	external/ar-medium-tail128/find_all_into	D1mw	8.00	7.00	-1.00
+natural-other	external/ar-medium-tail128/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/ar-medium-tail128/find_all_into	DLmr	0.00	-0.05	-0.05
+natural-other	external/ar-medium-tail128/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/ar-medium-tail128/find_all_into	Bc	176883.70	182680.90	+5797.20
+natural-other	external/ar-medium-tail128/find_all_into	Bcm	6064.90	5473.25	-591.65
+natural-other	external/ar-medium-tail128/find_all_into	Bi	76.00	1.00	-75.00
+natural-other	external/ar-medium-tail128/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/ru-short-head512/is_match	Ir	383452.25	367786.70	-15665.55
+natural-other	external/ru-short-head512/is_match	Dr	108144.35	102348.95	-5795.40
+natural-other	external/ru-short-head512/is_match	Dw	44581.00	44658.00	+77.00
+natural-other	external/ru-short-head512/is_match	I1mr	0.00	0.00	+0.00
+natural-other	external/ru-short-head512/is_match	D1mr	3452.05	3437.95	-14.10
+natural-other	external/ru-short-head512/is_match	D1mw	47.10	46.80	-0.30
+natural-other	external/ru-short-head512/is_match	ILmr	0.00	0.00	+0.00
+natural-other	external/ru-short-head512/is_match	DLmr	0.05	-0.05	-0.10
+natural-other	external/ru-short-head512/is_match	DLmw	0.00	0.00	+0.00
+natural-other	external/ru-short-head512/is_match	Bc	66277.80	66000.95	-276.85
+natural-other	external/ru-short-head512/is_match	Bcm	4285.55	4403.15	+117.60
+natural-other	external/ru-short-head512/is_match	Bi	737.00	737.00	+0.00
+natural-other	external/ru-short-head512/is_match	Bim	0.00	0.00	+0.00
+natural-cjk	external/ja-medium-head128/match_ids_into	Ir	847180.65	848264.30	+1083.65
+natural-cjk	external/ja-medium-head128/match_ids_into	Dr	220347.15	220105.30	-241.85
+natural-cjk	external/ja-medium-head128/match_ids_into	Dw	87343.00	87418.00	+75.00
+natural-cjk	external/ja-medium-head128/match_ids_into	I1mr	0.00	0.00	+0.00
+natural-cjk	external/ja-medium-head128/match_ids_into	D1mr	3021.20	3067.90	+46.70
+natural-cjk	external/ja-medium-head128/match_ids_into	D1mw	7.00	4.00	-3.00
+natural-cjk	external/ja-medium-head128/match_ids_into	ILmr	0.00	0.00	+0.00
+natural-cjk	external/ja-medium-head128/match_ids_into	DLmr	0.10	-0.05	-0.15
+natural-cjk	external/ja-medium-head128/match_ids_into	DLmw	0.00	0.00	+0.00
+natural-cjk	external/ja-medium-head128/match_ids_into	Bc	132435.10	132714.20	+279.10
+natural-cjk	external/ja-medium-head128/match_ids_into	Bcm	6958.05	7514.15	+556.10
+natural-cjk	external/ja-medium-head128/match_ids_into	Bi	1007.00	1007.00	+0.00
+natural-cjk	external/ja-medium-head128/match_ids_into	Bim	0.00	0.00	+0.00
+natural-cjk	external/ko-medium-head2048/find_all_into	Ir	1286447.90	1234243.95	-52203.95
+natural-cjk	external/ko-medium-head2048/find_all_into	Dr	409185.20	386183.70	-23001.50
+natural-cjk	external/ko-medium-head2048/find_all_into	Dw	141460.00	132571.00	-8889.00
+natural-cjk	external/ko-medium-head2048/find_all_into	I1mr	6.00	194.00	+188.00
+natural-cjk	external/ko-medium-head2048/find_all_into	D1mr	30631.45	30973.45	+342.00
+natural-cjk	external/ko-medium-head2048/find_all_into	D1mw	1814.40	1885.75	+71.35
+natural-cjk	external/ko-medium-head2048/find_all_into	ILmr	0.00	0.00	+0.00
+natural-cjk	external/ko-medium-head2048/find_all_into	DLmr	-0.10	0.00	+0.10
+natural-cjk	external/ko-medium-head2048/find_all_into	DLmw	0.00	0.00	+0.00
+natural-cjk	external/ko-medium-head2048/find_all_into	Bc	199739.75	195974.85	-3764.90
+natural-cjk	external/ko-medium-head2048/find_all_into	Bcm	16013.35	17470.00	+1456.65
+natural-cjk	external/ko-medium-head2048/find_all_into	Bi	1469.00	1448.00	-21.00
+natural-cjk	external/ko-medium-head2048/find_all_into	Bim	0.00	0.00	+0.00
+novel-hold-s	external/fr-long-case512/find_all_into	Ir	3849028.40	3558250.20	-290778.20
+novel-hold-s	external/fr-long-case512/find_all_into	Dr	1403967.40	1322623.90	-81343.50
+novel-hold-s	external/fr-long-case512/find_all_into	Dw	552194.05	507312.05	-44882.00
+novel-hold-s	external/fr-long-case512/find_all_into	I1mr	8.00	0.00	-8.00
+novel-hold-s	external/fr-long-case512/find_all_into	D1mr	37707.00	37247.00	-460.00
+novel-hold-s	external/fr-long-case512/find_all_into	D1mw	4443.65	4424.05	-19.60
+novel-hold-s	external/fr-long-case512/find_all_into	ILmr	0.00	0.00	+0.00
+novel-hold-s	external/fr-long-case512/find_all_into	DLmr	0.10	0.05	-0.05
+novel-hold-s	external/fr-long-case512/find_all_into	DLmw	0.00	0.00	+0.00
+novel-hold-s	external/fr-long-case512/find_all_into	Bc	527693.25	493905.30	-33787.95
+novel-hold-s	external/fr-long-case512/find_all_into	Bcm	46342.10	39417.50	-6924.60
+novel-hold-s	external/fr-long-case512/find_all_into	Bi	2526.00	2288.00	-238.00
+novel-hold-s	external/fr-long-case512/find_all_into	Bim	0.00	2.00	+2.00
+proofs_equal=5 all_cells_reps=10,30
+proof	natural-cjk	external/ja-medium-head128/match_ids_into	on-joint9	10	75 b133af19ee8e6504
+proof	natural-cjk	external/ja-medium-head128/match_ids_into	on-joint9	30	75 b133af19ee8e6504
+proof	natural-cjk	external/ja-medium-head128/match_ids_into	on-proof8	10	75 b133af19ee8e6504
+proof	natural-cjk	external/ja-medium-head128/match_ids_into	on-proof8	30	75 b133af19ee8e6504
+proof	natural-cjk	external/ko-medium-head2048/find_all_into	on-joint9	10	75 a5920a57a8d607ed
+proof	natural-cjk	external/ko-medium-head2048/find_all_into	on-joint9	30	75 a5920a57a8d607ed
+proof	natural-cjk	external/ko-medium-head2048/find_all_into	on-proof8	10	75 a5920a57a8d607ed
+proof	natural-cjk	external/ko-medium-head2048/find_all_into	on-proof8	30	75 a5920a57a8d607ed
+proof	natural-other	external/ar-medium-tail128/find_all_into	on-joint9	10	75 eec0839136ead2d2
+proof	natural-other	external/ar-medium-tail128/find_all_into	on-joint9	30	75 eec0839136ead2d2
+proof	natural-other	external/ar-medium-tail128/find_all_into	on-proof8	10	75 eec0839136ead2d2
+proof	natural-other	external/ar-medium-tail128/find_all_into	on-proof8	30	75 eec0839136ead2d2
+proof	natural-other	external/ru-short-head512/is_match	on-joint9	10	127 2b4ed3877dbfba9b
+proof	natural-other	external/ru-short-head512/is_match	on-joint9	30	127 2b4ed3877dbfba9b
+proof	natural-other	external/ru-short-head512/is_match	on-proof8	10	127 2b4ed3877dbfba9b
+proof	natural-other	external/ru-short-head512/is_match	on-proof8	30	127 2b4ed3877dbfba9b
+proof	novel-hold-s	external/fr-long-case512/find_all_into	on-joint9	10	12 f21dbf2aa1409b1d
+proof	novel-hold-s	external/fr-long-case512/find_all_into	on-joint9	30	12 f21dbf2aa1409b1d
+proof	novel-hold-s	external/fr-long-case512/find_all_into	on-proof8	10	12 f21dbf2aa1409b1d
+proof	novel-hold-s	external/fr-long-case512/find_all_into	on-proof8	30	12 f21dbf2aa1409b1d

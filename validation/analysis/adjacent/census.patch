@@ -1,0 +1,97 @@
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 290916f6..0115785b 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1654,3 +1654,92 @@ fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
+         }
+     }
+ }
++
++// Validation-only compiler census. No query execution.
++#[test]
++#[ignore]
++fn census_compiled_postings() {
++    use std::{env, fs, io::Write, path::Path};
++    let mut out = fs::File::create(env::var_os("POSTING_OUT").unwrap()).unwrap();
++    writeln!(
++        out,
++        "family\tcase\tplan\tdicts\trows\tcapacity\tone\tpairs\tmany\towners"
++    )
++    .unwrap();
++    let cases = fs::read_to_string(env::var_os("POSTING_CASES").unwrap()).unwrap();
++    for line in cases.lines() {
++        let cols: Vec<_> = line.split('\t').collect();
++        let [family, name, kind, file] = cols[..] else {
++            panic!()
++        };
++        let words = fs::read_to_string(Path::new(file)).unwrap();
++        let mut builder = Matcher::builder();
++        for (id, rule) in words.lines().enumerate() {
++            let t = if kind == "mixed" && id % 2 == 1 {
++                P::NORMALIZE
++            } else {
++                P::NONE
++            };
++            builder = builder.add_expression(id as u32, t, rule);
++        }
++        let m = builder.build().unwrap();
++        let c = &*m.compiled;
++        assert_eq!(c.rule_count(), words.lines().count());
++        let c = c
++            .plain_rules()
++            .and_then(|p| p.remainder.as_deref())
++            .unwrap_or(c);
++        let mut dicts = std::collections::HashSet::new();
++        let (mut rows, mut capacity, mut one, mut pairs, mut many, mut owners) = (0, 0, 0, 0, 0, 0);
++        let mut scan = |g: &super::Group| {
++            if g.targets.is_empty() || !dicts.insert(Arc::as_ptr(&g.dictionary)) {
++                return;
++            }
++            rows += g.targets.len();
++            capacity += g.targets.capacity();
++            for r in &g.targets {
++                match r.len() {
++                    0 => panic!(),
++                    1 => one += 1,
++                    2 => pairs += 1,
++                    _ => many += 1,
++                }
++                owners += r.len();
++            }
++        };
++        c.groups.iter().for_each(&mut scan);
++        let plan = match &c.input {
++            InputPlan::Combined(g) => {
++                scan(g);
++                "combined"
++            }
++            InputPlan::Identity(v) => {
++                scan(&v.merged);
++                if let Some(groups) = &v.ascii {
++                    groups.iter().for_each(&mut scan);
++                }
++                if let Some(reduced) = &v.reduced {
++                    reduced.groups.iter().for_each(&mut scan);
++                    if let Some(groups) = &reduced.changed {
++                        groups.iter().for_each(&mut scan);
++                    }
++                }
++                "identity"
++            }
++            _ if matches!(
++                c.evaluation_plan,
++                crate::compiler::EvaluationPlan::JointFold(_)
++            ) =>
++            {
++                "joint"
++            }
++            _ => "other",
++        };
++        writeln!(
++            out,
++            "{family}\t{name}\t{plan}\t{}\t{rows}\t{capacity}\t{one}\t{pairs}\t{many}\t{owners}",
++            dicts.len()
++        )
++        .unwrap();
++    }
++}

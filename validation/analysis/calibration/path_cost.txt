@@ -1,0 +1,33 @@
+instructions proof8 offset8
+prefix 13 13
+continue 5 3
+letter 28 26
+other 22 20
+ascii 13 12
+hit 20 17
+eof 7 7
+varied 115194 100626 -12.65%
+varied-holdout 114504 100018 -12.65%
+bg-short-rank512n1024 76605 67281 -12.17%
+jumps_including_unconditional_excluding_ret proof8 offset8
+prefix 2 2
+continue 1 1
+letter 7 6
+other 5 4
+ascii 4 4
+hit 4 2
+eof 0 0
+varied 28392 25326 -10.80%
+varied-holdout 28226 25182 -10.78%
+bg-short-rank512n1024 18568 16387 -11.75%
+conditional_branches proof8 offset8
+prefix 1 1
+continue 1 1
+letter 6 6
+other 4 4
+ascii 3 3
+hit 3 1
+eof 0 0
+varied 24510 24474 -0.15%
+varied-holdout 24364 24328 -0.15%
+bg-short-rank512n1024 15955 15787 -1.05%

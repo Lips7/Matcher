@@ -1,0 +1,8 @@
+small short         single   9   36  +0.09%  +2.02%  +0.02%  +0.38%  +0.02%  +0.38%   0   0 13.5% external/sv-short-mixed-small
+small medium        single   9   36  -0.70%  +3.83%  -1.12%  +3.21%  -1.12%  +3.21%   0   0 21.1% external/de-medium-mixed-small
+small long          single   9   36  -4.88%  -5.19%  -6.95% -11.81%  -7.17% -12.31%   1   0 20.9% external/ro-long-mixed-small
+small long          batch    9   27  -3.68%  -5.22%  -3.91%  -5.84%  -3.95%  -6.66%   0   0 28.8% external/de-long-mixed-small
+ordinary short      single   9   36  -1.54%  -0.05%  -1.60%  +0.17%  -1.60%  +0.17%   0   0 15.6% external/de-short-mixed
+ordinary medium     single   9   36  -1.65%  +0.54%  -1.66%  +0.45%  -1.66%  +0.45%   0   0 15.7% external/de-medium-mixed
+ordinary long       single   9   36  -3.04%  -3.91%  -3.72%  -2.73%  -3.74%  -2.81%   0   0 20.5% external/de-long-mixed
+ordinary long       batch    9   27  -2.72%  -1.75%  -2.86%  -2.09%  -2.88%  -2.47%   0   0 22.6% external/de-long-mixed

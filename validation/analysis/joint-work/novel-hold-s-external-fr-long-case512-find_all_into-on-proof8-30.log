@@ -1,0 +1,33 @@
+==2544527== Callgrind, a call-graph generating cache profiler
+==2544527== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2544527== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==2544527== Command: /workspace/scratch/batchlab/profile-on-proof8 external/fr-long-case512 find_all_into --paired
+==2544527== 
+--2544527-- warning: L3 cache found, using its data for the LL simulation.
+--2544527-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--2544527-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==2544527== For interactive control, run 'callgrind_control -h'.
+==2544527== 
+==2544527== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2544527== Collected : 151432280 54324256 21518939 17237 1470747 196532 4368 3176 22108 21027299 1802732 135971 747
+==2544527== 
+==2544527== I   refs:      151,432,280
+==2544527== I1  misses:         17,237
+==2544527== LLi misses:          4,368
+==2544527== I1  miss rate:        0.01%
+==2544527== LLi miss rate:        0.00%
+==2544527== 
+==2544527== D   refs:       75,843,195  (54,324,256 rd + 21,518,939 wr)
+==2544527== D1  misses:      1,667,279  ( 1,470,747 rd +    196,532 wr)
+==2544527== LLd misses:         25,284  (     3,176 rd +     22,108 wr)
+==2544527== D1  miss rate:         2.2% (       2.7%   +        0.9%  )
+==2544527== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==2544527== 
+==2544527== LL refs:         1,684,516  ( 1,487,984 rd +    196,532 wr)
+==2544527== LL misses:          29,652  (     7,544 rd +     22,108 wr)
+==2544527== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==2544527== 
+==2544527== Branches:       21,163,270  (21,027,299 cond +    135,971 ind)
+==2544527== Mispredicts:     1,803,479  ( 1,802,732 cond +        747 ind)
+==2544527== Mispred rate:          8.5% (       8.6%     +        0.5%   )
+totals: 151432280 54324256 21518939 17237 1470747 196532 4368 3176 22108 21027299 1802732 135971 747

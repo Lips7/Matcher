@@ -1,0 +1,34 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 1401429b..f9d7a6e4 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -143,7 +143,10 @@ impl Rows {
+         mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut state = 0;
+-        for (at, ch) in text.char_indices() {
++        // Only a report or projection needs an offset. Read it from
++        // the remaining UTF-8 slice instead of tracking every scalar.
++        let mut chars = text.chars();
++        while let Some(ch) = chars.next() {
+             let label = if let Some(&v) = trie.labels.get(ch as usize) {
+                 v
+             } else if ALIAS && crate::views::normalized_scalar(ch).is_some() {
+@@ -152,7 +155,7 @@ impl Rows {
+                 0
+             };
+             if ALIAS && label == PROJECT {
+-                return visit(None, at);
++                return visit(None, text.len() - chars.as_str().len() - ch.len_utf8());
+             }
+             // Column zero is the root in every row. Reset directly
+             // to break the chain of dependent loads at alphabet gaps.
+@@ -163,7 +166,7 @@ impl Rows {
+             state = self.cells[(state + label as u32) as usize];
+             if (state as i32) < 0 {
+                 let report = &self.reports[!state as usize];
+-                visit(Some(report), at + ch.len_utf8())?;
++                visit(Some(report), text.len() - chars.as_str().len())?;
+                 state = report.row;
+             }
+         }

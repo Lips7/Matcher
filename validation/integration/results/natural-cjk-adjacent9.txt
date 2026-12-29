@@ -1,0 +1,16 @@
+
+natural-cjk                      fix APIs      CPU     wall  low high
+single                            54  216   -1.99%   -2.39%    0    0
+single family head128              9   36   -0.82%   -1.34%    0    0
+single family head2048             9   36   -4.13%   -1.35%    0    0
+single family head512              9   36   -2.59%   -5.74%    0    0
+single family tail128              9   36   -0.63%   -2.97%    0    0
+single family tail2048             9   36   -3.85%   -5.38%    0    0
+single family tail512              9   36   +0.17%   +2.67%    0    0
+single find                       54   54   -0.81%   -4.11%    0    0
+single find_all_into              54   54   -1.19%   -2.08%    0    0
+single is_match                   54   54   -2.40%   -1.66%    0    0
+single length long                18   72   -2.06%   -1.89%    0    0
+single length medium              18   72   -2.24%   -2.96%    0    0
+single length short               18   72   -1.67%   -2.32%    0    0
+single match_ids_into             54   54   -3.54%   -1.69%    0    0

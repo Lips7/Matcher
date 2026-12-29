@@ -1,0 +1,5 @@
+natural-other	external/ar-medium-tail128/find_all_into
+natural-other	external/ru-short-head512/is_match
+natural-cjk	external/ja-medium-head128/match_ids_into
+natural-cjk	external/ko-medium-head2048/find_all_into
+novel-hold-s	external/fr-long-case512/find_all_into

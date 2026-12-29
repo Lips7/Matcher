@@ -1,0 +1,58 @@
+diff --git a/matcher_rs/tests/unit/compiler/group.rs b/matcher_rs/tests/unit/compiler/group.rs
+index 9931b6c8..005b1eb7 100644
+--- a/matcher_rs/tests/unit/compiler/group.rs
++++ b/matcher_rs/tests/unit/compiler/group.rs
+@@ -308,3 +308,53 @@ fn dense_prefix_fallback_preserves_exact_counts_across_a_full_block() {
+     assert!(!matcher.is_match(&text[1..]));
+     assert!(!matcher.is_match(&format!("{text}a")));
+ }
++
++#[test]
++fn posting_width_counts_fact_owners_and_preserves_scopes() {
++    let matcher = Matcher::builder()
++        .add_expression(1, Transform::NONE, "cat")
++        .add_expression(2, Transform::NORMALIZE, r"\bcat\b{2,}")
++        .add_expression(3, Transform::NONE, "cat")
++        .add_expression(4, Transform::NORMALIZE, "dog")
++        .add_expression(5, Transform::NONE, r"\bdog\b")
++        .add_expression(6, Transform::NORMALIZE, "dog|go")
++        .build()
++        .unwrap();
++    let [group] = matcher.compiled.groups.as_slice() else {
++        panic!("expected joint scan");
++    };
++    let [cat, dog, go] = group.targets.as_slice() else {
++        panic!("expected one row per spelling");
++    };
++    assert!(matches!(cat, Posting::Inline(_)));
++    assert!(matches!(dog, Posting::Many(_)));
++    assert!(matches!(go, Posting::Inline(_)));
++    assert_eq!((cat.len(), dog.len(), go.len()), (2, 3, 1));
++    assert_eq!((cat[0].threshold, cat[1].threshold), (1, 2));
++    assert_eq!(dog[2].fact, go[0].fact);
++    assert!(!group.first_hit_suffices(0));
++    assert!(!group.first_hit_suffices(1));
++    assert!(group.first_hit_suffices(2));
++
++    let docs = [
++        "CAT cat",
++        "cat xcat",
++        "CAT ＣＡＴ",
++        "doggo",
++        "dog",
++        "go",
++        "",
++    ];
++    let expected: [&[u32]; 7] = [&[1, 2, 3], &[1, 3], &[2], &[4, 6], &[4, 5, 6], &[6], &[]];
++    for ((text, mut ids), wanted) in docs
++        .into_iter()
++        .zip(matcher.batch_match_ids(&docs))
++        .zip(expected)
++    {
++        ids.sort_unstable();
++        assert_eq!(ids, wanted, "{text}");
++        let mut hits: Vec<_> = matcher.find_all(text).iter().map(|m| m.id).collect();
++        hits.sort_unstable();
++        assert_eq!(hits, wanted, "{text}");
++    }
++}

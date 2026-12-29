@@ -1,0 +1,30 @@
+joint9 expressions single 20 groups 1548 cells
+cpu   all -4.60% leave-out nl -4.88% .. hi -3.81%
+wall  all -6.43% leave-out ru -6.95% .. hi -5.18%
+unit  all -6.31% leave-out de -6.51% .. he -5.85%
+uWall all -11.84% leave-out de -12.76% .. he -10.13%
+joint9 expressions batch 20 groups 1098 cells
+cpu   all -5.96% leave-out ru -6.41% .. ar -4.94%
+wall  all -8.52% leave-out ru -9.32% .. ar -7.10%
+unit  all -6.38% leave-out el -6.58% .. hy -6.20%
+uWall all -8.40% leave-out ru -8.84% .. hy -8.07%
+joint9 words single 8 groups 180 cells
+cpu   all -5.50% leave-out fa -5.90% .. hy -5.06%
+wall  all -7.11% leave-out fa -7.85% .. ka -6.32%
+unit  all -2.00% leave-out bg -2.56% .. ta -1.02%
+uWall all -2.87% leave-out hy -4.11% .. ta -1.36%
+joint9 words batch 8 groups 180 cells
+cpu   all -5.53% leave-out ka -6.09% .. hy -4.94%
+wall  all -8.70% leave-out ka -9.73% .. hy -7.78%
+unit  all -2.74% leave-out bg -3.29% .. hy -2.38%
+uWall all -3.94% leave-out fa -5.37% .. ta -2.23%
+joint9 shift single 17 groups 544 cells
+cpu   all -1.45% leave-out degsd -1.58% .. arpadt -1.02%
+wall  all -2.36% leave-out esancora -2.78% .. arpadt -1.32%
+unit  all -0.25% leave-out degsd -0.61% .. hihdtb +0.09%
+uWall all -0.80% leave-out rorrt -1.58% .. arpadt +0.02%
+joint9 shift batch 17 groups 544 cells
+cpu   all -1.40% leave-out svtalbanken -1.52% .. arpadt -0.99%
+wall  all -2.17% leave-out rorrt -2.46% .. hihdtb -1.82%
+unit  all -0.87% leave-out degsd -1.06% .. hihdtb -0.58%
+uWall all -1.72% leave-out rorrt -2.49% .. jagsd -1.00%

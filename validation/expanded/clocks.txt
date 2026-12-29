@@ -1,0 +1,7 @@
+comparison left-p50 left-p90 right-p50 right-p90 disagreement-p90
+confirm-batch-aa 2.5854 3.8199 3.1181 4.2836 1.6586
+confirm-batch-proof8 2.6634 4.8343 2.5682 4.3852 1.4343
+fresh-batch-aa 2.6684 3.6977 2.5347 3.4734 1.4280
+fresh-batch-proof8 2.9633 4.3745 2.9469 4.6296 1.6280
+hold-batch-aa 2.5008 3.5981 2.3131 3.3816 1.5855
+hold-batch-proof8 2.7610 4.1194 2.4617 3.9072 1.6265

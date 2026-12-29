@@ -1,0 +1,6 @@
+2 fresh-batch aa on-proof8 on-proof8 4 4 3
+2 fresh-batch joint9 on-proof8 on-joint9 4 4 3
+2 confirm-batch aa on-proof8 on-proof8 4 4 3
+2 confirm-batch joint9 on-proof8 on-joint9 4 4 3
+2 hold-batch aa on-proof8 on-proof8 4 4 3
+2 hold-batch joint9 on-proof8 on-joint9 4 4 3

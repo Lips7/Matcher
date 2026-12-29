@@ -1,0 +1,33 @@
+==2546754== Callgrind, a call-graph generating cache profiler
+==2546754== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2546754== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==2546754== Command: /workspace/scratch/batchlab/profile-on-joint9 external/fr-long-case512 find_all_into --paired
+==2546754== 
+--2546754-- warning: L3 cache found, using its data for the LL simulation.
+--2546754-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--2546754-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==2546754== For interactive control, run 'callgrind_control -h'.
+==2546754== 
+==2546754== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2546754== Collected : 140722878 51329013 19878371 16342 1454122 195752 4358 3177 22108 19780614 1545734 127097 821
+==2546754== 
+==2546754== I   refs:      140,722,878
+==2546754== I1  misses:         16,342
+==2546754== LLi misses:          4,358
+==2546754== I1  miss rate:        0.01%
+==2546754== LLi miss rate:        0.00%
+==2546754== 
+==2546754== D   refs:       71,207,384  (51,329,013 rd + 19,878,371 wr)
+==2546754== D1  misses:      1,649,874  ( 1,454,122 rd +    195,752 wr)
+==2546754== LLd misses:         25,285  (     3,177 rd +     22,108 wr)
+==2546754== D1  miss rate:         2.3% (       2.8%   +        1.0%  )
+==2546754== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==2546754== 
+==2546754== LL refs:         1,666,216  ( 1,470,464 rd +    195,752 wr)
+==2546754== LL misses:          29,643  (     7,535 rd +     22,108 wr)
+==2546754== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==2546754== 
+==2546754== Branches:       19,907,711  (19,780,614 cond +    127,097 ind)
+==2546754== Mispredicts:     1,546,555  ( 1,545,734 cond +        821 ind)
+==2546754== Mispred rate:          7.8% (       7.8%     +        0.6%   )
+totals: 140722878 51329013 19878371 16342 1454122 195752 4358 3177 22108 19780614 1545734 127097 821

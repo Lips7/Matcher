@@ -1,0 +1,22 @@
+Tue Dec 29 19:16:22 UTC 2026
+model name	: AMD EPYC 9V74 80-Core Processor
+400000 100000
+usage_usec 142757198727
+user_usec 135080916837
+system_usec 7676281890
+nice_usec 13729532616
+nr_periods 571393
+nr_throttled 255408
+throttled_usec 20956580530
+nr_bursts 0
+burst_usec 0
+Tue Dec 29 19:18:05 UTC 2026
+usage_usec 143167743249
+user_usec 135470902785
+system_usec 7696840463
+nice_usec 14048089145
+nr_periods 572420
+nr_throttled 256432
+throttled_usec 21057103231
+nr_bursts 0
+burst_usec 0

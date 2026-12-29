@@ -1,0 +1,202 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 8b4943e9..ef454339 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -139,6 +139,17 @@ impl Compiled {
+             {
+                 return ControlFlow::Continue(false);
+             }
++            // Counted byte-DFA scans can retire repeated spellings once
++            // the input reaches the full evidence block size. Keep all
++            // witness shortcuts and independent start scans unchanged.
++            let retire = |goal| {
++                !matches!(goal, Goal::Witness)
++                    && (text.len() >= crate::search::MIN_BLOCK_BYTES
++                        || (text.len() >= crate::search::MIN_EVIDENCE_BYTES
++                            && !group.uncounted
++                            && group.quads.is_none()
++                            && group.index.dfa().is_some()))
++            };
+             if !group.raw_words.is_empty() {
+                 // With scalar labels we can search both sets of keys
+                 // immediately. Bound any projection after an unaligned
+@@ -149,7 +160,7 @@ impl Compiled {
+                 {
+                     return ControlFlow::Continue(false);
+                 }
+-                if text.len() >= crate::search::MIN_BLOCK_BYTES {
++                if retire(goal) {
+                     return self.scan_folded::<true, true>(group, text, scratch, goal);
+                 }
+                 return self.scan_folded::<false, true>(group, text, scratch, goal);
+@@ -168,7 +179,7 @@ impl Compiled {
+             {
+                 return self.folded_presence(group, text, scratch);
+             }
+-            if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
++            if retire(goal) {
+                 return self.scan_folded::<true, false>(group, text, scratch, goal);
+             }
+             // Limit whole-input probes before a possible early witness.
+@@ -461,15 +472,20 @@ impl Compiled {
+                         complete = false;
+                         continue;
+                     }
+-                    complete &= target.threshold == 1;
++                    // For a counted condition, retire this spelling only
++                    // on the hit that records its required end. A different
++                    // alternative can still improve the first interval.
+                     if positions {
+-                        scratch.record_position(
++                        let crossed = scratch.record_position(
+                             target,
+                             &(source.start + source_base..source.end + source_base),
+                         );
++                        complete &= target.threshold == 1 || crossed;
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+                         scratch.ids.joined(self, target.fact, goal, witness)?;
++                    } else {
++                        complete = false;
+                     }
+                 }
+                 if complete {
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 63c33db6..cbf20e2e 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -385,12 +385,12 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+     }
+ 
+     #[inline(always)]
+-    fn walk<const ALIAS: bool, B>(
++    fn walk<B>(
+         &self,
+         text: &str,
+         visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.walk_labels::<ALIAS, B>(&self.labels, text, visit)
++        self.walk_labels::<false, B>(&self.labels, text, visit)
+     }
+ 
+     #[inline(always)]
+@@ -467,7 +467,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+         if SCALAR && let Some(rows) = &self.dense {
+             return rows.first(self, text).map(|(r, _)| r.output as usize);
+         }
+-        self.walk::<false, _>(text, |_, out, _| ControlFlow::Break(out as usize))
++        self.walk(text, |_, out, _| ControlFlow::Break(out as usize))
+             .break_value()
+     }
+ 
+@@ -476,7 +476,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             let (r, end) = rows.first(self, text)?;
+             (r.prefix, r.output, end)
+         } else {
+-            self.walk::<false, _>(text, |s, out, end| ControlFlow::Break((s, out, end)))
++            self.walk(text, |s, out, end| ControlFlow::Break((s, out, end)))
+                 .break_value()?
+         };
+         let mut state = match prefix {
+@@ -513,7 +513,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.walk::<false, _>(text, |_, mut out, end| {
++        self.walk(text, |_, mut out, end| {
+             while out != NONE {
+                 let p = &self.patterns[out as usize];
+                 hit(out as usize, end - p.len as usize..end)?;
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index b4adfea5..8ddfffb0 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1007,6 +1007,75 @@ fn normalized_first_prefix_respects_crossings_and_original_offsets() {
+     }
+ }
+ 
++#[test]
++fn counted_spellings_retire_without_hiding_other_proofs() {
++    for remap in [false, true] {
++        let build = |scopes: &[P]| {
++            let mut builder = Matcher::builder();
++            for &scope in scopes {
++                for (id, rule) in [
++                    "aa{2,}&end~late",
++                    "pie|applepiepiex{2,}",
++                    "cat{2}",
++                    r"\bcat\b{3,}",
++                    "s{2,}",
++                    "s|ss{3}",
++                ]
++                .into_iter()
++                .enumerate()
++                {
++                    builder = builder.add_expression(
++                        2 * id as u32 + u32::from(scope == P::NORMALIZE),
++                        scope,
++                        rule,
++                    );
++                }
++                if remap && scope == P::NONE {
++                    builder = builder.add_expression(20, scope, "Cat{2,}");
++                }
++            }
++            builder.build().unwrap()
++        };
++        let both = build(&[P::NONE, P::NORMALIZE]);
++        let exact = build(&[P::NONE]);
++        let folded = build(&[P::NORMALIZE]);
++        let group = if remap {
++            both.compiled.combined_index().unwrap()
++        } else {
++            both.compiled.joint_fold().unwrap()
++        };
++        assert_eq!(!group.raw_words.is_empty(), remap);
++        assert!(!group.uncounted && group.quads.is_none() && group.index.dfa().is_some());
++        for len in [383, 384, 4095, 4096, 8193] {
++            for (head, tail) in [
++                // The third overlapping hit cannot erase a late veto.
++                ("aaaa", "end"),
++                ("aaaa", "end LATE"),
++                // Two short hits precede an alternative with an earlier start.
++                ("applepiepiex", "pie"),
++                // One expansion yields two equal source endpoints and a suffix.
++                ("ß", ""),
++                ("ß", "s"),
++                ("ss", "SS"),
++                // Shared thresholds, guard failures and raw aliases.
++                ("cat cat", ""),
++                ("scat scat", "cat CAT cat cat"),
++                ("CAT cat Cat", "Cat cat"),
++            ] {
++                let text = format!("{head}{}{tail}", " ".repeat(len - head.len() - tail.len()));
++                let mut expected = exact.find_all(&text);
++                expected.extend(folded.find_all(&text));
++                expected.sort_by_key(|hit| hit.id);
++                assert_eq!(
++                    checked_positions(&both, &text),
++                    expected,
++                    "{len} {head} {tail}"
++                );
++            }
++        }
++    }
++}
++
+ #[test]
+ fn folded_repetition_keeps_other_scopes_alternatives_and_counts_live() {
+     let build = |scopes: &[P]| {
+diff --git a/matcher_rs/tests/unit/search/xor.rs b/matcher_rs/tests/unit/search/xor.rs
+index 849c54c6..546cd9d2 100644
+--- a/matcher_rs/tests/unit/search/xor.rs
++++ b/matcher_rs/tests/unit/search/xor.rs
+@@ -125,7 +125,7 @@ fn scalar_rows_budget_counts_distinct_internal_prefixes() {
+ fn only_a_direct_scalar_output_settles_the_leftmost_start() {
+     let trie = Trie::<true>::build(&["猫", "é猫x", "猫犬", "é猫xy"]).unwrap();
+     let first = |text: &str| {
+-        trie.walk::<false, _>(text, |prefix, output, _| {
++        trie.walk(text, |prefix, output, _| {
+             assert_eq!(output, 0);
+             ControlFlow::Break(prefix)
+         })

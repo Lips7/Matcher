@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; d=$s/ongoing/eighth/walk-work; B=$s/batchlab
+. "$s/tool-env"; . "$s/business-results/env"
+if ! grep -q 'Finished' "$s/ongoing/main/offset8.log"; then
+  echo 'offset8 build log has no Finished line; refusing to run' >&2
+  exit 2
+fi
+if [[ ! -x "$B/profile-on-proof8" || ! -x "$B/profile-on-offset8" ]]; then
+  echo 'proof8/offset8 profile bins are not both executable' >&2
+  exit 2
+fi
+cd /workspace/Matcher
+while IFS= read -r cell; do
+  case "$cell" in
+    external/bg-*) export MATCHER_BENCH_DATA=$s/continuum/main/unseen/data ;;
+    external/ar-*) export MATCHER_BENCH_DATA=$s/rethink/mine/compounds ;;
+    external/en-*) export MATCHER_BENCH_DATA=$s/flow/data ;;
+    *) echo "unrouted cell: $cell" >&2; exit 1 ;;
+  esac
+  name=${cell//\//-}
+  for side in on-proof8 on-offset8; do
+    for reps in 10 30; do
+      stem=$name-$side-$reps
+      printf '%d\n0\n' "$reps" | valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes \
+        --callgrind-out-file="$d/$stem.data" "$B/profile-$side" "${cell%/*}" "${cell##*/}" --paired \
+        >"$d/$stem.out" 2>"$d/$stem.log"
+      grep '^totals:' "$d/$stem.data" >>"$d/$stem.log"
+    done
+    echo "$cell $side done"
+  done
+done < "$d/cells"
+python3 "$d/compare.py" > "$d/totals.txt"
