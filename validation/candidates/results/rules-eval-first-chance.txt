@@ -1,0 +1,12 @@
+up rules-eval-first +6.61% +20.25% external/en-long-topics/find
+
+rules-eval-first                 fix APIs      CPU     wall  low high
+single                            72   72   -0.92%   -1.14%    0    1
+single family choices             18   18   -0.79%   -0.23%    0    0
+single family exceptions          18   18   +0.21%   -3.26%    0    0
+single family localized           18   18   -2.85%   -2.20%    0    0
+single family topics              18   18   -0.23%   +1.18%    0    1
+single find                       72   72   -0.92%   -1.14%    0    1
+single length long                24   24   -0.97%   -1.97%    0    1
+single length medium              24   24   +0.21%   -0.10%    0    0
+single length short               24   24   -1.99%   -1.35%    0    0

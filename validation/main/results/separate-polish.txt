@@ -1,0 +1,11 @@
+
+separate                         fix APIs      CPU     wall  low high
+single                            92   92  -73.82%  -82.22%   58    0
+single family blended             23   23  -79.32%  -87.23%   15    0
+single family counts              23   23  -76.09%  -84.54%   14    0
+single family except              23   23  -75.09%  -81.73%   15    0
+single family pairs               23   23  -61.87%  -72.27%   14    0
+single find                       92   92  -73.82%  -82.22%   58    0
+single length 1536                32   32  -82.72%  -90.36%   30    0
+single length 480                 32   32   -2.68%   -0.65%    1    0
+single length 5120                28   28  -90.62%  -94.99%   27    0

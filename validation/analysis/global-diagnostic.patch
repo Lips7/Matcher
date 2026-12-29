@@ -1,0 +1,1232 @@
+diff --git a/matcher_rs/src/compiler/frontier.rs b/matcher_rs/src/compiler/frontier.rs
+new file mode 100644
+index 00000000..c52e6bdd
+--- /dev/null
++++ b/matcher_rs/src/compiler/frontier.rs
+@@ -0,0 +1,144 @@
++//! Reverse positive uses for proving a first range from its earliest term.
++use super::{EvaluationPlan, Group, GroupPlan, InputPlan, RuleInput, facts::Layout};
++use crate::views::Transform;
++use crate::{RuleId, syntax::UNCONDITIONAL};
++
++#[derive(Clone, Copy)]
++pub(crate) enum Check {
++    Complete,
++    Repeat,
++    Required,
++    Veto,
++}
++
++pub(crate) struct Owner {
++    pub id: RuleId,
++    pub check: Check,
++    offset: u32,
++    length: u8,
++}
++
++pub(crate) enum Start {
++    Negative,
++    Unresolved,
++    Unique(Owner),
++}
++
++pub(crate) struct Starts {
++    pub actions: Box<[Start]>,
++    words: Box<[u8]>,
++}
++
++impl Starts {
++    pub fn word(&self, owner: &Owner) -> &[u8] {
++        let at = owner.offset as usize;
++        &self.words[at..at + usize::from(owner.length)]
++    }
++
++    pub(super) fn compile(
++        source: &RuleInput<'_>,
++        layout: &Layout,
++        groups: &[Group],
++        input: &InputPlan,
++    ) -> Option<Box<Self>> {
++        // Use the same dictionaries as the full scan. Raw and normalized
++        // scopes can also contribute independently to the same lower bound.
++        let joined = matches!(source.plan, EvaluationPlan::JointFold(_))
++            || matches!(input, InputPlan::Remapped(_));
++        let groups = match input {
++            InputPlan::Remapped(one) => std::slice::from_ref(&**one),
++            _ => groups,
++        };
++        if !crate::views::NORMALIZE_NONEMPTY
++            || source.rules.len() < 2
++            || groups.iter().any(|g| {
++                !matches!(g.pipeline, Transform::NONE | Transform::NORMALIZE)
++                    || g.targets.is_empty()
++                    || g.index.max_pattern_len() > crate::search::MAX_OVERLAP_PATTERN
++                    || (!joined
++                        && g.rules
++                            .iter()
++                            .any(|id| source.rules[id.0].transform != g.pipeline))
++            })
++            || matches!(groups, [g] if g.literal_count() == 1 || matches!(g.plan, GroupPlan::Expressions {direct_majority: true, ..}))
++        {
++            return None;
++        }
++        Self::build(source, layout)
++    }
++
++    fn build(source: &RuleInput<'_>, layout: &Layout) -> Option<Box<Self>> {
++        // Intern secondary spellings by fact. Each scope keeps its exact bytes.
++        let facts = layout.terms.iter().copied().max()?.checked_add(1)?;
++        let mut offsets = vec![None; facts];
++        let mut words = Vec::new();
++        let mut uses: Vec<_> = (0..facts).map(|_| Start::Negative).collect();
++        for (rule, &terms) in source.rules.iter().zip(source.parsed) {
++            for (i, s) in terms[..rule.positive].iter().enumerate() {
++                let slot = &mut uses[layout.terms[rule.term_start + i]];
++                if !matches!(slot, Start::Negative) {
++                    *slot = Start::Unresolved;
++                    continue;
++                }
++                let (check, word) = if terms.len() == 1 && s.threshold == 1 {
++                    (Check::Complete, "")
++                } else if terms.len() == 1
++                    && s.threshold == 2
++                    && let [a] = &*s.alternatives
++                    && a.guard == UNCONDITIONAL
++                {
++                    (Check::Repeat, a.literal.as_ref())
++                } else if terms.len() == 2
++                    && s.threshold == 1
++                    && terms[1 - i].threshold == 1
++                    && let [other] = &*terms[1 - i].alternatives
++                    && other.guard == UNCONDITIONAL
++                {
++                    (
++                        if terms[1 - i].negative {
++                            Check::Veto
++                        } else {
++                            Check::Required
++                        },
++                        other.literal.as_ref(),
++                    )
++                } else {
++                    *slot = Start::Unresolved;
++                    continue;
++                };
++                let offset = if word.is_empty() {
++                    0
++                } else {
++                    let other = if terms.len() == 1 { 0 } else { 1 - i };
++                    let fact = layout.terms[rule.term_start + other];
++                    let next = u32::try_from(words.len()).ok()?;
++                    *offsets[fact].get_or_insert_with(|| {
++                        words.extend_from_slice(word.as_bytes());
++                        next
++                    })
++                };
++                *slot = Start::Unique(Owner {
++                    id: rule.id(),
++                    check,
++                    offset,
++                    length: u8::try_from(word.len()).ok()?,
++                });
++            }
++        }
++        // A shared or unresolved start blocks all later candidates.
++        // Prefer the general scan when more than one in four positive
++        // uses would prevent this four-rule shortcut.
++        let unique = uses
++            .iter()
++            .filter(|x| matches!(x, Start::Unique(_)))
++            .count();
++        let positives = source.rules.iter().map(|r| r.positive).sum::<usize>();
++        if positives - unique > positives / 4 {
++            return None;
++        }
++        Some(Box::new(Self {
++            actions: uses.into_boxed_slice(),
++            words: words.into_boxed_slice(),
++        }))
++    }
++}
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index d66b1779..9f85b821 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -1,6 +1,7 @@
+ mod anchors;
+ mod dispatch;
+ mod facts;
++mod frontier;
+ mod group;
+ mod input;
+ mod masked;
+@@ -10,6 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
++pub(crate) use frontier::{Check, Owner, Start, Starts};
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+ pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
+@@ -33,6 +35,7 @@ pub(crate) struct RuleSpec<'a> {
+ pub(crate) struct Compiled {
+     rules: RuleStore,
+     input: InputPlan,
++    pub(crate) starts: Option<Box<Starts>>,
+     pub(crate) facts: facts::Facts,
+     pub groups: Vec<Group>,
+     pub(crate) existence_plan: ExistencePlan,
+@@ -449,6 +452,7 @@ impl Compiled {
+         } else {
+             InputPlan::build(&groups, &source, &mut layout)
+         };
++        let starts = Starts::compile(&source, &layout, &groups, &input);
+         let facts = layout.finish(&rules);
+         let evaluation_plan = if literal_exists
+             && groups.iter().all(Group::single_literal_proof)
+@@ -466,6 +470,7 @@ impl Compiled {
+         Ok(Self {
+             rules: RuleStore::General { rules, text },
+             input,
++            starts,
+             facts,
+             evaluation_plan,
+             groups,
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 3452d053..48d42350 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -490,6 +490,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
+     let packed = PackedRules::new(specs, bytes, remainder, covered, derived)?;
+     Ok(Some(Compiled {
+         rules: RuleStore::Plain(packed),
++        starts: None,
+         input: super::InputPlan::Separate,
+         facts: Default::default(),
+         groups: Vec::new(),
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index ea70a51e..1e017edb 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -207,6 +207,15 @@ impl Compiled {
+             };
+             scratch.projection.text.recycle(view);
+             result?;
++            // A remapped witness can visit the original dictionaries
++            // separately. Each rule belongs to exactly one of them, so
++            // the completed raw scan has settled even its vetoes.
++            if witness && group.pipeline.is_empty() && self.remapped().is_some() {
++                if let Some(id) = scratch.ids.matching_indices(self).next() {
++                    return ControlFlow::Break(id);
++                }
++                scratch.ids.clear();
++            }
+         }
+         ControlFlow::Continue(())
+     }
+@@ -282,3 +291,7 @@ impl Compiled {
+         })
+     }
+ }
++
++#[cfg(test)]
++#[path = "../../tests/unit/query/evaluate.rs"]
++mod tests;
+diff --git a/matcher_rs/src/query/frontier.rs b/matcher_rs/src/query/frontier.rs
+new file mode 100644
+index 00000000..762b2ca2
+--- /dev/null
++++ b/matcher_rs/src/query/frontier.rs
+@@ -0,0 +1,197 @@
++//! Every satisfying rule starts at a verified positive occurrence. A
++//! complete search for one remaining condition can settle such a rule.
++use super::Scratch;
++use crate::{
++    Match,
++    compiler::{Check, Compiled, Group, Owner, Scope, Start, Starts},
++    syntax::{UNCONDITIONAL, boundary},
++    views::{Projected, ProjectionBuffer, Transform},
++};
++use std::ops::ControlFlow;
++
++pub(super) const PREFIX: usize = 128;
++
++#[derive(Clone, Copy)]
++struct Candidate<'a> {
++    owner: &'a Owner,
++    start: usize,
++    end: usize,
++    raw: bool,
++}
++
++impl Candidate<'_> {
++    fn key(&self) -> (usize, usize, crate::RuleId) {
++        (self.start, self.end, self.owner.id)
++    }
++
++    fn resolve(self, plan: &Starts, text: &str, view: Option<&Projected<'_>>) -> Option<Match> {
++        let mut end = self.end;
++        let check = self.owner.check;
++        if !matches!(check, Check::Complete) {
++            let projection = view.filter(|_| !self.raw);
++            let hay = projection.map_or(text, |view| &*view.text);
++            let needle = plan.word(self.owner);
++            let from = if matches!(check, Check::Repeat) {
++                // Re-open the first occurrence in this exact view. An
++                // ignored edit in a borrowed head may change byte offsets
++                // when transforming the full document. Overlap is legal.
++                memchr::memmem::find(hay.as_bytes(), needle)? + 1
++            } else {
++                0
++            };
++            let found = memchr::memmem::find(&hay.as_bytes()[from..], needle);
++            if matches!(check, Check::Veto) {
++                if found.is_some() {
++                    return None;
++                }
++            } else {
++                let at = from + found?;
++                let span = at..at + needle.len();
++                end = end.max(projection.map_or(span.end, |view| view.original(span).end));
++            }
++        }
++        Some(Match {
++            id: self.owner.id,
++            start: self.start,
++            end,
++        })
++    }
++}
++
++impl Group {
++    fn exact_view<'a>(&self, text: &'a str, buffer: &mut ProjectionBuffer) -> Projected<'a> {
++        // The folded scanner accepts either ASCII case. A secondary
++        // literal lookup needs the exact spelling in the same scope.
++        if self.pipeline == Transform::NONE
++            || self
++                .normalization_check
++                .is_some_and(|bits| !crate::views::may_change(text, bits))
++        {
++            Transform::NONE.projected_with(text, buffer)
++        } else if !text.is_ascii()
++            && let Some(view) = Projected::aligned(text, None, buffer)
++        {
++            view
++        } else {
++            Transform::NORMALIZE.projected_with(text, buffer)
++        }
++    }
++}
++
++impl Compiled {
++    #[inline(never)]
++    pub(super) fn check_starts(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
++        let plan = self.starts.as_deref()?;
++        let buffer = &mut scratch.projection;
++        let head = &text[..text.floor_char_boundary(PREFIX)];
++        let groups = self
++            .remapped()
++            .map_or(self.groups.as_slice(), std::slice::from_ref);
++        let mut items = [None::<Candidate<'_>>; 4];
++        let mut count = 0;
++        let mut limit = head.len();
++        let mut normalized = None;
++        for group in groups {
++            if group.pipeline == Transform::NORMALIZE {
++                normalized = Some(group);
++            }
++            let view = group.exact_view(head, buffer);
++            let prefix = &*view.text;
++            let Some(cutoff) = prefix.len().checked_sub(group.index.max_pattern_len()) else {
++                view.recycle(buffer);
++                return None;
++            };
++            // A hit beyond the prefix can still map to an earlier source
++            // boundary inside an expansion. Reject ties at this lower bound.
++            limit = limit.min(view.original(cutoff..prefix.len()).start);
++            let _ = group.independent_evidence(prefix, false, |pattern, span| {
++                let source = view.original(span.clone());
++                if source.start < limit {
++                    for target in &*group.targets[pattern] {
++                        let action = &plan.actions[target.fact];
++                        if matches!(action, Start::Negative) {
++                            continue;
++                        }
++                        let raw = target.scope == Scope::Raw;
++                        let (hay, range) = if raw {
++                            let word = group
++                                .raw_words
++                                .get(pattern)
++                                .and_then(|w| w.as_deref())
++                                .unwrap_or(&prefix[span.clone()]);
++                            if &text[source.clone()] != word {
++                                continue;
++                            }
++                            (text, &source)
++                        } else {
++                            (prefix, &span)
++                        };
++                        if target.guard != UNCONDITIONAL
++                            && target.guard & boundary::class(hay, range) == 0
++                        {
++                            continue;
++                        }
++                        let Start::Unique(owner) = action else {
++                            limit = source.start;
++                            break;
++                        };
++                        let candidate = Candidate {
++                            owner,
++                            start: source.start,
++                            end: source.end,
++                            raw,
++                        };
++                        if let Some(previous) = items[..count]
++                            .iter_mut()
++                            .flatten()
++                            .find(|p| p.owner.id == owner.id)
++                        {
++                            if candidate.key() < previous.key() {
++                                *previous = candidate;
++                            }
++                        } else if count < items.len() {
++                            items[count] = Some(candidate);
++                            count += 1;
++                        } else {
++                            let last = items.iter_mut().flatten().max_by_key(|p| p.start).unwrap();
++                            if candidate.start < last.start {
++                                limit = limit.min(last.start);
++                                *last = candidate;
++                            } else {
++                                limit = candidate.start;
++                            }
++                        }
++                    }
++                }
++                ControlFlow::<()>::Continue(())
++            });
++            view.recycle(buffer);
++        }
++        let mut full = None;
++        let mut best: Option<Match> = None;
++        // A remaining check may only increase the end. Sorting lower
++        // bounds lets a verified winner rule out later ties too.
++        items[..count].sort_unstable_by_key(|p| p.unwrap().key());
++        for c in items[..count].iter().flatten() {
++            if c.start >= limit || best.is_some_and(|m| c.key() >= (m.start, m.end, m.id)) {
++                break;
++            }
++            if !c.raw && !matches!(c.owner.check, Check::Complete) && full.is_none() {
++                full = Some(normalized?.exact_view(text, buffer));
++            }
++            if let Some(hit) = c.resolve(plan, text, full.as_ref())
++                && best.is_none_or(|m| (hit.end, hit.id) < (m.end, m.id))
++            {
++                best = Some(hit);
++            }
++        }
++        if let Some(view) = full {
++            view.recycle(buffer);
++        }
++        best
++    }
++}
++
++#[cfg(test)]
++#[path = "../../tests/unit/query/frontier.rs"]
++mod tests;
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 750560ec..35163619 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -2,6 +2,7 @@
+ mod anchors;
+ pub(crate) mod batch;
+ mod evaluate;
++mod frontier;
+ mod literals;
+ mod position;
+ mod scratch;
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index d6db29d3..098e1351 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -642,6 +642,12 @@ impl Compiled {
+ 
+     pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
+         let rules = self.general_rules();
++        if text.len() >= 8 * super::frontier::PREFIX
++            && self.starts.is_some()
++            && let Some(hit) = self.check_starts(text, scratch)
++        {
++            return Some(hit);
++        }
+         // Every proof spans at least one occurrence. The earliest occurrence
+         // already wins if its first subscriber is unconditional. Equal spans
+         // share one pattern and subscribers follow ascending rule ID order.
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+new file mode 100644
+index 00000000..17a84b57
+--- /dev/null
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -0,0 +1,59 @@
++use super::{Compiled, Scratch};
++use crate::{RuleKind, Transform, compiler::RuleSpec};
++use std::ops::ControlFlow;
++
++fn rule(id: u32, transform: Transform, text: &str) -> RuleSpec<'_> {
++    RuleSpec {
++        id,
++        transform,
++        kind: RuleKind::Expression,
++        text: text.into(),
++    }
++}
++
++#[test]
++fn completed_raw_group_can_settle_a_veto_before_normalization() {
++    let c = Compiled::build(vec![
++        rule(17, Transform::NONE, r"\bFoo\b~STOP"),
++        rule(31, Transform::NORMALIZE, "foo&bar"),
++    ])
++    .unwrap();
++    assert!(c.remapped().is_some());
++    let mut scratch = Scratch::new();
++    let pad = ".".repeat(4096);
++    // The raw rule can only settle after its entire view. A successful
++    // search here avoids the final pending-nomination pass in any().
++    assert_eq!(
++        c.search(&format!("Foo{pad}stop"), &mut scratch, None),
++        ControlFlow::Break(0)
++    );
++    for (head, tail, expected) in [
++        ("Foo", "stop", &[17][..]),
++        ("Foo", "STOP", &[]),
++        ("foo", "BAR", &[31]),
++        ("Foo", "STOP BAR", &[31]),
++        ("Foo", "stop BAR", &[17, 31]),
++        ("FooZ", "stop", &[]),
++    ] {
++        let text = format!("{head}{pad}{tail}");
++        assert_eq!(c.is_match(&text), !expected.is_empty());
++        let hit = c.find_any(&text);
++        assert_eq!(hit.is_some(), !expected.is_empty());
++        if let Some(id) = hit {
++            assert!(expected.contains(&id));
++        }
++        let mut ids = Vec::new();
++        c.append_match_ids(&text, &mut ids);
++        ids.sort_unstable();
++        assert_eq!(ids, expected);
++    }
++}
++
++#[test]
++fn companion_view_can_still_supply_the_veto() {
++    let c = Compiled::build(vec![rule(17, Transform::DELETE, r"\bFoo\b~STOP")]).unwrap();
++    assert!(c.remapped().is_none());
++    let pad = ".".repeat(4096);
++    assert_eq!(c.find_any(&format!("Foo{pad}stop")), Some(17));
++    assert_eq!(c.find_any(&format!("Foo{pad}S.T.O.P")), None);
++}
+diff --git a/matcher_rs/tests/unit/query/frontier.rs b/matcher_rs/tests/unit/query/frontier.rs
+new file mode 100644
+index 00000000..9818e036
+--- /dev/null
++++ b/matcher_rs/tests/unit/query/frontier.rs
+@@ -0,0 +1,695 @@
++use crate::{
++    Match, RuleKind, Transform,
++    compiler::{Compiled, RuleSpec},
++    query::Scratch,
++};
++
++fn compile(words: &[(Transform, &str)]) -> Compiled {
++    let specs = words
++        .iter()
++        .enumerate()
++        .map(|(id, &(transform, word))| RuleSpec {
++            id: id as u32,
++            kind: RuleKind::Expression,
++            transform,
++            text: word.into(),
++        })
++        .collect();
++    Compiled::build(specs).unwrap()
++}
++
++fn check(compiled: &Compiled, text: &str, expected_probe: bool) -> Option<Match> {
++    assert!(compiled.starts.is_some());
++    let mut all = Vec::new();
++    compiled.append_find_all(text, &mut all);
++    let first = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
++    assert_eq!(compiled.find(text), first);
++    let probe = compiled.check_starts(text, &mut Scratch::new());
++    assert_eq!(probe.is_some(), expected_probe);
++    if probe.is_some() {
++        assert_eq!(probe, first);
++    }
++    first
++}
++
++#[test]
++fn earliest_positive_may_need_a_late_check_or_an_overlap() {
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    let c = compile(&[
++        (raw, r"\bcat\b~veto"),
++        (norm, "f{2,}"),
++        (norm, "tail&second"),
++        (raw, "aaa{2,}"),
++        (raw, "x~other"),
++        (norm, r"\bguard\b"),
++        (raw, "veto&ok"),
++        (raw, "red|long~never"),
++    ]);
++    let pad = ".".repeat(4096);
++    for (head, tail, id, start, end) in [
++        ("cat ﬃ", "veto", 1, 4, 7),
++        ("cat ﬃ", "other", 0, 0, 3),
++        ("aaaa", "", 3, 0, 4),
++        ("ﬃ", "", 1, 0, 3),
++        ("tail cat", "SECOND", 2, 0, 4110),
++        ("second cat", "Tail", 2, 0, 4110),
++        ("x guard", "other", 5, 2, 7),
++        ("veto cat", "ok", 6, 0, 4106),
++        ("reddish cat", "", 7, 0, 3),
++    ] {
++        let text = format!("{head}{pad}{tail}");
++        assert_eq!(check(&c, &text, true), Some(Match { id, start, end }));
++    }
++}
++
++#[test]
++fn competing_starts_preserve_ties_and_unknown_owners() {
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    let pad = ".".repeat(4096);
++    let c = compile(&[
++        (raw, r"\bCat\b~done"),
++        (norm, r"\bcat\b"),
++        (raw, "Cat&z"),
++        (norm, "cat&after"),
++        (raw, "miss&shared"),
++        (raw, "late&shared"),
++        (norm, r"\bß\b"),
++        (norm, "s{2,}"),
++        (raw, "xx{2}"),
++    ]);
++    for (head, tail, certain, winner) in [
++        ("Cat", "after z", true, 0),
++        ("Cat", "after z done", true, 1),
++        ("CAT", "z", true, 1),
++        ("ß", "", true, 6),
++        ("shared CAT", "late", false, 5),
++        ("xxx CAT", "", false, 8),
++        ("xxxx CAT", "", false, 1),
++    ] {
++        let text = format!("{head}{pad}{tail}");
++        assert_eq!(check(&c, &text, certain).unwrap().id, winner);
++    }
++    let mut words = vec![(raw, r"\bcat\b"), (norm, r"\bcat\b")];
++    words.extend([(raw, "cat|aa~no"), (raw, "cat|bb~no"), (raw, "cat|cc~no")]);
++    let c = compile(&words);
++    assert_eq!(check(&c, &format!("cat{pad}"), false).unwrap().id, 0);
++}
++
++#[test]
++fn late_longer_matches_and_projection_cuts_do_not_escape() {
++    let c = compile(&[
++        (Transform::NONE, r"\bcde\b"),
++        (Transform::NORMALIZE, r"\bguard\b"),
++        (Transform::NONE, "b~no"),
++        (Transform::NONE, "c~no"),
++        (Transform::NONE, "d~no"),
++        (Transform::NONE, "e~no"),
++        (Transform::NONE, "f~no"),
++        (Transform::NONE, "abcdefghij&tail"),
++        (Transform::NORMALIZE, "株|会社&far"),
++    ]);
++    let pad = ".".repeat(4096);
++    let hit = check(&c, &format!("abcdefghij{pad}tail"), true).unwrap();
++    assert_eq!((hit.id, hit.start, hit.end), (7, 0, 4110));
++    for i in 96..139 {
++        let text = format!("{}㍿ guard{pad}far", ".".repeat(i));
++        let reference = Match {
++            id: 8,
++            start: i,
++            end: text.len(),
++        };
++        assert_eq!(c.find(&text), Some(reference));
++    }
++}
++
++#[test]
++fn expansion_ties_keep_both_views_and_the_first_alternative_end() {
++    let c = compile(&[
++        (Transform::NONE, "ß~end"),
++        (Transform::NORMALIZE, r"\bs\b"),
++        (Transform::NORMALIZE, "s{2,}"),
++        (Transform::NONE, "abcdef|b&de"),
++        (Transform::NONE, r"\bother\b"),
++    ]);
++    let pad = ".".repeat(4096);
++    for (suffix, id) in [("END", 0), ("end", 2)] {
++        let text = format!("ß{pad}{suffix}");
++        assert_eq!(
++            check(&c, &text, true),
++            Some(Match {
++                id,
++                start: 0,
++                end: 2
++            })
++        );
++    }
++    let text = format!("abcdef{pad}");
++    assert_eq!(
++        check(&c, &text, true),
++        Some(Match {
++            id: 3,
++            start: 0,
++            end: 6
++        })
++    );
++}
++
++#[test]
++fn ignored_ascii_edits_keep_repeated_term_offsets_at_a_changed_tail() {
++    let c = compile(&[
++        (Transform::NONE, r"\b明日\b"),
++        (Transform::NORMALIZE, "見学{2,}"),
++    ]);
++    let group = c.joint_fold().unwrap();
++    assert!(group.normalization_check.is_some());
++    let pad = ".".repeat(4096);
++    for head in ["™見学，", "見学™", "⾒学™"] {
++        for tail in ["⾒学", "見学"] {
++            let text = format!("{head}{pad}{tail}");
++            let start = if head.starts_with('™') { 3 } else { 0 };
++            assert_eq!(
++                check(&c, &text, true),
++                Some(Match {
++                    id: 1,
++                    start,
++                    end: text.len()
++                })
++            );
++        }
++    }
++    let rejected = compile(&[
++        (Transform::NONE, r"\bcat\b{3,}"),
++        (Transform::NORMALIZE, r"\bdog\b{3,}"),
++    ]);
++    assert!(rejected.starts.is_none());
++}
++// Append to matcher_rs/tests/unit/query/frontier.rs in a private test checkout.
++#[test]
++#[ignore]
++fn long_start_oracle() {
++    const LEFT: &[usize]=&[0,1,2,3,4,11,31,59,60,61,62,63,64,65,88,96,103,111,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,133,137,250,251,252,253,254,255,256,4091,4092,4093,4094,4095,4096];
++    const EDGES: &[&str]=&[" ",".","","x","™","⾒","ß","Ａ","㍿","🪐","𐐀","İ","_", "，","K","a","中"];
++    let mut seed=0xece6af02039b1dc1u64;
++    let mut draw=|limit:usize| {seed^=seed<<13; seed^=seed>>7; seed^=seed<<17; seed as usize %limit};
++    let mut checks=0;
++    let mut active=0;
++    let mut passed=0;
++    let mut matched=0;
++    let mut raw_guards=0;
++    let mut remapped=0;
++    let mut barrier=0;
++    let mut admitted=0;
++    let mut scratch=Scratch::new();
++    let mut all=Vec::new();
++    let mut shapes=[0;12];
++    let mut winners=[0;12];
++    const DICTS:usize=256;
++    for dict in 0..DICTS {
++        let family=dict%4;
++        let n=[12,24,64,128][(dict/4)%4];
++        let mut words=Vec::new();
++        let mut rows=Vec::new();
++        let mut kinds=Vec::new();
++        let mut head=Vec::new();
++        let mut second=Vec::new();
++        for i in 0..n {
++            let c=char::from_u32(0x5300+((dict*17+i)%1300) as u32).unwrap();
++            let leading=["a","b","e","t","o","y","z","q","s","m","v"][draw(11)];
++            let raw=i%2==0;
++            let (a,b)=match family {
++                0 => (format!("{leading}{i}"), format!("m{i}k")),
++                1 => if raw { (format!("ß{i}"), format!("Ｚ{i}")) } else { (format!("ss{i}"),format!("z{i}")) },
++                2 => (format!("見{c}"), format!("明{c}")),
++                _ => if raw { (format!("Ж{c}"),format!("Ж{c}Ж")) } else { (format!("ж{c}"),format!("ж{c}ж")) },
++            };
++            let kind=if i<2 {0} else if i==2 {2} else if i==3 {4}
++                    else if i%12==0 {9} else if i%12==1 {10} else {1+draw(8)};
++            let mut kind=kind;
++            if family==2 && !raw && matches!(kind,0|1|10) {kind=4;}
++            if i==3 && family==2 { kind=5; }
++            let rule=match kind {
++                0=>format!(r"\b{a}\b"),
++                1=>format!(r"\b{a}\b~{b}"),
++                2=>format!("{a}&{b}"),
++                3=>format!("{a}~{b}"),
++                4=>format!("{a}{{2,}}"),
++                5=>format!("{a}|{b}~{b}{b}"),
++                6=>format!("{b}&{a}"),
++                7=>format!("{a}|{b}{a}&{b}"),
++                8=>format!("{a}~{b}"),
++                9=>format!("{a}{{2}}"),
++                _=>format!(r"{a}~\b{b}\b"),
++            };
++            if raw && matches!(kind,0|1|10){raw_guards+=1;}
++            words.push(rule);
++            head.push(a);
++            second.push(b);
++            kinds.push(kind);
++        }
++        for (i,w) in words.iter().enumerate(){
++            rows.push((if i%2==0{Transform::NONE}else{Transform::NORMALIZE},w.as_str()));
++        }
++        let c=compile(&rows);
++        let group=match c.groups.as_slice(){[one]=>Some(one),_=>c.remapped()};
++        admitted+=usize::from(c.starts.is_some());
++        remapped+=usize::from(c.remapped().is_some());
++        barrier+=usize::from(group.is_some_and(|g|g.normalization_check.is_some()));
++        for j in 0..64 {
++            let i=if j<4 {j} else {draw(n)};
++            let kind=kinds[i];
++            shapes[kind]+=1;
++            let at=if j<15 {draw(52)} else {LEFT[j-15]};
++            let edge=if j<4 {" "} else {EDGES[draw(EDGES.len())]};
++            let other=EDGES[draw(EDGES.len())];
++            let a=&head[i];
++            let b=&second[i];
++            let alt=a.replace('見',"⾒").replace('ж',"Ж").replace('ß',"ss").to_uppercase();
++            let mut text=".".repeat(at);
++            text.push_str(edge);
++            match j%8 {
++                0=>text.push_str(a),
++                1=>text.push_str(&alt),
++                2=>text.push_str(&format!("{a}{a}{a}")),
++                3=>text.push_str(b),
++                4=>text.push_str(&format!("{a} {b}")),
++                5=>text.push_str(&format!("{b}{a}")),
++                6=>text.push_str(&format!("{a} {a}")),
++                _=>text.push_str(&format!("{alt} {a}")),
++            }
++            text.push_str(other);
++            for _ in 0..draw(8) {
++                let idx=draw(n);
++                text.push(' ');
++                text.push_str(&head[idx]);
++            }
++            let filler=if draw(8)==0 {"™Ａ豈ß⾒𐐀"}else{"."};
++            let length=4096+draw(128);
++            if length>text.len() { text.push_str(&filler.repeat((length-text.len()).div_ceil(filler.len()))); }
++            if j%3!=0 {text.push_str(b);}
++            if j%5!=0 {text.push_str(a);}
++            if j%7==0 {text.push_str(&alt);}
++            all.clear();
++            c.append_find_all(&text,&mut all);
++            let expected=all.iter().min_by_key(|m|(m.start,m.end,m.id)).copied();
++            let single=c.find(&text);
++            assert_eq!(single,expected,"dict={dict} row={j} rule={:?} at={at} head={:?}",words[i],&text[..text.floor_char_boundary(195)]);
++            checks+=1;
++            matched+=usize::from(single.is_some());
++            if c.starts.is_some(){
++                active+=1;
++                if let Some(hit)=c.check_starts(&text,&mut scratch) {
++                    assert_eq!(Some(hit),expected,"direct probe dict={dict} row={j}");
++                    passed+=1;
++                    winners[kinds[hit.id as usize]]+=1;
++                }
++            }
++        }
++    }
++    println!("Dictionaries {DICTS} admitted {admitted} remapped {remapped} barrier {barrier} raw guards {raw_guards}");
++    println!("Rows {checks} matches {matched} attempted {active} early {passed}");
++    println!("Injected {shapes:?} resolved {winners:?}");
++    assert!(admitted>128 && passed>2000 && remapped>40 && barrier>20);
++}
++// Append to matcher_rs/tests/unit/query/frontier.rs in a private test checkout.
++#[test]
++#[ignore]
++fn long_start_oracle_none() {
++    const LEFT: &[usize]=&[0,1,2,3,4,11,31,59,60,61,62,63,64,65,88,96,103,111,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,133,137,250,251,252,253,254,255,256,4091,4092,4093,4094,4095,4096];
++    const EDGES: &[&str]=&[" ",".","","x","™","⾒","ß","Ａ","㍿","🪐","𐐀","İ","_", "，","K","a","中"];
++    let mut seed=0xece6af02039b1dc1u64;
++    let mut draw=|limit:usize| {seed^=seed<<13; seed^=seed>>7; seed^=seed<<17; seed as usize %limit};
++    let mut checks=0;
++    let mut active=0;
++    let mut passed=0;
++    let mut matched=0;
++    let mut raw_guards=0;
++    let mut remapped=0;
++    let mut barrier=0;
++    let mut admitted=0;
++    let mut scratch=Scratch::new();
++    let mut all=Vec::new();
++    let mut shapes=[0;12];
++    let mut winners=[0;12];
++    const DICTS:usize=256;
++    for dict in 0..DICTS {
++        let family=dict%4;
++        let n=[12,24,64,128][(dict/4)%4];
++        let mut words=Vec::new();
++        let mut rows=Vec::new();
++        let mut kinds=Vec::new();
++        let mut head=Vec::new();
++        let mut second=Vec::new();
++        for i in 0..n {
++            let c=char::from_u32(0x5300+((dict*17+i)%1300) as u32).unwrap();
++            let leading=["a","b","e","t","o","y","z","q","s","m","v"][draw(11)];
++            let raw=i%2==0;
++            let (a,b)=match family {
++                0 => (format!("{leading}{i}"), format!("m{i}k")),
++                1 => if raw { (format!("ß{i}"), format!("Ｚ{i}")) } else { (format!("ss{i}"),format!("z{i}")) },
++                2 => (format!("見{c}"), format!("明{c}")),
++                _ => if raw { (format!("Ж{c}"),format!("Ж{c}Ж")) } else { (format!("ж{c}"),format!("ж{c}ж")) },
++            };
++            let kind=if i<2 {0} else if i==2 {2} else if i==3 {4}
++                    else if i%12==0 {9} else if i%12==1 {10} else {1+draw(8)};
++            let mut kind=kind;
++            if family==2 && !raw && matches!(kind,0|1|10) {kind=4;}
++            if i==3 && family==2 { kind=5; }
++            let rule=match kind {
++                0=>format!(r"\b{a}\b"),
++                1=>format!(r"\b{a}\b~{b}"),
++                2=>format!("{a}&{b}"),
++                3=>format!("{a}~{b}"),
++                4=>format!("{a}{{2,}}"),
++                5=>format!("{a}|{b}~{b}{b}"),
++                6=>format!("{b}&{a}"),
++                7=>format!("{a}|{b}{a}&{b}"),
++                8=>format!("{a}~{b}"),
++                9=>format!("{a}{{2}}"),
++                _=>format!(r"{a}~\b{b}\b"),
++            };
++            if raw && matches!(kind,0|1|10){raw_guards+=1;}
++            words.push(rule);
++            head.push(a);
++            second.push(b);
++            kinds.push(kind);
++        }
++        for (_i,w) in words.iter().enumerate(){
++            rows.push((Transform::NONE,w.as_str()));
++        }
++        let c=compile(&rows);
++        let group=match c.groups.as_slice(){[one]=>Some(one),_=>c.remapped()};
++        admitted+=usize::from(c.starts.is_some());
++        remapped+=usize::from(c.remapped().is_some());
++        barrier+=usize::from(group.is_some_and(|g|g.normalization_check.is_some()));
++        for j in 0..64 {
++            let i=if j<4 {j} else {draw(n)};
++            let kind=kinds[i];
++            shapes[kind]+=1;
++            let at=if j<15 {draw(52)} else {LEFT[j-15]};
++            let edge=if j<4 {" "} else {EDGES[draw(EDGES.len())]};
++            let other=EDGES[draw(EDGES.len())];
++            let a=&head[i];
++            let b=&second[i];
++            let alt=a.replace('見',"⾒").replace('ж',"Ж").replace('ß',"ss").to_uppercase();
++            let mut text=".".repeat(at);
++            text.push_str(edge);
++            match j%8 {
++                0=>text.push_str(a),
++                1=>text.push_str(&alt),
++                2=>text.push_str(&format!("{a}{a}{a}")),
++                3=>text.push_str(b),
++                4=>text.push_str(&format!("{a} {b}")),
++                5=>text.push_str(&format!("{b}{a}")),
++                6=>text.push_str(&format!("{a} {a}")),
++                _=>text.push_str(&format!("{alt} {a}")),
++            }
++            text.push_str(other);
++            for _ in 0..draw(8) {
++                let idx=draw(n);
++                text.push(' ');
++                text.push_str(&head[idx]);
++            }
++            let filler=if draw(8)==0 {"™Ａ豈ß⾒𐐀"}else{"."};
++            let length=[1023, 1024, 1025, 1281, 4096][draw(5)];
++            if length>text.len() { text.push_str(&filler.repeat((length-text.len()).div_ceil(filler.len()))); }
++            if j%3!=0 {text.push_str(b);}
++            if j%5!=0 {text.push_str(a);}
++            if j%7==0 {text.push_str(&alt);}
++            all.clear();
++            c.append_find_all(&text,&mut all);
++            let expected=all.iter().min_by_key(|m|(m.start,m.end,m.id)).copied();
++            let single=c.find(&text);
++            assert_eq!(single,expected,"dict={dict} row={j} rule={:?} at={at} head={:?}",words[i],&text[..text.floor_char_boundary(195)]);
++            checks+=1;
++            matched+=usize::from(single.is_some());
++            if c.starts.is_some(){
++                active+=1;
++                if let Some(hit)=c.check_starts(&text,&mut scratch) {
++                    assert_eq!(Some(hit),expected,"direct probe dict={dict} row={j}");
++                    passed+=1;
++                    winners[kinds[hit.id as usize]]+=1;
++                }
++            }
++        }
++    }
++    println!("Dictionaries {DICTS} admitted {admitted} remapped {remapped} barrier {barrier} raw guards {raw_guards}");
++    println!("Rows {checks} matches {matched} attempted {active} early {passed}");
++    println!("Injected {shapes:?} resolved {winners:?}");
++    assert!(admitted>120 && passed>1200);
++}
++// Append to matcher_rs/tests/unit/query/frontier.rs in a private test checkout.
++#[test]
++#[ignore]
++fn long_start_oracle_normalize() {
++    const LEFT: &[usize]=&[0,1,2,3,4,11,31,59,60,61,62,63,64,65,88,96,103,111,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,133,137,250,251,252,253,254,255,256,4091,4092,4093,4094,4095,4096];
++    const EDGES: &[&str]=&[" ",".","","x","™","⾒","ß","Ａ","㍿","🪐","𐐀","İ","_", "，","K","a","中"];
++    let mut seed=0xece6af02039b1dc1u64;
++    let mut draw=|limit:usize| {seed^=seed<<13; seed^=seed>>7; seed^=seed<<17; seed as usize %limit};
++    let mut checks=0;
++    let mut active=0;
++    let mut passed=0;
++    let mut matched=0;
++    let mut raw_guards=0;
++    let mut remapped=0;
++    let mut barrier=0;
++    let mut admitted=0;
++    let mut scratch=Scratch::new();
++    let mut all=Vec::new();
++    let mut shapes=[0;12];
++    let mut winners=[0;12];
++    const DICTS:usize=256;
++    for dict in 0..DICTS {
++        let family=dict%4;
++        let n=[12,24,64,128][(dict/4)%4];
++        let mut words=Vec::new();
++        let mut rows=Vec::new();
++        let mut kinds=Vec::new();
++        let mut head=Vec::new();
++        let mut second=Vec::new();
++        for i in 0..n {
++            let c=char::from_u32(0x5300+((dict*17+i)%1300) as u32).unwrap();
++            let leading=["a","b","e","t","o","y","z","q","s","m","v"][draw(11)];
++            let raw=i%2==0;
++            let (a,b)=match family {
++                0 => (format!("{leading}{i}"), format!("m{i}k")),
++                1 => if raw { (format!("ß{i}"), format!("Ｚ{i}")) } else { (format!("ss{i}"),format!("z{i}")) },
++                2 => (format!("見{c}"), format!("明{c}")),
++                _ => if raw { (format!("Ж{c}"),format!("Ж{c}Ж")) } else { (format!("ж{c}"),format!("ж{c}ж")) },
++            };
++            let kind=if i<2 {0} else if i==2 {2} else if i==3 {4}
++                    else if i%12==0 {9} else if i%12==1 {10} else {1+draw(8)};
++            let mut kind=kind;
++            if family==2 && !raw && matches!(kind,0|1|10) {kind=4;}
++            if i==3 && family==2 { kind=5; }
++            let rule=match kind {
++                0=>format!(r"\b{a}\b"),
++                1=>format!(r"\b{a}\b~{b}"),
++                2=>format!("{a}&{b}"),
++                3=>format!("{a}~{b}"),
++                4=>format!("{a}{{2,}}"),
++                5=>format!("{a}|{b}~{b}{b}"),
++                6=>format!("{b}&{a}"),
++                7=>format!("{a}|{b}{a}&{b}"),
++                8=>format!("{a}~{b}"),
++                9=>format!("{a}{{2}}"),
++                _=>format!(r"{a}~\b{b}\b"),
++            };
++            if raw && matches!(kind,0|1|10){raw_guards+=1;}
++            words.push(rule);
++            head.push(a);
++            second.push(b);
++            kinds.push(kind);
++        }
++        for (_i,w) in words.iter().enumerate(){
++            rows.push((Transform::NORMALIZE,w.as_str()));
++        }
++        let c=compile(&rows);
++        let group=match c.groups.as_slice(){[one]=>Some(one),_=>c.remapped()};
++        admitted+=usize::from(c.starts.is_some());
++        remapped+=usize::from(c.remapped().is_some());
++        barrier+=usize::from(group.is_some_and(|g|g.normalization_check.is_some()));
++        for j in 0..64 {
++            let i=if j<4 {j} else {draw(n)};
++            let kind=kinds[i];
++            shapes[kind]+=1;
++            let at=if j<15 {draw(52)} else {LEFT[j-15]};
++            let edge=if j<4 {" "} else {EDGES[draw(EDGES.len())]};
++            let other=EDGES[draw(EDGES.len())];
++            let a=&head[i];
++            let b=&second[i];
++            let alt=a.replace('見',"⾒").replace('ж',"Ж").replace('ß',"ss").to_uppercase();
++            let mut text=".".repeat(at);
++            text.push_str(edge);
++            match j%8 {
++                0=>text.push_str(a),
++                1=>text.push_str(&alt),
++                2=>text.push_str(&format!("{a}{a}{a}")),
++                3=>text.push_str(b),
++                4=>text.push_str(&format!("{a} {b}")),
++                5=>text.push_str(&format!("{b}{a}")),
++                6=>text.push_str(&format!("{a} {a}")),
++                _=>text.push_str(&format!("{alt} {a}")),
++            }
++            text.push_str(other);
++            for _ in 0..draw(8) {
++                let idx=draw(n);
++                text.push(' ');
++                text.push_str(&head[idx]);
++            }
++            let filler=if draw(8)==0 {"™Ａ豈ß⾒𐐀"}else{"."};
++            let length=[1023, 1024, 1025, 1281, 4096][draw(5)];
++            if length>text.len() { text.push_str(&filler.repeat((length-text.len()).div_ceil(filler.len()))); }
++            if j%3!=0 {text.push_str(b);}
++            if j%5!=0 {text.push_str(a);}
++            if j%7==0 {text.push_str(&alt);}
++            all.clear();
++            c.append_find_all(&text,&mut all);
++            let expected=all.iter().min_by_key(|m|(m.start,m.end,m.id)).copied();
++            let single=c.find(&text);
++            assert_eq!(single,expected,"dict={dict} row={j} rule={:?} at={at} head={:?}",words[i],&text[..text.floor_char_boundary(195)]);
++            checks+=1;
++            matched+=usize::from(single.is_some());
++            if c.starts.is_some(){
++                active+=1;
++                if let Some(hit)=c.check_starts(&text,&mut scratch) {
++                    assert_eq!(Some(hit),expected,"direct probe dict={dict} row={j}");
++                    passed+=1;
++                    winners[kinds[hit.id as usize]]+=1;
++                }
++            }
++        }
++    }
++    println!("Dictionaries {DICTS} admitted {admitted} remapped {remapped} barrier {barrier} raw guards {raw_guards}");
++    println!("Rows {checks} matches {matched} attempted {active} early {passed}");
++    println!("Injected {shapes:?} resolved {winners:?}");
++    assert!(admitted>120 && passed>1200);
++}
++// Append to matcher_rs/tests/unit/query/frontier.rs in a private test checkout.
++#[test]
++#[ignore]
++fn long_start_oracle_split() {
++    const LEFT: &[usize]=&[0,1,2,3,4,11,31,59,60,61,62,63,64,65,88,96,103,111,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,133,137,250,251,252,253,254,255,256,4091,4092,4093,4094,4095,4096];
++    const EDGES: &[&str]=&[" ",".","","x","™","⾒","ß","Ａ","㍿","🪐","𐐀","İ","_", "，","K","a","中"];
++    let mut seed=0xc78b8a04973246deu64;
++    let mut draw=|limit:usize| {seed^=seed<<13; seed^=seed>>7; seed^=seed<<17; seed as usize %limit};
++    let mut checks=0;
++    let mut active=0;
++    let mut passed=0;
++    let mut matched=0;
++    let mut raw_guards=0;
++    let mut remapped=0;
++    let mut barrier=0;
++    let mut admitted=0;
++    let mut scratch=Scratch::new();
++    let mut all=Vec::new();
++    let mut shapes=[0;12];
++    let mut winners=[0;12];
++    const DICTS:usize=256;
++    for dict in 0..DICTS {
++        let family=dict%4;
++        let n=[12,24,64,128][(dict/4)%4];
++        let mut words=Vec::new();
++        let mut rows=Vec::new();
++        let mut kinds=Vec::new();
++        let mut head=Vec::new();
++        let mut second=Vec::new();
++        for i in 0..n {
++            let c=char::from_u32(0x5300+((dict*17+i)%1300) as u32).unwrap();
++            let leading=["a","b","e","t","o","y","z","q","s","m","v"][draw(11)];
++            let raw=i%2==0;
++            let (a,b)=match family {
++                0 => (format!("{leading}{i}"), format!("m{i}k")),
++                1 => if raw { (format!("ß{i}"), format!("Ｚ{i}")) } else { (format!("ss{i}"),format!("z{i}")) },
++                2 => (format!("見{c}"), format!("明{c}")),
++                _ => if raw { (format!("Ж{c}"),format!("Ж{c}Ж")) } else { (format!("ж{c}"),format!("ж{c}ж")) },
++            };
++            let kind=if i<2 {0} else if i==2 {2} else if i==3 {4}
++                    else if i%12==0 {9} else if i%12==1 {10} else {1+draw(8)};
++            let mut kind=[2,3,4,6,8][kind%5];
++            if false && family==2 && !raw && matches!(kind,0|1|10) {kind=4;}
++            let rule=match kind {
++                0=>format!(r"\b{a}\b"),
++                1=>format!(r"\b{a}\b~{b}"),
++                2=>format!("{a}&{b}"),
++                3=>format!("{a}~{b}"),
++                4=>format!("{a}{{2,}}"),
++                5=>format!("{a}|{b}~{b}{b}"),
++                6=>format!("{b}&{a}"),
++                7=>format!("{a}|{b}{a}&{b}"),
++                8=>format!("{a}~{b}"),
++                9=>format!("{a}{{2}}"),
++                _=>format!(r"{a}~\b{b}\b"),
++            };
++            if raw && matches!(kind,0|1|10){raw_guards+=1;}
++            words.push(rule);
++            head.push(a);
++            second.push(b);
++            kinds.push(kind);
++        }
++        for (i,w) in words.iter().enumerate(){
++            rows.push((if i%2==0{Transform::NONE}else{Transform::NORMALIZE},w.as_str()));
++        }
++        let c=compile(&rows);
++        assert!(c.groups.len()==2 && c.joint_fold().is_none() && c.remapped().is_none() && c.starts.is_some());
++        let group=match c.groups.as_slice(){[one]=>Some(one),_=>c.remapped()};
++        admitted+=usize::from(c.starts.is_some());
++        remapped+=usize::from(c.remapped().is_some());
++        barrier+=usize::from(group.is_some_and(|g|g.normalization_check.is_some()));
++        for j in 0..64 {
++            let i=if j<4 {j} else {draw(n)};
++            let kind=kinds[i];
++            shapes[kind]+=1;
++            let at=if j<15 {draw(52)} else {LEFT[j-15]};
++            let edge=if j<4 {" "} else {EDGES[draw(EDGES.len())]};
++            let other=EDGES[draw(EDGES.len())];
++            let a=&head[i];
++            let b=&second[i];
++            let alt=a.replace('見',"⾒").replace('ж',"Ж").replace('ß',"ss").to_uppercase();
++            let mut text=".".repeat(at);
++            text.push_str(edge);
++            match j%8 {
++                0=>text.push_str(a),
++                1=>text.push_str(&alt),
++                2=>text.push_str(&format!("{a}{a}{a}")),
++                3=>text.push_str(b),
++                4=>text.push_str(&format!("{a} {b}")),
++                5=>text.push_str(&format!("{b}{a}")),
++                6=>text.push_str(&format!("{a} {a}")),
++                _=>text.push_str(&format!("{alt} {a}")),
++            }
++            text.push_str(other);
++            for _ in 0..draw(8) {
++                let idx=draw(n);
++                text.push(' ');
++                text.push_str(&head[idx]);
++            }
++            let filler=if draw(8)==0 {"™Ａ豈ß⾒𐐀"}else{"."};
++            let length=4096+draw(128);
++            if length>text.len() { text.push_str(&filler.repeat((length-text.len()).div_ceil(filler.len()))); }
++            if j%3!=0 {text.push_str(b);}
++            if j%5!=0 {text.push_str(a);}
++            if j%7==0 {text.push_str(&alt);}
++            all.clear();
++            c.append_find_all(&text,&mut all);
++            let expected=all.iter().min_by_key(|m|(m.start,m.end,m.id)).copied();
++            let single=c.find(&text);
++            assert_eq!(single,expected,"dict={dict} row={j} rule={:?} at={at} head={:?}",words[i],&text[..text.floor_char_boundary(195)]);
++            checks+=1;
++            matched+=usize::from(single.is_some());
++            if c.starts.is_some(){
++                active+=1;
++                if let Some(hit)=c.check_starts(&text,&mut scratch) {
++                    assert_eq!(Some(hit),expected,"direct probe dict={dict} row={j}");
++                    passed+=1;
++                    winners[kinds[hit.id as usize]]+=1;
++                }
++            }
++        }
++    }
++    println!("Dictionaries {DICTS} admitted {admitted} remapped {remapped} barrier {barrier} raw guards {raw_guards}");
++    println!("Rows {checks} matches {matched} attempted {active} early {passed}");
++    println!("Injected {shapes:?} resolved {winners:?}");
++    assert!(admitted>120 && passed>1200);
++}

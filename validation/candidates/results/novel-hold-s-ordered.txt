@@ -1,0 +1,14 @@
+up novel-hold-s +9.46% +9.46% external/it-medium-case512/find
+
+novel-hold-s                     fix APIs      CPU     wall  low high
+single                            63  252  -15.01%  -15.10%   21    1
+single family case128             21   84  -14.30%  -14.49%    7    0
+single family case24              21   84  -13.39%  -13.38%    7    0
+single family case512             21   84  -17.28%  -17.38%    7    1
+single find                       63   63  -47.52%  -47.72%   21    1
+single find_all_into              63   63   -0.25%   -0.23%    0    0
+single is_match                   63   63   -0.18%   -0.18%    0    0
+single length long                21   84  -37.87%  -38.06%   21    0
+single length medium              21   84   -0.81%   -0.89%    0    1
+single length short               21   84   -0.37%   -0.31%    0    0
+single match_ids_into             63   63   -0.12%   -0.21%    0    0

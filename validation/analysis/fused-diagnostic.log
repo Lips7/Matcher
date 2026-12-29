@@ -1,0 +1,124 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/fused-try/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 1m 09s
+     Running unittests src/lib.rs (/workspace/scratch/guard-check-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 8 tests
+test query::position::frontier::tests::competing_starts_preserve_ties_and_unknown_owners ... ok
+test query::position::frontier::tests::earliest_positive_may_need_a_late_check_or_an_overlap ... ok
+test query::position::frontier::tests::expansion_ties_keep_both_views_and_the_first_alternative_end ... ok
+test query::position::frontier::tests::external_rows ... EXTERNAL 1280-case24 229 229 130
+EXTERNAL 1280-case512 229 229 97
+EXTERNAL 1280-choices 110 0 0
+EXTERNAL 1280-head128 163 163 79
+EXTERNAL 1280-head2048 163 163 59
+EXTERNAL 1280-tail128 163 163 11
+EXTERNAL 1280-tail2048 163 163 35
+EXTERNAL 1280-topics 110 0 0
+EXTERNAL 2560-case24 229 229 158
+EXTERNAL 2560-case512 229 229 112
+EXTERNAL 2560-choices 110 0 0
+EXTERNAL 2560-head128 163 163 80
+EXTERNAL 2560-head2048 163 163 63
+EXTERNAL 2560-tail128 163 163 7
+EXTERNAL 2560-tail2048 163 163 57
+EXTERNAL 2560-topics 110 0 0
+EXTERNAL 320-case24 229 0 0
+EXTERNAL 320-case512 229 0 0
+EXTERNAL 320-choices 110 0 0
+EXTERNAL 320-head128 163 0 0
+EXTERNAL 320-head2048 163 0 0
+EXTERNAL 320-tail128 163 0 0
+EXTERNAL 320-tail2048 163 0 0
+EXTERNAL 320-topics 110 0 0
+EXTERNAL 4096-case24 229 229 160
+EXTERNAL 4096-case512 229 229 106
+EXTERNAL 4096-choices 110 0 0
+EXTERNAL 4096-head128 163 163 84
+EXTERNAL 4096-head2048 163 163 68
+EXTERNAL 4096-tail128 163 163 12
+EXTERNAL 4096-tail2048 163 163 41
+EXTERNAL 4096-topics 110 0 0
+EXTERNAL 640-case24 229 0 0
+EXTERNAL 640-case512 229 0 0
+EXTERNAL 640-choices 110 0 0
+EXTERNAL 640-head128 163 0 0
+EXTERNAL 640-head2048 163 0 0
+EXTERNAL 640-tail128 163 0 0
+EXTERNAL 640-tail2048 163 0 0
+EXTERNAL 640-topics 110 0 0
+EXTERNAL 32768-blocked512 24 24 0
+EXTERNAL 32768-blocked64 24 24 0
+EXTERNAL 32768-compete512 24 24 24
+EXTERNAL 32768-compete64 24 24 24
+EXTERNAL 32768-guard512 24 24 24
+EXTERNAL 32768-guard64 24 24 24
+EXTERNAL 32768-late512 24 24 0
+EXTERNAL 32768-late64 24 24 0
+EXTERNAL 32768-local512 24 24 24
+EXTERNAL 32768-local64 24 24 24
+EXTERNAL 32768-localing512 24 24 24
+EXTERNAL 32768-localing64 24 24 24
+EXTERNAL 32768-miss512 24 24 0
+EXTERNAL 32768-miss64 24 24 0
+EXTERNAL 32768-missing512 24 24 0
+EXTERNAL 32768-missing64 24 24 0
+EXTERNAL 32768-overlap512 24 24 0
+EXTERNAL 32768-overlap64 24 24 0
+EXTERNAL 32768-overlaping512 24 24 0
+EXTERNAL 32768-overlaping64 24 24 0
+EXTERNAL 32768-permitted512 24 24 24
+EXTERNAL 32768-permitted64 24 24 24
+EXTERNAL 32768-permitteding512 24 24 24
+EXTERNAL 32768-permitteding64 24 24 24
+EXTERNAL 32768-repeat512 24 24 24
+EXTERNAL 32768-repeat64 24 24 24
+EXTERNAL 32768-sole512 24 24 24
+EXTERNAL 32768-sole64 24 24 24
+EXTERNAL 32768-soleing512 24 24 24
+EXTERNAL 32768-soleing64 24 24 24
+EXTERNAL 32768-veto512 24 24 0
+EXTERNAL 32768-veto64 24 24 0
+EXTERNAL 4096-blocked512 24 24 0
+EXTERNAL 4096-blocked64 24 24 0
+EXTERNAL 4096-compete512 24 24 24
+EXTERNAL 4096-compete64 24 24 24
+EXTERNAL 4096-guard512 24 24 24
+EXTERNAL 4096-guard64 24 24 24
+EXTERNAL 4096-late512 24 24 0
+EXTERNAL 4096-late64 24 24 0
+EXTERNAL 4096-local512 24 24 24
+EXTERNAL 4096-local64 24 24 24
+EXTERNAL 4096-localing512 24 24 24
+EXTERNAL 4096-localing64 24 24 24
+EXTERNAL 4096-miss512 24 24 0
+EXTERNAL 4096-miss64 24 24 0
+EXTERNAL 4096-missing512 24 24 0
+EXTERNAL 4096-missing64 24 24 0
+EXTERNAL 4096-overlap512 24 24 0
+EXTERNAL 4096-overlap64 24 24 0
+EXTERNAL 4096-overlaping512 24 24 0
+EXTERNAL 4096-overlaping64 24 24 0
+EXTERNAL 4096-permitted512 24 24 24
+EXTERNAL 4096-permitted64 24 24 24
+EXTERNAL 4096-permitteding512 24 24 24
+EXTERNAL 4096-permitteding64 24 24 24
+EXTERNAL 4096-repeat512 24 24 24
+EXTERNAL 4096-repeat64 24 24 24
+EXTERNAL 4096-sole512 24 24 24
+EXTERNAL 4096-sole64 24 24 24
+EXTERNAL 4096-soleing512 24 24 24
+EXTERNAL 4096-soleing64 24 24 24
+EXTERNAL 4096-veto512 24 24 0
+EXTERNAL 4096-veto64 24 24 0
+ok
+test query::position::frontier::tests::ignored_ascii_edits_keep_repeated_term_offsets_at_a_changed_tail ... ok
+test query::position::frontier::tests::late_crossing_counts_and_guards ... Crossing 17280, early 8821, resumed 8459
+ok
+test query::position::frontier::tests::late_longer_matches_and_projection_cuts_do_not_escape ... ok
+test query::position::frontier::tests::long_start_oracle ... Dictionaries 256 admitted 255 remapped 128 barrier 64 raw guards 960
+Rows 16384 matches 14727 attempted 16320 early 4828
+Injected [1486, 1236, 2161, 1550, 2735, 1683, 1537, 1322, 1356, 806, 512, 0] resolved [495, 164, 931, 261, 1108, 873, 488, 259, 249, 0, 0, 0]
+ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 278 filtered out; finished in 35.25s
+

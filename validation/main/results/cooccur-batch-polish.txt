@@ -1,0 +1,12 @@
+
+cooccur-batch                    fix APIs      CPU     wall  low high
+batch                             69  207  -27.23%  -38.61%  104    0
+batch batch_find_all              69   69  -29.57%  -42.76%   47    0
+batch batch_is_match              69   69  -30.05%  -41.50%   23    0
+batch batch_match_ids             69   69  -21.79%  -30.93%   34    0
+batch family counts               23   69  -15.20%  -23.08%   24    0
+batch family except               23   69  -43.71%  -58.25%   50    0
+batch family pairs                23   69  -19.28%  -27.97%   30    0
+batch length 1536                 24   72  -27.52%  -39.06%   36    0
+batch length 480                  24   72  -28.14%  -39.33%   40    0
+batch length 5120                 21   63  -25.84%  -37.27%   28    0

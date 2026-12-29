@@ -1,0 +1,30 @@
+up structural-other +12.83% +19.59% external/wide-4096-overlap64/find
+up structural-other +12.92% +13.03% external/narrow-4096-overlap512/find
+up structural-other +30.31% +32.92% external/narrow-32768-overlap64/find
+up structural-other +33.14% +32.95% external/narrow-32768-overlaping64/find
+up structural-other +12.54% +15.43% external/wide-4096-overlaping64/find
+up structural-other +26.35% +26.06% external/narrow-4096-overlap64/find
+up structural-other +7.11% +7.07% external/wide-32768-overlaping64/find
+up structural-other +28.84% +28.75% external/narrow-4096-overlaping64/find
+
+structural-other                 fix APIs      CPU     wall  low high
+single                            64   64  -72.25%  -74.26%   46    8
+single family local512             4    4  -97.13%  -97.60%    4    0
+single family local64              4    4  -92.47%  -93.45%    4    0
+single family localing512          4    4  -97.11%  -97.63%    4    0
+single family localing64           4    4  -91.99%  -93.09%    4    0
+single family overlap512           4    4   +6.25%   +6.23%    0    1
+single family overlap64            4    4  +17.64%  +19.87%    0    3
+single family overlaping512        4    4   +3.91%   +6.16%    0    0
+single family overlaping64         4    4  +19.92%  +20.60%    0    4
+single family permitted512         4    4  -76.94%  -79.01%    4    0
+single family permitted64          4    4  -47.32%  -49.76%    3    0
+single family permitteding512      4    4  -75.72%  -78.71%    4    0
+single family permitteding64       4    4  -47.22%  -47.91%    3    0
+single family sole512              4    4  -80.05%  -82.73%    4    0
+single family sole64               4    4  -46.74%  -48.58%    4    0
+single family soleing512           4    4  -80.48%  -82.18%    4    0
+single family soleing64            4    4  -50.89%  -52.02%    4    0
+single find                       64   64  -72.25%  -74.26%   46    8
+single length 32768               32   32  -80.50%  -82.19%   24    3
+single length 4096                32   32  -60.49%  -62.78%   22    5

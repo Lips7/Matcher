@@ -1,0 +1,39 @@
+up cooccur-batch +121.48% +122.10% external/ta-5120-counts/batch_is_match
+up cooccur-batch +93.04% +94.18% external/fa-480-counts/batch_is_match
+up cooccur-batch +82.90% +83.90% external/ka-1536-pairs/batch_is_match
+up cooccur-batch +53.36% +53.51% external/ur-480-counts/batch_is_match
+up cooccur-batch +28.18% +27.29% external/bg-480-counts/batch_is_match
+up cooccur-batch +64.74% +64.88% external/fa-5120-pairs/batch_is_match
+up cooccur-batch +11.97% +12.88% external/ur-1536-except/batch_is_match
+up cooccur-batch +37.74% +38.24% external/ur-5120-pairs/batch_is_match
+up cooccur-batch +46.52% +46.69% external/ka-1536-counts/batch_is_match
+up cooccur-batch +59.49% +59.59% external/ka-480-counts/batch_is_match
+up cooccur-batch +33.13% +33.14% external/ur-480-pairs/batch_is_match
+up cooccur-batch +7.57% +7.64% external/mr-1536-except/batch_match_ids
+up cooccur-batch +68.83% +68.94% external/ta-1536-counts/batch_is_match
+up cooccur-batch +42.56% +44.03% external/fa-1536-pairs/batch_is_match
+up cooccur-batch +21.79% +21.81% external/ur-1536-pairs/batch_is_match
+up cooccur-batch +14.91% +14.13% external/bg-480-pairs/batch_is_match
+up cooccur-batch +30.88% +31.01% external/fa-1536-counts/batch_is_match
+up cooccur-batch +16.77% +17.51% external/mr-1536-pairs/batch_is_match
+up cooccur-batch +8.04% +8.29% external/mr-1536-except/batch_is_match
+up cooccur-batch +51.46% +51.71% external/mr-480-counts/batch_is_match
+up cooccur-batch +39.92% +40.53% external/ur-5120-counts/batch_is_match
+up cooccur-batch +33.18% +33.12% external/fa-5120-counts/batch_is_match
+up cooccur-batch +96.10% +96.54% external/mr-1536-counts/batch_is_match
+up cooccur-batch +20.60% +21.24% external/uk-480-counts/batch_is_match
+up cooccur-batch +43.34% +43.51% external/fa-480-pairs/batch_is_match
+up cooccur-batch +45.08% +44.55% external/ur-1536-counts/batch_is_match
+up cooccur-batch +37.93% +38.06% external/ka-5120-counts/batch_is_match
+
+cooccur-batch                    fix APIs      CPU     wall  low high
+batch                             69  207  -14.80%  -14.84%  140   27
+batch batch_find_all              69   69  -27.61%  -27.72%   67    0
+batch batch_is_match              69   69   +7.43%   +7.47%   16   26
+batch batch_match_ids             69   69  -20.47%  -20.49%   57    1
+batch family counts               23   69   -7.78%   -7.77%   43   15
+batch family except               23   69  -21.17%  -21.30%   53    3
+batch family pairs                23   69  -14.91%  -14.90%   44    9
+batch length 1536                 24   72  -13.04%  -13.01%   46   12
+batch length 480                  24   72  -16.61%  -16.67%   47    9
+batch length 5120                 21   63  -14.70%  -14.78%   47    6

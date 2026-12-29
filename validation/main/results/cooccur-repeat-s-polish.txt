@@ -1,0 +1,11 @@
+
+cooccur-repeat-s                 fix APIs      CPU     wall  low high
+single                            92   92  -71.18%  -73.14%   83    0
+single family blended             23   23  -71.81%  -74.14%   15    0
+single family counts              23   23  -73.02%  -74.66%   23    0
+single family except              23   23  -73.91%  -76.26%   23    0
+single family pairs               23   23  -65.22%  -66.53%   22    0
+single find                       92   92  -71.18%  -73.14%   83    0
+single length 1536                32   32  -79.40%  -81.48%   31    0
+single length 480                 32   32  -27.20%  -26.98%   24    0
+single length 5120                28   28  -85.32%  -86.89%   28    0

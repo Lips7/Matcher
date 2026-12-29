@@ -1,0 +1,34 @@
+up ranges +16.34% +18.62% external/ru-320-tail128/find
+up ranges +34.11% +34.36% external/ko-1280-tail128/find
+up ranges +16.61% +16.77% external/ru-1280-tail128/find
+up ranges +13.64% +13.73% external/zh-2560-tail128/find
+up ranges +7.20% +7.27% external/el-320-tail128/find
+up ranges +9.75% +9.76% external/el-4096-tail128/find
+up ranges +12.03% +11.94% external/ja-1280-tail128/find
+up ranges +15.16% +15.02% external/he-1280-tail128/find
+up ranges +7.54% +7.51% external/el-320-head128/find
+up ranges +17.18% +17.27% external/el-1280-tail128/find
+up ranges +11.06% +8.35% external/he-320-head128/find
+up ranges +20.24% +13.54% external/zh-1280-tail2048/find
+up ranges +8.97% +9.12% external/ru-320-head128/find
+up ranges +7.84% +7.96% external/ko-4096-tail128/find
+up ranges +14.32% +14.23% external/el-320-case24/find
+up ranges +31.94% +32.60% external/zh-1280-tail128/find
+up ranges +16.90% +16.78% external/ko-2560-tail128/find
+
+ranges                           fix APIs      CPU     wall  low high
+single                           330  330  -44.71%  -46.49%  141   17
+single family case24              55   55  -62.14%  -64.02%   33    1
+single family case512             55   55  -70.43%  -72.68%   33    0
+single family choices             30   30   -0.38%   -0.24%    1    0
+single family head128             40   40  -52.76%  -54.54%   23    3
+single family head2048            40   40  -58.27%  -60.22%   25    0
+single family tail128             40   40   +2.47%   +2.71%    4   12
+single family tail2048            40   40  -24.57%  -25.20%   22    1
+single family topics              30   30   +0.95%   +0.91%    0    0
+single find                      330  330  -44.71%  -46.49%  141   17
+single length 1280                66   66  -54.20%  -55.79%   43    7
+single length 2560                66   66  -64.88%  -67.09%   47    2
+single length 320                 66   66   +0.44%   +0.78%    3    6
+single length 4096                66   66  -67.90%  -69.99%   47    2
+single length 640                 66   66   -0.36%   -0.26%    1    0

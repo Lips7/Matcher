@@ -1,0 +1,16 @@
+up natural-other-first +79.18% +82.17% external/el-long-tail512/find
+up natural-other-first +54.46% +54.64% external/el-long-tail128/find
+up natural-other-first +8.95% +9.07% external/ru-long-tail128/find
+
+natural-other-first              fix APIs      CPU     wall  low high
+single                            90   90  -11.41%  -11.44%   23    3
+single family head128             15   15  -29.43%  -29.51%    5    0
+single family head2048            15   15  -10.87%  -10.93%    5    0
+single family head512             15   15  -13.35%  -13.48%    5    0
+single family tail128             15   15   +1.78%   +1.85%    1    2
+single family tail2048            15   15  -10.37%  -10.43%    3    0
+single family tail512             15   15   -2.75%   -2.64%    4    1
+single find                       90   90  -11.41%  -11.44%   23    3
+single length long                30   30  -29.91%  -29.97%   22    3
+single length medium              30   30   -1.45%   -1.45%    1    0
+single length short               30   30   +0.67%   +0.65%    0    0

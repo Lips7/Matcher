@@ -1,0 +1,43 @@
+up structural +8.84% +6.92% external/narrow-4096-miss512/find
+up structural +50.85% +66.25% external/wide-4096-blocked64/find
+up structural +19.44% +36.48% external/narrow-32768-missing512/find
+up structural +29.45% +29.47% external/narrow-32768-blocked512/find
+up structural +38.97% +73.55% external/wide-32768-blocked64/find
+up structural +42.22% +124.10% external/narrow-4096-blocked512/find
+up structural +94.84% +123.03% external/narrow-4096-missing64/find
+up structural +10.65% +31.02% external/wide-4096-late64/find
+up structural +13.40% +17.26% external/narrow-4096-late64/find
+up structural +50.48% +124.17% external/wide-4096-blocked512/find
+up structural +12.41% +12.14% external/wide-4096-miss64/find
+up structural +108.03% +164.15% external/narrow-4096-blocked64/find
+up structural +14.78% +45.08% external/wide-32768-missing512/find
+up structural +31.63% +46.76% external/wide-32768-blocked512/find
+up structural +140.08% +264.92% external/narrow-32768-blocked64/find
+up structural +24.20% +24.26% external/narrow-4096-missing512/find
+up structural +15.11% +11.74% external/narrow-4096-miss64/find
+up structural +31.30% +29.04% external/wide-4096-missing512/find
+up structural +37.34% +64.12% external/wide-32768-missing64/find
+up structural +67.68% +178.83% external/narrow-32768-missing64/find
+up structural +47.89% +107.65% external/wide-4096-missing64/find
+
+structural                       fix APIs      CPU     wall  low high
+single                            64   64  -50.95%  -60.77%   32   21
+single family blocked512           4    4  +38.19%  +75.77%    0    4
+single family blocked64            4    4  +79.88% +129.65%    0    4
+single family compete512           4    4  -79.60%  -89.50%    4    0
+single family compete64            4    4  -49.89%  -68.43%    4    0
+single family guard512             4    4  -97.84%  -98.96%    4    0
+single family guard64              4    4  -94.37%  -97.50%    4    0
+single family late512              4    4   -0.45%   -6.67%    0    0
+single family late64               4    4   +0.97%   -0.41%    1    2
+single family miss512              4    4   +1.42%   -7.09%    0    1
+single family miss64               4    4   +7.39%   +6.44%    0    2
+single family missing512           4    4  +22.28%  +33.49%    0    4
+single family missing64            4    4  +60.50% +114.56%    0    4
+single family repeat512            4    4  -80.02%  -89.68%    4    0
+single family repeat64             4    4  -45.78%  -52.14%    4    0
+single family veto512              4    4  -74.67%  -85.97%    4    0
+single family veto64               4    4  -38.33%  -50.42%    3    0
+single find                       64   64  -50.95%  -60.77%   32   21
+single length 32768               32   32  -59.87%  -68.64%   17    8
+single length 4096                32   32  -40.05%  -50.92%   15   13

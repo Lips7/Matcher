@@ -1,0 +1,14 @@
+up rules-eval-first +20.11% +19.93% external/de-long-exceptions/find
+up rules-eval-first +5.63% +6.47% external/en-medium-localized/find
+up rules-eval-first +25.97% +26.36% external/it-long-exceptions/find
+
+rules-eval-first                 fix APIs      CPU     wall  low high
+single                            72   72   -0.02%   +0.07%    2    3
+single family choices             18   18   -0.52%   +0.08%    0    0
+single family exceptions          18   18   -0.51%   -1.01%    2    2
+single family localized           18   18   +1.25%   +1.63%    0    1
+single family topics              18   18   -0.28%   -0.38%    0    0
+single find                       72   72   -0.02%   +0.07%    2    3
+single length long                24   24   +0.69%   +1.37%    1    2
+single length medium              24   24   +0.78%   +0.19%    0    1
+single length short               24   24   -1.51%   -1.32%    1    0

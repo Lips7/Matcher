@@ -1,0 +1,11 @@
+up separate-check +4.34% +5.15% external/ur-5120-blended/match_ids_into
+
+separate-check                   fix APIs      CPU     wall  low high
+single                            23   69   +0.85%   +0.01%    2    1
+single family blended             23   69   +0.85%   +0.01%    2    1
+single find_all_into              23   23   -0.41%   -2.84%    2    0
+single is_match                   23   23   +0.85%   -0.97%    0    0
+single length 1536                 8   24   +0.80%   +1.48%    0    0
+single length 480                  8   24   +0.87%   +0.46%    2    0
+single length 5120                 7   21   +0.91%   -2.13%    0    1
+single match_ids_into             23   23   +2.14%   +3.98%    0    1

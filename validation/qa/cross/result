@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 2467f682)
+HEAD is now at 2467f682 Choose expression indexes per result and settle earliest ranges from bounded evidence
+[2026-12-29T16:30:30Z] arm SHA=2467f682a37b7bf90074ee45bf42f5f7cd825271
+passed=182 failed=0 ignored=0
+[2026-12-29T16:38:50Z] wasm-simd SHA=2467f682a37b7bf90074ee45bf42f5f7cd825271 RUSTFLAGS=-C target-feature=+simd128
+passed=285 failed=0 ignored=1
+[2026-12-29T16:40:34Z] wasm-scalar SHA=2467f682a37b7bf90074ee45bf42f5f7cd825271 RUSTFLAGS=-C target-feature=-simd128
+passed=285 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 2467f682a37b7bf90074ee45bf42f5f7cd825271; logs: /workspace/scratch/research/meter/logs/2467f682

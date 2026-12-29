@@ -1,0 +1,43 @@
+up natural-other +14.51% +14.55% external/el-long-tail512/find
+up natural-other +10.82% +10.79% external/hi-medium-head512/find
+up natural-other +17.28% +17.20% external/el-short-tail128/find_all_into
+up natural-other +16.49% +16.52% external/ru-medium-tail512/find
+up natural-other +10.41% +10.42% external/ru-medium-tail128/find
+up natural-other +16.65% +16.64% external/ru-short-tail128/match_ids_into
+up natural-other +11.38% +11.25% external/ru-short-tail128/find
+up natural-other +9.36% +9.53% external/el-medium-tail128/find_all_into
+up natural-other +13.79% +13.63% external/ru-medium-tail512/find_all_into
+up natural-other +17.88% +17.91% external/el-medium-tail512/find
+up natural-other +9.40% +9.91% external/ru-short-tail128/is_match
+up natural-other +9.12% +9.31% external/ru-medium-tail128/is_match
+up natural-other +10.56% +10.55% external/el-short-tail128/is_match
+up natural-other +31.40% +30.72% external/el-long-tail128/find
+up natural-other +21.00% +20.35% external/he-medium-tail2048/find_all_into
+up natural-other +35.99% +36.37% external/he-long-head512/find_all_into
+up natural-other +16.66% +17.13% external/ru-short-tail512/find
+up natural-other +9.01% +9.00% external/el-short-head128/find_all_into
+up natural-other +9.38% +11.47% external/el-short-head128/match_ids_into
+up natural-other +9.49% +10.10% external/ru-short-head512/find
+up natural-other +13.07% +11.78% external/ru-medium-tail128/find_all_into
+up natural-other +11.54% +11.49% external/el-long-tail512/match_ids_into
+up natural-other +13.64% +13.85% external/ru-long-tail512/find_all_into
+up natural-other +10.60% +10.73% external/ru-short-head128/is_match
+up natural-other +13.33% +12.55% external/el-long-tail512/find_all_into
+up natural-other +23.22% +23.40% external/ru-long-tail512/match_ids_into
+up natural-other +9.76% +9.84% external/el-medium-tail128/find
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            90  360   -9.68%   -9.75%   46   27
+single family head128             15   60  -15.35%  -15.40%    7    3
+single family head2048            15   60  -15.66%  -15.94%    7    0
+single family head512             15   60  -14.72%  -14.79%    8    3
+single family tail128             15   60   -0.80%   -0.81%   10   11
+single family tail2048            15   60   -8.34%   -8.34%    6    1
+single family tail512             15   60   -1.94%   -1.91%    8    9
+single find                       90   90  -33.24%  -33.38%   32   10
+single find_all_into              90   90   +0.35%   +0.22%    4    9
+single is_match                   90   90   -1.03%   -1.09%    8    4
+single length long                30  120  -26.06%  -26.15%   27    7
+single length medium              30  120   -0.77%   -0.85%   13   10
+single length short               30  120   +0.42%   +0.40%    6   10
+single match_ids_into             90   90   +0.36%   +0.46%    2    4

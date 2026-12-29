@@ -1,0 +1,12 @@
+up extra-miss +24.17% +24.25% external/ru-medium-miss32/find
+
+extra-miss                       fix APIs      CPU     wall  low high
+single                             3   12   -0.91%   -1.95%    1    1
+single family miss256              1    4   +4.57%   +5.20%    0    0
+single family miss32               1    4   +6.09%   +4.31%    0    1
+single family spread256            1    4  -12.29%  -14.09%    1    0
+single find                        3    3   -5.27%   -4.68%    1    1
+single find_all_into               3    3   +2.47%   -0.09%    0    0
+single is_match                    3    3   +1.79%   +0.81%    0    0
+single length medium               3   12   -0.91%   -1.95%    1    1
+single match_ids_into              3    3   -2.41%   -3.73%    0    0

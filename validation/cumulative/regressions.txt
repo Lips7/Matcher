@@ -1,0 +1,52 @@
+builds polish
+panel                         all   up  down  flip other
+confirm-eval                  90     1     1     0    88
+fresh-eval                    90     2     0     0    88
+hold-eval                     90     0     0     0    90
+language-b                    72     0    56     0    16
+language-s                    72     0    53     0    19
+natural-cjk                  216     1    88     0   127
+natural-cjk-batch            216     0    89     0   127
+natural-other                360     3   239     0   118
+natural-other-batch          360     5   249     0   106
+novel-b                      144     0    89     0    55
+novel-hold-b                 252     0   108     0   144
+novel-hold-s                 252     0    23     0   229
+novel-s                      144     0    63     0    81
+rules-eval                   288     2     4     0   282
+unseen                       180     5    71     0   104
+unseen-batch                 180     9    84     0    87
+All positive flags by cell. CPU,wall in percent for each build
+confirm-eval external/nl-long-mixed-small/batch_match_ids +4.5,+4.6
+fresh-eval external/es-long-mixed-small/find +13.4,+13.4
+fresh-eval external/es-long-mixed/batch_find +8.6,+9.1
+natural-cjk external/ko-long-tail512/find +16.9,+32.3
+natural-other external/ar-long-head2048/match_ids_into +10.8,+13.0
+natural-other external/el-medium-head2048/is_match +19.5,+23.0
+natural-other external/ru-long-head2048/is_match +24.9,+32.3
+natural-other-batch external/ar-short-tail2048/batch_is_match +13.6,+21.9
+natural-other-batch external/el-long-head2048/batch_is_match +12.7,+33.7
+natural-other-batch external/el-long-head512/batch_is_match +10.5,+8.9
+natural-other-batch external/el-medium-head2048/batch_is_match +15.0,+58.6
+natural-other-batch external/hi-long-head2048/batch_find_all +8.7,+8.8
+rules-eval external/de-long-exceptions/find +15.4,+15.4
+rules-eval external/fr-long-exceptions/find +16.1,+12.6
+unseen external/bg-medium-rank512n1024/is_match +10.0,+9.5
+unseen external/uk-long-rank512n1024/find +11.1,+11.1
+unseen external/uk-medium-rank512n1024/find +28.2,+58.6
+unseen external/uk-short-rank512n1024/find_all_into +18.8,+28.7
+unseen external/ur-short-rank512n1024/find_all_into +10.2,+10.1
+unseen-batch external/bg-medium-rank512n1024/batch_is_match +12.0,+11.2
+unseen-batch external/fa-short-rank512n1024/batch_match_ids +12.1,+12.7
+unseen-batch external/hy-medium-rank512n1024/batch_find +16.7,+17.1
+unseen-batch external/hy-short-rank512n1024/batch_find +10.4,+8.2
+unseen-batch external/hy-short-rank512n1024/batch_is_match +6.7,+6.5
+unseen-batch external/hy-short-rank512n1024/batch_match_ids +19.5,+19.6
+unseen-batch external/uk-long-rank512n1024/batch_find +7.2,+8.5
+unseen-batch external/ur-short-rank512n1024/batch_find_all +10.9,+10.5
+unseen-batch external/ur-short-rank512n1024/batch_match_ids +15.5,+15.7
+Same fixtures in each build
+polish expr single               387 1548  -16.70%  -22.73%  471    7
+polish expr batch                279 1098  -25.02%  -30.45%  591    7
+polish words single               45  180   -6.98%   -6.93%   71    5
+polish words batch                45  180   -7.00%   -6.93%   84    9

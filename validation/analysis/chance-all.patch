@@ -1,0 +1,645 @@
+diff --git a/matcher_rs/src/compiler/frontier.rs b/matcher_rs/src/compiler/frontier.rs
+new file mode 100644
+index 00000000..671d0a61
+--- /dev/null
++++ b/matcher_rs/src/compiler/frontier.rs
+@@ -0,0 +1,111 @@
++//! Reverse positive uses for proving a first range from its earliest term.
++use super::{RuleInput, facts::Layout};
++use crate::{RuleId, syntax::UNCONDITIONAL};
++
++#[derive(Clone, Copy)]
++pub(crate) enum Check {
++    Complete,
++    Repeat,
++    Required,
++    Veto,
++}
++
++pub(crate) struct Owner {
++    pub id: RuleId,
++    pub check: Check,
++    offset: u32,
++    length: u8,
++}
++
++pub(crate) enum Start {
++    Negative,
++    Unresolved,
++    Unique(Owner),
++}
++
++pub(crate) struct Starts {
++    pub actions: Box<[Start]>,
++    words: Box<[u8]>,
++}
++
++impl Starts {
++    pub fn word(&self, owner: &Owner) -> &[u8] {
++        let at = owner.offset as usize;
++        &self.words[at..at + usize::from(owner.length)]
++    }
++
++    pub(super) fn build(source: &RuleInput<'_>, layout: &Layout) -> Option<Box<Self>> {
++        // Intern secondary spellings by fact. Each scope keeps its exact bytes.
++        let facts = layout.terms.iter().copied().max()?.checked_add(1)?;
++        let mut offsets = vec![None; facts];
++        let mut words = Vec::new();
++        let mut uses: Vec<_> = (0..facts).map(|_| Start::Negative).collect();
++        for (rule, &terms) in source.rules.iter().zip(source.parsed) {
++            for (i, s) in terms[..rule.positive].iter().enumerate() {
++                let slot = &mut uses[layout.terms[rule.term_start + i]];
++                if !matches!(slot, Start::Negative) {
++                    *slot = Start::Unresolved;
++                    continue;
++                }
++                let (check, word) = if terms.len() == 1 && s.threshold == 1 {
++                    (Check::Complete, "")
++                } else if terms.len() == 1
++                    && s.threshold == 2
++                    && let [a] = &*s.alternatives
++                    && a.guard == UNCONDITIONAL
++                {
++                    (Check::Repeat, a.literal.as_ref())
++                } else if terms.len() == 2
++                    && s.threshold == 1
++                    && terms[1 - i].threshold == 1
++                    && let [other] = &*terms[1 - i].alternatives
++                    && other.guard == UNCONDITIONAL
++                {
++                    (
++                        if terms[1 - i].negative {
++                            Check::Veto
++                        } else {
++                            Check::Required
++                        },
++                        other.literal.as_ref(),
++                    )
++                } else {
++                    *slot = Start::Unresolved;
++                    continue;
++                };
++                let offset = if word.is_empty() {
++                    0
++                } else {
++                    let other = if terms.len() == 1 { 0 } else { 1 - i };
++                    let fact = layout.terms[rule.term_start + other];
++                    let next = u32::try_from(words.len()).ok()?;
++                    *offsets[fact].get_or_insert_with(|| {
++                        words.extend_from_slice(word.as_bytes());
++                        next
++                    })
++                };
++                *slot = Start::Unique(Owner {
++                    id: rule.id(),
++                    check,
++                    offset,
++                    length: u8::try_from(word.len()).ok()?,
++                });
++            }
++        }
++        // A shared or unresolved start blocks all later candidates.
++        // Prefer the general scan when more than one in four positive
++        // uses would prevent this four-rule shortcut.
++        let unique = uses
++            .iter()
++            .filter(|x| matches!(x, Start::Unique(_)))
++            .count();
++        let positives = source.rules.iter().map(|r| r.positive).sum::<usize>();
++        if positives - unique > positives / 4 {
++            return None;
++        }
++        Some(Box::new(Self {
++            actions: uses.into_boxed_slice(),
++            words: words.into_boxed_slice(),
++        }))
++    }
++}
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index bce2fdda..d2d82f73 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -308,6 +308,16 @@ impl Group {
+                 )?
+             };
+             let dictionary = Arc::new(Dictionary {
++                starts: if joint
++                    && pipeline == Transform::NORMALIZE
++                    && crate::views::NORMALIZE_NONEMPTY
++                    && build_targets
++                    && index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN
++                {
++                    super::Starts::build(source, layout)
++                } else {
++                    None
++                },
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index d66b1779..cc39b4c7 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -1,6 +1,7 @@
+ mod anchors;
+ mod dispatch;
+ mod facts;
++mod frontier;
+ mod group;
+ mod input;
+ mod masked;
+@@ -10,6 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
++pub(crate) use frontier::{Check, Owner, Start, Starts};
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+ pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
+@@ -109,6 +111,7 @@ pub(crate) struct Dictionary {
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
++    pub starts: Option<Box<Starts>>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
+     pub uncounted: bool,
+diff --git a/matcher_rs/src/query/frontier.rs b/matcher_rs/src/query/frontier.rs
+new file mode 100644
+index 00000000..7d067c1f
+--- /dev/null
++++ b/matcher_rs/src/query/frontier.rs
+@@ -0,0 +1,228 @@
++//! Every satisfying rule starts at a verified positive occurrence. A
++//! complete search for one remaining condition can settle such a rule.
++use super::Scratch;
++use crate::{
++    Match,
++    compiler::{Check, Group, Owner, Scope, Start, Starts},
++    syntax::{UNCONDITIONAL, boundary},
++    views::{Projected, ProjectionBuffer, Transform},
++};
++use std::ops::ControlFlow;
++
++pub(super) const PREFIX: usize = 128;
++
++#[derive(Clone, Copy)]
++struct Candidate<'a> {
++    owner: &'a Owner,
++    start: usize,
++    end: usize,
++    offset: usize,
++    raw: bool,
++}
++
++impl Candidate<'_> {
++    fn key(&self) -> (usize, usize, usize) {
++        (self.start, self.end, self.offset)
++    }
++
++    fn resolve(self, plan: &Starts, text: &str, view: &Projected<'_>) -> Option<Match> {
++        let mut end = self.end;
++        let check = self.owner.check;
++        if !matches!(check, Check::Complete) {
++            let hay = if self.raw { text } else { &view.text };
++            let needle = plan.word(self.owner);
++            let from = if matches!(check, Check::Repeat) {
++                self.offset + 1
++            } else {
++                0
++            };
++            let found = memchr::memmem::find(&hay.as_bytes()[from..], needle);
++            if matches!(check, Check::Veto) {
++                if found.is_some() {
++                    return None;
++                }
++            } else {
++                let at = from + found?;
++                let span = at..at + needle.len();
++                end = end.max(if self.raw {
++                    span.end
++                } else {
++                    view.original(span).end
++                });
++            }
++        }
++        Some(Match {
++            id: self.owner.id,
++            start: self.start,
++            end,
++        })
++    }
++}
++
++impl Group {
++    #[inline(never)]
++    pub(super) fn check_starts(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
++        // Unlike the ASCII-folded scanner, secondary searches require an
++        // exact view, including lowercasing on an otherwise unchanged input.
++        let buffer = &mut scratch.projection;
++        let head = &text[..text.floor_char_boundary(PREFIX)];
++        let borrowed = self
++            .normalization_check
++            .filter(|&bits| !crate::views::may_change(head, bits));
++        let mut view = if borrowed.is_some() {
++            Transform::NONE.projected_with(head, buffer)
++        } else {
++            Projected::aligned(head, None, buffer)
++                .unwrap_or_else(|| Transform::NORMALIZE.projected_with(head, buffer))
++        };
++        let hit = self.resolve_starts(text, head.len(), borrowed, &mut view, buffer);
++        view.recycle(buffer);
++        hit
++    }
++
++    fn resolve_starts<'a>(
++        &self,
++        text: &'a str,
++        head_len: usize,
++        borrowed: Option<u16>,
++        view: &mut Projected<'a>,
++        buffer: &mut ProjectionBuffer,
++    ) -> Option<Match> {
++        let plan = self.starts.as_deref()?;
++        let prefix = &*view.text;
++        let cutoff = prefix.len().checked_sub(self.index.max_pattern_len())?;
++        // A hit beyond the prefix can still map to an earlier source
++        // boundary inside an expansion. Reject ties at this lower bound.
++        let mut limit = view.original(cutoff..prefix.len()).start;
++        let mut items = [None::<Candidate<'_>>; 4];
++        let mut count = 0;
++        let _ = self.independent_evidence(prefix, false, |pattern, span| {
++            let source = view.original(span.clone());
++            if source.start < limit {
++                for target in &*self.targets[pattern] {
++                    let action = &plan.actions[target.fact];
++                    if matches!(action, Start::Negative) {
++                        continue;
++                    }
++                    let raw = target.scope == Scope::Raw;
++                    let (hay, range) = if raw {
++                        let word = self
++                            .raw_words
++                            .get(pattern)
++                            .and_then(|w| w.as_deref())
++                            .unwrap_or(&prefix[span.clone()]);
++                        if &text[source.clone()] != word {
++                            continue;
++                        }
++                        (text, &source)
++                    } else {
++                        (prefix, &span)
++                    };
++                    if target.guard != UNCONDITIONAL
++                        && target.guard & boundary::class(hay, range) == 0
++                    {
++                        continue;
++                    }
++                    let Start::Unique(owner) = action else {
++                        limit = source.start;
++                        break;
++                    };
++                    let candidate = Candidate {
++                        owner,
++                        start: source.start,
++                        end: source.end,
++                        offset: range.start,
++                        raw,
++                    };
++                    if let Some(previous) = items[..count]
++                        .iter_mut()
++                        .flatten()
++                        .find(|p| p.owner.id == owner.id)
++                    {
++                        if candidate.key() < previous.key() {
++                            *previous = candidate;
++                        }
++                    } else if count < items.len() {
++                        items[count] = Some(candidate);
++                        count += 1;
++                    } else {
++                        let last = items.iter_mut().flatten().max_by_key(|p| p.start).unwrap();
++                        if candidate.start < last.start {
++                            limit = limit.min(last.start);
++                            *last = candidate;
++                        } else {
++                            limit = candidate.start;
++                        }
++                    }
++                }
++            }
++            ControlFlow::<()>::Continue(())
++        });
++        // A lone incomplete conjunction would pay for a second full
++        // search before returning to the main scanner. Its other term
++        // can still be confirmed locally. No competing start gets lost.
++        if count == 1
++            && let Some(c) = items[0]
++            && matches!(c.owner.check, Check::Required)
++        {
++            return if c.start < limit {
++                c.resolve(plan, &text[..head_len], view)
++            } else {
++                None
++            };
++        }
++        // A sequence of unrelated vetoes can each demand a full pass.
++        // Keep the single scan when no other kind of proof competes.
++        if count > 1
++            && items[..count]
++                .iter()
++                .flatten()
++                .all(|c| matches!(c.owner.check, Check::Veto))
++        {
++            return None;
++        }
++        let mut extended = false;
++        let mut best: Option<Match> = None;
++        // A remaining check may only increase the end. Sorting lower
++        // bounds lets a verified winner rule out later ties too.
++        let bound = |c: &Candidate<'_>| (c.start, c.end, c.owner.id);
++        items[..count].sort_unstable_by_key(|p| bound(p.as_ref().unwrap()));
++        for c in items[..count].iter().flatten() {
++            if c.start >= limit || best.is_some_and(|m| bound(c) >= (m.start, m.end, m.id)) {
++                break;
++            }
++            // A raw probe needs only the source. Normalize the suffix
++            // once if a transformed condition is still missing.
++            if !extended && !c.raw && !matches!(c.owner.check, Check::Complete) {
++                // If ASCII-only replacements cannot contribute or change
++                // any transformed guard, the borrowed prefix and suffix
++                // keep the original byte coordinates. Otherwise preserve
++                // the prefix coordinates by resuming only on the suffix.
++                if let Some(bits) = borrowed {
++                    if crate::views::may_change(&text[head_len..], bits) {
++                        view.resume_one_stage(Transform::NORMALIZE, text, head_len);
++                    } else {
++                        *view = Transform::NONE.projected_with(text, buffer);
++                    }
++                } else if !text.is_ascii()
++                    && let Some(aligned) = Projected::aligned(text, None, buffer)
++                {
++                    std::mem::replace(view, aligned).recycle(buffer);
++                } else {
++                    view.resume_one_stage(Transform::NORMALIZE, text, head_len);
++                }
++                extended = true;
++            }
++            if let Some(hit) = c.resolve(plan, text, view)
++                && best.is_none_or(|m| (hit.end, hit.id) < (m.end, m.id))
++            {
++                best = Some(hit);
++            }
++        }
++        best
++    }
++}
++
++#[cfg(test)]
++#[path = "../../tests/unit/query/frontier.rs"]
++mod tests;
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 750560ec..35163619 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -2,6 +2,7 @@
+ mod anchors;
+ pub(crate) mod batch;
+ mod evaluate;
++mod frontier;
+ mod literals;
+ mod position;
+ mod scratch;
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index d6db29d3..00a0b72a 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -642,6 +642,14 @@ impl Compiled {
+ 
+     pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
+         let rules = self.general_rules();
++        if text.len() >= 8 * super::frontier::PREFIX
++            && let Some(group) = self.joint_fold().or_else(|| self.remapped())
++            && group.starts.is_some()
++            && !(group.requires_non_ascii && text.is_ascii())
++            && let Some(hit) = group.check_starts(text, scratch)
++        {
++            return Some(hit);
++        }
+         // Every proof spans at least one occurrence. The earliest occurrence
+         // already wins if its first subscriber is unconditional. Equal spans
+         // share one pattern and subscribers follow ascending rule ID order.
+diff --git a/matcher_rs/tests/unit/query/frontier.rs b/matcher_rs/tests/unit/query/frontier.rs
+new file mode 100644
+index 00000000..faedda32
+--- /dev/null
++++ b/matcher_rs/tests/unit/query/frontier.rs
+@@ -0,0 +1,208 @@
++use crate::{
++    Match, RuleKind, Transform,
++    compiler::{Compiled, RuleSpec},
++    query::Scratch,
++};
++
++fn compile(words: &[(Transform, &str)]) -> Compiled {
++    let specs = words
++        .iter()
++        .enumerate()
++        .map(|(id, &(transform, word))| RuleSpec {
++            id: id as u32,
++            kind: RuleKind::Expression,
++            transform,
++            text: word.into(),
++        })
++        .collect();
++    Compiled::build(specs).unwrap()
++}
++
++fn check(compiled: &Compiled, text: &str, expected_probe: bool) -> Option<Match> {
++    let group = compiled
++        .joint_fold()
++        .or_else(|| compiled.remapped())
++        .unwrap();
++    assert!(group.starts.is_some());
++    let mut all = Vec::new();
++    compiled.append_find_all(text, &mut all);
++    let first = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
++    assert_eq!(compiled.find(text), first);
++    let probe = group.check_starts(text, &mut Scratch::new());
++    assert_eq!(probe.is_some(), expected_probe);
++    if probe.is_some() {
++        assert_eq!(probe, first);
++    }
++    first
++}
++
++#[test]
++fn earliest_positive_may_need_a_late_check_or_an_overlap() {
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    let c = compile(&[
++        (raw, r"\bcat\b~veto"),
++        (norm, "f{2,}"),
++        (norm, "tail&second"),
++        (raw, "aaa{2,}"),
++        (raw, "x~other"),
++        (norm, r"\bguard\b"),
++        (raw, "veto&ok"),
++        (raw, "red|long~never"),
++    ]);
++    let pad = ".".repeat(4096);
++    for (head, tail, id, start, end) in [
++        ("cat ﬃ", "veto", 1, 4, 7),
++        ("cat ﬃ", "other", 0, 0, 3),
++        ("aaaa", "", 3, 0, 4),
++        ("ﬃ", "", 1, 0, 3),
++        ("tail cat", "SECOND", 2, 0, 4110),
++        ("second cat", "Tail", 2, 0, 4110),
++        ("x guard", "other", 5, 2, 7),
++        ("veto cat", "ok", 6, 0, 4106),
++        ("reddish", "", 7, 0, 3),
++    ] {
++        let text = format!("{head}{pad}{tail}");
++        assert_eq!(check(&c, &text, true), Some(Match { id, start, end }));
++    }
++}
++
++#[test]
++fn competing_starts_preserve_ties_and_unknown_owners() {
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    let pad = ".".repeat(4096);
++    let c = compile(&[
++        (raw, r"\bCat\b~done"),
++        (norm, r"\bcat\b"),
++        (raw, "Cat&z"),
++        (norm, "cat&after"),
++        (raw, "miss&shared"),
++        (raw, "late&shared"),
++        (norm, r"\bß\b"),
++        (norm, "s{2,}"),
++        (raw, "xx{2}"),
++    ]);
++    for (head, tail, certain, winner) in [
++        ("Cat", "after z", true, 0),
++        ("Cat", "after z done", true, 1),
++        ("CAT", "z", true, 1),
++        ("ß", "", true, 6),
++        ("shared CAT", "late", false, 5),
++        ("xxx CAT", "", false, 8),
++        ("xxxx CAT", "", false, 1),
++    ] {
++        let text = format!("{head}{pad}{tail}");
++        assert_eq!(check(&c, &text, certain).unwrap().id, winner);
++    }
++    let mut words = vec![(raw, r"\bcat\b"), (norm, r"\bcat\b")];
++    words.extend([(raw, "cat|aa~no"), (raw, "cat|bb~no"), (raw, "cat|cc~no")]);
++    let c = compile(&words);
++    assert_eq!(check(&c, &format!("cat{pad}"), false).unwrap().id, 0);
++}
++
++#[test]
++fn late_longer_matches_and_projection_cuts_do_not_escape() {
++    let c = compile(&[
++        (Transform::NONE, r"\bcde\b"),
++        (Transform::NORMALIZE, r"\bguard\b"),
++        (Transform::NONE, "b~no"),
++        (Transform::NONE, "c~no"),
++        (Transform::NONE, "d~no"),
++        (Transform::NONE, "e~no"),
++        (Transform::NONE, "f~no"),
++        (Transform::NONE, "abcdefghij&tail"),
++        (Transform::NORMALIZE, "株|会社&far"),
++    ]);
++    let pad = ".".repeat(4096);
++    let hit = check(&c, &format!("abcdefghij{pad}tail"), true).unwrap();
++    assert_eq!((hit.id, hit.start, hit.end), (7, 0, 4110));
++    for i in 96..139 {
++        let text = format!("{}㍿ guard{pad}far", ".".repeat(i));
++        let reference = Match {
++            id: 8,
++            start: i,
++            end: text.len(),
++        };
++        assert_eq!(c.find(&text), Some(reference));
++    }
++}
++
++#[test]
++fn expansion_ties_keep_both_views_and_the_first_alternative_end() {
++    let c = compile(&[
++        (Transform::NONE, "ß~end"),
++        (Transform::NORMALIZE, r"\bs\b"),
++        (Transform::NORMALIZE, "s{2,}"),
++        (Transform::NONE, "abcdef|b&de"),
++        (Transform::NONE, r"\bother\b"),
++    ]);
++    let pad = ".".repeat(4096);
++    for (suffix, id) in [("END", 0), ("end", 2)] {
++        let text = format!("ß{pad}{suffix}");
++        assert_eq!(
++            check(&c, &text, true),
++            Some(Match {
++                id,
++                start: 0,
++                end: 2
++            })
++        );
++    }
++    let text = format!("abcdef{pad}");
++    assert_eq!(
++        check(&c, &text, true),
++        Some(Match {
++            id: 3,
++            start: 0,
++            end: 6
++        })
++    );
++}
++
++#[test]
++fn ignored_ascii_edits_keep_repeated_term_offsets_at_a_changed_tail() {
++    let c = compile(&[
++        (Transform::NONE, r"\b明日\b"),
++        (Transform::NORMALIZE, "見学{2,}"),
++    ]);
++    let group = c.joint_fold().unwrap();
++    assert!(group.normalization_check.is_some());
++    let pad = ".".repeat(4096);
++    for head in ["™見学，", "見学™", "⾒学™"] {
++        for tail in ["⾒学", "見学"] {
++            let text = format!("{head}{pad}{tail}");
++            let start = if head.starts_with('™') { 3 } else { 0 };
++            assert_eq!(
++                check(&c, &text, true),
++                Some(Match {
++                    id: 1,
++                    start,
++                    end: text.len()
++                })
++            );
++        }
++    }
++    let rejected = compile(&[
++        (Transform::NONE, r"\bcat\b{3,}"),
++        (Transform::NORMALIZE, r"\bdog\b{3,}"),
++    ]);
++    assert!(rejected.joint_fold().unwrap().starts.is_none());
++}
++
++#[test]
++fn sparse_conjunctions_and_several_vetoes_defer_to_one_complete_scan() {
++    let c = compile(&[
++        (Transform::NONE, r"\bcat\b~end"),
++        (Transform::NORMALIZE, "alpha&beta"),
++        (Transform::NONE, "red|long~never"),
++        (Transform::NORMALIZE, r"\bextra\b"),
++    ]);
++    let pad = ".".repeat(4096);
++    let text = format!("alpha{pad}BETA");
++    assert_eq!(check(&c, &text, false).unwrap().end, text.len());
++    let text = format!("ALPHA beta{pad}");
++    assert_eq!(check(&c, &text, true).unwrap().end, 10);
++    let text = format!("reddish cat{pad}");
++    assert_eq!(check(&c, &text, false).unwrap().id, 2);
++}

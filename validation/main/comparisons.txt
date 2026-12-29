@@ -1,0 +1,67 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker polish
+challenge-real      batch   12   36  -0.90%  -0.36%  -1.37%  -3.31%  -1.37%  -3.31%   0   0 18.3% external/es-short-broad
+challenge-support   batch   14   42  +0.13%  +1.20%  +0.69%  +2.63%  +0.69%  +2.63%   0   0 21.0% external/pay-volume-fan256
+confirm-eval        single  18   72  -0.98%  -3.87%  -2.98%  -8.01%  -1.83%  -7.63%   0   0 20.1% external/nl-long-mixed
+confirm-eval        batch    6   18  -3.57%  -1.31%  -3.19%  -1.12%  -2.85%  -0.79%   0   0 24.2% external/it-long-mixed
+cooccur             single  92   92 -71.80% -82.41% -73.95% -86.13% -71.40% -84.35%  75   0  5.2% external/hy-5120-except
+cooccur-b           batch   92   92 -71.69% -81.63% -74.77% -85.95% -72.40% -84.62%  78   0  4.8% external/ka-5120-counts
+cooccur-batch       batch   69  207 -27.23% -38.61% -28.68% -43.55% -28.55% -42.94% 104   0  6.6% external/hy-5120-except
+cooccur-bool        single  69   69 -30.44% -42.76% -60.49% -77.96% -57.62% -76.37%  23   0 13.4% external/hy-5120-except
+cooccur-guard       single  23   69  -1.00%  -0.43%  -0.94%  +3.28%  -1.04%  +3.17%   0   0 13.0% external/hy-5120-blended
+cooccur-guard-b     batch   23   69  -1.25%  -1.31%  -1.51%  -2.79%  -1.74%  -3.77%   0   0 13.5% external/hy-5120-blended
+cooccur-list        single  69  138 -26.60% -44.63% -24.13% -41.99% -24.36% -42.00%  83   0  5.1% external/bg-5120-except
+cooccur-repeat-b    batch   92   92 -71.20% -71.26% -74.37% -74.44% -71.80% -71.89%  86   0  5.2% external/hy-5120-pairs
+cooccur-repeat-s    single  92   92 -71.18% -73.14% -74.15% -76.67% -71.64% -74.30%  83   0  3.7% external/hy-5120-except
+cooccur-retest      single  69   69 -30.91% -30.76% -59.55% -59.61% -56.65% -56.78%  24   3 11.6% external/bg-5120-except
+extra-edges         single   9   36  -1.00%  -0.85%  -2.15%  -2.98%  -2.15%  -2.98%   0   1 24.4% external/mixed-long-frequent
+extra-miss          single   3   12  -0.91%  -1.95%  -5.79%  -7.69%  -5.79%  -7.69%   1   1 55.3% external/ru-medium-spread256
+fresh-eval          single  18   72  -0.66%  -1.00%  -3.68%  -5.46%  -2.87%  -4.63%   0   0 32.2% external/de-long-mixed
+fresh-eval          batch    6   18  -2.38%  -1.35%  -2.74%  -2.77%  -2.67%  -2.71%   0   0 36.7% external/de-long-mixed
+hold-eval           single  18   72  -3.53%  -5.31%  -7.76% -17.22%  -6.54% -13.52%   0   0 22.4% external/pt-long-mixed
+hold-eval           batch    6   18  -9.07% -14.28%  -8.96% -15.00%  -8.93% -14.92%   1   0 22.9% external/ro-long-mixed
+language-b          batch   18   72  -7.33% -14.52% -14.02% -35.92% -10.75% -28.54%   6   0 22.4% external/hy-long-rank0n192
+language-s          single  18   72  -7.22%  -7.29% -15.56% -14.74% -13.11% -12.46%  10   0 23.4% external/uk-long-rank0n192
+natural-cjk         single  54  216  -6.13%  -9.23% -18.00% -31.81% -12.90% -24.66%  12   2 16.2% external/ko-long-head2048
+natural-other       single  90  360 -10.25% -14.43% -20.75% -36.44% -16.21% -29.35%  27   1  9.0% external/ar-long-head2048
+novel-hold-s        single  63  252 -15.44% -16.83% -22.53% -26.42% -15.78% -18.67%  21   0  8.3% external/ro-long-case512
+ranges              single 330  330 -45.25% -47.73% -60.99% -65.08% -61.32% -65.31% 131  12  2.2% external/de-4096-case512
+  320               single  66   66  -0.50%  -1.12%  -0.38%  -1.00%  -0.32%  -0.86%   0   0  9.6% external/es-320-case512
+    tail            single  16   16  +0.54%  +0.79%  +0.81%  +0.62%  +0.83%  +0.71%   0   0 12.5% external/he-320-tail2048
+    head            single  16   16  +0.02%  -0.88%  +0.76%  -0.82%  +0.87%  -0.95%   0   0 15.5% external/he-320-head2048
+    case            single  22   22  -1.31%  -1.83%  -1.09%  -1.07%  -1.03%  -0.89%   0   0 18.5% external/es-320-case512
+    topics          single   6    6  -1.64%  -2.36%  -1.70%  -2.16%  -1.74%  -1.74%   0   0 25.8% external/de-320-topics
+    choices         single   6    6  -0.54%  -2.90%  -0.58%  -3.15%  -0.60%  -2.75%   0   0 23.7% external/de-320-choices
+  640               single  66   66  -0.10%  +0.16%  -0.86%  +0.14%  -1.01%  +0.16%   0   0  4.7% external/ar-640-head2048
+    tail            single  16   16  +1.34%  +1.72%  +0.83%  +1.18%  +0.87%  +1.22%   0   0 13.9% external/he-640-tail2048
+    head            single  16   16  -0.24%  -1.43%  -0.48%  -1.61%  -0.60%  -1.86%   0   0 16.2% external/ar-640-head2048
+    case            single  22   22  -0.39%  +1.22%  -1.35%  +1.37%  -1.60%  +1.57%   0   0  9.4% external/de-640-case512
+    topics          single   6    6  -0.94%  -1.52%  -1.72%  -2.19%  -2.03%  -2.63%   0   0 36.9% external/de-640-topics
+    choices         single   6    6  -1.58%  -1.77%  -1.73%  -1.92%  -1.84%  -2.03%   0   0 20.6% external/de-640-choices
+  1280              single  66   66 -54.59% -57.39% -61.40% -65.66% -61.97% -66.02%  42   7  5.5% external/de-1280-case512
+    tail            single  16   16  -1.16%  -1.12%  -8.11%  -8.48%  -8.86%  -9.33%   5   7 15.5% external/ru-1280-tail2048
+    head            single  16   16 -66.84% -69.54% -71.18% -74.47% -72.91% -76.13%  15   0 14.8% external/ar-1280-head2048
+    case            single  22   22 -78.88% -81.48% -79.04% -81.95% -78.47% -81.22%  22   0 10.9% external/de-1280-case512
+    topics          single   6    6  +1.42%  +1.80%  +7.53%  +7.53%  +8.36%  +8.36%   0   0 60.6% external/de-1280-topics
+    choices         single   6    6  -2.25%  -1.70%  -3.31%  -2.94%  -3.15%  -2.92%   0   0 39.2% external/de-1280-choices
+  2560              single  66   66 -65.62% -68.14% -67.36% -70.88% -67.87% -71.36%  44   3  5.9% external/ar-2560-head2048
+    tail            single  16   16 -18.91% -20.01% -18.20% -19.41% -16.64% -17.62%   6   3 22.0% external/ru-2560-tail2048
+    head            single  16   16 -74.60% -76.48% -73.93% -76.03% -74.48% -76.67%  16   0 20.6% external/ar-2560-head2048
+    case            single  22   22 -86.99% -88.96% -86.67% -88.72% -86.80% -88.81%  22   0 11.4% external/de-2560-case512
+    topics          single   6    6  -2.86%  -4.20%  -4.02%  -4.83%  -4.73%  -5.36%   0   0 37.8% external/de-2560-topics
+    choices         single   6    6  -2.23%  -0.45%  -2.63%  -1.37%  -2.68%  -1.91%   0   0 35.0% external/de-2560-choices
+  4096              single  66   66 -68.29% -70.99% -68.58% -72.45% -68.59% -72.38%  45   2  4.9% external/de-4096-case512
+    tail            single  16   16 -23.20% -23.71% -31.24% -33.33% -32.37% -34.71%   7   2 14.1% external/ar-4096-tail2048
+    head            single  16   16 -80.90% -83.14% -76.99% -79.93% -76.41% -79.32%  16   0 13.3% external/ar-4096-head2048
+    case            single  22   22 -87.00% -89.04% -84.93% -87.22% -84.35% -86.67%  22   0 10.6% external/de-4096-case512
+    topics          single   6    6  -2.24%  -1.47%  -4.00%  -3.26%  -3.94%  -3.62%   0   0 42.8% external/de-4096-topics
+    choices         single   6    6  -1.38%  -2.39%  -2.29%  -2.75%  -2.57%  -2.69%   0   0 36.8% external/de-4096-choices
+rules-eval          single  72  288  -0.77%  -0.65%  -1.93%  -2.43%  -1.45%  -1.67%   7   2 10.5% external/de-long-choices
+scale-find          single  64   64 -44.54% -61.77% -40.81% -62.34% -39.45% -61.08%  40   0  4.5% external/uk-1536-distributed
+scale-ids           single  64   64 -23.53% -24.64% -24.01% -25.39% -24.86% -26.17%  39   5  4.5% external/uk-1536-distributed
+scale-others        single  64  192 -21.12% -33.97% -23.63% -42.17% -24.65% -44.31%  61   3  4.3% external/hy-1536-popular
+scale-retest        single  64   64 -43.88% -45.57% -40.28% -42.48% -38.44% -40.46%  47   1  4.6% external/uk-1536-distributed
+separate            single  92   92 -73.82% -82.22% -77.34% -88.53% -72.27% -85.23%  58   0  4.5% external/ka-5120-pairs
+separate-check      single  23   69  +0.80%  +0.69%  -0.14%  -0.16%  -0.43%  -0.42%   0   0 15.2% external/ur-5120-blended
+solo-s              single  36   72  -0.32%  +0.75%  -1.85%  +4.41%  -1.48%  +2.82%   1   0 18.5% external/en-long-choices
+veto-check          single  36   72 -15.28% -20.73% -27.22% -46.35% -20.73% -37.92%   7   1 10.8% external/sv-long-choice

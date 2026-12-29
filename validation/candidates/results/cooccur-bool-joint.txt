@@ -1,0 +1,34 @@
+up cooccur-bool +32.13% +33.23% external/ka-5120-counts/is_match
+up cooccur-bool +43.69% +43.80% external/ur-1536-counts/is_match
+up cooccur-bool +68.09% +70.93% external/fa-1536-counts/is_match
+up cooccur-bool +43.73% +47.47% external/ka-1536-counts/is_match
+up cooccur-bool +57.87% +58.01% external/fa-480-pairs/is_match
+up cooccur-bool +48.89% +49.80% external/ur-1536-pairs/is_match
+up cooccur-bool +18.91% +19.81% external/ur-480-counts/is_match
+up cooccur-bool +55.35% +56.27% external/ta-1536-counts/is_match
+up cooccur-bool +23.88% +24.69% external/uk-480-counts/is_match
+up cooccur-bool +33.44% +32.59% external/ur-5120-pairs/is_match
+up cooccur-bool +116.80% +125.67% external/ta-5120-counts/is_match
+up cooccur-bool +16.37% +16.39% external/fa-5120-counts/is_match
+up cooccur-bool +69.35% +70.76% external/ka-1536-pairs/is_match
+up cooccur-bool +28.51% +28.57% external/bg-480-counts/is_match
+up cooccur-bool +32.87% +29.52% external/fa-5120-pairs/is_match
+up cooccur-bool +58.46% +58.60% external/ka-480-counts/is_match
+up cooccur-bool +50.37% +51.18% external/mr-480-counts/is_match
+up cooccur-bool +8.86% +8.74% external/mr-1536-pairs/is_match
+up cooccur-bool +36.66% +37.10% external/ur-5120-counts/is_match
+up cooccur-bool +90.12% +102.65% external/mr-1536-counts/is_match
+up cooccur-bool +93.12% +94.02% external/fa-480-counts/is_match
+up cooccur-bool +61.48% +61.76% external/fa-1536-pairs/is_match
+up cooccur-bool +20.63% +20.64% external/bg-480-pairs/is_match
+up cooccur-bool +37.18% +37.45% external/ur-480-pairs/is_match
+
+cooccur-bool                     fix APIs      CPU     wall  low high
+single                            69   69   +6.95%   +7.18%   13   24
+single family counts              23   23  +30.43%  +31.29%    0   15
+single family except              23   23  -12.96%  -12.84%    9    0
+single family pairs               23   23   +7.76%   +7.59%    4    9
+single is_match                   69   69   +6.95%   +7.18%   13   24
+single length 1536                24   24  +10.72%  +11.25%    4    9
+single length 480                 24   24   +6.36%   +6.29%    4    9
+single length 5120                21   21   +3.45%   +3.70%    5    6

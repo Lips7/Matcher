@@ -1,0 +1,9 @@
+
+fresh-eval-first                 fix APIs      CPU     wall  low high
+single                            18   18   +0.45%   +0.34%    0    0
+single family mixed                9    9   +0.68%   +0.66%    0    0
+single family mixed-small          9    9   +0.22%   +0.03%    0    0
+single find                       18   18   +0.45%   +0.34%    0    0
+single length long                 6    6   -0.17%   -0.14%    0    0
+single length medium               6    6   +1.21%   +0.99%    0    0
+single length short                6    6   +0.31%   +0.19%    0    0

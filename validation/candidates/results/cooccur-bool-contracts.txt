@@ -1,0 +1,12 @@
+up cooccur-bool +24.56% +24.59% external/bg-480-counts/is_match
+up cooccur-bool +22.71% +22.75% external/bg-480-pairs/is_match
+
+cooccur-bool                     fix APIs      CPU     wall  low high
+single                            69   69  -29.81%  -30.17%   23    2
+single family counts              23   23   +2.32%   +3.98%    0    1
+single family except              23   23  -66.16%  -67.12%   23    0
+single family pairs               23   23   -0.12%   -0.39%    0    1
+single is_match                   69   69  -29.81%  -30.17%   23    2
+single length 1536                24   24  -30.62%  -31.35%    8    0
+single length 480                 24   24  -26.41%  -26.75%    8    2
+single length 5120                21   21  -32.61%  -32.57%    7    0

@@ -1,0 +1,13 @@
+up cooccur-list +5.89% +5.91% external/ur-1536-pairs/match_ids_into
+up cooccur-list +14.55% +13.70% external/ur-1536-except/match_ids_into
+
+cooccur-list                     fix APIs      CPU     wall  low high
+single                            69  138  -24.32%  -24.47%  126    2
+single family counts              23   46  -21.44%  -21.46%   42    0
+single family except              23   46  -24.32%  -24.64%   42    1
+single family pairs               23   46  -27.10%  -27.20%   42    1
+single find_all_into              69   69  -27.74%  -27.81%   68    0
+single length 1536                24   48  -23.30%  -23.62%   42    2
+single length 480                 24   48  -26.79%  -26.87%   44    0
+single length 5120                21   42  -22.59%  -22.61%   40    0
+single match_ids_into             69   69  -20.74%  -20.97%   58    2

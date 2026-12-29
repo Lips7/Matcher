@@ -1,0 +1,13 @@
+up veto-check +32.91% +75.99% external/pt-medium-choice/match_ids_into
+
+veto-check                       fix APIs      CPU     wall  low high
+single                            36   72  -15.28%  -20.73%    7    1
+single family choice               9   18  -26.88%  -35.55%    3    1
+single family guards               9   18  -26.71%  -36.87%    3    0
+single family repeat               9   18   +1.21%   +2.44%    0    0
+single family tail                 9   18   -5.03%   -5.27%    1    0
+single find                       36   36  -28.89%  -38.71%    7    0
+single length long                12   24  -39.95%  -52.15%    7    0
+single length medium              12   24   +1.23%   +3.08%    0    1
+single length short               12   24   +0.02%   +0.98%    0    0
+single match_ids_into             36   36   +0.93%   +2.53%    0    1

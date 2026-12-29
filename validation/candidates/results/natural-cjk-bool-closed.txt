@@ -1,0 +1,13 @@
+
+natural-cjk-bool                 fix APIs      CPU     wall  low high
+single                            54   54   -1.90%   -1.91%    9    0
+single family head128              9    9   -0.41%   -0.39%    1    0
+single family head2048             9    9   -1.46%   -1.48%    2    0
+single family head512              9    9   -0.63%   -0.62%    1    0
+single family tail128              9    9   -1.78%   -1.69%    0    0
+single family tail2048             9    9   -5.17%   -5.12%    3    0
+single family tail512              9    9   -1.87%   -2.10%    2    0
+single is_match                   54   54   -1.90%   -1.91%    9    0
+single length long                18   18   -1.55%   -1.55%    4    0
+single length medium              18   18   -1.95%   -1.91%    3    0
+single length short               18   18   -2.19%   -2.27%    2    0

@@ -1,0 +1,11 @@
+
+cooccur-list                     fix APIs      CPU     wall  low high
+single                            69  138  -23.98%  -24.30%  122    0
+single family counts              23   46  -21.97%  -22.08%   41    0
+single family except              23   46  -24.97%  -25.10%   40    0
+single family pairs               23   46  -24.96%  -25.67%   41    0
+single find_all_into              69   69  -27.24%  -27.36%   66    0
+single length 1536                24   48  -23.86%  -24.19%   41    0
+single length 480                 24   48  -26.05%  -26.57%   42    0
+single length 5120                21   42  -21.68%  -21.75%   39    0
+single match_ids_into             69   69  -20.57%  -21.11%   56    0

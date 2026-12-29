@@ -1,0 +1,15 @@
+up natural-cjk-first +11.01% +11.03% external/zh-long-tail128/find
+up natural-cjk-first +9.82% +9.88% external/ko-long-tail128/find
+
+natural-cjk-first                fix APIs      CPU     wall  low high
+single                            54   54  -17.26%  -17.29%   14    2
+single family head128              9    9  -17.41%  -17.32%    3    0
+single family head2048             9    9  -40.54%  -40.64%    4    0
+single family head512              9    9  -31.11%  -31.19%    3    0
+single family tail128              9    9   +2.56%   +2.48%    0    2
+single family tail2048             9    9   -7.75%   -7.81%    4    0
+single family tail512              9    9   +0.27%   +0.34%    0    0
+single find                       54   54  -17.26%  -17.29%   14    2
+single length long                18   18  -42.97%  -43.08%   11    2
+single length medium              18   18   +0.01%   +0.12%    1    0
+single length short               18   18   -0.68%   -0.70%    2    0

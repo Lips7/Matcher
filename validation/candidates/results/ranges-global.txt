@@ -1,0 +1,35 @@
+up ranges +23.84% +23.97% external/ru-320-tail128/find
+up ranges +32.08% +31.96% external/ko-1280-tail128/find
+up ranges +21.23% +22.34% external/ru-1280-tail128/find
+up ranges +22.49% +22.58% external/zh-2560-tail128/find
+up ranges +29.50% +30.41% external/el-320-tail128/find
+up ranges +23.76% +23.93% external/el-2560-tail128/find
+up ranges +32.16% +29.70% external/el-4096-tail128/find
+up ranges +17.52% +17.97% external/ja-1280-tail128/find
+up ranges +15.44% +15.64% external/ja-2560-tail128/find
+up ranges +13.05% +15.95% external/zh-1280-head128/find
+up ranges +13.90% +14.00% external/he-1280-tail128/find
+up ranges +37.96% +34.63% external/el-1280-tail128/find
+up ranges +11.49% +11.45% external/ko-1280-tail2048/find
+up ranges +31.90% +32.22% external/zh-1280-tail2048/find
+up ranges +10.08% +11.95% external/ko-4096-tail128/find
+up ranges +11.23% +11.30% external/el-320-case24/find
+up ranges +33.25% +32.23% external/zh-1280-tail128/find
+up ranges +19.50% +19.28% external/ko-2560-tail128/find
+
+ranges                           fix APIs      CPU     wall  low high
+single                           330  330  -45.10%  -46.30%  138   18
+single family case24              55   55  -63.77%  -64.90%   33    1
+single family case512             55   55  -70.77%  -72.38%   33    0
+single family choices             30   30   -0.01%   -0.08%    0    0
+single family head128             40   40  -54.20%  -55.43%   23    1
+single family head2048            40   40  -58.24%  -59.27%   25    0
+single family tail128             40   40   +6.26%   +6.02%    3   14
+single family tail2048            40   40  -23.47%  -24.20%   21    2
+single family topics              30   30   +0.14%   +0.60%    0    0
+single find                      330  330  -45.10%  -46.30%  138   18
+single length 1280                66   66  -54.39%  -55.38%   43    9
+single length 2560                66   66  -65.70%  -66.94%   45    4
+single length 320                 66   66   +0.32%   +0.08%    2    3
+single length 4096                66   66  -68.27%  -69.85%   48    2
+single length 640                 66   66   +0.14%   +0.29%    0    0

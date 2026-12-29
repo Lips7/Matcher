@@ -1,0 +1,33 @@
+==1710287== Callgrind, a call-graph generating cache profiler
+==1710287== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1710287== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1710287== Command: /workspace/scratch/batchlab/profile-on-polish external/el-long-head128 find --paired
+==1710287== 
+--1710287-- warning: L3 cache found, using its data for the LL simulation.
+--1710287-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1710287-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1710287== For interactive control, run 'callgrind_control -h'.
+==1710287== 
+==1710287== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1710287== Collected : 124289392 31722185 14515428 34260 321780 56458 4530 8510 10879 18406082 1089513 291708 977
+==1710287== 
+==1710287== I   refs:      124,289,392
+==1710287== I1  misses:         34,260
+==1710287== LLi misses:          4,530
+==1710287== I1  miss rate:        0.03%
+==1710287== LLi miss rate:        0.00%
+==1710287== 
+==1710287== D   refs:       46,237,613  (31,722,185 rd + 14,515,428 wr)
+==1710287== D1  misses:        378,238  (   321,780 rd +     56,458 wr)
+==1710287== LLd misses:         19,389  (     8,510 rd +     10,879 wr)
+==1710287== D1  miss rate:         0.8% (       1.0%   +        0.4%  )
+==1710287== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==1710287== 
+==1710287== LL refs:           412,498  (   356,040 rd +     56,458 wr)
+==1710287== LL misses:          23,919  (    13,040 rd +     10,879 wr)
+==1710287== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==1710287== 
+==1710287== Branches:       18,697,790  (18,406,082 cond +    291,708 ind)
+==1710287== Mispredicts:     1,090,490  ( 1,089,513 cond +        977 ind)
+==1710287== Mispred rate:          5.8% (       5.9%     +        0.3%   )
+totals: 124289392 31722185 14515428 34260 321780 56458 4530 8510 10879 18406082 1089513 291708 977

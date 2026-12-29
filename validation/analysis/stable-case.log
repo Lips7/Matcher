@@ -1,0 +1,11 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/next/polish-tests/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 1m 38s
+     Running unittests src/lib.rs (/workspace/scratch/opt-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 3 tests
+test query::evaluate::tests::companion_view_can_still_supply_the_veto ... ok
+test query::evaluate::tests::completed_raw_group_can_settle_a_veto_before_normalization ... ok
+test query::evaluate::tests::stable_spelling_can_finish_a_counted_veto_in_the_raw_scope ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 291 filtered out; finished in 0.01s
+

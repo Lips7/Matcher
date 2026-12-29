@@ -1,0 +1,12 @@
+up cooccur +17.81% +18.51% external/ta-5120-pairs/find
+
+cooccur                          fix APIs      CPU     wall  low high
+single                            92   92  -63.20%  -65.44%   59    1
+single family blended             23   23  -71.15%  -73.77%   16    0
+single family counts              23   23  -65.42%  -66.90%   14    0
+single family except              23   23  -62.93%  -65.40%   16    0
+single family pairs               23   23  -50.41%  -52.53%   13    1
+single find                       92   92  -63.20%  -65.44%   59    1
+single length 1536                32   32  -74.59%  -77.02%   30    0
+single length 480                 32   32   -1.81%   -0.93%    2    0
+single length 5120                28   28  -81.70%  -83.47%   27    1

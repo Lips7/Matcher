@@ -1,0 +1,9 @@
+A/A p90 factors	CPU 1.0692	wall 1.2310
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	92	92	-71.80%	-82.41%	75	0	17
+suite	kind	weight	CPU cost	wall cost	largest CPU share	fixture
+external	single	unit	-73.95%	-86.13%	5.25%	external/hy-5120-except
+external	single	pass	-71.40%	-84.35%	3.84%	external/bg-5120-pairs
+wall/CPU	left p50	left p90	right p50	right p90	disagreement p90
+A/A	1.1007	1.3201	1.0860	1.3042	1.1887
+A/B	1.9992	2.4505	1.0933	1.3189	2.3885

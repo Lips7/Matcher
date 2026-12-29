@@ -1,0 +1,18 @@
+# Final independent review of 2467f682
+
+I reviewed the production diff from df9e0c06 (SHA-256 prefix b37fb9a3) and existing logs without compiling, running benchmarks or editing the checkout. **No remaining wrong-result or unsafe-code blocker found.** The DIACRITIC rejection test briefly contained four backspace bytes. The committed test now uses literal word-boundary escapes.
+
+## Combined evidence and completed raw vetoes
+
+- The new complete-result index requires exactly the raw and NORMALIZE groups, non-erasing normalization and an expression in each scope. The original groups stay available. Stable spellings use ordinary posting rows under the combined plan. Changed spellings retain per-row original keys. With stable keys the normalized stream includes every raw occurrence, and the scanner checks source equality or the equivalent ASCII uppercase exclusion before notifying a raw fact. An expansion fragment cannot have both the raw spelling and the full normalized key.
+- The added dictionary gets joint-plan targets covering all rules even if an original group used local masks or anchors. Fact identity includes scope, guarded alternatives and threshold. A shared veto and positive in one scope may have the same fact. Identically spelled raw and normalized terms keep different facts. Compiling the reverse list before nominee reordering preserves their meanings.
+- The stable combined witness returns to the original dictionaries. The raw group is first. A positive-only early result can return immediately. Otherwise, after a completed raw scan, `matching_indices` checks the pending nominations against every positive and veto, returning a global rule index. If there is no winner, clearing the bitmap, nominations and pending bits is safe because normalized evidence cannot complete a raw rule. A subsequent count starts a fresh term epoch. Local masks and anchors settle their own vetoes. Companion views never qualify for this shortcut. Full ID and position output still visits both scopes.
+- For the earliest result the global source bound remains exclusive across groups. A purely ASCII head when non-ASCII evidence is required declines speculation and leaves the ordinary scanner to inspect the entire input. The early return from `check_starts` is therefore safe even with a late mandatory non-ASCII spelling.
+
+## Remaining coverage and performance
+
+The existing direct raw-veto test uses changed raw spellings. Add a stable-path test with raw ID 17 `foo{2,}~stop` and normalized ID 31 `foo&bar`. Require an empty combined raw-word map and no raw local mask. The count forces the general witness path. On `foofoo` plus padding and `STOP`, the raw scan can return global index zero. On the same head with `stop BAR`, the raw rule fails and the normalized rule must still win after the reset. Reuse scratch across the cases.
+
+The third-stage paired CPU results against on-reports were −71.80% on cooccurrence find, −71.69% on batch_find, −30.44% on the Boolean subset and −44.54% on scale-find. These panels emphasize matches. The Russian medium miss32 find cell cost 24.17% more. Earlier contracts stress results also exposed losses on missing conjunction terms and several late vetoes. Those earlier figures are separate from the polish run.
+
+**Follow-on experiment.** When a veto hit beyond the head excludes the first candidate and every remaining candidate also needs a veto check, fall back before spending up to three more full searches. This preserves the early win for an absent first veto and keeps local exclusions cheap. Compare late blocked vetoes with several allowed vetoes and mixed winners before adopting it. A lone missing required term is a different cost and needs separate evaluation.

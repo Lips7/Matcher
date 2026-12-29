@@ -1,0 +1,23 @@
+    Finished `test` profile [unoptimized] target(s) in 0.03s
+     Running unittests src/lib.rs (/workspace/scratch/opt-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 4 tests
+test query::frontier::tests::long_start_oracle ... Dictionaries 256 admitted 255 remapped 128 barrier 64 raw guards 960
+Rows 16384 matches 14727 attempted 16320 early 6540
+Injected [1486, 1236, 2161, 1550, 2735, 1683, 1537, 1322, 1356, 806, 512, 0] resolved [615, 370, 1051, 505, 1286, 1302, 586, 320, 505, 0, 0, 0]
+ok
+test query::frontier::tests::long_start_oracle_none ... Dictionaries 256 admitted 255 remapped 0 barrier 0 raw guards 960
+Rows 16384 matches 14594 attempted 16320 early 6375
+Injected [1486, 1236, 2161, 1550, 2735, 1683, 1537, 1322, 1356, 806, 512, 0] resolved [610, 407, 1022, 540, 1103, 1299, 558, 303, 533, 0, 0, 0]
+ok
+test query::frontier::tests::long_start_oracle_normalize ... Dictionaries 256 admitted 255 remapped 0 barrier 0 raw guards 960
+Rows 16384 matches 14777 attempted 16320 early 6577
+Injected [1486, 1236, 2161, 1550, 2735, 1683, 1537, 1322, 1356, 806, 512, 0] resolved [539, 342, 1121, 510, 1313, 1315, 606, 329, 502, 0, 0, 0]
+ok
+test query::frontier::tests::long_start_oracle_split ... Dictionaries 256 admitted 256 remapped 256 barrier 64 raw guards 0
+Rows 16384 matches 14312 attempted 16384 early 7639
+Injected [0, 0, 3847, 2945, 3706, 0, 2872, 0, 3014, 0, 0, 0] resolved [0, 0, 2058, 1200, 1981, 0, 1119, 0, 1281, 0, 0, 0]
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 288 filtered out; finished in 20.72s
+

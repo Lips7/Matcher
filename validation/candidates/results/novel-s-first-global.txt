@@ -1,0 +1,11 @@
+up novel-s-first +11.65% +11.98% external/el-short-case24/find
+
+novel-s-first                    fix APIs      CPU     wall  low high
+single                            36   36  -40.29%  -40.47%   12    1
+single family case128             12   12  -41.95%  -42.38%    4    0
+single family case24              12   12  -27.87%  -27.97%    4    1
+single family case512             12   12  -49.15%  -49.17%    4    0
+single find                       36   36  -40.29%  -40.47%   12    1
+single length long                12   12  -78.25%  -78.50%   12    0
+single length medium              12   12   -2.08%   -1.92%    0    0
+single length short               12   12   -0.02%   +0.02%    0    1

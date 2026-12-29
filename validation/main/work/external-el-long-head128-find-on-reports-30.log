@@ -1,0 +1,33 @@
+==1709120== Callgrind, a call-graph generating cache profiler
+==1709120== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1709120== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1709120== Command: /workspace/scratch/batchlab/profile-on-reports external/el-long-head128 find --paired
+==1709120== 
+--1709120-- warning: L3 cache found, using its data for the LL simulation.
+--1709120-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1709120-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1709120== For interactive control, run 'callgrind_control -h'.
+==1709120== 
+==1709120== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1709120== Collected : 234689623 72443233 27053642 45203 1045012 206368 4388 8501 10784 33563421 2196035 418992 783
+==1709120== 
+==1709120== I   refs:      234,689,623
+==1709120== I1  misses:         45,203
+==1709120== LLi misses:          4,388
+==1709120== I1  miss rate:        0.02%
+==1709120== LLi miss rate:        0.00%
+==1709120== 
+==1709120== D   refs:       99,496,875  (72,443,233 rd + 27,053,642 wr)
+==1709120== D1  misses:      1,251,380  ( 1,045,012 rd +    206,368 wr)
+==1709120== LLd misses:         19,285  (     8,501 rd +     10,784 wr)
+==1709120== D1  miss rate:         1.3% (       1.4%   +        0.8%  )
+==1709120== LLd miss rate:         0.0% (       0.0%   +        0.0%  )
+==1709120== 
+==1709120== LL refs:         1,296,583  ( 1,090,215 rd +    206,368 wr)
+==1709120== LL misses:          23,673  (    12,889 rd +     10,784 wr)
+==1709120== LL miss rate:          0.0% (       0.0%   +        0.0%  )
+==1709120== 
+==1709120== Branches:       33,982,413  (33,563,421 cond +    418,992 ind)
+==1709120== Mispredicts:     2,196,818  ( 2,196,035 cond +        783 ind)
+==1709120== Mispred rate:          6.5% (       6.5%     +        0.2%   )
+totals: 234689623 72443233 27053642 45203 1045012 206368 4388 8501 10784 33563421 2196035 418992 783

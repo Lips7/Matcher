@@ -1,0 +1,12 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/next/global-tests/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 46.41s
+     Running unittests src/lib.rs (/workspace/scratch/opt-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test query::frontier::tests::long_start_oracle_split ... Dictionaries 256 admitted 256 remapped 0 barrier 0 raw guards 0
+Rows 16384 matches 14312 attempted 16384 early 7613
+Injected [0, 0, 3847, 2945, 3706, 0, 2872, 0, 3014, 0, 0, 0] resolved [0, 0, 2044, 1198, 1978, 0, 1115, 0, 1278, 0, 0, 0]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 288 filtered out; finished in 18.50s
+

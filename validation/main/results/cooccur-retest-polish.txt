@@ -1,0 +1,13 @@
+up cooccur-retest +13.67% +13.97% external/uk-480-counts/is_match
+up cooccur-retest +22.45% +22.44% external/bg-480-counts/is_match
+up cooccur-retest +20.10% +20.16% external/bg-480-pairs/is_match
+
+cooccur-retest                   fix APIs      CPU     wall  low high
+single                            69   69  -30.91%  -30.76%   24    3
+single family counts              23   23   +0.52%   +0.58%    0    2
+single family except              23   23  -66.73%  -66.60%   23    0
+single family pairs               23   23   -1.39%   -1.21%    1    1
+single is_match                   69   69  -30.91%  -30.76%   24    3
+single length 1536                24   24  -33.42%  -33.25%    9    0
+single length 480                 24   24  -27.27%  -26.92%    8    3
+single length 5120                21   21  -32.05%  -32.12%    7    0

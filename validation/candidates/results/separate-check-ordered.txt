@@ -1,0 +1,15 @@
+up separate-check +4.29% +4.40% external/fa-5120-blended/match_ids_into
+up separate-check +5.70% +5.87% external/fa-480-blended/match_ids_into
+up separate-check +5.28% +5.17% external/bg-480-blended/is_match
+up separate-check +4.77% +4.84% external/uk-5120-blended/is_match
+up separate-check +5.00% +5.44% external/fa-480-blended/find_all_into
+
+separate-check                   fix APIs      CPU     wall  low high
+single                            23   69   +0.97%   +1.04%    1    5
+single family blended             23   69   +0.97%   +1.04%    1    5
+single find_all_into              23   23   -0.15%   -0.05%    1    1
+single is_match                   23   23   +1.90%   +1.97%    0    2
+single length 1536                 8   24   +0.81%   +0.83%    0    0
+single length 480                  8   24   +1.64%   +1.77%    0    3
+single length 5120                 7   21   +0.39%   +0.46%    1    2
+single match_ids_into             23   23   +1.17%   +1.21%    0    2

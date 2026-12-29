@@ -1,0 +1,10 @@
+
+novel-s-bool                     fix APIs      CPU     wall  low high
+single                            36   36   +0.05%   -0.17%    0    0
+single family case128             12   12   -1.88%   -1.01%    0    0
+single family case24              12   12   +1.28%   +0.87%    0    0
+single family case512             12   12   +0.78%   -0.34%    0    0
+single is_match                   36   36   +0.05%   -0.17%    0    0
+single length long                12   12   -0.68%   -1.89%    0    0
+single length medium              12   12   +0.85%   +1.29%    0    0
+single length short               12   12   -0.01%   +0.13%    0    0

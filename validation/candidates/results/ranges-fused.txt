@@ -1,0 +1,34 @@
+up ranges +24.79% +24.40% external/ko-1280-tail128/find
+up ranges +19.80% +19.88% external/ru-1280-tail128/find
+up ranges +16.39% +16.42% external/zh-2560-tail128/find
+up ranges +18.94% +20.11% external/el-2560-tail128/find
+up ranges +31.00% +31.13% external/el-4096-tail128/find
+up ranges +16.58% +17.18% external/ja-1280-tail128/find
+up ranges +6.62% +6.88% external/ja-2560-tail128/find
+up ranges +19.40% +19.32% external/el-1280-tail2048/find
+up ranges +8.88% +9.02% external/el-4096-tail2048/find
+up ranges +13.57% +11.25% external/he-1280-tail128/find
+up ranges +15.83% +15.88% external/ru-2560-tail2048/find
+up ranges +48.67% +48.77% external/el-1280-tail128/find
+up ranges +20.59% +20.57% external/ko-1280-tail2048/find
+up ranges +11.09% +11.14% external/ru-1280-tail2048/find
+up ranges +14.40% +19.41% external/zh-1280-tail2048/find
+up ranges +29.66% +29.78% external/zh-1280-tail128/find
+up ranges +18.70% +18.70% external/ko-2560-tail128/find
+
+ranges                           fix APIs      CPU     wall  low high
+single                           330  330  -20.15%  -21.28%  126   17
+single family case24              55   55  -42.45%  -45.00%   33    0
+single family case512             55   55  -30.30%  -30.76%   33    0
+single family choices             30   30   +0.05%   +0.07%    0    0
+single family head128             40   40  -25.32%  -27.53%   21    0
+single family head2048            40   40  -21.33%  -22.43%   22    0
+single family tail128             40   40   +4.65%   +4.81%    2   11
+single family tail2048            40   40  -10.27%  -10.65%   15    6
+single family topics              30   30   -0.76%   -0.67%    0    0
+single find                      330  330  -20.15%  -21.28%  126   17
+single length 1280                66   66  -21.28%  -23.70%   38   10
+single length 2560                66   66  -35.25%  -35.87%   42    5
+single length 320                 66   66   -0.75%   -0.62%    2    0
+single length 4096                66   66  -35.77%  -37.81%   43    2
+single length 640                 66   66   -0.10%   -0.01%    1    0

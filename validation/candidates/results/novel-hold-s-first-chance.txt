@@ -1,0 +1,13 @@
+up novel-hold-s-first +13.62% +13.77% external/sv-short-case512/find
+up novel-hold-s-first +15.00% +17.68% external/it-short-case128/find
+up novel-hold-s-first +8.83% +8.99% external/pt-medium-case512/find
+
+novel-hold-s-first               fix APIs      CPU     wall  low high
+single                            63   63  -46.17%  -48.76%   21    3
+single family case128             21   21  -45.12%  -47.80%    7    1
+single family case24              21   21  -42.35%  -44.26%    7    0
+single family case512             21   21  -50.69%  -53.75%    7    2
+single find                       63   63  -46.17%  -48.76%   21    3
+single length long                21   21  -84.98%  -87.02%   21    0
+single length medium              21   21   +1.91%   +1.89%    0    1
+single length short               21   21   +1.93%   +1.78%    0    2

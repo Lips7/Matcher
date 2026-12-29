@@ -1,0 +1,15 @@
+up cooccur +11.22% +11.11% external/ta-5120-except/find
+up cooccur +12.50% +11.27% external/ta-480-blended/find
+up cooccur +12.65% +12.71% external/ur-1536-pairs/find
+up cooccur +12.14% +12.77% external/ta-1536-counts/find
+
+cooccur                          fix APIs      CPU     wall  low high
+single                            92   92  -26.02%  -27.93%   16    4
+single family blended             23   23  -70.39%  -73.00%   16    1
+single family counts              23   23   +0.03%   -0.80%    0    1
+single family except              23   23   +0.52%   +0.36%    0    1
+single family pairs               23   23   +0.62%   +0.38%    0    1
+single find                       92   92  -26.02%  -27.93%   16    4
+single length 1536                32   32  -32.95%  -35.71%    8    2
+single length 480                 32   32   +0.87%   +0.59%    1    1
+single length 5120                28   28  -41.91%  -43.89%    7    1

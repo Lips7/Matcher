@@ -1,0 +1,12 @@
+up cooccur +13.18% +13.43% external/ur-480-except/find
+
+cooccur                          fix APIs      CPU     wall  low high
+single                            92   92  -15.34%  -19.59%   16    1
+single family blended             23   23  -47.65%  -57.54%   15    0
+single family counts              23   23   -1.65%   +0.31%    0    0
+single family except              23   23   -0.05%   -2.29%    1    1
+single family pairs               23   23   -0.20%   +0.47%    0    0
+single find                       92   92  -15.34%  -19.59%   16    1
+single length 1536                32   32  -20.79%  -26.15%    8    0
+single length 480                 32   32   -0.18%   -0.47%    1    1
+single length 5120                28   28  -24.34%  -30.54%    7    0

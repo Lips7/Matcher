@@ -1,0 +1,12 @@
+up rules-eval-bool +5.57% +5.71% external/de-medium-exceptions/is_match
+
+rules-eval-bool                  fix APIs      CPU     wall  low high
+single                            72   72   +0.22%   +0.22%    0    1
+single family choices             18   18   -0.74%   -0.74%    0    0
+single family exceptions          18   18   +0.50%   +0.48%    0    1
+single family localized           18   18   +0.83%   +0.80%    0    0
+single family topics              18   18   +0.29%   +0.33%    0    0
+single is_match                   72   72   +0.22%   +0.22%    0    1
+single length long                24   24   +0.57%   +0.59%    0    0
+single length medium              24   24   -0.09%   -0.12%    0    1
+single length short               24   24   +0.18%   +0.18%    0    0

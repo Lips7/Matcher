@@ -1,0 +1,14 @@
+up natural-other-bool +5.04% +7.26% external/he-medium-head128/is_match
+
+natural-other-bool               fix APIs      CPU     wall  low high
+single                            90   90   -3.87%   -3.88%   11    1
+single family head128             15   15   -0.51%   -0.35%    1    1
+single family head2048            15   15   +0.18%   -0.01%    0    0
+single family head512             15   15   +0.55%   +0.73%    0    0
+single family tail128             15   15  -10.94%  -11.00%    5    0
+single family tail2048            15   15   -4.56%   -4.59%    2    0
+single family tail512             15   15   -7.37%   -7.47%    3    0
+single is_match                   90   90   -3.87%   -3.88%   11    1
+single length long                30   30   -6.95%   -7.11%    5    0
+single length medium              30   30   -3.49%   -3.41%    4    1
+single length short               30   30   -1.09%   -1.03%    2    0

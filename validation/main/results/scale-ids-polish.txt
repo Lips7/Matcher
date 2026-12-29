@@ -1,0 +1,15 @@
+up scale-ids +9.91% +9.97% external/hy-1536-moderate/match_ids_into
+up scale-ids +26.37% +26.56% external/ur-1536-moderate/match_ids_into
+up scale-ids +11.82% +11.98% external/hy-1536-small/match_ids_into
+up scale-ids +28.74% +28.51% external/ur-480-moderate/match_ids_into
+up scale-ids +7.24% +7.79% external/mr-480-moderate/match_ids_into
+
+scale-ids                        fix APIs      CPU     wall  low high
+single                            64   64  -23.53%  -24.64%   39    5
+single family distributed         16   16  -49.19%  -50.77%   16    0
+single family moderate            16   16  -11.18%  -12.03%   10    4
+single family popular             16   16   +1.26%   +0.92%    0    0
+single family small               16   16  -25.18%  -26.20%   13    1
+single length 1536                32   32  -23.79%  -25.40%   20    3
+single length 480                 32   32  -23.27%  -23.87%   19    2
+single match_ids_into             64   64  -23.53%  -24.64%   39    5

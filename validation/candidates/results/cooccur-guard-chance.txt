@@ -1,0 +1,12 @@
+up cooccur-guard +9.53% +9.52% external/uk-1536-blended/match_ids_into
+up cooccur-guard +6.29% +9.25% external/hy-5120-blended/is_match
+
+cooccur-guard                    fix APIs      CPU     wall  low high
+single                            23   69   +0.74%   +0.32%    0    2
+single family blended             23   69   +0.74%   +0.32%    0    2
+single find_all_into              23   23   +0.74%   -0.58%    0    0
+single is_match                   23   23   +0.23%   -0.23%    0    1
+single length 1536                 8   24   +0.75%   +1.27%    0    1
+single length 480                  8   24   +0.55%   -0.91%    0    0
+single length 5120                 7   21   +0.93%   +0.67%    0    1
+single match_ids_into             23   23   +1.25%   +1.80%    0    1

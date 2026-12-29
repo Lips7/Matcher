@@ -1,0 +1,13 @@
+up separate +14.42% +14.77% external/hy-480-blended/find
+up separate +13.83% +81.88% external/ta-1536-pairs/find
+
+separate                         fix APIs      CPU     wall  low high
+single                            92   92  -73.39%  -82.32%   62    2
+single family blended             23   23  -78.86%  -86.96%   16    1
+single family counts              23   23  -76.15%  -84.70%   16    0
+single family except              23   23  -74.73%  -83.00%   16    0
+single family pairs               23   23  -60.67%  -71.19%   14    1
+single find                       92   92  -73.39%  -82.32%   62    2
+single length 1536                32   32  -82.81%  -91.08%   31    1
+single length 480                 32   32   -0.34%   +1.33%    4    1
+single length 5120                28   28  -90.31%  -94.74%   27    0

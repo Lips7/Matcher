@@ -1,0 +1,47 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/next/ordered-tests/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 24.74s
+     Running unittests src/lib.rs (/workspace/scratch/opt-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 39 tests
+test query::batch::tests::a_cluster_of_early_hits_at_either_end_keeps_the_batch_scan ... ok
+test query::batch::tests::a_failed_guard_can_match_after_an_unrelated_shared_term_saturates ... ok
+test query::batch::tests::batch_find_resolves_earlier_starts_and_shorter_ties_across_refills ... ok
+test query::batch::tests::batch_proofs_preserve_early_direct_hits ... ok
+test query::batch::tests::batch_proofs_respect_document_local_counts_guards_and_vetoes ... ok
+test query::batch::tests::batch_shared_counts_use_the_largest_threshold ... ok
+test query::batch::tests::batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes ... ok
+test query::batch::tests::find_preserves_native_first_match_and_fallback ... ok
+test query::batch::tests::interleaved_prefix_and_vector_suffix_share_every_crossing_start ... ok
+test query::batch::tests::joined_proofs_keep_ascii_negatives_local_to_the_document ... ok
+test query::batch::tests::non_ascii_starts_skip_only_the_prefix_of_each_document ... ok
+test query::batch::tests::pair_windows_choose_rows_only_for_vector_sized_sparse_samples ... ok
+test query::batch::tests::saved_batch_state_preserves_crossing_terms_and_counts ... ok
+test query::batch::tests::suffix_begins_inside_a_scalar_before_a_crossing_hit ... ok
+test query::evaluate::tests::companion_view_can_still_supply_the_veto ... ok
+test query::evaluate::tests::completed_raw_group_can_settle_a_veto_before_normalization ... ok
+test query::frontier::tests::competing_starts_preserve_ties_and_unknown_owners ... ok
+test query::frontier::tests::earliest_positive_may_need_a_late_check_or_an_overlap ... ok
+test query::frontier::tests::expansion_ties_keep_both_views_and_the_first_alternative_end ... ok
+test query::frontier::tests::ignored_ascii_edits_keep_repeated_term_offsets_at_a_changed_tail ... ok
+test query::frontier::tests::late_longer_matches_and_projection_cuts_do_not_escape ... ok
+test query::frontier::tests::long_start_oracle ... ignored
+test query::frontier::tests::long_start_oracle_none ... ignored
+test query::frontier::tests::long_start_oracle_normalize ... ignored
+test query::literals::witness::tests::literal_prefix_miss_keeps_crossing_matches ... ok
+test query::literals::witness::tests::shared_literal_plan_requires_one_common_first_stage ... ok
+test query::scratch::seen_tests::generation_wrap_clears_words_outside_the_current_dictionary ... ok
+test query::scratch::seen_tests::promotion_and_lane_reuse_preserve_distinct_ids ... ok
+test query::scratch::slots_tests::transitions_reset_only_touched_values ... ok
+test query::scratch::tests::a_displaced_witness_survives_in_the_final_nominations ... ok
+test query::scratch::tests::deletion_cuts_exclude_both_endpoints_and_follow_ordered_ends ... ok
+test query::scratch::tests::first_joined_proof_preserves_vetoes_expansions_and_ties ... ok
+test query::scratch::tests::growing_bitmap_preserves_prior_words_and_expires_absent_words ... ok
+test query::scratch::tests::joined_prefix_scans_keep_both_scopes_and_resolve_late_vetoes ... ok
+test query::scratch::tests::largest_occurrence_threshold_saturates_without_wrapping ... ok
+test query::scratch::tests::last_fact_can_finish_a_witness_but_never_bypass_a_veto ... ok
+test query::scratch::tests::literal_tiles_keep_the_first_hit_across_empty_views_and_scalar_expansions ... ok
+test query::scratch::tests::raw_expression_queries_reuse_scratch_across_proofs_and_vetoes ... ok
+test query::scratch::tests::shared_counts_expire_on_view_epoch_wrap ... ok
+
+test result: ok. 36 passed; 0 failed; 3 ignored; 0 measured; 249 filtered out; finished in 0.71s
+

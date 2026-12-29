@@ -1,0 +1,15 @@
+up cooccur-b +10.77% +11.07% external/fa-480-counts/batch_find
+up cooccur-b +22.75% +22.55% external/ta-5120-pairs/batch_find
+up cooccur-b +11.32% +11.17% external/ta-1536-pairs/batch_find
+up cooccur-b +8.79% +8.77% external/ta-480-except/batch_find
+
+cooccur-b                        fix APIs      CPU     wall  low high
+batch                             92   92  -63.47%  -65.32%   61    4
+batch batch_find                  92   92  -63.47%  -65.32%   61    4
+batch family blended              23   23  -71.82%  -73.97%   16    0
+batch family counts               23   23  -65.83%  -67.92%   16    1
+batch family except               23   23  -62.52%  -64.09%   16    1
+batch family pairs                23   23  -50.63%  -51.77%   13    2
+batch length 1536                 32   32  -74.88%  -76.86%   30    1
+batch length 480                  32   32   -2.72%   -1.84%    4    2
+batch length 5120                 28   28  -81.69%  -83.24%   27    1

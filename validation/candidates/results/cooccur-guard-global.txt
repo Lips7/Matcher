@@ -1,0 +1,14 @@
+up cooccur-guard +5.34% +52.95% external/ta-1536-blended/find_all_into
+up cooccur-guard +14.64% +13.45% external/bg-480-blended/find_all_into
+up cooccur-guard +6.51% +7.25% external/bg-5120-blended/find_all_into
+up cooccur-guard +6.41% +29.96% external/ta-5120-blended/is_match
+
+cooccur-guard                    fix APIs      CPU     wall  low high
+single                            23   69   +1.43%   +3.41%    0    4
+single family blended             23   69   +1.43%   +3.41%    0    4
+single find_all_into              23   23   +1.88%   +3.45%    0    3
+single is_match                   23   23   +1.64%   +2.81%    0    1
+single length 1536                 8   24   +0.60%   +2.63%    0    1
+single length 480                  8   24   +0.95%   +1.47%    0    1
+single length 5120                 7   21   +2.95%   +6.60%    0    2
+single match_ids_into             23   23   +0.78%   +3.98%    0    0

@@ -1,0 +1,11 @@
+up novel-hold-s-first +6.69% +6.72% external/nl-short-case128/find
+
+novel-hold-s-first               fix APIs      CPU     wall  low high
+single                            63   63  -47.44%  -47.39%   22    1
+single family case128             21   21  -47.65%  -47.68%    7    1
+single family case24              21   21  -43.24%  -43.49%    8    0
+single family case512             21   21  -51.15%  -50.73%    7    0
+single find                       63   63  -47.44%  -47.39%   22    1
+single length long                21   21  -85.46%  -85.59%   21    0
+single length medium              21   21   -0.72%   +0.38%    1    0
+single length short               21   21   +0.55%   +0.68%    0    1

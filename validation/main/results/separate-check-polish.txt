@@ -1,0 +1,10 @@
+
+separate-check                   fix APIs      CPU     wall  low high
+single                            23   69   +0.80%   +0.69%    0    0
+single family blended             23   69   +0.80%   +0.69%    0    0
+single find_all_into              23   23   -0.19%   -0.88%    0    0
+single is_match                   23   23   +3.33%   +3.74%    0    0
+single length 1536                 8   24   +0.62%   +0.16%    0    0
+single length 480                  8   24   -0.00%   +0.31%    0    0
+single length 5120                 7   21   +1.94%   +1.75%    0    0
+single match_ids_into             23   23   -0.68%   -0.70%    0    0

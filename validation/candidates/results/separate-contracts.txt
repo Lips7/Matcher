@@ -1,0 +1,12 @@
+up separate +11.79% +12.07% external/ta-1536-pairs/find
+
+separate                         fix APIs      CPU     wall  low high
+single                            92   92  -73.14%  -75.41%   62    1
+single family blended             23   23  -78.53%  -80.71%   16    0
+single family counts              23   23  -76.15%  -78.34%   16    0
+single family except              23   23  -74.42%  -76.95%   16    0
+single family pairs               23   23  -60.24%  -62.04%   14    1
+single find                       92   92  -73.14%  -75.41%   62    1
+single length 1536                32   32  -82.16%  -84.53%   31    1
+single length 480                 32   32   -2.55%   -1.41%    4    0
+single length 5120                28   28  -90.17%  -91.46%   27    0

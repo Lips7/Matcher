@@ -1,0 +1,10 @@
+
+scale-find                       fix APIs      CPU     wall  low high
+single                            64   64  -44.54%  -61.77%   40    0
+single family distributed         16   16  -56.92%  -75.80%   15    0
+single family moderate            16   16  -51.94%  -67.89%   12    0
+single family popular             16   16   -1.96%   -9.18%    0    0
+single family small               16   16  -53.38%  -69.72%   13    0
+single find                       64   64  -44.54%  -61.77%   40    0
+single length 1536                32   32  -53.10%  -69.20%   22    0
+single length 480                 32   32  -34.41%  -52.55%   18    0
