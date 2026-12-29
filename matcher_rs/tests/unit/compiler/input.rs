@@ -931,3 +931,79 @@ fn folded_repetition_keeps_other_scopes_alternatives_and_counts_live() {
         }
     }
 }
+
+#[test]
+fn unguarded_folded_witness_reuses_facts_and_rechecks_changed_spelling() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, "red|blue&alpha")
+        .add_expression(2, P::NORMALIZE, "red|blue&omega")
+        .add_expression(3, P::NORMALIZE, "plain|word~stop")
+        .add_expression(4, P::NONE, "plain|word~deny")
+        .add_expression(5, P::NORMALIZE, "dass|ffi&peak")
+        .add_expression(6, P::NONE, "dass|ffi&raw")
+        .build()
+        .unwrap();
+    let group = m.compiled.joint_fold().unwrap();
+    assert!(group.ascii_folded && group.presence_only);
+    for pad in [
+        0, 64, 124, 241, 246, 248, 250, 252, 253, 254, 255, 256, 512, 4096,
+    ] {
+        for (start, middle, suffix, expected) in [
+            ("red", "alpha", "", Some(1)),
+            ("red", "ALPHA", "", None),
+            ("RED", "alpha", "", None),
+            ("red", "Ｏmega", "", Some(2)),
+            ("Ｏmega", "blue", "", Some(2)),
+            ("peak", "daß", "", Some(5)),
+            ("peak", "ﬃ", "", Some(5)),
+            ("raw", "daß", "", None),
+            ("raw", "ﬃ", "", None),
+            ("plain", "", "deny ＳＴＯＰ", None),
+            ("PLAIN", "", "deny", Some(3)),
+            ("plain", "", "stop DENY", Some(4)),
+            ("plain", "ＳＴＯＰ", "deny", None),
+        ] {
+            let text = format!(
+                "{start}{}{middle}{}{suffix}",
+                " ".repeat(pad),
+                " ".repeat(1024)
+            );
+            assert_eq!(
+                m.find_any(&text),
+                expected,
+                "{pad} {start} {middle} {suffix}"
+            );
+            assert_eq!(m.is_match(&text), expected.is_some());
+            assert_eq!(m.match_ids(&text), expected.into_iter().collect::<Vec<_>>());
+            assert_eq!(m.find(&text).map(|hit| hit.id), expected);
+        }
+    }
+}
+
+#[test]
+fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
+    for n in [1, 2, 31, 63, 64, 65] {
+        let run = "x".repeat(n - 1);
+        let expression = format!("red|blue&{run}a");
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, &expression)
+            .add_expression(2, P::NORMALIZE, &expression)
+            .add_expression(3, P::NONE, "write|take&go")
+            .add_expression(4, P::NORMALIZE, "write|take&go")
+            .build()
+            .unwrap();
+        // The width-65 dictionary uses the ordinary independent plans.
+        if n <= 64 {
+            let group = m.compiled.joint_fold().unwrap();
+            assert!(group.ascii_folded && group.presence_only);
+        }
+        for end in 251..260 {
+            let pad = " ".repeat(end - 3 - run.len());
+            for (last, expected) in [("Ａ", &[2][..]), ("a", &[1, 2]), ("A", &[2]), ("Ｂ", &[])] {
+                let text = format!("red{pad}{run}{last}{}", " ".repeat(768));
+                let hits = checked_positions(&m, &text);
+                assert!(hits.iter().map(|hit| hit.id).eq(expected.iter().copied()));
+            }
+        }
+    }
+}

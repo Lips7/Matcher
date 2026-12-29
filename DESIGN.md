@@ -106,7 +106,15 @@ A witness query can settle a positive rule before projecting the whole
 document. If every rule in a shared scan has a negative condition, the
 compiler rules out early success. Boolean queries then use the same full
 scan as ID queries, skipping partial projections and repeated checks of
-pending rules. For bounded patterns and nondeleting normalization, the scanner
+pending rules.
+
+For unguarded presence tests with ASCII folding, the scanner can consume
+an unchanged prefix directly. It checks raw spelling on demand. The next
+scan overlaps at most one pattern width, rounded to a scalar boundary.
+A repeated fact is harmless here because no subscriber counts occurrences.
+The scanner still needs both sides of a cut when any boundary is guarded.
+
+For bounded patterns and nondeleting normalization, the scanner
 retains the evidence as it advances through successively larger windows.
 It overlaps the source by a crossing pattern and its left neighbor. Each
 window defers hits on its final scalar until the right neighbor is known.

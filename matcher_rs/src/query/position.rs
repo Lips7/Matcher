@@ -129,6 +129,14 @@ impl Compiled {
                 Goal::Witness if !self.joint_early() => Goal::Ids,
                 other => other,
             };
+            if matches!(goal, Goal::Witness)
+                && group.presence_only
+                && group.ascii_folded
+                && crate::views::NORMALIZE_NONEMPTY
+                && group.index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN
+            {
+                return self.folded_presence(group, text, scratch);
+            }
             if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
                 return self.scan_folded::<true>(group, text, scratch, goal);
             }
@@ -144,6 +152,41 @@ impl Compiled {
             return self.joined_views::<false>(group, text, scratch, goal);
         }
         ControlFlow::Continue(false)
+    }
+
+    // Before a non-ASCII normalization key the folded DFA sees all
+    // matches. Unguarded presence has no counts or source offsets to
+    // preserve, so an overlap can repeat a fact without changing its proof.
+    #[inline(never)]
+    fn folded_presence(
+        &self,
+        group: &Group,
+        text: &str,
+        scratch: &mut Scratch,
+    ) -> ControlFlow<usize, bool> {
+        // Bound the work before the first possible early return.
+        let probe = &text[..text.floor_char_boundary(4 * crate::search::MAX_OVERLAP_PATTERN)];
+        let clear = crate::views::folded_parts(probe).map_or(probe, |(prefix, _)| prefix);
+        if !clear.is_empty() {
+            group.index.occurrences(clear, |pattern, span| {
+                for target in &*group.targets[pattern] {
+                    if target.scope != Scope::Raw
+                        || !clear.as_bytes()[span.clone()]
+                            .iter()
+                            .any(u8::is_ascii_uppercase)
+                    {
+                        scratch.ids.notify(self, target.fact, true)?;
+                    }
+                }
+                ControlFlow::Continue(())
+            })?;
+        }
+        if clear.len() == text.len() {
+            return ControlFlow::Continue(true);
+        }
+        let overlap = group.index.max_pattern_len() - 1;
+        let resume = clear.floor_char_boundary(clear.len().saturating_sub(overlap));
+        self.scan_folded::<false>(group, &text[resume..], scratch, Goal::Witness)
     }
 
     // Scalar folds concatenate replacements. Every raw hit therefore
