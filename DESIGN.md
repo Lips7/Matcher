@@ -532,11 +532,13 @@ a self-contained expression DFA. When offsets and boundaries match the
 source, each lane buffers accepting states and end offsets in document
 order. The scanner holds up to 24 ends per row in a 64-row tile. It
 delivers each suffix chain to the ordinary counters and position tracker
-after the scan. No facts have been published when a row overflows, so that
-row can restart on its own. Documents needing projection or at least
+after the scan. On the 24th end the lane retires. The consumer continues
+from the saved DFA state and offset, preserving crossing terms without
+scanning the prefix again. Documents needing projection or at least
 384 bytes keep the individual plans. Independent prefix probes, local
 anchors, direct-majority rules and witness-only calls retain their own
-schedules.
+schedules. Groups with shared-term saturation keep that shortcut, as
+do ID queries that can resolve a small rule mask early.
 
 For dictionaries with vectorized window filters, the planner samples one
 row in each half of a batch. If both can use the vector scanner and their

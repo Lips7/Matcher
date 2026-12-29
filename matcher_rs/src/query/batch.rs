@@ -83,6 +83,8 @@ impl Compiled {
         })?;
         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
             || group.quads.is_some()
+            // Keep saturation of shared high-fanout spellings.
+            || !group.limits.is_empty()
         {
             return None;
         }
@@ -109,12 +111,13 @@ impl Compiled {
         let (group, batch) = plan;
         let eligible = |text: &str| {
             text.len() < MIN_EVIDENCE_BYTES
+                && !(group.requires_non_ascii && text.is_ascii())
                 && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
         };
-        batch.evidence(texts, eligible, |i, dfa, ends| {
+        batch.evidence(texts, eligible, |i, row| {
             let text = texts[i];
             let slot = &mut output[i];
-            let Some(ends) = ends else {
+            let Some(row) = row else {
                 return fallback(text, slot);
             };
             super::SCRATCH.with_borrow_mut(|scratch| {
@@ -125,37 +128,33 @@ impl Compiled {
                 } else {
                     scratch.ids.clear();
                 }
-                for &(state, end) in ends {
-                    let end = usize::from(end);
-                    for pattern in dfa.outputs(state) {
-                        let span = end - dfa.pattern_len(pattern)..end;
-                        let mut raw = None;
-                        let _ = group.dispatch(text, pattern, &span, |target| {
-                            if group.ascii_folded
-                                && target.scope == Scope::Raw
-                                && !*raw.get_or_insert_with(|| {
-                                    if let Some(Some(word)) = group.raw_words.get(pattern) {
-                                        text[span.clone()] == **word
-                                    } else {
-                                        !text.as_bytes()[span.clone()]
-                                            .iter()
-                                            .any(u8::is_ascii_uppercase)
-                                    }
-                                })
-                            {
-                                return std::ops::ControlFlow::Continue(());
-                            }
-                            if POS {
-                                scratch.record_position(target, &span);
-                            } else if target.threshold == 1
-                                || scratch.count(target.fact, target.threshold)
-                            {
-                                scratch.ids.notify(self, target.fact, false)?;
-                            }
-                            std::ops::ControlFlow::Continue(())
-                        });
-                    }
-                }
+                row.visit(|pattern, span| {
+                    let mut raw = None;
+                    let _ = group.dispatch(text, pattern, &span, |target| {
+                        if group.ascii_folded
+                            && target.scope == Scope::Raw
+                            && !*raw.get_or_insert_with(|| {
+                                if let Some(Some(word)) = group.raw_words.get(pattern) {
+                                    text[span.clone()] == **word
+                                } else {
+                                    !text.as_bytes()[span.clone()]
+                                        .iter()
+                                        .any(u8::is_ascii_uppercase)
+                                }
+                            })
+                        {
+                            return std::ops::ControlFlow::Continue(());
+                        }
+                        if POS {
+                            scratch.record_position(target, &span);
+                        } else if target.threshold == 1
+                            || scratch.count(target.fact, target.threshold)
+                        {
+                            scratch.ids.notify(self, target.fact, false)?;
+                        }
+                        std::ops::ControlFlow::Continue(())
+                    });
+                });
                 if POS {
                     scratch.finish_positions();
                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
@@ -253,7 +252,10 @@ pub(crate) fn collect<'t, T, const POS: bool>(
 ) {
     output.resize_with(texts.len(), Vec::new);
     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
-        if let Some(plan) = compiled.proof_rows(texts) {
+        // Small rule masks can settle all IDs on an early prefix.
+        if let Some(plan) = compiled.proof_rows(texts)
+            && (POS || plan.0.local_masks().is_none())
+        {
             for row in &mut *output {
                 row.clear();
             }

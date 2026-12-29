@@ -36,6 +36,42 @@ pub(crate) struct BatchDfa<'a> {
     skip_ascii: bool,
 }
 
+const PROOF_ENDS: usize = 24;
+
+// One complete document or an end-ordered prefix ending in a live
+// state. Only rows needing the ordinary scanner have no such record.
+pub(crate) struct RowEvidence<'a> {
+    dfa: &'a Dfa,
+    text: &'a str,
+    ends: &'a [(State, u16)],
+}
+
+impl RowEvidence<'_> {
+    pub(crate) fn visit(self, mut hit: impl FnMut(usize, std::ops::Range<usize>)) {
+        let mut record = |state, end: usize| {
+            for pattern in self.dfa.outputs(state) {
+                hit(pattern, end - self.dfa.pattern_len(pattern)..end);
+            }
+        };
+        for &(state, end) in self.ends {
+            record(state, usize::from(end));
+        }
+        // A full buffer retired its lane immediately after the last
+        // saved state. Preserve crossing matches without rereading
+        // the prefix or delivering any suffix chain twice.
+        if self.ends.len() == PROOF_ENDS {
+            let (mut state, at) = self.ends[PROOF_ENDS - 1];
+            let at = usize::from(at);
+            for (i, &byte) in self.text.as_bytes()[at..].iter().enumerate() {
+                state = self.dfa.next_state(state, byte);
+                if self.dfa.is_match(state) {
+                    record(state, at + i + 1);
+                }
+            }
+        }
+    }
+}
+
 impl Index {
     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
         let (dfa, start) = self.unfiltered_dfa()?;
@@ -146,18 +182,16 @@ impl BatchDfa<'_> {
     }
 
     // Keep accepting states in end order. A whole suffix chain takes one
-    // slot. A row that overflows or requires another scanner is returned
-    // for a fresh scan before any of its evidence has been published.
+    // slot. Only rows ineligible from the start return to the ordinary plan.
     pub(crate) fn evidence(
         &self,
         texts: &[&str],
         eligible: impl Fn(&str) -> bool,
-        mut deliver: impl FnMut(usize, &Dfa, Option<&[(State, u16)]>),
+        mut deliver: impl FnMut(usize, Option<RowEvidence<'_>>),
     ) {
         const TILE: usize = 64;
-        const LIMIT: usize = 24;
         const _: () = assert!(MIN_BLOCK_BYTES <= u16::MAX as usize);
-        let mut hits = [[(0, 0); LIMIT]; TILE];
+        let mut hits = [[(0, 0); PROOF_ENDS]; TILE];
         for (tile, rows) in texts.chunks(TILE).enumerate() {
             let mut active = [""; TILE];
             let mut counts = [0usize; TILE];
@@ -165,21 +199,23 @@ impl BatchDfa<'_> {
                 if text.len() < MIN_BLOCK_BYTES && eligible(text) {
                     active[i] = text;
                 } else {
-                    counts[i] = LIMIT + 1;
+                    counts[i] = PROOF_ENDS + 1;
                 }
             }
             self.scan::<true, FULL>(&active[..rows.len()], |_, i, _, state, end| {
                 let j = counts[i];
                 counts[i] += 1;
-                if j == LIMIT {
-                    return true;
-                }
                 hits[i][j] = (state, end as u16);
-                false
+                j + 1 == PROOF_ENDS
             });
             for (i, &count) in counts[..rows.len()].iter().enumerate() {
                 if count != 0 {
-                    deliver(tile * TILE + i, self.dfa, hits[i].get(..count));
+                    let row = hits[i].get(..count).map(|ends| RowEvidence {
+                        dfa: self.dfa,
+                        text: rows[i],
+                        ends,
+                    });
+                    deliver(tile * TILE + i, row);
                 }
             }
         }

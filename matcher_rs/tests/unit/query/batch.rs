@@ -411,3 +411,61 @@ fn batch_proofs_preserve_early_direct_hits() {
     assert!(m.compiled.proof_rows(&docs).is_none());
     assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
 }
+
+#[test]
+fn saved_batch_state_preserves_crossing_terms_and_counts() {
+    let m = [
+        "x{24}", "xx{23}", "xyz&yz", "yz~stop", "a&b", "c&d", "q&v", "j|s",
+    ]
+    .into_iter()
+    .enumerate()
+    .fold(Matcher::builder(), |b, (i, expr)| {
+        b.add_expression(i as u32, Transform::NONE, expr)
+    })
+    .build()
+    .unwrap();
+    // The 24th accepting state also has a suffix. The next match
+    // needs its trailing x. An extra x must veto both exact counts.
+    let samples: Vec<_> = [23, 24, 25, 127]
+        .into_iter()
+        .flat_map(|n| ["", "yz", "yz stop", "yz 🦊"].map(|s| format!("{}{s}", "x".repeat(n))))
+        .collect();
+    let docs: Vec<_> = samples
+        .iter()
+        .map(String::as_str)
+        .cycle()
+        .take(131)
+        .collect();
+    assert!(m.compiled.proof_rows(&docs).is_some());
+    let all = m.batch_find_all(&docs);
+    let ids = m.batch_match_ids(&docs);
+    let first = m.batch_find(&docs);
+    for (i, text) in docs.iter().enumerate() {
+        let mut actual = all[i].clone();
+        let mut expected = m.find_all(text);
+        actual.sort_unstable_by_key(|h| h.id);
+        expected.sort_unstable_by_key(|h| h.id);
+        assert_eq!(actual, expected, "{text}");
+        let mut row = ids[i].clone();
+        row.sort_unstable();
+        assert!(row.iter().copied().eq(expected.iter().map(|h| h.id)));
+        assert_eq!(first[i], m.find(text));
+    }
+}
+
+#[test]
+fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
+    let m = Matcher::builder()
+        .add_expression(4, Transform::NONE, "a|b&猫e")
+        .add_expression(2, Transform::NORMALIZE, "c|d&犬f")
+        .build()
+        .unwrap();
+    let docs = [
+        "a", "b", "cc", "abc", "cd", "d犬F", "a猫e", "A猫e", "C犬f", "x",
+    ];
+    let (group, _) = m.compiled.proof_rows(&docs).unwrap();
+    assert!(group.requires_non_ascii);
+    assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
+    assert_eq!(m.batch_find_all(&docs), docs.map(|doc| m.find_all(doc)));
+    assert_eq!(m.batch_match_ids(&docs), docs.map(|doc| m.match_ids(doc)));
+}
