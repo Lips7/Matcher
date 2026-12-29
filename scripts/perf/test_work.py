@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -147,6 +148,35 @@ class NativeReportTests(unittest.TestCase):
                  "suite/b/one": [(1, 1)]}
         self.assertEqual(native_report.summarize(cells, (0, 0)), (2, 3, 0, 0, 2, 1))
         self.assertEqual(native_report.drift(cells), (1, 1))
+
+    def test_total_cost_accounts_for_units_and_aliases(self):
+        half = math.log(0.5)
+        cells = {"s/a/one": [(half, 0)], "s/a/two": [(half, 0)],
+                 "s/b/one": [(-half, half)]}
+        costs = {"s/a/one": (10, (100, 200)), "s/a/two": (10, (100, 200)),
+                 "s/b/one": (1, (30, 60))}
+        cpu, wall, name, share = native_report.cost_mix(cells, costs, replay=False)
+        self.assertAlmostEqual(cpu, 25 / 40)
+        self.assertAlmostEqual(wall, -30 / 80)
+        self.assertEqual((name, share), ("s/b", 0.75))
+        cpu, wall, name, share = native_report.cost_mix(cells, costs, replay=True)
+        self.assertAlmostEqual(cpu, -20 / 130)
+        self.assertAlmostEqual(wall, -30 / 260)
+        self.assertEqual((name, share), ("s/a", 100 / 130))
+
+    def test_reference_cost_is_per_pass_and_respects_block_order(self):
+        header = "cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair\n"
+        rows = [f"s/c/q 2 {passes} 17 9abc {block} {i} {side} {n} {2*n} 0\n"
+                for block, passes, order in [(0, 2, "0110"), (1, 4, "1001")]
+                for i, side in enumerate(order)
+                for n in [passes * (10 if side == "0" else 15)]]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "samples.tsv"
+            path.write_text((header + "".join(rows)).replace(" ", "\t"))
+            costs = {}
+            samples = native_report.read(path, baselines=costs)
+            self.assertEqual(costs, {"s/c/q": (17, (10, 20))})
+            self.assertAlmostEqual(native_report.cost_mix(samples, costs, replay=True)[0], 0.5)
 
     def test_both_clocks_and_all_pairs_have_to_agree(self):
         cells = {"suite/a/query": [(-1, -1), (-1, 0.3)], "suite/b/query": [(1, 0.1)]}

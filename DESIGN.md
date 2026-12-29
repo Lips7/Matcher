@@ -608,6 +608,17 @@ absolute log drift in the control. This is a repeatability check. Related
 rows, modes and dictionaries are correlated, and a new corpus can change
 the conclusion. Review individual cells and scheduling delays as well.
 
+Add `--costs` to estimate how much total time changes when fixtures
+differ in cost or size. The report separates single, batch and build
+operations. It estimates the baseline time per pass from side zero,
+taking the median over blocks and then over fresh process pairs. It
+applies the paired cost ratio for each cell to that baseline. The `unit`
+estimate divides each time by the fixture's units per pass. The `pass`
+estimate replays each fixture once. Both average the selected APIs and
+chunk sizes within each fixture before summing times across fixtures.
+The largest baseline CPU share shows when one fixture drives a result.
+These two estimates describe sensitivity to the chosen workload mix.
+
 Callgrind can expose a different instruction set to runtime dispatch. Check
 the selected backend before interpreting an instruction delta as a change
 to the native scan. For instance, hiding AVX-512 can affect filter eligibility

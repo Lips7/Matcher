@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 
-def read(path, *, plan=None):
+def read(path, *, plan=None, baselines=None):
     blocks = defaultdict(list)
     proofs = {}
     with path.open() as f:
@@ -27,6 +27,7 @@ def read(path, *, plan=None):
 
     pairs = defaultdict(list)
     schedules = defaultdict(list)
+    times = defaultdict(list)
     for (cell, pair, block), rows in blocks.items():
         order = "".join(r["side"] for r in rows)
         if (
@@ -38,6 +39,7 @@ def read(path, *, plan=None):
             raise ValueError(f"invalid paired block {block} in {cell}")
         schedules[cell].append((pair, block, order))
         costs = []
+        reference = []
         for key in ("cpu_ns", "wall_ns"):
             totals = [0, 0]
             for r in rows:
@@ -45,6 +47,10 @@ def read(path, *, plan=None):
                     raise ValueError(f"nonpositive clock in {cell}")
                 totals[int(r["side"])] += int(r[key])
             costs.append(math.log(totals[1] / totals[0]))
+            if baselines is not None:
+                reference.append(totals[0] / (2 * int(rows[0]["passes"])))
+        if baselines is not None:
+            times[cell, pair].append(reference)
         pairs[cell, pair].append(costs)
     if not pairs:
         raise ValueError("no samples")
@@ -73,6 +79,12 @@ def read(path, *, plan=None):
     cells = defaultdict(list)
     for (cell, _), values in pairs.items():
         cells[cell].append(tuple(map(statistics.median, zip(*values))))
+    if baselines is not None:
+        by_cell = defaultdict(list)
+        for (cell, _), values in times.items():
+            by_cell[cell].append(tuple(map(statistics.median, zip(*values))))
+        for cell, values in by_cell.items():
+            baselines[cell] = int(proofs[cell][1]), tuple(map(statistics.median, zip(*values)))
     return cells
 
 
@@ -106,6 +118,37 @@ def summarize(cells, noise):
     return len(fixtures), len(cells), math.expm1(cpu), math.expm1(wall), faster, slower
 
 
+def cost_mix(cells, baselines, *, replay):
+    """Estimate total cost change with one unit or one pass per fixture."""
+    fixtures = defaultdict(list)
+    for cell, pairs in cells.items():
+        units, clocks = baselines[cell]
+        cost = [ns / (1 if replay else units) for ns in clocks]
+        relative = map(statistics.median, zip(*pairs))
+        delta = [ns * math.expm1(ratio) for ns, ratio in zip(cost, relative)]
+        fixtures[cell.rsplit("/", 1)[0]].append(cost + delta)
+    # Average methods and chunk sizes within a fixture before summing.
+    totals = {key: tuple(map(statistics.mean, zip(*v))) for key, v in fixtures.items()}
+    cpu, wall, dc, dw = map(math.fsum, zip(*totals.values()))
+    largest = max(totals, key=lambda key: totals[key][0])
+    return dc / cpu, dw / wall, largest, totals[largest][0] / cpu
+
+
+def report_costs(samples, baselines):
+    groups = defaultdict(dict)
+    for cell, pairs in samples.items():
+        suite = cell.partition("/")[0]
+        api = cell.rsplit("/", 1)[-1].partition("@")[0]
+        kind = "batch" if api.startswith("batch_") else "build" if api == "build" else "single"
+        groups[suite, kind][cell] = pairs
+    print("suite\tkind\tweight\tCPU cost\twall cost\tlargest CPU share\tfixture")
+    for (suite, kind), cells in sorted(groups.items()):
+        for replay in (False, True):
+            cpu, wall, name, share = cost_mix(cells, baselines, replay=replay)
+            print(suite, kind, "pass" if replay else "unit", f"{cpu:+.2%}", f"{wall:+.2%}",
+                  f"{share:.2%}", name, sep="\t")
+
+
 def references(control, pilot):
     """Choose which base path a fresh batch run should try to beat."""
     if set(control) != {cell.replace("@rows,batch:", "@rows,rows:") for cell in pilot}:
@@ -130,10 +173,13 @@ def main():
     parser.add_argument("--references", type=Path, metavar="NEW_DIR",
                         help="write control.txt and samples.txt for fresh measurements "
                              "against the preferred baseline path per cell")
+    parser.add_argument("--costs", action="store_true",
+                        help="also estimate total cost changes for equal units and full passes")
     args = parser.parse_args()
     plan = {}
     control = read(args.control, plan=plan)
-    samples = read(args.samples, plan=plan)
+    baselines = {} if args.costs else None
+    samples = read(args.samples, plan=plan, baselines=baselines)
     if args.references:
         selected = references(control, samples)
         args.references.mkdir()
@@ -149,6 +195,8 @@ def main():
         n, count, cpu, wall, low, high = summarize(cells, noise)
         print(suite, n, count, f"{cpu:+.2%}", f"{wall:+.2%}", low, high,
               count - low - high, sep="\t")
+    if args.costs:
+        report_costs(samples, baselines)
 
 
 if __name__ == "__main__":
