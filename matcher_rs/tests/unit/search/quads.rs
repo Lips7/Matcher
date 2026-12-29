@@ -90,3 +90,38 @@ fn expression_starts_verify_exact_bytes_and_preserve_overlap() {
         }
     }
 }
+
+#[test]
+fn continuation_candidates_cover_every_backend_and_byte_alignment() {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    let backends = simd::Backend::supported();
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    let backends = simd::Backend::detect().into_iter();
+
+    for backend in backends {
+        // Also exercise the narrow ISA encodings independently of the
+        // cost gate, which leaves narrow machines on prefix hashes.
+        let word = "中文";
+        let b = word.as_bytes();
+        let filter = Continuations {
+            backend,
+            tables: PairTables::build(backend, std::iter::once([b[1], b[2], b[4], b[5]])),
+        };
+        for pad in 0..=130 {
+            let text = format!("{}中文🙂中文", "x".repeat(pad));
+            let mut starts = Vec::new();
+            let boundary = filter
+                .scan::<()>(text.as_bytes(), |i| {
+                    assert!(i + 6 <= text.len());
+                    starts.push(i);
+                    ControlFlow::Continue(())
+                })
+                .continue_value()
+                .unwrap();
+            assert!(starts.windows(2).all(|s| s[0] < s[1]));
+            for at in [pad, text.len() - word.len()] {
+                assert!(at >= boundary || starts.contains(&at));
+            }
+        }
+    }
+}

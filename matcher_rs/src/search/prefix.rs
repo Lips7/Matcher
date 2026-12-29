@@ -2,7 +2,7 @@
 // has a fixed width, so visiting in start order preserves its earliest span.
 use std::ops::{ControlFlow, Range};
 
-use super::Hit;
+use super::{Hit, quads::Continuations};
 
 // Borrow the packed dictionary in scanner order without copying its bytes.
 #[derive(Clone, Copy)]
@@ -20,6 +20,7 @@ impl Patterns<'_> {
 
 pub(crate) struct PrefixIndex {
     long_filter: bool,
+    continuations: Option<Box<Continuations>>,
     shared: Option<Box<memchr::memmem::Finder<'static>>>,
     tags: Box<[u8]>,
     heads: Box<[u32]>,
@@ -95,6 +96,11 @@ impl PrefixIndex {
         }
         let mut result = Self {
             long_filter,
+            continuations: if long_filter {
+                None
+            } else {
+                Continuations::build(words)
+            },
             shared: (initials == 1).then(|| {
                 Box::new(memchr::memmem::Finder::new(&words[0].as_bytes()[..3]).into_owned())
             }),
@@ -147,10 +153,19 @@ impl PrefixIndex {
         self.tags[hash]
     }
 
+    pub(super) fn filters_starts(&self) -> bool {
+        self.continuations.is_some()
+    }
+
     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
-        self.visit(patterns, text, |id, r| {
-            ControlFlow::Break(Hit::new(r.start, r.end, id))
-        })
+        // A common literal can settle in the first few bytes. Keep
+        // the immediate lookup before paying for a full SIMD block.
+        let hit = |id, r: Range<usize>| ControlFlow::Break(Hit::new(r.start, r.end, id));
+        if self.long_filter {
+            self.scan::<9, true, _>(patterns, text, hit)
+        } else {
+            self.scan::<6, true, _>(patterns, text, hit)
+        }
         .break_value()
     }
 
@@ -161,13 +176,13 @@ impl PrefixIndex {
         hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         if self.long_filter {
-            self.scan::<9, B>(patterns, text, hit)
+            self.scan::<9, false, B>(patterns, text, hit)
         } else {
-            self.scan::<6, B>(patterns, text, hit)
+            self.scan::<6, false, B>(patterns, text, hit)
         }
     }
 
-    fn scan<const WIDTH: usize, B>(
+    fn scan<const WIDTH: usize, const FIRST: bool, B>(
         &self,
         patterns: Patterns<'_>,
         text: &str,
@@ -234,6 +249,19 @@ impl PrefixIndex {
             return ControlFlow::Continue(());
         }
         let mut pos = 0;
+        if WIDTH == 6
+            && !FIRST
+            && let Some(filter) = &self.continuations
+        {
+            pos = filter.scan(bytes, |at| {
+                let key = probe(&bytes[at..]);
+                let tags = self.tags_at(key);
+                if tags != 0 {
+                    verify(at, key, tags)?;
+                }
+                ControlFlow::Continue(())
+            })?;
+        }
         // Reserve a complete key at byte 7 and a wide load at byte 6.
         while pos + (7 + WIDTH).max(6 + 8) <= bytes.len() {
             let word = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());

@@ -325,3 +325,72 @@ fn split_prefix_bounds_collision_chains() {
     assert!(PrefixIndex::build_at(&words[..words.len() - 1], 137).is_some());
     assert!(PrefixIndex::build_at(&words, 137).is_none());
 }
+
+#[test]
+fn continuation_probe_preserves_spans_through_dense_and_partial_blocks() {
+    use std::ops::ControlFlow;
+
+    // U+1861 encodes as E1 A1 A1. All three bytes have equal low
+    // six bits, so the eighth candidate lies inside a scalar.
+    let dense = "\u{1861}\u{1861}";
+    let mut words: Vec<_> = (0..124)
+        .map(|i| format!("{}文", char::from_u32(0x5000 + i).unwrap()))
+        .collect();
+    words.extend([dense, "中文", "中文x", "文中"].map(str::to_owned));
+    words.sort_unstable();
+    let refs: Vec<_> = words.iter().map(String::as_str).collect();
+    let index = PrefixIndex::build(&refs).unwrap();
+    assert!(!index.long_filter);
+    assert_eq!(
+        index.filters_starts(),
+        crate::search::simd::Backend::detect().is_some_and(|b| b.rows() == 64),
+    );
+    let text = words.concat();
+    let ends: Vec<_> = words
+        .iter()
+        .scan(0u32, |end, word| {
+            *end += word.len() as u32;
+            Some(*end)
+        })
+        .collect();
+    let patterns = super::Patterns {
+        text: &text,
+        ends: &ends,
+    };
+    let repeated = dense.repeat(36);
+    if let Some(filter) = &index.continuations {
+        let end = filter.scan::<()>(repeated.as_bytes(), |_| ControlFlow::Continue(()));
+        assert_eq!(end, ControlFlow::Continue(7));
+        assert!(!repeated.is_char_boundary(7));
+    }
+    let check = |sample: &str| {
+        let mut expected = Vec::new();
+        for (start, _) in sample.char_indices() {
+            for (id, &word) in refs.iter().enumerate() {
+                if sample[start..].starts_with(word) {
+                    expected.push((start, start + word.len(), id));
+                }
+            }
+        }
+        let mut actual = Vec::new();
+        let result = index.visit::<()>(patterns, sample, |id, r| {
+            actual.push((r.start, r.end, id));
+            ControlFlow::Continue(())
+        });
+        assert!(result.is_continue());
+        assert_eq!(actual, expected);
+        let stopped = index.visit(patterns, sample, |id, r| {
+            ControlFlow::Break((r.start, r.end, id))
+        });
+        assert_eq!(stopped.break_value(), expected.first().copied());
+    };
+    check(&text);
+    check(&repeated);
+    for pad in 0..=130 {
+        let left = ".".repeat(pad);
+        // 席 and 中 differ in the leading byte, which is not probed.
+        check(&format!("{left}席文"));
+        check(&format!("{left}中文"));
+        check(&format!("{left}🍒中文中文x文中"));
+    }
+}

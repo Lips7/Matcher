@@ -417,6 +417,12 @@ It verifies candidates and resumes DFA scanning at the first untested start
 if too many survive. For words beginning with two three-byte UTF-8 scalars,
 the [prefix filter](matcher_rs/src/search/pair.rs) tests continuation-byte
 pairs before checking the prefix tag. It considers up to 16 words per table row.
+On 64-row SIMD backends a six-byte prefix can use the existing twelve
+byte-pair probes on just the four continuation bytes. A real prefix
+survives every probe in the same bucket. Final verification includes the
+two lead bytes and the entire spelling. A dense run returns the first
+unchecked start to the ordinary scanner. Immediate literal witnesses
+keep the original lookup to avoid loading a block before an early hit.
 
 For large dictionaries with non-ASCII initials, a scalar double array
 can advance once per Unicode scalar instead of once per byte. Admission

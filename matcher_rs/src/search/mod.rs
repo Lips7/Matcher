@@ -154,8 +154,12 @@ impl Index {
             })
             .collect();
         Some(Self::Prefix(Box::new(InStartOrder {
+            skip: if index.filters_starts() {
+                None
+            } else {
+                pair::PairFilter::build(words).filter(|filter| filter.selective())
+            },
             index,
-            skip: pair::PairFilter::build(words).filter(|filter| filter.selective()),
             text,
             ends,
             max_len,
