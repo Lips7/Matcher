@@ -125,3 +125,71 @@ fn continuation_candidates_cover_every_backend_and_byte_alignment() {
         }
     }
 }
+
+#[test]
+fn vector_candidates_match_all_twelve_directed_bucket_masks() {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    let backends = simd::Backend::supported();
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    let backends = simd::Backend::detect().into_iter();
+
+    // Mix real prefixes, collisions, reversed bytes and partial vectors.
+    let bytes: Vec<_> = (0..=255u8)
+        .flat_map(|x| [x, x ^ 17, x.rotate_left(3), x.reverse_bits()])
+        .collect();
+    for backend in backends {
+        let symbols = bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .step_by(3)
+            .map(|w| w.map(|x| x & !32));
+        let tables = PairTables::build(backend, symbols);
+        if backend.multiplier() == 1 {
+            assert_eq!(tables.0[..6], tables.0[6..]);
+        }
+        let probe = FoldedPairs(tables);
+        for len in [4, 19, 34, 67, 103, bytes.len()] {
+            let input = &bytes[..len];
+            let mut hits = Vec::new();
+            let tail = backend
+                .scan(&probe, input, |at, mask| {
+                    hits.push((at, mask));
+                    ControlFlow::<()>::Continue(())
+                })
+                .continue_value()
+                .unwrap();
+            let expected = input
+                .windows(4)
+                .take(tail)
+                .enumerate()
+                .filter_map(|(at, word)| {
+                    let [a, b, c, d] = [word[0], word[1], word[2], word[3]].map(|x| x & !32);
+                    let pairs = [
+                        (a, b),
+                        (b, c),
+                        (c, a),
+                        (c, d),
+                        (d, b),
+                        (d, a),
+                        (b, a),
+                        (c, b),
+                        (a, c),
+                        (d, c),
+                        (b, d),
+                        (a, d),
+                    ];
+                    let mask =
+                        pairs
+                            .into_iter()
+                            .zip(&probe.0.0)
+                            .fold(u8::MAX, |mask, ((x, y), table)| {
+                                let index = x.wrapping_add(y.wrapping_mul(backend.multiplier()));
+                                mask & table[usize::from(index) & (backend.rows() - 1)]
+                            });
+                    (mask != 0).then_some((at, mask))
+                });
+            assert!(hits.into_iter().eq(expected));
+        }
+    }
+}

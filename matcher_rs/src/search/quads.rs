@@ -6,8 +6,8 @@ use super::{
     simd::{self, Probe},
 };
 
-// A bit identifies a subset of spellings. Each of the twelve ordered
-// pairs of selected bytes must admit that bit. The caller still checks
+// A bit identifies a subset of spellings. Every pair of selected
+// bytes must admit that bit in both directions. The caller still checks
 // every matching prefix against its complete spelling.
 struct PairTables([[u8; 64]; 12]);
 
@@ -58,6 +58,11 @@ impl PairTables {
         let t = &self.0;
         let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
         let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
+        // A symmetric hash maps each reversed pair to exactly the
+        // same row and bit as its forward pair, including collisions.
+        if V::PAIR_MULTIPLIER == 1 {
+            return x.and(y);
+        }
         let z = b.pair(a, &t[6]).and(c.pair(b, &t[7])).and(a.pair(c, &t[8]));
         let w = d
             .pair(c, &t[9])

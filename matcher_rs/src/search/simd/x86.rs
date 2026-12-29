@@ -47,7 +47,7 @@ impl Backend {
         matches!(self.0, Width::Vbmi)
     }
 
-    pub(in crate::search) fn multiplier(self) -> u8 {
+    pub(in crate::search) const fn multiplier(self) -> u8 {
         match self.0 {
             Width::Avx2 | Width::Avx2Slim => 1,
             Width::Vbmi => super::VBMI_MULTIPLIER,
@@ -84,7 +84,7 @@ impl Backend {
 // Keep vector types private to the matching target_feature entry point.
 // The broadcast shuffle always uses one 16-byte table per 128-bit lane.
 macro_rules! kernel {
-    ($name:ident, $feature:literal, $v:ty, $lanes:literal,
+    ($name:ident, $feature:literal, $v:ty, $lanes:literal, $width:ident,
      $splat:ident, $hash:expr, $and:ident, $shr:ident,
      $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr
      $(, $masked_load:ident, $masked_move:ident)?) => {
@@ -98,6 +98,7 @@ macro_rules! kernel {
             struct Bytes<const SLIM: bool>($v);
             impl<const SLIM: bool> Block for Bytes<SLIM> {
                 const LANES: usize = $lanes;
+                const PAIR_MULTIPLIER: u8 = Backend(Width::$width).multiplier();
                 #[inline(always)]
                 fn load(bytes: &[u8]) -> Self {
                     // SAFETY: the checked slice holds the entire unaligned vector.
@@ -184,6 +185,7 @@ kernel!(
     "ssse3",
     __m128i,
     16,
+    Ssse3,
     _mm_set1_epi8,
     |x, y| _mm_sub_epi8(_mm_sub_epi8(x, y), _mm_add_epi8(y, y)),
     _mm_and_si128,
@@ -200,6 +202,7 @@ kernel!(
     "avx2",
     __m256i,
     32,
+    Avx2,
     _mm256_set1_epi8,
     _mm256_add_epi8,
     _mm256_and_si256,
@@ -236,6 +239,7 @@ kernel!(
     "avx512vbmi,avx512bw",
     __m512i,
     64,
+    Vbmi,
     _mm512_set1_epi8,
     |x, y| _mm512_sub_epi8(x, _mm512_add_epi8(y, y)),
     _mm512_and_si512,

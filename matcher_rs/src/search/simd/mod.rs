@@ -112,7 +112,8 @@ pub(super) trait Block: Copy {
     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
     fn pair(self, other: Self, table: &Table) -> Self;
     fn member(self, other: Self, table: &Table) -> Self;
-    const EXTRA_PAIR: bool = Self::LANES == 64;
+    // Keep the probe shape in sync with the hash used to build its tables.
+    const PAIR_MULTIPLIER: u8 = MULTIPLIER;
     fn visit<B>(
         self,
         start: usize,
@@ -147,7 +148,7 @@ impl Probe for Pairs {
         let left = a.pair(b, &self[0]).and(b.pair(c, &self[1]));
         let right = c.pair(a, &self[2]).and(c.pair(d, &self[3]));
         let candidates = left.and(right).and(d.pair(b, &self[4]));
-        if V::EXTRA_PAIR {
+        if V::PAIR_MULTIPLIER == VBMI_MULTIPLIER {
             candidates.and(d.pair(a, &self[5]))
         } else {
             candidates

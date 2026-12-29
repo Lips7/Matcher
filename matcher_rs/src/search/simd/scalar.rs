@@ -7,7 +7,7 @@ pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
 
 impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
     const LANES: usize = 1;
-    const EXTRA_PAIR: bool = MUL == super::VBMI_MULTIPLIER;
+    const PAIR_MULTIPLIER: u8 = MUL;
 
     fn load(bytes: &[u8]) -> Self {
         Self(bytes[0])
