@@ -473,10 +473,12 @@ ranges breadth first and link suffix outputs as each state is created.
 For scalar alphabets the compiler can resolve every fallback in advance.
 Each internal node gets one row. A leaf shares its failure row, since it
 cannot extend a match. Ordinary transitions store the next row offset.
-An accepting transition selects a report with the original state, output
-chain and next row. This preserves prefix depth even when the next row
-belongs to a shorter suffix. The transition cells have a 2 MiB limit per
-scalar trie, plus a 12-byte record for each accepting state. Larger
+An accepting transition selects a report with the output chain and next
+row. A direct terminal also stores the matched byte length. A first-match
+query can then return without looking up the pattern and prefix depth.
+An inherited output retains the original state so an earlier live prefix
+can still win. The transition cells have a 2 MiB limit per scalar trie,
+plus a 16-byte record for each accepting state on this build. Larger
 tables keep the sparse walk. Both representations use the same input
 labels, including the marker for a projection that changes offsets.
 

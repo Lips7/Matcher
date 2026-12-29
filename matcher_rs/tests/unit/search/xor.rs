@@ -120,3 +120,23 @@ fn scalar_rows_budget_counts_distinct_internal_prefixes() {
     assert!(trie.dense.is_none());
     assert_eq!(trie.first(&longer[735]), Some(735));
 }
+
+#[test]
+fn only_a_direct_scalar_output_settles_the_leftmost_start() {
+    let trie = Trie::<true>::build(&["猫", "é猫x", "猫犬", "é猫xy"]).unwrap();
+    let first = |text: &str| {
+        trie.walk::<false, _>(text, |prefix, output, _| {
+            assert_eq!(output, 0);
+            ControlFlow::Break(prefix)
+        })
+        .break_value()
+        .unwrap()
+    };
+    // Same first output. Its longest live prefix differs by two bytes.
+    assert!(matches!(first("猫犬"), Prefix::Terminal(3)));
+    assert!(matches!(first("é猫x"), Prefix::Live(_)));
+    assert_eq!(trie.earliest("猫犬"), Some(Hit::new(0, 3, 0)));
+    assert_eq!(trie.earliest("é猫xy"), Some(Hit::new(0, 6, 1)));
+    assert_eq!(trie.earliest("é猫犬"), Some(Hit::new(2, 5, 0)));
+    assert_eq!(trie.earliest("🐕é猫x"), Some(Hit::new(4, 10, 1)));
+}
