@@ -182,6 +182,7 @@ impl Facts {
             next: usize::MAX,
         };
         let mut hits = vec![empty; self.heads.len()];
+        let mut spans = vec![1usize; self.heads.len()];
         for (id, rule) in rules.iter().enumerate() {
             let word = id / 16;
             let base = (id % 16) * 4;
@@ -191,6 +192,13 @@ impl Facts {
             for (pos, &fact) in self.conditions(rules, id).iter().enumerate() {
                 let lane = if pos >= rule.positive { 3 } else { pos };
                 if hits[fact].bits != 0 && hits[fact].word != word {
+                    // Even the first occurrence of a common term may prove
+                    // nothing on its own. Keep the sparse nomination plan
+                    // when a fact would update too many unrelated words.
+                    spans[fact] += 1;
+                    if spans[fact] > super::SHARED_FACT_FANOUT {
+                        return;
+                    }
                     let next = hits.len();
                     hits.push(hits[fact]);
                     hits[fact] = BlockHit { next, ..empty };
@@ -199,6 +207,7 @@ impl Facts {
                 hits[fact].bits |= 1u64 << (base + lane);
             }
         }
+        hits.shrink_to_fit();
         self.masks = Some(Box::new(RuleBlocks { initial, hits }));
     }
 

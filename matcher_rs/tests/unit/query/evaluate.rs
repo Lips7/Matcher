@@ -179,3 +179,46 @@ fn stable_spelling_can_finish_a_counted_veto_in_the_raw_scope() {
         assert_eq!(c.search(&text, &mut scratch, None), result);
     }
 }
+
+#[test]
+fn block_selection_depends_on_shared_words_not_dictionary_size() {
+    fn build(n: usize, make: impl Fn(usize) -> String) -> Compiled {
+        let expressions = (0..n).map(make).collect::<Vec<_>>();
+        let rules = expressions
+            .iter()
+            .enumerate()
+            .map(|(i, text)| {
+                let view = if i % 2 == 0 {
+                    Transform::NONE
+                } else {
+                    Transform::NORMALIZE
+                };
+                rule(i as u32 + 1, view, text)
+            })
+            .collect();
+        let compiled = Compiled::build(rules).unwrap();
+        assert!(compiled.joint_fold().is_some() || compiled.combined_index().is_some());
+        compiled
+    }
+
+    // Eight shared words of sixteen rules fit. One more rule adds a
+    // ninth word for the raw spelling alone.
+    for (n, enabled) in [(128, true), (129, false)] {
+        let veto = build(n, |i| format!(r"key{i:03}~\bstop\b"));
+        assert_eq!(veto.facts.masks.is_some(), enabled);
+        check_ids(&veto, "stop", &[]);
+        check_ids(&veto, "key000 stop", &[]);
+        check_ids(&veto, "key000 unstoppable", &[1]);
+        check_ids(&veto, "key000 key001 STOP", &[1]);
+
+        let required = build(n, |i| format!(r"\bcommon\b&key{i:03}"));
+        assert_eq!(required.facts.masks.is_some(), enabled);
+        check_ids(&required, "common", &[]);
+        check_ids(&required, "key000", &[]);
+        check_ids(&required, "common key000", &[1]);
+    }
+
+    let unique = build(512, |i| format!(r"\bleft{i:03}\b&right{i:03}"));
+    assert!(unique.facts.masks.is_some());
+    check_ids(&unique, "left511 right511", &[512]);
+}
