@@ -80,7 +80,7 @@ pub(crate) struct Group {
     pub(crate) ascii_folded: bool,
     emoji_inert: bool,
     pub(crate) stable_terms: bool,
-    normalization_check: Option<u16>,
+    pub(crate) normalization_check: Option<u16>,
     plan: GroupPlan,
     dictionary: Arc<Dictionary>,
 }

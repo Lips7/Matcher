@@ -227,8 +227,10 @@ impl Compiled {
                 Projected::folded(input, &mut scratch.projection)
             } else {
                 let pipeline = if !input.is_ascii()
-                    && !crate::views::may_change(input, group.pipeline.bits())
-                {
+                    && !crate::views::may_change(
+                        input,
+                        group.normalization_check.unwrap_or(group.pipeline.bits()),
+                    ) {
                     Transform::NONE
                 } else {
                     group.pipeline

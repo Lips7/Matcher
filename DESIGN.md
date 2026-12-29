@@ -96,6 +96,14 @@ in the projection. The scanner verifies its source bytes before delivering
 raw evidence, so a fold cannot invent a raw match. Guards use the neighbors
 in the corresponding text. The two scopes retain separate counters.
 
+When every spelling is stable under normalization and contains only
+non-ASCII characters, the compiler can ignore edits with nonempty ASCII
+output. Neither the edited scalar nor its replacement can participate in
+a spelling, and each separates the surrounding runs. The folded scanner
+can keep original offsets and check raw guards on the source. A guard in
+the transformed scope still needs the normalized neighbors, since even
+an ASCII replacement can change a word boundary.
+
 On long, full scans, occurrences arrive in end order. For a fixed spelling
 their starts advance in the same order, and projection preserves both orders.
 A bitmap lets the scan skip projection and delivery after one occurrence

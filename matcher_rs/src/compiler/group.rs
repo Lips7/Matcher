@@ -194,9 +194,18 @@ impl Group {
             .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
         let presence_only =
             !literal_exists && unguarded && segments.iter().all(|s| s.threshold == 1);
+        // Only a transformed guard can observe a changed neighbor.
+        // A joint scan checks raw guards against the original source.
         let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
             && crate::views::NORMALIZE_NONEMPTY
-            && unguarded
+            && (unguarded
+                || (joint
+                    && pipeline == Transform::NORMALIZE
+                    && evidence.iter().all(|row| {
+                        row.iter().all(|target| {
+                            target.guard == UNCONDITIONAL || target.scope == super::Scope::Raw
+                        })
+                    })))
             && literals.iter().all(|word| {
                 !word.bytes().any(|b| b.is_ascii())
                     && !crate::views::may_change(word, Transform::NORMALIZE.bits())

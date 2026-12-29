@@ -1007,3 +1007,62 @@ fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
         }
     }
 }
+
+#[test]
+fn joined_non_ascii_terms_ignore_ascii_replacements_only_with_raw_guards() {
+    let build = |scope| {
+        Matcher::builder()
+            .add_expression(1, P::NONE, r"\b見学\b~明日")
+            .add_expression(2, P::NORMALIZE, "見学{2,}")
+            .add_expression(3, scope, r"\b見学\b")
+            .build()
+            .unwrap()
+    };
+    let raw = build(P::NONE);
+    let both = build(P::NORMALIZE);
+    let group = raw.compiled.joint_fold().unwrap();
+    assert_eq!(group.search_pipeline("見学™Ａ，"), P::NONE);
+    assert_eq!(group.search_pipeline("⾒学"), P::NORMALIZE);
+    assert!(
+        both.compiled
+            .joint_fold()
+            .unwrap()
+            .normalization_check
+            .is_none()
+    );
+
+    // The trademark sign becomes two word characters. An original
+    // boundary before or after it need not survive normalization.
+    for n in [0, 121, 122, 123, 124, 126, 127, 128, 129, 4096] {
+        let pad = " ".repeat(n);
+        for (s, expected, guarded) in [
+            ("™見学", &[1, 3][..], &[1][..]),
+            ("見学™", &[1, 3], &[1]),
+            ("Ａ見学", &[], &[]),
+            ("見学，見学 明日", &[2, 3], &[2, 3]),
+            ("⾒学，⾒学", &[2], &[2, 3]),
+            ("見学，⾒学", &[1, 2, 3], &[1, 2, 3]),
+        ] {
+            let text = format!("{pad}{s}{pad}");
+            for (matcher, ids) in [(&raw, expected), (&both, guarded)] {
+                let hits = checked_positions(matcher, &text);
+                assert!(
+                    hits.iter().map(|h| h.id).eq(ids.iter().copied()),
+                    "{text:?}"
+                );
+                for hit in hits {
+                    assert_eq!(hit.start, n + if s.starts_with('™') { 3 } else { 0 });
+                    assert_eq!(
+                        hit.end,
+                        hit.start
+                            + if hit.id == 2 {
+                                "見学，見学".len()
+                            } else {
+                                "見学".len()
+                            }
+                    );
+                }
+            }
+        }
+    }
+}
