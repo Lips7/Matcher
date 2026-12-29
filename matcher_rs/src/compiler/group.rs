@@ -294,7 +294,10 @@ impl Group {
                 (index, folded)
             } else if joint
                 && independent
-                && let Some(index) = Index::independent_prefix(&literals)
+                && let Some(index) = Index::independent_prefix(
+                    &literals,
+                    normalization_barriers && pipeline == Transform::NORMALIZE,
+                )
             {
                 (index, false)
             } else {

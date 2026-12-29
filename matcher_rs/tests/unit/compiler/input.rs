@@ -1800,6 +1800,35 @@ fn stable_scalar_scan_preserves_both_scopes_across_projection() {
             assert_eq!(checked_positions(&both, &text), expected, "{pad} {tail:?}");
         }
     }
+    // Complete scans retain proved spellings across a projection. A
+    // failed guard, pending count or later veto still needs evidence.
+    let block = crate::search::MIN_BLOCK_BYTES;
+    for width in [block - 1, block, block + 1, 2 * block] {
+        let texts: Vec<_> = [
+            "ж⼀ ж ж", // the normalized guard fails before succeeding
+            "жжж Я",   // pending veto wins in one scope
+            "жжжжж Ж", // overlapping counts and a retired doublet
+            "ж ж Ж",   // upper bound crossed only after projection
+            "社 ж㍿",  // shared count, projected suffix
+            "社 ж㊓",  // ж社 starts before the projected scalar
+            "α ж α𝛂",  // supplementary mapped alternative
+            "жжж",     // no projection
+            "",        // reset scratch after a dense row
+            "ж ж",     // previously retired patterns are live again
+        ]
+        .map(|sample| format!("{sample}{}", " ".repeat(width - sample.len())))
+        .into();
+        let inputs: Vec<_> = texts.iter().map(String::as_str).collect();
+        let batch = both.batch_find_all(&inputs);
+        for (text, mut row) in inputs.into_iter().zip(batch) {
+            let mut expected = exact.find_all(text);
+            expected.extend(folded.find_all(text));
+            expected.sort_by_key(|hit| hit.id);
+            row.sort_by_key(|hit| hit.id);
+            assert_eq!(row, expected, "{width}");
+            assert_eq!(checked_positions(&both, text), expected, "{width}");
+        }
+    }
 }
 
 #[test]
@@ -1831,15 +1860,18 @@ fn stable_scalar_start_miss_still_checks_normalized_initials() {
         ("ß", false, &[]),
         ("𝛂𝛃", true, &[(2, 0, 8)]),
     ] {
-        assert_eq!(group.index.scalar_start(text), None);
         assert_eq!(crate::views::may_change(text, check), changes);
-        let hits = checked_positions(&matcher, text);
-        assert!(
-            hits.iter()
-                .map(|h| (h.id, h.start, h.end))
-                .eq(want.iter().copied()),
-            "{text} {hits:?}"
-        );
+        for pad in [0, crate::search::MIN_BLOCK_BYTES] {
+            let source = format!("{}{text}", " ".repeat(pad));
+            assert_eq!(group.index.scalar_start(&source), None);
+            let hits = checked_positions(&matcher, &source);
+            assert!(
+                hits.iter()
+                    .map(|h| (h.id, h.start, h.end))
+                    .eq(want.iter().map(|&(id, a, b)| (id, a + pad, b + pad))),
+                "{text} {hits:?}"
+            );
+        }
     }
     // A later original lead must not truncate an earlier mapped initial.
     assert_eq!(group.index.scalar_start("𝛂α"), Some(4));
@@ -1879,6 +1911,68 @@ fn folded_alternative_ties_are_resolved_on_the_source() {
                     }]
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn stable_prefix_keeps_transformed_guards_and_raw_neighbors_separate() {
+    let build = |guard| {
+        let mut builder = Matcher::builder()
+            .add_expression(1, P::NONE, r"\b東京\b")
+            .add_expression(
+                2,
+                P::NORMALIZE,
+                if guard { r"\b東京\b" } else { "東京{1,}" },
+            )
+            .add_expression(3, P::NORMALIZE, "丽山{2,}~株式");
+        for n in 0..128 {
+            let ch = char::from_u32(0x5000 + n).unwrap();
+            builder = builder.add_expression(100 + n, P::NONE, format!("{ch}山川"));
+        }
+        builder.build().unwrap()
+    };
+    for guard in [false, true] {
+        let matcher = build(guard);
+        let group = matcher.compiled.joint_fold().unwrap();
+        let crate::search::Index::Prefix(prefix) = &group.index else {
+            panic!("expected a prefix dictionary")
+        };
+        if guard {
+            assert!(prefix.impact.is_none());
+        } else {
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            if std::is_x86_feature_detected!("avx2") {
+                assert!(prefix.impact.is_some());
+            }
+        }
+        // The first witness window ends after 東. The unrelated earlier
+        // expansion is a barrier, but the next window has to project a
+        // relevant replacement. Keep the crossing hit in source bytes.
+        if !guard {
+            let doc = format!("{}㌢東京 丽山{}", " ".repeat(122), " ".repeat(160));
+            let hits = checked_positions(&matcher, &doc);
+            assert!(
+                hits.iter()
+                    .map(|h| (h.id, h.range()))
+                    .eq([(1, 125..131), (2, 125..131)])
+            );
+        }
+        for width in [127, 128, 129, 191, 4095, 4096] {
+            for tail in ["⼀東京", "東京⼀"] {
+                let doc = format!("{}{tail}", " ".repeat(width));
+                let hits = checked_positions(&matcher, &doc);
+                assert!(
+                    hits.iter()
+                        .map(|h| h.id)
+                        .eq(if guard { vec![1] } else { vec![1, 2] })
+                );
+            }
+            let doc = format!("{}丽山 丽山", " ".repeat(width));
+            let hits = checked_positions(&matcher, &doc);
+            assert_eq!(hits.len(), 1);
+            assert_eq!((hits[0].id, hits[0].range()), (3, width..doc.len()));
+            assert!(checked_positions(&matcher, &format!("{doc}㍿")).is_empty());
         }
     }
 }

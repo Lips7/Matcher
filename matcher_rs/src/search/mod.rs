@@ -10,6 +10,7 @@ mod dense;
 mod double_array;
 mod filter;
 mod first;
+mod impact;
 mod lanes;
 mod literal;
 mod pair;
@@ -54,6 +55,7 @@ pub(crate) enum Index {
 }
 
 pub(crate) struct InStartOrder {
+    pub(crate) impact: Option<Box<impact::Impact>>,
     index: Box<PrefixIndex>,
     skip: Option<Box<pair::PairFilter>>,
     text: String,
@@ -140,7 +142,7 @@ impl Index {
 
     // Prefix probes preserve end order for each individual spelling,
     // which suffices when different spellings cannot share a counter.
-    pub(crate) fn independent_prefix(words: &[&str]) -> Option<Self> {
+    pub(crate) fn independent_prefix(words: &[&str], stable_normalization: bool) -> Option<Self> {
         let index = PrefixIndex::build(words)?;
         // PrefixIndex caps both cardinality and individual lengths.
         let mut text = String::with_capacity(words.iter().map(|s| s.len()).sum());
@@ -153,7 +155,13 @@ impl Index {
                 text.len() as u32
             })
             .collect();
+        let impact = if stable_normalization {
+            impact::Impact::build(&text)
+        } else {
+            None
+        };
         Some(Self::Prefix(Box::new(InStartOrder {
+            impact,
             skip: if index.filters_starts() {
                 None
             } else {

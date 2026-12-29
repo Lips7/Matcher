@@ -193,6 +193,21 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
     changed_suffix(text, bits).is_some()
 }
 
+// Iterate occupied normalization pages in scalar order. The membership
+// filter in the prefix index only needs to visit these keys at build time.
+pub(crate) fn normalization_keys() -> impl Iterator<Item = (char, &'static str)> {
+    NORMALIZE
+        .top
+        .iter()
+        .enumerate()
+        .filter(|&(_, page)| *page != [0; 2])
+        .flat_map(|(page, _)| page * 256..page * 256 + 256)
+        .filter_map(|code| {
+            let ch = char::from_u32(code as u32)?;
+            Some((ch, NORMALIZE.lookup(ch)?))
+        })
+}
+
 pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
     let text = untested(text, bits);
     let mut rest = text;

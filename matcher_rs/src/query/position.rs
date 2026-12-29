@@ -347,7 +347,7 @@ impl Compiled {
     }
 
     #[inline(never)]
-    fn scan_normalized(
+    fn scan_normalized<const RETIRE: bool>(
         &self,
         index: &crate::search::Normalized,
         group: &Group,
@@ -359,6 +359,12 @@ impl Compiled {
         let positions = matches!(goal, Goal::First | Goal::Positions);
         let witness = matches!(goal, Goal::Witness);
         index.scan(&group.index, text, |pattern, span| {
+            if RETIRE && scratch.patterns.contains(pattern) {
+                return ControlFlow::Continue(());
+            }
+            // As in the projected tail, every subscriber must prove its
+            // own spelling, boundary and threshold on this occurrence.
+            let mut complete = RETIRE;
             for target in &*group.targets[pattern] {
                 if target.scope == Scope::Raw {
                     // With stable labels every participating scalar is
@@ -368,18 +374,26 @@ impl Compiled {
                         || (target.guard != UNCONDITIONAL
                             && target.guard & boundary::class(text, &span) == 0)
                     {
+                        complete = false;
                         continue;
                     }
                 } else if target.guard != UNCONDITIONAL
                     && target.guard & boundary::normalized_class(text, &span) == 0
                 {
+                    complete = false;
                     continue;
                 }
                 if positions {
-                    scratch.record_position(target, &span);
+                    let crossed = scratch.record_position(target, &span);
+                    complete &= target.threshold == 1 || crossed;
                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                } else {
+                    complete = false;
                 }
+            }
+            if complete {
+                scratch.patterns.mark_growing(pattern);
             }
             ControlFlow::Continue(())
         })
@@ -408,8 +422,12 @@ impl Compiled {
         scratch.positions.clear();
         scratch.begin_terms(0);
         let mut source_base = 0;
+        if RETIRE {
+            // Stable labels and the projected tail share pattern ordinals.
+            scratch.patterns.begin(0);
+        }
         // Keep the interleaved byte DFA for complete blocks.
-        if (REMAPPED || (!prefix && !RETIRE))
+        if !prefix
             && let Some(index) = &group.normalized
             && (witness
                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
@@ -423,7 +441,12 @@ impl Compiled {
                     return ControlFlow::Continue(true);
                 }
             }
-            let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
+            let cut = if RETIRE && !REMAPPED {
+                self.scan_normalized::<true>(index, group, text, scratch, goal)?
+            } else {
+                self.scan_normalized::<false>(index, group, text, scratch, goal)?
+            };
+            let Some(cut) = cut else {
                 scratch.finish_positions();
                 return ControlFlow::Continue(true);
             };
@@ -435,9 +458,6 @@ impl Compiled {
             tail = &text[source_base..];
             consumed = cut - source_base;
         }
-        if RETIRE {
-            scratch.patterns.begin(0);
-        }
         loop {
             let input = if prefix {
                 &tail[..tail.floor_char_boundary(size)]
@@ -448,6 +468,14 @@ impl Compiled {
             // preserves all boundaries and offsets when no other edit is needed.
             let view = if group.ascii_folded {
                 Projected::folded(input, &mut scratch.projection)
+            } else if !REMAPPED
+                && let crate::search::Index::Prefix(prefix) = &group.index
+                && let Some(impact) = &prefix.impact
+                && impact.clear(input)
+            {
+                // No edited scalar can supply part of a key, and only
+                // raw guards can observe changes outside a key.
+                Transform::NONE.projected_with(input, &mut scratch.projection)
             } else if group.pipeline == Transform::NORMALIZE
                 && input.len() >= 128
                 && !input.is_ascii()
