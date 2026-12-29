@@ -96,6 +96,12 @@ in the projection. The scanner verifies its source bytes before delivering
 raw evidence, so a fold cannot invent a raw match. Guards use the neighbors
 in the corresponding text. The two scopes retain separate counters.
 
+On long, full scans, occurrences arrive in end order. For a fixed spelling
+their starts advance in the same order, and projection preserves both orders.
+A bitmap lets the scan skip projection and delivery after one occurrence
+passes every subscriber's spelling and boundary checks at threshold one.
+Each alternative remains independent. Counts still see every occurrence.
+
 A witness query can settle a positive rule before projecting the whole
 document. If every rule in a shared scan has a negative condition, the
 compiler rules out early success. Boolean queries then use the same full

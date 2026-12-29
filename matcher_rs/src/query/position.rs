@@ -123,7 +123,16 @@ impl Compiled {
         goal: Goal,
     ) -> ControlFlow<usize, bool> {
         if let Some(group) = self.joint_fold() {
-            return self.scan_folded(group, text, scratch, goal);
+            // With a veto on every rule we need all the evidence, even
+            // when the caller needs only one matching ID.
+            let goal = match goal {
+                Goal::Witness if !self.joint_early() => Goal::Ids,
+                other => other,
+            };
+            if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
+                return self.scan_folded::<true>(group, text, scratch, goal);
+            }
+            return self.scan_folded::<false>(group, text, scratch, goal);
         }
         if matches!(goal, Goal::Witness) {
             if text.len() < crate::search::MIN_BLOCK_BYTES
@@ -141,7 +150,7 @@ impl Compiled {
     // survives in the transformed input. Verify its bytes and any boundaries
     // in the source to reject extra hits created by folds and deletions.
     #[inline(never)]
-    fn scan_folded(
+    fn scan_folded<const RETIRE: bool>(
         &self,
         group: &Group,
         text: &str,
@@ -150,8 +159,7 @@ impl Compiled {
     ) -> ControlFlow<usize, bool> {
         use crate::syntax::{UNCONDITIONAL, boundary};
         let positions = matches!(goal, Goal::First | Goal::Positions);
-        // If every rule has a veto, a prefix cannot settle a witness.
-        let witness = matches!(goal, Goal::Witness) && self.joint_early();
+        let witness = !RETIRE && matches!(goal, Goal::Witness);
         // Grow witness windows until a positive rule settles. A possible
         // veto still requires evidence from the entire document.
         const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
@@ -161,6 +169,9 @@ impl Compiled {
         let mut consumed = 0;
         scratch.positions.clear();
         scratch.begin_terms(0);
+        if RETIRE {
+            scratch.patterns.begin(0);
+        }
         loop {
             let input = if prefix {
                 &tail[..tail.floor_char_boundary(size)]
@@ -182,12 +193,19 @@ impl Compiled {
                 pipeline.projected_with(input, &mut scratch.projection)
             };
             let found = group.index.evidence(&view.text, witness, |pattern, span| {
+                if RETIRE && scratch.patterns.contains(pattern) {
+                    return ControlFlow::Continue(());
+                }
                 let source = view.original(span.clone());
                 // Defer the last source scalar of each window until the
                 // right neighbor is available. Count every expansion once.
                 if source.end <= consumed || (prefix && source.end == input.len()) {
                     return ControlFlow::Continue(());
                 }
+                // This fixed spelling cannot improve either endpoint on a later
+                // visit. Other alternatives remain live. Every subscriber must
+                // pass in its own scope before we can retire the spelling.
+                let mut complete = RETIRE;
                 for target in &*group.targets[pattern] {
                     let (haystack, range) = if target.scope == Scope::Raw {
                         // A folded index contains no uppercase ASCII.
@@ -202,6 +220,7 @@ impl Compiled {
                                     .any(u8::is_ascii_uppercase)
                         };
                         if changed {
+                            complete = false;
                             continue;
                         }
                         (input, &source)
@@ -213,14 +232,19 @@ impl Compiled {
                         && ((prefix && range.end == haystack.len())
                             || target.guard & boundary::class(haystack, range) == 0)
                     {
+                        complete = false;
                         continue;
                     }
+                    complete &= target.threshold == 1;
                     if positions {
                         scratch.record_position(target, &source);
                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
                     {
                         scratch.ids.notify(self, target.fact, witness)?;
                     }
+                }
+                if complete {
+                    scratch.patterns.mark_growing(pattern);
                 }
                 ControlFlow::Continue(())
             });
