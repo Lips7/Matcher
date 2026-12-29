@@ -1,0 +1,128 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..5a53bbc7 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -139,6 +139,18 @@ impl Compiled {
+             {
+                 return ControlFlow::Continue(false);
+             }
++            // Short witnesses fit in a single pass. On larger remapped
++            // inputs keep the separate raw witness plan.
++            if matches!(goal, Goal::Witness)
++                && group.ascii_folded
++                && group.early_witness
++                && text.len() <= WITNESS_PROBE
++                && (group.raw_words.is_empty() || text.len() <= WITNESS_PREFIX)
++                && crate::views::only_ascii_case_changes(text)
++            {
++                self.folded_witness(group, text, scratch)?;
++                return ControlFlow::Continue(true);
++            }
+             // Counted byte-DFA scans can retire repeated spellings once
+             // the input reaches the full evidence block size. Keep all
+             // witness shortcuts and independent start scans unchanged.
+@@ -205,6 +217,42 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // No caller needs positions. Keep raw verification local to its
++    // subscribers and count each threshold in the order of its own key.
++    #[inline(never)]
++    fn folded_witness(
++        &self,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++    ) -> ControlFlow<usize> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        scratch.begin_terms(0);
++        group.independent_evidence(text, true, |pattern, span| {
++            for target in &*group.targets[pattern] {
++                if target.scope == Scope::Raw {
++                    let changed = match group.raw_words.get(pattern) {
++                        Some(Some(raw)) => &text[span.clone()] != raw.as_ref(),
++                        _ => text.as_bytes()[span.clone()]
++                            .iter()
++                            .any(u8::is_ascii_uppercase),
++                    };
++                    if changed {
++                        continue;
++                    }
++                }
++                if target.guard != UNCONDITIONAL && target.guard & boundary::class(text, &span) == 0
++                {
++                    continue;
++                }
++                if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
++                    scratch.ids.notify(self, target.fact, true)?;
++                }
++            }
++            ControlFlow::Continue(())
++        })
++    }
++
+     // ASCII case folding changes neither offsets nor word boundaries.
+     // The folded index and the input key check prove that every other
+     // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index 9ab5f4dc..c66af99a 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -222,3 +222,57 @@ fn block_selection_depends_on_shared_words_not_dictionary_size() {
+     assert!(unique.facts.masks.is_some());
+     check_ids(&unique, "left511 right511", &[512]);
+ }
++
++#[test]
++fn folded_witness_checks_both_edges_and_matches_the_full_scan() {
++    for remap in [false, true] {
++        let exact = if remap { r"\bCat\b" } else { r"\bcat\b" };
++        let c = Compiled::build(vec![
++            rule(1, Transform::NONE, exact),
++            rule(2, Transform::NORMALIZE, r"\bdog\b"),
++            rule(3, Transform::NONE, "moon~exit"),
++            rule(4, Transform::NORMALIZE, "sun~late"),
++            rule(5, Transform::NONE, "aa{2,}&red"),
++            rule(6, Transform::NORMALIZE, "ss{2,}"),
++            rule(7, Transform::NORMALIZE, "café&blue"),
++        ])
++        .unwrap();
++        let group = if remap {
++            c.combined_index().unwrap()
++        } else {
++            c.joint_fold().unwrap()
++        };
++        assert!(group.ascii_folded && group.early_witness);
++        let raw = if remap { "Cat" } else { "cat" };
++        let raw_with_edge = format!("™{raw}");
++        let mut scratch = Scratch::new();
++        for len in [0usize, 127, 128, 129, 383, 384, 511, 512, 513] {
++            for (body, expected) in [
++                (raw_with_edge.as_str(), Some(1)),
++                ("CAT", None),
++                ("DOG™", None),
++                ("™DOG", None),
++                ("⑴DOG⑴", Some(2)),
++                ("Moon", None),
++                ("moon EXIT", Some(3)),
++                ("moon exit", None),
++                ("sun ＬＡＴＥ", None),
++                ("SUN", Some(4)),
++                ("aaa red™", Some(5)),
++                ("aa red™", None),
++                ("ßß", Some(6)),
++                ("ss ™", None),
++                ("ss ＳＳ", Some(6)),
++                ("café ＢＬＵＥ", Some(7)),
++                ("café BLUE™", Some(7)),
++                ("café", None),
++            ] {
++                let text = format!("{body}{}", ".".repeat(len.saturating_sub(body.len())));
++                assert_eq!(c.any(&text, &mut scratch), expected, "{text:?}");
++                assert_eq!(c.is_match(&text), expected.is_some(), "{text:?}");
++                assert_eq!(c.find_any(&text), expected, "{text:?}");
++                check_ids(&c, &text, &expected.into_iter().collect::<Vec<_>>());
++            }
++        }
++    }
++}

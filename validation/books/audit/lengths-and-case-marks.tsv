@@ -1,0 +1,10 @@
+panel	length	unique_docs	min_bytes	median_bytes	max_bytes	ascii_case_change_scalars	nonascii_case_change_scalars	nonascii_scalars
+books-de	long	12	4090	4096	4101	1674	195	960
+books-de	medium	12	394	399	405	153	25	112
+books-de	short	12	65	70	74	28	5	16
+books-es	long	12	4092	4095	4097	503	2	1115
+books-es	medium	12	394	400	402	60	1	113
+books-es	short	12	66	69	71	10	0	16
+books-fr	long	12	4091	4096	4098	934	17	1314
+books-fr	medium	12	396	399	404	83	2	128
+books-fr	short	12	67	70	73	12	0	19

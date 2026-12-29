@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+base=/workspace/scratch/ongoing
+until test -e "$base/thirteenth/translation/all-weave13-$1.done";do sleep 10;done
+cd "$base/fourteenth/witnesses"
+case $1 in
+0) panels='novel-s held-git books-fr vocab-fr fresh-eval fresh-batch natural-cjk language-b';;
+1) panels='novel-hold-s held-gtk hold-eval hold-batch natural-cjk-batch unseen';;
+2) panels='novel-b held-vim books-de vocab-de confirm-eval confirm-batch rules-batch language-s unseen-batch';;
+3) panels='rules-eval held-pyo books-es natural-other';;
+4) panels='novel-hold-b held-jni vocab-es natural-other-batch';;
+esac
+export MS=4 PAIRS=3 BLOCKS=4
+for v in cert14 direct14;do
+ until grep -qs "Finished .bench." "$base/main/$v.log" && test -s "$base/../batchlab/profile-on-$v";do
+ if grep -qsE "^error|test result: FAILED" "$base/main/$v.log" "$base/fourteenth/$v-test.log";then exit 1;fi
+ sleep 20
+ done
+ ./measure "$1" "$v" $panels
+done
+touch "lane-$1.done"

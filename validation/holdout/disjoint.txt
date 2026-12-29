@@ -1,0 +1,7 @@
+books-fr short 80 nonoverlapping windows, six original dictionaries
+books-fr medium 80 nonoverlapping windows, six original dictionaries
+books-de short 80 nonoverlapping windows, six original dictionaries
+books-de medium 36 nonoverlapping windows, six original dictionaries
+books-es short 80 nonoverlapping windows, six original dictionaries
+books-es medium 80 nonoverlapping windows, six original dictionaries
+books-es long 80 nonoverlapping windows, six original dictionaries

@@ -1,0 +1,11 @@
+up novel-s +19.41% +71.95% external/ru-short-case512/is_match
+
+novel-s                          fix APIs      CPU     wall  low high
+single                            36   36   +3.49%   +3.74%    0    1
+single family case128             12   12   +2.29%   -9.89%    0    0
+single family case24              12   12   +5.89%  +18.66%    0    0
+single family case512             12   12   +2.32%   +4.43%    0    1
+single is_match                   36   36   +3.49%   +3.74%    0    1
+single length long                12   12   +0.68%   +4.34%    0    0
+single length medium              12   12   +2.59%   -4.68%    0    0
+single length short               12   12   +7.30%  +12.27%    0    1

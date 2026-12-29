@@ -1,0 +1,14 @@
+up natural-other +12.28% +83.27% external/ru-long-tail2048/is_match
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            90   90   +2.12%   +0.51%    0    1
+single family head128             15   15   -1.08%  -17.76%    0    0
+single family head2048            15   15   +0.19%  -10.35%    0    0
+single family head512             15   15   +0.75%   -4.70%    0    0
+single family tail128             15   15   +7.93%  +36.75%    0    0
+single family tail2048            15   15   +1.62%   +2.71%    0    1
+single family tail512             15   15   +3.56%   +4.50%    0    0
+single is_match                   90   90   +2.12%   +0.51%    0    1
+single length long                30   30   +3.50%   -1.77%    0    1
+single length medium              30   30   +0.90%   +0.18%    0    0
+single length short               30   30   +1.98%   +3.20%    0    0

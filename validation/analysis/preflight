@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/fourteenth
+until test -e evidence/all.done;do sleep 20;done
+V=package/validation
+src=../fifteenth/costs
+python3 "$src/score.py" evidence raw14 mask14 >"$src/evidence.txt.new"
+mv "$src/evidence.txt.new" "$src/evidence.txt"
+mkdir -p "$V/costs"
+cp "$src"/{weights.tsv,weights.py,score.py,evidence.txt} "$V/costs/"
+cp crossing.{py,txt} "$V/"
+cp preflight "$V/analysis/"
+bash make-archive
+cd "$V";find . -type f ! -name ARCHIVE.sha256 -print0 |LC_ALL=C sort -z|xargs -0 sha256sum >ARCHIVE.sha256
+python3 -B verify.py

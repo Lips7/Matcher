@@ -1,0 +1,38 @@
+family width accept active blocks bytes checks class_updates clears cross docs done empty_blocks guard_failed nonempty raw_failed sets tap verify
+case long 7863 153213 13023 755425 378 828127 416736 6812 181 1 8423 1630 9485 369 9 316240 9862
+case medium 14451 145376 4664 255221 378 277701 149248 12311 675 0 558 2487 16735 606 9 297195 17544
+case short 7488 69791 1742 74653 378 78063 55744 6420 1143 0 140 1007 8511 415 9 133586 8910
+screened (case only includes folded sets)
+books [('remap', 15), ('unfolded', 12)]
+case [('pilot', 27), ('remap', 54)]
+software [('long_keys', 15), ('subscribers', 5)]
+vocab [('long_keys', 3), ('remap', 24)]
+pilot keys de-long-case24 de-medium-case24 de-short-case24 en-long-case24 en-medium-case24 en-short-case24 es-long-case24 es-medium-case24 es-short-case24 fr-long-case24 fr-medium-case24 fr-short-case24 it-long-case24 it-medium-case24 it-short-case24 nl-long-case24 nl-medium-case24 nl-short-case24 pt-long-case24 pt-medium-case24 pt-short-case24 ro-long-case24 ro-medium-case24 ro-short-case24 sv-long-case24 sv-medium-case24 sv-short-case24
+historical view-side CPU per complete or all API cell
+width group exposed_n all_n exposed_ns all_ns pct
+short positions 9 129 3471 39682 8.75%
+short ids 9 129 3429 37288 9.20%
+short complete 18 258 6900 76969 8.96%
+short all 27 516 10546 147758 7.14%
+medium positions 9 129 16889 262428 6.44%
+medium ids 9 129 18073 224329 8.06%
+medium complete 18 258 34962 486757 7.18%
+medium all 27 516 55051 826484 6.66%
+long positions 9 129 124114 2299867 5.40%
+long ids 9 129 93854 2137275 4.39%
+long complete 18 258 217968 4437142 4.91%
+long all 27 516 256846 5554749 4.62%
+all positions 27 387 144474 2601977 5.55%
+all ids 27 387 115356 2398892 4.81%
+all complete 54 774 259829 5000868 5.20%
+all all 81 1548 322443 6528991 4.94%
+cost by band for folded complete API cells
+short case24 9 8.96%
+short case128 9 11.85%
+short case512 9 19.38%
+medium case24 9 7.18%
+medium case128 9 13.73%
+medium case512 9 23.28%
+long case24 9 4.91%
+long case128 9 10.60%
+long case512 9 17.54%

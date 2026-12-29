@@ -1,0 +1,62 @@
+#!/bin/bash
+# Stage, recover and verify an experiment package independently before publishing its tag.
+set -euo pipefail
+s=/workspace/scratch
+. "$s/tool-env"
+cd /workspace/Matcher
+export PYTHONDONTWRITEBYTECODE=1
+round=$1;id=$2;parent=$(git rev-parse "$3^{commit}");n=$4;workers=$5;subject=$6
+d=$s/ongoing/$round;kit=$d/package/validation
+tag=archive/matcher-ongoing-$id
+snapshot=refs/recovery/check-matcher-$id
+file=/workspace/Matcher-ongoing-$id-study.bundle
+repo=$(git rev-parse --absolute-git-dir)
+test "$(git branch --show-current)" = perf/matcher; test -z "$(git status --porcelain)"
+test ! -e "$file";test ! -e "$d/isolated";test ! -e "$d/recovered-report"
+test -z "$(git tag -l "$tag")";test -z "$(git ls-remote origin "refs/tags/$tag")"
+git merge-base --is-ancestor "$parent" HEAD
+git merge-base --is-ancestor "$parent" "$(git ls-remote origin refs/heads/perf/matcher|cut -f1)"
+(
+cd "$kit"
+test -s README.md;test -s replay.py
+test "$(wc -l <workers.tsv)" = "$workers"
+test -z "$(find . -type l -print -quit)"
+test -z "$(find . -type f \( -name '*.rules' -o -name '*.docs' -o -name '*.so' -o -name '*.rlib' -o -name '*.wasm' -o -name '*.a' -o -name '*.bin' -o -name '*.jsonl' -o -name '*.pyc' -o -name '*.bundle' -o -name '*.pem' -o -name .env \) -print -quit)"
+find . -type f ! -name ARCHIVE.sha256 -print0|LC_ALL=C sort -z|xargs -0 sha256sum >ARCHIVE.sha256
+)
+export GIT_INDEX_FILE="$d/verified-study-index"
+git read-tree "$parent"
+(cd "$d/package";git --git-dir="$repo" --work-tree="$d/package" add -f -- validation)
+tree=$(git write-tree)
+unset GIT_INDEX_FILE
+commit=$(git commit-tree "$tree" -p "$parent" -m "$subject")
+git diff --name-only "$parent" "$commit" |awk '!/^validation\//{err=1} END{print NR,"files";exit (err || NR<20)}'
+git update-ref "$snapshot" "$commit" ''
+echo "$commit" >"$d/study-commit"
+git worktree add --detach --quiet "$d/isolated" "$commit"
+(
+cd "$d/isolated"
+export PYTHONPATH="$PWD/scripts/perf"
+(cd validation;sha256sum --quiet -c ARCHIVE.sha256)
+python3 -B validation/workers.py
+python3 -B validation/verify.py |tee "$d/recovered-report"
+grep -qx "$n native tables verified" "$d/recovered-report"
+test -z "$(git status --porcelain)"
+)
+git worktree remove "$d/isolated"
+git tag -a "$tag" "$commit" -m "$subject"
+git -c pack.threads=2 bundle create "$file" "refs/tags/$tag" "^$parent"
+git bundle verify "$file"
+(cd /workspace;name=$(basename "$file");sha256sum "$name" >"$name.sha256";sha256sum -c "$name.sha256")
+check="$d/verify-bundle"
+git init -q "$check"
+git -C "$check" fetch -q "$repo" "$parent"
+git -C "$check" fetch -q "$file" "refs/tags/$tag:refs/tags/$tag"
+test "$(git -C "$check" rev-parse "$tag^{}")" = "$commit"
+test "$(git -C "$check" rev-parse "$tag^")" = "$parent"
+git -C "$check" fsck --connectivity-only --no-dangling
+git push origin "refs/tags/$tag"
+git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" |tee "$d/tag-remote"
+test "$(git rev-parse "$tag")" = "$(sed -n '1p' "$d/tag-remote"|cut -f1)"
+test "$commit" = "$(sed -n '2p' "$d/tag-remote"|cut -f1)"
+echo "Archive verified on remote: $tag"

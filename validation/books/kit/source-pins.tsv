@@ -1,0 +1,5 @@
+id	kind	file	sha256	origin
+800	book	800.txt	bd89ef4c406ae063a1eeba2ec0689532e8c83ecfb1fce742cdd22bc47cb888da	https://www.gutenberg.org/cache/epub/800/pg800.txt
+22367	book	22367.txt	359d3f5983c812393f4bd7ee49a350ffffc7d476015e58d6b84b6c848dd2b0e9	https://www.gutenberg.org/cache/epub/22367/pg22367.txt
+2000	book	2000.txt	8a3738c61aa507f2319fad526a886c2de74c17c7ba1d64726c53d3591fa62321	https://www.gutenberg.org/cache/epub/2000/pg2000.txt
+map	map	matcher_rs/process_map/NORMALIZE.txt	213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3	Matcher repository at tenth held source pin

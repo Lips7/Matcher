@@ -1,0 +1,26 @@
+
+books-de                         fix APIs      CPU     wall  low high
+batch                              9    9   -3.25%  -13.84%    0    0
+batch batch_is_match               9    9   -3.25%  -13.84%    0    0
+batch family long-r128             1    1   +0.53%  -24.80%    0    0
+batch family long-r24              1    1   +7.68%  -18.15%    0    0
+batch family long-r512             1    1  -12.15%   -4.83%    0    0
+batch family medium-r128           1    1   -4.00%  +13.20%    0    0
+batch family medium-r24            1    1   +1.75%   +4.24%    0    0
+batch family medium-r512           1    1   +0.88%  -21.74%    0    0
+batch family short-r128            1    1   -5.74%  -32.21%    0    0
+batch family short-r24             1    1  -13.66%  -24.98%    0    0
+batch family short-r512            1    1   -2.59%   -4.86%    0    0
+batch length de                    9    9   -3.25%  -13.84%    0    0
+single                             9    9   -3.90%  -19.59%    0    0
+single family long-r128            1    1   -5.08%  -35.74%    0    0
+single family long-r24             1    1   -7.20%  -46.68%    0    0
+single family long-r512            1    1  -12.89%   -2.17%    0    0
+single family medium-r128          1    1   -1.27%  -25.99%    0    0
+single family medium-r24           1    1   -0.06%  -36.95%    0    0
+single family medium-r512          1    1   +8.91%  +12.79%    0    0
+single family short-r128           1    1   -0.63%  +20.94%    0    0
+single family short-r24            1    1  -16.40%  -46.84%    0    0
+single family short-r512           1    1   +2.09%  +23.90%    0    0
+single is_match                    9    9   -3.90%  -19.59%    0    0
+single length de                   9    9   -3.90%  -19.59%    0    0

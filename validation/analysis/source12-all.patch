@@ -1,0 +1,170 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..3731d0b2 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -396,6 +396,17 @@ impl Group {
+                     && literals
+                         .iter()
+                         .all(|word| !crate::views::may_change(word, pipeline.bits())),
++                // On the source, a folded hit proves its transformed spelling
++                // only if the key itself survives normalization. Remapping
++                // already rejects every unstable transformed subscriber.
++                source_witness: joint
++                    && ascii_folded
++                    && dictionary.early_witness
++                    && crate::views::NORMALIZE_NONEMPTY
++                    && (remap
++                        || literals
++                            .iter()
++                            .all(|word| !crate::views::may_change(word, pipeline.bits()))),
+                 requires_non_ascii: joint
+                     && NORMALIZE_ASCII_FOLD_SAFE
+                     && pipeline == Transform::NORMALIZE
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..3ebfbee0 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -92,6 +92,7 @@ pub(crate) struct Group {
+     pub(crate) ascii_folded: bool,
+     emoji_inert: bool,
+     pub(crate) stable_terms: bool,
++    pub(crate) source_witness: bool,
+     pub(crate) requires_non_ascii: bool,
+     pub(crate) normalization_check: Option<u16>,
+     plan: GroupPlan,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..f131d939 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -139,6 +139,21 @@ impl Compiled {
+             {
+                 return ControlFlow::Continue(false);
+             }
++            // Keep the separate raw witness plan on larger remapped inputs.
++            // A failed source attempt can repeat at most one bounded probe.
++            if matches!(goal, Goal::Witness)
++                && group.source_witness
++                && text.len() <= WITNESS_PROBE
++                && (group.raw_words.is_empty() || text.len() <= WITNESS_PREFIX)
++            {
++                self.source_witness(group, text, scratch)?;
++                if crate::views::only_ascii_case_changes(text) {
++                    return ControlFlow::Continue(true);
++                }
++                // An edit may have supplied a missing term or a veto. Start
++                // again in the projected view with no speculative nominees.
++                scratch.ids.clear();
++            }
+             // Counted byte-DFA scans can retire repeated spellings once
+             // the input reaches the full evidence block size. Keep all
+             // witness shortcuts and independent start scans unchanged.
+@@ -205,6 +220,47 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // Each stable folded occurrence survives in the true normalized input.
++    // Replacements are nonempty, so separate source occurrences stay distinct.
++    // The adjacent scalars supply the exact transformed guard classes. Only
++    // a complete positive proof can break before we check for hidden edits.
++    #[inline(never)]
++    fn source_witness(
++        &self,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++    ) -> ControlFlow<usize> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        scratch.begin_terms(0);
++        group.independent_evidence(text, true, |pattern, span| {
++            for target in &*group.targets[pattern] {
++                if target.scope == Scope::Raw {
++                    let changed = match group.raw_words.get(pattern) {
++                        Some(Some(raw)) => &text[span.clone()] != raw.as_ref(),
++                        _ => text.as_bytes()[span.clone()]
++                            .iter()
++                            .any(u8::is_ascii_uppercase),
++                    };
++                    if changed
++                        || (target.guard != UNCONDITIONAL
++                            && target.guard & boundary::class(text, &span) == 0)
++                    {
++                        continue;
++                    }
++                } else if target.guard != UNCONDITIONAL
++                    && target.guard & boundary::normalized_class(text, &span) == 0
++                {
++                    continue;
++                }
++                if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
++                    scratch.ids.notify(self, target.fact, true)?;
++                }
++            }
++            ControlFlow::Continue(())
++        })
++    }
++
+     // ASCII case folding changes neither offsets nor word boundaries.
+     // The folded index and the input key check prove that every other
+     // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index 9ab5f4dc..01ee0e4e 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -222,3 +222,57 @@ fn block_selection_depends_on_shared_words_not_dictionary_size() {
+     assert!(unique.facts.masks.is_some());
+     check_ids(&unique, "left511 right511", &[512]);
+ }
++
++#[test]
++fn folded_source_witness_checks_both_edges_and_discards_speculative_evidence() {
++    for remap in [false, true] {
++        let exact = if remap { r"\bCat\b" } else { r"\bcat\b" };
++        let c = Compiled::build(vec![
++            rule(1, Transform::NONE, exact),
++            rule(2, Transform::NORMALIZE, r"\bdog\b"),
++            rule(3, Transform::NONE, "moon~exit"),
++            rule(4, Transform::NORMALIZE, "sun~late"),
++            rule(5, Transform::NONE, "aa{2,}&red"),
++            rule(6, Transform::NORMALIZE, "ss{2,}"),
++            rule(7, Transform::NORMALIZE, "café&blue"),
++        ])
++        .unwrap();
++        let group = if remap {
++            c.combined_index().unwrap()
++        } else {
++            c.joint_fold().unwrap()
++        };
++        assert!(group.source_witness);
++        let raw = if remap { "Cat" } else { "cat" };
++        let raw_with_edge = format!("™{raw}");
++        let mut scratch = Scratch::new();
++        for len in [0usize, 127, 128, 129, 383, 384, 511, 512, 513] {
++            for (body, expected) in [
++                (raw_with_edge.as_str(), Some(1)),
++                ("CAT", None),
++                ("DOG™", None),
++                ("™DOG", None),
++                ("⑴DOG⑴", Some(2)),
++                ("Moon", None),
++                ("moon EXIT", Some(3)),
++                ("moon exit", None),
++                ("sun ＬＡＴＥ", None),
++                ("SUN", Some(4)),
++                ("aaa red™", Some(5)),
++                ("aa red™", None),
++                ("ßß", Some(6)),
++                ("ss ™", None),
++                ("ss ＳＳ", Some(6)),
++                ("café ＢＬＵＥ", Some(7)),
++                ("café BLUE™", Some(7)),
++                ("café", None),
++            ] {
++                let text = format!("{body}{}", ".".repeat(len.saturating_sub(body.len())));
++                assert_eq!(c.any(&text, &mut scratch), expected, "{text:?}");
++                assert_eq!(c.is_match(&text), expected.is_some(), "{text:?}");
++                assert_eq!(c.find_any(&text), expected, "{text:?}");
++                check_ids(&c, &text, &expected.into_iter().collect::<Vec<_>>());
++            }
++        }
++    }
++}

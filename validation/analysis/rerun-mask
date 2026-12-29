@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;P=$O/main;B=$s/batchlab
+. "$s/tool-env";export CARGO_BUILD_JOBS=1
+dir=$1;name=$2;src=$O/$dir;target=validated-$name-target;root=$s/$target
+cd /workspace/Matcher
+cd "$P/$name";git diff --check
+cargo fmt -p matcher_rs -- --check
+git diff -- matcher_rs |cmp - "$src/$name-all.patch"
+export CARGO_TARGET_DIR=$root
+test -d "$root";cargo clean -p matcher_rs
+nice -n7 cargo test --locked -p matcher_rs --lib >"$src/$name-isolated.log" 2>&1 || { tail -20 "$src/$name-isolated.log";exit 1; }
+grep -F "Compiling matcher_rs v1.0.0 ($P/$name/matcher_rs)" "$src/$name-isolated.log"
+grep '^test result: ok' "$src/$name-isolated.log"
+nice -n7 bash "$P/build" "$name" "$target"
+git diff -- matcher_rs/src matcher_rs/tests |cmp - "$src/$name-all.patch"
+python3 - "$B/profile-on-$name.json" <<'PY'
+import json,sys
+compiled={r['target']['name']:r['fresh'] for r in map(json.loads,open(sys.argv[1])) if 'target' in r}
+assert not compiled['matcher_rs'] and not compiled['profile']
+PY
+touch "$src/$name-verified.done"

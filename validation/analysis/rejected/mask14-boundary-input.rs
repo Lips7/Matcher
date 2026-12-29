@@ -1,0 +1,2001 @@
+use std::sync::Arc;
+
+use super::{InputPlan, Transform as P};
+use crate::Matcher;
+
+#[test]
+fn filter_requires_a_witness_in_any_eligible_view() {
+    let mut matcher = Matcher::builder()
+        .add_expression(1, P::ROMANIZE_COMPACT, "天气|日历")
+        .add_expression(2, P::DELETE, "a-b&ab~cancel")
+        .add_expression(3, P::NORMALIZE, "ffi{2,}~bad")
+        .add_expression(4, P::VARIANT | P::DELETE | P::NORMALIZE, "臺灣&中國")
+        .build()
+        .unwrap();
+    assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
+    assert!(matcher.compiled.input_groups("xyz", None, false).is_empty());
+    let texts = [
+        "xyz",
+        "天气",
+        "tianqi",
+        "a-b",
+        "a-bcancel",
+        "ﬃﬃ",
+        "ﬃﬃbad",
+        "臺-灣 中國",
+        "🙂日历",
+    ];
+    let snapshot = |m: &Matcher, text: &str| {
+        let mut words = m
+            .match_ids(text)
+            .into_iter()
+            .map(|r| m.rule(r).unwrap().text.to_owned())
+            .collect::<Vec<_>>();
+        words.sort();
+        let first = m
+            .find(text)
+            .map(|r| (r.start, r.end, m.rule(r.id).unwrap().text.to_owned()));
+        (words, first, m.is_match(text))
+    };
+    let actual = texts.map(|s| snapshot(&matcher, s));
+    Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(actual, texts.map(|s| snapshot(&matcher, s)));
+}
+
+#[test]
+fn ascii_views_preserve_companions_alternatives_and_ties() {
+    let mut matcher = Matcher::builder()
+        .add_expression(20, P::NONE, "ab")
+        .add_expression(4, P::VARIANT, "ab")
+        .add_expression(5, P::VARIANT, "國&ab")
+        .add_expression(6, P::NORMALIZE | P::DIACRITIC, "國|ab~bad")
+        .add_expression(7, P::NORMALIZE | P::DELETE, "a-b&ab~stop")
+        .add_expression(8, P::DELETE | P::VARIANT, r"\bab\b{2,}")
+        .add_expression(9, P::DIGIT, "壹")
+        .add_expression(10, P::NORMALIZE | P::EMOJI, "ABC")
+        .build()
+        .unwrap();
+    let ascii = matcher.compiled.input_groups("a-b AB", None, false);
+    assert!(ascii.len() < matcher.compiled.groups.len());
+    assert!(
+        ascii
+            .iter()
+            .all(|g| g.pipeline.without(crate::views::ASCII_STAGES).is_empty())
+    );
+    assert_eq!(matcher.find("ab!").unwrap().id, 4);
+    let snapshot = |m: &Matcher, s: &str| {
+        let mut hits = m.find_all(s);
+        hits.sort_by_key(|h| h.id);
+        let mut ids = m.match_ids(s);
+        ids.sort_unstable();
+        assert!(ids.iter().copied().eq(hits.iter().map(|h| h.id)));
+        assert_eq!(m.is_match(s), !ids.is_empty());
+        assert_eq!(
+            m.find(s),
+            hits.iter().min_by_key(|h| (h.start, h.end, h.id)).copied()
+        );
+        match m.find_any(s) {
+            Some(id) => assert!(ids.contains(&id)),
+            None => assert!(ids.is_empty()),
+        }
+        hits
+    };
+    let inputs = [
+        "ab!",
+        "A-B ab",
+        "a-b AB stop",
+        "ab ab",
+        "a-b",
+        "ab BAD",
+        "1 ABC",
+        "國ab",
+        "ＡＢ",
+        "💡a-b",
+        &"a-b AB ".repeat(600),
+    ];
+    let hits = inputs.map(|s| snapshot(&matcher, s));
+    Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(hits, inputs.map(|s| snapshot(&matcher, s)));
+}
+
+#[test]
+fn ascii_can_rule_out_every_group() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NORMALIZE, "猫")
+        .add_literal(2, P::VARIANT, "國")
+        .build()
+        .unwrap();
+    assert!(m.compiled.input_groups("ABC", None, false).is_empty());
+    assert!(!m.is_match("ABC"));
+    assert!(m.find("ABC").is_none());
+    assert!(m.match_ids("ABC").is_empty());
+    assert!(m.find_all("ABC").is_empty());
+    assert_eq!(m.match_ids("ABC猫"), [1]);
+}
+
+#[test]
+fn unicode_views_keep_active_stages_and_fall_back_on_generated_changes() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NONE, "中国")
+        .add_literal(2, P::NORMALIZE, "a")
+        .add_literal(3, P::VARIANT | P::NORMALIZE, "见")
+        .add_literal(4, P::ROMANIZE_COMPACT, "zhongguo")
+        .add_literal(5, P::DIGIT, "1")
+        .build()
+        .unwrap();
+    let groups = |text| m.compiled.input_groups(text, None, false).len();
+    let text = "中国A一";
+    assert!(groups(text) < m.compiled.groups.len());
+    let long = text.repeat(512);
+    let original = m.compiled.groups.len();
+    assert_eq!(m.compiled.input_groups(&long, None, true).len(), original);
+    assert!(groups(&long) < original);
+    assert_eq!(m.find(&long), m.find(text));
+    let mut ids = m.match_ids(text);
+    ids.sort_unstable();
+    assert_eq!(ids, [1, 2, 4, 5]);
+    // Fullwidth punctuation and letters fold entirely to ASCII.
+    let folded = "中国，Ａ！";
+    assert!(groups(folded) < original);
+    assert_eq!(
+        m.find_all(folded)
+            .into_iter()
+            .find(|h| h.id == 2)
+            .map(|h| &folded[h.start..h.end]),
+        Some("Ａ")
+    );
+    for text in ["見", "⾒"] {
+        assert_eq!(groups(text), m.compiled.groups.len());
+        assert_eq!(m.match_ids(text), [3]);
+    }
+}
+
+fn checked_positions(m: &Matcher, s: &str) -> Vec<crate::Match> {
+    let mut hits = m.find_all(s);
+    hits.sort_by_key(|h| h.id);
+    let mut ids = m.match_ids(s);
+    ids.sort_unstable();
+    assert!(ids.iter().copied().eq(hits.iter().map(|h| h.id)));
+    assert_eq!(m.is_match(s), !ids.is_empty());
+    assert_eq!(
+        m.find(s),
+        hits.iter().min_by_key(|h| (h.start, h.end, h.id)).copied()
+    );
+    match m.find_any(s) {
+        Some(id) => assert!(ids.contains(&id)),
+        None => assert!(ids.is_empty()),
+    }
+    hits
+}
+
+#[test]
+fn stable_raw_terms_only_prove_positive_witnesses() {
+    let p = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(1, p, "见")
+        .add_expression(2, p, "速度")
+        .add_expression(3, p, "服务~慢")
+        .build()
+        .unwrap();
+    assert!(m.compiled.direct_majority().unwrap().stable_terms);
+    for (doc, ids) in [
+        ("服务慢".to_owned(), vec![]),
+        ("服务慢⾒".to_owned(), vec![1]),
+        ("速度⾒".to_owned(), vec![1, 2]),
+        ("⾒速度".to_owned(), vec![1, 2]),
+        (format!("{}速度", "ξ".repeat(63)), vec![2]),
+        (format!("{}⾒", "ξ".repeat(80)), vec![1]),
+    ] {
+        let hits = checked_positions(&m, &doc);
+        assert_eq!(hits.iter().map(|h| h.id).collect::<Vec<_>>(), ids);
+    }
+}
+
+#[test]
+fn raw_mask_proves_conjunctions_but_waits_for_generated_vetoes() {
+    let p = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(1, p, "甲&乙")
+        .add_expression(2, p, "丙~见")
+        .add_expression(3, p, "甲甲")
+        .add_expression(4, p, "丁")
+        .add_expression(5, p, "戊")
+        .build()
+        .unwrap();
+    let g = m.compiled.direct_majority().unwrap();
+    assert!(g.stable_terms && g.local_masks().is_some());
+    for (s, ids) in [
+        ("甲ß乙", vec![1]),
+        ("丙", vec![2]),
+        ("丙⾒", vec![]),
+        ("丙甲⾒乙", vec![1]),
+        ("⾒", vec![]),
+        ("丙甲乙", vec![1, 2]),
+    ] {
+        let hits = checked_positions(&m, s);
+        assert_eq!(hits.iter().map(|h| h.id).collect::<Vec<_>>(), ids);
+    }
+    let crossing = format!("丙{}⾒", "ξ".repeat(64));
+    assert!(checked_positions(&m, &crossing).is_empty());
+}
+
+// Each expected proof names its first literal spelling in the source. This
+// checks original byte offsets independently of the transformed projections.
+fn check_proofs(m: &Matcher, text: &str, expected: &[(crate::RuleId, &str)]) {
+    let expected = expected
+        .iter()
+        .map(|&(id, source)| {
+            let start = text.find(source).unwrap();
+            crate::Match {
+                id,
+                start,
+                end: start + source.len(),
+            }
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(checked_positions(m, text), expected, "{text:?}");
+}
+
+#[test]
+fn non_ascii_terms_keep_barriers_until_a_stage_really_removes_them() {
+    let raw = P::NORMALIZE | P::VARIANT;
+    let m = Matcher::builder()
+        .add_expression(0, raw, "停车~见")
+        .add_expression(u32::MAX, raw | P::DELETE, "停车~见")
+        .build()
+        .unwrap();
+    for text in ["停Ａ车", "停ﬃ车", "停⾞ ⾒", "停-车 見"] {
+        check_proofs(&m, text, &[]);
+    }
+    check_proofs(&m, "停-车", &[(u32::MAX, "停-车")]);
+    check_proofs(&m, "停-車", &[(u32::MAX, "停-車")]);
+    // The radical folds to 車 but is itself a symbol removed by DELETE.
+    check_proofs(&m, "停-⾞", &[]);
+    check_proofs(&m, "停⾞", &[(0, "停⾞"), (u32::MAX, "停⾞")]);
+}
+
+#[test]
+fn later_stages_can_create_requirements_and_vetoes() {
+    for (stage, source, term) in [
+        (P::VARIANT, "⾒", "见"),
+        (P::DIGIT, "⼀", "1"),
+        (P::DIGIT | P::VARIANT, "⑴參", "13"),
+        (P::DIACRITIC, "É", "e"),
+        (P::CONFUSABLE, "а", "a"), // Cyrillic small a
+        (P::ROMANIZE_COMPACT, "西安", "xian"),
+        (P::EMOJI | P::DIACRITIC, "🪅", "pinata"),
+    ] {
+        let flags = P::NORMALIZE | P::DELETE | stage;
+        let m = Matcher::builder()
+            .add_expression(17, flags, format!("jk&{term}"))
+            .add_expression(91, flags, format!("jk~{term}"))
+            .build()
+            .unwrap();
+        check_proofs(&m, "Ｊ-k", &[(91, "Ｊ-k")]);
+        let text = format!("{source} Ｊ-k");
+        check_proofs(&m, &text, &[(17, &text)]);
+    }
+}
+
+#[test]
+fn deletion_with_other_folds_does_not_imply_normalization() {
+    let m = Matcher::builder()
+        .add_expression(3, P::DELETE | P::DIACRITIC, "ab~e")
+        .build()
+        .unwrap();
+    check_proofs(&m, "猫a-b", &[(3, "a-b")]);
+    for text in ["A-b", "猫A-b", "猫a-bé"] {
+        check_proofs(&m, text, &[]);
+    }
+}
+
+#[test]
+fn deleted_expansions_supply_ordinary_proofs_and_late_vetoes() {
+    for extra in [P::NONE, P::DIACRITIC, P::DIGIT | P::VARIANT] {
+        let flags = P::NORMALIZE | P::DELETE | extra;
+        let m = Matcher::builder()
+            .add_expression(0, flags, "ab~tm")
+            .add_expression(87, flags, "tm&ab")
+            .add_expression(u32::MAX, flags, "tm")
+            .build()
+            .unwrap();
+        check_proofs(&m, "Ａ-b", &[(0, "Ａ-b")]);
+        check_proofs(&m, "Ａ™b", &[(87, "Ａ™b"), (u32::MAX, "™")]);
+        let text = format!("Ａ-b{}™", "x".repeat(128));
+        check_proofs(&m, &text, &[(87, &text), (u32::MAX, "™")]);
+    }
+}
+
+#[test]
+fn counts_use_one_view_for_the_minimum_and_either_for_overflow() {
+    let flags = P::NORMALIZE | P::DELETE | P::DIACRITIC;
+    let m = Matcher::builder()
+        .add_expression(9, flags, "x&ab|tm{2,3}&z{0,1}")
+        .build()
+        .unwrap();
+    // A™B contributes one tm before deletion and one ab after it.
+    for text in [
+        "x A™B",
+        "x A™B A™B ™ ™",
+        "x A™B A™B A-B A-B",
+        "x A™B A-B zz",
+    ] {
+        check_proofs(&m, text, &[]);
+    }
+    // The ordinary view reaches two hits before the second B.
+    check_proofs(&m, "x A™B A™B AB z", &[(9, "x A™B A™")]);
+    for proof in ["x A™B ™", "x A™B A-B"] {
+        check_proofs(&m, &format!("{proof} AB z"), &[(9, proof)]);
+    }
+}
+
+#[test]
+fn deletion_cannot_discard_punctuation_or_word_boundaries() {
+    let flags = P::NORMALIZE | P::DELETE;
+    for (term, source) in [("a-b", "Ａ-b"), (r"\bab\b", "Ａb")] {
+        let m = Matcher::builder()
+            .add_expression(1, flags, format!("zz&{term}"))
+            .add_expression(2, flags, format!("zz~{term}"))
+            .build()
+            .unwrap();
+        let text = format!("z-z {source}");
+        check_proofs(&m, &text, &[(1, &text)]);
+        check_proofs(&m, "z-z xab", &[(2, "z-z")]);
+    }
+}
+
+#[test]
+fn same_terms_in_different_scopes_keep_independent_ranges_and_vetoes() {
+    let raw = P::NORMALIZE;
+    let both = raw | P::DELETE;
+    let m = Matcher::builder()
+        .add_expression(u32::MAX, raw, "ab~cd")
+        .add_expression(0, both, "ab~cd")
+        .add_expression(65_537, raw, "ab&cd")
+        .add_expression(1, both, "ab&cd")
+        .build()
+        .unwrap();
+    for n in [0, 62, 63, 64, 126, 127, 128, 65_536] {
+        let pad = "x".repeat(n);
+        check_proofs(
+            &m,
+            &format!("{pad}A-B--AB"),
+            &[(0, "A-B"), (u32::MAX, "AB")],
+        );
+        check_proofs(
+            &m,
+            &format!("{pad}A-B--AB--C-D"),
+            &[(1, "A-B--AB--C-D"), (u32::MAX, "AB")],
+        );
+        check_proofs(&m, &format!("{pad}ABCD"), &[(1, "ABCD"), (65_537, "ABCD")]);
+    }
+}
+
+#[test]
+fn deleted_expansions_preserve_folds_on_both_sides_of_a_witness_prefix() {
+    let flags = P::NORMALIZE | P::DELETE | P::VARIANT | P::DIACRITIC;
+    let m = Matcher::builder()
+        .add_expression(11, flags, "tm见e&ab")
+        .add_expression(12, flags, "ab~tm见e")
+        .build()
+        .unwrap();
+    for n in [0, 117, 121, 124, 128, 257] {
+        let text = format!("a-b{}™見É", "x".repeat(n));
+        check_proofs(&m, &text, &[(11, &text)]);
+        let text = format!("{}™見Éa-b", "x".repeat(n));
+        check_proofs(&m, &text, &[(11, "™見Éa-b")]);
+    }
+}
+
+#[test]
+fn shared_normalization_check_preserves_prefixes_and_ties() {
+    let mut m = Matcher::builder()
+        .add_literal(4, P::NORMALIZE, "見")
+        .add_literal(3, P::NORMALIZE, "天气")
+        .add_literal(2, P::NORMALIZE | P::DELETE, "天地")
+        .add_literal(1, P::NORMALIZE, "天地")
+        .build()
+        .unwrap();
+    let plain = "天-地 天气";
+    let edited = "天-地 天气 ⾒";
+    let long = "天-地 ⾒".repeat(600);
+    assert_eq!(m.find("⾒").unwrap().id, 4);
+    let groups = |s| m.compiled.input_groups(s, None, false);
+    assert!(
+        groups(plain)
+            .iter()
+            .all(|g| g.normalization_check == Some(0))
+    );
+    assert!(
+        groups(edited)
+            .iter()
+            .all(|g| g.normalization_check.is_none())
+    );
+    // Both witnesses and complete ID sets can settle on the prefix.
+    for early in [false, true] {
+        assert!(std::ptr::eq(
+            m.compiled.input_groups(&long, None, early),
+            m.compiled.groups.as_ref()
+        ));
+    }
+
+    let tie = format!("天地{}⾒", "天".repeat(400));
+    let cases = [
+        plain,
+        edited,
+        &long,
+        &tie,
+        "天地Ａ",
+        "天⾒地",
+        "天 气",
+        "天",
+    ];
+    let snapshot = |m: &Matcher, s: &str| {
+        let mut hits = m.find_all(s);
+        hits.sort_by_key(|h| h.id);
+        let mut ids = m.match_ids(s);
+        ids.sort_unstable();
+        (m.is_match(s), m.find(s), ids, hits)
+    };
+    let actual = cases.map(|s| snapshot(&m, s));
+    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(actual, cases.map(|s| snapshot(&m, s)));
+}
+
+#[test]
+fn joint_fold_keeps_raw_guards_counts_and_vetoes_on_the_source() {
+    // Same spelling and different scopes. Fullwidth letters and ligatures
+    // generate extra hits. The trademark sign also changes adjacent guards.
+    let rules = [
+        r"\bab\b",
+        r"\bffi\b|fi",
+        "ff|f{2,3}~v",
+        "ab&ff~bad",
+        "aa{2,}",
+        "aa|aaa{2,4}",
+        "s{2}",
+        "ab~v",
+        "秋&星~雨",
+        "秋|星{2,}",
+        "x~a",
+    ];
+    let matcher = |scopes: &[P]| {
+        let mut b = Matcher::builder();
+        for &scope in scopes {
+            for (id, &expr) in rules.iter().enumerate() {
+                b = b.add_expression(
+                    2 * id as u32 + u32::from(scope == P::NORMALIZE),
+                    scope,
+                    expr,
+                );
+            }
+        }
+        b.build().unwrap()
+    };
+    let combined = matcher(&[P::NONE, P::NORMALIZE]);
+    assert!(combined.compiled.joint_fold().is_some());
+    let raw = matcher(&[P::NONE]);
+    let folded = matcher(&[P::NORMALIZE]);
+    let mut docs = vec![String::new()];
+    for pad in [0, 123, 125, 126, 127, 128, 129, 255, 4096] {
+        for term in [
+            "abz",
+            "ＡＢz",
+            "™ab",
+            "ab™",
+            "abﬃ",
+            "ﬃ ffi",
+            "ﬀff",
+            "ffＶ",
+            "fﬀf",
+            "ß",
+            "aＡaa",
+            "aaa",
+            "ＡＢ ff BAD",
+            "ab ff ＢＡＤ",
+            "秋星雨",
+            "星 秋",
+            "a\u{301}b",
+            "ßss",
+            "xＡ",
+            "ab",
+            "AB",
+            "abＶ",
+        ] {
+            docs.push(format!("{}{term}{}", " ".repeat(pad), " ".repeat(260)));
+        }
+    }
+    let docs: Vec<_> = docs.iter().map(String::as_str).collect();
+    let existence = combined.batch_is_match(&docs);
+    let witnesses = combined.batch_find_any(&docs);
+    let first = combined.batch_find(&docs);
+    let mut ids = combined.batch_match_ids(&docs);
+    let mut ranges = combined.batch_find_all(&docs);
+    let (mut id_rows, mut range_rows) = (vec![], vec![]);
+    combined.batch_match_ids_into(&docs, &mut id_rows);
+    combined.batch_find_all_into(&docs, &mut range_rows);
+    assert_eq!(ids, id_rows);
+    assert_eq!(ranges, range_rows);
+    for (i, &text) in docs.iter().enumerate() {
+        let mut expected = raw.find_all(text);
+        expected.extend(folded.find_all(text));
+        expected.sort_by_key(|hit| hit.id);
+        assert_eq!(checked_positions(&combined, text), expected, "{text:?}");
+        assert_eq!(existence[i], !expected.is_empty());
+        assert_eq!(first[i], combined.find(text));
+        ranges[i].sort_by_key(|hit| hit.id);
+        ids[i].sort_unstable();
+        assert_eq!(ranges[i], expected);
+        assert!(ids[i].iter().copied().eq(expected.iter().map(|hit| hit.id)));
+        assert_eq!(witnesses[i].is_some(), existence[i]);
+        assert!(witnesses[i].is_none_or(|id| ids[i].contains(&id)));
+    }
+}
+
+#[test]
+fn joint_fold_rejects_unstable_raw_alternatives_and_vetoes() {
+    for term in [r"\bab\b|ＡＢ", r"\bab\b~ＢＡＤ", "a|B{2,}"] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, term)
+            .add_expression(2, P::NORMALIZE, r"\bffi\b")
+            .build()
+            .unwrap();
+        assert!(m.compiled.joint_fold().is_none());
+    }
+}
+
+#[test]
+fn remapped_keys_verify_raw_alternatives_and_vetoes() {
+    let raw = [
+        r"\bab\b|ＡＢ",
+        r"\bab\b~ＢＡＤ",
+        "a|B{2,}",
+        r"\bß\b",
+        "ß|ss{2,3}",
+        "A|a|Ａ{2,}",
+        "Ａ&ﬃ~ß",
+        "ＡＡ|Ａ{2,}",
+        r"\bЁлка\b",
+        "Σ|ς|σ{2,}",
+        "ﬃ|ffi~Ｂ",
+        "Ｆ|F{2,}",
+    ];
+    let normalized = [
+        r"\bffi\b",
+        r"\bss\b",
+        "ab~BAD",
+        "ёлка{2,}",
+        "σ|α{2,}",
+        "a~b",
+        "ss|s{2,3}",
+        "aa|a{2,}",
+    ];
+    let build = |a, b| {
+        let mut builder = Matcher::builder();
+        if a {
+            for (i, expr) in raw.into_iter().enumerate() {
+                builder = builder.add_expression(i as u32 * 2, P::NONE, expr);
+            }
+        }
+        if b {
+            for (i, expr) in normalized.into_iter().enumerate() {
+                builder = builder.add_expression(i as u32 * 2 + 1, P::NORMALIZE, expr);
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = build(true, true);
+    let exact = build(true, false);
+    let folded = build(false, true);
+    assert!(!both.compiled.combined_index().unwrap().raw_words.is_empty());
+    for pad in [0, 63, 125, 127, 128, 255, 4096] {
+        for tail in [
+            "ＡＢ",
+            "ab ＢＡＤ",
+            "ab BAD",
+            "aB",
+            "ab",
+            "ＡＡＡ",
+            "ＡＡ A a",
+            "ﬃ ß",
+            "ffi ss",
+            "ßß",
+            "ßss",
+            "ssß",
+            "Ёлка ёлка",
+            "Σςσ",
+            "ﬃＢ",
+            "™ＡＢ",
+            "ＡＢ™",
+            "ＦFﬃ",
+            "Ａﬃ",
+            "👋Σﬃß",
+        ] {
+            let text = format!("{}{tail}{}", " ".repeat(pad), " ".repeat(300));
+            let mut expected = exact.find_all(&text);
+            expected.extend(folded.find_all(&text));
+            expected.sort_by_key(|h| h.id);
+            assert_eq!(checked_positions(&both, &text), expected, "{text:?}");
+            assert_eq!(both.batch_find(&[&text]), [both.find(&text)]);
+            let mut all = both.batch_find_all(&[&text]).pop().unwrap();
+            all.sort_by_key(|h| h.id);
+            assert_eq!(all, expected);
+        }
+    }
+}
+
+#[test]
+fn joint_fold_rejects_unstable_raw_terms_in_other_pipelines() {
+    for pipeline in [P::VARIANT, P::NORMALIZE | P::VARIANT] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, r"\b見\b")
+            .add_expression(2, pipeline, r"\b见\b")
+            .build()
+            .unwrap();
+        assert!(m.compiled.joint_fold().is_none());
+        assert!(m.compiled.combined_index().is_none());
+    }
+}
+
+#[test]
+fn remapped_ascii_hits_need_exact_bytes_even_without_counts() {
+    for raw in ["Alpha|Ａlpha", r"\bAlpha\b|Ａlpha"] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, raw)
+            .add_expression(2, P::NORMALIZE, "ALPHA|Bravo")
+            .add_expression(3, P::NONE, "charlie~Delta")
+            .add_expression(4, P::NORMALIZE, "echo~foxtrot")
+            .build()
+            .unwrap();
+        let group = m.compiled.combined_index().unwrap();
+        assert!(group.ascii_folded && group.uncounted);
+        assert_eq!(group.presence_only, raw == "Alpha|Ａlpha");
+        assert!(m.compiled.joint_fold().is_none());
+        for (text, ids) in [
+            ("alpha", &[2][..]),
+            ("ALPHA", &[2]),
+            ("Alpha", &[1, 2]),
+            ("Ａlpha", &[1, 2]),
+            ("charlie Delta", &[]),
+            ("charlie DELTA", &[3]),
+            ("charlie delta", &[3]),
+            ("Echo Foxtrot", &[]),
+        ] {
+            for padding in [0, 4096] {
+                let text = format!("{text}{}", " ".repeat(padding));
+                let hits = checked_positions(&m, &text);
+                assert!(
+                    hits.iter().map(|hit| hit.id).eq(ids.iter().copied()),
+                    "{text:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn joint_fold_preserves_counts_and_defers_guards_at_witness_cuts() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, r"\bab\b")
+        .add_expression(2, P::NORMALIZE, r"\bcd\b")
+        .add_expression(3, P::NORMALIZE, r"ef{2,}")
+        .add_expression(4, P::NONE, "gh~z")
+        .build()
+        .unwrap();
+    assert!(m.compiled.joint_fold().is_some());
+    for (term, expected) in [
+        ("abz", None),
+        ("CDz", None),
+        ("EF", None),
+        ("gh", None),
+        ("CD!", Some(2)),
+        ("ab!", Some(1)),
+        ("EFef", Some(3)),
+    ] {
+        let text = format!("{}{term}{}z", " ".repeat(126), " ".repeat(256));
+        assert_eq!(m.find_any(&text), expected);
+        assert_eq!(m.batch_is_match(&[&text]), [expected.is_some()]);
+        assert_eq!(m.find(&text).map(|hit| hit.id), expected);
+    }
+}
+
+#[test]
+fn joint_fold_matches_independent_scalar_pipelines() {
+    for (pipeline, key, generated) in [
+        (P::DIACRITIC, "cafe", "cafe\u{301}"),
+        (P::CONFUSABLE, "cat", "cаt"),
+        (P::DIGIT, "12", "⑴②"),
+        (P::VARIANT, "国", "國"),
+        (P::NORMALIZE, "ss", "ß"),
+        (P::NORMALIZE | P::DIACRITIC, "cafe", "ＣＡＦÉ"),
+        (P::NORMALIZE | P::VARIANT | P::DIGIT, "见1", "⾒⑴"),
+        (P::ROMANIZE_COMPACT, "xian", "西安"),
+    ] {
+        let transformed = pipeline.apply(generated);
+        assert_eq!(transformed, key);
+        assert_eq!(pipeline.apply(&transformed), key);
+        let build = |scopes: &[P]| {
+            let mut b = Matcher::builder();
+            for &scope in scopes {
+                let i = u32::from(scope == pipeline);
+                b = b
+                    .add_expression(i, scope, format!(r"\b{key}\b"))
+                    .add_expression(i + 2, scope, format!("{key}{{2,}}~stop"));
+                if scope == pipeline {
+                    b = b.add_expression(i + 4, scope, format!(r"\b{generated}\b&ok"));
+                }
+            }
+            b.build().unwrap()
+        };
+        // The generated spelling changes under the pipeline, so omit that
+        // alternative on the raw side to keep it eligible for the joint index.
+        let combined = build(&[P::NONE, pipeline]);
+        assert!(combined.compiled.joint_fold().is_some(), "{pipeline:?}");
+        let raw = build(&[P::NONE]);
+        let folded = build(&[pipeline]);
+        for text in [
+            format!("{generated} {generated} ok"),
+            format!("{key} {generated}"),
+            format!("{key} {key} stop"),
+            format!("{key}\u{301}a {key}\u{301}{key}"),
+            format!("{} {generated} ok {key}", " ".repeat(126)),
+        ] {
+            let mut expected = raw.find_all(&text);
+            expected.extend(folded.find_all(&text));
+            expected.sort_by_key(|hit| hit.id);
+            assert_eq!(
+                checked_positions(&combined, &text),
+                expected,
+                "{pipeline:?}: {text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn joint_fold_excludes_token_spacing_and_companion_views() {
+    for flags in [P::ROMANIZE, P::EMOJI, P::NORMALIZE | P::DELETE] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, r"\bword\b")
+            .add_expression(2, flags, r"\bword\b&ok")
+            .build()
+            .unwrap();
+        assert!(m.compiled.joint_fold().is_none());
+    }
+}
+
+#[test]
+fn keep_separate_groups_for_direct_and_high_fanout_terms() {
+    let direct = Matcher::builder()
+        .add_expression(0, P::NONE, "foo|bar")
+        .add_expression(1, P::NORMALIZE, r"\bfoo\b")
+        .build()
+        .unwrap();
+    assert!(direct.compiled.joint_fold().is_none());
+
+    for (many, other) in [(P::NONE, P::NORMALIZE), (P::NORMALIZE, P::NONE)] {
+        let mut b = Matcher::builder().add_expression(0, other, r"\btest\b");
+        for i in 1..=32 {
+            b = b.add_expression(i, many, format!("a|word{i}~v"));
+        }
+        let m = b.build().unwrap();
+        assert!(m.compiled.joint_fold().is_none());
+        assert_eq!(m.match_ids(&"a".repeat(256)).len(), 32);
+        assert_eq!(
+            m.match_ids("Ａ").len(),
+            if many == P::NONE { 0 } else { 32 }
+        );
+        assert_eq!(m.match_ids("a v test"), [0]);
+        assert_eq!(m.find_all("a").len(), 32);
+    }
+}
+
+#[test]
+fn shared_fact_with_private_anchors_retains_the_local_plan() {
+    let mut b = Matcher::builder().add_expression(0, P::NORMALIZE, r"\btest\b");
+    for i in 1..=4 {
+        b = b.add_expression(i, P::NONE, format!("word{i}&z"));
+    }
+    let m = b.build().unwrap();
+    assert!(m.compiled.joint_fold().is_none());
+    assert!(
+        m.compiled
+            .groups
+            .iter()
+            .any(|group| group.local_anchors().is_some())
+    );
+    assert_eq!(m.match_ids("word1 word1 z"), [1]);
+}
+
+#[test]
+fn joint_fold_allows_either_term_order_but_waits_for_vetoes() {
+    let m = Matcher::builder()
+        .add_expression(9, P::NONE, r"\bfoo\b&bar")
+        .add_expression(21, P::NORMALIZE, r"\bbaz\b&qux")
+        .add_expression(42, P::NORMALIZE, "one&two~stop")
+        .build()
+        .unwrap();
+    assert!(m.compiled.joint_fold().is_some());
+    for (prefix, expected) in [
+        ("foo bar", Some(9)),
+        ("bar foo", Some(9)),
+        ("ＢＡＺ QUX", Some(21)),
+        ("QUX ＢＡＺ", Some(21)),
+        ("one two", None),
+        ("two one", None),
+        ("one two foo bar", Some(9)),
+        ("one two ＢＡＺ QUX", Some(21)),
+    ] {
+        let text = format!("{prefix} {} STOP", " ".repeat(1024));
+        assert_eq!(m.find_any(&text), expected);
+        assert_eq!(m.is_match(&text), expected.is_some());
+    }
+}
+
+#[test]
+fn identical_guarded_conditions_share_the_folded_scan_without_crossing_scopes() {
+    let matcher = |include: &[P]| {
+        let mut builder = Matcher::builder();
+        for i in 0..32 {
+            let pipeline = if i % 2 == 0 { P::NONE } else { P::NORMALIZE };
+            if include.contains(&pipeline) {
+                let expression = match i % 8 {
+                    0 | 1 => r"\bshared\b&value",
+                    2 | 3 => r"\bshared\b~deny",
+                    4 | 5 => r"\bshared\b{2,}&entry",
+                    _ => r"\bshared\b&first~block",
+                };
+                builder = builder.add_expression(i, pipeline, expression);
+            }
+        }
+        for (id, pipeline) in [(32, P::NONE), (33, P::NORMALIZE)] {
+            if include.contains(&pipeline) {
+                builder = builder.add_expression(id, pipeline, r"\bshared\b&dass");
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = matcher(&[P::NONE, P::NORMALIZE]);
+    let raw = matcher(&[P::NONE]);
+    let folded = matcher(&[P::NORMALIZE]);
+    assert!(both.compiled.joint_fold().unwrap().ascii_folded);
+    // A non-ASCII key can expand entirely to ASCII.
+    let expansion = checked_positions(&both, "shared daß");
+    assert!(expansion.iter().any(|hit| hit.id == 33));
+    assert!(!expansion.iter().any(|hit| hit.id == 32));
+    for pad in [0, 121, 122, 123, 128, 4096] {
+        for content in [
+            "SHARED value",
+            "shared VALUE",
+            "shared deny",
+            "shared daß",
+            "shared dass",
+            "SHARED DASS",
+            "SHARED💡dass",
+            "shared DASS",
+            "shared DASS é",
+            "💡 shared DASS",
+            "SHARED daß",
+            "shared ｖａｌｕｅ",
+            "shared DENY",
+            "Ｑshared ＳＨＡＲＥＤ ＶＡＬＵＥ",
+            "shared FIRST ＢＬＯＣＫ",
+            "shared SHARED entry",
+            "SHARED shared entry",
+            "shared shared ENTRY",
+            "shared shared entry",
+            "shared💡VALUE",
+            "shared_ value",
+            "éshared value",
+            "開 SHARED value",
+            "shared first deny",
+        ] {
+            let text = format!("{}{content}{}", " ".repeat(pad), " ".repeat(260));
+            let mut expected = raw.find_all(&text);
+            expected.extend(folded.find_all(&text));
+            expected.sort_by_key(|hit| hit.id);
+            assert_eq!(checked_positions(&both, &text), expected, "{pad} {content}");
+        }
+    }
+}
+
+#[test]
+fn joint_witness_requires_a_complete_scan_when_every_rule_has_a_veto() {
+    let build = |positive| {
+        let mut builder = Matcher::builder()
+            .add_expression(1, P::NONE, r"\bpermit\b{2,}~deny")
+            .add_expression(2, P::NORMALIZE, r"\bdass\b~stop");
+        if positive {
+            builder = builder.add_expression(3, P::NONE, "ok&done");
+        }
+        builder.build().unwrap()
+    };
+    let veto = build(false);
+    let mixed = build(true);
+    assert!(!veto.compiled.joint_fold().unwrap().early_witness);
+    assert!(mixed.compiled.joint_fold().unwrap().early_witness);
+    for len in [0, 128, 384, 4096, 8192] {
+        let prefix = format!("permit permit daß ok done {}", " ".repeat(len));
+        let docs = ["deny ＳＴＯＰ", "deny", "STOP"].map(|tail| format!("{prefix}{tail}"));
+        let inputs = docs.each_ref().map(String::as_str);
+        assert_eq!(veto.batch_find_any(&inputs), [None, Some(2), Some(1)]);
+        assert_eq!(veto.batch_is_match(&inputs), [false, true, true]);
+        for (text, expected) in inputs.into_iter().zip([None, Some(2), Some(1)]) {
+            assert_eq!(veto.find_any(text), expected);
+            assert_eq!(veto.is_match(text), expected.is_some());
+            assert_eq!(
+                veto.match_ids(text),
+                expected.into_iter().collect::<Vec<_>>()
+            );
+        }
+        assert_eq!(mixed.find_any(inputs[0]), Some(3));
+    }
+}
+
+#[test]
+fn joint_witness_windows_count_crossing_hits_once_and_keep_guards() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, r"\bword\b{2,}&tail")
+        .add_expression(2, P::NORMALIZE, r"\bdass\b{2,}&target")
+        .add_expression(3, P::NORMALIZE, "s{3,}&peak")
+        .add_expression(4, P::NORMALIZE, r"\bpermit\b~stop")
+        .build()
+        .unwrap();
+    assert!(m.compiled.joint_fold().is_some());
+    for pad in 111..132 {
+        for (middle, end, expected) in [
+            ("word", "tail", None),
+            ("word", "tail word", Some(1)),
+            ("word", "tail WORD", None),
+            ("_word", "tail word", None),
+            ("word_", "tail word", None),
+            ("開word", "tail word", None),
+            ("daß", "target", None),
+            ("daß", "TARGET ＤＡＳＳ", Some(2)),
+            ("ＤＡＳＳ", "TARGET daß", Some(2)),
+            ("ＤＡＳＳx", "TARGET daß", None),
+            ("ß", "peak", None),
+            ("ß", "peak S", Some(3)),
+            ("permit", "ＳＴＯＰ", None),
+            ("permit", "", Some(4)),
+        ] {
+            let text = format!("{}{middle}{}{end}", " ".repeat(pad), " ".repeat(2048));
+            assert_eq!(m.find_any(&text), expected, "{pad} {middle} {end}");
+            assert_eq!(m.is_match(&text), expected.is_some());
+            assert_eq!(m.match_ids(&text), expected.into_iter().collect::<Vec<_>>());
+        }
+    }
+}
+
+#[test]
+fn normalized_first_prefix_respects_crossings_and_original_offsets() {
+    let matcher = [
+        "moon",
+        "moonlight",
+        "river",
+        "dass",
+        "éclair",
+        "green",
+        "trail",
+        "straße",
+    ]
+    .into_iter()
+    .enumerate()
+    .fold(Matcher::builder(), |b, (i, s)| {
+        b.add_literal(i as u32, P::NORMALIZE, s)
+    })
+    .build()
+    .unwrap();
+    assert!(matcher.compiled.groups[0].ascii_folded);
+    for length in [4095, 4096, 4097, 16383, 16384] {
+        for pad in [0, 52, 57, 60, 61, 62, 63, 64, 65, 127, 382] {
+            for s in [
+                "moonlight",
+                "daß",
+                "ＲＩＶＥＲ",
+                "éclair",
+                "🙂Straße",
+                "absent",
+            ] {
+                let mut text = format!("{}{s} {}", ".".repeat(pad), "x".repeat(length));
+                text.truncate(length - 8);
+                text.push_str(" ＡZzzz");
+                let hits = checked_positions(&matcher, &text);
+                assert_eq!(hits.is_empty(), s == "absent");
+            }
+        }
+    }
+}
+
+#[test]
+fn counted_spellings_retire_without_hiding_other_proofs() {
+    for remap in [false, true] {
+        let build = |scopes: &[P]| {
+            let mut builder = Matcher::builder();
+            for &scope in scopes {
+                for (id, rule) in [
+                    "aa{2,}&end~late",
+                    "pie|applepiepiex{2,}",
+                    "cat{2}",
+                    r"\bcat\b{3,}",
+                    "s{2,}",
+                    "s|ss{3}",
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    builder = builder.add_expression(
+                        2 * id as u32 + u32::from(scope == P::NORMALIZE),
+                        scope,
+                        rule,
+                    );
+                }
+                if remap && scope == P::NONE {
+                    builder = builder.add_expression(20, scope, "Cat{2,}");
+                }
+            }
+            builder.build().unwrap()
+        };
+        let both = build(&[P::NONE, P::NORMALIZE]);
+        let exact = build(&[P::NONE]);
+        let folded = build(&[P::NORMALIZE]);
+        let group = if remap {
+            both.compiled.combined_index().unwrap()
+        } else {
+            both.compiled.joint_fold().unwrap()
+        };
+        assert_eq!(!group.raw_words.is_empty(), remap);
+        assert!(!group.uncounted && group.quads.is_none() && group.index.dfa().is_some());
+        for len in [383, 384, 4095, 4096, 8193] {
+            for (head, tail) in [
+                // The third overlapping hit cannot erase a late veto.
+                ("aaaa", "end"),
+                ("aaaa", "end LATE"),
+                // Two short hits precede an alternative with an earlier start.
+                ("applepiepiex", "pie"),
+                // One expansion yields two equal source endpoints and a suffix.
+                ("ß", ""),
+                ("ß", "s"),
+                ("ss", "SS"),
+                // Shared thresholds, guard failures and raw aliases.
+                ("cat cat", ""),
+                ("scat scat", "cat CAT cat cat"),
+                ("CAT cat Cat", "Cat cat"),
+                // Sparse non-ASCII edits surround ASCII case changes.
+                ("ßAAAA Cat", "ＡＥＮＤ LATE"),
+                ("ﬃCAT cat Cat", "Cat cat 𝕒"),
+            ] {
+                let text = format!("{head}{}{tail}", " ".repeat(len - head.len() - tail.len()));
+                let mut expected = exact.find_all(&text);
+                expected.extend(folded.find_all(&text));
+                expected.sort_by_key(|hit| hit.id);
+                assert_eq!(
+                    checked_positions(&both, &text),
+                    expected,
+                    "{len} {head} {tail}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn folded_repetition_keeps_other_scopes_alternatives_and_counts_live() {
+    let build = |scopes: &[P]| {
+        let mut builder = Matcher::builder();
+        for &scope in scopes {
+            for (id, rule) in [
+                "pie|applepiex&end",
+                r"\bcat\b&end",
+                "ss&end",
+                "aa{2,}&end",
+                "cat~late",
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                builder = builder.add_expression(
+                    2 * id as u32 + u32::from(scope == P::NORMALIZE),
+                    scope,
+                    rule,
+                );
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = build(&[P::NONE, P::NORMALIZE]);
+    let raw = build(&[P::NONE]);
+    let folded = build(&[P::NORMALIZE]);
+    assert!(both.compiled.joint_fold().is_some());
+    // "pie" ends before "applepiex", but the longer alternative starts first.
+    // The guarded spelling has to survive failed guards and folded-only hits.
+    for initial in ["applepiex bobcatx", "APPLEPIEX CAT", "ß ＣＡＴ", "ss abc"] {
+        for later in [
+            "aaa",
+            "cat ss aaa",
+            "CAT cat aa aa",
+            "ß cat late",
+            "cat ".repeat(2000).as_str(),
+        ] {
+            let text = format!(
+                "{initial} {} {later} end",
+                " ".repeat(crate::search::MIN_BLOCK_BYTES)
+            );
+            let mut expected = raw.find_all(&text);
+            expected.extend(folded.find_all(&text));
+            expected.sort_by_key(|hit| hit.id);
+            assert_eq!(checked_positions(&both, &text), expected);
+            let mut batch = both.batch_find_all(&[&text]);
+            batch[0].sort_by_key(|hit| hit.id);
+            assert_eq!(batch[0], expected);
+        }
+    }
+}
+
+#[test]
+fn unguarded_folded_witness_reuses_facts_and_rechecks_changed_spelling() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, "red|blue&alpha")
+        .add_expression(2, P::NORMALIZE, "red|blue&omega")
+        .add_expression(3, P::NORMALIZE, "plain|word~stop")
+        .add_expression(4, P::NONE, "plain|word~deny")
+        .add_expression(5, P::NORMALIZE, "dass|ffi&peak")
+        .add_expression(6, P::NONE, "dass|ffi&raw")
+        .build()
+        .unwrap();
+    let group = m.compiled.joint_fold().unwrap();
+    assert!(group.ascii_folded && group.presence_only);
+    for pad in [
+        0, 64, 124, 241, 246, 248, 250, 252, 253, 254, 255, 256, 512, 4096,
+    ] {
+        for (start, middle, suffix, expected) in [
+            ("red", "alpha", "", Some(1)),
+            ("red", "ALPHA", "", None),
+            ("RED", "alpha", "", None),
+            ("red", "Ｏmega", "", Some(2)),
+            ("Ｏmega", "blue", "", Some(2)),
+            ("peak", "daß", "", Some(5)),
+            ("peak", "ﬃ", "", Some(5)),
+            ("raw", "daß", "", None),
+            ("raw", "ﬃ", "", None),
+            ("plain", "", "deny ＳＴＯＰ", None),
+            ("PLAIN", "", "deny", Some(3)),
+            ("plain", "", "stop DENY", Some(4)),
+            ("plain", "ＳＴＯＰ", "deny", None),
+        ] {
+            let text = format!(
+                "{start}{}{middle}{}{suffix}",
+                " ".repeat(pad),
+                " ".repeat(1024)
+            );
+            assert_eq!(
+                m.find_any(&text),
+                expected,
+                "{pad} {start} {middle} {suffix}"
+            );
+            assert_eq!(m.is_match(&text), expected.is_some());
+            assert_eq!(m.match_ids(&text), expected.into_iter().collect::<Vec<_>>());
+            assert_eq!(m.find(&text).map(|hit| hit.id), expected);
+        }
+    }
+}
+
+#[test]
+fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
+    for n in [1, 2, 31, 63, 64, 65] {
+        let run = "x".repeat(n - 1);
+        let expression = format!("red|blue&{run}a");
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, &expression)
+            .add_expression(2, P::NORMALIZE, &expression)
+            .add_expression(3, P::NONE, "write|take&go")
+            .add_expression(4, P::NORMALIZE, "write|take&go")
+            .build()
+            .unwrap();
+        // The width-65 dictionary uses the ordinary independent plans.
+        if n <= 64 {
+            let group = m.compiled.joint_fold().unwrap();
+            assert!(group.ascii_folded && group.presence_only);
+        }
+        for end in 251..260 {
+            let pad = " ".repeat(end - 3 - run.len());
+            for (last, expected) in [("Ａ", &[2][..]), ("a", &[1, 2]), ("A", &[2]), ("Ｂ", &[])] {
+                let text = format!("red{pad}{run}{last}{}", " ".repeat(768));
+                let hits = checked_positions(&m, &text);
+                assert!(hits.iter().map(|hit| hit.id).eq(expected.iter().copied()));
+            }
+        }
+    }
+}
+
+#[test]
+fn joined_non_ascii_terms_ignore_ascii_replacements_only_with_raw_guards() {
+    let build = |scope| {
+        Matcher::builder()
+            .add_expression(1, P::NONE, r"\b見学\b~明日")
+            .add_expression(2, P::NORMALIZE, "見学{2,}")
+            .add_expression(3, scope, r"\b見学\b")
+            .build()
+            .unwrap()
+    };
+    let raw = build(P::NONE);
+    let both = build(P::NORMALIZE);
+    let group = raw.compiled.joint_fold().unwrap();
+    assert_eq!(group.search_pipeline("見学™Ａ，"), P::NONE);
+    assert_eq!(group.search_pipeline("⾒学"), P::NORMALIZE);
+    assert!(
+        both.compiled
+            .joint_fold()
+            .unwrap()
+            .normalization_check
+            .is_none()
+    );
+
+    // The trademark sign becomes two word characters. An original
+    // boundary before or after it need not survive normalization.
+    for n in [0, 121, 122, 123, 124, 126, 127, 128, 129, 4096] {
+        let pad = " ".repeat(n);
+        for (s, expected, guarded) in [
+            ("™見学", &[1, 3][..], &[1][..]),
+            ("見学™", &[1, 3], &[1]),
+            ("Ａ見学", &[], &[]),
+            ("見学，見学 明日", &[2, 3], &[2, 3]),
+            ("⾒学，⾒学", &[2], &[2, 3]),
+            ("見学，⾒学", &[1, 2, 3], &[1, 2, 3]),
+        ] {
+            let text = format!("{pad}{s}{pad}");
+            for (matcher, ids) in [(&raw, expected), (&both, guarded)] {
+                let hits = checked_positions(matcher, &text);
+                assert!(
+                    hits.iter().map(|h| h.id).eq(ids.iter().copied()),
+                    "{text:?}"
+                );
+                for hit in hits {
+                    assert_eq!(hit.start, n + if s.starts_with('™') { 3 } else { 0 });
+                    assert_eq!(
+                        hit.end,
+                        hit.start
+                            + if hit.id == 2 {
+                                "見学，見学".len()
+                            } else {
+                                "見学".len()
+                            }
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn joint_prefix_probes_keep_independent_occurrences_and_counted_order() {
+    use crate::search::Index;
+
+    let build = |counted: &str| {
+        let mut builder = Matcher::builder()
+            .add_expression(1, P::NONE, r"\b見学\b~明日")
+            .add_expression(2, P::NORMALIZE, "見学{2,}")
+            .add_expression(3, P::NORMALIZE, "東京大学|京大&見学")
+            .add_expression(4, P::NONE, "東京大学|京大")
+            .add_expression(5, P::NORMALIZE, counted);
+        for i in 0..128 {
+            let ch = char::from_u32(0x4e00 + i).unwrap();
+            builder = builder.add_expression(100 + i, P::NONE, format!("{ch}山川"));
+        }
+        builder.build().unwrap()
+    };
+    let independent = build("東京大学{2,}");
+    let alternatives = build("東京大学|京大{2,}");
+    assert!(matches!(
+        independent.compiled.joint_fold().unwrap().index,
+        Index::Prefix(_)
+    ));
+    assert!(!matches!(
+        alternatives.compiled.joint_fold().unwrap().index,
+        Index::Prefix(_)
+    ));
+
+    for n in [1, 63, 64, 65, 127, 128, 129, 255, 256, 4096] {
+        let ascii = "A".repeat(n);
+        assert!(checked_positions(&independent, &ascii).is_empty());
+        let text = format!("{ascii} ⾒学 ⾒学");
+        let hits = checked_positions(&independent, &text);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].id, 2);
+        assert_eq!(hits[0].range(), n + 1..text.len());
+    }
+
+    // The second 京大 ends before 東京大学 even though its start is later.
+    // Counting in start order would produce the wrong second endpoint.
+    let sample = checked_positions(&alternatives, "京大 東京大学");
+    assert_eq!(
+        sample.iter().find(|hit| hit.id == 5).unwrap().range(),
+        0.."京大 東京大".len()
+    );
+
+    for n in [0, 115, 119, 120, 121, 126, 127, 128, 129, 4096] {
+        let pad = " ".repeat(n);
+        let text = format!("{pad}東京大学 見学，⾒学 東京大学{pad}");
+        for (m, counted_end) in [
+            (&independent, "東京大学 見学，⾒学 東京大学".len()),
+            (&alternatives, "東京大学".len()),
+        ] {
+            let hits = checked_positions(m, &text);
+            assert!(hits.iter().map(|h| h.id).eq([1, 2, 3, 4, 5]));
+            let terms = [
+                "東京大学 ".len().."東京大学 見学".len(),
+                "東京大学 ".len().."東京大学 見学，⾒学".len(),
+                0.."東京大学 見学".len(),
+                0.."東京大学".len(),
+                0..counted_end,
+            ];
+            for (hit, expected) in hits.iter().zip(terms) {
+                assert_eq!(hit.range(), n + expected.start..n + expected.end);
+            }
+        }
+    }
+}
+
+#[test]
+fn raw_witness_waits_for_vetoes_even_after_count_and_boundary_hits() {
+    let matcher = Matcher::builder()
+        .add_expression(7, P::NONE, r"\bpermit\b{2,}~deny")
+        .add_expression(9, P::NONE, "dawn|sun~stop")
+        .build()
+        .unwrap();
+    let [group] = matcher.compiled.groups.as_slice() else {
+        panic!()
+    };
+    assert!(!group.early_witness);
+    for width in [128, 384, 4096, 8192] {
+        let start = format!("permit sun {}permit ", " ".repeat(width));
+        let docs = ["deny stop", "stop", "deny"].map(|s| format!("{start}{s}"));
+        let inputs = docs.each_ref().map(String::as_str);
+        assert_eq!(matcher.batch_find_any(&inputs), [None, Some(7), Some(9)]);
+        for (&input, expected) in inputs.iter().zip([None, Some(7), Some(9)]) {
+            assert_eq!(matcher.find_any(input), expected);
+            assert_eq!(matcher.is_match(input), expected.is_some());
+        }
+    }
+}
+
+#[test]
+fn folded_unit_thresholds_share_guard_classes_but_keep_raw_spelling() {
+    let rules = [
+        (P::NONE, r"\bcat\b~deny"),
+        (P::NORMALIZE, r"\bcat\b~deny"),
+        (P::NONE, r"blue&\bpear\b"),
+        (P::NORMALIZE, r"blue&\bpear\b"),
+        (P::NONE, "kiwi|cat&road"),
+        (P::NORMALIZE, "kiwi|cat&road"),
+    ];
+    let build = || {
+        rules
+            .iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (id, &(scope, rule))| {
+                b.add_expression(id as u32, scope, rule)
+            })
+    };
+    let joint = build().build().unwrap();
+    let group = joint.compiled.joint_fold().unwrap();
+    assert!(group.ascii_folded && group.uncounted && !group.presence_only);
+    let counted = build()
+        .add_expression(6, P::NORMALIZE, "lime{2,}")
+        .build()
+        .unwrap();
+    assert!(!counted.compiled.joint_fold().unwrap().uncounted);
+    assert!(counted.find("LIME").is_none());
+    assert_eq!(counted.find("LIME lime").unwrap().id, 6);
+
+    let separate: Vec<_> = rules
+        .iter()
+        .enumerate()
+        .map(|(id, &(scope, rule))| {
+            Matcher::builder()
+                .add_expression(id as u32, scope, rule)
+                .build()
+                .unwrap()
+        })
+        .collect();
+    for width in [0usize, 63, 127, 128, 255, 256, 511, 512, 513, 4095, 4096] {
+        for sample in [
+            "cat DENY",
+            "CAT cat deny",
+            "CAT road",
+            "kiwi ROAD",
+            "BLUE pear",
+            "blue PEARs",
+            "blue pear",
+            "écat road",
+            "cat_ cat",
+            "cat™",
+            "ＣＡＴ",
+        ] {
+            let text = format!("{}{sample}", " ".repeat(width.saturating_sub(sample.len())));
+            let expected: Vec<_> = separate.iter().filter_map(|m| m.find(&text)).collect();
+            assert_eq!(
+                checked_positions(&joint, &text),
+                expected,
+                "{sample} {width}"
+            );
+        }
+    }
+}
+
+#[test]
+fn independent_prefixes_preserve_counts_and_ranges_across_expansions() {
+    let mut builder = Matcher::builder()
+        .add_expression(1, P::NONE, r"\b株式会社\b")
+        .add_expression(2, P::NORMALIZE, "株式会社|㍿{2}")
+        .add_expression(3, P::NORMALIZE, "株式&会社");
+    for i in 0..128 {
+        let ch = char::from_u32(0x4e00 + i).unwrap();
+        builder = builder.add_expression(100 + i, P::NONE, format!("{ch}山川"));
+    }
+    let matcher = builder.build().unwrap();
+    assert!(matches!(
+        matcher.compiled.joint_fold().unwrap().index,
+        crate::search::Index::Prefix(_)
+    ));
+    // Both halves of the expansion refer to the same original scalar.
+    // The normalized alternatives also share a spelling and count once.
+    for n in [0, 123, 125, 126, 127, 128, 4094, 4096] {
+        let pad = " ".repeat(n);
+        let one = format!("{pad}㍿");
+        let two = format!("{one} 株式会社");
+        let three = format!("{two} ㍿");
+        let docs = [&one[..], &two, &three];
+        for (i, text) in docs.iter().enumerate() {
+            let hits = checked_positions(&matcher, text);
+            let mut expected = vec![(3, n..one.len())];
+            if i > 0 {
+                expected.push((1, one.len() + 1..two.len()));
+            }
+            if i == 1 {
+                expected.push((2, n..two.len()));
+            }
+            expected.sort_by_key(|item| item.0);
+            assert!(hits.iter().map(|hit| (hit.id, hit.range())).eq(expected));
+        }
+        let mut rows = matcher.batch_match_ids(&docs);
+        for ids in &mut rows {
+            ids.sort_unstable();
+        }
+        assert_eq!(rows, [vec![3], vec![1, 2, 3], vec![1, 3]]);
+    }
+}
+
+#[test]
+fn many_raw_spellings_sharing_one_key_keep_separate_scans() {
+    let words = ["abc", "abC", "aBc", "aBC", "Abc", "AbC", "ABc", "ABC"];
+    for n in [words.len() - 1, words.len()] {
+        let mut builder = Matcher::builder().add_expression(0, P::NORMALIZE, r"\babc\b");
+        for (i, word) in words[..n].iter().enumerate() {
+            builder = builder.add_expression(i as u32 + 1, P::NONE, format!(r"\b{word}\b"));
+        }
+        let m = builder.build().unwrap();
+        assert_eq!(m.compiled.combined_index().is_none(), n == words.len());
+        for (i, word) in words[..n].iter().enumerate() {
+            let hits = checked_positions(&m, word);
+            assert!(hits.iter().map(|hit| hit.id).eq([0, i as u32 + 1]));
+        }
+    }
+}
+
+#[test]
+fn ascii_rejection_requires_a_mandatory_non_ascii_segment_in_every_rule() {
+    let build = |extra| {
+        Matcher::builder()
+            .add_expression(1, P::NONE, "㍿~veto")
+            .add_expression(2, P::NORMALIZE, "青|葉&green")
+            .add_expression(3, P::NONE, extra)
+            .build()
+            .unwrap()
+    };
+    let required = build("山|川&go");
+    assert!(
+        required
+            .compiled
+            .combined_index()
+            .unwrap()
+            .requires_non_ascii
+    );
+    let choice = build("山|ok&go");
+    let veto = build("ok~山");
+    for m in [&choice, &veto] {
+        assert!(!m.compiled.combined_index().unwrap().requires_non_ascii);
+    }
+    for len in [127usize, 128, 129, 4096] {
+        for (s, ids) in [
+            ("ok go", &[][..]),
+            ("㍿", &[1]),
+            ("株式会社", &[]),
+            ("㍿ veto", &[]),
+            ("青 GREEN", &[2]),
+            ("川 go", &[3]),
+        ] {
+            let text = format!("{s}{}", " ".repeat(len - s.len()));
+            let hits = checked_positions(&required, &text);
+            assert!(hits.iter().map(|hit| hit.id).eq(ids.iter().copied()));
+        }
+        let ascii = format!("ok go{}", " ".repeat(len - 5));
+        for m in [&choice, &veto] {
+            let hits = checked_positions(m, &ascii);
+            assert!(hits.iter().map(|hit| hit.id).eq([3]));
+        }
+    }
+}
+
+#[test]
+fn normalized_input_labels_preserve_source_guards_and_counts_across_edits() {
+    let raw = [
+        r"\bЖ\b",
+        "Ж~Ё",
+        "ж|Ж{2,}",
+        "㍿|会社",
+        "жж{2,}",
+        "Ж&Ж~Я",
+        "𝛂|α",
+        "ABC~XYZ",
+        r"\bЖ㍿Ж\b",
+    ];
+    let folded = [
+        r"\bж\b",
+        "ж{2}",
+        "株式会社{2}",
+        "жж{2}",
+        "ж~я",
+        "ж&社",
+        "α{2}",
+        "жα",
+        r"\bж株",
+        "abc{2}",
+        r"\bж株式会社ж\b",
+        "会|社{2}",
+    ];
+    let build = |a, b| {
+        let mut builder = Matcher::builder();
+        if a {
+            for (i, expr) in raw.into_iter().enumerate() {
+                builder = builder.add_expression(i as u32 * 2, P::NONE, expr);
+            }
+        }
+        if b {
+            for (i, expr) in folded.into_iter().enumerate() {
+                builder = builder.add_expression(i as u32 * 2 + 1, P::NORMALIZE, expr);
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = build(true, true);
+    let exact = build(true, false);
+    let projected = build(false, true);
+    assert!(both.compiled.combined_index().unwrap().normalized.is_some());
+    // U+2103 and U+013F expand to neighbors with asymmetric word edges.
+    // The corporation sign contributes several dictionary characters.
+    // An unmapped supplementary scalar just interrupts the current word.
+    for pad in [0, 90, 124, 127, 128, 379, 384, 4096] {
+        let prefix = " ".repeat(pad);
+        let texts: Vec<_> = [
+            "℃Ж",
+            "Ж℃",
+            "ĿЖ",
+            "ЖĿ",
+            "㍿㍿",
+            "Ж 🐱",
+            "Ж ж 🐱",
+            "Ж ж 🐱 ж",
+            "Ж™ЖЖЖ",
+            "Ж ㍿ ж Я",
+            "Ж ж ㍿ Ё",
+            "Ж 𝐀",
+            "Ж 𐐀 ж",
+            "α Ж𝛂",
+            "АЖ㍿ Ж㍿",
+            "℃Ж㍿Ж",
+            "ĿЖ㍿Ж",
+            "㍿",
+            "Ж㍿",
+            "ABC 𝛂 α ABC XYZ",
+            "abc ABC",
+            "𝛂 α 𝛂",
+            "Ж ㍿ ж ж",
+            "Ж 🍒Жж㍿",
+            "ЖжЖЖ",
+            "猫猫猫",
+            "",
+            "ж",
+        ]
+        .map(|tail| format!("{prefix}{tail}"))
+        .into();
+        let inputs: Vec<_> = texts.iter().map(String::as_str).collect();
+        let batch = both.batch_find_all(&inputs);
+        for (text, mut row) in inputs.into_iter().zip(batch) {
+            let mut expected = exact.find_all(text);
+            expected.extend(projected.find_all(text));
+            expected.sort_by_key(|h| h.id);
+            assert_eq!(checked_positions(&both, text), expected, "{text:?}");
+            row.sort_by_key(|h| h.id);
+            assert_eq!(row, expected, "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn remapped_witness_preserves_counts_and_guards_on_both_sides_of_the_probe_limit() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, "Ж~Ё")
+        .add_expression(2, P::NORMALIZE, "ж{2}")
+        .add_expression(3, P::NORMALIZE, r"\b社\b&栽")
+        .add_expression(4, P::NORMALIZE, "会|社{2}")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(group.normalized.is_some());
+    assert!(group.index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN);
+    for prefix in [0, 82, 126, 128, 380] {
+        for gap in [122, 123, 124, 125, 126, 127, 128, 129, 247, 510] {
+            let pre = " ".repeat(prefix);
+            let mid = " ".repeat(gap);
+            let last = " ".repeat(132);
+            for (begin, end, expected) in [
+                ("Ж ㍿", "Ё", &[4][..]),
+                ("Ж ㍿", "Ё ж", &[2, 4]),
+                ("Ж ㍿", "Ё жж ㍿", &[]),
+                ("ж ㍿", "社 栽 ж", &[2, 3]),
+                ("ж ㍿", "a社 栽 ж", &[2]),
+                ("Ж ㍿", "㍿", &[1]),
+            ] {
+                let s = format!("{pre}{begin}{mid}{end}{last}");
+                let hits = checked_positions(&m, &s);
+                assert!(
+                    hits.iter().map(|h| h.id).eq(expected.iter().copied()),
+                    "{s:?} {hits:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn alias_witness_counts_the_first_projected_scalar_once() {
+    // With no unrelated positive rule, the only possible witness is
+    // the exact overlapping count. A late veto must still win.
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, "Жжж|Ж~Ё")
+        .add_expression(2, P::NORMALIZE, "αα{2}~ω|ψ")
+        .build()
+        .unwrap();
+    assert!(m.compiled.combined_index().unwrap().normalized.is_some());
+    for size in [127usize, 128, 129, 255, 256, 257, 383, 384, 511, 512, 513] {
+        for (s, expected) in [
+            ("αα𝛂", true),
+            ("α𝛂", false),
+            ("αα𝛂α", false),
+            ("αα𝛂ω", false),
+        ] {
+            let text = format!("{}{}", " ".repeat(size - s.len()), s);
+            assert_eq!(m.is_match(&text), expected, "{size}: {s}");
+            assert_eq!(m.find_any(&text), expected.then_some(2));
+        }
+    }
+}
+
+#[test]
+fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
+    // The radical is a non-word scalar, but its same-width replacement
+    // 一 is a word scalar. A raw guard and a normalized guard must differ.
+    for remap in [false, true] {
+        let mut builder = Matcher::builder()
+            .add_expression(1, P::NONE, r"\bё\b")
+            .add_expression(2, P::NORMALIZE, r"\bё\b")
+            .add_expression(3, P::NONE, r"\b𐐨\b")
+            .add_expression(4, P::NORMALIZE, r"\b𐐨\b");
+        if remap {
+            builder = builder.add_expression(5, P::NONE, r"\bЁ\b");
+        }
+        let matcher = builder.build().unwrap();
+        let group = if remap {
+            matcher.compiled.combined_index().unwrap()
+        } else {
+            matcher.compiled.joint_fold().unwrap()
+        };
+        assert!(!group.ascii_folded);
+        for pad in 128..192 {
+            for (sample, expected) in [
+                ("ё⼀", &[1][..]),
+                ("⼀ё", &[1]),
+                ("ё", &[1, 2]),
+                ("Ё", if remap { &[2, 5][..] } else { &[2] }),
+                ("𐐀", &[4]),
+                ("𐐨", &[3, 4]),
+                ("𐐀⼀", &[]),
+                ("⼀𐐨", &[3]),
+            ] {
+                let source = format!("{}{sample} ЯZ", " ".repeat(pad));
+                let hits = checked_positions(&matcher, &source);
+                let ids: Vec<_> = hits.iter().map(|hit| hit.id).collect();
+                assert_eq!(ids, expected, "{source:?}");
+                for hit in hits {
+                    let word = &source[hit.range()];
+                    assert_eq!(word.chars().count(), 1);
+                    assert!(sample.contains(word));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn stable_scalar_scan_preserves_both_scopes_across_projection() {
+    let build = |raw, normalized| {
+        let mut builder = Matcher::builder();
+        if raw {
+            for (id, term) in [r"\bж\b", "ж{2}", "жж{2,}~я", "α|社{2,}"]
+                .into_iter()
+                .enumerate()
+            {
+                builder = builder.add_expression(id as u32, P::NONE, term);
+            }
+            // Distinct BMP symbols select the scalar trie. Singletons
+            // exclude the independent start-order prefix plan.
+            for n in 0..128 {
+                builder = builder.add_expression(
+                    100 + n,
+                    P::NONE,
+                    char::from_u32(0x5000 + n).unwrap().to_string(),
+                );
+            }
+        }
+        if normalized {
+            for (id, term) in [r"\bж\b", "ж{2}", "жж{2,}~я", "α|社{2,}", "ж社", "社{2,}"]
+                .into_iter()
+                .enumerate()
+            {
+                builder = builder.add_expression(10 + id as u32, P::NORMALIZE, term);
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = build(true, true);
+    let exact = build(true, false);
+    let folded = build(false, true);
+    let group = both.compiled.joint_fold().unwrap();
+    assert!(group.raw_words.is_empty());
+    assert!(matches!(
+        group.normalized.as_deref(),
+        Some(crate::search::Normalized::Stable(_))
+    ));
+    for pad in [0, 97, 127, 254, 4031, 4096] {
+        for tail in [
+            // Raw and transformed neighbors differ even on a direct hit.
+            "⼀ж",
+            "ж⼀",
+            "Ŀж",
+            "жĿ",
+            "жßж",
+            "ж🙂ж",
+            // Aliases, expansions and mapped supplementary scalars.
+            "Ж",
+            "жЖ",
+            "жжЖ",
+            "жжЖЯ",
+            "ж㍿",
+            "社㍿",
+            "α𝛂",
+            "α㍿",
+            // Neither a repeated prefix nor its suffix can count twice.
+            "ж ㍿",
+            "жж ㍿",
+            "жжж㍿",
+            "жжж㍿я",
+            "жжж㍿Я",
+            "жжж㍿社",
+        ] {
+            let text = format!("{}{tail}", " ".repeat(pad));
+            let mut expected = exact.find_all(&text);
+            expected.extend(folded.find_all(&text));
+            expected.sort_by_key(|hit| hit.id);
+            assert_eq!(checked_positions(&both, &text), expected, "{pad} {tail:?}");
+        }
+    }
+}
+
+#[test]
+fn stable_scalar_start_miss_still_checks_normalized_initials() {
+    let mut builder = Matcher::builder()
+        .add_expression(1, P::NONE, "α|β{2,}~γ")
+        .add_expression(2, P::NORMALIZE, "α|β{2,}~γ");
+    // The only source leads in the index are CE and E5. The mathematical
+    // Greek letters start with F0 and can create a proof or veto.
+    for n in 0..128 {
+        builder = builder.add_expression(
+            100 + n,
+            P::NONE,
+            char::from_u32(0x5000 + n).unwrap().to_string(),
+        );
+    }
+    let matcher = builder.build().unwrap();
+    let group = matcher.compiled.joint_fold().unwrap();
+    assert!(matches!(
+        group.normalized.as_deref(),
+        Some(crate::search::Normalized::Stable(_))
+    ));
+    let check = group.normalization_check.unwrap();
+    for (text, changes, want) in [
+        ("𝛂𝛂", true, &[(2u32, 0usize, 8usize)][..]),
+        ("🙂", false, &[]),
+        ("𝛂", true, &[]),
+        ("𝛂𝛃𝛄", true, &[]),
+        ("ß", false, &[]),
+        ("𝛂𝛃", true, &[(2, 0, 8)]),
+    ] {
+        assert_eq!(group.index.scalar_start(text), None);
+        assert_eq!(crate::views::may_change(text, check), changes);
+        let hits = checked_positions(&matcher, text);
+        assert!(
+            hits.iter()
+                .map(|h| (h.id, h.start, h.end))
+                .eq(want.iter().copied()),
+            "{text} {hits:?}"
+        );
+    }
+    // A later original lead must not truncate an earlier mapped initial.
+    assert_eq!(group.index.scalar_start("𝛂α"), Some(4));
+    let hits = checked_positions(&matcher, "𝛂α");
+    assert!(hits.iter().map(|h| (h.id, h.start, h.end)).eq([(2, 0, 6)]));
+}
+
+#[test]
+fn folded_alternative_ties_are_resolved_on_the_source() {
+    // The longer spelling starts first in the folded input. On the
+    // source both start at the ligature, and its shorter end wins.
+    for rule in ["ffix|i", "i|ffix", "ffix|f", "f|ffix", "ffix|fi", "fi|ffix"] {
+        for raw in [false, true] {
+            let mut builder = Matcher::builder().add_expression(1, P::NORMALIZE, rule);
+            // Ensure the folded DFA is eligible even for alternatives
+            // whose first bytes coincide. Exercise both single and joint plans.
+            builder = builder.add_expression(3, P::NORMALIZE, "able&baker~charlie");
+            if raw {
+                builder = builder.add_expression(2, P::NONE, "missing&other");
+            }
+            let matcher = builder.build().unwrap();
+            let group = if raw {
+                matcher.compiled.joint_fold().unwrap()
+            } else {
+                &matcher.compiled.groups[0]
+            };
+            assert!(group.ascii_folded && group.index.dfa().is_some());
+            for pad in [0, 63, 128, 380, 384, 4096] {
+                let gap = " ".repeat(pad);
+                let text = format!("{gap}ﬃx{gap}");
+                assert_eq!(
+                    checked_positions(&matcher, &text),
+                    [crate::Match {
+                        id: 1,
+                        start: pad,
+                        end: pad + "ﬃ".len()
+                    }]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn byte_columns_retire_only_an_approved_subscriber() {
+    let build = |raw, folded| {
+        let mut builder = Matcher::builder();
+        if raw {
+            for (id, term) in [
+                r"\bcat\b~deny",
+                "aa{2}",
+                "cat|aa&tail",
+                "ss{2,}",
+                "bc~stop",
+                "abcdef0123456789&end",
+                "x\0y~end",
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                builder = builder.add_expression(id as u32, P::NONE, term);
+            }
+        }
+        if folded {
+            for (id, term) in [
+                r"\bcat\b{2,}",
+                "aa{2,}~stop",
+                "i|ffix&tail",
+                "s{2,}",
+                "abc|bc~cat",
+                r"\bcat|cat\b",
+                "a猫~stop",
+                "aa{3,}",
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                builder = builder.add_expression(30 + id as u32, P::NORMALIZE, term);
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = build(true, true);
+    let raw = build(true, false);
+    let folded = build(false, true);
+    let group = both.compiled.joint_fold().unwrap();
+    assert!(group.columns.is_some());
+    assert!(both.compiled.facts.masks.is_some());
+    for pad in (0..=65).chain([97, 127, 128, 380, 384, 4095, 4096]) {
+        for tail in [
+            "xcaty CAT cat cat",
+            "CAT™ CAT chaos cat DENY",
+            "aaa",
+            "aaaa",
+            "aaaa stop",
+            "aaa aa",
+            "ß ss ss",
+            "abc",
+            "ﬃx tail",
+            "ﬃx fi TAIL",
+            "x\0y",
+            "a猫🐈",
+            "abcdef0123456789 end",
+            "ABCDEF0123456789 end",
+            "cat .",
+            "cat cat deny",
+            "",
+        ] {
+            let doc = format!("{}{tail}", ".".repeat(pad));
+            let mut expected = raw.find_all(&doc);
+            expected.extend(folded.find_all(&doc));
+            expected.sort_by_key(|m| m.id);
+            assert_eq!(checked_positions(&both, &doc), expected, "{doc:?}");
+        }
+    }
+    let late = format!("CAT .cat. aa{}aa cat deny", " ".repeat(4096));
+    let mut expected = raw.find_all(&late);
+    expected.extend(folded.find_all(&late));
+    expected.sort_by_key(|m| m.id);
+    let rows = ["aaa", "aa", &late, "", "cat", &late, "ß", "x\0y", &late];
+    for (mut actual, doc) in both.batch_find_all(&rows).into_iter().zip(rows) {
+        actual.sort_by_key(|m| m.id);
+        assert_eq!(actual, checked_positions(&both, doc));
+    }
+    assert_eq!(checked_positions(&both, &late), expected);
+}
+
+#[test]
+fn byte_columns_exclude_competing_counts_and_unbounded_tables() {
+    let build = |needle: &str, extra: u32| {
+        let mut builder = Matcher::builder()
+            .add_expression(1, P::NONE, "aa&bb~cc")
+            .add_expression(2, P::NORMALIZE, needle);
+        for id in 0..extra {
+            builder = builder.add_expression(10 + id, P::NONE, format!("key{id}"));
+        }
+        builder.build().unwrap()
+    };
+    let allows = |s, n| {
+        let matcher = build(s, n);
+        let compiled = &matcher.compiled;
+        compiled
+            .joint_fold()
+            .or_else(|| compiled.combined_index())
+            .unwrap()
+            .columns
+            .is_some()
+    };
+    assert!(allows("dd{2,}", 60));
+    assert!(!allows("dd{2,}", 61));
+    assert!(!allows("dd|yy{2,}", 0));
+    assert!(!allows("abcdefghijklmnopq~dd", 0));
+    assert!(!allows("abcdefghijklmnop&qrstuvwxyz012345~dd", 0));
+    let text = "key59 key60 AA BB dd dd";
+    for n in [60, 61] {
+        let m = build("dd{2,}", n);
+        assert_eq!(checked_positions(&m, text).len(), 2 + usize::from(n == 61));
+    }
+}

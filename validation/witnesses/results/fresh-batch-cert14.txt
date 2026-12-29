@@ -1,0 +1,10 @@
+up fresh-batch +41.96% +238.41% external/de-medium-mixed/batch_is_match
+
+fresh-batch                      fix APIs      CPU     wall  low high
+batch                             18   18   +3.37%  +29.03%    0    1
+batch batch_is_match              18   18   +3.37%  +29.03%    0    1
+batch family mixed                 9    9   +4.28%  +33.04%    0    1
+batch family mixed-small           9    9   +2.48%  +25.14%    0    0
+batch length long                  6    6   +0.69%  +43.32%    0    0
+batch length medium                6    6  +12.65%  +38.70%    0    1
+batch length short                 6    6   -2.61%   +8.06%    0    0

@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/fourteenth/witnesses
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+sha256sum --quiet -c preregistered
+for i in 0 1 2 3 4;do nice -n 5 bash go "$i" >"go-$i.log" 2>&1 & done
+wait
+for i in 0 1 2 3 4;do test -e "lane-$i.done";done
+for f in runs/*.tsv;do sha256sum --quiet -c "${f%.tsv}.digests";done
+for j in audits comparisons clocks strata balanced;do python3 "$j.py" >"$j.txt";done
+sha256sum runs/*.tsv plans/*.txt results/labels >checksums.sha256
+touch all.done

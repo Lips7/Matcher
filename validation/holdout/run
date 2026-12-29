@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;P=$O/main
+cd "$O/fourteenth/holdout"
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+sha256sum --quiet -c preregistered
+for v in source12 cert14 direct14;do
+ until grep -qs 'Finished .bench.' "$P/$v.log" && test -s "$s/batchlab/profile-on-$v";do
+  if grep -qsE '^error|test result: FAILED' "$P/$v.log" "$O/fourteenth/$v-test.log";then exit 1;fi
+  sleep 15
+ done
+done
+(cd ../more-prose;sha256sum --quiet -c generated.sha256;cmp generated.sha256 ../holdout/generated.sha256)
+export MS=5 PAIRS=3 BLOCKS=4
+lane(){
+ local cpu=$1 p=$2;shift 2
+ for variant in "$@";do ./measure "$cpu" "$variant" "$p";done
+ touch "finished-$p"
+}
+lane 0 more-fr source12 cert14 direct14 >fr.log 2>&1 &
+lane 1 more-de cert14 direct14 source12 >de.log 2>&1 &
+lane 2 more-es direct14 source12 cert14 >es.log 2>&1 &
+wait
+for panel in more-fr more-de more-es;do test -e "finished-$panel";done
+(cd ../more-prose;sha256sum --quiet -c generated.sha256;cmp generated.sha256 ../holdout/generated.sha256)
+for f in runs/*.tsv;do sha256sum --quiet -c "${f%.tsv}.digests";done
+for report in audits comparisons clocks strata;do python3 "$report.py" >"$report.txt";done
+sha256sum runs/*.tsv plans/*.txt results/labels >checksums.sha256
+touch all.done

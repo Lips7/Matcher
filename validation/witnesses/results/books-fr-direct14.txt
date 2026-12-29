@@ -1,0 +1,26 @@
+
+books-fr                         fix APIs      CPU     wall  low high
+batch                              9    9   -4.69%   -8.90%    0    0
+batch batch_is_match               9    9   -4.69%   -8.90%    0    0
+batch family long-r128             1    1   -0.04%   +5.00%    0    0
+batch family long-r24              1    1  -15.04%  -31.23%    0    0
+batch family long-r512             1    1   -0.10%   -6.58%    0    0
+batch family medium-r128           1    1   -3.56%  +20.49%    0    0
+batch family medium-r24            1    1   +1.20%  +17.10%    0    0
+batch family medium-r512           1    1   -5.85%   -4.68%    0    0
+batch family short-r128            1    1   -6.99%   -9.99%    0    0
+batch family short-r24             1    1  -10.53%  -47.53%    0    0
+batch family short-r512            1    1   +0.07%   +0.90%    0    0
+batch length fr                    9    9   -4.69%   -8.90%    0    0
+single                             9    9   -4.28%  -10.98%    0    0
+single family long-r128            1    1   -3.75%  -24.54%    0    0
+single family long-r24             1    1   +1.69%   +0.72%    0    0
+single family long-r512            1    1   -2.19%  -20.72%    0    0
+single family medium-r128          1    1   -3.45%  +36.22%    0    0
+single family medium-r24           1    1   -4.71%  -21.50%    0    0
+single family medium-r512          1    1   +0.63%   -8.32%    0    0
+single family short-r128           1    1   -6.28%  +11.30%    0    0
+single family short-r24            1    1  -14.73%  -18.28%    0    0
+single family short-r512           1    1   -4.74%  -34.66%    0    0
+single is_match                    9    9   -4.28%  -10.98%    0    0
+single length fr                   9    9   -4.28%  -10.98%    0    0

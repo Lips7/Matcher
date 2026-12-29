@@ -1,0 +1,22 @@
+     Removed 81 files, 44.5MiB total
+     Removed 313 files, 87.2MiB total
+test views::projection::tests::fused_edits_preserve_every_mapped_scalar_and_source_range ... ok
+test views::tests::projected_and_plain_views_agree_for_every_pipeline ... ok
+
+failures:
+
+---- compiler::input::tests::byte_columns_exclude_competing_counts_and_unbounded_tables stdout ----
+
+thread 'compiler::input::tests::byte_columns_exclude_competing_counts_and_unbounded_tables' (3244690) panicked at matcher_rs/src/compiler/../../tests/unit/compiler/input.rs:1999:9:
+assertion `left == right` failed
+  left: 4
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    compiler::input::tests::byte_columns_exclude_competing_counts_and_unbounded_tables
+
+test result: FAILED. 308 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 56.06s
+
+error: test failed, to rerun pass `-p matcher_rs --lib`

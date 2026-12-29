@@ -1,0 +1,27 @@
+up held-pyo +8.46% +118.72% external/held-pyo-control64/batch_is_match
+up held-pyo +6.25% +171.88% external/held-pyo-raw64/find
+up held-pyo +14.25% +213.75% external/held-pyo-raw64/is_match
+
+held-pyo                         fix APIs      CPU     wall  low high
+batch                              5   20   +3.08%   +9.40%    0    1
+batch batch_find                   5    5   +4.64%   -8.36%    0    0
+batch batch_find_all               5    5   -2.81%   -5.36%    0    0
+batch batch_is_match               5    5   +5.63%  +42.42%    0    1
+batch batch_match_ids              5    5   +5.08%  +15.97%    0    0
+batch family control64             1    4   +3.59%  +31.52%    0    1
+batch family mix128                1    4   +5.01%   +4.49%    0    0
+batch family mix16                 1    4   +2.80%   +3.97%    0    0
+batch family mix64                 1    4   -1.11%   -0.46%    0    0
+batch family raw64                 1    4   +5.23%  +10.19%    0    0
+batch length pyo                   5   20   +3.08%   +9.40%    0    1
+single                             5   20   +2.00%  +22.42%    0    2
+single family control64            1    4   +1.66%  +17.92%    0    0
+single family mix128               1    4   -0.54%  +21.70%    0    0
+single family mix16                1    4   +4.38%  -15.46%    0    0
+single family mix64                1    4   -5.47%  +28.20%    0    0
+single family raw64                1    4  +10.69%  +76.79%    0    2
+single find                        5    5   +1.77%  +77.84%    0    1
+single find_all_into               5    5   +0.69%   -8.41%    0    0
+single is_match                    5    5   +2.44%  +20.04%    0    1
+single length pyo                  5   20   +2.00%  +22.42%    0    2
+single match_ids_into              5    5   +3.13%  +14.87%    0    0

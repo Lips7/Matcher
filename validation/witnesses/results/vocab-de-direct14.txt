@@ -1,0 +1,28 @@
+up vocab-de +23.36% +146.86% external/vocab-de-medium-r512/batch_is_match
+up vocab-de +15.05% +86.72% external/vocab-de-medium-r24/batch_is_match
+
+vocab-de                         fix APIs      CPU     wall  low high
+batch                              9    9   +2.71%   -9.30%    2    2
+batch batch_is_match               9    9   +2.71%   -9.30%    2    2
+batch family long-r128             1    1  +14.74%  +14.94%    0    0
+batch family long-r24              1    1  +13.77%  +30.80%    0    0
+batch family long-r512             1    1  +12.81%  +17.86%    0    0
+batch family medium-r128           1    1  +14.67%  +13.10%    0    0
+batch family medium-r24            1    1  +15.05%  +86.72%    0    1
+batch family medium-r512           1    1  +23.36% +146.86%    0    1
+batch family short-r128            1    1  -19.98%  -74.55%    1    0
+batch family short-r24             1    1  -21.27%  -71.99%    1    0
+batch family short-r512            1    1  -15.71%  -36.94%    0    0
+batch length de                    9    9   +2.71%   -9.30%    2    2
+single                             9    9   -1.03%   +2.98%    0    0
+single family long-r128            1    1  +15.15%  +61.23%    0    0
+single family long-r24             1    1   +4.82%  +20.81%    0    0
+single family long-r512            1    1  +11.73% +122.41%    0    0
+single family medium-r128          1    1  +18.63%  +17.51%    0    0
+single family medium-r24           1    1   +7.34%   +7.51%    0    0
+single family medium-r512          1    1  +10.53%  +15.14%    0    0
+single family short-r128           1    1  -16.66%  -55.13%    0    0
+single family short-r24            1    1  -21.53%  -27.75%    0    0
+single family short-r512           1    1  -26.59%  -36.25%    0    0
+single is_match                    9    9   -1.03%   +2.98%    0    0
+single length de                   9    9   -1.03%   +2.98%    0    0

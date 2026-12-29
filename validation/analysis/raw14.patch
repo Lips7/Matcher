@@ -1,0 +1,232 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 3d41ce1b..bd0f2e57 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -30,11 +30,29 @@ impl Group {
+         mut deliver: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if let Some(plan) = self.independent_starts(text) {
+-            return plan.visit(&self.index, text, early, &mut deliver);
++            return plan.visit(&self.index, text, early, &mut |id, span, _| {
++                deliver(id, span)
++            });
+         }
+         self.index.evidence(text, early, deliver)
+     }
+ 
++    // Some(true) means the scanned span contains uppercase ASCII.
++    // A regular scanner or a partially covered span supplies no proof.
++    #[inline]
++    pub(crate) fn evidence_with_case<B>(
++        &self,
++        text: &str,
++        early: bool,
++        mut deliver: impl FnMut(usize, Range<usize>, Option<bool>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if let Some(plan) = self.independent_starts(text) {
++            return plan.visit(&self.index, text, early, &mut deliver);
++        }
++        self.index
++            .evidence(text, early, |id, span| deliver(id, span, None))
++    }
++
+     pub(crate) fn literal_count(&self) -> usize {
+         self.literal_count
+     }
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..1db404cc 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -222,8 +222,7 @@ impl Compiled {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+-        group.independent_evidence(text, witness, |pattern, span| {
+-            let mut capitals = None;
++        group.evidence_with_case(text, witness, |pattern, span, mut capitals| {
+             let mut class = None;
+             for target in &*group.targets[pattern] {
+                 if target.scope == Scope::Raw
+@@ -269,12 +268,14 @@ impl Compiled {
+         let probe = &text[..text.floor_char_boundary(4 * crate::search::MAX_OVERLAP_PATTERN)];
+         let clear = crate::views::folded_parts(probe).map_or(probe, |(prefix, _)| prefix);
+         if !clear.is_empty() {
+-            group.independent_evidence(clear, true, |pattern, span| {
++            group.evidence_with_case(clear, true, |pattern, span, mut capitals| {
+                 for target in &*group.targets[pattern] {
+                     if target.scope != Scope::Raw
+-                        || !clear.as_bytes()[span.clone()]
+-                            .iter()
+-                            .any(u8::is_ascii_uppercase)
++                        || !*capitals.get_or_insert_with(|| {
++                            clear.as_bytes()[span.clone()]
++                                .iter()
++                                .any(u8::is_ascii_uppercase)
++                        })
+                     {
+                         scratch.ids.notify(self, target.fact, true)?;
+                     }
+@@ -428,7 +429,7 @@ impl Compiled {
+                 })?;
+                 return ControlFlow::Continue(true);
+             }
+-            let record = |pattern: usize, span: Range<usize>| {
++            let record = |pattern: usize, span: Range<usize>, capitals: Option<bool>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+                 }
+@@ -451,10 +452,15 @@ impl Compiled {
+                         } else if matches!(view.text, Cow::Owned(_)) {
+                             input[source.clone()] != view.text[span.clone()]
+                         } else {
++                            // Only a borrowed folded view has the source
++                            // bytes certified by the packed verifier.
++                            let proof = if REMAPPED { None } else { capitals };
+                             group.ascii_folded
+-                                && input.as_bytes()[source.clone()]
+-                                    .iter()
+-                                    .any(u8::is_ascii_uppercase)
++                                && proof.unwrap_or_else(|| {
++                                    input.as_bytes()[source.clone()]
++                                        .iter()
++                                        .any(u8::is_ascii_uppercase)
++                                })
+                         };
+                         if changed {
+                             complete = false;
+@@ -493,7 +499,7 @@ impl Compiled {
+                 }
+                 ControlFlow::Continue(())
+             };
+-            let found = group.independent_evidence(&view.text, witness, record);
++            let found = group.evidence_with_case(&view.text, witness, record);
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 9496bb60..02dd58cf 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -178,6 +178,13 @@ impl Part {
+     }
+ }
+ 
++// On folded input a covered hit can also prove whether the matched
++// bytes contain uppercase ASCII. This describes the scanned view only.
++enum Verification {
++    Miss,
++    Hit(Option<bool>),
++}
++
+ struct Entry {
+     first: Part,
+     last: Part,
+@@ -204,34 +211,44 @@ impl Entry {
+     }
+ 
+     #[inline]
+-    fn matches(&self, head: u32, input: &[u8], middle: &[u8], folded: bool) -> bool {
++    fn verify(&self, head: u32, input: &[u8], middle: &[u8], folded: bool) -> Verification {
+         if !self.first.matches(head) {
+-            return false;
++            return Verification::Miss;
+         }
++        // After a successful masked comparison, the only variable bits
++        // are ASCII letter case bits. Setting them gives the lowercase
++        // spelling, including exact punctuation and non-ASCII bytes.
++        let upper = |part: &Part, bytes| bytes != (part.key | !part.mask);
+         let n = usize::from(self.len);
+         if n == 4 {
+-            return true;
++            return Verification::Hit(folded.then_some(upper(&self.first, head)));
+         }
+         let Some(prefix) = input.get(..n) else {
+-            return false;
++            return Verification::Miss;
+         };
+-        // Overlap is intentional for lengths 5 through 7. These tests
+-        // are byte comparisons, so neither edge needs a UTF-8 boundary.
+-        if !self
+-            .last
+-            .matches(u32::from_le_bytes(*prefix.last_chunk().unwrap()))
+-        {
+-            return false;
++        // Overlap is intentional for lengths 5 through 7. The same
++        // uppercase byte can occur in both ends without changing the OR.
++        let last = u32::from_le_bytes(*prefix.last_chunk().unwrap());
++        if !self.last.matches(last) {
++            return Verification::Miss;
+         }
+         if n <= 8 {
+-            return true;
++            return Verification::Hit(
++                folded.then_some(upper(&self.first, head) | upper(&self.last, last)),
++            );
+         }
+         let inner = &prefix[4..n - 4];
+         let expected = &middle[usize::from(self.offset)..][..inner.len()];
+-        if folded {
++        let matched = if folded {
+             inner.eq_ignore_ascii_case(expected)
+         } else {
+             inner == expected
++        };
++        if matched {
++            // Case-insensitive equality alone does not certify the interior.
++            Verification::Hit(None)
++        } else {
++            Verification::Miss
+         }
+     }
+ }
+@@ -298,23 +315,27 @@ impl Quads {
+         index: &Index,
+         text: &str,
+         early: bool,
+-        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
++        hit: &mut dyn FnMut(usize, Range<usize>, Option<bool>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let bytes = text.as_bytes();
+-        let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
+-            let rest = &bytes[at..];
+-            let head = u32::from_le_bytes(*rest.first_chunk().unwrap());
+-            let mut n = self.heads[hash(head)];
+-            while n != 0 {
+-                let id = usize::from(n - 1);
+-                let entry = &self.entries[id];
+-                if entry.matches(head, rest, &self.middle, self.folded) {
+-                    hit(id, at..at + usize::from(entry.len))?;
++        let check =
++            |at: usize,
++             hit: &mut dyn FnMut(usize, Range<usize>, Option<bool>) -> ControlFlow<B>| {
++                let rest = &bytes[at..];
++                let head = u32::from_le_bytes(*rest.first_chunk().unwrap());
++                let mut n = self.heads[hash(head)];
++                while n != 0 {
++                    let id = usize::from(n - 1);
++                    let entry = &self.entries[id];
++                    if let Verification::Hit(capitals) =
++                        entry.verify(head, rest, &self.middle, self.folded)
++                    {
++                        hit(id, at..at + usize::from(entry.len), capitals)?;
++                    }
++                    n = entry.next;
+                 }
+-                n = entry.next;
+-            }
+-            ControlFlow::Continue(())
+-        };
++                ControlFlow::Continue(())
++            };
+         // Stop at the first unvisited start if candidates are too dense.
+         // Counts retain earlier hits. The ordinary scanner resumes on a
+         // scalar boundary and offsets all reports back to this view.
+@@ -331,7 +352,7 @@ impl Quads {
+             ControlFlow::Break(Err(start)) => {
+                 let base = text.ceil_char_boundary(start);
+                 return index.evidence(&text[base..], early, |id, r| {
+-                    hit(id, base + r.start..base + r.end)
++                    hit(id, base + r.start..base + r.end, None)
+                 });
+             }
+             ControlFlow::Continue(start) => {

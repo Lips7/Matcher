@@ -1,0 +1,375 @@
+diff --git a/matcher_rs/src/compiler/columns.rs b/matcher_rs/src/compiler/columns.rs
+new file mode 100644
+index 00000000..20de8429
+--- /dev/null
++++ b/matcher_rs/src/compiler/columns.rs
+@@ -0,0 +1,117 @@
++//! Compile a bounded folded dictionary into one check per subscriber.
++//! Each byte class supplies the positions of that byte in the current window.
++use super::{Evidence, Items};
++use std::ops::Range;
++
++const CLASSES: usize = 32;
++const WIDTH: usize = 16;
++
++struct Check {
++    labels: [u8; WIDTH],
++    len: u8,
++    target: Evidence,
++}
++
++pub(crate) struct Columns {
++    classes: [u8; 256],
++    checks: Box<[Check]>,
++    stride: usize,
++}
++
++impl Columns {
++    // Keep Quads for longer keys. The number of checks, not the number
++    // of literals, bounds the work on every window including misses.
++    pub(super) fn build(words: &[&str], targets: &[Items<Evidence>]) -> Option<Box<Self>> {
++        if words.len() > 64
++            || !words.iter().any(|w| w.len() <= 3)
++            || words.iter().any(|w| w.is_empty() || w.len() > WIDTH)
++            || targets.iter().map(|row| row.len()).sum::<usize>() > 64
++        {
++            return None;
++        }
++        let mut classes = [0; 256];
++        let mut next = 1;
++        let mut checks = Vec::new();
++        let mut longest = 0;
++        for (&word, row) in words.iter().zip(targets) {
++            let mut labels = [0; WIDTH];
++            for (slot, b) in labels.iter_mut().zip(word.bytes()) {
++                if classes[b as usize] == 0 {
++                    if next as usize == CLASSES {
++                        return None;
++                    }
++                    classes[b as usize] = next;
++                    classes[b.to_ascii_uppercase() as usize] = next;
++                    next += 1;
++                }
++                *slot = classes[b as usize];
++            }
++            longest = longest.max(word.len());
++            for &target in row.iter() {
++                checks.push(Check {
++                    labels,
++                    len: word.len() as u8,
++                    target,
++                });
++            }
++        }
++        Some(Box::new(Self {
++            classes,
++            checks: checks.into_boxed_slice(),
++            stride: 65 - longest,
++        }))
++    }
++
++    // Every nonfinal window owns its first stride starts. This leaves
++    // room to test the longest key. Padding never sets a bit, even for
++    // NUL, and a complete UTF-8 key always has valid endpoints.
++    pub(crate) fn visit(
++        &self,
++        text: &str,
++        mut complete: impl FnMut(&Evidence, Range<usize>) -> bool,
++    ) {
++        let mut active = u64::MAX >> (64 - self.checks.len());
++        let mut input = text.as_bytes();
++        while active != 0 && !input.is_empty() {
++            let base = text.len() - input.len();
++            let n = if input.len() > 64 {
++                self.stride
++            } else {
++                input.len()
++            };
++            let owned = u64::MAX >> (64 - n);
++            let mut columns = [0u64; CLASSES];
++            for (i, &b) in input[..input.len().min(64)].iter().enumerate() {
++                let class = self.classes[b as usize];
++                columns[class as usize & (CLASSES - 1)] |= 1 << i;
++            }
++            let mut todo = active;
++            while todo != 0 {
++                let index = todo.trailing_zeros() as usize;
++                todo &= todo - 1;
++                let check = &self.checks[index];
++                let len = usize::from(check.len);
++                let labels = &check.labels[..len];
++                let mut starts = owned;
++                for (i, &class) in labels.iter().enumerate() {
++                    starts &= columns[class as usize & (CLASSES - 1)] >> i;
++                    if starts == 0 {
++                        break;
++                    }
++                }
++                // Each bit owns one subscriber of one spelling. A failed
++                // guard, an inexact raw hit or an unfinished count cannot
++                // hide a later occurrence, including an overlapping one.
++                while starts != 0 {
++                    let start = base + starts.trailing_zeros() as usize;
++                    if complete(&check.target, start..start + len) {
++                        active &= !(1 << index);
++                        break;
++                    }
++                    starts &= starts - 1;
++                }
++            }
++            input = &input[n..];
++        }
++    }
++}
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..d4685811 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -320,6 +320,11 @@ impl Group {
+             let dictionary = Arc::new(Dictionary {
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
++                columns: if joint && independent && ascii_folded {
++                    super::Columns::build(&literals, &evidence)
++                } else {
++                    None
++                },
+                 targets: evidence,
+                 quads: if independent {
+                     crate::search::Quads::build(&literals, ascii_folded)
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..0b5b8c42 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -1,4 +1,5 @@
+ mod anchors;
++mod columns;
+ mod dispatch;
+ mod facts;
+ mod frontier;
+@@ -11,6 +12,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
++pub(crate) use columns::Columns;
+ pub(crate) use frontier::{Check, Owner, Start, Starts};
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+@@ -109,6 +111,7 @@ pub(crate) struct Dictionary {
+     pub rules: Vec<RuleIndex>,
+     pub index: Index,
+     pub(crate) quads: Option<Box<crate::search::Quads>>,
++    pub columns: Option<Box<Columns>>,
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
+@@ -135,6 +138,7 @@ pub(crate) enum Scope {
+ 
+ const SHARED_FACT_FANOUT: usize = 8;
+ 
++#[derive(Clone, Copy)]
+ pub(crate) struct Evidence {
+     pub fact: usize,
+     pub threshold: u32,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..7ed2a5e3 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -171,6 +171,12 @@ impl Compiled {
+                 Goal::Witness if !group.early_witness => Goal::Ids,
+                 other => other,
+             };
++            if !matches!(goal, Goal::Witness)
++                && let Some(columns) = &group.columns
++            {
++                self.folded_columns(columns, text, scratch, goal);
++                return ControlFlow::Continue(true);
++            }
+             if matches!(goal, Goal::Witness)
+                 && group.presence_only
+                 && group.ascii_folded
+@@ -205,6 +211,59 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // Different keys can run out of order because counted conditions
++    // have a single spelling. At threshold one other alternatives still
++    // contribute independent source minima. A later occurrence of this
++    // fixed spelling can improve neither endpoint after it qualifies.
++    #[inline(never)]
++    fn folded_columns(
++        &self,
++        columns: &crate::compiler::Columns,
++        text: &str,
++        scratch: &mut Scratch,
++        goal: Goal,
++    ) {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        scratch.positions.clear();
++        scratch.begin_terms(0);
++        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let view = Projected::folded(text, &mut scratch.projection);
++        columns.visit(&view.text, |target, span| {
++            let source = view.original(span.clone());
++            let (context, range) = if target.scope == Scope::Raw {
++                let changed = match &view.text {
++                    Cow::Borrowed(_) => text.as_bytes()[source.clone()]
++                        .iter()
++                        .any(u8::is_ascii_uppercase),
++                    Cow::Owned(_) => text[source.clone()] != view.text[span.clone()],
++                };
++                if changed {
++                    return false;
++                }
++                (text, &source)
++            } else {
++                (&*view.text, &span)
++            };
++            if target.guard != UNCONDITIONAL && target.guard & boundary::class(context, range) == 0
++            {
++                return false;
++            }
++            if positions {
++                return scratch.record_position(target, &source) || target.threshold == 1;
++            }
++            if target.threshold != 1 && !scratch.count(target.fact, target.threshold) {
++                return false;
++            }
++            let result = scratch.ids.joined(self, target.fact, goal, false);
++            debug_assert!(result.is_continue());
++            true
++        });
++        view.recycle(&mut scratch.projection);
++        if positions {
++            scratch.finish_positions();
++        }
++    }
++
+     // ASCII case folding changes neither offsets nor word boundaries.
+     // The folded index and the input key check prove that every other
+     // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 35fdc83e..8655b241 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1882,3 +1882,120 @@ fn folded_alternative_ties_are_resolved_on_the_source() {
+         }
+     }
+ }
++
++#[test]
++fn byte_columns_retire_only_an_approved_subscriber() {
++    let build = |raw, folded| {
++        let mut builder = Matcher::builder();
++        if raw {
++            for (id, term) in [
++                r"\bcat\b~deny",
++                "aa{2}",
++                "cat|aa&tail",
++                "ss{2,}",
++                "bc~stop",
++                "abcdef0123456789&end",
++                "x\0y~end",
++            ]
++            .into_iter()
++            .enumerate()
++            {
++                builder = builder.add_expression(id as u32, P::NONE, term);
++            }
++        }
++        if folded {
++            for (id, term) in [
++                r"\bcat\b{2,}",
++                "aa{2,}~stop",
++                "i|ffix&tail",
++                "s{2,}",
++                "abc|bc~cat",
++                r"\bcat|cat\b",
++                "a猫~stop",
++                "aa{3,}",
++            ]
++            .into_iter()
++            .enumerate()
++            {
++                builder = builder.add_expression(30 + id as u32, P::NORMALIZE, term);
++            }
++        }
++        builder.build().unwrap()
++    };
++    let both = build(true, true);
++    let raw = build(true, false);
++    let folded = build(false, true);
++    let group = both.compiled.joint_fold().unwrap();
++    assert!(group.columns.is_some());
++    assert!(both.compiled.facts.masks.is_some());
++    for pad in (0..=65).chain([97, 127, 128, 380, 384, 4095, 4096]) {
++        for tail in [
++            "xcaty CAT cat cat",
++            "CAT™ CAT chaos cat DENY",
++            "aaa",
++            "aaaa",
++            "aaaa stop",
++            "aaa aa",
++            "ß ss ss",
++            "abc",
++            "ﬃx tail",
++            "ﬃx fi TAIL",
++            "x\0y",
++            "a猫🐈",
++            "abcdef0123456789 end",
++            "ABCDEF0123456789 end",
++            "cat .",
++            "cat cat deny",
++            "",
++        ] {
++            let doc = format!("{}{tail}", ".".repeat(pad));
++            let mut expected = raw.find_all(&doc);
++            expected.extend(folded.find_all(&doc));
++            expected.sort_by_key(|m| m.id);
++            assert_eq!(checked_positions(&both, &doc), expected, "{doc:?}");
++        }
++    }
++    let late = format!("CAT .cat. aa{}aa cat deny", " ".repeat(4096));
++    let mut expected = raw.find_all(&late);
++    expected.extend(folded.find_all(&late));
++    expected.sort_by_key(|m| m.id);
++    let rows = ["aaa", "aa", &late, "", "cat", &late, "ß", "x\0y", &late];
++    for (mut actual, doc) in both.batch_find_all(&rows).into_iter().zip(rows) {
++        actual.sort_by_key(|m| m.id);
++        assert_eq!(actual, checked_positions(&both, doc));
++    }
++    assert_eq!(checked_positions(&both, &late), expected);
++}
++
++#[test]
++fn byte_columns_exclude_competing_counts_and_unbounded_tables() {
++    let build = |needle: &str, extra: u32| {
++        let mut builder = Matcher::builder()
++            .add_expression(1, P::NONE, "aa&bb~cc")
++            .add_expression(2, P::NORMALIZE, needle);
++        for id in 0..extra {
++            builder = builder.add_expression(10 + id, P::NONE, format!("key{id:02}"));
++        }
++        builder.build().unwrap()
++    };
++    let allows = |s, n| {
++        let matcher = build(s, n);
++        let compiled = &matcher.compiled;
++        compiled
++            .joint_fold()
++            .or_else(|| compiled.combined_index())
++            .unwrap()
++            .columns
++            .is_some()
++    };
++    assert!(allows("dd{2,}", 60));
++    assert!(!allows("dd{2,}", 61));
++    assert!(!allows("dd|yy{2,}", 0));
++    assert!(!allows("abcdefghijklmnopq~dd", 0));
++    assert!(!allows("abcdefghijklmnop&qrstuvwxyz012345~dd", 0));
++    let text = "key59 key60 AA BB dd dd";
++    for n in [60, 61] {
++        let m = build("dd{2,}", n);
++        assert_eq!(checked_positions(&m, text).len(), 2 + usize::from(n == 61));
++    }
++}

@@ -1,0 +1,10 @@
+up fresh-eval +46.17% +107.29% external/de-medium-mixed/is_match
+
+fresh-eval                       fix APIs      CPU     wall  low high
+single                            18   18   +2.35%   -7.14%    0    1
+single family mixed                9    9   +2.97%  -10.44%    0    1
+single family mixed-small          9    9   +1.73%   -3.72%    0    0
+single is_match                   18   18   +2.35%   -7.14%    0    1
+single length long                 6    6   +1.24%   +3.19%    0    0
+single length medium               6    6  +10.22%  +12.45%    0    1
+single length short                6    6   -3.92%  -31.00%    0    0
