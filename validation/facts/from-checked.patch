@@ -1,0 +1,165 @@
+diff --git a/matcher_rs/src/views/mapping/aligned.rs b/matcher_rs/src/views/mapping/aligned.rs
+index 20dfa66..2751dab 100644
+--- a/matcher_rs/src/views/mapping/aligned.rs
++++ b/matcher_rs/src/views/mapping/aligned.rs
+@@ -1,6 +1,7 @@
+ //! Fold one- and two-byte case pairs in parallel without changing source
+ //! coordinates. Only the generated table decides which pairs qualify.
+-//! Other edits use the ordinary projection, including its source map.
++//! Other width-preserving scalar edits write their own complete bytes.
++//! Expansions and width changes use the ordinary source map.
+ 
+ use super::{NORMALIZE, TextBuffer, Transform};
+ 
+@@ -37,6 +38,11 @@ pub(in crate::views) unsafe fn normalize<'a>(
+     let tail = load(&MAPS[1]);
+     let second = load(&MAPS[2]);
+     let third = load(&MAPS[3]);
++    fn copy(text: &str, buffer: &mut TextBuffer) -> Vec<u8> {
++        let mut tmp = buffer.take(text.len());
++        tmp.push_str(text);
++        tmp.into_bytes()
++    }
+     let mut result: Option<Vec<u8>> = None;
+     let mut carry = 0;
+     let mut offset = 0;
+@@ -86,15 +92,20 @@ pub(in crate::views) unsafe fn normalize<'a>(
+         let mut pending = start & short & (!four | long) & !aligned;
+         while pending != 0 {
+             let pos = offset + pending.trailing_zeros() as usize;
+-            if NORMALIZE
+-                .replacement(text[pos..].chars().next().unwrap())
+-                .is_some()
+-            {
+-                if let Some(mut bytes) = result {
+-                    bytes.clear();
+-                    buffer.recycle(Cow::Owned(String::from_utf8(bytes).unwrap()));
++            let ch = text[pos..].chars().next().unwrap();
++            if let Some(value) = NORMALIZE.replacement(ch) {
++                if value.len() != ch.len_utf8() || value.chars().count() != 1 {
++                    if let Some(mut bytes) = result {
++                        bytes.clear();
++                        buffer.recycle(Cow::Owned(String::from_utf8(bytes).unwrap()));
++                    }
++                    return None;
+                 }
+-                return None;
++                // Even across blocks, no masked store below can touch
++                // this scalar. Its lead is outside aligned and its
++                // continuations cannot belong to a different lead.
++                let output = result.get_or_insert_with(|| copy(text, buffer));
++                output[pos..pos + value.len()].copy_from_slice(value.as_bytes());
+             }
+             pending &= pending - 1;
+         }
+@@ -105,11 +116,7 @@ pub(in crate::views) unsafe fn normalize<'a>(
+         let flip = upper | (aligned << 1) | carry;
+         carry = aligned >> 63;
+         if plus | flip != 0 {
+-            let output = result.get_or_insert_with(|| {
+-                let mut tmp = buffer.take(text.len());
+-                tmp.push_str(text);
+-                tmp.into_bytes()
+-            });
++            let output = result.get_or_insert_with(|| copy(text, buffer));
+             let add = _mm512_mask_add_epi8(a, plus, a, _mm512_set1_epi8(1));
+             let row = _mm512_xor_si512(add, _mm512_maskz_set1_epi8(flip, 32));
+             // SAFETY: the copy covers the whole source. Zero padding
+@@ -123,9 +130,9 @@ pub(in crate::views) unsafe fn normalize<'a>(
+     }
+     Some(match result {
+         None => Cow::Borrowed(text),
+-        // SAFETY: the only edits are ASCII lowercasing and complete
+-        // two-byte replacements confirmed by the generated tables.
+-        // An exceptional edit discards the partial copy above.
++        // SAFETY: the only edits are ASCII lowercasing, complete
++        // two-byte replacements confirmed by the generated tables,
++        // and complete same-width scalar replacements.
+         Some(bytes) => Cow::Owned(unsafe { String::from_utf8_unchecked(bytes) }),
+     })
+ }
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 740bb3f..db9ca67 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1543,3 +1543,48 @@ fn normalized_input_labels_preserve_source_guards_and_counts_across_edits() {
+         }
+     }
+ }
++
++#[test]
++fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
++    // The radical is a non-word scalar, but its same-width replacement
++    // 一 is a word scalar. A raw guard and a normalized guard must differ.
++    for remap in [false, true] {
++        let mut builder = Matcher::builder()
++            .add_expression(1, P::NONE, r"\bё\b")
++            .add_expression(2, P::NORMALIZE, r"\bё\b")
++            .add_expression(3, P::NONE, r"\b𐐨\b")
++            .add_expression(4, P::NORMALIZE, r"\b𐐨\b");
++        if remap {
++            builder = builder.add_expression(5, P::NONE, r"\bЁ\b");
++        }
++        let matcher = builder.build().unwrap();
++        let group = if remap {
++            matcher.compiled.remapped().unwrap()
++        } else {
++            matcher.compiled.joint_fold().unwrap()
++        };
++        assert!(!group.ascii_folded);
++        for pad in 128..192 {
++            for (sample, expected) in [
++                ("ё⼀", &[1][..]),
++                ("⼀ё", &[1]),
++                ("ё", &[1, 2]),
++                ("Ё", if remap { &[2, 5][..] } else { &[2] }),
++                ("𐐀", &[4]),
++                ("𐐨", &[3, 4]),
++                ("𐐀⼀", &[]),
++                ("⼀𐐨", &[3]),
++            ] {
++                let source = format!("{}{sample} ЯZ", " ".repeat(pad));
++                let hits = checked_positions(&matcher, &source);
++                let ids: Vec<_> = hits.iter().map(|hit| hit.id).collect();
++                assert_eq!(ids, expected, "{source:?}");
++                for hit in hits {
++                    let word = &source[hit.range()];
++                    assert_eq!(word.chars().count(), 1);
++                    assert!(sample.contains(word));
++                }
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 48ad5e3..9237d18 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -433,6 +433,10 @@ fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
+         for pad in [0, 62, 63, 64, 127, 128] {
+             let text = format!("{}{ch}", "A".repeat(pad));
+             let direct = Projected::aligned(&text, None, &mut buffer);
++            assert_eq!(
++                direct.is_some(),
++                value.len() == ch.len_utf8() && value.chars().count() == 1
++            );
+             if let Some(view) = direct {
+                 assert!(view.has_identity_offsets());
+                 assert_eq!(view.text, format!("{}{value}", "a".repeat(pad)));
+@@ -448,6 +452,7 @@ fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
+     for pad in 0..128 {
+         for (input, expected) in [
+             ("ЖΑАЯÜ", "жαаяü"),
++            ("ЁЖZ𐐀ЯႠА", "ёжz𐐨яⴀа"),
+             ("Ж🚲А", "ж🚲а"),
+             ("Я🌎深圳Z", "я🌎深圳z"),
+         ] {
+@@ -456,7 +461,7 @@ fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
+             let view = Projected::aligned(&text, None, &mut buffer).unwrap();
+             assert_eq!(view.text, format!("{prefix}{expected}"));
+             view.recycle(&mut buffer);
+-            for extra in ["㍿", "K", "𝛂", "Ё"] {
++            for extra in ["㍿", "K", "𝛂"] {
+                 let text = format!("{text}{extra}");
+                 assert!(Projected::aligned(&text, None, &mut buffer).is_none());
+             }

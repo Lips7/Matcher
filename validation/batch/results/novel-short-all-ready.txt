@@ -1,0 +1,10 @@
+
+novel-short-all                  fix APIs      CPU     wall  low high
+batch                             33   99  -27.10%  -27.61%   77    0
+batch batch_find                  33   33  -27.82%  -28.84%   27    0
+batch batch_find_all              33   33  -24.25%  -24.53%   24    0
+batch batch_match_ids             33   33  -29.13%  -29.36%   26    0
+batch family case128              11   33  -28.76%  -30.05%   26    0
+batch family case24               11   33  -27.76%  -27.71%   26    0
+batch family case512              11   33  -24.70%  -24.97%   25    0
+batch length short                33   99  -27.10%  -27.61%   77    0

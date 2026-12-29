@@ -1,0 +1,19 @@
+up natural-links-long +13.78% +14.05% external/ru-long-tail128/find
+up natural-links-long +8.93% +9.72% external/ru-long-head512/find_all_into
+up natural-links-long +12.03% +14.87% external/el-long-tail128/find_all_into
+up natural-links-long +7.91% +7.82% external/el-long-tail128/match_ids_into
+up natural-links-long +10.49% +12.93% external/ru-long-tail128/match_ids_into
+up natural-links-long +9.88% +9.36% external/el-long-tail128/find
+
+natural-links-long               fix APIs      CPU     wall  low high
+single                            15   45  -12.85%  -13.32%   14    6
+single family head128              2    6   +6.10%   +5.83%    0    0
+single family head2048             3    9   -5.99%   -5.84%    5    0
+single family head512              2    6   +4.20%   +4.25%    0    1
+single family tail128              2    6   +9.72%  +10.74%    0    5
+single family tail2048             3    9  -12.94%  -14.00%    3    0
+single family tail512              3    9  -46.01%  -47.14%    6    0
+single find                       15   15  -12.39%  -12.48%    5    2
+single find_all_into              15   15  -13.10%  -12.88%    5    2
+single length long                15   45  -12.85%  -13.32%   14    6
+single match_ids_into             15   15  -13.07%  -14.59%    4    2

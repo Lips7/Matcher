@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 3e2fc231)
+HEAD is now at 3e2fc231 Interleave short source-aligned expression proofs across documents
+[2026-12-29T15:22:45Z] arm SHA=3e2fc231a34fef1aa673d5ebd9058f4073a3647e
+passed=165 failed=0 ignored=0
+[2026-12-29T15:32:23Z] wasm-simd SHA=3e2fc231a34fef1aa673d5ebd9058f4073a3647e RUSTFLAGS=-C target-feature=+simd128
+passed=268 failed=0 ignored=1
+[2026-12-29T15:34:11Z] wasm-scalar SHA=3e2fc231a34fef1aa673d5ebd9058f4073a3647e RUSTFLAGS=-C target-feature=-simd128
+passed=268 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 3e2fc231a34fef1aa673d5ebd9058f4073a3647e; logs: /workspace/scratch/research/meter/logs/3e2fc231

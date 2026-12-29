@@ -1,0 +1,165 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index e947f34d..7039ea4d 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -7,16 +7,13 @@ use super::{
+ #[inline(always)]
+ fn advance(dfa: &Dfa, cursors: &mut [Cursor<'_, false>; 4], bytes: [u8; 4]) -> Option<[State; 4]> {
+     let states = [
+-        cursors[0].advance(bytes[0]),
+-        cursors[1].advance(bytes[1]),
+-        cursors[2].advance(bytes[2]),
+-        cursors[3].advance(bytes[3]),
++        cursors[0].relative(bytes[0]),
++        cursors[1].relative(bytes[1]),
++        cursors[2].relative(bytes[2]),
++        cursors[3].relative(bytes[3]),
+     ];
+-    (dfa.is_match(states[0])
+-        | dfa.is_match(states[1])
+-        | dfa.is_match(states[2])
+-        | dfa.is_match(states[3]))
+-    .then_some(states)
++    let miss = states[0] & states[1] & states[2] & states[3];
++    ((miss as i32) >= 0).then(|| states.map(|s| s.wrapping_add(dfa.first_match)))
+ }
+ 
+ // Allow two full 64-byte blocks before paying for a second pass. Short
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..be12ee97 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -48,15 +48,19 @@ pub(super) struct Cursor<'a, const GENERAL: bool> {
+ 
+ impl<const GENERAL: bool> Cursor<'_, GENERAL> {
+     pub(super) fn reset(&mut self) {
+-        self.state = 0;
++        self.state = self.table.encode(0);
+     }
+ 
+     #[inline]
+     pub(super) fn advance(&mut self, b: u8) -> State {
+         let table = self.table;
+         let class = table.classes[b as usize] as usize;
++        if !GENERAL {
++            let signed = self.relative(b);
++            return signed.wrapping_add(table.first_match);
++        }
+         let state = self.state as usize;
+-        self.state = if !GENERAL || table.blocks.is_empty() {
++        self.state = if table.blocks.is_empty() {
+             debug_assert!(self.state <= table.last_row);
+             let column = table.rows.as_ptr().wrapping_byte_add(class);
+             // SAFETY: Each byte offset selects a u32 in the first row.
+@@ -70,6 +74,24 @@ impl<const GENERAL: bool> Cursor<'_, GENERAL> {
+         };
+         self.state
+     }
++
++    // Dense cursors carry a signed displacement from the first accepting row.
++    // A single bitwise AND across lanes keeps the sign bit only on all misses.
++    #[inline(always)]
++    pub(super) fn relative(&mut self, b: u8) -> State {
++        assert!(!GENERAL);
++        let table = self.table;
++        let class = table.classes[b as usize] as usize;
++        let origin = table.rows.as_ptr().wrapping_add(table.first_match as usize);
++        let column = origin.wrapping_byte_add(class);
++        let displacement = self.state as i32 as isize;
++        debug_assert!(self.state.wrapping_add(table.first_match) <= table.last_row);
++        // SAFETY: the builder rejects dense tables with more than i32::MAX
++        // cells. Each cursor begins at an encoded valid row, and every
++        // stored target is another such offset. The class lies in its row.
++        self.state = unsafe { *column.offset(displacement) };
++        self.state
++    }
+ }
+ 
+ // Rows are byte-class tables of width w. Starting k rows from the end
+@@ -245,6 +267,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let head_scale = u32::MAX / width as u32;
+         let size = count.checked_mul(width)?;
+         u32::try_from(size).ok()?;
++        if !GENERAL && size > i32::MAX as usize {
++            return None;
++        }
+         // Each non-root row will be fully overwritten by its failure row.
+         let mut storage = Vec::new();
+         storage.try_reserve_exact(size).ok()?;
+@@ -367,6 +392,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         assert_eq!(lo, hi);
+         // SAFETY: each of the size reserved slots now holds a u32.
+         unsafe { storage.set_len(size) };
++        if !GENERAL {
++            for cell in &mut storage {
++                *cell = cell.wrapping_sub(hi as u32);
++            }
++        }
+         let classes = if block == 1 {
+             classes.map(|c| u16::from(c) * size_of::<u32>() as u16)
+         } else {
+@@ -392,17 +422,30 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         })
+     }
+ 
++    #[inline]
++    fn encode(&self, state: State) -> State {
++        if GENERAL {
++            state
++        } else {
++            state.wrapping_sub(self.first_match)
++        }
++    }
++
+     #[inline]
+     pub(crate) fn next_state(&self, state: State, b: u8) -> State {
+         assert!(state <= self.last_row);
+-        Cursor { table: self, state }.advance(b)
++        Cursor {
++            table: self,
++            state: self.encode(state),
++        }
++        .advance(b)
+     }
+ 
+     #[inline]
+     pub(super) fn cursor(&self) -> Cursor<'_, GENERAL> {
+         Cursor {
+             table: self,
+-            state: 0,
++            state: self.encode(0),
+         }
+     }
+ 
+@@ -573,7 +616,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let mut pos = start;
+         let mut resume = start;
+         while pos < bytes.len() {
+-            if cursor.state == 0 && (!REWIND || pos >= resume) {
++            if cursor.state == self.encode(0) && (!REWIND || pos >= resume) {
+                 let Some(skip) = self.candidate(&bytes[pos..]) else {
+                     break;
+                 };
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index f9110f02..f7013fd0 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -539,13 +539,13 @@ fn scan_lanes<const N: usize, const GENERAL: bool, B>(
+     #[expect(clippy::needless_range_loop)]
+     for step in 0..width {
+         let mut states = [0; N];
+-        let mut matched = false;
++        let mut miss = u32::MAX;
+         for i in 0..N {
+-            states[i] = cursors[i].advance(lanes[i][step]);
+-            matched |= dfa.is_match(states[i]);
++            states[i] = cursors[i].relative(lanes[i][step]);
++            miss &= states[i];
+         }
+-        if matched {
+-            hit(&states, step)?;
++        if (miss as i32) >= 0 {
++            hit(&states.map(|s| s.wrapping_add(dfa.first_match)), step)?;
+         }
+     }
+     ControlFlow::Continue(())

@@ -1,0 +1,40 @@
+group n aa pilot low high
+el-medium-head128 1 -2.48 -5.91 0 0
+el-medium-head2048 1 +1.41 +2.05 0 0
+el-medium-head512 1 -0.23 +4.98 0 1
+el-medium-tail128 1 -1.59 +4.48 0 0
+el-medium-tail2048 1 +1.36 +2.00 0 0
+el-medium-tail512 1 -0.21 -1.04 0 0
+hi-medium-head128 1 +0.87 -5.62 1 0
+hi-medium-head2048 1 +0.24 -5.32 0 0
+hi-medium-head512 1 -1.64 -7.96 1 0
+hi-medium-tail128 1 +0.04 -4.89 1 0
+hi-medium-tail2048 1 +0.26 -6.10 0 0
+hi-medium-tail512 1 +1.33 -8.45 0 0
+ja-medium-head128 1 -2.85 -4.28 0 0
+ja-medium-head2048 1 -0.96 -2.38 0 0
+ja-medium-head512 1 -7.50 -1.58 0 0
+ja-medium-tail128 1 -0.84 -3.54 0 0
+ja-medium-tail2048 1 -2.35 -8.34 0 0
+ja-medium-tail512 1 +0.06 -8.52 1 0
+ko-medium-head128 1 -0.67 -4.24 0 0
+ko-medium-head2048 1 +1.88 +2.44 0 0
+ko-medium-head512 1 +0.01 -5.54 0 0
+ko-medium-tail128 1 +1.47 -4.41 1 0
+ko-medium-tail2048 1 -4.02 +3.56 0 0
+ko-medium-tail512 1 +4.98 -17.78 1 0
+ru-medium-head128 1 +0.32 +2.84 0 0
+ru-medium-head2048 1 -0.51 -1.01 0 0
+ru-medium-head512 1 -2.47 +4.99 0 1
+ru-medium-tail128 1 -1.11 +1.67 0 0
+ru-medium-tail2048 1 +0.82 +4.21 0 0
+ru-medium-tail512 1 -0.87 +0.71 0 0
+zh-medium-head128 1 +2.60 -2.62 0 0
+zh-medium-head2048 1 -4.93 -2.82 0 0
+zh-medium-head512 1 -0.89 -2.93 0 0
+zh-medium-tail128 1 +2.33 -3.39 0 0
+zh-medium-tail2048 1 -0.44 -3.08 0 0
+zh-medium-tail512 1 -0.10 -3.49 0 0
+AA_p90 4.18 3.37
+aa 36 36 -0.49 -0.51 -0.62 0 0
+pilot 36 36 -2.65 -3.08 -1.24 6 2

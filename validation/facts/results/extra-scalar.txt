@@ -1,0 +1,15 @@
+up extra +18.34% +18.56% external/en-medium-repeat32/is_match
+
+extra                            fix APIs      CPU     wall  low high
+single                            18   72  -26.76%  -26.86%   48    1
+single family miss256              3   12  -32.38%  -32.50%    8    0
+single family miss32               3   12  -42.11%  -42.17%    8    0
+single family repeat256            3   12  -21.75%  -21.78%    8    0
+single family repeat32             3   12  -18.59%  -18.88%    8    1
+single family spread256            3   12  -20.91%  -20.98%    8    0
+single family spread32             3   12  -21.73%  -21.80%    8    0
+single find                       18   18  -27.96%  -27.99%   12    0
+single find_all_into              18   18  -28.16%  -28.35%   12    0
+single is_match                   18   18  -21.86%  -21.81%   12    1
+single length medium              18   72  -26.76%  -26.86%   48    1
+single match_ids_into             18   18  -28.85%  -29.07%   12    0

@@ -1,0 +1,10 @@
+up core-small +11.52% +11.47% varied/ascii-compound-32/find
+
+core-small                       fix APIs      CPU     wall  low high
+single                             8   32   -8.65%   -8.69%    9    1
+single find                        8    8   -6.88%   -6.74%    2    1
+single find_all_into               8    8   -8.29%   -8.42%    2    0
+single is_match                    8    8   -8.66%   -8.75%    3    0
+single match_ids_into              8    8  -10.71%  -10.78%    2    0
+single suite varied                4   16   -7.55%   -7.61%    4    1
+single suite varied-holdout        4   16   -9.73%   -9.75%    5    0

@@ -1,0 +1,11 @@
+up large +8.64% +30.47% varied-holdout/cyrillic-compound-2048/find_all_into
+up large +8.62% +8.89% varied-holdout/cyrillic-compound-2048/find
+
+large                            fix APIs      CPU     wall  low high
+single                             8   32   -2.87%   -2.78%    7    2
+single find                        8    8   -2.36%   -2.60%    2    1
+single find_all_into               8    8   -1.16%   +0.55%    2    1
+single is_match                    8    8   -2.22%   -3.05%    1    0
+single match_ids_into              8    8   -5.69%   -5.91%    2    0
+single suite varied                4   16   -2.63%   -2.68%    3    0
+single suite varied-holdout        4   16   -3.11%   -2.88%    4    2

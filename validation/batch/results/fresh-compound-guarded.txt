@@ -1,0 +1,13 @@
+up fresh-compound +10.55% +10.66% external/es-short-mixed-small/batch_find_all
+up fresh-compound +6.32% +6.39% external/en-medium-logic/batch_find
+
+fresh-compound                   fix APIs      CPU     wall  low high
+batch                             18   54   +0.15%   +0.86%    0    2
+batch batch_find                  18   18   +1.41%   +3.03%    0    1
+batch batch_find_all              18   18   -0.29%   +0.06%    0    1
+batch batch_match_ids             18   18   -0.67%   -0.48%    0    0
+batch family logic                 6   18   -0.41%   -0.12%    0    1
+batch family mixed                 6   18   -0.98%   +0.17%    0    0
+batch family mixed-small           6   18   +1.85%   +2.54%    0    1
+batch length medium                9   27   -2.05%   -0.85%    0    1
+batch length short                 9   27   +2.39%   +2.59%    0    1

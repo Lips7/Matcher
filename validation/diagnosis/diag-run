@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/diagnosis
+export PYTHONDONTWRITEBYTECODE=1
+export MATCHER_BENCH_DATA=${DATA:-/workspace/scratch/rethink/mine/compounds}
+plan=$1; shift
+mapfile -t cells < plans/$plan.txt
+for arg in "$@"; do 
+  IFS=, read -r nm a b <<< "$arg"
+  stem=$plan-$nm
+  echo "starting $stem $(date -u +%T)"
+  echo "diag-$a diag-$b $MATCHER_BENCH_DATA ${PAIRS:-2} ${BLOCKS:-4} ${MS:-3} $stem" >> labels
+  taskset -c 1 python3 -B src/iso/scripts/perf/native_pair.py "diag-$a" "diag-$b" "runs/$stem.tsv" --cpu 1 --pairs "${PAIRS:-2}" --blocks "${BLOCKS:-4}" --ms "${MS:-3}" "${cells[@]}" > "runs/$stem.log"
+  touch "runs/$stem.done"
+done

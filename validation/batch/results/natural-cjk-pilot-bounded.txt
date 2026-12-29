@@ -1,0 +1,15 @@
+up natural-cjk-pilot +5.46% +5.52% external/ko-medium-tail2048/batch_find
+
+natural-cjk-pilot                fix APIs      CPU     wall  low high
+batch                             35   84   -2.22%   -2.38%    9    1
+batch batch_find                  29   29   -1.45%   -1.52%    3    1
+batch batch_find_all              28   28   -1.90%   -2.11%    1    0
+batch batch_match_ids             27   27   -2.76%   -2.94%    5    0
+batch family head128               5   15   -1.85%   -1.92%    1    0
+batch family head2048              6   13   -4.06%   -4.61%    2    0
+batch family head512               6   14   -2.49%   -2.71%    0    0
+batch family tail128               6   13   -0.68%   -0.37%    3    0
+batch family tail2048              6   15   -1.60%   -1.76%    1    1
+batch family tail512               6   14   -2.56%   -2.80%    2    0
+batch length medium               18   42   -2.38%   -2.60%    2    1
+batch length short                17   42   -2.05%   -2.15%    7    0

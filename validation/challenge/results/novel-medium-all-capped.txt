@@ -1,0 +1,10 @@
+
+novel-medium-all                 fix APIs      CPU     wall  low high
+batch                             33   99   -4.77%   -4.68%    5    0
+batch batch_find                  33   33   -4.86%   -4.93%    2    0
+batch batch_find_all              33   33   -3.72%   -3.44%    0    0
+batch batch_match_ids             33   33   -5.71%   -5.67%    3    0
+batch family case128              11   33   -7.02%   -6.76%    2    0
+batch family case24               11   33   -1.23%   -1.35%    0    0
+batch family case512              11   33   -5.95%   -5.85%    3    0
+batch length medium               33   99   -4.77%   -4.68%    5    0

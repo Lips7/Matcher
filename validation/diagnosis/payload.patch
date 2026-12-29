@@ -1,0 +1,449 @@
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index a4f873b5..8688b016 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -154,8 +154,12 @@ impl Index {
+             })
+             .collect();
+         Some(Self::Prefix(Box::new(InStartOrder {
++            skip: if index.filters_starts() {
++                None
++            } else {
++                pair::PairFilter::build(words).filter(|filter| filter.selective())
++            },
+             index,
+-            skip: pair::PairFilter::build(words).filter(|filter| filter.selective()),
+             text,
+             ends,
+             max_len,
+diff --git a/matcher_rs/src/search/prefix.rs b/matcher_rs/src/search/prefix.rs
+index 68b7e63d..422f5a2d 100644
+--- a/matcher_rs/src/search/prefix.rs
++++ b/matcher_rs/src/search/prefix.rs
+@@ -2,7 +2,7 @@
+ // has a fixed width, so visiting in start order preserves its earliest span.
+ use std::ops::{ControlFlow, Range};
+ 
+-use super::Hit;
++use super::{Hit, quads::Continuations};
+ 
+ // Borrow the packed dictionary in scanner order without copying its bytes.
+ #[derive(Clone, Copy)]
+@@ -20,6 +20,7 @@ impl Patterns<'_> {
+ 
+ pub(crate) struct PrefixIndex {
+     long_filter: bool,
++    continuations: Option<Box<Continuations>>,
+     shared: Option<Box<memchr::memmem::Finder<'static>>>,
+     tags: Box<[u8]>,
+     heads: Box<[u32]>,
+@@ -95,6 +96,11 @@ impl PrefixIndex {
+         }
+         let mut result = Self {
+             long_filter,
++            continuations: if long_filter {
++                None
++            } else {
++                Continuations::build(words)
++            },
+             shared: (initials == 1).then(|| {
+                 Box::new(memchr::memmem::Finder::new(&words[0].as_bytes()[..3]).into_owned())
+             }),
+@@ -147,10 +153,19 @@ impl PrefixIndex {
+         self.tags[hash]
+     }
+ 
++    pub(super) fn filters_starts(&self) -> bool {
++        self.continuations.is_some()
++    }
++
+     pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
+-        self.visit(patterns, text, |id, r| {
+-            ControlFlow::Break(Hit::new(r.start, r.end, id))
+-        })
++        // A common literal can settle in the first few bytes. Keep
++        // the immediate lookup before paying for a full SIMD block.
++        let hit = |id, r: Range<usize>| ControlFlow::Break(Hit::new(r.start, r.end, id));
++        if self.long_filter {
++            self.scan::<9, true, _>(patterns, text, hit)
++        } else {
++            self.scan::<6, true, _>(patterns, text, hit)
++        }
+         .break_value()
+     }
+ 
+@@ -161,13 +176,13 @@ impl PrefixIndex {
+         hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if self.long_filter {
+-            self.scan::<9, B>(patterns, text, hit)
++            self.scan::<9, false, B>(patterns, text, hit)
+         } else {
+-            self.scan::<6, B>(patterns, text, hit)
++            self.scan::<6, false, B>(patterns, text, hit)
+         }
+     }
+ 
+-    fn scan<const WIDTH: usize, B>(
++    fn scan<const WIDTH: usize, const FIRST: bool, B>(
+         &self,
+         patterns: Patterns<'_>,
+         text: &str,
+@@ -234,6 +249,19 @@ impl PrefixIndex {
+             return ControlFlow::Continue(());
+         }
+         let mut pos = 0;
++        if WIDTH == 6
++            && !FIRST
++            && let Some(filter) = &self.continuations
++        {
++            pos = filter.scan(bytes, |at| {
++                let key = probe(&bytes[at..]);
++                let tags = self.tags_at(key);
++                if tags != 0 {
++                    verify(at, key, tags)?;
++                }
++                ControlFlow::Continue(())
++            })?;
++        }
+         // Reserve a complete key at byte 7 and a wide load at byte 6.
+         while pos + (7 + WIDTH).max(6 + 8) <= bytes.len() {
+             let word = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 3ad4a7e3..90c5a1f2 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -1,4 +1,4 @@
+-//! Independent four-byte probes for expression evidence.
++//! Independent prefix probes for expressions and packed literals.
+ use std::ops::{ControlFlow, Range};
+ 
+ use super::{
+@@ -7,17 +7,54 @@ use super::{
+ };
+ 
+ // A bit identifies a subset of spellings. Each of the twelve ordered
+-// pairs of prefix bytes must admit that bit. Clear bit five before
+-// hashing so ASCII case variants survive. This can conflate unrelated
+-// punctuation and UTF-8 bytes. Exact verification resolves every alias.
+-struct FoldedPairs([[u8; 64]; 12]);
++// pairs of selected bytes must admit that bit. The caller still checks
++// every matching prefix against its complete spelling.
++struct PairTables([[u8; 64]; 12]);
++
++impl PairTables {
++    fn build(backend: simd::Backend, symbols: impl Iterator<Item = [u8; 4]>) -> Self {
++        let rows = backend.rows();
++        let mul = backend.multiplier();
++        let mut tables = [[0u8; 64]; 12];
++        let mut loads = [0i32; 8];
++        for [a, b, c, d] in symbols {
++            let indices = [
++                (a, b),
++                (b, c),
++                (c, a),
++                (c, d),
++                (d, b),
++                (d, a),
++                (b, a),
++                (c, b),
++                (a, c),
++                (d, c),
++                (b, d),
++                (a, d),
++            ]
++            .map(|(x, y)| usize::from(x.wrapping_add(y.wrapping_mul(mul))) & (rows - 1));
++            // Reuse occupied rows when possible. Balance the eight
++            // buckets by charging one matching pair for six extra words.
++            let best = (0..8)
++                .max_by_key(|&i| {
++                    let matches = tables
++                        .iter()
++                        .zip(indices)
++                        .filter(|(t, k)| t[*k] & (1 << i) != 0)
++                        .count() as i32;
++                    matches * 6 - loads[i]
++                })
++                .unwrap();
++            loads[best] += 1;
++            for (t, k) in tables.iter_mut().zip(indices) {
++                t[k] |= 1 << best;
++            }
++        }
++        Self(tables)
++    }
+ 
+-impl Probe for FoldedPairs {
+-    const EXTRA: usize = 3;
+     #[inline(always)]
+-    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
+-        let clear = V::load(&[!32; 64]);
+-        let [a, b, c, d] = [load(0), load(1), load(2), load(3)].map(|v| v.and(clear));
++    fn candidates<V: simd::Block>(&self, [a, b, c, d]: [V; 4]) -> V {
+         let t = &self.0;
+         let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
+         let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
+@@ -30,6 +67,74 @@ impl Probe for FoldedPairs {
+     }
+ }
+ 
++// Clear bit five before hashing so ASCII case variants survive. This
++// can conflate unrelated punctuation and UTF-8 bytes.
++struct FoldedPairs(PairTables);
++
++impl Probe for FoldedPairs {
++    const EXTRA: usize = 3;
++    #[inline(always)]
++    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
++        let clear = V::load(&[!32; 64]);
++        self.0
++            .candidates([load(0), load(1), load(2), load(3)].map(|v| v.and(clear)))
++    }
++}
++
++// Two three-byte UTF-8 scalars have four continuation bytes. These
++// carry six payload bits each, while their lead bytes share a nibble.
++pub(super) struct Continuations {
++    backend: simd::Backend,
++    tables: PairTables,
++}
++
++impl Probe for Continuations {
++    const EXTRA: usize = 5;
++    #[inline(always)]
++    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
++        self.tables.candidates([load(1), load(2), load(4), load(5)])
++    }
++}
++
++impl Continuations {
++    pub(super) fn build(words: &[&str]) -> Option<Box<Self>> {
++        let backend = simd::Backend::detect()?;
++        // Narrow tables cannot distinguish all 64 continuation values.
++        if backend.rows() != 64 || words.len() > 8 * backend.rows() {
++            return None;
++        }
++        let tables = PairTables::build(
++            backend,
++            words.iter().map(|word| {
++                let b = word.as_bytes();
++                [b[1], b[2], b[4], b[5]]
++            }),
++        );
++        Some(Box::new(Self { backend, tables }))
++    }
++
++    // Return the first unchecked start for scalar completion. The
++    // ordinary prefix scan accepts byte offsets, even inside a scalar.
++    #[inline]
++    pub(super) fn scan<B>(
++        &self,
++        bytes: &[u8],
++        mut hit: impl FnMut(usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B, usize> {
++        let mut work = 0;
++        match self.backend.scan(self, bytes, |at, _| {
++            if work > 6 + at / 12 {
++                return ControlFlow::Break(Err(at));
++            }
++            work += 1;
++            hit(at).map_break(Ok)
++        }) {
++            ControlFlow::Continue(end) | ControlFlow::Break(Err(end)) => ControlFlow::Continue(end),
++            ControlFlow::Break(Ok(value)) => ControlFlow::Break(value),
++        }
++    }
++}
++
+ const SLOTS: usize = 1 << 12;
+ pub(crate) struct Quads {
+     backend: simd::Backend,
+@@ -57,7 +162,6 @@ impl Quads {
+ 
+     fn with_backend(words: &[&str], folded: bool, backend: simd::Backend) -> Option<Box<Self>> {
+         let rows = backend.rows();
+-        let mul = backend.multiplier();
+         // Narrow tables have less room per bucket. In particular the
+         // AVX2 sum is symmetric, yielding only six different tests.
+         let capacity = if rows == 64 { 8 * rows } else { 3 * rows };
+@@ -70,46 +174,12 @@ impl Quads {
+         let mut occupancy = [0u8; SLOTS];
+         let mut heads = Box::new([0u16; SLOTS]);
+         let mut entries = Vec::with_capacity(words.len());
+-        let mut tables = [[0u8; 64]; 12];
+-        let mut loads = [0i32; 8];
+         for (id, &word) in words.iter().enumerate() {
+             let slot = hash(word.as_bytes());
+             if occupancy[slot] >= 16 {
+                 return None;
+             }
+             occupancy[slot] += 1;
+-            let [a, b, c, d] = word.as_bytes().first_chunk().unwrap().map(|x| x & !32);
+-            let indices = [
+-                (a, b),
+-                (b, c),
+-                (c, a),
+-                (c, d),
+-                (d, b),
+-                (d, a),
+-                (b, a),
+-                (c, b),
+-                (a, c),
+-                (d, c),
+-                (b, d),
+-                (a, d),
+-            ]
+-            .map(|(x, y)| usize::from(x.wrapping_add(y.wrapping_mul(mul))) & (rows - 1));
+-            // Reuse occupied rows when possible. Balance the eight
+-            // buckets by charging one matching pair for six extra words.
+-            let best = (0..8)
+-                .max_by_key(|&i| {
+-                    let matches = tables
+-                        .iter()
+-                        .zip(indices)
+-                        .filter(|(t, k)| t[*k] & (1 << i) != 0)
+-                        .count() as i32;
+-                    matches * 6 - loads[i]
+-                })
+-                .unwrap();
+-            loads[best] += 1;
+-            for (t, k) in tables.iter_mut().zip(indices) {
+-                t[k] |= 1 << best;
+-            }
+             entries.push(Entry {
+                 next: std::mem::replace(&mut heads[slot], (id + 1) as u16),
+                 word: word.as_bytes().into(),
+@@ -117,7 +187,12 @@ impl Quads {
+         }
+         Some(Box::new(Self {
+             backend,
+-            filter: FoldedPairs(tables),
++            filter: FoldedPairs(PairTables::build(
++                backend,
++                words
++                    .iter()
++                    .map(|word| word.as_bytes().first_chunk().unwrap().map(|x| x & !32)),
++            )),
+             heads,
+             entries,
+             folded,
+diff --git a/matcher_rs/tests/unit/search/prefix.rs b/matcher_rs/tests/unit/search/prefix.rs
+index 52f5de6f..6d5b5df6 100644
+--- a/matcher_rs/tests/unit/search/prefix.rs
++++ b/matcher_rs/tests/unit/search/prefix.rs
+@@ -325,3 +325,72 @@ fn split_prefix_bounds_collision_chains() {
+     assert!(PrefixIndex::build_at(&words[..words.len() - 1], 137).is_some());
+     assert!(PrefixIndex::build_at(&words, 137).is_none());
+ }
++
++#[test]
++fn continuation_probe_preserves_spans_through_dense_and_partial_blocks() {
++    use std::ops::ControlFlow;
++
++    // U+1861 encodes as E1 A1 A1. All three bytes have equal low
++    // six bits, so the eighth candidate lies inside a scalar.
++    let dense = "\u{1861}\u{1861}";
++    let mut words: Vec<_> = (0..124)
++        .map(|i| format!("{}文", char::from_u32(0x5000 + i).unwrap()))
++        .collect();
++    words.extend([dense, "中文", "中文x", "文中"].map(str::to_owned));
++    words.sort_unstable();
++    let refs: Vec<_> = words.iter().map(String::as_str).collect();
++    let index = PrefixIndex::build(&refs).unwrap();
++    assert!(!index.long_filter);
++    assert_eq!(
++        index.filters_starts(),
++        crate::search::simd::Backend::detect().is_some_and(|b| b.rows() == 64),
++    );
++    let text = words.concat();
++    let ends: Vec<_> = words
++        .iter()
++        .scan(0u32, |end, word| {
++            *end += word.len() as u32;
++            Some(*end)
++        })
++        .collect();
++    let patterns = super::Patterns {
++        text: &text,
++        ends: &ends,
++    };
++    let repeated = dense.repeat(36);
++    if let Some(filter) = &index.continuations {
++        let end = filter.scan::<()>(repeated.as_bytes(), |_| ControlFlow::Continue(()));
++        assert_eq!(end, ControlFlow::Continue(7));
++        assert!(!repeated.is_char_boundary(7));
++    }
++    let check = |sample: &str| {
++        let mut expected = Vec::new();
++        for (start, _) in sample.char_indices() {
++            for (id, &word) in refs.iter().enumerate() {
++                if sample[start..].starts_with(word) {
++                    expected.push((start, start + word.len(), id));
++                }
++            }
++        }
++        let mut actual = Vec::new();
++        let result = index.visit::<()>(patterns, sample, |id, r| {
++            actual.push((r.start, r.end, id));
++            ControlFlow::Continue(())
++        });
++        assert!(result.is_continue());
++        assert_eq!(actual, expected);
++        let stopped = index.visit(patterns, sample, |id, r| {
++            ControlFlow::Break((r.start, r.end, id))
++        });
++        assert_eq!(stopped.break_value(), expected.first().copied());
++    };
++    check(&text);
++    check(&repeated);
++    for pad in 0..=130 {
++        let left = ".".repeat(pad);
++        // 席 and 中 differ in the leading byte, which is not probed.
++        check(&format!("{left}席文"));
++        check(&format!("{left}中文"));
++        check(&format!("{left}🍒中文中文x文中"));
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/quads.rs b/matcher_rs/tests/unit/search/quads.rs
+index fecf1958..4b7710f8 100644
+--- a/matcher_rs/tests/unit/search/quads.rs
++++ b/matcher_rs/tests/unit/search/quads.rs
+@@ -90,3 +90,38 @@ fn expression_starts_verify_exact_bytes_and_preserve_overlap() {
+         }
+     }
+ }
++
++#[test]
++fn continuation_candidates_cover_every_backend_and_byte_alignment() {
++    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++    let backends = simd::Backend::supported();
++    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++    let backends = simd::Backend::detect().into_iter();
++
++    for backend in backends {
++        // Also exercise the narrow ISA encodings independently of the
++        // cost gate, which leaves narrow machines on prefix hashes.
++        let word = "中文";
++        let b = word.as_bytes();
++        let filter = Continuations {
++            backend,
++            tables: PairTables::build(backend, std::iter::once([b[1], b[2], b[4], b[5]])),
++        };
++        for pad in 0..=130 {
++            let text = format!("{}中文🙂中文", "x".repeat(pad));
++            let mut starts = Vec::new();
++            let boundary = filter
++                .scan::<()>(text.as_bytes(), |i| {
++                    assert!(i + 6 <= text.len());
++                    starts.push(i);
++                    ControlFlow::Continue(())
++                })
++                .continue_value()
++                .unwrap();
++            assert!(starts.windows(2).all(|s| s[0] < s[1]));
++            for at in [pad, text.len() - word.len()] {
++                assert!(at >= boundary || starts.contains(&at));
++            }
++        }
++    }
++}

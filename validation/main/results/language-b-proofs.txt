@@ -1,0 +1,13 @@
+up language-b +8.15% +8.10% external/hy-medium-rank0n192/batch_is_match
+
+language-b                       fix APIs      CPU     wall  low high
+batch                             18   72  -19.68%  -19.78%   56    1
+batch batch_find                  18   18  -20.34%  -20.35%   16    0
+batch batch_find_all              18   18  -19.46%  -19.52%   14    0
+batch batch_is_match              18   18  -21.39%  -21.56%   14    1
+batch batch_match_ids             18   18  -17.48%  -17.63%   12    0
+batch family rank0n192             9   36  -10.88%  -10.69%   24    1
+batch family rank512n1024          9   36  -27.61%  -27.95%   32    0
+batch length long                  6   24  -16.60%  -16.79%   17    0
+batch length medium                6   24  -24.29%  -24.47%   18    1
+batch length short                 6   24  -17.94%  -17.85%   21    0

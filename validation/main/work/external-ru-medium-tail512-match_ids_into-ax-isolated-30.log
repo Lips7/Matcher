@@ -1,0 +1,33 @@
+==1482405== Callgrind, a call-graph generating cache profiler
+==1482405== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1482405== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1482405== Command: /workspace/scratch/batchlab/profile-ax-isolated external/ru-medium-tail512 match_ids_into --paired
+==1482405== 
+--1482405-- warning: L3 cache found, using its data for the LL simulation.
+--1482405-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1482405-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1482405== For interactive control, run 'callgrind_control -h'.
+==1482405== 
+==1482405== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1482405== Collected : 86324528 22322295 10017564 13460 245488 42253 4151 7558 22301 14065415 897435 68952 1302
+==1482405== 
+==1482405== I   refs:      86,324,528
+==1482405== I1  misses:        13,460
+==1482405== LLi misses:         4,151
+==1482405== I1  miss rate:       0.02%
+==1482405== LLi miss rate:       0.00%
+==1482405== 
+==1482405== D   refs:      32,339,859  (22,322,295 rd + 10,017,564 wr)
+==1482405== D1  misses:       287,741  (   245,488 rd +     42,253 wr)
+==1482405== LLd misses:        29,859  (     7,558 rd +     22,301 wr)
+==1482405== D1  miss rate:        0.9% (       1.1%   +        0.4%  )
+==1482405== LLd miss rate:        0.1% (       0.0%   +        0.2%  )
+==1482405== 
+==1482405== LL refs:          301,201  (   258,948 rd +     42,253 wr)
+==1482405== LL misses:         34,010  (    11,709 rd +     22,301 wr)
+==1482405== LL miss rate:         0.0% (       0.0%   +        0.2%  )
+==1482405== 
+==1482405== Branches:      14,134,367  (14,065,415 cond +     68,952 ind)
+==1482405== Mispredicts:      898,737  (   897,435 cond +      1,302 ind)
+==1482405== Mispred rate:         6.4% (       6.4%     +        1.9%   )
+totals: 86324528 22322295 10017564 13460 245488 42253 4151 7558 22301 14065415 897435 68952 1302

@@ -1,0 +1,118 @@
+Panel                       fix APIs      CPU     wall     unit   replay low high
+payshort                     11   44   -2.73%   -2.64%   -1.71%   -1.71%  13   3
+  length short               11   44   -2.73%   -2.64%   -1.71%   -1.71%  13   3
+  find                       11   11   -1.25%   -1.11%   -0.01%   -0.01%   2   1
+  find_all_into              11   11   -2.40%   -2.39%   -1.29%   -1.29%   3   2
+  is_match                   11   11   -1.32%   -0.96%   +0.52%   +0.52%   3   0
+  match_ids_into             11   11   -5.88%   -6.03%   -5.79%   -5.79%   5   0
+  slower external/ja-short-head512/find +13.59%
+  slower external/ja-short-head512/find_all_into +8.52%
+  slower external/ko-short-head512/find_all_into +6.85%
+payload                      11   44  -17.52%  -17.66%  -12.54%  -12.54%  22   0
+  length medium              11   44  -17.52%  -17.66%  -12.54%  -12.54%  22   0
+  find                       11   11  -19.34%  -19.45%  -13.51%  -13.51%   7   0
+  find_all_into              11   11  -19.40%  -19.59%  -12.74%  -12.74%   6   0
+  is_match                   11   11  -12.35%  -12.44%   -9.77%   -9.77%   4   0
+  match_ids_into             11   11  -18.78%  -18.96%  -14.11%  -14.11%   5   0
+paylong                      11   44  -31.21%  -32.17%  -24.76%  -26.00%  37   0
+  length long                11   44  -31.21%  -32.17%  -24.76%  -26.00%  37   0
+  find                       11   11  -33.37%  -34.23%  -24.61%  -25.84%   9   0
+  find_all_into              11   11  -34.45%  -36.94%  -24.58%  -26.11%  10   0
+  is_match                   11   11  -23.23%  -23.26%  -28.67%  -30.38%   8   0
+  match_ids_into             11   11  -33.22%  -33.49%  -23.98%  -24.91%  10   0
+paybatch                     33  132  -19.58%  -19.76%  -23.57%  -19.81%  79   0
+  length short               11   44   -7.56%   -7.69%   -6.21%   -6.21%  16   0
+  length medium              11   44  -19.32%  -19.49%  -14.83%  -14.83%  28   0
+  length long                11   44  -30.27%  -30.49%  -25.43%  -26.95%  35   0
+  batch_find                 33   33  -20.99%  -21.23%  -24.93%  -21.11%  21   0
+  batch_find_all             33   33  -20.07%  -20.62%  -22.85%  -19.52%  19   0
+  batch_is_match             33   33  -16.13%  -15.79%  -23.32%  -16.84%  19   0
+  batch_match_ids            33   33  -21.04%  -21.27%  -23.04%  -20.51%  20   0
+plain                        18   72  -19.68%  -20.03%  -36.06%  -30.03%  27   1
+  length short                6   24   -4.27%   -4.44%   -4.17%   -4.17%   7   1
+  length medium               6   24  -23.14%  -23.26%  -25.98%  -25.98%   8   0
+  length long                 6   24  -29.57%  -30.26%  -38.44%  -39.16%  12   0
+  find                       18   18   +0.56%   +0.48%   +1.12%   +0.23%   0   0
+  find_all_into              18   18  -37.07%  -37.42%  -40.26%  -37.59%  14   0
+  is_match                   18   18   -1.27%   -2.21%   -1.95%   -1.53%   0   0
+  match_ids_into             18   18  -33.39%  -33.50%  -36.95%  -31.68%  13   1
+  slower external/ja-short-head256/match_ids_into +15.31%
+Baseline toggle vs same-binary ablations
+aliases                      15   45   +2.42%   +2.28%   +5.80%   +5.80%   6  12
+witness                      36   36   -0.77%   -1.40%   -0.54%   -0.54%   1   0
+prefixes                     15   60   +3.55%   +3.67%   +0.45%   +0.45%   1  11
+mixture                      40   80   -2.16%   -1.73%   -4.51%   -4.51%  31  25
+prefixes                     15   60   +1.02%   +1.26%   +0.59%   +0.59%   0   7
+prefixes                     15   60  +21.27%  +21.54%  +22.56%  +22.56%   0  54
+Current c85ef090 vs lower candidate budget
+western                      18   72   +4.12%   +4.35%   -0.23%   +0.90%   0  20
+  length short                6   24   +8.59%   +9.01%   +9.61%   +9.61%   0  12
+  length medium               6   24   +2.92%   +3.16%   +3.49%   +3.49%   0   6
+  length long                 6   24   +1.01%   +1.03%   -0.75%   -0.73%   0   2
+  find                       18   18   +4.14%   +5.03%   -2.46%   -0.78%   0   3
+  find_all_into              18   18   +2.24%   +2.18%   +0.05%   +0.49%   0   3
+  is_match                   18   18   +6.86%   +6.60%   +5.56%   +6.66%   0  10
+  match_ids_into             18   18   +3.31%   +3.62%   +1.61%   +1.95%   0   4
+  slower external/de-medium-mixed-small/match_ids_into +6.66%
+  slower external/de-medium-mixed/is_match +6.57%
+  slower external/de-short-mixed/find +7.85%
+  slower external/de-short-mixed/find_all_into +16.72%
+  slower external/de-short-mixed/is_match +18.12%
+  slower external/en-long-mixed/is_match +6.19%
+  slower external/en-medium-mixed-small/is_match +8.03%
+  slower external/en-medium-mixed-small/match_ids_into +6.19%
+  slower external/en-medium-mixed/find +8.93%
+  slower external/en-short-mixed-small/is_match +9.99%
+  slower external/en-short-mixed/find_all_into +8.78%
+  slower external/en-short-mixed/is_match +15.62%
+  slower external/en-short-mixed/match_ids_into +12.41%
+  slower external/es-long-mixed/is_match +19.29%
+  slower external/es-medium-mixed/is_match +9.85%
+  slower external/es-short-mixed-small/is_match +7.27%
+  slower external/es-short-mixed/find +24.24%
+  slower external/es-short-mixed/find_all_into +11.15%
+  slower external/es-short-mixed/is_match +13.32%
+  slower external/es-short-mixed/match_ids_into +14.21%
+ordinary                     18   72   +4.18%   +4.03%   +0.44%   +0.55%   6  17
+  length short                6   24  +10.62%  +11.52%  +10.30%  +10.30%   0  12
+  length medium               6   24   -0.18%   -1.82%   -2.11%   -2.11%   6   3
+  length long                 6   24   +2.40%   +2.81%   +0.50%   +0.41%   0   2
+  find                       18   18   +3.53%   +3.09%   +0.60%   +0.60%   2   5
+  find_all_into              18   18   +2.53%   +3.22%   +0.89%   +0.32%   2   3
+  is_match                   18   18   +9.20%   +8.42%   +2.95%   +4.51%   0   8
+  match_ids_into             18   18   +1.61%   +1.51%   -1.90%   -1.79%   2   1
+  slower external/de-medium-choices/is_match +13.35%
+  slower external/de-short-choices/is_match +12.27%
+  slower external/de-short-exceptions/is_match +11.20%
+  slower external/en-long-choices/is_match +20.80%
+  slower external/en-medium-choices/is_match +20.48%
+  slower external/en-medium-exceptions/find +13.83%
+  slower external/en-short-choices/find +12.67%
+  slower external/en-short-choices/find_all_into +15.94%
+  slower external/en-short-choices/match_ids_into +10.59%
+  slower external/en-short-exceptions/find +11.99%
+  slower external/en-short-exceptions/is_match +14.57%
+  slower external/it-long-choices/is_match +13.26%
+  slower external/it-short-choices/find +14.21%
+  slower external/it-short-choices/find_all_into +11.62%
+  slower external/it-short-exceptions/find +11.03%
+  slower external/it-short-exceptions/find_all_into +21.26%
+  slower external/it-short-exceptions/is_match +11.41%
+mixture                      40   80   -2.20%   -2.13%   -3.90%   -3.90%  22   9
+  length medium              40   80   -2.20%   -2.13%   -3.90%   -3.90%  22   9
+  find_all_into              40   40   -4.13%   -4.35%   -5.45%   -5.45%  15   4
+  is_match                   40   40   -0.24%   +0.15%   -2.01%   -2.01%   7   5
+  slower external/ko-medium-headn096/is_match +11.45%
+  slower external/ko-medium-tailn192/find_all_into +15.63%
+  slower external/ko-medium-tailn192/is_match +17.49%
+  slower external/zh-medium-headn001/is_match +18.50%
+  slower external/zh-medium-headn038/find_all_into +13.17%
+  slower external/zh-medium-headn038/is_match +16.17%
+  slower external/zh-medium-headn096/find_all_into +18.86%
+  slower external/zh-medium-headn096/is_match +22.29%
+  slower external/zh-medium-headn192/find_all_into +13.65%
+witness                      36   36   -2.65%   -3.08%   -1.24%   -1.24%   6   2
+  length medium              36   36   -2.65%   -3.08%   -1.24%   -1.24%   6   2
+  is_match                   36   36   -2.65%   -3.08%   -1.24%   -1.24%   6   2
+  slower external/el-medium-head512/is_match +4.98%
+  slower external/ru-medium-head512/is_match +4.99%

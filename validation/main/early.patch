@@ -1,0 +1,40 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60f2e7b1..82a4684d 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -132,10 +132,13 @@ impl Compiled {
+             if !group.raw_words.is_empty() {
+                 // Verify remapped hits against the source. For witnesses
+                 // outside the first window keep independent early exits.
+-                if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
++                if matches!(goal, Goal::Witness)
++                    && text.len() > WITNESS_PREFIX
++                    && group.normalized.is_none()
++                {
+                     return ControlFlow::Continue(false);
+                 }
+-                if text.len() >= crate::search::MIN_BLOCK_BYTES {
++                if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
+                     return self.scan_folded::<true, true>(group, text, scratch, goal);
+                 }
+                 return self.scan_folded::<false, true>(group, text, scratch, goal);
+@@ -328,7 +331,9 @@ impl Compiled {
+         // Keep the interleaved byte DFA for complete blocks.
+         if REMAPPED
+             && let Some(index) = &group.normalized
+-            && (text.len() < crate::search::MIN_EVIDENCE_BYTES || group.index.dfa().is_none())
++            && (witness
++                || text.len() < crate::search::MIN_EVIDENCE_BYTES
++                || group.index.dfa().is_none())
+         {
+             let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
+                 scratch.finish_positions();
+@@ -336,7 +341,7 @@ impl Compiled {
+             };
+             // Remapped witnesses fit in the first window. Their
+             // overlapping suffix never enters the growing-window loop.
+-            debug_assert!(!prefix);
++            prefix = false;
+             // Every participating symbol before the cut preserves its
+             // width. Keep one spelling and its left neighbor to recover
+             // the state. Suppress hits wholly owned by the prefix.

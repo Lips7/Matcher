@@ -1,0 +1,13 @@
+
+natural-links-m                  fix APIs      CPU     wall  low high
+single                            15   45  -20.48%  -20.58%   29    0
+single family head128              2    6  -12.94%  -12.87%    5    0
+single family head2048             3    9   -6.28%   -6.28%    3    0
+single family head512              2    6   -7.44%   -7.50%    2    0
+single family tail128              2    6  -20.89%  -21.22%    6    0
+single family tail2048             3    9  -12.58%  -12.29%    5    0
+single family tail512              3    9  -47.59%  -47.98%    8    0
+single find                       15   15  -20.95%  -21.01%   10    0
+single find_all_into              15   15  -20.41%  -20.36%   10    0
+single length medium              15   45  -20.48%  -20.58%   29    0
+single match_ids_into             15   15  -20.06%  -20.38%    9    0

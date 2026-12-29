@@ -1,0 +1,12 @@
+
+natural-links-early              fix APIs      CPU     wall  low high
+single                            36   36  -33.58%  -35.96%   16    0
+single family head128              6    6  -21.21%  -22.46%    2    0
+single family head2048             6    6   -8.63%  -10.59%    1    0
+single family head512              6    6   -5.81%   -8.94%    2    0
+single family tail128              6    6  -28.60%  -31.79%    2    0
+single family tail2048             6    6  -34.51%  -34.64%    4    0
+single family tail512              6    6  -72.92%  -75.50%    5    0
+single is_match                   36   36  -33.58%  -35.96%   16    0
+single length long                18   18  -17.94%  -18.62%    3    0
+single length medium              18   18  -46.24%  -49.61%   13    0

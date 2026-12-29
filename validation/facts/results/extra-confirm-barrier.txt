@@ -1,0 +1,11 @@
+up extra-confirm +6.19% +6.22% external/ru-medium-spread32/find
+
+extra-confirm                    fix APIs      CPU     wall  low high
+single                             4   16  -17.37%  -17.59%   12    1
+single family repeat32             2    8  -18.49%  -18.82%    7    0
+single family spread32             2    8  -16.24%  -16.33%    5    1
+single find                        4    4  -17.69%  -17.71%    2    1
+single find_all_into               4    4  -16.62%  -16.81%    3    0
+single is_match                    4    4  -17.31%  -17.88%    4    0
+single length medium               4   16  -17.37%  -17.59%   12    1
+single match_ids_into              4    4  -17.85%  -17.93%    3    0

@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; . "$s/tool-env"
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=$s/scan-target
+d=$s/ongoing/diagnosis; v=$1
+cd "$d/src/$v"
+for mode in native arm;do
+ args=()
+ if [[ $mode == arm ]];then args=(--target aarch64-unknown-linux-musl);fi
+ taskset -c 1 cargo test --locked --offline -p matcher_rs --lib "${args[@]}" -- search::prefix:: search::quads:: compiler::input::tests::normalized_input_labels compiler::group::tests::dense_prefix --test-threads=1 >"$d/runs/$v-test-$mode.log" 2>&1 || { tail -n30 "$d/runs/$v-test-$mode.log";exit 1; }
+ tail -n3 "$d/runs/$v-test-$mode.log"
+done

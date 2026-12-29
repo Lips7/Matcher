@@ -1,0 +1,33 @@
+up builtin-batch +42.32% +54.49% batch/ascii-long-early-512/batch_is_match
+up builtin-batch +10.83% +10.79% batch/ascii-long-early-32/batch_match_ids
+up builtin-batch +20.29% +20.32% batch/ascii-balanced-512/batch_is_match
+up builtin-batch +39.61% +40.04% batch/ascii-dense-512/batch_is_match
+up builtin-batch +8.32% +7.99% batch/ascii-boundary-32/batch_find
+up builtin-batch +9.91% +10.31% batch/ascii-grouped-32/batch_match_ids
+up builtin-batch +18.46% +18.70% batch/ascii-long-early-32/batch_find_all
+up builtin-batch +16.30% +16.74% batch/ascii-long-early-512/batch_find_all
+up builtin-batch +8.73% +8.91% batch/ascii-outlier-512/batch_find_all
+up builtin-batch +11.35% +11.45% batch/ascii-varied-512/batch_match_ids
+up builtin-batch +7.37% +7.42% batch/ascii-grouped-32/batch_find_all
+up builtin-batch +15.15% +15.03% batch/ascii-long-early-512/batch_match_ids
+up builtin-batch +16.88% +16.77% batch/ascii-outlier-32/batch_is_match
+up builtin-batch +14.47% +14.59% batch/ascii-boundary-32/batch_is_match
+up builtin-batch +17.25% +17.32% batch/ascii-long-miss-32/batch_match_ids
+up builtin-batch +31.13% +31.10% batch/ascii-long-early-32/batch_is_match
+up builtin-batch +9.32% +9.54% batch/ascii-boundary-512/batch_is_match
+up builtin-batch +26.03% +26.01% batch/ascii-balanced-32/batch_find
+up builtin-batch +11.21% +11.18% batch/long-early-hit-32/batch_is_match
+up builtin-batch +11.56% +9.80% batch/short-miss-512/batch_is_match
+up builtin-batch +15.33% +15.21% batch/ascii-outlier-32/batch_find_all
+up builtin-batch +24.09% +24.08% batch/ascii-balanced-512/batch_find
+up builtin-batch +21.19% +19.67% batch/ascii-boundary-512/batch_match_ids
+up builtin-batch +14.13% +14.10% batch/ascii-balanced-32/batch_is_match
+up builtin-batch +16.39% +17.96% batch/ascii-outlier-512/batch_is_match
+
+builtin-batch                    fix APIs      CPU     wall  low high
+batch                             36  144   +3.92%   +4.07%    3   25
+batch batch_find                  36   36   +2.20%   +2.62%    0    3
+batch batch_find_all              36   36   +2.30%   +2.49%    2    5
+batch batch_is_match              36   36   +7.48%   +7.94%    0   11
+batch batch_match_ids             36   36   +3.80%   +3.32%    1    6
+batch suite batch                 36  144   +3.92%   +4.07%    3   25

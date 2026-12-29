@@ -1,0 +1,20 @@
+up challenge-repeat +14.71% +23.06% external/fan-repeat-count16/batch_match_ids
+
+challenge-repeat                 fix APIs      CPU     wall  low high
+batch                             10   30   -0.01%   +0.43%    0    1
+batch batch_find                  10   10   +0.99%   +0.86%    0    0
+batch batch_find_all              10   10   -1.52%   -0.82%    0    0
+batch batch_match_ids             10   10   +0.53%   +1.28%    0    1
+batch family count1                1    3   +0.62%   -0.72%    0    0
+batch family count16               1    3   +4.66%   +4.22%    0    1
+batch family count25               1    3   +0.12%   +0.09%    0    0
+batch family count3                1    3   -2.31%   +0.34%    0    0
+batch family count8                1    3   -0.01%   -0.07%    0    0
+batch family many128               1    3   -2.49%   -2.49%    0    0
+batch family many32                1    3   -2.80%   -3.20%    0    0
+batch family many512               1    3   +2.21%   +7.00%    0    0
+batch family many8                 1    3   -0.79%   -1.33%    0    0
+batch family sparse                1    3   +0.97%   +0.92%    0    0
+batch length burst                 1    3   +0.97%   +0.92%    0    0
+batch length constant              4   12   -0.99%   -0.09%    0    0
+batch length repeat                5   15   +0.59%   +0.76%    0    1

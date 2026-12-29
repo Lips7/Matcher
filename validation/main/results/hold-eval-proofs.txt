@@ -1,0 +1,34 @@
+up hold-eval +13.31% +13.38% external/sv-long-mixed-small/find
+up hold-eval +10.44% +10.25% external/ro-long-mixed-small/match_ids_into
+up hold-eval +13.06% +13.03% external/ro-long-mixed-small/find
+up hold-eval +12.57% +12.59% external/sv-long-mixed-small/match_ids_into
+up hold-eval +13.62% +13.68% external/ro-long-mixed-small/find_all_into
+up hold-eval +12.78% +12.82% external/sv-long-mixed-small/find_all_into
+up hold-eval +14.16% +14.24% external/pt-long-mixed-small/batch_find
+up hold-eval +11.88% +17.25% external/pt-long-mixed-small/batch_match_ids
+up hold-eval +12.69% +12.74% external/sv-long-mixed/batch_find_all
+up hold-eval +14.01% +13.66% external/ro-long-mixed-small/batch_match_ids
+up hold-eval +12.02% +11.98% external/pt-long-mixed-small/batch_find_all
+up hold-eval +15.17% +14.96% external/ro-long-mixed-small/batch_find_all
+up hold-eval +12.00% +22.35% external/ro-long-mixed-small/batch_find
+up hold-eval +13.61% +18.93% external/sv-long-mixed-small/batch_match_ids
+up hold-eval +12.03% +16.10% external/ro-long-mixed-small/is_match
+
+hold-eval                        fix APIs      CPU     wall  low high
+batch                              6   18   +9.18%  +10.47%    0    8
+batch batch_find                   6    6   +8.48%  +10.01%    0    2
+batch batch_find_all               6    6   +9.57%   +9.54%    0    3
+batch batch_match_ids              6    6   +9.49%  +11.87%    0    3
+batch family mixed                 3    9   +5.95%   +6.38%    0    1
+batch family mixed-small           3    9  +12.50%  +14.71%    0    7
+batch length long                  6   18   +9.18%  +10.47%    0    8
+single                            18   72   +2.70%   +2.97%    0    7
+single family mixed                9   36   +1.46%   +1.64%    0    0
+single family mixed-small          9   36   +3.95%   +4.31%    0    7
+single find                       18   18   +2.99%   +3.26%    0    2
+single find_all_into              18   18   +2.43%   +2.58%    0    2
+single is_match                   18   18   +3.05%   +3.31%    0    1
+single length long                 6   24   +7.20%   +7.87%    0    7
+single length medium               6   24   +1.10%   +1.16%    0    0
+single length short                6   24   -0.05%   +0.05%    0    0
+single match_ids_into             18   18   +2.33%   +2.73%    0    2

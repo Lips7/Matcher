@@ -1,0 +1,15 @@
+up natural-other-pilot +8.37% +8.45% external/he-medium-tail128/batch_match_ids
+
+natural-other-pilot              fix APIs      CPU     wall  low high
+batch                             48   84   -1.23%   -1.42%    7    1
+batch batch_find                  33   33   -1.03%   -1.03%    2    0
+batch batch_find_all              26   26   -0.98%   -1.46%    1    0
+batch batch_match_ids             25   25   -2.23%   -2.29%    4    1
+batch family head128               6    8   -0.88%   -0.99%    0    0
+batch family head2048              8   19   -0.06%   -0.14%    1    0
+batch family head512               7   11   -0.67%   -1.28%    0    0
+batch family tail128              10   15   -0.43%   -0.43%    2    1
+batch family tail2048              9   18   -2.83%   -2.93%    3    0
+batch family tail512               8   13   -2.33%   -2.62%    1    0
+batch length medium               25   45   -0.94%   -1.06%    5    1
+batch length short                23   39   -1.55%   -1.80%    2    0

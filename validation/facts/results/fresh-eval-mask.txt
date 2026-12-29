@@ -1,0 +1,17 @@
+up fresh-eval +13.13% +13.24% external/de-long-mixed-small/match_ids_into
+up fresh-eval +8.17% +9.89% external/en-long-mixed-small/find_all_into
+up fresh-eval +12.69% +14.53% external/es-long-mixed-small/match_ids_into
+up fresh-eval +6.50% +6.48% external/de-medium-mixed-small/match_ids_into
+up fresh-eval +8.56% +7.90% external/de-long-mixed-small/is_match
+
+fresh-eval                       fix APIs      CPU     wall  low high
+single                            18   72   +1.16%   +0.87%    0    5
+single family mixed                9   36   +0.29%   +0.26%    0    0
+single family mixed-small          9   36   +2.04%   +1.48%    0    5
+single find                       18   18   +0.61%   -0.50%    0    0
+single find_all_into              18   18   +1.51%   +1.21%    0    1
+single is_match                   18   18   +0.62%   +0.51%    0    1
+single length long                 6   24   +3.79%   +3.79%    0    4
+single length medium               6   24   +0.66%   +0.44%    0    1
+single length short                6   24   -0.91%   -1.56%    0    0
+single match_ids_into             18   18   +1.91%   +2.27%    0    3

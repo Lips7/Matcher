@@ -1,0 +1,33 @@
+==1483602== Callgrind, a call-graph generating cache profiler
+==1483602== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1483602== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1483602== Command: /workspace/scratch/batchlab/profile-on-aligned external/ru-medium-head2048 match_ids_into --paired
+==1483602== 
+--1483602-- warning: L3 cache found, using its data for the LL simulation.
+--1483602-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1483602-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1483602== For interactive control, run 'callgrind_control -h'.
+==1483602== 
+==1483602== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1483602== Collected : 91063716 23697944 10080986 9581 1097428 155416 4137 27708 51757 18077085 866108 269549 773
+==1483602== 
+==1483602== I   refs:      91,063,716
+==1483602== I1  misses:         9,581
+==1483602== LLi misses:         4,137
+==1483602== I1  miss rate:       0.01%
+==1483602== LLi miss rate:       0.00%
+==1483602== 
+==1483602== D   refs:      33,778,930  (23,697,944 rd + 10,080,986 wr)
+==1483602== D1  misses:     1,252,844  ( 1,097,428 rd +    155,416 wr)
+==1483602== LLd misses:        79,465  (    27,708 rd +     51,757 wr)
+==1483602== D1  miss rate:        3.7% (       4.6%   +        1.5%  )
+==1483602== LLd miss rate:        0.2% (       0.1%   +        0.5%  )
+==1483602== 
+==1483602== LL refs:        1,262,425  ( 1,107,009 rd +    155,416 wr)
+==1483602== LL misses:         83,602  (    31,845 rd +     51,757 wr)
+==1483602== LL miss rate:         0.1% (       0.0%   +        0.5%  )
+==1483602== 
+==1483602== Branches:      18,346,634  (18,077,085 cond +    269,549 ind)
+==1483602== Mispredicts:      866,881  (   866,108 cond +        773 ind)
+==1483602== Mispred rate:         4.7% (       4.8%     +        0.3%   )
+totals: 91063716 23697944 10080986 9581 1097428 155416 4137 27708 51757 18077085 866108 269549 773

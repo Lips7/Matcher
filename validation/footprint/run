@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+: "${CPU:?}"
+: "${MATCHER_BENCH_DATA:?}"
+cd "$(dirname "$0")/.."
+panel=$1;shift
+mapfile -t cells < "package/plans/$panel.txt"
+for mode in "$@";do
+ IFS=, read -r id a b <<< "$mode"
+ key=$panel-$id
+ [[ ! -e package/runs/$key.tsv ]] || { echo "$key exists" ;exit 1; }
+ echo "$key $CPU $a $b ${PAIRS:-2} ${BLOCKS:-4} ${MS:-3}" >>package/labels
+ taskset -c "$CPU" python3 -B src/scripts/perf/native_pair.py "diag-$a" "diag-$b" "package/runs/$key.tsv" --cpu "$CPU" --ms "${MS:-3}" --pairs "${PAIRS:-2}" --blocks "${BLOCKS:-4}" "${cells[@]}" > "$key.log"
+ echo "$key done"
+done

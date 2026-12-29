@@ -1,0 +1,33 @@
+==1483163== Callgrind, a call-graph generating cache profiler
+==1483163== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1483163== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1483163== Command: /workspace/scratch/batchlab/profile-ax-isolated external/ru-medium-head2048 match_ids_into --paired
+==1483163== 
+--1483163-- warning: L3 cache found, using its data for the LL simulation.
+--1483163-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1483163-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1483163== For interactive control, run 'callgrind_control -h'.
+==1483163== 
+==1483163== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1483163== Collected : 157319808 42004906 19334003 18685 1497275 132778 4048 6060 31010 26567150 1804178 365723 741
+==1483163== 
+==1483163== I   refs:      157,319,808
+==1483163== I1  misses:         18,685
+==1483163== LLi misses:          4,048
+==1483163== I1  miss rate:        0.01%
+==1483163== LLi miss rate:        0.00%
+==1483163== 
+==1483163== D   refs:       61,338,909  (42,004,906 rd + 19,334,003 wr)
+==1483163== D1  misses:      1,630,053  ( 1,497,275 rd +    132,778 wr)
+==1483163== LLd misses:         37,070  (     6,060 rd +     31,010 wr)
+==1483163== D1  miss rate:         2.7% (       3.6%   +        0.7%  )
+==1483163== LLd miss rate:         0.1% (       0.0%   +        0.2%  )
+==1483163== 
+==1483163== LL refs:         1,648,738  ( 1,515,960 rd +    132,778 wr)
+==1483163== LL misses:          41,118  (    10,108 rd +     31,010 wr)
+==1483163== LL miss rate:          0.0% (       0.0%   +        0.2%  )
+==1483163== 
+==1483163== Branches:       26,932,873  (26,567,150 cond +    365,723 ind)
+==1483163== Mispredicts:     1,804,919  ( 1,804,178 cond +        741 ind)
+==1483163== Mispred rate:          6.7% (       6.8%     +        0.2%   )
+totals: 157319808 42004906 19334003 18685 1497275 132778 4048 6060 31010 26567150 1804178 365723 741

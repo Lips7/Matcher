@@ -1,0 +1,9 @@
+api	plan	cells	docs	walk	full	lanes	byte_dfa
+find_all_into	dense.leads	54	3727	2860	867	858	867
+find_all_into	dfa	6	446	0	0	237	446
+find_all_into	general	6	393	0	0	0	393
+find_all_into	prefix	30	2174	0	0	0	0
+is_match	dense.leads	54	3727	3727	0	0	0
+is_match	dfa	6	446	0	0	254	446
+is_match	general	6	393	0	0	0	393
+is_match	prefix	30	2174	0	0	0	0

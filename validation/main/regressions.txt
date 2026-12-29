@@ -1,0 +1,41 @@
+builds combined proofs release
+panel                         all   up  down  flip other
+confirm-eval                  90     0     0     1    89
+fresh-eval                    90     0     0     0    90
+hold-eval                     90     0     0     0    90
+language-b                    72     0    43     0    29
+language-s                    72     0    44     2    26
+natural-cjk                  216     0    60     0   156
+natural-cjk-batch            216     0    62     0   154
+natural-other                360     0   184     2   174
+natural-other-batch          360     0   186     1   173
+novel-b                      144     0    58     1    85
+novel-hold-b                 252     0    63    10   179
+novel-hold-s                 252     0     0     0   252
+novel-s                      144     0    40     0   104
+rules-eval                   288     0     0     0   288
+unseen                       180     2    37     4   137
+unseen-batch                 180     7    41     6   126
+All positive flags by cell. CPU,wall in percent for each build
+unseen external/fa-medium-rank512n1024/find +12.1,+12.2 +12.5,+12.6 +21.7,+21.8
+unseen external/mr-long-rank0n192/find +13.2,+13.4 +13.6,+17.7 +10.2,+10.1
+unseen-batch external/bg-medium-rank0n192/batch_find +10.7,+10.6 +11.8,+9.8 +18.8,+23.4
+unseen-batch external/fa-short-rank512n1024/batch_find +21.2,+19.3 +11.9,+11.9 +11.8,+11.5
+unseen-batch external/mr-long-rank0n192/batch_find +7.7,+7.7 +15.2,+15.8 +15.3,+8.3
+unseen-batch external/uk-short-rank0n192/batch_find +4.3,+4.8 +9.3,+9.3 +14.5,+14.8
+unseen-batch external/ur-long-rank512n1024/batch_find +19.6,+19.7 +11.8,+12.0 +8.9,+21.1
+unseen-batch external/ur-short-rank0n192/batch_find +14.6,+14.5 +6.5,+6.5 +5.6,+6.5
+unseen-batch external/ur-short-rank512n1024/batch_find +5.5,+5.5 +9.9,+10.1 +13.9,+21.1
+Same fixtures in each build
+combined expr single             387 1548   -9.20%   -9.33%  413   17
+combined expr batch              279 1098  -14.09%  -15.14%  491   25
+combined words single             45  180   -3.55%   -3.59%   54   16
+combined words batch              45  180   -4.07%   -4.12%   66   18
+proofs expr single               387 1548   -9.69%   -9.80%  452   31
+proofs expr batch                279 1098  -16.50%  -16.79%  560   22
+proofs words single               45  180   -6.72%   -6.33%   65    8
+proofs words batch                45  180   -5.67%   -6.00%   69   19
+release expr single              387 1548  -10.06%  -10.34%  452   11
+release expr batch               279 1098  -15.93%  -15.98%  534   10
+release words single              45  180   -7.07%   -7.23%   73   10
+release words batch               45  180   -5.32%   -5.89%   71   21

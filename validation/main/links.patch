@@ -1,0 +1,126 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index dbf5b707..5373af7a 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -369,7 +369,101 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+ // from every spelling reset the automaton, even when their replacement
+ // contains several scalars. Each nonzero transition preserves the input
+ // width, so an entire matching run uses source offsets directly.
+-pub(crate) struct Normalized(Trie<true>);
++pub(crate) struct Normalized(Trie<true>, Option<Links>);
++
++struct Links {
++    mask: u64,
++    rows: Box<[u32]>,
++    entries: Vec<Suffix>,
++}
++struct Suffix {
++    key: u64,
++    next: u32,
++    labels: Box<[u16]>,
++}
++
++impl Links {
++    #[inline(always)]
++    fn slot(key: u64) -> usize {
++        (key.wrapping_mul(0x9e3779b97f4a7c15) >> 51) as usize
++    }
++    fn build(words: &[&str], alphabet: &[u16]) -> Option<Self> {
++        let size = words.iter().map(|s| s.chars().take(4).count()).min()?;
++        if size < 2 {
++            return None;
++        }
++        let mask = !0u64 >> (16 * (4 - size));
++        let mut rows = vec![NONE; 8192].into_boxed_slice();
++        let mut entries: Vec<_> = words
++            .iter()
++            .map(|s| {
++                let labels = s
++                    .chars()
++                    .map(|ch| alphabet[ch as usize])
++                    .collect::<Box<[_]>>();
++                let key = labels.iter().fold(0_u64, |k, &c| k << 16 | c as u64) & mask;
++                Suffix {
++                    key,
++                    labels,
++                    next: NONE,
++                }
++            })
++            .collect();
++        let mut order: Vec<_> = (0..words.len()).collect();
++        order.sort_by_key(|&i| (words[i].len(), std::cmp::Reverse(i)));
++        for i in order {
++            let e = &mut entries[i];
++            e.next = std::mem::replace(&mut rows[Self::slot(e.key)], i as u32);
++        }
++        Some(Self {
++            mask,
++            rows,
++            entries,
++        })
++    }
++
++    #[inline(never)]
++    fn scan(
++        &self,
++        trie: &Trie<true>,
++        text: &str,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
++    ) -> ControlFlow<usize, Option<usize>> {
++        let mut key = 0_u64;
++        for (at, c) in text.char_indices() {
++            let label = if let Some(&v) = trie.labels.get(c as usize) {
++                v
++            } else if crate::views::normalized_scalar(c).is_some() {
++                PROJECT
++            } else {
++                0
++            };
++            if label == PROJECT {
++                return ControlFlow::Continue(Some(at));
++            }
++            key = ((key << 16) | label as u64) & self.mask;
++            let mut i = self.rows[Self::slot(key)];
++            while i != NONE {
++                let e = &self.entries[i as usize];
++                let pat = &trie.patterns[i as usize];
++                let end = at + c.len_utf8();
++                let len = pat.len as usize;
++                if key == e.key
++                    && end >= len
++                    && text.get(end - len..end).is_some_and(|w| {
++                        w.chars()
++                            .map(|a| trie.labels.get(a as usize).copied().unwrap_or(0))
++                            .eq(e.labels.iter().copied())
++                    })
++                {
++                    hit(i as usize, end - len..end)?;
++                }
++                i = e.next;
++            }
++        }
++        ControlFlow::Continue(None)
++    }
++}
+ 
+ const PROJECT: u16 = u16::MAX;
+ 
+@@ -396,7 +490,7 @@ impl Normalized {
+                 PROJECT
+             };
+         }
+-        Some(Box::new(Self(trie)))
++        Some(Box::new(Self(trie, Links::build(words, &labels))))
+     }
+ 
+     // A witness can stop immediately. Otherwise return the source
+@@ -406,6 +500,9 @@ impl Normalized {
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
+     ) -> ControlFlow<usize, Option<usize>> {
++        if let Some(links) = &self.1 {
++            return links.scan(&self.0, text, hit);
++        }
+         let result = self.0.walk::<true, _>(text, |state, mut out, end| {
+             if state == NONE {
+                 return ControlFlow::Break(Err(end));

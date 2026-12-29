@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch
+. "$s/tool-env"
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=$s/scan-target
+d=$s/ongoing/diagnosis; v=$1
+cd "$d/src/$v"
+git diff -- matcher_rs/src >"$d/notes/$v.patch"
+touch matcher_rs/{src/lib.rs,benches/profile.rs}
+taskset -c 1 cargo build --offline --locked --profile bench -p matcher_rs --bench profile --message-format=json-render-diagnostics >"$d/runs/$v-build.json" 2>"$d/runs/$v-build.log" || { tail -n28 "$d/runs/$v-build.log";exit 1; }
+cp "$(python3 -B -c 'import json,sys;print(next(r["executable"] for l in sys.stdin if (r:=json.loads(l)).get("executable") and r["target"]["name"]=="profile"))' <"$d/runs/$v-build.json")" "$d/diag-$v"
+tail -2 "$d/runs/$v-build.log"

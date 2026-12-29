@@ -1,0 +1,14 @@
+
+extra                            fix APIs      CPU     wall  low high
+single                            18   72  -28.22%  -28.35%   48    0
+single family miss256              3   12  -39.04%  -39.06%    8    0
+single family miss32               3   12  -40.04%  -40.17%    8    0
+single family repeat256            3   12  -24.19%  -24.46%    8    0
+single family repeat32             3   12  -19.07%  -19.30%    8    0
+single family spread256            3   12  -21.37%  -21.43%    8    0
+single family spread32             3   12  -22.41%  -22.51%    8    0
+single find                       18   18  -31.14%  -31.30%   12    0
+single find_all_into              18   18  -30.43%  -30.43%   12    0
+single is_match                   18   18  -22.49%  -22.75%   12    0
+single length medium              18   72  -28.22%  -28.35%   48    0
+single match_ids_into             18   18  -28.49%  -28.61%   12    0

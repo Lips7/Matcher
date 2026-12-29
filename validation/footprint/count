@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+: "${CPU:?}"
+: "${MATCHER_BENCH_DATA:?}"
+cd "$(dirname "$0")/.."
+for v in "$@";do
+ export FOOT_ROW=${v%-nf}
+ if [[ "$v" == *-nf ]];then export FOOT_NO_FULL=1;else unset FOOT_NO_FULL;fi
+ taskset -c "$CPU" ./diag-trace > "$v.tsv"
+ gzip -cn "$v.tsv" > "package/results/$v.tsv.gz"
+ echo "$v done"
+done

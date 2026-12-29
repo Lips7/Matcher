@@ -1,0 +1,379 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+combined
+expressions         single 387 1548  -9.20%  -9.33%  -8.80%  -8.92%  -9.36%  -9.50% 413  17  2.1% external/de-long-case512
+expressions         batch  279 1098 -14.09% -15.14%  -9.13% -10.91%  -9.74% -11.53% 491  25  2.2% external/ar-long-head2048
+  short             single 129  516  -7.18%  -7.37%  -6.83%  -7.22%  -6.04%  -6.45% 121   3  2.3% external/ro-short-case512
+  short             batch   87  348 -17.49% -18.19% -17.87% -18.65% -17.86% -18.47% 204   1  2.9% external/ro-short-case512
+  medium            single 129  516 -10.52% -10.68% -11.10% -11.16% -11.16% -11.23% 157   2  2.3% external/ar-medium-head2048
+  medium            batch   87  348 -13.29% -14.15%  -9.22% -11.00%  -9.30% -11.07% 153  20  3.2% external/ar-medium-head2048
+  long              single 129  516  -9.85%  -9.90%  -8.56%  -8.68%  -8.94%  -9.09% 135  12  2.4% external/de-long-case512
+  long              batch  105  402 -11.86% -13.37%  -8.96% -10.76%  -9.09% -11.02% 134   4  2.6% external/ar-long-head2048
+  is_match          single 387  387  -8.17%  -8.15% -13.54% -13.44% -14.88% -14.93%  92   5  4.2% external/el-long-tail512
+  is_match          batch  261  261 -12.02% -12.91% -19.86% -23.25% -20.22% -22.69%  95   1  5.3% external/el-long-tail512
+  find              single 387  387  -8.96%  -8.91%  -8.07%  -8.14%  -8.30%  -8.31% 100   4  2.1% external/de-long-case512
+  find              batch  279  279 -14.79% -15.25%  -7.92%  -9.00%  -8.66%  -9.56% 132  12  2.9% external/ro-long-case512
+  find_all          single 387  387  -9.30%  -9.61%  -7.31%  -7.47%  -7.90%  -8.11% 107   4  2.7% external/el-long-head2048
+  find_all          batch  279  279 -14.98% -16.41%  -8.74% -11.01%  -9.19% -11.40% 132   4  2.4% external/ar-long-head2048
+  match_ids         single 387  387 -10.33% -10.61% -10.45% -10.61% -10.81% -11.04% 114   4  2.2% external/de-long-case512
+  match_ids         batch  279  279 -15.39% -16.89% -10.27% -12.14% -10.12% -12.30% 132   8  3.1% external/it-long-case512
+mixed expressions   single 144  576 -17.83% -18.10% -17.73% -18.27% -17.24% -17.74% 300   9  4.7% external/el-long-head2048
+mixed expressions   batch  144  576 -18.43% -20.24% -16.70% -19.56% -16.43% -19.17% 306   2  5.0% external/ar-long-head2048
+mixed western       single  54  216  -0.36%  -0.23%  +1.43%  +2.38%  +0.98%  +1.66%   6   5 12.2% external/de-long-mixed
+mixed western       batch   18   54  +2.47%  +3.34%  +3.11%  +4.08%  +3.13%  +4.16%   0   2 12.9% external/de-long-mixed
+ordinary            single  72  288  -0.08%  -0.29%  +0.78%  +0.61%  +0.60%  +0.49%   3   2  9.1% external/de-long-exceptions
+unseen words        single  45  180  -3.55%  -3.59%  -3.54%  -3.52%  -2.61%  -2.60%  54  16  9.1% external/bg-long-rank512n1024
+unseen words        batch   45  180  -4.07%  -4.12%  -3.12%  -2.15%  -2.76%  -1.88%  66  18 10.8% external/uk-long-rank512n1024
+extra languages     single  18   72 -21.65% -21.94% -16.50% -16.61% -18.92% -19.13%  55   1 17.7% external/bg-long-rank0n192
+extra languages     batch   18   72 -19.54% -20.58% -12.45% -15.45% -15.42% -17.83%  54   0 17.5% external/bg-long-rank0n192
+case variety        single  99  396  -4.35%  -4.30%  -1.51%  -1.29%  -2.64%  -2.48%  49   0  5.8% external/de-long-case512
+case variety        batch   99  396  -9.22%  -9.32%  -1.88%  -1.79%  -2.49%  -2.74% 131  21  5.5% external/ro-long-case512
+proofs
+expressions         single 387 1548  -9.69%  -9.80% -10.00% -10.23% -10.47% -10.66% 452  31  2.1% external/de-long-case512
+expressions         batch  279 1098 -16.50% -16.79% -11.36% -11.64% -12.86% -13.07% 560  22  2.7% external/ar-long-head2048
+  short             single 129  516  -7.29%  -7.34%  -7.13%  -7.22%  -6.37%  -6.44% 126   4  2.5% external/he-short-head2048
+  short             batch   87  348 -18.92% -19.30% -19.83% -20.52% -19.77% -20.48% 213   0  4.3% external/ro-short-case512
+  medium            single 129  516 -11.08% -11.23% -11.61% -11.68% -11.66% -11.73% 171   4  2.3% external/ro-medium-case512
+  medium            batch   87  348 -17.63% -17.67% -14.79% -14.52% -14.82% -14.55% 188   3  3.3% external/ar-medium-head2048
+  long              single 129  516 -10.66% -10.77%  -9.86% -10.12% -10.40% -10.66% 155  23  2.4% external/de-long-case512
+  long              batch  105  402 -13.46% -13.88% -10.79% -11.12% -11.29% -11.65% 159  19  3.1% external/ar-long-head2048
+  is_match          single 387  387  -7.82%  -7.87% -12.44% -12.64% -13.72% -14.08%  99   7  5.5% external/de-long-exceptions
+  is_match          batch  261  261 -12.76% -13.24% -19.63% -20.77% -19.35% -20.32%  95   5  6.2% external/ru-long-tail512
+  find              single 387  387  -9.92%  -9.97%  -9.48%  -9.34%  -9.78%  -9.70% 114  10  2.3% external/de-long-case512
+  find              batch  279  279 -17.94% -18.06% -11.19% -11.16% -12.45% -12.39% 154   6  2.4% external/ar-long-head2048
+  find_all          single 387  387 -10.62% -10.75% -10.13% -10.43% -10.41% -10.60% 121   6  2.2% external/de-long-case512
+  find_all          batch  279  279 -17.71% -18.18% -11.42% -11.91% -12.70% -12.93% 157   6  2.3% external/ru-long-head2048
+  match_ids         single 387  387 -10.38% -10.57% -10.05% -10.61% -10.54% -10.97% 118   8  2.2% external/de-long-case512
+  match_ids         batch  279  279 -18.42% -18.55% -11.53% -11.82% -13.10% -13.43% 154   5  4.2% external/ar-long-head2048
+mixed expressions   single 144  576 -19.68% -20.14% -19.82% -20.37% -19.41% -19.95% 333   8  4.4% external/ar-long-head2048
+mixed expressions   batch  144  576 -20.16% -20.62% -19.51% -20.01% -19.07% -19.55% 343   6  6.1% external/ar-long-head2048
+mixed western       single  54  216  +1.82%  +2.31%  +4.26%  +5.00%  +3.43%  +3.85%   0  15 12.3% external/de-long-mixed
+mixed western       batch   18   54  +4.41%  +4.50%  +4.44%  +4.82%  +4.52%  +5.02%   0  13 15.6% external/de-long-mixed
+ordinary            single  72  288  +1.01%  +1.22%  +3.49%  +3.55%  +2.67%  +2.82%   1   8 10.1% external/de-long-exceptions
+unseen words        single  45  180  -6.72%  -6.33%  -4.92%  -5.38%  -3.80%  -4.09%  65   8  8.8% external/uk-long-rank512n1024
+unseen words        batch   45  180  -5.67%  -6.00%  -5.32%  -6.42%  -4.38%  -5.40%  69  19 10.3% external/bg-long-rank512n1024
+extra languages     single  18   72 -19.61% -19.55% -16.57% -16.61% -18.33% -18.27%  52   0 17.8% external/hy-long-rank512n1024
+extra languages     batch   18   72 -19.68% -19.78% -15.61% -15.82% -17.70% -17.86%  56   1 18.7% external/hy-long-rank0n192
+case variety        single  99  396  -5.56%  -5.60%  -3.66%  -3.81%  -4.56%  -4.59%  66   0  5.7% external/de-long-case512
+case variety        batch   99  396 -13.81% -13.92%  -4.07%  -4.16%  -7.21%  -7.18% 161   2  4.7% external/ro-long-case512
+release
+expressions         single 387 1548 -10.06% -10.34% -10.57% -10.93% -11.22% -11.57% 452  11  2.0% external/ar-long-head2048
+expressions         batch  279 1098 -15.93% -15.98% -11.11% -11.16% -12.55% -12.63% 534  10  2.6% external/ar-long-head2048
+  short             single 129  516  -7.05%  -7.18%  -6.75%  -6.92%  -5.99%  -6.13% 117   3  2.2% external/sv-short-case512
+  short             batch   87  348 -18.00% -18.15% -19.19% -19.40% -19.13% -19.42% 198   5  3.2% external/ro-short-case512
+  medium            single 129  516 -11.56% -11.79% -13.37% -13.65% -13.42% -13.70% 182   4  2.5% external/ar-medium-head2048
+  medium            batch   87  348 -16.84% -16.70% -14.43% -14.15% -14.48% -14.20% 186   2  2.8% external/ar-medium-head2048
+  long              single 129  516 -11.50% -11.97% -10.30% -10.67% -10.83% -11.24% 153   4  2.3% external/ar-long-head2048
+  long              batch  105  402 -13.39% -13.51% -10.57% -10.66% -11.05% -11.27% 150   3  2.9% external/ar-long-head2048
+  is_match          single 387  387  -7.46%  -7.77% -13.02% -13.42% -14.08% -14.44%  88   6  5.0% external/de-long-exceptions
+  is_match          batch  261  261 -11.86% -12.10% -17.85% -18.41% -18.31% -18.74%  91   6  6.0% external/el-long-tail512
+  find              single 387  387 -10.75% -10.83% -10.13% -10.44% -10.57% -10.90% 118   1  2.2% external/ar-long-head2048
+  find              batch  279  279 -17.26% -17.41% -10.62% -10.98% -11.82% -12.19% 142   0  3.1% external/bg-long-rank0n192
+  find_all          single 387  387 -11.07% -11.27% -10.25% -10.37% -11.00% -11.15% 126   1  2.1% external/ru-long-head2048
+  find_all          batch  279  279 -17.38% -17.31% -11.52% -11.20% -12.85% -12.80% 150   2  3.0% external/ar-long-head2048
+  match_ids         single 387  387 -10.92% -11.44% -10.98% -11.61% -11.46% -12.03% 120   3  3.2% external/pt-long-case512
+  match_ids         batch  279  279 -17.75% -17.67% -11.11% -11.21% -12.53% -12.45% 151   2  2.8% external/ar-long-head2048
+mixed expressions   single 144  576 -19.09% -19.57% -19.24% -19.97% -19.01% -19.70% 323   6  5.1% external/ar-long-head2048
+mixed expressions   batch  144  576 -18.63% -18.63% -17.77% -18.00% -17.43% -17.55% 312   9  5.7% external/ar-long-head2048
+mixed western       single  54  216  -0.45%  -0.70%  -0.69%  -0.26%  -0.80%  -0.66%   5   2 12.4% external/de-long-mixed
+mixed western       batch   18   54  -0.17%  +0.37%  -0.51%  +0.21%  -0.38%  +0.42%   1   0 13.2% external/de-long-mixed
+ordinary            single  72  288  -0.36%  -0.54%  -0.27%  -0.29%  -0.08%  +0.05%   3   2 10.3% external/de-long-choices
+unseen words        single  45  180  -7.07%  -7.23%  -5.32%  -5.91%  -4.53%  -5.23%  73  10 11.0% external/bg-long-rank512n1024
+unseen words        batch   45  180  -5.32%  -5.89%  -3.21%  -4.11%  -2.85%  -3.25%  71  21 11.9% external/bg-long-rank512n1024
+extra languages     single  18   72 -19.96% -19.87% -16.80% -17.08% -19.28% -19.48%  53   1 17.0% external/hy-long-rank0n192
+extra languages     batch   18   72 -19.85% -20.14% -13.88% -14.14% -16.66% -16.85%  55   0 21.0% external/bg-long-rank0n192
+case variety        single  99  396  -5.92%  -6.01%  -4.47%  -4.52%  -5.61%  -5.73%  68   0  5.3% external/pt-long-case512
+case variety        batch   99  396 -13.80% -13.96%  -4.77%  -4.79%  -7.76%  -7.94% 166   1  5.4% external/de-long-case512
+Individual panels for aligned
+challenge-real      batch   12   36 -17.66% -21.81% -13.51% -16.60% -13.51% -16.60%  25   2 16.0% external/de-short-broad
+challenge-small     batch   19   57  -8.60%  -9.23%  -3.65%  -4.21%  -4.34%  -4.90%  34  15 17.8% external/bit-tail-n16b346
+challenge-support   batch   14   42 -10.04% -10.38%  -2.37%  -1.48%  -2.37%  -1.48%  18   6 19.3% external/pay-volume-fan256
+core-large          single   8   32 -12.21% -12.90% -17.51% -17.40% -17.51% -17.40%  14   1 19.8% varied-holdout/cyrillic-compound-2048
+core-small          single   8   32 -17.12% -17.16% -24.69% -24.73% -24.69% -24.73%  16   0 20.5% varied/cyrillic-compound-32
+extra               single  18   72 -28.22% -28.35% -33.48% -33.63% -33.48% -33.63%  48   0 10.0% external/ru-medium-spread32
+extra-edges         single   9   36  -0.04%  -0.26%  -0.02%  -0.59%  -0.02%  -0.59%   2   0 23.1% external/mixed-long-late
+extra-miss          single   3   12 -54.68% -57.56% -51.21% -54.44% -51.21% -54.44%  12   0 37.8% external/ru-medium-miss256
+gaps                batch   42  126  -4.10%  -4.43%  +5.52%  +5.38%  +5.52%  +5.38%  35   9  6.0% external/fr-320-case512
+  96                batch    6   18 -28.09% -29.29% -24.57% -26.33% -24.57% -26.33%  16   0 26.2% external/sv-96-case512
+  128               batch    6   18 -15.48% -15.66%  -1.94%  -2.15%  -1.94%  -2.15%   9   0 26.1% external/sv-128-case512
+  160               batch    6   18  -9.81% -10.23%  +3.83%  +3.98%  +3.83%  +3.98%   8   1 28.2% external/fr-160-case512
+  192               batch    6   18  -0.54%  -0.83%  +5.96%  +5.77%  +5.96%  +5.77%   2   1 27.4% external/fr-192-case512
+  224               batch    6   18  +9.79% +10.20%  +9.19%  +9.88%  +9.19%  +9.88%   0   2 28.0% external/sv-224-case512
+  256               batch    6   18 +10.36% +10.13%  +9.59%  +9.17%  +9.59%  +9.17%   0   1 26.6% external/fr-256-case512
+  320               batch    6   18 +12.88% +12.99% +10.57% +10.65% +10.57% +10.65%   0   4 26.0% external/fr-320-case512
+language-s          single  18   72 -20.40% -20.45% -14.92% -15.04% -17.87% -17.95%  53   1 18.1% external/bg-long-rank0n192
+natural-cjk-mediumconfirm single  12   48 -11.41% -11.21%  -7.71%  -7.59%  -7.71%  -7.59%  18   1 16.5% external/ko-medium-head2048
+novel-midproof      batch   33   99  -0.40%  -0.21%  -0.59%  -0.53%  -0.59%  -0.53%  12   6  5.5% external/en-medium-case512
+novel-shortproof    batch   33   99 -28.51% -28.66% -27.61% -27.77% -27.68% -27.85%  96   0  5.3% external/ro-short-case512
+Individual panels for combined
+confirm-eval        single  18   72  -0.87%  -0.61%  +0.36%  +1.56%  -0.63%  +0.06%   5   5 21.8% external/it-long-mixed
+confirm-eval        batch    6   18  +2.37%  +2.56%  +2.32%  +2.59%  +2.06%  +2.30%   0   1 28.9% external/it-long-mixed
+core-large          single   8   32  -8.68%  -8.72% -12.03% -12.10% -12.03% -12.10%   8   1 20.2% varied/mixed-compound-2048
+core-small          single   8   32  -8.65%  -8.69% -11.27% -11.27% -11.27% -11.27%   9   1 20.2% varied-holdout/cyrillic-compound-32
+extra               single  18   72 -18.15% -18.24% -19.04% -18.96% -19.04% -18.96%  38   1 10.3% external/ru-medium-spread32
+extra-edges         single   9   36  +0.57%  +0.56%  +0.87%  +0.88%  +0.87%  +0.88%   1   0 23.4% external/mixed-long-frequent
+extra-miss          single   3   12  -3.50%  -3.51%  -2.71%  -2.71%  -2.71%  -2.71%   3   0 39.0% external/ru-medium-miss256
+fresh-eval          single  18   72  -0.83%  -0.69%  +1.11%  +2.69%  +0.72%  +1.97%   1   0 31.1% external/de-long-mixed
+fresh-eval          batch    6   18  +1.78%  +2.93%  +3.48%  +3.91%  +3.43%  +3.87%   0   0 32.3% external/de-long-mixed
+hold-eval           single  18   72  +0.64%  +0.62%  +2.47%  +2.58%  +2.06%  +2.14%   0   0 22.1% external/sv-long-mixed
+hold-eval           batch    6   18  +3.26%  +4.54%  +3.17%  +5.13%  +3.15%  +5.07%   0   1 24.5% external/sv-long-mixed
+language-b          batch   18   72 -19.54% -20.58% -12.45% -15.45% -15.42% -17.83%  54   0 17.5% external/bg-long-rank0n192
+language-s          single  18   72 -21.65% -21.94% -16.50% -16.61% -18.92% -19.13%  55   1 17.7% external/bg-long-rank0n192
+natural-cjk         single  54  216 -12.64% -12.67% -10.23% -10.24%  -9.01%  -8.97%  77   4 14.6% external/ko-long-head2048
+natural-cjk-batch   batch   54  216 -14.22% -15.49% -12.59% -15.08% -11.93% -13.66%  85   1 13.2% external/ko-long-head2048
+natural-cjk-mediumconfirm single  12   48 -17.82% -17.93% -11.26% -11.40% -11.26% -11.40%  26   0 18.5% external/ja-medium-head2048
+natural-other       single  90  360 -20.80% -21.19% -19.36% -20.00% -18.74% -19.33% 223   5  5.8% external/el-long-head2048
+natural-other-batch batch   90  360 -20.86% -22.97% -17.75% -20.65% -17.39% -20.30% 221   1  6.3% external/ar-long-head2048
+novel-b             batch   36  144 -12.78% -12.77%  -4.25%  -4.15%  -5.32%  -5.31%  63   5 13.9% external/de-long-case512
+novel-hold-b        batch   63  252  -7.11%  -7.28%  -0.55%  -0.46%  -0.73%  -1.15%  68  16  8.7% external/ro-long-case512
+novel-hold-s        single  63  252  -0.71%  -0.73%  +0.43%  +0.78%  -0.38%  -0.19%   5   0  7.3% external/ro-long-case512
+novel-s             single  36  144 -10.40% -10.23%  -4.78%  -4.80%  -6.07%  -6.01%  44   0 15.5% external/de-long-case512
+rules-eval          single  72  288  -0.08%  -0.29%  +0.78%  +0.61%  +0.60%  +0.49%   3   2  9.1% external/de-long-exceptions
+unseen              single  45  180  -3.55%  -3.59%  -3.54%  -3.52%  -2.61%  -2.60%  54  16  9.1% external/bg-long-rank512n1024
+unseen-batch        batch   45  180  -4.07%  -4.12%  -3.12%  -2.15%  -2.76%  -1.88%  66  18 10.8% external/uk-long-rank512n1024
+vocab-pilot         single  96  192  -8.77%  -9.01% -10.00% -10.10%  -9.14%  -9.27%  63   6  6.6% external/ar-long-head2048
+short head256       single   8   16  -6.93%  -7.01%  -6.97%  -6.99%  -7.10%  -7.11%   8   0 18.6% external/ru-short-head256
+medium head256      single   8   16  -6.16%  -6.20%  -2.43%  -2.36%  -2.43%  -2.36%   6   0 24.6% external/ar-medium-head256
+long head256        single   8   16  -8.96%  -8.97%  -7.66%  -7.60%  -7.34%  -7.27%   7   0 18.9% external/el-long-head256
+short tail256       single   8   16 -15.95% -15.99% -16.32% -16.32% -15.44% -15.50%  11   0 21.7% external/ru-short-tail256
+medium tail256      single   8   16 -21.65% -22.38% -12.64% -13.81% -12.64% -13.81%   9   0 34.0% external/ru-medium-tail256
+long tail256        single   8   16 -27.25% -27.21% -19.75% -19.57% -17.93% -17.72%   8   0 26.5% external/ru-long-tail256
+short head2048      single   8   16  +1.37%  +1.68%  +3.77%  +4.30%  +3.50%  +3.96%   0   2 16.4% external/ru-short-head2048
+medium head2048     single   8   16  -0.42%  -0.26%  -2.56%  -2.51%  -2.56%  -2.51%   1   1 29.2% external/ar-medium-head2048
+long head2048       single   8   16  -3.35%  -3.84%  -4.20%  -4.28%  -4.79%  -4.84%   4   0 19.8% external/ar-long-head2048
+short tail2048      single   8   16  -0.06%  -1.91%  +0.28%  -3.89%  +0.20%  -2.48%   2   1 26.7% external/el-short-tail2048
+medium tail2048     single   8   16  -1.50%  -1.75%  -6.90%  -6.88%  -6.90%  -6.88%   2   2 28.3% external/el-medium-tail2048
+long tail2048       single   8   16  -9.13%  -9.05% -17.22% -17.52% -18.74% -19.06%   5   0 20.6% external/ru-long-tail2048
+Individual panels for compiled
+language-s          single  18   72 -18.50% -18.82% -13.41% -13.78% -15.09% -15.47%  46   0 17.8% external/bg-long-rank0n192
+language-s-early    single  12   12 -18.28% -18.58% -23.61% -23.90% -31.93% -32.14%   6   1 19.9% external/hy-medium-rank512n1024
+natural-links-early single  36   36 -18.62% -18.74% -14.24% -14.45% -24.08% -24.32%  14   1 15.8% external/el-long-tail512
+natural-links-long  single  15   45 -15.88% -16.03% -12.50% -12.65% -12.72% -12.87%  14   0 14.3% external/ru-long-head2048
+natural-links-m     single  15   45 -18.42% -18.45% -13.65% -13.76% -13.65% -13.76%  26   1 13.8% external/ru-medium-head2048
+natural-links-short single  15   45 -28.34% -28.61% -24.10% -24.61% -23.59% -24.03%  36   0 10.2% external/el-short-head2048
+novel-s-early       single  24   24  -8.96%  -9.13% -11.31% -11.47% -16.49% -16.67%   6   0 10.7% external/ru-long-case24
+vocab-pilot         single  96  192  -5.49%  -5.78%  -7.31%  -7.33%  -6.48%  -6.47%  61   8  6.2% external/ar-long-head2048
+short head256       single   8   16  -6.67%  -6.80%  -4.75%  -5.18%  -4.22%  -4.59%   8   0 19.3% external/hi-short-head256
+medium head256      single   8   16  -6.33%  -6.66%  -1.05%  -1.16%  -1.05%  -1.16%   6   0 23.5% external/el-medium-head256
+long head256        single   8   16  -7.06%  -8.29%  -2.82%  -2.69%  -3.09%  -2.94%   5   0 19.5% external/ar-long-head256
+short tail256       single   8   16 -11.17% -12.71% -13.13% -16.08% -11.92% -15.29%   7   1 21.1% external/ru-short-tail256
+medium tail256      single   8   16  -5.09%  -4.76%  -3.89%  -3.67%  -3.89%  -3.67%   5   0 35.3% external/ru-medium-tail256
+long tail256        single   8   16 -10.81% -10.80%  -9.38%  -9.33%  -9.88%  -9.84%   5   0 30.4% external/ru-long-tail256
+short head2048      single   8   16  +0.81%  +0.54%  +7.83%  +5.81%  +7.57%  +5.27%   4   2 22.0% external/hi-short-head2048
+medium head2048     single   8   16  -1.01%  -0.08%  +0.93%  +2.25%  +0.93%  +2.25%   5   3 28.1% external/ar-medium-head2048
+long head2048       single   8   16  -5.14%  -5.86%  -3.69%  -4.04%  -3.98%  -4.17%   5   0 19.1% external/ar-long-head2048
+short tail2048      single   8   16  -2.62%  -2.48%  -2.90%  -2.69%  -3.30%  -3.04%   3   1 23.6% external/el-short-tail2048
+medium tail2048     single   8   16  +0.37%  -0.20%  +1.53%  +1.51%  +1.53%  +1.51%   2   1 32.8% external/el-medium-tail2048
+long tail2048       single   8   16 -10.13% -10.09% -16.67% -16.40% -17.91% -17.63%   6   0 22.4% external/el-long-tail2048
+Individual panels for composed
+language-s-early    single  12   12 -30.72% -31.38% -35.56% -35.70% -44.40% -44.98%   8   3 18.3% external/uk-medium-rank512n1024
+natural-cjk-mediumconfirm single  12   48 -17.78% -17.95% -12.40% -12.37% -12.40% -12.37%  24   0 16.7% external/ko-medium-head2048
+natural-other-lanes single  30   90 -20.66% -20.75% -16.01% -16.11% -16.01% -16.11%  62   0  9.2% external/ar-medium-head2048
+novel-s-early       single  24   24 -15.64% -15.71% -21.10% -21.18% -28.44% -28.57%   8   0 12.2% external/ru-medium-case128
+Individual panels for direct
+unseen-earliest     single  45   45  -4.38%  -4.39%  -3.70%  -3.71%  +0.77%  +0.78%  13   6  5.1% external/ka-short-rank512n1024
+unseen-earliest     batch   45   45  -4.06%  -4.04%  -3.99%  -3.90%  -0.72%  -0.67%  13   4  6.0% external/uk-medium-rank512n1024
+Individual panels for early
+language-s-early    single  12   12 -12.66% -13.73% -14.64% -15.84% -28.38% -33.62%   8   4 19.5% external/uk-medium-rank512n1024
+natural-links-early single  36   36 -20.25% -20.99% -17.35% -22.46% -24.92% -28.11%  19   5 18.0% external/el-long-tail512
+novel-hold-s-early  single  42   42  +0.18%  -0.11%  +0.01%  -0.33%  +0.53%  +0.32%   0   1  4.0% external/sv-medium-case512
+novel-s-early       single  24   24 -15.27% -15.48% -16.98% -17.07% -18.69% -18.60%   9   1  9.9% external/ru-medium-case24
+Individual panels for inline
+unseen-earliest     single  45   45  -0.58%  -1.14%  -1.09%  -2.03%  +3.18%  +2.39%   6   5  6.4% external/ta-short-rank512n1024
+unseen-earliest     batch   45   45  +0.99%  +0.83%  +0.97%  +0.30%  +4.64%  +4.73%   6   8  6.8% external/ta-short-rank512n1024
+Individual panels for links
+language-s          single  18   72 +63.61% +63.82% +65.23% +64.54% +77.70% +77.05%   0  45 18.2% external/hy-long-rank0n192
+natural-links-long  single  15   45 +48.61% +48.98% +117.01% +118.12% +118.80% +119.94%   1  20 14.3% external/el-long-head2048
+natural-links-m     single  15   45 +60.25% +60.21% +101.43% +101.25% +101.43% +101.25%   3  33 13.2% external/el-medium-head512
+natural-links-short single  15   45 +88.67% +89.12% +182.97% +183.93% +171.64% +172.48%   7  32 14.0% external/ru-short-head2048
+novel-hold-s-full   single  21   63  -6.48%  -6.47%  -7.22%  -7.19%  -7.22%  -7.19%   6   0  9.7% external/ro-medium-case512
+novel-s-full        single  12   36  +8.64%  +8.58% +10.06%  +9.99% +10.06%  +9.99%   0   6 15.4% external/de-medium-case512
+Individual panels for mask
+vocab-layout        single  60  120  -9.87% -10.14%  -5.29%  -8.40%  -5.69%  -7.56%  53   3 10.6% external/he-long-tail2048
+Individual panels for matrix
+language-s          single  18   72  -3.65%  -3.69%  -4.33%  -4.37%  -5.20%  -5.24%  17   6 17.4% external/bg-long-rank0n192
+natural-links-long  single  15   45  -6.90%  -7.12%  -4.75%  -4.99%  -4.78%  -5.03%  11   3 15.8% external/ru-long-head2048
+natural-links-m     single  15   45  -6.64%  -6.80%  -5.78%  -5.98%  -5.78%  -5.98%  13   2 13.8% external/el-medium-head512
+natural-links-short single  15   45  -1.68%  -1.62%  -3.42%  -3.39%  -3.11%  -3.04%  14  13 15.2% external/ru-short-head2048
+novel-s-full        single  12   36  -0.14%  +0.22%  -0.78%  -0.48%  -0.78%  -0.48%   0   0 13.8% external/en-medium-case512
+Individual panels for proofs
+challenge-real      batch   12   36  +1.28%  +1.36%  +1.72%  +1.79%  +1.72%  +1.79%   1   2 19.2% external/de-short-broad
+challenge-repeat    batch   10   30  +0.51%  +0.42%  +1.41%  +1.39%  +1.39%  +1.37%   0   0 29.0% external/fan-constant-many512
+challenge-small     batch   19   57 -17.16% -17.23% -17.40% -17.42% -17.56% -17.58%  34   0 19.4% external/bit-prefix-n16b346
+challenge-support   batch   14   42  -1.66%  -1.68%  -2.38%  -2.39%  -2.38%  -2.39%   4   0 19.7% external/pay-volume-fan256
+confirm-eval        single  18   72  +1.24%  +2.35%  +2.20%  +5.00%  +0.99%  +2.57%   0   8 20.3% external/it-long-mixed
+confirm-eval        batch    6   18  +3.47%  +2.87%  +3.16%  +2.53%  +2.84%  +2.24%   0   5 23.9% external/nl-long-mixed
+core-large          single   8   32 -13.36% -13.06% -19.97% -20.32% -19.97% -20.32%  15   0 20.7% varied/cyrillic-compound-2048
+core-small          single   8   32 -16.88% -17.29% -24.14% -24.79% -24.14% -24.79%  16   0 21.5% varied-holdout/cyrillic-compound-32
+extra               single  18   72 -28.17% -28.05% -33.09% -32.99% -33.09% -32.99%  48   0 10.7% external/ru-medium-spread32
+fresh-eval          single  18   72  +1.53%  +1.63%  +3.48%  +3.27%  +2.95%  +2.81%   0   0 31.9% external/de-long-mixed
+fresh-eval          batch    6   18  +0.76%  +0.42%  +1.79%  +2.11%  +1.71%  +2.03%   0   0 37.8% external/de-long-mixed
+gaps                batch   42  126 -26.80% -26.99% -24.37% -24.56% -24.37% -24.56% 102   0  7.3% external/sv-320-case512
+  96                batch    6   18 -33.86% -34.16% -34.77% -35.04% -34.77% -35.04%  18   0 29.7% external/fr-96-case512
+  128               batch    6   18 -32.13% -32.20% -31.76% -31.85% -31.76% -31.85%  18   0 27.4% external/sv-128-case512
+  160               batch    6   18 -29.61% -29.98% -29.93% -30.25% -29.93% -30.25%  18   0 27.2% external/fr-160-case512
+  192               batch    6   18 -24.20% -24.29% -24.71% -24.79% -24.71% -24.79%  15   0 25.9% external/fr-192-case512
+  224               batch    6   18 -25.49% -25.65% -24.69% -24.84% -24.69% -24.84%  14   0 28.6% external/sv-224-case512
+  256               batch    6   18 -22.84% -22.97% -22.89% -23.01% -22.89% -23.01%  11   0 26.1% external/en-256-case512
+  320               batch    6   18 -18.21% -18.43% -17.97% -18.21% -17.97% -18.21%   8   0 27.0% external/sv-320-case512
+hold-eval           single  18   72  +2.70%  +2.97%  +6.16%  +6.70%  +4.99%  +5.44%   0   7 22.9% external/pt-long-mixed
+hold-eval           batch    6   18  +9.18% +10.47%  +8.43%  +9.57%  +8.43%  +9.56%   0   8 23.5% external/ro-long-mixed
+language-b          batch   18   72 -19.68% -19.78% -15.61% -15.82% -17.70% -17.86%  56   1 18.7% external/hy-long-rank0n192
+language-s          single  18   72 -19.61% -19.55% -16.57% -16.61% -18.33% -18.27%  52   0 17.8% external/hy-long-rank512n1024
+natural-cjk         single  54  216 -14.06% -14.42% -11.28% -11.44% -10.33% -10.69%  90   4 13.2% external/ja-long-head2048
+natural-cjk-batch   batch   54  216 -14.25% -14.56% -12.08% -12.18% -11.24% -11.32%  88   3 14.5% external/ko-long-head2048
+natural-cjk-mediumconfirm single  12   48 -14.93% -15.00% -10.69% -10.81% -10.69% -10.81%  21   0 15.6% external/ja-medium-head2048
+natural-other       single  90  360 -22.87% -23.39% -21.97% -22.62% -21.28% -21.85% 243   4  5.5% external/ar-long-head2048
+natural-other-batch batch   90  360 -23.51% -24.05% -21.45% -22.04% -20.72% -21.28% 255   3  7.7% external/ar-long-head2048
+novel-b             batch   36  144 -17.01% -17.20%  -9.25%  -9.51% -10.78% -10.79%  79   2 12.3% external/de-long-case512
+novel-hold-b        batch   63  252 -11.92% -11.99%  -1.04%  -1.03%  -4.92%  -4.87%  82   0  7.4% external/ro-long-case512
+novel-hold-s        single  63  252  -0.74%  -0.75%  +0.12%  +0.05%  -0.50%  -0.38%   3   0  7.8% external/ro-long-case512
+novel-midproof      batch   33   99 -11.18% -11.21% -10.00% -10.02% -10.00% -10.02%  19   0  6.4% external/ro-medium-case512
+novel-s             single  36  144 -13.44% -13.53% -10.09% -10.33% -10.85% -11.07%  63   0 15.5% external/de-long-case512
+novel-shortproof    batch   33   99 -31.56% -31.67% -31.85% -31.96% -31.95% -32.03%  95   0  5.4% external/fr-short-case512
+rules-eval          single  72  288  +1.01%  +1.22%  +3.49%  +3.55%  +2.67%  +2.82%   1   8 10.1% external/de-long-exceptions
+unseen              single  45  180  -6.72%  -6.33%  -4.92%  -5.38%  -3.80%  -4.09%  65   8  8.8% external/uk-long-rank512n1024
+unseen-batch        batch   45  180  -5.67%  -6.00%  -5.32%  -6.42%  -4.38%  -5.40%  69  19 10.3% external/bg-long-rank512n1024
+vocab-pilot         single  96  192 -10.29% -10.78%  -9.58%  -9.49%  -9.11%  -9.23%  73   6  6.8% external/ar-long-head2048
+short head256       single   8   16  -9.59% -10.54% -10.50% -11.09%  -9.89% -10.53%   9   0 15.8% external/he-short-head256
+medium head256      single   8   16  -7.90%  -7.89%  -1.92%  -2.10%  -1.92%  -2.10%   5   0 23.3% external/hi-medium-head256
+long head256        single   8   16 -11.18% -11.08%  -7.01%  -6.97%  -6.46%  -6.59%   9   0 21.7% external/el-long-head256
+short tail256       single   8   16 -17.30% -16.60% -18.95% -16.94% -18.30% -16.13%  10   0 27.4% external/ru-short-tail256
+medium tail256      single   8   16 -20.64% -21.86% -12.55% -13.97% -12.55% -13.97%   8   0 31.7% external/ru-medium-tail256
+long tail256        single   8   16 -29.71% -30.65% -22.54% -23.24% -21.04% -21.61%   9   0 23.8% external/ru-long-tail256
+short head2048      single   8   16  +1.86%  +0.39%  +7.27%  +7.15%  +5.58%  +4.98%   1   1 21.0% external/he-short-head2048
+medium head2048     single   8   16  -2.16%  -2.53%  -5.01%  -5.84%  -5.01%  -5.84%   3   0 24.6% external/ar-medium-head2048
+long head2048       single   8   16  -5.47%  -4.50%  -4.45%  -3.42%  -5.34%  -4.31%   6   0 21.1% external/ar-long-head2048
+short tail2048      single   8   16  -1.89%  -1.36%  -2.17%  -1.72%  -1.76%  -1.27%   1   1 25.9% external/el-short-tail2048
+medium tail2048     single   8   16  -5.64%  -8.09%  -9.96% -11.77%  -9.96% -11.77%   5   2 24.5% external/el-medium-tail2048
+long tail2048       single   8   16  -8.70%  -9.30% -11.82% -12.02% -13.01% -13.30%   7   2 21.1% external/el-long-tail2048
+vocab-route         single  18   18  +0.19%  +0.02%  +0.35%  +0.17%  +0.23%  +0.06%   0   0 16.9% external/he-long-head2048
+Individual panels for refine
+unseen              single  45  180  -8.68%  -8.84%  -3.59%  -3.98%  -3.84%  -4.06%  90   3  9.4% external/bg-long-rank512n1024
+unseen-batch        batch   45  180  -7.98%  -8.03%  -4.69%  -4.60%  -4.27%  -4.22%  88   7  9.5% external/bg-long-rank512n1024
+unseen-earliest     single  45   45  -8.52%  -8.49%  -7.20%  -7.16%  -3.91%  -3.41%  26   1  4.8% external/ka-long-rank0n192
+unseen-earliest     batch   45   45  -5.45%  -5.13%  -5.07%  -4.40%  -1.84%  -1.39%  19   3  6.1% external/ta-short-rank512n1024
+vocab-layout        single  60  120 -11.73% -12.02%  -8.19%  -8.64%  -8.34%  -8.64%  58   0  7.4% external/ru-long-head2048
+Individual panels for release
+challenge-real      batch   12   36  +0.89%  +0.98%  +1.59%  +1.58%  +1.59%  +1.58%   0   2 16.5% external/de-short-broad
+challenge-repeat    batch   10   30  -0.01%  +0.43%  +1.16%  +3.63%  +1.15%  +3.61%   0   1 40.2% external/fan-constant-many512
+challenge-small     batch   19   57 -16.74% -16.83% -15.43% -15.52% -15.68% -15.74%  32   0 18.6% external/bit-tail-n16b346
+challenge-support   batch   14   42  -1.57%  -2.51%  -3.61%  -3.97%  -3.61%  -3.97%   3   2 21.8% external/pay-policy-count
+confirm-eval        single  18   72  -0.63%  -0.68%  -0.52%  -0.56%  -0.66%  -0.70%   2   2 23.4% external/fr-long-mixed
+confirm-eval        batch    6   18  -1.21%  -1.31%  -1.31%  -1.32%  -1.36%  -1.38%   1   0 23.0% external/it-long-mixed
+fresh-eval          single  18   72  -0.73%  -0.93%  -1.99%  -1.24%  -1.79%  -1.23%   3   0 32.7% external/de-long-mixed
+fresh-eval          batch    6   18  -0.24%  +0.23%  -1.61%  -0.99%  -1.56%  -0.95%   0   0 38.6% external/de-long-mixed
+gaps                batch   42  126 -26.84% -27.12% -24.24% -24.39% -24.24% -24.39% 106   0  7.8% external/fr-320-case512
+  96                batch    6   18 -32.92% -33.41% -33.18% -33.76% -33.18% -33.76%  18   0 28.3% external/sv-96-case512
+  128               batch    6   18 -32.40% -32.74% -32.29% -32.59% -32.29% -32.59%  18   0 26.3% external/sv-128-case512
+  160               batch    6   18 -30.52% -31.27% -31.95% -32.75% -31.95% -32.75%  18   0 26.4% external/sv-160-case512
+  192               batch    6   18 -24.75% -24.60% -23.68% -23.45% -23.68% -23.45%  14   0 24.0% external/fr-192-case512
+  224               batch    6   18 -25.27% -25.92% -25.24% -25.67% -25.24% -25.67%  14   0 27.8% external/sv-224-case512
+  256               batch    6   18 -21.45% -21.15% -20.09% -19.54% -20.09% -19.54%  13   0 28.5% external/fr-256-case512
+  320               batch    6   18 -19.43% -19.45% -18.85% -18.92% -18.85% -18.92%  11   0 28.2% external/fr-320-case512
+hold-eval           single  18   72  +0.03%  -0.50%  +0.57%  +0.97%  +0.16%  -0.06%   0   0 23.5% external/ro-long-mixed
+hold-eval           batch    6   18  +0.96%  +2.23%  +0.97%  +2.22%  +0.97%  +2.21%   0   0 23.4% external/sv-long-mixed
+language-b          batch   18   72 -19.85% -20.14% -13.88% -14.14% -16.66% -16.85%  55   0 21.0% external/bg-long-rank0n192
+language-s          single  18   72 -19.96% -19.87% -16.80% -17.08% -19.28% -19.48%  53   1 17.0% external/hy-long-rank0n192
+natural-cjk         single  54  216 -13.29% -13.89%  -9.71% -10.80%  -9.34% -10.53%  88   0 17.0% external/ko-long-head2048
+natural-cjk-batch   batch   54  216 -12.16% -12.03%  -8.64%  -8.57%  -8.06%  -7.87%  75   5 15.5% external/ko-long-head2048
+natural-cjk-restart single  19   24  -3.89%  -3.74%  -5.62%  -5.46%  -5.19%  -4.95%   5   0 42.8% external/ko-long-head2048
+natural-other       single  90  360 -22.37% -22.80% -21.77% -22.52% -21.09% -21.76% 235   6  6.4% external/ar-long-head2048
+natural-other-batch batch   90  360 -22.29% -22.36% -19.87% -20.16% -19.15% -19.33% 237   4  7.0% external/ar-long-head2048
+novel-b             batch   36  144 -17.01% -16.99%  -9.53%  -9.10% -11.27% -10.98%  82   0 15.8% external/de-long-case512
+novel-hold-b        batch   63  252 -11.92% -12.18%  -2.27%  -2.56%  -5.74%  -6.23%  84   1  7.6% external/sv-long-case512
+novel-hold-s        single  63  252  -1.65%  -1.69%  -1.54%  -1.50%  -2.49%  -2.53%   6   0  8.3% external/pt-long-case512
+novel-midproof      batch   33   99 -11.72% -11.76% -10.85% -10.62% -10.85% -10.62%  26   0  8.7% external/es-medium-case512
+novel-s             single  36  144 -12.94% -13.11%  -9.72%  -9.88% -10.74% -10.94%  62   0 14.6% external/de-long-case512
+novel-shortproof    batch   33   99 -31.05% -31.41% -31.45% -31.32% -31.59% -31.39%  91   0  5.5% external/ro-short-case512
+rules-eval          single  72  288  -0.36%  -0.54%  -0.27%  -0.29%  -0.08%  +0.05%   3   2 10.3% external/de-long-choices
+unseen              single  45  180  -7.07%  -7.23%  -5.32%  -5.91%  -4.53%  -5.23%  73  10 11.0% external/bg-long-rank512n1024
+unseen-batch        batch   45  180  -5.32%  -5.89%  -3.21%  -4.11%  -2.85%  -3.25%  71  21 11.9% external/bg-long-rank512n1024
+unseen-earliest     single  45   45  -0.02%  -0.02%  -1.83%  -1.82%  +2.40%  +2.51%   6  11  4.7% external/uk-medium-rank512n1024
+unseen-earliest     batch   45   45  +2.43%  +2.51%  +1.48%  +1.49%  +4.66%  +4.67%   5  13  5.1% external/hy-long-rank512n1024
+vocab-layout        single  60  120  -9.72%  -9.78% -10.16% -10.44%  -9.21%  -9.41%  50   3  7.4% external/ar-long-head2048
+Individual panels for resume
+gaps                batch   42  126 -27.57% -27.83% -25.06% -25.56% -25.06% -25.56% 113   0  7.0% external/fr-320-case512
+  96                batch    6   18 -34.31% -34.32% -35.60% -35.70% -35.60% -35.70%  18   0 28.1% external/en-96-case512
+  128               batch    6   18 -32.26% -32.12% -32.47% -31.05% -32.47% -31.05%  17   0 27.5% external/fr-128-case512
+  160               batch    6   18 -30.22% -30.51% -31.45% -31.88% -31.45% -31.88%  18   0 28.0% external/sv-160-case512
+  192               batch    6   18 -27.05% -27.83% -28.33% -29.78% -28.33% -29.78%  16   0 35.5% external/fr-192-case512
+  224               batch    6   18 -24.44% -24.55% -23.14% -23.26% -23.14% -23.26%  14   0 28.5% external/fr-224-case512
+  256               batch    6   18 -23.47% -24.03% -21.61% -22.06% -21.61% -22.06%  15   0 26.6% external/en-256-case512
+  320               batch    6   18 -20.18% -20.41% -19.00% -19.64% -19.00% -19.64%  15   0 28.6% external/fr-320-case512
+novel-midproof      batch   33   99 -10.09% -10.38%  -7.74%  -8.15%  -7.74%  -8.15%  17   0  6.8% external/es-medium-case512
+Individual panels for rows
+language-s          single  18   72 -15.17% -15.13% -12.52% -11.74% -14.23% -13.70%  40   2 17.0% external/hy-long-rank0n192
+natural-links-long  single  15   45 -13.82% -15.07% -10.36% -11.52% -10.50% -11.66%  11   0 13.4% external/ru-long-head2048
+natural-links-m     single  15   45 -19.76% -19.92% -13.96% -14.15% -13.96% -14.15%  29   0 11.8% external/ru-medium-head2048
+natural-links-short single  15   45 -25.64% -25.60% -20.15% -20.11% -19.45% -19.41%  38   1 13.2% external/ru-short-head2048
+natural-other-lanes single  30   90 -20.43% -20.70% -13.30% -13.93% -13.30% -13.93%  53   1  9.9% external/ar-medium-head2048
+novel-s-full        single  12   36  -6.74%  -6.88%  -7.17%  -7.28%  -7.17%  -7.28%   1   0 16.4% external/de-medium-case512
+vocab-pilot         single  96  192  -4.94%  -5.02%  -6.70%  -6.74%  -6.19%  -6.32%  49   9  8.3% external/ar-long-head2048
+short head256       single   8   16  -6.16%  -6.24%  -5.08%  -5.11%  -4.80%  -4.84%   5   0 19.6% external/ar-short-head256
+medium head256      single   8   16  -6.56%  -6.65%  -2.38%  -2.40%  -2.38%  -2.40%   5   0 26.7% external/ar-medium-head256
+long head256        single   8   16  -6.19%  -6.23%  -2.97%  -3.31%  -3.35%  -3.71%   6   0 21.5% external/el-long-head256
+short tail256       single   8   16  -9.77%  -9.80% -10.62% -10.81%  -9.65%  -9.86%   7   0 20.7% external/ar-short-tail256
+medium tail256      single   8   16  -5.67%  -5.31%  -5.91%  -5.84%  -5.91%  -5.84%   4   0 30.4% external/ru-medium-tail256
+long tail256        single   8   16  -8.54%  -8.48%  -7.34%  -7.27%  -7.86%  -7.79%   4   0 29.5% external/ru-long-tail256
+short head2048      single   8   16  +1.01%  +0.85%  +7.47%  +7.38%  +6.57%  +6.45%   3   5 18.3% external/ru-short-head2048
+medium head2048     single   8   16  -2.56%  -3.25%  -2.09%  -3.22%  -2.09%  -3.22%   3   1 26.7% external/ar-medium-head2048
+long head2048       single   8   16  -3.19%  -3.14%  -1.26%  -1.13%  -1.37%  -1.22%   3   0 24.9% external/ar-long-head2048
+short tail2048      single   8   16  -0.03%  -0.16%  -1.25%  -1.37%  -1.40%  -1.55%   2   2 24.6% external/ko-short-tail2048
+medium tail2048     single   8   16  -1.05%  -1.33%  -1.69%  -2.73%  -1.69%  -2.73%   1   1 28.1% external/ar-medium-tail2048
+long tail2048       single   8   16  -9.81%  -9.72% -18.99% -18.90% -20.38% -20.32%   6   0 27.1% external/ar-long-tail2048
+Individual panels for signal
+vocab-route         single  18   18  -9.08%  -9.44% -11.32% -11.48% -12.03% -12.32%  10   3 19.2% external/he-long-head2048
+Individual panels for stream
+language-s          single  18   72 -19.45% -20.15% -10.10% -10.23% -12.71% -13.39%  48   3 19.1% external/hy-long-rank0n192
+language-s-early    single  12   12 -26.20% -27.01% -33.28% -34.57% -40.18% -41.38%   8   3 25.3% external/uk-medium-rank512n1024
+natural-links-early single  36   36 -30.85% -31.82% -37.59% -40.85% -44.19% -47.32%  14   2 15.6% external/ru-long-tail512
+natural-links-long  single  15   45 -12.85% -13.32% -10.82% -11.60% -10.99% -11.78%  14   6 14.3% external/el-long-head2048
+natural-links-m     single  15   45 -17.05% -17.42% -12.94% -13.41% -12.94% -13.41%  26   1 13.5% external/el-medium-head512
+natural-links-short single  15   45 -26.86% -27.24% -24.44% -24.91% -23.55% -24.11%  36   4 14.3% external/ru-short-head2048
+novel-s-early       single  24   24 -12.83% -12.81% -12.74% -12.76% -19.12% -19.17%   5   0 10.7% external/ru-medium-case24
+Individual panels for table
+language-s          single  18   72 -20.18% -20.37% -10.14%  -8.42% -13.26% -11.98%  47   3 18.8% external/uk-long-rank0n192
+natural-links-early single  36   36 -33.58% -35.96% -40.88% -43.90% -47.79% -51.53%  16   0 15.3% external/el-long-tail512
+natural-links-long  single  15   45 -14.09% -14.69%  -9.72% -10.09%  -9.99% -10.36%  11   1 13.2% external/ru-long-head2048
+natural-links-m     single  15   45 -20.48% -20.58% -15.26% -15.29% -15.26% -15.29%  29   0 13.5% external/el-medium-head2048
+natural-links-short single  15   45 -24.87% -25.07% -19.31% -19.62% -18.54% -18.89%  33   1 13.7% external/ru-short-head2048
+natural-other-lanes single  30   90 -19.68% -20.18% -14.07% -14.35% -14.07% -14.35%  61   1 11.8% external/ar-medium-head2048
+novel-s-early       single  24   24 -13.33% -15.89% -14.45% -18.88% -21.83% -27.65%   5   0  9.7% external/ru-long-case24
+novel-s-full        single  12   36  -3.49%  -2.86%  -2.50%  -1.38%  -2.50%  -1.38%   2   0 14.6% external/de-medium-case512
+vocab-pilot         single  96  192  -6.58%  -6.77%  -8.93%  -9.05%  -8.45%  -8.69%  60  13  7.8% external/he-long-head2048
+short head256       single   8   16  -9.19% -10.01%  -9.88% -10.06%  -9.20%  -9.39%   9   0 26.3% external/ru-short-head256
+medium head256      single   8   16  -6.47%  -5.64%  -6.11%  -6.05%  -6.11%  -6.05%   6   1 36.9% external/ar-medium-head256
+long head256        single   8   16  -9.94%  -9.29%  -5.83%  -5.43%  -5.82%  -5.40%   6   0 21.2% external/el-long-head256
+short tail256       single   8   16 -14.19% -14.43% -16.58% -16.83% -14.74% -14.99%   8   1 18.8% external/ru-short-tail256
+medium tail256      single   8   16 -11.12% -13.89% -11.66% -16.99% -11.66% -16.99%   6   0 38.9% external/ru-medium-tail256
+long tail256        single   8   16 -11.55% -11.59% -10.75% -10.82% -11.53% -11.57%   5   0 23.6% external/ru-long-tail256
+short head2048      single   8   16  +2.68%  +3.07%  +4.03%  +5.01%  +4.01%  +5.07%   1   2 16.2% external/ko-short-head2048
+medium head2048     single   8   16  -0.61%  -0.05%  +5.12%  +7.28%  +5.12%  +7.28%   2   3 21.0% external/ar-medium-head2048
+long head2048       single   8   16  -5.39%  -5.26%  -4.55%  -4.26%  -4.92%  -4.75%   6   1 22.6% external/he-long-head2048
+short tail2048      single   8   16  +1.48%  +0.83%  +2.57%  +2.04%  +3.13%  +2.62%   2   3 26.3% external/el-short-tail2048
+medium tail2048     single   8   16  -2.52%  -2.29%  -6.45%  -7.47%  -6.45%  -7.47%   3   2 25.4% external/el-medium-tail2048
+long tail2048       single   8   16 -10.29% -10.68% -19.16% -20.08% -20.92% -21.82%   6   0 21.5% external/ru-long-tail2048
+Individual panels for tile
+challenge-real      batch   12   36  +1.62%  +1.34%  +2.75%  +2.21%  +2.75%  +2.21%   2   4 15.8% external/de-short-broad
+challenge-small     batch   19   57 -11.84% -12.17%  -4.63%  -4.98%  -5.35%  -5.68%  16   0 17.2% external/bit-tail-n16b346
+challenge-support   batch   14   42  -1.05%  -0.95%  -0.56%  -0.55%  -0.56%  -0.55%   3   1 15.8% external/pay-volume-fan256
+gaps                batch   42  126 -13.71% -13.74% -10.50% -10.54% -10.50% -10.54%  39   0  7.2% external/fr-256-case512
+  96                batch    6   18 -34.97% -34.99% -37.12% -37.10% -37.12% -37.10%  18   0 29.1% external/en-96-case512
+  128               batch    6   18 -35.50% -35.58% -36.37% -36.46% -36.37% -36.46%  18   0 33.5% external/fr-128-case512
+  160               batch    6   18  -2.73%  -2.74%  -3.81%  -3.83%  -3.81%  -3.83%   1   0 26.7% external/sv-160-case512
+  192               batch    6   18  -3.43%  -3.46%  -5.51%  -5.53%  -5.51%  -5.53%   1   0 29.8% external/en-192-case512
+  224               batch    6   18  -3.16%  -3.15%  -5.02%  -5.03%  -5.02%  -5.03%   0   0 26.3% external/en-224-case512
+  256               batch    6   18  -4.08%  -4.09%  -7.64%  -7.70%  -7.64%  -7.70%   1   0 32.3% external/fr-256-case512
+  320               batch    6   18  -2.70%  -2.70%  -5.66%  -5.69%  -5.66%  -5.69%   0   0 27.5% external/sv-320-case512
+novel-midproof      batch   33   99  -6.65%  -6.70%  -5.89%  -6.00%  -5.89%  -6.00%  17   0  7.9% external/ro-medium-case512
+novel-shortproof    batch   33   99 -32.67% -33.39% -33.50% -34.48% -33.68% -34.69%  95   0  6.6% external/ro-short-case512
+Individual panels for triple
+language-s          single  18   72  +0.78%  +0.83%  +2.85%  +2.30%  +2.47%  +2.08%   3   7 19.0% external/bg-long-rank0n192
+natural-links-long  single  15   45  +2.34%  +2.02%  +6.64%  +6.53%  +6.75%  +6.65%   5  10 13.8% external/ru-long-head2048
+natural-links-m     single  15   45  -0.64%  -0.76%  +5.02%  +4.85%  +5.02%  +4.85%  13  13 13.4% external/el-medium-head512
+natural-links-short single  15   45  -0.51%  -0.89%  +0.76%  -0.01%  +0.61%  -0.29%  20  17  9.8% external/el-short-head2048
+novel-s-full        single  12   36  -1.54%  -1.65%  -1.18%  -1.01%  -1.18%  -1.01%   3   0 13.4% external/en-medium-case512
+Individual panels for window
+language-s-early    single  12   12 -17.13% -17.99% -24.58% -27.52% -30.53% -33.95%   8   4 18.5% external/uk-medium-rank512n1024
+natural-links-early single  36   36 -15.09% -14.98% -19.86% -19.71% -24.93% -24.52%  11   3 15.9% external/ru-long-tail512
+novel-s-early       single  24   24  -9.10%  -8.38%  -9.51%  -8.99% -14.09% -13.45%   5   0 12.2% external/ru-long-case24

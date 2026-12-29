@@ -1,0 +1,30 @@
+up challenge-support +74.63% +86.20% external/pay-volume-fan32/batch_match_ids
+up challenge-support +20.95% +21.07% external/pay-share-roots2/batch_match_ids
+up challenge-support +50.16% +51.03% external/pay-volume-fan256/batch_match_ids
+up challenge-support +13.92% +15.94% external/pay-volume-fan256/batch_find
+up challenge-support +24.47% +24.11% external/pay-volume-fan128/batch_match_ids
+up challenge-support +15.63% +20.40% external/pay-volume-fan256/batch_find_all
+
+challenge-support                fix APIs      CPU     wall  low high
+batch                             14   42  -10.04%  -10.38%   18    6
+batch batch_find                  14   14  -13.16%  -13.63%    5    1
+batch batch_find_all              14   14  -15.21%  -15.22%    8    1
+batch batch_match_ids             14   14   -1.14%   -1.71%    5    4
+batch family count                 1    3   -7.59%   -7.84%    1    0
+batch family fan128                1    3  +11.98%  +11.88%    0    1
+batch family fan256                1    3  +25.53%  +28.23%    0    3
+batch family fan32                 1    3   +9.92%  +12.37%    1    1
+batch family fan4                  1    3   +0.10%   -0.62%    0    0
+batch family fan8                  1    3  -17.86%  -18.71%    1    0
+batch family guard                 1    3  -24.40%  -24.43%    3    0
+batch family mixed                 1    3   +0.63%   +1.99%    0    0
+batch family overlap               1    3   +2.41%   +3.39%    0    0
+batch family roots16               1    3  -29.53%  -30.53%    3    0
+batch family roots2                1    3   +7.01%   +7.00%    0    1
+batch family roots32               1    3  -32.97%  -33.02%    3    0
+batch family roots8                1    3  -20.69%  -22.70%    3    0
+batch family same                  1    3  -38.04%  -41.46%    3    0
+batch length policy                4   12  -18.76%  -19.70%    7    0
+batch length share                 4   12  -20.43%  -21.23%    9    1
+batch length sharing               1    3   +2.41%   +3.39%    0    0
+batch length volume                5   15   +4.90%   +5.42%    2    5

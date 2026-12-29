@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 59ba90e4)
+HEAD is now at 59ba90e4 Resume dense batch rows at the last accepted end and retain early proofs
+[2026-12-29T15:38:03Z] arm SHA=59ba90e403359fd94dc523357db5c824bf598e23
+passed=167 failed=0 ignored=0
+[2026-12-29T15:41:22Z] wasm-simd SHA=59ba90e403359fd94dc523357db5c824bf598e23 RUSTFLAGS=-C target-feature=+simd128
+passed=270 failed=0 ignored=1
+[2026-12-29T15:42:09Z] wasm-scalar SHA=59ba90e403359fd94dc523357db5c824bf598e23 RUSTFLAGS=-C target-feature=-simd128
+passed=270 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 59ba90e403359fd94dc523357db5c824bf598e23; logs: /workspace/scratch/research/meter/logs/59ba90e4

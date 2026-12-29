@@ -1,0 +1,10 @@
+up core-large +11.89% +11.41% varied/cyrillic-compound-2048/is_match
+
+core-large                       fix APIs      CPU     wall  low high
+single                             8   32  -12.21%  -12.90%   14    1
+single find                        8    8  -14.10%  -14.13%    4    0
+single find_all_into               8    8  -11.79%  -12.89%    3    0
+single is_match                    8    8   -7.60%   -9.12%    3    1
+single match_ids_into              8    8  -15.16%  -15.35%    4    0
+single suite varied                4   16   -7.80%   -9.20%    6    1
+single suite varied-holdout        4   16  -16.41%  -16.45%    8    0

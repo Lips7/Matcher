@@ -1,0 +1,19 @@
+up natural-cjk-pilot +25.15% +25.21% external/ko-short-tail2048/batch_find_all
+up natural-cjk-pilot +10.61% +10.40% external/ko-short-tail512/batch_match_ids
+up natural-cjk-pilot +19.72% +19.74% external/ko-short-tail512/batch_find_all
+up natural-cjk-pilot +16.93% +16.95% external/ko-short-head2048/batch_find
+up natural-cjk-pilot +16.15% +16.22% external/ko-short-head2048/batch_match_ids
+
+natural-cjk-pilot                fix APIs      CPU     wall  low high
+batch                             35   84   -0.75%   -0.76%   13    5
+batch batch_find                  29   29   -1.45%   -1.48%    5    1
+batch batch_find_all              28   28   +0.83%   +0.82%    2    2
+batch batch_match_ids             27   27   -0.44%   -0.41%    6    2
+batch family head128               5   15   -1.05%   -1.05%    1    0
+batch family head2048              6   13   +2.08%   +2.09%    0    2
+batch family head512               6   14   -0.20%   -0.16%    0    0
+batch family tail128               6   13   -2.42%   -2.47%    4    0
+batch family tail2048              6   15   +0.25%   +0.32%    3    1
+batch family tail512               6   14   -3.14%   -3.23%    5    2
+batch length medium               18   42   -2.03%   -2.06%   10    0
+batch length short                17   42   +0.62%   +0.64%    3    5

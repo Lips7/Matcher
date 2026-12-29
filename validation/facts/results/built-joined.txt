@@ -1,0 +1,10 @@
+up built +7.23% +7.15% mixed-rules/32768-t100-sparse/find
+up built +4.96% +4.93% mixed-rules/1024-t25-sparse/find_all_into
+
+built                            fix APIs      CPU     wall  low high
+single                             4   16   -0.27%   -0.27%    0    2
+single find                        4    4   +3.39%   +3.37%    0    1
+single find_all_into               4    4   -1.29%   -1.48%    0    1
+single is_match                    4    4   +0.13%   +0.35%    0    0
+single match_ids_into              4    4   -3.20%   -3.19%    0    0
+single suite mixed-rules           4   16   -0.27%   -0.27%    0    2

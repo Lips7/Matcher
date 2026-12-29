@@ -1,0 +1,16 @@
+up core-expression +16.86% +17.16% decisions/covered-small/batch_find
+up core-expression +11.35% +11.18% corpus-holdout/bank-compound/batch_match_ids
+up core-expression +8.38% +8.27% varied-holdout/ascii-compound-32/batch_find_all
+up core-expression +17.42% +37.66% decisions/covered-small/batch_match_ids
+
+core-expression                  fix APIs      CPU     wall  low high
+batch                             32   96   +0.22%   +0.33%    0    4
+batch batch_find                  32   32   -0.24%   +0.36%    0    1
+batch batch_find_all              32   32   +0.50%   -0.11%    0    1
+batch batch_match_ids             32   32   +0.39%   +0.73%    0    2
+batch suite batch                  4   12   -0.71%   -0.69%    0    0
+batch suite corpus-dev             1    3   +4.24%   -3.09%    0    0
+batch suite corpus-holdout         1    3   +3.64%   +3.58%    0    1
+batch suite decisions             10   30   +1.01%   +1.60%    0    2
+batch suite varied                 8   24   -0.21%   +0.52%    0    0
+batch suite varied-holdout         8   24   -0.79%   -0.89%    0    1

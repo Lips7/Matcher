@@ -1,0 +1,12 @@
+up confirm-compound +5.98% +6.06% external/nl-medium-mixed/batch_find
+
+confirm-compound                 fix APIs      CPU     wall  low high
+batch                             18   54   +0.29%   +0.57%    0    1
+batch batch_find                  18   18   +0.74%   +0.89%    0    1
+batch batch_find_all              18   18   -0.59%   +0.11%    0    0
+batch batch_match_ids             18   18   +0.74%   +0.72%    0    0
+batch family logic                 6   18   +0.63%   +0.63%    0    0
+batch family mixed                 6   18   +0.04%   -0.35%    0    1
+batch family mixed-small           6   18   +0.21%   +1.44%    0    0
+batch length medium                9   27   +0.48%   +0.81%    0    1
+batch length short                 9   27   +0.11%   +0.33%    0    0

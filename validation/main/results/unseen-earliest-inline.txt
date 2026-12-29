@@ -1,0 +1,29 @@
+up unseen-earliest +19.63% +20.72% external/hy-medium-rank512n1024/find
+up unseen-earliest +17.95% +19.84% external/uk-medium-rank512n1024/find
+up unseen-earliest +9.00% +9.06% external/uk-short-rank512n1024/find
+up unseen-earliest +7.57% +7.80% external/ur-medium-rank512n1024/find
+up unseen-earliest +15.74% +15.95% external/uk-long-rank512n1024/find
+up unseen-earliest +17.93% +17.66% external/uk-short-rank512n1024/batch_find
+up unseen-earliest +17.25% +17.10% external/hy-short-rank512n1024/batch_find
+up unseen-earliest +9.10% +9.13% external/bg-short-rank512n1024/batch_find
+up unseen-earliest +8.97% +10.38% external/ta-medium-rank512n1024/batch_find
+up unseen-earliest +14.59% +14.76% external/bg-medium-rank512n1024/batch_find
+up unseen-earliest +9.53% +9.56% external/bg-long-rank512n1024/batch_find
+up unseen-earliest +9.91% +9.91% external/uk-long-rank512n1024/batch_find
+up unseen-earliest +5.96% +5.90% external/ka-medium-rank512n1024/batch_find
+
+unseen-earliest                  fix APIs      CPU     wall  low high
+batch                             45   45   +0.99%   +0.83%    6    8
+batch batch_find                  45   45   +0.99%   +0.83%    6    8
+batch family rank0n192            24   24   -0.98%   -0.94%    3    0
+batch family rank512n1024         21   21   +3.29%   +2.89%    3    8
+batch length long                 15   15   -0.95%   -1.04%    2    2
+batch length medium               15   15   +3.22%   +3.50%    1    3
+batch length short                15   15   +0.76%   +0.09%    3    3
+single                            45   45   -0.58%   -1.14%    6    5
+single family rank0n192           24   24   -1.86%   -1.95%    3    0
+single family rank512n1024        21   21   +0.91%   -0.21%    3    5
+single find                       45   45   -0.58%   -1.14%    6    5
+single length long                15   15   -0.54%   +0.04%    2    1
+single length medium              15   15   +3.07%   +2.99%    0    3
+single length short               15   15   -4.14%   -6.24%    4    1

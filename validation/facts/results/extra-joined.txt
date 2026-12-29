@@ -1,0 +1,18 @@
+up extra +8.63% +9.18% external/ru-medium-repeat256/match_ids_into
+up extra +7.40% +7.61% external/ru-medium-miss256/match_ids_into
+up extra +8.00% +7.82% external/mix-medium-spread32/is_match
+up extra +11.17% +11.22% external/ru-medium-miss32/find
+
+extra                            fix APIs      CPU     wall  low high
+single                            18   72   +1.10%   +1.16%    0    4
+single family miss256              3   12   +1.05%   +1.13%    0    1
+single family miss32               3   12   +1.83%   +1.74%    0    1
+single family repeat256            3   12   +1.60%   +1.74%    0    1
+single family repeat32             3   12   +2.91%   +2.88%    0    0
+single family spread256            3   12   -0.47%   -0.58%    0    0
+single family spread32             3   12   -0.27%   +0.11%    0    1
+single find                       18   18   +1.12%   +1.07%    0    1
+single find_all_into              18   18   -0.36%   -0.25%    0    0
+single is_match                   18   18   +2.25%   +2.13%    0    1
+single length medium              18   72   +1.10%   +1.16%    0    4
+single match_ids_into             18   18   +1.42%   +1.72%    0    2

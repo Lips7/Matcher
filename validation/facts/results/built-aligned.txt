@@ -1,0 +1,8 @@
+
+built                            fix APIs      CPU     wall  low high
+single                             4   16   -1.47%   -2.89%    0    0
+single find                        4    4   -2.93%   -3.55%    0    0
+single find_all_into               4    4   -2.21%   -3.76%    0    0
+single is_match                    4    4   -0.79%   -2.22%    0    0
+single match_ids_into              4    4   +0.05%   -2.04%    0    0
+single suite mixed-rules           4   16   -1.47%   -2.89%    0    0

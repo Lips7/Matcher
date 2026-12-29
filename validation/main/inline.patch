@@ -1,0 +1,13 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index f63f9011..7437526c 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -121,7 +121,7 @@ impl Rows {
+         Some(Box::new(Self { cells, reports }))
+     }
+ 
+-    #[inline(never)]
++    #[inline]
+     fn walk<const S: bool, const ALIAS: bool, B>(
+         &self,
+         trie: &Trie<S>,

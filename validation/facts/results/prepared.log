@@ -1,0 +1,19 @@
+natural-ko-b 36
+natural-ko-build 3
+natural-ko-s 36
+novel-b 144
+novel-build 12
+novel-hold-b 252
+novel-hold-build 21
+novel-hold-s 252
+novel-s 144
+bg-short-rank0n192 changed 25 of 96 raw operator counts [(0, 26), (1, 23), (2, 22), (3, 25)]
+bg-short-rank512n1024 changed 139 of 512 raw operator counts [(0, 125), (1, 133), (2, 130), (3, 124)]
+hy-short-rank0n192 changed 17 of 96 raw operator counts [(0, 26), (1, 23), (2, 22), (3, 25)]
+hy-short-rank512n1024 changed 134 of 512 raw operator counts [(0, 125), (1, 133), (2, 130), (3, 124)]
+uk-short-rank0n192 changed 19 of 96 raw operator counts [(0, 26), (1, 23), (2, 22), (3, 25)]
+uk-short-rank512n1024 changed 99 of 512 raw operator counts [(0, 125), (1, 133), (2, 130), (3, 124)]
+language-b 72
+language-build 6
+language-s 72
+Verified novel and language fixtures.

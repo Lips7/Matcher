@@ -1,0 +1,17 @@
+6a40fa8dfba7647d9b72306cca153b90af4f55f47cd0f0ab4c263c3cc0f9703e  profile-contfacts-aligned
+20bd4397292c8dbb2aa1f07849e52c324cb37c6f52f744ba38c038538ea6f332  profile-contfacts-barrier
+bb41602d391a0b13d0abcb37e55baa349c3693fd6c98177f947258bf34ae98e5  profile-contfacts-base
+73f05d8a8d0ee3eacc866649d59f1a4854d4c4aa3a11a23712e3bd00c1c1f14e  profile-contfacts-checked
+e7d7a6b07a2320b52495a98c373203c4c612f6119e0988dc20275b3b735cf723  profile-contfacts-joined
+fb771684b5d260c20fd6a71e0d3d76959be01d2184a6605b411d947375fafd19  profile-contfacts-mask
+96d5c54542ee425a35aac4b174f1073369d55f739a2fe2fbeed2d90d17f21b85  profile-contfacts-prefix
+e8f343136372c62efc9cd41037f381bbd6f101bd2bcdffc72824e775305a9abd  profile-contfacts-scalar
+   text	   data	    bss	    dec	    hex	filename
+5525704	  47024	   5312	5578040	 551d38	profile-contfacts-aligned
+5525852	  47024	   5168	5578044	 551d3c	profile-contfacts-barrier
+5519848	  46792	   3224	5569864	 54fd48	profile-contfacts-base
+5525852	  47024	   5168	5578044	 551d3c	profile-contfacts-checked
+5518596	  46792	   4472	5569860	 54fd44	profile-contfacts-joined
+5525068	  46896	   1984	5573948	 550d3c	profile-contfacts-mask
+5540972	  46912	   2448	5590332	 554d3c	profile-contfacts-prefix
+5526576	  47048	   4440	5578064	 551d50	profile-contfacts-scalar

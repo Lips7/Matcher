@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for v in dense sparse short stripe; do
+ for off in "" "-nf"; do
+  file="diag-$v$off"
+  echo '#!/bin/bash' > "$file"
+  echo "export FOOT_ROW=$v" >> "$file"
+  if [[ "$off" ]]; then echo 'export FOOT_NO_FULL=1' >> "$file";else echo 'unset FOOT_NO_FULL' >> "$file";fi
+  echo 'exec "$(dirname "$0")/diag-toggle" "$@"' >> "$file"
+  chmod +x "$file"
+ done
+done
+grep -E '^external/(ru|el|hi)-medium' package/plans/all.txt >package/plans/focal.txt
+grep -E '^external/(ru|el|hi)-' package/plans/all.txt >package/plans/initial.txt
+grep -vE '^external/(ru|el|hi)-' package/plans/all.txt >package/plans/other.txt

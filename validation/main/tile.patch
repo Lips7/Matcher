@@ -1,0 +1,105 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 2075dbd9..8022dbcc 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -2,7 +2,7 @@ use crate::{
+     Match, RuleId,
+     compiler::{Compiled, Group, Scope},
+     query::{LITERAL_BITS, Seen},
+-    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES},
++    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES},
+ };
+ 
+ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
+@@ -83,13 +83,16 @@ impl Compiled {
+         })?;
+         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+             || group.quads.is_some()
++            // The ordinary scanner can retire heavily shared unguarded
++            // spellings as soon as the largest count is satisfied.
++            || !group.limits.is_empty()
+         {
+             return None;
+         }
+         let batch = group.index.batch_dfa()?;
+         texts
+             .iter()
+-            .filter(|text| (1..MIN_EVIDENCE_BYTES).contains(&text.len()))
++            .filter(|text| (1..=BatchDfa::PROOF_BYTES).contains(&text.len()))
+             .nth(MIN_BATCH - 1)?;
+         Some((group, batch))
+     }
+@@ -107,10 +110,8 @@ impl Compiled {
+         mut emit: impl FnMut(&mut T, RuleId, usize, usize),
+     ) {
+         let (group, batch) = plan;
+-        let eligible = |text: &str| {
+-            text.len() < MIN_EVIDENCE_BYTES
+-                && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
+-        };
++        let eligible =
++            |text: &str| !group.ascii_folded || crate::views::only_ascii_case_changes(text);
+         batch.evidence(texts, eligible, |i, dfa, ends| {
+             let text = texts[i];
+             let slot = &mut output[i];
+@@ -253,7 +254,10 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+-        if let Some(plan) = compiled.proof_rows(texts) {
++        // A local mask can settle every ID after a short prefix.
++        if let Some(plan) = compiled.proof_rows(texts)
++            && (POS || plan.0.local_masks().is_none())
++        {
+             for row in &mut *output {
+                 row.clear();
+             }
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 33caa186..714f1644 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -145,35 +145,32 @@ impl BatchDfa<'_> {
+         }
+     }
+ 
+-    // Keep accepting states in end order. A whole suffix chain takes one
+-    // slot. A row that overflows or requires another scanner is returned
+-    // for a fresh scan before any of its evidence has been published.
++    pub(crate) const PROOF_BYTES: usize = MIN_VECTOR_ROW;
++
++    // A DFA has at most one accepting state per byte, including
++    // all suffixes. Reserve exactly that bound for each eligible row.
+     pub(crate) fn evidence(
+         &self,
+         texts: &[&str],
+         eligible: impl Fn(&str) -> bool,
+         mut deliver: impl FnMut(usize, &Dfa, Option<&[(State, u16)]>),
+     ) {
+-        const TILE: usize = 64;
+-        const LIMIT: usize = 24;
+-        const _: () = assert!(MIN_BLOCK_BYTES <= u16::MAX as usize);
+-        let mut hits = [[(0, 0); LIMIT]; TILE];
++        const TILE: usize = 16;
++        const _: () = assert!(MIN_VECTOR_ROW < MIN_BLOCK_BYTES);
++        let mut hits = [[(0, 0); MIN_VECTOR_ROW]; TILE];
+         for (tile, rows) in texts.chunks(TILE).enumerate() {
+             let mut active = [""; TILE];
+             let mut counts = [0usize; TILE];
+             for (i, &text) in rows.iter().enumerate() {
+-                if text.len() < MIN_BLOCK_BYTES && eligible(text) {
++                if text.len() <= Self::PROOF_BYTES && eligible(text) {
+                     active[i] = text;
+                 } else {
+-                    counts[i] = LIMIT + 1;
++                    counts[i] = Self::PROOF_BYTES + 1;
+                 }
+             }
+             self.scan::<true, FULL>(&active[..rows.len()], |_, i, _, state, end| {
+                 let j = counts[i];
+                 counts[i] += 1;
+-                if j == LIMIT {
+-                    return true;
+-                }
+                 hits[i][j] = (state, end as u16);
+                 false
+             });

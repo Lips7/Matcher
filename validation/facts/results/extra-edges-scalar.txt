@@ -1,0 +1,12 @@
+up extra-edges +21.16% +21.20% external/mixed-long-late/match_ids_into
+
+extra-edges                      fix APIs      CPU     wall  low high
+single                             9   36   -2.43%   -2.29%    2    1
+single family clean                3   12   -4.16%   -4.34%    1    0
+single family frequent             3   12   -4.44%   -3.84%    1    0
+single family late                 3   12   +1.41%   +1.41%    0    1
+single find                        9    9   -5.04%   -3.76%    0    0
+single find_all_into               9    9   -2.44%   -2.57%    0    0
+single is_match                    9    9   -5.11%   -5.26%    1    0
+single length long                 9   36   -2.43%   -2.29%    2    1
+single match_ids_into              9    9   +3.08%   +2.60%    1    1

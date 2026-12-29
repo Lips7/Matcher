@@ -1,0 +1,14 @@
+up small +7.70% +7.79% varied/han-compound-32/find
+up small +12.73% +10.01% varied-holdout/han-compound-32/find
+up small +19.53% +20.48% varied/han-compound-32/match_ids_into
+up small +10.99% +11.08% varied/han-compound-32/find_all_into
+up small +20.10% +26.97% varied-holdout/han-compound-32/match_ids_into
+
+small                            fix APIs      CPU     wall  low high
+single                             8   32   -7.22%   -7.86%    9    5
+single find                        8    8   -8.08%   -8.56%    2    2
+single find_all_into               8    8   -8.23%   -9.03%    2    1
+single is_match                    8    8   -5.15%   -4.78%    3    0
+single match_ids_into              8    8   -7.40%   -9.01%    2    2
+single suite varied                4   16   -6.10%   -6.95%    5    3
+single suite varied-holdout        4   16   -8.33%   -8.77%    4    2

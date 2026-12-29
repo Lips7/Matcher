@@ -1,0 +1,57 @@
+up language-s +13.48% +13.52% external/hy-short-rank0n192/find
+up language-s +9.04% +9.10% external/uk-long-rank0n192/is_match
+up language-s +10.64% +10.63% external/uk-short-rank0n192/is_match
+up language-s +165.70% +166.32% external/uk-long-rank512n1024/match_ids_into
+up language-s +305.45% +305.88% external/bg-medium-rank512n1024/find
+up language-s +14.24% +14.31% external/uk-short-rank0n192/find
+up language-s +14.84% +14.74% external/bg-medium-rank0n192/find
+up language-s +10.61% +10.51% external/uk-short-rank0n192/match_ids_into
+up language-s +149.68% +150.15% external/hy-medium-rank512n1024/find
+up language-s +203.21% +206.29% external/hy-short-rank512n1024/match_ids_into
+up language-s +13.96% +14.01% external/hy-short-rank0n192/find_all_into
+up language-s +361.02% +361.76% external/bg-short-rank512n1024/is_match
+up language-s +21.06% +21.06% external/bg-short-rank0n192/is_match
+up language-s +24.80% +24.88% external/bg-short-rank0n192/find
+up language-s +14.11% +14.03% external/bg-medium-rank0n192/find_all_into
+up language-s +144.74% +145.76% external/hy-medium-rank512n1024/find_all_into
+up language-s +214.30% +215.38% external/uk-short-rank512n1024/find
+up language-s +38.50% +40.19% external/bg-short-rank0n192/match_ids_into
+up language-s +323.36% +324.68% external/bg-medium-rank512n1024/find_all_into
+up language-s +26.57% +26.65% external/hy-long-rank512n1024/match_ids_into
+up language-s +8.39% +8.45% external/hy-short-rank0n192/is_match
+up language-s +165.63% +166.03% external/uk-medium-rank512n1024/find
+up language-s +221.90% +219.99% external/hy-short-rank512n1024/find_all_into
+up language-s +337.75% +338.74% external/bg-short-rank512n1024/find
+up language-s +137.31% +137.77% external/hy-medium-rank512n1024/match_ids_into
+up language-s +166.29% +166.37% external/uk-short-rank512n1024/is_match
+up language-s +26.30% +26.49% external/hy-long-rank512n1024/find_all_into
+up language-s +341.74% +344.24% external/bg-short-rank512n1024/match_ids_into
+up language-s +192.39% +193.03% external/hy-short-rank512n1024/find
+up language-s +284.34% +285.13% external/bg-long-rank512n1024/find_all_into
+up language-s +158.53% +158.74% external/uk-long-rank512n1024/find_all_into
+up language-s +162.48% +163.14% external/uk-short-rank512n1024/find_all_into
+up language-s +8.78% +8.76% external/bg-medium-rank0n192/match_ids_into
+up language-s +323.05% +323.56% external/bg-medium-rank512n1024/match_ids_into
+up language-s +25.20% +24.71% external/hy-long-rank512n1024/find
+up language-s +284.56% +285.32% external/bg-long-rank512n1024/find
+up language-s +154.77% +155.20% external/uk-long-rank512n1024/find
+up language-s +279.89% +285.03% external/bg-long-rank512n1024/match_ids_into
+up language-s +19.46% +19.51% external/bg-short-rank0n192/find_all_into
+up language-s +165.32% +165.99% external/uk-medium-rank512n1024/match_ids_into
+up language-s +188.66% +189.42% external/hy-short-rank512n1024/is_match
+up language-s +159.02% +159.30% external/uk-short-rank512n1024/match_ids_into
+up language-s +394.44% +388.79% external/bg-short-rank512n1024/find_all_into
+up language-s +215.68% +218.01% external/uk-medium-rank512n1024/find_all_into
+up language-s +16.71% +16.68% external/uk-short-rank0n192/find_all_into
+
+language-s                       fix APIs      CPU     wall  low high
+single                            18   72  +63.61%  +63.82%    0   45
+single family rank0n192            9   36   +8.42%   +8.46%    0   15
+single family rank512n1024         9   36 +146.88% +147.42%    0   30
+single find                       18   18  +76.98%  +77.07%    0   13
+single find_all_into              18   18  +79.46%  +79.60%    0   13
+single is_match                   18   18  +28.98%  +29.13%    0    7
+single length long                 6   24  +40.07%  +40.15%    0   10
+single length medium               6   24  +58.26%  +58.62%    0   12
+single length short                6   24  +97.54%  +97.75%    0   23
+single match_ids_into             18   18  +74.89%  +75.36%    0   12

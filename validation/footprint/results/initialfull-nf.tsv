@@ -1,0 +1,7 @@
+cell	index	walk	full	docs	steps	accept	base_cpu_ns	candidate_cpu_ns	cpu_pct	wall_pct	direction	pair_cpu_pct	p90_wall_cpu
+external/el-long-head256/find_all_into	dense.leads	0	24	24	0	0	16814.27	16229.06	-4.98	-15.45	0	-2.9,-5.0,-14.5	2.53
+external/el-long-tail256/find_all_into	dense.leads	0	24	24	0	0	4795.2	10770.24	121.46	71.46	1	+121.5,+127.6,+119.7	2.27
+external/el-medium-head256/find_all_into	dense.leads	0	75	75	0	0	1967.23	1501.41	-22.78	-22.46	0	-19.7,-32.0,-22.8	2.34
+external/el-medium-tail256/find_all_into	dense.leads	0	75	75	0	0	492.56	910.6	62.73	89.01	1	+62.7,+75.4,+60.8	2.05
+external/ru-long-head256/find_all_into	dense.leads	0	24	24	0	0	17167.77	16583.18	-3.28	-1.78	0	-3.3,-3.4,-1.2	1.06
+external/ru-medium-head256/find_all_into	dense.leads	0	75	75	0	0	1581.91	1167.05	-28.62	-40.5	-1	-24.4,-34.8,-28.6	2.35

@@ -1,0 +1,113 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60f2e7b1..eb471a3a 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -293,7 +293,10 @@ impl Compiled {
+                     continue;
+                 }
+                 if positions {
+-                    scratch.record_position(target, &span);
++                    scratch
++                        .ranges
++                        .entry_or_default(target.fact)
++                        .observe(&span, target.threshold);
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                     scratch.ids.notify(self, target.fact, witness)?;
+                 }
+@@ -322,7 +325,7 @@ impl Compiled {
+         let mut size = WITNESS_PREFIX;
+         let mut tail = text;
+         let mut consumed = 0;
+-        scratch.positions.clear();
++
+         scratch.begin_terms(0);
+         let mut source_base = 0;
+         // Keep the interleaved byte DFA for complete blocks.
+@@ -331,7 +334,6 @@ impl Compiled {
+             && (text.len() < crate::search::MIN_EVIDENCE_BYTES || group.index.dfa().is_none())
+         {
+             let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
+-                scratch.finish_positions();
+                 return ControlFlow::Continue(true);
+             };
+             // Remapped witnesses fit in the first window. Their
+@@ -416,9 +418,9 @@ impl Compiled {
+                     }
+                     complete &= target.threshold == 1;
+                     if positions {
+-                        scratch.record_position(
+-                            target,
++                        scratch.ranges.entry_or_default(target.fact).observe(
+                             &(source.start + source_base..source.end + source_base),
++                            target.threshold,
+                         );
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+@@ -468,7 +470,7 @@ impl Compiled {
+                 prefix = false;
+             }
+         }
+-        scratch.finish_positions();
++
+         ControlFlow::Continue(true)
+     }
+ 
+@@ -729,6 +731,9 @@ impl Compiled {
+         }
+         let rules = self.general_rules();
+         for (fact, initial) in scratch.ranges.iter() {
++            if initial.end == 0 {
++                continue;
++            }
+             'candidate: for id in self.facts.nominees(fact) {
+                 let rule = &rules[id];
+                 let mut anchor = initial.anchor;
+@@ -736,13 +741,16 @@ impl Compiled {
+                 if rule.positive > 1 || rule.has_negative {
+                     let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
+                     for &term in &positive[1..] {
+-                        let Some(proof) = scratch.ranges.get(term) else {
++                        let Some(proof) = scratch.ranges.get(term).filter(|b| b.end != 0) else {
+                             continue 'candidate;
+                         };
+                         anchor = anchor.min(proof.anchor);
+                         end = end.max(proof.end);
+                     }
+-                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
++                    if veto
++                        .iter()
++                        .any(|&term| scratch.ranges.get(term).is_some_and(|b| b.end != 0))
++                    {
+                         continue;
+                     }
+                 }
+@@ -1022,6 +1030,29 @@ impl Default for Bounds {
+ }
+ 
+ impl Bounds {
++    // A joined dictionary contributes to just one scan. While a count
++    // is incomplete, reserve end == 0 and keep the outstanding count
++    // in the unused right endpoint. Earlier hits end no later than
++    // the threshold hit. A later, longer alternative can start earlier.
++    #[inline]
++    fn observe(&mut self, interval: &Range<usize>, threshold: u32) {
++        if threshold == 1 {
++            self.add((interval.start, interval.end), interval.end);
++        } else if self.end == usize::MAX {
++            self.end = 0;
++            self.anchor = (interval.start, threshold as usize - 1);
++        } else if self.end == 0 {
++            self.anchor.0 = self.anchor.0.min(interval.start);
++            self.anchor.1 -= 1;
++            if self.anchor.1 == 0 {
++                self.end = interval.end;
++                self.anchor.1 = interval.end;
++            }
++        } else {
++            self.anchor = self.anchor.min((interval.start, interval.end));
++        }
++    }
++
+     fn add(&mut self, anchor: (usize, usize), end: usize) {
+         self.anchor = self.anchor.min(anchor);
+         self.end = self.end.min(end);

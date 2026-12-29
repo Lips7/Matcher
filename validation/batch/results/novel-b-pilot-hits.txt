@@ -1,0 +1,10 @@
+
+novel-b-pilot                    fix APIs      CPU     wall  low high
+batch                             12   36   -2.88%   -2.88%    1    0
+batch batch_find                  12   12   -0.20%   -0.22%    0    0
+batch batch_find_all              12   12   -2.70%   -2.67%    0    0
+batch batch_match_ids             12   12   -5.65%   -5.67%    1    0
+batch family case128               4   12   -4.01%   -4.01%    0    0
+batch family case24                4   12   +0.10%   +0.07%    1    0
+batch family case512               4   12   -4.66%   -4.64%    0    0
+batch length medium               12   36   -2.88%   -2.88%    1    0

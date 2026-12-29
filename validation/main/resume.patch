@@ -1,0 +1,87 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 2075dbd9..c6acf05d 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -111,7 +111,7 @@ impl Compiled {
+             text.len() < MIN_EVIDENCE_BYTES
+                 && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
+         };
+-        batch.evidence(texts, eligible, |i, dfa, ends| {
++        batch.evidence(texts, eligible, |i, dfa, ends, resume| {
+             let text = texts[i];
+             let slot = &mut output[i];
+             let Some(ends) = ends else {
+@@ -125,8 +125,7 @@ impl Compiled {
+                 } else {
+                     scratch.ids.clear();
+                 }
+-                for &(state, end) in ends {
+-                    let end = usize::from(end);
++                let mut record = |state, end: usize| {
+                     for pattern in dfa.outputs(state) {
+                         let span = end - dfa.pattern_len(pattern)..end;
+                         let mut raw = None;
+@@ -155,6 +154,19 @@ impl Compiled {
+                             std::ops::ControlFlow::Continue(())
+                         });
+                     }
++                };
++                for &(state, end) in ends {
++                    record(state, usize::from(end));
++                }
++                if resume {
++                    let &(mut state, at) = ends.last().unwrap();
++                    let at = usize::from(at);
++                    for (i, &b) in text.as_bytes()[at..].iter().enumerate() {
++                        state = dfa.next_state(state, b);
++                        if dfa.is_match(state) {
++                            record(state, at + i + 1);
++                        }
++                    }
+                 }
+                 if POS {
+                     scratch.finish_positions();
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 33caa186..fd437b54 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -146,13 +146,13 @@ impl BatchDfa<'_> {
+     }
+ 
+     // Keep accepting states in end order. A whole suffix chain takes one
+-    // slot. A row that overflows or requires another scanner is returned
+-    // for a fresh scan before any of its evidence has been published.
++    // slot. Stop a full row at its last saved terminal, which carries
++    // the exact state for continuing the rest of this document.
+     pub(crate) fn evidence(
+         &self,
+         texts: &[&str],
+         eligible: impl Fn(&str) -> bool,
+-        mut deliver: impl FnMut(usize, &Dfa, Option<&[(State, u16)]>),
++        mut deliver: impl FnMut(usize, &Dfa, Option<&[(State, u16)]>, bool),
+     ) {
+         const TILE: usize = 64;
+         const LIMIT: usize = 24;
+@@ -171,15 +171,17 @@ impl BatchDfa<'_> {
+             self.scan::<true, FULL>(&active[..rows.len()], |_, i, _, state, end| {
+                 let j = counts[i];
+                 counts[i] += 1;
+-                if j == LIMIT {
+-                    return true;
+-                }
+                 hits[i][j] = (state, end as u16);
+-                false
++                j + 1 == LIMIT
+             });
+             for (i, &count) in counts[..rows.len()].iter().enumerate() {
+                 if count != 0 {
+-                    deliver(tile * TILE + i, self.dfa, hits[i].get(..count));
++                    deliver(
++                        tile * TILE + i,
++                        self.dfa,
++                        hits[i].get(..count),
++                        count == LIMIT,
++                    );
+                 }
+             }
+         }

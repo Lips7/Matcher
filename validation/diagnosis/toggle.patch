@@ -1,0 +1,48 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index bce2fdda..039bdf1f 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -275,7 +275,7 @@ impl Group {
+                 // Keys are sorted. Use the median initial so that adding
+                 // a few ASCII spellings keeps the scalar plan available.
+                 if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
+-                    normalized = crate::search::Normalized::build(&keys);
++                    if std::env::var_os("DIAG_ALIASOFF").is_none() { normalized = crate::search::Normalized::build(&keys); }
+                 }
+                 raw_words = rows
+                     .into_iter()
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index a4f873b5..6908c520 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -141,7 +141,7 @@ impl Index {
+     // Prefix probes preserve end order for each individual spelling,
+     // which suffices when different spellings cannot share a counter.
+     pub(crate) fn independent_prefix(words: &[&str]) -> Option<Self> {
+-        let index = PrefixIndex::build(words)?;
++        if std::env::var_os("DIAG_PREFIXOFF").is_some(){return None;} let index = PrefixIndex::build(words)?;
+         // PrefixIndex caps both cardinality and individual lengths.
+         let mut text = String::with_capacity(words.iter().map(|s| s.len()).sum());
+         let mut max_len = 0;
+@@ -155,7 +155,7 @@ impl Index {
+             .collect();
+         Some(Self::Prefix(Box::new(InStartOrder {
+             index,
+-            skip: pair::PairFilter::build(words).filter(|filter| filter.selective()),
++            skip: if std::env::var_os("DIAG_SKIPOFF").is_some(){None}else{pair::PairFilter::build(words).filter(|filter|filter.selective() || std::env::var_os("DIAG_SKIPON").is_some())},
+             text,
+             ends,
+             max_len,
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 3ad4a7e3..1aac781b 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -52,7 +52,7 @@ fn hash(bytes: &[u8]) -> usize {
+ 
+ impl Quads {
+     pub(crate) fn build(words: &[&str], folded: bool) -> Option<Box<Self>> {
+-        Self::with_backend(words, folded, simd::Backend::detect()?)
++        if std::env::var_os("DIAG_QUADSOFF").is_some(){return None;} Self::with_backend(words, folded, simd::Backend::detect()?)
+     }
+ 
+     fn with_backend(words: &[&str], folded: bool, backend: simd::Backend) -> Option<Box<Self>> {

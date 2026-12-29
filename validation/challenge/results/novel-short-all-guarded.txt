@@ -1,0 +1,11 @@
+up novel-short-all +10.11% +9.94% external/ru-short-case24/batch_match_ids
+
+novel-short-all                  fix APIs      CPU     wall  low high
+batch                             33   99  -26.32%  -26.75%   78    1
+batch batch_find                  33   33  -26.14%  -26.76%   26    0
+batch batch_find_all              33   33  -23.81%  -24.35%   26    0
+batch batch_match_ids             33   33  -28.93%  -29.08%   26    1
+batch family case128              11   33  -28.10%  -28.77%   26    0
+batch family case24               11   33  -27.53%  -28.18%   27    1
+batch family case512              11   33  -23.24%  -23.18%   25    0
+batch length short                33   99  -26.32%  -26.75%   78    1

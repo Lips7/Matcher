@@ -1,0 +1,10 @@
+up novel-s-early +6.46% +6.47% external/ru-long-case24/is_match
+
+novel-s-early                    fix APIs      CPU     wall  low high
+single                            24   24  -15.27%  -15.48%    9    1
+single family case128              8    8  -17.13%  -17.19%    3    0
+single family case24               8    8   -4.22%   -3.47%    2    1
+single family case512              8    8  -23.37%  -24.46%    4    0
+single is_match                   24   24  -15.27%  -15.48%    9    1
+single length long                12   12  -12.36%  -12.91%    4    1
+single length medium              12   12  -18.09%  -17.97%    5    0

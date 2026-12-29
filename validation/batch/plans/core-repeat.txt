@@ -1,0 +1,12 @@
+varied-holdout/ascii-compound-32/batch_find
+decisions/covered-small/batch_find
+corpus-holdout/bank-compound/batch_match_ids
+decisions/covered-small/batch_find_all
+varied-holdout/ascii-compound-32/batch_find_all
+varied-holdout/ascii-compound-32/batch_match_ids
+decisions/covered/batch_match_ids
+decisions/covered-small/batch_match_ids
+decisions/covered/batch_find
+corpus-holdout/bank-compound/batch_find
+corpus-holdout/bank-compound/batch_find_all
+decisions/covered/batch_find_all

@@ -1,0 +1,15 @@
+up unseen +9.54% +9.52% external/hy-medium-rank512n1024/find
+up unseen +11.63% +11.43% external/uk-medium-rank512n1024/find
+up unseen +7.79% +7.78% external/hy-short-rank512n1024/find
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   -8.68%   -8.84%   90    3
+single family rank0n192           24   96   -9.24%   -9.23%   56    0
+single family rank512n1024        21   84   -8.02%   -8.41%   34    3
+single find                       45   45   -7.27%   -7.42%   21    3
+single find_all_into              45   45   -7.83%   -8.19%   18    0
+single is_match                   45   45  -11.93%  -12.23%   34    0
+single length long                15   60   -7.70%   -7.96%   25    0
+single length medium              15   60   -6.88%   -7.00%   25    2
+single length short               15   60  -11.38%  -11.51%   40    1
+single match_ids_into             45   45   -7.59%   -7.45%   17    0

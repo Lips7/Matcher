@@ -1,0 +1,10 @@
+
+novel-midproof                   fix APIs      CPU     wall  low high
+batch                             33   99  -11.18%  -11.21%   19    0
+batch batch_find                  33   33  -10.63%  -10.62%    5    0
+batch batch_find_all              33   33   -9.81%   -9.85%    5    0
+batch batch_match_ids             33   33  -13.06%  -13.13%    9    0
+batch family case128              11   33  -12.76%  -12.75%    5    0
+batch family case24               11   33  -11.11%  -11.20%    7    0
+batch family case512              11   33   -9.63%   -9.65%    7    0
+batch length medium               33   99  -11.18%  -11.21%   19    0

@@ -1,0 +1,10 @@
+
+novel-chunk-batch                fix APIs      CPU     wall  low high
+batch                             15   90  -14.57%  -14.70%   56    0
+batch batch_find                  15   30  -15.14%  -15.34%   20    0
+batch batch_find_all              15   30   -9.39%   -9.45%   13    0
+batch batch_match_ids             15   30  -18.92%  -19.03%   23    0
+batch family case128               5   30  -15.04%  -15.25%   21    0
+batch family case24                5   30  -13.50%  -13.49%   18    0
+batch family case512               5   30  -15.17%  -15.34%   17    0
+batch length short                15   90  -14.57%  -14.70%   56    0

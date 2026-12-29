@@ -1,0 +1,44 @@
+group n aa pilot low high
+ja-medium-headn001 2 +0.06 -21.38 2 0
+ja-medium-headn038 2 -5.36 -14.08 1 0
+ja-medium-headn096 2 -5.18 -15.84 2 0
+ja-medium-headn192 2 -5.67 -22.41 2 0
+ja-medium-headn288 2 +3.18 -14.62 1 0
+ja-medium-tailn001 2 -3.87 -12.83 1 0
+ja-medium-tailn038 2 +5.09 -18.50 2 0
+ja-medium-tailn096 2 +1.57 -12.84 1 0
+ja-medium-tailn192 2 -2.91 -1.68 0 0
+ja-medium-tailn288 2 -1.07 +7.78 0 0
+ko-medium-headn001 2 +0.35 -2.42 1 0
+ko-medium-headn038 2 +2.94 -2.68 1 0
+ko-medium-headn096 2 +1.64 +2.46 0 1
+ko-medium-headn192 2 -1.70 +2.88 0 0
+ko-medium-headn288 2 +1.42 +4.99 0 0
+ko-medium-tailn001 2 +1.26 -11.60 1 0
+ko-medium-tailn038 2 -1.57 -7.44 1 0
+ko-medium-tailn096 2 +1.92 +1.00 0 0
+ko-medium-tailn192 2 -7.19 +16.56 0 2
+ko-medium-tailn288 2 -2.55 +5.18 0 0
+ru-medium-headn001 2 +0.65 +2.35 0 0
+ru-medium-headn038 2 -2.70 -0.27 0 0
+ru-medium-headn096 2 +0.73 -9.64 1 0
+ru-medium-headn192 2 -1.47 -8.64 1 0
+ru-medium-headn288 2 -2.10 -1.18 1 0
+ru-medium-tailn001 2 -1.53 +0.13 0 0
+ru-medium-tailn038 2 -1.11 +2.74 0 0
+ru-medium-tailn096 2 +0.59 +4.34 0 0
+ru-medium-tailn192 2 -6.64 -18.40 2 0
+ru-medium-tailn288 2 -3.77 -13.76 1 0
+zh-medium-headn001 2 -1.70 +14.04 0 1
+zh-medium-headn038 2 -2.35 +14.66 0 2
+zh-medium-headn096 2 -0.68 +20.56 0 2
+zh-medium-headn192 2 -1.42 +10.14 0 1
+zh-medium-headn288 2 -1.14 +6.79 0 0
+zh-medium-tailn001 2 +0.14 +9.05 0 0
+zh-medium-tailn038 2 -0.29 +7.76 0 0
+zh-medium-tailn096 2 -3.04 +7.73 0 0
+zh-medium-tailn192 2 -2.00 +4.47 0 0
+zh-medium-tailn288 2 -3.53 +1.03 0 0
+AA_p90 8.65 8.66
+aa 40 80 -1.31 -0.86 -1.65 1 1
+pilot 40 80 -2.20 -2.13 -3.90 22 9

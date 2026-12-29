@@ -1,0 +1,9 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/main/compiled/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 44.92s
+     Running unittests src/lib.rs (/workspace/scratch/test-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 1 test
+test compiler::input::tests::remapped_witness_keeps_exact_counts_and_guards_across_projected_windows ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.14s
+

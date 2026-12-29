@@ -1,0 +1,9 @@
+
+novel-s-early                    fix APIs      CPU     wall  low high
+single                            24   24  -13.33%  -15.89%    5    0
+single family case128              8    8  -18.48%  -24.47%    2    0
+single family case24               8    8   -7.28%   -8.13%    1    0
+single family case512              8    8  -13.88%  -14.24%    2    0
+single is_match                   24   24  -13.33%  -15.89%    5    0
+single length long                12   12   +0.03%   -1.14%    0    0
+single length medium              12   12  -24.91%  -28.44%    5    0

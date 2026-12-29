@@ -1,0 +1,17 @@
+up natural-links-short +5.90% +4.61% external/ko-short-tail2048/find_all_into
+up natural-links-short +11.45% +11.40% external/ko-short-tail2048/find
+up natural-links-short +4.48% +4.50% external/ko-short-head2048/find_all_into
+up natural-links-short +6.23% +6.18% external/ko-short-head2048/match_ids_into
+
+natural-links-short              fix APIs      CPU     wall  low high
+single                            15   45  -26.86%  -27.24%   36    4
+single family head128              2    6  -31.84%  -33.03%    6    0
+single family head2048             3    9   -4.28%   -4.58%    3    2
+single family head512              2    6  -17.80%  -18.09%    6    0
+single family tail128              2    6  -51.46%  -51.78%    6    0
+single family tail2048             3    9  -17.37%  -17.07%    6    2
+single family tail512              3    9  -36.96%  -37.48%    9    0
+single find                       15   15  -25.59%  -26.01%   13    1
+single find_all_into              15   15  -27.26%  -27.53%   12    2
+single length short               15   45  -26.86%  -27.24%   36    4
+single match_ids_into             15   15  -27.72%  -28.17%   11    1

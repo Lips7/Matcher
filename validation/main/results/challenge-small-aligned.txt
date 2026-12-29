@@ -1,0 +1,33 @@
+up challenge-small +10.36% +9.45% external/pay-varied-n8/batch_match_ids
+up challenge-small +71.08% +70.95% external/bit-prefix-n4b32/batch_match_ids
+up challenge-small +39.24% +39.41% external/bit-tail-n4b32/batch_match_ids
+up challenge-small +204.35% +205.39% external/bit-prefix-n4b346/batch_match_ids
+up challenge-small +21.01% +21.18% external/bit-prefix-n16b346/batch_match_ids
+up challenge-small +10.99% +10.97% external/bit-tail-n16b346/batch_find_all
+up challenge-small +99.48% +99.58% external/bit-prefix-n8b32/batch_match_ids
+up challenge-small +17.99% +18.03% external/bit-tail-n4b346/batch_match_ids
+up challenge-small +56.69% +56.93% external/pay-early-n4/batch_match_ids
+up challenge-small +148.33% +148.66% external/bit-prefix-n8b346/batch_match_ids
+up challenge-small +38.53% +37.48% external/bit-tail-n16b346/batch_match_ids
+up challenge-small +61.88% +64.00% external/pay-early-n8/batch_match_ids
+up challenge-small +94.11% +94.72% external/bit-tail-n8b32/batch_match_ids
+up challenge-small +55.97% +56.30% external/bit-tail-n8b346/batch_match_ids
+up challenge-small +17.71% +17.75% external/bit-tail-n16b346/batch_find
+
+challenge-small                  fix APIs      CPU     wall  low high
+batch                             19   57   -8.60%   -9.23%   34   15
+batch batch_find                  19   19  -27.07%  -28.04%   16    1
+batch batch_find_all              19   19  -22.09%  -22.62%   16    1
+batch batch_match_ids             19   19  +34.36%  +34.32%    2   13
+batch family n16b346               3    9   +6.71%   +6.60%    2    4
+batch family n4                    2    6  -14.56%  -14.62%    4    1
+batch family n4b32                 3    9  -23.62%  -25.77%    7    2
+batch family n4b346                3    9   -1.18%   -1.38%    6    2
+batch family n8                    2    6  -11.50%  -11.28%    4    2
+batch family n8b32                 3    9  -12.54%  -13.19%    7    2
+batch family n8b346                3    9   -3.26%   -3.78%    4    2
+batch length early                 2    6   -2.07%   -1.68%    4    2
+batch length none                  5   15  -26.27%  -26.85%   12    0
+batch length prefix                5   15  +13.14%  +11.32%    6    5
+batch length tail                  5   15   -4.76%   -5.02%    8    7
+batch length varied                2    6  -22.79%  -22.95%    4    1

@@ -1,0 +1,9 @@
+extra
+external	single	unit	-2.50%	-1.26%	50.76%	external/en-medium-miss32
+external	single	pass	-2.50%	-1.26%	50.76%	external/en-medium-miss32
+gaps
+external	batch	unit	-14.23%	-18.42%	63.82%	external/fr-192-case512
+external	batch	pass	-14.23%	-18.42%	63.82%	external/fr-192-case512
+challenge-small
+external	batch	unit	-11.17%	-13.28%	85.09%	external/bit-prefix-n8b32
+external	batch	pass	-9.43%	-11.29%	74.04%	external/bit-prefix-n8b32

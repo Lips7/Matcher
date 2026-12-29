@@ -1,0 +1,9 @@
+
+large                            fix APIs      CPU     wall  low high
+single                             8   32  -12.04%  -12.14%   14    0
+single find                        8    8  -14.06%  -14.06%    4    0
+single find_all_into               8    8  -14.35%  -14.40%    4    0
+single is_match                    8    8   -5.07%   -5.14%    2    0
+single match_ids_into              8    8  -14.35%  -14.61%    4    0
+single suite varied                4   16  -11.47%  -11.52%    7    0
+single suite varied-holdout        4   16  -12.61%  -12.75%    7    0

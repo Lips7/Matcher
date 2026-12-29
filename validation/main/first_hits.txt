@@ -1,0 +1,6 @@
+long 1024 docs=144 chars=3309 accepts=144 refine=26
+long 192 docs=121 chars=970 accepts=121 refine=3
+medium 1024 docs=556 chars=11857 accepts=556 refine=70
+medium 192 docs=487 chars=4419 accepts=486 refine=21
+short 1024 docs=579 chars=10115 accepts=453 refine=52
+short 192 docs=596 chars=3769 accepts=578 refine=19

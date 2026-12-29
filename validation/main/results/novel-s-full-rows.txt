@@ -1,0 +1,10 @@
+
+novel-s-full                     fix APIs      CPU     wall  low high
+single                            12   36   -6.74%   -6.88%    1    0
+single family case128              4   12  -10.10%  -10.38%    1    0
+single family case24               4   12   -2.91%   -2.91%    0    0
+single family case512              4   12   -7.09%   -7.20%    0    0
+single find                       12   12  -10.28%  -10.36%    1    0
+single find_all_into              12   12   -5.22%   -5.38%    0    0
+single length medium              12   36   -6.74%   -6.88%    1    0
+single match_ids_into             12   12   -4.63%   -4.80%    0    0

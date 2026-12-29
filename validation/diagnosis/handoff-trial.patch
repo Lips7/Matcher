@@ -1,0 +1,13 @@
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 3ad4a7e3..4475519b 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -166,7 +166,7 @@ impl Quads {
+         // scalar boundary and offsets all reports back to this view.
+         let mut work = 0usize;
+         let result = self.backend.scan(&self.filter, bytes, |i, _| {
+-            if work > 6 + i / 12 {
++            if work > i / 16 {
+                 return ControlFlow::Break(Err(i));
+             }
+             work += 1;

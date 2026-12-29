@@ -1,0 +1,17 @@
+up natural-other-pilot +19.02% +19.01% external/ar-medium-tail128/batch_find_all
+up natural-other-pilot +9.04% +9.09% external/el-medium-tail2048/batch_find_all
+up natural-other-pilot +38.57% +38.61% external/el-short-tail2048/batch_find
+
+natural-other-pilot              fix APIs      CPU     wall  low high
+batch                             48   84   -0.02%   -0.10%    5    3
+batch batch_find                  33   33   -0.03%   -0.07%    3    1
+batch batch_find_all              26   26   +1.01%   +0.77%    1    2
+batch batch_match_ids             25   25   -1.68%   -1.74%    1    0
+batch family head128               6    8   -2.40%   -2.51%    1    0
+batch family head2048              8   19   +0.92%   +0.89%    0    0
+batch family head512               7   11   -2.93%   -2.97%    0    0
+batch family tail128              10   15   -0.22%   -0.19%    4    1
+batch family tail2048              9   18   +5.00%   +4.74%    0    2
+batch family tail512               8   13   -1.82%   -1.87%    0    0
+batch length medium               25   45   +0.12%   +0.03%    1    2
+batch length short                23   39   -0.17%   -0.24%    4    1

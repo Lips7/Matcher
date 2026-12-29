@@ -1,0 +1,16 @@
+up builtin-corpus-dev +10.84% +10.86% corpus-dev/en-long-literal-4096/batch_match_ids
+up builtin-corpus-dev +8.29% +8.41% corpus-dev/en-long-literal-1024/batch_is_match
+up builtin-corpus-dev +20.50% +20.63% corpus-dev/en-long-literal-32768/batch_is_match
+up builtin-corpus-dev +15.67% +15.55% corpus-dev/en-long-literal-16384/batch_find_all
+up builtin-corpus-dev +23.35% +23.07% corpus-dev/en-long-literal-1024/batch_find_all
+up builtin-corpus-dev +9.94% +10.00% corpus-dev/en-long-literal-32768/batch_find
+up builtin-corpus-dev +15.70% +15.87% corpus-dev/en-long-literal-4096/batch_find
+up builtin-corpus-dev +17.64% +17.69% corpus-dev/en-long-literal-32768/batch_match_ids
+
+builtin-corpus-dev               fix APIs      CPU     wall  low high
+batch                             15   60   +2.68%   +2.82%    1    8
+batch batch_find                  15   15   +2.07%   +1.79%    1    2
+batch batch_find_all              15   15   +3.20%   +3.00%    0    2
+batch batch_is_match              15   15   +1.99%   +2.99%    0    2
+batch batch_match_ids             15   15   +3.45%   +3.50%    0    2
+batch suite corpus-dev            15   60   +2.68%   +2.82%    1    8

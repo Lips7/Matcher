@@ -1,0 +1,17 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 814f884..11ca9c4 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -136,8 +136,10 @@ pair flips bit five in the continuation and increments the lead if
+ needed. A pair spanning two blocks carries one continuation edit into
+ the next block. ASCII capitals fold in the same pass. Source offsets
+ remain valid. Any other possible mapping receives a scalar check.
+-A confirmed exception discards the partial copy and runs the general
+-projection before the scanner sees any evidence.
++A replacement that preserves scalar count and UTF-8 width owns its
++entire source range, even across blocks. Its continuation bytes cannot
++belong to a vectorized pair. A change to either count or width discards
++the partial copy and runs the general projection before scanning.
+ 
+ The compiler checks each rule for a mandatory positive condition whose
+ alternatives all contain non-ASCII text. If every rule has one and the

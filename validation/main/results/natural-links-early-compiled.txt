@@ -1,0 +1,13 @@
+up natural-links-early +12.44% +12.46% external/ru-long-head2048/is_match
+
+natural-links-early              fix APIs      CPU     wall  low high
+single                            36   36  -18.62%  -18.74%   14    1
+single family head128              6    6  -17.33%  -17.00%    2    0
+single family head2048             6    6   -4.67%   -4.73%    2    1
+single family head512              6    6   -6.69%   -6.77%    2    0
+single family tail128              6    6  -18.73%  -18.87%    2    0
+single family tail2048             6    6  -24.11%  -24.69%    3    0
+single family tail512              6    6  -35.94%  -36.10%    3    0
+single is_match                   36   36  -18.62%  -18.74%   14    1
+single length long                18   18   -0.70%   -0.52%    0    1
+single length medium              18   18  -33.30%  -33.63%   14    0

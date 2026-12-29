@@ -1,0 +1,33 @@
+==1484964== Callgrind, a call-graph generating cache profiler
+==1484964== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1484964== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1484964== Command: /workspace/scratch/batchlab/profile-on-aligned external/hy-medium-rank512n1024 find --paired
+==1484964== 
+--1484964-- warning: L3 cache found, using its data for the LL simulation.
+--1484964-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1484964-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1484964== For interactive control, run 'callgrind_control -h'.
+==1484964== 
+==1484964== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1484964== Collected : 114996428 26679030 10420054 44560 1196111 127295 4301 29251 32682 20962838 1016726 202525 852
+==1484964== 
+==1484964== I   refs:      114,996,428
+==1484964== I1  misses:         44,560
+==1484964== LLi misses:          4,301
+==1484964== I1  miss rate:        0.04%
+==1484964== LLi miss rate:        0.00%
+==1484964== 
+==1484964== D   refs:       37,099,084  (26,679,030 rd + 10,420,054 wr)
+==1484964== D1  misses:      1,323,406  ( 1,196,111 rd +    127,295 wr)
+==1484964== LLd misses:         61,933  (    29,251 rd +     32,682 wr)
+==1484964== D1  miss rate:         3.6% (       4.5%   +        1.2%  )
+==1484964== LLd miss rate:         0.2% (       0.1%   +        0.3%  )
+==1484964== 
+==1484964== LL refs:         1,367,966  ( 1,240,671 rd +    127,295 wr)
+==1484964== LL misses:          66,234  (    33,552 rd +     32,682 wr)
+==1484964== LL miss rate:          0.0% (       0.0%   +        0.3%  )
+==1484964== 
+==1484964== Branches:       21,165,363  (20,962,838 cond +    202,525 ind)
+==1484964== Mispredicts:     1,017,578  ( 1,016,726 cond +        852 ind)
+==1484964== Mispred rate:          4.8% (       4.9%     +        0.4%   )
+totals: 114996428 26679030 10420054 44560 1196111 127295 4301 29251 32682 20962838 1016726 202525 852

@@ -1,0 +1,12 @@
+up rules-short-all +6.77% +7.06% external/en-short-choices/batch_find_all
+
+rules-short-all                  fix APIs      CPU     wall  low high
+batch                             24   72   +0.88%   +0.89%    0    1
+batch batch_find                  24   24   +1.19%   +1.20%    0    0
+batch batch_find_all              24   24   +0.19%   +0.17%    0    1
+batch batch_match_ids             24   24   +1.27%   +1.30%    0    0
+batch family choices               6   18   +1.82%   +1.84%    0    1
+batch family exceptions            6   18   -0.38%   -0.31%    0    0
+batch family localized             6   18   +2.23%   +2.14%    0    0
+batch family topics                6   18   -0.11%   -0.09%    0    0
+batch length short                24   72   +0.88%   +0.89%    0    1

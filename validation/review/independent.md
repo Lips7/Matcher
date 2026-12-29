@@ -1,0 +1,31 @@
+# Independent review against c85ef090
+
+Reviewed the product portions of `main/combined-all.patch` (SHA-256 prefix `e8afcbc51359`), its detached source, and the replacement `facts/packaged/scalar.patch` (`bf7128e53c92`). I used source inspection, independent Python calculations and archived paired results. I did not compile or time binaries. I found no semantic or memory-safety blocker. **The performance work has not converged.** Retest the batch selector and the larger plain dictionaries before relying on the aggregate.
+
+## Regressions worth investigating first
+
+1. **Short rows and paragraphs need different scheduling.** In `main/results/novel-b-combined.txt`, short CPU fell 21.52%, but medium case24 batch_find rose 36.40% for en and 16.50% for de. For the corresponding input files under `continuum/unstable/novel/external`, I stripped guards and count syntax, split literals on `&~|`, normalized via NORMALIZE.txt and counted distinct end offsets of overlapping spellings before guards. For each nonempty row under 384 bytes with only ASCII case edits, end 25 forces restart. These are predicted DFA events, independent of timing.
+
+   | case24 | Eligible rows | Overflows | Bytes through end 25 on overflowing rows / corpus bytes |
+   | --- | ---: | ---: | ---: |
+   | en short | 127 | 0 | 0 / 6,066 |
+   | en medium | 46 | 45 | 8,653 / 28,378 |
+   | de short | 108 | 0 | 0 / 8,074 |
+   | de medium | 34 | 32 | 7,751 / 26,245 |
+
+   Check against measured dispatch counters. The existing six-lane expression path can start at 128 bytes when each lane fits two maximum spellings. Compare retaining that path with using already-observed overflow to stop interleaving. Include sparse medium rows and mixed batches. The guarded batch gain on raw and chunked variants shares the same short data. Other ordinary and hold panels in `batch/packaged/summary.txt` are close to flat.
+
+2. **Batch replay loses existing proof shortcuts.** Try 128 raw rules alternating `a|bNNN&cNNN` and `a|dNNN&eNNN` with distinct zero-padded numbers. Feed at least eight rows of `"a   ".repeat(24)`. This admits an unfiltered DFA with no direct majority or Quads. No rule matches. Existing position saturation and ID presence deduplication deliver the 128 subscribers once. The new batch replay can dispatch all 3,072 per row. Test 1, 23, 24 and 25 hits. Separately try `ab&cd`, `ef&gh`, `ij&kl`, `mn&op` on `abcdefghijklmnop` plus 330 x's. The ID mask settles on the prefix, while batch replay scans 346 bytes. Preserve those optimizations when applicable. Saturating a mixed raw/folded pattern before source verification would be unsound.
+
+3. **Larger plain vocabularies.** Regrouping `main/runs/vocab-pilot-{rows,table,compiled}.tsv` with native_report by 2,048 words, short and find_all_into gives fixture CPU +4.1%, +5.1%, +2.5%, and unit CPU +4.1%, +4.7%, +4.0% across 16 cells. Long CPU falls 8.4–8.9%. The ru-medium-tail2048 cell costs +22.27%, +17.30%, +22.93%. Confirm actual dispatch with a same-binary switch. Plain scans can already use a full byte DFA from 256 bytes. Compare dense and sparse scalar walks by accepting transitions, distinct rows and hot working set. The 2 MiB cell ceiling excludes reports and construction maps.
+
+## Correctness and challenge cases
+
+- **Generated normalization.** Independently evaluated the table predicates against all 1,112,064 valid Unicode scalars. All 6,432 keys are covered by 26 ASCII lowercase edits, 88 exact two-byte additions, 2,451 other same-width single scalars and 3,867 general fallbacks. The original barrier version also falls back on those 2,451 scalars. With the scalar alternative a pending lead is excluded from the bit mask. Its immutable source span cannot contain another lead or ASCII byte, nor a carry from an unrelated lead. A replacement at byte 63 can own bytes 64–66. Only a distinct admitted pair at 63 would set carry. Zero padding cannot write past the end. Partial output is cleared on failure. Check alternating admitted pairs, same-width three/four-byte edits and a width-changing final edit, varying alignment. Verify raw and normalized boundaries independently.
+- **Scalar rows and witnesses.** Parent and failure depth are strictly smaller in source bytes. Only terminal leaves reuse failure rows, and reports retain the actual state for earliest refinement. The row bound keeps complemented reports distinct from offsets. A projection sentinel stops before the changed scalar. Prior contributing labels preserve width, so one spelling and a left neighbor suffice for the projected suffix. Ends through the cut remain owned by the prefix. Challenge exact overlapping counts, duplicate normalized spellings, suffix alternatives and late vetoes across 128, 384 and 512 bytes.
+- **Batch ownership.** Each recorded accepting state owns its entire suffix chain. On overflow the row retires before publication and receives a fresh ordinary scan. Miss slots start empty. Each successful row resets its epoch and relevant proof state. Only ASCII case edits share boundary classes, and raw aliases still verify source bytes. Check reused rows 63–65, skipped ASCII prefixes, same-end suffixes, two raw case variants, counts and a veto in the next row.
+- **Independent starts.** One common bucket bit survives all twelve tests for every real prefix. Exact verification checks omitted leads and longer tails. Dense handoff occurs before checking the current candidate, and the scalar continuation takes bytes without slicing a str there. Test the U+1861 collision run, mixed six- and nine-byte words, split dictionaries and the final partial vector. Literal first queries retain scalar lookup.
+
+## Further high-value work
+
+No language or fixture key appears in the product selectors. The aggregate includes related panels and cannot stand in for traffic. In `diagnosis/package`, the Quads handoff pilot won on one mixture and lost on another. Compare the count or emptiness of the already-produced candidate mask before exact verification against the cumulative budget. Keep early witnesses separate from exhaustive scans. Measure the 64-row continuation filter on physical NEON hardware when available, since its 16 lanes and table lookup costs differ from VBMI. Emulation only established correctness. Keep fresh dictionaries and row-length distributions outside selector design.

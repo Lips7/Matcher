@@ -1,0 +1,46 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index f63f9011..bff2fcae 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -37,7 +37,7 @@ pub(crate) struct Trie<const SCALAR: bool> {
+ 
+ // Non-accepting transitions carry the next row offset directly. An
+ // accepting transition carries a complemented index into the reports.
+-// Its original trie state is needed to refine a leftmost match.
++// Only inherited outputs need their trie state for a leftmost match.
+ struct Rows {
+     cells: Vec<u32>,
+     reports: Vec<Report>,
+@@ -97,7 +97,11 @@ impl Rows {
+             } else {
+                 let index = reports.len() as u32;
+                 reports.push(Report {
+-                    state: i as u32,
++                    state: if trie.depths[i] == trie.patterns[node.output as usize].len {
++                        0
++                    } else {
++                        i as u32
++                    },
+                     output: node.output,
+                     row,
+                 });
+@@ -121,7 +125,7 @@ impl Rows {
+         Some(Box::new(Self { cells, reports }))
+     }
+ 
+-    #[inline(never)]
++    #[inline]
+     fn walk<const S: bool, const ALIAS: bool, B>(
+         &self,
+         trie: &Trie<S>,
+@@ -457,6 +461,10 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             )
+         };
+         let mut best = hit(out, end);
++        // A direct terminal has no longer prefix left to improve the start.
++        if state == 0 {
++            return Some(best);
++        }
+         // Only a still-live prefix that began earlier can beat this hit.
+         while end < text.len() && end - best.start < (self.depths[state as usize] as usize) {
+             let (c, next) = Self::symbol(text, end);

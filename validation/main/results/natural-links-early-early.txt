@@ -1,0 +1,17 @@
+up natural-links-early +18.30% +18.46% external/el-long-head2048/is_match
+up natural-links-early +15.22% +15.04% external/el-medium-head2048/is_match
+up natural-links-early +92.59% +94.39% external/ru-long-tail128/is_match
+up natural-links-early +18.42% +18.69% external/el-long-head512/is_match
+up natural-links-early +59.14% +59.38% external/el-long-tail128/is_match
+
+natural-links-early              fix APIs      CPU     wall  low high
+single                            36   36  -20.25%  -20.99%   19    5
+single family head128              6    6  -24.48%  -24.98%    4    0
+single family head2048             6    6   -9.12%   -9.55%    2    2
+single family head512              6    6   +0.37%   +0.57%    1    1
+single family tail128              6    6  +14.48%  +14.51%    1    2
+single family tail2048             6    6  -34.61%  -34.98%    5    0
+single family tail512              6    6  -50.11%  -52.13%    6    0
+single is_match                   36   36  -20.25%  -20.99%   19    5
+single length long                18   18  -11.51%  -12.74%    8    4
+single length medium              18   18  -28.13%  -28.47%   11    1

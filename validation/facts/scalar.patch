@@ -1,0 +1,381 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index dabeb362..a102d069 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -75,6 +75,40 @@ fn main() {
+         }
+ 
+         if name == "normalize" {
++            // BTreeMap iteration assigns bits in scalar order, independent
++            // of the order of rows in the input file.
++            // Exact pairs need one private bit per admitted lead. An
++            // additional lead stays on the general projection. For
++            // supplementary keys the middle pair is a rejection filter
++            // only, so its bits may be shared without missing an edit.
++            let mut folds = [[0u8; 64]; 4];
++            let mut used = 0usize;
++            let mut supplement = 0usize;
++            for (&ch, value) in &pairs {
++                let mut bytes = [0; 4];
++                ch.encode_utf8(&mut bytes);
++                let [a, b, c, _] = bytes.map(|b| usize::from(b & 63));
++                if ch.len_utf8() == 2
++                    && value.len() == 2
++                    && value.chars().count() == 1
++                    && value.chars().next().unwrap() as u32 == ch as u32 + 32
++                {
++                    if folds[0][a] == 0 && used < 8 {
++                        folds[0][a] = 1 << used;
++                        used += 1;
++                    }
++                    folds[1][b] |= folds[0][a];
++                }
++                if ch.len_utf8() == 4 {
++                    if folds[2][b] == 0 {
++                        folds[2][b] = 1 << (supplement % 8);
++                        supplement += 1;
++                    }
++                    folds[3][c] |= folds[2][b];
++                }
++            }
++            fs::write(out.join("normalize_aligned.bin"), folds.as_flattened()).unwrap();
++
+             let ascii_lowercase_only =
+                 pairs
+                     .iter()
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60f2e7b1..b9dd6511 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -358,6 +358,13 @@ impl Compiled {
+             // preserves all boundaries and offsets when no other edit is needed.
+             let view = if group.ascii_folded {
+                 Projected::folded(input, &mut scratch.projection)
++            } else if group.pipeline == Transform::NORMALIZE
++                && input.len() >= 128
++                && !input.is_ascii()
++                && let Some(view) =
++                    Projected::aligned(input, group.normalization_check, &mut scratch.projection)
++            {
++                view
+             } else {
+                 let pipeline = if !input.is_ascii()
+                     && !crate::views::may_change(
+diff --git a/matcher_rs/src/views/mapping/aligned.rs b/matcher_rs/src/views/mapping/aligned.rs
+new file mode 100644
+index 00000000..2751dabf
+--- /dev/null
++++ b/matcher_rs/src/views/mapping/aligned.rs
+@@ -0,0 +1,138 @@
++//! Fold one- and two-byte case pairs in parallel without changing source
++//! coordinates. Only the generated table decides which pairs qualify.
++//! Other width-preserving scalar edits write their own complete bytes.
++//! Expansions and width changes use the ordinary source map.
++
++use super::{NORMALIZE, TextBuffer, Transform};
++
++#[target_feature(enable = "avx512f,avx512bw,avx512vbmi")]
++pub(in crate::views) unsafe fn normalize<'a>(
++    text: &'a str,
++    buffer: &mut TextBuffer,
++) -> Option<std::borrow::Cow<'a, str>> {
++    #[cfg(target_arch = "x86")]
++    use std::arch::x86::*;
++    #[cfg(target_arch = "x86_64")]
++    use std::arch::x86_64::*;
++    use std::borrow::Cow;
++    const PREFIX: &[[u8; 256]] = include_bytes!(concat!(env!("OUT_DIR"), "/transform_prefix.bin"))
++        .as_chunks()
++        .0;
++    const MAPS: &[[u8; 64]] = include_bytes!(concat!(env!("OUT_DIR"), "/normalize_aligned.bin"))
++        .as_chunks()
++        .0;
++    const CLASSES: [u8; 64] = {
++        let mut bytes = [0u8; 64];
++        let mut i = 0;
++        while i < 64 {
++            bytes[i] = 1 << (i >> 3);
++            i += 1;
++        }
++        bytes
++    };
++    let table = &PREFIX[Transform::NORMALIZE.bits().trailing_zeros() as usize];
++    // SAFETY: every table row contains exactly one vector.
++    let load = |row: &[u8; 64]| unsafe { _mm512_loadu_si512(row.as_ptr().cast()) };
++    let (first, classes) = (load(table[192..].try_into().unwrap()), load(&CLASSES));
++    let lead = load(&MAPS[0]);
++    let tail = load(&MAPS[1]);
++    let second = load(&MAPS[2]);
++    let third = load(&MAPS[3]);
++    fn copy(text: &str, buffer: &mut TextBuffer) -> Vec<u8> {
++        let mut tmp = buffer.take(text.len());
++        tmp.push_str(text);
++        tmp.into_bytes()
++    }
++    let mut result: Option<Vec<u8>> = None;
++    let mut carry = 0;
++    let mut offset = 0;
++    while offset < text.len() {
++        let rest = &text.as_bytes()[offset..];
++        let mut pad = [0u8; 66];
++        let block = if let Some(bytes) = rest.first_chunk::<66>() {
++            bytes
++        } else {
++            pad[..rest.len()].copy_from_slice(rest);
++            &pad
++        };
++        // SAFETY: these three overlapping vectors fit in 66 initialized bytes.
++        let (a, b, c) = unsafe {
++            let ptr = block.as_ptr();
++            (
++                _mm512_loadu_si512(ptr.cast()),
++                _mm512_loadu_si512(ptr.add(1).cast()),
++                _mm512_loadu_si512(ptr.add(2).cast()),
++            )
++        };
++        // The normal prefix test covers the lead and three bits of
++        // its successor. For four-byte scalars also check the middle
++        // pair to separate common supplementary characters from keys.
++        let short = _mm512_test_epi8_mask(
++            _mm512_permutexvar_epi8(a, first),
++            _mm512_permutexvar_epi8(b, classes),
++        );
++        let long = _mm512_test_epi8_mask(
++            _mm512_permutexvar_epi8(b, second),
++            _mm512_permutexvar_epi8(c, third),
++        );
++        let start = _mm512_cmpge_epu8_mask(a, _mm512_set1_epi8(-64));
++        let four = _mm512_cmpge_epu8_mask(a, _mm512_set1_epi8(-16));
++        let upper = _mm512_cmple_epu8_mask(
++            _mm512_sub_epi8(a, _mm512_set1_epi8(65)),
++            _mm512_set1_epi8(25),
++        );
++        // Select only UTF-8 leads. The table gives each admitted
++        // two-byte lead a distinct bit. Low six bits identify the
++        // entire continuation payload on validated UTF-8.
++        let aligned = start
++            & _mm512_test_epi8_mask(
++                _mm512_permutexvar_epi8(a, lead),
++                _mm512_permutexvar_epi8(b, tail),
++            );
++        let mut pending = start & short & (!four | long) & !aligned;
++        while pending != 0 {
++            let pos = offset + pending.trailing_zeros() as usize;
++            let ch = text[pos..].chars().next().unwrap();
++            if let Some(value) = NORMALIZE.replacement(ch) {
++                if value.len() != ch.len_utf8() || value.chars().count() != 1 {
++                    if let Some(mut bytes) = result {
++                        bytes.clear();
++                        buffer.recycle(Cow::Owned(String::from_utf8(bytes).unwrap()));
++                    }
++                    return None;
++                }
++                // Even across blocks, no masked store below can touch
++                // this scalar. Its lead is outside aligned and its
++                // continuations cannot belong to a different lead.
++                let output = result.get_or_insert_with(|| copy(text, buffer));
++                output[pos..pos + value.len()].copy_from_slice(value.as_bytes());
++            }
++            pending &= pending - 1;
++        }
++        // Adding 32 flips payload bit five. For two-byte pairs this
++        // may also increment the lead byte. A pair starting at lane
++        // 63 leaves its continuation for lane zero of the next block.
++        let plus = aligned & _mm512_cmpge_epu8_mask(b, _mm512_set1_epi8(-96));
++        let flip = upper | (aligned << 1) | carry;
++        carry = aligned >> 63;
++        if plus | flip != 0 {
++            let output = result.get_or_insert_with(|| copy(text, buffer));
++            let add = _mm512_mask_add_epi8(a, plus, a, _mm512_set1_epi8(1));
++            let row = _mm512_xor_si512(add, _mm512_maskz_set1_epi8(flip, 32));
++            // SAFETY: the copy covers the whole source. Zero padding
++            // cannot match an ASCII capital or a lead. Continuations,
++            // including any carry, exist in the original valid string.
++            unsafe {
++                _mm512_mask_storeu_epi8(output.as_mut_ptr().add(offset).cast(), plus | flip, row);
++            }
++        }
++        offset += 64;
++    }
++    Some(match result {
++        None => Cow::Borrowed(text),
++        // SAFETY: the only edits are ASCII lowercasing, complete
++        // two-byte replacements confirmed by the generated tables,
++        // and complete same-width scalar replacements.
++        Some(bytes) => Cow::Owned(unsafe { String::from_utf8_unchecked(bytes) }),
++    })
++}
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index fc4a4cd8..4ef1b3a7 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -1,3 +1,7 @@
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++mod aligned;
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++pub(super) use aligned::normalize;
+ mod compact;
+ pub(super) use compact::compact_edits;
+ pub(crate) use compact::{delete_covers, deleted_marks};
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 2d65acbf..d1e57668 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -153,6 +153,34 @@ impl<'a> Projected<'a> {
+         }
+     }
+ 
++    pub(crate) fn aligned(
++        text: &'a str,
++        barrier: Option<u16>,
++        buffer: &mut ProjectionBuffer,
++    ) -> Option<Self> {
++        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++        if NORMALIZE_ASCII_LOWERCASE_ONLY
++            && std::is_x86_feature_detected!("avx512vbmi")
++            && std::is_x86_feature_detected!("avx512bw")
++            && std::is_x86_feature_detected!("avx512f")
++        {
++            // When ASCII never contributes to a match, the cheaper
++            // existing non-ASCII check can avoid all projection work.
++            if barrier.is_some_and(|bits| !super::may_change(text, bits)) {
++                return Some(Self::new(text));
++            }
++            // SAFETY: all three vector features were checked above.
++            let text = unsafe { super::mapping::normalize(text, &mut buffer.text) }?;
++            return Some(Self {
++                text,
++                spans: Vec::new(),
++            });
++        }
++        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++        let _ = (text, barrier, buffer);
++        None
++    }
++
+     pub(crate) fn compact_normalized(
+         pipeline: Transform,
+         text: &'a str,
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 740bb3f9..db9ca67f 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1543,3 +1543,48 @@ fn normalized_input_labels_preserve_source_guards_and_counts_across_edits() {
+         }
+     }
+ }
++
++#[test]
++fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
++    // The radical is a non-word scalar, but its same-width replacement
++    // 一 is a word scalar. A raw guard and a normalized guard must differ.
++    for remap in [false, true] {
++        let mut builder = Matcher::builder()
++            .add_expression(1, P::NONE, r"\bё\b")
++            .add_expression(2, P::NORMALIZE, r"\bё\b")
++            .add_expression(3, P::NONE, r"\b𐐨\b")
++            .add_expression(4, P::NORMALIZE, r"\b𐐨\b");
++        if remap {
++            builder = builder.add_expression(5, P::NONE, r"\bЁ\b");
++        }
++        let matcher = builder.build().unwrap();
++        let group = if remap {
++            matcher.compiled.remapped().unwrap()
++        } else {
++            matcher.compiled.joint_fold().unwrap()
++        };
++        assert!(!group.ascii_folded);
++        for pad in 128..192 {
++            for (sample, expected) in [
++                ("ё⼀", &[1][..]),
++                ("⼀ё", &[1]),
++                ("ё", &[1, 2]),
++                ("Ё", if remap { &[2, 5][..] } else { &[2] }),
++                ("𐐀", &[4]),
++                ("𐐨", &[3, 4]),
++                ("𐐀⼀", &[]),
++                ("⼀𐐨", &[3]),
++            ] {
++                let source = format!("{}{sample} ЯZ", " ".repeat(pad));
++                let hits = checked_positions(&matcher, &source);
++                let ids: Vec<_> = hits.iter().map(|hit| hit.id).collect();
++                assert_eq!(ids, expected, "{source:?}");
++                for hit in hits {
++                    let word = &source[hit.range()];
++                    assert_eq!(word.chars().count(), 1);
++                    assert!(sample.contains(word));
++                }
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 00c6942d..9237d188 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -406,3 +406,65 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
+         }
+     }
+ }
++
++#[test]
++fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
++    let mut buffer = ProjectionBuffer::default();
++    if Projected::aligned("A", None, &mut buffer).is_none() {
++        return;
++    }
++    // The normalization table is generated. Exercise all scalar values,
++    // including every supplementary lead and possible continuation byte.
++    let mut unchanged = String::new();
++    let check = |s: &str, buffer: &mut ProjectionBuffer| {
++        let view = Projected::aligned(s, None, buffer).unwrap();
++        assert!(matches!(view.text, Cow::Borrowed(_)));
++        assert_eq!(view.text, s);
++    };
++    for ch in (0..=0x10ffff).filter_map(char::from_u32) {
++        let Some(value) = NORMALIZE.replacement(ch) else {
++            unchanged.push(ch);
++            if unchanged.len() >= 4096 {
++                check(&unchanged, &mut buffer);
++                unchanged.clear();
++            }
++            continue;
++        };
++        for pad in [0, 62, 63, 64, 127, 128] {
++            let text = format!("{}{ch}", "A".repeat(pad));
++            let direct = Projected::aligned(&text, None, &mut buffer);
++            assert_eq!(
++                direct.is_some(),
++                value.len() == ch.len_utf8() && value.chars().count() == 1
++            );
++            if let Some(view) = direct {
++                assert!(view.has_identity_offsets());
++                assert_eq!(view.text, format!("{}{value}", "a".repeat(pad)));
++                view.recycle(&mut buffer);
++            } else {
++                assert!(!ch.is_ascii());
++            }
++        }
++    }
++    check(&unchanged, &mut buffer);
++    // The continuation of a two-byte mapping can be in the next block.
++    // An exceptional edit must still be recognized after a partial fold.
++    for pad in 0..128 {
++        for (input, expected) in [
++            ("ЖΑАЯÜ", "жαаяü"),
++            ("ЁЖZ𐐀ЯႠА", "ёжz𐐨яⴀа"),
++            ("Ж🚲А", "ж🚲а"),
++            ("Я🌎深圳Z", "я🌎深圳z"),
++        ] {
++            let prefix = "x".repeat(pad);
++            let text = format!("{prefix}{input}");
++            let view = Projected::aligned(&text, None, &mut buffer).unwrap();
++            assert_eq!(view.text, format!("{prefix}{expected}"));
++            view.recycle(&mut buffer);
++            for extra in ["㍿", "K", "𝛂"] {
++                let text = format!("{text}{extra}");
++                assert!(Projected::aligned(&text, None, &mut buffer).is_none());
++            }
++        }
++    }
++}

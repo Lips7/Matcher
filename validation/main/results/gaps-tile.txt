@@ -1,0 +1,15 @@
+
+gaps                             fix APIs      CPU     wall  low high
+batch                             42  126  -13.71%  -13.74%   39    0
+batch batch_find                  42   42  -14.32%  -14.31%   13    0
+batch batch_find_all              42   42  -11.72%  -11.71%   13    0
+batch batch_match_ids             42   42  -15.07%  -15.15%   13    0
+batch family case24               21   63   -9.44%   -9.46%   18    0
+batch family case512              21   63  -17.79%  -17.81%   21    0
+batch length 128                   6   18  -35.50%  -35.58%   18    0
+batch length 160                   6   18   -2.73%   -2.74%    1    0
+batch length 192                   6   18   -3.43%   -3.46%    1    0
+batch length 224                   6   18   -3.16%   -3.15%    0    0
+batch length 256                   6   18   -4.08%   -4.09%    1    0
+batch length 320                   6   18   -2.70%   -2.70%    0    0
+batch length 96                    6   18  -34.97%  -34.99%   18    0

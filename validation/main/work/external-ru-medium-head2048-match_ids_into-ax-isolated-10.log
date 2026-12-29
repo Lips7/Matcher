@@ -1,0 +1,33 @@
+==1482888== Callgrind, a call-graph generating cache profiler
+==1482888== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1482888== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1482888== Command: /workspace/scratch/batchlab/profile-ax-isolated external/ru-medium-head2048 match_ids_into --paired
+==1482888== 
+--1482888-- warning: L3 cache found, using its data for the LL simulation.
+--1482888-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1482888-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1482888== For interactive control, run 'callgrind_control -h'.
+==1482888== 
+==1482888== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1482888== Collected : 96148787 25274219 11829043 18685 935505 121128 4048 6060 31010 16783058 1033165 266343 741
+==1482888== 
+==1482888== I   refs:      96,148,787
+==1482888== I1  misses:        18,685
+==1482888== LLi misses:         4,048
+==1482888== I1  miss rate:       0.02%
+==1482888== LLi miss rate:       0.00%
+==1482888== 
+==1482888== D   refs:      37,103,262  (25,274,219 rd + 11,829,043 wr)
+==1482888== D1  misses:     1,056,633  (   935,505 rd +    121,128 wr)
+==1482888== LLd misses:        37,070  (     6,060 rd +     31,010 wr)
+==1482888== D1  miss rate:        2.8% (       3.7%   +        1.0%  )
+==1482888== LLd miss rate:        0.1% (       0.0%   +        0.3%  )
+==1482888== 
+==1482888== LL refs:        1,075,318  (   954,190 rd +    121,128 wr)
+==1482888== LL misses:         41,118  (    10,108 rd +     31,010 wr)
+==1482888== LL miss rate:         0.0% (       0.0%   +        0.3%  )
+==1482888== 
+==1482888== Branches:      17,049,401  (16,783,058 cond +    266,343 ind)
+==1482888== Mispredicts:    1,033,906  ( 1,033,165 cond +        741 ind)
+==1482888== Mispred rate:         6.1% (       6.2%     +        0.3%   )
+totals: 96148787 25274219 11829043 18685 935505 121128 4048 6060 31010 16783058 1033165 266343 741

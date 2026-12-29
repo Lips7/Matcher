@@ -1,0 +1,10 @@
+up small +10.13% +11.44% varied/mixed-compound-32/find_all_into
+
+small                            fix APIs      CPU     wall  low high
+single                             8   32   +0.63%   +0.72%    0    1
+single find                        8    8   +1.71%   +1.88%    0    0
+single find_all_into               8    8   +0.39%   +0.53%    0    1
+single is_match                    8    8   +0.88%   +0.91%    0    0
+single match_ids_into              8    8   -0.42%   -0.42%    0    0
+single suite varied                4   16   +1.84%   +1.92%    0    1
+single suite varied-holdout        4   16   -0.56%   -0.46%    0    0

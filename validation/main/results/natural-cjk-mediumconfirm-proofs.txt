@@ -1,0 +1,14 @@
+
+natural-cjk-mediumconfirm        fix APIs      CPU     wall  low high
+single                            12   48  -14.93%  -15.00%   21    0
+single family head128              2    8  -12.82%  -12.86%    4    0
+single family head2048             2    8   -7.05%   -7.17%    1    0
+single family head512              2    8   -3.42%   -3.38%    1    0
+single family tail128              2    8  -35.36%  -35.45%    8    0
+single family tail2048             2    8   -9.67%   -9.90%    1    0
+single family tail512              2    8  -17.08%  -17.05%    6    0
+single find                       12   12  -10.74%  -10.74%    4    0
+single find_all_into              12   12  -13.32%  -13.42%    6    0
+single is_match                   12   12  -19.18%  -19.29%    7    0
+single length medium              12   48  -14.93%  -15.00%   21    0
+single match_ids_into             12   12  -16.25%  -16.32%    4    0

@@ -1,0 +1,14 @@
+up natural-links-m +7.38% +7.09% external/ko-medium-head2048/find
+
+natural-links-m                  fix APIs      CPU     wall  low high
+single                            15   45  -18.42%  -18.45%   26    1
+single family head128              2    6  -12.82%  -12.38%    5    0
+single family head2048             3    9   -6.42%   -6.72%    3    1
+single family head512              2    6   -6.45%   -6.44%    2    0
+single family tail128              2    6  -20.42%  -20.50%    6    0
+single family tail2048             3    9  -12.95%  -12.88%    3    0
+single family tail512              3    9  -40.81%  -40.97%    7    0
+single find                       15   15  -18.63%  -18.98%    9    1
+single find_all_into              15   15  -17.76%  -17.34%    9    0
+single length medium              15   45  -18.42%  -18.45%   26    1
+single match_ids_into             15   15  -18.86%  -19.04%    8    0

@@ -1,0 +1,62 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 2075dbd9..6532bd2e 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -2,7 +2,7 @@ use crate::{
+     Match, RuleId,
+     compiler::{Compiled, Group, Scope},
+     query::{LITERAL_BITS, Seen},
+-    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES},
++    search::{BatchAction, BatchDfa, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES},
+ };
+ 
+ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
+@@ -35,6 +35,9 @@ impl Compiled {
+ }
+ 
+ const MIN_BATCH: usize = 8;
++// Above this point a complete scan can already overlap four windows.
++// Bound the work discarded when a dense row fills its evidence buffer.
++const MAX_PROOF_BYTES: usize = 2 * MAX_OVERLAP_PATTERN;
+ 
+ fn eligible<'a, const SHORT_ROWS: usize>(
+     texts: &[&str],
+@@ -83,13 +86,16 @@ impl Compiled {
+         })?;
+         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+             || group.quads.is_some()
++            // The ordinary scanner can retire heavily shared unguarded
++            // spellings as soon as the largest count is satisfied.
++            || !group.limits.is_empty()
+         {
+             return None;
+         }
+         let batch = group.index.batch_dfa()?;
+         texts
+             .iter()
+-            .filter(|text| (1..MIN_EVIDENCE_BYTES).contains(&text.len()))
++            .filter(|text| (1..MAX_PROOF_BYTES).contains(&text.len()))
+             .nth(MIN_BATCH - 1)?;
+         Some((group, batch))
+     }
+@@ -108,7 +114,7 @@ impl Compiled {
+     ) {
+         let (group, batch) = plan;
+         let eligible = |text: &str| {
+-            text.len() < MIN_EVIDENCE_BYTES
++            text.len() < MAX_PROOF_BYTES
+                 && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
+         };
+         batch.evidence(texts, eligible, |i, dfa, ends| {
+@@ -253,7 +259,10 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+-        if let Some(plan) = compiled.proof_rows(texts) {
++        // A local mask can settle every ID after a short prefix.
++        if let Some(plan) = compiled.proof_rows(texts)
++            && (POS || plan.0.local_masks().is_none())
++        {
+             for row in &mut *output {
+                 row.clear();
+             }

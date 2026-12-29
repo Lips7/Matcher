@@ -1,0 +1,30 @@
+up natural-links-short +24.17% +23.98% external/el-short-head2048/match_ids_into
+up natural-links-short +27.28% +27.27% external/ru-short-tail2048/match_ids_into
+up natural-links-short +40.51% +41.52% external/el-short-tail2048/find_all_into
+up natural-links-short +24.73% +25.02% external/ru-short-head2048/find
+up natural-links-short +25.54% +25.59% external/ru-short-head2048/match_ids_into
+up natural-links-short +5.80% +5.91% external/ru-short-head512/find_all_into
+up natural-links-short +32.20% +32.20% external/el-short-head2048/find_all_into
+up natural-links-short +15.08% +15.25% external/ru-short-tail2048/find_all_into
+up natural-links-short +24.37% +24.31% external/ru-short-tail2048/find
+up natural-links-short +22.34% +19.94% external/el-short-head2048/find
+up natural-links-short +24.15% +24.28% external/ru-short-head2048/find_all_into
+up natural-links-short +40.43% +40.73% external/el-short-tail2048/match_ids_into
+up natural-links-short +38.84% +38.89% external/el-short-tail2048/find
+up natural-links-short +10.88% +11.21% external/el-short-head512/find_all_into
+up natural-links-short +5.66% +7.83% external/ko-short-tail512/find
+up natural-links-short +4.75% +4.88% external/ko-short-tail512/find_all_into
+up natural-links-short +12.13% +12.32% external/ko-short-head2048/find
+
+natural-links-short              fix APIs      CPU     wall  low high
+single                            15   45   -0.51%   -0.89%   20   17
+single family head128              2    6  -10.58%  -10.96%    6    0
+single family head2048             3    9  +19.85%  +17.41%    0    7
+single family head512              2    6   +1.32%   +1.38%    2    2
+single family tail128              2    6  -25.53%  -25.41%    6    0
+single family tail2048             3    9  +19.07%  +19.29%    0    6
+single family tail512              3    9  -11.21%  -11.10%    6    2
+single find                       15   15   +0.91%   +0.84%    6    6
+single find_all_into              15   15   +0.45%   -1.20%    6    7
+single length short               15   45   -0.51%   -0.89%   20   17
+single match_ids_into             15   15   -2.85%   -2.27%    8    4

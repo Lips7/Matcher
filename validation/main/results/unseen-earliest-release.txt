@@ -1,0 +1,40 @@
+up unseen-earliest +16.24% +16.30% external/bg-medium-rank0n192/find
+up unseen-earliest +16.87% +16.93% external/uk-short-rank512n1024/find
+up unseen-earliest +11.36% +11.33% external/hy-short-rank512n1024/find
+up unseen-earliest +7.21% +7.29% external/bg-short-rank512n1024/find
+up unseen-earliest +6.93% +7.09% external/fa-short-rank512n1024/find
+up unseen-earliest +6.70% +6.64% external/fa-short-rank0n192/find
+up unseen-earliest +10.48% +10.54% external/bg-short-rank0n192/find
+up unseen-earliest +6.63% +6.67% external/ur-medium-rank0n192/find
+up unseen-earliest +12.88% +13.30% external/ka-short-rank0n192/find
+up unseen-earliest +8.54% +8.61% external/uk-medium-rank0n192/find
+up unseen-earliest +8.47% +8.41% external/mr-long-rank0n192/find
+up unseen-earliest +26.41% +26.39% external/hy-medium-rank512n1024/batch_find
+up unseen-earliest +14.90% +13.50% external/ur-short-rank512n1024/batch_find
+up unseen-earliest +24.76% +24.96% external/uk-medium-rank512n1024/batch_find
+up unseen-earliest +9.06% +9.51% external/bg-medium-rank0n192/batch_find
+up unseen-earliest +7.57% +7.50% external/ka-medium-rank0n192/batch_find
+up unseen-earliest +15.74% +15.12% external/hy-short-rank512n1024/batch_find
+up unseen-earliest +6.69% +7.53% external/fa-short-rank512n1024/batch_find
+up unseen-earliest +33.65% +34.45% external/bg-medium-rank512n1024/batch_find
+up unseen-earliest +6.71% +12.88% external/fa-medium-rank512n1024/batch_find
+up unseen-earliest +9.97% +10.02% external/fa-long-rank0n192/batch_find
+up unseen-earliest +31.05% +31.22% external/uk-long-rank512n1024/batch_find
+up unseen-earliest +7.79% +7.63% external/ur-short-rank0n192/batch_find
+up unseen-earliest +11.38% +13.01% external/mr-long-rank0n192/batch_find
+
+unseen-earliest                  fix APIs      CPU     wall  low high
+batch                             45   45   +2.43%   +2.51%    5   13
+batch batch_find                  45   45   +2.43%   +2.51%    5   13
+batch family rank0n192            24   24   +1.11%   +1.19%    2    5
+batch family rank512n1024         21   21   +3.96%   +4.04%    3    8
+batch length long                 15   15   +1.49%   +1.53%    1    3
+batch length medium               15   15   +5.60%   +5.89%    1    6
+batch length short                15   15   +0.28%   +0.20%    3    4
+single                            45   45   -0.02%   -0.02%    6   11
+single family rank0n192           24   24   +0.81%   +0.66%    3    7
+single family rank512n1024        21   21   -0.96%   -0.80%    3    4
+single find                       45   45   -0.02%   -0.02%    6   11
+single length long                15   15   -2.55%   -2.75%    2    1
+single length medium              15   15   +1.97%   +1.82%    1    3
+single length short               15   15   +0.57%   +0.92%    3    7

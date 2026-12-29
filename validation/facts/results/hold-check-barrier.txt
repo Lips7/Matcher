@@ -1,0 +1,13 @@
+up hold-check +12.70% +12.56% external/ro-long-mixed-small/find_all_into
+
+hold-check                       fix APIs      CPU     wall  low high
+single                            18   72   +0.67%   +0.38%    0    1
+single family mixed                9   36   +0.64%   -0.13%    0    0
+single family mixed-small          9   36   +0.71%   +0.90%    0    1
+single find                       18   18   +1.29%   +2.52%    0    0
+single find_all_into              18   18   +1.06%   +0.96%    0    1
+single is_match                   18   18   +0.60%   -1.64%    0    0
+single length long                 6   24   +2.28%   +2.36%    0    1
+single length medium               6   24   +1.03%   +0.22%    0    0
+single length short                6   24   -1.25%   -1.39%    0    0
+single match_ids_into             18   18   -0.24%   -0.26%    0    0

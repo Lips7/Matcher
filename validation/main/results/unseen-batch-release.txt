@@ -1,0 +1,33 @@
+up unseen-batch +13.85% +21.07% external/ur-short-rank512n1024/batch_find
+up unseen-batch +18.80% +23.45% external/bg-medium-rank0n192/batch_find
+up unseen-batch +13.40% +13.43% external/ka-medium-rank0n192/batch_find
+up unseen-batch +24.95% +25.00% external/hy-short-rank512n1024/batch_find
+up unseen-batch +4.50% +4.72% external/uk-medium-rank0n192/batch_match_ids
+up unseen-batch +15.89% +17.89% external/ta-medium-rank512n1024/batch_find
+up unseen-batch +11.19% +11.38% external/hy-long-rank512n1024/batch_find
+up unseen-batch +11.75% +11.54% external/fa-short-rank512n1024/batch_find
+up unseen-batch +11.14% +11.16% external/ka-short-rank0n192/batch_find_all
+up unseen-batch +13.91% +13.77% external/bg-short-rank0n192/batch_find
+up unseen-batch +8.64% +8.48% external/mr-medium-rank0n192/batch_find
+up unseen-batch +5.42% +5.35% external/fa-long-rank512n1024/batch_find
+up unseen-batch +7.44% +7.54% external/fa-long-rank0n192/batch_find
+up unseen-batch +8.94% +21.09% external/ur-long-rank512n1024/batch_find
+up unseen-batch +14.94% +18.76% external/uk-long-rank512n1024/batch_find
+up unseen-batch +11.29% +11.33% external/ka-short-rank0n192/batch_match_ids
+up unseen-batch +5.56% +6.50% external/ur-short-rank0n192/batch_find
+up unseen-batch +10.38% +10.32% external/uk-short-rank512n1024/batch_match_ids
+up unseen-batch +13.18% +13.25% external/ka-medium-rank512n1024/batch_find
+up unseen-batch +14.54% +14.78% external/uk-short-rank0n192/batch_find
+up unseen-batch +15.27% +8.32% external/mr-long-rank0n192/batch_find
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   -5.32%   -5.89%   71   21
+batch batch_find                  45   45   +3.31%   +2.39%    8   17
+batch batch_find_all              45   45   -6.09%   -7.00%   17    1
+batch batch_is_match              45   45  -12.97%  -13.74%   32    0
+batch batch_match_ids             45   45   -4.82%   -4.50%   14    3
+batch family rank0n192            24   96   -4.99%   -6.00%   40   11
+batch family rank512n1024         21   84   -5.69%   -5.76%   31   10
+batch length long                 15   60   -5.27%   -6.32%   18    6
+batch length medium               15   60   -3.71%   -3.99%   22    6
+batch length short                15   60   -6.95%   -7.33%   31    9

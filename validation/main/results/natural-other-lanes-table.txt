@@ -1,0 +1,14 @@
+up natural-other-lanes +17.62% +17.49% external/el-medium-tail2048/match_ids_into
+
+natural-other-lanes              fix APIs      CPU     wall  low high
+single                            30   90  -19.68%  -20.18%   61    1
+single family head128              5   15  -16.83%  -17.28%   11    0
+single family head2048             5   15   -5.72%   -5.58%    3    0
+single family head512              5   15  -12.46%  -12.46%    9    0
+single family tail128              5   15  -23.57%  -23.84%   15    0
+single family tail2048             5   15  -11.63%  -12.13%    8    1
+single family tail512              5   15  -42.07%  -43.49%   15    0
+single find                       30   30  -19.70%  -20.01%   20    0
+single find_all_into              30   30  -19.44%  -19.88%   20    0
+single length medium              30   90  -19.68%  -20.18%   61    1
+single match_ids_into             30   30  -19.90%  -20.66%   21    1

@@ -1,0 +1,16 @@
+up rules-eval +103.20% +147.95% external/en-medium-exceptions/is_match
+up rules-eval +36.74% +36.79% external/nl-medium-localized/find
+
+rules-eval                       fix APIs      CPU     wall  low high
+single                            72  288   -0.36%   -0.54%    3    2
+single family choices             18   72   -0.28%   -1.07%    0    0
+single family exceptions          18   72   +0.46%   +0.72%    1    1
+single family localized           18   72   -0.82%   -1.06%    1    1
+single family topics              18   72   -0.79%   -0.75%    1    0
+single find                       72   72   -0.11%   +0.04%    0    1
+single find_all_into              72   72   -0.90%   -1.06%    1    0
+single is_match                   72   72   +0.83%   +0.42%    0    1
+single length long                24   96   -0.30%   -0.70%    1    0
+single length medium              24   96   +0.12%   +0.03%    1    2
+single length short               24   96   -0.90%   -0.96%    1    0
+single match_ids_into             72   72   -1.26%   -1.55%    2    0

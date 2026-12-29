@@ -1,0 +1,10 @@
+external/el-short-tail128/find_all_into
+external/ru-medium-tail512/match_ids_into
+external/ru-medium-head2048/match_ids_into
+external/hy-medium-rank512n1024/find
+external/ko-medium-tail512/is_match
+external/ko-short-tail512/find
+external/en-short-case512/batch_match_ids
+external/de-short-case128/batch_find_all
+external/it-medium-choices/find_all_into
+external/pt-long-mixed/find_all_into

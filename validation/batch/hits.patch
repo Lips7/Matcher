@@ -1,0 +1,241 @@
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 34ae2086..96e56d6b 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -88,7 +88,7 @@ impl Matcher {
+                 self.compiled.is_match(text).then_some(id)
+             });
+         }
+-        batch::collect(
++        batch::collect::<_, false>(
+             texts,
+             &self.compiled,
+             rows,
+@@ -190,7 +190,7 @@ impl Matcher {
+         if self.compiled.rule_count() == 1 {
+             return single_rule(texts, rows, |text| self.compiled.find(text));
+         }
+-        batch::collect(
++        batch::collect::<_, true>(
+             texts,
+             &self.compiled,
+             rows,
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index bef92e7f..40ed8457 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -101,6 +101,16 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
+ }
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
++    if let Some((group, batch)) = compiled.parallel_group(texts) {
++        let mut output: Vec<Option<Match>> = vec![None; texts.len()];
++        compiled.parallel::<true>(texts, group, batch, |i, h| {
++            let key = |m: &Match| (m.start, m.end, m.id);
++            if output[i].as_ref().is_none_or(|old| key(&h) < key(old)) {
++                output[i] = Some(h)
++            }
++        });
++        return output;
++    }
+     let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
+         return texts.iter().map(|text| compiled.find(text)).collect();
+     };
+@@ -124,7 +134,7 @@ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+     output
+ }
+ 
+-pub(crate) fn collect<'t, T>(
++pub(crate) fn collect<'t, T, const POS: bool>(
+     texts: &[&'t str],
+     compiled: &Compiled,
+     output: &mut Vec<Vec<T>>,
+@@ -132,6 +142,15 @@ pub(crate) fn collect<'t, T>(
+     result: impl Fn(RuleId, usize, usize) -> T,
+ ) {
+     output.resize_with(texts.len(), Vec::new);
++    if let Some((group, batch)) = compiled.parallel_group(texts) {
++        for row in &mut *output {
++            row.clear()
++        }
++        compiled.parallel::<POS>(texts, group, batch, |i, h| {
++            output[i].push(result(h.id, h.start, h.end))
++        });
++        return;
++    }
+     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+         for (slot, &doc) in output.iter_mut().zip(texts) {
+             fallback(doc, slot);
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60f2e7b1..e4f28603 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -1059,3 +1059,168 @@ impl SegmentPosition {
+         (self.count != 0 && self.count == self.threshold).then_some(self.end)
+     }
+ }
++
++impl Compiled {
++    pub(super) fn parallel_group(
++        &self,
++        texts: &[&str],
++    ) -> Option<(&Group, crate::search::BatchDfa<'_>)> {
++        if texts.len() < 8 {
++            return None;
++        }
++        let group = self.joint_fold().or_else(|| self.remapped())?;
++        let batch = group.index.batch_dfa()?;
++        if texts
++            .iter()
++            .any(|s| s.len() >= crate::search::MIN_BLOCK_BYTES)
++        {
++            return None;
++        }
++        Some((group, batch))
++    }
++    #[inline(never)]
++    pub(super) fn parallel<const POS: bool>(
++        &self,
++        texts: &[&str],
++        group: &Group,
++        batch: crate::search::BatchDfa<'_>,
++        mut put: impl FnMut(usize, Match),
++    ) {
++        use crate::search::BatchAction;
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        const TILE: usize = 32;
++        super::SCRATCH.with_borrow_mut(|scratch| {
++            let mut evidence: [Vec<(usize, usize, usize)>; TILE] =
++                std::array::from_fn(|_| Vec::new());
++            for (tile, rows) in texts.chunks(TILE).enumerate() {
++                let views: Vec<_> = rows
++                    .iter()
++                    .map(|&input| {
++                        let view = if group.ascii_folded {
++                            Projected::folded(input, &mut scratch.projection)
++                        } else {
++                            let pipeline = if !input.is_ascii()
++                                && !crate::views::may_change(
++                                    input,
++                                    group.normalization_check.unwrap_or(group.pipeline.bits()),
++                                ) {
++                                Transform::NONE
++                            } else {
++                                group.pipeline
++                            };
++                            pipeline.projected_with(input, &mut scratch.projection)
++                        };
++
++                        view
++                    })
++                    .collect();
++                let flat: Vec<&str> = views.iter().map(|v| &*v.text).collect();
++                batch.visit(&flat, |_, row, p, start, end| {
++                    evidence[row].push((p, start, end));
++                    BatchAction::Continue
++                });
++                for (j, (view, &input)) in views.into_iter().zip(rows).enumerate() {
++                    if view.text.len() >= crate::search::MIN_BLOCK_BYTES {
++                        let _: ControlFlow<()> = group.index.occurrences(&view.text, |p, r| {
++                            evidence[j].push((p, r.start, r.end));
++                            ControlFlow::Continue(())
++                        });
++                    }
++                    if !evidence[j].is_empty() {
++                        let mut emit = |h| put(tile * TILE + j, h);
++                        scratch.positions.clear();
++                        scratch.begin_terms(0);
++                        if POS {
++                            scratch.ranges.clear();
++                        } else {
++                            scratch.ids.clear();
++                        }
++                        for (pattern, start, end) in evidence[j].drain(..) {
++                            let span = start..end;
++                            let source = view.original(span.clone());
++                            for target in &*group.targets[pattern] {
++                                let (haystack, range) = if target.scope == Scope::Raw {
++                                    // A matching raw spelling normalizes to the entire
++                                    // key. A partial expansion would produce more bytes.
++                                    let changed =
++                                        if let Some(Some(raw)) = group.raw_words.get(pattern) {
++                                            input[source.clone()] != **raw
++                                        } else if matches!(view.text, Cow::Owned(_)) {
++                                            input[source.clone()] != view.text[span.clone()]
++                                        } else {
++                                            group.ascii_folded
++                                                && input.as_bytes()[source.clone()]
++                                                    .iter()
++                                                    .any(u8::is_ascii_uppercase)
++                                        };
++                                    if changed {
++                                        continue;
++                                    }
++                                    (input, &source)
++                                } else {
++                                    (&*view.text, &span)
++                                };
++                                // A right boundary at the cut is not conclusive.
++                                if target.guard != UNCONDITIONAL
++                                    && target.guard & boundary::class(haystack, range) == 0
++                                {
++                                    continue;
++                                }
++
++                                if POS {
++                                    scratch.record_position(target, &(source.start..source.end));
++                                } else if target.threshold == 1
++                                    || scratch.count(target.fact, target.threshold)
++                                {
++                                    let _ = scratch.ids.notify(self, target.fact, false);
++                                }
++                            }
++                        }
++                        if POS {
++                            scratch.finish_positions();
++                            self.publish_rows(scratch, &mut emit);
++                        } else {
++                            let rules = self.general_rules();
++                            for i in scratch.ids.matching_indices(self) {
++                                emit(Match {
++                                    id: rules[i].id(),
++                                    start: 0,
++                                    end: 0,
++                                });
++                            }
++                        }
++                    }
++                    view.recycle(&mut scratch.projection);
++                }
++            }
++        });
++    }
++    fn publish_rows(&self, scratch: &Scratch, mut emit: impl FnMut(Match)) {
++        let rules = self.general_rules();
++        for (fact, initial) in scratch.ranges.iter() {
++            'candidate: for id in self.facts.nominees(fact) {
++                let rule = &rules[id];
++                let mut anchor = initial.anchor;
++                let mut end = initial.end;
++                if rule.positive > 1 || rule.has_negative {
++                    let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
++                    for &term in &positive[1..] {
++                        let Some(proof) = scratch.ranges.get(term) else {
++                            continue 'candidate;
++                        };
++                        anchor = anchor.min(proof.anchor);
++                        end = end.max(proof.end);
++                    }
++                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
++                        continue;
++                    }
++                }
++                emit(Match {
++                    id: rule.id(),
++                    start: anchor.0,
++                    end: anchor.1.max(end),
++                });
++            }
++        }
++    }
++}

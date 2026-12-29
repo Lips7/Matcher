@@ -1,0 +1,10 @@
+
+extra-confirm                    fix APIs      CPU     wall  low high
+single                             4   16  -28.65%  -28.68%   16    0
+single family repeat32             2    8  -25.90%  -25.89%    8    0
+single family spread32             2    8  -31.30%  -31.37%    8    0
+single find                        4    4  -31.74%  -31.79%    4    0
+single find_all_into               4    4  -31.58%  -31.53%    4    0
+single is_match                    4    4  -19.91%  -20.17%    4    0
+single length medium               4   16  -28.65%  -28.68%   16    0
+single match_ids_into              4    4  -30.71%  -30.60%    4    0

@@ -1,0 +1,109 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index dabeb362..92097a98 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -75,6 +75,19 @@ fn main() {
+         }
+ 
+         if name == "normalize" {
++            let mut classes = [0u8; 1 << 14];
++            for &ch in pairs.keys() {
++                let mut bytes = [0; 4];
++                ch.encode_utf8(&mut bytes);
++                let idx = usize::from(bytes[0]) | ((bytes[1] as usize & 63) << 8);
++                match ch.len_utf8() {
++                    1 => {for next in 0..64 {classes[idx | (next << 8)] = 255;}},
++                    2 => classes[idx] = 255,
++                    _ => classes[idx] |= 1 << ((bytes[2] & 63) >> 3),
++                }
++            }
++            fs::write(out.join("normalize_prefix_class.bin"), classes).unwrap();
++
+             let ascii_lowercase_only =
+                 pairs
+                     .iter()
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60f2e7b1..55a88a53 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -358,6 +358,8 @@ impl Compiled {
+             // preserves all boundaries and offsets when no other edit is needed.
+             let view = if group.ascii_folded {
+                 Projected::folded(input, &mut scratch.projection)
++            } else if group.pipeline == Transform::NORMALIZE && !input.is_ascii() && group.normalization_check.is_none() {
++                Projected::normalized_input(input,&mut scratch.projection)
+             } else {
+                 let pipeline = if !input.is_ascii()
+                     && !crate::views::may_change(
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index fc4a4cd8..7927ee7b 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -510,6 +510,47 @@ fn contextual_edits(
+     })
+ }
+ 
++
++pub(super) fn normalize_candidates(text: &str) -> impl Iterator<Item = (usize, usize, Replacement)> + '_ {
++    static CLASS: &[u8; 16384] = include_bytes!(concat!(env!("OUT_DIR"), "/normalize_prefix_class.bin"));
++    let b = text.as_bytes();
++    let mut base = 0;
++    let mut pending = 0u32;
++    std::iter::from_fn(move || loop {
++        if pending == 0 {
++            if base + 8 > b.len() {
++                while base < b.len() {
++                    let i = base;
++                    base += 1;
++                    if !text.is_char_boundary(i) {continue;}
++                    let ch = text[i..].chars().next().unwrap();
++                    if let Some(value) = NORMALIZE.replacement(ch) {
++                        return Some((i,i+ch.len_utf8(),Replacement{value,stage:&NORMALIZE}));
++                    }
++                }
++                return None;
++            }
++            let word = u64::from_le_bytes(*b[base..].first_chunk().unwrap());
++            let mut bits = 0;
++            for i in 0..6 {
++                let x = word >> (i * 8);
++                let index = x as usize & 0x3fff;
++                let bit = (x >> 19) & 7;
++                bits |= u32::from((CLASS[index] >> bit) & 1) << i;
++            }
++            base += 6;
++            pending = bits;
++            if pending == 0 {continue;}
++        }
++        let i = base - 6 + pending.trailing_zeros() as usize;
++        pending &= pending - 1;
++        let ch=text[i..].chars().next().unwrap();
++        if let Some(value) = NORMALIZE.replacement(ch) {
++            return Some((i,i+ch.len_utf8(),Replacement{value,stage:&NORMALIZE}));
++        }
++    })
++}
++
+ pub(super) fn projected_edits(
+     text: &str,
+     stage: &'static Mapping,
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 2d65acbf..c018c247 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -153,6 +153,15 @@ impl<'a> Projected<'a> {
+         }
+     }
+ 
++
++    #[inline(never)]
++    pub(crate) fn normalized_input(text:&'a str, buffer:&mut ProjectionBuffer) -> Self {
++        let mut changes=super::mapping::normalize_candidates(text);
++        let Some(first)=changes.next() else{return Self::new(text)};
++        let (mut output,mut spans)=buffer.take(text.len(),&NORMALIZE);
++        append_edits(Transform::NONE,&mut spans,&mut output,text,0,std::iter::once(first).chain(changes));
++        Self{text:Cow::Owned(output),spans}
++    }
+     pub(crate) fn compact_normalized(
+         pipeline: Transform,
+         text: &'a str,

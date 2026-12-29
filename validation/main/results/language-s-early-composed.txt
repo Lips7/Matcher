@@ -1,0 +1,11 @@
+up language-s-early +16.88% +17.52% external/hy-long-rank512n1024/is_match
+up language-s-early +29.76% +29.89% external/hy-medium-rank0n192/is_match
+up language-s-early +79.12% +80.15% external/hy-long-rank0n192/is_match
+
+language-s-early                 fix APIs      CPU     wall  low high
+single                            12   12  -30.72%  -31.38%    8    3
+single family rank0n192            6    6   -8.83%   -9.95%    3    2
+single family rank512n1024         6    6  -47.36%  -47.72%    5    1
+single is_match                   12   12  -30.72%  -31.38%    8    3
+single length long                 6    6  -20.36%  -20.71%    4    2
+single length medium               6    6  -39.74%  -40.62%    4    1

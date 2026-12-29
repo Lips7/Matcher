@@ -1,0 +1,10 @@
+up core-large +7.52% +9.00% varied/ascii-compound-2048/match_ids_into
+
+core-large                       fix APIs      CPU     wall  low high
+single                             8   32   -8.68%   -8.72%    8    1
+single find                        8    8   -8.77%   -8.85%    2    0
+single find_all_into               8    8  -11.40%  -11.59%    2    0
+single is_match                    8    8   -6.27%   -6.29%    2    0
+single match_ids_into              8    8   -8.22%   -8.07%    2    1
+single suite varied                4   16   -7.67%   -7.60%    4    1
+single suite varied-holdout        4   16   -9.68%   -9.83%    4    0

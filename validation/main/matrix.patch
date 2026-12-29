@@ -1,0 +1,117 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index dbf5b707..a764e7bf 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -369,7 +369,84 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+ // from every spelling reset the automaton, even when their replacement
+ // contains several scalars. Each nonzero transition preserves the input
+ // width, so an entire matching run uses source offsets directly.
+-pub(crate) struct Normalized(Trie<true>);
++pub(crate) struct Normalized(Trie<true>, Option<Matrix>);
++
++struct Matrix {
++    stride: usize,
++    cells: Vec<u32>,
++}
++
++impl Matrix {
++    fn build(trie: &Trie<true>) -> Option<Self> {
++        if trie.patterns.len() > u16::MAX as usize {
++            return None;
++        }
++        let stride = usize::from(*trie.labels.iter().max()?) + 1;
++        let mut ids = vec![0; trie.nodes.len()];
++        let mut count = 0u32;
++        for (slot, node) in ids.iter_mut().zip(&trie.nodes) {
++            if node.base != NONE {
++                *slot = count;
++                count += 1;
++            }
++        }
++        let size = (count as usize).checked_mul(stride)?;
++        if count > u16::MAX.into() || size > 4 * 1024 * 1024 {
++            return None;
++        }
++        let mut cells = vec![0; size];
++        for (i, node) in trie.nodes.iter().enumerate() {
++            if node.base == NONE {
++                continue;
++            }
++            let base = ids[i] as usize * stride;
++            for j in 1..stride {
++                let to = trie.step(i as u32, j as u32) as usize;
++                let n = trie.nodes[to];
++                let mut dest = to;
++                while trie.nodes[dest].base == NONE {
++                    dest = trie.nodes[dest].fail as usize;
++                }
++                cells[base + j] = ids[dest] | n.output.wrapping_add(1) << 16;
++            }
++        }
++        Some(Self { stride, cells })
++    }
++
++    #[inline(never)]
++    fn scan(
++        &self,
++        trie: &Trie<true>,
++        text: &str,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
++    ) -> ControlFlow<usize, Option<usize>> {
++        let mut state = 0usize;
++        for (at, ch) in text.char_indices() {
++            let label = if let Some(&v) = trie.labels.get(ch as usize) {
++                v
++            } else if crate::views::normalized_scalar(ch).is_some() {
++                PROJECT
++            } else {
++                0
++            };
++            if label == PROJECT {
++                return ControlFlow::Continue(Some(at));
++            }
++            let cell = self.cells[state * self.stride + usize::from(label)];
++            state = cell as u16 as usize;
++            if cell >> 16 != 0 {
++                let end = at + ch.len_utf8();
++                let mut out = (cell >> 16) - 1;
++                while out != NONE {
++                    let p = &trie.patterns[out as usize];
++                    hit(out as usize, end - p.len as usize..end)?;
++                    out = p.next;
++                }
++            }
++        }
++        ControlFlow::Continue(None)
++    }
++}
+ 
+ const PROJECT: u16 = u16::MAX;
+ 
+@@ -379,6 +456,7 @@ impl Normalized {
+         if trie.labels.contains(&PROJECT) {
+             return None;
+         }
++        let matrix = Matrix::build(&trie);
+         let labels = trie.labels.clone();
+         for (code, slot) in trie.labels.iter_mut().enumerate() {
+             let Some(ch) = char::from_u32(code as u32) else {
+@@ -396,7 +474,7 @@ impl Normalized {
+                 PROJECT
+             };
+         }
+-        Some(Box::new(Self(trie)))
++        Some(Box::new(Self(trie, matrix)))
+     }
+ 
+     // A witness can stop immediately. Otherwise return the source
+@@ -406,6 +484,9 @@ impl Normalized {
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
+     ) -> ControlFlow<usize, Option<usize>> {
++        if let Some(matrix) = &self.1 {
++            return matrix.scan(&self.0, text, hit);
++        }
+         let result = self.0.walk::<true, _>(text, |state, mut out, end| {
+             if state == NONE {
+                 return ControlFlow::Break(Err(end));

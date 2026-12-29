@@ -1,0 +1,156 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index f63f9011..1d036191 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -45,6 +45,7 @@ struct Rows {
+ 
+ struct Report {
+     state: u32,
++    len: u32,
+     output: u32,
+     row: u32,
+ }
+@@ -96,8 +97,11 @@ impl Rows {
+                 row
+             } else {
+                 let index = reports.len() as u32;
++                let len = trie.patterns[node.output as usize].len;
+                 reports.push(Report {
+-                    state: i as u32,
++                    // A direct output has the longest possible live prefix.
++                    state: if trie.depths[i] == len { 0 } else { i as u32 },
++                    len,
+                     output: node.output,
+                     row,
+                 });
+@@ -121,12 +125,12 @@ impl Rows {
+         Some(Box::new(Self { cells, reports }))
+     }
+ 
+-    #[inline(never)]
++    #[inline]
+     fn walk<const S: bool, const ALIAS: bool, B>(
+         &self,
+         trie: &Trie<S>,
+         text: &str,
+-        mut visit: impl FnMut(u32, u32, usize) -> ControlFlow<B>,
++        mut visit: impl FnMut(u32, u32, usize, u32) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut state = 0;
+         for (at, ch) in text.char_indices() {
+@@ -138,12 +142,12 @@ impl Rows {
+                 0
+             };
+             if ALIAS && label == PROJECT {
+-                return visit(NONE, NONE, at);
++                return visit(NONE, NONE, at, 0);
+             }
+             state = self.cells[(state + label as u32) as usize];
+             if (state as i32) < 0 {
+                 let report = &self.reports[!state as usize];
+-                visit(report.state, report.output, at + ch.len_utf8())?;
++                visit(report.state, report.output, at + ch.len_utf8(), report.len)?;
+                 state = report.row;
+             }
+         }
+@@ -348,7 +352,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+     fn walk<const ALIAS: bool, B>(
+         &self,
+         text: &str,
+-        mut visit: impl FnMut(u32, u32, usize) -> ControlFlow<B>,
++        mut visit: impl FnMut(u32, u32, usize, u32) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         if SCALAR && let Some(rows) = &self.dense {
+             return rows.walk::<SCALAR, ALIAS, B>(self, text, visit);
+@@ -361,11 +365,11 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             if ALIAS && label == u32::from(PROJECT) {
+                 // NONE is never a live state. The normalized visitor
+                 // stops here before this sentinel can reach the trie.
+-                return visit(NONE, NONE, text.floor_char_boundary(end - 1));
++                return visit(NONE, NONE, text.floor_char_boundary(end - 1), 0);
+             }
+             if label == 0 {
+                 state = 0;
+-                return visit(0, NONE, end);
++                return visit(0, NONE, end, 0);
+             }
+             let target = if label <= self.initials { label } else { 0 };
+             while state != 0 {
+@@ -375,7 +379,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+                     if next.parent == state {
+                         state = child;
+                         node = next;
+-                        return visit(state, node.output, end);
++                        return visit(state, node.output, end, 0);
+                     }
+                 }
+                 state = node.fail;
+@@ -386,7 +390,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             }
+             state = target;
+             node = self.nodes[state as usize];
+-            visit(state, node.output, end)
++            visit(state, node.output, end, 0)
+         };
+         let bytes = text.as_bytes();
+         if SCALAR {
+@@ -429,7 +433,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+ 
+     #[inline]
+     pub(super) fn first(&self, text: &str) -> Option<usize> {
+-        self.walk::<false, _>(text, |_, out, _| {
++        self.walk::<false, _>(text, |_, out, _, _| {
+             if out == NONE {
+                 ControlFlow::Continue(())
+             } else {
+@@ -440,12 +444,12 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+     }
+ 
+     pub(super) fn earliest(&self, text: &str) -> Option<Hit> {
+-        let (mut state, out, mut end) = self
+-            .walk::<false, _>(text, |s, out, end| {
++        let (mut state, out, mut end, len) = self
++            .walk::<false, _>(text, |s, out, end, len| {
+                 if out == NONE {
+                     ControlFlow::Continue(())
+                 } else {
+-                    ControlFlow::Break((s, out, end))
++                    ControlFlow::Break((s, out, end, len))
+                 }
+             })
+             .break_value()?;
+@@ -456,7 +460,15 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+                 id as usize,
+             )
+         };
+-        let mut best = hit(out, end);
++        let mut best = if len != 0 {
++            let first = Hit::new(end - len as usize, end, out as usize);
++            if state == 0 {
++                return Some(first);
++            }
++            first
++        } else {
++            hit(out, end)
++        };
+         // Only a still-live prefix that began earlier can beat this hit.
+         while end < text.len() && end - best.start < (self.depths[state as usize] as usize) {
+             let (c, next) = Self::symbol(text, end);
+@@ -478,7 +490,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.walk::<false, _>(text, |_, mut out, end| {
++        self.walk::<false, _>(text, |_, mut out, end, _| {
+             while out != NONE {
+                 let p = &self.patterns[out as usize];
+                 hit(out as usize, end - p.len as usize..end)?;
+@@ -530,7 +542,7 @@ impl Normalized {
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
+     ) -> ControlFlow<usize, Option<usize>> {
+-        let result = self.0.walk::<true, _>(text, |state, mut out, end| {
++        let result = self.0.walk::<true, _>(text, |state, mut out, end, _| {
+             if state == NONE {
+                 return ControlFlow::Break(Err(end));
+             }

@@ -1,0 +1,14 @@
+up hold-compound +13.45% +13.55% external/ro-medium-logic/batch_find_all
+up hold-compound +8.50% +8.64% external/pt-medium-logic/batch_find
+up hold-compound +7.47% +7.38% external/pt-short-mixed-small/batch_match_ids
+
+hold-compound                    fix APIs      CPU     wall  low high
+batch                             18   54   +0.34%   +0.35%    0    3
+batch batch_find                  18   18   +1.06%   +1.07%    0    1
+batch batch_find_all              18   18   +0.56%   +0.61%    0    1
+batch batch_match_ids             18   18   -0.59%   -0.63%    0    1
+batch family logic                 6   18   +0.38%   +0.24%    0    2
+batch family mixed                 6   18   +0.30%   +0.38%    0    0
+batch family mixed-small           6   18   +0.35%   +0.42%    0    1
+batch length medium                9   27   +0.22%   +0.20%    0    2
+batch length short                 9   27   +0.46%   +0.50%    0    1

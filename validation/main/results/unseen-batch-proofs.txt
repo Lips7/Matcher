@@ -1,0 +1,31 @@
+up unseen-batch +23.53% +24.50% external/hy-short-rank512n1024/batch_match_ids
+up unseen-batch +17.39% +19.06% external/hy-medium-rank512n1024/batch_find
+up unseen-batch +9.87% +10.09% external/ur-short-rank512n1024/batch_find
+up unseen-batch +11.81% +9.82% external/bg-medium-rank0n192/batch_find
+up unseen-batch +8.87% +10.05% external/fa-medium-rank0n192/batch_find
+up unseen-batch +11.85% +11.86% external/fa-short-rank512n1024/batch_find
+up unseen-batch +16.00% +7.76% external/bg-short-rank0n192/batch_find
+up unseen-batch +17.94% +15.93% external/bg-medium-rank512n1024/batch_find
+up unseen-batch +7.15% +6.81% external/fa-medium-rank512n1024/batch_find
+up unseen-batch +6.12% +6.14% external/fa-long-rank0n192/batch_find
+up unseen-batch +11.80% +11.95% external/ur-long-rank512n1024/batch_find
+up unseen-batch +6.03% +6.91% external/uk-long-rank512n1024/batch_find
+up unseen-batch +6.49% +6.47% external/ur-short-rank0n192/batch_find
+up unseen-batch +13.52% +13.49% external/uk-short-rank512n1024/batch_match_ids
+up unseen-batch +10.38% +10.28% external/hy-medium-rank0n192/batch_find
+up unseen-batch +9.79% +9.74% external/ka-medium-rank512n1024/batch_find
+up unseen-batch +11.79% +11.78% external/hy-short-rank0n192/batch_find
+up unseen-batch +9.31% +9.26% external/uk-short-rank0n192/batch_find
+up unseen-batch +15.17% +15.85% external/mr-long-rank0n192/batch_find
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   -5.67%   -6.00%   69   19
+batch batch_find                  45   45   +2.40%   +2.26%    8   17
+batch batch_find_all              45   45   -5.95%   -6.28%   16    0
+batch batch_is_match              45   45  -13.13%  -13.39%   30    0
+batch batch_match_ids             45   45   -5.34%   -5.94%   15    2
+batch family rank0n192            24   96   -5.53%   -5.88%   40    9
+batch family rank512n1024         21   84   -5.81%   -6.13%   29   10
+batch length long                 15   60   -6.91%   -7.34%   22    4
+batch length medium               15   60   -3.51%   -3.95%   18    7
+batch length short                15   60   -6.54%   -6.68%   29    8

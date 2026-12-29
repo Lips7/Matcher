@@ -1,0 +1,46 @@
+up natural-links-m +111.47% +111.91% external/ru-medium-tail512/find
+up natural-links-m +268.31% +270.32% external/el-medium-head2048/match_ids_into
+up natural-links-m +101.29% +107.05% external/ru-medium-tail512/match_ids_into
+up natural-links-m +298.68% +300.73% external/ru-medium-tail2048/match_ids_into
+up natural-links-m +101.30% +93.91% external/el-medium-tail2048/find_all_into
+up natural-links-m +143.18% +144.82% external/ru-medium-head2048/find
+up natural-links-m +186.44% +187.86% external/ru-medium-head2048/match_ids_into
+up natural-links-m +24.88% +24.86% external/ru-medium-head512/find_all_into
+up natural-links-m +270.22% +272.96% external/el-medium-head2048/find_all_into
+up natural-links-m +293.08% +294.34% external/ru-medium-tail2048/find_all_into
+up natural-links-m +293.80% +296.73% external/ru-medium-tail2048/find
+up natural-links-m +11.04% +11.23% external/el-medium-tail128/find_all_into
+up natural-links-m +114.08% +114.68% external/ru-medium-tail512/find_all_into
+up natural-links-m +116.64% +116.50% external/el-medium-tail512/find
+up natural-links-m +284.15% +286.20% external/el-medium-head2048/find
+up natural-links-m +8.76% +8.46% external/el-medium-tail128/match_ids_into
+up natural-links-m +18.64% +18.86% external/el-medium-head512/find
+up natural-links-m +174.92% +175.65% external/ru-medium-head2048/find_all_into
+up natural-links-m +30.37% +30.60% external/ru-medium-head512/match_ids_into
+up natural-links-m +14.79% +15.10% external/el-medium-head128/find_all_into
+up natural-links-m +139.84% +140.66% external/el-medium-tail2048/match_ids_into
+up natural-links-m +115.74% +116.48% external/el-medium-tail2048/find
+up natural-links-m +28.55% +28.51% external/ru-medium-head512/find
+up natural-links-m +14.58% +14.62% external/ru-medium-head128/match_ids_into
+up natural-links-m +155.66% +156.65% external/el-medium-tail512/match_ids_into
+up natural-links-m +156.49% +156.33% external/el-medium-tail512/find_all_into
+up natural-links-m +18.81% +18.89% external/el-medium-head512/find_all_into
+up natural-links-m +17.11% +17.14% external/ko-medium-tail2048/find_all_into
+up natural-links-m +24.87% +25.13% external/ko-medium-tail2048/find
+up natural-links-m +26.04% +26.27% external/ko-medium-head2048/find_all_into
+up natural-links-m +19.11% +18.77% external/ko-medium-tail2048/match_ids_into
+up natural-links-m +15.87% +15.88% external/ko-medium-head2048/match_ids_into
+up natural-links-m +22.83% +22.96% external/ko-medium-head2048/find
+
+natural-links-m                  fix APIs      CPU     wall  low high
+single                            15   45  +60.25%  +60.21%    3   33
+single family head128              2    6  +11.63%  +11.74%    0    2
+single family head2048             3    9 +129.97% +130.88%    0    9
+single family head512              2    6  +20.96%  +18.83%    0    5
+single family tail128              2    6   +7.51%   +8.10%    0    2
+single family tail2048             3    9 +118.16% +117.79%    0    9
+single family tail512              3    9  +64.30%  +64.96%    3    6
+single find                       15   15  +59.30%  +60.02%    1   10
+single find_all_into              15   15  +60.62%  +60.42%    1   12
+single length medium              15   45  +60.25%  +60.21%    3   33
+single match_ids_into             15   15  +60.84%  +60.20%    1   11

@@ -1,0 +1,208 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index dabeb362..871685b7 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -75,6 +75,14 @@ fn main() {
+         }
+ 
+         if name == "normalize" {
++            let mut classes = [0u8; 64];
++            for &ch in pairs.keys().filter(|c| c.len_utf8() == 4) {
++                let mut bytes = [0; 4];
++                ch.encode_utf8(&mut bytes);
++                classes[(bytes[1] & 63) as usize] |= 1 << ((bytes[2] & 63) >> 3);
++            }
++            fs::write(out.join("normalize_supplementary.bin"), classes).unwrap();
++
+             let ascii_lowercase_only =
+                 pairs
+                     .iter()
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60f2e7b1..61d04d7e 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -358,6 +358,13 @@ impl Compiled {
+             // preserves all boundaries and offsets when no other edit is needed.
+             let view = if group.ascii_folded {
+                 Projected::folded(input, &mut scratch.projection)
++            } else if group.pipeline == Transform::NORMALIZE
++                && input.len() >= 100
++                && !input.is_ascii()
++                && group.normalization_check.is_none()
++                && crate::views::has_mask()
++            {
++                Projected::normalized_input(input, &mut scratch.projection)
+             } else {
+                 let pipeline = if !input.is_ascii()
+                     && !crate::views::may_change(
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index fc4a4cd8..9cff6a59 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -510,6 +510,121 @@ fn contextual_edits(
+     })
+ }
+ 
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++#[target_feature(enable = "avx512f,avx512bw,avx512vbmi")]
++unsafe fn mask(block: &[u8; 66]) -> u64 {
++    #[cfg(target_arch = "x86")]
++    use std::arch::x86::*;
++    #[cfg(target_arch = "x86_64")]
++    use std::arch::x86_64::*;
++    const PREFIX: &[[u8; 256]] = include_bytes!(concat!(env!("OUT_DIR"), "/transform_prefix.bin"))
++        .as_chunks()
++        .0;
++    const SUPP: &[u8; 64] =
++        include_bytes!(concat!(env!("OUT_DIR"), "/normalize_supplementary.bin"));
++    const CLASSES: [u8; 64] = {
++        let mut bytes = [0u8; 64];
++        let mut i = 0;
++        while i < 64 {
++            bytes[i] = 1 << (i >> 3);
++            i += 1;
++        }
++        bytes
++    };
++    let table = &PREFIX[Transform::NORMALIZE.bits().trailing_zeros() as usize];
++    let (a, b, c, first, second, classes) = unsafe {
++        let ptr = block.as_ptr();
++        (
++            _mm512_loadu_si512(ptr.cast()),
++            _mm512_loadu_si512(ptr.add(1).cast()),
++            _mm512_loadu_si512(ptr.add(2).cast()),
++            _mm512_loadu_si512(table[192..].as_ptr().cast()),
++            _mm512_loadu_si512(SUPP.as_ptr().cast()),
++            _mm512_loadu_si512(CLASSES.as_ptr().cast()),
++        )
++    };
++    let short = _mm512_test_epi8_mask(
++        _mm512_permutexvar_epi8(a, first),
++        _mm512_permutexvar_epi8(b, classes),
++    );
++    let long = _mm512_test_epi8_mask(
++        _mm512_permutexvar_epi8(b, second),
++        _mm512_permutexvar_epi8(c, classes),
++    );
++    let start = _mm512_cmpge_epu8_mask(a, _mm512_set1_epi8(-64));
++    let four = _mm512_cmpge_epu8_mask(a, _mm512_set1_epi8(-16));
++    let upper = _mm512_cmple_epu8_mask(
++        _mm512_sub_epi8(a, _mm512_set1_epi8(65)),
++        _mm512_set1_epi8(25),
++    );
++    upper | (start & short & (!four | long))
++}
++pub(super) fn has_mask() -> bool {
++    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++    if std::is_x86_feature_detected!("avx512vbmi")
++        && std::is_x86_feature_detected!("avx512bw")
++        && std::is_x86_feature_detected!("avx512f")
++    {
++        return true;
++    }
++    false
++}
++pub(super) fn normalize_candidates(
++    text: &str,
++) -> impl Iterator<Item = (usize, usize, Replacement)> + '_ {
++    let b = text.as_bytes();
++    let mut base = 0;
++    let mut pending = 0u64;
++    std::iter::from_fn(move || {
++        loop {
++            if pending == 0 {
++                if base + 66 > b.len() {
++                    while base < b.len() {
++                        let i = base;
++                        let Some(ch) = text.get(i..).and_then(|s| s.chars().next()) else {
++                            base += 1;
++                            continue;
++                        };
++                        base += ch.len_utf8();
++                        if let Some(value) = NORMALIZE.replacement(ch) {
++                            return Some((
++                                i,
++                                i + ch.len_utf8(),
++                                Replacement {
++                                    value,
++                                    stage: &NORMALIZE,
++                                },
++                            ));
++                        }
++                    }
++                    return None;
++                }
++                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++                {
++                    pending = unsafe { mask(b[base..].first_chunk().unwrap()) };
++                }
++                base += 64;
++                if pending == 0 {
++                    continue;
++                }
++            }
++            let i = base - 64 + pending.trailing_zeros() as usize;
++            pending &= pending - 1;
++            let ch = text[i..].chars().next().unwrap();
++            if let Some(value) = NORMALIZE.replacement(ch) {
++                return Some((
++                    i,
++                    i + ch.len_utf8(),
++                    Replacement {
++                        value,
++                        stage: &NORMALIZE,
++                    },
++                ));
++            }
++        }
++    })
++}
++
+ pub(super) fn projected_edits(
+     text: &str,
+     stage: &'static Mapping,
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index 3d1f64d5..ee1f0b22 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -62,6 +62,9 @@ pub(crate) use mapping::{
+     VARIANT_PRESERVES_ASCII_RUNS, delete_covers, deleted_marks, emoji_deletion, emoji_inert,
+     romanization_preserves,
+ };
++pub(crate) fn has_mask() -> bool {
++    mapping::has_mask()
++}
+ pub(crate) use mapping::{may_change, required::Required};
+ mod pipeline;
+ mod prefix;
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 2d65acbf..d8f499f4 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -153,6 +153,26 @@ impl<'a> Projected<'a> {
+         }
+     }
+ 
++    #[inline(never)]
++    pub(crate) fn normalized_input(text: &'a str, buffer: &mut ProjectionBuffer) -> Self {
++        let mut changes = super::mapping::normalize_candidates(text);
++        let Some(first) = changes.next() else {
++            return Self::new(text);
++        };
++        let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
++        append_edits(
++            Transform::NONE,
++            &mut spans,
++            &mut output,
++            text,
++            0,
++            std::iter::once(first).chain(changes),
++        );
++        Self {
++            text: Cow::Owned(output),
++            spans,
++        }
++    }
+     pub(crate) fn compact_normalized(
+         pipeline: Transform,
+         text: &'a str,

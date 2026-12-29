@@ -1,0 +1,9 @@
+up built +12.08% +11.65% mixed-rules/8192-t25-dense/find
+
+built                            fix APIs      CPU     wall  low high
+single                             4   16   +0.05%   -0.04%    0    1
+single find                        4    4   +2.34%   +2.24%    0    1
+single find_all_into               4    4   -2.00%   -2.01%    0    0
+single is_match                    4    4   -0.34%   -0.32%    0    0
+single match_ids_into              4    4   +0.26%   -0.00%    0    0
+single suite mixed-rules           4   16   +0.05%   -0.04%    0    1

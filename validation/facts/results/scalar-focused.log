@@ -1,0 +1,10 @@
+   Compiling matcher_rs v1.0.0 (<checkout>/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 21.92s
+     Running unittests src/lib.rs (<target>/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 2 tests
+test compiler::input::tests::aligned_scalars_keep_raw_and_normalized_neighbors_independent ... ok
+test views::projection::tests::aligned_projection_covers_normalization_keys_and_scalars_across_blocks ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 262 filtered out; finished in 0.27s
+

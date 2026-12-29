@@ -1,0 +1,33 @@
+up natural-links-long +125.09% +125.59% external/ru-long-tail512/find
+up natural-links-long +302.66% +303.99% external/el-long-head2048/match_ids_into
+up natural-links-long +123.80% +124.77% external/ru-long-tail512/match_ids_into
+up natural-links-long +347.39% +348.83% external/ru-long-tail2048/match_ids_into
+up natural-links-long +199.59% +203.14% external/ru-long-head2048/find
+up natural-links-long +6.85% +6.62% external/ru-long-tail128/find
+up natural-links-long +215.20% +216.21% external/ru-long-head2048/match_ids_into
+up natural-links-long +304.86% +306.58% external/el-long-head2048/find_all_into
+up natural-links-long +339.20% +342.37% external/ru-long-tail2048/find_all_into
+up natural-links-long +319.62% +338.90% external/ru-long-tail2048/find
+up natural-links-long +11.26% +11.24% external/el-long-tail128/find_all_into
+up natural-links-long +125.36% +126.69% external/ru-long-tail512/find_all_into
+up natural-links-long +154.89% +155.28% external/el-long-tail512/find
+up natural-links-long +285.89% +286.94% external/el-long-head2048/find
+up natural-links-long +16.80% +16.90% external/el-long-tail128/match_ids_into
+up natural-links-long +201.84% +202.72% external/ru-long-head2048/find_all_into
+up natural-links-long +8.87% +8.90% external/ru-long-tail128/match_ids_into
+up natural-links-long +11.50% +11.47% external/ru-long-tail128/find_all_into
+up natural-links-long +146.84% +147.24% external/el-long-tail512/match_ids_into
+up natural-links-long +139.06% +141.28% external/el-long-tail512/find_all_into
+
+natural-links-long               fix APIs      CPU     wall  low high
+single                            15   45  +48.61%  +48.98%    1   20
+single family head128              2    6   +2.12%   +2.11%    0    0
+single family head2048             3    9 +128.52% +129.20%    1    6
+single family head512              2    6   +2.02%   +2.12%    0    0
+single family tail128              2    6  +10.22%  +10.20%    0    5
+single family tail2048             3    9  +64.46%  +65.46%    0    3
+single family tail512              3    9  +75.89%  +76.38%    0    6
+single find                       15   15  +47.77%  +48.40%    0    6
+single find_all_into              15   15  +47.41%  +47.73%    1    7
+single length long                15   45  +48.61%  +48.98%    1   20
+single match_ids_into             15   15  +50.68%  +50.83%    0    7

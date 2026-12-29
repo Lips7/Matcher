@@ -1,0 +1,12 @@
+up novel-check +13.68% +14.26% external/ro-medium-case128/find_all_into
+
+novel-check                      fix APIs      CPU     wall  low high
+single                            33   66   -3.17%   -2.57%    4    1
+single family case128             33   66   -3.17%   -2.57%    4    1
+single find                       11   11   -9.25%   -8.55%    1    0
+single find_all_into              33   33   -3.17%   -2.46%    2    1
+single is_match                   11   11   +0.29%   +0.30%    0    0
+single length long                11   11   -3.04%   -2.16%    1    0
+single length medium              11   44   -5.58%   -5.04%    2    1
+single length short               11   11   -0.82%   -0.44%    1    0
+single match_ids_into             11   11   -7.51%   -6.94%    1    0

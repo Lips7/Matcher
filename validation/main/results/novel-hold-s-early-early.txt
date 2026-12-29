@@ -1,0 +1,10 @@
+up novel-hold-s-early +5.39% +5.50% external/pt-medium-case24/is_match
+
+novel-hold-s-early               fix APIs      CPU     wall  low high
+single                            42   42   +0.18%   -0.11%    0    1
+single family case128             14   14   +0.05%   +0.01%    0    0
+single family case24              14   14   +0.12%   -0.09%    0    1
+single family case512             14   14   +0.38%   -0.23%    0    0
+single is_match                   42   42   +0.18%   -0.11%    0    1
+single length long                21   21   -0.41%   -0.86%    0    0
+single length medium              21   21   +0.79%   +0.66%    0    1

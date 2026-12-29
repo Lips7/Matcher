@@ -1,0 +1,13 @@
+up natural-check +18.98% +19.30% external/ar-medium-tail512/match_ids_into
+
+natural-check                    fix APIs      CPU     wall  low high
+single                            48   96   -3.05%   -3.13%    6    1
+single family head128             24   48   -3.21%   -3.34%    3    0
+single family tail512             24   48   -2.89%   -2.92%    3    1
+single find                       16   16   -2.65%   -2.61%    2    0
+single find_all_into              48   48   -3.70%   -3.82%    3    0
+single is_match                   16   16   -0.06%   -0.14%    0    0
+single length long                16   16   -3.47%   -3.46%    2    0
+single length medium              16   64   -1.74%   -1.79%    3    1
+single length short               16   16   -3.93%   -4.12%    1    0
+single match_ids_into             16   16   -0.51%   -0.47%    1    1

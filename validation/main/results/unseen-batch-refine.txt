@@ -1,0 +1,19 @@
+up unseen-batch +16.22% +16.24% external/hy-short-rank512n1024/batch_match_ids
+up unseen-batch +12.30% +12.67% external/hy-short-rank512n1024/batch_find
+up unseen-batch +5.12% +5.16% external/ta-medium-rank512n1024/batch_find
+up unseen-batch +10.97% +10.95% external/bg-short-rank512n1024/batch_match_ids
+up unseen-batch +14.83% +13.81% external/hy-short-rank512n1024/batch_find_all
+up unseen-batch +6.60% +6.57% external/bg-medium-rank512n1024/batch_find
+up unseen-batch +11.28% +10.93% external/bg-short-rank512n1024/batch_find_all
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   -7.98%   -8.03%   88    7
+batch batch_find                  45   45   -8.25%   -8.30%   26    3
+batch batch_find_all              45   45   -5.30%   -5.39%   15    2
+batch batch_is_match              45   45  -13.28%  -13.32%   35    0
+batch batch_match_ids             45   45   -4.85%   -4.85%   12    2
+batch family rank0n192            24   96   -8.64%   -8.65%   53    0
+batch family rank512n1024         21   84   -7.23%   -7.31%   35    7
+batch length long                 15   60   -8.88%   -8.85%   27    0
+batch length medium               15   60   -6.57%   -6.63%   26    2
+batch length short                15   60   -8.49%   -8.59%   35    5

@@ -1,0 +1,10 @@
+
+raw-short-all                    fix APIs      CPU     wall  low high
+batch                             33   99  -30.72%  -31.05%   86    0
+batch batch_find                  33   33  -33.68%  -34.81%   29    0
+batch batch_find_all              33   33  -28.98%  -28.67%   28    0
+batch batch_match_ids             33   33  -29.39%  -29.50%   29    0
+batch family case128              11   33  -28.71%  -28.83%   27    0
+batch family case24               11   33  -27.80%  -28.01%   26    0
+batch family case512              11   33  -35.38%  -36.02%   33    0
+batch length short                33   99  -30.72%  -31.05%   86    0

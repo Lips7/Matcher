@@ -1,0 +1,7 @@
+dense-nf checked 192 keys 13480 calls 0 changed signatures
+dense checked 192 keys 13480 calls 0 changed signatures
+perturb-nf checked 60 keys 4500 calls 0 changed signatures
+perturb checked 60 keys 4500 calls 0 changed signatures
+short checked 192 keys 13480 calls 0 changed signatures
+sparse checked 192 keys 13480 calls 0 changed signatures
+stripe checked 192 keys 13480 calls 0 changed signatures

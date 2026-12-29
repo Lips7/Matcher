@@ -1,0 +1,13 @@
+up rules-medium-all +10.73% +10.69% external/es-medium-choices/batch_find
+up rules-medium-all +18.87% +18.58% external/it-medium-choices/batch_match_ids
+
+rules-medium-all                 fix APIs      CPU     wall  low high
+batch                             24   72   -0.61%   -0.37%    0    2
+batch batch_find                  24   24   +0.36%   +1.09%    0    1
+batch batch_find_all              24   24   -3.20%   -3.54%    0    0
+batch batch_match_ids             24   24   +1.07%   +1.42%    0    1
+batch family choices               6   18   -0.01%   -0.23%    0    2
+batch family exceptions            6   18   -2.64%   -2.56%    0    0
+batch family localized             6   18   -0.84%   -0.41%    0    0
+batch family topics                6   18   +1.08%   +1.76%    0    0
+batch length medium               24   72   -0.61%   -0.37%    0    2

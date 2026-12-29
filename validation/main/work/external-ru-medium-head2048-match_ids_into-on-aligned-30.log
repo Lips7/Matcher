@@ -1,0 +1,33 @@
+==1483841== Callgrind, a call-graph generating cache profiler
+==1483841== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1483841== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1483841== Command: /workspace/scratch/batchlab/profile-on-aligned external/ru-medium-head2048 match_ids_into --paired
+==1483841== 
+--1483841-- warning: L3 cache found, using its data for the LL simulation.
+--1483841-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1483841-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1483841== For interactive control, run 'callgrind_control -h'.
+==1483841== 
+==1483841== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1483841== Collected : 135891519 36471778 14525166 9581 1720208 175099 4137 27708 51757 26061559 1414865 370429 773
+==1483841== 
+==1483841== I   refs:      135,891,519
+==1483841== I1  misses:          9,581
+==1483841== LLi misses:          4,137
+==1483841== I1  miss rate:        0.01%
+==1483841== LLi miss rate:        0.00%
+==1483841== 
+==1483841== D   refs:       50,996,944  (36,471,778 rd + 14,525,166 wr)
+==1483841== D1  misses:      1,895,307  ( 1,720,208 rd +    175,099 wr)
+==1483841== LLd misses:         79,465  (    27,708 rd +     51,757 wr)
+==1483841== D1  miss rate:         3.7% (       4.7%   +        1.2%  )
+==1483841== LLd miss rate:         0.2% (       0.1%   +        0.4%  )
+==1483841== 
+==1483841== LL refs:         1,904,888  ( 1,729,789 rd +    175,099 wr)
+==1483841== LL misses:          83,602  (    31,845 rd +     51,757 wr)
+==1483841== LL miss rate:          0.0% (       0.0%   +        0.4%  )
+==1483841== 
+==1483841== Branches:       26,431,988  (26,061,559 cond +    370,429 ind)
+==1483841== Mispredicts:     1,415,638  ( 1,414,865 cond +        773 ind)
+==1483841== Mispred rate:          5.4% (       5.4%     +        0.2%   )
+totals: 135891519 36471778 14525166 9581 1720208 175099 4137 27708 51757 26061559 1414865 370429 773

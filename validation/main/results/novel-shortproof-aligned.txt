@@ -1,0 +1,10 @@
+
+novel-shortproof                 fix APIs      CPU     wall  low high
+batch                             33   99  -28.51%  -28.66%   96    0
+batch batch_find                  33   33  -28.72%  -28.78%   32    0
+batch batch_find_all              33   33  -25.80%  -25.93%   32    0
+batch batch_match_ids             33   33  -30.93%  -31.17%   32    0
+batch family case128              11   33  -30.47%  -30.63%   32    0
+batch family case24               11   33  -29.53%  -29.63%   32    0
+batch family case512              11   33  -25.44%  -25.63%   32    0
+batch length short                33   99  -28.51%  -28.66%   96    0

@@ -1,0 +1,13 @@
+up challenge-real +6.13% +7.42% external/en-short-modest/batch_match_ids
+up challenge-real +4.56% +4.74% external/es-short-modest/batch_match_ids
+
+challenge-real                   fix APIs      CPU     wall  low high
+batch                             12   36   +1.28%   +1.36%    1    2
+batch batch_find                  12   12   +1.40%   +1.45%    0    0
+batch batch_find_all              12   12   +1.13%   +1.11%    0    0
+batch batch_match_ids             12   12   +1.32%   +1.53%    1    2
+batch family broad                 3    9   +1.80%   +1.92%    0    0
+batch family modest                3    9   +2.83%   +3.02%    0    2
+batch family overlap               3    9   +1.81%   +1.83%    0    0
+batch family spread                3    9   -1.26%   -1.27%    1    0
+batch length short                12   36   +1.28%   +1.36%    1    2

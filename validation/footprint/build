@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+: "${CPU:?}"
+: "${CARGO_TARGET_DIR:?}"
+export CARGO_BUILD_JOBS=1
+dir=$(cd "$(dirname "$0")/.." && pwd)
+cd "$dir/src"
+v=$1
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+taskset -c "$CPU" cargo build --offline --locked --profile bench -p matcher_rs --bench profile --message-format=json-render-diagnostics > "$dir/$v.build.json" 2> "$dir/$v.build.log" || { tail -40 "$dir/$v.build.log"; exit 1;}
+cp "$(python3 -B -c 'import json,sys;print(next(x["executable"] for l in sys.stdin if (x:=json.loads(l)).get("executable") and x["target"]["name"]=="profile"))' < "$dir/$v.build.json")" "$dir/diag-$v"
+sha256sum "$dir/diag-$v"
+tail -3 "$dir/$v.build.log"

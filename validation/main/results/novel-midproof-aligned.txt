@@ -1,0 +1,16 @@
+up novel-midproof +17.65% +23.98% external/de-medium-case24/batch_find
+up novel-midproof +18.77% +18.50% external/it-medium-case24/batch_match_ids
+up novel-midproof +16.62% +16.52% external/it-medium-case128/batch_find_all
+up novel-midproof +22.82% +27.30% external/sv-medium-case24/batch_match_ids
+up novel-midproof +17.38% +17.51% external/pt-medium-case128/batch_match_ids
+up novel-midproof +30.11% +30.35% external/nl-medium-case24/batch_find
+
+novel-midproof                   fix APIs      CPU     wall  low high
+batch                             33   99   -0.40%   -0.21%   12    6
+batch batch_find                  33   33   +1.70%   +1.34%    2    2
+batch batch_find_all              33   33   -2.57%   -2.19%    5    1
+batch batch_match_ids             33   33   -0.27%   +0.26%    5    3
+batch family case128              11   33   -1.11%   -0.68%    3    2
+batch family case24               11   33   +3.03%   +3.41%    5    4
+batch family case512              11   33   -3.02%   -3.24%    4    0
+batch length medium               33   99   -0.40%   -0.21%   12    6

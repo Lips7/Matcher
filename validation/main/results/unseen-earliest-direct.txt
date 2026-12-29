@@ -1,0 +1,26 @@
+up unseen-earliest +18.33% +18.51% external/hy-medium-rank512n1024/find
+up unseen-earliest +10.78% +10.71% external/uk-medium-rank512n1024/find
+up unseen-earliest +11.29% +11.15% external/uk-short-rank512n1024/find
+up unseen-earliest +8.12% +8.11% external/bg-short-rank512n1024/find
+up unseen-earliest +7.08% +7.10% external/bg-long-rank512n1024/find
+up unseen-earliest +13.57% +13.65% external/uk-long-rank512n1024/find
+up unseen-earliest +13.09% +13.14% external/hy-medium-rank512n1024/batch_find
+up unseen-earliest +9.60% +9.64% external/hy-short-rank512n1024/batch_find
+up unseen-earliest +7.59% +7.59% external/hy-long-rank512n1024/batch_find
+up unseen-earliest +10.18% +10.17% external/uk-long-rank512n1024/batch_find
+
+unseen-earliest                  fix APIs      CPU     wall  low high
+batch                             45   45   -4.06%   -4.04%   13    4
+batch batch_find                  45   45   -4.06%   -4.04%   13    4
+batch family rank0n192            24   24   -6.82%   -6.81%   10    0
+batch family rank512n1024         21   21   -0.81%   -0.77%    3    4
+batch length long                 15   15   -5.20%   -5.00%    5    2
+batch length medium               15   15   -2.60%   -2.54%    4    1
+batch length short                15   15   -4.36%   -4.57%    4    1
+single                            45   45   -4.38%   -4.39%   13    6
+single family rank0n192           24   24   -7.18%   -7.24%    9    0
+single family rank512n1024        21   21   -1.07%   -1.02%    4    6
+single find                       45   45   -4.38%   -4.39%   13    6
+single length long                15   15   -6.29%   -6.23%    6    2
+single length medium              15   15   -1.58%   -1.54%    2    2
+single length short               15   15   -5.21%   -5.33%    5    2

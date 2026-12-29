@@ -1,0 +1,13 @@
+up vocab-route +26.24% +27.20% external/ar-medium-tail256/find_all_into
+up vocab-route +22.02% +22.69% external/he-medium-tail256/find_all_into
+up vocab-route +16.72% +17.34% external/el-medium-tail256/find_all_into
+
+vocab-route                      fix APIs      CPU     wall  low high
+single                            18   18   -9.08%   -9.44%   10    3
+single family head2048             2    2  -20.80%  -22.27%    2    0
+single family head256              8    8  -18.40%  -19.34%    6    0
+single family tail2048             2    2   -8.38%   -8.62%    2    0
+single family tail256              6    6   +9.69%  +10.86%    0    3
+single find_all_into              18   18   -9.08%   -9.44%   10    3
+single length long                 9    9   -9.11%   -8.68%    4    0
+single length medium               9    9   -9.05%  -10.19%    6    3

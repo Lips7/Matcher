@@ -1,0 +1,24 @@
+up gaps +37.46% +46.05% external/sv-160-case512/batch_find
+up gaps +20.24% +20.15% external/en-224-case512/batch_find_all
+up gaps +19.41% +19.45% external/sv-256-case512/batch_find_all
+up gaps +26.77% +26.69% external/en-192-case512/batch_find_all
+up gaps +28.20% +28.26% external/fr-320-case24/batch_match_ids
+up gaps +20.12% +20.40% external/sv-320-case24/batch_find
+up gaps +24.24% +31.03% external/sv-224-case512/batch_find
+up gaps +21.16% +21.24% external/fr-320-case24/batch_find
+up gaps +21.55% +21.60% external/en-320-case24/batch_find
+
+gaps                             fix APIs      CPU     wall  low high
+batch                             42  126   -4.10%   -4.43%   35    9
+batch batch_find                  42   42   -2.21%   -2.34%   12    5
+batch batch_find_all              42   42   -3.54%   -3.75%   12    3
+batch batch_match_ids             42   42   -6.52%   -7.15%   11    1
+batch family case24               21   63  -12.71%  -13.16%   28    4
+batch family case512              21   63   +5.35%   +5.17%    7    5
+batch length 128                   6   18  -15.48%  -15.66%    9    0
+batch length 160                   6   18   -9.81%  -10.23%    8    1
+batch length 192                   6   18   -0.54%   -0.83%    2    1
+batch length 224                   6   18   +9.79%  +10.20%    0    2
+batch length 256                   6   18  +10.36%  +10.13%    0    1
+batch length 320                   6   18  +12.88%  +12.99%    0    4
+batch length 96                    6   18  -28.09%  -29.29%   16    0

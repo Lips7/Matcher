@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+python3 -B trace_summary.py >results/trace-check.txt
+mapfile -t ids < <(awk '$1 !~ /-aa$/ {print $1}' labels)
+python3 -B report.py "${ids[@]}" > results/aggregates.txt
+python3 -B tables.py

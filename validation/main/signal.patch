@@ -1,0 +1,19 @@
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index 747dea6f..aa09f82d 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -80,7 +80,13 @@ fn visit_plain(
+             let Some(base) = index.scalar_start(text) else {
+                 return;
+             };
+-            (full, base)
++            let rest = &text[base..];
++            let n = rest.floor_char_boundary(32);
++            if index.first_pattern(&rest[..n]).is_some() {
++                (index, base)
++            } else {
++                (full, base)
++            }
+         } else {
+             (index, 0)
+         };

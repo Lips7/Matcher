@@ -1,0 +1,14 @@
+up natural-links-short +4.55% +4.76% external/el-short-head2048/find_all_into
+
+natural-links-short              fix APIs      CPU     wall  low high
+single                            15   45  -25.64%  -25.60%   38    1
+single family head128              2    6  -28.18%  -27.74%    6    0
+single family head2048             3    9   -2.64%   -2.65%    2    1
+single family head512              2    6  -18.08%  -18.04%    6    0
+single family tail128              2    6  -51.22%  -51.26%    6    0
+single family tail2048             3    9  -16.47%  -16.35%    9    0
+single family tail512              3    9  -35.76%  -35.90%    9    0
+single find                       15   15  -25.48%  -25.54%   13    0
+single find_all_into              15   15  -24.90%  -24.85%   12    1
+single length short               15   45  -25.64%  -25.60%   38    1
+single match_ids_into             15   15  -26.53%  -26.40%   13    0

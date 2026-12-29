@@ -1,0 +1,31 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60f2e7b1..bd435bbf 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -130,9 +130,24 @@ impl Compiled {
+                 return ControlFlow::Continue(true);
+             }
+             if !group.raw_words.is_empty() {
+-                // Verify remapped hits against the source. For witnesses
+-                // outside the first window keep independent early exits.
++                // Stream both sets of keys directly while the source scalar
++                // preserves their offsets. Keep block scans on longer inputs.
+                 if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
++                    if let Some(index) = &group.normalized
++                        && (text.len() < crate::search::MIN_BLOCK_BYTES
++                            || group.index.dfa().is_none())
++                    {
++                        scratch.begin_terms(0);
++                        if self
++                            .scan_normalized(index, group, text, scratch, goal)?
++                            .is_none()
++                        {
++                            return ControlFlow::Continue(true);
++                        }
++                        // An unaligned edit needs the individual projections.
++                        // Re-establish the original witness search's empty epoch.
++                        scratch.ids.clear();
++                    }
+                     return ControlFlow::Continue(false);
+                 }
+                 if text.len() >= crate::search::MIN_BLOCK_BYTES {
