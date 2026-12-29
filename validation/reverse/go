@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+base=/workspace/scratch/ongoing
+until test -e "$base/twelfth/contracts/all-segments12-$1.done";do sleep 10;done
+cd "$base/twelfth/reverse"
+case $1 in
+0) panels='novel-s held-git books-fr vocab-fr fresh-eval fresh-batch natural-cjk language-b';;
+1) panels='novel-hold-s held-gtk hold-eval hold-batch natural-cjk-batch unseen';;
+2) panels='novel-b held-vim books-de vocab-de confirm-eval confirm-batch rules-batch language-s unseen-batch';;
+3) panels='rules-eval held-pyo books-es natural-other';;
+4) panels='novel-hold-b held-jni vocab-es natural-other-batch';;
+esac
+export MS=4 PAIRS=3 BLOCKS=4
+./measure "$1" views11 $panels
+touch "lane-$1.done"

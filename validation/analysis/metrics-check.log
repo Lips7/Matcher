@@ -1,0 +1,14 @@
+legacy novel-s  OK
+legacy novel-s --costs OK
+legacy novel-s --clocks OK
+legacy novel-s --costs --clocks OK
+legacy rules-eval  OK
+legacy rules-eval --costs OK
+legacy rules-eval --clocks OK
+legacy rules-eval --costs --clocks OK
+legacy held-git  OK
+legacy held-git --costs OK
+legacy held-git --clocks OK
+legacy held-git --costs --clocks OK
+3096 fixed CPU weights verified
+verified

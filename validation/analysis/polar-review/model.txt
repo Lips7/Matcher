@@ -1,0 +1,8 @@
+accepting 5821
+bounds_cases 105981
+depth_tests 9571
+dictionaries 1475
+index_extremes 4608
+reductions 4352
+states 10943
+transitions 33419

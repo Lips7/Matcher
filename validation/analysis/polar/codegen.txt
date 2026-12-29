@@ -1,0 +1,38 @@
+views11 views11-4a8110.asm 3950 {'test': 20, 'cmp': 89, 'set': 1} <matcher_rs::search::batch::BatchDfa>::scan::<false, 0, <matcher_rs::search::batch::BatchDfa>::e
+views11 views11-4ad550.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+views11 views11-4ae330.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+views11 views11-4af110.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+views11 views11-551620.asm 617 {'cmp': 17, 'test': 1} matcher_rs::search::lanes::scan_lanes::<6, false, (u32, usize), <matcher_rs::search::dense::Tabl
+views11 views11-551890.asm 552 {'cmp': 19, 'test': 1} matcher_rs::search::lanes::scan_lanes::<6, false, usize, <matcher_rs::search::Index>::witness_ta
+views11 views11-551ac0.asm 1558 {'cmp': 36} matcher_rs::search::lanes::scan_lanes::<6, false, (), <matcher_rs::search::lanes::PlainBlocks>::
+views11 views11-597a10.asm 112 {'cmp': 3, 'set': 1} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+views11 views11-5b0210.asm 112 {'cmp': 3, 'set': 1} <<matcher_rs::search::batch::BatchDfa>::scan<true, 0, <matcher_rs::search::batch::BatchDfa>::evi
+polar12 polar12-4a81c0.asm 3818 {'test': 31, 'cmp': 75, 'reg_sx': 7, 'or': 3} <matcher_rs::search::batch::BatchDfa>::scan::<false, 0, <matcher_rs::search::batch::BatchDfa>::e
+polar12 polar12-4ad690.asm 3564 {'test': 24, 'cmp': 59, 'reg_sx': 4, 'or': 3} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+polar12 polar12-4ae480.asm 3564 {'test': 24, 'cmp': 59, 'reg_sx': 4, 'or': 3} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+polar12 polar12-4af270.asm 3564 {'test': 24, 'cmp': 59, 'reg_sx': 4, 'or': 3} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+polar12 polar12-550a60.asm 622 {'cmp': 6, 'test': 7, 'reg_sx': 6, 'or': 5} matcher_rs::search::lanes::scan_lanes::<6, false, (u32, usize), <matcher_rs::search::dense::Tabl
+polar12 polar12-550cd0.asm 545 {'cmp': 7, 'test': 7, 'reg_sx': 6, 'or': 5} matcher_rs::search::lanes::scan_lanes::<6, false, usize, <matcher_rs::search::Index>::witness_ta
+polar12 polar12-550f00.asm 1360 {'cmp': 24, 'reg_sx': 5, 'or': 5, 'test': 6} matcher_rs::search::lanes::scan_lanes::<6, false, (), <matcher_rs::search::lanes::PlainBlocks>::
+polar12 polar12-596d20.asm 112 {'cmp': 3, 'set': 1} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+polar12 polar12-5af080.asm 112 {'cmp': 3, 'set': 1} <<matcher_rs::search::batch::BatchDfa>::scan<true, 0, <matcher_rs::search::batch::BatchDfa>::evi
+gap12 gap12-4a8910.asm 3950 {'test': 20, 'cmp': 89, 'set': 1} <matcher_rs::search::batch::BatchDfa>::scan::<false, 0, <matcher_rs::search::batch::BatchDfa>::e
+gap12 gap12-4add50.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+gap12 gap12-4aeb30.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+gap12 gap12-4af910.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+gap12 gap12-54f8c0.asm 623 {'cmp': 10, 'test': 2} matcher_rs::search::lanes::scan_rows::<6, false, false, (), <matcher_rs::search::lanes::PlainBlo
+gap12 gap12-54ffe0.asm 599 {'cmp': 5, 'test': 2, 'or': 5} matcher_rs::search::lanes::scan_rows::<6, false, true, (), <matcher_rs::search::lanes::PlainBloc
+gap12 gap12-595b70.asm 112 {'cmp': 3, 'set': 1} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+gap12 gap12-5ad340.asm 570 {'cmp': 17} <matcher_rs::search::lanes::PlainBlocks>::scan_block::{closure#0}
+gap12 gap12-5af900.asm 112 {'cmp': 3, 'set': 1} <<matcher_rs::search::batch::BatchDfa>::scan<true, 0, <matcher_rs::search::batch::BatchDfa>::evi
+gap12 gap12-5de380.asm 282 {'cmp': 3} <matcher_rs::search::lanes::PlainBlocks>::scan_block
+columns12 columns12-4a6760.asm 3950 {'test': 20, 'cmp': 89, 'set': 1} <matcher_rs::search::batch::BatchDfa>::scan::<false, 0, <matcher_rs::search::batch::BatchDfa>::e
+columns12 columns12-4abba0.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+columns12 columns12-4ac980.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+columns12 columns12-4ad760.asm 3542 {'test': 17, 'cmp': 69} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+columns12 columns12-543a80.asm 617 {'cmp': 17, 'test': 1} matcher_rs::search::lanes::scan_lanes::<6, false, (u32, usize), <matcher_rs::search::dense::Tabl
+columns12 columns12-543cf0.asm 552 {'cmp': 19, 'test': 1} matcher_rs::search::lanes::scan_lanes::<6, false, usize, <matcher_rs::search::Index>::witness_ta
+columns12 columns12-543f20.asm 1558 {'cmp': 36} matcher_rs::search::lanes::scan_lanes::<6, false, (), <matcher_rs::search::lanes::PlainBlocks>::
+columns12 columns12-544540.asm 632 {'cmp': 17, 'test': 1} matcher_rs::search::lanes::scan_lanes::<6, false, (), <matcher_rs::search::lanes::PlainBlocks>::
+columns12 columns12-58a0f0.asm 112 {'cmp': 3, 'set': 1} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+columns12 columns12-5a0850.asm 112 {'cmp': 3, 'set': 1} <<matcher_rs::search::batch::BatchDfa>::scan<true, 0, <matcher_rs::search::batch::BatchDfa>::evi

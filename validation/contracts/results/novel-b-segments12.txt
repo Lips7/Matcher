@@ -1,0 +1,13 @@
+
+novel-b                          fix APIs      CPU     wall  low high
+batch                             36  144   +0.11%   +0.81%    0    0
+batch batch_find                  36   36   -0.85%   -1.51%    0    0
+batch batch_find_all              36   36   +0.29%   +0.60%    0    0
+batch batch_is_match              36   36   +1.55%   +5.25%    0    0
+batch batch_match_ids             36   36   -0.54%   -0.95%    0    0
+batch family case128              12   48   -0.26%   +0.31%    0    0
+batch family case24               12   48   +1.16%   +1.04%    0    0
+batch family case512              12   48   -0.56%   +1.09%    0    0
+batch length long                 12   48   +0.54%   +0.15%    0    0
+batch length medium               12   48   -0.88%   -1.67%    0    0
+batch length short                12   48   +0.67%   +4.04%    0    0

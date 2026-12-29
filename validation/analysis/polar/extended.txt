@@ -1,0 +1,9 @@
+extended12 extended12-4a8300.asm 3832 {'test': 34, 'cmp': 75, 'load_sx': 8, 'or': 3} <matcher_rs::search::batch::BatchDfa>::scan::<false, 0, <matcher_rs::search::batch::BatchDfa>::e
+extended12 extended12-4ad820.asm 3601 {'test': 24, 'cmp': 58, 'reg_sx': 4, 'or': 3, 'load_sx': 1} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+extended12 extended12-4ae640.asm 3601 {'test': 24, 'cmp': 58, 'reg_sx': 4, 'or': 3, 'load_sx': 1} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+extended12 extended12-4af460.asm 3601 {'test': 24, 'cmp': 58, 'reg_sx': 4, 'or': 3, 'load_sx': 1} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+extended12 extended12-550b20.asm 614 {'cmp': 6, 'test': 7, 'or': 5, 'reg_sx': 6} matcher_rs::search::lanes::scan_lanes::<6, false, (u32, usize), <matcher_rs::search::dense::Tabl
+extended12 extended12-550d90.asm 547 {'cmp': 7, 'test': 7, 'or': 5, 'reg_sx': 6} matcher_rs::search::lanes::scan_lanes::<6, false, usize, <matcher_rs::search::Index>::witness_ta
+extended12 extended12-550fc0.asm 1361 {'cmp': 24, 'reg_sx': 5, 'or': 5, 'test': 6} matcher_rs::search::lanes::scan_lanes::<6, false, (), <matcher_rs::search::lanes::PlainBlocks>::
+extended12 extended12-596de0.asm 112 {'cmp': 3, 'set': 1} <matcher_rs::search::batch::BatchDfa>::scan::<true, 0, <matcher_rs::search::batch::BatchDfa>::ev
+extended12 extended12-5af140.asm 112 {'cmp': 3, 'set': 1} <<matcher_rs::search::batch::BatchDfa>::scan<true, 0, <matcher_rs::search::batch::BatchDfa>::evi

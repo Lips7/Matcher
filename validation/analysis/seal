@@ -1,0 +1,49 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; C=$s/ongoing/twelfth;B=$s/batchlab;V=$C/package/validation
+cd /workspace/Matcher
+. "$s/tool-env"
+export PYTHONDONTWRITEBYTECODE=1
+tag=archive/matcher-ongoing-12
+prod=$(cat "$C/release-rev")
+tip=$(git rev-parse HEAD)
+gitdir=$(git rev-parse --absolute-git-dir)
+file=/workspace/Matcher-ongoing-12.bundle
+test ! -e "$file";test ! -e "$C/restore";test -z "$(git tag -l "$tag")"
+git merge-base --is-ancestor "$prod" HEAD
+test "$(git branch --show-current)" = perf/matcher
+test -z "$(git status --porcelain)"
+test "$(awk 'NR==1{print $1}' "$C/remote")" = "$prod"
+(
+cd "$V"
+find . -type f ! -name ARCHIVE.sha256 -print0 |LC_ALL=C sort -z|xargs -0 sha256sum >ARCHIVE.sha256
+)
+export GIT_INDEX_FILE="$C/release-archive-index"
+git read-tree "$prod"
+(cd "$C/package";git --git-dir="$gitdir" --work-tree="$C/package" add -f -- validation)
+tree=$(git write-tree)
+unset GIT_INDEX_FILE
+commit=$(git commit-tree "$tree" -p "$prod" -m 'Archive witness trials, alternative automata and direct cumulative comparisons')
+echo "$commit" > "$C/archive-commit"
+git diff --name-only "$prod" "$commit" | awk '!/^validation\//{err=1} END{print NR,"files";exit (err || NR<350)}'
+git tag -a "$tag" "$commit" -m "Independent cross-checks and replay kit for Matcher $prod"
+mapfile -t tags < <(git for-each-ref --format='%(refname)' refs/tags/archive)
+git -c pack.threads=3 bundle create "$file" refs/heads/perf/matcher "${tags[@]}"
+git bundle verify "$file"
+(cd /workspace;sha256sum Matcher-ongoing-12.bundle >Matcher-ongoing-12.bundle.sha256;sha256sum -c Matcher-ongoing-12.bundle.sha256)
+git clone -q -b perf/matcher "$file" "$C/restore"
+cd "$C/restore"
+test "$(git rev-parse HEAD)" = "$tip"
+git fetch -q "$file" 'refs/tags/archive/*:refs/tags/archive/*'
+git switch -q --detach "$tag"
+test "$(git rev-parse HEAD^)" = "$prod"
+(cd validation;sha256sum --quiet -c ARCHIVE.sha256)
+echo "All archived files verified"
+export PYTHONPATH="$PWD/scripts/perf"
+python3 validation/workers.py
+python3 validation/verify.py
+python3 validation/replay.py unseen "$C/test-replay" --contracts source12 --inputs "$s/continuum/main/unseen/inputs" --bins "$B/profile-on-views11" "$B/profile-on-source12" --cpu 4 --limit 2
+test -z "$(git status --porcelain)"
+git switch -q perf/matcher
+test "$(git rev-parse HEAD)" = "$tip"
+echo 'Code, tags, measurements and replay verified'

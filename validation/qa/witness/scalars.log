@@ -1,0 +1,18 @@
+checked12witness
+Tue Dec 29 21:44:58 UTC 2026
+rustc 1.101.0 (4fe83d837 2026-12-22)
+4cfeab542879fe421d3297a32ea43b28946af2ecc46f3b4b42ef2bce91748da1  /workspace/scratch/checked11folded-target/release/libmatcher_rs.rlib
+fa465b0ba8bab549de24443d753f0aa3dc6fbd3851b83a74eccbf52ee2113897  /workspace/scratch/batchlab/profile-on-checked12witness.json
+dc135caedf93d687e1528cd95e7b9d175f1b21b73ee8eb8ad579a2c194ca2d5b  scalars.rs
+df8e82b36dabd82901868abdcc79a6dae341e5febc2a79464ade6b223f460295  run-checked12witness
+seed 0xed29666134861877 families 8 modes 8
+raw triples 1 cumulative sets 64 documents 28672 rules 2656 expected proofs 83432
+raw triples 2 cumulative sets 128 documents 57344 rules 5376 expected proofs 168437
+raw triples 3 cumulative sets 192 documents 86016 rules 8160 expected proofs 253101
+raw triples 4 cumulative sets 256 documents 114688 rules 11008 expected proofs 340126
+raw triples 5 cumulative sets 320 documents 143360 rules 13920 expected proofs 427631
+raw triples 6 cumulative sets 384 documents 172032 rules 16896 expected proofs 516386
+raw triples 7 cumulative sets 448 documents 200704 rules 19936 expected proofs 606607
+examples at most 128 bytes 180992, below 384 bytes 189952
+PASS 448 dictionaries 200704 document-fixture pairs 2007040 core checks 802816 buffer checks 3136 explicit source and guard checks
+Tue Dec 29 21:51:28 UTC 2026

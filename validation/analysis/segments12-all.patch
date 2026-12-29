@@ -1,0 +1,530 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 3d41ce1b..88e2dffb 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -16,10 +16,10 @@ impl Group {
+     // Keep the buffered DFA for denser full blocks. The positional proof
+     // horizon is only valid in the absence of this start-order plan.
+     #[inline]
+-    pub(crate) fn independent_starts(&self, text: &str) -> Option<&crate::search::Quads> {
++    pub(crate) fn independent_starts(&self, len: usize) -> Option<&crate::search::Quads> {
+         self.quads
+             .as_deref()
+-            .filter(|plan| text.len() < crate::search::MIN_BLOCK_BYTES || plan.sparse())
++            .filter(|plan| len < crate::search::MIN_BLOCK_BYTES || plan.sparse())
+     }
+ 
+     #[inline]
+@@ -27,9 +27,22 @@ impl Group {
+         &self,
+         text: &str,
+         early: bool,
++        deliver: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        self.independent_piece(text, text.len(), early, deliver)
++    }
++
++    // Separating a long projection must not turn a dense full-document
++    // plan back into a short start-order probe on each piece.
++    #[inline]
++    pub(crate) fn independent_piece<B>(
++        &self,
++        text: &str,
++        total_len: usize,
++        early: bool,
+         mut deliver: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        if let Some(plan) = self.independent_starts(text) {
++        if let Some(plan) = self.independent_starts(total_len) {
+             return plan.visit(&self.index, text, early, &mut deliver);
+         }
+         self.index.evidence(text, early, deliver)
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..ddf56f35 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -390,8 +390,18 @@ impl Compiled {
+             };
+             // The folded DFA maps ASCII case in its byte classes. This
+             // preserves all boundaries and offsets when no other edit is needed.
++            let mut middle = 0..input.len();
+             let view = if group.ascii_folded {
+-                Projected::folded(input, &mut scratch.projection)
++                // A missing space in the folded alphabet proves a reset
++                // in both scopes. Keep witness windows and recovered
++                // scalar prefixes on their original ownership rules.
++                let split = RETIRE
++                    && source_base == 0
++                    && consumed == 0
++                    && group.index.dfa().is_some_and(|dfa| dfa.excludes_space());
++                let (range, view) = Projected::folded_window(input, &mut scratch.projection, split);
++                middle = range;
++                view
+             } else if group.pipeline == Transform::NORMALIZE
+                 && input.len() >= 128
+                 && !input.is_ascii()
+@@ -415,7 +425,7 @@ impl Compiled {
+             // proves every subscriber. No source coordinates are needed.
+             if !REMAPPED
+                 && matches!(goal, Goal::MaskedIds)
+-                && group.independent_starts(input).is_none()
++                && group.independent_starts(input.len()).is_none()
+                 && !group.ascii_folded
+                 && group.presence_only
+                 && matches!(view.text, Cow::Borrowed(_))
+@@ -428,73 +438,91 @@ impl Compiled {
+                 })?;
+                 return ControlFlow::Continue(true);
+             }
+-            let record = |pattern: usize, span: Range<usize>| {
+-                if RETIRE && scratch.patterns.contains(pattern) {
+-                    return ControlFlow::Continue(());
+-                }
+-                let source = view.original(span.clone());
+-                // Defer the last source scalar of each window until the
+-                // right neighbor is available. Count every expansion once.
+-                if source.end <= consumed || (prefix && source.end == input.len()) {
+-                    return ControlFlow::Continue(());
+-                }
+-                // This fixed spelling cannot improve either endpoint on a later
+-                // visit. Other alternatives remain live. Every subscriber must
+-                // pass in its own scope before we can retire the spelling.
+-                let mut complete = RETIRE;
+-                for target in &*group.targets[pattern] {
+-                    let (haystack, range) = if target.scope == Scope::Raw {
+-                        // A matching raw spelling normalizes to the entire
+-                        // key. A partial expansion would produce more bytes.
+-                        let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
+-                            input[source.clone()] != **raw
+-                        } else if matches!(view.text, Cow::Owned(_)) {
+-                            input[source.clone()] != view.text[span.clone()]
++            // A space is a non-word neighbor in both scopes. The opposing
++            // edge sees the same guard class at an artificial text boundary.
++            // Preserve evidence, thresholds and retirement across all parts.
++            let total_len = input.len() - middle.len() + view.text.len();
++            let mut scan = |input: &str, view: &Projected<'_>, source_base: usize| {
++                let record = |pattern: usize, span: Range<usize>| {
++                    if RETIRE && scratch.patterns.contains(pattern) {
++                        return ControlFlow::Continue(());
++                    }
++                    let source = view.original(span.clone());
++                    // Defer the last source scalar of each window until the
++                    // right neighbor is available. Count every expansion once.
++                    if source.end <= consumed || (prefix && source.end == input.len()) {
++                        return ControlFlow::Continue(());
++                    }
++                    // This fixed spelling cannot improve either endpoint on a later
++                    // visit. Other alternatives remain live. Every subscriber must
++                    // pass in its own scope before we can retire the spelling.
++                    let mut complete = RETIRE;
++                    for target in &*group.targets[pattern] {
++                        let (haystack, range) = if target.scope == Scope::Raw {
++                            // A matching raw spelling normalizes to the entire
++                            // key. A partial expansion would produce more bytes.
++                            let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
++                                input[source.clone()] != **raw
++                            } else if matches!(view.text, Cow::Owned(_)) {
++                                input[source.clone()] != view.text[span.clone()]
++                            } else {
++                                group.ascii_folded
++                                    && input.as_bytes()[source.clone()]
++                                        .iter()
++                                        .any(u8::is_ascii_uppercase)
++                            };
++                            if changed {
++                                complete = false;
++                                continue;
++                            }
++                            (input, &source)
+                         } else {
+-                            group.ascii_folded
+-                                && input.as_bytes()[source.clone()]
+-                                    .iter()
+-                                    .any(u8::is_ascii_uppercase)
++                            (&*view.text, &span)
+                         };
+-                        if changed {
++                        // A right boundary at the cut is not conclusive.
++                        if target.guard != UNCONDITIONAL
++                            && ((prefix && range.end == haystack.len())
++                                || target.guard & boundary::class(haystack, range) == 0)
++                        {
+                             complete = false;
+                             continue;
+                         }
+-                        (input, &source)
+-                    } else {
+-                        (&*view.text, &span)
+-                    };
+-                    // A right boundary at the cut is not conclusive.
+-                    if target.guard != UNCONDITIONAL
+-                        && ((prefix && range.end == haystack.len())
+-                            || target.guard & boundary::class(haystack, range) == 0)
+-                    {
+-                        complete = false;
+-                        continue;
++                        // For a counted condition, retire this spelling only
++                        // on the hit that records its required end. A different
++                        // alternative can still improve the first interval.
++                        if positions {
++                            let crossed = scratch.record_position(
++                                target,
++                                &(source.start + source_base..source.end + source_base),
++                            );
++                            complete &= target.threshold == 1 || crossed;
++                        } else if target.threshold == 1
++                            || scratch.count(target.fact, target.threshold)
++                        {
++                            scratch.ids.joined(self, target.fact, goal, witness)?;
++                        } else {
++                            complete = false;
++                        }
+                     }
+-                    // For a counted condition, retire this spelling only
+-                    // on the hit that records its required end. A different
+-                    // alternative can still improve the first interval.
+-                    if positions {
+-                        let crossed = scratch.record_position(
+-                            target,
+-                            &(source.start + source_base..source.end + source_base),
+-                        );
+-                        complete &= target.threshold == 1 || crossed;
+-                    } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+-                    {
+-                        scratch.ids.joined(self, target.fact, goal, witness)?;
+-                    } else {
+-                        complete = false;
++                    if complete {
++                        scratch.patterns.mark_growing(pattern);
+                     }
+-                }
+-                if complete {
+-                    scratch.patterns.mark_growing(pattern);
+-                }
+-                ControlFlow::Continue(())
++                    ControlFlow::Continue(())
++                };
++                group.independent_piece(&view.text, total_len, witness, record)
+             };
+-            let found = group.independent_evidence(&view.text, witness, record);
++            if middle.start != 0 {
++                let head = &input[..middle.start];
++                scan(head, &Projected::new(head), source_base)?;
++            }
++            let found = scan(&input[middle.clone()], &view, source_base + middle.start);
+             let identity = view.has_identity_offsets();
++            let found = if found.is_continue() && middle.end != input.len() {
++                let tail = &input[middle.end..];
++                scan(tail, &Projected::new(tail), source_base + middle.end)
++            } else {
++                found
++            };
+             view.recycle(&mut scratch.projection);
+             found?;
+             if !prefix {
+@@ -991,7 +1019,8 @@ impl Compiled {
+         veto: Option<&str>,
+     ) -> ControlFlow<()> {
+         // The proof horizon is valid for end-ordered hits only.
+-        let direct = (self.direct_proofs() && group.independent_starts(view.text()).is_none())
++        let direct = (self.direct_proofs()
++            && group.independent_starts(view.text().len()).is_none())
+             || veto.is_some();
+         let mut resolve = pipeline.source_ranges(text);
+         let scan = group.independent_evidence(
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..253311dd 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -392,6 +392,12 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         })
+     }
+ 
++    // Class zero is reserved for bytes absent from every indexed key.
++    // Only full DFAs cover the complete words, including any common tail.
++    pub(crate) fn excludes_space(&self) -> bool {
++        !GENERAL && self.classes[b' ' as usize] == 0
++    }
++
+     #[inline]
+     pub(crate) fn next_state(&self, state: State, b: u8) -> State {
+         assert!(state <= self.last_row);
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index fac1d0b1..ee72dca6 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -10,6 +10,11 @@ use super::{
+ 
+ const CACHE_SPANS: usize = 4_096;
+ 
++// Amortize a new DFA scan. Search for the cut in one bounded byte slice.
++// A space is an ASCII scalar, even when the search begins inside UTF-8.
++const MIN_BORROWED_EDGE: usize = 1_024;
++const EDGE_SEARCH: usize = 64;
++
+ // The source projection is identity while spans is empty. Replacement spans
+ // are constant, while copied spans retain a byte-for-byte displacement.
+ pub(crate) struct Projected<'a> {
+@@ -121,7 +126,7 @@ impl Span {
+ }
+ 
+ impl<'a> Projected<'a> {
+-    pub(super) fn new(text: &'a str) -> Self {
++    pub(crate) fn new(text: &'a str) -> Self {
+         Self {
+             text: Cow::Borrowed(text),
+             spans: Vec::new(),
+@@ -132,25 +137,43 @@ impl<'a> Projected<'a> {
+     // forces a projection, its position also proves that simple ASCII
+     // lowercasing is sufficient for the entire preceding prefix.
+     pub(crate) fn folded(text: &'a str, buffer: &mut ProjectionBuffer) -> Self {
++        Self::folded_window(text, buffer, false).1
++    }
++
++    // The caller must prove that no spelling can contain a space before
++    // requesting cuts. Return the source interval covered by this view.
++    // Outside it the folded DFA can borrow the original bytes directly.
++    pub(crate) fn folded_window(
++        text: &'a str,
++        buffer: &mut ProjectionBuffer,
++        split: bool,
++    ) -> (Range<usize>, Self) {
+         let Some((prefix, suffix)) = super::folded_parts(text) else {
+-            return Self::new(text);
++            return (0..text.len(), Self::new(text));
+         };
+-        let offset = prefix.len();
+-        let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
+-        output.push_str(prefix);
+-        append_edits(
++        let start = if split && prefix.len() >= MIN_BORROWED_EDGE {
++            let base = (prefix.len() - EDGE_SEARCH).max(MIN_BORROWED_EDGE - 1);
++            memchr::memrchr(b' ', &prefix.as_bytes()[base..]).map_or(0, |i| base + i + 1)
++        } else {
++            0
++        };
++        let (mut output, mut spans) = buffer.take(text.len() - start, &NORMALIZE);
++        output.push_str(&prefix[start..]);
++        let end = append_window(
+             Transform::NONE,
+             &mut spans,
+             &mut output,
+             suffix,
+-            offset,
++            prefix.len() - start,
+             super::mapping::folded_edits(suffix),
++            split,
+         );
+         output.make_ascii_lowercase();
+-        Self {
++        let view = Self {
+             text: Cow::Owned(output),
+             spans,
+-        }
++        };
++        (start..prefix.len() + end, view)
+     }
+ 
+     pub(crate) fn aligned(
+@@ -529,6 +552,26 @@ fn append_edits(
+     source_offset: usize,
+     changes: impl Iterator<Item = (usize, usize, Replacement)>,
+ ) {
++    append_window(
++        pipeline,
++        spans,
++        output,
++        source,
++        source_offset,
++        changes,
++        false,
++    );
++}
++
++fn append_window(
++    pipeline: Transform,
++    spans: &mut Vec<Span>,
++    output: &mut String,
++    source: &str,
++    source_offset: usize,
++    changes: impl Iterator<Item = (usize, usize, Replacement)>,
++    split: bool,
++) -> usize {
+     let mut identity = spans.is_empty() && output.len() == source_offset;
+     debug_assert!(identity || !spans.is_empty() || output.is_empty());
+     let mut cursor = 0;
+@@ -569,11 +612,21 @@ fn append_edits(
+         }
+         cursor = end;
+     }
++    // The final edit already identified the unmodified tail. Keep the
++    // separating space in that borrowed tail, with no second key search.
++    let end = if split && source.len() - cursor >= MIN_BORROWED_EDGE {
++        let n = (source.len() - cursor - MIN_BORROWED_EDGE + 1).min(EDGE_SEARCH);
++        memchr::memchr(b' ', &source.as_bytes()[cursor..cursor + n])
++            .map_or(source.len(), |i| cursor + i)
++    } else {
++        source.len()
++    };
+     if identity {
+-        output.push_str(&source[cursor..]);
++        output.push_str(&source[cursor..end]);
+     } else {
+-        append_source_span(spans, output, source, cursor..source.len(), source_offset);
++        append_source_span(spans, output, source, cursor..end, source_offset);
+     }
++    end
+ }
+ 
+ fn append_source_span(
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 35fdc83e..fe86c30c 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1079,6 +1079,88 @@ fn counted_spellings_retire_without_hiding_other_proofs() {
+     }
+ }
+ 
++#[test]
++fn split_folded_evidence_keeps_aliases_guards_and_counts_across_spaces() {
++    for remap in [false, true] {
++        let build = |scopes: &[P]| {
++            let mut builder = Matcher::builder();
++            for &scope in scopes {
++                for (i, rule) in [
++                    r"\bcat\b{3,}&end~late",
++                    r"\bcat\b{2,}",
++                    r"\bss\b&dog",
++                    r"\bffi\b|\bi\b",
++                    "ffix|i",
++                    "s|ss{3}",
++                    "apple|pie{2,}&end",
++                ]
++                .into_iter()
++                .enumerate()
++                {
++                    let id = 2 * i as u32 + u32::from(scope == P::NORMALIZE);
++                    builder = builder.add_expression(id, scope, rule);
++                }
++                if remap && scope == P::NONE {
++                    builder = builder.add_expression(20, scope, r"\bCat\b|\bＣat\b{2,}");
++                }
++            }
++            builder.build().unwrap()
++        };
++        let both = build(&[P::NONE, P::NORMALIZE]);
++        let raw = build(&[P::NONE]);
++        let normalized = build(&[P::NORMALIZE]);
++        let group = if remap {
++            both.compiled.combined_index().unwrap()
++        } else {
++            both.compiled.joint_fold().unwrap()
++        };
++        assert!(group.ascii_folded && group.index.dfa().unwrap().excludes_space());
++        assert!(!group.uncounted && group.quads.is_none());
++        let pad = "x".repeat(2_048);
++        let mut documents = Vec::new();
++        for (head, core, tail) in [
++            ("cat", "Ｃat", "cat end"),
++            ("CAT", "Ｃat", "cat end LATE"),
++            ("Cat", "Ｃat cat", "Cat end"),
++            ("cat", "ß", "dog cat end"),
++            ("s", "ß", "s"),
++            ("scat", "xＣatx", "cat_ end"),
++            ("catx", "ßcat", "cat cat end"),
++            ("apple", "ﬃx", "pie end"),
++            ("CAT", "ﬃ　cat　ß", "Cat dog end late"),
++            ("Cat", "Ｃat cat Ｃat", "Cat end"),
++        ] {
++            documents.push(format!("{pad} {head} {core} {tail} {pad}"));
++        }
++        let texts: Vec<_> = documents.iter().map(String::as_str).collect();
++        for (text, mut batch) in texts.iter().zip(both.batch_find_all(&texts)) {
++            let mut expected = raw.find_all(text);
++            expected.extend(normalized.find_all(text));
++            expected.sort_by_key(|h| h.id);
++            assert_eq!(checked_positions(&both, text), expected);
++            batch.sort_by_key(|h| h.id);
++            assert_eq!(batch, expected);
++        }
++    }
++}
++
++#[test]
++fn a_space_in_an_indexed_key_forbids_folded_cuts() {
++    let matcher = Matcher::builder()
++        .add_expression(1, P::NONE, r"\bcat\b&dog")
++        .add_expression(2, P::NORMALIZE, r"\bcat ss\b&dog")
++        .add_expression(3, P::NORMALIZE, r"\bss dog\b&cat")
++        .add_expression(4, P::NONE, "alpha~beta")
++        .build()
++        .unwrap();
++    let group = matcher.compiled.joint_fold().unwrap();
++    assert!(group.ascii_folded && !group.index.dfa().unwrap().excludes_space());
++    let pad = "x".repeat(2_048);
++    let text = format!("{pad} cat ß dog {pad}");
++    let found = checked_positions(&matcher, &text);
++    assert!(found.iter().map(|h| h.id).eq([1, 2, 3]));
++}
++
+ #[test]
+ fn folded_repetition_keeps_other_scopes_alternatives_and_counts_live() {
+     let build = |scopes: &[P]| {
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 5223a0a8..d7660246 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -446,6 +446,53 @@ fn folded_projections_preserve_source_ranges_between_sparse_and_dense_keys() {
+     assert_eq!(view.original(2..3), 2..3);
+ }
+ 
++#[test]
++fn folded_windows_only_borrow_long_edges_at_source_spaces() {
++    let mut buffer = ProjectionBuffer::default();
++    for (left, right) in [
++        (1_023, 1_023),
++        (1_024, 1_023),
++        (1_023, 1_024),
++        (1_024, 1_024),
++        (4_096, 8_192),
++    ] {
++        let head = format!("{} ", "A".repeat(left - 1));
++        let tail = format!(" {}", "Z".repeat(right - 1));
++        for distance in [0, 1, 61, 62, 63, 64, 65] {
++            // The search may end inside a scalar. Only cut at a space.
++            let pad = format!("{}{}", "🙂".repeat(distance / 4), "x".repeat(distance % 4));
++            for core in ["ß", "É", "Ｃat　ßASCII𝕒ﬃ", "ﬃXßＡ"] {
++                let source = format!("{head}{pad}{core}{pad}{tail}");
++                for split in [false, true] {
++                    let (range, view) = Projected::folded_window(&source, &mut buffer, split);
++                    let trim = split && distance < 64;
++                    let begin = if trim && left >= 1_024 { left } else { 0 };
++                    let end = source.len() - if trim && right >= 1_024 { right } else { 0 };
++                    assert_eq!(range, begin..end);
++                    let full = Transform::NORMALIZE.projected(&source);
++                    assert_eq!(
++                        &*view.text,
++                        &full.text[begin..full.text.len() - (source.len() - end)]
++                    );
++                    for (start, ch) in view.text.char_indices() {
++                        let stop = start + ch.len_utf8();
++                        let sub = view.original(start..stop);
++                        assert_eq!(
++                            sub.start + begin..sub.end + begin,
++                            full.original(begin + start..begin + stop)
++                        );
++                    }
++                    view.recycle(&mut buffer);
++                }
++            }
++        }
++    }
++    let unchanged = format!("{}🙂{}", "X ".repeat(600), " Y".repeat(600));
++    let (range, view) = Projected::folded_window(&unchanged, &mut buffer, true);
++    assert_eq!(range, 0..unchanged.len());
++    assert!(matches!(view.text, Cow::Borrowed(_)));
++}
++
+ #[test]
+ fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
+     let mut buffer = ProjectionBuffer::default();

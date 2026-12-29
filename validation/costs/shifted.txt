@@ -1,0 +1,17 @@
+worker scope mode n cpu_fixed wall_fixed worst_drop best_drop worst_omitted largest_cell_share
+extended12 all single 1548 +0.56% +8.19% +0.85% +0.25% natural-other 1.09%
+extended12 short single 516 -1.09% +1.21% -0.60% -1.39% novel-hold-s 1.07%
+extended12 medium single 516 -1.37% +2.46% -0.60% -1.80% novel-hold-s 1.16%
+extended12 long single 516 +0.88% +9.21% +1.27% +0.58% natural-other 1.28%
+extended12 short_medium single 1032 -1.33% +2.28% -0.60% -1.72% novel-hold-s 0.99%
+extended12 complete single 774 +0.93% +10.23% +1.32% +0.54% natural-other 1.41%
+extended12 witness single 387 +0.80% +9.94% +1.47% +0.19% natural-cjk 3.80%
+extended12 other_than_case single 1152 +0.10% +7.25% +0.34% -0.04% natural-cjk 1.74%
+extended12 all batch 1548 +0.76% +8.07% +1.10% +0.48% natural-other 1.06%
+extended12 short batch 516 -0.44% +3.92% -0.04% -1.01% natural-cjk 0.92%
+extended12 medium batch 516 -0.22% +6.10% +0.05% -0.54% natural-other 1.09%
+extended12 long batch 516 +0.93% +8.47% +1.30% +0.64% natural-other 1.24%
+extended12 short_medium batch 1032 -0.25% +5.81% +0.01% -0.61% natural-other 0.94%
+extended12 complete batch 774 +1.14% +8.39% +1.52% +0.81% natural-other 1.36%
+extended12 witness batch 387 -1.02% +7.42% -0.67% -1.19% natural-cjk 3.68%
+extended12 other_than_case batch 1152 +0.19% +5.85% +0.41% +0.03% natural-other 1.65%

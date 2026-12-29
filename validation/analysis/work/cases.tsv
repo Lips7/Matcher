@@ -1,0 +1,8 @@
+novel-s	external/en-short-case24/is_match
+novel-s	external/de-short-case128/is_match
+novel-hold-s	external/fr-short-case128/is_match
+novel-hold-s	external/ro-medium-case24/is_match
+novel-hold-s	external/pt-short-case128/is_match
+natural-cjk	external/ja-short-tail128/is_match
+books-es	external/books-es-short-r128/is_match
+vocab-es	external/vocab-es-short-r128/is_match

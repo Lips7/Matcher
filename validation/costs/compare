@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+sha256sum --quiet -c preregistered
+for trial in 'twelfth/contracts source12 segments12' 'twelfth/automata columns12 polar12 gap12' 'twelfth/shifted extended12' 'thirteenth/translation full13 weave13' 'thirteenth/packets batch13 batchbudget13' 'thirteenth/impacts impact13' 'thirteenth/recheck reuse13' 'fourteenth/evidence raw14 mask14' 'fifteenth/subscribers rows15 evidence15' 'fifteenth/heads links15';do
+ read -ra items <<<"$trial";root=../../${items[0]}
+ test -f "$root/all.done" || continue
+ file=${root##*/}.txt
+ python3 -B score.py "$root" "${items[@]:1}" >"$file.tmp"
+ mv "$file.tmp" "$file"
+done

@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+base=/workspace/scratch/ongoing
+until test -e "$base/eleventh/choice/all-adaptive11-$1.done" && test -e "$base/twelfth/contracts/all-source12-$1.done";do sleep 20;done
+cd "$base/twelfth/automata"
+case $1 in
+0) panels='novel-s held-git books-fr vocab-fr fresh-eval fresh-batch natural-cjk language-b';;
+1) panels='novel-hold-s held-gtk hold-eval hold-batch natural-cjk-batch unseen';;
+2) panels='novel-b held-vim books-de vocab-de confirm-eval confirm-batch rules-batch language-s unseen-batch';;
+3) panels='rules-eval held-pyo books-es natural-other';;
+4) panels='novel-hold-b held-jni vocab-es natural-other-batch';;
+esac
+export MS=3 PAIRS=2 BLOCKS=4
+for p in $panels;do
+ if [[ "$p" == vocab-* ]];then origin="$base/eleventh/density";else origin="$base/eleventh/choice";fi
+ until test -e "$origin/runs/$p-aa.done";do sleep 12;done
+ {
+  line="$1 $p aa on-views11 on-views11 3 4 2"
+  grep -Fxq "$line" "$origin/results/labels"
+  cmp "plans/$p.txt" "$origin/plans/$p.txt"
+  stem="$origin/runs/$p-aa"
+  sha256sum --quiet -c "$stem.digests"
+  cp "$stem".{tsv,digests,done} runs/
+  if ! grep -Fxqs "$line" results/labels;then echo "$line" >>results/labels;fi
+ }
+done
+for v in polar12 gap12 columns12;do
+ ./measure "$1" "$v" $panels
+ touch "all-$v-$1.done"
+done

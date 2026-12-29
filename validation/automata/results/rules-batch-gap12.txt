@@ -1,0 +1,20 @@
+up rules-batch +17.37% +27.20% external/it-long-exceptions/batch_match_ids
+up rules-batch +16.65% +20.46% external/fr-long-localized/batch_find_all
+up rules-batch +13.98% +41.80% external/de-long-exceptions/batch_match_ids
+up rules-batch +14.40% +88.45% external/es-long-localized/batch_match_ids
+up rules-batch +10.19% +92.87% external/nl-long-topics/batch_match_ids
+up rules-batch +15.10% +80.35% external/fr-long-choices/batch_find_all
+
+rules-batch                      fix APIs      CPU     wall  low high
+batch                             72  288   +2.08%   +3.15%    3    6
+batch batch_find                  72   72   +2.92%   +1.85%    1    0
+batch batch_find_all              72   72   +2.22%   +4.43%    1    2
+batch batch_is_match              72   72   +0.76%   +0.22%    0    0
+batch batch_match_ids             72   72   +2.41%   +6.21%    1    4
+batch family choices              18   72   +2.59%   +2.83%    0    1
+batch family exceptions           18   72   +3.39%   +5.68%    0    2
+batch family localized            18   72   +1.68%   +0.42%    2    2
+batch family topics               18   72   +0.67%   +3.74%    1    1
+batch length long                 24   96   +7.15%  +15.29%    0    6
+batch length medium               24   96   -0.70%   -2.41%    3    0
+batch length short                24   96   -0.04%   -2.45%    0    0

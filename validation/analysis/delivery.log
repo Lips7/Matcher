@@ -1,0 +1,139 @@
++ set -euo pipefail
++ s=/workspace/scratch
++ O=/workspace/scratch/ongoing
++ P=/workspace/scratch/ongoing/main
++ N=/workspace/scratch/ongoing/eleventh
++ T=/workspace/scratch/ongoing/twelfth
++ . /workspace/scratch/tool-env
+++ export CARGO_HOME=/workspace/scratch/cargo RUSTUP_HOME=/workspace/scratch/rustup
+++ CARGO_HOME=/workspace/scratch/cargo
+++ RUSTUP_HOME=/workspace/scratch/rustup
+++ export PATH=/workspace/scratch/cargo/bin:/workspace/scratch/business-results/valgrind/usr/bin:/workspace/scratch/cargo/bin:/home/agent/.local/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/bin/override:/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/bin:/opt/codex/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/home/agent/.local/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/bin/fallback
+++ PATH=/workspace/scratch/cargo/bin:/workspace/scratch/business-results/valgrind/usr/bin:/workspace/scratch/cargo/bin:/home/agent/.local/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/bin/override:/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/bin:/opt/codex/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/home/agent/.local/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/bin/fallback
+++ export CARGO_TARGET_DIR=/workspace/scratch/test-target CARGO_BUILD_JOBS=3 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0
+++ CARGO_TARGET_DIR=/workspace/scratch/test-target
+++ CARGO_BUILD_JOBS=3
+++ CARGO_PROFILE_TEST_DEBUG=0
+++ CARGO_INCREMENTAL=0
+++ export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld 'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUNNER=/workspace/scratch/arm-tools/usr/bin/qemu-aarch64 -cpu max'
+++ CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld
+++ CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUNNER='/workspace/scratch/arm-tools/usr/bin/qemu-aarch64 -cpu max'
++ cd /workspace/Matcher
++ export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
++ PYTHONDONTWRITEBYTECODE=1
++ PYTHONPATH=/workspace/Matcher/scripts/perf
++ metrics=/workspace/scratch/ongoing/fifteenth
+++ cat /workspace/scratch/ongoing/fifteenth/metric-rev
++ base=3d72a22700a1e794e7fe73229787ec0528f77476
+++ cat /workspace/scratch/ongoing/twelfth/release-rev
++ tip=59edcdabd1fef414a9e22864211f760437d5f506
+++ cat /workspace/scratch/ongoing/twelfth/witness-rev
++ rust=45386b1f9f29101e311d105da4ab2eb30a688a43
+++ git rev-parse '3d72a22700a1e794e7fe73229787ec0528f77476^'
+++ cat /workspace/scratch/ongoing/eleventh/proof-rev
++ test 0cdf6f4f42e97cc44fc64abcaa43e0d0e202515c = 0cdf6f4f42e97cc44fc64abcaa43e0d0e202515c
+++ git rev-parse '45386b1f9f29101e311d105da4ab2eb30a688a43^'
+++ cat /workspace/scratch/ongoing/eleventh/proof-rev
++ test 0cdf6f4f42e97cc44fc64abcaa43e0d0e202515c = 0cdf6f4f42e97cc44fc64abcaa43e0d0e202515c
++ git diff 45386b1f9f29101e311d105da4ab2eb30a688a43 59edcdabd1fef414a9e22864211f760437d5f506
++ cmp - /workspace/scratch/ongoing/fifteenth/metrics15.patch
++ git diff --exit-code 45386b1f9f29101e311d105da4ab2eb30a688a43 59edcdabd1fef414a9e22864211f760437d5f506 -- matcher_rs Cargo.toml Cargo.lock
+++ git -C /workspace/scratch/ongoing/twelfth/release status --porcelain
++ test -z ''
+++ git -C /workspace/scratch/ongoing/twelfth/release rev-parse HEAD
++ test 59edcdabd1fef414a9e22864211f760437d5f506 = 59edcdabd1fef414a9e22864211f760437d5f506
++ grep -q 'Ran 41 tests' /workspace/scratch/ongoing/twelfth/release-metrics.log
++ grep -q '^3096 fixed CPU weights verified' /workspace/scratch/ongoing/fifteenth/check-metric-ready.log
++ test -s /workspace/scratch/ongoing/twelfth/adopted.md
++ test -f /workspace/scratch/ongoing/fourteenth/holdout/all.done
++ test -f /workspace/scratch/ongoing/fourteenth/witnesses/all.done
++ for d in holdout witnesses
++ cd /workspace/scratch/ongoing/fourteenth/holdout
++ sha256sum --quiet -c preregistered checksums.sha256
++ for d in holdout witnesses
++ cd /workspace/scratch/ongoing/fourteenth/witnesses
++ sha256sum --quiet -c preregistered checksums.sha256
+++ git rev-parse '59edcdabd1fef414a9e22864211f760437d5f506^'
++ test 3d72a22700a1e794e7fe73229787ec0528f77476 = 3d72a22700a1e794e7fe73229787ec0528f77476
++ git diff --check 3d72a22700a1e794e7fe73229787ec0528f77476 59edcdabd1fef414a9e22864211f760437d5f506
++ git diff 3d72a22700a1e794e7fe73229787ec0528f77476 59edcdabd1fef414a9e22864211f760437d5f506 -- matcher_rs
++ cmp - /workspace/scratch/ongoing/twelfth/source12-all.patch
++ git -C /workspace/scratch/ongoing/main/source12 diff --exit-code 59edcdabd1fef414a9e22864211f760437d5f506 -- matcher_rs/src matcher_rs/build.rs matcher_rs/tests
++ git -C /workspace/scratch/ongoing/main/views11 diff --exit-code 3d72a22700a1e794e7fe73229787ec0528f77476 -- matcher_rs/src matcher_rs/build.rs
++ for d in contracts reverse
++ test -f /workspace/scratch/ongoing/twelfth/contracts/all.done
++ cd /workspace/scratch/ongoing/twelfth/contracts
++ sha256sum --quiet -c preregistered checksums.sha256
++ grep -q 'TSV files validated' /workspace/scratch/ongoing/twelfth/contracts/audits.txt
++ for d in contracts reverse
++ test -f /workspace/scratch/ongoing/twelfth/reverse/all.done
++ cd /workspace/scratch/ongoing/twelfth/reverse
++ sha256sum --quiet -c preregistered checksums.sha256
++ grep -q 'TSV files validated' /workspace/scratch/ongoing/twelfth/reverse/audits.txt
++ for f in second-review.md independent.md witness-summary.txt work/totals.txt contracts/proof.txt
++ test -s /workspace/scratch/ongoing/twelfth/second-review.md
++ for f in second-review.md independent.md witness-summary.txt work/totals.txt contracts/proof.txt
++ test -s /workspace/scratch/ongoing/twelfth/independent.md
++ for f in second-review.md independent.md witness-summary.txt work/totals.txt contracts/proof.txt
++ test -s /workspace/scratch/ongoing/twelfth/witness-summary.txt
++ for f in second-review.md independent.md witness-summary.txt work/totals.txt contracts/proof.txt
++ test -s /workspace/scratch/ongoing/twelfth/work/totals.txt
++ for f in second-review.md independent.md witness-summary.txt work/totals.txt contracts/proof.txt
++ test -s /workspace/scratch/ongoing/twelfth/contracts/proof.txt
++ cd /workspace/scratch/ongoing/twelfth
++ python3 witness-summary.py
++ cmp - witness-summary.txt
++ python3 work/compare.py
++ cmp - work/totals.txt
++ grep -q proofs_equal=8 /workspace/scratch/ongoing/twelfth/work/totals.txt
++ python3 /workspace/scratch/ongoing/twelfth/package/validation/workers.py
+Verified sources of 8 timing workers
++ q=/workspace/scratch/ongoing/twelfth/qa/witness
++ for a in lint native cross oracles
++ test -f /workspace/scratch/ongoing/twelfth/qa/witness/lint.done
++ for a in lint native cross oracles
++ test -f /workspace/scratch/ongoing/twelfth/qa/witness/native.done
++ for a in lint native cross oracles
++ test -f /workspace/scratch/ongoing/twelfth/qa/witness/cross.done
++ for a in lint native cross oracles
++ test -f /workspace/scratch/ongoing/twelfth/qa/witness/oracles.done
++ grep -q '308 passed; 0 failed' /workspace/scratch/ongoing/twelfth/qa/witness/msrv.log
++ grep -q Finished /workspace/scratch/ongoing/twelfth/qa/witness/final-clippy.log
++ grep -q 'Ran 36 tests' /workspace/scratch/ongoing/twelfth/qa/witness/final-metrics.log
++ grep -q '^all 510 0 1' /workspace/scratch/ongoing/twelfth/qa/witness/native.out
++ grep -q '^nodefault 500 0 1' /workspace/scratch/ongoing/twelfth/qa/witness/native.out
++ grep -q '^extended 1 0 0' /workspace/scratch/ongoing/twelfth/qa/witness/native.out
++ grep -q '::folded_source_witness_checks_both_edges_and_discards_speculative_evidence ... ok' /workspace/scratch/ongoing/twelfth/qa/witness/all.log
++ grep -q 'passed=199 failed=0' /workspace/scratch/ongoing/twelfth/qa/witness/cross/result
+++ grep -c 'passed=304 failed=0' /workspace/scratch/ongoing/twelfth/qa/witness/cross/result
++ test 2 = 2
++ grep -q '692160 interface checks' /workspace/scratch/ongoing/twelfth/qa/witness/random.log
++ grep -q '2007040 core checks' /workspace/scratch/ongoing/twelfth/qa/witness/scalars.log
++ grep -q '18564 documents' /workspace/scratch/ongoing/twelfth/qa/witness/oracles.out
+++ git branch --show-current
++ test perf/matcher = perf/matcher
+++ git status --porcelain
++ test -z ''
+++ git rev-parse HEAD
++ test 3d72a22700a1e794e7fe73229787ec0528f77476 = 3d72a22700a1e794e7fe73229787ec0528f77476
+++ git ls-remote origin refs/heads/perf/matcher
+++ cut -f1
++ test 3d72a22700a1e794e7fe73229787ec0528f77476 = 3d72a22700a1e794e7fe73229787ec0528f77476
++ git merge --ff-only 59edcdabd1fef414a9e22864211f760437d5f506
+Updating 3d72a227..59edcdab
+Fast-forward
+ matcher_rs/src/compiler/group.rs        | 11 +++++++
+ matcher_rs/src/compiler/mod.rs          |  1 +
+ matcher_rs/src/query/position.rs        | 56 +++++++++++++++++++++++++++++++++
+ matcher_rs/tests/unit/query/evaluate.rs | 54 +++++++++++++++++++++++++++++++
+ 4 files changed, 122 insertions(+)
++ git push origin perf/matcher
+To https://github.com/Lips7/Matcher.git
+   3d72a227..59edcdab  perf/matcher -> perf/matcher
++ tee /workspace/scratch/ongoing/twelfth/remote
++ git ls-remote origin refs/heads/perf/matcher
+59edcdabd1fef414a9e22864211f760437d5f506	refs/heads/perf/matcher
+++ cut -f1 /workspace/scratch/ongoing/twelfth/remote
++ test 59edcdabd1fef414a9e22864211f760437d5f506 = 59edcdabd1fef414a9e22864211f760437d5f506
++ echo 'Verified delivery'
+Verified delivery

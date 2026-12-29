@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;T=$O/twelfth;V=$T/package/validation
+cd "$T"
+test -s remote && test "$(cut -f1 remote)" = "$(cat release-rev)"
+test -s ../eleventh/tag-remote
+for d in contracts automata reverse shifted cumulative;do test -f "$d/all.done";done
+bash make-archive
+mkdir -p "$V/analysis/rebuild"
+cp "$O/verified/provenance.py" "$V/analysis/rebuild/"
+python3 "$O/verified/provenance.py" "$V/workers.tsv" "$s/batchlab" >"$V/provenance.tsv"
+cp -r qa "$V/"
+cp {witness-rev,release-rev,release-metrics.log,combine.log,adopted.md} "$V/analysis/"
+cp "$O"/fifteenth/{metric-remote,metric-rev,metrics15.patch,metrics15-test.log,metrics-check.log,check-metric-ready.log} "$V/analysis/"
+cp {delivery.log,remote,columns-review.md,make-archive,preseal,finish-package,seal} "$V/analysis/"
+mkdir -p "$V/analysis/columns-review/counted"
+find columns-review -maxdepth 1 -type f -exec cp {} "$V/analysis/columns-review/" \;
+cp -r columns-review/stack "$V/analysis/columns-review/"
+cp -r columns-review/counted/{plans,checksums.sha256} "$V/analysis/columns-review/counted/"
+cd "$V"
+test -s README.md
+test "$(wc -l <workers.tsv)" = 8
+grep -q '18564 documents' qa/witness/oracles.out
+grep -q '692160 interface checks' qa/witness/random.log
+grep -q '2007040 core checks' qa/witness/scalars.log
+grep -q 'passed=199 failed=0' qa/witness/cross/result
+test "$(grep -c 'passed=304 failed=0' qa/witness/cross/result)" = 2
+grep -q '308 passed; 0 failed' qa/witness/msrv.log
+grep -q '^all 510 0 1' qa/witness/native.out
+grep -q '^nodefault 500 0 1' qa/witness/native.out
+grep -q '^extended 1 0 0' qa/witness/native.out
+grep -q 'Ran 36 tests' qa/witness/final-metrics.log
+count=0
+for d in contracts automata reverse shifted cumulative;do
+ n=$(find "$d/runs" -name '*.tsv'|wc -l)
+ test "$(wc -l <"$d/results/labels")" = "$n"
+ grep -q "^$n TSV files validated" "$d/audits.txt"
+ count=$((count+n))
+done
+echo "$count tables"
+test "$count" = 403

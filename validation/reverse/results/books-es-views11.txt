@@ -1,0 +1,28 @@
+up books-es +32.28% +111.60% external/books-es-short-r512/is_match
+up books-es +41.81% +115.27% external/books-es-short-r128/is_match
+
+books-es                         fix APIs      CPU     wall  low high
+batch                              9    9   +7.66%  +12.89%    0    0
+batch batch_is_match               9    9   +7.66%  +12.89%    0    0
+batch family long-r128             1    1   -0.51%  -11.70%    0    0
+batch family long-r24              1    1   -0.85%   +4.23%    0    0
+batch family long-r512             1    1   -0.10%   +2.68%    0    0
+batch family medium-r128           1    1   -0.09%  -12.52%    0    0
+batch family medium-r24            1    1   +0.50%  -23.78%    0    0
+batch family medium-r512           1    1   +0.04%   -1.70%    0    0
+batch family short-r128            1    1  +27.36%  +94.53%    0    0
+batch family short-r24             1    1  +23.71%  +81.14%    0    0
+batch family short-r512            1    1  +24.56%  +36.50%    0    0
+batch length es                    9    9   +7.66%  +12.89%    0    0
+single                             9    9   +8.11%   +9.24%    0    2
+single family long-r128            1    1   +0.82%  -19.25%    0    0
+single family long-r24             1    1   -1.08%  +35.42%    0    0
+single family long-r512            1    1   -0.13%  -13.33%    0    0
+single family medium-r128          1    1   -1.27%  -17.06%    0    0
+single family medium-r24           1    1   -7.02%  -38.61%    0    0
+single family medium-r512          1    1   -0.67%   -4.28%    0    0
+single family short-r128           1    1  +41.81% +115.27%    0    1
+single family short-r24            1    1  +18.41%   +5.33%    0    0
+single family short-r512           1    1  +32.28% +111.60%    0    1
+single is_match                    9    9   +8.11%   +9.24%    0    2
+single length es                   9    9   +8.11%   +9.24%    0    2

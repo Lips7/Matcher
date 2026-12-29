@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/twelfth
+for job in lint native cross oracles;do
+ (
+  if test -f "qa/witness/$job.done";then exit 0;fi
+  if [[ "$job" == cross ]];then until test -f ../eleventh/qa/folded/cross.done;do sleep 20;done;fi
+  if [[ "$job" == oracles ]];then until test -f ../eleventh/qa/folded/oracles.done;do sleep 20;done;fi
+  taskset -c 0-4 nice -n 7 bash verify-release "$job" >"$job.log" 2>&1||{ tail -14 "$job.log";exit 1; }
+ )&
+done
+wait
+for job in native lint cross oracles;do test -e "qa/witness/$job.done";done
+echo 'All witness QA tasks verified'

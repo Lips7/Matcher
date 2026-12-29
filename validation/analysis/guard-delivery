@@ -1,0 +1,60 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;P=$O/main;N=$O/eleventh;T=$O/twelfth
+. "$s/tool-env"
+cd /workspace/Matcher
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$PWD/scripts/perf
+metrics=$O/fifteenth
+base=$(cat "$metrics/metric-rev");tip=$(cat "$T/release-rev")
+rust=$(cat "$T/witness-rev")
+test "$(git rev-parse "$base^")" = "$(cat "$N/proof-rev")"
+test "$(git rev-parse "$rust^")" = "$(cat "$N/proof-rev")"
+git diff "$rust" "$tip" |cmp - "$metrics/metrics15.patch"
+git diff --exit-code "$rust" "$tip" -- matcher_rs Cargo.toml Cargo.lock
+test -z "$(git -C "$T/release" status --porcelain)"
+test "$(git -C "$T/release" rev-parse HEAD)" = "$tip"
+grep -q 'Ran 41 tests' "$T/release-metrics.log"
+grep -q '^3096 fixed CPU weights verified' "$metrics/check-metric-ready.log"
+test -s "$T/adopted.md"
+test -f "$O/fourteenth/holdout/all.done"
+test -f "$O/fourteenth/witnesses/all.done"
+for d in holdout witnesses;do
+ (cd "$O/fourteenth/$d";sha256sum --quiet -c preregistered checksums.sha256)
+done
+test "$(git rev-parse "$tip^")" = "$base"
+git diff --check "$base" "$tip"
+git diff "$base" "$tip" -- matcher_rs |cmp - "$T/source12-all.patch"
+git -C "$P/source12" diff --exit-code "$tip" -- matcher_rs/src matcher_rs/build.rs matcher_rs/tests
+git -C "$P/views11" diff --exit-code "$base" -- matcher_rs/src matcher_rs/build.rs
+for d in contracts reverse;do
+ test -f "$T/$d/all.done"
+ (cd "$T/$d";sha256sum --quiet -c preregistered checksums.sha256)
+ grep -q 'TSV files validated' "$T/$d/audits.txt"
+done
+for f in second-review.md independent.md witness-summary.txt work/totals.txt contracts/proof.txt;do test -s "$T/$f";done
+(cd "$T";python3 witness-summary.py|cmp - witness-summary.txt;python3 work/compare.py|cmp - work/totals.txt)
+grep -q 'proofs_equal=8' "$T/work/totals.txt"
+python3 "$T/package/validation/workers.py"
+q=$T/qa/witness
+for a in lint native cross oracles;do test -f "$q/$a.done";done
+grep -q '308 passed; 0 failed' "$q/msrv.log"
+grep -q 'Finished' "$q/final-clippy.log"
+grep -q 'Ran 36 tests' "$q/final-metrics.log"
+grep -q '^all 510 0 1' "$q/native.out"
+grep -q '^nodefault 500 0 1' "$q/native.out"
+grep -q '^extended 1 0 0' "$q/native.out"
+grep -q '::folded_source_witness_checks_both_edges_and_discards_speculative_evidence ... ok' "$q/all.log"
+grep -q 'passed=199 failed=0' "$q/cross/result"
+test "$(grep -c 'passed=304 failed=0' "$q/cross/result")" = 2
+grep -q '692160 interface checks' "$q/random.log"
+grep -q '2007040 core checks' "$q/scalars.log"
+grep -q '18564 documents' "$q/oracles.out"
+test "$(git branch --show-current)" = perf/matcher
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$base"
+test "$(git ls-remote origin refs/heads/perf/matcher|cut -f1)" = "$base"
+git merge --ff-only "$tip"
+git push origin perf/matcher
+git ls-remote origin refs/heads/perf/matcher|tee "$T/remote"
+test "$(cut -f1 "$T/remote")" = "$tip"
+echo 'Verified delivery'

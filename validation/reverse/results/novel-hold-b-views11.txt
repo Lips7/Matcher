@@ -1,0 +1,17 @@
+up novel-hold-b +24.35% +79.28% external/it-short-case24/batch_is_match
+up novel-hold-b +29.29% +143.79% external/it-short-case512/batch_is_match
+up novel-hold-b +40.52% +95.10% external/es-short-case24/batch_is_match
+up novel-hold-b +25.07% +71.00% external/pt-short-case128/batch_is_match
+up novel-hold-b +32.17% +92.08% external/es-short-case512/batch_is_match
+up novel-hold-b +31.74% +92.23% external/fr-short-case128/batch_is_match
+up novel-hold-b +34.81% +118.59% external/nl-short-case128/batch_is_match
+
+novel-hold-b                     fix APIs      CPU     wall  low high
+batch                             63   63  +11.80%  +21.30%    0    7
+batch batch_is_match              63   63  +11.80%  +21.30%    0    7
+batch family case128              21   21   +9.51%  +15.75%    0    3
+batch family case24               21   21  +15.69%  +33.46%    0    2
+batch family case512              21   21  +10.29%  +15.53%    0    2
+batch length long                 21   21   +0.40%   -2.45%    0    0
+batch length medium               21   21   +4.79%   +4.88%    0    0
+batch length short                21   21  +32.82%  +74.44%    0    7

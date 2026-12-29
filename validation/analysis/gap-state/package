@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+. /workspace/scratch/tool-env
+sources=(matcher_rs/src/search/{dense,lanes}.rs)
+tests=(matcher_rs/tests/unit/search/{dense,lanes}.rs)
+(
+  cd source
+  rustfmt --check --edition 2024 --config skip_children=true "${sources[@]}" "${tests[@]}"
+)
+make_patch() {
+    for path in "$@"; do
+      printf 'diff --git a/%s b/%s\n' "$path" "$path"
+      diff -u --label "a/$path" --label "b/$path" "base/$path" "source/$path" || test $? -eq 1
+    done
+}
+make_patch "${sources[@]}" > gap12.patch
+make_patch "${tests[@]}" > gap12-tests.patch
+cat gap12.patch gap12-tests.patch > gap12-all.patch
+patch -s -p1 -d base --dry-run < gap12-all.patch
+patch -s -R -p1 -d source --dry-run < gap12-all.patch
+if grep -n -E '^[+].*[[:space:]]$' gap12-all.patch; then exit 1; fi
+wc -lc gap12*.patch
+sha256sum gap12*.patch

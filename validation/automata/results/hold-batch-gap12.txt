@@ -1,0 +1,13 @@
+up hold-batch +12.04% +81.07% external/ro-long-mixed/batch_find_all
+
+hold-batch                       fix APIs      CPU     wall  low high
+batch                             18   72   +1.64%   -1.61%    0    1
+batch batch_find                  18   18   +2.54%   +0.46%    0    0
+batch batch_find_all              18   18   +2.75%   +4.85%    0    1
+batch batch_is_match              18   18   -0.15%   -9.61%    0    0
+batch batch_match_ids             18   18   +1.42%   -1.56%    0    0
+batch family mixed                 9   36   +2.49%   +2.86%    0    1
+batch family mixed-small           9   36   +0.79%   -5.88%    0    0
+batch length long                  6   24   +4.13%   +3.08%    0    1
+batch length medium                6   24   +1.16%   -2.18%    0    0
+batch length short                 6   24   -0.33%   -5.53%    0    0

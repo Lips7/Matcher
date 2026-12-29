@@ -1,0 +1,13 @@
+up unseen-batch +15.60% +54.08% external/ka-short-rank0n192/batch_find_all
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   -1.18%   -2.21%    1    1
+batch batch_find                  45   45   -1.03%   -1.22%    0    0
+batch batch_find_all              45   45   +0.88%   +6.19%    0    1
+batch batch_is_match              45   45   -4.77%  -11.88%    1    0
+batch batch_match_ids             45   45   +0.29%   -1.07%    0    0
+batch family rank0n192            24   96   -0.90%   -2.99%    1    1
+batch family rank512n1024         21   84   -1.50%   -1.31%    0    0
+batch length long                 15   60   -1.96%   -4.74%    1    0
+batch length medium               15   60   -0.95%   -3.49%    0    0
+batch length short                15   60   -0.63%   +1.71%    0    1

@@ -1,0 +1,9 @@
+alias	lib_fresh	profile_fresh	binary_sha256	independent_rebuild
+ax-isolated	False	False	bb41602d391a0b13d0abcb37e55baa349c3693fd6c98177f947258bf34ae98e5	-
+on-columns12	False	False	e56d630c764c9db2e6563ccf70ad252029f08077a1d36cf7a2a1ea3d44cda0bf	-
+on-extended12	False	False	87d1274a888295a804581d4da764b0a611f99637c9e0461588319d1752ee18ac	-
+on-gap12	False	False	aef45923a57573f6e77fbf7bedb5e45351463a20ee8b1ddf873eb7e97b81a228	-
+on-polar12	False	False	4d07cca1c33c1109fa2f2036ab8247499385681cdd04b37231c2a06a593b4b8b	-
+on-segments12	False	False	55e7933c81a2de23ad2e09d392584a416fff7f4c1349284775c0fd5fa203e8d8	-
+on-source12	False	False	64c714a234f4b21f44a2294af7303613f60facd32b7eb36233c1a939ba17f69c	-
+on-views11	False	False	0469aeb386ae56092c7906250a1860fb6d822cc2150ced52f31bd6d96f3be2ac	-

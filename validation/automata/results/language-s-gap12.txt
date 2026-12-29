@@ -1,0 +1,12 @@
+
+language-s                       fix APIs      CPU     wall  low high
+single                            18   72   +0.98%   +0.57%    0    0
+single family rank0n192            9   36   +1.05%   +1.55%    0    0
+single family rank512n1024         9   36   +0.91%   -0.41%    0    0
+single find                       18   18   +0.03%   +1.62%    0    0
+single find_all_into              18   18   +0.45%   -5.79%    0    0
+single is_match                   18   18   +0.44%   -0.23%    0    0
+single length long                 6   24   +1.41%   +1.89%    0    0
+single length medium               6   24   +1.08%   +4.96%    0    0
+single length short                6   24   +0.47%   -4.89%    0    0
+single match_ids_into             18   18   +3.04%   +7.08%    0    0

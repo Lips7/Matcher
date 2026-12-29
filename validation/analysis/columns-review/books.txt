@@ -1,0 +1,7 @@
+panel width remappedSets fittedAsciiSets docs eligible zero bytes accept density oldTransitions oldOverflowLanes newTransitions occupiedSteps totalSteps oldPayload newPayload simdGroups scalarTailStates
+books short 9 5 108 0 0 0 0 0.0000% 0 0 0 0 0 0 0 0 0
+books medium 9 5 108 108 0 43101 8378 19.4381% 50976 0 50976 5199 8496 67024 135174 1686 4218
+books long 9 5 108 108 0 442299 86132 19.4737% 450174 0 459222 47729 76537 689056 1240954 17274 9990
+vocab short 8 9 108 0 0 0 0 0.0000% 0 0 0 0 0 0 0 0 0
+vocab medium 8 9 108 108 102 43101 7 0.0162% 54126 0 54126 7 9021 56 182 0 42
+vocab long 8 9 108 108 71 442299 81 0.0183% 453744 0 467874 84 77979 648 2184 0 504

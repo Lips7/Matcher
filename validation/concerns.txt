@@ -1,0 +1,35 @@
+single all-higher 94 gross higher cost 0.250%
+single CPU 12 gross higher cost 0.022%
+external/nl-long-choices/find +15.45% +36.94% +0.0150%
+external/nl-short-case512/find +13.19% +25.20% +0.0016%
+external/en-long-case128/is_match +19.57% +166.39% +0.0008%
+external/hi-long-head2048/is_match +20.04% +59.20% +0.0008%
+external/sv-long-case512/is_match +14.27% +18.26% +0.0007%
+external/de-long-case512/is_match +15.78% +33.52% +0.0006%
+external/nl-long-case512/is_match +17.03% +78.23% +0.0005%
+external/en-medium-case512/is_match +11.85% -37.01% +0.0005%
+external/es-medium-case512/is_match +12.34% +2.44% +0.0004%
+external/fr-long-case512/is_match +10.20% +6.03% +0.0003%
+external/pt-long-case128/is_match +10.26% +37.91% +0.0003%
+external/nl-long-case128/is_match +12.63% +54.31% +0.0003%
+single CPU-Wall 1 gross higher cost 0.001%
+external/en-long-case128/is_match +19.57% +166.39% +0.0008%
+batch all-higher 70 gross higher cost 0.150%
+batch CPU 12 gross higher cost 0.045%
+external/ja-long-tail2048/batch_match_ids +18.05% -5.94% +0.0199%
+external/ko-long-tail2048/batch_find_all +13.92% +114.53% +0.0188%
+external/en-medium-case512/batch_is_match +20.21% +54.70% +0.0009%
+external/sv-long-case512/batch_is_match +15.05% +386.54% +0.0009%
+external/de-long-case128/batch_is_match +21.03% +26.13% +0.0008%
+external/de-long-case512/batch_is_match +16.33% -17.82% +0.0008%
+external/it-long-case128/batch_is_match +17.07% +114.43% +0.0006%
+external/ro-long-case128/batch_is_match +14.14% +145.41% +0.0006%
+external/en-long-case128/batch_is_match +15.15% +135.90% +0.0004%
+external/en-long-case512/batch_is_match +10.65% +168.64% +0.0004%
+external/sv-long-case128/batch_is_match +12.65% -18.15% +0.0003%
+external/nl-long-case128/batch_is_match +11.98% +83.29% +0.0002%
+batch CPU-Wall 4 gross higher cost 0.021%
+external/ko-long-tail2048/batch_find_all +13.92% +114.53% +0.0188%
+external/sv-long-case512/batch_is_match +15.05% +386.54% +0.0009%
+external/ro-long-case128/batch_is_match +14.14% +145.41% +0.0006%
+external/en-long-case128/batch_is_match +15.15% +135.90% +0.0004%

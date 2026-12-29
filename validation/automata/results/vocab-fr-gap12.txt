@@ -1,0 +1,33 @@
+up vocab-fr +22.32% +103.15% external/vocab-fr-long-r128/batch_is_match
+
+vocab-fr                         fix APIs      CPU     wall  low high
+batch                              9   36   +4.28%   +6.13%    0    1
+batch batch_find                   9    9   +5.09%  +13.68%    0    0
+batch batch_find_all               9    9   +4.73%   +1.85%    0    0
+batch batch_is_match               9    9   +5.93%   +7.70%    0    1
+batch batch_match_ids              9    9   +1.40%   +1.72%    0    0
+batch family long-r128             1    4  +11.76%  +30.41%    0    1
+batch family long-r24              1    4  +10.15%   +8.54%    0    0
+batch family long-r512             1    4   +7.37%  +14.32%    0    0
+batch family medium-r128           1    4   +8.15%   +9.40%    0    0
+batch family medium-r24            1    4   +2.75%  +17.97%    0    0
+batch family medium-r512           1    4   +8.61%   +8.27%    0    0
+batch family short-r128            1    4   +0.97%   -8.97%    0    0
+batch family short-r24             1    4   -4.24%   +6.74%    0    0
+batch family short-r512            1    4   -5.49%  -22.26%    0    0
+batch length fr                    9   36   +4.28%   +6.13%    0    1
+single                             9   36   +5.54%  +15.45%    0    0
+single family long-r128            1    4   +8.62%  +56.83%    0    0
+single family long-r24             1    4  +11.39%  -11.31%    0    0
+single family long-r512            1    4  +11.18%  +11.44%    0    0
+single family medium-r128          1    4   +3.87%  +26.29%    0    0
+single family medium-r24           1    4   +6.29%  +37.93%    0    0
+single family medium-r512          1    4   +5.87%  +12.45%    0    0
+single family short-r128           1    4   +1.38%   -0.56%    0    0
+single family short-r24            1    4   -2.02%   +4.46%    0    0
+single family short-r512           1    4   +4.01%  +15.50%    0    0
+single find                        9    9   +5.15%  +15.58%    0    0
+single find_all_into               9    9   +3.05%  +15.40%    0    0
+single is_match                    9    9  +10.49%  +34.66%    0    0
+single length fr                   9   36   +5.54%  +15.45%    0    0
+single match_ids_into              9    9   +3.62%   -1.11%    0    0

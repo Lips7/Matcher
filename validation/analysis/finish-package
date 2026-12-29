@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;E=$s/ongoing/twelfth;V=$E/package/validation
+cd "$E"
+test -s remote
+bash preseal
+taskset -c 0-4 nice -n4 bash -x seal >seal.log 2>&1|| { tail -14 seal.log;exit 1; }
+tag=archive/matcher-ongoing-12
+cd /workspace/Matcher
+git push origin refs/tags/$tag
+git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}"|tee "$E/tag-remote"
+test "$(git rev-parse "$tag^{}")" = "$(awk 'END{print $1}' "$E/tag-remote")"
+test "$(git rev-parse "$tag")" = "$(awk 'NR==1{print $1}' "$E/tag-remote")"
+tail -n2 "$E/seal.log"

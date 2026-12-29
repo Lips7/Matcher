@@ -1,0 +1,7 @@
+id	type	package	version	architecture	path	sha256	origin
+git	deb	git	1:2.47.3-0+deb13u1	amd64	usr/share/locale/fr/LC_MESSAGES/git.mo	06ed4c87da440d5e66e1a27db533fb2071d8bf91000dad3160d6da17ed093ac3	https://snapshot.debian.org/package/git/1%3A2.47.3-0%2Bdeb13u1/
+gtk	deb	libgtk-3-common	3.24.49-3	all	usr/share/locale/de/LC_MESSAGES/gtk30.mo	f350a66e4faa873899da1a8f0ba62b754bf41c1ccfd4c05123d4127514a351df	https://snapshot.debian.org/package/gtk%2B3.0/3.24.49-3/
+vim	deb	vim-common	2:9.1.1230-2+deb13u2	all	usr/share/vim/vim91/doc/version9.txt	7bc22d67db03428a6c26fdf8ab87f3806f4e27851818b35d12dc7c643e3cb299	https://snapshot.debian.org/package/vim/2%3A9.1.1230-2%2Bdeb13u2/
+pyo	crate	pyo3	0.30.1	any	pyo3-0.30.1.crate	229ca13b8a15bb0d1487b81ab975bfcd97513416499a8312011b6036e42e0de4	https://static.crates.io/crates/pyo3/pyo3-0.30.1.crate
+jni	crate	jni	0.22.5	any	jni-0.22.5.crate	4248e6ad2d64f22d2571c2797765524dd5b54edb4fa77179bdee2130d85baf34	https://static.crates.io/crates/jni/jni-0.22.5.crate
+map	repo	Matcher	0ceb91c3b2b6a9aa4cb87e35876b2c3e97d41e89	any	matcher_rs/process_map/NORMALIZE.txt	213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3	Matcher repository

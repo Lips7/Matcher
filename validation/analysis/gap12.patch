@@ -1,0 +1,147 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..3b2d04d8 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -22,6 +22,7 @@ pub(crate) struct Table<const GENERAL: bool> {
+     // Byte offsets into the root row, or class IDs for blocked rows.
+     classes: [u16; 256],
+     rows: Vec<u32>,
++    // A lower bound on accepting offsets. It need not be a row start.
+     pub(super) first_match: u32,
+     last_row: State,
+     head_scale: u32,
+@@ -81,6 +82,50 @@ fn head_index(size: usize, row: usize, scale: u32) -> usize {
+     (((size - row) as u64 * u64::from(scale)) >> 32) as usize
+ }
+ 
++// A power-of-two boundary allows one comparison on the OR of all lanes.
++// Nonmatching rows stay in place. Only complete DFAs have row offsets in
++// every transition slot, including the transitions inherited from failures.
++fn align_matches(
++    rows: &mut Vec<u32>,
++    deeper: &mut [Range<State>],
++    first: usize,
++    width: usize,
++    budget: usize,
++) -> State {
++    // Sometimes the last nonmatching row already straddles a suitable
++    // cutoff. Comparisons only inspect row starts, never column offsets.
++    let Some(cut) = (first - width + 1).checked_next_power_of_two() else {
++        return first as State;
++    };
++    if cut <= first {
++        return cut as State;
++    }
++    let gap = cut - first;
++    let size = rows.len();
++    let limit = budget.min(super::plan::AUX_DFA_TRANSITION_BYTES) / size_of::<u32>();
++    if size > limit || gap > limit - size || rows.try_reserve_exact(gap).is_err() {
++        return first as State;
++    }
++
++    // The limit bounds every relocated offset and depth endpoint to u32.
++    // Remap targets before moving their rows. A reverse head index uses
++    // the distance from the end, unchanged for every accepting row.
++    for dst in rows.iter_mut() {
++        if *dst >= first as State {
++            *dst += gap as State;
++        }
++    }
++    rows.resize(size + gap, 0);
++    rows.copy_within(first..size, cut);
++    rows[first..cut].fill(0);
++    // The upper bounds tracked the high allocation cursor. No reachable
++    // state lies in the new gap, even for an originally empty interval.
++    for range in deeper {
++        range.end += gap as State;
++    }
++    cut as State
++}
++
+ struct Head {
+     id: u32,
+     // Nonzero only if the trie prefix itself matches, rather than a
+@@ -367,6 +412,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         assert_eq!(lo, hi);
+         // SAFETY: each of the size reserved slots now holds a u32.
+         unsafe { storage.set_len(size) };
++        let first_match = if GENERAL {
++            hi as State
++        } else {
++            align_matches(&mut storage, &mut deeper, hi, width, budget)
++        };
+         let classes = if block == 1 {
+             classes.map(|c| u16::from(c) * size_of::<u32>() as u16)
+         } else {
+@@ -374,11 +424,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         };
+         Some(Self {
+             classes,
+-            last_row: (size - width) as State,
++            last_row: (storage.len() - width) as State,
+             blocks,
+             rows: storage,
+             head_scale,
+-            first_match: hi as u32,
++            first_match,
+             heads: heads.into_boxed_slice(),
+             patterns,
+             tail: tail.into(),
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..c72bd511 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -525,24 +525,50 @@ fn layout<const N: usize>(len: usize, overlap: usize) -> (usize, usize) {
+     (stride, len - (N - 1) * stride)
+ }
+ 
+-#[inline(never)]
++#[inline]
+ fn scan_lanes<const N: usize, const GENERAL: bool, B>(
+     dfa: &Table<GENERAL>,
+     bytes: &[u8],
+     overlap: usize,
+-    mut hit: impl FnMut(&[State; N], usize) -> ControlFlow<B>,
++    hit: impl FnMut(&[State; N], usize) -> ControlFlow<B>,
+ ) -> ControlFlow<B> {
+     debug_assert!(!GENERAL);
++    // Pick the test once for the entire block. Unaligned cutoffs still
++    // need the original individual comparisons.
++    if dfa.first_match.is_power_of_two() {
++        scan_rows::<N, GENERAL, true, B>(dfa, bytes, overlap, hit)
++    } else {
++        scan_rows::<N, GENERAL, false, B>(dfa, bytes, overlap, hit)
++    }
++}
++
++#[inline(never)]
++fn scan_rows<const N: usize, const GENERAL: bool, const MERGE: bool, B>(
++    dfa: &Table<GENERAL>,
++    bytes: &[u8],
++    overlap: usize,
++    mut hit: impl FnMut(&[State; N], usize) -> ControlFlow<B>,
++) -> ControlFlow<B> {
+     let (stride, width) = layout::<N>(bytes.len(), overlap);
+     let lanes: [&[u8]; N] = std::array::from_fn(|i| &bytes[i * stride..][..width]);
+     let mut cursors = [dfa.cursor(); N];
+     #[expect(clippy::needless_range_loop)]
+     for step in 0..width {
+         let mut states = [0; N];
++        let mut merged = 0;
+         let mut matched = false;
+         for i in 0..N {
+             states[i] = cursors[i].advance(lanes[i][step]);
+-            matched |= dfa.is_match(states[i]);
++            if MERGE {
++                merged |= states[i];
++            } else {
++                matched |= dfa.is_match(states[i]);
++            }
++        }
++        // Below a power of two every state has all higher bits clear.
++        // The OR is only a predicate, never an address or an output ID.
++        if MERGE {
++            matched = dfa.is_match(merged);
+         }
+         if matched {
+             hit(&states, step)?;

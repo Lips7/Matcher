@@ -1,0 +1,10 @@
+external/held-vim-raw64/batch_is_match
+external/held-vim-control64/batch_is_match
+external/held-vim-mix16/is_match
+external/held-vim-mix16/batch_is_match
+external/held-vim-mix64/is_match
+external/held-vim-mix128/batch_is_match
+external/held-vim-mix128/is_match
+external/held-vim-control64/is_match
+external/held-vim-mix64/batch_is_match
+external/held-vim-raw64/is_match

@@ -1,0 +1,13 @@
+up unseen-batch +24.04% +87.61% external/uk-long-rank0n192/batch_match_ids
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   +1.71%   +5.30%    0    1
+batch batch_find                  45   45   -0.97%   +0.66%    0    0
+batch batch_find_all              45   45   +4.22%   +8.94%    0    0
+batch batch_is_match              45   45   -0.31%   +2.40%    0    0
+batch batch_match_ids             45   45   +4.04%   +9.49%    0    1
+batch family rank0n192            24   96   +2.88%   +5.67%    0    1
+batch family rank512n1024         21   84   +0.40%   +4.88%    0    0
+batch length long                 15   60   +3.58%   +8.60%    0    1
+batch length medium               15   60   +1.90%   +5.42%    0    0
+batch length short                15   60   -0.29%   +1.98%    0    0

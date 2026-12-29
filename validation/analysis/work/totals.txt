@@ -1,0 +1,138 @@
+panel	cell	event	views11_per_pass	source12_per_pass	delta
+novel-s	external/en-short-case24/is_match	Ir	258752.65	202950.00	-55802.65
+novel-s	external/en-short-case24/is_match	Dr	87782.15	68012.00	-19770.15
+novel-s	external/en-short-case24/is_match	Dw	47209.00	32286.00	-14923.00
+novel-s	external/en-short-case24/is_match	I1mr	0.00	0.00	+0.00
+novel-s	external/en-short-case24/is_match	D1mr	4.00	2.05	-1.95
+novel-s	external/en-short-case24/is_match	D1mw	0.05	0.00	-0.05
+novel-s	external/en-short-case24/is_match	ILmr	0.00	0.00	+0.00
+novel-s	external/en-short-case24/is_match	DLmr	0.00	0.05	+0.05
+novel-s	external/en-short-case24/is_match	DLmw	0.00	0.00	+0.00
+novel-s	external/en-short-case24/is_match	Bc	32691.10	26316.00	-6375.10
+novel-s	external/en-short-case24/is_match	Bcm	2702.10	2409.00	-293.10
+novel-s	external/en-short-case24/is_match	Bi	395.00	395.00	+0.00
+novel-s	external/en-short-case24/is_match	Bim	0.00	0.00	+0.00
+novel-s	external/de-short-case128/is_match	Ir	469554.00	362184.95	-107369.05
+novel-s	external/de-short-case128/is_match	Dr	161757.90	122722.35	-39035.55
+novel-s	external/de-short-case128/is_match	Dw	78829.00	54119.00	-24710.00
+novel-s	external/de-short-case128/is_match	I1mr	0.00	0.00	+0.00
+novel-s	external/de-short-case128/is_match	D1mr	2118.00	1962.15	-155.85
+novel-s	external/de-short-case128/is_match	D1mw	70.00	65.00	-5.00
+novel-s	external/de-short-case128/is_match	ILmr	0.00	0.00	+0.00
+novel-s	external/de-short-case128/is_match	DLmr	0.00	0.10	+0.10
+novel-s	external/de-short-case128/is_match	DLmw	0.00	0.00	+0.00
+novel-s	external/de-short-case128/is_match	Bc	60714.00	48000.30	-12713.70
+novel-s	external/de-short-case128/is_match	Bcm	6528.90	5914.95	-613.95
+novel-s	external/de-short-case128/is_match	Bi	975.00	795.00	-180.00
+novel-s	external/de-short-case128/is_match	Bim	0.00	6.00	+6.00
+novel-hold-s	external/fr-short-case128/is_match	Ir	434762.00	328536.00	-106226.00
+novel-hold-s	external/fr-short-case128/is_match	Dr	148507.90	111382.90	-37125.00
+novel-hold-s	external/fr-short-case128/is_match	Dw	71215.00	48387.00	-22828.00
+novel-hold-s	external/fr-short-case128/is_match	I1mr	0.00	0.00	+0.00
+novel-hold-s	external/fr-short-case128/is_match	D1mr	2131.00	1869.95	-261.05
+novel-hold-s	external/fr-short-case128/is_match	D1mw	57.10	38.05	-19.05
+novel-hold-s	external/fr-short-case128/is_match	ILmr	0.00	0.00	+0.00
+novel-hold-s	external/fr-short-case128/is_match	DLmr	0.00	-0.05	-0.05
+novel-hold-s	external/fr-short-case128/is_match	DLmw	0.00	0.00	+0.00
+novel-hold-s	external/fr-short-case128/is_match	Bc	57287.00	42885.00	-14402.00
+novel-hold-s	external/fr-short-case128/is_match	Bcm	5666.85	5120.95	-545.90
+novel-hold-s	external/fr-short-case128/is_match	Bi	928.00	816.00	-112.00
+novel-hold-s	external/fr-short-case128/is_match	Bim	0.00	0.00	+0.00
+novel-hold-s	external/ro-medium-case24/is_match	Ir	319433.95	266215.00	-53218.95
+novel-hold-s	external/ro-medium-case24/is_match	Dr	105106.35	96306.90	-8799.45
+novel-hold-s	external/ro-medium-case24/is_match	Dw	42740.00	31987.00	-10753.00
+novel-hold-s	external/ro-medium-case24/is_match	I1mr	0.00	0.00	+0.00
+novel-hold-s	external/ro-medium-case24/is_match	D1mr	224.95	459.05	+234.10
+novel-hold-s	external/ro-medium-case24/is_match	D1mw	9.00	17.00	+8.00
+novel-hold-s	external/ro-medium-case24/is_match	ILmr	0.00	0.00	+0.00
+novel-hold-s	external/ro-medium-case24/is_match	DLmr	-0.05	0.05	+0.10
+novel-hold-s	external/ro-medium-case24/is_match	DLmw	0.00	0.00	+0.00
+novel-hold-s	external/ro-medium-case24/is_match	Bc	43322.30	34511.00	-8811.30
+novel-hold-s	external/ro-medium-case24/is_match	Bcm	3677.10	3216.80	-460.30
+novel-hold-s	external/ro-medium-case24/is_match	Bi	689.00	557.00	-132.00
+novel-hold-s	external/ro-medium-case24/is_match	Bim	0.00	24.00	+24.00
+novel-hold-s	external/pt-short-case128/is_match	Ir	385752.60	300236.05	-85516.55
+novel-hold-s	external/pt-short-case128/is_match	Dr	129299.50	99816.45	-29483.05
+novel-hold-s	external/pt-short-case128/is_match	Dw	61826.00	43206.00	-18620.00
+novel-hold-s	external/pt-short-case128/is_match	I1mr	0.00	0.00	+0.00
+novel-hold-s	external/pt-short-case128/is_match	D1mr	2138.05	2096.05	-42.00
+novel-hold-s	external/pt-short-case128/is_match	D1mw	34.05	96.00	+61.95
+novel-hold-s	external/pt-short-case128/is_match	ILmr	0.00	0.00	+0.00
+novel-hold-s	external/pt-short-case128/is_match	DLmr	0.05	0.05	+0.00
+novel-hold-s	external/pt-short-case128/is_match	DLmw	0.00	0.00	+0.00
+novel-hold-s	external/pt-short-case128/is_match	Bc	52001.40	40413.70	-11587.70
+novel-hold-s	external/pt-short-case128/is_match	Bcm	4621.00	4205.70	-415.30
+novel-hold-s	external/pt-short-case128/is_match	Bi	744.00	643.00	-101.00
+novel-hold-s	external/pt-short-case128/is_match	Bim	0.00	2.00	+2.00
+natural-cjk	external/ja-short-tail128/is_match	Ir	250131.30	251146.65	+1015.35
+natural-cjk	external/ja-short-tail128/is_match	Dr	58553.30	58934.05	+380.75
+natural-cjk	external/ja-short-tail128/is_match	Dw	30241.00	30241.00	+0.00
+natural-cjk	external/ja-short-tail128/is_match	I1mr	0.00	0.00	+0.00
+natural-cjk	external/ja-short-tail128/is_match	D1mr	629.95	646.10	+16.15
+natural-cjk	external/ja-short-tail128/is_match	D1mw	4.00	5.00	+1.00
+natural-cjk	external/ja-short-tail128/is_match	ILmr	0.00	0.00	+0.00
+natural-cjk	external/ja-short-tail128/is_match	DLmr	0.00	0.05	+0.05
+natural-cjk	external/ja-short-tail128/is_match	DLmw	0.00	0.00	+0.00
+natural-cjk	external/ja-short-tail128/is_match	Bc	37523.20	37777.10	+253.90
+natural-cjk	external/ja-short-tail128/is_match	Bcm	1317.10	1302.85	-14.25
+natural-cjk	external/ja-short-tail128/is_match	Bi	400.00	400.00	+0.00
+natural-cjk	external/ja-short-tail128/is_match	Bim	0.00	0.00	+0.00
+books-es	external/books-es-short-r128/is_match	Ir	108082.10	88876.00	-19206.10
+books-es	external/books-es-short-r128/is_match	Dr	38871.15	29487.00	-9384.15
+books-es	external/books-es-short-r128/is_match	Dw	16833.05	12695.00	-4138.05
+books-es	external/books-es-short-r128/is_match	I1mr	0.00	0.00	+0.00
+books-es	external/books-es-short-r128/is_match	D1mr	54.95	22.00	-32.95
+books-es	external/books-es-short-r128/is_match	D1mw	4.00	0.00	-4.00
+books-es	external/books-es-short-r128/is_match	ILmr	0.00	0.00	+0.00
+books-es	external/books-es-short-r128/is_match	DLmr	-0.05	0.00	+0.05
+books-es	external/books-es-short-r128/is_match	DLmw	0.00	0.00	+0.00
+books-es	external/books-es-short-r128/is_match	Bc	15421.80	13245.00	-2176.80
+books-es	external/books-es-short-r128/is_match	Bcm	1424.45	1425.00	+0.55
+books-es	external/books-es-short-r128/is_match	Bi	221.00	216.00	-5.00
+books-es	external/books-es-short-r128/is_match	Bim	0.00	0.00	+0.00
+vocab-es	external/vocab-es-short-r128/is_match	Ir	18766.20	16243.50	-2522.70
+vocab-es	external/vocab-es-short-r128/is_match	Dr	6509.60	5747.05	-762.55
+vocab-es	external/vocab-es-short-r128/is_match	Dw	2830.00	1944.00	-886.00
+vocab-es	external/vocab-es-short-r128/is_match	I1mr	0.00	0.00	+0.00
+vocab-es	external/vocab-es-short-r128/is_match	D1mr	0.05	0.00	-0.05
+vocab-es	external/vocab-es-short-r128/is_match	D1mw	0.00	0.00	+0.00
+vocab-es	external/vocab-es-short-r128/is_match	ILmr	0.00	0.00	+0.00
+vocab-es	external/vocab-es-short-r128/is_match	DLmr	0.05	0.00	-0.05
+vocab-es	external/vocab-es-short-r128/is_match	DLmw	0.00	0.00	+0.00
+vocab-es	external/vocab-es-short-r128/is_match	Bc	2107.75	2012.10	-95.65
+vocab-es	external/vocab-es-short-r128/is_match	Bcm	72.70	73.10	+0.40
+vocab-es	external/vocab-es-short-r128/is_match	Bi	35.00	35.00	+0.00
+vocab-es	external/vocab-es-short-r128/is_match	Bim	0.00	0.00	+0.00
+proofs_equal=8 all_cells_reps=10,30
+proof	books-es	external/books-es-short-r128/is_match	on-source12	10	12 3a2ec361fceea4ae
+proof	books-es	external/books-es-short-r128/is_match	on-source12	30	12 3a2ec361fceea4ae
+proof	books-es	external/books-es-short-r128/is_match	on-views11	10	12 3a2ec361fceea4ae
+proof	books-es	external/books-es-short-r128/is_match	on-views11	30	12 3a2ec361fceea4ae
+proof	natural-cjk	external/ja-short-tail128/is_match	on-source12	10	127 6184819ad4f8071d
+proof	natural-cjk	external/ja-short-tail128/is_match	on-source12	30	127 6184819ad4f8071d
+proof	natural-cjk	external/ja-short-tail128/is_match	on-views11	10	127 6184819ad4f8071d
+proof	natural-cjk	external/ja-short-tail128/is_match	on-views11	30	127 6184819ad4f8071d
+proof	novel-hold-s	external/fr-short-case128/is_match	on-source12	10	127 e3115fd4641bff32
+proof	novel-hold-s	external/fr-short-case128/is_match	on-source12	30	127 e3115fd4641bff32
+proof	novel-hold-s	external/fr-short-case128/is_match	on-views11	10	127 e3115fd4641bff32
+proof	novel-hold-s	external/fr-short-case128/is_match	on-views11	30	127 e3115fd4641bff32
+proof	novel-hold-s	external/pt-short-case128/is_match	on-source12	10	127 20803531d4d4ffca
+proof	novel-hold-s	external/pt-short-case128/is_match	on-source12	30	127 20803531d4d4ffca
+proof	novel-hold-s	external/pt-short-case128/is_match	on-views11	10	127 20803531d4d4ffca
+proof	novel-hold-s	external/pt-short-case128/is_match	on-views11	30	127 20803531d4d4ffca
+proof	novel-hold-s	external/ro-medium-case24/is_match	on-source12	10	75 de093ef09c785ed0
+proof	novel-hold-s	external/ro-medium-case24/is_match	on-source12	30	75 de093ef09c785ed0
+proof	novel-hold-s	external/ro-medium-case24/is_match	on-views11	10	75 de093ef09c785ed0
+proof	novel-hold-s	external/ro-medium-case24/is_match	on-views11	30	75 de093ef09c785ed0
+proof	novel-s	external/de-short-case128/is_match	on-source12	10	127 9925830f14705551
+proof	novel-s	external/de-short-case128/is_match	on-source12	30	127 9925830f14705551
+proof	novel-s	external/de-short-case128/is_match	on-views11	10	127 9925830f14705551
+proof	novel-s	external/de-short-case128/is_match	on-views11	30	127 9925830f14705551
+proof	novel-s	external/en-short-case24/is_match	on-source12	10	127 139cb5c114d804d4
+proof	novel-s	external/en-short-case24/is_match	on-source12	30	127 139cb5c114d804d4
+proof	novel-s	external/en-short-case24/is_match	on-views11	10	127 139cb5c114d804d4
+proof	novel-s	external/en-short-case24/is_match	on-views11	30	127 139cb5c114d804d4
+proof	vocab-es	external/vocab-es-short-r128/is_match	on-source12	10	12 ec6f40cb8f642921
+proof	vocab-es	external/vocab-es-short-r128/is_match	on-source12	30	12 ec6f40cb8f642921
+proof	vocab-es	external/vocab-es-short-r128/is_match	on-views11	10	12 ec6f40cb8f642921
+proof	vocab-es	external/vocab-es-short-r128/is_match	on-views11	30	12 ec6f40cb8f642921

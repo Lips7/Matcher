@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+: >source12.patch
+: >source12-tests.patch
+for file in src/compiler/group.rs src/compiler/mod.rs src/query/position.rs tests/unit/query/evaluate.rs; do
+  patch=source12.patch
+  if [[ "$file" == tests/* ]]; then patch=source12-tests.patch; fi
+  git diff --no-index -- "base/matcher_rs/$file" "trial/matcher_rs/$file" |sed 's@a/base/@a/@;s@b/trial/@b/@' >>"$patch"
+done
+cat source12.patch source12-tests.patch >source12-all.patch
+(cd base && git apply --check --whitespace=error ../source12-all.patch)
+(cd trial && git apply --reverse --check ../source12-all.patch)

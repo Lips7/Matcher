@@ -1,0 +1,12 @@
+
+language-b                       fix APIs      CPU     wall  low high
+batch                             18   72   +0.58%   +3.98%    0    0
+batch batch_find                  18   18   +0.01%   -6.30%    0    0
+batch batch_find_all              18   18   -0.32%   +7.14%    0    0
+batch batch_is_match              18   18   +0.82%  +12.09%    0    0
+batch batch_match_ids             18   18   +1.84%   +3.89%    0    0
+batch family rank0n192             9   36   -0.31%   +2.98%    0    0
+batch family rank512n1024          9   36   +1.48%   +4.99%    0    0
+batch length long                  6   24   +0.95%   +2.11%    0    0
+batch length medium                6   24   -0.99%   +3.38%    0    0
+batch length short                 6   24   +1.81%   +6.52%    0    0

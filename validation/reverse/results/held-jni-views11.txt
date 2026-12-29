@@ -1,0 +1,18 @@
+
+held-jni                         fix APIs      CPU     wall  low high
+batch                              5    5   +1.29%   +4.17%    0    0
+batch batch_is_match               5    5   +1.29%   +4.17%    0    0
+batch family control64             1    1   -1.52%  +10.94%    0    0
+batch family mix128                1    1   +2.23%  -14.30%    0    0
+batch family mix16                 1    1   +2.84%  +15.26%    0    0
+batch family mix64                 1    1   +0.12%   +9.29%    0    0
+batch family raw64                 1    1   +2.86%   +2.44%    0    0
+batch length jni                   5    5   +1.29%   +4.17%    0    0
+single                             5    5   -1.37%   -3.65%    0    0
+single family control64            1    1   +0.84%   -0.23%    0    0
+single family mix128               1    1   -1.13%  -14.93%    0    0
+single family mix16                1    1   +5.12%   -8.43%    0    0
+single family mix64                1    1   -0.08%   -2.62%    0    0
+single family raw64                1    1  -10.90%   +9.73%    0    0
+single is_match                    5    5   -1.37%   -3.65%    0    0
+single length jni                  5    5   -1.37%   -3.65%    0    0

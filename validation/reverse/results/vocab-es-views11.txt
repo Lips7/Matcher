@@ -1,0 +1,26 @@
+
+vocab-es                         fix APIs      CPU     wall  low high
+batch                              9    9   +3.53%   +8.92%    0    0
+batch batch_is_match               9    9   +3.53%   +8.92%    0    0
+batch family long-r128             1    1   +2.33%   -5.28%    0    0
+batch family long-r24              1    1   +4.39%  +40.26%    0    0
+batch family long-r512             1    1   +1.30%  +13.53%    0    0
+batch family medium-r128           1    1   +0.08%  -20.45%    0    0
+batch family medium-r24            1    1   -4.88%  -32.64%    0    0
+batch family medium-r512           1    1   -0.21%  -18.95%    0    0
+batch family short-r128            1    1  +15.58%  +96.17%    0    0
+batch family short-r24             1    1   -0.16%   +5.49%    0    0
+batch family short-r512            1    1  +15.18%  +59.18%    0    0
+batch length es                    9    9   +3.53%   +8.92%    0    0
+single                             9    9   +3.86%   +1.91%    0    0
+single family long-r128            1    1   -7.08%  -31.33%    0    0
+single family long-r24             1    1   +1.31%  +12.48%    0    0
+single family long-r512            1    1  +10.46%  +11.01%    0    0
+single family medium-r128          1    1   +1.37%  +16.62%    0    0
+single family medium-r24           1    1   -2.00%  +44.04%    0    0
+single family medium-r512          1    1   +5.34%  -11.72%    0    0
+single family short-r128           1    1  +13.41%   +2.65%    0    0
+single family short-r24            1    1   +2.23%   -8.94%    0    0
+single family short-r512           1    1  +11.43%   -0.21%    0    0
+single is_match                    9    9   +3.86%   +1.91%    0    0
+single length es                   9    9   +3.86%   +1.91%    0    0

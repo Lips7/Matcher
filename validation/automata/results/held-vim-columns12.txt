@@ -1,0 +1,25 @@
+up held-vim +6.51% +60.31% external/held-vim-mix128/match_ids_into
+
+held-vim                         fix APIs      CPU     wall  low high
+batch                              5   20   -0.57%   +7.14%    0    0
+batch batch_find                   5    5   -0.64%  +16.10%    0    0
+batch batch_find_all               5    5   -3.25%   -3.72%    0    0
+batch batch_is_match               5    5   -2.20%   -7.53%    0    0
+batch batch_match_ids              5    5   +3.97%  +27.45%    0    0
+batch family control64             1    4   -2.85%   -3.41%    0    0
+batch family mix128                1    4   -0.24%   +8.32%    0    0
+batch family mix16                 1    4   -1.32%  +24.46%    0    0
+batch family mix64                 1    4   -0.67%   +2.59%    0    0
+batch family raw64                 1    4   +2.31%   +5.65%    0    0
+batch length vim                   5   20   -0.57%   +7.14%    0    0
+single                             5   20   +0.42%   +4.21%    0    1
+single family control64            1    4   +3.83%  +16.76%    0    0
+single family mix128               1    4   +0.90%  +24.45%    0    1
+single family mix16                1    4   -1.10%  -12.34%    0    0
+single family mix64                1    4   -1.03%   +5.73%    0    0
+single family raw64                1    4   -0.42%   -8.74%    0    0
+single find                        5    5   +1.41%   +2.58%    0    0
+single find_all_into               5    5   -1.05%   -0.47%    0    0
+single is_match                    5    5   -2.18%   +9.86%    0    0
+single length vim                  5   20   +0.42%   +4.21%    0    1
+single match_ids_into              5    5   +3.60%   +5.14%    0    1

@@ -1,0 +1,69 @@
+up builtin-batch +42.32% +54.49% batch/ascii-long-early-512/batch_is_match
+up builtin-batch +10.83% +10.79% batch/ascii-long-early-32/batch_match_ids
+up builtin-batch +20.29% +20.32% batch/ascii-balanced-512/batch_is_match
+up builtin-batch +39.61% +40.04% batch/ascii-dense-512/batch_is_match
+up builtin-batch +8.32% +7.99% batch/ascii-boundary-32/batch_find
+up builtin-batch +9.91% +10.31% batch/ascii-grouped-32/batch_match_ids
+up builtin-batch +18.46% +18.70% batch/ascii-long-early-32/batch_find_all
+up builtin-batch +16.30% +16.74% batch/ascii-long-early-512/batch_find_all
+up builtin-batch +8.73% +8.91% batch/ascii-outlier-512/batch_find_all
+up builtin-batch +11.35% +11.45% batch/ascii-varied-512/batch_match_ids
+up builtin-batch +7.37% +7.42% batch/ascii-grouped-32/batch_find_all
+up builtin-batch +15.15% +15.03% batch/ascii-long-early-512/batch_match_ids
+up builtin-batch +16.88% +16.77% batch/ascii-outlier-32/batch_is_match
+up builtin-batch +14.47% +14.59% batch/ascii-boundary-32/batch_is_match
+up builtin-batch +17.25% +17.32% batch/ascii-long-miss-32/batch_match_ids
+up builtin-batch +31.13% +31.10% batch/ascii-long-early-32/batch_is_match
+up builtin-batch +9.32% +9.54% batch/ascii-boundary-512/batch_is_match
+up builtin-batch +26.03% +26.01% batch/ascii-balanced-32/batch_find
+up builtin-batch +11.21% +11.18% batch/long-early-hit-32/batch_is_match
+up builtin-batch +11.56% +9.80% batch/short-miss-512/batch_is_match
+up builtin-batch +15.33% +15.21% batch/ascii-outlier-32/batch_find_all
+up builtin-batch +24.09% +24.08% batch/ascii-balanced-512/batch_find
+up builtin-batch +21.19% +19.67% batch/ascii-boundary-512/batch_match_ids
+up builtin-batch +14.13% +14.10% batch/ascii-balanced-32/batch_is_match
+up builtin-batch +16.39% +17.96% batch/ascii-outlier-512/batch_is_match
+
+builtin-batch                    fix APIs      CPU     wall  low high
+batch                             36  144   +3.92%   +4.07%    3   25
+batch batch_find                  36   36   +2.20%   +2.62%    0    3
+batch batch_find_all              36   36   +2.30%   +2.49%    2    5
+batch batch_is_match              36   36   +7.48%   +7.94%    0   11
+batch batch_match_ids             36   36   +3.80%   +3.32%    1    6
+batch suite batch                 36  144   +3.92%   +4.07%    3   25
+up builtin-corpus-dev +10.84% +10.86% corpus-dev/en-long-literal-4096/batch_match_ids
+up builtin-corpus-dev +8.29% +8.41% corpus-dev/en-long-literal-1024/batch_is_match
+up builtin-corpus-dev +20.50% +20.63% corpus-dev/en-long-literal-32768/batch_is_match
+up builtin-corpus-dev +15.67% +15.55% corpus-dev/en-long-literal-16384/batch_find_all
+up builtin-corpus-dev +23.35% +23.07% corpus-dev/en-long-literal-1024/batch_find_all
+up builtin-corpus-dev +9.94% +10.00% corpus-dev/en-long-literal-32768/batch_find
+up builtin-corpus-dev +15.70% +15.87% corpus-dev/en-long-literal-4096/batch_find
+up builtin-corpus-dev +17.64% +17.69% corpus-dev/en-long-literal-32768/batch_match_ids
+
+builtin-corpus-dev               fix APIs      CPU     wall  low high
+batch                             15   60   +2.68%   +2.82%    1    8
+batch batch_find                  15   15   +2.07%   +1.79%    1    2
+batch batch_find_all              15   15   +3.20%   +3.00%    0    2
+batch batch_is_match              15   15   +1.99%   +2.99%    0    2
+batch batch_match_ids             15   15   +3.45%   +3.50%    0    2
+batch suite corpus-dev            15   60   +2.68%   +2.82%    1    8
+up builtin-varied +10.53% +10.49% varied/mixed-literal-2048/batch_find
+up builtin-varied +13.58% +13.89% varied/ascii-literal-2048/batch_find
+up builtin-varied +24.39% +24.28% varied/han-literal-32/batch_find
+up builtin-varied +15.37% +15.14% varied/mixed-literal-32/batch_match_ids
+up builtin-varied +12.28% +12.28% varied/han-literal-32/batch_match_ids
+up builtin-varied +26.19% +26.26% varied/ascii-literal-32/batch_find
+up builtin-varied +30.34% +30.36% varied/mixed-literal-32/batch_find
+up builtin-varied +13.21% +13.44% varied/ascii-literal-2048/batch_is_match
+up builtin-varied +13.18% +13.24% varied/ascii-fold-2048/batch_match_ids
+up builtin-varied +30.67% +30.76% varied/ascii-compound-2048/batch_is_match
+up builtin-varied +11.62% +11.88% varied/ascii-compound-2048/batch_match_ids
+up builtin-varied +9.22% +9.09% varied/ascii-literal-2048/batch_match_ids
+
+builtin-varied                   fix APIs      CPU     wall  low high
+batch                             12   48   +5.65%   +5.44%    0   12
+batch batch_find                  12   12   +8.37%   +8.47%    0    5
+batch batch_find_all              12   12   +2.24%   +2.23%    0    0
+batch batch_is_match              12   12   +5.93%   +6.11%    0    2
+batch batch_match_ids             12   12   +6.14%   +5.06%    0    5
+batch suite varied                12   48   +5.65%   +5.44%    0   12

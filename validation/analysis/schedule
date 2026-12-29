@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;P=$s/ongoing/main;N=$s/ongoing/eleventh;R=$s/ongoing/twelfth
+cd "$R"
+(
+ cd batch-gap
+ until test -e "$N/density/all.done" && test -e "$N/scanner/all.done";do sleep 12;done
+ nice -n4 python3 -B kit.py run --cpus 0,1,2,3,4 --pairs 2 --blocks 4 --ms 3 --out runs >../gap.log 2>&1
+ python3 -B kit.py report --out runs >>../gap.log
+ touch ../gap.done
+) &
+(
+ until grep -qs 'Finished' "$P/source12.log" && grep -qs 'Finished' "$P/segments12.log";do
+  if grep -qs '^error' "$P/source12.log" "$P/segments12.log";then exit 1;fi
+  sleep 12
+ done
+ bash contracts/run >contracts.log 2>&1
+ test -e contracts/all.done
+) &
+wait
+test -e gap.done;test -e contracts/all.done

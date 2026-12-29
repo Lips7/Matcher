@@ -1,0 +1,161 @@
+family mode fixtures calls CPU wall unitCPU replayCPU AA-lo AA-hi sameCPU-lo sameCPU-hi
+Greek+Rus tail128      single        2    4  -3.86%  -2.98%  -3.16%  -3.16%   0   0   3   0
+Greek+Rus tail128      batch         2    4  +4.11% +24.82%  +3.13%  +3.13%   0   0   1   1
+Greek+Rus head128      single        2    4  +4.53%  -7.17%  +3.47%  +3.47%   0   0   0   3
+Greek+Rus head128      batch         2    4  -1.97%  +6.44%  -2.59%  -2.59%   0   0   0   0
+Greek+Rus head512      single        2    4  -1.03% -11.42%  -0.99%  -0.99%   0   0   1   2
+Greek+Rus head512      batch         2    4  +0.61%  -6.16%  +0.60%  +0.60%   0   0   2   1
+Ko long tail512        single        1    2  +7.90% +31.11%  +8.16%  +8.16%   0   0   0   2
+Ko long tail512        batch         1    2  -8.77% -22.40%  -8.84%  -8.84%   0   0   1   0
+Ko long tail2048       single        1    2  -6.13% -18.69%  -6.06%  -6.06%   0   0   2   0
+Ko long tail2048       batch         1    2  -4.73% -10.98%  -4.87%  -4.87%   0   0   1   0
+Ko long head2048       single        1    2  -0.56% -18.23%  -0.62%  -0.62%   0   0   0   0
+Ko long head2048       batch         1    2  +4.93%  +3.81%  +4.91%  +4.91%   0   0   0   1
+Greek long tail2048    single        1    2  -5.61%  -3.46%  -5.77%  -5.77%   0   0   1   1
+Greek long tail2048    batch         1    2  +3.91% +19.15%  +4.05%  +4.05%   0   0   0   0
+Sparse long old        single        4    8  -1.64%  +0.09%  -2.81%  -2.83%   0   0   5   2
+Sparse long old        batch         4    8  -1.48%  +1.85%  -2.28%  -1.99%   0   0   3   1
+JNI+PyO3 mix128        single        2    4  -0.61% -20.48%  -0.66%  +0.41%   0   0   1   1
+JNI+PyO3 mix128        batch         2    4  -3.49% +20.28%  -3.45%  -3.58%   0   0   2   0
+long localized         single        6   12  -2.25%  -3.97%  -1.90%  -1.91%   0   0   8   1
+long localized         batch         6   12  -3.55%  +9.12%  -3.08%  -3.16%   0   0   7   1
+long exceptions        single        6   12  -0.09%  -7.76%  +0.42%  +1.11%   0   0   3   1
+long exceptions        batch         6   12  +0.23% -12.36%  +0.15%  +0.45%   0   0   3   3
+long choices           single        6   12  +1.63%  +6.01%  +2.62%  +3.43%   0   0   2   4
+long choices           batch         6   12  -1.51%  -2.33%  -1.67%  -2.05%   0   0   7   3
+long case24            single       11   22  -7.61%  -2.22%  -6.52%  -6.05%   0   0  19   1
+long case24            batch        11   22  -9.67% -21.13%  -9.74%  -9.67%   2   0  18   0
+long case128           single       11   22  -8.47% -12.51%  -9.12%  -8.78%   3   0  17   1
+long case128           batch        11   22  -9.31% -13.50% -10.40% -10.12%   2   0  18   2
+long case512           single       11   22  -6.97% -14.89%  -8.67%  -8.54%   0   0  18   1
+long case512           batch        11   22  -7.01%  -5.62%  -7.27%  -6.84%   0   0  17   0
+cases                  single       99  198  -3.48%  -4.01%  -7.94%  -6.62%   3   0 105  31
+cases                  batch        99  198  -3.24%  -3.83%  -7.63%  -5.72%   4   1  93  34
+cases                  singleEarly  99  198  -0.74%  -3.79%  -3.16%  -2.40%   0   1  69  43
+cases                  batchEarly   99  198  -0.23%  +0.81%  -2.36%  -1.55%   1   1  66  50
+cases short            single       33   66  +2.24%  +4.68%  +1.71%  +1.59%   0   0   9  23
+cases short            batch        33   66  +0.43%  +6.03%  +0.50%  +0.43%   0   1  16  19
+cases medium           single       33   66  -4.74%  -6.09%  -5.08%  -5.08%   0   0  42   5
+cases medium           batch        33   66  -1.23%  -2.86%  -1.71%  -1.71%   0   0  24  13
+cases long             single       33   66  -7.68% -10.04%  -8.49%  -8.25%   3   0  54   3
+cases long             batch        33   66  -8.67% -13.65%  -8.56%  -8.26%   4   0  53   2
+ordinary               single       72  144  +0.56%  +0.28%  +0.66%  +1.13%   0   0  39  42
+ordinary               batch        72  144  +0.48%  +1.42%  -1.11%  -0.40%   0   1  45  52
+ordinary               singleEarly  72  144  -0.70%  +0.69%  -0.65%  -0.76%   0   1  51  25
+ordinary               batchEarly   72  144  -0.91%  -2.05%  -1.15%  -1.09%   0   0  45  29
+ordinary short         single       24   48  +0.79%  -0.14%  +0.70%  +0.70%   0   0   8  15
+ordinary short         batch        24   48  +1.13%  +1.99%  +1.15%  +1.15%   0   1   9  18
+ordinary medium        single       24   48  +1.45%  +4.16%  +0.91%  +0.91%   0   0  14  18
+ordinary medium        batch        24   48  +1.95%  +2.69%  +2.18%  +2.18%   0   0  14  23
+ordinary long          single       24   48  -0.55%  -3.04%  +0.64%  +1.25%   0   0  17   9
+ordinary long          batch        24   48  -1.59%  -0.40%  -1.44%  -1.51%   0   0  22  11
+natural                single      144  288  +0.33%  -0.26%  -2.20%  -1.48%   7   6  95 100
+natural                batch       144  288  +0.21%  -0.31%  -0.83%  -0.35%   6   8  95  92
+natural                singleEarly 144  288  -0.54%  -0.98%  -1.09%  -0.09%   5   2 113  88
+natural                batchEarly  144  288  -1.08%  -1.36%  -2.39%  -1.42%   5   4 115  77
+natural short          single       48   96  +2.94%  +3.28%  +2.65%  +2.17%   2   3  27  45
+natural short          batch        48   96  +2.42%  +3.67%  +1.26%  +0.81%   0   4  30  41
+natural medium         single       48   96  +1.50%  +1.85%  +0.62%  +0.62%   2   3  22  40
+natural medium         batch        48   96  +1.15%  -1.50%  +0.69%  +0.69%   2   3  28  34
+natural long           single       48   96  -3.35%  -5.68%  -2.50%  -2.36%   3   0  46  15
+natural long           batch        48   96  -2.87%  -2.98%  -1.00%  -0.75%   4   1  37  17
+held                   single       25   50  -1.11%  -5.67%  -1.48%  +0.05%   1   1  16   8
+held                   batch        25   50  -0.59%  +8.05%  -4.08%  -1.93%   1   0  19  15
+held                   singleEarly  25   50  -1.14%  -2.21%  -6.81%  -1.67%   1   0  14   9
+held                   batchEarly   25   50  -0.73%  +1.34%  -1.70%  -1.58%   0   0  17   9
+books                  single       27   54  -4.09%  -7.94%  -7.12%  -7.12%   2   0  36   2
+books                  batch        27   54  -4.72%  -7.08%  -7.52%  -7.52%   1   0  36   3
+books                  singleEarly  27   54  -2.46%  -3.70%  -7.96%  -7.96%   3   0  24   8
+books                  batchEarly   27   54  -2.41%  -1.24%  -9.06%  -9.06%   2   0  21  13
+books short            single        9   18  -2.10%  -1.89%  -2.09%  -2.09%   0   0  10   1
+books short            batch         9   18  -2.20% -12.89%  -2.08%  -2.08%   0   0   8   2
+books medium           single        9   18  -4.02% -14.36%  -4.57%  -4.57%   1   0  12   0
+books medium           batch         9   18  -5.28%  -3.30%  -6.17%  -6.17%   1   0  14   1
+books long             single        9   18  -6.11%  -7.13%  -7.46%  -7.46%   1   0  14   1
+books long             batch         9   18  -6.62%  -4.77%  -7.73%  -7.73%   0   0  14   0
+rare books             single       27   54  -6.33%  -7.24%  -6.89%  -6.89%   1   0  35   6
+rare books             batch        27   54  -6.43%  -6.83%  -7.19%  -7.19%   1   0  36   8
+rare books             singleEarly  27   54  -1.29%  +8.56%  +4.41%  +4.41%   0   0  27  16
+rare books             batchEarly   27   54  -0.91%  +1.23%  +4.44%  +4.44%   0   0  24  22
+rare books short       single        9   18  +0.57% +13.27%  +0.55%  +0.55%   0   0   3   6
+rare books short       batch         9   18  +0.68% +12.60%  +0.59%  +0.59%   0   0   3   7
+rare books medium      single        9   18 -12.17% -22.78% -12.01% -12.01%   1   0  18   0
+rare books medium      batch         9   18 -12.54% -24.31% -12.09% -12.09%   1   0  17   0
+rare books long        single        9   18  -6.94%  -8.76%  -6.59%  -6.59%   0   0  14   0
+rare books long        batch         9   18  -6.97%  -5.08%  -6.89%  -6.89%   0   0  16   1
+extra langs            single       18   36  +1.52%  +8.64%  +0.93%  +0.98%   0   0   7  15
+extra langs            batch        18   36  +0.75%  +5.51%  +1.31%  +0.67%   0   0   5  12
+extra langs            singleEarly  18   36  -0.45%  -2.11%  -2.31%  -2.42%   0   0   6   9
+extra langs            batchEarly   18   36  +0.42%  +2.48%  +0.22%  +0.27%   0   0  11  12
+extra langs short      single        6   12  +2.34% +11.20%  +2.33%  +2.42%   0   0   0   5
+extra langs short      batch         6   12  +2.12% +12.16%  +1.64%  +1.76%   0   0   1   5
+extra langs medium     single        6   12  +0.86%  +2.78%  +0.62%  +0.62%   0   0   4   5
+extra langs medium     batch         6   12  -1.87%  +8.91%  -1.52%  -1.52%   0   0   4   3
+extra langs long       single        6   12  +1.37% +12.18%  +0.95%  +1.08%   0   0   3   5
+extra langs long       batch         6   12  +2.06%  -3.86%  +1.62%  +1.59%   0   0   0   4
+unseen                 single       45   90  +1.13%  +5.07%  +2.08%  +1.82%   0   0  13  35
+unseen                 batch        45   90  +0.59%  +2.50%  +0.56%  +0.67%   0   1  19  37
+unseen                 singleEarly  45   90  -3.11%  -5.98%  -2.92%  -3.37%   0   0  58  10
+unseen                 batchEarly   45   90  -2.92%  -6.70%  -2.78%  -2.91%   1   0  49  12
+unseen short           single       15   30  +2.30%  +0.85%  +2.59%  +2.60%   0   0   3  19
+unseen short           batch        15   30  +1.17%  +8.59%  +1.29%  +0.98%   0   1   3  15
+unseen medium          single       15   30  -0.24%  +7.16%  -0.00%  +0.02%   0   0   7   6
+unseen medium          batch        15   30  +0.09%  -4.25%  +0.77%  +0.87%   0   0   7  10
+unseen long            single       15   30  +1.35%  +7.34%  +2.34%  +2.61%   0   0   3  10
+unseen long            batch        15   30  +0.50%  +3.57%  +0.51%  +0.53%   0   0   9  12
+fresh                  single       18   36  +0.53%  -6.03%  -1.76%  -1.25%   0   0   7  10
+fresh                  batch        18   36  +0.32%  -1.68%  +2.37%  +1.66%   0   1  13   7
+fresh                  singleEarly  18   36  -0.25%  +0.14%  +3.98%  +2.22%   1   0   9  14
+fresh                  batchEarly   18   36  -1.04%  +1.07%  +0.82%  +0.35%   0   0  11   4
+confirm                single       18   36  +0.47%  +3.19%  +0.66%  -0.05%   0   0  10  17
+confirm                batch        18   36  +1.02%  +6.84%  +2.08%  +1.21%   1   0   8  13
+confirm                singleEarly  18   36  +0.14%  -1.49%  -0.28%  -0.47%   0   0  11  13
+confirm                batchEarly   18   36  +0.21%  +1.35%  -0.22%  +0.32%   0   0   9  12
+hold                   single       18   36  -0.33%  -3.02%  -0.68%  -0.41%   0   0  12   8
+hold                   batch        18   36  -0.07%  +1.60%  +0.44%  +0.21%   0   0  10   9
+hold                   singleEarly  18   36  -1.19%  +1.86%  -1.01%  -1.46%   0   0  10   7
+hold                   batchEarly   18   36  -1.39%  +2.18%  -2.04%  -2.04%   0   0  14   5
+balanced full          single      387  774  -0.58%  -0.99%  -3.99%  -3.25%  10   6 275 223
+balanced full          batch       387  774  -0.58%  -0.30%  -3.27%  -2.39%  11  11 269 219
+balanced full          singleEarly 387  774  -0.60%  -1.30%  -1.35%  -1.10%   6   4 269 199
+balanced full          batchEarly  387  774  -0.72%  -0.36%  -1.71%  -1.20%   6   5 271 189
+no case variety        single      288  576  +0.44%  +0.07%  -1.28%  -0.76%   7   6 170 192
+no case variety        batch       288  576  +0.35%  +0.94%  -0.42%  -0.12%   7  10 176 185
+no case variety        singleEarly 288  576  -0.55%  -0.42%  -0.81%  -0.47%   6   3 200 156
+no case variety        batchEarly  288  576  -0.88%  -0.76%  -1.52%  -1.04%   5   4 205 139
+no short               single      258  516  -1.84%  -2.96%  -4.07%  -3.57%   8   3 223 120
+no short               batch       258  516  -1.56%  -2.54%  -3.32%  -2.60%  11   5 205 124
+no short               singleEarly 258  516  -1.61%  -3.39%  -1.53%  -1.68%   3   2 210 109
+no short               batchEarly  258  516  -1.25%  -0.77%  -1.80%  -1.40%   6   3 202 109
+no case or short       single      192  384  -0.29%  -1.13%  -1.33%  -0.90%   5   3 127 112
+no case or short       batch       192  384  -0.33%  -0.44%  -0.44%  -0.18%   7   5 128 109
+no case or short       singleEarly 192  384  -1.60%  -2.50%  -0.89%  -0.72%   3   1 158  84
+no case or short       batchEarly  192  384  -1.43%  -1.28%  -1.57%  -1.15%   5   2 149  81
+nonDfa control         single      123  246  -0.30%  -0.43%  -2.15%  -1.50%   7   5  87  75
+nonDfa control         batch       123  246  -0.13%  +0.47%  -1.00%  -0.47%   5   6  84  77
+nonDfa control         singleEarly 123  246  -1.74%  -3.48%  -4.25%  -2.62%   5   2 110  61
+nonDfa control         batchEarly  123  246  -1.65%  -2.95%  -2.91%  -1.77%   5   3 108  59
+known admitted         single       96  192  -4.38%  -6.50%  -5.73%  -5.48%   3   0 116  23
+known admitted         batch        96  192  -3.82%  -6.95%  -5.37%  -4.59%   5   0  99  27
+known admitted         singleEarly  96  192  -0.84%  -3.48%  -0.34%  -1.40%   0   1  68  41
+known admitted         batchEarly   96  192  -0.78%  +0.65%  -1.43%  -1.37%   1   1  70  39
+known no cases         single       34   68  -0.10%  -2.30%  -0.14%  -0.01%   0   0  22  18
+known no cases         batch        34   68  -0.99%  -2.12%  +0.02%  -0.08%   1   0  24  14
+known no cases         singleEarly  34   68  +0.96%  +0.68%  +2.36%  +2.82%   0   0  18  19
+known no cases         batchEarly   34   68  -0.40%  +2.45%  -0.38%  +0.06%   0   0  18  15
+density 0-0.01         single        4    8  -0.28%  +8.42%  -0.29%  -0.58%   0   0   4   2
+density 0-0.01         batch         4    8  -0.31%  -0.50%  -0.25%  +0.04%   0   0   2   1
+density 0-0.01         singleEarly   4    8  +4.30%  +6.68%  +4.88%  +4.81%   0   0   2   5
+density 0-0.01         batchEarly    4    8  +3.75% +17.51%  +1.94%  +2.15%   0   0   1   5
+density 0.01-0.05      single       20   40  -1.38%  -3.18%  -1.96%  -1.76%   0   0  18   6
+density 0.01-0.05      batch        20   40  -1.51%  -4.41%  -0.54%  -0.85%   1   0  16   7
+density 0.01-0.05      singleEarly  20   40  +0.58%  +0.66%  +1.46%  +2.18%   0   0  12   8
+density 0.01-0.05      batchEarly   20   40  -0.82%  -0.22%  -0.73%  -0.08%   0   0  13   9
+density 0.05-0.1       single       21   42  +0.20%  -5.38%  +1.60%  +1.22%   0   0  12  13
+density 0.05-0.1       batch        21   42  -1.92%  -8.66%  -0.76%  -0.92%   1   0  18   9
+density 0.05-0.1       singleEarly  21   42  -0.28%  -2.45%  +1.41%  +0.88%   0   0  12  14
+density 0.05-0.1       batchEarly   21   42  -0.39%  +2.54%  -0.42%  -0.47%   0   0  12   7
+density 0.1-1.1        single       51  102  -7.64%  -9.29% -10.03%  -8.90%   3   0  82   2
+density 0.1-1.1        batch        51  102  -5.74%  -7.71%  -8.65%  -6.78%   3   0  63  10
+density 0.1-1.1        singleEarly  51  102  -2.01%  -6.22%  -4.29%  -4.34%   0   1  42  14
+density 0.1-1.1        batchEarly   51  102  -1.26%  -0.98%  -3.35%  -2.53%   1   1  44  18
