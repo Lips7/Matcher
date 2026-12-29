@@ -1393,3 +1393,20 @@ fn independent_prefixes_preserve_counts_and_ranges_across_expansions() {
         assert_eq!(rows, [vec![3], vec![1, 2, 3], vec![1, 3]]);
     }
 }
+
+#[test]
+fn many_raw_spellings_sharing_one_key_keep_separate_scans() {
+    let words = ["abc", "abC", "aBc", "aBC", "Abc", "AbC", "ABc", "ABC"];
+    for n in [words.len() - 1, words.len()] {
+        let mut builder = Matcher::builder().add_expression(0, P::NORMALIZE, r"\babc\b");
+        for (i, word) in words[..n].iter().enumerate() {
+            builder = builder.add_expression(i as u32 + 1, P::NONE, format!(r"\b{word}\b"));
+        }
+        let m = builder.build().unwrap();
+        assert_eq!(m.compiled.remapped().is_none(), n == words.len());
+        for (i, word) in words[..n].iter().enumerate() {
+            let hits = checked_positions(&m, word);
+            assert!(hits.iter().map(|hit| hit.id).eq([0, i as u32 + 1]));
+        }
+    }
+}

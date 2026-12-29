@@ -248,6 +248,16 @@ impl Group {
                     rows.push((key, raw, targets));
                 }
                 rows.sort_by(|a, b| a.0.cmp(&b.0));
+                // Normalization can merge otherwise independent spellings.
+                // Bound the number of source checks per terminal as well.
+                if rows
+                    .chunk_by(|a, b| a.0 == b.0)
+                    .any(|bucket| bucket.len() >= super::SHARED_FACT_FANOUT)
+                {
+                    return Err(MatcherError::AutomatonBuild {
+                        reason: "too many spellings for one normalized key".into(),
+                    });
+                }
                 let keys: Vec<_> = rows.iter().map(|x| x.0.as_ref()).collect();
                 let (index, folded) = if !keys[0].as_bytes()[0].is_ascii()
                     && let Some(dfa) = Index::small_dense(&keys)
