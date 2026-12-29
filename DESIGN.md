@@ -539,8 +539,10 @@ from the saved DFA state and offset, preserving crossing terms without
 scanning the prefix again. Documents needing projection or at least
 384 bytes keep the individual plans. Independent prefix probes, local
 anchors, direct-majority rules and witness-only calls retain their own
-schedules. Groups with shared-term saturation keep that shortcut, as
-do ID queries that can resolve a small rule mask early.
+schedules. Shared raw spellings use the single-document position tracker
+and its early stop bound. Presence-only ID queries can retire these
+spellings on first delivery. Folded shared spellings, shared IDs that
+need counts or guards, and early local masks retain their usual plans.
 
 For dictionaries with vectorized window filters, the planner samples one
 row in each half of a batch. If both can use the vector scanner and their

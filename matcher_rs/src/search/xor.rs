@@ -135,12 +135,12 @@ impl Rows {
         Some(Box::new(Self { cells, reports }))
     }
 
-    #[inline]
-    fn walk<const S: bool, const ALIAS: bool, B>(
-        &self,
+    #[inline(never)]
+    fn walk<'r, const S: bool, const ALIAS: bool, B>(
+        &'r self,
         trie: &Trie<S>,
         text: &str,
-        mut visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
+        mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let mut state = 0;
         for (at, ch) in text.char_indices() {
@@ -152,16 +152,26 @@ impl Rows {
                 0
             };
             if ALIAS && label == PROJECT {
-                return visit(Prefix::Project, NONE, at);
+                return visit(None, at);
             }
             state = self.cells[(state + label as u32) as usize];
             if (state as i32) < 0 {
                 let report = &self.reports[!state as usize];
-                visit(report.prefix, report.output, at + ch.len_utf8())?;
+                visit(Some(report), at + ch.len_utf8())?;
                 state = report.row;
             }
         }
         ControlFlow::Continue(())
+    }
+
+    // One accepting report supplies both a witness and the first
+    // candidate for a leftmost search. Neither needs suffix delivery.
+    #[inline]
+    fn first<const S: bool>(&self, trie: &Trie<S>, text: &str) -> Option<(&Report, usize)> {
+        self.walk::<S, false, _>(trie, text, |report, end| {
+            ControlFlow::Break((report.expect("ordinary input never projects"), end))
+        })
+        .break_value()
     }
 }
 
@@ -365,19 +375,30 @@ impl<const SCALAR: bool> Trie<SCALAR> {
         mut visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         if SCALAR && let Some(rows) = &self.dense {
-            return rows.walk::<SCALAR, ALIAS, B>(self, text, visit);
+            return rows.walk::<SCALAR, ALIAS, B>(self, text, |report, end| match report {
+                Some(r) => visit(r.prefix, r.output, end),
+                None => visit(Prefix::Project, NONE, end),
+            });
         }
         let mut state = 0;
         let mut node = self.nodes[0];
         // Keep the current row across symbols. Only reload it on a real
         // transition or when a non-root failure needs another probe.
+        // Match the dense scanner's callback contract. Only real
+        // outputs and projection barriers reach the visitor.
+        let mut report = |prefix, output, end| {
+            if output == NONE && !matches!(prefix, Prefix::Project) {
+                return ControlFlow::Continue(());
+            }
+            visit(prefix, output, end)
+        };
         let mut advance = |label: u32, end| {
             if ALIAS && label == u32::from(PROJECT) {
-                return visit(Prefix::Project, NONE, text.floor_char_boundary(end - 1));
+                return report(Prefix::Project, NONE, text.floor_char_boundary(end - 1));
             }
             if label == 0 {
                 state = 0;
-                return visit(Prefix::Live(0), NONE, end);
+                return ControlFlow::Continue(());
             }
             let target = if label <= self.initials { label } else { 0 };
             while state != 0 {
@@ -387,7 +408,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
                     if next.parent == state {
                         state = child;
                         node = next;
-                        return visit(Prefix::Live(state), node.output, end);
+                        return report(Prefix::Live(state), node.output, end);
                     }
                 }
                 state = node.fail;
@@ -398,7 +419,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
             }
             state = target;
             node = self.nodes[state as usize];
-            visit(Prefix::Live(state), node.output, end)
+            report(Prefix::Live(state), node.output, end)
         };
         let bytes = text.as_bytes();
         if SCALAR {
@@ -441,26 +462,21 @@ impl<const SCALAR: bool> Trie<SCALAR> {
 
     #[inline]
     pub(super) fn first(&self, text: &str) -> Option<usize> {
-        self.walk::<false, _>(text, |_, out, _| {
-            if out == NONE {
-                ControlFlow::Continue(())
-            } else {
-                ControlFlow::Break(out as usize)
-            }
-        })
-        .break_value()
+        if SCALAR && let Some(rows) = &self.dense {
+            return rows.first(self, text).map(|(r, _)| r.output as usize);
+        }
+        self.walk::<false, _>(text, |_, out, _| ControlFlow::Break(out as usize))
+            .break_value()
     }
 
     pub(super) fn earliest(&self, text: &str) -> Option<Hit> {
-        let (prefix, out, mut end) = self
-            .walk::<false, _>(text, |s, out, end| {
-                if out == NONE {
-                    ControlFlow::Continue(())
-                } else {
-                    ControlFlow::Break((s, out, end))
-                }
-            })
-            .break_value()?;
+        let (prefix, out, mut end) = if SCALAR && let Some(rows) = &self.dense {
+            let (r, end) = rows.first(self, text)?;
+            (r.prefix, r.output, end)
+        } else {
+            self.walk::<false, _>(text, |s, out, end| ControlFlow::Break((s, out, end)))
+                .break_value()?
+        };
         let mut state = match prefix {
             Prefix::Terminal(len) => return Some(Hit::new(end - len as usize, end, out as usize)),
             Prefix::Live(state) => state,

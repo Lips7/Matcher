@@ -2,7 +2,7 @@ use crate::{
     Match, RuleId,
     compiler::{Compiled, Group, Scope},
     query::{LITERAL_BITS, Seen},
-    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES},
+    search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES, RowEvidence},
 };
 
 fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) -> T) {
@@ -83,8 +83,9 @@ impl Compiled {
         })?;
         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
             || group.quads.is_some()
-            // Keep saturation of shared high-fanout spellings.
-            || !group.limits.is_empty()
+            // A folded hit can fail a raw spelling check. It cannot
+            // retire all subscribers of the folded key at once.
+            || (group.ascii_folded && !group.limits.is_empty())
         {
             return None;
         }
@@ -121,40 +122,46 @@ impl Compiled {
                 return fallback(text, slot);
             };
             super::SCRATCH.with_borrow_mut(|scratch| {
-                scratch.begin_terms(0);
                 if POS {
                     scratch.ranges.clear();
-                    scratch.positions.clear();
                 } else {
                     scratch.ids.clear();
                 }
-                row.visit(|pattern, span| {
-                    let mut raw = None;
-                    let _ = group.dispatch(text, pattern, &span, |target| {
-                        if group.ascii_folded
-                            && target.scope == Scope::Raw
-                            && !*raw.get_or_insert_with(|| {
-                                if let Some(Some(word)) = group.raw_words.get(pattern) {
-                                    text[span.clone()] == **word
-                                } else {
-                                    !text.as_bytes()[span.clone()]
-                                        .iter()
-                                        .any(u8::is_ascii_uppercase)
-                                }
-                            })
-                        {
-                            return std::ops::ControlFlow::Continue(());
-                        }
-                        if POS {
-                            scratch.record_position(target, &span);
-                        } else if target.threshold == 1
-                            || scratch.count(target.fact, target.threshold)
-                        {
-                            scratch.ids.notify(self, target.fact, false)?;
-                        }
-                        std::ops::ControlFlow::Continue(())
+                if !group.limits.is_empty() {
+                    self.shared_proofs::<POS>(group, text, row, scratch);
+                } else {
+                    scratch.begin_terms(0);
+                    if POS {
+                        scratch.positions.clear();
+                    }
+                    let _ = row.visit(|pattern, span| {
+                        let mut raw = None;
+                        group.dispatch(text, pattern, &span, |target| {
+                            if group.ascii_folded
+                                && target.scope == Scope::Raw
+                                && !*raw.get_or_insert_with(|| {
+                                    if let Some(Some(word)) = group.raw_words.get(pattern) {
+                                        text[span.clone()] == **word
+                                    } else {
+                                        !text.as_bytes()[span.clone()]
+                                            .iter()
+                                            .any(u8::is_ascii_uppercase)
+                                    }
+                                })
+                            {
+                                return std::ops::ControlFlow::Continue(());
+                            }
+                            if POS {
+                                scratch.record_position(target, &span);
+                            } else if target.threshold == 1
+                                || scratch.count(target.fact, target.threshold)
+                            {
+                                scratch.ids.notify(self, target.fact, false)?;
+                            }
+                            std::ops::ControlFlow::Continue(())
+                        })
                     });
-                });
+                }
                 if POS {
                     scratch.finish_positions();
                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
@@ -166,6 +173,33 @@ impl Compiled {
                 }
             });
         });
+    }
+
+    // A raw dictionary with shared spellings can reuse the exact
+    // single-view consumers, including the positional proof horizon.
+    #[inline(never)]
+    fn shared_proofs<const POS: bool>(
+        &self,
+        group: &Group,
+        text: &str,
+        row: RowEvidence<'_>,
+        scratch: &mut super::Scratch,
+    ) {
+        debug_assert!(!group.ascii_folded);
+        if POS {
+            let _ = row.visit(scratch.position_hits(
+                group,
+                text,
+                text.len(),
+                self.direct_proofs(),
+                false,
+                std::convert::identity,
+            ));
+        } else {
+            debug_assert!(group.presence_only);
+            let mut present = self.presence_hits(group, scratch, false);
+            let _ = row.visit(|pattern, _| present(pattern));
+        }
     }
 }
 
@@ -252,9 +286,12 @@ pub(crate) fn collect<'t, T, const POS: bool>(
 ) {
     output.resize_with(texts.len(), Vec::new);
     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
-        // Small rule masks can settle all IDs on an early prefix.
+        // Small masks can settle IDs on an early prefix. Shared
+        // counted or guarded IDs still need the ordinary route checks.
         if let Some(plan) = compiled.proof_rows(texts)
-            && (POS || plan.0.local_masks().is_none())
+            && (POS
+                || (plan.0.local_masks().is_none()
+                    && (plan.0.limits.is_empty() || plan.0.presence_only)))
         {
             for row in &mut *output {
                 row.clear();

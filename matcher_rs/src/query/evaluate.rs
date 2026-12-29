@@ -218,15 +218,27 @@ impl Compiled {
         scratch: &mut Scratch,
         witness: bool,
     ) -> ControlFlow<usize> {
+        group
+            .index
+            .group_ids(view, witness, self.presence_hits(group, scratch, witness))
+    }
+
+    pub(super) fn presence_hits<'a>(
+        &'a self,
+        group: &'a Group,
+        scratch: &'a mut Scratch,
+        witness: bool,
+    ) -> impl FnMut(usize) -> ControlFlow<usize> + 'a {
+        let ids = &mut scratch.ids;
         let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
-        group.index.group_ids(view, witness, |pattern| {
+        move |pattern| {
             if seen.insert(pattern) {
                 for entry in &*group.targets[pattern] {
-                    scratch.ids.notify(self, entry.fact, witness)?;
+                    ids.notify(self, entry.fact, witness)?;
                 }
             }
             ControlFlow::Continue(())
-        })
+        }
     }
 
     fn expression_ids(

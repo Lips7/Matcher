@@ -469,3 +469,131 @@ fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
     assert_eq!(m.batch_find_all(&docs), docs.map(|doc| m.find_all(doc)));
     assert_eq!(m.batch_match_ids(&docs), docs.map(|doc| m.match_ids(doc)));
 }
+
+fn check_batch_proofs(matcher: &Matcher, rows: &[&str]) {
+    let first = matcher.batch_find(rows);
+    let mut all = matcher.batch_find_all(rows);
+    let mut ids = matcher.batch_match_ids(rows);
+    for (i, &doc) in rows.iter().enumerate() {
+        let mut expected = matcher.find_all(doc);
+        expected.sort_by_key(|h| h.id);
+        all[i].sort_by_key(|h| h.id);
+        ids[i].sort_unstable();
+        assert_eq!(all[i], expected, "{doc}");
+        assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
+        assert_eq!(first[i], matcher.find(doc));
+    }
+}
+
+#[test]
+fn batch_shared_counts_use_the_largest_threshold() {
+    let dense = format!("{}a b007 c007", "A a ".repeat(30));
+    let other = format!("{}a b007 c007", "A ".repeat(70));
+    let spellings = [
+        "a a a c007",
+        "a b007 c007",
+        "A a A b007 c007",
+        "A A A c007",
+        "A a a c007",
+        "A a a c007 stop",
+        "A A A c007 a",
+        "a a",
+        "",
+        &dense,
+        &other,
+    ];
+    let rows: Vec<_> = spellings.into_iter().cycle().take(137).collect();
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let mut builder = Matcher::builder();
+        for n in 0..128 {
+            let expr = if n % 2 == 0 {
+                format!("a|d{n:03}&e{n:03}")
+            } else {
+                format!("a|b{n:03}{{2,}}&c{n:03}~stop")
+            };
+            builder = builder.add_expression(n, transform, expr);
+        }
+        let m = builder.build().unwrap();
+        let group = &m.compiled.groups[0];
+        assert!(group.limits.contains(&2));
+        assert_eq!(
+            m.compiled.proof_rows(&rows).is_some(),
+            transform == Transform::NONE
+        );
+        check_batch_proofs(&m, &rows);
+    }
+}
+
+#[test]
+fn batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes() {
+    for veto in [false, true] {
+        let mut b = Matcher::builder();
+        for n in 0..128 {
+            let mut term = if n % 2 == 0 {
+                format!("a|b{n:03}&k|c{n:03}")
+            } else {
+                format!("a|d{n:03}&k|e{n:03}")
+            };
+            if veto {
+                term.push_str("~z");
+            }
+            b = b.add_expression(n, Transform::NONE, term);
+        }
+        let m = b
+            .add_expression(1000, Transform::NONE, "a|123456789kat")
+            .build()
+            .unwrap();
+        let dense = format!("123456789kat{}z", "a ".repeat(120));
+        let sparse = format!("{}{}", "x".repeat(220), "123456789kat");
+        let cases = [
+            &dense[..],
+            &sparse,
+            "123456789kat",
+            "d001 a e001",
+            "d001 a e001 z",
+            "a",
+            "a a a a a",
+            "",
+        ];
+        let rows: Vec<_> = cases.into_iter().cycle().take(69).collect();
+        let (group, _) = m.compiled.proof_rows(&rows).unwrap();
+        assert!(!group.limits.is_empty() && group.presence_only);
+        assert_eq!(m.compiled.direct_proofs(), !veto);
+        let hits = m.batch_find_all(&rows);
+        assert_eq!(hits[0].len(), if veto { 1 } else { 129 });
+        let first = m.batch_find(&rows)[0].unwrap();
+        assert_eq!((first.id, first.start, first.end), (1000, 0, 12));
+        assert!(hits[0].contains(&first));
+        check_batch_proofs(&m, &rows);
+    }
+}
+
+#[test]
+fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
+    let mut b = Matcher::builder();
+    for n in 0..128 {
+        b = b.add_expression(n, Transform::NONE, format!("a|b{n:03}&k|c{n:03}"));
+    }
+    let m = b
+        .add_expression(1000, Transform::NONE, r"\bcat\b")
+        .build()
+        .unwrap();
+    // 'cat' first occurs inside a word. Only the second occurrence,
+    // beyond the saved states, has both required boundaries.
+    let miss = format!("bobcat {}k", "a ".repeat(48));
+    let hit = format!("{miss} cat");
+    let rows: Vec<_> = [miss.as_str(), hit.as_str()]
+        .into_iter()
+        .cycle()
+        .take(68)
+        .collect();
+    let (group, _) = m.compiled.proof_rows(&rows).unwrap();
+    assert!(!group.limits.is_empty() && !group.presence_only);
+    let found = m.batch_find_all(&rows);
+    for (i, hits) in found.iter().enumerate() {
+        assert_eq!(hits.len(), 128 + i % 2);
+        let span = hits.iter().find(|h| h.id == 1000).map(|h| h.start..h.end);
+        assert_eq!(span, (i % 2 == 1).then_some(hit.len() - 3..hit.len()));
+    }
+    check_batch_proofs(&m, &rows);
+}

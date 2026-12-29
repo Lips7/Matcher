@@ -1,3 +1,5 @@
+use std::ops::{ControlFlow, Range};
+
 use super::{
     Dfa, Hit, Index, MIN_BLOCK_BYTES, Start,
     dense::{Cursor, State},
@@ -47,14 +49,18 @@ pub(crate) struct RowEvidence<'a> {
 }
 
 impl RowEvidence<'_> {
-    pub(crate) fn visit(self, mut hit: impl FnMut(usize, std::ops::Range<usize>)) {
+    pub(crate) fn visit<B>(
+        self,
+        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
         let mut record = |state, end: usize| {
             for pattern in self.dfa.outputs(state) {
-                hit(pattern, end - self.dfa.pattern_len(pattern)..end);
+                hit(pattern, end - self.dfa.pattern_len(pattern)..end)?;
             }
+            ControlFlow::Continue(())
         };
         for &(state, end) in self.ends {
-            record(state, usize::from(end));
+            record(state, usize::from(end))?;
         }
         // A full buffer retired its lane immediately after the last
         // saved state. Preserve crossing matches without rereading
@@ -65,10 +71,11 @@ impl RowEvidence<'_> {
             for (i, &byte) in self.text.as_bytes()[at..].iter().enumerate() {
                 state = self.dfa.next_state(state, byte);
                 if self.dfa.is_match(state) {
-                    record(state, at + i + 1);
+                    record(state, at + i + 1)?;
                 }
             }
         }
+        ControlFlow::Continue(())
     }
 }
 
