@@ -1,0 +1,33 @@
+==1301479== Callgrind, a call-graph generating cache profiler
+==1301479== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1301479== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1301479== Command: /workspace/scratch/batchlab/profile-ax-head external/hy-medium-rank512n1024 find --paired
+==1301479== 
+--1301479-- warning: L3 cache found, using its data for the LL simulation.
+--1301479-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1301479-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1301479== For interactive control, run 'callgrind_control -h'.
+==1301479== 
+==1301479== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1301479== Collected : 160930318 37356725 15530610 49459 1152047 129238 4166 5795 23065 28673087 1927206 229041 766
+==1301479== 
+==1301479== I   refs:      160,930,318
+==1301479== I1  misses:         49,459
+==1301479== LLi misses:          4,166
+==1301479== I1  miss rate:        0.03%
+==1301479== LLi miss rate:        0.00%
+==1301479== 
+==1301479== D   refs:       52,887,335  (37,356,725 rd + 15,530,610 wr)
+==1301479== D1  misses:      1,281,285  ( 1,152,047 rd +    129,238 wr)
+==1301479== LLd misses:         28,860  (     5,795 rd +     23,065 wr)
+==1301479== D1  miss rate:         2.4% (       3.1%   +        0.8%  )
+==1301479== LLd miss rate:         0.1% (       0.0%   +        0.1%  )
+==1301479== 
+==1301479== LL refs:         1,330,744  ( 1,201,506 rd +    129,238 wr)
+==1301479== LL misses:          33,026  (     9,961 rd +     23,065 wr)
+==1301479== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==1301479== 
+==1301479== Branches:       28,902,128  (28,673,087 cond +    229,041 ind)
+==1301479== Mispredicts:     1,927,972  ( 1,927,206 cond +        766 ind)
+==1301479== Mispred rate:          6.7% (       6.7%     +        0.3%   )
+totals: 160930318 37356725 15530610 49459 1152047 129238 4166 5795 23065 28673087 1927206 229041 766

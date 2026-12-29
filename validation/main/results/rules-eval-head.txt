@@ -1,0 +1,26 @@
+up rules-eval +11.17% +11.19% external/fr-long-localized/find
+up rules-eval +9.88% +9.98% external/it-long-choices/find_all_into
+up rules-eval +14.19% +15.20% external/it-medium-choices/find_all_into
+up rules-eval +13.50% +13.76% external/it-medium-choices/find
+up rules-eval +9.29% +8.54% external/nl-short-choices/find_all_into
+up rules-eval +13.38% +13.77% external/es-long-exceptions/match_ids_into
+up rules-eval +20.61% +20.56% external/it-medium-exceptions/find_all_into
+up rules-eval +9.05% +9.16% external/nl-short-choices/find
+up rules-eval +12.33% +12.37% external/it-medium-choices/match_ids_into
+up rules-eval +7.27% +7.71% external/fr-long-exceptions/find_all_into
+up rules-eval +14.68% +17.94% external/it-short-choices/find_all_into
+up rules-eval +8.54% +8.57% external/es-medium-choices/find
+
+rules-eval                       fix APIs      CPU     wall  low high
+single                            72  288   -7.89%   -7.92%  133   12
+single family choices             18   72   -1.38%   -1.87%   12    8
+single family exceptions          18   72   -5.67%   -5.90%   28    3
+single family localized           18   72  -12.27%  -11.53%   43    1
+single family topics              18   72  -11.79%  -12.01%   50    0
+single find                       72   72   -5.75%   -5.91%   29    4
+single find_all_into              72   72   -4.81%   -4.62%   30    6
+single is_match                   72   72  -14.08%  -14.42%   47    0
+single length long                24   96   -0.96%   -1.20%   14    4
+single length medium              24   96  -10.11%  -10.05%   57    5
+single length short               24   96  -12.22%  -12.15%   62    3
+single match_ids_into             72   72   -6.61%   -6.41%   27    2

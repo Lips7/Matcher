@@ -1,0 +1,20 @@
+up rules-eval-check +5.93% +6.09% external/it-short-choices/find
+up rules-eval-check +12.31% +12.30% external/it-long-topics/find_all_into
+up rules-eval-check +5.57% +5.22% external/de-long-topics/find
+up rules-eval-check +14.72% +14.60% external/it-medium-choices/find_all_into
+up rules-eval-check +15.88% +15.82% external/it-medium-choices/find
+up rules-eval-check +6.98% +6.98% external/it-short-choices/is_match
+
+rules-eval-check                 fix APIs      CPU     wall  low high
+single                            10   15   +5.23%   +5.16%    0    6
+single family choices              4    6   +6.96%   +6.87%    0    4
+single family exceptions           2    2   +4.00%   +3.95%    0    0
+single family localized            2    3   +2.11%   +2.13%    0    0
+single family topics               2    4   +6.24%   +6.06%    0    2
+single find                        6    6   +5.86%   +5.73%    0    3
+single find_all_into               4    4   +8.46%   +8.44%    0    2
+single is_match                    2    2   +5.28%   +5.23%    0    1
+single length long                 6    9   +3.72%   +3.60%    0    2
+single length medium               2    3   +9.30%   +9.21%    0    2
+single length short                2    3   +5.84%   +5.89%    0    2
+single match_ids_into              3    3   +3.04%   +2.98%    0    0

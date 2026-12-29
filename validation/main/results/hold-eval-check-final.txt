@@ -1,0 +1,23 @@
+up hold-eval-check +13.88% +13.86% external/ro-long-mixed/match_ids_into
+up hold-eval-check +6.90% +6.86% external/pt-long-mixed/find
+up hold-eval-check +9.53% +9.59% external/sv-long-mixed/find
+up hold-eval-check +10.16% +10.31% external/sv-long-mixed/find_all_into
+up hold-eval-check +6.73% +7.05% external/ro-long-mixed/batch_find
+up hold-eval-check +5.63% +5.59% external/pt-long-mixed/batch_find_all
+up hold-eval-check +10.00% +10.31% external/ro-long-mixed/batch_match_ids
+up hold-eval-check +14.44% +13.73% external/ro-long-mixed/batch_find_all
+up hold-eval-check +9.85% +10.41% external/sv-long-mixed/batch_find
+
+hold-eval-check                  fix APIs      CPU     wall  low high
+batch                              3    9   +8.86%   +8.96%    0    5
+batch batch_find                   3    3   +9.00%   +9.30%    0    2
+batch batch_find_all               3    3  +10.02%   +9.86%    0    2
+batch batch_match_ids              3    3   +7.58%   +7.74%    0    1
+batch family mixed                 3    9   +8.86%   +8.96%    0    5
+batch length long                  3    9   +8.86%   +8.96%    0    5
+single                             3    9   +8.56%   +8.56%    0    4
+single family mixed                3    9   +8.56%   +8.56%    0    4
+single find                        3    3   +8.92%   +8.84%    0    2
+single find_all_into               3    3   +8.37%   +8.44%    0    1
+single length long                 3    9   +8.56%   +8.56%    0    4
+single match_ids_into              3    3   +8.40%   +8.39%    0    1

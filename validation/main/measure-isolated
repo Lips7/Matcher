@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; D=$s/continuum/main; B=$s/batchlab; H=$s/horizon;F=$s/flow; . $s/tool-env; . $s/business-results/env;cd /workspace/Matcher;export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+cpuid=$1;v=$2;shift 2
+builtin=$MATCHER_BENCH_DATA
+for p in "$@";do
+ case $p in
+ novel*)export MATCHER_BENCH_DATA=$s/continuum/unstable/novel;;
+ language*)export MATCHER_BENCH_DATA=$s/continuum/unstable/language;;
+ tier*)export MATCHER_BENCH_DATA=$D/tier/data;;
+ ascii-control*)export MATCHER_BENCH_DATA=$D/../fold/ascii;;
+ solo*)export MATCHER_BENCH_DATA=$D/../plan/solo;;
+ veto*)export MATCHER_BENCH_DATA=$D/../plan/veto;;
+ unseen*)export MATCHER_BENCH_DATA=$D/unseen/data;;
+ diverse*)export MATCHER_BENCH_DATA=$s/continuum/ledger/mix;;
+ vocab*)export MATCHER_BENCH_DATA=$D/vocab;;
+ natural*)export MATCHER_BENCH_DATA=$s/rethink/mine/compounds;;
+ cross*)export MATCHER_BENCH_DATA=$s/rethink/lanes/crossdata;;
+ real*)export MATCHER_BENCH_DATA=$s/rethink/third/data;;
+ rules*)export MATCHER_BENCH_DATA=$H/scope-log/ordinary;;
+ fresh*)export MATCHER_BENCH_DATA=$F/data;;
+ confirm*)export MATCHER_BENCH_DATA=$F/confirm-log/work/data;;
+ hold*)export MATCHER_BENCH_DATA=$H/hold/data;;
+ alt*)export MATCHER_BENCH_DATA=$s/rethink/mine/data;;
+ *)export MATCHER_BENCH_DATA=$builtin;;
+ esac
+ mapfile -t cells <"$s/axiom/main/plans/$p.txt"
+ for mode in aa "$v";do
+   if [[ $mode != aa && ${ONLY_AA:-0} == 1 ]]; then continue; fi
+   bb=ax-$mode; if [[ $mode == aa ]];then bb=ax-final;fi
+   f=$s/axiom/main/runs/$p-$mode
+   if [[ $mode == aa && -f "$f.done" ]];then continue;fi
+   until [[ -x $B/profile-$bb ]];do sleep 2;done
+   echo "$cpuid $p $mode ax-final $bb ${MS:-3} ${BLOCKS:-4} ${PAIRS:-2}" >> "$s/axiom/main/results/labels"
+   python3 -B scripts/perf/native_pair.py "$B/profile-ax-final" "$B/profile-$bb" "$f.tsv" --cpu "$cpuid" --pairs "${PAIRS:-2}" --blocks "${BLOCKS:-4}" --ms "${MS:-3}" "${cells[@]}" > "$f.log"
+   echo "$p $mode ${#cells[@]} done";touch "$f.done"
+ done
+ if [[ ${ONLY_AA:-0} == 1 ]]; then continue; fi
+ python3 -B "$s/axiom/main/check.py" "$v" "$p" > "$s/axiom/main/results/$p-$v.txt"
+ grep -E '^(single |batch |build ) *[0-9]' "$s/axiom/main/results/$p-$v.txt"
+done

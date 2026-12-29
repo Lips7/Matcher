@@ -1,0 +1,25 @@
+up core-eval +12.98% +12.37% varied/mixed-compound-32/match_ids_into
+up core-eval +8.27% +8.59% varied-holdout/han-fold-2048/find_all_into
+up core-eval +9.08% +14.24% varied/mixed-fold-2048/match_ids_into
+up core-eval +7.65% +25.34% corpus-dev/zh-long-literal-4096/find
+up core-eval +10.26% +10.19% varied-holdout/mixed-compound-32/is_match
+up core-eval +13.10% +13.12% varied-holdout/mixed-compound-32/match_ids_into
+up core-eval +10.44% +10.47% varied-holdout/mixed-compound-32/find
+up core-eval +28.40% +49.55% corpus-dev/en-long-literal-16384/match_ids_into
+up core-eval +14.64% +11.76% varied-holdout/mixed-compound-32/find_all_into
+up core-eval +8.17% +8.08% mixed-rules/1024-t25-sparse/find
+up core-eval +22.37% +23.40% corpus-holdout/zh-short-literal-128/find_all_into
+up core-eval +12.21% +12.41% varied/mixed-compound-32/find
+
+core-eval                        fix APIs      CPU     wall  low high
+single                           104  416   -0.61%   -0.74%   19   12
+single find                      104  104   -0.34%   -0.06%    3    4
+single find_all_into             104  104   -0.47%   -0.55%    4    3
+single is_match                  104  104   -1.57%   -2.24%    6    1
+single match_ids_into            104  104   -0.04%   -0.10%    6    4
+single suite corpus-dev           21   84   -0.16%   +0.06%    4    2
+single suite corpus-holdout       21   84   -0.29%   +0.07%    1    1
+single suite decisions            10   40   -0.09%   +0.31%    0    0
+single suite mixed-rules           4   16   +1.91%   +1.77%    0    1
+single suite varied               24   96   -1.56%   -1.74%    8    3
+single suite varied-holdout       24   96   -0.93%   -1.99%    6    5

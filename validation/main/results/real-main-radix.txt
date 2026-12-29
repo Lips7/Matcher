@@ -1,0 +1,18 @@
+up real-main +8.40% +8.39% external/ar-common-short/find_all_into
+up real-main +17.35% +17.62% external/hi-common-short/find_all_into
+up real-main +6.87% +6.84% external/el-rare-long/find_all_into
+up real-main +13.13% +13.10% external/hi-common-medium/find_all_into
+up real-main +15.38% +15.53% external/ko-rare-short/is_match
+up real-main +16.38% +16.55% external/he-common-short/find_all_into
+up real-main +9.55% +9.27% external/hi-common-medium/is_match
+
+real-main                        fix APIs      CPU     wall  low high
+single                            72  144   +0.28%   +0.27%    5    7
+single family long                24   48   +0.46%   +0.41%    1    1
+single family medium              24   48   -0.02%   -0.05%    2    2
+single family short               24   48   +0.40%   +0.45%    2    4
+single find_all_into              72   72   -0.04%   -0.07%    3    5
+single is_match                   72   72   +0.60%   +0.60%    2    2
+single length common              24   48   +1.31%   +1.30%    0    5
+single length mid                 24   48   -1.26%   -1.21%    4    0
+single length rare                24   48   +0.80%   +0.73%    1    2

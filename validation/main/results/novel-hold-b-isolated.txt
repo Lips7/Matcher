@@ -1,0 +1,13 @@
+
+novel-hold-b                     fix APIs      CPU     wall  low high
+batch                             63  252   -2.08%   -2.22%   20    0
+batch batch_find                  63   63   -1.66%   -2.18%    8    0
+batch batch_find_all              63   63   -2.43%   -2.28%    5    0
+batch batch_is_match              63   63   -0.83%   -0.83%    0    0
+batch batch_match_ids             63   63   -3.39%   -3.56%    7    0
+batch family case128              21   84   -2.33%   -2.74%    6    0
+batch family case24               21   84   -2.45%   -2.96%    9    0
+batch family case512              21   84   -1.47%   -0.94%    5    0
+batch length long                 21   84   -0.45%   -0.77%    1    0
+batch length medium               21   84   -4.69%   -4.58%   19    0
+batch length short                21   84   -1.06%   -1.25%    0    0

@@ -1,0 +1,13 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 27a20a37..aa6626a5 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -272,7 +272,7 @@ impl Group {
+                 } else {
+                     build_index(pipeline, &keys, &rules, rule_meta, literal_exists, joint)?
+                 };
+-                if !folded && !keys[0].as_bytes()[0].is_ascii() {
++                if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
+                     normalized = crate::search::Normalized::build(&keys);
+                 }
+                 raw_words = rows

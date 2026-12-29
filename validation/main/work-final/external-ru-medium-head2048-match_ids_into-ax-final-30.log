@@ -1,0 +1,33 @@
+==1344654== Callgrind, a call-graph generating cache profiler
+==1344654== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1344654== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1344654== Command: /workspace/scratch/batchlab/profile-ax-final external/ru-medium-head2048 match_ids_into --paired
+==1344654== 
+--1344654-- warning: L3 cache found, using its data for the LL simulation.
+--1344654-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1344654-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1344654== For interactive control, run 'callgrind_control -h'.
+==1344654== 
+==1344654== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1344654== Collected : 157320956 42005023 19333992 17558 1499414 134987 4053 6061 31009 26567298 1784820 365723 733
+==1344654== 
+==1344654== I   refs:      157,320,956
+==1344654== I1  misses:         17,558
+==1344654== LLi misses:          4,053
+==1344654== I1  miss rate:        0.01%
+==1344654== LLi miss rate:        0.00%
+==1344654== 
+==1344654== D   refs:       61,339,015  (42,005,023 rd + 19,333,992 wr)
+==1344654== D1  misses:      1,634,401  ( 1,499,414 rd +    134,987 wr)
+==1344654== LLd misses:         37,070  (     6,061 rd +     31,009 wr)
+==1344654== D1  miss rate:         2.7% (       3.6%   +        0.7%  )
+==1344654== LLd miss rate:         0.1% (       0.0%   +        0.2%  )
+==1344654== 
+==1344654== LL refs:         1,651,959  ( 1,516,972 rd +    134,987 wr)
+==1344654== LL misses:          41,123  (    10,114 rd +     31,009 wr)
+==1344654== LL miss rate:          0.0% (       0.0%   +        0.2%  )
+==1344654== 
+==1344654== Branches:       26,933,021  (26,567,298 cond +    365,723 ind)
+==1344654== Mispredicts:     1,785,553  ( 1,784,820 cond +        733 ind)
+==1344654== Mispred rate:          6.6% (       6.7%     +        0.2%   )
+totals: 157320956 42005023 19333992 17558 1499414 134987 4053 6061 31009 26567298 1784820 365723 733

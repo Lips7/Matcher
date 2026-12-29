@@ -1,0 +1,495 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 4fc16da..e2470ab 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -13,6 +13,28 @@ impl LiteralHit<'_> {
+ }
+ 
+ impl Group {
++    // Keep the buffered DFA for full blocks. The positional proof
++    // horizon is only valid in the absence of this start-order plan.
++    #[inline]
++    pub(crate) fn independent_starts(&self, text: &str) -> Option<&crate::search::Quads> {
++        self.quads
++            .as_deref()
++            .filter(|_| text.len() < crate::search::MIN_BLOCK_BYTES)
++    }
++
++    #[inline]
++    pub(crate) fn independent_evidence<B>(
++        &self,
++        text: &str,
++        early: bool,
++        mut deliver: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if let Some(plan) = self.independent_starts(text) {
++            return plan.visit(&self.index, text, early, &mut deliver);
++        }
++        self.index.evidence(text, early, deliver)
++    }
++
+     pub(crate) fn literal_count(&self) -> usize {
+         self.literal_count
+     }
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 40859bd..ee915f9 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -223,10 +223,15 @@ impl Group {
+         } else {
+             // Threshold-one alternatives take independent minima. For larger
+             // thresholds, end order must hold across all alternatives.
+-            let independent = joint
++            let independent = build_targets
+                 && !remap
+-                && parsed.iter().all(|terms| {
+-                    terms
++                && !has_companion
++                && merge.is_none()
++                && anchors.is_none()
++                && (joint || matches!(pipeline, Transform::NONE | Transform::NORMALIZE))
++                && !matches!(source.plan, EvaluationPlan::SingleVeto(_))
++                && rules.iter().all(|&id| {
++                    parsed[id]
+                         .iter()
+                         .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
+                 });
+@@ -274,7 +279,10 @@ impl Group {
+                     })
+                     .collect();
+                 (index, folded)
+-            } else if independent && let Some(index) = Index::independent_prefix(&literals) {
++            } else if joint
++                && independent
++                && let Some(index) = Index::independent_prefix(&literals)
++            {
+                 (index, false)
+             } else {
+                 build_index(
+@@ -290,6 +298,11 @@ impl Group {
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
++                quads: if independent {
++                    crate::search::Quads::build(&literals, ascii_folded)
++                } else {
++                    None
++                },
+                 raw_words,
+                 distinct_conditions,
+                 presence_only,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index b958afb..6a79f48 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -105,6 +105,7 @@ impl Deref for Group {
+ pub(crate) struct Dictionary {
+     pub rules: Vec<RuleIndex>,
+     pub index: Index,
++    pub(crate) quads: Option<Box<crate::search::Quads>>,
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub distinct_conditions: usize,
+diff --git a/matcher_rs/src/query/evaluate.rs b/matcher_rs/src/query/evaluate.rs
+index 3189dd4..4ab9f12 100644
+--- a/matcher_rs/src/query/evaluate.rs
++++ b/matcher_rs/src/query/evaluate.rs
+@@ -219,14 +219,18 @@ impl Compiled {
+         witness: bool,
+     ) -> ControlFlow<usize> {
+         let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
+-        group.index.group_ids(view, witness, |pattern| {
++        let mut record = |pattern: usize| {
+             if seen.insert(pattern) {
+                 for entry in &*group.targets[pattern] {
+                     scratch.ids.notify(self, entry.fact, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+-        })
++        };
++        if group.independent_starts(view).is_some() {
++            return group.independent_evidence(view, witness, |pattern, _| record(pattern));
++        }
++        group.index.group_ids(view, witness, record)
+     }
+ 
+     fn expression_ids(
+@@ -248,27 +252,25 @@ impl Compiled {
+         }
+         let routes = scratch.begin_group(group, source.len());
+         let mut remaining = group.distinct_conditions - usize::from(defer_veto);
+-        group
+-            .index
+-            .evidence(view, witness || defer_veto, |pattern, span| {
+-                if routes != 0 && scratch.saturated(group, pattern) {
+-                    return ControlFlow::Continue(());
++        group.independent_evidence(view, witness || defer_veto, |pattern, span| {
++            if routes != 0 && scratch.saturated(group, pattern) {
++                return ControlFlow::Continue(());
++            }
++            group.dispatch(view, pattern, &span, |target| {
++                if defer_veto && target.negative {
++                    return ControlFlow::Break(0);
+                 }
+-                group.dispatch(view, pattern, &span, |target| {
+-                    if defer_veto && target.negative {
+-                        return ControlFlow::Break(0);
+-                    }
+-                    if scratch.count(target.fact, target.threshold) {
+-                        scratch.ids.notify(self, target.fact, witness)?;
+-                        if defer_veto {
+-                            remaining -= 1;
+-                            if remaining == 0 {
+-                                return ControlFlow::Break(0);
+-                            }
++                if scratch.count(target.fact, target.threshold) {
++                    scratch.ids.notify(self, target.fact, witness)?;
++                    if defer_veto {
++                        remaining -= 1;
++                        if remaining == 0 {
++                            return ControlFlow::Break(0);
+                         }
+                     }
+-                    ControlFlow::Continue(())
+-                })
++                }
++                ControlFlow::Continue(())
+             })
++        })
+     }
+ }
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 750fa6d..fc5f45a 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -198,7 +198,7 @@ impl Compiled {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+-        group.index.evidence(text, witness, |pattern, span| {
++        group.independent_evidence(text, witness, |pattern, span| {
+             let mut capitals = None;
+             let mut class = None;
+             for target in &*group.targets[pattern] {
+@@ -245,7 +245,7 @@ impl Compiled {
+         let probe = &text[..text.floor_char_boundary(4 * crate::search::MAX_OVERLAP_PATTERN)];
+         let clear = crate::views::folded_parts(probe).map_or(probe, |(prefix, _)| prefix);
+         if !clear.is_empty() {
+-            group.index.occurrences(clear, |pattern, span| {
++            group.independent_evidence(clear, true, |pattern, span| {
+                 for target in &*group.targets[pattern] {
+                     if target.scope != Scope::Raw
+                         || !clear.as_bytes()[span.clone()]
+@@ -313,7 +313,7 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
+-            let found = group.index.evidence(&view.text, witness, |pattern, span| {
++            let found = group.independent_evidence(&view.text, witness, |pattern, span| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+                 }
+@@ -858,12 +858,14 @@ impl Compiled {
+     ) -> ControlFlow<()> {
+         let facts = scratch.begin_group(group, text.len());
+         scratch.positions.clear();
+-        let direct = self.direct_proofs() || veto.is_some();
++        // The proof horizon is valid for end-ordered hits only.
++        let direct = (self.direct_proofs() && group.independent_starts(view.text()).is_none())
++            || veto.is_some();
+         let mut remaining = group.distinct_conditions - usize::from(veto.is_some());
+         let mut resolve = pipeline.source_ranges(text);
+         scratch.patterns.begin(0);
+         let mut stop_at = usize::MAX;
+-        let scan = group.index.evidence(view.text(), direct, |pattern, span| {
++        let scan = group.independent_evidence(view.text(), direct, |pattern, span| {
+             if span.end >= stop_at {
+                 return ControlFlow::Break(Some(span.end));
+             }
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 333e123..a2a62e5 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -15,6 +15,8 @@ mod literal;
+ mod pair;
+ mod plan;
+ mod prefix;
++mod quads;
++pub(crate) use quads::Quads;
+ mod simd;
+ mod split;
+ mod start;
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+new file mode 100644
+index 0000000..a25ffee
+--- /dev/null
++++ b/matcher_rs/src/search/quads.rs
+@@ -0,0 +1,175 @@
++//! Independent four-byte probes for expression evidence.
++use std::ops::{ControlFlow, Range};
++
++use super::{
++    Index,
++    simd::{self, Probe},
++};
++
++struct FoldedPairs([[u8; 64]; 12]);
++
++impl Probe for FoldedPairs {
++    const EXTRA: usize = 3;
++    #[inline(always)]
++    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
++        let clear = V::load(&[!32; 64]);
++        let [a, b, c, d] = [load(0), load(1), load(2), load(3)].map(|v| v.and(clear));
++        let t = &self.0;
++        let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
++        let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
++        let z = b.pair(a, &t[6]).and(c.pair(b, &t[7])).and(a.pair(c, &t[8]));
++        let w = d
++            .pair(c, &t[9])
++            .and(b.pair(d, &t[10]))
++            .and(a.pair(d, &t[11]));
++        x.and(y).and(z.and(w))
++    }
++}
++
++const SLOTS: usize = 1 << 12;
++pub(crate) struct Quads {
++    backend: simd::Backend,
++    filter: FoldedPairs,
++    heads: Box<[u16; SLOTS]>,
++    entries: Vec<Entry>,
++    folded: bool,
++}
++
++struct Entry {
++    word: Box<[u8]>,
++    next: u16,
++}
++
++#[inline]
++fn hash(bytes: &[u8]) -> usize {
++    let key = u32::from_le_bytes(*bytes.first_chunk().unwrap()) | 0x2020_2020;
++    (key.wrapping_mul(0x9e37_79b1) >> 20) as usize
++}
++
++impl Quads {
++    pub(crate) fn build(words: &[&str], folded: bool) -> Option<Box<Self>> {
++        let backend = simd::Backend::detect()?;
++        let rows = backend.rows();
++        let mul = backend.multiplier();
++        if !(16..=8 * rows).contains(&words.len())
++            || !words.iter().all(|w| (4..=64).contains(&w.len()))
++            || !words.iter().any(|w| w.as_bytes()[0].is_ascii())
++        {
++            return None;
++        }
++        let mut tags = Box::new([0u8; SLOTS]);
++        let mut heads = Box::new([0u16; SLOTS]);
++        let mut entries = Vec::with_capacity(words.len());
++        let mut tables = [[0u8; 64]; 12];
++        let mut loads = [0i32; 8];
++        for (id, &word) in words.iter().enumerate() {
++            let slot = hash(word.as_bytes());
++            if tags[slot] >= 16 {
++                return None;
++            }
++            tags[slot] += 1;
++            let [a, b, c, d] = word.as_bytes().first_chunk().unwrap().map(|x| x & !32);
++            let indices = [
++                (a, b),
++                (b, c),
++                (c, a),
++                (c, d),
++                (d, b),
++                (d, a),
++                (b, a),
++                (c, b),
++                (a, c),
++                (d, c),
++                (b, d),
++                (a, d),
++            ]
++            .map(|(x, y)| usize::from(x.wrapping_add(y.wrapping_mul(mul))) & (rows - 1));
++            let best = (0..8)
++                .max_by_key(|&i| {
++                    let matches = tables
++                        .iter()
++                        .zip(indices)
++                        .filter(|(t, k)| t[*k] & (1 << i) != 0)
++                        .count() as i32;
++                    matches * 6 - loads[i]
++                })
++                .unwrap();
++            loads[best] += 1;
++            for (t, k) in tables.iter_mut().zip(indices) {
++                t[k] |= 1 << best;
++            }
++            entries.push(Entry {
++                next: std::mem::replace(&mut heads[slot], (id + 1) as u16),
++                word: word.as_bytes().into(),
++            });
++        }
++        Some(Box::new(Self {
++            backend,
++            filter: FoldedPairs(tables),
++            heads,
++            entries,
++            folded,
++        }))
++    }
++
++    #[inline(never)]
++    pub(crate) fn visit<B>(
++        &self,
++        index: &Index,
++        text: &str,
++        early: bool,
++        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let bytes = text.as_bytes();
++        let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
++            let rest = &bytes[at..];
++            let mut n = self.heads[hash(rest)];
++            while n != 0 {
++                let id = usize::from(n - 1);
++                let entry = &self.entries[id];
++                let word = &*entry.word;
++                if let Some(prefix) = rest.get(..word.len())
++                    && if self.folded {
++                        prefix.eq_ignore_ascii_case(word)
++                    } else {
++                        prefix == word
++                    }
++                {
++                    hit(id, at..at + word.len())?;
++                }
++                n = entry.next;
++            }
++            ControlFlow::Continue(())
++        };
++        // Stop at the first unvisited start if candidates are too dense.
++        // Counts retain earlier hits. The ordinary scanner resumes on a
++        // scalar boundary and offsets all reports back to this view.
++        let mut work = 0usize;
++        let result = self.backend.scan(&self.filter, bytes, |i, _| {
++            if work > 6 + i / 12 {
++                return ControlFlow::Break(Err(i));
++            }
++            work += 1;
++            check(i, hit).map_break(Ok)
++        });
++        match result {
++            ControlFlow::Break(Ok(hit)) => return ControlFlow::Break(hit),
++            ControlFlow::Break(Err(start)) => {
++                let base = text.ceil_char_boundary(start);
++                return index.evidence(&text[base..], early, |id, r| {
++                    hit(id, base + r.start..base + r.end)
++                });
++            }
++            ControlFlow::Continue(start) => {
++                for i in start..bytes.len().saturating_sub(3) {
++                    check(i, hit)?;
++                }
++            }
++        }
++        ControlFlow::Continue(())
++    }
++}
++
++#[cfg(test)]
++#[path = "../../tests/unit/search/quads.rs"]
++mod tests;
+diff --git a/matcher_rs/tests/unit/search/quads.rs b/matcher_rs/tests/unit/search/quads.rs
+new file mode 100644
+index 0000000..a43ec1a
+--- /dev/null
++++ b/matcher_rs/tests/unit/search/quads.rs
+@@ -0,0 +1,86 @@
++use super::*;
++
++#[test]
++fn expression_starts_verify_exact_bytes_and_preserve_overlap() {
++    let mut words = [
++        "aaaa",
++        "aaaaa",
++        "aaaab",
++        "abcd",
++        "abcdtail",
++        "ab{d",
++        "ab[d",
++        "beta",
++        "café",
++        "dcat",
++        "d猫",
++        "ffi4",
++        "four",
++        "jazz",
++        "links",
++        "news",
++        "ocean",
++        "quiet",
++        "room",
++        "seal",
++        "tone",
++        "words",
++        "zinc",
++        "αbeta",
++        "αbetacat",
++    ];
++    words.sort_unstable();
++    if simd::Backend::detect().is_none() {
++        return;
++    }
++    for folded in [false, true] {
++        let plan = Quads::build(&words, folded).unwrap();
++        let index = if folded {
++            Index::build_ascii_folded(&words).unwrap().unwrap()
++        } else {
++            Index::build(&words, false).unwrap()
++        };
++        let text = format!(
++            "aá {} BETA CAFÉ café aBCDtail FFI4 Ab{{d ab[D ab]d αBeTaCAT d猫 xyz {} {}",
++            words.join("/"),
++            "a".repeat(500),
++            words.join(" ")
++        );
++        for pad in 0..129 {
++            let sample = format!("{}{}", "x".repeat(pad), text);
++            for t in [
++                &sample[..pad],
++                &*sample,
++                &sample[..sample.floor_char_boundary(2 * pad + 1)],
++            ] {
++                let mut actual = Vec::new();
++                let mut expected = Vec::new();
++                for (id, word) in words.iter().enumerate() {
++                    let width = word.len();
++                    for (start, bytes) in t.as_bytes().windows(width).enumerate() {
++                        let same = if folded {
++                            bytes.eq_ignore_ascii_case(word.as_bytes())
++                        } else {
++                            bytes == word.as_bytes()
++                        };
++                        if same {
++                            expected.push((id, start, start + width));
++                        }
++                    }
++                }
++                let result = plan.visit::<()>(&index, t, false, &mut |id, span| {
++                    actual.push((id, span.start, span.end));
++                    ControlFlow::Continue(())
++                });
++                assert!(result.is_continue());
++                actual.sort_unstable();
++                assert_eq!(
++                    actual,
++                    expected,
++                    "folded={folded}, pad={pad}, bytes={}",
++                    t.len()
++                );
++            }
++        }
++    }
++}

@@ -1,0 +1,15 @@
+up real-eval-real +10.25% +11.62% external/he-common-long/find_all_into
+up real-eval-real +25.63% +29.29% external/he-rare-long/find
+
+real-eval-real                   fix APIs      CPU     wall  low high
+single                            72  288   -0.10%   -0.07%    6    2
+single family long                24   96   +0.28%   +0.05%    2    2
+single family medium              24   96   -1.08%   -0.92%    2    0
+single family short               24   96   +0.52%   +0.67%    2    0
+single find                       72   72   +0.36%   +1.17%    0    1
+single find_all_into              72   72   +0.22%   -0.30%    1    1
+single is_match                   72   72   -0.05%   -0.19%    2    0
+single length common              24   96   +0.46%   +0.14%    2    1
+single length mid                 24   96   -0.73%   -0.52%    3    0
+single length rare                24   96   -0.01%   +0.18%    1    1
+single match_ids_into             72   72   -0.91%   -0.94%    3    0

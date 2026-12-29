@@ -1,0 +1,9 @@
+
+core-eval-isolated               fix APIs      CPU     wall  low high
+single                            12   48   -2.34%   -2.46%    3    0
+single find                       12   12   -3.55%   -3.49%    2    0
+single find_all_into              12   12   -3.80%   -4.20%    0    0
+single is_match                   12   12   -1.40%   -1.50%    0    0
+single match_ids_into             12   12   -0.58%   -0.62%    1    0
+single suite varied                6   24   -2.25%   -2.45%    2    0
+single suite varied-holdout        6   24   -2.43%   -2.47%    1    0

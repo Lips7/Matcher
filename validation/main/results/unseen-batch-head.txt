@@ -1,0 +1,17 @@
+up unseen-batch +12.24% +12.33% external/ka-short-rank0n192/batch_find_all
+up unseen-batch +10.28% +10.20% external/hy-long-rank512n1024/batch_is_match
+up unseen-batch +10.41% +11.44% external/ka-long-rank512n1024/batch_is_match
+up unseen-batch +7.17% +7.12% external/bg-medium-rank0n192/batch_match_ids
+up unseen-batch +19.95% +20.69% external/ka-short-rank512n1024/batch_match_ids
+
+unseen-batch                     fix APIs      CPU     wall  low high
+batch                             45  180   -0.39%   -0.20%    6    5
+batch batch_find                  45   45   -0.90%   -0.04%    1    0
+batch batch_find_all              45   45   -1.14%   -0.81%    3    1
+batch batch_is_match              45   45   +1.76%   +1.11%    0    2
+batch batch_match_ids             45   45   -1.27%   -1.03%    2    2
+batch family rank0n192            24   96   -0.53%   -0.16%    4    2
+batch family rank512n1024         21   84   -0.24%   -0.24%    2    3
+batch length long                 15   60   -0.23%   -0.26%    1    2
+batch length medium               15   60   -0.68%   -0.30%    4    1
+batch length short                15   60   -0.27%   -0.02%    1    2

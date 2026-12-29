@@ -1,0 +1,1 @@
+cargo fmt -p matcher_rs -- --check passed

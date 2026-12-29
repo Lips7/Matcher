@@ -1,0 +1,28 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index e2470ab3..5a229ab9 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -17,9 +17,7 @@ impl Group {
+     // horizon is only valid in the absence of this start-order plan.
+     #[inline]
+     pub(crate) fn independent_starts(&self, text: &str) -> Option<&crate::search::Quads> {
+-        self.quads
+-            .as_deref()
+-            .filter(|_| text.len() < crate::search::MIN_BLOCK_BYTES)
++        self.quads.as_deref().filter(|_| !text.is_empty())
+     }
+ 
+     #[inline]
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index efe85726..78c74f91 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -427,7 +427,7 @@ impl Compiled {
+             };
+             // Full blocks already interleave several DFA lanes. Leave their
+             // buffered callback independent of the optional prefix probe.
+-            let found = if RETIRE {
++            let found = if RETIRE && group.quads.is_none() {
+                 group.index.evidence(&view.text, witness, record)
+             } else {
+                 group.independent_evidence(&view.text, witness, record)

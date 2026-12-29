@@ -1,0 +1,227 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index e2470ab3..3d41ce1b 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -13,13 +13,13 @@ impl LiteralHit<'_> {
+ }
+ 
+ impl Group {
+-    // Keep the buffered DFA for full blocks. The positional proof
++    // Keep the buffered DFA for denser full blocks. The positional proof
+     // horizon is only valid in the absence of this start-order plan.
+     #[inline]
+     pub(crate) fn independent_starts(&self, text: &str) -> Option<&crate::search::Quads> {
+         self.quads
+             .as_deref()
+-            .filter(|_| text.len() < crate::search::MIN_BLOCK_BYTES)
++            .filter(|plan| text.len() < crate::search::MIN_BLOCK_BYTES || plan.sparse())
+     }
+ 
+     #[inline]
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 27a20a37..bce2fdda 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -272,7 +272,9 @@ impl Group {
+                 } else {
+                     build_index(pipeline, &keys, &rules, rule_meta, literal_exists, joint)?
+                 };
+-                if !folded && !keys[0].as_bytes()[0].is_ascii() {
++                // Keys are sorted. Use the median initial so that adding
++                // a few ASCII spellings keeps the scalar plan available.
++                if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
+                     normalized = crate::search::Normalized::build(&keys);
+                 }
+                 raw_words = rows
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index efe85726..b4bd1827 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -135,19 +135,6 @@ impl Compiled {
+                 if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
+                     return ControlFlow::Continue(false);
+                 }
+-                // Keep the interleaved byte DFA for complete blocks.
+-                if let Some(index) = &group.normalized
+-                    && (text.len() < crate::search::MIN_EVIDENCE_BYTES
+-                        || group.index.dfa().is_none())
+-                {
+-                    if self.scan_normalized(index, group, text, scratch, goal)? {
+-                        return ControlFlow::Continue(true);
+-                    }
+-                    // A contributing edit changed width. Replay once with
+-                    // exact offsets, starting a fresh term epoch below.
+-                    scratch.ids.clear();
+-                    scratch.ranges.clear();
+-                }
+                 if text.len() >= crate::search::MIN_BLOCK_BYTES {
+                     return self.scan_folded::<true>(group, text, scratch, goal);
+                 }
+@@ -287,13 +274,11 @@ impl Compiled {
+         text: &str,
+         scratch: &mut Scratch,
+         goal: Goal,
+-    ) -> ControlFlow<usize, bool> {
++    ) -> ControlFlow<usize, Option<usize>> {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+-        scratch.positions.clear();
+-        scratch.begin_terms(0);
+-        let ok = index.scan(text, |pattern, span| {
++        index.scan(text, |pattern, span| {
+             for target in &*group.targets[pattern] {
+                 if target.scope == Scope::Raw {
+                     if group.raw_words[pattern].as_deref() != Some(&text[span.clone()])
+@@ -314,11 +299,7 @@ impl Compiled {
+                 }
+             }
+             ControlFlow::Continue(())
+-        })?;
+-        if ok {
+-            scratch.finish_positions();
+-        }
+-        ControlFlow::Continue(ok)
++        })
+     }
+ 
+     // Scalar folds concatenate replacements. Every raw hit therefore
+@@ -343,6 +324,26 @@ impl Compiled {
+         let mut consumed = 0;
+         scratch.positions.clear();
+         scratch.begin_terms(0);
++        let mut source_base = 0;
++        // Keep the interleaved byte DFA for complete blocks.
++        if let Some(index) = &group.normalized
++            && (text.len() < crate::search::MIN_EVIDENCE_BYTES || group.index.dfa().is_none())
++        {
++            let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
++                scratch.finish_positions();
++                return ControlFlow::Continue(true);
++            };
++            // Remapped witnesses fit in the first window. Their
++            // overlapping suffix never enters the growing-window loop.
++            debug_assert!(!prefix);
++            // Every participating symbol before the cut preserves its
++            // width. Keep one spelling and its left neighbor to recover
++            // the state. Suppress hits wholly owned by the prefix.
++            let keep = group.index.max_pattern_len().saturating_add(4);
++            source_base = text.floor_char_boundary(cut.saturating_sub(keep));
++            tail = &text[source_base..];
++            consumed = cut - source_base;
++        }
+         if RETIRE {
+             scratch.patterns.begin(0);
+         }
+@@ -414,7 +415,10 @@ impl Compiled {
+                     }
+                     complete &= target.threshold == 1;
+                     if positions {
+-                        scratch.record_position(target, &source);
++                        scratch.record_position(
++                            target,
++                            &(source.start + source_base..source.end + source_base),
++                        );
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+                         scratch.ids.notify(self, target.fact, witness)?;
+@@ -425,13 +429,7 @@ impl Compiled {
+                 }
+                 ControlFlow::Continue(())
+             };
+-            // Full blocks already interleave several DFA lanes. Leave their
+-            // buffered callback independent of the optional prefix probe.
+-            let found = if RETIRE {
+-                group.index.evidence(&view.text, witness, record)
+-            } else {
+-                group.independent_evidence(&view.text, witness, record)
+-            };
++            let found = group.independent_evidence(&view.text, witness, record);
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index c83cf911..f9110f02 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -284,7 +284,11 @@ impl Index {
+             return None;
+         }
+         if group {
+-            if text.len() < MIN_EVIDENCE_BYTES {
++            // A shorter full scan can still amortize the overlap when
++            // each lane has room for two actual pattern widths.
++            if text.len() < MIN_EVIDENCE_BYTES
++                && (text.len() < 2 * MIN_LANE_BYTES || *max_len > text.len() / (2 * LANES))
++            {
+                 return None;
+             }
+         } else if text.len() < MIN_BLOCK_BYTES
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index bb0f9954..3ad4a7e3 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -124,6 +124,13 @@ impl Quads {
+         }))
+     }
+ 
++    // Full blocks can amortize the six-lane DFA. Keep probing when
++    // the number of prefixes is at most a quarter of the available
++    // bucket bits per table. Dense runs still resume on the DFA.
++    pub(crate) fn sparse(&self) -> bool {
++        self.entries.len() <= self.backend.rows() * 2
++    }
++
+     #[inline(never)]
+     pub(crate) fn visit<B>(
+         &self,
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index c587f95c..dbf5b707 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -237,7 +237,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             if ALIAS && label == u32::from(PROJECT) {
+                 // NONE is never a live state. The normalized visitor
+                 // stops here before this sentinel can reach the trie.
+-                return visit(NONE, NONE, end);
++                return visit(NONE, NONE, text.floor_char_boundary(end - 1));
+             }
+             if label == 0 {
+                 state = 0;
+@@ -399,28 +399,28 @@ impl Normalized {
+         Some(Box::new(Self(trie)))
+     }
+ 
+-    // A witness can stop immediately. Otherwise report whether this
+-    // traversal covered the complete input without a projection.
++    // A witness can stop immediately. Otherwise return the source
++    // offset of the first scalar requiring projection, if any.
+     pub(crate) fn scan(
+         &self,
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
+-    ) -> ControlFlow<usize, bool> {
++    ) -> ControlFlow<usize, Option<usize>> {
+         let result = self.0.walk::<true, _>(text, |state, mut out, end| {
+             if state == NONE {
+-                return ControlFlow::Break(None);
++                return ControlFlow::Break(Err(end));
+             }
+             while out != NONE {
+                 let p = &self.0.patterns[out as usize];
+-                hit(out as usize, end - p.len as usize..end).map_break(Some)?;
++                hit(out as usize, end - p.len as usize..end).map_break(Ok)?;
+                 out = p.next;
+             }
+             ControlFlow::Continue(())
+         });
+         match result {
+-            ControlFlow::Continue(()) => ControlFlow::Continue(true),
+-            ControlFlow::Break(None) => ControlFlow::Continue(false),
+-            ControlFlow::Break(Some(x)) => ControlFlow::Break(x),
++            ControlFlow::Continue(()) => ControlFlow::Continue(None),
++            ControlFlow::Break(Err(cut)) => ControlFlow::Continue(Some(cut)),
++            ControlFlow::Break(Ok(x)) => ControlFlow::Break(x),
+         }
+     }
+ }

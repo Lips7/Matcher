@@ -1,0 +1,19 @@
+up core-main +10.29% +7.41% corpus-dev/en-long-literal-32768/find
+up core-main +12.38% +8.89% corpus-dev/mixed-long-literal-2048/find_all_into
+up core-main +8.35% +8.46% mixed-rules/32768-t100-sparse/find_all_into
+up core-main +6.43% +6.41% varied/mixed-literal-32/is_match
+up core-main +17.70% +17.71% mixed-rules/8192-t25-dense/find
+up core-main +26.31% +40.55% corpus-holdout/en-long-literal-128/find_all_into
+up core-main +8.42% +9.41% varied-holdout/ascii-fold-32/find
+
+core-main                        fix APIs      CPU     wall  low high
+single                            63  132   +0.84%   +0.65%    0    7
+single find                       38   38   +0.76%   +0.88%    0    3
+single find_all_into              26   26   +2.05%   +2.30%    0    3
+single is_match                   35   35   +0.56%   +0.68%    0    1
+single match_ids_into             33   33   +0.46%   -0.60%    0    0
+single suite corpus-dev           14   31   +0.06%   -0.13%    0    2
+single suite corpus-holdout       14   30   +0.75%   +0.70%    0    1
+single suite mixed-rules           4   10   +3.27%   +3.05%    0    2
+single suite varied               16   35   +0.67%   +1.12%    0    1
+single suite varied-holdout       15   26   +1.19%   +0.20%    0    1

@@ -1,0 +1,12 @@
+
+diverse                          fix APIs      CPU     wall  low high
+single                            18   72   -0.27%   -0.20%    0    0
+single family cross2048            9   36   -0.52%   -0.41%    0    0
+single family cross256             9   36   -0.03%   +0.02%    0    0
+single find                       18   18   +0.13%   +0.09%    0    0
+single find_all_into              18   18   -1.54%   -1.22%    0    0
+single is_match                   18   18   -0.39%   -0.41%    0    0
+single length long                 6   24   -1.18%   -0.97%    0    0
+single length medium               6   24   +0.81%   +0.90%    0    0
+single length short                6   24   -0.44%   -0.51%    0    0
+single match_ids_into             18   18   +0.72%   +0.76%    0    0

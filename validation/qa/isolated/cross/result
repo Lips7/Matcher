@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD c85ef090)
+HEAD is now at c85ef090 Specialize joined scans for stable and remapped dictionaries
+[2026-12-29T14:40:38Z] arm SHA=c85ef090e29e47cbdfe22179c0081df82af07f73
+passed=136 failed=0 ignored=0
+[2026-12-29T14:45:33Z] wasm-simd SHA=c85ef090e29e47cbdfe22179c0081df82af07f73 RUSTFLAGS=-C target-feature=+simd128
+passed=258 failed=0 ignored=1
+[2026-12-29T14:46:43Z] wasm-scalar SHA=c85ef090e29e47cbdfe22179c0081df82af07f73 RUSTFLAGS=-C target-feature=-simd128
+passed=258 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for c85ef090e29e47cbdfe22179c0081df82af07f73; logs: /workspace/scratch/research/meter/logs/c85ef090

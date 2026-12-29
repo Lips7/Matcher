@@ -1,0 +1,42 @@
+up natural-main +97.62% +100.39% external/zh-medium-tail128/find_all_into
+up natural-main +57.84% +58.18% external/zh-medium-tail2048/find_all_into
+up natural-main +8.96% +8.99% external/zh-short-tail2048/find_all_into
+up natural-main +13.97% +13.88% external/zh-medium-head512/find_all_into
+up natural-main +65.34% +67.39% external/zh-medium-tail512/find_all_into
+up natural-main +7.59% +7.43% external/ja-short-tail512/find_all_into
+up natural-main +20.07% +22.18% external/ja-medium-head512/find_all_into
+up natural-main +34.14% +34.46% external/ko-medium-tail512/is_match
+up natural-main +14.44% +16.96% external/zh-medium-head2048/find_all_into
+up natural-main +10.06% +10.09% external/zh-short-tail2048/is_match
+up natural-main +25.14% +26.22% external/ja-medium-tail512/find_all_into
+up natural-main +8.83% +9.95% external/ja-short-tail2048/is_match
+up natural-main +18.66% +18.96% external/zh-medium-head128/find_all_into
+up natural-main +23.18% +23.31% external/ko-medium-head128/find_all_into
+up natural-main +14.15% +13.62% external/ko-medium-head512/find_all_into
+up natural-main +33.36% +35.14% external/ja-medium-tail128/find_all_into
+up natural-main +83.52% +83.40% external/ko-medium-tail128/find_all_into
+up natural-main +32.24% +32.25% external/ja-medium-tail2048/find_all_into
+up natural-main +27.69% +28.05% external/ar-medium-tail128/find_all_into
+up natural-main +19.82% +18.99% external/he-medium-tail2048/find_all_into
+up natural-main +15.52% +15.55% external/he-short-tail128/is_match
+up natural-main +43.17% +43.29% external/he-medium-tail128/find_all_into
+up natural-main +14.02% +14.37% external/ar-medium-tail512/find_all_into
+up natural-main +33.47% +35.46% external/he-medium-tail512/find_all_into
+up natural-main +8.80% +7.85% external/el-medium-tail2048/is_match
+up natural-main +7.91% +8.31% external/ar-medium-head128/find_all_into
+up natural-main +12.79% +12.81% external/ru-medium-tail128/find_all_into
+up natural-main +15.48% +15.90% external/he-medium-head512/find_all_into
+up natural-main +12.06% +7.73% external/ar-medium-head512/find_all_into
+
+natural-main                     fix APIs      CPU     wall  low high
+single                            96  192   -4.80%   -4.59%   57   29
+single family head128             16   32   -8.05%   -7.72%   13    3
+single family head2048            16   32   -8.55%   -7.87%   11    1
+single family head512             16   32   -9.26%   -9.46%   13    5
+single family tail128             16   32   +0.72%   +0.99%    6    7
+single family tail2048            16   32   -0.79%   -1.21%    5    7
+single family tail512             16   32   -2.38%   -1.81%    9    6
+single find_all_into              96   96   -1.54%   -1.38%   29   24
+single is_match                   96   96   -7.96%   -7.70%   28    5
+single length medium              48   96   +3.78%   +4.16%   11   24
+single length short               48   96  -12.68%  -12.61%   46    5

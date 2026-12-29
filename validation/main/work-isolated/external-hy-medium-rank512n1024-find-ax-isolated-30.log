@@ -1,0 +1,33 @@
+==1375342== Callgrind, a call-graph generating cache profiler
+==1375342== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1375342== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1375342== Command: /workspace/scratch/batchlab/profile-ax-isolated external/hy-medium-rank512n1024 find --paired
+==1375342== 
+--1375342-- warning: L3 cache found, using its data for the LL simulation.
+--1375342-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1375342-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1375342== For interactive control, run 'callgrind_control -h'.
+==1375342== 
+==1375342== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1375342== Collected : 140558426 32730303 14523406 56224 1030948 106752 4154 5803 23072 24216629 1660964 200766 1077
+==1375342== 
+==1375342== I   refs:      140,558,426
+==1375342== I1  misses:         56,224
+==1375342== LLi misses:          4,154
+==1375342== I1  miss rate:        0.04%
+==1375342== LLi miss rate:        0.00%
+==1375342== 
+==1375342== D   refs:       47,253,709  (32,730,303 rd + 14,523,406 wr)
+==1375342== D1  misses:      1,137,700  ( 1,030,948 rd +    106,752 wr)
+==1375342== LLd misses:         28,875  (     5,803 rd +     23,072 wr)
+==1375342== D1  miss rate:         2.4% (       3.1%   +        0.7%  )
+==1375342== LLd miss rate:         0.1% (       0.0%   +        0.2%  )
+==1375342== 
+==1375342== LL refs:         1,193,924  ( 1,087,172 rd +    106,752 wr)
+==1375342== LL misses:          33,029  (     9,957 rd +     23,072 wr)
+==1375342== LL miss rate:          0.0% (       0.0%   +        0.2%  )
+==1375342== 
+==1375342== Branches:       24,417,395  (24,216,629 cond +    200,766 ind)
+==1375342== Mispredicts:     1,662,041  ( 1,660,964 cond +      1,077 ind)
+==1375342== Mispred rate:          6.8% (       6.9%     +        0.5%   )
+totals: 140558426 32730303 14523406 56224 1030948 106752 4154 5803 23072 24216629 1660964 200766 1077

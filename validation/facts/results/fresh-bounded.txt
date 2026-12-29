@@ -1,0 +1,22 @@
+up fresh +6.03% +6.15% external/es-medium-mixed/find
+up fresh +8.23% +8.24% external/de-long-mixed-small/batch_find
+up fresh +10.07% +9.97% external/es-long-mixed/match_ids_into
+
+fresh                            fix APIs      CPU     wall  low high
+batch                              6   18   -0.03%   -0.02%    0    1
+batch batch_find                   6    6   +1.20%   +1.21%    0    1
+batch batch_find_all               6    6   -0.07%   -0.06%    0    0
+batch batch_match_ids              6    6   -1.20%   -1.19%    0    0
+batch family mixed                 3    9   -0.91%   -0.93%    0    0
+batch family mixed-small           3    9   +0.87%   +0.90%    0    1
+batch length long                  6   18   -0.03%   -0.02%    0    1
+single                            18   72  -14.46%  -14.49%   50    2
+single family mixed                9   36   -8.83%   -8.77%   23    2
+single family mixed-small          9   36  -19.74%  -19.86%   27    0
+single find                       18   18  -12.03%  -12.05%   11    1
+single find_all_into              18   18  -12.79%  -12.74%   10    0
+single is_match                   18   18  -21.41%  -21.50%   17    0
+single length long                 6   24   -6.95%   -6.91%    6    1
+single length medium               6   24  -16.72%  -16.78%   20    1
+single length short                6   24  -19.23%  -19.30%   24    0
+single match_ids_into             18   18  -11.19%  -11.27%   12    1

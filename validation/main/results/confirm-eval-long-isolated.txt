@@ -1,0 +1,18 @@
+up confirm-eval-long +8.44% +8.31% external/nl-long-mixed/find_all_into
+
+confirm-eval-long                fix APIs      CPU     wall  low high
+batch                              6   18  -10.77%  -10.75%    9    0
+batch batch_find                   6    6  -10.81%  -10.85%    3    0
+batch batch_find_all               6    6  -10.95%  -10.81%    3    0
+batch batch_match_ids              6    6  -10.55%  -10.58%    3    0
+batch family mixed                 3    9   +1.82%   +2.73%    0    0
+batch family mixed-small           3    9  -21.81%  -22.46%    9    0
+batch length long                  6   18  -10.77%  -10.75%    9    0
+single                             6   24  -14.78%  -14.85%   14    1
+single family mixed                3   12   -2.50%   -2.53%    3    1
+single family mixed-small          3   12  -25.52%  -25.61%   11    0
+single find                        6    6  -12.12%  -11.47%    3    0
+single find_all_into               6    6  -10.31%  -10.09%    3    1
+single is_match                    6    6  -26.40%  -27.71%    6    0
+single length long                 6   24  -14.78%  -14.85%   14    1
+single match_ids_into              6    6   -9.09%   -8.65%    2    0

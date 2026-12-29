@@ -1,0 +1,23 @@
+up core-eval-batch +12.69% +12.78% varied-holdout/mixed-compound-32/batch_find
+up core-eval-batch +9.30% +9.15% corpus-holdout/zh-long-literal-1024/batch_find
+up core-eval-batch +18.65% +18.52% varied-holdout/mixed-compound-32/batch_find_all
+up core-eval-batch +12.89% +12.96% varied-holdout/mixed-compound-32/batch_match_ids
+up core-eval-batch +11.39% +12.08% varied/mixed-compound-32/batch_find_all
+up core-eval-batch +8.08% +8.47% corpus-holdout/en-long-normalize/batch_find
+up core-eval-batch +12.09% +11.88% varied-holdout/han-fold-2048/batch_match_ids
+up core-eval-batch +11.56% +11.60% corpus-dev/zh-short-literal-128/batch_is_match
+up core-eval-batch +12.55% +15.46% varied-holdout/mixed-compound-32/batch_is_match
+
+core-eval-batch                  fix APIs      CPU     wall  low high
+batch                            154  616   -0.06%   +0.04%   13    9
+batch batch_find                 154  154   +0.15%   +0.42%    3    3
+batch batch_find_all             154  154   -0.16%   -0.06%    2    2
+batch batch_is_match             154  154   -0.10%   -0.08%    5    2
+batch batch_match_ids            154  154   -0.14%   -0.12%    3    2
+batch suite batch                 50  200   +0.31%   +0.15%    2    0
+batch suite corpus-dev            21   84   +0.28%   +0.10%    0    1
+batch suite corpus-holdout        21   84   -0.16%   +0.65%    0    2
+batch suite decisions             10   40   -0.02%   +1.28%    0    0
+batch suite mixed-rules            4   16   +1.34%   +1.30%    0    0
+batch suite varied                24   96   -0.56%   -0.78%    4    1
+batch suite varied-holdout        24   96   -0.79%   -0.67%    7    5

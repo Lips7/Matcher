@@ -1,0 +1,107 @@
+up natural-cjk +83.22% +83.49% external/ja-long-head128/find
+up natural-cjk +18.54% +18.25% external/ja-long-head512/find
+up natural-cjk +8.71% +8.06% external/ja-short-tail2048/find_all_into
+up natural-cjk +96.32% +96.57% external/zh-medium-tail128/find_all_into
+up natural-cjk +62.05% +62.29% external/zh-medium-tail2048/find_all_into
+up natural-cjk +38.41% +38.62% external/ja-long-head512/match_ids_into
+up natural-cjk +27.92% +27.72% external/ko-long-head512/find_all_into
+up natural-cjk +9.88% +9.92% external/zh-short-tail2048/find_all_into
+up natural-cjk +87.84% +88.02% external/zh-long-tail2048/find
+up natural-cjk +93.98% +94.29% external/ko-medium-tail128/find
+up natural-cjk +21.74% +21.79% external/ja-medium-head2048/match_ids_into
+up natural-cjk +83.97% +84.21% external/zh-long-head128/find
+up natural-cjk +37.35% +37.54% external/ja-medium-tail2048/match_ids_into
+up natural-cjk +49.80% +49.89% external/ja-long-tail512/find_all_into
+up natural-cjk +35.25% +35.20% external/ko-medium-head512/match_ids_into
+up natural-cjk +21.02% +21.19% external/zh-medium-head512/find_all_into
+up natural-cjk +43.20% +43.24% external/zh-long-head512/find_all_into
+up natural-cjk +16.92% +17.03% external/zh-short-tail2048/find
+up natural-cjk +9.92% +10.08% external/ja-medium-head512/match_ids_into
+up natural-cjk +12.26% +12.30% external/zh-medium-head512/find
+up natural-cjk +56.58% +56.42% external/zh-medium-tail512/find_all_into
+up natural-cjk +55.67% +55.82% external/zh-long-head512/match_ids_into
+up natural-cjk +16.58% +16.55% external/zh-medium-head128/match_ids_into
+up natural-cjk +139.54% +139.57% external/ko-long-head128/match_ids_into
+up natural-cjk +141.77% +142.15% external/ko-long-head128/find
+up natural-cjk +25.78% +25.86% external/ko-medium-head128/find
+up natural-cjk +98.99% +99.15% external/zh-long-tail128/find
+up natural-cjk +37.11% +37.24% external/ja-medium-tail128/find
+up natural-cjk +99.96% +98.99% external/zh-long-head512/find
+up natural-cjk +56.39% +56.51% external/zh-medium-tail2048/match_ids_into
+up natural-cjk +226.01% +227.70% external/ko-long-tail128/find
+up natural-cjk +86.11% +86.21% external/ja-long-head128/find_all_into
+up natural-cjk +42.02% +42.13% external/ja-long-head512/find_all_into
+up natural-cjk +56.67% +56.64% external/ja-long-tail2048/find_all_into
+up natural-cjk +27.23% +27.14% external/ko-long-head512/match_ids_into
+up natural-cjk +43.21% +43.39% external/ja-medium-head128/find_all_into
+up natural-cjk +111.93% +112.58% external/zh-long-tail2048/match_ids_into
+up natural-cjk +56.26% +56.36% external/zh-long-head2048/match_ids_into
+up natural-cjk +57.52% +57.06% external/zh-long-head2048/find
+up natural-cjk +83.50% +83.62% external/zh-long-tail2048/find_all_into
+up natural-cjk +30.44% +30.46% external/ja-medium-tail128/match_ids_into
+up natural-cjk +35.51% +35.72% external/zh-long-head2048/find_all_into
+up natural-cjk +49.66% +49.72% external/ja-long-tail2048/find
+up natural-cjk +37.84% +54.08% external/ko-medium-tail512/is_match
+up natural-cjk +14.93% +16.23% external/zh-medium-head2048/match_ids_into
+up natural-cjk +9.51% +9.36% external/ja-short-tail512/is_match
+up natural-cjk +39.81% +43.27% external/ko-medium-head128/match_ids_into
+up natural-cjk +12.02% +12.08% external/zh-short-tail2048/match_ids_into
+up natural-cjk +93.05% +93.48% external/zh-medium-tail128/match_ids_into
+up natural-cjk +112.94% +119.22% external/ko-medium-tail128/match_ids_into
+up natural-cjk +93.31% +93.15% external/ja-long-tail128/match_ids_into
+up natural-cjk +32.34% +32.41% external/zh-medium-head128/find
+up natural-cjk +30.43% +30.23% external/ja-medium-head128/match_ids_into
+up natural-cjk +26.19% +26.36% external/zh-medium-head2048/find
+up natural-cjk +57.02% +57.26% external/zh-medium-tail512/find
+up natural-cjk +121.83% +116.13% external/zh-long-tail512/find_all_into
+up natural-cjk +12.93% +13.02% external/zh-short-tail2048/is_match
+up natural-cjk +32.10% +32.40% external/ja-medium-tail512/match_ids_into
+up natural-cjk +85.51% +89.50% external/zh-long-head128/find_all_into
+up natural-cjk +119.17% +120.31% external/zh-long-tail128/match_ids_into
+up natural-cjk +22.81% +22.91% external/ja-medium-tail2048/find
+up natural-cjk +25.01% +24.77% external/ja-medium-tail512/find_all_into
+up natural-cjk +26.72% +26.84% external/ja-long-tail128/find
+up natural-cjk +10.99% +11.17% external/ja-short-tail2048/is_match
+up natural-cjk +80.09% +92.31% external/zh-medium-tail128/find
+up natural-cjk +20.56% +20.68% external/ko-long-head512/find
+up natural-cjk +20.39% +20.48% external/zh-medium-head128/find_all_into
+up natural-cjk +90.90% +91.18% external/zh-medium-tail2048/find
+up natural-cjk +18.86% +18.91% external/ko-medium-head128/find_all_into
+up natural-cjk +13.09% +10.63% external/ko-medium-head512/find_all_into
+up natural-cjk +35.18% +50.83% external/zh-long-head128/match_ids_into
+up natural-cjk +55.19% +55.39% external/ja-long-tail512/match_ids_into
+up natural-cjk +229.10% +231.93% external/ko-long-tail128/find_all_into
+up natural-cjk +61.36% +61.67% external/ja-long-head128/match_ids_into
+up natural-cjk +57.35% +57.33% external/ja-long-tail2048/match_ids_into
+up natural-cjk +8.66% +8.72% external/ja-short-tail2048/find
+up natural-cjk +19.32% +19.49% external/ja-short-tail512/match_ids_into
+up natural-cjk +94.16% +119.88% external/zh-long-tail512/find
+up natural-cjk +11.15% +10.94% external/ko-long-tail512/match_ids_into
+up natural-cjk +96.38% +99.86% external/zh-long-tail512/match_ids_into
+up natural-cjk +49.00% +50.03% external/ja-long-tail512/find
+up natural-cjk +22.87% +22.68% external/ko-medium-head512/find
+up natural-cjk +29.54% +29.51% external/ja-medium-tail128/find_all_into
+up natural-cjk +19.91% +25.00% external/zh-medium-head512/match_ids_into
+up natural-cjk +101.41% +105.87% external/ko-medium-tail128/find_all_into
+up natural-cjk +23.13% +23.23% external/ja-medium-tail2048/find_all_into
+up natural-cjk +83.21% +87.63% external/ko-long-head128/find_all_into
+up natural-cjk +30.72% +30.81% external/ja-long-tail128/find_all_into
+up natural-cjk +100.76% +101.06% external/zh-long-tail128/find_all_into
+up natural-cjk +223.72% +241.48% external/ko-long-tail128/match_ids_into
+up natural-cjk +61.79% +60.84% external/zh-medium-tail512/match_ids_into
+
+natural-cjk                      fix APIs      CPU     wall  low high
+single                            54  216  +17.35%  +17.59%   26   91
+single family head128              9   36  +17.94%  +18.47%   11   17
+single family head2048             9   36   +3.56%   +3.27%    3    6
+single family head512              9   36   +8.97%   +9.30%   10   16
+single family tail128              9   36  +37.75%  +38.56%    2   18
+single family tail2048             9   36  +19.67%  +19.64%    0   19
+single family tail512              9   36  +19.02%  +19.27%    0   15
+single find                       54   54  +23.23%  +22.94%    7   27
+single find_all_into              54   54  +22.38%  +22.48%    5   28
+single is_match                   54   54   -0.12%   +0.34%    7    4
+single length long                18   72  +39.07%  +39.95%    0   43
+single length medium              18   72  +20.78%  +20.97%    0   39
+single length short               18   72   -3.79%   -3.95%   26    9
+single match_ids_into             54   54  +25.89%  +26.56%    7   32

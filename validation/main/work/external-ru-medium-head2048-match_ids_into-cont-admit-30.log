@@ -1,0 +1,33 @@
+==1300574== Callgrind, a call-graph generating cache profiler
+==1300574== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1300574== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1300574== Command: /workspace/scratch/batchlab/profile-cont-admit external/ru-medium-head2048 match_ids_into --paired
+==1300574== 
+--1300574-- warning: L3 cache found, using its data for the LL simulation.
+--1300574-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1300574-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1300574== For interactive control, run 'callgrind_control -h'.
+==1300574== 
+==1300574== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1300574== Collected : 172233014 46032445 20000992 36781 1479069 158797 4087 3005 24896 29701151 2124422 392094 1295
+==1300574== 
+==1300574== I   refs:      172,233,014
+==1300574== I1  misses:         36,781
+==1300574== LLi misses:          4,087
+==1300574== I1  miss rate:        0.02%
+==1300574== LLi miss rate:        0.00%
+==1300574== 
+==1300574== D   refs:       66,033,437  (46,032,445 rd + 20,000,992 wr)
+==1300574== D1  misses:      1,637,866  ( 1,479,069 rd +    158,797 wr)
+==1300574== LLd misses:         27,901  (     3,005 rd +     24,896 wr)
+==1300574== D1  miss rate:         2.5% (       3.2%   +        0.8%  )
+==1300574== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==1300574== 
+==1300574== LL refs:         1,674,647  ( 1,515,850 rd +    158,797 wr)
+==1300574== LL misses:          31,988  (     7,092 rd +     24,896 wr)
+==1300574== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==1300574== 
+==1300574== Branches:       30,093,245  (29,701,151 cond +    392,094 ind)
+==1300574== Mispredicts:     2,125,717  ( 2,124,422 cond +      1,295 ind)
+==1300574== Mispred rate:          7.1% (       7.2%     +        0.3%   )
+totals: 172233014 46032445 20000992 36781 1479069 158797 4087 3005 24896 29701151 2124422 392094 1295

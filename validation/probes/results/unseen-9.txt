@@ -1,0 +1,200 @@
+unseen 9 A/A p90 log (0.05099645906162832, 0.06188301000198553)
+Group             cases cells   gCPU    gWall low high   unitCPU   unitWall
+All                   45 180  -0.32%  -0.51%  34  29   +0.84%   +0.58%
+hy                     6  24  -4.30%  -4.95%   8   4   -2.61%   -3.30%
+short                 15  60  -0.99%  -0.76%   9   6   -0.15%   +0.88%
+rank512n1024          21  84  -1.93%  -2.33%  22  12   -8.32%   -8.42%
+match_ids_into        45  45  -0.22%  -0.63%   7   6   +1.61%   +1.47%
+fa                     6  24  +6.37%  +6.87%   2   8  +16.10%  +16.84%
+long                  15  60  +0.92%  +0.99%  11  13   +1.10%   +0.97%
+find_all_into         45  45  -0.22%  +0.00%   9   7   +0.11%   -0.32%
+bg                     6  24  -8.81%  -9.93%  11   0  -13.23%  -13.11%
+rank0n192             24  96  +1.11%  +1.10%  12  17   +8.45%   +7.77%
+uk                     6  24  -7.52%  -7.67%  13   3   +3.42%   +2.86%
+medium                15  60  -0.88%  -1.75%  14  10   -1.22%   -2.96%
+ur                     6  24  +2.61%  +2.51%   0   5   -1.21%   -1.48%
+mr                     3  12  +2.82%  +3.32%   0   0   +4.13%   +4.14%
+ka                     6  24  +3.64%  +3.41%   0   4   +4.81%   +4.42%
+is_match              45  45  -1.33%  -1.92%  10  11   -0.77%   -1.02%
+ta                     6  24  +5.46%  +5.71%   0   5   +3.67%   +3.61%
+find                  45  45  +0.50%  +0.51%   8   5   +1.09%   +1.23%
+ 0  +1.60%  +1.70%     35.0ns external/bg-long-rank0n192/find
+ 0  -0.56%  +0.34%  16224.7ns external/bg-long-rank0n192/find_all_into
+ 0  +3.80%  +3.68%     37.1ns external/bg-long-rank0n192/is_match
+ 0  -0.67%  -0.87%  17950.6ns external/bg-long-rank0n192/match_ids_into
+-1  -6.28%  -6.61%     74.4ns external/bg-long-rank512n1024/find
+-1 -23.96% -23.14%  16295.0ns external/bg-long-rank512n1024/find_all_into
+-1 -19.26% -19.56%    122.7ns external/bg-long-rank512n1024/is_match
+-1 -31.81% -32.46%  15861.9ns external/bg-long-rank512n1024/match_ids_into
+ 0  -0.74%  -0.56%     39.9ns external/bg-medium-rank0n192/find
+ 0  +0.39%  -0.61%   1723.0ns external/bg-medium-rank0n192/find_all_into
+ 0  +7.11%  -9.86%     43.3ns external/bg-medium-rank0n192/is_match
+ 0  +0.57%  +0.55%   1864.4ns external/bg-medium-rank0n192/match_ids_into
+-1 -19.17% -18.94%    112.0ns external/bg-medium-rank512n1024/find
+-1 -18.42% -19.03%   1291.7ns external/bg-medium-rank512n1024/find_all_into
+-1 -13.33% -15.11%     59.0ns external/bg-medium-rank512n1024/is_match
+-1 -23.92% -24.23%   1381.5ns external/bg-medium-rank512n1024/match_ids_into
+ 0  +4.15%  +4.05%     48.2ns external/bg-short-rank0n192/find
+ 0  -0.32%  -0.32%    297.8ns external/bg-short-rank0n192/find_all_into
+ 0  -4.75%  -4.87%     54.9ns external/bg-short-rank0n192/is_match
+ 0  -0.87%  -0.65%    300.8ns external/bg-short-rank0n192/match_ids_into
+-1 -14.29% -13.91%    107.6ns external/bg-short-rank512n1024/find
+-1 -16.92% -17.45%    240.4ns external/bg-short-rank512n1024/find_all_into
+-1 -13.58% -13.62%     66.3ns external/bg-short-rank512n1024/is_match
+ 0  -4.91% -12.76%    144.9ns external/bg-short-rank512n1024/match_ids_into
+ 0 -10.87% -11.51%     42.1ns external/fa-long-rank0n192/find
+ 1 +22.50% +22.61%  12452.0ns external/fa-long-rank0n192/find_all_into
+-1 -15.54% -15.53%     24.5ns external/fa-long-rank0n192/is_match
+ 1 +24.76% +25.44%  15369.3ns external/fa-long-rank0n192/match_ids_into
+ 0 +54.67% +56.16%    105.5ns external/fa-long-rank512n1024/find
+ 0  +0.41%  +0.42%   6715.4ns external/fa-long-rank512n1024/find_all_into
+ 1 +21.09% +21.20%     32.0ns external/fa-long-rank512n1024/is_match
+ 0  +3.56%  +4.98%   8194.2ns external/fa-long-rank512n1024/match_ids_into
+ 0  -5.43%  -5.77%     51.8ns external/fa-medium-rank0n192/find
+ 1 +37.79% +38.05%   1411.5ns external/fa-medium-rank0n192/find_all_into
+ 0  -2.33% -12.81%     34.1ns external/fa-medium-rank0n192/is_match
+ 1 +26.26% +27.00%   1269.3ns external/fa-medium-rank0n192/match_ids_into
+ 0 +12.94%  +5.37%     70.8ns external/fa-medium-rank512n1024/find
+ 0  -0.75%  -0.79%   1088.8ns external/fa-medium-rank512n1024/find_all_into
+ 1 +10.70% +10.79%     64.5ns external/fa-medium-rank512n1024/is_match
+ 0  +0.20%  +0.85%    712.1ns external/fa-medium-rank512n1024/match_ids_into
+ 0  -6.12%  -6.08%     44.2ns external/fa-short-rank0n192/find
+ 0  +0.39% +31.94%    353.4ns external/fa-short-rank0n192/find_all_into
+-1 -12.21% -12.22%     48.5ns external/fa-short-rank0n192/is_match
+ 0  -3.21%  -3.26%    215.0ns external/fa-short-rank0n192/match_ids_into
+ 0  +3.06%  +0.77%     42.8ns external/fa-short-rank512n1024/find
+ 1  +5.99%  +8.11%    303.9ns external/fa-short-rank512n1024/find_all_into
+ 1 +11.27% +10.32%     51.3ns external/fa-short-rank512n1024/is_match
+ 0  +0.94%  +0.87%    181.7ns external/fa-short-rank512n1024/match_ids_into
+-1 -15.69% -15.82%     50.8ns external/hy-long-rank0n192/find
+-1 -14.32% -15.29%  10542.8ns external/hy-long-rank0n192/find_all_into
+-1 -23.97% -23.95%     34.8ns external/hy-long-rank0n192/is_match
+ 0  +6.35%  +6.34%  12801.1ns external/hy-long-rank0n192/match_ids_into
+ 1  +7.67%  +7.81%     97.7ns external/hy-long-rank512n1024/find
+ 0  -1.61%  -1.66%  18492.0ns external/hy-long-rank512n1024/find_all_into
+ 1 +17.38% +17.61%    156.9ns external/hy-long-rank512n1024/is_match
+ 0  -0.18%  -0.06%  17221.3ns external/hy-long-rank512n1024/match_ids_into
+-1 -13.63% -13.71%     60.7ns external/hy-medium-rank0n192/find
+-1 -17.48% -17.82%   1685.9ns external/hy-medium-rank0n192/find_all_into
+-1 -13.04% -12.79%     35.5ns external/hy-medium-rank0n192/is_match
+-1 -32.80% -32.06%   1293.7ns external/hy-medium-rank0n192/match_ids_into
+ 0  +6.41%  +6.58%     94.9ns external/hy-medium-rank512n1024/find
+ 0  -2.90%  -2.93%   2294.3ns external/hy-medium-rank512n1024/find_all_into
+ 1 +17.21% +17.41%     66.9ns external/hy-medium-rank512n1024/is_match
+ 0  +1.12% -13.90%   1860.6ns external/hy-medium-rank512n1024/match_ids_into
+ 0  -4.18%  -4.22%     56.2ns external/hy-short-rank0n192/find
+ 0  +1.08%  +1.02%    164.4ns external/hy-short-rank0n192/find_all_into
+-1  -9.59%  -9.68%     30.8ns external/hy-short-rank0n192/is_match
+ 0  -6.60%  -6.58%    255.7ns external/hy-short-rank0n192/match_ids_into
+ 0  +3.49%  +3.60%     90.3ns external/hy-short-rank512n1024/find
+ 0  +2.05%  +1.80%    220.1ns external/hy-short-rank512n1024/find_all_into
+ 1  +8.58%  +8.59%     89.9ns external/hy-short-rank512n1024/is_match
+ 0  +0.39%  +0.22%    138.9ns external/hy-short-rank512n1024/match_ids_into
+ 0  +2.87%  +3.08%     90.5ns external/ka-long-rank0n192/find
+ 1 +11.63% +11.61%  17922.3ns external/ka-long-rank0n192/find_all_into
+ 0  +1.48%  +1.51%     62.7ns external/ka-long-rank0n192/is_match
+ 0  +4.41%  +5.03%  18445.0ns external/ka-long-rank0n192/match_ids_into
+ 0  +3.36%  +3.40%    148.3ns external/ka-long-rank512n1024/find
+ 0  -1.07%  -0.83%  14847.7ns external/ka-long-rank512n1024/find_all_into
+ 0  -2.57%  -2.66%     76.7ns external/ka-long-rank512n1024/is_match
+ 0  -0.09%  -0.66%  16764.4ns external/ka-long-rank512n1024/match_ids_into
+ 0  -3.06%  +1.59%    151.1ns external/ka-medium-rank0n192/find
+ 0 +30.25% +15.29%   2433.0ns external/ka-medium-rank0n192/find_all_into
+ 0 -12.76% -12.04%    106.1ns external/ka-medium-rank0n192/is_match
+ 0  +0.68%  +0.32%   2005.9ns external/ka-medium-rank0n192/match_ids_into
+ 0  -1.46%  -1.57%     95.9ns external/ka-medium-rank512n1024/find
+ 0  +1.43%  -0.11%   1782.8ns external/ka-medium-rank512n1024/find_all_into
+ 1 +10.63% +10.87%    116.9ns external/ka-medium-rank512n1024/is_match
+ 0 +10.10% +13.46%   1276.9ns external/ka-medium-rank512n1024/match_ids_into
+ 0  +1.77%  +2.51%     87.6ns external/ka-short-rank0n192/find
+ 1 +11.01% +10.96%    327.0ns external/ka-short-rank0n192/find_all_into
+ 0  -0.01%  -0.19%    107.6ns external/ka-short-rank0n192/is_match
+ 1 +15.95% +16.09%    323.7ns external/ka-short-rank0n192/match_ids_into
+ 0  -0.49%  -0.52%     80.1ns external/ka-short-rank512n1024/find
+ 0  +5.63%  +5.59%    185.7ns external/ka-short-rank512n1024/find_all_into
+ 0  +0.60%  -0.18%     75.0ns external/ka-short-rank512n1024/is_match
+ 0  +4.05%  +4.01%    179.4ns external/ka-short-rank512n1024/match_ids_into
+ 0  +3.47%  +4.33%     37.1ns external/mr-long-rank0n192/find
+ 0  +3.00%  +2.93%   8453.1ns external/mr-long-rank0n192/find_all_into
+ 0  -9.98% -10.64%     22.5ns external/mr-long-rank0n192/is_match
+ 0  +5.16%  +5.12%   7400.6ns external/mr-long-rank0n192/match_ids_into
+ 0  +2.88% +10.47%     33.9ns external/mr-medium-rank0n192/find
+ 0  +1.07%  +1.46%    875.7ns external/mr-medium-rank0n192/find_all_into
+ 0 +15.37% +14.90%     39.3ns external/mr-medium-rank0n192/is_match
+ 0 +11.91% +12.46%    621.4ns external/mr-medium-rank0n192/match_ids_into
+ 0  +4.87%  +3.20%     50.2ns external/mr-short-rank0n192/find
+ 0  +5.17%  +5.35%    218.4ns external/mr-short-rank0n192/find_all_into
+ 0 -14.75% -14.98%     71.8ns external/mr-short-rank0n192/is_match
+ 0  +9.63%  +9.59%    155.5ns external/mr-short-rank0n192/match_ids_into
+ 1 +11.55% +11.46%     73.5ns external/ta-long-rank0n192/find
+ 1 +31.23% +31.43%   5033.5ns external/ta-long-rank0n192/find_all_into
+ 0  -0.98%  +4.95%    117.0ns external/ta-long-rank0n192/is_match
+ 1 +24.52% +24.67%   4442.7ns external/ta-long-rank0n192/match_ids_into
+ 0  +0.69%  +0.75%     75.0ns external/ta-long-rank512n1024/find
+ 0 -10.94% -10.99%  11537.2ns external/ta-long-rank512n1024/find_all_into
+ 0  +7.26%  +7.25%    124.7ns external/ta-long-rank512n1024/is_match
+ 0  -4.90%  -5.47%   7561.4ns external/ta-long-rank512n1024/match_ids_into
+ 1 +14.72% +14.72%     94.2ns external/ta-medium-rank0n192/find
+ 0  +0.81%  +0.79%    987.3ns external/ta-medium-rank0n192/find_all_into
+ 0  +4.37%  +4.44%    118.3ns external/ta-medium-rank0n192/is_match
+ 0  +3.49%  +3.12%    895.8ns external/ta-medium-rank0n192/match_ids_into
+ 0  +4.09%  +4.10%     99.6ns external/ta-medium-rank512n1024/find
+ 0  +6.62%  +6.76%   1045.3ns external/ta-medium-rank512n1024/find_all_into
+ 0  +6.94%  +6.51%    107.7ns external/ta-medium-rank512n1024/is_match
+ 0  +0.71%  +0.97%    595.9ns external/ta-medium-rank512n1024/match_ids_into
+ 0  +4.91%  +4.88%    110.4ns external/ta-short-rank0n192/find
+ 0  +6.58%  +6.01%    247.9ns external/ta-short-rank0n192/find_all_into
+ 0  -3.09%  -2.00%    108.5ns external/ta-short-rank0n192/is_match
+ 1 +19.06% +18.99%    158.2ns external/ta-short-rank0n192/match_ids_into
+ 0  +9.14%  +9.23%    163.2ns external/ta-short-rank512n1024/find
+ 0  +2.01%  +1.82%    203.1ns external/ta-short-rank512n1024/find_all_into
+ 0  +0.07%  +0.16%    113.2ns external/ta-short-rank512n1024/is_match
+ 0  +1.01%  +1.21%    248.5ns external/ta-short-rank512n1024/match_ids_into
+ 0  +0.99%  +0.91%     40.0ns external/uk-long-rank0n192/find
+ 1 +30.11% +23.53%  15444.9ns external/uk-long-rank0n192/find_all_into
+ 0  -6.87%  -6.93%     30.8ns external/uk-long-rank0n192/is_match
+ 1 +34.88% +38.57%  13212.4ns external/uk-long-rank0n192/match_ids_into
+-1 -10.54% -10.53%    105.5ns external/uk-long-rank512n1024/find
+-1 -22.39% -22.59%  17504.5ns external/uk-long-rank512n1024/find_all_into
+ 0  -4.45%  -6.30%    109.4ns external/uk-long-rank512n1024/is_match
+-1  -9.56%  -9.63%  16304.0ns external/uk-long-rank512n1024/match_ids_into
+ 1 +11.38% +11.70%     31.9ns external/uk-medium-rank0n192/find
+-1 -19.67% -19.11%   2422.1ns external/uk-medium-rank0n192/find_all_into
+ 0  +3.75%  +3.72%     52.5ns external/uk-medium-rank0n192/is_match
+-1 -22.14% -22.13%   1704.0ns external/uk-medium-rank0n192/match_ids_into
+-1 -14.92% -14.87%    141.0ns external/uk-medium-rank512n1024/find
+-1 -10.99% -10.98%   1381.2ns external/uk-medium-rank512n1024/find_all_into
+-1 -18.60% -18.68%    170.6ns external/uk-medium-rank512n1024/is_match
+-1  -9.40%  -9.39%   1302.1ns external/uk-medium-rank512n1024/match_ids_into
+ 0  +4.19%  +4.66%     45.4ns external/uk-short-rank0n192/find
+ 0  -3.21%  -2.69%    285.4ns external/uk-short-rank0n192/find_all_into
+ 0  -3.74%  -3.75%     26.5ns external/uk-short-rank0n192/is_match
+ 0  -6.38%  -6.43%    290.9ns external/uk-short-rank0n192/match_ids_into
+-1 -17.37% -17.49%    124.2ns external/uk-short-rank512n1024/find
+-1 -14.65% -14.83%    208.2ns external/uk-short-rank512n1024/find_all_into
+-1 -22.32% -22.38%    123.8ns external/uk-short-rank512n1024/is_match
+-1 -22.95% -23.33%    196.2ns external/uk-short-rank512n1024/match_ids_into
+ 0  +2.88%  +2.53%     30.9ns external/ur-long-rank0n192/find
+ 0  -0.53%  -0.11%  16921.5ns external/ur-long-rank0n192/find_all_into
+ 1  +9.02%  +8.90%     38.1ns external/ur-long-rank0n192/is_match
+ 0  -3.24%  -3.67%  20398.2ns external/ur-long-rank0n192/match_ids_into
+ 0  +7.22%  +7.21%     44.8ns external/ur-long-rank512n1024/find
+ 0  -0.27%  +1.14%   6643.5ns external/ur-long-rank512n1024/find_all_into
+ 1  +9.88%  +9.89%     71.7ns external/ur-long-rank512n1024/is_match
+ 0  +2.70%  +3.72%   4240.1ns external/ur-long-rank512n1024/match_ids_into
+ 0  -8.98%  -9.08%     36.7ns external/ur-medium-rank0n192/find
+ 0  -3.48%  -3.57%   1684.0ns external/ur-medium-rank0n192/find_all_into
+ 1  +7.92%  +7.85%     42.4ns external/ur-medium-rank0n192/is_match
+ 0  +1.74%  -0.34%   1493.7ns external/ur-medium-rank0n192/match_ids_into
+ 1  +8.97%  +9.11%     95.3ns external/ur-medium-rank512n1024/find
+ 0  -1.47%  -2.22%    975.6ns external/ur-medium-rank512n1024/find_all_into
+ 1 +10.42% +10.46%     96.2ns external/ur-medium-rank512n1024/is_match
+ 0  -0.77%  -0.81%    669.9ns external/ur-medium-rank512n1024/match_ids_into
+ 0  +6.42%  +4.00%     31.6ns external/ur-short-rank0n192/find
+ 0  -0.72%  -0.82%    233.0ns external/ur-short-rank0n192/find_all_into
+ 0  +4.72%  +5.06%     28.0ns external/ur-short-rank0n192/is_match
+ 0  +0.02%  -0.00%    233.4ns external/ur-short-rank0n192/match_ids_into
+ 0  +2.96%  +2.18%     54.5ns external/ur-short-rank512n1024/find
+ 0  -0.95%  -0.87%    304.8ns external/ur-short-rank512n1024/find_all_into
+ 0  +7.83%  +9.39%     66.4ns external/ur-short-rank512n1024/is_match
+ 0  +3.16%  +3.13%    169.2ns external/ur-short-rank512n1024/match_ids_into

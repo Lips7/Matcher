@@ -1,0 +1,173 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 3452d05..d7f90ef 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -12,6 +12,7 @@ pub(crate) enum WindowGoal {
+ pub(crate) enum PlainIndex {
+     Split(Box<SplitIndex>),
+     Prefix(Box<PrefixIndex>),
++    Probes(Box<crate::search::Probes>),
+     Small(Box<crate::search::Filter>),
+     Search {
+         index: Box<Index>,
+@@ -25,6 +26,7 @@ impl PlainIndex {
+         if let Some(prefix) = PrefixIndex::build(words) {
+             return Ok(Self::Prefix(prefix));
+         }
++        if let Some(probes)=crate::search::Probes::build(words){return Ok(Self::Probes(probes));}
+         // A split index and an auxiliary ASCII scanner need the same proof.
+         let boundary = alphabet_boundary(words);
+         if let Some(at) = boundary
+@@ -251,7 +253,7 @@ impl PackedRules {
+             return None;
+         }
+         match &self.scan {
+-            PlainIndex::Prefix(_) => None,
++            PlainIndex::Prefix(_) | PlainIndex::Probes(_) => None,
+             PlainIndex::Small(f) => f.index.batch_dfa(),
+             PlainIndex::Split(s) => s.joined.as_ref()?.batch_dfa(),
+             PlainIndex::Search { index, .. } => index.batch_dfa(),
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index ede2fc5..83f23ff 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -231,6 +231,7 @@ impl Compiled {
+                 let text = &text[base..];
+                 let mut h = match &rules.scan {
+                     PlainIndex::Split(s) => s.first(rules.patterns(), text),
++                    PlainIndex::Probes(prefix) => prefix.first(rules.patterns(), text),
+                     PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
+                     PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
+                     PlainIndex::Search { index, .. } => index.plain_first(text),
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index 747dea6..83edc38 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -135,6 +135,7 @@ fn scan_plain(
+     let _ = match &rules.scan {
+         PlainIndex::Small(f) => f.index.exhaustive(text, hit),
+         PlainIndex::Split(s) => s.visit(rules.patterns(), text, hit),
++        PlainIndex::Probes(prefix) => prefix.visit(rules.patterns(), text, hit),
+         PlainIndex::Prefix(prefix) => prefix.visit(rules.patterns(), text, hit),
+         PlainIndex::Search {
+             index,
+@@ -223,6 +224,7 @@ impl PackedRules {
+         };
+         match &self.scan {
+             PlainIndex::Split(s) => s.any(self.patterns(), text),
++            PlainIndex::Probes(prefix) => { prefix.first(self.patterns(), text).map(|hit| hit.pattern) },
+             PlainIndex::Prefix(prefix) => {
+                 prefix.first(self.patterns(), text).map(|hit| hit.pattern)
+             }
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 333e123..4a2f685 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -15,6 +15,8 @@ mod literal;
+ mod pair;
+ mod plan;
+ mod prefix;
++mod probes;
++pub(crate) use probes::Probes;
+ mod simd;
+ mod split;
+ mod start;
+diff --git a/matcher_rs/src/search/probes.rs b/matcher_rs/src/search/probes.rs
+new file mode 100644
+index 0000000..cbf2feb
+--- /dev/null
++++ b/matcher_rs/src/search/probes.rs
+@@ -0,0 +1,93 @@
++use super::{Hit, Patterns};
++use std::ops::{ControlFlow, Range};
++
++pub(crate) struct Probes {
++    heads: [Box<[u16;65536]>;3],
++    entries: Box<[Entry]>,
++    min: usize,
++}
++#[derive(Clone, Copy)]
++struct Entry {
++    prefix: u64,
++    id: u16,
++    len: u8,
++    last: bool,
++}
++fn padded(bytes: &[u8]) -> u64 {
++    let len=bytes.len().min(8);
++    let mut a=[0;8];
++    a[..len].copy_from_slice(&bytes[..len]);
++    u64::from_le_bytes(a)
++}
++fn hash(x:u64)->[usize;3] {
++    let p=x.wrapping_mul(0x9e37_79b9_7f4a_7c15);
++    [16,32,48].map(|b|usize::from((p>>b) as u16))
++}
++impl Probes {
++    pub(crate) fn build(words:&[&str])->Option<Box<Self>> {
++        if !(128..16384).contains(&words.len())
++          || !words.iter().all(|s|(4..=64).contains(&s.len()) && !s.as_bytes()[0].is_ascii()) {return None;}
++        let min=words.iter().map(|s|s.len()).min()?;
++        let mut pairs=Vec::with_capacity(words.len());
++        for (i,w) in words.iter().enumerate() {
++            let x=padded(w.as_bytes());
++            let kind=(w.len().min(8)-4)/2;
++            pairs.push(((kind,hash(x)[kind]),Entry{prefix:x,id:i as u16,len:w.len() as u8,last:false}));
++        }
++        pairs.sort_by_key(|e|e.0);
++        let mut heads:[Box<[u16;65536]>;3]=std::array::from_fn(|_|vec![0;65536].into_boxed_slice().try_into().unwrap());
++        let mut entries=Vec::with_capacity(pairs.len());
++        for chunk in pairs.chunk_by(|a,b|a.0==b.0) {
++            if chunk.len()>48 {return None;}
++            let (kind,h)=chunk[0].0;
++            heads[kind][h]=entries.len() as u16+1;
++            entries.extend(chunk.iter().map(|e|e.1));
++            entries.last_mut().unwrap().last=true;
++        }
++        Some(Box::new(Self{heads,entries:entries.into_boxed_slice(),min}))
++    }
++    pub(crate) fn first(&self,patterns:Patterns<'_>, text:&str)->Option<Hit> {
++        self.visit(patterns, text,|id,r|ControlFlow::Break(Hit::new(r.start,r.end,id))).break_value()
++    }
++    pub(crate) fn visit<B>(&self, patterns:Patterns<'_>, text:&str,mut hit:impl FnMut(usize,Range<usize>)->ControlFlow<B>)->ControlFlow<B> {
++        let bytes=text.as_bytes();
++        if bytes.len()>=128 && bytes[0].is_ascii() && text.is_ascii() {return ControlFlow::Continue(());}
++        let mut probe=|pos:usize,word:u64|{
++            let [a,b,c]=hash(word);
++            let heads=[self.heads[0][a],self.heads[1][b],self.heads[2][c]];
++            if heads[0]|heads[1]|heads[2]==0 {return ControlFlow::Continue(());}
++            let tail=&bytes[pos..];
++            for head in heads {
++              if head!=0 {
++                for entry in &self.entries[usize::from(head)-1..] {
++                    let len=usize::from(entry.len);
++                    let id=usize::from(entry.id);
++                    let key=if len>=8 {word}else{word&((1u64<<(8*len))-1)};
++                    if entry.prefix==key && len<=tail.len() && (len<=8 || tail.starts_with(&patterns.text.as_bytes()[patterns.range(id)])) {
++                        hit(id,pos..pos+len)?;
++                    }
++                    if entry.last {break;}
++                }
++              }
++            }
++            ControlFlow::Continue(())
++        };
++        let mut pos=0;
++        while pos+11<=bytes.len() {
++            let block=&bytes[pos..pos+11];
++            for lane in 0..4 {
++                let word=u64::from_le_bytes(block[lane..lane+8].try_into().unwrap());
++                probe(pos+lane,word)?;
++            }
++            pos+=4;
++        }
++        while pos+self.min<=bytes.len() {
++            if bytes[pos]>=192 {
++                let word=padded(&bytes[pos..]);
++                probe(pos,word)?;
++            }
++            pos+=1;
++        }
++        ControlFlow::Continue(())
++    }
++}

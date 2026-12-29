@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+D=$(dirname "$(realpath "$0")")
+while read -r cpu panel version rest; do
+  if [[ $version == aa ]]; then continue; fi
+  PYTHONPATH=scripts/perf python3 -B "$D/report.py" "$panel" "$version" | cmp - "$D/results/$panel-$version.txt"
+  echo "$panel $version OK"
+done <"$D/results/labels"

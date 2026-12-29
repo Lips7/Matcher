@@ -1,0 +1,24 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+mixed expressions   single 144  576  -4.64%  -4.60%  -4.96%  -5.01%  -5.54%  -5.60% 126  46  5.5% external/ru-long-head2048
+mixed expressions   batch  144  576  -4.63%  -4.77%  -6.04%  -7.84%  -6.18%  -7.61% 106  42  5.8% external/ar-long-head2048
+mixed western       single  54  216 -16.70% -17.08%  -8.73%  -9.34% -10.31% -10.97% 147   0 10.4% external/de-long-mixed
+mixed western       batch   18   54 -10.51% -10.37%  -6.29%  -6.21%  -6.32%  -6.23%  22   1 11.9% external/de-long-mixed
+ordinary            single  72  288  -8.61%  -8.90%  -2.00%  -2.05%  -3.82%  -4.07% 140   4  8.4% external/de-long-choices
+unseen words        single  45  180  -1.01%  -0.89%  -0.71%  +0.10%  -0.65%  -0.12%   4   0  9.3% external/bg-long-rank512n1024
+unseen words        batch   45  180  -1.41%  -1.45%  -3.23%  -3.22%  -2.90%  -2.92%   5   1  8.5% external/ka-long-rank0n192
+extra languages     single  18   72 -13.45% -13.24%  -5.04%  -5.54%  -7.20%  -7.77%  37   1 16.9% external/hy-long-rank0n192
+extra languages     batch   18   72 -11.82% -11.92%  -2.86%  -3.85%  -4.71%  -5.31%  36   1 18.2% external/bg-long-rank0n192
+case variety        single  99  396  -3.90%  -3.80%  -0.97%  -0.69%  -1.70%  -1.42%  59   2  5.6% external/de-long-case512
+case variety        batch   99  396  -3.82%  -3.72%  -0.92%  -0.90%  -1.87%  -1.66%  46   1  5.5% external/de-long-case512
+mixed scripts       single  48  192  -0.92%  -1.11%  -0.05%  -0.43%  -0.51%  -0.75%   6   1 11.2% external/ko-long-cross2048
+different script    single  48  192  +0.09%  +0.14%  +0.96%  +1.32%  +1.11%  +1.30%   6   7 15.1% external/ja-long-away2048
+UD controls         single  72  288  -0.10%  -0.07%  +1.18%  +1.02%  +0.52%  +0.37%   6   2  8.7% external/el-common-long
+UD controls         batch   72  288  -0.24%  -0.42%  -0.88%  -0.00%  -0.26%  +0.21%   5   5  7.9% external/he-mid-long
+built-ins           single 104  416  -0.61%  -0.74%  -0.58%  -0.01%  -0.17%  +0.12%  19  12 41.6% mixed-rules/8192-t25-dense
+built-ins           batch  154  616  -0.06%  +0.04%  +1.86%  +2.70%  +0.44%  +0.38%  13   9 37.1% mixed-rules/8192-t25-dense
+mixed non-CJK       single  90  360  -8.13%  -8.22%  -6.49%  -6.72%  -6.85%  -7.04% 110   6  6.9% external/ru-long-head2048
+mixed non-CJK       batch   90  360  -8.09%  -8.25%  -7.71%  -9.66%  -7.49%  -9.04%  90   5  7.1% external/ar-long-head2048
+mixed CJK           single  54  216  +1.48%  +1.75%  +1.00%  +1.68%  +0.77%  +1.34%  16  40 11.7% external/ja-long-head2048
+mixed CJK           batch   54  216  +1.42%  +1.32%  +1.44%  +0.42%  +0.83%  +0.21%  16  37 14.6% external/ko-long-head2048
+without dense       single 103  412  -0.60%  -0.74%  +0.08%  +0.89%  +0.12%  +0.42%  19  12  7.0% corpus-dev/en-long-literal-32768
+without dense       batch  153  612  -0.07%  +0.03%  +0.86%  +1.70%  +0.25%  +0.14%  13   9  6.9% decisions/independent-delete

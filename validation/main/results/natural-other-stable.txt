@@ -1,0 +1,77 @@
+up natural-other +12.70% +12.89% external/he-long-head512/match_ids_into
+up natural-other +11.58% +11.73% external/he-short-tail128/find_all_into
+up natural-other +29.16% +29.28% external/ar-medium-tail128/find_all_into
+up natural-other +17.32% +19.36% external/he-long-tail128/match_ids_into
+up natural-other +38.57% +38.62% external/he-medium-tail128/match_ids_into
+up natural-other +10.26% +10.36% external/ar-medium-head128/match_ids_into
+up natural-other +10.11% +10.24% external/he-short-tail128/find
+up natural-other +17.36% +17.27% external/ar-long-head512/find
+up natural-other +18.88% +22.97% external/ar-long-head128/find
+up natural-other +10.98% +10.93% external/he-medium-head512/match_ids_into
+up natural-other +9.51% +9.65% external/el-long-tail128/match_ids_into
+up natural-other +15.76% +12.40% external/ru-medium-tail128/find
+up natural-other +20.75% +15.67% external/he-long-head128/find
+up natural-other +26.43% +38.73% external/ar-long-head128/match_ids_into
+up natural-other +21.68% +21.70% external/he-long-head128/match_ids_into
+up natural-other +9.56% +9.62% external/ar-medium-tail2048/find_all_into
+up natural-other +14.58% +14.49% external/ar-medium-tail2048/find
+up natural-other +9.85% +11.77% external/el-medium-tail128/find_all_into
+up natural-other +15.52% +13.00% external/ru-long-tail128/find_all_into
+up natural-other +19.09% +19.08% external/he-long-tail512/find_all_into
+up natural-other +19.39% +19.57% external/he-medium-tail2048/find
+up natural-other +11.66% +14.93% external/he-medium-head512/find
+up natural-other +19.52% +19.73% external/el-medium-tail128/match_ids_into
+up natural-other +26.94% +27.07% external/he-medium-tail2048/find_all_into
+up natural-other +21.32% +21.36% external/he-long-tail128/find
+up natural-other +18.66% +18.59% external/he-long-head128/find_all_into
+up natural-other +27.95% +27.94% external/ar-medium-tail512/find
+up natural-other +14.34% +14.23% external/ru-medium-tail128/match_ids_into
+up natural-other +20.51% +20.47% external/he-long-head512/find_all_into
+up natural-other +18.40% +18.60% external/ar-long-tail128/match_ids_into
+up natural-other +46.29% +48.38% external/he-medium-tail128/find_all_into
+up natural-other +9.73% +9.86% external/ar-medium-head512/find
+up natural-other +14.07% +14.10% external/ar-medium-tail2048/match_ids_into
+up natural-other +24.07% +23.66% external/ar-long-tail128/find_all_into
+up natural-other +19.95% +20.07% external/ar-long-head512/match_ids_into
+up natural-other +24.04% +24.01% external/ar-medium-tail512/find_all_into
+up natural-other +12.95% +13.31% external/he-short-tail2048/find
+up natural-other +40.15% +40.20% external/he-medium-tail512/find
+up natural-other +42.94% +44.14% external/he-medium-tail512/find_all_into
+up natural-other +22.20% +22.39% external/ar-long-head128/find_all_into
+up natural-other +21.75% +21.69% external/ar-medium-tail512/match_ids_into
+up natural-other +17.02% +16.98% external/ar-long-tail512/find_all_into
+up natural-other +39.47% +39.36% external/he-medium-tail512/match_ids_into
+up natural-other +10.16% +10.77% external/ru-medium-tail128/find_all_into
+up natural-other +42.14% +42.31% external/ar-medium-tail128/find
+up natural-other +9.08% +9.02% external/he-long-head2048/match_ids_into
+up natural-other +13.16% +13.21% external/he-medium-head128/match_ids_into
+up natural-other +12.97% +13.26% external/ru-long-tail128/match_ids_into
+up natural-other +13.02% +13.01% external/ar-long-tail128/find
+up natural-other +24.63% +23.41% external/he-medium-head512/find_all_into
+up natural-other +12.04% +11.84% external/he-long-tail2048/match_ids_into
+up natural-other +13.26% +13.27% external/ru-long-tail128/find
+up natural-other +19.35% +19.29% external/he-long-tail512/match_ids_into
+up natural-other +31.26% +30.99% external/ar-medium-tail128/match_ids_into
+up natural-other +12.70% +12.73% external/he-medium-head128/find_all_into
+up natural-other +16.18% +16.25% external/he-medium-head128/find
+up natural-other +23.50% +23.51% external/he-long-tail128/find_all_into
+up natural-other +13.08% +12.88% external/hi-long-tail512/is_match
+up natural-other +11.31% +11.52% external/he-long-head512/find
+up natural-other +39.89% +41.93% external/he-medium-tail128/find
+up natural-other +24.55% +24.50% external/he-long-tail512/find
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            90  360   -5.49%   -5.73%  122   61
+single family head128             15   60   -5.75%   -5.90%   16   10
+single family head2048            15   60   -9.21%   -9.66%   24    1
+single family head512             15   60   -7.46%   -7.45%   18    9
+single family tail128             15   60   +0.80%   +0.94%   16   23
+single family tail2048            15   60   -3.52%   -4.01%   17    7
+single family tail512             15   60   -7.48%   -7.93%   31   11
+single find                       90   90   -4.43%   -4.67%   32   20
+single find_all_into              90   90   -4.07%   -4.14%   30   19
+single is_match                   90   90   -8.91%   -9.44%   27    1
+single length long                30  120   +1.46%   +1.46%   23   28
+single length medium              30  120   +0.40%   -0.01%   27   30
+single length short               30  120  -17.13%  -17.42%   72    3
+single match_ids_into             90   90   -4.47%   -4.56%   33   21

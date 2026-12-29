@@ -1,0 +1,263 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+cont-admit ax-root vocab-core
+root                single  96   96  -0.77%  -0.77%  -1.15%  -1.13%  -1.13%  -1.15%   0   1 17.2% external/el-long-tail256
+cont-admit ax-root unseen-any
+root                single  45   45 +22.14% +22.22% +14.68% +14.74% +16.26% +16.35%   1  20  4.8% external/ta-long-rank512n1024
+cont-admit ax-root real-any
+root                single  72   72  +2.29%  +2.43%  +2.09%  +2.12%  +2.09%  +2.15%   1   3 12.8% external/ar-rare-long
+cont-admit ax-root core-any
+root                single 104  104  -0.36%  -0.25%  +0.72%  +0.99%  -0.34%  -0.24%   4   1 12.6% decisions/late-condition
+cont-admit ax-pairs vocab-main
+pairs               single  53   96  +3.25%  +3.33%  +5.52%  +5.64%  +5.18%  +5.30%  11  18 19.0% external/el-medium-head2048
+cont-admit ax-pairs unseen-main
+pairs               single  45  135  +7.68%  +7.84%  -3.46%  -4.12%  +0.69%  +0.21%  13  59  9.5% external/uk-long-rank512n1024
+cont-admit ax-pairs real-main
+pairs               single  72  144  +0.88%  +0.87%  -0.03%  -0.16%  +0.56%  +0.33%   1   7  6.8% external/el-common-long
+cont-admit ax-pairs natural-main
+pairs               single  96  192  -0.38%  -0.50%  -2.46%  -2.34%  -2.12%  -2.01%  18  28  4.2% external/ar-medium-head2048
+cont-admit ax-pairs core-main
+pairs               single  63  132  +0.84%  +0.65%  +0.30%  -0.14%  +0.83%  +0.32%   0   7 51.1% mixed-rules/8192-t25-dense
+cont-admit ax-phase vocab-main
+phase               single  53   96  +0.41%  +0.49%  -0.97%  -1.13%  -0.81%  -0.92%  19  14 14.7% external/el-medium-head2048
+cont-admit ax-phase unseen-main
+phase               single  45  135  +2.48%  +2.45% -10.89% -10.87%  -7.60%  -7.59%  24  43  8.7% external/ka-long-rank0n192
+cont-admit ax-phase real-main
+phase               single  72  144  -0.28%  -0.12%  -0.25%  -0.20%  -0.50%  -0.43%   5   1  7.5% external/el-common-long
+cont-admit ax-phase natural-main
+phase               single  96  192  +1.53%  +1.64%  -2.05%  -1.46%  -1.55%  -1.00%  20  38  5.9% external/ar-medium-head2048
+cont-admit ax-radix vocab-main
+radix               single  53   96  +3.59%  +3.60%  +6.27%  +6.21%  +6.48%  +6.41%   9  15 15.2% external/el-medium-head2048
+cont-admit ax-radix unseen-main
+radix               single  45  135  +5.39%  +5.45%  -0.25%  -0.29%  +1.71%  +1.69%  14  37  9.1% external/bg-long-rank0n192
+cont-admit ax-radix real-main
+radix               single  72  144  +0.28%  +0.27%  +0.54%  +0.48%  +0.48%  +0.44%   5   7  8.8% external/el-common-long
+cont-admit ax-radix natural-main
+radix               single  96  192  +2.08%  +2.03%  -0.88%  -0.97%  -0.35%  -0.44%  11  38  5.3% external/ar-medium-head2048
+cont-admit ax-fused natural-2
+fused               single  72  288  -7.92%  -8.00%  -1.05%  -1.21%  -3.13%  -3.33%  84  17  7.2% external/ar-long-head2048
+cont-admit ax-fused natural-ko-s
+fused               single   9   36  -2.46%  -2.50%  -1.49%  -1.52%  -2.77%  -2.77%   3   1 53.1% external/ko-long-head2048
+cont-admit ax-fused language-s
+fused               single  18   72  +0.84%  +0.95%  +0.74%  +0.88%  +0.66%  +0.77%   1   2 17.7% external/hy-long-rank0n192
+cont-admit ax-fused novel-s
+fused               single  36  144  +0.47%  +0.45%  +1.41%  +1.32%  +1.20%  +1.12%   1   3 13.1% external/de-long-case512
+cont-admit ax-fused novel-hold-s
+fused               single  63  252  -0.31%  -0.30%  +1.10%  +1.11%  +0.74%  +0.82%   8   2  8.2% external/ro-long-case512
+cont-admit ax-guard natural-2
+guard               single  72  288  -7.66%  -7.64%  -3.26%  -3.20%  -4.22%  -4.13%  74   4  7.3% external/ar-long-head2048
+cont-admit ax-guard natural-ko-s
+guard               single   9   36  +0.66%  +0.08%  +0.11%  +2.69%  +0.49%  +2.23%   1   0 56.7% external/ko-long-head2048
+cont-admit ax-guard language-s
+guard               single  18   72 -13.77% -14.11%  -5.26%  -5.78%  -6.84%  -7.10%  37   8 17.8% external/hy-long-rank0n192
+cont-admit ax-guard natural-2-b
+guard               batch   72  288  -8.08%  -8.15%  -3.57%  -2.80%  -4.59%  -3.97%  79  14  7.5% external/ar-long-head2048
+cont-admit ax-guard novel-s
+guard               single  36  144  -2.06%  -2.41%  +0.25%  -0.99%  +0.29%  -0.62%   8   0 14.7% external/de-long-case512
+cont-admit ax-guard novel-hold-s
+guard               single  63  252  +0.34%  +0.74%  +1.62%  +2.42%  +0.60%  +1.27%   4   5  8.6% external/ro-long-case512
+cont-admit ax-stable natural-main
+stable              single  96  192  -4.80%  -4.59%  -2.62%  -2.37%  -3.42%  -3.22%  57  29  5.1% external/ar-medium-head2048
+cont-admit ax-stable natural-other
+stable              single  90  360  -5.49%  -5.73%  +1.93%  +1.94%  -0.01%  -0.13% 122  61  6.9% external/ar-long-head2048
+cont-admit ax-stable natural-ko-s
+stable              single   9   36  +0.97%  +1.62%  +0.73%  +0.63%  +0.87%  +1.13%   2   3 56.9% external/ko-long-head2048
+cont-admit ax-stable language-s
+stable              single  18   72 -12.65% -12.81%  -2.09%  -2.08%  -4.28%  -4.33%  35   5 19.5% external/bg-long-rank0n192
+cont-admit ax-stable novel-s
+stable              single  36  144  -2.27%  -2.44%  +3.19%  +3.05%  +2.26%  +2.13%  12   7 17.0% external/de-long-case512
+cont-admit ax-stable novel-hold-s
+stable              single  63  252  +0.36%  +0.49%  +2.59%  +2.93%  +2.01%  +2.27%   5   7  7.9% external/ro-long-case512
+cont-admit ax-stable natural-cjk
+stable              single  54  216 +17.35% +17.59% +31.70% +32.03% +23.22% +23.41%  26  91 14.1% external/ja-long-head2048
+ax-head ax-buffer novel-s-lanes
+buffer              single  12   36  -6.62%  -7.22%  -6.43%  -7.59%  -6.43%  -7.59%   0   0 14.4% external/de-medium-case512
+cont-admit ax-long hold-eval-long
+long                single   6   24  -9.66% -10.04%  -0.42%  -0.91%  -0.41%  -0.91%  15   6 23.7% external/pt-long-mixed
+long                batch    6   18  -2.72%  -2.57%  +2.13%  +2.30%  +2.12%  +2.29%   9   7 21.7% external/sv-long-mixed
+ax-head ax-buffer novel-hold-s-lanes
+buffer              single  21   63  -6.62%  -6.50%  -6.20%  -6.37%  -6.20%  -6.37%   2   0  8.3% external/fr-medium-case512
+cont-admit ax-long fresh-eval-long
+long                single   6   24 -12.24% -12.34%  -2.48%  -2.54%  -2.52%  -2.58%  12   4 33.2% external/de-long-mixed
+long                batch    6   18  -9.11%  -9.29%  -1.82%  -1.97%  -1.88%  -2.03%   8   3 37.1% external/de-long-mixed
+cont-admit ax-long confirm-eval-long
+long                single   6   24  -8.36%  -8.47%  -1.08%  -1.02%  -1.39%  -1.27%  11   7 27.1% external/nl-long-mixed
+long                batch    6   18  -5.61%  -5.54%  -0.79%  -0.74%  -1.16%  -1.10%   7   4 22.8% external/nl-long-mixed
+cont-admit ax-long rules-eval-long
+long                single  24   96  +2.30%  +2.36% +10.27% +10.42% +10.04% +10.26%  26  32 11.5% external/de-long-exceptions
+ax-head ax-buffer rules-eval-lanes
+buffer              single  24   72  -1.44%  -1.32%  -1.50%  -1.89%  -1.50%  -1.89%   0   0  8.2% external/de-medium-choices
+cont-admit ax-head hold-eval-long
+head                single   6   24  +3.88%  +4.11% +10.87% +11.01% +10.80% +10.94%   6  13 22.5% external/sv-long-mixed
+head                batch    6   18  +9.40%  +9.46%  +8.88%  +8.93%  +8.84%  +8.89%   0  13 23.5% external/sv-long-mixed
+cont-admit ax-head fresh-eval-long
+head                single   6   24  -3.24%  -3.22%  +3.66%  +3.76%  +3.57%  +3.66%   5   3 34.7% external/de-long-mixed
+head                batch    6   18  +2.99%  +2.73%  +3.78%  +3.65%  +3.72%  +3.58%   0   0 34.9% external/de-long-mixed
+cont-admit ax-head core-eval-repeat
+head                single  10   12  +3.67%  +3.90%  +5.62%  +6.20%  +5.53%  +6.07%   0   6 27.3% varied-holdout/han-fold-2048
+cont-admit ax-head confirm-eval-long
+head                single   6   24  -3.50%  -3.52%  +2.29%  +2.35%  +2.14%  +2.19%   4   1 27.9% external/fr-long-mixed
+head                batch    6   18  +2.28%  +2.16%  +2.46%  +2.27%  +2.20%  +2.02%   0   0 24.4% external/fr-long-mixed
+cont-admit ax-head diverse-away-repeat
+head                single   2    2  -0.48%  +1.27%  -1.01%  +2.75%  -1.01%  +2.75%   0   0 90.6% external/zh-medium-away2048
+cont-admit ax-head rules-eval-long
+head                single  24   96  -0.18%  -0.26%  +4.70%  +4.59%  +3.88%  +3.80%  16   7 11.2% external/de-long-choices
+cont-admit ax-head diverse-repeat
+head                single   3    3  -0.30%  -0.48%  -0.35%  -0.40%  -0.35%  -0.42%   0   0 94.6% external/ko-long-cross256
+cont-admit ax-head language-b-repeat
+head                batch    2    5 +12.84% +13.24%  +9.35% +10.13% +11.72% +12.23%   0   5 91.0% external/hy-long-rank512n1024
+ax-head ax-buffer natural-other-lanes
+buffer              single  30   90  -0.93%  -0.63%  -1.10%  -1.19%  -1.10%  -1.19%   0   0 10.4% external/ar-medium-head2048
+cont-admit ax-head language-s-repeat
+head                single   2    5 +13.47% +13.33% +10.29% +10.09% +12.46% +12.32%   0   5 90.9% external/hy-long-rank512n1024
+cont-admit ax-head natural-cjk-batch-repeat
+head                batch    7    8  +3.05%  +3.50%  +1.73%  +2.35%  +4.29%  +4.55%   0   1 62.2% external/zh-long-head512
+cont-admit ax-head natural-cjk-repeat
+head                single   1    1 +26.88% +26.82% +26.88% +26.82% +26.88% +26.82%   0   1 100.0% external/ko-medium-tail512
+cont-admit ax-head natural-other-batch-repeat
+head                batch    5    9  +6.98%  +6.88%  +4.14%  +4.07%  +4.53%  +4.45%   0   6 55.7% external/el-long-head128
+cont-admit ax-head natural-other-repeat
+head                single   6   14  +7.70%  +7.93%  +9.54%  +9.71%  +8.29%  +8.46%   0   3 41.7% external/ru-long-tail128
+ax-head ax-buffer natural-cjk-lanes
+buffer              single  18   54  +1.76%  +2.08%  -1.30%  -1.25%  -1.30%  -1.25%   1   1 18.5% external/ko-medium-head2048
+cont-admit ax-head novel-b-repeat
+head                batch    5    5  +2.72%  +2.21%  +1.29%  -0.16%  +1.69%  +0.42%   0   1 64.7% external/el-long-case512
+ax-head ax-buffer novel-s-full
+buffer              single  12   36  -6.82%  -6.85%  -6.65%  -6.73%  -6.65%  -6.73%   8   0 12.7% external/de-medium-case512
+cont-admit ax-head novel-hold-b-repeat
+head                batch    2    2  +0.25%  +0.22%  +1.02%  +1.00%  +2.31%  +2.32%   0   0 58.1% external/pt-long-case128
+cont-admit ax-head novel-hold-s-repeat
+head                single   5    6  +2.18%  +2.67%  +5.46%  +6.37%  +4.59%  +5.12%   0   0 50.6% external/ro-long-case24
+cont-admit ax-head novel-s-repeat
+head                single   4    4  +4.11%  +4.63%  +5.24%  +6.21%  +4.09%  +4.77%   0   1 48.1% external/de-long-case24
+ax-head ax-buffer novel-hold-s-full
+buffer              single  21   63  -8.39%  -8.34%  -7.31%  -7.27%  -7.31%  -7.27%   8   0  9.3% external/ro-medium-case512
+cont-admit ax-head real-eval-real-batch-repeat
+head                batch    6    6  +1.05%  +0.95%  +2.18%  +1.85%  +4.79%  +4.26%   1   0 33.3% external/ko-common-medium
+ax-head ax-majority novel-s-wide
+majority            single  36  144  -5.04%  -5.28%  +0.54%  -0.00%  -0.77%  -1.17%  20   2 17.2% external/de-long-case512
+cont-admit ax-capacity fresh-eval
+capacity            single  18   72 -18.31% -18.37%  -7.61%  -7.71%  -9.92%  -9.97%  56   1 26.2% external/de-long-mixed
+capacity            batch    6   18 -12.91% -13.94%  -6.14%  -6.95%  -6.23%  -7.05%   8   0 31.4% external/de-long-mixed
+cont-admit ax-head real-eval-real-repeat
+head                single   7    7  +5.74%  +6.30%  +1.58%  +4.89%  +6.30%  +7.02%   0   0 49.6% external/el-mid-long
+ax-head ax-buffer novel-b-full
+buffer              batch   12   36  -6.94%  -7.32%  -6.58%  -7.13%  -6.58%  -7.13%   6   0 14.3% external/de-medium-case512
+cont-admit ax-head rules-eval-repeat
+head                single   9   12  +6.50%  +6.75%  +5.56%  +5.83%  +6.00%  +6.24%   0   7 28.9% external/it-long-choices
+cont-admit ax-capacity confirm-eval
+capacity            single  18   72 -16.89% -16.91%  -9.38%  -9.38% -11.68% -11.66%  48   0 19.5% external/fr-long-mixed
+capacity            batch    6   18 -10.45% -10.64%  -6.23%  -6.33%  -6.26%  -6.36%   7   0 22.1% external/fr-long-mixed
+ax-head ax-buffer novel-hold-b-full
+buffer              batch   21   63  -8.63%  -8.53%  -7.67%  -7.51%  -7.67%  -7.51%  17   0  9.6% external/ro-medium-case512
+cont-admit ax-head unseen-batch-repeat
+head                batch    5    6  +2.30%  +2.17%  +0.22%  +0.19%  -1.54%  -1.50%   0   0 64.7% external/bg-medium-rank0n192
+cont-admit ax-head unseen-repeat
+head                single   1    1  -1.61%  -1.57%  -1.61%  -1.57%  -1.61%  -1.57%   0   0 100.0% external/bg-medium-rank0n192
+cont-admit ax-capacity hold-eval
+capacity            single  18   72 -16.82% -16.81%  -8.20%  -8.20%  -9.93%  -9.93%  56   0 20.6% external/pt-long-mixed
+capacity            batch    6   18  -7.46%  -7.42%  -3.61%  -3.54%  -3.59%  -3.51%   8   1 24.5% external/pt-long-mixed
+cont-admit ax-capacity rules-eval
+capacity            single  72  288  -9.49%  -9.50%  -1.99%  -2.09%  -3.98%  -4.06% 146  10 11.8% external/de-long-choices
+ax-head ax-majority novel-b-wide
+majority            batch   36  144  -6.53%  -6.74%  -2.95%  -3.12%  -3.79%  -4.11%  21   0 13.6% external/en-long-case512
+cont-admit ax-resume language-s
+resume              single  18   72 -12.35% -12.34%  -4.88%  -4.85%  -6.70%  -6.73%  36   6 16.3% external/hy-long-rank0n192
+cont-admit ax-resume natural-other
+resume              single  90  360  -7.86%  -8.03%  -5.09%  -4.76%  -5.46%  -5.29% 108  12  6.6% external/ar-long-head2048
+ax-head ax-majority novel-hold-s-wide
+majority            single  63  252  -0.56%  -0.56%  -0.30%  -0.48%  -0.23%  -0.19%   5   0  7.3% external/sv-long-case512
+cont-admit ax-resume language-b
+resume              batch   18   72 -12.38% -12.57%  -4.00%  -4.14%  -6.10%  -6.18%  37   5 17.4% external/bg-long-rank0n192
+cont-admit ax-resume natural-main
+resume              single  96  192  -5.58%  -5.63%  -5.93%  -5.79%  -6.19%  -6.08%  38   5  4.9% external/el-medium-head2048
+ax-head ax-majority language-s-wide
+majority            single  18   72  -0.49%  -0.50%  -2.12%  -1.95%  -1.86%  -1.87%   6   4 18.5% external/hy-long-rank0n192
+cont-admit ax-resume novel-s
+resume              single  36  144  -1.81%  -1.75%  +1.99%  +2.07%  +1.24%  +1.33%  10   2 13.8% external/de-long-case512
+cont-admit ax-resume natural-cjk
+resume              single  54  216  +0.86%  +0.75%  +0.56%  +0.55%  +0.56%  +0.49%   0   6 18.8% external/ko-long-head2048
+cont-admit ax-final hold-eval-long
+final               single   6   24  -5.35%  -5.25%  +0.14%  +0.05%  +0.09%  +0.02%   8   4 23.3% external/ro-long-mixed
+final               batch    6   18  +0.46%  +0.89%  +2.52%  +3.38%  +2.52%  +3.37%   4   4 23.9% external/pt-long-mixed
+cont-admit ax-final fresh-eval-long
+final               single   6   24 -13.22% -13.38%  -3.17%  -3.11%  -3.32%  -3.27%  11   0 32.9% external/de-long-mixed
+final               batch    6   18  -7.89%  -7.71%  -0.21%  -0.05%  -0.33%  -0.16%   6   0 33.7% external/de-long-mixed
+cont-admit ax-final confirm-eval-long
+final               single   6   24 -10.98% -11.57%  -3.95%  -4.75%  -4.30%  -5.16%  12   1 22.6% external/fr-long-mixed
+final               batch    6   18  -5.20%  -5.09%  -2.14%  -2.14%  -2.61%  -2.53%   5   1 22.5% external/nl-long-mixed
+cont-admit ax-final rules-eval-long
+final               single  24   96  -2.36%  -2.53%  +2.85%  +2.75%  +2.77%  +2.55%  19  13 11.6% external/de-long-exceptions
+cont-admit ax-final confirm-eval-check
+final               single   3    9  +4.64%  +4.57%  +4.69%  +4.64%  +4.63%  +4.56%   0   5 35.1% external/fr-long-mixed
+final               batch    3    9  +3.31%  +3.52%  +3.45%  +3.65%  +3.23%  +3.45%   0   2 35.8% external/fr-long-mixed
+cont-admit ax-final core-eval-check
+final               single   7   11  +6.54%  +6.45%  +6.04%  +6.00%  +7.27%  +7.26%   0  10 77.8% decisions/independent-delete
+cont-admit ax-final fresh-eval-check
+final               single   3    9  +3.20%  +3.38%  +4.21%  +4.36%  +4.16%  +4.32%   0   0 51.9% external/de-long-mixed
+final               batch    3    9  +2.76%  +2.74%  +3.97%  +3.94%  +3.91%  +3.88%   0   1 49.4% external/de-long-mixed
+cont-admit ax-final hold-eval-check
+final               single   3    9  +8.56%  +8.56%  +8.77%  +8.75%  +8.74%  +8.72%   0   4 36.7% external/ro-long-mixed
+final               batch    3    9  +8.86%  +8.96%  +8.88%  +8.97%  +8.86%  +8.95%   0   5 34.5% external/ro-long-mixed
+cont-admit ax-final natural-cjk-check
+final               single   4    8  +7.84%  +7.87%  +1.24%  +1.33%  +4.56%  +4.61%   0   4 54.8% external/zh-long-head2048
+cont-admit ax-final natural-other-check
+final               single   6    9  +7.99%  +8.04%  +8.86%  +8.93%  +8.04%  +8.10%   0   7 42.3% external/el-long-tail128
+cont-admit ax-final novel-hold-s-check
+final               single   3    4  +6.53%  +6.58%  +6.74%  +6.79%  +6.70%  +6.75%   0   0 37.4% external/ro-long-case24
+cont-admit ax-final novel-s-check
+final               single   2    3  +8.05%  +7.54%  +8.37%  +7.98%  +8.35%  +7.94%   0   0 61.0% external/de-long-case24
+cont-admit ax-final rules-eval-check
+final               single  10   15  +7.66%  +7.69%  +7.74%  +7.77%  +7.87%  +7.90%   1  13 28.4% external/de-long-topics
+ax-final ax-isolated hold-eval-isolated
+isolated            single   6   24  -8.13%  -8.15%  -8.39%  -8.43%  -8.38%  -8.42%  11   0 21.8% external/sv-long-mixed
+isolated            batch    6   18  -9.88%  -9.99%  -9.00%  -9.20%  -9.02%  -9.22%   9   0 23.7% external/pt-long-mixed
+ax-final ax-isolated core-eval-isolated
+isolated            single  12   48  -2.34%  -2.46%  -2.35%  -2.48%  -2.35%  -2.48%   3   0 14.0% varied/cyrillic-fold-2048
+ax-final ax-isolated fresh-eval-isolated
+isolated            single   6   24  -3.72%  -3.74%  -5.43%  -5.42%  -5.40%  -5.38%   5   0 37.7% external/de-long-mixed
+isolated            batch    6   18  -5.33%  -4.96%  -4.47%  -4.23%  -4.45%  -4.21%   4   0 31.1% external/de-long-mixed
+ax-final ax-isolated novel-hold-s-isolated
+isolated            single  21   84  +0.23%  +0.26%  +1.14%  +1.00%  +1.14%  +1.00%   4   3  9.4% external/fr-medium-case512
+ax-final ax-isolated confirm-eval-isolated
+isolated            single   6   24  -3.54%  -3.49%  -3.30%  -3.14%  -3.06%  -2.87%   5   0 26.5% external/nl-long-mixed
+isolated            batch    6   18  -4.34%  -4.45%  -4.86%  -4.98%  -4.68%  -4.83%   9   0 28.0% external/fr-long-mixed
+ax-final ax-isolated rules-eval-isolated
+isolated            single  24   96  -3.16%  -3.21%  -4.35%  -4.48%  -4.39%  -4.45%   6   1 11.5% external/de-long-exceptions
+ax-final ax-isolated natural-cjk-isolated
+isolated            single  18   72  +1.82%  +1.76%  +1.53%  +1.57%  +1.53%  +1.57%   1   5 13.8% external/ja-medium-head2048
+ax-final ax-isolated natural-other-isolated
+isolated            single  30  120  +0.41%  +0.33%  +0.35%  +0.09%  +0.35%  +0.09%   3  12  9.4% external/ar-medium-head2048
+ax-final ax-isolated language-s-isolated
+isolated            single  18   72  -0.66%  -0.59%  -2.03%  -2.23%  -1.51%  -1.43%   1   0 18.2% external/bg-long-rank0n192
+cont-admit ax-isolated hold-eval-long
+isolated            single   6   24 -12.23% -12.57%  -7.92%  -8.00%  -7.96%  -8.03%  16   0 24.2% external/ro-long-mixed
+isolated            batch    6   18  -8.08%  -8.11%  -5.32%  -5.21%  -5.35%  -5.24%   9   0 23.3% external/ro-long-mixed
+cont-admit ax-isolated fresh-eval-long
+isolated            single   6   24 -16.08% -15.58%  -7.14%  -6.55%  -7.22%  -6.61%  12   0 34.1% external/de-long-mixed
+isolated            batch    6   18 -12.15% -12.21%  -6.42%  -6.39%  -6.51%  -6.49%   7   0 32.5% external/de-long-mixed
+cont-admit ax-isolated confirm-eval-long
+isolated            single   6   24 -14.78% -14.85%  -8.25%  -8.12%  -8.37%  -8.22%  14   1 22.7% external/it-long-mixed
+isolated            batch    6   18 -10.77% -10.75%  -6.99%  -6.75%  -7.03%  -6.86%   9   0 24.0% external/fr-long-mixed
+cont-admit ax-isolated rules-eval-long
+isolated            single  24   96  -4.05%  -4.25%  -0.39%  -1.42%  -0.56%  -1.46%  20   0 11.5% external/de-long-choices
+cont-admit ax-isolated confirm-eval-check
+isolated            single   3    9  +1.15%  +1.06%  +1.19%  +1.07%  +1.16%  +1.06%   0   0 38.3% external/fr-long-mixed
+isolated            batch    3    9  +1.18%  +1.04%  +1.14%  +0.98%  +1.19%  +1.03%   0   0 36.1% external/fr-long-mixed
+cont-admit ax-isolated core-eval-check
+isolated            single   7   11  +4.27%  +4.32%  +1.73%  +2.01%  +4.40%  +4.51%   0   6 80.5% decisions/independent-delete
+cont-admit ax-isolated fresh-eval-check
+isolated            single   3    9  +0.20%  -0.08%  -0.43%  -0.61%  -0.41%  -0.59%   0   0 56.1% external/de-long-mixed
+isolated            batch    3    9  +0.25%  +0.18%  +0.37%  +0.23%  +0.37%  +0.24%   0   0 55.4% external/de-long-mixed
+cont-admit ax-isolated hold-eval-check
+isolated            single   3    9  +0.51%  +0.46%  +0.62%  +0.58%  +0.65%  +0.61%   0   0 34.6% external/pt-long-mixed
+isolated            batch    3    9  +0.62%  +0.61%  +0.61%  +0.60%  +0.61%  +0.60%   0   0 36.7% external/sv-long-mixed
+cont-admit ax-isolated natural-cjk-check
+isolated            single   4    8  +9.87%  +9.70%  -0.15%  -0.41%  +4.38%  +4.13%   0   6 46.2% external/ko-long-head128
+cont-admit ax-isolated natural-other-check
+isolated            single   6    9  +3.64%  +3.47%  +3.54%  +3.16%  +4.19%  +3.94%   0   4 40.5% external/ru-long-tail128
+cont-admit ax-isolated novel-hold-s-check
+isolated            single   3    4  -0.67%  -0.45%  -0.63%  -0.39%  -0.63%  -0.39%   0   0 42.7% external/ro-long-case24
+cont-admit ax-isolated novel-s-check
+isolated            single   2    3  -3.15%  -3.09%  -3.69%  -3.60%  -3.64%  -3.56%   0   0 62.9% external/de-long-case24
+cont-admit ax-isolated rules-eval-check
+isolated            single  10   15  +5.23%  +5.16%  +3.45%  +3.34%  +3.74%  +3.62%   0   6 24.4% external/de-long-topics

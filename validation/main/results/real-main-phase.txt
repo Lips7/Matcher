@@ -1,0 +1,12 @@
+up real-main +9.92% +9.80% external/ja-mid-short/is_match
+
+real-main                        fix APIs      CPU     wall  low high
+single                            72  144   -0.28%   -0.12%    5    1
+single family long                24   48   -0.32%   -0.25%    1    0
+single family medium              24   48   -0.89%   -0.43%    1    0
+single family short               24   48   +0.38%   +0.32%    3    1
+single find_all_into              72   72   -0.92%   -0.89%    3    0
+single is_match                   72   72   +0.38%   +0.66%    2    1
+single length common              24   48   +0.05%   +0.50%    0    0
+single length mid                 24   48   -0.09%   -0.07%    3    1
+single length rare                24   48   -0.78%   -0.78%    2    0

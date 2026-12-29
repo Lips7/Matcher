@@ -1,0 +1,16 @@
+up natural-other-check +9.92% +9.96% external/ru-medium-tail128/find
+up natural-other-check +7.68% +8.29% external/ru-medium-tail128/match_ids_into
+up natural-other-check +7.09% +6.99% external/el-medium-tail2048/match_ids_into
+up natural-other-check +5.56% +5.63% external/el-medium-tail128/find
+
+natural-other-check              fix APIs      CPU     wall  low high
+single                             6    9   +3.64%   +3.47%    0    4
+single family head2048             1    1   -3.58%   -3.76%    0    0
+single family tail128              4    7   +4.67%   +4.48%    0    3
+single family tail2048             1    1   +7.09%   +6.99%    0    1
+single find                        2    2   +7.72%   +7.77%    0    2
+single find_all_into               3    3   +2.69%   +2.35%    0    0
+single length long                 2    4   +2.23%   +1.68%    0    0
+single length medium               3    4   +7.14%   +7.24%    0    4
+single length short                1    1   -3.58%   -3.76%    0    0
+single match_ids_into              4    4   +2.91%   +2.68%    0    2

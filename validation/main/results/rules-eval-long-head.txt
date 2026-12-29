@@ -1,0 +1,19 @@
+up rules-eval-long +105.09% +101.88% external/fr-long-exceptions/find
+up rules-eval-long +6.77% +6.70% external/it-long-topics/find
+up rules-eval-long +12.76% +12.80% external/fr-long-exceptions/match_ids_into
+up rules-eval-long +9.22% +9.43% external/en-long-topics/find
+up rules-eval-long +8.34% +8.36% external/de-long-localized/find
+up rules-eval-long +15.77% +15.81% external/de-long-localized/find_all_into
+up rules-eval-long +12.21% +12.27% external/fr-long-choices/find_all_into
+
+rules-eval-long                  fix APIs      CPU     wall  low high
+single                            24   96   -0.18%   -0.26%   16    7
+single family choices              6   24   -1.16%   -1.15%    5    1
+single family exceptions           6   24   +6.61%   +6.47%    0    2
+single family localized            6   24   -2.78%   -2.92%    5    2
+single family topics               6   24   -3.08%   -3.12%    6    2
+single find                       24   24   +5.34%   +5.21%    0    4
+single find_all_into              24   24   +3.27%   +3.34%    0    2
+single is_match                   24   24  -11.63%  -11.64%   16    0
+single length long                24   96   -0.18%   -0.26%   16    7
+single match_ids_into             24   24   +3.29%   +3.04%    0    1

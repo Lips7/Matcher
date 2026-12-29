@@ -1,0 +1,53 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+head western        single  54  216 -12.98% -13.24%  +1.68%  +2.03%  -2.07%  -1.84% 121   8 12.7% external/de-long-mixed
+head western        batch   18   54  +4.62%  +4.71%  +4.84%  +4.92%  +4.91%  +5.03%   0   8 12.7% external/de-long-mixed
+head ordinary       single  72  288  -7.89%  -7.92%  +2.07%  +1.62%  -1.11%  -1.43% 133  12  9.3% external/de-long-exceptions
+head mixed          single   9   36  -1.52%  -1.88%  +3.21%  +3.18%  +3.51%  +3.52%   7   1 22.6% external/de-long-mixed
+head mixed          batch    9   27  +3.26%  +3.42%  +3.64%  +3.76%  +3.67%  +3.79%   0   0 20.3% external/de-long-mixed
+head mixed-small    single   9   36  -3.95%  -3.07%  +4.17%  +5.39%  +4.38%  +5.73%   9   7 24.8% external/de-long-mixed-small
+head mixed-small    batch    9   27  +6.00%  +6.01%  +6.83%  +6.86%  +7.00%  +7.12%   0   8 19.5% external/de-long-mixed-small
+capacity western    single  54  216 -17.34% -17.37%  -8.34%  -8.38% -10.33% -10.34% 160   1  9.5% external/de-long-mixed
+capacity western    batch   18   54 -10.30% -10.71%  -5.39%  -5.72%  -5.29%  -5.67%  23   1 12.5% external/de-long-mixed
+capacity ordinary   single  72  288  -9.49%  -9.50%  -1.99%  -2.09%  -3.98%  -4.06% 146  10 11.8% external/de-long-choices
+capacity mixed      single   9   36  -2.66%  -2.66%  +0.44%  +0.44%  +0.62%  +0.62%   7   1 17.5% external/de-long-mixed
+capacity mixed      batch    9   27  +1.14%  +1.03%  +1.40%  +1.24%  +1.39%  +1.20%   0   1 19.6% external/de-long-mixed
+capacity mixed-small single   9   36 -24.37% -24.43% -19.69% -19.76% -19.51% -19.59%  33   0 21.1% external/de-long-mixed-small
+capacity mixed-small batch    9   27 -20.45% -21.08% -17.39% -18.01% -17.10% -17.78%  23   0 25.6% external/de-long-mixed-small
+final western       single  54  216 -14.89% -15.24%  -0.13%  -1.57%  -3.24%  -4.49% 139   2 10.7% external/de-long-mixed
+final western       batch   18   54  -4.41%  -4.33%  -0.41%  -0.36%  -0.34%  -0.37%  14   4 13.5% external/de-long-mixed
+final ordinary      single  72  288  -7.74%  -7.65%  +1.55%  +1.79%  -1.36%  -1.18% 140  15 10.7% external/de-long-exceptions
+final mixed         single   9   36  +1.42%  +0.56%  +8.03%  +5.60%  +8.49%  +5.87%   6   2 18.8% external/de-long-mixed
+final mixed         batch    9   27  +3.45%  +3.56%  +3.40%  +3.48%  +3.20%  +3.20%   0   3 21.0% external/de-long-mixed
+final mixed-small   single   9   36 -17.61% -17.84%  -9.82% -10.16%  -9.36%  -9.75%  24   0 22.0% external/de-long-mixed-small
+final mixed-small   batch    9   27 -11.68% -11.61%  -7.24%  -7.21%  -6.71%  -6.76%  14   1 23.7% external/de-long-mixed-small
+isolated western    single  54  216 -16.70% -17.08%  -8.73%  -9.34% -10.31% -10.97% 147   0 10.4% external/de-long-mixed
+isolated western    batch   18   54 -10.51% -10.37%  -6.29%  -6.21%  -6.32%  -6.23%  22   1 11.9% external/de-long-mixed
+isolated ordinary   single  72  288  -8.61%  -8.90%  -2.00%  -2.05%  -3.82%  -4.07% 140   4  8.4% external/de-long-choices
+isolated mixed      single   9   36  -4.13%  -4.22%  -2.51%  -2.64%  -2.95%  -3.11%   8   0 18.6% external/de-long-mixed
+isolated mixed      batch    9   27  -0.23%  +0.17%  +0.02%  +0.17%  -0.09%  +0.09%   0   1 19.1% external/de-long-mixed
+isolated mixed-small single   9   36 -23.52% -24.35% -17.27% -18.64% -16.73% -18.21%  33   0 23.0% external/de-long-mixed-small
+isolated mixed-small batch    9   27 -19.73% -19.81% -16.65% -16.67% -16.68% -16.72%  22   0 18.0% external/de-long-mixed-small
+head long vs base   single  18   72  -1.01%  -0.94%  +6.00%  +6.10%  +6.40%  +6.50%  15  17 13.1% external/de-long-mixed
+head long vs base   batch   18   54  +4.84%  +4.73%  +5.22%  +5.14%  +5.49%  +5.42%   0  13 14.4% external/de-long-mixed
+long long vs base   single  18   72 -10.10% -10.30%  -1.30%  -1.50%  -1.39%  -1.62%  38  17 11.6% external/de-long-mixed
+long long vs base   batch   18   54  -5.85%  -5.84%  -0.20%  -0.19%  -0.21%  -0.20%  24  14 15.1% external/de-long-mixed
+final long vs base  single  18   72  -9.91% -10.13%  -2.18%  -2.41%  -2.05%  -2.22%  31   5 11.6% external/de-long-mixed
+final long vs base  batch   18   54  -4.27%  -4.04%  +0.45%  +0.85%  +0.63%  +1.09%  15   5 12.8% external/de-long-mixed
+isolated long vs base single  18   72 -14.38% -14.34%  -7.72%  -7.50%  -7.72%  -7.47%  42   1 12.5% external/de-long-mixed
+isolated long vs base batch   18   54 -10.35% -10.37%  -6.11%  -6.00%  -6.05%  -5.96%  25   0 11.0% external/de-long-mixed
+final long check    single   9   27  +5.44%  +5.48%  +5.90%  +5.93%  +6.06%  +6.10%   0   9 18.3% external/de-long-mixed
+final long check    batch    9   27  +4.94%  +5.04%  +5.28%  +5.35%  +5.49%  +5.55%   0   8 19.7% external/de-long-mixed
+isolated long check single   9   27  +0.62%  +0.48%  +0.31%  +0.20%  +0.24%  +0.12%   0   0 23.2% external/de-long-mixed
+isolated long check batch    9   27  +0.68%  +0.61%  +0.60%  +0.50%  +0.56%  +0.47%   0   0 24.8% external/de-long-mixed
+medium vs head      single  33   99  -7.83%  -7.80%  -7.06%  -7.07%  -7.06%  -7.07%  16   0  5.8% external/ro-medium-case512
+medium vs head      batch   33   99  -8.02%  -8.09%  -7.23%  -7.36%  -7.23%  -7.36%  23   0  5.7% external/ro-medium-case512
+stratified vs head  single  36  144  -5.04%  -5.28%  +0.54%  -0.00%  -0.77%  -1.17%  20   2 17.2% external/de-long-case512
+stratified vs head  batch   36  144  -6.53%  -6.74%  -2.95%  -3.12%  -3.79%  -4.11%  21   0 13.6% external/en-long-case512
+split vs final      single  18   72  -5.16%  -5.15%  -6.01%  -5.98%  -6.31%  -6.29%  21   0 13.7% external/de-long-mixed
+split vs final      batch   18   54  -6.55%  -6.50%  -6.12%  -6.11%  -6.25%  -6.23%  22   0 13.2% external/de-long-mixed
+split vs final      single  24   96  -3.16%  -3.21%  -4.35%  -4.48%  -4.39%  -4.45%   6   1 11.5% external/de-long-exceptions
+split vs final      single  12   48  -2.34%  -2.46%  -2.35%  -2.48%  -2.35%  -2.48%   3   0 14.0% varied/cyrillic-fold-2048
+split vs final      single  87  348  +0.43%  +0.42%  -0.86%  -1.06%  -0.03%  -0.12%   9  20 10.6% external/bg-long-rank0n192
+medium hi           single   6   24  +1.69%  +1.64%  +1.07%  +0.97%  +1.07%  +0.97%   0   0 29.6% external/hi-medium-head2048
+medium ko           single   6   24  +7.90%  +8.19%  +4.71%  +4.84%  +4.71%  +4.84%   1   8 34.5% external/ko-medium-head2048
+medium ja           single   6   24  +5.15%  +5.44%  +4.03%  +4.27%  +4.03%  +4.27%   0   7 31.0% external/ja-medium-head2048

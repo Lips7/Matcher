@@ -1,0 +1,29 @@
+up natural-cjk-mediumconfirm +44.63% +45.10% external/ko-medium-tail512/find
+up natural-cjk-mediumconfirm +8.54% +9.64% external/ja-medium-tail2048/match_ids_into
+up natural-cjk-mediumconfirm +11.73% +11.79% external/ja-medium-tail128/find
+up natural-cjk-mediumconfirm +25.61% +25.61% external/ko-medium-tail2048/find_all_into
+up natural-cjk-mediumconfirm +35.54% +36.63% external/ko-medium-tail512/is_match
+up natural-cjk-mediumconfirm +43.72% +44.13% external/ko-medium-tail512/match_ids_into
+up natural-cjk-mediumconfirm +6.88% +10.24% external/ko-medium-tail128/match_ids_into
+up natural-cjk-mediumconfirm +9.67% +13.51% external/ja-medium-tail512/match_ids_into
+up natural-cjk-mediumconfirm +8.65% +8.73% external/ja-medium-tail2048/find
+up natural-cjk-mediumconfirm +10.88% +11.03% external/ja-medium-tail512/find_all_into
+up natural-cjk-mediumconfirm +25.69% +26.56% external/ko-medium-tail512/find_all_into
+up natural-cjk-mediumconfirm +11.08% +11.06% external/ja-medium-tail128/find_all_into
+up natural-cjk-mediumconfirm +7.59% +7.99% external/ja-medium-tail512/find
+up natural-cjk-mediumconfirm +7.25% +7.34% external/ko-medium-tail128/find_all_into
+up natural-cjk-mediumconfirm +8.40% +8.56% external/ko-medium-tail128/is_match
+
+natural-cjk-mediumconfirm        fix APIs      CPU     wall  low high
+single                            12   48   +6.52%   +6.81%    1   15
+single family head128              2    8   +3.53%   +3.62%    0    0
+single family head2048             2    8   -3.89%   -3.96%    1    0
+single family head512              2    8   +2.18%   +2.35%    0    0
+single family tail128              2    8   +7.94%   +8.51%    0    5
+single family tail2048             2    8   +9.42%   +9.57%    0    3
+single family tail512              2    8  +21.65%  +22.60%    0    7
+single find                       12   12   +6.21%   +6.33%    0    4
+single find_all_into              12   12   +5.93%   +6.01%    1    5
+single is_match                   12   12   +6.10%   +6.31%    0    2
+single length medium              12   48   +6.52%   +6.81%    1   15
+single match_ids_into             12   12   +7.85%   +8.60%    0    4

@@ -1,0 +1,30 @@
+up natural-2-b +9.73% +9.83% external/he-long-head512/batch_match_ids
+up natural-2-b +7.98% +8.06% external/ru-long-tail2048/batch_is_match
+up natural-2-b +7.85% +9.36% external/el-medium-head2048/batch_is_match
+up natural-2-b +13.85% +13.98% external/ru-medium-tail128/batch_find
+up natural-2-b +5.81% +6.43% external/ar-short-tail2048/batch_is_match
+up natural-2-b +6.19% +7.79% external/ru-long-tail128/batch_find_all
+up natural-2-b +7.23% +7.14% external/ru-medium-tail128/batch_is_match
+up natural-2-b +5.22% +5.23% external/el-medium-tail128/batch_is_match
+up natural-2-b +5.18% +5.30% external/el-long-head512/batch_is_match
+up natural-2-b +14.21% +15.73% external/ar-medium-tail128/batch_is_match
+up natural-2-b +9.15% +9.16% external/ru-medium-tail128/batch_match_ids
+up natural-2-b +7.37% +7.47% external/ru-medium-tail128/batch_find_all
+up natural-2-b +13.57% +13.89% external/ru-long-tail128/batch_match_ids
+up natural-2-b +12.36% +21.83% external/ru-long-tail128/batch_find
+
+natural-2-b                      fix APIs      CPU     wall  low high
+batch                             72  288   -8.08%   -8.15%   79   14
+batch batch_find                  72   72   -8.73%   -8.53%   23    2
+batch batch_find_all              72   72   -8.83%   -9.06%   22    2
+batch batch_is_match              72   72   -5.88%   -6.30%   11    7
+batch batch_match_ids             72   72   -8.85%   -8.67%   23    3
+batch family head128              12   48   -7.87%   -8.44%   10    0
+batch family head2048             12   48   -9.46%   -8.95%   19    1
+batch family head512              12   48   -8.31%   -8.86%    9    2
+batch family tail128              12   48   -4.56%   -4.05%    9    9
+batch family tail2048             12   48   -6.03%   -6.17%   12    2
+batch family tail512              12   48  -12.06%  -12.21%   20    0
+batch length long                 24   96   -1.35%   -0.72%   14    6
+batch length medium               24   96   -3.86%   -3.83%   20    7
+batch length short                24   96  -18.11%  -18.83%   45    1

@@ -1,0 +1,15 @@
+up diverse +5.39% +11.41% external/zh-short-cross256/match_ids_into
+up diverse +7.70% +11.11% external/he-short-cross2048/find
+up diverse +5.81% +5.03% external/el-short-cross256/find
+
+diverse                          fix APIs      CPU     wall  low high
+single                            48  192   -0.73%   -0.99%    7    3
+single family cross2048           24   96   -0.61%   -1.22%    5    1
+single family cross256            24   96   -0.86%   -0.75%    2    2
+single find                       48   48   -0.46%   -0.46%    0    2
+single find_all_into              48   48   -1.36%   -1.01%    4    0
+single is_match                   48   48   -0.24%   -2.17%    0    0
+single length long                16   64   -1.15%   -1.53%    3    0
+single length medium              16   64   -0.83%   -0.47%    3    0
+single length short               16   64   -0.22%   -0.95%    1    3
+single match_ids_into             48   48   -0.87%   -0.29%    3    1

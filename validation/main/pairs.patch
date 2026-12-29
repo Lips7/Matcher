@@ -1,0 +1,140 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 3452d05..96c4e7c 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -38,7 +38,7 @@ impl PlainIndex {
+             Err(index) => index,
+         };
+         let ascii = boundary.and_then(|at| index.ascii_lanes(&words[..at]));
+-        let full = if direct {
++        let full = if direct && false {
+             index.full_table(words)
+         } else {
+             None
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 8bfc502..41222d1 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -29,11 +29,92 @@ struct Pattern {
+ pub(crate) struct Trie<const SCALAR: bool> {
+     labels: Vec<u16>,
+     initials: u32,
++    stride: Option<Box<Stride>>,
+     nodes: Vec<Node>,
+     depths: Vec<u32>,
+     patterns: Vec<Pattern>,
+ }
+ 
++struct Stride {
++    alphabet: Vec<u16>,
++    rows: Vec<u32>,
++    states: Vec<u32>,
++    width: u32,
++    first: u32,
++}
++impl Stride {
++    fn build<const S: bool>(trie: &Trie<S>, width: usize) -> Option<Box<Self>> {
++        if width > 512
++            || trie
++                .labels
++                .iter()
++                .enumerate()
++                .any(|(i, &c)| c != 0 && !(128..2048).contains(&i))
++        {
++            return None;
++        }
++        let mut states: Vec<_> = trie
++            .nodes
++            .iter()
++            .enumerate()
++            .filter(|(_, n)| n.parent != NONE)
++            .map(|(i, _)| i as u32)
++            .collect();
++        if states.len() > (4 << 20) / width {
++            return None;
++        }
++        states.sort_by_key(|&i| trie.nodes[i as usize].output != NONE);
++        let first = states.partition_point(|&i| trie.nodes[i as usize].output == NONE) * width;
++        let mut offsets = vec![0u32; trie.nodes.len()];
++        for (i, &id) in states.iter().enumerate() {
++            offsets[id as usize] = (i * width) as u32;
++        }
++        let mut rows = vec![0; states.len() * width];
++        for (r, &id) in rows.chunks_exact_mut(width).zip(states.iter()) {
++            for (j, cell) in r.iter_mut().enumerate().skip(1) {
++                *cell = offsets[trie.step(id, j as u32) as usize];
++            }
++        }
++        let mut alphabet = vec![0u16; 65536];
++        for i in 128..2048 {
++            let a = 0xc0 | (i >> 6);
++            let b = 0x80 | (i & 63);
++            alphabet[a | (b << 8)] = trie.labels[i];
++        }
++        Some(Box::new(Self {
++            alphabet,
++            rows,
++            states,
++            width: width as u32,
++            first: first as u32,
++        }))
++    }
++
++    #[inline(always)]
++    fn walk<B>(
++        &self,
++        bytes: &[u8],
++        mut visit: impl FnMut(u32, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let mut row = 0u32;
++        for i in (0..bytes.len().saturating_sub(1)).step_by(2) {
++            let a = self.alphabet[u16::from_le_bytes([bytes[i], bytes[i + 1]]) as usize];
++            let b = if i + 2 < bytes.len() {
++                self.alphabet[u16::from_le_bytes([bytes[i + 1], bytes[i + 2]]) as usize]
++            } else {
++                0
++            };
++            let state = if bytes[i].is_ascii() { 0 } else { row };
++            row = self.rows[(state + u32::from(a | b)) as usize];
++            if row >= self.first {
++                let id = self.states[(row / self.width) as usize];
++                visit(id, i + 2 + usize::from(b != 0))?;
++            }
++        }
++        ControlFlow::Continue(())
++    }
++}
++
+ struct Edge {
+     label: u32,
+     first: usize,
+@@ -136,6 +217,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+         let mut trie = Self {
+             labels,
+             initials,
++            stride: None,
+             nodes: vec![VACANT; width],
+             depths: vec![0; width],
+             patterns: words
+@@ -202,6 +284,9 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+                 }
+             }
+         }
++        if SCALAR {
++            trie.stride = Stride::build(&trie, alphabet as usize + 1);
++        }
+         Some(trie)
+     }
+ 
+@@ -229,6 +314,11 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+         text: &str,
+         mut visit: impl FnMut(u32, u32, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
++        if SCALAR && let Some(tab) = &self.stride {
++            return tab.walk(text.as_bytes(), |id, end| {
++                visit(id, self.nodes[id as usize].output, end)
++            });
++        }
+         let mut state = 0;
+         let mut node = self.nodes[0];
+         // Keep the current row across symbols. Only reload it on a real

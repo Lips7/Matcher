@@ -1,0 +1,29 @@
+up unseen-any +43.67% +43.98% external/ur-medium-rank0n192/is_match
+up unseen-any +81.39% +81.64% external/bg-long-rank0n192/is_match
+up unseen-any +31.66% +31.54% external/ka-medium-rank0n192/is_match
+up unseen-any +69.63% +69.83% external/hy-medium-rank0n192/is_match
+up unseen-any +49.24% +49.56% external/fa-medium-rank0n192/is_match
+up unseen-any +67.43% +67.71% external/bg-medium-rank0n192/is_match
+up unseen-any +70.36% +70.61% external/mr-long-rank0n192/is_match
+up unseen-any +29.05% +29.04% external/fa-long-rank0n192/is_match
+up unseen-any +73.26% +73.52% external/ka-long-rank0n192/is_match
+up unseen-any +59.96% +60.03% external/mr-medium-rank0n192/is_match
+up unseen-any +59.63% +59.98% external/uk-long-rank0n192/is_match
+up unseen-any +71.06% +71.57% external/mr-short-rank0n192/is_match
+up unseen-any +76.79% +77.01% external/uk-medium-rank0n192/is_match
+up unseen-any +53.38% +53.48% external/fa-short-rank0n192/is_match
+up unseen-any +71.02% +71.14% external/hy-short-rank0n192/is_match
+up unseen-any +63.16% +63.28% external/uk-short-rank0n192/is_match
+up unseen-any +41.00% +41.00% external/ur-long-rank0n192/is_match
+up unseen-any +71.91% +71.99% external/hy-long-rank0n192/is_match
+up unseen-any +58.45% +58.65% external/bg-short-rank0n192/is_match
+up unseen-any +47.30% +48.67% external/ur-short-rank0n192/is_match
+
+unseen-any                       fix APIs      CPU     wall  low high
+single                            45   45  +22.14%  +22.22%    1   20
+single family rank0n192           24   24  +46.59%  +46.76%    0   20
+single family rank512n1024        21   21   -0.86%   -0.84%    1    0
+single is_match                   45   45  +22.14%  +22.22%    1   20
+single length long                15   15  +23.62%  +23.69%    0    7
+single length medium              15   15  +22.67%  +22.76%    0    7
+single length short               15   15  +20.16%  +20.24%    1    6

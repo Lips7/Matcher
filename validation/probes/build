@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch; D=$(dirname "$(realpath "$0")")
+# Run in a fresh 17cd04b worktree with the profiling and candidate patches applied.
+. "$s/tool-env"; . "$s/business-results/env"; export CARGO_BUILD_JOBS=1
+taskset -c 2 "$s/batchlab/build" axprobes"$1" join-target profile

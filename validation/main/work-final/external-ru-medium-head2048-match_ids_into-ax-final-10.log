@@ -1,0 +1,33 @@
+==1344601== Callgrind, a call-graph generating cache profiler
+==1344601== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1344601== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1344601== Command: /workspace/scratch/batchlab/profile-ax-final external/ru-medium-head2048 match_ids_into --paired
+==1344601== 
+--1344601-- warning: L3 cache found, using its data for the LL simulation.
+--1344601-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1344601-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1344601== For interactive control, run 'callgrind_control -h'.
+==1344601== 
+==1344601== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1344601== Collected : 96149551 25274255 11829032 17558 936331 121983 4053 6061 31009 16783148 1023072 266343 733
+==1344601== 
+==1344601== I   refs:      96,149,551
+==1344601== I1  misses:        17,558
+==1344601== LLi misses:         4,053
+==1344601== I1  miss rate:       0.02%
+==1344601== LLi miss rate:       0.00%
+==1344601== 
+==1344601== D   refs:      37,103,287  (25,274,255 rd + 11,829,032 wr)
+==1344601== D1  misses:     1,058,314  (   936,331 rd +    121,983 wr)
+==1344601== LLd misses:        37,070  (     6,061 rd +     31,009 wr)
+==1344601== D1  miss rate:        2.9% (       3.7%   +        1.0%  )
+==1344601== LLd miss rate:        0.1% (       0.0%   +        0.3%  )
+==1344601== 
+==1344601== LL refs:        1,075,872  (   953,889 rd +    121,983 wr)
+==1344601== LL misses:         41,123  (    10,114 rd +     31,009 wr)
+==1344601== LL miss rate:         0.0% (       0.0%   +        0.3%  )
+==1344601== 
+==1344601== Branches:      17,049,491  (16,783,148 cond +    266,343 ind)
+==1344601== Mispredicts:    1,023,805  ( 1,023,072 cond +        733 ind)
+==1344601== Mispred rate:         6.0% (       6.1%     +        0.3%   )
+totals: 96149551 25274255 11829032 17558 936331 121983 4053 6061 31009 16783148 1023072 266343 733

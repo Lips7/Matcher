@@ -1,0 +1,49 @@
+vocab-build 9 A/A p90 log (0.020140567455123402, 0.023947576274440552)
+Group             cases cells   gCPU    gWall low high   unitCPU   unitWall
+All                   32  32 +22.56% +22.82%   5  14  +32.33%  +32.50%
+ru                     4   4 +45.84% +48.20%   1   3  +37.00%  +39.59%
+short                 32  32 +22.56% +22.82%   5  14  +32.33%  +32.50%
+head256                8   8 +74.69% +78.50%   0   5 +134.74% +142.78%
+build                 32  32 +22.56% +22.82%   5  14  +32.33%  +32.50%
+hi                     4   4 +68.96% +67.43%   0   4  +45.82%  +46.30%
+tail256                8   8 -12.02% -12.89%   4   1  -17.03%  -20.43%
+head2048               8   8 +38.38% +38.56%   0   5  +53.75%  +53.95%
+ar                     4   4 +65.93% +65.42%   1   3  +81.11%  +81.67%
+tail2048               8   8  +6.08%  +5.64%   1   3   +8.19%   +8.06%
+he                     4   4 +35.54% +42.16%   2   2  +33.25%  +34.93%
+el                     4   4  -6.31%  -9.17%   1   2  +14.52%  +13.42%
+ja                     4   4  -1.25%  -0.12%   0   0   -0.46%   -0.15%
+zh                     4   4  -0.58%  -0.93%   0   0   +0.37%   -0.40%
+ko                     4   4  -0.16%  -1.24%   0   0   -0.87%   -3.01%
+ 1 +107.67% +108.17% 753567.8ns external/ar-short-head2048/build
+ 1 +179.55% +184.31% 182729.1ns external/ar-short-head256/build
+ 1 +41.69% +41.80% 795734.3ns external/ar-short-tail2048/build
+-1  -7.83% -10.77%  74575.2ns external/ar-short-tail256/build
+ 1 +45.96% +46.14% 907517.8ns external/el-short-head2048/build
+ 1 +21.18% +20.08% 150655.8ns external/el-short-head256/build
+ 0  +0.59%  +0.47% 1425221.5ns external/el-short-tail2048/build
+-1 -56.69% -61.40% 135840.3ns external/el-short-tail256/build
+ 1 +92.00% +92.23% 854771.9ns external/he-short-head2048/build
+ 1 +188.25% +251.77%  76940.5ns external/he-short-head256/build
+-1 -22.07% -23.45% 1054586.1ns external/he-short-tail2048/build
+-1 -21.75% -21.09%  69094.7ns external/he-short-tail256/build
+ 1 +53.79% +54.30% 813692.8ns external/hi-short-head2048/build
+ 1 +249.02% +232.01%  80982.8ns external/hi-short-head256/build
+ 1 +23.03% +24.44% 939661.4ns external/hi-short-tail2048/build
+ 1 +23.41% +23.26%  68219.4ns external/hi-short-tail256/build
+ 0  -0.39%  +0.38% 234943.4ns external/ja-short-head2048/build
+ 0  -4.17%  -4.02%  20264.9ns external/ja-short-head256/build
+ 0  -0.20%  -0.91% 190211.4ns external/ja-short-tail2048/build
+ 0  -0.20%  +4.26%  22766.2ns external/ja-short-tail256/build
+ 0  -0.83%  -5.35% 658438.5ns external/ko-short-head2048/build
+ 0  +1.86%  +1.91%  14208.8ns external/ko-short-head256/build
+ 0  -0.97%  -0.96% 706914.2ns external/ko-short-tail2048/build
+ 0  -0.71%  -0.43%  22167.5ns external/ko-short-tail256/build
+ 1 +50.70% +57.09% 746588.1ns external/ru-short-head2048/build
+ 1 +164.58% +168.25% 114424.0ns external/ru-short-head256/build
+ 1 +18.72% +18.83% 1127348.2ns external/ru-short-tail2048/build
+-1  -4.42%  -3.66% 101744.9ns external/ru-short-tail256/build
+ 0  +0.89%  +0.85% 290136.1ns external/zh-short-head2048/build
+ 0  -1.47%  -1.51%  23191.2ns external/zh-short-head256/build
+ 0  -0.01%  -1.99% 200307.8ns external/zh-short-tail2048/build
+ 0  -1.71%  -1.03%  15728.8ns external/zh-short-tail256/build

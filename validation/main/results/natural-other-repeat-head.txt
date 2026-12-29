@@ -1,0 +1,15 @@
+up natural-other-repeat +10.43% +10.23% external/el-medium-tail128/find
+up natural-other-repeat +14.19% +14.25% external/ru-medium-tail128/find
+up natural-other-repeat +8.55% +8.65% external/ru-medium-tail128/find_all_into
+
+natural-other-repeat             fix APIs      CPU     wall  low high
+single                             6   14   +7.70%   +7.93%    0    3
+single family tail128              4   11  +10.78%  +11.00%    0    3
+single family tail2048             1    2   +2.29%   +2.24%    0    0
+single family tail512              1    1   +1.31%   +1.86%    0    0
+single find                        3    3  +14.81%  +14.73%    0    2
+single find_all_into               6    6   +6.95%   +7.13%    0    1
+single is_match                    2    2   +4.50%   +4.63%    0    0
+single length long                 2    5  +10.87%  +11.03%    0    0
+single length medium               4    9   +6.16%   +6.41%    0    3
+single match_ids_into              3    3   +8.72%   +9.24%    0    0

@@ -1,0 +1,249 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 4fc16da..033245f 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -13,6 +13,19 @@ impl LiteralHit<'_> {
+ }
+ 
+ impl Group {
++    #[inline]
++    pub(crate) fn independent_evidence<B>(
++        &self,
++        text: &str,
++        early: bool,
++        mut deliver: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if let Some(plan) = &self.quads {
++            return plan.visit(text, &mut deliver);
++        }
++        self.index.evidence(text, early, deliver)
++    }
++
+     pub(crate) fn literal_count(&self) -> usize {
+         self.literal_count
+     }
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 40859bd..8f7a864 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -290,6 +290,11 @@ impl Group {
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
++                quads: if independent {
++                    crate::search::Quads::build(&literals, ascii_folded)
++                } else {
++                    None
++                },
+                 raw_words,
+                 distinct_conditions,
+                 presence_only,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index b958afb..6a79f48 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -105,6 +105,7 @@ impl Deref for Group {
+ pub(crate) struct Dictionary {
+     pub rules: Vec<RuleIndex>,
+     pub index: Index,
++    pub(crate) quads: Option<Box<crate::search::Quads>>,
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub distinct_conditions: usize,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 750fa6d..ba6fe93 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -198,7 +198,7 @@ impl Compiled {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+-        group.index.evidence(text, witness, |pattern, span| {
++        group.independent_evidence(text, witness, |pattern, span| {
+             let mut capitals = None;
+             let mut class = None;
+             for target in &*group.targets[pattern] {
+@@ -245,7 +245,7 @@ impl Compiled {
+         let probe = &text[..text.floor_char_boundary(4 * crate::search::MAX_OVERLAP_PATTERN)];
+         let clear = crate::views::folded_parts(probe).map_or(probe, |(prefix, _)| prefix);
+         if !clear.is_empty() {
+-            group.index.occurrences(clear, |pattern, span| {
++            group.independent_evidence(clear, true, |pattern, span| {
+                 for target in &*group.targets[pattern] {
+                     if target.scope != Scope::Raw
+                         || !clear.as_bytes()[span.clone()]
+@@ -313,7 +313,7 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
+-            let found = group.index.evidence(&view.text, witness, |pattern, span| {
++            let found = group.independent_evidence(&view.text, witness, |pattern, span| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+                 }
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 333e123..a2a62e5 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -15,6 +15,8 @@ mod literal;
+ mod pair;
+ mod plan;
+ mod prefix;
++mod quads;
++pub(crate) use quads::Quads;
+ mod simd;
+ mod split;
+ mod start;
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+new file mode 100644
+index 0000000..168dc2d
+--- /dev/null
++++ b/matcher_rs/src/search/quads.rs
+@@ -0,0 +1,147 @@
++//! Independent four-byte probes for expression evidence.
++use std::ops::{ControlFlow, Range};
++
++use super::simd::{self, Probe};
++
++struct FoldedPairs([[u8; 64]; 12]);
++
++impl Probe for FoldedPairs {
++    const EXTRA: usize = 3;
++    #[inline(always)]
++    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
++        let clear = V::load(&[!32; 64]);
++        let [a, b, c, d] = [load(0), load(1), load(2), load(3)].map(|v| v.and(clear));
++        let t = &self.0;
++        let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
++        let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
++        let z = b.pair(a, &t[6]).and(c.pair(b, &t[7])).and(a.pair(c, &t[8]));
++        let w = d
++            .pair(c, &t[9])
++            .and(b.pair(d, &t[10]))
++            .and(a.pair(d, &t[11]));
++        x.and(y).and(z.and(w))
++    }
++}
++
++const SLOTS: usize = 1 << 12;
++pub(crate) struct Quads {
++    backend: simd::Backend,
++    filter: FoldedPairs,
++    heads: Box<[u16; SLOTS]>,
++    entries: Vec<Entry>,
++    folded: bool,
++}
++
++struct Entry {
++    word: Box<[u8]>,
++    next: u16,
++}
++
++#[inline]
++fn hash(bytes: &[u8]) -> usize {
++    let key = u32::from_le_bytes(*bytes.first_chunk().unwrap()) | 0x2020_2020;
++    (key.wrapping_mul(0x9e37_79b1) >> 20) as usize
++}
++
++impl Quads {
++    pub(crate) fn build(words: &[&str], folded: bool) -> Option<Box<Self>> {
++        let backend = simd::Backend::detect()?;
++        let rows = backend.rows();
++        let mul = backend.multiplier();
++        if !(16..=8 * rows).contains(&words.len())
++            || !words.iter().all(|w| (4..=64).contains(&w.len()))
++            || !words.iter().any(|w| w.as_bytes()[0].is_ascii())
++        {
++            return None;
++        }
++        let mut tags = Box::new([0u8; SLOTS]);
++        let mut heads = Box::new([0u16; SLOTS]);
++        let mut entries = Vec::with_capacity(words.len());
++        let mut tables = [[0u8; 64]; 12];
++        let mut loads = [0i32; 8];
++        for (id, &word) in words.iter().enumerate() {
++            let slot = hash(word.as_bytes());
++            if tags[slot] >= 16 {
++                return None;
++            }
++            tags[slot] += 1;
++            let [a, b, c, d] = word.as_bytes().first_chunk().unwrap().map(|x| x & !32);
++            let indices = [
++                (a, b),
++                (b, c),
++                (c, a),
++                (c, d),
++                (d, b),
++                (d, a),
++                (b, a),
++                (c, b),
++                (a, c),
++                (d, c),
++                (b, d),
++                (a, d),
++            ]
++            .map(|(x, y)| usize::from(x.wrapping_add(y.wrapping_mul(mul))) & (rows - 1));
++            let best = (0..8)
++                .max_by_key(|&i| {
++                    let matches = tables
++                        .iter()
++                        .zip(indices)
++                        .filter(|(t, k)| t[*k] & (1 << i) != 0)
++                        .count() as i32;
++                    matches * 6 - loads[i]
++                })
++                .unwrap();
++            loads[best] += 1;
++            for (t, k) in tables.iter_mut().zip(indices) {
++                t[k] |= 1 << best;
++            }
++            entries.push(Entry {
++                next: std::mem::replace(&mut heads[slot], (id + 1) as u16),
++                word: word.as_bytes().into(),
++            });
++        }
++        Some(Box::new(Self {
++            backend,
++            filter: FoldedPairs(tables),
++            heads,
++            entries,
++            folded,
++        }))
++    }
++
++    #[inline(never)]
++    pub(crate) fn visit<B>(
++        &self,
++        text: &str,
++        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let bytes = text.as_bytes();
++        let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
++            let rest = &bytes[at..];
++            let mut n = self.heads[hash(rest)];
++            while n != 0 {
++                let id = usize::from(n - 1);
++                let entry = &self.entries[id];
++                let word = &*entry.word;
++                if let Some(prefix) = rest.get(..word.len())
++                    && if self.folded {
++                        prefix.eq_ignore_ascii_case(word)
++                    } else {
++                        prefix == word
++                    }
++                {
++                    hit(id, at..at + word.len())?;
++                }
++                n = entry.next;
++            }
++            ControlFlow::Continue(())
++        };
++        let at = self
++            .backend
++            .scan(&self.filter, bytes, |i, _| check(i, hit))?;
++        for i in at..bytes.len().saturating_sub(3) {
++            check(i, hit)?;
++        }
++        ControlFlow::Continue(())
++    }
++}

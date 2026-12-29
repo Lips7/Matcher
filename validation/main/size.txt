@@ -1,0 +1,5 @@
+   text	   data	    bss	    dec	    hex	filename
+5479796	  46480	   2656	5528932	 545d64	/workspace/scratch/batchlab/profile-ax-head
+5481000	  46528	   5488	5533016	 546d58	/workspace/scratch/batchlab/profile-ax-final
+5519848	  46792	   3224	5569864	 54fd48	/workspace/scratch/batchlab/profile-ax-isolated
+5321940	  45904	   5392	5373236	 51fd34	/workspace/scratch/batchlab/profile-cont-admit

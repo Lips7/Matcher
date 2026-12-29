@@ -1,0 +1,8 @@
+
+diverse-repeat                   fix APIs      CPU     wall  low high
+single                             3    3   -0.30%   -0.48%    0    0
+single family cross256             3    3   -0.30%   -0.48%    0    0
+single find                        1    1   -0.54%   -0.37%    0    0
+single length long                 1    1   -0.35%   -0.40%    0    0
+single length short                2    2   -0.28%   -0.53%    0    0
+single match_ids_into              2    2   -0.18%   -0.54%    0    0

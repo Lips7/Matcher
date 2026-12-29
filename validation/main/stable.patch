@@ -1,0 +1,329 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index ee915f9..09cf1cd 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -236,6 +236,7 @@ impl Group {
+                         .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
+                 });
+             let mut raw_words = Box::default();
++            let mut normalized = None;
+             let (index, ascii_folded) = if remap {
+                 // Keep every posting row under its original fact. Two raw
+                 // words with the same normalized key still need independent
+@@ -271,6 +272,9 @@ impl Group {
+                 } else {
+                     build_index(pipeline, &keys, &rules, rule_meta, literal_exists, joint)?
+                 };
++                if !folded && !keys[0].as_bytes()[0].is_ascii() {
++                    normalized = crate::search::Normalized::build(&keys);
++                }
+                 raw_words = rows
+                     .into_iter()
+                     .map(|(_, raw, targets)| {
+@@ -294,6 +298,15 @@ impl Group {
+                     joint,
+                 )?
+             };
++            if joint
++                && !remap
++                && pipeline == Transform::NORMALIZE
++                && crate::views::NORMALIZE_NONEMPTY
++                && !ascii_folded
++                && !literals[0].as_bytes()[0].is_ascii()
++            {
++                normalized = crate::search::Normalized::build(&literals);
++            }
+             let dictionary = Arc::new(Dictionary {
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+@@ -304,6 +317,7 @@ impl Group {
+                     None
+                 },
+                 raw_words,
++                normalized,
+                 distinct_conditions,
+                 presence_only,
+                 uncounted,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 6a79f48..d66b177 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -108,6 +108,7 @@ pub(crate) struct Dictionary {
+     pub(crate) quads: Option<Box<crate::search::Quads>>,
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
++    pub normalized: Option<Box<crate::search::Normalized>>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
+     pub uncounted: bool,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index acd4ecb..ee819ba 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -129,6 +129,16 @@ impl Compiled {
+             if group.requires_non_ascii && text.is_ascii() {
+                 return ControlFlow::Continue(true);
+             }
++            if let Some(index) = &group.normalized
++                && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PREFIX)
++                && (text.len() < crate::search::MIN_EVIDENCE_BYTES || group.index.dfa().is_none())
++            {
++                if self.scan_normalized(index, group, text, scratch, goal)? {
++                    return ControlFlow::Continue(true);
++                }
++                scratch.ids.clear();
++                scratch.ranges.clear();
++            }
+             if !group.raw_words.is_empty() {
+                 // Verify remapped hits against the source. For witnesses
+                 // outside the first window keep independent early exits.
+@@ -266,6 +276,53 @@ impl Compiled {
+         self.scan_folded::<false>(group, &text[resume..], scratch, Goal::Witness)
+     }
+ 
++    #[inline(never)]
++    fn scan_normalized(
++        &self,
++        index: &crate::search::Normalized,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++        goal: Goal,
++    ) -> ControlFlow<usize, bool> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let witness = matches!(goal, Goal::Witness);
++        scratch.positions.clear();
++        scratch.begin_terms(0);
++        let ok = index.scan(text, |pattern, span| {
++            for target in &*group.targets[pattern] {
++                if target.scope == Scope::Raw {
++                    let expected = group
++                        .raw_words
++                        .get(pattern)
++                        .and_then(|w| w.as_deref())
++                        .unwrap_or(&index.words[pattern]);
++                    if &text[span.clone()] != expected
++                        || (target.guard != UNCONDITIONAL
++                            && target.guard & boundary::class(text, &span) == 0)
++                    {
++                        continue;
++                    }
++                } else if target.guard != UNCONDITIONAL
++                    && target.guard & boundary::normalized_class(text, &span) == 0
++                {
++                    continue;
++                }
++                if positions {
++                    scratch.record_position(target, &span);
++                } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
++                    scratch.ids.notify(self, target.fact, witness)?;
++                }
++            }
++            ControlFlow::Continue(())
++        })?;
++        if ok {
++            scratch.finish_positions();
++        }
++        ControlFlow::Continue(ok)
++    }
++
+     // Scalar folds concatenate replacements. Every raw hit therefore
+     // survives in the transformed input. Verify its bytes and any boundaries
+     // in the source to reject extra hits created by folds and deletions.
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 424c2e2..c83cf91 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -17,7 +17,7 @@ const LANES: usize = 6;
+ const SHORT_LANES: usize = 4;
+ // A full expression scan can use a partial block once the view
+ // provides one maximum pattern width per lane.
+-const MIN_EVIDENCE_BYTES: usize = LANES * MAX_OVERLAP_PATTERN;
++pub(crate) const MIN_EVIDENCE_BYTES: usize = LANES * MAX_OVERLAP_PATTERN;
+ const CAPACITY: usize = 2048 / LANES;
+ const MIN_LANE_BYTES: usize = 64;
+ 
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index a2a62e5..e35d539 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -28,13 +28,14 @@ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+ pub(crate) use first::Hit;
+-pub(crate) use lanes::{IdScan, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES};
++pub(crate) use lanes::{IdScan, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES};
+ pub(crate) use literal::NormalizeScan;
+ use literal::failure_links;
+ pub(crate) use prefix::{Patterns, PrefixIndex};
+ pub(crate) use split::{SplitIndex, alphabet_boundary};
+ use start::Start;
+ pub(crate) use window::Windows;
++pub(crate) use xor::Normalized;
+ 
+ pub(crate) enum Index {
+     Literal {
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index 8bfc502..22f1751 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -224,7 +224,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+     }
+ 
+     #[inline(always)]
+-    fn walk<B>(
++    fn walk<const ALIAS: bool, B>(
+         &self,
+         text: &str,
+         mut visit: impl FnMut(u32, u32, usize) -> ControlFlow<B>,
+@@ -234,6 +234,9 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+         // Keep the current row across symbols. Only reload it on a real
+         // transition or when a non-root failure needs another probe.
+         let mut advance = |label: u32, end| {
++            if ALIAS && label == u16::MAX as u32 {
++                return visit(NONE, NONE, end);
++            }
+             if label == 0 {
+                 state = 0;
+                 return visit(0, NONE, end);
+@@ -281,7 +284,10 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+                     k
+                 } else {
+                     pos += 4;
+-                    advance(0, pos)?;
++                    let mapped = ALIAS
++                        && crate::views::normalized_scalar(text[pos - 4..].chars().next().unwrap())
++                            .is_some();
++                    advance(if mapped { u16::MAX as u32 } else { 0 }, pos)?;
+                     continue;
+                 };
+                 advance(self.labels[k] as u32, pos)?;
+@@ -296,7 +302,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+ 
+     #[inline]
+     pub(super) fn first(&self, text: &str) -> Option<usize> {
+-        self.walk(text, |_, out, _| {
++        self.walk::<false, _>(text, |_, out, _| {
+             if out == NONE {
+                 ControlFlow::Continue(())
+             } else {
+@@ -308,7 +314,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+ 
+     pub(super) fn earliest(&self, text: &str) -> Option<Hit> {
+         let (mut state, out, mut end) = self
+-            .walk(text, |s, out, end| {
++            .walk::<false, _>(text, |s, out, end| {
+                 if out == NONE {
+                     ControlFlow::Continue(())
+                 } else {
+@@ -345,7 +351,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+         text: &str,
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.walk(text, |_, mut out, end| {
++        self.walk::<false, _>(text, |_, mut out, end| {
+             while out != NONE {
+                 let p = &self.patterns[out as usize];
+                 hit(out as usize, end - p.len as usize..end)?;
+@@ -359,3 +365,59 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+ #[cfg(test)]
+ #[path = "../../tests/unit/search/xor.rs"]
+ mod tests;
++
++pub(crate) struct Normalized {
++    trie: Trie<true>,
++    pub(crate) words: Vec<Box<str>>,
++}
++impl Normalized {
++    pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
++        let mut trie = Trie::<true>::build(words)?;
++        if trie.labels.contains(&u16::MAX) {
++            return None;
++        }
++        let labels = trie.labels.clone();
++        for (code, slot) in trie.labels.iter_mut().enumerate() {
++            let Some(ch) = char::from_u32(code as u32) else {
++                continue;
++            };
++            let Some(out) = crate::views::normalized_scalar(ch) else {
++                continue;
++            };
++            let label = |c: char| labels.get(c as usize).copied().unwrap_or(0);
++            *slot = if !out.is_empty() && out.chars().all(|c| label(c) == 0) {
++                0
++            } else if out.len() == ch.len_utf8() && out.chars().count() == 1 {
++                label(out.chars().next().unwrap())
++            } else {
++                u16::MAX
++            };
++        }
++        Some(Box::new(Self {
++            trie,
++            words: words.iter().map(|w| Box::from(*w)).collect(),
++        }))
++    }
++    pub(crate) fn scan(
++        &self,
++        text: &str,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
++    ) -> ControlFlow<usize, bool> {
++        let ans = self.trie.walk::<true, _>(text, |state, mut out, end| {
++            if state == NONE {
++                return ControlFlow::Break(None);
++            }
++            while out != NONE {
++                let p = &self.trie.patterns[out as usize];
++                hit(out as usize, end - p.len as usize..end).map_break(Some)?;
++                out = p.next;
++            }
++            ControlFlow::Continue(())
++        });
++        match ans {
++            ControlFlow::Continue(()) => ControlFlow::Continue(true),
++            ControlFlow::Break(None) => ControlFlow::Continue(false),
++            ControlFlow::Break(Some(x)) => ControlFlow::Break(x),
++        }
++    }
++}
+diff --git a/matcher_rs/src/syntax/boundary.rs b/matcher_rs/src/syntax/boundary.rs
+index 0ae0a89..6967c7f 100644
+--- a/matcher_rs/src/syntax/boundary.rs
++++ b/matcher_rs/src/syntax/boundary.rs
+@@ -46,3 +46,22 @@ pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
+     let right = !text[span.end..].chars().next().is_some_and(word);
+     1 << (u8::from(left) | (u8::from(right) << 1))
+ }
++
++#[inline]
++pub(crate) fn normalized_class(text: &str, span: &Range<usize>) -> Guard {
++    let left = !text[..span.start].chars().next_back().is_some_and(|c| {
++        word(
++            crate::views::normalized_scalar(c)
++                .and_then(|w| w.chars().next_back())
++                .unwrap_or(c),
++        )
++    });
++    let right = !text[span.end..].chars().next().is_some_and(|c| {
++        word(
++            crate::views::normalized_scalar(c)
++                .and_then(|w| w.chars().next())
++                .unwrap_or(c),
++        )
++    });
++    1 << (u8::from(left) | (u8::from(right) << 1))
++}
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index bccc264..581e2e7 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -63,6 +63,9 @@ pub(crate) use mapping::{
+     romanization_preserves,
+ };
+ pub(crate) use mapping::{may_change, required::Required};
++pub(crate) fn normalized_scalar(c: char) -> Option<&'static str> {
++    mapping::NORMALIZE.replacement(c)
++}
+ mod pipeline;
+ mod prefix;
+ mod projection;

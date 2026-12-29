@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; . "$s/tool-env";. "$s/business-results/env"; cd "$s/axiom/main/work-final"
+base=$MATCHER_BENCH_DATA
+for g in "$@";do
+  case $g in
+    external/hy-*|external/bg-*) export MATCHER_BENCH_DATA=$s/continuum/unstable/language;;
+    external/it-*) export MATCHER_BENCH_DATA=$s/horizon/scope-log/ordinary;;
+    external/fa-*|external/uk-*|external/ur-*) export MATCHER_BENCH_DATA=$s/continuum/main/unseen/data;;
+    external/zh-*|external/ko-*|external/ru-*|external/el-*) export MATCHER_BENCH_DATA=$s/rethink/mine/compounds;;
+    external/ar-*) export MATCHER_BENCH_DATA=$s/continuum/main/vocab;;
+    external/pt-*) export MATCHER_BENCH_DATA=$s/horizon/hold/data;;
+    external/de-*) export MATCHER_BENCH_DATA=$s/continuum/plan/solo;;
+    external/en-*) export MATCHER_BENCH_DATA=$s/horizon/scope-log/ordinary;;
+    *) export MATCHER_BENCH_DATA=$base;;
+  esac
+  for side in cont-admit ax-final;do
+    for reps in 10 30;do
+      f=${g//\//-}-$side-$reps
+      printf '%d\n0\n' "$reps" | valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$f.data" "$s/batchlab/profile-$side" "${g%/*}" "${g##*/}" --paired >"$f.out" 2>"$f.log" || { tail -20 "$f.log";exit 1; }
+      grep '^totals:' "$f.data" >> "$f.log"
+    done
+    echo "$g $side done"
+  done
+done

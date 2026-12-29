@@ -1,0 +1,17 @@
+up natural-cjk +28.38% +28.74% external/ko-medium-tail512/is_match
+
+natural-cjk                      fix APIs      CPU     wall  low high
+single                            54  216   +0.56%   +0.45%    3    1
+single family head128              9   36   +1.01%   +0.96%    1    0
+single family head2048             9   36   -0.30%   -0.58%    2    0
+single family head512              9   36   -0.03%   +0.74%    0    0
+single family tail128              9   36   +1.40%   +0.66%    0    0
+single family tail2048             9   36   +0.35%   +0.55%    0    0
+single family tail512              9   36   +0.97%   +0.38%    0    1
+single find                       54   54   +1.08%   +1.17%    1    0
+single find_all_into              54   54   +0.17%   +0.43%    2    0
+single is_match                   54   54   +0.63%   +0.20%    0    1
+single length long                18   72   +0.53%   -0.42%    1    0
+single length medium              18   72   +1.09%   +1.61%    1    1
+single length short               18   72   +0.07%   +0.17%    1    0
+single match_ids_into             54   54   +0.36%   +0.01%    0    0

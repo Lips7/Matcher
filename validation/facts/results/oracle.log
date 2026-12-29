@@ -1,0 +1,4 @@
+rustc 1.101.0 (4fe83d837 2026-12-22)
+1e030996781330db9f3a127dd3aaf235cfb32b9ef7a49af81529cd5aa7461047  /workspace/scratch/panel-target/release/build/matcher_rs/37f9779e0cd972aa/out/libmatcher_rs-37f9779e0cd972aa.rlib
+25a038e77f3e1b179068c46ff700d03263141176ee0aa815b580ec709beac5f5  /workspace/scratch/axiom/facts/packaged/oracle.rs
+18576 dictionary/document combinations, 69003 matches, 10 APIs verified

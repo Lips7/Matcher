@@ -1,0 +1,137 @@
+vocab-lit 8 A/A p90 log (0.07783926908803565, 0.07913439494317466)
+Group             cases cells   gCPU    gWall low high   unitCPU   unitWall
+All                   60 120 -13.74% -13.77%  34   2   -7.88%   -7.99%
+el                    12  24 -11.53% -11.66%   5   0   -3.53%   -3.75%
+long                  20  40 -14.69% -14.72%  11   0   -7.73%   -7.85%
+head256               15  30 -11.23% -11.36%  10   0   -6.87%   -6.98%
+find_all_into         60  60 -12.84% -12.89%  17   0   -7.20%   -7.30%
+ar                    12  24  -4.91%  -4.98%   5   0   -2.05%   -2.36%
+tail256               15  30 -38.99% -39.02%  24   2  -44.92%  -44.90%
+is_match              60  60 -14.62% -14.64%  17   2  -30.36%  -30.57%
+short                 20  40 -12.89% -12.88%  12   1  -11.48%  -11.48%
+tail2048              15  30  +1.73%  +1.77%   0   0   +0.39%   +0.38%
+medium                20  40 -13.63% -13.69%  11   1   -8.97%   -8.98%
+head2048              15  30  +0.51%  +0.52%   0   0   +1.00%   +0.74%
+he                    12  24 -18.51% -18.50%  10   0  -10.89%  -10.98%
+hi                    12  24  -1.18%  -1.10%   3   2   -4.06%   -3.77%
+ru                    12  24 -29.49% -29.53%  11   0  -17.88%  -18.02%
+ 0  +0.05%  -0.46%  35246.5ns external/ar-long-head2048/find_all_into
+ 0  +7.46%  +8.08%     33.7ns external/ar-long-head2048/is_match
+ 0  -0.76%  -1.36%  13589.9ns external/ar-long-head256/find_all_into
+ 0  +0.54%  +0.62%     55.8ns external/ar-long-head256/is_match
+ 0  +5.44%  +5.44%  24408.8ns external/ar-long-tail2048/find_all_into
+ 0  +2.00%  +2.70%     84.5ns external/ar-long-tail2048/is_match
+-1 -32.23% -32.40%   9678.9ns external/ar-long-tail256/find_all_into
+-1 -23.98% -24.04%    262.8ns external/ar-long-tail256/is_match
+ 0  -1.63%  -1.67%   2500.5ns external/ar-medium-head2048/find_all_into
+ 0  -3.90%  -4.45%     34.0ns external/ar-medium-head2048/is_match
+ 0  -1.95%  -1.91%   1546.3ns external/ar-medium-head256/find_all_into
+ 0  -8.48%  -8.48%     36.9ns external/ar-medium-head256/is_match
+ 0  +6.93%  +6.99%   2129.5ns external/ar-medium-tail2048/find_all_into
+ 0  -0.87%  -0.77%     49.8ns external/ar-medium-tail2048/is_match
+ 0 +11.93% +11.92%    603.0ns external/ar-medium-tail256/find_all_into
+-1 -26.48% -26.61%    211.1ns external/ar-medium-tail256/is_match
+ 0  +2.32%  +2.28%    296.0ns external/ar-short-head2048/find_all_into
+ 0  -0.69%  -0.70%     30.5ns external/ar-short-head2048/is_match
+ 0  +3.58%  +2.13%    182.7ns external/ar-short-head256/find_all_into
+ 0  +2.11%  +1.97%     32.5ns external/ar-short-head256/is_match
+ 0  +3.96%  +4.08%    137.4ns external/ar-short-tail2048/find_all_into
+ 0  -0.98%  -0.94%     51.3ns external/ar-short-tail2048/is_match
+-1 -23.85% -23.90%    121.8ns external/ar-short-tail256/find_all_into
+-1 -19.33% -18.95%     79.4ns external/ar-short-tail256/is_match
+ 0  +3.71%  +3.05%  20480.3ns external/el-long-head2048/find_all_into
+ 0  +3.16%  +3.23%     27.7ns external/el-long-head2048/is_match
+ 0  -4.86%  -4.80%  14468.5ns external/el-long-head256/find_all_into
+ 0  +8.74%  +8.57%     42.9ns external/el-long-head256/is_match
+ 0  -2.64%  -2.73%  21839.1ns external/el-long-tail2048/find_all_into
+ 0  +0.69%  +0.67%    491.6ns external/el-long-tail2048/is_match
+ 0  -6.89%  -6.94%   3260.3ns external/el-long-tail256/find_all_into
+-1 -50.91% -50.98%   2298.7ns external/el-long-tail256/is_match
+ 0  +1.80%  +1.64%   1294.7ns external/el-medium-head2048/find_all_into
+ 0  +2.36%  +1.62%     25.3ns external/el-medium-head2048/is_match
+ 0  +1.89%  +1.88%   1465.6ns external/el-medium-head256/find_all_into
+ 0  -5.61%  -5.69%     31.1ns external/el-medium-head256/is_match
+ 0  +2.14%  +2.00%   1912.0ns external/el-medium-tail2048/find_all_into
+ 0  +1.77%  +1.74%    496.9ns external/el-medium-tail2048/is_match
+-1 -31.01% -31.00%    702.8ns external/el-medium-tail256/find_all_into
+-1 -53.93% -54.03%    637.9ns external/el-medium-tail256/is_match
+ 0  +1.04%  +1.22%    296.9ns external/el-short-head2048/find_all_into
+ 0  +1.81%  +1.33%     28.1ns external/el-short-head2048/is_match
+ 0  -2.04%  -2.25%    159.4ns external/el-short-head256/find_all_into
+ 0  +1.51%  +1.46%     31.8ns external/el-short-head256/is_match
+ 0  +1.44%  +1.83%    313.8ns external/el-short-tail2048/find_all_into
+ 0  +2.95%  +2.54%    218.5ns external/el-short-tail2048/is_match
+-1 -44.77% -44.86%    133.3ns external/el-short-tail256/find_all_into
+-1 -45.51% -45.64%    183.4ns external/el-short-tail256/is_match
+ 0  -0.18%  -0.16%  28342.1ns external/he-long-head2048/find_all_into
+ 0 -11.33% -10.93%     34.9ns external/he-long-head2048/is_match
+-1 -32.22% -32.63%  11628.7ns external/he-long-head256/find_all_into
+-1 -33.35% -33.37%     56.0ns external/he-long-head256/is_match
+ 0  -2.57%  -2.64%  26339.9ns external/he-long-tail2048/find_all_into
+ 0  +2.86%  +2.83%     56.3ns external/he-long-tail2048/is_match
+-1 -38.29% -38.48%   9235.9ns external/he-long-tail256/find_all_into
+-1 -45.83% -46.05%    581.4ns external/he-long-tail256/is_match
+ 0  -3.95%  -3.26%   4239.5ns external/he-medium-head2048/find_all_into
+ 0  +1.72%  +1.73%     36.6ns external/he-medium-head2048/is_match
+-1 -42.12% -42.14%    955.5ns external/he-medium-head256/find_all_into
+-1 -25.42% -25.48%     36.6ns external/he-medium-head256/is_match
+ 0  -1.86%  -1.12%    976.3ns external/he-medium-tail2048/find_all_into
+ 0  -1.43%  -1.46%     62.5ns external/he-medium-tail2048/is_match
+ 0  -2.43%  -2.48%    395.4ns external/he-medium-tail256/find_all_into
+-1 -45.15% -44.76%    287.9ns external/he-medium-tail256/is_match
+ 0  -0.13%  -0.19%    234.2ns external/he-short-head2048/find_all_into
+ 0  -2.78%  -2.76%     24.1ns external/he-short-head2048/is_match
+-1 -15.74% -15.75%    161.7ns external/he-short-head256/find_all_into
+ 0 -13.80% -14.05%     27.9ns external/he-short-head256/is_match
+ 0  +0.64%  +0.61%    157.2ns external/he-short-tail2048/find_all_into
+ 0  -2.78%  -2.82%     56.3ns external/he-short-tail2048/is_match
+-1 -39.52% -39.67%    134.8ns external/he-short-tail256/find_all_into
+-1 -39.79% -39.75%    126.6ns external/he-short-tail256/is_match
+ 0  +3.38%  +3.40%  20341.9ns external/hi-long-head2048/find_all_into
+ 0  -2.63%  -2.65%     22.2ns external/hi-long-head2048/is_match
+ 0  +3.03%  +3.59%  12326.5ns external/hi-long-head256/find_all_into
+ 0  -2.50%  -2.47%     27.3ns external/hi-long-head256/is_match
+ 0  -0.37%  -0.16%  16096.8ns external/hi-long-tail2048/find_all_into
+ 0  -1.03%  -1.06%     46.7ns external/hi-long-tail2048/is_match
+-1 -39.81% -38.64%   8926.7ns external/hi-long-tail256/find_all_into
+ 0  +3.85%  +2.88%   1414.6ns external/hi-long-tail256/is_match
+ 0  -0.13%  -0.15%    851.5ns external/hi-medium-head2048/find_all_into
+ 0  -2.00%  -1.87%     22.2ns external/hi-medium-head2048/is_match
+ 0  -4.75%  -4.41%   1246.6ns external/hi-medium-head256/find_all_into
+ 0  -0.49%  -0.68%     52.3ns external/hi-medium-head256/is_match
+ 0  -0.45%  -1.16%    778.9ns external/hi-medium-tail2048/find_all_into
+ 0 +22.03% +22.21%     87.4ns external/hi-medium-tail2048/is_match
+-1 -21.57% -22.76%    679.3ns external/hi-medium-tail256/find_all_into
+ 1 +14.90% +14.89%    321.0ns external/hi-medium-tail256/is_match
+ 0  +3.80%  +3.90%    349.2ns external/hi-short-head2048/find_all_into
+ 0  -0.79%  -0.01%     41.9ns external/hi-short-head2048/is_match
+ 0  +2.16%  +2.18%    266.7ns external/hi-short-head256/find_all_into
+ 0  -2.78%  -2.69%     26.5ns external/hi-short-head256/is_match
+ 0  +2.58%  +2.58%    119.3ns external/hi-short-tail2048/find_all_into
+ 0  +0.25%  +0.23%     58.3ns external/hi-short-tail2048/is_match
+-1  -9.90%  -9.34%    108.8ns external/hi-short-tail256/find_all_into
+ 1 +25.24% +26.01%     84.7ns external/hi-short-tail256/is_match
+ 0  -0.14%  -0.50%  23253.1ns external/ru-long-head2048/find_all_into
+ 0  +2.15%  +2.11%     26.9ns external/ru-long-head2048/is_match
+ 0  +2.48%  +2.50%  12282.0ns external/ru-long-head256/find_all_into
+-1 -27.98% -28.00%     40.0ns external/ru-long-head256/is_match
+ 0  +0.50%  +0.43%  20173.2ns external/ru-long-tail2048/find_all_into
+ 0  +0.00%  +0.07%     65.8ns external/ru-long-tail2048/is_match
+-1 -68.79% -68.90%  18110.3ns external/ru-long-tail256/find_all_into
+-1 -70.11% -70.19%   1214.5ns external/ru-long-tail256/is_match
+ 0 +11.51% +11.42%   1663.6ns external/ru-medium-head2048/find_all_into
+ 0  +1.79%  +2.53%     26.9ns external/ru-medium-head2048/is_match
+-1 -33.35% -34.09%   1640.0ns external/ru-medium-head256/find_all_into
+-1 -26.96% -27.04%     32.6ns external/ru-medium-head256/is_match
+ 0  +7.71%  +7.89%   1563.1ns external/ru-medium-tail2048/find_all_into
+ 0  -1.64%  -1.58%     87.0ns external/ru-medium-tail2048/is_match
+-1 -72.68% -72.76%   1241.9ns external/ru-medium-tail256/find_all_into
+-1 -67.18% -67.34%    640.3ns external/ru-medium-tail256/is_match
+ 0  -3.33%  -3.29%    234.0ns external/ru-short-head2048/find_all_into
+ 0  +3.10%  +3.34%     41.3ns external/ru-short-head2048/is_match
+-1 -14.99% -15.08%    165.7ns external/ru-short-head256/find_all_into
+-1 -26.90% -27.15%     50.2ns external/ru-short-head256/is_match
+ 0  +4.88%  +4.92%    156.3ns external/ru-short-tail2048/find_all_into
+ 0  +2.68%  +2.77%    110.8ns external/ru-short-tail2048/is_match
+-1 -66.30% -65.91%    258.9ns external/ru-short-tail256/find_all_into
+-1 -72.62% -72.71%    232.0ns external/ru-short-tail256/is_match

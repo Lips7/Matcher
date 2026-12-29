@@ -1,0 +1,12 @@
+
+fresh-recheck                    fix APIs      CPU     wall  low high
+batch                              1    1   -0.05%   +2.91%    0    0
+batch batch_find                   1    1   -0.05%   +2.91%    0    0
+batch family mixed-small           1    1   -0.05%   +2.91%    0    0
+batch length long                  1    1   -0.05%   +2.91%    0    0
+single                             2    2   -1.22%   +4.31%    0    0
+single family mixed                2    2   -1.22%   +4.31%    0    0
+single find                        1    1   +0.30%   -0.19%    0    0
+single length long                 1    1   -2.72%   +9.01%    0    0
+single length medium               1    1   +0.30%   -0.19%    0    0
+single match_ids_into              1    1   -2.72%   +9.01%    0    0

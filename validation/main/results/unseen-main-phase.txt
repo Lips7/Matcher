@@ -1,0 +1,54 @@
+up unseen-main +59.87% +60.34% external/fa-long-rank512n1024/find_all_into
+up unseen-main +8.70% +8.72% external/uk-short-rank512n1024/is_match
+up unseen-main +17.25% +17.23% external/hy-medium-rank512n1024/find
+up unseen-main +18.16% +17.96% external/ur-short-rank512n1024/find
+up unseen-main +21.99% +25.13% external/uk-medium-rank512n1024/find
+up unseen-main +17.36% +16.64% external/bg-medium-rank0n192/find
+up unseen-main +14.20% +14.39% external/fa-medium-rank0n192/find
+up unseen-main +18.04% +18.06% external/uk-short-rank512n1024/find
+up unseen-main +5.74% +5.80% external/ka-medium-rank0n192/find
+up unseen-main +19.42% +19.94% external/fa-short-rank0n192/find_all_into
+up unseen-main +40.97% +42.54% external/hy-short-rank512n1024/find
+up unseen-main +32.76% +32.63% external/fa-medium-rank0n192/find_all_into
+up unseen-main +16.28% +16.17% external/bg-short-rank512n1024/find
+up unseen-main +7.53% +11.16% external/uk-short-rank512n1024/find_all_into
+up unseen-main +7.37% +7.36% external/hy-long-rank512n1024/find
+up unseen-main +13.83% +13.90% external/fa-short-rank512n1024/find
+up unseen-main +19.08% +19.12% external/fa-short-rank0n192/find
+up unseen-main +11.61% +11.75% external/bg-short-rank0n192/find
+up unseen-main +9.99% +10.00% external/ka-long-rank0n192/find
+up unseen-main +10.01% +8.96% external/hy-short-rank512n1024/find_all_into
+up unseen-main +44.41% +44.55% external/fa-medium-rank512n1024/find_all_into
+up unseen-main +20.82% +20.86% external/bg-medium-rank512n1024/find
+up unseen-main +20.20% +20.37% external/ur-medium-rank0n192/find_all_into
+up unseen-main +18.14% +18.12% external/fa-medium-rank512n1024/find
+up unseen-main +11.27% +11.28% external/bg-short-rank512n1024/find_all_into
+up unseen-main +17.22% +17.24% external/ur-medium-rank0n192/find
+up unseen-main +13.89% +14.08% external/ur-long-rank0n192/find
+up unseen-main +11.44% +10.89% external/fa-long-rank512n1024/find
+up unseen-main +20.94% +20.89% external/fa-long-rank0n192/find
+up unseen-main +76.51% +76.63% external/ur-long-rank512n1024/find_all_into
+up unseen-main +5.58% +7.08% external/mr-short-rank0n192/find
+up unseen-main +14.69% +14.76% external/bg-long-rank512n1024/find
+up unseen-main +22.72% +22.87% external/ur-long-rank512n1024/find
+up unseen-main +19.41% +19.25% external/uk-medium-rank0n192/find
+up unseen-main +22.52% +22.54% external/uk-long-rank512n1024/find
+up unseen-main +11.56% +11.65% external/ur-short-rank0n192/find
+up unseen-main +43.53% +43.26% external/ur-medium-rank512n1024/find_all_into
+up unseen-main +8.20% +8.43% external/hy-medium-rank0n192/find
+up unseen-main +6.20% +5.84% external/ur-short-rank512n1024/is_match
+up unseen-main +19.42% +14.49% external/bg-long-rank0n192/find
+up unseen-main +10.91% +10.93% external/hy-short-rank0n192/find
+up unseen-main +14.20% +14.22% external/uk-short-rank0n192/find
+up unseen-main +8.34% +8.79% external/ur-short-rank0n192/find_all_into
+
+unseen-main                      fix APIs      CPU     wall  low high
+single                            45  135   +2.48%   +2.45%   24   43
+single family rank0n192           24   72   +0.48%   +0.41%   17   20
+single family rank512n1024        21   63   +4.82%   +4.83%    7   23
+single find                       45   45  +11.24%  +11.22%    0   30
+single find_all_into              45   45   -0.99%   -0.94%   12   11
+single is_match                   45   45   -2.27%   -2.40%   12    2
+single length long                15   45   -1.64%   -1.79%   13   11
+single length medium              15   45   +4.20%   +4.30%    7   14
+single length short               15   45   +5.02%   +4.97%    4   18

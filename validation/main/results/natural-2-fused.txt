@@ -1,0 +1,33 @@
+up natural-2 +94.96% +95.61% external/el-long-tail128/match_ids_into
+up natural-2 +31.44% +31.81% external/ru-long-head128/find_all_into
+up natural-2 +29.84% +29.84% external/el-medium-tail128/find_all_into
+up natural-2 +101.88% +102.10% external/ru-long-tail128/find_all_into
+up natural-2 +35.71% +35.56% external/el-medium-tail128/match_ids_into
+up natural-2 +66.90% +69.01% external/el-long-tail128/find
+up natural-2 +34.05% +33.26% external/ru-long-head128/match_ids_into
+up natural-2 +12.67% +12.69% external/ru-medium-tail128/match_ids_into
+up natural-2 +28.89% +28.94% external/ru-long-head128/find
+up natural-2 +11.36% +11.74% external/el-long-head128/find
+up natural-2 +11.01% +11.10% external/ru-long-head512/match_ids_into
+up natural-2 +7.38% +11.14% external/ru-medium-tail128/find_all_into
+up natural-2 +66.00% +66.31% external/el-long-tail128/find_all_into
+up natural-2 +123.62% +123.82% external/ru-long-tail128/match_ids_into
+up natural-2 +17.03% +16.52% external/ru-long-head512/find_all_into
+up natural-2 +94.53% +94.75% external/ru-long-tail128/find
+up natural-2 +32.01% +32.21% external/el-medium-tail128/find
+
+natural-2                        fix APIs      CPU     wall  low high
+single                            72  288   -7.92%   -8.00%   84   17
+single family head128             12   48   -8.79%   -9.35%   14    4
+single family head2048            12   48  -10.47%  -10.56%   18    0
+single family head512             12   48  -10.62%  -10.62%   14    2
+single family tail128             12   48   +2.27%   +2.58%    8   11
+single family tail2048            12   48   -5.82%   -5.89%   10    0
+single family tail512             12   48  -13.31%  -13.36%   20    0
+single find                       72   72   -8.54%   -8.56%   24    5
+single find_all_into              72   72   -8.23%   -8.65%   24    6
+single is_match                   72   72   -7.69%   -7.55%   11    0
+single length long                24   96   +2.84%   +2.79%   13   12
+single length medium              24   96   -6.52%   -6.82%   27    5
+single length short               24   96  -18.80%  -18.72%   44    0
+single match_ids_into             72   72   -7.23%   -7.25%   25    6

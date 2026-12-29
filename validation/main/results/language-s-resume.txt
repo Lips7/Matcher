@@ -1,0 +1,18 @@
+up language-s +10.20% +12.13% external/uk-long-rank0n192/is_match
+up language-s +7.64% +7.67% external/bg-medium-rank512n1024/is_match
+up language-s +9.48% +9.54% external/hy-long-rank512n1024/is_match
+up language-s +9.19% +9.14% external/uk-long-rank512n1024/is_match
+up language-s +13.59% +13.73% external/bg-long-rank512n1024/is_match
+up language-s +14.00% +14.06% external/hy-medium-rank512n1024/is_match
+
+language-s                       fix APIs      CPU     wall  low high
+single                            18   72  -12.35%  -12.34%   36    6
+single family rank0n192            9   36  -11.02%  -11.01%   13    1
+single family rank512n1024         9   36  -13.66%  -13.65%   23    5
+single find                       18   18  -14.04%  -14.13%   10    0
+single find_all_into              18   18  -13.55%  -13.46%   10    0
+single is_match                   18   18   -7.31%   -7.27%    6    6
+single length long                 6   24   -2.42%   -2.33%    6    4
+single length medium               6   24   -5.16%   -5.25%    6    2
+single length short                6   24  -27.24%  -27.22%   24    0
+single match_ids_into             18   18  -14.31%  -14.32%   10    0

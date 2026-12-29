@@ -1,0 +1,380 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 3452d05..1cadd60 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -12,6 +12,8 @@ pub(crate) enum WindowGoal {
+ pub(crate) enum PlainIndex {
+     Split(Box<SplitIndex>),
+     Prefix(Box<PrefixIndex>),
++    #[cfg(target_arch = "x86_64")]
++    Probes(Box<crate::search::Probes>),
+     Small(Box<crate::search::Filter>),
+     Search {
+         index: Box<Index>,
+@@ -25,6 +27,10 @@ impl PlainIndex {
+         if let Some(prefix) = PrefixIndex::build(words) {
+             return Ok(Self::Prefix(prefix));
+         }
++        #[cfg(target_arch = "x86_64")]
++        if let Some(probes) = crate::search::Probes::build(words) {
++            return Ok(Self::Probes(probes));
++        }
+         // A split index and an auxiliary ASCII scanner need the same proof.
+         let boundary = alphabet_boundary(words);
+         if let Some(at) = boundary
+@@ -252,6 +258,8 @@ impl PackedRules {
+         }
+         match &self.scan {
+             PlainIndex::Prefix(_) => None,
++            #[cfg(target_arch = "x86_64")]
++            PlainIndex::Probes(_) => None,
+             PlainIndex::Small(f) => f.index.batch_dfa(),
+             PlainIndex::Split(s) => s.joined.as_ref()?.batch_dfa(),
+             PlainIndex::Search { index, .. } => index.batch_dfa(),
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index ede2fc5..6e13b97 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -231,6 +231,8 @@ impl Compiled {
+                 let text = &text[base..];
+                 let mut h = match &rules.scan {
+                     PlainIndex::Split(s) => s.first(rules.patterns(), text),
++                    #[cfg(target_arch = "x86_64")]
++                    PlainIndex::Probes(prefix) => prefix.first(rules.patterns(), text),
+                     PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
+                     PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
+                     PlainIndex::Search { index, .. } => index.plain_first(text),
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index 747dea6..927eb3a 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -135,6 +135,8 @@ fn scan_plain(
+     let _ = match &rules.scan {
+         PlainIndex::Small(f) => f.index.exhaustive(text, hit),
+         PlainIndex::Split(s) => s.visit(rules.patterns(), text, hit),
++        #[cfg(target_arch = "x86_64")]
++        PlainIndex::Probes(prefix) => prefix.visit(rules.patterns(), text, hit),
+         PlainIndex::Prefix(prefix) => prefix.visit(rules.patterns(), text, hit),
+         PlainIndex::Search {
+             index,
+@@ -223,6 +225,10 @@ impl PackedRules {
+         };
+         match &self.scan {
+             PlainIndex::Split(s) => s.any(self.patterns(), text),
++            #[cfg(target_arch = "x86_64")]
++            PlainIndex::Probes(prefix) => {
++                prefix.first(self.patterns(), text).map(|hit| hit.pattern)
++            }
+             PlainIndex::Prefix(prefix) => {
+                 prefix.first(self.patterns(), text).map(|hit| hit.pattern)
+             }
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 333e123..e34934f 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -15,6 +15,10 @@ mod literal;
+ mod pair;
+ mod plan;
+ mod prefix;
++#[cfg(target_arch = "x86_64")]
++mod probes;
++#[cfg(target_arch = "x86_64")]
++pub(crate) use probes::Probes;
+ mod simd;
+ mod split;
+ mod start;
+diff --git a/matcher_rs/src/search/probes.rs b/matcher_rs/src/search/probes.rs
+new file mode 100644
+index 0000000..80f07df
+--- /dev/null
++++ b/matcher_rs/src/search/probes.rs
+@@ -0,0 +1,274 @@
++//! Use a dictionary-specific projection of a little-endian 8 byte prefix.
++//! Every candidate is verified against the literal, including the padded tail.
++use super::{Hit, Patterns};
++use std::ops::{ControlFlow, Range};
++
++pub(crate) struct Probes {
++    mask: u64,
++    heads: Box<[u16; 65536]>,
++    entries: Box<[Entry]>,
++    min: usize,
++}
++#[derive(Clone, Copy)]
++struct Entry {
++    prefix: u64,
++    id: u16,
++    len: u8,
++    last: bool,
++}
++fn padded(bytes: &[u8]) -> u64 {
++    let len = bytes.len().min(8);
++    let mut a = [0; 8];
++    a[..len].copy_from_slice(&bytes[..len]);
++    u64::from_le_bytes(a)
++}
++#[cfg(target_arch = "x86_64")]
++impl Probes {
++    pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
++        if !is_x86_feature_detected!("bmi2")
++            || !(128..16384).contains(&words.len())
++            || !words
++                .iter()
++                .all(|s| (4..=64).contains(&s.len()) && !s.as_bytes()[0].is_ascii())
++        {
++            return None;
++        }
++        let min = words.iter().map(|s| s.len()).min()?;
++        // Reserve bit six of the first byte to skip continuation bytes.
++        // Prefer bits with both values common in this dictionary. Missing
++        // bits are wildcards, so use at most seven beyond the shortest key.
++        let mut mask = 0x40u64;
++        let keys: Vec<u64> = words.iter().map(|w| padded(w.as_bytes())).collect();
++        let mut freq = [0; 64];
++        for (&key, w) in keys.iter().zip(words) {
++            for (i, f) in freq.iter_mut().enumerate().take(w.len() * 8) {
++                *f += if key & (1 << i) != 0 { 1i32 } else { -1i32 };
++            }
++        }
++        let mut bits: Vec<_> = (0..64).collect();
++        bits.sort_by_key(|&i| freq[i].abs());
++        for i in bits {
++            let next = mask | 1 << i;
++            if next.count_ones() > 16 || min < 8 && (next >> (8 * min)).count_ones() > 7 {
++                continue;
++            }
++            mask = next;
++        }
++        // A short prefix leaves the high bits of its projected key
++        // unspecified. Enumerate each possible suffix exactly once.
++        let mut pairs = Vec::new();
++        for (i, (&x, w)) in keys.iter().zip(words).enumerate() {
++            // SAFETY: checked BMI2 above.
++            let key = unsafe { std::arch::x86_64::_pext_u64(x, mask) } as usize;
++            let count = if w.len() >= 8 {
++                0
++            } else {
++                (mask >> (8 * w.len())).count_ones()
++            };
++            let step = 1usize << (16 - count);
++            for hash in (key..65536).step_by(step) {
++                pairs.push((
++                    hash,
++                    Entry {
++                        prefix: x,
++                        id: i as u16,
++                        len: w.len() as u8,
++                        last: false,
++                    },
++                ));
++                if pairs.len() >= 65535 {
++                    return None;
++                }
++            }
++        }
++        // At a single start, matching spellings are prefixes of one
++        // another. Stable lexicographic order visits the shortest first.
++        pairs.sort_by_key(|e| e.0);
++        let mut heads = vec![0; 65536];
++        let mut costs = vec![0u8; 65536];
++        let mut entries = Vec::with_capacity(pairs.len());
++        for chunk in pairs.chunk_by(|a, b| a.0 == b.0) {
++            if chunk.len() > 16 {
++                return None;
++            }
++            costs[chunk[0].0] = chunk.len() as u8;
++            heads[chunk[0].0] = entries.len() as u16 + 1;
++            entries.extend(chunk.iter().map(|e| e.1));
++            entries.last_mut().unwrap().last = true;
++        }
++        // Estimate verification work using the dictionary as input.
++        // Discount one check per word. Decline clustered prefixes.
++        let sample = words.join(" ");
++        let bytes = sample.as_bytes();
++        let mut checks = 0usize;
++        for pos in 0..=bytes.len() - min {
++            let word = padded(&bytes[pos..]);
++            // SAFETY: construction requires BMI2.
++            let key = unsafe { std::arch::x86_64::_pext_u64(word, mask) };
++            checks += usize::from(costs[key as usize]);
++        }
++        if checks > words.len() + bytes.len() / 5 {
++            return None;
++        }
++        Some(Box::new(Self {
++            mask,
++            heads: heads.into_boxed_slice().try_into().ok()?,
++            entries: entries.into_boxed_slice(),
++            min,
++        }))
++    }
++    pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
++        self.visit(patterns, text, |id, r| {
++            ControlFlow::Break(Hit::new(r.start, r.end, id))
++        })
++        .break_value()
++    }
++    pub(crate) fn visit<B>(
++        &self,
++        patterns: Patterns<'_>,
++        text: &str,
++        hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        // SAFETY: construction detected BMI2 support.
++        unsafe { self.scan(patterns, text, hit) }
++    }
++    #[target_feature(enable = "bmi2")]
++    unsafe fn scan<B>(
++        &self,
++        patterns: Patterns<'_>,
++        text: &str,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let bytes = text.as_bytes();
++        if bytes.len() >= 128 && bytes[0].is_ascii() && text.is_ascii() {
++            return ControlFlow::Continue(());
++        }
++        let lookup = |word: u64| {
++            let hash = std::arch::x86_64::_pext_u64(word, self.mask);
++            self.heads[hash as u16 as usize]
++        };
++        let mut check = |pos: usize, word: u64, head: u16| {
++            let tail = &bytes[pos..];
++            for entry in &self.entries[usize::from(head) - 1..] {
++                let len = usize::from(entry.len);
++                let id = usize::from(entry.id);
++                let key = if len >= 8 {
++                    word
++                } else {
++                    word & ((1u64 << (8 * len)) - 1)
++                };
++                if entry.prefix == key
++                    && len <= tail.len()
++                    && (len <= 8 || tail.starts_with(&patterns.text.as_bytes()[patterns.range(id)]))
++                {
++                    hit(id, pos..pos + len)?;
++                }
++                if entry.last {
++                    break;
++                }
++            }
++            ControlFlow::Continue(())
++        };
++        let mut pos = 0;
++        while pos + 15 <= bytes.len() {
++            let block = &bytes[pos..pos + 15];
++            for lane in 0..8 {
++                let word = u64::from_le_bytes(block[lane..lane + 8].try_into().unwrap());
++                let head = lookup(word);
++                if head != 0 {
++                    check(pos + lane, word, head)?;
++                }
++            }
++            pos += 8;
++        }
++        while pos + self.min <= bytes.len() {
++            if bytes[pos] >= 192 {
++                let word = if let Some(&word) = bytes[pos..].first_chunk::<8>() {
++                    u64::from_le_bytes(word)
++                } else {
++                    padded(&bytes[pos..])
++                };
++                let head = lookup(word);
++                if head != 0 {
++                    check(pos, word, head)?;
++                }
++            }
++            pos += 1;
++        }
++        ControlFlow::Continue(())
++    }
++}
++#[cfg(test)]
++mod tests {
++    use crate::{Matcher, Transform, compiler::PlainIndex};
++
++    #[test]
++    fn projected_prefixes_cover_wildcards_and_tails() {
++        if !is_x86_feature_detected!("bmi2") {
++            return;
++        }
++        let mut words = vec![
++            "аб".to_owned(),
++            "аба".to_owned(),
++            "абав".to_owned(),
++            "абавx".to_owned(),
++            "абавxy".to_owned(),
++            "абавxyz".to_owned(),
++        ];
++        words.extend((0..200).map(|i| {
++            let lead = char::from_u32(0x04b0 + i).unwrap();
++            let tail = char::from_u32(0x0300 + i * 17 % 197).unwrap();
++            format!("{lead}{tail}{i}")
++        }));
++        let matcher = words
++            .iter()
++            .enumerate()
++            .fold(Matcher::builder(), |b, (i, w)| {
++                b.add_literal(1000 - i as u32, Transform::NONE, w)
++            })
++            .build()
++            .unwrap();
++        assert!(matches!(
++            matcher.compiled.plain_rules().unwrap().scan,
++            PlainIndex::Probes(_)
++        ));
++        for prefix in 0..17 {
++            for tail in ["", "аб", "аба", "абав", "абавx", "абавxyz", "🎈", "\0"]
++            {
++                for text in [
++                    format!("{}{tail}", "x".repeat(prefix)),
++                    format!(
++                        "{}😀абавxyz абавxy аб {}{tail}",
++                        "x".repeat(prefix),
++                        words[100]
++                    ),
++                ] {
++                    let mut expected = words
++                        .iter()
++                        .enumerate()
++                        .filter_map(|(i, w)| {
++                            text.find(w)
++                                .map(|start| (start, start + w.len(), 1000 - i as u32))
++                        })
++                        .collect::<Vec<_>>();
++                    expected.sort_unstable();
++                    let mut hits = matcher
++                        .find_all(&text)
++                        .into_iter()
++                        .map(|h| (h.start, h.end, h.id))
++                        .collect::<Vec<_>>();
++                    hits.sort_unstable();
++                    assert_eq!(hits, expected);
++                    assert_eq!(
++                        matcher.find(&text).map(|h| (h.start, h.end, h.id)),
++                        expected.first().copied()
++                    );
++                    assert_eq!(
++                        matcher.batch_find(&["", &text]),
++                        [None, matcher.find(&text)]
++                    );
++                }
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/compiler/plain.rs b/matcher_rs/tests/unit/compiler/plain.rs
+index 92eafe0..86aadca 100644
+--- a/matcher_rs/tests/unit/compiler/plain.rs
++++ b/matcher_rs/tests/unit/compiler/plain.rs
+@@ -529,7 +529,10 @@ fn packed_rule_order_handles_offset_and_sparse_ids() {
+ 
+ #[test]
+ fn complete_scalar_scans_preserve_offsets_and_skip_derived_tables() {
++    // A single-scalar literal keeps this fixture on the scalar scanner
++    // even when the CPU supports projected prefix keys.
+     let mut words = vec![
++        "Ж".to_owned(),
+         "אבב".to_owned(),
+         "בב".to_owned(),
+         "ΣΣ".to_owned(),

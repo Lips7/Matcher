@@ -1,0 +1,6 @@
+external/bg-medium-rank0n192/batch_match_ids
+external/hy-long-rank512n1024/batch_is_match
+external/ka-long-rank512n1024/batch_is_match
+external/ka-short-rank0n192/batch_find_all
+external/ka-short-rank512n1024/batch_is_match
+external/ka-short-rank512n1024/batch_match_ids

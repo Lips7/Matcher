@@ -1,0 +1,18 @@
+up solo +22.62% +22.68% external/it-medium-choices/match_ids_into
+up solo +18.42% +19.09% external/nl-medium-choices/match_ids_into
+up solo +15.17% +15.18% external/nl-medium-choices/is_match
+up solo +11.18% +11.18% external/it-medium-choices/is_match
+
+solo                             fix APIs      CPU     wall  low high
+single                            36  144  -14.53%  -14.58%   82    4
+single family choices              9   36   -5.20%   -5.27%   12    4
+single family exceptions           9   36  -13.52%  -13.53%   22    0
+single family localized            9   36  -18.78%  -18.87%   24    0
+single family topics               9   36  -19.84%  -19.91%   24    0
+single find                       36   36  -13.90%  -13.96%   21    0
+single find_all_into              36   36  -16.55%  -16.57%   22    0
+single is_match                   36   36  -15.15%  -15.28%   20    2
+single length long                12   48   -0.06%   -0.07%    0    0
+single length medium              12   48  -21.44%  -21.49%   39    4
+single length short               12   48  -20.47%  -20.56%   43    0
+single match_ids_into             36   36  -12.45%  -12.48%   19    2

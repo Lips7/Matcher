@@ -1,0 +1,78 @@
+diff --git a/matcher_rs/src/compiler/plain.rs b/matcher_rs/src/compiler/plain.rs
+index 3452d05..7679791 100644
+--- a/matcher_rs/src/compiler/plain.rs
++++ b/matcher_rs/src/compiler/plain.rs
+@@ -53,7 +53,43 @@ pub(crate) struct Derived {
+     pub(crate) next: u32,
+ }
+ 
++pub(crate) struct Minimal {
++    pub(crate) index: Index,
++    pub(crate) ids: Vec<usize>,
++}
++impl Minimal {
++    fn build(words: &[&str], scan: &PlainIndex) -> Option<Box<Self>> {
++        if words.len() < 32 {
++            return None;
++        }
++        let PlainIndex::Search { index, .. } = scan else {
++            return None;
++        };
++        let mut ids = vec![];
++        let mut keep = vec![];
++        for (id, &word) in words.iter().enumerate() {
++            let found = index.occurrences(word, |p, r| {
++                if r.len() < word.len() || p < id {
++                    std::ops::ControlFlow::Break(())
++                } else {
++                    std::ops::ControlFlow::Continue(())
++                }
++            });
++            if found.is_continue() {
++                ids.push(id);
++                keep.push(word);
++            }
++        }
++        if keep.len() * 8 > words.len() * 7 {
++            return None;
++        }
++        let index = Index::build(&keep, false).ok()?;
++        Some(Box::new(Self { index, ids }))
++    }
++}
++
+ pub(crate) struct PackedRules {
++    pub(crate) minimal: Option<Box<Minimal>>,
+     windows: Option<Box<crate::search::Windows>>,
+     pub(crate) derived: Vec<Derived>,
+     pub(crate) heads: Vec<u32>,
+@@ -97,6 +133,7 @@ impl PackedRules {
+         } else {
+             None
+         };
++        let minimal = Minimal::build(&literals, &scan);
+         // A split dictionary needs only one scanner spanning both alphabets.
+         if windows.is_none()
+             && let PlainIndex::Split(split) = &mut scan
+@@ -144,6 +181,7 @@ impl PackedRules {
+             ids.extend(extra.general_rules().iter().map(super::CompiledRule::id));
+         }
+         Ok(Self {
++            minimal,
+             scan,
+             heads,
+             derived,
+diff --git a/matcher_rs/src/query/literals/plain.rs b/matcher_rs/src/query/literals/plain.rs
+index 747dea6..84b5f8f 100644
+--- a/matcher_rs/src/query/literals/plain.rs
++++ b/matcher_rs/src/query/literals/plain.rs
+@@ -213,6 +213,9 @@ impl PackedRules {
+     // witness query has to translate a pattern number to a rule ID.
+     #[inline]
+     pub(crate) fn any_pattern<const PROBED: bool>(&self, text: &str) -> Option<usize> {
++        if let Some(m) = &self.minimal {
++            return m.index.plain_any(text).map(|id| m.ids[id]);
++        }
+         let text = if let Some(w) = self.windows(text, WindowGoal::Any) {
+             match w.any(self.patterns(), text) {
+                 Ok(hit) => return hit,

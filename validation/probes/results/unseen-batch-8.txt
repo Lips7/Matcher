@@ -1,0 +1,200 @@
+unseen-batch 8 A/A p90 log (0.054478558557591185, 0.05901924144979225)
+Group             cases cells   gCPU    gWall low high   unitCPU   unitWall
+All                   45 180  -2.14%  -2.15%  34  14   -0.66%   -0.59%
+hy                     6  24  +3.22%  +3.35%   0   3   -1.50%   -1.16%
+short                 15  60  -1.29%  -1.39%  11   3   -0.12%   -0.15%
+rank512n1024          21  84  -1.27%  -1.33%  13   9   -3.15%   -2.95%
+batch_match_ids       45  45  -1.77%  -1.82%   8   1   -0.84%   -0.93%
+fa                     6  24  +1.52%  +1.53%   1   1   -2.18%   -2.05%
+long                  15  60  -1.29%  -1.28%  12   7   -0.16%   -0.09%
+batch_find_all        45  45  -2.21%  -2.02%   6   1   -0.45%   -0.20%
+bg                     6  24  -8.71%  -8.73%  10   3   -3.76%   -3.76%
+rank0n192             24  96  -2.90%  -2.87%  21   5   +1.33%   +1.31%
+uk                     6  24 -13.26% -13.10%  20   2   +3.84%   +4.07%
+medium                15  60  -3.82%  -3.77%  11   4   -4.68%   -4.52%
+ur                     6  24  +1.61%  +1.31%   0   2   -1.11%   -0.86%
+mr                     3  12  +0.34%  +0.34%   0   0   +1.67%   +1.67%
+ka                     6  24  +2.35%  +2.26%   0   2   +0.55%   +0.41%
+batch_is_match        45  45  -4.94%  -5.07%  11   2   -3.69%   -3.82%
+ta                     6  24  -1.67%  -1.66%   3   1   -1.57%   -1.99%
+batch_find            45  45  +0.43%  +0.37%   9  10   +0.66%   +0.62%
+-1 -13.68% -13.75%     48.1ns external/bg-long-rank0n192/batch_find
+ 0  -4.41%  -4.42%  17421.4ns external/bg-long-rank0n192/batch_find_all
+-1 -24.79% -24.82%     25.4ns external/bg-long-rank0n192/batch_is_match
+-1  -6.96%  -6.94%  17600.8ns external/bg-long-rank0n192/batch_match_ids
+ 1  +9.52%  +9.66%    137.8ns external/bg-long-rank512n1024/batch_find
+ 0  +1.80%  +1.79%  18686.7ns external/bg-long-rank512n1024/batch_find_all
+ 0  -3.63%  -3.56%     73.3ns external/bg-long-rank512n1024/batch_is_match
+ 0  -1.45%  -1.42%  21132.0ns external/bg-long-rank512n1024/batch_match_ids
+-1 -15.01% -15.14%     47.0ns external/bg-medium-rank0n192/batch_find
+-1 -34.03% -34.16%   1443.8ns external/bg-medium-rank0n192/batch_find_all
+-1 -26.83% -26.86%     43.5ns external/bg-medium-rank0n192/batch_is_match
+-1 -28.62% -28.67%   2059.7ns external/bg-medium-rank0n192/batch_match_ids
+ 1  +8.55%  +8.57%    110.9ns external/bg-medium-rank512n1024/batch_find
+ 0  -2.08%  -2.33%   1385.0ns external/bg-medium-rank512n1024/batch_find_all
+ 0  +0.02%  -0.02%    106.8ns external/bg-medium-rank512n1024/batch_is_match
+ 0  -0.62%  -0.57%   1457.5ns external/bg-medium-rank512n1024/batch_match_ids
+-1 -14.00% -14.02%     48.3ns external/bg-short-rank0n192/batch_find
+ 0  -2.36%  -2.37%    370.1ns external/bg-short-rank0n192/batch_find_all
+-1 -29.34% -29.40%     46.8ns external/bg-short-rank0n192/batch_is_match
+-1 -13.55% -13.54%    280.4ns external/bg-short-rank0n192/batch_match_ids
+ 1  +7.47%  +7.66%    105.3ns external/bg-short-rank512n1024/batch_find
+ 0  +1.45%  +1.56%    290.7ns external/bg-short-rank512n1024/batch_find_all
+ 0  -0.24%  -0.24%    108.5ns external/bg-short-rank512n1024/batch_is_match
+ 0  +6.25%  +6.33%    277.3ns external/bg-short-rank512n1024/batch_match_ids
+ 0  +4.52%  +4.55%     46.7ns external/fa-long-rank0n192/batch_find
+ 0  +1.06%  +1.07%  16011.4ns external/fa-long-rank0n192/batch_find_all
+ 0  +2.13%  +1.38%     42.0ns external/fa-long-rank0n192/batch_is_match
+ 0  -1.17%  -1.11%  15850.0ns external/fa-long-rank0n192/batch_match_ids
+ 1  +8.09%  +7.22%     67.4ns external/fa-long-rank512n1024/batch_find
+-1 -13.49% -13.30%   8784.0ns external/fa-long-rank512n1024/batch_find_all
+ 0  +1.53%  +1.46%     61.8ns external/fa-long-rank512n1024/batch_is_match
+ 0  -0.96%  -0.89%   8492.6ns external/fa-long-rank512n1024/batch_match_ids
+ 0  +4.82%  +4.79%     53.3ns external/fa-medium-rank0n192/batch_find
+ 0  -1.20%  -0.58%   1511.1ns external/fa-medium-rank0n192/batch_find_all
+ 0  +0.49%  +0.53%     49.8ns external/fa-medium-rank0n192/batch_is_match
+ 0  -2.40%  -1.94%   1711.5ns external/fa-medium-rank0n192/batch_match_ids
+ 0  +6.46%  +6.62%     69.5ns external/fa-medium-rank512n1024/batch_find
+ 0  -0.76%  -0.68%   1353.3ns external/fa-medium-rank512n1024/batch_find_all
+ 0  +0.12%  +0.05%     75.5ns external/fa-medium-rank512n1024/batch_is_match
+ 0  +0.00%  +0.92%   1317.4ns external/fa-medium-rank512n1024/batch_match_ids
+ 0  +5.09%  +5.32%     50.5ns external/fa-short-rank0n192/batch_find
+ 0  +4.40%  +4.41%    427.6ns external/fa-short-rank0n192/batch_find_all
+ 0  +0.05%  +0.07%     49.2ns external/fa-short-rank0n192/batch_is_match
+ 0  +2.30%  +2.31%    453.9ns external/fa-short-rank0n192/batch_match_ids
+ 0  +5.47%  +5.42%     71.8ns external/fa-short-rank512n1024/batch_find
+ 0  +5.58%  +5.12%    393.9ns external/fa-short-rank512n1024/batch_find_all
+ 0  +0.57%  +0.05%     64.0ns external/fa-short-rank512n1024/batch_is_match
+ 0  +6.01%  +6.06%    390.4ns external/fa-short-rank512n1024/batch_match_ids
+ 1  +7.68%  +7.66%     62.9ns external/hy-long-rank0n192/batch_find
+ 0  -2.39%  -2.49%  12668.5ns external/hy-long-rank0n192/batch_find_all
+ 0  +1.66%  +1.62%     63.4ns external/hy-long-rank0n192/batch_is_match
+ 0  -2.07%  -2.10%  12558.9ns external/hy-long-rank0n192/batch_match_ids
+ 1 +10.98% +11.01%    176.8ns external/hy-long-rank512n1024/batch_find
+ 0  -0.80%  +0.60%  16563.3ns external/hy-long-rank512n1024/batch_find_all
+ 0  +0.58%  +0.62%    175.1ns external/hy-long-rank512n1024/batch_is_match
+ 0  -1.81%  -1.72%  19513.1ns external/hy-long-rank512n1024/batch_match_ids
+ 0  +5.05%  +5.83%     59.9ns external/hy-medium-rank0n192/batch_find
+ 0  -1.78%  -1.68%   2351.2ns external/hy-medium-rank0n192/batch_find_all
+ 0  -0.30%  -0.30%     57.7ns external/hy-medium-rank0n192/batch_is_match
+ 0  -4.76%  -4.73%   2198.8ns external/hy-medium-rank0n192/batch_match_ids
+ 0  +2.09%  +1.97%     71.8ns external/hy-medium-rank512n1024/batch_find
+ 0  -2.89%  -2.85%   1801.3ns external/hy-medium-rank512n1024/batch_find_all
+ 0  +0.51%  +0.50%    119.7ns external/hy-medium-rank512n1024/batch_is_match
+ 0  +1.07%  +1.09%   1856.4ns external/hy-medium-rank512n1024/batch_match_ids
+ 0  +5.69%  +5.73%     55.6ns external/hy-short-rank0n192/batch_find
+ 0  +4.10%  +4.35%    317.6ns external/hy-short-rank0n192/batch_find_all
+ 0  -0.05%  +0.00%     55.2ns external/hy-short-rank0n192/batch_is_match
+ 0  +5.07%  +5.06%    333.7ns external/hy-short-rank0n192/batch_match_ids
+ 1  +9.13%  +9.09%     87.5ns external/hy-short-rank512n1024/batch_find
+ 0  +5.60%  +5.56%    274.0ns external/hy-short-rank512n1024/batch_find_all
+ 0  -0.53%  -0.57%     92.6ns external/hy-short-rank512n1024/batch_is_match
+ 0 +44.02% +44.80%    154.4ns external/hy-short-rank512n1024/batch_match_ids
+ 0  +1.64%  +1.81%    160.5ns external/ka-long-rank0n192/batch_find
+ 0  +1.72%  +1.38%  18406.6ns external/ka-long-rank0n192/batch_find_all
+ 0  +4.07%  +4.03%    111.0ns external/ka-long-rank0n192/batch_is_match
+ 0  -0.01%  +0.13%  19034.8ns external/ka-long-rank0n192/batch_match_ids
+ 0  +5.12%  +5.46%    146.3ns external/ka-long-rank512n1024/batch_find
+ 0  +0.88%  -0.24%  11256.2ns external/ka-long-rank512n1024/batch_find_all
+ 0  +0.84%  +0.82%    129.8ns external/ka-long-rank512n1024/batch_is_match
+ 0  -1.13%  -0.83%  17096.5ns external/ka-long-rank512n1024/batch_match_ids
+ 0  -1.26%  -1.36%    122.1ns external/ka-medium-rank0n192/batch_find
+ 0  +0.23%  +0.39%   2817.8ns external/ka-medium-rank0n192/batch_find_all
+ 1 +15.06% +13.91%    104.4ns external/ka-medium-rank0n192/batch_is_match
+ 0  +6.61%  +7.07%   2846.6ns external/ka-medium-rank0n192/batch_match_ids
+ 0  +4.17%  +4.26%    150.7ns external/ka-medium-rank512n1024/batch_find
+ 0  -5.08%  -5.06%   1799.0ns external/ka-medium-rank512n1024/batch_find_all
+ 0  +0.51%  +0.41%     69.4ns external/ka-medium-rank512n1024/batch_is_match
+ 0  +2.44%  +1.39%   2017.7ns external/ka-medium-rank512n1024/batch_match_ids
+ 0  -0.43%  -0.33%    119.9ns external/ka-short-rank0n192/batch_find
+ 0  -0.08%  +0.11%    371.7ns external/ka-short-rank0n192/batch_find_all
+ 1 +20.46% +21.44%    101.8ns external/ka-short-rank0n192/batch_is_match
+ 0  -4.29%  -4.38%    362.4ns external/ka-short-rank0n192/batch_match_ids
+ 0  +6.20%  +5.36%    135.9ns external/ka-short-rank512n1024/batch_find
+ 0  +0.43%  +0.57%    149.0ns external/ka-short-rank512n1024/batch_find_all
+ 0  +1.27%  +1.18%    131.2ns external/ka-short-rank512n1024/batch_is_match
+ 0  +0.33%  +0.11%    260.0ns external/ka-short-rank512n1024/batch_match_ids
+ 0  -0.83%  -0.82%     53.4ns external/mr-long-rank0n192/batch_find
+ 0  +5.61%  +5.60%   5107.9ns external/mr-long-rank0n192/batch_find_all
+ 0  +0.76%  +0.83%     55.2ns external/mr-long-rank0n192/batch_is_match
+ 0  +0.44%  +0.45%   8529.0ns external/mr-long-rank0n192/batch_match_ids
+ 0  -1.10%  -1.09%     50.6ns external/mr-medium-rank0n192/batch_find
+ 0  +0.22%  +0.21%   1165.7ns external/mr-medium-rank0n192/batch_find_all
+ 0  +0.27%  -0.02%     44.7ns external/mr-medium-rank0n192/batch_is_match
+ 0  -4.06%  -4.07%   1193.7ns external/mr-medium-rank0n192/batch_match_ids
+ 0  +4.03%  +4.15%     54.9ns external/mr-short-rank0n192/batch_find
+ 0  +1.42%  +1.44%    274.5ns external/mr-short-rank0n192/batch_find_all
+ 0  -1.63%  -1.61%     46.1ns external/mr-short-rank0n192/batch_is_match
+ 0  -0.67%  -0.62%    263.4ns external/mr-short-rank0n192/batch_match_ids
+-1  -7.14%  -7.16%    138.2ns external/ta-long-rank0n192/batch_find
+ 0  +2.33%  +2.32%   8542.3ns external/ta-long-rank0n192/batch_find_all
+-1 -11.74% -11.76%    136.5ns external/ta-long-rank0n192/batch_is_match
+ 0  -5.40%  -8.75%   9017.6ns external/ta-long-rank0n192/batch_match_ids
+ 0  +5.84%  +5.91%    129.6ns external/ta-long-rank512n1024/batch_find
+ 0  -1.60%  +0.17%   8676.2ns external/ta-long-rank512n1024/batch_find_all
+ 0  +0.08%  +0.09%    123.8ns external/ta-long-rank512n1024/batch_is_match
+ 0  -0.19%  -0.15%   5503.6ns external/ta-long-rank512n1024/batch_match_ids
+ 0  +3.19%  +3.20%    120.1ns external/ta-medium-rank0n192/batch_find
+ 0  +1.51%  +1.53%   1318.1ns external/ta-medium-rank0n192/batch_find_all
+ 0  -3.18%  -3.04%     66.6ns external/ta-medium-rank0n192/batch_is_match
+ 0  -3.82%  -3.83%   1330.0ns external/ta-medium-rank0n192/batch_match_ids
+ 1  +5.94%  +6.16%    129.0ns external/ta-medium-rank512n1024/batch_find
+ 0  -5.65%  -4.42%   1493.5ns external/ta-medium-rank512n1024/batch_find_all
+ 0  -0.70%  -0.48%    123.3ns external/ta-medium-rank512n1024/batch_is_match
+ 0  -3.42%  -3.42%   1414.9ns external/ta-medium-rank512n1024/batch_match_ids
+ 0  -5.30%  -4.89%    120.4ns external/ta-short-rank0n192/batch_find
+ 0  +2.94%  +3.55%    298.0ns external/ta-short-rank0n192/batch_find_all
+-1 -10.33% -10.35%    122.9ns external/ta-short-rank0n192/batch_is_match
+ 0  +1.23%  +1.20%    292.6ns external/ta-short-rank0n192/batch_match_ids
+ 0  +3.60%  +2.73%    121.4ns external/ta-short-rank512n1024/batch_find
+ 0  -3.68%  -3.66%    277.4ns external/ta-short-rank512n1024/batch_find_all
+ 0  +0.15%  +0.26%    211.9ns external/ta-short-rank512n1024/batch_is_match
+ 0  -2.08%  -2.22%    274.2ns external/ta-short-rank512n1024/batch_match_ids
+-1  -9.81% -10.18%     49.6ns external/uk-long-rank0n192/batch_find
+ 1 +26.64% +27.69%  15136.5ns external/uk-long-rank0n192/batch_find_all
+-1 -21.81% -21.76%     48.4ns external/uk-long-rank0n192/batch_is_match
+ 1 +26.87% +27.01%  15336.9ns external/uk-long-rank0n192/batch_match_ids
+-1 -14.51% -14.69%    173.5ns external/uk-long-rank512n1024/batch_find
+-1 -12.61% -12.65%  17814.0ns external/uk-long-rank512n1024/batch_find_all
+-1 -20.04% -19.44%    175.5ns external/uk-long-rank512n1024/batch_is_match
+-1 -10.09% -10.39%  16580.5ns external/uk-long-rank512n1024/batch_match_ids
+ 0  -4.49%  -4.55%     54.9ns external/uk-medium-rank0n192/batch_find
+-1 -23.19% -20.33%   1569.9ns external/uk-medium-rank0n192/batch_find_all
+-1 -21.00% -20.85%     54.7ns external/uk-medium-rank0n192/batch_is_match
+-1 -12.25% -12.33%   2419.1ns external/uk-medium-rank0n192/batch_match_ids
+-1 -20.46% -20.28%    177.5ns external/uk-medium-rank512n1024/batch_find
+-1  -9.72%  -9.80%   1443.2ns external/uk-medium-rank512n1024/batch_find_all
+-1 -24.28% -24.35%    171.6ns external/uk-medium-rank512n1024/batch_is_match
+-1 -13.32% -13.18%   1390.6ns external/uk-medium-rank512n1024/batch_match_ids
+-1  -9.87%  -9.80%     51.3ns external/uk-short-rank0n192/batch_find
+ 0  -0.38%  -0.42%    362.8ns external/uk-short-rank0n192/batch_find_all
+-1 -20.31% -20.06%     47.5ns external/uk-short-rank0n192/batch_is_match
+-1  -9.60%  -9.77%    387.0ns external/uk-short-rank0n192/batch_match_ids
+-1 -19.63% -19.76%    120.9ns external/uk-short-rank512n1024/batch_find
+-1 -22.07% -22.30%    286.9ns external/uk-short-rank512n1024/batch_find_all
+-1 -26.39% -26.47%     68.4ns external/uk-short-rank512n1024/batch_is_match
+-1 -24.28% -24.32%    285.1ns external/uk-short-rank512n1024/batch_match_ids
+ 0  +6.06%  +5.26%     54.0ns external/ur-long-rank0n192/batch_find
+ 0  -1.65%  -1.32%  18908.5ns external/ur-long-rank0n192/batch_find_all
+ 0  +1.39%  +1.89%     51.7ns external/ur-long-rank0n192/batch_is_match
+ 0  -0.91%  -0.86%  17024.0ns external/ur-long-rank0n192/batch_match_ids
+ 1  +6.24%  +6.52%     74.2ns external/ur-long-rank512n1024/batch_find
+ 0  -1.37%  +0.04%   6885.3ns external/ur-long-rank512n1024/batch_find_all
+ 0  +0.32%  +0.30%     73.6ns external/ur-long-rank512n1024/batch_is_match
+ 0  -1.60%  -1.42%   6820.6ns external/ur-long-rank512n1024/batch_match_ids
+ 0  +4.88%  +3.71%     50.1ns external/ur-medium-rank0n192/batch_find
+ 0  -0.60%  -0.59%   1849.8ns external/ur-medium-rank0n192/batch_find_all
+ 0  +0.37%  +1.16%     24.9ns external/ur-medium-rank0n192/batch_is_match
+ 0  +0.16%  -0.06%   1873.2ns external/ur-medium-rank0n192/batch_match_ids
+ 1  +8.24%  +7.78%     97.4ns external/ur-medium-rank512n1024/batch_find
+ 0  +0.03%  -2.41%   1222.4ns external/ur-medium-rank512n1024/batch_find_all
+ 0  +0.87%  +1.07%     95.2ns external/ur-medium-rank512n1024/batch_is_match
+ 0  -2.52%  -2.57%   1197.9ns external/ur-medium-rank512n1024/batch_match_ids
+ 0  +4.72%  +4.66%     48.2ns external/ur-short-rank0n192/batch_find
+ 0  +1.17%  +1.26%    479.2ns external/ur-short-rank0n192/batch_find_all
+ 0  +0.41%  +0.36%     45.5ns external/ur-short-rank0n192/batch_is_match
+ 0  +1.85%  +1.99%    454.4ns external/ur-short-rank0n192/batch_match_ids
+ 0  +2.43%  +2.51%     89.1ns external/ur-short-rank512n1024/batch_find
+ 0  +4.72%  +5.47%    224.8ns external/ur-short-rank512n1024/batch_find_all
+ 0  +0.44%  -6.21%     87.2ns external/ur-short-rank512n1024/batch_is_match
+ 0  +3.89%  +3.99%    370.7ns external/ur-short-rank512n1024/batch_match_ids

@@ -1,0 +1,16 @@
+up unseen +8.53% +8.60% external/ka-short-rank0n192/is_match
+up unseen +11.34% +15.93% external/ka-short-rank0n192/find_all_into
+up unseen +9.56% +9.92% external/ka-long-rank0n192/is_match
+up unseen +8.50% +8.40% external/bg-long-rank512n1024/find
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   -0.66%   -0.73%    4    4
+single family rank0n192           24   96   -0.45%   -0.37%    2    3
+single family rank512n1024        21   84   -0.90%   -1.15%    2    1
+single find                       45   45   +1.69%   +1.29%    0    1
+single find_all_into              45   45   -1.45%   -1.84%    0    1
+single is_match                   45   45   -1.69%   -1.11%    3    2
+single length long                15   60   -0.33%   +0.05%    2    2
+single length medium              15   60   -0.81%   -0.91%    0    0
+single length short               15   60   -0.84%   -1.33%    2    2
+single match_ids_into             45   45   -1.14%   -1.24%    1    0

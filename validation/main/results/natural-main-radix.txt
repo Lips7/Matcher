@@ -1,0 +1,51 @@
+up natural-main +8.82% +8.82% external/ru-short-tail512/is_match
+up natural-main +19.03% +19.38% external/he-short-tail128/find_all_into
+up natural-main +12.98% +12.91% external/ar-short-tail512/find_all_into
+up natural-main +37.62% +37.58% external/ar-medium-head2048/is_match
+up natural-main +23.89% +23.92% external/ar-short-head512/find_all_into
+up natural-main +39.33% +39.45% external/el-medium-head2048/is_match
+up natural-main +9.91% +9.99% external/ar-medium-head2048/find_all_into
+up natural-main +18.59% +18.66% external/he-short-head2048/find_all_into
+up natural-main +17.11% +17.25% external/ar-medium-head512/is_match
+up natural-main +27.65% +30.19% external/ar-short-tail128/find_all_into
+up natural-main +13.42% +14.58% external/el-short-tail512/is_match
+up natural-main +14.41% +14.55% external/ar-short-head2048/is_match
+up natural-main +15.80% +15.54% external/ar-short-tail2048/is_match
+up natural-main +8.11% +8.13% external/ar-short-head128/find_all_into
+up natural-main +19.98% +19.81% external/ru-short-head2048/is_match
+up natural-main +12.45% +13.11% external/he-short-tail512/is_match
+up natural-main +13.39% +11.25% external/ar-short-head128/is_match
+up natural-main +19.09% +19.08% external/he-short-tail2048/is_match
+up natural-main +18.51% +18.61% external/ru-short-head2048/find_all_into
+up natural-main +11.58% +11.55% external/ru-short-tail2048/is_match
+up natural-main +8.69% +9.08% external/he-medium-tail2048/is_match
+up natural-main +19.67% +19.83% external/ar-short-tail2048/find_all_into
+up natural-main +21.65% +21.75% external/ar-short-head512/is_match
+up natural-main +13.60% +13.59% external/ar-medium-tail2048/is_match
+up natural-main +20.92% +20.64% external/he-short-head512/is_match
+up natural-main +25.11% +25.35% external/ar-short-head2048/find_all_into
+up natural-main +27.02% +27.15% external/he-short-head2048/is_match
+up natural-main +14.04% +14.15% external/he-medium-tail512/find_all_into
+up natural-main +45.01% +45.15% external/ru-medium-head2048/is_match
+up natural-main +13.78% +13.74% external/he-short-head128/find_all_into
+up natural-main +12.14% +12.17% external/el-short-head2048/find_all_into
+up natural-main +11.95% +11.88% external/he-medium-head2048/is_match
+up natural-main +14.62% +14.62% external/he-short-tail2048/find_all_into
+up natural-main +9.00% +9.31% external/he-short-head512/find_all_into
+up natural-main +11.37% +11.55% external/ru-medium-tail2048/is_match
+up natural-main +13.32% +13.57% external/el-medium-head512/is_match
+up natural-main +25.84% +26.07% external/el-short-head2048/is_match
+up natural-main +9.73% +9.78% external/ar-short-tail128/is_match
+
+natural-main                     fix APIs      CPU     wall  low high
+single                            96  192   +2.08%   +2.03%   11   38
+single family head128             16   32   -0.22%   -0.31%    2    3
+single family head2048            16   32   +7.79%   +7.81%    0   13
+single family head512             16   32   +3.78%   +3.60%    1    6
+single family tail128             16   32   +0.96%   +1.08%    1    3
+single family tail2048            16   32   +2.47%   +2.23%    2    8
+single family tail512             16   32   -2.00%   -1.97%    5    5
+single find_all_into              96   96   +1.04%   +1.01%    8   15
+single is_match                   96   96   +3.13%   +3.05%    3   23
+single length medium              48   96   -0.65%   -0.72%   11   11
+single length short               48   96   +4.89%   +4.85%    0   27

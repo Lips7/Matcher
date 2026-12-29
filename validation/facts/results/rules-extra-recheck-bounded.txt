@@ -1,0 +1,16 @@
+up rules-extra-recheck +12.08% +12.02% external/it-medium-choices/find_all_into
+up rules-extra-recheck +12.52% +11.16% external/it-medium-choices/find
+up rules-extra-recheck +6.04% +6.80% external/it-medium-exceptions/is_match
+up rules-extra-recheck +6.83% +6.62% external/it-medium-exceptions/find_all_into
+up rules-extra-recheck +6.69% +6.70% external/nl-short-choices/find
+
+rules-extra-recheck              fix APIs      CPU     wall  low high
+single                             4    7   +3.45%   +3.32%    0    5
+single family choices              2    3   +9.45%   +9.12%    0    3
+single family exceptions           2    4   -2.23%   -2.17%    0    2
+single find                        3    3   +3.08%   +2.66%    0    2
+single find_all_into               2    2   +9.42%   +9.29%    0    2
+single is_match                    1    1   +6.04%   +6.80%    0    1
+single length medium               3    6   +2.39%   +2.21%    0    4
+single length short                1    1   +6.69%   +6.70%    0    1
+single match_ids_into              1    1   +1.51%   +1.44%    0    0

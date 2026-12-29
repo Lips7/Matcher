@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 05d9a87e)
+HEAD is now at 05d9a87e Choose probes by table capacity, buffer complete scans and resume projection at the first unaligned scalar
+[2026-12-29T14:32:50Z] arm SHA=05d9a87eb4fdb7e8014336e3fcf33e5a8f25185a
+passed=136 failed=0 ignored=0
+[2026-12-29T14:37:49Z] wasm-simd SHA=05d9a87eb4fdb7e8014336e3fcf33e5a8f25185a RUSTFLAGS=-C target-feature=+simd128
+passed=258 failed=0 ignored=1
+[2026-12-29T14:39:25Z] wasm-scalar SHA=05d9a87eb4fdb7e8014336e3fcf33e5a8f25185a RUSTFLAGS=-C target-feature=-simd128
+passed=258 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 05d9a87eb4fdb7e8014336e3fcf33e5a8f25185a; logs: /workspace/scratch/research/meter/logs/05d9a87e

@@ -1,0 +1,14 @@
+up hold-recheck +8.53% +12.26% external/ro-long-mixed-small/batch_find_all
+
+hold-recheck                     fix APIs      CPU     wall  low high
+batch                              2    2   +3.72%   +5.48%    0    1
+batch batch_find_all               1    1   +8.53%  +12.26%    0    1
+batch batch_match_ids              1    1   -0.88%   -0.89%    0    0
+batch family mixed                 1    1   -0.88%   -0.89%    0    0
+batch family mixed-small           1    1   +8.53%  +12.26%    0    1
+batch length long                  2    2   +3.72%   +5.48%    0    1
+single                             2    3   +2.13%   +0.41%    0    0
+single family mixed                2    3   +2.13%   +0.41%    0    0
+single find_all_into               1    1   +1.12%   +1.97%    0    0
+single length long                 2    3   +2.13%   +0.41%    0    0
+single match_ids_into              2    2   +2.52%   +0.17%    0    0

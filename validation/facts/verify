@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+# Run the integration oracle against the exact rlib from a profile build.
+# Pass Cargo's JSON output and a permitted CPU.
+log=$1
+cpu=$2
+root=$(cd "$(dirname "$0")" && pwd)
+lib=$(python3 -B - "$log" <<'PY'
+import json,sys
+from pathlib import Path
+p=Path(sys.argv[1])
+lib=next(Path(f) for line in p.read_text().splitlines() if (r:=json.loads(line)).get("target",{}).get("name")=="matcher_rs" for f in r.get("filenames",[]) if f.endswith(".rlib"))
+if lib.stat().st_mtime > p.stat().st_mtime+1:raise SystemExit("Library changed after profiling build")
+print(lib.resolve())
+PY
+)
+release=$(python3 -B -c 'import sys,pathlib;print(next(p for p in pathlib.Path(sys.argv[1]).parents if p.name=="release"))' "$lib")
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/oracle"; rmdir "$tmp"' EXIT
+dirs=()
+while IFS= read -r d;do dirs+=(-L "dependency=$d"); done < <(find "$release" -name '*.rlib' -printf '%h\n' | sort -u)
+rustc --version
+sha256sum "$lib" "$root/oracle.rs"
+taskset -c "$cpu" rustc --edition 2024 -O --extern "matcher_rs=$lib" "${dirs[@]}" "$root/oracle.rs" -o "$tmp/oracle"
+taskset -c "$cpu" "$tmp/oracle"

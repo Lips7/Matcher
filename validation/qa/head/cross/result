@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD bb6183af)
+HEAD is now at bb6183af Compile normalization into source-aligned scalar transitions for shared expression scans
+[2026-12-29T14:19:36Z] arm SHA=bb6183af7f884514bf365f8bb00d9105cd0d8657
+passed=127 failed=0 ignored=0
+[2026-12-29T14:22:11Z] wasm-simd SHA=bb6183af7f884514bf365f8bb00d9105cd0d8657 RUSTFLAGS=-C target-feature=+simd128
+passed=257 failed=0 ignored=1
+[2026-12-29T14:23:41Z] wasm-scalar SHA=bb6183af7f884514bf365f8bb00d9105cd0d8657 RUSTFLAGS=-C target-feature=-simd128
+passed=257 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for bb6183af7f884514bf365f8bb00d9105cd0d8657; logs: /workspace/scratch/research/meter/logs/bb6183af

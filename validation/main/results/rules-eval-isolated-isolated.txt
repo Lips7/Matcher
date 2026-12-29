@@ -1,0 +1,13 @@
+up rules-eval-isolated +10.51% +15.69% external/it-long-localized/match_ids_into
+
+rules-eval-isolated              fix APIs      CPU     wall  low high
+single                            24   96   -3.16%   -3.21%    6    1
+single family choices              6   24   -3.66%   -3.54%    2    0
+single family exceptions           6   24   -2.82%   -2.58%    2    0
+single family localized            6   24   -2.35%   -1.95%    1    1
+single family topics               6   24   -3.81%   -4.74%    1    0
+single find                       24   24   -3.99%   -4.78%    3    0
+single find_all_into              24   24   -4.35%   -4.53%    2    0
+single is_match                   24   24   -1.74%   -1.30%    1    0
+single length long                24   96   -3.16%   -3.21%    6    1
+single match_ids_into             24   24   -2.53%   -2.17%    0    1

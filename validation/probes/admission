@@ -1,0 +1,35 @@
+#!/bin/bash
+set -eu
+# Run from the Rust workspace after applying 8.patch.
+# This checks eligibility in isolation, after the existing PrefixIndex has had first refusal.
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+{
+cat <<'RS'
+#![allow(dead_code)]
+struct Hit;
+impl Hit {fn new(_:usize,_:usize,_:usize)->Self {Hit}}
+struct Patterns<'a> {text:&'a str}
+impl Patterns<'_>{fn range(&self,_:usize)->std::ops::Range<usize>{unreachable!()}}
+mod probes {
+RS
+sed '/^\/\/!/d' matcher_rs/src/search/probes.rs
+cat <<'RS'
+pub fn costs(words:&[&str])->Option<usize>{
+   let p=Probes::build(words)?;
+   Some(size_of_val(&*p)+size_of_val(&*p.heads)+size_of_val(&*p.entries))
+}
+}
+fn main(){
+ for f in std::env::args().skip(1) {
+   let raw=std::fs::read_to_string(&f).unwrap();
+   let mut words=raw.lines().collect::<Vec<_>>();
+   words.sort_unstable();words.dedup();
+   let name=std::path::Path::new(&f).file_stem().unwrap().to_str().unwrap();
+   println!("{} {} {}",name,words.len(),probes::costs(&words).unwrap_or(0));
+ }
+}
+RS
+} > "$dir"/probe.rs
+taskset -c 2 rustc --edition 2024 -O "$dir"/probe.rs -o "$dir"/probe
+taskset -c 2 "$dir"/probe "$@"

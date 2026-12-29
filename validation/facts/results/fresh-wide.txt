@@ -1,0 +1,31 @@
+up fresh +5.77% +5.79% external/en-long-mixed-small/batch_find
+up fresh +7.96% +7.96% external/de-long-mixed-small/batch_find_all
+up fresh +7.05% +7.11% external/de-long-mixed-small/batch_find
+up fresh +6.36% +6.35% external/de-long-mixed/batch_find_all
+up fresh +4.06% +3.94% external/es-long-mixed-small/batch_find_all
+up fresh +6.59% +6.67% external/de-long-mixed/batch_find
+up fresh +7.52% +7.53% external/de-long-mixed-small/find
+up fresh +5.86% +5.87% external/de-long-mixed/find
+up fresh +5.39% +5.40% external/de-long-mixed/find_all_into
+up fresh +6.52% +6.71% external/de-long-mixed-small/match_ids_into
+up fresh +7.58% +7.64% external/de-long-mixed-small/find_all_into
+up fresh +7.51% +7.52% external/de-long-mixed-small/batch_match_ids
+
+fresh                            fix APIs      CPU     wall  low high
+batch                              6   18   +3.59%   +3.57%    0    7
+batch batch_find                   6    6   +4.29%   +4.30%    0    3
+batch batch_find_all               6    6   +3.54%   +3.51%    0    3
+batch batch_match_ids              6    6   +2.94%   +2.89%    0    1
+batch family mixed                 3    9   +2.46%   +2.43%    0    2
+batch family mixed-small           3    9   +4.73%   +4.71%    0    5
+batch length long                  6   18   +3.59%   +3.57%    0    7
+single                            18   72  -14.17%  -14.17%   46    5
+single family mixed                9   36   -8.23%   -8.22%   20    2
+single family mixed-small          9   36  -19.73%  -19.75%   26    3
+single find                       18   18  -10.69%  -10.67%    9    2
+single find_all_into              18   18  -12.60%  -12.62%   11    2
+single is_match                   18   18  -21.38%  -21.39%   16    0
+single length long                 6   24   -3.89%   -3.87%    5    5
+single length medium               6   24  -18.22%  -18.29%   19    0
+single length short                6   24  -19.57%  -19.52%   22    0
+single match_ids_into             18   18  -11.59%  -11.58%   10    1

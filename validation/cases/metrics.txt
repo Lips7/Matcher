@@ -1,0 +1,331 @@
+language rules rank size docs raw_change_docs raw_pct fused_docs fused_pct non_bmp_docs
+ar 128 head long 24 1 4.17 0 0.00 0
+ar 2048 head long 24 1 4.17 0 0.00 0
+ar 512 head long 24 1 4.17 0 0.00 0
+ar 128 tail long 24 1 4.17 0 0.00 0
+ar 2048 tail long 24 1 4.17 0 0.00 0
+ar 512 tail long 24 1 4.17 0 0.00 0
+ar 128 head medium 75 0 0.00 0 0.00 0
+ar 2048 head medium 75 0 0.00 0 0.00 0
+ar 512 head medium 75 0 0.00 0 0.00 0
+ar 128 tail medium 75 0 0.00 0 0.00 0
+ar 2048 tail medium 75 0 0.00 0 0.00 0
+ar 512 tail medium 75 0 0.00 0 0.00 0
+ar 128 head short 92 0 0.00 0 0.00 0
+ar 2048 head short 92 0 0.00 0 0.00 0
+ar 512 head short 92 0 0.00 0 0.00 0
+ar 128 tail short 92 0 0.00 0 0.00 0
+ar 2048 tail short 92 0 0.00 0 0.00 0
+ar 512 tail short 92 0 0.00 0 0.00 0
+el 128 head long 24 24 100.00 1 4.17 0
+el 2048 head long 24 24 100.00 1 4.17 0
+el 512 head long 24 24 100.00 1 4.17 0
+el 128 tail long 24 24 100.00 1 4.17 0
+el 2048 tail long 24 24 100.00 1 4.17 0
+el 512 tail long 24 24 100.00 1 4.17 0
+el 128 head medium 75 75 100.00 0 0.00 0
+el 2048 head medium 75 75 100.00 0 0.00 0
+el 512 head medium 75 75 100.00 0 0.00 0
+el 128 tail medium 75 75 100.00 0 0.00 0
+el 2048 tail medium 75 75 100.00 0 0.00 0
+el 512 tail medium 75 75 100.00 0 0.00 0
+el 128 head short 68 68 100.00 0 0.00 0
+el 2048 head short 68 68 100.00 0 0.00 0
+el 512 head short 68 68 100.00 0 0.00 0
+el 128 tail short 68 68 100.00 0 0.00 0
+el 2048 tail short 68 68 100.00 0 0.00 0
+el 512 tail short 68 68 100.00 0 0.00 0
+he 128 head long 18 0 0.00 0 0.00 0
+he 2048 head long 18 0 0.00 0 0.00 0
+he 512 head long 18 0 0.00 0 0.00 0
+he 128 tail long 18 0 0.00 0 0.00 0
+he 2048 tail long 18 0 0.00 0 0.00 0
+he 512 tail long 18 0 0.00 0 0.00 0
+he 128 head medium 75 0 0.00 0 0.00 0
+he 2048 head medium 75 0 0.00 0 0.00 0
+he 512 head medium 75 0 0.00 0 0.00 0
+he 128 tail medium 75 0 0.00 0 0.00 0
+he 2048 tail medium 75 0 0.00 0 0.00 0
+he 512 tail medium 75 0 0.00 0 0.00 0
+he 128 head short 127 0 0.00 0 0.00 0
+he 2048 head short 127 0 0.00 0 0.00 0
+he 512 head short 127 0 0.00 0 0.00 0
+he 128 tail short 127 0 0.00 0 0.00 0
+he 2048 tail short 127 0 0.00 0 0.00 0
+he 512 tail short 127 0 0.00 0 0.00 0
+hi 128 head long 24 0 0.00 0 0.00 0
+hi 2048 head long 24 0 0.00 0 0.00 0
+hi 512 head long 24 0 0.00 0 0.00 0
+hi 128 tail long 24 0 0.00 0 0.00 0
+hi 2048 tail long 24 0 0.00 0 0.00 0
+hi 512 tail long 24 0 0.00 0 0.00 0
+hi 128 head medium 75 0 0.00 0 0.00 0
+hi 2048 head medium 75 0 0.00 0 0.00 0
+hi 512 head medium 75 0 0.00 0 0.00 0
+hi 128 tail medium 75 0 0.00 0 0.00 0
+hi 2048 tail medium 75 0 0.00 0 0.00 0
+hi 512 tail medium 75 0 0.00 0 0.00 0
+hi 128 head short 127 0 0.00 0 0.00 0
+hi 2048 head short 127 0 0.00 0 0.00 0
+hi 512 head short 127 0 0.00 0 0.00 0
+hi 128 tail short 127 0 0.00 0 0.00 0
+hi 2048 tail short 127 0 0.00 0 0.00 0
+hi 512 tail short 127 0 0.00 0 0.00 0
+ja 128 head long 15 14 93.33 0 0.00 0
+ja 2048 head long 15 14 93.33 0 0.00 0
+ja 512 head long 15 14 93.33 0 0.00 0
+ja 128 tail long 15 14 93.33 0 0.00 0
+ja 2048 tail long 15 14 93.33 0 0.00 0
+ja 512 tail long 15 14 93.33 0 0.00 0
+ja 128 head medium 75 15 20.00 0 0.00 0
+ja 2048 head medium 75 15 20.00 0 0.00 0
+ja 512 head medium 75 15 20.00 0 0.00 0
+ja 128 tail medium 75 15 20.00 0 0.00 0
+ja 2048 tail medium 75 15 20.00 0 0.00 0
+ja 512 tail medium 75 15 20.00 0 0.00 0
+ja 128 head short 127 8 6.30 0 0.00 0
+ja 2048 head short 127 8 6.30 0 0.00 0
+ja 512 head short 127 8 6.30 0 0.00 0
+ja 128 tail short 127 8 6.30 0 0.00 0
+ja 2048 tail short 127 8 6.30 0 0.00 0
+ja 512 tail short 127 8 6.30 0 0.00 0
+ko 128 head long 21 19 90.48 0 0.00 0
+ko 2048 head long 21 19 90.48 2 9.52 0
+ko 512 head long 21 19 90.48 0 0.00 0
+ko 128 tail long 21 19 90.48 0 0.00 0
+ko 2048 tail long 21 19 90.48 2 9.52 0
+ko 512 tail long 21 19 90.48 2 9.52 0
+ko 128 head medium 75 22 29.33 0 0.00 0
+ko 2048 head medium 75 22 29.33 0 0.00 0
+ko 512 head medium 75 22 29.33 0 0.00 0
+ko 128 tail medium 75 22 29.33 0 0.00 0
+ko 2048 tail medium 75 22 29.33 0 0.00 0
+ko 512 tail medium 75 22 29.33 0 0.00 0
+ko 128 head short 127 2 1.57 0 0.00 0
+ko 2048 head short 127 2 1.57 0 0.00 0
+ko 512 head short 127 2 1.57 0 0.00 0
+ko 128 tail short 127 2 1.57 0 0.00 0
+ko 2048 tail short 127 2 1.57 0 0.00 0
+ko 512 tail short 127 2 1.57 0 0.00 0
+ru 128 head long 24 24 100.00 0 0.00 0
+ru 2048 head long 24 24 100.00 0 0.00 0
+ru 512 head long 24 24 100.00 0 0.00 0
+ru 128 tail long 24 24 100.00 0 0.00 0
+ru 2048 tail long 24 24 100.00 0 0.00 0
+ru 512 tail long 24 24 100.00 0 0.00 0
+ru 128 head medium 75 74 98.67 0 0.00 0
+ru 2048 head medium 75 74 98.67 0 0.00 0
+ru 512 head medium 75 74 98.67 0 0.00 0
+ru 128 tail medium 75 74 98.67 0 0.00 0
+ru 2048 tail medium 75 74 98.67 0 0.00 0
+ru 512 tail medium 75 74 98.67 0 0.00 0
+ru 128 head short 127 126 99.21 0 0.00 0
+ru 2048 head short 127 126 99.21 0 0.00 0
+ru 512 head short 127 126 99.21 0 0.00 0
+ru 128 tail short 127 126 99.21 0 0.00 0
+ru 2048 tail short 127 126 99.21 0 0.00 0
+ru 512 tail short 127 126 99.21 0 0.00 0
+zh 128 head long 13 13 100.00 0 0.00 0
+zh 2048 head long 13 13 100.00 0 0.00 0
+zh 512 head long 13 13 100.00 0 0.00 0
+zh 128 tail long 13 13 100.00 0 0.00 0
+zh 2048 tail long 13 13 100.00 0 0.00 0
+zh 512 tail long 13 13 100.00 0 0.00 0
+zh 128 head medium 75 75 100.00 0 0.00 0
+zh 2048 head medium 75 75 100.00 0 0.00 0
+zh 512 head medium 75 75 100.00 0 0.00 0
+zh 128 tail medium 75 75 100.00 0 0.00 0
+zh 2048 tail medium 75 75 100.00 0 0.00 0
+zh 512 tail medium 75 75 100.00 0 0.00 0
+zh 128 head short 127 97 76.38 0 0.00 0
+zh 2048 head short 127 97 76.38 0 0.00 0
+zh 512 head short 127 97 76.38 0 0.00 0
+zh 128 tail short 127 97 76.38 0 0.00 0
+zh 2048 tail short 127 97 76.38 0 0.00 0
+zh 512 tail short 127 97 76.38 0 0.00 0
+language:bg 192 rank0n192 long 24 24 100.00 0 0.00 0
+language:bg 1024 rank512n1024 long 24 24 100.00 0 0.00 0
+language:bg 192 rank0n192 medium 80 80 100.00 0 0.00 0
+language:bg 1024 rank512n1024 medium 80 80 100.00 0 0.00 0
+language:bg 192 rank0n192 short 120 118 98.33 0 0.00 0
+language:bg 1024 rank512n1024 short 120 118 98.33 0 0.00 0
+language:hy 192 rank0n192 long 14 14 100.00 14 100.00 0
+language:hy 1024 rank512n1024 long 14 14 100.00 14 100.00 0
+language:hy 192 rank0n192 medium 80 80 100.00 54 67.50 0
+language:hy 1024 rank512n1024 medium 80 80 100.00 54 67.50 0
+language:hy 192 rank0n192 short 97 97 100.00 15 15.46 0
+language:hy 1024 rank512n1024 short 97 97 100.00 15 15.46 0
+language:uk 192 rank0n192 long 24 24 100.00 0 0.00 0
+language:uk 1024 rank512n1024 long 24 24 100.00 0 0.00 0
+language:uk 192 rank0n192 medium 80 80 100.00 0 0.00 0
+language:uk 1024 rank512n1024 medium 80 80 100.00 0 0.00 0
+language:uk 192 rank0n192 short 120 119 99.17 0 0.00 0
+language:uk 1024 rank512n1024 short 120 119 99.17 0 0.00 0
+novel:de 128 mixed long 23 23 100.00 23 100.00 0
+novel:de 24 mixed long 23 23 100.00 23 100.00 0
+novel:de 512 mixed long 23 23 100.00 23 100.00 0
+novel:de 128 mixed medium 75 75 100.00 34 45.33 0
+novel:de 24 mixed medium 75 75 100.00 34 45.33 0
+novel:de 512 mixed medium 75 75 100.00 34 45.33 0
+novel:de 128 mixed short 127 127 100.00 16 12.60 0
+novel:de 24 mixed short 127 127 100.00 16 12.60 0
+novel:de 512 mixed short 127 127 100.00 16 12.60 0
+novel:el 128 mixed long 24 24 100.00 1 4.17 0
+novel:el 24 mixed long 24 24 100.00 1 4.17 0
+novel:el 512 mixed long 24 24 100.00 1 4.17 0
+novel:el 128 mixed medium 75 75 100.00 0 0.00 0
+novel:el 24 mixed medium 75 75 100.00 0 0.00 0
+novel:el 512 mixed medium 75 75 100.00 0 0.00 0
+novel:el 128 mixed short 68 68 100.00 0 0.00 0
+novel:el 24 mixed short 68 68 100.00 0 0.00 0
+novel:el 512 mixed short 68 68 100.00 0 0.00 0
+novel:en 128 mixed long 24 24 100.00 0 0.00 0
+novel:en 24 mixed long 24 24 100.00 0 0.00 0
+novel:en 512 mixed long 24 24 100.00 0 0.00 0
+novel:en 128 mixed medium 75 70 93.33 0 0.00 0
+novel:en 24 mixed medium 75 70 93.33 0 0.00 0
+novel:en 512 mixed medium 75 70 93.33 0 0.00 0
+novel:en 128 mixed short 127 111 87.40 0 0.00 0
+novel:en 24 mixed short 127 111 87.40 0 0.00 0
+novel:en 512 mixed short 127 111 87.40 0 0.00 0
+novel:es 128 mixed long 24 24 100.00 0 0.00 0
+novel:es 24 mixed long 24 24 100.00 0 0.00 0
+novel:es 512 mixed long 24 24 100.00 0 0.00 0
+novel:es 128 mixed medium 75 75 100.00 0 0.00 0
+novel:es 24 mixed medium 75 75 100.00 0 0.00 0
+novel:es 512 mixed medium 75 75 100.00 0 0.00 0
+novel:es 128 mixed short 127 127 100.00 0 0.00 0
+novel:es 24 mixed short 127 127 100.00 0 0.00 0
+novel:es 512 mixed short 127 127 100.00 0 0.00 0
+novel:fr 128 mixed long 12 12 100.00 0 0.00 0
+novel:fr 24 mixed long 12 12 100.00 0 0.00 0
+novel:fr 512 mixed long 12 12 100.00 0 0.00 0
+novel:fr 128 mixed medium 75 75 100.00 0 0.00 0
+novel:fr 24 mixed medium 75 75 100.00 0 0.00 0
+novel:fr 512 mixed medium 75 75 100.00 0 0.00 0
+novel:fr 128 mixed short 127 125 98.43 0 0.00 0
+novel:fr 24 mixed short 127 125 98.43 0 0.00 0
+novel:fr 512 mixed short 127 125 98.43 0 0.00 0
+novel:it 128 mixed long 12 12 100.00 0 0.00 0
+novel:it 24 mixed long 12 12 100.00 0 0.00 0
+novel:it 512 mixed long 12 12 100.00 0 0.00 0
+novel:it 128 mixed medium 75 75 100.00 0 0.00 0
+novel:it 24 mixed medium 75 75 100.00 0 0.00 0
+novel:it 512 mixed medium 75 75 100.00 0 0.00 0
+novel:it 128 mixed short 127 120 94.49 0 0.00 0
+novel:it 24 mixed short 127 120 94.49 0 0.00 0
+novel:it 512 mixed short 127 120 94.49 0 0.00 0
+novel:nl 128 mixed long 15 15 100.00 0 0.00 0
+novel:nl 24 mixed long 15 15 100.00 0 0.00 0
+novel:nl 512 mixed long 15 15 100.00 0 0.00 0
+novel:nl 128 mixed medium 75 75 100.00 0 0.00 0
+novel:nl 24 mixed medium 75 75 100.00 0 0.00 0
+novel:nl 512 mixed medium 75 75 100.00 0 0.00 0
+novel:nl 128 mixed short 127 117 92.13 0 0.00 0
+novel:nl 24 mixed short 127 117 92.13 0 0.00 0
+novel:nl 512 mixed short 127 117 92.13 0 0.00 0
+novel:pt 128 mixed long 24 24 100.00 8 33.33 0
+novel:pt 24 mixed long 24 24 100.00 8 33.33 0
+novel:pt 512 mixed long 24 24 100.00 8 33.33 0
+novel:pt 128 mixed medium 75 75 100.00 2 2.67 0
+novel:pt 24 mixed medium 75 75 100.00 2 2.67 0
+novel:pt 512 mixed medium 75 75 100.00 2 2.67 0
+novel:pt 128 mixed short 127 126 99.21 1 0.79 0
+novel:pt 24 mixed short 127 126 99.21 1 0.79 0
+novel:pt 512 mixed short 127 126 99.21 1 0.79 0
+novel:ro 128 mixed long 23 23 100.00 0 0.00 0
+novel:ro 24 mixed long 23 23 100.00 0 0.00 0
+novel:ro 512 mixed long 23 23 100.00 0 0.00 0
+novel:ro 128 mixed medium 75 72 96.00 0 0.00 0
+novel:ro 24 mixed medium 75 72 96.00 0 0.00 0
+novel:ro 512 mixed medium 75 72 96.00 0 0.00 0
+novel:ro 128 mixed short 127 114 89.76 0 0.00 0
+novel:ro 24 mixed short 127 114 89.76 0 0.00 0
+novel:ro 512 mixed short 127 114 89.76 0 0.00 0
+novel:ru 128 mixed long 24 24 100.00 0 0.00 0
+novel:ru 24 mixed long 24 24 100.00 0 0.00 0
+novel:ru 512 mixed long 24 24 100.00 0 0.00 0
+novel:ru 128 mixed medium 75 74 98.67 0 0.00 0
+novel:ru 24 mixed medium 75 74 98.67 0 0.00 0
+novel:ru 512 mixed medium 75 74 98.67 0 0.00 0
+novel:ru 128 mixed short 127 126 99.21 0 0.00 0
+novel:ru 24 mixed short 127 126 99.21 0 0.00 0
+novel:ru 512 mixed short 127 126 99.21 0 0.00 0
+novel:sv 128 mixed long 24 24 100.00 0 0.00 0
+novel:sv 24 mixed long 24 24 100.00 0 0.00 0
+novel:sv 512 mixed long 24 24 100.00 0 0.00 0
+novel:sv 128 mixed medium 75 75 100.00 0 0.00 0
+novel:sv 24 mixed medium 75 75 100.00 0 0.00 0
+novel:sv 512 mixed medium 75 75 100.00 0 0.00 0
+novel:sv 128 mixed short 127 127 100.00 0 0.00 0
+novel:sv 24 mixed short 127 127 100.00 0 0.00 0
+novel:sv 512 mixed short 127 127 100.00 0 0.00 0
+
+aggregate_by_language_size
+language size cases docs raw_change_docs raw_pct fused_docs fused_pct non_bmp_docs
+ar long 6 144 6 4.17 0 0.00 0
+ar medium 6 450 0 0.00 0 0.00 0
+ar short 6 552 0 0.00 0 0.00 0
+el long 6 144 144 100.00 6 4.17 0
+el medium 6 450 450 100.00 0 0.00 0
+el short 6 408 408 100.00 0 0.00 0
+he long 6 108 0 0.00 0 0.00 0
+he medium 6 450 0 0.00 0 0.00 0
+he short 6 762 0 0.00 0 0.00 0
+hi long 6 144 0 0.00 0 0.00 0
+hi medium 6 450 0 0.00 0 0.00 0
+hi short 6 762 0 0.00 0 0.00 0
+ja long 6 90 84 93.33 0 0.00 0
+ja medium 6 450 90 20.00 0 0.00 0
+ja short 6 762 48 6.30 0 0.00 0
+ko long 6 126 114 90.48 6 4.76 0
+ko medium 6 450 132 29.33 0 0.00 0
+ko short 6 762 12 1.57 0 0.00 0
+language:bg long 2 48 48 100.00 0 0.00 0
+language:bg medium 2 160 160 100.00 0 0.00 0
+language:bg short 2 240 236 98.33 0 0.00 0
+language:hy long 2 28 28 100.00 28 100.00 0
+language:hy medium 2 160 160 100.00 108 67.50 0
+language:hy short 2 194 194 100.00 30 15.46 0
+language:uk long 2 48 48 100.00 0 0.00 0
+language:uk medium 2 160 160 100.00 0 0.00 0
+language:uk short 2 240 238 99.17 0 0.00 0
+novel:de long 3 69 69 100.00 69 100.00 0
+novel:de medium 3 225 225 100.00 102 45.33 0
+novel:de short 3 381 381 100.00 48 12.60 0
+novel:el long 3 72 72 100.00 3 4.17 0
+novel:el medium 3 225 225 100.00 0 0.00 0
+novel:el short 3 204 204 100.00 0 0.00 0
+novel:en long 3 72 72 100.00 0 0.00 0
+novel:en medium 3 225 210 93.33 0 0.00 0
+novel:en short 3 381 333 87.40 0 0.00 0
+novel:es long 3 72 72 100.00 0 0.00 0
+novel:es medium 3 225 225 100.00 0 0.00 0
+novel:es short 3 381 381 100.00 0 0.00 0
+novel:fr long 3 36 36 100.00 0 0.00 0
+novel:fr medium 3 225 225 100.00 0 0.00 0
+novel:fr short 3 381 375 98.43 0 0.00 0
+novel:it long 3 36 36 100.00 0 0.00 0
+novel:it medium 3 225 225 100.00 0 0.00 0
+novel:it short 3 381 360 94.49 0 0.00 0
+novel:nl long 3 45 45 100.00 0 0.00 0
+novel:nl medium 3 225 225 100.00 0 0.00 0
+novel:nl short 3 381 351 92.13 0 0.00 0
+novel:pt long 3 72 72 100.00 24 33.33 0
+novel:pt medium 3 225 225 100.00 6 2.67 0
+novel:pt short 3 381 378 99.21 3 0.79 0
+novel:ro long 3 69 69 100.00 0 0.00 0
+novel:ro medium 3 225 216 96.00 0 0.00 0
+novel:ro short 3 381 342 89.76 0 0.00 0
+novel:ru long 3 72 72 100.00 0 0.00 0
+novel:ru medium 3 225 222 98.67 0 0.00 0
+novel:ru short 3 381 378 99.21 0 0.00 0
+novel:sv long 3 72 72 100.00 0 0.00 0
+novel:sv medium 3 225 225 100.00 0 0.00 0
+novel:sv short 3 381 381 100.00 0 0.00 0
+ru long 6 144 144 100.00 0 0.00 0
+ru medium 6 450 444 98.67 0 0.00 0
+ru short 6 762 756 99.21 0 0.00 0
+zh long 6 78 78 100.00 0 0.00 0
+zh medium 6 450 450 100.00 0 0.00 0
+zh short 6 762 582 76.38 0 0.00 0

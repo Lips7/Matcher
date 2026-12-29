@@ -1,0 +1,20 @@
+admit CPU 3 nice 12
+Tue Dec 29 14:21:18 UTC 2026
+rustc 1.101.0 (4fe83d837 2026-12-22)
+3c9e2e2727c4a7fb83d78c1f9ba0a6d5b6ac9a289823e98b66aabfcfeb4763fc  /workspace/scratch/scan-target/release/build/matcher_rs/37f9779e0cd972aa/out/libmatcher_rs-37f9779e0cd972aa.rlib
+e201f1e94b8c80d65738aa7eb5fc791cdd5314b9da34ef3da7ef7d392c563d5d  /workspace/scratch/batchlab/profile-ax-head.json
+21442bb6869e6e42b0ddf0cd0841c63ea43a0d49f9c326e4f2296a3dcfc7b912  adversarial.rs
+97de843f88f4ac23b4932d8356fb75661364ba0a9a726051ffcd5433ac4cabef  run-head
+seed 0x645b792dd23bf91a family count 7 modes 8
+variants 1 cumulative sets 56 documents 6888 rules 1841 expected proofs 14240
+variants 2 cumulative sets 112 documents 13776 rules 3745 expected proofs 30602
+variants 3 cumulative sets 168 documents 20664 rules 5712 expected proofs 47792
+variants 4 cumulative sets 224 documents 27552 rules 7742 expected proofs 65753
+variants 5 cumulative sets 280 documents 34440 rules 9835 expected proofs 84495
+variants 6 cumulative sets 336 documents 41328 rules 11991 expected proofs 104036
+variants 7 cumulative sets 392 documents 48384 rules 14210 expected proofs 124847
+variants 8 cumulative sets 448 documents 55440 rules 16492 expected proofs 146530
+variants 9 cumulative sets 504 documents 62328 rules 18837 expected proofs 168340
+variants 10 cumulative sets 560 documents 69216 rules 21245 expected proofs 190688
+PASS 560 dictionaries 69216 document-fixture pairs 692160 interface checks
+Tue Dec 29 14:21:47 UTC 2026

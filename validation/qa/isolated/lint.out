@@ -1,0 +1,7 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 23.19s
+----------------------------------------------------------------------
+Ran 30 tests in 0.029s
+
+OK
+test result: ok. 262 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.42s
+

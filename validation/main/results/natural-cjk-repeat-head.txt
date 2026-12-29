@@ -1,0 +1,7 @@
+up natural-cjk-repeat +26.88% +26.82% external/ko-medium-tail512/is_match
+
+natural-cjk-repeat               fix APIs      CPU     wall  low high
+single                             1    1  +26.88%  +26.82%    0    1
+single family tail512              1    1  +26.88%  +26.82%    0    1
+single is_match                    1    1  +26.88%  +26.82%    0    1
+single length medium               1    1  +26.88%  +26.82%    0    1

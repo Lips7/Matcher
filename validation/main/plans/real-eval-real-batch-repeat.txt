@@ -1,0 +1,6 @@
+external/he-common-short/batch_is_match
+external/he-rare-short/batch_is_match
+external/hi-rare-short/batch_is_match
+external/ko-common-medium/batch_match_ids
+external/ko-mid-long/batch_is_match
+external/ru-mid-short/batch_find_all

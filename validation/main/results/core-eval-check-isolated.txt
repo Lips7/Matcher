@@ -1,0 +1,17 @@
+up core-eval-check +7.35% +7.28% varied-holdout/mixed-compound-32/is_match
+up core-eval-check +16.59% +16.69% varied-holdout/mixed-compound-32/match_ids_into
+up core-eval-check +13.45% +13.67% varied-holdout/mixed-compound-32/find
+up core-eval-check +8.66% +8.21% varied/han-fold-2048/match_ids_into
+up core-eval-check +16.55% +16.58% varied-holdout/mixed-compound-32/find_all_into
+up core-eval-check +6.16% +6.16% varied/mixed-compound-32/find
+
+core-eval-check                  fix APIs      CPU     wall  low high
+single                             7   11   +4.27%   +4.32%    0    6
+single find                        5    5   +4.18%   +4.33%    0    2
+single find_all_into               2    2   +8.37%   +8.73%    0    1
+single is_match                    1    1   +7.35%   +7.28%    0    1
+single match_ids_into              3    3   +8.31%   +8.14%    0    2
+single suite corpus-holdout        2    2   +0.80%   +0.69%    0    0
+single suite decisions             1    2   +0.56%   +0.90%    0    0
+single suite varied                2    2   +7.40%   +7.18%    0    2
+single suite varied-holdout        2    5   +6.64%   +6.96%    0    4

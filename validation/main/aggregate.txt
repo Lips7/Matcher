@@ -1,0 +1,49 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+expressions         single 387 1548  -7.39%  -7.46%  -3.52%  -3.53%  -4.44%  -4.48% 509  53  2.2% external/ru-long-head2048
+expressions         batch  279 1098  -5.22%  -5.25%  -3.91%  -4.86%  -4.43%  -5.10% 210  45  2.7% external/ar-long-head2048
+expressions short   single 129  516 -11.23% -11.32% -11.09% -11.05%  -9.98%  -9.93% 222  21  1.8% external/he-short-head2048
+expressions short   batch   87  348 -10.00% -10.07% -11.48% -11.57% -10.11% -10.16% 104  15  2.6% external/ro-short-case512
+expressions medium  single 129  516  -6.46%  -6.69%  -5.47%  -5.57%  -5.47%  -5.57% 180  24  2.7% external/el-medium-head512
+expressions medium  batch   87  348  -2.64%  -2.33%  -4.04%  -3.39%  -4.04%  -3.40%  54  21  2.8% external/ar-medium-head2048
+expressions long    single 129  516  -4.35%  -4.22%  -3.11%  -3.11%  -3.29%  -3.31% 107   8  2.5% external/ru-long-head2048
+expressions long    batch  105  402  -3.23%  -3.52%  -3.74%  -4.90%  -3.97%  -5.22%  52   9  3.0% external/ar-long-head2048
+is_match            single 387  387  -9.11%  -8.99%  -6.01%  -5.84%  -7.43%  -7.42% 136  11  3.3% external/hi-long-tail128
+is_match            batch  261  261  -4.01%  -4.07%  -1.93%  -5.09%  -3.92%  -5.22%  28   9  5.5% external/el-long-tail128
+find                single 387  387  -6.43%  -6.36%  -2.88%  -2.77%  -3.80%  -3.73% 122  17  2.3% external/de-long-case128
+find                batch  279  279  -5.34%  -5.40%  -3.99%  -6.31%  -4.58%  -6.46%  63  10  3.7% external/ru-long-tail2048
+match_ids           single 387  387  -6.83%  -7.10%  -4.15%  -4.46%  -4.78%  -5.02% 122  11  2.2% external/de-long-case512
+match_ids           batch  279  279  -5.72%  -5.81%  -4.73%  -5.13%  -4.96%  -5.15%  63  14  4.3% external/he-long-head2048
+find_all            single 387  387  -7.17%  -7.37%  -3.19%  -3.05%  -4.09%  -4.05% 129  14  2.7% external/ru-long-head2048
+find_all            batch  279  279  -5.35%  -5.30%  -3.08%  -2.99%  -3.76%  -3.59%  56  12  2.2% external/he-long-head2048
+mixed wester short  single  18   72 -18.10% -18.24% -15.65% -15.74% -15.65% -15.74%  55   0  8.1% external/fr-short-mixed
+mixed wester medium single  18   72 -17.58% -18.07% -14.40% -15.25% -14.40% -15.25%  51   0  8.5% external/de-medium-mixed
+mixed wester long   single  18   72 -14.37% -14.88%  -7.99%  -8.58%  -8.05%  -8.69%  41   0 11.7% external/de-long-mixed
+mixed wester long   batch   18   54 -10.51% -10.37%  -6.29%  -6.21%  -6.32%  -6.23%  22   1 11.9% external/de-long-mixed
+mixed expres short  single  48  192  -9.95%  -9.98% -12.41% -12.40% -10.96% -10.93%  61  19  4.6% external/he-short-head2048
+mixed expres short  batch   48  192 -10.18% -10.27% -13.40% -13.60% -11.96% -12.15%  60  14  5.3% external/ru-short-head512
+mixed expres medium single  48  192  -1.26%  -1.60%  -4.90%  -5.09%  -4.90%  -5.09%  32  19  6.7% external/el-medium-head512
+mixed expres medium batch   48  192  -1.15%  -0.99%  -3.78%  -3.80%  -3.78%  -3.80%  24  20  6.3% external/ar-medium-head2048
+mixed expres long   single  48  192  -2.46%  -1.99%  -4.81%  -4.84%  -5.20%  -5.22%  33   8  6.3% external/ru-long-head2048
+mixed expres long   batch   48  192  -2.31%  -2.80%  -6.14%  -8.17%  -6.52%  -8.59%  22   8  6.6% external/ar-long-head2048
+ordinary short      single  24   96 -11.11% -11.52%  -9.87% -10.18%  -9.87% -10.18%  59   1  6.0% external/fr-short-choices
+ordinary medium     single  24   96  -9.69% -10.10%  -7.85%  -8.76%  -7.85%  -8.76%  57   3  8.4% external/de-medium-choices
+ordinary long       single  24   96  -4.93%  -4.96%  -1.19%  -1.14%  -1.21%  -1.16%  24   0  9.5% external/de-long-choices
+extra langua short  single   6   24 -26.96% -26.67% -26.26% -25.76% -26.60% -26.17%  24   0 20.9% external/hy-short-rank0n192
+extra langua short  batch    6   24 -25.36% -25.51% -24.69% -24.92% -25.12% -25.35%  24   0 20.8% external/hy-short-rank0n192
+extra langua medium single   6   24  -6.99%  -6.52%  -6.18%  -6.29%  -6.18%  -6.29%   8   1 19.6% external/hy-medium-rank0n192
+extra langua medium batch    6   24  -5.34%  -4.75%  -4.74%  -3.86%  -4.74%  -3.86%   5   1 20.1% external/hy-medium-rank0n192
+extra langua long   single   6   24  -4.54%  -4.74%  -4.43%  -5.01%  -5.48%  -6.45%   5   0 19.5% external/hy-long-rank0n192
+extra langua long   batch    6   24  -2.96%  -3.69%  -2.15%  -3.42%  -2.36%  -3.82%   7   0 21.0% external/bg-long-rank0n192
+case variety short  single  33  132  -5.98%  -5.97%  -5.98%  -5.88%  -4.70%  -4.57%  23   1  4.5% external/el-short-case512
+case variety short  batch   33  132  -6.61%  -6.65%  -6.22%  -6.16%  -4.92%  -4.81%  20   1  6.0% external/ro-short-case512
+case variety medium single  33  132  -4.84%  -4.78%  -4.17%  -3.89%  -4.17%  -3.89%  32   1  5.8% external/ro-medium-case512
+case variety medium batch   33  132  -4.29%  -3.80%  -4.11%  -2.83%  -4.11%  -2.83%  25   0  5.9% external/ro-medium-case512
+case variety long   single  33  132  -0.79%  -0.55%  -0.44%  -0.15%  -0.16%  +0.14%   4   0  6.4% external/de-long-case512
+case variety long   batch   33  132  -0.45%  -0.62%  -0.34%  -0.49%  -0.30%  -0.60%   1   0  6.4% external/de-long-case512
+western mixed       single   9   36  -4.13%  -4.22%  -2.51%  -2.64%  -2.95%  -3.11%   8   0 18.6% external/de-long-mixed
+western mixed       batch    9   27  -0.23%  +0.17%  +0.02%  +0.17%  -0.09%  +0.09%   0   1 19.1% external/de-long-mixed
+western mixed-small single   9   36 -23.52% -24.35% -17.27% -18.64% -16.73% -18.21%  33   0 23.0% external/de-long-mixed-small
+western mixed-small batch    9   27 -19.73% -19.81% -16.65% -16.67% -16.68% -16.72%  22   0 18.0% external/de-long-mixed-small
+western retest      single  18   72 -14.38% -14.34%  -7.72%  -7.50%  -7.72%  -7.47%  42   1 12.5% external/de-long-mixed
+western retest      batch   18   54 -10.35% -10.37%  -6.11%  -6.00%  -6.05%  -5.96%  25   0 11.0% external/de-long-mixed
+ordinary retest     single  24   96  -4.05%  -4.25%  -0.39%  -1.42%  -0.56%  -1.46%  20   0 11.5% external/de-long-choices

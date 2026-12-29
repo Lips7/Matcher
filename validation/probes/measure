@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; C=$s/continuum; B=$s/batchlab; D=$(dirname "$(realpath "$0")")
+. "$s/tool-env"; . "$s/business-results/env"
+export CARGO_BUILD_JOBS=1 PYTHONDONTWRITEBYTECODE=1
+builtin=$MATCHER_BENCH_DATA
+v=$1
+shift
+for p in "$@";do
+ case $p in
+ vocab*)export MATCHER_BENCH_DATA=$C/main/vocab;;
+ unseen*)export MATCHER_BENCH_DATA=$C/main/unseen/data;;
+ tier*)export MATCHER_BENCH_DATA=$C/main/tier/data;;
+ real*)export MATCHER_BENCH_DATA=$s/rethink/third/data;;
+ *)export MATCHER_BENCH_DATA=$builtin;;
+ esac
+ mapfile -t cells <"$D/plans/$p.txt"
+ time=${MS:-3}; pairs=${PAIRS:-2}; blocks=${BLOCKS:-4}
+ bin=cont-admit
+ if [[ $v != aa ]];then bin=axprobes$v;fi
+ f=$D/runs/$p-$v
+ echo "2 $p $v cont-admit $bin $time $blocks $pairs" >> "$D/results/labels"
+ taskset -c 2 python3 -B scripts/perf/native_pair.py "$B/profile-cont-admit" "$B/profile-$bin" "$f.tsv" --cpu 2 --pairs "$pairs" --blocks "$blocks" --ms "$time" "${cells[@]}" >/dev/null
+ if [[ $v != aa ]];then
+   PYTHONPATH=scripts/perf python3 -B "$D/report.py" "$p" "$v" > "$D/results/$p-$v.txt"
+   head -25 "$D/results/$p-$v.txt"
+ fi
+ echo "$p $v done"
+done

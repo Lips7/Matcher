@@ -1,0 +1,15 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index c83cf911..7b4a8c5f 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -284,7 +284,9 @@ impl Index {
+             return None;
+         }
+         if group {
+-            if text.len() < MIN_EVIDENCE_BYTES {
++            if text.len() < MIN_EVIDENCE_BYTES
++                && (text.len() < 128 || *max_len > text.len() / (2 * LANES))
++            {
+                 return None;
+             }
+         } else if text.len() < MIN_BLOCK_BYTES

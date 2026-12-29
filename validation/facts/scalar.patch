@@ -1,0 +1,211 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 4fc16da..033245f 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -13,6 +13,19 @@ impl LiteralHit<'_> {
+ }
+ 
+ impl Group {
++    #[inline]
++    pub(crate) fn independent_evidence<B>(
++        &self,
++        text: &str,
++        early: bool,
++        mut deliver: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if let Some(plan) = &self.quads {
++            return plan.visit(text, &mut deliver);
++        }
++        self.index.evidence(text, early, deliver)
++    }
++
+     pub(crate) fn literal_count(&self) -> usize {
+         self.literal_count
+     }
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 40859bd..8f7a864 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -290,6 +290,11 @@ impl Group {
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
++                quads: if independent {
++                    crate::search::Quads::build(&literals, ascii_folded)
++                } else {
++                    None
++                },
+                 raw_words,
+                 distinct_conditions,
+                 presence_only,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index b958afb..6a79f48 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -105,6 +105,7 @@ impl Deref for Group {
+ pub(crate) struct Dictionary {
+     pub rules: Vec<RuleIndex>,
+     pub index: Index,
++    pub(crate) quads: Option<Box<crate::search::Quads>>,
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub distinct_conditions: usize,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 750fa6d..ba6fe93 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -198,7 +198,7 @@ impl Compiled {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+-        group.index.evidence(text, witness, |pattern, span| {
++        group.independent_evidence(text, witness, |pattern, span| {
+             let mut capitals = None;
+             let mut class = None;
+             for target in &*group.targets[pattern] {
+@@ -245,7 +245,7 @@ impl Compiled {
+         let probe = &text[..text.floor_char_boundary(4 * crate::search::MAX_OVERLAP_PATTERN)];
+         let clear = crate::views::folded_parts(probe).map_or(probe, |(prefix, _)| prefix);
+         if !clear.is_empty() {
+-            group.index.occurrences(clear, |pattern, span| {
++            group.independent_evidence(clear, true, |pattern, span| {
+                 for target in &*group.targets[pattern] {
+                     if target.scope != Scope::Raw
+                         || !clear.as_bytes()[span.clone()]
+@@ -313,7 +313,7 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
+-            let found = group.index.evidence(&view.text, witness, |pattern, span| {
++            let found = group.independent_evidence(&view.text, witness, |pattern, span| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+                 }
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 333e123..a2a62e5 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -15,6 +15,8 @@ mod literal;
+ mod pair;
+ mod plan;
+ mod prefix;
++mod quads;
++pub(crate) use quads::Quads;
+ mod simd;
+ mod split;
+ mod start;
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+new file mode 100644
+index 0000000..eb896af
+--- /dev/null
++++ b/matcher_rs/src/search/quads.rs
+@@ -0,0 +1,109 @@
++//! Independent four-byte probes for expression evidence.
++use std::ops::{ControlFlow, Range};
++
++const SLOTS: usize = 1 << 14;
++pub(crate) struct Quads {
++    tags: Box<[u8; SLOTS]>,
++    heads: Box<[u16; SLOTS]>,
++    entries: Vec<Entry>,
++    folded: bool,
++}
++
++struct Entry {
++    word: Box<[u8]>,
++    next: u16,
++}
++
++#[inline]
++fn hash(bytes: &[u8]) -> usize {
++    let key = u32::from_le_bytes(*bytes.first_chunk().unwrap()) | 0x2020_2020;
++    (key.wrapping_mul(0x9e37_79b1) >> 18) as usize
++}
++
++impl Quads {
++    pub(crate) fn build(words: &[&str], folded: bool) -> Option<Box<Self>> {
++        if !(16..=768).contains(&words.len())
++            || !words.iter().all(|w| (4..=64).contains(&w.len()))
++            || !words.iter().any(|w| w.as_bytes()[0].is_ascii())
++        {
++            return None;
++        }
++        let mut tags = Box::new([0u8; SLOTS]);
++        let mut heads = Box::new([0u16; SLOTS]);
++        let mut entries = Vec::with_capacity(words.len());
++        for (id, &word) in words.iter().enumerate() {
++            let slot = hash(word.as_bytes());
++            if tags[slot] >= 16 {
++                return None;
++            }
++            tags[slot] += 1;
++            entries.push(Entry {
++                next: std::mem::replace(&mut heads[slot], (id + 1) as u16),
++                word: word.as_bytes().into(),
++            });
++        }
++        Some(Box::new(Self {
++            tags,
++            heads,
++            entries,
++            folded,
++        }))
++    }
++
++    #[inline(never)]
++    pub(crate) fn visit<B>(
++        &self,
++        text: &str,
++        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let bytes = text.as_bytes();
++        let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
++            let rest = &bytes[at..];
++            let mut n = self.heads[hash(rest)];
++            while n != 0 {
++                let id = usize::from(n - 1);
++                let entry = &self.entries[id];
++                let word = &*entry.word;
++                if let Some(prefix) = rest.get(..word.len())
++                    && if self.folded {
++                        prefix.eq_ignore_ascii_case(word)
++                    } else {
++                        prefix == word
++                    }
++                {
++                    hit(id, at..at + word.len())?;
++                }
++                n = entry.next;
++            }
++            ControlFlow::Continue(())
++        };
++        let mut i = 0;
++        while let Some(chunk) = bytes[i..].first_chunk::<7>() {
++            let a = self.tags[hash(chunk)];
++            let b = self.tags[hash(&chunk[1..])];
++            let c = self.tags[hash(&chunk[2..])];
++            let d = self.tags[hash(&chunk[3..])];
++            if a | b | c | d != 0 {
++                if a != 0 {
++                    check(i, hit)?;
++                }
++                if b != 0 {
++                    check(i + 1, hit)?;
++                }
++                if c != 0 {
++                    check(i + 2, hit)?;
++                }
++                if d != 0 {
++                    check(i + 3, hit)?;
++                }
++            }
++            i += 4;
++        }
++        for at in i..bytes.len().saturating_sub(3) {
++            if self.tags[hash(&bytes[at..])] != 0 {
++                check(at, hit)?;
++            }
++        }
++        ControlFlow::Continue(())
++    }
++}

@@ -1,0 +1,19 @@
+up diverse-away +7.75% +7.81% external/zh-short-away256/find
+up diverse-away +7.17% +7.11% external/zh-long-away2048/is_match
+up diverse-away +7.47% +8.93% external/ja-short-away256/find
+up diverse-away +5.67% +5.72% external/ja-medium-away256/is_match
+up diverse-away +13.68% +13.86% external/ja-medium-away256/find
+up diverse-away +9.59% +9.88% external/ja-long-away256/find
+up diverse-away +8.97% +10.92% external/ja-long-away2048/find
+
+diverse-away                     fix APIs      CPU     wall  low high
+single                            48  192   +0.09%   +0.14%    6    7
+single family away2048            24   96   +0.02%   +0.16%    3    2
+single family away256             24   96   +0.17%   +0.11%    3    5
+single find                       48   48   +0.48%   +0.74%    5    5
+single find_all_into              48   48   -0.58%   -0.81%    0    0
+single is_match                   48   48   +0.70%   +0.75%    1    2
+single length long                16   64   -0.03%   +0.18%    0    3
+single length medium              16   64   +0.61%   +0.53%    3    2
+single length short               16   64   -0.30%   -0.30%    3    2
+single match_ids_into             48   48   -0.22%   -0.13%    0    0

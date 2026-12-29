@@ -1,0 +1,26 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 3f25830..fed42c5 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -135,6 +135,21 @@ independently. Multiple spellings that share a counter still need a
+ scanner that orders all ends. A selective SIMD pair filter can skip
+ the initial part of the text before the first possible prefix.
+ 
++Eligible expression groups can also probe the first four bytes of each
++spelling in parallel on short views. The compiler assigns each prefix to
++one of eight buckets. Twelve tables cover the ordered pairs of distinct
++byte positions. A start survives only if one bucket admits all twelve
++pairs. Clearing the ASCII case bit during lookup preserves both cases.
++It can create false positives for punctuation and UTF-8, so the scanner
++checks the whole spelling with the index's actual case policy. Raw guards
++and exact source checks still run in the evaluator.
++
++Every start reaches the evaluator at most once per spelling. Counts shared
++by different spellings retain their end-ordered scanner. Position queries
++disable the end-based stopping rule while using the prefix filter. Dense
++candidate runs return to the regular index at the first unchecked start,
++rounded forward to a UTF-8 boundary. Full blocks keep the buffered scanner.
++
+ On long, full scans, projection preserves the order of each spelling's
+ starts and ends.
+ A bitmap lets the scan skip projection and delivery after one occurrence

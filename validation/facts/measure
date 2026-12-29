@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch
+. $s/tool-env
+. $s/business-results/env
+export CARGO_BUILD_JOBS=1
+D=$s/axiom/facts/packaged; B=$s/batchlab
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$D/../tree/scripts/perf
+cd $D/../tree
+cpu=1
+v=$1;shift
+builtin=$MATCHER_BENCH_DATA
+for p in "$@"; do
+ case $p in
+ rules*) export MATCHER_BENCH_DATA=$s/horizon/scope-log/ordinary;;
+ solo*) export MATCHER_BENCH_DATA=$s/continuum/plan/solo;;
+ fresh*) export MATCHER_BENCH_DATA=$s/flow/data;;
+ confirm*) export MATCHER_BENCH_DATA=$s/flow/confirm-log/work/data;;
+ hold*) export MATCHER_BENCH_DATA=$s/horizon/hold/data;;
+ natural*) export MATCHER_BENCH_DATA=$s/rethink/mine/compounds;;
+ diverse*) export MATCHER_BENCH_DATA=$s/continuum/ledger/mix;;
+ *) export MATCHER_BENCH_DATA=$builtin;;
+ esac
+ mapfile -t cells <"$D/plans/$p.txt"
+ for mode in aa "$v"; do
+   f=$D/runs/$p-$mode
+   if [[ -e $f.tsv && $mode == aa ]]; then continue;fi
+   bb=$B/profile-axfacts$mode; if [[ $mode == aa ]];then bb=$B/profile-cont-admit;fi
+   echo "$cpu $p $mode cont-admit $bb ${MS:-3} ${BLOCKS:-4} ${PAIRS:-2}" >> "$D/results/labels"
+   taskset -c "$cpu" python3 -B scripts/perf/native_pair.py "$B/profile-cont-admit" "$bb" "$f.tsv" --cpu "$cpu" --pairs "${PAIRS:-2}" --blocks "${BLOCKS:-4}" --ms "${MS:-3}" "${cells[@]}" > "$D/../$p-$mode.log"
+   echo "$p $mode ${#cells[@]} done"
+ done
+ if [[ $v != aa ]];then python3 -B "$D/check.py" "$v" "$p" > "$D/results/$p-$v.txt"; grep -E '^(single |batch )' "$D/results/$p-$v.txt";fi
+done

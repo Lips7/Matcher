@@ -1,0 +1,33 @@
+==1374941== Callgrind, a call-graph generating cache profiler
+==1374941== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1374941== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1374941== Command: /workspace/scratch/batchlab/profile-ax-isolated external/ru-medium-head2048 match_ids_into --paired
+==1374941== 
+--1374941-- warning: L3 cache found, using its data for the LL simulation.
+--1374941-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1374941-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1374941== For interactive control, run 'callgrind_control -h'.
+==1374941== 
+==1374941== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1374941== Collected : 157320623 42005059 19334003 18682 1494149 132901 4047 6065 31012 26567334 1804196 365723 741
+==1374941== 
+==1374941== I   refs:      157,320,623
+==1374941== I1  misses:         18,682
+==1374941== LLi misses:          4,047
+==1374941== I1  miss rate:        0.01%
+==1374941== LLi miss rate:        0.00%
+==1374941== 
+==1374941== D   refs:       61,339,062  (42,005,059 rd + 19,334,003 wr)
+==1374941== D1  misses:      1,627,050  ( 1,494,149 rd +    132,901 wr)
+==1374941== LLd misses:         37,077  (     6,065 rd +     31,012 wr)
+==1374941== D1  miss rate:         2.7% (       3.6%   +        0.7%  )
+==1374941== LLd miss rate:         0.1% (       0.0%   +        0.2%  )
+==1374941== 
+==1374941== LL refs:         1,645,732  ( 1,512,831 rd +    132,901 wr)
+==1374941== LL misses:          41,124  (    10,112 rd +     31,012 wr)
+==1374941== LL miss rate:          0.0% (       0.0%   +        0.2%  )
+==1374941== 
+==1374941== Branches:       26,933,057  (26,567,334 cond +    365,723 ind)
+==1374941== Mispredicts:     1,804,937  ( 1,804,196 cond +        741 ind)
+==1374941== Mispred rate:          6.7% (       6.8%     +        0.2%   )
+totals: 157320623 42005059 19334003 18682 1494149 132901 4047 6065 31012 26567334 1804196 365723 741

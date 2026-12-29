@@ -1,0 +1,15 @@
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling memchr v2.8.4
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/axiom/probes/tree/matcher_rs)
+   Compiling aho-corasick v1.1.5
+    Finished `test` profile [unoptimized] target(s) in 31.30s
+     Running unittests src/lib.rs (/workspace/scratch/join-target/aarch64-unknown-linux-musl/debug/build/matcher_rs/e31078ef36f53c06/out/matcher_rs-e31078ef36f53c06)
+
+running 1 test
+test search::probes::tests::projected_prefixes_cover_wildcards_and_tails ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 255 filtered out; finished in 0.16s
+

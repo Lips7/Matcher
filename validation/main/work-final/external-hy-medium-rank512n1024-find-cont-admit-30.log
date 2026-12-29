@@ -1,0 +1,33 @@
+==1344791== Callgrind, a call-graph generating cache profiler
+==1344791== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1344791== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1344791== Command: /workspace/scratch/batchlab/profile-cont-admit external/hy-medium-rank512n1024 find --paired
+==1344791== 
+--1344791-- warning: L3 cache found, using its data for the LL simulation.
+--1344791-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--1344791-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==1344791== For interactive control, run 'callgrind_control -h'.
+==1344791== 
+==1344791== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1344791== Collected : 143288942 33955489 13289678 35315 788438 89025 4063 3251 17406 24702522 1712445 206679 1108
+==1344791== 
+==1344791== I   refs:      143,288,942
+==1344791== I1  misses:         35,315
+==1344791== LLi misses:          4,063
+==1344791== I1  miss rate:        0.02%
+==1344791== LLi miss rate:        0.00%
+==1344791== 
+==1344791== D   refs:       47,245,167  (33,955,489 rd + 13,289,678 wr)
+==1344791== D1  misses:        877,463  (   788,438 rd +     89,025 wr)
+==1344791== LLd misses:         20,657  (     3,251 rd +     17,406 wr)
+==1344791== D1  miss rate:         1.9% (       2.3%   +        0.7%  )
+==1344791== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==1344791== 
+==1344791== LL refs:           912,778  (   823,753 rd +     89,025 wr)
+==1344791== LL misses:          24,720  (     7,314 rd +     17,406 wr)
+==1344791== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==1344791== 
+==1344791== Branches:       24,909,201  (24,702,522 cond +    206,679 ind)
+==1344791== Mispredicts:     1,713,553  ( 1,712,445 cond +      1,108 ind)
+==1344791== Mispred rate:          6.9% (       6.9%     +        0.5%   )
+totals: 143288942 33955489 13289678 35315 788438 89025 4063 3251 17406 24702522 1712445 206679 1108

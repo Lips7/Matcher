@@ -1,0 +1,5 @@
+   Compiling pyo3-ffi v0.30.1
+   Compiling pyo3 v0.30.1
+   Compiling matcher_py v1.0.0 (/workspace/Matcher/matcher_py)
+    Checking matcher_rs v1.0.0 (/workspace/Matcher/matcher_rs)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.05s
