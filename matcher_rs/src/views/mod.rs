@@ -107,14 +107,14 @@ impl TextBuffer {
     pub(crate) fn folded(&mut self, prefix: &str, suffix: &str) -> String {
         let mut output = self.take(prefix.len() + suffix.len() + 7);
         output.push_str(prefix);
-        output.make_ascii_lowercase();
         let mut cursor = 0;
-        for (start, end, value) in mapping::projected_edits(suffix, &mapping::NORMALIZE) {
+        for (start, end, value) in mapping::folded_edits(suffix) {
             output.push_str(&suffix[cursor..start]);
             value.append(&mut output);
             cursor = end;
         }
         output.push_str(&suffix[cursor..]);
+        output.make_ascii_lowercase();
         output
     }
 

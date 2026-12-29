@@ -514,6 +514,37 @@ fn contextual_edits(
     })
 }
 
+// The folded index requires NORMALIZE_ASCII_FOLD_SAFE. ASCII changes
+// preserve offsets, and lowercasing the finished string cannot change
+// any non-ASCII key's replacement. Locate only those keys here.
+pub(super) fn folded_edits(text: &str) -> impl Iterator<Item = (usize, usize, Replacement)> {
+    // folded_parts already identified the first scalar. Space subsequent
+    // probes at least one full block apart to bound work on dense edits.
+    let mut chars = text.chars();
+    let mut probe = 1;
+    std::iter::from_fn(move || {
+        loop {
+            let offset = text.len() - chars.as_str().len();
+            if offset >= probe {
+                let suffix = changed_suffix(chars.as_str(), super::flags::NON_ASCII_NORMALIZE_KEY)?;
+                chars = suffix.chars();
+                probe = offset + 64;
+            }
+            let ch = chars.next()?;
+            if !ch.is_ascii()
+                && let Some(value) = NORMALIZE.replacement(ch)
+            {
+                let end = text.len() - chars.as_str().len();
+                let edit = Replacement {
+                    value,
+                    stage: &NORMALIZE,
+                };
+                return Some((end - ch.len_utf8(), end, edit));
+            }
+        }
+    })
+}
+
 pub(super) fn projected_edits(
     text: &str,
     stage: &'static Mapping,

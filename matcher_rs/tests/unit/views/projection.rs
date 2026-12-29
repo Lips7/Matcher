@@ -408,6 +408,45 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
 }
 
 #[test]
+fn folded_projections_preserve_source_ranges_between_sparse_and_dense_keys() {
+    let mut buffer = ProjectionBuffer::default();
+    let mut ids = TextBuffer::default();
+    for pad in [
+        0, 1, 7, 8, 31, 60, 61, 62, 63, 64, 65, 125, 126, 127, 128, 129, 255, 4096,
+    ] {
+        let gap = "Q".repeat(pad);
+        for text in [
+            format!("Zß{gap}ﬃB{gap}🙂éKC{gap}Ａ𝕒"),
+            format!("AÉ{gap}🙂B{gap}ßCat{gap}ΣEND"),
+            format!("{}X{gap}ﬃZ", "ßＡ𝕒KA🙂".repeat(24)),
+        ] {
+            let expected = Transform::NORMALIZE.projected(&text);
+            let actual = Projected::folded(&text, &mut buffer);
+            let (prefix, suffix) = super::super::folded_parts(&text).unwrap();
+            let flat = ids.folded(prefix, suffix);
+            assert_eq!(flat, expected.text);
+            assert_eq!(actual.text, expected.text);
+            assert_eq!(actual.original(0..actual.text.len()), 0..text.len());
+            for (start, ch) in expected.text.char_indices() {
+                let range = start..start + ch.len_utf8();
+                assert_eq!(actual.original(range.clone()), expected.original(range));
+            }
+            ids.recycle(Cow::Owned(flat));
+            actual.recycle(&mut buffer);
+        }
+    }
+
+    // ASCII case changes after a multi-scalar expansion retain one
+    // continuous byte displacement regardless of their number.
+    let text = format!("ß{}", "A ".repeat(512));
+    let view = Projected::folded(&text, &mut buffer);
+    assert_eq!(view.spans.len(), 2);
+    assert_eq!(view.original(0..1), 0..2);
+    assert_eq!(view.original(1..2), 0..2);
+    assert_eq!(view.original(2..3), 2..3);
+}
+
+#[test]
 fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
     let mut buffer = ProjectionBuffer::default();
     if Projected::aligned("A", None, &mut buffer).is_none() {

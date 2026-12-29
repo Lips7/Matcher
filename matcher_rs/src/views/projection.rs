@@ -138,15 +138,15 @@ impl<'a> Projected<'a> {
         let offset = prefix.len();
         let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
         output.push_str(prefix);
-        output.make_ascii_lowercase();
         append_edits(
             Transform::NONE,
             &mut spans,
             &mut output,
             suffix,
             offset,
-            projected_edits(suffix, &NORMALIZE),
+            super::mapping::folded_edits(suffix),
         );
+        output.make_ascii_lowercase();
         Self {
             text: Cow::Owned(output),
             spans,

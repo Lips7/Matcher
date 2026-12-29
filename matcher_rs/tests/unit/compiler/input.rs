@@ -1061,6 +1061,9 @@ fn counted_spellings_retire_without_hiding_other_proofs() {
                 ("cat cat", ""),
                 ("scat scat", "cat CAT cat cat"),
                 ("CAT cat Cat", "Cat cat"),
+                // Sparse non-ASCII edits surround ASCII case changes.
+                ("ßAAAA Cat", "ＡＥＮＤ LATE"),
+                ("ﬃCAT cat Cat", "Cat cat 𝕒"),
             ] {
                 let text = format!("{head}{}{tail}", " ".repeat(len - head.len() - tail.len()));
                 let mut expected = exact.find_all(&text);
@@ -1842,4 +1845,31 @@ fn stable_scalar_start_miss_still_checks_normalized_initials() {
     assert_eq!(group.index.scalar_start("𝛂α"), Some(4));
     let hits = checked_positions(&matcher, "𝛂α");
     assert!(hits.iter().map(|h| (h.id, h.start, h.end)).eq([(2, 0, 6)]));
+}
+
+#[test]
+fn folded_alternative_ties_are_resolved_on_the_source() {
+    // The longer spelling starts first in the folded input. On the
+    // source both start at the ligature, and its shorter end wins.
+    for rule in ["ffix|i", "i|ffix", "ffix|f", "f|ffix", "ffix|fi", "fi|ffix"] {
+        for raw in [false, true] {
+            let mut builder = Matcher::builder().add_expression(1, P::NORMALIZE, rule);
+            if raw {
+                builder = builder.add_expression(2, P::NONE, "Missing");
+            }
+            let matcher = builder.build().unwrap();
+            for pad in [0, 63, 128, 380, 384, 4096] {
+                let gap = " ".repeat(pad);
+                let text = format!("{gap}ﬃx{gap}");
+                assert_eq!(
+                    checked_positions(&matcher, &text),
+                    [crate::Match {
+                        id: 1,
+                        start: pad,
+                        end: pad + "ﬃ".len()
+                    }]
+                );
+            }
+        }
+    }
 }
