@@ -789,6 +789,36 @@ the selected backend before interpreting an instruction delta as a change
 to the native scan. For instance, hiding AVX-512 can affect filter eligibility
 as well as the width of a vector.
 
+### Checking placement sensitivity
+
+Repeated trials of one executable keep its code layout fixed. When an
+unrelated edit moves a hot loop and a control changes speed, try a second
+control on x86-64 Linux. Pick a unique text symbol from `nm -CS` on the
+profile worker, then run the following in each checkout with its own
+Cargo target directory. Use a fresh output directory for each revision.
+
+```sh
+python3 scripts/perf/native_layout.py "$OUT" "$SYMBOL"
+```
+
+This uses a GNU-compatible `cc`, assembler, `nm` and `objdump`. It runs the
+profile bench link four times on the same compiler output, inserting 0,
+16, 32 or 48 bytes of unexecuted text before the Rust objects. Use the
+workers only after the command succeeds and writes `layout.tsv`. It checks
+that the entire selected function has identical bytes and shifts by the
+requested amounts. Alignment or changed relocation bytes can prevent
+that check from passing. Other code and data can move too, so the result
+measures sensitivity to the overall layout.
+
+Use `native_pair.py` first with `profile-0` against itself and then against
+each of the three other workers. Keep the same cells, CPU and schedule.
+For a revision comparison retain the original unpadded pair. Also pair
+the four layouts by the selected function's address modulo 64 using
+the two manifests. Report all four changes, their range and an equally
+weighted mean of their log ratios. A sign change across layouts warrants
+checking work counts and disassembly before attributing the timing change
+to the algorithm.
+
 ### Comparing execution paths
 
 A batch revision can improve on the previous batch method and still cost
