@@ -1,0 +1,18 @@
+
+alt-veto                         fix APIs      CPU     wall  low high
+batch                             81   81  -15.07%  -21.20%   24    0
+batch batch_is_match              81   81  -15.07%  -21.20%   24    0
+batch family common               27   27  -16.43%  -18.56%   10    0
+batch family middle               27   27  -13.87%  -23.77%    8    0
+batch family rare                 27   27  -14.90%  -21.19%    6    0
+batch length long                 27   27  -33.87%  -43.31%   19    0
+batch length medium               27   27   -9.67%  -16.05%    5    0
+batch length short                27   27   +2.54%   +2.80%    0    0
+single                            81   81  -14.37%  -20.07%   26    0
+single family common              27   27  -15.59%  -21.44%   11    0
+single family middle              27   27  -13.24%  -17.06%    9    0
+single family rare                27   27  -14.25%  -21.62%    6    0
+single is_match                   81   81  -14.37%  -20.07%   26    0
+single length long                27   27  -32.22%  -41.99%   20    0
+single length medium              27   27   -8.19%  -13.58%    6    0
+single length short               27   27   +0.91%   +1.85%    0    0

@@ -1,0 +1,95 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 41ea250..bef92e7 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -39,7 +39,7 @@ const MIN_BATCH: usize = 8;
+ fn eligible<'a, const SHORT_ROWS: usize>(
+     texts: &[&str],
+     compiled: &'a Compiled,
+-) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
++) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>, bool)> {
+     if texts.len() < MIN_BATCH {
+         return None;
+     }
+@@ -61,14 +61,15 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+     {
+         return None;
+     }
+-    if rules.prefer_rows(texts) {
++    let vector = rules.vectorized() && batch.vector_rows(texts);
++    if vector && rules.prefer_rows(texts) {
+         return None;
+     }
+-    Some((rules, batch))
++    Some((rules, batch, vector))
+ }
+ 
+ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+-    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
++    let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(
+             texts,
+             output,
+@@ -76,7 +77,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    if !rules.vectorized() {
++    if !vector {
+         return batch.exists(texts, output);
+     }
+     batch.first(
+@@ -88,21 +89,19 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+-    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
++    let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
+     };
+     batch.first(
+         texts,
+         output,
+         |pattern| Some(rules.id(pattern)),
+-        rules
+-            .vectorized()
+-            .then_some(|s: &str| rules.any_pattern::<true>(s)),
++        vector.then_some(|s: &str| rules.any_pattern::<true>(s)),
+     );
+ }
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+-    let Some((rules, batch)) = eligible::<4>(texts, compiled) else {
++    let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
+         return texts.iter().map(|text| compiled.find(text)).collect();
+     };
+     let mut output: Vec<_> = texts
+@@ -133,7 +132,7 @@ pub(crate) fn collect<'t, T>(
+     result: impl Fn(RuleId, usize, usize) -> T,
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+-    let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
++    let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+         for (slot, &doc) in output.iter_mut().zip(texts) {
+             fallback(doc, slot);
+         }
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 72f589f..9839a1a 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -85,6 +85,15 @@ fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State
+ }
+ 
+ impl BatchDfa<'_> {
++    // A capped scan gives up the all-ASCII rejection in the full DFA.
++    // Keep that rejection when no row can profit from a vector suffix.
++    pub(crate) fn vector_rows(&self, texts: &[&str]) -> bool {
++        !self.skip_ascii
++            || texts
++                .iter()
++                .any(|s| s.len() >= MIN_VECTOR_ROW && !s.as_bytes()[0].is_ascii())
++    }
++
+     // The first matching state gives the earliest end. Continue that state
+     // only while a longer literal could still beat the best start. Packed
+     // literals are unique, so equal ranges cannot have competing IDs.

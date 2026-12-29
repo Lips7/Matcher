@@ -1,0 +1,34 @@
+real v2 A/A p90 drift 3.93% CPU, 4.21% wall
+Group                Cases APIs    CPU       wall     low high
+control               72 288   -0.25%   -0.30%   2   1
+all                   72 288  -33.43%  -34.03% 192   8
+CJK                   27 108  -52.07%  -52.67% 106   0
+ar                     9  36  -30.42%  -30.69%  29   1
+common                24  96  -28.40%  -28.53%  59   4
+el                     9  36  -26.08%  -27.12%  23   3
+find                  72  72  -38.37%  -39.08%  50   0
+find_all_into         72  72  -31.86%  -32.53%  49   3
+he                     9  36   +1.94%   +1.32%   1   0
+hi                     9  36   +1.62%   +1.12%   1   4
+is_match              72  72  -31.24%  -31.92%  42   5
+ja                     9  36  -36.99%  -38.09%  34   0
+ko                     9  36  -59.07%  -59.63%  36   0
+long                  24  96  -35.94%  -36.73%  60   1
+match_ids_into        72  72  -32.00%  -32.33%  51   0
+medium                24  96  -33.80%  -34.52%  64   3
+mid                   24  96  -34.81%  -35.31%  68   1
+rare                  24  96  -36.81%  -37.91%  65   3
+ru                     9  36  -34.28%  -34.67%  32   0
+short                 24  96  -30.45%  -30.72%  68   4
+zh                     9  36  -57.31%  -57.57%  36   0
+Largest increases, absolute CPU ns per unit in log
+external/he-mid-short/match_ids_into               +85.16% 0
+external/hi-mid-long/is_match                      +20.75% 0
+external/hi-rare-short/find_all_into               +15.10% 0
+external/ar-rare-medium/is_match                   +10.87% 1
+external/el-common-short/find_all_into             +10.17% 1
+external/el-common-medium/find_all_into             +8.87% 1
+external/he-rare-long/find_all_into                 +8.54% 0
+external/hi-rare-short/is_match                     +8.49% 1
+external/he-rare-short/find                         +8.08% 0
+external/he-mid-short/is_match                      +7.93% 0

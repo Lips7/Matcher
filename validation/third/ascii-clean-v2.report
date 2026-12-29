@@ -1,0 +1,27 @@
+ascii-clean v2 A/A p90 drift 4.98% CPU, 6.08% wall
+Group                Cases APIs    CPU       wall     low high
+control                8  32   -0.75%   -1.14%   1   0
+all                    8  32   +2.74%   +4.37%   1   5
+CJK                    4  16   +3.61%   +6.06%   1   4
+ascii                  8  32   +2.74%   +4.37%   1   5
+find                   8   8   +3.13%   +5.91%   0   0
+find_all_into          8   8   +3.82%   +3.99%   0   3
+he                     2   8   +0.69%   +0.91%   0   0
+is_match               8   8   -0.80%   +1.45%   1   1
+ja                     2   8   +3.86%   +4.48%   0   3
+long                   4  16   +1.48%   +3.50%   0   0
+match_ids_into         8   8   +4.89%   +6.19%   0   1
+ru                     2   8   +3.07%   +4.54%   0   1
+short                  4  16   +4.02%   +5.25%   1   5
+zh                     2   8   +3.37%   +7.66%   1   1
+Largest increases, absolute CPU ns per unit in log
+external/zh-ascii-short/find_all_into              +17.09% 1
+external/ja-ascii-short/is_match                   +17.07% 1
+external/zh-ascii-long/match_ids_into              +11.77% 0
+external/zh-ascii-short/find                       +10.26% 0
+external/zh-ascii-long/find_all_into               +10.24% 0
+external/ja-ascii-short/match_ids_into              +8.65% 1
+external/ru-ascii-short/find_all_into               +7.44% 1
+external/he-ascii-long/match_ids_into               +7.40% 0
+external/ja-ascii-short/find_all_into               +6.20% 1
+external/ru-ascii-long/match_ids_into               +6.04% 0

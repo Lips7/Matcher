@@ -1,0 +1,208 @@
+subset                                            cells live    calls    mapped   same  same/mapped  next   same/calls
+corpus-dev                                         84    2      574       62       0      0.00%      53      0.00%
+corpus-dev bank-compound                            4    0       72        0       0      0.00%       0      0.00%
+corpus-dev bank-normalize                           4    0       80        0       0      0.00%       0      0.00%
+corpus-dev en-long-normalize                        4    0       51        0       0      0.00%       0      0.00%
+corpus-dev en-long-normalize-1024                   4    0      127        0       0      0.00%       0      0.00%
+corpus-dev zh-short-mixed                           4    2      162       62       0      0.00%      53      0.00%
+corpus-dev zh-short-normalize                       4    0       82        0       0      0.00%       0      0.00%
+decisions                                          40    9       94       22       9     40.91%      13      9.57%
+decisions covered-small                             4    0       10        0       0      0.00%       0      0.00%
+decisions independent-delete                        4    2        2        2       0      0.00%       2      0.00%
+decisions late-condition                            4    0        5        0       0      0.00%       0      0.00%
+decisions local-evidence                            4    2       12        4       0      0.00%       4      0.00%
+decisions reduced-views                             4    2       52        9       9    100.00%       0     17.31%
+decisions shared-views                              4    2       10        6       0      0.00%       6      0.00%
+decisions shift-pair                                4    0        2        0       0      0.00%       0      0.00%
+decisions stream-pair                               4    1        1        1       0      0.00%       1      0.00%
+holdout                                            84    2      582       71       0      0.00%      57      0.00%
+holdout bank-compound                               4    0       82        0       0      0.00%       0      0.00%
+holdout bank-normalize                              4    0       83        0       0      0.00%       0      0.00%
+holdout en-long-normalize                           4    0       46        0       0      0.00%       0      0.00%
+holdout en-long-normalize-1024                      4    0      130        0       0      0.00%       0      0.00%
+holdout zh-short-mixed                              4    2      167       71       0      0.00%      57      0.00%
+holdout zh-short-normalize                          4    0       74        0       0      0.00%       0      0.00%
+matrix                                            332   20     8554       34      24     70.59%       7      0.28%
+matrix compound-dense                               4    0        4        0       0      0.00%       0      0.00%
+matrix compound-dense-veto-absent                   4    0        4        0       0      0.00%       0      0.00%
+matrix compound-dense-veto-late                     4    0        4        0       0      0.00%       0      0.00%
+matrix delete-span                                  4    2        2        2       0      0.00%       2      0.00%
+matrix emoji-cross-window                           4    2        2        2       0      0.00%       2      0.00%
+matrix emoji-short                                  4    2        2        2       2    100.00%       0    100.00%
+matrix emoji-sparse-unicode                         4    2        3        3       3    100.00%       0    100.00%
+matrix fanout-specialized-hit-256                   4    0        1        0       0      0.00%       0      0.00%
+matrix late-veto                                    4    0        2        0       0      0.00%       0      0.00%
+matrix mixed-expanded                               4    2       10       10       8     80.00%       2     80.00%
+matrix mixed-expanded-late-hit                      4    2        2        2       2    100.00%       0    100.00%
+matrix mixed-rule-boundary                          4    0        1        0       0      0.00%       0      0.00%
+matrix mixed-rule-conjunction                       4    0        1        0       0      0.00%       0      0.00%
+matrix mixed-rule-late-fallback                     4    0        2        0       0      0.00%       0      0.00%
+matrix mixed-rule-veto                              4    0        1        0       0      0.00%       0      0.00%
+matrix multi-view-early-raw-dense-tail              4    1        2        1       0      0.00%       1      0.00%
+matrix normalize-group-expanded-early-900           4    1        3        3       0      0.00%       0      0.00%
+matrix normalize-group-long-early                   4    0        1        0       0      0.00%       0      0.00%
+matrix normalize-group-long-late                    4    0        1        0       0      0.00%       0      0.00%
+matrix normalize-unicode-expanded-early             4    2        2        2       2    100.00%       0    100.00%
+matrix shared-anchor-dense                          4    0      256        0       0      0.00%       0      0.00%
+matrix shared-anchor-hit                            4    0        2        0       0      0.00%       0      0.00%
+matrix shared-prefix-mixed-long-late                4    2       16        4       4    100.00%       0     25.00%
+matrix state-dict-dense                             4    0     8225        0       0      0.00%       0      0.00%
+matrix views-overlap-high                           4    2        4        3       3    100.00%       0     75.00%
+matrix views-overlap-low                            4    0        1        0       0      0.00%       0      0.00%
+mixed                                             216   64   159948    22363   19454     86.99%    2891     12.16%
+mixed long                                         72   28   102789    19465   16827     86.45%    2620     16.37%
+mixed long find                                    18    8    33046     6432    5559     86.43%     867     16.82%
+mixed long find_all_into                           18    8    33046     6432    5559     86.43%     867     16.82%
+mixed long is_match                                18    4     3651      169     150     88.76%      19      4.11%
+mixed long language de                              8    8    14883    14713   12397     84.26%    2307     83.30%
+mixed long language en                              8    6    15333      651     597     91.71%      45      3.89%
+mixed long language es                              8    0    11376        0       0      0.00%       0      0.00%
+mixed long language fr                              8    0     6658        0       0      0.00%       0      0.00%
+mixed long language it                              8    7     7970      665     637     95.79%      28      7.99%
+mixed long language nl                              8    0    10162        0       0      0.00%       0      0.00%
+mixed long language pt                              8    7    11351     3436    3196     93.02%     240     28.16%
+mixed long language ro                              8    0    10501        0       0      0.00%       0      0.00%
+mixed long language sv                              8    0    14555        0       0      0.00%       0      0.00%
+mixed long match_ids_into                          18    8    33046     6432    5559     86.43%     867     16.82%
+mixed medium                                       72   16    43927     2631    2408     91.52%     223      5.48%
+mixed medium find                                  18    4    11914      803     737     91.78%      66      6.19%
+mixed medium find_all_into                         18    4    11914      803     737     91.78%      66      6.19%
+mixed medium is_match                              18    4     8185      222     197     88.74%      25      2.41%
+mixed medium language de                            8    8     5862     2557    2334     91.28%     223     39.82%
+mixed medium language en                            8    0     5113        0       0      0.00%       0      0.00%
+mixed medium language es                            8    0     4314        0       0      0.00%       0      0.00%
+mixed medium language fr                            8    0     5049        0       0      0.00%       0      0.00%
+mixed medium language it                            8    0     5330        0       0      0.00%       0      0.00%
+mixed medium language nl                            8    0     5552        0       0      0.00%       0      0.00%
+mixed medium language pt                            8    8     3534       74      74    100.00%       0      2.09%
+mixed medium language ro                            8    0     4379        0       0      0.00%       0      0.00%
+mixed medium language sv                            8    0     4794        0       0      0.00%       0      0.00%
+mixed medium match_ids_into                        18    4    11914      803     737     91.78%      66      6.19%
+mixed short                                        72   20    13232      267     219     82.02%      48      1.66%
+mixed short find                                   18    5     3338       69      57     82.61%      12      1.71%
+mixed short find_all_into                          18    5     3338       69      57     82.61%      12      1.71%
+mixed short is_match                               18    5     3218       60      48     80.00%      12      1.49%
+mixed short language de                             8    8     1706      247     199     80.57%      48     11.66%
+mixed short language en                             8    0     1366        0       0      0.00%       0      0.00%
+mixed short language es                             8    0     1241        0       0      0.00%       0      0.00%
+mixed short language fr                             8    0     1429        0       0      0.00%       0      0.00%
+mixed short language it                             8    4     1777        4       4    100.00%       0      0.23%
+mixed short language nl                             8    0     1880        0       0      0.00%       0      0.00%
+mixed short language pt                             8    8     1081       16      16    100.00%       0      1.48%
+mixed short language ro                             8    0     1071        0       0      0.00%       0      0.00%
+mixed short language sv                             8    0     1681        0       0      0.00%       0      0.00%
+mixed short match_ids_into                         18    5     3338       69      57     82.61%      12      1.71%
+norm                                              108   15    27033     3808    3283     86.21%     459     12.14%
+norm long                                          36    5    15122     2937    2506     85.33%     399     16.57%
+norm long find                                      9    1      125       32      19     59.38%       8     15.20%
+norm long find_all_into                             9    4    14997     2905    2487     85.61%     391     16.58%
+norm long language de                               4    2     2122     2107    1714     81.35%     362     80.77%
+norm long language en                               4    1     2245      112     105     93.75%       6      4.68%
+norm long language es                               4    0     1824        0       0      0.00%       0      0.00%
+norm long language fr                               4    0     1066        0       0      0.00%       0      0.00%
+norm long language it                               4    1      966       90      89     98.89%       1      9.21%
+norm long language nl                               4    0     1219        0       0      0.00%       0      0.00%
+norm long language pt                               4    1     1997      628     598     95.22%      30     29.94%
+norm long language ro                               4    0     1676        0       0      0.00%       0      0.00%
+norm long language sv                               4    0     2007        0       0      0.00%       0      0.00%
+norm medium                                        36    4     8894      755     690     91.39%      46      7.76%
+norm medium find                                    9    2      180      180     166     92.22%       6     92.22%
+norm medium find_all_into                           9    2     8714      575     524     91.13%      40      6.01%
+norm medium language de                             4    2     1362      731     666     91.11%      46     48.90%
+norm medium language en                             4    0     1063        0       0      0.00%       0      0.00%
+norm medium language es                             4    0      897        0       0      0.00%       0      0.00%
+norm medium language fr                             4    0     1055        0       0      0.00%       0      0.00%
+norm medium language it                             4    0      925        0       0      0.00%       0      0.00%
+norm medium language nl                             4    0      869        0       0      0.00%       0      0.00%
+norm medium language pt                             4    2      777       24      24    100.00%       0      3.09%
+norm medium language ro                             4    0      891        0       0      0.00%       0      0.00%
+norm medium language sv                             4    0     1055        0       0      0.00%       0      0.00%
+norm short                                         36    6     3017      116      87     75.00%      14      2.88%
+norm short find                                     9    3       61       61      43     70.49%       6     70.49%
+norm short find_all_into                            9    3     2956       55      44     80.00%       8      1.49%
+norm short language de                              4    2      429      110      81     73.64%      14     18.88%
+norm short language en                              4    0      302        0       0      0.00%       0      0.00%
+norm short language es                              4    0      279        0       0      0.00%       0      0.00%
+norm short language fr                              4    0      337        0       0      0.00%       0      0.00%
+norm short language it                              4    2      309        3       3    100.00%       0      0.97%
+norm short language nl                              4    0      412        0       0      0.00%       0      0.00%
+norm short language pt                              4    2      252        3       3    100.00%       0      1.19%
+norm short language ro                              4    0      296        0       0      0.00%       0      0.00%
+norm short language sv                              4    0      401        0       0      0.00%       0      0.00%
+ordinary                                          288   78   308186    55200   47125     85.37%    7918     15.29%
+ordinary long                                      96   42   196301    47632   40262     84.53%    7235     20.51%
+ordinary long find                                 24   12    59006    14665   12360     84.28%    2262     20.95%
+ordinary long find_all_into                        24   12    59006    14665   12360     84.28%    2262     20.95%
+ordinary long is_match                             24    6    19283     3637    3182     87.49%     449     16.50%
+ordinary long language de                          16   16    44903    43859   36710     83.70%    7041     81.75%
+ordinary long language en                          16   13    48819     1998    1833     91.74%     138      3.75%
+ordinary long language es                          16    0    32031        0       0      0.00%       0      0.00%
+ordinary long language fr                          16    0    19316        0       0      0.00%       0      0.00%
+ordinary long language it                          16   13    20783     1775    1719     96.85%      56      8.27%
+ordinary long language nl                          16    0    30449        0       0      0.00%       0      0.00%
+ordinary long match_ids_into                       24   12    59006    14665   12360     84.28%    2262     20.95%
+ordinary medium                                    96   16    85851     6867    6253     91.06%     600      7.28%
+ordinary medium find                               24    4    22928     2047    1870     91.35%     173      8.16%
+ordinary medium find_all_into                      24    4    22928     2047    1870     91.35%     173      8.16%
+ordinary medium is_match                           24    4    17067      726     643     88.57%      81      3.77%
+ordinary medium language de                        16   16    16470     6867    6253     91.06%     600     37.97%
+ordinary medium language en                        16    0    14995        0       0      0.00%       0      0.00%
+ordinary medium language es                        16    0    11744        0       0      0.00%       0      0.00%
+ordinary medium language fr                        16    0    13458        0       0      0.00%       0      0.00%
+ordinary medium language it                        16    0    13406        0       0      0.00%       0      0.00%
+ordinary medium language nl                        16    0    15778        0       0      0.00%       0      0.00%
+ordinary medium match_ids_into                     24    4    22928     2047    1870     91.35%     173      8.16%
+ordinary short                                     96   20    26034      701     610     87.02%      83      2.34%
+ordinary short find                                24    5     6572      177     154     87.01%      21      2.34%
+ordinary short find_all_into                       24    5     6572      177     154     87.01%      21      2.34%
+ordinary short is_match                            24    5     6318      170     148     87.06%      20      2.34%
+ordinary short language de                         16   16     4882      693     602     86.87%      83     12.33%
+ordinary short language en                         16    0     3963        0       0      0.00%       0      0.00%
+ordinary short language es                         16    0     3550        0       0      0.00%       0      0.00%
+ordinary short language fr                         16    0     4061        0       0      0.00%       0      0.00%
+ordinary short language it                         16    4     4020        8       8    100.00%       0      0.20%
+ordinary short language nl                         16    0     5558        0       0      0.00%       0      0.00%
+ordinary short match_ids_into                      24    5     6572      177     154     87.01%      21      2.34%
+varheld                                            96   16     6818      550       2      0.36%     149      0.03%
+varheld ascii-compound-2048                         4    0      741        0       0      0.00%       0      0.00%
+varheld ascii-compound-32                           4    0      734        0       0      0.00%       0      0.00%
+varheld ascii-fold-2048                             4    2      169       90       2      2.22%       0      1.18%
+varheld ascii-fold-32                               4    2      102       64       0      0.00%       0      0.00%
+varheld cyrillic-compound-2048                      4    0      723        0       0      0.00%       0      0.00%
+varheld cyrillic-compound-32                        4    0      728        0       0      0.00%       0      0.00%
+varheld cyrillic-fold-2048                          4    2      165       84       0      0.00%       0      0.00%
+varheld cyrillic-fold-32                            4    2      102       66       0      0.00%       0      0.00%
+varheld han-compound-2048                           4    0      721        0       0      0.00%       0      0.00%
+varheld han-compound-32                             4    0      713        0       0      0.00%       0      0.00%
+varheld han-fold-2048                               4    2      166       96       0      0.00%      91      0.00%
+varheld han-fold-32                                 4    2      105       61       0      0.00%      58      0.00%
+varheld mixed-compound-2048                         4    0      717        0       0      0.00%       0      0.00%
+varheld mixed-compound-32                           4    0      679        0       0      0.00%       0      0.00%
+varheld mixed-fold-2048                             4    2      155       48       0      0.00%       0      0.00%
+varheld mixed-fold-32                               4    2       98       41       0      0.00%       0      0.00%
+varied                                             96   16     6791      514       0      0.00%     139      0.00%
+varied ascii-compound-2048                          4    0      724        0       0      0.00%       0      0.00%
+varied ascii-compound-32                            4    0      687        0       0      0.00%       0      0.00%
+varied ascii-fold-2048                              4    2      170       75       0      0.00%       1      0.00%
+varied ascii-fold-32                                4    2      106       68       0      0.00%       0      0.00%
+varied cyrillic-compound-2048                       4    0      694        0       0      0.00%       0      0.00%
+varied cyrillic-compound-32                         4    0      735        0       0      0.00%       0      0.00%
+varied cyrillic-fold-2048                           4    2      174      103       0      0.00%       0      0.00%
+varied cyrillic-fold-32                             4    2      102       65       0      0.00%       0      0.00%
+varied han-compound-2048                            4    0      715        0       0      0.00%       0      0.00%
+varied han-compound-32                              4    0      740        0       0      0.00%       0      0.00%
+varied han-fold-2048                                4    2      167       94       0      0.00%      89      0.00%
+varied han-fold-32                                  4    2       98       53       0      0.00%      49      0.00%
+varied mixed-compound-2048                          4    0      732        0       0      0.00%       0      0.00%
+varied mixed-compound-32                            4    0      708        0       0      0.00%       0      0.00%
+varied mixed-fold-2048                              4    2      153       40       0      0.00%       0      0.00%
+varied mixed-fold-32                                4    2       86       16       0      0.00%       0      0.00%
+variety                                            60   30    67003    27652   23155     83.74%    4474     34.56%
+variety 7200                                       60   30    67003    27652   23155     83.74%    4474     34.56%
+variety 7200 find                                  15    8    20826     8373    7016     83.79%    1350     33.69%
+variety 7200 find_all_into                         15    8    20826     8373    7016     83.79%    1350     33.69%
+variety 7200 is_match                              15    6     6699     2533    2107     83.18%     424     31.45%
+variety 7200 language de                           20   16    28273    26125   21796     83.43%    4312     77.09%
+variety 7200 language en                           20   14    28053     1527    1359     89.00%     162      4.84%
+variety 7200 language fr                           20    0    10677        0       0      0.00%       0      0.00%
+variety 7200 match_ids_into                        15    8    18652     8373    7016     83.79%    1350     37.62%

@@ -1,0 +1,117 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 6b45ebc..a4e5e46 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -123,6 +123,14 @@ impl Compiled {
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
+         if let Some(group) = self.joint_fold() {
++            if matches!(goal, Goal::Witness)
++                && group.presence_only
++                && group.ascii_folded
++                && crate::views::NORMALIZE_NONEMPTY
++                && group.index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN
++            {
++                return self.folded_presence(group, text, scratch);
++            }
+             return self.scan_folded(group, text, scratch, goal);
+         }
+         if matches!(goal, Goal::Witness) {
+@@ -137,6 +145,41 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // Before a non-ASCII normalization key the folded DFA sees all
++    // matches. Unguarded presence has no counts or source offsets to
++    // preserve, so an overlap can repeat a fact without changing its proof.
++    #[inline(never)]
++    fn folded_presence(
++        &self,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++    ) -> ControlFlow<usize, bool> {
++        // Allow up to one maximum pattern width per short lane.
++        let probe = &text[..text.floor_char_boundary(4 * crate::search::MAX_OVERLAP_PATTERN)];
++        let clear = crate::views::folded_parts(probe).map_or(probe, |(prefix, _)| prefix);
++        if !clear.is_empty() {
++            group.index.occurrences(clear, |pattern, span| {
++                for target in &*group.targets[pattern] {
++                    if target.scope != Scope::Raw
++                        || !clear.as_bytes()[span.clone()]
++                            .iter()
++                            .any(u8::is_ascii_uppercase)
++                    {
++                        scratch.ids.notify(self, target.fact, true)?;
++                    }
++                }
++                ControlFlow::Continue(())
++            })?;
++        }
++        if clear.len() == text.len() {
++            return ControlFlow::Continue(true);
++        }
++        let overlap = group.index.max_pattern_len() - 1;
++        let resume = clear.floor_char_boundary(clear.len().saturating_sub(overlap));
++        self.scan_folded(group, &text[resume..], scratch, Goal::Witness)
++    }
++
+     // Scalar folds concatenate replacements. Every raw hit therefore
+     // survives in the transformed input. Verify its bytes and any boundaries
+     // in the source to reject extra hits created by folds and deletions.
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index ac17fce..84ff888 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -844,3 +844,51 @@ fn normalized_first_prefix_respects_crossings_and_original_offsets() {
+         }
+     }
+ }
++
++#[test]
++fn unguarded_folded_witness_reuses_facts_and_rechecks_changed_spelling() {
++    let m = Matcher::builder()
++        .add_expression(1, P::NONE, "red|blue&alpha")
++        .add_expression(2, P::NORMALIZE, "red|blue&omega")
++        .add_expression(3, P::NORMALIZE, "plain|word~stop")
++        .add_expression(4, P::NONE, "plain|word~deny")
++        .add_expression(5, P::NORMALIZE, "dass|ffi&peak")
++        .add_expression(6, P::NONE, "dass|ffi&raw")
++        .build()
++        .unwrap();
++    let group = m.compiled.joint_fold().unwrap();
++    assert!(group.ascii_folded && group.presence_only);
++    for pad in [
++        0, 64, 124, 241, 246, 248, 250, 252, 253, 254, 255, 256, 512, 4096,
++    ] {
++        for (start, middle, suffix, expected) in [
++            ("red", "alpha", "", Some(1)),
++            ("red", "ALPHA", "", None),
++            ("RED", "alpha", "", None),
++            ("red", "Ｏmega", "", Some(2)),
++            ("Ｏmega", "blue", "", Some(2)),
++            ("peak", "daß", "", Some(5)),
++            ("peak", "ﬃ", "", Some(5)),
++            ("raw", "daß", "", None),
++            ("raw", "ﬃ", "", None),
++            ("plain", "", "deny ＳＴＯＰ", None),
++            ("PLAIN", "", "deny", Some(3)),
++            ("plain", "", "stop DENY", Some(4)),
++            ("plain", "ＳＴＯＰ", "deny", None),
++        ] {
++            let text = format!(
++                "{start}{}{middle}{}{suffix}",
++                " ".repeat(pad),
++                " ".repeat(1024)
++            );
++            assert_eq!(
++                m.find_any(&text),
++                expected,
++                "{pad} {start} {middle} {suffix}"
++            );
++            assert_eq!(m.is_match(&text), expected.is_some());
++            assert_eq!(m.match_ids(&text), expected.into_iter().collect::<Vec<_>>());
++            assert_eq!(m.find(&text).map(|hit| hit.id), expected);
++        }
++    }
++}

@@ -1,0 +1,34 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index fdfcab6..f03516a 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -123,7 +123,10 @@ impl Compiled {
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
+         if let Some(group) = self.joint_fold() {
+-            return self.scan_folded(group, text, scratch, goal);
++            if matches!(goal, Goal::Witness) && self.joint_early() {
++                return self.scan_folded::<true>(group, text, scratch, goal);
++            }
++            return self.scan_folded::<false>(group, text, scratch, goal);
+         }
+         if matches!(goal, Goal::Witness) {
+             if text.len() < crate::search::MIN_BLOCK_BYTES
+@@ -141,7 +144,7 @@ impl Compiled {
+     // survives in the transformed input. Verify its bytes and any boundaries
+     // in the source to reject extra hits created by folds and deletions.
+     #[inline(never)]
+-    fn scan_folded(
++    fn scan_folded<const EARLY: bool>(
+         &self,
+         group: &Group,
+         text: &str,
+@@ -151,7 +154,7 @@ impl Compiled {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         // If every rule has a veto, a prefix cannot settle a witness.
+-        let witness = matches!(goal, Goal::Witness) && self.joint_early();
++        let witness = EARLY;
+         // Grow witness windows until a positive rule settles. A possible
+         // veto still requires evidence from the entire document.
+         const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;

@@ -1,0 +1,20 @@
+up core-eval +14.48% +14.03% corpus-dev/en-long-normalize/match_ids_into
+up core-eval +11.01% +11.04% varied/han-compound-2048/is_match
+up core-eval +21.26% +21.27% corpus-dev/en-long-literal-32768/is_match
+up core-eval +15.14% +14.90% corpus-holdout/en-long-literal-32768/is_match
+up core-eval +11.58% +11.81% varied/han-compound-2048/find_all_into
+up core-eval +18.85% +19.01% corpus-dev/en-long-literal-16384/is_match
+up core-eval +13.18% +13.28% varied/cyrillic-compound-32/find_all_into
+
+core-eval                        fix APIs      CPU     wall  low high
+single                           104  416   -5.97%   -5.99%   26    7
+single find                      104  104   -6.04%   -6.20%    7    0
+single find_all_into             104  104   -5.85%   -6.01%    6    2
+single is_match                  104  104   -6.13%   -6.17%    7    4
+single match_ids_into            104  104   -5.83%   -5.60%    6    1
+single suite corpus-dev           21   84   +0.24%   +0.36%    0    3
+single suite corpus-holdout       21   84   +0.38%   +0.39%    1    1
+single suite decisions            10   40   -0.44%   -0.42%    0    0
+single suite mixed-rules           4   16   +0.58%   +1.42%    0    0
+single suite varied               24   96  -11.78%  -12.18%   12    3
+single suite varied-holdout       24   96  -13.57%  -13.51%   13    0

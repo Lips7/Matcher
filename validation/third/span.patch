@@ -1,0 +1,69 @@
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index 10b6e7d..d1c5d1e 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -36,10 +36,12 @@ impl Index {
+ 
+     #[inline]
+     pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
+-        let Some((dfa, Start::Any)) = self.unfiltered_dfa() else {
++        let Some((dfa, start @ (Start::Any | Start::NonAscii))) = self.unfiltered_dfa() else {
+             return self.any_pattern(text);
+         };
+-        let bytes = text.as_bytes();
++        // A vector fallback may leave less than one long block. Preserve
++        // the independent scans after skipping any ASCII-only prefix.
++        let bytes = &text.as_bytes()[start.offset(text)?..];
+         // A witness can come from any lane. Keep this serial probe short
+         // even when earliest-start queries profit from a longer prefix.
+         let end = bytes.len().min(16);
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index a6569aa..3358d69 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -78,12 +78,12 @@ impl Windows {
+         // Split dictionaries can always use scalar windows. A selective
+         // byte search or single-word ID bitmap is only worth replacing
+         // when the vector filter can reject most positions.
+-        let scalar = words.len() > 64
+-            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))));
+         let vector = pairs::backend(words.len());
++        let scalar = words.len() > 64
++            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))))
++            && words.iter().any(|word| word.is_ascii());
+         if (!scalar && vector.is_none())
+             || words.len() > u16::MAX as usize
+-            || !words.iter().any(|word| word.is_ascii())
+             || !words.iter().all(|w| (3..=64).contains(&w.len()))
+         {
+             return None;
+@@ -129,6 +129,17 @@ impl Windows {
+                 len: bytes.len() as u8,
+             });
+         }
++        // If the same UTF-8 lead accounts for half of every anchor,
++        // the independent byte-pair estimate understates collisions.
++        let lead = words[0].as_bytes()[0];
++        if !scalar
++            && !lead.is_ascii()
++            && entries
++                .iter()
++                .all(|e| e.bytes.to_le_bytes().iter().filter(|&&b| b == lead).count() >= 2)
++        {
++            return None;
++        }
+         let pairs = vector.and_then(|backend| pairs::build(&entries, backend));
+         let mut index = Self {
+             pairs,
+@@ -420,6 +431,11 @@ impl Index {
+         let Some((dfa, start)) = self.dense_index() else {
+             return false;
+         };
++        // Leave ASCII prefixes to the DFA, which can skip them and
++        // reject entirely ASCII input without repeating the search.
++        if matches!(start, Start::NonAscii) && text.as_bytes()[..text.len().min(64)].is_ascii() {
++            return false;
++        }
+         if !dfa.filtered() {
+             return !race_lanes;
+         }

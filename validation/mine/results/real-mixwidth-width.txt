@@ -1,0 +1,11 @@
+
+real-mixwidth                    fix APIs      CPU     wall  low high
+single                            45   45   -2.11%   -2.04%    0    0
+single family long                15   15   -2.26%   -2.10%    0    0
+single family medium              15   15   -3.55%   -3.52%    0    0
+single family short               15   15   -0.51%   -0.47%    0    0
+single is_match                   45   45   -2.11%   -2.04%    0    0
+single length dual                 9    9   +1.28%   +1.56%    0    0
+single length mixed               18   18   -2.99%   -2.97%    0    0
+single length reverse              9    9   -1.37%   -1.41%    0    0
+single length split                9    9   -4.42%   -4.31%    0    0

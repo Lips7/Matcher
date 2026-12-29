@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch;T=$s/rethink/third
+cd $T/tree
+. $s/tool-env
+export CARGO_TARGET_DIR=$s/review-target CARGO_BUILD_JOBS=1 RUSTUP_HOME=$T/msrv
+taskset -c 4 cargo +1.91.0 test --locked -p matcher_rs --lib unicode_windows_resume >$T/v2.msrv 2>&1 || { tail -40 $T/v2.msrv;exit 1; }
+tail -10 $T/v2.msrv

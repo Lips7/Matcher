@@ -1,0 +1,9 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+varied/han-compound-2048/batch_is_match	+13.66%	4.35%	0/12	-12.05%	1/12	731.50	818.86	1.01
+varied/cyrillic-compound-2048/batch_find_all	+1.25%	5.04%	5/12	-1.10%	5/12	4905.14	4851.77	1.00
+varied/cyrillic-compound-2048/batch_find	+4.95%	8.50%	4/12	-5.24%	4/12	6556.70	6770.58	1.05
+varied/han-compound-2048/batch_match_ids	+7.62%	2.24%	1/12	-7.86%	1/12	1418.76	1532.01	1.00
+varied/han-compound-2048/batch_find_all	+8.08%	4.35%	3/12	-8.46%	3/12	1496.74	1575.30	1.00
+varied/han-compound-2048/batch_find	+8.16%	3.38%	1/12	-7.55%	1/12	1436.37	1512.46	1.00
+varied/cyrillic-compound-2048/batch_match_ids	-0.65%	4.83%	7/12	+0.62%	7/12	4003.30	3929.21	1.00
+varied/cyrillic-compound-2048/batch_is_match	-1.08%	3.10%	8/12	+1.19%	8/12	2251.87	2285.25	1.00

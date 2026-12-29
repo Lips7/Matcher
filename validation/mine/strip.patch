@@ -1,0 +1,242 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 5ed6248..bcb8696 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -10,7 +10,7 @@ use super::{
+ 
+ pub(crate) const MIN_BLOCK_BYTES: usize = 4096;
+ pub(crate) const MAX_OVERLAP_PATTERN: usize = 64;
+-const BLOCK: usize = 8192;
++const BLOCK: usize = 3584;
+ // Long blocks can sustain more independent loads than a batch with
+ // frequent refills. Share the same 16 KiB hit budget across lanes.
+ const LANES: usize = 6;
+@@ -18,7 +18,7 @@ const SHORT_LANES: usize = 4;
+ // A full expression scan can use a partial block once the view
+ // provides one maximum pattern width per lane.
+ const MIN_EVIDENCE_BYTES: usize = LANES * MAX_OVERLAP_PATTERN;
+-const CAPACITY: usize = 2048 / LANES;
++const CAPACITY: usize = BLOCK.div_ceil(LANES) + MAX_OVERLAP_PATTERN + LANES;
+ const MIN_LANE_BYTES: usize = 64;
+ 
+ // Choose how soon to deliver evidence, without changing which ends are owned.
+@@ -32,44 +32,6 @@ pub(crate) enum IdScan {
+     Buffered,
+ }
+ 
+-// Defer output-chain traversal until the block is known to fit. One
+-// accepting state may produce several IDs, all with the same end.
+-struct LaneHits {
+-    states: [[MaybeUninit<(State, u32)>; CAPACITY]; LANES],
+-    counts: [usize; LANES],
+-}
+-
+-impl LaneHits {
+-    fn empty() -> Self {
+-        Self {
+-            states: [[MaybeUninit::uninit(); CAPACITY]; LANES],
+-            counts: [0; LANES],
+-        }
+-    }
+-
+-    fn record(&mut self, state: State, lane: usize, end: usize) -> bool {
+-        let count = &mut self.counts[lane];
+-        if *count == CAPACITY {
+-            return false;
+-        }
+-        self.states[lane][*count].write((state, end as u32));
+-        *count += 1;
+-        true
+-    }
+-
+-    fn iter(&self) -> impl Iterator<Item = (State, u32)> + '_ {
+-        self.states
+-            .iter()
+-            .zip(self.counts)
+-            .flat_map(|(states, count)| {
+-                states[..count].iter().map(|&hit| {
+-                    // SAFETY: record initializes each slot before incrementing its lane count.
+-                    unsafe { hit.assume_init() }
+-                })
+-            })
+-    }
+-}
+-
+ pub(crate) struct PlainBlocks<'a> {
+     dfa: &'a Dfa,
+     bytes: &'a [u8],
+@@ -359,7 +321,7 @@ impl PlainBlocks<'_> {
+         mut fresh: impl FnMut(usize) -> bool,
+         mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        let mut hits = LaneHits::empty();
++        let mut tape = [[MaybeUninit::<State>::uninit(); CAPACITY]; LANES];
+         // Flush a small prefix once for possible conjunctions. After a miss
+         // amortize overlap across full blocks, just as for exhaustive queries.
+         let mut block = if early && self.bytes.len() >= 2 * MIN_EVIDENCE_BYTES {
+@@ -370,117 +332,77 @@ impl PlainBlocks<'_> {
+         let mut begin: usize = 0;
+         while begin < self.bytes.len() {
+             let end = begin.saturating_add(block).min(self.bytes.len());
+-            if self.scan_block(begin, end, &mut hits) {
+-                let mut previous = 0;
+-                for (state, offset) in hits.iter() {
+-                    // Later visits to this state cannot improve a literal's
+-                    // first span. Counted groups still need every occurrence.
++            let from = begin.saturating_sub(self.overlap);
++            let bytes = &self.bytes[from..end];
++            let (stride, width) = layout::<LANES>(bytes.len(), self.overlap);
++            self.dfa.fill_tape(bytes, stride, width, &mut tape);
++            let mut previous = 0;
++            for (lane, states) in tape.iter().enumerate() {
++                let skip = if lane == 0 {
++                    begin - from
++                } else {
++                    width - stride
++                };
++                let base = self.offset + from + lane * stride + skip;
++                // SAFETY: fill_tape wrote every slot up to width.
++                let states = unsafe { states[skip..width].assume_init_ref() };
++                let mut emit = |state, i| {
+                     if LITERALS && previous == state {
+-                        continue;
++                        return ControlFlow::Continue(());
+                     }
+                     previous = state;
+-                    let end = self.offset + begin + offset as usize;
+                     for id in self.dfa.outputs(state) {
+                         if !fresh(id) {
+                             break;
+                         }
+-                        on_hit(id, end)?;
++                        on_hit(id, base + i + 1)?;
++                    }
++                    ControlFlow::Continue(())
++                };
++                let (blocks, tail) = states.as_chunks::<8>();
++                for (i, row) in blocks.iter().enumerate() {
++                    let mut mask = 0u32;
++                    for (j, &state) in row.iter().enumerate() {
++                        mask |= u32::from(self.dfa.is_match(state)) << j;
++                    }
++                    while mask != 0 {
++                        let j = mask.trailing_zeros() as usize;
++                        mask &= mask - 1;
++                        emit(row[j], i * 8 + j)?;
+                     }
+                 }
+-            } else {
+-                if LITERALS && end - begin >= MIN_LANE_BYTES {
+-                    return self.replay_literals(begin, |id, end| {
+-                        if fresh(id) {
+-                            on_hit(id, end)?;
+-                        }
+-                        ControlFlow::Continue(())
+-                    });
++                for (j, &state) in tail.iter().enumerate() {
++                    if self.dfa.is_match(state) {
++                        emit(state, blocks.len() * 8 + j)?;
++                    }
+                 }
+-                // A tiny tail or a counted rule needs ordinary ordered replay.
+-                let from = begin.saturating_sub(self.overlap);
+-                let base = self.offset + from;
+-                self.dfa.occurrences(
+-                    &self.bytes[from..],
+-                    0,
+-                    |_| true,
+-                    |id, span| {
+-                        if from + span.end > begin && fresh(id) {
+-                            on_hit(id, base + span.end)?;
+-                        }
+-                        ControlFlow::Continue(())
+-                    },
+-                )?;
+-                break;
+             }
+             begin = end;
+             block = BLOCK;
+         }
+         ControlFlow::Continue(())
+     }
++}
+ 
+-    // A full lane signals dense output. Replay in end order and report
+-    // each literal at most once across the remaining blocks.
++impl Dfa {
+     #[inline(never)]
+-    fn replay_literals<B>(
++    fn fill_tape(
+         &self,
+-        begin: usize,
+-        mut hit: impl FnMut(usize, usize) -> ControlFlow<B>,
+-    ) -> ControlFlow<B> {
+-        let mut seen = vec![0u64; self.dfa.patterns_len().div_ceil(64)];
+-        let mut state = 0;
+-        for &byte in &self.bytes[begin.saturating_sub(self.overlap)..begin] {
+-            state = self.dfa.next_state(state, byte);
+-        }
+-        let mut previous = 0;
+-        for (i, &byte) in self.bytes[begin..].iter().enumerate() {
+-            state = self.dfa.next_state(state, byte);
+-            if self.dfa.is_match(state) && state != previous {
+-                previous = state;
+-                for id in self.dfa.outputs(state) {
+-                    let bit = 1u64 << (id % 64);
+-                    let word = &mut seen[id / 64];
+-                    // The suffix chain after this ID is fixed. An earlier
+-                    // visit therefore covered all remaining outputs too.
+-                    if *word & bit != 0 {
+-                        break;
+-                    }
+-                    *word |= bit;
+-                    hit(id, self.offset + begin + i + 1)?;
+-                }
++        bytes: &[u8],
++        stride: usize,
++        width: usize,
++        tape: &mut [[MaybeUninit<State>; CAPACITY]; LANES],
++    ) {
++        let lanes: [&[u8]; LANES] = std::array::from_fn(|i| &bytes[i * stride..][..width]);
++        let mut cursors = [self.cursor(); LANES];
++        assert!(width <= CAPACITY);
++        for step in 0..width {
++            for i in 0..LANES {
++                tape[i][step].write(cursors[i].advance(lanes[i][step]));
+             }
+         }
+-        ControlFlow::Continue(())
+     }
+ 
+-    fn scan_block(&self, begin: usize, end: usize, hits: &mut LaneHits) -> bool {
+-        // A prefix filter can leave a tiny suffix. Use the ordered
+-        // iterator from here without repeating the prefix search.
+-        if end - begin < MIN_LANE_BYTES {
+-            return false;
+-        }
+-        let start = begin.saturating_sub(self.overlap);
+-        hits.counts.fill(0);
+-        let bytes = &self.bytes[start..end];
+-        let (stride, width) = layout::<LANES>(bytes.len(), self.overlap);
+-        scan_lanes::<LANES, _, _>(self.dfa, bytes, self.overlap, |states, step| {
+-            for (lane, state) in states.iter().copied().enumerate() {
+-                // Only lane zero owns its prefix. Exclude bytes from the
+-                // previous block as well, including when the stride is zero.
+-                if !self.dfa.is_match(state) || (lane != 0 && step < width - stride) {
+-                    continue;
+-                }
+-                let pos = start + lane * stride + step + 1;
+-                if pos > begin && !hits.record(state, lane, pos - begin) {
+-                    return ControlFlow::Break(());
+-                }
+-            }
+-            ControlFlow::Continue(())
+-        })
+-        .is_continue()
+-    }
+-}
+-
+-impl Dfa {
+     fn race<const N: usize>(&self, bytes: &[u8], checked: usize) -> Option<(State, usize)> {
+         let overlap = self.max_pattern_len() - 1;
+         let offset = checked.saturating_sub(overlap);

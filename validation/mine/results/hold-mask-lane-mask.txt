@@ -1,0 +1,37 @@
+up hold-mask +23.04% +19.37% external/pt-medium-large/match_ids_into
+up hold-mask +10.62% +10.67% external/ro-medium-norm/match_ids_into
+up hold-mask +28.09% +28.18% external/ro-medium-large/match_ids_into
+up hold-mask +11.89% +11.91% external/pt-long-mixed/match_ids_into
+up hold-mask +11.75% +14.66% external/pt-long-mixed/find_all_into
+up hold-mask +17.96% +18.02% external/ro-long-norm/match_ids_into
+up hold-mask +19.27% +19.35% external/pt-long-large/match_ids_into
+up hold-mask +27.66% +27.63% external/sv-long-norm/find_all_into
+up hold-mask +22.08% +22.92% external/sv-long-large/find_all_into
+up hold-mask +6.06% +6.01% external/ro-medium-mixed/match_ids_into
+up hold-mask +11.98% +12.09% external/ro-long-large/find_all_into
+up hold-mask +15.04% +15.25% external/sv-medium-large/find_all_into
+up hold-mask +24.89% +25.07% external/ro-medium-large/find_all_into
+up hold-mask +9.35% +11.13% external/sv-long-mixed/find_all_into
+up hold-mask +11.83% +11.88% external/ro-long-mixed/match_ids_into
+up hold-mask +20.85% +21.05% external/sv-medium-large/match_ids_into
+up hold-mask +21.00% +21.09% external/ro-long-large/match_ids_into
+up hold-mask +14.69% +14.67% external/pt-long-norm/find_all_into
+up hold-mask +19.92% +20.08% external/sv-long-large/match_ids_into
+up hold-mask +11.96% +12.17% external/ro-long-mixed/find_all_into
+up hold-mask +31.49% +30.92% external/pt-medium-large/find_all_into
+up hold-mask +9.17% +9.13% external/ro-medium-mixed/find_all_into
+up hold-mask +17.95% +18.04% external/sv-long-norm/match_ids_into
+up hold-mask +9.54% +9.54% external/ro-medium-norm/find_all_into
+up hold-mask +16.39% +16.24% external/pt-long-large/find_all_into
+up hold-mask +9.24% +9.40% external/sv-long-mixed/match_ids_into
+
+hold-mask                        fix APIs      CPU     wall  low high
+single                            27   54   +8.90%   +8.94%    0   26
+single family large                9   18  +13.63%  +13.47%    0   12
+single family mixed                9   18   +5.55%   +5.81%    0    8
+single family norm                 9   18   +7.67%   +7.70%    0    6
+single find_all_into              27   27   +9.09%   +9.26%    0   13
+single length long                 9   18  +15.22%  +15.61%    0   16
+single length medium               9   18  +12.02%  +11.81%    0   10
+single length short                9   18   +0.05%   +0.03%    0    0
+single match_ids_into             27   27   +8.70%   +8.63%    0   13

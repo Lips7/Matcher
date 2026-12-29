@@ -1,0 +1,11 @@
+up core-width +4.90% +5.06% varied-holdout/mixed-compound-32/is_match
+
+core-width                       fix APIs      CPU     wall  low high
+single                           104  104   -0.68%   -0.67%    5    1
+single is_match                  104  104   -0.68%   -0.67%    5    1
+single suite corpus-dev           21   21   -0.95%   -0.99%    0    0
+single suite corpus-holdout       21   21   +1.56%   +1.71%    0    0
+single suite decisions            10   10   -0.74%   -0.93%    0    0
+single suite mixed-rules           4    4   -0.47%   -0.33%    0    0
+single suite varied               24   24   -2.21%   -2.30%    3    0
+single suite varied-holdout       24   24   -0.84%   -0.77%    2    1

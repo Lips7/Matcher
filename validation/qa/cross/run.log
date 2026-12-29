@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD da6c080)
+HEAD is now at da6c080 Allow selective SIMD anchors on non-ASCII dictionaries and preserve cheap ASCII rejection
+[2026-12-29T05:32:48Z] arm SHA=da6c0804611ee5beab801d9a218ab63311d656db
+passed=50 failed=0 ignored=0
+[2026-12-29T05:33:27Z] wasm-simd SHA=da6c0804611ee5beab801d9a218ab63311d656db RUSTFLAGS=-C target-feature=+simd128
+passed=240 failed=0 ignored=1
+[2026-12-29T05:34:07Z] wasm-scalar SHA=da6c0804611ee5beab801d9a218ab63311d656db RUSTFLAGS=-C target-feature=-simd128
+passed=240 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for da6c0804611ee5beab801d9a218ab63311d656db; logs: /workspace/scratch/research/meter/logs/da6c080

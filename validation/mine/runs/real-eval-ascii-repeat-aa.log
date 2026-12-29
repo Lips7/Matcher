@@ -1,0 +1,17 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/ja-ascii-short/find	-2.17%	1.83%	9/12	+2.17%	9/12	15.53	15.39	1.00
+external/ru-ascii-short/match_ids_into	+0.06%	3.21%	6/12	-0.07%	6/12	15.80	16.03	1.00
+external/ja-ascii-short/find_all_into	+2.58%	3.56%	4/12	-2.60%	4/12	15.41	15.71	1.00
+external/ja-ascii-short/is_match	-1.00%	1.64%	7/12	+1.13%	7/12	14.46	14.34	1.00
+external/ru-ascii-short/find_all_into	+0.10%	1.28%	6/12	-0.09%	6/12	15.13	15.02	1.00
+external/ru-ascii-long/find	-0.45%	1.64%	6/12	+0.44%	6/12	63.81	63.91	1.00
+external/ru-ascii-long/find_all_into	+1.27%	1.74%	5/12	-1.19%	5/12	64.41	64.58	1.00
+external/zh-ascii-short/find	+2.04%	38.84%	5/12	-1.97%	5/12	14.44	14.79	1.00
+external/zh-ascii-short/match_ids_into	-0.38%	1.53%	8/12	+0.27%	7/12	15.22	15.23	1.00
+external/zh-ascii-short/find_all_into	-0.62%	0.84%	8/12	+0.79%	8/12	14.73	14.67	1.00
+external/ru-ascii-short/find	+0.55%	1.36%	5/12	-0.84%	5/12	14.45	14.46	1.01
+external/zh-ascii-short/is_match	+2.71%	4.11%	4/12	-2.58%	4/12	14.58	14.76	1.00
+external/ja-ascii-short/match_ids_into	+1.87%	2.69%	4/12	-1.77%	4/12	15.30	15.72	1.00
+external/ru-ascii-short/is_match	-0.31%	1.40%	6/12	+0.40%	6/12	14.55	14.47	1.00
+external/ru-ascii-long/is_match	+0.10%	1.21%	6/12	+0.03%	6/12	104.62	104.46	1.00
+external/ru-ascii-long/match_ids_into	-1.87%	2.13%	9/12	+1.97%	9/12	65.25	63.48	1.00

@@ -1,0 +1,34 @@
+real-batch v3 A/A p90 drift 4.06% CPU, 4.20% wall
+Group                Cases APIs    CPU       wall     low high
+control               72 288   +0.02%   +0.19%   2   3
+all                   72 288  -23.03%  -23.65% 143  10
+CJK                   27 108  -29.97%  -30.19%  59   3
+ar                     9  36  -29.15%  -30.64%  28   1
+batch_find            72  72  -28.11%  -29.28%  34   2
+batch_find_all        72  72  -23.99%  -24.48%  39   3
+batch_is_match        72  72  -16.97%  -17.62%  31   2
+batch_match_ids       72  72  -22.65%  -22.77%  39   3
+common                24  96  -18.27%  -18.41%  43   6
+el                     9  36  -25.39%  -26.29%  21   1
+he                     9  36   +0.64%   +0.27%   1   2
+hi                     9  36   +1.00%   +0.68%   3   3
+ja                     9  36  -21.79%  -22.00%  23   0
+ko                     9  36  -31.72%  -31.52%  16   3
+long                  24  96  -34.73%  -35.78%  60   0
+medium                24  96  -19.04%  -19.39%  47   3
+mid                   24  96  -26.36%  -27.38%  56   1
+rare                  24  96  -24.25%  -24.88%  44   3
+ru                     9  36  -33.25%  -34.23%  31   0
+short                 24  96  -13.71%  -14.02%  36   7
+zh                     9  36  -35.70%  -36.30%  20   0
+Largest increases, absolute CPU ns per unit in log
+external/zh-rare-short/batch_find                  +52.78% 0
+external/hi-common-short/batch_match_ids           +21.61% 1
+external/he-common-short/batch_find_all            +19.74% 1
+external/he-common-short/batch_match_ids           +18.42% 1
+external/hi-common-short/batch_find_all            +15.12% 1
+external/hi-rare-long/batch_find                   +13.18% 0
+external/el-common-short/batch_match_ids           +12.94% 1
+external/ko-rare-medium/batch_find_all             +10.68% 1
+external/ko-rare-short/batch_is_match               +9.45% 1
+external/ar-rare-medium/batch_is_match              +8.14% 1

@@ -1,0 +1,27 @@
+up real-eval-ascii-probe-repeat +1.58% +1.70% external/ru-ascii-long/batch_find_any
+up real-eval-ascii-probe-repeat +6.26% +6.34% external/zh-ascii-long/batch_find_all
+up real-eval-ascii-probe-repeat +3.39% +3.41% external/ru-ascii-long/batch_match_ids
+up real-eval-ascii-probe-repeat +4.63% +4.67% external/zh-ascii-long/batch_is_match
+up real-eval-ascii-probe-repeat +4.42% +4.47% external/zh-ascii-long/batch_match_ids
+up real-eval-ascii-probe-repeat +17.40% +17.54% external/zh-ascii-short/batch_is_match
+up real-eval-ascii-probe-repeat +10.99% +11.10% external/ru-ascii-short/batch_match_ids
+up real-eval-ascii-probe-repeat +13.41% +13.42% external/ja-ascii-short/batch_match_ids
+up real-eval-ascii-probe-repeat +13.32% +13.45% external/ja-ascii-short/batch_find_any
+up real-eval-ascii-probe-repeat +7.95% +8.12% external/zh-ascii-short/batch_find
+up real-eval-ascii-probe-repeat +8.93% +8.88% external/ru-ascii-short/batch_find
+up real-eval-ascii-probe-repeat +15.41% +15.59% external/ja-ascii-short/batch_is_match
+up real-eval-ascii-probe-repeat +13.11% +13.47% external/ru-ascii-short/batch_find_any
+up real-eval-ascii-probe-repeat +13.35% +13.14% external/ja-ascii-short/batch_find_all
+up real-eval-ascii-probe-repeat +9.10% +8.88% external/ja-ascii-short/batch_find
+up real-eval-ascii-probe-repeat +16.23% +16.38% external/ru-ascii-short/batch_is_match
+
+real-eval-ascii-probe-repeat     fix APIs      CPU     wall  low high
+batch                              5   25   +6.25%   +6.33%    0   16
+batch batch_find                   5    5   +5.03%   +4.97%    0    3
+batch batch_find_all               5    5   +3.85%   +3.86%    0    2
+batch batch_find_any               5    5   +5.12%   +5.28%    0    3
+batch batch_is_match               5    5  +10.99%  +11.29%    0    4
+batch batch_match_ids              5    5   +6.38%   +6.40%    0    4
+batch family long                  2   10   +2.63%   +2.75%    0    5
+batch family short                 3   15   +8.73%   +8.79%    0   11
+batch length ascii                 5   25   +6.25%   +6.33%    0   16

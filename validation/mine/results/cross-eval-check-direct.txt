@@ -1,0 +1,10 @@
+up cross-eval-check +12.65% +12.89% external/sv-long-tail-veto/is_match
+
+cross-eval-check                 fix APIs      CPU     wall  low high
+single                             8   16   -7.78%   -8.09%    6    1
+single family mid-positive         3    6   -1.71%   -3.63%    0    0
+single family mid-veto             3    6  -22.11%  -22.03%    6    0
+single family tail-veto            2    4   +7.98%   +9.56%    0    1
+single find_any                    8    8   -7.21%   -6.68%    3    0
+single is_match                    8    8   -8.34%   -9.47%    3    1
+single length long                 8   16   -7.78%   -8.09%    6    1

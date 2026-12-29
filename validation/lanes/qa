@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; E=$s/rethink/lanes
+. "$s/tool-env"
+export CARGO_TARGET_DIR=$s/opt-target CARGO_BUILD_JOBS=1 PYTHONDONTWRITEBYTECODE=1
+cd "$E/tree"
+taskset -pc 2 $$ >/dev/null
+label=$1
+cargo fmt -p matcher_rs -- --check
+git diff --check
+cargo test --locked -p matcher_rs --lib > "$E/$label-unit.log" 2>&1
+cargo test --locked -p matcher_rs --test test_transformed_reference -- --include-ignored > "$E/$label-oracle.log" 2>&1
+cargo clippy --locked -p matcher_rs --all-targets -- -D warnings > "$E/$label-clippy.log" 2>&1

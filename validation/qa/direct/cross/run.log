@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD e5f9782)
+HEAD is now at e5f9782 Bypass general start selection for unrestricted DFA witnesses
+[2026-12-29T05:40:12Z] arm SHA=e5f97829404ed8042921be9eeb6d951ff307532a
+passed=51 failed=0 ignored=0
+[2026-12-29T05:40:54Z] wasm-simd SHA=e5f97829404ed8042921be9eeb6d951ff307532a RUSTFLAGS=-C target-feature=+simd128
+passed=241 failed=0 ignored=1
+[2026-12-29T05:41:32Z] wasm-scalar SHA=e5f97829404ed8042921be9eeb6d951ff307532a RUSTFLAGS=-C target-feature=-simd128
+passed=241 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for e5f97829404ed8042921be9eeb6d951ff307532a; logs: /workspace/scratch/research/meter/logs/e5f9782

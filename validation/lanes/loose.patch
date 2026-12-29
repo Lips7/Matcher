@@ -1,0 +1,69 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 6b45ebc..e7d8fdb 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -180,7 +180,7 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
+-            let found = group.index.evidence(&view.text, witness, |pattern, span| {
++            let hit = |pattern: usize, span: Range<usize>| {
+                 let source = view.original(span.clone());
+                 // Defer the last source scalar of each window until the
+                 // right neighbor is available. Count every expansion once.
+@@ -222,7 +222,12 @@ impl Compiled {
+                     }
+                 }
+                 ControlFlow::Continue(())
+-            });
++            };
++            let found = if witness {
++                group.index.unordered_hits(&view.text, hit)
++            } else {
++                group.index.group_hits(&view.text, hit)
++            };
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 5ed6248..5895097 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -215,6 +215,16 @@ impl Index {
+         {
+             return blocks.visit_ids(delivery == IdScan::Progressive, hit);
+         }
++        self.unordered_hits(text, |id, _| hit(id))
++    }
++
++    // Witnesses can use spans for spelling and boundary checks without
++    // ordering independent lanes. Counts still require unique end ownership.
++    pub(crate) fn unordered_hits<B>(
++        &self,
++        text: &str,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
+         if let Some((dfa, start)) = self.dense_index() {
+             let Some(start) = start.offset(text) else {
+                 return ControlFlow::Continue(());
+@@ -228,16 +238,17 @@ impl Index {
+                     for (lane, &state) in states.iter().enumerate() {
+                         if dfa.is_match(state) && (lane == 0 || step >= width - stride) {
+                             for id in dfa.outputs(state) {
+-                                hit(id)?;
++                                let end = start + lane * stride + step + 1;
++                                hit(id, end - dfa.pattern_len(id)..end)?;
+                             }
+                         }
+                     }
+                     ControlFlow::Continue(())
+                 });
+             }
+-            return dfa.occurrences(bytes, 0, |_| true, |id, _| hit(id));
++            return dfa.occurrences(text.as_bytes(), start, |_| true, hit);
+         }
+-        self.occurrences(text, |id, _| hit(id))
++        self.occurrences(text, hit)
+     }
+ 
+     pub(crate) fn group_hits<B>(

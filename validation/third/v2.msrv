@@ -1,0 +1,15 @@
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling memchr v2.8.4
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/rethink/third/tree/matcher_rs)
+   Compiling itoa v1.0.19
+   Compiling aho-corasick v1.1.5
+    Finished `test` profile [unoptimized] target(s) in 22.50s
+     Running unittests src/lib.rs (/workspace/scratch/review-target/debug/deps/matcher_rs-c7e4ca6051f67d27)
+
+running 1 test
+test search::window::tests::unicode_windows_resume_after_an_interior_anchor ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 238 filtered out; finished in 0.02s
+

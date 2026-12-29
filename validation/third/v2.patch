@@ -1,0 +1,67 @@
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index 10b6e7d..d1c5d1e 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -36,10 +36,12 @@ impl Index {
+ 
+     #[inline]
+     pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
+-        let Some((dfa, Start::Any)) = self.unfiltered_dfa() else {
++        let Some((dfa, start @ (Start::Any | Start::NonAscii))) = self.unfiltered_dfa() else {
+             return self.any_pattern(text);
+         };
+-        let bytes = text.as_bytes();
++        // A vector fallback may leave less than one long block. Preserve
++        // the independent scans after skipping any ASCII-only prefix.
++        let bytes = &text.as_bytes()[start.offset(text)?..];
+         // A witness can come from any lane. Keep this serial probe short
+         // even when earliest-start queries profit from a longer prefix.
+         let end = bytes.len().min(16);
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index a6569aa..46edcb8 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -78,16 +78,28 @@ impl Windows {
+         // Split dictionaries can always use scalar windows. A selective
+         // byte search or single-word ID bitmap is only worth replacing
+         // when the vector filter can reject most positions.
+-        let scalar = words.len() > 64
+-            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))));
+         let vector = pairs::backend(words.len());
++        let scalar = words.len() > 64
++            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))))
++            && words.iter().any(|word| word.is_ascii());
+         if (!scalar && vector.is_none())
+             || words.len() > u16::MAX as usize
+-            || !words.iter().any(|word| word.is_ascii())
+             || !words.iter().all(|w| (3..=64).contains(&w.len()))
+         {
+             return None;
+         }
++        // A shared UTF-8 lead can consume half of a four-byte anchor.
++        // Limit the number of words per table row in that case.
++        if !scalar
++            && let Some(backend) = vector
++            && words.len() > backend.rows()
++            && !words[0].as_bytes()[0].is_ascii()
++            && words
++                .iter()
++                .all(|word| word.as_bytes()[0] == words[0].as_bytes()[0])
++        {
++            return None;
++        }
+         let mut freq = vec![0u32; ROWS];
+         for word in words {
+             for x in word.as_bytes().windows(4).map(load) {
+@@ -420,6 +432,11 @@ impl Index {
+         let Some((dfa, start)) = self.dense_index() else {
+             return false;
+         };
++        // Leave ASCII prefixes to the DFA, which can skip them and
++        // reject entirely ASCII input without repeating the search.
++        if matches!(start, Start::NonAscii) && text.as_bytes().first().is_none_or(u8::is_ascii) {
++            return false;
++        }
+         if !dfa.filtered() {
+             return !race_lanes;
+         }

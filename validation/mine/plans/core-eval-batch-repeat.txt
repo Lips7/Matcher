@@ -1,0 +1,16 @@
+batch/normalize-ascii-long-512/batch_is_match
+corpus-dev/zh-short-mixed/batch_find_all
+decisions/covered/batch_match_ids
+decisions/covered/batch_is_match
+decisions/covered/batch_find_all
+corpus-dev/zh-short-mixed/batch_find
+corpus-dev/zh-short-mixed/batch_is_match
+varied/han-compound-2048/batch_match_ids
+batch/normalize-ascii-long-512/batch_find
+corpus-dev/zh-short-mixed/batch_match_ids
+decisions/covered/batch_find
+batch/normalize-ascii-long-512/batch_find_all
+varied/han-compound-2048/batch_find_all
+batch/normalize-ascii-long-512/batch_match_ids
+varied/han-compound-2048/batch_find
+varied/han-compound-2048/batch_is_match

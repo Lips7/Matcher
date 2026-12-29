@@ -1,0 +1,7 @@
+cell	cpu_delta	wall_delta	direction	cpu0_ns	cpu1_ns	wall0_ns	wall1_ns
+external/sv-long-mid-positive/find_any	+16.18%	+35.95%	0	9005.42	10564.91	16727.60	21502.63
+external/sv-long-mid-positive/is_match	+11.43%	+28.11%	0	9893.50	10772.58	17886.41	19397.41
+external/pt-long-mid-positive/is_match	-2.08%	-27.26%	0	7686.25	7544.10	14158.28	11305.11
+external/ro-long-mid-positive/is_match	-3.52%	-17.62%	0	10962.52	10441.73	20448.71	18844.44
+external/ro-long-mid-positive/find_any	-4.60%	-19.50%	0	10731.74	10288.23	19844.92	19514.28
+external/pt-long-mid-positive/find_any	-8.45%	+15.83%	0	5380.79	4911.86	9860.96	9419.88

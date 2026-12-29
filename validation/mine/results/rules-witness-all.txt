@@ -1,0 +1,11 @@
+
+rules-witness                    fix APIs      CPU     wall  low high
+single                            72   72   -4.10%   -4.13%    5    0
+single family choices             18   18   -0.12%   -0.14%    0    0
+single family exceptions          18   18  -16.44%  -16.50%    5    0
+single family localized           18   18   +1.20%   +1.19%    0    0
+single family topics              18   18   +0.15%   +0.12%    0    0
+single is_match                   72   72   -4.10%   -4.13%    5    0
+single length long                24   24  -11.84%  -11.88%    5    0
+single length medium              24   24   -1.33%   -1.36%    0    0
+single length short               24   24   +1.39%   +1.38%    0    0

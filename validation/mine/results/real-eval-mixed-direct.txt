@@ -1,0 +1,16 @@
+up real-eval-mixed +26.07% +38.68% external/ru-split-long/is_match
+up real-eval-mixed +22.67% +23.07% external/ru-reverse-short/is_match
+
+real-eval-mixed                  fix APIs      CPU     wall  low high
+single                            45  180  -16.57%  -16.99%   69    2
+single family long                15   60  -16.05%  -16.87%   20    1
+single family medium              15   60  -16.06%  -16.34%   25    0
+single family short               15   60  -17.59%  -17.76%   24    1
+single find                       45   45  -14.45%  -14.58%   17    0
+single find_all_into              45   45  -17.68%  -18.05%   19    0
+single is_match                   45   45  -16.31%  -16.59%   15    2
+single length dual                 9   36   -0.81%   -0.87%    0    0
+single length mixed               18   72  -36.70%  -37.60%   68    0
+single length reverse              9   36   +0.78%   +1.12%    1    1
+single length split                9   36   +0.93%   +0.97%    0    1
+single match_ids_into             45   45  -17.78%  -18.70%   18    0

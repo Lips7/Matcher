@@ -1,0 +1,95 @@
+up rules-mask +23.34% +23.36% external/it-long-topics/match_ids_into
+up rules-mask +12.88% +13.11% external/en-medium-topics/match_ids_into
+up rules-mask +36.57% +36.71% external/es-long-exceptions/find_all_into
+up rules-mask +11.36% +11.44% external/nl-medium-choices/find_all_into
+up rules-mask +25.95% +25.99% external/it-long-exceptions/match_ids_into
+up rules-mask +13.95% +13.95% external/en-medium-localized/find_all_into
+up rules-mask +29.28% +29.63% external/nl-long-choices/match_ids_into
+up rules-mask +5.76% +5.77% external/de-long-choices/match_ids_into
+up rules-mask +12.80% +12.92% external/it-long-choices/find_all_into
+up rules-mask +16.87% +16.92% external/it-medium-localized/find_all_into
+up rules-mask +16.24% +16.45% external/it-medium-localized/match_ids_into
+up rules-mask +31.22% +31.13% external/it-long-topics/find_all_into
+up rules-mask +6.86% +6.89% external/de-long-exceptions/find_all_into
+up rules-mask +8.98% +9.13% external/en-medium-choices/match_ids_into
+up rules-mask +12.25% +12.15% external/de-long-localized/match_ids_into
+up rules-mask +24.68% +24.67% external/es-long-choices/find_all_into
+up rules-mask +14.22% +14.40% external/nl-medium-topics/find_all_into
+up rules-mask +32.27% +32.37% external/nl-long-exceptions/match_ids_into
+up rules-mask +24.08% +24.21% external/es-medium-localized/match_ids_into
+up rules-mask +30.17% +30.25% external/nl-long-exceptions/find_all_into
+up rules-mask +32.66% +32.73% external/en-long-topics/match_ids_into
+up rules-mask +9.37% +7.64% external/it-medium-choices/find_all_into
+up rules-mask +28.45% +28.60% external/fr-long-topics/find_all_into
+up rules-mask +32.66% +32.80% external/fr-long-localized/find_all_into
+up rules-mask +6.61% +6.62% external/en-medium-choices/find_all_into
+up rules-mask +8.35% +8.32% external/nl-medium-topics/match_ids_into
+up rules-mask +17.59% +17.63% external/es-medium-topics/find_all_into
+up rules-mask +17.34% +17.44% external/fr-medium-topics/find_all_into
+up rules-mask +7.12% +7.23% external/nl-medium-choices/match_ids_into
+up rules-mask +8.65% +8.73% external/nl-medium-localized/find_all_into
+up rules-mask +13.68% +13.90% external/es-medium-choices/match_ids_into
+up rules-mask +12.28% +12.29% external/fr-medium-localized/match_ids_into
+up rules-mask +24.41% +27.16% external/en-long-localized/find_all_into
+up rules-mask +8.67% +8.48% external/de-long-topics/match_ids_into
+up rules-mask +6.14% +5.89% external/de-medium-topics/match_ids_into
+up rules-mask +20.66% +20.72% external/es-long-exceptions/match_ids_into
+up rules-mask +13.57% +13.23% external/fr-medium-localized/find_all_into
+up rules-mask +23.45% +23.98% external/it-long-localized/find_all_into
+up rules-mask +29.20% +29.46% external/nl-long-localized/match_ids_into
+up rules-mask +10.19% +10.63% external/it-medium-topics/find_all_into
+up rules-mask +15.76% +15.91% external/fr-long-choices/match_ids_into
+up rules-mask +23.39% +23.84% external/nl-long-localized/find_all_into
+up rules-mask +11.63% +11.72% external/en-medium-exceptions/match_ids_into
+up rules-mask +27.98% +27.55% external/es-long-topics/match_ids_into
+up rules-mask +10.51% +10.50% external/it-medium-exceptions/find_all_into
+up rules-mask +10.95% +11.02% external/it-medium-topics/match_ids_into
+up rules-mask +17.62% +18.53% external/fr-long-exceptions/match_ids_into
+up rules-mask +7.92% +7.55% external/de-long-topics/find_all_into
+up rules-mask +9.77% +10.04% external/fr-medium-choices/find_all_into
+up rules-mask +15.41% +15.49% external/en-long-exceptions/match_ids_into
+up rules-mask +16.07% +16.12% external/es-medium-topics/match_ids_into
+up rules-mask +16.31% +16.43% external/it-long-choices/match_ids_into
+up rules-mask +16.32% +16.72% external/es-medium-exceptions/find_all_into
+up rules-mask +13.51% +13.62% external/en-long-exceptions/find_all_into
+up rules-mask +4.53% +4.69% external/fr-medium-choices/match_ids_into
+up rules-mask +6.35% +6.49% external/it-medium-choices/match_ids_into
+up rules-mask +3.48% +3.86% external/de-medium-localized/match_ids_into
+up rules-mask +20.11% +19.95% external/en-long-topics/find_all_into
+up rules-mask +10.38% +10.18% external/fr-medium-exceptions/find_all_into
+up rules-mask +9.46% +9.54% external/en-medium-exceptions/find_all_into
+up rules-mask +14.27% +14.50% external/de-long-localized/find_all_into
+up rules-mask +18.43% +18.21% external/es-medium-exceptions/match_ids_into
+up rules-mask +26.11% +26.39% external/es-long-localized/match_ids_into
+up rules-mask +20.77% +21.02% external/fr-long-localized/match_ids_into
+up rules-mask +20.56% +20.82% external/it-long-exceptions/find_all_into
+up rules-mask +7.76% +7.77% external/it-medium-exceptions/match_ids_into
+up rules-mask +9.60% +9.81% external/en-long-choices/match_ids_into
+up rules-mask +10.48% +10.67% external/en-medium-topics/find_all_into
+up rules-mask +15.18% +15.14% external/fr-long-exceptions/find_all_into
+up rules-mask +7.11% +7.20% external/en-medium-localized/match_ids_into
+up rules-mask +30.20% +30.47% external/es-long-topics/find_all_into
+up rules-mask +8.48% +8.52% external/fr-medium-exceptions/match_ids_into
+up rules-mask +22.03% +22.14% external/it-long-localized/match_ids_into
+up rules-mask +19.03% +16.70% external/es-long-choices/match_ids_into
+up rules-mask +23.46% +23.92% external/es-medium-localized/find_all_into
+up rules-mask +19.60% +17.59% external/en-long-localized/match_ids_into
+up rules-mask +29.20% +29.49% external/nl-long-topics/find_all_into
+up rules-mask +29.70% +29.73% external/es-long-localized/find_all_into
+up rules-mask +29.46% +26.89% external/nl-long-topics/match_ids_into
+up rules-mask +15.49% +15.70% external/fr-medium-topics/match_ids_into
+up rules-mask +10.72% +10.90% external/en-long-choices/find_all_into
+up rules-mask +10.45% +10.93% external/es-medium-choices/find_all_into
+up rules-mask +14.35% +14.39% external/fr-long-choices/find_all_into
+up rules-mask +21.84% +22.03% external/fr-long-topics/match_ids_into
+
+rules-mask                       fix APIs      CPU     wall  low high
+single                            48   96  +15.00%  +15.03%    0   84
+single family choices             12   24  +10.77%  +10.51%    0   20
+single family exceptions          12   24  +14.05%  +14.34%    0   19
+single family localized           12   24  +17.59%  +17.75%    0   22
+single family topics              12   24  +17.75%  +17.68%    0   23
+single find_all_into              48   48  +15.20%  +15.21%    0   41
+single length long                24   48  +20.16%  +20.17%    0   45
+single length medium              24   48  +10.07%  +10.12%    0   39
+single match_ids_into             48   48  +14.80%  +14.85%    0   43

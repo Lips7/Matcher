@@ -1,0 +1,10 @@
+
+real-width                       fix APIs      CPU     wall  low high
+single                            72   72   -0.37%   -0.46%    1    0
+single family long                24   24   +0.64%   +0.62%    0    0
+single family medium              24   24   +1.14%   +1.05%    1    0
+single family short               24   24   -2.85%   -2.99%    0    0
+single is_match                   72   72   -0.37%   -0.46%    1    0
+single length common              24   24   -0.87%   -0.96%    1    0
+single length mid                 24   24   +0.28%   +0.16%    0    0
+single length rare                24   24   -0.53%   -0.57%    0    0

@@ -1,0 +1,21 @@
+up hold-scan +8.30% +8.27% external/pt-long-logic/find
+up hold-scan +15.84% +16.13% external/ro-medium-large/match_ids_into
+up hold-scan +10.40% +10.34% external/sv-long-logic/find
+up hold-scan +11.79% +12.11% external/sv-long-norm/find_all_into
+up hold-scan +12.52% +12.43% external/sv-medium-large/find_all_into
+up hold-scan +18.56% +18.52% external/ro-long-logic/match_ids_into
+up hold-scan +19.23% +19.60% external/pt-long-logic/match_ids_into
+
+hold-scan                        fix APIs      CPU     wall  low high
+single                            45  135   +2.59%   +2.18%    1    7
+single family large                9   27   +4.31%   +4.45%    0    2
+single family logic                9   27   +3.26%   +2.29%    0    4
+single family mixed                9   27   +1.91%   +1.66%    0    0
+single family mixed-small          9   27   +2.54%   +2.00%    0    0
+single family norm                 9   27   +0.96%   +0.53%    1    1
+single find                       45   45   +1.37%   +1.03%    0    2
+single find_all_into              45   45   +2.47%   +2.22%    0    2
+single length long                15   45   +5.11%   +5.40%    0    5
+single length medium              15   45   +2.45%   +1.50%    0    2
+single length short               15   45   +0.27%   -0.27%    1    0
+single match_ids_into             45   45   +3.95%   +3.30%    1    3

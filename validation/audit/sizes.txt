@@ -1,0 +1,6 @@
+   text	   data	    bss	    dec	    hex	filename
+5171680	  43144	   2760	5217584	 4f9d30	/workspace/scratch/batchlab/profile-horizon-char-tail
+5172040	  43144	   2408	5217592	 4f9d38	v1
+5189060	  43224	   1720	5234004	 4fdd54	v2
+5171520	  43144	   2920	5217584	 4f9d30	shortcut
+5172268	  43168	   2176	5217612	 4f9d4c	adjacent

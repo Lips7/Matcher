@@ -1,0 +1,18 @@
+up real-blankwidth +8.59% +8.62% external/zh-ascii-short/batch_match_ids
+up real-blankwidth +7.35% +7.52% external/ja-ascii-short/batch_find
+up real-blankwidth +8.03% +8.04% external/ru-ascii-short/batch_find
+up real-blankwidth +8.16% +8.35% external/he-ascii-short/batch_find
+up real-blankwidth +20.11% +20.09% external/zh-ascii-short/batch_is_match
+up real-blankwidth +7.47% +7.63% external/zh-ascii-short/batch_find_all
+up real-blankwidth +10.75% +10.51% external/zh-ascii-short/batch_find_any
+
+real-blankwidth                  fix APIs      CPU     wall  low high
+batch                              8   40   +0.84%   +0.88%    4    7
+batch batch_find                   8    8   +2.60%   +2.61%    1    3
+batch batch_find_all               8    8   +0.54%   +0.63%    0    1
+batch batch_find_any               8    8   -0.01%   +0.00%    1    1
+batch batch_is_match               8    8   -0.22%   -0.14%    2    1
+batch batch_match_ids              8    8   +1.31%   +1.31%    0    1
+batch family long                  4   20   -0.33%   -0.28%    0    0
+batch family short                 4   20   +2.02%   +2.04%    4    7
+batch length ascii                 8   40   +0.84%   +0.88%    4    7

@@ -1,0 +1,14 @@
+up real-ordinary +13.63% +13.70% external/en-midrank-long/is_match
+
+real-ordinary                    fix APIs      CPU     wall  low high
+single                            18   72   +0.16%   +0.36%    0    1
+single family long                 6   24   -0.64%   -0.93%    0    1
+single family medium               6   24   +0.13%   +0.24%    0    0
+single family short                6   24   +1.00%   +1.78%    0    0
+single find                       18   18   +0.03%   +0.66%    0    0
+single find_all_into              18   18   -0.58%   -1.05%    0    0
+single is_match                   18   18   +1.06%   +1.14%    0    1
+single length frequent             6   24   +0.37%   +0.13%    0    0
+single length infrequent           6   24   -0.21%   -0.22%    0    0
+single length midrank              6   24   +0.33%   +1.16%    0    1
+single match_ids_into             18   18   +0.15%   +0.69%    0    0

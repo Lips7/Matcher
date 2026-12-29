@@ -1,0 +1,55 @@
+up core-scan +7.89% +9.04% varied-holdout/mixed-compound-2048/match_ids_into
+up core-scan +14.11% +12.95% varied-holdout/mixed-literal-2048/match_ids_into
+up core-scan +13.66% +12.66% varied/mixed-fold-2048/match_ids_into
+up core-scan +23.25% +26.19% corpus-dev/en-long-literal-32768/match_ids_into
+up core-scan +31.93% +32.64% corpus-holdout/en-long-literal-4096/match_ids_into
+up core-scan +19.61% +20.16% decisions/shared-views/find_all_into
+up core-scan +8.69% +8.78% varied-holdout/ascii-compound-2048/find_all_into
+up core-scan +20.69% +30.82% varied/han-fold-32/find_all_into
+up core-scan +17.82% +13.62% corpus-dev/en-long-normalize/match_ids_into
+up core-scan +13.85% +13.97% varied/mixed-compound-2048/match_ids_into
+up core-scan +32.40% +32.27% corpus-holdout/en-long-literal-16384/find_all_into
+up core-scan +25.38% +25.42% corpus-dev/en-long-normalize-1024/find_all_into
+up core-scan +20.13% +20.30% varied-holdout/mixed-literal-2048/find_all_into
+up core-scan +9.64% +9.60% decisions/local-evidence/find_all_into
+up core-scan +30.15% +30.16% corpus-dev/en-long-literal-4096/match_ids_into
+up core-scan +9.56% +9.26% corpus-holdout/mixed-long-literal-8192/match_ids_into
+up core-scan +19.79% +16.67% corpus-dev/en-long-literal-16384/match_ids_into
+up core-scan +32.88% +32.74% corpus-dev/en-long-normalize-1024/match_ids_into
+up core-scan +10.25% +10.22% varied-holdout/ascii-fold-2048/match_ids_into
+up core-scan +42.39% +69.57% corpus-holdout/en-long-literal-1024/match_ids_into
+up core-scan +27.67% +27.65% corpus-dev/zh-short-literal-32768/match_ids_into
+up core-scan +31.27% +31.31% decisions/late-condition/match_ids_into
+up core-scan +15.30% +17.34% decisions/shared-views/match_ids_into
+up core-scan +23.93% +23.91% varied-holdout/han-fold-32/find_all_into
+up core-scan +15.61% +15.61% corpus-holdout/en-long-normalize/match_ids_into
+up core-scan +27.77% +27.68% corpus-holdout/en-long-literal-1024/find_all_into
+up core-scan +47.46% +24.22% corpus-holdout/en-long-literal-4096/find_all_into
+up core-scan +23.42% +27.79% decisions/independent-delete/match_ids_into
+up core-scan +29.19% +29.36% corpus-holdout/en-long-normalize-1024/find_all_into
+up core-scan +9.15% +9.17% varied-holdout/cyrillic-fold-2048/match_ids_into
+up core-scan +27.10% +27.30% corpus-dev/en-long-normalize/find_all_into
+up core-scan +9.14% +10.16% varied/ascii-compound-32/find_all_into
+up core-scan +30.52% +30.68% corpus-dev/en-long-literal-1024/match_ids_into
+up core-scan +18.57% +18.92% varied/han-compound-32/match_ids_into
+up core-scan +8.98% +9.18% varied/han-compound-32/find_all_into
+up core-scan +24.90% +24.85% varied/mixed-literal-2048/find_all_into
+up core-scan +42.58% +42.68% decisions/local-evidence/match_ids_into
+up core-scan +31.95% +32.00% corpus-dev/en-long-literal-4096/find_all_into
+up core-scan +13.32% +14.38% varied-holdout/han-compound-32/match_ids_into
+up core-scan +16.94% +17.24% varied/mixed-literal-2048/match_ids_into
+up core-scan +34.39% +34.62% corpus-dev/en-long-literal-1024/find_all_into
+up core-scan +23.07% +23.10% corpus-holdout/en-long-normalize/find_all_into
+up core-scan +15.03% +14.05% corpus-dev/en-long-literal-16384/find_all_into
+up core-scan +20.77% +22.50% varied/ascii-fold-2048/match_ids_into
+
+core-scan                        fix APIs      CPU     wall  low high
+single                           104  208   +5.62%   +5.47%    1   44
+single find_all_into             104  104   +5.17%   +4.60%    0   19
+single match_ids_into            104  104   +6.08%   +6.35%    1   25
+single suite corpus-dev           21   42   +6.99%   +6.48%    0   12
+single suite corpus-holdout       21   42   +6.62%   +6.48%    0    9
+single suite decisions            10   20   +7.38%   +7.01%    0    6
+single suite mixed-rules           4    8   +1.04%   +0.34%    0    0
+single suite varied               24   48   +4.41%   +4.64%    1    9
+single suite varied-holdout       24   48   +4.84%   +4.77%    0    8

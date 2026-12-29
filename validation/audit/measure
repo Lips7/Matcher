@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; E=$s/rethink/audit; F=$s/flow; H=$s/horizon; B=$s/batchlab
+. "$s/tool-env"; . "$s/business-results/env"
+export CARGO_TARGET_DIR=$s/base-target CARGO_BUILD_JOBS=1 PYTHONDONTWRITEBYTECODE=1
+cd "$E/tree"
+taskset -pc 3 $$ >/dev/null
+label=$1; shift
+baseline=${BASELINE:-$B/profile-horizon-char-tail}
+probe=$E/$label
+if [[ $label == aa* ]]; then probe=$baseline; fi
+for panel in "$@"; do
+ export MATCHER_BENCH_DATA=$s/recover-panel/target/bench-data
+ case "$panel" in
+ ordinary*|choices*) export MATCHER_BENCH_DATA=$H/scope-log/ordinary ;;
+ ud1*) export MATCHER_BENCH_DATA=$F/data ;;
+ ud2*) export MATCHER_BENCH_DATA=$F/confirm-log/work/data ;;
+ variety*) export MATCHER_BENCH_DATA=$H/early/variety ;;
+ hold*) export MATCHER_BENCH_DATA=$H/hold/data ;;
+ esac
+ mapfile -t cells < "$E/$panel.txt"
+ out=$E/${TAG:-}$label-$panel
+ echo "$out ${#cells[@]} start"
+ python3 -B scripts/perf/native_pair.py "$baseline" "$probe" "$out.tsv" --cpu 3 --pairs "${PAIRS:-2}" --blocks 4 --ms "${MS:-3}" "${cells[@]}" > "$out.log"
+ echo "$out ${#cells[@]} done"
+done

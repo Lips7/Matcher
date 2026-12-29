@@ -1,0 +1,6 @@
+builtins 45
+hold-norm 5
+matrix 20
+ud1-norm 7
+ud2-norm 3
+Other UD, ordinary, variety cells reuse the complete long and shorter panels.

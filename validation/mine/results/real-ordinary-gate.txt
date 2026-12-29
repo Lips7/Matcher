@@ -1,0 +1,13 @@
+
+real-ordinary                    fix APIs      CPU     wall  low high
+single                            18   72   +1.20%   +1.38%    0    0
+single family long                 6   24   +1.23%   +1.17%    0    0
+single family medium               6   24   +0.72%   +1.09%    0    0
+single family short                6   24   +1.65%   +1.89%    0    0
+single find                       18   18   +1.66%   +2.83%    0    0
+single find_all_into              18   18   +1.14%   +1.20%    0    0
+single is_match                   18   18   +2.23%   +1.91%    0    0
+single length frequent             6   24   +1.90%   +2.07%    0    0
+single length infrequent           6   24   +0.76%   +0.52%    0    0
+single length midrank              6   24   +0.94%   +1.57%    0    0
+single match_ids_into             18   18   -0.22%   -0.38%    0    0

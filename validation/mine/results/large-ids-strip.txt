@@ -1,0 +1,24 @@
+up large-ids +17.59% +18.94% varied-holdout/mixed-literal-2048/match_ids_into
+up large-ids +23.64% +24.09% corpus-holdout/en-long-literal-4096/match_ids_into
+up large-ids +17.02% +17.12% corpus-holdout/en-long-literal-16384/find_all_into
+up large-ids +12.72% +12.89% varied-holdout/mixed-literal-2048/find_all_into
+up large-ids +23.95% +24.00% corpus-dev/en-long-literal-4096/match_ids_into
+up large-ids +20.84% +20.65% corpus-dev/en-long-literal-16384/match_ids_into
+up large-ids +11.39% +20.26% corpus-holdout/mixed-long-literal-8192/find_all_into
+up large-ids +24.40% +24.51% corpus-holdout/en-long-literal-1024/match_ids_into
+up large-ids +26.07% +30.65% corpus-holdout/en-long-literal-1024/find_all_into
+up large-ids +27.23% +27.32% corpus-holdout/en-long-literal-4096/find_all_into
+up large-ids +35.57% +35.96% corpus-dev/en-long-literal-1024/match_ids_into
+up large-ids +21.49% +19.23% varied/mixed-literal-2048/find_all_into
+up large-ids +29.27% +30.07% corpus-dev/en-long-literal-4096/find_all_into
+up large-ids +16.42% +17.48% varied/mixed-literal-2048/match_ids_into
+up large-ids +23.32% +23.44% corpus-dev/en-long-literal-1024/find_all_into
+
+large-ids                        fix APIs      CPU     wall  low high
+single                            24   48   +7.87%   +8.22%    0   15
+single find_all_into              24   24   +7.95%   +8.42%    0    8
+single match_ids_into             24   24   +7.78%   +8.02%    0    7
+single suite corpus-dev            8   16  +10.00%  +10.02%    0    5
+single suite corpus-holdout        8   16   +9.23%   +9.99%    0    6
+single suite varied                4    8   +5.85%   +6.39%    0    2
+single suite varied-holdout        4    8   +3.08%   +3.12%    0    2

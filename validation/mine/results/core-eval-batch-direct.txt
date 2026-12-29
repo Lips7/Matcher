@@ -1,0 +1,17 @@
+up core-eval-batch +19.31% +20.59% varied/han-compound-2048/batch_is_match
+up core-eval-batch +8.12% +10.22% varied/cyrillic-compound-2048/batch_find
+up core-eval-batch +13.02% +14.29% varied/han-compound-2048/batch_find_all
+
+core-eval-batch                  fix APIs      CPU     wall  low high
+batch                            154  616   -1.47%   -1.53%   12    3
+batch batch_find                 154  154   -1.01%   -0.88%    2    1
+batch batch_find_all             154  154   -0.84%   -0.88%    2    1
+batch batch_is_match             154  154   -3.00%   -3.56%    6    1
+batch batch_match_ids            154  154   -0.99%   -0.75%    2    0
+batch suite batch                 50  200   -0.11%   +0.01%    0    0
+batch suite corpus-dev            21   84   +0.95%   +0.25%    0    0
+batch suite corpus-holdout        21   84   -0.03%   +0.23%    0    0
+batch suite decisions             10   40   -1.17%   -0.85%    0    0
+batch suite mixed-rules            4   16   -0.22%   -0.24%    0    0
+batch suite varied                24   96   -4.66%   -4.88%    6    3
+batch suite varied-holdout        24   96   -4.63%   -4.79%    6    0

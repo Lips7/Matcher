@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch
+T=$s/rethink/third
+cd $T/tree
+. $s/tool-env
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=$s/review-target 
+cargo fmt -p matcher_rs
+git diff -- matcher_rs/src matcher_rs/tests >$T/$1.patch
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+cargo build --locked --profile bench -p matcher_rs --bench profile --message-format=json-render-diagnostics >$T/$1.json
+cp "$(python3 -c 'import json,sys;print(next(r["executable"] for l in sys.stdin if (r:=json.loads(l)).get("executable") and r["target"]["name"]=="profile"))' <$T/$1.json)" "$T/profile-$1"

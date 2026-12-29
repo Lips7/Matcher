@@ -1,0 +1,61 @@
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index ac17fce..141db66 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -844,3 +844,56 @@ fn normalized_first_prefix_respects_crossings_and_original_offsets() {
+         }
+     }
+ }
++
++#[test]
++fn folded_repetition_keeps_other_scopes_alternatives_and_counts_live() {
++    let build = |scopes: &[P]| {
++        let mut builder = Matcher::builder();
++        for &scope in scopes {
++            for (id, rule) in [
++                "pie|applepiex&end",
++                r"\bcat\b&end",
++                "ss&end",
++                "aa{2,}&end",
++                "cat~late",
++            ]
++            .into_iter()
++            .enumerate()
++            {
++                builder = builder.add_expression(
++                    2 * id as u32 + u32::from(scope == P::NORMALIZE),
++                    scope,
++                    rule,
++                );
++            }
++        }
++        builder.build().unwrap()
++    };
++    let both = build(&[P::NONE, P::NORMALIZE]);
++    let raw = build(&[P::NONE]);
++    let folded = build(&[P::NORMALIZE]);
++    assert!(both.compiled.joint_fold().is_some());
++    // "pie" ends before "applepiex", but the longer alternative starts first.
++    // The guarded spelling has to survive failed guards and folded-only hits.
++    for initial in ["applepiex bobcatx", "APPLEPIEX CAT", "ß ＣＡＴ", "ss abc"] {
++        for later in [
++            "aaa",
++            "cat ss aaa",
++            "CAT cat aa aa",
++            "ß cat late",
++            "cat ".repeat(2000).as_str(),
++        ] {
++            let text = format!(
++                "{initial} {} {later} end",
++                " ".repeat(crate::search::MIN_BLOCK_BYTES)
++            );
++            let mut expected = raw.find_all(&text);
++            expected.extend(folded.find_all(&text));
++            expected.sort_by_key(|hit| hit.id);
++            assert_eq!(checked_positions(&both, &text), expected);
++            let mut batch = both.batch_find_all(&[&text]);
++            batch[0].sort_by_key(|hit| hit.id);
++            assert_eq!(batch[0], expected);
++        }
++    }
++}

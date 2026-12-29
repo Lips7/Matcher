@@ -1,0 +1,8 @@
+cross-repeat reference drift CPU 6.71% wall 25.57%
+panel            / group                      fixtures cells     CPU     wall  low high
+cross-repeat     / all                            3     6  +1.11%  -0.45%    0    0
+cross-repeat     / find_any                       3     3  +0.49%  +8.23%    0    0
+cross-repeat     / is_match                       3     3  +1.73%  -8.44%    0    0
+cross-repeat     / long                           3     6  +1.11%  -0.45%    0    0
+cross-repeat     / long/mid-positive              3     6  +1.11%  -0.45%    0    0
+cross-repeat     / mid-positive                   3     6  +1.11%  -0.45%    0    0

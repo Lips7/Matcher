@@ -1,0 +1,17 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/pt-long-tail-veto/find_any	-0.30%	2.94%	8/12	+0.29%	8/12	5636.74	5498.13	1.00
+external/sv-long-mid-veto/find_any	+1.46%	5.02%	5/12	-1.54%	5/12	7534.49	7555.36	1.00
+external/pt-long-mid-veto/find_any	+2.16%	3.15%	5/12	-2.27%	5/12	9477.81	9493.11	1.00
+external/ro-long-mid-veto/find_any	-0.11%	3.64%	6/12	+0.04%	6/12	11187.75	10789.62	1.00
+external/ro-long-mid-positive/is_match	-0.77%	2.60%	6/12	+0.73%	6/12	8539.20	8710.56	1.00
+external/sv-long-mid-positive/find_any	-0.38%	0.85%	8/12	+0.40%	8/12	5387.60	5388.93	1.00
+external/pt-long-mid-positive/find_any	-0.43%	2.15%	6/12	+0.49%	6/12	4752.33	4700.42	1.00
+external/sv-long-tail-veto/is_match	+0.33%	3.41%	6/12	-0.34%	6/12	4224.24	4252.52	1.00
+external/ro-long-mid-positive/find_any	-1.87%	3.50%	7/12	+2.14%	7/12	5661.70	5543.34	1.00
+external/pt-long-tail-veto/is_match	+0.36%	2.89%	5/12	-0.28%	5/12	5405.76	5469.93	1.00
+external/pt-long-mid-positive/is_match	+1.05%	2.43%	5/12	-0.99%	5/12	4771.66	4819.22	1.00
+external/sv-long-mid-veto/is_match	+2.82%	4.26%	5/12	-2.69%	5/12	7524.42	7560.63	1.00
+external/pt-long-mid-veto/is_match	-0.11%	4.80%	6/12	+0.05%	6/12	10036.56	10070.10	1.00
+external/sv-long-mid-positive/is_match	+0.15%	1.03%	5/12	-0.06%	6/12	5776.12	5755.78	1.00
+external/ro-long-mid-veto/is_match	-0.42%	7.31%	7/12	+0.53%	7/12	10967.57	10461.11	1.00
+external/sv-long-tail-veto/find_any	+5.15%	4.94%	2/12	-4.85%	2/12	4432.37	4693.72	1.00

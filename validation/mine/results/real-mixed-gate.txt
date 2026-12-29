@@ -1,0 +1,14 @@
+
+real-mixed                       fix APIs      CPU     wall  low high
+single                            45  180  -12.72%  -13.12%   59    0
+single family long                15   60  -13.88%  -14.45%   19    0
+single family medium              15   60  -14.01%  -14.43%   21    0
+single family short               15   60  -10.21%  -10.41%   19    0
+single find                       45   45  -10.23%  -10.61%   14    0
+single find_all_into              45   45  -13.10%  -13.38%   18    0
+single is_match                   45   45  -13.99%  -14.46%   11    0
+single length dual                 9   36   +1.01%   +0.94%    0    0
+single length mixed               18   72  -28.77%  -29.26%   59    0
+single length reverse              9   36   -1.06%   -1.50%    0    0
+single length split                9   36   -0.10%   -0.52%    0    0
+single match_ids_into             45   45  -13.49%  -13.97%   16    0

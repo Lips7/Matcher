@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch
+T=$s/rethink/third
+cd "$T"; . "$s/tool-env"
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=$s/review-target
+D=$CARGO_TARGET_DIR/release/build
+export PROFILE_RECORD="${1:-v2}.json"
+taskset -c 4 rustc +stable --edition=2024 -C opt-level=2 -L dependency="$(dirname "$(find "$D"/memchr -name 'libmemchr-*.rlib' | head -1)")" --extern matcher_rs="$(python3 -c 'import json,os;print(next(r["filenames"][0] for l in open(os.environ["PROFILE_RECORD"]) if (r:=json.loads(l)).get("target",{}).get("name")=="matcher_rs"))')" -o oracle oracle.rs
+taskset -c 4 ./oracle

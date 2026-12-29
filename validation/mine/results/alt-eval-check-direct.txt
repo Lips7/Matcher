@@ -1,0 +1,12 @@
+up alt-eval-check +15.48% +15.69% external/de-medium-middle/batch_is_match
+up alt-eval-check +11.43% +11.49% external/de-medium-middle/is_match
+
+alt-eval-check                   fix APIs      CPU     wall  low high
+batch                              1    1  +15.48%  +15.69%    0    1
+batch batch_is_match               1    1  +15.48%  +15.69%    0    1
+batch family middle                1    1  +15.48%  +15.69%    0    1
+batch length medium                1    1  +15.48%  +15.69%    0    1
+single                             1    1  +11.43%  +11.49%    0    1
+single family middle               1    1  +11.43%  +11.49%    0    1
+single is_match                    1    1  +11.43%  +11.49%    0    1
+single length medium               1    1  +11.43%  +11.49%    0    1

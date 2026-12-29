@@ -1,0 +1,6 @@
+cell	cpu_delta	wall_delta	direction	cpu0_ns	cpu1_ns	wall0_ns	wall1_ns
+external/pt-short-norm/find_all_into	+0.30%	+0.27%	0	191.25	192.11	191.01	191.87
+external/pt-long-norm/find_all_into	-1.20%	-1.07%	0	9940.91	9698.91	9916.47	9678.31
+external/pt-medium-norm/find	-1.89%	-1.86%	0	235.81	181.56	233.47	180.11
+external/pt-short-norm/find	-3.15%	-3.11%	0	106.44	102.92	106.38	102.83
+external/pt-medium-norm/find_all_into	-4.48%	-4.59%	0	716.81	691.80	715.77	690.79

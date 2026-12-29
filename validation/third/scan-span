@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; T=$s/rethink/third;cd "$T"
+for p in scriptspan prefix naturalspan;do
+ export MATCHER_BENCH_DATA="$T/data"
+ if [[ $p == scriptspan ]];then export MATCHER_BENCH_DATA=$s/flow/dense-inputs;fi
+ mapfile -t cells < "$p.txt"
+ for v in span aa;do
+   other=$s/batchlab/profile-rethink-span
+   if [[ $v == aa ]];then other="$T/profile-v2";fi
+   taskset -c 4 python3 -B tree/scripts/perf/native_pair.py "$T/profile-v2" "$other" "$p-$v.tsv" --cpu 4 --ms 2 --blocks 4 --pairs 2 "${cells[@]}" >"$p-$v.log"
+ done
+ taskset -c 4 python3 -B report.py "$p" span >"$p-span.report";echo "$p done"
+done

@@ -1,0 +1,52 @@
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 2d65acb..1ae036e 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -329,8 +329,16 @@ impl<'a> Projected<'a> {
+         let first = self
+             .spans
+             .partition_point(|span| span.view_end <= range.start);
+-        let last = self.spans.partition_point(|span| span.view_end < range.end);
+-        self.spans[first].start(range.start)..self.spans[last].end(range.end)
++        // Hits are nonempty. If their end falls on or before this span's
++        // boundary then the same span supplies both source offsets.
++        let first = &self.spans[first];
++        let last = if range.end <= first.view_end {
++            first
++        } else {
++            let index = self.spans.partition_point(|span| span.view_end < range.end);
++            &self.spans[index]
++        };
++        first.start(range.start)..last.end(range.end)
+     }
+ 
+     #[cfg(test)]
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 00c6942..b6900be 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -406,3 +406,24 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
+         }
+     }
+ }
++
++#[test]
++fn projection_endpoints_within_and_across_spans() {
++    let text = "aaß.ﬃ___国!!abc";
++    for pipeline in [
++        Transform::NORMALIZE,
++        Transform::DELETE,
++        Transform::DELETE | Transform::NORMALIZE | Transform::ROMANIZE_COMPACT,
++    ] {
++        let view = pipeline.projected(text);
++        assert!(view.spans.len() > 1);
++        // A candidate lower bound may point inside a UTF-8 scalar.
++        for start in 0..view.text.len() {
++            let first = view.spans.iter().find(|s| s.view_end > start).unwrap();
++            for end in start + 1..=view.text.len() {
++                let last = view.spans.iter().find(|s| s.view_end >= end).unwrap();
++                assert_eq!(view.original(start..end), first.start(start)..last.end(end));
++            }
++        }
++    }
++}

@@ -1,0 +1,28 @@
+up real-eval-real-build +202.67% +202.18% external/zh-common-short/build
+up real-eval-real-build +173.08% +177.39% external/ar-rare-short/build
+up real-eval-real-build +47.75% +52.11% external/ko-mid-short/build
+up real-eval-real-build +87.00% +100.75% external/ru-common-short/build
+up real-eval-real-build +34.94% +34.40% external/ja-rare-short/build
+up real-eval-real-build +81.60% +76.87% external/ar-common-short/build
+up real-eval-real-build +42.93% +43.34% external/el-mid-short/build
+up real-eval-real-build +51.06% +57.89% external/ru-rare-short/build
+up real-eval-real-build +46.96% +48.29% external/ru-mid-short/build
+up real-eval-real-build +38.49% +38.47% external/zh-rare-short/build
+up real-eval-real-build +36.39% +37.32% external/ko-rare-short/build
+up real-eval-real-build +84.75% +83.77% external/he-common-short/build
+up real-eval-real-build +93.15% +95.61% external/ja-common-short/build
+up real-eval-real-build +46.11% +46.23% external/el-rare-short/build
+up real-eval-real-build +39.86% +40.00% external/ja-mid-short/build
+up real-eval-real-build +214.61% +227.83% external/ar-mid-short/build
+up real-eval-real-build +204.82% +209.97% external/zh-mid-short/build
+up real-eval-real-build +82.03% +83.22% external/el-common-short/build
+up real-eval-real-build +86.15% +92.00% external/hi-common-short/build
+up real-eval-real-build +79.04% +78.67% external/ko-common-short/build
+
+real-eval-real-build             fix APIs      CPU     wall  low high
+build                             24   24  +63.59%  +65.40%    0   20
+build build                       24   24  +63.59%  +65.40%    0   20
+build family short                24   24  +63.59%  +65.40%    0   20
+build length common                8    8  +96.53%  +98.64%    0    8
+build length mid                   8    8  +59.15%  +61.42%    0    6
+build length rare                  8    8  +39.99%  +41.12%    0    6

@@ -1,0 +1,64 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 6b45ebc..52b7fbb 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -160,6 +160,10 @@ impl Compiled {
+         let mut consumed = 0;
+         scratch.positions.clear();
+         scratch.begin_terms(0);
++        let retire = !witness && text.len() >= crate::search::MIN_BLOCK_BYTES;
++        if retire {
++            scratch.patterns.begin(0);
++        }
+         loop {
+             let input = if prefix {
+                 &tail[..tail.floor_char_boundary(size)]
+@@ -181,12 +185,19 @@ impl Compiled {
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
+             let found = group.index.evidence(&view.text, witness, |pattern, span| {
++                if retire && scratch.patterns.contains(pattern) {
++                    return ControlFlow::Continue(());
++                }
+                 let source = view.original(span.clone());
+                 // Defer the last source scalar of each window until the
+                 // right neighbor is available. Count every expansion once.
+                 if source.end <= consumed || (prefix && source.end == input.len()) {
+                     return ControlFlow::Continue(());
+                 }
++                // This fixed spelling cannot improve either endpoint on a later
++                // visit. Other alternatives remain live. Every subscriber must
++                // pass in its own scope before we can retire the spelling.
++                let mut complete = retire;
+                 for target in &*group.targets[pattern] {
+                     let (haystack, range) = if target.scope == Scope::Raw {
+                         // A folded index contains no uppercase ASCII.
+@@ -201,6 +212,7 @@ impl Compiled {
+                                     .any(u8::is_ascii_uppercase)
+                         };
+                         if changed {
++                            complete = false;
+                             continue;
+                         }
+                         (input, &source)
+@@ -212,8 +224,10 @@ impl Compiled {
+                         && ((prefix && range.end == haystack.len())
+                             || target.guard & boundary::class(haystack, range) == 0)
+                     {
++                        complete = false;
+                         continue;
+                     }
++                    complete &= target.threshold == 1;
+                     if positions {
+                         scratch.record_position(target, &source);
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+@@ -221,6 +235,9 @@ impl Compiled {
+                         scratch.ids.notify(self, target.fact, witness)?;
+                     }
+                 }
++                if complete {
++                    scratch.patterns.mark_growing(pattern);
++                }
+                 ControlFlow::Continue(())
+             });
+             let identity = view.has_identity_offsets();

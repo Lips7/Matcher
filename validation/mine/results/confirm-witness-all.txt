@@ -1,0 +1,9 @@
+
+confirm-witness                  fix APIs      CPU     wall  low high
+single                            18   18   +0.15%   +0.14%    0    0
+single family logic                9    9   -0.36%   -0.37%    0    0
+single family mixed                9    9   +0.66%   +0.65%    0    0
+single is_match                   18   18   +0.15%   +0.14%    0    0
+single length long                 6    6   -0.08%   -0.13%    0    0
+single length medium               6    6   +0.37%   +0.38%    0    0
+single length short                6    6   +0.15%   +0.18%    0    0

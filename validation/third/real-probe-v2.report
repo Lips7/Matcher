@@ -1,0 +1,28 @@
+real-probe v2 A/A p90 drift 6.60% CPU, 8.56% wall
+Group                Cases APIs    CPU       wall     low high
+control                9  45   +0.71%   +1.00%   0   0
+all                    9  45   -2.51%   -2.42%  12   8
+CJK                    9  45   -2.51%   -2.42%  12   8
+batch_find             9   9   -1.32%   -1.25%   2   1
+batch_find_all         9   9  -10.03%  -10.61%   4   0
+batch_find_any         9   9   +4.41%   +4.66%   2   5
+batch_is_match         9   9   -1.92%   -0.32%   2   2
+batch_match_ids        9   9   -3.15%   -3.94%   2   0
+common                 3  15   -6.74%   -7.11%   7   2
+ja                     3  15   -1.61%   -2.18%   5   2
+ko                     3  15   +2.46%   +3.11%   1   3
+mid                    3  15   +6.60%   +6.57%   0   4
+rare                   3  15   -6.80%   -6.15%   5   2
+short                  9  45   -2.51%   -2.42%  12   8
+zh                     3  15   -8.09%   -7.88%   6   3
+Largest increases, absolute CPU ns per unit in log
+external/ja-mid-short/batch_find_any               +24.02% 1
+external/ja-mid-short/batch_is_match               +23.79% 1
+external/ko-rare-short/batch_find_any              +22.17% 1
+external/zh-mid-short/batch_find_any               +19.71% 1
+external/ko-mid-short/batch_find_any               +14.89% 1
+external/ko-rare-short/batch_is_match              +14.02% 1
+external/zh-common-short/batch_find                +13.71% 1
+external/ja-rare-short/batch_find_any              +11.95% 0
+external/ja-mid-short/batch_match_ids              +10.84% 0
+external/zh-common-short/batch_find_any            +10.56% 1

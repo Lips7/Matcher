@@ -1,0 +1,381 @@
+control core-eval                   5.55%  7.35%
+control core-eval-batch             5.08%  8.20%
+
+Built-in controls
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+batch                            154  616   -1.47%   -1.53%   12    3   +0.54%   +1.22%
+batch api batch_find             154  154   -1.01%   -0.88%    2    1   +0.24%   +2.51%
+batch api batch_find_all         154  154   -0.84%   -0.88%    2    1   -0.98%   +0.86%
+batch api batch_is_match         154  154   -3.00%   -3.56%    6    1   +0.44%   +0.33%
+batch api batch_match_ids        154  154   -0.99%   -0.75%    2    0   +2.31%   +1.17%
+batch suite batch                 50  200   -0.11%   +0.01%    0    0   +0.93%   +1.55%
+batch suite corpus-dev            21   84   +0.95%   +0.25%    0    0   +1.71%   +1.58%
+batch suite corpus-holdout        21   84   -0.03%   +0.23%    0    0   -0.11%   -0.08%
+batch suite decisions             10   40   -1.17%   -0.85%    0    0   -0.44%   -0.17%
+batch suite mixed-rules            4   16   -0.22%   -0.24%    0    0   +0.53%   +0.53%
+batch suite varied                24   96   -4.66%   -4.88%    6    3   +0.68%   +0.68%
+batch suite varied-holdout        24   96   -4.63%   -4.79%    6    0   +0.54%   +0.54%
+single                           104  416   -6.07%   -6.15%   25    6   +0.59%   -0.04%
+single api find                  104  104   -5.75%   -5.75%    6    1   +0.05%   -0.07%
+single api find_all_into         104  104   -5.80%   -5.92%    6    2   -0.72%   -0.47%
+single api is_match              104  104   -6.74%   -6.89%    7    2   -0.49%   -0.71%
+single api match_ids_into        104  104   -5.97%   -6.02%    6    1   +2.39%   +0.67%
+single suite corpus-dev           21   84   -0.06%   +0.06%    0    0   -0.61%   -0.33%
+single suite corpus-holdout       21   84   -0.31%   -0.34%    1    0   -1.19%   -0.98%
+single suite decisions            10   40   -0.44%   -0.63%    0    0   -0.48%   -0.54%
+single suite mixed-rules           4   16   +0.08%   +0.14%    0    0   +2.31%   +2.31%
+single suite varied               24   96  -11.80%  -11.83%   12    4   -0.46%   -0.46%
+single suite varied-holdout       24   96  -13.14%  -13.43%   12    2   -0.54%   -0.54%
+Repeated increases ordered by absolute CPU per unit
+up varied/cyrillic-compound-2048/batch_find              +8.12% +10.22%    4253.86    4632.82 ns
+up varied/han-compound-2048/find_all_into               +14.81% +14.90%    2331.77    2697.25 ns
+up varied/han-compound-2048/batch_find_all              +13.02% +14.29%    2631.07    2983.79 ns
+up varied/han-compound-2048/match_ids_into              +13.61% +13.61%    2419.14    2767.93 ns
+up varied/han-compound-2048/find                        +14.25% +14.30%    2337.85    2678.28 ns
+up varied-holdout/han-compound-2048/find_all_into        +9.97% +10.19%    2458.52    2748.82 ns
+up varied-holdout/han-compound-2048/is_match            +19.91% +19.68%    1161.20    1405.64 ns
+up varied/han-compound-2048/batch_is_match              +19.31% +20.59%    1280.06    1518.10 ns
+up varied/han-compound-2048/is_match                    +17.29% +17.35%    1418.76    1655.31 ns
+
+control real-eval-real              5.83%  6.81%
+control real-eval-real-batch        4.72%  6.38%
+control real-eval-real-build        6.25%  6.02%
+
+UD eight languages, non-ASCII literal dictionaries
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+batch                             72  288  -26.92%  -27.23%  148    9  -25.58%  -21.73%
+batch CJK                         27  108  -37.42%  -37.95%   63    1  -51.31%  -39.73%
+batch api batch_find              72   72  -33.32%  -33.97%   37    6  -36.22%  -26.80%
+batch api batch_find_all          72   72  -26.78%  -26.86%   36    1  -24.50%  -21.89%
+batch api batch_is_match          72   72  -20.07%  -20.41%   37    2  -15.23%  -12.48%
+batch api batch_match_ids         72   72  -26.89%  -27.03%   38    0  -25.93%  -22.69%
+batch family common               24   96  -21.15%  -21.45%   45    3  -18.38%  -15.68%
+batch family mid                  24   96  -30.73%  -31.07%   60    1  -32.59%  -27.98%
+batch family rare                 24   96  -28.52%  -28.82%   43    5  -27.08%  -22.39%
+batch lang ar                      9   36  -30.66%  -30.72%   29    1  -31.76%  -30.34%
+batch lang el                      9   36  -27.83%  -28.15%   22    1  -17.66%  -18.09%
+batch lang he                      9   36   +1.19%   +1.08%    1    3   +1.22%   +1.40%
+batch lang hi                      9   36   +2.09%   +2.05%    0    3   +0.33%   +1.11%
+batch lang ja                      9   36  -27.23%  -27.33%   24    0  -37.63%  -29.02%
+batch lang ko                      9   36  -34.30%  -35.17%   18    1  -55.25%  -43.12%
+batch lang ru                      9   36  -35.76%  -35.89%   33    0  -29.85%  -31.49%
+batch lang zh                      9   36  -48.73%  -49.28%   21    0  -65.76%  -49.77%
+batch len long                    24   96  -40.00%  -40.53%   61    1  -26.97%  -25.26%
+batch len medium                  24   96  -23.48%  -23.76%   50    2  -17.84%  -17.84%
+batch len short                   24   96  -14.98%  -15.00%   37    6  -16.53%  -14.21%
+build                             24   24  +63.59%  +65.40%    0   20  +60.44%  +60.44%
+build CJK                          9    9  +76.71%  +77.86%    0    9  +67.79%  +67.79%
+build api build                   24   24  +63.59%  +65.40%    0   20  +60.44%  +60.44%
+build family common                8    8  +96.53%  +98.64%    0    8 +101.57% +101.57%
+build family mid                   8    8  +59.15%  +61.42%    0    6  +68.53%  +68.53%
+build family rare                  8    8  +39.99%  +41.12%    0    6  +47.73%  +47.73%
+build lang ar                      3    3 +149.88% +152.42%    0    3 +182.10% +182.10%
+build lang el                      3    3  +56.07%  +56.60%    0    3  +46.22%  +46.22%
+build lang he                      3    3  +20.86%  +20.65%    0    1  +10.83%  +10.83%
+build lang hi                      3    3  +22.73%  +24.61%    0    1   +5.50%   +5.50%
+build lang ja                      3    3  +53.90%  +54.39%    0    3  +49.16%  +49.16%
+build lang ko                      3    3  +53.37%  +55.11%    0    3  +47.26%  +47.26%
+build lang ru                      3    3  +60.72%  +67.51%    0    3  +49.31%  +49.31%
+build lang zh                      3    3 +133.78% +134.95%    0    3 +111.30% +111.30%
+build len short                   24   24  +63.59%  +65.40%    0   20  +60.44%  +60.44%
+single                            72  288  -37.38%  -37.81%  190    7  -27.78%  -27.13%
+single CJK                        27  108  -58.15%  -58.80%  106    0  -56.74%  -55.45%
+single api find                   72   72  -42.91%  -43.37%   50    6  -38.78%  -34.14%
+single api find_all_into          72   72  -36.11%  -36.46%   48    0  -27.07%  -26.16%
+single api is_match               72   72  -35.07%  -35.52%   43    1  -20.44%  -25.62%
+single api match_ids_into         72   72  -35.07%  -35.52%   49    0  -27.22%  -26.02%
+single family common              24   96  -31.24%  -31.47%   59    1  -19.48%  -19.78%
+single family mid                 24   96  -39.04%  -39.75%   68    2  -35.44%  -32.29%
+single family rare                24   96  -41.41%  -41.74%   63    4  -30.45%  -30.49%
+single lang ar                     9   36  -32.37%  -32.51%   28    1  -31.99%  -31.39%
+single lang el                     9   36  -27.56%  -28.12%   22    1  -17.08%  -18.22%
+single lang he                     9   36   +1.51%   +1.79%    1    2   -3.73%   -1.59%
+single lang hi                     9   36   +1.90%   +1.90%    0    3   +0.18%   +0.55%
+single lang ja                     9   36  -41.86%  -42.05%   34    0  -39.76%  -39.88%
+single lang ko                     9   36  -60.11%  -60.87%   36    0  -62.58%  -60.86%
+single lang ru                     9   36  -36.33%  -36.40%   33    0  -29.29%  -31.48%
+single lang zh                     9   36  -68.39%  -69.16%   36    0  -73.29%  -68.80%
+single len long                   24   96  -41.18%  -41.71%   61    0  -27.39%  -25.47%
+single len medium                 24   96  -38.33%  -38.91%   62    2  -30.69%  -30.69%
+single len short                  24   96  -32.30%  -32.46%   67    5  -27.42%  -26.65%
+Repeated increases ordered by absolute CPU per unit
+up external/ar-mid-short/build                          +214.61% +227.83%   20142.19   63242.63 ns
+up external/ar-rare-short/build                         +173.08% +177.39%   23681.95   64195.25 ns
+up external/zh-mid-short/build                          +204.82% +209.97%   12906.80   37930.01 ns
+up external/el-rare-short/build                         +46.11% +46.23%   36007.22   52091.89 ns
+up external/ru-rare-short/build                         +51.06% +57.89%   33988.91   50057.14 ns
+up external/el-mid-short/build                          +42.93% +43.34%   25420.50   36398.89 ns
+up external/ja-rare-short/build                         +34.94% +34.40%   22587.09   33298.83 ns
+up external/ru-mid-short/build                          +46.96% +48.29%   22960.53   33565.94 ns
+up external/zh-common-short/build                       +202.67% +202.18%    4001.34   12926.57 ns
+up external/ja-mid-short/build                          +39.86% +40.00%   20314.02   28431.41 ns
+up external/zh-rare-short/build                         +38.49% +38.47%   20548.20   28288.22 ns
+up external/ko-rare-short/build                         +36.39% +37.32%   19114.30   26395.56 ns
+up external/ko-mid-short/build                          +47.75% +52.11%   12804.04   19471.84 ns
+up external/ja-common-short/build                       +93.15% +95.61%    4986.51    9697.01 ns
+up external/he-common-short/build                       +84.75% +83.77%    5049.50    9314.25 ns
+up external/hi-common-short/build                       +86.15% +92.00%    3958.99    7339.70 ns
+up external/ru-common-short/build                       +87.00% +100.75%    3785.22    7057.02 ns
+up external/ar-common-short/build                       +81.60% +76.87%    3877.28    7129.89 ns
+up external/ko-common-short/build                       +79.04% +78.67%    4024.03    7061.83 ns
+up external/el-common-short/build                       +82.03% +83.22%    3661.68    6685.77 ns
+up external/el-common-long/batch_find_all                +9.15%  +9.30%    9296.01   10184.11 ns
+up external/hi-rare-medium/batch_find                   +13.28% +12.83%     598.58     684.86 ns
+up external/ar-rare-medium/is_match                     +12.25% +12.16%     658.12     736.37 ns
+up external/ar-rare-medium/batch_is_match               +11.89% +12.27%     638.59     708.77 ns
+up external/hi-rare-medium/find                         +10.69% +10.79%     631.51     691.77 ns
+up external/he-rare-short/batch_find                    +30.44% +31.27%     176.47     230.06 ns
+up external/hi-rare-short/batch_find                    +21.89% +21.97%     229.94     272.97 ns
+up external/hi-rare-short/find                          +17.55% +17.50%     225.95     265.26 ns
+up external/he-mid-short/batch_find                     +22.58% +21.11%     170.52     208.66 ns
+up external/he-rare-short/find                          +18.05% +18.15%     198.25     231.90 ns
+up external/hi-mid-short/find                           +14.61% +14.73%     220.33     252.37 ns
+up external/he-mid-short/find                           +11.25% +19.18%     186.55     216.45 ns
+up external/el-common-short/find                         +9.81% +10.08%      94.90     104.68 ns
+up external/hi-common-short/batch_find                  +11.53% +11.55%      87.82      97.41 ns
+up external/he-common-short/batch_find                  +11.08% +10.95%     113.81     121.15 ns
+up external/ko-rare-short/batch_is_match                +12.64% +12.55%      61.68      67.87 ns
+
+control real-eval-ascii             6.55%  6.58%
+control real-eval-ascii-probe       3.17%  3.33%
+
+ASCII documents, non-ASCII dictionaries
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+batch                              8   40   +3.93%   +4.13%    1   10   +2.69%   +2.99%
+batch CJK                          4   20   +4.65%   +4.85%    1    6   +2.79%   +3.65%
+batch api batch_find               8    8   +4.14%   +4.38%    0    2   +1.59%   +2.73%
+batch api batch_find_all           8    8   +2.28%   +2.12%    1    2   +3.17%   +3.28%
+batch api batch_find_any           8    8   +3.30%   +4.16%    0    1   +2.91%   +2.84%
+batch api batch_is_match           8    8   +7.44%   +7.45%    0    4   +4.47%   +3.67%
+batch api batch_match_ids          8    8   +2.55%   +2.60%    0    1   +1.76%   +2.56%
+batch family ascii                 8   40   +3.93%   +4.13%    1   10   +2.69%   +2.99%
+batch lang he                      2   10   +0.78%   +0.29%    0    0   +0.26%   +0.21%
+batch lang ja                      2   10   +5.65%   +5.84%    0    4   +3.18%   +4.05%
+batch lang ru                      2   10   +5.69%   +6.63%    0    4   +4.84%   +4.54%
+batch lang zh                      2   10   +3.65%   +3.87%    1    2   +2.28%   +3.00%
+batch len long                     4   20   +2.66%   +3.23%    0    2   +2.55%   +2.55%
+batch len short                    4   20   +5.21%   +5.03%    1    8   +3.39%   +3.39%
+single                             8   32   +3.81%   +3.76%    1    6   +2.61%   +4.35%
+single CJK                         4   16   +3.94%   +4.04%    1    3   +2.43%   +3.74%
+single api find                    8    8   +2.91%   +2.95%    0    1   +1.74%   +2.49%
+single api find_all_into           8    8   +4.91%   +5.05%    0    2   +2.19%   +4.22%
+single api is_match                8    8   +2.68%   +2.78%    1    1   +3.43%   +4.98%
+single api match_ids_into          8    8   +4.76%   +4.26%    0    2   +3.20%   +5.65%
+single family ascii                8   32   +3.81%   +3.76%    1    6   +2.61%   +4.35%
+single lang he                     2    8   +0.95%   +0.47%    0    0   +0.20%   +1.53%
+single lang ja                     2    8   +5.66%   +5.85%    0    1   +4.11%   +5.84%
+single lang ru                     2    8   +6.49%   +6.56%    0    3   +5.15%   +8.08%
+single lang zh                     2    8   +2.24%   +2.27%    1    2   +0.93%   +1.87%
+single len long                    4   16   +1.86%   +1.66%    0    0   +1.73%   +1.73%
+single len short                   4   16   +5.80%   +5.90%    1    6   +6.59%   +6.59%
+Repeated increases ordered by absolute CPU per unit
+up external/ja-ascii-long/batch_find_all                 +5.46%  +5.59%     104.73     110.27 ns
+up external/ru-ascii-short/is_match                     +19.46% +19.24%      16.09      19.87 ns
+up external/ja-ascii-long/batch_is_match                 +6.07%  +6.09%      64.87      68.38 ns
+up external/ru-ascii-short/batch_match_ids              +11.20% +11.30%      26.04      29.06 ns
+up external/zh-ascii-short/match_ids_into               +11.18% +11.12%      25.62      28.40 ns
+up external/ru-ascii-short/match_ids_into               +12.11% +12.15%      24.04      26.78 ns
+up external/ru-ascii-short/find_all_into                 +8.92%  +8.90%      26.67      29.39 ns
+up external/ru-ascii-short/batch_find_all               +10.50% +10.29%      26.36      28.95 ns
+up external/ja-ascii-short/batch_is_match               +18.37% +18.33%      13.58      16.15 ns
+up external/ru-ascii-short/batch_find_any                +7.95%  +6.45%      27.01      29.34 ns
+up external/ja-ascii-short/batch_find                    +5.44%  +6.77%      25.66      27.30 ns
+up external/zh-ascii-short/batch_is_match               +21.76% +21.94%       6.01       7.49 ns
+up external/zh-ascii-short/batch_find                    +9.06%  +9.02%      11.51      12.67 ns
+up external/zh-ascii-short/find_all_into                 +8.99%  +9.10%      15.15      16.23 ns
+up external/ja-ascii-short/find                          +8.18%  +8.22%      14.88      15.82 ns
+up external/ru-ascii-short/batch_is_match                +7.40%  +7.41%      21.65      18.97 ns
+
+control real-eval-mixed             7.70%  7.57%
+
+Mixed documents and dictionaries
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+single                            45  180  -16.57%  -16.99%   69    2  -29.14%  -24.91%
+single CJK                        18   72   -0.10%   -0.30%    1    0   +0.57%   +0.45%
+single api find                   45   45  -14.45%  -14.58%   17    0  -39.23%  -32.26%
+single api find_all_into          45   45  -17.68%  -18.05%   19    0  -25.81%  -21.56%
+single api is_match               45   45  -16.31%  -16.59%   15    2  -15.66%  -21.27%
+single api match_ids_into         45   45  -17.78%  -18.70%   18    0  -32.98%  -26.90%
+single family dual                 9   36   -0.81%   -0.87%    0    0   +1.17%   +1.06%
+single family mixed               18   72  -36.70%  -37.60%   68    0  -39.53%  -37.65%
+single family reverse              9   36   +0.78%   +1.12%    1    1   -0.58%   +0.07%
+single family split                9   36   +0.93%   +0.97%    0    1   +0.19%   +0.27%
+single lang ja                     9   36   +0.28%   +0.23%    1    0   +0.45%   +0.18%
+single lang jacommon               3   12  -22.42%  -22.45%   12    0  -37.03%  -31.92%
+single lang jarare                 3   12  -37.39%  -37.95%   11    0  -31.11%  -37.45%
+single lang ru                     9   36   +1.10%   +1.82%    0    2   +0.90%   +0.75%
+single lang rucommon               3   12  -19.21%  -19.87%   10    0  -16.71%  -17.88%
+single lang rurare                 3   12  -37.89%  -39.29%   11    0  -44.97%  -42.65%
+single lang zh                     9   36   -0.49%   -0.83%    0    0   +0.82%   +0.92%
+single lang zhcommon               3   12  -42.32%  -43.12%   12    0  -43.41%  -43.31%
+single lang zhrare                 3   12  -54.24%  -55.67%   12    0  -65.33%  -62.35%
+single len long                   15   60  -16.05%  -16.87%   20    1  -29.71%  -26.68%
+single len medium                 15   60  -16.06%  -16.34%   25    0  -24.76%  -22.27%
+single len short                  15   60  -17.59%  -17.76%   24    1  -24.00%  -21.14%
+Repeated increases ordered by absolute CPU per unit
+up external/ru-reverse-short/is_match                   +22.67% +23.07%      25.62      30.91 ns
+up external/ru-split-long/is_match                      +26.07% +38.68%      55.08      55.42 ns
+
+control real-eval-ordinary          7.14%  8.84%
+
+English/German ordinary literals
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+single                            18   72   -0.00%   -0.17%    0    0   -0.84%   -0.43%
+single api find                   18   18   +0.16%   -0.64%    0    0   -0.67%   -0.74%
+single api find_all_into          18   18   +1.08%   +1.29%    0    0   +0.14%   +0.33%
+single api is_match               18   18   +0.92%   +0.79%    0    0   +0.40%   +2.12%
+single api match_ids_into         18   18   -2.14%   -2.09%    0    0   -2.12%   -1.93%
+single family frequent             6   24   -1.81%   -2.09%    0    0   -2.30%   -1.59%
+single family infrequent           6   24   +1.57%   +1.30%    0    0   -0.29%   +0.14%
+single family midrank              6   24   +0.26%   +0.30%    0    0   +1.13%   +0.96%
+single lang de                     9   36   +0.42%   +0.75%    0    0   -1.17%   -0.43%
+single lang en                     9   36   -0.42%   -1.08%    0    0   -0.33%   -0.42%
+single len long                    6   24   -0.31%   -0.63%    0    0   -1.07%   -1.06%
+single len medium                  6   24   +0.51%   +0.65%    0    0   +0.00%   +0.00%
+single len short                   6   24   -0.20%   -0.53%    0    0   +0.71%   +0.71%
+Repeated increases ordered by absolute CPU per unit
+
+control rules-eval                  6.18%  7.53%
+
+UD six languages, independent expressions
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+single                            72  288   -5.39%   -5.39%   79    0  -13.73%  -10.61%
+single api find                   72   72   -4.57%   -4.40%   20    0  -12.81%  -10.15%
+single api find_all_into          72   72   -4.81%   -4.87%   18    0  -11.57%   -9.25%
+single api is_match               72   72   -8.09%   -8.37%   23    0  -28.43%  -18.64%
+single api match_ids_into         72   72   -4.04%   -3.84%   18    0  -10.49%   -8.11%
+single choices witness            18   18  -11.06%  -12.40%   13    0  -11.36%  -10.16%
+single exceptions witness         18   18  -18.90%  -18.95%    9    0  -38.36%  -30.83%
+single family choices             18   72   -6.96%   -7.14%   26    0  -12.09%   -9.76%
+single family exceptions          18   72   -7.62%   -7.47%   25    0  -18.95%  -15.55%
+single family localized           18   72   -3.55%   -3.58%   15    0  -10.32%   -6.56%
+single family topics              18   72   -3.36%   -3.29%   13    0  -10.47%   -8.21%
+single lang de                    12   48   -4.66%   -4.56%   14    0  -11.88%  -10.37%
+single lang en                    12   48   -6.68%   -6.59%   15    0  -19.98%  -16.06%
+single lang es                    12   48   -5.31%   -5.18%    9    0  -11.71%   -8.64%
+single lang fr                    12   48   -4.83%   -4.98%   14    0  -11.42%   -8.03%
+single lang it                    12   48   -4.90%   -4.51%   12    0  -11.38%   -7.05%
+single lang nl                    12   48   -5.93%   -6.51%   15    0  -17.15%  -11.02%
+single len long                   24   96  -13.22%  -13.34%   66    0  -15.18%  -15.36%
+single len medium                 24   96   -1.30%   -0.99%    8    0   -1.56%   -1.56%
+single len short                  24   96   -1.13%   -1.30%    5    0   -1.95%   -1.95%
+single localized witness          18   18   -0.09%   -0.19%    0    0   -0.36%   +0.25%
+single long full                  24   72  -12.21%  -12.03%   56    0  -12.77%  -13.02%
+single topics witness             18   18   -0.98%   -0.54%    1    0   -0.36%   -3.26%
+Repeated increases ordered by absolute CPU per unit
+
+control fresh-eval                  6.14%  6.88%
+control confirm-eval                6.35%  7.76%
+control hold-eval                   6.86% 10.82%
+
+UD nine languages, mixed scopes
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+batch                             18   54  -14.31%  -14.24%   39    0  -14.37%  -14.21%
+batch api batch_find              18   18  -14.28%  -14.40%   16    0  -13.90%  -13.59%
+batch api batch_find_all          18   18  -14.67%  -14.31%   10    0  -14.64%  -14.86%
+batch api batch_match_ids         18   18  -13.98%  -14.02%   13    0  -14.56%  -14.19%
+batch family mixed                 9   27  -16.37%  -16.38%   21    0  -15.30%  -15.03%
+batch family mixed-small           9   27  -12.21%  -12.05%   18    0  -12.65%  -12.70%
+batch lang de                      2    6  -12.68%  -12.26%    5    0  -12.64%  -12.64%
+batch lang en                      2    6  -20.56%  -20.47%    6    0  -20.09%  -20.09%
+batch lang es                      2    6   -9.81%  -10.06%    4    0  -12.00%  -12.00%
+batch lang fr                      2    6  -11.30%  -11.22%    5    0  -12.17%  -12.17%
+batch lang it                      2    6  -14.50%  -14.48%    6    0  -14.78%  -14.78%
+batch lang nl                      2    6  -20.82%  -20.78%    6    0  -21.66%  -21.66%
+batch lang pt                      2    6   -8.60%   -8.64%    1    0  -10.12%  -10.12%
+batch lang ro                      2    6  -11.52%  -11.53%    1    0   -9.45%   -9.45%
+batch lang sv                      2    6  -18.03%  -17.77%    5    0  -17.65%  -17.65%
+batch len long                    18   54  -14.31%  -14.24%   39    0  -14.37%  -14.21%
+batch long full                   18   54  -14.31%  -14.24%   39    0  -14.37%  -14.21%
+single                            54  216   -3.71%   -3.97%   35    0  -12.24%   -8.73%
+single api find                   54   54   -5.30%   -5.46%   12    0  -13.15%   -9.39%
+single api find_all_into          54   54   -4.99%   -5.50%   13    0  -14.39%  -11.20%
+single api is_match               54   54   +0.35%   -0.09%    0    0   +0.96%   +0.84%
+single api match_ids_into         54   54   -4.77%   -4.71%   10    0  -12.14%   -9.27%
+single family mixed               27  108   -4.72%   -4.74%   20    0  -13.80%   -9.83%
+single family mixed-small         27  108   -2.68%   -3.19%   15    0   -9.45%   -6.77%
+single lang de                     6   24   -3.84%   -3.65%    6    0  -11.41%   -8.84%
+single lang en                     6   24   -6.43%   -6.56%    6    0  -21.58%  -16.34%
+single lang es                     6   24   -2.85%   -2.74%    1    0   -6.75%   -5.08%
+single lang fr                     6   24   -1.68%   -1.66%    3    0   -9.87%   -5.65%
+single lang it                     6   24   -3.46%   -3.51%    6    0  -12.12%   -6.37%
+single lang nl                     6   24   -5.11%   -5.10%    6    0  -16.63%  -10.04%
+single lang pt                     6   24   -2.53%   -3.69%    1    0   -6.91%   -5.66%
+single lang ro                     6   24   -3.21%   -4.47%    1    0   -9.85%   -7.83%
+single lang sv                     6   24   -4.17%   -4.23%    5    0  -13.70%  -10.62%
+single len long                   18   72  -10.84%  -10.84%   35    0  -14.00%  -13.95%
+single len medium                 18   72   +0.31%   -0.46%    0    0   -0.62%   -0.62%
+single len short                  18   72   -0.16%   -0.21%    0    0   -0.94%   -0.94%
+single long full                  18   54  -13.90%  -13.89%   35    0  -14.76%  -14.73%
+single mixed witness              27   27   -0.34%   -0.41%    0    0   -0.28%   +0.33%
+single mixed-small witness        27   27   +1.03%   +0.23%    0    0   +2.03%   +1.39%
+Repeated increases ordered by absolute CPU per unit
+
+control alt-eval                    4.74%  6.09%
+
+UD nine languages, all-veto family
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+batch                             81   81  -18.16%  -18.43%   41    1  -36.27%  -29.68%
+batch api batch_is_match          81   81  -18.16%  -18.43%   41    1  -36.27%  -29.68%
+batch family common               27   27  -20.01%  -20.12%   17    0  -35.48%  -30.05%
+batch family middle               27   27  -15.88%  -16.01%   12    1  -34.52%  -27.37%
+batch family rare                 27   27  -18.53%  -19.11%   12    0  -38.45%  -31.67%
+batch lang de                      9    9   -8.46%   -9.90%    3    1  -21.35%  -18.84%
+batch lang en                      9    9  -22.44%  -23.04%    4    0  -47.30%  -39.89%
+batch lang es                      9    9  -23.82%  -24.19%    6    0  -46.11%  -41.83%
+batch lang fr                      9    9  -19.97%  -20.26%    6    0  -38.13%  -28.38%
+batch lang it                      9    9  -19.82%  -19.99%    4    0  -41.99%  -29.22%
+batch lang nl                      9    9  -22.61%  -22.63%    4    0  -47.92%  -34.92%
+batch lang pt                      9    9  -13.45%  -13.25%    4    0  -25.89%  -23.14%
+batch lang ro                      9    9  -14.90%  -14.71%    6    0  -30.56%  -25.54%
+batch lang sv                      9    9  -16.75%  -16.73%    4    0  -38.84%  -34.47%
+batch len long                    27   27  -40.17%  -40.42%   27    0  -38.64%  -37.60%
+batch len medium                  27   27   -9.15%   -9.69%   14    1   -7.31%   -7.31%
+batch len short                   27   27   +0.85%   +0.86%    0    0   -0.97%   -0.97%
+single                            81   81  -17.54%  -17.67%   40    1  -35.67%  -28.96%
+single api is_match               81   81  -17.54%  -17.67%   40    1  -35.67%  -28.96%
+single family common              27   27  -18.77%  -18.96%   18    0  -32.82%  -27.61%
+single family middle              27   27  -15.79%  -15.70%   10    1  -36.14%  -29.52%
+single family rare                27   27  -18.02%  -18.32%   12    0  -37.15%  -29.36%
+single lang de                     9    9   -9.27%   -9.07%    4    1  -25.16%  -21.17%
+single lang en                     9    9  -21.31%  -21.22%    4    0  -44.00%  -37.28%
+single lang es                     9    9  -24.06%  -24.39%    5    0  -44.91%  -39.18%
+single lang fr                     9    9  -20.56%  -20.96%    6    0  -37.84%  -27.23%
+single lang it                     9    9  -18.87%  -18.82%    4    0  -41.54%  -30.30%
+single lang nl                     9    9  -21.07%  -21.57%    4    0  -43.09%  -29.99%
+single lang pt                     9    9  -12.07%  -12.04%    4    0  -24.76%  -21.92%
+single lang ro                     9    9  -12.15%  -12.61%    4    0  -31.40%  -26.97%
+single lang sv                     9    9  -17.26%  -17.07%    5    0  -35.79%  -31.47%
+single len long                   27   27  -39.47%  -39.79%   27    0  -38.23%  -37.41%
+single len medium                 27   27   -8.21%   -8.14%   13    1   -6.61%   -6.61%
+single len short                  27   27   +0.90%   +0.89%    0    0   +1.16%   +1.16%
+Repeated increases ordered by absolute CPU per unit
+up external/de-medium-middle/batch_is_match             +12.25% +12.23%     975.24    1163.70 ns
+up external/de-medium-middle/is_match                   +12.53% +12.57%     960.13    1069.49 ns
+
+control cross-eval                  4.88%  6.32%
+
+UD three languages, rank and presence
+Slice                            Fix  API      CPU     wall down   up    1-doc   replay
+single                            54  108  -10.17%   -9.97%   53    4  -16.67%  -15.00%
+single api find_any               54   54  -10.49%  -10.17%   27    2  -18.16%  -16.34%
+single api is_match               54   54   -9.85%   -9.77%   26    2  -15.15%  -13.63%
+single family head-positive        9   18  -10.09%  -10.29%   11    0   -8.92%   -9.86%
+single family head-veto            9   18  -17.40%  -17.49%   10    0  -33.96%  -30.21%
+single family mid-positive         9   18   -5.90%   -5.76%    7    0   -1.64%   -2.86%
+single family mid-veto             9   18  -15.92%  -16.07%   12    0  -23.10%  -21.17%
+single family tail-positive        9   18   -5.32%   -4.62%    6    0   -0.63%   -1.30%
+single family tail-veto            9   18   -5.53%   -4.64%    7    4   +2.70%   -0.08%
+single lang pt                    18   36  -10.67%  -10.49%   18    2  -16.79%  -15.53%
+single lang ro                    18   36   -9.78%   -9.64%   15    0  -17.17%  -14.81%
+single lang sv                    18   36  -10.05%   -9.78%   20    2  -15.96%  -14.66%
+single len long                   18   36  -12.51%  -12.08%   16    4  -17.48%  -17.46%
+single len medium                 18   36  -12.41%  -12.66%   27    0  -10.75%  -10.75%
+single len short                  18   36   -5.40%   -4.97%   10    0   -6.05%   -6.05%
+Repeated increases ordered by absolute CPU per unit
+up external/sv-long-tail-veto/is_match                  +18.59% +14.95%    7515.02    8931.19 ns
+up external/pt-long-tail-veto/find_any                  +10.53% +13.52%    9928.93   11050.09 ns
+up external/sv-long-tail-veto/find_any                  +11.20% +22.98%    4815.26    5450.88 ns
+up external/pt-long-tail-veto/is_match                  +11.97% +12.71%    8421.69    8900.59 ns
+
+Verified 2784 case/API cells and their matched A/A schedules

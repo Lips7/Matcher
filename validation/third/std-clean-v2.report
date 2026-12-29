@@ -1,0 +1,19 @@
+std-clean v2 A/A p90 drift 4.34% CPU, 3.89% wall
+Group                Cases APIs    CPU       wall     low high
+control                8  32   +0.34%   +0.73%   0   0
+all                    8  32  -59.01%  -59.08%  24   0
+32                     8  32  -59.01%  -59.08%  24   0
+ascii                  2   8   -1.37%   -1.49%   0   0
+cyrillic               2   8  -59.26%  -59.21%   8   0
+find                   8   8  -54.76%  -54.89%   6   0
+find_all_into          8   8  -59.14%  -59.27%   6   0
+han                    2   8  -78.09%  -78.19%   8   0
+is_match               8   8  -63.65%  -63.72%   6   0
+literal                8  32  -59.01%  -59.08%  24   0
+match_ids_into         8   8  -57.97%  -57.94%   6   0
+mixed                  2   8  -67.92%  -68.02%   8   0
+unicode                6  24  -69.41%  -69.47%  24   0
+Largest increases, absolute CPU ns per unit in log
+varied/ascii-literal-32/match_ids_into              +9.68% 0
+varied-holdout/ascii-literal-32/find                +1.01% 0
+varied-holdout/ascii-literal-32/find_all_into       +0.13% 0

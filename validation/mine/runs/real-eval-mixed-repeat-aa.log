@@ -1,0 +1,5 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/zh-reverse-medium/is_match	+4.96%	4.51%	2/12	-4.67%	2/12	51.50	51.74	1.00
+external/zh-reverse-medium/find_all_into	+2.05%	2.79%	3/12	-2.02%	3/12	46.51	47.87	1.00
+external/zh-reverse-medium/match_ids_into	-5.11%	1.55%	10/12	+5.37%	10/12	48.09	45.91	1.00
+external/zh-reverse-medium/find	-1.20%	3.82%	8/12	+1.34%	8/12	49.72	48.59	1.00

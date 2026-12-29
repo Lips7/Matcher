@@ -1,0 +1,27 @@
+ordinary v2 A/A p90 drift 7.50% CPU, 8.50% wall
+Group                Cases APIs    CPU       wall     low high
+control               18  72   -0.13%   -0.21%   0   0
+all                   18  72   -0.15%   +0.08%   3   1
+de                     9  36   -0.56%   -0.41%   1   0
+en                     9  36   +0.27%   +0.58%   2   1
+find                  18  18   -0.27%   -0.46%   0   0
+find_all_into         18  18   +0.34%   -0.14%   0   0
+frequent               6  24   +0.42%   +1.05%   1   0
+infrequent             6  24   +0.01%   +0.36%   1   1
+is_match              18  18   -1.14%   -0.67%   2   0
+long                   6  24   -0.65%   -0.74%   2   0
+match_ids_into        18  18   +0.50%   +1.63%   1   1
+medium                 6  24   -0.66%   -0.82%   1   0
+midrank                6  24   -0.87%   -1.14%   1   0
+short                  6  24   +0.87%   +1.83%   0   1
+Largest increases, absolute CPU ns per unit in log
+external/en-infrequent-short/match_ids_into        +12.23% 1
+external/de-midrank-short/find                      +9.49% 0
+external/en-frequent-medium/is_match                +8.67% 0
+external/en-midrank-short/is_match                  +8.60% 0
+external/de-infrequent-long/is_match                +6.20% 0
+external/en-midrank-medium/find_all_into            +5.53% 0
+external/de-infrequent-short/match_ids_into         +5.41% 0
+external/en-frequent-medium/find_all_into           +4.97% 0
+external/en-infrequent-short/find_all_into          +4.58% 0
+external/en-midrank-medium/is_match                 +4.35% 0

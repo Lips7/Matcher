@@ -1,0 +1,150 @@
+fresh fresh-more confirm confirm-more hold-single hold-batch
+single N gmean(log) median-cost-ratio/doc weighted-paired/doc weighted-paired/by-row endpoint-share/doc endpoint-share/by-row
+ALL                                      864  -24.9%  -26.5%  -26.8%  -27.3%  100.0%  100.0%
+length long                              288  -29.1%  -26.3%  -26.5%  -26.5%   87.4%   62.7%
+exhaustive                               432  -19.7%  -16.0%  -16.5%  -19.3%   75.3%   71.9%
+expr all                                 324  -34.3%  -33.6%  -33.7%  -32.8%   60.6%   60.5%
+retirement candidates                     54  -25.3%  -23.7%  -23.9%  -23.3%   41.0%   29.7%
+by api find_all_into                     216  -20.3%  -16.6%  -16.5%  -19.7%   37.8%   36.2%
+by api match_ids_into                    216  -19.0%  -15.4%  -16.4%  -18.8%   37.5%   35.7%
+fam mixed                                108  -47.8%  -37.1%  -37.6%  -37.4%   30.9%   29.8%
+plain only                               432  -16.7%   -9.0%  -10.4%  -15.5%   24.6%   24.4%
+by api find                              216  -19.5%  -21.7%  -21.5%  -23.5%   20.2%   20.6%
+fam large                                108   -9.6%   -5.3%   -7.2%  -14.7%   18.7%   17.6%
+fam mixed-small                          108  -43.5%  -41.5%  -40.8%  -40.9%   16.9%   16.4%
+fam norm                                 108  -25.9%  -16.4%  -16.0%  -18.1%   14.8%   15.1%
+fam logic                                108   -3.8%   -4.0%   -4.0%   -2.9%   12.8%   14.3%
+plain find_all_into                      108  -16.2%   -7.9%   -8.4%  -14.7%   12.1%   11.4%
+plain match_ids_into                     108  -16.4%   -6.3%   -8.9%  -14.6%   11.1%   10.6%
+length medium                            288  -20.9%  -27.3%  -27.5%  -27.5%    9.8%   25.2%
+by api is_match                          216  -38.6%  -78.0%  -77.9%  -65.0%    4.6%    7.5%
+length short                             288  -24.4%  -30.3%  -30.6%  -30.6%    2.8%   12.2%
+fam frequent                             108   -8.8%   -5.8%   -5.8%   -6.5%    2.3%    2.6%
+fam midrank                              108  -17.6%  -14.5%  -15.2%  -15.0%    2.1%    2.4%
+fam infrequent                           108  -29.1%  -36.7%  -36.0%  -32.0%    1.6%    1.8%
+plain find                               108  -10.2%  -19.3%  -19.0%  -14.3%    0.7%    1.3%
+plain is_match                           108  -23.5%  -42.2%  -42.7%  -31.2%    0.6%    1.1%
+batch N gmean(log) median-cost-ratio/doc weighted-paired/doc weighted-paired/by-row endpoint-share/doc endpoint-share/by-row
+ALL                                      864  -23.7%  -26.8%  -25.9%  -25.4%  100.0%  100.0%
+length long                              288  -28.6%  -27.3%  -26.3%  -26.3%   86.6%   61.2%
+exhaustive                               432  -18.4%  -16.5%  -15.5%  -16.6%   76.0%   73.2%
+expr all                                 324  -34.1%  -34.7%  -33.8%  -32.6%   59.9%   59.5%
+retirement candidates                     54  -26.1%  -26.2%  -24.6%  -24.1%   40.5%   28.8%
+by api batch_find_all                    216  -19.6%  -15.5%  -15.5%  -16.9%   39.2%   37.7%
+by api batch_match_ids                   216  -17.2%  -17.6%  -15.5%  -16.3%   36.9%   35.4%
+fam mixed                                108  -47.4%  -39.3%  -38.2%  -37.7%   29.2%   28.2%
+plain only                               432  -14.2%   -8.0%   -6.3%   -7.2%   24.8%   25.0%
+by api batch_find                        216  -20.8%  -23.8%  -22.8%  -24.7%   19.3%   19.4%
+fam large                                108   -0.4%   -3.5%   -1.1%   -1.3%   18.5%   16.9%
+fam mixed-small                          108  -43.1%  -40.0%  -38.8%  -39.1%   18.4%   17.3%
+fam norm                                 108  -26.1%  -14.8%  -15.5%  -17.6%   15.3%   15.5%
+fam logic                                108   -4.4%   -4.4%   -5.0%   -3.7%   12.3%   14.0%
+plain batch_find_all                     108  -15.5%   -4.9%   -4.0%   -5.0%   12.3%   12.0%
+plain batch_match_ids                    108  -13.3%   -7.9%   -4.9%   -6.1%   11.3%   10.8%
+length medium                            288  -23.0%  -21.7%  -21.7%  -21.7%   10.6%   26.9%
+by api batch_is_match                    216  -35.8%  -77.0%  -76.9%  -63.9%    4.6%    7.4%
+length short                             288  -19.2%  -28.7%  -28.7%  -28.7%    2.8%   11.9%
+fam frequent                             108   -5.9%   -5.9%   -6.2%   -6.3%    2.5%    3.1%
+fam midrank                              108  -11.6%  -14.3%  -12.8%  -10.9%    2.3%    3.0%
+fam infrequent                           108  -34.5%  -38.4%  -38.5%  -36.7%    1.6%    2.0%
+plain batch_find                         108  -11.8%  -21.4%  -21.4%  -17.6%    0.7%    1.2%
+plain batch_is_match                     108  -16.0%  -39.8%  -39.8%  -26.1%    0.6%    1.0%
+rules-ordinary
+single N gmean(log) median-cost-ratio/doc weighted-paired/doc weighted-paired/by-row endpoint-share/doc endpoint-share/by-row
+ALL                                      288  -34.5%  -23.9%  -24.4%  -26.9%  100.0%  100.0%
+length long                               96  -26.9%  -22.6%  -23.2%  -21.4%   88.9%   64.7%
+exhaustive                               144  -34.8%  -21.8%  -22.3%  -25.2%   55.7%   55.5%
+fam exceptions                            72  -34.6%  -24.1%  -25.6%  -27.4%   32.4%   30.8%
+by api find                               72  -37.8%  -24.9%  -25.7%  -28.7%   30.4%   28.8%
+fam choices                               72  -25.7%  -18.4%  -17.9%  -20.9%   29.8%   30.5%
+by api find_all_into                      72  -39.5%  -24.1%  -25.7%  -29.7%   28.6%   28.5%
+by api match_ids_into                     72  -29.8%  -19.2%  -18.4%  -20.0%   27.0%   27.0%
+fam localized                             72  -38.9%  -28.9%  -30.6%  -32.5%   19.1%   19.6%
+fam topics                                72  -37.8%  -26.5%  -25.3%  -28.6%   18.6%   19.1%
+by api is_match                           72  -30.2%  -29.7%  -29.6%  -28.9%   14.0%   15.7%
+choices long find                          6  -23.6%  -21.1%  -21.9%  -21.0%    9.7%    7.1%
+length medium                             96  -29.0%  -29.2%  -29.1%  -29.1%    9.0%   25.2%
+choices long match_ids_into                6  -11.9%   -8.7%   -5.9%   -3.1%    8.9%    6.6%
+choices long find_all_into                 6  -24.7%  -21.4%  -21.5%  -19.9%    7.3%    5.4%
+length short                              96  -45.7%  -46.2%  -46.4%  -46.4%    2.1%   10.1%
+choices medium find_all_into               6  -34.1%  -33.3%  -33.7%  -33.7%    0.8%    2.3%
+choices medium match_ids_into              6   -7.0%   -9.7%   -7.8%   -7.8%    0.8%    2.3%
+choices medium find                        6  -34.0%  -33.7%  -33.7%  -33.7%    0.7%    2.0%
+choices long is_match                      6  +23.3%  +23.0%  +24.0%  +21.2%    0.5%    0.3%
+choices medium is_match                    6   -8.4%   -9.5%   -9.5%   -9.5%    0.4%    1.2%
+choices short find                         6  -46.2%  -46.1%  -46.0%  -46.0%    0.2%    0.8%
+choices short find_all_into                6  -49.3%  -48.5%  -48.7%  -48.7%    0.2%    0.8%
+choices short match_ids_into               6  -33.6%  -33.4%  -33.4%  -33.4%    0.2%    0.8%
+choices short is_match                     6  -32.3%  -28.8%  -32.7%  -32.7%    0.2%    0.8%
+singles batch
+single N gmean(log) median-cost-ratio/doc weighted-paired/doc weighted-paired/by-row endpoint-share/doc endpoint-share/by-row
+ALL                                      416   -2.6%   -1.5%   -0.9%   -1.1%  100.0%  100.0%
+exhaustive                               208   -2.8%   -1.0%   -0.8%   -1.1%   84.2%   75.5%
+by api find_all_into                     104   -2.7%   -1.3%   -1.2%   -1.1%   47.3%   41.0%
+suite mixed-rules                         16   +1.0%   -0.1%   +0.3%   +0.3%   40.7%   17.2%
+by api match_ids_into                    104   -3.0%   -0.6%   -0.3%   -1.1%   36.8%   34.5%
+corpus                                   168   -3.8%   -3.2%   -3.1%   -2.4%   28.5%   33.3%
+suite corpus-holdout                      84   -4.1%   -3.0%   -2.5%   -1.8%   14.7%   17.5%
+suite corpus-dev                          84   -3.5%   -3.4%   -3.8%   -3.1%   13.8%   15.8%
+suite decisions                           40   +0.9%   -2.2%   -0.0%   +0.0%   13.1%    4.6%
+by api find                              104   -2.0%   -4.9%   -1.4%   -1.0%   10.3%   15.4%
+suite varied                              96   -2.4%   -1.3%   -0.0%   -0.0%    8.9%   22.5%
+suite varied-holdout                      96   -2.7%   -0.6%   -1.6%   -1.6%    8.8%   22.4%
+dict en-long-literal-32768                 8   -2.9%   -2.3%   -3.3%   -3.3%    5.9%    5.0%
+dict mixed-long-literal-8192               8   -1.3%   -1.3%   -1.6%   -1.6%    5.9%    5.0%
+by api is_match                          104   -2.8%   -1.7%   -1.4%   -1.5%    5.5%    9.1%
+dict mixed-long-literal-2048               8   -2.6%   -2.1%   -2.7%   -2.7%    3.4%    2.8%
+dict en-long-literal-16384                 8   -1.1%   -3.7%   -2.8%   -2.8%    2.9%    2.4%
+dict zh-long-literal-32768                 8   -4.0%   -9.9%   -4.6%   -4.6%    2.1%    1.7%
+dict en-long-literal-4096                  8   -0.2%   -2.8%   -2.9%   -2.9%    1.7%    1.5%
+dict en-long-normalize                     8   -0.0%   +0.5%   +2.1%   +2.1%    1.4%    1.2%
+dict zh-long-literal-4096                  8   -7.0%   -5.2%   -6.6%   -6.6%    1.3%    1.1%
+dict zh-long-literal-1024                  8  -10.1%   -8.8%  -10.0%  -10.0%    1.2%    1.0%
+dict en-long-normalize-1024                8   -1.2%   -1.9%   -2.7%   -2.7%    1.1%    0.9%
+dict en-long-literal-1024                  8   -1.8%   +0.1%   +0.5%   +0.5%    1.0%    0.9%
+dict en-long-literal-128                   8  -26.6%  -24.3%  -23.8%  -23.8%    0.2%    0.2%
+dict zh-short-mixed                        8   -0.6%   -0.8%   -0.6%   -0.6%    0.1%    3.1%
+dict mixed-medium-literal-2048             8   -2.9%   +0.6%   -3.0%   -3.0%    0.1%    0.8%
+dict bank-compound                         8   -1.0%   -0.9%   -1.4%   -1.4%    0.0%    1.2%
+dict bank-normalize                        8   +2.7%   +0.1%   +3.0%   +3.0%    0.0%    1.2%
+dict mixed-short-literal-2048              8   -0.5%   +0.2%   -0.3%   -0.3%    0.0%    1.2%
+dict zh-short-normalize                    8   +3.1%   +3.2%   +2.7%   +2.7%    0.0%    1.0%
+dict zh-short-literal-32768                8   -5.1%   -5.4%   -5.3%   -5.3%    0.0%    0.5%
+dict zh-short-literal-4096                 8   -5.4%   -4.2%   -5.4%   -5.4%    0.0%    0.3%
+dict zh-short-literal-128                  8   -6.7%   -8.6%   -6.5%   -6.5%    0.0%    0.2%
+batch N gmean(log) median-cost-ratio/doc weighted-paired/doc weighted-paired/by-row endpoint-share/doc endpoint-share/by-row
+ALL                                      616   -1.1%   -1.9%   -1.3%   -1.3%  100.0%  100.0%
+exhaustive                               308   -1.2%   -2.4%   -1.6%   -1.7%   81.9%   65.7%
+by api batch_find_all                    154   -1.3%   -3.1%   -2.0%   -1.5%   43.0%   33.8%
+by api batch_match_ids                   154   -1.2%   -1.6%   -1.1%   -1.9%   38.8%   31.9%
+suite mixed-rules                         16   +1.0%   -3.2%   -1.8%   -1.8%   33.7%    4.9%
+corpus                                   168   -2.8%   -2.4%   -1.5%   -1.1%   29.3%   12.0%
+suite corpus-holdout                      84   -3.0%   -2.3%   -1.0%   -0.5%   15.4%    6.2%
+suite corpus-dev                          84   -2.7%   -2.6%   -2.1%   -1.7%   14.0%    5.8%
+suite decisions                           40   +0.7%   +1.3%   +1.4%   +1.3%   12.6%    1.5%
+by api batch_find                        154   -1.0%   +1.2%   -0.4%   -0.8%   12.4%   21.4%
+suite varied-holdout                      96   -1.7%   -2.7%   -3.1%   -3.1%    8.9%    7.8%
+suite varied                              96   -1.4%   -0.4%   -1.0%   -1.0%    8.8%    7.6%
+dict en-long-literal-32768                 8   +3.0%   -0.9%   -0.1%   -0.1%    7.2%    2.1%
+suite batch                              200   +0.4%   +0.4%   -1.2%   -1.2%    6.7%   66.2%
+by api batch_is_match                    154   -0.8%   -1.8%   +0.3%   -0.3%    5.7%   12.9%
+dict mixed-long-literal-8192               8   -1.5%   -2.4%   -0.2%   -0.2%    5.2%    1.5%
+dict en-long-literal-16384                 8   +0.9%   -2.0%   -0.7%   -0.7%    3.1%    0.9%
+dict mixed-long-literal-2048               8   -0.4%   -1.9%   -0.9%   -0.9%    3.0%    0.9%
+dict zh-long-literal-32768                 8   -1.6%   -3.6%   -2.6%   -2.6%    2.3%    0.7%
+dict en-long-literal-4096                  8   +0.8%   -1.3%   +0.4%   +0.4%    1.6%    0.5%
+dict zh-long-literal-1024                  8   -8.5%   -6.8%   -8.0%   -8.0%    1.5%    0.4%
+dict en-long-normalize-1024                8   -0.9%   -0.5%   -0.5%   -0.5%    1.4%    0.4%
+dict zh-long-literal-4096                  8   -9.7%  -10.2%  -11.0%  -11.0%    1.2%    0.3%
+dict en-long-literal-1024                  8   +0.3%   +0.4%   +0.2%   +0.2%    1.1%    0.3%
+dict en-long-normalize                     8   +0.1%   +0.5%   +0.5%   +0.5%    1.1%    0.3%
+dict en-long-literal-128                   8  -25.4%  -24.0%  -24.3%  -24.3%    0.2%    0.1%
+dict zh-short-mixed                        8   +2.7%   +0.2%   +2.4%   +2.4%    0.1%    1.2%
+dict mixed-medium-literal-2048             8   -3.9%   -2.9%   -4.0%   -4.0%    0.1%    0.3%
+dict bank-compound                         8   -0.8%   -2.1%   -1.4%   -1.4%    0.1%    0.5%
+dict bank-normalize                        8   -1.3%   +0.0%   -1.0%   -1.0%    0.0%    0.4%
+dict mixed-short-literal-2048              8   -0.6%   +0.5%   -0.2%   -0.2%    0.0%    0.4%
+dict zh-short-normalize                    8   +3.0%   +3.2%   +2.8%   +2.8%    0.0%    0.4%
+dict zh-short-literal-32768                8   -3.1%   -0.7%   -3.0%   -3.0%    0.0%    0.2%
+dict zh-short-literal-4096                 8   -4.7%   -4.9%   -4.5%   -4.5%    0.0%    0.1%
+dict zh-short-literal-128                  8   -3.4%   -4.9%   -1.1%   -1.1%    0.0%    0.1%

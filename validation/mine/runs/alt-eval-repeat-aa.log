@@ -1,0 +1,5 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/de-medium-middle/batch_is_match	+0.25%	3.56%	6/12	-0.34%	6/12	1767.70	1774.30	1.00
+external/nl-medium-middle/batch_is_match	+0.90%	1.85%	5/12	-0.42%	5/12	1399.30	1407.83	1.00
+external/de-medium-middle/is_match	-1.45%	5.23%	7/12	+1.51%	7/12	1832.36	1821.95	1.00
+external/nl-medium-middle/is_match	-1.75%	2.86%	7/12	+1.98%	7/12	1443.71	1436.00	1.00

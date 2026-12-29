@@ -1,0 +1,33 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index bef92e7..ff80183 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -61,8 +61,9 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+     {
+         return None;
+     }
+-    let vector = rules.vectorized() && batch.vector_rows(texts);
+-    if vector && rules.prefer_rows(texts) {
++    let prefer = rules.prefer_rows(texts);
++    let vector = (SHORT_ROWS == 0 || prefer) && rules.vectorized() && batch.vector_rows(texts);
++    if vector && prefer {
+         return None;
+     }
+     Some((rules, batch, vector))
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index 1f2e961..5199cfa 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -48,7 +48,11 @@ impl Index {
+         };
+         // A witness can come from any lane. Keep this serial probe short
+         // even when earliest-start queries profit from a longer prefix.
+-        let end = bytes.len().min(16);
++        let end = if dfa.can_split(bytes.len()) {
++            16
++        } else {
++            bytes.len()
++        };
+         if let Some((s, _)) = dfa.probe(&bytes[..end]) {
+             return Some(dfa.longest(s));
+         }

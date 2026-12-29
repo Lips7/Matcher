@@ -1,0 +1,11 @@
+
+rules-split                      fix APIs      CPU     wall  low high
+single                            24   72  -11.95%  -11.96%   52    0
+single family choices              6   18  -12.96%  -12.51%   12    0
+single family exceptions           6   18  -10.91%  -11.14%   12    0
+single family localized            6   18  -12.77%  -13.33%   15    0
+single family topics               6   18  -11.14%  -10.85%   13    0
+single find                       24   24  -12.09%  -12.04%   18    0
+single find_all_into              24   24  -12.16%  -12.49%   18    0
+single length long                24   72  -11.95%  -11.96%   52    0
+single match_ids_into             24   24  -11.61%  -11.36%   16    0

@@ -1,0 +1,13 @@
+up cross-eval-repeat +7.35% +7.37% external/sv-long-mid-positive/find_any
+up cross-eval-repeat +12.44% +13.54% external/sv-long-tail-veto/is_match
+up cross-eval-repeat +7.02% +7.05% external/sv-long-mid-positive/is_match
+up cross-eval-repeat +11.32% +11.42% external/sv-long-tail-veto/find_any
+
+cross-eval-repeat                fix APIs      CPU     wall  low high
+single                             8   16   -8.72%   -8.80%    7    4
+single family mid-positive         3    6   -0.75%   -0.76%    1    2
+single family mid-veto             3    6  -24.64%  -24.70%    6    0
+single family tail-veto            2    4   +7.30%   +7.09%    0    2
+single find_any                    8    8   -8.00%   -8.25%    4    2
+single is_match                    8    8   -9.44%   -9.35%    3    2
+single length long                 8   16   -8.72%   -8.80%    7    4

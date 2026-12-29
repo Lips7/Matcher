@@ -1,0 +1,10 @@
+   Compiling matcher_rs v1.0.0 (/workspace/Matcher/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 21.80s
+     Running unittests src/lib.rs (/workspace/scratch/review-check-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 2 tests
+test search::batch::tests::unicode_batches_can_reject_ascii_rows_without_probes ... ok
+test search::window::tests::unicode_batch_witnesses_cover_ascii_prefix_and_row_cutoffs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 0.01s
+

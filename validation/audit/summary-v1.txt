@@ -1,0 +1,50 @@
+v1
+subset                       cells   CPU    wall    low high  kept before after
+UD all single                 216  -1.34%  -1.43%   22    4  215  -1.34%  -1.49%
+UD batch                       54  -8.99%  -8.84%   22    0   54  -8.99%  -8.96%
+UD batch batch_find            18  -8.71%  -8.49%    8    0   18  -8.71%  -8.98%
+UD batch batch_find_all        18  -8.44%  -8.18%    7    0   18  -8.44%  -8.10%
+UD batch batch_match_ids       18  -9.82%  -9.85%    7    0   18  -9.82%  -9.80%
+UD long                        54  -7.81%  -7.65%   22    0   54  -7.81%  -7.97%
+UD long de                      6  +3.16%  +4.67%    2    0    6  +3.16%  +1.62%
+UD long en                      6 -18.67% -18.67%    6    0    6 -18.67% -18.67%
+UD long es                      6  -6.68%  -6.71%    0    0    6  -6.68%  -6.33%
+UD long find                   18  -8.31%  -8.83%    6    0   18  -8.31%  -8.63%
+UD long find_all_into          18  -5.94%  -4.77%    7    0   18  -5.94%  -6.13%
+UD long fr                      6  -7.89%  -7.91%    2    0    6  -7.89%  -7.89%
+UD long it                      6 -10.70% -10.85%    3    0    6 -10.70% -10.41%
+UD long match_ids_into         18  -9.15%  -9.29%    9    0   18  -9.15%  -9.12%
+UD long mixed                  27 -10.44% -10.97%   15    0   27 -10.44% -10.64%
+UD long mixed-small            27  -5.10%  -4.20%    7    0   27  -5.10%  -5.21%
+UD long nl                      6 -21.46% -20.78%    6    0    6 -21.46% -21.13%
+UD long pt                      6  +1.10%  +0.35%    0    0    6  +1.10%  +0.51%
+UD long ro                      6  +1.47%  +1.17%    0    0    6  +1.47%  +1.52%
+UD long single                 72  -5.35%  -5.29%   22    2   72  -5.35%  -5.50%
+UD long sv                      6  -7.30%  -6.82%    3    0    6  -7.30%  -7.86%
+UD medium single               72  +0.90%  +0.83%    0    1   72  +0.90%  +0.76%
+UD rest                       108  +0.69%  +0.55%    0    1  107  +0.71%  +0.56%
+UD rest find                   36  +0.70%  +0.39%    0    0   36  +0.70%  +0.61%
+UD rest find_all_into          36  +0.27%  +0.12%    0    1   35  +0.22%  +0.17%
+UD rest match_ids_into         36  +1.11%  +1.13%    0    0   36  +1.11%  +0.82%
+UD rest medium                 54  +0.63%  +0.70%    0    0   54  +0.63%  +0.56%
+UD rest mixed                  54  +0.73%  +1.12%    0    1   54  +0.73%  +0.72%
+UD rest mixed-small            54  +0.65%  -0.02%    0    0   53  +0.69%  +0.41%
+UD rest short                  54  +0.75%  +0.39%    0    1   53  +0.78%  +0.57%
+UD short single                72  +0.55%  +0.29%    0    1   71  +0.55%  +0.39%
+UD witness                     54  +1.36%  +1.12%    0    3   54  +1.36%  +1.19%
+UD witness is_match            54  +1.36%  +1.12%    0    3   54  +1.36%  +1.19%
+UD witness long                18  +2.43%  +2.16%    0    2   18  +2.43%  +2.29%
+UD witness medium              18  +1.72%  +1.21%    0    1   18  +1.72%  +1.37%
+UD witness mixed               27  +0.77%  -0.19%    0    1   27  +0.77%  +0.54%
+UD witness mixed-small         27  +1.96%  +2.44%    0    2   27  +1.96%  +1.85%
+UD witness short               18  -0.05%  -0.00%    0    0   18  -0.05%  -0.07%
+ordinary long                  72  -8.40%  -8.62%   15    0   71  -8.37%  -8.29%
+ordinary long choices          18  -9.51% -10.41%    5    0   18  -9.51%  -9.70%
+ordinary long exceptions       18  -7.00%  -7.02%    1    0   17  -6.90%  -6.66%
+ordinary long localized        18  -8.05%  -8.58%    4    0   18  -8.05%  -7.94%
+ordinary long topics           18  -9.01%  -8.44%    5    0   18  -9.01%  -8.85%
+variety long                   36  -4.25%  -4.29%   12    3   34  -3.92%  -3.68%
+variety long counted            9  -3.08%  -3.68%    1    0    9  -3.08%  -2.03%
+variety long negative           9  -5.75%  -6.33%    3    0    9  -5.75%  -5.11%
+variety long positive           9 -12.15% -11.00%    8    0    7 -10.94% -11.44%
+variety long rare               9  +4.74%  +4.51%    0    3    9  +4.74%  +4.53%

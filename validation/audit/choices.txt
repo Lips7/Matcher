@@ -1,0 +1,30 @@
+de-long-choices      base     N   23 hits raw/norm/either   23/  23/  23 R/N earlier    6/  16 mean bytes raw/norm/either  334/ 158/ 142, union med   120 prefix [13, 20, 22, 22, 23, 23] CPU 754.6/951.8
+de-medium-choices    base     N   75 hits raw/norm/either   54/  69/  72 R/N earlier   17/  49 mean bytes raw/norm/either  231/ 160/ 140, union med   123 prefix [39, 65, 72, 72, 72, 72] CPU 1314.6/1058.3
+de-short-choices     base     N  127 hits raw/norm/either   12/  13/  21 R/N earlier   10/  10 mean bytes raw/norm/either   61/  60/  58, union med    55 prefix [21, 21, 21, 21, 21, 21] CPU 354.3/243.8
+en-long-choices      base     N   24 hits raw/norm/either   24/  24/  24 R/N earlier   10/  12 mean bytes raw/norm/either  238/ 227/ 150, union med   120 prefix [13, 21, 23, 23, 24, 24] CPU 718.6/797.2
+en-medium-choices    base     N   75 hits raw/norm/either   54/  53/  62 R/N earlier   25/  34 mean bytes raw/norm/either  264/ 233/ 200, union med   176 prefix [25, 49, 61, 62, 62, 62] CPU 565.7/579.9
+en-short-choices     base     N  127 hits raw/norm/either   11/   9/  17 R/N earlier   10/   7 mean bytes raw/norm/either   46/  47/  45, union med    40 prefix [17, 17, 17, 17, 17, 17] CPU 282.2/296.7
+es-long-choices      base     N   24 hits raw/norm/either   24/  24/  24 R/N earlier    7/  17 mean bytes raw/norm/either  436/ 280/ 241, union med   206 prefix [6, 14, 20, 23, 24, 24] CPU 684.0/698.4
+es-medium-choices    base     N   75 hits raw/norm/either   47/  57/  62 R/N earlier   20/  38 mean bytes raw/norm/either  296/ 253/ 219, union med   213 prefix [19, 49, 61, 61, 62, 62] CPU 755.3/589.2
+es-short-choices     base     N  127 hits raw/norm/either    7/   6/  12 R/N earlier    7/   5 mean bytes raw/norm/either   68/  69/  66, union med    69 prefix [12, 12, 12, 12, 12, 12] CPU 373.5/216.3
+fr-long-choices      base     N   12 hits raw/norm/either   12/  12/  12 R/N earlier    9/   3 mean bytes raw/norm/either  262/ 354/ 202, union med   172 prefix [3, 10, 11, 12, 12, 12] CPU 510.0/639.3
+fr-medium-choices    base     N   75 hits raw/norm/either   49/  55/  67 R/N earlier   28/  39 mean bytes raw/norm/either  263/ 228/ 180, union med   153 prefix [27, 57, 67, 67, 67, 67] CPU 697.1/582.5
+fr-short-choices     base     N  127 hits raw/norm/either    6/  14/  19 R/N earlier    5/  13 mean bytes raw/norm/either   69/  67/  66, union med    64 prefix [19, 19, 19, 19, 19, 19] CPU 412.6/243.3
+it-long-choices      base     N   12 hits raw/norm/either   12/  12/  12 R/N earlier    5/   7 mean bytes raw/norm/either  349/ 274/ 171, union med   138 prefix [4, 10, 11, 12, 12, 12] CPU 728.2/1070.3
+it-medium-choices    base     N   75 hits raw/norm/either   49/  52/  66 R/N earlier   28/  34 mean bytes raw/norm/either  260/ 263/ 202, union med   196 prefix [23, 51, 65, 66, 66, 66] CPU 1009.3/1027.9
+it-short-choices     base     N  127 hits raw/norm/either    6/  10/  15 R/N earlier    5/   9 mean bytes raw/norm/either   61/  59/  59, union med    60 prefix [15, 15, 15, 15, 15, 15] CPU 515.8/363.5
+long                 base     N  110 hits raw/norm/either  110/ 110/ 110 R/N earlier   43/  63 mean bytes raw/norm/either  321/ 251/ 183, union med   151 prefix [43, 87, 100, 107, 110, 110] 
+long                 swap     N  110 hits raw/norm/either  110/ 110/ 110 R/N earlier   52/  53 mean bytes raw/norm/either  282/ 285/ 191, union med   163 prefix [38, 84, 100, 108, 110, 110] 
+long                 rev      N  110 hits raw/norm/either  110/ 110/ 110 R/N earlier   41/  63 mean bytes raw/norm/either  389/ 320/ 235, union med   180 prefix [38, 73, 87, 99, 109, 110] 
+long                 shuffled N  880 hits raw/norm/either  880/ 880/ 880 R/N earlier  346/ 491 mean bytes raw/norm/either  348/ 293/ 218, union med   180 prefix [252, 629, 763, 835, 877, 880] 
+medium               base     N  450 hits raw/norm/either  310/ 347/ 399 R/N earlier  146/ 233 mean bytes raw/norm/either  258/ 225/ 186, union med   172 prefix [158, 330, 396, 398, 399, 399] 
+medium               swap     N  450 hits raw/norm/either  329/ 345/ 407 R/N earlier  187/ 200 mean bytes raw/norm/either  240/ 236/ 183, union med   170 prefix [155, 337, 405, 406, 407, 407] 
+medium               rev      N  450 hits raw/norm/either  266/ 305/ 369 R/N earlier  155/ 201 mean bytes raw/norm/either  281/ 260/ 217, union med   202 prefix [117, 288, 358, 369, 369, 369] 
+medium               shuffled N 3600 hits raw/norm/either 2352/2651/3145 R/N earlier 1313/1731 mean bytes raw/norm/either  268/ 244/ 200, union med   188 prefix [1106, 2501, 3088, 3143, 3145, 3145] 
+nl-long-choices      base     N   15 hits raw/norm/either   15/  15/  15 R/N earlier    6/   8 mean bytes raw/norm/either  274/ 283/ 200, union med   167 prefix [4, 12, 13, 15, 15, 15] CPU 565.5/713.9
+nl-medium-choices    base     N   75 hits raw/norm/either   57/  61/  70 R/N earlier   28/  39 mean bytes raw/norm/either  233/ 212/ 175, union med   160 prefix [25, 59, 70, 70, 70, 70] CPU 631.1/663.9
+nl-short-choices     base     N  127 hits raw/norm/either   11/  16/  23 R/N earlier   10/  12 mean bytes raw/norm/either   67/  66/  64, union med    66 prefix [23, 23, 23, 23, 23, 23] CPU 326.4/248.1
+short                base     N  762 hits raw/norm/either   53/  68/ 107 R/N earlier   47/  56 mean bytes raw/norm/either   62/  61/  60, union med    58 prefix [107, 107, 107, 107, 107, 107] 
+short                swap     N  762 hits raw/norm/either   60/  67/ 111 R/N earlier   45/  62 mean bytes raw/norm/either   62/  61/  59, union med    57 prefix [111, 111, 111, 111, 111, 111] 
+short                rev      N  762 hits raw/norm/either   32/  43/  69 R/N earlier   28/  40 mean bytes raw/norm/either   63/  62/  61, union med    61 prefix [69, 69, 69, 69, 69, 69] 
+short                shuffled N 6096 hits raw/norm/either  314/ 436/ 707 R/N earlier  290/ 412 mean bytes raw/norm/either   62/  62/  61, union med    60 prefix [707, 707, 707, 707, 707, 707] 

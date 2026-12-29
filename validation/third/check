@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+s=/workspace/scratch
+T=$s/rethink/third
+cd $T/tree
+. $s/tool-env
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=$s/review-target
+taskset -c 4 cargo test --locked -p matcher_rs --lib >$T/$1.tests 2>&1 || { tail -50 $T/$1.tests; exit 1; }
+tail -6 $T/$1.tests
+taskset -c 4 cargo clippy --locked -p matcher_rs --lib --tests -- -D warnings >$T/$1.clippy 2>&1 || { tail -50 $T/$1.clippy; exit 1; }
+tail -4 $T/$1.clippy

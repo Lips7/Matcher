@@ -1,0 +1,28 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 5ed6248..5760d38 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -463,12 +463,17 @@ impl PlainBlocks<'_> {
+         let bytes = &self.bytes[start..end];
+         let (stride, width) = layout::<LANES>(bytes.len(), self.overlap);
+         scan_lanes::<LANES, _, _>(self.dfa, bytes, self.overlap, |states, step| {
+-            for (lane, state) in states.iter().copied().enumerate() {
+-                // Only lane zero owns its prefix. Exclude bytes from the
+-                // previous block as well, including when the stride is zero.
+-                if !self.dfa.is_match(state) || (lane != 0 && step < width - stride) {
+-                    continue;
+-                }
++            let mut mask = 0u32;
++            for (lane, &state) in states.iter().enumerate() {
++                mask |= u32::from(self.dfa.is_match(state)) << lane;
++            }
++            if step < width - stride {
++                mask &= 1;
++            }
++            while mask != 0 {
++                let lane = mask.trailing_zeros() as usize;
++                mask &= mask - 1;
++                let state = states[lane];
+                 let pos = start + lane * stride + step + 1;
+                 if pos > begin && !hits.record(state, lane, pos - begin) {
+                     return ControlFlow::Break(());

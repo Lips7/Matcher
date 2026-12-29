@@ -1,0 +1,17 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+batch/normalize-ascii-long-512/batch_is_match	+1.28%	1.58%	3/12	-1.11%	3/12	706.23	712.19	1.00
+corpus-dev/zh-short-mixed/batch_find_all	-0.16%	1.17%	7/12	+0.15%	7/12	280.41	280.86	1.00
+decisions/covered/batch_match_ids	+0.72%	0.77%	2/12	-0.73%	2/12	61.33	61.93	1.00
+decisions/covered/batch_is_match	-1.87%	2.30%	11/12	+1.92%	11/12	11.27	10.90	1.00
+decisions/covered/batch_find_all	-0.12%	1.95%	6/12	+0.13%	6/12	71.28	71.13	1.00
+corpus-dev/zh-short-mixed/batch_find	+0.52%	1.24%	5/12	-0.50%	4/12	274.30	276.66	1.00
+corpus-dev/zh-short-mixed/batch_is_match	-0.79%	2.26%	7/12	+0.72%	7/12	179.37	178.33	1.00
+varied/han-compound-2048/batch_match_ids	-0.39%	2.05%	6/12	+0.41%	6/12	1391.56	1394.09	1.00
+batch/normalize-ascii-long-512/batch_find	+0.79%	1.18%	4/12	-0.74%	3/12	424.57	427.72	1.00
+corpus-dev/zh-short-mixed/batch_match_ids	-0.41%	1.29%	8/12	+0.45%	8/12	213.74	213.35	1.00
+decisions/covered/batch_find	+1.03%	1.39%	4/12	-1.00%	4/12	14.03	14.22	1.00
+batch/normalize-ascii-long-512/batch_find_all	+1.37%	1.16%	2/12	-1.42%	2/12	428.44	432.85	1.00
+varied/han-compound-2048/batch_find_all	-1.84%	2.21%	8/12	+1.92%	8/12	1417.85	1393.07	1.00
+batch/normalize-ascii-long-512/batch_match_ids	+0.02%	3.06%	6/12	+0.32%	8/12	427.57	432.10	1.00
+varied/han-compound-2048/batch_find	+1.58%	2.26%	4/12	-1.55%	4/12	1363.08	1381.39	1.00
+varied/han-compound-2048/batch_is_match	-0.19%	1.62%	7/12	+0.13%	7/12	732.13	734.09	1.00

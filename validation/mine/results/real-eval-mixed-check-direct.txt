@@ -1,0 +1,11 @@
+
+real-eval-mixed-check            fix APIs      CPU     wall  low high
+single                             2    8   +0.04%   +0.01%    0    0
+single family long                 1    4   -3.79%   -3.87%    0    0
+single family short                1    4   +4.01%   +4.04%    0    0
+single find                        2    2   -4.96%   -5.00%    0    0
+single find_all_into               2    2   +1.10%   +1.05%    0    0
+single is_match                    2    2  +11.15%  +11.17%    0    0
+single length reverse              1    4   +4.01%   +4.04%    0    0
+single length split                1    4   -3.79%   -3.87%    0    0
+single match_ids_into              2    2   -6.23%   -6.27%    0    0

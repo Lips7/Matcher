@@ -1,0 +1,8 @@
+
+core-eval-batch-check            fix APIs      CPU     wall  low high
+batch                              2    8   +5.46%   +6.74%    0    0
+batch batch_find                   2    2   +6.96%   +6.67%    0    0
+batch batch_find_all               2    2   +2.30%   +4.60%    0    0
+batch batch_is_match               2    2   +7.05%   +9.89%    0    0
+batch batch_match_ids              2    2   +5.58%   +5.87%    0    0
+batch suite varied                 2    8   +5.46%   +6.74%    0    0

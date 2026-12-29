@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; . "$s/tool-env";. "$s/business-results/env"; cd "$s/rethink/mine/work"
+base=$MATCHER_BENCH_DATA
+for g in "$@";do
+  case $g in
+    external/*) export MATCHER_BENCH_DATA=$s/horizon/scope-log/ordinary;;
+    *) export MATCHER_BENCH_DATA=$base;;
+  esac
+  for side in horizon-char-tail rethink-direct;do
+    for reps in 10 30;do
+      f=${g//\//-}-$side-$reps
+      printf '%d\n0\n' "$reps" | valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$f.data" "$s/batchlab/profile-$side" "${g%/*}" "${g##*/}" --paired >"$f.out" 2>"$f.log" || { tail -20 "$f.log";exit 1; }
+      grep '^totals:' "$f.data" >> "$f.log"
+    done
+    echo "$g $side done"
+  done
+done

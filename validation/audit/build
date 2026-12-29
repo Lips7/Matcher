@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; E=$s/rethink/audit; F=$s/flow; . "$s/tool-env"
+export CARGO_TARGET_DIR=$s/base-target CARGO_BUILD_JOBS=1 PYTHONDONTWRITEBYTECODE=1
+cd "$E/tree"
+taskset -pc 3 $$ >/dev/null
+label=$1
+cargo fmt -p matcher_rs
+git diff --check
+git diff -- matcher_rs/src matcher_rs/tests > "$E/$label.patch"
+git apply "$F/kit/extended.patch"
+trap 'git apply -R "$F/kit/extended.patch"' EXIT
+touch matcher_rs/src/lib.rs matcher_rs/benches/profile.rs
+cargo build --locked --profile bench -p matcher_rs --bench profile --message-format=json-render-diagnostics >"$E/$label.json"
+cp "$(python3 -c 'import json,sys;print(next(r["executable"] for l in sys.stdin if (r:=json.loads(l)).get("executable") and r["target"]["name"]=="profile" and not r["fresh"]))' < "$E/$label.json")" "$E/$label"
+sha256sum "$E/$label"

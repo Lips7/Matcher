@@ -1,0 +1,16 @@
+up core-eval-check +17.71% +17.67% varied-holdout/han-compound-2048/is_match
+up core-eval-check +12.83% +12.80% varied-holdout/han-compound-2048/find_all_into
+up core-eval-check +16.07% +15.64% varied/han-compound-2048/is_match
+up core-eval-check +13.38% +14.80% varied-holdout/han-compound-2048/find
+up core-eval-check +14.39% +14.93% varied/han-compound-2048/match_ids_into
+
+core-eval-check                  fix APIs      CPU     wall  low high
+single                            48   54  -15.06%  -15.81%    6    5
+single find                        2    2   +9.54%  +10.24%    0    1
+single find_all_into               2    2   +9.96%   +9.99%    0    1
+single is_match                   48   48  -14.89%  -15.66%    6    2
+single match_ids_into              2    2   +9.25%   +9.52%    0    1
+single suite corpus-dev           15   15   +0.56%   +0.45%    0    0
+single suite corpus-holdout       15   15   -0.33%   -0.23%    0    0
+single suite varied                9   12  -32.80%  -34.73%    3    2
+single suite varied-holdout        9   12  -37.93%  -39.06%    3    3

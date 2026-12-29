@@ -1,0 +1,29 @@
+real-build v2 A/A p90 drift 6.39% CPU, 6.08% wall
+Group                Cases APIs    CPU       wall     low high
+control               24  24   +0.19%   +0.12%   0   0
+all                   24  24  +64.50%  +66.05%   0  20
+CJK                    9   9  +75.68%  +78.72%   0   9
+ar                     3   3 +161.26% +163.43%   0   3
+build                 24  24  +64.50%  +66.05%   0  20
+common                 8   8  +96.39%  +98.37%   0   8
+el                     3   3  +54.67%  +56.39%   0   3
+he                     3   3  +29.58%  +29.92%   0   1
+hi                     3   3  +21.46%  +21.47%   0   1
+ja                     3   3  +54.44%  +56.30%   0   3
+ko                     3   3  +49.39%  +49.75%   0   3
+mid                    8   8  +59.50%  +61.70%   0   6
+rare                   8   8  +42.12%  +42.75%   0   6
+ru                     3   3  +55.52%  +55.75%   0   3
+short                 24  24  +64.50%  +66.05%   0  20
+zh                     3   3 +135.00% +143.89%   0   3
+Largest increases, absolute CPU ns per unit in log
+external/zh-common-short/build                     +209.12% 1
+external/ar-rare-short/build                       +208.99% 1
+external/zh-mid-short/build                        +206.33% 1
+external/ar-mid-short/build                        +201.40% 1
+external/he-common-short/build                     +99.22% 1
+external/ja-common-short/build                     +94.92% 1
+external/ar-common-short/build                     +91.48% 1
+external/hi-common-short/build                     +82.57% 1
+external/ru-common-short/build                     +79.47% 1
+external/el-common-short/build                     +73.60% 1

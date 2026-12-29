@@ -1,0 +1,14 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 5ed6248..223c285 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -105,6 +105,9 @@ impl Index {
+         let overlap = max_len - 1;
+         let rest = &bytes[checked.saturating_sub(overlap)..];
+         // A witness can come from any lane, including its overlap.
++        if rest.len().saturating_sub(overlap) < LANES {
++            return dfa.probe(rest).map(|(state, _)| dfa.longest(state));
++        }
+         scan_lanes::<LANES, _, _>(dfa, rest, overlap, |states, _| {
+             let state = states.iter().copied().find(|&s| dfa.is_match(s)).unwrap();
+             ControlFlow::Break(dfa.longest(state))

@@ -1,0 +1,19 @@
+up short-wide +7.29% +7.32% external/ja-short-head12/is_match
+up short-wide +3.47% +3.56% external/ar-short-tail12/find_any
+up short-wide +6.07% +6.06% external/hi-short-tail12/find_any
+up short-wide +5.88% +5.83% external/he-short-head12/find_any
+up short-wide +4.15% +4.15% external/hi-short-head12/find_any
+up short-wide +3.47% +3.78% external/ru-short-head256/is_match
+up short-wide +4.95% +5.00% external/el-short-tail256/is_match
+
+short-wide                       fix APIs      CPU     wall  low high
+single                            48   96   +0.51%   +0.51%    4    7
+single family head12               8   16   +1.20%   +1.22%    0    3
+single family head2048             8   16   -0.92%   -0.94%    1    0
+single family head256              8   16   +0.59%   +0.57%    0    1
+single family tail12               8   16   +1.48%   +1.48%    1    2
+single family tail2048             8   16   -0.77%   -0.78%    2    0
+single family tail256              8   16   +1.51%   +1.56%    0    1
+single find_any                   48   48   +0.34%   +0.34%    2    4
+single is_match                   48   48   +0.67%   +0.68%    2    3
+single length short               48   96   +0.51%   +0.51%    4    7

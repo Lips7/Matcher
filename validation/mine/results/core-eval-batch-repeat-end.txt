@@ -1,0 +1,16 @@
+up core-eval-batch-repeat +8.86% +8.85% decisions/covered/batch_is_match
+up core-eval-batch-repeat +8.35% +8.48% varied/han-compound-2048/batch_match_ids
+up core-eval-batch-repeat +5.12% +5.12% varied/han-compound-2048/batch_find_all
+up core-eval-batch-repeat +2.67% +2.70% varied/han-compound-2048/batch_find
+up core-eval-batch-repeat +9.62% +9.45% varied/han-compound-2048/batch_is_match
+
+core-eval-batch-repeat           fix APIs      CPU     wall  low high
+batch                              4   16   +2.02%   +2.03%    0    5
+batch batch_find                   4    4   +0.15%   +0.16%    0    1
+batch batch_find_all               4    4   +0.25%   +0.24%    0    1
+batch batch_is_match               4    4   +5.03%   +4.99%    0    2
+batch batch_match_ids              4    4   +2.75%   +2.81%    0    1
+batch suite batch                  1    4   +0.16%   +0.21%    0    0
+batch suite corpus-dev             1    4   +0.17%   +0.18%    0    0
+batch suite decisions              1    4   +1.49%   +1.46%    0    1
+batch suite varied                 1    4   +6.41%   +6.40%    0    4

@@ -1,0 +1,18 @@
+up real-eval-real-check +8.65% +11.04% external/ar-rare-medium/is_match
+up real-eval-real-check +10.44% +10.57% external/hi-rare-medium/find
+up real-eval-real-check +10.38% +12.98% external/el-common-short/find
+up real-eval-real-check +17.81% +17.85% external/hi-mid-short/find
+up real-eval-real-check +20.26% +22.90% external/he-rare-short/find
+up real-eval-real-check +16.16% +16.25% external/he-mid-short/find
+
+real-eval-real-check             fix APIs      CPU     wall  low high
+single                             7   28   +1.45%   +1.86%    3    6
+single family medium               2    8   -1.79%   -1.60%    3    2
+single family short                5   20   +2.77%   +3.28%    0    4
+single find                        7    7   +8.19%   +8.91%    1    5
+single find_all_into               7    7   -2.03%   -1.60%    1    0
+single is_match                    7    7   +1.84%   +2.73%    0    1
+single length common               1    4   +1.56%   +2.77%    0    1
+single length mid                  2    8   +4.03%   +3.85%    0    2
+single length rare                 4   16   +0.15%   +0.65%    3    3
+single match_ids_into              7    7   -1.89%   -2.23%    1    0

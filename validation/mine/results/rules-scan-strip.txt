@@ -1,0 +1,15 @@
+up rules-scan +12.06% +12.18% external/es-long-localized/find_all_into
+up rules-scan +12.74% +12.50% external/fr-long-topics/match_ids_into
+
+rules-scan                       fix APIs      CPU     wall  low high
+single                            72  216   +1.34%   +1.44%    0    2
+single family choices             18   54   +1.49%   +0.86%    0    0
+single family exceptions          18   54   +0.75%   +1.13%    0    0
+single family localized           18   54   +1.55%   +1.57%    0    1
+single family topics              18   54   +1.58%   +2.21%    0    1
+single find_all_into              72   72   +2.05%   +2.29%    0    1
+single is_match                   72   72   -0.22%   -0.12%    0    0
+single length long                24   72   +3.04%   +3.08%    0    2
+single length medium              24   72   +1.15%   +0.85%    0    0
+single length short               24   72   -0.14%   +0.42%    0    0
+single match_ids_into             72   72   +2.20%   +2.18%    0    1

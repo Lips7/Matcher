@@ -1,0 +1,10 @@
+
+alt-independent                  fix APIs      CPU     wall  low high
+single                             9   27   +0.09%   -2.18%    0    0
+single family middle               9   27   +0.09%   -2.18%    0    0
+single find                        9    9   -0.90%   +0.23%    0    0
+single find_all_into               9    9   +0.36%   -9.86%    0    0
+single length long                 3    9   +0.95%   -4.18%    0    0
+single length medium               3    9   -0.19%   +2.15%    0    0
+single length short                3    9   -0.50%   -4.38%    0    0
+single match_ids_into              9    9   +0.81%   +3.58%    0    0

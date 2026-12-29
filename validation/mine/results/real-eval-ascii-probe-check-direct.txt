@@ -1,0 +1,20 @@
+up real-eval-ascii-probe-check +11.88% +12.03% external/ru-ascii-short/batch_find_any
+up real-eval-ascii-probe-check +5.56% +5.60% external/ru-ascii-short/batch_find
+up real-eval-ascii-probe-check +6.41% +6.43% external/ja-ascii-short/batch_find
+up real-eval-ascii-probe-check +4.81% +4.92% external/ja-ascii-long/batch_is_match
+up real-eval-ascii-probe-check +16.57% +16.51% external/ja-ascii-short/batch_find_any
+up real-eval-ascii-probe-check +4.85% +4.84% external/zh-ascii-short/batch_find
+up real-eval-ascii-probe-check +22.10% +22.59% external/zh-ascii-short/batch_is_match
+up real-eval-ascii-probe-check +15.39% +15.55% external/ja-ascii-short/batch_is_match
+up real-eval-ascii-probe-check +16.04% +16.03% external/ru-ascii-short/batch_is_match
+
+real-eval-ascii-probe-check      fix APIs      CPU     wall  low high
+batch                              4   20   +5.56%   +5.70%    0    9
+batch batch_find                   4    4   +4.60%   +4.65%    0    3
+batch batch_find_all               4    4   +1.91%   +2.31%    0    0
+batch batch_find_any               4    4   +7.96%   +7.99%    0    2
+batch batch_is_match               4    4  +14.41%  +14.60%    0    4
+batch batch_match_ids              4    4   -0.45%   -0.42%    0    0
+batch family long                  1    5   +2.91%   +2.97%    0    1
+batch family short                 3   15   +6.46%   +6.63%    0    8
+batch length ascii                 4   20   +5.56%   +5.70%    0    9

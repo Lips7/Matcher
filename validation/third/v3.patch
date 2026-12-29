@@ -1,0 +1,233 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index 41ea250..bef92e7 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -39,7 +39,7 @@ const MIN_BATCH: usize = 8;
+ fn eligible<'a, const SHORT_ROWS: usize>(
+     texts: &[&str],
+     compiled: &'a Compiled,
+-) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>)> {
++) -> Option<(&'a crate::compiler::PackedRules, BatchDfa<'a>, bool)> {
+     if texts.len() < MIN_BATCH {
+         return None;
+     }
+@@ -61,14 +61,15 @@ fn eligible<'a, const SHORT_ROWS: usize>(
+     {
+         return None;
+     }
+-    if rules.prefer_rows(texts) {
++    let vector = rules.vectorized() && batch.vector_rows(texts);
++    if vector && rules.prefer_rows(texts) {
+         return None;
+     }
+-    Some((rules, batch))
++    Some((rules, batch, vector))
+ }
+ 
+ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+-    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
++    let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(
+             texts,
+             output,
+@@ -76,7 +77,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+             |id| id.is_some(),
+         );
+     };
+-    if !rules.vectorized() {
++    if !vector {
+         return batch.exists(texts, output);
+     }
+     batch.first(
+@@ -88,21 +89,19 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
+ }
+ 
+ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
+-    let Some((rules, batch)) = eligible::<0>(texts, compiled) else {
++    let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
+         return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
+     };
+     batch.first(
+         texts,
+         output,
+         |pattern| Some(rules.id(pattern)),
+-        rules
+-            .vectorized()
+-            .then_some(|s: &str| rules.any_pattern::<true>(s)),
++        vector.then_some(|s: &str| rules.any_pattern::<true>(s)),
+     );
+ }
+ 
+ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
+-    let Some((rules, batch)) = eligible::<4>(texts, compiled) else {
++    let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
+         return texts.iter().map(|text| compiled.find(text)).collect();
+     };
+     let mut output: Vec<_> = texts
+@@ -133,7 +132,7 @@ pub(crate) fn collect<'t, T>(
+     result: impl Fn(RuleId, usize, usize) -> T,
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+-    let Some((rules, batch)) = eligible::<1>(texts, compiled) else {
++    let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+         for (slot, &doc) in output.iter_mut().zip(texts) {
+             fallback(doc, slot);
+         }
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index 72f589f..9839a1a 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -85,6 +85,15 @@ fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State
+ }
+ 
+ impl BatchDfa<'_> {
++    // A capped scan gives up the all-ASCII rejection in the full DFA.
++    // Keep that rejection when no row can profit from a vector suffix.
++    pub(crate) fn vector_rows(&self, texts: &[&str]) -> bool {
++        !self.skip_ascii
++            || texts
++                .iter()
++                .any(|s| s.len() >= MIN_VECTOR_ROW && !s.as_bytes()[0].is_ascii())
++    }
++
+     // The first matching state gives the earliest end. Continue that state
+     // only while a longer literal could still beat the best start. Packed
+     // literals are unique, so equal ranges cannot have competing IDs.
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index 10b6e7d..d1c5d1e 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -36,10 +36,12 @@ impl Index {
+ 
+     #[inline]
+     pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
+-        let Some((dfa, Start::Any)) = self.unfiltered_dfa() else {
++        let Some((dfa, start @ (Start::Any | Start::NonAscii))) = self.unfiltered_dfa() else {
+             return self.any_pattern(text);
+         };
+-        let bytes = text.as_bytes();
++        // A vector fallback may leave less than one long block. Preserve
++        // the independent scans after skipping any ASCII-only prefix.
++        let bytes = &text.as_bytes()[start.offset(text)?..];
+         // A witness can come from any lane. Keep this serial probe short
+         // even when earliest-start queries profit from a longer prefix.
+         let end = bytes.len().min(16);
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index a6569aa..46edcb8 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -78,16 +78,28 @@ impl Windows {
+         // Split dictionaries can always use scalar windows. A selective
+         // byte search or single-word ID bitmap is only worth replacing
+         // when the vector filter can reject most positions.
+-        let scalar = words.len() > 64
+-            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))));
+         let vector = pairs::backend(words.len());
++        let scalar = words.len() > 64
++            && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))))
++            && words.iter().any(|word| word.is_ascii());
+         if (!scalar && vector.is_none())
+             || words.len() > u16::MAX as usize
+-            || !words.iter().any(|word| word.is_ascii())
+             || !words.iter().all(|w| (3..=64).contains(&w.len()))
+         {
+             return None;
+         }
++        // A shared UTF-8 lead can consume half of a four-byte anchor.
++        // Limit the number of words per table row in that case.
++        if !scalar
++            && let Some(backend) = vector
++            && words.len() > backend.rows()
++            && !words[0].as_bytes()[0].is_ascii()
++            && words
++                .iter()
++                .all(|word| word.as_bytes()[0] == words[0].as_bytes()[0])
++        {
++            return None;
++        }
+         let mut freq = vec![0u32; ROWS];
+         for word in words {
+             for x in word.as_bytes().windows(4).map(load) {
+@@ -420,6 +432,11 @@ impl Index {
+         let Some((dfa, start)) = self.dense_index() else {
+             return false;
+         };
++        // Leave ASCII prefixes to the DFA, which can skip them and
++        // reject entirely ASCII input without repeating the search.
++        if matches!(start, Start::NonAscii) && text.as_bytes().first().is_none_or(u8::is_ascii) {
++            return false;
++        }
+         if !dfa.filtered() {
+             return !race_lanes;
+         }
+diff --git a/matcher_rs/tests/unit/search/window.rs b/matcher_rs/tests/unit/search/window.rs
+index 78a2216..1e23749 100644
+--- a/matcher_rs/tests/unit/search/window.rs
++++ b/matcher_rs/tests/unit/search/window.rs
+@@ -248,3 +248,66 @@ fn vector_witness_preserves_every_anchor_and_the_last_triple() {
+         }
+     }
+ }
++
++#[test]
++fn unicode_windows_resume_after_an_interior_anchor() {
++    let words = [
++        "中国人民",
++        "東京都市",
++        "산업기술",
++        "животное",
++        "παιχνίδι",
++        "שעתיים",
++        "المدينة",
++        "खिड़की",
++        "💡🌱🍋🚲",
++        "écriture",
++        "čištění",
++        "αριστερά",
++        "высокий",
++        "浙江大学",
++        "청소년기",
++        "台北車站",
++        "北海道庁",
++    ];
++    let matcher = words
++        .iter()
++        .enumerate()
++        .fold(Matcher::builder(), |b, (id, word)| {
++            b.add_literal(id as u32, Transform::NONE, *word)
++        })
++        .build()
++        .unwrap();
++    let rules = matcher.compiled.plain_rules().unwrap();
++    let patterns = rules.patterns();
++    let Some(windows) = rules.windows("中国人民", WindowGoal::Any) else {
++        assert!(crate::search::simd::Backend::detect().is_none());
++        return;
++    };
++    assert!(windows.vectorized());
++    // Repeat a four-byte anchor rounded out to whole scalars. No complete
++    // word appears, so the witness scan must reject its dense prefix.
++    let entry = windows
++        .entries
++        .iter()
++        .find(|e| rules.id(e.pattern as usize) == 0)
++        .unwrap();
++    let pos = usize::from(entry.offset);
++    let word = words[0];
++    let decoy = &word[word.floor_char_boundary(pos)..word.ceil_char_boundary(pos + 4)];
++    let prefix = format!("{}{}", "空".repeat(60), decoy.repeat(128));
++    let base = windows.any(patterns, &prefix).unwrap_err();
++    assert!(base > 0 && prefix.is_char_boundary(base));
++    assert!(!matcher.is_match(&prefix));
++    for (id, word) in words.iter().enumerate() {
++        for pad in [0, 31, 63, 4095, 4096] {
++            let input = format!("{prefix}{}{word}", " ".repeat(pad));
++            let hit = matcher.find(&input).unwrap();
++            assert_eq!(hit.id, id as u32);
++            assert_eq!(hit.start..hit.end, prefix.len() + pad..input.len());
++            assert_eq!(matcher.find_any(&input), Some(hit.id));
++            assert_eq!(matcher.match_ids(&input), [hit.id]);
++            assert_eq!(matcher.find_all(&input), [hit]);
++        }
++    }
++}

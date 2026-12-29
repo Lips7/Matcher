@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch
+E=$s/rethink/audit
+F=$s/flow
+H=$s/horizon
+. "$s/tool-env"
+. "$s/business-results/env"
+export CARGO_TARGET_DIR=$s/base-target CARGO_BUILD_JOBS=1 PYTHONDONTWRITEBYTECODE=1
+cd "$E/tree"
+taskset -pc 3 $$ >/dev/null
+R=$E/spans
+mkdir -p "$R"
+test -z "$(git status --porcelain)"
+git apply "$F/kit/extended.patch"
+python3 "$E/span_meter.py" > "$R/header"
+git diff > "$R/meter.patch"
+trap 'git apply -R "$R/meter.patch"; rm matcher_rs/benches/suite/external.rs' EXIT
+cargo build --locked --profile test --bench suite -p matcher_rs --message-format=json-render-diagnostics > "$E/meter.json"
+bin=$(python3 -c 'import sys,json;print(next(x["executable"] for l in sys.stdin if (x:=json.loads(l)).get("executable") and x["target"]["name"]=="suite" and not x["fresh"]))' <"$E/meter.json")
+for g in ordinary ud1 ud2 hold variety corpus-dev holdout varied varheld matrix decisions; do
+ (
+  opts=(); panel=$g
+  case $g in
+   ud1) panel=external; export MATCHER_BENCH_DATA=$F/data;opts=(mixed norm);;
+   ud2) panel=external; export MATCHER_BENCH_DATA=$F/confirm-log/work/data;opts=(mixed norm);;
+   hold) panel=external; export MATCHER_BENCH_DATA=$H/hold/data;opts=(mixed norm);;
+   ordinary) panel=external;export MATCHER_BENCH_DATA=$H/scope-log/ordinary;;
+   variety) panel=external;export MATCHER_BENCH_DATA=$H/early/variety;opts=(7200);;
+   holdout) panel=corpus-dev;opts=(--holdout);;
+   varheld) panel=varied;opts=(--holdout);;
+  esac
+  cp "$R/header" "$R/$g.tsv"
+  "$bin" --fixed-work --focus "$panel" "${opts[@]}" >"$R/$g.rows" 2>>"$R/$g.tsv"
+  wc -l "$R/$g.tsv"
+ )
+done

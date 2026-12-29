@@ -1,0 +1,16 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/rethink/lanes/tree/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 13.28s
+     Running tests/test_transformed_reference.rs (/workspace/scratch/opt-target/debug/build/matcher_rs/1597e838845f0db0/out/test_transformed_reference-1597e838845f0db0)
+
+running 8 tests
+test deletion_preserves_thresholds_and_source_intervals ... ok
+test generated_edges_and_typed_spaces_match_reference ... ok
+test independent_literal_groups_compete_with_cross_view_proofs ... ok
+test production_matches_transformed_reference ... ok
+test raw_literal_winner_precedes_an_independent_veto_group ... ok
+test shared_conditions_extended ... ok
+test shared_conditions_use_their_own_scope_and_polarity ... ok
+test transformation_fixtures_match_reference ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.51s
+

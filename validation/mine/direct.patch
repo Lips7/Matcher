@@ -1,0 +1,23 @@
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index d1c5d1e..1f2e961 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -36,12 +36,16 @@ impl Index {
+ 
+     #[inline]
+     pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
+-        let Some((dfa, start @ (Start::Any | Start::NonAscii))) = self.unfiltered_dfa() else {
++        let Some((dfa, start)) = self.unfiltered_dfa() else {
+             return self.any_pattern(text);
+         };
+         // A vector fallback may leave less than one long block. Preserve
+         // the independent scans after skipping any ASCII-only prefix.
+-        let bytes = &text.as_bytes()[start.offset(text)?..];
++        let bytes = match start {
++            Start::Any => text.as_bytes(),
++            Start::NonAscii => super::start::ascii_prefix(text)?.1.as_bytes(),
++            Start::Shared(_) => return self.any_pattern(text),
++        };
+         // A witness can come from any lane. Keep this serial probe short
+         // even when earliest-start queries profit from a longer prefix.
+         let end = bytes.len().min(16);

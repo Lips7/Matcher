@@ -1,0 +1,9 @@
+
+fresh-split                      fix APIs      CPU     wall  low high
+single                             6   18   +4.67%   +5.84%    0    0
+single family mixed                3    9   +2.58%   +4.22%    0    0
+single family mixed-small          3    9   +6.80%   +7.49%    0    0
+single find                        6    6   +3.22%   +5.60%    0    0
+single find_all_into               6    6   +6.67%   +7.42%    0    0
+single length long                 6   18   +4.67%   +5.84%    0    0
+single match_ids_into              6    6   +4.16%   +4.53%    0    0

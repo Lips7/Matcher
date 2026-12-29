@@ -1,0 +1,9 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/en-frequent-medium/is_match	-4.57%	9.75%	8/12	+4.78%	8/12	44.12	39.08	1.00
+external/de-midrank-medium/is_match	+8.11%	9.66%	4/12	-7.44%	4/12	86.59	93.10	1.00
+external/en-frequent-medium/find_all_into	+1.52%	2.39%	4/12	-1.65%	4/12	229.50	229.96	1.00
+external/de-midrank-medium/find_all_into	+0.10%	2.02%	6/12	+0.00%	6/12	184.61	182.90	1.00
+external/en-frequent-medium/match_ids_into	+3.31%	2.80%	4/12	-4.20%	4/12	143.33	143.81	1.00
+external/de-midrank-medium/match_ids_into	+2.32%	2.11%	3/12	-2.24%	3/12	117.06	119.18	1.00
+external/en-frequent-medium/find	+0.74%	5.87%	5/12	-0.85%	5/12	54.39	55.00	1.00
+external/de-midrank-medium/find	+4.85%	5.66%	4/12	-5.09%	4/12	77.27	82.95	1.00

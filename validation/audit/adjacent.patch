@@ -1,0 +1,52 @@
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index 2d65acb..d315107 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -329,8 +329,16 @@ impl<'a> Projected<'a> {
+         let first = self
+             .spans
+             .partition_point(|span| span.view_end <= range.start);
+-        let last = self.spans.partition_point(|span| span.view_end < range.end);
+-        self.spans[first].start(range.start)..self.spans[last].end(range.end)
++        // The end of a nonempty hit is in the starting span or a later
++        // one. When the first span ends too soon a successor must exist.
++        let start = &self.spans[first];
++        let next = first + usize::from(start.view_end < range.end);
++        let mut last = &self.spans[next];
++        if last.view_end < range.end {
++            let index = self.spans.partition_point(|span| span.view_end < range.end);
++            last = &self.spans[index];
++        }
++        start.start(range.start)..last.end(range.end)
+     }
+ 
+     #[cfg(test)]
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 00c6942..b6900be 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -406,3 +406,24 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
+         }
+     }
+ }
++
++#[test]
++fn projection_endpoints_within_and_across_spans() {
++    let text = "aaß.ﬃ___国!!abc";
++    for pipeline in [
++        Transform::NORMALIZE,
++        Transform::DELETE,
++        Transform::DELETE | Transform::NORMALIZE | Transform::ROMANIZE_COMPACT,
++    ] {
++        let view = pipeline.projected(text);
++        assert!(view.spans.len() > 1);
++        // A candidate lower bound may point inside a UTF-8 scalar.
++        for start in 0..view.text.len() {
++            let first = view.spans.iter().find(|s| s.view_end > start).unwrap();
++            for end in start + 1..=view.text.len() {
++                let last = view.spans.iter().find(|s| s.view_end >= end).unwrap();
++                assert_eq!(view.original(start..end), first.start(start)..last.end(end));
++            }
++        }
++    }
++}

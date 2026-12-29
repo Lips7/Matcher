@@ -1,0 +1,28 @@
+ascii-probe v2 A/A p90 drift 7.21% CPU, 11.35% wall
+Group                Cases APIs    CPU       wall     low high
+control                8  40   -0.41%   -0.33%   0   0
+all                    8  40  +19.05%  +19.93%   0   8
+CJK                    4  20  +38.44%  +40.02%   0   8
+ascii                  8  40  +19.05%  +19.93%   0   8
+batch_find             8   8  +12.25%  +12.75%   0   1
+batch_find_all         8   8  +16.51%  +18.04%   0   1
+batch_find_any         8   8  +25.79%  +24.00%   0   2
+batch_is_match         8   8  +24.53%  +24.85%   0   3
+batch_match_ids        8   8  +16.72%  +20.40%   0   1
+he                     2  10   +0.32%   +0.51%   0   0
+ja                     2  10   +5.17%   +5.34%   0   1
+long                   4  20   +2.18%   +2.35%   0   2
+ru                     2  10   +4.46%   +4.96%   0   0
+short                  4  20  +38.70%  +40.52%   0   6
+zh                     2  10  +82.24%  +86.14%   0   7
+Largest increases, absolute CPU ns per unit in log
+external/zh-ascii-short/batch_is_match             +293.83% 1
+external/zh-ascii-short/batch_find_any             +265.35% 1
+external/zh-ascii-short/batch_match_ids            +207.35% 1
+external/zh-ascii-short/batch_find_all             +183.83% 1
+external/zh-ascii-short/batch_find                 +119.53% 1
+external/zh-ascii-long/batch_is_match              +24.18% 1
+external/he-ascii-short/batch_find_any             +18.58% 0
+external/zh-ascii-long/batch_find_any              +17.50% 1
+external/ru-ascii-short/batch_find_any             +11.53% 0
+external/ja-ascii-short/batch_is_match             +11.33% 1

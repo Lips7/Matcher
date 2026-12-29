@@ -1,0 +1,13 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/hi-rare-medium/is_match	+1.24%	1.10%	4/12	-1.30%	4/12	379.27	383.92	1.00
+external/hi-mid-short/is_match	+0.14%	0.78%	5/12	-0.14%	4/12	134.41	134.15	1.00
+external/hi-rare-medium/match_ids_into	+1.50%	2.56%	5/12	-1.34%	5/12	386.24	390.15	1.00
+external/hi-rare-medium/find	+0.08%	1.02%	6/12	-0.06%	6/12	385.83	399.27	1.00
+external/hi-mid-short/find	+4.46%	3.54%	2/12	-4.27%	2/12	146.65	155.99	1.00
+external/hi-rare-medium/find_all_into	+1.27%	1.90%	3/12	-1.29%	3/12	390.04	397.74	1.00
+external/ar-rare-medium/is_match	+10.18%	2.49%	0/12	-8.68%	0/12	632.63	691.64	1.00
+external/ar-rare-medium/find_all_into	-15.57%	3.27%	11/12	+18.56%	11/12	614.13	531.81	1.00
+external/hi-mid-short/match_ids_into	-0.12%	1.94%	6/12	+0.14%	6/12	162.87	163.19	1.00
+external/hi-mid-short/find_all_into	-1.79%	3.20%	8/12	+1.97%	8/12	165.66	165.24	1.00
+external/ar-rare-medium/find	-9.11%	6.31%	10/12	+10.03%	10/12	487.70	443.56	1.00
+external/ar-rare-medium/match_ids_into	-8.17%	2.35%	12/12	+8.79%	12/12	363.67	334.86	1.00

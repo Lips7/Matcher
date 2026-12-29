@@ -1,0 +1,28 @@
+naturalspan span A/A p90 drift 6.67% CPU, 6.52% wall
+Group                Cases APIs    CPU       wall     low high
+control               36  72   -0.29%   -0.28%   3   2
+all                   36  72   -9.32%   -9.53%  25   0
+CJK                   27  54  -11.80%  -12.02%  24   0
+common                12  24   -8.27%   -8.97%  10   0
+find_all_into         36  36  -10.30%  -10.55%  14   0
+is_match              36  36   -8.33%   -8.50%  11   0
+ja                     9  18   -8.38%   -8.62%   6   0
+ko                     9  18   -2.07%   -3.19%   3   0
+long                  12  24  -12.21%  -12.73%  12   0
+medium                12  24  -10.99%  -11.69%   9   0
+mid                   12  24   -7.79%   -6.72%   6   0
+rare                  12  24  -11.85%  -12.80%   9   0
+ru                     9  18   -1.45%   -1.63%   1   0
+short                 12  24   -4.59%   -3.92%   4   0
+zh                     9  18  -23.53%  -23.03%  15   0
+Largest increases, absolute CPU ns per unit in log
+external/ru-rare-short/find_all_into                +8.18% 0
+external/ko-mid-short/is_match                      +7.30% 0
+external/ko-common-medium/is_match                  +7.06% 0
+external/ru-common-long/is_match                    +5.75% 0
+external/ko-rare-long/find_all_into                 +5.60% 0
+external/ru-rare-long/find_all_into                 +4.54% 0
+external/ko-rare-long/is_match                      +4.06% 0
+external/zh-mid-short/is_match                      +3.58% 0
+external/ru-mid-short/find_all_into                 +3.39% 0
+external/ko-mid-medium/is_match                     +2.84% 0

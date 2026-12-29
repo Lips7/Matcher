@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch
+T=$s/rethink/third
+cd $T
+. $s/tool-env
+export CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=$s/review-target
+panel=$1
+name=$2
+ms=${3:-2}
+blocks=${4:-4}
+pairs=${5:-2}
+base=$s/batchlab/profile-horizon-char-tail
+test=$T/profile-$name
+if [[ $name == aa* ]];then test=$base;fi
+case $panel in
+scripts*) export MATCHER_BENCH_DATA=$s/flow/dense-inputs;;
+std*) export MATCHER_BENCH_DATA=$s/recover-panel/target/bench-data;;
+*) export MATCHER_BENCH_DATA=$T/data;;
+esac
+mapfile -t cells < "$panel.txt"
+taskset -c 4 python3 -B tree/scripts/perf/native_pair.py "$base" "$test" "$panel-$name.tsv" --cpu 4 --ms "$ms" --blocks "$blocks" --pairs "$pairs" "${cells[@]}" > "$panel-$name.log"
+echo "$panel-$name done"

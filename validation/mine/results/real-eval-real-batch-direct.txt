@@ -1,0 +1,22 @@
+up real-eval-real-batch +13.28% +12.83% external/hi-rare-medium/batch_find
+up real-eval-real-batch +21.89% +21.97% external/hi-rare-short/batch_find
+up real-eval-real-batch +9.15% +9.30% external/el-common-long/batch_find_all
+up real-eval-real-batch +11.08% +10.95% external/he-common-short/batch_find
+up real-eval-real-batch +30.44% +31.27% external/he-rare-short/batch_find
+up real-eval-real-batch +11.89% +12.27% external/ar-rare-medium/batch_is_match
+up real-eval-real-batch +12.64% +12.55% external/ko-rare-short/batch_is_match
+up real-eval-real-batch +11.53% +11.55% external/hi-common-short/batch_find
+up real-eval-real-batch +22.58% +21.11% external/he-mid-short/batch_find
+
+real-eval-real-batch             fix APIs      CPU     wall  low high
+batch                             72  288  -26.92%  -27.23%  148    9
+batch batch_find                  72   72  -33.32%  -33.97%   37    6
+batch batch_find_all              72   72  -26.78%  -26.86%   36    1
+batch batch_is_match              72   72  -20.07%  -20.41%   37    2
+batch batch_match_ids             72   72  -26.89%  -27.03%   38    0
+batch family long                 24   96  -40.00%  -40.53%   61    1
+batch family medium               24   96  -23.48%  -23.76%   50    2
+batch family short                24   96  -14.98%  -15.00%   37    6
+batch length common               24   96  -21.15%  -21.45%   45    3
+batch length mid                  24   96  -30.73%  -31.07%   60    1
+batch length rare                 24   96  -28.52%  -28.82%   43    5

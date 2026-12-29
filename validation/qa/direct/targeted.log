@@ -1,0 +1,40 @@
+   Compiling matcher_rs v1.0.0 (/workspace/Matcher/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 20.62s
+     Running unittests src/lib.rs (/workspace/scratch/test-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 32 tests
+test compiler::group::tests::folded_ascii_and_unicode_projection_agree_with_literals ... ok
+test compiler::group::tests::folded_ids_cover_ascii_and_unicode_at_different_offsets ... ok
+test compiler::group::tests::folded_index_handles_mixed_words_and_unicode_edits ... ok
+test compiler::group::tests::folded_medium_dictionaries_keep_unicode_ranges_and_guards ... ok
+test compiler::input::tests::unicode_views_keep_active_stages_and_fall_back_on_generated_changes ... ok
+test compiler::plain::tests::small_raw_dictionaries_preserve_unicode_and_overlaps ... ok
+test search::batch::tests::draining_uneven_rows_preserves_every_end_across_replay ... ok
+test search::batch::tests::live_witnesses_keep_row_offsets_across_prefix_middle_and_tail ... ok
+test search::batch::tests::refill_preserves_each_document_overlaps_and_final_states ... ok
+test search::batch::tests::repeated_suffix_chains_stop_within_each_document_only ... ok
+test search::batch::tests::unicode_batches_can_reject_ascii_rows_without_probes ... ok
+test search::batch::tests::wide_witness_probe_skips_misses_and_keeps_a_shorter_crossing_hit ... ok
+test search::batch::tests::witness_tail_keeps_both_partial_states_and_row_offsets ... ok
+test search::batch::tests::witness_tail_keeps_patterns_crossing_the_probe_and_lane_boundaries ... ok
+test search::double_array::bytewise_tests::common_prefix_and_unicode_keep_the_byte_automaton ... ok
+test search::first::tests::automaton_widths_and_earliest_hits_match_reference ... ok
+test search::first::tests::first_end_proof_includes_nested_and_tied_hits ... ok
+test search::first::tests::first_in_preserves_cross_block_winners ... ok
+test search::first::tests::leftmost_preserves_sorted_ordinals ... ok
+test search::first::tests::unsorted_patterns_keep_containers_for_first ... ok
+test search::start::tests::shared_prefix_ends_at_a_character_boundary ... ok
+test search::start::tests::shared_start_skips_long_input_and_keeps_short_input_offsets ... ok
+test search::tests::large_unicode_dictionary_prefix_filter_preserves_presence ... ok
+test search::tests::unicode_prefix_gate_preserves_character_boundaries_and_size_threshold ... ok
+test search::window::tests::avx2_falls_back_to_wider_tables_when_the_small_filter_saturates ... ok
+test search::window::tests::shared_prefix_sample_selects_a_scanner_without_discarding_late_matches ... ok
+test search::window::tests::unicode_batch_witnesses_cover_ascii_prefix_and_row_cutoffs ... ok
+test search::window::tests::unicode_windows_resume_after_an_interior_anchor ... ok
+test search::window::tests::vector_filter_keeps_triples_in_every_lane_with_any_following_byte ... ok
+test search::window::tests::vector_witness_preserves_every_anchor_and_the_last_triple ... ok
+test search::window::tests::window_offsets_tails_and_resume_match_literal_search ... ok
+test views::projection::tests::ascii_case_edits_in_utf8_preserve_offsets_until_a_unicode_edit ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 213 filtered out; finished in 0.50s
+

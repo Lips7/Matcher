@@ -1,0 +1,29 @@
+up confirm-scan +9.09% +8.29% external/nl-long-logic/find_all_into
+up confirm-scan +19.12% +36.88% external/it-medium-large/match_ids_into
+up confirm-scan +14.25% +32.27% external/fr-long-norm/find_all_into
+up confirm-scan +14.41% +15.14% external/it-long-large/find_all_into
+up confirm-scan +11.41% +11.15% external/nl-long-norm/match_ids_into
+up confirm-scan +7.54% +7.50% external/fr-medium-mixed-small/find_all_into
+up confirm-scan +13.67% +19.53% external/nl-long-large/match_ids_into
+up confirm-scan +12.82% +13.84% external/nl-long-mixed-small/find
+up confirm-scan +22.62% +22.34% external/it-long-large/match_ids_into
+up confirm-scan +16.60% +18.43% external/it-long-logic/find_all_into
+up confirm-scan +13.69% +13.70% external/fr-long-mixed-small/find_all_into
+up confirm-scan +20.94% +22.59% external/fr-long-logic/match_ids_into
+up confirm-scan +8.36% +11.04% external/fr-medium-mixed-small/match_ids_into
+up confirm-scan +7.65% +14.89% external/fr-medium-large/match_ids_into
+up confirm-scan +12.54% +26.08% external/it-long-norm/match_ids_into
+
+confirm-scan                     fix APIs      CPU     wall  low high
+single                            45  135   +3.30%   +3.85%    1   15
+single family large                9   27   +4.30%   +5.24%    0    5
+single family logic                9   27   +3.94%   +4.68%    0    3
+single family mixed                9   27   +1.57%   +1.62%    0    0
+single family mixed-small          9   27   +4.78%   +5.51%    0    4
+single family norm                 9   27   +1.96%   +2.26%    1    3
+single find                       45   45   +1.55%   +1.61%    1    1
+single find_all_into              45   45   +3.45%   +3.37%    0    6
+single length long                15   45   +7.00%   +7.45%    1   11
+single length medium              15   45   +3.48%   +4.14%    0    4
+single length short               15   45   -0.44%   +0.10%    0    0
+single match_ids_into             45   45   +4.93%   +6.63%    0    8

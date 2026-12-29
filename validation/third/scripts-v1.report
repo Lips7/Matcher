@@ -1,0 +1,29 @@
+scripts v1 A/A p90 drift 4.16% CPU, 17.87% wall
+Group                Cases APIs    CPU       wall     low high
+control               24  96   -0.28%   +0.03%   0   1
+all                   24  96  -31.91%  -32.01%  61   2
+24                    12  48  -42.58%  -42.70%  36   0
+88                    12  48  -19.24%  -19.32%  25   2
+arabic                 6  24  -48.21%  -48.34%  23   0
+find                  24  24  -27.65%  -27.77%  15   0
+find_all_into         24  24  -33.91%  -33.97%  16   1
+greek                  6  24  -43.18%  -43.41%  23   0
+hebrew                 6  24  -25.31%  -25.30%  14   2
+is_match              24  24  -31.38%  -31.52%  14   0
+latin                  6  24   -2.17%   -2.15%   1   0
+long                   8  32  -36.92%  -36.99%  18   0
+match_ids_into        24  24  -34.47%  -34.57%  16   1
+medium                 8  32  -26.37%  -26.47%  21   2
+short                  8  32  -32.01%  -32.16%  22   0
+unicode               18  72  -39.65%  -39.78%  60   2
+Largest increases, absolute CPU ns per unit in log
+external/hebrew-88-medium/match_ids_into           +30.02% 1
+external/hebrew-88-medium/find_all_into            +29.19% 1
+external/hebrew-88-medium/find                     +24.55% 0
+external/hebrew-88-long/find                       +16.96% 0
+external/hebrew-88-medium/is_match                 +16.56% 0
+external/hebrew-88-long/find_all_into               +7.16% 0
+external/hebrew-88-long/match_ids_into              +6.39% 0
+external/latin-88-medium/find                       +5.26% 0
+external/latin-24-short/match_ids_into              +5.10% 0
+external/hebrew-88-long/is_match                    +3.98% 0

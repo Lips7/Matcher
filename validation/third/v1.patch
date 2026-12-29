@@ -1,0 +1,26 @@
+diff --git a/matcher_rs/src/search/window.rs b/matcher_rs/src/search/window.rs
+index a6569aa..3a2a587 100644
+--- a/matcher_rs/src/search/window.rs
++++ b/matcher_rs/src/search/window.rs
+@@ -79,11 +79,11 @@ impl Windows {
+         // byte search or single-word ID bitmap is only worth replacing
+         // when the vector filter can reject most positions.
+         let scalar = words.len() > 64
++            && words.iter().any(|word| word.is_ascii())
+             && index.is_none_or(|idx| matches!(idx.unfiltered_dfa(), Some((_, Start::Any))));
+         let vector = pairs::backend(words.len());
+         if (!scalar && vector.is_none())
+             || words.len() > u16::MAX as usize
+-            || !words.iter().any(|word| word.is_ascii())
+             || !words.iter().all(|w| (3..=64).contains(&w.len()))
+         {
+             return None;
+@@ -421,7 +421,7 @@ impl Index {
+             return false;
+         };
+         if !dfa.filtered() {
+-            return !race_lanes;
++            return !race_lanes && (matches!(start, Start::Any) || start.offset(text).is_some());
+         }
+         let sample = &text[..text.floor_char_boundary(256.min(text.len()))];
+         start.offset(sample).is_some() && dfa.candidate(sample.as_bytes()).is_some()

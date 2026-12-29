@@ -1,0 +1,13 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/rethink/audit/tree/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 17.67s
+865 /workspace/scratch/rethink/audit/spans/ordinary.tsv
+325 /workspace/scratch/rethink/audit/spans/ud1.tsv
+325 /workspace/scratch/rethink/audit/spans/ud2.tsv
+325 /workspace/scratch/rethink/audit/spans/hold.tsv
+181 /workspace/scratch/rethink/audit/spans/variety.tsv
+253 /workspace/scratch/rethink/audit/spans/corpus-dev.tsv
+253 /workspace/scratch/rethink/audit/spans/holdout.tsv
+289 /workspace/scratch/rethink/audit/spans/varied.tsv
+289 /workspace/scratch/rethink/audit/spans/varheld.tsv
+582 /workspace/scratch/rethink/audit/spans/matrix.tsv
+121 /workspace/scratch/rethink/audit/spans/decisions.tsv

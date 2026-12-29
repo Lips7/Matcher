@@ -1,0 +1,16 @@
+up real-eval-ascii +8.18% +8.22% external/ja-ascii-short/find
+up real-eval-ascii +8.99% +9.10% external/zh-ascii-short/find_all_into
+up real-eval-ascii +19.46% +19.24% external/ru-ascii-short/is_match
+up real-eval-ascii +12.11% +12.15% external/ru-ascii-short/match_ids_into
+up real-eval-ascii +8.92% +8.90% external/ru-ascii-short/find_all_into
+up real-eval-ascii +11.18% +11.12% external/zh-ascii-short/match_ids_into
+
+real-eval-ascii                  fix APIs      CPU     wall  low high
+single                             8   32   +3.81%   +3.76%    1    6
+single family long                 4   16   +1.86%   +1.66%    0    0
+single family short                4   16   +5.80%   +5.90%    1    6
+single find                        8    8   +2.91%   +2.95%    0    1
+single find_all_into               8    8   +4.91%   +5.05%    0    2
+single is_match                    8    8   +2.68%   +2.78%    1    1
+single length ascii                8   32   +3.81%   +3.76%    1    6
+single match_ids_into              8    8   +4.76%   +4.26%    0    2

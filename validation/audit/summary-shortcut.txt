@@ -1,0 +1,72 @@
+shortcut
+subset                       cells   CPU    wall    low high  kept before after
+UD all single                 216  +1.38%  +1.40%    1    4  213  +1.31%  +1.30%
+UD batch                       54  +3.14%  +3.22%    0    4   54  +3.14%  +3.20%
+UD batch batch_find            18  +2.83%  +2.57%    0    1   18  +2.83%  +2.68%
+UD batch batch_find_all        18  +3.95%  +4.17%    0    3   18  +3.95%  +3.85%
+UD batch batch_match_ids       18  +2.66%  +2.95%    0    0   18  +2.66%  +3.08%
+UD batch can skip              24  +3.28%  +3.19%    0    2   24  +3.28%  +3.14%
+UD batch no skip               30  +3.04%  +3.25%    0    2   30  +3.04%  +3.25%
+UD long                        54  +4.00%  +4.25%    1    3   53  +4.00%  +3.80%
+UD long can skip               24  +3.63%  +3.36%    1    2   24  +3.63%  +3.72%
+UD long de                      6  +4.12%  +4.50%    0    0    6  +4.12%  +4.68%
+UD long en                      6  -1.27%  -1.23%    1    0    6  -1.27%  -1.27%
+UD long es                      6  -1.22%  -1.38%    0    0    6  -1.22%  -0.60%
+UD long find                   18  +3.74%  +4.57%    1    0   17  +3.29%  +3.21%
+UD long find_all_into          18  +4.38%  +4.31%    0    2   18  +4.38%  +4.08%
+UD long fr                      6  +4.90%  +4.89%    0    0    6  +4.90%  +4.38%
+UD long it                      6  +4.82%  +3.95%    0    0    6  +4.82%  +4.68%
+UD long match_ids_into         18  +3.89%  +3.86%    0    1   18  +3.89%  +3.78%
+UD long mixed                  27  +2.33%  +2.05%    1    0   27  +2.33%  +2.15%
+UD long mixed-small            27  +5.70%  +6.49%    0    3   26  +5.69%  +5.47%
+UD long nl                      6  +1.65%  +1.32%    0    0    6  +1.65%  +0.25%
+UD long no skip                30  +4.30%  +4.96%    0    1   29  +4.29%  +3.86%
+UD long pt                      6  +7.04%  +6.38%    0    2    6  +7.04%  +6.96%
+UD long ro                      6  +8.98% +13.07%    0    1    5  +8.92%  +8.03%
+UD long single                 72  +3.65%  +3.89%    1    3   71  +3.60%  +3.49%
+UD long sv                      6  +7.54%  +7.50%    0    0    6  +7.54%  +7.56%
+UD medium single               72  +0.35%  +0.37%    0    1   71  +0.26%  +0.48%
+UD norm                        15  +2.27%  +2.41%    0    2   15  +2.27%  +2.32%
+UD norm find                    6  +2.90%  +3.09%    0    1    6  +2.90%  +2.49%
+UD norm find_all_into           9  +1.61%  +0.96%    0    1    9  +1.61%  +1.88%
+UD rest                       108  +0.30%  +0.38%    0    1  106  +0.18%  +0.30%
+UD rest find                   36  +0.29%  +0.38%    0    1   35  +0.10%  -0.01%
+UD rest find_all_into          36  +0.93%  +0.80%    0    0   35  +0.87%  +0.94%
+UD rest match_ids_into         36  -0.32%  -0.04%    0    0   36  -0.32%  -0.07%
+UD rest medium                 54  +0.52%  +0.46%    0    1   53  +0.39%  +0.75%
+UD rest mixed                  54  -0.31%  -0.21%    0    0   54  -0.31%  -0.30%
+UD rest mixed-small            54  +0.91%  +0.98%    0    1   52  +0.67%  +0.90%
+UD rest short                  54  +0.08%  +0.30%    0    0   53  -0.03%  -0.15%
+UD short single                72  +0.18%  -0.01%    0    0   71  +0.11%  -0.05%
+UD witness                     54  +0.97%  +0.65%    0    0   54  +0.97%  +0.88%
+UD witness is_match            54  +0.97%  +0.65%    0    0   54  +0.97%  +0.88%
+UD witness long                18  +2.61%  +2.84%    0    0   18  +2.61%  +2.74%
+UD witness medium              18  -0.18%  +0.09%    0    0   18  -0.18%  -0.30%
+UD witness mixed               27  +0.83%  +0.55%    0    0   27  +0.83%  +0.79%
+UD witness mixed-small         27  +1.12%  +0.75%    0    0   27  +1.12%  +0.97%
+UD witness short               18  +0.51%  -0.94%    0    0   18  +0.51%  +0.23%
+builtins                       45  +1.33%  +1.82%    0    3   45  +1.33%  +1.42%
+builtins can skip               4  -0.87%  -0.90%    0    0    4  -0.87%  -0.87%
+builtins corpus-dev             2  +0.74%  +0.46%    0    0    2  +0.74%  +0.74%
+builtins corpus-holdout         2  +2.15%  +1.21%    0    0    2  +2.15%  +2.94%
+builtins decisions              9  -0.06%  -0.19%    0    2    9  -0.06%  +0.14%
+builtins no skip               41  +1.54%  +2.08%    0    3   41  +1.54%  +1.64%
+builtins varied                16  +1.28%  +2.37%    0    0   16  +1.28%  +1.47%
+builtins varied-holdout        16  +2.23%  +2.79%    0    1   16  +2.23%  +2.07%
+matrix                         20  +1.19%  +1.19%    0    1   20  +1.19%  +1.32%
+matrix can skip                14  +1.95%  +2.26%    0    1   14  +1.95%  +1.80%
+matrix no skip                  6  -0.12%  -0.65%    0    0    6  -0.12%  +0.47%
+ordinary long                  72  +2.37%  +2.55%    0    0   71  +2.57%  +3.32%
+ordinary long can skip         36  +3.21%  +3.26%    0    0   36  +3.21%  +5.10%
+ordinary long choices          18  +2.04%  +2.86%    0    0   18  +2.04%  +2.07%
+ordinary long exceptions       18  +3.16%  +3.11%    0    0   17  +3.99%  +6.89%
+ordinary long localized        18  +2.52%  +3.00%    0    0   18  +2.52%  +2.04%
+ordinary long no skip          36  +1.53%  +1.84%    0    0   35  +1.94%  +1.58%
+ordinary long topics           18  +1.76%  +1.23%    0    0   18  +1.76%  +2.37%
+variety long                   36  +3.35%  +3.48%    0   11   36  +3.35%  +3.45%
+variety long can skip          24  +1.91%  +1.74%    0    3   24  +1.91%  +1.88%
+variety long counted            9  +3.08%  +2.96%    0    3    9  +3.08%  +3.08%
+variety long negative           9  +3.53%  +4.14%    0    3    9  +3.53%  +4.18%
+variety long no skip           12  +6.29%  +7.03%    0    8   12  +6.29%  +6.65%
+variety long positive           9  +2.05%  +2.01%    0    2    9  +2.05%  +1.92%
+variety long rare               9  +4.74%  +4.82%    0    3    9  +4.74%  +4.63%

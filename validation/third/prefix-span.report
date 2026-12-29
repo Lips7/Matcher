@@ -1,0 +1,23 @@
+prefix span A/A p90 drift 7.74% CPU, 7.77% wall
+Group                Cases APIs    CPU       wall     low high
+control               16  64   -1.01%   -0.95%   0   1
+all                   16  64  -35.98%  -36.45%  54   0
+CJK                   12  48  -34.69%  -35.39%  39   0
+find                  16  16  -40.71%  -40.68%  13   0
+find_all_into         16  16  -37.31%  -37.89%  14   0
+is_match              16  16  -28.68%  -29.28%  13   0
+ja                     4  16  -27.02%  -27.88%  15   0
+ko                     4  16  -24.40%  -24.92%   8   0
+long                   8  32  -36.93%  -37.27%  26   0
+match_ids_into        16  16  -36.64%  -37.39%  14   0
+medium                 8  32  -35.02%  -35.61%  28   0
+prefix32               8  32  -35.59%  -36.13%  31   0
+prefix96               8  32  -36.37%  -36.76%  23   0
+ru                     4  16  -39.71%  -39.53%  15   0
+zh                     4  16  -49.50%  -50.18%  16   0
+Largest increases, absolute CPU ns per unit in log
+external/ko-prefix96-medium/is_match                +9.04% 0
+external/ko-prefix96-medium/find                    +3.80% 0
+external/ko-prefix96-medium/find_all_into           +2.80% 0
+external/ko-prefix96-long/match_ids_into            +2.31% 0
+external/ko-prefix96-long/is_match                  +0.99% 0

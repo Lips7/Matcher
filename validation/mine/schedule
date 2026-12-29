@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/rethink/mine
+case "$1" in
+ 0) panels="rules-eval fresh-eval confirm-eval hold-eval cross-eval alt-eval";;
+ 1) panels="core-eval";;
+ 3) panels="core-eval-batch";;
+ 4) panels="real-eval-real real-eval-real-batch real-eval-ascii real-eval-ascii-probe real-eval-real-build real-eval-mixed real-eval-ordinary";;
+esac
+taskset -c "$1" env MS=3 PAIRS=2 ./measure "$1" "${2:-end}" $panels

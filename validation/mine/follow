@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/rethink/mine
+cpu=$1;shift
+for g in "$@";do until [ -f "results/$g-direct.txt" ]; do sleep 1;done;done
+SAMPLE=direct python3 recheck.py "$@"
+p=()
+for g in "$@";do if [[ -f plans/$g-check.txt ]];then p+=("$g-check");fi;done
+taskset -c "$cpu" env MS=5 PAIRS=3 ./measure "$cpu" direct "${p[@]}"
