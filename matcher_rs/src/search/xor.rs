@@ -385,12 +385,12 @@ impl<const SCALAR: bool> Trie<SCALAR> {
     }
 
     #[inline(always)]
-    fn walk<const ALIAS: bool, B>(
+    fn walk<B>(
         &self,
         text: &str,
         visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.walk_labels::<ALIAS, B>(&self.labels, text, visit)
+        self.walk_labels::<false, B>(&self.labels, text, visit)
     }
 
     #[inline(always)]
@@ -467,7 +467,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
         if SCALAR && let Some(rows) = &self.dense {
             return rows.first(self, text).map(|(r, _)| r.output as usize);
         }
-        self.walk::<false, _>(text, |_, out, _| ControlFlow::Break(out as usize))
+        self.walk(text, |_, out, _| ControlFlow::Break(out as usize))
             .break_value()
     }
 
@@ -476,7 +476,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
             let (r, end) = rows.first(self, text)?;
             (r.prefix, r.output, end)
         } else {
-            self.walk::<false, _>(text, |s, out, end| ControlFlow::Break((s, out, end)))
+            self.walk(text, |s, out, end| ControlFlow::Break((s, out, end)))
                 .break_value()?
         };
         let mut state = match prefix {
@@ -513,7 +513,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
         text: &str,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.walk::<false, _>(text, |_, mut out, end| {
+        self.walk(text, |_, mut out, end| {
             while out != NONE {
                 let p = &self.patterns[out as usize];
                 hit(out as usize, end - p.len as usize..end)?;

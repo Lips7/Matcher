@@ -125,7 +125,7 @@ fn scalar_rows_budget_counts_distinct_internal_prefixes() {
 fn only_a_direct_scalar_output_settles_the_leftmost_start() {
     let trie = Trie::<true>::build(&["猫", "é猫x", "猫犬", "é猫xy"]).unwrap();
     let first = |text: &str| {
-        trie.walk::<false, _>(text, |prefix, output, _| {
+        trie.walk(text, |prefix, output, _| {
             assert_eq!(output, 0);
             ControlFlow::Break(prefix)
         })

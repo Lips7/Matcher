@@ -1008,6 +1008,75 @@ fn normalized_first_prefix_respects_crossings_and_original_offsets() {
 }
 
 #[test]
+fn counted_spellings_retire_without_hiding_other_proofs() {
+    for remap in [false, true] {
+        let build = |scopes: &[P]| {
+            let mut builder = Matcher::builder();
+            for &scope in scopes {
+                for (id, rule) in [
+                    "aa{2,}&end~late",
+                    "pie|applepiepiex{2,}",
+                    "cat{2}",
+                    r"\bcat\b{3,}",
+                    "s{2,}",
+                    "s|ss{3}",
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    builder = builder.add_expression(
+                        2 * id as u32 + u32::from(scope == P::NORMALIZE),
+                        scope,
+                        rule,
+                    );
+                }
+                if remap && scope == P::NONE {
+                    builder = builder.add_expression(20, scope, "Cat{2,}");
+                }
+            }
+            builder.build().unwrap()
+        };
+        let both = build(&[P::NONE, P::NORMALIZE]);
+        let exact = build(&[P::NONE]);
+        let folded = build(&[P::NORMALIZE]);
+        let group = if remap {
+            both.compiled.combined_index().unwrap()
+        } else {
+            both.compiled.joint_fold().unwrap()
+        };
+        assert_eq!(!group.raw_words.is_empty(), remap);
+        assert!(!group.uncounted && group.quads.is_none() && group.index.dfa().is_some());
+        for len in [383, 384, 4095, 4096, 8193] {
+            for (head, tail) in [
+                // The third overlapping hit cannot erase a late veto.
+                ("aaaa", "end"),
+                ("aaaa", "end LATE"),
+                // Two short hits precede an alternative with an earlier start.
+                ("applepiepiex", "pie"),
+                // One expansion yields two equal source endpoints and a suffix.
+                ("ß", ""),
+                ("ß", "s"),
+                ("ss", "SS"),
+                // Shared thresholds, guard failures and raw aliases.
+                ("cat cat", ""),
+                ("scat scat", "cat CAT cat cat"),
+                ("CAT cat Cat", "Cat cat"),
+            ] {
+                let text = format!("{head}{}{tail}", " ".repeat(len - head.len() - tail.len()));
+                let mut expected = exact.find_all(&text);
+                expected.extend(folded.find_all(&text));
+                expected.sort_by_key(|hit| hit.id);
+                assert_eq!(
+                    checked_positions(&both, &text),
+                    expected,
+                    "{len} {head} {tail}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn folded_repetition_keeps_other_scopes_alternatives_and_counts_live() {
     let build = |scopes: &[P]| {
         let mut builder = Matcher::builder();
