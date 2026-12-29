@@ -1448,3 +1448,66 @@ fn ascii_rejection_requires_a_mandatory_non_ascii_segment_in_every_rule() {
         }
     }
 }
+
+#[test]
+fn normalized_input_labels_preserve_source_guards_counts_and_replay() {
+    let raw = [r"\bЖ\b", "Ж~Ё", "ж|Ж{2,}", "㍿|会社", "жж{2,}", "Ж&Ж~Я"];
+    let folded = [r"\bж\b", "ж{2}", "株式会社{2}", "жж{2}", "ж~я", "ж&社"];
+    let build = |a, b| {
+        let mut builder = Matcher::builder();
+        if a {
+            for (i, expr) in raw.into_iter().enumerate() {
+                builder = builder.add_expression(i as u32 * 2, P::NONE, expr);
+            }
+        }
+        if b {
+            for (i, expr) in folded.into_iter().enumerate() {
+                builder = builder.add_expression(i as u32 * 2 + 1, P::NORMALIZE, expr);
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = build(true, true);
+    let exact = build(true, false);
+    let projected = build(false, true);
+    assert!(both.compiled.remapped().unwrap().normalized.is_some());
+    // U+2103 and U+013F expand to neighbors with asymmetric word edges.
+    // The corporation sign contributes several dictionary characters.
+    // An unmapped supplementary scalar just interrupts the current word.
+    for pad in [0, 124, 127, 128, 379, 384, 4096] {
+        let prefix = " ".repeat(pad);
+        let texts: Vec<_> = [
+            "℃Ж",
+            "Ж℃",
+            "ĿЖ",
+            "ЖĿ",
+            "㍿㍿",
+            "Ж 🐱",
+            "Ж ж 🐱",
+            "Ж ж 🐱 ж",
+            "Ж™ЖЖЖ",
+            "Ж ㍿ ж Я",
+            "Ж ж ㍿ Ё",
+            "Ж 𝐀",
+            "Ж 𐐀 ж",
+            "Ж ㍿ ж ж",
+            "Ж 🍒Жж㍿",
+            "ЖжЖЖ",
+            "猫猫猫",
+            "",
+            "ж",
+        ]
+        .map(|tail| format!("{prefix}{tail}"))
+        .into();
+        let inputs: Vec<_> = texts.iter().map(String::as_str).collect();
+        let batch = both.batch_find_all(&inputs);
+        for (text, mut row) in inputs.into_iter().zip(batch) {
+            let mut expected = exact.find_all(text);
+            expected.extend(projected.find_all(text));
+            expected.sort_by_key(|h| h.id);
+            assert_eq!(checked_positions(&both, text), expected, "{text:?}");
+            row.sort_by_key(|h| h.id);
+            assert_eq!(row, expected, "{text:?}");
+        }
+    }
+}

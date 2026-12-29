@@ -114,6 +114,19 @@ remapped scan when the input fits in its first 128-byte window. Longer
 inputs keep independent early exits. Only stable raw words use the
 uppercase shortcut.
 
+When every remapped key starts outside ASCII, the compiler can fold
+normalization into the scalar trie's label table. A transition preserves
+the source byte width. A nonempty replacement containing no dictionary
+symbols resets the state, even when it expands. A complete match therefore
+has the same byte length in the source. Raw postings check those bytes
+directly. Transformed guards inspect the adjacent replacements, including
+the last or first character of an expansion.
+
+An edit that could contribute a symbol while changing the alignment
+restarts the query with the projected view. Pending counts and ranges are
+discarded. A completed positive witness without a veto remains definitive.
+Large inputs keep the interleaved byte DFA when available.
+
 The compiler checks each rule for a mandatory positive condition whose
 alternatives all contain non-ASCII text. If every rule has one and the
 pipeline preserves ASCII, both kinds of joined scan can dismiss an ASCII

@@ -17,7 +17,7 @@ const LANES: usize = 6;
 const SHORT_LANES: usize = 4;
 // A full expression scan can use a partial block once the view
 // provides one maximum pattern width per lane.
-const MIN_EVIDENCE_BYTES: usize = LANES * MAX_OVERLAP_PATTERN;
+pub(crate) const MIN_EVIDENCE_BYTES: usize = LANES * MAX_OVERLAP_PATTERN;
 const CAPACITY: usize = 2048 / LANES;
 const MIN_LANE_BYTES: usize = 64;
 

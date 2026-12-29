@@ -46,3 +46,24 @@ pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
     let right = !text[span.end..].chars().next().is_some_and(word);
     1 << (u8::from(left) | (u8::from(right) << 1))
 }
+
+// With a nonempty replacement for every input scalar the immediate
+// neighbors supply both edges, including the last/first of an expansion.
+#[inline]
+pub(crate) fn normalized_class(text: &str, span: &Range<usize>) -> Guard {
+    let left = !text[..span.start].chars().next_back().is_some_and(|c| {
+        word(
+            crate::views::normalized_scalar(c)
+                .and_then(|w| w.chars().next_back())
+                .unwrap_or(c),
+        )
+    });
+    let right = !text[span.end..].chars().next().is_some_and(|c| {
+        word(
+            crate::views::normalized_scalar(c)
+                .and_then(|w| w.chars().next())
+                .unwrap_or(c),
+        )
+    });
+    1 << (u8::from(left) | (u8::from(right) << 1))
+}

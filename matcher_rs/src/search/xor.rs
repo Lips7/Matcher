@@ -224,7 +224,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
     }
 
     #[inline(always)]
-    fn walk<B>(
+    fn walk<const ALIAS: bool, B>(
         &self,
         text: &str,
         mut visit: impl FnMut(u32, u32, usize) -> ControlFlow<B>,
@@ -234,6 +234,11 @@ impl<const SCALAR: bool> Trie<SCALAR> {
         // Keep the current row across symbols. Only reload it on a real
         // transition or when a non-root failure needs another probe.
         let mut advance = |label: u32, end| {
+            if ALIAS && label == u32::from(PROJECT) {
+                // NONE is never a live state. The normalized visitor
+                // stops here before this sentinel can reach the trie.
+                return visit(NONE, NONE, end);
+            }
             if label == 0 {
                 state = 0;
                 return visit(0, NONE, end);
@@ -265,7 +270,8 @@ impl<const SCALAR: bool> Trie<SCALAR> {
             while pos < bytes.len() {
                 let b = bytes[pos];
                 // Every iteration starts at a UTF-8 boundary. Only BMP scalars
-                // have labels, so supplementary scalars reset the automaton.
+                // have labels. A mapped supplementary input may still
+                // contribute a BMP symbol and needs the full projection.
                 let k = if b < 128 {
                     pos += 1;
                     b as usize
@@ -281,7 +287,10 @@ impl<const SCALAR: bool> Trie<SCALAR> {
                     k
                 } else {
                     pos += 4;
-                    advance(0, pos)?;
+                    let mapped = ALIAS
+                        && crate::views::normalized_scalar(text[pos - 4..].chars().next().unwrap())
+                            .is_some();
+                    advance(if mapped { u32::from(PROJECT) } else { 0 }, pos)?;
                     continue;
                 };
                 advance(self.labels[k] as u32, pos)?;
@@ -296,7 +305,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
 
     #[inline]
     pub(super) fn first(&self, text: &str) -> Option<usize> {
-        self.walk(text, |_, out, _| {
+        self.walk::<false, _>(text, |_, out, _| {
             if out == NONE {
                 ControlFlow::Continue(())
             } else {
@@ -308,7 +317,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
 
     pub(super) fn earliest(&self, text: &str) -> Option<Hit> {
         let (mut state, out, mut end) = self
-            .walk(text, |s, out, end| {
+            .walk::<false, _>(text, |s, out, end| {
                 if out == NONE {
                     ControlFlow::Continue(())
                 } else {
@@ -345,7 +354,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
         text: &str,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.walk(text, |_, mut out, end| {
+        self.walk::<false, _>(text, |_, mut out, end| {
             while out != NONE {
                 let p = &self.patterns[out as usize];
                 hit(out as usize, end - p.len as usize..end)?;
@@ -353,6 +362,66 @@ impl<const SCALAR: bool> Trie<SCALAR> {
             }
             ControlFlow::Continue(())
         })
+    }
+}
+
+// Fold the scalar transform into the input alphabet. Symbols absent
+// from every spelling reset the automaton, even when their replacement
+// contains several scalars. Each nonzero transition preserves the input
+// width, so an entire matching run uses source offsets directly.
+pub(crate) struct Normalized(Trie<true>);
+
+const PROJECT: u16 = u16::MAX;
+
+impl Normalized {
+    pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
+        let mut trie = Trie::<true>::build(words)?;
+        if trie.labels.contains(&PROJECT) {
+            return None;
+        }
+        let labels = trie.labels.clone();
+        for (code, slot) in trie.labels.iter_mut().enumerate() {
+            let Some(ch) = char::from_u32(code as u32) else {
+                continue;
+            };
+            let Some(out) = crate::views::normalized_scalar(ch) else {
+                continue;
+            };
+            let label = |c: char| labels.get(c as usize).copied().unwrap_or(0);
+            *slot = if !out.is_empty() && out.chars().all(|c| label(c) == 0) {
+                0
+            } else if out.len() == ch.len_utf8() && out.chars().count() == 1 {
+                label(out.chars().next().unwrap())
+            } else {
+                PROJECT
+            };
+        }
+        Some(Box::new(Self(trie)))
+    }
+
+    // A witness can stop immediately. Otherwise report whether this
+    // traversal covered the complete input without a projection.
+    pub(crate) fn scan(
+        &self,
+        text: &str,
+        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
+    ) -> ControlFlow<usize, bool> {
+        let result = self.0.walk::<true, _>(text, |state, mut out, end| {
+            if state == NONE {
+                return ControlFlow::Break(None);
+            }
+            while out != NONE {
+                let p = &self.0.patterns[out as usize];
+                hit(out as usize, end - p.len as usize..end).map_break(Some)?;
+                out = p.next;
+            }
+            ControlFlow::Continue(())
+        });
+        match result {
+            ControlFlow::Continue(()) => ControlFlow::Continue(true),
+            ControlFlow::Break(None) => ControlFlow::Continue(false),
+            ControlFlow::Break(Some(x)) => ControlFlow::Break(x),
+        }
     }
 }
 

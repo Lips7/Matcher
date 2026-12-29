@@ -203,6 +203,10 @@ impl<'de> serde::Deserialize<'de> for Transform {
     }
 }
 
+pub(crate) fn normalized_scalar(c: char) -> Option<&'static str> {
+    mapping::NORMALIZE.replacement(c)
+}
+
 #[cfg(test)]
 #[path = "../../tests/unit/views.rs"]
 mod tests;

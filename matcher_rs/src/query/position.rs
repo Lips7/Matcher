@@ -135,6 +135,19 @@ impl Compiled {
                 if matches!(goal, Goal::Witness) && text.len() > WITNESS_PREFIX {
                     return ControlFlow::Continue(false);
                 }
+                // Keep the interleaved byte DFA for complete blocks.
+                if let Some(index) = &group.normalized
+                    && (text.len() < crate::search::MIN_EVIDENCE_BYTES
+                        || group.index.dfa().is_none())
+                {
+                    if self.scan_normalized(index, group, text, scratch, goal)? {
+                        return ControlFlow::Continue(true);
+                    }
+                    // A contributing edit changed width. Replay once with
+                    // exact offsets, starting a fresh term epoch below.
+                    scratch.ids.clear();
+                    scratch.ranges.clear();
+                }
                 if text.len() >= crate::search::MIN_BLOCK_BYTES {
                     return self.scan_folded::<true>(group, text, scratch, goal);
                 }
@@ -264,6 +277,48 @@ impl Compiled {
         let overlap = group.index.max_pattern_len() - 1;
         let resume = clear.floor_char_boundary(clear.len().saturating_sub(overlap));
         self.scan_folded::<false>(group, &text[resume..], scratch, Goal::Witness)
+    }
+
+    #[inline(never)]
+    fn scan_normalized(
+        &self,
+        index: &crate::search::Normalized,
+        group: &Group,
+        text: &str,
+        scratch: &mut Scratch,
+        goal: Goal,
+    ) -> ControlFlow<usize, bool> {
+        use crate::syntax::{UNCONDITIONAL, boundary};
+        let positions = matches!(goal, Goal::First | Goal::Positions);
+        let witness = matches!(goal, Goal::Witness);
+        scratch.positions.clear();
+        scratch.begin_terms(0);
+        let ok = index.scan(text, |pattern, span| {
+            for target in &*group.targets[pattern] {
+                if target.scope == Scope::Raw {
+                    if group.raw_words[pattern].as_deref() != Some(&text[span.clone()])
+                        || (target.guard != UNCONDITIONAL
+                            && target.guard & boundary::class(text, &span) == 0)
+                    {
+                        continue;
+                    }
+                } else if target.guard != UNCONDITIONAL
+                    && target.guard & boundary::normalized_class(text, &span) == 0
+                {
+                    continue;
+                }
+                if positions {
+                    scratch.record_position(target, &span);
+                } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                    scratch.ids.notify(self, target.fact, witness)?;
+                }
+            }
+            ControlFlow::Continue(())
+        })?;
+        if ok {
+            scratch.finish_positions();
+        }
+        ControlFlow::Continue(ok)
     }
 
     // Scalar folds concatenate replacements. Every raw hit therefore

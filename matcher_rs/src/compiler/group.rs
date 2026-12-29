@@ -236,6 +236,7 @@ impl Group {
                         .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
                 });
             let mut raw_words = Box::default();
+            let mut normalized = None;
             let (index, ascii_folded) = if remap {
                 // Keep every posting row under its original fact. Two raw
                 // words with the same normalized key still need independent
@@ -271,9 +272,19 @@ impl Group {
                 } else {
                     build_index(pipeline, &keys, &rules, rule_meta, literal_exists, joint)?
                 };
+                if !folded && !keys[0].as_bytes()[0].is_ascii() {
+                    normalized = crate::search::Normalized::build(&keys);
+                }
                 raw_words = rows
                     .into_iter()
-                    .map(|(_, raw, targets)| {
+                    .map(|(key, raw, targets)| {
+                        // Direct input labels do not leave a normalized
+                        // substring to compare with a stable raw spelling.
+                        let raw = raw.or_else(|| {
+                            (normalized.is_some()
+                                && targets.iter().any(|t| t.scope == super::Scope::Raw))
+                            .then(|| Box::<str>::from(key.as_ref()))
+                        });
                         evidence.push(targets);
                         raw
                     })
@@ -304,6 +315,7 @@ impl Group {
                     None
                 },
                 raw_words,
+                normalized,
                 distinct_conditions,
                 presence_only,
                 uncounted,
