@@ -396,6 +396,17 @@ impl Group {
                     && literals
                         .iter()
                         .all(|word| !crate::views::may_change(word, pipeline.bits())),
+                // On the source, a folded hit proves its transformed spelling
+                // only if the key itself survives normalization. Remapping
+                // already rejects every unstable transformed subscriber.
+                source_witness: joint
+                    && ascii_folded
+                    && dictionary.early_witness
+                    && crate::views::NORMALIZE_NONEMPTY
+                    && (remap
+                        || literals
+                            .iter()
+                            .all(|word| !crate::views::may_change(word, pipeline.bits()))),
                 requires_non_ascii: joint
                     && NORMALIZE_ASCII_FOLD_SAFE
                     && pipeline == Transform::NORMALIZE

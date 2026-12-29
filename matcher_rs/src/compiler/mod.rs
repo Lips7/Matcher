@@ -92,6 +92,7 @@ pub(crate) struct Group {
     pub(crate) ascii_folded: bool,
     emoji_inert: bool,
     pub(crate) stable_terms: bool,
+    pub(crate) source_witness: bool,
     pub(crate) requires_non_ascii: bool,
     pub(crate) normalization_check: Option<u16>,
     plan: GroupPlan,
