@@ -219,14 +219,27 @@ impl Group {
             debug_assert!(group.rules.iter().map(|r| r.0).eq(rules.iter().copied()));
             (Arc::clone(&group.dictionary), false)
         } else {
-            let (index, ascii_folded) = build_index(
-                pipeline,
-                &literals,
-                &rules,
-                rule_meta,
-                literal_exists,
-                joint,
-            )?;
+            // Threshold-one alternatives take independent minima. For larger
+            // thresholds, end order must hold across all alternatives.
+            let independent = joint
+                && parsed.iter().all(|terms| {
+                    terms
+                        .iter()
+                        .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
+                });
+            let (index, ascii_folded) =
+                if independent && let Some(index) = Index::independent_prefix(&literals) {
+                    (index, false)
+                } else {
+                    build_index(
+                        pipeline,
+                        &literals,
+                        &rules,
+                        rule_meta,
+                        literal_exists,
+                        joint,
+                    )?
+                };
             let dictionary = Arc::new(Dictionary {
                 rules: rules.into_iter().map(super::RuleIndex).collect(),
                 targets: evidence,

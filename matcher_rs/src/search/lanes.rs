@@ -248,8 +248,9 @@ impl Index {
         self.evidence(text, false, hit)
     }
 
-    // Position collectors need every occurrence in end order. A witness
-    // may retire after its first hit, before a whole block has been read.
+    // Each counter needs end order. For independent prefix probes the
+    // compiler proved this separately for each spelling. A witness may
+    // retire after its first hit, before a whole block has been read.
     pub(crate) fn evidence<B>(
         &self,
         text: &str,

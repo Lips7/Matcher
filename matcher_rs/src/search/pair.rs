@@ -51,6 +51,19 @@ impl PairFilter {
         Some(filter)
     }
 
+    // The two masks consult different continuation bytes. Reserve the
+    // additional scan for at most one estimated candidate per 16 bytes.
+    pub(super) fn selective(&self) -> bool {
+        let rows = self.backend.rows();
+        let bits = self.masks.map(|table| {
+            table[..rows]
+                .iter()
+                .map(|b| b.count_ones() as usize)
+                .sum::<usize>()
+        });
+        bits[0] * bits[1] * 16 <= (rows * 8).pow(2)
+    }
+
     #[inline]
     fn possible(&self, b: &[u8]) -> bool {
         if b[0] & 0xf0 != 0xe0 || b[3] & 0xf0 != 0xe0 {

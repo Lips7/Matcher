@@ -117,6 +117,7 @@ impl Index {
                     }
                 }
             }
+            Self::Prefix(p) => p.index.first(p.patterns(), text),
             Self::Charwise(index) => index.earliest(text),
             Self::Bytewise(index) => index.index.earliest(text),
             Self::Literal { finder, .. } => finder

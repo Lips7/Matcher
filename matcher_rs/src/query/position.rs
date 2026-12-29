@@ -888,7 +888,8 @@ impl Bounds {
     }
 }
 
-// Hits arrive in nondecreasing view end order. Projection preserves end order.
+// Each counted condition receives nondecreasing view ends. Projection
+// preserves that order even when it maps several ends to one scalar.
 // Keep the earliest interval independently of the threshold witness.
 #[derive(Default)]
 pub(super) struct SegmentPosition {

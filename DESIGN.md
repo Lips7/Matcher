@@ -111,8 +111,16 @@ can keep original offsets and check raw guards on the source. A guard in
 the transformed scope still needs the normalized neighbors, since even
 an ASCII replacement can change a word boundary.
 
-On long, full scans, occurrences arrive in end order. For a fixed spelling
-their starts advance in the same order, and projection preserves both orders.
+A shared expression index can probe six- or nine-byte UTF-8 prefixes
+when every counted condition has just one spelling. The probes visit
+starts in order, so the ends of each fixed spelling also advance in order.
+Threshold-one alternatives take the minimum start and minimum end
+independently. Multiple spellings that share a counter still need a
+scanner that orders all ends. A selective SIMD pair filter can skip
+the initial part of the text before the first possible prefix.
+
+On long, full scans, projection preserves the order of each spelling's
+starts and ends.
 A bitmap lets the scan skip projection and delivery after one occurrence
 passes every subscriber's spelling and boundary checks at threshold one.
 Each alternative remains independent. Counts still see every occurrence.

@@ -45,8 +45,46 @@ pub(crate) enum Index {
         equal_width: bool,
         max_len: usize,
     },
+    Prefix(Box<InStartOrder>),
     Charwise(Charwise),
     Bytewise(Bytewise),
+}
+
+pub(crate) struct InStartOrder {
+    index: Box<PrefixIndex>,
+    skip: Option<Box<pair::PairFilter>>,
+    text: String,
+    ends: Vec<u32>,
+    max_len: usize,
+}
+
+impl InStartOrder {
+    // Share this scanner across result contracts. A sparse pair mask
+    // can rule out the entire input without probing the prefix tables.
+    #[inline(never)]
+    fn visit<B>(
+        &self,
+        text: &str,
+        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let mut base = 0;
+        if let Some(skip) = &self.skip {
+            let Some(start) = skip.offset(text) else {
+                return ControlFlow::Continue(());
+            };
+            base = start;
+        }
+        self.index.visit(self.patterns(), &text[base..], |id, r| {
+            hit(id, base + r.start..base + r.end)
+        })
+    }
+
+    fn patterns(&self) -> Patterns<'_> {
+        Patterns {
+            text: &self.text,
+            ends: &self.ends,
+        }
+    }
 }
 
 pub(crate) struct DoubleArray<T, F = ()> {
@@ -95,6 +133,30 @@ impl Index {
 
     pub(crate) fn build(literals: &[&str], probe: bool) -> Result<Self, MatcherError> {
         Self::build_with(literals, probe, false, plan::select(literals))
+    }
+
+    // Prefix probes preserve end order for each individual spelling,
+    // which suffices when different spellings cannot share a counter.
+    pub(crate) fn independent_prefix(words: &[&str]) -> Option<Self> {
+        let index = PrefixIndex::build(words)?;
+        // PrefixIndex caps both cardinality and individual lengths.
+        let mut text = String::with_capacity(words.iter().map(|s| s.len()).sum());
+        let mut max_len = 0;
+        let ends = words
+            .iter()
+            .map(|word| {
+                text.push_str(word);
+                max_len = max_len.max(word.len());
+                text.len() as u32
+            })
+            .collect();
+        Some(Self::Prefix(Box::new(InStartOrder {
+            index,
+            skip: pair::PairFilter::build(words).filter(|filter| filter.selective()),
+            text,
+            ends,
+            max_len,
+        })))
     }
 
     pub(crate) fn build_ascii_folded(literals: &[&str]) -> Result<Option<Self>, MatcherError> {
@@ -182,6 +244,7 @@ impl Index {
                 let start = start.offset(text)?;
                 index.find(text.as_bytes(), start).map(|hit| hit.pattern)
             }
+            Self::Prefix(p) => p.index.first(p.patterns(), text).map(|hit| hit.pattern),
             Self::Charwise(index) => index.first_pattern(text),
             Self::Bytewise(index) => index.first_pattern(text),
         }
@@ -191,13 +254,15 @@ impl Index {
         match self {
             Self::Literal { finder, .. } => finder.needle().len(),
             Self::Automaton { max_len, .. } => *max_len,
+            Self::Prefix(p) => p.max_len,
             Self::Charwise(index) => index.max_pattern_len(),
             Self::Bytewise(index) => index.max_pattern_len(),
         }
     }
 
-    // Visits overlapping hits in nondecreasing end-byte order. Hits with
-    // the same end may have different starts. Callers may stop the scan.
+    // Occurrences overlap. Ordinary indexes visit hits in nondecreasing
+    // end order. Callers opting into independent_prefix get end order
+    // within each spelling, since they need no ordering between spellings.
     #[inline]
     pub(crate) fn occurrences<B>(
         &self,
@@ -221,6 +286,7 @@ impl Index {
                 };
                 return index.occurrences(text.as_bytes(), start, |_| true, on_hit);
             }
+            Self::Prefix(p) => return p.visit(text, &mut on_hit),
             Self::Charwise(index) => return index.occurrences(text, on_hit),
             Self::Bytewise(index) => return index.occurrences(text, on_hit),
         }

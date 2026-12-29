@@ -1066,3 +1066,62 @@ fn joined_non_ascii_terms_ignore_ascii_replacements_only_with_raw_guards() {
         }
     }
 }
+
+#[test]
+fn joint_prefix_probes_keep_independent_occurrences_and_counted_order() {
+    use crate::search::Index;
+
+    let build = |counted: &str| {
+        let mut builder = Matcher::builder()
+            .add_expression(1, P::NONE, r"\b見学\b~明日")
+            .add_expression(2, P::NORMALIZE, "見学{2,}")
+            .add_expression(3, P::NORMALIZE, "東京大学|京大&見学")
+            .add_expression(4, P::NONE, "東京大学|京大")
+            .add_expression(5, P::NORMALIZE, counted);
+        for i in 0..128 {
+            let ch = char::from_u32(0x4e00 + i).unwrap();
+            builder = builder.add_expression(100 + i, P::NONE, format!("{ch}山川"));
+        }
+        builder.build().unwrap()
+    };
+    let independent = build("東京大学{2,}");
+    let alternatives = build("東京大学|京大{2,}");
+    assert!(matches!(
+        independent.compiled.joint_fold().unwrap().index,
+        Index::Prefix(_)
+    ));
+    assert!(!matches!(
+        alternatives.compiled.joint_fold().unwrap().index,
+        Index::Prefix(_)
+    ));
+
+    // The second 京大 ends before 東京大学 even though its start is later.
+    // Counting in start order would produce the wrong second endpoint.
+    let sample = checked_positions(&alternatives, "京大 東京大学");
+    assert_eq!(
+        sample.iter().find(|hit| hit.id == 5).unwrap().range(),
+        0.."京大 東京大".len()
+    );
+
+    for n in [0, 115, 119, 120, 121, 126, 127, 128, 129, 4096] {
+        let pad = " ".repeat(n);
+        let text = format!("{pad}東京大学 見学，⾒学 東京大学{pad}");
+        for (m, counted_end) in [
+            (&independent, "東京大学 見学，⾒学 東京大学".len()),
+            (&alternatives, "東京大学".len()),
+        ] {
+            let hits = checked_positions(m, &text);
+            assert!(hits.iter().map(|h| h.id).eq([1, 2, 3, 4, 5]));
+            let terms = [
+                "東京大学 ".len().."東京大学 見学".len(),
+                "東京大学 ".len().."東京大学 見学，⾒学".len(),
+                0.."東京大学 見学".len(),
+                0.."東京大学".len(),
+                0..counted_end,
+            ];
+            for (hit, expected) in hits.iter().zip(terms) {
+                assert_eq!(hit.range(), n + expected.start..n + expected.end);
+            }
+        }
+    }
+}
