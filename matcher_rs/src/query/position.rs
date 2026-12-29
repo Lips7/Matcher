@@ -291,10 +291,13 @@ impl Compiled {
         use crate::syntax::{UNCONDITIONAL, boundary};
         let positions = matches!(goal, Goal::First | Goal::Positions);
         let witness = matches!(goal, Goal::Witness);
-        index.scan(text, |pattern, span| {
+        index.scan(&group.index, text, |pattern, span| {
             for target in &*group.targets[pattern] {
                 if target.scope == Scope::Raw {
-                    if group.raw_words[pattern].as_deref() != Some(&text[span.clone()])
+                    // With stable labels every participating scalar is
+                    // unchanged. Only remapped keys need a source check.
+                    if (!group.raw_words.is_empty()
+                        && group.raw_words[pattern].as_deref() != Some(&text[span.clone()]))
                         || (target.guard != UNCONDITIONAL
                             && target.guard & boundary::class(text, &span) == 0)
                     {
@@ -339,12 +342,20 @@ impl Compiled {
         scratch.begin_terms(0);
         let mut source_base = 0;
         // Keep the interleaved byte DFA for complete blocks.
-        if REMAPPED
+        if (REMAPPED || (!prefix && !RETIRE))
             && let Some(index) = &group.normalized
             && (witness
                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
                 || group.index.dfa().is_none())
         {
+            // A miss on the original starts rules out the stable terms
+            // only if normalization cannot create an occurrence either.
+            if !REMAPPED && group.index.scalar_start(text).is_none() {
+                let bits = group.normalization_check.unwrap_or(group.pipeline.bits());
+                if bits == 0 || !crate::views::may_change(text, bits) {
+                    return ControlFlow::Continue(true);
+                }
+            }
             let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
                 scratch.finish_positions();
                 return ControlFlow::Continue(true);

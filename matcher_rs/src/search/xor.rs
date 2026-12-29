@@ -58,6 +58,19 @@ struct Report {
     row: u32,
 }
 
+// Only BMP scalars have labels. A supplementary scalar can still
+// introduce a symbol in the dictionary after normalization.
+#[inline]
+fn scalar_label<const ALIAS: bool>(labels: &[u16], ch: char) -> u16 {
+    if let Some(&label) = labels.get(ch as usize) {
+        label
+    } else if ALIAS && crate::views::normalized_scalar(ch).is_some() {
+        PROJECT
+    } else {
+        0
+    }
+}
+
 impl Rows {
     fn build<const S: bool>(trie: &Trie<S>, stride: usize) -> Option<Box<Self>> {
         // Reserve the same space as the auxiliary byte DFA. Check the
@@ -136,23 +149,20 @@ impl Rows {
     }
 
     #[inline(never)]
-    fn walk<'r, const S: bool, const ALIAS: bool, B>(
+    fn walk<'r, const ALIAS: bool, B>(
         &'r self,
-        trie: &Trie<S>,
+        labels: &[u16],
         text: &str,
         mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let mut state = 0;
-        for (at, ch) in text.char_indices() {
-            let label = if let Some(&v) = trie.labels.get(ch as usize) {
-                v
-            } else if ALIAS && crate::views::normalized_scalar(ch).is_some() {
-                PROJECT
-            } else {
-                0
-            };
+        // A report needs the byte just past the match. A projection
+        // starts at the scalar itself. Misses require neither offset.
+        let mut chars = text.chars();
+        while let Some(ch) = chars.next() {
+            let label = scalar_label::<ALIAS>(labels, ch);
             if ALIAS && label == PROJECT {
-                return visit(None, at);
+                return visit(None, text.len() - chars.as_str().len() - ch.len_utf8());
             }
             // Column zero is the root in every row. Reset directly
             // to break the chain of dependent loads at alphabet gaps.
@@ -163,7 +173,7 @@ impl Rows {
             state = self.cells[(state + label as u32) as usize];
             if (state as i32) < 0 {
                 let report = &self.reports[!state as usize];
-                visit(Some(report), at + ch.len_utf8())?;
+                visit(Some(report), text.len() - chars.as_str().len())?;
                 state = report.row;
             }
         }
@@ -174,7 +184,7 @@ impl Rows {
     // candidate for a leftmost search. Neither needs suffix delivery.
     #[inline]
     fn first<const S: bool>(&self, trie: &Trie<S>, text: &str) -> Option<(&Report, usize)> {
-        self.walk::<S, false, _>(trie, text, |report, end| {
+        self.walk::<false, _>(&trie.labels, text, |report, end| {
             ControlFlow::Break((report.expect("ordinary input never projects"), end))
         })
         .break_value()
@@ -378,10 +388,20 @@ impl<const SCALAR: bool> Trie<SCALAR> {
     fn walk<const ALIAS: bool, B>(
         &self,
         text: &str,
+        visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        self.walk_labels::<ALIAS, B>(&self.labels, text, visit)
+    }
+
+    #[inline(always)]
+    fn walk_labels<const ALIAS: bool, B>(
+        &self,
+        labels: &[u16],
+        text: &str,
         mut visit: impl FnMut(Prefix, u32, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         if SCALAR && let Some(rows) = &self.dense {
-            return rows.walk::<SCALAR, ALIAS, B>(self, text, |report, end| match report {
+            return rows.walk::<ALIAS, B>(labels, text, |report, end| match report {
                 Some(r) => visit(r.prefix, r.output, end),
                 None => visit(Prefix::Project, NONE, end),
             });
@@ -429,38 +449,14 @@ impl<const SCALAR: bool> Trie<SCALAR> {
         };
         let bytes = text.as_bytes();
         if SCALAR {
-            let mut pos = 0;
-            while pos < bytes.len() {
-                let b = bytes[pos];
-                // Every iteration starts at a UTF-8 boundary. Only BMP scalars
-                // have labels. A mapped supplementary input may still
-                // contribute a BMP symbol and needs the full projection.
-                let k = if b < 128 {
-                    pos += 1;
-                    b as usize
-                } else if b < 224 {
-                    let k = ((b as usize & 31) << 6) | (bytes[pos + 1] as usize & 63);
-                    pos += 2;
-                    k
-                } else if b < 240 {
-                    let k = ((b as usize & 15) << 12)
-                        | ((bytes[pos + 1] as usize & 63) << 6)
-                        | (bytes[pos + 2] as usize & 63);
-                    pos += 3;
-                    k
-                } else {
-                    pos += 4;
-                    let mapped = ALIAS
-                        && crate::views::normalized_scalar(text[pos - 4..].chars().next().unwrap())
-                            .is_some();
-                    advance(if mapped { u32::from(PROJECT) } else { 0 }, pos)?;
-                    continue;
-                };
-                advance(self.labels[k] as u32, pos)?;
+            let mut chars = text.chars();
+            while let Some(ch) = chars.next() {
+                let label = scalar_label::<ALIAS>(labels, ch);
+                advance(u32::from(label), text.len() - chars.as_str().len())?;
             }
         } else {
             for (i, &b) in bytes.iter().enumerate() {
-                advance(self.labels[b as usize] as u32, i + 1)?;
+                advance(labels[b as usize] as u32, i + 1)?;
             }
         }
         ControlFlow::Continue(())
@@ -532,18 +528,36 @@ impl<const SCALAR: bool> Trie<SCALAR> {
 // from every spelling reset the automaton, even when their replacement
 // contains several scalars. Each nonzero transition preserves the input
 // width, so an entire matching run uses source offsets directly.
-pub(crate) struct Normalized(Trie<true>);
+pub(crate) enum Normalized {
+    Remapped(Trie<true>),
+    // Stable keys already have an ordinary scalar trie. Share its
+    // transitions, suffix chains and pattern ordinals.
+    Stable(Box<[u16]>),
+}
 
 const PROJECT: u16 = u16::MAX;
 
 impl Normalized {
     pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
         let mut trie = Trie::<true>::build(words)?;
-        if trie.labels.contains(&PROJECT) {
+        trie.labels = Self::labels(&trie.labels, true)?;
+        Some(Box::new(Self::Remapped(trie)))
+    }
+
+    pub(crate) fn stable(index: &super::Index) -> Option<Box<Self>> {
+        let super::Index::Charwise(scalar) = index else {
+            return None;
+        };
+        let labels = Self::labels(&scalar.index.labels, false)?;
+        Some(Box::new(Self::Stable(labels.into_boxed_slice())))
+    }
+
+    fn labels(labels: &[u16], remap: bool) -> Option<Vec<u16>> {
+        if labels.contains(&PROJECT) {
             return None;
         }
-        let labels = trie.labels.clone();
-        for (code, slot) in trie.labels.iter_mut().enumerate() {
+        let mut result = labels.to_vec();
+        for (code, slot) in result.iter_mut().enumerate() {
             let Some(ch) = char::from_u32(code as u32) else {
                 continue;
             };
@@ -553,28 +567,38 @@ impl Normalized {
             let label = |c: char| labels.get(c as usize).copied().unwrap_or(0);
             *slot = if !out.is_empty() && out.chars().all(|c| label(c) == 0) {
                 0
-            } else if out.len() == ch.len_utf8() && out.chars().count() == 1 {
+            } else if remap && out.len() == ch.len_utf8() && out.chars().count() == 1 {
                 label(out.chars().next().unwrap())
             } else {
                 PROJECT
             };
         }
-        Some(Box::new(Self(trie)))
+        Some(result)
     }
 
     // A witness can stop immediately. Otherwise return the source
     // offset of the first scalar requiring projection, if any.
     pub(crate) fn scan(
         &self,
+        index: &super::Index,
         text: &str,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
     ) -> ControlFlow<usize, Option<usize>> {
-        let result = self.0.walk::<true, _>(text, |state, mut out, end| {
+        let (trie, labels) = match self {
+            Self::Remapped(trie) => (trie, trie.labels.as_slice()),
+            Self::Stable(labels) => {
+                let super::Index::Charwise(scalar) = index else {
+                    unreachable!("stable labels borrow their scalar trie")
+                };
+                (&scalar.index, labels.as_ref())
+            }
+        };
+        let result = trie.walk_labels::<true, _>(labels, text, |state, mut out, end| {
             if matches!(state, Prefix::Project) {
                 return ControlFlow::Break(Err(end));
             }
             while out != NONE {
-                let p = &self.0.patterns[out as usize];
+                let p = &trie.patterns[out as usize];
                 hit(out as usize, end - p.len as usize..end).map_break(Ok)?;
                 out = p.next;
             }

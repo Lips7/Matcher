@@ -307,6 +307,16 @@ impl Group {
                     joint,
                 )?
             };
+            // A stable raw key survives normalization unchanged. Only
+            // admit its exact source spelling during the direct scalar
+            // walk, projecting the tail at any relevant substitution.
+            if joint
+                && !remap
+                && pipeline == Transform::NORMALIZE
+                && crate::views::NORMALIZE_NONEMPTY
+            {
+                normalized = crate::search::Normalized::stable(&index);
+            }
             let dictionary = Arc::new(Dictionary {
                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
                 rules: rules.into_iter().map(super::RuleIndex).collect(),

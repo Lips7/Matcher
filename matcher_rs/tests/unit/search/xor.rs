@@ -155,6 +155,7 @@ fn absent_scalars_reset_live_and_report_rows_before_projection() {
     ];
     compare::<true>(&words, &prefix.to_ascii_lowercase(), &expected);
 
+    let ordinary = super::super::Index::build(&words, false).unwrap();
     let check = |index: &Normalized| {
         let cut = ControlFlow::Continue(Some(prefix.len()));
         for (tail, stop, count) in [
@@ -166,7 +167,7 @@ fn absent_scalars_reset_live_and_report_rows_before_projection() {
             ("Ａbc", ControlFlow::Break(7), 2),
         ] {
             let mut seen = Vec::new();
-            let result = index.scan(&format!("{prefix}{tail}"), |id, r| {
+            let result = index.scan(&ordinary, &format!("{prefix}{tail}"), |id, r| {
                 seen.push(Hit::new(r.start, r.end, id));
                 if stop.is_break() && id == 0 {
                     return ControlFlow::Break(r.end);
@@ -179,6 +180,106 @@ fn absent_scalars_reset_live_and_report_rows_before_projection() {
     };
     let mut index = Normalized::build(&words).unwrap();
     check(&index);
-    assert!(index.0.dense.take().is_some());
+    let Normalized::Remapped(trie) = &mut *index else {
+        unreachable!()
+    };
+    assert!(trie.dense.take().is_some());
+    check(&index);
+}
+
+#[test]
+fn stable_sparse_scan_owns_prefix_hits_before_each_kind_of_cut() {
+    use crate::{Matcher, Transform as P, search::Index};
+    let mut builder = Matcher::builder()
+        .add_expression(1, P::NONE, "ж{2,}")
+        .add_expression(2, P::NORMALIZE, "ж{2,}")
+        .add_expression(3, P::NORMALIZE, "жж{2,}~я")
+        .add_expression(4, P::NORMALIZE, "会|社{2,}")
+        .add_expression(5, P::NORMALIZE, "α{2,}");
+    // Each distinct pair needs a separate internal row. Even before
+    // the five rules above, 769 rows x 769 columns exceed 2 MiB.
+    for n in 0..768 {
+        let c = char::from_u32(0x5000 + n).unwrap();
+        builder = builder.add_expression(100 + n, P::NONE, format!("{c}{c}"));
+    }
+    let matcher = builder.build().unwrap();
+    let group = matcher.compiled.joint_fold().unwrap();
+    let Index::Charwise(scalar) = &group.index else {
+        panic!("expected a scalar trie")
+    };
+    assert!(scalar.index.dense.is_none());
+    let normalized = group.normalized.as_deref().unwrap();
+    assert!(matches!(normalized, Normalized::Stable(_)));
+
+    // The irrelevant width change and supplementary gap precede the
+    // retained overlap. Expected spans below are local source bytes.
+    let head = "Ŀ🙂".repeat(12);
+    for (prefix, tail, want) in [
+        ("ж", "Я", &[][..]),
+        ("ж", "Ж", &[(2u32, 0usize, 4usize)]),
+        ("жж", "Ж", &[(1, 0, 4), (2, 0, 4), (3, 0, 6)]),
+        ("жж", "ЖЯ", &[(1, 0, 4), (2, 0, 4)]),
+        ("ж", "㍿", &[(4, 2, 5)]),
+        ("α", "𝛂", &[(5, 0, 6)]),
+    ] {
+        let text = format!("{head}{prefix}{tail}");
+        let cut = head.len() + prefix.len();
+        let mut hits = 0;
+        let stop = normalized.scan(&group.index, &text, |_, span| {
+            assert!(span.start >= head.len() && span.end <= cut);
+            hits += 1;
+            ControlFlow::Continue(())
+        });
+        assert_eq!(stop, ControlFlow::Continue(Some(cut)));
+        // жж delivers two singletons and their overlapping pair.
+        assert_eq!(hits, if prefix == "жж" { 3 } else { 1 });
+
+        let mut actual = matcher.find_all(&text);
+        actual.sort_by_key(|hit| hit.id);
+        assert!(
+            actual
+                .iter()
+                .map(|h| (h.id, h.start - head.len(), h.end - head.len()))
+                .eq(want.iter().copied()),
+            "{prefix}{tail} {actual:?}"
+        );
+        let mut ids = matcher.match_ids(&text);
+        ids.sort_unstable();
+        assert!(ids.into_iter().eq(want.iter().map(|t| t.0)));
+        assert_eq!(matcher.is_match(&text), !want.is_empty());
+        assert_eq!(
+            matcher.find(&text),
+            actual.into_iter().min_by_key(|h| (h.start, h.end, h.id))
+        );
+    }
+}
+
+#[test]
+fn scalar_reports_end_after_the_hit_and_projection_starts_before_the_edit() {
+    let words = ["é猫", "猫", "s"];
+    let expected = [Hit::new(4, 9, 0), Hit::new(6, 9, 1), Hit::new(9, 10, 2)];
+    compare::<true>(&words, "🙂é猫s", &expected);
+
+    let ordinary = super::super::Index::build(&words, false).unwrap();
+    let check = |index: &Normalized| {
+        // É → é preserves width. Each form of s below requires projection.
+        for (prefix, hits) in [("", &expected[..0]), ("🙂É猫s", &expected[..])] {
+            for edit in ["ß", "ｓ", "𝕤"] {
+                let mut seen = Vec::new();
+                let result = index.scan(&ordinary, &format!("{prefix}{edit}é猫"), |id, span| {
+                    seen.push(Hit::new(span.start, span.end, id));
+                    ControlFlow::Continue(())
+                });
+                assert_eq!(result, ControlFlow::Continue(Some(prefix.len())));
+                assert_eq!(seen, hits);
+            }
+        }
+    };
+    let mut index = Normalized::build(&words).unwrap();
+    check(&index);
+    let Normalized::Remapped(trie) = &mut *index else {
+        unreachable!()
+    };
+    assert!(trie.dense.take().is_some());
     check(&index);
 }

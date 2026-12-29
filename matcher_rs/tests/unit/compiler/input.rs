@@ -1654,3 +1654,123 @@ fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
         }
     }
 }
+
+#[test]
+fn stable_scalar_scan_preserves_both_scopes_across_projection() {
+    let build = |raw, normalized| {
+        let mut builder = Matcher::builder();
+        if raw {
+            for (id, term) in [r"\bж\b", "ж{2}", "жж{2,}~я", "α|社{2,}"]
+                .into_iter()
+                .enumerate()
+            {
+                builder = builder.add_expression(id as u32, P::NONE, term);
+            }
+            // Distinct BMP symbols select the scalar trie. Singletons
+            // exclude the independent start-order prefix plan.
+            for n in 0..128 {
+                builder = builder.add_expression(
+                    100 + n,
+                    P::NONE,
+                    char::from_u32(0x5000 + n).unwrap().to_string(),
+                );
+            }
+        }
+        if normalized {
+            for (id, term) in [r"\bж\b", "ж{2}", "жж{2,}~я", "α|社{2,}", "ж社", "社{2,}"]
+                .into_iter()
+                .enumerate()
+            {
+                builder = builder.add_expression(10 + id as u32, P::NORMALIZE, term);
+            }
+        }
+        builder.build().unwrap()
+    };
+    let both = build(true, true);
+    let exact = build(true, false);
+    let folded = build(false, true);
+    let group = both.compiled.joint_fold().unwrap();
+    assert!(group.raw_words.is_empty());
+    assert!(matches!(
+        group.normalized.as_deref(),
+        Some(crate::search::Normalized::Stable(_))
+    ));
+    for pad in [0, 97, 127, 254, 4031, 4096] {
+        for tail in [
+            // Raw and transformed neighbors differ even on a direct hit.
+            "⼀ж",
+            "ж⼀",
+            "Ŀж",
+            "жĿ",
+            "жßж",
+            "ж🙂ж",
+            // Aliases, expansions and mapped supplementary scalars.
+            "Ж",
+            "жЖ",
+            "жжЖ",
+            "жжЖЯ",
+            "ж㍿",
+            "社㍿",
+            "α𝛂",
+            "α㍿",
+            // Neither a repeated prefix nor its suffix can count twice.
+            "ж ㍿",
+            "жж ㍿",
+            "жжж㍿",
+            "жжж㍿я",
+            "жжж㍿Я",
+            "жжж㍿社",
+        ] {
+            let text = format!("{}{tail}", " ".repeat(pad));
+            let mut expected = exact.find_all(&text);
+            expected.extend(folded.find_all(&text));
+            expected.sort_by_key(|hit| hit.id);
+            assert_eq!(checked_positions(&both, &text), expected, "{pad} {tail:?}");
+        }
+    }
+}
+
+#[test]
+fn stable_scalar_start_miss_still_checks_normalized_initials() {
+    let mut builder = Matcher::builder()
+        .add_expression(1, P::NONE, "α|β{2,}~γ")
+        .add_expression(2, P::NORMALIZE, "α|β{2,}~γ");
+    // The only source leads in the index are CE and E5. The mathematical
+    // Greek letters start with F0 and can create a proof or veto.
+    for n in 0..128 {
+        builder = builder.add_expression(
+            100 + n,
+            P::NONE,
+            char::from_u32(0x5000 + n).unwrap().to_string(),
+        );
+    }
+    let matcher = builder.build().unwrap();
+    let group = matcher.compiled.joint_fold().unwrap();
+    assert!(matches!(
+        group.normalized.as_deref(),
+        Some(crate::search::Normalized::Stable(_))
+    ));
+    let check = group.normalization_check.unwrap();
+    for (text, changes, want) in [
+        ("𝛂𝛂", true, &[(2u32, 0usize, 8usize)][..]),
+        ("🙂", false, &[]),
+        ("𝛂", true, &[]),
+        ("𝛂𝛃𝛄", true, &[]),
+        ("ß", false, &[]),
+        ("𝛂𝛃", true, &[(2, 0, 8)]),
+    ] {
+        assert_eq!(group.index.scalar_start(text), None);
+        assert_eq!(crate::views::may_change(text, check), changes);
+        let hits = checked_positions(&matcher, text);
+        assert!(
+            hits.iter()
+                .map(|h| (h.id, h.start, h.end))
+                .eq(want.iter().copied()),
+            "{text} {hits:?}"
+        );
+    }
+    // A later original lead must not truncate an earlier mapped initial.
+    assert_eq!(group.index.scalar_start("𝛂α"), Some(4));
+    let hits = checked_positions(&matcher, "𝛂α");
+    assert!(hits.iter().map(|h| (h.id, h.start, h.end)).eq([(2, 0, 6)]));
+}
