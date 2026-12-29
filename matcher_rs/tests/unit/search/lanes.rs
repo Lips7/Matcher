@@ -503,3 +503,61 @@ fn medium_literal_blocks_cover_crossing_ends_and_dense_replay() {
     assert!(!blocks.scan_block(0, dense.len(), &mut super::LaneHits::empty()));
     check(&dense);
 }
+
+#[test]
+fn ordered_columns_preserve_every_end_and_early_stop() {
+    use super::{CAPACITY, Dfa, SHORT_LANES};
+    use std::ops::ControlFlow;
+
+    let dfa = Dfa::build(&["a", "aa", "aaa", "b", "c", "d"], false).unwrap();
+    let start = 7;
+    let len = SHORT_LANES * (CAPACITY + 7) + 3;
+    let (stride, width) = super::layout::<SHORT_LANES>(len, dfa.max_pattern_len() - 1);
+    for columns in [0, 1, 7, 8, 9, CAPACITY - 1, CAPACITY, CAPACITY + 1, stride] {
+        // Every lane-zero step accepts, including the possible replay cut.
+        // The skipped prefix must not influence the first accepting state.
+        let mut bytes = vec![b'.'; start + len];
+        bytes[..start + width].fill(b'a');
+        for i in 0..columns {
+            // Exactly one buffered column, with a varying subset of lanes.
+            let at = start + width + i;
+            bytes[at + (i % (SHORT_LANES - 1)) * stride] = b'b';
+            if i % 2 == 0 {
+                bytes[at] = b'a';
+                bytes[at + stride] = b'c';
+            }
+        }
+
+        let mut state = 0;
+        let mut expected = Vec::new();
+        for (i, &byte) in bytes.iter().enumerate().skip(start) {
+            state = dfa.next_state(state, byte);
+            if dfa.is_match(state) {
+                expected.push((state, i + 1));
+            }
+        }
+        let replay = width - stride + CAPACITY + 1;
+        for stop in [
+            1,
+            replay - 1,
+            replay,
+            replay + 1,
+            width + 1,
+            expected.len(),
+            expected.len() + 1,
+        ] {
+            let mut seen = 0;
+            let result = dfa.ordered(&bytes, start, &mut |state, end| {
+                assert_eq!(expected.get(seen), Some(&(state, end)), "{columns} columns");
+                seen += 1;
+                if seen == stop {
+                    ControlFlow::Break(end)
+                } else {
+                    ControlFlow::Continue(())
+                }
+            });
+            assert_eq!(seen, stop.min(expected.len()));
+            assert_eq!(result.break_value(), expected.get(stop - 1).map(|x| x.1));
+        }
+    }
+}

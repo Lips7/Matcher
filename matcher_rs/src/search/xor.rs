@@ -154,6 +154,12 @@ impl Rows {
             if ALIAS && label == PROJECT {
                 return visit(None, at);
             }
+            // Column zero is the root in every row. Reset directly
+            // to break the chain of dependent loads at alphabet gaps.
+            if label == 0 {
+                state = 0;
+                continue;
+            }
             state = self.cells[(state + label as u32) as usize];
             if (state as i32) < 0 {
                 let report = &self.reports[!state as usize];

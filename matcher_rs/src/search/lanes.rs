@@ -573,7 +573,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
         let bytes = &bytes[start..];
         let overlap = self.max_pattern_len() - 1;
         let (stride, width) = layout::<N>(bytes.len(), overlap);
-        let mut columns = [([0; N], 0); 8];
+        // Reuse the per-lane report budget. Sparse scans and first hits
+        // leave the unused part of the buffer untouched.
+        let mut columns = [MaybeUninit::<([State; N], usize)>::uninit(); CAPACITY];
         let mut count = 0;
         enum Stop<B> {
             Done(B),
@@ -587,7 +589,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
                 let Some(slot) = columns.get_mut(count) else {
                     return ControlFlow::Break(Stop::Replay(step + 1));
                 };
-                *slot = (*states, step);
+                slot.write((*states, step));
                 count += 1;
             }
             ControlFlow::Continue(())
@@ -611,7 +613,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
             ControlFlow::Continue(()) => {
                 for lane in 1..N {
                     let base = start + lane * stride;
-                    for &(states, step) in &columns[..count] {
+                    for entry in &columns[..count] {
+                        // SAFETY: count includes only columns written before the increment.
+                        let (states, step) = unsafe { entry.assume_init() };
                         if self.is_match(states[lane]) {
                             visit(states[lane], base + step + 1)?;
                         }

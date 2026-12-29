@@ -140,3 +140,45 @@ fn only_a_direct_scalar_output_settles_the_leftmost_start() {
     assert_eq!(trie.earliest("é猫犬"), Some(Hit::new(2, 5, 0)));
     assert_eq!(trie.earliest("🐕é猫x"), Some(Hit::new(4, 10, 1)));
 }
+
+#[test]
+fn absent_scalars_reset_live_and_report_rows_before_projection() {
+    let words = ["abc", "bcd", "c", "i"];
+    // ! breaks ab, the emoji breaks the bc suffix of abc, and both
+    // letters of the expansion ß -> ss are outside the alphabet.
+    let prefix = "Ab!cAbc🙂dAßbc";
+    let expected = [
+        Hit::new(3, 4, 2),
+        Hit::new(4, 7, 0),
+        Hit::new(6, 7, 2),
+        Hit::new(16, 17, 2),
+    ];
+    compare::<true>(&words, &prefix.to_ascii_lowercase(), &expected);
+
+    let check = |index: &Normalized| {
+        let cut = ControlFlow::Continue(Some(prefix.len()));
+        for (tail, stop, count) in [
+            ("", ControlFlow::Continue(None), 4),
+            ("Ａbc", cut, 4),
+            ("𝕒bc", cut, 4),
+            ("ﬃabc", cut, 4),
+            // Break at abc, before the tied suffix c and the later barrier.
+            ("Ａbc", ControlFlow::Break(7), 2),
+        ] {
+            let mut seen = Vec::new();
+            let result = index.scan(&format!("{prefix}{tail}"), |id, r| {
+                seen.push(Hit::new(r.start, r.end, id));
+                if stop.is_break() && id == 0 {
+                    return ControlFlow::Break(r.end);
+                }
+                ControlFlow::Continue(())
+            });
+            assert_eq!(seen, expected[..count]);
+            assert_eq!(result, stop);
+        }
+    };
+    let mut index = Normalized::build(&words).unwrap();
+    check(&index);
+    assert!(index.0.dense.take().is_some());
+    check(&index);
+}
