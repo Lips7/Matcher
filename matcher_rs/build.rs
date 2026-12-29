@@ -13,6 +13,13 @@ fn main() {
     println!("cargo:rerun-if-changed=process_map");
     println!("cargo:rerun-if-changed=src/views/flags.rs");
 
+    // Bit 0 classifies the original scalar. Bits 1 and 2 classify the
+    // last and first scalar after normalization, respectively.
+    let word = |c: char| u8::from(c == '_' || c.is_alphanumeric());
+    let mut edges: Vec<_> = (0..=char::MAX as u32)
+        .map(|i| char::from_u32(i).map_or(0, |ch| 7 * word(ch)))
+        .collect();
+
     // Both romanization modes share a dictionary and differ only in spacing.
     let mut scalar_mask = vec![0u16; UNICODE_PAGES * PAGE];
     let mut covered = 0;
@@ -135,11 +142,16 @@ fn main() {
         for (&ch, value) in &pairs {
             let mask = &mut scalar_mask[ch as usize];
             *mask |= flags.bits();
-            if flags == T::NORMALIZE && !ch.is_ascii() {
-                *mask |= flags::NON_ASCII_NORMALIZE_KEY;
-            }
-            if flags == T::NORMALIZE && !value.is_ascii() {
-                *mask |= flags::NON_ASCII_FOLD;
+            if flags == T::NORMALIZE {
+                let left = value.chars().next_back().unwrap_or(ch);
+                let right = value.chars().next().unwrap_or(ch);
+                edges[ch as usize] = word(ch) | (word(left) << 1) | (word(right) << 2);
+                if !ch.is_ascii() {
+                    *mask |= flags::NON_ASCII_NORMALIZE_KEY;
+                }
+                if !value.is_ascii() {
+                    *mask |= flags::NON_ASCII_FOLD;
+                }
             }
         }
         let ascii_keys = pairs.keys().any(|ch| ch.is_ascii());
@@ -201,6 +213,7 @@ fn main() {
         }
         fs::write(out.join(format!("{name}.values")), values).unwrap();
     }
+    fs::write(out.join("word_edges.bin"), edges).unwrap();
     // For each transform, classify the UTF-8 lead byte and the top three
     // payload bits of its successor. ASCII keys ignore the following byte.
     let mut prefixes = [[0u8; 256]; u16::BITS as usize];

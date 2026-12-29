@@ -19,8 +19,11 @@ pub(super) fn parse(text: &str) -> (&str, Guard) {
     (text, left & right)
 }
 
+// The source and the two normalized edges may have different word classes.
+static EDGES: &[u8; 0x110000] = include_bytes!(concat!(env!("OUT_DIR"), "/word_edges.bin"));
+
 fn word(ch: char) -> bool {
-    ch == '_' || ch.is_alphanumeric()
+    EDGES[ch as usize] & 1 != 0
 }
 
 // An edge next to a nonword character always passes. Make guards that
@@ -51,19 +54,17 @@ pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
 // neighbors supply both edges, including the last/first of an expansion.
 #[inline]
 pub(crate) fn normalized_class(text: &str, span: &Range<usize>) -> Guard {
-    let left = !text[..span.start].chars().next_back().is_some_and(|c| {
-        word(
-            crate::views::normalized_scalar(c)
-                .and_then(|w| w.chars().next_back())
-                .unwrap_or(c),
-        )
-    });
-    let right = !text[span.end..].chars().next().is_some_and(|c| {
-        word(
-            crate::views::normalized_scalar(c)
-                .and_then(|w| w.chars().next())
-                .unwrap_or(c),
-        )
-    });
+    let left = !text[..span.start]
+        .chars()
+        .next_back()
+        .is_some_and(|c| EDGES[c as usize] & 2 != 0);
+    let right = !text[span.end..]
+        .chars()
+        .next()
+        .is_some_and(|c| EDGES[c as usize] & 4 != 0);
     1 << (u8::from(left) | (u8::from(right) << 1))
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/boundary.rs"]
+mod tests;
