@@ -136,9 +136,9 @@ impl Compiled {
                     return ControlFlow::Continue(false);
                 }
                 if text.len() >= crate::search::MIN_BLOCK_BYTES {
-                    return self.scan_folded::<true>(group, text, scratch, goal);
+                    return self.scan_folded::<true, true>(group, text, scratch, goal);
                 }
-                return self.scan_folded::<false>(group, text, scratch, goal);
+                return self.scan_folded::<false, true>(group, text, scratch, goal);
             }
             // With a veto on every rule we need all the evidence, even
             // when the caller needs only one matching ID.
@@ -155,7 +155,7 @@ impl Compiled {
                 return self.folded_presence(group, text, scratch);
             }
             if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
-                return self.scan_folded::<true>(group, text, scratch, goal);
+                return self.scan_folded::<true, false>(group, text, scratch, goal);
             }
             // Limit whole-input probes before a possible early witness.
             // Longer witnesses keep the progressively growing windows.
@@ -167,7 +167,7 @@ impl Compiled {
             {
                 return self.uncounted_folded(group, text, scratch, goal);
             }
-            return self.scan_folded::<false>(group, text, scratch, goal);
+            return self.scan_folded::<false, false>(group, text, scratch, goal);
         }
         if matches!(goal, Goal::Witness) {
             if text.len() < crate::search::MIN_BLOCK_BYTES
@@ -263,7 +263,7 @@ impl Compiled {
         }
         let overlap = group.index.max_pattern_len() - 1;
         let resume = clear.floor_char_boundary(clear.len().saturating_sub(overlap));
-        self.scan_folded::<false>(group, &text[resume..], scratch, Goal::Witness)
+        self.scan_folded::<false, false>(group, &text[resume..], scratch, Goal::Witness)
     }
 
     #[inline(never)]
@@ -306,7 +306,7 @@ impl Compiled {
     // survives in the transformed input. Verify its bytes and any boundaries
     // in the source to reject extra hits created by folds and deletions.
     #[inline(never)]
-    fn scan_folded<const RETIRE: bool>(
+    fn scan_folded<const RETIRE: bool, const REMAPPED: bool>(
         &self,
         group: &Group,
         text: &str,
@@ -326,7 +326,8 @@ impl Compiled {
         scratch.begin_terms(0);
         let mut source_base = 0;
         // Keep the interleaved byte DFA for complete blocks.
-        if let Some(index) = &group.normalized
+        if REMAPPED
+            && let Some(index) = &group.normalized
             && (text.len() < crate::search::MIN_EVIDENCE_BYTES || group.index.dfa().is_none())
         {
             let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
@@ -387,7 +388,7 @@ impl Compiled {
                     let (haystack, range) = if target.scope == Scope::Raw {
                         // A matching raw spelling normalizes to the entire
                         // key. A partial expansion would produce more bytes.
-                        let changed = if let Some(Some(raw)) = group.raw_words.get(pattern) {
+                        let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
                             input[source.clone()] != **raw
                         } else if matches!(view.text, Cow::Owned(_)) {
                             input[source.clone()] != view.text[span.clone()]
