@@ -1,0 +1,101 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 5ec08a2..0cab26f 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -464,9 +464,11 @@ impl PlainBlocks<'_> {
+         &self,
+         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.group_ends(false, |id, end| {
+-            on_hit(id, end - self.dfa.pattern_len(id)..end)
+-        })
++        self.visit_ends::<false, B>(
++            false,
++            |_| true,
++            |id, end| on_hit(id, end - self.dfa.pattern_len(id)..end),
++        )
+     }
+ 
+     // Rule groups counting occurrences need no ranges for ID queries.
+@@ -475,30 +477,38 @@ impl PlainBlocks<'_> {
+         early: bool,
+         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.group_ends(early, |id, _| on_hit(id))
++        self.visit_ends::<false, B>(early, |_| true, |id, _| on_hit(id))
+     }
+ 
+-    fn group_ends<B>(
++    fn visit_ends<const LITERALS: bool, B>(
+         &self,
+         early: bool,
+-        on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
++        fresh: impl FnMut(usize) -> bool,
++        mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        if !early && self.bytes.len() < 2 * MIN_EVIDENCE_BYTES {
+-            return self.stream_ends(0, on_hit);
++        // Return from the sparse collector before allocating the dense log.
++        // Each uses about 16 KiB of stack.
++        let begin = if !LITERALS && !early && self.bytes.len() < 2 * MIN_EVIDENCE_BYTES {
++            0
++        } else {
++            self.buffered_ends::<LITERALS, B>(early, fresh, &mut on_hit)?
++        };
++        if !LITERALS && begin < self.bytes.len() {
++            return self.stream_ends(begin, on_hit);
+         }
+-        self.visit_ends::<false, B>(early, |_| true, on_hit)
++        ControlFlow::Continue(())
+     }
+ 
+     // Packed literals need the first end per ID. Duplicates between
+     // blocks are harmless, but groups with counts need every occurrence.
+-    // Keep the lane buffer and its stack probes out of shorter scans.
++    // Return the number of bytes delivered, excluding any unsent block.
+     #[inline(never)]
+-    fn visit_ends<const LITERALS: bool, B>(
++    fn buffered_ends<const LITERALS: bool, B>(
+         &self,
+         early: bool,
+         mut fresh: impl FnMut(usize) -> bool,
+         mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
+-    ) -> ControlFlow<B> {
++    ) -> ControlFlow<B, usize> {
+         let mut hits = LaneHits::empty();
+         // Deliver the first group block in order. Its existing lane counts
+         // also tell us whether recording every state can pay off.
+@@ -534,19 +544,20 @@ impl PlainBlocks<'_> {
+                     && end < self.bytes.len()
+                     && hits.counts.iter().sum::<usize>() * 16 >= end - begin
+                 {
+-                    return self.stream_ends(end, on_hit);
++                    return ControlFlow::Continue(end);
+                 }
+             } else {
+                 if !LITERALS && !early {
+-                    return self.stream_ends(begin, on_hit);
++                    return ControlFlow::Continue(begin);
+                 }
+                 if LITERALS && end - begin >= MIN_LANE_BYTES {
+-                    return self.replay_literals(begin, |id, end| {
++                    self.replay_literals(begin, |id, end| {
+                         if fresh(id) {
+                             on_hit(id, end)?;
+                         }
+                         ControlFlow::Continue(())
+-                    });
++                    })?;
++                    break;
+                 }
+                 // A tiny tail or a counted rule needs ordinary ordered replay.
+                 let from = begin.saturating_sub(self.overlap);
+@@ -567,7 +578,7 @@ impl PlainBlocks<'_> {
+             begin = end;
+             block = BLOCK;
+         }
+-        ControlFlow::Continue(())
++        ControlFlow::Continue(self.bytes.len())
+     }
+ 
+     // A full lane signals dense output. Replay in end order and report

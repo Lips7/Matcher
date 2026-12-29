@@ -1,0 +1,33 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker stream11
+confirm-batch       batch   18   72  +2.18%  +8.78%  +5.55% +11.24%  +4.28%  +9.56%   0   0 25.1% external/fr-long-mixed
+confirm-eval        single  18   72  +2.29%  +2.67%  +8.65% +22.29%  +4.95% +11.56%   0   2 22.8% external/fr-long-mixed
+confirm-eval        batch    6   18  +5.82%  +2.99% +11.34%  +9.08% +11.70% +10.74%   0   1 27.2% external/fr-long-mixed
+context-all         single  54  108  +0.35%  -1.01%  +0.37%  -2.91%  +1.09%  -0.53%   4   4 10.8% external/ctx-he-head2048-local-he-medium
+context-first       single  54  108  +3.41%  +5.24%  +1.28%  +6.87%  +2.00%  +7.80%   0   1 12.1% external/ctx-he-head2048-local-he-medium
+fresh-batch         batch   18   72  +0.80%  -0.84%  +2.96%  -3.37%  +2.37%  -3.06%   0   1 34.8% external/de-long-mixed
+fresh-eval          single  18   72  +0.33%  -1.37%  +0.90%  +1.88%  +0.69%  +0.70%   0   0 31.6% external/de-long-mixed
+fresh-eval          batch    6   18  +2.13%  +9.73%  +4.66% +12.04%  +4.66% +11.89%   0   0 37.7% external/de-long-mixed
+hold-batch          batch   18   72  +1.10%  -3.33%  +1.69%  +8.55%  +1.63%  +5.08%   0   0 23.7% external/ro-long-mixed
+hold-eval           single  18   72  +1.19%  +1.41%  +1.87%  -0.30%  +1.82%  +0.12%   0   0 20.9% external/ro-long-mixed
+hold-eval           batch    6   18  +1.55%  +0.38%  +1.93%  -1.20%  +1.96%  -1.09%   0   0 26.9% external/ro-long-mixed
+rules-batch         batch   72  288  +3.01%  +6.21%  +6.82%  +9.75%  +5.04%  +6.94%   1   1  9.9% external/de-long-exceptions
+shift-batch         batch  136  544  +0.19%  +0.62%  +0.64%  +5.34%  +0.54%  +3.09%   0   1  2.7% external/rorrt-medium-rank0n1024
+shift-medium        single  68  272  -0.35%  -1.25%  -0.85%  -2.08%  -0.85%  -2.08%   0   0  3.1% external/rorrt-medium-rank0n1024
+shift-short         single  68  272  +0.05%  -0.86%  -0.00%  -3.42%  -0.00%  -3.42%   1   0  2.8% external/rugsd-short-rank768n1024
+Worker views11
+confirm-batch       batch   18   72  -6.75%  -8.05% -14.58% -14.87%  -8.96%  -9.78%   1   0 22.9% external/it-long-mixed
+confirm-eval        single  18   72  -7.14% -12.00% -15.01% -22.11%  -8.74% -14.18%   5   0 23.3% external/it-long-mixed
+confirm-eval        batch    6   18 -18.26% -27.21% -15.97% -26.37% -14.84% -23.77%   4   0 27.8% external/fr-long-mixed
+context-all         single  54  108  +1.41%  +3.57%  +1.26%  +4.05%  +1.13%  +3.59%   0   1 12.9% external/ctx-he-head2048-local-he-medium
+context-first       single  54  108  +1.60%  +3.46%  +2.31%  -0.16%  +1.95%  -0.73%   0   0  9.8% external/ctx-he-head2048-local-he-medium
+fresh-batch         batch   18   72 -13.79% -22.70% -34.19% -63.47% -28.18% -56.18%  15   0 33.5% external/de-long-mixed
+fresh-eval          single  18   72 -13.01% -18.78% -34.63% -62.23% -28.89% -54.02%   9   0 35.5% external/de-long-mixed
+fresh-eval          batch    6   18 -31.38% -51.84% -35.08% -62.01% -34.62% -61.42%   7   0 43.7% external/de-long-mixed
+hold-batch          batch   18   72 -17.67% -30.81% -36.63% -56.29% -31.09% -50.69%  19   0 26.3% external/ro-long-mixed
+hold-eval           single  18   72 -18.48% -31.27% -37.24% -62.26% -30.84% -54.80%  18   0 20.9% external/ro-long-mixed
+hold-eval           batch    6   18 -46.41% -72.61% -41.96% -64.37% -41.91% -64.31%  16   0 24.1% external/ro-long-mixed
+rules-batch         batch   72  288  -9.09% -14.28% -24.91% -39.51% -21.68% -35.32%  20   0 11.2% external/de-long-exceptions
+shift-batch         batch  136  544  +0.01%  +0.09%  +0.07%  +3.20%  +0.07%  +2.37%   0   1  2.8% external/arpadt-medium-rank0n1024
+shift-medium        single  68  272  +0.21%  -2.06%  +0.54%  +2.37%  +0.54%  +2.37%   0   0  3.3% external/itisdt-medium-rank0n1024
+shift-short         single  68  272  -0.44%  +0.66%  -0.22%  +0.03%  -0.22%  +0.03%   0   0  3.0% external/rorrt-short-rank0n1024

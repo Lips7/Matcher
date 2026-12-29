@@ -1,0 +1,64 @@
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 8ddfffb0..dbea5314 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1061,6 +1061,9 @@ fn counted_spellings_retire_without_hiding_other_proofs() {
+                 ("cat cat", ""),
+                 ("scat scat", "cat CAT cat cat"),
+                 ("CAT cat Cat", "Cat cat"),
++                // Sparse non-ASCII edits surround ASCII case changes.
++                ("ßAAAA Cat", "ＡＥＮＤ LATE"),
++                ("ﬃCAT cat Cat", "Cat cat 𝕒"),
+             ] {
+                 let text = format!("{head}{}{tail}", " ".repeat(len - head.len() - tail.len()));
+                 let mut expected = exact.find_all(&text);
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 9237d188..5223a0a8 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -407,6 +407,45 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
+     }
+ }
+ 
++#[test]
++fn folded_projections_preserve_source_ranges_between_sparse_and_dense_keys() {
++    let mut buffer = ProjectionBuffer::default();
++    let mut ids = TextBuffer::default();
++    for pad in [
++        0, 1, 7, 8, 31, 60, 61, 62, 63, 64, 65, 125, 126, 127, 128, 129, 255, 4096,
++    ] {
++        let gap = "Q".repeat(pad);
++        for text in [
++            format!("Zß{gap}ﬃB{gap}🙂éKC{gap}Ａ𝕒"),
++            format!("AÉ{gap}🙂B{gap}ßCat{gap}ΣEND"),
++            format!("{}X{gap}ﬃZ", "ßＡ𝕒KA🙂".repeat(24)),
++        ] {
++            let expected = Transform::NORMALIZE.projected(&text);
++            let actual = Projected::folded(&text, &mut buffer);
++            let (prefix, suffix) = super::super::folded_parts(&text).unwrap();
++            let flat = ids.folded(prefix, suffix);
++            assert_eq!(flat, expected.text);
++            assert_eq!(actual.text, expected.text);
++            assert_eq!(actual.original(0..actual.text.len()), 0..text.len());
++            for (start, ch) in expected.text.char_indices() {
++                let range = start..start + ch.len_utf8();
++                assert_eq!(actual.original(range.clone()), expected.original(range));
++            }
++            ids.recycle(Cow::Owned(flat));
++            actual.recycle(&mut buffer);
++        }
++    }
++
++    // ASCII case changes after a multi-scalar expansion retain one
++    // continuous byte displacement regardless of their number.
++    let text = format!("ß{}", "A ".repeat(512));
++    let view = Projected::folded(&text, &mut buffer);
++    assert_eq!(view.spans.len(), 2);
++    assert_eq!(view.original(0..1), 0..2);
++    assert_eq!(view.original(1..2), 0..2);
++    assert_eq!(view.original(2..3), 2..3);
++}
++
+ #[test]
+ fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
+     let mut buffer = ProjectionBuffer::default();

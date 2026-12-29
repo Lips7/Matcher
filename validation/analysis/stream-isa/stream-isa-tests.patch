@@ -1,0 +1,30 @@
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -580,6 +580,27 @@
+ }
+ 
+ #[test]
++fn state_masks_preserve_every_lane_combination_across_the_sign_bit() {
++    let mut storage = [0u32; 19];
++    for expected in 0..=u16::MAX {
++        // Vary the start modulo a vector and clip across all tail lengths.
++        let start = usize::from(expected & 3);
++        let chunk = &mut storage[start..start + 16];
++        for (i, state) in chunk.iter_mut().enumerate() {
++            *state = if expected & (1 << i) == 0 {
++                0x7fff_ffff
++            } else {
++                0x8000_0000
++            };
++        }
++        assert_eq!(super::accepting_mask(chunk, 1 << 31), expected);
++        let len = usize::from(expected % 17);
++        let clipped = expected & ((1u32 << len) - 1) as u16;
++        assert_eq!(super::accepting_mask(&chunk[..len], 1 << 31), clipped);
++    }
++}
++
++#[test]
+ fn complete_groups_log_the_last_owned_state_across_windows_and_blocks() {
+     use super::{Dfa, LOG_STATES, PlainBlocks};
+     use std::{mem::MaybeUninit, ops::ControlFlow};

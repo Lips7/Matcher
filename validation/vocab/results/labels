@@ -1,0 +1,12 @@
+0 vocab-fr aa on-ends10 on-ends10 3 4 3
+4 vocab-es aa on-ends10 on-ends10 3 4 3
+2 vocab-de aa on-ends10 on-ends10 3 4 3
+4 vocab-es views11 on-ends10 on-views11 3 4 3
+0 vocab-fr views11 on-ends10 on-views11 3 4 3
+2 vocab-de views11 on-ends10 on-views11 3 4 3
+0 vocab-fr stream11 on-ends10 on-stream11 3 4 3
+4 vocab-es stream11 on-ends10 on-stream11 3 4 3
+2 vocab-de stream11 on-ends10 on-stream11 3 4 3
+0 vocab-fr combined11 on-ends10 on-combined11 3 4 3
+4 vocab-es combined11 on-ends10 on-combined11 3 4 3
+2 vocab-de combined11 on-ends10 on-combined11 3 4 3

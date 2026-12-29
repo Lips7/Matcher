@@ -1,0 +1,158 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..1f2f5856 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -333,16 +333,138 @@ impl Index {
+     }
+ }
+ 
++// Exhaustive groups use a dense state log. Each lane stores a state at
++// the byte's own position. This keeps the transition loop independent
++// of the hit rate and bounds storage even when every byte accepts.
++const LOG_STATES: usize = 4096;
++
++#[inline]
++fn accepting_mask(states: &[State], first: State) -> u16 {
++    debug_assert!(states.len() <= 16);
++    #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
++    if let Some(chunk) = states.first_chunk::<16>() {
++        use std::arch::x86_64::*;
++        // SAFETY: SSE2 is enabled. The four unaligned reads cover exactly
++        // the 16 initialized u32 states in this chunk.
++        unsafe {
++            let ptr = chunk.as_ptr();
++            let sign = _mm_set1_epi32(i32::MIN);
++            let limit = _mm_xor_si128(_mm_set1_epi32(first as i32), sign);
++            let reject = |i| {
++                let v = _mm_loadu_si128(ptr.add(i).cast());
++                _mm_cmpgt_epi32(limit, _mm_xor_si128(v, sign))
++            };
++            let lo = _mm_packs_epi32(reject(0), reject(4));
++            let hi = _mm_packs_epi32(reject(8), reject(12));
++            return !(_mm_movemask_epi8(_mm_packs_epi16(lo, hi)) as u16);
++        }
++    }
++    #[cfg(all(
++        target_arch = "aarch64",
++        target_feature = "neon",
++        target_endian = "little"
++    ))]
++    if let Some(chunk) = states.first_chunk::<16>() {
++        use std::arch::aarch64::*;
++        // SAFETY: NEON is enabled. Each unaligned load reads four complete
++        // states from this chunk, and the weights contain eight u16 lanes.
++        unsafe {
++            let ptr = chunk.as_ptr();
++            let limit = vdupq_n_u32(first);
++            let flags = |i| vreinterpretq_u16_u32(vcgeq_u32(vld1q_u32(ptr.add(i)), limit));
++            let weights = vld1q_u16([1, 2, 4, 8, 16, 32, 64, 128].as_ptr());
++            // Each comparison duplicates its truth value in both halfwords.
++            // Keep the even halfwords, then sum disjoint powers of two.
++            let half = |i| vandq_u16(vuzp1q_u16(flags(i), flags(i + 4)), weights);
++            return vaddvq_u16(vorrq_u16(half(0), vshlq_n_u16::<8>(half(8))));
++        }
++    }
++    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
++    if let Some(chunk) = states.first_chunk::<16>() {
++        use std::arch::wasm32::*;
++        // SAFETY: simd128 is enabled. The four unaligned loads are wholly
++        // inside this initialized chunk of sixteen u32 states.
++        unsafe {
++            let ptr = chunk.as_ptr();
++            let limit = u32x4_splat(first);
++            let flags = |i| u32x4_ge(v128_load(ptr.add(i).cast()), limit);
++            // The comparison is unsigned. Signed narrowing preserves
++            // each all-ones result as -1 through both packing steps.
++            let lo = i16x8_narrow_i32x4(flags(0), flags(4));
++            let hi = i16x8_narrow_i32x4(flags(8), flags(12));
++            return u8x16_bitmask(i8x16_narrow_i16x8(lo, hi));
++        }
++    }
++    let mut mask = 0;
++    for (i, &state) in states.iter().enumerate() {
++        mask |= u16::from(state >= first) << i;
++    }
++    mask
++}
++
+ impl PlainBlocks<'_> {
++    #[inline(never)]
++    fn log_states<'a>(&self, bytes: &[u8], storage: &'a mut [MaybeUninit<State>]) -> &'a [State] {
++        let log = &mut storage[..bytes.len()];
++        let (stride, width) = layout::<LANES>(bytes.len(), self.overlap);
++        let lanes: [&[u8]; LANES] = std::array::from_fn(|i| &bytes[i * stride..][..width]);
++        let mut cursors = [self.dfa.cursor(); LANES];
++        for step in 0..width {
++            for i in 0..LANES {
++                let state = cursors[i].advance(lanes[i][step]);
++                // An overlapping byte is written by the earlier lane last,
++                // exactly stride steps later. With zero stride all states
++                // coincide. Only the last write needs a full history.
++                // SAFETY: (LANES - 1) * stride + width == log.len().
++                unsafe { log.get_unchecked_mut(i * stride + step).write(state) };
++            }
++        }
++        // SAFETY: width >= stride, so the windows cover every slot from
++        // zero through log.len() without gaps. No writes follow this borrow.
++        unsafe { std::slice::from_raw_parts(log.as_ptr().cast(), log.len()) }
++    }
++
++    #[inline(never)]
++    fn stream_ends<B>(
++        &self,
++        mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let mut storage = [MaybeUninit::uninit(); LOG_STATES];
++        let mut begin: usize = 0;
++        while begin < self.bytes.len() {
++            let start = begin.saturating_sub(self.overlap);
++            let limit = LOG_STATES - (begin - start);
++            let remaining = self.bytes.len() - begin;
++            // Reserve room for the overlap when balancing the last two blocks.
++            let take = if remaining > limit {
++                limit.min((remaining + self.overlap) / 2)
++            } else {
++                remaining
++            };
++            let end = begin + take;
++            let log = self.log_states(&self.bytes[start..end], &mut storage);
++            let owned = &log[begin - start..];
++            for (j, chunk) in owned.chunks(16).enumerate() {
++                let mut mask = accepting_mask(chunk, self.dfa.first_match);
++                while mask != 0 {
++                    let pos = mask.trailing_zeros() as usize;
++                    mask &= mask - 1;
++                    let end = self.offset + begin + 16 * j + pos + 1;
++                    for id in self.dfa.outputs(chunk[pos]) {
++                        on_hit(id, end)?;
++                    }
++                }
++            }
++            begin = end;
++        }
++        ControlFlow::Continue(())
++    }
++
+     pub(crate) fn visit<B>(
+         &self,
+         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.visit_ends::<false, B>(
+-            false,
+-            |_| true,
+-            |id, end| on_hit(id, end - self.dfa.pattern_len(id)..end),
+-        )
++        self.stream_ends(|id, end| on_hit(id, end - self.dfa.pattern_len(id)..end))
+     }
+ 
+     // Rule groups counting occurrences need no ranges for ID queries.
+@@ -351,6 +473,9 @@ impl PlainBlocks<'_> {
+         early: bool,
+         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
++        if !early {
++            return self.stream_ends(|id, _| on_hit(id));
++        }
+         self.visit_ends::<false, B>(early, |_| true, |id, _| on_hit(id))
+     }
+ 

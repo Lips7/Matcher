@@ -1,0 +1,35 @@
+# One acceptance mask per six-lane DFA step
+
+**Recommendation.** Try `mask11-all.patch` alone on `32351e04`. Look first at IDs and positions on complete medium and long views. Check sparse, literal and first-hit controls before combining with any retirement change. This is a candidate for testing. The estimates below count work, with no new performance measurements.
+
+## Why this stage
+
+In `tenth/statebench/results` state10 changed CPU across all four single-query APIs on long case-variety inputs by −6.08% and −7.10% on the initial and held panels. Medium changed −0.57% and +0.66%. The language and natural-other long panels moved +2.79% and +1.40%. The state cache can only help when an already settled accepting state recurs. The block scanner has already found every accepting end before delivering the first one. Its cost remains even when later delivery is free.
+
+The saved `profile-on-ends10` x86 worker branches up to six times to decide whether any lane accepts at a byte step. It tests each of the six lanes again for every matching column. See `assembly.txt` at 551c21–551c3a and 551c4c–551f48. The old `main/mask.patch` formed its bitset inside this callback. Both saved mask workers retain the outer branch chain. For example, `profile-on-mask` has it at 437bdd–437c14, then six compares and conditional sets at 437c28–437c6f. That attempt proved unstable across dictionaries. Its results cannot be carried across bases or attributed to this change.
+
+Form the mask once while advancing all lanes. Bit i records the acceptance of the resulting state in lane i. The block callback selects accepting indices in ascending order. Other scanners keep their existing Boolean reduction through compile-time specialization. No new query data, allocation, cache, SIMD requirement, thresholds or handwritten unsafe operations. The same state can still deliver every suffix ID and every raw or folded subscriber. Counts, guard checks and evidence retirement stay in their existing callbacks.
+
+## Ordinary coverage
+
+The offline model in `columns.py` reconstructs the normalized UTF-8 keys of the mixed fixtures and compares a whole-view Aho–Corasick walk against both collectors. It models one full walk per document, before any optional shortcut. Folded sets have adequate start diversity, no short rare-byte filter, bounded DFA size and widths up to 64 bytes. Case dictionaries include terms shorter than the packed verifier permits. The 27 other long controls exceed even the VBMI sparse cap on views of at least 4 KiB. The 27 folded case dictionaries comprise 9 languages at 3 sizes. Russian and Greek are outside this model. Short case inputs have zero block calls. All 3,079 modeled blocks fit the current buffer and reproduce the serial acceptance offsets exactly.
+
+| Set | Blocks | Steps | Matching steps | Owned ends | Existing compares | Mask compares | Saved |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Medium case | 2,025 | 147,548 | 96,244 | 131,352 | 1,165,443 | 885,288 | 24.04% |
+| Long case | 543 | 383,015 | 247,565 | 377,021 | 3,026,261 | 2,298,090 | 24.06% |
+| Other long | 511 | 362,231 | 63,175 | 68,521 | 2,386,774 | 2,173,386 | 8.94% |
+
+For each step, the existing x86 worker executes six acceptance comparisons on a miss and k + 6 on a hit, where k is the one-based first accepting lane. The mask needs six each time. The initial and held case panels save 24.22% and 24.00%. Case24, case128 and case512 save 21.08%, 24.67% and 26.17%. Under branchless mask construction, counting a nonempty test per column, one loop-entry test per matching column and one loop continuation per end gives 1,382,745 decisions on case documents against 4,191,704 conditional acceptance tests. Ownership checks move from 442,448 to 343,809. Those estimates exclude bounds checks, address generation and compiler-selected branches. They do not predict processor mispredictions or CPU time. A discarded design using speculative buffer writes would owe 1,969,039 writes for just 508,373 accepted ends.
+
+`costs.py` uses the saved joint9 side 1 median CPU per document with one invocation per ordinary single-method cell. Of 774 complete cells, the 108 modeled case cells cover 44.01% of medium, 37.78% of long and 37.83% pooled CPU. The 54 other long cells cover another 11.17% pooled. Together the modeled complete cells account for 37.68% of cost across all four APIs. These shares include all work inside the calls. They measure exposure, and the historical base predates packed ends. If case calls gained 5% and the 27 other long dictionaries lost 10% with all else unchanged, complete-call savings would be about 0.77% pooled. Other affected APIs or dictionaries could readily reverse it.
+
+## Correctness and adoption risks
+
+The first lane owns the warm-up interval, including the zero-stride case. Clearing every other bit there is equivalent to the previous per-lane test. Outside it each bit owns its end. The existing previous-block offset check still applies to every end. Bit indices are bounded statically by the lane count and the mask width. Clearing the lowest set bit preserves record order, so the same lane triggers the same capacity failure and ordinary replay. Per-lane iteration order remains unchanged. A new direct test compares states and offsets against sequential transitions for all 64 lane subsets, all stride remainders, a fully overlapping window, a prior block, accepting prefixes, staggered full lanes and an overflow. Existing differential tests cover suffix IDs, Unicode splits, replay and early breaks.
+
+Variable indexing can force stack materialization. The earlier mask worker spills both cursor and output states before knowing whether a column accepts, e.g. at 437b52 and 437b56. Inspect generated code for that duplication. Every miss pays to assemble a mask and the old branch chain may be highly predictable. In the other long controls 263 of 511 documents have fewer than one accepting end per 32 bytes. No-hit workloads save zero comparisons. On very dense data, indirect indexing, bit scans and loop overhead may cost more than straight-line stores, especially before overflow and replay. The transformation can also shift unrelated code placement. Check the first-hit paths, short and non-folded controls, wider vocabularies including the previously adverse Arabic long-head case, and hardware with different branch and bit-scan costs. Avoid dispatch rules learned from these panels. If losses correlate with redundant cursor and state spills, test a single state array for the block collector before adding another density heuristic.
+
+## Reproduction
+
+From this directory run `bash assembly.sh`, `python3 -B columns.py` and then `python3 -B costs.py`. Saved outputs are `assembly.txt`, `columns.txt`, `active.tsv` and `costs.txt`. These scripts read archived workers, vocabulary, documents, mappings and samples in the same scratch tree. The patch is split into `mask11.patch` and `mask11-tests.patch`, also joined in `mask11-all.patch`. Formatting, diff whitespace and forward and reverse patch checks passed. No Rust build, unit execution or timing run was performed in this review.

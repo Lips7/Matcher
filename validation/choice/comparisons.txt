@@ -1,0 +1,62 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker adaptive11
+books-de            single   9   36  -1.83%  -0.57%  -6.77%  -8.80%  -6.77%  -8.80%   0   0 67.3% external/books-de-long-r512
+books-de            batch    9   36  -1.22%  +2.04%  -6.03%  -4.06%  -6.03%  -4.06%   0   0 63.8% external/books-de-long-r512
+books-es            single   9   36  -5.51%  -8.77% -13.60% -27.38% -13.60% -27.38%   1   0 57.2% external/books-es-long-r512
+books-es            batch    9   36  -2.34%  -3.70% -13.50% -26.20% -13.50% -26.20%   1   0 56.9% external/books-es-long-r512
+books-fr            single   9   36  -5.39%  -6.34% -15.09% -20.33% -15.09% -20.33%   1   0 53.4% external/books-fr-long-r512
+books-fr            batch    9   36  -5.41%  -8.85% -15.02% -25.37% -15.02% -25.37%   2   1 55.7% external/books-fr-long-r512
+confirm-batch       batch   18   72  -0.90%  -1.31%  +0.73%  +2.87%  +0.82%  -0.21%   0   0 23.6% external/fr-long-mixed
+confirm-eval        single  18   72  +0.10%  +0.48%  +1.52%  +4.35%  +0.50%  +2.55%   0   0 30.7% external/nl-long-mixed
+confirm-eval        batch    6   18  +1.68%  +1.58%  +1.33%  +2.08%  +1.42%  +2.07%   0   0 29.7% external/fr-long-mixed
+context-all         single  54  108  -0.78%  -0.30%  +0.96%  +7.11%  +2.17%  +9.33%  12   8 14.5% external/ctx-he-head2048-local-he-medium
+context-first       single  54  108  +2.61%  +3.68%  +0.19%  +7.85%  +1.74%  +9.41%   3   5 10.1% external/ctx-he-head2048-local-he-medium
+fresh-batch         batch   18   72  -0.93%  -2.31%  -0.48%  -8.60%  -1.13%  -7.47%   2   0 31.0% external/en-long-mixed
+fresh-eval          single  18   72  -0.77%  -0.51%  +0.24%  -0.09%  -0.05%  -0.47%   0   0 25.2% external/de-long-mixed
+fresh-eval          batch    6   18  -0.04%  -0.19%  +0.39%  +0.60%  +0.37%  +0.57%   0   0 36.7% external/de-long-mixed
+held-git            single   5   20  -1.16%  -4.86%  -0.95%  -4.99%  -0.95%  -4.99%   0   0 28.2% external/held-git-control64
+held-git            batch    5   20  -0.30%  +5.45%  -0.34%  +6.60%  -0.34%  +6.60%   0   0 29.1% external/held-git-mix128
+held-gtk            single   5   20  -1.40%  +1.07%  -0.17%  +7.86%  -0.17%  +7.86%   0   0 27.1% external/held-gtk-mix64
+held-gtk            batch    5   20  -0.68%  +6.34%  -0.60%  +6.85%  -0.60%  +6.85%   0   0 23.2% external/held-gtk-mix128
+held-jni            single   5   20  +0.26%  +4.91%  +2.94% +10.62%  +2.94% +10.62%   0   0 26.7% external/held-jni-control64
+held-jni            batch    5   20  +0.42%  +0.50%  +2.24%  +6.12%  +2.24%  +6.12%   0   0 24.5% external/held-jni-mix128
+held-pyo            single   5   20  -2.35%  -0.81%  -3.20%  +0.98%  -3.20%  +0.98%   0   0 28.6% external/held-pyo-mix128
+held-pyo            batch    5   20  -2.19%  -6.71%  -3.46% -12.01%  -3.46% -12.01%   0   0 25.5% external/held-pyo-mix128
+held-vim            single   5   20  -0.39%  +0.07%  -0.61%  +0.01%  -0.61%  +0.01%   0   0 27.3% external/held-vim-control64
+held-vim            batch    5   20  -0.82%  -2.66%  -1.40%  -3.79%  -1.40%  -3.79%   0   0 30.5% external/held-vim-control64
+hold-batch          batch   18   72  -1.81%  -2.17%  +0.19%  +5.89%  -0.53%  +2.87%   0   0 23.1% external/ro-long-mixed
+hold-eval           single  18   72  -2.02%  -1.24%  -0.83%  -3.15%  -1.24%  -2.82%   0   0 23.9% external/sv-long-mixed
+hold-eval           batch    6   18  -0.28%  +3.26%  +0.17%  -1.33%  +0.15%  -1.44%   0   0 29.2% external/sv-long-mixed
+language-b          batch   18   72  -2.00%  -3.19%  -2.73%  -5.68%  -1.74%  -2.92%   0   0 19.3% external/hy-long-rank512n1024
+language-s          single  18   72  -3.04%  -3.63%  -2.86%  -5.96%  -2.51%  -4.11%   1   0 18.8% external/hy-long-rank0n192
+natural-cjk         single  54  216  -3.71%  -4.34%  -4.00%  -4.59%  -3.41%  -3.90%   1   0 12.5% external/ko-long-head2048
+natural-cjk-batch   batch   54  216  -3.41%  -2.37%  -2.51%  -1.64%  -2.42%  -1.61%   0   1 14.2% external/ja-long-head2048
+natural-other       single  90  360  +0.47%  +1.56%  -1.11%  -3.71%  -1.07%  -2.25%   3   8  6.9% external/ru-long-head2048
+natural-other-batch batch   90  360  +0.00%  -0.08%  -1.47%  -3.56%  -1.18%  -2.31%   1   4  7.2% external/ar-long-head2048
+novel-b             batch   36  144  -4.10%  -8.55% -10.78% -17.36%  -9.69% -15.74%   1   0 12.8% external/en-long-case512
+novel-hold-b        batch   63  252  -5.91%  -6.80% -16.68% -26.20% -13.24% -18.89%   8   1  8.0% external/ro-long-case512
+novel-hold-s        single  63  252  -8.24% -11.56% -17.95% -25.49% -16.24% -23.06%  18   0  8.0% external/ro-long-case512
+novel-s             single  36  144  -4.76%  -8.20%  -9.31% -20.81%  -9.05% -17.59%   6   0 14.2% external/de-long-case512
+rules-batch         batch   72  288  +0.14%  +2.10%  +0.51%  +5.33%  +0.25%  +3.92%   0   1  7.5% external/de-long-exceptions
+rules-eval          single  72  288  +0.76%  +2.09%  +1.89%  +2.79%  +1.40%  +3.00%   0   0  6.7% external/de-long-exceptions
+shift-batch         batch  136  544  +0.09%  +0.34%  -0.00%  -0.39%  -0.00%  +0.16%   0   1  2.9% external/arpadt-medium-rank0n1024
+shift-medium        single  68  272  +0.36%  +0.88%  -0.38%  -4.06%  -0.38%  -4.06%   1   1  5.0% external/frgsd-medium-rank0n1024
+shift-short         single  68  272  -0.35%  -1.40%  -0.59%  -2.65%  -0.59%  -2.65%   0   0  2.8% external/rugsd-short-rank768n1024
+unseen              single  45  180  +1.65%  +2.59%  +0.61%  -5.25%  +0.26%  -4.70%   0   0 11.1% external/ka-long-rank0n192
+  find              single  45   45  +2.98%  +8.27%  +3.94%  +9.58%  +3.32%  +5.28%   0   0  5.1% external/hy-long-rank512n1024
+  is_match          single  45   45  +4.98% +11.32%  +5.01% +11.92%  +4.43%  +5.86%   0   0  5.7% external/uk-long-rank512n1024
+  match_ids         single  45   45  -1.51%  -4.20%  +0.35%  -1.71%  -0.42%  -2.98%   0   0 11.1% external/ka-long-rank0n192
+  find_all          single  45   45  +0.29%  -4.06%  +0.71%  -8.88%  +0.65%  -7.05%   0   0 11.4% external/ka-long-rank0n192
+unseen-batch        batch   45  180  +1.43%  +2.03%  +0.71%  -1.75%  +0.49%  -0.52%   0   0 13.0% external/ka-long-rank0n192
+  find              batch   45   45  +2.81%  +5.43%  +2.79%  +1.52%  +1.42%  +1.45%   0   0  6.0% external/uk-medium-rank512n1024
+  is_match          batch   45   45  +3.95%  +3.36%  +4.13%  -0.66%  +2.72%  +0.73%   0   0  5.2% external/hy-long-rank512n1024
+  match_ids         batch   45   45  -0.55%  +3.68%  +0.00%  -0.69%  +0.04%  +2.32%   0   0 12.5% external/ka-long-rank0n192
+  find_all          batch   45   45  -0.43%  -4.08%  +1.36%  -2.94%  +0.87%  -3.56%   0   0 13.9% external/ka-long-rank0n192
+words find          single  45   45  +2.98%  +8.27%  +3.94%  +9.58%  +3.32%  +5.28%   0   0  5.1% external/hy-long-rank512n1024
+words find          batch   45   45  +2.81%  +5.43%  +2.79%  +1.52%  +1.42%  +1.45%   0   0  6.0% external/uk-medium-rank512n1024
+words is_match      single  45   45  +4.98% +11.32%  +5.01% +11.92%  +4.43%  +5.86%   0   0  5.7% external/uk-long-rank512n1024
+words is_match      batch   45   45  +3.95%  +3.36%  +4.13%  -0.66%  +2.72%  +0.73%   0   0  5.2% external/hy-long-rank512n1024
+words match_ids     single  45   45  -1.51%  -4.20%  +0.35%  -1.71%  -0.42%  -2.98%   0   0 11.1% external/ka-long-rank0n192
+words match_ids     batch   45   45  -0.55%  +3.68%  +0.00%  -0.69%  +0.04%  +2.32%   0   0 12.5% external/ka-long-rank0n192
+words find_all      single  45   45  +0.29%  -4.06%  +0.71%  -8.88%  +0.65%  -7.05%   0   0 11.4% external/ka-long-rank0n192
+words find_all      batch   45   45  -0.43%  -4.08%  +1.36%  -2.94%  +0.87%  -3.56%   0   0 13.9% external/ka-long-rank0n192

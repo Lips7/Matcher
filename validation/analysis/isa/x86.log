@@ -1,0 +1,6 @@
+
+running 1 test
+test tests::state_masks_preserve_every_lane_combination_across_the_sign_bit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

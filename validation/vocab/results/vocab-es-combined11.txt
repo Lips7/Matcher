@@ -1,0 +1,52 @@
+up vocab-es +56.22% +206.10% external/vocab-es-long-r128/batch_find
+up vocab-es +33.98% +97.14% external/vocab-es-long-r512/batch_find_all
+up vocab-es +23.49% +24.34% external/vocab-es-medium-r24/find_all_into
+up vocab-es +44.61% +161.70% external/vocab-es-long-r512/find
+up vocab-es +26.68% +29.57% external/vocab-es-medium-r24/match_ids_into
+up vocab-es +54.71% +372.64% external/vocab-es-long-r24/batch_match_ids
+up vocab-es +24.32% +122.93% external/vocab-es-medium-r128/find
+up vocab-es +38.86% +85.52% external/vocab-es-long-r512/batch_match_ids
+up vocab-es +47.25% +144.33% external/vocab-es-long-r24/batch_find
+up vocab-es +48.73% +257.21% external/vocab-es-long-r128/batch_find_all
+up vocab-es +53.04% +138.11% external/vocab-es-long-r512/match_ids_into
+up vocab-es +52.93% +67.66% external/vocab-es-long-r128/match_ids_into
+up vocab-es +52.44% +67.35% external/vocab-es-long-r128/batch_match_ids
+up vocab-es +37.41% +58.71% external/vocab-es-long-r128/find
+up vocab-es +40.65% +168.30% external/vocab-es-long-r24/find
+up vocab-es +51.40% +158.91% external/vocab-es-long-r128/find_all_into
+up vocab-es +49.90% +239.53% external/vocab-es-long-r24/find_all_into
+up vocab-es +45.12% +187.19% external/vocab-es-long-r512/batch_find
+up vocab-es +45.03% +38.47% external/vocab-es-long-r24/match_ids_into
+up vocab-es +62.83% +145.40% external/vocab-es-long-r512/find_all_into
+
+vocab-es                         fix APIs      CPU     wall  low high
+batch                              9   36  +14.16%  +28.64%    0    8
+batch batch_find                   9    9  +18.91%  +43.54%    0    3
+batch batch_find_all               9    9  +17.38%  +38.49%    0    2
+batch batch_is_match               9    9   -0.64%   -3.64%    0    0
+batch batch_match_ids              9    9  +22.46%  +42.98%    0    3
+batch family long-r128             1    4  +35.70% +104.39%    0    3
+batch family long-r24              1    4  +29.81% +103.97%    0    2
+batch family long-r512             1    4  +28.56%  +80.52%    0    3
+batch family medium-r128           1    4  +12.11%   +6.35%    0    0
+batch family medium-r24            1    4  +13.09%  +11.20%    0    0
+batch family medium-r512           1    4  +10.92%  +21.29%    0    0
+batch family short-r128            1    4   +1.21%   +4.70%    0    0
+batch family short-r24             1    4   -0.24%   -7.77%    0    0
+batch family short-r512            1    4   +2.38%   -7.44%    0    0
+batch length es                    9   36  +14.16%  +28.64%    0    8
+single                             9   36  +15.13%  +28.25%    0   12
+single family long-r128            1    4  +33.10%  +60.51%    0    3
+single family long-r24             1    4  +33.17% +105.64%    0    3
+single family long-r512            1    4  +38.14%  +88.53%    0    3
+single family medium-r128          1    4  +13.77%  +31.88%    0    1
+single family medium-r24           1    4  +16.04%   +1.12%    0    2
+single family medium-r512          1    4  +10.78%  +37.09%    0    0
+single family short-r128           1    4   -0.50%   -1.52%    0    0
+single family short-r24            1    4   +0.48%   +1.44%    0    0
+single family short-r512           1    4   -0.71%  -17.43%    0    0
+single find                        9    9  +18.76%  +41.22%    0    4
+single find_all_into               9    9  +22.89%  +54.01%    0    4
+single is_match                    9    9   -1.38%   -8.39%    0    0
+single length es                   9   36  +15.13%  +28.25%    0   12
+single match_ids_into              9    9  +22.07%  +35.76%    0    4

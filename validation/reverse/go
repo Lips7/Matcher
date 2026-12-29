@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/reverse
+export MS=4 PAIRS=3 BLOCKS=4
+case "$1" in
+ 1) ./measure 1 ends10 natural-cjk novel-hold-s fresh-eval hold-eval;;
+ 3) ./measure 3 ends10 natural-cjk-batch novel-hold-b fresh-batch hold-batch;;
+esac
+touch "lane-$1.done"

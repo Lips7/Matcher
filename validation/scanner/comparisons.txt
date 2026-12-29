@@ -1,0 +1,91 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker combined11
+held-git            single   5   20  -1.49%  -5.19%  -1.53%  -4.88%  -1.53%  -4.88%   0   0 28.9% external/held-git-control64
+held-git            batch    5   20  -1.44%  -7.43%  -1.54% -11.96%  -1.54% -11.96%   1   0 26.4% external/held-git-mix128
+held-gtk            single   5   20  -0.84%  +6.34%  -1.09%  +4.87%  -1.09%  +4.87%   0   0 25.6% external/held-gtk-control64
+held-gtk            batch    5   20  -0.52%  -6.50%  -0.71%  -7.75%  -0.71%  -7.75%   0   0 26.0% external/held-gtk-mix128
+held-jni            single   5   20 -15.32% -31.14% -15.17% -34.18% -15.17% -34.18%   7   0 28.7% external/held-jni-control64
+held-jni            batch    5   20 -14.55% -30.10% -13.55% -22.39% -13.55% -22.39%   7   0 29.0% external/held-jni-control64
+held-pyo            single   5   20  -0.03%  -3.93%  +0.47%  -6.15%  +0.47%  -6.15%   0   0 25.9% external/held-pyo-mix128
+held-pyo            batch    5   20  +1.16%  +2.72%  +2.33%  +1.38%  +2.33%  +1.38%   0   0 29.8% external/held-pyo-mix128
+held-vim            single   5   20  +0.19%  +5.51%  -0.56%  -1.87%  -0.56%  -1.87%   0   0 30.7% external/held-vim-control64
+held-vim            batch    5   20  +0.20%  -5.90%  -0.30%  -5.38%  -0.30%  -5.38%   0   0 31.0% external/held-vim-control64
+language-b          batch   18   72  -0.28%  -5.54%  +0.97%  -3.29%  +2.76%  -0.26%   1   0 19.7% external/hy-long-rank512n1024
+language-s          single  18   72  -1.60%  +0.69%  -1.11%  -2.30%  -1.01%  -2.43%   0   0 22.3% external/hy-long-rank512n1024
+natural-cjk         single  54  216  +0.62%  +1.03%  +1.22%  +4.46%  +0.91%  +1.46%   2   1 14.9% external/ja-long-head2048
+natural-cjk-batch   batch   54  216  +0.39%  +2.87%  +0.94%  +7.12%  +1.23%  +4.77%   0   0 16.8% external/ko-long-head2048
+natural-other       single  90  360  -1.33%  -3.25%  -0.30%  -5.36%  -0.46%  -5.38%   4   3  7.2% external/ru-long-head2048
+natural-other-batch batch   90  360  -1.39%  -2.75%  -1.75%  +1.37%  -1.81%  +0.43%   4   4  6.6% external/hi-long-head2048
+novel-b             batch   36  144  -6.38% -10.92% -20.92% -36.94% -17.17% -31.51%  13   0 16.1% external/de-long-case512
+novel-hold-b        batch   63  252  -9.90% -19.50% -25.74% -51.59% -19.86% -41.82%  48   0  7.7% external/ro-long-case512
+novel-hold-s        single  63  252 -11.40% -21.34% -26.19% -47.36% -22.03% -41.00%  61   0 10.3% external/ro-long-case512
+novel-s             single  36  144  -7.71% -13.91% -20.39% -41.75% -17.62% -35.34%  14   1 17.1% external/de-long-case512
+rules-eval          single  72  288  -6.49% -13.79% -18.34% -43.86% -17.14% -42.03%  26   0 11.2% external/de-long-exceptions
+unseen              single  45  180  +1.59%  +2.51%  -0.70%  +0.93%  -0.29%  +0.71%   0   1 12.4% external/ka-long-rank0n192
+  find              single  45   45  +2.78%  +4.08%  +3.67%  +6.74%  +2.86%  +6.52%   0   0  5.6% external/uk-long-rank512n1024
+  is_match          single  45   45  +5.34%  +7.31%  +5.99% +11.29%  +5.17% +10.69%   0   1  4.7% external/ta-short-rank512n1024
+  match_ids         single  45   45  -1.16%  -0.35%  -1.23%  -0.37%  -0.83%  +0.39%   0   0 11.6% external/ka-long-rank0n192
+  find_all          single  45   45  -0.46%  -0.80%  -0.40%  +1.74%  -0.09%  +0.42%   0   0 13.4% external/ka-long-rank0n192
+unseen-batch        batch   45  180  +1.39%  +1.77%  -2.34% -12.60%  -2.13% -14.40%   0   2 11.4% external/ka-long-rank0n192
+  find              batch   45   45  +2.81%  +8.45%  +2.04%  +6.65%  +1.46%  +3.24%   0   0  6.7% external/hy-medium-rank512n1024
+  is_match          batch   45   45  +5.65% +14.91%  +5.63% +10.36%  +4.95%  +7.82%   0   2  4.4% external/ka-medium-rank0n192
+  match_ids         batch   45   45  -0.56%  -2.13%  -1.69% -11.45%  -1.30% -14.96%   0   0 12.4% external/ur-long-rank0n192
+  find_all          batch   45   45  -2.15% -12.06%  -3.16% -14.21%  -3.22% -14.99%   0   0 10.8% external/ka-long-rank0n192
+words find          single  45   45  +2.78%  +4.08%  +3.67%  +6.74%  +2.86%  +6.52%   0   0  5.6% external/uk-long-rank512n1024
+words find          batch   45   45  +2.81%  +8.45%  +2.04%  +6.65%  +1.46%  +3.24%   0   0  6.7% external/hy-medium-rank512n1024
+words is_match      single  45   45  +5.34%  +7.31%  +5.99% +11.29%  +5.17% +10.69%   0   1  4.7% external/ta-short-rank512n1024
+words is_match      batch   45   45  +5.65% +14.91%  +5.63% +10.36%  +4.95%  +7.82%   0   2  4.4% external/ka-medium-rank0n192
+words match_ids     single  45   45  -1.16%  -0.35%  -1.23%  -0.37%  -0.83%  +0.39%   0   0 11.6% external/ka-long-rank0n192
+words match_ids     batch   45   45  -0.56%  -2.13%  -1.69% -11.45%  -1.30% -14.96%   0   0 12.4% external/ur-long-rank0n192
+words find_all      single  45   45  -0.46%  -0.80%  -0.40%  +1.74%  -0.09%  +0.42%   0   0 13.4% external/ka-long-rank0n192
+words find_all      batch   45   45  -2.15% -12.06%  -3.16% -14.21%  -3.22% -14.99%   0   0 10.8% external/ka-long-rank0n192
+Worker uniform11
+language-b          batch   18   72  +1.00%  +4.48%  +1.48% +13.35%  +1.63%  +9.76%   0   0 20.1% external/hy-long-rank512n1024
+language-s          single  18   72  +0.37%  -0.27%  +0.42%  -6.32%  +0.23%  -6.03%   1   0 19.8% external/hy-long-rank512n1024
+natural-cjk         single  54  216  +0.85%  +2.24%  -0.01%  -0.83%  +0.37%  +1.45%   0   0 16.0% external/ko-long-head2048
+natural-cjk-batch   batch   54  216  -0.10%  -1.29%  +0.99%  +6.11%  +0.15%  +2.43%   0   0 15.7% external/ko-long-head2048
+natural-other       single  90  360  +1.61%  +3.27%  -1.06%  -3.26%  -0.19%  -0.86%  10  19  6.8% external/ru-long-head2048
+natural-other-batch batch   90  360  +1.61%  +1.96%  -0.57%  -0.64%  +0.18%  +0.53%   5   3  6.6% external/ru-long-head2048
+unseen              single  45  180  +0.40%  +1.72%  +0.13%  -1.55%  -0.50%  -1.46%   0   1 13.4% external/ka-long-rank0n192
+  find              single  45   45  +3.12%  +8.15%  +1.71%  +5.73%  +1.97%  +9.50%   0   0  4.7% external/ka-long-rank0n192
+  is_match          single  45   45  -2.09%  -2.92%  -2.50%  -5.52%  -2.43%  -8.85%   0   1  5.0% external/ka-long-rank0n192
+  match_ids         single  45   45  -0.34%  -0.86%  -0.45%  -2.89%  -1.27%  -3.64%   0   0 14.5% external/ka-long-rank0n192
+  find_all          single  45   45  +1.00%  +2.87%  +0.71%  -0.20%  +0.23%  +0.91%   0   0 12.5% external/ka-long-rank0n192
+unseen-batch        batch   45  180  +0.75%  +0.63%  +0.12%  -0.86%  +0.02%  -0.23%   2   0 11.6% external/ka-long-rank0n192
+  find              batch   45   45  +2.93%  +4.13%  +1.50%  +2.74%  +1.93%  +0.34%   0   0  4.2% external/uk-long-rank512n1024
+  is_match          batch   45   45  -1.41%  -2.90%  -1.76%  -3.47%  -2.57%  -5.48%   0   0  5.9% external/hy-long-rank512n1024
+  match_ids         batch   45   45  +0.49%  -1.10%  +0.40%  -0.63%  +0.35%  +0.11%   1   0 10.8% external/ka-long-rank0n192
+  find_all          batch   45   45  +1.03%  +2.55%  -0.11%  -1.05%  -0.26%  -0.38%   1   0 12.6% external/ka-long-rank0n192
+words find          single  45   45  +3.12%  +8.15%  +1.71%  +5.73%  +1.97%  +9.50%   0   0  4.7% external/ka-long-rank0n192
+words find          batch   45   45  +2.93%  +4.13%  +1.50%  +2.74%  +1.93%  +0.34%   0   0  4.2% external/uk-long-rank512n1024
+words is_match      single  45   45  -2.09%  -2.92%  -2.50%  -5.52%  -2.43%  -8.85%   0   1  5.0% external/ka-long-rank0n192
+words is_match      batch   45   45  -1.41%  -2.90%  -1.76%  -3.47%  -2.57%  -5.48%   0   0  5.9% external/hy-long-rank512n1024
+words match_ids     single  45   45  -0.34%  -0.86%  -0.45%  -2.89%  -1.27%  -3.64%   0   0 14.5% external/ka-long-rank0n192
+words match_ids     batch   45   45  +0.49%  -1.10%  +0.40%  -0.63%  +0.35%  +0.11%   1   0 10.8% external/ka-long-rank0n192
+words find_all      single  45   45  +1.00%  +2.87%  +0.71%  -0.20%  +0.23%  +0.91%   0   0 12.5% external/ka-long-rank0n192
+words find_all      batch   45   45  +1.03%  +2.55%  -0.11%  -1.05%  -0.26%  -0.38%   1   0 12.6% external/ka-long-rank0n192
+Worker walk11
+language-b          batch   18   72  +2.67%  +5.74%  -0.50%  -1.18%  +1.27%  +2.10%   1   0 20.2% external/hy-long-rank512n1024
+language-s          single  18   72  +0.58%  -6.60%  -5.03% -28.21%  -2.00% -20.69%   0   0 28.0% external/hy-long-rank512n1024
+natural-cjk         single  54  216  +3.14%  +5.32%  +0.74%  -1.12%  +1.20%  +1.39%   0   8 14.7% external/ko-long-head2048
+natural-cjk-batch   batch   54  216  +3.65%  +5.15%  +2.69%  +0.38%  +2.80%  +0.58%   0   4 14.2% external/ko-long-head2048
+natural-other       single  90  360  +3.26%  +6.55%  +1.12%  -2.07%  +2.12%  +0.52%   5  27  7.1% external/ru-long-head2048
+natural-other-batch batch   90  360  +2.84%  +6.07%  +2.07%  +5.86%  +2.31%  +5.96%   5  24  8.2% external/ru-long-tail2048
+unseen              single  45  180  -2.47%  -6.18%  -1.63% -10.02%  -2.10% -10.72%   2   1 12.1% external/ka-long-rank0n192
+  find              single  45   45  +0.36%  +3.94%  -1.74%  -4.10%  -0.37%  -1.15%   0   1 13.8% external/hy-long-rank512n1024
+  is_match          single  45   45  -2.83%  -6.38%  -2.74%  -4.62%  -4.15%  -7.34%   0   0  5.4% external/uk-medium-rank512n1024
+  match_ids         single  45   45  -3.82% -11.03%  -2.12% -13.05%  -2.46% -11.76%   1   0 11.9% external/ka-long-rank0n192
+  find_all          single  45   45  -3.52% -10.54%  -1.15%  -7.43%  -1.76% -10.29%   1   0 12.7% external/ka-long-rank0n192
+unseen-batch        batch   45  180  -1.54%  -1.50%  -2.48%  +2.73%  -2.63%  +1.12%   3   1 12.4% external/ka-long-rank0n192
+  find              batch   45   45  +0.70%  -2.63%  +0.60%  -4.72%  -0.11%  -5.28%   1   0  4.5% external/ta-short-rank512n1024
+  is_match          batch   45   45  -1.34%  +3.04%  -1.17%  +3.09%  -2.38%  +1.33%   0   0  5.6% external/uk-long-rank512n1024
+  match_ids         batch   45   45  -3.28%  -3.90%  -3.00%  +2.24%  -2.94%  -0.07%   1   1 11.6% external/ka-long-rank0n192
+  find_all          batch   45   45  -2.20%  -2.38%  -2.07%  +3.39%  -2.42%  +2.60%   1   0 13.5% external/ka-long-rank0n192
+words find          single  45   45  +0.36%  +3.94%  -1.74%  -4.10%  -0.37%  -1.15%   0   1 13.8% external/hy-long-rank512n1024
+words find          batch   45   45  +0.70%  -2.63%  +0.60%  -4.72%  -0.11%  -5.28%   1   0  4.5% external/ta-short-rank512n1024
+words is_match      single  45   45  -2.83%  -6.38%  -2.74%  -4.62%  -4.15%  -7.34%   0   0  5.4% external/uk-medium-rank512n1024
+words is_match      batch   45   45  -1.34%  +3.04%  -1.17%  +3.09%  -2.38%  +1.33%   0   0  5.6% external/uk-long-rank512n1024
+words match_ids     single  45   45  -3.82% -11.03%  -2.12% -13.05%  -2.46% -11.76%   1   0 11.9% external/ka-long-rank0n192
+words match_ids     batch   45   45  -3.28%  -3.90%  -3.00%  +2.24%  -2.94%  -0.07%   1   1 11.6% external/ka-long-rank0n192
+words find_all      single  45   45  -3.52% -10.54%  -1.15%  -7.43%  -1.76% -10.29%   1   0 12.7% external/ka-long-rank0n192
+words find_all      batch   45   45  -2.20%  -2.38%  -2.07%  +3.39%  -2.42%  +2.60%   1   0 13.5% external/ka-long-rank0n192

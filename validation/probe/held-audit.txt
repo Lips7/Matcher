@@ -1,0 +1,25 @@
+OK held-git-aa.tsv: 40/40 cells, cpu=0, 8 blocks/cell
+OK held-git-bounds11.tsv: 40/40 cells, cpu=0, 8 blocks/cell
+OK held-git-mask11.tsv: 40/40 cells, cpu=0, 8 blocks/cell
+OK held-git-views11.tsv: 40/40 cells, cpu=0, 8 blocks/cell
+OK held-gtk-aa.tsv: 40/40 cells, cpu=1, 8 blocks/cell
+OK held-gtk-bounds11.tsv: 40/40 cells, cpu=1, 8 blocks/cell
+OK held-gtk-mask11.tsv: 40/40 cells, cpu=1, 8 blocks/cell
+OK held-gtk-views11.tsv: 40/40 cells, cpu=1, 8 blocks/cell
+OK held-vim-aa.tsv: 40/40 cells, cpu=2, 8 blocks/cell
+OK held-vim-bounds11.tsv: 40/40 cells, cpu=2, 8 blocks/cell
+OK held-vim-mask11.tsv: 40/40 cells, cpu=2, 8 blocks/cell
+OK held-vim-views11.tsv: 40/40 cells, cpu=2, 8 blocks/cell
+OK held-pyo-aa.tsv: 40/40 cells, cpu=3, 8 blocks/cell
+OK held-pyo-bounds11.tsv: 40/40 cells, cpu=3, 8 blocks/cell
+OK held-pyo-mask11.tsv: 40/40 cells, cpu=3, 8 blocks/cell
+OK held-pyo-views11.tsv: 40/40 cells, cpu=3, 8 blocks/cell
+OK held-jni-aa.tsv: 40/40 cells, cpu=4, 8 blocks/cell
+OK held-jni-bounds11.tsv: 40/40 cells, cpu=4, 8 blocks/cell
+OK held-jni-mask11.tsv: 40/40 cells, cpu=4, 8 blocks/cell
+OK held-jni-views11.tsv: 40/40 cells, cpu=4, 8 blocks/cell
+coverage aa: 5/5 panels, 200/200 registered cells
+coverage bounds11: 5/5 panels, 200/200 registered cells
+coverage mask11: 5/5 panels, 200/200 registered cells
+coverage views11: 5/5 panels, 200/200 registered cells
+FULL /workspace/scratch/ongoing/eleventh/package/validation/probe/runs: 4 run variants each cover all 200 registered cells

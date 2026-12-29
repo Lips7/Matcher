@@ -1,0 +1,25 @@
+symbol	worker	instruction	hex	form	got	resolved
+<matcher_rs::compiler::Compiled>::scan_folded::<false, false>	ends10	0x48d2ac	e8bf011800	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::scan_folded::<false, false>	ends10	0x48d77a	e8f1fc1700	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::scan_folded::<false, false>	views11	0x48d2ec	ff1596382100	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::scan_folded::<false, false>	views11	0x48d7ba	ff15c8332100	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::scan_folded::<true, false>	ends10	0x495d6a	e801771700	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::scan_folded::<true, false>	views11	0x495daa	ff15d8ad2000	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::search	ends10	0x5b9a7d	e8ee390500	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::search	ends10	0x5b9cec	e87f370500	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::search	ends10	0x5b9f19	e852350500	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::search	ends10	0x5ba301	e86a310500	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::search	views11	0x5b9bfd	ff15856f0e00	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::search	views11	0x5b9e6c	ff15166d0e00	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::search	views11	0x5ba09a	ff15e86a0e00	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::search	views11	0x5ba481	ff1501670e00	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::visit_proofs::<false, <matcher_rs::compiler::Compiled>::first_proof::{closure#1}>	ends10	0x4a1c5b	e810b81600	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::visit_proofs::<false, <matcher_rs::compiler::Compiled>::first_proof::{closure#1}>	ends10	0x4a1eb9	e8b2b51600	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::visit_proofs::<false, <matcher_rs::compiler::Compiled>::first_proof::{closure#1}>	ends10	0x4a24d0	e89baf1600	rel32	-	0x60d470
+<matcher_rs::compiler::Compiled>::visit_proofs::<false, <matcher_rs::compiler::Compiled>::first_proof::{closure#1}>	views11	0x4a1c9b	ff15e7ee1f00	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::visit_proofs::<false, <matcher_rs::compiler::Compiled>::first_proof::{closure#1}>	views11	0x4a1ef9	ff1589ec1f00	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Compiled>::visit_proofs::<false, <matcher_rs::compiler::Compiled>::first_proof::{closure#1}>	views11	0x4a2510	ff1572e61f00	GOT	0x6a0b88	0x60d580
+<matcher_rs::compiler::Group>::exact_view	ends10	0x5ff445	e826e00000	rel32	-	0x60d470
+<matcher_rs::compiler::Group>::exact_view	views11	0x5ff555	ff152d160a00	GOT	0x6a0b88	0x60d580
+<matcher_rs::views::flags::Transform>::projected_with	ends10	0x5ff935	e836db0000	rel32	-	0x60d470
+<matcher_rs::views::flags::Transform>::projected_with	views11	0x5ffa45	ff153d110a00	GOT	0x6a0b88	0x60d580

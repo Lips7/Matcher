@@ -1,0 +1,24 @@
+
+held-gtk                         fix APIs      CPU     wall  low high
+batch                              5   20   +0.66%   +4.98%    0    0
+batch batch_find                   5    5   +0.17%  +12.90%    0    0
+batch batch_find_all               5    5   +3.44%   +3.56%    0    0
+batch batch_is_match               5    5   +0.72%   +1.54%    0    0
+batch batch_match_ids              5    5   -1.63%   +2.30%    0    0
+batch family control64             1    4   +0.54%   +5.14%    0    0
+batch family mix128                1    4   -0.58%  +13.09%    0    0
+batch family mix16                 1    4   -0.95%   +6.54%    0    0
+batch family mix64                 1    4   +3.93%   -0.23%    0    0
+batch family raw64                 1    4   +0.42%   +0.87%    0    0
+batch length gtk                   5   20   +0.66%   +4.98%    0    0
+single                             5   20   -1.00%   -1.52%    0    0
+single family control64            1    4   -0.77%   -4.69%    0    0
+single family mix128               1    4   -1.35%   +3.21%    0    0
+single family mix16                1    4   -3.06%  -11.27%    0    0
+single family mix64                1    4   -0.42%   +2.82%    0    0
+single family raw64                1    4   +0.63%   +3.19%    0    0
+single find                        5    5   -0.79%   -7.84%    0    0
+single find_all_into               5    5   -1.61%   -3.90%    0    0
+single is_match                    5    5   -0.07%   +3.33%    0    0
+single length gtk                  5   20   -1.00%   -1.52%    0    0
+single match_ids_into              5    5   -1.53%   +2.77%    0    0

@@ -1,0 +1,13 @@
+up shift-medium +8.24% +56.27% external/arpadt-medium-rank768n256/is_match
+
+shift-medium                     fix APIs      CPU     wall  low high
+single                            68  272   +0.36%   +0.88%    1    1
+single family rank0n1024          17   68   -0.23%   -1.19%    1    0
+single family rank0n256           17   68   +0.41%   -0.56%    0    0
+single family rank768n1024        17   68   +1.36%   +4.32%    0    0
+single family rank768n256         17   68   -0.09%   +1.06%    0    1
+single find                       68   68   +0.93%   +1.67%    0    0
+single find_all_into              68   68   +0.06%   +0.92%    0    0
+single is_match                   68   68   +0.39%   +2.87%    0    1
+single length medium              68  272   +0.36%   +0.88%    1    1
+single match_ids_into             68   68   +0.07%   -1.86%    1    0

@@ -1,0 +1,14 @@
+up shift-batch +10.43% +120.36% external/jagsd-medium-rank0n1024/batch_find_all
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   +0.01%   +0.09%    0    1
+batch batch_find                 136  136   +0.03%   +1.73%    0    0
+batch batch_find_all             136  136   +0.01%   +2.70%    0    1
+batch batch_is_match             136  136   +0.06%   -0.34%    0    0
+batch batch_match_ids            136  136   -0.07%   -3.62%    0    0
+batch family rank0n1024           34  136   -0.12%   +1.53%    0    1
+batch family rank0n256            34  136   -0.32%   -0.86%    0    0
+batch family rank768n1024         34  136   +0.10%   -1.80%    0    0
+batch family rank768n256          34  136   +0.37%   +1.52%    0    0
+batch length medium               68  272   +0.06%   +1.13%    0    1
+batch length short                68  272   -0.04%   -0.95%    0    0

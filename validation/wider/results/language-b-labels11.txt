@@ -1,0 +1,22 @@
+up language-b +19.09% +87.40% external/uk-short-rank0n192/batch_find
+up language-b +17.85% +97.57% external/hy-short-rank512n1024/batch_match_ids
+up language-b +19.01% +185.58% external/hy-short-rank0n192/batch_find_all
+up language-b +16.27% +189.70% external/hy-long-rank512n1024/batch_match_ids
+up language-b +14.72% +80.37% external/uk-short-rank512n1024/batch_is_match
+up language-b +29.77% +156.35% external/bg-long-rank512n1024/batch_is_match
+up language-b +16.01% +146.14% external/bg-long-rank512n1024/batch_find_all
+up language-b +29.83% +138.72% external/uk-long-rank512n1024/batch_find
+up language-b +23.34% +84.29% external/hy-short-rank512n1024/batch_is_match
+up language-b +20.80% +138.81% external/bg-short-rank512n1024/batch_find_all
+
+language-b                       fix APIs      CPU     wall  low high
+batch                             18   72  +13.34%  +31.55%    0   10
+batch batch_find                  18   18  +12.54%  +30.62%    0    2
+batch batch_find_all              18   18  +11.27%  +43.60%    0    3
+batch batch_is_match              18   18  +21.12%  +37.52%    0    3
+batch batch_match_ids             18   18   +8.78%  +16.10%    0    2
+batch family rank0n192             9   36   +9.27%  +22.38%    0    2
+batch family rank512n1024          9   36  +17.55%  +41.40%    0    8
+batch length long                  6   24  +12.80%  +38.98%    0    4
+batch length medium                6   24  +11.64%  +18.17%    0    0
+batch length short                 6   24  +15.61%  +38.62%    0    6

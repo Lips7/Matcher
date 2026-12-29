@@ -1,0 +1,9 @@
+api	query_result_shape	cases	docs	nonempty_docs	oracle_rule_hits	doc_rule_slots	nonempty_doc_rate	oracle_rule_hit_density	oracle_rule_hits_per_doc
+is_match	boolean	27	324	322	10825	71712	0.993827	0.150951	33.410494
+find	first-range	27	324	322	10825	71712	0.993827	0.150951	33.410494
+match_ids_into	matching-rule-ids	27	324	322	10825	71712	0.993827	0.150951	33.410494
+find_all_into	matching-ranges	27	324	322	10825	71712	0.993827	0.150951	33.410494
+batch_is_match	per-document-booleans	27	324	322	10825	71712	0.993827	0.150951	33.410494
+batch_find	per-document-first-ranges	27	324	322	10825	71712	0.993827	0.150951	33.410494
+batch_match_ids	per-document-rule-ids	27	324	322	10825	71712	0.993827	0.150951	33.410494
+batch_find_all	per-document-ranges	27	324	322	10825	71712	0.993827	0.150951	33.410494

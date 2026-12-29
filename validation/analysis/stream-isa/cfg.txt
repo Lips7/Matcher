@@ -1,0 +1,19 @@
+rustc 1.101.0 (4fe83d837 2026-12-22)
+aarch64-unknown-linux-musl
+target_arch="aarch64"
+target_endian="little"
+target_feature="neon"
+aarch64_be-unknown-linux-gnu
+target_arch="aarch64"
+target_endian="big"
+target_feature="neon"
+wasm32-wasip1
+target_arch="wasm32"
+target_endian="little"
+wasm32-unknown-unknown
+target_arch="wasm32"
+target_endian="little"
+wasm32-wasip1 +simd128
+target_arch="wasm32"
+target_endian="little"
+target_feature="simd128"

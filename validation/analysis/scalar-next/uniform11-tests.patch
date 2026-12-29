@@ -1,0 +1,79 @@
+diff --git a/matcher_rs/tests/unit/search/xor.rs b/matcher_rs/tests/unit/search/xor.rs
+index 546cd9d2..134a3fc3 100644
+--- a/matcher_rs/tests/unit/search/xor.rs
++++ b/matcher_rs/tests/unit/search/xor.rs
+@@ -283,3 +283,74 @@ fn scalar_reports_end_after_the_hit_and_projection_starts_before_the_edit() {
+     assert!(trie.dense.take().is_some());
+     check(&index);
+ }
++
++#[test]
++fn uniform_rows_reset_at_gaps_and_resume_after_each_report() {
++    for (width, a, b, unknown) in [
++        (2, '\u{80}', '\u{7ff}', 'Ж'),
++        (3, '\u{800}', '\u{ffff}', '中'),
++    ] {
++        let owned = [
++            a.to_string(),
++            format!("{a}{b}"),
++            format!("{b}{a}{a}"),
++            format!("{a}{a}"),
++            format!("{a}{b}{a}{a}{a}"),
++        ];
++        let words = owned.each_ref().map(String::as_str);
++        let mut trie = Trie::<true>::build(&words).unwrap();
++        assert_eq!(trie.dense.as_ref().unwrap().uniform, width);
++        let ac = aho_corasick::AhoCorasick::new(words).unwrap();
++        let dense = format!("{a}{b}{a}{a}{a}").repeat(16);
++        for gap in ["", " ", "é", "名", "🙂", "a𐀀\0", &unknown.to_string()] {
++            let text = format!("{gap}{a}{gap}{b}{dense}{gap}{b}{a}{gap}");
++            let expected: Vec<_> = ac
++                .find_overlapping_iter(&text)
++                .map(|h| Hit::new(h.start(), h.end(), h.pattern().as_usize()))
++                .collect();
++            verify(&trie, &text, &expected);
++            for stop in [1, 2, 3, expected.len(), expected.len() + 1] {
++                let mut seen = 0;
++                let result = trie.occurrences(&text, |id, r| {
++                    assert_eq!(expected[seen], Hit::new(r.start, r.end, id));
++                    seen += 1;
++                    if seen == stop {
++                        ControlFlow::Break(seen)
++                    } else {
++                        ControlFlow::Continue(())
++                    }
++                });
++                assert_eq!(
++                    result.break_value(),
++                    (stop <= expected.len()).then_some(stop)
++                );
++            }
++            // The ordinary mixed-width decoder must agree on all results.
++            trie.dense.as_mut().unwrap().uniform = 0;
++            verify(&trie, &text, &expected);
++            trie.dense.as_mut().unwrap().uniform = width;
++        }
++    }
++    for words in [["é", "éa"], ["中", "中é"], ["a", "a中"]] {
++        let trie = Trie::<true>::build(&words).unwrap();
++        assert_eq!(trie.dense.as_ref().unwrap().uniform, 0);
++    }
++}
++
++#[test]
++fn uniform_alphabet_keeps_width_changing_alias_barriers() {
++    let words = ["α", "αβ", "β"];
++    let ordinary = super::super::Index::build(&words, false).unwrap();
++    let normalized = Normalized::build(&words).unwrap();
++    let Normalized::Remapped(trie) = &*normalized else {
++        unreachable!()
++    };
++    assert_eq!(trie.dense.as_ref().unwrap().uniform, 2);
++    let mut hits = Vec::new();
++    let result = normalized.scan(&ordinary, "Αβ𝛂α", |id, r| {
++        hits.push((id, r));
++        ControlFlow::Continue(())
++    });
++    assert_eq!(result, ControlFlow::Continue(Some("Αβ".len())));
++    assert_eq!(hits, [(0, 0..2), (1, 0..4), (2, 2..4)]);
++}

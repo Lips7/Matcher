@@ -1,0 +1,14 @@
+up shift-batch +17.29% +108.02% external/rorrt-medium-rank0n1024/batch_find_all
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   +0.19%   +0.62%    0    1
+batch batch_find                 136  136   +1.08%   +2.45%    0    0
+batch batch_find_all             136  136   +0.00%   +2.87%    0    1
+batch batch_is_match             136  136   -0.22%   -0.91%    0    0
+batch batch_match_ids            136  136   -0.11%   -1.84%    0    0
+batch family rank0n1024           34  136   +0.25%   +1.44%    0    1
+batch family rank0n256            34  136   +0.27%   +0.07%    0    0
+batch family rank768n1024         34  136   +0.32%   -0.06%    0    0
+batch family rank768n256          34  136   -0.10%   +1.06%    0    0
+batch length medium               68  272   +0.38%   +6.22%    0    1
+batch length short                68  272   -0.01%   -4.68%    0    0

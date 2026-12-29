@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/vocab
+case $1 in
+0) panel=vocab-fr;;
+2) panel=vocab-de;;
+4) panel=vocab-es;;
+esac
+export MS=3 PAIRS=3 BLOCKS=4
+for v in views11 stream11 combined11;do
+ ./measure "$1" "$v" "$panel"
+ touch "all-$v-$1.done"
+done

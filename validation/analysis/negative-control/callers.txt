@@ -1,0 +1,10 @@
+<matcher_rs::compiler::Compiled>::scan_folded::<false, false> 3380 3380 False
+insert 219 219 219 221 [] ['movzx  edx,BYTE PTR [rcx+0x27]', 'mov    BYTE PTR [rsp+0x5f],dl']
+replace 221 222 223 224 ['mov    edi,DWORD PTR [rcx+0x24]'] ['mov    ecx,DWORD PTR [rcx+0x24]']
+replace 225 227 227 229 ['mov    DWORD PTR [rsp+0x244],edi', 'cmovne edx,edi'] ['mov    DWORD PTR [rsp+0x244],ecx', 'cmovne edx,ecx']
+delete 228 230 230 230 ['movzx  ecx,BYTE PTR [rcx+0x27]', 'mov    BYTE PTR [rsp+0x5f],cl'] []
+<matcher_rs::compiler::Compiled>::scan_folded::<true, false> 3219 3219 True
+<matcher_rs::compiler::Compiled>::search 3074 3074 True
+<matcher_rs::compiler::Compiled>::visit_proofs::<false, <matcher_rs::compiler::Compiled>::first_proof::{closure#1}> 4410 4410 True
+<matcher_rs::compiler::Group>::exact_view 190 190 True
+<matcher_rs::views::flags::Transform>::projected_with 271 271 True

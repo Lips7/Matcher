@@ -1,0 +1,18 @@
+joint9 walkSpecializations 55 nonAlias 54 totalBytes 33178
+address shifts vs joint9 [(0, 55)]
+same sizes vs joint9 55
+   first 0x466050 368 16
+   scan_folded<true,false> 0x466a80 573 0
+   scan_folded<true,false> 0x467810 692 16
+ends10 walkSpecializations 55 nonAlias 54 totalBytes 33178
+address shifts vs joint9 [(96, 55)]
+same sizes vs joint9 55
+   first 0x4660b0 368 48
+   scan_folded<true,false> 0x466ae0 573 32
+   scan_folded<true,false> 0x467870 692 48
+labels11 walkSpecializations 55 nonAlias 54 totalBytes 30131
+address shifts vs joint9 [(-768, 2), (608, 2), (-2752, 2), (928, 2), (-80, 2)]
+same sizes vs joint9 0
+   first 0x466330 230 48
+   scan_folded<true,false> 0x466f60 407 32
+   scan_folded<true,false> 0x467930 550 48

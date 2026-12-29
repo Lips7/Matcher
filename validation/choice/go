@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/choice
+id=$1
+case $id in
+0) core='novel-s held-git natural-cjk language-b books-fr fresh-eval fresh-batch';other='shift-short';;
+1) core='novel-hold-s held-gtk natural-cjk-batch hold-eval hold-batch';other='shift-medium unseen';;
+2) core='novel-b held-vim language-s confirm-eval confirm-batch rules-batch books-de';other='unseen-batch';;
+3) core='rules-eval held-pyo natural-other books-es';other='context-all context-first';;
+4) core='novel-hold-b held-jni natural-other-batch';other='shift-batch';;
+esac
+export MS=3 PAIRS=2 BLOCKS=4
+until grep -qs Finished "../../main/adaptive11.log" && test -e "../scanner/all-combined11-$id.done";do
+ if grep -q '^error' ../adaptive11-test.log 2>/dev/null;then exit 1;fi
+ sleep 15
+done
+./measure "$id" adaptive11 $core
+touch "core-adaptive11-$id.done"
+./measure "$id" adaptive11 $other
+touch "all-adaptive11-$id.done"

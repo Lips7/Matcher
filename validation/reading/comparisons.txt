@@ -1,0 +1,22 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker combined11
+books-de            single   9   36 -12.66% -29.88% -15.91% -29.48% -15.91% -29.48%  12   0 64.1% external/books-de-long-r512
+books-de            batch    9   36 -12.10% -26.05% -18.10% -30.53% -18.10% -30.53%  11   0 61.1% external/books-de-long-r512
+books-es            single   9   36  -4.25% -11.37% -15.99% -31.95% -15.99% -31.95%   5   0 59.8% external/books-es-long-r512
+books-es            batch    9   36  -4.48%  -7.06% -13.66% -35.35% -13.66% -35.35%   4   0 57.0% external/books-es-long-r512
+books-fr            single   9   36  -4.68%  -5.06% -17.26% -28.71% -17.26% -28.71%   7   2 54.6% external/books-fr-long-r512
+books-fr            batch    9   36  -4.85% -11.85% -16.66% -48.42% -16.66% -48.42%   7   1 57.1% external/books-fr-long-r512
+Worker stream11
+books-de            single   9   36  -0.32%  -0.38%  -6.06%  -6.24%  -6.06%  -6.24%   3   2 60.3% external/books-de-long-r512
+books-de            batch    9   36  -0.34%  -0.30%  -6.20%  -6.17%  -6.20%  -6.17%   3   6 59.0% external/books-de-long-r512
+books-es            single   9   36  -2.92%  -2.93% -13.67% -13.58% -13.67% -13.58%   9   1 58.1% external/books-es-long-r512
+books-es            batch    9   36  -2.66%  -2.36% -14.26% -14.26% -14.26% -14.26%   7   2 59.6% external/books-es-long-r512
+books-fr            single   9   36  -3.29%  -3.31% -16.32% -16.36% -16.32% -16.36%   6   3 54.7% external/books-fr-long-r512
+books-fr            batch    9   36  -3.34%  -3.30% -16.21% -16.27% -16.21% -16.27%   9   4 55.4% external/books-fr-long-r512
+Worker views11
+books-de            single   9   36 -10.99% -10.97%  -9.77%  -9.73%  -9.77%  -9.73%  14   0 56.7% external/books-de-long-r512
+books-de            batch    9   36 -11.39% -11.47%  -9.27%  -9.28%  -9.27%  -9.28%  16   0 62.2% external/books-de-long-r512
+books-es            single   9   36  -0.48%  -0.55%  -0.41%  -0.45%  -0.41%  -0.45%   0   0 53.8% external/books-es-long-r512
+books-es            batch    9   36  -0.34%  -0.23%  -0.77%  -0.80%  -0.77%  -0.80%   0   0 57.9% external/books-es-long-r512
+books-fr            single   9   36  +0.84%  +0.85%  +1.26%  +1.27%  +1.26%  +1.27%   0   0 54.1% external/books-fr-long-r512
+books-fr            batch    9   36  +0.52%  +0.68%  +0.05%  +0.28%  +0.05%  +0.28%   0   0 54.7% external/books-fr-long-r512

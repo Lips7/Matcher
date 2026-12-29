@@ -1,0 +1,2 @@
+72 TSV files validated
+{'comparisons': 8808, 'control': 2936, 'panels': 54}

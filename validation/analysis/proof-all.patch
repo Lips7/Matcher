@@ -1,0 +1,189 @@
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 4ef1b3a7..0a658a83 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -514,6 +514,37 @@ fn contextual_edits(
+     })
+ }
+ 
++// The folded index requires NORMALIZE_ASCII_FOLD_SAFE. ASCII changes
++// preserve offsets, and lowercasing the finished string cannot change
++// any non-ASCII key's replacement. Locate only those keys here.
++pub(super) fn folded_edits(text: &str) -> impl Iterator<Item = (usize, usize, Replacement)> {
++    // folded_parts already identified the first scalar. Space subsequent
++    // probes at least one full block apart to bound work on dense edits.
++    let mut chars = text.chars();
++    let mut probe = 1;
++    std::iter::from_fn(move || {
++        loop {
++            let offset = text.len() - chars.as_str().len();
++            if offset >= probe {
++                let suffix = changed_suffix(chars.as_str(), super::flags::NON_ASCII_NORMALIZE_KEY)?;
++                chars = suffix.chars();
++                probe = offset + 64;
++            }
++            let ch = chars.next()?;
++            if !ch.is_ascii()
++                && let Some(value) = NORMALIZE.replacement(ch)
++            {
++                let end = text.len() - chars.as_str().len();
++                let edit = Replacement {
++                    value,
++                    stage: &NORMALIZE,
++                };
++                return Some((end - ch.len_utf8(), end, edit));
++            }
++        }
++    })
++}
++
+ pub(super) fn projected_edits(
+     text: &str,
+     stage: &'static Mapping,
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index 3d1f64d5..237c4c70 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -107,14 +107,14 @@ impl TextBuffer {
+     pub(crate) fn folded(&mut self, prefix: &str, suffix: &str) -> String {
+         let mut output = self.take(prefix.len() + suffix.len() + 7);
+         output.push_str(prefix);
+-        output.make_ascii_lowercase();
+         let mut cursor = 0;
+-        for (start, end, value) in mapping::projected_edits(suffix, &mapping::NORMALIZE) {
++        for (start, end, value) in mapping::folded_edits(suffix) {
+             output.push_str(&suffix[cursor..start]);
+             value.append(&mut output);
+             cursor = end;
+         }
+         output.push_str(&suffix[cursor..]);
++        output.make_ascii_lowercase();
+         output
+     }
+ 
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index d1e57668..fac1d0b1 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -138,15 +138,15 @@ impl<'a> Projected<'a> {
+         let offset = prefix.len();
+         let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
+         output.push_str(prefix);
+-        output.make_ascii_lowercase();
+         append_edits(
+             Transform::NONE,
+             &mut spans,
+             &mut output,
+             suffix,
+             offset,
+-            projected_edits(suffix, &NORMALIZE),
++            super::mapping::folded_edits(suffix),
+         );
++        output.make_ascii_lowercase();
+         Self {
+             text: Cow::Owned(output),
+             spans,
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 8ddfffb0..35fdc83e 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1061,6 +1061,9 @@ fn counted_spellings_retire_without_hiding_other_proofs() {
+                 ("cat cat", ""),
+                 ("scat scat", "cat CAT cat cat"),
+                 ("CAT cat Cat", "Cat cat"),
++                // Sparse non-ASCII edits surround ASCII case changes.
++                ("ßAAAA Cat", "ＡＥＮＤ LATE"),
++                ("ﬃCAT cat Cat", "Cat cat 𝕒"),
+             ] {
+                 let text = format!("{head}{}{tail}", " ".repeat(len - head.len() - tail.len()));
+                 let mut expected = exact.find_all(&text);
+@@ -1843,3 +1846,39 @@ fn stable_scalar_start_miss_still_checks_normalized_initials() {
+     let hits = checked_positions(&matcher, "𝛂α");
+     assert!(hits.iter().map(|h| (h.id, h.start, h.end)).eq([(2, 0, 6)]));
+ }
++
++#[test]
++fn folded_alternative_ties_are_resolved_on_the_source() {
++    // The longer spelling starts first in the folded input. On the
++    // source both start at the ligature, and its shorter end wins.
++    for rule in ["ffix|i", "i|ffix", "ffix|f", "f|ffix", "ffix|fi", "fi|ffix"] {
++        for raw in [false, true] {
++            let mut builder = Matcher::builder().add_expression(1, P::NORMALIZE, rule);
++            // Ensure the folded DFA is eligible even for alternatives
++            // whose first bytes coincide. Exercise both single and joint plans.
++            builder = builder.add_expression(3, P::NORMALIZE, "able&baker~charlie");
++            if raw {
++                builder = builder.add_expression(2, P::NONE, "missing&other");
++            }
++            let matcher = builder.build().unwrap();
++            let group = if raw {
++                matcher.compiled.joint_fold().unwrap()
++            } else {
++                &matcher.compiled.groups[0]
++            };
++            assert!(group.ascii_folded && group.index.dfa().is_some());
++            for pad in [0, 63, 128, 380, 384, 4096] {
++                let gap = " ".repeat(pad);
++                let text = format!("{gap}ﬃx{gap}");
++                assert_eq!(
++                    checked_positions(&matcher, &text),
++                    [crate::Match {
++                        id: 1,
++                        start: pad,
++                        end: pad + "ﬃ".len()
++                    }]
++                );
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 9237d188..5223a0a8 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -407,6 +407,45 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
+     }
+ }
+ 
++#[test]
++fn folded_projections_preserve_source_ranges_between_sparse_and_dense_keys() {
++    let mut buffer = ProjectionBuffer::default();
++    let mut ids = TextBuffer::default();
++    for pad in [
++        0, 1, 7, 8, 31, 60, 61, 62, 63, 64, 65, 125, 126, 127, 128, 129, 255, 4096,
++    ] {
++        let gap = "Q".repeat(pad);
++        for text in [
++            format!("Zß{gap}ﬃB{gap}🙂éKC{gap}Ａ𝕒"),
++            format!("AÉ{gap}🙂B{gap}ßCat{gap}ΣEND"),
++            format!("{}X{gap}ﬃZ", "ßＡ𝕒KA🙂".repeat(24)),
++        ] {
++            let expected = Transform::NORMALIZE.projected(&text);
++            let actual = Projected::folded(&text, &mut buffer);
++            let (prefix, suffix) = super::super::folded_parts(&text).unwrap();
++            let flat = ids.folded(prefix, suffix);
++            assert_eq!(flat, expected.text);
++            assert_eq!(actual.text, expected.text);
++            assert_eq!(actual.original(0..actual.text.len()), 0..text.len());
++            for (start, ch) in expected.text.char_indices() {
++                let range = start..start + ch.len_utf8();
++                assert_eq!(actual.original(range.clone()), expected.original(range));
++            }
++            ids.recycle(Cow::Owned(flat));
++            actual.recycle(&mut buffer);
++        }
++    }
++
++    // ASCII case changes after a multi-scalar expansion retain one
++    // continuous byte displacement regardless of their number.
++    let text = format!("ß{}", "A ".repeat(512));
++    let view = Projected::folded(&text, &mut buffer);
++    assert_eq!(view.spans.len(), 2);
++    assert_eq!(view.original(0..1), 0..2);
++    assert_eq!(view.original(1..2), 0..2);
++    assert_eq!(view.original(2..3), 2..3);
++}
++
+ #[test]
+ fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
+     let mut buffer = ProjectionBuffer::default();

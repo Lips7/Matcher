@@ -1,0 +1,33 @@
+==2911103== Callgrind, a call-graph generating cache profiler
+==2911103== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2911103== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==2911103== Command: /workspace/scratch/batchlab/profile-on-views11 external/ro-long-case512 find_all_into --paired
+==2911103== 
+--2911103-- warning: L3 cache found, using its data for the LL simulation.
+--2911103-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--2911103-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==2911103== For interactive control, run 'callgrind_control -h'.
+==2911103== 
+==2911103== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2911103== Collected : 266290269 97859822 36684564 27460 2603006 357507 4377 3906 20357 38292697 2925702 276098 731
+==2911103== 
+==2911103== I   refs:      266,290,269
+==2911103== I1  misses:         27,460
+==2911103== LLi misses:          4,377
+==2911103== I1  miss rate:        0.01%
+==2911103== LLi miss rate:        0.00%
+==2911103== 
+==2911103== D   refs:      134,544,386  (97,859,822 rd + 36,684,564 wr)
+==2911103== D1  misses:      2,960,513  ( 2,603,006 rd +    357,507 wr)
+==2911103== LLd misses:         24,263  (     3,906 rd +     20,357 wr)
+==2911103== D1  miss rate:         2.2% (       2.7%   +        1.0%  )
+==2911103== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==2911103== 
+==2911103== LL refs:         2,987,973  ( 2,630,466 rd +    357,507 wr)
+==2911103== LL misses:          28,640  (     8,283 rd +     20,357 wr)
+==2911103== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==2911103== 
+==2911103== Branches:       38,568,795  (38,292,697 cond +    276,098 ind)
+==2911103== Mispredicts:     2,926,433  ( 2,925,702 cond +        731 ind)
+==2911103== Mispred rate:          7.6% (       7.6%     +        0.3%   )
+totals: 266290269 97859822 36684564 27460 2603006 357507 4377 3906 20357 38292697 2925702 276098 731

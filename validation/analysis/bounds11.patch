@@ -1,0 +1,127 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..8c14e074 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -320,7 +320,7 @@ impl Compiled {
+                     continue;
+                 }
+                 if positions {
+-                    scratch.record_position(target, &span);
++                    scratch.record_joined(target, &span);
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+@@ -349,7 +349,6 @@ impl Compiled {
+         let mut size = WITNESS_PREFIX;
+         let mut tail = text;
+         let mut consumed = 0;
+-        scratch.positions.clear();
+         scratch.begin_terms(0);
+         let mut source_base = 0;
+         // Keep the interleaved byte DFA for complete blocks.
+@@ -368,7 +367,6 @@ impl Compiled {
+                 }
+             }
+             let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
+-                scratch.finish_positions();
+                 return ControlFlow::Continue(true);
+             };
+             // Every participating symbol before the cut preserves its
+@@ -476,7 +474,7 @@ impl Compiled {
+                     // on the hit that records its required end. A different
+                     // alternative can still improve the first interval.
+                     if positions {
+-                        let crossed = scratch.record_position(
++                        let crossed = scratch.record_joined(
+                             target,
+                             &(source.start + source_base..source.end + source_base),
+                         );
+@@ -531,7 +529,6 @@ impl Compiled {
+                 prefix = false;
+             }
+         }
+-        scratch.finish_positions();
+         ControlFlow::Continue(true)
+     }
+ 
+@@ -801,7 +798,16 @@ impl Compiled {
+ 
+     pub(super) fn emit_positions(&self, scratch: &Scratch, mut emit: impl FnMut(Match)) {
+         let rules = self.general_rules();
++        let proof_for = |term| {
++            scratch
++                .ranges
++                .get(term)
++                .filter(|proof| proof.end != usize::MAX)
++        };
+         for (fact, initial) in scratch.ranges.iter() {
++            if initial.end == usize::MAX {
++                continue;
++            }
+             'candidate: for id in self.facts.nominees(fact) {
+                 let rule = &rules[id];
+                 let mut anchor = initial.anchor;
+@@ -809,13 +815,13 @@ impl Compiled {
+                 if rule.positive > 1 || rule.has_negative {
+                     let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
+                     for &term in &positive[1..] {
+-                        let Some(proof) = scratch.ranges.get(term) else {
++                        let Some(proof) = proof_for(term) else {
+                             continue 'candidate;
+                         };
+                         anchor = anchor.min(proof.anchor);
+                         end = end.max(proof.end);
+                     }
+-                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
++                    if veto.iter().any(|&term| proof_for(term).is_some()) {
+                         continue;
+                     }
+                 }
+@@ -1076,6 +1082,31 @@ impl Scratch {
+         }
+     }
+ 
++    // Each joined fact has one scope. Keep partial counts alongside
++    // their anchors, and publish the end only on the threshold hit.
++    // Later alternatives may still improve the first interval.
++    #[inline]
++    fn record_joined(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
++        let bound = self.ranges.entry_or_default(segment.fact);
++        // Independent starts can deliver different spellings out of end
++        // order. They are only used for uncounted conditions.
++        if segment.threshold == 1 {
++            let first = bound.end == usize::MAX;
++            bound.add((source.start, source.end), source.end);
++            return first;
++        }
++        bound.anchor = bound.anchor.min((source.start, source.end));
++        if bound.end != usize::MAX {
++            return false;
++        }
++        bound.count += 1;
++        if bound.count == segment.threshold {
++            bound.end = source.end;
++            return true;
++        }
++        false
++    }
++
+     pub(super) fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+         // At threshold one each occurrence is a complete
+         // interval. Counts above one cannot span views.
+@@ -1105,6 +1136,7 @@ impl Scratch {
+ // The earliest complete interval and earliest completion can belong to
+ // different views. Only the former may supply a conjunction's start.
+ pub(super) struct Bounds {
++    count: u32,
+     anchor: (usize, usize),
+     end: usize,
+ }
+@@ -1112,6 +1144,7 @@ pub(super) struct Bounds {
+ impl Default for Bounds {
+     fn default() -> Self {
+         Self {
++            count: 0,
+             anchor: (usize::MAX, usize::MAX),
+             end: usize::MAX,
+         }

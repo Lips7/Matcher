@@ -1,0 +1,53 @@
+
+context-first                    fix APIs      CPU     wall  low high
+single                            54  108   +1.60%   +3.46%    0    0
+single family head128-ascii-en-short    2    4   -0.52%   +5.48%    0    0
+single family head128-away-hi-medium    1    2  +21.38%  +15.18%    0    0
+single family head128-latin-es-medium    1    2   -0.52%  -21.12%    0    0
+single family head128-local-ar-short    1    2   -0.09%  +11.01%    0    0
+single family head128-local-he-medium    1    2   -3.93%   +1.86%    0    0
+single family head128-local-hi-short    1    2   -0.15%  -36.30%    0    0
+single family head128-mapped-ru-short    2    4   -0.46%   +1.26%    0    0
+single family head2048-ascii-en-short    2    4   -1.92%   +4.55%    0    0
+single family head2048-away-hi-medium    1    2  +16.03%  +17.87%    0    0
+single family head2048-latin-es-medium    1    2   +3.65%  +13.65%    0    0
+single family head2048-local-ar-short    1    2   -0.01%  +34.78%    0    0
+single family head2048-local-he-medium    1    2   -1.87%   -3.85%    0    0
+single family head2048-local-hi-short    1    2   +0.32%   -3.92%    0    0
+single family head2048-mapped-ru-short    2    4   -1.30%  -27.43%    0    0
+single family head512-ascii-en-short    1    2   -2.97%   -5.58%    0    0
+single family head512-away-ar-medium    1    2   +5.80%   +0.88%    0    0
+single family head512-away-he-medium    1    2   +5.24%  +18.11%    0    0
+single family head512-latin-es-medium    2    4   +1.10%   +8.90%    0    0
+single family head512-local-ar-medium    1    2   +2.42%  +35.19%    0    0
+single family head512-local-he-short    1    2   +2.14%  +10.94%    0    0
+single family head512-local-hi-medium    1    2   +1.79%  -29.46%    0    0
+single family head512-mapped-ru-short    1    2   +0.55%   +3.89%    0    0
+single family tail128-ascii-en-short    1    2   +2.80%  -14.98%    0    0
+single family tail128-away-ar-medium    1    2   +9.49%  +16.70%    0    0
+single family tail128-away-he-medium    1    2   +9.00%  +25.57%    0    0
+single family tail128-latin-es-medium    2    4   +1.55%  +16.09%    0    0
+single family tail128-local-ar-medium    1    2   -2.23%  -14.07%    0    0
+single family tail128-local-he-short    1    2   +0.05%   -9.37%    0    0
+single family tail128-local-hi-medium    1    2   +3.04%   +1.57%    0    0
+single family tail128-mapped-ru-short    1    2   -0.33%  +13.15%    0    0
+single family tail2048-ascii-en-short    1    2   -5.54%  +17.63%    0    0
+single family tail2048-away-ar-medium    1    2   +6.66%  -22.89%    0    0
+single family tail2048-away-he-medium    1    2   +4.35%  +10.15%    0    0
+single family tail2048-latin-es-medium    2    4   -1.00%  -10.99%    0    0
+single family tail2048-local-ar-medium    1    2   +1.97%   -9.56%    0    0
+single family tail2048-local-he-short    1    2   -4.74%   +1.48%    0    0
+single family tail2048-local-hi-medium    1    2   +3.31%   +7.02%    0    0
+single family tail2048-mapped-ru-short    1    2   +1.01%  +34.67%    0    0
+single family tail512-ascii-en-short    2    4   -0.28%   +8.00%    0    0
+single family tail512-away-hi-medium    1    2  +16.27%  +26.83%    0    0
+single family tail512-latin-es-medium    1    2   +1.91%  +43.36%    0    0
+single family tail512-local-ar-short    1    2   -0.75%  +25.02%    0    0
+single family tail512-local-he-medium    1    2   +0.34%   +6.68%    0    0
+single family tail512-local-hi-short    1    2   -4.84%  -11.11%    0    0
+single family tail512-mapped-ru-short    2    4   +3.25%  +22.76%    0    0
+single find                       54   54   +1.04%   +2.88%    0    0
+single is_match                   54   54   +2.15%   +4.04%    0    0
+single length ar                  18   36   +1.56%   +8.96%    0    0
+single length he                  18   36   +2.32%   +7.25%    0    0
+single length hi                  18   36   +0.92%   -5.24%    0    0

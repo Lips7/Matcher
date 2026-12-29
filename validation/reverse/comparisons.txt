@@ -1,0 +1,12 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker ends10
+fresh-batch         batch   18   72 +16.18% +25.59% +51.13% +120.80% +39.14% +88.36%   0  10 30.0% external/en-long-mixed
+fresh-eval          single  18   72 +16.93% +35.63% +55.20% +117.67% +41.78% +89.15%   0  13 23.9% external/de-long-mixed
+fresh-eval          batch    6   18 +50.81% +134.00% +60.80% +163.91% +59.66% +161.27%   0  11 34.7% external/de-long-mixed
+hold-batch          batch   18   72 +24.83% +47.18% +62.04% +135.96% +48.89% +106.24%   0  16 27.4% external/sv-long-mixed
+hold-eval           single  18   72 +23.89% +50.98% +62.44% +134.66% +47.74% +103.77%   0  20 25.7% external/pt-long-mixed
+hold-eval           batch    6   18 +87.96% +167.34% +77.58% +165.58% +77.26% +164.71%   0  15 31.0% external/sv-long-mixed
+natural-cjk         single  54  216  -3.58%  -9.14%  -2.65%  -6.72%  -2.81%  -6.65%   1   0 13.0% external/ja-long-head2048
+natural-cjk-batch   batch   54  216  -4.21%  -9.29%  -4.28% -11.44%  -4.29% -10.18%   3   0 13.8% external/ko-long-head2048
+novel-hold-b        batch   63  252  +3.24%  +4.92%  +8.69% +20.30%  +6.18% +13.52%   0  12  7.8% external/ro-long-case512
+novel-hold-s        single  63  252  +3.73%  +6.29% +10.15% +16.19%  +7.11% +11.96%   0  11  7.0% external/ro-long-case512

@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/scanner
+id=$1
+case $id in
+0) core='novel-s';all='natural-cjk language-b';hold=held-git;;
+1) core='novel-hold-s';all='natural-cjk-batch';hold=held-gtk;;
+2) core='novel-b';all='language-s unseen unseen-batch';hold=held-vim;;
+3) core='rules-eval';all='natural-other';hold=held-pyo;;
+4) core='novel-hold-b';all='natural-other-batch';hold=held-jni;;
+esac
+export MS=3 PAIRS=2 BLOCKS=4
+until test -e "../probe/all-mask11-$id.done" && test -e "../exposure/all-views11-$id.done";do sleep 20;done
+for p in $core $hold $all;do
+  cmp "plans/$p.txt" "../probe/plans/$p.txt"
+  stem="../probe/runs/$p-aa"
+  test -e "$stem.done"
+  sha256sum --quiet -c "$stem.digests"
+  cp "$stem".{done,digests,tsv} runs/
+  line="$id $p aa on-ends10 on-ends10 3 4 2"
+  grep -Fxq "$line" ../probe/results/labels
+  if ! grep -Fxqs "$line" results/labels;then echo "$line" >>results/labels;fi
+done
+./measure "$id" combined11 $core $hold $all
+touch "all-combined11-$id.done"
+for v in uniform11 walk11;do
+ ./measure "$id" "$v" $all
+ touch "all-$v-$id.done"
+done

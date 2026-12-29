@@ -1,0 +1,51 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index cbf20e2e..37bf3ba3 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -148,13 +148,46 @@ impl Rows {
+         Some(Box::new(Self { cells, reports }))
+     }
+ 
++    // The transition loop is identical for every ordinary consumer.
++    // Return only on an accepting transition. Passing the remaining
++    // input by reference retains the end position with no offset counter.
+     #[inline(never)]
++    fn next_report(
++        &self,
++        labels: &[u16],
++        chars: &mut std::str::Chars<'_>,
++        mut state: u32,
++    ) -> Option<&Report> {
++        for ch in chars.by_ref() {
++            let label = scalar_label::<false>(labels, ch);
++            if label == 0 {
++                state = 0;
++                continue;
++            }
++            state = self.cells[(state + u32::from(label)) as usize];
++            if (state as i32) < 0 {
++                return Some(&self.reports[!state as usize]);
++            }
++        }
++        None
++    }
++
++    #[inline]
+     fn walk<'r, const ALIAS: bool, B>(
+         &'r self,
+         labels: &[u16],
+         text: &str,
+         mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
++        if !ALIAS {
++            let mut chars = text.chars();
++            let mut state = 0;
++            while let Some(report) = self.next_report(labels, &mut chars, state) {
++                visit(Some(report), text.len() - chars.as_str().len())?;
++                state = report.row;
++            }
++            return ControlFlow::Continue(());
++        }
+         let mut state = 0;
+         // A report needs the byte just past the match. A projection
+         // starts at the scalar itself. Misses require neither offset.

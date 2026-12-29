@@ -1,0 +1,16 @@
+3 natural-cjk-batch aa on-views11 on-views11 4 4 3
+1 natural-cjk aa on-views11 on-views11 4 4 3
+1 natural-cjk ends10 on-views11 on-ends10 4 4 3
+3 natural-cjk-batch ends10 on-views11 on-ends10 4 4 3
+1 novel-hold-s aa on-views11 on-views11 4 4 3
+3 novel-hold-b aa on-views11 on-views11 4 4 3
+1 novel-hold-s ends10 on-views11 on-ends10 4 4 3
+1 fresh-eval aa on-views11 on-views11 4 4 3
+3 novel-hold-b ends10 on-views11 on-ends10 4 4 3
+1 fresh-eval ends10 on-views11 on-ends10 4 4 3
+3 fresh-batch aa on-views11 on-views11 4 4 3
+1 hold-eval aa on-views11 on-views11 4 4 3
+3 fresh-batch ends10 on-views11 on-ends10 4 4 3
+3 hold-batch aa on-views11 on-views11 4 4 3
+1 hold-eval ends10 on-views11 on-ends10 4 4 3
+3 hold-batch ends10 on-views11 on-ends10 4 4 3

@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/exposure
+id=$1
+case $id in
+0) panels='fresh-eval fresh-batch shift-short';;
+1) panels='hold-eval hold-batch shift-medium';;
+2) panels='confirm-eval confirm-batch rules-batch';;
+3) panels='context-all context-first';;
+4) panels='shift-batch';;
+esac
+export MS=3 PAIRS=2 BLOCKS=4
+until test -f "../probe/all-mask11-$id.done";do sleep 10;done
+for v in stream11 views11;do
+ ./measure "$id" "$v" $panels
+ touch "all-$v-$id.done"
+done

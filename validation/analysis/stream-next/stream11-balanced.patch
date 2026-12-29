@@ -1,0 +1,27 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -399,9 +399,9 @@
+             let start = begin.saturating_sub(self.overlap);
+             let limit = LOG_STATES - (begin - start);
+             let remaining = self.bytes.len() - begin;
+-            // Share the last two blocks evenly to avoid a tiny final scan.
++            // Reserve room for the overlap when balancing the last two blocks.
+             let take = if remaining > limit {
+-                limit.min(remaining / 2)
++                limit.min((remaining + self.overlap) / 2)
+             } else {
+                 remaining
+             };
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -654,7 +654,7 @@
+     }
+     // Dense output and a maximum-length spelling span the balanced split.
+     for len in [LOG_STATES + 1, 2 * LOG_STATES - overlap, 3 * LOG_STATES + 1] {
+-        let split = LOG_STATES.min(len / 2);
++        let split = LOG_STATES.min((len + overlap) / 2);
+         let mut bytes = vec![b'a'; len];
+         bytes[split - overlap..=split].fill(b'Z');
+         bytes[split + 4..split + 11].copy_from_slice("中🙂".as_bytes());

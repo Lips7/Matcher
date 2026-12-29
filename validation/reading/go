@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/reading
+case $1 in
+0) panel=books-fr;;
+2) panel=books-de;;
+4) panel=books-es;;
+esac
+export MS=4 PAIRS=3 BLOCKS=4
+for v in views11 stream11 combined11;do
+ ./measure "$1" "$v" "$panel"
+ touch "all-$v-$1.done"
+done

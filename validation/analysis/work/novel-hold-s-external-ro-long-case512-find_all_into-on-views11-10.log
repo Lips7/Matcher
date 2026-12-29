@@ -1,0 +1,33 @@
+==2908476== Callgrind, a call-graph generating cache profiler
+==2908476== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2908476== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==2908476== Command: /workspace/scratch/batchlab/profile-on-views11 external/ro-long-case512 find_all_into --paired
+==2908476== 
+--2908476-- warning: L3 cache found, using its data for the LL simulation.
+--2908476-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--2908476-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==2908476== For interactive control, run 'callgrind_control -h'.
+==2908476== 
+==2908476== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2908476== Collected : 130168739 47000783 17764164 27460 1247527 179971 4377 3907 20357 18900431 1414873 153938 731
+==2908476== 
+==2908476== I   refs:      130,168,739
+==2908476== I1  misses:         27,460
+==2908476== LLi misses:          4,377
+==2908476== I1  miss rate:        0.02%
+==2908476== LLi miss rate:        0.00%
+==2908476== 
+==2908476== D   refs:       64,764,947  (47,000,783 rd + 17,764,164 wr)
+==2908476== D1  misses:      1,427,498  ( 1,247,527 rd +    179,971 wr)
+==2908476== LLd misses:         24,264  (     3,907 rd +     20,357 wr)
+==2908476== D1  miss rate:         2.2% (       2.7%   +        1.0%  )
+==2908476== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==2908476== 
+==2908476== LL refs:         1,454,958  ( 1,274,987 rd +    179,971 wr)
+==2908476== LL misses:          28,641  (     8,284 rd +     20,357 wr)
+==2908476== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==2908476== 
+==2908476== Branches:       19,054,369  (18,900,431 cond +    153,938 ind)
+==2908476== Mispredicts:     1,415,604  ( 1,414,873 cond +        731 ind)
+==2908476== Mispred rate:          7.4% (       7.5%     +        0.5%   )
+totals: 130168739 47000783 17764164 27460 1247527 179971 4377 3907 20357 18900431 1414873 153938 731

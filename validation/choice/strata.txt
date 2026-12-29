@@ -1,0 +1,100 @@
+adaptive11 fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest CPU per unit
+mixed case          single  99  396  -6.99% -10.36% -14.69% -23.67% -13.48% -20.91%  24   0  5.4% external/de-long-case512
+mixed case          batch   99  396  -5.26%  -7.44% -14.41% -22.54% -11.84% -17.53%   9   1  4.9% external/en-long-case512
+natural             single 144  576  -1.12%  -0.70%  -1.83%  -3.91%  -1.58%  -2.57%   4   8  5.1% external/ru-long-head2048
+natural             batch  144  576  -1.29%  -0.94%  -1.72%  -3.14%  -1.44%  -2.17%   1   5  5.5% external/ar-long-head2048
+ordinary            single  90  360  -0.01%  +0.92%  -0.06%  -0.76%  -0.30%  -0.03%   1   0  7.7% external/hy-long-rank0n192
+ordinary            batch   18   72  -2.00%  -3.19%  -2.73%  -5.68%  -1.74%  -2.92%   0   0 19.3% external/hy-long-rank512n1024
+words               single  45  180  +1.65%  +2.59%  +0.61%  -5.25%  +0.26%  -4.70%   0   0 11.1% external/ka-long-rank0n192
+words               batch   45  180  +1.43%  +2.03%  +0.71%  -1.75%  +0.49%  -0.52%   0   0 13.0% external/ka-long-rank0n192
+prose               single  25  100  -1.01%  +0.03%  +0.77%  +6.99%  -0.77%  +2.08%   0   0 16.9% external/held-jni-control64
+prose               batch   25  100  -0.72%  +0.46%  +0.18%  -0.74%  -1.21%  -3.08%   0   0 15.3% external/held-jni-mix128
+expressions         single 333 1332  -2.61%  -3.25%  -6.55% -11.61%  -6.42% -10.35%  29   8  2.1% external/ru-long-head2048
+expressions         batch  261 1044  -2.86%  -3.61%  -7.34% -12.51%  -6.23%  -9.67%  10   6  2.6% external/ar-long-head2048
+expressions short   single 111  444  +0.17%  +0.87%  -0.60%  -0.57%  -0.76%  -1.04%   1   6  2.6% external/nl-short-case512
+expressions short   batch   87  348  -0.19%  -0.55%  -0.31%  -1.35%  -0.40%  -1.34%   0   4  2.7% external/ro-short-case512
+expressions medium  single 111  444  -3.91%  -3.82%  -8.37% -10.48%  -8.34% -10.45%  12   2  3.0% external/ro-medium-case512
+expressions medium  batch   87  348  -3.07%  -2.27%  -5.13%  -4.45%  -5.10%  -4.41%   0   1  3.4% external/ar-medium-head2048
+expressions long    single 111  444  -4.03%  -6.66%  -6.43% -12.06%  -6.23% -11.68%  16   0  2.5% external/ru-long-head2048
+expressions long    batch   87  348  -5.26%  -7.86%  -7.84% -13.86%  -7.58% -13.22%  10   1  3.0% external/ar-long-head2048
+expressions find    single 333  333  -3.08%  -2.98%  -4.71%  -6.94%  -6.01%  -7.38%   5   0  2.5% external/hy-long-rank512n1024
+expressions find    batch  261  261  -3.05%  -4.97%  -4.65%  -7.74%  -4.82%  -6.79%   0   2  4.1% external/hy-long-rank512n1024
+expressions find_all single 333  333  -3.47%  -4.76%  -7.58% -11.90%  -7.46% -11.50%  12   1  2.6% external/ar-long-head2048
+expressions find_all batch  261  261  -3.30%  -4.62%  -7.81% -11.92%  -6.80%  -9.81%   5   2  3.3% external/ru-long-head2048
+expressions match_ids single 333  333  -2.84%  -4.94%  -7.02% -14.97%  -6.76% -13.45%  10   3  2.5% external/ru-long-head2048
+expressions match_ids batch  261  261  -3.52%  -3.71%  -8.49% -16.02%  -7.17% -12.41%   4   0  3.2% external/ar-long-head2048
+expressions is_match single 333  333  -1.03%  -0.27%  -1.48%  -1.58%  -0.83%  +0.84%   2   4  6.1% external/hi-long-tail128
+expressions is_match batch  261  261  -1.58%  -1.11%  -1.59%  -1.66%  -1.45%  -1.11%   1   2  4.6% external/el-long-tail512
+case                single  99  396  -6.99% -10.36% -14.69% -23.67% -13.48% -20.91%  24   0  5.4% external/de-long-case512
+case                batch   99  396  -5.26%  -7.44% -14.41% -22.54% -11.84% -17.53%   9   1  4.9% external/en-long-case512
+case short          single  33  132  -1.42%  -0.91%  -2.01%  -3.22%  -2.07%  -3.53%   1   0  5.4% external/nl-short-case512
+case short          batch   33  132  -1.23%  -2.99%  -1.59%  -4.13%  -1.61%  -3.95%   0   0  5.9% external/ro-short-case512
+case medium         single  33  132  -9.89% -13.25% -15.33% -21.11% -15.33% -21.11%  11   0  6.2% external/ro-medium-case512
+case medium         batch   33  132  -5.58%  -6.15%  -8.62%  -9.16%  -8.62%  -9.16%   0   0  6.1% external/ro-medium-case512
+case long           single  33  132  -9.44% -16.19% -14.99% -24.80% -14.44% -23.95%  12   0  6.6% external/de-long-case512
+case long           batch   33  132  -8.81% -12.90% -15.82% -25.03% -15.45% -23.88%   9   1  6.0% external/en-long-case512
+case find           single  99   99  -6.63%  -7.74%  -9.50% -14.27% -10.92% -14.24%   3   0  7.0% external/de-long-case512
+case find           batch   99   99  -4.35%  -6.83%  -7.06%  -8.44%  -7.96%  -9.58%   0   0  6.9% external/de-long-case512
+case find_all       single  99   99 -10.17% -15.15% -16.11% -24.32% -15.06% -23.00%  12   0  6.0% external/ro-long-case512
+case find_all       batch   99   99  -8.02% -10.70% -15.81% -20.77% -13.41% -16.65%   5   0  6.5% external/en-long-case512
+case match_ids      single  99   99 -10.08% -16.29% -15.46% -27.22% -14.49% -24.57%   9   0  5.2% external/ro-long-case512
+case match_ids      batch   99   99  -7.97% -11.41% -15.71% -29.26% -13.11% -23.69%   4   0  5.4% external/ro-long-case512
+case is_match       single  99   99  -0.79%  -1.45%  -1.54%  -2.88%  -0.65%  -0.17%   0   0  3.1% external/de-long-case128
+case is_match       batch   99   99  -0.48%  -0.43%  -0.65%  -1.72%  -0.80%  -2.22%   0   1  3.5% external/ru-long-case24
+adaptive11
+western             single  54  216  -0.90%  -0.43%  +0.22%  +0.15%  -0.39%  -0.67%   0   0  9.4% external/nl-long-mixed
+western             batch   18   54  +0.45%  +1.54%  +0.56%  +0.20%  +0.46%  -0.10%   0   0 13.5% external/de-long-mixed
+western short       single  18   72  -1.93%  -1.07%  -1.75%  -0.55%  -1.75%  -0.55%   0   0  7.9% external/de-short-mixed
+western medium      single  18   72  -0.91%  -0.89%  -1.19%  -1.55%  -1.19%  -1.55%   0   0  9.9% external/de-medium-mixed
+western long        single  18   72  +0.15%  +0.69%  +0.46%  +0.40%  +0.26%  -0.27%   0   0 10.9% external/nl-long-mixed
+western long        batch   18   54  +0.45%  +1.54%  +0.56%  +0.20%  +0.46%  -0.10%   0   0 13.5% external/de-long-mixed
+west batch          batch   54  216  -1.21%  -1.93%  +0.10%  -1.22%  -0.41%  -2.40%   2   0 11.7% external/en-long-mixed
+west batch short    batch   18   72  -1.71%  -3.43%  -1.55%  -4.17%  -1.55%  -4.17%   0   0  8.2% external/ro-short-mixed
+west batch medium   batch   18   72  -1.35%  -2.48%  -1.43%  -3.98%  -1.43%  -3.98%   1   0 16.0% external/fr-medium-mixed
+west batch long     batch   18   72  -0.58%  +0.15%  +0.35%  -0.76%  +0.30%  -1.34%   1   0 13.7% external/en-long-mixed
+rules               batch   72  288  +0.14%  +2.10%  +0.51%  +5.33%  +0.25%  +3.92%   0   1  7.5% external/de-long-exceptions
+rules short         batch   24   96  +0.17%  +1.57%  +0.20%  +1.45%  +0.20%  +1.45%   0   1  6.6% external/nl-short-choices
+rules medium        batch   24   96  -0.12%  +1.85%  -0.44%  +1.12%  -0.44%  +1.12%   0   0  7.8% external/de-medium-choices
+rules long          batch   24   96  +0.38%  +2.88%  +0.62%  +5.85%  +0.54%  +5.43%   0   0  8.5% external/de-long-exceptions
+shift               single 136  544  +0.00%  -0.26%  -0.42%  -3.79%  -0.45%  -3.61%   1   1  4.0% external/frgsd-medium-rank0n1024
+shift               batch  136  544  +0.09%  +0.34%  -0.00%  -0.39%  -0.00%  +0.16%   0   1  2.9% external/arpadt-medium-rank0n1024
+shift short         single  68  272  -0.35%  -1.40%  -0.59%  -2.65%  -0.59%  -2.65%   0   0  2.8% external/rugsd-short-rank768n1024
+shift short         batch   68  272  +0.01%  +1.27%  -0.01%  +3.33%  -0.01%  +3.33%   0   0  2.8% external/nlalpino-short-rank0n1024
+shift medium        single  68  272  +0.36%  +0.88%  -0.38%  -4.06%  -0.38%  -4.06%   1   1  5.0% external/frgsd-medium-rank0n1024
+shift medium        batch   68  272  +0.17%  -0.58%  -0.00%  -1.17%  -0.00%  -1.17%   0   1  3.6% external/arpadt-medium-rank0n1024
+context             single  54  216  +0.90%  +1.67%  +0.60%  +7.48%  +1.97%  +9.37%  15  13 12.4% external/ctx-he-head2048-local-he-medium
+adaptive11
+all                 single  27  108  -4.26%  -5.29% -11.46% -18.80% -11.46% -18.80%   2   0 25.8% external/books-de-long-r512
+all                 batch   27  108  -3.01%  -3.61% -11.41% -19.03% -11.41% -19.03%   3   1 22.1% external/books-de-long-r512
+books-fr            single   9   36  -5.39%  -6.34% -15.09% -20.33% -15.09% -20.33%   1   0 53.4% external/books-fr-long-r512
+books-fr            batch    9   36  -5.41%  -8.85% -15.02% -25.37% -15.02% -25.37%   2   1 55.7% external/books-fr-long-r512
+without books-fr    single  18   72  -3.68%  -4.76%  -9.78% -18.13%  -9.78% -18.13%   1   0 37.7% external/books-de-long-r512
+without books-fr    batch   18   72  -1.78%  -0.87%  -9.66% -16.24%  -9.66% -16.24%   1   0 32.8% external/books-de-long-r512
+books-de            single   9   36  -1.83%  -0.57%  -6.77%  -8.80%  -6.77%  -8.80%   0   0 67.3% external/books-de-long-r512
+books-de            batch    9   36  -1.22%  +2.04%  -6.03%  -4.06%  -6.03%  -4.06%   0   0 63.8% external/books-de-long-r512
+without books-de    single  18   72  -5.45%  -7.56% -14.36% -24.09% -14.36% -24.09%   2   0 27.9% external/books-es-long-r512
+without books-de    batch   18   72  -3.89%  -6.31% -14.26% -25.83% -14.26% -25.83%   3   1 28.5% external/books-es-long-r512
+books-es            single   9   36  -5.51%  -8.77% -13.60% -27.38% -13.60% -27.38%   1   0 57.2% external/books-es-long-r512
+books-es            batch    9   36  -2.34%  -3.70% -13.50% -26.20% -13.50% -26.20%   1   0 56.9% external/books-es-long-r512
+without books-es    single  18   72  -3.63%  -3.50% -10.54% -14.22% -10.54% -14.22%   1   0 36.9% external/books-de-long-r512
+without books-es    batch   18   72  -3.34%  -3.56% -10.39% -14.60% -10.39% -14.60%   2   1 32.9% external/books-de-long-r512
+-short-             single   9   36  -2.43%  -2.08%  -1.41%  -2.56%  -1.41%  -2.56%   0   0 22.7% external/books-fr-short-r512
+-short-             batch    9   36  -0.33%  +3.90%  +0.13%  +4.99%  +0.13%  +4.99%   0   0 22.2% external/books-fr-short-r512
+-medium-            single   9   36  -2.81%  -3.28%  -5.39%  -9.06%  -5.39%  -9.06%   0   0 26.7% external/books-de-medium-r512
+-medium-            batch    9   36  -1.86%  -1.96%  -7.43% -13.60%  -7.43% -13.60%   2   1 29.9% external/books-fr-medium-r512
+-long-              single   9   36  -7.45% -10.30% -12.37% -20.25% -12.37% -20.25%   2   0 29.1% external/books-de-long-r512
+-long-              batch    9   36  -6.72% -12.08% -12.11% -20.19% -12.11% -20.19%   1   0 25.0% external/books-de-long-r512
+-r24/               single   9   36  -1.15%  +4.85%  +0.35%  +6.48%  +0.35%  +6.48%   0   0 31.2% external/books-es-long-r24
+-r24/               batch    9   36  +1.10%  +4.80%  +1.36%  +1.35%  +1.36%  +1.35%   0   1 32.2% external/books-de-long-r24
+-r128/              single   9   36  -6.02% -10.83% -13.82% -20.33% -13.82% -20.33%   1   0 34.9% external/books-fr-long-r128
+-r128/              batch    9   36  -4.57%  -8.99% -12.11% -21.77% -12.11% -21.77%   1   0 34.4% external/books-es-long-r128
+-r512/              single   9   36  -5.53%  -9.13% -11.67% -20.66% -11.67% -20.66%   1   0 38.2% external/books-de-long-r512
+-r512/              batch    9   36  -5.43%  -6.09% -12.41% -19.59% -12.41% -19.59%   2   0 33.3% external/books-de-long-r512
+find                single  27   27  -5.20%  -2.98% -12.38% -14.58% -12.38% -14.58%   0   0 24.5% external/books-de-long-r512
+find                batch   27   27  -2.74% -10.57% -10.39% -26.18% -10.39% -26.18%   1   0 25.6% external/books-de-long-r512
+find_all            single  27   27  -4.21%  -7.43%  -9.76% -20.98%  -9.76% -20.98%   2   0 28.9% external/books-de-long-r512
+find_all            batch   27   27  -5.09%  +1.64% -13.41% -16.60% -13.41% -16.60%   2   1 20.9% external/books-es-long-r512
+is_match            single  27   27  -2.23%  +1.81%  -1.37%  -1.06%  -1.37%  -1.06%   0   0  7.5% external/books-de-long-r128
+is_match            batch   27   27  -0.11%  +2.66%  +0.31%  +1.09%  +0.31%  +1.09%   0   0  8.1% external/books-de-long-r512
+match_ids           single  27   27  -5.36% -12.00% -13.11% -22.49% -13.11% -22.49%   0   0 24.9% external/books-de-long-r512
+match_ids           batch   27   27  -4.02%  -7.48% -10.93% -15.42% -10.93% -15.42%   0   0 21.5% external/books-de-long-r512

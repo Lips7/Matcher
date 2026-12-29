@@ -1,0 +1,10 @@
+e702977fdae9bf5fd301e5154b5a6b53ed26eec01445315781dfc258be6a2345  mask.rs
+rustc 1.101.0 (4fe83d837 2026-12-22)
+x86
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+arm
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+wasm-simd
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+wasm-scalar
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s

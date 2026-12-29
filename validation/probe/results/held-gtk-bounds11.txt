@@ -1,0 +1,25 @@
+up held-gtk +22.13% +68.48% external/held-gtk-control64/find_all_into
+
+held-gtk                         fix APIs      CPU     wall  low high
+batch                              5   20   +1.65%   +2.00%    0    0
+batch batch_find                   5    5   +0.23%   -6.12%    0    0
+batch batch_find_all               5    5   +2.98%   +6.47%    0    0
+batch batch_is_match               5    5   +2.39%   +5.16%    0    0
+batch batch_match_ids              5    5   +1.05%   +2.99%    0    0
+batch family control64             1    4   +2.76%   +6.08%    0    0
+batch family mix128                1    4   +0.47%  -14.45%    0    0
+batch family mix16                 1    4   +1.14%  -13.06%    0    0
+batch family mix64                 1    4   +3.06%  +10.12%    0    0
+batch family raw64                 1    4   +0.85%  +27.09%    0    0
+batch length gtk                   5   20   +1.65%   +2.00%    0    0
+single                             5   20   +2.78%   +7.43%    0    1
+single family control64            1    4   +7.76%  +19.62%    0    1
+single family mix128               1    4   +4.27%  +12.47%    0    0
+single family mix16                1    4   +2.52%  +11.90%    0    0
+single family mix64                1    4   +0.81%   -1.00%    0    0
+single family raw64                1    4   -1.25%   -4.00%    0    0
+single find                        5    5   +0.17%   +0.02%    0    0
+single find_all_into               5    5   +5.16%  +17.19%    0    1
+single is_match                    5    5   +0.17%   +0.07%    0    0
+single length gtk                  5   20   +2.78%   +7.43%    0    1
+single match_ids_into              5    5   +5.74%  +13.54%    0    0

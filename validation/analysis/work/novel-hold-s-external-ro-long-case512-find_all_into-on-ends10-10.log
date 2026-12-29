@@ -1,0 +1,33 @@
+==2897463== Callgrind, a call-graph generating cache profiler
+==2897463== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2897463== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==2897463== Command: /workspace/scratch/batchlab/profile-on-ends10 external/ro-long-case512 find_all_into --paired
+==2897463== 
+--2897463-- warning: L3 cache found, using its data for the LL simulation.
+--2897463-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--2897463-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==2897463== For interactive control, run 'callgrind_control -h'.
+==2897463== 
+==2897463== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2897463== Collected : 149045706 52014502 20561292 30875 1252296 181505 4343 3904 20360 21892301 1497051 188110 748
+==2897463== 
+==2897463== I   refs:      149,045,706
+==2897463== I1  misses:         30,875
+==2897463== LLi misses:          4,343
+==2897463== I1  miss rate:        0.02%
+==2897463== LLi miss rate:        0.00%
+==2897463== 
+==2897463== D   refs:       72,575,794  (52,014,502 rd + 20,561,292 wr)
+==2897463== D1  misses:      1,433,801  ( 1,252,296 rd +    181,505 wr)
+==2897463== LLd misses:         24,264  (     3,904 rd +     20,360 wr)
+==2897463== D1  miss rate:         2.0% (       2.4%   +        0.9%  )
+==2897463== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==2897463== 
+==2897463== LL refs:         1,464,676  ( 1,283,171 rd +    181,505 wr)
+==2897463== LL misses:          28,607  (     8,247 rd +     20,360 wr)
+==2897463== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==2897463== 
+==2897463== Branches:       22,080,411  (21,892,301 cond +    188,110 ind)
+==2897463== Mispredicts:     1,497,799  ( 1,497,051 cond +        748 ind)
+==2897463== Mispred rate:          6.8% (       6.8%     +        0.4%   )
+totals: 149045706 52014502 20561292 30875 1252296 181505 4343 3904 20360 21892301 1497051 188110 748

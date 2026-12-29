@@ -1,0 +1,14 @@
+stage	length	contract	fixtures	cells	cpu_delta	wall_delta	noise_down	noise_up
+avx	long	batch	18	54	-10.97%	-11.91%	10	0
+avx	long	single	102	240	-4.49%	-6.05%	17	0
+avx	medium	single	102	240	-4.37%	-7.36%	9	0
+avx	short	single	102	240	-2.43%	-4.60%	4	0
+avx	untyped	batch	25	100	-8.12%	-11.89%	3	0
+avx	untyped	single	25	100	-7.98%	-12.00%	3	0
+broad	long	batch	120	462	-0.40%	-0.03%	11	3
+broad	long	single	216	768	-1.57%	-1.94%	30	6
+broad	medium	batch	170	680	-0.30%	+0.20%	2	0
+broad	medium	single	294	1060	-3.22%	-3.98%	81	2
+broad	short	batch	170	680	-0.14%	-0.95%	1	0
+broad	short	single	314	1100	-3.87%	-6.33%	62	1
+broad	untyped	single	84	168	+0.40%	-0.32%	1	1

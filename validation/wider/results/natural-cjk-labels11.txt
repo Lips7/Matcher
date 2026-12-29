@@ -1,0 +1,22 @@
+up natural-cjk +21.69% +65.78% external/ja-long-head512/find
+up natural-cjk +56.58% +241.58% external/ko-short-tail512/match_ids_into
+up natural-cjk +10.87% +126.51% external/ja-medium-head2048/find_all_into
+up natural-cjk +28.43% +75.33% external/ja-long-tail512/is_match
+up natural-cjk +25.15% +185.02% external/ko-medium-tail512/find_all_into
+up natural-cjk +35.09% +137.57% external/ja-medium-tail128/find_all_into
+
+natural-cjk                      fix APIs      CPU     wall  low high
+single                            54  216   +4.53%  +10.17%    1    6
+single family head128              9   36   +3.84%   +8.33%    0    0
+single family head2048             9   36   +1.54%   +6.05%    0    1
+single family head512              9   36   +2.00%   +4.93%    1    1
+single family tail128              9   36   +6.52%  +13.56%    0    1
+single family tail2048             9   36   +4.15%  +10.22%    0    0
+single family tail512              9   36   +9.33%  +18.48%    0    3
+single find                       54   54   +3.92%   +7.51%    1    1
+single find_all_into              54   54   +4.47%  +13.18%    0    3
+single is_match                   54   54   +4.93%   +6.61%    0    1
+single length long                18   72   +3.74%   +7.29%    0    2
+single length medium              18   72   +4.61%  +12.63%    1    3
+single length short               18   72   +5.24%  +10.64%    0    1
+single match_ids_into             54   54   +4.79%  +13.54%    0    1

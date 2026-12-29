@@ -1,0 +1,33 @@
+==2901410== Callgrind, a call-graph generating cache profiler
+==2901410== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2901410== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==2901410== Command: /workspace/scratch/batchlab/profile-on-ends10 external/ro-long-case512 find_all_into --paired
+==2901410== 
+--2901410-- warning: L3 cache found, using its data for the LL simulation.
+--2901410-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--2901410-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==2901410== For interactive control, run 'callgrind_control -h'.
+==2901410== 
+==2901410== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2901410== Collected : 307160087 108715315 42741672 34395 2613357 361064 4343 3904 20360 44769103 3096606 350230 748
+==2901410== 
+==2901410== I   refs:      307,160,087
+==2901410== I1  misses:         34,395
+==2901410== LLi misses:          4,343
+==2901410== I1  miss rate:        0.01%
+==2901410== LLi miss rate:        0.00%
+==2901410== 
+==2901410== D   refs:      151,456,987  (108,715,315 rd + 42,741,672 wr)
+==2901410== D1  misses:      2,974,421  (  2,613,357 rd +    361,064 wr)
+==2901410== LLd misses:         24,264  (      3,904 rd +     20,360 wr)
+==2901410== D1  miss rate:         2.0% (        2.4%   +        0.8%  )
+==2901410== LLd miss rate:         0.0% (        0.0%   +        0.0%  )
+==2901410== 
+==2901410== LL refs:         3,008,816  (  2,647,752 rd +    361,064 wr)
+==2901410== LL misses:          28,607  (      8,247 rd +     20,360 wr)
+==2901410== LL miss rate:          0.0% (        0.0%   +        0.0%  )
+==2901410== 
+==2901410== Branches:       45,119,333  ( 44,769,103 cond +    350,230 ind)
+==2901410== Mispredicts:     3,097,354  (  3,096,606 cond +        748 ind)
+==2901410== Mispred rate:          6.9% (        6.9%     +        0.2%   )
+totals: 307160087 108715315 42741672 34395 2613357 361064 4343 3904 20360 44769103 3096606 350230 748

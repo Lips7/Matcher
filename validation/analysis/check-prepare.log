@@ -1,0 +1,5 @@
+Prepared 3 panels, 27 cases, 216 cells; each panel has 72 cells and 12 docs per case
+Normalization map SHA-256: 213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3
+Expected proof table: /workspace/scratch/ongoing/eleventh/package/validation/books/kit/expected.tsv
+Generated frozen rare-vocabulary panel: 3 languages, 27 cases, 216 cells; 12 fixed docs per case
+Replay generated books and vocabulary 27

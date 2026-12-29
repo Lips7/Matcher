@@ -1,0 +1,4 @@
+broad: 24 paired panels; candidate=ends10; control=joint9
+  confirm-eval context-all context-first core-channels core-eval-probe fresh-eval hold-eval language-b language-s natural-cjk natural-cjk-batch natural-other natural-other-batch novel-b novel-hold-b novel-hold-s novel-s real-eval-real rules-eval shift-batch shift-medium shift-short unseen unseen-batch
+avx: 12 paired panels; candidate=avxends10; control=avxbase10
+  confirm-eval fresh-eval held-git held-gtk held-jni held-pyo held-vim hold-eval outside-all outside-first vector-all vector-first

@@ -1,0 +1,19 @@
+up natural-other +14.25% +72.53% external/ru-short-tail2048/match_ids_into
+up natural-other +26.96% +63.18% external/hi-long-head2048/find
+up natural-other +9.96% +39.51% external/hi-long-tail2048/find
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            90  360   -1.01%   -4.29%    8    3
+single family head128             15   60   -0.25%   -5.96%    0    0
+single family head2048            15   60   -0.44%   -0.63%    1    1
+single family head512             15   60   -1.09%   -0.36%    1    0
+single family tail128             15   60   -1.99%   -5.92%    2    0
+single family tail2048            15   60   -0.80%   -3.15%    1    2
+single family tail512             15   60   -1.47%   -9.42%    3    0
+single find                       90   90   -1.81%   -4.00%    1    2
+single find_all_into              90   90   -1.91%   -6.87%    3    0
+single is_match                   90   90   -0.04%   -1.46%    3    0
+single length long                30  120   +0.18%   -1.70%    3    2
+single length medium              30  120   -1.39%   -7.11%    4    0
+single length short               30  120   -1.80%   -4.00%    1    1
+single match_ids_into             90   90   -0.26%   -4.77%    1    1

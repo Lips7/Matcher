@@ -1,0 +1,11 @@
+cell worker allIr rowsIr rowsShare aliasShare readShare D1missShare conditionalShare predictedMissShare
+external/he-long-tail512/find_all_into joint9 1472989 1170582 79.5% 0.0% 67.1% 59.9% 88.0% 76.9%
+external/he-long-tail512/find_all_into ends10 1473009 1170582 79.5% 0.0% 67.1% 60.0% 88.0% 77.3%
+external/he-long-tail512/is_match joint9 857721 599306 69.9% 0.0% 56.7% 61.9% 78.8% 68.9%
+external/he-long-tail512/is_match ends10 857719 599306 69.9% 0.0% 56.7% 62.2% 78.8% 69.1%
+external/ar-long-tail128/batch_find_all joint9 1896543 1633350 86.1% 0.0% 80.7% 36.5% 91.8% 86.0%
+external/ar-long-tail128/batch_find_all ends10 1896535 1633350 86.1% 0.0% 80.7% 36.7% 91.8% 86.1%
+external/hy-short-rank512n1024/match_ids_into joint9 153127 119644 78.1% 0.0% 78.7% 97.0% 86.5% 93.1%
+external/hy-short-rank512n1024/match_ids_into ends10 153112 119644 78.1% 0.0% 78.7% 97.0% 86.5% 93.3%
+external/fa-long-rank512n1024/find_all_into joint9 1439110 0 0.0% 0.0% 0.0% 0.0% 0.0% 0.0%
+external/fa-long-rank512n1024/find_all_into ends10 1439112 0 0.0% 0.0% 0.0% 0.0% 0.0% 0.0%

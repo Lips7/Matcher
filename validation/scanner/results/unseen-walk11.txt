@@ -1,0 +1,13 @@
+up unseen +8.26% +66.18% external/fa-medium-rank0n192/find
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   -2.47%   -6.18%    2    1
+single family rank0n192           24   96   -1.63%   -5.21%    0    1
+single family rank512n1024        21   84   -3.43%   -7.29%    2    0
+single find                       45   45   +0.36%   +3.94%    0    1
+single find_all_into              45   45   -3.52%  -10.54%    1    0
+single is_match                   45   45   -2.83%   -6.38%    0    0
+single length long                15   60   -1.83%   -6.03%    0    0
+single length medium              15   60   -1.65%   -3.40%    1    1
+single length short               15   60   -3.91%   -9.03%    1    0
+single match_ids_into             45   45   -3.82%  -11.03%    1    0

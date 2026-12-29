@@ -1,0 +1,9 @@
+checked10packed
+Tue Dec 29 20:15:20 UTC 2026
+rustc 1.101.0 (4fe83d837 2026-12-22)
+f67e717012480b407087f2ad8a955c134c0ac4370a7c87b51c9870a47964b8e1  /workspace/scratch/checked10packed-target/release/libmatcher_rs.rlib
+c331ce2d58e51dd31dd92c956498fc88657ac300d5858bb88985bc891d0b9bd1  /workspace/scratch/batchlab/profile-on-checked10packed.json
+b1ebb55c632ac5c08c9486e168dc4aa32d7ef12b7df895ff58b7f109d0f5bac0  tie.rs
+c49855264c98e29a6458ab24a2552fcd938fdd3bfc2ce00914dfddb699d07bb3  run-tie
+72 source-tie cases verified for both position APIs.
+Tue Dec 29 20:16:00 UTC 2026

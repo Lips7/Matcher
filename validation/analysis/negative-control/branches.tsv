@@ -1,0 +1,25 @@
+variant	offset	asm	bytes	firstByte	lastByte	split
+ends10	0x1bc	jne    60d6b7	0f8585000000	0x60d62c	0x60d631	0
+ends10	0x23e	jmp    60d624	e971ffffff	0x60d6ae	0x60d6b2	0
+compact11	0x1bc	jne    60cf57	0f8585000000	0x60cecc	0x60ced1	0
+compact11	0x23e	jmp    60cec4	e971ffffff	0x60cf4e	0x60cf52	0
+recipes11	0x1bc	jne    60e1e7	0f8585000000	0x60e15c	0x60e161	0
+recipes11	0x23e	jmp    60e154	e971ffffff	0x60e1de	0x60e1e2	0
+bounds11	0x1bc	jne    60cf47	0f8585000000	0x60cebc	0x60cec1	1
+bounds11	0x23e	jmp    60ceb4	e971ffffff	0x60cf3e	0x60cf42	1
+mask11	0x1bc	jne    60d387	0f8585000000	0x60d2fc	0x60d301	1
+mask11	0x23e	jmp    60d2f4	e971ffffff	0x60d37e	0x60d382	1
+views11	0x1bc	jne    60d7c7	0f8585000000	0x60d73c	0x60d741	1
+views11	0x23e	jmp    60d734	e971ffffff	0x60d7be	0x60d7c2	1
+combined11	0x1bc	jne    5fbe27	0f8585000000	0x5fbd9c	0x5fbda1	0
+combined11	0x23e	jmp    5fbd94	e971ffffff	0x5fbe1e	0x5fbe22	0
+uniform11	0x1bc	jne    614e77	0f8585000000	0x614dec	0x614df1	0
+uniform11	0x23e	jmp    614de4	e971ffffff	0x614e6e	0x614e72	0
+walk11	0x1bc	jne    608887	0f8585000000	0x6087fc	0x608801	1
+walk11	0x23e	jmp    6087f4	e971ffffff	0x60887e	0x608882	1
+rank11	0x1bc	jne    60d487	0f8585000000	0x60d3fc	0x60d401	1
+rank11	0x23e	jmp    60d3f4	e971ffffff	0x60d47e	0x60d482	1
+labels11	0x1bc	jne    60cc87	0f8585000000	0x60cbfc	0x60cc01	1
+labels11	0x23e	jmp    60cbf4	e971ffffff	0x60cc7e	0x60cc82	1
+stream11	0x1bc	jne    5fbaf7	0f8585000000	0x5fba6c	0x5fba71	0
+stream11	0x23e	jmp    5fba64	e971ffffff	0x5fbaee	0x5fbaf2	0

@@ -1,0 +1,88 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index cbf20e2e..82165247 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -71,6 +71,24 @@ fn scalar_label<const ALIAS: bool>(labels: &[u16], ch: char) -> u16 {
+     }
+ }
+ 
++// A non-ASCII UTF-8 sequence always has a second byte.
++// Fold the first two possible widths into one branchless label lookup.
++// Wider scalars retain their full Unicode labels, including projectors.
++#[inline]
++fn next_label<const ALIAS: bool>(labels: &[u16], remaining: &str) -> (u16, usize) {
++    if let &[first, second, ..] = remaining.as_bytes()
++        && first < 0xe0
++    {
++        let wide = first >> 7;
++        let short = u16::from(first);
++        let pair = (short & 0x1f) << 6 | u16::from(second & 0x3f);
++        let scalar = if wide == 0 { short } else { pair };
++        return (labels[usize::from(scalar)], usize::from(wide) + 1);
++    }
++    let ch = remaining.chars().next().unwrap();
++    (scalar_label::<ALIAS>(labels, ch), ch.len_utf8())
++}
++
+ impl Rows {
+     fn build<const S: bool>(trie: &Trie<S>, stride: usize) -> Option<Box<Self>> {
+         // Reserve the same space as the auxiliary byte DFA. Check the
+@@ -158,12 +176,16 @@ impl Rows {
+         let mut state = 0;
+         // A report needs the byte just past the match. A projection
+         // starts at the scalar itself. Misses require neither offset.
+-        let mut chars = text.chars();
+-        while let Some(ch) = chars.next() {
+-            let label = scalar_label::<ALIAS>(labels, ch);
++        let mut offset = 0;
++        while offset < text.len() {
++            // SAFETY: Starting at zero, each step advances by the
++            // exact UTF-8 width of the current complete scalar.
++            let remaining = unsafe { text.get_unchecked(offset..) };
++            let (label, width) = next_label::<ALIAS>(labels, remaining);
+             if ALIAS && label == PROJECT {
+-                return visit(None, text.len() - chars.as_str().len() - ch.len_utf8());
++                return visit(None, offset);
+             }
++            offset += width;
+             // Column zero is the root in every row. Reset directly
+             // to break the chain of dependent loads at alphabet gaps.
+             if label == 0 {
+@@ -173,7 +195,7 @@ impl Rows {
+             state = self.cells[(state + label as u32) as usize];
+             if (state as i32) < 0 {
+                 let report = &self.reports[!state as usize];
+-                visit(Some(report), text.len() - chars.as_str().len())?;
++                visit(Some(report), offset)?;
+                 state = report.row;
+             }
+         }
+diff --git a/matcher_rs/tests/unit/search/xor.rs b/matcher_rs/tests/unit/search/xor.rs
+index 546cd9d2..34dbcbc8 100644
+--- a/matcher_rs/tests/unit/search/xor.rs
++++ b/matcher_rs/tests/unit/search/xor.rs
+@@ -283,3 +283,24 @@ fn scalar_reports_end_after_the_hit_and_projection_starts_before_the_edit() {
+     assert!(trie.dense.take().is_some());
+     check(&index);
+ }
++
++#[test]
++fn direct_labels_preserve_boundaries_and_projection_for_every_scalar() {
++    let labels: Vec<_> = (0..=u16::MAX).collect();
++    for ch in (0..=0x10ffff).filter_map(char::from_u32) {
++        let mut buf = [0; 8];
++        let len = ch.encode_utf8(&mut buf).len();
++        'ß'.encode_utf8(&mut buf[len..]);
++        let text = std::str::from_utf8(&buf[..len + 2]).unwrap();
++        for s in [&text[..len], text] {
++            assert_eq!(
++                next_label::<false>(&labels, s),
++                (scalar_label::<false>(&labels, ch), len)
++            );
++            assert_eq!(
++                next_label::<true>(&labels, s),
++                (scalar_label::<true>(&labels, ch), len)
++            );
++        }
++    }
++}

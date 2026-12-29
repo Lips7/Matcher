@@ -1,0 +1,10 @@
+name docs raw_at_least_384 projected_at_least_384 scalar_candidates projection_possible
+ru-long-tail128 24 24 24 0 0
+el-long-tail128 24 24 24 0 0
+ko-long-tail512 21 21 21 0 0
+ko-medium-head2048 75 32 32 43 0
+ko-medium-tail512 75 32 32 43 0
+ko-medium-tail2048 75 32 32 43 0
+el-medium-tail2048 75 53 53 22 0
+ru-medium-case512 75 39 39 36 0
+el-medium-case512 75 53 53 22 0

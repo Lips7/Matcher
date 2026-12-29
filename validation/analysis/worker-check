@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;P=$s/ongoing/main;N=$s/ongoing/eleventh;V=$N/package/validation;cd /workspace/Matcher
+mapfile -t names < <(awk '{print $4;print $5}' "$V"/*/results/labels |LC_ALL=C sort -u)
+for name in "${names[@]}";do
+  if [[ $name = on-* && $name != on-ends10 ]];then
+    v=${name#on-};cp "$P/$v.patch" "$V/analysis/"
+    git -C "$P/$v" diff -- matcher_rs/src |cmp - "$P/$v.patch"
+  fi
+done
+python3 -B "$V/workers.py" "$s/batchlab" "${names[@]}" > "$V/workers.tsv.tmp"
+mv "$V/workers.tsv.tmp" "$V/workers.tsv"
+python3 -B "$V/workers.py"

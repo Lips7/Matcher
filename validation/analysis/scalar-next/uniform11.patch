@@ -1,0 +1,129 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index cbf20e2e..fa76a87a 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -39,6 +39,8 @@ pub(crate) struct Trie<const SCALAR: bool> {
+ // accepting transition carries a complemented index into the reports.
+ // Only an inherited output may still have an earlier start in flight.
+ struct Rows {
++    // Zero for a mixed-width alphabet, otherwise its scalar width in bytes.
++    uniform: usize,
+     cells: Vec<u32>,
+     reports: Vec<Report>,
+ }
+@@ -72,7 +74,7 @@ fn scalar_label<const ALIAS: bool>(labels: &[u16], ch: char) -> u16 {
+ }
+ 
+ impl Rows {
+-    fn build<const S: bool>(trie: &Trie<S>, stride: usize) -> Option<Box<Self>> {
++    fn build<const S: bool>(trie: &Trie<S>, stride: usize, uniform: usize) -> Option<Box<Self>> {
+         // Reserve the same space as the auxiliary byte DFA. Check the
+         // actual number of rows before allocating the construction map.
+         let nodes = &trie.nodes;
+@@ -145,7 +147,57 @@ impl Rows {
+                 }
+             }
+         }
+-        Some(Box::new(Self { cells, reports }))
++        Some(Box::new(Self {
++            cells,
++            reports,
++            uniform,
++        }))
++    }
++
++    // Share the hot loop across visitors. In a single-width alphabet
++    // a different UTF-8 width proves a root transition before decoding.
++    // Return the first report and resume at its exact successor row.
++    #[inline(never)]
++    fn uniform_report<const N: usize>(
++        &self,
++        labels: &[u16; 65536],
++        rest: &mut &[u8],
++        mut state: u32,
++    ) -> Option<&Report> {
++        const { assert!(N == 2 || N == 3) };
++        let mut bytes = *rest;
++        while let Some((token, tail)) = bytes.split_first_chunk::<N>() {
++            let lead = token[0];
++            let same = if N == 2 {
++                lead & 0xe0 == 0xc0
++            } else {
++                lead & 0xf0 == 0xe0
++            };
++            if !same {
++                // Each iteration starts on a scalar boundary. ASCII has
++                // no leading ones and every other lead encodes its width.
++                let skip = lead.leading_ones().max(1) as usize;
++                bytes = &bytes[skip..];
++                state = 0;
++                continue;
++            }
++            bytes = tail;
++            let mut key = (u16::from(lead & 31) << 6) | u16::from(token[1] & 63);
++            if N == 3 {
++                key = (key << 6) | u16::from(token[2] & 63);
++            }
++            let label = labels[usize::from(key)];
++            if label == 0 {
++                state = 0;
++                continue;
++            }
++            state = self.cells[(state + u32::from(label)) as usize];
++            if (state as i32) < 0 {
++                *rest = bytes;
++                return Some(&self.reports[!state as usize]);
++            }
++        }
++        None
+     }
+ 
+     #[inline(never)]
+@@ -156,6 +208,23 @@ impl Rows {
+         mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut state = 0;
++        // Aliases can require projection even for supplementary scalars.
++        if !ALIAS && matches!(self.uniform, 2 | 3) {
++            let labels = labels.first_chunk::<65536>().expect("scalar label table");
++            let mut rest = text.as_bytes();
++            loop {
++                let next = if self.uniform == 2 {
++                    self.uniform_report::<2>(labels, &mut rest, state)
++                } else {
++                    self.uniform_report::<3>(labels, &mut rest, state)
++                };
++                let Some(report) = next else {
++                    return ControlFlow::Continue(());
++                };
++                visit(Some(report), text.len() - rest.len())?;
++                state = report.row;
++            }
++        }
+         // A report needs the byte just past the match. A projection
+         // starts at the scalar itself. Misses require neither offset.
+         let mut chars = text.chars();
+@@ -271,10 +340,14 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             }
+         }
+         let initials = alphabet;
++        let mut uniform = Self::symbol(words[0], 0).1;
+         for word in words {
+             let mut i = 0;
+             while i < word.len() {
+                 let (c, end) = Self::symbol(word, i);
++                if end - i != uniform {
++                    uniform = 0;
++                }
+                 let entry = labels.get_mut(c)?;
+                 if *entry == 0 {
+                     alphabet += 1;
+@@ -361,7 +434,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             }
+         }
+         if SCALAR {
+-            trie.dense = Rows::build(&trie, alphabet as usize + 1);
++            trie.dense = Rows::build(&trie, alphabet as usize + 1, uniform);
+         }
+         Some(trie)
+     }

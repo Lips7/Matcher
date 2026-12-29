@@ -1,0 +1,275 @@
+set                 variant   mode     fix APIs    gCPU   gWall    unit   uWall   -   +
+Greek+Rus tail128   stream11  complete   2    4 +28.61% +68.95% +27.83% +69.54%   0   3
+Greek+Rus tail128   stream11  batch      2    8 +18.94% +23.82% +17.81% +26.09%   0   0
+Greek+Rus tail128   stream11  early      2    4  +8.50%  +1.08%  +9.08%  -3.13%   0   1
+Greek+Rus tail128   mask11    complete   2    4 +25.35% +39.21% +23.23% +32.16%   0   3
+Greek+Rus tail128   mask11    batch      2    8 +24.27% +62.74% +23.30% +71.23%   0   3
+Greek+Rus tail128   mask11    early      2    4  +5.67%  +4.55%  +7.70%  +9.08%   0   0
+Greek+Rus tail128   labels11  complete   2    4  -1.24%  +2.61%  -1.17%  +4.29%   0   0
+Greek+Rus tail128   labels11  early      2    4  -2.16%  +1.11%  -1.50%  +7.55%   0   0
+Greek+Rus tail128   bounds11  complete   2    4  +0.26% -10.58%  +0.28% -13.09%   0   0
+Greek+Rus tail128   bounds11  batch      2    8  -2.67%  +5.86%  -2.07%  +5.70%   0   0
+Greek+Rus tail128   bounds11  early      2    4  -3.48%  +1.81%  -3.34%  +6.91%   0   0
+Greek+Rus tail128   views11   complete   2    4  -1.51% -11.02%  -2.18% -12.24%   0   0
+Greek+Rus tail128   views11   batch      2    8  -1.84%  +1.14%  -1.25%  +8.62%   0   0
+Greek+Rus tail128   views11   early      2    4  -5.79% -18.29%  -5.06% -15.01%   0   0
+Greek+Rus head128   stream11  complete   2    4  +1.47%  +4.18%  +0.48%  -1.61%   0   0
+Greek+Rus head128   stream11  batch      2    8  +2.09%  -4.20%  +1.83%  -6.69%   0   0
+Greek+Rus head128   stream11  early      2    4  +4.29% +25.94%  +4.38% +27.02%   0   0
+Greek+Rus head128   mask11    complete   2    4 +11.01% +11.50% +10.85% +11.05%   0   0
+Greek+Rus head128   mask11    batch      2    8  +5.61% +21.45%  +7.02% +21.42%   0   0
+Greek+Rus head128   mask11    early      2    4  +3.06%  -1.72%  +4.01%  -0.16%   0   1
+Greek+Rus head128   labels11  complete   2    4  +0.46%  +9.55%  -0.37% +12.46%   0   0
+Greek+Rus head128   labels11  early      2    4  +0.16%  +5.55%  -2.16%  -5.38%   0   0
+Greek+Rus head128   bounds11  complete   2    4  +0.27%  +4.97%  -0.37%  +2.94%   0   0
+Greek+Rus head128   bounds11  batch      2    8  -2.36%  +4.43%  -2.74% +12.68%   0   0
+Greek+Rus head128   bounds11  early      2    4  +0.56%  -1.37%  +1.71%  -1.51%   0   0
+Greek+Rus head128   views11   complete   2    4  -1.92%  -5.73%  -2.67%  -7.77%   0   0
+Greek+Rus head128   views11   batch      2    8  -2.50%  +1.11%  -2.44%  +4.48%   0   0
+Greek+Rus head128   views11   early      2    4  +0.46%  +5.78%  +1.50%  +5.20%   0   0
+Greek+Rus head512   stream11  complete   2    4  -4.83% -10.57%  -4.82%  -9.48%   0   0
+Greek+Rus head512   stream11  batch      2    8  -7.26% -14.88%  -7.37% -14.38%   1   0
+Greek+Rus head512   stream11  early      2    4  -4.45% -19.03%  +0.81% -10.41%   0   0
+Greek+Rus head512   mask11    complete   2    4  +6.53% +11.54%  +6.38% +11.62%   0   0
+Greek+Rus head512   mask11    batch      2    8  +5.53%  +3.84%  +8.00%  +8.30%   0   0
+Greek+Rus head512   mask11    early      2    4  +2.42% -10.32%  +3.57% -15.63%   0   0
+Greek+Rus head512   labels11  complete   2    4  -0.34%  -6.57%  +0.19%  -6.34%   0   0
+Greek+Rus head512   labels11  early      2    4  +7.97% +63.74%  +0.52% +30.29%   0   1
+Greek+Rus head512   bounds11  complete   2    4  +0.26%  +2.28%  +0.46%  +2.94%   0   0
+Greek+Rus head512   bounds11  batch      2    8  -0.90%  +0.30%  +0.56%  -0.50%   0   0
+Greek+Rus head512   bounds11  early      2    4  -1.76%  +7.79%  -1.28%  +5.17%   0   0
+Greek+Rus head512   views11   complete   2    4  +2.50%  +4.26%  +2.39%  +3.47%   0   0
+Greek+Rus head512   views11   batch      2    8  +2.13%  +2.33%  +2.56%  +0.86%   0   0
+Greek+Rus head512   views11   early      2    4  -3.76%  -5.44%  -5.64%  -5.50%   0   0
+Ko long tail512     stream11  complete   1    2 +27.25% +60.00% +27.15% +56.98%   0   1
+Ko long tail512     stream11  batch      1    4 +16.36% +37.72% +18.64% +49.93%   0   1
+Ko long tail512     stream11  early      1    2  +6.97%  +0.81% +10.36% +10.62%   0   0
+Ko long tail512     mask11    complete   1    2 +33.25% +53.49% +33.49% +52.60%   0   1
+Ko long tail512     mask11    batch      1    4 +18.96% +27.66% +21.38% +34.84%   0   1
+Ko long tail512     mask11    early      1    2 +11.65% +25.47% +19.16% +29.82%   0   1
+Ko long tail512     labels11  complete   1    2  +4.41% +44.77%  +4.13% +42.95%   0   0
+Ko long tail512     labels11  batch      1    4  -1.67% -21.72%  -1.65% -27.98%   0   0
+Ko long tail512     labels11  early      1    2  -4.97% -21.78%  -5.55% -22.68%   0   0
+Ko long tail512     bounds11  complete   1    2  +2.73%  +3.78%  +3.87%  +7.32%   0   0
+Ko long tail512     bounds11  batch      1    4  -3.50%  -0.61%  -3.71%  -0.17%   0   0
+Ko long tail512     bounds11  early      1    2  +0.04%  +2.27%  -0.43%  +3.05%   0   0
+Ko long tail512     views11   complete   1    2  +1.89%  -1.77%  +2.06%  -1.65%   0   0
+Ko long tail512     views11   batch      1    4  -0.40%  -9.56%  -0.90% -11.62%   0   0
+Ko long tail512     views11   early      1    2  -3.44%  +4.40%  -4.24%  +5.78%   0   0
+Ko long tail2048    stream11  complete   1    2  +6.34%  +3.67%  +4.77%  +3.76%   0   0
+Ko long tail2048    stream11  batch      1    4  +2.68%  +2.64%  +3.08%  -4.86%   0   0
+Ko long tail2048    stream11  early      1    2  +7.45% -12.35%  +6.77%  -1.74%   0   0
+Ko long tail2048    mask11    complete   1    2 +20.41% +39.69% +22.46% +46.20%   0   1
+Ko long tail2048    mask11    batch      1    4 +12.34% +12.80% +16.54% +16.84%   0   0
+Ko long tail2048    mask11    early      1    2  +9.60%  -0.08% +18.40%  +9.58%   0   0
+Ko long tail2048    labels11  complete   1    2  -1.18% +11.17%  -0.20% +15.80%   0   0
+Ko long tail2048    labels11  batch      1    4  +0.25% +12.62%  +0.25% +11.55%   0   0
+Ko long tail2048    labels11  early      1    2 +10.83%  +5.01% +14.56%  +9.80%   0   0
+Ko long tail2048    bounds11  complete   1    2  +5.29% +43.71%  +5.55% +68.74%   0   1
+Ko long tail2048    bounds11  batch      1    4  +2.43% -10.62%  +2.64%  -6.85%   0   0
+Ko long tail2048    bounds11  early      1    2  +2.12%  -0.72%  +1.88%  -3.70%   0   0
+Ko long tail2048    views11   complete   1    2  -2.39%  -4.85%  -2.75%  -7.61%   0   0
+Ko long tail2048    views11   batch      1    4  -1.81%  -6.30%  -1.72%  -6.99%   0   0
+Ko long tail2048    views11   early      1    2  +7.15% +13.59%  +6.70% +12.57%   0   0
+Ko long head2048    stream11  complete   1    2  -2.08%  +1.82%  -2.08%  +6.75%   0   0
+Ko long head2048    stream11  batch      1    4  -1.54%  -1.04%  -3.86% -10.22%   0   0
+Ko long head2048    stream11  early      1    2  -2.60% -27.15%  -3.76% -39.27%   0   0
+Ko long head2048    mask11    complete   1    2  +6.03% +33.41%  +6.00% +33.34%   0   0
+Ko long head2048    mask11    batch      1    4  +0.89%  -3.89%  +2.82% -10.76%   0   0
+Ko long head2048    mask11    early      1    2  +3.57%  +2.72%  +6.08%  +6.61%   0   0
+Ko long head2048    labels11  complete   1    2  -0.43%  -1.16%  +0.09%  +2.15%   0   0
+Ko long head2048    labels11  batch      1    4  -0.59% +20.94%  -3.91% -11.04%   0   0
+Ko long head2048    labels11  early      1    2  +2.45% +36.35%  +2.50% +29.17%   0   0
+Ko long head2048    bounds11  complete   1    2  +1.10%  -0.18%  +1.15%  -0.22%   0   0
+Ko long head2048    bounds11  batch      1    4  +0.62%  +0.30%  +0.48%  +1.50%   0   0
+Ko long head2048    bounds11  early      1    2  +2.69% +21.67%  +4.67% +25.76%   0   0
+Ko long head2048    views11   complete   1    2  +0.94% +15.01%  +1.42% +15.81%   0   0
+Ko long head2048    views11   batch      1    4  -0.10% +21.37%  +1.24% +30.11%   0   0
+Ko long head2048    views11   early      1    2  -0.62%  +2.04%  -0.55% -10.21%   0   0
+Greek long tail2048 stream11  complete   1    2  +0.86%  -7.42%  +1.08%  -8.54%   0   0
+Greek long tail2048 stream11  batch      1    4  -1.16%  -1.06%  -0.50%  +6.83%   0   0
+Greek long tail2048 stream11  early      1    2  +2.69% +18.22%  +2.18% +22.97%   0   0
+Greek long tail2048 mask11    complete   1    2  +8.33% +15.67%  +9.07% +17.31%   0   0
+Greek long tail2048 mask11    batch      1    4  +9.59% +16.34% +11.29% +15.95%   0   1
+Greek long tail2048 mask11    early      1    2 -14.26% -23.97% -10.54% -22.22%   0   0
+Greek long tail2048 labels11  complete   1    2  +0.03%  +6.66%  -0.07%  +6.69%   0   0
+Greek long tail2048 labels11  early      1    2 +11.62%  -1.88% +23.54%  +8.93%   0   0
+Greek long tail2048 bounds11  complete   1    2  -4.88%  +2.94%  -4.94%  +3.36%   0   0
+Greek long tail2048 bounds11  batch      1    4  -1.85%  -1.49%  -3.34%  -4.35%   0   0
+Greek long tail2048 bounds11  early      1    2  -0.60%  +0.28%  -1.19%  -0.79%   0   0
+Greek long tail2048 views11   complete   1    2  +0.41%  -1.63%  +0.39%  -1.66%   0   0
+Greek long tail2048 views11   batch      1    4  +2.58%  +0.98%  +2.39%  +1.87%   0   0
+Greek long tail2048 views11   early      1    2  -1.76% +15.31%  -3.97% +16.07%   0   0
+JNI+PyO3 mix128     stream11  complete   2    4  +0.35%  +7.90%  +2.99% +19.68%   0   1
+JNI+PyO3 mix128     stream11  batch      2    8  -1.80%  -6.00%  -2.24% -12.37%   0   0
+JNI+PyO3 mix128     stream11  early      2    4  -2.74%  +6.57%  -4.18% +26.48%   0   0
+JNI+PyO3 mix128     mask11    complete   2    4  +8.12%  +2.81%  +8.07%  +4.57%   0   0
+JNI+PyO3 mix128     mask11    batch      2    8  +5.37%  +4.09%  +8.37%  +5.80%   0   0
+JNI+PyO3 mix128     mask11    early      2    4  +3.76%  +9.99%  +5.38%  +9.68%   0   0
+JNI+PyO3 mix128     labels11  complete   2    4  +1.74%  -4.05%  +1.61%  +8.06%   0   0
+JNI+PyO3 mix128     labels11  batch      2    8  +1.53% +15.67%  +0.25%  +6.26%   0   1
+JNI+PyO3 mix128     labels11  early      2    4  +2.09%  +3.65%  +4.90%  +4.04%   0   0
+JNI+PyO3 mix128     bounds11  complete   2    4  -3.76%  -5.53%  -3.47%  -5.11%   0   0
+JNI+PyO3 mix128     bounds11  batch      2    8  +2.76%  +1.20%  +3.36%  +4.49%   0   0
+JNI+PyO3 mix128     bounds11  early      2    4  +2.28%  -3.90%  +5.78%  +0.95%   0   0
+JNI+PyO3 mix128     views11   complete   2    4 -11.93% -19.10% -16.83% -20.65%   2   0
+JNI+PyO3 mix128     views11   batch      2    8  -7.63% -17.28% -16.70% -26.45%   2   0
+JNI+PyO3 mix128     views11   early      2    4  +0.04%  +4.23%  +2.60%  +4.60%   0   0
+natural other       stream11  complete  90  180  -1.60%  -0.69%  -0.70%  +1.12%   1   3
+natural other       stream11  batch     90  360  -0.96%  -3.12%  -1.18%  -4.58%   5   0
+natural other       stream11  early     90  180  -0.93%  +1.77%  +0.67%  +2.13%   0   1
+natural other       mask11    complete  90  180  +0.87%  +2.37%  +4.57% +11.47%   0   4
+natural other       mask11    batch     90  360  +1.06%  +1.37%  +2.56%  +0.68%   0   7
+natural other       mask11    early     90  180  +0.89%  +1.29%  +1.32%  +1.15%   0   2
+natural other       labels11  complete  90  180 +22.83% +49.91% +13.14% +29.62%   0  65
+natural other       labels11  early     90  180 +21.22% +42.64% +19.50% +38.55%   0  65
+natural other       bounds11  complete  90  180  +0.59%  +0.84%  -1.88%  -2.02%   3   3
+natural other       bounds11  batch     90  360  +0.41%  +1.87%  -0.55%  +7.19%   0   6
+natural other       bounds11  early     90  180  +0.06%  -0.26%  -0.61%  -0.95%   3   5
+natural other       views11   complete  90  180  -0.20%  -1.11%  -0.30%  +0.16%   0   0
+natural other       views11   batch     90  360  +0.14%  +1.08%  +0.26%  -1.45%   0   0
+natural other       views11   early     90  180  -0.04%  +0.96%  -0.54%  +0.82%   0   1
+natural CJK         stream11  complete  54  108  +1.62%  +2.52%  +1.64%  +8.57%   1   2
+natural CJK         stream11  batch     54  216  +1.07%  +2.68%  +1.11%  +5.19%   0   1
+natural CJK         stream11  early     54  108  +1.55%  -2.43%  +2.15%  -8.42%   1   1
+natural CJK         mask11    complete  54  108  +4.70%  +6.45%  +5.29% +15.65%   0   4
+natural CJK         mask11    batch     54  216  +4.49%  +5.69%  +5.34%  +4.22%   0   4
+natural CJK         mask11    early     54  108  +4.55%  +3.67%  +7.66%  +7.92%   0   1
+natural CJK         labels11  complete  54  108  +4.63% +13.36%  +2.01%  +9.97%   0   4
+natural CJK         labels11  batch     54  216  +4.27%  +7.94%  +2.48%  -1.42%   0   9
+natural CJK         labels11  early     54  108  +4.43%  +7.06%  +6.26%  +8.26%   1   2
+natural CJK         bounds11  complete  54  108  +2.96%  +2.54%  +0.49%  -1.24%   0   1
+natural CJK         bounds11  batch     54  216  +2.87%  +3.49%  +2.56%  +0.79%   0   0
+natural CJK         bounds11  early     54  108  +2.58%  +4.87%  +2.90%  +5.07%   0   1
+natural CJK         views11   complete  54  108  +2.83%  +4.86%  +1.21%  +3.37%   0   1
+natural CJK         views11   batch     54  216  +3.77%  +4.76%  +3.22%  +6.95%   0   4
+natural CJK         views11   early     54  108  +3.55%  +8.22%  +4.76% +12.82%   1   5
+CJK nonDFA          stream11  complete  45   90  +0.80%  +1.95%  +0.80%  +6.59%   0   0
+CJK nonDFA          stream11  batch     45  180  +0.66%  +1.75%  +0.76%  +6.18%   0   0
+CJK nonDFA          stream11  early     45   90  +1.50%  -0.75%  +1.16%  -8.91%   1   1
+CJK nonDFA          mask11    complete  45   90  +3.50%  +4.74%  +2.30%  +7.39%   0   2
+CJK nonDFA          mask11    batch     45  180  +4.14%  +5.78%  +4.00%  +4.86%   0   3
+CJK nonDFA          mask11    early     45   90  +4.08%  +3.64%  +5.18%  +5.80%   0   0
+CJK nonDFA          labels11  complete  45   90  +3.97% +11.57%  +2.44%  +9.68%   0   2
+CJK nonDFA          labels11  batch     45  180  +3.65%  +5.82%  +3.90%  +0.49%   0   5
+CJK nonDFA          labels11  early     45   90  +3.90%  +6.04%  +6.13%  +9.91%   1   2
+CJK nonDFA          bounds11  complete  45   90  +3.43%  +2.84%  -0.09%  -7.01%   0   0
+CJK nonDFA          bounds11  batch     45  180  +3.88%  +4.80%  +3.50%  +1.78%   0   0
+CJK nonDFA          bounds11  early     45   90  +3.28%  +5.38%  +3.49%  +6.31%   0   1
+CJK nonDFA          views11   complete  45   90  +3.55%  +6.13%  +1.67%  +2.37%   0   1
+CJK nonDFA          views11   batch     45  180  +4.46%  +6.11%  +4.34%  +5.19%   0   4
+CJK nonDFA          views11   early     45   90  +4.09%  +8.87%  +5.83% +15.22%   1   5
+held quads          stream11  complete  18   36  +0.43%  +1.47%  -3.02%  -7.32%   0   0
+held quads          stream11  batch     18   72  -0.05%  +1.31%  -0.83%  -2.59%   1   0
+held quads          stream11  early     18   36  -0.73%  -4.97%  -0.41%  -7.87%   0   0
+held quads          mask11    complete  18   36  -0.20%  +0.04%  +3.46%  +1.33%   0   0
+held quads          mask11    batch     18   72  -0.65%  -2.45%  +1.22%  +0.66%   0   0
+held quads          mask11    early     18   36  +0.39%  +1.72%  +2.54%  +6.73%   0   0
+held quads          labels11  complete  18   36  -0.65%  +0.70%  -0.38% -13.86%   0   0
+held quads          labels11  batch     18   72  +0.92%  -0.66%  +2.49%  +9.69%   0   0
+held quads          labels11  early     18   36  -0.72%  -4.40%  -3.32%  -7.05%   0   0
+held quads          bounds11  complete  18   36  +1.87%  +2.81%  +1.90%  +2.37%   0   0
+held quads          bounds11  batch     18   72  +0.57%  +0.44%  +0.65%  -0.68%   0   1
+held quads          bounds11  early     18   36  +1.06%  -1.08%  +4.67%  +0.34%   0   0
+held quads          views11   complete  18   36  -5.13%  -7.79% -11.34% -15.55%   3   0
+held quads          views11   batch     18   72  -2.80%  -0.32%  -8.65% -12.57%   6   0
+held quads          views11   early     18   36  -2.24%  +0.98%  +3.23% +13.63%   2   0
+held control        stream11  complete   5   10  +2.53%  -9.98%  +5.63%  -9.17%   0   0
+held control        stream11  batch      5   20  +1.22%  -2.74%  +7.62%  +7.48%   0   0
+held control        stream11  early      5   10  -0.40%  -6.94%  +4.54% +12.17%   0   0
+held control        mask11    complete   5   10 +13.50% +27.09% +27.40% +56.49%   0   4
+held control        mask11    batch      5   20  +7.05%  +5.80% +25.73% +13.02%   0   2
+held control        mask11    early      5   10  +5.12%  +6.73% +24.83% +13.64%   0   0
+held control        labels11  complete   5   10  +2.14% +16.80%  +3.60% +55.35%   0   0
+held control        labels11  batch      5   20  +0.71%  -4.62%  +1.96%  -1.02%   0   0
+held control        labels11  early      5   10  +1.30%  -1.04%  -3.07% -14.73%   0   0
+held control        bounds11  complete   5   10  +2.92% +14.30%  +0.95%  +0.99%   0   1
+held control        bounds11  batch      5   20  +1.23%  -0.10%  +2.68%  +5.30%   0   0
+held control        bounds11  early      5   10  +1.31%  +0.91%  +2.25%  +5.95%   0   0
+held control        views11   complete   5   10  -5.41%  +1.07% -11.31%  -6.41%   2   0
+held control        views11   batch      5   20  -3.22%  -5.40%  -9.81% -12.55%   1   0
+held control        views11   early      5   10  -3.17%  -5.00%  -0.85%  -7.61%   1   0
+case variety        stream11  complete  62  124 -15.10% -22.44% -16.87% -28.43%  34   1
+case variety        stream11  batch     62  248  -7.48% -12.55% -14.54% -24.31%  33   1
+case variety        stream11  early     62  124  -4.16%  -3.29%  -7.61% -13.59%   4   0
+case variety        mask11    complete  62  124  +2.94%  +3.38%  +1.43%  +2.56%   0   5
+case variety        mask11    batch     62  248  +1.94%  +2.16%  +1.13%  +1.72%   1   2
+case variety        mask11    early     62  124  +2.02%  +4.46%  +3.88% +10.98%   0   1
+case variety        labels11  complete  62  124  +0.18%  +1.85%  +0.57%  +2.22%   0   0
+case variety        labels11  batch     62  248  +0.66%  +2.71%  +2.05%  +4.63%   2   3
+case variety        labels11  early     62  124  +0.58%  -0.06%  +1.98%  +4.21%   0   0
+case variety        bounds11  complete  62  124  +0.65%  +1.62%  +2.48%  +4.88%   0   1
+case variety        bounds11  batch     62  248  -0.00%  -0.19%  +0.77%  +2.24%   0   0
+case variety        bounds11  early     62  124  +0.24%  -0.84%  +1.83%  +3.46%   0   0
+case variety        views11   complete  62  124  -8.33% -10.08% -10.35% -13.08%  14   0
+case variety        views11   batch     62  248  -5.31%  -7.21%  -9.55% -12.57%  15   0
+case variety        views11   early     62  124  -2.53%  -4.19%  -3.60%  -6.45%   3   0
+Long localized      stream11  complete   6   12 +20.85% +44.50% +19.09% +39.16%   0   2
+Long localized      stream11  early      6   12  +8.49% +20.34% +12.65% +26.87%   0   0
+Long localized      mask11    complete   6   12 +31.95% +69.72% +29.97% +79.43%   0   4
+Long localized      mask11    early      6   12 +11.94% +12.33% +20.17% +25.55%   0   0
+Long localized      bounds11  complete   6   12  +3.79%  +4.44%  +4.55%  +3.51%   0   0
+Long localized      bounds11  early      6   12  -2.49% -14.28%  +0.18%  -7.61%   0   0
+Long localized      views11   complete   6   12 -25.20% -39.38% -34.14% -54.52%   4   0
+Long localized      views11   early      6   12 -16.90% -19.27% -28.01% -25.65%   3   0
+Long exceptions     stream11  complete   6   12 +11.73% +31.16%  +9.86% +32.54%   0   1
+Long exceptions     stream11  early      6   12 +12.91%  +4.81% +10.65%  +2.08%   0   0
+Long exceptions     mask11    complete   6   12 +22.95% +45.40% +19.95% +25.42%   0   4
+Long exceptions     mask11    early      6   12 +24.36% +53.69% +20.20% +26.54%   0   3
+Long exceptions     bounds11  complete   6   12  +3.16%  +4.42%  +3.94% +10.31%   0   0
+Long exceptions     bounds11  early      6   12  +3.82%  +3.38%  +4.51%  +1.12%   0   0
+Long exceptions     views11   complete   6   12 -22.80% -38.38% -31.37% -56.01%   2   0
+Long exceptions     views11   early      6   12 -18.86% -32.10% -23.88% -45.43%   2   0
+Long choices        stream11  complete   6   12  +3.48% +11.12%  +1.51%  +8.59%   0   0
+Long choices        stream11  early      6   12  +1.91%  -3.21%  +2.34%  +0.55%   0   0
+Long choices        mask11    complete   6   12 +18.01% +28.29% +15.79% +28.77%   0   1
+Long choices        mask11    early      6   12  +9.81% +10.41% +17.59% +35.22%   0   1
+Long choices        bounds11  complete   6   12  +3.28% +12.91%  +3.32% +11.19%   0   0
+Long choices        bounds11  early      6   12  +2.65%  -2.96%  +4.18% +13.41%   0   0
+Long choices        views11   complete   6   12 -18.26% -21.37% -22.26% -33.44%   2   0
+Long choices        views11   early      6   12 -11.31% -21.49% -20.70% -42.34%   2   0
+Long case24         stream11  complete  11   22 -11.95% -19.91% -12.73% -23.49%   4   1
+Long case24         stream11  batch     11   44  -4.96%  -7.05%  -9.35% -16.34%   5   0
+Long case24         stream11  early     11   22  -0.11%  -2.47%  -0.17% -13.79%   0   0
+Long case24         mask11    complete  11   22 +11.94% +17.52% +11.17% +18.20%   0   2
+Long case24         mask11    batch     11   44 +10.12% +14.24% +11.93% +15.47%   0   1
+Long case24         mask11    early     11   22  +4.13%  +7.47% +10.36% +19.03%   0   0
+Long case24         labels11  complete  11   22  +2.34%  +2.69%  +2.65%  -1.68%   0   0
+Long case24         labels11  batch     11   44  +1.31%  -1.11%  +1.71%  -2.53%   0   1
+Long case24         labels11  early     11   22  +2.88%  +0.65%  +5.23%  +7.84%   0   0
+Long case24         bounds11  complete  11   22  +1.25%  +0.67%  +1.72%  +0.93%   0   0
+Long case24         bounds11  batch     11   44  +1.41%  +0.16%  +1.48%  -0.10%   0   0
+Long case24         bounds11  early     11   22  +1.47%  +3.68%  +6.01% +11.47%   0   0
+Long case24         views11   complete  11   22 -18.83% -22.74% -19.47% -25.15%   8   0
+Long case24         views11   batch     11   44 -12.25% -17.21% -18.94% -31.06%  11   0
+Long case24         views11   early     11   22  -4.63%  -8.72%  -7.00% -13.88%   1   0
+Long case128        stream11  complete  11   22 -18.30% -31.73% -18.73% -34.10%  11   0
+Long case128        stream11  batch     11   44  -9.68% -17.20% -16.51% -25.66%   9   0
+Long case128        stream11  early     11   22  -3.19%  -1.34%  -4.51%  -5.25%   0   0
+Long case128        mask11    complete  11   22  +1.25%  -1.24%  +0.57%  -2.50%   0   0
+Long case128        mask11    batch     11   44  +2.59%  +4.16%  +0.95%  +4.53%   0   0
+Long case128        mask11    early     11   22  +3.45%  +3.51%  +5.04%  +4.18%   0   0
+Long case128        labels11  complete  11   22  +1.31%  +5.56%  +1.34%  +9.16%   0   0
+Long case128        labels11  batch     11   44  +1.30% +13.66%  +2.60% +11.29%   0   1
+Long case128        labels11  early     11   22  +1.82%  +2.79%  +3.03%  +5.88%   0   0
+Long case128        bounds11  complete  11   22  +2.05%  +5.75%  +2.62%  +8.07%   0   0
+Long case128        bounds11  batch     11   44  +0.42%  +0.58%  +0.58%  +7.08%   0   0
+Long case128        bounds11  early     11   22  -0.61%  -5.00%  +0.54%  -2.67%   0   0
+Long case128        views11   complete  11   22 -10.04% -12.36% -11.36% -14.98%   3   0
+Long case128        views11   batch     11   44  -6.72%  -9.16% -11.17% -14.30%   3   0
+Long case128        views11   early     11   22  -1.62%  -0.95%  -2.56%  +2.03%   0   0
+Long case512        stream11  complete  11   22 -17.06% -24.93% -17.33% -27.66%   8   0
+Long case512        stream11  batch     11   44  -9.58% -16.06% -16.54% -27.66%  11   0
+Long case512        stream11  early     11   22  -2.10%  -2.06%  -4.55% -16.50%   0   0
+Long case512        mask11    complete  11   22  -1.03%  +0.78%  -0.98%  +1.33%   0   1
+Long case512        mask11    batch     11   44  -0.34%  -2.00%  -2.02%  -4.30%   0   0
+Long case512        mask11    early     11   22  +1.65%  -0.84%  +6.23% +23.08%   0   1
+Long case512        labels11  complete  11   22  -0.31%  -1.07%  -0.27%  +0.81%   0   0
+Long case512        labels11  batch     11   44  +0.06%  -0.44%  +2.44%  +4.27%   1   0
+Long case512        labels11  early     11   22  -0.60%  -3.58%  +0.85%  +0.74%   0   0
+Long case512        bounds11  complete  11   22  +2.28%  +2.32%  +3.29%  +4.95%   0   1
+Long case512        bounds11  batch     11   44  +0.44%  +0.93%  +1.21%  +1.34%   0   0
+Long case512        bounds11  early     11   22  +0.88%  -5.22%  +3.51%  +5.69%   0   0
+Long case512        views11   complete  11   22  -7.38%  -8.09%  -8.11%  -9.25%   3   0
+Long case512        views11   batch     11   44  -4.50%  -3.17%  -7.37%  -6.18%   0   0
+Long case512        views11   early     11   22  -1.97%  +0.44%  -3.23%  -2.85%   0   0

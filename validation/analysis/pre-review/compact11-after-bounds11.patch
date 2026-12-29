@@ -1,0 +1,75 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -1082,9 +1082,9 @@
+         }
+     }
+ 
+-    // Each joined fact has one scope. Keep partial counts alongside
+-    // their anchors, and publish the end only on the threshold hit.
+-    // Later alternatives may still improve the first interval.
++    // Each joined fact has one scope. Until the threshold, every end
++    // is bounded by the eventual completion. Only the earliest start
++    // matters, so the second anchor coordinate can hold the count.
+     #[inline]
+     fn record_joined(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+         let bound = self.ranges.entry_or_default(segment.fact);
+@@ -1095,12 +1095,15 @@
+             bound.add((source.start, source.end), source.end);
+             return first;
+         }
+-        bound.anchor = bound.anchor.min((source.start, source.end));
+         if bound.end != usize::MAX {
++            // A later alternative can still start earlier.
++            bound.anchor = bound.anchor.min((source.start, source.end));
+             return false;
+         }
+-        bound.count += 1;
+-        if bound.count == segment.threshold {
++        bound.anchor.0 = bound.anchor.0.min(source.start);
++        bound.anchor.1 += 1;
++        if bound.anchor.1 == segment.threshold as usize {
++            bound.anchor.1 = source.end;
+             bound.end = source.end;
+             return true;
+         }
+@@ -1136,7 +1139,7 @@
+ // The earliest complete interval and earliest completion can belong to
+ // different views. Only the former may supply a conjunction's start.
+ pub(super) struct Bounds {
+-    count: u32,
++    // While end is unset, a counted joined proof holds (start, count).
+     anchor: (usize, usize),
+     end: usize,
+ }
+@@ -1144,8 +1147,7 @@
+ impl Default for Bounds {
+     fn default() -> Self {
+         Self {
+-            count: 0,
+-            anchor: (usize::MAX, usize::MAX),
++            anchor: (usize::MAX, 0),
+             end: usize::MAX,
+         }
+     }
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1022,6 +1022,8 @@
+                     "s|ss{3}",
+                     "aa{2,}&end{2,}~cat{2,}",
+                     "end~aa{3,}",
++                    "pie|applepiepiex{2,}&p",
++                    "i|ffix{2,}",
+                 ]
+                 .into_iter()
+                 .enumerate()
+@@ -1060,6 +1062,8 @@
+                 ("aaa ß", "end END"),
+                 // Two short hits precede an alternative with an earlier start.
+                 ("applepiepiex", "pie"),
++                ("ﬃx", ""),
++                ("ﬃx", "ffix"),
+                 // One expansion yields two equal source endpoints and a suffix.
+                 ("ß", ""),
+                 ("ß", "s"),

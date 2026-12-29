@@ -1,0 +1,241 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index a1675252..adeeecc0 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -27,6 +27,12 @@ pub(crate) struct BlockHit {
+     pub(crate) next: usize,
+ }
+ 
++impl BlockHit {
++    pub(crate) fn required(self) -> u64 {
++        self.bits & 0x7777_7777_7777_7777
++    }
++}
++
+ pub(super) struct Layout {
+     scopes: Vec<(Transform, Option<Transform>)>,
+     count: usize,
+@@ -207,6 +213,32 @@ impl Facts {
+                 hits[fact].bits |= 1u64 << (base + lane);
+             }
+         }
++        // A real positive lane belongs to exactly one fact. Put a word
++        // containing one at the head when possible so the position scan
++        // can use it to validate the fact's source range. A head with
++        // only veto bits then requires no range. Keep chain links intact.
++        for fact in 0..self.heads.len() {
++            let head = hits[fact];
++            if head.required() != 0 {
++                continue;
++            }
++            let mut at = head.next;
++            while at != usize::MAX {
++                let other = hits[at];
++                if other.required() != 0 {
++                    hits[fact] = BlockHit {
++                        next: head.next,
++                        ..other
++                    };
++                    hits[at] = BlockHit {
++                        next: other.next,
++                        ..head
++                    };
++                    break;
++                }
++                at = other.next;
++            }
++        }
+         hits.shrink_to_fit();
+         self.masks = Some(Box::new(RuleBlocks { initial, hits }));
+     }
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..b14ab50f 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -241,7 +241,9 @@ impl Compiled {
+                 {
+                     continue;
+                 }
+-                if positions {
++                if matches!(goal, Goal::MaskedPositions) {
++                    scratch.masked_position(self, target, &span);
++                } else if positions {
+                     scratch
+                         .ranges
+                         .entry_or_default(target.fact)
+@@ -319,7 +321,9 @@ impl Compiled {
+                 {
+                     continue;
+                 }
+-                if positions {
++                if matches!(goal, Goal::MaskedPositions) {
++                    scratch.masked_position(self, target, &span);
++                } else if positions {
+                     scratch.record_position(target, &span);
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+@@ -341,7 +345,7 @@ impl Compiled {
+         goal: Goal,
+     ) -> ControlFlow<usize, bool> {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+-        let positions = matches!(goal, Goal::First | Goal::Positions);
++        let positions = matches!(goal, Goal::First | Goal::Positions | Goal::MaskedPositions);
+         let witness = !RETIRE && matches!(goal, Goal::Witness);
+         // Grow witness windows until a positive rule settles. A possible
+         // veto still requires evidence from the entire document.
+@@ -476,10 +480,12 @@ impl Compiled {
+                     // on the hit that records its required end. A different
+                     // alternative can still improve the first interval.
+                     if positions {
+-                        let crossed = scratch.record_position(
+-                            target,
+-                            &(source.start + source_base..source.end + source_base),
+-                        );
++                        let range = source.start + source_base..source.end + source_base;
++                        let crossed = if matches!(goal, Goal::MaskedPositions) {
++                            scratch.masked_position(self, target, &range)
++                        } else {
++                            scratch.record_position(target, &range)
++                        };
+                         complete &= target.threshold == 1 || crossed;
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+@@ -769,6 +775,37 @@ impl Compiled {
+         scratch: &mut Scratch,
+         mut emit: impl FnMut(Match),
+     ) {
++        // Only a complete joined scan can use one mask per document.
++        // The original source bounds all coordinates, even on an expanded view.
++        if ALL
++            && text.len() <= u32::MAX as usize
++            && let Some(masks) = &self.facts.masks
++        {
++            scratch.ids.begin_masks(masks.initial.len());
++            let result = self.joined_proofs(text, scratch, Goal::MaskedPositions);
++            debug_assert!(matches!(result, ControlFlow::Continue(true)));
++            let rules = self.general_rules();
++            for id in scratch.ids.masked_indices(&masks.initial) {
++                let rule = &rules[id];
++                let positive = &self.facts.conditions(rules, id)[..rule.positive];
++                // Every positive bit is set. Its source proof was written
++                // this scan, including when its fact also acts as a veto.
++                let first = scratch.proofs[positive[0]];
++                let mut anchor = first.anchor;
++                let mut end = first.end;
++                for &fact in &positive[1..] {
++                    let proof = scratch.proofs[fact];
++                    anchor = anchor.min(proof.anchor);
++                    end = end.max(proof.end);
++                }
++                emit(Match {
++                    id: rule.id(),
++                    start: anchor.0 as usize,
++                    end: anchor.1.max(end) as usize,
++                });
++            }
++            return;
++        }
+         // Joined and raw scans have no competing views. Keep the shared
+         // projection setup and its buffers in the multi-view path.
+         scratch.ranges.clear();
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..6b00f537 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -2,7 +2,7 @@ use std::ops::{ControlFlow, Range};
+ 
+ use super::position::{Bounds, SegmentPosition};
+ use crate::{
+-    compiler::{Compiled, Group, LocalRuleIndex},
++    compiler::{Compiled, Evidence, Group, LocalRuleIndex},
+     views::{CACHE_BYTES, ProjectionBuffer},
+ };
+ 
+@@ -240,6 +240,15 @@ impl Gaps {
+     }
+ }
+ 
++// Only joined scans on sources fitting in u32 use these coordinates.
++// The anchor can end after the earliest threshold witness, including
++// when a later alternative maps to the same start through an expansion.
++#[derive(Default, Clone, Copy)]
++pub(super) struct SourceProof {
++    pub(super) anchor: (u32, u32),
++    pub(super) end: u32,
++}
++
+ #[derive(Default)]
+ pub(crate) struct Scratch {
+     pub(super) projection: ProjectionBuffer,
+@@ -251,6 +260,7 @@ pub(crate) struct Scratch {
+     pub(super) patterns: Bitmap,
+     pub(super) positions: Slots<SegmentPosition>,
+     pub(super) ranges: Slots<Bounds>,
++    pub(super) proofs: Vec<SourceProof>,
+     routes: Vec<Count>,
+ }
+ 
+@@ -292,6 +302,51 @@ impl Scratch {
+         self.segments[fact].increment_until(self.view_epoch, threshold)
+     }
+ 
++    #[inline]
++    pub(super) fn masked_position(
++        &mut self,
++        compiled: &Compiled,
++        target: &Evidence,
++        source: &Range<usize>,
++    ) -> bool {
++        let fact = target.fact;
++        let head = compiled.facts.masks.as_ref().unwrap().hits[fact];
++        let required = head.required();
++        let (first, crossed) = if target.threshold == 1 {
++            let first = self.ids.words[head.word] & required == 0;
++            (first, first)
++        } else {
++            // Partial counts are local to this joined scan. They must
++            // not publish a positive or a veto before the threshold.
++            let crossed = self.count(fact, target.threshold);
++            (self.segments[fact].value == 1, crossed)
++        };
++        if crossed {
++            self.ids.mask_fact(compiled, fact);
++        }
++        if required != 0 {
++            let interval = (source.start as u32, source.end as u32);
++            if self.proofs.len() <= fact {
++                self.proofs.resize(fact + 1, SourceProof::default());
++            }
++            let proof = &mut self.proofs[fact];
++            if first {
++                *proof = SourceProof {
++                    anchor: interval,
++                    end: interval.1,
++                };
++            } else {
++                proof.anchor = proof.anchor.min(interval);
++                if target.threshold == 1 {
++                    proof.end = proof.end.min(interval.1);
++                } else if crossed {
++                    proof.end = interval.1;
++                }
++            }
++        }
++        crossed
++    }
++
+     // Every unguarded subscriber has received enough occurrences of this
+     // pattern once the largest threshold in its posting list is reached.
+     #[inline]
+diff --git a/matcher_rs/src/query/stream.rs b/matcher_rs/src/query/stream.rs
+index 26b44679..3242ff23 100644
+--- a/matcher_rs/src/query/stream.rs
++++ b/matcher_rs/src/query/stream.rs
+@@ -22,6 +22,7 @@ pub(crate) enum Goal {
+     // Distinct from Ids. A witness with pending vetoes also needs a
+     // complete scan, but still reads the ordinary nomination list.
+     MaskedIds,
++    MaskedPositions,
+     First,
+     Positions,
+ }

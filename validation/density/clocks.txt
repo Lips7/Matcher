@@ -1,0 +1,7 @@
+comparison left-p50 left-p90 right-p50 right-p90 disagreement-p90
+vocab-de-aa 1.4285 2.7649 1.3767 2.5808 1.5773
+vocab-de-adaptive11 1.3844 2.6024 1.7697 3.0238 1.7514
+vocab-es-aa 1.4869 2.4871 1.3994 2.2444 1.6207
+vocab-es-adaptive11 1.4188 2.7127 1.7552 4.0916 2.4369
+vocab-fr-aa 1.4975 2.5278 1.5834 2.5644 1.6225
+vocab-fr-adaptive11 1.3600 2.2643 1.7713 3.6741 1.9776

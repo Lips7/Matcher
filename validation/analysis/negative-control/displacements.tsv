@@ -1,0 +1,3 @@
+symbol	ins10	ins11	type	target10	target11
+matcher_rs::views::mapping::changed_suffix	0x60d4c1	0x60d5d1	rip	0x220a3	0x220a3
+matcher_rs::views::mapping::changed_suffix	0x60d616	0x60d726	rip	0x220a3	0x220a3

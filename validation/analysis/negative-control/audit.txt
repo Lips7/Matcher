@@ -1,0 +1,5 @@
+external/ja-long-head128/find 15 c32559f3849267ba 892124.35 892125.65 hot 98.27%
+external/ja-long-tail128/is_match 15 9bfb9a1d9e37872f 1228389.3 1228391.25 hot 97.99%
+external/ja-long-tail128/match_ids_into 15 9bfb9a1d9e37872f 1180818.3 1180817.0 hot 98.70%
+external/zh-short-tail128/is_match 127 ab0985c120e02777 256488.05 256491.3 hot 98.93%
+scalar mask 0x220a3 2228224 cf7d4127d6a52ece17579e353534bb215cd8c325b5ec8611d82d2ff4fb0aa42b

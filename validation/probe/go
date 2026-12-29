@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/probe
+id=$1
+case $id in
+0) first='novel-s natural-cjk';second='language-b';hold=held-git;;
+1) first='novel-hold-s';second='natural-cjk-batch';hold=held-gtk;;
+2) first='novel-b language-s';second='unseen unseen-batch';hold=held-vim;;
+3) first='natural-other';second='rules-eval';hold=held-pyo;;
+4) first='novel-hold-b';second='natural-other-batch';hold=held-jni;;
+esac
+export MS=3 PAIRS=2 BLOCKS=4
+until test -f "../../tenth/cumulative/cum-$id.done";do sleep 10;done
+for v in views11 bounds11 mask11;do
+ ./measure "$id" "$v" $first $hold
+ touch "first-$v-$id.done"
+done
+for v in views11 bounds11 mask11;do
+ ./measure "$id" "$v" $second
+ touch "all-$v-$id.done"
+done

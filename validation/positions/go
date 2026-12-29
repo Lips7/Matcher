@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/positions
+id=$1
+case $id in
+0) first='novel-s natural-cjk';second='language-b';hold=held-git;;
+1) first='novel-hold-s';second='natural-cjk-batch';hold=held-gtk;;
+2) first='novel-b language-s';second='unseen unseen-batch';hold=held-vim;;
+3) first='natural-other';second='rules-eval';hold=held-pyo;;
+4) first='novel-hold-b';second='natural-other-batch';hold=held-jni;;
+esac
+export MS=3 PAIRS=2 BLOCKS=4
+for slice in first other;do
+ if [[ $slice = first ]];then groups="$first $hold";gate=first;else groups="$second";gate=all;fi
+ until test -e "../thresholds/$gate-rank11-$id.done";do sleep 12;done
+ for p in $groups;do
+   cmp "plans/$p.txt" "../probe/plans/$p.txt"
+   stem="../probe/runs/$p-aa"
+   test -e "$stem.done"
+   sha256sum --quiet -c "$stem.digests"
+   cp "$stem".{done,digests,tsv} runs/
+   line="$id $p aa on-ends10 on-ends10 3 4 2"
+   grep -Fxq "$line" ../probe/results/labels
+   if ! grep -Fxqs "$line" results/labels;then echo "$line" >>results/labels;fi
+ done
+ for v in recipes11 compact11;do
+    ./measure "$id" "$v" $groups
+    touch "$gate-$v-$id.done"
+ done
+done

@@ -1,0 +1,12 @@
+
+hold-batch                       fix APIs      CPU     wall  low high
+batch                             18   72   +1.10%   -3.33%    0    0
+batch batch_find                  18   18   +0.19%   -5.18%    0    0
+batch batch_find_all              18   18   +1.13%   -3.63%    0    0
+batch batch_is_match              18   18   +2.04%   -0.64%    0    0
+batch batch_match_ids             18   18   +1.03%   -3.82%    0    0
+batch family mixed                 9   36   +1.96%   -0.68%    0    0
+batch family mixed-small           9   36   +0.24%   -5.91%    0    0
+batch length long                  6   24   +0.61%   +0.40%    0    0
+batch length medium                6   24   +1.31%   -5.48%    0    0
+batch length short                 6   24   +1.37%   -4.81%    0    0

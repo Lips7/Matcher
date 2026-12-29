@@ -1,0 +1,129 @@
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index 9ab5f4dc..6fc752b8 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -222,3 +222,124 @@ fn block_selection_depends_on_shared_words_not_dictionary_size() {
+     assert!(unique.facts.masks.is_some());
+     check_ids(&unique, "left511 right511", &[512]);
+ }
++
++fn sorted_positions(c: &Compiled, scratch: &mut Scratch, text: &str) -> Vec<crate::Match> {
++    let mut hits = Vec::new();
++    c.all_positions(text, scratch, &mut hits);
++    hits.sort_by_key(|h| h.id);
++    hits
++}
++
++#[test]
++fn masked_positions_preserve_expansion_ties_and_partial_counts() {
++    let build = || {
++        Compiled::build(vec![
++            rule(2, Transform::NONE, r"\bCat\b|kit{2,}~LATE"),
++            rule(3, Transform::NORMALIZE, "ffix|i"),
++            rule(4, Transform::NORMALIZE, "s{2}"),
++            rule(5, Transform::NORMALIZE, "b|abbcdef{2,}"),
++            rule(8, Transform::NONE, "b|abbcdef{2,}&a"),
++            rule(9, Transform::NORMALIZE, "start&x{0,1}"),
++            rule(11, Transform::NORMALIZE, "s{3,}"),
++        ])
++        .unwrap()
++    };
++    let c = build();
++    let mut reference = build();
++    assert!(reference.facts.masks.take().is_some());
++    let mut scratch = Scratch::new();
++    let mut other = Scratch::new();
++    let hits = sorted_positions(&c, &mut scratch, "ﬃx");
++    // Both alternatives start on the ligature. The shorter source end wins.
++    assert_eq!(hits.len(), 1);
++    assert_eq!((hits[0].id, hits[0].range()), (3, 0..3));
++    let hits = sorted_positions(&c, &mut scratch, "abbcdef");
++    // Two b's cross the threshold before a longer alternative can
++    // improve the start. A conjunction can have a shorter tied anchor.
++    assert_eq!(hits.len(), 2);
++    assert_eq!((hits[0].id, hits[0].range()), (5, 0..7));
++    assert_eq!((hits[1].id, hits[1].range()), (8, 0..3));
++    for n in [0, 383, 384, 4096] {
++        let gap = ".".repeat(n);
++        for (head, tail) in [
++            ("Cat", "kit ß"),
++            ("CAT", "kit ßs"),
++            ("xCat", "kit s"),
++            ("ﬃx Cat kit", "LATE"),
++            ("start", "X"),
++            ("start", "xＸ"),
++            ("abbcdef ß", "s"),
++            ("b", ""),
++            ("b", "b"),
++            ("", ""),
++        ] {
++            let text = format!("{head}{gap} {tail}");
++            let hits = sorted_positions(&c, &mut scratch, &text);
++            assert_eq!(hits, sorted_positions(&reference, &mut other, &text));
++            assert_eq!(scratch.ranges.iter().count(), 0);
++            assert_eq!(scratch.positions.iter().count(), 0);
++            let mut ids = Vec::new();
++            c.all(&text, &mut scratch, &mut ids);
++            ids.sort_unstable();
++            assert!(ids.iter().copied().eq(hits.iter().map(|h| h.id)));
++        }
++    }
++}
++
++#[test]
++fn masked_positions_keep_shared_positive_proofs_across_later_veto_blocks() {
++    let texts = (0..52)
++        .map(|i| match i {
++            0 | 1 => r"\bgo\b&word".to_owned(),
++            16 | 17 => r"\bgo\b~hold".to_owned(),
++            32 | 33 | 48 | 49 => r"keep~\bgo\b".to_owned(),
++            34 | 35 => r"\bpong\b{2,}".to_owned(),
++            50 | 51 => r"yes&\bpong\b{0,1}".to_owned(),
++            _ => format!(r"\bkey{i}\b~pause"),
++        })
++        .collect::<Vec<_>>();
++    let build = || {
++        Compiled::build(
++            texts
++                .iter()
++                .enumerate()
++                .map(|(i, text)| {
++                    let scope = if i % 2 == 0 {
++                        Transform::NONE
++                    } else {
++                        Transform::NORMALIZE
++                    };
++                    rule(i as u32, scope, text)
++                })
++                .collect(),
++        )
++        .unwrap()
++    };
++    let c = build();
++    let mut reference = build();
++    assert!(reference.facts.masks.take().is_some());
++    let mut scratch = Scratch::new();
++    let mut other = Scratch::new();
++    for n in [0, 387, 4096] {
++        let gap = ".".repeat(n);
++        for (head, tail) in [
++            ("go keep", "word pong yes pong"),
++            ("keep", "yes pong"),
++            ("GO keep", "word pong yes PONG"),
++            ("go word hold", "keep key20 key42"),
++            ("keep go word", "hold pause"),
++            ("keep yes", ""),
++            ("", ""),
++        ] {
++            let text = format!("{head}{gap} {tail}");
++            let hits = sorted_positions(&c, &mut scratch, &text);
++            assert_eq!(hits, sorted_positions(&reference, &mut other, &text));
++            assert_eq!(
++                c.first(&text, &mut scratch),
++                hits.iter()
++                    .min_by_key(|hit| (hit.start, hit.end, hit.id))
++                    .copied()
++            );
++        }
++    }
++}

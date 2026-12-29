@@ -1,0 +1,12 @@
+
+shift-short                      fix APIs      CPU     wall  low high
+single                            68  272   -0.35%   -1.40%    0    0
+single family rank0n1024          17   68   +0.06%   -0.89%    0    0
+single family rank0n256           17   68   -0.09%   +1.80%    0    0
+single family rank768n1024        17   68   -1.01%   -2.47%    0    0
+single family rank768n256         17   68   -0.38%   -3.94%    0    0
+single find                       68   68   +0.43%   +0.14%    0    0
+single find_all_into              68   68   -0.89%   -2.39%    0    0
+single is_match                   68   68   +0.19%   -0.12%    0    0
+single length short               68  272   -0.35%   -1.40%    0    0
+single match_ids_into             68   68   -1.14%   -3.19%    0    0

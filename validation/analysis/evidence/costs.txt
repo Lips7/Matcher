@@ -1,0 +1,17 @@
+width methods total_cells ns active_cells active_case active_other active_both
+short all 516 140166 0 0.00% 0.00% 0.00%
+short complete 258 72740 0 0.00% 0.00% 0.00%
+short match_ids_into 129 34250 0 0.00% 0.00% 0.00%
+short find_all_into 129 38490 0 0.00% 0.00% 0.00%
+medium all 516 811248 54 26.03% 0.00% 26.03%
+medium complete 258 479834 54 44.01% 0.00% 44.01%
+medium match_ids_into 129 216383 27 41.76% 0.00% 41.76%
+medium find_all_into 129 263450 27 45.85% 0.00% 45.85%
+long all 516 5749787 108 30.23% 10.01% 40.24%
+long complete 258 4600382 108 37.78% 12.52% 50.30%
+long match_ids_into 129 2164699 54 38.16% 13.68% 51.83%
+long find_all_into 129 2435683 54 37.45% 11.48% 48.93%
+all all 1548 6701200 162 29.09% 8.59% 37.68%
+all complete 774 5152956 162 37.83% 11.17% 49.00%
+all match_ids_into 387 2415332 81 37.94% 12.26% 50.20%
+all find_all_into 387 2737624 81 37.73% 10.22% 47.95%

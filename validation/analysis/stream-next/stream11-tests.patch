@@ -1,0 +1,108 @@
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index 5570ec8b..26835657 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -561,3 +561,103 @@ fn ordered_columns_preserve_every_end_and_early_stop() {
+         }
+     }
+ }
++
++#[test]
++fn state_masks_cover_unsigned_cutoffs_and_partial_chunks() {
++    for first in [0, 1, 3, (1 << 31) - 1, 1 << 31, u32::MAX] {
++        for bit in 0..16 {
++            let mut chunk = [first.saturating_sub(1); 16];
++            chunk[bit] = first;
++            chunk[(bit + 5) % 16] = u32::MAX;
++            for len in 0..=16 {
++                let expected = chunk[..len].iter().enumerate().fold(0u16, |bits, (i, &s)| {
++                    if s >= first { bits | (1 << i) } else { bits }
++                });
++                assert_eq!(super::accepting_mask(&chunk[..len], first), expected);
++            }
++        }
++    }
++}
++
++#[test]
++fn complete_groups_log_the_last_owned_state_across_windows_and_blocks() {
++    use super::{Dfa, LOG_STATES, PlainBlocks};
++    use std::{mem::MaybeUninit, ops::ControlFlow};
++
++    let long = "Z".repeat(64);
++    let dfa = Dfa::build(
++        &["a", "aa", "aaa", "b", "ba", "中", "🙂", "中🙂", &long],
++        false,
++    )
++    .unwrap();
++    let overlap = dfa.max_pattern_len() - 1;
++    let check = |bytes: &[u8]| {
++        let blocks = PlainBlocks {
++            dfa: &dfa,
++            bytes,
++            overlap,
++            offset: 73,
++        };
++        let mut states = Vec::new();
++        let mut expected = Vec::new();
++        let mut cursor = dfa.cursor();
++        for (i, &b) in bytes.iter().enumerate() {
++            let state = cursor.advance(b);
++            states.push(state);
++            if dfa.is_match(state) {
++                let end = blocks.offset + i + 1;
++                for id in dfa.outputs(state) {
++                    expected.push((id, end - dfa.pattern_len(id)..end));
++                }
++            }
++        }
++        if bytes.len() <= LOG_STATES {
++            let mut storage = [MaybeUninit::uninit(); LOG_STATES];
++            assert_eq!(blocks.log_states(bytes, &mut storage), states.as_slice());
++        }
++        for stop in [1, 2, expected.len().max(1), expected.len() + 1] {
++            let mut seen = 0;
++            let result = blocks.visit(|id, span| {
++                assert_eq!(expected.get(seen), Some(&(id, span)));
++                seen += 1;
++                if seen == stop {
++                    ControlFlow::Break(seen)
++                } else {
++                    ControlFlow::Continue(())
++                }
++            });
++            assert_eq!(seen, stop.min(expected.len()));
++            assert_eq!(result.break_value(), (seen == stop).then_some(stop));
++        }
++        let mut ids = Vec::new();
++        let _: ControlFlow<()> = blocks.visit_ids(false, |id| {
++            ids.push(id);
++            ControlFlow::Continue(())
++        });
++        assert!(ids.into_iter().eq(expected.iter().map(|item| item.0)));
++    };
++
++    // Zero and very small strides can overlap more than two lanes.
++    let data = format!("{}aaba中🙂{}", "Z".repeat(70), "a".repeat(120));
++    for len in 0..=data.len() {
++        check(&data.as_bytes()[..len]);
++    }
++    for extra in 0..LANES {
++        let len = LOG_STATES - extra;
++        let (stride, width) = super::layout::<LANES>(len, overlap);
++        let mut bytes = vec![b'.'; len];
++        for lane in 0..LANES - 1 {
++            let split = width + lane * stride;
++            bytes[split - overlap..=split].fill(b'Z');
++        }
++        check(&bytes);
++    }
++    // Dense output and a maximum-length spelling span the balanced split.
++    for len in [LOG_STATES + 1, 2 * LOG_STATES - overlap, 3 * LOG_STATES + 1] {
++        let split = LOG_STATES.min(len / 2);
++        let mut bytes = vec![b'a'; len];
++        bytes[split - overlap..=split].fill(b'Z');
++        bytes[split + 4..split + 11].copy_from_slice("中🙂".as_bytes());
++        check(&bytes);
++    }
++}

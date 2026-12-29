@@ -1,0 +1,18 @@
+checked11clean
+Tue Dec 29 21:50:14 UTC 2026
+rustc 1.101.0 (4fe83d837 2026-12-22)
+acd974595cf0dc9571153c361e164c308939a2e5b60b413faabce7a39281859d  /workspace/scratch/verified-eleventh-target/release/libmatcher_rs.rlib
+e533a717e3d5e7ee25b66f41d4c04933060f33afe5b53bf37b644418bcc7201b  /workspace/scratch/batchlab/profile-on-checked11clean.json
+dc135caedf93d687e1528cd95e7b9d175f1b21b73ee8eb8ad579a2c194ca2d5b  scalars.rs
+229de5c652472d9056f977ce67d3157d5089565e08d5c5379539922a97e86dc3  run-checked11clean
+seed 0xed29666134861877 families 8 modes 8
+raw triples 1 cumulative sets 64 documents 28672 rules 2656 expected proofs 83432
+raw triples 2 cumulative sets 128 documents 57344 rules 5376 expected proofs 168437
+raw triples 3 cumulative sets 192 documents 86016 rules 8160 expected proofs 253101
+raw triples 4 cumulative sets 256 documents 114688 rules 11008 expected proofs 340126
+raw triples 5 cumulative sets 320 documents 143360 rules 13920 expected proofs 427631
+raw triples 6 cumulative sets 384 documents 172032 rules 16896 expected proofs 516386
+raw triples 7 cumulative sets 448 documents 200704 rules 19936 expected proofs 606607
+examples at most 128 bytes 180992, below 384 bytes 189952
+PASS 448 dictionaries 200704 document-fixture pairs 2007040 core checks 802816 buffer checks 3136 explicit source and guard checks
+Tue Dec 29 21:51:54 UTC 2026

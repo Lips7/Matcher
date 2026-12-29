@@ -1,0 +1,8 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Traceback (most recent call last):
+  File "/workspace/scratch/ongoing/tenth/broad/summary.py", line 58, in <module>
+    report(sys.argv[1],' '.join(sys.argv[2:]),sys.argv[1])
+  File "/workspace/scratch/ongoing/tenth/broad/summary.py", line 42, in report
+    assert key not in modes[mode], (group,key)
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('unseen', 'external/hy-short-rank512n1024/match_ids_into')

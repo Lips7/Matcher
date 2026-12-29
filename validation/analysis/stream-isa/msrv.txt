@@ -1,0 +1,16 @@
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vaddvq_u16.html 1.59.0 pub fn vaddvq_u16(a: uint16x8_t) -> u16
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vandq_u16.html 1.59.0 pub fn vandq_u16(a: uint16x8_t, b: uint16x8_t) -> uint16x8_t
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vcgeq_u32.html 1.59.0 pub fn vcgeq_u32(a: uint32x4_t, b: uint32x4_t) -> uint32x4_t
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vdupq_n_u32.html 1.59.0 pub fn vdupq_n_u32(value: u32) -> uint32x4_t
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vld1q_u16.html 1.59.0 pub unsafe fn vld1q_u16(ptr: *const u16) -> uint16x8_t
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vld1q_u32.html 1.59.0 pub unsafe fn vld1q_u32(ptr: *const u32) -> uint32x4_t
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vorrq_u16.html 1.59.0 pub fn vorrq_u16(a: uint16x8_t, b: uint16x8_t) -> uint16x8_t
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vreinterpretq_u16_u32.html 1.59.0 pub fn vreinterpretq_u16_u32(a: uint32x4_t) -> uint16x8_t
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vshlq_n_u16.html 1.59.0 pub fn vshlq_n_u16(a: uint16x8_t, const N: i32) -> uint16x8_t
+https://doc.rust-lang.org/1.91.0/core/arch/aarch64/fn.vuzp1q_u16.html 1.59.0 pub fn vuzp1q_u16(a: uint16x8_t, b: uint16x8_t) -> uint16x8_t
+https://doc.rust-lang.org/1.91.0/core/arch/wasm32/fn.i16x8_narrow_i32x4.html 1.54.0 pub fn i16x8_narrow_i32x4(a: v128, b: v128) -> v128
+https://doc.rust-lang.org/1.91.0/core/arch/wasm32/fn.i8x16_narrow_i16x8.html 1.54.0 pub fn i8x16_narrow_i16x8(a: v128, b: v128) -> v128
+https://doc.rust-lang.org/1.91.0/core/arch/wasm32/fn.u32x4_ge.html 1.54.0 pub fn u32x4_ge(a: v128, b: v128) -> v128
+https://doc.rust-lang.org/1.91.0/core/arch/wasm32/fn.u32x4_splat.html 1.54.0 pub fn u32x4_splat(a: u32) -> v128
+https://doc.rust-lang.org/1.91.0/core/arch/wasm32/fn.u8x16_bitmask.html 1.54.0 pub fn u8x16_bitmask(a: v128) -> u16
+https://doc.rust-lang.org/1.91.0/core/arch/wasm32/fn.v128_load.html 1.54.0 pub unsafe fn v128_load(m: *const v128) -> v128

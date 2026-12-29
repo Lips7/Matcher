@@ -1,0 +1,54 @@
+up hold-eval +103.66% +428.50% external/sv-long-mixed-small/find
+up hold-eval +67.17% +173.80% external/ro-long-mixed/match_ids_into
+up hold-eval +135.44% +259.45% external/ro-long-mixed-small/match_ids_into
+up hold-eval +74.72% +169.66% external/ro-long-mixed/find_all_into
+up hold-eval +116.46% +289.84% external/ro-long-mixed-small/find
+up hold-eval +61.54% +190.98% external/pt-long-mixed/find
+up hold-eval +71.46% +188.97% external/pt-long-mixed/match_ids_into
+up hold-eval +110.57% +326.81% external/sv-long-mixed-small/match_ids_into
+up hold-eval +45.28% +170.75% external/sv-long-mixed/find
+up hold-eval +69.17% +235.50% external/pt-long-mixed-small/find
+up hold-eval +67.87% +174.55% external/ro-long-mixed/find
+up hold-eval +140.00% +300.78% external/pt-long-mixed-small/match_ids_into
+up hold-eval +52.17% +150.03% external/sv-long-mixed/match_ids_into
+up hold-eval +137.10% +200.50% external/pt-long-mixed-small/find_all_into
+up hold-eval +148.83% +339.75% external/ro-long-mixed-small/find_all_into
+up hold-eval +98.31% +270.02% external/sv-long-mixed-small/find_all_into
+up hold-eval +73.63% +209.16% external/pt-long-mixed/batch_find
+up hold-eval +65.41% +257.69% external/pt-long-mixed-small/batch_find
+up hold-eval +69.25% +66.55% external/ro-long-mixed/batch_find
+up hold-eval +155.61% +185.64% external/pt-long-mixed-small/batch_match_ids
+up hold-eval +87.79% +255.83% external/sv-long-mixed-small/batch_find_all
+up hold-eval +69.08% +74.65% external/pt-long-mixed/batch_match_ids
+up hold-eval +62.23% +88.50% external/pt-long-mixed/batch_find_all
+up hold-eval +144.87% +243.67% external/ro-long-mixed-small/batch_match_ids
+up hold-eval +163.38% +287.96% external/pt-long-mixed-small/batch_find_all
+up hold-eval +64.46% +123.08% external/ro-long-mixed/batch_match_ids
+up hold-eval +167.34% +444.40% external/ro-long-mixed-small/batch_find_all
+up hold-eval +140.08% +341.84% external/ro-long-mixed-small/batch_find
+up hold-eval +72.61% +211.73% external/ro-long-mixed/batch_find_all
+up hold-eval +101.37% +151.05% external/sv-long-mixed-small/batch_find
+up hold-eval +96.16% +142.94% external/sv-long-mixed-small/batch_match_ids
+up hold-eval +31.11% +117.34% external/ro-medium-mixed-small/match_ids_into
+up hold-eval +7.44% +76.92% external/sv-medium-mixed/find_all_into
+up hold-eval +60.42% +146.44% external/pt-long-mixed-small/is_match
+up hold-eval +23.33% +151.13% external/sv-long-mixed-small/is_match
+
+hold-eval                        fix APIs      CPU     wall  low high
+batch                              6   18  +87.96% +167.34%    0   15
+batch batch_find                   6    6  +78.69% +156.96%    0    5
+batch batch_find_all               6    6  +93.74% +226.82%    0    5
+batch batch_match_ids              6    6  +91.82% +127.52%    0    5
+batch family mixed                 3    9  +59.30% +106.55%    0    6
+batch family mixed-small           3    9 +121.78% +246.02%    0    9
+batch length long                  6   18  +87.96% +167.34%    0   15
+single                            18   72  +23.89%  +50.98%    0   20
+single family mixed                9   36  +16.84%  +33.56%    0    8
+single family mixed-small          9   36  +31.36%  +70.68%    0   12
+single find                       18   18  +26.46%  +52.35%    0    6
+single find_all_into              18   18  +29.65%  +48.09%    0    5
+single is_match                   18   18  +10.33%  +28.79%    0    2
+single length long                 6   24  +68.65% +160.15%    0   18
+single length medium               6   24   +8.82%  +29.89%    0    2
+single length short                6   24   +3.62%   +1.85%    0    0
+single match_ids_into             18   18  +30.23%  +78.83%    0    7

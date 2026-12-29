@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; P=$s/ongoing/main;N=$s/ongoing/eleventh;cd "$N";V="$N/package/validation"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+for key in "$@";do
+ d="$V/$key"
+ test -e "$key/all.done"
+ (cd "$key";sha256sum --quiet -c preregistered checksums.sha256)
+ mkdir -p "$d"/{runs,results}
+ cp -r "$key"/{plans,measure,run,go,*.py,*.txt,results,checksums.sha256,preregistered} "$d/"
+ cp "$key"/runs/*.{tsv,digests,done} "$d/runs/"
+ (cd "$d";sha256sum --quiet -c checksums.sha256)
+ case $key in
+ vocab|density) cp "$key"/{expected.tsv,inputs.sha256} "$d/";;
+ reading)
+    mkdir -p "$V/books/kit"
+    cp books/kit/{*.md,*.txt,*.tsv,*.py,*.sha256} "$V/books/kit/"
+    cp "$key"/{expected.tsv,inputs.sha256} "$d/";;
+ choice) python3 "$d/balanced.py" > "$d/balanced.txt";;
+ esac
+ if test -f "$d/plans/held-git.txt";then
+     python3 "$V/held/check.py" --runs-root "$d/runs" >"$d/held-audit.txt"
+ fi
+ (cd "$d";sha256sum --quiet -c preregistered)
+ echo "$key verified"
+done

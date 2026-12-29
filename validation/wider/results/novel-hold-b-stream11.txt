@@ -1,0 +1,14 @@
+up novel-hold-b +7.61% +71.24% external/pt-medium-case512/batch_is_match
+
+novel-hold-b                     fix APIs      CPU     wall  low high
+batch                             63  252   -5.66%   -9.68%   31    1
+batch batch_find                  63   63   -4.41%   -8.03%    2    0
+batch batch_find_all              63   63   -8.64%  -15.41%   17    0
+batch batch_is_match              63   63   +0.14%   +1.89%    0    1
+batch batch_match_ids             63   63   -9.42%  -16.03%   12    0
+batch family case128              21   84   -6.86%  -10.97%   12    0
+batch family case24               21   84   -2.82%   -5.94%    5    0
+batch family case512              21   84   -7.23%  -12.00%   14    1
+batch length long                 21   84   -9.84%  -16.12%   23    0
+batch length medium               21   84   -6.82%  -11.75%    8    1
+batch length short                21   84   -0.04%   -0.45%    0    0

@@ -1,0 +1,35 @@
+adaptive11
+all                 single  27  108  +9.89% +27.14% +10.24% +26.55% +10.24% +26.55%   0  14 14.2% external/vocab-de-long-r512
+all                 batch   27  108  +9.14% +28.02%  +8.73% +23.70%  +8.73% +23.70%   0  13 13.7% external/vocab-de-long-r512
+vocab-fr            single   9   36 +10.88% +31.70% +13.19% +28.74% +13.19% +28.74%   0   3 29.9% external/vocab-fr-long-r512
+vocab-fr            batch    9   36 +10.56% +35.40%  +9.91% +43.66%  +9.91% +43.66%   0   5 32.8% external/vocab-fr-long-r512
+without vocab-fr    single  18   72  +9.40% +24.91%  +8.89% +25.37%  +8.89% +25.37%   0  11 20.7% external/vocab-de-long-r512
+without vocab-fr    batch   18   72  +8.43% +24.49%  +8.17% +14.60%  +8.17% +14.60%   0   8 20.2% external/vocab-de-long-r512
+vocab-de            single   9   36  +9.47% +24.74% +11.30% +30.91% +11.30% +30.91%   0   4 32.9% external/vocab-de-long-r512
+vocab-de            batch    9   36  +9.34% +28.81% +10.01% +18.62% +10.01% +18.62%   0   4 30.8% external/vocab-de-long-r512
+without vocab-de    single  18   72 +10.10% +28.35%  +9.43% +23.68%  +9.43% +23.68%   0  10 16.5% external/vocab-fr-long-r512
+without vocab-de    batch   18   72  +9.04% +27.63%  +7.70% +27.59%  +7.70% +27.59%   0   9 19.0% external/vocab-fr-long-r512
+vocab-es            single   9   36  +9.33% +25.08%  +4.82% +16.69%  +4.82% +16.69%   0   7 32.3% external/vocab-es-long-r512
+vocab-es            batch    9   36  +7.53% +20.32%  +4.69%  +7.73%  +4.69%  +7.73%   0   4 33.4% external/vocab-es-long-r512
+without vocab-es    single  18   72 +10.18% +28.18% +12.10% +29.89% +12.10% +29.89%   0   7 19.1% external/vocab-de-long-r512
+without vocab-es    batch   18   72  +9.95% +32.06%  +9.97% +29.13%  +9.97% +29.13%   0   9 17.9% external/vocab-de-long-r512
+-short-             single   9   36  -0.23%  -3.39%  -0.56%  -6.94%  -0.56%  -6.94%   0   0 12.6% external/vocab-de-short-r24
+-short-             batch    9   36  -1.05%  +0.90%  -0.76%  +0.18%  -0.76%  +0.18%   0   0 16.4% external/vocab-de-short-r512
+-medium-            single   9   36 +25.40% +94.38% +25.08% +99.35% +25.08% +99.35%   0  14 15.9% external/vocab-de-medium-r24
+-medium-            batch    9   36 +25.23% +76.44% +25.36% +79.63% +25.36% +79.63%   0  13 16.3% external/vocab-de-medium-r24
+-long-              single   9   36  +6.08%  +9.43%  +8.82% +18.66%  +8.82% +18.66%   0   0 16.6% external/vocab-de-long-r512
+-long-              batch    9   36  +4.91% +17.87%  +7.06% +17.12%  +7.06% +17.12%   0   0 15.9% external/vocab-de-long-r512
+-r24/               single   9   36 +10.49% +34.16% +10.91% +34.96% +10.91% +34.96%   0   5 37.4% external/vocab-de-long-r24
+-r24/               batch    9   36  +8.57% +22.26%  +8.05% +32.13%  +8.05% +32.13%   0   4 37.6% external/vocab-de-long-r24
+-r128/              single   9   36 +10.53% +28.85%  +9.75% +23.38%  +9.75% +23.38%   0   5 34.3% external/vocab-de-long-r128
+-r128/              batch    9   36  +9.38% +27.73% +10.09% +21.72% +10.09% +21.72%   0   4 41.1% external/vocab-de-long-r128
+-r512/              single   9   36  +8.68% +18.88% +10.03% +21.91% +10.03% +21.91%   0   4 38.6% external/vocab-de-long-r512
+-r512/              batch    9   36  +9.46% +34.36%  +8.15% +19.02%  +8.15% +19.02%   0   5 37.3% external/vocab-de-long-r512
+find                single  27   27 +13.01% +34.07%  +8.09% +36.58%  +8.09% +36.58%   0   2 14.3% external/vocab-de-long-r512
+find                batch   27   27 +10.24% +34.80%  +5.70% +19.96%  +5.70% +19.96%   0   4 12.8% external/vocab-de-long-r128
+find_all            single  27   27 +10.35% +26.36%  +6.43%  -0.16%  +6.43%  -0.16%   0   6 12.5% external/vocab-de-long-r512
+find_all            batch   27   27 +10.02% +31.39%  +6.65% +27.02%  +6.65% +27.02%   0   3 13.3% external/vocab-de-long-r128
+is_match            single  27   27  +7.31% +25.15% +15.37% +43.32% +15.37% +43.32%   0   1 16.4% external/vocab-de-long-r512
+is_match            batch   27   27  +6.14%  +5.80% +12.13% +10.93% +12.13% +10.93%   0   2 16.7% external/vocab-de-long-r512
+match_ids           single  27   27  +8.97% +23.22%  +6.16% +12.59%  +6.16% +12.59%   0   5 11.5% external/vocab-de-long-r512
+match_ids           batch   27   27 +10.21% +43.35%  +7.41% +52.87%  +7.41% +52.87%   0   4 12.2% external/vocab-de-long-r24

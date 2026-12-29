@@ -1,0 +1,2 @@
+PASS {'proofs': 12000, 'naive_wrong': 53, 'single_width': 1218}
+ﬃx and ffix|i raw byte ranges expected=(0,3) one-map shortcut=(0,4)

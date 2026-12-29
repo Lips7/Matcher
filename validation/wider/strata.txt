@@ -1,0 +1,86 @@
+stream11 fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest CPU per unit
+mixed case          single  99  396  -6.14%  -8.48% -15.09% -25.68% -13.31% -21.77%  39   3  5.2% external/de-long-case512
+mixed case          batch   99  396  -4.72%  -7.27% -14.11% -23.56% -11.83% -20.79%  33   1  5.6% external/de-long-case512
+natural             single 144  576  -0.21%  +0.34%  +0.13%  +1.85%  -0.12%  +1.56%   3   7  5.4% external/el-long-head2048
+natural             batch  144  576  -0.20%  -0.99%  -0.62%  -2.42%  -0.63%  -2.80%   5   1  5.4% external/el-long-head2048
+ordinary            single  90  360  +2.19%  +5.11%  +4.31%  +9.97%  +3.10%  +7.97%   0   4  7.9% external/de-long-exceptions
+ordinary            batch   18   72  -0.44%  -2.18%  -2.17%  -4.62%  -1.34%  -3.15%   1   0 22.8% external/hy-long-rank512n1024
+words               single  45  180  +1.25%  +3.60%  -0.29%  +0.49%  -0.54%  -1.66%   0   3 13.7% external/ka-long-rank0n192
+words               batch   45  180  +2.06%  +2.30%  -0.62%  -7.24%  -1.24% -10.85%   0   2 12.7% external/ka-long-rank0n192
+prose               single  25  100  +0.00%  -2.49%  +0.84%  -0.10%  +0.30%  -3.07%   0   1 17.7% external/held-jni-control64
+prose               batch   25  100  +0.07%  -0.11%  +0.78%  -3.08%  -0.38%  +0.18%   1   0 19.3% external/held-jni-mix128
+expressions         single 333 1332  -1.38%  -1.14%  -4.99%  -8.23%  -5.15%  -7.90%  42  14  2.1% external/de-long-case512
+expressions         batch  261 1044  -1.96%  -3.50%  -7.00% -12.45%  -6.05% -11.31%  39   2  2.6% external/de-long-case512
+expressions short   single 111  444  -0.07%  +0.79%  +0.36%  +1.49%  +0.43%  +1.78%   2   3  2.9% external/sv-short-case512
+expressions short   batch   87  348  -0.31%  -2.13%  +0.04%  -1.77%  +0.04%  -1.65%   2   0  2.8% external/sv-short-case512
+expressions medium  single 111  444  -2.97%  -1.78%  -7.16%  -8.90%  -7.12%  -8.82%  16   2  3.4% external/ro-medium-case512
+expressions medium  batch   87  348  -2.42%  -2.85%  -4.96%  -9.00%  -4.93%  -8.94%   8   1  4.5% external/ar-medium-head2048
+expressions long    single 111  444  -1.07%  -2.39%  -4.81%  -8.38%  -4.94%  -8.85%  24   9  2.4% external/de-long-case512
+expressions long    batch   87  348  -3.13%  -5.49%  -7.47% -13.23%  -7.44% -13.86%  29   1  3.1% external/de-long-case512
+expressions find    single 333  333  -0.88%  +0.79%  -0.41%  -1.66%  -2.74%  -3.53%   5   2  3.5% external/de-long-exceptions
+expressions find    batch  261  261  -1.16%  -2.24%  -1.37%  -5.15%  -2.60%  -7.44%   5   1  3.7% external/hy-long-rank512n1024
+expressions find_all single 333  333  -2.62%  -2.54%  -6.41%  -9.96%  -6.57% -10.21%  17   7  2.5% external/ro-long-case512
+expressions find_all batch  261  261  -3.13%  -5.03%  -8.18% -11.65%  -7.36% -11.56%  19   0  3.6% external/el-long-case128
+expressions match_ids single 333  333  -1.97%  -1.57%  -6.46%  -9.47%  -6.31%  -8.86%  19   5  2.6% external/el-long-head2048
+expressions match_ids batch  261  261  -2.97%  -6.76%  -8.30% -17.29%  -7.21% -15.17%  13   0  3.0% external/el-long-head2048
+expressions is_match single 333  333  -0.02%  -1.21%  +2.11%  -7.62%  +1.04%  -4.23%   1   0  6.3% external/de-long-exceptions
+expressions is_match batch  261  261  -0.55%  +0.18%  -0.54%  +0.71%  -0.37%  +1.77%   2   1  5.0% external/el-long-tail512
+case                single  99  396  -6.14%  -8.48% -15.09% -25.68% -13.31% -21.77%  39   3  5.2% external/de-long-case512
+case                batch   99  396  -4.72%  -7.27% -14.11% -23.56% -11.83% -20.79%  33   1  5.6% external/de-long-case512
+case short          single  33  132  +0.41%  +1.37%  +0.94%  +2.55%  +0.97%  +2.91%   1   2  5.7% external/sv-short-case512
+case short          batch   33  132  +0.08%  +2.02%  +0.45%  +2.72%  +0.45%  +2.90%   0   0  5.9% external/sv-short-case512
+case medium         single  33  132  -9.42% -11.42% -14.10% -19.33% -14.10% -19.33%  15   0  7.0% external/ro-medium-case512
+case medium         batch   33  132  -5.97%  -9.59%  -9.44% -17.99%  -9.44% -17.99%   8   1  6.7% external/ro-medium-case512
+case long           single  33  132  -9.08% -14.64% -15.78% -27.67% -15.49% -27.77%  23   1  6.3% external/de-long-case512
+case long           batch   33  132  -8.10% -13.55% -15.27% -25.03% -14.97% -25.28%  25   0  6.7% external/de-long-case512
+case find           single  99   99  -4.89%  -6.51%  -7.63% -14.38%  -9.31% -13.97%   4   0  4.4% external/de-long-case512
+case find           batch   99   99  -3.41%  -4.21%  -5.28% -10.94%  -6.76% -13.54%   2   0  5.4% external/de-long-case512
+case find_all       single  99   99  -9.62% -13.57% -16.21% -26.50% -14.74% -23.32%  16   3  5.7% external/ro-long-case512
+case find_all       batch   99   99  -7.55% -11.29% -15.12% -21.88% -13.06% -19.96%  18   0  7.3% external/el-long-case128
+case match_ids      single  99   99  -9.52% -14.04% -16.70% -29.08% -15.12% -25.97%  18   0  5.7% external/de-long-case512
+case match_ids      batch   99   99  -7.77% -13.64% -15.93% -29.34% -13.79% -26.66%  13   0  5.3% external/sv-long-case512
+case is_match       single  99   99  -0.21%  +1.00%  -0.13%  -1.46%  +0.21%  -0.82%   1   0  3.5% external/ru-long-case128
+case is_match       batch   99   99  +0.05%  +0.76%  +0.40%  +1.79%  +0.18%  +3.73%   0   1  3.7% external/ru-long-case512
+labels11 fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest CPU per unit
+mixed case          single  99  396  +1.53%  +3.73%  +0.80%  +2.52%  +0.70%  +1.91%   0   8  6.1% external/de-long-case512
+mixed case          batch   99  396  +2.12%  +5.12%  +2.09%  +4.66%  +1.75%  +4.35%   2  10  6.3% external/de-long-case512
+natural             single 144  576 +15.14% +31.50% +11.83% +26.33% +12.34% +27.50%   1 136  5.0% external/ru-long-head2048
+natural             batch  144  576 +15.57% +34.97% +11.90% +28.33% +12.41% +31.14%   0 107  6.8% external/ru-long-head2048
+ordinary            single  90  360  +4.11%  +7.89%  +4.25%  +5.05%  +4.51%  +6.41%   1  13  9.0% external/de-long-exceptions
+ordinary            batch   18   72 +13.34% +31.55%  +8.36% +36.59%  +8.41% +26.73%   0  10 18.7% external/hy-long-rank512n1024
+words               single  45  180 +30.04% +79.98% +11.96% +35.24%  +9.55% +33.11%   0  78 12.8% external/ka-long-rank0n192
+words               batch   45  180 +29.02% +60.11% +10.73% +24.47%  +7.27% +16.93%   1  81 11.5% external/ka-long-rank0n192
+prose               single  25  100  -0.00%  +0.06%  +0.36%  +1.48%  -0.63%  +0.97%   0   0 20.5% external/held-jni-mix128
+prose               batch   25  100  +0.93%  -0.26%  +1.77%  +5.95%  +0.10%  -1.77%   0   1 18.9% external/held-jni-mix128
+expressions         single 333 1332  +7.94% +16.16%  +5.78% +12.01%  +5.81% +12.29%   2 157  2.4% external/de-long-case512
+expressions         batch  261 1044 +10.12% +22.54%  +7.12% +18.94%  +7.03% +18.75%   2 127  3.1% external/ru-long-head2048
+expressions short   single 111  444  +9.35% +20.06%  +6.56% +13.76%  +5.93% +12.40%   1  66  2.7% external/ro-short-case512
+expressions short   batch   87  348 +12.32% +27.58%  +8.90% +24.13%  +8.29% +22.12%   0  54  2.8% external/ro-short-case512
+expressions medium  single 111  444  +7.73% +16.51%  +5.14% +10.39%  +5.16% +10.42%   1  54  3.5% external/ro-medium-case512
+expressions medium  batch   87  348 +10.06% +21.92%  +5.83% +17.17%  +5.84% +17.15%   1  38  3.3% external/ro-medium-case512
+expressions long    single 111  444  +6.75% +12.06%  +5.86% +12.19%  +6.12% +13.21%   0  37  2.9% external/de-long-case512
+expressions long    batch   87  348  +8.02% +18.29%  +7.27% +19.07%  +7.50% +19.12%   1  35  3.6% external/ru-long-head2048
+expressions find    single 333  333  +7.42% +14.36%  +8.34% +14.43%  +6.80% +12.03%   2  34  3.4% external/de-long-exceptions
+expressions find    batch  261  261 +10.00% +21.98%  +9.76% +28.49%  +8.35% +23.98%   1  26  2.9% external/hy-long-rank512n1024
+expressions find_all single 333  333  +8.49% +17.58%  +5.40%  +9.58%  +5.58% +10.98%   0  46  3.0% external/de-long-case512
+expressions find_all batch  261  261 +10.03% +23.11%  +7.09% +20.72%  +6.64% +19.17%   0  29  3.8% external/ru-long-head2048
+expressions match_ids single 333  333  +7.77% +17.53%  +4.97% +13.71%  +5.08% +13.25%   0  31  2.8% external/de-long-case512
+expressions match_ids batch  261  261  +9.77% +22.11%  +5.57% +11.49%  +5.76% +12.94%   0  33  3.1% external/el-long-head2048
+expressions is_match single 333  333  +8.07% +15.22%  +6.20% +11.66%  +7.60% +15.30%   0  46 12.6% external/de-long-exceptions
+expressions is_match batch  261  261 +10.68% +22.96% +13.62% +42.42% +13.28% +35.09%   1  39  5.4% external/el-long-tail512
+case                single  99  396  +1.53%  +3.73%  +0.80%  +2.52%  +0.70%  +1.91%   0   8  6.1% external/de-long-case512
+case                batch   99  396  +2.12%  +5.12%  +2.09%  +4.66%  +1.75%  +4.35%   2  10  6.3% external/de-long-case512
+case short          single  33  132  +3.25%  +8.30%  +1.54%  +3.76%  +1.15%  +2.92%   0   7  5.5% external/ro-short-case512
+case short          batch   33  132  +4.32%  +9.43%  +3.32%  +9.15%  +2.83%  +8.23%   0   7  5.7% external/ro-short-case512
+case medium         single  33  132  +0.13%  +1.92%  +0.04%  -0.21%  +0.04%  -0.21%   0   1  7.0% external/ro-medium-case512
+case medium         batch   33  132  +1.19%  +2.23%  +0.42%  +1.64%  +0.42%  +1.64%   1   1  6.3% external/ro-medium-case512
+case long           single  33  132  +1.23%  +1.13%  +0.92%  +2.97%  +1.05%  +3.08%   0   0  7.4% external/de-long-case512
+case long           batch   33  132  +0.89%  +3.82%  +2.36%  +5.05%  +2.44%  +5.36%   1   2  7.6% external/de-long-case512
+case find           single  99   99  +1.75%  +2.86%  +2.21%  +4.79%  +1.55%  +3.16%   0   2  4.6% external/de-long-case128
+case find           batch   99   99  +2.52% +12.34%  +1.98% +11.12%  +1.82%  +9.63%   1   3  5.7% external/de-long-case512
+case find_all       single  99   99  +1.66%  +2.13%  +0.64%  -2.82%  +0.46%  -2.69%   0   3  6.6% external/de-long-case512
+case find_all       batch   99   99  +2.15%  +2.47%  +3.56%  +8.54%  +2.58%  +6.49%   0   2  6.6% external/de-long-case512
+case match_ids      single  99   99  +1.29%  +8.72%  +0.56%  +7.87%  +0.47%  +6.38%   0   1  6.4% external/de-long-case512
+case match_ids      batch   99   99  +1.70%  +3.33%  +0.63%  -0.58%  +0.80%  +0.10%   0   2  6.3% external/de-long-case512
+case is_match       single  99   99  +1.42%  +1.39%  +0.62%  -0.10%  +1.13%  +3.24%   0   2  3.1% external/ru-long-case24
+case is_match       batch   99   99  +2.11%  +2.63%  +1.17%  -0.25%  +2.18%  +1.32%   1   3  3.0% external/ru-long-case128

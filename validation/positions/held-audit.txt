@@ -1,0 +1,19 @@
+OK held-git-aa.tsv: 40/40 cells, cpu=0, 8 blocks/cell
+OK held-git-compact11.tsv: 40/40 cells, cpu=0, 8 blocks/cell
+OK held-git-recipes11.tsv: 40/40 cells, cpu=0, 8 blocks/cell
+OK held-gtk-aa.tsv: 40/40 cells, cpu=1, 8 blocks/cell
+OK held-gtk-compact11.tsv: 40/40 cells, cpu=1, 8 blocks/cell
+OK held-gtk-recipes11.tsv: 40/40 cells, cpu=1, 8 blocks/cell
+OK held-vim-aa.tsv: 40/40 cells, cpu=2, 8 blocks/cell
+OK held-vim-compact11.tsv: 40/40 cells, cpu=2, 8 blocks/cell
+OK held-vim-recipes11.tsv: 40/40 cells, cpu=2, 8 blocks/cell
+OK held-pyo-aa.tsv: 40/40 cells, cpu=3, 8 blocks/cell
+OK held-pyo-compact11.tsv: 40/40 cells, cpu=3, 8 blocks/cell
+OK held-pyo-recipes11.tsv: 40/40 cells, cpu=3, 8 blocks/cell
+OK held-jni-aa.tsv: 40/40 cells, cpu=4, 8 blocks/cell
+OK held-jni-compact11.tsv: 40/40 cells, cpu=4, 8 blocks/cell
+OK held-jni-recipes11.tsv: 40/40 cells, cpu=4, 8 blocks/cell
+coverage aa: 5/5 panels, 200/200 registered cells
+coverage compact11: 5/5 panels, 200/200 registered cells
+coverage recipes11: 5/5 panels, 200/200 registered cells
+FULL /workspace/scratch/ongoing/eleventh/package/validation/positions/runs: 3 run variants each cover all 200 registered cells

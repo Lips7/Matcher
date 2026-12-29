@@ -1,0 +1,18 @@
+Source snapshot: /workspace/scratch/ongoing/eleventh/stream-next/trial/matcher_rs/src/search/lanes.rs
+
+PlainBlocks paths (line numbers from the snapshot):
+- 165-175: Index::distinct calls visit_ends::<true>.
+- 392-425: stream_ends owns `storage`; at 409 it passes `&mut storage` to log_states.
+- 427-432: visit calls stream_ends.
+- 435-444: visit_ids routes non-early scans to stream_ends (441), early scans to visit_ends::<false> (443).
+- 450-495: visit_ends owns LaneHits; it calls scan_block (467) and may call replay_literals (486).
+- 371-390: log_states receives the caller's storage slice by mutable reference.
+
+Thus the source-visible routes to the two large buffer-owning helpers are alternatives: stream_ends does not call visit_ends, and visit_ends does not call stream_ends. Their smaller callees are separate. This documents the inspected source snapshot, not a formal call-graph proof for every build configuration or arbitrary callback reentrancy.
+
+Adaptive source snapshot: /workspace/scratch/ongoing/eleventh/stream-review/post/matcher_rs/src/search/lanes.rs
+- 483-500: visit_ends calls buffered_ends at 494, waits for its return, then may call stream_ends at 497 for the remaining suffix.
+- 506 onward: buffered_ends owns the LaneHits buffer.
+- 428-461: stream_ends owns its storage buffer and passes it by reference to log_states.
+
+The adaptive sequence is visit_ends -> buffered_ends (return) -> stream_ends (optional); it does not keep buffered_ends active while stream_ends runs. This is the source-level basis for the non-nesting conclusion for adaptive11.

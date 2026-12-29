@@ -1,0 +1,6 @@
+     Removed 81 files, 44.5MiB total
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/main/compact11/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 7m 01s
+fce129e449da33250931bd5f0192c077197573285ff738087f859e6206d677ef  /workspace/scratch/batchlab/profile-on-compact11
+fce129e449da33250931bd5f0192c077197573285ff738087f859e6206d677ef  /workspace/scratch/batchlab/profile-verified-compact11
+byte-identical clean rebuild

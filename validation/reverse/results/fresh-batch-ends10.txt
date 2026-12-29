@@ -1,0 +1,22 @@
+up fresh-batch +81.86% +238.26% external/de-long-mixed-small/batch_is_match
+up fresh-batch +245.40% +491.57% external/de-long-mixed-small/batch_find
+up fresh-batch +252.14% +987.85% external/de-long-mixed-small/batch_match_ids
+up fresh-batch +233.81% +591.22% external/de-long-mixed-small/batch_find_all
+up fresh-batch +86.93% +162.93% external/de-long-mixed/batch_find
+up fresh-batch +88.57% +161.33% external/de-long-mixed/batch_match_ids
+up fresh-batch +108.76% +243.17% external/de-long-mixed/batch_find_all
+up fresh-batch +21.55% +96.01% external/en-long-mixed-small/batch_find
+up fresh-batch +32.97% +104.36% external/de-medium-mixed-small/batch_find_all
+up fresh-batch +19.83% +117.59% external/de-medium-mixed/batch_is_match
+
+fresh-batch                      fix APIs      CPU     wall  low high
+batch                             18   72  +16.18%  +25.59%    0   10
+batch batch_find                  18   18  +18.06%  +26.07%    0    3
+batch batch_find_all              18   18  +19.35%  +29.25%    0    3
+batch batch_is_match              18   18   +9.62%  +15.48%    0    2
+batch batch_match_ids             18   18  +17.96%  +32.22%    0    2
+batch family mixed                 9   36  +10.26%  +14.47%    0    4
+batch family mixed-small           9   36  +22.42%  +37.79%    0    6
+batch length long                  6   24  +42.59%  +82.44%    0    8
+batch length medium                6   24   +7.38%   +7.54%    0    2
+batch length short                 6   24   +2.42%   +0.96%    0    0

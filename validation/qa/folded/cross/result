@@ -1,0 +1,7 @@
+[2026-12-29T20:45:04Z] arm SHA=ad72f3d36224362e4205baf90026c1f73cb718cf
+passed=198 failed=0 ignored=0
+[2026-12-29T21:18:33Z] wasm-simd SHA=ad72f3d36224362e4205baf90026c1f73cb718cf RUSTFLAGS=-C target-feature=+simd128
+passed=303 failed=0 ignored=1
+[2026-12-29T21:33:52Z] wasm-scalar SHA=ad72f3d36224362e4205baf90026c1f73cb718cf RUSTFLAGS=-C target-feature=-simd128
+passed=303 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for ad72f3d36224362e4205baf90026c1f73cb718cf; logs: /workspace/scratch/research/meter/logs/ad72f3d3

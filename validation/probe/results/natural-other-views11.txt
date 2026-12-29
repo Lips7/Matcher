@@ -1,0 +1,17 @@
+up natural-other +8.80% +115.46% external/hi-medium-head512/is_match
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            90  360   -0.12%   -0.08%    0    1
+single family head128             15   60   -0.10%   -0.21%    0    0
+single family head2048            15   60   -0.57%   -0.56%    0    0
+single family head512             15   60   +0.06%   +2.04%    0    1
+single family tail128             15   60   -0.95%   -2.99%    0    0
+single family tail2048            15   60   -0.34%   -1.14%    0    0
+single family tail512             15   60   +1.19%   +2.51%    0    0
+single find                       90   90   +0.07%   -0.51%    0    0
+single find_all_into              90   90   -0.05%   -0.04%    0    0
+single is_match                   90   90   -0.15%   +2.46%    0    1
+single length long                30  120   +0.31%   +0.79%    0    0
+single length medium              30  120   -0.19%   -0.03%    0    1
+single length short               30  120   -0.48%   -0.98%    0    0
+single match_ids_into             90   90   -0.36%   -2.16%    0    0

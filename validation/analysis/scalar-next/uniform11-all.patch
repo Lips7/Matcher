@@ -1,0 +1,208 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index cbf20e2e..fa76a87a 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -39,6 +39,8 @@ pub(crate) struct Trie<const SCALAR: bool> {
+ // accepting transition carries a complemented index into the reports.
+ // Only an inherited output may still have an earlier start in flight.
+ struct Rows {
++    // Zero for a mixed-width alphabet, otherwise its scalar width in bytes.
++    uniform: usize,
+     cells: Vec<u32>,
+     reports: Vec<Report>,
+ }
+@@ -72,7 +74,7 @@ fn scalar_label<const ALIAS: bool>(labels: &[u16], ch: char) -> u16 {
+ }
+ 
+ impl Rows {
+-    fn build<const S: bool>(trie: &Trie<S>, stride: usize) -> Option<Box<Self>> {
++    fn build<const S: bool>(trie: &Trie<S>, stride: usize, uniform: usize) -> Option<Box<Self>> {
+         // Reserve the same space as the auxiliary byte DFA. Check the
+         // actual number of rows before allocating the construction map.
+         let nodes = &trie.nodes;
+@@ -145,7 +147,57 @@ impl Rows {
+                 }
+             }
+         }
+-        Some(Box::new(Self { cells, reports }))
++        Some(Box::new(Self {
++            cells,
++            reports,
++            uniform,
++        }))
++    }
++
++    // Share the hot loop across visitors. In a single-width alphabet
++    // a different UTF-8 width proves a root transition before decoding.
++    // Return the first report and resume at its exact successor row.
++    #[inline(never)]
++    fn uniform_report<const N: usize>(
++        &self,
++        labels: &[u16; 65536],
++        rest: &mut &[u8],
++        mut state: u32,
++    ) -> Option<&Report> {
++        const { assert!(N == 2 || N == 3) };
++        let mut bytes = *rest;
++        while let Some((token, tail)) = bytes.split_first_chunk::<N>() {
++            let lead = token[0];
++            let same = if N == 2 {
++                lead & 0xe0 == 0xc0
++            } else {
++                lead & 0xf0 == 0xe0
++            };
++            if !same {
++                // Each iteration starts on a scalar boundary. ASCII has
++                // no leading ones and every other lead encodes its width.
++                let skip = lead.leading_ones().max(1) as usize;
++                bytes = &bytes[skip..];
++                state = 0;
++                continue;
++            }
++            bytes = tail;
++            let mut key = (u16::from(lead & 31) << 6) | u16::from(token[1] & 63);
++            if N == 3 {
++                key = (key << 6) | u16::from(token[2] & 63);
++            }
++            let label = labels[usize::from(key)];
++            if label == 0 {
++                state = 0;
++                continue;
++            }
++            state = self.cells[(state + u32::from(label)) as usize];
++            if (state as i32) < 0 {
++                *rest = bytes;
++                return Some(&self.reports[!state as usize]);
++            }
++        }
++        None
+     }
+ 
+     #[inline(never)]
+@@ -156,6 +208,23 @@ impl Rows {
+         mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut state = 0;
++        // Aliases can require projection even for supplementary scalars.
++        if !ALIAS && matches!(self.uniform, 2 | 3) {
++            let labels = labels.first_chunk::<65536>().expect("scalar label table");
++            let mut rest = text.as_bytes();
++            loop {
++                let next = if self.uniform == 2 {
++                    self.uniform_report::<2>(labels, &mut rest, state)
++                } else {
++                    self.uniform_report::<3>(labels, &mut rest, state)
++                };
++                let Some(report) = next else {
++                    return ControlFlow::Continue(());
++                };
++                visit(Some(report), text.len() - rest.len())?;
++                state = report.row;
++            }
++        }
+         // A report needs the byte just past the match. A projection
+         // starts at the scalar itself. Misses require neither offset.
+         let mut chars = text.chars();
+@@ -271,10 +340,14 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             }
+         }
+         let initials = alphabet;
++        let mut uniform = Self::symbol(words[0], 0).1;
+         for word in words {
+             let mut i = 0;
+             while i < word.len() {
+                 let (c, end) = Self::symbol(word, i);
++                if end - i != uniform {
++                    uniform = 0;
++                }
+                 let entry = labels.get_mut(c)?;
+                 if *entry == 0 {
+                     alphabet += 1;
+@@ -361,7 +434,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             }
+         }
+         if SCALAR {
+-            trie.dense = Rows::build(&trie, alphabet as usize + 1);
++            trie.dense = Rows::build(&trie, alphabet as usize + 1, uniform);
+         }
+         Some(trie)
+     }
+diff --git a/matcher_rs/tests/unit/search/xor.rs b/matcher_rs/tests/unit/search/xor.rs
+index 546cd9d2..134a3fc3 100644
+--- a/matcher_rs/tests/unit/search/xor.rs
++++ b/matcher_rs/tests/unit/search/xor.rs
+@@ -283,3 +283,74 @@ fn scalar_reports_end_after_the_hit_and_projection_starts_before_the_edit() {
+     assert!(trie.dense.take().is_some());
+     check(&index);
+ }
++
++#[test]
++fn uniform_rows_reset_at_gaps_and_resume_after_each_report() {
++    for (width, a, b, unknown) in [
++        (2, '\u{80}', '\u{7ff}', 'Ж'),
++        (3, '\u{800}', '\u{ffff}', '中'),
++    ] {
++        let owned = [
++            a.to_string(),
++            format!("{a}{b}"),
++            format!("{b}{a}{a}"),
++            format!("{a}{a}"),
++            format!("{a}{b}{a}{a}{a}"),
++        ];
++        let words = owned.each_ref().map(String::as_str);
++        let mut trie = Trie::<true>::build(&words).unwrap();
++        assert_eq!(trie.dense.as_ref().unwrap().uniform, width);
++        let ac = aho_corasick::AhoCorasick::new(words).unwrap();
++        let dense = format!("{a}{b}{a}{a}{a}").repeat(16);
++        for gap in ["", " ", "é", "名", "🙂", "a𐀀\0", &unknown.to_string()] {
++            let text = format!("{gap}{a}{gap}{b}{dense}{gap}{b}{a}{gap}");
++            let expected: Vec<_> = ac
++                .find_overlapping_iter(&text)
++                .map(|h| Hit::new(h.start(), h.end(), h.pattern().as_usize()))
++                .collect();
++            verify(&trie, &text, &expected);
++            for stop in [1, 2, 3, expected.len(), expected.len() + 1] {
++                let mut seen = 0;
++                let result = trie.occurrences(&text, |id, r| {
++                    assert_eq!(expected[seen], Hit::new(r.start, r.end, id));
++                    seen += 1;
++                    if seen == stop {
++                        ControlFlow::Break(seen)
++                    } else {
++                        ControlFlow::Continue(())
++                    }
++                });
++                assert_eq!(
++                    result.break_value(),
++                    (stop <= expected.len()).then_some(stop)
++                );
++            }
++            // The ordinary mixed-width decoder must agree on all results.
++            trie.dense.as_mut().unwrap().uniform = 0;
++            verify(&trie, &text, &expected);
++            trie.dense.as_mut().unwrap().uniform = width;
++        }
++    }
++    for words in [["é", "éa"], ["中", "中é"], ["a", "a中"]] {
++        let trie = Trie::<true>::build(&words).unwrap();
++        assert_eq!(trie.dense.as_ref().unwrap().uniform, 0);
++    }
++}
++
++#[test]
++fn uniform_alphabet_keeps_width_changing_alias_barriers() {
++    let words = ["α", "αβ", "β"];
++    let ordinary = super::super::Index::build(&words, false).unwrap();
++    let normalized = Normalized::build(&words).unwrap();
++    let Normalized::Remapped(trie) = &*normalized else {
++        unreachable!()
++    };
++    assert_eq!(trie.dense.as_ref().unwrap().uniform, 2);
++    let mut hits = Vec::new();
++    let result = normalized.scan(&ordinary, "Αβ𝛂α", |id, r| {
++        hits.push((id, r));
++        ControlFlow::Continue(())
++    });
++    assert_eq!(result, ControlFlow::Continue(Some("Αβ".len())));
++    assert_eq!(hits, [(0, 0..2), (1, 0..4), (2, 2..4)]);
++}

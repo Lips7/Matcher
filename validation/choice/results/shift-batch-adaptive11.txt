@@ -1,0 +1,14 @@
+up shift-batch +10.07% +78.15% external/kogsd-medium-rank0n256/batch_is_match
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   +0.09%   +0.34%    0    1
+batch batch_find                 136  136   +0.29%   -0.52%    0    0
+batch batch_find_all             136  136   -0.02%   +1.44%    0    0
+batch batch_is_match             136  136   +0.28%   +0.13%    0    1
+batch batch_match_ids            136  136   -0.19%   +0.32%    0    0
+batch family rank0n1024           34  136   -0.30%   +1.10%    0    0
+batch family rank0n256            34  136   +0.28%   +0.61%    0    1
+batch family rank768n1024         34  136   -0.03%   -0.42%    0    0
+batch family rank768n256          34  136   +0.42%   +0.08%    0    0
+batch length medium               68  272   +0.17%   -0.58%    0    1
+batch length short                68  272   +0.01%   +1.27%    0    0

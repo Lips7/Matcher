@@ -1,0 +1,9 @@
+cell	run	CPU	Wall	direction	driftCPU	driftWall
+external/ja-long-head128/find	probe	+17.44%	+38.04%	1	5.30%	25.87%
+external/ja-long-tail128/is_match	probe	+22.52%	+64.92%	1	5.30%	25.87%
+external/ja-long-tail128/match_ids_into	probe	+25.66%	+42.22%	1	5.30%	25.87%
+external/zh-short-tail128/is_match	probe	+9.99%	+40.92%	1	5.30%	25.87%
+external/ja-long-head128/find	reverse	+13.42%	+24.52%	0	6.20%	55.92%
+external/ja-long-tail128/is_match	reverse	+16.41%	+129.60%	0	6.20%	55.92%
+external/ja-long-tail128/match_ids_into	reverse	+11.58%	-29.92%	0	6.20%	55.92%
+external/zh-short-tail128/is_match	reverse	+6.48%	+7.44%	0	6.20%	55.92%

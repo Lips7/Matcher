@@ -1,0 +1,8 @@
+natural-cjk	external/ja-long-head128/find
+natural-cjk	external/ja-long-tail128/is_match
+natural-cjk	external/ja-long-tail128/match_ids_into
+natural-cjk	external/zh-short-tail128/is_match
+novel-s	external/de-long-case128/find_all_into
+novel-hold-s	external/ro-long-case512/find_all_into
+novel-hold-s	external/pt-medium-case24/find_all_into
+held-jni	external/held-jni-mix128/find_all_into

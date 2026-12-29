@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/eleventh/vocab
+(cd ../../twelfth/vocabulary/prepared;sha256sum --quiet -c ../../../eleventh/vocab/inputs.sha256)
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+for i in 0 2 4;do nice -n 8 bash go "$i" >"go-$i.log" 2>&1 & done
+wait
+for i in 0 2 4;do test -e "all-combined11-$i.done"; done
+for j in audits comparisons clocks strata verify_prose; do python3 "$j.py" >"$j.txt";done
+cat audits.txt
+for f in runs/*.tsv;do sha256sum --quiet -c "${f%.tsv}.digests";done
+sha256sum runs/*.tsv plans/*.txt results/labels >checksums.sha256
+(cd ../../twelfth/vocabulary/prepared;sha256sum --quiet -c ../../../eleventh/vocab/inputs.sha256)
+touch all.done

@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;P=$s/ongoing/main;N=$s/ongoing/eleventh; . "$s/tool-env";export CARGO_BUILD_JOBS=1
+v=$1;cd "$P/$v";touch matcher_rs/src/lib.rs
+CARGO_TARGET_DIR="$s/review-target" nice -n8 cargo test --locked -p matcher_rs --lib >"$N/$v-test.log" 2>&1 || { tail -32 "$N/$v-test.log";exit 2; }
+tail -3 "$N/$v-test.log"
+nice -n9 bash "$P/build" "$v" "$2"

@@ -1,0 +1,9 @@
+0d6a6ff1471c266cc1a1b7efc29dcea0d2e9f9930d98d7f293f6be390e17fa23  /workspace/scratch/ongoing/eleventh/proof-all.patch
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+rustc 1.101.0 (4fe83d837 2026-12-22)
+binary: rustc
+commit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25
+commit-date: 2026-12-22
+host: x86_64-unknown-linux-gnu
+release: 1.101.0
+LLVM version: 23.1.8

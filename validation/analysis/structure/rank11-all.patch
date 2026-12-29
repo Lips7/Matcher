@@ -1,0 +1,157 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..8ce90a3e 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -321,7 +321,9 @@ impl Compiled {
+                 }
+                 if positions {
+                     scratch.record_position(target, &span);
+-                } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
++                } else if target.threshold == 1
++                    || scratch.joined_count(self, goal, target.fact, target.threshold)
++                {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+             }
+@@ -481,7 +483,8 @@ impl Compiled {
+                             &(source.start + source_base..source.end + source_base),
+                         );
+                         complete &= target.threshold == 1 || crossed;
+-                    } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
++                    } else if target.threshold == 1
++                        || scratch.joined_count(self, goal, target.fact, target.threshold)
+                     {
+                         scratch.ids.joined(self, target.fact, goal, witness)?;
+                     } else {
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..421f8ccf 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -292,6 +292,38 @@ impl Scratch {
+         self.segments[fact].increment_until(self.view_epoch, threshold)
+     }
+ 
++    // RuleBlocks inserts the missing positive lanes only at finalization.
++    // A missing lane immediately above a real positive belongs exclusively
++    // to that fact. Use it as the first hit of a two-hit threshold. The
++    // adjacent real bit records completion through the ordinary mask path.
++    #[inline]
++    pub(super) fn joined_count(
++        &mut self,
++        compiled: &Compiled,
++        goal: super::stream::Goal,
++        fact: usize,
++        threshold: u32,
++    ) -> bool {
++        if threshold == 2 && matches!(goal, super::stream::Goal::MaskedIds) {
++            let masks = compiled.facts.masks.as_ref().unwrap();
++            let hit = masks.hits[fact];
++            // Veto bits shift into lane zero, which is always required.
++            let first = (hit.bits << 1) & masks.initial[hit.word];
++            if first != 0 {
++                let word = &mut self.ids.words[hit.word];
++                if *word & first != 0 {
++                    return *word & (first >> 1) == 0;
++                }
++                if *word == 0 {
++                    self.ids.touched.push(hit.word);
++                }
++                *word |= first;
++                return false;
++            }
++        }
++        self.count(fact, threshold)
++    }
++
+     // Every unguarded subscriber has received enough occurrences of this
+     // pattern once the largest threshold in its posting list is reached.
+     #[inline]
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index 9ab5f4dc..09dc1da4 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -222,3 +222,84 @@ fn block_selection_depends_on_shared_words_not_dictionary_size() {
+     assert!(unique.facts.masks.is_some());
+     check_ids(&unique, "left511 right511", &[512]);
+ }
++
++#[test]
++fn joined_pairs_use_only_missing_positive_lanes() {
++    let c = Compiled::build(vec![
++        rule(4, Transform::NONE, r"\bCat\b|kit{2,}~LATE"),
++        rule(7, Transform::NORMALIZE, "s{2,}"),
++        rule(9, Transform::NONE, "xx{2,}"),
++        rule(11, Transform::NORMALIZE, "q|qq{2,}"),
++    ])
++    .unwrap();
++    assert!(c.facts.masks.is_some());
++    let mut scratch = Scratch::new();
++    for n in [0, 383, 384, 4096] {
++        let gap = ".".repeat(n);
++        for (left, right, expected) in [
++            ("Cat", "s xx q", &[][..]),
++            ("xCat", "kit", &[]),
++            ("CAT", "kit ß", &[7]),
++            ("Cat", "kit ß xxx qq", &[4, 7, 9, 11]),
++            ("Cat kit ß", "LATE", &[7]),
++            ("Cat", "s xx q", &[]),
++            ("kit", "s xx q", &[]),
++        ] {
++            let mut ids = Vec::new();
++            c.all(&format!("{left}{gap} {right}"), &mut scratch, &mut ids);
++            ids.sort_unstable();
++            assert_eq!(ids, expected, "{left} {n} {right}");
++            assert!(scratch.segments.is_empty());
++        }
++    }
++}
++
++#[test]
++fn shared_pairs_cross_once_and_preserve_counted_vetoes() {
++    let build = || {
++        let mut specs = (0..35)
++            .map(|id| {
++                let scope = if id % 2 == 0 {
++                    Transform::NONE
++                } else {
++                    Transform::NORMALIZE
++                };
++                rule(id, scope, r"\bgo\b{2,}~stop")
++            })
++            .collect::<Vec<_>>();
++        specs.extend([
++            // No spare lane, a larger threshold and multiple vetoes.
++            rule(40, Transform::NONE, "m{2,}&n{2,}&o{2,}"),
++            rule(41, Transform::NORMALIZE, "s{3,}"),
++            rule(42, Transform::NONE, "yes~no~bad"),
++            // A common threshold can be both required and forbidden.
++            rule(43, Transform::NORMALIZE, r"yes&\bgo\b{0,1}"),
++            rule(44, Transform::NORMALIZE, "s{2}"),
++            rule(45, Transform::NORMALIZE, "yes&x{0,1}"),
++        ]);
++        Compiled::build(specs).unwrap()
++    };
++    let fast = build();
++    let mut reference = build();
++    assert!(reference.facts.masks.take().is_some());
++    let mut scratch = Scratch::new();
++    for n in [0, 384, 4096] {
++        let gap = ".".repeat(n);
++        for (head, tail) in [
++            ("go", "yes"),
++            ("go", "GO yes ß"),
++            ("go", "go yes xx"),
++            ("go go", "go yes STOP ßS"),
++            ("go go", "go yes stop"),
++            ("Xgo go mm n", "n oo yes no x"),
++            ("go", "go yes bad"),
++            ("", ""),
++        ] {
++            let text = format!("{head}{gap} {tail}");
++            let mut ids = Vec::new();
++            fast.all(&text, &mut scratch, &mut ids);
++            ids.sort_unstable();
++            check_ids(&reference, &text, &ids);
++        }
++    }
++}

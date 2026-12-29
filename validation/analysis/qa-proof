@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;N=$s/ongoing/eleventh
+. "$s/tool-env";export CARGO_BUILD_JOBS=1 PYTHONDONTWRITEBYTECODE=1
+cd "$N/proof"
+test "$(git rev-parse HEAD)" = "$(cat "$N/proof-rev")"
+test "$(git rev-parse HEAD^)" = "$(cat "$N/folded-rev")"
+test "$(git diff --name-only HEAD^ HEAD)" = matcher_rs/tests/unit/compiler/input.rs
+git diff 32351e04 -- matcher_rs/src matcher_rs/tests | cmp - "$N/proof-all.patch"
+git diff --exit-code
+q=$N/qa/proof
+mkdir -p "$q"
+for job in native lint;do
+ if test -e "$q/$job.done";then continue;fi
+ until test -e "$N/qa/folded/$job.done";do sleep 15;done
+ sed 's@/folded@/proof@g' "$N/qa/folded/$job.sh" > "$q/$job.sh"
+ bash "$q/$job.sh" |tee "$q/$job.out"
+ touch "$q/$job.done"
+done

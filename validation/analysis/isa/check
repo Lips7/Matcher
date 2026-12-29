@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch
+. "$s/tool-env"
+cd "$(dirname "$0")"
+base=${1:-$s/ongoing/main/combined11}/matcher_rs
+{
+echo 'type State = u32;'
+sed -n '/^fn accepting_mask(/,/^}/p' "$base/src/search/lanes.rs"
+echo 'mod tests {'
+echo '#[test]'
+sed -n '/^fn state_masks_preserve_every_lane_combination_across_the_sign_bit(/,/^}/p' "$base/tests/unit/search/lanes.rs"
+echo '}'
+} >mask.rs
+sha256sum mask.rs
+rustc --version
+for t in x86 arm wasm-simd wasm-scalar;do
+  echo "$t"
+  case $t in
+  x86) args=();run=();;
+  arm) args=(--target aarch64-unknown-linux-musl -C linker=rust-lld);run=("$s/arm-tools/usr/bin/qemu-aarch64" -cpu max);;
+  wasm-*) feature=+simd128;if [[ "$t" == wasm-scalar ]];then feature=-simd128;fi
+  args=(--target wasm32-wasip1 -C target-feature="$feature");run=(node --no-warnings ./run-wasi-test.mjs);;
+  esac
+  rustc --edition 2024 -O --test mask.rs "${args[@]}" -o "$t"
+  "${run[@]}" "./$t" --test-threads=1 >"$t.log"
+  grep -F '1 passed; 0 failed' "$t.log"
+done

@@ -1,0 +1,676 @@
+[views11 replay_literals addr=0x4d0360 nm_size=0x49a frame_est=152]
+
+/workspace/scratch/batchlab/profile-on-views11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004d0360 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1R_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1R_8distinctuB1M_B2l_E0E0EBa_>:
+  4d0360:	55                   	push   rbp
+  4d0361:	41 57                	push   r15
+  4d0363:	41 56                	push   r14
+  4d0365:	41 55                	push   r13
+  4d0367:	41 54                	push   r12
+  4d0369:	53                   	push   rbx
+  4d036a:	48 83 ec 68          	sub    rsp,0x68
+  4d036e:	49 89 ce             	mov    r14,rcx
+  4d0371:	48 89 54 24 60       	mov    QWORD PTR [rsp+0x60],rdx
+  4d0376:	49 89 ff             	mov    r15,rdi
+  4d0379:	4c 8b 1f             	mov    r11,QWORD PTR [rdi]
+  4d037c:	4d 8b a3 60 02 00 00 	mov    r12,QWORD PTR [r11+0x260]
+  4d0383:	49 83 c4 3f          	add    r12,0x3f
+  4d0387:	49 c1 ec 06          	shr    r12,0x6
+  4d038b:	74 38                	je     4d03c5 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1R_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1R_8distinctuB1M_B2l_E0E0EBa_+0x65>
+  4d038d:	48 89 34 24          	mov    QWORD PTR [rsp],rsi
+  4d0391:	4d 89 fd             	mov    r13,r15
+  4d0394:	4d 89 df             	mov    r15,r11
+  4d0397:	4a 8d 2c e5 00 00 00 	lea    rbp,[r12*8+0x0]
+  4d039e:	00 
+  4d039f:	be 01 00 00 00       	mov    esi,0x1
+  4d03a4:	48 89 ef             	mov    rdi,rbp
+  4d03a7:	ff 15 53 03 1d 00    	call   QWORD PTR [rip+0x1d0353]        # 6a0700 <calloc@GLIBC_2.2.5>
+  4d03ad:	48 85 c0             	test   rax,rax
+  4d03b0:	0f 84 10 04 00 00    	je     4d07c6 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1R_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1R_8distinctuB1M_B2l_E0E0EBa_+0x466>
+  4d03b6:	48 89 c3             	mov    rbx,rax
+  4d03b9:	4d 89 fb             	mov    r11,r15
+  4d03bc:	4d 89 ef             	mov    r15,r13
+  4d03bf:	48 8b 34 24          	mov    rsi,QWORD PTR [rsp]
+  4d03c3:	eb 05                	jmp    4d03ca <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1R_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1R_8distinctuB1M_B2l_E0E0EBa_+0x6a>
+  4d03c5:	bb 08 00 00 00       	mov    ebx,0x8
+  4d03ca:	49 8b 4f 10          	mov    rcx,QWORD PTR [r15+0x10]
+  4d03ce:	4d                   	rex.WRB
+  4d03cf:	8b                   	.byte 0x8b
+
+[views11 scan_block addr=0x551ac0 nm_size=0x616 frame_est=152]
+
+/workspace/scratch/batchlab/profile-on-views11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000551ac0 <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_>:
+  551ac0:	55                   	push   rbp
+  551ac1:	41 57                	push   r15
+  551ac3:	41 56                	push   r14
+  551ac5:	41 55                	push   r13
+  551ac7:	41 54                	push   r12
+  551ac9:	53                   	push   rbx
+  551aca:	48 83 ec 68          	sub    rsp,0x68
+  551ace:	49 89 d1             	mov    r9,rdx
+  551ad1:	48 89 74 24 58       	mov    QWORD PTR [rsp+0x58],rsi
+  551ad6:	31 c0                	xor    eax,eax
+  551ad8:	48 29 ca             	sub    rdx,rcx
+  551adb:	48 0f 43 c2          	cmovae rax,rdx
+  551adf:	48 b9 ab aa aa aa aa 	movabs rcx,0xaaaaaaaaaaaaaaab
+  551ae6:	aa aa aa 
+  551ae9:	48 f7 e1             	mul    rcx
+  551aec:	49 89 d4             	mov    r12,rdx
+  551aef:	49 c1 ec 02          	shr    r12,0x2
+  551af3:	4b 8d 0c a4          	lea    rcx,[r12+r12*4]
+  551af7:	4c 89 c8             	mov    rax,r9
+  551afa:	48 89 4c 24 40       	mov    QWORD PTR [rsp+0x40],rcx
+  551aff:	48 29 c8             	sub    rax,rcx
+  551b02:	48 89 44 24 48       	mov    QWORD PTR [rsp+0x48],rax
+  551b07:	4c 39 c8             	cmp    rax,r9
+  551b0a:	0f 87 3c 05 00 00    	ja     55204c <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_+0x58c>
+  551b10:	4b 8d 04 24          	lea    rax,[r12+r12*1]
+  551b14:	48 89 c2             	mov    rdx,rax
+  551b17:	4c 39 c8             	cmp    rax,r9
+  551b1a:	0f 87 43 05 00 00    	ja     552063 <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_+0x5a3>
+  551b20:	4b 8d 04 64          	lea    rax,[r12+r12*2]
+  551b24:	48 89 44 24 38       	mov    QWORD PTR [rsp+0x38],rax
+  551b29:	4c 39 c8             	cmp    rax,r9
+  551b2c:	0f                   	.byte 0xf
+  551b2d:	87 47 05             	xchg   DWORD PTR [rdi+0x5],eax
+
+[views11 visit addr=0x597f30 nm_size=0x11b frame_est=72]
+
+/workspace/scratch/batchlab/profile-on-views11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000597f30 <_RNCINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB8_11PlainBlocks5visituNCINvMs0_NtNtBc_5query8literalsNtNtBc_8compiler5Group17distinct_literalsuNCINvMNtB1p_8positionNtB2v_16LiteralPositions4scanNCINvNtB2v_5tiles7collectNCINvMs0_B2v_NtB1L_8Compiled11visit_viewsKb1_QNCNvB3H_13all_positions0Es_0E0QB3C_E0E0Es_0Bc_>:
+  597f30:	55                   	push   rbp
+  597f31:	41 57                	push   r15
+  597f33:	41 56                	push   r14
+  597f35:	41 55                	push   r13
+  597f37:	41 54                	push   r12
+  597f39:	53                   	push   rbx
+  597f3a:	48 83 ec 18          	sub    rsp,0x18
+  597f3e:	48 89 d3             	mov    rbx,rdx
+  597f41:	48 89 f0             	mov    rax,rsi
+  597f44:	48 8b b6 60 02 00 00 	mov    rsi,QWORD PTR [rsi+0x260]
+  597f4b:	48 39 f2             	cmp    rdx,rsi
+  597f4e:	0f 83 d2 00 00 00    	jae    598026 <_RNCINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB8_11PlainBlocks5visituNCINvMs0_NtNtBc_5query8literalsNtNtBc_8compiler5Group17distinct_literalsuNCINvMNtB1p_8positionNtB2v_16LiteralPositions4scanNCINvNtB2v_5tiles7collectNCINvMs0_B2v_NtB1L_8Compiled11visit_viewsKb1_QNCNvB3H_13all_positions0Es_0E0QB3C_E0E0Es_0Bc_+0xf6>
+  597f54:	49 89 ce             	mov    r14,rcx
+  597f57:	49 89 fc             	mov    r12,rdi
+  597f5a:	48 8b 80 58 02 00 00 	mov    rax,QWORD PTR [rax+0x258]
+  597f61:	44 8b 2c d8          	mov    r13d,DWORD PTR [rax+rbx*8]
+  597f65:	48 8b 3f             	mov    rdi,QWORD PTR [rdi]
+  597f68:	48 89 de             	mov    rsi,rbx
+  597f6b:	ff 15 77 8b 10 00    	call   QWORD PTR [rip+0x108b77]        # 6a0ae8 <_DYNAMIC+0x600>
+  597f71:	84 c0                	test   al,al
+  597f73:	74 6b                	je     597fe0 <_RNCINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB8_11PlainBlocks5visituNCINvMs0_NtNtBc_5query8literalsNtNtBc_8compiler5Group17distinct_literalsuNCINvMNtB1p_8positionNtB2v_16LiteralPositions4scanNCINvNtB2v_5tiles7collectNCINvMs0_B2v_NtB1L_8Compiled11visit_viewsKb1_QNCNvB3H_13all_positions0Es_0E0QB3C_E0E0Es_0Bc_+0xb0>
+  597f75:	4d 89 f7             	mov    r15,r14
+  597f78:	4d 29 ef             	sub    r15,r13
+  597f7b:	4d 8b 64 24 08       	mov    r12,QWORD PTR [r12+0x8]
+  597f80:	49 8b 04 24          	mov    rax,QWORD PTR [r12]
+  597f84:	48 89 44 24 10       	mov    QWORD PTR [rsp+0x10],rax
+  597f89:	49 8b 44 24 08       	mov    rax,QWORD PTR [r12+0x8]
+  597f8e:	48 89 44 24 08       	mov    QWORD PTR [rsp+0x8],rax
+  597f93:	4d 8b 6c 24 10       	mov    r13,QWORD PTR [r12+0x10]
+  597f98:	49 8b 6d 00          	mov    rbp,QWORD PTR [r13+0x0]
+  597f9c:	48 8b 45 00          	mov    rax,QWORD PTR [rbp+0x0]
+
+[views11 visit_ends_false addr=0x4ba560 nm_size=0xb5d frame_est=16808]
+
+/workspace/scratch/batchlab/profile-on-views11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004ba560 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks10visit_endsKb0_uNCINvB2_5visituNCINvMNtNtBa_5query7anchorsNtNtBa_8compiler8Compiled21scan_anchor_positionsKB1i_QQNCNvMs0_NtB1J_8positionB22_11first_proofs_0E0E0NCB1o_s_0EBa_>:
+  4ba560:	55                   	push   rbp
+  4ba561:	41 57                	push   r15
+  4ba563:	41 56                	push   r14
+  4ba565:	41 55                	push   r13
+  4ba567:	41 54                	push   r12
+  4ba569:	53                   	push   rbx
+  4ba56a:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4ba571:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4ba578:	00 
+  4ba579:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4ba580:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4ba587:	00 
+  4ba588:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4ba58f:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4ba596:	00 
+  4ba597:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4ba59e:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4ba5a5:	00 
+  4ba5a6:	48 81 ec 78 01 00 00 	sub    rsp,0x178
+  4ba5ad:	48 89 b4 24 a0 00 00 	mov    QWORD PTR [rsp+0xa0],rsi
+  4ba5b4:	00 
+  4ba5b5:	48 89 94 24 a8 00 00 	mov    QWORD PTR [rsp+0xa8],rdx
+  4ba5bc:	00 
+  4ba5bd:	0f 57 c0             	xorps  xmm0,xmm0
+  4ba5c0:	0f 11 84 24 68 41 00 	movups XMMWORD PTR [rsp+0x4168],xmm0
+  4ba5c7:	00 
+  4ba5c8:	0f 11 84 24 58 41 00 	movups XMMWORD PTR [rsp+0x4158],xmm0
+  4ba5cf:	00 
+
+[views11 visit_ends_true addr=0x4c6600 nm_size=0xac2 frame_est=16856]
+
+/workspace/scratch/batchlab/profile-on-views11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004c6600 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1r_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1r_8distinctuB1m_B1V_E0EBa_>:
+  4c6600:	55                   	push   rbp
+  4c6601:	41 57                	push   r15
+  4c6603:	41 56                	push   r14
+  4c6605:	41 55                	push   r13
+  4c6607:	41 54                	push   r12
+  4c6609:	53                   	push   rbx
+  4c660a:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4c6611:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4c6618:	00 
+  4c6619:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4c6620:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4c6627:	00 
+  4c6628:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4c662f:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4c6636:	00 
+  4c6637:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4c663e:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4c6645:	00 
+  4c6646:	48 81 ec a8 01 00 00 	sub    rsp,0x1a8
+  4c664d:	48 89 b4 24 e0 00 00 	mov    QWORD PTR [rsp+0xe0],rsi
+  4c6654:	00 
+  4c6655:	48 89 b4 24 a0 00 00 	mov    QWORD PTR [rsp+0xa0],rsi
+  4c665c:	00 
+  4c665d:	48 89 94 24 a8 00 00 	mov    QWORD PTR [rsp+0xa8],rdx
+  4c6664:	00 
+  4c6665:	0f 57 c0             	xorps  xmm0,xmm0
+  4c6668:	0f 11 84 24 98 41 00 	movups XMMWORD PTR [rsp+0x4198],xmm0
+  4c666f:	00 
+
+[combined11 log_states addr=0x5cd100 nm_size=0x253 frame_est=136]
+
+/workspace/scratch/batchlab/profile-on-combined11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000005cd100 <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states>:
+  5cd100:	55                   	push   rbp
+  5cd101:	41 57                	push   r15
+  5cd103:	41 56                	push   r14
+  5cd105:	41 55                	push   r13
+  5cd107:	41 54                	push   r12
+  5cd109:	53                   	push   rbx
+  5cd10a:	48 83 ec 58          	sub    rsp,0x58
+  5cd10e:	49 89 c9             	mov    r9,rcx
+  5cd111:	48 81 f9 00 10 00 00 	cmp    rcx,0x1000
+  5cd118:	0f 87 e6 01 00 00    	ja     5cd304 <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states+0x204>
+  5cd11e:	31 c0                	xor    eax,eax
+  5cd120:	4c 89 c9             	mov    rcx,r9
+  5cd123:	48 29 f1             	sub    rcx,rsi
+  5cd126:	48 0f 43 c1          	cmovae rax,rcx
+  5cd12a:	44 69 d0 ab aa 00 00 	imul   r10d,eax,0xaaab
+  5cd131:	41 c1 ea 12          	shr    r10d,0x12
+  5cd135:	4b 8d 0c 92          	lea    rcx,[r10+r10*4]
+  5cd139:	4d 89 cc             	mov    r12,r9
+  5cd13c:	49 29 cc             	sub    r12,rcx
+  5cd13f:	4d 39 cc             	cmp    r12,r9
+  5cd142:	0f 87 d3 01 00 00    	ja     5cd31b <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states+0x21b>
+  5cd148:	43 8d 04 12          	lea    eax,[r10+r10*1]
+  5cd14c:	4c 39 c8             	cmp    rax,r9
+  5cd14f:	0f 87 e8 01 00 00    	ja     5cd33d <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states+0x23d>
+  5cd155:	4f 8d 1c 52          	lea    r11,[r10+r10*2]
+  5cd159:	4d 39 cb             	cmp    r11,r9
+  5cd15c:	0f 87 ce 01 00 00    	ja     5cd330 <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states+0x230>
+  5cd162:	42 8d 1c 95 00 00 00 	lea    ebx,[r10*4+0x0]
+  5cd169:	00 
+  5cd16a:	4c 39 cb             	cmp    rbx,r9
+  5cd16d:	0f                   	.byte 0xf
+  5cd16e:	87 c2                	xchg   edx,eax
+
+[combined11 replay_literals addr=0x4c4150 nm_size=0x49a frame_est=152]
+
+/workspace/scratch/batchlab/profile-on-combined11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004c4150 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1R_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1R_8distinctuB1M_B2l_E0E0EBa_>:
+  4c4150:	55                   	push   rbp
+  4c4151:	41 57                	push   r15
+  4c4153:	41 56                	push   r14
+  4c4155:	41 55                	push   r13
+  4c4157:	41 54                	push   r12
+  4c4159:	53                   	push   rbx
+  4c415a:	48 83 ec 68          	sub    rsp,0x68
+  4c415e:	49 89 ce             	mov    r14,rcx
+  4c4161:	48 89 54 24 60       	mov    QWORD PTR [rsp+0x60],rdx
+  4c4166:	49 89 ff             	mov    r15,rdi
+  4c4169:	4c 8b 1f             	mov    r11,QWORD PTR [rdi]
+  4c416c:	4d 8b a3 60 02 00 00 	mov    r12,QWORD PTR [r11+0x260]
+  4c4173:	49 83 c4 3f          	add    r12,0x3f
+  4c4177:	49 c1 ec 06          	shr    r12,0x6
+  4c417b:	74 38                	je     4c41b5 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1R_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1R_8distinctuB1M_B2l_E0E0EBa_+0x65>
+  4c417d:	48 89 34 24          	mov    QWORD PTR [rsp],rsi
+  4c4181:	4d 89 fd             	mov    r13,r15
+  4c4184:	4d 89 df             	mov    r15,r11
+  4c4187:	4a 8d 2c e5 00 00 00 	lea    rbp,[r12*8+0x0]
+  4c418e:	00 
+  4c418f:	be 01 00 00 00       	mov    esi,0x1
+  4c4194:	48 89 ef             	mov    rdi,rbp
+  4c4197:	ff 15 8b a7 1c 00    	call   QWORD PTR [rip+0x1ca78b]        # 68e928 <calloc@GLIBC_2.2.5>
+  4c419d:	48 85 c0             	test   rax,rax
+  4c41a0:	0f 84 10 04 00 00    	je     4c45b6 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1R_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1R_8distinctuB1M_B2l_E0E0EBa_+0x466>
+  4c41a6:	48 89 c3             	mov    rbx,rax
+  4c41a9:	4d 89 fb             	mov    r11,r15
+  4c41ac:	4d 89 ef             	mov    r15,r13
+  4c41af:	48 8b 34 24          	mov    rsi,QWORD PTR [rsp]
+  4c41b3:	eb 05                	jmp    4c41ba <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1R_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1R_8distinctuB1M_B2l_E0E0EBa_+0x6a>
+  4c41b5:	bb 08 00 00 00       	mov    ebx,0x8
+  4c41ba:	49 8b 4f 10          	mov    rcx,QWORD PTR [r15+0x10]
+  4c41be:	4d                   	rex.WRB
+  4c41bf:	8b                   	.byte 0x8b
+
+[combined11 scan_block addr=0x542080 nm_size=0x616 frame_est=152]
+
+/workspace/scratch/batchlab/profile-on-combined11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000542080 <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_>:
+  542080:	55                   	push   rbp
+  542081:	41 57                	push   r15
+  542083:	41 56                	push   r14
+  542085:	41 55                	push   r13
+  542087:	41 54                	push   r12
+  542089:	53                   	push   rbx
+  54208a:	48 83 ec 68          	sub    rsp,0x68
+  54208e:	49 89 d1             	mov    r9,rdx
+  542091:	48 89 74 24 58       	mov    QWORD PTR [rsp+0x58],rsi
+  542096:	31 c0                	xor    eax,eax
+  542098:	48 29 ca             	sub    rdx,rcx
+  54209b:	48 0f 43 c2          	cmovae rax,rdx
+  54209f:	48 b9 ab aa aa aa aa 	movabs rcx,0xaaaaaaaaaaaaaaab
+  5420a6:	aa aa aa 
+  5420a9:	48 f7 e1             	mul    rcx
+  5420ac:	49 89 d4             	mov    r12,rdx
+  5420af:	49 c1 ec 02          	shr    r12,0x2
+  5420b3:	4b 8d 0c a4          	lea    rcx,[r12+r12*4]
+  5420b7:	4c 89 c8             	mov    rax,r9
+  5420ba:	48 89 4c 24 40       	mov    QWORD PTR [rsp+0x40],rcx
+  5420bf:	48 29 c8             	sub    rax,rcx
+  5420c2:	48 89 44 24 48       	mov    QWORD PTR [rsp+0x48],rax
+  5420c7:	4c 39 c8             	cmp    rax,r9
+  5420ca:	0f 87 3c 05 00 00    	ja     54260c <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_+0x58c>
+  5420d0:	4b 8d 04 24          	lea    rax,[r12+r12*1]
+  5420d4:	48 89 c2             	mov    rdx,rax
+  5420d7:	4c 39 c8             	cmp    rax,r9
+  5420da:	0f 87 43 05 00 00    	ja     542623 <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_+0x5a3>
+  5420e0:	4b 8d 04 64          	lea    rax,[r12+r12*2]
+  5420e4:	48 89 44 24 38       	mov    QWORD PTR [rsp+0x38],rax
+  5420e9:	4c 39 c8             	cmp    rax,r9
+  5420ec:	0f                   	.byte 0xf
+  5420ed:	87 47 05             	xchg   DWORD PTR [rdi+0x5],eax
+
+[combined11 stream_ends addr=0x4c1df0 nm_size=0x55f frame_est=16584]
+
+/workspace/scratch/batchlab/profile-on-combined11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004c1df0 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks11stream_endsuNCINvB2_5visituNCINvMs0_NtNtBa_5query8literalsNtNtBa_8compiler5Group17distinct_literalsuNCINvMNtB1J_8positionNtB2P_16LiteralPositions4scanNCINvNtB2P_5tiles7collectNCINvMs0_B2P_NtB25_8Compiled11visit_viewsKb1_QNCNvB41_13all_positions0Es_0E0QB3W_E0E0E0EBa_>:
+  4c1df0:	55                   	push   rbp
+  4c1df1:	41 57                	push   r15
+  4c1df3:	41 56                	push   r14
+  4c1df5:	41 55                	push   r13
+  4c1df7:	41 54                	push   r12
+  4c1df9:	53                   	push   rbx
+  4c1dfa:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4c1e01:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4c1e08:	00 
+  4c1e09:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4c1e10:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4c1e17:	00 
+  4c1e18:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4c1e1f:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4c1e26:	00 
+  4c1e27:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4c1e2e:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4c1e35:	00 
+  4c1e36:	48 81 ec 98 00 00 00 	sub    rsp,0x98
+  4c1e3d:	48 89 54 24 38       	mov    QWORD PTR [rsp+0x38],rdx
+  4c1e42:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+  4c1e46:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+  4c1e4a:	48 85 c0             	test   rax,rax
+  4c1e4d:	0f 84 6c 04 00 00    	je     4c22bf <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks11stream_endsuNCINvB2_5visituNCINvMs0_NtNtBa_5query8literalsNtNtBa_8compiler5Group17distinct_literalsuNCINvMNtB1J_8positionNtB2P_16LiteralPositions4scanNCINvNtB2P_5tiles7collectNCINvMs0_B2P_NtB25_8Compiled11visit_viewsKb1_QNCNvB41_13all_positions0Es_0E0QB3W_E0E0E0EBa_+0x4cf>
+  4c1e53:	4d 89 c6             	mov    r14,r8
+  4c1e56:	49 89 cc             	mov    r12,rcx
+  4c1e59:	48 89 f5             	mov    rbp,rsi
+  4c1e5c:	48 8b 47 18          	mov    rax,QWORD PTR [rdi+0x18]
+
+[combined11 visit_ends_false addr=0x4af060 nm_size=0xa0f frame_est=16776]
+
+/workspace/scratch/batchlab/profile-on-combined11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004af060 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks10visit_endsKb0_jNCINvB2_9visit_idsjNCNvMNtNtBa_5query8evaluateNtNtBa_8compiler8Compiled13presence_hits0Es_0NCB1o_s0_0EBa_>:
+  4af060:	55                   	push   rbp
+  4af061:	41 57                	push   r15
+  4af063:	41 56                	push   r14
+  4af065:	41 55                	push   r13
+  4af067:	41 54                	push   r12
+  4af069:	53                   	push   rbx
+  4af06a:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4af071:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4af078:	00 
+  4af079:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4af080:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4af087:	00 
+  4af088:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4af08f:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4af096:	00 
+  4af097:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4af09e:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4af0a5:	00 
+  4af0a6:	48 81 ec 58 01 00 00 	sub    rsp,0x158
+  4af0ad:	48 89 74 24 78       	mov    QWORD PTR [rsp+0x78],rsi
+  4af0b2:	0f 57 c0             	xorps  xmm0,xmm0
+  4af0b5:	0f 11 84 24 48 41 00 	movups XMMWORD PTR [rsp+0x4148],xmm0
+  4af0bc:	00 
+  4af0bd:	0f 11 84 24 38 41 00 	movups XMMWORD PTR [rsp+0x4138],xmm0
+  4af0c4:	00 
+  4af0c5:	0f 11 84 24 28 41 00 	movups XMMWORD PTR [rsp+0x4128],xmm0
+  4af0cc:	00 
+  4af0cd:	48                   	rex.W
+  4af0ce:	8b                   	.byte 0x8b
+  4af0cf:	57                   	push   rdi
+
+[combined11 visit_ends_true addr=0x4b19a0 nm_size=0xac2 frame_est=16856]
+
+/workspace/scratch/batchlab/profile-on-combined11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004b19a0 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks10visit_endsKb1_uNCINvMs_B6_NtB8_5Index10exhaustiveuNCINvB1r_11visit_mixedNCNvNtNtNtBa_5query8literals5plain11visit_plains7_0Es_0E0NCINvB1r_8distinctuB1m_B1V_E0EBa_>:
+  4b19a0:	55                   	push   rbp
+  4b19a1:	41 57                	push   r15
+  4b19a3:	41 56                	push   r14
+  4b19a5:	41 55                	push   r13
+  4b19a7:	41 54                	push   r12
+  4b19a9:	53                   	push   rbx
+  4b19aa:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4b19b1:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4b19b8:	00 
+  4b19b9:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4b19c0:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4b19c7:	00 
+  4b19c8:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4b19cf:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4b19d6:	00 
+  4b19d7:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4b19de:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4b19e5:	00 
+  4b19e6:	48 81 ec a8 01 00 00 	sub    rsp,0x1a8
+  4b19ed:	48 89 b4 24 e0 00 00 	mov    QWORD PTR [rsp+0xe0],rsi
+  4b19f4:	00 
+  4b19f5:	48 89 b4 24 a0 00 00 	mov    QWORD PTR [rsp+0xa0],rsi
+  4b19fc:	00 
+  4b19fd:	48 89 94 24 a8 00 00 	mov    QWORD PTR [rsp+0xa8],rdx
+  4b1a04:	00 
+  4b1a05:	0f 57 c0             	xorps  xmm0,xmm0
+  4b1a08:	0f 11 84 24 98 41 00 	movups XMMWORD PTR [rsp+0x4198],xmm0
+  4b1a0f:	00 
+
+[adaptive11 buffered_ends addr=0x4cbc00 nm_size=0xa6e frame_est=16824]
+
+/workspace/scratch/batchlab/profile-on-adaptive11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004cbc00 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks13buffered_endsKb1_uNCNvNtNtNtBa_5query8literals5plain11visit_plains4_0QNCINvMs_B6_NtB8_5Index8distinctuB1p_NCB1r_s5_0E0EBa_>:
+  4cbc00:	55                   	push   rbp
+  4cbc01:	41 57                	push   r15
+  4cbc03:	41 56                	push   r14
+  4cbc05:	41 55                	push   r13
+  4cbc07:	41 54                	push   r12
+  4cbc09:	53                   	push   rbx
+  4cbc0a:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4cbc11:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4cbc18:	00 
+  4cbc19:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4cbc20:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4cbc27:	00 
+  4cbc28:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4cbc2f:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4cbc36:	00 
+  4cbc37:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4cbc3e:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4cbc45:	00 
+  4cbc46:	48 81 ec 88 01 00 00 	sub    rsp,0x188
+  4cbc4d:	48 89 b4 24 d8 00 00 	mov    QWORD PTR [rsp+0xd8],rsi
+  4cbc54:	00 
+  4cbc55:	48 89 b4 24 98 00 00 	mov    QWORD PTR [rsp+0x98],rsi
+  4cbc5c:	00 
+  4cbc5d:	48 89 94 24 d0 00 00 	mov    QWORD PTR [rsp+0xd0],rdx
+  4cbc64:	00 
+  4cbc65:	48 89 94 24 a0 00 00 	mov    QWORD PTR [rsp+0xa0],rdx
+  4cbc6c:	00 
+  4cbc6d:	0f 57 c0             	xorps  xmm0,xmm0
+
+[adaptive11 log_states addr=0x5d6c30 nm_size=0x253 frame_est=136]
+
+/workspace/scratch/batchlab/profile-on-adaptive11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000005d6c30 <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states>:
+  5d6c30:	55                   	push   rbp
+  5d6c31:	41 57                	push   r15
+  5d6c33:	41 56                	push   r14
+  5d6c35:	41 55                	push   r13
+  5d6c37:	41 54                	push   r12
+  5d6c39:	53                   	push   rbx
+  5d6c3a:	48 83 ec 58          	sub    rsp,0x58
+  5d6c3e:	49 89 c9             	mov    r9,rcx
+  5d6c41:	48 81 f9 00 10 00 00 	cmp    rcx,0x1000
+  5d6c48:	0f 87 e6 01 00 00    	ja     5d6e34 <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states+0x204>
+  5d6c4e:	31 c0                	xor    eax,eax
+  5d6c50:	4c 89 c9             	mov    rcx,r9
+  5d6c53:	48 29 f1             	sub    rcx,rsi
+  5d6c56:	48 0f 43 c1          	cmovae rax,rcx
+  5d6c5a:	44 69 d0 ab aa 00 00 	imul   r10d,eax,0xaaab
+  5d6c61:	41 c1 ea 12          	shr    r10d,0x12
+  5d6c65:	4b 8d 0c 92          	lea    rcx,[r10+r10*4]
+  5d6c69:	4d 89 cc             	mov    r12,r9
+  5d6c6c:	49 29 cc             	sub    r12,rcx
+  5d6c6f:	4d 39 cc             	cmp    r12,r9
+  5d6c72:	0f 87 d3 01 00 00    	ja     5d6e4b <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states+0x21b>
+  5d6c78:	43 8d 04 12          	lea    eax,[r10+r10*1]
+  5d6c7c:	4c 39 c8             	cmp    rax,r9
+  5d6c7f:	0f 87 e8 01 00 00    	ja     5d6e6d <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states+0x23d>
+  5d6c85:	4f 8d 1c 52          	lea    r11,[r10+r10*2]
+  5d6c89:	4d 39 cb             	cmp    r11,r9
+  5d6c8c:	0f 87 ce 01 00 00    	ja     5d6e60 <_RNvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB5_11PlainBlocks10log_states+0x230>
+  5d6c92:	42 8d 1c 95 00 00 00 	lea    ebx,[r10*4+0x0]
+  5d6c99:	00 
+  5d6c9a:	4c 39 cb             	cmp    rbx,r9
+  5d6c9d:	0f                   	.byte 0xf
+  5d6c9e:	87 c2                	xchg   edx,eax
+
+[adaptive11 replay_literals addr=0x4cf580 nm_size=0x470 frame_est=136]
+
+/workspace/scratch/batchlab/profile-on-adaptive11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004cf580 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_13buffered_endsKb1_uNCNvNtNtNtBa_5query8literals5plain11visit_plains4_0QNCINvMs_B6_NtB8_5Index8distinctuB1P_NCB1R_s5_0E0E0EBa_>:
+  4cf580:	55                   	push   rbp
+  4cf581:	41 57                	push   r15
+  4cf583:	41 56                	push   r14
+  4cf585:	41 55                	push   r13
+  4cf587:	41 54                	push   r12
+  4cf589:	53                   	push   rbx
+  4cf58a:	48 83 ec 58          	sub    rsp,0x58
+  4cf58e:	48 89 4c 24 40       	mov    QWORD PTR [rsp+0x40],rcx
+  4cf593:	48 89 54 24 50       	mov    QWORD PTR [rsp+0x50],rdx
+  4cf598:	48 89 f3             	mov    rbx,rsi
+  4cf59b:	49 89 fc             	mov    r12,rdi
+  4cf59e:	48 8b 2f             	mov    rbp,QWORD PTR [rdi]
+  4cf5a1:	4c 8b b5 60 02 00 00 	mov    r14,QWORD PTR [rbp+0x260]
+  4cf5a8:	49 83 c6 3f          	add    r14,0x3f
+  4cf5ac:	49 c1 ee 06          	shr    r14,0x6
+  4cf5b0:	74 24                	je     4cf5d6 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_13buffered_endsKb1_uNCNvNtNtNtBa_5query8literals5plain11visit_plains4_0QNCINvMs_B6_NtB8_5Index8distinctuB1P_NCB1R_s5_0E0E0EBa_+0x56>
+  4cf5b2:	4e 8d 2c f5 00 00 00 	lea    r13,[r14*8+0x0]
+  4cf5b9:	00 
+  4cf5ba:	be 01 00 00 00       	mov    esi,0x1
+  4cf5bf:	4c 89 ef             	mov    rdi,r13
+  4cf5c2:	ff 15 90 92 1c 00    	call   QWORD PTR [rip+0x1c9290]        # 698858 <calloc@GLIBC_2.2.5>
+  4cf5c8:	48 85 c0             	test   rax,rax
+  4cf5cb:	0f 84 ee 03 00 00    	je     4cf9bf <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_13buffered_endsKb1_uNCNvNtNtNtBa_5query8literals5plain11visit_plains4_0QNCINvMs_B6_NtB8_5Index8distinctuB1P_NCB1R_s5_0E0E0EBa_+0x43f>
+  4cf5d1:	49 89 c7             	mov    r15,rax
+  4cf5d4:	eb 06                	jmp    4cf5dc <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks15replay_literalsuNCINvB2_13buffered_endsKb1_uNCNvNtNtNtBa_5query8literals5plain11visit_plains4_0QNCINvMs_B6_NtB8_5Index8distinctuB1P_NCB1R_s5_0E0E0EBa_+0x5c>
+  4cf5d6:	41 bf 08 00 00 00    	mov    r15d,0x8
+  4cf5dc:	49 8b 4c 24 10       	mov    rcx,QWORD PTR [r12+0x10]
+  4cf5e1:	4d 8b 44 24 18       	mov    r8,QWORD PTR [r12+0x18]
+  4cf5e6:	45 31 d2             	xor    r10d,r10d
+  4cf5e9:	48 89 d8             	mov    rax,rbx
+  4cf5ec:	4c 29 c0             	sub    rax,r8
+  4cf5ef:	bf                   	.byte 0xbf
+
+[adaptive11 scan_block addr=0x54bab0 nm_size=0x616 frame_est=152]
+
+/workspace/scratch/batchlab/profile-on-adaptive11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+000000000054bab0 <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_>:
+  54bab0:	55                   	push   rbp
+  54bab1:	41 57                	push   r15
+  54bab3:	41 56                	push   r14
+  54bab5:	41 55                	push   r13
+  54bab7:	41 54                	push   r12
+  54bab9:	53                   	push   rbx
+  54baba:	48 83 ec 68          	sub    rsp,0x68
+  54babe:	49 89 d1             	mov    r9,rdx
+  54bac1:	48 89 74 24 58       	mov    QWORD PTR [rsp+0x58],rsi
+  54bac6:	31 c0                	xor    eax,eax
+  54bac8:	48 29 ca             	sub    rdx,rcx
+  54bacb:	48 0f 43 c2          	cmovae rax,rdx
+  54bacf:	48 b9 ab aa aa aa aa 	movabs rcx,0xaaaaaaaaaaaaaaab
+  54bad6:	aa aa aa 
+  54bad9:	48 f7 e1             	mul    rcx
+  54badc:	49 89 d4             	mov    r12,rdx
+  54badf:	49 c1 ec 02          	shr    r12,0x2
+  54bae3:	4b 8d 0c a4          	lea    rcx,[r12+r12*4]
+  54bae7:	4c 89 c8             	mov    rax,r9
+  54baea:	48 89 4c 24 40       	mov    QWORD PTR [rsp+0x40],rcx
+  54baef:	48 29 c8             	sub    rax,rcx
+  54baf2:	48 89 44 24 48       	mov    QWORD PTR [rsp+0x48],rax
+  54baf7:	4c 39 c8             	cmp    rax,r9
+  54bafa:	0f 87 3c 05 00 00    	ja     54c03c <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_+0x58c>
+  54bb00:	4b 8d 04 24          	lea    rax,[r12+r12*1]
+  54bb04:	48 89 c2             	mov    rdx,rax
+  54bb07:	4c 39 c8             	cmp    rax,r9
+  54bb0a:	0f 87 43 05 00 00    	ja     54c053 <_RINvNtNtCsbEHIfzOmSq4_10matcher_rs6search5lanes10scan_lanesKj6_Kb0_uNCNvMs0_B2_NtB2_11PlainBlocks10scan_block0EB6_+0x5a3>
+  54bb10:	4b 8d 04 64          	lea    rax,[r12+r12*2]
+  54bb14:	48 89 44 24 38       	mov    QWORD PTR [rsp+0x38],rax
+  54bb19:	4c 39 c8             	cmp    rax,r9
+  54bb1c:	0f                   	.byte 0xf
+  54bb1d:	87 47 05             	xchg   DWORD PTR [rdi+0x5],eax
+
+[adaptive11 stream_ends addr=0x4b4ab0 nm_size=0x50c frame_est=16584]
+
+/workspace/scratch/batchlab/profile-on-adaptive11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004b4ab0 <_RINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB6_11PlainBlocks11stream_endsuNCINvB2_5visituNCINvMs0_NtNtBa_5query8literalsNtNtBa_8compiler5Group13scan_patternsuNCINvB1D_17distinct_literalsuNCINvMNtB1J_8positionNtB3e_16LiteralPositions4scanNCINvMs0_B3e_NtB25_8Compiled11visit_viewsKb1_QNCNvB41_13all_positions0Es3_0NCB3Y_s_0E0E0Es_0Es_0EBa_>:
+  4b4ab0:	55                   	push   rbp
+  4b4ab1:	41 57                	push   r15
+  4b4ab3:	41 56                	push   r14
+  4b4ab5:	41 55                	push   r13
+  4b4ab7:	41 54                	push   r12
+  4b4ab9:	53                   	push   rbx
+  4b4aba:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4b4ac1:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4b4ac8:	00 
+  4b4ac9:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4b4ad0:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4b4ad7:	00 
+  4b4ad8:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4b4adf:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4b4ae6:	00 
+  4b4ae7:	48 81 ec 00 10 00 00 	sub    rsp,0x1000
+  4b4aee:	48 c7 04 24 00 00 00 	mov    QWORD PTR [rsp],0x0
+  4b4af5:	00 
+  4b4af6:	48 81 ec 98 00 00 00 	sub    rsp,0x98
+  4b4afd:	48 89 8c 24 90 00 00 	mov    QWORD PTR [rsp+0x90],rcx
+  4b4b04:	00 
+  4b4b05:	48 89 54 24 40       	mov    QWORD PTR [rsp+0x40],rdx
+  4b4b0a:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+  4b4b0e:	48 89 44 24 08       	mov    QWORD PTR [rsp+0x8],rax
+  4b4b13:	48 89 74 24 18       	mov    QWORD PTR [rsp+0x18],rsi
+  4b4b18:	48 39 c6             	cmp    rsi,rax
+  4b4b1b:	0f                   	.byte 0xf
+  4b4b1c:	83 1f 04             	sbb    DWORD PTR [rdi],0x4
+	...
+
+[adaptive11 visit addr=0x591f50 nm_size=0x11b frame_est=72]
+
+/workspace/scratch/batchlab/profile-on-adaptive11:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000591f50 <_RNCINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB8_11PlainBlocks5visituNCINvMs0_NtNtBc_5query8literalsNtNtBc_8compiler5Group17distinct_literalsuNCINvMNtB1p_8positionNtB2v_16LiteralPositions4scanNCINvNtB2v_5tiles7collectNCINvMs0_B2v_NtB1L_8Compiled11visit_viewsKb1_QNCNvB3H_13all_positions0Es_0E0QB3C_E0E0Es_0Bc_>:
+  591f50:	55                   	push   rbp
+  591f51:	41 57                	push   r15
+  591f53:	41 56                	push   r14
+  591f55:	41 55                	push   r13
+  591f57:	41 54                	push   r12
+  591f59:	53                   	push   rbx
+  591f5a:	48 83 ec 18          	sub    rsp,0x18
+  591f5e:	48 89 d3             	mov    rbx,rdx
+  591f61:	48 89 f0             	mov    rax,rsi
+  591f64:	48 8b b6 60 02 00 00 	mov    rsi,QWORD PTR [rsi+0x260]
+  591f6b:	48 39 f2             	cmp    rdx,rsi
+  591f6e:	0f 83 d2 00 00 00    	jae    592046 <_RNCINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB8_11PlainBlocks5visituNCINvMs0_NtNtBc_5query8literalsNtNtBc_8compiler5Group17distinct_literalsuNCINvMNtB1p_8positionNtB2v_16LiteralPositions4scanNCINvNtB2v_5tiles7collectNCINvMs0_B2v_NtB1L_8Compiled11visit_viewsKb1_QNCNvB3H_13all_positions0Es_0E0QB3C_E0E0Es_0Bc_+0xf6>
+  591f74:	49 89 ce             	mov    r14,rcx
+  591f77:	49 89 fc             	mov    r12,rdi
+  591f7a:	48 8b 80 58 02 00 00 	mov    rax,QWORD PTR [rax+0x258]
+  591f81:	44 8b 2c d8          	mov    r13d,DWORD PTR [rax+rbx*8]
+  591f85:	48 8b 3f             	mov    rdi,QWORD PTR [rdi]
+  591f88:	48 89 de             	mov    rsi,rbx
+  591f8b:	ff 15 af 6c 10 00    	call   QWORD PTR [rip+0x106caf]        # 698c40 <_DYNAMIC+0x600>
+  591f91:	84 c0                	test   al,al
+  591f93:	74 6b                	je     592000 <_RNCINvMs0_NtNtCsbEHIfzOmSq4_10matcher_rs6search5lanesNtB8_11PlainBlocks5visituNCINvMs0_NtNtBc_5query8literalsNtNtBc_8compiler5Group17distinct_literalsuNCINvMNtB1p_8positionNtB2v_16LiteralPositions4scanNCINvNtB2v_5tiles7collectNCINvMs0_B2v_NtB1L_8Compiled11visit_viewsKb1_QNCNvB3H_13all_positions0Es_0E0QB3C_E0E0Es_0Bc_+0xb0>
+  591f95:	4d 89 f7             	mov    r15,r14
+  591f98:	4d 29 ef             	sub    r15,r13
+  591f9b:	4d 8b 64 24 08       	mov    r12,QWORD PTR [r12+0x8]
+  591fa0:	49 8b 04 24          	mov    rax,QWORD PTR [r12]
+  591fa4:	48 89 44 24 10       	mov    QWORD PTR [rsp+0x10],rax
+  591fa9:	49 8b 44 24 08       	mov    rax,QWORD PTR [r12+0x8]
+  591fae:	48 89 44 24 08       	mov    QWORD PTR [rsp+0x8],rax
+  591fb3:	4d 8b 6c 24 10       	mov    r13,QWORD PTR [r12+0x10]
+  591fb8:	49 8b 6d 00          	mov    rbp,QWORD PTR [r13+0x0]
+  591fbc:	48 8b 45 00          	mov    rax,QWORD PTR [rbp+0x0]

@@ -1,0 +1,38 @@
+cell	symbol	Ir10	Ir11	share	suffixCalls	dDr	dDw	dBi	dBim	dBcm	dI1mr	dD1mr	dD1mw
+external/ja-long-head128/find	matcher_rs::views::mapping::changed_suffix	561075.0	561075.0	62.89%	0.0	0.0	0.0	0.0	0.0	34.0	0.0	-6.0	0.0
+external/ja-long-head128/find	<matcher_rs::search::InStartOrder>::visit::<usize>	117829.0	117829.0	13.21%	0.0	0.0	0.0	0.0	0.0	-14.0	0.0	-3.0	0.0
+external/ja-long-head128/find	<matcher_rs::compiler::Compiled>::scan_folded::<true, false>::{closure#1}	56757.0	56757.0	6.36%	0.0	0.0	0.0	0.0	0.0	5.0	1.0	2.0	0.0
+external/ja-long-head128/find	<matcher_rs::search::prefix::PrefixIndex>::scan::<6, false, usize, <matcher_rs::search::InStartOrder>::visit<usize>::{closure#0}>::{closure#1}::{closure#0}	39126.0	39126.0	4.39%	0.0	0.0	0.0	0.0	0.0	12.0	-4.0	0.0	0.0
+external/ja-long-head128/find	<memchr::arch::x86_64::avx2::packedpair::Finder>::find_impl	26549.0	26549.0	2.98%	0.0	0.0	0.0	0.0	0.0	-19.0	1.0	0.0	0.0
+external/ja-long-head128/find	<matcher_rs::search::InStartOrder>::visit::<()>	18675.0	18675.0	2.09%	0.0	0.0	0.0	0.0	0.0	-3.0	2.0	-3.0	0.0
+external/ja-long-head128/find	<matcher_rs::compiler::Compiled>::visit_proofs::<false, <matcher_rs::compiler::Compiled>::first_proof::{closure#1}>	13042.0	13042.0	1.46%	0.0	0.0	0.0	0.0	0.0	-2.0	1.0	-1.0	0.0
+external/ja-long-head128/find	<matcher_rs::query::scratch::Slots<matcher_rs::query::position::Bounds>>::entry_or_default	9891.0	9891.0	1.11%	0.0	0.0	0.0	0.0	0.0	-2.0	0.0	0.0	-3.0
+external/ja-long-head128/find	<matcher_rs::compiler::Compiled>::check_starts::{closure#0}	6997.0	6997.0	0.78%	0.0	0.0	0.0	0.0	0.0	-0.05	2.0	-4.0	0.0
+external/ja-long-head128/find	matcher_rs::syntax::boundary::class	6644.0	6644.0	0.74%	0.0	0.0	0.0	0.0	0.0	87.0	0.0	0.0	0.0
+external/ja-long-head128/find	<memchr::memmem::searcher::Searcher>::new::<memchr::arch::all::packedpair::DefaultFrequencyRank>	6579.0	6579.0	0.74%	0.0	0.0	0.0	0.0	0.0	-1.0	-1.0	-1.0	0.0
+external/ja-long-head128/find	<matcher_rs::compiler::Compiled>::check_starts	5491.0	5491.0	0.62%	0.0	0.0	0.0	0.0	0.0	1.0	2.0	0.0	0.0
+external/ja-long-head128/find	<matcher_rs::search::prefix::PrefixIndex>::scan::<6, false, (), <matcher_rs::search::InStartOrder>::visit<()>::{closure#0}>::{closure#1}::{closure#0}	5185.0	5185.0	0.58%	0.0	0.0	0.0	0.0	0.0	-2.0	-1.0	-10.0	0.0
+external/ja-long-head128/find	<matcher_rs::compiler::Compiled>::scan_folded::<true, false>	1784.0	1784.0	0.20%	3.0	3.0	0.0	3.0	0.0	2.0	-2.0	1.0	0.0
+external/ja-long-head128/find	<matcher_rs::compiler::Group>::exact_view	1026.0	1026.0	0.12%	27.0	27.0	0.0	27.0	0.0	0.0	0.0	4.0	0.0
+external/ja-long-tail128/is_match	matcher_rs::views::mapping::changed_suffix	558000.0	558000.0	45.43%	0.0	0.0	0.0	0.0	0.0	43.0	0.0	23.0	0.0
+external/ja-long-tail128/is_match	<matcher_rs::search::InStartOrder>::visit::<usize>	530889.0	530889.0	43.22%	0.0	0.0	0.0	0.0	0.0	-82.0	0.0	7.0	1.0
+external/ja-long-tail128/is_match	<matcher_rs::search::prefix::PrefixIndex>::scan::<6, false, usize, <matcher_rs::search::InStartOrder>::visit<usize>::{closure#0}>::{closure#1}::{closure#0}	71657.0	71657.0	5.83%	0.0	0.0	0.0	0.0	0.0	-4.0	0.0	3.0	0.0
+external/ja-long-tail128/is_match	<matcher_rs::compiler::Compiled>::scan_folded::<false, false>	23717.0	23717.0	1.93%	88.0	88.0	0.0	88.0	0.0	6.0	0.0	15.0	0.0
+external/ja-long-tail128/is_match	<matcher_rs::compiler::Compiled>::scan_folded::<false, false>::{closure#1}	10329.0	10329.0	0.84%	0.0	0.0	0.0	0.0	0.0	-9.0	0.0	0.0	-8.0
+external/ja-long-tail128/is_match	matcher_rs::views::mapping::prefix::avx2	9108.0	9108.0	0.74%	0.0	0.0	0.0	0.0	0.0	-55.0	0.0	-6.0	0.0
+external/ja-long-tail128/match_ids_into	matcher_rs::views::mapping::changed_suffix	544277.0	544277.0	46.09%	0.0	0.0	0.0	0.0	0.0	-1.0	0.0	17.0	0.0
+external/ja-long-tail128/match_ids_into	<matcher_rs::search::InStartOrder>::visit::<usize>	531697.0	531697.0	45.03%	0.0	0.0	0.0	0.0	0.0	-19.0	0.0	10.0	1.0
+external/ja-long-tail128/match_ids_into	<matcher_rs::search::prefix::PrefixIndex>::scan::<6, false, usize, <matcher_rs::search::InStartOrder>::visit<usize>::{closure#0}>::{closure#1}::{closure#0}	73538.0	73538.0	6.23%	0.0	0.0	0.0	0.0	0.0	-1.0	0.0	-6.0	0.0
+external/ja-long-tail128/match_ids_into	<matcher_rs::compiler::Compiled>::scan_folded::<true, false>::{closure#1}	11935.0	11935.0	1.01%	0.0	0.0	0.0	0.0	0.0	-2.0	0.0	3.0	0.0
+external/ja-long-tail128/match_ids_into	<matcher_rs::compiler::Compiled>::scan_folded::<true, false>	4005.0	4005.0	0.34%	15.0	15.0	0.0	15.0	0.0	0.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	matcher_rs::views::mapping::changed_suffix	90308.0	90308.0	35.21%	0.0	0.0	0.0	0.0	0.0	12.0	0.0	1.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::search::InStartOrder>::visit::<usize>	84049.0	84049.0	32.77%	0.0	0.0	0.0	0.0	0.0	-7.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::compiler::Compiled>::scan_folded::<false, false>	29366.0	29366.0	11.45%	127.0	127.0	0.0	127.0	0.0	0.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::compiler::Compiled>::search	13079.0	13079.0	5.10%	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::compiler::Compiled>::any	8943.0	8943.0	3.49%	0.0	0.0	0.0	0.0	0.0	-1.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::search::prefix::PrefixIndex>::scan::<6, false, usize, <matcher_rs::search::InStartOrder>::visit<usize>::{closure#0}>::{closure#1}::{closure#0}	8283.0	8283.0	3.23%	0.0	0.0	0.0	0.0	0.0	-15.0	0.0	-1.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::compiler::Compiled>::is_match	5461.0	5461.0	2.13%	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::views::flags::Transform>::projected_with	4826.0	4826.0	1.88%	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::views::projection::Projected>::recycle	4445.0	4445.0	1.73%	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	<matcher_rs::compiler::Compiled>::mask_ids	3302.0	3302.0	1.29%	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0
+external/zh-short-tail128/is_match	profile::runner::timing::serial::{closure#0}	1680.0	1680.0	0.66%	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0

@@ -1,0 +1,80 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; D=$s/continuum/main; B=$s/batchlab; H=$s/horizon;F=$s/flow; . $s/tool-env; . $s/business-results/env;cd /workspace/Matcher;export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+cpuid=$1;v=$2;shift 2
+builtin=$MATCHER_BENCH_DATA
+for p in "$@";do
+ case $p in
+ held-*)export MATCHER_BENCH_DATA=$s/ongoing/tenth/held/data;;
+ outside*)export MATCHER_BENCH_DATA=$s/ongoing/seventh/independent/data;;
+ vector*)export MATCHER_BENCH_DATA=$s/ongoing/seventh/symmetry/data;;
+ context*)export MATCHER_BENCH_DATA=$s/ongoing/seventh/context/data;;
+ paired*)export MATCHER_BENCH_DATA=$s/ongoing/sixth/paired;;
+ shift*)export MATCHER_BENCH_DATA=$s/ongoing/sixth/shift/data;;
+ fan*)export MATCHER_BENCH_DATA=$s/ongoing/fourth/fan/data;;
+ large*)export MATCHER_BENCH_DATA=$s/ongoing/fourth/large/data;;
+ share*)export MATCHER_BENCH_DATA=$s/ongoing/fourth/share/data;;
+ blend*)export MATCHER_BENCH_DATA=$s/ongoing/fourth/blend/data;;
+ blind*)export MATCHER_BENCH_DATA=$s/ongoing/fourth/blind2/data;;
+ scale*)export MATCHER_BENCH_DATA=$s/ongoing/third/scale/data;;
+ separate*)export MATCHER_BENCH_DATA=$s/ongoing/next/separate/data;;
+ cooccur*)export MATCHER_BENCH_DATA=$s/ongoing/next/cooccur/data;;
+ structural*)export MATCHER_BENCH_DATA=$s/ongoing/frontier/challenge;;
+ ranges*)export MATCHER_BENCH_DATA=$s/ongoing/next/ranges/data;;
+ challenge*)export MATCHER_BENCH_DATA=$s/ongoing/batch/challenge/data;;
+ gaps*)export MATCHER_BENCH_DATA=$s/ongoing/main/gaps/data;;
+ extra*)export MATCHER_BENCH_DATA=$s/ongoing/main/extra/data;;
+ novel*)export MATCHER_BENCH_DATA=$s/continuum/unstable/novel;;
+ language*)export MATCHER_BENCH_DATA=$s/continuum/unstable/language;;
+ tier*)export MATCHER_BENCH_DATA=$D/tier/data;;
+ ascii-control*)export MATCHER_BENCH_DATA=$D/../fold/ascii;;
+ solo*)export MATCHER_BENCH_DATA=$D/../plan/solo;;
+ veto*)export MATCHER_BENCH_DATA=$D/../plan/veto;;
+ unseen*)export MATCHER_BENCH_DATA=$D/unseen/data;;
+ diverse*)export MATCHER_BENCH_DATA=$s/continuum/ledger/mix;;
+ vocab*)export MATCHER_BENCH_DATA=$D/vocab;;
+ natural*)export MATCHER_BENCH_DATA=$s/rethink/mine/compounds;;
+ cross*)export MATCHER_BENCH_DATA=$s/rethink/lanes/crossdata;;
+ real*)export MATCHER_BENCH_DATA=$s/rethink/third/data;;
+ rules*)export MATCHER_BENCH_DATA=$H/scope-log/ordinary;;
+ fresh*)export MATCHER_BENCH_DATA=$F/data;;
+ confirm*)export MATCHER_BENCH_DATA=$F/confirm-log/work/data;;
+ hold*)export MATCHER_BENCH_DATA=$H/hold/data;;
+ alt*)export MATCHER_BENCH_DATA=$s/rethink/mine/data;;
+ *)export MATCHER_BENCH_DATA=$builtin;;
+ esac
+ mapfile -t cells <"$s/ongoing/eleventh/thresholds/plans/$p.txt"
+ for mode in aa "$v";do
+   if [[ $mode != aa && ${ONLY_AA:-0} == 1 ]]; then continue; fi
+   bb=on-$mode; if [[ $mode == aa ]];then bb=on-ends10;fi
+   f=$s/ongoing/eleventh/thresholds/runs/$p-$mode
+   d=$s/ongoing/eleventh/thresholds
+   label="$cpuid $p $mode on-ends10 $bb ${MS:-3} ${BLOCKS:-4} ${PAIRS:-2}"
+   if test -f "$f.done";then
+     test -s "$f.tsv";grep -Fxq "$label" "$d/results/labels"
+     continue
+   fi
+   until test -x "$B/profile-$bb" && grep -q 'Finished' "$s/ongoing/main/${bb#on-}.log";do
+     if grep -qs '^error' "$s/ongoing/main/${bb#on-}.log";then exit 1;fi
+     sleep 10
+   done
+   if ! test -f "$f.tsv";then
+     t=$(mktemp -d "$d/pending.XXXXXX")
+     sha256sum "$B/profile-on-ends10" "$B/profile-$bb" "$d/plans/$p.txt" > "$t/digests"
+   python3 -B scripts/perf/native_pair.py "$B/profile-on-ends10" "$B/profile-$bb" "$t/blocks.tsv" --cpu "$cpuid" --pairs "${PAIRS:-2}" --blocks "${BLOCKS:-4}" --ms "${MS:-3}" "${cells[@]}" > "$t/blocks.log"
+     sha256sum --quiet -c "$t/digests"
+     mv "$t/blocks.log" "$f.log"
+     mv "$t/digests" "$f.digests"
+     mv "$t/blocks.tsv" "$f.tsv"
+     rmdir "$t"
+   fi
+   sha256sum --quiet -c "$f.digests"
+   if ! grep -Fxqs "$label" "$d/results/labels";then
+     echo "$label" >>"$d/results/labels"
+   fi
+   echo "$p $mode ${#cells[@]} done";touch "$f.done"
+ done
+ if [[ ${ONLY_AA:-0} == 1 ]]; then continue; fi
+ python3 -B "$s/ongoing/eleventh/thresholds/check.py" "$v" "$p" > "$s/ongoing/eleventh/thresholds/results/$p-$v.txt"
+ grep -E '^(single |batch |build ) *[0-9]' "$s/ongoing/eleventh/thresholds/results/$p-$v.txt"
+done

@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; O=$s/ongoing; N=$O/eleventh; P=$O/main; G=$O/tenth
+cd /workspace/Matcher
+. "$s/tool-env"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/scripts/perf"
+old=$(cat "$G/packed-rev");folded=$(cat "$N/folded-rev");tip=$(cat "$N/proof-rev")
+test "$(git rev-parse "$folded^")" = "$old"
+test "$(git rev-parse "$tip^")" = "$folded"
+test "$(git diff --name-only "$folded" "$tip")" = matcher_rs/tests/unit/compiler/input.rs
+git diff --check "$old" "$tip"
+git diff "$old" "$tip" -- matcher_rs/src matcher_rs/tests |cmp - "$N/proof-all.patch"
+git -C "$P/ends10" diff --exit-code "$old" -- matcher_rs/src matcher_rs/build.rs
+git -C "$P/views11" diff --exit-code "$tip" -- matcher_rs/src matcher_rs/build.rs
+for d in probe wider exposure reading vocab reverse;do
+  test -f "$N/$d/all.done"
+  (cd "$N/$d";sha256sum --quiet -c preregistered checksums.sha256)
+  grep -q 'TSV files validated' "$N/$d/audits.txt"
+done
+test -s "$N/pre-review/review.md";test -s "$N/second-review.md"
+test -s "$N/reverse/oriented.txt";test -s "$N/work/totals.txt"
+(cd "$N";python3 balanced.py|cmp - balanced.txt;python3 reading/verify_prose.py |cmp - reading/verify_prose.txt)
+python3 "$N/package/validation/workers.py"
+for group in folded proof;do
+ q="$N/qa/$group"
+ for a in lint native;do test -e "$q/$a.done";done
+ grep -q '307 passed; 0 failed' "$q/msrv.log"
+ grep -q 'Finished' "$q/final-clippy.log"
+ grep -q 'Ran 36 tests' "$q/final-metrics.log"
+ grep -q '^all 509 0 1' "$q/native.out"
+ grep -q '^nodefault 499 0 1' "$q/native.out"
+ grep -q '^extended 1 0 0' "$q/native.out"
+ for t in folded_alternative_ties_are_resolved_on_the_source folded_projections_preserve_source_ranges_between_sparse_and_dense_keys;do
+    grep -q "::$t ... ok" "$q/all.log"
+ done
+done
+q="$N/qa/folded"
+for v in cross oracles;do test -f "$q/$v.done";done
+grep -q 'passed=198 failed=0' "$q/cross/result"
+test "$(grep -c 'passed=303 failed=0' "$q/cross/result")" = 2
+grep -q '692160 interface checks' "$q/random.log"
+grep -q '2007040 core checks' "$q/scalars.log"
+grep -q '18564 documents' "$q/oracles.out"
+until test -s "$N/qa/folded/rlib-confirmed";do sleep 10;done
+test "$(git branch --show-current)" = perf/matcher
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$old"
+test "$(git ls-remote origin refs/heads/perf/matcher|cut -f1)" = "$old"
+git merge --ff-only "$tip"
+git push origin perf/matcher
+git ls-remote origin refs/heads/perf/matcher|tee "$N/remote"
+test "$(cut -f1 "$N/remote")" = "$tip"
+echo 'Verified delivery'

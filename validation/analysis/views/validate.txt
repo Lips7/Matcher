@@ -1,0 +1,3 @@
+NORMALIZE.txt 213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3
+6432 keys, 6406 non-ASCII
+PASS borrowed=47 input_scalars=1146041 output_scalars=1239094 probes=27183 projected=7664 rows=7711 spans=270738

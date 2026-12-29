@@ -1,0 +1,22 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker combined11
+vocab-de            single   9   36 -22.25% -31.63% -34.82% -52.87% -34.82% -52.87%  11   0 31.3% external/vocab-de-long-r512
+vocab-de            batch    9   36 -23.28% -32.06% -32.27% -45.24% -32.27% -45.24%  13   0 32.5% external/vocab-de-long-r512
+vocab-es            single   9   36 +15.13% +28.25% +33.23% +89.53% +33.23% +89.53%   0  12 29.5% external/vocab-es-long-r512
+vocab-es            batch    9   36 +14.16% +28.64% +28.83% +113.99% +28.83% +113.99%   0   8 30.6% external/vocab-es-long-r512
+vocab-fr            single   9   36  +2.25% +16.76% -10.87% -32.08% -10.87% -32.08%   4   8 34.8% external/vocab-fr-long-r512
+vocab-fr            batch    9   36  -0.32%  +0.71% -17.18% -31.64% -17.18% -31.64%   5   9 33.9% external/vocab-fr-long-r24
+Worker stream11
+vocab-de            single   9   36  +7.24%  +6.76% +12.61% +11.62% +12.61% +11.62%   0   0 34.0% external/vocab-de-long-r512
+vocab-de            batch    9   36  +7.64% +19.14% +11.44% +27.51% +11.44% +27.51%   0   2 36.2% external/vocab-de-long-r128
+vocab-es            single   9   36 +18.65% +58.19% +36.28% +162.22% +36.28% +162.22%   0  13 29.1% external/vocab-es-long-r512
+vocab-es            batch    9   36 +18.08% +47.91% +31.86% +100.09% +31.86% +100.09%   0  13 34.0% external/vocab-es-long-r512
+vocab-fr            single   9   36 +12.51% +21.52% +16.20% +30.63% +16.20% +30.63%   0  11 32.9% external/vocab-fr-long-r512
+vocab-fr            batch    9   36 +13.83% +19.32% +15.60% +28.05% +15.60% +28.05%   0  15 34.6% external/vocab-fr-long-r24
+Worker views11
+vocab-de            single   9   36 -34.95% -56.22% -48.73% -78.67% -48.73% -78.67%  17   0 32.8% external/vocab-de-long-r512
+vocab-de            batch    9   36 -34.75% -55.25% -45.93% -78.05% -45.93% -78.05%  17   0 35.1% external/vocab-de-long-r512
+vocab-es            single   9   36  -3.14%  -7.50%  -2.84%  -4.38%  -2.84%  -4.38%   0   0 29.9% external/vocab-es-long-r512
+vocab-es            batch    9   36  -3.24%  -7.78%  -3.32% -11.49%  -3.32% -11.49%   0   0 34.2% external/vocab-es-long-r24
+vocab-fr            single   9   36 -17.20% -26.80% -35.20% -63.08% -35.20% -63.08%  11   0 32.7% external/vocab-fr-long-r24
+vocab-fr            batch    9   36 -16.97% -28.93% -35.20% -66.44% -35.20% -66.44%   9   0 35.2% external/vocab-fr-long-r512

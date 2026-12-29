@@ -1,0 +1,72 @@
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index 5570ec8b..0c0842c2 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -561,3 +561,67 @@ fn ordered_columns_preserve_every_end_and_early_stop() {
+         }
+     }
+ }
++
++#[test]
++fn block_columns_record_each_accepting_lane_once_in_order() {
++    use super::{CAPACITY, Dfa, LaneHits, PlainBlocks, layout};
++
++    let long = "Z".repeat(64);
++    let dfa = Dfa::build(&["a", "ba", "b", "c", "d", "e", &long], false).unwrap();
++    let overlap = dfa.max_pattern_len() - 1;
++    let check = |bytes: &[u8], begin: usize, fits: bool| {
++        let blocks = PlainBlocks {
++            dfa: &dfa,
++            bytes,
++            overlap,
++            offset: 0,
++        };
++        let mut hits = LaneHits::empty();
++        assert_eq!(blocks.scan_block(begin, bytes.len(), &mut hits), fits);
++        if fits {
++            let mut state = 0;
++            let mut expected = Vec::new();
++            for (i, &byte) in bytes.iter().enumerate() {
++                state = dfa.next_state(state, byte);
++                if i >= begin && dfa.is_match(state) {
++                    expected.push((state, (i + 1 - begin) as u32));
++                }
++            }
++            assert_eq!(hits.iter().collect::<Vec<_>>(), expected);
++        }
++    };
++    // Every lane sees the same window. Only lane zero owns it.
++    check(&[b'a'; 64], 0, true);
++    for extra in 0..LANES {
++        let begin = overlap;
++        let mut bytes = vec![b'.'; BLOCK + begin - extra];
++        let (stride, width) = layout::<LANES>(bytes.len(), overlap);
++        // Each window starts in an accepting prefix owned by its predecessor.
++        for lane in 0..LANES {
++            let start = lane * stride;
++            bytes[start..start + overlap].fill(b'b');
++            bytes[start + overlap] = b'a';
++        }
++        for mask in 0..1usize << LANES {
++            let step = width - stride + 1 + mask;
++            for lane in 0..LANES {
++                if mask & (1 << lane) != 0 {
++                    bytes[lane * stride + step] = b'a';
++                }
++            }
++        }
++        check(&bytes, begin, true);
++    }
++
++    // A full lane must allow hits in other lanes until it itself overflows.
++    let mut bytes = vec![b'.'; BLOCK];
++    let (stride, width) = layout::<LANES>(BLOCK, overlap);
++    let start = width - stride;
++    for lane in 0..LANES {
++        let at = lane * stride + start + lane;
++        bytes[at..at + CAPACITY].fill(b'a');
++    }
++    check(&bytes, 0, true);
++    bytes[width - 1] = b'a';
++    check(&bytes, 0, false);
++}
