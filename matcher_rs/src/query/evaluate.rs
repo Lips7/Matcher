@@ -207,6 +207,15 @@ impl Compiled {
             };
             scratch.projection.text.recycle(view);
             result?;
+            // A witness can visit the original dictionaries
+            // separately. Each rule belongs to exactly one of them, so
+            // the completed raw scan has settled even its vetoes.
+            if witness && group.pipeline.is_empty() && self.combined_index().is_some() {
+                if let Some(id) = scratch.ids.matching_indices(self).next() {
+                    return ControlFlow::Break(id);
+                }
+                scratch.ids.clear();
+            }
         }
         ControlFlow::Continue(())
     }
@@ -282,3 +291,7 @@ impl Compiled {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/query/evaluate.rs"]
+mod tests;

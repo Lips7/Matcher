@@ -75,12 +75,15 @@ impl Compiled {
         if texts.len() < MIN_BATCH || self.literal_queries() || self.direct_majority().is_some() {
             return None;
         }
-        let group = self.joint_fold().or_else(|| self.remapped()).or_else(|| {
-            let [group] = self.groups.as_slice() else {
-                return None;
-            };
-            (!group.literal_only() && group.local_anchors().is_none()).then_some(group)
-        })?;
+        let group = self
+            .joint_fold()
+            .or_else(|| self.combined_index())
+            .or_else(|| {
+                let [group] = self.groups.as_slice() else {
+                    return None;
+                };
+                (!group.literal_only() && group.local_anchors().is_none()).then_some(group)
+            })?;
         if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
             || group.quads.is_some()
             // A folded hit can fail a raw spelling check. It cannot

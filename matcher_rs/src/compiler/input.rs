@@ -86,7 +86,7 @@ pub(super) enum InputPlan {
     DeleteCovers(u64),
     Separate,
     Identity(Box<InputViews>),
-    Remapped(Box<Group>),
+    Combined(Box<Group>),
     Filter(Box<Required>),
 }
 
@@ -296,23 +296,23 @@ impl InputPlan {
             && raw.pipeline == Transform::NONE
             && normalized.pipeline == Transform::NORMALIZE
             && crate::views::NORMALIZE_NONEMPTY
-            && super::plan::joint_fold::<true>(rules, parsed) == Some(Transform::NORMALIZE)
+            && let Some((Transform::NORMALIZE, remap)) = super::plan::joint_fold(rules, parsed)
         {
-            let remapped = super::RuleInput {
+            let combined = super::RuleInput {
                 plan: &super::EvaluationPlan::JointFold(Transform::NORMALIZE),
                 ..*source
             };
             if let Ok((group, _)) = Group::build(
                 Transform::NORMALIZE,
                 (0..rules.len()).collect(),
-                &remapped,
+                &combined,
                 false,
                 None,
                 layout,
-                Some(groups),
-            ) && super::plan::prefer_joint(&remapped, layout.max_fanout(), &group)
+                remap.then_some(groups),
+            ) && super::plan::prefer_joint(&combined, layout.max_fanout(), &group)
             {
-                return Self::Remapped(Box::new(group));
+                return Self::Combined(Box::new(group));
             }
         }
         let bits = groups.iter().fold(0, |bits, g| bits | g.pipeline.bits());
@@ -409,9 +409,9 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
 }
 
 impl Compiled {
-    pub(crate) fn remapped(&self) -> Option<&Group> {
+    pub(crate) fn combined_index(&self) -> Option<&Group> {
         match &self.input {
-            InputPlan::Remapped(group) => Some(group),
+            InputPlan::Combined(group) => Some(group),
             _ => None,
         }
     }

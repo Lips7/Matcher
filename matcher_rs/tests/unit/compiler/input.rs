@@ -587,7 +587,7 @@ fn remapped_keys_verify_raw_alternatives_and_vetoes() {
     let both = build(true, true);
     let exact = build(true, false);
     let folded = build(false, true);
-    assert!(!both.compiled.remapped().unwrap().raw_words.is_empty());
+    assert!(!both.compiled.combined_index().unwrap().raw_words.is_empty());
     for pad in [0, 63, 125, 127, 128, 255, 4096] {
         for tail in [
             "ＡＢ",
@@ -633,7 +633,7 @@ fn joint_fold_rejects_unstable_raw_terms_in_other_pipelines() {
             .build()
             .unwrap();
         assert!(m.compiled.joint_fold().is_none());
-        assert!(m.compiled.remapped().is_none());
+        assert!(m.compiled.combined_index().is_none());
     }
 }
 
@@ -647,7 +647,7 @@ fn remapped_ascii_hits_need_exact_bytes_even_without_counts() {
             .add_expression(4, P::NORMALIZE, "echo~foxtrot")
             .build()
             .unwrap();
-        let group = m.compiled.remapped().unwrap();
+        let group = m.compiled.combined_index().unwrap();
         assert!(group.ascii_folded && group.uncounted);
         assert_eq!(group.presence_only, raw == "Alpha|Ａlpha");
         assert!(m.compiled.joint_fold().is_none());
@@ -1403,7 +1403,7 @@ fn many_raw_spellings_sharing_one_key_keep_separate_scans() {
             builder = builder.add_expression(i as u32 + 1, P::NONE, format!(r"\b{word}\b"));
         }
         let m = builder.build().unwrap();
-        assert_eq!(m.compiled.remapped().is_none(), n == words.len());
+        assert_eq!(m.compiled.combined_index().is_none(), n == words.len());
         for (i, word) in words[..n].iter().enumerate() {
             let hits = checked_positions(&m, word);
             assert!(hits.iter().map(|hit| hit.id).eq([0, i as u32 + 1]));
@@ -1422,11 +1422,17 @@ fn ascii_rejection_requires_a_mandatory_non_ascii_segment_in_every_rule() {
             .unwrap()
     };
     let required = build("山|川&go");
-    assert!(required.compiled.remapped().unwrap().requires_non_ascii);
+    assert!(
+        required
+            .compiled
+            .combined_index()
+            .unwrap()
+            .requires_non_ascii
+    );
     let choice = build("山|ok&go");
     let veto = build("ok~山");
     for m in [&choice, &veto] {
-        assert!(!m.compiled.remapped().unwrap().requires_non_ascii);
+        assert!(!m.compiled.combined_index().unwrap().requires_non_ascii);
     }
     for len in [127usize, 128, 129, 4096] {
         for (s, ids) in [
@@ -1493,7 +1499,7 @@ fn normalized_input_labels_preserve_source_guards_and_counts_across_edits() {
     let both = build(true, true);
     let exact = build(true, false);
     let projected = build(false, true);
-    assert!(both.compiled.remapped().unwrap().normalized.is_some());
+    assert!(both.compiled.combined_index().unwrap().normalized.is_some());
     // U+2103 and U+013F expand to neighbors with asymmetric word edges.
     // The corporation sign contributes several dictionary characters.
     // An unmapped supplementary scalar just interrupts the current word.
@@ -1553,7 +1559,7 @@ fn remapped_witness_preserves_counts_and_guards_on_both_sides_of_the_probe_limit
         .add_expression(4, P::NORMALIZE, "会|社{2}")
         .build()
         .unwrap();
-    let group = m.compiled.remapped().unwrap();
+    let group = m.compiled.combined_index().unwrap();
     assert!(group.normalized.is_some());
     assert!(group.index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN);
     for prefix in [0, 82, 126, 128, 380] {
@@ -1589,7 +1595,7 @@ fn alias_witness_counts_the_first_projected_scalar_once() {
         .add_expression(2, P::NORMALIZE, "αα{2}~ω|ψ")
         .build()
         .unwrap();
-    assert!(m.compiled.remapped().unwrap().normalized.is_some());
+    assert!(m.compiled.combined_index().unwrap().normalized.is_some());
     for size in [127usize, 128, 129, 255, 256, 257, 383, 384, 511, 512, 513] {
         for (s, expected) in [
             ("αα𝛂", true),
@@ -1619,7 +1625,7 @@ fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
         }
         let matcher = builder.build().unwrap();
         let group = if remap {
-            matcher.compiled.remapped().unwrap()
+            matcher.compiled.combined_index().unwrap()
         } else {
             matcher.compiled.joint_fold().unwrap()
         };

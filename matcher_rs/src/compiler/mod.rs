@@ -1,6 +1,7 @@
 mod anchors;
 mod dispatch;
 mod facts;
+mod frontier;
 mod group;
 mod input;
 mod masked;
@@ -10,6 +11,7 @@ mod plan;
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
 
 pub(crate) use anchors::AnchorPlan;
+pub(crate) use frontier::{Check, Owner, Start, Starts};
 use input::InputPlan;
 pub(crate) use masked::RuleMasks;
 pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
@@ -33,6 +35,7 @@ pub(crate) struct RuleSpec<'a> {
 pub(crate) struct Compiled {
     rules: RuleStore,
     input: InputPlan,
+    pub(crate) starts: Option<Box<Starts>>,
     pub(crate) facts: facts::Facts,
     pub groups: Vec<Group>,
     pub(crate) existence_plan: ExistencePlan,
@@ -449,6 +452,7 @@ impl Compiled {
         } else {
             InputPlan::build(&groups, &source, &mut layout)
         };
+        let starts = Starts::compile(&source, &layout, &groups, &input);
         let facts = layout.finish(&rules);
         let evaluation_plan = if literal_exists
             && groups.iter().all(Group::single_literal_proof)
@@ -466,6 +470,7 @@ impl Compiled {
         Ok(Self {
             rules: RuleStore::General { rules, text },
             input,
+            starts,
             facts,
             evaluation_plan,
             groups,

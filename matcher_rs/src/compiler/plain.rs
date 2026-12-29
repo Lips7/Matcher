@@ -490,6 +490,7 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
     let packed = PackedRules::new(specs, bytes, remainder, covered, derived)?;
     Ok(Some(Compiled {
         rules: RuleStore::Plain(packed),
+        starts: None,
         input: super::InputPlan::Separate,
         facts: Default::default(),
         groups: Vec::new(),

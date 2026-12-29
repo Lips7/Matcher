@@ -103,6 +103,14 @@ in the projection. The scanner verifies its source bytes before delivering
 raw evidence, so a fold cannot invent a raw match. Guards use the neighbors
 in the corresponding text. The two scopes retain separate counters.
 
+A dictionary with independent raw and normalized expressions may keep
+one combined index for complete results alongside the original indexes.
+With stable spellings the combined index checks raw occurrences directly.
+The witness query can still stop in the first scope. A completed raw
+scan also settles its vetoes because each rule in this pair belongs to
+one scope. A companion view can contribute more evidence to the same
+rule, so it cannot make that decision independently.
+
 For raw spellings changed by nondeleting normalization, full scans can
 use the merged index budget for normalized keys. A hit must reproduce
 the raw spelling in its original source range. A partial expansion cannot
@@ -188,6 +196,31 @@ starts and ends.
 A bitmap lets the scan skip projection and delivery after one occurrence
 passes every subscriber's spelling and boundary checks at threshold one.
 Each alternative remains independent. Counts still see every occurrence.
+
+An earliest range may start at any positive condition, including a
+non-nominating term or the first occurrence of a count. For raw and
+non-erasing normalization scopes the compiler can map each such fact
+back to its owning rule. The index accepts a dictionary when at least
+three quarters of the positive uses have a unique owner whose proof
+needs at most one more literal lookup. Secondary spellings are interned
+by fact. The existing shortcuts handle single rules, single spellings
+and direct-majority dictionaries.
+
+At 1,024 source bytes and above, the query can probe a 128-byte head.
+Each participating index supplies a lower bound for unseen starts.
+Subtract the maximum spelling width from the projected length, then
+map that offset back to the source. The strict bound leaves room for
+a right guard and excludes ties inside a scalar expansion. Unresolved
+or discarded owners lower the bound to their own start. At most four
+distinct owners are retained. All scopes contribute before any owner
+can win.
+
+The source start, provisional end and rule ID give a lower bound on
+each candidate's result. A required term or second occurrence can only
+increase the end. A veto can exclude a candidate. A secondary lookup
+uses its own scope and permits overlaps. Only a transformed lookup
+needs a full projected view. If no candidate wins strictly before the
+unresolved bound, the regular evaluator runs with clean evidence.
 
 A witness query can settle a positive rule before projecting the whole
 document. The compiler records whether any rule in each expression

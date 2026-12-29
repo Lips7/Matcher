@@ -125,10 +125,19 @@ impl Compiled {
         scratch: &mut Scratch,
         goal: Goal,
     ) -> ControlFlow<usize, bool> {
-        if let Some(group) = self.joint_fold().or_else(|| self.remapped()) {
+        if let Some(group) = self.joint_fold().or_else(|| self.combined_index()) {
             // Neither scope can satisfy a mandatory non-ASCII segment.
             if group.requires_non_ascii && text.is_ascii() {
                 return ControlFlow::Continue(true);
+            }
+            // A separate raw index can already settle an early witness.
+            // Preserve that option when a combined dictionary was built
+            // only for the contracts that need all the evidence.
+            if matches!(goal, Goal::Witness)
+                && group.raw_words.is_empty()
+                && self.combined_index().is_some()
+            {
+                return ControlFlow::Continue(false);
             }
             if !group.raw_words.is_empty() {
                 // With scalar labels we can search both sets of keys
@@ -642,6 +651,12 @@ impl Compiled {
 
     pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
         let rules = self.general_rules();
+        if text.len() >= super::frontier::MIN_INPUT
+            && self.starts.is_some()
+            && let Some(hit) = self.check_starts(text, scratch)
+        {
+            return Some(hit);
+        }
         // Every proof spans at least one occurrence. The earliest occurrence
         // already wins if its first subscriber is unconditional. Equal spans
         // share one pattern and subscribers follow ascending rule ID order.

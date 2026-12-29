@@ -89,15 +89,12 @@ pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize, group: 
     blocked == [true, true]
 }
 
-pub(super) fn joint_fold<const REMAP: bool>(
+pub(super) fn joint_fold(
     rules: &[CompiledRule],
     parsed: &[Parsed<'_>],
-) -> Option<Transform> {
+) -> Option<(Transform, bool)> {
     let pipeline = rules.iter().find(|r| !r.transform.is_empty())?.transform;
-    if pipeline.spaced()
-        || pipeline.contains(Transform::DELETE)
-        || !parsed.iter().copied().any(needs_shared_evidence)
-    {
+    if pipeline.spaced() || pipeline.contains(Transform::DELETE) {
         return None;
     }
 
@@ -119,16 +116,13 @@ pub(super) fn joint_fold<const REMAP: bool>(
                 return None;
             }
             if !unstable && crate::views::may_change(&term.literal, pipeline.bits()) {
-                if !REMAP {
-                    return None;
-                }
                 unstable = true;
             }
         }
         raw |= !crate::syntax::is_direct(terms);
     }
     // A direct group can answer independently, often on its first hit.
-    (raw && transformed && unstable == REMAP).then_some(pipeline)
+    (raw && transformed).then_some((pipeline, unstable))
 }
 
 impl EvaluationPlan {
@@ -142,7 +136,8 @@ impl EvaluationPlan {
         if literal_exists {
             EvaluationPlan::Literals
         } else if group_count == 2
-            && let Some(pipeline) = joint_fold::<false>(rules, parsed)
+            && parsed.iter().copied().any(needs_shared_evidence)
+            && let Some((pipeline, false)) = joint_fold(rules, parsed)
         {
             EvaluationPlan::JointFold(pipeline)
         } else if group_count == 1 && !has_vetoes {
