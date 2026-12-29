@@ -105,6 +105,7 @@ impl Deref for Group {
 pub(crate) struct Dictionary {
     pub rules: Vec<RuleIndex>,
     pub index: Index,
+    pub(crate) quads: Option<Box<crate::search::Quads>>,
     pub targets: Vec<Items<Evidence>>,
     pub raw_words: Box<[Option<Box<str>>]>,
     pub distinct_conditions: usize,

@@ -248,27 +248,25 @@ impl Compiled {
         }
         let routes = scratch.begin_group(group, source.len());
         let mut remaining = group.distinct_conditions - usize::from(defer_veto);
-        group
-            .index
-            .evidence(view, witness || defer_veto, |pattern, span| {
-                if routes != 0 && scratch.saturated(group, pattern) {
-                    return ControlFlow::Continue(());
+        group.independent_evidence(view, witness || defer_veto, |pattern, span| {
+            if routes != 0 && scratch.saturated(group, pattern) {
+                return ControlFlow::Continue(());
+            }
+            group.dispatch(view, pattern, &span, |target| {
+                if defer_veto && target.negative {
+                    return ControlFlow::Break(0);
                 }
-                group.dispatch(view, pattern, &span, |target| {
-                    if defer_veto && target.negative {
-                        return ControlFlow::Break(0);
-                    }
-                    if scratch.count(target.fact, target.threshold) {
-                        scratch.ids.notify(self, target.fact, witness)?;
-                        if defer_veto {
-                            remaining -= 1;
-                            if remaining == 0 {
-                                return ControlFlow::Break(0);
-                            }
+                if scratch.count(target.fact, target.threshold) {
+                    scratch.ids.notify(self, target.fact, witness)?;
+                    if defer_veto {
+                        remaining -= 1;
+                        if remaining == 0 {
+                            return ControlFlow::Break(0);
                         }
                     }
-                    ControlFlow::Continue(())
-                })
+                }
+                ControlFlow::Continue(())
             })
+        })
     }
 }

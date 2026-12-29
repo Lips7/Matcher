@@ -223,10 +223,15 @@ impl Group {
         } else {
             // Threshold-one alternatives take independent minima. For larger
             // thresholds, end order must hold across all alternatives.
-            let independent = joint
+            let independent = build_targets
                 && !remap
-                && parsed.iter().all(|terms| {
-                    terms
+                && !has_companion
+                && merge.is_none()
+                && anchors.is_none()
+                && (joint || matches!(pipeline, Transform::NONE | Transform::NORMALIZE))
+                && !matches!(source.plan, EvaluationPlan::SingleVeto(_))
+                && rules.iter().all(|&id| {
+                    parsed[id]
                         .iter()
                         .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
                 });
@@ -274,7 +279,10 @@ impl Group {
                     })
                     .collect();
                 (index, folded)
-            } else if independent && let Some(index) = Index::independent_prefix(&literals) {
+            } else if joint
+                && independent
+                && let Some(index) = Index::independent_prefix(&literals)
+            {
                 (index, false)
             } else {
                 build_index(
@@ -290,6 +298,11 @@ impl Group {
                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
                 rules: rules.into_iter().map(super::RuleIndex).collect(),
                 targets: evidence,
+                quads: if independent {
+                    crate::search::Quads::build(&literals, ascii_folded)
+                } else {
+                    None
+                },
                 raw_words,
                 distinct_conditions,
                 presence_only,

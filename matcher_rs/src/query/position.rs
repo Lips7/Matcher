@@ -198,7 +198,7 @@ impl Compiled {
         use crate::syntax::{UNCONDITIONAL, boundary};
         let positions = matches!(goal, Goal::First | Goal::Positions);
         let witness = matches!(goal, Goal::Witness);
-        group.index.evidence(text, witness, |pattern, span| {
+        group.independent_evidence(text, witness, |pattern, span| {
             let mut capitals = None;
             let mut class = None;
             for target in &*group.targets[pattern] {
@@ -245,7 +245,7 @@ impl Compiled {
         let probe = &text[..text.floor_char_boundary(4 * crate::search::MAX_OVERLAP_PATTERN)];
         let clear = crate::views::folded_parts(probe).map_or(probe, |(prefix, _)| prefix);
         if !clear.is_empty() {
-            group.index.occurrences(clear, |pattern, span| {
+            group.independent_evidence(clear, true, |pattern, span| {
                 for target in &*group.targets[pattern] {
                     if target.scope != Scope::Raw
                         || !clear.as_bytes()[span.clone()]
@@ -313,7 +313,7 @@ impl Compiled {
                 };
                 pipeline.projected_with(input, &mut scratch.projection)
             };
-            let found = group.index.evidence(&view.text, witness, |pattern, span| {
+            let record = |pattern: usize, span: Range<usize>| {
                 if RETIRE && scratch.patterns.contains(pattern) {
                     return ControlFlow::Continue(());
                 }
@@ -369,7 +369,14 @@ impl Compiled {
                     scratch.patterns.mark_growing(pattern);
                 }
                 ControlFlow::Continue(())
-            });
+            };
+            // Full blocks already interleave several DFA lanes. Leave their
+            // buffered callback independent of the optional prefix probe.
+            let found = if RETIRE {
+                group.index.evidence(&view.text, witness, record)
+            } else {
+                group.independent_evidence(&view.text, witness, record)
+            };
             let identity = view.has_identity_offsets();
             view.recycle(&mut scratch.projection);
             found?;
@@ -858,12 +865,14 @@ impl Compiled {
     ) -> ControlFlow<()> {
         let facts = scratch.begin_group(group, text.len());
         scratch.positions.clear();
-        let direct = self.direct_proofs() || veto.is_some();
+        // The proof horizon is valid for end-ordered hits only.
+        let direct = (self.direct_proofs() && group.independent_starts(view.text()).is_none())
+            || veto.is_some();
         let mut remaining = group.distinct_conditions - usize::from(veto.is_some());
         let mut resolve = pipeline.source_ranges(text);
         scratch.patterns.begin(0);
         let mut stop_at = usize::MAX;
-        let scan = group.index.evidence(view.text(), direct, |pattern, span| {
+        let scan = group.independent_evidence(view.text(), direct, |pattern, span| {
             if span.end >= stop_at {
                 return ControlFlow::Break(Some(span.end));
             }

@@ -13,6 +13,28 @@ impl LiteralHit<'_> {
 }
 
 impl Group {
+    // Keep the buffered DFA for full blocks. The positional proof
+    // horizon is only valid in the absence of this start-order plan.
+    #[inline]
+    pub(crate) fn independent_starts(&self, text: &str) -> Option<&crate::search::Quads> {
+        self.quads
+            .as_deref()
+            .filter(|_| text.len() < crate::search::MIN_BLOCK_BYTES)
+    }
+
+    #[inline]
+    pub(crate) fn independent_evidence<B>(
+        &self,
+        text: &str,
+        early: bool,
+        mut deliver: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        if let Some(plan) = self.independent_starts(text) {
+            return plan.visit(&self.index, text, early, &mut deliver);
+        }
+        self.index.evidence(text, early, deliver)
+    }
+
     pub(crate) fn literal_count(&self) -> usize {
         self.literal_count
     }

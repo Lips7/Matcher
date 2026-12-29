@@ -15,6 +15,8 @@ mod literal;
 mod pair;
 mod plan;
 mod prefix;
+mod quads;
+pub(crate) use quads::Quads;
 mod simd;
 mod split;
 mod start;

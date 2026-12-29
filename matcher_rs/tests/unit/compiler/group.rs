@@ -253,3 +253,33 @@ fn folded_index_handles_mixed_words_and_unicode_edits() {
         }
     }
 }
+
+#[test]
+fn later_start_can_shorten_the_completion_of_a_direct_proof() {
+    let long = format!("abcd{}", "e".repeat(60));
+    let tail = "e".repeat(64);
+    let mut rule = format!("abcd&{long}|{tail}|eeee");
+    for id in 0..12 {
+        rule.push_str(&format!("|zz{id:02}"));
+    }
+    let matcher = Matcher::builder()
+        .add_expression(7, Transform::NONE, rule.as_str())
+        .build()
+        .unwrap();
+    // At start zero the long alternative completes at byte 64. At
+    // start four, the 64-byte alternative reaches byte 68 before the
+    // short alternative can improve the completion to byte eight.
+    let text = format!("abcd{tail}");
+    let hit = matcher.find(&text).unwrap();
+    assert_eq!((hit.id, hit.start, hit.end), (7, 0, 8));
+    assert_eq!(matcher.find_all(&text), [hit]);
+
+    // Also exercise all-proofs collection without the single-rule shortcut.
+    let matcher = Matcher::builder()
+        .add_expression(7, Transform::NONE, rule.as_str())
+        .add_expression(8, Transform::NONE, "nope")
+        .build()
+        .unwrap();
+    assert_eq!(matcher.find(&text), Some(hit));
+    assert_eq!(matcher.find_all(&text), [hit]);
+}

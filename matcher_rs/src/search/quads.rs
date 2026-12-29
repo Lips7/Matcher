@@ -1,0 +1,188 @@
+//! Independent four-byte probes for expression evidence.
+use std::ops::{ControlFlow, Range};
+
+use super::{
+    Index,
+    simd::{self, Probe},
+};
+
+// A bit identifies a subset of spellings. Each of the twelve ordered
+// pairs of prefix bytes must admit that bit. Clear bit five before
+// hashing so ASCII case variants survive. This can conflate unrelated
+// punctuation and UTF-8 bytes. Exact verification resolves every alias.
+struct FoldedPairs([[u8; 64]; 12]);
+
+impl Probe for FoldedPairs {
+    const EXTRA: usize = 3;
+    #[inline(always)]
+    fn candidates<V: simd::Block>(&self, load: impl Fn(usize) -> V) -> V {
+        let clear = V::load(&[!32; 64]);
+        let [a, b, c, d] = [load(0), load(1), load(2), load(3)].map(|v| v.and(clear));
+        let t = &self.0;
+        let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
+        let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
+        let z = b.pair(a, &t[6]).and(c.pair(b, &t[7])).and(a.pair(c, &t[8]));
+        let w = d
+            .pair(c, &t[9])
+            .and(b.pair(d, &t[10]))
+            .and(a.pair(d, &t[11]));
+        x.and(y).and(z.and(w))
+    }
+}
+
+const SLOTS: usize = 1 << 12;
+pub(crate) struct Quads {
+    backend: simd::Backend,
+    filter: FoldedPairs,
+    heads: Box<[u16; SLOTS]>,
+    entries: Vec<Entry>,
+    folded: bool,
+}
+
+struct Entry {
+    word: Box<[u8]>,
+    next: u16,
+}
+
+#[inline]
+fn hash(bytes: &[u8]) -> usize {
+    let key = u32::from_le_bytes(*bytes.first_chunk().unwrap()) | 0x2020_2020;
+    (key.wrapping_mul(0x9e37_79b1) >> 20) as usize
+}
+
+impl Quads {
+    pub(crate) fn build(words: &[&str], folded: bool) -> Option<Box<Self>> {
+        Self::with_backend(words, folded, simd::Backend::detect()?)
+    }
+
+    fn with_backend(words: &[&str], folded: bool, backend: simd::Backend) -> Option<Box<Self>> {
+        let rows = backend.rows();
+        let mul = backend.multiplier();
+        // Narrow tables have less room per bucket. In particular the
+        // AVX2 sum is symmetric, yielding only six different tests.
+        let capacity = if rows == 64 { 8 * rows } else { 3 * rows };
+        if !(16..=capacity).contains(&words.len())
+            || !words.iter().all(|w| (4..=64).contains(&w.len()))
+            || !words.iter().any(|w| w.as_bytes()[0].is_ascii())
+        {
+            return None;
+        }
+        let mut occupancy = [0u8; SLOTS];
+        let mut heads = Box::new([0u16; SLOTS]);
+        let mut entries = Vec::with_capacity(words.len());
+        let mut tables = [[0u8; 64]; 12];
+        let mut loads = [0i32; 8];
+        for (id, &word) in words.iter().enumerate() {
+            let slot = hash(word.as_bytes());
+            if occupancy[slot] >= 16 {
+                return None;
+            }
+            occupancy[slot] += 1;
+            let [a, b, c, d] = word.as_bytes().first_chunk().unwrap().map(|x| x & !32);
+            let indices = [
+                (a, b),
+                (b, c),
+                (c, a),
+                (c, d),
+                (d, b),
+                (d, a),
+                (b, a),
+                (c, b),
+                (a, c),
+                (d, c),
+                (b, d),
+                (a, d),
+            ]
+            .map(|(x, y)| usize::from(x.wrapping_add(y.wrapping_mul(mul))) & (rows - 1));
+            // Reuse occupied rows when possible. Balance the eight
+            // buckets by charging one matching pair for six extra words.
+            let best = (0..8)
+                .max_by_key(|&i| {
+                    let matches = tables
+                        .iter()
+                        .zip(indices)
+                        .filter(|(t, k)| t[*k] & (1 << i) != 0)
+                        .count() as i32;
+                    matches * 6 - loads[i]
+                })
+                .unwrap();
+            loads[best] += 1;
+            for (t, k) in tables.iter_mut().zip(indices) {
+                t[k] |= 1 << best;
+            }
+            entries.push(Entry {
+                next: std::mem::replace(&mut heads[slot], (id + 1) as u16),
+                word: word.as_bytes().into(),
+            });
+        }
+        Some(Box::new(Self {
+            backend,
+            filter: FoldedPairs(tables),
+            heads,
+            entries,
+            folded,
+        }))
+    }
+
+    #[inline(never)]
+    pub(crate) fn visit<B>(
+        &self,
+        index: &Index,
+        text: &str,
+        early: bool,
+        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let bytes = text.as_bytes();
+        let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
+            let rest = &bytes[at..];
+            let mut n = self.heads[hash(rest)];
+            while n != 0 {
+                let id = usize::from(n - 1);
+                let entry = &self.entries[id];
+                let word = &*entry.word;
+                // A valid UTF-8 spelling can never start on a continuation byte.
+                if let Some(prefix) = rest.get(..word.len())
+                    && if self.folded {
+                        prefix.eq_ignore_ascii_case(word)
+                    } else {
+                        prefix == word
+                    }
+                {
+                    hit(id, at..at + word.len())?;
+                }
+                n = entry.next;
+            }
+            ControlFlow::Continue(())
+        };
+        // Stop at the first unvisited start if candidates are too dense.
+        // Counts retain earlier hits. The ordinary scanner resumes on a
+        // scalar boundary and offsets all reports back to this view.
+        let mut work = 0usize;
+        let result = self.backend.scan(&self.filter, bytes, |i, _| {
+            if work > 6 + i / 12 {
+                return ControlFlow::Break(Err(i));
+            }
+            work += 1;
+            check(i, hit).map_break(Ok)
+        });
+        match result {
+            ControlFlow::Break(Ok(value)) => return ControlFlow::Break(value),
+            ControlFlow::Break(Err(start)) => {
+                let base = text.ceil_char_boundary(start);
+                return index.evidence(&text[base..], early, |id, r| {
+                    hit(id, base + r.start..base + r.end)
+                });
+            }
+            ControlFlow::Continue(start) => {
+                for i in start..bytes.len().saturating_sub(3) {
+                    check(i, hit)?;
+                }
+            }
+        }
+        ControlFlow::Continue(())
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/search/quads.rs"]
+mod tests;
