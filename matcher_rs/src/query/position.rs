@@ -361,6 +361,13 @@ impl Compiled {
             // preserves all boundaries and offsets when no other edit is needed.
             let view = if group.ascii_folded {
                 Projected::folded(input, &mut scratch.projection)
+            } else if group.pipeline == Transform::NORMALIZE
+                && input.len() >= 128
+                && !input.is_ascii()
+                && let Some(view) =
+                    Projected::aligned(input, group.normalization_check, &mut scratch.projection)
+            {
+                view
             } else {
                 let pipeline = if !input.is_ascii()
                     && !crate::views::may_change(

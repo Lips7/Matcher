@@ -75,6 +75,40 @@ fn main() {
         }
 
         if name == "normalize" {
+            // BTreeMap iteration assigns bits in scalar order, independent
+            // of the order of rows in the input file.
+            // Exact pairs need one private bit per admitted lead. An
+            // additional lead stays on the general projection. For
+            // supplementary keys the middle pair is a rejection filter
+            // only, so its bits may be shared without missing an edit.
+            let mut folds = [[0u8; 64]; 4];
+            let mut used = 0usize;
+            let mut supplement = 0usize;
+            for (&ch, value) in &pairs {
+                let mut bytes = [0; 4];
+                ch.encode_utf8(&mut bytes);
+                let [a, b, c, _] = bytes.map(|b| usize::from(b & 63));
+                if ch.len_utf8() == 2
+                    && value.len() == 2
+                    && value.chars().count() == 1
+                    && value.chars().next().unwrap() as u32 == ch as u32 + 32
+                {
+                    if folds[0][a] == 0 && used < 8 {
+                        folds[0][a] = 1 << used;
+                        used += 1;
+                    }
+                    folds[1][b] |= folds[0][a];
+                }
+                if ch.len_utf8() == 4 {
+                    if folds[2][b] == 0 {
+                        folds[2][b] = 1 << (supplement % 8);
+                        supplement += 1;
+                    }
+                    folds[3][c] |= folds[2][b];
+                }
+            }
+            fs::write(out.join("normalize_aligned.bin"), folds.as_flattened()).unwrap();
+
             let ascii_lowercase_only =
                 pairs
                     .iter()

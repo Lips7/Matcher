@@ -1603,3 +1603,48 @@ fn alias_witness_counts_the_first_projected_scalar_once() {
         }
     }
 }
+
+#[test]
+fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
+    // The radical is a non-word scalar, but its same-width replacement
+    // 一 is a word scalar. A raw guard and a normalized guard must differ.
+    for remap in [false, true] {
+        let mut builder = Matcher::builder()
+            .add_expression(1, P::NONE, r"\bё\b")
+            .add_expression(2, P::NORMALIZE, r"\bё\b")
+            .add_expression(3, P::NONE, r"\b𐐨\b")
+            .add_expression(4, P::NORMALIZE, r"\b𐐨\b");
+        if remap {
+            builder = builder.add_expression(5, P::NONE, r"\bЁ\b");
+        }
+        let matcher = builder.build().unwrap();
+        let group = if remap {
+            matcher.compiled.remapped().unwrap()
+        } else {
+            matcher.compiled.joint_fold().unwrap()
+        };
+        assert!(!group.ascii_folded);
+        for pad in 128..192 {
+            for (sample, expected) in [
+                ("ё⼀", &[1][..]),
+                ("⼀ё", &[1]),
+                ("ё", &[1, 2]),
+                ("Ё", if remap { &[2, 5][..] } else { &[2] }),
+                ("𐐀", &[4]),
+                ("𐐨", &[3, 4]),
+                ("𐐀⼀", &[]),
+                ("⼀𐐨", &[3]),
+            ] {
+                let source = format!("{}{sample} ЯZ", " ".repeat(pad));
+                let hits = checked_positions(&matcher, &source);
+                let ids: Vec<_> = hits.iter().map(|hit| hit.id).collect();
+                assert_eq!(ids, expected, "{source:?}");
+                for hit in hits {
+                    let word = &source[hit.range()];
+                    assert_eq!(word.chars().count(), 1);
+                    assert!(sample.contains(word));
+                }
+            }
+        }
+    }
+}

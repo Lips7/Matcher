@@ -1,3 +1,7 @@
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+mod aligned;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+pub(super) use aligned::normalize;
 mod compact;
 pub(super) use compact::compact_edits;
 pub(crate) use compact::{delete_covers, deleted_marks};

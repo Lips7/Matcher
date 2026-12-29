@@ -153,6 +153,34 @@ impl<'a> Projected<'a> {
         }
     }
 
+    pub(crate) fn aligned(
+        text: &'a str,
+        barrier: Option<u16>,
+        buffer: &mut ProjectionBuffer,
+    ) -> Option<Self> {
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        if NORMALIZE_ASCII_LOWERCASE_ONLY
+            && std::is_x86_feature_detected!("avx512vbmi")
+            && std::is_x86_feature_detected!("avx512bw")
+            && std::is_x86_feature_detected!("avx512f")
+        {
+            // When ASCII never contributes to a match, the cheaper
+            // existing non-ASCII check can avoid all projection work.
+            if barrier.is_some_and(|bits| !super::may_change(text, bits)) {
+                return Some(Self::new(text));
+            }
+            // SAFETY: all three vector features were checked above.
+            let text = unsafe { super::mapping::normalize(text, &mut buffer.text) }?;
+            return Some(Self {
+                text,
+                spans: Vec::new(),
+            });
+        }
+        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        let _ = (text, barrier, buffer);
+        None
+    }
+
     pub(crate) fn compact_normalized(
         pipeline: Transform,
         text: &'a str,

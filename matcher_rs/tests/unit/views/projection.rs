@@ -406,3 +406,65 @@ fn folded_projection_resumes_at_the_first_non_ascii_key() {
         }
     }
 }
+
+#[test]
+fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
+    let mut buffer = ProjectionBuffer::default();
+    if Projected::aligned("A", None, &mut buffer).is_none() {
+        return;
+    }
+    // The normalization table is generated. Exercise all scalar values,
+    // including every supplementary lead and possible continuation byte.
+    let mut unchanged = String::new();
+    let check = |s: &str, buffer: &mut ProjectionBuffer| {
+        let view = Projected::aligned(s, None, buffer).unwrap();
+        assert!(matches!(view.text, Cow::Borrowed(_)));
+        assert_eq!(view.text, s);
+    };
+    for ch in (0..=0x10ffff).filter_map(char::from_u32) {
+        let Some(value) = NORMALIZE.replacement(ch) else {
+            unchanged.push(ch);
+            if unchanged.len() >= 4096 {
+                check(&unchanged, &mut buffer);
+                unchanged.clear();
+            }
+            continue;
+        };
+        for pad in [0, 62, 63, 64, 127, 128] {
+            let text = format!("{}{ch}", "A".repeat(pad));
+            let direct = Projected::aligned(&text, None, &mut buffer);
+            assert_eq!(
+                direct.is_some(),
+                value.len() == ch.len_utf8() && value.chars().count() == 1
+            );
+            if let Some(view) = direct {
+                assert!(view.has_identity_offsets());
+                assert_eq!(view.text, format!("{}{value}", "a".repeat(pad)));
+                view.recycle(&mut buffer);
+            } else {
+                assert!(!ch.is_ascii());
+            }
+        }
+    }
+    check(&unchanged, &mut buffer);
+    // The continuation of a two-byte mapping can be in the next block.
+    // An exceptional edit must still be recognized after a partial fold.
+    for pad in 0..128 {
+        for (input, expected) in [
+            ("ЖΑАЯÜ", "жαаяü"),
+            ("ЁЖZ𐐀ЯႠА", "ёжz𐐨яⴀа"),
+            ("Ж🚲А", "ж🚲а"),
+            ("Я🌎深圳Z", "я🌎深圳z"),
+        ] {
+            let prefix = "x".repeat(pad);
+            let text = format!("{prefix}{input}");
+            let view = Projected::aligned(&text, None, &mut buffer).unwrap();
+            assert_eq!(view.text, format!("{prefix}{expected}"));
+            view.recycle(&mut buffer);
+            for extra in ["㍿", "K", "𝛂"] {
+                let text = format!("{text}{extra}");
+                assert!(Projected::aligned(&text, None, &mut buffer).is_none());
+            }
+        }
+    }
+}

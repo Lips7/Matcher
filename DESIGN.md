@@ -132,6 +132,18 @@ a left neighbor. Suppress hits ending in the prefix, so counts survive
 the transition exactly once. Large inputs keep the interleaved byte DFA
 when available.
 
+Joined scans that need a normalized view can also fold UTF-8 bytes in
+parallel on x86 with AVX-512 VBMI, BW and F. Generated tables certify
+two-byte case pairs whose scalar values differ by 32. Each accepted
+pair flips bit five in the continuation and increments the lead if
+needed. A pair spanning two blocks carries one continuation edit into
+the next block. ASCII capitals fold in the same pass. Source offsets
+remain valid. Any other possible mapping receives a scalar check.
+A replacement that preserves scalar count and UTF-8 width owns its
+entire source range, even across blocks. Its continuation bytes cannot
+belong to a vectorized pair. A change to either count or width discards
+the partial copy and runs the general projection before scanning.
+
 The compiler checks each rule for a mandatory positive condition whose
 alternatives all contain non-ASCII text. If every rule has one and the
 pipeline preserves ASCII, both kinds of joined scan can dismiss an ASCII
