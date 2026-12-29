@@ -36,6 +36,9 @@ impl Count {
 pub(super) struct Ids {
     proved: Bitmap,
     nominations: Vec<usize>,
+    // Complete joined scans only visit and reset words with evidence.
+    words: Vec<u64>,
+    touched: Vec<usize>,
     // One positive-only proof per missing fact is enough for a witness.
     // A collision only delays early termination, since the final pass
     // still visits all nominees.
@@ -48,6 +51,73 @@ impl Ids {
         self.proved.begin(0);
         self.nominations.clear();
         self.live = 0;
+    }
+
+    pub(super) fn begin_masks(&mut self, count: usize) {
+        self.clear();
+        for index in self.touched.drain(..) {
+            self.words[index] = 0;
+        }
+        if self.words.len() < count {
+            self.words.resize(count, 0);
+        }
+    }
+
+    #[inline(always)]
+    pub(super) fn joined(
+        &mut self,
+        compiled: &Compiled,
+        fact: usize,
+        goal: super::stream::Goal,
+        witness: bool,
+    ) -> ControlFlow<usize> {
+        if matches!(goal, super::stream::Goal::MaskedIds) {
+            self.mask_fact(compiled, fact);
+            ControlFlow::Continue(())
+        } else {
+            self.notify(compiled, fact, witness)
+        }
+    }
+
+    #[inline]
+    pub(super) fn mask_fact(&mut self, compiled: &Compiled, fact: usize) {
+        let hits = &compiled.facts.masks.as_ref().unwrap().hits;
+        let mut hit = hits[fact];
+        // One word is an idempotent OR. Follow a shared chain at most
+        // once, even when a frequent term has many subscribers.
+        if hit.next != usize::MAX && !self.proved.mark_growing(fact) {
+            return;
+        }
+        loop {
+            let word = &mut self.words[hit.word];
+            if *word == 0 {
+                self.touched.push(hit.word);
+            }
+            *word |= hit.bits;
+            if hit.next == usize::MAX {
+                break;
+            }
+            hit = hits[hit.next];
+        }
+    }
+
+    pub(super) fn masked_indices<'a>(
+        &'a self,
+        initial: &'a [u64],
+    ) -> impl Iterator<Item = usize> + 'a {
+        self.touched.iter().flat_map(|&block| {
+            let word = self.words[block] | initial[block];
+            // Retain the low bit of a field exactly when it contains 0111.
+            let mut ready = word & (word >> 1) & (word >> 2) & !(word >> 3) & 0x1111_1111_1111_1111;
+            std::iter::from_fn(move || {
+                if ready == 0 {
+                    return None;
+                }
+                let id = block * 16 + ready.trailing_zeros() as usize / 4;
+                ready &= ready - 1;
+                Some(id)
+            })
+        })
     }
 
     #[inline]

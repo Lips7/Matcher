@@ -57,3 +57,125 @@ fn companion_view_can_still_supply_the_veto() {
     assert_eq!(c.find_any(&format!("Foo{pad}stop")), Some(17));
     assert_eq!(c.find_any(&format!("Foo{pad}S.T.O.P")), None);
 }
+
+fn check_ids(compiled: &Compiled, text: &str, expected: &[u32]) {
+    let mut ids = Vec::new();
+    compiled.append_match_ids(text, &mut ids);
+    ids.sort_unstable();
+    assert_eq!(ids, expected, "{text}");
+}
+
+#[test]
+fn shared_vetoes_still_reach_other_rule_blocks() {
+    // Alternate large and small dictionaries on the same thread. A veto
+    // can set a destination bit before another veto visits the same block.
+    for n in [65, 15, 16, 17, 63, 64] {
+        let ids = (0..n).map(|i| 17 + i * 7).collect::<Vec<_>>();
+        let specs = ids
+            .iter()
+            .enumerate()
+            .map(|(i, &id)| {
+                let view = if i % 2 == 0 {
+                    Transform::NONE
+                } else {
+                    Transform::NORMALIZE
+                };
+                let expr = if i == 0 || i + 1 == ids.len() {
+                    r"\bgo\b&one&two~stop~pause"
+                } else {
+                    r"\bgo\b&one&two~stop"
+                };
+                rule(id, view, expr)
+            })
+            .collect();
+        let c = Compiled::build(specs).unwrap();
+        assert!(c.facts.masks.is_some());
+        assert!(!c.joint_fold().unwrap().early_witness);
+        check_ids(&c, "go one", &[]);
+        check_ids(&c, "go one two pause", &ids[1..ids.len() - 1]);
+        // For 65 rules, pause already vetoed the only rule in the last
+        // block. The shared stop must nevertheless veto every earlier rule.
+        check_ids(&c, "go one two pause stop", &[]);
+        check_ids(&c, "go one two stop stop", &[]);
+        check_ids(
+            &c,
+            "go one two STOP",
+            &ids.iter().step_by(2).copied().collect::<Vec<_>>(),
+        );
+        let long = "go one two ".repeat(400);
+        let late = format!("{long}stop");
+        assert!(c.is_match(&long));
+        assert!(ids.contains(&c.find_any(&long).unwrap()));
+        assert!(!c.is_match(&late));
+        assert_eq!(c.find_any(&late), None);
+        check_ids(&c, &late, &[]);
+        check_ids(&c, &long, &ids);
+    }
+}
+
+#[test]
+fn joined_masks_keep_aliases_counts_and_opposite_uses_separate() {
+    let mut c = Compiled::build(vec![
+        rule(2, Transform::NONE, r"\bCat\b|kit&ß~DENY"),
+        rule(7, Transform::NORMALIZE, r"\bcat\b|kit&s{2}~deny"),
+        rule(11, Transform::NONE, "DENY~ß"),
+        rule(21, Transform::NORMALIZE, r"deny~\bcat\b|kit"),
+    ])
+    .unwrap();
+    assert!(!c.combined_index().unwrap().raw_words.is_empty());
+    let cases: &[(&str, &[u32])] = &[
+        ("Cat ß", &[2, 7]),
+        ("CAT ß", &[7]),
+        ("Cat ss", &[7]),
+        ("xCat ß", &[]),
+        ("kit ß", &[2, 7]),
+        ("Cat ßs", &[2]),
+        ("Cat ß deny", &[2]),
+        ("Cat ß DENY", &[]),
+        ("DENY", &[11, 21]),
+        ("ß DENY", &[21]),
+        ("CAT DENY", &[11]),
+    ];
+    for &(text, expected) in cases {
+        check_ids(&c, text, expected);
+    }
+    assert!(c.facts.masks.take().is_some());
+    for &(text, expected) in cases {
+        check_ids(&c, text, expected);
+    }
+}
+
+#[test]
+fn fourth_required_fact_keeps_the_ordinary_joined_scan() {
+    let c = Compiled::build(vec![
+        rule(12, Transform::NONE, r"\bone\b&two&three&four~stop"),
+        rule(31, Transform::NORMALIZE, r"\bhelp\b&me"),
+    ])
+    .unwrap();
+    assert!(c.joint_fold().is_some());
+    assert!(c.facts.masks.is_none());
+    check_ids(&c, "one two three HELP ME", &[31]);
+    check_ids(&c, "one two three four HELP ME", &[12, 31]);
+    check_ids(&c, "one two three four stop", &[]);
+}
+
+#[test]
+fn stable_spelling_can_finish_a_counted_veto_in_the_raw_scope() {
+    let c = Compiled::build(vec![
+        rule(17, Transform::NONE, "foo{2,}~stop"),
+        rule(31, Transform::NORMALIZE, "foo&bar"),
+    ])
+    .unwrap();
+    assert!(c.combined_index().unwrap().raw_words.is_empty());
+    assert!(c.groups[0].local_masks().is_none());
+    let pad = ".".repeat(1536);
+    let mut scratch = Scratch::new();
+    for (tail, result) in [
+        ("STOP", ControlFlow::Break(0)),
+        ("stop BAR", ControlFlow::Break(1)),
+        ("stop", ControlFlow::Continue(())),
+    ] {
+        let text = format!("foofoo{pad}{tail}");
+        assert_eq!(c.search(&text, &mut scratch, None), result);
+    }
+}

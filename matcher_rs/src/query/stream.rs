@@ -19,6 +19,9 @@ pub(super) enum Stream<'a> {
 pub(crate) enum Goal {
     Witness,
     Ids,
+    // Distinct from Ids. A witness with pending vetoes also needs a
+    // complete scan, but still reads the ordinary nomination list.
+    MaskedIds,
     First,
     Positions,
 }

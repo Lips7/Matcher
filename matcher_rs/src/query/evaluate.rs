@@ -82,6 +82,18 @@ impl Compiled {
             return;
         }
         let rules = self.general_rules();
+        if let Some(masks) = &self.facts.masks {
+            scratch.ids.begin_masks(masks.initial.len());
+            let result = self.joined_proofs(text, scratch, Goal::MaskedIds);
+            debug_assert!(matches!(result, ControlFlow::Continue(true)));
+            output.extend(
+                scratch
+                    .ids
+                    .masked_indices(&masks.initial)
+                    .map(|id| rules[id].id()),
+            );
+            return;
+        }
         if let ControlFlow::Break(hit) = self.raw_threshold(text) {
             if let Some(hit) = hit {
                 output.push(hit.id);

@@ -9,6 +9,22 @@ pub(crate) struct Facts {
     terms: Vec<usize>,
     heads: Vec<usize>,
     next: Vec<usize>,
+    pub(crate) masks: Option<Box<RuleBlocks>>,
+}
+
+// Pack sixteen rules per word. In each four-bit field the low three
+// bits are required facts, and the high bit represents any veto.
+// Missing requirements start satisfied. Unused fields stay zero.
+pub(crate) struct RuleBlocks {
+    pub(crate) initial: Vec<u64>,
+    pub(crate) hits: Vec<BlockHit>,
+}
+
+#[derive(Copy, Clone)]
+pub(crate) struct BlockHit {
+    pub(crate) word: usize,
+    pub(crate) bits: u64,
+    pub(crate) next: usize,
 }
 
 pub(super) struct Layout {
@@ -146,11 +162,46 @@ impl Layout {
             terms: self.terms,
             heads,
             next,
+            masks: None,
         }
     }
 }
 
 impl Facts {
+    pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
+        if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
+            return;
+        }
+        let mut initial = vec![0; rules.len().div_ceil(16)];
+        // Group all uses of a fact within a word. In rule order only
+        // the head can refer to the current word. Moving an older head
+        // to the tail keeps the common single-word case at hits[fact].
+        let empty = BlockHit {
+            word: usize::MAX,
+            bits: 0,
+            next: usize::MAX,
+        };
+        let mut hits = vec![empty; self.heads.len()];
+        for (id, rule) in rules.iter().enumerate() {
+            let word = id / 16;
+            let base = (id % 16) * 4;
+            for lane in rule.positive..3 {
+                initial[word] |= 1u64 << (base + lane);
+            }
+            for (pos, &fact) in self.conditions(rules, id).iter().enumerate() {
+                let lane = if pos >= rule.positive { 3 } else { pos };
+                if hits[fact].bits != 0 && hits[fact].word != word {
+                    let next = hits.len();
+                    hits.push(hits[fact]);
+                    hits[fact] = BlockHit { next, ..empty };
+                }
+                hits[fact].word = word;
+                hits[fact].bits |= 1u64 << (base + lane);
+            }
+        }
+        self.masks = Some(Box::new(RuleBlocks { initial, hits }));
+    }
+
     pub(crate) fn conditions(&self, rules: &[CompiledRule], id: usize) -> &[usize] {
         let end = rules
             .get(id + 1)

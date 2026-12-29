@@ -236,7 +236,7 @@ impl Compiled {
                         .entry_or_default(target.fact)
                         .add((span.start, span.end), span.end);
                 } else {
-                    scratch.ids.notify(self, target.fact, witness)?;
+                    scratch.ids.joined(self, target.fact, goal, witness)?;
                 }
             }
             ControlFlow::Continue(())
@@ -308,7 +308,7 @@ impl Compiled {
                 if positions {
                     scratch.record_position(target, &span);
                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
-                    scratch.ids.notify(self, target.fact, witness)?;
+                    scratch.ids.joined(self, target.fact, goal, witness)?;
                 }
             }
             ControlFlow::Continue(())
@@ -389,6 +389,23 @@ impl Compiled {
                 };
                 pipeline.projected_with(input, &mut scratch.projection)
             };
+            // In an exact borrowed view, an unguarded occurrence already
+            // proves every subscriber. No source coordinates are needed.
+            if !REMAPPED
+                && matches!(goal, Goal::MaskedIds)
+                && group.independent_starts(input).is_none()
+                && !group.ascii_folded
+                && group.presence_only
+                && matches!(view.text, Cow::Borrowed(_))
+            {
+                group.index.group_ids(input, false, |pattern| {
+                    for target in &*group.targets[pattern] {
+                        scratch.ids.mask_fact(self, target.fact);
+                    }
+                    ControlFlow::Continue(())
+                })?;
+                return ControlFlow::Continue(true);
+            }
             let record = |pattern: usize, span: Range<usize>| {
                 if RETIRE && scratch.patterns.contains(pattern) {
                     return ControlFlow::Continue(());
@@ -441,7 +458,7 @@ impl Compiled {
                         );
                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
                     {
-                        scratch.ids.notify(self, target.fact, witness)?;
+                        scratch.ids.joined(self, target.fact, goal, witness)?;
                     }
                 }
                 if complete {

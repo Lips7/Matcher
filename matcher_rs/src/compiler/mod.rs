@@ -453,7 +453,12 @@ impl Compiled {
             InputPlan::build(&groups, &source, &mut layout)
         };
         let starts = Starts::compile(&source, &layout, &groups, &input);
-        let facts = layout.finish(&rules);
+        let mut facts = layout.finish(&rules);
+        if matches!(input, InputPlan::Combined(_))
+            || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
+        {
+            facts.prepare_masks(&rules);
+        }
         let evaluation_plan = if literal_exists
             && groups.iter().all(Group::single_literal_proof)
             && groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
