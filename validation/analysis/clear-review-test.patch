@@ -1,0 +1,51 @@
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1729,3 +1729,48 @@
+         }
+     }
+ }
++
++#[test]
++fn stable_scalar_start_miss_still_checks_normalized_initials() {
++    let mut builder = Matcher::builder()
++        .add_expression(1, P::NONE, "α|β{2,}~γ")
++        .add_expression(2, P::NORMALIZE, "α|β{2,}~γ");
++    // The only source leads in the index are CE and E5. The mathematical
++    // Greek letters start with F0 and can create a proof or veto.
++    for n in 0..128 {
++        builder = builder.add_expression(
++            100 + n,
++            P::NONE,
++            char::from_u32(0x5000 + n).unwrap().to_string(),
++        );
++    }
++    let matcher = builder.build().unwrap();
++    let group = matcher.compiled.joint_fold().unwrap();
++    assert!(matches!(
++        group.normalized.as_deref(),
++        Some(crate::search::Normalized::Stable(_))
++    ));
++    let check = group.normalization_check.unwrap();
++    for (text, changes, want) in [
++        ("𝛂𝛂", true, &[(2u32, 0usize, 8usize)][..]),
++        ("🙂", false, &[]),
++        ("𝛂", true, &[]),
++        ("𝛂𝛃𝛄", true, &[]),
++        ("ß", false, &[]),
++        ("𝛂𝛃", true, &[(2, 0, 8)]),
++    ] {
++        assert_eq!(group.index.scalar_start(text), None);
++        assert_eq!(crate::views::may_change(text, check), changes);
++        let hits = checked_positions(&matcher, text);
++        assert!(
++            hits.iter()
++                .map(|h| (h.id, h.start, h.end))
++                .eq(want.iter().copied()),
++            "{text} {hits:?}"
++        );
++    }
++    // A later original lead must not truncate an earlier mapped initial.
++    assert_eq!(group.index.scalar_start("𝛂α"), Some(4));
++    let hits = checked_positions(&matcher, "𝛂α");
++    assert!(hits.iter().map(|h| (h.id, h.start, h.end)).eq([(2, 0, 6)]));
++}

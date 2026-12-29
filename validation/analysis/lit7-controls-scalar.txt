@@ -1,0 +1,15 @@
+shape name count bytes budget long(>8) head(offset0) tail three-byte-min three-byte-checks all-four-min all-four-checks
+shape decisions/covered 511 4591 573 508 3 503 4472 4514 6 48
+shape varied/ascii 2048 13197 1649 329 1064 897 114 158 512 569
+shape varied-holdout/ascii 2048 13263 1657 346 1096 861 98 156 496 568
+shape varied-holdout/mixed 2048 29354 3669 1843 206 276 1344 7709 814 5909
+shape flow/data/de-short-large 4096 31939 3992 1434 1691 951 6122 23678 4734 18034
+shape flow/data/es-short-large 4096 30976 3872 1264 1622 1168 7692 27110 4902 18661
+shape flow/data/en-short-large 4096 27021 3377 728 1969 1545 6430 19133 3736 12089
+shape flow/confirm-log/work/data/fr-short-large 4096 30892 3861 1293 1507 1170 7970 28963 4900 19054
+shape flow/confirm-log/work/data/it-short-large 4096 30404 3800 1179 1609 1071 9886 35447 5592 21260
+shape flow/confirm-log/work/data/nl-short-large 4096 30141 3767 1173 1669 1183 7342 26704 4732 17580
+shape horizon/hold/data/ro-short-large 4096 31930 3991 1481 1416 1093 8394 31544 5268 21600
+shape horizon/hold/data/sv-short-large 4096 34560 4320 1688 1215 1118 6826 29109 4432 20163
+shape horizon/hold/data/pt-short-large 4096 30637 3829 1217 1626 1202 7208 25178 4780 17740
+Wider raw dictionary opportunities 112 counts by oldOK,newOK,trigramLowerBoundOK Counter({'no ASCII': 54, 'length': 49, '(False, False, False)': 9})

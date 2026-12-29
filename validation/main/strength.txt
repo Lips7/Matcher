@@ -1,0 +1,30 @@
+proof8 expressions single 20 groups 1548 cells
+cpu   all -6.03% leave-out de -6.55% .. he -5.49%
+wall  all -7.19% leave-out fr -7.85% .. ru -6.55%
+unit  all -5.93% leave-out de -7.00% .. he -5.06%
+uWall all -7.19% leave-out de -8.20% .. ar -5.94%
+proof8 expressions batch 20 groups 1098 cells
+cpu   all -8.20% leave-out de -8.57% .. he -7.66%
+wall  all -9.39% leave-out it -9.85% .. he -8.70%
+unit  all -7.35% leave-out de -8.13% .. ar -6.41%
+uWall all -8.59% leave-out ro -9.71% .. he -7.10%
+proof8 words single 8 groups 180 cells
+cpu   all +3.46% leave-out hy +2.79% .. ta +4.07%
+wall  all +5.41% leave-out hy +4.39% .. ta +6.25%
+unit  all -0.18% leave-out ka -0.80% .. ur +0.39%
+uWall all -0.10% leave-out uk -1.57% .. fa +0.78%
+proof8 words batch 8 groups 180 cells
+cpu   all +3.68% leave-out hy +2.99% .. ka +4.36%
+wall  all +4.44% leave-out hy +3.15% .. ka +5.79%
+unit  all -1.59% leave-out bg -2.91% .. ka +0.19%
+uWall all -8.17% leave-out ur -9.66% .. ka +0.50%
+proof8 shift single 17 groups 544 cells
+cpu   all +0.46% leave-out arpadt +0.04% .. svtalbanken +0.61%
+wall  all +0.82% leave-out arpadt +0.24% .. enewt +1.11%
+unit  all -1.08% leave-out hehtb -1.19% .. rugsd -0.87%
+uWall all -1.82% leave-out hehtb -2.12% .. rorrt -1.52%
+proof8 shift batch 17 groups 544 cells
+cpu   all +0.94% leave-out arpadt +0.59% .. nlalpino +1.05%
+wall  all +1.56% leave-out arpadt +1.05% .. nlalpino +1.71%
+unit  all -0.16% leave-out elgdt -0.29% .. enewt -0.00%
+uWall all +0.10% leave-out frgsd -0.85% .. enewt +1.28%

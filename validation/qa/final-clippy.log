@@ -1,0 +1,6 @@
+    Blocking waiting for file lock on build directory
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/eighth/checked-release/matcher_rs)
+   Compiling matcher_py v1.0.0 (/workspace/scratch/ongoing/eighth/checked-release/matcher_py)
+    Checking matcher_node v1.0.0 (/workspace/scratch/ongoing/eighth/checked-release/matcher_node)
+    Checking matcher_java v1.0.0 (/workspace/scratch/ongoing/eighth/checked-release/matcher_java)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7m 11s

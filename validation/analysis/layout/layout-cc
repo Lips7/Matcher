@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Replay a single rustc ELF link with four text layouts. No source or object is recompiled."""
+from pathlib import Path
+import os, shutil, subprocess, sys, tempfile
+args=sys.argv[1:]
+cc=os.environ.get('LAYOUT_CC','/usr/bin/cc')
+if '-o' not in args:
+    os.execv(cc,[cc,*args])
+where=Path(os.environ['LAYOUT_OUT']).resolve()
+where.mkdir(parents=True,exist_ok=True)
+outidx=args.index('-o')+1
+exe=Path(args[outidx])
+def run(cmd,**options):
+    subprocess.run(cmd,check=True,**options)
+run([cc,*args])
+shutil.copy2(exe,where/'profile-0')
+# SHF_GNU_RETAIN keeps the uncalled input section under --gc-sections. Inject
+# before the Rust objects, with alignment one and no symbols, data or unwind info.
+with tempfile.TemporaryDirectory(prefix='link-only-') as tmp:
+    obj=Path(tmp)/'pad.o'
+    for n in (16,32,48):
+        source=f'.section .text.layout,"axR",@progbits\n.fill {n},1,0x90\n.section .note.GNU-stack,"",@progbits\n'
+        run([cc,'-x','assembler','-c','-o',obj,'-'],input=source,text=True)
+        replay=args.copy()
+        replay[outidx]=where/f'profile-{n}'
+        run([cc,obj,*replay])

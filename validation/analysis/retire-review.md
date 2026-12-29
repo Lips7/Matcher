@@ -1,0 +1,24 @@
+# Retire a spelling when its subscribers have completed
+
+`retire-cross.patch` and `retire-medium.patch` are independent diffs against 9b9fdadf. The first changes the evidence update for the existing long-input path. The second reuses that path for counted byte DFA dictionaries on documents from MIN_EVIDENCE_BYTES to MIN_BLOCK_BYTES, excluding Quads and early witnesses. Test the existing baseline, either patch alone and both together. `retire-tests.patch` applies independently. I used rustfmt and git apply --check and ran no builds.
+
+## Proof
+
+* Each bit is keyed by an indexed spelling during this scan. In a merged normalized dictionary, two distinct source spellings that normalize to the same key retain separate posting rows. The bit is never shared by two different alternatives merely because the alternatives update one fact.
+* The existing checks still reject partial original spellings and failed guards before touching a subscriber. For retirement on this occurrence, every subscriber must accept. One failure keeps the entire posting live. Vetoes, guards and upper limits are subscribers in their own right. A finite upper limit is represented by a veto with threshold max + 1. For exact-two, the positive and overflow thresholds cannot both cross on one hit. That posting conservatively stays live.
+* For positions, the original record_position always executes. The threshold-one case records an interval immediately. For a counted subscriber, true means this occurrence established its required end. SegmentPosition stores the lexicographically earliest interval and the end of the threshold occurrence independently. Subsequent accepted occurrences of this same fixed spelling have nondecreasing projected starts and ends and hence nondecreasing source starts and ends. Expansion can produce equal endpoints. They cannot improve this spelling’s contribution. A different spelling, including a later-ending alternative with an earlier start, can still update the interval. Where counted alternatives require global end order, the compiler already excludes independent starts. Overlap replay excludes previously owned source ends.
+* For IDs, scratch.count crosses once per fact and view epoch. The joined bit or nomination is emitted before marking a posting. A later repeat cannot lower a count or revive a vetoed rule. Any not-yet-crossed count or count that had already crossed yields false and conservatively leaves the spelling live. A threshold-one target is always processed on an accepted hit. Previously completed guarded targets and raw aliases cannot suppress a subscriber that failed on this hit.
+* The medium switch preserves all normal witness handling. A veto-only group already converted from Witness to Ids may use the full scan. For the remapped case, no witness previously eligible for retirement can be lost because WITNESS_PROBE is below MIN_BLOCK_BYTES. At the new source length with a byte DFA, direct scalar scanning was already excluded by the existing evidence cutoff. For stable groups the existing uncounted and independent-start shortcuts remain unchanged. The new gate tests the source length and dictionary class only. A filtered DFA or a contracted projected input can still scan serially. No correctness proof relies on actually splitting into lanes.
+
+## Opportunity and limitations
+
+`python3 -B retire-count.py` uses the archived case-variety rules. It retains only documents without non-ASCII edits, normalizes the source and keys, and tests original casing and word edges on every overlapping hit. It simulates whole scans without early exits or dispatch. Counts are spelling-level opportunity estimates. Rule copies with identical per-spelling guards and counts need no separate acceptance simulation in these fixtures. This model is for the case generator only, not an independent implementation of arbitrary syntax.
+
+| Source group | Rows | Spelling hits | Threshold-one skips if enabled | Additional skips at threshold |
+|---|---:|---:|---:|---:|
+| Long ≥4096 | 252 | 206,728 | 134,328 | 26,140 |
+| Medium ≥384 | 660 | 57,291 | 23,230 | 2,547 |
+| Medium <384 | 1,119 | 72,801 | 26,136 | 2,054 |
+| Short | 3,258 | 40,162 | 5,410 | 137 |
+
+Only the long group previously used retirement. On medium inputs the presence of the bitmap is likely more consequential than counted completion. The direct threshold-crossing test and the more expensive current-saturation check gave the same skip counts here. Retain the simpler crossing test unless broader evidence contradicts it. The extra branch and bitmap may slow sparse dictionaries. Recheck novel, novel-hold, language, short sparse, low-frequency, guarded collisions, frequent rejected aliases and all-veto groups. Compare CPU and unit weights, per-API timing and skipped posting counters separately. This optimization saves subscriber work after a hit, leaving every DFA transition and suffix-chain enumeration intact.

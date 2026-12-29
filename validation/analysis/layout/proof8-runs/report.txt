@@ -1,0 +1,76 @@
+Matched all four offsets for 36 cells, verified same workload signatures, CPU, schedule and proof.
+A/A p90 drift CPU +3.05% wall +34.50%
+pad group fixtures cells geometric_CPU geometric_wall unit_CPU unit_wall down up
+0 all 18 36 +0.11% -4.62% +0.83% -3.26% 0 0
+0 exposed 12 24 +0.23% -6.02% +1.44% -4.37% 0 0
+0 null 6 12 -0.13% -1.76% -0.46% -0.31% 0 0
+0 ar-he 4 8 -1.33% -15.19% -0.73% -17.44% 0 0
+0 cyrillic 2 4 +2.32% +3.15% +3.07% +3.65% 0 0
+0 null-away 2 4 -1.39% -7.16% -1.52% -5.17% 0 0
+0 null-core 4 8 +0.51% +1.06% -0.39% +0.28% 0 0
+0 partial 2 4 +2.29% -4.38% +2.40% -0.66% 0 0
+0 unseen 4 8 -0.24% -1.45% -0.30% -1.32% 0 0
+16 all 18 36 -6.57% -12.59% -10.62% -15.04% 2 0
+16 exposed 12 24 -9.92% -20.75% -14.59% -21.22% 2 0
+16 null 6 12 +0.50% +6.31% +0.51% +3.32% 0 0
+16 ar-he 4 8 -13.64% -34.37% -19.21% -37.80% 2 0
+16 cyrillic 2 4 -16.57% -17.64% -17.00% -18.08% 0 0
+16 null-away 2 4 +1.99% +20.07% +2.10% +20.14% 0 0
+16 null-core 4 8 -0.24% +0.03% +0.34% +0.76% 0 0
+16 partial 2 4 -1.43% -15.12% -1.66% -13.93% 0 0
+16 unseen 4 8 -6.66% -9.28% -7.15% -9.55% 0 0
+32 all 18 36 -5.07% -8.83% -6.40% -10.24% 1 0
+32 exposed 12 24 -7.02% -11.57% -9.16% -14.72% 1 0
+32 null 6 12 -1.04% -3.09% -0.76% +1.24% 0 0
+32 ar-he 4 8 -10.40% -20.42% -12.43% -23.31% 1 0
+32 cyrillic 2 4 -9.68% -9.67% -10.09% -10.40% 0 0
+32 null-away 2 4 -2.17% -9.30% -2.13% -7.51% 0 0
+32 null-core 4 8 -0.47% +0.17% -0.68% +2.07% 0 0
+32 partial 2 4 -3.22% +4.00% -3.65% +6.73% 0 0
+32 unseen 4 8 -4.03% -10.35% -4.06% -12.51% 0 0
+48 all 18 36 +3.21% +4.45% +5.53% +7.13% 0 0
+48 exposed 12 24 +4.43% +7.89% +8.56% +11.74% 0 0
+48 null 6 12 +0.81% -2.10% +0.04% -1.91% 0 0
+48 ar-he 4 8 +5.43% +18.40% +5.44% +17.58% 0 0
+48 cyrillic 2 4 +16.53% +17.98% +16.58% +18.30% 0 0
+48 null-away 2 4 +2.08% -1.30% +2.10% -0.28% 0 0
+48 null-core 4 8 +0.17% -2.49% -0.15% -2.18% 0 0
+48 partial 2 4 -0.56% -2.91% -0.55% -2.44% 0 0
+48 unseen 4 8 +0.36% -0.89% +0.65% -0.24% 0 0
+group cell med_base_ns/doc CPU_ratio_0_16_32_48 wall_ratio_0_16_32_48 joint_sign_0_16_32_48
+cyrillic varied/cyrillic-literal-2048/find 347.72 +0.54% -12.97% -7.84% +16.61% +2.55% -13.03% -8.24% +16.77% 0 0 0 0
+cyrillic varied/cyrillic-literal-2048/is_match 520.44 +8.46% -24.03% -10.38% +15.50% +5.91% -24.58% -13.82% +13.57% 0 0 0 0
+null-core varied/ascii-literal-2048/find 206.26 +0.09% -2.67% -3.17% -0.95% +3.07% -2.79% -3.25% -15.85% 0 0 0 0
+null-core varied/ascii-literal-2048/is_match 146.85 -0.11% -2.60% -6.78% +1.74% +0.84% -1.45% -6.85% +1.76% 0 0 0 0
+cyrillic varied-holdout/cyrillic-literal-2048/find 451.28 +0.28% -13.62% -12.98% +15.46% +3.90% -15.17% -11.67% +14.68% 0 0 0 0
+cyrillic varied-holdout/cyrillic-literal-2048/is_match 291.86 +0.24% -15.15% -7.40% +18.58% +0.33% -17.32% -4.71% +27.41% 0 0 0 0
+null-core varied/han-literal-2048/find 466.28 -0.01% +0.63% -1.68% -1.00% +0.42% +1.24% -1.67% -1.36% 0 0 0 0
+null-core varied/han-literal-2048/is_match 397.36 -2.09% +2.98% +4.58% +0.26% -3.60% +3.34% +12.78% +0.76% 0 0 0 0
+null-core decisions/covered/find 21.84 +2.62% +1.84% +8.87% +1.28% -5.17% +23.78% +3.33% -0.89% 0 0 0 0
+null-core decisions/covered/is_match 13.84 +2.08% -2.53% -4.10% -2.11% +2.66% -12.28% -13.08% -1.87% 0 0 0 0
+null-core decisions/covered-small/find 47.28 +1.47% -2.16% -0.38% -0.37% +10.65% -9.78% -0.51% -0.30% 0 0 0 0
+null-core decisions/covered-small/is_match 31.91 +0.10% +2.80% -0.28% +2.64% +0.40% +2.10% +13.52% -0.97% 0 0 0 0
+unseen external/bg-medium-rank512n1024/find 63.33 +1.13% -13.84% -3.69% -0.69% +4.46% -26.20% -3.30% -6.99% 0 0 0 0
+unseen external/bg-medium-rank512n1024/is_match 59.10 +0.28% -12.31% -8.35% -0.33% -0.24% -18.25% -8.04% -3.66% 0 0 0 0
+unseen external/ka-medium-rank512n1024/find 91.39 -1.88% -0.99% +0.96% -5.40% +2.36% -0.43% -2.64% -7.70% 0 0 0 0
+unseen external/ka-medium-rank512n1024/is_match 65.21 -0.25% +0.61% +2.21% +1.17% -5.48% +0.52% -4.32% +3.07% 0 0 0 0
+unseen external/uk-medium-rank512n1024/find 110.89 -0.17% -8.77% -10.34% -0.55% -0.15% -10.47% -21.85% -1.13% 0 0 0 0
+unseen external/uk-medium-rank512n1024/is_match 119.10 +0.91% -12.23% -12.75% -0.54% -7.62% -12.23% -12.79% -0.05% 0 0 0 0
+unseen external/ta-medium-rank512n1024/find 90.61 -1.01% -1.94% +0.26% +4.12% -3.61% -0.66% -26.13% +3.92% 0 0 0 0
+unseen external/ta-medium-rank512n1024/is_match 95.51 -0.92% -2.54% +0.70% +5.44% -0.77% -2.64% +0.04% +6.34% 0 0 0 0
+ar-he external/arpadt-medium-rank768n256/find 168.74 -0.18% -28.70% -15.68% +0.30% -20.63% -35.35% -1.52% +10.82% 0 -1 0 0
+ar-he external/arpadt-medium-rank768n256/is_match 162.96 -0.39% -33.99% -21.28% -0.34% -22.52% -49.56% -46.39% -13.50% 0 -1 -1 0
+ar-he external/hehtb-medium-rank0n256/find 47.66 -7.63% -4.88% -6.16% +1.97% -27.05% -19.01% +7.69% -5.66% 0 0 0 0
+ar-he external/hehtb-medium-rank0n256/is_match 27.94 -0.08% -5.91% -7.92% +6.63% +11.13% -35.77% -20.87% +9.62% 0 0 0 0
+ar-he external/arpadt-medium-rank0n256/find 48.31 -2.46% -1.30% -8.48% +2.28% -22.78% -17.72% -2.53% +70.88% 0 0 0 0
+ar-he external/arpadt-medium-rank0n256/is_match 46.04 +0.05% -7.57% -7.71% +5.94% -19.21% -27.09% -36.79% +47.03% 0 0 0 0
+ar-he external/hehtb-medium-rank768n256/find 76.52 +0.52% -11.49% -6.20% +13.76% -30.48% -49.90% -3.02% +14.87% 0 0 0 0
+ar-he external/hehtb-medium-rank768n256/is_match 108.85 -0.19% -9.08% -8.58% +13.99% +23.80% -32.51% -40.14% +34.95% 0 0 0 0
+partial external/ru-medium-cross256/find 49.07 +4.15% -6.86% -6.12% -0.80% +31.02% -24.71% +15.51% +3.56% 0 0 0 0
+partial external/ru-medium-cross256/is_match 44.37 +0.17% -5.00% -6.02% +1.22% -27.49% -21.59% -6.14% +7.33% 0 0 0 0
+null-away external/hi-medium-away256/find 30.00 -0.10% +1.84% -2.66% +1.96% -7.36% +44.80% -5.28% -0.34% 0 0 0 0
+null-away external/hi-medium-away256/is_match 25.17 -1.02% -0.08% -4.14% +0.69% -7.41% +18.93% +8.91% +23.32% 0 0 0 0
+null-away external/ru-medium-away256/find 27.64 -2.71% +2.35% -3.77% +4.93% +16.48% +9.79% -38.75% -19.79% 0 0 0 0
+null-away external/ru-medium-away256/is_match 31.52 -1.71% +3.88% +2.00% +0.82% -25.65% +9.93% +7.11% -3.75% 0 0 0 0
+partial external/hi-medium-cross256/find 38.82 +1.84% +6.04% -0.98% -3.72% -11.41% +1.75% -7.61% -6.41% 0 0 0 0
+partial external/hi-medium-cross256/is_match 39.42 +3.05% +0.61% +0.41% +1.14% -0.68% -13.57% +16.79% -14.59% 0 0 0 0

@@ -1,0 +1,23 @@
+stratum sets docs bytes ascii edits barrier cut lead term
+ascii-short 9 576 36234 576 477 0 0 0 0
+away-medium 9 360 131217 0 0 0 0 0 0
+latin-medium 9 360 112167 0 360 0 0 0 0
+local-medium 9 360 131217 0 0 0 0 360 318
+local-short 9 576 90972 0 0 0 0 576 483
+mapped-short 9 576 86589 0 576 567 0 0 0
+total 54 2808 588396 576 1413 567 0 936 801
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/ctx-he-head2048-latin-es-medium/is_match	-6.23%	1.80%	7/8	+7.88%	7/8	114.43	107.40	2.51
+external/ctx-he-tail128-local-he-short/is_match	+1.05%	3.22%	4/8	-1.19%	2/8	166.90	172.39	1.00
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/ctx-he-head2048-latin-es-medium/is_match	-0.69%	5.64%	4/8	-23.49%	3/8	123.74	109.42	5.41
+external/ctx-he-tail128-local-he-short/is_match	-11.80%	2.95%	8/8	+12.92%	6/8	174.52	151.11	2.28
+A/A p90 factors	CPU 1.0610	wall 1.3552
+suite	cases	cells	CPU cost	wall cost	lower	higher	other
+external	2	2	-7.55%	-8.19%	0	0	2
+suite	kind	weight	CPU cost	wall cost	largest CPU share	fixture
+external	single	unit	-7.98%	-5.13%	55.78%	external/ctx-he-tail128-local-he-short
+external	single	pass	-9.02%	-8.22%	66.86%	external/ctx-he-tail128-local-he-short
+wall/CPU	left p50	left p90	right p50	right p90	disagreement p90
+A/A	1.2467	1.5604	1.0623	1.1325	1.2725
+A/B	1.5058	1.8964	1.4105	2.0102	1.0849

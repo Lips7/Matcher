@@ -1,0 +1,332 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index a102d069..9162ceaa 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -13,6 +13,13 @@ fn main() {
+     println!("cargo:rerun-if-changed=process_map");
+     println!("cargo:rerun-if-changed=src/views/flags.rs");
+ 
++    // Bit 0 classifies the original scalar. Bits 1 and 2 classify the
++    // last and first scalar after normalization, respectively.
++    let word = |c: char| u8::from(c == '_' || c.is_alphanumeric());
++    let mut edges: Vec<_> = (0..=char::MAX as u32)
++        .map(|i| char::from_u32(i).map_or(0, |ch| 7 * word(ch)))
++        .collect();
++
+     // Both romanization modes share a dictionary and differ only in spacing.
+     let mut scalar_mask = vec![0u16; UNICODE_PAGES * PAGE];
+     let mut covered = 0;
+@@ -135,11 +142,16 @@ fn main() {
+         for (&ch, value) in &pairs {
+             let mask = &mut scalar_mask[ch as usize];
+             *mask |= flags.bits();
+-            if flags == T::NORMALIZE && !ch.is_ascii() {
+-                *mask |= flags::NON_ASCII_NORMALIZE_KEY;
+-            }
+-            if flags == T::NORMALIZE && !value.is_ascii() {
+-                *mask |= flags::NON_ASCII_FOLD;
++            if flags == T::NORMALIZE {
++                let left = value.chars().next_back().unwrap_or(ch);
++                let right = value.chars().next().unwrap_or(ch);
++                edges[ch as usize] = word(ch) | (word(left) << 1) | (word(right) << 2);
++                if !ch.is_ascii() {
++                    *mask |= flags::NON_ASCII_NORMALIZE_KEY;
++                }
++                if !value.is_ascii() {
++                    *mask |= flags::NON_ASCII_FOLD;
++                }
+             }
+         }
+         let ascii_keys = pairs.keys().any(|ch| ch.is_ascii());
+@@ -201,6 +213,7 @@ fn main() {
+         }
+         fs::write(out.join(format!("{name}.values")), values).unwrap();
+     }
++    fs::write(out.join("word_edges.bin"), edges).unwrap();
+     // For each transform, classify the UTF-8 lead byte and the top three
+     // payload bits of its successor. ASCII keys ignore the following byte.
+     let mut prefixes = [[0u8; 256]; u16::BITS as usize];
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 90c5a1f2..f1b71b9f 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -6,8 +6,8 @@ use super::{
+     simd::{self, Probe},
+ };
+ 
+-// A bit identifies a subset of spellings. Each of the twelve ordered
+-// pairs of selected bytes must admit that bit. The caller still checks
++// A bit identifies a subset of spellings. Every pair of selected
++// bytes must admit that bit in both directions. The caller still checks
+ // every matching prefix against its complete spelling.
+ struct PairTables([[u8; 64]; 12]);
+ 
+@@ -58,6 +58,11 @@ impl PairTables {
+         let t = &self.0;
+         let x = a.pair(b, &t[0]).and(b.pair(c, &t[1])).and(c.pair(a, &t[2]));
+         let y = c.pair(d, &t[3]).and(d.pair(b, &t[4])).and(d.pair(a, &t[5]));
++        // A symmetric hash maps each reversed pair to exactly the
++        // same row and bit as its forward pair, including collisions.
++        if V::PAIR_MULTIPLIER == 1 {
++            return x.and(y);
++        }
+         let z = b.pair(a, &t[6]).and(c.pair(b, &t[7])).and(a.pair(c, &t[8]));
+         let w = d
+             .pair(c, &t[9])
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index e90cbafb..905ac256 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -112,7 +112,8 @@ pub(super) trait Block: Copy {
+     fn nibbles(self, tables: &[[u8; 16]; 2]) -> Self;
+     fn pair(self, other: Self, table: &Table) -> Self;
+     fn member(self, other: Self, table: &Table) -> Self;
+-    const EXTRA_PAIR: bool = Self::LANES == 64;
++    // Keep the probe shape in sync with the hash used to build its tables.
++    const PAIR_MULTIPLIER: u8 = MULTIPLIER;
+     fn visit<B>(
+         self,
+         start: usize,
+@@ -147,7 +148,7 @@ impl Probe for Pairs {
+         let left = a.pair(b, &self[0]).and(b.pair(c, &self[1]));
+         let right = c.pair(a, &self[2]).and(c.pair(d, &self[3]));
+         let candidates = left.and(right).and(d.pair(b, &self[4]));
+-        if V::EXTRA_PAIR {
++        if V::PAIR_MULTIPLIER == VBMI_MULTIPLIER {
+             candidates.and(d.pair(a, &self[5]))
+         } else {
+             candidates
+diff --git a/matcher_rs/src/search/simd/scalar.rs b/matcher_rs/src/search/simd/scalar.rs
+index 6450326f..d345535a 100644
+--- a/matcher_rs/src/search/simd/scalar.rs
++++ b/matcher_rs/src/search/simd/scalar.rs
+@@ -7,7 +7,7 @@ pub(super) struct Scalar<const ROWS: usize, const MUL: u8 = MULTIPLIER>(u8);
+ 
+ impl<const ROWS: usize, const MUL: u8> Block for Scalar<ROWS, MUL> {
+     const LANES: usize = 1;
+-    const EXTRA_PAIR: bool = MUL == super::VBMI_MULTIPLIER;
++    const PAIR_MULTIPLIER: u8 = MUL;
+ 
+     fn load(bytes: &[u8]) -> Self {
+         Self(bytes[0])
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index 69e6fd19..ce5a5ecd 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -47,7 +47,7 @@ impl Backend {
+         matches!(self.0, Width::Vbmi)
+     }
+ 
+-    pub(in crate::search) fn multiplier(self) -> u8 {
++    pub(in crate::search) const fn multiplier(self) -> u8 {
+         match self.0 {
+             Width::Avx2 | Width::Avx2Slim => 1,
+             Width::Vbmi => super::VBMI_MULTIPLIER,
+@@ -84,7 +84,7 @@ impl Backend {
+ // Keep vector types private to the matching target_feature entry point.
+ // The broadcast shuffle always uses one 16-byte table per 128-bit lane.
+ macro_rules! kernel {
+-    ($name:ident, $feature:literal, $v:ty, $lanes:literal,
++    ($name:ident, $feature:literal, $v:ty, $lanes:literal, $width:ident,
+      $splat:ident, $hash:expr, $and:ident, $shr:ident,
+      $shuffle:ident, $broadcast:expr, $lookup:expr, $eq:expr, $bits:expr
+      $(, $masked_load:ident, $masked_move:ident)?) => {
+@@ -98,6 +98,7 @@ macro_rules! kernel {
+             struct Bytes<const SLIM: bool>($v);
+             impl<const SLIM: bool> Block for Bytes<SLIM> {
+                 const LANES: usize = $lanes;
++                const PAIR_MULTIPLIER: u8 = Backend(Width::$width).multiplier();
+                 #[inline(always)]
+                 fn load(bytes: &[u8]) -> Self {
+                     // SAFETY: the checked slice holds the entire unaligned vector.
+@@ -184,6 +185,7 @@ kernel!(
+     "ssse3",
+     __m128i,
+     16,
++    Ssse3,
+     _mm_set1_epi8,
+     |x, y| _mm_sub_epi8(_mm_sub_epi8(x, y), _mm_add_epi8(y, y)),
+     _mm_and_si128,
+@@ -200,6 +202,7 @@ kernel!(
+     "avx2",
+     __m256i,
+     32,
++    Avx2,
+     _mm256_set1_epi8,
+     _mm256_add_epi8,
+     _mm256_and_si256,
+@@ -236,6 +239,7 @@ kernel!(
+     "avx512vbmi,avx512bw",
+     __m512i,
+     64,
++    Vbmi,
+     _mm512_set1_epi8,
+     |x, y| _mm512_sub_epi8(x, _mm512_add_epi8(y, y)),
+     _mm512_and_si512,
+diff --git a/matcher_rs/src/syntax/boundary.rs b/matcher_rs/src/syntax/boundary.rs
+index d29681a4..f5e4a672 100644
+--- a/matcher_rs/src/syntax/boundary.rs
++++ b/matcher_rs/src/syntax/boundary.rs
+@@ -19,8 +19,11 @@ pub(super) fn parse(text: &str) -> (&str, Guard) {
+     (text, left & right)
+ }
+ 
++// The source and the two normalized edges may have different word classes.
++static EDGES: &[u8; 0x110000] = include_bytes!(concat!(env!("OUT_DIR"), "/word_edges.bin"));
++
+ fn word(ch: char) -> bool {
+-    ch == '_' || ch.is_alphanumeric()
++    EDGES[ch as usize] & 1 != 0
+ }
+ 
+ // An edge next to a nonword character always passes. Make guards that
+@@ -51,19 +54,17 @@ pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
+ // neighbors supply both edges, including the last/first of an expansion.
+ #[inline]
+ pub(crate) fn normalized_class(text: &str, span: &Range<usize>) -> Guard {
+-    let left = !text[..span.start].chars().next_back().is_some_and(|c| {
+-        word(
+-            crate::views::normalized_scalar(c)
+-                .and_then(|w| w.chars().next_back())
+-                .unwrap_or(c),
+-        )
+-    });
+-    let right = !text[span.end..].chars().next().is_some_and(|c| {
+-        word(
+-            crate::views::normalized_scalar(c)
+-                .and_then(|w| w.chars().next())
+-                .unwrap_or(c),
+-        )
+-    });
++    let left = !text[..span.start]
++        .chars()
++        .next_back()
++        .is_some_and(|c| EDGES[c as usize] & 2 != 0);
++    let right = !text[span.end..]
++        .chars()
++        .next()
++        .is_some_and(|c| EDGES[c as usize] & 4 != 0);
+     1 << (u8::from(left) | (u8::from(right) << 1))
+ }
++
++#[cfg(test)]
++#[path = "../../tests/unit/boundary.rs"]
++mod tests;
+diff --git a/matcher_rs/tests/unit/boundary.rs b/matcher_rs/tests/unit/boundary.rs
+new file mode 100644
+index 00000000..82607cc1
+--- /dev/null
++++ b/matcher_rs/tests/unit/boundary.rs
+@@ -0,0 +1,36 @@
++use super::{EDGES, class, normalized_class};
++use crate::Transform;
++
++#[test]
++fn word_edges_match_the_scalar_definition() {
++    let word = |c: char| c == '_' || c.is_alphanumeric();
++    for c in '\0'..=char::MAX {
++        let replacement = crate::views::normalized_scalar(c);
++        let left = replacement.and_then(|v| v.chars().next_back()).unwrap_or(c);
++        let right = replacement.and_then(|v| v.chars().next()).unwrap_or(c);
++        let flags = EDGES[c as usize];
++        assert_eq!(flags & 1 != 0, word(c), "source {c:?}");
++        assert_eq!(flags & 2 != 0, word(left), "left {c:?}");
++        assert_eq!(flags & 4 != 0, word(right), "right {c:?}");
++    }
++}
++
++#[test]
++fn normalized_neighbors_match_projected_boundaries() {
++    let keys: Vec<_> = ('\0'..=char::MAX)
++        .filter(|&ch| crate::views::normalized_scalar(ch).is_some())
++        .collect();
++    for pair in keys.windows(2) {
++        let left = pair[0];
++        let right = pair[1];
++        let input = format!("{left}x{right}");
++        let folded = Transform::NORMALIZE.apply(&input);
++        let original = left.len_utf8();
++        let projected = Transform::NORMALIZE.apply(&left.to_string()).len();
++        assert_eq!(
++            normalized_class(&input, &(original..original + 1)),
++            class(&folded, &(projected..projected + 1)),
++            "{input:?}"
++        );
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/quads.rs b/matcher_rs/tests/unit/search/quads.rs
+index 4b7710f8..b06bfc50 100644
+--- a/matcher_rs/tests/unit/search/quads.rs
++++ b/matcher_rs/tests/unit/search/quads.rs
+@@ -125,3 +125,71 @@ fn continuation_candidates_cover_every_backend_and_byte_alignment() {
+         }
+     }
+ }
++
++#[test]
++fn vector_candidates_match_all_twelve_directed_bucket_masks() {
++    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++    let backends = simd::Backend::supported();
++    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++    let backends = simd::Backend::detect().into_iter();
++
++    // Mix real prefixes, collisions, reversed bytes and partial vectors.
++    let bytes: Vec<_> = (0..=255u8)
++        .flat_map(|x| [x, x ^ 17, x.rotate_left(3), x.reverse_bits()])
++        .collect();
++    for backend in backends {
++        let symbols = bytes
++            .as_chunks::<4>()
++            .0
++            .iter()
++            .step_by(3)
++            .map(|w| w.map(|x| x & !32));
++        let tables = PairTables::build(backend, symbols);
++        if backend.multiplier() == 1 {
++            assert_eq!(tables.0[..6], tables.0[6..]);
++        }
++        let probe = FoldedPairs(tables);
++        for len in [4, 19, 34, 67, 103, bytes.len()] {
++            let input = &bytes[..len];
++            let mut hits = Vec::new();
++            let tail = backend
++                .scan(&probe, input, |at, mask| {
++                    hits.push((at, mask));
++                    ControlFlow::<()>::Continue(())
++                })
++                .continue_value()
++                .unwrap();
++            let expected = input
++                .windows(4)
++                .take(tail)
++                .enumerate()
++                .filter_map(|(at, word)| {
++                    let [a, b, c, d] = [word[0], word[1], word[2], word[3]].map(|x| x & !32);
++                    let pairs = [
++                        (a, b),
++                        (b, c),
++                        (c, a),
++                        (c, d),
++                        (d, b),
++                        (d, a),
++                        (b, a),
++                        (c, b),
++                        (a, c),
++                        (d, c),
++                        (b, d),
++                        (a, d),
++                    ];
++                    let mask =
++                        pairs
++                            .into_iter()
++                            .zip(&probe.0.0)
++                            .fold(u8::MAX, |mask, ((x, y), table)| {
++                                let index = x.wrapping_add(y.wrapping_mul(backend.multiplier()));
++                                mask & table[usize::from(index) & (backend.rows() - 1)]
++                            });
++                    (mask != 0).then_some((at, mask))
++                });
++            assert!(hits.into_iter().eq(expected));
++        }
++    }
++}

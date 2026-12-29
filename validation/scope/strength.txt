@@ -1,0 +1,15 @@
+clear8 natural single 5 groups 360 cells
+cpu   all -9.22% leave-out ru -11.32% .. hi -6.32%
+wall  all -10.10% leave-out ru -12.43% .. hi -6.57%
+unit  all -3.53% leave-out el -4.02% .. hi -2.44%
+uWall all -4.04% leave-out ar -4.59% .. hi -2.81%
+clear8 natural batch 5 groups 360 cells
+cpu   all -9.82% leave-out ru -11.84% .. hi -6.86%
+wall  all -10.79% leave-out ru -13.14% .. hi -7.68%
+unit  all -5.72% leave-out el -6.69% .. ar -4.39%
+uWall all -5.06% leave-out el -6.12% .. ar -3.13%
+clear8 context single 3 groups 216 cells
+cpu   all -16.30% leave-out he -17.52% .. hi -14.70%
+wall  all -18.71% leave-out he -20.39% .. hi -16.51%
+unit  all -15.78% leave-out he -18.13% .. hi -12.34%
+uWall all -20.45% leave-out ar -23.02% .. hi -15.96%

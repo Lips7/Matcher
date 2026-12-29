@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Usage: measure CPU OUTPUT_FROM_BUILD FRESH_RUN_DIRECTORY
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+cpu=${1:?CPU}
+bin=$(realpath "${2:?directory of relinked binaries}")
+out=$(realpath -m "${3:?fresh run directory}")
+s=${MATCHER_SCRATCH:-/workspace/scratch}
+repo=${MATCHER_REPO:-/workspace/Matcher}
+. "$s/business-results/env"
+builtin=$MATCHER_BENCH_DATA
+export PYTHONDONTWRITEBYTECODE=1
+mkdir "$out"
+python3 -B "$root/verify.py" "$bin" | tee "$out/layout.txt"
+cp "$root/panel.tsv" "$out/"
+printf 'cpu=%s pairs=%s blocks=%s ms=%s binaries=%s\n' "$cpu" "${PAIRS:-3}" "${BLOCKS:-4}" "${MS:-4}" "$bin" > "$out/setup.txt"
+sha256sum "$bin"/profile-{0,16,32,48} >> "$out/setup.txt"
+for panel in core unseen shift diverse; do
+  case $panel in
+    core)  export MATCHER_BENCH_DATA=$builtin; pads=(0 32 16 48);;
+    unseen)export MATCHER_BENCH_DATA=$s/continuum/main/unseen/data; pads=(32 48 0 16);;
+    shift) export MATCHER_BENCH_DATA=$s/ongoing/sixth/shift/data; pads=(16 0 48 32);;
+    diverse)export MATCHER_BENCH_DATA=$s/continuum/ledger/mix; pads=(48 16 32 0);;
+  esac
+  mapfile -t cells < <(awk -v p="$panel" '$1==p {print $3"/find";print $3"/is_match"}' "$out/panel.tsv")
+  for pad in "${pads[@]}"; do
+    stem=$out/$panel-$pad
+    python3 -B "$repo/scripts/perf/native_pair.py" "$bin/profile-0" "$bin/profile-$pad" "$stem.tsv" \
+       --cpu "$cpu" --pairs "${PAIRS:-3}" --blocks "${BLOCKS:-4}" --ms "${MS:-4}" "${cells[@]}" >"$stem.log"
+    printf '%s pad=%s %s cells\n' "$panel" "$pad" "${#cells[@]}"
+  done
+done
+python3 -B "$root/report.py" "$out" |tee "$out/report.txt"

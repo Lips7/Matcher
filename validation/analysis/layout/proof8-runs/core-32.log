@@ -1,0 +1,13 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+varied/cyrillic-literal-2048/find	-7.87%	3.15%	10/12	+8.41%	10/12	383.56	417.11	1.00
+varied/cyrillic-literal-2048/is_match	-10.98%	3.84%	10/12	+19.08%	10/12	532.71	460.93	1.37
+varied/ascii-literal-2048/find	-3.19%	0.77%	12/12	+3.36%	9/12	242.63	234.87	1.79
+varied/ascii-literal-2048/is_match	-6.25%	2.64%	12/12	+6.23%	11/12	238.70	227.39	1.97
+varied-holdout/cyrillic-literal-2048/find	-12.00%	2.65%	11/12	+10.96%	9/12	508.38	443.17	1.79
+varied-holdout/cyrillic-literal-2048/is_match	-6.03%	2.89%	10/12	+5.22%	8/12	274.58	257.14	1.12
+varied/han-literal-2048/find	-1.51%	1.97%	7/12	+0.29%	6/12	471.93	469.11	1.60
+varied/han-literal-2048/is_match	+5.56%	5.93%	4/12	-10.56%	4/12	428.26	482.89	1.80
+decisions/covered/find	+5.33%	5.55%	2/12	-1.67%	6/12	21.94	22.49	1.47
+decisions/covered/is_match	-3.96%	2.20%	10/12	+4.56%	9/12	19.79	18.86	1.98
+decisions/covered-small/find	-0.13%	3.89%	6/12	-3.86%	5/12	48.27	48.05	1.92
+decisions/covered-small/is_match	+0.06%	3.14%	6/12	-1.52%	6/12	41.34	40.57	1.78

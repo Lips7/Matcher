@@ -1,0 +1,38 @@
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -139,6 +139,17 @@
+             {
+                 return ControlFlow::Continue(false);
+             }
++            // Counted byte-DFA scans can retire repeated spellings once
++            // the input reaches the full evidence block size. Keep all
++            // witness shortcuts and independent start scans unchanged.
++            let retire = |goal| {
++                !matches!(goal, Goal::Witness)
++                    && (text.len() >= crate::search::MIN_BLOCK_BYTES
++                        || (text.len() >= crate::search::MIN_EVIDENCE_BYTES
++                            && !group.uncounted
++                            && group.quads.is_none()
++                            && group.index.dfa().is_some()))
++            };
+             if !group.raw_words.is_empty() {
+                 // With scalar labels we can search both sets of keys
+                 // immediately. Bound any projection after an unaligned
+@@ -149,7 +160,7 @@
+                 {
+                     return ControlFlow::Continue(false);
+                 }
+-                if text.len() >= crate::search::MIN_BLOCK_BYTES {
++                if retire(goal) {
+                     return self.scan_folded::<true, true>(group, text, scratch, goal);
+                 }
+                 return self.scan_folded::<false, true>(group, text, scratch, goal);
+@@ -168,7 +179,7 @@
+             {
+                 return self.folded_presence(group, text, scratch);
+             }
+-            if !matches!(goal, Goal::Witness) && text.len() >= crate::search::MIN_BLOCK_BYTES {
++            if retire(goal) {
+                 return self.scan_folded::<true, false>(group, text, scratch, goal);
+             }
+             // Limit whole-input probes before a possible early witness.

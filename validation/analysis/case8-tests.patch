@@ -1,0 +1,82 @@
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1654,3 +1654,79 @@
+         }
+     }
+ }
++
++#[test]
++fn borrowed_folded_counts_keep_raw_aliases_and_negative_evidence_distinct() {
++    for changed in [false, true] {
++        let rules = [
++            (P::NONE, r"\bcat\b"),
++            (P::NORMALIZE, r"\bcat\b"),
++            (
++                P::NONE,
++                if changed {
++                    "Cat|pear{2,}~Ban"
++                } else {
++                    "cat|pear{2,}~ban"
++                },
++            ),
++            (P::NORMALIZE, "cat|pear{2,}~ban"),
++            (P::NONE, "blue&kiwi"),
++            (P::NORMALIZE, "blue&kiwi"),
++            (P::NONE, "oo{2,}"),
++            (P::NORMALIZE, "oo{2,}"),
++        ];
++        let all = rules
++            .iter()
++            .enumerate()
++            .fold(Matcher::builder(), |builder, (id, &(p, rule))| {
++                builder.add_expression(id as u32, p, rule)
++            })
++            .build()
++            .unwrap();
++        let group = all
++            .compiled
++            .joint_fold()
++            .or_else(|| all.compiled.combined_index())
++            .unwrap();
++        assert!(group.ascii_folded && !group.uncounted);
++        assert_eq!(!group.raw_words.is_empty(), changed);
++        let controls: Vec<_> = rules
++            .iter()
++            .enumerate()
++            .map(|(id, &(p, rule))| {
++                Matcher::builder()
++                    .add_expression(id as u32, p, rule)
++                    .build()
++                    .unwrap()
++            })
++            .collect();
++        for width in [0usize, 64, 127, 128, 255, 256, 383, 384, 4095, 4096] {
++            for sample in [
++                "Cat cat",
++                "cat Cat",
++                "Cat pear BAN",
++                "Cat pear Ban",
++                "Cat pear ban",
++                "écat_cat",
++                "猫cat! Cat",
++                "OOO",
++                "ooo",
++                "oOo",
++                "kiwi BLUE",
++                "Ｃat pear",
++                "cat pｅar Ban",
++                "oooＢAN",
++                "pear",
++                "nothing",
++            ] {
++                let text = format!("{}{sample}", " ".repeat(width.saturating_sub(sample.len())));
++                let expected: Vec<_> = controls.iter().filter_map(|m| m.find(&text)).collect();
++                assert_eq!(
++                    checked_positions(&all, &text),
++                    expected,
++                    "{changed} {sample} {width}"
++                );
++            }
++        }
++    }
++}

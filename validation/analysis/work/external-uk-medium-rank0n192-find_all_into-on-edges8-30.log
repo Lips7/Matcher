@@ -1,0 +1,33 @@
+==2329018== Callgrind, a call-graph generating cache profiler
+==2329018== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2329018== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==2329018== Command: /workspace/scratch/batchlab/profile-on-edges8 external/uk-medium-rank0n192 find_all_into --paired
+==2329018== 
+--2329018-- warning: L3 cache found, using its data for the LL simulation.
+--2329018-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--2329018-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==2329018== For interactive control, run 'callgrind_control -h'.
+==2329018== 
+==2329018== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2329018== Collected : 111711161 34480221 14031794 82256 1030146 136923 4638 7642 9770 16563646 1360729 302689 927
+==2329018== 
+==2329018== I   refs:      111,711,161
+==2329018== I1  misses:         82,256
+==2329018== LLi misses:          4,638
+==2329018== I1  miss rate:        0.07%
+==2329018== LLi miss rate:        0.00%
+==2329018== 
+==2329018== D   refs:       48,512,015  (34,480,221 rd + 14,031,794 wr)
+==2329018== D1  misses:      1,167,069  ( 1,030,146 rd +    136,923 wr)
+==2329018== LLd misses:         17,412  (     7,642 rd +      9,770 wr)
+==2329018== D1  miss rate:         2.4% (       3.0%   +        1.0%  )
+==2329018== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==2329018== 
+==2329018== LL refs:         1,249,325  ( 1,112,402 rd +    136,923 wr)
+==2329018== LL misses:          22,050  (    12,280 rd +      9,770 wr)
+==2329018== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==2329018== 
+==2329018== Branches:       16,866,335  (16,563,646 cond +    302,689 ind)
+==2329018== Mispredicts:     1,361,656  ( 1,360,729 cond +        927 ind)
+==2329018== Mispred rate:          8.1% (       8.2%     +        0.3%   )
+totals: 111711161 34480221 14031794 82256 1030146 136923 4638 7642 9770 16563646 1360729 302689 927

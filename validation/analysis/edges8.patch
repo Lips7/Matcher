@@ -1,0 +1,81 @@
+diff --git a/matcher_rs/build.rs b/matcher_rs/build.rs
+index a102d069..eda1847f 100644
+--- a/matcher_rs/build.rs
++++ b/matcher_rs/build.rs
+@@ -15,6 +15,12 @@ fn main() {
+ 
+     // Both romanization modes share a dictionary and differ only in spacing.
+     let mut scalar_mask = vec![0u16; UNICODE_PAGES * PAGE];
++    // Bit 0 classifies the original scalar. Bits 1 and 2 classify the
++    // last and first scalar after normalization, respectively.
++    let word = |c: char| u8::from(c == '_' || c.is_alphanumeric());
++    let mut edges: Vec<_> = (0..=char::MAX as u32)
++        .map(|i| char::from_u32(i).map_or(0, |ch| 7 * word(ch)))
++        .collect();
+     let mut covered = 0;
+     for (name, source, flags) in [
+         ("variant", "VARIANT.txt", T::VARIANT),
+@@ -135,6 +141,11 @@ fn main() {
+         for (&ch, value) in &pairs {
+             let mask = &mut scalar_mask[ch as usize];
+             *mask |= flags.bits();
++            if flags == T::NORMALIZE {
++                let left = value.chars().next_back().unwrap_or(ch);
++                let right = value.chars().next().unwrap_or(ch);
++                edges[ch as usize] = word(ch) | (word(left) << 1) | (word(right) << 2);
++            }
+             if flags == T::NORMALIZE && !ch.is_ascii() {
+                 *mask |= flags::NON_ASCII_NORMALIZE_KEY;
+             }
+@@ -201,6 +212,7 @@ fn main() {
+         }
+         fs::write(out.join(format!("{name}.values")), values).unwrap();
+     }
++    fs::write(out.join("word_edges.bin"), edges).unwrap();
+     // For each transform, classify the UTF-8 lead byte and the top three
+     // payload bits of its successor. ASCII keys ignore the following byte.
+     let mut prefixes = [[0u8; 256]; u16::BITS as usize];
+diff --git a/matcher_rs/src/syntax/boundary.rs b/matcher_rs/src/syntax/boundary.rs
+index d29681a4..a2526fe1 100644
+--- a/matcher_rs/src/syntax/boundary.rs
++++ b/matcher_rs/src/syntax/boundary.rs
+@@ -19,8 +19,10 @@ pub(super) fn parse(text: &str) -> (&str, Guard) {
+     (text, left & right)
+ }
+ 
++static EDGES: &[u8; 0x110000] = include_bytes!(concat!(env!("OUT_DIR"), "/word_edges.bin"));
++
+ fn word(ch: char) -> bool {
+-    ch == '_' || ch.is_alphanumeric()
++    EDGES[ch as usize] & 1 != 0
+ }
+ 
+ // An edge next to a nonword character always passes. Make guards that
+@@ -51,19 +53,13 @@ pub(crate) fn class(text: &str, span: &Range<usize>) -> Guard {
+ // neighbors supply both edges, including the last/first of an expansion.
+ #[inline]
+ pub(crate) fn normalized_class(text: &str, span: &Range<usize>) -> Guard {
+-    let left = !text[..span.start].chars().next_back().is_some_and(|c| {
+-        word(
+-            crate::views::normalized_scalar(c)
+-                .and_then(|w| w.chars().next_back())
+-                .unwrap_or(c),
+-        )
+-    });
+-    let right = !text[span.end..].chars().next().is_some_and(|c| {
+-        word(
+-            crate::views::normalized_scalar(c)
+-                .and_then(|w| w.chars().next())
+-                .unwrap_or(c),
+-        )
+-    });
++    let left = !text[..span.start]
++        .chars()
++        .next_back()
++        .is_some_and(|c| EDGES[c as usize] & 2 != 0);
++    let right = !text[span.end..]
++        .chars()
++        .next()
++        .is_some_and(|c| EDGES[c as usize] & 4 != 0);
+     1 << (u8::from(left) | (u8::from(right) << 1))
+ }

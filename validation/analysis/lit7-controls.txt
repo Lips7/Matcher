@@ -1,0 +1,62 @@
+sample name terms bytes minWidth budget oldExtra/maxBucket/admission newExtra/maxBucket/admission
+fixed three-byte 128 4
+fixed three-byte 1024 18
+fixed three-byte 4096 54
+fixed three-byte 16384 233
+fixed three-byte 32768 475
+zh 128 initials 127 target 32 minWidth 6
+zh 1024 initials 828 target 256 minWidth 6
+zh 4096 initials 1944 target 1024 minWidth 6
+zh 32768 initials 3907 target 1024 minWidth 6
+charwise varied 2048 disjoint ['аасаюнд', 'ббвв', 'ггпл', 'езуыъ'] leads {208, 209} stride 34 internal 8038 bytes 1093168
+walk varied {'docs': 24, 'hits': 18, 'total_bytes': 14177, 'reads': 6870, 'scalars': 3840, 'spaces': 810, 'cells': 3030, 'live': 0}
+control varied ascii 32 ascii 32 unique_leads 18 docs 24 max 1005
+sample varied/ascii-32 32 213 4 26 0/1/OK 0/1/OK
+control varied ascii 2048 ascii 2048 unique_leads 26 docs 24 max 1046
+sample varied/ascii-2048 2048 13197 4 1649 158/3/OK 569/3/OK
+control varied mixed 32 ascii 0 unique_leads 10 docs 24 max 2020
+sample varied/mixed-32 32 436 7 54 0/1/OK 0/1/OK
+excluded by alphabet or route varied mixed 2048
+control varied han 32 ascii 0 unique_leads 6 docs 24 max 2671
+sample varied/han-32 32 630 12 78 0/1/OK 0/1/OK
+excluded by alphabet or route varied han 2048
+control varied cyrillic 32 ascii 0 unique_leads 2 docs 24 max 1772
+sample varied/cyrillic-32 32 382 8 47 0/1/OK 0/1/OK
+excluded by alphabet or route varied cyrillic 2048
+charwise varied-holdout 2048 disjoint ['аавзг', 'ббюрмлтхн', 'дежщ', 'иьшэи'] leads {208, 209} stride 34 internal 8052 bytes 1095072
+walk varied-holdout {'docs': 24, 'hits': 18, 'total_bytes': 14152, 'reads': 6828, 'scalars': 3820, 'spaces': 812, 'cells': 3008, 'live': 0}
+control varied-holdout ascii 32 ascii 32 unique_leads 16 docs 24 max 1003
+sample varied-holdout/ascii-32 32 208 4 26 0/1/OK 0/1/OK
+control varied-holdout ascii 2048 ascii 2048 unique_leads 26 docs 24 max 1053
+sample varied-holdout/ascii-2048 2048 13263 4 1657 156/2/OK 568/3/OK
+control varied-holdout mixed 32 ascii 0 unique_leads 12 docs 24 max 2046
+sample varied-holdout/mixed-32 32 489 8 61 1/1/OK 1/1/OK
+control varied-holdout mixed 2048 ascii 1 unique_leads 16 docs 24 max 2013
+sample varied-holdout/mixed-2048 2048 29354 5 3669 7709/4/NO 5909/5/NO
+control varied-holdout han 32 ascii 0 unique_leads 6 docs 24 max 2738
+sample varied-holdout/han-32 32 663 12 82 0/1/OK 0/1/OK
+excluded by alphabet or route varied-holdout han 2048
+control varied-holdout cyrillic 32 ascii 0 unique_leads 2 docs 24 max 1851
+sample varied-holdout/cyrillic-32 32 434 8 54 1/1/OK 1/1/OK
+excluded by alphabet or route varied-holdout cyrillic 2048
+sample covered 511 4591 4 573 4514/10/NO 48/3/OK
+covered anchors [(b'card', 0, 1685217635), (b'declined', 0, 1818453348), (b'payment', 0, 1836671344)] max_offset 5
+independent-delete document lengths 9000 9017 9009
+covered is_match b'card payment' {'rows': 1, 'bytes': 12, 'probes': 6, 'candidates': 2, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 4}
+covered is_match b'no update' {'rows': 1, 'bytes': 9, 'probes': 7, 'dfa_bytes': 9}
+covered is_match b'card card' {'rows': 1, 'bytes': 9, 'probes': 1, 'candidates': 1, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 4}
+covered is_match b'payment declined' {'rows': 1, 'bytes': 16, 'probes': 8, 'candidates': 1, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 7}
+covered is_match b'CARD' {'rows': 1, 'bytes': 4, 'probes': 2, 'dfa_bytes': 4}
+covered is_match b'card payment declined' {'rows': 1, 'bytes': 21, 'probes': 6, 'candidates': 2, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 4}
+covered is_match b'card' {'rows': 1, 'bytes': 4, 'probes': 1, 'candidates': 1, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 4}
+covered is_match b'transfer' {'rows': 1, 'bytes': 8, 'probes': 6, 'dfa_bytes': 8}
+covered sum is_match {'rows': 8, 'bytes': 83, 'probes': 37, 'candidates': 7, 'buckets': 5, 'entries': 5, 'hits': 5, 'dfa_bytes': 44}
+covered find b'card payment' {'rows': 1, 'bytes': 12, 'probes': 6, 'candidates': 2, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 4}
+covered find b'no update' {'rows': 1, 'bytes': 9, 'probes': 7, 'dfa_bytes': 9}
+covered find b'card card' {'rows': 1, 'bytes': 9, 'probes': 2, 'candidates': 1, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 4}
+covered find b'payment declined' {'rows': 1, 'bytes': 16, 'probes': 8, 'candidates': 1, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 7}
+covered find b'CARD' {'rows': 1, 'bytes': 4, 'probes': 2, 'dfa_bytes': 4}
+covered find b'card payment declined' {'rows': 1, 'bytes': 21, 'probes': 6, 'candidates': 2, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 4}
+covered find b'card' {'rows': 1, 'bytes': 4, 'probes': 2, 'candidates': 1, 'buckets': 1, 'entries': 1, 'hits': 1, 'dfa_bytes': 4}
+covered find b'transfer' {'rows': 1, 'bytes': 8, 'probes': 6, 'dfa_bytes': 8}
+covered sum find {'rows': 8, 'bytes': 83, 'probes': 39, 'candidates': 7, 'buckets': 5, 'entries': 5, 'hits': 5, 'dfa_bytes': 44}

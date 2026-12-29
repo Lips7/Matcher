@@ -1,0 +1,18 @@
+up novel-hold-s +15.13% +13.02% external/pt-long-case24/match_ids_into
+up novel-hold-s +7.16% +25.12% external/ro-long-case128/match_ids_into
+up novel-hold-s +16.07% +30.21% external/fr-long-case24/is_match
+up novel-hold-s +14.73% +15.04% external/pt-long-case24/find
+up novel-hold-s +9.56% +12.78% external/pt-long-case128/find_all_into
+
+novel-hold-s                     fix APIs      CPU     wall  low high
+single                            63  252   -4.16%   -3.89%   29    5
+single family case128             21   84   -4.70%   -4.65%   15    2
+single family case24              21   84   -4.03%   -3.85%    8    3
+single family case512             21   84   -3.74%   -3.15%    6    0
+single find                       63   63   -6.13%   -6.29%    9    1
+single find_all_into              63   63   -4.65%   -3.95%   11    1
+single is_match                   63   63   -1.59%   -1.98%    1    1
+single length long                21   84   +2.77%   +2.75%    0    5
+single length medium              21   84   -6.38%   -5.80%   13    0
+single length short               21   84   -8.49%   -8.26%   16    0
+single match_ids_into             63   63   -4.21%   -3.28%    8    2

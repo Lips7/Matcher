@@ -1,0 +1,30 @@
+proof8 expressions single 20 groups 1548 cells
+cpu   all -23.01% leave-out de -24.29% .. ru -20.66%
+wall  all -29.32% leave-out de -30.90% .. ru -26.83%
+unit  all -30.93% leave-out de -33.01% .. ru -28.82%
+uWall all -45.43% leave-out de -47.81% .. ru -43.93%
+proof8 expressions batch 20 groups 1098 cells
+cpu   all -31.42% leave-out zh -32.13% .. ru -29.40%
+wall  all -39.46% leave-out ja -40.42% .. ru -36.81%
+unit  all -34.04% leave-out de -35.36% .. ru -32.19%
+uWall all -48.92% leave-out de -50.40% .. ar -46.52%
+proof8 words single 8 groups 180 cells
+cpu   all -16.50% leave-out fa -18.03% .. ta -15.40%
+wall  all -21.23% leave-out fa -23.81% .. ta -19.42%
+unit  all -34.23% leave-out ka -37.80% .. uk -30.27%
+uWall all -43.41% leave-out ka -47.04% .. bg -38.45%
+proof8 words batch 8 groups 180 cells
+cpu   all -15.83% leave-out ur -16.94% .. ta -14.62%
+wall  all -22.09% leave-out ur -23.68% .. ta -20.72%
+unit  all -32.66% leave-out ka -36.10% .. uk -29.61%
+uWall all -46.85% leave-out ur -48.79% .. hy -44.23%
+proof8 shift single 17 groups 544 cells
+cpu   all -4.56% leave-out jagsd -5.03% .. hehtb -3.33%
+wall  all -5.70% leave-out svtalbanken -6.29% .. hehtb -4.07%
+unit  all -7.48% leave-out ptbosque -8.05% .. arpadt -4.17%
+uWall all -10.99% leave-out rorrt -12.09% .. arpadt -5.87%
+proof8 shift batch 17 groups 544 cells
+cpu   all -4.03% leave-out esancora -4.32% .. hehtb -3.01%
+wall  all -6.03% leave-out enewt -6.60% .. hehtb -4.25%
+unit  all -6.57% leave-out rugsd -7.52% .. arpadt -3.75%
+uWall all -10.38% leave-out esancora -12.15% .. hehtb -6.88%

@@ -1,0 +1,86 @@
+diff --git a/matcher_rs/src/syntax/boundary.rs b/matcher_rs/src/syntax/boundary.rs
+index a2526fe1..f138ffdc 100644
+--- a/matcher_rs/src/syntax/boundary.rs
++++ b/matcher_rs/src/syntax/boundary.rs
+@@ -63,3 +63,81 @@ pub(crate) fn normalized_class(text: &str, span: &Range<usize>) -> Guard {
+         .is_some_and(|c| EDGES[c as usize] & 4 != 0);
+     1 << (u8::from(left) | (u8::from(right) << 1))
+ }
++
++#[cfg(test)]
++mod edges8_differential_tests {
++    use super::{class, normalized_class, EDGES};
++    use std::ops::Range;
++
++    fn reference_word(ch: char) -> bool {
++        ch == '_' || ch.is_alphanumeric()
++    }
++
++    fn reference_normalized(ch: char) -> String {
++        crate::views::normalized_scalar(ch)
++            .map(str::to_owned)
++            .unwrap_or_else(|| ch.to_string())
++    }
++
++    fn reference_normalize(text: &str) -> String {
++        let mut out = String::with_capacity(text.len());
++        for ch in text.chars() {
++            if let Some(replacement) = crate::views::normalized_scalar(ch) {
++                out.push_str(replacement);
++            } else {
++                out.push(ch);
++            }
++        }
++        out
++    }
++
++    #[test]
++    fn edge_table_matches_reference_for_every_unicode_scalar() {
++        for codepoint in 0..=char::MAX as u32 {
++            let Some(ch) = char::from_u32(codepoint) else {
++                continue;
++            };
++            let replacement = crate::views::normalized_scalar(ch);
++            let first = replacement.and_then(|text| text.chars().next()).unwrap_or(ch);
++            let last = replacement
++                .and_then(|text| text.chars().next_back())
++                .unwrap_or(ch);
++            let edges = EDGES[codepoint as usize];
++            assert_eq!(edges & 1 != 0, reference_word(ch), "raw U+{codepoint:04X}");
++            assert_eq!(edges & 2 != 0, reference_word(last), "left U+{codepoint:04X}");
++            assert_eq!(edges & 4 != 0, reference_word(first), "right U+{codepoint:04X}");
++        }
++    }
++
++    #[test]
++    fn normalized_edges_match_full_projection_with_adjacent_replacements() {
++        let replacements: Vec<char> = (0..=char::MAX as u32)
++            .filter_map(char::from_u32)
++            .filter(|&ch| crate::views::normalized_scalar(ch).is_some())
++            .collect();
++        assert!(replacements.len() > 4, "expected multiple normalized scalars");
++
++        for i in 0..replacements.len() {
++            let left = [replacements[i], replacements[(i + 1) % replacements.len()]];
++            let right = [
++                replacements[(i + 2) % replacements.len()],
++                replacements[(i + 3) % replacements.len()],
++            ];
++            let left: String = left.into_iter().collect();
++            let right: String = right.into_iter().collect();
++            let text = format!("{left}X{right}");
++            let span = left.len()..left.len() + 1;
++            let normalized = reference_normalize(&text);
++            let normalized_left = reference_normalize(&left);
++            let normalized_anchor = reference_normalized('X');
++            let normalized_span: Range<usize> =
++                normalized_left.len()..normalized_left.len() + normalized_anchor.len();
++
++            assert_eq!(
++                normalized_class(&text, &span),
++                class(&normalized, &normalized_span),
++                "adjacent replacement context at replacement index {i}"
++            );
++        }
++    }
++}

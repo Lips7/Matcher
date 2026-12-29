@@ -1,0 +1,13 @@
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   -4.03%   -6.03%   35    0
+batch batch_find                 136  136   -3.07%   -4.80%    6    0
+batch batch_find_all             136  136   -5.20%   -7.82%   12    0
+batch batch_is_match             136  136   -2.81%   -4.05%    6    0
+batch batch_match_ids            136  136   -5.02%   -7.41%   11    0
+batch family rank0n1024           34  136   -1.82%   -1.56%    5    0
+batch family rank0n256            34  136   -4.10%   -7.04%    7    0
+batch family rank768n1024         34  136   -4.01%   -5.96%    7    0
+batch family rank768n256          34  136   -6.14%   -9.40%   16    0
+batch length medium               68  272   -5.56%   -7.93%   27    0
+batch length short                68  272   -2.48%   -4.10%    8    0

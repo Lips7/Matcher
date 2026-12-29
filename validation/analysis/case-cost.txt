@@ -1,0 +1,6 @@
+band active cells active_ns total_ns active_share
+short 108 132 53400.2 61338.9 87.06%
+medium 81 132 337005.1 397413.0 84.80%
+short+medium 189 264 390405.2 458751.8 85.10%
+long 0 132 0.0 2306717.4 0.00%
+short+medium+long 189 396 390405.2 2765469.2 14.12%

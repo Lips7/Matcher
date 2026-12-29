@@ -1,0 +1,16 @@
+
+natural-other                    fix APIs      CPU     wall  low high
+single                            90  360  -41.85%  -48.57%  266    0
+single family head128             15   60  -45.12%  -53.59%   45    0
+single family head2048            15   60  -33.24%  -38.06%   30    0
+single family head512             15   60  -39.47%  -44.61%   38    0
+single family tail128             15   60  -42.21%  -48.84%   51    0
+single family tail2048            15   60  -41.75%  -47.95%   49    0
+single family tail512             15   60  -48.19%  -56.36%   53    0
+single find                       90   90  -57.93%  -65.43%   74    0
+single find_all_into              90   90  -36.46%  -42.65%   67    0
+single is_match                   90   90  -31.15%  -37.51%   55    0
+single length long                30  120  -53.64%  -60.40%   85    0
+single length medium              30  120  -38.24%  -45.81%  102    0
+single length short               30  120  -31.32%  -36.62%   79    0
+single match_ids_into             90   90  -37.87%  -43.54%   70    0

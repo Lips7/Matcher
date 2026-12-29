@@ -1,0 +1,10 @@
+external/ru-medium-case128/find_all_into on-stack6 done
+external/ru-medium-case128/find_all_into on-edges8 done
+external/ar-medium-tail128/find_all_into on-stack6 done
+external/ar-medium-tail128/find_all_into on-edges8 done
+external/uk-medium-rank0n192/find_all_into on-stack6 done
+external/uk-medium-rank0n192/find_all_into on-edges8 done
+external/en-medium-terms24/find_all_into on-oldavx done
+external/en-medium-terms24/find_all_into on-avxproof done
+external/en-medium-terms128/find_all_into on-oldavx done
+external/en-medium-terms128/find_all_into on-avxproof done

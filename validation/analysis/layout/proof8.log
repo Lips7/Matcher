@@ -1,0 +1,10 @@
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/main/proof8/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 3m 49s
+binary address mod64 bytes hot_bytes_through_RET same_hot_bytes delta
+profile-0 0x4662d0 16 387 352 True 0
+profile-16 0x4662e0 32 387 352 True 16
+profile-32 0x4662f0 48 387 352 True 32
+profile-48 0x466300 0 387 352 True 48
+profile-on-stack6 0x356320 32 387 352 True -1114032
+profile-on-proof8 0x4662d0 16 387 352 True 0
+profile-on-edges8 0x4662d0 16 387 352 True 0

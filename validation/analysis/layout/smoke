@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+ln -s "$PWD/layout-cc" "$tmp/cc"
+export LAYOUT_OUT="$tmp"
+rustc --edition 2024 -C opt-level=3 -C linker="$tmp/cc" dummy.rs -o "$tmp/direct"
+cmp "$tmp/direct" "$tmp/profile-0"
+python3 verify.py "$tmp" --symbol ' T tiny_walk'
+for pad in 0 16 32 48; do "$tmp/profile-$pad";done

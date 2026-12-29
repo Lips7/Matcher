@@ -1,0 +1,9 @@
+cell	CPU/unit	CPU_MAD	CPU_lower_blocks	wall_units/s	wall_higher_blocks	base_CPU_ns/unit	candidate_CPU_ns/unit	wall/CPU_p90
+external/bg-medium-rank512n1024/find	-0.23%	1.66%	6/12	+6.67%	9/12	61.23	61.82	1.69
+external/bg-medium-rank512n1024/is_match	+0.05%	1.16%	6/12	+0.80%	7/12	53.06	51.85	1.98
+external/ka-medium-rank512n1024/find	-5.39%	5.40%	9/12	+4.99%	7/12	71.36	69.23	1.94
+external/ka-medium-rank512n1024/is_match	+1.71%	2.57%	5/12	-1.90%	5/12	92.10	82.47	1.01
+external/uk-medium-rank512n1024/find	-0.03%	2.12%	6/12	+1.14%	7/12	95.50	95.33	1.97
+external/uk-medium-rank512n1024/is_match	-0.21%	1.40%	6/12	-0.18%	5/12	151.30	150.82	1.95
+external/ta-medium-rank512n1024/find	+4.12%	3.06%	2/12	-4.99%	2/12	111.31	116.56	1.82
+external/ta-medium-rank512n1024/is_match	+5.73%	1.51%	1/12	-6.58%	1/12	97.25	103.04	1.00

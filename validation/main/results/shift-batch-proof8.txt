@@ -1,0 +1,17 @@
+up shift-batch +22.64% +55.51% external/arpadt-short-rank768n1024/batch_is_match
+up shift-batch +41.49% +44.64% external/arpadt-short-rank768n256/batch_is_match
+up shift-batch +41.06% +63.96% external/arpadt-medium-rank768n256/batch_is_match
+up shift-batch +35.44% +36.53% external/arpadt-short-rank768n256/batch_find
+
+shift-batch                      fix APIs      CPU     wall  low high
+batch                            136  544   +0.94%   +1.56%    2    4
+batch batch_find                 136  136   +0.90%   +1.56%    0    1
+batch batch_find_all             136  136   +0.19%   +0.32%    2    0
+batch batch_is_match             136  136   +2.79%   +4.81%    0    3
+batch batch_match_ids            136  136   -0.10%   -0.39%    0    0
+batch family rank0n1024           34  136   +0.49%   +0.18%    2    0
+batch family rank0n256            34  136   +1.30%   +3.36%    0    0
+batch family rank768n1024         34  136   +0.71%   +1.51%    0    1
+batch family rank768n256          34  136   +1.25%   +1.20%    0    3
+batch length medium               68  272   +0.78%   +1.66%    1    1
+batch length short                68  272   +1.09%   +1.45%    1    3

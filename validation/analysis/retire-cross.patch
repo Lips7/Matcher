@@ -1,0 +1,25 @@
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -450,15 +450,20 @@
+                         complete = false;
+                         continue;
+                     }
+-                    complete &= target.threshold == 1;
++                    // For a counted condition, retire this spelling only
++                    // on the hit that records its required end. A different
++                    // alternative can still improve the first interval.
+                     if positions {
+-                        scratch.record_position(
++                        let crossed = scratch.record_position(
+                             target,
+                             &(source.start + source_base..source.end + source_base),
+                         );
++                        complete &= target.threshold == 1 || crossed;
+                     } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+                     {
+                         scratch.ids.joined(self, target.fact, goal, witness)?;
++                    } else {
++                        complete = false;
+                     }
+                 }
+                 if complete {

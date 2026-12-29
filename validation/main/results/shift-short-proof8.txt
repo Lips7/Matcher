@@ -1,0 +1,16 @@
+up shift-short +24.84% +38.38% external/arpadt-short-rank768n1024/is_match
+up shift-short +20.13% +23.33% external/elgdt-short-rank0n256/is_match
+up shift-short +22.45% +56.95% external/arpadt-short-rank0n256/is_match
+up shift-short +36.83% +82.99% external/arpadt-short-rank768n256/is_match
+
+shift-short                      fix APIs      CPU     wall  low high
+single                            68  272   +0.79%   +1.38%    0    4
+single family rank0n1024          17   68   -0.22%   -1.32%    0    0
+single family rank0n256           17   68   +1.41%   +4.23%    0    2
+single family rank768n1024        17   68   +0.77%   +0.93%    0    1
+single family rank768n256         17   68   +1.23%   +1.75%    0    1
+single find                       68   68   +1.25%   +2.37%    0    0
+single find_all_into              68   68   -0.61%   +0.24%    0    0
+single is_match                   68   68   +3.10%   +4.35%    0    4
+single length short               68  272   +0.79%   +1.38%    0    4
+single match_ids_into             68   68   -0.51%   -1.36%    0    0

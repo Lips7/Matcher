@@ -1,0 +1,18 @@
+diff --git a/matcher_rs/tests/unit/search/quads.rs b/matcher_rs/tests/unit/search/quads.rs
+index 0ad5abb3..b06bfc50 100644
+--- a/matcher_rs/tests/unit/search/quads.rs
++++ b/matcher_rs/tests/unit/search/quads.rs
+@@ -139,9 +139,11 @@ fn vector_candidates_match_all_twelve_directed_bucket_masks() {
+         .collect();
+     for backend in backends {
+         let symbols = bytes
+-            .chunks_exact(4)
++            .as_chunks::<4>()
++            .0
++            .iter()
+             .step_by(3)
+-            .map(|w| [w[0], w[1], w[2], w[3]].map(|x| x & !32));
++            .map(|w| w.map(|x| x & !32));
+         let tables = PairTables::build(backend, symbols);
+         if backend.multiplier() == 1 {
+             assert_eq!(tables.0[..6], tables.0[6..]);

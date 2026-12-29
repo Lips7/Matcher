@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 2b1cf62e)
+HEAD is now at 2b1cf62e Precompute both normalized word boundaries alongside the source class
+[2026-12-29T19:13:14Z] arm SHA=2b1cf62ee4887d554f52d8b60afb22036500beba
+passed=190 failed=0 ignored=0
+[2026-12-29T19:20:24Z] wasm-simd SHA=2b1cf62ee4887d554f52d8b60afb22036500beba RUSTFLAGS=-C target-feature=+simd128
+passed=295 failed=0 ignored=1
+[2026-12-29T19:22:26Z] wasm-scalar SHA=2b1cf62ee4887d554f52d8b60afb22036500beba RUSTFLAGS=-C target-feature=-simd128
+passed=295 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 2b1cf62ee4887d554f52d8b60afb22036500beba; logs: /workspace/scratch/research/meter/logs/2b1cf62e

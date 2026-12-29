@@ -1,0 +1,8 @@
+0 natural-other aa on-stack6 on-stack6 3 4 2
+3 natural-other-batch aa on-stack6 on-stack6 3 4 2
+4 context-first aa on-stack6 on-stack6 3 4 2
+3 context-all aa on-stack6 on-stack6 3 4 2
+0 natural-other clear8 on-stack6 on-clear8 3 4 2
+4 context-first clear8 on-stack6 on-clear8 3 4 2
+3 context-all clear8 on-stack6 on-clear8 3 4 2
+3 natural-other-batch clear8 on-stack6 on-clear8 3 4 2

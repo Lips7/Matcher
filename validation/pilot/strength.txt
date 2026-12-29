@@ -1,0 +1,40 @@
+case8 case single 11 groups 396 cells
+cpu   all -3.53% leave-out el -3.91% .. en -3.21%
+wall  all -3.41% leave-out el -3.89% .. en -2.96%
+unit  all +0.88% leave-out pt +0.34% .. el +1.34%
+uWall all +0.75% leave-out pt -0.22% .. en +1.09%
+case8 case batch 11 groups 396 cells
+cpu   all -0.55% leave-out ru -0.77% .. es -0.40%
+wall  all +0.12% leave-out pt -0.20% .. ro +0.31%
+unit  all +1.60% leave-out de +1.26% .. el +1.84%
+uWall all +2.35% leave-out it +1.71% .. es +2.79%
+retire8 case single 11 groups 396 cells
+cpu   all -2.85% leave-out sv -2.99% .. es -2.41%
+wall  all -3.04% leave-out sv -3.38% .. es -2.50%
+unit  all -5.97% leave-out de -6.20% .. es -5.30%
+uWall all -6.56% leave-out pt -7.21% .. es -5.79%
+retire8 case batch 11 groups 396 cells
+cpu   all -3.07% leave-out pt -3.21% .. en -2.97%
+wall  all -3.24% leave-out ru -3.36% .. es -3.02%
+unit  all -6.16% leave-out ro -6.42% .. fr -5.87%
+uWall all -6.88% leave-out ro -7.28% .. sv -6.41%
+count8 case single 11 groups 396 cells
+cpu   all -1.77% leave-out ru -1.90% .. es -1.57%
+wall  all -2.23% leave-out ru -2.55% .. en -1.93%
+unit  all -6.19% leave-out de -6.58% .. es -5.64%
+uWall all -8.94% leave-out de -9.40% .. en -8.28%
+count8 case batch 11 groups 396 cells
+cpu   all -2.29% leave-out ru -2.42% .. en -2.14%
+wall  all -2.76% leave-out pt -3.06% .. el -2.54%
+unit  all -6.52% leave-out ro -6.96% .. es -5.83%
+uWall all -6.99% leave-out ro -7.80% .. es -6.27%
+edges8 case single 11 groups 396 cells
+cpu   all -3.85% leave-out sv -4.14% .. ru -2.83%
+wall  all -4.56% leave-out sv -5.07% .. ru -3.54%
+unit  all -2.79% leave-out pt -3.00% .. ru -2.31%
+uWall all -1.92% leave-out en -3.02% .. ru -1.11%
+edges8 case batch 11 groups 396 cells
+cpu   all -3.58% leave-out de -3.90% .. ru -2.57%
+wall  all -4.90% leave-out de -5.48% .. ru -3.61%
+unit  all -1.57% leave-out sv -2.06% .. ru -0.96%
+uWall all -1.80% leave-out sv -2.60% .. ru -0.76%

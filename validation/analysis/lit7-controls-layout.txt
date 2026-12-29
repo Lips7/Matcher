@@ -1,0 +1,73 @@
+PANEL lit7 CPU and wall control drift 4.42 17.44
+lit7 varied/cyrillic-literal-2048/find 249.77 ns +25.7% cpu +71.3% wall +1 CPU pairs +24.5% +25.7% +29.5%
+lit7 varied/cyrillic-literal-2048/is_match 408.24 ns +37.0% cpu +37.0% wall +1 CPU pairs +27.6% +39.8% +37.0%
+lit7 varied-holdout/cyrillic-literal-2048/find 249.41 ns +26.7% cpu +50.5% wall +1 CPU pairs +24.2% +26.7% +27.6%
+lit7 varied-holdout/cyrillic-literal-2048/is_match 250.21 ns +24.6% cpu +23.0% wall +0 CPU pairs +27.1% +23.7% +24.6%
+lit7 decisions/covered/find 20.92 ns +76.2% cpu +102.7% wall +1 CPU pairs +56.9% +76.2% +98.0%
+lit7 decisions/covered/is_match 19.16 ns +110.7% cpu +185.6% wall +1 CPU pairs +110.7% +113.7% +108.7%
+lit7 decisions/covered-small/find 30.16 ns +2.6% cpu -15.3% wall +0 CPU pairs -5.9% +3.4% +2.6%
+lit7 decisions/covered-small/is_match 24.31 ns +1.4% cpu +6.7% wall +0 CPU pairs +1.4% -3.3% +5.1%
+lit7 decisions/independent-delete/find 26155.39 ns +12.7% cpu +31.3% wall +0 CPU pairs +8.6% +16.3% +12.7%
+lit7 decisions/independent-delete/is_match 8835.70 ns -0.3% cpu -1.0% wall +0 CPU pairs -0.3% -1.0% +2.5%
+lit7 varied/ascii-literal-2048/find 217.09 ns +3.2% cpu +14.2% wall +0 CPU pairs +14.2% -0.7% +3.2%
+lit7 varied/ascii-literal-2048/is_match 138.01 ns -2.2% cpu -5.1% wall +0 CPU pairs -2.2% -5.2% +11.8%
+lit7 varied-holdout/ascii-literal-2048/find 126.99 ns -0.4% cpu -19.2% wall +0 CPU pairs -1.6% -0.4% +0.3%
+lit7 varied-holdout/ascii-literal-2048/is_match 126.30 ns -1.0% cpu -9.0% wall +0 CPU pairs -2.2% -1.0% -0.7%
+subset other91 (91, 182, 0.004041444292681809, 0.007749609432687505, 0, 0) (0.011002278741654863, 0.03191658757473331, 'decisions/local-evidence', 0.20055566117882703)
+subset other101 (101, 202, 0.004297822485659613, 0.006611499945603216, 0, 0) (0.010987594827922666, 0.03174840364874919, 'decisions/local-evidence', 0.19928641796428498)
+subset all (104, 208, 0.015396892783597713, 0.02214422728757106, 0, 5) (0.012194197500967004, 0.03336924267832399, 'decisions/local-evidence', 0.19850248236976709)
+PANEL combined7 CPU and wall control drift 4.92 20.62
+combined7 varied/cyrillic-literal-2048/find 432.60 ns +42.6% cpu +38.7% wall +1 CPU pairs +42.9% +42.3%
+combined7 varied/cyrillic-literal-2048/is_match 251.68 ns +29.6% cpu +30.1% wall +1 CPU pairs +32.7% +26.6%
+combined7 varied-holdout/cyrillic-literal-2048/find 281.67 ns +25.1% cpu +29.7% wall +1 CPU pairs +27.4% +22.8%
+combined7 varied-holdout/cyrillic-literal-2048/is_match 258.88 ns +26.0% cpu +17.2% wall +0 CPU pairs +26.8% +25.3%
+combined7 decisions/covered/find 15.18 ns +78.5% cpu +79.4% wall +1 CPU pairs +84.4% +72.7%
+combined7 decisions/covered/is_match 19.42 ns +108.9% cpu +167.3% wall +1 CPU pairs +113.1% +104.9%
+combined7 decisions/covered-small/find 48.22 ns +0.8% cpu +3.0% wall +0 CPU pairs -0.2% +1.7%
+combined7 decisions/covered-small/is_match 24.07 ns +4.4% cpu +4.5% wall +0 CPU pairs +4.3% +4.5%
+combined7 decisions/independent-delete/find 27420.74 ns +1.5% cpu +15.0% wall +0 CPU pairs +4.5% -1.3%
+combined7 decisions/independent-delete/is_match 9097.48 ns -2.0% cpu -4.7% wall +0 CPU pairs -3.9% -0.2%
+combined7 varied/ascii-literal-2048/find 218.29 ns +5.4% cpu +5.4% wall +0 CPU pairs +10.4% +0.6%
+combined7 varied/ascii-literal-2048/is_match 224.29 ns +0.7% cpu +8.9% wall +0 CPU pairs +0.2% +1.3%
+combined7 varied-holdout/ascii-literal-2048/find 131.34 ns +0.9% cpu -9.4% wall +0 CPU pairs +2.7% -1.0%
+combined7 varied-holdout/ascii-literal-2048/is_match 231.93 ns -8.6% cpu -23.7% wall +0 CPU pairs +3.4% -19.3%
+subset other91 (91, 182, 0.003603457859031681, 0.004988178750500414, 0, 0) (0.0034792271079176736, 0.01828525795411837, 'decisions/local-evidence', 0.12194528899950334)
+subset other101 (101, 202, 0.004568181361030155, 0.005277631020012173, 0, 0) (0.003484996017680672, 0.01808410299429041, 'decisions/local-evidence', 0.12105071471901067)
+subset all (104, 208, 0.016021474380483, 0.01765518015622248, 0, 5) (0.004831724359644763, 0.019354808996249213, 'decisions/local-evidence', 0.12056812340678004)
+PANEL late7 CPU and wall control drift 4.42 17.44
+late7 varied/cyrillic-literal-2048/find 261.63 ns +6.3% cpu +6.2% wall +0 CPU pairs +6.3% +5.4% +12.1%
+late7 varied/cyrillic-literal-2048/is_match 275.43 ns +10.2% cpu +12.8% wall +0 CPU pairs +10.2% -1.5% +12.3%
+late7 varied-holdout/cyrillic-literal-2048/find 418.58 ns +18.4% cpu +19.4% wall +0 CPU pairs +18.4% +19.1% +9.7%
+late7 varied-holdout/cyrillic-literal-2048/is_match 294.89 ns +16.9% cpu +16.6% wall +0 CPU pairs +20.1% +16.9% +8.1%
+late7 decisions/covered/find 15.22 ns -0.9% cpu +3.7% wall +0 CPU pairs +1.9% -1.6% -0.9%
+late7 decisions/covered/is_match 19.61 ns -6.6% cpu -3.2% wall +0 CPU pairs -6.6% -6.7% -4.5%
+late7 decisions/covered-small/find 47.52 ns -3.5% cpu -3.0% wall +0 CPU pairs -4.8% -3.5% +0.9%
+late7 decisions/covered-small/is_match 39.58 ns -2.2% cpu +25.1% wall +0 CPU pairs +3.1% -15.9% -2.2%
+late7 decisions/independent-delete/find 26088.01 ns +4.1% cpu +3.8% wall +0 CPU pairs +4.1% +8.8% +2.8%
+late7 decisions/independent-delete/is_match 5146.05 ns +1.5% cpu -15.4% wall +0 CPU pairs +1.5% -1.7% +3.9%
+late7 varied/ascii-literal-2048/find 215.39 ns +1.4% cpu +3.5% wall +0 CPU pairs +3.6% +1.4% +0.3%
+late7 varied/ascii-literal-2048/is_match 208.84 ns +0.6% cpu +0.5% wall +0 CPU pairs +0.6% +0.5% +0.6%
+late7 varied-holdout/ascii-literal-2048/find 129.57 ns +3.2% cpu +2.1% wall +0 CPU pairs -2.4% +3.3% +3.2%
+late7 varied-holdout/ascii-literal-2048/is_match 134.61 ns -1.1% cpu +9.6% wall +0 CPU pairs -6.8% +13.1% -1.1%
+subset other91 (91, 182, 0.0030622130213745708, 0.0032380412262251615, 0, 0) (0.003347252205631829, 0.000792542481253313, 'decisions/stream-pair', 0.12754967615809867)
+subset other101 (101, 202, 0.0038293467215198586, 0.00659829712660048, 0, 0) (0.003414653013110948, 0.0011041370411604698, 'decisions/stream-pair', 0.12664570166333822)
+subset all (104, 208, 0.005678522999595651, 0.008902434435751757, 0, 0) (0.003999219890523664, 0.001725713146439191, 'decisions/stream-pair', 0.12607104103425135)
+ELF stack6 0x356320 387 byte prefix identical to stack6 387 /352 incl ret
+earliest_pattern 4f9290
+first_pattern 4c5bef
+ELF lit7 0x356300 387 byte prefix identical to stack6 355 /352 incl ret
+earliest_pattern 4f9230
+first_pattern 4c5b8f
+ELF combined7 0x356300 387 byte prefix identical to stack6 355 /352 incl ret
+earliest_pattern 4f5810
+first_pattern 4c216f
+ELF late7 0x356410 387 byte prefix identical to stack6 355 /352 incl ret
+earliest_pattern 4f9ed0
+first_pattern 4c684f
+ELF bitmap7 0x35a3a0 387 byte prefix identical to stack6 355 /352 incl ret
+earliest_pattern 4fd310
+first_pattern 4c9c6f
+ELF triples7 0x356320 387 byte prefix identical to stack6 355 /352 incl ret
+earliest_pattern 4f9290
+first_pattern 4c5bef
+ELF links7 0x353fd0 375 byte prefix identical to stack6 8 /352 incl ret

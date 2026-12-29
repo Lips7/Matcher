@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run from a prepared scratch checkout with the normal bench profile and toolchain.
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+: "${CARGO_TARGET_DIR:?Set CARGO_TARGET_DIR to an isolated target}"
+LAYOUT_OUT=$(realpath -m "${1:?pass output directory}")
+export LAYOUT_OUT
+mkdir -p "$LAYOUT_OUT"
+if [[ -e "$LAYOUT_OUT/profile-0" ]]; then echo "Choose a fresh output directory" >&2;exit 1;fi
+# Ensure Cargo relinks on repeated runs, without changing any dependency flags.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+ln -s "$root/layout-cc" "$tmp/cc"
+cargo rustc --locked --profile bench -p matcher_rs --bench profile -- -C "linker=$tmp/cc"
+shift
+python3 "$root/verify.py" "$LAYOUT_OUT" "$@" |tee "$LAYOUT_OUT/layout.txt"

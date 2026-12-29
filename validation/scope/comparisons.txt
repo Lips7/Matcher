@@ -1,0 +1,6 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker clear8
+context-all         single  54  108 -17.60% -20.63% -16.42% -21.48% -16.62% -21.19%  50   2 15.1% external/ctx-he-head2048-local-he-medium
+context-first       single  54  108 -14.97% -16.75% -15.06% -19.28% -15.47% -20.44%  34   0 12.6% external/ctx-hi-tail2048-local-hi-medium
+natural-other       single  90  360  -9.22% -10.10%  -3.53%  -4.04%  -5.19%  -5.75%  78   0  7.6% external/ru-long-head2048
+natural-other-batch batch   90  360  -9.82% -10.79%  -5.72%  -5.06%  -6.90%  -6.83%  90   1 10.5% external/ar-long-head2048

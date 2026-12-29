@@ -1,0 +1,13 @@
+up shift-short +30.73% +46.35% external/jagsd-short-rank0n256/find_all_into
+
+shift-short                      fix APIs      CPU     wall  low high
+single                            68  272   -3.72%   -4.04%   13    1
+single family rank0n1024          17   68   -2.90%   -2.83%    0    0
+single family rank0n256           17   68   -4.05%   -4.68%    0    1
+single family rank768n1024        17   68   -3.17%   -3.15%    4    0
+single family rank768n256         17   68   -4.75%   -5.46%    9    0
+single find                       68   68   -3.02%   -4.61%    4    0
+single find_all_into              68   68   -5.37%   -5.64%    4    1
+single is_match                   68   68   -2.37%   -1.93%    3    0
+single length short               68  272   -3.72%   -4.04%   13    1
+single match_ids_into             68   68   -4.09%   -3.93%    2    0

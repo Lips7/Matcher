@@ -1,0 +1,100 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 60d46e3c..f0699895 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -178,7 +178,7 @@ impl Compiled {
+                 && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
+                 && crate::views::only_ascii_case_changes(text)
+             {
+-                return self.uncounted_folded(group, text, scratch, goal);
++                return self.aligned_folded::<true>(group, text, scratch, goal);
+             }
+             return self.scan_folded::<false, false>(group, text, scratch, goal);
+         }
+@@ -194,14 +194,12 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
+-    // ASCII case folding changes neither offsets nor word boundaries.
+-    // The folded index and the input key check prove that every other
+-    // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
+-    // rules out all raw subscribers at once. Both scopes can share the
+-    // interval and boundary class. Each accepted hit reaches its own
+-    // threshold, including veto facts checked at the end of the scan.
++    // A borrowed ASCII-folded scan preserves every source offset and
++    // word boundary. All subscribers of one pattern share the spelling
++    // check, even when two patterns normalize to the same key. Stable
++    // unit thresholds need no count tables or raw spelling map.
+     #[inline(never)]
+-    fn uncounted_folded(
++    fn aligned_folded<const STABLE_UNIT: bool>(
+         &self,
+         group: &Group,
+         text: &str,
+@@ -212,11 +210,14 @@ impl Compiled {
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+         group.independent_evidence(text, witness, |pattern, span| {
+-            let mut capitals = None;
++            let mut changed = None;
+             let mut class = None;
+             for target in &*group.targets[pattern] {
+                 if target.scope == Scope::Raw
+-                    && *capitals.get_or_insert_with(|| {
++                    && *changed.get_or_insert_with(|| {
++                        if !STABLE_UNIT && let Some(Some(raw)) = group.raw_words.get(pattern) {
++                            return text[span.clone()] != **raw;
++                        }
+                         text.as_bytes()[span.clone()]
+                             .iter()
+                             .any(u8::is_ascii_uppercase)
+@@ -231,16 +232,26 @@ impl Compiled {
+                     continue;
+                 }
+                 if positions {
+-                    scratch
+-                        .ranges
+-                        .entry_or_default(target.fact)
+-                        .add((span.start, span.end), span.end);
+-                } else {
++                    if STABLE_UNIT {
++                        scratch
++                            .ranges
++                            .entry_or_default(target.fact)
++                            .add((span.start, span.end), span.end);
++                    } else {
++                        scratch.record_position(target, &span);
++                    }
++                } else if STABLE_UNIT
++                    || target.threshold == 1
++                    || scratch.count(target.fact, target.threshold)
++                {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+             }
+             ControlFlow::Continue(())
+         })?;
++        if !STABLE_UNIT {
++            scratch.finish_positions();
++        }
+         ControlFlow::Continue(true)
+     }
+ 
+@@ -389,6 +400,17 @@ impl Compiled {
+                 };
+                 pipeline.projected_with(input, &mut scratch.projection)
+             };
++            // A complete borrowed scan needs no ownership checks or
++            // source mapping. Keep window overlap and retirement below.
++            if !RETIRE
++                && group.ascii_folded
++                && !prefix
++                && consumed == 0
++                && matches!(view.text, Cow::Borrowed(_))
++            {
++                debug_assert_eq!(source_base, 0);
++                return self.aligned_folded::<false>(group, input, scratch, goal);
++            }
+             // In an exact borrowed view, an unguarded occurrence already
+             // proves every subscriber. No source coordinates are needed.
+             if !REMAPPED

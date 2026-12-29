@@ -1,0 +1,87 @@
+cell	base	candidate	event	base_per_pass	candidate_per_pass	delta
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	Ir	1631716.65	1472662.40	-159054.25
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	Dr	450900.15	431966.10	-18934.05
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	Dw	164819.00	161737.05	-3081.95
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	I1mr	540.00	386.00	-154.00
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	D1mr	13062.00	12961.95	-100.05
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	D1mw	1142.00	1080.05	-61.95
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	ILmr	0.00	0.00	+0.00
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	DLmr	0.00	-0.05	-0.05
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	DLmw	0.00	0.00	+0.00
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	Bc	259134.10	225815.10	-33319.00
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	Bcm	16097.05	15128.80	-968.25
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	Bi	3696.00	3212.00	-484.00
+external/ru-medium-case128/find_all_into	on-stack6	on-edges8	Bim	0.00	0.00	+0.00
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	Ir	928297.35	907989.00	-20308.35
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	Dr	134663.10	132058.05	-2605.05
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	Dw	24971.05	24718.00	-253.05
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	I1mr	0.00	0.00	+0.00
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	D1mr	1499.00	1486.00	-13.00
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	D1mw	7.95	8.00	+0.05
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	ILmr	0.00	0.00	+0.00
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	DLmr	0.05	0.00	-0.05
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	DLmw	0.00	0.00	+0.00
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	Bc	181393.90	176883.00	-4510.90
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	Bcm	6120.45	6021.95	-98.50
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	Bi	113.00	76.00	-37.00
+external/ar-medium-tail128/find_all_into	on-stack6	on-edges8	Bim	0.00	0.00	+0.00
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	Ir	3004938.35	2673795.90	-331142.45
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	Dr	882579.45	841673.55	-40905.90
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	Dw	346436.95	340032.00	-6404.95
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	I1mr	974.00	883.00	-91.00
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	D1mr	26136.90	25926.90	-210.00
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	D1mw	3221.00	3134.00	-87.00
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	ILmr	0.00	0.00	+0.00
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	DLmr	-0.05	-0.05	+0.00
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	DLmw	0.00	0.00	+0.00
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	Bc	452333.35	383266.75	-69066.60
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	Bcm	34831.30	33220.35	-1610.95
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	Bi	8151.00	7146.00	-1005.00
+external/uk-medium-rank0n192/find_all_into	on-stack6	on-edges8	Bim	0.00	0.00	+0.00
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	Ir	255233.40	211183.65	-44049.75
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	Dr	80584.90	64673.15	-15911.75
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	Dw	32706.05	27667.00	-5039.05
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	I1mr	0.00	0.00	+0.00
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	D1mr	375.10	360.90	-14.20
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	D1mw	3.00	2.00	-1.00
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	ILmr	0.00	0.00	+0.00
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	DLmr	0.10	-0.10	-0.20
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	DLmw	0.00	0.00	+0.00
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	Bc	22433.70	22433.10	-0.60
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	Bcm	1304.55	1265.10	-39.45
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	Bi	1238.00	1238.00	+0.00
+external/en-medium-terms24/find_all_into	on-oldavx	on-avxproof	Bim	2.00	2.00	+0.00
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	Ir	583188.30	583187.00	-1.30
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	Dr	226793.20	226793.00	-0.20
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	Dw	62894.00	62894.00	+0.00
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	I1mr	0.00	0.00	+0.00
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	D1mr	2205.05	2226.95	+21.90
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	D1mw	53.00	54.00	+1.00
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	ILmr	0.00	0.00	+0.00
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	DLmr	0.05	-0.05	-0.10
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	DLmw	0.00	0.00	+0.00
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	Bc	84652.20	84652.00	-0.20
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	Bcm	3751.00	3540.00	-211.00
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	Bi	1785.00	1785.00	+0.00
+external/en-medium-terms128/find_all_into	on-oldavx	on-avxproof	Bim	0.00	0.00	+0.00
+proofs_equal=5 all_cells_reps=10,30
+proof	external/ar-medium-tail128/find_all_into	on-edges8	10	75 eec0839136ead2d2
+proof	external/ar-medium-tail128/find_all_into	on-edges8	30	75 eec0839136ead2d2
+proof	external/ar-medium-tail128/find_all_into	on-stack6	10	75 eec0839136ead2d2
+proof	external/ar-medium-tail128/find_all_into	on-stack6	30	75 eec0839136ead2d2
+proof	external/en-medium-terms128/find_all_into	on-avxproof	10	75 d4218d902ad328e1
+proof	external/en-medium-terms128/find_all_into	on-avxproof	30	75 d4218d902ad328e1
+proof	external/en-medium-terms128/find_all_into	on-oldavx	10	75 d4218d902ad328e1
+proof	external/en-medium-terms128/find_all_into	on-oldavx	30	75 d4218d902ad328e1
+proof	external/en-medium-terms24/find_all_into	on-avxproof	10	75 d0a12f3f3011a2c8
+proof	external/en-medium-terms24/find_all_into	on-avxproof	30	75 d0a12f3f3011a2c8
+proof	external/en-medium-terms24/find_all_into	on-oldavx	10	75 d0a12f3f3011a2c8
+proof	external/en-medium-terms24/find_all_into	on-oldavx	30	75 d0a12f3f3011a2c8
+proof	external/ru-medium-case128/find_all_into	on-edges8	10	75 29a04fac2f28480e
+proof	external/ru-medium-case128/find_all_into	on-edges8	30	75 29a04fac2f28480e
+proof	external/ru-medium-case128/find_all_into	on-stack6	10	75 29a04fac2f28480e
+proof	external/ru-medium-case128/find_all_into	on-stack6	30	75 29a04fac2f28480e
+proof	external/uk-medium-rank0n192/find_all_into	on-edges8	10	80 36e2bd52475ead91
+proof	external/uk-medium-rank0n192/find_all_into	on-edges8	30	80 36e2bd52475ead91
+proof	external/uk-medium-rank0n192/find_all_into	on-stack6	10	80 36e2bd52475ead91
+proof	external/uk-medium-rank0n192/find_all_into	on-stack6	30	80 36e2bd52475ead91
