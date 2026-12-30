@@ -472,17 +472,28 @@ impl<const SCALAR: bool> Trie<SCALAR> {
     }
 
     pub(super) fn earliest(&self, text: &str) -> Option<Hit> {
-        let (prefix, out, mut end) = if SCALAR && let Some(rows) = &self.dense {
-            let (r, end) = rows.first(self, text)?;
-            (r.prefix, r.output, end)
-        } else {
-            self.walk(text, |s, out, end| ControlFlow::Break((s, out, end)))
-                .break_value()?
+        self.earliest_labels::<false>(&self.labels, text)
+            .expect("ordinary input never projects")
+    }
+
+    // The outer option distinguishes a required projection from a final miss.
+    fn earliest_labels<const ALIAS: bool>(
+        &self,
+        labels: &[u16],
+        text: &str,
+    ) -> Option<Option<Hit>> {
+        let first = self.walk_labels::<ALIAS, _>(labels, text, |s, out, end| {
+            ControlFlow::Break((s, out, end))
+        });
+        let ControlFlow::Break((prefix, out, mut end)) = first else {
+            return Some(None);
         };
         let mut state = match prefix {
-            Prefix::Terminal(len) => return Some(Hit::new(end - len as usize, end, out as usize)),
+            Prefix::Terminal(len) => {
+                return Some(Some(Hit::new(end - len as usize, end, out as usize)));
+            }
             Prefix::Live(state) => state,
-            Prefix::Project => unreachable!("only normalized scans can require projection"),
+            Prefix::Project => return None,
         };
         let hit = |id: u32, end| {
             Hit::new(
@@ -495,7 +506,16 @@ impl<const SCALAR: bool> Trie<SCALAR> {
         // Only a still-live prefix that began earlier can beat this hit.
         while end < text.len() && end - best.start < (self.depths[state as usize] as usize) {
             let (c, next) = Self::symbol(text, end);
-            state = self.step(state, self.labels.get(c).copied().unwrap_or(0) as u32);
+            let label = if ALIAS {
+                let label = scalar_label::<true>(labels, char::from_u32(c as u32).unwrap());
+                if label == PROJECT {
+                    return None;
+                }
+                label
+            } else {
+                labels.get(c).copied().unwrap_or(0)
+            };
+            state = self.step(state, u32::from(label));
             end = next;
             let out = self.nodes[state as usize].output;
             if out != NONE {
@@ -505,7 +525,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
                 }
             }
         }
-        Some(best)
+        Some(Some(best))
     }
 
     pub(super) fn occurrences<B>(
@@ -576,15 +596,8 @@ impl Normalized {
         Some(result)
     }
 
-    // A witness can stop immediately. Otherwise return the source
-    // offset of the first scalar requiring projection, if any.
-    pub(crate) fn scan(
-        &self,
-        index: &super::Index,
-        text: &str,
-        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<usize>,
-    ) -> ControlFlow<usize, Option<usize>> {
-        let (trie, labels) = match self {
+    fn parts<'a>(&'a self, index: &'a super::Index) -> (&'a Trie<true>, &'a [u16]) {
+        match self {
             Self::Remapped(trie) => (trie, trie.labels.as_slice()),
             Self::Stable(labels) => {
                 let super::Index::Charwise(scalar) = index else {
@@ -592,7 +605,23 @@ impl Normalized {
                 };
                 (&scalar.index, labels.as_ref())
             }
-        };
+        }
+    }
+
+    pub(crate) fn earliest(&self, index: &super::Index, text: &str) -> Option<Option<Hit>> {
+        let (trie, labels) = self.parts(index);
+        trie.earliest_labels::<true>(labels, text)
+    }
+
+    // A witness can stop immediately. Otherwise return the source
+    // offset of the first scalar requiring projection, if any.
+    pub(crate) fn scan<B>(
+        &self,
+        index: &super::Index,
+        text: &str,
+        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B, Option<usize>> {
+        let (trie, labels) = self.parts(index);
         let result = trie.walk_labels::<true, _>(labels, text, |state, mut out, end| {
             if matches!(state, Prefix::Project) {
                 return ControlFlow::Break(Err(end));

@@ -225,7 +225,7 @@ fn stable_sparse_scan_owns_prefix_hits_before_each_kind_of_cut() {
         let text = format!("{head}{prefix}{tail}");
         let cut = head.len() + prefix.len();
         let mut hits = 0;
-        let stop = normalized.scan(&group.index, &text, |_, span| {
+        let stop = normalized.scan::<()>(&group.index, &text, |_, span| {
             assert!(span.start >= head.len() && span.end <= cut);
             hits += 1;
             ControlFlow::Continue(())
@@ -266,10 +266,11 @@ fn scalar_reports_end_after_the_hit_and_projection_starts_before_the_edit() {
         for (prefix, hits) in [("", &expected[..0]), ("🙂É猫s", &expected[..])] {
             for edit in ["ß", "ｓ", "𝕤"] {
                 let mut seen = Vec::new();
-                let result = index.scan(&ordinary, &format!("{prefix}{edit}é猫"), |id, span| {
-                    seen.push(Hit::new(span.start, span.end, id));
-                    ControlFlow::Continue(())
-                });
+                let result =
+                    index.scan::<()>(&ordinary, &format!("{prefix}{edit}é猫"), |id, span| {
+                        seen.push(Hit::new(span.start, span.end, id));
+                        ControlFlow::Continue(())
+                    });
                 assert_eq!(result, ControlFlow::Continue(Some(prefix.len())));
                 assert_eq!(seen, hits);
             }

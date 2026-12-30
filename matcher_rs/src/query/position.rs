@@ -994,6 +994,30 @@ impl Compiled {
             {
                 continue;
             }
+            if ALL
+                && group.literal_only()
+                && let Some(index) = group.normalized_index(text)
+            {
+                let mut positions = LiteralPositions::new(group, &mut scratch.patterns);
+                let scan = index.scan(&group.index, text, |pattern, span| {
+                    if positions.seen.insert(pattern) {
+                        record(group, pattern, span);
+                        positions.remaining -= 1;
+                        if positions.remaining == 0 {
+                            return ControlFlow::Break(());
+                        }
+                    }
+                    ControlFlow::Continue(())
+                });
+                if let ControlFlow::Continue(Some(_)) = scan {
+                    // Keep the bitmap so a crossing match can be found without
+                    // delivering any already-settled pattern a second time.
+                    let view = group.pipeline.projected_with(text, &mut scratch.projection);
+                    positions.scan(&view.text, |span| view.original(span), &mut record);
+                    view.recycle(&mut scratch.projection);
+                }
+                continue;
+            }
             // Shared stages and tiled inputs already own their projection.
             let folded =
                 group.ascii_folded && text.len() <= crate::views::CACHE_BYTES && stage.is_none();

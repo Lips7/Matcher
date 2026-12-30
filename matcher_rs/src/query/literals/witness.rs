@@ -167,17 +167,7 @@ impl Group {
     }
 
     fn normalized_answer(&self, text: &str) -> Option<Option<usize>> {
-        // DELETE companions share this dictionary but still need deletion.
-        if self.pipeline != Transform::NORMALIZE {
-            return None;
-        }
-        let index = self.normalized.as_ref()?;
-        // Preserve byte filters on ASCII runs and the existing block plan.
-        if text.len() >= crate::search::MIN_BLOCK_BYTES
-            || text.as_bytes()[..text.len().min(64)].is_ascii()
-        {
-            return None;
-        }
+        let index = self.normalized_index(text)?;
         match index.scan(&self.index, text, |id, _| ControlFlow::Break(id)) {
             ControlFlow::Break(id) => Some(Some(self.first_subscriber(id).0)),
             ControlFlow::Continue(None) => Some(None),

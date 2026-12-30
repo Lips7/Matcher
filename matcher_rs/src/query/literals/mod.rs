@@ -190,11 +190,38 @@ impl Compiled {
 }
 
 impl Group {
+    pub(in crate::query) fn normalized_index(
+        &self,
+        text: &str,
+    ) -> Option<&crate::search::Normalized> {
+        // DELETE companions share this dictionary but still need deletion.
+        if self.pipeline != Transform::NORMALIZE {
+            return None;
+        }
+        let index = self.normalized.as_ref()?;
+        // Preserve byte filters on ASCII runs and the existing block plan.
+        if text.len() >= crate::search::MIN_BLOCK_BYTES
+            || text.as_bytes()[..text.len().min(PREFIX_BYTES)].is_ascii()
+        {
+            return None;
+        }
+        Some(index)
+    }
+
     fn scan_literal_ids(
         &self,
         text: &str,
         mut visit: impl FnMut(LiteralHit<'_>) -> ControlFlow<()>,
     ) {
+        // The caller deduplicates rule IDs across views and retries.
+        if let Some(index) = self.normalized_index(text)
+            && !matches!(
+                index.scan(&self.index, text, |id, _| visit(self.literal_hit(id))),
+                ControlFlow::Continue(Some(_))
+            )
+        {
+            return;
+        }
         let mut scan = |input: &str| {
             let mut search = |view: &str| {
                 self.scan_patterns(view, |pattern, _| visit(self.literal_hit(pattern)))

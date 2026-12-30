@@ -326,6 +326,15 @@ impl Compiled {
                 );
                 continue;
             }
+            if let Some(answer) = group
+                .normalized_index(text)
+                .and_then(|index| index.earliest(&group.index, text))
+            {
+                if let Some(hit) = answer {
+                    consider(hit.pattern, hit.start..hit.end);
+                }
+                continue;
+            }
             // Prove the earliest match before checking the entire input
             // for normalization keys. A stream index reaching this point
             // already proved ASCII. Longer inputs already tried the prefix.

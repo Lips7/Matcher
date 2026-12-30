@@ -2122,3 +2122,92 @@ fn alternatives_and_companions_can_still_improve_a_literal_span() {
     // Ordinary finds ab later. Compact finds it earlier but never sees tm.
     check_proofs(&m, text, &[(4, "Ａ™b"), (5, "™")]);
 }
+
+#[test]
+fn ascii_rejection_requires_every_compiled_alternative_to_need_unicode() {
+    let build = |last: &str| {
+        Matcher::builder()
+            .add_literal(1, P::NORMALIZE, "a猫")
+            .add_literal(2, P::NORMALIZE, "b犬")
+            .add_literal(3, P::NORMALIZE, "c雪")
+            .add_expression(4, P::NORMALIZE, last)
+            .build()
+            .unwrap()
+    };
+    let m = build("d山|x树");
+    assert!(matches!(m.compiled.input, InputPlan::NeedsNonAscii));
+    let ascii = "ABC".repeat(2048);
+    assert!(checked_positions(&m, &ascii).is_empty());
+    let hits = checked_positions(&m, &format!("{ascii}A猫"));
+    assert_eq!((hits[0].id, hits[0].start), (1, ascii.len()));
+    for spelling in ["猫|ok", "ＯＫ"] {
+        let m = build(spelling);
+        assert!(!matches!(m.compiled.input, InputPlan::NeedsNonAscii));
+        assert_eq!(checked_positions(&m, "OK")[0].id, 4);
+    }
+}
+
+#[test]
+fn normalized_literal_positions_match_projection_across_edits_and_suffixes() {
+    let mut m = Matcher::builder()
+        .add_literal(1, P::NORMALIZE, "犬")
+        .add_literal(2, P::NORMALIZE, "猫犬山")
+        .add_literal(3, P::NORMALIZE, "σ猫")
+        .add_literal(4, P::NORMALIZE, "σ猫犬")
+        .add_literal(5, P::NORMALIZE, "会社")
+        .add_literal(6, P::NORMALIZE, "犬株")
+        .add_expression(7, P::NORMALIZE, "社猫|σ猫")
+        .add_literal(8, P::NORMALIZE, "a猫")
+        .add_literal(9, P::NORMALIZE, "猫犬株")
+        .build()
+        .unwrap();
+    let docs = [
+        "犬",
+        "猫犬山",
+        "猫犬",
+        "Σ猫犬山",
+        "㍿猫",
+        "猫犬㍿猫犬",
+        "犬犬㍿",
+        "𝔄猫",
+        "🦀",
+        "猫𠀀犬",
+        "猫犬Ａ猫",
+        "猫犬㍿Σ猫",
+        "Σ猫犬山a猫犬㍿Σ猫",
+        "猫犬x㍿",
+    ];
+    let actual = docs.map(|s| checked_positions(&m, s));
+    let group = &mut Arc::get_mut(&mut m.compiled).unwrap().groups[0];
+    assert!(
+        Arc::get_mut(&mut group.dictionary)
+            .unwrap()
+            .normalized
+            .take()
+            .is_some()
+    );
+    assert_eq!(actual, docs.map(|s| checked_positions(&m, s)));
+}
+
+#[test]
+fn normalized_projection_retries_preserve_seen_patterns_and_companion_ranges() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NORMALIZE, "犬")
+        .add_literal(2, P::NORMALIZE, "犬株")
+        .build()
+        .unwrap();
+    let spans = |m: &Matcher, text| {
+        checked_positions(m, text)
+            .into_iter()
+            .map(|h| (h.id, h.start, h.end))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(spans(&m, "犬犬㍿"), [(1, 0, 3), (2, 3, 9)]);
+    let t = P::NORMALIZE | P::DELETE;
+    let m = Matcher::builder()
+        .add_literal(1, t, "猫犬")
+        .add_literal(2, t, "tm")
+        .build()
+        .unwrap();
+    assert_eq!(spans(&m, "猫™犬猫犬"), [(1, 0, 9), (2, 3, 6)]);
+}

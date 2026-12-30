@@ -165,8 +165,22 @@ filters and block plans.
 It adds a 128 KiB label table when a scalar trie is available, sharing
 its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
-the ordinary search. Queries that require source positions keep their
-existing plans.
+the ordinary search.
+
+The same labels support `find`, `match_ids` and `find_all`. For `find`,
+the first report may come from a suffix. Follow the live prefix until
+its start can no longer beat the current winner. A relevant edit during
+that decision requires the projected search, even after a suffix hit.
+For all results, the first occurrence of a spelling has its earliest
+source range. Keep the bitmap of delivered spellings or rules across
+the retry so that matches crossing the edit can still contribute.
+
+For a single transformed group of direct rules with multiple spellings,
+the compiler checks whether each rule needs a non-ASCII character.
+All supported transformations preserve the ASCII alphabet. If the
+check succeeds, ASCII input needs no scan of the dictionary. The
+proof uses the compiled alternatives, since a source spelling can
+normalize to an ASCII key.
 
 The scalar walk can also finish a full query for stable spellings.
 On long scans its bitmap of completed spellings stays live across the
@@ -716,7 +730,12 @@ describe work under Valgrind. Use native benchmarks separately for latency.
 The opt-in [evidence suite](matcher_rs/benches/suite/evidence.rs) keeps
 documents and vocabulary fixed while changing the rule structure. Compare
 direct words, conjunctions with vetoes, a mixture with counts, and mostly
-direct rules. Each dictionary alternates raw and normalized spellings.
+direct rules. These four shapes alternate raw and normalized spellings.
+Two further shapes reuse fixed normalized dictionaries on every input.
+`commands` uses only the Chinese vocabulary, so ASCII documents measure
+whole-group rejection. `bilingual` adds the banking vocabulary and
+keeps those same documents eligible for matching. Compare these two
+shapes separately from the four rule structures.
 The six inputs cover short banking messages and Chinese commands, groups of
 adjacent messages, chunks of up to 64 English words and whole prose
 documents. The English chunks split a single token stream across document

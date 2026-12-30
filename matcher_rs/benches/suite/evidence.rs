@@ -1,4 +1,5 @@
 //! Cross the same vocabulary and documents with four rule structures.
+//! Also query fixed normalized dictionaries across all sources.
 //! Only the documents change in the holdout partition.
 use super::{Dictionary, RuleKind, Runner, corpus};
 use matcher_rs::Transform;
@@ -55,12 +56,28 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             grouped = parts.chunks(chunk).map(|c| c.join(" ")).collect::<Vec<_>>();
             grouped.iter().map(String::as_str).collect()
         };
-        for shape in ["direct", "links", "mixed", "mostly"] {
+        for shape in [
+            "direct",
+            "links",
+            "mixed",
+            "mostly",
+            "commands",
+            "bilingual",
+        ] {
             let case = format!("{name}-{shape}");
             if !runner.selected(suite, &case) {
                 continue;
             }
-            let rules = rules(words, shape);
+            let rules = if matches!(shape, "commands" | "bilingual") {
+                COMMANDS
+                    .split_whitespace()
+                    .chain(BANK.split_whitespace().filter(|_| shape == "bilingual"))
+                    .enumerate()
+                    .map(|(i, word)| (Transform::NORMALIZE, i as u32, word.to_owned()))
+                    .collect()
+            } else {
+                rules(words, shape)
+            };
             let (matcher, ns, digest) = runner.build_timed(Dictionary {
                 kind: RuleKind::Expression,
                 rules: &rules,

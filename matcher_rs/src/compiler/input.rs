@@ -88,6 +88,7 @@ pub(super) enum InputPlan {
     Identity(Box<InputViews>),
     Combined(Box<Group>),
     Filter(Box<Required>),
+    NeedsNonAscii,
 }
 
 pub(super) struct InputViews {
@@ -318,6 +319,16 @@ impl InputPlan {
         layout: &mut super::facts::Layout,
     ) -> Self {
         let (parsed, rules) = (source.parsed, source.rules);
+        // ASCII_STAGES proves that transforms preserve the ASCII alphabet.
+        // Test compiled alternatives, since a spelling can itself fold to ASCII.
+        if let [group] = groups
+            && matches!(source.plan, super::EvaluationPlan::Literals)
+            && !group.single_literal_proof()
+            && group.pipeline != Transform::NONE
+            && group.rules.iter().all(|id| source.requires_non_ascii(id.0))
+        {
+            return Self::NeedsNonAscii;
+        }
         if groups.len() < 2 {
             return Self::Separate;
         }
@@ -552,6 +563,7 @@ impl Compiled {
                     &self.groups
                 }
             }
+            InputPlan::NeedsNonAscii if text.is_ascii() => &[],
             InputPlan::Filter(filter) if !filter.possible(text) => &[],
             InputPlan::Identity(views) => {
                 // Shared views use all bits set when no source mask was computed.
