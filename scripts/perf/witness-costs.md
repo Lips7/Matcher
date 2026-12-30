@@ -113,3 +113,14 @@ control, outside the packed rule limit, rose about 5% CPU in this run.
 | Short | −9.2% / −8.3% | −8.9% / −9.0% |
 | Medium | −22.4% / −23.5% | −23.3% / −24.8% |
 | Long | −33.5% / −34.3% | −30.8% / −31.5% |
+
+The holdout range-129 control used 197372 and 197391 simulated
+instructions per document respectively, with the same result
+signature. This gives no evidence of a comparable increase in work.
+On a clean holdout run of the six short, medium and long sources above
+(drop bank-medium), test mixed, links, one-count, raw-triple, links-128
+and wide-129. Single IDs changed by +0.8% CPU and +1.4% elapsed, and
+Boolean queries by −11.9% and −11.9%. A separate batch_is_match panel
+on those sources with one-triple, all-range, wide-65 and range-129
+lowered CPU by 7.4%, 30.9% and 32.3% for short, medium and long inputs.
+All controls used the two executable orders on a single CPU.

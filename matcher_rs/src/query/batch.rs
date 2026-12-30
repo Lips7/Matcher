@@ -285,7 +285,7 @@ impl Compiled {
                 std::convert::identity,
             ));
         } else {
-            debug_assert!(group.presence_only);
+            debug_assert!(group.presence_only());
             let mut present = self.presence_hits(group, scratch, false);
             let _ = row.visit(|pattern, _| present(pattern));
         }
@@ -404,7 +404,7 @@ pub(crate) fn collect<'t, T, const POS: bool>(
         }
         // Counted or guarded IDs still need the ordinary route checks.
         if let Some(plan) = compiled.proof_rows(texts)
-            && (POS || plan.0.limits.is_empty() || plan.0.presence_only)
+            && (POS || plan.0.limits.is_empty() || plan.0.presence_only())
         {
             for row in &mut *output {
                 row.clear();

@@ -122,7 +122,7 @@ pub(crate) struct Dictionary {
     pub raw_words: Box<[Option<Box<str>>]>,
     pub normalized: Option<Box<crate::search::Normalized>>,
     pub distinct_conditions: usize,
-    pub presence_only: bool,
+    pub unguarded: bool,
     pub uncounted: bool,
     // A complete rule can settle early only when no veto can invalidate it.
     pub early_witness: bool,

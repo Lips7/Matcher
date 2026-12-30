@@ -649,7 +649,7 @@ fn remapped_ascii_hits_need_exact_bytes_even_without_counts() {
             .unwrap();
         let group = m.compiled.combined_index().unwrap();
         assert!(group.ascii_folded && group.uncounted);
-        assert_eq!(group.presence_only, raw == "Alpha|Ａlpha");
+        assert_eq!(group.presence_only(), raw == "Alpha|Ａlpha");
         assert!(m.compiled.joint_fold().is_none());
         for (text, ids) in [
             ("alpha", &[2][..]),
@@ -1144,7 +1144,7 @@ fn unguarded_folded_witness_reuses_facts_and_rechecks_changed_spelling() {
         .build()
         .unwrap();
     let group = m.compiled.joint_fold().unwrap();
-    assert!(group.ascii_folded && group.presence_only);
+    assert!(group.ascii_folded && group.presence_only());
     for pad in [
         0, 64, 124, 241, 246, 248, 250, 252, 253, 254, 255, 256, 512, 4096,
     ] {
@@ -1195,7 +1195,7 @@ fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
         // The width-65 dictionary uses the ordinary independent plans.
         if n <= 64 {
             let group = m.compiled.joint_fold().unwrap();
-            assert!(group.ascii_folded && group.presence_only);
+            assert!(group.ascii_folded && group.presence_only());
         }
         for end in 251..260 {
             let pad = " ".repeat(end - 3 - run.len());
@@ -1379,7 +1379,7 @@ fn folded_unit_thresholds_share_guard_classes_but_keep_raw_spelling() {
     };
     let joint = build().build().unwrap();
     let group = joint.compiled.joint_fold().unwrap();
-    assert!(group.ascii_folded && group.uncounted && !group.presence_only);
+    assert!(group.ascii_folded && group.uncounted && !group.presence_only());
     let counted = build()
         .add_expression(6, P::NORMALIZE, "lime{2,}")
         .build()

@@ -13,6 +13,10 @@ impl LiteralHit<'_> {
 }
 
 impl Group {
+    pub(crate) fn presence_only(&self) -> bool {
+        self.unguarded && self.uncounted
+    }
+
     // Keep the buffered DFA for denser full blocks. The positional proof
     // horizon is only valid in the absence of this start-order plan.
     #[inline]

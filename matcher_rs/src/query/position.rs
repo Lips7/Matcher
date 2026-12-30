@@ -353,7 +353,7 @@ impl Compiled {
                 other => other,
             };
             if matches!(goal, Goal::Witness)
-                && group.presence_only
+                && group.presence_only()
                 && group.ascii_folded
                 && crate::views::NORMALIZE_NONEMPTY
                 && group.index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN
@@ -690,7 +690,7 @@ impl Compiled {
                 && matches!(goal, Goal::MaskedIds)
                 && group.independent_starts(input).is_none()
                 && !group.ascii_folded
-                && group.presence_only
+                && group.presence_only()
                 && matches!(view.text, Cow::Borrowed(_))
             {
                 group.index.group_ids(input, false, |pattern| {

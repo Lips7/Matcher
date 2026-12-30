@@ -194,7 +194,7 @@ fn deletion_marks(parsed: &[Parsed<'_>]) -> Option<u64> {
 // This requires a common normalization, no empty replacements, and
 // independent evidence for the two scopes (one occurrence suffices).
 fn joined_check(merged: &Group, source: &super::RuleInput<'_>) -> Option<u16> {
-    if !merged.presence_only || !crate::views::NORMALIZE_NONEMPTY {
+    if !merged.presence_only() || !crate::views::NORMALIZE_NONEMPTY {
         return None;
     }
     let mut stages = Transform::NONE;
@@ -546,7 +546,7 @@ impl Compiled {
         match &self.input {
             InputPlan::DeleteCovers(0) => {
                 let group = &self.groups[1];
-                (group.presence_only
+                (group.presence_only()
                     && (group.pipeline == crate::views::ASCII_STAGES
                         || group.pipeline.compact_normalized(text)))
                 .then_some(group)

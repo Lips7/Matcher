@@ -361,12 +361,24 @@ impl Compiled {
         // If every rule has a veto, a witness cannot settle early.
         // Buffer the evidence and check nominations at the end.
         let witness = witness && group.early_witness;
-        // Presence ignores order and multiplicity. Only counts and guards
-        // require an ordered scan with endpoint information.
-        if group.presence_only && !defer_veto {
+        // Presence ignores multiplicity. Counts need every occurrence,
+        // but only guards inspect its endpoints.
+        if group.presence_only() && !defer_veto {
             return self.presence_ids(group, view, scratch, witness);
         }
         let routes = scratch.begin_group(group, source.len());
+        if group.unguarded && !defer_veto {
+            return group.index.group_ids(view, witness, |pattern| {
+                if routes == 0 || !scratch.saturated(group, pattern) {
+                    for target in &*group.targets[pattern] {
+                        if scratch.count(target.fact, target.threshold) {
+                            scratch.ids.notify(self, target.fact, witness)?;
+                        }
+                    }
+                }
+                ControlFlow::Continue(())
+            });
+        }
         let mut remaining = group.distinct_conditions - usize::from(defer_veto);
         group.independent_evidence(view, witness || defer_veto, |pattern, span| {
             if routes != 0 && scratch.saturated(group, pattern) {

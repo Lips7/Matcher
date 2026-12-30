@@ -360,3 +360,29 @@ fn position_checks_distinguish_earliest_anchor_from_completion() {
     );
     assert_eq!(spans("xabcdefv"), [(2, 3, 4)]);
 }
+
+#[test]
+fn counted_ids_keep_overlaps_and_opposite_polarity_without_spans() {
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let c = Compiled::build(vec![
+            rule(19, transform, "a|aa{3,}~deny"),
+            rule(45, transform, "go&a|aa{0,2}"),
+            rule(99, transform, "pin{3,}~cancel"),
+        ])
+        .unwrap();
+        let mut scratch = Scratch::default();
+        for pad in [0, 62, 383, 4095, 8191] {
+            for (tail, expected) in [
+                ("a go", &[45][..]),
+                ("aa go", &[19]),
+                ("aa go deny", &[]),
+                ("pin pin pin", &[99]),
+                ("pin pin pin cancel", &[]),
+            ] {
+                let text = format!("{}{tail}", " ".repeat(pad));
+                check_ids(&c, &text, expected);
+                assert_eq!(c.any(&text, &mut scratch), expected.first().copied());
+            }
+        }
+    }
+}

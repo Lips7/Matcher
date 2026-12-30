@@ -557,7 +557,7 @@ fn batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes() {
         ];
         let rows: Vec<_> = cases.into_iter().cycle().take(69).collect();
         let (group, _) = m.compiled.proof_rows(&rows).unwrap();
-        assert!(!group.limits.is_empty() && group.presence_only);
+        assert!(!group.limits.is_empty() && group.presence_only());
         assert_eq!(m.compiled.direct_proofs(), !veto);
         let hits = m.batch_find_all(&rows);
         assert_eq!(hits[0].len(), if veto { 1 } else { 129 });
@@ -588,7 +588,7 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
         .take(68)
         .collect();
     let (group, _) = m.compiled.proof_rows(&rows).unwrap();
-    assert!(!group.limits.is_empty() && !group.presence_only);
+    assert!(!group.limits.is_empty() && !group.presence_only());
     let found = m.batch_find_all(&rows);
     for (i, hits) in found.iter().enumerate() {
         assert_eq!(hits.len(), 128 + i % 2);
