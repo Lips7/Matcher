@@ -1599,3 +1599,88 @@ fn alternative_mask_rows_include_inherited_suffix_chains_only_for_ids() {
         }
     }
 }
+
+#[test]
+fn normalized_ids_resume_counts_and_vetoes_across_a_projection() {
+    let p = Transform::NORMALIZE;
+    let counts = Matcher::builder()
+        .add_expression(11, p, "猫株{2,}")
+        .add_expression(12, p, "猫株{2,}")
+        .add_expression(13, p, r"\b猫\b{2,}")
+        .build()
+        .unwrap();
+    let veto = Matcher::builder()
+        .add_expression(21, p, "猫{2,}&山&河&海~会社")
+        .add_expression(22, p, "雪{2,}")
+        .build()
+        .unwrap();
+    for (matcher, cases) in [
+        (
+            &counts,
+            &[
+                ("猫株 ㍿", &[] as &[u32]),
+                ("猫株 猫㍿", &[11, 12]),
+                ("猫 猫㏠", &[]),
+                ("猫 ㏠猫", &[]),
+                ("猫 猫", &[13]),
+            ][..],
+        ),
+        (
+            &veto,
+            &[
+                ("猫猫山河海㍿", &[] as &[u32]),
+                ("猫猫山河海雪雪㍿", &[22]),
+                ("猫猫山河海", &[21]),
+            ][..],
+        ),
+    ] {
+        let group = &matcher.compiled.groups[0];
+        assert!(group.normalized_index(cases[0].0).is_some());
+        assert!(group.view_masks().is_none() && group.local_anchors().is_none());
+        assert!(matcher.compiled.counted_index().is_none());
+        let rows = cases
+            .iter()
+            .cycle()
+            .take(80)
+            .map(|c| c.0)
+            .collect::<Vec<_>>();
+        let any = matcher.batch_find_any(&rows);
+        let found = matcher.batch_is_match(&rows);
+        for (i, &text) in rows.iter().enumerate() {
+            let expected = cases[i % cases.len()].1;
+            let mut ids = matcher.match_ids(text);
+            ids.sort_unstable();
+            assert_eq!(ids, expected, "{text:?}");
+            assert_eq!(matcher.is_match(text), !ids.is_empty());
+            assert_eq!(found[i], !ids.is_empty());
+            for answer in [any[i], matcher.find_any(text)] {
+                assert_eq!(answer.is_some(), !ids.is_empty());
+                assert!(answer.is_none_or(|id| ids.contains(&id)));
+            }
+        }
+    }
+}
+
+#[test]
+fn normalized_ids_preserve_distinct_thresholds_across_an_expansion() {
+    let p = Transform::NORMALIZE;
+    let mut builder = Matcher::builder().add_expression(10, p, "雪{2,}");
+    for threshold in 2..=9 {
+        builder = builder.add_expression(threshold, p, format!("猫株{{{threshold},}}"));
+    }
+    let matcher = builder.build().unwrap();
+    let group = &matcher.compiled.groups[0];
+    assert!(group.normalized_index("猫株 猫㍿").is_some());
+    assert!(!group.limits.is_empty() && group.local_anchors().is_none());
+    for (text, expected) in [
+        ("猫株 ㍿", &[][..]),
+        ("猫株 猫㍿", &[2][..]),
+        ("猫株 猫株 猫㍿", &[2, 3][..]),
+        ("雪 猫株 雪", &[10][..]),
+    ] {
+        let mut ids = matcher.match_ids(text);
+        ids.sort_unstable();
+        assert_eq!(ids, expected, "{text:?}");
+        assert_eq!(matcher.is_match(text), !ids.is_empty());
+    }
+}

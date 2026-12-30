@@ -367,6 +367,21 @@ impl Compiled {
             }
             return self.scan_folded::<false, false>(group, text, scratch, goal);
         }
+        // A normalized expression view can settle a short row in the
+        // same scalar pass as positions. Beyond one witness window keep
+        // the selective byte scanner for IDs and existence.
+        if text.len() <= WITNESS_PREFIX
+            && matches!(goal, Goal::Ids | Goal::Witness)
+            && let [group] = self.groups.as_slice()
+            && !group.targets.is_empty()
+            && group.local_anchors().is_none()
+            && group.normalized_index(text).is_some()
+        {
+            if group.presence_only() || !group.limits.is_empty() {
+                return self.scan_folded::<true, false>(group, text, scratch, goal);
+            }
+            return self.scan_folded::<false, false>(group, text, scratch, goal);
+        }
         if matches!(goal, Goal::Witness) {
             if text.len() < crate::search::MIN_BLOCK_BYTES
                 && let Some(group) = self.witness_index(text)
