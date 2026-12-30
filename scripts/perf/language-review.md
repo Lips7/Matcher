@@ -426,3 +426,15 @@ Keep the existing admission criteria pending an alternative that can
 reuse scalar labels without penalizing common non-ASCII queries.
 These tests use a mixed dictionary. They do not establish performance
 on code-switched documents.
+
+A follow-up paired against f9b578dc kept the scalar labels and
+excluded scalar-preferred rows from the interleaved batch DFA.
+With three milliseconds per block the bank-short batch APIs saved
+50–51%, while zh-short cost 1–3% more and zh-medium cost 8–10%
+more. Chinese long find still cost 29.5% more. The apparent differences
+between builds on witness queries merit checking the actual scan route
+and simulated work before changing admission. The stream plan requires
+all-ASCII spellings, so changing its priority cannot fix this dictionary.
+A next comparison should hold the scalar index fixed, include mixed
+documents and measure whether a second ASCII-only index can bypass
+view preparation without affecting scalar traversal.
