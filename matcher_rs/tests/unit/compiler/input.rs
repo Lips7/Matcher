@@ -2491,3 +2491,29 @@ fn folded_postings_keep_raw_aliases_across_projection_replay() {
     Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
     assert_eq!(expected, docs.map(|s| checked_positions(&m, s)));
 }
+
+#[test]
+fn independent_literals_emit_each_alias_once_alongside_expressions() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, "rain&wind~sun")
+        .add_literal(2, P::NORMALIZE, "Rain")
+        .add_literal(3, P::NORMALIZE, "rain")
+        .add_literal(4, P::NORMALIZE, "会社")
+        .build()
+        .unwrap();
+    assert!(
+        m.compiled
+            .groups
+            .iter()
+            .any(|group| group.local_literal_ids())
+    );
+    for (text, ids) in [
+        ("Rain RAIN rain ㍿会社", &[2, 3, 4][..]),
+        ("rain wind rain", &[1, 2, 3]),
+        ("rain wind sun ㍿", &[2, 3, 4]),
+        ("wind", &[]),
+    ] {
+        let hits = checked_positions(&m, text);
+        assert!(hits.iter().map(|h| h.id).eq(ids.iter().copied()));
+    }
+}

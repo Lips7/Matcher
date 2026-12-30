@@ -189,6 +189,10 @@ impl Group {
         self.literal_only() && self.subscribers.len() == self.rules.len()
     }
 
+    pub(crate) fn local_literal_ids(&self) -> bool {
+        !self.has_companion && self.single_posting_literals()
+    }
+
     #[inline]
     pub(crate) fn single_literal_proof(&self) -> bool {
         matches!(self.plan, GroupPlan::SingleLiteral(_))

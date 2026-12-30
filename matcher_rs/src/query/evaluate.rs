@@ -213,20 +213,29 @@ impl Compiled {
                 continue;
             }
             let result = if group.literal_only() {
-                if witness {
+                if let Some(ids) = output.as_deref_mut() {
+                    let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
+                    // Distinct spellings settle their subscribers exactly once
+                    // when every rule owns one posting in a single view.
+                    if group.local_literal_ids() {
+                        group.distinct_literals(&view, &mut seen, |pattern, _| {
+                            ids.extend(group.pattern_rules(pattern).map(|r| rules[r.0].id()));
+                            ControlFlow::Continue(())
+                        })
+                    } else {
+                        group.distinct_literals(&view, &mut seen, |pattern, _| {
+                            for id in group.pattern_rules(pattern) {
+                                scratch
+                                    .ids
+                                    .notify(self, self.facts.literal(rules, id.0), false)?;
+                            }
+                            ControlFlow::Continue(())
+                        })
+                    }
+                } else {
                     group
                         .any_literal_rule(&view)
                         .map_or(ControlFlow::Continue(()), ControlFlow::Break)
-                } else {
-                    let mut seen = Seen::new(group.literal_count(), &mut scratch.patterns);
-                    group.distinct_literals(&view, &mut seen, |pattern, _| {
-                        for id in group.pattern_rules(pattern) {
-                            scratch
-                                .ids
-                                .notify(self, self.facts.literal(rules, id.0), false)?;
-                        }
-                        ControlFlow::Continue(())
-                    })
                 }
             } else {
                 self.expression_ids(group, text, &view, scratch, witness, false)
