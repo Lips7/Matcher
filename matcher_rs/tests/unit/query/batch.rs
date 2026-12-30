@@ -1547,3 +1547,55 @@ fn alternative_rows_preserve_distinct_suffixes_after_rule_repeats() {
         assert_eq!((suffix.start, suffix.end), (11, 14));
     }
 }
+
+#[test]
+fn alternative_mask_rows_include_inherited_suffix_chains_only_for_ids() {
+    for p in [Transform::NONE, Transform::NORMALIZE] {
+        let mut builder = Matcher::builder()
+            .add_expression(100, p, "bank|banker")
+            .add_expression(200, p, "ank|coin")
+            .add_expression(u32::MAX, p, "nk|fee")
+            .add_expression(300, p, "xbankz|cash");
+        for i in 0..24 {
+            builder = builder.add_expression(i, p, format!("word{i:02}|term{i:02}"));
+        }
+        let matcher = builder.build().unwrap();
+        // The trie prefix "xbank" inherits bank, which proves ank and nk.
+        // For positions each suffix keeps its own start and bank beats banker.
+        let rows: Vec<_> = [
+            "xbank",
+            "banker",
+            "coin bank",
+            "ＢＡＮＫ",
+            "",
+            "fee",
+            "no hit",
+        ]
+        .into_iter()
+        .cycle()
+        .take(137)
+        .collect();
+        if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+            let (group, _) = matcher.compiled.aligned_literals(&rows).unwrap();
+            assert!(matcher.compiled.first_alternative_positions());
+            assert!(group.literal_masks().is_some());
+        }
+        check_batch_proofs(&matcher, &rows);
+        let mut results = matcher.batch_find_all(&rows);
+        for (row, offset) in [(0, 1), (1, 0)] {
+            results[row].sort_by_key(|hit| hit.id);
+            let spans: Vec<_> = results[row]
+                .iter()
+                .map(|h| (h.id, h.start, h.end))
+                .collect();
+            assert_eq!(
+                spans,
+                [
+                    (100, offset, offset + 4),
+                    (200, offset + 1, offset + 4),
+                    (u32::MAX, offset + 2, offset + 4)
+                ]
+            );
+        }
+    }
+}

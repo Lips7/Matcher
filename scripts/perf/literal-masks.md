@@ -241,3 +241,51 @@ Keep the closure for the broader alternative panels and its smaller
 source change. The next step is to inspect register lifetimes across
 the remaining batch scanners, including complete expression evidence,
 and to compare logical work on wide single-row queries independently.
+
+## Resolving batch ID suffixes at build time
+
+A dense batch DFA stores the same suffix link for a given spelling
+regardless of which state emitted it. When local masks fit, the
+longest output and all its suffixes can contribute one union per
+accepting state. This includes inherited heads, such as "bank" at
+the nonterminal prefix "xbank" of "xbankz". The same input may need
+three distinct start offsets for bank, ank and nk. Preserve the
+existing per-spelling masks and walk for positions.
+
+Only raw and ASCII-folded batch groups are eligible. If the mask at
+each direct suffix is a subset of its parent, transitivity guarantees
+that the original table already contains each union. Otherwise append
+one u64 per spelling in the same allocation. Distinct literal suffixes
+strictly decrease in length, bounding total compilation work by the
+sum of spelling lengths. No rule ID or input language influences the
+decision.
+
+```bash
+heads=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-normalized-{direct,or-2,or-25,shared-or-64,ring64-256,ring64-1024}/{batch_match_ids,batch_find_all})
+controls=(evidence{,-holdout}/{zh-short,zh-medium,bank-short,en-medium}-normalized-{disjoint-or-1024,shared-or-64,or-25}/{match_ids_into,find_all_into})
+```
+
+Use both orders, three pairs and four blocks, 4 ms for heads and
+5 ms for controls. Use [the single-row procedure](literal-subscribers.md)
+for instruction estimates on banking short and English medium,
+excluding direct and ring64-256. The first prototype compared to
+7fecb302 returned SkipSuffixes after one visit. English medium ID
+instructions fell 1.7–5.7% and banking short fell 0.8–1.1%.
+The iterator retained a bounds check and a sentinel check even when
+no second output could be visited.
+
+### Counterchecks against e8eee648
+
+A direct head scan read only the longest pattern index at each accepting
+state. ID instructions on English medium fell 2.5–6.9% and banking
+short fell 1.3–1.7%. Weighted ID CPU on heads fell 4.5%, with positions
+within 0.1%. Chinese short single-row or-25 and shared-or-64 ID CPU
+rose 9.9% and 11.5%. Moving table selection into the batch caller
+restored the single-row instruction counts to within 0.03% of baseline.
+CPU still rose 10.9% and 10.6% on those two cases. Chinese medium
+disjoint-1024 single-row ID CPU also rose 20.0% in the second build.
+Those rows do not use the batch collector. The tests establish a
+sensitivity in these binaries and do not explain the mechanism.
+Keep the original mask table and batch visitor. Revisit a precomputed
+union if it also removes work on individual queries. Keep the inherited
+multi-level suffix test independent of the implementation.
