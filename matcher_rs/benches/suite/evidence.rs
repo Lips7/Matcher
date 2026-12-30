@@ -24,13 +24,21 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     let normalized = shape.starts_with("normalized-");
     let shape = shape.strip_prefix("normalized-").unwrap_or(shape);
     let words: Vec<_> = words.split_whitespace().collect();
-    if shape == "disjoint-or" {
+    if matches!(shape, "disjoint-or" | "shuffled-or" | "descending-or") {
         let (pairs, tail) = words.as_chunks::<2>();
         assert!(tail.is_empty());
         return pairs
             .iter()
             .enumerate()
-            .map(|(i, pair)| (Transform::NORMALIZE, i as u32, pair.join("|")))
+            .map(|(i, pair)| {
+                // Hold every pair fixed while moving common rules out of the low word.
+                let id = match shape {
+                    "shuffled-or" => (i as u32).wrapping_mul(0x9e37_79b9),
+                    "descending-or" => (pairs.len() - 1 - i) as u32,
+                    _ => i as u32,
+                };
+                (Transform::NORMALIZE, id, pair.join("|"))
+            })
             .collect();
     }
     // Overlapping pairs keep two subscribers per spelling as the
@@ -267,6 +275,10 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-shared-or-65",
             "normalized-disjoint-or-256",
             "normalized-disjoint-or-1024",
+            "normalized-shuffled-or-256",
+            "normalized-shuffled-or-1024",
+            "normalized-descending-or-256",
+            "normalized-descending-or-1024",
             "normalized-scattered-or-256",
             "normalized-scattered-or-1024",
             "normalized-ring64-256",
@@ -383,6 +395,8 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 .or_else(|| shape.strip_prefix("normalized-shared-or-"))
                 .or_else(|| shape.strip_prefix("normalized-reversed-or-"))
                 .or_else(|| shape.strip_prefix("normalized-disjoint-or-"))
+                .or_else(|| shape.strip_prefix("normalized-shuffled-or-"))
+                .or_else(|| shape.strip_prefix("normalized-descending-or-"))
                 .or_else(|| shape.strip_prefix("normalized-scattered-or-"))
                 .or_else(|| shape.strip_prefix("normalized-ring64-"))
                 .or_else(|| shape.strip_prefix("normalized-links-"))

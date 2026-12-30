@@ -3138,3 +3138,30 @@ fn short_literal_retries_keep_rule_and_spelling_boundaries_independent() {
         }
     }
 }
+
+#[test]
+fn short_literal_retries_keep_single_subscriber_suffixes_and_best_intervals() {
+    for (expr, settled, best) in [("abc|ab", true, "ab"), ("abc|b", false, "abc")] {
+        let mut builder = Matcher::builder();
+        for id in 0..128 {
+            builder = builder.add_expression(id, P::NORMALIZE, format!("词{id:03}|另{id:03}"));
+        }
+        // Even after the first rule settles, a suffix can prove another.
+        // A strict interior alternative also needs a later interval update.
+        let matcher = builder
+            .add_expression(128, P::NORMALIZE, expr)
+            .add_expression(129, P::NORMALIZE, "bc|xyz")
+            .build()
+            .unwrap();
+        assert_eq!(matcher.compiled.first_alternative_positions(), settled);
+        for _ in 0..2 {
+            check_proofs(
+                &matcher,
+                "词127abc另127abc词００１",
+                &[(1, "词００１"), (127, "词127"), (128, best), (129, "bc")],
+            );
+            check_proofs(&matcher, "另１２７", &[(127, "另１２７")]);
+            check_proofs(&matcher, "abcabc", &[(128, best), (129, "bc")]);
+        }
+    }
+}

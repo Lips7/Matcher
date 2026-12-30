@@ -93,3 +93,43 @@ is whether each compiled spelling can merge its subscribers into
 an ID proof directly, while wide dictionaries retain sparse lists.
 Test both repeated hits and rare hits, preserving full-dictionary
 ordinals in reduced ASCII groups.
+
+## Rechecking the high ordinals
+
+Use 52a5efba as the baseline and the spread selectors from
+[literal masks](literal-masks.md#counterchecks-on-the-wider-harness).
+Run three process pairs, four 4 ms blocks and both worker orders.
+Pool the two corpus partitions with native_report.cost_mix and replay
+disabled. Check small alternatives and pure literal queries separately.
+
+```bash
+controls=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-normalized-{direct,direct-256,or-2,shared-or-64}/{match_ids_into,find_all_into})
+```
+
+* Keeping the low word and growing a generation bitmap on the first
+  higher key reduced spread CPU by 4.4% for IDs and 3.1% for positions.
+  English medium shared-256 IDs took 11,199 simulated instructions per
+  row, down from 11,707. Banking short direct-256 went the other way.
+  CPU rose 11.1% and 8.0% for IDs and positions. A second pass at 10 ms
+  per block measured +8.5% and +6.9%, with both instruction counts up
+  about 1.9%. An isolated high key can also retain scratch proportional
+  to the largest ordinal on every worker.
+* Caching four tagged bitmap words before falling back on collisions
+  cost 8.8% and 6.1% more CPU on spread. Storing a rule ID in one of
+  64 scratch slots and checking collisions separately saved 2.5% on
+  spread IDs but cost 4.0% on banking short IDs.
+* Growing only the rule bitmap saved 1.9% CPU and 2.3% wall on spread
+  IDs. Positions, whose algorithm did not change, rose 1.6% and 1.5%.
+  The strongest gain was scattered IDs at 4.7% CPU. This alone gives
+  little reason to change the sparse allocation policy.
+
+The disjoint pairs give each spelling exactly one subscriber. The
+original construction also assigns the first 26 vocabulary entries to
+the first 13 rule ordinals. That places the entire frequent core inside
+one local word. Check the same pairings in descending and permuted ID
+order before attributing gains to the removal of spelling membership.
+Use identical bench sources for both binaries.
+
+```bash
+orders=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-normalized-{disjoint,descending,shuffled}-or-{256,1024}/{match_ids_into,find_all_into})
+```
