@@ -2357,3 +2357,45 @@ fn normalized_masks_keep_late_vetoes_and_replay_expansions() {
         assert_eq!(actual, snapshot(&m));
     }
 }
+
+#[test]
+fn folded_masks_require_complete_evidence_for_absence_and_vetoes() {
+    let mut builder = Matcher::builder()
+        .add_expression(1, P::NORMALIZE, "cash&fee")
+        .add_expression(2, P::NORMALIZE, "card~stop");
+    for (i, term) in [
+        "bank", "pay", "wire", "loan", "lost", "rate", "charge", "refund", "hold", "send",
+        "credit", "fraud", "money", "debit", "atm", "limit", "verify", "time", "order", "transfer",
+        "rent", "online", "delay", "bill",
+    ]
+    .iter()
+    .enumerate()
+    {
+        builder = builder.add_literal(10 + i as u32, P::NORMALIZE, *term);
+    }
+    let m = builder.build().unwrap();
+    let group = m.compiled.direct_majority().unwrap();
+    assert!(group.ascii_folded && group.local_masks().is_some());
+    let crossing = format!("{}BAＮK", ".".repeat(126));
+    let late = format!("CARD{}ＳTOP", ".".repeat(160));
+    for (text, expected) in [
+        ("CASH FEE", Some(1)),
+        ("ＣASH fee", Some(1)),
+        ("card", Some(2)),
+        ("CARD ＳTOP", None),
+        ("CARD stop", None),
+        ("ＢＡＮＫ", Some(10)),
+        ("bAnK ＳＴＯＰ", Some(10)),
+        (&crossing, Some(10)),
+        (&late, None),
+        ("CASH", None),
+    ] {
+        assert_eq!(m.find_any(text), expected, "{text}");
+        assert_eq!(m.is_match(text), expected.is_some(), "{text}");
+        assert_eq!(
+            m.match_ids(text),
+            expected.into_iter().collect::<Vec<_>>(),
+            "{text}"
+        );
+    }
+}

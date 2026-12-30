@@ -55,9 +55,15 @@ impl Compiled {
             // is stable. Only a complete identity scan may prove absence.
             let hit = if group.stable_terms {
                 let end = text.floor_char_boundary(2 * crate::search::MAX_OVERLAP_PATTERN);
-                if end == text.len()
+                if (group.ascii_folded || end == text.len())
                     && let Some(masks) = group.local_masks()
                 {
+                    // A folded dictionary can search an ASCII prefix directly.
+                    // If edits are likely, prepare the view before scanning
+                    // instead of risking a second pass over the whole input.
+                    if group.ascii_folded && !text[..end].is_ascii() {
+                        return self.mask_ids(text, scratch, true)?.next();
+                    }
                     let bits = masks.stable_witness(group, text, &mut scratch.projection.text);
                     return mask_rules(group, bits).next().map(|id| rules[id].id());
                 }

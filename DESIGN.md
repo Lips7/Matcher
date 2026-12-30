@@ -625,6 +625,11 @@ A [self-contained mask](matcher_rs/src/compiler/masked.rs) can settle a small
 group without preparing shared evidence. When every term survives the
 transform, a raw hit may already prove a rule without vetoes. A potential
 veto still needs the transformed view unless the input was unchanged.
+A dictionary folding ASCII case can also prove stable terms directly
+when its local mask handles all subscriptions. Checking the mask already
+accounts for conjunctions, so no separate first-pattern search is needed.
+If the prefix contains non-ASCII bytes, resolve the view before scanning
+to avoid replaying an entire document with normalization edits.
 For a single normalized group the scalar trie can feed term IDs directly
 into the same mask. A final witness may stop early. If an expansion needs
 projection, discard the partial mask and replay on the complete view.
@@ -638,9 +643,11 @@ information to replay the last partial word without splitting an expansion.
 
 For `find_all`, two literal groups can reuse the ordinary dictionary on
 a compact view if it contains every rule exactly once and no key needs a
-deleted character. Check coverage before emitting any hits. Retire each
-subscriber separately so a gapped hit can precede a contiguous hit for
-the same key. ID queries keep their existing scans, which can skip
+deleted character. Check coverage before emitting any hits. Two bits per
+spelling track ordinary and deletion-tolerant subscribers. A gapped hit
+can precede a contiguous hit for the same key. Each subscriber receives
+only the first valid occurrence, even when many rules share a key.
+ID queries keep their existing scans, which can skip
 repeated terms without inspecting gaps or reconstructing positions.
 
 [Query execution](matcher_rs/src/query/mod.rs) nominates rules from shared
@@ -941,6 +948,27 @@ weights apply to the CPU and wall cost ratios, so a preempted reference
 worker cannot give its fixture extra weight through wall time alone. The
 equal-fixture summary and the repeatability checks keep their usual meaning.
 These two estimates describe sensitivity to the chosen workload mix.
+
+For a quick instruction estimate on exactly the same unstripped
+`profile` executable used by `native_pair.py`, count the warmed paired
+query at two pass counts. For example, in a fresh output directory run
+
+```sh
+for passes in 1 5; do
+  printf '%s\n0\n' "$passes" | valgrind --tool=callgrind \
+    --collect-atstart=no --toggle-collect='*Paired*Profiler*query*' \
+    --callgrind-out-file="ir.$passes" "$PROFILE" \
+    evidence/bank-short-normalized-mostly is_match --paired
+  grep -E '^(events|summary|totals):' "ir.$passes"
+done
+```
+
+Check the same unit count and proof on each final output line and
+positive, matching summary and totals for the Ir event in each file.
+Subtract the one-pass total from the five-pass total and divide by
+four times the unit count. This cancels the common warm-up and most
+of the worker protocol. Timing output formatting can vary slightly.
+Use the fixed-work suite above for isolated per-query counts.
 
 Callgrind can expose a different instruction set to runtime dispatch. Check
 the selected backend before interpreting an instruction delta as a change

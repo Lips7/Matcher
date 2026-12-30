@@ -401,11 +401,10 @@ impl Group {
                 pipeline,
                 has_companion,
                 ascii_folded,
-                // A folded ASCII index already has a cheap identity check.
                 // A raw prefix can also prove a direct hit when every
                 // scalar in the indexed words survives all stages.
                 stable_terms: direct_majority
-                    && !ascii_folded
+                    && (!ascii_folded || masks.is_some())
                     && pipeline != Transform::NONE
                     && !pipeline.spaced()
                     && literals
