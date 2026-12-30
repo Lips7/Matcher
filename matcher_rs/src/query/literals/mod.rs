@@ -18,6 +18,12 @@ use crate::{
 
 const PREFIX_BYTES: usize = 64;
 
+fn prefer_scalar_labels(text: &str) -> bool {
+    // Leave ASCII prefix filters and block-sized byte scans in place.
+    text.len() < crate::search::MIN_BLOCK_BYTES
+        && !text.as_bytes()[..text.len().min(PREFIX_BYTES)].is_ascii()
+}
+
 impl Transform {
     // Literal queries run outside the general evaluator's scratch borrow.
     pub(crate) fn with_literal_view<R>(self, text: &str, visit: impl FnOnce(&str) -> R) -> R {
@@ -41,24 +47,17 @@ impl FoldedLiterals {
     #[inline(never)]
     pub(crate) fn collect(&self, text: &str, emit: &mut dyn FnMut(Match)) {
         super::SCRATCH.with_borrow_mut(|scratch| {
-            let view = if self.ascii_folded {
-                Projected::folded(text, &mut scratch.projection)
-            } else if text.len() >= 128
-                && !text.is_ascii()
-                && let Some(view) = Projected::aligned(text, None, &mut scratch.projection)
-            {
-                view
-            } else {
-                Transform::NORMALIZE.projected_with(text, &mut scratch.projection)
-            };
             let seen = &mut scratch.patterns;
             seen.begin(0);
             let mut remaining = self.postings.len();
-            let _ = self.index.group_hits(&view.text, |pattern, span| {
+            let mut deliver = |pattern, span: Range<usize>, view: Option<&Projected<'_>>| {
                 if seen.contains(pattern) {
                     return ControlFlow::Continue(());
                 }
-                let range = view.original(span);
+                let range = match view {
+                    Some(v) => v.original(span),
+                    None => span,
+                };
                 let posting = &self.postings[pattern];
                 if let Some(word) = &posting.raw
                     && text[range.clone()] != **word
@@ -77,7 +76,31 @@ impl FoldedLiterals {
                 } else {
                     ControlFlow::Continue(())
                 }
-            });
+            };
+            // Prefix labels preserve source offsets. If an edit requires
+            // projection, keep postings already delivered on the prefix.
+            if let Some(index) = &self.normalized
+                && prefer_scalar_labels(text)
+                && !matches!(
+                    index.scan(&self.index, text, |id, span| deliver(id, span, None)),
+                    ControlFlow::Continue(Some(_))
+                )
+            {
+                return;
+            }
+            let view = if self.ascii_folded {
+                Projected::folded(text, &mut scratch.projection)
+            } else if text.len() >= 128
+                && !text.is_ascii()
+                && let Some(view) = Projected::aligned(text, None, &mut scratch.projection)
+            {
+                view
+            } else {
+                Transform::NORMALIZE.projected_with(text, &mut scratch.projection)
+            };
+            let _ = self
+                .index
+                .group_hits(&view.text, |id, span| deliver(id, span, Some(&view)));
             view.recycle(&mut scratch.projection);
         });
     }
@@ -199,13 +222,7 @@ impl Group {
             return None;
         }
         let index = self.normalized.as_ref()?;
-        // Preserve byte filters on ASCII runs and the existing block plan.
-        if text.len() >= crate::search::MIN_BLOCK_BYTES
-            || text.as_bytes()[..text.len().min(PREFIX_BYTES)].is_ascii()
-        {
-            return None;
-        }
-        Some(index)
+        prefer_scalar_labels(text).then_some(index)
     }
 
     // Retain the byte filter or parallel lanes for a compact alphabet

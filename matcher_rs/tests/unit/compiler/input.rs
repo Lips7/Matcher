@@ -2452,3 +2452,42 @@ fn scalar_first_proofs_keep_earlier_competitors_and_projected_ties() {
     Arc::get_mut(&mut group.dictionary).unwrap().normalized = None;
     assert_eq!(snapshot(&m), hits);
 }
+
+#[test]
+fn folded_postings_keep_raw_aliases_across_projection_replay() {
+    let mut m = Matcher::builder()
+        .add_literal(1, P::NONE, "Σ猫")
+        .add_literal(2, P::NORMALIZE, "Σ猫")
+        .add_literal(3, P::NONE, "σ猫")
+        .add_literal(4, P::NORMALIZE, "会社")
+        .add_literal(5, P::NONE, "会社")
+        .add_literal(6, P::NORMALIZE, "犬株")
+        .add_literal(7, P::NONE, "犬株")
+        .add_literal(8, P::NORMALIZE, "社猫")
+        .build()
+        .unwrap();
+    assert!(
+        m.compiled
+            .folded_literals("Σ猫")
+            .unwrap()
+            .normalized
+            .is_some()
+    );
+    let late = "Σ猫".repeat(40) + "犬㍿猫 σ猫 会社";
+    let docs = [
+        "Σ猫",
+        "σ猫Σ猫",
+        "犬㍿猫",
+        "σ猫犬㍿猫Σ猫",
+        "Σ猫犬㍿猫 σ猫 犬株 会社",
+        &late,
+    ];
+    let expected = docs.map(|s| checked_positions(&m, s));
+    assert_eq!(expected[0].iter().map(|m| m.id).collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(
+        expected[2].iter().map(|m| m.id).collect::<Vec<_>>(),
+        [4, 6, 8]
+    );
+    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(expected, docs.map(|s| checked_positions(&m, s)));
+}

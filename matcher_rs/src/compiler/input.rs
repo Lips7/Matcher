@@ -105,6 +105,7 @@ pub(super) struct InputViews {
 // Whole-result queries for independent words can retire each posting
 // separately. Several source spellings may have the same normalized key.
 pub(crate) struct FoldedLiterals {
+    pub normalized: Option<Box<crate::search::Normalized>>,
     pub index: crate::search::Index,
     pub ascii_folded: bool,
     pub postings: Box<[LiteralPosting]>,
@@ -162,7 +163,14 @@ impl FoldedLiterals {
         } else {
             (Index::build(&keys, false).ok()?, false)
         };
+        let normalized = if !ascii_folded && keys.iter().any(|key| !key.is_ascii()) {
+            crate::search::Normalized::shared(&index, true)
+                .or_else(|| crate::search::Normalized::build(&keys))
+        } else {
+            None
+        };
         Some(Box::new(Self {
+            normalized,
             index,
             ascii_folded,
             postings: rows.into_iter().map(|(_, posting)| posting).collect(),
