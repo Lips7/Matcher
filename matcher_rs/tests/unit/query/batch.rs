@@ -598,9 +598,8 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
     check_batch_proofs(&m, &rows);
 }
 
-#[test]
-fn normalized_batch_first_keeps_fallback_rows_and_alias_ties() {
-    let m = [
+fn aligned_matcher(transform: Transform, alternatives: bool) -> Matcher {
+    let builder = [
         "abcd", "bc", "ab", "day", "cat", "ear", "dog", "fee", "abc", "go", "tea", "口abc", "bar",
         "far", "key", "hello", "hill", "alpha", "zoo", "ice", "low", "cash", "beta", "sky", "plan",
         "rate", "hot", "time", "ago", "mark", "gear", "word",
@@ -608,11 +607,20 @@ fn normalized_batch_first_keeps_fallback_rows_and_alias_ties() {
     .into_iter()
     .enumerate()
     .fold(Matcher::builder(), |b, (i, k)| {
-        b.add_literal(i as u32 + 10, Transform::NORMALIZE, k)
+        b.add_literal(i as u32 + 10, transform, k)
     })
-    .add_literal(1, Transform::NORMALIZE, "AB")
-    .build()
-    .unwrap();
+    .add_literal(1, transform, if transform.is_empty() { "ab" } else { "AB" });
+    let builder = if alternatives {
+        builder.add_expression(2, transform, "bc|abcd")
+    } else {
+        builder
+    };
+    builder.build().unwrap()
+}
+
+#[test]
+fn normalized_batch_first_keeps_fallback_rows_and_alias_ties() {
+    let m = aligned_matcher(Transform::NORMALIZE, false);
     let late = format!("{}ABC", ".".repeat(384));
     let docs = [
         "ABCD",
@@ -635,4 +643,61 @@ fn normalized_batch_first_keeps_fallback_rows_and_alias_ties() {
         assert_eq!(result, rows.iter().map(|s| m.find(s)).collect::<Vec<_>>());
         assert_eq!(m.compiled.aligned_literal_first(&rows).is_some(), n >= 63);
     }
+}
+
+#[test]
+fn aligned_batches_replace_rows_and_deliver_each_alias_once() {
+    let dense = "abcd cat dog day fee tea ".repeat(12);
+    let late = format!("{}abcd", ".".repeat(crate::search::MIN_EVIDENCE_BYTES));
+    let samples = [
+        &dense[..],
+        "",
+        "abcd",
+        "口ABC",
+        "aBcDaBcD",
+        "ＡＢＣＤ",
+        "ﬀee",
+        &late,
+        "bc",
+        "ab",
+        "xyz",
+        "day",
+        "cat",
+        "ear",
+        "dog",
+        "fee",
+    ];
+    let docs: Vec<_> = samples.into_iter().cycle().take(137).collect();
+    let mut hits = Vec::new();
+    let mut ids = vec![vec![999]; 150];
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let m = aligned_matcher(transform, false);
+        let (group, _) = m.compiled.aligned_literals(&docs).unwrap();
+        assert!(group.single_posting_literals());
+        for rows in [
+            &docs[..],
+            &docs[1..66],
+            &docs[8..16],
+            &docs[2..136],
+            &docs[..0],
+        ] {
+            m.batch_find_all_into(rows, &mut hits);
+            m.batch_match_ids_into(rows, &mut ids);
+            assert_eq!((hits.len(), ids.len()), (rows.len(), rows.len()));
+            for (i, &doc) in rows.iter().enumerate() {
+                let mut expected = m.find_all(doc);
+                expected.sort_unstable_by_key(|h| h.id);
+                hits[i].sort_unstable_by_key(|h| h.id);
+                ids[i].sort_unstable();
+                assert_eq!(hits[i], expected, "{doc}");
+                assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
+            }
+        }
+    }
+
+    // The earlier end of bc must not hide the earlier start of abcd.
+    let m = aligned_matcher(Transform::NORMALIZE, true);
+    let (group, _) = m.compiled.aligned_literals(&docs).unwrap();
+    assert!(!group.single_posting_literals());
+    check_batch_proofs(&m, &docs);
 }

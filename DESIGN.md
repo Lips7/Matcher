@@ -674,6 +674,10 @@ and retains the same transition table. A single general literal group
 can also use this scan with eight short rows when its dictionary accepts
 raw bytes or folds ASCII case. Rows needing further normalization and
 long rows use individual searches and keep their original output slots.
+When every rule has one spelling, the same aligned rows can interleave
+complete ID and position scans. Deduplicate by pattern in each lane,
+then emit every subscriber on the first occurrence. Reset the lane's
+set at the first hit of a new document.
 
 Batches with at least eight nonempty short documents can also interleave
 a self-contained expression DFA. When offsets and boundaries match the

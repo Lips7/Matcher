@@ -68,10 +68,33 @@ fn eligible<'a, const SHORT_ROWS: usize>(
     Some((rules, batch, vector))
 }
 
+// Preserve row numbers for ragged batches. Finish projected rows before
+// the DFA borrows any scratch space that the fallback can also use.
+fn aligned_tiles<'t, T>(
+    group: &Group,
+    texts: &[&'t str],
+    output: &mut [T],
+    fallback: impl Fn(&'t str, &mut T),
+    scan: impl Fn(&[&'t str], &mut [T]),
+) {
+    const TILE: usize = 64;
+    for (rows, slots) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
+        let mut active = [""; TILE];
+        for (i, &text) in rows.iter().enumerate() {
+            if text.len() < MIN_EVIDENCE_BYTES
+                && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
+            {
+                active[i] = text;
+            } else {
+                fallback(text, &mut slots[i]);
+            }
+        }
+        scan(&active[..rows.len()], slots);
+    }
+}
+
 impl Compiled {
-    // With one literal view the DFA can settle the earliest source span.
-    // Multiple subscribers of the same pattern tie on both endpoints.
-    fn aligned_literal_first(&self, texts: &[&str]) -> Option<Vec<Option<Match>>> {
+    fn aligned_literals(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
         if texts.len() < MIN_BATCH || !self.literal_queries() {
             return None;
         }
@@ -88,30 +111,30 @@ impl Compiled {
             .iter()
             .filter(|text| (1..MIN_EVIDENCE_BYTES).contains(&text.len()))
             .nth(MIN_BATCH - 1)?;
+        Some((group, batch))
+    }
+
+    // With one literal view the DFA can settle the earliest source span.
+    // Multiple subscribers of the same pattern tie on both endpoints.
+    fn aligned_literal_first(&self, texts: &[&str]) -> Option<Vec<Option<Match>>> {
+        let (group, batch) = self.aligned_literals(texts)?;
         let rules = self.general_rules();
         let mut output = vec![None; texts.len()];
-        const TILE: usize = 64;
-        for (rows, slots) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
-            let mut active = [""; TILE];
-            for (i, &text) in rows.iter().enumerate() {
-                // Preserve the original row number. A projected row has
-                // its own fallback and cannot be revisited by the DFA.
-                if text.len() < MIN_EVIDENCE_BYTES
-                    && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
-                {
-                    active[i] = text;
-                } else {
-                    slots[i] = self.find(text);
-                }
-            }
-            batch.earliest(&active[..rows.len()], |i, hit| {
-                slots[i] = Some(Match {
-                    id: rules[group.first_subscriber(hit.pattern).0].id(),
-                    start: hit.start,
-                    end: hit.end,
+        aligned_tiles(
+            group,
+            texts,
+            &mut output,
+            |text, slot| *slot = self.find(text),
+            |active, slots| {
+                batch.earliest(active, |i, hit| {
+                    slots[i] = Some(Match {
+                        id: rules[group.first_subscriber(hit.pattern).0].id(),
+                        start: hit.start,
+                        end: hit.end,
+                    });
                 });
-            });
-        }
+            },
+        );
         Some(output)
     }
 
@@ -338,6 +361,30 @@ pub(crate) fn collect<'t, T, const POS: bool>(
 ) {
     output.resize_with(texts.len(), Vec::new);
     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
+        // A rule with competing alternatives may need a later end
+        // to get an earlier start. A single spelling settles at its
+        // first end, including every alias of the same pattern.
+        if let Some((group, batch)) = compiled.aligned_literals(texts)
+            && group.single_posting_literals()
+        {
+            let rules = compiled.general_rules();
+            for row in &mut *output {
+                row.clear();
+            }
+            return aligned_tiles(group, texts, output, fallback, |active, slots| {
+                collect_patterns(
+                    active,
+                    &batch,
+                    slots,
+                    rules.len(),
+                    |row, pattern, start, end| {
+                        for id in group.pattern_rules(pattern) {
+                            row.push(result(rules[id.0].id(), start, end));
+                        }
+                    },
+                );
+            });
+        }
         // Small masks can settle IDs on an early prefix. Shared
         // counted or guarded IDs still need the ordinary route checks.
         if let Some(plan) = compiled.proof_rows(texts)
@@ -368,13 +415,32 @@ pub(crate) fn collect<'t, T, const POS: bool>(
             slot.clear();
         }
     }
-    // The single-row fallback can borrow this scratch too. Finish it
-    // before reusing the thread's bitmaps for the interleaved rows.
+    collect_patterns(
+        texts,
+        &batch,
+        output,
+        rules.len(),
+        |row, pattern, start, end| {
+            row.push(result(rules.id(pattern), start, end));
+        },
+    );
+}
+
+// Every pattern emits one or more distinct rules. An empty row marks
+// the first delivery after a lane refill, even when a prior row promoted
+// its inline set to a bitmap.
+fn collect_patterns<T>(
+    texts: &[&str],
+    batch: &BatchDfa<'_>,
+    output: &mut [Vec<T>],
+    rule_count: usize,
+    emit: impl Fn(&mut Vec<T>, usize, usize, usize),
+) {
     LITERAL_BITS.with_borrow_mut(|bits| {
         let mut seen = bits
             .rules
             .each_mut()
-            .map(|bits| Seen::new(rules.len(), bits));
+            .map(|bits| Seen::new(rule_count, bits));
         batch.visit(texts, |lane, id, pattern, start, end| {
             let row = &mut output[id];
             if row.is_empty() {
@@ -382,8 +448,8 @@ pub(crate) fn collect<'t, T, const POS: bool>(
             } else if !seen[lane].insert(pattern) {
                 return BatchAction::SkipSuffixes;
             }
-            row.push(result(rules.id(pattern), start, end));
-            if row.len() == rules.len() {
+            emit(row, pattern, start, end);
+            if row.len() == rule_count {
                 BatchAction::Retire
             } else {
                 BatchAction::Continue
