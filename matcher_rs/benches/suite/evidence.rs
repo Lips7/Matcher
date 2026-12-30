@@ -11,6 +11,8 @@ const PROSE: &str = "the and he you in of on not with she who have as his this b
 
 fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     let compact = shape == "compact-direct";
+    let raw = shape.starts_with("raw-only-");
+    let shape = shape.strip_prefix("raw-only-").unwrap_or(shape);
     let normalized = shape.starts_with("normalized-");
     let shape = shape.strip_prefix("normalized-").unwrap_or(shape);
     let words: Vec<_> = words.split_whitespace().collect();
@@ -34,7 +36,7 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
             let c = words[(i + 13 + turn) % words.len()];
             let transform = if compact && i % 2 == 0 {
                 Transform::NORMALIZE | Transform::DELETE
-            } else if !normalized && i % 2 == 0 {
+            } else if raw || (!normalized && i % 2 == 0) {
                 Transform::NONE
             } else {
                 Transform::NORMALIZE
@@ -117,6 +119,14 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "compact-direct",
             "normalized-direct",
             "normalized-links",
+            "normalized-one-triple",
+            "normalized-all-range",
+            "normalized-bounded",
+            "normalized-one-guard",
+            "raw-only-one-triple",
+            "raw-only-all-range",
+            "raw-only-bounded",
+            "raw-only-one-guard",
             "normalized-mostly",
         ]
         .into_iter()
