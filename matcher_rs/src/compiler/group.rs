@@ -88,7 +88,15 @@ impl Group {
         let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
         let scoped = joint && pipeline == Transform::NORMALIZE && crate::views::NORMALIZE_NONEMPTY;
         let mut masks = if local && (direct || general || scoped) {
-            RuleMasks::build(&rules, rule_meta, &segments, &by_literal, distinct, direct)
+            RuleMasks::build(
+                &rules,
+                rule_meta,
+                &segments,
+                &by_literal,
+                distinct,
+                direct,
+                scoped,
+            )
         } else {
             None
         };
@@ -125,7 +133,6 @@ impl Group {
                 layout.merge(chunk, &mut segments, &rules, rule_meta, parsed);
                 // A condition's first alternative sorts before its others.
                 // Its owner and fact are therefore known for every posting.
-                let first_direct = chunk[0].1.direct();
                 let mut iter = chunk.iter().filter_map(|&(_, sub)| {
                     let segment = &segments[sub.target()];
                     (!segment.duplicate).then(|| Evidence {
@@ -133,7 +140,7 @@ impl Group {
                         threshold: segment.threshold,
                         negative: segment.negative,
                         guard: sub.guard(),
-                        first_direct,
+                        direct_owner: sub.direct(),
                         scope: match rule_meta[rules[segment.local_rule.0]].transform {
                             Transform::NONE => super::Scope::Raw,
                             p if p.contains(Transform::DELETE) => super::Scope::Compact,
@@ -143,7 +150,13 @@ impl Group {
                 });
                 let first = iter.next().expect("every pattern has a fact owner");
                 let targets = if let Some(second) = iter.next() {
-                    Items::Many([first, second].into_iter().chain(iter).collect())
+                    let mut targets: Box<[_]> = [first, second].into_iter().chain(iter).collect();
+                    // Only the joined scanner can change delivery order.
+                    // Standalone groups preserve rule order for positional ties.
+                    if joint {
+                        targets.sort_by_key(|target| !target.direct_owner);
+                    }
+                    Items::Many(targets)
                 } else {
                     Items::One(first)
                 };

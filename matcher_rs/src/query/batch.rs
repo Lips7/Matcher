@@ -402,16 +402,7 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                     // Lanes refill independently. Keep the proof with the row
                     // and consume every suffix, including later exact aliases.
                     let mut proofs = [scan.begin(); TILE];
-                    batch.visit(active, |_, row, pattern, start, end| {
-                        if scan
-                            .record(&mut proofs[row], active[row], pattern, start..end)
-                            .is_break()
-                        {
-                            BatchAction::Retire
-                        } else {
-                            BatchAction::Continue
-                        }
-                    });
+                    scan.visit(&batch, active, &mut proofs);
                     for ((proof, slot), text) in proofs.iter().zip(slots).zip(active) {
                         // Empty placeholders have already gone through fallback.
                         if !text.is_empty() {

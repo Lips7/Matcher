@@ -669,9 +669,15 @@ existing source-range scanner. It retains prefix evidence and resumes
 with overlap at the first edit requiring projection. Keep the local anchor
 plan when present because it can omit the shared target table.
 
+For a source witness, the joined dictionary tries sufficient conditions
+first. After checking the spelling and guard, a direct owner can return
+its first subscribing rule immediately. Fact merging fixes ownership
+before this ordering step. A later direct subscriber sharing an earlier
+compound owner's condition still goes through normal rule evaluation.
+
 For complete IDs, a joined raw and normalized dictionary can also use
-four masks for up to 64 rules with at most three positive conditions and
-no counts or boundary guards. Each bit belongs to a single rule and scope.
+four masks for up to 64 rules with at most three positive occurrences and
+no boundary guards. Each bit belongs to a single rule and scope.
 Store one extra word identifying the raw rules. When folding ASCII case,
 a spelling mismatch removes the raw bits from all four contributions,
 including the veto lane. A later exact occurrence can still supply them.
@@ -682,7 +688,16 @@ to ordinary joined evidence. Cache complete deliveries for the first 64
 pattern ordinals in a separate word. A folded hit that fails a raw check
 does not set its bit. Larger ordinals always update the masks.
 
-A folded mask needs each scope's contribution only once. On full DFA
+A positive term requiring two occurrences can take the first two
+lanes, leaving the third for a separate condition. One word marks
+these rules. Advance the second lane from the previous first lane
+before recording the current occurrence. This counts overlapping
+matches and suffix alternatives independently. Only retire a spelling
+after delivering every required occurrence in both scopes. Counted
+vetoes, larger counts and multiple counted conditions in one rule use
+ordinary evidence. See [the measurements](scripts/perf/counts.md).
+
+A presence-only folded mask needs each scope's contribution only once. On full DFA
 blocks without a start filter, deliver an ordered window at the beginning
 and, if busy, at the end. These are actual proof updates. When each
 384-byte window supplies at least 24 outputs, deliver the middle directly

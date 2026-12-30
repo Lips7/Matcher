@@ -312,8 +312,8 @@ fn tagged_ids_retry_on_relevant_scalar_changes() {
 }
 
 #[test]
-fn tagged_ids_exclude_counts_and_guards() {
-    for rule in [r"\bPIN\b~stop", "PIN{2,}~stop"] {
+fn tagged_ids_exclude_higher_counts_and_guards() {
+    for rule in [r"\bPIN\b~stop", "PIN{3,}~stop"] {
         let m = Matcher::builder()
             .add_expression(1, Transform::NONE, rule)
             .add_expression(2, Transform::NORMALIZE, "card&pin~deny")
@@ -545,7 +545,9 @@ fn scalar_witness_keeps_counts_and_late_vetoes_across_window_sizes() {
         .unwrap();
     let group = m.compiled.combined_index().unwrap();
     assert!(group.normalized.is_some() && group.raw_words.is_empty());
-    assert!(group.tagged_ids("猫").is_none());
+    assert_eq!(group.tagged_ids("猫"), Some(0));
+    assert_eq!(group.tagged_ids("猫会社猫"), Some(2));
+    assert_eq!(group.tagged_ids("猫会社猫雪"), Some(0));
     for size in [24, 127, 128, 255, 256, 257, 383, 384, 385, 4095, 4096, 4097] {
         for (head, tail, expected) in [
             ("猫㍿", "猫", Some(2)),
@@ -625,4 +627,149 @@ fn tagged_source_proof_respects_normalized_vetoes_and_ascii_barriers() {
         .build()
         .unwrap();
     assert_eq!(mixed.match_ids(&format!("{}Ａ猫", " ".repeat(4096))), [1]);
+}
+
+#[test]
+fn counted_masks_use_distinct_scoped_occurrences_in_each_row() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "aa{2,}~x")
+        .add_expression(2, Transform::NORMALIZE, "aa{2,}~y")
+        .add_expression(3, Transform::NONE, "PIN{2,}&aa~stop")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    let mut rows = Vec::new();
+    let mut expected = Vec::new();
+    for pad in [0, 127, 254, 381, 382, 383, 384, 4094, 4095, 4096] {
+        for (tail, want) in [
+            ("aa", &[][..]),
+            ("aaa", &[1, 2]),
+            ("Aaa", &[2]),
+            ("AAaa", &[2]),
+            ("aa AA aa y", &[1]),
+            ("aaa x", &[2]),
+            ("aa pin PIN", &[]),
+            ("aa PIN PIN", &[3]),
+            ("aa PIN PIN stop", &[]),
+        ] {
+            let text = format!("{}{tail}", " ".repeat(pad));
+            assert_eq!(
+                group.tagged_ids(&text),
+                Some(want.iter().fold(0, |bits, id| bits | (1 << (id - 1)))),
+                "pad={pad} {tail}"
+            );
+            let mut ids = m.match_ids(&text);
+            ids.sort_unstable();
+            assert_eq!(ids, want);
+            rows.push(text);
+            expected.push(want);
+        }
+    }
+    let docs = rows.iter().map(String::as_str).collect::<Vec<_>>();
+    let mut ids = m.batch_match_ids(&docs);
+    for row in &mut ids {
+        row.sort_unstable();
+    }
+    assert_eq!(ids, expected);
+    assert_eq!(group.tagged_ids("ａａａ"), None);
+    assert_eq!(m.match_ids("ａａａ"), [2]);
+}
+
+#[test]
+fn direct_source_witness_respects_the_owner_scope() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NORMALIZE, "card&missing")
+        .add_expression(2, Transform::NONE, "card")
+        .add_expression(3, Transform::NONE, "PIN~stop")
+        .build()
+        .unwrap();
+    assert_eq!(m.find_any("CARD"), None);
+    assert_eq!(m.find_any("card"), Some(2));
+    assert_eq!(m.find_any("CARD missing"), Some(1));
+}
+
+#[test]
+fn counted_alternatives_keep_suffixes_and_deduplicate_folded_keys() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "a|ba{2,}&ba~x")
+        .add_expression(2, Transform::NORMALIZE, "A|a{2,}~y")
+        .build()
+        .unwrap();
+    let group = m.compiled.joint_fold().unwrap();
+    for (text, bits) in [
+        ("a", 0),
+        ("ba", 1),
+        ("bax", 0),
+        ("baA", 3),
+        ("AA", 2),
+        ("baAy", 1),
+    ] {
+        let expected = m
+            .find_all(text)
+            .iter()
+            .fold(0, |bits, hit| bits | (1 << (hit.id - 1)));
+        assert_eq!(expected, bits, "{text}");
+        assert_eq!(group.tagged_ids(text), Some(bits), "{text}");
+    }
+}
+
+#[test]
+fn shared_condition_keeps_the_first_nominees_veto() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "card~stop")
+        .add_expression(2, Transform::NONE, "card")
+        .add_expression(3, Transform::NORMALIZE, "card&missing")
+        .add_expression(4, Transform::NONE, "PIN~x")
+        .build()
+        .unwrap();
+    assert_eq!(m.find_any("card stop"), Some(2));
+    assert_eq!(m.match_ids("card stop"), [2]);
+}
+
+#[test]
+fn scalar_masks_count_each_end_once_even_at_window_cuts() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "猫猫{2,}~雨")
+        .add_expression(2, Transform::NORMALIZE, "猫猫{2,}&犬~雪")
+        .build()
+        .unwrap();
+    let group = m
+        .compiled
+        .joint_fold()
+        .or_else(|| m.compiled.combined_index())
+        .unwrap();
+    for pad in [
+        0, 122, 252, 378, 379, 380, 381, 382, 383, 384, 4090, 4095, 4096,
+    ] {
+        for (tail, want) in [
+            ("猫猫犬", 0),
+            ("猫猫猫", 1),
+            ("猫猫猫犬", 3),
+            ("猫猫猫犬雨", 2),
+            ("猫猫猫犬雪雨", 0),
+        ] {
+            let text = format!("{}{tail}", " ".repeat(pad));
+            assert_eq!(group.tagged_ids(&text), Some(want), "{pad} {tail}");
+        }
+    }
+    assert_eq!(m.match_ids("猫猫猫犬㍿雪"), [1]);
+}
+
+#[test]
+fn counted_masks_do_not_replay_a_dense_block_seam() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "aa{2,}~x")
+        .add_expression(2, Transform::NORMALIZE, "aa{2,}~y")
+        .build()
+        .unwrap();
+    let group = m
+        .compiled
+        .joint_fold()
+        .or_else(|| m.compiled.combined_index())
+        .unwrap();
+    assert!(!group.ascii_folded);
+    for (middle, bits) in [("aa", 0), ("aaa", 1)] {
+        let text = format!("y{}{middle}{}", ".".repeat(8190), "y".repeat(8192));
+        assert_eq!(group.tagged_ids(&text), Some(bits));
+    }
 }

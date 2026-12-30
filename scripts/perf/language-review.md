@@ -360,3 +360,29 @@ holds on Chinese inputs alone, even if build cost has zero weight.
 
 See [the scalar witness follow-up](scan-delivery.md#scalar-witnesses-after-7feeb267)
 for a case where reconsidering a separate early witness plan did pay off.
+
+## Distinguishing rejected variants from shipped mechanisms
+
+Three more archive leads mention losses on secondary languages. Each
+has a production successor. Check ancestry with
+`git merge-base --is-ancestor <commit> 1aebe86a`.
+
+- `archive/matcher-horizon:validation/critical/REVIEW.md` reports slower
+  French and German witnesses under S1. The decision to count targets
+  after fact sharing shipped in 3b78ea2e. The corrected non-ASCII key
+  check for folded scans followed in 102a6ccf. Do not reapply the
+  earlier S2 patch. Its German failure involved missing matches.
+- `archive/matcher-ongoing-06:validation/analysis/miss-holdout.md`
+  separates Guard6 from Stack6. On the exposed Boolean calls the former
+  increased single / batch CPU 6.25 / 5.24%, concentrated on two-byte
+  dictionaries. Stack6 reduced it 7.81 / 8.07%. The root reset on
+  absent labels shipped in 9b9fdadf.
+- `archive/matcher-ongoing-08:validation/analysis/edge-review.md`
+  identifies two low-frequency Arabic and Hebrew dictionaries with
+  higher geometric CPU and lower cost-weighted CPU. The shared
+  boundary table shipped in 2b1cf62e. Its guard checks remain necessary
+  even when a query can settle on the first eligible occurrence.
+
+The [counted mask experiments](counts.md) revisit delivery after fact
+sharing. Evaluate multiplicity and raw spelling separately from the
+number of languages in a panel.

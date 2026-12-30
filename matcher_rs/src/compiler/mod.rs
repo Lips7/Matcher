@@ -148,7 +148,7 @@ pub(crate) struct Evidence {
     pub threshold: u32,
     pub negative: bool,
     pub guard: Guard,
-    first_direct: bool,
+    direct_owner: bool,
     pub scope: Scope,
 }
 

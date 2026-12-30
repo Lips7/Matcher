@@ -386,6 +386,9 @@ impl Compiled {
                 {
                     continue;
                 }
+                if let Some(id) = target.direct_hit(&self.facts) {
+                    return ControlFlow::Break(id.0);
+                }
                 if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
                     scratch.ids.notify(self, target.fact, true)?;
                 }

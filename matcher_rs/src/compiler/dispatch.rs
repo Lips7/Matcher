@@ -57,10 +57,7 @@ impl Group {
         facts: &super::facts::Facts,
         pattern: usize,
     ) -> Option<RuleIndex> {
-        let first = &self.targets[pattern][0];
-        first
-            .first_direct
-            .then(|| RuleIndex(facts.nominees(first.fact).next().unwrap()))
+        self.targets[pattern][0].direct_hit(facts)
     }
 
     pub(crate) fn guarded_single_literal(&self) -> Option<&[Guard]> {
@@ -129,5 +126,13 @@ impl Group {
         self.index.occurrences(text, |pattern, span| {
             self.dispatch(text, pattern, &span, |target| record(target, &span))
         })
+    }
+}
+
+impl super::Evidence {
+    #[inline]
+    pub(crate) fn direct_hit(&self, facts: &super::facts::Facts) -> Option<RuleIndex> {
+        self.direct_owner
+            .then(|| RuleIndex(facts.nominees(self.fact).next().unwrap()))
     }
 }
