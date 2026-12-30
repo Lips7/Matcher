@@ -1,0 +1,15 @@
+up novel-hold-b +10.35% +67.50% external/sv-medium-case512/batch_is_match
+up novel-hold-b +9.03% +116.23% external/it-short-case512/batch_match_ids
+
+novel-hold-b                     fix APIs      CPU     wall  low high
+batch                             63  252   +1.69%   +7.50%    0    2
+batch batch_find                  63   63   +1.67%   +5.80%    0    0
+batch batch_find_all              63   63   +2.73%   +8.87%    0    0
+batch batch_is_match              63   63   +1.31%   +6.79%    0    1
+batch batch_match_ids             63   63   +1.07%   +8.56%    0    1
+batch family case128              21   84   +1.76%   +6.85%    0    0
+batch family case24               21   84   +0.73%   +9.07%    0    0
+batch family case512              21   84   +2.60%   +6.59%    0    2
+batch length long                 21   84   +2.27%  +11.00%    0    0
+batch length medium               21   84   +1.73%   +5.17%    0    1
+batch length short                21   84   +1.08%   +6.41%    0    1

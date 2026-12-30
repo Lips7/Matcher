@@ -1,0 +1,11 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker full13
+label-held-ar       single  18   72  -5.13% -12.43% -14.25% -26.58% -10.60% -18.61%   4   0 21.8% external/label-held-ar-long-common-r512
+label-held-ar       batch   18   72  -5.63% -13.97% -12.99% -27.85% -10.24% -21.61%   4   0 26.2% external/label-held-ar-long-common-r512
+label-held-hi       single  18   72  -4.50% -15.72% -13.65% -33.30% -14.23% -34.78%   4   0 23.4% external/label-held-hi-long-common-r512
+label-held-hi       batch   18   72  -5.06%  -6.41% -12.24% -15.33% -12.68% -15.75%   4   0 25.7% external/label-held-hi-long-common-r512
+Worker lean15
+label-held-ar       single  18   72  -4.06% -10.05%  -6.45% -16.62%  -5.28% -13.42%   4   0 25.7% external/label-held-ar-long-common-r512
+label-held-ar       batch   18   72  -2.97%  -2.04%  -5.88%  -8.24%  -4.41%  -5.37%   2   0 27.2% external/label-held-ar-long-common-r512
+label-held-hi       single  18   72  -4.73% -13.15%  -9.43% -27.32%  -9.72% -28.10%   3   0 23.5% external/label-held-hi-long-common-r512
+label-held-hi       batch   18   72  -3.75%  -4.39%  -7.54%  +2.84%  -7.81%  +3.33%   2   0 23.1% external/label-held-hi-long-common-r512

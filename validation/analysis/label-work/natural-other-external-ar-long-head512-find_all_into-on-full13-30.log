@@ -1,0 +1,33 @@
+==3318430== Callgrind, a call-graph generating cache profiler
+==3318430== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==3318430== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==3318430== Command: /workspace/scratch/batchlab/profile-on-full13 external/ar-long-head512 find_all_into --paired
+==3318430== 
+--3318430-- warning: L3 cache found, using its data for the LL simulation.
+--3318430-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--3318430-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==3318430== For interactive control, run 'callgrind_control -h'.
+==3318430== 
+==3318430== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==3318430== Collected : 141104634 38012855 12776487 15696 1341215 116358 4148 9936 9409 26781024 1781017 27523 681
+==3318430== 
+==3318430== I   refs:      141,104,634
+==3318430== I1  misses:         15,696
+==3318430== LLi misses:          4,148
+==3318430== I1  miss rate:        0.01%
+==3318430== LLi miss rate:        0.00%
+==3318430== 
+==3318430== D   refs:       50,789,342  (38,012,855 rd + 12,776,487 wr)
+==3318430== D1  misses:      1,457,573  ( 1,341,215 rd +    116,358 wr)
+==3318430== LLd misses:         19,345  (     9,936 rd +      9,409 wr)
+==3318430== D1  miss rate:         2.9% (       3.5%   +        0.9%  )
+==3318430== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==3318430== 
+==3318430== LL refs:         1,473,269  ( 1,356,911 rd +    116,358 wr)
+==3318430== LL misses:          23,493  (    14,084 rd +      9,409 wr)
+==3318430== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==3318430== 
+==3318430== Branches:       26,808,547  (26,781,024 cond +     27,523 ind)
+==3318430== Mispredicts:     1,781,698  ( 1,781,017 cond +        681 ind)
+==3318430== Mispred rate:          6.6% (       6.7%     +        2.5%   )
+totals: 141104634 38012855 12776487 15696 1341215 116358 4148 9936 9409 26781024 1781017 27523 681

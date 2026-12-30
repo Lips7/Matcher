@@ -1,0 +1,33 @@
+==3348273== Callgrind, a call-graph generating cache profiler
+==3348273== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==3348273== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==3348273== Command: /workspace/scratch/batchlab/profile-on-views11 external/he-long-head512 find_all_into --paired
+==3348273== 
+--3348273-- warning: L3 cache found, using its data for the LL simulation.
+--3348273-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--3348273-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==3348273== For interactive control, run 'callgrind_control -h'.
+==3348273== 
+==3348273== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==3348273== Collected : 106347215 27058874 9692107 14028 1030509 100327 4174 8578 9012 18587498 1222410 27866 723
+==3348273== 
+==3348273== I   refs:      106,347,215
+==3348273== I1  misses:         14,028
+==3348273== LLi misses:          4,174
+==3348273== I1  miss rate:        0.01%
+==3348273== LLi miss rate:        0.00%
+==3348273== 
+==3348273== D   refs:       36,750,981  (27,058,874 rd + 9,692,107 wr)
+==3348273== D1  misses:      1,130,836  ( 1,030,509 rd +   100,327 wr)
+==3348273== LLd misses:         17,590  (     8,578 rd +     9,012 wr)
+==3348273== D1  miss rate:         3.1% (       3.8%   +       1.0%  )
+==3348273== LLd miss rate:         0.0% (       0.0%   +       0.1%  )
+==3348273== 
+==3348273== LL refs:         1,144,864  ( 1,044,537 rd +   100,327 wr)
+==3348273== LL misses:          21,764  (    12,752 rd +     9,012 wr)
+==3348273== LL miss rate:          0.0% (       0.0%   +       0.1%  )
+==3348273== 
+==3348273== Branches:       18,615,364  (18,587,498 cond +    27,866 ind)
+==3348273== Mispredicts:     1,223,133  ( 1,222,410 cond +       723 ind)
+==3348273== Mispred rate:          6.6% (       6.6%     +       2.6%   )
+totals: 106347215 27058874 9692107 14028 1030509 100327 4174 8578 9012 18587498 1222410 27866 723

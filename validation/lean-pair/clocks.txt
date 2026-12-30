@@ -1,0 +1,5 @@
+comparison left-p50 left-p90 right-p50 right-p90 disagreement-p90
+natural-other-aa 3.3877 6.8036 3.5823 6.6897 1.6339
+natural-other-batch-aa 3.1732 5.8653 3.1171 5.8310 1.5296
+natural-other-batch-lean15 2.1855 3.7472 2.1148 3.7887 1.5643
+natural-other-lean15 2.5311 4.1128 2.6249 4.2493 1.6012

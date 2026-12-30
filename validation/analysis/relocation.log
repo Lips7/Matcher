@@ -1,0 +1,64 @@
+counted done
+held-labels done
+lean-pair done
+counted verified
+lean-pair verified
+held-labels verified
+Verified sources of 4 timing workers
+counted verified
+lean-pair verified
+held-labels verified
+subscribers verified
+heads verified
+Verified sources of 7 timing workers
+Reproduced lean-pair/audits.txt
+Reproduced lean-pair/comparisons.txt
+Reproduced lean-pair/clocks.txt
+Reproduced lean-pair/label-costs.txt
+Reproduced held-labels/audits.txt
+Reproduced held-labels/comparisons.txt
+Reproduced held-labels/clocks.txt
+Reproduced held-labels/validated.txt
+Reproduced counted/compare.txt
+Reproduced subscribers/audits.txt
+Reproduced subscribers/comparisons.txt
+Reproduced subscribers/clocks.txt
+Reproduced subscribers/strata.txt
+Reproduced subscribers/balanced.txt
+Reproduced subscribers/proof.txt
+Reproduced costs/subscribers.txt
+Reproduced heads/audits.txt
+Reproduced heads/comparisons.txt
+Reproduced heads/clocks.txt
+Reproduced heads/strata.txt
+Reproduced heads/balanced.txt
+Reproduced heads/proof.txt
+Reproduced costs/heads.txt
+Reproduced analysis/label-work/totals.txt
+Traceback (most recent call last):
+  File "/workspace/scratch/ongoing/fifteenth/package/validation/pair-gap/report.py", line 168, in <module>
+    report(parser.parse_args().out)
+  File "/workspace/scratch/ongoing/fifteenth/package/validation/pair-gap/report.py", line 143, in report
+    cfg = settings(out)
+          ^^^^^^^^^^^^^
+  File "/workspace/scratch/ongoing/fifteenth/package/validation/pair-gap/kit.py", line 48, in settings
+    need(cfg == config(*(cfg[k] for k in ("cpus", "scope", "apis", "pairs", "blocks", "ms"))), "config mismatch")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ongoing/fifteenth/package/validation/pair-gap/kit.py", line 37, in config
+    worker_sha=inputs(False), kit_sha=sha(HERE / "SHA256SUMS"))
+               ^^^^^^^^^^^^^
+  File "/workspace/scratch/ongoing/fifteenth/package/validation/pair-gap/kit.py", line 29, in inputs
+    return {k: pins[v] for k, v in BIN.items()}
+               ~~~~^^^
+KeyError: PosixPath('/workspace/scratch/ongoing/fifteenth/batchlab/profile-on-views11')
+183 native tables verified
+Traceback (most recent call last):
+  File "/workspace/scratch/ongoing/fifteenth/package/validation/verify.py", line 47, in <module>
+    data=check_output([sys.executable,'-B',folder/'report.py','--out',out],cwd=folder)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3', '-B', PosixPath('/workspace/scratch/ongoing/fifteenth/package/validation/pair-gap/report.py'), '--out', PosixPath('/tmp/tmp0qqg9j97/full')]' returned non-zero exit status 1.

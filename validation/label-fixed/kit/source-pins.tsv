@@ -1,0 +1,8 @@
+kind	id	local_path	upstream_url	sha256	bytes
+ud-train	ar-train	/workspace/scratch/rethink/third/inputs/ar_padt-ud-train.conllu	https://raw.githubusercontent.com/UniversalDependencies/UD_Arabic-PADT/r2.16/ar_padt-ud-train.conllu	33e70c67550f9eb1979303f62bc8cd1f33ff1c48e09e97d87a4a42015e49f982	40662070
+ud-test	ar-test	/workspace/scratch/rethink/third/inputs/ar_padt-ud-test.conllu	https://raw.githubusercontent.com/UniversalDependencies/UD_Arabic-PADT/r2.16/ar_padt-ud-test.conllu	5d898a41a309d677a87c3092f4c160e85c048a723095a395884d9b8a8aef8548	5158527
+ud-train	hi-train	/workspace/scratch/rethink/third/inputs/hi_hdtb-ud-train.conllu	https://raw.githubusercontent.com/UniversalDependencies/UD_Hindi-HDTB/r2.16/hi_hdtb-ud-train.conllu	532b682d47cdeb460bb665f1c66b2405d659153ab2f298c429f06ed45c016386	48406541
+ud-test	hi-test	/workspace/scratch/rethink/third/inputs/hi_hdtb-ud-test.conllu	https://raw.githubusercontent.com/UniversalDependencies/UD_Hindi-HDTB/r2.16/hi_hdtb-ud-test.conllu	ad5c21d8774847a3a0f5f4c1b85313222f8e5dda8874d6fde6880f9f46b02975	6079732
+ud-train	he-train	/workspace/scratch/rethink/third/inputs/he_htb-ud-train.conllu	https://raw.githubusercontent.com/UniversalDependencies/UD_Hebrew-HTB/r2.16/he_htb-ud-train.conllu	848593ee328e451617a9b478a3c75477dcd78a900ce37131e817a646ad8f26d1	10163735
+ud-test	he-test	/workspace/scratch/rethink/third/inputs/he_htb-ud-test.conllu	https://raw.githubusercontent.com/UniversalDependencies/UD_Hebrew-HTB/r2.16/he_htb-ud-test.conllu	9470b0e42bf04f005a7f5c5c32abd8ce87a1bb81ae977f6f3c9c17ae224c578c	914621
+normalization-map	NORMALIZE	/workspace/Matcher/matcher_rs/process_map/NORMALIZE.txt	local Matcher map	213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3	52162

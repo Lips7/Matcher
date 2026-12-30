@@ -1,0 +1,7 @@
+bytes_cap 32 65535 2097120
+bytes_cap 40 52428 2097120
+aliases slots heads words docs reports 11 9 9 1365 6097
+suffix_depth slots reports 32 32 528
+suffix_depth slots reports 64 64 2080
+suffix_depth slots reports 128 128 8256
+suffix_depth slots reports 256 256 32896

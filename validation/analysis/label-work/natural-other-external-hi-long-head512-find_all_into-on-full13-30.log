@@ -1,0 +1,33 @@
+==3398711== Callgrind, a call-graph generating cache profiler
+==3398711== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==3398711== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==3398711== Command: /workspace/scratch/batchlab/profile-on-full13 external/hi-long-head512 find_all_into --paired
+==3398711== 
+--3398711-- warning: L3 cache found, using its data for the LL simulation.
+--3398711-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--3398711-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==3398711== For interactive control, run 'callgrind_control -h'.
+==3398711== 
+==3398711== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==3398711== Collected : 111543593 30380996 10453023 15125 1084463 111539 4139 10785 9637 20803433 1286502 27173 686
+==3398711== 
+==3398711== I   refs:      111,543,593
+==3398711== I1  misses:         15,125
+==3398711== LLi misses:          4,139
+==3398711== I1  miss rate:        0.01%
+==3398711== LLi miss rate:        0.00%
+==3398711== 
+==3398711== D   refs:       40,834,019  (30,380,996 rd + 10,453,023 wr)
+==3398711== D1  misses:      1,196,002  ( 1,084,463 rd +    111,539 wr)
+==3398711== LLd misses:         20,422  (    10,785 rd +      9,637 wr)
+==3398711== D1  miss rate:         2.9% (       3.6%   +        1.1%  )
+==3398711== LLd miss rate:         0.1% (       0.0%   +        0.1%  )
+==3398711== 
+==3398711== LL refs:         1,211,127  ( 1,099,588 rd +    111,539 wr)
+==3398711== LL misses:          24,561  (    14,924 rd +      9,637 wr)
+==3398711== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==3398711== 
+==3398711== Branches:       20,830,606  (20,803,433 cond +     27,173 ind)
+==3398711== Mispredicts:     1,287,188  ( 1,286,502 cond +        686 ind)
+==3398711== Mispred rate:          6.2% (       6.2%     +        2.5%   )
+totals: 111543593 30380996 10453023 15125 1084463 111539 4139 10785 9637 20803433 1286502 27173 686

@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;P=$O/main;T=$O/fifteenth;V=$T/package/validation
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+cd "$T"
+for d in counted lean-pair held-labels subscribers heads;do
+ if ! test -f "$d/all.done";then continue;fi
+ (cd "$d";sha256sum --quiet -c preregistered checksums.sha256)
+ dest=$V/$d
+ if ! test -f "$dest/checksums.sha256";then
+  mkdir -p "$dest"/{results,runs}
+  cp -r "$d"/{plans,run,*.py,*.txt,preregistered,results} "$dest/"
+  find "$d" -maxdepth 1 \( -name '*.tsv' -o -name 'go' -o -name 'measure' -o -name 'generated.sha256' \) -exec cp {} "$dest/" \;
+  cp "$d"/runs/*.{tsv,digests} "$dest/runs/"
+  if [[ "$d" == counted ]];then
+   for row in '0 de' '2 es' '4 fr';do
+     read -r cpu panel <<<"$row"
+     for name in "$panel" "early-$panel";do
+       echo "$cpu $name aa on-views11 on-views11 4 4 2"
+       echo "$cpu $name ab on-views11 on-columns12 4 4 2"
+       echo "$cpu $name ba on-columns12 on-views11 4 4 2"
+     done
+   done >"$dest/results/labels"
+  else cp "$d"/runs/*.done "$dest/runs/";fi
+  cp "$d"/checksums.sha256 "$dest/"
+ fi
+ (cd "$dest";sha256sum --quiet -c checksums.sha256)
+ echo "$d verified"
+done
+cp -r design independent.md "$V/analysis/"
+cp {*15-all.patch,*15-isolated.log,check-metric.py,check-metric-ready.log,metrics15.patch,metric-remote,metric-rev,make-archive} "$V/analysis/"
+cp "$O/verified/"{provenance.py,test-build} "$V/analysis/"
+cp "$O"/thirteenth/full13-all.patch "$O"/twelfth/columns12-all.patch "$V/analysis/"
+cp "$O"/twelfth/columns-review/{paired_counts.py,dispatch.txt,dispatch.tsv,books.py,books.txt,next.md} "$V/analysis/"
+cd /workspace/Matcher
+mapfile -t names < <(awk '{print $4;print $5}' "$V"/*/results/labels|LC_ALL=C sort -u)
+for name in "${names[@]}";do
+ v=${name#on-};if [[ "$v" == views11 ]];then continue;fi
+ cp "$P/$v.patch" "$V/analysis/"
+ git -C "$P/$v" diff -- matcher_rs/src |cmp - "$P/$v.patch"
+done
+python3 -B "$V/workers.py" "$s/batchlab" "${names[@]}" >"$V/workers.tsv.tmp"
+mv "$V/workers.tsv.tmp" "$V/workers.tsv"
+python3 -B "$V/workers.py"
+python3 "$O/verified/provenance.py" "$V/workers.tsv" "$s/batchlab" >"$V/provenance.tsv"

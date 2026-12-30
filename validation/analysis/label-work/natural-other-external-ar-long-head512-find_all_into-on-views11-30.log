@@ -1,0 +1,33 @@
+==3307602== Callgrind, a call-graph generating cache profiler
+==3307602== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==3307602== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==3307602== Command: /workspace/scratch/batchlab/profile-on-views11 external/ar-long-head512 find_all_into --paired
+==3307602== 
+--3307602-- warning: L3 cache found, using its data for the LL simulation.
+--3307602-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--3307602-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==3307602== For interactive control, run 'callgrind_control -h'.
+==3307602== 
+==3307602== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==3307602== Collected : 151797015 39114472 13760752 17089 1424228 123721 4189 9939 9406 26155367 1759044 29294 739
+==3307602== 
+==3307602== I   refs:      151,797,015
+==3307602== I1  misses:         17,089
+==3307602== LLi misses:          4,189
+==3307602== I1  miss rate:        0.01%
+==3307602== LLi miss rate:        0.00%
+==3307602== 
+==3307602== D   refs:       52,875,224  (39,114,472 rd + 13,760,752 wr)
+==3307602== D1  misses:      1,547,949  ( 1,424,228 rd +    123,721 wr)
+==3307602== LLd misses:         19,345  (     9,939 rd +      9,406 wr)
+==3307602== D1  miss rate:         2.9% (       3.6%   +        0.9%  )
+==3307602== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==3307602== 
+==3307602== LL refs:         1,565,038  ( 1,441,317 rd +    123,721 wr)
+==3307602== LL misses:          23,534  (    14,128 rd +      9,406 wr)
+==3307602== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==3307602== 
+==3307602== Branches:       26,184,661  (26,155,367 cond +     29,294 ind)
+==3307602== Mispredicts:     1,759,783  ( 1,759,044 cond +        739 ind)
+==3307602== Mispred rate:          6.7% (       6.7%     +        2.5%   )
+totals: 151797015 39114472 13760752 17089 1424228 123721 4189 9939 9406 26155367 1759044 29294 739

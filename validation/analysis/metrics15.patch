@@ -1,0 +1,296 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 4bd3e4fb..80d0eae8 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -782,6 +782,25 @@ estimate divides each time by the fixture's units per pass. The `pass`
+ estimate replays each fixture once. Both average the selected APIs and
+ chunk sizes within each fixture before summing times across fixtures.
+ The largest baseline CPU share shows when one fixture drives a result.
++
++To compare several candidates against a common workload mix, pass the same
++frozen A/A files to each report. Keep the contemporaneous noise control
++for each comparison.
++
++```sh
++python3 scripts/perf/native_report.py samples.tsv --control unchanged.tsv \
++    --weights-from morning-aa.tsv --weights-from evening-aa.tsv
++```
++
++The reference runs must use the same fixture set, query contracts, chunk
++sizes, CPU, sampling schedule, units and result proofs. Use the same
++unchanged binary on both sides of every reference. The TSV format cannot
++verify binary identity. This option implies `--costs` and takes median CPU
++time per pass within each process, across processes in each file, and then
++across distinct files. Byte-identical copies count once. The same CPU
++weights apply to the CPU and wall cost ratios, so a preempted reference
++worker cannot give its fixture extra weight through wall time alone. The
++equal-fixture summary and the repeatability checks keep their usual meaning.
+ These two estimates describe sensitivity to the chosen workload mix.
+ 
+ Callgrind can expose a different instruction set to runtime dispatch. Check
+diff --git a/scripts/perf/native_report.py b/scripts/perf/native_report.py
+index c36d492f..4850caa6 100644
+--- a/scripts/perf/native_report.py
++++ b/scripts/perf/native_report.py
+@@ -7,13 +7,29 @@ not a significance test. Use the same machine, sampling plan and case mix.
+ 
+ import argparse
+ import csv
++import hashlib
+ import math
+ import statistics
+ from collections import defaultdict
+ from pathlib import Path
+ 
+ 
+-def read(path, *, plan=None, baselines=None, clocks=None):
++def query_contract(cell, *, reference=False):
++    """Identify a fixture, API and chunk size independently of the paired modes."""
++    api, sep, options = cell.rpartition("/")[2].partition("@")
++    if not sep:
++        return cell, ""
++    modes, _, size = options.partition(":")
++    pair = modes.split(",")
++    if (not api.startswith("batch_") or len(pair) != 2 or not all(pair) or "@" in modes
++            or not size.isdecimal() or int(size) < 1):
++        raise ValueError(f"invalid chunked selector {cell}")
++    if reference and pair[0] != pair[1]:
++        raise ValueError("reference requires identical modes on both sides")
++    return cell.rpartition("@")[0], size
++
++
++def read(path, *, plan=None, baselines=None, clocks=None, cpu_weights=None):
+     blocks = defaultdict(list)
+     proofs = {}
+     with path.open() as f:
+@@ -29,6 +45,7 @@ def read(path, *, plan=None, baselines=None, clocks=None):
+     schedules = defaultdict(list)
+     times = defaultdict(list)
+     ratios = defaultdict(list)
++    per_worker = defaultdict(list)
+     for (cell, pair, block), rows in blocks.items():
+         order = "".join(r["side"] for r in rows)
+         if (
+@@ -39,6 +56,9 @@ def read(path, *, plan=None, baselines=None, clocks=None):
+         ):
+             raise ValueError(f"invalid paired block {block} in {cell}")
+         schedules[cell].append((pair, block, order))
++        if cpu_weights is not None:
++            for r in rows:
++                per_worker[cell, pair, r["side"]].append(int(r["cpu_ns"]) / int(r["passes"]))
+         costs = []
+         reference = []
+         readings = []
+@@ -75,8 +95,7 @@ def read(path, *, plan=None, baselines=None, clocks=None):
+         # but the query contract, size, fixture and proof must agree.
+         signatures = []
+         for cell, signature in proofs.items():
+-            api, _, modes = cell.partition("@")
+-            size = modes.rpartition(":")[2]
++            api, size = query_contract(cell)
+             signatures.append((api, size, signature))
+         current = layout, sorted(signatures)
+         if plan.setdefault("schedule", current) != current:
+@@ -96,9 +115,41 @@ def read(path, *, plan=None, baselines=None, clocks=None):
+             by_cell[cell].append(tuple(map(statistics.median, zip(*values))))
+         for cell, values in by_cell.items():
+             baselines[cell] = int(proofs[cell][1]), tuple(map(statistics.median, zip(*values)))
++    if cpu_weights is not None:
++        medians = defaultdict(list)
++        for (cell, _, _), values in per_worker.items():
++            medians[cell].append(statistics.median(values))
++        for cell, values in medians.items():
++            cpu_weights[cell] = int(proofs[cell][1]), statistics.median(values)
+     return cells
+ 
+ 
++def fixed_weights(paths, samples, plan):
++    """Use both workers in each reference and give each distinct file equal weight."""
++    targets = {query_contract(cell): cell for cell in samples}
++    if len(targets) != len(samples):
++        raise ValueError("ambiguous reference for the same API and chunk size")
++    seen = set()
++    values = defaultdict(list)
++    for path in paths:
++        digest = hashlib.sha256(path.read_bytes()).digest()
++        if digest in seen:
++            continue
++        seen.add(digest)
++        costs = {}
++        read(path, plan=plan, cpu_weights=costs)
++        for ref, (units, cost) in costs.items():
++            target = targets[query_contract(ref, reference=True)]
++            values[target].append((units, cost))
++    if not seen:
++        raise ValueError("no weight references")
++
++    # Apply the same CPU mix to both clocks. Off-CPU delays in a reference
++    # must not inflate the relative weight of a fixture.
++    return {cell: (rows[0][0], (statistics.median(c for _, c in rows),) * 2)
++            for cell, rows in values.items()}
++
++
+ def clock_summary(clocks):
+     """Per-cell wall/CPU factors, independent of pass count and absolute cost."""
+     values = [tuple(map(statistics.median, zip(*pairs))) for pairs in clocks.values()]
+@@ -174,14 +225,14 @@ def report_costs(samples, baselines):
+ 
+ def references(control, pilot):
+     """Choose which base path a fresh batch run should try to beat."""
+-    if set(control) != {cell.replace("@rows,batch:", "@rows,rows:") for cell in pilot}:
++    expected = {f"{query}@rows,rows:{size}" for query, size in map(query_contract, pilot)}
++    if set(control) != expected:
+         raise ValueError("expected a rows,rows control matching the rows,batch pilot")
+     noise = drift(control)
+     selected = []
+     for cell, pairs in pilot.items():
+-        query, _, size = cell.partition("@rows,batch:")
+-        if (not query.rsplit("/", 1)[-1].startswith("batch_")
+-                or not size.isdecimal() or int(size) < 1 or len(pairs) < 2):
++        query, size = query_contract(cell)
++        if cell != f"{query}@rows,batch:{size}" or len(pairs) < 2:
+             raise ValueError("use batch queries @rows,batch:SIZE and at least two pairs")
+         # Always retain the incumbent batch method when the pilot is inconclusive.
+         mode = "rows" if direction(pairs, noise) > 0 else "batch"
+@@ -198,14 +249,19 @@ def main():
+                              "against the preferred baseline path per cell")
+     parser.add_argument("--costs", action="store_true",
+                         help="also estimate total cost changes for equal units and full passes")
++    parser.add_argument("--weights-from", type=Path, action="append", metavar="AA_TSV",
++                        help="estimate costs with fixed CPU weights from matching A/A files "
++                             "(repeatable, implies --costs)")
+     parser.add_argument("--clocks", action="store_true",
+                         help="show wall/CPU ratios and paired clock disagreement")
+     args = parser.parse_args()
+     plan = {}
+     aa, ab = ({}, {}) if args.clocks else (None, None)
+     control = read(args.control, plan=plan, clocks=aa)
+-    baselines = {} if args.costs else None
++    baselines = {} if args.costs and not args.weights_from else None
+     samples = read(args.samples, plan=plan, baselines=baselines, clocks=ab)
++    if args.weights_from:
++        baselines = fixed_weights(args.weights_from, samples, plan)
+     if args.references:
+         selected = references(control, samples)
+         args.references.mkdir()
+@@ -221,7 +277,9 @@ def main():
+         n, count, cpu, wall, low, high = summarize(cells, noise)
+         print(suite, n, count, f"{cpu:+.2%}", f"{wall:+.2%}", low, high,
+               count - low - high, sep="\t")
+-    if args.costs:
++    if args.weights_from:
++        print("Fixed CPU weights for both clocks")
++    if baselines is not None:
+         report_costs(samples, baselines)
+     if args.clocks:
+         print("wall/CPU\tleft p50\tleft p90\tright p50\tright p90\tdisagreement p90")
+diff --git a/scripts/perf/test_work.py b/scripts/perf/test_work.py
+index 8312ed6d..3aed3775 100644
+--- a/scripts/perf/test_work.py
++++ b/scripts/perf/test_work.py
+@@ -6,6 +6,7 @@ import math
+ import tempfile
+ import unittest
+ from pathlib import Path
++from unittest.mock import patch
+ 
+ import native_pair
+ import native_report
+@@ -124,6 +125,97 @@ class NativeWorkTests(unittest.TestCase):
+ 
+ 
+ class NativeReportTests(unittest.TestCase):
++    @staticmethod
++    def write_reference(path, a=8, b=12):
++        rows = ["cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair"]
++        for pair, order in enumerate(("0110", "1001")):
++            for i, side in enumerate(order):
++                cost = (a, b)[int(side)] * (1 + pair)
++                rows.append(f"s/c/batch_find@rows,rows:8 2 {pair+1} 23 abc {pair} {i} "
++                            f"{side} {cost} 10000 {pair}")
++        path.write_text("\n".join(rows).replace(" ", "\t") + "\n")
++
++    def test_chunk_contract_parses_only_the_api(self):
++        self.assertEqual(native_report.query_contract("s/id@2/find"), ("s/id@2/find", ""))
++        self.assertEqual(native_report.query_contract("s/id@2/batch_find@rows,batch:8"),
++                         ("s/id@2/batch_find", "8"))
++        for malformed in ("find@rows,rows:8", "batch_find@rows,rows:",
++                          "batch_find@rows,rows:0", "batch_find@,:8", "batch_find@rows:8",
++                          "batch_find@rows,rows@rows:8"):
++            with self.subTest(malformed=malformed), self.assertRaises(ValueError):
++                native_report.query_contract("s/c/" + malformed)
++
++    def test_fixed_weights_use_worker_medians_before_pooling(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            path = Path(tmp) / "ref"
++            self.write_reference(path)
++            # Two visits for each worker. The worker medians are 5, 50,
++            # 5 and 50. Pooling all visits first would give 5.
++            rows = path.read_text().splitlines()
++            for i, row in enumerate(rows[1:]):
++                fields = row.split("\t")
++                fields[8] = str([5, 5, 95, 5, 5, 5, 5, 95][i] * int(fields[2]))
++                rows[i + 1] = "\t".join(fields)
++            path.write_text("\n".join(rows) + "\n")
++            plan = {}
++            samples = native_report.read(path, plan=plan)
++            weights = native_report.fixed_weights([path], samples, plan)
++            self.assertEqual(weights[next(iter(samples))], (23, (27.5, 27.5)))
++
++    def test_fixed_mix_is_symmetric_and_ignores_repeated_files(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            a, b, copy = (Path(tmp) / n for n in ("a", "b", "copy"))
++            self.write_reference(a)
++            self.write_reference(b, 32, 24)
++            copy.write_bytes(a.read_bytes())
++            plan = {}
++            samples = native_report.read(a, plan=plan)
++            cell, = samples
++            self.assertEqual(native_report.fixed_weights([a], samples, plan),
++                             {cell: (23, (10, 10))})
++            self.assertEqual(native_report.fixed_weights([a, b, copy], samples, plan),
++                             {cell: (23, (19, 19))})
++            self.write_reference(copy, 12, 8)
++            self.assertEqual(native_report.fixed_weights([copy], samples, plan),
++                             {cell: (23, (10, 10))})
++
++    def test_invalid_weights_do_not_publish_a_partial_reference_plan(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            aa, ab, weights, plan = (Path(tmp) / n for n in ("aa", "ab", "weights", "plan"))
++            self.write_reference(aa)
++            text = aa.read_text()
++            ab.write_text(text.replace("rows,rows", "rows,batch"))
++            weights.write_text(text.replace("abc", "bad"))
++            args = ["report", str(ab), "--control", str(aa), "--weights-from", str(weights),
++                    "--references", str(plan)]
++            output = io.StringIO()
++            with patch("sys.argv", args), contextlib.redirect_stdout(output):
++                with self.assertRaisesRegex(ValueError, "workload"):
++                    native_report.main()
++            self.assertFalse(plan.exists())
++            self.assertEqual(output.getvalue(), "")
++
++    def test_fixed_mix_checks_proofs_units_layout_and_chunk_size(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            ref, trial = (Path(tmp) / n for n in ("ref", "trial"))
++            self.write_reference(ref)
++            trial.write_text(ref.read_text().replace("rows,rows", "rows,batch"))
++            plan = {}
++            samples = native_report.read(trial, plan=plan)
++            weights = native_report.fixed_weights([ref], samples, plan)
++            self.assertEqual(weights, {"s/c/batch_find@rows,batch:8": (23, (10, 10))})
++            with self.assertRaisesRegex(ValueError, "identical modes"):
++                native_report.fixed_weights([trial], samples, plan)
++            text = ref.read_text()
++            for previous, different in (("abc", "def"), ("23", "22"), (":8", ":7"),
++                                        ("\t2\t1\t", "\t4\t1\t")):
++                with self.subTest(field=previous), self.assertRaises(ValueError):
++                    ref.write_text(text.replace(previous, different))
++                    native_report.fixed_weights([ref], samples, plan)
++            with self.assertRaisesRegex(ValueError, "ambiguous"):
++                native_report.fixed_weights([trial], list(samples) +
++                                            ["s/c/batch_find@batch,batch:8"], plan)
++
+     def test_clock_factors_keep_block_sides_and_original_costs(self):
+         rows = ["cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair"]
+         for block, order in enumerate(("0110", "1001")):

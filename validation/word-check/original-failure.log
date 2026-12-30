@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/ongoing/fifteenth/held-labels/strata.py", line 14, in <module>
+    assert expected[key]==(row['units_per_pass'],row['proof']),(name,key)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('aa', 'external/label-held-hi-medium-common-r24/batch_find_all')

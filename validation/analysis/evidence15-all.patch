@@ -1,0 +1,427 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..169eac6b 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -317,15 +317,21 @@ impl Group {
+             {
+                 normalized = crate::search::Normalized::stable(&index);
+             }
++            let quads = if independent {
++                crate::search::Quads::build(&literals, ascii_folded)
++            } else {
++                None
++            };
+             let dictionary = Arc::new(Dictionary {
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+-                targets: evidence,
+-                quads: if independent {
+-                    crate::search::Quads::build(&literals, ascii_folded)
++                reports: if joint && build_targets && quads.as_deref().is_none_or(|q| !q.sparse()) {
++                    super::reports::Report::build(&index, &evidence)
+                 } else {
+                     None
+                 },
++                targets: evidence,
++                quads,
+                 raw_words,
+                 normalized,
+                 distinct_conditions,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..6b938ac4 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -7,6 +7,7 @@ mod input;
+ mod masked;
+ mod plain;
+ mod plan;
++mod reports;
+ 
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+@@ -110,6 +111,7 @@ pub(crate) struct Dictionary {
+     pub index: Index,
+     pub(crate) quads: Option<Box<crate::search::Quads>>,
+     pub targets: Vec<Items<Evidence>>,
++    reports: Option<Box<[reports::Report]>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
+     pub distinct_conditions: usize,
+@@ -135,6 +137,7 @@ pub(crate) enum Scope {
+ 
+ const SHARED_FACT_FANOUT: usize = 8;
+ 
++#[derive(Clone, Copy)]
+ pub(crate) struct Evidence {
+     pub fact: usize,
+     pub threshold: u32,
+diff --git a/matcher_rs/src/compiler/reports.rs b/matcher_rs/src/compiler/reports.rs
+new file mode 100644
+index 00000000..8d04984a
+--- /dev/null
++++ b/matcher_rs/src/compiler/reports.rs
+@@ -0,0 +1,100 @@
++//! Keep the spelling and its common subscriber list in the same record as
++//! the suffix link. Accepting states address their first report directly.
++use std::ops::{ControlFlow, Range};
++
++use super::{Evidence, Group, Items};
++use crate::search::Index;
++
++const NONE: u16 = u16::MAX;
++const MAX_BYTES: usize = 2 << 20;
++
++#[derive(Clone, Copy)]
++pub(super) struct Report {
++    pattern: u16,
++    width: u16,
++    next: u16,
++    count: u16,
++    inline: [Evidence; 2],
++}
++
++impl Report {
++    pub(super) fn build(index: &Index, targets: &[Items<Evidence>]) -> Option<Box<[Self]>> {
++        let dfa = index.dfa()?;
++        let heads = dfa.report_heads().len();
++        let limit = (MAX_BYTES / size_of::<Self>()).min(NONE as usize);
++        if targets.len().max(heads) > limit || targets.len() != dfa.patterns_len() {
++            return None;
++        }
++        // Every copy of a head has the same suffix. Share these copies as
++        // link destinations and append only spellings without their own
++        // first output, e.g. later aliases of the same normalized key.
++        let mut slots = vec![NONE; targets.len()];
++        for (index, pattern) in dfa.report_heads().enumerate() {
++            slots[pattern] = index as u16;
++        }
++        let mut extra = Vec::new();
++        for (pattern, slot) in slots.iter_mut().enumerate() {
++            if *slot == NONE {
++                if heads + extra.len() == limit {
++                    return None;
++                }
++                *slot = (heads + extra.len()) as u16;
++                extra.push(pattern);
++            }
++        }
++        let mut rows = Vec::new();
++        rows.try_reserve_exact(heads + extra.len()).ok()?;
++        for pattern in dfa.report_heads().chain(extra) {
++            let items = &targets[pattern];
++            let (width, next) = dfa.report_link(pattern);
++            let (count, inline) = match &**items {
++                [a] => (1, [*a, *a]),
++                [a, b] => (2, [*a, *b]),
++                [a, ..] => (0, [*a, *a]),
++                [] => return None,
++            };
++            rows.push(Self {
++                pattern: pattern as u16,
++                width: width.try_into().ok()?,
++                next: next.map_or(NONE, |id| slots[id]),
++                count,
++                inline,
++            });
++        }
++        Some(rows.into_boxed_slice())
++    }
++}
++
++impl Group {
++    // Only the ordinary DFA reports accepting states. Keep independent
++    // starts on their original plan, including any dense handoff.
++    #[inline]
++    pub(crate) fn folded_reports<B>(
++        &self,
++        text: &str,
++        witness: bool,
++        mut hit: impl FnMut(usize, Range<usize>, &[Evidence]) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if let Some(rows) = &self.reports
++            && self.independent_starts(text).is_none()
++        {
++            return self.index.accepting_heads(text, witness, |head, end| {
++                let mut index = head;
++                loop {
++                    let report = &rows[index];
++                    let span = end - usize::from(report.width)..end;
++                    hit(
++                        usize::from(report.pattern),
++                        span,
++                        &report.inline[..usize::from(report.count)],
++                    )?;
++                    if report.next == NONE {
++                        return ControlFlow::Continue(());
++                    }
++                    index = usize::from(report.next);
++                }
++            });
++        }
++        self.independent_evidence(text, witness, |pattern, span| hit(pattern, span, &[]))
++    }
++}
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..ed036c77 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -428,7 +428,7 @@ impl Compiled {
+                 })?;
+                 return ControlFlow::Continue(true);
+             }
+-            let record = |pattern: usize, span: Range<usize>| {
++            let record = |pattern: usize, span: Range<usize>, inline: &[Evidence]| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+                 }
+@@ -442,7 +442,14 @@ impl Compiled {
+                 // visit. Other alternatives remain live. Every subscriber must
+                 // pass in its own scope before we can retire the spelling.
+                 let mut complete = RETIRE;
+-                for target in &*group.targets[pattern] {
++                // A wide row or an ordinary scanner still needs the original
++                // subscribers. Delay that lookup until retirement is excluded.
++                let targets = if inline.is_empty() {
++                    &*group.targets[pattern]
++                } else {
++                    inline
++                };
++                for target in targets {
+                     let (haystack, range) = if target.scope == Scope::Raw {
+                         // A matching raw spelling normalizes to the entire
+                         // key. A partial expansion would produce more bytes.
+@@ -493,7 +500,7 @@ impl Compiled {
+                 }
+                 ControlFlow::Continue(())
+             };
+-            let found = group.independent_evidence(&view.text, witness, record);
++            let found = group.folded_reports(&view.text, witness, record);
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..d236e7ff 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -423,7 +423,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         self.min_prefix + self.tail.len()
+     }
+ 
+-    pub(super) fn patterns_len(&self) -> usize {
++    pub(crate) fn patterns_len(&self) -> usize {
+         self.patterns.len()
+     }
+ 
+@@ -453,6 +453,15 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         })
+     }
+ 
++    pub(crate) fn report_heads(&self) -> impl ExactSizeIterator<Item = usize> + '_ {
++        self.heads.iter().map(|head| head.id as usize)
++    }
++
++    pub(crate) fn report_link(&self, pattern: usize) -> (u32, Option<usize>) {
++        let p = &self.patterns[pattern];
++        (p.len, (p.suffix != NONE).then_some(p.suffix as usize))
++    }
++
+     pub(super) fn state_index(&self, state: State) -> usize {
+         head_index(self.rows.len(), state as usize, self.head_scale)
+     }
+@@ -654,7 +663,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     // end. Both exhaustive queries and earliest-start refinement need
+     // these states in end order.
+     #[inline]
+-    fn scan_ordered<const FIRST: bool, B>(
++    pub(super) fn scan_ordered<const FIRST: bool, B>(
+         &self,
+         bytes: &[u8],
+         start: usize,
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..63d93814 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -171,7 +171,7 @@ impl Index {
+         if text.len() >= 2 * MIN_LANE_BYTES
+             && let Some(blocks) = self.blocks(text, false)
+         {
+-            return blocks.visit_ends::<true, B>(false, fresh, |id, end| {
++            return blocks.visit_ends::<true, false, B>(false, fresh, |id, end| {
+                 hit(id, end - blocks.dfa.pattern_len(id)..end)
+             });
+         }
+@@ -263,6 +263,26 @@ impl Index {
+         self.occurrences(text, hit)
+     }
+ 
++    // Compiled evidence needs just the accepting head and its absolute
++    // end. Preserve both the ordinary start filter and the ordered tail.
++    pub(crate) fn accepting_heads<B>(
++        &self,
++        text: &str,
++        early: bool,
++        mut visit: impl FnMut(usize, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        if !early && let Some(blocks) = self.blocks(text, true) {
++            return blocks.visit_ends::<false, true, B>(false, |_| true, visit);
++        }
++        let (dfa, start) = self.dense_index().expect("compiled DFA reports");
++        let Some(start) = start.offset(text) else {
++            return ControlFlow::Continue(());
++        };
++        dfa.scan_ordered::<false, _>(text.as_bytes(), start, |state, end| {
++            visit(dfa.state_index(state), end)
++        })
++    }
++
+     pub(crate) fn plain_blocks<'a>(&'a self, text: &'a str) -> Option<PlainBlocks<'a>> {
+         if text.len() < MIN_BLOCK_BYTES {
+             return None;
+@@ -338,7 +358,7 @@ impl PlainBlocks<'_> {
+         &self,
+         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.visit_ends::<false, B>(
++        self.visit_ends::<false, false, B>(
+             false,
+             |_| true,
+             |id, end| on_hit(id, end - self.dfa.pattern_len(id)..end),
+@@ -351,14 +371,14 @@ impl PlainBlocks<'_> {
+         early: bool,
+         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.visit_ends::<false, B>(early, |_| true, |id, _| on_hit(id))
++        self.visit_ends::<false, false, B>(early, |_| true, |id, _| on_hit(id))
+     }
+ 
+     // Packed literals need the first end per ID. Duplicates between
+     // blocks are harmless, but groups with counts need every occurrence.
+     // Keep the lane buffer and its stack probes out of shorter scans.
+     #[inline(never)]
+-    fn visit_ends<const LITERALS: bool, B>(
++    fn visit_ends<const LITERALS: bool, const HEADS: bool, B>(
+         &self,
+         early: bool,
+         mut fresh: impl FnMut(usize) -> bool,
+@@ -385,6 +405,10 @@ impl PlainBlocks<'_> {
+                     }
+                     previous = state;
+                     let end = self.offset + begin + offset as usize;
++                    if HEADS {
++                        on_hit(self.dfa.state_index(state), end)?;
++                        continue;
++                    }
+                     for id in self.dfa.outputs(state) {
+                         if !fresh(id) {
+                             break;
+@@ -404,6 +428,18 @@ impl PlainBlocks<'_> {
+                 // A tiny tail or a counted rule needs ordinary ordered replay.
+                 let from = begin.saturating_sub(self.overlap);
+                 let base = self.offset + from;
++                if HEADS {
++                    return self.dfa.scan_ordered::<false, _>(
++                        &self.bytes[from..],
++                        0,
++                        |state, end| {
++                            if from + end > begin {
++                                on_hit(self.dfa.state_index(state), base + end)?;
++                            }
++                            ControlFlow::Continue(())
++                        },
++                    );
++                }
+                 self.dfa.occurrences(
+                     &self.bytes[from..],
+                     0,
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 35fdc83e..41482938 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1046,7 +1046,8 @@ fn counted_spellings_retire_without_hiding_other_proofs() {
+         };
+         assert_eq!(!group.raw_words.is_empty(), remap);
+         assert!(!group.uncounted && group.quads.is_none() && group.index.dfa().is_some());
+-        for len in [383, 384, 4095, 4096, 8193] {
++        assert!(group.reports.is_some());
++        for len in [48, 127, 128, 383, 384, 4095, 4096, 8193] {
+             for (head, tail) in [
+                 // The third overlapping hit cannot erase a late veto.
+                 ("aaaa", "end"),
+@@ -1882,3 +1883,77 @@ fn folded_alternative_ties_are_resolved_on_the_source() {
+         }
+     }
+ }
++
++#[test]
++fn compiled_reports_preserve_every_suffix_across_replay() {
++    use std::ops::ControlFlow;
++
++    let matcher = Matcher::builder()
++        .add_expression(1, P::NONE, r"\bcat\b{3,}")
++        .add_expression(2, P::NORMALIZE, r"\bcat\b{3,}")
++        .add_expression(3, P::NONE, "Cat{2,}")
++        .add_expression(4, P::NONE, "cat{2}")
++        .add_expression(5, P::NORMALIZE, "cat{2}")
++        .add_expression(6, P::NONE, "aa{2,}&end~late")
++        .add_expression(7, P::NORMALIZE, "aa{2,}&end~late")
++        .add_expression(8, P::NORMALIZE, "a|aaa{3,}")
++        .add_expression(9, P::NONE, "aba|bacat")
++        .build()
++        .unwrap();
++    let group = matcher.compiled.combined_index().unwrap();
++    assert!(group.reports.is_some());
++    assert!(group.targets.iter().any(|row| row.len() > 2));
++    let mut shapes = [false; 3];
++    for text in [
++        String::new(),
++        "猫 BACat cat abaaa end".into(),
++        // Successful first block followed by an overflowing lane. The
++        // first owned suffix crosses the block boundary.
++        format!("{}baCAT{} end", ".".repeat(8189), "a".repeat(5000)),
++        // Tiny tail after a complete block, including an inherited hit.
++        format!("{}aaabaCAT", ".".repeat(8189)),
++        format!("{}a cat", "a".repeat(400)),
++    ] {
++        for early in [false, true] {
++            let mut want = Vec::new();
++            let result = group.independent_evidence(&text, early, |pattern, span| {
++                want.push((pattern, span));
++                ControlFlow::<()>::Continue(())
++            });
++            assert!(result.is_continue());
++            let mut got = Vec::new();
++            let result = group.folded_reports(&text, early, |pattern, span, inline| {
++                let targets = &*group.targets[pattern];
++                shapes[inline.len()] = true;
++                if targets.len() > 2 {
++                    assert!(inline.is_empty());
++                } else {
++                    assert_eq!(inline.len(), targets.len());
++                    for (a, b) in inline.iter().zip(targets) {
++                        assert_eq!(a.fact, b.fact);
++                        assert_eq!(a.threshold, b.threshold);
++                        assert_eq!(a.guard, b.guard);
++                        assert!(a.scope == b.scope);
++                    }
++                }
++                got.push((pattern, span));
++                ControlFlow::<()>::Continue(())
++            });
++            assert!(result.is_continue());
++            assert_eq!(got, want);
++            // A break inside a suffix list must not deliver a later row.
++            let mut calls = 0;
++            let stop = group.folded_reports(&text, early, |pattern, span, _| {
++                calls += 1;
++                if calls == 2 {
++                    ControlFlow::Break((pattern, span))
++                } else {
++                    ControlFlow::Continue(())
++                }
++            });
++            assert_eq!(stop.break_value(), want.get(1).cloned());
++            assert_eq!(calls, want.len().min(2));
++        }
++    }
++    assert_eq!(shapes, [true; 3]);
++}

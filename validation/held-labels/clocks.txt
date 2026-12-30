@@ -1,0 +1,7 @@
+comparison left-p50 left-p90 right-p50 right-p90 disagreement-p90
+label-held-ar-aa 7.0808 10.5333 7.1971 11.0925 1.4708
+label-held-ar-full13 4.3249 6.7971 4.1393 6.4481 1.6677
+label-held-ar-lean15 2.5580 4.8515 2.4603 4.4713 1.4962
+label-held-hi-aa 5.4985 8.1737 5.1565 7.9192 1.5689
+label-held-hi-full13 2.9059 5.4073 2.6226 4.9574 1.7546
+label-held-hi-lean15 2.2535 3.8409 2.1299 3.6658 1.4386

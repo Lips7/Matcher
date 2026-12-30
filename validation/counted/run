@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;B=$s/batchlab;C=$O/twelfth/columns-review
+cd "$O/fifteenth/counted"
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1 MATCHER_BENCH_DATA=$C/counted/data
+sha256sum -c --quiet preregistered
+(cd "$C";sha256sum --quiet -c "$O/fifteenth/counted/input.sha256")
+until test -f "$O/twelfth/shifted/all.done";do sleep 20;done
+lane() {
+ local core=$1 panel=$2 stem left right key tmp
+ for stem in "$panel" "early-$panel";do
+  mapfile -t cells < "plans/$stem.txt"
+  test "${#cells[@]}" = 144
+  for key in aa ab ba; do
+   case $key in
+    aa) left=views11;right=views11;;
+    ab) left=views11;right=columns12;;
+    ba) left=columns12;right=views11;;
+   esac
+   if test -f "runs/$stem-$key.tsv";then sha256sum --quiet -c "runs/$stem-$key.digests";continue;fi
+   tmp=$(mktemp -d "$PWD/pending.XXXXXX")
+   sha256sum "$B/profile-on-$left" "$B/profile-on-$right" "plans/$stem.txt" >"$tmp/digests"
+   flock "$O/verified/cpu-$core.lock" python3 -B "$PYTHONPATH/native_pair.py" "$B/profile-on-$left" "$B/profile-on-$right" "$tmp/blocks.tsv" --cpu "$core" --blocks 4 --pairs 2 --ms 4 "${cells[@]}" >"$tmp/report"
+   sha256sum --quiet -c "$tmp/digests"
+   mv "$tmp/report" "results/$stem-$key.txt"
+   mv "$tmp/digests" "runs/$stem-$key.digests"
+   mv "$tmp/blocks.tsv" "runs/$stem-$key.tsv"
+   rmdir "$tmp"
+  done
+ done
+ touch "lane-$core.done"
+}
+for item in '0 de' '2 es' '4 fr';do lane $item >"cpu-${item:0:1}.log" 2>&1 & done
+wait
+for n in 0 2 4;do test -e "lane-$n.done";done
+(cd "$C";sha256sum --quiet -c "$O/fifteenth/counted/input.sha256")
+sha256sum runs/*.tsv plans/*.txt >checksums.sha256
+python3 -B compare.py >compare.txt
+touch all.done

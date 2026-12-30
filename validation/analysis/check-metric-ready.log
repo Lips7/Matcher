@@ -1,0 +1,19 @@
+natural-other 360 verified
+natural-cjk 216 verified
+natural-other-batch 360 verified
+natural-cjk-batch 216 verified
+fresh-eval 72 verified
+confirm-eval 72 verified
+hold-eval 72 verified
+rules-eval 288 verified
+language-s 72 verified
+language-b 72 verified
+novel-s 144 verified
+novel-b 144 verified
+novel-hold-s 252 verified
+novel-hold-b 252 verified
+fresh-batch 72 verified
+confirm-batch 72 verified
+hold-batch 72 verified
+rules-batch 288 verified
+3096 fixed CPU weights verified

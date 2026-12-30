@@ -1,0 +1,462 @@
+name	family	width	table	docs	through	reports	batch_overlap_rows	batch_overlap_reports	witness_bound	heads_seen	retired	cuts	heads	bytes40
+ar-long-head128	inactive	long	0	24	0	0	0	0		0	0	0	141	0
+ar-long-head2048	inactive	long	0	24	0	0	0	0		0	0	0	2522	0
+ar-long-head512	inactive	long	0	24	0	0	0	0		0	0	0	593	0
+ar-long-tail128	inactive	long	0	24	0	0	0	0		0	0	0	131	0
+ar-long-tail2048	inactive	long	0	24	0	0	0	0		0	0	0	2286	0
+ar-long-tail512	inactive	long	0	24	0	0	0	0		0	0	0	540	0
+ar-medium-head128	inactive	medium	0	75	0	0	0	0		0	0	0	141	0
+ar-medium-head2048	inactive	medium	0	75	0	0	0	0		0	0	0	2522	0
+ar-medium-head512	inactive	medium	0	75	0	0	0	0		0	0	0	593	0
+ar-medium-tail128	inactive	medium	0	75	0	0	0	0		0	0	0	131	0
+ar-medium-tail2048	inactive	medium	0	75	0	0	0	0		0	0	0	2286	0
+ar-medium-tail512	inactive	medium	0	75	0	0	0	0		0	0	0	540	0
+ar-short-head128	inactive	short	0	92	0	0	0	0		0	0	0	141	0
+ar-short-head2048	inactive	short	0	92	0	0	0	0		0	0	0	2522	0
+ar-short-head512	inactive	short	0	92	0	0	0	0		0	0	0	593	0
+ar-short-tail128	inactive	short	0	92	0	0	0	0		0	0	0	131	0
+ar-short-tail2048	inactive	short	0	92	0	0	0	0		0	0	0	2286	0
+ar-short-tail512	inactive	short	0	92	0	0	0	0		0	0	0	540	0
+bg-long-rank0n192	langsUnfolded	long	1	24	24	13624	0	0	0	9172	7056	0	201	8920
+bg-long-rank512n1024	inactive	long	0	24	0	0	0	0		0	0	0	1157	0
+bg-medium-rank0n192	langsUnfolded	medium	1	80	45	3398	0	0	72	2250	820	0	201	8920
+bg-medium-rank512n1024	inactive	medium	0	80	0	0	0	0		0	0	0	1157	0
+bg-short-rank0n192	langsUnfolded	short	1	120	0	0	0	0	120	0	0	0	201	8920
+bg-short-rank512n1024	inactive	short	0	120	0	0	0	0		0	0	0	1157	0
+books-de-long-r128	books	long	1	12	12	9850	0	0	0	5520	3587	0	72	4160
+books-de-long-r24	books	long	1	12	12	2997	0	0	0	2631	1305	0	12	720
+books-de-long-r512	books	long	1	12	12	29403	0	0	0	14324	7882	0	444	22320
+books-de-medium-r128	books	medium	1	12	12	936	0	0	0	526	0	0	72	4160
+books-de-medium-r24	books	medium	1	12	12	273	0	0	0	231	0	0	12	720
+books-de-medium-r512	books	medium	1	12	12	2813	0	0	0	1377	0	0	444	22320
+books-de-short-r128	books	short	1	12	12	175	8	122	12	97	0	0	72	4160
+books-de-short-r24	books	short	1	12	12	53	8	38	12	45	0	0	12	720
+books-de-short-r512	books	short	1	12	12	515	0	0	12	248	0	0	444	22320
+books-es-long-r128	books	long	1	12	12	14287	0	0	0	10303	4777	0	80	4480
+books-es-long-r24	books	long	1	12	12	3006	0	0	0	2274	1060	0	12	720
+books-es-long-r512	books	long	1	12	12	30640	0	0	0	16138	8800	0	384	20480
+books-es-medium-r128	books	medium	1	12	12	1385	0	0	0	1004	0	0	80	4480
+books-es-medium-r24	books	medium	1	12	12	278	0	0	0	218	0	0	12	720
+books-es-medium-r512	books	medium	1	12	12	2981	0	0	0	1533	0	0	384	20480
+books-es-short-r128	books	short	1	12	12	252	12	252	12	184	0	0	80	4480
+books-es-short-r24	books	short	1	12	12	47	12	47	12	34	0	0	12	720
+books-es-short-r512	books	short	1	12	12	559	12	559	12	283	0	0	384	20480
+books-fr-long-r128	books	long	1	12	12	19316	0	0	0	12863	10425	0	84	4640
+books-fr-long-r24	books	long	1	12	12	2534	0	0	0	2114	1481	0	13	760
+books-fr-long-r512	books	long	1	12	12	38619	0	0	0	19965	18894	0	515	25640
+books-fr-medium-r128	books	medium	1	12	12	1943	0	0	0	1294	0	0	84	4640
+books-fr-medium-r24	books	medium	1	12	12	251	0	0	0	208	0	0	13	760
+books-fr-medium-r512	books	medium	1	12	12	3833	0	0	0	1987	0	0	515	25640
+books-fr-short-r128	books	short	1	12	12	347	0	0	12	240	0	0	84	4640
+books-fr-short-r24	books	short	1	12	12	41	0	0	12	35	0	0	13	760
+books-fr-short-r512	books	short	1	12	12	727	0	0	12	385	0	0	515	25640
+de-long-case128	folded_case	long	1	23	23	18675	0	0	0	16127	14359	0	230	9200
+de-long-case24	folded_case	long	1	23	23	10897	0	0	23	9580	9870	0	37	1480
+de-long-case512	folded_case	long	1	23	23	23627	0	0	0	19409	15616	0	985	40920
+de-long-choices	folded_long	long	1	23	23	5235	0	0		5009	2196	0	450	18000
+de-long-exceptions	folded_long	long	1	23	23	3594	0	0		3512	1289	0	212	8480
+de-long-localized	folded_long	long	1	23	23	1867	0	0		1837	873	0	137	5480
+de-long-mixed	folded_long	long	1	23	23	3286	0	0		3205	1352	0	210	8400
+de-long-mixed-small	folded_long	long	0	23	0	0	0	0		0	0	0	38	0
+de-long-topics	folded_long	long	0	23	0	0	0	0		0	0	0	105	0
+de-medium-case128	folded_case	medium	1	75	75	5429	34	2343	0	4718	590	0	230	9200
+de-medium-case24	folded_case	medium	1	75	75	3053	34	1285	75	2698	464	0	37	1480
+de-medium-case512	folded_case	medium	1	75	75	6900	34	2967	0	5671	629	0	985	40920
+de-medium-choices	folded_long	medium	1	75	0	0	0	0		0	0	0	450	18000
+de-medium-exceptions	folded_long	medium	1	75	0	0	0	0		0	0	0	212	8480
+de-medium-localized	folded_long	medium	1	75	0	0	0	0		0	0	0	137	5480
+de-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	210	8400
+de-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	38	0
+de-medium-topics	folded_long	medium	0	75	0	0	0	0		0	0	0	105	0
+de-short-case128	folded_case	short	1	127	127	1560	108	1288	127	1347	0	0	230	9200
+de-short-case24	folded_case	short	1	127	127	910	108	754	127	800	0	0	37	1480
+de-short-case512	folded_case	short	1	127	127	2004	108	1658	127	1629	0	0	985	40920
+de-short-choices	folded_long	short	1	127	0	0	0	0		0	0	0	450	18000
+de-short-exceptions	folded_long	short	1	127	0	0	0	0		0	0	0	212	8480
+de-short-localized	folded_long	short	1	127	0	0	0	0		0	0	0	137	5480
+de-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	210	8400
+de-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	38	0
+de-short-topics	folded_long	short	0	127	0	0	0	0		0	0	0	105	0
+el-long-case128	caseUnfolded	long	1	24	24	8073	0	0	0	7801	5798	0	219	8960
+el-long-case24	caseUnfolded	long	1	24	24	5992	0	0	0	5925	4836	0	38	1520
+el-long-case512	caseUnfolded	long	1	24	24	10714	0	0	0	9822	6326	0	991	41440
+el-long-head128	naturalUnfolded	long	1	24	24	9137	0	0	0	7292	6126	0	132	6320
+el-long-head2048	inactive	long	0	24	0	0	0	0		0	0	0	2522	0
+el-long-head512	naturalUnfolded	long	1	24	24	12748	0	0	0	9196	7477	0	577	27320
+el-long-tail128	naturalUnfolded	long	1	24	24	516	0	0	0	494	402	0	130	6160
+el-long-tail2048	naturalUnfolded	long	1	24	24	2213	0	0	0	1866	824	0	2201	103800
+el-long-tail512	inactive	long	0	24	0	0	0	0		0	0	0	537	0
+el-medium-case128	caseUnfolded	medium	1	75	53	2191	0	0	51	2106	754	0	219	8960
+el-medium-case24	caseUnfolded	medium	1	75	53	1643	0	0	51	1617	665	0	38	1520
+el-medium-case512	caseUnfolded	medium	1	75	53	2950	0	0	51	2672	801	0	991	41440
+el-medium-head128	naturalUnfolded	medium	1	75	53	2466	0	0	51	1964	809	0	132	6320
+el-medium-head2048	inactive	medium	0	75	0	0	0	0		0	0	0	2522	0
+el-medium-head512	naturalUnfolded	medium	1	75	53	3482	0	0	51	2495	958	0	577	27320
+el-medium-tail128	naturalUnfolded	medium	1	75	53	144	0	0	51	139	68	0	130	6160
+el-medium-tail2048	naturalUnfolded	medium	1	75	53	655	0	0	51	548	111	0	2201	103800
+el-medium-tail512	inactive	medium	0	75	0	0	0	0		0	0	0	537	0
+el-short-case128	caseUnfolded	short	1	68	0	0	0	0	68	0	0	0	219	8960
+el-short-case24	caseUnfolded	short	1	68	0	0	0	0	68	0	0	0	38	1520
+el-short-case512	caseUnfolded	short	1	68	0	0	0	0	68	0	0	0	991	41440
+el-short-head128	naturalUnfolded	short	1	68	0	0	0	0	68	0	0	0	132	6320
+el-short-head2048	inactive	short	0	68	0	0	0	0		0	0	0	2522	0
+el-short-head512	naturalUnfolded	short	1	68	0	0	0	0	68	0	0	0	577	27320
+el-short-tail128	naturalUnfolded	short	1	68	0	0	0	0	68	0	0	0	130	6160
+el-short-tail2048	naturalUnfolded	short	1	68	0	0	0	0	68	0	0	0	2201	103800
+el-short-tail512	inactive	short	0	68	0	0	0	0		0	0	0	537	0
+en-long-case128	folded_case	long	1	24	24	21420	0	0	0	18726	16970	0	234	9360
+en-long-case24	folded_case	long	1	24	24	13403	0	0	24	11905	12281	0	37	1480
+en-long-case512	folded_case	long	1	24	24	26751	0	0	0	22521	18735	0	1049	42360
+en-long-choices	folded_long	long	1	24	24	5676	0	0		5486	2525	0	444	17760
+en-long-exceptions	folded_long	long	1	24	24	3885	0	0		3779	1594	0	209	8360
+en-long-localized	folded_long	long	1	24	24	2159	0	0		2142	1132	0	136	5440
+en-long-mixed	folded_long	long	1	24	24	3627	0	0		3567	1712	0	211	8440
+en-long-mixed-small	folded_long	long	0	24	0	0	0	0		0	0	0	30	0
+en-long-topics	folded_long	long	0	24	0	0	0	0		0	0	0	104	0
+en-medium-case128	folded_case	medium	1	75	75	6453	46	3560	0	5622	1410	0	234	9360
+en-medium-case24	folded_case	medium	1	75	75	4144	46	2274	75	3611	1162	0	37	1480
+en-medium-case512	folded_case	medium	1	75	75	7937	46	4337	0	6664	1468	0	1049	42360
+en-medium-choices	folded_long	medium	1	75	0	0	0	0		0	0	0	444	17760
+en-medium-exceptions	folded_long	medium	1	75	0	0	0	0		0	0	0	209	8360
+en-medium-localized	folded_long	medium	1	75	0	0	0	0		0	0	0	136	5440
+en-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	211	8440
+en-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	30	0
+en-medium-topics	folded_long	medium	0	75	0	0	0	0		0	0	0	104	0
+en-short-case128	folded_case	short	1	127	127	1346	127	1346	127	1176	0	0	234	9360
+en-short-case24	folded_case	short	1	127	127	808	127	808	127	718	0	0	37	1480
+en-short-case512	folded_case	short	1	127	127	1672	127	1672	127	1418	0	0	1049	42360
+en-short-choices	folded_long	short	1	127	0	0	0	0		0	0	0	444	17760
+en-short-exceptions	folded_long	short	1	127	0	0	0	0		0	0	0	209	8360
+en-short-localized	folded_long	short	1	127	0	0	0	0		0	0	0	136	5440
+en-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	211	8440
+en-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	30	0
+en-short-topics	folded_long	short	0	127	0	0	0	0		0	0	0	104	0
+es-long-case128	folded_case	long	1	24	24	18619	0	0	0	17943	14784	0	234	9440
+es-long-case24	folded_case	long	1	24	24	14135	0	0	24	14097	12709	0	41	1640
+es-long-case512	folded_case	long	1	24	24	25539	0	0	0	22007	17089	0	1031	41760
+es-long-choices	folded_long	long	1	24	24	3829	0	0		3700	1445	0	446	17840
+es-long-exceptions	folded_long	long	1	24	24	2506	0	0		2444	822	0	208	8320
+es-long-localized	folded_long	long	1	24	24	1413	0	0		1401	580	0	138	5520
+es-long-mixed	folded_long	long	1	24	24	2592	0	0		2530	877	0	316	12640
+es-long-mixed-small	folded_long	long	0	24	0	0	0	0		0	0	0	59	0
+es-long-topics	folded_long	long	0	24	0	0	0	0		0	0	0	104	0
+es-medium-case128	folded_case	medium	1	75	75	5891	33	2196	0	5665	1768	0	234	9440
+es-medium-case24	folded_case	medium	1	75	75	4414	33	1640	75	4405	1642	0	41	1640
+es-medium-case512	folded_case	medium	1	75	75	8028	33	2990	0	6928	1997	0	1031	41760
+es-medium-choices	folded_long	medium	1	75	0	0	0	0		0	0	0	446	17840
+es-medium-exceptions	folded_long	medium	1	75	0	0	0	0		0	0	0	208	8320
+es-medium-localized	folded_long	medium	1	75	0	0	0	0		0	0	0	138	5520
+es-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	316	12640
+es-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	59	0
+es-medium-topics	folded_long	medium	0	75	0	0	0	0		0	0	0	104	0
+es-short-case128	folded_case	short	1	127	127	1642	127	1642	127	1584	0	0	234	9440
+es-short-case24	folded_case	short	1	127	127	1248	127	1248	127	1246	0	0	41	1640
+es-short-case512	folded_case	short	1	127	127	2241	127	2241	127	1963	0	0	1031	41760
+es-short-choices	folded_long	short	1	127	0	0	0	0		0	0	0	446	17840
+es-short-exceptions	folded_long	short	1	127	0	0	0	0		0	0	0	208	8320
+es-short-localized	folded_long	short	1	127	0	0	0	0		0	0	0	138	5520
+es-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	316	12640
+es-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	59	0
+es-short-topics	folded_long	short	0	127	0	0	0	0		0	0	0	104	0
+fr-long-case128	folded_case	long	1	12	12	9505	0	0	0	8774	7393	0	248	9960
+fr-long-case24	folded_case	long	1	12	12	5829	0	0	12	5683	5266	0	36	1440
+fr-long-case512	folded_case	long	1	12	12	12863	0	0	0	11320	8534	0	1126	45160
+fr-long-choices	folded_long	long	1	12	12	2293	0	0		2158	860	0	445	17800
+fr-long-exceptions	folded_long	long	1	12	12	1583	0	0		1522	543	0	213	8520
+fr-long-localized	folded_long	long	1	12	12	801	0	0		793	357	0	136	5440
+fr-long-mixed	folded_long	long	1	12	12	1513	0	0		1497	574	0	244	9760
+fr-long-mixed-small	folded_long	long	0	12	0	0	0	0		0	0	0	47	0
+fr-long-topics	folded_long	long	0	12	0	0	0	0		0	0	0	106	0
+fr-medium-case128	folded_case	medium	1	75	75	5681	38	2598	0	5243	1287	0	248	9960
+fr-medium-case24	folded_case	medium	1	75	75	3450	38	1580	75	3366	943	0	36	1440
+fr-medium-case512	folded_case	medium	1	75	75	7711	38	3490	0	6789	1422	0	1126	45160
+fr-medium-choices	folded_long	medium	1	75	0	0	0	0		0	0	0	445	17800
+fr-medium-exceptions	folded_long	medium	1	75	0	0	0	0		0	0	0	213	8520
+fr-medium-localized	folded_long	medium	1	75	0	0	0	0		0	0	0	136	5440
+fr-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	244	9760
+fr-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	47	0
+fr-medium-topics	folded_long	medium	0	75	0	0	0	0		0	0	0	106	0
+fr-short-case128	folded_case	short	1	127	127	1677	122	1618	127	1541	0	0	248	9960
+fr-short-case24	folded_case	short	1	127	127	1002	122	961	127	975	0	0	36	1440
+fr-short-case512	folded_case	short	1	127	127	2257	122	2171	127	1986	0	0	1126	45160
+fr-short-choices	folded_long	short	1	127	0	0	0	0		0	0	0	445	17800
+fr-short-exceptions	folded_long	short	1	127	0	0	0	0		0	0	0	213	8520
+fr-short-localized	folded_long	short	1	127	0	0	0	0		0	0	0	136	5440
+fr-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	244	9760
+fr-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	47	0
+fr-short-topics	folded_long	short	0	127	0	0	0	0		0	0	0	106	0
+he-long-head128	inactive	long	0	18	0	0	0	0		0	0	0	135	0
+he-long-head2048	inactive	long	0	18	0	0	0	0		0	0	0	2434	0
+he-long-head512	inactive	long	0	18	0	0	0	0		0	0	0	547	0
+he-long-tail128	inactive	long	0	18	0	0	0	0		0	0	0	128	0
+he-long-tail2048	inactive	long	0	18	0	0	0	0		0	0	0	2316	0
+he-long-tail512	inactive	long	0	18	0	0	0	0		0	0	0	535	0
+he-medium-head128	inactive	medium	0	75	0	0	0	0		0	0	0	135	0
+he-medium-head2048	inactive	medium	0	75	0	0	0	0		0	0	0	2434	0
+he-medium-head512	inactive	medium	0	75	0	0	0	0		0	0	0	547	0
+he-medium-tail128	inactive	medium	0	75	0	0	0	0		0	0	0	128	0
+he-medium-tail2048	inactive	medium	0	75	0	0	0	0		0	0	0	2316	0
+he-medium-tail512	inactive	medium	0	75	0	0	0	0		0	0	0	535	0
+he-short-head128	inactive	short	0	127	0	0	0	0		0	0	0	135	0
+he-short-head2048	inactive	short	0	127	0	0	0	0		0	0	0	2434	0
+he-short-head512	inactive	short	0	127	0	0	0	0		0	0	0	547	0
+he-short-tail128	inactive	short	0	127	0	0	0	0		0	0	0	128	0
+he-short-tail2048	inactive	short	0	127	0	0	0	0		0	0	0	2316	0
+he-short-tail512	inactive	short	0	127	0	0	0	0		0	0	0	535	0
+held-git-control64	software	all	1	256	39	109	0	0		109	0	0	65	2600
+held-git-mix128	software	all	0	256	0	0	0	0		0	0	0	129	0
+held-git-mix16	software	all	0	256	0	0	0	0		0	0	0	16	0
+held-git-mix64	software	all	0	256	0	0	0	0		0	0	0	65	0
+held-gtk-control64	software	all	1	256	10	8	0	0		8	0	0	66	2640
+held-gtk-mix128	software	all	0	256	0	0	0	0		0	0	0	130	0
+held-gtk-mix16	software	all	0	256	0	0	0	0		0	0	0	16	0
+held-gtk-mix64	software	all	0	256	0	0	0	0		0	0	0	65	0
+held-jni-control64	software	all	1	5	4	4318	0	0		4203	3775	0	64	2560
+held-jni-mix128	software	all	0	5	0	0	0	0		0	0	0	129	0
+held-jni-mix16	software	all	0	5	0	0	0	0		0	0	0	16	0
+held-jni-mix64	software	all	0	5	0	0	0	0		0	0	0	64	0
+held-pyo-control64	software	all	1	16	12	6228	0	0		6158	5339	0	65	2600
+held-pyo-mix128	software	all	0	16	0	0	0	0		0	0	0	129	0
+held-pyo-mix16	software	all	0	16	0	0	0	0		0	0	0	16	0
+held-pyo-mix64	software	all	0	16	0	0	0	0		0	0	0	64	0
+held-vim-control64	software	all	1	256	0	0	0	0		0	0	0	64	2560
+held-vim-mix128	software	all	0	256	0	0	0	0		0	0	0	128	0
+held-vim-mix16	software	all	0	256	0	0	0	0		0	0	0	16	0
+held-vim-mix64	software	all	0	256	0	0	0	0		0	0	0	64	0
+hi-long-head128	inactive	long	0	24	0	0	0	0		0	0	0	133	0
+hi-long-head2048	inactive	long	0	24	0	0	0	0		0	0	0	2344	0
+hi-long-head512	inactive	long	0	24	0	0	0	0		0	0	0	545	0
+hi-long-tail128	inactive	long	0	24	0	0	0	0		0	0	0	129	0
+hi-long-tail2048	inactive	long	0	24	0	0	0	0		0	0	0	2162	0
+hi-long-tail512	inactive	long	0	24	0	0	0	0		0	0	0	522	0
+hi-medium-head128	inactive	medium	0	75	0	0	0	0		0	0	0	133	0
+hi-medium-head2048	inactive	medium	0	75	0	0	0	0		0	0	0	2344	0
+hi-medium-head512	inactive	medium	0	75	0	0	0	0		0	0	0	545	0
+hi-medium-tail128	inactive	medium	0	75	0	0	0	0		0	0	0	129	0
+hi-medium-tail2048	inactive	medium	0	75	0	0	0	0		0	0	0	2162	0
+hi-medium-tail512	inactive	medium	0	75	0	0	0	0		0	0	0	522	0
+hi-short-head128	inactive	short	0	127	0	0	0	0		0	0	0	133	0
+hi-short-head2048	inactive	short	0	127	0	0	0	0		0	0	0	2344	0
+hi-short-head512	inactive	short	0	127	0	0	0	0		0	0	0	545	0
+hi-short-tail128	inactive	short	0	127	0	0	0	0		0	0	0	129	0
+hi-short-tail2048	inactive	short	0	127	0	0	0	0		0	0	0	2162	0
+hi-short-tail512	inactive	short	0	127	0	0	0	0		0	0	0	522	0
+hy-long-rank0n192	langsUnfolded	long	1	14	14	4820	0	0	0	4027	2044	0	232	9920
+hy-long-rank512n1024	inactive	long	0	14	0	0	0	0		0	0	0	1116	0
+hy-medium-rank0n192	langsUnfolded	medium	1	80	67	3123	0	0	54	2622	451	10	232	9920
+hy-medium-rank512n1024	inactive	medium	0	80	0	0	0	0		0	0	0	1116	0
+hy-short-rank0n192	langsUnfolded	short	1	97	15	133	0	0	97	107	0	15	232	9920
+hy-short-rank512n1024	inactive	short	0	97	0	0	0	0		0	0	0	1116	0
+it-long-case128	folded_case	long	1	12	12	8025	0	0	0	7588	6386	0	223	9080
+it-long-case24	folded_case	long	1	12	12	5345	0	0	12	5279	4686	0	37	1480
+it-long-case512	folded_case	long	1	12	12	11542	0	0	0	10306	8189	0	1030	41480
+it-long-choices	folded_long	long	1	12	12	2369	0	0		2288	1000	0	443	17720
+it-long-exceptions	folded_long	long	1	12	12	1604	0	0		1567	664	0	208	8320
+it-long-localized	folded_long	long	1	12	12	1006	0	0		1005	514	0	136	5440
+it-long-mixed	folded_long	long	1	12	12	1680	0	0		1633	732	0	265	10600
+it-long-mixed-small	folded_long	long	0	12	0	0	0	0		0	0	0	49	0
+it-long-topics	folded_long	long	0	12	0	0	0	0		0	0	0	104	0
+it-medium-case128	folded_case	medium	1	75	75	4596	39	2139	0	4378	935	0	223	9080
+it-medium-case24	folded_case	medium	1	75	75	3129	39	1454	75	3084	699	0	37	1480
+it-medium-case512	folded_case	medium	1	75	75	6782	39	3157	0	6058	1245	0	1030	41480
+it-medium-choices	folded_long	medium	1	75	0	0	0	0		0	0	0	443	17720
+it-medium-exceptions	folded_long	medium	1	75	0	0	0	0		0	0	0	208	8320
+it-medium-localized	folded_long	medium	1	75	0	0	0	0		0	0	0	136	5440
+it-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	265	10600
+it-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	49	0
+it-medium-topics	folded_long	medium	0	75	0	0	0	0		0	0	0	104	0
+it-short-case128	folded_case	short	1	127	127	1328	122	1285	127	1234	0	0	223	9080
+it-short-case24	folded_case	short	1	127	127	849	122	816	127	837	0	0	37	1480
+it-short-case512	folded_case	short	1	127	127	1861	122	1799	127	1650	0	0	1030	41480
+it-short-choices	folded_long	short	1	127	0	0	0	0		0	0	0	443	17720
+it-short-exceptions	folded_long	short	1	127	0	0	0	0		0	0	0	208	8320
+it-short-localized	folded_long	short	1	127	0	0	0	0		0	0	0	136	5440
+it-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	265	10600
+it-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	49	0
+it-short-topics	folded_long	short	0	127	0	0	0	0		0	0	0	104	0
+ja-long-head128	inactive	long	0	15	0	0	0	0		0	0	0	128	0
+ja-long-head2048	inactive	long	0	15	0	0	0	0		0	0	0	2058	0
+ja-long-head512	inactive	long	0	15	0	0	0	0		0	0	0	512	0
+ja-long-tail128	inactive	long	0	15	0	0	0	0		0	0	0	128	0
+ja-long-tail2048	inactive	long	0	15	0	0	0	0		0	0	0	2053	0
+ja-long-tail512	inactive	long	0	15	0	0	0	0		0	0	0	512	0
+ja-medium-head128	inactive	medium	0	75	0	0	0	0		0	0	0	128	0
+ja-medium-head2048	inactive	medium	0	75	0	0	0	0		0	0	0	2058	0
+ja-medium-head512	inactive	medium	0	75	0	0	0	0		0	0	0	512	0
+ja-medium-tail128	inactive	medium	0	75	0	0	0	0		0	0	0	128	0
+ja-medium-tail2048	inactive	medium	0	75	0	0	0	0		0	0	0	2053	0
+ja-medium-tail512	inactive	medium	0	75	0	0	0	0		0	0	0	512	0
+ja-short-head128	inactive	short	0	127	0	0	0	0		0	0	0	128	0
+ja-short-head2048	inactive	short	0	127	0	0	0	0		0	0	0	2058	0
+ja-short-head512	inactive	short	0	127	0	0	0	0		0	0	0	512	0
+ja-short-tail128	inactive	short	0	127	0	0	0	0		0	0	0	128	0
+ja-short-tail2048	inactive	short	0	127	0	0	0	0		0	0	0	2053	0
+ja-short-tail512	inactive	short	0	127	0	0	0	0		0	0	0	512	0
+ko-long-head128	inactive	long	0	21	0	0	0	0		0	0	0	129	0
+ko-long-head2048	naturalUnfolded	long	1	21	21	5538	0	0	0	5190	744	0	2068	82720
+ko-long-head512	inactive	long	0	21	0	0	0	0		0	0	0	514	0
+ko-long-tail128	inactive	long	0	21	0	0	0	0		0	0	0	128	0
+ko-long-tail2048	naturalUnfolded	long	1	21	21	1128	0	0	0	1112	65	0	2059	82600
+ko-long-tail512	naturalUnfolded	long	1	21	21	361	0	0	0	359	24	0	513	20560
+ko-medium-head128	inactive	medium	0	75	0	0	0	0		0	0	0	129	0
+ko-medium-head2048	naturalUnfolded	medium	1	75	32	914	0	0	70	852	25	0	2068	82720
+ko-medium-head512	inactive	medium	0	75	0	0	0	0		0	0	0	514	0
+ko-medium-tail128	inactive	medium	0	75	0	0	0	0		0	0	0	128	0
+ko-medium-tail2048	naturalUnfolded	medium	1	75	32	186	0	0	70	185	6	0	2059	82600
+ko-medium-tail512	naturalUnfolded	medium	1	75	32	59	0	0	70	59	0	0	513	20560
+ko-short-head128	inactive	short	0	127	0	0	0	0		0	0	0	129	0
+ko-short-head2048	naturalUnfolded	short	1	127	0	0	0	0	127	0	0	0	2068	82720
+ko-short-head512	inactive	short	0	127	0	0	0	0		0	0	0	514	0
+ko-short-tail128	inactive	short	0	127	0	0	0	0		0	0	0	128	0
+ko-short-tail2048	naturalUnfolded	short	1	127	0	0	0	0	127	0	0	0	2059	82600
+ko-short-tail512	naturalUnfolded	short	1	127	0	0	0	0	127	0	0	0	513	20560
+nl-long-case128	folded_case	long	1	15	15	14658	0	0	0	12976	12277	0	239	9680
+nl-long-case24	folded_case	long	1	15	15	10150	0	0	15	9743	9338	0	38	1520
+nl-long-case512	folded_case	long	1	15	15	18086	0	0	0	14497	13559	0	1069	43240
+nl-long-choices	folded_long	long	1	15	15	3625	0	0		3466	1763	0	454	18160
+nl-long-exceptions	folded_long	long	1	15	15	2437	0	0		2369	901	0	209	8360
+nl-long-localized	folded_long	long	1	15	15	1373	0	0		1369	792	0	139	5560
+nl-long-mixed	folded_long	long	1	15	15	2321	0	0		2307	1063	0	226	9040
+nl-long-mixed-small	folded_long	long	0	15	0	0	0	0		0	0	0	39	0
+nl-long-topics	folded_long	long	0	15	0	0	0	0		0	0	0	104	0
+nl-medium-case128	folded_case	medium	1	75	75	6686	54	4399	0	5942	1200	0	239	9680
+nl-medium-case24	folded_case	medium	1	75	75	4531	54	2942	75	4377	1037	0	38	1520
+nl-medium-case512	folded_case	medium	1	75	75	8288	54	5467	0	6641	1271	0	1069	43240
+nl-medium-choices	folded_long	medium	1	75	0	0	0	0		0	0	0	454	18160
+nl-medium-exceptions	folded_long	medium	1	75	0	0	0	0		0	0	0	209	8360
+nl-medium-localized	folded_long	medium	1	75	0	0	0	0		0	0	0	139	5560
+nl-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	226	9040
+nl-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	39	0
+nl-medium-topics	folded_long	medium	0	75	0	0	0	0		0	0	0	104	0
+nl-short-case128	folded_case	short	1	127	127	2102	127	2102	127	1860	0	0	239	9680
+nl-short-case24	folded_case	short	1	127	127	1434	127	1434	127	1368	0	0	38	1520
+nl-short-case512	folded_case	short	1	127	127	2640	127	2640	127	2098	0	0	1069	43240
+nl-short-choices	folded_long	short	1	127	0	0	0	0		0	0	0	454	18160
+nl-short-exceptions	folded_long	short	1	127	0	0	0	0		0	0	0	209	8360
+nl-short-localized	folded_long	short	1	127	0	0	0	0		0	0	0	139	5560
+nl-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	226	9040
+nl-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	39	0
+nl-short-topics	folded_long	short	0	127	0	0	0	0		0	0	0	104	0
+pt-long-case128	folded_case	long	1	24	24	12050	0	0	0	11223	9042	0	207	8280
+pt-long-case24	folded_case	long	1	24	24	8785	0	0	24	8508	7679	0	36	1440
+pt-long-case512	folded_case	long	1	24	24	18332	0	0	0	16139	12255	0	913	37000
+pt-long-mixed	folded_long	long	1	24	24	2584	0	0		2562	884	0	298	11920
+pt-long-mixed-small	folded_long	long	0	24	0	0	0	0		0	0	0	54	0
+pt-medium-case128	folded_case	medium	1	75	75	3159	51	2034	0	2954	337	0	207	8280
+pt-medium-case24	folded_case	medium	1	75	75	2291	51	1485	75	2221	293	0	36	1440
+pt-medium-case512	folded_case	medium	1	75	75	4814	51	3095	0	4268	485	0	913	37000
+pt-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	298	11920
+pt-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	54	0
+pt-short-case128	folded_case	short	1	127	127	964	118	894	127	899	0	0	207	8280
+pt-short-case24	folded_case	short	1	127	127	698	118	655	127	675	0	0	36	1440
+pt-short-case512	folded_case	short	1	127	127	1436	118	1327	127	1274	0	0	913	37000
+pt-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	298	11920
+pt-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	54	0
+ro-long-case128	folded_case	long	1	23	23	19964	0	0	0	18075	15485	0	235	9400
+ro-long-case24	folded_case	long	1	23	23	11046	0	0	23	10963	9941	0	39	1560
+ro-long-case512	folded_case	long	1	23	23	27012	0	0	0	23008	18719	0	1114	44880
+ro-long-mixed	folded_long	long	1	23	23	2276	0	0		2211	970	0	273	10920
+ro-long-mixed-small	folded_long	long	0	23	0	0	0	0		0	0	0	45	0
+ro-medium-case128	folded_case	medium	1	75	75	6280	31	2232	0	5644	1368	0	235	9400
+ro-medium-case24	folded_case	medium	1	75	75	3436	31	1224	75	3398	872	0	39	1560
+ro-medium-case512	folded_case	medium	1	75	75	8615	31	3023	0	7239	1702	0	1114	44880
+ro-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	273	10920
+ro-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	45	0
+ro-short-case128	folded_case	short	1	127	127	1951	111	1699	127	1770	0	0	235	9400
+ro-short-case24	folded_case	short	1	127	127	1113	111	969	127	1112	0	0	39	1560
+ro-short-case512	folded_case	short	1	127	127	2589	111	2266	127	2222	0	0	1114	44880
+ro-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	273	10920
+ro-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	45	0
+ru-long-case128	caseUnfolded	long	1	24	24	6038	0	0	0	5790	3663	0	213	8600
+ru-long-case24	caseUnfolded	long	1	24	24	3639	0	0		3624	2704	0	37	1480
+ru-long-case512	caseUnfolded	long	1	24	24	8850	0	0	0	8229	4502	0	977	39560
+ru-long-head128	naturalUnfolded	long	1	24	24	6634	0	0	0	5261	3755	0	129	5440
+ru-long-head2048	inactive	long	0	24	0	0	0	0		0	0	0	2653	0
+ru-long-head512	naturalUnfolded	long	1	24	24	10584	0	0	0	7221	4502	0	581	24840
+ru-long-tail128	naturalUnfolded	long	1	24	24	224	0	0	0	182	22	0	128	5560
+ru-long-tail2048	inactive	long	0	24	0	0	0	0		0	0	0	2599	0
+ru-long-tail512	inactive	long	0	24	0	0	0	0		0	0	0	551	0
+ru-medium-case128	caseUnfolded	medium	1	75	39	1096	0	0	61	1064	271	0	213	8600
+ru-medium-case24	caseUnfolded	medium	1	75	75	1104	0	0		1099	216	0	37	1480
+ru-medium-case512	caseUnfolded	medium	1	75	39	1620	0	0	61	1529	322	0	977	39560
+ru-medium-head128	naturalUnfolded	medium	1	75	39	1188	0	0	61	952	247	0	129	5440
+ru-medium-head2048	inactive	medium	0	75	0	0	0	0		0	0	0	2653	0
+ru-medium-head512	naturalUnfolded	medium	1	75	39	1919	0	0	61	1324	307	0	581	24840
+ru-medium-tail128	naturalUnfolded	medium	1	75	39	38	0	0	61	32	0	0	128	5560
+ru-medium-tail2048	inactive	medium	0	75	0	0	0	0		0	0	0	2599	0
+ru-medium-tail512	inactive	medium	0	75	0	0	0	0		0	0	0	551	0
+ru-short-case128	caseUnfolded	short	1	127	0	0	0	0	127	0	0	0	213	8600
+ru-short-case24	caseUnfolded	short	1	127	127	325	0	0		323	0	0	37	1480
+ru-short-case512	caseUnfolded	short	1	127	0	0	0	0	127	0	0	0	977	39560
+ru-short-head128	naturalUnfolded	short	1	127	0	0	0	0	127	0	0	0	129	5440
+ru-short-head2048	inactive	short	0	127	0	0	0	0		0	0	0	2653	0
+ru-short-head512	naturalUnfolded	short	1	127	0	0	0	0	127	0	0	0	581	24840
+ru-short-tail128	naturalUnfolded	short	1	127	0	0	0	0	127	0	0	0	128	5560
+ru-short-tail2048	inactive	short	0	127	0	0	0	0		0	0	0	2599	0
+ru-short-tail512	inactive	short	0	127	0	0	0	0		0	0	0	551	0
+sv-long-case128	folded_case	long	1	24	24	19379	0	0	0	17784	14274	0	216	8640
+sv-long-case24	folded_case	long	1	24	24	11056	0	0	24	10346	9943	0	39	1560
+sv-long-case512	folded_case	long	1	24	24	25981	0	0	0	22494	16734	0	1014	40720
+sv-long-mixed	folded_long	long	1	24	24	3267	0	0		3162	1592	0	282	11280
+sv-long-mixed-small	folded_long	long	0	24	0	0	0	0		0	0	0	43	0
+sv-medium-case128	folded_case	medium	1	75	75	5253	46	3015	0	4804	574	0	216	8640
+sv-medium-case24	folded_case	medium	1	75	75	3011	46	1711	75	2822	449	0	39	1560
+sv-medium-case512	folded_case	medium	1	75	75	7038	46	4075	0	6142	647	0	1014	40720
+sv-medium-mixed	folded_long	medium	1	75	0	0	0	0		0	0	0	282	11280
+sv-medium-mixed-small	folded_long	medium	0	75	0	0	0	0		0	0	0	43	0
+sv-short-case128	folded_case	short	1	127	127	1725	122	1659	127	1569	0	0	216	8640
+sv-short-case24	folded_case	short	1	127	127	969	122	934	127	895	0	0	39	1560
+sv-short-case512	folded_case	short	1	127	127	2336	122	2249	127	2023	0	0	1014	40720
+sv-short-mixed	folded_long	short	1	127	0	0	0	0		0	0	0	282	11280
+sv-short-mixed-small	folded_long	short	0	127	0	0	0	0		0	0	0	43	0
+uk-long-rank0n192	langsUnfolded	long	1	24	24	9251	0	0	0	7197	4652	0	182	8040
+uk-long-rank512n1024	inactive	long	0	24	0	0	0	0		0	0	0	1161	0
+uk-medium-rank0n192	langsUnfolded	medium	1	80	57	3296	0	0	57	2552	727	0	182	8040
+uk-medium-rank512n1024	inactive	medium	0	80	0	0	0	0		0	0	0	1161	0
+uk-short-rank0n192	langsUnfolded	short	1	120	0	0	0	0	120	0	0	0	182	8040
+uk-short-rank512n1024	inactive	short	0	120	0	0	0	0		0	0	0	1161	0
+vocab-de-long-r128	vocab	long	1	12	12	8	0	0	0	6	0	0	66	3520
+vocab-de-long-r24	vocab	long	1	12	12	4	0	0	0	2	0	0	12	600
+vocab-de-long-r512	vocab	long	1	12	12	45	0	0	0	33	0	0	268	14080
+vocab-de-medium-r128	vocab	medium	1	12	12	0	0	0	0	0	0	0	66	3520
+vocab-de-medium-r24	vocab	medium	1	12	12	0	0	0	0	0	0	0	12	600
+vocab-de-medium-r512	vocab	medium	1	12	12	0	0	0	0	0	0	0	268	14080
+vocab-de-short-r128	vocab	short	1	12	12	0	8	0	12	0	0	0	66	3520
+vocab-de-short-r24	vocab	short	1	12	12	0	8	0	12	0	0	0	12	600
+vocab-de-short-r512	vocab	short	1	12	12	1	8	1	12	1	0	0	268	14080
+vocab-es-long-r128	vocab	long	1	12	12	2	0	0	0	2	0	0	65	2760
+vocab-es-long-r24	vocab	long	1	12	5	1	0	0		1	0	0	12	480
+vocab-es-long-r512	vocab	long	1	12	12	5	0	0	0	5	0	0	263	11200
+vocab-es-medium-r128	vocab	medium	1	12	12	0	0	0	0	0	0	0	65	2760
+vocab-es-medium-r24	vocab	medium	1	12	1	0	0	0		0	0	0	12	480
+vocab-es-medium-r512	vocab	medium	1	12	12	3	0	0	0	3	0	0	263	11200
+vocab-es-short-r128	vocab	short	1	12	12	0	12	0	12	0	0	0	65	2760
+vocab-es-short-r24	vocab	short	1	12	0	0	0	0		0	0	0	12	480
+vocab-es-short-r512	vocab	short	1	12	12	0	12	0	12	0	0	0	263	11200
+vocab-fr-long-r128	vocab	long	1	12	12	5	0	0	0	5	0	0	66	2720
+vocab-fr-long-r24	vocab	long	1	12	12	0	0	0	0	0	0	0	12	520
+vocab-fr-long-r512	vocab	long	1	12	12	27	0	0	0	27	1	0	261	10680
+vocab-fr-medium-r128	vocab	medium	1	12	12	1	0	0	0	1	0	0	66	2720
+vocab-fr-medium-r24	vocab	medium	1	12	12	0	0	0	0	0	0	0	12	520
+vocab-fr-medium-r512	vocab	medium	1	12	12	3	0	0	0	3	0	0	261	10680
+vocab-fr-short-r128	vocab	short	1	12	12	0	12	0	12	0	0	0	66	2720
+vocab-fr-short-r24	vocab	short	1	12	12	0	12	0	12	0	0	0	12	520
+vocab-fr-short-r512	vocab	short	1	12	12	0	12	0	12	0	0	0	261	10680
+zh-long-head128	inactive	long	0	13	0	0	0	0		0	0	0	128	0
+zh-long-head2048	inactive	long	0	13	0	0	0	0		0	0	0	2048	0
+zh-long-head512	inactive	long	0	13	0	0	0	0		0	0	0	512	0
+zh-long-tail128	inactive	long	0	13	0	0	0	0		0	0	0	128	0
+zh-long-tail2048	inactive	long	0	13	0	0	0	0		0	0	0	2048	0
+zh-long-tail512	inactive	long	0	13	0	0	0	0		0	0	0	512	0
+zh-medium-head128	inactive	medium	0	75	0	0	0	0		0	0	0	128	0
+zh-medium-head2048	inactive	medium	0	75	0	0	0	0		0	0	0	2048	0
+zh-medium-head512	inactive	medium	0	75	0	0	0	0		0	0	0	512	0
+zh-medium-tail128	inactive	medium	0	75	0	0	0	0		0	0	0	128	0
+zh-medium-tail2048	inactive	medium	0	75	0	0	0	0		0	0	0	2048	0
+zh-medium-tail512	inactive	medium	0	75	0	0	0	0		0	0	0	512	0
+zh-short-head128	inactive	short	0	127	0	0	0	0		0	0	0	128	0
+zh-short-head2048	inactive	short	0	127	0	0	0	0		0	0	0	2048	0
+zh-short-head512	inactive	short	0	127	0	0	0	0		0	0	0	512	0
+zh-short-tail128	inactive	short	0	127	0	0	0	0		0	0	0	128	0
+zh-short-tail2048	inactive	short	0	127	0	0	0	0		0	0	0	2048	0
+zh-short-tail512	inactive	short	0	127	0	0	0	0		0	0	0	512	0

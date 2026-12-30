@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/fifteenth
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+V=package/validation
+for d in counted held-labels lean-pair;do
+ until test -e "$d/all.done";do sleep 20;done
+ echo "$d done"
+done
+bash make-archive
+for d in subscribers heads;do
+ until test -e "$d/all.done";do sleep 25;done
+ if [[ "$d" == subscribers ]];then names='rows15 evidence15';else names='links15';fi
+ python3 costs/score.py "$d" $names >"costs/$d.txt.new"
+ mv "costs/$d.txt.new" "costs/$d.txt"
+ cp "costs/$d.txt" "$V/costs/"
+done
+until test -s pair-gap/full/summary.tsv;do sleep 25;done
+(cd pair-gap;sha256sum --quiet -c SHA256SUMS;python3 -B report.py --out full >full-report.txt)
+cp -r pair-gap "$V/"
+cp preflight "$V/analysis/"
+bash make-archive
+cd "$V"
+find . -type f ! -name ARCHIVE.sha256 -print0|LC_ALL=C sort -z|xargs -0 sha256sum >ARCHIVE.sha256
+python3 -B verify.py

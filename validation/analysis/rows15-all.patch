@@ -1,0 +1,85 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 3d41ce1b..6a8d377c 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -99,7 +99,7 @@ impl Group {
+     }
+ 
+     pub(crate) fn first_hit_suffices(&self, pattern: usize) -> bool {
+-        matches!(&self.targets[pattern], super::Items::One(e) if e.threshold == 1 && e.guard == UNCONDITIONAL)
++        matches!(&*self.targets[pattern], [e] if e.threshold == 1 && e.guard == UNCONDITIONAL)
+     }
+ 
+     #[inline]
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..d61da4c3 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -2,7 +2,7 @@ use std::{num::NonZeroUsize, sync::Arc};
+ 
+ use super::{
+     AnchorPlan, CompiledRule, CompiledSegment, Dictionary, EvaluationPlan, Evidence, Group,
+-    GroupPlan, Items, RuleInput, RuleMasks, Subscriber,
++    GroupPlan, RuleInput, RuleMasks, Subscriber,
+ };
+ use crate::{
+     MatcherError,
+@@ -126,7 +126,7 @@ impl Group {
+                 // A condition's first alternative sorts before its others.
+                 // Its owner and fact are therefore known for every posting.
+                 let first_direct = chunk[0].1.direct();
+-                let mut iter = chunk.iter().filter_map(|&(_, sub)| {
++                let iter = chunk.iter().filter_map(|&(_, sub)| {
+                     let segment = &segments[sub.target()];
+                     (!segment.duplicate).then(|| Evidence {
+                         fact: layout.terms[segment.edge],
+@@ -141,12 +141,8 @@ impl Group {
+                         },
+                     })
+                 });
+-                let first = iter.next().expect("every pattern has a fact owner");
+-                let targets = if let Some(second) = iter.next() {
+-                    Items::Many([first, second].into_iter().chain(iter).collect())
+-                } else {
+-                    Items::One(first)
+-                };
++                let targets: Box<[Evidence]> = iter.collect();
++                assert!(!targets.is_empty(), "every pattern has a fact owner");
+                 let entries = &*targets;
+                 if !remap
+                     && chunk.len() >= super::SHARED_FACT_FANOUT
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..d12db8eb 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -21,7 +21,7 @@ pub(crate) use plan::ExistencePlan;
+ use crate::{
+     MatcherError, RuleId,
+     search::Index,
+-    syntax::{self, Guard, Items},
++    syntax::{self, Guard},
+     views::Transform,
+ };
+ 
+@@ -109,7 +109,7 @@ pub(crate) struct Dictionary {
+     pub rules: Vec<RuleIndex>,
+     pub index: Index,
+     pub(crate) quads: Option<Box<crate::search::Quads>>,
+-    pub targets: Vec<Items<Evidence>>,
++    pub targets: Vec<Box<[Evidence]>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
+     pub distinct_conditions: usize,
+diff --git a/matcher_rs/src/syntax/mod.rs b/matcher_rs/src/syntax/mod.rs
+index f5c9515c..657e5fd2 100644
+--- a/matcher_rs/src/syntax/mod.rs
++++ b/matcher_rs/src/syntax/mod.rs
+@@ -100,7 +100,7 @@ impl<'a> Alternative<'a> {
+     }
+ }
+ 
+-// The common case is one alternative per segment or one target per pattern.
++// The common case is one alternative per segment.
+ #[derive(Clone)]
+ pub(crate) enum Items<T> {
+     One(T),

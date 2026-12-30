@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+O=/workspace/scratch/ongoing
+cd "$O/fifteenth/held-labels"
+export MS=4 PAIRS=3 BLOCKS=4 PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+sha256sum -c --quiet preregistered
+(cd ../label-fixed;sha256sum -c --quiet generated.sha256;cmp generated.sha256 ../held-labels/generated.sha256)
+lane(){
+ local cpu=$1 panel=$2
+ flock "$O/verified/cpu-$cpu.lock" ./measure "$cpu" full13 "$panel"
+ until test -e ../lean15-verified.done;do
+  if grep -qsE '^error|FAILED\.' ../lean15-run.log "$O/main/lean15.log";then exit 1; fi
+  sleep 20
+ done
+ flock "$O/verified/cpu-$cpu.lock" ./measure "$cpu" lean15 "$panel"
+ touch "$panel.done"
+}
+lane 1 label-held-ar >ar.log 2>&1 &
+lane 3 label-held-hi >hi.log 2>&1 &
+wait
+for panel in label-held-ar label-held-hi;do test -e "$panel.done";done
+for f in runs/*.tsv;do sha256sum --quiet -c "${f%.tsv}.digests";done
+(cd ../label-fixed;sha256sum -c --quiet generated.sha256;cmp generated.sha256 ../held-labels/generated.sha256)
+for k in audits comparisons clocks strata;do python3 "$k.py" >"$k.txt";done
+sha256sum runs/*.tsv plans/*.txt results/labels >checksums.sha256
+touch all.done

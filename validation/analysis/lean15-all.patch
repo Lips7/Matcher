@@ -1,0 +1,80 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..beb00a39 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -353,7 +353,7 @@ impl Compiled {
+         scratch.begin_terms(0);
+         let mut source_base = 0;
+         // Keep the interleaved byte DFA for complete blocks.
+-        if (REMAPPED || (!prefix && !RETIRE))
++        if !prefix
+             && let Some(index) = &group.normalized
+             && (witness
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 35fdc83e..b5a278d8 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1800,6 +1800,35 @@ fn stable_scalar_scan_preserves_both_scopes_across_projection() {
+             assert_eq!(checked_positions(&both, &text), expected, "{pad} {tail:?}");
+         }
+     }
++    // Complete scans retain evidence across a projection. A
++    // failed guard, pending count or later veto still needs evidence.
++    let block = crate::search::MIN_BLOCK_BYTES;
++    for width in [block - 1, block, block + 1, 2 * block] {
++        let texts: Vec<_> = [
++            "ж⼀ ж ж", // the normalized guard fails before succeeding
++            "жжж Я",   // pending veto wins in one scope
++            "жжжжж Ж", // overlapping counts and a repeated doublet
++            "ж ж Ж",   // upper bound crossed only after projection
++            "社 ж㍿",  // shared count, projected suffix
++            "社 ж㊓",  // ж社 starts before the projected scalar
++            "α ж α𝛂",  // supplementary mapped alternative
++            "жжж",     // no projection
++            "",        // reset scratch after a dense row
++            "ж ж",     // previously retired patterns are live again
++        ]
++        .map(|sample| format!("{sample}{}", " ".repeat(width - sample.len())))
++        .into();
++        let inputs: Vec<_> = texts.iter().map(String::as_str).collect();
++        let batch = both.batch_find_all(&inputs);
++        for (text, mut row) in inputs.into_iter().zip(batch) {
++            let mut expected = exact.find_all(text);
++            expected.extend(folded.find_all(text));
++            expected.sort_by_key(|hit| hit.id);
++            row.sort_by_key(|hit| hit.id);
++            assert_eq!(row, expected, "{width}");
++            assert_eq!(checked_positions(&both, text), expected, "{width}");
++        }
++    }
+ }
+ 
+ #[test]
+@@ -1831,15 +1860,18 @@ fn stable_scalar_start_miss_still_checks_normalized_initials() {
+         ("ß", false, &[]),
+         ("𝛂𝛃", true, &[(2, 0, 8)]),
+     ] {
+-        assert_eq!(group.index.scalar_start(text), None);
+         assert_eq!(crate::views::may_change(text, check), changes);
+-        let hits = checked_positions(&matcher, text);
+-        assert!(
+-            hits.iter()
+-                .map(|h| (h.id, h.start, h.end))
+-                .eq(want.iter().copied()),
+-            "{text} {hits:?}"
+-        );
++        for pad in [0, crate::search::MIN_BLOCK_BYTES] {
++            let source = format!("{}{text}", " ".repeat(pad));
++            assert_eq!(group.index.scalar_start(&source), None);
++            let hits = checked_positions(&matcher, &source);
++            assert!(
++                hits.iter()
++                    .map(|h| (h.id, h.start, h.end))
++                    .eq(want.iter().map(|&(id, a, b)| (id, a + pad, b + pad))),
++                "{text} {hits:?}"
++            );
++        }
+     }
+     // A later original lead must not truncate an earlier mapped initial.
+     assert_eq!(group.index.scalar_start("𝛂α"), Some(4));

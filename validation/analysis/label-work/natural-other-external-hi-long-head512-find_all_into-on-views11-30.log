@@ -1,0 +1,33 @@
+==3386332== Callgrind, a call-graph generating cache profiler
+==3386332== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==3386332== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==3386332== Command: /workspace/scratch/batchlab/profile-on-views11 external/hi-long-head512 find_all_into --paired
+==3386332== 
+--3386332-- warning: L3 cache found, using its data for the LL simulation.
+--3386332-- warning: specified LL cache: line_size 64  assoc 1  total_size 335,544,320
+--3386332-- warning: simulated LL cache: line_size 64  assoc 1  total_size 268,435,456
+==3386332== For interactive control, run 'callgrind_control -h'.
+==3386332== 
+==3386332== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==3386332== Collected : 149942102 36268191 11074984 16666 1147986 116994 4180 10787 9634 26658458 1594866 28940 745
+==3386332== 
+==3386332== I   refs:      149,942,102
+==3386332== I1  misses:         16,666
+==3386332== LLi misses:          4,180
+==3386332== I1  miss rate:        0.01%
+==3386332== LLi miss rate:        0.00%
+==3386332== 
+==3386332== D   refs:       47,343,175  (36,268,191 rd + 11,074,984 wr)
+==3386332== D1  misses:      1,264,980  ( 1,147,986 rd +    116,994 wr)
+==3386332== LLd misses:         20,421  (    10,787 rd +      9,634 wr)
+==3386332== D1  miss rate:         2.7% (       3.2%   +        1.1%  )
+==3386332== LLd miss rate:         0.0% (       0.0%   +        0.1%  )
+==3386332== 
+==3386332== LL refs:         1,281,646  ( 1,164,652 rd +    116,994 wr)
+==3386332== LL misses:          24,601  (    14,967 rd +      9,634 wr)
+==3386332== LL miss rate:          0.0% (       0.0%   +        0.1%  )
+==3386332== 
+==3386332== Branches:       26,687,398  (26,658,458 cond +     28,940 ind)
+==3386332== Mispredicts:     1,595,611  ( 1,594,866 cond +        745 ind)
+==3386332== Mispred rate:          6.0% (       6.0%     +        2.6%   )
+totals: 149942102 36268191 11074984 16666 1147986 116994 4180 10787 9634 26658458 1594866 28940 745

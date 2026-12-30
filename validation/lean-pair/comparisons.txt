@@ -1,0 +1,4 @@
+panel               mode   fix APIs    gCPU   gWall    unit   uWall  replay   rWall   -   +   top largest baseline CPU contributor per unit
+Worker lean15
+natural-other       single  90  360  +0.29%  +2.51%  +3.13%  +9.52%  +2.19%  +7.85%   0   0  7.7% external/ar-long-head2048
+natural-other-batch batch   90  360  +0.21%  +1.08%  +2.40%  +5.73%  +1.51%  +3.36%   1   1  7.5% external/el-long-head2048

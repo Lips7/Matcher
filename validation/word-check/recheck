@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+(cd label-fixed;sha256sum --quiet -c generated.sha256;cmp generated.sha256 ../held-labels/generated.sha256)
+python3 word-check/check.py /workspace/Matcher |cmp - word-check/corrected.tsv
+python3 word-check/emit.py >held-labels/corrected.tsv
+cd held-labels
+sha256sum --quiet -c preregistered
+for f in runs/*.tsv;do sha256sum --quiet -c "${f%.tsv}.digests";done
+sed 's/expected.tsv/corrected.tsv/g' strata.py >validated.py
+python3 validated.py >validated.txt
+sha256sum runs/*.tsv plans/*.txt results/labels validated.py validated.txt corrected.tsv >checksums.sha256
+touch all.done

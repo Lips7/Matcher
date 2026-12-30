@@ -1,0 +1,138 @@
+panel	cell	event	views11_per_pass	full13_per_pass	delta
+natural-other	external/ar-long-head512/find_all_into	Ir	3820602.25	3528006.90	-292595.35
+natural-other	external/ar-long-head512/find_all_into	Dr	996492.90	964749.80	-31743.10
+natural-other	external/ar-long-head512/find_all_into	Dw	347405.00	320852.00	-26553.00
+natural-other	external/ar-long-head512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/ar-long-head512/find_all_into	D1mr	37243.05	34939.95	-2303.10
+natural-other	external/ar-long-head512/find_all_into	D1mw	3079.35	2826.05	-253.30
+natural-other	external/ar-long-head512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/ar-long-head512/find_all_into	DLmr	0.05	-0.05	-0.10
+natural-other	external/ar-long-head512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/ar-long-head512/find_all_into	Bc	647855.70	664718.80	+16863.10
+natural-other	external/ar-long-head512/find_all_into	Bcm	45363.45	45962.15	+598.70
+natural-other	external/ar-long-head512/find_all_into	Bi	50.00	2.00	-48.00
+natural-other	external/ar-long-head512/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/ar-long-tail512/find_all_into	Ir	2157107.60	2029040.20	-128067.40
+natural-other	external/ar-long-tail512/find_all_into	Dr	372659.45	429607.55	+56948.10
+natural-other	external/ar-long-tail512/find_all_into	Dw	68735.00	59970.05	-8764.95
+natural-other	external/ar-long-tail512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/ar-long-tail512/find_all_into	D1mr	16428.00	14683.95	-1744.05
+natural-other	external/ar-long-tail512/find_all_into	D1mw	594.95	594.30	-0.65
+natural-other	external/ar-long-tail512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/ar-long-tail512/find_all_into	DLmr	0.00	0.00	+0.00
+natural-other	external/ar-long-tail512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/ar-long-tail512/find_all_into	Bc	449352.90	473323.55	+23970.65
+natural-other	external/ar-long-tail512/find_all_into	Bcm	18261.95	17892.05	-369.90
+natural-other	external/ar-long-tail512/find_all_into	Bi	50.00	2.00	-48.00
+natural-other	external/ar-long-tail512/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/he-long-head512/find_all_into	Ir	2624080.50	2427009.30	-197071.20
+natural-other	external/he-long-head512/find_all_into	Dr	675706.70	655031.85	-20674.85
+natural-other	external/he-long-head512/find_all_into	Dw	237328.00	215201.00	-22127.00
+natural-other	external/he-long-head512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/he-long-head512/find_all_into	D1mr	26647.00	25195.95	-1451.05
+natural-other	external/he-long-head512/find_all_into	D1mw	2408.15	2248.60	-159.55
+natural-other	external/he-long-head512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/he-long-head512/find_all_into	DLmr	0.00	-0.05	-0.05
+natural-other	external/he-long-head512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/he-long-head512/find_all_into	Bc	449503.30	462098.90	+12595.60
+natural-other	external/he-long-head512/find_all_into	Bcm	30984.75	31903.05	+918.30
+natural-other	external/he-long-head512/find_all_into	Bi	37.00	1.00	-36.00
+natural-other	external/he-long-head512/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	Ir	1473012.45	1392992.70	-80019.75
+natural-other	external/he-long-tail512/find_all_into	Dr	248791.10	289267.25	+40476.15
+natural-other	external/he-long-tail512/find_all_into	Dw	42232.05	36252.05	-5980.00
+natural-other	external/he-long-tail512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	D1mr	10315.00	9241.05	-1073.95
+natural-other	external/he-long-tail512/find_all_into	D1mw	332.15	341.15	+9.00
+natural-other	external/he-long-tail512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	DLmr	-0.05	0.00	+0.05
+natural-other	external/he-long-tail512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/he-long-tail512/find_all_into	Bc	310773.25	329533.30	+18760.05
+natural-other	external/he-long-tail512/find_all_into	Bcm	12936.95	12937.40	+0.45
+natural-other	external/he-long-tail512/find_all_into	Bi	37.00	1.00	-36.00
+natural-other	external/he-long-tail512/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/hi-long-head512/find_all_into	Ir	3753652.80	2712409.60	-1041243.20
+natural-other	external/hi-long-head512/find_all_into	Dr	916801.70	756060.75	-160740.95
+natural-other	external/hi-long-head512/find_all_into	Dw	274234.00	257417.00	-16817.00
+natural-other	external/hi-long-head512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/hi-long-head512/find_all_into	D1mr	29787.95	28026.90	-1761.05
+natural-other	external/hi-long-head512/find_all_into	D1mw	2866.55	2667.95	-198.60
+natural-other	external/hi-long-head512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/hi-long-head512/find_all_into	DLmr	-0.05	0.05	+0.10
+natural-other	external/hi-long-head512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/hi-long-head512/find_all_into	Bc	657407.40	499159.60	-158247.80
+natural-other	external/hi-long-head512/find_all_into	Bcm	40868.55	32445.50	-8423.05
+natural-other	external/hi-long-head512/find_all_into	Bi	49.00	1.00	-48.00
+natural-other	external/hi-long-head512/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/hi-long-tail512/find_all_into	Ir	2320585.55	1404415.30	-916170.25
+natural-other	external/hi-long-tail512/find_all_into	Dr	374805.55	282163.30	-92642.25
+natural-other	external/hi-long-tail512/find_all_into	Dw	30099.05	25127.05	-4972.00
+natural-other	external/hi-long-tail512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/hi-long-tail512/find_all_into	D1mr	8026.10	7149.00	-877.10
+natural-other	external/hi-long-tail512/find_all_into	D1mw	254.70	218.50	-36.20
+natural-other	external/hi-long-tail512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/hi-long-tail512/find_all_into	DLmr	0.05	0.00	-0.05
+natural-other	external/hi-long-tail512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/hi-long-tail512/find_all_into	Bc	485696.70	332068.50	-153628.20
+natural-other	external/hi-long-tail512/find_all_into	Bcm	20902.95	11801.25	-9101.70
+natural-other	external/hi-long-tail512/find_all_into	Bi	49.00	1.00	-48.00
+natural-other	external/hi-long-tail512/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/hi-medium-head512/find_all_into	Ir	1111704.15	1108054.45	-3649.70
+natural-other	external/hi-medium-head512/find_all_into	Dr	311042.60	312234.10	+1191.50
+natural-other	external/hi-medium-head512/find_all_into	Dw	128519.05	128334.05	-185.00
+natural-other	external/hi-medium-head512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/hi-medium-head512/find_all_into	D1mr	8980.95	8981.05	+0.10
+natural-other	external/hi-medium-head512/find_all_into	D1mw	270.35	270.45	+0.10
+natural-other	external/hi-medium-head512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/hi-medium-head512/find_all_into	DLmr	0.00	0.00	+0.00
+natural-other	external/hi-medium-head512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/hi-medium-head512/find_all_into	Bc	190944.80	190945.30	+0.50
+natural-other	external/hi-medium-head512/find_all_into	Bcm	14114.05	13607.95	-506.10
+natural-other	external/hi-medium-head512/find_all_into	Bi	1.00	1.00	+0.00
+natural-other	external/hi-medium-head512/find_all_into	Bim	0.00	0.00	+0.00
+natural-other	external/ru-long-tail512/find_all_into	Ir	1883717.10	1881284.15	-2432.95
+natural-other	external/ru-long-tail512/find_all_into	Dr	392280.55	393256.95	+976.40
+natural-other	external/ru-long-tail512/find_all_into	Dw	54974.05	54626.05	-348.00
+natural-other	external/ru-long-tail512/find_all_into	I1mr	0.00	0.00	+0.00
+natural-other	external/ru-long-tail512/find_all_into	D1mr	15663.00	15679.10	+16.10
+natural-other	external/ru-long-tail512/find_all_into	D1mw	451.80	432.10	-19.70
+natural-other	external/ru-long-tail512/find_all_into	ILmr	0.00	0.00	+0.00
+natural-other	external/ru-long-tail512/find_all_into	DLmr	-0.05	0.00	+0.05
+natural-other	external/ru-long-tail512/find_all_into	DLmw	0.00	0.00	+0.00
+natural-other	external/ru-long-tail512/find_all_into	Bc	442163.20	442172.10	+8.90
+natural-other	external/ru-long-tail512/find_all_into	Bcm	15275.60	15420.65	+145.05
+natural-other	external/ru-long-tail512/find_all_into	Bi	576.00	576.00	+0.00
+natural-other	external/ru-long-tail512/find_all_into	Bim	0.00	0.00	+0.00
+proofs_equal=8 all_cells_reps=10,30
+proof	natural-other	external/ar-long-head512/find_all_into	on-full13	10	24 e9b012bd86cdf912
+proof	natural-other	external/ar-long-head512/find_all_into	on-full13	30	24 e9b012bd86cdf912
+proof	natural-other	external/ar-long-head512/find_all_into	on-views11	10	24 e9b012bd86cdf912
+proof	natural-other	external/ar-long-head512/find_all_into	on-views11	30	24 e9b012bd86cdf912
+proof	natural-other	external/ar-long-tail512/find_all_into	on-full13	10	24 1bde62d0ac7ce61b
+proof	natural-other	external/ar-long-tail512/find_all_into	on-full13	30	24 1bde62d0ac7ce61b
+proof	natural-other	external/ar-long-tail512/find_all_into	on-views11	10	24 1bde62d0ac7ce61b
+proof	natural-other	external/ar-long-tail512/find_all_into	on-views11	30	24 1bde62d0ac7ce61b
+proof	natural-other	external/he-long-head512/find_all_into	on-full13	10	18 eceb6cbf8cab53d2
+proof	natural-other	external/he-long-head512/find_all_into	on-full13	30	18 eceb6cbf8cab53d2
+proof	natural-other	external/he-long-head512/find_all_into	on-views11	10	18 eceb6cbf8cab53d2
+proof	natural-other	external/he-long-head512/find_all_into	on-views11	30	18 eceb6cbf8cab53d2
+proof	natural-other	external/he-long-tail512/find_all_into	on-full13	10	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/find_all_into	on-full13	30	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/find_all_into	on-views11	10	18 e9d1a07b188f342b
+proof	natural-other	external/he-long-tail512/find_all_into	on-views11	30	18 e9d1a07b188f342b
+proof	natural-other	external/hi-long-head512/find_all_into	on-full13	10	24 fb78e92c9814a2a7
+proof	natural-other	external/hi-long-head512/find_all_into	on-full13	30	24 fb78e92c9814a2a7
+proof	natural-other	external/hi-long-head512/find_all_into	on-views11	10	24 fb78e92c9814a2a7
+proof	natural-other	external/hi-long-head512/find_all_into	on-views11	30	24 fb78e92c9814a2a7
+proof	natural-other	external/hi-long-tail512/find_all_into	on-full13	10	24 dc3e0d4c2ff5fbec
+proof	natural-other	external/hi-long-tail512/find_all_into	on-full13	30	24 dc3e0d4c2ff5fbec
+proof	natural-other	external/hi-long-tail512/find_all_into	on-views11	10	24 dc3e0d4c2ff5fbec
+proof	natural-other	external/hi-long-tail512/find_all_into	on-views11	30	24 dc3e0d4c2ff5fbec
+proof	natural-other	external/hi-medium-head512/find_all_into	on-full13	10	75 1854cad1041bbcf5
+proof	natural-other	external/hi-medium-head512/find_all_into	on-full13	30	75 1854cad1041bbcf5
+proof	natural-other	external/hi-medium-head512/find_all_into	on-views11	10	75 1854cad1041bbcf5
+proof	natural-other	external/hi-medium-head512/find_all_into	on-views11	30	75 1854cad1041bbcf5
+proof	natural-other	external/ru-long-tail512/find_all_into	on-full13	10	24 9618e1ab0c0c71f0
+proof	natural-other	external/ru-long-tail512/find_all_into	on-full13	30	24 9618e1ab0c0c71f0
+proof	natural-other	external/ru-long-tail512/find_all_into	on-views11	10	24 9618e1ab0c0c71f0
+proof	natural-other	external/ru-long-tail512/find_all_into	on-views11	30	24 9618e1ab0c0c71f0

@@ -1,0 +1,25 @@
+#!/bin/bash
+# Same panel entry and pinned input order. Keep the lane lease across successive
+# tiny panels. The original dispatcher revalidates completed fixtures under lock.
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing
+. "$s/tool-env";. "$s/business-results/env"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+cd "$O/fifteenth/pair-gap"
+lane(){
+ local cpu=$1
+ flock "$O/verified/cpu-$cpu.lock" python3 -B - "$cpu" <<'PY'
+import kit,sys,subprocess
+from pathlib import Path
+out=Path('full').resolve()
+config=kit.settings(out)
+cpu=int(sys.argv[1])
+kit.check_kit()
+for name,r in kit.fixtures(config).items():
+    if r['cpu']!=cpu:continue
+    if not (out/'raw'/name).exists():subprocess.run([sys.executable,'-B',str(Path('kit.py').resolve()),'_panel',str(out),name],check=True)
+    kit.load(out,r,config)
+print('lane',cpu,'verified',flush=True)
+PY
+}
+lane 1 & a=$!;lane 3 & b=$!;wait "$a" && wait "$b"

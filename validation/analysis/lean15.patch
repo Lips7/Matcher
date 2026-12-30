@@ -1,0 +1,13 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..beb00a39 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -353,7 +353,7 @@ impl Compiled {
+         scratch.begin_terms(0);
+         let mut source_base = 0;
+         // Keep the interleaved byte DFA for complete blocks.
+-        if (REMAPPED || (!prefix && !RETIRE))
++        if !prefix
+             && let Some(index) = &group.normalized
+             && (witness
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
