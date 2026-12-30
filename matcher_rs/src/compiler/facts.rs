@@ -4,10 +4,24 @@ use super::{CompiledRule, CompiledSegment, Subscriber};
 use crate::{Transform, syntax::Parsed};
 use std::collections::BTreeMap;
 
+// A completed fact can nominate a single rule with at most one
+// remaining requirement and one veto. Keep the ID posting lists
+// independent so ID-only queries never load position metadata.
+#[derive(Clone, Copy)]
+pub(crate) enum PositionCheck {
+    Skip,
+    Emit(crate::RuleId),
+    Require(crate::RuleId, u32),
+    Veto(crate::RuleId, u32),
+    Both(crate::RuleId, u32, u32),
+    General,
+}
+
 #[derive(Default)]
 pub(crate) struct Facts {
     terms: Vec<usize>,
     heads: Vec<usize>,
+    checks: Box<[PositionCheck]>,
     next: Vec<usize>,
     pub(crate) masks: Option<Box<RuleBlocks>>,
     pub(crate) pending: Box<[u64]>,
@@ -159,9 +173,37 @@ impl Layout {
                 next[id] = tail;
             }
         }
+        // Only one nominee can use a direct check. Other rules may
+        // still read the same fact as a requirement or veto.
+        let checks = if u32::try_from(heads.len()).is_ok() {
+            heads
+                .iter()
+                .map(|&i| {
+                    let Some(rule) = rules.get(i) else {
+                        return PositionCheck::Skip;
+                    };
+                    if next.get(i).is_some_and(|&n| n != usize::MAX) {
+                        return PositionCheck::General;
+                    }
+                    let end = rules.get(i + 1).map_or(self.terms.len(), |r| r.term_start);
+                    let id = rule.id();
+                    match (rule.positive, &self.terms[rule.term_start + 1..end]) {
+                        (1, []) => PositionCheck::Emit(id),
+                        (2, &[b]) => PositionCheck::Require(id, b as u32),
+                        (1, &[v]) => PositionCheck::Veto(id, v as u32),
+                        (2, &[b, v]) => PositionCheck::Both(id, b as u32, v as u32),
+                        _ => PositionCheck::General,
+                    }
+                })
+                .collect()
+        } else {
+            // Keep the full-width posting lists for larger fact indices.
+            Box::default()
+        };
         Facts {
             terms: self.terms,
             heads,
+            checks,
             next,
             masks: None,
             pending: Box::default(),
@@ -179,6 +221,13 @@ pub(crate) fn spelling_bit(pattern: usize) -> u64 {
 }
 
 impl Facts {
+    pub(crate) fn position_check(&self, fact: usize) -> PositionCheck {
+        self.checks
+            .get(fact)
+            .copied()
+            .unwrap_or(PositionCheck::General)
+    }
+
     // A verified occurrence can supply a rule's earliest start. Compile
     // the spellings that might still change that rule after all possible
     // earlier starts have been observed. Use the final remapped order.

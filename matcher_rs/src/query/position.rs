@@ -8,7 +8,7 @@ use std::{
 use super::{Scratch, stream::Goal};
 use crate::{
     Match,
-    compiler::{Compiled, Evidence, Group, Scope},
+    compiler::{Compiled, Evidence, Group, PositionCheck, Scope},
     views::{Projected, Transform},
 };
 
@@ -1006,28 +1006,52 @@ impl Compiled {
     pub(super) fn emit_positions(&self, scratch: &Scratch, mut emit: impl FnMut(Match)) {
         let rules = self.general_rules();
         for (fact, initial) in scratch.ranges.iter() {
+            let mut bounds = *initial;
+            let result = match self.facts.position_check(fact) {
+                PositionCheck::Skip => continue,
+                PositionCheck::Emit(id) => Some(id),
+                PositionCheck::Veto(id, v) => {
+                    if scratch.ranges.get(v as usize).is_some() {
+                        continue;
+                    }
+                    Some(id)
+                }
+                check @ (PositionCheck::Require(id, b) | PositionCheck::Both(id, b, _)) => {
+                    let Some(other) = scratch.ranges.get(b as usize) else {
+                        continue;
+                    };
+                    if let PositionCheck::Both(_, _, v) = check
+                        && scratch.ranges.get(v as usize).is_some()
+                    {
+                        continue;
+                    }
+                    bounds.require(other);
+                    Some(id)
+                }
+                PositionCheck::General => None,
+            };
+            if let Some(id) = result {
+                emit(bounds.hit(id));
+                continue;
+            }
+            // Several rules can share a nomination. Each must still
+            // contribute its own earliest interval and rule ID.
             'candidate: for id in self.facts.nominees(fact) {
                 let rule = &rules[id];
-                let mut anchor = initial.anchor;
-                let mut end = initial.end;
+                let mut bounds = *initial;
                 if rule.positive > 1 || rule.has_negative {
                     let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
                     for &term in &positive[1..] {
                         let Some(proof) = scratch.ranges.get(term) else {
                             continue 'candidate;
                         };
-                        anchor = anchor.min(proof.anchor);
-                        end = end.max(proof.end);
+                        bounds.require(proof);
                     }
                     if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
                         continue;
                     }
                 }
-                emit(Match {
-                    id: rule.id(),
-                    start: anchor.0,
-                    end: anchor.1.max(end),
-                });
+                emit(bounds.hit(rule.id()));
             }
         }
     }
@@ -1332,6 +1356,7 @@ impl Scratch {
 
 // The earliest complete interval and earliest completion can belong to
 // different views. Only the former may supply a conjunction's start.
+#[derive(Clone, Copy)]
 pub(super) struct Bounds {
     anchor: (usize, usize),
     end: usize,
@@ -1347,6 +1372,21 @@ impl Default for Bounds {
 }
 
 impl Bounds {
+    // A conjunction needs every condition to finish. In contrast, any
+    // single view below can provide the earliest finish for a fact.
+    fn require(&mut self, other: &Self) {
+        self.anchor = self.anchor.min(other.anchor);
+        self.end = self.end.max(other.end);
+    }
+
+    fn hit(self, id: crate::RuleId) -> Match {
+        Match {
+            id,
+            start: self.anchor.0,
+            end: self.anchor.1.max(self.end),
+        }
+    }
+
     fn add(&mut self, anchor: (usize, usize), end: usize) {
         self.anchor = self.anchor.min(anchor);
         self.end = self.end.min(end);

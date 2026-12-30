@@ -276,3 +276,87 @@ fn folded_source_witness_checks_both_edges_and_discards_speculative_evidence() {
         }
     }
 }
+
+#[test]
+fn position_checks_keep_shared_candidates_and_late_vetoes() {
+    use crate::{Matcher, compiler::PositionCheck};
+
+    let rules = [
+        (91, Transform::NONE, "cat"),
+        (17, Transform::NONE, "cat~rain"),
+        (63, Transform::NONE, "cat~snow"),
+        (u32::MAX, Transform::NORMALIZE, "blue&red~pink"),
+        (5, Transform::NONE, "a{2,}&b"),
+        (7, Transform::NONE, "fox~dog"),
+        (8, Transform::NONE, "one&two&three~four~five"),
+        (0, Transform::NONE, "owl"),
+    ];
+    let m = rules
+        .iter()
+        .fold(Matcher::builder(), |builder, &(id, t, s)| {
+            builder.add_expression(id, t, s)
+        })
+        .build()
+        .unwrap();
+    let check = |id| {
+        let compiled = m.compiled.general_rules();
+        let rule = compiled.iter().position(|r| r.id() == id).unwrap();
+        let fact = m.compiled.facts.conditions(compiled, rule)[0];
+        m.compiled.facts.position_check(fact)
+    };
+    assert!(matches!(check(17), PositionCheck::General));
+    assert!(matches!(
+        check(u32::MAX),
+        PositionCheck::Both(u32::MAX, _, _)
+    ));
+    let singles =
+        rules.map(|(id, t, s)| Matcher::builder().add_expression(id, t, s).build().unwrap());
+    let inputs = [
+        "cat rain owl fox",
+        "red 青 ＢＬＵＥ cat snow",
+        "BLUE red cat rain snow PINK",
+        "b a one two a three fox dog",
+        "three two one five a b",
+        "cat cat",
+        "",
+    ];
+    let docs: Vec<_> = inputs.into_iter().cycle().take(67).collect();
+    for (doc, mut batch) in docs.iter().zip(m.batch_find_all(&docs)) {
+        let mut want: Vec<_> = singles.iter().filter_map(|s| s.find(doc)).collect();
+        let mut actual = m.find_all(doc);
+        let key = |hit: &crate::Match| (hit.start, hit.end, hit.id);
+        want.sort_by_key(key);
+        actual.sort_by_key(key);
+        batch.sort_by_key(key);
+        assert_eq!(actual, want, "{doc}");
+        assert_eq!(batch, want, "{doc}");
+        assert_eq!(m.find(doc), want.first().copied(), "{doc}");
+    }
+}
+
+#[test]
+fn position_checks_distinguish_earliest_anchor_from_completion() {
+    let m = crate::Matcher::builder()
+        .add_expression(1, Transform::NONE, "x&b|abcdef~v")
+        .add_expression(2, Transform::NONE, "c~q")
+        .add_expression(3, Transform::NONE, "c~v")
+        .add_expression(4, Transform::NONE, "b|abcdef&c~v")
+        .build()
+        .unwrap();
+    let spans = |text| {
+        let mut hits: Vec<_> = m
+            .find_all(text)
+            .into_iter()
+            .map(|hit| (hit.id, hit.start, hit.end))
+            .collect();
+        hits.sort_unstable();
+        hits
+    };
+    // b finishes first, but abcdef starts first. The winning anchor
+    // must be kept whole only when it supplies the start of the proof.
+    assert_eq!(
+        spans("xabcdef"),
+        [(1, 0, 3), (2, 3, 4), (3, 3, 4), (4, 1, 7)]
+    );
+    assert_eq!(spans("xabcdefv"), [(2, 3, 4)]);
+}

@@ -11,7 +11,7 @@ mod plan;
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
 
 pub(crate) use anchors::AnchorPlan;
-pub(crate) use facts::{SUFFICIENT, spelling_bit};
+pub(crate) use facts::{PositionCheck, SUFFICIENT, spelling_bit};
 pub(crate) use frontier::{Check, Owner, Start, Starts};
 pub(crate) use input::FoldedLiterals;
 use input::InputPlan;

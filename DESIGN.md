@@ -75,12 +75,21 @@ spelling returned by `rule(id)`.
 
 The [compiler](matcher_rs/src/compiler/mod.rs) interns equivalent segment
 conditions as shared facts within compatible transform scopes. Each rule is
-nominated from its least-frequent positive fact. The query then checks that
-rule's remaining positive and veto conditions, including their thresholds.
+nominated from a positive fact with minimum posting fanout. The query
+then checks the remaining positive and veto conditions, including their thresholds.
 Occurrence counters saturate at their requested 32-bit threshold. Rules
 sharing a nomination form a linked list. Dictionaries with unique nominations
-need no link array. Shared facts let separate groups and merged views contribute to the same proof
-without counting the same condition twice. The compiler selects
+need no link array. Shared facts let separate groups and merged views
+contribute to the same proof without counting the same condition twice.
+
+For positions, a fact with a single nominee can carry the output ID,
+one remaining required fact and one veto. The query can then emit the
+interval without loading the rule or following its term offsets. More
+conditions or multiple nominees use the original lists. A fact with no
+nominee still contributes to other proofs. ID queries keep their own
+posting layout. See [position measurements](scripts/perf/positions.md).
+
+The compiler selects
 [existence and evaluation plans](matcher_rs/src/compiler/plan.rs) separately.
 
 A single expression group on the original text can send hits directly
