@@ -147,6 +147,20 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "bilingual",
             "compact-direct",
             "normalized-direct",
+            "normalized-links-8",
+            "normalized-links-16",
+            "normalized-links-32",
+            "normalized-links-64",
+            "normalized-links-96",
+            "normalized-links-128",
+            "normalized-links-256",
+            "raw-only-all-range-8",
+            "raw-only-all-range-16",
+            "raw-only-all-range-32",
+            "raw-only-all-range-64",
+            "raw-only-all-range-96",
+            "raw-only-all-range-128",
+            "raw-only-all-range-256",
             "normalized-direct-4",
             "normalized-direct-8",
             "normalized-direct-16",
@@ -222,6 +236,8 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 .strip_prefix("wide-")
                 .or_else(|| shape.strip_prefix("range-"))
                 .or_else(|| shape.strip_prefix("normalized-direct-"))
+                .or_else(|| shape.strip_prefix("normalized-links-"))
+                .or_else(|| shape.strip_prefix("raw-only-all-range-"))
             {
                 // Range dictionaries reserve the first word as a shared condition.
                 // Keep the frequent core and grow a distinct dictionary tail.
@@ -239,8 +255,8 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 assert_eq!(vocabulary.len(), size);
                 rules(
                     &vocabulary.join(" "),
-                    if shape.starts_with("normalized-direct-") {
-                        "normalized-direct"
+                    if shape.starts_with("normalized-") || shape.starts_with("raw-only-") {
+                        shape.rsplit_once('-').unwrap().0
                     } else if shape.starts_with("wide-") {
                         "links"
                     } else {

@@ -306,6 +306,12 @@ independently. Multiple spellings that share a counter still need a
 scanner that orders all ends. A selective SIMD pair filter can skip
 the initial part of the text before the first possible prefix.
 
+Standalone independent expressions can use the same start-ordered
+index when a continuation filter is available. It verifies the four
+continuation bytes of two leading three-byte scalars before comparing
+the complete spelling. Start order alone cannot justify a cutoff based
+on the last hit's end. See [independent prefix queries](scripts/perf/independent-prefix.md).
+
 A stable prefix dictionary can sometimes rule out the entire
 normalization pass. This requires nonempty replacements and no
 transformed boundary guards. The compiler collects the source scalars

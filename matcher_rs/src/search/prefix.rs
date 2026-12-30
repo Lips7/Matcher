@@ -61,14 +61,28 @@ impl PrefixIndex {
     }
 
     pub(crate) fn build_at(words: &[&str], base: usize) -> Option<Box<Self>> {
+        if words.len() < 128 {
+            return None;
+        }
+        Self::compile(words, base, false)
+    }
+
+    // Standalone groups retain their ordinary scanner unless we can
+    // probe the four continuation bytes of the first two scalars.
+    pub(super) fn filtered(words: &[&str]) -> Option<Box<Self>> {
+        if words.len() < 8 {
+            return None;
+        }
+        Self::compile(words, 0, true)
+    }
+
+    fn compile(words: &[&str], base: usize, require_filter: bool) -> Option<Box<Self>> {
         // Bound both the allocation and the amount of exact verification
         // per bucket. Keep the primary automaton for less selective sets.
-        if words.len() < 128
-            || !words.iter().all(|word| {
-                let b = word.as_bytes();
-                (6..=64).contains(&b.len()) && b[0] >> 4 == 14 && b[3] >> 4 == 14
-            })
-        {
+        if !words.iter().all(|word| {
+            let b = word.as_bytes();
+            (6..=64).contains(&b.len()) && b[0] >> 4 == 14 && b[3] >> 4 == 14
+        }) {
             return None;
         }
         // A shared suffix can reject a whole document with one search.
@@ -76,7 +90,9 @@ impl PrefixIndex {
         if words.iter().all(|word| word.ends_with(last)) {
             return None;
         }
-        let target = (words.len() / 4).min(1024);
+        // A capped count of one proves a common initial only if the
+        // cap itself allows observing a second distinct initial.
+        let target = (words.len() / 4).clamp(2, 1024);
         let distinct = |width| {
             words
                 .chunk_by(|a, b| a.as_bytes()[..width] == b.as_bytes()[..width])
@@ -94,13 +110,17 @@ impl PrefixIndex {
         if size > 1 << 20 {
             return None;
         }
+        let continuations = if long_filter {
+            None
+        } else {
+            Continuations::build(words)
+        };
+        if require_filter && continuations.is_none() {
+            return None;
+        }
         let mut result = Self {
             long_filter,
-            continuations: if long_filter {
-                None
-            } else {
-                Continuations::build(words)
-            },
+            continuations,
             shared: (initials == 1).then(|| {
                 Box::new(memchr::memmem::Finder::new(&words[0].as_bytes()[..3]).into_owned())
             }),

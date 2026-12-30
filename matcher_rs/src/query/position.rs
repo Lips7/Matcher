@@ -1339,8 +1339,10 @@ impl Compiled {
         veto: Option<&str>,
     ) -> ControlFlow<()> {
         // The proof horizon is valid for end-ordered hits only.
-        let direct = (self.direct_proofs() && group.independent_starts(view.text()).is_none())
-            || veto.is_some();
+        let direct = veto.is_some()
+            || (self.direct_proofs()
+                && !matches!(group.index, crate::search::Index::Prefix(_))
+                && group.independent_starts(view.text()).is_none());
         let mut resolve = pipeline.source_ranges(text);
         let scan = group.independent_evidence(
             view.text(),

@@ -394,3 +394,19 @@ fn continuation_probe_preserves_spans_through_dense_and_partial_blocks() {
         check(&format!("{left}🍒中文中文x文中"));
     }
 }
+
+#[test]
+fn standalone_prefix_requires_an_available_continuation_filter() {
+    let mut words = [
+        "丙丁", "上海", "冬雪", "北京", "夏日", "山川", "春天", "秋季",
+    ];
+    words.sort_unstable();
+    assert!(PrefixIndex::filtered(&words[..7]).is_none());
+    let index = PrefixIndex::filtered(&words);
+    let available = super::Continuations::build(&words).is_some();
+    assert_eq!(index.is_some(), available);
+    if let Some(index) = index {
+        assert!(index.filters_starts());
+        assert!(index.shared.is_none());
+    }
+}

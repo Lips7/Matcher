@@ -329,10 +329,10 @@ impl Group {
                     })
                     .collect();
                 (index, folded)
-            } else if joint
-                && independent
+            } else if independent
                 && let Some(index) = Index::independent_prefix(
                     &literals,
+                    joint,
                     normalization_barriers && pipeline == Transform::NORMALIZE,
                 )
             {

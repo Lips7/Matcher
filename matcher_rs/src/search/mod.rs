@@ -143,8 +143,16 @@ impl Index {
 
     // Prefix probes preserve end order for each individual spelling,
     // which suffices when different spellings cannot share a counter.
-    pub(crate) fn independent_prefix(words: &[&str], stable_normalization: bool) -> Option<Self> {
-        let index = PrefixIndex::build(words)?;
+    pub(crate) fn independent_prefix(
+        words: &[&str],
+        joint: bool,
+        stable_normalization: bool,
+    ) -> Option<Self> {
+        let index = if joint {
+            PrefixIndex::build(words)?
+        } else {
+            PrefixIndex::filtered(words)?
+        };
         // PrefixIndex caps both cardinality and individual lengths.
         let mut text = String::with_capacity(words.iter().map(|s| s.len()).sum());
         let mut max_len = 0;
@@ -156,7 +164,7 @@ impl Index {
                 text.len() as u32
             })
             .collect();
-        let impact = if stable_normalization {
+        let impact = if joint && stable_normalization {
             impact::Impact::build(&text)
         } else {
             None

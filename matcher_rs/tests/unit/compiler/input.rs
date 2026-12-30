@@ -2636,3 +2636,25 @@ fn normalized_long_literals_keep_earlier_prefixes_and_crossing_edits() {
         }
     }
 }
+
+#[test]
+fn short_alternative_after_long_overlap_improves_finish() {
+    let text = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰";
+    // All three conditions first appear by 丁戊 in start order. The
+    // longer 己庚…辰 must not hide the earlier completion via 庚辛.
+    for extra in [
+        "",
+        "|山川|河流|风雨",
+        "|山川|河流|风雨|云雾|春天|夏日|秋季|冬雪|北京|上海|深圳",
+    ] {
+        let matcher = Matcher::builder()
+            .add_expression(
+                0,
+                P::NONE,
+                format!("甲乙|己庚辛壬癸子丑寅卯辰{extra}&丙丁戊己庚辛壬癸子丑|庚辛&丁戊"),
+            )
+            .build()
+            .unwrap();
+        check_proofs(&matcher, text, &[(0, "甲乙丙丁戊己庚辛")]);
+    }
+}
