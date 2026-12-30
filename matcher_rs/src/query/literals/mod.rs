@@ -235,11 +235,15 @@ impl Group {
         mut visit: impl FnMut(LiteralHit<'_>) -> ControlFlow<()>,
     ) {
         // The caller deduplicates rule IDs across views and retries.
-        if let Some(index) = self.normalized_index(text)
-            && self.scan_aligned(index, text, |id, _| visit(self.literal_hit(id)))
-        {
-            return;
-        }
+        let text = if let Some((index, start)) = self.normalized_literal_scan(text) {
+            let suffix = &text[start..];
+            if self.scan_aligned(index, suffix, |id, _| visit(self.literal_hit(id))) {
+                return;
+            }
+            suffix
+        } else {
+            text
+        };
         let mut scan = |input: &str| {
             let mut search = |view: &str| {
                 self.scan_patterns(view, |pattern, _| visit(self.literal_hit(pattern)))

@@ -1216,8 +1216,12 @@ impl Compiled {
             }
             if ALL
                 && group.literal_only()
-                && let Some(index) = group.normalized_index(text)
+                && let Some((index, start)) = group.normalized_literal_scan(text)
             {
+                let text = &text[start..];
+                let mut record = |owner: &Group, pattern, span: Range<usize>| {
+                    record(owner, pattern, start + span.start..start + span.end);
+                };
                 let mut positions = LiteralPositions::new(group, &mut scratch.patterns);
                 let complete = group.scan_aligned(index, text, |pattern, span| {
                     if positions.seen.insert(pattern) {

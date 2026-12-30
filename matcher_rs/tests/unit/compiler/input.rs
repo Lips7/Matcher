@@ -2609,6 +2609,19 @@ fn normalized_long_literals_keep_earlier_prefixes_and_crossing_edits() {
         let (_, offset) = group.normalized_literal_start(&dense).unwrap();
         assert!(offset > 0 && offset < dense.len());
     }
+    // A late expansion should only replay the unresolved suffix. An
+    // early candidate followed by a very long tail still needs tiles.
+    let pad = "空".repeat(crate::views::CACHE_BYTES);
+    let late = format!("{pad}犬猫㍿犬");
+    if group.starts.is_some() {
+        assert_eq!(group.normalized_literal_scan(&late).unwrap().1, pad.len());
+        assert!(
+            group
+                .normalized_literal_scan(&format!("空犬{pad}"))
+                .is_none()
+        );
+    }
+    check_proofs(&matcher, &late, &[(0, "猫㍿"), (1, "㍿"), (4, "犬")]);
     for n in 0..64 {
         let prefix = if n % 2 == 0 { &sparse } else { &dense };
         let pad = format!("{prefix}{}", " ".repeat(n));

@@ -478,6 +478,7 @@ impl Compiled {
 }
 
 impl Group {
+    #[inline]
     pub(crate) fn normalized_literal_start(
         &self,
         text: &str,
@@ -491,6 +492,22 @@ impl Group {
             0
         };
         Some((index, offset))
+    }
+
+    // Complete queries retain the tiled scanner for long residual views.
+    // A projection retry can only materialize the unproved suffix.
+    #[inline]
+    pub(crate) fn normalized_literal_scan(
+        &self,
+        text: &str,
+    ) -> Option<(&crate::search::Normalized, usize)> {
+        let (index, start) = self.normalized_literal_start(text)?;
+        if text.len() >= crate::search::MIN_BLOCK_BYTES
+            && (start == 0 || text.len() - start > crate::views::CACHE_BYTES)
+        {
+            return None;
+        }
+        Some((index, start))
     }
 
     pub(crate) fn normalized_index(&self, text: &str) -> Option<&crate::search::Normalized> {

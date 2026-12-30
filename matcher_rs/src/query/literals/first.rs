@@ -173,6 +173,27 @@ fn settled_prefix_literal(
 }
 
 impl Group {
+    #[inline(never)]
+    fn first_long_normalized(
+        &self,
+        index: &crate::search::Normalized,
+        text: &str,
+    ) -> Option<Option<Hit>> {
+        let offset = self
+            .starts
+            .as_ref()
+            .map_or(0, |probe| index.skip(&self.index, probe, text));
+        Some(
+            index
+                .earliest(&self.index, &text[offset..])?
+                .map(|mut hit| {
+                    hit.start += offset;
+                    hit.end += offset;
+                    hit
+                }),
+        )
+    }
+
     fn earliest_source_literal(&self, text: &str) -> Option<Hit> {
         let mapped = self
             .romanized_tokens()
@@ -326,11 +347,15 @@ impl Compiled {
                 );
                 continue;
             }
-            if let Some((index, offset)) = group.normalized_literal_start(text)
-                && let Some(answer) = index.earliest(&group.index, &text[offset..])
+            if let Some(index) = group.normalized_prefix_index(text)
+                && let Some(answer) = if text.len() < MIN_BLOCK_BYTES {
+                    index.earliest(&group.index, text)
+                } else {
+                    group.first_long_normalized(index, text)
+                }
             {
                 if let Some(hit) = answer {
-                    consider(hit.pattern, offset + hit.start..offset + hit.end);
+                    consider(hit.pattern, hit.start..hit.end);
                 }
                 continue;
             }

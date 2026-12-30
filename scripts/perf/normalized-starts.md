@@ -70,3 +70,39 @@ find CPU rose 9.1%, is_match 2.5%. Even without probing, the ordinary
 26-word dictionary rose from 518 to 545 and 470 to 487 instructions
 respectively. Isolate the long-input offset handling from short calls
 before drawing conclusions about complete-result policies.
+
+## Reusing the skipped prefix for complete results
+
+Against f3eaf1b0, keep the original source for result coordinates and
+only replay the unresolved suffix on projection. Use the complete scan
+when the skipped prefix leaves at most CACHE_BYTES of input, and keep
+the original tiled plan if the remaining input is longer or the probe
+could not skip anything on a long document. A late expansion in a long
+document then needs no copy of the irrelevant prefix. Exercise a first
+hit before the expansion, another spelling inside it, and a repeated
+first spelling on the other side.
+
+For the same pairs and 3 ms blocks, match_ids_into fell 76.2/79.7%
+and find_all_into 73.9/77.2% relative to f3eaf1b0. All signatures
+matched. A separate 96-cell comparison to ec881f60 with the enlarged
+benchmark used the following selection, in both orders at 3 ms.
+
+```bash
+panel=(evidence-holdout/{zh-long,zh-sparse,zh-medium,zh-short,en-long,bank-short}-normalized-direct{,-4,-8,-16}/{is_match,find,match_ids_into,find_all_into})
+```
+
+| Source | is_match | find | match_ids_into | find_all_into |
+| --- | --- | --- | --- | --- |
+| zh-short | -5.1/-3.6 | -2.9/-2.9 | +2.5/+2.1 | +4.8/+4.6 |
+| zh-medium | -6.3/-7.3 | -11.7/-11.6 | +10.3/+10.9 | +11.7/+10.7 |
+| zh-long | -50.0/-57.6 | -49.9/-59.3 | -10.1/-16.1 | -5.6/-5.8 |
+| zh-sparse | -70.1/-74.1 | -75.2/-77.0 | -39.4/-40.9 | -43.9/-44.0 |
+| en-long | -0.3/-0.0 | -3.9/-5.9 | +0.2/-0.3 | +1.1/+0.6 |
+| bank-short | +0.7/+0.6 | -2.2/-1.9 | +0.6/+1.0 | -2.6/-2.3 |
+
+Moving offset handling out of short find calls brought 26-word zh-short
+instructions from 545 to 522 and is_match from 487 to 475. In contrast,
+zh-medium match_ids_into still costs about 13 additional instructions,
+4096 to 4109. Keep the observed complete-result timing regression visible
+even when the change in work is small. Concurrent builds affected elapsed
+times. The first version with an unbounded projection retry was discarded.

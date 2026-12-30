@@ -214,7 +214,12 @@ This plan applies to multiple keys including non-ASCII text without
 an ASCII-folded index. Entirely ASCII inputs and inputs starting with
 64 ASCII bytes keep the byte filters. For inputs of 4096 bytes or more,
 literal witnesses and earliest matches can still use labels to finish
-early. Complete scans and expression queries retain their block plans.
+early. A three-byte SIMD probe can skip an impossible prefix when the
+word initials and their normalization preimages fit the filter. Complete
+literal queries can reuse the suffix if it fits the projection cache.
+A retry projects just that suffix and restores its source offset. Longer
+residual views and expression queries retain their block plans. See
+[normalized starts](scripts/perf/normalized-starts.md).
 It adds a 128 KiB label table when a scalar trie is available, sharing
 its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
