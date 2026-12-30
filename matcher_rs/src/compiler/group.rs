@@ -318,7 +318,18 @@ impl Group {
                 && pipeline == Transform::NORMALIZE
                 && crate::views::NORMALIZE_NONEMPTY
             {
-                normalized = crate::search::Normalized::stable(&index);
+                normalized = crate::search::Normalized::shared(&index, false);
+            } else if matches!(source.plan, EvaluationPlan::Literals)
+                && literals.len() > 1
+                && pipeline == Transform::NORMALIZE
+                && !ascii_folded
+                && literals.iter().any(|word| !word.is_ascii())
+                && crate::views::NORMALIZE_NONEMPTY
+            {
+                // Direct witnesses need no source ranges or raw-key checks.
+                // Fold equal-width aliases into scalar transitions.
+                normalized = crate::search::Normalized::shared(&index, true)
+                    .or_else(|| crate::search::Normalized::build(&literals));
             }
             let dictionary = Arc::new(Dictionary {
                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),

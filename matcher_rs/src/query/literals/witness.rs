@@ -36,6 +36,9 @@ impl Compiled {
             if let Some(dfa) = group.stream_dfa(text, Goal::Ids) {
                 return group.first_normalized_rule(dfa, text);
             }
+            if !SHARE && let Some(answer) = group.normalized_answer(text) {
+                return answer;
+            }
             if let Some(rule) = group.early_literal_rule(text) {
                 return Some(rule);
             }
@@ -142,6 +145,9 @@ impl Group {
         if let Some(dfa) = self.stream_dfa(text, Goal::Ids) {
             return self.first_normalized_rule(dfa, text).is_some();
         }
+        if let Some(answer) = self.normalized_answer(text) {
+            return answer.is_some();
+        }
         if self.early_literal_rule(text).is_some() {
             return true;
         }
@@ -157,6 +163,25 @@ impl Group {
             ControlFlow::Continue(rest) => {
                 pipeline.with_literal_view(rest, |view| self.index.is_match(view))
             }
+        }
+    }
+
+    fn normalized_answer(&self, text: &str) -> Option<Option<usize>> {
+        // DELETE companions share this dictionary but still need deletion.
+        if self.pipeline != Transform::NORMALIZE {
+            return None;
+        }
+        let index = self.normalized.as_ref()?;
+        // Preserve byte filters on ASCII runs and the existing block plan.
+        if text.len() >= crate::search::MIN_BLOCK_BYTES
+            || text.as_bytes()[..text.len().min(64)].is_ascii()
+        {
+            return None;
+        }
+        match index.scan(&self.index, text, |id, _| ControlFlow::Break(id)) {
+            ControlFlow::Break(id) => Some(Some(self.first_subscriber(id).0)),
+            ControlFlow::Continue(None) => Some(None),
+            ControlFlow::Continue(Some(_)) => None,
         }
     }
 

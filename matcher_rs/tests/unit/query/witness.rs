@@ -90,3 +90,80 @@ fn literal_prefix_miss_keeps_crossing_matches() {
         assert!(compiled.any_literal(&text).is_some());
     }
 }
+
+#[test]
+fn normalized_witness_keeps_the_requested_pipeline() {
+    let build = |transform, words: &[&str]| {
+        Compiled::build(
+            words
+                .iter()
+                .enumerate()
+                .map(|(id, word)| RuleSpec {
+                    kind: crate::RuleKind::Literal,
+                    transform,
+                    id: id as u32,
+                    text: (*word).into(),
+                })
+                .collect(),
+        )
+        .unwrap()
+    };
+    let check = |compiled: &Compiled, text: &str, expected: Option<u32>| {
+        assert_eq!(
+            compiled.literal_exists(text),
+            Some(expected.is_some()),
+            "{text}"
+        );
+        assert_eq!(compiled.any_literal(text), expected, "{text}");
+    };
+    let compact = build(
+        Transform::DELETE | Transform::NORMALIZE,
+        &["ab", "cd", "猫犬"],
+    );
+    check(&compact, "a b", Some(0));
+    check(&compact, "猫 犬", Some(2));
+    check(&compact, "Ｃ D", Some(1));
+    let normalized = build(Transform::NORMALIZE, &["見学", "会社", "σ猫", "猫a", "аб"]);
+    for (text, expected) in [
+        ("見学", Some(0)),
+        ("⾒学", Some(0)),
+        ("㍿", Some(1)),
+        ("Σ猫", Some(2)),
+        ("猫Ａ", Some(3)),
+        ("АБ", Some(4)),
+        ("а б", None),
+        ("🦀", None),
+        ("⾒", None),
+    ] {
+        check(&normalized, text, expected);
+    }
+}
+
+#[test]
+fn normalized_witness_shares_scalar_transitions_without_changing_raw_labels() {
+    let words = ["σ猫".to_owned(), "会社".to_owned()]
+        .into_iter()
+        .chain((0..256).map(|i| char::from_u32(0x5000 + i).unwrap().to_string()));
+    let compiled = Compiled::build(
+        words
+            .enumerate()
+            .map(|(id, word)| RuleSpec {
+                kind: crate::RuleKind::Literal,
+                transform: Transform::NORMALIZE,
+                id: id as u32,
+                text: word.into(),
+            })
+            .collect(),
+    )
+    .unwrap();
+    let group = &compiled.groups[0];
+    assert!(matches!(
+        group.normalized.as_deref(),
+        Some(crate::search::Normalized::Stable(_))
+    ));
+    assert!(group.index.first_pattern("Σ猫").is_none());
+    assert_eq!(group.normalized_answer("Σ猫"), Some(Some(0)));
+    assert_eq!(group.normalized_answer("Σ犬"), Some(None));
+    assert_eq!(group.normalized_answer("㍿"), None);
+    assert_eq!(compiled.any_literal("㍿"), Some(1));
+}

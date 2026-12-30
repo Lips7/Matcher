@@ -151,6 +151,23 @@ a left neighbor. Suppress hits ending in the prefix, so counts survive
 the transition exactly once. Large inputs keep the interleaved byte DFA
 when available.
 
+For direct literal rules, `is_match` and `find_any` can use the same
+scalar labels to answer a normalization query in one pass. A terminal
+proves a rule immediately. Reaching the end without one proves absence.
+A relevant expansion or width change sends the entire input to the
+ordinary view search, preserving matches across the edit. A companion
+that also deletes characters must still run its own pipeline.
+
+This plan applies to multiple keys including non-ASCII text without
+an ASCII-folded index. Inputs starting with an ASCII run of 64 bytes,
+entirely ASCII inputs and inputs of 4096 bytes or more keep the byte
+filters and block plans.
+It adds a 128 KiB label table when a scalar trie is available, sharing
+its transitions and pattern IDs. Otherwise the compiler tries to build
+a scalar trie alongside the ordinary index. Unsupported keys retain
+the ordinary search. Queries that require source positions keep their
+existing plans.
+
 The scalar walk can also finish a full query for stable spellings.
 On long scans its bitmap of completed spellings stays live across the
 switch to projection. Both scanners use the same pattern ordinals.

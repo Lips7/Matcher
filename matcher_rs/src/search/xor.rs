@@ -530,7 +530,7 @@ impl<const SCALAR: bool> Trie<SCALAR> {
 // width, so an entire matching run uses source offsets directly.
 pub(crate) enum Normalized {
     Remapped(Trie<true>),
-    // Stable keys already have an ordinary scalar trie. Share its
+    // Keys already indexed by an ordinary scalar trie can share its
     // transitions, suffix chains and pattern ordinals.
     Stable(Box<[u16]>),
 }
@@ -544,11 +544,11 @@ impl Normalized {
         Some(Box::new(Self::Remapped(trie)))
     }
 
-    pub(crate) fn stable(index: &super::Index) -> Option<Box<Self>> {
+    pub(crate) fn shared(index: &super::Index, remap: bool) -> Option<Box<Self>> {
         let super::Index::Charwise(scalar) = index else {
             return None;
         };
-        let labels = Self::labels(&scalar.index.labels, false)?;
+        let labels = Self::labels(&scalar.index.labels, remap)?;
         Some(Box::new(Self::Stable(labels.into_boxed_slice())))
     }
 
