@@ -763,16 +763,35 @@ fn shared_alternatives_rank_original_intervals() {
             segments: &[seg(&[t("a"), t("日a"), t("i")], 1, false)],
         },
     ];
-    let mut b = Matcher::builder();
-    for rule in CASES {
-        b = b.add_expression(rule.id, rule.transform, expression(rule.segments));
-    }
-    let matcher = b.build().unwrap();
-    const PARTS: [&str; 8] = ["", "a", "Ａ", "中", "㏠", "ﬃ", "ffia", "日a"];
-    for a in PARTS {
-        for b in PARTS {
-            for c in PARTS {
-                check_text(&matcher, CASES, &format!("{a}{b}{c}"));
+    const SETTLED: &[Rule] = &[
+        Rule {
+            transform: Pt::NORMALIZE,
+            id: 2,
+            segments: &[seg(&[t("a"), t("a中")], 1, false)],
+        },
+        Rule {
+            transform: Pt::NORMALIZE,
+            id: 9,
+            segments: &[seg(&[t("i"), t("ffi")], 1, false)],
+        },
+        Rule {
+            transform: Pt::NORMALIZE,
+            id: 41,
+            segments: &[seg(&[t("日"), t("1日"), t("ffi")], 1, false)],
+        },
+    ];
+    for cases in [CASES, SETTLED] {
+        let mut b = Matcher::builder();
+        for rule in cases {
+            b = b.add_expression(rule.id, rule.transform, expression(rule.segments));
+        }
+        let matcher = b.build().unwrap();
+        const PARTS: [&str; 8] = ["", "a", "Ａ", "中", "㏠", "ﬃ", "ffia", "日a"];
+        for a in PARTS {
+            for b in PARTS {
+                for c in PARTS {
+                    check_text(&matcher, cases, &format!("{a}{b}{c}"));
+                }
             }
         }
     }

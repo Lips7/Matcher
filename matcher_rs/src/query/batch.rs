@@ -393,17 +393,46 @@ pub(crate) fn collect<'t, T, const POS: bool>(
 ) {
     output.resize_with(texts.len(), Vec::new);
     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
-        // A rule with competing alternatives may need a later end
-        // to get an earlier start. A single spelling settles at its
-        // first end, including every alias of the same pattern.
+        // IDs settle at any hit. Positions require a single spelling
+        // or proof that a later end cannot improve the first interval.
         if let Some((group, batch)) = compiled.aligned_literals(texts)
-            && group.single_posting_literals()
+            && (group.single_posting_literals()
+                || (group.literal_only() && (!POS || compiled.first_alternative_positions())))
         {
             let rules = compiled.general_rules();
             for row in &mut *output {
                 row.clear();
             }
             return aligned_tiles(group, texts, output, fallback, |active, slots| {
+                if !group.single_posting_literals() {
+                    return LITERAL_BITS.with_borrow_mut(|bits| {
+                        let patterns = group.literal_count();
+                        batch.visit(active, |lane, row, pattern, start, end| {
+                            // The first posting after a refill starts a fresh
+                            // bitmap, with rule keys after spelling keys.
+                            let seen = &mut bits.rules[lane];
+                            let out = &mut slots[row];
+                            if out.is_empty() {
+                                seen.begin(0);
+                            }
+                            // Only a repeated spelling proves that the entire
+                            // suffix chain has already been delivered.
+                            if !seen.mark_growing(pattern) {
+                                return BatchAction::SkipSuffixes;
+                            }
+                            for id in group.pattern_rules(pattern) {
+                                if seen.mark_growing(patterns + id.0) {
+                                    out.push(result(rules[id.0].id(), start, end));
+                                }
+                            }
+                            if out.len() == group.rules.len() {
+                                BatchAction::Retire
+                            } else {
+                                BatchAction::Continue
+                            }
+                        })
+                    });
+                }
                 collect_patterns(
                     active,
                     &batch,

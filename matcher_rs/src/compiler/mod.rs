@@ -517,7 +517,9 @@ impl Compiled {
             if group.single_posting_literals() {
                 EvaluationPlan::AlignedLiterals
             } else {
-                EvaluationPlan::AlignedAlternatives
+                EvaluationPlan::AlignedAlternatives {
+                    first_positions: plan::first_positions(group, &parsed),
+                }
             }
         } else {
             evaluation_plan

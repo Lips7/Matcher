@@ -1272,3 +1272,92 @@ fn ascii_subset_never_hides_an_unmodified_unicode_row() {
         }
     }
 }
+
+#[test]
+fn alternative_rows_preserve_suffixes_aliases_and_earlier_starts() {
+    let dense = format!("{}applepiex", "bank ".repeat(28));
+    let long = format!("{}applepiex", "bank".repeat(120));
+    let inputs = [
+        "pie applepiex",
+        "applepiex",
+        "bank cash",
+        &dense,
+        "bank pie",
+        "BANK",
+        "",
+        "ＵＳＤ cash",
+        "bank cash applepiex",
+        "ﬁ applepiex",
+        &long,
+        "no hit",
+    ];
+    let mut texts = inputs.into_iter().cycle().take(137).collect::<Vec<_>>();
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let mut builder = Matcher::builder()
+            .add_expression(1, transform, "bank|applepiex")
+            .add_expression(2, transform, "pie|applepiex")
+            .add_expression(3, transform, "cash|piex")
+            .add_expression(u32::MAX, transform, "usd|applepiex");
+        for i in 0..32 {
+            builder = builder.add_expression(100 + i, transform, format!("bank|word{i}"));
+        }
+        let m = builder.build().unwrap();
+        if transform == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+            let (group, _) = m.compiled.aligned_literals(&texts).unwrap();
+            assert!(!group.single_posting_literals());
+        }
+        check_batch_proofs(&m, &texts);
+        let mut hits = m.batch_find_all(&texts);
+        let mut ids = m.batch_match_ids(&texts);
+        texts.rotate_left(7);
+        m.batch_find_all_into(&texts, &mut hits);
+        m.batch_match_ids_into(&texts, &mut ids);
+        for (i, text) in texts.iter().enumerate() {
+            let mut expected = m.find_all(text);
+            expected.sort_by_key(|h| h.id);
+            hits[i].sort_by_key(|h| h.id);
+            ids[i].sort_unstable();
+            assert_eq!(hits[i], expected);
+            assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
+        }
+    }
+}
+
+#[test]
+fn settled_alternatives_keep_new_suffixes_across_tile_boundaries() {
+    let p = Transform::NORMALIZE;
+    let mut b = Matcher::builder()
+        .add_expression(1, p, "card|bank")
+        .add_expression(2, p, "ank|coin")
+        .add_expression(3, p, "he|the")
+        .add_expression(4, p, "boo|boon");
+    for n in 0..80 {
+        b = b.add_expression(n + 5, p, format!("card|word{n}"));
+    }
+    let m = b.build().unwrap();
+    let dense = format!("{}bank the boon", "card ".repeat(42));
+    let rows: Vec<_> = [
+        "card bank the boon",
+        "bank",
+        "",
+        "ＣＡＲＤ bank",
+        "the",
+        "boo",
+        &dense,
+    ]
+    .into_iter()
+    .cycle()
+    .take(195)
+    .collect();
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        assert!(m.compiled.first_alternative_positions());
+        assert!(m.compiled.aligned_literals(&rows).is_some());
+    }
+    check_batch_proofs(&m, &rows);
+    for (i, hits) in m.batch_find_all(&rows).iter().enumerate().step_by(7) {
+        for (id, word) in [(1, "card"), (2, "ank"), (3, "the"), (4, "boo")] {
+            let hit = hits.iter().find(|h| h.id == id).unwrap();
+            assert_eq!(&rows[i][hit.start..hit.end], word);
+        }
+    }
+}

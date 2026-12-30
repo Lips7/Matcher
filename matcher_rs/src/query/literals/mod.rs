@@ -148,7 +148,7 @@ impl Compiled {
         super::LITERAL_BITS.with_borrow_mut(|bits| {
             let offsets = &mut bits.rows;
             let start = out.len();
-            self.short_literals(text, true, &mut bits.rules[0], |i, hit, _| {
+            self.short_literals(text, true, &mut bits.rules[0], |i, hit, count| {
                 if i >= offsets.len() {
                     offsets.resize(i + 1, 0);
                 }
@@ -164,6 +164,9 @@ impl Compiled {
                 } else {
                     offsets[i] = (out.len() - start) as u32;
                     out.push(hit);
+                    if out.len() - start == count && self.first_alternative_positions() {
+                        return ControlFlow::Break(());
+                    }
                 }
                 ControlFlow::Continue(())
             })
@@ -236,7 +239,11 @@ impl Compiled {
         };
         let mut hit = |pattern, span| deliver(pattern, span, None);
         let Some(index) = index else {
-            let _ = group.index.group_hits(text, hit);
+            // Reserve early delivery for at least two distinct spellings
+            // per rule on average. A lone alternative rarely saves a block.
+            let early = group.rules.len() <= group.literal_count() / 2
+                && (!positions || self.first_alternative_positions());
+            let _ = group.index.evidence(text, early, hit);
             return true;
         };
         // Keep the same collector across source and normalized scans.

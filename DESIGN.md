@@ -247,6 +247,17 @@ after checking both the current row boundary and the public ID. This
 allows reuse of the row index without clearing it. Competing views and
 single-rule alternatives keep their ordinary evaluation plans.
 
+For [early completion](scripts/perf/settled-alternatives.md), search
+the strict interior of each normalized spelling in the existing index.
+A posting for the same rule prevents the proof. Limit visits to the
+group posting count and keep comparing positions if the budget runs
+out. Scans ordered by end visit longer ties first. Probes ordered by
+start visit shorter ties first. In either order a later interval can
+improve a previous one only through strict containment, since mapping
+back to the source preserves the order of each endpoint. Once the
+compiler rules out containment, positions can stop at the last missing
+rule. Source probes still have to rule out relevant edits first.
+
 When the initial filter does not fit, stable normalized literal groups
 can instead compile a second index probing the first two scalars. For
 complete results within the projection cache, a SIMD check excludes
@@ -982,6 +993,11 @@ When every rule has one spelling, the same aligned rows can interleave
 complete ID and position scans. Deduplicate by pattern in each lane,
 then emit every subscriber on the first occurrence. Reset the lane's
 set at the first hit of a new document.
+For alternatives, interleave IDs and any positions covered by the
+compiler proof. Each lane uses one bitmap with disjoint spelling and
+rule keys. A repeated spelling skips its entire suffix chain. A new
+spelling whose subscribers are already known can still have a suffix
+that supplies another rule.
 
 Batches with at least eight nonempty short documents can also interleave
 a self-contained expression DFA. When offsets and boundaries match the

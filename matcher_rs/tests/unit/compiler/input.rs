@@ -3054,3 +3054,43 @@ fn ascii_alternatives_use_global_rule_indices() {
         );
     }
 }
+
+#[test]
+fn rule_positions_settle_only_without_interior_alternatives() {
+    let build = |expr: &str| {
+        Matcher::builder()
+            .add_expression(1, P::NORMALIZE, "")
+            .add_expression(2, P::NORMALIZE, "b|extra")
+            .add_expression(2, P::NORMALIZE, "ignored")
+            .add_expression(3, P::NORMALIZE, expr)
+            .add_expression(5, P::NORMALIZE, "cash|money|bank|fee")
+            .add_expression(7, P::NORMALIZE, "b|pie")
+            .build()
+            .unwrap()
+    };
+    for (expr, text, expected) in [
+        ("he|the", "THE", "THE"),
+        ("a|ab", "AB", "A"),
+        ("pie|applepie", "applepie", "applepie"),
+        ("i|ffi", "ﬃ", "ﬃ"),
+    ] {
+        let m = build(expr);
+        if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+            assert!(m.compiled.first_alternative_positions(), "{expr}");
+        }
+        let hit = m.find_all(text).into_iter().find(|h| h.id == 3).unwrap();
+        assert_eq!(&text[hit.start..hit.end], expected);
+        checked_positions(&m, text);
+    }
+    for (expr, text, expected) in [
+        ("b|ＡＢＣ", "cash abc", "abc"),
+        ("a|xaxxa", "xaxxa", "xaxxa"),
+        ("i|ffia", "ﬃa", "ﬃ"),
+    ] {
+        let m = build(expr);
+        assert!(!m.compiled.first_alternative_positions(), "{expr}");
+        let hit = m.find_all(text).into_iter().find(|h| h.id == 3).unwrap();
+        assert_eq!(&text[hit.start..hit.end], expected);
+        checked_positions(&m, text);
+    }
+}

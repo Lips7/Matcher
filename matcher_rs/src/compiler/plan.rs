@@ -19,7 +19,7 @@ pub(super) enum EvaluationPlan {
     Literals,
     IndependentLiterals,
     AlignedLiterals,
-    AlignedAlternatives,
+    AlignedAlternatives { first_positions: bool },
     Direct,
     SingleVeto(Box<str>),
     JointFold(Transform),
@@ -285,7 +285,7 @@ impl Compiled {
             EvaluationPlan::Literals
                 | EvaluationPlan::IndependentLiterals
                 | EvaluationPlan::AlignedLiterals
-                | EvaluationPlan::AlignedAlternatives
+                | EvaluationPlan::AlignedAlternatives { .. }
         )
     }
 
@@ -293,13 +293,26 @@ impl Compiled {
     pub(crate) fn aligned_literal_plan(&self) -> bool {
         matches!(
             self.evaluation_plan,
-            EvaluationPlan::AlignedLiterals | EvaluationPlan::AlignedAlternatives
+            EvaluationPlan::AlignedLiterals | EvaluationPlan::AlignedAlternatives { .. }
         )
     }
 
     #[inline]
     pub(crate) fn aligned_alternatives(&self) -> bool {
-        matches!(self.evaluation_plan, EvaluationPlan::AlignedAlternatives)
+        matches!(
+            self.evaluation_plan,
+            EvaluationPlan::AlignedAlternatives { .. }
+        )
+    }
+
+    #[inline]
+    pub(crate) fn first_alternative_positions(&self) -> bool {
+        matches!(
+            self.evaluation_plan,
+            EvaluationPlan::AlignedAlternatives {
+                first_positions: true
+            }
+        )
     }
 
     pub(crate) fn independent_literals(&self) -> bool {
@@ -310,4 +323,44 @@ impl Compiled {
     pub(crate) fn direct_proofs(&self) -> bool {
         matches!(self.evaluation_plan, EvaluationPlan::Direct)
     }
+}
+
+// End-ordered scans deliver longer ties first. Start-ordered probes
+// deliver shorter ties first. A later interval can improve a previous
+// one only if a spelling lies strictly inside another of the same rule.
+// Projection preserves the order of both endpoints independently.
+pub(super) fn first_positions(group: &Group, parsed: &[Parsed<'_>]) -> bool {
+    use std::ops::ControlFlow;
+    // Bound the work of visiting unrelated suffixes and shared postings.
+    let mut budget = group.posting_count;
+    for (rule, segments) in parsed.iter().enumerate() {
+        let words = &segments[0].alternatives;
+        if words.len() == 1 {
+            continue;
+        }
+        for word in words.iter() {
+            let mut inner = word.literal.chars();
+            inner.next();
+            inner.next_back();
+            if inner.as_str().is_empty() {
+                continue;
+            }
+            if group
+                .index
+                .occurrences(inner.as_str(), |pattern, _| {
+                    for id in group.pattern_rules(pattern) {
+                        if id.0 == rule || budget == 0 {
+                            return ControlFlow::Break(());
+                        }
+                        budget -= 1;
+                    }
+                    ControlFlow::Continue(())
+                })
+                .is_break()
+            {
+                return false;
+            }
+        }
+    }
+    true
 }
