@@ -56,6 +56,7 @@ pub(crate) enum Index {
 }
 
 pub(crate) enum PrefixPlan {
+    Literal,
     Joint { stable: bool },
     Standalone { batch: bool },
 }
@@ -74,7 +75,7 @@ impl InStartOrder {
     // Share this scanner across result contracts. A sparse pair mask
     // can rule out the entire input without probing the prefix tables.
     #[inline(never)]
-    fn visit<B>(
+    pub(crate) fn visit<B>(
         &self,
         text: &str,
         hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
@@ -166,7 +167,9 @@ impl Index {
                 text.len() as u32
             })
             .collect();
-        let impact = if matches!(plan, PrefixPlan::Joint { stable: true }) {
+        let impact = if matches!(plan, PrefixPlan::Literal) {
+            Some(impact::Impact::build(&text)?)
+        } else if matches!(plan, PrefixPlan::Joint { stable: true }) {
             impact::Impact::build(&text)
         } else {
             None

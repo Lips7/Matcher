@@ -225,6 +225,14 @@ its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
 the ordinary search.
 
+When the initial filter does not fit, stable normalized literal groups
+can instead compile a second index probing the first two scalars. For
+complete results within the projection cache, a SIMD check must first
+exclude every edit capable of supplying a dictionary character. The
+remaining edits are nonempty separators, so exact source ranges suffice.
+The ordinary index stays in end order for projection and deletion scopes.
+See [the source probe comparison](scripts/perf/normalized-starts.md#source-probes-for-complete-results).
+
 Standalone normalized rule masks can check boundary guards on these
 labels. Use the normalized edges of neighboring scalars for each hit.
 A relevant projection invalidates an unfinished proof and triggers a

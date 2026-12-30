@@ -196,6 +196,9 @@ impl Compiled {
                             visit(group.literal_hit(pattern), 0)
                         });
                     }
+                    Stream::Source(prefix) => {
+                        let _ = prefix.visit(text, &mut |id, _| visit(group.literal_hit(id), 0));
+                    }
                     Stream::Separate => group.scan_literal_ids(text, |hit| visit(hit, 0)),
                 }
             }

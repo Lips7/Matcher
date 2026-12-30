@@ -190,10 +190,18 @@ impl Group {
         matches!(self.plan, GroupPlan::AsciiSubset)
     }
 
+    pub(crate) fn source_prefix(&self) -> Option<&crate::search::InStartOrder> {
+        match &self.plan {
+            GroupPlan::SourcePrefix(prefix) => Some(prefix),
+            _ => None,
+        }
+    }
+
     pub(crate) fn literal_only(&self) -> bool {
         matches!(
             self.plan,
             GroupPlan::AsciiSubset
+                | GroupPlan::SourcePrefix(_)
                 | GroupPlan::Literals(_)
                 | GroupPlan::SingleLiteral(_)
                 | GroupPlan::Shift(_)

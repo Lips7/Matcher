@@ -106,3 +106,112 @@ zh-medium match_ids_into still costs about 13 additional instructions,
 4096 to 4109. Keep the observed complete-result timing regression visible
 even when the change in work is small. Concurrent builds affected elapsed
 times. The first version with an unbounded projection retry was discarded.
+
+## Source probes for complete results
+
+Baseline 688633c8. Use the existing filtered prefix index for stable
+NORMALIZE literals when their initial and preimage filter cannot be built.
+The index needs an available continuation filter and a second proof over
+all dictionary characters. No normalization key may emit a participating
+character on this input. Since every replacement is nonempty and every
+spelling is stable, other edits can neither erase a hit nor join a new one.
+The source offsets of exact matches are final. The extra tables and packed
+spelling copy trade build time and memory for avoided scalar lookups.
+
+Keep the original index. Replacing it with start-order probes broke the
+monotone end cursor used by projected deletion scopes. On 甲乙丙丁-戊
+a long deleted hit advanced the gap cursor past the shorter normalized
+乙丙. The regression test checks both placements of the gap. A second
+test exercises aliases and a normalization expansion supplying an
+interior character of its replacement.
+
+The first auxiliary implementation combined both filters. On the first
+eight technical terms followed by 5000 copies of 甲, adding a single 甲
+at the beginning let the old start filter finish almost immediately.
+Preflighting the residual document increased position CPU cost by 404%.
+At 32769 bytes the residual still fit the cache and both queries cost
+about 9.6 times baseline. These are structural early-exit checks, outside
+the workload mix. Select the two plans exclusively at build time.
+
+For a diagnostic only, toggle creation of the auxiliary index at build
+time of the dictionary inside the same executable. Across 8, 26, 64
+and 256 terms in that combined prototype, CPU changed +0.1/-0.3% for
+short ID/position queries, -18.7/-28.0% for paragraphs and -36.5/-40.7%
+for articles. This isolates plan selection but cannot detect dispatch
+overhead shared by both arms.
+
+### Choice of dispatch point
+
+Returning a second scanner kind from the aligned scalar lookup added
+about 50 simulated instructions per short ID query and 38 per complete
+position query on holdout zh-short, including four-term dictionaries
+that cannot use the index. Forcing inlining reduced the ID tax to 20
+instructions. Route the source probe in the existing exhaustive stream
+selection instead. Keep the short scalar path and its offset intact.
+
+ID queries can also postpone the impact check until all raw hits have
+been delivered. A review of 332 eligible paragraph and article cases
+found no complete raw sets in the one-term-per-rule workload. There
+were five possible edits. Grouping the vocabulary into alternatives
+changes early completion substantially. Use normalized-or-2 and
+normalized-or-4 to vary the result cardinality without changing the
+spelling set or consulting the text. Compare both complete contracts.
+
+Reproduce the main panel with the paired profile runner in both orders,
+three process pairs, four blocks, four milliseconds per timed block.
+Use evidence and evidence-holdout, zh-short, zh-medium, zh-long and
+zh-sparse, normalized-direct with no suffix and with -4, -8, -16, -64
+and -256. Collect match_ids_into and find_all_into at every size, plus
+is_match, find, batch_match_ids and batch_find_all at the default size.
+Include bank-short and en-medium complete results at the default size.
+Use native_report.swapped_runs and cost_mix with replay disabled.
+Concurrent builds make elapsed times less stable than CPU times.
+
+On the common preflight implementation, simulated short ID and position
+costs changed from 745/878 to 755/887 instructions. Four-term controls
+changed from 680/813 to 690/822. Delaying the ID check instead took
+777 instructions. Simulation measures dispatch on the emulated backend,
+not the native SIMD kernel. Native shifted and cache-edge saturation
+checks changed -0.2/-2.8% and -0.3/-2.4% CPU for IDs/positions.
+
+Artificial repeated-hit rows still have a crossover. With sixteen terms
+and one two-character hit every 6, 15 or 54 bytes, ID CPU changed
++16.6%, +9.5% and -30.4%. Position CPU changed +36.7%, +18.8% and
+-31.3%. Repeated candidates require exact verification. Do not infer a
+hit-density threshold from repeated copies of a single term.
+
+### Independent deduplication trial
+
+Tested using the count field of Seen as a native-width bit mask whenever
+the universe fits one word. On 26-term holdout articles the simulation
+saved about 2.3% of instructions for both contracts. Four-term control
+queries saved less than 0.1%. Across two builds the four-term article ID
+measurement flipped from -17.2% to +12.7%, while the second build changed
+the overall article mix by +4.1% IDs and -4.0% positions. Keep the
+existing sparse set and generation bitmap. A more useful next experiment
+is to avoid repeated candidate verification before the callback.
+
+### Common preflight results
+
+CPU/elapsed percentage changes vs 688633c8. The first two columns mix
+all six widths by baseline cost, including the smaller controls. The
+last two use the default 26 terms. Negative means lower cost.
+
+| Text | IDs | Positions | Batch IDs | Batch positions |
+| --- | --- | --- | --- | --- |
+| zh-short | +4.8/+5.0 | +0.8/+3.1 | +2.9/+2.6 | +3.3/+3.5 |
+| zh-medium | -16.7/-18.4 | -22.5/-21.6 | -12.3/-12.3 | -21.3/-21.5 |
+| zh-long | -27.1/-29.3 | -28.4/-30.6 | -29.8/-29.9 | -32.1/-32.1 |
+| zh-sparse | -66.7/-67.1 | -66.4/-66.7 | -76.0/-76.2 | -77.3/-77.5 |
+
+At 16/26/64/256 terms, paragraph ID CPU fell 23.1% on development
+and 25.2% on holdout. Article savings were 45.4% and 32.2%.
+At 26 terms, English bank-short IDs and positions changed +1.3% and
++1.6%, en-medium -2.0% and +1.3%. The plan checks the spelling shape
+and backend support, never the corpus language.
+
+For a same-executable comparison, disable SourcePrefix at dictionary
+construction in a diagnostic build. At two and four OR rules this
+plan saved 15.7% and 26.6% paragraph ID CPU, 67.6% and 70.7% article
+ID CPU. Position savings were 23.1% and 18.4% for paragraphs and
+32.9% and 31.7% for articles. Short queries changed -1.8% to +0.4%.

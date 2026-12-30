@@ -2759,3 +2759,66 @@ fn ascii_subset_counts_spellings_and_preserves_long_witnesses() {
     check_proofs(&m, "CASH bank", &[(7, "CASH")]);
     check_proofs(&m, "猫 FRAUD", &[(2, "猫"), (7, "FRAUD")]);
 }
+
+#[test]
+fn nested_normalized_literal_before_deleted_gap_keeps_its_scope() {
+    let mut b = Matcher::builder().add_literal(0, P::DELETE | P::NORMALIZE, "甲乙丙丁戊");
+    for (i, word) in ["乙丙", "天气", "音乐", "明天", "查询", "附近", "导航"]
+        .into_iter()
+        .enumerate()
+    {
+        b = b.add_literal(i as u32 + 1, P::NORMALIZE, word);
+    }
+    let m = b.build().unwrap();
+    check_proofs(&m, "甲乙丙丁-戊", &[(0, "甲乙丙丁-戊"), (1, "乙丙")]);
+    check_proofs(&m, "甲乙-丙丁戊", &[(0, "甲乙-丙丁戊")]);
+}
+
+#[test]
+fn stable_literal_probes_retry_expansions_and_preserve_aliases() {
+    let mut b = Matcher::builder();
+    // Include enough distinct initials and preimages to exhaust the start filter.
+    let words = "播放 音乐 明天 天气 查询 附近 导航 闹钟 日历 搜索 日历 日历表 现在 打开 一下 会议";
+    for (i, word) in words.split_whitespace().enumerate() {
+        b = b.add_literal(i as u32, P::NORMALIZE, word);
+    }
+    let m = b.build().unwrap();
+    let group = &m.compiled.groups[0];
+    #[cfg(target_arch = "x86_64")]
+    assert_eq!(
+        group.source_prefix().is_some(),
+        std::is_x86_feature_detected!("avx2")
+    );
+    if let Some(prefix) = group.source_prefix() {
+        let impact = prefix.impact.as_ref().unwrap();
+        assert!(impact.clear(&"天".repeat(128)));
+        assert!(!impact.clear(&format!("{}㏠历", "天".repeat(128))));
+    }
+    for n in [
+        127,
+        128,
+        129,
+        4095,
+        4096,
+        4097,
+        crate::views::CACHE_BYTES + 1,
+    ] {
+        for (source, day) in [("日历表", "日历"), ("㏠历表", "㏠历"), ("⽇历表", "⽇历")]
+        {
+            let text = format!("{}{}搜索日历", "空".repeat(n / 3), source);
+            check_proofs(&m, &text, &[(8, day), (9, "搜索"), (10, day), (11, source)]);
+        }
+        let text = format!("{}日历表", ".".repeat(n - 9));
+        check_proofs(&m, &text, &[(8, "日历"), (10, "日历"), (11, "日历表")]);
+    }
+    // Every ID is available in the source, but normalization supplies
+    // an earlier range than the literal source hit for both aliases.
+    let text = format!("㏠历{}{}", "天".repeat(2000), words);
+    let expected: Vec<_> = words
+        .split_whitespace()
+        .enumerate()
+        .map(|(id, word)| (id as u32, if word == "日历" { "㏠历" } else { word }))
+        .collect();
+    check_proofs(&m, &text, &expected);
+    check_proofs(&m, &"播放".repeat(2000), &[(0, "播放")]);
+}

@@ -1,4 +1,4 @@
-//! Select transformed DFA scans. Only a compiled Stream group proves that
+//! Select complete scans over source text. Only a compiled Stream group proves that
 //! all its literals are ASCII and unconditional. Input samples affect cost only.
 use std::{iter::Peekable, ops::ControlFlow};
 
@@ -12,6 +12,7 @@ const SAMPLE: usize = 128;
 pub(super) enum Stream<'a> {
     Pair(&'a Group, &'a Dfa, &'a Dfa),
     Single(&'a Dfa),
+    Source(&'a crate::search::InStartOrder),
     Separate,
 }
 
@@ -48,6 +49,15 @@ impl Group {
                 return Stream::Separate;
             }
         }
+        // A source scan is complete if no edit can supply a dictionary
+        // character. Leave unbounded inputs to the tiled scanner.
+        if (SAMPLE..=crate::views::CACHE_BYTES).contains(&text.len())
+            && let Some(prefix) = self.source_prefix()
+            && let Some(impact) = &prefix.impact
+            && impact.clear(text)
+        {
+            return Stream::Source(prefix);
+        }
         self.stream_dfa(text, goal)
             .map_or(Stream::Separate, Stream::Single)
     }
@@ -74,33 +84,28 @@ impl Group {
 
     // Paired views have independent pattern namespaces. A literal only
     // needs a source range for its first occurrence in each view.
-    pub(super) fn stream_literals<'a, T>(
+    pub(super) fn stream_positions<'a>(
         &'a self,
         text: &str,
         groups: &mut Peekable<impl Iterator<Item = &'a Group>>,
-        goal: Goal,
         bitmap: &mut super::Bitmap,
-        resolve: impl Fn(Transform, &str, usize, usize) -> T,
-        mut hit: impl FnMut(&Group, usize, T) -> ControlFlow<()>,
+        mut hit: impl FnMut(&Group, usize, std::ops::Range<usize>),
     ) -> bool {
+        let goal = Goal::Positions;
+        let resolve = Transform::source_range_from_end;
         let scan = self.exhaustive_stream(text, goal, groups);
         let base = self.literal_count();
         let mut remaining = match scan {
             Stream::Pair(other, ..) => base + other.literal_count(),
-            Stream::Single(_) => base,
+            Stream::Single(_) | Stream::Source(_) => base,
             Stream::Separate => {
-                let mut done = false;
-                return self.scan_shifts(text, groups, goal, resolve, |group, pattern, span| {
-                    if !done {
-                        done = hit(group, pattern, span).is_break();
-                    }
-                });
+                return self.scan_shifts(text, groups, goal, resolve, hit);
             }
         };
         let mut seen = super::Seen::new(remaining, bitmap);
         let mut visit = |group: &Group, key, pattern, prefix: &str, skip, len| {
             if seen.insert(key) {
-                hit(group, pattern, resolve(group.pipeline, prefix, skip, len))?;
+                hit(group, pattern, resolve(group.pipeline, prefix, skip, len));
                 remaining -= 1;
                 if remaining == 0 {
                     return ControlFlow::Break(());
@@ -129,6 +134,18 @@ impl Group {
                     .scan_dfa::<false>(dfa, text, |pattern, prefix, skip, len| {
                         visit(self, pattern, pattern, prefix, skip, len)
                     });
+            }
+            Stream::Source(index) => {
+                let _ = index.visit(text, &mut |id, span| {
+                    if seen.insert(id) {
+                        hit(self, id, span);
+                        remaining -= 1;
+                        if remaining == 0 {
+                            return ControlFlow::Break(());
+                        }
+                    }
+                    ControlFlow::Continue(())
+                });
             }
             Stream::Separate => unreachable!(),
         }

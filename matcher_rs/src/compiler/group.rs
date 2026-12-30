@@ -476,6 +476,18 @@ impl Group {
                 && literals.iter().all(|word| word.is_ascii())
             {
                 GroupPlan::Stream
+            } else if literal_exists
+                && !has_companion
+                && matches!(source.plan, EvaluationPlan::Literals)
+                && normalization_barriers
+                && pipeline == Transform::NORMALIZE
+                // A selective start filter can already skip to a small
+                // suffix and finish there without a document preflight.
+                && dictionary.starts.is_none()
+                && let Some(Index::Prefix(prefix)) =
+                    Index::independent_prefix(&literals, PrefixPlan::Literal)
+            {
+                GroupPlan::SourcePrefix(Arc::from(prefix))
             } else if literal_exists {
                 GroupPlan::Literals(if pipeline == Transform::ROMANIZE {
                     crate::views::RomanizedTokens::build(&literals)

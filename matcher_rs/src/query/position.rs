@@ -1238,18 +1238,7 @@ impl Compiled {
                     }
                 }
             };
-            if ALL
-                && group.stream_literals(
-                    text,
-                    &mut groups,
-                    Goal::Positions,
-                    &mut scratch.patterns,
-                    Transform::source_range_from_end,
-                    |owner, pattern, span| {
-                        record(owner, pattern, span);
-                        ControlFlow::Continue(())
-                    },
-                )
+            if ALL && group.stream_positions(text, &mut groups, &mut scratch.patterns, &mut record)
             {
                 continue;
             }
