@@ -2777,7 +2777,7 @@ fn nested_normalized_literal_before_deleted_gap_keeps_its_scope() {
 #[test]
 fn stable_literal_probes_retry_expansions_and_preserve_aliases() {
     let mut b = Matcher::builder();
-    // Include enough distinct initials and preimages to exhaust the start filter.
+    // Include more initial and preimage leads than the eight independent filter bits.
     let words = "播放 音乐 明天 天气 查询 附近 导航 闹钟 日历 搜索 日历 日历表 现在 打开 一下 会议";
     for (i, word) in words.split_whitespace().enumerate() {
         b = b.add_literal(i as u32, P::NORMALIZE, word);
@@ -2794,6 +2794,16 @@ fn stable_literal_probes_retry_expansions_and_preserve_aliases() {
         assert!(impact.clear(&"天".repeat(128)));
         assert!(!impact.clear(&format!("{}㏠历", "天".repeat(128))));
     }
+    for n in 58..70 {
+        let prefix = format!("空{}{}", ".".repeat(n - 7), "🐱");
+        for winner in ["日历", "㏠历", "⽇历"] {
+            let text = format!("{prefix}{winner}表{}日历", "空".repeat(2048));
+            let full = format!("{winner}表");
+            check_proofs(&m, &text, &[(8, winner), (10, winner), (11, &full)]);
+        }
+    }
+    let text = format!("{}天气", "个甲乙丙".repeat(1000));
+    check_proofs(&m, &text, &[(3, "天气")]);
     for n in [
         127,
         128,

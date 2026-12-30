@@ -269,3 +269,112 @@ The four find controls changed -0.5% to +1.1% CPU, is_match -0.4% to
 CPU for IDs/positions. These timing ranges include rebuild effects.
 The next investigation should target short-input dispatch and deduction
 of already-settled subscriptions before touching the candidate table.
+
+## Sharing bits across initial bytes
+
+Baseline bd096633. The original filter reserves one of eight bits per
+distinct UTF-8 lead. Both 26-word vocabularies need ten leads after
+including normalization preimages. Compare the same articles with
+the two vocabularies to separate early and late witnesses. As above,
+use both corpus partitions and both worker orders, three pairs of
+four blocks at 4 ms each. Use the existing normalized-direct-4 and
+-8 cases as controls. The unnumbered selector uses all 26 core words.
+
+```bash
+starts=(evidence{,-holdout}/{zh-short,zh-medium,zh-long,zh-sparse}-normalized-direct{,-4,-8,-16,-64,-256}/{is_match,find,match_ids_into,find_all_into})
+```
+
+For an initial experiment group the distinct three-byte keys into eight
+bits. A bit admits the Cartesian product of its six nibble sets.
+Assign each sorted key to the bit with the smallest increase in this
+volume. Leave dictionaries with up to eight leads alone. Running the
+same expanded filter on all contracts displaced SourcePrefix. Paired
+CPU on medium Chinese rose 45.4% for IDs and 36.6% for positions in
+the 26-word case. On sparse articles the increases were 328.6% and
+313.2% even as find saved 60.5%. This comparison used identical workers
+with experimental eager batch ID delivery on both sides, measuring
+only single queries.
+
+Reserve the extra filter for early answers. Keep the existing source
+probe and complete scan selection. With that separation, the same
+greedy build changed 26-term medium IDs by -1.2% and positions by
++0.1%. On sparse articles those costs changed -0.8% and -0.7%.
+Sparse find still saved 59.8%. However, technical 256-term find
+rose 21.7%, with simulated holdout instructions up from 1047 to
+1213 per row. A large filter can cost more than reaching a witness.
+
+An alternative simply cycles through the eight bits in sorted lead
+order. It admits false positives, always at UTF-8 boundaries, which
+the same scalar checks can reject. Inspecting the first 64 bytes on
+scalar labels before probing cost 23.7% CPU for 26-term technical
+is_match. It also missed opportunities to skip past a common initial
+with an impossible successor. Held-out sparse find instructions fell
+from 12,388 to 9,567 with that prefix and to 5,091 without it.
+Omit the scalar prefix.
+
+Estimate density by summing the eight Cartesian product sizes,
+counting overlaps conservatively. For each bit, multiply the number
+of admitted values of each of the six nibbles. This is an upper bound
+on distinct byte triples, including possible four-byte prefixes.
+It does not predict text frequencies. Keep at most 64 × 64 triples,
+the number of continuation byte pairs for one unrestricted lead.
+This conservative build heuristic rejects both 256-word tables
+(11,462 and 12,552), retaining the 26-word tables (855 and 3,692).
+An earlier limit of 5,461 made the same selections here but coupled
+a count of triples to an unrelated runtime interval in bytes.
+Runtime verification remains bounded by the existing byte-based
+limit on skewed inputs. In particular, one false positive every 12 bytes
+can still incur verification throughout a long input.
+
+### How often must a late witness occur?
+
+A percentage slowdown on a cheap early hit and a percentage saving on
+an expensive late one do not cancel at equal frequency. For each API
+and dictionary width, compute the absolute CPU delta for each partition
+using native_report.swapped_runs. Use the baseline CPU per row times
+expm1 of the median paired log ratio. Average by partition separately
+for technical and command vocabularies. If early hits cost E additional
+nanoseconds and late hits save L, their break-even late fraction is
+E / (E + L). This interpolates between two measured fixtures, without
+assuming an application traffic mix.
+
+For example with cyclic assignment, no scalar prefix and the loose
+one-quarter budget, the 64-word find panel measured +8.6 ns early
+and -310.4 ns late. Its break-even was about 2.7%. The 64-word
+is_match estimate was 6.1%. At 256 words is_match required 21.1%
+and held-out early find rose from 1047 to 1287 instructions.
+Run that diagnostic with the long and sparse selectors above, widths
+16, 26, 64 and 256, both early-answer APIs and 5 ms blocks.
+
+### Final cyclic filter
+
+Use the 4096-triple limit with no scalar prefix. For the same long
+selectors include match_ids_into and find_all_into at 5 ms. Changes
+in CPU / elapsed cost per row relative to baseline, averaged using
+native_report.cost_mix with replay disabled.
+
+| Vocabulary | Technical find | Technical is_match | Sparse find | Sparse is_match |
+| --- | ---: | ---: | ---: | ---: |
+| 16 | -18.5/-17.5 | -19.1/-19.2 | -78.1/-78.1 | -75.0/-75.1 |
+| 26 | +0.4/+1.5 | +0.7/+0.4 | -63.6/-63.6 | -58.1/-58.4 |
+| 64 | +15.3/+14.9 | +22.9/+22.3 | -29.8/-29.9 | -16.4/-16.4 |
+
+At 64 words early find and is_match cost an extra 10.9 and 11.0 ns
+per article. Late hits saved 314.9 and 123.5 ns respectively. The
+break-even estimates are 3.4% and 8.2%. The extra early latency is
+a tradeoff for workloads dominated by immediate witnesses. Held-out
+technical find instructions actually fell from 1018 to 907 here.
+At 26 words, sparse find fell from 12,388 to 5,092 instructions.
+Complete CPU costs stayed within 2% on all eight long combinations.
+Both 256-word tables exceed the budget. Technical find instructions
+were 1047 vs 1054. Do not credit timing improvements on this control
+to the new filter. The simulated backend and native vector widths
+can differ.
+
+Run the shorter controls on zh-short, zh-medium, bank-short and
+en-medium, both partitions, direct, or-2, shared-or-64 and
+shared-or-256 normalized shapes, all four single APIs at 4 ms.
+English medium is_match CPU rose 12.9–17.6% and banking short
+4.7–6.6%. These controls cannot use the new long prefix skip.
+Chinese short shared-64 IDs also rose 6.5%. Track these separately
+from the long witness measurements.

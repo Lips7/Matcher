@@ -506,7 +506,7 @@ impl Group {
                 && pipeline == Transform::NORMALIZE
                 // A selective start filter can already skip to a small
                 // suffix and finish there without a document preflight.
-                && dictionary.starts.is_none()
+                && dictionary.starts.as_ref().is_none_or(|probe| probe.clustered)
                 && let Some(Index::Prefix(prefix)) =
                     Index::independent_prefix(&literals, PrefixPlan::Literal)
             {

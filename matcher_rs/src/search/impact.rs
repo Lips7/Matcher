@@ -6,6 +6,7 @@ pub(crate) struct Impact {
     backend: simd::Backend,
     tables: simd::Nibbles,
     empty: bool,
+    pub(crate) clustered: bool,
 }
 
 impl Impact {
@@ -60,9 +61,15 @@ impl Impact {
         // that a rare key need not admit an entire 64-character region.
         let leads = || keys.chunk_by(|a, b| a[0] == b[0]);
         let mut next = leads().count();
+        let clustered = next > 8;
+        if clustered && !include_symbols {
+            return None;
+        }
         let mut tables = [[[0; 16]; 2]; 3];
         for (i, group) in leads().enumerate() {
-            let shared = 1u8.checked_shl(i as u32)?;
+            // Extra leads may share a bit. False positives still begin
+            // on a UTF-8 boundary and are verified against the trie.
+            let shared = 1u8 << (i % 8);
             for pair in group.chunk_by(|a, b| a[1] == b[1]) {
                 let bit = if pair.len() == 1 && next < 8 {
                     next += 1;
@@ -78,10 +85,30 @@ impl Impact {
                 }
             }
         }
+        if clustered {
+            // Estimate table density before enabling a shared bit.
+            // Each bit admits the Cartesian product of its six nibbles.
+            // Retain at most one lead byte's worth of combinations.
+            // The runtime check still handles skewed text.
+            const MAX_TRIPLES: usize = 64 * 64;
+            let volume: usize = (0..8)
+                .map(|bit| {
+                    tables
+                        .iter()
+                        .flatten()
+                        .map(|row| row.iter().filter(|&&value| value & (1 << bit) != 0).count())
+                        .product::<usize>()
+                })
+                .sum();
+            if volume > MAX_TRIPLES {
+                return None;
+            }
+        }
         Some(Box::new(Self {
             backend,
             tables,
             empty: keys.is_empty(),
+            clustered,
         }))
     }
 

@@ -215,8 +215,12 @@ an ASCII-folded index. Entirely ASCII inputs and inputs starting with
 64 ASCII bytes keep the byte filters. For inputs of 4096 bytes or more,
 literal witnesses and earliest matches can still use labels to finish
 early. A three-byte SIMD probe can skip an impossible prefix when the
-word initials and their normalization preimages fit the filter. Complete
-literal queries can reuse the suffix if it fits the projection cache.
+word initials and their normalization preimages fit the filter.
+When more than eight different lead bytes are needed, early answers
+may [share filter bits](scripts/perf/normalized-starts.md#sharing-bits-across-initial-bytes)
+if the table still rejects enough byte triples. Each candidate remains
+a scalar boundary and is verified by the trie. With separate lead bits,
+complete literal queries can reuse the suffix if it fits the projection cache.
 A retry projects just that suffix and restores its source offset. Longer
 residual views and expression queries retain their block plans. See
 [normalized starts](scripts/perf/normalized-starts.md).
@@ -279,7 +283,8 @@ back to the source preserves the order of each endpoint. Once the
 compiler rules out containment, positions can stop at the last missing
 rule. Source probes still have to rule out relevant edits first.
 
-When the initial filter does not fit, stable normalized literal groups
+When the initial filter needs shared bits or does not fit, stable
+normalized literal groups
 can instead compile a second index probing the first two scalars. For
 complete results within the projection cache, a SIMD check excludes
 edits capable of supplying a dictionary character. The remaining edits

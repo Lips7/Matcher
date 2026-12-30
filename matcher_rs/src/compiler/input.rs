@@ -519,6 +519,13 @@ impl Group {
         &self,
         text: &str,
     ) -> Option<(&crate::search::Normalized, usize)> {
+        // Shared lead bits only accelerate early answers. Keep the
+        // existing complete scan without a second prefix preflight.
+        if text.len() >= crate::search::MIN_BLOCK_BYTES
+            && self.starts.as_ref().is_some_and(|probe| probe.clustered)
+        {
+            return None;
+        }
         let (index, start) = self.normalized_literal_start(text)?;
         if text.len() >= crate::search::MIN_BLOCK_BYTES
             && (start == 0 || text.len() - start > crate::views::CACHE_BYTES)
