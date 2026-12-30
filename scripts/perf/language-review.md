@@ -554,3 +554,13 @@ documents saved 38.9–39.3% CPU on complete batch queries in the
 same executable. Short woven documents instead changed -1.6% to
 +5.1%. A next experiment should share input classification with the
 scalar fallback and measure its cost on entirely non-ASCII batches.
+
+### Reusing classification in the scalar fallback
+
+At 688633c8, a private plan marked dictionaries where the input dispatcher
+had already excluded ASCII. For inputs up to 64 bytes this let the scalar
+scanner omit its own prefix check. In 132 paired cells, medium mixed
+dictionaries improved about 9–11% for complete positions but regressed
+8–11% for IDs. Even long witnesses outside the shortcut moved 13–21%.
+The extra plan had no reliable general payoff. Keep classification local
+until a scanner can consume the same proof across several operations.

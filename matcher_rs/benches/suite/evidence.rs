@@ -24,6 +24,23 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     let normalized = shape.starts_with("normalized-");
     let shape = shape.strip_prefix("normalized-").unwrap_or(shape);
     let words: Vec<_> = words.split_whitespace().collect();
+    // Keep the vocabulary fixed while varying how soon all rule IDs
+    // can be settled. Distribute alternatives without inspecting the input.
+    if let Some(count) = shape.strip_prefix("or-") {
+        let count = count.parse::<usize>().unwrap();
+        return (0..count)
+            .map(|i| {
+                let rule = words
+                    .iter()
+                    .copied()
+                    .skip(i)
+                    .step_by(count)
+                    .collect::<Vec<_>>()
+                    .join("|");
+                (Transform::NORMALIZE, i as u32, rule)
+            })
+            .collect();
+    }
     // Change subscriber fanout without adding spellings. Each full turn
     // keeps the same primary terms and varies the two partners.
     let (shape, size) = match shape {
@@ -189,6 +206,8 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-requires",
             "raw-only-requires",
             "normalized-direct",
+            "normalized-or-2",
+            "normalized-or-4",
             "normalized-links-8",
             "normalized-links-16",
             "normalized-links-32",
