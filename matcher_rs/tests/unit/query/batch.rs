@@ -708,3 +708,87 @@ fn aligned_batches_replace_rows_and_deliver_each_alias_once() {
     assert!(!group.single_posting_literals());
     check_batch_proofs(&m, &docs);
 }
+
+#[test]
+fn batch_mask_ids_recheck_suffixes_and_keep_fallback_slots() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "card~stop")
+        .add_expression(2, Transform::NONE, "ard~bad")
+        .add_expression(3, Transform::NORMALIZE, "scard~deny")
+        .add_expression(4, Transform::NORMALIZE, "bill~fee")
+        .add_expression(5, Transform::NONE, "card&PIN~lost")
+        .add_expression(6, Transform::NORMALIZE, "card&pin~lock")
+        .build()
+        .unwrap();
+    let dense = "SCARD ".repeat(40) + "scard PIN stop deny";
+    let short = " ".repeat(375) + "card PIN";
+    let long = " ".repeat(376) + "card PIN";
+    let examples = [
+        "SCARD Card",
+        "scard PIN",
+        "CARD PIN",
+        "card ＰＩＮ",
+        "card pin",
+        "scard STOP",
+        "scard stop",
+        "",
+        "card PIN lost",
+        "card PIN LOCK",
+        "SCARD scard",
+        "bill FEE",
+        "bill deny",
+        &dense,
+        &short,
+        &long,
+    ];
+    let docs: Vec<_> = examples.into_iter().cycle().take(131).collect();
+    let (group, _) = m.compiled.proof_rows(&docs).unwrap();
+    assert!(group.tagged_ids("card PIN").is_some());
+    let mut output = vec![vec![123]; 140];
+    for n in [131, 8, 65, 7, 64, 0, 129] {
+        m.batch_match_ids_into(&docs[..n], &mut output);
+        assert_eq!(output.len(), n);
+        for (slot, text) in output.iter_mut().zip(&docs) {
+            let mut expected = m.match_ids(text);
+            expected.sort_unstable();
+            slot.sort_unstable();
+            assert_eq!(*slot, expected, "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn batch_mask_ids_preserve_all_local_rules_and_late_vetoes() {
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let mut builder = Matcher::builder();
+        for n in 0..64 {
+            builder =
+                builder.add_expression(n, transform, format!("x{n:02}~z{n:02}~g{n:02}~k{n:02}"));
+        }
+        let m = builder.build().unwrap();
+        let dense = "x63 ".repeat(30) + "x00 x25 z63 z00";
+        let all = (0..64).fold("a".to_string(), |row, i| format!("{row} x{i:02}"));
+        let veto = (0..64).fold("a".to_string(), |row, i| format!("{row} z{i:02}"));
+        let texts = [
+            "a x63",
+            "A X00",
+            "a x00 z00",
+            "a x00 x63",
+            &dense,
+            &all,
+            &veto,
+            "Ａ Ｘ６３",
+            "",
+        ];
+        let docs: Vec<_> = texts.into_iter().cycle().take(135).collect();
+        let (group, _) = m.compiled.proof_rows(&docs).unwrap();
+        assert!(group.local_masks().is_some());
+        let mut ids = m.batch_match_ids(&docs);
+        for (row, text) in ids.iter_mut().zip(docs) {
+            row.sort_unstable();
+            let mut want = m.match_ids(text);
+            want.sort_unstable();
+            assert_eq!(*row, want, "{text:?}");
+        }
+    }
+}

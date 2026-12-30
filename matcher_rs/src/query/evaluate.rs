@@ -7,7 +7,7 @@ use crate::{
 };
 use std::ops::ControlFlow;
 
-fn mask_rules(group: &Group, mut proved: u64) -> impl Iterator<Item = usize> + '_ {
+pub(super) fn mask_rules(group: &Group, mut proved: u64) -> impl Iterator<Item = usize> + '_ {
     std::iter::from_fn(move || {
         if proved == 0 {
             return None;

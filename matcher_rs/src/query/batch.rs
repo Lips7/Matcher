@@ -52,6 +52,7 @@ impl Compiled {
 }
 
 const MIN_BATCH: usize = 8;
+const TILE: usize = 64;
 
 fn eligible<'a, const SHORT_ROWS: usize>(
     texts: &[&str],
@@ -94,7 +95,6 @@ fn aligned_tiles<'t, T>(
     fallback: impl Fn(&'t str, &mut T),
     scan: impl Fn(&[&'t str], &mut [T]),
 ) {
-    const TILE: usize = 64;
     for (rows, slots) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
         let needs_row = |text: &str| {
             text.len() >= MIN_EVIDENCE_BYTES
@@ -411,15 +411,39 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                 );
             });
         }
-        // Small masks can settle IDs on an early prefix. Shared
-        // counted or guarded IDs still need the ordinary route checks.
+        // Counted or guarded IDs still need the ordinary route checks.
         if let Some(plan) = compiled.proof_rows(texts)
-            && (POS
-                || (plan.0.local_masks().is_none()
-                    && (plan.0.limits.is_empty() || plan.0.presence_only)))
+            && (POS || plan.0.limits.is_empty() || plan.0.presence_only)
         {
             for row in &mut *output {
                 row.clear();
+            }
+            if !POS && let Some(scan) = plan.0.aligned_masks() {
+                let (group, batch) = plan;
+                let rules = compiled.general_rules();
+                return aligned_tiles(group, texts, output, fallback, |active, slots| {
+                    // Lanes refill independently. Keep the proof with the row
+                    // and consume every suffix, including later exact aliases.
+                    let mut proofs = [scan.begin(); TILE];
+                    batch.visit(active, |_, row, pattern, start, end| {
+                        if scan
+                            .record(&mut proofs[row], active[row], pattern, start..end)
+                            .is_break()
+                        {
+                            BatchAction::Retire
+                        } else {
+                            BatchAction::Continue
+                        }
+                    });
+                    for ((proof, slot), text) in proofs.iter().zip(slots).zip(active) {
+                        // Empty placeholders have already gone through fallback.
+                        if !text.is_empty() {
+                            for id in super::evaluate::mask_rules(group, proof.proved()) {
+                                slot.push(result(rules[id].id(), 0, 0));
+                            }
+                        }
+                    }
+                });
             }
             return compiled.batch_proofs::<POS, _>(
                 texts,

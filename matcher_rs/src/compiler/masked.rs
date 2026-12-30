@@ -10,7 +10,7 @@ pub(crate) struct RuleMasks {
     no_veto: u64,
 }
 
-pub(super) struct TaggedMasks {
+pub(crate) struct TaggedMasks {
     pub(super) masks: RuleMasks,
     pub(super) raw: u64,
     pub(super) labels: Option<Box<crate::search::Normalized>>,
@@ -39,30 +39,106 @@ impl super::Group {
         if !crate::views::only_ascii_case_changes(text) {
             return None;
         }
-        let mut bits = masks.initial;
+        let mut proof = Proof(masks.initial);
         let _ = self.independent_evidence(text, false, |pattern, span| {
-            let hit = masks.patterns[pattern];
-            // A later occurrence may still prove a raw condition.
-            // Scope applies equally to positive and veto subscribers.
-            let mut allow = u64::MAX;
-            if (hit[0] | hit[1] | hit[2] | hit[3]) & plan.raw != 0 {
-                let exact = match self.raw_words.get(pattern) {
-                    Some(Some(word)) => &text[span] == word.as_ref(),
-                    _ => !text.as_bytes()[span].iter().any(u8::is_ascii_uppercase),
-                };
-                if !exact {
-                    allow = !plan.raw;
-                }
-            }
-            for i in 0..4 {
-                bits[i] |= hit[i] & allow;
-            }
-            if bits[3] == u64::MAX {
-                return ControlFlow::Break(());
-            }
-            ControlFlow::Continue(())
+            proof.folded(self, plan, text, pattern, span)
         });
-        Some(bits[0] & bits[1] & bits[2] & !bits[3])
+        Some(proof.proved())
+    }
+
+    // Callers must establish source alignment before supplying hits.
+    pub(crate) fn aligned_masks(&self) -> Option<AlignedMasks<'_>> {
+        match &self.plan {
+            super::GroupPlan::Tagged(plan) if self.ascii_folded => {
+                Some(AlignedMasks::Folded(self, plan))
+            }
+            _ => self.local_masks().map(AlignedMasks::Local),
+        }
+    }
+}
+
+pub(crate) enum AlignedMasks<'a> {
+    Local(&'a RuleMasks),
+    Folded(&'a super::Group, &'a TaggedMasks),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Proof([u64; 4]);
+
+impl AlignedMasks<'_> {
+    pub(crate) fn begin(&self) -> Proof {
+        Proof(match self {
+            Self::Local(masks) => masks.initial,
+            Self::Folded(_, plan) => plan.masks.initial,
+        })
+    }
+
+    #[inline]
+    pub(crate) fn record(
+        &self,
+        proof: &mut Proof,
+        text: &str,
+        pattern: usize,
+        span: std::ops::Range<usize>,
+    ) -> ControlFlow<()> {
+        match self {
+            Self::Local(masks) => {
+                proof.merge(masks.patterns[pattern], u64::MAX)?;
+                // With no veto subscribers the last proof settles the row.
+                if masks.no_veto == !masks.initial[3] && proof.proved() == masks.no_veto {
+                    return ControlFlow::Break(());
+                }
+                ControlFlow::Continue(())
+            }
+            Self::Folded(group, plan) => proof.folded(group, plan, text, pattern, span),
+        }
+    }
+}
+
+impl Proof {
+    // Both scanners call this once per reported spelling. Keep the
+    // four accumulating words in the caller across consecutive hits.
+    #[inline(always)]
+    fn folded(
+        &mut self,
+        group: &super::Group,
+        plan: &TaggedMasks,
+        text: &str,
+        pattern: usize,
+        span: std::ops::Range<usize>,
+    ) -> ControlFlow<()> {
+        let hit = plan.masks.patterns[pattern];
+        // A later occurrence may still prove a raw condition.
+        // Scope applies equally to positive and veto subscribers.
+        let mut allow = u64::MAX;
+        if (hit[0] | hit[1] | hit[2] | hit[3]) & plan.raw != 0 {
+            let exact = match group.raw_words.get(pattern) {
+                Some(Some(word)) => &text[span] == word.as_ref(),
+                _ => !text.as_bytes()[span].iter().any(u8::is_ascii_uppercase),
+            };
+            if !exact {
+                allow = !plan.raw;
+            }
+        }
+        self.merge(hit, allow)
+    }
+
+    #[inline]
+    fn merge(&mut self, hit: [u64; 4], allow: u64) -> ControlFlow<()> {
+        let bits = &mut self.0;
+        for i in 0..4 {
+            bits[i] |= hit[i] & allow;
+        }
+        if bits[3] == u64::MAX {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    }
+
+    pub(crate) fn proved(self) -> u64 {
+        let [a, b, c, veto] = self.0;
+        a & b & c & !veto
     }
 }
 

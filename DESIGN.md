@@ -714,18 +714,27 @@ set at the first hit of a new document.
 
 Batches with at least eight nonempty short documents can also interleave
 a self-contained expression DFA. When offsets and boundaries match the
-source, each lane buffers accepting states and end offsets in document
-order. The scanner holds up to 24 ends per row in a 64-row tile. It
-delivers each suffix chain to the ordinary counters and position tracker
-after the scan. On the 24th end the lane retires. The consumer continues
+source, complete ID queries with a local or scope-aware rule mask
+can update four words per document as each pattern arrives. A lane may
+refill before the tile finishes, so the proof belongs to the row. A later
+spelling can still validate a raw suffix after a folded-only hit. Visit
+all suffixes until every rule has been vetoed or a veto-free local
+mask has proved every rule. Rows needing projection return to the
+single-query evaluator and keep their output slots.
+
+For positions or general evidence, each lane buffers accepting states
+and end offsets in document order. The scanner holds up to 24 ends per
+row in a 64-row tile. It delivers each suffix chain to the ordinary
+counters and position tracker after the scan. On the 24th end the lane
+retires. The consumer continues
 from the saved DFA state and offset, preserving crossing terms without
 scanning the prefix again. Documents needing projection or at least
 384 bytes keep the individual plans. Independent prefix probes, local
 anchors, direct-majority rules and witness-only calls retain their own
 schedules. Shared raw spellings use the single-document position tracker
 and its early stop bound. Presence-only ID queries can retire these
-spellings on first delivery. Folded shared spellings, shared IDs that
-need counts or guards, and early local masks retain their usual plans.
+spellings on first delivery. Folded shared spellings and shared IDs that
+need counts or guards retain their usual plans.
 
 For dictionaries with vectorized window filters, the planner samples one
 row in each half of a batch. If both can use the vector scanner and their
