@@ -248,18 +248,24 @@ impl BatchDfa<'_> {
         texts: &[&str],
         mut emit: impl FnMut(usize, usize, usize, usize, usize) -> BatchAction,
     ) {
-        self.scan::<true, FULL>(texts, |lane, id, dfa, state, end| {
-            for pattern in dfa.outputs(state) {
-                match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
-                    BatchAction::Continue => {}
-                    // A pattern's suffix chain is fixed. Its first delivery
-                    // in this document already covered every shorter suffix.
-                    BatchAction::SkipSuffixes => break,
-                    BatchAction::Retire => return true,
+        // Keep subscriber work out of the four dependent transition chains.
+        // Inlining it can spill cursor states even when no lane matches.
+        self.scan::<true, FULL>(
+            texts,
+            #[inline(never)]
+            |lane, id, dfa, state, end| {
+                for pattern in dfa.outputs(state) {
+                    match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
+                        BatchAction::Continue => {}
+                        // A pattern's suffix chain is fixed. Its first delivery
+                        // in this document already covered every shorter suffix.
+                        BatchAction::SkipSuffixes => break,
+                        BatchAction::Retire => return true,
+                    }
                 }
-            }
-            false
-        });
+                false
+            },
+        );
     }
 
     // Refill a lane when its document ends or its visitor retires it. A short

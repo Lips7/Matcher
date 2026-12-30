@@ -125,3 +125,119 @@ batch=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,bank-medium,en-medium}
    23.7% and 20.5%. Chinese medium ring64-1024 rose 26.8%. Retain
    deferred ID delivery. Reconsider how to avoid touching empty
    slots without moving vector writes into the scan loop.
+
+## Where does an empty batch row spend its time?
+
+Start from e6743db1. See the batch selector and low-overlap case
+above. Use both partitions, both worker orders, three process pairs
+of four blocks at 4 ms on the ordinary and expression panels and
+6 ms for low overlap. Separate normalized-direct in the ordinary
+and low-overlap panels. Pool the other shapes by baseline CPU per
+row using native_report.cost_mix with replay disabled. Check the
+other users of the ordered visitor on this separate panel.
+
+```bash
+expr=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-normalized-{links,counted-edges,mixed-boundary,shared-or-256}/{batch_match_ids,batch_find_all})
+```
+
+A prototype tracked the rows with any hit in a second u64, setting
+one bit per hit during the scan and draining just the set bits at
+the end. Low-overlap ID CPU rose 1.7% and ordinary alternative IDs
+rose 1.6%. This contradicts the initial suspicion about the final
+iteration over empty slots.
+
+Inspect the code produced for BatchDfa::scan on the profile binary
+with nm -SC and objdump -d. Follow the ordered visitor called by
+batch_match_ids_into on the local mask plan. In the four-input
+loop, look for loads from the byte class table followed by dependent
+transition lookups. Only count cursor stores and reloads on the edge
+that loops without a hit. The x86-64 baseline stored two states on
+the stack each iteration. Tracking touched rows increased this to
+three. Stack access elsewhere, such as when refilling a lane, has
+a different frequency.
+
+As a countercheck extract the accepting state's output walk into
+a non-inlined generic function with the state, lane, row, end and
+visitor. Keep all output slots and deferred ID expansion unchanged.
+The four cursors stayed in registers. Low-overlap alternative IDs
+saved 17.0% CPU, ordinary alternative IDs 1.6%. Positions rose
+3.5% and 1.2%. The expression and wide controls changed -0.1%
+for IDs and -0.3% for positions. This is a code generation effect
+on this build. Different compilers and targets may allocate registers
+differently.
+
+A separate experiment passed the accepting-state callback as a
+mutable trait object. This shared the transition loop across output
+contracts and reduced the profile executable's text by 40,032 bytes.
+Two cursor spills remained. Alternative ID CPU rose 6.1%, direct ID
+CPU rose 12.8% and the expression and wide ID control rose 4.9%.
+Low-overlap alternative position CPU rose 21.3%. Retain static
+dispatch.
+
+To isolate traversal from finalization, use bank-short with 256
+identical lowercase ASCII rows, cycling through the alphabet from
+a and truncating at 16, 64, 256 or 352 bytes. Make a separate input
+directory for each length and verify that no bank word occurs.
+Run both partitions using normalized-direct, normalized-or-2 and
+normalized-shared-or-64 batch_match_ids at 5 ms. Count a single
+row as the unit regardless of its length. Compare cost growth over
+the four lengths. A per-row finalization cost is independent of
+length. The scan work grows with the byte count.
+
+The final version marks just the existing closure in BatchDfa::visit
+as non-inlined. The transition loop still calls it only on an accepting
+state, once for the whole suffix chain. No changes to the bitmap,
+temporary storage, lane refills or result semantics are needed. In this
+build no cursor spills remained in the four-way no-hit loop.
+
+| Panel | Batch ID CPU / elapsed | Batch position CPU / elapsed |
+| --- | ---: | ---: |
+| Ordinary alternatives | -4.7% / -4.7% | +0.1% / -0.2% |
+| Ordinary direct | +1.4% / +1.2% | +0.2% / +0.3% |
+| Low-overlap alternatives | -19.4% / -19.7% | +2.3% / +2.2% |
+| Low-overlap direct | +1.7% / +1.2% | +3.6% / +3.5% |
+| Expressions and wide controls | +0.1% / +0.1% | 0.0% / +0.1% |
+
+For comparison, rerun the English boolean controls from
+[normalized starts](normalized-starts.md) at 7 ms with direct, or-2
+and shared-or-64. The long-probe build cost 9.5–10.3% more CPU
+on medium English and 0.4–1.9% more on short banking than its
+parent kernel. Simulated instructions on medium English stayed
+within 0.02% across the three shapes. These ASCII rows are under
+4096 bytes. None calls the new long filter. Treat the native change
+as a separate observation.
+
+With the final closure the CPU changes for 16, 64, 256 and 352 bytes
+were +3.9%, -14.0%, -23.2% and -20.3% on or-2. Shared-64 changed
+-0.2%, -14.7%, -21.6% and -21.2%. Direct remained within 1%. A fixed
+row cost alone cannot explain the improvement. Against the earlier
+d9f498c4 kernel on the low-overlap control with 6 ms blocks, batch
+alternative ID CPU was within -2.2% to +0.5% of that baseline.
+Position CPU remained 19–25% lower.
+
+### Native counterexamples
+
+On Chinese short shared-256 batch positions the first run cost 10.4%
+more. Recheck with four pairs and 9 ms blocks on shared, reversed
+and scattered 256, both partitions. CPU rose 14.2%, 13.8% and 13.4%.
+Held-out simulated instructions changed by under 0.02% in all three.
+Only the masked ID scan of the eleven ordered visitor instances had
+a changed instruction sequence in the disassembly after accounting
+for relocation. An explicit non-inlined function instead of the
+closure measured within 0.6% on this panel with three pairs at 7 ms.
+The difference is unresolved.
+
+Compared with the pre-filter kernel at bd096633, 5 ms blocks on
+the single-answer subset (direct, or-2 and shared-or-64) show
+English medium is_match within 1.1% but find 7.7–8.6% slower.
+Held-out find instructions changed by less than 0.03 per row.
+Chinese short and medium find remained within 1.6% of that older
+baseline. The intervening long-filter binary was faster on these
+Chinese controls. Do not attribute single-answer timing shifts to
+a change in the work of the batch visitor.
+
+The explicit function also showed +5.8–6.7% English medium find CPU.
+Keep the closure for the broader alternative panels and its smaller
+source change. The next step is to inspect register lifetimes across
+the remaining batch scanners, including complete expression evidence,
+and to compare logical work on wide single-row queries independently.

@@ -1015,6 +1015,9 @@ Pass a full tile of aligned rows to the DFA directly. Only tiles with a
 fallback need a temporary slice of rows. For `batch_is_match` and
 `batch_find_any`, a lane can retire on its first accepting state. Any
 subscriber of that spelling supplies a valid witness.
+For full output scans, keep the accepting state's suffix walk in a
+[separate call](scripts/perf/literal-masks.md#where-does-an-empty-batch-row-spend-its-time)
+to reduce register pressure in the four-lane transition loop.
 When every rule has one spelling, the same aligned rows can interleave
 complete ID and position scans. Deduplicate by pattern in each lane,
 then emit every subscriber on the first occurrence. Reset the lane's
