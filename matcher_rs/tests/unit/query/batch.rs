@@ -1146,3 +1146,55 @@ fn counted_labels_resume_crossing_an_expansion_once() {
         assert!(!m.is_match(miss));
     }
 }
+
+#[test]
+fn folded_positions_agree_with_case_aligned_raw_input() {
+    for guarded in [false, true] {
+        let build = |t| {
+            let first = if guarded {
+                r"\bcat\b{2,}~deny"
+            } else {
+                "cat{2,}~deny"
+            };
+            let mut builder = Matcher::builder()
+                .add_expression(1, t, first)
+                .add_expression(2, t, "cat{3,}~stop")
+                .add_expression(3, t, "at&dog~pause");
+            for i in 0..32 {
+                builder =
+                    builder.add_expression(4 + i, t, format!("key{i:02}&tag{i:02}~skip{i:02}"));
+            }
+            builder.build().unwrap()
+        };
+        let m = build(Transform::NORMALIZE);
+        let reference = build(Transform::NONE);
+        assert_eq!(m.compiled.rule_count(), 35);
+        let group = &m.compiled.groups[0];
+        assert!(group.ascii_folded && !group.targets.is_empty() && group.local_anchors().is_none());
+        let mut docs = vec![];
+        for n in [0, 15, 255, 800] {
+            let pad = "CAT ".repeat(n);
+            for suffix in [
+                "Cat cAt! DOG",
+                "scat Cat DOG",
+                "cAT CAT CAT DENY",
+                "KEY31 TAG31 STOP",
+                "cat CAT key31 SKIP31 TAG31",
+                "DOG caT CAT CAT STOP",
+            ] {
+                let text = format!("{pad}{suffix}");
+                let raw = text.to_ascii_lowercase();
+                let mut expected = reference.find_all(&raw);
+                let mut actual = m.find_all(&text);
+                expected.sort_by_key(|h| h.id);
+                actual.sort_by_key(|h| h.id);
+                assert_eq!(actual, expected, "{n} {suffix}");
+                assert_eq!(m.find(&text), reference.find(&raw));
+                docs.push(text);
+            }
+        }
+        check_batch_proofs(&m, &docs.iter().map(String::as_str).collect::<Vec<_>>());
+        assert_eq!(m.match_ids("CAT ＣＡＴ"), [1]);
+        assert!(m.find_all("CAT ＣＡＴ ＤＥＮＹ").is_empty());
+    }
+}

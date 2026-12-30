@@ -164,6 +164,13 @@ start with the same set of retired postings. This preserves hits crossing
 the edit without counting a prefix twice. A failed raw spelling check
 leaves that posting live for a later exact occurrence.
 
+Single normalized expressions and joint dictionaries can use the
+same position collector when the folded index preserves source offsets
+and word boundaries. Keep the source spelling check for raw subscribers
+and stop delivering a spelling only after its subscribers settle.
+Direct proof and anchor plans keep their own stopping rules.
+See [position measurements](scripts/perf/positions.md).
+
 For short inputs the folded automaton can also prove a witness on
 the source. Each transformed key must be stable. Raw subscribers
 check the original spelling and raw boundaries. Transformed guards

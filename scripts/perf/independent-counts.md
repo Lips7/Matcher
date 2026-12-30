@@ -284,6 +284,6 @@ A dedicated 24-cell long check against d72d3652 with the final
 preference helper used 10 ms blocks on one CPU. Chinese and English
 find_all_into changed -3.7/-3.1% and -1.0/-0.6%. The earlier large
 increase did not reproduce. The eight position instruction counts
-differed by at most six per document. ID cost changed +1.5/+1.4% and
+differed by at most seven per document. ID cost changed +1.5/+1.4% and
 +1.3/+1.6%, and Boolean cost +2.1/+2.7% and +0.5/+1.0%. Keep the
 existing long-input scanner and record the small dispatch cost.

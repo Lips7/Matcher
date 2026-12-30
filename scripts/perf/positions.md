@@ -240,3 +240,75 @@ from 3,645 to 3,642. The default binary really did slow down here,
 but the sign changed with placement. Leave code padding out of the
 engine. Neither this control nor the position results explain every
 variation in unrelated APIs.
+
+## One normalized dictionary with aligned ASCII folding
+
+Compare 5148b969 with the same aligned position collector previously
+used by the two-scope joint scanner. The opportunity is a single
+expression group where the scanner already accepts ASCII case pairs,
+and every possible change preserves the source coordinates and guards.
+Keep direct proofs, literal queries, projection after width changes,
+anchor plans, large block scans and raw deferred vetoes on their existing
+paths. An ordinary raw expression already borrows the source. Moving
+that path could lose early termination and saturation for repeated hits.
+
+Use paired orders with three process pairs per order, four blocks and
+5 ms. The last shape below is a joint control. Inputs are held-out
+documents with the same dictionaries as the development partition.
+
+```bash
+cells=(evidence-holdout/{bank-short,bank-medium,en-medium,en-long,zh-short,zh-medium}-{normalized-one-triple,normalized-counted-edges,normalized-mixed-edges,normalized-links,normalized-mostly,links}/{find,find_all_into})
+```
+
+The table shows rounded instructions per document for find_all_into,
+using the five-pass minus one-pass procedure. Check result signatures
+before subtraction. No extra dictionary or per-query table is required.
+
+| Source | One triple | Counted edges | Links | Mostly | Joint control |
+| --- | --- | --- | --- | --- | --- |
+| bank-short | 2060 to 1515 | 2247 to 1744 | 2058 to 1512 | 2017 to 1471 | 1678 to 1675 |
+| bank-medium | 6662 to 5799 | 7840 to 7168 | 6657 to 5788 | 6443 to 5574 | 6490 to 6495 |
+| en-medium | 14587 to 12096 | 21830 to 20275 | 14400 to 11908 | 13470 to 10978 | 13194 to 13199 |
+| en-long | 239287 to 239317 | 459056 to 459084 | 230212 to 230241 | 228652 to 228682 | 210618 to 210646 |
+| zh-medium | 4472 to 4472 | 4910 to 4910 | 4449 to 4449 | 4348 to 4348 | 4732 to 4757 |
+
+First place the shortcut next to the independent scalar label path.
+Changes below are CPU / wall percent, normalized shapes only, equal
+document frequency per cell. Negative means a cost reduction.
+
+| Source | find | find_all_into |
+| --- | --- | --- |
+| bank-short | -21.4/-22.6 | -26.9/-27.1 |
+| bank-medium | -12.8/-13.0 | -13.6/-13.5 |
+| en-medium | -20.4/-20.5 | -19.3/-19.2 |
+| en-long | -2.2/-2.3 | -2.2/-2.3 |
+| zh-short | -3.9/-4.1 | +3.5/+4.4 |
+| zh-medium | +4.2/+6.0 | +7.7/+7.9 |
+
+Including the joint control, the 72 cells gave -3.7/-3.8% for find
+and -3.3/-3.4% for find_all_into. On 40 development cells with the
+five normalized shapes and bank-short, en-medium, zh-short, zh-medium,
+find_all_into CPU changed -29.4%, -20.5%, +1.5% and +6.4%. A 36-cell
+holdout run with normalized-one-triple, normalized-counted-edges and
+normalized-links on the six sources changed batch_find by -1.2/-2.5%
+and batch_find_all by -4.2/-4.8%. The batch result includes a +7.6%
+CPU change for zh-medium batch_find_all. Existing row scans bypass
+the new scalar path when eligible.
+
+The Chinese position control uses scalar labels. Its instruction count
+stayed within one per document on the four normalized shapes above,
+yet the paragraph timing regression appeared in both partitions.
+Try moving dispatch to the start of view preparation. This leaves
+scalar label selection untouched and keeps a single call to visit_views.
+
+With the second placement, the same 72-cell comparison gave -3.7/-4.2%
+for find and -2.4/-1.1% for find_all_into. On zh-medium normalized
+shapes the changes were +7.0/+6.4% and +7.2/+6.7%. Moving the check
+did not resolve the regression. The extra call into view preparation
+added about 41 instructions per document for the four normalized
+bank-short shapes. Keep the first placement. Both partitions show
+a substantial gain on English short messages and paragraphs, while
+the Chinese paragraph cost remains a limitation relative to 5148b969.
+The measured work does not explain the timing difference. Revisit
+this control when changing the scalar scanner. Avoid language-specific
+routing or changing an algorithm on the basis of timing alone.

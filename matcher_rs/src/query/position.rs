@@ -315,20 +315,7 @@ impl Compiled {
                             && group.index.dfa().is_some()))
             };
             let positions = matches!(goal, Goal::First | Goal::Positions);
-            let aligned = positions
-                && group.ascii_folded
-                && text.len() < crate::search::MIN_BLOCK_BYTES
-                && (!matches!(goal, Goal::First)
-                    || self.facts.pending.is_empty()
-                    || (group.uncounted && group.raw_words.is_empty()));
-            if aligned && group.fold_preserves_spans(text) {
-                scratch.positions.clear();
-                let _ = group.independent_evidence(
-                    text,
-                    false,
-                    self.aligned_hits::<true>(group, text, scratch, goal),
-                );
-                scratch.finish_positions();
+            if positions && self.aligned_positions(group, text, scratch, goal) {
                 return ControlFlow::Continue(true);
             }
             if !group.raw_words.is_empty() {
@@ -434,6 +421,31 @@ impl Compiled {
             }
             ControlFlow::Continue(())
         })
+    }
+
+    fn aligned_positions(
+        &self,
+        group: &Group,
+        text: &str,
+        scratch: &mut Scratch,
+        goal: Goal,
+    ) -> bool {
+        let aligned = group.ascii_folded
+            && text.len() < crate::search::MIN_BLOCK_BYTES
+            && (!matches!(goal, Goal::First)
+                || self.facts.pending.is_empty()
+                || (group.uncounted && group.raw_words.is_empty()));
+        if !aligned || !group.fold_preserves_spans(text) {
+            return false;
+        }
+        scratch.positions.clear();
+        let _ = group.independent_evidence(
+            text,
+            false,
+            self.aligned_hits::<true>(group, text, scratch, goal),
+        );
+        scratch.finish_positions();
+        true
     }
 
     // Folding ASCII case preserves the byte offsets and word boundaries
@@ -1074,11 +1086,16 @@ impl Compiled {
                 // Literal and local anchor plans can omit expression targets.
                 && !group.targets.is_empty()
                 && group.local_anchors().is_none()
-                && group.normalized_index(text).is_some()
             {
-                // Stable transitions already carry source spans. Resume at
-                // a projection barrier with the same pending counts.
-                let _ = self.scan_folded::<false, false>(group, text, scratch, goal);
+                if group.normalized_index(text).is_some() {
+                    // Stable transitions already carry source spans. Resume at
+                    // a projection barrier with the same pending counts.
+                    let _ = self.scan_folded::<false, false>(group, text, scratch, goal);
+                } else if self.direct_proofs()
+                    || !self.aligned_positions(group, text, scratch, goal)
+                {
+                    self.visit_views::<ALL>(text, scratch, &mut emit);
+                }
             } else {
                 self.visit_views::<ALL>(text, scratch, &mut emit);
             }
